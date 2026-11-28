@@ -92,4 +92,7 @@ export const NOTIFICATION_ICON: Record<NotificationKind, NotificationIconName> =
   // #3104: a player's proposal for a course, and the admin's answer: mail to you.
   course_change_proposed: 'konvolutt',
   course_change_decided: 'konvolutt',
+  // #2894: the same brag, told to everyone. The row wears the player's
+  // initials (the drawing, group 14); the icon is the fallback without a name.
+  rare_shot_shared: 'pokal',
 };

@@ -86,9 +86,16 @@ const buildTextMock = vi.hoisted(() => vi.fn(() => ({ title: 'T', detail: 'D' })
 vi.mock('@/lib/notifications/cardContent', () => ({
   buildNotificationText: buildTextMock,
 }));
-vi.mock('@/lib/notifications/deeplink', () => ({
-  notificationDestination: () => '/games/abc',
-}));
+// #2894: a rare_shot_shared notice runs the real rules (no web page, an app
+// screen); every other kind opens the same game page.
+vi.mock('@/lib/notifications/deeplink', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/notifications/deeplink')>();
+  return {
+    ...actual,
+    notificationDestination: (n: Parameters<typeof actual.notificationDestination>[0]) =>
+      n.kind === 'rare_shot_shared' ? actual.notificationDestination(n) : '/games/abc',
+  };
+});
 
 import { sendPushToUser } from './sendPush';
 
@@ -130,6 +137,19 @@ afterEach(() => {
 });
 
 describe('sendPushToUser — FCM channel', () => {
+  // #2894: the phone opens Æreslista, which the web does not have.
+  it('rare_shot_shared: FCM opens /aeresliste', async () => {
+    rows.fcm_tokens.push(fcmRow('1'));
+    sendFcmMock.mockResolvedValueOnce(OK);
+    const id = '5f0c1b2a-3d4e-4f60-8a71-92b3c4d5e6f7';
+
+    await sendPushToUser({ userId: 'u', kind: 'rare_shot_shared', payload: {} as never, locale: 'no', notificationId: id });
+
+    expect(sendFcmMock.mock.calls[0][1]).toMatchObject({
+      data: { url: `/aeresliste?varsel=${id}`, kind: 'rare_shot_shared' },
+    });
+  });
+
   it('sends to the device, carries the deeplink with the read marker, and touches the row', async () => {
     rows.fcm_tokens.push(fcmRow('1'));
     sendFcmMock.mockResolvedValueOnce(OK);
