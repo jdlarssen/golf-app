@@ -15,6 +15,7 @@ import {
   displayName,
   formatClock,
   formatNameList,
+  formatDayMonth,
   formatSignedAt,
   formatStampDateLocal,
   shortDisplayName,
@@ -126,5 +127,16 @@ describe('formatNameList', () => {
     [['Marte', 'Jonas', 'Kristian'], 'Marte, Jonas eller Kristian'],
   ])('%j med «eller» gir «%s»', (names, expected) => {
     expect(formatNameList(names, 'eller')).toBe(expected);
+  });
+});
+
+describe('formatDayMonth', () => {
+  it('gir dag og måned med norsk månedsnavn (#3019, «Blokkert 28. november»)', () => {
+    expect(formatDayMonth('2026-11-28T10:00:00.000Z')).toBe('28. november');
+    expect(formatDayMonth('2026-03-03T10:00:00.000Z')).toBe('3. mars');
+  });
+
+  it('gir null for en ulesbar verdi', () => {
+    expect(formatDayMonth('ikke en dato')).toBeNull();
   });
 });

@@ -25,10 +25,12 @@
 // nederst i rødt med luft over. Luften er ikke pynt — den er avstanden en
 // tommel på vei mot raden over trenger for ikke å treffe sletting.
 import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   AccessibilityInfo,
   Alert,
   AppState,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -41,6 +43,7 @@ import { PageTitle } from '../components/PageTitle';
 import { SettingList, SettingRow } from '../components/SettingRow';
 import { fetchOwnAiConsent, saveAiConsent } from '../data/aiConsent';
 import { rememberAiConsentAnswered } from '../data/aiConsentGate';
+import { fetchBlocks } from '../data/blocks';
 import { downloadDataExport } from '../data/dataExport';
 import { fetchOwnRareShotSharing, saveRareShotSharing } from '../data/pushPreferences';
 import { logOut } from '../data/logout';
@@ -60,6 +63,7 @@ import {
   describeDataExportFailure,
   unsentStrokesWarning,
 } from '../lib/profileCopy';
+import { CONTACT_EMAIL, MODERATION_TEXT, blockedCountLine } from '../lib/moderationCopy';
 import { isStagingBuild } from '../lib/stagingGate';
 import { PRIVACY_PATH, describeWebLinkFailure, openWeb } from '../lib/webLink';
 import type { ScreenProps } from '../navigation';
@@ -78,6 +82,28 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
   // «du er fortsatt logget inn» (sesjonen overlevde, `signout-failed`) eller
   // den generelle når kallet kastet. To ulike årsaker, to ulike setninger.
   const [logoutNote, setLogoutNote] = useState<string | null>(null);
+
+  // #3019 (tegning 11): «Blokkerte» med tallet, lest hver gang siden får fokus,
+  // så det stemmer når du kommer tilbake fra lista. Uten svar står ingen linje.
+  const [blockedCount, setBlockedCount] = useState<number | null>(null);
+  const [contactNote, setContactNote] = useState<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void fetchBlocks().then((result) => {
+        if (!cancelled) setBlockedCount(result.ok ? result.blocks.length : null);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
+
+  // «Kontakt oss» åpner e-postappen. Uten e-postapp står adressen i linja under.
+  const onContact = useCallback(() => {
+    setContactNote(null);
+    Linking.openURL(`mailto:${CONTACT_EMAIL}`).catch(() => setContactNote(MODERATION_TEXT.contactFailed));
+  }, []);
 
   // `openWeb` kaster aldri — den svarer typet — så det finnes ingen
   // catch-gren å skrive her.
@@ -228,6 +254,13 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
           onPress={onOpenPrivacy}
           testID="account-privacy"
         />
+        <SettingRow
+          label={MODERATION_TEXT.blockedRow}
+          sublabel={blockedCountLine(blockedCount)}
+          chevron
+          onPress={() => navigation.navigate('BlockedUsers')}
+          testID="account-blocked"
+        />
       </SettingList>
 
       {exportNote ? (
@@ -238,6 +271,25 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
       {privacyNote ? (
         <Text style={[ui.error, styles.note]} testID="account-privacy-error">
           {privacyNote}
+        </Text>
+      ) : null}
+
+      {/* #3019 (tegning 11): Apple krever en kontaktadresse brukerne finner. */}
+      <Text style={[ui.kicker, styles.label]} testID="account-section-help">
+        {MODERATION_TEXT.helpSection}
+      </Text>
+      <SettingList testID="account-help" style={styles.list}>
+        <SettingRow
+          label={MODERATION_TEXT.contactRow}
+          sublabel={CONTACT_EMAIL}
+          external
+          onPress={onContact}
+          testID="account-contact"
+        />
+      </SettingList>
+      {contactNote ? (
+        <Text style={[ui.error, styles.note]} testID="account-contact-error">
+          {contactNote}
         </Text>
       ) : null}
 

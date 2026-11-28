@@ -29,7 +29,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene og må bruke require */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo, Alert, type AlertButton } from 'react-native';
+import { AccessibilityInfo, Alert, Linking, type AlertButton } from 'react-native';
 import {
   authenticateAsync,
   hasHardwareAsync,
@@ -77,6 +77,13 @@ jest.mock('../data/pushPreferences', () => ({
 }));
 // #2332 PR C: nedlastingen har sin egen suite (`data/dataExport.test.ts`).
 jest.mock('../data/dataExport', () => ({ downloadDataExport: jest.fn() }));
+// #3019: tallet på «Blokkerte», lest når siden får fokus.
+jest.mock('../data/blocks', () => ({ fetchBlocks: jest.fn(async () => ({ ok: true, blocks: [] })) }));
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  // Fokus-lesingen er den samme som en mount-effekt uten en hel NavigationContainer.
+  useFocusEffect: (effect: () => void | (() => void)) => require('react').useEffect(effect, [effect]),
+}));
 jest.mock('../lib/stagingGate', () => ({ isStagingBuild: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
 // #2841: låsen på appen. Telefonen har Face ID og svarer ja som standard.
@@ -403,6 +410,47 @@ describe('AccountSettings', () => {
     // Sletting bekreftes i sitt eget rom; raden her er bare inngangen.
     await fireEvent.press(screen.getByTestId('account-delete-entry'));
     expect(navigate).toHaveBeenCalledWith('DeleteAccount');
+  });
+
+  // #3019 (tegning 11): «Blokkerte» med tallet under personvernerklæringen, og
+  // «Hjelp» med «Kontakt oss» som åpner e-postappen.
+  it('#3019: «Blokkerte» viser tallet og åpner lista, og «Kontakt oss» åpner e-post', async () => {
+    const { fetchBlocks } = require('../data/blocks') as { fetchBlocks: jest.Mock };
+    fetchBlocks.mockResolvedValue({
+      ok: true,
+      blocks: [
+        { userId: 'a', name: 'A', blockedAt: '2026-11-28T10:00:00Z' },
+        { userId: 'b', name: 'B', blockedAt: '2026-11-03T10:00:00Z' },
+      ],
+    });
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    await renderScreen();
+
+    await waitFor(() => expect(screen.getByTestId('account-blocked')).toHaveTextContent('Blokkerte2 personer'));
+    const ids = testIdsInOrder();
+    expect(ids.indexOf('account-blocked')).toBeGreaterThan(ids.indexOf('account-privacy'));
+    expect(ids.indexOf('account-section-help')).toBeGreaterThan(ids.indexOf('account-you-decide'));
+    expect(ids.indexOf('account-section-help')).toBeLessThan(ids.indexOf('account-section-account'));
+
+    await fireEvent.press(screen.getByTestId('account-blocked'));
+    expect(navigate).toHaveBeenCalledWith('BlockedUsers');
+
+    expect(screen.getByTestId('account-contact')).toHaveTextContent(/^Kontakt oss/);
+    expect(screen.getByText('personvern@tornygolf.no')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('account-contact'));
+    });
+    expect(openURL).toHaveBeenCalledWith('mailto:personvern@tornygolf.no');
+    expect(screen.queryByTestId('account-contact-error')).toBeNull();
+
+    // Uten e-postapp står adressen i linja under.
+    openURL.mockRejectedValueOnce(new Error('no handler'));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('account-contact'));
+    });
+    expect(screen.getByTestId('account-contact-error')).toHaveTextContent(
+      'Fant ingen e-postapp. Skriv til personvern@tornygolf.no.',
+    );
   });
 
   it('logs out, and has no developer surface in a store build', async () => {

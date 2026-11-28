@@ -84,7 +84,6 @@ export const MODERATION_TEXT = {
   termsSaving: 'Lagrer …',
   termsLeaving: 'Logger ut …',
   termsSaveFailed: 'Fikk ikke lagret svaret. Prøv igjen.',
-  termsLogoutFailed: 'Fikk ikke logget ut. Prøv igjen.',
 } as const;
 
 export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
