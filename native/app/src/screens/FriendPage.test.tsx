@@ -25,9 +25,14 @@ import type { RootStackParamList, ScreenProps } from '../navigation';
 import { FriendPage } from './FriendPage';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
-// #3019: arket «Rapporter eller blokker» trenger hvem du er.
+// #3019: arket «Rapporter eller blokker» trenger hvem du er, og skrivingene.
 jest.mock('../session', () => ({
   useSession: () => ({ userId: 'me', email: 'meg@example.test' }),
+}));
+jest.mock('../data/blocks', () => ({ blockUser: jest.fn(async () => ({ ok: true })) }));
+jest.mock('../data/reports', () => ({
+  ...jest.requireActual('../../../../lib/moderation/reportInput'),
+  sendReport: jest.fn(async () => ({ ok: true })),
 }));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
 jest.mock('../data/friends', () => ({
@@ -240,6 +245,34 @@ describe('en venn', () => {
       buttons[1].onPress?.();
     });
     expect(removeMock).toHaveBeenCalledWith(KH);
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  // #3019 (tegning 1A, 2, 4, 6): stille tekst under «Fjern venn». Blokkering spør
+  // først, og «Ferdig» tar deg tilbake til Venner.
+  it('1A: «Rapporter eller blokker» åpner arket; blokkering og «Ferdig» går tilbake', async () => {
+    const { blockUser } = require('../data/blocks') as { blockUser: jest.Mock };
+    asFriend();
+    roundsAre(SEVEN, record(3, 2));
+    const { navigation } = await renderPage({ relation: 'friend' });
+
+    await fireEvent.press(await screen.findByTestId('friend-page-moderation'));
+    expect(screen.getByTestId('moderation-sheet-title')).toHaveTextContent('Rapporter eller blokker');
+    expect(screen.getByTestId('moderation-sheet-subtitle')).toHaveTextContent('Kristian Holm');
+
+    await fireEvent.press(screen.getByTestId('moderation-choose-block'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    const call = (Alert.alert as unknown as jest.Mock).mock.calls.at(-1) as [string, string, AlertButton[]];
+    expect(call[0]).toBe('Blokker Kristian Holm?');
+    await act(async () => {
+      call[2].find((b) => b.text === 'Blokker')?.onPress?.();
+    });
+    expect(blockUser).toHaveBeenCalledWith('me', KH);
+    expect(screen.getByText('Kristian Holm er blokkert')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('moderation-done'));
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
   });
 

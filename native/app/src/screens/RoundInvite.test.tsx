@@ -18,6 +18,10 @@ jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('../session', () => ({
   useSession: () => ({ userId: 'me', email: 'meg@example.test' }),
 }));
+jest.mock('../data/reports', () => ({
+  ...jest.requireActual('../../../../lib/moderation/reportInput'),
+  sendReport: jest.fn(async () => ({ ok: true })),
+}));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../data/roundInvite', () => ({
   fetchRoundInvite: jest.fn(async () => mockLoads.shift() ?? mockLoad),
@@ -702,5 +706,30 @@ describe('lag', () => {
       (mockTeamProps.onDone as () => void)();
     });
     expect(fetchRoundInvite).toHaveBeenCalledTimes(2);
+  });
+});
+
+// #3019 (tegning 7 og 8): «Rapporter runden» under påmeldingskortet. Påmeldingen
+// kjenner bare lenka, så rapporten går på kort-id-en.
+describe('rapporter runden (#3019)', () => {
+  it.each([
+    ['join', view()],
+    ['closed', view({ offer: 'closed' })],
+  ])('%s: lenka under kortet sender rapporten på lenkas id', async (_offer, v) => {
+    const { sendReport } = require('../data/reports') as { sendReport: jest.Mock };
+    answer({ ok: true, view: v });
+    await renderInvite();
+
+    await fireEvent.press(await screen.findByTestId('round-invite-report'));
+    expect(screen.getByTestId('moderation-sheet-title')).toHaveTextContent('Rapporter runden');
+    expect(screen.getByTestId('moderation-sheet-subtitle')).toHaveTextContent('Lørdagsrunden');
+    await fireEvent.press(screen.getByTestId('moderation-send'));
+
+    expect(sendReport).toHaveBeenCalledWith({
+      target: { kind: 'game_link', shortId: SHORT_ID },
+      reason: 'offensive',
+      note: '',
+    });
+    expect(screen.getByText('Takk, rapporten er sendt')).toBeTruthy();
   });
 });

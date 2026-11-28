@@ -1685,3 +1685,64 @@ describe('GameHome — handicapkortet før runden (#2297)', () => {
     expect(screen.queryByTestId('hcp-receipt')).toBeNull();
   });
 });
+
+// #3019 (tegning 9 og 10): «Rapporter eller blokker» under reglene. Arket viser
+// runden og spillerne med konto; deg selv og gjestene står ikke der. Med bare
+// gjester rundt deg går lenka rett til rapporten om runden.
+describe('GameHome — rapporter eller blokker (#3019)', () => {
+  async function renderHome(players: BundlePlayer[]) {
+    mockState.bundle = homeBundle({
+      game: { id: 'game-1', name: 'Lørdagsrunden', status: 'scheduled', modeConfig: { kind: 'stableford', team_size: 1 } },
+      players,
+    });
+    mockState.scores = [];
+    await render(
+      <GameHome
+        {...({
+          route: { params: { gameId: 'game-1' } },
+          navigation: { navigate: jest.fn(), setOptions: jest.fn() },
+        } as unknown as ScreenProps<'GameHome'>)}
+      />,
+    );
+    await screen.findByTestId('game-ticket');
+  }
+
+  it('lenka står under reglene og åpner valget mellom runden og spillerne med konto', async () => {
+    await renderHome([
+      homePlayer({ userId: 'me', name: 'Sara Aune' }),
+      homePlayer({ userId: 'marte', name: 'Marte Lien' }),
+      homePlayer({ userId: 'emma', name: 'Emma', isGuest: true }),
+    ]);
+
+    const link = screen.getByTestId('game-home-moderation');
+    expect(link).toHaveTextContent('Rapporter eller blokker');
+    const ids: string[] = [];
+    const walk = (node: unknown): void => {
+      if (node == null || typeof node !== 'object') return;
+      if (Array.isArray(node)) return node.forEach(walk);
+      const element = node as { props?: { testID?: string }; children?: unknown };
+      if (element.props?.testID) ids.push(element.props.testID);
+      walk(element.children);
+    };
+    walk(screen.toJSON());
+    expect(ids.indexOf('game-home-moderation')).toBeGreaterThan(ids.indexOf('rules-section'));
+    await fireEvent.press(link);
+
+    expect(screen.getByTestId('moderation-sheet-title')).toHaveTextContent('Hva vil du si fra om?');
+    expect(screen.getByTestId('moderation-sheet-subtitle')).toHaveTextContent('Lørdagsrunden');
+    expect(screen.getByTestId('moderation-pick-round')).toBeTruthy();
+    expect(screen.getByTestId('moderation-pick-marte')).toHaveTextContent(/Marte Lien/);
+    expect(screen.queryByTestId('moderation-pick-me')).toBeNull();
+    expect(screen.queryByTestId('moderation-pick-emma')).toBeNull();
+  });
+
+  it('bare gjester rundt deg: lenka heter «Rapporter runden» og går rett til rapporten', async () => {
+    await renderHome([homePlayer({ userId: 'me' }), homePlayer({ userId: 'emma', name: 'Emma', isGuest: true })]);
+
+    const link = screen.getByTestId('game-home-moderation');
+    expect(link).toHaveTextContent('Rapporter runden');
+    await fireEvent.press(link);
+    expect(screen.getByTestId('moderation-sheet-title')).toHaveTextContent('Rapporter runden');
+    expect(screen.getByTestId('moderation-send')).toBeTruthy();
+  });
+});
