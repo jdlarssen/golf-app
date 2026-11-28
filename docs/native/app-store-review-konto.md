@@ -179,8 +179,10 @@ nøkkelringen. Bytt det der først, og lim det nye inn i butikken etterpå (steg
 **Forventet resultat:** en oppsummering som begynner med «✅ Provisjonert.» (en
 konto som finnes fra før, gir «✅ Allerede provisjonert — resatt til frisk demo.»)
 og så en `Liga`-linje og to blokker, én per runde, hver med `Spill` og `Kortnavn`:
-stableford-runden har `Spillere: 4, scores: 21`, og scramble-runden har
-`Spillere: 4, scores: 9, utslag: 9`. Til slutt kommer `Arrangør` og `Innlogging`.
+stableford-runden har `Spillere: 5, scores: 27` (med demo-spilleren Sam Parker), og
+scramble-runden har `Spillere: 4, scores: 9, utslag: 9`. Før rundene står linjene
+`2c` (blokkeringer slettet), `2d` (vilkårs-svaret) og `2e` (demo-spilleren og
+vennskapet). Til slutt kommer `Arrangør` og `Innlogging`.
 E-postadressene står maskert i utskriften (bare domenet). Linja `Butikk:`
 øverst viser hvilken butikk og hvilke demo-runder kjøringen gjelder. Feiler noe,
 stopper skriptet med «❌» og en forklaring. En ny runde lages som «draft» og
@@ -238,6 +240,10 @@ REVIEW_ACCOUNT_PASSWORD="$(kc_pass torny-review-apple)" \
 REVIEW_ACCOUNT_EMAIL_GOOGLE="$(kc_addr torny-review-google)" \
 node scripts/provision-review-account.mjs --env prod --store apple
 ```
+
+Har databasen flere admin-kontoer, stopper kjøringen før første skriving og ber om
+`REVIEW_DEMO_ORGANIZER_EMAIL`, som i steg 3. Legg den foran kommandoen over. Staging
+har fem admin-kontoer og trengte den 28.11 (#3019).
 
 Kjøringen rydder opp etter alt revieweren kan ha gjort:
 
