@@ -69,9 +69,16 @@ export async function notifyAchievementUnlocks(gameId: string): Promise<number> 
   }
 }
 
-/** A finished game as the two brag notices read it (#947, #2800). */
+/** A finished game as the brag notices read it (#947, #2800, #2894). */
 export type BragRound = {
-  game: { name: string; course_id: string; game_mode: GameMode; league_round_id: string | null };
+  game: {
+    name: string;
+    course_id: string;
+    game_mode: GameMode;
+    league_round_id: string | null;
+    /** Set on a derived game (#1441), which never counts for the boards. */
+    source_game_id: string | null;
+  };
   /** Everyone on the roster, withdrawn players included. */
   rosterIds: string[];
   /** Per player still in the round: raw strokes against their tee's par, per hole. */
@@ -79,8 +86,9 @@ export type BragRound = {
 };
 
 /**
- * The one read behind both brag notices: `notifyAchievementUnlocks` (the
- * player's own) and `notifyFriendsOfAchievements` (#2800, friends or league).
+ * The one read behind the brag notices: `notifyAchievementUnlocks` (the
+ * player's own), `notifyFriendsOfAchievements` (#2800, friends or league) and
+ * `notifyEveryoneOfRareShots` (#2894, everyone).
  * Withdrawn players (WD) are left out of `players`: their round is often
  * incomplete and they are out of the ranking. A hole without a course row gets
  * par 0, which counts nothing.
@@ -94,13 +102,14 @@ export async function readBragRound(gameId: string, logPrefix: string): Promise<
   const [gameRes, playersRes, scoresRes] = await Promise.all([
     admin
       .from('games')
-      .select('name, course_id, game_mode, league_round_id')
+      .select('name, course_id, game_mode, league_round_id, source_game_id')
       .eq('id', gameId)
       .single<{
         name: string;
         course_id: string | null;
         game_mode: GameMode;
         league_round_id: string | null;
+        source_game_id: string | null;
       }>(),
     admin
       .from('game_players')

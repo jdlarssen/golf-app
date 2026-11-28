@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { achievementRecipients, friendWorthyMoments } from './friendAchievements';
+import {
+  achievementRecipients,
+  friendWorthyMoments,
+  rareShotMoments,
+  rareShotRecipients,
+} from './friendAchievements';
 import type { HoleScore } from '@/lib/stats/achievements';
+import type { GameMode } from '@/lib/scoring/modes/types';
+import { isAereslisteKind } from '@/lib/stats/aeresliste';
+import { tallyRareMoments } from '@/lib/stats/rareMoments';
 
 /** One hole: `strokes` on a hole of `par`. */
 const hole = (holeNumber: number, strokes: number | null, par: number): HoleScore => ({
@@ -140,5 +148,91 @@ describe('achievementRecipients', () => {
         gamePlayerIds: ['ola'],
       }),
     ).toEqual([]);
+  });
+});
+
+describe('rareShotMoments (#2894: what is told to everyone)', () => {
+  it('hole-in-one and albatross, never eagle (the owner\'s answer 1)', () => {
+    expect(
+      rareShotMoments([hole(4, 2, 4), hole(7, 1, 3), hole(9, 2, 5)], { mode: 'stableford', derived: false }),
+    ).toEqual([
+      { kind: 'hole_in_one', holeNumber: 7 },
+      { kind: 'albatross', holeNumber: 9 },
+    ]);
+  });
+
+  it('an eagle alone gives nothing', () => {
+    expect(rareShotMoments([hole(4, 2, 4)], { mode: 'stableford', derived: false })).toEqual([]);
+  });
+
+  it('no game that does not count for birdies: scramble, foursomes, patsome, a derived game', () => {
+    const ace = [hole(3, 1, 3)];
+    expect(rareShotMoments(ace, { mode: 'texas_scramble', derived: false })).toEqual([]);
+    expect(rareShotMoments(ace, { mode: 'foursomes_matchplay', derived: false })).toEqual([]);
+    // Patsome plays its own ball on holes 1–6, but the game is a team card from
+    // hole 7 and the board leaves the whole game out; so does this.
+    expect(rareShotMoments(ace, { mode: 'patsome', derived: false })).toEqual([]);
+    expect(rareShotMoments(ace, { mode: 'stableford', derived: true })).toEqual([]);
+  });
+
+  // One home for which shots count: the notice to everyone and Æreslista give the
+  // same shots for the same round (the contract's first standpoint).
+  it.each<GameMode>(['stableford', 'solo_strokeplay', 'texas_scramble', 'foursomes_matchplay', 'patsome'])(
+    'agrees with the Æreslista tally for %s',
+    (mode) => {
+      const holes = [hole(3, 1, 3), hole(4, 2, 4), hole(9, 2, 5), hole(12, 1, 4), hole(15, 3, 4)];
+      const fromNotice = rareShotMoments(holes, { mode, derived: false }).map((m) => `${m.kind}:${m.holeNumber}`);
+      const par = new Map(holes.map((h) => [h.holeNumber, h.par]));
+      const fromList = tallyRareMoments({
+        games: [{ id: 'g', gameMode: mode, courseId: 'c', derived: false, courseName: 'Bogstad', playedOn: '2026-11-28' }],
+        players: [{ gameId: 'g', userId: 'u', teeGender: 'mens', withdrawn: false, isGuest: false }],
+        scores: holes.map((h) => ({ game_id: 'g', user_id: 'u', hole_number: h.holeNumber, strokes: h.strokes })),
+        courseHolesByCourse: new Map([
+          [
+            'c',
+            new Map(
+              [...par].map(([n, p]) => [
+                n,
+                { hole_number: n, par_mens: p, par_ladies: p, par_juniors: p, stroke_index: n },
+              ]),
+            ),
+          ],
+        ]),
+      })
+        .filter((m) => isAereslisteKind(m.kind))
+        .map((m) => `${m.kind}:${m.hole}`)
+        .sort((a, b) => Number(a.split(':')[1]) - Number(b.split(':')[1]));
+      expect(fromNotice).toEqual(fromList);
+    },
+  );
+});
+
+describe('rareShotRecipients (#2894: who is told)', () => {
+  const base = {
+    playerId: 'ola',
+    everyoneIds: ['ola', 'kari', 'per', 'liv', 'nils', 'sara'],
+    gamePlayerIds: ['ola', 'kari'],
+    friendRecipientIds: ['per'],
+    blockedIds: new Set<string>(),
+  };
+
+  it('everyone but the player, the game and those who get friend_achievement', () => {
+    expect(rareShotRecipients(base)).toEqual(['liv', 'nils', 'sara']);
+  });
+
+  it('nobody with a block with the player, either way (#3019)', () => {
+    expect(rareShotRecipients({ ...base, blockedIds: new Set(['nils']) })).toEqual(['liv', 'sara']);
+  });
+
+  it('each person once, also when the list holds them twice', () => {
+    expect(rareShotRecipients({ ...base, everyoneIds: ['liv', 'liv', 'sara'] })).toEqual(['liv', 'sara']);
+  });
+
+  it('a withdrawn player on the roster is not told either', () => {
+    expect(rareShotRecipients({ ...base, gamePlayerIds: ['ola', 'kari', 'sara'] })).toEqual(['liv', 'nils']);
+  });
+
+  it('nobody left gives an empty list', () => {
+    expect(rareShotRecipients({ ...base, everyoneIds: ['ola', 'kari', 'per'] })).toEqual([]);
   });
 });
