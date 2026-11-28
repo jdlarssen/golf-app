@@ -38,7 +38,13 @@ const par4 = (holeNumber: number, strokes: number | null) => ({ holeNumber, stro
 /** Ola eagles 4 and aces 12; Kari plays to par. Both on the roster. */
 function friendRound(): BragRound {
   return {
-    game: { name: 'Lørdagsrunden', course_id: 'course-1', game_mode: 'stableford', league_round_id: null },
+    game: {
+      name: 'Lørdagsrunden',
+      course_id: 'course-1',
+      game_mode: 'stableford',
+      league_round_id: null,
+      source_game_id: null,
+    },
     rosterIds: [OLA, KARI],
     players: [
       { userId: OLA, holes: [par4(4, 2), par4(12, 1), par4(13, 3)] },

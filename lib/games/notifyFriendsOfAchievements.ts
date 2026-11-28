@@ -107,8 +107,10 @@ export async function notifyFriendsOfAchievements(gameId: string): Promise<numbe
  * The league behind a league round and its players, or `null` when the game
  * is not a league round. Throws on a failed read: without the list nobody can
  * say who is in the league or which link each notice gets, so nothing is sent.
+ * `notifyEveryoneOfRareShots` (#2894) reads it too, to leave out who already
+ * gets this notice.
  */
-async function readLeague(
+export async function readLeague(
   admin: AdminClient,
   leagueRoundId: string | null,
 ): Promise<{ leagueId: string; memberIds: string[] } | null> {

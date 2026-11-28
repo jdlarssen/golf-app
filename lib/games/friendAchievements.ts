@@ -1,9 +1,12 @@
 import { underParMoment, type HoleScore } from '@/lib/stats/achievements';
 import { modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
+import { countsForBirdies } from '@/lib/stats/seasonBirdies';
+import { isAereslisteKind, type AereslisteKind } from '@/lib/stats/aeresliste';
 
 /**
- * The rules behind the `friend_achievement` notice (#2800). Pure and I/O-free
- * (Type A); the sender is `notifyFriendsOfAchievements`.
+ * The rules behind the `friend_achievement` notice (#2800) and the
+ * `rare_shot_shared` notice to everyone (#2894). Pure and I/O-free (Type A);
+ * the senders are `notifyFriendsOfAchievements` and `notifyEveryoneOfRareShots`.
  */
 
 export type FriendWorthyKind = 'hole_in_one' | 'albatross' | 'eagle';
@@ -51,4 +54,47 @@ export function achievementRecipients(input: {
   return [...new Set([...input.friendIds, ...league])]
     .filter((id) => !there.has(id))
     .map((userId) => ({ userId, inLeague: league.has(userId) }));
+}
+
+/** A shot told to everyone: hole-in-one or albatross, never eagle (the owner's answer 1). */
+export type RareShotMoment = { kind: AereslisteKind; holeNumber: number };
+
+/**
+ * A player's shots that everyone in Tørny is told about (#2894): the friends'
+ * moments, kept to hole-in-one and albatross, and only in a game that counts
+ * for birdies (`countsForBirdies`: no scramble, foursomes, patsome or derived
+ * game). That is the rule Æreslista and the «Sjeldne slag» card count by, so
+ * nobody is told about a shot the list does not have.
+ */
+export function rareShotMoments(
+  holes: HoleScore[],
+  game: { mode: GameMode; derived: boolean },
+): RareShotMoment[] {
+  if (!countsForBirdies({ id: '', gameMode: game.mode, courseId: null, derived: game.derived })) {
+    return [];
+  }
+  return friendWorthyMoments(holes, game.mode).flatMap((m) =>
+    isAereslisteKind(m.kind) ? [{ kind: m.kind, holeNumber: m.holeNumber }] : [],
+  );
+}
+
+/**
+ * Who is told about a player's shot (#2894): everyone in Tørny, each person
+ * once, except the player, anyone on the game's roster (they were there),
+ * anyone who gets `friend_achievement` about the same player (they already
+ * hear it), and anyone with a block with the player, in either direction: a
+ * block ends the friendship and hides what the other made (#3019). The one
+ * home of this rule; whether the player shares at all is the sender's check.
+ */
+export function rareShotRecipients(input: {
+  playerId: string;
+  /** Everyone who may be told: not a guest, not deleted. */
+  everyoneIds: readonly string[];
+  gamePlayerIds: readonly string[];
+  /** Who gets `friend_achievement` about the same player (`achievementRecipients`). */
+  friendRecipientIds: readonly string[];
+  blockedIds: ReadonlySet<string>;
+}): string[] {
+  const left = new Set([input.playerId, ...input.gamePlayerIds, ...input.friendRecipientIds]);
+  return [...new Set(input.everyoneIds)].filter((id) => !left.has(id) && !input.blockedIds.has(id));
 }
