@@ -63,6 +63,10 @@ import {
 } from '../lib/roundInviteCopy';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, useTheme, withAlpha } from '../theme';
+import { ModerationLink } from '../components/moderation/ModerationLink';
+import { ReportOrBlockSheet } from '../components/moderation/ReportOrBlockSheet';
+import { MODERATION_TEXT } from '../lib/moderationCopy';
+import { useSession } from '../session';
 
 /**
  * Svarene som stopper skjemaet: et nytt forsøk gir det samme. `game_full` er ikke en av
@@ -79,6 +83,9 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  // #3019: «Rapporter runden» under påmeldingskortet (tegning 7 og 8).
+  const [reportOpen, setReportOpen] = useState(false);
+  const { userId } = useSession();
   const [stop, setStop] = useState<StopReason | null>(null);
   const [error, setError] = useState<RoundInviteFailureWithText | null>(null);
   // #2840: laget er sendt og venter på arrangøren. Står til du går fra skjermen.
@@ -269,6 +276,26 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
     </View>
   );
 
+  // Påmeldingen viser ikke hvem som arrangerer, så rapporten gjelder runden og
+  // går på lenkas id: appen kjenner ikke rundens id før du er med.
+  const report = (
+    <>
+      <ModerationLink
+        label={MODERATION_TEXT.reportRound}
+        onPress={() => setReportOpen(true)}
+        style={styles.reportLink}
+        testID="round-invite-report"
+      />
+      {reportOpen ? (
+        <ReportOrBlockSheet
+          start={{ kind: 'round', round: { target: { kind: 'game_link', shortId }, name: round.name } }}
+          blockerId={userId}
+          onClose={() => setReportOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+
   if (stop === null && (offer === 'join' || offer === 'request')) {
     const onStrong = colors.onStrongWarm;
     const full = offer === 'request' && isRoundFull(view.seats);
@@ -343,6 +370,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
             </Text>
           ) : null}
         </View>
+        {report}
       </ScrollView>
     );
   }
@@ -409,6 +437,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
       </View>
       {/* #2840 del 3: «Laget ditt», når du er kaptein eller medspiller på et lag her. */}
       {view.hasTeamPage ? <TeamLink shortId={shortId} onOpen={openTeam} /> : null}
+      {report}
     </ScrollView>
   );
 }
@@ -463,6 +492,8 @@ function Facts({ view, color }: { view: AppRoundInviteView; color: string }) {
 // Målene er «Bli med i liga»: 6 under toppen og 20 fra kanten, kortene 16 fra kanten
 // og 16 inni, knappen 52 pt høy.
 const styles = StyleSheet.create({
+  // Tegning 7: 16 pt under påmeldingskortet.
+  reportLink: { marginTop: 16 },
   scroll: { flexGrow: 1 },
   head: { paddingTop: 6, paddingHorizontal: 20 },
   title: { ...fraunces(500, 28, 34, { multiline: true }) },

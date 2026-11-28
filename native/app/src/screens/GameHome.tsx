@@ -62,6 +62,12 @@ import { PaymentCard } from '../components/game/PaymentCard';
 import { PrizeTable } from '../components/game/PrizeTable';
 import { PlayerWithdraw } from '../components/game/PlayerWithdraw';
 import { RulesSection } from '../components/game/RulesSection';
+import { ModerationLink } from '../components/moderation/ModerationLink';
+import {
+  ReportOrBlockSheet,
+  type ModerationPerson,
+  type ReportOrBlockStart,
+} from '../components/moderation/ReportOrBlockSheet';
 import { OwnTeamCard } from '../components/signup/OwnTeamCard';
 import { TeamLink } from '../components/signup/TeamLink';
 import { TicketStub } from '../components/game/TicketStub';
@@ -74,6 +80,7 @@ import type { BundlePlayer } from '../data/gameBundle';
 import { fetchOwnProfile, saveHandicap, type OwnProfile } from '../data/profile';
 import { confirmParticipation } from '../data/rosterActions';
 import { displayName } from '../lib/display';
+import { MODERATION_TEXT } from '../lib/moderationCopy';
 import { describeHandicapSaveFailure } from '../lib/handicapCopy';
 import { isHandicapAgeStale } from '../lib/profileCopy';
 import { flightPickerVisible } from '../lib/flightPicker';
@@ -160,6 +167,8 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   // `confirming` is drawn one render late; the ref stops a second tap before that.
   const confirmingHcp = useRef(false);
   const [receipt, setReceipt] = useState(false);
+  // #3019: arket «Rapporter eller blokker» fra startbilletten (tegning 9 og 10).
+  const [moderationOpen, setModerationOpen] = useState(false);
   const updateRef = useRef<ComponentRef<typeof View>>(null);
   const receiptRef = useRef<ComponentRef<typeof View>>(null);
   const focusAfterSheet = useRef<'update' | 'receipt' | null>(null);
@@ -370,6 +379,16 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   // Arrangør = `created_by`, men ikke i en ligaflight (#2688): der har ingen
   // arrangørseksjon, og den som startet flighten trekker seg som alle andre.
   const isOrganiser = isGameOrganiser(game, userId);
+  // #3019: hvem du kan si fra om fra startbilletten. Gjester har ingen konto å
+  // blokkere, og deg selv kan du ikke rapportere; runden dekker gjestenavnene.
+  const moderationPeople: ModerationPerson[] = bundle.players
+    .filter((player) => !player.isGuest && player.userId !== userId)
+    .map((player) => ({ userId: player.userId, name: displayName(player) }));
+  const moderationRound = { target: { kind: 'game' as const, gameId }, name: game.name };
+  const moderationStart: ReportOrBlockStart =
+    moderationPeople.length > 0
+      ? { kind: 'game', round: moderationRound, players: moderationPeople }
+      : { kind: 'round', round: moderationRound };
   const anyWithdrawKind = playerWithdrawKind({ ...game, cupRunning }, me?.player, isOrganiser);
   // En avledet kamp har ingen egne slag å trekke seg fra, men et trekk fra cupen
   // gjelder den også (#2752).
@@ -611,6 +630,22 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         }}
       />
 
+      {/* #3019 (tegning 9): under reglene. Uten medspillere med konto (bare
+          gjester, som ikke kan blokkeres) går lenka rett til rapporten om runden. */}
+      <ModerationLink
+        label={moderationPeople.length > 0 ? MODERATION_TEXT.entry : MODERATION_TEXT.reportRound}
+        onPress={() => setModerationOpen(true)}
+        style={styles.moderationLink}
+        testID="game-home-moderation"
+      />
+      {moderationOpen ? (
+        <ReportOrBlockSheet
+          start={moderationStart}
+          blockerId={userId}
+          onClose={() => setModerationOpen(false)}
+        />
+      ) : null}
+
       {withdrawKind ? (
         <PlayerWithdraw
           gameId={gameId}
@@ -746,6 +781,8 @@ export function RosterRow({
 }
 
 const styles = StyleSheet.create({
+  // Tegning 9: 12 pt under reglene.
+  moderationLink: { marginTop: 12 },
   headerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   /**
    * Designets marger: 16 pt fra kantene, og billetten 8 pt under toppen. Den

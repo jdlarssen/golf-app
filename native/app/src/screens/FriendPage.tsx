@@ -38,6 +38,8 @@ import {
 } from '../data/friends';
 import type { WebApiFailure } from '../data/webApi';
 import { Avatar, Pill, RowsCard, SheetRow, type AvatarTone } from '../components/friends/FriendParts';
+import { ModerationLink } from '../components/moderation/ModerationLink';
+import { ReportOrBlockSheet } from '../components/moderation/ReportOrBlockSheet';
 import { BetaltHakeIcon, ChevronIcon } from '../components/icons/Icons';
 import { openOrReturn } from '../lib/backTo';
 import { friendRelationFor } from '../lib/friendRelation';
@@ -58,6 +60,8 @@ import {
   showAllRounds,
 } from '../lib/friendsCopy';
 import type { ScreenProps } from '../navigation';
+import { MODERATION_TEXT } from '../lib/moderationCopy';
+import { useSession } from '../session';
 import { FONTS, fraunces, useTheme } from '../theme';
 
 /** Forholdet slik siden tegner det. `outgoing` er også «sendt nå». */
@@ -98,6 +102,9 @@ export function FriendPage({ navigation, route }: ScreenProps<'FriendPage'>) {
   const [busy, setBusy] = useState(false);
   const [line, setLine] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  // #3019: arket «Rapporter eller blokker» (tegning 1A og 2).
+  const [moderationOpen, setModerationOpen] = useState(false);
+  const { userId: myId } = useSession();
   // `busy` er først låst når den er tegnet; refen stopper trykk nummer to før det.
   const inFlight = useRef(false);
 
@@ -178,6 +185,16 @@ export function FriendPage({ navigation, route }: ScreenProps<'FriendPage'>) {
     );
   }, [name, remove]);
 
+  // Tegning 6: «Ferdig» etter en blokkering tar deg tilbake til Venner, der
+  // personen ikke står lenger. Et sent svar flytter ikke en annen skjerm (#2757).
+  const onModerationClose = useCallback(
+    ({ blocked }: { blocked: string[] }) => {
+      setModerationOpen(false);
+      if (blocked.includes(userId) && navigation.isFocused()) navigation.goBack();
+    },
+    [navigation, userId],
+  );
+
   const data = friendsLoad.state === 'ready' ? friendsLoad.data : null;
   const relation = data ? friendRelationFor(data, userId) : null;
   // Lista vinner når den er lest. Uten den: et svar med runder betyr at
@@ -244,6 +261,12 @@ export function FriendPage({ navigation, route }: ScreenProps<'FriendPage'>) {
               testID="friend-page-remove"
             />
           </View>
+          <ModerationLink
+            label={MODERATION_TEXT.entry}
+            onPress={() => setModerationOpen(true)}
+            style={styles.moderationAfterRemove}
+            testID="friend-page-moderation"
+          />
         </>
       ) : kind === null ? (
         friendsLoad.state === 'failed' ? (
@@ -300,6 +323,21 @@ export function FriendPage({ navigation, route }: ScreenProps<'FriendPage'>) {
           }
         />
       )}
+      {kind !== null && kind !== 'friend' && userId !== myId ? (
+        <ModerationLink
+          label={MODERATION_TEXT.entry}
+          onPress={() => setModerationOpen(true)}
+          style={styles.moderationAfterHint}
+          testID="friend-page-moderation"
+        />
+      ) : null}
+      {moderationOpen ? (
+        <ReportOrBlockSheet
+          start={{ kind: 'person', person: { userId, name: name || null } }}
+          blockerId={myId}
+          onClose={onModerationClose}
+        />
+      ) : null}
     </ScrollView>
   );
 }
@@ -680,6 +718,10 @@ const styles = StyleSheet.create({
   showAllText: { fontSize: 15, lineHeight: 20, fontFamily: FONTS.sansSemiBold },
 
   removeSlot: { marginTop: 24, marginHorizontal: 16 },
+  // Tegning 1A: 8 pt under «Fjern venn».
+  moderationAfterRemove: { marginTop: 8 },
+  // Ikke tegnet: samme luft under hintet som under «Fjern venn».
+  moderationAfterHint: { marginTop: 8 },
   rowsSlot: { marginTop: 18, marginHorizontal: 16 },
   actionSlot: { marginTop: 18, marginHorizontal: 16 },
   // Med en feillinje over står knappen 12 under den (tegning 7).
