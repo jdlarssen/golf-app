@@ -52,6 +52,7 @@ import { Tap } from '../components/Tap';
 import { fetchOwnProfile, saveProfile } from '../data/profile';
 import { backTo } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
+import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import { PROFILE_TEXT, describeProfileSaveFailure } from '../lib/profileCopy';
 import type { ScreenProps } from '../navigation';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
@@ -203,7 +204,19 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
    * «Lagrer …» leser som at appen hang hvis navigeringen skulle utebli.
    */
   const onSave = useCallback(() => {
-    if (!values || saving.current) return;
+    if (!values || !initial || saving.current) return;
+    // #3019: ordfilteret før lagringen, med feltets navn (tegning 14). Bare felt
+    // spilleren har endret, som databasen: et navn som alt står, sier den ikke
+    // nei til.
+    const changed = (now: string, before: string) => (now.trim() !== before.trim() ? now : null);
+    const blocked = firstBlockedWordLine([
+      { field: FILTER_FIELDS.name, value: changed(values.name, initial.name) },
+      { field: FILTER_FIELDS.nickname, value: changed(values.nickname, initial.nickname) },
+    ]);
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
     saving.current = true;
     setPending(true);
     setError(null);
@@ -245,7 +258,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
         setPending(false);
         setError(describeProfileSaveFailure('update_failed'));
       });
-  }, [navigation, returnTo, values, leaveWhenFocused]);
+  }, [initial, navigation, returnTo, values, leaveWhenFocused]);
 
   if (loadFailed) {
     return (

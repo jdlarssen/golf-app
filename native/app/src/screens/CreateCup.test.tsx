@@ -4,6 +4,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { AppCupSetupView } from '../../../../lib/cup/appCupSetupView';
 import { createCup, fetchCupSetup, saveCupPlan, saveCupSideAwards } from '../data/cupSetup';
+import { blockedWordLine } from '../lib/moderationCopy';
 import type { ScreenProps } from '../navigation';
 import { CreateCup } from './CreateCup';
 
@@ -173,6 +174,19 @@ describe('en ny cup', () => {
     await renderWizard();
     await next();
     expect(screen.getByTestId('create-cup-error')).toHaveTextContent('Lagene må ha forskjellige navn.');
+    expect(screen.getByTestId('create-cup-details')).toBeTruthy();
+  });
+
+  // #3019, tegning 14: feltets navn først, der stegets feil står.
+  it('sender ikke et lagnavn med et ord fra ordlista, og sier hvilket felt', async () => {
+    await renderWizard();
+    await fireEvent.changeText(screen.getByTestId('create-cup-name-input'), 'Høstcupen');
+    await fireEvent.changeText(screen.getByTestId('create-cup-team1'), 'Nord');
+    await fireEvent.changeText(screen.getByTestId('create-cup-team2'), 'Team Wanker');
+    await next();
+
+    expect(screen.getByTestId('create-cup-error')).toHaveTextContent(blockedWordLine('Lagnavnet'));
+    expect(createCup).not.toHaveBeenCalled();
     expect(screen.getByTestId('create-cup-details')).toBeTruthy();
   });
 

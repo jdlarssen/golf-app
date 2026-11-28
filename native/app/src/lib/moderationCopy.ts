@@ -4,6 +4,7 @@
 // `Konto-*`, `Filter-14`, `Vilkar-15`) står ordrett. Feilmeldingene er ikke
 // tegnet; de følger appens andre feillinjer («… Prøv igjen.»).
 import { CONTACT_EMAIL } from '../../../../lib/legal/terms';
+import { containsBlockedWord } from '../../../../lib/moderation/blockedWords';
 import type { ReportReason } from '../../../../lib/moderation/reportInput';
 import type { BlockWriteFailure } from '../data/blocks';
 import type { ReportFailure } from '../data/reports';
@@ -171,3 +172,33 @@ export function describeBlocksLoadFailure(reason: WebApiFailure | 'load_failed')
  */
 export const blockedWordLine = (field: string, other: 'et annet' | 'en annen' = 'et annet') =>
   `${field} har et ord som ikke er lov i Tørny. Velg ${other}.`;
+
+/** #3019: feltnavnene i linja over, med stor forbokstav og bestemt form. */
+export const FILTER_FIELDS = {
+  name: 'Navnet',
+  nickname: 'Kallenavnet',
+  round: 'Rundenavnet',
+  prize: 'Premieteksten',
+  sponsor: 'Sponsornavnet',
+  course: 'Banenavnet',
+  tee: 'Teenavnet',
+  cup: 'Cupnavnet',
+  team: 'Lagnavnet',
+} as const;
+
+/** Ett felt skjemaet sjekker før det sender. `other` følger kjønnet, som over. */
+export type FilterField = {
+  field: string;
+  value: string | null | undefined;
+  other?: 'et annet' | 'en annen';
+};
+
+/**
+ * #3019: sjekken før skrivingen. Linja for det første feltet med et ord fra
+ * ordlista, ellers `null`. Lista er den samme databasen bruker
+ * (`lib/moderation/blockedWords.ts`), så databasen er fortsatt porten.
+ */
+export function firstBlockedWordLine(fields: readonly FilterField[]): string | null {
+  const hit = fields.find((f) => containsBlockedWord(f.value));
+  return hit ? blockedWordLine(hit.field, hit.other) : null;
+}

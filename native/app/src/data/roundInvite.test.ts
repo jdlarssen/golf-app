@@ -181,6 +181,8 @@ describe('lagpåmeldingen (#2840)', () => {
     [400, 'slots_count_wrong'],
     [400, 'duplicate_members'],
     [400, 'self_in_slots'],
+    // #3019: ordfilteret i 0259 sa nei til lagnavnet.
+    [400, 'blocked_word'],
     [403, 'teammate_not_friend'],
     [409, 'game_locked'],
     [409, 'signup_closed'],

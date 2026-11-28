@@ -35,6 +35,7 @@ import {
   setupLoadFailureText,
 } from '../lib/cupSetupCopy';
 import { sideAwardKind } from '../lib/cupManageCopy';
+import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
@@ -209,6 +210,20 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
 
   const submit = async () => {
     if (sending.current) return;
+    // #3019: ordfilteret før skrivingen, med feltets navn (tegning 14). Navnene
+    // skrives bare på det første steget.
+    const blocked =
+      step === 'details'
+        ? firstBlockedWordLine([
+            { field: FILTER_FIELDS.cup, value: name },
+            { field: FILTER_FIELDS.team, value: team1 },
+            { field: FILTER_FIELDS.team, value: team2 },
+          ])
+        : null;
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
     sending.current = true;
     setBusy(true);
     setError(null);

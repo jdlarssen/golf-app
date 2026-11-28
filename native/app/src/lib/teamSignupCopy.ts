@@ -54,6 +54,9 @@ export const TEAM_SIGNUP_TEXT = {
   alreadyRegistered: 'Du er allerede påmeldt dette spillet.',
   wrongType: 'Dette spillet tar ikke imot lagpåmelding.',
   modeNoTeams: 'Spillformen støtter ikke lag. Be arrangøren bytte påmeldingen til «Individuelt».',
+  // #3019: samme setning som tegning 14 gir lagnavnet, så sjekken før sendingen
+  // og databasens nei sier det samme.
+  teamNameBlocked: 'Lagnavnet har et ord som ikke er lov i Tørny. Velg et annet.',
 
   // --- Appens egne ----------------------------------------------------------------
   nameEmpty: 'Skriv inn et lagnavn.',
@@ -206,6 +209,8 @@ export function describeTeamSignupFailure(reason: TeamSignupFailureWithText): st
       return TEAM_SIGNUP_TEXT.gameFull;
     case 'team_name_invalid':
       return TEAM_SIGNUP_TEXT.teamNameInvalid;
+    case 'blocked_word':
+      return TEAM_SIGNUP_TEXT.teamNameBlocked;
     case 'slots_count_wrong':
       return TEAM_SIGNUP_TEXT.slotsCountWrong;
     case 'self_in_slots':

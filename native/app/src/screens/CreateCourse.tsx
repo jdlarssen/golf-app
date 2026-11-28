@@ -27,6 +27,7 @@ import { isDeviceOnline } from '../data/syncTriggers';
 import { backTo } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { COURSE_TEXT, describeCourseProblem, describeCourseSaveFailure } from '../lib/courseCopy';
+import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import { courseDraftProblem, emptyCourseDraft, parseCourseDraft } from '../lib/courseDraft';
 import type { ScreenProps } from '../navigation';
 import { useTheme } from '../theme';
@@ -58,6 +59,16 @@ export function CreateCourse({ navigation, route }: ScreenProps<'CreateCourse'>)
   async function save() {
     // Dobbelttrykk-låsen står først: kallet er ikke idempotent.
     if (blocked || saving.current) return;
+    // #3019: ordfilteret før skrivingen, med feltets navn (tegning 14). Tee-ene
+    // fra fargechipsene har faste navn; bare «+ Annen» kan bære et ord herfra.
+    const blockedLine = firstBlockedWordLine([
+      { field: FILTER_FIELDS.course, value: draft.name },
+      ...draft.tees.map((tee) => ({ field: FILTER_FIELDS.tee, value: tee.name })),
+    ]);
+    if (blockedLine) {
+      setFailure(blockedLine);
+      return;
+    }
     if (!isDeviceOnline()) {
       setFailure(describeCourseSaveFailure('network'));
       return;

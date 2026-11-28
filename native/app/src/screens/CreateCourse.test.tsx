@@ -8,6 +8,7 @@ import { ScrollView } from 'react-native';
 import { createCourse } from '../data/createCourse';
 import { fetchSimilarCourses } from '../data/similarCourses';
 import { isDeviceOnline } from '../data/syncTriggers';
+import { blockedWordLine } from '../lib/moderationCopy';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
 import { CreateCourse } from './CreateCourse';
@@ -110,6 +111,18 @@ describe('CreateCourse', () => {
     expect(parsed.teeBoxes[0].course_rating_mens).toBe(70.5);
     expect(navigation.popTo).toHaveBeenCalledWith('CreateGame', { createdCourseId: 'new-course' });
     expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  // #3019, tegning 14: feltets navn først, der lagringens feil står.
+  it('sender ikke et banenavn med et ord fra ordlista, og sier hvilket felt', async () => {
+    const { view } = renderScreen();
+    await view;
+    await fillValidCourse();
+    await fireEvent.changeText(screen.getByTestId('course-name'), 'Wanker Golfbane');
+    await fireEvent.press(screen.getByTestId('course-save'));
+
+    expect(screen.getByTestId('course-save-error').props.children).toBe(blockedWordLine('Banenavnet'));
+    expect(saveMock).not.toHaveBeenCalled();
   });
 
   it('«Bruk denne» går samme vei med den eksisterende banen', async () => {

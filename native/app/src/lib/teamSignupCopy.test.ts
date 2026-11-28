@@ -2,6 +2,7 @@
 // appens tekst låst mot `messages/no.json`, så de to ikke glir fra hverandre.
 import source from '../../../../messages/no.json';
 import { validateTeamName } from '../../../../lib/games/teamName';
+import { blockedWordLine } from './moderationCopy';
 import { ROUND_INVITE_TEXT } from './roundInviteCopy';
 import { OFFLINE_NOTE } from './rosterCopy';
 import {
@@ -47,6 +48,7 @@ describe('nettsidens ordlyd', () => {
     ['alreadyRegistered', TEAM_SIGNUP_TEXT.alreadyRegistered, errors.already_registered],
     ['wrongType', TEAM_SIGNUP_TEXT.wrongType, errors.wrong_type],
     ['modeNoTeams', TEAM_SIGNUP_TEXT.modeNoTeams, errors.mode_does_not_support_teams],
+    ['teamNameBlocked', TEAM_SIGNUP_TEXT.teamNameBlocked, errors.blocked_word],
   ])('%s er nettsidens', (_key, app, web) => {
     expect(app).toBe(web);
   });
@@ -145,6 +147,8 @@ describe('feilene', () => {
     ['team_full', TEAM_SIGNUP_TEXT.teamFull],
     ['duplicate_members', TEAM_SIGNUP_TEXT.duplicateMembers],
     ['wrong_mode', ROUND_INVITE_TEXT.wrongMode],
+    // #3019: tegning 14 sin form, med feltets navn først.
+    ['blocked_word', blockedWordLine('Lagnavnet')],
     ['offline', OFFLINE_NOTE],
     ['db_error', ROUND_INVITE_TEXT.saveFailed],
   ] as const)('%s → teksten sin', (reason, text) => {

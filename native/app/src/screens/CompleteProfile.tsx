@@ -34,10 +34,11 @@ import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nameInitials } from '../../../../lib/names/initials';
 import { fetchOnboardingGame, type OnboardingGame } from '../data/onboardingGame';
-import { saveProfile, type OwnProfile, type ProfileSaveFailure } from '../data/profile';
+import { saveProfile, type OwnProfile } from '../data/profile';
+import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import {
   ONBOARDING_TEXT,
-  describeProfileSaveFailure,
+  describeOnboardingSaveFailure,
   onboardingGameDate,
   onboardingGameLine,
   onboardingGameTitle,
@@ -68,7 +69,8 @@ export function CompleteProfile({
   const [focus, setFocus] = useState<'name' | 'hcp' | null>(null);
   const [game, setGame] = useState<OnboardingGame | null>(null);
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<ProfileSaveFailure | null>(null);
+  // Setningen, ikke koden: sjekken før lagringen (#3019) har sin egen linje.
+  const [failure, setFailure] = useState<string | null>(null);
   // Feilmeldingen står over feltene; på en liten skjerm kan den være rullet ut
   // av syne når «Sett i gang» trykkes.
   const scrollRef = useRef<ScrollView>(null);
@@ -83,10 +85,25 @@ export function CompleteProfile({
     };
   }, [userId]);
 
+  // Feilmeldingen står over feltene, og på en liten skjerm kan den være rullet
+  // ut av syne. Skjermleseren får den lest opp.
+  const showFailure = (text: string) => {
+    setFailure(text);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    AccessibilityInfo.announceForAccessibility(text);
+  };
+
   const onSave = () => {
     // Feilmeldingen står over feltene, som på nettsiden. Med tastaturet nede
     // står den på skjermen, og skjermleseren får den lest opp.
     Keyboard.dismiss();
+    // #3019: ordfilteret før lagringen, med feltets navn (tegning 14). Bare
+    // navnet: kallenavnet sendes uendret, og det sier databasen ikke nei til.
+    const blocked = firstBlockedWordLine([{ field: FILTER_FIELDS.name, value: name }]);
+    if (blocked) {
+      showFailure(blocked);
+      return;
+    }
     setPending(true);
     setFailure(null);
     void saveProfile({
@@ -105,14 +122,12 @@ export function CompleteProfile({
           return;
         }
         setPending(false);
-        setFailure(result.reason);
-        scrollRef.current?.scrollTo({ y: 0, animated: true });
-        AccessibilityInfo.announceForAccessibility(describeProfileSaveFailure(result.reason));
+        showFailure(describeOnboardingSaveFailure(result.reason));
       })
       .catch((err: unknown) => {
         console.error('[CompleteProfile] lagring kastet', err);
         setPending(false);
-        setFailure('update_failed');
+        setFailure(describeOnboardingSaveFailure('update_failed'));
       });
   };
 
@@ -176,7 +191,7 @@ export function CompleteProfile({
 
         {failure ? (
           <Text style={[ui.error, styles.error]} testID="complete-profile-error">
-            {describeProfileSaveFailure(failure)}
+            {failure}
           </Text>
         ) : null}
 

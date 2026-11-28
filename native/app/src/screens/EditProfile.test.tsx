@@ -24,6 +24,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Keyboard } from 'react-native';
 import { fetchOwnProfile, saveProfile } from '../data/profile';
+import { blockedWordLine } from '../lib/moderationCopy';
 import { PROFILE_TEXT, describeProfileSaveFailure } from '../lib/profileCopy';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
@@ -256,6 +257,53 @@ describe('EditProfile', () => {
 
     await fireEvent.changeText(screen.getByTestId('edit-profile-hcp'), '4');
     expect(screen.queryByTestId('edit-profile-error')).toBeNull();
+  });
+});
+
+describe('EditProfile: ordfilteret (#3019)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    fetchOwnProfileMock.mockResolvedValue({
+      name: MY_NAME,
+      nickname: null,
+      hcpIndex: STORED_HCP,
+      handicapUpdatedAt: new Date().toISOString(),
+      gender: 'mens',
+      level: 'normal',
+    });
+  });
+
+  // Tegning 14: linja står under «Lagre», med feltets navn først.
+  it('sender ikke et kallenavn med et ord fra ordlista, og sier hvilket felt', async () => {
+    await renderScreen();
+
+    await fireEvent.changeText(screen.getByTestId('edit-profile-nickname'), 'The Wanker');
+    await fireEvent.press(screen.getByTestId('edit-profile-save'));
+
+    expect(screen.getByTestId('edit-profile-error')).toHaveTextContent(blockedWordLine('Kallenavnet'));
+    expect(saveProfileMock).not.toHaveBeenCalled();
+  });
+
+  // Databasen sjekker bare det som endres. Et gammelt kallenavn stopper ikke en
+  // lagring av handicapet.
+  it('lar et kallenavn som alt står, være i fred', async () => {
+    fetchOwnProfileMock.mockResolvedValue({
+      name: MY_NAME,
+      nickname: 'The Wanker',
+      hcpIndex: STORED_HCP,
+      handicapUpdatedAt: new Date().toISOString(),
+      gender: 'mens',
+      level: 'normal',
+    });
+    saveProfileMock.mockResolvedValue({ ok: true });
+    await renderScreen();
+
+    await fireEvent.changeText(screen.getByTestId('edit-profile-hcp'), '4');
+    await fireEvent.press(screen.getByTestId('edit-profile-save'));
+
+    await waitFor(() => {
+      expect(saveProfileMock).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

@@ -144,7 +144,7 @@ describe('describeHandicapSaveFailure', () => {
     expect(describeHandicapSaveFailure('unauthorized')).toBe(describeProfileSaveFailure('unauthorized'));
   });
 
-  it.each(['update_failed', 'hcp_invalid', 'name_required', 'no-web-base-url'] as const)(
+  it.each(['update_failed', 'hcp_invalid', 'name_required', 'no-web-base-url', 'blocked_word', 'text_too_long'] as const)(
     '%s gir tegningens feillinje',
     (reason) => {
       expect(describeHandicapSaveFailure(reason)).toBe('Noe gikk galt. Prøv igjen.');

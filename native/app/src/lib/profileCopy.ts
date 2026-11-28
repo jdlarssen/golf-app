@@ -718,9 +718,29 @@ export function describeProfileSaveFailure(reason: ProfileSaveFailure): string {
     // = profile.errors.level_invalid
     case 'level_invalid':
       return 'Ugyldig spillerklasse.';
+    // = profile.errors.blocked_word. #3019: databasen sa nei, selv om skjermen
+    // sjekket ordene før den sendte (en liste som har drevet fra hverandre).
+    case 'blocked_word':
+      return 'Navnet eller kallenavnet har et ord som ikke er lov i Tørny. Velg et annet.';
+    // = profile.errors.text_too_long. #3019: taket er PLAYER_NAME_MAX og
+    // NICKNAME_MAX (`lib/moderation/textLimits.ts`).
+    case 'text_too_long':
+      return 'Navnet eller kallenavnet er for langt. Bruk høyst 60 tegn.';
     // = profile.errors.unknown. Catch-all for alt ruta ikke navnga, inkludert
     // en 0-rads skriving (AGENTS trap 2) som ruta melder som 500.
     case 'update_failed':
       return 'Noe gikk galt. Prøv igjen.';
   }
+}
+
+/**
+ * #3019: «Fullfør profilen» viser bare navnet, så ordfilteret og lengdetaket får
+ * webbens `onboarding.errors`-setning der. Resten er profilskjemaets.
+ */
+export function describeOnboardingSaveFailure(reason: ProfileSaveFailure): string {
+  // = onboarding.errors.blocked_word
+  if (reason === 'blocked_word') return 'Navnet har et ord som ikke er lov i Tørny. Velg et annet.';
+  // = onboarding.errors.text_too_long
+  if (reason === 'text_too_long') return 'Navnet er for langt. Bruk høyst 60 tegn.';
+  return describeProfileSaveFailure(reason);
 }

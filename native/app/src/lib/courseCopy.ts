@@ -10,6 +10,7 @@
 // rød `tsc` til noen har skrevet setningen.
 import { TEE_BOUNDS } from '../../../../lib/courses/coursePayload';
 import { addAnywayName } from '../../../../lib/courses/similarCoursesPanel';
+import type { CreateCourseFailure } from '../data/createCourse';
 import type { CourseDraftProblem } from './courseDraft';
 import { formatNameList } from './display';
 
@@ -62,6 +63,8 @@ export const COURSE_TEXT = {
   saving: 'Lagrer …',
   saveFailed: 'Noe gikk galt under lagring. Prøv igjen.',
   saveOffline: 'Fikk ikke kontakt. Sjekk nettet og prøv igjen.',
+  saveBlockedWord: 'Banenavnet eller et teenavn har et ord som ikke er lov i Tørny. Velg et annet.',
+  saveTooLong: 'Banenavnet eller et teenavn er for langt. Bruk høyst 120 tegn.',
 } as const;
 
 const list = (numbers: readonly number[]) => formatNameList(numbers.map(String));
@@ -117,8 +120,22 @@ export function describeMissingCount(count: number): string {
   return `Mangler ${count} indekser. Hvert tall fra 1 til 18 brukes én gang.`;
 }
 
-export function describeCourseSaveFailure(code: 'network' | 'not_authenticated' | 'db' | 'no_row'): string {
-  return code === 'network' ? COURSE_TEXT.saveOffline : COURSE_TEXT.saveFailed;
+export function describeCourseSaveFailure(code: CreateCourseFailure): string {
+  switch (code) {
+    case 'network':
+      return COURSE_TEXT.saveOffline;
+    // #3019: databasen sa nei selv om skjemaet sjekket ordene før det sendte
+    // (lista har drevet fra hverandre), eller et navn er over 120 tegn
+    // (`COURSE_NAME_MAX`, `TEE_NAME_MAX`).
+    case 'blocked_word':
+      return COURSE_TEXT.saveBlockedWord;
+    case 'text_too_long':
+      return COURSE_TEXT.saveTooLong;
+    case 'not_authenticated':
+    case 'db':
+    case 'no_row':
+      return COURSE_TEXT.saveFailed;
+  }
 }
 
 export function parTotalLine(total: number): string {

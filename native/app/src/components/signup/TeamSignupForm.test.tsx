@@ -9,6 +9,7 @@ import { AccessibilityInfo, Share } from 'react-native';
 import type { AppTeamSignupForm } from '../../../../../lib/games/appRoundInviteView';
 import type { FriendItem, FriendsLoadResult } from '../../data/friends';
 import type { TeamSignupResult } from '../../data/roundInvite';
+import { blockedWordLine } from '../../lib/moderationCopy';
 import { ROUND_INVITE_TEXT } from '../../lib/roundInviteCopy';
 import { TEAM_SIGNUP_TEXT, noHitLine, pickMoreLabel, submitTeamLabel } from '../../lib/teamSignupCopy';
 import { TeamSignupForm } from './TeamSignupForm';
@@ -265,6 +266,17 @@ describe('lagnavnet uten «Ferdig»', () => {
     await fireEvent.press(submit());
     expect(registerTeam).not.toHaveBeenCalled();
     expect(screen.getByTestId('team-form-name-error')).toHaveTextContent('Lagnavnet må ha minst 3 tegn.');
+  });
+
+  // #3019, tegning 14: feltets navn først, der sendingens feil står.
+  it('et lagnavn med et ord fra ordlista sendes ikke, og linja sier hvilket felt', async () => {
+    await renderForm();
+    await pick('ola', 'kari', 'per');
+    await fireEvent.press(screen.getByTestId('team-form-name'));
+    await fireEvent.changeText(screen.getByTestId('team-form-name-input'), 'Wanker United');
+    await fireEvent.press(submit());
+    expect(registerTeam).not.toHaveBeenCalled();
+    expect(screen.getByTestId('team-form-error')).toHaveTextContent(blockedWordLine('Lagnavnet'));
   });
 
   it('å forlate feltet beholder et gyldig navn', async () => {

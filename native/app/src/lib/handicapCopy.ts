@@ -158,6 +158,10 @@ export function describeHandicapSaveFailure(reason: ProfileSaveFailure): string 
     case 'hcp_invalid':
     case 'gender_required':
     case 'level_invalid':
+    // #3019: navn og kallenavn sendes uendret herfra, og et uendret navn sier
+    // ordfilteret ikke nei til. Kommer de likevel, er det ingenting å rette her.
+    case 'blocked_word':
+    case 'text_too_long':
     case 'update_failed':
       return HANDICAP_TEXT.somethingWrong;
   }

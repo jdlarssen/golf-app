@@ -39,6 +39,7 @@ import {
   describeDataExportFailure,
   PROFILE_TEXT,
   describeHandicapAge,
+  describeOnboardingSaveFailure,
   describeProfileSaveFailure,
   formatHcpNb,
   handicapSeasonChange,
@@ -78,6 +79,9 @@ const SAVE_FAILURE_MAP = {
   hcp_invalid: 'hcp_invalid',
   gender_required: 'gender_required',
   level_invalid: 'level_invalid',
+  // #3019: ordfilteret og lengdetaket i databasen (0259).
+  blocked_word: 'blocked_word',
+  text_too_long: 'text_too_long',
   // Ruta svarer `update_failed`; webbens copy-nøkkel for samme utfall heter
   // `unknown`. Kartet står her, ikke i datalaget.
   update_failed: 'unknown',
@@ -93,12 +97,7 @@ const MIRRORED_SAVE_FAILURES = Object.entries(SAVE_FAILURE_MAP).filter(
 );
 
 /** Nøkler under `profile.errors` appen med vilje IKKE viser. Ingen i dag. */
-const WEB_ONLY_ERRORS: Partial<Record<WebErrorKey, string>> = {
-  // #3019 PR A: ordfilteret og lengdetaket i databasen (0259). Appens tekst for
-  // dem kommer i PR B, som flytter dem over i appens kart.
-  blocked_word: '#3019 PR B gir appen ordfilter-teksten',
-  text_too_long: '#3019 PR B gir appen teksten for lengdetaket',
-};
+const WEB_ONLY_ERRORS: Partial<Record<WebErrorKey, string>> = {};
 
 describe('PROFILE_TEXT', () => {
   it.each(Object.entries(PROFILE_TEXT))('«%s» er en ferdig tekst', (_key, text) => {
@@ -320,6 +319,23 @@ describe('describeProfileSaveFailure', () => {
     const sentences = SAVE_FAILURES.map(describeProfileSaveFailure);
     expect(new Set(sentences).size).toBe(SAVE_FAILURES.length);
   });
+});
+
+// #3019: «Fullfør profilen» viser bare navnet. Ordfilteret og lengdetaket får
+// webbens `onboarding.errors`, resten er profilskjemaets setning.
+describe('describeOnboardingSaveFailure', () => {
+  const webOnboarding: Record<string, string> = source.onboarding.errors;
+
+  it.each(['blocked_word', 'text_too_long'] as const)('viser webbens onboarding-melding for «%s»', (reason) => {
+    expect(describeOnboardingSaveFailure(reason)).toBe(webOnboarding[reason]);
+  });
+
+  it.each(['name_required', 'hcp_invalid', 'update_failed', 'offline'] as const)(
+    'deler resten med profilskjemaet («%s»)',
+    (reason) => {
+      expect(describeOnboardingSaveFailure(reason)).toBe(describeProfileSaveFailure(reason));
+    },
+  );
 });
 
 describe('formatHcpNb', () => {
