@@ -16,7 +16,7 @@ import {
   sendFcmNotification,
 } from './fcm';
 import { buildNotificationText } from '@/lib/notifications/cardContent';
-import { notificationDestination } from '@/lib/notifications/deeplink';
+import { appOnlyDestination, notificationDestination } from '@/lib/notifications/deeplink';
 import { withReadMarker } from '@/lib/notifications/readMarker';
 import { getInboxTranslator } from '@/lib/notifications/inboxTranslator';
 import type { NotificationKind, NotificationPayload } from '@/lib/notifications/types';
@@ -81,12 +81,17 @@ export async function sendPushToUser<K extends NotificationKind>(opts: {
 
     const t = await getInboxTranslator(opts.locale);
     const { title, detail } = buildNotificationText(opts.kind, opts.payload, t);
-    const destination =
-      notificationDestination({ kind: opts.kind, payload: opts.payload }) ?? '/';
-    // Same url for every channel: the page the tap opens reads the marker.
-    const url = opts.notificationId
-      ? withReadMarker(destination, opts.notificationId)
-      : destination;
+    const target = { kind: opts.kind, payload: opts.payload };
+    const webPath = notificationDestination(target);
+    const destination = webPath ?? '/';
+    // #2894: a phone also opens the screens only the app has (Æreslista).
+    const appDestination = webPath ?? appOnlyDestination(target) ?? '/';
+    // The same page for every channel where both have it: the page the tap
+    // opens reads the marker.
+    const withMarker = (path: string) =>
+      opts.notificationId ? withReadMarker(path, opts.notificationId) : path;
+    const url = withMarker(destination);
+    const appUrl = withMarker(appDestination);
     // Cap lengths so admin-authored content (product_update has no max length)
     // can't overflow the push service's ~4 KB payload limit and silently fail.
     const body = JSON.stringify({
@@ -97,8 +102,8 @@ export async function sendPushToUser<K extends NotificationKind>(opts: {
     });
 
     // #2749: the app shows the entry fee, so APNs and FCM get the web text.
-    const apnsPayload = buildApnsPayload(title, detail, url, opts.kind);
-    const fcmContent = buildFcmMessage(title, detail, url, opts.kind);
+    const apnsPayload = buildApnsPayload(title, detail, appUrl, opts.kind);
+    const fcmContent = buildFcmMessage(title, detail, appUrl, opts.kind);
 
     await Promise.allSettled([
       ...rows.map(async (sub) => {

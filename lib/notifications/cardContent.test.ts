@@ -643,3 +643,45 @@ describe('buildNotificationText — organizer_evening_status (#2483)', () => {
     expect([t.title.length <= TITLE_MAX, t.detail.length <= BODY_MAX]).toEqual([true, true]);
   });
 });
+
+describe('buildNotificationText — rare_shot_shared (#2894)', () => {
+  const real = (locale: 'no' | 'en') =>
+    createTranslator({
+      locale,
+      messages: locale === 'no' ? noMessages : enMessages,
+      namespace: 'inbox',
+      timeZone: 'Europe/Oslo',
+    }) as unknown as NotificationTranslator;
+  const base = {
+    player_id: '22222222-2222-2222-2222-222222222222',
+    player_name: 'Marte L.',
+    course_name: 'Bogstad',
+  };
+  const text = (payload: object, locale: 'no' | 'en') =>
+    buildNotificationText('rare_shot_shared', payload as NotificationPayload, real(locale));
+
+  it('the drawing\'s words: «Marte L. fikk hole-in-one», «Hull 7 på Bogstad»', () => {
+    const payload = { ...base, moments: [{ kind: 'hole_in_one', hole_number: 7 }] };
+    expect(text(payload, 'no')).toEqual({ title: 'Marte L. fikk hole-in-one', detail: 'Hull 7 på Bogstad' });
+    expect(text(payload, 'en')).toEqual({ title: 'Marte L. got a hole-in-one', detail: 'Hole 7 at Bogstad' });
+  });
+
+  it('«Marte L. fikk albatross»; a hole-in-one names the title when there are both', () => {
+    expect(text({ ...base, moments: [{ kind: 'albatross', hole_number: 9 }] }, 'no').title).toBe(
+      'Marte L. fikk albatross',
+    );
+    const both = {
+      ...base,
+      moments: [
+        { kind: 'hole_in_one', hole_number: 7 },
+        { kind: 'albatross', hole_number: 9 },
+      ],
+    };
+    expect(text(both, 'no')).toEqual({ title: 'Marte L. fikk hole-in-one', detail: 'Hull 7 og 9 på Bogstad' });
+  });
+
+  it('a missing name is «En spiller», a missing course leaves the course out', () => {
+    const payload = { ...base, player_name: null, course_name: null, moments: [{ kind: 'hole_in_one', hole_number: 7 }] };
+    expect(text(payload, 'no')).toEqual({ title: 'En spiller fikk hole-in-one', detail: 'Hull 7' });
+  });
+});

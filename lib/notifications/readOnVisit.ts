@@ -113,6 +113,8 @@ export const INBOX_ONLY_KINDS: readonly NotificationKind[] = [
   'product_update',
   // #2481: the game is deleted before the notice is written.
   'game_cancelled',
+  // #2894: the web has no Æreslista; the app's list does not read it either.
+  'rare_shot_shared',
 ];
 
 /**

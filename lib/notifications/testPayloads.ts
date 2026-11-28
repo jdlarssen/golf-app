@@ -136,4 +136,10 @@ export const testPayloads: { [K in NotificationKind]: NotificationPayload<K> } =
     league_id: null,
     moments: [{ kind: 'eagle', hole_number: 4 }],
   },
+  rare_shot_shared: {
+    player_id: OTHER_ID,
+    player_name: 'Per H.',
+    course_name: 'Bane',
+    moments: [{ kind: 'hole_in_one', hole_number: 7 }],
+  },
 };

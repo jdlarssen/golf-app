@@ -207,5 +207,20 @@ export function notificationDestination(n: DeeplinkInput): string | null {
       const p = n.payload as NotificationPayload<'friend_achievement'>;
       return p.league_id ? `/liga/${p.league_id}` : '/profile/venner';
     }
+    case 'rare_shot_shared':
+      // #2894: Æreslista lives only in the app (`appOnlyDestination`), and the
+      // recipient cannot open the game (RLS, #1542). On the web the card
+      // carries the whole message, like `game_cancelled`.
+      return null;
   }
+}
+
+/**
+ * #2894: a screen only the app has, for a notice the web has no page for
+ * (`notificationDestination` gives `null`). The app's inbox (`inboxWire.ts`)
+ * and the push to a phone (APNs, FCM) use it; the web inbox and Web Push do
+ * not. The app maps the path to its screen (`native/app/src/lib/pushRoute.ts`).
+ */
+export function appOnlyDestination(n: DeeplinkInput): string | null {
+  return n.kind === 'rare_shot_shared' ? '/aeresliste' : null;
 }

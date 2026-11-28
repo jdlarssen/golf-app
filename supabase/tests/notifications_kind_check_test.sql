@@ -15,6 +15,8 @@
 -- 'friend_achievement' (0234, #2800). The organiser's status the evening
 -- before a scheduled round writes 'organizer_evening_status' (0241, #2483).
 -- A player whose own start time moved writes 'tee_time_changed' (0243, #2451).
+-- A gross hole-in-one or albatross told to everyone in Tørny writes
+-- 'rare_shot_shared' (0260, #2894).
 -- Before their
 -- migration the CHECK refused them, and `notify` only logged the failure: no
 -- inbox row, no push, no mail.
@@ -33,8 +35,9 @@
 --    11. kind = 'friend_achievement'       → lives
 --    12. kind = 'organizer_evening_status' → lives
 --    13. kind = 'tee_time_changed'         → lives
+--    14. kind = 'rare_shot_shared'         → lives
 --   FORBIDDEN:
---    14. kind = 'not_a_kind'               → 23514 (check_violation)
+--    15. kind = 'not_a_kind'               → 23514 (check_violation)
 --
 -- Inserts run as the service role, the only role that writes notifications
 -- (there is no insert policy). The insert and the check are separate
@@ -45,7 +48,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(15);
 
 \ir fixtures/rls_helpers.psql
 
@@ -155,6 +158,15 @@ select lives_ok(
              jsonb_build_object('game_id', torny_rls.game_id(), 'game_name', 'Lørdagsrunden',
                                 'tee_off_at', '2026-10-03T07:10:00.000Z')) $$,
   'a tee_time_changed notification can be inserted'
+);
+
+select lives_ok(
+  $$ insert into public.notifications (user_id, kind, payload)
+     values (torny_rls.active_id(), 'rare_shot_shared',
+             jsonb_build_object('player_id', torny_rls.flightmate_id(), 'player_name', 'Anders L.',
+                                'course_name', 'Bogstad',
+                                'moments', jsonb_build_array(jsonb_build_object('kind', 'hole_in_one', 'hole_number', 7)))) $$,
+  'a rare_shot_shared notification can be inserted'
 );
 
 select throws_ok(

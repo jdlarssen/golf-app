@@ -387,6 +387,27 @@ describe('buildInboxEntryView', () => {
     return buildInboxEntryView(s[section][0]!, section, c);
   }
 
+  // #2894: the drawing, group 14. The player is a stranger, so the title keeps
+  // the public name, the disc has the initials, and the web has no page for it.
+  it('rare_shot_shared: «Marte L. fikk hole-in-one», «Hull 7 på Bogstad · …», initials', () => {
+    const v = view(
+      [
+        row('rare_shot_shared', {
+          player_id: MARTE,
+          player_name: 'Marte L.',
+          course_name: 'Bogstad',
+          moments: [{ kind: 'hole_in_one', hole_number: 7 }],
+        }),
+      ],
+      'today',
+    );
+    expect(v.title).toBe('Marte L. fikk hole-in-one');
+    expect(v.subtitle).toMatch(/^Hull 7 på Bogstad · /);
+    expect(v.avatar).toEqual({ kind: 'people', initials: ['ML'], more: 0 });
+    expect(v.destination).toBeNull();
+    expect(v.actionKey).toBeNull();
+  });
+
   it('the artboard’s approval row', () => {
     const v = view([peer('Marte Lie', MARTE), peer('Jonas Berg', JONAS)], 'action');
     expect(v.title).toBe('2 scorekort venter på deg');

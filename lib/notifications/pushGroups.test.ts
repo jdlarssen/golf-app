@@ -46,6 +46,7 @@ const EXPECTED: Record<NotificationKind, PushGroupId> = {
   friend_request: 'friends',
   friend_accepted: 'friends',
   friend_achievement: 'friends',
+  rare_shot_shared: 'friends',
   club_role_changed: 'friends',
   registration_request: 'signups',
   team_member_withdrew: 'signups',

@@ -8,6 +8,7 @@ import {
   type InboxSectionKey,
   type InboxTextContext,
 } from './inboxSections';
+import { appOnlyDestination } from './deeplink';
 import { QUIET_KINDS, isKnownKind, isWaitingRow } from './readOnVisit';
 import type { NotificationKind } from './types';
 
@@ -60,6 +61,9 @@ export function buildInboxWire(
       const view = buildInboxEntryView(entry, key, ctx);
       return {
         ...view,
+        // #2894: a screen only the app has (Æreslista), where the web has none.
+        destination:
+          view.destination ?? appOnlyDestination(entry.type === 'single' ? entry.row : entry.newest),
         key: entry.key,
         unread: entry.unread,
         unreadIds: entry.rows.filter((r) => r.read_at == null && !isWaitingRow(r)).map((r) => r.id),

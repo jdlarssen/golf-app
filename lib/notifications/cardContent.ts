@@ -464,24 +464,17 @@ export function buildNotificationText(
       };
     }
     case 'friend_achievement': {
-      // #2800: the best moment names the title (hole-in-one, then albatross,
-      // then eagle); the detail gives every hole in order, and the course. A
-      // missing name is «En spiller» to a league player, else «En venn».
+      // #2800: a missing name is «En spiller» to a league player, else «En venn».
       const p = payload as NotificationPayload<'friend_achievement'>;
       const playerName =
         p.player_name ?? (p.league_id ? t('somePlayerFallback') : t('someoneFallback'));
-      const best = FRIEND_MOMENT_ORDER.find((kind) => p.moments.some((m) => m.kind === kind))!;
-      const holes = holeList(
-        p.moments.map((m) => m.hole_number),
-        t('kinds.friendAchievement.and'),
-      );
-      const count = p.moments.length;
-      return {
-        title: t(`kinds.friendAchievement.${FRIEND_TITLE_KEY[best]}`, { playerName }),
-        detail: p.course_name
-          ? t('kinds.friendAchievement.detail', { holes, count, courseName: p.course_name })
-          : t('kinds.friendAchievement.detailNoCourse', { holes, count }),
-      };
+      return momentText(playerName, p.moments, p.course_name, t);
+    }
+    case 'rare_shot_shared': {
+      // #2894: the friends' wording (the drawing, group 14), with the public
+      // name «Marte L.» from the payload. A missing name is «En spiller».
+      const p = payload as NotificationPayload<'rare_shot_shared'>;
+      return momentText(p.player_name ?? t('somePlayerFallback'), p.moments, p.course_name, t);
     }
     case 'idea_built': {
       // «Vi bygde det du foreslo», med admins linje om hva som ble bygget
@@ -552,6 +545,31 @@ const FRIEND_TITLE_KEY: Record<FriendMomentKind, string> = {
   albatross: 'titleAlbatross',
   eagle: 'titleEagle',
 };
+
+/**
+ * The brag about another player's round (#2800, #2894): the best moment names
+ * the title (hole-in-one, then albatross, then eagle); the detail gives every
+ * hole in order, and the course.
+ */
+function momentText(
+  playerName: string,
+  moments: ReadonlyArray<{ kind: FriendMomentKind; hole_number: number }>,
+  courseName: string | null,
+  t: NotificationTranslator,
+): { title: string; detail: string } {
+  const best = FRIEND_MOMENT_ORDER.find((kind) => moments.some((m) => m.kind === kind))!;
+  const holes = holeList(
+    moments.map((m) => m.hole_number),
+    t('kinds.friendAchievement.and'),
+  );
+  const count = moments.length;
+  return {
+    title: t(`kinds.friendAchievement.${FRIEND_TITLE_KEY[best]}`, { playerName }),
+    detail: courseName
+      ? t('kinds.friendAchievement.detail', { holes, count, courseName })
+      : t('kinds.friendAchievement.detailNoCourse', { holes, count }),
+  };
+}
 
 /** «4», «4 og 12», «4, 12 og 15». */
 function holeList(holes: number[], and: string): string {
