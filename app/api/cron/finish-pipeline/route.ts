@@ -51,7 +51,9 @@ const LOG_PREFIX = 'finishPipeline';
 // loses its tail for good. One tail can bill an Anthropic round-report call, so
 // five per pass keeps even a slow loop inside the 60s budget while still
 // draining 300 games/hour after an outage. Oldest finish first, so nothing at
-// the back of a backlog starves.
+// the back of a backlog starves. The one step whose time grows with Tørny's
+// size, the notice to everyone about a hole-in-one (#2894, measured ~95 per
+// second on staging), runs last in each tail, so a cut-off costs only that.
 const SWEEP_BATCH_LIMIT = 5;
 
 type PendingGame = { id: string };
