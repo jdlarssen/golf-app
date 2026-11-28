@@ -74,8 +74,9 @@ import type { HoleSegment } from '@/lib/scoring';
  * the service role: `guard_games_finish_pipeline_at` (0169) raises 42501 for any
  * non-admin authenticated writer, and the web path admits a non-admin creator.
  *
- * NEXT ROUND (#2460). «Gjenta hver uke» creates the next round here, as the
- * last step, and not in a cron of its own: this tail is the one place both
+ * NEXT ROUND (#2460). «Gjenta hver uke» creates the next round here, after
+ * the results are out (only the notice to everyone, #2894, comes later), and
+ * not in a cron of its own: this tail is the one place both
  * finish paths reach (the web synchronously, the app through the sweep), and it
  * already runs once per finish. The claim is NOT what keeps it to one round,
  * though: `reopenGame` clears `finish_pipeline_at`, so a reopened round that is
@@ -286,11 +287,6 @@ async function runSlowTail(input: RunFinishPipelineInput): Promise<void> {
   // to ganger. Feiler aldri ut avslutningen.
   await notifyFriendsOfAchievements(game.id);
 
-  // #2894: best-effort varsel til alle andre i Tørny om brutto hole-in-one og
-  // albatross, rett etter vennene, så de som fikk vennevarselet blir holdt
-  // utenfor. Inne i samme claim, så en ny sveip aldri sender to ganger.
-  await notifyEveryoneOfRareShots(game.id);
-
   // #1008: best-effort AI-rundereferat («Pressetribunen»). Må kjøre FØR
   // mail-blasten lenger ned slik at teksten kan bli med i «Resultatet er
   // klart»-mailen — feiler den (manglende nøkkel, tynn data, SDK-feil)
@@ -362,6 +358,14 @@ async function runSlowTail(input: RunFinishPipelineInput): Promise<void> {
   } catch (e) {
     console.error(`[${logContext}] weekly repeat threw`, e);
   }
+
+  // #2894: best-effort varsel til alle andre i Tørny om brutto hole-in-one og
+  // albatross. Inne i samme claim, så en ny sveip aldri sender to ganger. Sist,
+  // fordi det er det eneste steget som vokser med antall brukere: blir sveipen
+  // kuttet av `maxDuration`, mister bare dette steget noe, ikke referatet,
+  // e-posten eller neste runde. Det regner ut vennene selv, så det trenger
+  // ikke kjøre rett etter vennevarselet.
+  await notifyEveryoneOfRareShots(game.id);
 }
 
 /**

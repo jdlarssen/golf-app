@@ -109,7 +109,7 @@ vi.mock('@/lib/mail/gameFinishedNotification', () => ({
     sendGameFinishedNotificationMock(...args),
 }));
 
-// #2460: «Gjenta hver uke», the tail's last step.
+// #2460: «Gjenta hver uke», after the results are out.
 const spawnWeeklyRepeatMock = vi.fn<(...a: unknown[]) => Promise<unknown>>();
 vi.mock('@/lib/games/spawnWeeklyRepeat', () => ({
   spawnWeeklyRepeat: (...args: unknown[]) => spawnWeeklyRepeatMock(...args),
@@ -423,12 +423,13 @@ describe('runFinishPipeline — the tail', () => {
       logAdminEventMock,
       notifyAchievementUnlocksMock,
       notifyFriendsOfAchievementsMock,
-      notifyEveryoneOfRareShotsMock,
       generateAndPersistRoundReportMock,
       notifyPlayersGameFinishedMock,
       buildGameFinishedRecipientsMock,
       sendGameFinishedNotificationMock,
       spawnWeeklyRepeatMock,
+      // #2894: last, the one step that grows with the number of users.
+      notifyEveryoneOfRareShotsMock,
     ].map(firstCallOrder);
 
     expect(order).toEqual([...order].sort((a, b) => a - b));
