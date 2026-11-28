@@ -62,6 +62,8 @@ import { PROFILE_TEXT } from './lib/profileCopy';
 import { SCORECARD_TEXT } from './lib/scorecardHeader';
 import { TICKET_TEXT } from './lib/ticketCopy';
 import { AccountSettings } from './screens/AccountSettings';
+import { BlockedUsers } from './screens/BlockedUsers';
+import { MODERATION_TEXT } from './lib/moderationCopy';
 import { Approve } from './screens/Approve';
 import { CreateCourse } from './screens/CreateCourse';
 import { CreateGame } from './screens/CreateGame';
@@ -180,6 +182,8 @@ export type RootStackParamList = {
   DeleteAccount: undefined;
   /** «Personvern og konto» (#2256): e-post, personvernerklæring, «Slett konto». */
   AccountSettings: undefined;
+  /** «Blokkerte» (#3019): de du har blokkert, med «Opphev». Åpnes fra «Personvern og konto». */
+  BlockedUsers: undefined;
   /** «Varsler og tema» (#2256): temavalget; varslene kommer i PR 4. */
   NotificationsAndTheme: undefined;
   /**
@@ -568,6 +572,12 @@ export function RootNavigator() {
           options={kickerHeader(PROFILE_TEXT.heading, PROFILE_TEXT.menuAccount, {
             backLabel: PROFILE_TEXT.backToProfile,
           })}
+        />
+        {/* #3019 (tegning 12): «Personvern og konto» i toppen, «Blokkerte» stort i innholdet. */}
+        <Stack.Screen
+          name="BlockedUsers"
+          component={BlockedUsers}
+          options={kickerHeader(MODERATION_TEXT.blockedBack, MODERATION_TEXT.blockedTitle)}
         />
         {/* Rommene under profilen (#2256, designet): «PROFIL» i toppen, og
             sidens navn stort i innholdet. */}

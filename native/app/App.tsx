@@ -48,6 +48,7 @@ import { AiConsentGate } from './src/components/AiConsentGate';
 import { AppLockGate } from './src/components/AppLockGate';
 import { OwnerGate } from './src/components/OwnerGate';
 import { ProfileGate } from './src/components/ProfileGate';
+import { TermsGate } from './src/components/TermsGate';
 import { listenForAppLinks } from './src/data/pendingAppLink';
 import { ensurePushChannel } from './src/data/pushDevice';
 import { FRAUNCES_FILES } from './src/fonts';
@@ -199,10 +200,13 @@ function ReadyApp({ session }: { session: Session | null }) {
                 {/* #2216: steget for navn og handicap står foran stacken når
                     profilen ikke er fullført, samme regel som nettsidens `/`. */}
                 <ProfileGate userId={session.user.id}>
-                  {/* #2561: spørsmålet om AI-tekster, én gang, etter profilen. */}
-                  <AiConsentGate userId={session.user.id}>
-                    <RootNavigator />
-                  </AiConsentGate>
+                  {/* #3019: vilkårene, én gang per versjon, etter profilen. */}
+                  <TermsGate userId={session.user.id}>
+                    {/* #2561: spørsmålet om AI-tekster, én gang, etter vilkårene. */}
+                    <AiConsentGate userId={session.user.id}>
+                      <RootNavigator />
+                    </AiConsentGate>
+                  </TermsGate>
                 </ProfileGate>
               </SessionProvider>
             </OwnerGate>
