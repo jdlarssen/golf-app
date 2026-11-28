@@ -147,6 +147,13 @@ describe('buildInboxWire', () => {
     expect(withdrew.sections.action[0]!.unreadIds).toEqual(['w']);
   });
 
+  // #2894: the only row whose tap goes somewhere in the app and nowhere on the web.
+  it('rare_shot_shared opens Æreslista in the app', () => {
+    const wire = wireOf([row('rare_shot_shared')]);
+    expect(all(wire).map((e) => e.destination)).toEqual(['/aeresliste']);
+    expect(all(wire)[0]!.friend).toBe(false);
+  });
+
   it('only a pending signup request can be answered in place', () => {
     const wire = wireOf(mixedRows());
     expect(all(wire).filter((e) => e.decidable).map((e) => e.actionKey)).toEqual(['decide']);

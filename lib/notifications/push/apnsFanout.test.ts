@@ -89,9 +89,16 @@ const buildTextMock = vi.hoisted(() => vi.fn(() => ({ title: 'T', detail: 'D' })
 vi.mock('@/lib/notifications/cardContent', () => ({
   buildNotificationText: buildTextMock,
 }));
-vi.mock('@/lib/notifications/deeplink', () => ({
-  notificationDestination: () => '/games/abc',
-}));
+// #2894: a rare_shot_shared notice runs the real rules (no web page, an app
+// screen); every other kind opens the same game page.
+vi.mock('@/lib/notifications/deeplink', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/notifications/deeplink')>();
+  return {
+    ...actual,
+    notificationDestination: (n: Parameters<typeof actual.notificationDestination>[0]) =>
+      n.kind === 'rare_shot_shared' ? actual.notificationDestination(n) : '/games/abc',
+  };
+});
 
 import { sendPushToUser } from './sendPush';
 
@@ -145,6 +152,27 @@ describe('sendPushToUser — APNs channel', () => {
     });
 
     expect(sendApnsMock.mock.calls[0][1]).toMatchObject({ url: `/games/abc?varsel=${id}` });
+  });
+
+  // #2894: the phone opens Æreslista, which the web does not have.
+  it('rare_shot_shared: APNs opens /aeresliste, Web Push the front page', async () => {
+    webConfigured = true;
+    webRows.push({ id: '1', endpoint: 'https://push/x', p256dh: 'k', auth: 'a' });
+    sendNotificationMock.mockResolvedValueOnce({ statusCode: 201 });
+    apnsRows.push({ id: '1', token: TOKEN, environment: 'production' });
+    sendApnsMock.mockResolvedValueOnce(OK);
+    const id = '5f0c1b2a-3d4e-4f60-8a71-92b3c4d5e6f7';
+
+    await sendPushToUser({
+      userId: 'u',
+      kind: 'rare_shot_shared',
+      payload: {} as never,
+      locale: 'no',
+      notificationId: id,
+    });
+
+    expect(sendApnsMock.mock.calls[0][1]).toMatchObject({ url: `/aeresliste?varsel=${id}` });
+    expect(JSON.parse(sendNotificationMock.mock.calls[0][1] as string).url).toBe(`/?varsel=${id}`);
   });
 
   it('sends to the stored environment when the token already has one', async () => {

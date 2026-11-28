@@ -125,6 +125,8 @@ export const INBOX_ONLY_KINDS: readonly NotificationKind[] = [
   // #3104: links to the wizard with the course chosen, which reads no
   // varsler; a tap reads it.
   'course_change_decided',
+  // #2894: the web has no Æreslista; the app's list does not read it either.
+  'rare_shot_shared',
 ];
 
 /**

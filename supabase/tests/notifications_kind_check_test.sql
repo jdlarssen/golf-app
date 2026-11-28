@@ -18,6 +18,8 @@
 -- «Kavalkaden er klar» writes 'kavalkade_open' (0260, #3043), once per player
 -- and year: the unique index notifications_kavalkade_open_once refuses a
 -- second row (23505), so two runs of the sweep never send twice.
+-- A gross hole-in-one or albatross told to everyone in Tørny writes
+-- 'rare_shot_shared' (0267, #2894).
 -- Before their
 -- migration the CHECK refused them, and `notify` only logged the failure: no
 -- inbox row, no push, no mail.
@@ -38,9 +40,13 @@
 --    13. kind = 'tee_time_changed'         → lives
 --    14. kind = 'kavalkade_open'           → lives
 --    15. kavalkade_open, another year      → lives
+--    16. kind = 'rare_shot_shared'         → lives
 --   FORBIDDEN:
---    16. kavalkade_open, same player and year again → 23505 (unique_violation)
---    17. kind = 'not_a_kind'               → 23514 (check_violation)
+--    17. kavalkade_open, same player and year again → 23505 (unique_violation)
+--    18. kind = 'not_a_kind'               → 23514 (check_violation)
+--   THE WHOLE LIST:
+--    19. the CHECK holds exactly these 45 kinds, so a migration that re-adds
+--        it can not drop an older kind on the way (0267, #2894)
 --
 -- Inserts run as the service role, the only role that writes notifications
 -- (there is no insert policy). The insert and the check are separate
@@ -51,7 +57,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(19);
 
 \ir fixtures/rls_helpers.psql
 
@@ -175,6 +181,15 @@ select lives_ok(
   'the same player gets the next year''s kavalkade_open'
 );
 
+select lives_ok(
+  $$ insert into public.notifications (user_id, kind, payload)
+     values (torny_rls.active_id(), 'rare_shot_shared',
+             jsonb_build_object('player_id', torny_rls.flightmate_id(), 'player_name', 'Anders L.',
+                                'course_name', 'Bogstad',
+                                'moments', jsonb_build_array(jsonb_build_object('kind', 'hole_in_one', 'hole_number', 7)))) $$,
+  'a rare_shot_shared notification can be inserted'
+);
+
 select throws_ok(
   $$ insert into public.notifications (user_id, kind, payload)
      values (torny_rls.active_id(), 'kavalkade_open', jsonb_build_object('year', 2026)) $$,
@@ -189,6 +204,61 @@ select throws_ok(
   '23514',
   null,
   'an unknown kind is refused by notifications_kind_check'
+);
+
+select set_eq(
+  $$ select (regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''::text', 'g'))[1]
+       from pg_constraint c
+      where c.conname = 'notifications_kind_check'
+        and c.conrelid = 'public.notifications'::regclass $$,
+  array[
+    'invite',
+    'peer_approval_request',
+    'scorecard_submitted',
+    'scorecard_approved',
+    'scorecard_rejected',
+    'scorecard_reopened',
+    'game_finished',
+    'game_reopened',
+    'product_update',
+    'team_invite',
+    'registration_request',
+    'registration_approved',
+    'registration_rejected',
+    'registration_expired',
+    'team_member_withdrew',
+    'deliver_reminder',
+    'cup_finished',
+    'cup_started',
+    'club_join_request',
+    'club_role_changed',
+    'friend_request',
+    'friend_accepted',
+    'player_added',
+    'game_started',
+    'auto_start_blocked',
+    'achievement_unlocked',
+    'idea_built',
+    'payment_reminder',
+    'cup_signup',
+    'cup_lineup_revealed',
+    'missing_score_reminder',
+    'all_scorecards_delivered',
+    'game_stale_reminder',
+    'league_round_open',
+    'league_round_closing',
+    'league_marker_request',
+    'game_moved',
+    'game_cancelled',
+    'friend_achievement',
+    'organizer_evening_status',
+    'tee_time_changed',
+    'kavalkade_open',
+    'course_change_proposed',
+    'course_change_decided',
+    'rare_shot_shared'
+  ],
+  'notifications_kind_check holds every kind, old and new'
 );
 
 select * from finish();
