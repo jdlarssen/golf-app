@@ -318,6 +318,22 @@ export const PilUtIcon = ({ size = 16, strokeWidth = 2, ...props }: IconProps) =
   </LineIcon>
 );
 
+/** #3019: «Rapporter» i arket (tegning 2 og 10), flagget med strek 1,8. */
+export const RapportFlaggIcon = ({ size = 20, strokeWidth = 1.8, ...props }: IconProps) => (
+  <LineIcon size={size} strokeWidth={strokeWidth} {...props}>
+    <Path d="M5 21V4" />
+    <Path d="M5 4h11l-2 4 2 4H5" />
+  </LineIcon>
+);
+
+/** #3019: «Blokker» i arket (tegning 2), sirkelen med skråstrek, strek 1,8. */
+export const BlokkerIcon = ({ size = 20, strokeWidth = 1.8, ...props }: IconProps) => (
+  <LineIcon size={size} strokeWidth={strokeWidth} {...props}>
+    <Circle cx="12" cy="12" r="8.5" />
+    <Path d="M6 6l12 12" />
+  </LineIcon>
+);
+
 /**
  * Den lille haken foran «har 4» i utslagsflatene (#2580), 11 pt med strek 3 som
  * webbens `TeeShotCheck` og `Utslag-forslag-*`.

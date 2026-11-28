@@ -14,6 +14,10 @@ import { stackNavigation } from '../test/stackNavigation';
 import { RoundInvite } from './RoundInvite';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+// #3019: arket «Rapporter eller blokker» trenger hvem du er.
+jest.mock('../session', () => ({
+  useSession: () => ({ userId: 'me', email: 'meg@example.test' }),
+}));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../data/roundInvite', () => ({
   fetchRoundInvite: jest.fn(async () => mockLoads.shift() ?? mockLoad),

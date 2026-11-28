@@ -139,6 +139,18 @@ export function formatSignedAt(iso: string): string | null {
 }
 
 /**
+ * «28. november» (#3019, «Blokkert 28. november»): dag og måned fra enhetens
+ * egne gettere, samme grunn som {@link formatSignedAt}.
+ *
+ * @returns teksten, eller `null` for en ulesbar verdi.
+ */
+export function formatDayMonth(iso: string): string | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${date.getDate()}. ${MONTHS[date.getMonth()]}`;
+}
+
+/**
  * Datoen i stempelet, som «27.09 · 14:32» (#2385, designlerretet): den delte
  * `formatStampDate` med dag, måned og klokkeslett fra enhetens egne gettere,
  * samme grunn som {@link formatClock}.

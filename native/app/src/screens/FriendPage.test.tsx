@@ -25,6 +25,10 @@ import type { RootStackParamList, ScreenProps } from '../navigation';
 import { FriendPage } from './FriendPage';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+// #3019: arket «Rapporter eller blokker» trenger hvem du er.
+jest.mock('../session', () => ({
+  useSession: () => ({ userId: 'me', email: 'meg@example.test' }),
+}));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
 jest.mock('../data/friends', () => ({
   fetchFriends: jest.fn(),
