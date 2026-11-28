@@ -342,6 +342,44 @@ describe('parseNotificationPayload', () => {
     });
   });
 
+  describe('rare_shot_shared (#2894)', () => {
+    const id = '11111111-1111-1111-1111-111111111111';
+    const base = {
+      player_id: id,
+      player_name: 'Marte L.',
+      course_name: 'Bogstad',
+      moments: [{ kind: 'hole_in_one', hole_number: 7 }],
+    };
+
+    it('accepts a shot with or without names, and has no game id', () => {
+      expect(parseNotificationPayload('rare_shot_shared', base).payload).toEqual(base);
+      const nameless = { ...base, player_name: null, course_name: null };
+      expect(parseNotificationPayload('rare_shot_shared', nameless).payload).toEqual(nameless);
+      expect(parseNotificationPayload('rare_shot_shared', { ...base, game_id: id }).payload).not.toHaveProperty('game_id');
+    });
+
+    it('takes hole-in-one and albatross, never an eagle (the owner\'s answer 1)', () => {
+      const moments = [
+        { kind: 'hole_in_one', hole_number: 7 },
+        { kind: 'albatross', hole_number: 9 },
+      ];
+      expect(parseNotificationPayload('rare_shot_shared', { ...base, moments }).payload.moments).toEqual(moments);
+      expect(() =>
+        parseNotificationPayload('rare_shot_shared', { ...base, moments: [{ kind: 'eagle', hole_number: 4 }] }),
+      ).toThrow();
+    });
+
+    it('refuses an empty list, a hole outside 1–18, an empty name and a missing player', () => {
+      expect(() => parseNotificationPayload('rare_shot_shared', { ...base, moments: [] })).toThrow();
+      expect(() =>
+        parseNotificationPayload('rare_shot_shared', { ...base, moments: [{ kind: 'albatross', hole_number: 19 }] }),
+      ).toThrow();
+      expect(() => parseNotificationPayload('rare_shot_shared', { ...base, player_name: '' })).toThrow();
+      const { player_id: _omit, ...noPlayer } = base;
+      expect(() => parseNotificationPayload('rare_shot_shared', noPlayer)).toThrow();
+    });
+  });
+
   describe('achievement_unlocked (#947)', () => {
     const validUuid = '11111111-1111-1111-1111-111111111111';
 

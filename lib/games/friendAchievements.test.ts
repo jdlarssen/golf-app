@@ -5,7 +5,7 @@ import {
   rareShotMoments,
   rareShotRecipients,
 } from './friendAchievements';
-import type { HoleScore } from '@/lib/stats/achievements';
+import { parForGender, type HoleScore } from '@/lib/stats/achievements';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { isAereslisteKind } from '@/lib/stats/aeresliste';
 import { tallyRareMoments } from '@/lib/stats/rareMoments';
@@ -205,6 +205,42 @@ describe('rareShotMoments (#2894: what is told to everyone)', () => {
       expect(fromNotice).toEqual(fromList);
     },
   );
+});
+
+describe('rareShotMoments and Æreslista on a ladies tee (#2894)', () => {
+  // The two read par from the same course row by the player's tee: hole 9 is a
+  // par 4 from the men's tee and a par 5 from the ladies', so 2 strokes is an
+  // eagle for one and an albatross for the other.
+  it('a ladies-tee albatross is told and listed; the same strokes from the men\'s tee are neither', () => {
+    const rows = new Map([
+      [3, { hole_number: 3, par_mens: 3, par_ladies: 3, par_juniors: 3, stroke_index: 3 }],
+      [9, { hole_number: 9, par_mens: 4, par_ladies: 5, par_juniors: 5, stroke_index: 9 }],
+    ]);
+    const strokes = new Map([
+      [3, 2],
+      [9, 2],
+    ]);
+    for (const gender of ['ladies', 'mens'] as const) {
+      const holes = [...rows.values()].map((r) => ({
+        holeNumber: r.hole_number,
+        strokes: strokes.get(r.hole_number)!,
+        par: parForGender(r, gender),
+      }));
+      const fromNotice = rareShotMoments(holes, { mode: 'stableford', derived: false }).map(
+        (m) => `${m.kind}:${m.holeNumber}`,
+      );
+      const fromList = tallyRareMoments({
+        games: [{ id: 'g', gameMode: 'stableford', courseId: 'c', derived: false, courseName: 'Bogstad', playedOn: '2026-11-28' }],
+        players: [{ gameId: 'g', userId: 'u', teeGender: gender, withdrawn: false, isGuest: false }],
+        scores: [...strokes].map(([n, st]) => ({ game_id: 'g', user_id: 'u', hole_number: n, strokes: st })),
+        courseHolesByCourse: new Map([['c', rows]]),
+      })
+        .filter((m) => isAereslisteKind(m.kind))
+        .map((m) => `${m.kind}:${m.hole}`);
+      expect(fromNotice).toEqual(fromList);
+      expect(fromNotice).toEqual(gender === 'ladies' ? ['albatross:9'] : []);
+    }
+  });
 });
 
 describe('rareShotRecipients (#2894: who is told)', () => {
