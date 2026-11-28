@@ -3,6 +3,7 @@ import { authenticatedUserId } from '@/lib/api/appAuth';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { expectOne } from '@/lib/supabase/affectedRows';
 import { recomputeCourseHandicapForUser } from '@/lib/games/recomputeCourseHandicap';
+import { textGuardError, type TextGuardError } from '@/lib/moderation/textGuardError';
 import {
   parseProfileInput,
   type ProfileInputError,
@@ -34,13 +35,16 @@ import {
 // WIRE (frosset — appen speiler den):
 //   PUT  200 { ok: true }
 //        400 { error: 'name_required' | 'hcp_invalid'
-//                   | 'gender_required' | 'level_invalid' }
+//                   | 'gender_required' | 'level_invalid'
+//                   | 'blocked_word' | 'text_too_long' }
 //        401 { error: 'unauthorized' }
 //        500 { error: 'update_failed' }
 //
 // 400-kodene ER parserens egne `ProfileInputError`-verdier — de samme fire
 // webbens feilbanner allerede kjenner. Regelen har ett navn; appen oversetter
-// kode → tekst.
+// kode → tekst. #3019: `blocked_word` og `text_too_long` er vakttriggerne i
+// 0259 (`lib/moderation/textGuardError.ts`), som sier nei til navnet eller
+// kallenavnet. Det er kallerens tekst som er feil, så det er 400, ikke 500.
 //
 // Feil-bodyene er faste, ugjennomsiktige koder. Endepunktet er offentlig
 // eksponert, så `err.message` (Postgres-detaljer, env-navn) skal aldri ut.
@@ -53,7 +57,7 @@ export const maxDuration = 60;
 
 const LOG_PREFIX = 'api/profile';
 
-type ErrorBody = { error: ProfileInputError | 'unauthorized' | 'update_failed' };
+type ErrorBody = { error: ProfileInputError | TextGuardError | 'unauthorized' | 'update_failed' };
 
 /**
  * Kroppen, eller tomme felter når den ikke lar seg lese.
@@ -131,6 +135,11 @@ export async function PUT(request: NextRequest) {
     // Fanger både DB-feil, den stille 0-rads-skrivingen fra `expectOne`
     // (AGENTS trap 2 — PostgREST svarer `error == null` for en update som traff
     // ingenting) og `getAdminClient()`-kastet ved manglende service-nøkkel.
+    const guard = textGuardError(err);
+    if (guard) {
+      const body: ErrorBody = { error: guard };
+      return NextResponse.json(body, { status: 400 });
+    }
     console.error(`[${LOG_PREFIX}] update failed`, err);
     const body: ErrorBody = { error: 'update_failed' };
     return NextResponse.json(body, { status: 500 });

@@ -34,11 +34,14 @@ let db: {
   updated: { id: string }[];
   /** Settes for å bevise at et DB-kast blir 500, ikke en halv 200. */
   updateThrows: boolean;
+  /** Feilen databasen svarer med, f.eks. ordfilteret i 0259 (#3019). */
+  updateError?: { message: string };
 };
 
 function respond(op: QueryOp): QueryResponse {
   if (op.table === 'users' && op.kind === 'update') {
     if (db.updateThrows) throw new Error('connection reset');
+    if (db.updateError) return { data: null, error: db.updateError };
     return { data: db.updated };
   }
   throw new Error(`uventet spørring: ${op.kind} ${op.table}`);
@@ -227,6 +230,20 @@ describe('lagringen', () => {
 
     expect(res.status).toBe(500);
     await expect(res.json()).resolves.toEqual({ error: 'update_failed' });
+    expect(recomputeMock).not.toHaveBeenCalled();
+  });
+
+  // #3019: vakttriggerne i 0259 sier nei til teksten. Det er kallerens feil.
+  it.each([
+    ['blocked_word', 'blocked_word'],
+    ['text_too_long', 'text_too_long'],
+  ])('vakttriggeren svarer %s: 400 med koden, aldri meldingen', async (raised, code) => {
+    db.updateError = { message: raised };
+
+    const res = await PUT(request({ token: `Bearer ${TOKEN}` }));
+
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toEqual({ error: code });
     expect(recomputeMock).not.toHaveBeenCalled();
   });
 });

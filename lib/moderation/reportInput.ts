@@ -17,6 +17,27 @@ export type ReportInput = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** The signup link's id (`games.short_id`, CHECK in 0040). */
+const SHORT_ID = /^[0-9a-z]{8}$/;
+
+/**
+ * The round's short id when the body names the round that way, else null.
+ *
+ * The app's signup screen only knows the link (`/api/pamelding/{shortId}`),
+ * not the round's id, so a report from there sends `targetGameShortId`. The
+ * route looks the round up and passes `targetGameId` on to
+ * {@link parseReportInput}. A body that also names another target is not
+ * this form: the parser then refuses it for having two targets.
+ */
+export function reportShortIdTarget(body: unknown): string | null {
+  if (body === null || typeof body !== 'object') return null;
+  const { targetGameShortId, targetUserId, targetGameId } = body as Record<string, unknown>;
+  if (targetUserId != null || targetGameId != null) return null;
+  return typeof targetGameShortId === 'string' && SHORT_ID.test(targetGameShortId)
+    ? targetGameShortId
+    : null;
+}
+
 /**
  * The report in a request body, or null when it is not one. Exactly one
  * target, a known reason, and a note of at most {@link REPORT_NOTE_MAX}
