@@ -682,6 +682,18 @@ describe('publishGame', () => {
         error: 'db_game',
       });
     });
+
+    // #3019: vakttriggerne i 0259 svarer med koden i meldingen. Skjermen skal få
+    // koden, aldri Postgres-teksten.
+    it.each(['blocked_word', 'text_too_long'] as const)('gir vaktkoden «%s» sin egen kode', async (code) => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [queryStub({ data: null, error: { message: code, code: 'P0001' } })],
+      });
+
+      expect(await publish(draft())).toEqual({ ok: false, error: code });
+    });
   });
 
   describe('kompenserende sletting (#737)', () => {

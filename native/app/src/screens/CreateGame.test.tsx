@@ -31,7 +31,8 @@ import type { ScreenProps } from '../navigation';
 import { SessionProvider } from '../session';
 import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
 import { buildDraftPayload } from '../lib/wizardPayload';
-import { CreateGame, summaryLines } from './CreateGame';
+import { blockedWordLine } from '../lib/moderationCopy';
+import { CreateGame, blockedWordInDraft, summaryLines } from './CreateGame';
 import { FIELD_GAP, FIELD_SPACE } from '../components/create/primitives';
 import { INTER_LINE, TAP } from '../theme';
 
@@ -704,6 +705,65 @@ describe('CreateGame: «Gjenta hver uke» (#2460)', () => {
     await fireEvent.press(screen.getByTestId('create-publish'));
     const [draft] = publishGameMock.mock.calls.at(-1)!;
     expect(draft.repeatWeekly).toBe(true);
+  });
+});
+
+describe('CreateGame: ordfilteret (#3019)', () => {
+  afterEach(() => publishGameMock.mockClear());
+
+  // Tegning 14: feltets navn først, der publiseringens feil står.
+  it('sender ikke et rundenavn med et ord fra ordlista, og sier hvilket felt', async () => {
+    await renderWizard();
+    await fireEvent.press(await screen.findByTestId('create-format-stableford'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.changeText(screen.getByTestId('create-name'), 'Wanker Open');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    await fireEvent.press(screen.getByTestId('create-publish'));
+
+    expect(screen.getByTestId('create-error')).toHaveTextContent(blockedWordLine('Rundenavnet'));
+    expect(publishGameMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('blockedWordInDraft (#3019)', () => {
+  const base = {
+    name: 'Torsdagsrunden',
+    gameMode: 'stableford' as const,
+    courseId: null,
+    teeBoxId: null,
+    teeOffAt: '2026-11-20T08:00:00.000Z',
+    players: [],
+    sideTournamentEnabled: true,
+    sideLdCount: 1 as const,
+    sideCtpCount: 0 as const,
+  };
+  const withPrize = (key: string, description: string, sponsor = '') => {
+    const p = require('../../../../lib/games/prizes').emptyPrizeDraft();
+    p[key] = { description, sponsor, sponsorLogoPath: '' };
+    return p;
+  };
+
+  it('rundenavnet først, så premieteksten og sponsornavnet', () => {
+    expect(blockedWordInDraft({ ...base, name: 'Wanker Open', prizes: withPrize('placement_1', 'Twat') })).toBe(
+      blockedWordLine('Rundenavnet'),
+    );
+    expect(blockedWordInDraft({ ...base, prizes: withPrize('placement_1', 'Twat-pokalen') })).toBe(
+      blockedWordLine('Premieteksten', 'en annen'),
+    );
+    expect(blockedWordInDraft({ ...base, prizes: withPrize('ld_1', 'Ny hanske', 'Wanker AS') })).toBe(
+      blockedWordLine('Sponsornavnet'),
+    );
+    expect(blockedWordInDraft({ ...base, prizes: withPrize('ld_1', 'Ny hanske', 'Byneset Sport') })).toBeNull();
+  });
+
+  // Samme slott som lagres (`countPrizesInPlay`): ld_2 står ikke med ett LD-hull.
+  it('en premie som ikke lagres, stopper ikke runden', () => {
+    expect(blockedWordInDraft({ ...base, prizes: withPrize('ld_2', 'Twat') })).toBeNull();
   });
 });
 

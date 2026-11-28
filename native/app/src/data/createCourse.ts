@@ -9,10 +9,15 @@
 // **Ikke i sync-køen:** kallet er ikke idempotent, og en kø-retry ville laget to
 // baner. Lagringen krever nett, som publiseringen av en runde (#1854).
 import type { ParsedCourseForm } from '../../../../lib/courses/parseCourseForm';
+import { textGuardError, type TextGuardError } from '../../../../lib/moderation/textGuardError';
 import { supabase } from '../supabase';
 import { isNetworkFailureMessage } from './timedFetch';
 
-export type CreateCourseFailure = 'network' | 'not_authenticated' | 'db' | 'no_row';
+/**
+ * `blocked_word` og `text_too_long` (#3019): databasen sa nei til banenavnet eller
+ * et teenavn (vakttriggerne i 0259, som også fyrer inne i RPC-en).
+ */
+export type CreateCourseFailure = 'network' | 'not_authenticated' | 'db' | 'no_row' | TextGuardError;
 
 export type CreateCourseResult =
   | { ok: true; courseId: string }
@@ -32,6 +37,10 @@ export async function createCourse(parsed: ParsedCourseForm): Promise<CreateCour
   });
   if (error) {
     if (isNetworkFailureMessage(error.message)) return { ok: false, code: 'network' };
+    // #3019: koden fra meldingen, aldri Postgres-teksten. Ikke logget: det er
+    // det spilleren skrev, ikke en feil hos oss.
+    const guard = textGuardError(error);
+    if (guard) return { ok: false, code: guard };
     console.error('[createCourse] create_course_with_layout feilet', error);
     return {
       ok: false,

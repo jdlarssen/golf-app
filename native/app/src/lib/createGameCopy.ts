@@ -79,6 +79,13 @@ export function describeCreateGameFailure(error: CreateGameFailure): string {
       return 'Klarte ikke å lagre spillet. Prøv igjen om litt.';
     case 'db_players':
       return 'Klarte ikke å lagre spillerne. Prøv igjen om litt.';
+    // #3019: databasen sa nei selv om veiviseren sjekket ordene før den sendte
+    // (lista har drevet fra hverandre), eller navnet er over taket på 120 tegn
+    // (`GAME_NAME_MAX`).
+    case 'blocked_word':
+      return 'Rundenavnet eller en premie har et ord som ikke er lov i Tørny. Velg et annet.';
+    case 'text_too_long':
+      return 'Rundenavnet er for langt. Bruk høyst 120 tegn.';
 
     // #1858 og #1882: speilet igjen — webben sluttet å navngi ett format i
     // disse fem.

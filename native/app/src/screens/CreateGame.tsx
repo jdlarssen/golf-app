@@ -31,7 +31,7 @@ import {
   type SummaryWarning,
 } from '../components/create/SummaryStep';
 import type { FeeDraft } from '../components/create/FeeAndPrizes';
-import { countPrizesInPlay, emptyPrizeDraft, prizeShapeFor } from '../../../../lib/games/prizes';
+import { activePrizeSlots, countPrizesInPlay, emptyPrizeDraft, prizeShapeFor } from '../../../../lib/games/prizes';
 import { PAYMENT_TEXT, PRIZE_TEXT } from '../lib/paymentCopy';
 import type { CommonSetup, SetupText } from '../components/create/SetupStep';
 import { SetupStep } from '../components/create/SetupStep';
@@ -68,6 +68,7 @@ import { canRepeatWeekly } from '../../../../lib/games/weeklyRepeatRule';
 import { repeatWeeklyNextText } from '../lib/repeatWeeklyCopy';
 import { openOrReturn } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
+import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import {
   createFailureBelongsOnWeb,
   describeCreateGameFailure,
@@ -569,6 +570,13 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     // Dobbelttrykk-låsen står FØRST: to gjennomkjøringer samtidig ville kjempet
     // om den samme raden.
     if (busy || publishing.current || !draft) return;
+    // #3019: ordfilteret før skrivingen, med feltets navn (tegning 14). Linja står
+    // der publiseringens andre feil står.
+    const blocked = blockedWordInDraft(draft);
+    if (blocked) {
+      setFailure({ text: blocked, action: null });
+      return;
+    }
     // #1954 D2 (kontrollrunden på #2622): én nett-setning for opprettelsen,
     // den samme som et tidsavbrudd gir, og den samme som resten av appen.
     if (!isDeviceOnline()) {
@@ -838,6 +846,34 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       ) : null}
     </ScrollView>
   );
+}
+
+/**
+ * #3019: linja for det første feltet med et ord fra ordlista, eller `null`.
+ * Rundenavnet først, så premiene i rekkefølgen veiviseren viser dem. Bare
+ * premiene som lagres (samme slott som `countPrizesInPlay`): en premie fra et
+ * format du har gått bort fra, står ikke på skjermen og skal ikke stoppe runden.
+ */
+export function blockedWordInDraft(draft: GameDraft): string | null {
+  const shape = prizeShapeFor({
+    gameMode: draft.gameMode,
+    sideEnabled: draft.sideTournamentEnabled === true,
+    sideLdCount: draft.sideLdCount ?? 0,
+    sideCtpCount: draft.sideCtpCount ?? 0,
+  });
+  const prizes = draft.prizes;
+  const saved = prizes
+    ? activePrizeSlots(shape)
+        .map((slot) => prizes[slot.key])
+        .filter((prize) => prize.description.trim() !== '')
+    : [];
+  return firstBlockedWordLine([
+    { field: FILTER_FIELDS.round, value: draft.name },
+    ...saved.flatMap((prize) => [
+      { field: FILTER_FIELDS.prize, value: prize.description, other: 'en annen' as const },
+      { field: FILTER_FIELDS.sponsor, value: prize.sponsor },
+    ]),
+  ]);
 }
 
 /** Hva som mangler før steget er ferdig, eller `null` når det er det. */

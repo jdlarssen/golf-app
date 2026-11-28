@@ -74,6 +74,9 @@ describe('createCourse', () => {
     ['Network request failed (timeout)', 'network'],
     ['not_authenticated', 'not_authenticated'],
     ['new row violates check constraint', 'db'],
+    // #3019: vakttriggerne i 0259, også inne i RPC-en.
+    ['blocked_word', 'blocked_word'],
+    ['text_too_long', 'text_too_long'],
   ])('%s → %s', async (message, code) => {
     supabase.rpc.mockResolvedValueOnce({ data: null, error: { message } });
     await expect(createCourse(parsed())).resolves.toEqual({ ok: false, code });

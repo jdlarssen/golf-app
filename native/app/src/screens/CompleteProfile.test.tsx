@@ -10,6 +10,7 @@
 //     klassen som alt står på raden går uendret til serveren, og kjønn sendes
 //     som `null` («la stå»). Samme grunn som i `lib/users/profileInput.ts`.
 //  4. **En avvist lagring sier hvorfor, og neste forsøk slipper deg inn.**
+//  5. **Et navn med et ord fra ordlista sendes ikke** (#3019, tegning 14).
 //
 // Tekstene er Type A i `lib/profileCopy.test.ts`; her hentes de gjennom de
 // samme funksjonene skjermen bruker.
@@ -17,6 +18,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { fetchOnboardingGame } from '../data/onboardingGame';
 import { saveProfile, type OwnProfile } from '../data/profile';
+import { blockedWordLine } from '../lib/moderationCopy';
 import {
   describeProfileSaveFailure,
   onboardingGameTitle,
@@ -97,5 +99,18 @@ describe('CompleteProfile', () => {
     await fireEvent.press(screen.getByTestId('complete-profile-submit'));
 
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  });
+
+  it('#3019: et navn med et ord fra ordlista sendes ikke, og linja har feltets navn', async () => {
+    (fetchOnboardingGame as jest.Mock).mockResolvedValue(null);
+    saveProfileMock.mockClear();
+    await render(<CompleteProfile userId="user-me" profile={PROFILE} onDone={jest.fn()} />);
+
+    await fireEvent.changeText(screen.getByTestId('complete-profile-name'), 'Wanker Nordmann');
+    await fireEvent.changeText(screen.getByTestId('complete-profile-hcp'), '12');
+    await fireEvent.press(screen.getByTestId('complete-profile-submit'));
+
+    expect(await screen.findByTestId('complete-profile-error')).toHaveTextContent(blockedWordLine('Navnet'));
+    expect(saveProfileMock).not.toHaveBeenCalled();
   });
 });

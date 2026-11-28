@@ -47,6 +47,7 @@ import { parseSideTournamentFromFormData } from '../../../../lib/games/sideTourn
 import { stampNewGameModeConfig } from '../../../../lib/games/modeConfigEdit';
 import { isMatchplayFamily } from '../../../../lib/scoring/modes/types';
 import { teeChoiceToDb } from '../../../../lib/games/teeChoice';
+import { textGuardError, type TextGuardError } from '../../../../lib/moderation/textGuardError';
 import {
   expectAffected,
   NoRowsAffectedError,
@@ -276,7 +277,12 @@ export type CreateGameFailure =
   | 'db_game'
   | 'db_players'
   /** Spiller-inserten feilet OG kompensasjonen feilet. Raden kan stå igjen. */
-  | 'orphan_game';
+  | 'orphan_game'
+  /**
+   * #3019: databasen sa nei til rundenavnet eller en premie (ordfilteret i 0259),
+   * eller navnet er over taket (`GAME_NAME_MAX`). Stavet som webbens koder.
+   */
+  | TextGuardError;
 
 export type CreateGameResult =
   | { ok: true; gameId: string }
@@ -339,7 +345,13 @@ export function newGameId(): string {
 function readWriteResult<T>(
   result: { data: T[] | null; error: { message: string; code?: string } | null },
   context: string,
-): { ok: true; rows: T[] } | { ok: false; error: 'rls_denied' | 'no_rows' | 'db_error'; message?: string } {
+):
+  | { ok: true; rows: T[] }
+  | { ok: false; error: 'rls_denied' | 'no_rows' | 'db_error' | TextGuardError; message?: string } {
+  // #3019: vakttriggerne i 0259 svarer med en kode i meldingen. Den blir en egen
+  // kode her, så skjermen aldri viser Postgres-teksten.
+  const guard = textGuardError(result.error);
+  if (guard) return { ok: false, error: guard };
   if (result.error) {
     return {
       ok: false,

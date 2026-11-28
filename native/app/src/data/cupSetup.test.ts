@@ -63,6 +63,12 @@ describe('data/cupSetup', () => {
     await expect(api().createCup(DETAILS)).resolves.toEqual({ ok: false, reason: 'cup_team_dup' });
   });
 
+  // #3019: ordfilteret i 0259 sa nei til cupnavnet eller et lagnavn.
+  it('ordfilteret: koden fra ruta', async () => {
+    respondWith(409, { error: 'blocked_word' });
+    await expect(api().createCup(DETAILS)).resolves.toEqual({ ok: false, reason: 'blocked_word' });
+  });
+
   it('planen og sidepoengene går til hver sin rute', async () => {
     respondWith(200, { ok: true });
     await expect(api().saveCupPlan('c', PLAN)).resolves.toEqual({ ok: true });

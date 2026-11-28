@@ -36,6 +36,7 @@ import { Tap } from '../Tap';
 import type { AppRoundInviteView, AppTeamSignupForm } from '../../../../../lib/games/appRoundInviteView';
 import { TEAM_NAME_MAX } from '../../../../../lib/games/registration';
 import { validateTeamName } from '../../../../../lib/games/teamName';
+import { containsBlockedWord } from '../../../../../lib/moderation/blockedWords';
 import { pickerRows } from '../../../../../lib/league/pickerRows';
 import { nameInitials } from '../../../../../lib/names/initials';
 import { registerTeam, type TeamSignupResult } from '../../data/roundInvite';
@@ -266,6 +267,12 @@ export function TeamSignupForm({
       name = draft.trim();
       setTeamName(name);
       setEditing(false);
+    }
+    // #3019: ordfilteret før sendingen. Linja står der sendingens feil står, og er
+    // tegning 14 sin form («Lagnavnet har et ord …»), som databasens nei.
+    if (containsBlockedWord(name)) {
+      setError('blocked_word');
+      return;
     }
     sending.current = true;
     setBusy(true);

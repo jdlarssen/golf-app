@@ -3,6 +3,8 @@ import {
   blockConfirmMessage,
   blockedCountLine,
   blockedWordLine,
+  FILTER_FIELDS,
+  firstBlockedWordLine,
   firstOf,
   reportPersonRow,
 } from './moderationCopy';
@@ -34,5 +36,16 @@ describe('moderationCopy', () => {
     expect(blockedWordLine('Premieteksten', 'en annen')).toBe(
       'Premieteksten har et ord som ikke er lov i Tørny. Velg en annen.',
     );
+  });
+
+  it('sjekken før skrivingen gir linja for det første feltet med et ord fra lista', () => {
+    const fields = [
+      { field: FILTER_FIELDS.name, value: 'Ola Nordmann' },
+      { field: FILTER_FIELDS.prize, value: 'Twat-pokalen', other: 'en annen' as const },
+      { field: FILTER_FIELDS.sponsor, value: 'wanker AS' },
+    ];
+    expect(firstBlockedWordLine(fields)).toBe(blockedWordLine('Premieteksten', 'en annen'));
+    expect(firstBlockedWordLine([{ field: FILTER_FIELDS.nickname, value: null }])).toBeNull();
+    expect(firstBlockedWordLine([{ field: FILTER_FIELDS.course, value: 'Fitjar Golfklubb' }])).toBeNull();
   });
 });

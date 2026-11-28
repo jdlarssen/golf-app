@@ -26,7 +26,7 @@
 //        200 { status: 'team_registered', captainRequestId, joinEffect, slotResults }
 //            | { status: 'team_accepted' } | { status: 'team_declined' }
 //        400 { error: 'team_name_invalid' | 'slots_count_wrong' | 'duplicate_members'
-//                  | 'self_in_slots' } · 401 · 403 { error: 'teammate_not_friend' }
+//                  | 'self_in_slots' | 'blocked_word' } · 401 · 403 { error: 'teammate_not_friend' }
 //        404 { error: 'game_not_found' | 'not_found' }
 //        409 { error: 'game_locked' | 'signup_closed' | 'game_full' | 'already_registered'
 //                  | 'wrong_type' | 'wrong_mode' | 'mode_does_not_support_teams'
@@ -252,7 +252,9 @@ export type TeamSignupRefusal =
   | 'wrong_mode'
   | 'mode_does_not_support_teams'
   | 'profile_incomplete'
-  | 'rate_limited';
+  | 'rate_limited'
+  /** #3019: ordfilteret i 0259 sa nei til lagnavnet. */
+  | 'blocked_word';
 
 export type TeamSignupFailure = TeamSignupRefusal | WebApiFailure | 'not_found' | 'db_error';
 
@@ -276,6 +278,7 @@ const TEAM_REFUSALS: Record<TeamSignupRefusal, true> = {
   mode_does_not_support_teams: true,
   profile_incomplete: true,
   rate_limited: true,
+  blocked_word: true,
 };
 
 const TEAM_REFUSAL_CODES: ReadonlySet<unknown> = new Set(Object.keys(TEAM_REFUSALS));

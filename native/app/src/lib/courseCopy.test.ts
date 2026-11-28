@@ -66,6 +66,9 @@ describe('paritet med courseForm i messages/no.json', () => {
     ['save', door.submitLabel],
     ['saving', form.pendingLabel],
     ['saveFailed', errors.db_course],
+    // #3019: ordfilteret og lengdetaket i databasen (0259).
+    ['saveBlockedWord', errors.blocked_word],
+    ['saveTooLong', errors.text_too_long],
   ] as const)('%s', (key, web) => {
     expect(COURSE_TEXT[key]).toBe(web);
   });
@@ -126,6 +129,11 @@ describe('describeCourseSaveFailure', () => {
     expect(describeCourseSaveFailure('db')).toBe(errors.db_course);
     expect(describeCourseSaveFailure('no_row')).toBe(errors.db_course);
     expect(describeCourseSaveFailure('not_authenticated')).toBe(errors.db_course);
+  });
+
+  it('#3019: ordfilteret og lengdetaket får nettets setning', () => {
+    expect(describeCourseSaveFailure('blocked_word')).toBe(errors.blocked_word);
+    expect(describeCourseSaveFailure('text_too_long')).toBe(errors.text_too_long);
   });
 });
 

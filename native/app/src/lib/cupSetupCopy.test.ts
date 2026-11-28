@@ -82,7 +82,7 @@ describe('ordlyden er nettets', () => {
     expect(DETAILS_TEXT[key]).toBe(value);
   });
 
-  it.each(['cup_name', 'cup_team_1', 'cup_team_2', 'cup_team_dup', 'cup_win_points', 'cup_tie_points', 'cup_insert_failed'] as const)(
+  it.each(['cup_name', 'cup_team_1', 'cup_team_2', 'cup_team_dup', 'cup_win_points', 'cup_tie_points', 'cup_insert_failed', 'blocked_word'] as const)(
     'cup.create.errors: %s',
     (code) => {
       expect(detailsFailureText(code)).toBe(web.create.errors[code]);

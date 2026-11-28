@@ -224,6 +224,13 @@ describe('saveProfile', () => {
     expect(await profile().saveProfile(INPUT)).toEqual({ ok: false, reason: error });
   });
 
+  // #3019: ordfilteret og lengdetaket i databasen (0259). Ruta svarer dem som 400.
+  it.each(['blocked_word', 'text_too_long'])('gir videre vaktkoden «%s» fra en 400', async (error) => {
+    respondWith(400, { error });
+
+    expect(await profile().saveProfile(INPUT)).toEqual({ ok: false, reason: error });
+  });
+
   it('oversetter en ukjent valideringskode til «update_failed»', async () => {
     // En kode utenfra slippes ALDRI videre: `describeProfileSaveFailure` har
     // en uttømmende switch uten `default`, og en fremmed streng ville blitt til
