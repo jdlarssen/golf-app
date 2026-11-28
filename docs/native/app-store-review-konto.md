@@ -245,7 +245,8 @@ Kjøringen rydder opp etter alt revieweren kan ha gjort:
   kjøringen lager kontoen på nytt med samme adresse og passordet fra nøkkelringen,
   altså det som står i butikken.
 - **Står det en «Slettet bruker» igjen i en runde?** Den raden fjernes. Etterpå er
-  rosteret i hver runde nøyaktig fire: review-kontoen, Emma, Jonas og Nora.
+  rosteret i scramble-runden nøyaktig fire: review-kontoen, Emma, Jonas og Nora.
+  Stableford-runden har i tillegg demo-spilleren Sam Parker, så rosteret der er fem.
 - **Spilt, levert eller trukket seg?** Scorene og utslagene slettes og legges inn
   på nytt, rundene settes tilbake til «pågår», og alle leveringer nullstilles.
 - **Spilt en liga-runde?** Flightene i ligaen slettes, rundevinduene settes om
@@ -258,6 +259,12 @@ Kjøringen rydder opp etter alt revieweren kan ha gjort:
 - **Svart på spørsmålet om AI-tekster?** Svaret slettes, så neste reviewer får
   spørsmålet når hen logger inn. På en telefon der appen alt har sett et svar,
   kommer spørsmålet ikke igjen før appen er installert på nytt.
+- **Godtatt vilkårene, blokkert eller rapportert (#3019)?** Vilkårs-svaret og
+  review-kontoens blokkeringer slettes, så neste reviewer møter «Før første
+  utslag» og kan blokkere Sam Parker igjen. Vennskapet med ham lages på nytt,
+  fordi en blokkering fjerner det. Rapportene står: de har gått til admin på
+  e-post, og du merker dem som behandlet på admin-sida «Rapporter». Samme
+  forbehold om telefonen som for AI-svaret gjelder vilkårene.
 
 Den begynner med «✅ Allerede provisjonert — resatt til frisk demo.» og slutter med en
 `Arrangør`-linje som viser hvem rundene står på. Les den linja — det er den som
@@ -277,7 +284,8 @@ Connect eller Play Console, fordi de husker det gamle.
 - **Runder:** to, begge med status «pågår», på samme bane og tee, og begge
   arrangert av admin-kontoen din — revieweren er deltaker, ikke arrangør.
   Stableford-runden heter «Demo Round — Tørny» (Google: «Demo Round (Google Play)
-  — Tørny») og har fire spillere i samme flight.
+  — Tørny») og har fem spillere i samme flight: kontoen, de tre gjestene og
+  demo-spilleren Sam Parker.
 - **Scramble-runde:** «Demo Scramble — Tørny» (Google: «Demo Scramble (Google
   Play) — Tørny»), Texas scramble, to lag à to. Revieweren er på lag 1 sammen
   med gjesten Emma. Jonas og Nora er lag 2. Lag 1 har spilt hull 1–3 og lag 2
@@ -295,6 +303,12 @@ Connect eller Play Console, fordi de husker det gamle.
 - **Medspillere:** Emma, Jonas og Nora — gjestespillere uten innlogging, på et
   plassholder-domene uten MX. De kan aldri motta mail. Hver runde har sine egne
   tre gjester.
+- **Demo-spilleren (#3019):** Sam Parker er en ekte konto, fordi gjester ikke kan
+  blokkeres, og Apple (1.2) prøver «Blokker». Én per butikk, på en
+  `example.test`-adresse uten passord, så ingen kan logge inn som ham. Han er venn
+  med review-kontoen og spiller stableford-runden (hull 1–6), ikke scrambleen og
+  ikke ligaen. Revieweren finner ham under «Profil» → «Venner» og på
+  startbilletten til «Demo Round — Tørny».
 - **Scores (stableford):** medspillerne har spilt hull 1–6, kontoen selv hull
   1–3. Revieweren fortsetter på hull 4 og ser et levende leaderboard med en
   gang.
@@ -311,12 +325,14 @@ Connect eller Play Console, fordi de husker det gamle.
 Skrevet for native-appen som sendes inn i N8 (#1954, build `1.1.0 (3)`), og
 oppdatert i #2561 for innsendingen i desember: AI-spørsmålet etter innlogging, varsler
 på iOS, ingen kroner mellom spillerne, bare Norge, slettingen på Apple-kontoen og
-(27.11) avsnittet «ENTRY FEE AND PRIZES» om startkontingenten og premiebordet. Lim den
+(27.11) avsnittet «ENTRY FEE AND PRIZES» om startkontingenten og premiebordet, og
+(28.11, #3019) vilkårene etter innlogging og avsnittet «USER CONTENT» om filter,
+rapport, blokkering og kontakt. Lim den
 inn som den er, med adressen og passordet til **Apple-kontoen** i feltene over —
 notatet nevner ingen av delene selv. Google Play har sin egen konto og sin egen
 tekst (`play-store-metadata.md`, «App-tilgang»).
 
-**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 920 byte, målt med
+**Lengden:** Apples Notes-felt tar maks 4 000 byte. Malen er 3 940 byte, målt med
 `wc -c` på teksten i blokka (med linjeskift til slutt). Linjene er ikke brutt, så det du
 limer inn, er det som er målt. Mål på nytt med `wc -c` hvis du endrer noe, og hold den
 under 3 950.
@@ -326,19 +342,20 @@ Anmelderen skal lete etter det som står på skjermen, ikke etter en forenklet
 skrivemåte.
 
 ```text
-Tørny is a Norwegian golf tournament app. Sign-in normally uses a one-time code sent by email, so this review account has a password instead. The password field is hidden behind a long press.
+Tørny is a Norwegian golf tournament app. Sign-in normally uses a one-time code sent by email, so this review account has a password instead.
 
 HOW TO SIGN IN
 1. Open the app. The sign-in screen is titled "Tørny".
 2. Press and hold the title for about two seconds. A password field and "Logg inn med passord" (Sign in with password) appear.
 3. Paste the user name and password from the fields above and tap "Logg inn med passord".
 
-AI QUESTION AFTER SIGN-IN
-The app asks "Kan AI-en skrive om deg?" (Can the AI write about you?). Tørny writes a report after each round and a year summary at Christmas, using Claude from Anthropic.
+AFTER SIGN-IN
+First "Før første utslag" (Before the first tee shot): our terms. Tap "Jeg godtar" (I accept).
+Then "Kan AI-en skrive om deg?" (Can the AI write about you?). Tørny writes a report after each round and a year summary at Christmas, using Claude from Anthropic.
 - "Ja, det er greit" (Yes): the player's name can appear, and Anthropic receives names, results, game and course names and dates.
 - "Nei takk" (No thanks): the name is left out of new texts; numbers without names may still be used.
 Both answers open the app. Change it under "Profil" > "Personvern og konto" > "AI-tekster om meg".
-After a finished round, "Resultater" shows the report "Fra pressetribunen" (From the press box), marked as written by AI. It names only players who said "Ja, det er greit". The demo rounds are not finished, so they show no report.
+A finished round shows the AI report "Fra pressetribunen" under "Resultater", naming only players who said yes. The demo rounds are not finished.
 
 WORDS YOU WILL NEED
 "Profil" = Profile (top right on home)
@@ -348,22 +365,26 @@ WORDS YOU WILL NEED
 
 WHAT YOU WILL SEE
 Two active rounds and one league, set up by another account. Home shows "Demo Scramble — Tørny" as the big card and "Demo Round — Tørny" under "Flere runder i gang" (More rounds in progress).
-"Demo Round — Tørny" has three co-players. Open it, continue on hole 4, watch "Resultater" update, and submit with "Lever scorekort".
-"Demo Scramble — Tørny" is team play: Texas scramble, two teams of two, and you are on team 1 with Emma. Each hole asks "Hvem sitt utslag ble brukt?" (whose tee shot was used). Its team card cannot be submitted yet, so use it to look around.
-"Demo League — Tørny" is under "Ligaene dine" (Your leagues) on home. Standings are empty until a round is delivered. To play the open round: "Spill runden", pick a co-player such as Emma (a regular league needs one), then "Start runden".
+"Demo Round — Tørny" has four co-players. Open it, continue on hole 4, watch "Resultater" update, and submit with "Lever scorekort".
+"Demo Scramble — Tørny" is a Texas scramble; you are on team 1 with Emma. Each hole asks "Hvem sitt utslag ble brukt?" (whose tee shot was used). Its card cannot be submitted yet.
+"Demo League — Tørny" is under "Ligaene dine" (Your leagues) on home. To play: "Spill runden", pick a co-player such as Emma, then "Start runden".
 
 ACCOUNT DELETION (5.1.1(v))
 "Profil" > "Personvern og konto" > "Slett konto" (Delete account) > confirm. Please test it last. It signs you out. This account is for Apple review only, and we restore it before every submission.
-If you created a round yourself that is still open, deletion is blocked so its players keep an organiser. Open it, tap "Avslutt runden" (End the round), tick every player under "Mangler kort" and confirm. Please do not use "Åpne Klubbhuset" on the deletion screen: it opens our website, which needs an email code.
+If you created a round that is still open, end it first: open it, tap "Avslutt runden" (End the round), tick every player under "Mangler kort" and confirm. Do not use "Åpne Klubbhuset" there: it opens our website, which needs an email code.
+
+USER CONTENT (1.2)
+A word filter refuses offensive words in names, round names and prizes. The terms forbid offensive content and harassment.
+Report or block: "Profil" > "Venner" > "Sam Parker" > "Rapporter eller blokker" (Report or block), or the link at the bottom of a round. Reports email us at once; we answer within 24 hours. Undo a block under "Profil" > "Personvern og konto" > "Blokkerte". "Kontakt oss" (Contact us) is there too.
 
 OFFLINE
-Enter scores in Airplane Mode. They stay on the phone and sync when it is back online.
+Scores entered in Airplane Mode sync when the phone is back online.
 
 NOTIFICATIONS
-The app never asks on its own. The system prompt appears only when the player turns on "Varsler på denne telefonen" under "Profil" > "Varsler og tema".
+The app asks only when the player turns on "Varsler på denne telefonen" under "Profil" > "Varsler og tema".
 
 ENTRY FEE AND PRIZES
-An organiser can set an entry fee for a real golf event and add a Vipps number or payment link. Players pay the organiser directly, outside the app. The app takes no payment and no cut, and only shows who has paid. The prize table lists prizes the organiser hands out at the club, such as a dinner. Tørny does not run, fund or award any contest or prize, and Apple is not a sponsor; the app says so under the prize table. Money settlements between players are not in the app.
+An organiser can set an entry fee for a real golf event and add a Vipps number or payment link. Players pay the organiser directly, outside the app. The app takes no payment and no cut, and only shows who has paid. The prize table lists prizes the organiser hands out at the club. Tørny does not run, fund or award any contest or prize, and Apple is not a sponsor; the app says so under the prize table.
 
 NOT IN THE APP
 - No location access.
