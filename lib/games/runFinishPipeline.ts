@@ -6,6 +6,7 @@ import { persistResultSummaries } from '@/lib/games/persistResultSummaries';
 import { persistScoreDifferentials } from '@/lib/games/persistScoreDifferentials';
 import { notifyAchievementUnlocks } from '@/lib/games/notifyAchievementUnlocks';
 import { notifyFriendsOfAchievements } from '@/lib/games/notifyFriendsOfAchievements';
+import { notifyEveryoneOfRareShots } from '@/lib/games/notifyEveryoneOfRareShots';
 import { generateAndPersistRoundReport } from '@/lib/games/generateRoundReport';
 import { reportStart } from '@/lib/games/roundReportExcerpt';
 import { finishDerivedGames } from '@/lib/games/syncDerivedGamesStatus';
@@ -64,7 +65,8 @@ import type { HoleSegment } from '@/lib/scoring';
  * the end. That is a deliberate at-most-once choice over at-least-once, because
  * the expensive steps are the non-idempotent ones: `notifyAchievementUnlocks`
  * does a bare INSERT with no unique index (a second pass = duplicate varsler in
- * everyone's feed; `notifyFriendsOfAchievements` the same in the friends'), `generateAndPersistRoundReport` bills an Anthropic call per
+ * everyone's feed; `notifyFriendsOfAchievements` the same in the friends', and
+ * `notifyEveryoneOfRareShots` in everyone's), `generateAndPersistRoundReport` bills an Anthropic call per
  * pass, and the «Resultatet er klart»-mail is re-sendable to real inboxes. A
  * crash between the claim and the last step therefore costs a missing tail on
  * one game — visible, fixable, silent to players — while the alternative costs
@@ -283,6 +285,11 @@ async function runSlowTail(input: RunFinishPipelineInput): Promise<void> {
   // albatross og hole-in-one. Inne i samme claim, så en ny sveip aldri sender
   // to ganger. Feiler aldri ut avslutningen.
   await notifyFriendsOfAchievements(game.id);
+
+  // #2894: best-effort varsel til alle andre i Tørny om brutto hole-in-one og
+  // albatross, rett etter vennene, så de som fikk vennevarselet blir holdt
+  // utenfor. Inne i samme claim, så en ny sveip aldri sender to ganger.
+  await notifyEveryoneOfRareShots(game.id);
 
   // #1008: best-effort AI-rundereferat («Pressetribunen»). Må kjøre FØR
   // mail-blasten lenger ned slik at teksten kan bli med i «Resultatet er
