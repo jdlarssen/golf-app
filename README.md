@@ -39,6 +39,7 @@ It's invite-only: players sign in with a one-time code by mail, with no open sig
 - Open tournaments you can browse before you sign in. Reach Tørny without an account and "Finn turneringer" lists the open rounds anyone can join; tap one to see the details, then log in when you want to sign up. It shows the round itself, never player names or personal details.
 - Installable on your home screen. It opens like a native app, with no browser bar on top.
 - GDPR self-service. «Dine data» under your profile says what Tørny stores and who can see it, and lets you download or delete your data without emailing anyone, on the website and in the app.
+- Report and block, in the app. «Rapporter eller blokker» sits on a friend's page, at the bottom of a round's start ticket and under the signup card: report a player or a round with a reason, or block a player, who then can't add you to rounds or cups, send you a friend request, or show you their rounds in «Finn turneringer». Every report reaches the admins by mail at once, and «Blokkerte» under «Personvern og konto» lifts a block again. A word filter stops offensive words in names, round names, prizes, courses, cups and teams, and every player accepts short terms («Før første utslag») once.
 
 ## Formats
 
