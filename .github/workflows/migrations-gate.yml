@@ -19,6 +19,18 @@
 # supabase/tests/README.md path B. The stack is booted with the migrations
 # dir temporarily empty to keep the CLI from applying them first.
 #
+# WHY the Supabase ports are reserved before anything else runs (#3026):
+# `supabase start` failed three times (2026-11-20, 11-21, 11-28) with
+# "failed to bind host port 0.0.0.0:54322/tcp: address already in use", green
+# on re-run with no code change. The db container is the first one the CLI
+# starts, so nothing of ours holds the port. Working hypothesis (not confirmed):
+# 54322 sits inside the kernel's ephemeral port range, and an outgoing
+# connection (image pull, registry retry, a socket in TIME_WAIT) was handed it
+# as a local port. Ports in ip_local_reserved_ports are never handed out that
+# way but can still be bound explicitly. The reserve step prints the range and
+# the reservation so the hypothesis can be checked in every run; the
+# port-diagnostics step prints who holds the ports if the signature returns.
+#
 # Quota (#1195): path-filtered to migration/test changes only — ordinary code
 # PRs never run this. The workflow file itself is in the paths list so the PR
 # that introduces or edits the gate exercises it for real.
@@ -52,6 +64,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # First on purpose (#3026): even the connections made by the steps below
+      # (setup-cli download, image pulls) must not be handed 54320-54329 as a
+      # local port. Covers db (54322) and shadow (54320) from supabase/config.toml
+      # plus the CLI's other defaults in the 5432x series.
+      - name: Reserve Supabase ports from the ephemeral range (#3026)
+        run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          sysctl net.ipv4.ip_local_port_range net.ipv4.ip_local_reserved_ports
+
       # Authenticated lookup of the latest CLI release: the unauthenticated
       # limit (60/h per shared runner IP) makes this step flaky (#2015).
       - uses: supabase/setup-cli@v1
@@ -79,6 +100,14 @@ jobs:
           supabase start
           rmdir supabase/migrations
           mv /tmp/torny_migrations supabase/migrations
+
+      # If the bind-conflict signature returns despite the reservation (#3026),
+      # this names the holder of the port instead of leaving it to guesswork.
+      - name: Port diagnostics (#3026)
+        if: failure()
+        run: |
+          sudo ss -tanpo '( sport >= :54320 and sport <= :54329 )' || true
+          docker ps -a || true
 
       # Hosted-parity default privileges (#1320, measured 2026-07-21): hosted
       # projects ship ALTER DEFAULT PRIVILEGES for role postgres in schema
