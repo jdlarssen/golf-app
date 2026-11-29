@@ -1,7 +1,7 @@
 // Målene på et delt kavalkade-kort, flyttet ut av PNG-ruta (#2265) så appens
 // deleversjon leser de samme. Type A: tallene er de ruta tegnet med før flyttingen.
 import { describe, expect, it } from 'vitest';
-import { gangLeaderNames, type GangLeaderFact, type KavalkadeCardModel } from './cardModel';
+import { gangLeaderNames, type KavalkadeCardModel } from './cardModel';
 import {
   KAVALKADE_CARD_IMAGE_WIDTH,
   computeCardHeight,
@@ -90,11 +90,12 @@ describe('cardImageLayout', () => {
   // model, so the estimate and the text cannot drift apart.
   it('counts the held-together tail «og N til» as one word, on the real tied strings', () => {
     const words = { and: 'og', andMore: (n: number) => `og ${n} til`, playerFallback: 'Spiller' };
-    const tied = (...names: string[]): GangLeaderFact => ({
+    const tied = (...names: string[]): Parameters<typeof gangLeaderNames>[0] => ({
       userId: 'u0',
       name: names[0],
+      count: 1,
       tiedWith: names.slice(1).map((name, i) => ({ userId: `u${i + 1}`, name })),
-    }) as GangLeaderFact;
+    });
     const NB = '\u00a0';
 
     const four = gangLeaderNames(tied('Aleksander B.', 'Maximilian K.', 'Kristoffer H.', 'Mia T.', 'Bo L.'), words);
