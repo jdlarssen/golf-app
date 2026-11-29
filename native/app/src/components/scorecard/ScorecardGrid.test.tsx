@@ -10,7 +10,7 @@
 //    med samlet tekst, og radetikettene er skjult.
 import { render, screen, within } from '@testing-library/react-native';
 import { buildScorecardGrid } from '../../../../../lib/scorecard/scorecardGrid';
-import { ScorecardGrid } from './ScorecardGrid';
+import { ScorecardGrid, scorecardContentWidth } from './ScorecardGrid';
 
 const HIDDEN = { includeHiddenElements: true };
 
@@ -78,3 +78,21 @@ describe('ScorecardGrid', () => {
     expect(screen.getByTestId('scorecard-half-in')).toBeTruthy();
   });
 });
+
+// #3030: kortet står i en skjerm med 20 pt padding, går 8 pt ut på hver side og
+// har kant 1 og polstring 10 inni. På 360 pt er det 360 - 40 + 16 - 2 - 20 = 314 pt
+// til innholdet. Er innholdet bredere, havner sum-kolonnen bak høyrekanten.
+describe('scorecardContentWidth', () => {
+  const SPACE_AT_360 = 360 - 2 * 20 + 2 * 8 - 2 * 1 - 2 * 10;
+
+  it('holder innholdet innenfor plassen på 360 pt, med og uten utslagsraden', () => {
+    expect(SPACE_AT_360).toBe(314);
+    expect(scorecardContentWidth(false)).toBeLessThanOrEqual(SPACE_AT_360);
+    expect(scorecardContentWidth(true)).toBeLessThanOrEqual(SPACE_AT_360);
+  });
+
+  it('er bredere med utslagsraden, siden etikettkolonnen er 8 pt bredere', () => {
+    expect(scorecardContentWidth(true) - scorecardContentWidth(false)).toBe(8);
+  });
+});
+
