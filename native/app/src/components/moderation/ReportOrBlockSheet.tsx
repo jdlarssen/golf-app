@@ -50,6 +50,7 @@ import {
 } from '../../data/reports';
 import {
   MODERATION_TEXT,
+  ORGANISER_ROLE,
   REPORT_REASON_LABELS,
   blockAlsoFailed,
   blockAlsoLabel,
@@ -64,6 +65,7 @@ import {
   reportPersonRow,
   personName,
   reportPersonTitle,
+  type Who,
 } from '../../lib/moderationCopy';
 import {
   FONTS,
@@ -79,7 +81,15 @@ import { useBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { Tap } from '../Tap';
 import { BetaltHakeIcon, BlokkerIcon, ChevronIcon, RapportFlaggIcon } from '../icons/Icons';
 
-export type ModerationPerson = { userId: string; name: string | null };
+/**
+ * `organiser`: arrangøren som ikke spiller i runden (#3030). Navnet kan ikke
+ * leses i appen, så `name` er `null` og tekstene sier «arrangøren». Blokkeringen
+ * trenger bare `userId`.
+ */
+export type ModerationPerson = { userId: string; name: string | null; organiser?: boolean };
+
+/** Det tekstene omtaler personen med: navnet, eller rollen når navnet ikke finnes. */
+const whoOf = (person: ModerationPerson): Who => (person.organiser ? ORGANISER_ROLE : person.name);
 
 /** Runden, med målet rapporten skal ha: id-en, eller lenka fra påmeldingen. */
 export type ModerationRound = { target: Extract<ReportTarget, { kind: 'game' | 'game_link' }>; name: string };
@@ -189,8 +199,8 @@ export function ReportOrBlockSheet({ start, blockerId, onClose }: ReportOrBlockS
       // som «Fjern venn».
       pendingAlert.current = () =>
         Alert.alert(
-          blockConfirmTitle(person.name),
-          blockConfirmMessage(person.name),
+          blockConfirmTitle(whoOf(person)),
+          blockConfirmMessage(whoOf(person)),
           [
             { text: MODERATION_TEXT.cancel, style: 'cancel', onPress: () => setVisible(true) },
             { text: MODERATION_TEXT.blockConfirm, style: 'destructive', onPress: () => void doBlock(person) },
@@ -289,9 +299,13 @@ export function ReportOrBlockSheet({ start, blockerId, onClose }: ReportOrBlockS
         {players.map((person, index) => (
           <ChoiceRow
             key={person.userId}
-            icon={<Text style={[styles.initials, { color: colors.onStrong }]}>{nameInitials(person.name)}</Text>}
+            icon={
+              <Text style={[styles.initials, { color: colors.onStrong }]}>
+                {person.organiser ? 'A' : nameInitials(person.name)}
+              </Text>
+            }
             iconColor={colors.surfaceStrong}
-            label={personName(person.name)}
+            label={personName(whoOf(person))}
             last={index === players.length - 1}
             onPress={() => go({ kind: 'choose', person })}
             testID={`moderation-pick-${person.userId}`}
@@ -304,11 +318,11 @@ export function ReportOrBlockSheet({ start, blockerId, onClose }: ReportOrBlockS
     const { person } = step;
     body = (
       <>
-        {header(MODERATION_TEXT.sheetTitle, person.name)}
+        {header(MODERATION_TEXT.sheetTitle, person.organiser ? personName(ORGANISER_ROLE) : person.name)}
         <ChoiceRow
           icon={<RapportFlaggIcon color={colors.text} />}
           iconColor={colors.surface2}
-          label={reportPersonRow(person.name)}
+          label={reportPersonRow(whoOf(person))}
           sub={MODERATION_TEXT.reportPersonSub}
           last={false}
           disabled={busy}
@@ -318,9 +332,9 @@ export function ReportOrBlockSheet({ start, blockerId, onClose }: ReportOrBlockS
         <ChoiceRow
           icon={<BlokkerIcon color={colors.danger} />}
           iconColor={colors.surface2}
-          label={busy ? MODERATION_TEXT.blocking : blockPersonRow(person.name)}
+          label={busy ? MODERATION_TEXT.blocking : blockPersonRow(whoOf(person))}
           labelColor={colors.danger}
-          sub={blockPersonSub(person.name)}
+          sub={blockPersonSub(whoOf(person))}
           last
           disabled={busy}
           onPress={() => askBlock(person)}
@@ -336,10 +350,10 @@ export function ReportOrBlockSheet({ start, blockerId, onClose }: ReportOrBlockS
     body = (
       <>
         {person
-          ? header(reportPersonTitle(person.name))
+          ? header(reportPersonTitle(whoOf(person)))
           : header(MODERATION_TEXT.reportRound, roundOf(start).name)}
         <Text style={[styles.lede, muted]}>
-          {person ? reportPersonBody(person.name) : MODERATION_TEXT.roundBody}
+          {person ? reportPersonBody(whoOf(person)) : MODERATION_TEXT.roundBody}
         </Text>
         <Text style={[styles.reasonLabel, muted]} nativeID="moderation-reason-label">
           {MODERATION_TEXT.reasonLabel}
@@ -401,12 +415,12 @@ export function ReportOrBlockSheet({ start, blockerId, onClose }: ReportOrBlockS
         </View>
         {person ? (
           <View style={styles.switchRow}>
-            <Text style={[styles.switchLabel, text]}>{blockAlsoLabel(person.name)}</Text>
+            <Text style={[styles.switchLabel, text]}>{blockAlsoLabel(whoOf(person))}</Text>
             <DesignSwitch
               value={blockAlso}
               disabled={busy}
               onValueChange={setBlockAlso}
-              label={blockAlsoLabel(person.name)}
+              label={blockAlsoLabel(whoOf(person))}
               onColor={colors.primary}
               offColor={listSwitchOffColor(colors, scheme)}
               testID="moderation-block-also"
@@ -430,7 +444,7 @@ export function ReportOrBlockSheet({ start, blockerId, onClose }: ReportOrBlockS
       </>
     );
   } else {
-    const title = step.kind === 'sent' ? MODERATION_TEXT.sentTitle : blockedTitle(step.person.name);
+    const title = step.kind === 'sent' ? MODERATION_TEXT.sentTitle : blockedTitle(whoOf(step.person));
     const lead = step.kind === 'sent' ? MODERATION_TEXT.sentBody : MODERATION_TEXT.blockedBody;
     const failedFor = step.kind === 'sent' ? step.blockFailedFor : null;
     body = (
@@ -444,7 +458,7 @@ export function ReportOrBlockSheet({ start, blockerId, onClose }: ReportOrBlockS
         <Text style={[styles.receiptBody, muted]}>{lead}</Text>
         {failedFor ? (
           <Text style={[styles.error, styles.centered, { color: colors.danger }]} testID="moderation-block-also-failed">
-            {blockAlsoFailed(failedFor.name)}
+            {blockAlsoFailed(whoOf(failedFor))}
           </Text>
         ) : null}
         <Tap

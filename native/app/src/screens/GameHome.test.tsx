@@ -1690,9 +1690,18 @@ describe('GameHome — handicapkortet før runden (#2297)', () => {
 // runden og spillerne med konto; deg selv og gjestene står ikke der. Med bare
 // gjester rundt deg går lenka rett til rapporten om runden.
 describe('GameHome — rapporter eller blokker (#3019)', () => {
-  async function renderHome(players: BundlePlayer[]) {
+  async function renderHome(players: BundlePlayer[], game: Partial<BundleGame> = {}) {
     mockState.bundle = homeBundle({
-      game: { id: 'game-1', name: 'Lørdagsrunden', status: 'scheduled', modeConfig: { kind: 'stableford', team_size: 1 } },
+      game: {
+        id: 'game-1',
+        name: 'Lørdagsrunden',
+        status: 'scheduled',
+        modeConfig: { kind: 'stableford', team_size: 1 },
+        // Standard: du er arrangøren (som i en runde du har laget), så ingen
+        // arrangør står i arket uten at testen ber om det.
+        createdBy: 'me',
+        ...game,
+      },
       players,
     });
     mockState.scores = [];
@@ -1744,5 +1753,64 @@ describe('GameHome — rapporter eller blokker (#3019)', () => {
     await fireEvent.press(link);
     expect(screen.getByTestId('moderation-sheet-title')).toHaveTextContent('Rapporter runden');
     expect(screen.getByTestId('moderation-send')).toBeTruthy();
+  });
+
+  // #3030: en arrangør som ikke spiller, kan blokkeres fra runden. Navnet kan
+  // ikke leses i appen, så raden heter «Arrangøren».
+  describe('arrangøren som ikke spiller (#3030)', () => {
+    const others = () => [homePlayer({ userId: 'me', name: 'Sara Aune' }), homePlayer({ userId: 'marte', name: 'Marte Lien' })];
+
+    it('står i valget som «Arrangøren», etter spillerne, og kan blokkeres på id-en', async () => {
+      await renderHome(others(), { createdBy: 'org-1' });
+
+      await fireEvent.press(screen.getByTestId('game-home-moderation'));
+      expect(screen.getByTestId('moderation-pick-marte')).toBeTruthy();
+      const row = screen.getByTestId('moderation-pick-org-1');
+      expect(row).toHaveTextContent(/Arrangøren/);
+
+      await fireEvent.press(row);
+      expect(screen.getByTestId('moderation-choose-block')).toHaveTextContent(/Blokker arrangøren/);
+      expect(screen.getByTestId('moderation-choose-report')).toHaveTextContent(/Rapporter arrangøren/);
+      expect(screen.getByTestId('moderation-sheet-subtitle')).toHaveTextContent(/^Arrangøren$/);
+    });
+
+    it('med bare gjester rundt deg og en arrangør som ikke spiller, står lenka som «Rapporter eller blokker»', async () => {
+      await renderHome([homePlayer({ userId: 'me' }), homePlayer({ userId: 'emma', name: 'Emma', isGuest: true })], {
+        createdBy: 'org-1',
+      });
+
+      expect(screen.getByTestId('game-home-moderation')).toHaveTextContent('Rapporter eller blokker');
+    });
+
+    it('en arrangør som spiller, står med navn og bare én gang', async () => {
+      await renderHome([...others(), homePlayer({ userId: 'org-1', name: 'Ola Nordmann' })], { createdBy: 'org-1' });
+
+      await fireEvent.press(screen.getByTestId('game-home-moderation'));
+      expect(screen.getByTestId('moderation-pick-org-1')).toHaveTextContent(/Ola Nordmann/);
+      expect(screen.getAllByTestId('moderation-pick-org-1')).toHaveLength(1);
+    });
+
+    it('du ser deg ikke selv som arrangør: er du arrangøren og ikke på lista, står ingen rad for deg', async () => {
+      await renderHome(others().slice(1), { createdBy: 'me' });
+
+      await fireEvent.press(screen.getByTestId('game-home-moderation'));
+      expect(screen.getByTestId('moderation-pick-marte')).toBeTruthy();
+      expect(screen.queryByTestId('moderation-pick-me')).toBeNull();
+      expect(screen.queryByText('Arrangøren')).toBeNull();
+    });
+
+    it('en ligaflight har ingen arrangør å blokkere', async () => {
+      await renderHome(others(), { createdBy: 'org-1', leagueRoundId: 'league-round-1' });
+
+      await fireEvent.press(screen.getByTestId('game-home-moderation'));
+      expect(screen.queryByTestId('moderation-pick-org-1')).toBeNull();
+    });
+
+    it('en runde uten registrert arrangør (created_by null) har ingen rad', async () => {
+      await renderHome(others(), { createdBy: null });
+
+      await fireEvent.press(screen.getByTestId('game-home-moderation'));
+      expect(screen.queryByText('Arrangøren')).toBeNull();
+    });
   });
 });
