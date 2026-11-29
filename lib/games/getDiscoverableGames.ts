@@ -3,6 +3,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { isClubExpired } from '@/lib/clubs/clubStatus';
 import { readFriendIds } from '@/lib/friends/getFriendIds';
 import { getUpcomingClubGames } from './getUpcomingClubGames';
+import { isPastTerminDay, notPastTerminDayFilter } from './terminliste';
 import type {
   DiscoverableClubGame,
   DiscoverableFormat,
@@ -32,6 +33,11 @@ import { getBlockedPairIds } from '@/lib/moderation/blockedPairs';
  * but a null-preserving `.or` on the open query (see there). #2482: the
  * deadline is the gate's alone (`isSignupClosed`); a round past it costs a
  * slot in the window until it starts.
+ *
+ * #3030: a round dated before today's Oslo date is stuck (`scheduled` after
+ * its day) and stays out of all three lists, in SQL (so it does not use up the
+ * window) and per row (`isPastTerminDay`, the rule's home is `terminliste.ts`).
+ * A round without a tee-off stays; today's rounds stay the whole day.
  */
 
 export type {
@@ -48,6 +54,7 @@ export async function getDiscoverableGames(userId: string): Promise<{
   pendingRequests: PendingRequest[];
 }> {
   const admin = getAdminClient();
+  const now = new Date();
 
   const [playerRowsRes, requestRowsRes, myClubsRes, friendIds, blockedIds] =
     await Promise.all([
@@ -121,6 +128,7 @@ export async function getDiscoverableGames(userId: string): Promise<{
       openSignupsOnly: true,
       excludeCreatedBy: userId,
       excludeIds: [...excludedIds],
+      notPastDayAt: now,
     });
 
     // #2276: membership replaces the invitation, not the signup window — a
@@ -129,6 +137,7 @@ export async function getDiscoverableGames(userId: string): Promise<{
     clubGames = (clubRes.data ?? [])
       .filter(
         (row) =>
+          !isPastTerminDay(row.scheduled_tee_off_at, now) &&
           isSignupWindowOpen(row) &&
           !isOrganisedBy(row, userId) &&
           !madeByBlocked(row, blockedIds),
@@ -173,6 +182,8 @@ export async function getDiscoverableGames(userId: string): Promise<{
       .eq('status', 'scheduled')
       .is('signups_closed_at', null)
       .neq('created_by', userId)
+      // #3030: SQL mirror of isPastTerminDay, see getPublicDiscoverableGames.
+      .or(notPastTerminDayFilter(now))
       .order('scheduled_tee_off_at', { ascending: true, nullsFirst: false })
       .limit(50);
 
@@ -191,6 +202,7 @@ export async function getDiscoverableGames(userId: string): Promise<{
     friendGames = (friendRes.data ?? [])
       .filter(
         (row) =>
+          !isPastTerminDay(row.scheduled_tee_off_at, now) &&
           isPubliclyViewable(row) &&
           !isOrganisedBy(row, userId) &&
           !madeByBlocked(row, blockedIds),
@@ -241,6 +253,9 @@ export async function getDiscoverableGames(userId: string): Promise<{
     // is NULL for a game without an organiser, which would drop it. The
     // per-row filter below is the authoritative gate.
     .or(`created_by.is.null,created_by.neq.${userId}`)
+    // #3030: SQL mirror of isPastTerminDay. A second `.or` is a second `or`
+    // parameter, and PostgREST ANDs those with the organiser mirror above.
+    .or(notPastTerminDayFilter(now))
     .order('scheduled_tee_off_at', { ascending: true, nullsFirst: false })
     .limit(50);
 
@@ -254,6 +269,7 @@ export async function getDiscoverableGames(userId: string): Promise<{
   const openGames: DiscoverableOpenGame[] = (openGamesRes.data ?? [])
     .filter(
         (row) =>
+          !isPastTerminDay(row.scheduled_tee_off_at, now) &&
           isPubliclyViewable(row) &&
           !isOrganisedBy(row, userId) &&
           !madeByBlocked(row, blockedIds),

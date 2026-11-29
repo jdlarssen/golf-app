@@ -10,6 +10,8 @@ import {
   filterTermin,
   groupTerminByDate,
   hasOpenRounds,
+  isPastTerminDay,
+  notPastTerminDayFilter,
   parseTerminFilter,
   terminTimeNote,
   type ClubRoundGame,
@@ -552,5 +554,35 @@ describe('buildClubRoundEntries — the club page\'s rounds (#2326)', () => {
     const [row] = build([round()], [], seats);
     expect(row.capacity).toEqual({ cap: 12, held: 12 });
     expect(row.full).toBe(true);
+  });
+});
+
+describe('isPastTerminDay / notPastTerminDayFilter (#3030)', () => {
+  // 15 July 2026, 12:00 Oslo (summer, UTC+2).
+  const now = new Date('2026-07-15T10:00:00Z');
+
+  it.each([
+    ['yesterday', '2026-07-14T09:00:00Z', true],
+    ['the evening before, 23:59 Oslo', '2026-07-14T21:59:00Z', true],
+    ['today, 00:00 Oslo', '2026-07-14T22:00:00Z', false],
+    ['today, earlier than now', '2026-07-15T05:00:00Z', false],
+    ['today, 23:59 Oslo', '2026-07-15T21:59:00Z', false],
+    ['tomorrow', '2026-07-16T09:00:00Z', false],
+    ['no tee-off', null, false],
+    ['an unreadable tee-off', 'not-a-date', false],
+  ] as const)('%s', (_label, teeOff, expected) => {
+    expect(isPastTerminDay(teeOff, now)).toBe(expected);
+  });
+
+  it('the SQL filter keeps a round without a tee-off and any tee-off from the start of today (Oslo)', () => {
+    expect(notPastTerminDayFilter(now)).toBe(
+      'scheduled_tee_off_at.is.null,scheduled_tee_off_at.gte.2026-07-14T22:00:00.000Z',
+    );
+  });
+
+  it('the SQL filter and the predicate agree on the instant the day starts', () => {
+    const start = notPastTerminDayFilter(now).split('.gte.')[1];
+    expect(isPastTerminDay(start, now)).toBe(false);
+    expect(isPastTerminDay(new Date(new Date(start).getTime() - 1).toISOString(), now)).toBe(true);
   });
 });

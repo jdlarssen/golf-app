@@ -36,7 +36,7 @@ describe('getUpcomingClubGames', () => {
 
   it('without options: no signup or tee-off filter, no organiser or id exclusion', async () => {
     await getUpcomingClubGames(['c1']);
-    expect(names().filter((n) => ['is', 'gte', 'neq', 'not'].includes(n))).toEqual([]);
+    expect(names().filter((n) => ['is', 'gte', 'neq', 'not', 'or'].includes(n))).toEqual([]);
   });
 
   it('openSignupsOnly filters closed signups in the query itself, so the 50-row window is not spent on them', async () => {
@@ -52,6 +52,16 @@ describe('getUpcomingClubGames', () => {
   ] as const)('%s', async (_label, opts, expected) => {
     await getUpcomingClubGames(['c1'], opts);
     expect(calls()).toContainEqual(expected);
+  });
+
+  it('notPastDayAt keeps rounds without a tee-off and any from the start of that Oslo day (#3030); teeOffFrom does not', async () => {
+    await getUpcomingClubGames(['c1'], { notPastDayAt: new Date('2026-12-19T09:00:00Z') });
+    // Winter: the Oslo day starts 23:00 UTC the evening before.
+    expect(calls()).toContainEqual([
+      'or',
+      'scheduled_tee_off_at.is.null,scheduled_tee_off_at.gte.2026-12-18T23:00:00.000Z',
+    ]);
+    expect(names()).not.toContain('gte');
   });
 
   it('limit replaces the 50-row window', async () => {
