@@ -57,7 +57,19 @@ const LABEL_WIDTH = 52;
 /** #2580: utslagsraden hadde 8 pt mer enn de andre; det holder vi (#2728). */
 const LABEL_WIDTH_TEE_SHOTS = 60;
 const SUM_WIDTH = 38;
-const MIN_COLUMN = 26;
+/**
+ * #3030: 24 pt, ikke 26. Med 26 var innholdet 324 pt (332 med utslagsraden),
+ * og på en 360 pt bred skjerm er det 314 pt inni kortet, så sum-kolonnen
+ * havnet bak høyrekanten. Bredere skjermer får kolonnene større som før
+ * (`flexGrow`).
+ */
+const MIN_COLUMN = 24;
+const HOLES_PER_HALF = 9;
+
+/** Bredden innholdet i et kort minst tar: etiketter, ni hull og sum. */
+export function scorecardContentWidth(hasTeeShots: boolean): number {
+  return (hasTeeShots ? LABEL_WIDTH_TEE_SHOTS : LABEL_WIDTH) + HOLES_PER_HALF * MIN_COLUMN + SUM_WIDTH;
+}
 /**
  * Radhøydene fra designet: båndet, PAR, SLAG (formene) og tallradene. Designet
  * har streken nederst i PAR og SLAG; her står den øverst i raden under, så den
@@ -405,7 +417,7 @@ const styles = StyleSheet.create({
   // vannrett ScrollView har innholdet ingen fast bredde, og da bruker Yoga
   // innholdets bredde som utgangspunkt i stedet for `flex: 1` sin 0, så
   // kolonnene med bredest form ble bredest. En fast `width` brukes alltid
-  // som utgangspunkt: alle starter på 26 og deler resten likt.
+  // som utgangspunkt: alle starter på 24 og deler resten likt.
   column: { flexGrow: 1, width: MIN_COLUMN },
   sumColumn: { width: SUM_WIDTH },
   cell: { alignItems: 'center', justifyContent: 'flex-start' },
