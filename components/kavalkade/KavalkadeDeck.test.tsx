@@ -200,8 +200,11 @@ describe('KavalkadeDeck', () => {
     expect(screen.getByTestId('kavalkade-card-gang-birdies')).toHaveTextContent(
       /^Flest birdierOla N\., Kari H\. og Per S\.8 birdier hver$/,
     );
-    expect(screen.getByTestId('kavalkade-card-gang-snowmen')).toHaveTextContent(
-      /^Årets snowmanOla N\., Kari H\., Ukjent spiller og 1 til1 snowman hver$/,
+    // #3030: toHaveTextContent folds U+00A0 into a plain space, so the exact
+    // text is read here: each name, and the tail «og 1 til», is held together.
+    const _ = '\u00a0';
+    expect(screen.getByTestId('kavalkade-card-gang-snowmen').textContent).toBe(
+      `Årets snowmanOla${_}N., Kari${_}H., Ukjent${_}spiller og${_}1${_}til1 snowman hver`,
     );
   });
 

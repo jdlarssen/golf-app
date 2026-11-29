@@ -326,10 +326,10 @@ describe('likt antall på gjengekortene (#3020)', () => {
       `Ola${_}N., Kari${_}H. og Per${_}S.`,
     );
     expect(gangLeaderNames(tie('Ola N.', 'Kari H.', 'Per S.', 'Mia T.'), words)).toBe(
-      `Ola${_}N., Kari${_}H., Per${_}S. og 1 til`,
+      `Ola${_}N., Kari${_}H., Per${_}S. og${_}1${_}til`,
     );
     expect(gangLeaderNames(tie('Ola N.', 'Kari H.', 'Per S.', 'Mia T.', 'Bo L.'), words)).toBe(
-      `Ola${_}N., Kari${_}H., Per${_}S. og 2 til`,
+      `Ola${_}N., Kari${_}H., Per${_}S. og${_}2${_}til`,
     );
   });
 
@@ -373,7 +373,7 @@ describe('likt antall på gjengekortene (#3020)', () => {
     });
     expect(model('gang-snowmen', facts)).toMatchObject({
       title: 'Årets snowman',
-      hero: { value: `Ola${_}N., Kari${_}H., Per${_}S. og 1 til`, caption: '1 snowman hver' },
+      hero: { value: `Ola${_}N., Kari${_}H., Per${_}S. og${_}1${_}til`, caption: '1 snowman hver' },
     });
   });
 

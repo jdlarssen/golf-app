@@ -1,7 +1,7 @@
 // Målene på et delt kavalkade-kort, flyttet ut av PNG-ruta (#2265) så appens
 // deleversjon leser de samme. Type A: tallene er de ruta tegnet med før flyttingen.
 import { describe, expect, it } from 'vitest';
-import type { KavalkadeCardModel } from './cardModel';
+import { gangLeaderNames, type GangLeaderFact, type KavalkadeCardModel } from './cardModel';
 import {
   KAVALKADE_CARD_IMAGE_WIDTH,
   computeCardHeight,
@@ -82,5 +82,36 @@ describe('cardImageLayout', () => {
     expect(heroLineCount(three20, 60)).toBeGreaterThan(3);
     expect(heroFontSize(three20)).toBe(48);
     expect(heroLineCount(three20, 48)).toBeLessThanOrEqual(3);
+  });
+
+  // #3030: the tail «og 1 til» is held together by no-break spaces, like each
+  // name. The estimate splits on plain spaces only, so it counts the tail as
+  // one word, as Satori draws it. These are the real strings from the card
+  // model, so the estimate and the text cannot drift apart.
+  it('counts the held-together tail «og N til» as one word, on the real tied strings', () => {
+    const words = { and: 'og', andMore: (n: number) => `og ${n} til`, playerFallback: 'Spiller' };
+    const tied = (...names: string[]): GangLeaderFact => ({
+      userId: 'u0',
+      name: names[0],
+      tiedWith: names.slice(1).map((name, i) => ({ userId: `u${i + 1}`, name })),
+    }) as GangLeaderFact;
+    const NB = '\u00a0';
+
+    const four = gangLeaderNames(tied('Aleksander B.', 'Maximilian K.', 'Kristoffer H.', 'Mia T.', 'Bo L.'), words);
+    expect(four.endsWith(`og${NB}2${NB}til`)).toBe(true);
+    expect(heroLineCount(four, heroFontSize(four))).toBeLessThanOrEqual(3);
+
+    const long = gangLeaderNames(tied('Maximiliansebastians K.', 'Aleksander B.', 'Maximilian K.', 'Mia T.'), words);
+    expect(long.endsWith(`og${NB}1${NB}til`)).toBe(true);
+    expect(heroFontSize(long)).toBe(60);
+    expect(heroLineCount(long, 60)).toBe(3);
+
+    // Three long names and a tail: shrunk once more, still within three lines.
+    const longest = gangLeaderNames(
+      tied('Maximiliansebastians K.', 'Bartholomeusinianus L.', 'Constantinopolitan M.', 'Aud A.', 'Bo L.'),
+      words,
+    );
+    expect(heroFontSize(longest)).toBe(48);
+    expect(heroLineCount(longest, 48)).toBeLessThanOrEqual(3);
   });
 });

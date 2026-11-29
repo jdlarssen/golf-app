@@ -357,8 +357,10 @@ export function isSharedLead(leader: GangLeaderFact): boolean {
  * har ett hjem (felle 4, `docs/bug-prevention.md`).
  *
  * Ved likhet holder et hardt mellomrom (U+00A0) fornavnet og initialen sammen,
- * så linja aldri slutter på «Kari» med «H.» alene under. Bruddene faller da
- * bare mellom navnene. Uten likhet står navnet som lagret, og kortet er som før.
+ * så linja aldri slutter på «Kari» med «H.» alene under. Halen «og 1 til» holdes
+ * samlet på samme måte (#3030), så den aldri brytes inni seg. Bruddene faller da
+ * bare mellom navnene, og foran «og». Uten likhet står navnet som lagret, og
+ * kortet er som før.
  */
 export function gangLeaderNames(leader: GangLeaderFact, words: GangLeaderWords): string {
   const names = [leader, ...(leader.tiedWith ?? [])].map((player) => {
@@ -371,7 +373,9 @@ export function gangLeaderNames(leader: GangLeaderFact, words: GangLeaderWords):
     return `${names.slice(0, -1).join(', ')} ${words.and} ${names[names.length - 1]}`;
   }
   const shown = names.slice(0, GANG_LEADER_NAMES_SHOWN).join(', ');
-  return `${shown} ${words.andMore(names.length - GANG_LEADER_NAMES_SHOWN)}`;
+  // #3030: «og 1 til» is one unit too, so a line can end before «og» but never inside it.
+  const more = words.andMore(names.length - GANG_LEADER_NAMES_SHOWN).replace(/ +/g, NO_BREAK_SPACE);
+  return `${shown} ${more}`;
 }
 
 function buildTightestCard(

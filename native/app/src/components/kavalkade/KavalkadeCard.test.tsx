@@ -77,7 +77,7 @@ describe('kavalkadeCardBody', () => {
     expect(body('gang-birdies')).toEqual(['Flest birdier', `Ola${_}N., Kari${_}H. og Per${_}S.`, '8 birdier hver']);
     expect(body('gang-snowmen')).toEqual([
       'Årets snowman',
-      `Maximiliansebastians${_}K., Ola${_}N., Kari${_}H. og 1 til`,
+      `Maximiliansebastians${_}K., Ola${_}N., Kari${_}H. og${_}1${_}til`,
       '1 snowman hver',
     ]);
   });
