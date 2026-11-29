@@ -31,13 +31,14 @@ export const RELEASE_NOTES_MAX_CHARS = 500;
  */
 export const LATEST_APP_BUILD = {
   ios: {
-    latestBuild: 15,
+    latestBuild: 16,
     latestVersion: '1.2.0',
     notes: [
-      'Appen sier fra når en ny versjon er klar, og viser hva som er nytt.',
-      'Bedre kontrast på brytere og på «Neste hull» om kvelden.',
-      'Tydeligere tekst om hva som skjer når du sletter kontoen.',
-      'Flere småfeil er rettet i cup-oppsettet.',
+      'Du kan rapportere eller blokkere en spiller fra siden til en venn, startbilletten og påmeldingen.',
+      'Første gang du åpner appen etter oppdateringen, spør den om du godtar vilkårene.',
+      'I sollys sier appen fra før den hopper til neste hull. Trykk «Bli her» for å bli stående.',
+      'Poengene følger regelboka i flere spillformer, blant annet Texas scramble, Fourball og Matchplay.',
+      'I ligaen ser du poengene dine for hver runde.',
     ] as readonly string[],
   },
   android: {
