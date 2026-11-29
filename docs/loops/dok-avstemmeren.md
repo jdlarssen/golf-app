@@ -57,6 +57,7 @@ select json_build_object(
           where n.nspname='public' and c.relkind='r'),
   'checks_total', (select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='c'),
   'checks_by_tbl', (select json_object_agg(tbl, n) from (select conrelid::regclass::text tbl, count(*) n from pg_constraint where connamespace='public'::regnamespace and contype='c' group by 1) s),
+  'checks', (select json_agg(json_build_object('tbl', conrelid::regclass::text, 'name', conname, 'def', md5(pg_get_constraintdef(oid))) order by conrelid::regclass::text, conname) from pg_constraint where connamespace='public'::regnamespace and contype='c'),
   'triggers', (select json_agg(json_build_object('tbl', t.tgrelid::regclass::text, 'name', t.tgname) order by t.tgrelid::regclass::text, t.tgname)
                from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
                where n.nspname='public' and not t.tgisinternal),
@@ -79,6 +80,10 @@ dette deterministisk (sortert, flate lister) og åpner en docs-PR ved diff;
 interaktive økter kan regenerere manuelt i samme format. Prod↔staging-avvik →
 eget issue per avvik (ikke docs-fiks — skjema-avvik er DB-arbeid); Actions-jobben
 filer et dedupet issue automatisk for avvik utover det kjente (`rls_auto_enable`).
+CHECK-regler sammenlignes per regel (tabell, navn og md5 av definisjonen), ikke bare
+på total: «kun i prod», «kun i staging» eller «ulik definisjon». Finnes det allerede
+et åpent avvik-issue og lista er en annen enn den sist meldte, legger jobben den nye
+lista som kommentar. Snapshots uten `checks` faller tilbake til `CHECK-total`.
 
 ## Steg 2 — Claims-manifest
 

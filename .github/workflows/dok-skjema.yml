@@ -31,6 +31,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Render-scriptets diff-logikk (#2968). Rødt steg stopper jobben før noe
+      # skrives; «Open alert issue on failure» fanger det.
+      - name: Test render-scriptet
+        run: python3 -m unittest discover -s .github/scripts -p 'test_dok_skjema_render.py' -v
+
       - name: Fail on schedule / skip otherwise if Supabase token is not configured
         id: guard
         env:

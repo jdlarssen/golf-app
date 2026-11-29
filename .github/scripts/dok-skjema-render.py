@@ -34,7 +34,13 @@ def load(path):
 
 def comparable(snap):
     rls = snap.get("rls") or []
+    # «checks» (per regel: tabell, navn, md5 av definisjonen) kom med #2968. Gamle
+    # snapshots mangler nøkkelen; da faller sammenligningen tilbake til checks_total.
+    # json_agg gir null når det ikke finnes regler, så nøkkelen finnes ≠ verdien er satt.
+    has_checks = "checks" in snap
     return {
+        "has_checks": has_checks,
+        "checks": {f'{c["tbl"]}.{c["name"]}': c["def"] for c in (snap.get("checks") or [])},
         "tables": sorted(r["tbl"] for r in rls),
         "policies": {r["tbl"]: r["policies"] for r in rls},
         "rls": {r["tbl"]: r["rls"] for r in rls},
@@ -66,7 +72,16 @@ def diff_prod_staging(prod, staging):
     for x in sorted(set(s["triggers"]) - set(p["triggers"])):
         diffs.append(f"trigger kun i staging: {x}")
 
-    if p["checks_total"] != s["checks_total"]:
+    if p["has_checks"] and s["has_checks"]:
+        # Per regel: en regel som er endret eller byttet ut gir lik total, men skal meldes.
+        for name in sorted(set(p["checks"]) - set(s["checks"])):
+            diffs.append(f"CHECK kun i prod: {name}")
+        for name in sorted(set(s["checks"]) - set(p["checks"])):
+            diffs.append(f"CHECK kun i staging: {name}")
+        for name in sorted(set(p["checks"]) & set(s["checks"])):
+            if p["checks"][name] != s["checks"][name]:
+                diffs.append(f"CHECK ulik definisjon: {name}")
+    elif p["checks_total"] != s["checks_total"]:
         diffs.append(f'CHECK-total: prod {p["checks_total"]} vs staging {s["checks_total"]}')
 
     for t in sorted(set(p["tables"]) & set(s["tables"])):
