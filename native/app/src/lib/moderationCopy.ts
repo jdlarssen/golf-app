@@ -21,6 +21,25 @@ const fullOf = (name: string | null | undefined) => name?.trim() || NAME_FALLBAC
 export const firstOf = (name: string | null | undefined) =>
   fullOf(name).split(/\s+/)[0] || NAME_FALLBACK;
 
+/**
+ * #3030: arrangøren som ikke spiller i runden. Appen kan ikke lese navnet hens
+ * (`users`-RLS krever en felles rad i `game_players`), så raden heter
+ * «arrangøren». Navnet står i «Blokkerte» etterpå, for serveren leser det.
+ */
+export const ORGANISER_ROLE = { role: 'organiser' } as const;
+
+/** Den teksten omtaler: et navn, et manglende navn, eller arrangøren. */
+export type Who = string | null | undefined | typeof ORGANISER_ROLE;
+
+const isRole = (who: Who): who is typeof ORGANISER_ROLE => typeof who === 'object' && who !== null;
+
+/** Midt i en setning, og etter «Blokker»/«Rapporter»: fornavnet, eller «arrangøren». */
+const inline = (who: Who) => (isRole(who) ? 'arrangøren' : firstOf(who));
+/** Først i en setning: fornavnet, eller «Arrangøren». */
+const lead = (who: Who) => (isRole(who) ? 'Arrangøren' : firstOf(who));
+/** Hele navnet i en tittel, eller «arrangøren» etter et verb. */
+const full = (who: Who) => (isRole(who) ? 'arrangøren' : fullOf(who));
+
 export const MODERATION_TEXT = {
   /** Lenka under «Fjern venn» (1A) og nederst på startbilletten (9). */
   entry: 'Rapporter eller blokker',
@@ -94,32 +113,29 @@ export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
 };
 
 /** «Rapporter Kristian» i arket (2). */
-export const reportPersonRow = (name: string | null) => `Rapporter ${firstOf(name)}`;
+export const reportPersonRow = (who: Who) => `Rapporter ${inline(who)}`;
 /** «Blokker Kristian» i arket (2). */
-export const blockPersonRow = (name: string | null) => `Blokker ${firstOf(name)}`;
-export const blockPersonSub = (name: string | null) =>
-  `${firstOf(name)} kan ikke legge deg til i runder eller sende deg venneforespørsel.`;
+export const blockPersonRow = (who: Who) => `Blokker ${inline(who)}`;
+export const blockPersonSub = (who: Who) =>
+  `${lead(who)} kan ikke legge deg til i runder eller sende deg venneforespørsel.`;
 
 /** Tittelen på rapporten om en person (3). */
-export const reportPersonTitle = (name: string | null) => `Rapporter ${fullOf(name)}`;
-export const reportPersonBody = (name: string | null) =>
-  `${firstOf(name)} får ikke vite hvem som har rapportert.`;
+export const reportPersonTitle = (who: Who) => `Rapporter ${full(who)}`;
+export const reportPersonBody = (who: Who) => `${lead(who)} får ikke vite hvem som har rapportert.`;
 /** Bryteren i rapporten om en person (3). */
-export const blockAlsoLabel = (name: string | null) => `Blokker ${firstOf(name)} også`;
+export const blockAlsoLabel = (who: Who) => `Blokker ${inline(who)} også`;
 
 /** Spørsmålet før blokkering (4). */
-export const blockConfirmTitle = (name: string | null) => `Blokker ${fullOf(name)}?`;
-export const blockConfirmMessage = (name: string | null) => {
-  const first = firstOf(name);
-  return `Da er dere ikke venner lenger, og ${first} kan ikke legge deg til i runder eller cuper. ${first} får ikke beskjed.`;
-};
+export const blockConfirmTitle = (who: Who) => `Blokker ${full(who)}?`;
+export const blockConfirmMessage = (who: Who) =>
+  `Da er dere ikke venner lenger, og ${inline(who)} kan ikke legge deg til i runder eller cuper. ${lead(who)} får ikke beskjed.`;
 
 /** Kvitteringen etter blokkering (6). */
-export const blockedTitle = (name: string | null) => `${fullOf(name)} er blokkert`;
+export const blockedTitle = (who: Who) => `${isRole(who) ? 'Arrangøren' : fullOf(who)} er blokkert`;
 
 /** Rapporten gikk, men «Blokker … også» ble ikke lagret. */
-export const blockAlsoFailed = (name: string | null) =>
-  `Blokkeringen ble ikke lagret. Prøv igjen med «${blockPersonRow(name)}».`;
+export const blockAlsoFailed = (who: Who) =>
+  `Blokkeringen ble ikke lagret. Prøv igjen med «${blockPersonRow(who)}».`;
 
 /** Spørsmålet før «Opphev» (13). */
 export const unblockConfirmMessage = (name: string | null) =>
@@ -136,7 +152,7 @@ export function blockedCountLine(count: number | null): string | undefined {
 export const blockedOnLine = (dayMonth: string | null) => (dayMonth ? `Blokkert ${dayMonth}` : null);
 
 /** Hele navnet, med samme plassholder som ellers. */
-export const personName = (name: string | null) => fullOf(name);
+export const personName = (who: Who) => (isRole(who) ? 'Arrangøren' : fullOf(who));
 
 function webFailure(reason: WebApiFailure): string {
   return friendsFailureLine(reason);

@@ -25,6 +25,8 @@ jest.mock('../../data/reports', () => ({
 const sendMock = sendReport as jest.Mock;
 const blockMock = blockUser as jest.Mock;
 const KRISTIAN = { userId: 'kristian', name: 'Kristian Holm' };
+// #3030: arrangøren som ikke spiller: bare id-en er kjent.
+const ARRANGOR = { userId: 'arrangor', name: null, organiser: true };
 
 let alertSpy: jest.SpyInstance;
 
@@ -110,6 +112,52 @@ describe('ReportOrBlockSheet', () => {
 
     await fireEvent.press(screen.getByTestId('moderation-done'));
     expect(onClose).toHaveBeenCalledWith({ blocked: ['kristian'] });
+  });
+
+  it('#3030: arrangøren uten navn blokkeres på id-en, og hver tekst sier «arrangøren»', async () => {
+    const onClose = await open({
+      kind: 'game',
+      round: { target: { kind: 'game', gameId: 'game-1' }, name: 'Lørdagsrunden' },
+      players: [ARRANGOR],
+    });
+
+    await fireEvent.press(screen.getByTestId('moderation-pick-arrangor'));
+    expect(screen.getByTestId('moderation-choose-block')).toHaveTextContent(/Blokker arrangøren/);
+    expect(screen.getByTestId('moderation-choose-report')).toHaveTextContent(/Rapporter arrangøren/);
+
+    await fireEvent.press(screen.getByTestId('moderation-choose-block'));
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(alertSpy).toHaveBeenCalledWith(
+      'Blokker arrangøren?',
+      'Da er dere ikke venner lenger, og arrangøren kan ikke legge deg til i runder eller cuper. Arrangøren får ikke beskjed.',
+      expect.any(Array),
+      { cancelable: false },
+    );
+
+    await answerAlert('Blokker');
+    expect(blockMock).toHaveBeenCalledWith('me', 'arrangor');
+    expect(screen.getByText('Arrangøren er blokkert')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('moderation-done'));
+    expect(onClose).toHaveBeenCalledWith({ blocked: ['arrangor'] });
+  });
+
+  it('#3030: rapporten om arrangøren sier «arrangøren», og «Blokker … også» bruker rollen', async () => {
+    await open({ kind: 'person', person: ARRANGOR });
+    await fireEvent.press(screen.getByTestId('moderation-choose-report'));
+
+    expect(screen.getByTestId('moderation-sheet-title')).toHaveTextContent(/^Rapporter arrangøren$/);
+    expect(screen.getByText('Arrangøren får ikke vite hvem som har rapportert.')).toBeTruthy();
+    expect(screen.getByText('Blokker arrangøren også')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('moderation-block-also'));
+    await fireEvent.press(screen.getByTestId('moderation-send'));
+    expect(sendMock).toHaveBeenCalledWith(
+      expect.objectContaining({ target: { kind: 'user', userId: 'arrangor' } }),
+    );
+    expect(blockMock).toHaveBeenCalledWith('me', 'arrangor');
   });
 
   it('«Avbryt» i spørsmålet tar deg tilbake til arket, uten blokkering', async () => {

@@ -384,6 +384,17 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const moderationPeople: ModerationPerson[] = bundle.players
     .filter((player) => !player.isGuest && player.userId !== userId)
     .map((player) => ({ userId: player.userId, name: displayName(player) }));
+  // #3030: en arrangør som ikke spiller, står ikke på spillerlista, og navnet
+  // kan ikke leses (`users`-RLS krever en felles rad i `game_players`). Hen kan
+  // likevel blokkeres på id-en, som «arrangøren». Ligaflighter har ingen arrangør.
+  if (
+    game.createdBy &&
+    game.createdBy !== userId &&
+    game.leagueRoundId == null &&
+    !bundle.players.some((player) => player.userId === game.createdBy)
+  ) {
+    moderationPeople.push({ userId: game.createdBy, name: null, organiser: true });
+  }
   const moderationRound = { target: { kind: 'game' as const, gameId }, name: game.name };
   const moderationStart: ReportOrBlockStart =
     moderationPeople.length > 0
