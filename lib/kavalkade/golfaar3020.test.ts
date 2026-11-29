@@ -247,7 +247,7 @@ describe('golfåret: kortene slik delebildet skriver dem', () => {
       caption: '3 birdier hver',
     });
     expect(buildKavalkadeCardModel(facts, 'gang-snowmen', strings)?.hero).toEqual({
-      value: `Bjørn${_}B., Dag${_}D., Cecilie${_}C. og 1 til`,
+      value: `Bjørn${_}B., Dag${_}D., Cecilie${_}C. og${_}1${_}til`,
       caption: '1 snowman hver',
     });
   });
@@ -258,7 +258,7 @@ describe('golfåret: kortene slik delebildet skriver dem', () => {
       `Bjørn${_}B. og Aud${_}A.`,
     );
     expect(buildKavalkadeCardModel(facts, 'gang-birdies', strings)?.hero.value).toBe(
-      `Bjørn${_}B., Aud${_}A., Cecilie${_}C. og 1 til`,
+      `Bjørn${_}B., Aud${_}A., Cecilie${_}C. og${_}1${_}til`,
     );
   });
 
