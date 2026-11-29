@@ -41,6 +41,7 @@ select json_build_object(
           where n.nspname='public' and c.relkind='r'),
   'checks_total', (select count(*) from pg_constraint where connamespace='public'::regnamespace and contype='c'),
   'checks_by_tbl', (select json_object_agg(tbl, n) from (select conrelid::regclass::text tbl, count(*) n from pg_constraint where connamespace='public'::regnamespace and contype='c' group by 1) s),
+  'checks', (select json_agg(json_build_object('tbl', conrelid::regclass::text, 'name', conname, 'def', md5(pg_get_constraintdef(oid))) order by conrelid::regclass::text, conname) from pg_constraint where connamespace='public'::regnamespace and contype='c'),
   'triggers', (select json_agg(json_build_object('tbl', t.tgrelid::regclass::text, 'name', t.tgname) order by t.tgrelid::regclass::text, t.tgname)
                from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
                where n.nspname='public' and not t.tgisinternal),
@@ -50,10 +51,28 @@ SQL
 
 # ── Helpers (definert før bruk) ──
 
-open_or_note_issue() { # title body — dedupet mot åpent issue med samme tittel
-  local title="$1" body="$2" existing
-  existing=$(gh issue list --repo "$REPO" --state open --search "in:title \"$title\"" --json number --jq 'length' 2>/dev/null || echo 0)
-  if [ "${existing:-0}" -gt 0 ]; then
+open_or_note_issue() { # title body [list] — dedupet mot åpent issue med samme tittel
+  # Med «list» (#2968): finnes issuet og lista er en annen enn den sist meldte
+  # (siste kodeblokk i issuet eller kommentarene), legges den nye lista som kommentar.
+  local title="$1" body="$2" list="${3:-}" existing last_list
+  existing=$(gh issue list --repo "$REPO" --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty' 2>/dev/null || true)
+  if [ -n "$existing" ]; then
+    if [ -n "$list" ]; then
+      last_list=$(gh issue view "$existing" --repo "$REPO" --json body,comments \
+        --jq '([.body] + [.comments[].body]) | join("\n")' 2>/dev/null \
+        | awk '/^```/ { if (inblock) inblock=0; else { inblock=1; buf="" } next } inblock { buf = buf $0 "\n" } END { printf "%s", buf }')
+      if [ "${last_list%$'\n'}" != "$list" ]; then
+        echo "Åpent issue «$title» (#$existing) finnes, men lista er ny — legger til kommentar."
+        gh issue comment "$existing" --repo "$REPO" --body "Ny avviksliste i dok-skjema-kjøringen:
+
+\`\`\`
+$list
+\`\`\`
+
+Kjøring: $RUN_URL" || true
+        return 0
+      fi
+    fi
     echo "Åpent issue «$title» finnes allerede — hopper over."
     return 0
   fi
@@ -99,7 +118,11 @@ $list
 
 Skjema-avvik er DB-arbeid, ikke docs-drift: bevisst → baseline i render-scriptet
 (\`KNOWN_ONLY_PROD_SECDEF\` i .github/scripts/dok-skjema-render.py); reelt → migrasjon
-som bringer staging/prod i sync. Kjøring: $RUN_URL"
+som bringer staging/prod i sync.
+
+Vanligste årsak: en migrasjon er påført staging og venter på prod. Sjekk staging-ledgeren mot prod-ledgeren.
+
+Kjøring: $RUN_URL" "$list"
 }
 
 # Delt PR-opprettelse + parkerings-detektor (#1701), samme fil som ukesversjon.sh
