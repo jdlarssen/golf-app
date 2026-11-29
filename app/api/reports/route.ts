@@ -1,6 +1,6 @@
 import { after, NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId, callerScopedClient } from '@/lib/api/appAuth';
-import { getGameByShortId } from '@/lib/games/getGameByShortId';
+import { getGameIdByShortId } from '@/lib/moderation/gameIdByShortId';
 import { parseReportInput, reportShortIdTarget } from '@/lib/moderation/reportInput';
 import { submitReportCore } from '@/lib/moderation/submitReport';
 
@@ -21,7 +21,9 @@ import { submitReportCore } from '@/lib/moderation/submitReport';
 //                                        a target that no longer exists, or yourself
 //        401 { error: 'unauthorized' }
 //        429 { error: 'rate_limited' }   10 reports in the last 24 hours
-//        500 { error: 'db_error' }
+//        500 { error: 'db_error' }       a failed write, or a failed read of the
+//                                        round behind `targetGameShortId` (#3030:
+//                                        it used to answer 400, as «not found»)
 //
 // Error bodies are fixed codes, never `err.message`. An unreadable body is the
 // caller's error and answers 400.
@@ -50,12 +52,14 @@ export async function POST(request: NextRequest) {
     let raw = await readBody(request);
     const shortId = reportShortIdTarget(raw);
     if (shortId) {
-      const game = await getGameByShortId(shortId);
-      if (!game) {
+      // Throws on a read error (500 `db_error` below); `null` is a round that
+      // does not exist (400).
+      const gameId = await getGameIdByShortId(shortId);
+      if (!gameId) {
         const body: ErrorBody = { error: 'invalid' };
         return NextResponse.json(body, { status: 400 });
       }
-      raw = { ...(raw as Record<string, unknown>), targetGameShortId: undefined, targetGameId: game.id };
+      raw = { ...(raw as Record<string, unknown>), targetGameShortId: undefined, targetGameId: gameId };
     }
 
     const input = parseReportInput(raw);
