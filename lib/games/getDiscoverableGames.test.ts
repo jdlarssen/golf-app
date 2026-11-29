@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 type Row = Record<string, unknown>;
 
@@ -119,7 +119,16 @@ function visibleRow(row: Row): Row {
   };
 }
 
+// #3030: the lists drop rounds dated before today's Oslo date, so the clock is
+// fixed (Date only: a dynamic import() hangs under fake timers) to a day before
+// the dates the rows below carry. 30 May 2026, 12:00 Oslo (summer time).
+const NOW = new Date('2026-05-30T10:00:00Z');
+// The Oslo day of NOW starts 22:00 UTC the evening before.
+const DAY_FILTER = 'scheduled_tee_off_at.is.null,scheduled_tee_off_at.gte.2026-05-29T22:00:00.000Z';
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
   playerRows.mockReset();
   requestRows.mockReset();
   openGamesRows.mockReset();
@@ -139,6 +148,10 @@ beforeEach(() => {
   friendGamesRows.mockReturnValue({ data: [] });
   mockGetFriendIds.mockResolvedValue([]);
   blockedPairIds = new Set();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('getDiscoverableGames', () => {
@@ -897,7 +910,84 @@ describe('getDiscoverableGames', () => {
     const { getDiscoverableGames } = await import('./getDiscoverableGames');
     await getDiscoverableGames('u1');
 
-    expect(orArg.mock.calls).toEqual([['created_by.is.null,created_by.neq.u1']]);
+    // The organiser mirror, then #3030's day filter: two `or` parameters, which
+    // PostgREST ANDs.
+    expect(orArg.mock.calls).toEqual([['created_by.is.null,created_by.neq.u1'], [DAY_FILTER]]);
+  });
+});
+
+describe('getDiscoverableGames — rounds past their day (#3030)', () => {
+  const dated = (id: string, teeOff: string | null, over: Row = {}) =>
+    visibleRow({
+      id,
+      name: id,
+      short_id: `${id}0000`.slice(0, 8),
+      scheduled_tee_off_at: teeOff,
+      registration_mode: 'open',
+      courses: { name: 'Bane' },
+      ...over,
+    });
+
+  // yesterday and 23:59 Oslo the evening before are past; today (earlier than
+  // now too), tomorrow and a round without a tee-off are not.
+  const rows = (over: Row = {}) => [
+    dated('yesterday', '2026-05-29T09:00:00Z', over),
+    dated('lastminute', '2026-05-29T21:59:00Z', over),
+    dated('today', '2026-05-30T05:00:00Z', over),
+    dated('tomorrow', '2026-05-31T09:00:00Z', over),
+    dated('undated', null, over),
+  ];
+  const KEPT = ['today', 'tomorrow', 'undated'];
+
+  it('open, friend and club queries all carry the day filter, so the 50-row window is not spent on past rounds', async () => {
+    playerRows.mockReturnValue({ data: [] });
+    requestRows.mockReturnValue({ data: [] });
+    openGamesRows.mockReturnValue({ data: [] });
+    // A club and a friend, so all three games queries run.
+    myClubsRows.mockReturnValue({ data: [{ group_id: 'c1' }] });
+    mockGetFriendIds.mockResolvedValue(['friend1']);
+
+    const { getDiscoverableGames } = await import('./getDiscoverableGames');
+    await getDiscoverableGames('u1');
+
+    expect(orArg.mock.calls.filter((c) => c[0] === DAY_FILTER)).toHaveLength(3);
+  });
+
+  it('openGames leaves out rounds dated before today (Oslo) even if the query returns them', async () => {
+    playerRows.mockReturnValue({ data: [] });
+    requestRows.mockReturnValue({ data: [] });
+    openGamesRows.mockReturnValue({ data: rows() });
+
+    const { getDiscoverableGames } = await import('./getDiscoverableGames');
+    const result = await getDiscoverableGames('u1');
+
+    expect(result.openGames.map((g) => g.id)).toEqual(KEPT);
+  });
+
+  it('friendGames leaves out rounds dated before today (Oslo) even if the query returns them', async () => {
+    playerRows.mockReturnValue({ data: [] });
+    requestRows.mockReturnValue({ data: [] });
+    openGamesRows.mockReturnValue({ data: [] });
+    mockGetFriendIds.mockResolvedValue(['friend1']);
+    friendGamesRows.mockReturnValue({ data: rows({ created_by: 'friend1' }) });
+
+    const { getDiscoverableGames } = await import('./getDiscoverableGames');
+    const result = await getDiscoverableGames('u1');
+
+    expect(result.friendGames.map((g) => g.id)).toEqual(KEPT);
+  });
+
+  it('clubGames leaves out rounds dated before today (Oslo) even if the query returns them', async () => {
+    playerRows.mockReturnValue({ data: [] });
+    requestRows.mockReturnValue({ data: [] });
+    openGamesRows.mockReturnValue({ data: [] });
+    myClubsRows.mockReturnValue({ data: [{ group_id: 'c1' }] });
+    clubGamesRows.mockReturnValue({ data: rows({ groups: { name: 'Min Klubb' } }) });
+
+    const { getDiscoverableGames } = await import('./getDiscoverableGames');
+    const result = await getDiscoverableGames('u1');
+
+    expect(result.clubGames.map((g) => g.id)).toEqual(KEPT);
   });
 });
 

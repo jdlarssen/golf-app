@@ -92,6 +92,27 @@ export function osloDateKey(date: Date, parts: DatePartsReader = osloParts): str
 }
 
 /**
+ * The instant Oslo's calendar day of `now` starts, as an ISO string (#3030).
+ * It is the SQL side of «dated before today's Oslo date»: a tee-off at or
+ * after it is on today's Oslo date or later (`osloDateKey(t) >= osloDateKey(now)`).
+ *
+ * Oslo is UTC+2 in summer and UTC+1 in winter, and a DST change never falls
+ * on midnight (it is at 01:00 UTC), so one of the two offsets lands exactly
+ * on 00:00 of the date.
+ */
+export function osloDayStartIso(now: Date): string {
+  const { year, month, day } = osloParts(now);
+  for (const offsetHours of [2, 1]) {
+    const candidate = new Date(Date.UTC(year, month, day, -offsetHours));
+    const p = osloParts(candidate);
+    if (p.year === year && p.month === month && p.day === day && p.hour === 0 && p.minute === 0) {
+      return candidate.toISOString();
+    }
+  }
+  throw new Error(`No Oslo midnight found for ${dateKeyFromParts(year, month, day)}`);
+}
+
+/**
  * The Oslo date keys of «Denne helga» seen from `now` (#2258): Monday–Friday
  * give the coming Saturday and Sunday, Saturday gives today and tomorrow, and
  * Sunday only today. The day arithmetic runs on `Date.UTC` over the Oslo

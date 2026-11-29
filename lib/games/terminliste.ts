@@ -12,6 +12,7 @@ import { isSignupClosed } from './signupClosed';
 import { osloParts } from '@/lib/format/teeOff';
 import {
   osloDateKey,
+  osloDayStartIso,
   osloWeekendDateKeys,
   type DatePartsReader,
 } from '@/lib/format/osloCalendar';
@@ -135,6 +136,29 @@ export type ClubRoundGame = TerminGame & {
 };
 
 /**
+ * A round dated before today's Oslo date (#3030). Such a round is still
+ * `scheduled` after its day, so it is stuck: «Finn turneringer» and the club
+ * page leave it out. Today's rounds stay the whole day, and a round without a
+ * readable tee-off is never past.
+ */
+export function isPastTerminDay(scheduledTeeOffAt: string | null, now: Date): boolean {
+  if (!scheduledTeeOffAt) return false;
+  const time = new Date(scheduledTeeOffAt).getTime();
+  if (Number.isNaN(time)) return false;
+  return osloDateKey(new Date(time)) < osloDateKey(now);
+}
+
+/**
+ * The SQL mirror of `!isPastTerminDay` as a PostgREST `.or()` filter (#3030):
+ * a tee-off from the start of today's Oslo date, or none. The reads put it in
+ * the query so the 50-row window is not spent on rounds that are past, and
+ * still run `isPastTerminDay` on each row, so the two can never drift.
+ */
+export function notPastTerminDayFilter(now: Date): string {
+  return `scheduled_tee_off_at.is.null,scheduled_tee_off_at.gte.${osloDayStartIso(now)}`;
+}
+
+/**
  * The club page's «Neste runder i klubben» (#2326): the club's scheduled
  * rounds, earliest tee-off first and undated last (name breaks a tie, as in
  * `groupTerminByDate`).
@@ -157,7 +181,6 @@ export function buildClubRoundEntries(
     now: Date;
   },
 ): ClubRoundEntry[] {
-  const today = osloDateKey(opts.now);
   const byName = (a: TerminEntry, b: TerminEntry) => a.name.localeCompare(b.name, 'nb');
   const mineOf = (game: ClubRoundGame): ClubRoundEntry['mine'] =>
     opts.joinedIds.has(game.id)
@@ -177,8 +200,7 @@ export function buildClubRoundEntries(
       ...seatFields(game.id, opts.seats),
       mine,
     };
-    const time = teeOffTime(entry);
-    if (time !== null && osloDateKey(new Date(time)) < today) continue;
+    if (isPastTerminDay(entry.scheduled_tee_off_at, opts.now)) continue;
     rows.push(entry);
   }
 

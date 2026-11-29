@@ -3,6 +3,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 import type { HoleSegment } from '@/lib/scoring';
 import type { StartType } from './startType';
+import { notPastTerminDayFilter } from './terminliste';
 
 /**
  * What a club round carries: «Finn turneringer»'s club list reads all of it
@@ -34,6 +35,9 @@ export type UpcomingClubGameFormat = {
  *   so drops rounds without one); `limit` replaces the 50-row window. The room
  *   asks once per club with both, so one busy club cannot push another club's
  *   next round out of a shared window.
+ * - `notPastDayAt` drops rounds dated before that instant's Oslo date but, unlike
+ *   `teeOffFrom`, keeps rounds without a tee-off (#3030): «Finn turneringer»
+ *   lists those last as «Dato ikke satt».
  *
  * Service role: club rounds on `invite_only` are visible to members, and the
  * games-RLS only lets players and organisers read a row. The caller is the
@@ -47,6 +51,7 @@ export async function getUpcomingClubGames(
     excludeIds?: readonly string[];
     openSignupsOnly?: boolean;
     teeOffFrom?: string;
+    notPastDayAt?: Date;
     limit?: number;
   } = {},
 ) {
@@ -58,6 +63,7 @@ export async function getUpcomingClubGames(
   if (opts.openSignupsOnly) query = query.is('signups_closed_at', null);
   if (opts.excludeCreatedBy) query = query.neq('created_by', opts.excludeCreatedBy);
   if (opts.teeOffFrom) query = query.gte('scheduled_tee_off_at', opts.teeOffFrom);
+  if (opts.notPastDayAt) query = query.or(notPastTerminDayFilter(opts.notPastDayAt));
   let limited = query
     .order('scheduled_tee_off_at', { ascending: true, nullsFirst: false })
     .limit(opts.limit ?? 50);

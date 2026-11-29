@@ -5,6 +5,7 @@ import type { DiscoverableOpenGame } from './getDiscoverableGames';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 import type { HoleSegment } from '@/lib/scoring';
 import type { StartType } from './startType';
+import { isPastTerminDay, notPastTerminDayFilter } from './terminliste';
 
 /**
  * Anonym «Finn turneringer»-liste (#1185). Uinnloggede skal kunne SE åpne
@@ -23,11 +24,15 @@ import type { StartType } from './startType';
  * så et framtidig drift mellom SQL og predikat aldri lekker et spill hit.
  * `status`/`signups_closed_at`/`signup_deadline` hentes kun for å kjøre predikatet og rendres
  * aldri (ikke persondata).
+ *
+ * #3030: en runde datert før dagens dato (Oslo) står ikke i lista — den er
+ * `scheduled` etter dagen sin og dermed hengende. Runder uten starttid står.
  */
 export async function getPublicDiscoverableGames(): Promise<
   DiscoverableOpenGame[]
 > {
   const admin = getAdminClient();
+  const now = new Date();
 
   const { data, error } = await admin
     .from('games')
@@ -39,6 +44,10 @@ export async function getPublicDiscoverableGames(): Promise<
     .eq('status', 'scheduled')
     .in('registration_mode', ['open', 'manual_approval'])
     .is('signups_closed_at', null)
+    // #3030: a round dated before today's Oslo date is stuck, not coming. The
+    // filter is in the query so those rounds do not use up the 50-row window;
+    // the row filter below runs the same rule.
+    .or(notPastTerminDayFilter(now))
     .order('scheduled_tee_off_at', { ascending: true, nullsFirst: false })
     .limit(50)
     // #2258: format metadata for the terminliste row; only the Json/text
@@ -57,6 +66,7 @@ export async function getPublicDiscoverableGames(): Promise<
   if (error) throw error;
 
   return (data ?? [])
+    .filter((row) => !isPastTerminDay(row.scheduled_tee_off_at, now))
     .filter((row) =>
       isPubliclyViewable({
         status: row.status,

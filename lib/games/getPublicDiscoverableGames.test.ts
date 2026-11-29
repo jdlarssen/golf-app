@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 type Row = Record<string, unknown>;
 
@@ -6,6 +6,7 @@ const gamesRows = vi.fn<() => { data: Row[] | null; error?: { message: string } 
 const eqArg = vi.fn();
 const inArg = vi.fn();
 const isArg = vi.fn();
+const orArg = vi.fn();
 
 // Single games-query mock: select → eq → in → is → order → limit → thenable.
 // We capture the filter args so a test can assert the SQL mirrors
@@ -31,6 +32,10 @@ vi.mock('@/lib/supabase/admin', () => ({
           isArg(...args);
           return b;
         },
+        or: (...args: unknown[]) => {
+          orArg(...args);
+          return b;
+        },
         order: () => b,
         limit: () => b,
         overrideTypes: () => b,
@@ -44,11 +49,21 @@ vi.mock('@/lib/supabase/admin', () => ({
   }),
 }));
 
+// #3030: the list drops rounds dated before today's Oslo date, so the clock is
+// fixed (Date only: a dynamic import() hangs under fake timers) to a day before
+// the dates the rows below carry. 30 May 2026, 12:00 Oslo.
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-05-30T10:00:00Z'));
   gamesRows.mockReset();
   eqArg.mockReset();
   inArg.mockReset();
   isArg.mockReset();
+  orArg.mockReset();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('getPublicDiscoverableGames', () => {
@@ -225,5 +240,51 @@ describe('getPublicDiscoverableGames', () => {
     );
     const result = await getPublicDiscoverableGames();
     expect(result.map((g) => g.id)).toEqual(['ok-open', 'ok-manual']);
+  });
+
+  // #3030: a round dated before today's Oslo date is stuck, and the read says
+  // so in SQL (the 50-row window is not spent on it) and per row.
+  it('#3030: query dropper runder før dagens dato (Oslo) i SQL, og beholder runder uten starttid', async () => {
+    gamesRows.mockReturnValue({ data: [] });
+
+    const { getPublicDiscoverableGames } = await import(
+      './getPublicDiscoverableGames'
+    );
+    await getPublicDiscoverableGames();
+
+    // 30 May 2026 is summer time: the Oslo day starts 22:00 UTC the day before.
+    expect(orArg.mock.calls).toEqual([
+      ['scheduled_tee_off_at.is.null,scheduled_tee_off_at.gte.2026-05-29T22:00:00.000Z'],
+    ]);
+  });
+
+  it('#3030: radfilteret dropper en runde før dagens dato selv om SQL lekker den; i dag og uten starttid står', async () => {
+    const row = (id: string, teeOff: string | null) => ({
+      id,
+      name: id,
+      short_id: `${id}0000`.slice(0, 8),
+      scheduled_tee_off_at: teeOff,
+      registration_mode: 'open',
+      status: 'scheduled',
+      signups_closed_at: null,
+      courses: null,
+    });
+    gamesRows.mockReturnValue({
+      data: [
+        row('yesterday', '2026-05-29T09:00:00Z'),
+        // 21:59 UTC on the 29th is 23:59 Oslo: still yesterday.
+        row('lastminute', '2026-05-29T21:59:00Z'),
+        // Earlier today than now, but today: stays the whole day.
+        row('today', '2026-05-30T05:00:00Z'),
+        row('tomorrow', '2026-05-31T09:00:00Z'),
+        row('undated', null),
+      ],
+    });
+
+    const { getPublicDiscoverableGames } = await import(
+      './getPublicDiscoverableGames'
+    );
+    const result = await getPublicDiscoverableGames();
+    expect(result.map((g) => g.id)).toEqual(['today', 'tomorrow', 'undated']);
   });
 });

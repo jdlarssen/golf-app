@@ -6,6 +6,7 @@ process.env.TZ = 'UTC';
 import { describe, it, expect } from 'vitest';
 import {
   osloDateKey,
+  osloDayStartIso,
   osloIsoWeek,
   osloWeekendDateKeys,
   osloYearWindow,
@@ -172,5 +173,28 @@ describe('osloDateKey / osloWeekendDateKeys — injected date parts (#2838)', ()
   it('osloWeekendDateKeys reads the weekday from the injected parts', () => {
     // 22:30 UTC Sunday is Monday in Oslo (next weekend), but Sunday on a UTC calendar.
     expect(osloWeekendDateKeys(new Date('2026-10-04T22:30:00Z'), utcParts)).toEqual(['2026-10-04']);
+  });
+});
+
+describe('osloDayStartIso (#3030)', () => {
+  it.each([
+    ['summer, midday', '2026-07-15T10:00:00Z', '2026-07-14T22:00:00.000Z'],
+    ['winter, midday', '2026-12-19T09:00:00Z', '2026-12-18T23:00:00.000Z'],
+    // 22:30 UTC in summer is 00:30 on the 16th in Oslo.
+    ['summer, just after Oslo midnight', '2026-07-15T22:30:00Z', '2026-07-15T22:00:00.000Z'],
+    // 23:30 UTC in winter is 00:30 the next day in Oslo.
+    ['winter, just after Oslo midnight', '2026-12-18T23:30:00Z', '2026-12-18T23:00:00.000Z'],
+    // The clocks go forward at 01:00 UTC on 29 March: the day starts at +01:00.
+    ['spring-forward day, afternoon', '2026-03-29T14:00:00Z', '2026-03-28T23:00:00.000Z'],
+    // The clocks go back at 01:00 UTC on 25 October: the day starts at +02:00.
+    ['fall-back day, afternoon', '2026-10-25T14:00:00Z', '2026-10-24T22:00:00.000Z'],
+  ])('%s', (_label, now, expected) => {
+    expect(osloDayStartIso(new Date(now))).toBe(expected);
+  });
+
+  it('is the first instant of the Oslo date: one millisecond earlier is the day before', () => {
+    const start = new Date(osloDayStartIso(new Date('2026-07-15T10:00:00Z')));
+    expect(osloDateKey(start)).toBe('2026-07-15');
+    expect(osloDateKey(new Date(start.getTime() - 1))).toBe('2026-07-14');
   });
 });
