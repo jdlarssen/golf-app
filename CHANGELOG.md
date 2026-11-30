@@ -16,6 +16,77 @@ Ett **ukeslipp** per mandag med innhold: nyeste øverst, funksjonene som rader d
 
 ## Ukeslipp
 
+### 1.248.0 · mandag 30. november 2026
+
+<details>
+<summary><strong>Et lett dunk når slaget er ført</strong></summary>
+
+[#2928](https://github.com/jdlarssen/golf-app/issues/2928) — Telefonen gir et lett dunk når du fører et slag eller en putt. Knappene skifter utseende mens du holder dem inne, og hullstripa og to lenker i «Opprett spill» er lettere å treffe.
+</details>
+
+<details>
+<summary><strong>Myke kanter på rader som ruller sidelengs</strong></summary>
+
+[#2930](https://github.com/jdlarssen/golf-app/issues/2930) — Når en rad går ut av skjermen, toner kanten nå ut, så du ser at du kan rulle videre. Det gjelder venneforslagene i appen og spillerne på «Følg»-siden.
+</details>
+
+<details>
+<summary><strong>Poengene dine i rundelista på ligasiden</strong></summary>
+
+[#2980](https://github.com/jdlarssen/golf-app/issues/2980) — Se poengene dine for hver runde rett i rundelista på ligasiden, og trykk på runden for å åpne kortet ditt.
+</details>
+
+<details>
+<summary><strong>Rundeoppsummeringen viser hvem som klatret og falt</strong></summary>
+
+[#2983](https://github.com/jdlarssen/golf-app/issues/2983) — E-posten som sier at en ny ligarunde er åpen, viser nå hvem som har klatret og hvem som har falt i tabellen siden forrige runde.
+</details>
+
+<details>
+<summary><strong>Referatet etter en ligaflight kjenner tabellen</strong></summary>
+
+[#2983](https://github.com/jdlarssen/golf-app/issues/2983) — Referatet etter en ligaflight forteller nå hvor du står i runden og i tabellen så langt, og hvem du gikk forbi. Spilte du alene i flighten, står det ikke lenger at de andre skjuler kortene. Ingen referater nevner ukedag eller dato.
+</details>
+
+<details>
+<summary><strong>Rapporter og blokker i appen</strong></summary>
+
+[#3019](https://github.com/jdlarssen/golf-app/issues/3019) — I appen kan du nå rapportere en spiller eller en runde og blokkere den som plager deg.
+</details>
+
+<details>
+<summary><strong>Si fra om støtende innhold</strong></summary>
+
+[#3019](https://github.com/jdlarssen/golf-app/issues/3019) — Du kan nå rapportere stygge navn og trakassering, og blokkere en spiller som plager deg. Tørny stopper også stygge ord i navn og rundenavn.
+
+↳ /legal/vilkar · «Les vilkårene»
+</details>
+
+<details>
+<summary><strong>Ideene dine legges ut åpent på GitHub</strong></summary>
+
+Når du sender inn en idé, legges teksten ut åpent på GitHub uten navnet ditt, og skjemaet sier det før du sender.
+
+↳ /foreslaa-ide · «Foreslå en idé»
+</details>
+
+<details>
+<summary>12 rettinger</summary>
+
+- [#2561](https://github.com/jdlarssen/golf-app/issues/2561) — Personvernerklæringen sier nå hva som lagres om startkontingenten, hvem som ser den og at betalingen skjer utenfor Tørny.
+- [#2929](https://github.com/jdlarssen/golf-app/issues/2929) — I sollys-modus sier hullsiden nå «Går til hull 3 …» i 2 sekunder før den går videre. Trykk «Bli her» for å bli på hullet. Retter du et slag mens varselet står, blir du også, og rettingen havner på hullet du ser.
+- [#2931](https://github.com/jdlarssen/golf-app/issues/2931) — Den levende tavla har nå en tynn kant om natta, lik den ferdige. Før smeltet den sammen med bakgrunnen.
+- [#2939](https://github.com/jdlarssen/golf-app/issues/2939) — Et halvt slag i handicapet rundes nå alltid opp, slik reglene sier. Har du banehandicap over 54, teller et hull aldri mer enn par + 5 i rundehistorikken.
+- [#2940](https://github.com/jdlarssen/golf-app/issues/2940) — I nye spill teller Tørny videre på hull 4–9, 7–9 og 9 når to står helt likt etter hull 18, slik regelboka sier. I slagspill trekker Tørny også fra halve handicapet på siste ni, en tredel på siste seks og en sjettedel på siste tre.
+- [#2941](https://github.com/jdlarssen/golf-app/issues/2941) — I matchspill der dere har ulik par, for eksempel herre mot dame, får den med høyest par nå like mange ekstra slag som forskjellen, slik regelboka sier.
+- [#2942](https://github.com/jdlarssen/golf-app/issues/2942) — Nye spill i best ball og stableford i par starter nå på 85 % handicap, og nye vanlige ligaer på 100 %, slik NGF anbefaler. Du kan fortsatt velge et annet tall.
+- [#2997](https://github.com/jdlarssen/golf-app/issues/2997) — Four-ball og Round Robin gir deg nå slag etter forskjellen til den laveste i matchen, og nye matcher starter på 90 %. I foursomes, greensome, scramble og patsome runder appen av handicapet bare én gang, slik regelboka sier.
+- [#3002](https://github.com/jdlarssen/golf-app/issues/3002) — Nye Texas- og Florida-spill vekter hver spiller slik NGF gjør, og nye patsome-spill gir 85 % av handicapet på hull 1–6. Du kan fortsatt velge din egen prosent. Spill som alt finnes, beholder tallene sine.
+- [#3030](https://github.com/jdlarssen/golf-app/issues/3030) — Scorekortet i appen viser hele sum-kolonnen på smale telefoner. «Finn turneringer» viser ikke lenger runder fra dager som er gått. «og 1 til» på snowman-kortet står samlet på én linje. Du kan blokkere arrangøren av en runde du ikke selv spiller i.
+- Tre ting er lettere å lese: «Neste hull»-knappen i nattmodus, kolonnetitlene i admin-listene i lys modus, og kanten på en bryter som står av.
+- Personvernsiden sier nå hvem som ser dataene dine og hva som lagres, og «Slett konto» sier hva som skjer med slagene i en runde som pågår. Forsiden lover ikke lenger premiepott med Vipps.
+</details>
+
 ### 1.247.0 · mandag 23. november 2026
 
 <details>
