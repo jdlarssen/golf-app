@@ -863,29 +863,15 @@ describe('HoleClient — score rail (#2251)', () => {
     expect(screen.getByRole('link', { name: 'Neste hull · 8' })).toBeInTheDocument();
   });
 
-  it('with putts on, the rail waits on the player until a putt chip is picked', async () => {
+  it('putts are hidden (#3042): a stored «on» shows no pill and no chips, and the rail moves on', async () => {
     localStorage.setItem('torny:putts:g1', '1');
     cardsFrom({ rows: empty() });
     render(<HoleClient {...baseProps({ gameMode: 'stableford' })} />);
-    await tap(railButton(4));
-    expect(activeRowId()).toBe('u1');
+    expect(screen.queryByRole('switch', { name: 'Registrer putter' })).toBeNull();
+    expect(screen.queryByTestId('rail-putts')).toBeNull();
 
-    await tap(screen.getByRole('button', { name: '2 putter på Player 1' }));
-    expect(writeScoreMock).toHaveBeenLastCalledWith({
-      gameId: 'g1',
-      userId: 'u1',
-      holeNumber: 1,
-      putts: 2,
-      enteredBy: 'u1',
-    });
-    expect(activeRowId()).toBe('u2');
-  });
-
-  it('with putts on and putts already entered, the rail moves on at once', async () => {
-    localStorage.setItem('torny:putts:g1', '1');
-    cardsFrom({ rows: [{ putts: 2 }, undefined, undefined, undefined] });
-    render(<HoleClient {...baseProps({ gameMode: 'stableford' })} />);
     await tap(railButton(4));
+    expect(screen.queryByTestId('putts-chips')).toBeNull();
     expect(activeRowId()).toBe('u2');
   });
 

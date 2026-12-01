@@ -375,18 +375,16 @@ export function supportsWithdrawal(mode: GameMode): boolean {
 }
 
 /**
- * Putt-registrering (#939): hvilke format viser per-hull putts-felt og putte-
- * snitt. Kun individuelle slag-/stableford-format der spilleren har egen ball
- * og fører egen score per hull — da er putts en ren personlig ball-striking-
- * statistikk. Eier-valg 2026-06-29 («individuelle slag/stableford», ikke «alle»).
+ * Putt-registrering: om hullsidene (nett og app) viser per-hull putts-feltet.
  *
- * IKKE fangst i v1 (bevisst — lett å utvide senere):
- *  - best ball + scramble-/shamble-/patsome-familien: delt eller lag-aggregert
- *    ball → ingen ren per-spiller-putt.
- *  - matchplay-familien: hull-for-hull-duell, ingen total-score-flate å henge
- *    putte-snittet på.
- *  - pott-format (wolf/nassau/skins/nines/bbb/round_robin/acey_deucey): egen
- *    ball, men ikke «slag/stableford» — utelatt per eier-valg.
+ * Eieren valgte «Skjul» 2026-12-01 (#3042 funn 1): putter kunne ikke føres i
+ * sollys, og ingen format fanger putter nå. Tallene i `scores.putts` og
+ * serverkontrakten (`upsert_score_if_newer` med `p_putts`) står urørt, så
+ * eldre appbygg virker som før. Å slå på igjen er å flytte format tilbake til
+ * `return true`.
+ *
+ * Før det (#939, eier-valg 2026-06-29) fanget `solo_strokeplay`, `stableford`
+ * og `modified_stableford` putter.
  *
  * Eksplisitt switch med `never`-uttømming: en ny GameMode MÅ klassifiseres her.
  */
@@ -395,7 +393,6 @@ export function formatCapturesPutts(mode: GameMode): boolean {
     case 'solo_strokeplay':
     case 'stableford':
     case 'modified_stableford':
-      return true;
     case 'best_ball':
     case 'singles_matchplay':
     case 'fourball_matchplay':
