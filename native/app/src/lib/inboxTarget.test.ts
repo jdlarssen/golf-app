@@ -52,6 +52,12 @@ describe('inboxTarget', () => {
     },
   );
 
+  // #3043: serverens varsel «Kavalkaden er klar» åpner Kavalkaden i appen, ikke nettsiden.
+  it('kavalkade_open åpner Kavalkaden', () => {
+    const destination = notificationDestination({ kind: 'kavalkade_open', payload: testPayloads.kavalkade_open });
+    expect(inboxTarget(destination)).toEqual({ kind: 'screen', target: { name: 'Kavalkade' } });
+  });
+
   it('uten sti skjer ingen navigering', () => {
     expect(inboxTarget(null)).toEqual({ kind: 'none' });
   });
