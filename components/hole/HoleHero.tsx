@@ -34,8 +34,8 @@ export interface HoleHeroProps {
   /**
    * Valgfri «Registrer putter»-bryter (#939) plassert helt til høyre, rett til
    * venstre for Par/indeks. Sitter i den ledige høyden i header-raden, så den
-   * tar ingen egen vertikal plass. Kun satt for individuelle slag-/stableford-
-   * format (de eneste som fanger putter, og som aldri har en `contextLine`).
+   * tar ingen egen vertikal plass. Settes bare for format som fanger putter;
+   * siden #3042 funn 1 er det ingen, så slotten står tom.
    */
   puttsToggle?: ReactNode;
   /**

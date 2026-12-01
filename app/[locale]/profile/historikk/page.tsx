@@ -294,7 +294,8 @@ export default async function HistorikkPage() {
 
   // #2265: lagets ball er ingen sin egen runde. Når laget delte én ball, står
   // slagene på kapteinen, men de er lagets: runden teller som runde, men gir
-  // ingen egne slag i Mine tall, formkurven, sesongen, bragdene eller baner. Regelen bor i `ownRoundScores`, som appens Rundedagboka også bruker.
+  // ingen egne slag i Mine tall, formkurven, sesongen, bragdene eller baner.
+  // Regelen bor i `ownRoundScores`, som appens Rundedagboka også bruker.
   // Differensialen hopper alt over lagball (#2273) og leser `scoresByGame`.
   const ownScoresByGame = new Map<string, readonly ScoreRow[]>(
     sortedGames.map((game) => [

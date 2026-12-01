@@ -209,8 +209,9 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   // "Mitt kort" kan da ikke slås opp via `userId === myUserId` (jeg er ikke
   // nødvendigvis lag-kapteinen) — se `myCard`/`findMySeat` i holeCards.ts.
   const isTeamCollapsedMode = modeCollapsesToTeamCard(gameMode, currentHole);
-  // Putt-registrering (#939): kun individuelle slag-/stableford-format viser
-  // opt-in-bryteren + putte-chipene i skinna.
+  // Putt-registrering (#939): regelen styrer opt-in-bryteren og putte-chipene
+  // i skinna. Siden #3042 funn 1 svarer den nei for alle format, så ingen av
+  // dem vises.
   const capturesPutts = formatCapturesPutts(gameMode);
   // #2251: every format but Bingo Bango Bongo enters strokes on the rail.
   const usesRail = formatUsesScoreRail(gameMode);
