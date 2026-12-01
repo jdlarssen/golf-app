@@ -341,9 +341,11 @@ En test (`native/app/src/lib/latestBuildGuard.test.ts`) holder tallet på eller 
 `STORE_IOS_BUILD_NUMBER` og nyhetene under 500 tegn. Den vet ikke om bygget er ute; det sjekker
 du i steg 1.
 
-«Oppdater» åpner TestFlight-appen (`NEW_VERSION_LINKS` i `lib/app/storeLinks.ts`). Før
-lanseringsbygget: sett `NEW_VERSION_LINKS.ios` til `[APP_STORE_URL]`. Hvert bygg tar med seg
-lenka det ble bygget med, så eldre TestFlight-bygg åpner fortsatt TestFlight.
+«Oppdater» prøver `NEW_VERSION_LINKS.ios` i `lib/app/storeLinks.ts` i rekkefølge:
+`[TESTFLIGHT_APP_URL, APP_STORE_URL]`. Innsendingsbygget går også til testerne i TestFlight, og
+App Store-sida er ikke offentlig før 1. mars. Et rettebygg før det skal derfor åpne TestFlight.
+Uten TestFlight kaster `openURL`, og App Store åpnes. Kostnaden: en spiller med TestFlight som
+ikke er tester, havner i TestFlight. Det godtas. Hvert bygg tar med seg lenka det ble bygget med.
 
 ## Nettsiden samme dag
 
