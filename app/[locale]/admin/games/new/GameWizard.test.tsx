@@ -29,7 +29,11 @@ beforeEach(() => {
 const FUTURE_TEE_OFF = (() => {
   const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  // #3048: a minute of exactly 00 collides with TeeOffQuickPicks' fixed
+  // QUICK_PICK_TIMES (08:00/09:00/10:00) and hides the «Velg tid» field this
+  // suite expects, making the test flake ~3 minutes out of every 1440.
+  const minutes = d.getMinutes() === 0 ? 1 : d.getMinutes();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(minutes)}`;
 })();
 
 // Tester GameWizard-orchestratoren etter F2-redesign (#272): 5-stegs
