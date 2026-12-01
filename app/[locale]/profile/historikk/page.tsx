@@ -38,12 +38,6 @@ import {
   type MyStats,
   type RoundInput,
 } from '@/lib/stats/playerStats';
-import { PuttsStatPanel } from '@/components/stats/PuttsStatPanel';
-import {
-  computePuttsStats,
-  type PuttsRoundInput,
-  type PuttsStats,
-} from '@/lib/stats/puttsStats';
 import {
   countRoundAchievements,
   parForGender,
@@ -300,8 +294,7 @@ export default async function HistorikkPage() {
 
   // #2265: lagets ball er ingen sin egen runde. Når laget delte én ball, står
   // slagene på kapteinen, men de er lagets: runden teller som runde, men gir
-  // ingen egne slag i Mine tall, formkurven, sesongen, bragdene, putter eller
-  // baner. Regelen bor i `ownRoundScores`, som appens Rundedagboka også bruker.
+  // ingen egne slag i Mine tall, formkurven, sesongen, bragdene eller baner. Regelen bor i `ownRoundScores`, som appens Rundedagboka også bruker.
   // Differensialen hopper alt over lagball (#2273) og leser `scoresByGame`.
   const ownScoresByGame = new Map<string, readonly ScoreRow[]>(
     sortedGames.map((game) => [
@@ -361,30 +354,6 @@ export default async function HistorikkPage() {
         : null,
   }));
   const courseStats = computeCourseStats(courseRounds);
-
-  // #939/#1290 — putte-statistikk. PPH (putter per hull) er gate-fri og teller
-  // alle førte hull; snitt/beste/runder holder komplett-18-disiplinen (samme
-  // som formkurven/per-bane). `playedHoles` = hull med slag ført (holeCount),
-  // slik at en delvis ført runde kan telles som «nesten».
-  const puttsRounds: PuttsRoundInput[] = gamesWithStats.map((game) => ({
-    recordedPutts: (ownScoresByGame.get(game.id) ?? [])
-      .map((s) => s.putts)
-      .filter((p): p is number => p != null),
-    playedHoles: game.holeCount,
-  }));
-  const puttsStats = computePuttsStats(puttsRounds);
-  const { pphDisplay: puttsPphDisplay, avgDisplay: puttsAvgDisplay } =
-    formatPuttsDisplays(puttsStats, locale);
-  // Statuslinja under cellene (vist av panelet kun når ingen komplett runde
-  // kvalifiserer): «nesten» med tall når det finnes delvis førte runder, ellers
-  // den generiske tom-teksten (f.eks. bare korte runder ført).
-  const puttsStatusLabel =
-    puttsStats.nearMiss.partialRounds > 0
-      ? t('puttsNearMiss', {
-          missingHoles: puttsStats.nearMiss.missingHoles,
-          partialRounds: puttsStats.nearMiss.partialRounds,
-        })
-      : t('puttsEmpty');
 
   // #946/#1800 — rå slag mot kjønns-par per runde, bygget ÉN gang og delt av alle
   // som trenger hull-nivå: sesong-recap-ens bragd-telling og «Mine tall». Samme
@@ -519,20 +488,6 @@ export default async function HistorikkPage() {
           birdie: t('achievementsBadge_birdie'),
           turkey: t('achievementsBadge_turkey'),
         }}
-      />
-      {/* #1290: panelet skjuler seg selv (returnerer null) for spillere som
-          aldri har ført en putt — se PuttsStatPanel. */}
-      <PuttsStatPanel
-        stats={puttsStats}
-        heading={t('puttsHeading')}
-        subtitle={t('puttsSubtitle')}
-        pphDisplay={puttsPphDisplay}
-        pphLabel={t('puttsColPph')}
-        avgDisplay={puttsAvgDisplay}
-        avgLabel={t('puttsColAvg')}
-        bestLabel={t('puttsColBest')}
-        roundsLabel={t('puttsColRounds')}
-        statusLabel={puttsStatusLabel}
       />
       <CoursePerformancePanel
         courses={courseStats}
@@ -697,26 +652,6 @@ function StatTile({ label, value }: { label: string; value: string }) {
       </p>
     </div>
   );
-}
-
-/**
- * Locale-formaterte putt-tall til panelet (#1290). Én desimal; tom streng når
- * verdien mangler (PPH før første putt / snitt før en komplett runde). Holdt
- * utenfor komponenten så side-funksjonens kompleksitet ikke vokser.
- */
-function formatPuttsDisplays(
-  stats: PuttsStats,
-  locale: AppLocale,
-): { pphDisplay: string; avgDisplay: string } {
-  const fmt = (value: number) =>
-    formatNumber(value, locale, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    });
-  return {
-    pphDisplay: stats.pph != null ? fmt(stats.pph) : '',
-    avgDisplay: stats.avgPuttsPerRound != null ? fmt(stats.avgPuttsPerRound) : '',
-  };
 }
 
 /**

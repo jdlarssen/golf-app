@@ -7,7 +7,7 @@ import type { GameStatus } from '@/lib/games/status';
  *
  * - `home` (`/games/[id]`): a global admin goes to the Sekretariat (admin wins
  *   over creator), the creator gets the organiser view, anyone else a 404.
- * - `player_page` (scorecard, holes, approve, submit, putter): admin or
+ * - `player_page` (scorecard, holes, approve, submit): admin or
  *   creator is sent to `/games/[id]`, which then resolves the `home` door;
  *   anyone else a 404.
  * - `board` (the leaderboard and its hole drilldown): a finished board is

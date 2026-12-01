@@ -5,8 +5,7 @@
 // noen taket i én komponent alene, godtar UI-et en verdi databasen avviser, og
 // via sync-køen blir det en skrivefeil på enheten i stedet for en melding.
 //
-// Konsumenter: `components/hole/PuttsChips.tsx` (web), server-actionen i
-// `app/[locale]/games/[id]/putter/actions.ts` og
+// Konsumenter: `components/hole/PuttsChips.tsx` (web) og
 // `native/app/src/components/hole/ScoreRail.tsx` (appen). Appen importerer
 // fila rett fra `lib/`, så den holdes dependency-fri, som `strokeEntry.ts`.
 
