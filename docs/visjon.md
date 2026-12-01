@@ -32,8 +32,10 @@ Alt vi gjør skal kunne spores nedenfra og opp: et issue hører til en måned, m
 |---|---|---|
 | Q3 2026 (31.10) | Selvkjørende loops | fire mandager på rad har ukeplan, retro, arkiv og versjon gått uten at Jørgen trykket på noe, og orkestratoren har tatt issues fra tavla på egen hånd med fast kapasitet i hver av de fire ukene |
 | Q4 2026 (31.12) | Runde 3 — sesongslutt | prøvespill er levert, og Kavalkaden er sluppet før nyttår og delt av minst tre spillere som ikke er Jørgen |
-| Q1 2027 (31.03) | Native app (iOS + Android) | Tørny ligger i App Store og Google Play som ekte native app, og minst fire navngitte venner har installert den fra butikken og spilt én runde i appen |
+| Q1 2027 (31.03) | Native app (iOS + Android) | Tørny ligger i App Store som ekte native app, og minst fire navngitte venner har installert den fra butikken og spilt én runde i appen. Google Play følger når Googles krav om 12 testere i 14 dager er oppfylt. Til da installerer spillere med Android fra den lukkede testen |
 | Q2 2027 (30.06) | Liv laga — sesongstart 2027 | ti fullførte spill helt uten Jørgen (han verken arrangerte eller spilte), fra minst tre ulike arrangører |
+
+**Endret 2026-12-01 (eierens valg):** Q1-målet krevde begge butikkene. Google krever 12 testere som har vært påmeldt i 14 dager før søknaden om produksjonstilgang kan sendes. Den lukkede testen hadde 1 tester 01.12, og eieren har ikke flere med Android å invitere. Eieren sa ja til at 1. mars blir iPhone først hvis Google ikke er klar. Milepælen heter det samme som før.
 
 **Utfall Q3 (utkast 2026-11-23, eieren ser over):** milepælen «Selvkjørende loops» ble lukket 31.10 med 134 lukkede og 0 åpne issues. Om «fire mandager på rad uten at Jørgen trykket på noe» er oppfylt, er ikke dokumentert. Detaljer og september/oktober står i [`roadmap.md`](roadmap.md) under «Utfall».
 
