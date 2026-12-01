@@ -8,7 +8,8 @@ bump-regelen, TestFlight → App Review → slipp, og hva du gjør når noe går
 Kontrakten (spec, eiervalg, paritetsmatrise) ligger som kommentar på
 [#1954](https://github.com/jdlarssen/golf-app/issues/1954). Review-kontoen og notatet til
 Apple: `app-store-review-konto.md`. Dev-appen og alt under utvikling: `app-spike.md`.
-Android-bygget (signert AAB, bevis og spike-funn): `play-store-release.md`.
+Android-bygget (signert AAB, bevis og spike-funn): `play-store-release.md`. Søknaden om
+produksjonstilgang hos Google: `play-store-release.md` §«Søknad om produksjonstilgang».
 
 ## To varianter, én `app.json`
 
@@ -250,9 +251,49 @@ beviset leser den, for å sjekke at ingen verdi derfra er med i bundelen.
    [`app-store-metadata.md`](app-store-metadata.md). Eieren re-provisjonerer review-kontoen FØR innsending og
    ETTER hver review (`app-store-review-konto.md` §Reset).
 4. **Innsending = manuell utgivelse** («Manually release this version»). Eieren trykker
-   «Release This Version» når det passer.
+   «Release This Version» når det passer. Klikklista for selve innsendingen står under,
+   i «Klikkliste: send versjonen til App Review».
 5. **Etterkontroll (P7)** — kontrakten §6: installer fra App Store over TestFlight-bygget,
    OTP-innlogging, åpne et ferdig spill, en mail-lenke skal åpne Safari.
+6. **Etter slippet** — første bygg etter «Release This Version» setter
+   `NEW_VERSION_LINKS.ios` i `lib/app/storeLinks.ts` til bare `[APP_STORE_URL]`. Ellers åpner
+   «Oppdater» TestFlight hos alle som fortsatt har TestFlight, også testerne som da har
+   butikkversjonen. Prøv lenka på telefonen når App Store-sida er offentlig.
+
+### Klikkliste: send versjonen til App Review
+
+Gjør dette etter at bygget er behandlet i TestFlight (steg 1) og review-kontoen er
+tilbakestilt (`app-store-review-konto.md` §Reset). Eieren sitter i App Store Connect. Stopper
+et steg, skriv hva du ser i saken og vent på svar. Ikke gjett.
+
+1. **Les statusen før noe annet.** App Store Connect → Tørny → App Store-fanen. Les statusen til
+   versjon 1.1.0 (3) i sidemenyen under iOS App (14.10 sto den som «Ready for Distribution»,
+   men tatt ut av salg). Åpne så Pricing and Availability og les appens tilgjengelighet. Skriv
+   begge i saken med dato. Står noe annet enn «1.1.0 er ute av salg», stopp og spør. Ikke slå
+   salget på for å få det til å passe.
+2. **Lag versjon 1.2.0** hvis den ikke finnes: «+» ved iOS App i sidemenyen, skriv `1.2.0`.
+3. **Sjekk hvert felt mot `app-store-metadata.md`.** Tekst: undertittel, nøkkelord, promotekst,
+   beskrivelse og «What's New». Så skjermbildene, App Privacy og aldersgrensen. Samme felt, samme
+   rekkefølge som filen. Avviker konsollen fra filen, skriv avviket i saken. Teksten i repoet er
+   fasiten, men ingenting endres før eieren har sagt ja.
+4. **Velg bygget.** Seksjonen Build → «+» → velg bygget fra TestFlight. Les at buildnummeret er
+   det samme som i `native/app/app.config.ts`.
+5. **App Review Information.** Slå på «Sign-in required». Legg inn adressen og passordet til
+   Apple-kontoen fra nøkkelringen
+   (`security find-generic-password -s torny-review-apple -w` for passordet). Lim inn Notes fra
+   `app-store-review-konto.md` §«Notes-mal». Mål teksten først: `pbpaste | wc -c` skal gi
+   under 4 000 byte. Adressen og passordet står aldri i saken eller i repoet.
+6. **Version Release.** Velg «Manually release this version». Ikke «Automatically».
+7. **Rør ikke tilgjengeligheten.** Den står på bare Norge (`app-store-metadata.md`). Salget slås
+   på 1. mars, og først etter at eieren har trykket «Release This Version». Slik kommer 1.1.0
+   aldri ut.
+8. **Send inn.** Trykk «Add for Review», så «Submit to App Review». Eieren trykker selv eller
+   sier ja i økta rett før. Skriv ordlyden av jaet og datoen i saken.
+9. **Les statusen etterpå.** Versjonen skal stå som «Waiting for Review». Skriv statusen med dato
+   og klokkeslett i saken.
+
+Før innsendingen i desember: les <https://developer.apple.com/news/> og skriv i saken om Apple
+har varslet stengte dager. App Review tar da lengre tid.
 
 ## Paritet
 
