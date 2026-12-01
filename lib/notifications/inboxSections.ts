@@ -163,6 +163,7 @@ export function inboxActionKey(row: Pick<InboxRow, 'kind' | 'payload'>): ActionK
     case 'idea_built':
     case 'game_cancelled':
     case 'friend_achievement':
+    case 'rare_shot_shared':
     // #2483: a status; the page it opens is where the reminders are.
     case 'organizer_evening_status':
       return null;
@@ -231,6 +232,7 @@ const PERSON_FIELD: Partial<Record<NotificationKind, string>> = {
   player_added: 'added_by_name',
   game_moved: 'moved_by_name',
   friend_achievement: 'player_name',
+  rare_shot_shared: 'player_name',
 };
 
 /** The raw name of the person a row is about, or `null`. */
@@ -739,6 +741,7 @@ const DETAIL_KINDS: ReadonlySet<NotificationKind> = new Set([
   'tee_time_changed',
   // #2800: the title names who and what; the detail gives the holes and course.
   'friend_achievement',
+  'rare_shot_shared',
   // #2483: the title names the game; the detail says who has confirmed.
   'organizer_evening_status',
 ]);
@@ -1061,6 +1064,16 @@ export function buildInboxEntryView(
         ...base,
         ...plainText(row, time, ctx, catalogText(row, t).title),
         avatar: { kind: 'icon', icon: NOTIFICATION_ICON.friend_achievement },
+        destination,
+      };
+    // #2894: the player is a stranger, so the title keeps the public name
+    // («Marte L. fikk hole-in-one»), not the first name alone, and the disc
+    // has the initials (the drawing, group 14).
+    case 'rare_shot_shared':
+      return {
+        ...base,
+        ...plainText(row, time, ctx, buildNotificationText(row.kind, row.payload, t).title),
+        avatar: singleAvatar(row),
         destination,
       };
     default:

@@ -87,4 +87,7 @@ export const NOTIFICATION_ICON: Record<NotificationKind, NotificationIconName> =
   game_cancelled: 'flagg',
   // #2800: a friend's or league player's eagle, albatross or hole-in-one.
   friend_achievement: 'pokal',
+  // #2894: the same brag, told to everyone. The row wears the player's
+  // initials (the drawing, group 14); the icon is the fallback without a name.
+  rare_shot_shared: 'pokal',
 };

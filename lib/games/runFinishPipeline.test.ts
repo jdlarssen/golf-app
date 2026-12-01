@@ -59,6 +59,14 @@ vi.mock('@/lib/games/notifyFriendsOfAchievements', () => ({
     notifyFriendsOfAchievementsMock(...args),
 }));
 
+// #2894: everyone else hears about a gross ace or albatross.
+const notifyEveryoneOfRareShotsMock =
+  vi.fn<(...a: unknown[]) => Promise<unknown>>();
+vi.mock('@/lib/games/notifyEveryoneOfRareShots', () => ({
+  notifyEveryoneOfRareShots: (...args: unknown[]) =>
+    notifyEveryoneOfRareShotsMock(...args),
+}));
+
 const generateAndPersistRoundReportMock =
   vi.fn<(...a: unknown[]) => Promise<{ status: string; report: string | null }>>();
 vi.mock('@/lib/games/generateRoundReport', () => ({
@@ -101,7 +109,7 @@ vi.mock('@/lib/mail/gameFinishedNotification', () => ({
     sendGameFinishedNotificationMock(...args),
 }));
 
-// #2460: «Gjenta hver uke», the tail's last step.
+// #2460: «Gjenta hver uke», after the results are out.
 const spawnWeeklyRepeatMock = vi.fn<(...a: unknown[]) => Promise<unknown>>();
 vi.mock('@/lib/games/spawnWeeklyRepeat', () => ({
   spawnWeeklyRepeat: (...args: unknown[]) => spawnWeeklyRepeatMock(...args),
@@ -173,6 +181,7 @@ function expectNothingRan() {
   expect(persistScoreDifferentialsMock).not.toHaveBeenCalled();
   expect(notifyAchievementUnlocksMock).not.toHaveBeenCalled();
   expect(notifyFriendsOfAchievementsMock).not.toHaveBeenCalled();
+  expect(notifyEveryoneOfRareShotsMock).not.toHaveBeenCalled();
   expect(generateAndPersistRoundReportMock).not.toHaveBeenCalled();
   expect(logAdminEventMock).not.toHaveBeenCalled();
   expect(notifyPlayersGameFinishedMock).not.toHaveBeenCalled();
@@ -189,6 +198,7 @@ beforeEach(() => {
   persistScoreDifferentialsMock.mockReset().mockResolvedValue(0);
   notifyAchievementUnlocksMock.mockReset().mockResolvedValue(0);
   notifyFriendsOfAchievementsMock.mockReset().mockResolvedValue(0);
+  notifyEveryoneOfRareShotsMock.mockReset().mockResolvedValue(0);
   generateAndPersistRoundReportMock
     .mockReset()
     .mockResolvedValue({ status: 'skipped', report: null });
@@ -352,6 +362,7 @@ describe('runFinishPipeline — the slow tail after the response (audit 2026-11-
     for (const slow of [
       notifyAchievementUnlocksMock,
       notifyFriendsOfAchievementsMock,
+      notifyEveryoneOfRareShotsMock,
       generateAndPersistRoundReportMock,
       notifyPlayersGameFinishedMock,
       sendGameFinishedNotificationMock,
@@ -400,7 +411,7 @@ describe('runFinishPipeline — the slow tail after the response (audit 2026-11-
 });
 
 describe('runFinishPipeline — the tail', () => {
-  it('runs the eleven steps in their documented order', async () => {
+  it('runs the twelve steps in their documented order', async () => {
     const client = buildSupabaseMock([]);
 
     await runFinishPipeline(client as never, input());
@@ -417,6 +428,8 @@ describe('runFinishPipeline — the tail', () => {
       buildGameFinishedRecipientsMock,
       sendGameFinishedNotificationMock,
       spawnWeeklyRepeatMock,
+      // #2894: last, the one step that grows with the number of users.
+      notifyEveryoneOfRareShotsMock,
     ].map(firstCallOrder);
 
     expect(order).toEqual([...order].sort((a, b) => a - b));
@@ -447,6 +460,7 @@ describe('runFinishPipeline — the tail', () => {
     expect(persistScoreDifferentialsMock).toHaveBeenCalledWith(GAME_ID);
     expect(notifyAchievementUnlocksMock).toHaveBeenCalledWith(GAME_ID);
     expect(notifyFriendsOfAchievementsMock).toHaveBeenCalledWith(GAME_ID);
+    expect(notifyEveryoneOfRareShotsMock).toHaveBeenCalledWith(GAME_ID);
     expect(generateAndPersistRoundReportMock).toHaveBeenCalledWith(GAME_ID);
   });
 
@@ -591,6 +605,7 @@ describe('runFinishPipeline — the tail', () => {
     expect(persistScoreDifferentialsMock).toHaveBeenCalledTimes(1);
     expect(notifyAchievementUnlocksMock).toHaveBeenCalledTimes(1);
     expect(notifyFriendsOfAchievementsMock).toHaveBeenCalledTimes(1);
+    expect(notifyEveryoneOfRareShotsMock).toHaveBeenCalledTimes(1);
     expect(generateAndPersistRoundReportMock).toHaveBeenCalledTimes(1);
     expect(logAdminEventMock).toHaveBeenCalledTimes(1);
   });

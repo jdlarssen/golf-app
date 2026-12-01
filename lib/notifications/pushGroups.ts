@@ -92,6 +92,9 @@ const PUSH_GROUP_OF_KIND: Record<NotificationKind, PushGroupId> = {
   friend_request: 'friends',
   friend_accepted: 'friends',
   friend_achievement: 'friends',
+  // #2894: the same brag about a stranger. No group of its own: who mutes
+  // their friends' brags does not want a stranger's either (the contract).
+  rare_shot_shared: 'friends',
   // The nearest group; the alternative was to lock it under «Rundene dine».
   club_role_changed: 'friends',
   registration_request: 'signups',

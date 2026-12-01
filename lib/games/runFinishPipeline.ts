@@ -6,6 +6,7 @@ import { persistResultSummaries } from '@/lib/games/persistResultSummaries';
 import { persistScoreDifferentials } from '@/lib/games/persistScoreDifferentials';
 import { notifyAchievementUnlocks } from '@/lib/games/notifyAchievementUnlocks';
 import { notifyFriendsOfAchievements } from '@/lib/games/notifyFriendsOfAchievements';
+import { notifyEveryoneOfRareShots } from '@/lib/games/notifyEveryoneOfRareShots';
 import { generateAndPersistRoundReport } from '@/lib/games/generateRoundReport';
 import { reportStart } from '@/lib/games/roundReportExcerpt';
 import { finishDerivedGames } from '@/lib/games/syncDerivedGamesStatus';
@@ -64,7 +65,8 @@ import type { HoleSegment } from '@/lib/scoring';
  * the end. That is a deliberate at-most-once choice over at-least-once, because
  * the expensive steps are the non-idempotent ones: `notifyAchievementUnlocks`
  * does a bare INSERT with no unique index (a second pass = duplicate varsler in
- * everyone's feed; `notifyFriendsOfAchievements` the same in the friends'), `generateAndPersistRoundReport` bills an Anthropic call per
+ * everyone's feed; `notifyFriendsOfAchievements` the same in the friends', and
+ * `notifyEveryoneOfRareShots` in everyone's), `generateAndPersistRoundReport` bills an Anthropic call per
  * pass, and the «Resultatet er klart»-mail is re-sendable to real inboxes. A
  * crash between the claim and the last step therefore costs a missing tail on
  * one game — visible, fixable, silent to players — while the alternative costs
@@ -72,8 +74,9 @@ import type { HoleSegment } from '@/lib/scoring';
  * the service role: `guard_games_finish_pipeline_at` (0169) raises 42501 for any
  * non-admin authenticated writer, and the web path admits a non-admin creator.
  *
- * NEXT ROUND (#2460). «Gjenta hver uke» creates the next round here, as the
- * last step, and not in a cron of its own: this tail is the one place both
+ * NEXT ROUND (#2460). «Gjenta hver uke» creates the next round here, after
+ * the results are out (only the notice to everyone, #2894, comes later), and
+ * not in a cron of its own: this tail is the one place both
  * finish paths reach (the web synchronously, the app through the sweep), and it
  * already runs once per finish. The claim is NOT what keeps it to one round,
  * though: `reopenGame` clears `finish_pipeline_at`, so a reopened round that is
@@ -355,6 +358,14 @@ async function runSlowTail(input: RunFinishPipelineInput): Promise<void> {
   } catch (e) {
     console.error(`[${logContext}] weekly repeat threw`, e);
   }
+
+  // #2894: best-effort varsel til alle andre i Tørny om brutto hole-in-one og
+  // albatross. Inne i samme claim, så en ny sveip aldri sender to ganger. Sist,
+  // fordi det er det eneste steget som vokser med antall brukere: blir sveipen
+  // kuttet av `maxDuration`, mister bare dette steget noe, ikke referatet,
+  // e-posten eller neste runde. Det regner ut vennene selv, så det trenger
+  // ikke kjøre rett etter vennevarselet.
+  await notifyEveryoneOfRareShots(game.id);
 }
 
 /**

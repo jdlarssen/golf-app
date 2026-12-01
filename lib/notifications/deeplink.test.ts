@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { notificationDestination } from './deeplink';
+import { appOnlyDestination, notificationDestination } from './deeplink';
 import type { NotificationKind, NotificationPayload } from './types';
 
 function n<K extends NotificationKind>(kind: K, payload: NotificationPayload<K>) {
@@ -237,6 +237,19 @@ describe('notificationDestination', () => {
     expect(notificationDestination(n('friend_achievement', { ...payload, league_id: GAME }))).toBe(
       `/liga/${GAME}`,
     );
+  });
+
+  // #2894: the web has no Æreslista, the app has; nothing else is app-only.
+  it('rare_shot_shared: no page on the web, Æreslista in the app', () => {
+    const notice = n('rare_shot_shared', {
+      player_id: GAME,
+      player_name: 'Ola N.',
+      course_name: 'Bogstad',
+      moments: [{ kind: 'hole_in_one' as const, hole_number: 7 }],
+    });
+    expect(notificationDestination(notice)).toBeNull();
+    expect(appOnlyDestination(notice)).toBe('/aeresliste');
+    expect(appOnlyDestination(n('game_finished', { game_id: GAME, game_name: 'X' }))).toBeNull();
   });
 
   it('returns null for product_update — its link is reached via the card CTA, not a whole-card tap', () => {

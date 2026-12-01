@@ -57,7 +57,8 @@ export type NotificationKind =
   | 'game_cancelled'
   | 'friend_achievement'
   | 'organizer_evening_status'
-  | 'tee_time_changed';
+  | 'tee_time_changed'
+  | 'rare_shot_shared';
 
 // `z.guid()` aksepterer enhver UUID-shaped string (8-4-4-4-12 hex), inkludert
 // nil-UUID og ikke-versjonerte kanoniske test-sentinels som "11111111-...".
@@ -584,6 +585,30 @@ const friendAchievementSchema = z.object({
     .min(1),
 });
 
+// rare_shot_shared (#2894): a player got a gross hole-in-one or albatross,
+// told to everyone in Tørny when the game is finished
+// (`notifyEveryoneOfRareShots`). Never to the player, anyone from the same
+// game, or anyone who gets `friend_achievement` about the same player
+// (`rareShotRecipients`). The recipient does not know the player, so there is
+// no game id and no link into the game: the card says it all, and the app
+// opens Æreslista. `player_name` is already the public form («Marte L.»,
+// `formatPublicName`); `player_id` is what deleting the account scrubs the
+// name by (0253). One notice per player per recipient per round: `moments`
+// holds every hole, sorted, never empty. Eagle is never told to everyone.
+const rareShotSharedSchema = z.object({
+  player_id: uuid,
+  player_name: z.string().min(1).nullable(),
+  course_name: z.string().min(1).nullable(),
+  moments: z
+    .array(
+      z.object({
+        kind: z.enum(['hole_in_one', 'albatross']),
+        hole_number: z.number().int().min(1).max(18),
+      }),
+    )
+    .min(1),
+});
+
 // organizer_evening_status (#2483): the evening before a scheduled round, from
 // 18:00 Oslo, the organiser hears how many have confirmed and who has not
 // answered. To `games.created_by`, once per round (the claim on
@@ -646,6 +671,7 @@ const schemas = {
   friend_achievement: friendAchievementSchema,
   organizer_evening_status: organizerEveningStatusSchema,
   tee_time_changed: teeTimeChangedSchema,
+  rare_shot_shared: rareShotSharedSchema,
 } as const;
 
 /**
