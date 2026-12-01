@@ -79,6 +79,8 @@ export const NOTIFICATION_ICON: Record<NotificationKind, NotificationIconName> =
   tee_time_changed: 'flagg',
   auto_start_blocked: 'flagg',
   achievement_unlocked: 'pokal',
+  // #3043: the year's cards, like a result.
+  kavalkade_open: 'pokal',
   idea_built: 'konvolutt',
   // A reminder letter about money; nothing in the set draws coins, and a new
   // icon for one kind is not worth it.

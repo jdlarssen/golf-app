@@ -483,6 +483,14 @@ export function buildNotificationText(
           : t('kinds.friendAchievement.detailNoCourse', { holes, count }),
       };
     }
+    case 'kavalkade_open': {
+      // #3043: the year goes in as text, or ICU groups it («2 026»).
+      const year = String((payload as NotificationPayload<'kavalkade_open'>).year);
+      return {
+        title: t('kinds.kavalkadeOpen.title'),
+        detail: t('kinds.kavalkadeOpen.detail', { year }),
+      };
+    }
     case 'idea_built': {
       // «Vi bygde det du foreslo», med admins linje om hva som ble bygget
       // (#2568). Rader fra før #2568 har ingen linje og får den faste teksten.

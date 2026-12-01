@@ -15,6 +15,9 @@
 -- 'friend_achievement' (0234, #2800). The organiser's status the evening
 -- before a scheduled round writes 'organizer_evening_status' (0241, #2483).
 -- A player whose own start time moved writes 'tee_time_changed' (0243, #2451).
+-- «Kavalkaden er klar» writes 'kavalkade_open' (0260, #3043), once per player
+-- and year: the unique index notifications_kavalkade_open_once refuses a
+-- second row (23505), so two runs of the sweep never send twice.
 -- Before their
 -- migration the CHECK refused them, and `notify` only logged the failure: no
 -- inbox row, no push, no mail.
@@ -33,8 +36,11 @@
 --    11. kind = 'friend_achievement'       → lives
 --    12. kind = 'organizer_evening_status' → lives
 --    13. kind = 'tee_time_changed'         → lives
+--    14. kind = 'kavalkade_open'           → lives
+--    15. kavalkade_open, another year      → lives
 --   FORBIDDEN:
---    14. kind = 'not_a_kind'               → 23514 (check_violation)
+--    16. kavalkade_open, same player and year again → 23505 (unique_violation)
+--    17. kind = 'not_a_kind'               → 23514 (check_violation)
 --
 -- Inserts run as the service role, the only role that writes notifications
 -- (there is no insert policy). The insert and the check are separate
@@ -45,7 +51,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(17);
 
 \ir fixtures/rls_helpers.psql
 
@@ -155,6 +161,26 @@ select lives_ok(
              jsonb_build_object('game_id', torny_rls.game_id(), 'game_name', 'Lørdagsrunden',
                                 'tee_off_at', '2026-10-03T07:10:00.000Z')) $$,
   'a tee_time_changed notification can be inserted'
+);
+
+select lives_ok(
+  $$ insert into public.notifications (user_id, kind, payload)
+     values (torny_rls.active_id(), 'kavalkade_open', jsonb_build_object('year', 2026)) $$,
+  'a kavalkade_open notification can be inserted'
+);
+
+select lives_ok(
+  $$ insert into public.notifications (user_id, kind, payload)
+     values (torny_rls.active_id(), 'kavalkade_open', jsonb_build_object('year', 2027)) $$,
+  'the same player gets the next year''s kavalkade_open'
+);
+
+select throws_ok(
+  $$ insert into public.notifications (user_id, kind, payload)
+     values (torny_rls.active_id(), 'kavalkade_open', jsonb_build_object('year', 2026)) $$,
+  '23505',
+  null,
+  'a second kavalkade_open for the same player and year is refused'
 );
 
 select throws_ok(

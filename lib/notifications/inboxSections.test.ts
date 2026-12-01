@@ -131,6 +131,7 @@ describe('inboxActionKey', () => {
     ['game_cancelled', null],
     ['friend_achievement', null],
     ['organizer_evening_status', null],
+    ['kavalkade_open', null],
   ] as const)('%s → %s', (kind, expected) => {
     expect(inboxActionKey({ kind, payload: {} as NotificationPayload })).toBe(expected);
   });
@@ -824,6 +825,14 @@ describe('buildInboxEntryView', () => {
     expect(idea.destination).toBe('/cup');
     expect(idea.title).toBe(plain.title);
     expect(idea.avatar).toEqual({ kind: 'icon', icon: NOTIFICATION_ICON.idea_built });
+  });
+
+  // #3043: the title alone does not say what is ready, so the row shows the detail.
+  it('kavalkade_open says what is in it and opens the Kavalkade', () => {
+    const v = view([row('kavalkade_open', { year: 2026 }, { at: new Date(NOW - 120_000).toISOString() })], 'today');
+    expect(v.title).toBe('Kavalkaden er klar');
+    expect(v.subtitle).toBe('Golfåret 2026 ditt er samlet i kort. Bla gjennom dem og del dem du liker. · for 2 min siden');
+    expect(v.destination).toBe('/kavalkade/2026');
   });
 });
 

@@ -25,7 +25,8 @@ export type VisitSurface =
   | 'history'
   | 'league'
   | 'leagueRoundStart'
-  | 'leagueMarker';
+  | 'leagueMarker'
+  | 'kavalkade';
 
 /** The payload field that ties a notification to the page's entity. */
 export type VisitKey = 'game_id' | 'tournament_id' | 'group_id' | 'league_id';
@@ -100,6 +101,8 @@ export const READ_ON_VISIT: Record<VisitSurface, VisitRule> = {
   leagueRoundStart: { kinds: ['league_round_open', 'league_round_closing'], key: 'league_id' },
   // #2661: the marker's page for a card in a simulator-league flight.
   leagueMarker: { kinds: ['league_marker_request'], key: 'game_id' },
+  // #3043: the Kavalkade, where «Kavalkaden er klar» links. One a year, so no key.
+  kavalkade: { kinds: ['kavalkade_open'], key: null },
 };
 
 /**
