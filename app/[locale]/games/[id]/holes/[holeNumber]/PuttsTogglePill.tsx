@@ -16,7 +16,7 @@ export function PuttsTogglePill({
   disabled,
   onToggle,
 }: {
-  /** Kun individuelle slag-/stableford-format viser bryteren. */
+  /** Bare format som fanger putter viser bryteren; siden #3042 funn 1 er det ingen. */
   capturesPutts: boolean;
   enabled: boolean;
   disabled: boolean;

@@ -1,7 +1,7 @@
 // #2265: statistikken bak Rundedagboka. Type C — seksjonene i webbens
-// rekkefølge, årsvalget i «Sesongen din», og at putte-seksjonen bare står for
-// den som har ført en putt. Tallene er Type A (`lib/roundHistory.test.ts` og
-// `lib/stats/*`).
+// rekkefølge, årsvalget i «Sesongen din», og at putte-seksjonen ikke står,
+// heller ikke for den som har ført putter (#3042 funn 1). Tallene er Type A
+// (`lib/roundHistory.test.ts` og `lib/stats/*`).
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene og må bruke require */
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { fetchRoundHistory } from '../data/roundHistory';
