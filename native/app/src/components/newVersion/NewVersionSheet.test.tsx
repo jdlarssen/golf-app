@@ -10,7 +10,12 @@
 import { AccessibilityInfo, Linking, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { GOOGLE_PLAY_MARKET_URL, GOOGLE_PLAY_URL, TESTFLIGHT_APP_URL } from '@/lib/app/storeLinks';
+import {
+  APP_STORE_URL,
+  GOOGLE_PLAY_MARKET_URL,
+  GOOGLE_PLAY_URL,
+  TESTFLIGHT_APP_URL,
+} from '@/lib/app/storeLinks';
 import { fetchMinVersionBody } from '../../data/updateCheck';
 import { fireForeground } from '../../test/syncTriggersMock';
 import { readAppBuild } from '../../lib/appBuild';
@@ -179,6 +184,20 @@ describe('NewVersionSheet', () => {
     await waitFor(() => expect(openUrl).toHaveBeenCalledWith(TESTFLIGHT_APP_URL));
     expect(screen.getByTestId('mode')).toHaveTextContent('reminder');
     expect(await AsyncStorage.getItem(NEW_VERSION_SEEN_KEY)).toBe('15');
+  });
+
+  it('«Oppdater» åpner App Store på iOS hvis TestFlight ikke finnes', async () => {
+    running('ios', 14);
+    serverSays(15);
+    openUrl.mockRejectedValueOnce(new Error('ingen TestFlight'));
+    await renderApp();
+    await screen.findByTestId('new-version-sheet');
+
+    await fireEvent.press(screen.getByRole('button', { name: NEW_VERSION_TEXT.update }));
+
+    await waitFor(() => expect(openUrl).toHaveBeenCalledTimes(2));
+    expect(openUrl).toHaveBeenNthCalledWith(1, TESTFLIGHT_APP_URL);
+    expect(openUrl).toHaveBeenNthCalledWith(2, APP_STORE_URL);
   });
 
   it('«Oppdater» åpner Play-appen på Android, og nettsiden hvis market:// ikke finnes', async () => {

@@ -30,13 +30,17 @@ export const TESTFLIGHT_APP_URL = 'itms-beta://beta.itunes.apple.com/v1/app/6806
 
 /**
  * Where "Oppdater" in the app's new-version sheet and Profile row go (#2975),
- * tried in order until one opens. This is the one place to change at the store
- * launch: set `ios` to `[APP_STORE_URL]`. Android needs no change, since the
- * Play listing serves the test track and production alike. Each build carries
- * the links it was built with, so TestFlight builds keep pointing at TestFlight.
+ * tried in order until one opens. The submission build (#3041) also goes to the
+ * TestFlight testers, so `ios` tries TestFlight first: a tester gets a fix build
+ * there before the App Store page is public (1 March). Without TestFlight,
+ * `openURL` throws and the App Store opens. Cost: a player who has TestFlight
+ * but is no tester lands in TestFlight; that is accepted. Android needs no
+ * change, since the Play listing serves the test track and production alike.
+ * Each build carries the links it was built with. The first build after the
+ * store release sets `ios` to `[APP_STORE_URL]`; see `docs/native/app-store-release.md`.
  */
 export const NEW_VERSION_LINKS: Record<'ios' | 'android', readonly string[]> = {
-  ios: [TESTFLIGHT_APP_URL],
+  ios: [TESTFLIGHT_APP_URL, APP_STORE_URL],
   android: [GOOGLE_PLAY_MARKET_URL, GOOGLE_PLAY_URL],
 };
 
