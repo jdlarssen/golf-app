@@ -59,7 +59,7 @@ export async function logAdminEvent(event: {
       target_id: event.targetId ?? null,
       // Audit payloads are always plain JSON-serializable data; cast to Json
       // since the column type is Json but the param type is Record<string,unknown>.
-      payload: (event.payload ?? {}) as Json,
+      payload: (event.payload ?? {}) as NonNullable<Json>,
     });
     if (error) {
       console.error('[auditLog] insert failed', {

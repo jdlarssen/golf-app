@@ -151,10 +151,10 @@ function baseConfig(modeConfig: unknown): Record<string, Json> {
  * venter-banneret på `CupManagement` maser om (E4). Begge gir samme utfall i
  * regelen — `readWithdrawalPlayOn` krever `=== true`.
  */
-function withPlayOn(modeConfig: unknown, on: boolean): Json {
+function withPlayOn(modeConfig: unknown, on: boolean): NonNullable<Json> {
   const base = baseConfig(modeConfig);
   base.withdrawal_play_on = on;
-  return base as Json;
+  return base as NonNullable<Json>;
 }
 
 /**
@@ -162,10 +162,10 @@ function withPlayOn(modeConfig: unknown, on: boolean): Json {
  * angret trekk, eller en kompensert skriving — så kampen ikke blir stående med
  * et alene-valg uten en trukket spiller.
  */
-function withoutPlayOn(modeConfig: unknown): Json {
+function withoutPlayOn(modeConfig: unknown): NonNullable<Json> {
   const base = baseConfig(modeConfig);
   delete base.withdrawal_play_on;
-  return base as Json;
+  return base as NonNullable<Json>;
 }
 
 /**
@@ -218,7 +218,7 @@ async function writeWithdrawal(
       if (!game) continue;
       const { error } = await admin
         .from('games')
-        .update({ mode_config: (game.mode_config ?? null) as Json })
+        .update({ mode_config: (game.mode_config ?? {}) as NonNullable<Json> })
         .eq('id', gameId);
       if (error) {
         console.error('[cup] withdrawal play-on compensation failed', { gameId, error });
