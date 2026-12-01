@@ -205,6 +205,75 @@ Regelen står i `app-store-release.md` §«Når bygget er ute».
 «Oppdater» åpner Play-oppføringen. Den viser testsporet for testerne og produksjon for alle
 andre, så Android-lenka trenger ingen endring ved lanseringen.
 
+## Søknad om produksjonstilgang (#3041)
+
+Kontoen er en personlig utviklerkonto opprettet etter 13.11.2023. Da stenger Google
+produksjonssporet til søknaden er godkjent. Kravet: minst 12 testere som har vært påmeldt i
+lukket testing («Lukket testing – Alpha») uten opphold i de siste 14 dagene. Testere som melder
+seg av før dag 14 og inn igjen, teller bare med sammenhengende dager. Kilden er Googles
+hjelpeartikkel
+<https://support.google.com/googleplay/android-developer/answer/14151465>, lest 01.12.2026.
+iOS-motstykket er klikklista i `app-store-release.md` §«Klikkliste: send versjonen til App
+Review». Review-kontoen må virke gjennom hele vurderingen (`app-store-review-konto.md` §Reset).
+
+### Les testertallet
+
+1. Åpne Play Console → Tørny → Dashboard (oversikten).
+2. Finn sjekklista om produksjonstilgang («Apply for production» er knappen når kravet er
+   oppfylt). Les antall registrerte testere og dag nummer i 14-dagersperioden.
+3. Skriv begge tallene og datoen i saken, uten navn. Teksten på linjene i konsollen kan avvike
+   fra denne oppskriften. Skriv hva du ser, ordrett.
+4. Er tallet under 12 eller dagen under 14, stopp her. Skriv datoen kravet blir oppfylt: dagen
+   den tolvte testeren fikk 14 sammenhengende dager. Søk ikke før.
+
+### Søk
+
+1. Dashboard → **Apply for production**. Skjemaet har tre deler, hver med **Next**. Den siste
+   har **Apply**. Forlater du siden før **Next** eller **Apply**, mister du det du har skrevet.
+   Lim derfor inn fra denne fila, del for del.
+2. Del 1, «About your closed test»: hvor lett det var å rekruttere testere (et valg), hvordan
+   testerne brukte appen, og tilbakemeldingene med hvordan de ble samlet inn.
+3. Del 2, «About your app/game»: målgruppe, verdien appen gir, og forventet antall installasjoner
+   det første året (et valg). Svarene vises ikke offentlig.
+4. Del 3, «About your production readiness»: hva som ble endret etter testen, og hvordan du
+   avgjorde at appen er klar.
+5. Eieren leser teksten og trykker **Apply**, eller sier ja i økta rett før. Skriv ordlyden av
+   jaet og datoen i saken.
+6. Les statusen etterpå og skriv den med dato. Google svarer på e-post, vanligvis innen sju dager.
+   Ber Google om mer testing, skriv begrunnelsen i saken og kjør 14 dager til.
+
+**VERIFICATION GAP:** hjelpeartikkelen beskriver spørsmålene i prosa, uten ordlyd og uten
+tegngrenser. Les de ordrette spørsmålene og grensene i konsollen første gang, skriv datoen du
+leste dem, og kort ned svarene under hvis et felt er for lite. Valgene (hvor lett det var å
+rekruttere, installasjonsintervallet) velger eieren selv ut fra tallene.
+
+### Svarutkast
+
+Utkastene er på engelsk, fordi Google leser dem. Eieren godkjenner teksten før den sendes.
+Ingen testernavn og ingen e-postadresser. Tall settes inn fra saken, aldri fra hukommelsen.
+
+**Del 1: hvordan testerne ble rekruttert og brukte appen.**
+
+```text
+I found testers through a Google group and through friends who play golf with me. They used the app to run a winter league: they signed in, joined rounds, entered strokes hole by hole, handed in scorecards and followed the league table. I collected what they found during the test and fixed it before applying.
+```
+
+**Del 2: målgruppe og verdi.**
+
+```text
+The app is for golfers in Norway who play or organise rounds, friendly tournaments and leagues, from four friends up to a club of about 150 players. It scores rounds with handicap in many formats, such as stroke play, stableford, match play and scramble. Organisers handle sign-up, flights and a live leaderboard in the app instead of in spreadsheets. Players enter strokes on the course, also with a weak signal, and the scores sync when the phone is online again.
+```
+
+**Del 3: endringer etter testen, og hvorfor appen er klar.**
+
+```text
+Based on the test I changed: [Eieren setter inn de konkrete rettingene fra #3042 her, én linje per rettelse, i klartekst. Ikke send før denne linja er byttet ut.] I think the app is ready for production because the testers played real rounds with it for the full period, the problems they found are fixed, and sign-in and scoring work on the final build. The review account described under App access works at any time.
+```
+
+Kjør `humanizer:humanizer` på teksten hvis utkastene endres. Sjekk at fila ikke har e-post:
+`git grep -n -E "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+" -- docs/native/play-store-release.md` skal bare gi
+kjente adresser (`personvern@tornygolf.no`).
+
 ## Nettsiden samme dag
 
 Bryteren for lanseringsdagen (#2562) står i `app-store-release.md` §«Nettsiden samme dag». Med
