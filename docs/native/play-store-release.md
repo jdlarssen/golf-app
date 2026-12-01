@@ -251,6 +251,10 @@ rekruttere, installasjonsintervallet) velger eieren selv ut fra tallene.
 
 Utkastene er på engelsk, fordi Google leser dem. Eieren godkjenner teksten før den sendes.
 Ingen testernavn og ingen e-postadresser. Tall settes inn fra saken, aldri fra hukommelsen.
+Sjekk påstandene mot saken før du sender. «Played real rounds for the full period» stemmer først
+når testertallet er lest og dagene er telt. «Sign-in and scoring work on the final build» stemmer
+først etter at inngangen er prøvd på innsendingsbygget. Skjemaet spør også om testerne brukte alle
+funksjonene og om bruken lignet på ekte bruk. Legg til det eieren vet, ikke mer.
 
 **Del 1: hvordan testerne ble rekruttert og brukte appen.**
 
@@ -261,7 +265,7 @@ I found testers through a Google group and through friends who play golf with me
 **Del 2: målgruppe og verdi.**
 
 ```text
-The app is for golfers in Norway who play or organise rounds, friendly tournaments and leagues, from four friends up to a club of about 150 players. It scores rounds with handicap in many formats, such as stroke play, stableford, match play and scramble. Organisers handle sign-up, flights and a live leaderboard in the app instead of in spreadsheets. Players enter strokes on the course, also with a weak signal, and the scores sync when the phone is online again.
+The app is for golfers in Norway who play or organise rounds, friendly tournaments and leagues, from four friends up to a club of about 150 players. It scores rounds with handicap in many formats, such as stroke play, stableford, match play and scramble. Organisers handle sign-up, flights and a live leaderboard in the app. Players enter strokes on the course, also with a weak signal, and the scores sync when the phone is online again.
 ```
 
 **Del 3: endringer etter testen, og hvorfor appen er klar.**
