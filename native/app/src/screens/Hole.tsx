@@ -37,10 +37,10 @@
 // er den delte raden med spillnavnet i gull og sol-knappen og pokalen til
 // høyre (i sollys bare den svarte «Sollys på»-pillen). Hullstripa står
 // øverst, uten sidemarg på siden: hver del har sin egen luft. Skinna er et
-// ark som ligger fast nederst mens lista ruller under det. Eierens svar:
-// putter er fortsatt noe man slår på, og i sollys (uten stripe) bytter man
-// hull ved å sveipe på hullnummeret, og siden går selv videre når alle i
-// flighten har score.
+// ark som ligger fast nederst mens lista ruller under det. Eierens svar: i
+// sollys (uten stripe) bytter man hull ved å sveipe på hullnummeret, og siden
+// går selv videre når alle i flighten har score. Putter er skjult siden
+// eierens «Skjul» 01.12.2026 (#3042 funn 1).
 //
 // #2735 (eierens svar, snur #2385 og #2635): mens slagene føres, viser siden
 // bare brutto. Formene regnes av slagene mot par, og verken knappene, radene
@@ -536,6 +536,8 @@ function HoleView({
   });
   // Hvilke formater som i det hele tatt fanger putter er DELT regel — samme
   // uttrykk som webbens `HoleScoreList` gater på. Appen kopierer den ikke.
+  // Siden #3042 funn 1 svarer den nei for alle format, så bryteren og
+  // putte-raden vises aldri.
   const capturesPutts = formatCapturesPutts(mode);
   // #2252: alle formater unntatt Bingo Bango Bongo fører slag på skinna.
   const usesRail = formatUsesScoreRail(mode);

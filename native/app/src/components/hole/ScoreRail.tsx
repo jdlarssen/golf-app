@@ -18,10 +18,11 @@
 //   et lite håndtak. Øverst navnet og «Får 1 slag» (#2635). Knappene
 //   er 72 pt med tonens flate og farge og uten kant (birdie grønn, par nøytral,
 //   bogey amber, dobbel og verre murstein), og før noen score står er par
-//   foreslått med skogkant. «Annet» har «8+ eller stryk» under. Nederst putte-
-//   valget og «Neste: fornavn →». Putter er noe man slår på («Registrer
-//   putter», eierens ord i #2000: putter-delen tok for stor plass når den
-//   alltid sto); står det på, er raden designets: «Putter 1 · 2 · 3+».
+//   foreslått med skogkant. «Annet» har «8+ eller stryk» under. Nederst
+//   «Neste: fornavn →». Designet tegner også putte-valget («Registrer
+//   putter», og påslått raden «Putter 1 · 2 · 3+»), men putter er skjult
+//   siden eierens «Skjul» 01.12.2026 (#3042 funn 1): `formatCapturesPutts`
+//   svarer nei, så bryteren og raden vises aldri.
 // - **Sollys** (`Hull-sollys`): bare knappene, 84 pt med svart kant under en
 //   svart strek på 3, og bare navnet på resultatet. Par foreslås som svart
 //   flate. Ingen overskrift og ingen nederste rad.
