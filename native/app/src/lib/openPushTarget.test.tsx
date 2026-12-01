@@ -33,6 +33,7 @@ const SCREENS = [
   'Friends',
   'RoundStats',
   'Aeresliste',
+  'Kavalkade',
   'League',
   'Cup',
   'CupParticipants',
@@ -188,6 +189,18 @@ describe('openPushTarget i en ekte navigator (#2746)', () => {
     expect(top()).toEqual({ cupId: 'c1' });
   });
 
+  it('Kavalkaden fra Hjem, og bare én når du alt har den bak deg (#3043)', async () => {
+    await stackOf();
+    await tap({ name: 'Kavalkade' });
+    expect(names()).toEqual(['Home', 'Kavalkade']);
+    await back();
+    expect(names()).toEqual(['Home']);
+
+    await stackOf(['Kavalkade'], ['Inbox']);
+    await tap({ name: 'Kavalkade' });
+    expect(names()).toEqual(['Home', 'Kavalkade']);
+  });
+
   it('uten mål: til bunnen, ikke en ny Hjem oppå', async () => {
     await stackOf(['GameHome', G], ['Scorecard', G]);
     await tap({ name: 'Home' });
@@ -242,6 +255,7 @@ describe('et trykk i innboksen (#2759)', () => {
     ['Friends', { name: 'Friends', params: { from: 'notification' } }],
     ['RoundStats', { name: 'RoundStats' }],
     ['Aeresliste', { name: 'Aeresliste', params: { from: 'notification' } }],
+    ['Kavalkade', { name: 'Kavalkade' }],
     ['League', { name: 'League', params: { leagueId: 'l1' } }],
     ['Cup', { name: 'Cup', params: { cupId: 'c1' } }],
   ] as const)('%s ligger rett over innboksen, og tilbake lander der', async (name, target) => {

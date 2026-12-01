@@ -151,6 +151,22 @@ describe('pushTarget', () => {
     expect(pushTarget('/aeresliste-noe-annet')).toEqual({ name: 'Home' });
   });
 
+  // #3043: «Kavalkaden er klar» åpner Kavalkaden, som viser året appen kjenner.
+  it.each([['/kavalkade/2026'], ['/no/kavalkade/2026'], [`/kavalkade/2026?varsel=${NOTE}`], ['/kavalkade/2026/']])(
+    '%s åpner Kavalkaden',
+    (url) => {
+      expect(pushTarget(url)).toEqual({ name: 'Kavalkade' });
+    },
+  );
+
+  // Skjermen kan bare vise ett år, så et annet år er ingen skjerm i appen.
+  it.each([['/kavalkade/2025'], ['/kavalkade/20266'], ['/kavalkade'], ['/kavalkade-noe-annet']])(
+    '%s er ikke Kavalkaden for i år',
+    (url) => {
+      expect(pushTarget(url)).toEqual({ name: 'Home' });
+    },
+  );
+
   // #2632: «Resultatet er klart» peker på tavla, med eller uten språk, markør, skråstrek eller anker.
   it.each([
     [`/games/${GAME}/leaderboard`],
