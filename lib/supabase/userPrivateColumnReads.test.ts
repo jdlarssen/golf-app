@@ -215,6 +215,11 @@ const ALLOWED: Record<string, Allowed> = {
     reason:
       '(c) serverside utsending (#2974): rundevarselet på e-post til spillere uten enhet med push; adressen brukes bare som mottaker',
   },
+  'lib/notifications/kavalkadeOpenNotice.ts': {
+    receivers: ['admin'],
+    reason:
+      '(c) serverside utsending (#3043): «Kavalkaden er klar» på e-post til spillere uten enhet med push; adressen brukes bare som mottaker',
+  },
   'lib/league/setFlightMarkerCore.ts': {
     receivers: ['admin'],
     reason: '(c) serverside utsending av overleveringsvarselet til flightkameraten (#2814)',

@@ -75,6 +75,21 @@ export function isKavalkadeOpen(
 }
 
 /**
+ * Hvor lenge etter åpningen varselet «Kavalkaden er klar» kan gå (#3043): 48
+ * timer. Cron-jobben (0261) fyrer også 24. desember 2027, og da skal ingenting gå.
+ */
+export const KAVALKADE_NOTICE_WINDOW_MS = 48 * 60 * 60 * 1000;
+
+/** Skal varselet «Kavalkaden er klar» gå nå? Fra åpningen og 48 timer fram. */
+export function isKavalkadeNoticeDue(
+  now: Date,
+  env: KavalkadeEnv = process.env,
+): boolean {
+  const opensAt = kavalkadeOpensAt(env).getTime();
+  return now.getTime() >= opensAt && now.getTime() < opensAt + KAVALKADE_NOTICE_WINDOW_MS;
+}
+
+/**
  * 1.12.2026 kl. 00:00 i Oslo = 30.11.2026 kl. 23:00 UTC.
  *
  * Eierens beslutning (kommentar på #2131, 2026-09-16): forsiden teaser
