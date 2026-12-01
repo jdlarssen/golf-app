@@ -19,7 +19,7 @@
 //   er 72 pt med tonens flate og farge og uten kant (birdie grønn, par nøytral,
 //   bogey amber, dobbel og verre murstein), og før noen score står er par
 //   foreslått med skogkant. «Annet» har «8+ eller stryk» under. Nederst
-//   «Neste: fornavn →». Designet tegner også putte-valget («Registrer
+//   «Neste: fornavn». Designet tegner også putte-valget («Registrer
 //   putter», og påslått raden «Putter 1 · 2 · 3+»), men putter er skjult
 //   siden eierens «Skjul» 01.12.2026 (#3042 funn 1): `formatCapturesPutts`
 //   svarer nei, så bryteren og raden vises aldri.
