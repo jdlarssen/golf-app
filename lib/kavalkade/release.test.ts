@@ -5,6 +5,7 @@ import {
   KAVALKADE_LINK_END,
   KAVALKADE_TEASER_START,
   KAVALKADE_YEAR,
+  isKavalkadeNoticeDue,
   isKavalkadeOpen,
   kavalkadeHomeSlot,
   kavalkadeLinkEndsAt,
@@ -150,5 +151,33 @@ describe('forsidens vinduer (#2131)', () => {
     const env = { KAVALKADE_OPEN_AT: '2026-09-20T12:00:00Z', VERCEL_ENV: 'production' };
     expect(kavalkadeTeaserStartsAt(env).getTime()).toBe(KAVALKADE_TEASER_START.getTime());
     expect(kavalkadeHomeSlot(new Date('2026-09-20T11:00:00Z'), env)).toBeNull();
+  });
+});
+
+// #3043: «Kavalkaden er klar» goes from the opening and for 48 hours, never
+// later: the cron job still fires on 24 December 2027.
+describe('isKavalkadeNoticeDue (#3043)', () => {
+  const HOUR = 60 * 60 * 1000;
+  const noOverride = {};
+
+  it('is not due one millisecond before the opening', () => {
+    expect(isKavalkadeNoticeDue(new Date(KAVALKADE_CUTOFF.getTime() - MS), noOverride)).toBe(false);
+  });
+
+  it('is due from the opening, and one millisecond short of 48 hours after', () => {
+    expect(isKavalkadeNoticeDue(new Date(KAVALKADE_CUTOFF), noOverride)).toBe(true);
+    expect(isKavalkadeNoticeDue(new Date(KAVALKADE_CUTOFF.getTime() + 48 * HOUR - MS), noOverride)).toBe(true);
+  });
+
+  it('is not due 48 hours after the opening, nor on the same day a year later', () => {
+    expect(isKavalkadeNoticeDue(new Date(KAVALKADE_CUTOFF.getTime() + 48 * HOUR), noOverride)).toBe(false);
+    expect(isKavalkadeNoticeDue(new Date('2027-12-24T08:00:00Z'), noOverride)).toBe(false);
+  });
+
+  it('follows KAVALKADE_OPEN_AT on staging, and ignores it in production', () => {
+    const now = new Date('2026-12-01T10:00:00Z');
+    const opened = new Date(now.getTime() - HOUR).toISOString();
+    expect(isKavalkadeNoticeDue(now, { KAVALKADE_OPEN_AT: opened })).toBe(true);
+    expect(isKavalkadeNoticeDue(now, { KAVALKADE_OPEN_AT: opened, VERCEL_ENV: 'production' })).toBe(false);
   });
 });
