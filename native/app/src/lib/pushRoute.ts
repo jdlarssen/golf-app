@@ -31,6 +31,9 @@
 // #2894: `/aeresliste` åpner Æreslista (`Aeresliste`). Stien finnes bare i appen (nettet har
 // ingen æresliste); varselet om et sjeldent slag til alle (PR 3) peker dit.
 //
+// #3043: «Kavalkaden er klar» peker på `/kavalkade/{år}` og åpner Kavalkaden (`Kavalkade`).
+// Skjermen viser bare `KAVALKADE_YEAR`, så et annet år åpner Hjem (og nettsiden fra innboksen).
+//
 // **Hvor `url` ligger.** For et fjernvarsel på iOS legger expo-notifications
 // bare `userInfo["body"]` i `content.data` (Expos egen push-konvensjon).
 // Vår payload er `{ aps, url, kind }`, så `url` står i
@@ -46,6 +49,7 @@
 //
 // Ren og I/O-fri (Type A).
 import { isSignupShortId } from '../../../../lib/appLinks/appLinkPaths';
+import { KAVALKADE_YEAR } from '../../../../lib/kavalkade/release';
 import { readMarkerFrom } from '../../../../lib/notifications/readMarker';
 
 export type PushTarget =
@@ -65,6 +69,7 @@ export type PushTarget =
   | { name: 'RoundInvite'; params: { shortId: string; src: null } }
   | { name: 'TeamPage'; params: { shortId: string } }
   | { name: 'Aeresliste'; params: { from: 'notification' } }
+  | { name: 'Kavalkade' }
   | { name: 'Home' };
 
 /** Den delen av et varsel funksjonen leser, løst typet: payloaden kan være hva som helst. */
@@ -82,6 +87,7 @@ const FINISH_SUFFIX = /^\/avslutt(?:[/?#]|$)/;
 const FRIENDS_PATH = /^\/(?:[a-z]{2}\/)?profile\/venner(?:[/?#]|$)/;
 const HISTORY_PATH = /^\/(?:[a-z]{2}\/)?profile\/historikk(?:[/?#]|$)/;
 const AERESLISTE_PATH = /^\/(?:[a-z]{2}\/)?aeresliste(?:[/?#]|$)/;
+const KAVALKADE_PATH = new RegExp(`^/(?:[a-z]{2}/)?kavalkade/${KAVALKADE_YEAR}(?:[/?#]|$)`);
 const LEAGUE_PATH = /^\/(?:[a-z]{2}\/)?liga\/([^/?#]+)/;
 const ROUND_START_SUFFIX = /^\/runde\/([^/?#]+)\/spill(?:[/?#]|$)/;
 const MARKER_SUFFIX = /^\/godkjenn\/([^/?#]+)\/([^/?#]+)(?:[/?#]|$)/;
@@ -155,6 +161,7 @@ export function pushTarget(url: string | null): PushTarget {
   if (url && FRIENDS_PATH.test(url)) return { name: 'Friends', params: { from: 'notification' } };
   if (url && HISTORY_PATH.test(url)) return { name: 'RoundStats' };
   if (url && AERESLISTE_PATH.test(url)) return { name: 'Aeresliste', params: { from: 'notification' } };
+  if (url && KAVALKADE_PATH.test(url)) return { name: 'Kavalkade' };
   return { name: 'Home' };
 }
 

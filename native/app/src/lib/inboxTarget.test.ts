@@ -27,6 +27,8 @@ describe('inboxTarget', () => {
     // #2840: påmeldingssiden åpner påmeldingsskjermen, og lagvarslene lagsiden (del 3).
     ['/signup/abcd1234', { name: 'RoundInvite', params: { shortId: 'abcd1234', src: null } }],
     ['/signup/abcd1234/team', { name: 'TeamPage', params: { shortId: 'abcd1234' } }],
+    // #3043: «Kavalkaden er klar» åpner Kavalkaden i appen, ikke i nettleseren.
+    ['/kavalkade/2026', { name: 'Kavalkade' }],
   ])('%s åpner skjermen', (path, target) => {
     expect(inboxTarget(path)).toEqual({ kind: 'screen', target });
   });

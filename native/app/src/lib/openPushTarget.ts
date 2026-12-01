@@ -49,6 +49,8 @@ export function openScreenTarget(navigation: BackNavigation, target: ScreenTarge
   } else if (target.name === 'Friends') openOrReturn(navigation, 'Friends', target.params);
   else if (target.name === 'RoundStats') openOrReturn(navigation, 'RoundStats');
   else if (target.name === 'Aeresliste') openOrReturn(navigation, 'Aeresliste', target.params);
+  // #3043: «Kavalkaden er klar».
+  else if (target.name === 'Kavalkade') openOrReturn(navigation, 'Kavalkade');
   else if (target.name === 'League') openOrReturn(navigation, 'League', target.params);
   else if (target.name === 'Cup') openOrReturn(navigation, 'Cup', target.params);
   else if (target.name === 'CupParticipants') {
