@@ -50,10 +50,6 @@ const BOUNDED: Record<string, { count: number; reason: string }> = {
     count: 1,
     reason: 'one game, own and captain user_ids only',
   },
-  'app/[locale]/games/[id]/leaderboard/page.tsx': {
-    count: 1,
-    reason: 'one game, eq user_id',
-  },
   'app/[locale]/games/[id]/approve/page.tsx': {
     count: 1,
     reason: 'one game, the at most 3 players awaiting my approval',
@@ -62,14 +58,6 @@ const BOUNDED: Record<string, { count: number; reason: string }> = {
     count: 3,
     reason:
       'one hole of the roster (≤ 1 row per player); own/captain ids; sibling own/captain ids',
-  },
-  'app/[locale]/games/[id]/putter/page.tsx': {
-    count: 1,
-    reason: 'one game, eq user_id',
-  },
-  'app/[locale]/games/[id]/putter/actions.ts': {
-    count: 1,
-    reason: 'update of one user_id + hole_number, not a read',
   },
   'app/[locale]/games/[id]/scorecard/page.tsx': {
     count: 1,

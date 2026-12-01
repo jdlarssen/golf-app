@@ -19,7 +19,6 @@ import {
 import { renderLeaderboardContent } from './leaderboardContent';
 import { RevansjeCtaProvider } from './RevansjeCta';
 import { MyScorecardCtaProvider } from './MyScorecardCta';
-import { PuttsBackfillCtaProvider } from './PuttsBackfillCta';
 import { SponsorStrip } from '@/components/SponsorStrip';
 import { safeParsePrizes } from '@/lib/games/prizes';
 
@@ -32,24 +31,18 @@ type SearchParams = Promise<{
 }>;
 
 /**
- * Who gets the «Mitt scorekort» CTA (#1289) and the putts-backfill nag
- * (#1290 del B) on a finished game.
+ * Who gets the «Mitt scorekort» CTA (#1289) on a finished game.
  *
  * #1895: a withdrawn participant gets the CTA too — the scorecard page renders
- * their frozen card read-only — but is never nagged about putts: putter/page.tsx
- * still bounces withdrawn players, and their strokes don't count anyway.
+ * their frozen card read-only.
  */
 function myScorecardAccess(
   status: string,
   players: ReadonlyArray<{ user_id: string; withdrawn_at: string | null }>,
   userId: string | null | undefined,
-): { showMyScorecard: boolean; puttsNagEligible: boolean } {
+): { showMyScorecard: boolean } {
   const me = players.find((p) => p.user_id === userId);
-  const showMyScorecard = status === 'finished' && me != null;
-  return {
-    showMyScorecard,
-    puttsNagEligible: showMyScorecard && me?.withdrawn_at == null,
-  };
+  return { showMyScorecard: status === 'finished' && me != null };
 }
 
 export default async function LeaderboardPage({
@@ -185,29 +178,11 @@ export default async function LeaderboardPage({
   // have scorecards too. Withdrawn viewers get it as well (#1895): the
   // scorecard page renders their frozen card read-only instead of bouncing
   // them to game-home, so the CTA is no longer a dead end for them.
-  const { showMyScorecard, puttsNagEligible } = myScorecardAccess(
+  const { showMyScorecard } = myScorecardAccess(
     game.status,
     gwp.players,
     userId,
   );
-
-  // #1290 del B: «Putte-statistikken venter på N hull» — only when the viewer
-  // opted into putt-keeping this round (≥1 putt recorded) but left some played
-  // holes blank. A player who never recorded a putt is never nagged. Gated on
-  // showMyScorecard so the extra query only runs for a finished-game
-  // participant, and mounted via a provider so it can't leak to spectate/demo.
-  let puttsBackfillMissing = 0;
-  if (puttsNagEligible) {
-    const { data: myScores } = await supabase
-      .from('scores')
-      .select('strokes, putts')
-      .eq('game_id', id)
-      .eq('user_id', userId)
-      .returns<{ strokes: number | null; putts: number | null }[]>();
-    const played = (myScores ?? []).filter((s) => s.strokes != null).length;
-    const putted = (myScores ?? []).filter((s) => s.putts != null).length;
-    if (putted >= 1 && putted < played) puttsBackfillMissing = played - putted;
-  }
 
   // #1051: sponsorstripe på live-tavla (self-hider uten sponsor).
   const withSponsors = (
@@ -217,23 +192,12 @@ export default async function LeaderboardPage({
       {content}
     </>
   );
-  const withBackfillCta =
-    puttsBackfillMissing > 0 ? (
-      <PuttsBackfillCtaProvider
-        href={`/games/${id}/putter`}
-        missingCount={puttsBackfillMissing}
-      >
-        {withSponsors}
-      </PuttsBackfillCtaProvider>
-    ) : (
-      withSponsors
-    );
   const withScorecardCta = showMyScorecard ? (
     <MyScorecardCtaProvider href={`/games/${id}/scorecard`}>
-      {withBackfillCta}
+      {withSponsors}
     </MyScorecardCtaProvider>
   ) : (
-    withBackfillCta
+    withSponsors
   );
   if (!showRevansje) return withScorecardCta;
   return (

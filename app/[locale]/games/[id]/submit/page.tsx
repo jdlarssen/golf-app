@@ -19,7 +19,6 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { submitScorecard } from './actions';
 import { SubmitForm } from './SubmitForm';
 import { markerNote } from './markerNote';
-import { PuttsSubmitPrompt } from './PuttsSubmitPrompt';
 import { ParAsideInline } from '../_components/ParAsideInline';
 import { ScoreShape } from '@/components/scoring/ScoreShape';
 import { scoreShape } from '@/lib/scoring/scoreShape';
@@ -469,20 +468,6 @@ async function ReviewBody({
     0,
   );
 
-  // #1290 del B: catch a forgotten putt while the memory is fresh. Only when the
-  // player opted into putt-keeping this round (≥1 recorded) but left some played
-  // holes blank — never a nag for someone who never tracks putts. The game is
-  // still active here, so chips write through the live `writeScore` path.
-  // Prompt-en skriver alltid under MIN user_id — trygt fordi de eneste radene
-  // som kan være en annens er lag-radene, og ingen lag-modus registrerer putter
-  // (`formatCapturesPutts`), så `puttedCount` er 0 der og prompten uteblir.
-  const puttedCount = playedHoles.filter((r) => r.putts != null).length;
-  const missingPuttHoles = playedHoles
-    .filter((r) => r.putts == null)
-    .map((r) => ({ holeNumber: r.hole_number, par: r.par, strokes: r.strokes as number }));
-  const showPuttsPrompt = puttedCount >= 1 && missingPuttHoles.length > 0;
-
-
   const { deliversFlight, fullWidthForm } = submitLayout(flightCards.length, markerOptions, markerNote);
   const editLink = (
     <SmartLink
@@ -588,16 +573,6 @@ async function ReviewBody({
           <span className="inline-num">/{rows.length}</span>
         </p>
       </Card>
-
-      {showPuttsPrompt && (
-        <PuttsSubmitPrompt
-          gameId={gameId}
-          userId={currentUserId}
-          puttedCount={puttedCount}
-          playedCount={playedHoles.length}
-          holes={missingPuttHoles}
-        />
-      )}
 
       {missingHoles > 0 && (
         <Banner tone="info">
