@@ -3,10 +3,10 @@ import { formatCapturesPutts } from './types';
 import type { GameMode } from './types';
 
 /**
- * Type-A: putt-fangst-scope (#939). `formatCapturesPutts` styrer hvor putts-
- * feltet og putte-snittet vises. In-scope = individuelle slag-/stableford-format
- * der spilleren har egen ball og fører egen score per hull. Eier-valg 2026-06-29
- * («individuelle slag/stableford», ikke «alle»).
+ * Type-A: putt-fangst-scope. `formatCapturesPutts` styrer om hullsidene viser
+ * putts-feltet. Putter startet som individuelle slag-/stableford-format (#939,
+ * eier-valg 2026-06-29), men eieren valgte «Skjul» 2026-12-01 (#3042 funn 1):
+ * ingen format fanger putter nå. Dataene i `scores.putts` står urørt.
  */
 
 // Hele GameMode-unionen, eksplisitt listet så testen fanger en ny mode som
@@ -36,24 +36,9 @@ const ALL_MODES: GameMode[] = [
   'gruesome_matchplay',
 ];
 
-const IN_SCOPE: GameMode[] = ['solo_strokeplay', 'stableford', 'modified_stableford'];
-
 describe('formatCapturesPutts', () => {
-  it.each(IN_SCOPE)('returns true for individual stroke/stableford format: %s', (mode) => {
-    expect(formatCapturesPutts(mode)).toBe(true);
-  });
-
-  it.each(ALL_MODES.filter((m) => !IN_SCOPE.includes(m)))(
-    'returns false for out-of-scope format: %s',
-    (mode) => {
-      expect(formatCapturesPutts(mode)).toBe(false);
-    },
-  );
-
-  it('classifies every GameMode (exhaustive — no mode left unhandled)', () => {
-    for (const mode of ALL_MODES) {
-      expect(typeof formatCapturesPutts(mode)).toBe('boolean');
-    }
+  it.each(ALL_MODES)('returns false for every format, putts are hidden (#3042): %s', (mode) => {
+    expect(formatCapturesPutts(mode)).toBe(false);
   });
 
   it('returns false for a mode the union does not know (fail closed, #1887)', () => {
@@ -63,8 +48,8 @@ describe('formatCapturesPutts', () => {
     expect(formatCapturesPutts('future_mode' as unknown as GameMode)).toBe(false);
   });
 
-  it('exactly three formats are in scope for v1', () => {
+  it('no format is in scope after the owner chose «Skjul» (#3042)', () => {
     const captured = ALL_MODES.filter((m) => formatCapturesPutts(m));
-    expect(captured.sort()).toEqual([...IN_SCOPE].sort());
+    expect(captured).toEqual([]);
   });
 });

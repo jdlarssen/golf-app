@@ -551,25 +551,10 @@ describe('Hole', () => {
     });
     expect(screen.queryByTestId('score-rail-skip')).toBeNull();
 
-    // #2000: putt-føring er opt-in. Solo-slagspill FANGER putter, så bryteren
-    // finnes, men putte-valget kommer først når den er på.
+    // #3042 funn 1: putter er skjult. Heller ikke slagspill har bryteren eller
+    // putte-valget lenger.
+    expect(screen.queryByTestId('rail-putts-toggle')).toBeNull();
     expect(screen.queryByTestId('rail-putts')).toBeNull();
-    // #2385: bryteren står i skinnas nederste rad.
-    await fireEvent.press(screen.getByTestId('rail-putts-toggle'));
-    await waitFor(() => {
-      expect(screen.getByTestId('rail-putts')).toBeTruthy();
-    });
-
-    // Putter skrives ALENE. Sendes `strokes` med, vasker mergen ut slaget som
-    // står der (#939).
-    await fireEvent.press(screen.getByTestId('rail-putts-2'));
-    expect(writeScore).toHaveBeenLastCalledWith({
-      gameId: GAME_ID,
-      userId: 'mate',
-      holeNumber: 1,
-      putts: 2,
-      enteredBy: 'me',
-    });
   });
 
   it('lag-format: én rad per lag, og trykket havner i KAPTEINENS rad', async () => {
@@ -1107,7 +1092,7 @@ describe('Hole', () => {
     expect(navigation.setParams).not.toHaveBeenCalled();
   }, 10000);
 
-  it('sollys med putter på: skinna venter ikke på putter (sollys har ingen putt-rad), og varselet starter', async () => {
+  it('sollys med putte-bryteren lagret på: skinna venter ikke på putter, og varselet starter', async () => {
     await AsyncStorage.setItem(`torny:putts:${GAME_ID}`, '1');
     const navigation = await lastScoreInSunlight();
     await waitFor(() => {
@@ -1121,31 +1106,26 @@ describe('Hole', () => {
     );
   }, 10000);
 
-  it('sollys midt i hullet rører ikke puttene som alt er lagret, verken på og av eller ved et nytt slag', async () => {
+  // #3042 funn 1: putter er skjult. En bryter og putter lagret fra før gir
+  // ingen putt-rad, verken i vanlig modus eller i sollys, og et slag sender
+  // bare slaget: `putts` er utelatt, så mergen i `writeScore` beholder de 2
+  // puttene i basen (#939).
+  it('lagret putte-bryter og lagrede putter gir ingen putt-rad, i vanlig modus og i sollys, og et slag sender ikke putter', async () => {
     await AsyncStorage.setItem(`torny:putts:${GAME_ID}`, '1');
     mockState.scores = [localScore('mate', 4, 2, 2)];
     await renderHole(2);
     await waitFor(() => {
-      expect(screen.getByTestId('rail-putts')).toBeTruthy();
+      expect(screen.getByTestId('rail-option-4')).toBeTruthy();
     });
+    expect(screen.queryByTestId('rail-putts-toggle')).toBeNull();
+    expect(screen.queryByTestId('rail-putts')).toBeNull();
 
-    await act(async () => setSunlight(true));
-    await waitFor(() => {
-      expect(screen.queryByTestId('rail-putts')).toBeNull();
-    });
-    await act(async () => setSunlight(false));
-    await waitFor(() => {
-      expect(screen.getByTestId('rail-putts')).toBeTruthy();
-    });
-    // Å slå sollys på og av skriver ingenting.
-    expect(writeScore).not.toHaveBeenCalled();
-
-    // Et slag i sollys sender bare slaget: `putts` er utelatt, så mergen i
-    // `writeScore` beholder de 2 puttene (#939).
     await act(async () => setSunlight(true));
     await waitFor(() => {
       expect(screen.getByTestId('rail-option-4')).toBeTruthy();
     });
+    expect(screen.queryByTestId('rail-putts')).toBeNull();
+
     await fireEvent.press(screen.getByTestId('rail-option-4'));
     expect(writeScore).toHaveBeenCalledTimes(1);
     expect((writeScore as jest.Mock).mock.calls[0][0]).not.toHaveProperty('putts');
@@ -1736,23 +1716,6 @@ describe('Hole', () => {
       await fireEvent.press(screen.getByTestId('rail-other'));
       expect(impactAsync).toHaveBeenCalledTimes(2);
       await fireEvent.press(screen.getByTestId('specific-value-9'));
-      expect(impactAsync).toHaveBeenCalledTimes(3);
-      expect(writeScore).toHaveBeenCalledTimes(3);
-    });
-
-    it('et valg av putter gir ett dunk, både chip og stepper', async () => {
-      await renderHole();
-      await waitFor(() => expect(screen.getByTestId('rail-putts-toggle')).toBeTruthy());
-      await fireEvent.press(screen.getByTestId('rail-putts-toggle'));
-      await waitFor(() => expect(screen.getByTestId('rail-putts')).toBeTruthy());
-      expect(impactAsync).not.toHaveBeenCalled();
-
-      await fireEvent.press(screen.getByTestId('rail-putts-2'));
-      expect(impactAsync).toHaveBeenCalledTimes(1);
-      await fireEvent.press(screen.getByTestId('rail-putts-plus'));
-      expect(impactAsync).toHaveBeenCalledTimes(2);
-      await waitFor(() => expect(screen.getByTestId('rail-putts-more')).toBeTruthy());
-      await fireEvent.press(screen.getByTestId('rail-putts-more'));
       expect(impactAsync).toHaveBeenCalledTimes(3);
       expect(writeScore).toHaveBeenCalledTimes(3);
     });
