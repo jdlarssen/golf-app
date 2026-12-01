@@ -2086,7 +2086,7 @@ runder →» under «Forrige runde» på Hjem (da heter tilbake-pila bare «Tilb
 4. Dagboka måned for måned (`RoundDiaryList`, `DiaryRow`, `DiaryMedallion`). En rad åpner
    resultatlista.
 5. «Se all statistikk» → `RoundStats`: Mine tall, Handicap-form, Sesongen din, Serien din,
-   Bragd-veggen, Putte-snitt og Baner, i webbens rekkefølge. Eieren valgte tegningen pluss en
+   Bragd-veggen og Baner, i webbens rekkefølge. Eieren valgte tegningen pluss en
    lenke i stedet for faner (svar 1, 01.10).
 
 ### Én runde-liste

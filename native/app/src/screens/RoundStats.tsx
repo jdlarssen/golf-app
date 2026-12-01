@@ -17,7 +17,6 @@ import {
   CoursesSection,
   HandicapFormSection,
   MyStatsSection,
-  PuttsSection,
   SeasonSection,
   StreakSection,
 } from '../components/history/StatsSections';
@@ -78,7 +77,6 @@ export function RoundStats(_props: ScreenProps<'RoundStats'>) {
           <SeasonSection seasons={stats.seasons} />
           <StreakSection streak={stats.streak} year={now.getFullYear()} />
           <AchievementSection achievements={stats.lifetimeAchievements} />
-          <PuttsSection putts={stats.putts} />
           <CoursesSection courses={stats.courses} />
         </>
       ) : null}

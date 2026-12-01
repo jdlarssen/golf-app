@@ -60,7 +60,6 @@ describe('RoundStats', () => {
       'stats-season',
       'stats-streak',
       'stats-achievements',
-      'stats-putts',
       'stats-courses',
     ];
     // Rekkefølgen i treet er rekkefølgen på skjermen.
@@ -68,6 +67,9 @@ describe('RoundStats', () => {
     const positions = order.map((id) => tree.indexOf(`"testID":"${id}"`));
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    // #3042 funn 1: putter er skjult. Runde a har 18 førte putter, og
+    // «Puttsnitt» står likevel ikke.
+    expect(screen.queryByTestId('stats-putts')).toBeNull();
 
     const numbers = screen.getByTestId('stats-season-numbers');
     expect(within(numbers).getByLabelText(`${HISTORY_TEXT.seasonColRounds}: 2, +1`)).toBeTruthy();
@@ -81,12 +83,11 @@ describe('RoundStats', () => {
     ).toBeTruthy();
   });
 
-  it('leaves out the putts for a player who never entered one, and the handicap form under two rounds', async () => {
+  it('leaves out the handicap form under two rounds', async () => {
     fetchRoundHistoryMock.mockResolvedValue([historyRound({ gameId: 'a', differential: 12.1 })]);
     await renderScreen();
 
     expect(await screen.findByTestId('stats-my')).toBeTruthy();
-    expect(screen.queryByTestId('stats-putts')).toBeNull();
     expect(screen.queryByTestId('stats-handicap-form')).toBeNull();
   });
 });

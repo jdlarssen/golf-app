@@ -1,7 +1,8 @@
 // #2265: statistikken bak Rundedagboka («Se all statistikk»), i webbens
 // rekkefølge på `/profile/historikk`: Mine tall, Handicap-form, Sesongen din,
-// Serien din, Bragd-veggen, Putte-snitt og Baner. Den gamle formkurven er
-// borte; formen står i formkortet på Rundedagboka.
+// Serien din, Bragd-veggen og Baner. Den gamle formkurven er borte; formen
+// står i formkortet på Rundedagboka. Putte-snittet er tatt bort (#3042 funn 1,
+// eierens «Skjul» 01.12.2026).
 //
 // Designlerretet har ingen tegning av denne skjermen, så kortene bruker
 // formkortets ramme (18 pt hjørner, 14 pt luft) og samme tallstil (Fraunces
@@ -15,7 +16,6 @@ import type { Achievements } from '../../../../../lib/stats/achievements';
 import { ACHIEVEMENT_MARKS, WALL_BADGE_ORDER } from '../../../../../lib/stats/achievementMarks';
 import type { CourseStat } from '../../../../../lib/stats/courseStats';
 import type { MyStats } from '../../../../../lib/stats/playerStats';
-import type { PuttsStats } from '../../../../../lib/stats/puttsStats';
 import type { SeasonSummary } from '../../../../../lib/stats/seasonStats';
 import { MIN_STREAK_WEEKS, type StreakSummary } from '../../../../../lib/stats/streak';
 import {
@@ -23,7 +23,6 @@ import {
   bestLabel,
   diffCurveLabel,
   formatOneDecimal,
-  puttsNearMiss,
   seasonVsPrevious,
   streakSeason,
 } from '../../lib/historyCopy';
@@ -332,43 +331,6 @@ function StatCell({ label, value }: { label: string; value: string }) {
       <Text style={[styles.microLabel, { color: colors.muted }]}>{label}</Text>
       <Text style={[styles.statValue, { color: colors.text }]}>{value}</Text>
     </View>
-  );
-}
-
-/**
- * «Putte-snitt»: putter per hull fra første førte hull, og snitt, beste og
- * runder når en hel runde er ført. Skjult for den som aldri har ført en putt.
- */
-export function PuttsSection({ putts }: { putts: PuttsStats }) {
-  const { colors } = useTheme();
-  if (putts.holesCounted === 0) return null;
-  const qualifying = putts.roundsCounted > 0;
-  return (
-    <Section heading={HISTORY_TEXT.puttsHeading} subtitle={HISTORY_TEXT.puttsSubtitle} testID="stats-putts">
-      <View style={[styles.statRow, styles.divided, { borderTopColor: colors.divider }]}>
-        <StatCell
-          label={HISTORY_TEXT.puttsColPph}
-          value={putts.pph != null ? formatOneDecimal(putts.pph) : ''}
-        />
-        {qualifying ? (
-          <>
-            <StatCell
-              label={HISTORY_TEXT.puttsColAvg}
-              value={putts.avgPuttsPerRound != null ? formatOneDecimal(putts.avgPuttsPerRound) : ''}
-            />
-            <StatCell label={HISTORY_TEXT.puttsColBest} value={String(putts.bestRoundPutts ?? 0)} />
-            <StatCell label={HISTORY_TEXT.puttsColRounds} value={String(putts.roundsCounted)} />
-          </>
-        ) : null}
-      </View>
-      {qualifying ? null : (
-        <Text style={[styles.body, styles.note, { color: colors.muted }]}>
-          {putts.nearMiss.partialRounds > 0
-            ? puttsNearMiss(putts.nearMiss.missingHoles, putts.nearMiss.partialRounds)
-            : HISTORY_TEXT.puttsEmpty}
-        </Text>
-      )}
-    </Section>
   );
 }
 
