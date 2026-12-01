@@ -102,7 +102,7 @@ vi.mock('@/lib/mail/kavalkadeOpenNotification', () => ({
   sendKavalkadeOpenNotification: (params: unknown) => mailMock(params),
 }));
 
-import { runKavalkadeOpenNotices } from './kavalkadeOpenNotice';
+import { KAVALKADE_MAIL_CAP, runKavalkadeOpenNotices } from './kavalkadeOpenNotice';
 
 const run = () => runKavalkadeOpenNotices(fake.client as never, YEAR);
 const notified = () => notifyMock.mock.calls.map(([opts]) => opts.userId);
@@ -130,6 +130,11 @@ describe('runKavalkadeOpenNotices (#3043)', () => {
     expect(notifyMock.mock.calls.map(([opts]) => opts)).toEqual([
       { userId: 'kari', kind: 'kavalkade_open', payload: { year: 2026 } },
       { userId: 'ola', kind: 'kavalkade_open', payload: { year: 2026 } },
+    ]);
+    // Who has the row is read for this kind and this year only.
+    expect(fake.ops.find((op) => op.table === 'notifications')?.filters).toEqual([
+      { op: 'eq', column: 'kind', value: 'kavalkade_open' },
+      { op: 'eq', column: 'payload->>year', value: '2026' },
     ]);
   });
 
@@ -193,6 +198,17 @@ describe('runKavalkadeOpenNotices (#3043)', () => {
     expect(mailMock.mock.calls).toEqual([
       [{ to: 'kari@example.test', name: 'Kari', locale: 'no', year: 2026 }],
     ]);
+  });
+
+  // Resend's free plan sends 100 mails a day, and the login codes go the same
+  // way. The run leaves room for them: the players over the cap keep the inbox
+  // row and the link on Hjem.
+  it(`mails at most ${KAVALKADE_MAIL_CAP} players, so the login codes still go that day`, async () => {
+    const many = Array.from({ length: KAVALKADE_MAIL_CAP + 5 }, (_, i) => `spiller-${i}`);
+    db.rounds = Object.fromEntries(many.map((id) => [id, ['2026-05-01T08:00:00Z']]));
+    db.accounts = many.map((id) => ({ id }));
+    await expect(run()).resolves.toEqual({ sent: many.length, skipped: 0, mailed: KAVALKADE_MAIL_CAP, failed: 0 });
+    expect(mailMock).toHaveBeenCalledTimes(KAVALKADE_MAIL_CAP);
   });
 
   it('a mail that fails is logged and the run still answers', async () => {

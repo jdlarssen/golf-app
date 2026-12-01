@@ -26,7 +26,10 @@ import { usersWithPushDevice } from './push/pushDevices';
 // rows that landed, not the absence of an error).
 //
 // Mail follows the league rule (#2974): only to a player who is away and has
-// no device to push to. Best-effort, like every mail here.
+// no device to push to. Best-effort, like every mail here. At most
+// `KAVALKADE_MAIL_CAP` mails per run: Resend's free plan sends 100 a day (#54),
+// and the login codes go the same way, so the morning burst must leave room
+// for them. A player over the cap keeps the inbox row and the link on Hjem.
 
 type AdminClient = ReturnType<typeof getAdminClient>;
 
@@ -42,6 +45,13 @@ export type KavalkadeOpenResult = {
   /** Players whose varsel did not land; the next run tries them again. */
   failed: number;
 };
+
+/**
+ * Mails per run, well under Resend's 100 a day (#54) so the login codes still
+ * go on 24 December. A later run mails only the players whose varsel lands in
+ * it (a retry after a row that did not land), so the day stays near the cap.
+ */
+export const KAVALKADE_MAIL_CAP = 50;
 
 /** Players told in one go. Each `notify` is three reads and a push. */
 const SEND_BATCH = 20;
@@ -151,7 +161,11 @@ async function mailAwayPlayers(admin: AdminClient, away: readonly string[], year
     } catch (err) {
       console.error(`[${LOG_PREFIX}] device read failed, mailing everyone away`, err);
     }
-    const targets = away.filter((id) => !withDevice.has(id));
+    const unpushed = away.filter((id) => !withDevice.has(id));
+    const targets = unpushed.slice(0, KAVALKADE_MAIL_CAP);
+    if (unpushed.length > targets.length) {
+      console.info(`[${LOG_PREFIX}] mail cap reached, ${unpushed.length - targets.length} players get the varsel only`);
+    }
     if (targets.length === 0) return 0;
 
     const users = new Map<string, MailUser>();
