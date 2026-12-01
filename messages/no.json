@@ -323,6 +323,10 @@
         "detailNoCourse": "Hull {holes}",
         "and": "og"
       },
+      "kavalkadeOpen": {
+        "title": "Kavalkaden er klar",
+        "detail": "Golfåret {year} ditt er samlet i kort. Bla gjennom dem og del dem du liker."
+      },
       "ideaBuilt": {
         "title": "Vi bygde det du foreslo",
         "detail": "Takk for idéen – den er nå en del av Tørny."
@@ -7541,6 +7545,17 @@
       "openAdmin": "Se idéen i admin",
       "openAdminText": "Se idéen i admin: {url}",
       "footer": "Du får denne meldingen fordi du er admin. Logg inn på <link>tornygolf.no</link> for full oversikt."
+    },
+    "kavalkadeOpen": {
+      "subject": "Golfåret {year} ditt er klart",
+      "heading": "Kavalkaden er klar",
+      "salutationNamed": "Hei {name}!",
+      "salutationGeneric": "Hei!",
+      "body": "Kavalkaden er åpen. Der står golfåret {year} ditt som en kortstokk. Bla gjennom kortene og del dem du liker.",
+      "openButton": "Åpne Kavalkaden",
+      "openButtonText": "Åpne Kavalkaden: {url}",
+      "footer": "Du får denne e-posten fordi du spilte en runde i Tørny i {year} og ikke har slått på varsler. Slå dem på i <link>profilen din</link>, så får du beskjeden som varsel i stedet.",
+      "footerText": "Du får denne e-posten fordi du spilte en runde i Tørny i {year} og ikke har slått på varsler. Slå dem på i profilen din ({url}), så får du beskjeden som varsel i stedet."
     },
     "ideaBuilt": {
       "subject": "Vi bygde det du foreslo",

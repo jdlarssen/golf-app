@@ -29,6 +29,7 @@ import { KavalkadeDeck } from '../components/kavalkade/KavalkadeDeck';
 import { KavalkadeSkeleton, PAGE_GUTTER } from '../components/kavalkade/KavalkadeSkeleton';
 import { fetchKavalkade, type KavalkadeView } from '../data/kavalkade';
 import { formatDayMonthLong } from '../lib/homeDates';
+import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import {
   KAVALKADE_APP_TEXT,
   KAVALKADE_SHARE_TEXT,
@@ -160,6 +161,8 @@ export function Kavalkade(_props: ScreenProps<'Kavalkade'>) {
   const { colors, ui } = useTheme();
   const insets = useSafeAreaInsets();
   const { load, retry } = useKavalkade();
+  // #3043: «Kavalkaden er klar» is read when the Kavalkade shows, as on the web.
+  useMarkVisitRead('kavalkade');
 
   return (
     <ScrollView

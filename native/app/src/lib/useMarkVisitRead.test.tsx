@@ -81,6 +81,8 @@ const CALLERS: Record<string, { surface: VisitSurface; entity: string | null }> 
   'League.tsx': { surface: 'league', entity: 'leagueId' },
   // #2661: markørens kort, webbens /liga/[id]/godkjenn/…: markørens varsel.
   'MarkerApprove.tsx': { surface: 'leagueMarker', entity: 'gameId' },
+  // #3043: Kavalkaden, webbens /kavalkade/[year]: «Kavalkaden er klar».
+  'Kavalkade.tsx': { surface: 'kavalkade', entity: null },
 };
 
 // #2752: cup-rommet er webbens /cup/[id] og /cup/[id]/resultater på én skjerm, og

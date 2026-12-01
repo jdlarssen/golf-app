@@ -223,6 +223,11 @@ describe('notificationDestination', () => {
     ).toBe('/profile/historikk');
   });
 
+  // #3043: «Kavalkaden er klar» opens the year's Kavalkade, on the web and in the app.
+  it('maps kavalkade_open to the Kavalkade for its year', () => {
+    expect(notificationDestination(n('kavalkade_open', { year: 2026 }))).toBe('/kavalkade/2026');
+  });
+
   // #2800: the recipient was not in the game, so never /games/{id} (RLS, #1542).
   it('maps friend_achievement to Venner, or to the league for a league round', () => {
     const payload = {

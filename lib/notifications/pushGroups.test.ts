@@ -33,6 +33,8 @@ const EXPECTED: Record<NotificationKind, PushGroupId> = {
   league_round_open: 'rounds',
   league_round_closing: 'rounds',
   organizer_evening_status: 'rounds',
+  // #3043: one per player per year, like idea_built.
+  kavalkade_open: 'rounds',
   peer_approval_request: 'scorecards',
   scorecard_submitted: 'scorecards',
   scorecard_approved: 'scorecards',

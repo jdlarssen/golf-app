@@ -375,6 +375,31 @@ describe('buildNotificationText — a moved round (#2480)', () => {
   });
 });
 
+// #3043: «Kavalkaden er klar», through the real catalog. The year goes in as
+// text: a number would be grouped («2 026»).
+describe('buildNotificationText — kavalkade_open (#3043)', () => {
+  const real = (locale: 'no' | 'en') =>
+    createTranslator({
+      locale,
+      messages: locale === 'no' ? noMessages : enMessages,
+      namespace: 'inbox',
+      timeZone: 'Europe/Oslo',
+    }) as unknown as NotificationTranslator;
+
+  it('names the year without a space, in both languages, and fits the push caps', () => {
+    const no = buildNotificationText('kavalkade_open', { year: 2026 } as NotificationPayload, real('no'));
+    expect(no).toEqual({
+      title: 'Kavalkaden er klar',
+      detail: 'Golfåret 2026 ditt er samlet i kort. Bla gjennom dem og del dem du liker.',
+    });
+    const en = buildNotificationText('kavalkade_open', { year: 2026 } as NotificationPayload, real('en'));
+    expect(en.detail).toContain('2026');
+    for (const text of [no, en]) {
+      expect([text.title.length <= TITLE_MAX, text.detail.length <= BODY_MAX]).toEqual([true, true]);
+    }
+  });
+});
+
 // #2451: the player's own start time, in the invitation, a moved round and
 // the new tee_time_changed, through the real catalog in Oslo time.
 describe('buildNotificationText — own start time per flight (#2451)', () => {

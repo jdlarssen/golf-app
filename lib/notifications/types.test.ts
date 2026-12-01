@@ -250,6 +250,18 @@ describe('parseNotificationPayload', () => {
     });
   });
 
+  describe('kavalkade_open (#3043)', () => {
+    it('aksepterer året, og bare det', () => {
+      expect(parseNotificationPayload('kavalkade_open', { year: 2026 }).payload).toEqual({ year: 2026 });
+    });
+
+    it('avviser et år som mangler, er tekst eller ikke er et helt tall', () => {
+      expect(() => parseNotificationPayload('kavalkade_open', {})).toThrow();
+      expect(() => parseNotificationPayload('kavalkade_open', { year: '2026' })).toThrow();
+      expect(() => parseNotificationPayload('kavalkade_open', { year: 2026.5 })).toThrow();
+    });
+  });
+
   describe('player_added (#463)', () => {
     const validUuid = '11111111-1111-1111-1111-111111111111';
 

@@ -162,6 +162,7 @@ const NO_SETTLE_ON_VISIT: ReadonlySet<VisitSurface> = new Set([
   'cupResults',
   'cupParticipants',
   'history',
+  'kavalkade',
 ]);
 
 /**

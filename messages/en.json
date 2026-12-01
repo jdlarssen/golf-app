@@ -323,6 +323,10 @@
         "detailNoCourse": "{count, plural, one {Hole} other {Holes}} {holes}",
         "and": "and"
       },
+      "kavalkadeOpen": {
+        "title": "Your cavalcade is ready",
+        "detail": "Your {year} golf year is gathered in cards. Flip through them and share the ones you like."
+      },
       "ideaBuilt": {
         "title": "We built what you suggested",
         "detail": "Thanks for the idea – it's now part of Tørny."
@@ -7541,6 +7545,17 @@
       "openAdmin": "View idea in admin",
       "openAdminText": "View idea in admin: {url}",
       "footer": "You receive this because you are an admin. Log in at <link>tornygolf.no</link> for a full overview."
+    },
+    "kavalkadeOpen": {
+      "subject": "Your {year} golf year is ready",
+      "heading": "Your cavalcade is ready",
+      "salutationNamed": "Hi {name}!",
+      "salutationGeneric": "Hi!",
+      "body": "The cavalcade is open. Your {year} golf year is there as a deck of cards. Flip through the cards and share the ones you like.",
+      "openButton": "Open the cavalcade",
+      "openButtonText": "Open the cavalcade: {url}",
+      "footer": "You get this email because you played a round in Tørny in {year} and have not turned on notifications. Turn them on in <link>your profile</link> to get the message as a notification instead.",
+      "footerText": "You get this email because you played a round in Tørny in {year} and have not turned on notifications. Turn them on in your profile ({url}) to get the message as a notification instead."
     },
     "ideaBuilt": {
       "subject": "We built what you suggested",

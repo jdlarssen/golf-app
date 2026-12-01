@@ -57,7 +57,8 @@ export type NotificationKind =
   | 'game_cancelled'
   | 'friend_achievement'
   | 'organizer_evening_status'
-  | 'tee_time_changed';
+  | 'tee_time_changed'
+  | 'kavalkade_open';
 
 // `z.guid()` aksepterer enhver UUID-shaped string (8-4-4-4-12 hex), inkludert
 // nil-UUID og ikke-versjonerte kanoniske test-sentinels som "11111111-...".
@@ -484,6 +485,16 @@ const teeTimeChangedSchema = z.object({
   tee_off_at: z.string().refine((v) => !Number.isNaN(Date.parse(v))),
 });
 
+// kavalkade_open (#3043): Kavalkaden has opened, and the player has one to open.
+// To each player with a finished round in `year` (`listKavalkadePlayerIds`),
+// not guests, not deleted accounts, once per player and year (the unique
+// index from 0260; sent by the sweep `kavalkade-open`). Only the year: the
+// card and the mail build the text, so the payload holds no words in the
+// sender's language (#583). Deeplinks to /kavalkade/[year].
+const kavalkadeOpenSchema = z.object({
+  year: z.number().int(),
+});
+
 // auto_start_blocked: cron-sweepen fikk ikke startet spillet på tee-tid
 // (#502). Fyres maks én gang per spill til oppretteren, med årsaken fra
 // startScheduledGame (incomplete_sides, pending_players, …). `reason` er
@@ -646,6 +657,7 @@ const schemas = {
   friend_achievement: friendAchievementSchema,
   organizer_evening_status: organizerEveningStatusSchema,
   tee_time_changed: teeTimeChangedSchema,
+  kavalkade_open: kavalkadeOpenSchema,
 } as const;
 
 /**

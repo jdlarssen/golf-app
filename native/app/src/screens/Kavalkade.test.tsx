@@ -8,6 +8,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { fetchKavalkade } from '../data/kavalkade';
 import type { ScreenProps } from '../navigation';
 import { makeKavalkadeFacts } from '../test/kavalkadeFixtures';
+import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { Kavalkade } from './Kavalkade';
 import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
 
@@ -17,6 +18,7 @@ jest.mock('../data/kavalkade', () => ({
 }));
 jest.mock('../lib/shareImage', () => ({ canShareImage: () => true, shareViewImage: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
+jest.mock('../lib/useMarkVisitRead');
 
 const fetchKavalkadeMock = fetchKavalkade as jest.Mock;
 
@@ -36,6 +38,13 @@ describe('Kavalkade', () => {
   expect(screen.getByTestId('kavalkade-skeleton', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByText(/setter sammen/)).toBeNull();
     expect(fetchKavalkadeMock).toHaveBeenCalledWith(2026);
+  });
+
+  // #3043: «Kavalkaden er klar» is read when the Kavalkade is open, as on the web.
+  it('marks the varsel about it read when it shows', async () => {
+    fetchKavalkadeMock.mockReturnValue(new Promise(() => undefined));
+    await renderScreen();
+    expect(useMarkVisitRead).toHaveBeenCalledWith('kavalkade');
   });
 
   it('says it comes on 24 December before the release', async () => {

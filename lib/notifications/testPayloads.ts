@@ -115,6 +115,7 @@ export const testPayloads: { [K in NotificationKind]: NotificationPayload<K> } =
     moments: [{ kind: 'eagle', count: 1 }],
   },
   idea_built: { submission_id: OTHER_ID },
+  kavalkade_open: { year: 2026 },
   payment_reminder: {
     game_id: TEST_GAME_ID,
     game_name: 'X',

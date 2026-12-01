@@ -165,6 +165,8 @@ export function inboxActionKey(row: Pick<InboxRow, 'kind' | 'payload'>): ActionK
     case 'friend_achievement':
     // #2483: a status; the page it opens is where the reminders are.
     case 'organizer_evening_status':
+    // #3043: news, nothing to answer.
+    case 'kavalkade_open':
       return null;
     default: {
       const unhandled: never = row.kind;
@@ -741,6 +743,8 @@ const DETAIL_KINDS: ReadonlySet<NotificationKind> = new Set([
   'friend_achievement',
   // #2483: the title names the game; the detail says who has confirmed.
   'organizer_evening_status',
+  // #3043: «Kavalkaden er klar» does not say what is in it; the detail does.
+  'kavalkade_open',
 ]);
 
 /**

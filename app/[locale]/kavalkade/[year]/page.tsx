@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
+import { after } from 'next/server';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from '@/i18n/navigation';
 import { AppShell } from '@/components/ui/AppShell';
@@ -11,6 +12,7 @@ import { KavalkadeDeck } from '@/components/kavalkade/KavalkadeDeck';
 import { kavalkadeShareActions } from '@/components/kavalkade/kavalkadeShareActions';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { getOrCreateKavalkade } from '@/lib/kavalkade/getOrCreateKavalkade';
+import { markReadOnVisit } from '@/lib/notifications/markRead';
 import {
   buildKavalkadeDeck,
   isKavalkadeEmpty,
@@ -53,6 +55,8 @@ export default async function KavalkadePage({ params }: { params: Params }) {
   if (!userId) redirect({ href: '/login', locale });
 
   const view = await getOrCreateKavalkade(userId);
+  // #3043: «Kavalkaden er klar» is read when the Kavalkade is open.
+  after(() => markReadOnVisit({ userId, surface: 'kavalkade' }));
 
   if (view.status === 'closed') {
     return (

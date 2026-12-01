@@ -42,6 +42,7 @@ const SURFACE_ROUTE: Record<VisitSurface, RegExp> = {
   league: /^\/liga\/[^/]+$/,
   leagueRoundStart: /^\/liga\/[^/]+\/runde\/[^/]+\/spill$/,
   leagueMarker: /^\/liga\/[^/]+\/godkjenn\/[^/]+\/[^/]+$/,
+  kavalkade: /^\/kavalkade\/[^/]+$/,
 };
 
 const surfaces = Object.keys(READ_ON_VISIT) as VisitSurface[];
@@ -143,6 +144,7 @@ const CALLERS: Record<
   league: { file: 'app/[locale]/liga/[id]/page.tsx', entity: 'leagueId' },
   leagueRoundStart: { file: 'app/[locale]/liga/[id]/runde/[roundId]/spill/page.tsx', entity: 'leagueId' },
   leagueMarker: { file: 'app/[locale]/liga/[id]/godkjenn/[gameId]/[userId]/page.tsx', entity: 'gameId' },
+  kavalkade: { file: 'app/[locale]/kavalkade/[year]/page.tsx', entity: null },
 };
 
 function sourceFiles(dir: string): string[] {
