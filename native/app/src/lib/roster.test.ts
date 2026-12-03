@@ -382,16 +382,28 @@ describe('rosterMarks', () => {
     expect(rosterMarks(players[1], 'round_robin', players)).toEqual([]);
   });
 
+  // K8-9: at the largest text size «Flight 1 · Lag 1» wrapped and left «1»
+  // alone on the next line. The word and its number must not separate.
+  it('holder ordet og tallet sammen med hardt mellomrom (K8-9)', () => {
+    const me = player({ userId: 'a', teamNumber: 1, flightNumber: 2 });
+    const marks = [
+      ...rosterMarks(me, 'best_ball', [me]),
+      ...rosterMarks(me, 'singles_matchplay', [me]),
+    ];
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks) expect(mark).not.toMatch(/[A-Za-z] \d/);
+  });
+
   it('lar lag-formatene stå som før', () => {
     const me = player({ userId: 'a', teamNumber: 1, flightNumber: 2 });
-    expect(rosterMarks(me, 'best_ball', [me])).toEqual(['Flight 2', 'Lag 1']);
+    expect(rosterMarks(me, 'best_ball', [me])).toEqual(['Flight\u00A02', 'Lag\u00A01']);
   });
 
   // #1880: i matchplay er `team_number` en side i duellen, ikke et lag, og
   // flighten er alltid 1 — en merkelapp som aldri endrer seg er bare støy.
   it('kaller matchplay-plassen en side, uten flight — og gjetter ikke på stale sider', () => {
     const me = player({ userId: 'a', teamNumber: 2, flightNumber: 1 });
-    expect(rosterMarks(me, 'singles_matchplay', [me])).toEqual(['Side 2']);
+    expect(rosterMarks(me, 'singles_matchplay', [me])).toEqual(['Side\u00A02']);
 
     const stale = player({ userId: 'b', teamNumber: 3, flightNumber: 1 });
     expect(rosterMarks(stale, 'fourball_matchplay', [stale])).toEqual([]);
@@ -404,13 +416,13 @@ describe('rosterMarks', () => {
       submittedAt: '2026-09-01T09:00:00.000Z',
       approvedAt: '2026-09-01T10:00:00.000Z',
     });
-    expect(rosterMarks(approved, SOLO, [approved])).toEqual(['Flight 1', 'Godkjent']);
+    expect(rosterMarks(approved, SOLO, [approved])).toEqual(['Flight\u00A01', 'Godkjent']);
 
     const submitted = player({
       userId: 'b',
       flightNumber: 1,
       submittedAt: '2026-09-01T09:00:00.000Z',
     });
-    expect(rosterMarks(submitted, SOLO, [submitted])).toEqual(['Flight 1', 'Levert']);
+    expect(rosterMarks(submitted, SOLO, [submitted])).toEqual(['Flight\u00A01', 'Levert']);
   });
 });
