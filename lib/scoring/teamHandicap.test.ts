@@ -3,10 +3,12 @@ import {
   NGF_SCRAMBLE_WEIGHTS,
   ngfWeightedTeamHandicap,
   scrambleTeamHandicap,
+  scrambleHandicapConfig,
   scrambleTeamHandicapFor,
   sideHandicap,
 } from './teamHandicap';
 import { ambroseDefaultPct } from './modes/ambrose';
+import type { GameModeConfig } from './modes/types';
 
 // `team_handicap_pct` is stored as a percentage of the SUM, worked out for
 // `mode_config.team_size` (#2009, #2566): 80 % of the average at 4 players is
@@ -119,6 +121,12 @@ describe('sideHandicap — unrounded when every player has the frozen value (#29
   it('keeps a plus handicap negative', () => {
     expect(sideHandicap('sum', [p(-4, -4.2), p(16, 16.1)])).toBeCloseTo(11.9, 9);
   });
+
+  // #2799: a Texas pair one player short is a team of one. Mutation testing
+  // showed no test of that team with the frozen value.
+  it('takes the unrounded value for a team of one: 9,6 stays 9,6', () => {
+    expect(sideHandicap('sum', [p(10, 9.6)])).toBeCloseTo(9.6, 9);
+  });
 });
 
 describe('scrambleTeamHandicap on the unrounded sum (#2997, F25)', () => {
@@ -159,6 +167,11 @@ describe('ngfWeightedTeamHandicap — NGF vedlegg C, scramble (#3002, F23)', () 
   it('rounds half up once: 10 and 11 give 3,5 + 1,65 = 5,15 → 5, 11 and 11 give 5,5 → 6', () => {
     expect(ngfWeightedTeamHandicap([10, 11])).toBe(5);
     expect(ngfWeightedTeamHandicap([11, 11])).toBe(6);
+  });
+
+  // #2799: just under a half stays down, so the sum starts at 0.
+  it('rounds 4,49 down: 8,5 and 10,1 give 2,975 + 1,515', () => {
+    expect(ngfWeightedTeamHandicap([8.5, 10.1])).toBe(4);
   });
 
   it('has no row for one player or for five: null', () => {
@@ -221,5 +234,30 @@ describe('scrambleTeamHandicapFor — the rule the game was created with (#3002,
     expect(scrambleTeamHandicapFor(rule, [p(10), p(10), p(10), p(10), p(10)])).toBe(
       scrambleTeamHandicap(50, 10, 4, 5),
     );
+  });
+});
+
+// #2799: mutation testing showed no test of this function at all.
+describe('scrambleHandicapConfig — the scramble keys for the views', () => {
+  it.each<{ config: GameModeConfig; expected: object }>([
+    {
+      config: { kind: 'texas_scramble', team_size: 2, teams_count: 2, team_handicap_pct: 25, team_handicap_rule: 'ngf_weighted' },
+      expected: { team_size: 2, team_handicap_pct: 25, team_handicap_rule: 'ngf_weighted' },
+    },
+    {
+      config: { kind: 'ambrose', team_size: 4, teams_count: 2, team_handicap_pct: 12.5, team_handicap_rule: 'sum_pct' },
+      expected: { team_size: 4, team_handicap_pct: 12.5, team_handicap_rule: 'sum_pct' },
+    },
+    {
+      config: { kind: 'florida_scramble', team_size: 3, teams_count: 2, team_handicap_pct: 15, team_handicap_rule: 'sum_pct' },
+      expected: { team_size: 3, team_handicap_pct: 15, team_handicap_rule: 'sum_pct' },
+    },
+  ])('$config.kind keeps its size, percentage and rule', ({ config, expected }) => {
+    expect(scrambleHandicapConfig(config)).toEqual(expected);
+  });
+
+  it('reads another kind as gross: 0 %', () => {
+    const config: GameModeConfig = { kind: 'stableford', team_size: 2, points_table: 'standard' };
+    expect(scrambleHandicapConfig(config)).toEqual({ team_size: 2, team_handicap_pct: 0 });
   });
 });
