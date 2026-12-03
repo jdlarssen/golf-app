@@ -181,6 +181,15 @@ describe('playingHandicap', () => {
     ).toBeNull();
   });
 
+  // #2799: mutation testing showed no test where only the course rating or
+  // only the par is missing, so `||` → `&&` between them survived.
+  it.each([
+    ['course rating', { slope: 130, courseRating: null, par: 70 }],
+    ['par', { slope: 130, courseRating: 70, par: null }],
+  ])('returns null when only the %s is missing', (_field, tee) => {
+    expect(playingHandicap({ hcpIndex: 26.8, ...tee, allowancePct: 100 })).toBeNull();
+  });
+
   it('returns null when hcp index is not a finite number', () => {
     expect(
       playingHandicap({
