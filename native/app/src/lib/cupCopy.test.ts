@@ -87,6 +87,14 @@ describe('linjene', () => {
     expect(matchStatusLabel({ ...base, status: 'played' })).toBe('Spilt');
   });
 
+  // K7-11: a match in a started cup that nobody has begun is «Ikke startet»,
+  // not «Utkast» (a match is never a draft; `cupMatchStatusLabel.ts` says so).
+  it('en kamp som ikke er begynt, står som «Ikke startet»', () => {
+    const base = { withdrawnName: null, walkoverTeam: null };
+    expect(matchStatusLabel({ ...base, status: 'notStarted' })).toBe('Ikke startet');
+    expect(CUP_TEXT.matchDraft).not.toBe('Utkast');
+  });
+
   it('utfallet på et kampkort', () => {
     const won = { points1: 1, points2: 0, tied: false, formatted: '3&2', winnerName: 'Team Nord' };
     expect(matchOutcomeLine(won)).toBe('3&2 til Team Nord');

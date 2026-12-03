@@ -6674,7 +6674,7 @@
       "pointsPendingActive": "Poeng er vektet — vinneren avgjøres når cupen avsluttes",
       "sideAwardPoints": "Sidepoeng: {points}",
       "matchInProgress": "Pågår",
-      "matchDraft": "Utkast",
+      "matchDraft": "Ikke startet",
       "matchPlayed": "Spilt",
       "matchScorecardsSubmitted": "Scorekort levert",
       "resultsDoor": "Se resultatene",

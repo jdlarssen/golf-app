@@ -6674,7 +6674,7 @@
       "pointsPendingActive": "Points are weighted — the winner is decided when the cup finishes",
       "sideAwardPoints": "Side points: {points}",
       "matchInProgress": "In progress",
-      "matchDraft": "Draft",
+      "matchDraft": "Not started",
       "matchPlayed": "Played",
       "matchScorecardsSubmitted": "Scorecards submitted",
       "resultsDoor": "View the results",
