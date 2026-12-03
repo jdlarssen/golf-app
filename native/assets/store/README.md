@@ -32,6 +32,17 @@ Bildene lastes opp i rekkefølgen filnavnene har:
 - **Koden:** `main` på `69a2d2dae`, samme kilde som bygget 1.2.0 (4) i TestFlight. Appen kjørte
   som Debug-bygg med JavaScript fra Metro, i en iPhone 17 Pro Max-simulator (iOS 26.5) og i
   Android-emulatoren `torny_api36` (Pixel 7-profil, API 36) med skjermen satt til 1080 × 1920.
+- **`02-hullet.png` er tatt på nytt 03.12.2026** i alle tre mappene, fra `cb1694a44`
+  (`origin/main` med #3047, der `formatCapturesPutts` svarer `false` for alle formater), så
+  hullskjermen står uten «Registrer putter». De andre sju bildene i hver mappe er fortsatt fra
+  `69a2d2dae` (18.10). Samme metode som under, med to forskjeller: Debug-appen er
+  `~/Library/Developer/TornySim/TrnyDev.app` på en egen iPhone 17 Pro Max-enhet, og fiksturen
+  har én Stableford-runde (Høstpokalen, Byneset North) med oppdiktede spillere. Hull 12 er
+  samme scene som før: Tor og Ida har tastet, arket står åpent for Kai, neste er Siv. Skjermen
+  er den ekte skjermen i `cb1694a44`, så den ser annerledes ut enn bildet fra 18.10: ingen poeng
+  i radene og på knappene, ingen pil etter «Neste: Siv», og pillen «Alt er lagret» øverst. På
+  Android-skjermen (9:16) dekker arket flight-radene, så bare «Flighten på hull 12 · 2 av 4
+  tastet» står over arket.
 - **Dataene:** en midlertidig probe byttet bare `native/app/src/supabase.ts` mot en lokal fikstur.
   Alt annet i appen var ekte: hjem-lista, spillhentingen, den lokale basen, poengutregningen og
   tavlene. Spillerne er 18 oppdiktede personer med korte fornavn og genererte id-er, så navn i
