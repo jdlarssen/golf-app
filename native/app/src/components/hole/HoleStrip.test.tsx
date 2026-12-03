@@ -1,8 +1,8 @@
 // #2385: den ene render-testen (Type C) for hullstripa. Den låser det som
 // bare kan sees her: ni hull i halvdelen du står i, brikken som bytter til de
 // andre ni, skjermleserens tekst per hull, og at et trykk gir hullet videre.
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet } from 'react-native';
 import source from '../../../../../messages/no.json';
 import { CHIP_SLOP, HoleStrip, STRIP_EDGE, STRIP_GAP, STRIP_LABELS } from './HoleStrip';
 
@@ -60,9 +60,12 @@ describe('HoleStrip', () => {
     const chipText = () => screen.getByTestId('hole-strip-other-half-text').props.children;
     // Før noe er målt: to linjer, som før.
     expect(chipText()).toBe('10–\n18');
+    // De usynlige måletekstene ligger over hull 1 og må ikke ta trykket.
+    const probe = screen.getByTestId('hole-strip-measure-10-1', { includeHiddenElements: true });
+    expect(probe.parent?.props.pointerEvents).toBe('none');
 
-    await layout('hole-strip-measure-1', 28.2);
-    await layout('hole-strip-measure-2', 16.9);
+    await layout('hole-strip-measure-10-1', 28.2);
+    await layout('hole-strip-measure-10-2', 16.9);
     await layout('hole-strip', 440);
     expect(chipText()).toBe('10–18');
 
@@ -71,11 +74,73 @@ describe('HoleStrip', () => {
 
     await layout('hole-strip', 375);
     expect(chipText()).toBe('10–\n18');
-    const gap = StyleSheet.flatten(screen.getByTestId('hole-strip').props.style).gap as number;
+    const gap = StyleSheet.flatten(screen.getByTestId('hole-strip-row-1').props.style).gap as number;
     expect(gap).toBe(2);
     const slop = (n: number) => screen.getByTestId(`hole-strip-${n}`).props.hitSlop;
     expect(slop(3).right + slop(4).left).toBe(gap);
     expect(slop(9).right + screen.getByTestId('hole-strip-other-half').props.hitSlop.left).toBe(gap + 2);
+  });
+
+  // #3042 funn 2: halvdelene er to sider i en rullerad. Rulling er det samme
+  // som et drag (simulatoren ruller raden uten finger). Regelen for hvilken side
+  // som vises er Type A (`holeStripLayout.test.ts`).
+  describe('dra sidelengs (#3042 funn 2)', () => {
+    const scrollTo = jest.fn();
+    beforeEach(() => {
+      scrollTo.mockClear();
+      jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(scrollTo);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    const open = async (holeNumber: number, reduceMotion = false) => {
+      jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduceMotion);
+      await render(<HoleStrip holeNumber={holeNumber} holes={ALL_HOLES} filled={[]} onGo={jest.fn()} />);
+      await fireEvent(screen.getByTestId('hole-strip'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 393, height: 50 } },
+      });
+    };
+    const scroll = (x: number) =>
+      fireEvent.scroll(screen.getByTestId('hole-strip-pager'), {
+        nativeEvent: { contentOffset: { x, y: 0 }, contentSize: { width: 786, height: 50 }, layoutMeasurement: { width: 393, height: 50 } },
+      });
+
+    it('åpner på halvdelen du står i, og viser den andre når raden rulles', async () => {
+      await open(14);
+      const pager = screen.getByTestId('hole-strip-pager');
+      expect(pager.props.pagingEnabled).toBe(true);
+      expect(pager.props.scrollEnabled).toBe(true);
+      expect(pager.props.contentOffset).toEqual({ x: 393, y: 0 });
+      expect(screen.getByTestId('hole-strip-14')).toBeTruthy();
+      expect(screen.queryByTestId('hole-strip-3')).toBeNull();
+
+      await scroll(0);
+      expect(screen.getByTestId('hole-strip-3')).toBeTruthy();
+      expect(screen.queryByTestId('hole-strip-14')).toBeNull();
+      expect(screen.getByLabelText('Vis hull 10–18')).toBeTruthy();
+    });
+
+    it('lar brikka gli til den andre siden', async () => {
+      await open(3);
+      await fireEvent.press(screen.getByLabelText('Vis hull 10–18'));
+      expect(scrollTo).toHaveBeenLastCalledWith({ x: 393, y: 0, animated: true });
+      expect(screen.getByTestId('hole-strip-12')).toBeTruthy();
+    });
+
+    it('glir ikke med redusert bevegelse: raden rulles ikke med fingeren, og brikka bytter med en gang', async () => {
+      await open(3, true);
+      await waitFor(() => expect(screen.getByTestId('hole-strip-pager').props.scrollEnabled).toBe(false));
+      await fireEvent.press(screen.getByLabelText('Vis hull 10–18'));
+      expect(scrollTo).toHaveBeenLastCalledWith({ x: 393, y: 0, animated: false });
+    });
+
+    it('har ingen rullerad i et spill på 9 hull', async () => {
+      await render(<HoleStrip holeNumber={3} holes={ALL_HOLES.slice(0, 9)} filled={[]} onGo={jest.fn()} />);
+      await fireEvent(screen.getByTestId('hole-strip'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 393, height: 50 } },
+      });
+      expect(screen.queryByTestId('hole-strip-pager')).toBeNull();
+      expect(screen.queryByTestId('hole-strip-other-half')).toBeNull();
+    });
   });
 
   // #2928: trykkflatene møtes. Hvert hull får halve mellomrommet på hver side,
