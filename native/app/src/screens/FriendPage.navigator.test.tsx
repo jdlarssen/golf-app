@@ -53,7 +53,7 @@ async function openStranger() {
     </SessionProvider>,
   );
   await act(async () => {
-    ref.navigate('FriendPage', { userId: 'kari', name: 'Kari Nordmann', hcp: null, relation: 'none' });
+    ref.navigate('FriendPage', { userId: 'kari', name: 'Kari Nordmann', hcp: null, from: 'league', relation: 'none' });
   });
 }
 
