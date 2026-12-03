@@ -39,8 +39,6 @@ Disse er gjensidig utelukkende. **Hvis en test prøver å svare på to spørsmå
 
 #### Mutasjonstesting i evaluatorrunden (#2799)
 
-**Ikke i bruk ennå: venter på eierens ja (spurt 03.12.2026). Kjør ikke oppskriften før denne linja er fjernet.**
-
 Endrer en PR en fil i `lib/scoring/`, kan evaluatoren kjøre [mutator](https://github.com/unclebob/mutator) på den fila. Disse sperrene gjelder hver gang:
 
 - **Låste versjoner:** klon mutator på `a5a0cb803` og [crapper](https://github.com/unclebob/crapper) på `6fd92c4c9` som søsken utenfor repoet. En nyere versjon krever at noen leser diffen først.
