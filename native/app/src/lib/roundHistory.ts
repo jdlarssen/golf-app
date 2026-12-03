@@ -50,11 +50,14 @@ import { computeStreak, type StreakSummary } from '../../../../lib/stats/streak'
 import type { CourseHoleRow } from '../../../../lib/supabase/queryFragments';
 import { HISTORY_TEXT } from './historyCopy';
 import { localDateParts } from './homeDates';
+import { roundStartIso } from './roundStart';
 
 /** Ett ferdig spill spilleren var med i, slik datalaget har lest det. */
 export interface HistoryGameInput {
   gameId: string;
   name: string;
+  /** `games.started_at` (K7-5): when the organiser started the round, else null. */
+  startedAt?: string | null;
   scheduledTeeOffAt: string | null;
   endedAt: string | null;
   gameMode: GameMode;
@@ -127,10 +130,10 @@ export interface HistoryRound {
   leagueFlight?: boolean;
 }
 
-type DatedGame = Pick<HistoryGameInput, 'scheduledTeeOffAt' | 'endedAt'>;
+type DatedGame = Pick<HistoryGameInput, 'startedAt' | 'scheduledTeeOffAt' | 'endedAt'>;
 
 function roundDate(game: DatedGame): Date | null {
-  const iso = game.scheduledTeeOffAt ?? game.endedAt;
+  const iso = roundStartIso(game);
   if (iso == null) return null;
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? null : date;
@@ -179,7 +182,7 @@ export function buildHistoryRounds(
         courseId: game.courseId,
         gameMode: game.gameMode,
         holeSegment: game.holeSegment,
-        date: date ? (game.scheduledTeeOffAt ?? game.endedAt) : null,
+        date: date ? roundStartIso(game) : null,
         year: date?.getFullYear() ?? null,
         teamBall: isTeamBallRound(game.gameMode),
         holeCount: own.length,

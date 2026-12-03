@@ -106,6 +106,12 @@ export interface BundleGame {
   teeBoxId: string | null;
   requirePeerApproval: boolean;
   scheduledTeeOffAt: string | null;
+  /**
+   * Når arrangøren startet runden (`games.started_at`, K7-5), til billetten og
+   * dagboka. Valgfri: en bundel i cachen fra før feltet fantes leses fortsatt;
+   * da står planlagt tid, som før.
+   */
+  startedAt?: string | null;
   holeSegment: string;
   /**
    * Første tee eller shotgun (`games.start_type`). Mangler i en bundel som ble
@@ -396,8 +402,16 @@ function toTeeRatings(tee: TeeBoxRow | null): BundleTeeRatings | null {
   };
 }
 
+/**
+ * K7-5: appen leser også `started_at`. Den delte `GAME_SELECT` og `GameRow`
+ * (`lib/games/gameBundleRows.ts`) deles med cup-tavla, som ikke trenger den;
+ * kolonnen legges til her, valgfri på raden.
+ */
+type AppGameRow = GameRow & { started_at?: string | null };
+const APP_GAME_SELECT = `${GAME_SELECT}, started_at`;
+
 export function toBundle(
-  game: GameRow,
+  game: AppGameRow,
   players: PlayerRow[],
   related: Pick<GameBundle, 'segmentSibling' | 'sourceGameName' | 'myPaidAt' | 'cupSideAwards'>,
 ): GameBundle {
@@ -413,6 +427,7 @@ export function toBundle(
       teeBoxId: game.tee_box_id,
       requirePeerApproval: game.require_peer_approval,
       scheduledTeeOffAt: game.scheduled_tee_off_at,
+      startedAt: game.started_at,
       holeSegment: game.hole_segment,
       startType: parseStartType(game.start_type),
       sourceGameId: game.source_game_id,
@@ -496,7 +511,7 @@ export async function fetchGameBundle(
   gameId: string,
   { signal }: { signal?: AbortSignal } = {},
 ): Promise<GameBundle> {
-  let gameQuery = supabase.from('games').select(GAME_SELECT).eq('id', gameId);
+  let gameQuery = supabase.from('games').select(APP_GAME_SELECT).eq('id', gameId);
   let playersQuery = supabase.from('game_players').select(PLAYER_SELECT).eq('game_id', gameId);
   // #1954 Del B: tidstaket i `useGameBundle` avbryter selve forespørslene.
   if (signal) {
@@ -504,7 +519,7 @@ export async function fetchGameBundle(
     playersQuery = playersQuery.abortSignal(signal);
   }
   const [gameRes, playersRes] = await Promise.all([
-    gameQuery.maybeSingle<GameRow>(),
+    gameQuery.maybeSingle<AppGameRow>(),
     playersQuery.returns<PlayerRow[]>(),
   ]);
 
