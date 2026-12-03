@@ -258,7 +258,9 @@ describe('AccountSettings', () => {
       expect(ids.indexOf('account-share-rare-shots')).toBeGreaterThan(ids.indexOf('account-you-decide'));
       const row = screen.getByTestId('account-share-rare-shots');
       expect(row).toHaveTextContent(/Del sjeldne slag med alle/);
-      expect(row).toHaveTextContent(/Av: bare venner og ligaen får vite/);
+      // #3042 K7-8: underteksten følger bryteren.
+      expect(row).toHaveTextContent(/På: alle ser de sjeldne slagene dine på Topplista/);
+      expect(row).not.toHaveTextContent(/Av: bare venner og ligaen får vite/);
       expect(screen.getByLabelText('Del sjeldne slag med alle')).toBeTruthy();
     });
 
@@ -267,7 +269,7 @@ describe('AccountSettings', () => {
       await renderScreen();
       const toggle = await screen.findByTestId('account-share-rare-shots-switch');
       expect(toggle).not.toBeChecked();
-      // Underteksten er lik på og av.
+      // #3042 K7-8: underteksten følger bryteren.
       expect(screen.getByTestId('account-share-rare-shots')).toHaveTextContent(/Av: bare venner og ligaen får vite/);
 
       await act(async () => {
@@ -275,6 +277,9 @@ describe('AccountSettings', () => {
       });
       expect(saveRareShotSharing).toHaveBeenLastCalledWith('user-me', true);
       expect(screen.getByTestId('account-share-rare-shots-switch')).toBeChecked();
+      expect(screen.getByTestId('account-share-rare-shots')).toHaveTextContent(
+        /På: alle ser de sjeldne slagene dine på Topplista/,
+      );
       expect(screen.queryByTestId('account-share-rare-shots-error')).toBeNull();
     });
 
@@ -300,6 +305,8 @@ describe('AccountSettings', () => {
 
       expect(screen.getByTestId('account-share-rare-shots')).toHaveTextContent(/Del sjeldne slag med alle/);
       expect(screen.queryByTestId('account-share-rare-shots-switch')).toBeNull();
+      // Uten et lest valg gjetter heller ikke underteksten.
+      expect(screen.getByTestId('account-share-rare-shots')).not.toHaveTextContent(/^.*(Av|På):/);
     });
   });
 

@@ -243,10 +243,12 @@ export const PROFILE_TEXT = {
 
   // --- App-egent: «Del sjeldne slag med alle» (#2894) ----------------------
   // Raden under «AI-tekster om meg», med tegningens ord (gruppe 10, rad 99).
-  // Underteksten er lik når bryteren står på og av. Nettet har ingen bryter:
-  // Topplista finnes bare i appen. Feillinja er AI-bryterens.
+  // Nettet har ingen bryter: Topplista finnes bare i appen. Feillinja er
+  // AI-bryterens. #3042 K7-8: underteksten følger bryteren. Tegningen har bare
+  // av-teksten; på-teksten er vår.
   shareRareShotsTitle: 'Del sjeldne slag med alle',
   shareRareShotsSublabel: 'Av: bare venner og ligaen får vite',
+  shareRareShotsSublabelOn: 'På: alle ser de sjeldne slagene dine på Topplista',
   shareRareShotsFailed: 'Fikk ikke lagret. Prøv igjen.',
 
   // --- App-egent: nedlastingen av dataene (#2332 PR C) ---------------------
