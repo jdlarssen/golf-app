@@ -48,6 +48,36 @@ describe('HoleStrip', () => {
     expect(screen.queryByTestId('hole-strip-other-half')).toBeNull();
   });
 
+  // #3042 K7-1: regelen selv er Type A (`holeStripLayout.test.ts`). Her låses
+  // bare at stripa måler bredden og teksten og bruker svaret: én linje på 440 pt,
+  // to på 393 pt, og på 375 pt et smalere mellomrom som trykkflatene følger.
+  it('setter brikka på én linje der den får plass, og lar trykkflatene følge mellomrommet', async () => {
+    await render(<HoleStrip holeNumber={7} holes={ALL_HOLES} filled={[]} onGo={jest.fn()} />);
+    const layout = (id: string, width: number) =>
+      fireEvent(screen.getByTestId(id, { includeHiddenElements: true }), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width, height: 20 } },
+      });
+    const chipText = () => screen.getByTestId('hole-strip-other-half-text').props.children;
+    // Før noe er målt: to linjer, som før.
+    expect(chipText()).toBe('10–\n18');
+
+    await layout('hole-strip-measure-1', 28.2);
+    await layout('hole-strip-measure-2', 16.9);
+    await layout('hole-strip', 440);
+    expect(chipText()).toBe('10–18');
+
+    await layout('hole-strip', 393);
+    expect(chipText()).toBe('10–\n18');
+
+    await layout('hole-strip', 375);
+    expect(chipText()).toBe('10–\n18');
+    const gap = StyleSheet.flatten(screen.getByTestId('hole-strip').props.style).gap as number;
+    expect(gap).toBe(2);
+    const slop = (n: number) => screen.getByTestId(`hole-strip-${n}`).props.hitSlop;
+    expect(slop(3).right + slop(4).left).toBe(gap);
+    expect(slop(9).right + screen.getByTestId('hole-strip-other-half').props.hitSlop.left).toBe(gap + 2);
+  });
+
   // #2928: trykkflatene møtes. Hvert hull får halve mellomrommet på hver side,
   // det første går ut til kanten, og det siste før brikka overlater luften til
   // brikkas egen utvidelse. Ingenting som tegnes endres (stilen er den samme).
