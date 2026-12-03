@@ -9,13 +9,19 @@ import {
 } from './teamHandicap';
 import { ambroseDefaultPct } from './modes/ambrose';
 import type { GameModeConfig } from './modes/types';
+import { averagePctToSumPct } from '@/lib/games/teamHandicapUnit';
 
 // `team_handicap_pct` is stored as a percentage of the SUM, worked out for
 // `mode_config.team_size` (#2009, #2566): 80 % of the average at 4 players is
 // 20 % of the sum. A team of 3 (#2569) keeps the organiser's «percent of the
 // average», so its sum percentage is scaled by configured / actual size.
 
-describe('scrambleTeamHandicap — full team (regression: unchanged expression)', () => {
+// The exact answer in integers, as in courseHandicap.test.ts: round half up of
+// n / d (d > 0) is floor((2n + d) / (2d)). The rounding goes toward +∞, so
+// −2,5 gives −2 (F10).
+const roundHalfUpExact = (n: number, d: number): number => Math.floor((2 * n + d) / (2 * d));
+
+describe('scrambleTeamHandicap — full team', () => {
   it.each([
     // combined, sumPct, size → round(combined × sumPct / 100)
     { combined: 100, sumPct: 20, size: 4, expected: 20 },
@@ -28,12 +34,18 @@ describe('scrambleTeamHandicap — full team (regression: unchanged expression)'
     expect(scrambleTeamHandicap(c.combined, c.sumPct, c.size, c.size)).toBe(c.expected);
   });
 
-  it('is bit-identical to the old inline expression for any full team', () => {
+  // #3061: compares with the exact answer, not with `Math.round`, which lost
+  // a half in floating point (F35).
+  it('gives combined × pct / 100 rounded half up for any full team', () => {
+    // [pct, the same pct as tenths]
+    const pcts: [number, number][] = [
+      [0, 0], [10, 100], [12.5, 125], [15, 150], [20, 200], [25, 250], [33.3, 333], [100, 1000],
+    ];
     for (let combined = 0; combined <= 160; combined += 7) {
-      for (const pct of [0, 10, 12.5, 15, 20, 25, 33.3, 100]) {
+      for (const [pct, pctTenths] of pcts) {
         for (const size of [2, 3, 4]) {
           expect(scrambleTeamHandicap(combined, pct, size, size)).toBe(
-            Math.round((combined * pct) / 100),
+            roundHalfUpExact(combined * pctTenths, 1000),
           );
         }
       }
@@ -136,6 +148,77 @@ describe('scrambleTeamHandicap on the unrounded sum (#2997, F25)', () => {
     const team = [{ courseHandicap: 10, rawCourseHandicap: 9.6 }, { courseHandicap: 12, rawCourseHandicap: 11.5 }];
     expect(scrambleTeamHandicap(sideHandicap('sum', team), 25, 2, 2)).toBe(5);
     expect(scrambleTeamHandicap(22, 25, 2, 2)).toBe(6);
+  });
+});
+
+// #3061 (F35): NGF 6.2a (s. 55) rounds a half up, and a plus handicap moves
+// toward zero (vedlegg C, s. 76, F10). The Ambrose formula for three stores
+// 100 / 6, so a team that is plus 15 together lands on −2,5. In floating
+// point that is −2,5000000000000004, which `Math.round` gave as −3.
+describe('scrambleTeamHandicap rounds a half up (#3061, F35)', () => {
+  it('a team at −15 on the Ambrose formula for three gets −2', () => {
+    expect(scrambleTeamHandicap(-15, 100 / 6, 3, 3)).toBe(-2);
+  });
+
+  it('a team at −27 at 100 / 6 % gets −4', () => {
+    expect(scrambleTeamHandicap(-27, 100 / 6, 4, 4)).toBe(-4);
+  });
+
+  it('a team at 15 on the Ambrose formula for three still gets 3', () => {
+    expect(scrambleTeamHandicap(15, 100 / 6, 3, 3)).toBe(3);
+  });
+
+  // The shares a game can store: whole percent, what `averagePctToSumPct`
+  // stores for an average the organiser types (two decimals), and the Ambrose
+  // formula for three. Each as an exact fraction [numerator, denominator].
+  const shares = new Map<number, [number, number]>();
+  for (let pct = 1; pct <= 99; pct++) shares.set(pct, [pct, 1]);
+  for (let size = 2; size <= 4; size++) {
+    for (let average = 1; average <= 100; average++) {
+      const pct = averagePctToSumPct(average, size);
+      shares.set(pct, [Math.round(pct * 100), 100]);
+    }
+  }
+  shares.set(ambroseDefaultPct(3), [100, 6]);
+
+  // [configured, actual]: full teams of 4, 3 and 2, and a team one short.
+  const SIZES: [number, number][] = [[4, 4], [3, 3], [2, 2], [4, 3], [3, 2], [2, 1]];
+
+  it('matches the exact answer for a whole sum −40 to 216, every share and size', () => {
+    let mismatches = 0;
+    let checked = 0;
+    for (const [pct, [num, den]] of shares) {
+      for (const [configured, actual] of SIZES) {
+        for (let sum = -40; sum <= 216; sum++) {
+          const exact = roundHalfUpExact(sum * num * configured, den * actual * 100);
+          if (scrambleTeamHandicap(sum, pct, configured, actual) !== exact) mismatches++;
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBe(shares.size * 6 * 257);
+    expect(mismatches).toBe(0);
+  });
+
+  // `sideHandicap` gives the sum of the unrounded course handicaps (#2997),
+  // which is a whole number of 1/1130 (index in tenths × slope / 113).
+  it('matches the exact answer for an unrounded sum −40 to 60 in steps of 1/1130', () => {
+    // 181 million calls. A local binding skips the module's getter on each
+    // call, which takes the test from 1,7 s to under one second.
+    const teamHandicap = scrambleTeamHandicap;
+    let mismatches = 0;
+    let checked = 0;
+    for (const [pct, [num, den]] of shares) {
+      for (const [configured, actual] of SIZES) {
+        for (let n = -40 * 1130; n <= 60 * 1130; n++) {
+          const exact = roundHalfUpExact(n * num * configured, 1130 * den * actual * 100);
+          if (teamHandicap(n / 1130, pct, configured, actual) !== exact) mismatches++;
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBe(shares.size * 6 * (100 * 1130 + 1));
+    expect(mismatches).toBe(0);
   });
 });
 

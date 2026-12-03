@@ -31,6 +31,13 @@ export const ROUNDING_EPSILON = 1e-9;
  * 1 / 226 000 ≈ 4.4e-6 from one. The float error is around 1e-14, so adding
  * 1e-9 lifts a lost half back up and moves nothing else.
  *
+ * #3061 (F35, F36): two more callers. The scramble team's handicap
+ * (`scrambleTeamHandicap`) has the largest denominator: an unrounded sum in
+ * 1/1130, a share with two decimals and a team one short (× 4 / 3) give
+ * 1130 × 100 × 3 × 100 ≈ 33.9 million, so a value that is not a half lies at
+ * least 1.4e-8 from one. The Ambrose formula (100 / 6) and the score
+ * differential in tenths (denominator slope ≤ 155) lie further away.
+ *
  * A negative half rounds toward zero as before (−2.5 gives −2, F10).
  */
 export function roundHalfUp(x: number): number {

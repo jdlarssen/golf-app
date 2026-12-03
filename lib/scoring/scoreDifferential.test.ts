@@ -225,6 +225,79 @@ describe('computeScoreDifferential — 1-decimal rounding', () => {
 });
 
 // ---------------------------------------------------------------------------
+// #3061 (F36): a half on the hundredth rounds up (WHS 5.1a), and a negative
+// differential rounds toward zero (WHS 5.1c), also when the float lands just
+// under the half.
+// ---------------------------------------------------------------------------
+
+describe('computeScoreDifferential — a half rounds up (#3061, F36)', () => {
+  /** 18 par-4 holes, SI 1..18, with `ags` strokes spread as evenly as possible. */
+  function roundOf(ags: number): DifferentialHole[] {
+    const base = Math.floor(ags / 18);
+    const extra = ags - base * 18;
+    return Array.from({ length: 18 }, (_, i) => ({
+      strokes: base + (i < extra ? 1 : 0),
+      par: 4,
+      strokeIndex: i + 1,
+    }));
+  }
+
+  /**
+   * slope 100, CR 60,0, AGS 65 (seven 3s and eleven 4s, cap 6 never fires):
+   *   (113 / 100) × (65 − 60) = 5,65 → 5,7
+   * In floating point 5,65 × 10 is 56,49999999999999, which `Math.round`
+   * gave as 5,6.
+   */
+  it('5,65 gives 5,7', () => {
+    expect(
+      computeScoreDifferential({ holes: roundOf(65), courseHandicap: 0, slope: 100, courseRating: 60.0 }),
+    ).toBe(5.7);
+  });
+
+  /**
+   * slope 56, CR 64,4, AGS 56: (113 / 56) × (56 − 64,4) = −16,95 → −16,9
+   * (toward zero). In floating point it is −16,95000000000001, which
+   * `Math.round` gave as −17,0.
+   */
+  it('−16,95 gives −16,9', () => {
+    expect(
+      computeScoreDifferential({ holes: roundOf(56), courseHandicap: 0, slope: 56, courseRating: 64.4 }),
+    ).toBe(-16.9);
+  });
+
+  /**
+   * Through the real function: AGS 50–130, course rating 60,0–80,0 in
+   * tenths and slope 55–155. Course handicap 54 caps a par 4 at 9, so no cap
+   * fires. The exact answer in tenths is round half up of
+   * 113 × (10 × AGS − CR in tenths) / slope, as an integer:
+   * floor((2n + d) / (2d)).
+   */
+  it('matches the exact answer for AGS 50–130, CR 60,0–80,0 and slope 55–155', () => {
+    let mismatches = 0;
+    let checked = 0;
+    for (let ags = 50; ags <= 130; ags++) {
+      const holes = roundOf(ags);
+      for (let crTenths = 600; crTenths <= 800; crTenths++) {
+        for (let slope = 55; slope <= 155; slope++) {
+          const n = 113 * (10 * ags - crTenths);
+          const exactTenths = Math.floor((2 * n + slope) / (2 * slope));
+          const got = computeScoreDifferential({
+            holes,
+            courseHandicap: 54,
+            slope,
+            courseRating: crTenths / 10,
+          });
+          if (got !== exactTenths / 10) mismatches++;
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBe(81 * 201 * 101);
+    expect(mismatches).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Null cases
 // ---------------------------------------------------------------------------
 

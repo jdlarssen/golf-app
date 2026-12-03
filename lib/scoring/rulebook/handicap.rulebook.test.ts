@@ -274,3 +274,20 @@ describe('F2 og F3: hulltaket over 54 og 0,5 opp', () => {
     ).toBe(32);
   });
 });
+
+// F36, fixed in #3061: the differential rounds a half up, also when the float
+// lands just under it.
+describe('F36: differensialen rundes 0,5 opp', () => {
+  // NGF 5.1a (s. 40): handicap spilt til «avrundes til nærmeste
+  // tiendedel, der 0,5 avrundes oppover». NGF 5.1c (s. 41): en negativ
+  // differensial rundes mot null, «-1,55, avrundes det til -1,5».
+  // Slope 100, CR 60,0 and AGS 65 (seven 3s, eleven 4s) give 1,13 × 5 = 5,65;
+  // slope 56, CR 64,4 and AGS 56 (sixteen 3s, two 4s) give
+  // 113 / 56 × −8,4 = −16,95.
+  it('F36: differensialen runder 0,5 opp også når flyttallet havner like under: 5,65 gir 5,7 og −16,95 gir −16,9', () => {
+    const holes = (threes: number) =>
+      SI_1_TO_18.map((n) => ({ par: 4, strokeIndex: n, strokes: n <= threes ? 3 : 4 }));
+    expect(computeScoreDifferential({ holes: holes(7), courseHandicap: 0, slope: 100, courseRating: 60.0 })).toBe(5.7);
+    expect(computeScoreDifferential({ holes: holes(16), courseHandicap: 0, slope: 56, courseRating: 64.4 })).toBe(-16.9);
+  });
+});

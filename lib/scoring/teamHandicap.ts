@@ -27,6 +27,11 @@
 // NGF vedlegg C s. 75 (`team_handicap_rule: 'ngf_weighted'`). Et spill uten
 // nøkkelen beholder én prosent av summen over. `scrambleTeamHandicapFor`
 // velger mellom dem, og motoren, scorekortet og hullsiden kaller den.
+//
+// #3061 (F35): `round(...)` over er `roundHalfUp`, som i banehandicapet
+// (#2939, F3). Ambrose-formelen for tre lagrer 100 / 6, og et lag med sum −15
+// ga −2,5000000000000004 i flyttall, som den gamle avrundingen gjorde til −3.
+// Regelen gir −2 (NGF 6.2a, s. 55; en negativ halv rundes mot null, F10).
 
 import { roundHalfUp } from './courseHandicap';
 import type { GameModeConfig } from './modes/types';
@@ -97,9 +102,9 @@ export function scrambleTeamHandicap(
     !Number.isInteger(configuredTeamSize) ||
     configuredTeamSize <= 0
   ) {
-    return Math.round((combinedCourseHandicap * sumPct) / 100);
+    return roundHalfUp((combinedCourseHandicap * sumPct) / 100);
   }
-  return Math.round(
+  return roundHalfUp(
     (combinedCourseHandicap * sumPct * configuredTeamSize) / (actualTeamSize * 100),
   );
 }

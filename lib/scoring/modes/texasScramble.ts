@@ -77,8 +77,8 @@ export function compute(ctx: ScoringContext): TexasScrambleResult {
  * delegering hit.
  *
  * `handicapPct` kan være fraksjonell (Ambrose 4-mann = 12,5 %); team-handicapet
- * rundes til heltall med `Math.round` for per-hull SI-allokering — konsistent
- * med all annen netto-scoring i Tørny.
+ * rundes til heltall med `roundHalfUp` for per-hull SI-allokering — konsistent
+ * med all annen netto-scoring i Tørny (#3061).
  *
  * `handicapPct` er prosent av summen for `mode_config.team_size`. Lagets
  * faktiske størrelse er medlemmene i konteksten, også et trukket medlem som
