@@ -310,6 +310,11 @@ describe('matchStrokeHandicap — paritet mot motorene', () => {
     expect(bases.map((ch) => matchStrokeHandicap('fourball_matchplay', config, { courseHandicap: ch }, bases))).toEqual([0, 7, 15, 26]);
   });
 
+  it('et manglende banehandicap gir 0 slag utenfor matchformatene, som i visningene', () => {
+    const config: GameModeConfig = { kind: 'stableford', team_size: 1, points_table: 'standard' };
+    expect(matchStrokeHandicap('stableford', config, { courseHandicap: null }, [])).toBe(0);
+  });
+
   it('fourball 85 % gir banehandicap 20 → 17, altså ingen slag på SI 18', () => {
     const hcp = playerStrokeHandicap('fourball_matchplay', { ...FOURBALL, allowance_pct: 85 }, 20);
     expect(hcp).toBe(17);
@@ -388,6 +393,28 @@ describe('alternateShotSideExtras — paritet mot motorene', () => {
     };
     expect(alternateShotSideExtras('greensome_matchplay', config, chs([12, 20]), chs([5, 8]))).toEqual({
       side1Extra: 5,
+      side2Extra: 0,
+    });
+  });
+
+  it.each([
+    { side: 1, override: { team1: 0, team2: 6 }, expected: { side1Extra: 0, side2Extra: 6 } },
+    { side: 2, override: { team1: 6, team2: 0 }, expected: { side1Extra: 6, side2Extra: 0 } },
+  ])('greensome-overstyringen 0 for lag $side er et tall, ikke tomt felt', ({ override, expected }) => {
+    // Cup generation accepts 0 (`isNonNegativeInteger`); 60/40 would give 15 and 14.
+    const config: GameModeConfig = {
+      kind: 'greensome_matchplay',
+      team_size: 2,
+      teams_count: 2,
+      allowance_pct: 100,
+      team_strokes_override: override,
+    };
+    expect(alternateShotSideExtras('greensome_matchplay', config, chs([12, 20]), chs([10, 20]))).toEqual(expected);
+  });
+
+  it('andre format enn alternate shot gir 0 lag-slag til begge sider', () => {
+    expect(alternateShotSideExtras('fourball_matchplay', FOURBALL, chs([20, 10]), chs([4, 8]))).toEqual({
+      side1Extra: 0,
       side2Extra: 0,
     });
   });

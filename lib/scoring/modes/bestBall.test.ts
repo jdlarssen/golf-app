@@ -151,6 +151,57 @@ describe('compute — per-gender par (#240)', () => {
     if (result.kind !== 'best_ball') throw new Error('expected best_ball');
     expect(result.teams[0].holes[0].par).toBe(5);
   });
+
+  it('BestBallHoleRow.par for et lag med én spiller igjen er den spillerens par', () => {
+    const ctx: ScoringContext = {
+      game: {
+        id: 'g1',
+        game_mode: 'best_ball',
+        mode_config: { kind: 'best_ball', team_size: 2, teams_count: 4 },
+      },
+      players: [{ userId: 'u1', teamNumber: 1, flightNumber: 1, courseHandicap: 0, teeGender: 'ladies' }],
+      holes: [{ number: 1, par: 4, parByGender: { mens: 4, ladies: 5, juniors: 4 }, strokeIndex: 1 }],
+      scores: [{ userId: 'u1', holeNumber: 1, gross: 5 }],
+    };
+    const result = compute(ctx);
+    expect(result.teams[0].holes[0].par).toBe(5);
+  });
+});
+
+describe('compute — rekkefølgen på lag og hull', () => {
+  const players: ScoringContext['players'] = [
+    { userId: 'u3', teamNumber: 2, flightNumber: 1, courseHandicap: 0 },
+    { userId: 'u1', teamNumber: 1, flightNumber: 1, courseHandicap: 0 },
+  ];
+  const holes = Array.from({ length: 3 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 }));
+  const scores: ScoringHoleScore[] = [
+    { userId: 'u1', holeNumber: 1, gross: 4 },
+    { userId: 'u3', holeNumber: 1, gross: 5 },
+  ];
+  const ctx = (h: ScoringContext['holes']): ScoringContext => ({
+    game: { id: 'g1', game_mode: 'best_ball', mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 } },
+    players,
+    holes: h,
+    scores,
+  });
+
+  it('lagene står i lagnummer-rekkefølge, ikke i rekkefølgen spillerne kom i', () => {
+    expect(compute(ctx(holes)).teams.map((t) => t.teamNumber)).toEqual([1, 2]);
+  });
+
+  it('hull i omvendt rekkefølge gir hull-radene i hullnummer-rekkefølge', () => {
+    const result = compute(ctx([...holes].reverse()));
+    expect(result.teams[0].holes.map((h) => h.holeNumber)).toEqual([1, 2, 3]);
+    expect(result).toEqual(compute(ctx(holes)));
+  });
+
+  it('toPar er satt etter nøyaktig ett spilt hull', () => {
+    const result = compute(ctx(holes));
+    expect(result.teams.map((t) => [t.teamNumber, t.toPar])).toEqual([
+      [1, 0],
+      [2, 1],
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -424,6 +424,20 @@ describe('rankTeams — countback with a fraction of the handicap (#2940 F5)', (
     ]);
   });
 
+  it('counts a step with an unplayed hole on the same scale as a fully played step', () => {
+    // B has not played hole 10. On the last nine B falls back to 18 × 36 and A
+    // counts 18 × 36 − 9 × 0: the same number, so they stay level all the way.
+    const fours = Array(18).fill(4);
+    const result = rankTeams([
+      { id: 1, holes: fours, countback: { holes: fours, courseHandicap: 0 } },
+      { id: 2, holes: fours, countback: { holes: fours.map((s, i) => (i === 9 ? null : s)), courseHandicap: 0 } },
+    ]);
+    expect(result.map((r) => [r.rank, r.tiedWith])).toEqual([
+      [1, [2]],
+      [1, [1]],
+    ]);
+  });
+
   it('throws when only some teams carry countback', () => {
     expect(() =>
       rankTeams([

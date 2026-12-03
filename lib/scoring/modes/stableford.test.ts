@@ -289,6 +289,25 @@ describe('compute tie-break (5-tier cascade på poeng)', () => {
     expect(result.players[1].userId).toBe('u1');
   });
 
+  it('hull i omvendt rekkefølge gir samme tavle: plass i er hull i+1', () => {
+    const players: ScoringPlayer[] = [
+      { userId: 'u1', teamNumber: null, flightNumber: null, courseHandicap: 0 },
+      { userId: 'u2', teamNumber: null, flightNumber: null, courseHandicap: 0 },
+    ];
+    const scores = Array.from({ length: 18 }, (_, i) => [
+      { userId: 'u1', holeNumber: i + 1, gross: i < 9 ? 4 : 5 },
+      { userId: 'u2', holeNumber: i + 1, gross: i < 9 ? 5 : 4 },
+    ]).flat();
+    const sorted = compute(makeCtx({ players, holes: par4Holes(18), scores }));
+    const reversed = compute(makeCtx({ players, holes: par4Holes(18).reverse(), scores }));
+    if (sorted.variant !== 'solo') throw new Error('expected solo');
+    expect(sorted.players.map((p) => [p.userId, p.rank, p.decidedBy])).toEqual([
+      ['u2', 1, null],
+      ['u1', 2, 'back9'],
+    ]);
+    expect(reversed).toEqual(sorted);
+  });
+
   it('marker tied players når alle cascade-nivåer matcher', () => {
     // Identiske hull-arrays → full tie
     const ctx = fullCtxFromHolePoints({
@@ -740,6 +759,64 @@ describe('compute (team stableford, par/4BBB)', () => {
     expect(result.teams[0].rank).toBe(1);
     expect(result.teams[1].rank).toBe(2);
   });
+
+  it('contributorIds peker på spilleren med 1 poeng når det er lagets beste', () => {
+    // u1 bogey (1 poeng), u2 dobbel bogey (0): 1 poeng er et reelt bidrag.
+    const ctx = makeTeamCtx({
+      players: [
+        { userId: 'u1', teamNumber: 1, flightNumber: 1, courseHandicap: 0 },
+        { userId: 'u2', teamNumber: 1, flightNumber: 1, courseHandicap: 0 },
+      ],
+      holes: par4Holes(1),
+      scores: [
+        { userId: 'u1', holeNumber: 1, gross: 5 },
+        { userId: 'u2', holeNumber: 1, gross: 6 },
+      ],
+    });
+    const result = compute(ctx);
+    if (result.variant !== 'team') throw new Error('expected team');
+    expect(result.teams[0].holes[0].contributorIds).toEqual(['u1']);
+  });
+
+  it('delt plass: lagene står i lagnummer-rekkefølge, ikke i rekkefølgen spillerne kom i', () => {
+    const scores: ScoringHoleScore[] = ['u1', 'u2', 'u3', 'u4'].map((userId) => ({ userId, holeNumber: 1, gross: 4 }));
+    const ctx = makeTeamCtx({
+      players: [
+        { userId: 'u3', teamNumber: 2, flightNumber: 1, courseHandicap: 0 },
+        { userId: 'u4', teamNumber: 2, flightNumber: 1, courseHandicap: 0 },
+        { userId: 'u1', teamNumber: 1, flightNumber: 1, courseHandicap: 0 },
+        { userId: 'u2', teamNumber: 1, flightNumber: 1, courseHandicap: 0 },
+      ],
+      holes: par4Holes(1),
+      scores,
+    });
+    const result = compute(ctx);
+    if (result.variant !== 'team') throw new Error('expected team');
+    expect(result.teams.map((t) => [t.teamNumber, t.rank])).toEqual([
+      [1, 1],
+      [2, 1],
+    ]);
+  });
+
+  it('hull i omvendt rekkefølge gir samme lagtavle: plass i er hull i+1', () => {
+    // Lag 1 er best på de første ni, lag 2 på de siste ni: likt totalt, lag 2 vinner på siste ni.
+    const players: ScoringPlayer[] = [
+      { userId: 'u1', teamNumber: 1, flightNumber: 1, courseHandicap: 0 },
+      { userId: 'u2', teamNumber: 2, flightNumber: 1, courseHandicap: 0 },
+    ];
+    const scores = Array.from({ length: 18 }, (_, i) => [
+      { userId: 'u1', holeNumber: i + 1, gross: i < 9 ? 4 : 5 },
+      { userId: 'u2', holeNumber: i + 1, gross: i < 9 ? 5 : 4 },
+    ]).flat();
+    const sorted = compute(makeTeamCtx({ players, holes: par4Holes(18), scores }));
+    const reversed = compute(makeTeamCtx({ players, holes: par4Holes(18).reverse(), scores }));
+    if (sorted.variant !== 'team') throw new Error('expected team');
+    expect(sorted.teams.map((t) => [t.teamNumber, t.rank, t.decidedBy])).toEqual([
+      [2, 1, null],
+      [1, 2, 'back9'],
+    ]);
+    expect(reversed).toEqual(sorted);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -843,6 +920,18 @@ describe('compute — per-gender par (#240)', () => {
         { userId: 'u2', holeNumber: 1, gross: 5 },
       ],
     };
+    const result = compute(ctx);
+    if (result.variant !== 'team') throw new Error('expected team');
+    expect(result.teams[0].holes[0].par).toBe(5);
+  });
+
+  it('teamPar for et lag med én spiller igjen er den spillerens par', () => {
+    // u2 er trukket og står ikke i konteksten; u1 spiller fra dameutslaget.
+    const ctx = makeTeamCtx({
+      players: [{ userId: 'u1', teamNumber: 1, flightNumber: 1, courseHandicap: 0, teeGender: 'ladies' }],
+      holes: [{ number: 1, par: 4, parByGender: { mens: 4, ladies: 5, juniors: 4 }, strokeIndex: 1 }],
+      scores: [{ userId: 'u1', holeNumber: 1, gross: 5 }],
+    });
     const result = compute(ctx);
     if (result.variant !== 'team') throw new Error('expected team');
     expect(result.teams[0].holes[0].par).toBe(5);
