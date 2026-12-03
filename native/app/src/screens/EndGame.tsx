@@ -131,6 +131,7 @@ import {
 } from '../lib/rosterCopy';
 import { teeShotMinimum } from '../lib/teeShotTeams';
 import { useGameBundle } from '../lib/useGameData';
+import { approvalHelpFor } from '../lib/endGameApproval';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
@@ -287,6 +288,15 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
         const text = describeEndRoundFailure(
           result.reason,
           namesFor(players, result.blockedUserIds),
+          // K7-18: bare «ikke godkjent» trenger svaret, og bare mot ei liste.
+          result.reason === 'not-all-approved' && userId
+            ? approvalHelpFor(
+                toRoster(players),
+                (bundle?.game.gameMode ?? 'stableford') as GameMode,
+                userId,
+                result.blockedUserIds ?? [],
+              )
+            : 'peer',
         );
         if (returnsToList(result.reason)) {
           await refresh();
@@ -302,7 +312,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
         setBusy(false);
       }
     },
-    [acknowledged, bundle, choices, gameId, navigation, refresh, leaveWhenFocused],
+    [acknowledged, bundle, choices, gameId, navigation, refresh, leaveWhenFocused, userId],
   );
 
   /**

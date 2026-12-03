@@ -500,6 +500,34 @@ describe('EndGame', () => {
     expect(landedOnBoard()).toBe(false);
   });
 
+  it('K7-18: ingen medspiller kan godkjenne kortet arrangøren leverte, så teksten peker til «Godkjenn på vegne av gruppa»', async () => {
+    setBundle([
+      player({
+        userId: mockMe,
+        submittedAt: '2026-09-01T09:00:00.000Z',
+        submittedByUserId: mockMe,
+      }),
+      player({
+        userId: MATE,
+        submittedAt: '2026-09-01T09:00:00.000Z',
+        submittedByUserId: mockMe,
+      }),
+    ]);
+    (finishRound as jest.Mock).mockResolvedValueOnce({
+      ok: false,
+      reason: 'not-all-approved',
+      blockedUserIds: [MATE],
+    });
+    await renderScreen();
+
+    await submitAndConfirm();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('end-game-notice')).toHaveTextContent(/Godkjenn på vegne av gruppa/);
+    });
+    expect(screen.getByTestId('end-game-notice')).not.toHaveTextContent(/En medspiller må godkjenne/);
+  });
+
   it('henter lista på nytt når en valgt vinner har trukket seg, og glemmer det valget (#2284)', async () => {
     // Kappløpet: makkeren trekker seg mens arrangøren står her. Databasen
     // nekter kåringen (0193), skjermen henter bundelen på nytt, og valget som
