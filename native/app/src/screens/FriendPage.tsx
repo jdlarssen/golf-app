@@ -78,6 +78,14 @@ type RoundsLoad =
   | { state: 'not_friends' }
   | { state: 'failed'; reason: WebApiFailure | 'load_failed' };
 
+/**
+ * Ventetiden mellom at arket «Rapporter eller blokker» lukkes og at siden går
+ * (K7-15). Samme tak som arket selv bruker på å vente på at et annet lag er
+ * tatt ned (`ALERT_FALLBACK_MS`); arket har animasjon `none`, så det er mer enn
+ * nok til at det er borte.
+ */
+const SHEET_DISMISS_MS = 450;
+
 /** De fire siste står, resten folder seg ut under «Vis alle». */
 const ROUNDS_SHOWN = 4;
 
@@ -186,11 +194,27 @@ export function FriendPage({ navigation, route }: ScreenProps<'FriendPage'>) {
   }, [name, remove]);
 
   // Tegning 6: «Ferdig» etter en blokkering tar deg tilbake til Venner, der
-  // personen ikke står lenger. Et sent svar flytter ikke en annen skjerm (#2757).
+  // personen ikke står lenger. K7-15: arket tas ned FØRST, og siden går når
+  // arket er borte. Gikk de to i samme slag, var siden på iPhone stående igjen
+  // (stakken kan ikke poppes mens arket fortsatt blir tatt ned). Fokus sjekkes
+  // når siden går, ikke når arket lukkes: et sent svar flytter ikke en annen
+  // skjerm (#2757).
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (leaveTimer.current) clearTimeout(leaveTimer.current);
+    },
+    [],
+  );
   const onModerationClose = useCallback(
     ({ blocked }: { blocked: string[] }) => {
       setModerationOpen(false);
-      if (blocked.includes(userId) && navigation.isFocused()) navigation.goBack();
+      if (!blocked.includes(userId)) return;
+      if (leaveTimer.current) clearTimeout(leaveTimer.current);
+      leaveTimer.current = setTimeout(() => {
+        leaveTimer.current = null;
+        if (navigation.isFocused()) navigation.goBack();
+      }, SHEET_DISMISS_MS);
     },
     [navigation, userId],
   );
