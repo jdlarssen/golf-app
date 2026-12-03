@@ -52,6 +52,7 @@ import {
 import { teamGridSize } from '../../../../../lib/games/teamFormatLimits';
 import { CLUB_TEXT } from '../../lib/arrangementCopy';
 import { CREATE_ON_WEB_PATH } from '../../lib/createGameCopy';
+import { formatHcpNb } from '../../lib/profileCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import type { DraftPlayer, TeeGenderUi } from '../../lib/wizardPayload';
 import { FONTS, interLine, useTheme } from '../../theme';
@@ -337,7 +338,7 @@ export function PlayersStep({
               subtitle={
                 candidate.pending
                   ? 'Har ikke fullført profilen sin ennå'
-                  : `HCP ${candidate.hcpIndex}`
+                  : `HCP ${formatHcpNb(candidate.hcpIndex)}`
               }
               selected={picked !== undefined}
               disabled={picked === undefined && atCap}
