@@ -90,7 +90,7 @@ describe('linjene', () => {
   // K7-11: a match in a started cup that nobody has begun is «Ikke startet»,
   // not «Utkast» (a match is never a draft; `cupMatchStatusLabel.ts` says so).
   it('en kamp som ikke er begynt, står som «Ikke startet»', () => {
-    const base = { withdrawnName: null, walkoverTeam: null };
+    const base = { withdrawnName: '', walkoverTeam: '' };
     expect(matchStatusLabel({ ...base, status: 'notStarted' })).toBe('Ikke startet');
     expect(CUP_TEXT.matchDraft).not.toBe('Utkast');
   });
