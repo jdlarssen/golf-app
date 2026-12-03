@@ -20,6 +20,14 @@ describe('paritet mot messages/no.json', () => {
   });
 });
 
+describe('stavemåte', () => {
+  // K7-7: the rest of the app writes «handicap». The guide texts said «handikap».
+  it('regelteksten skriver «handicap», aldri «handikap»', () => {
+    expect(JSON.stringify(FORMAT_GUIDE)).not.toMatch(/handikap/i);
+    expect(JSON.stringify(source.formatGuide)).not.toMatch(/handikap/i);
+  });
+});
+
 describe('formatGuideFor', () => {
   it('hvert format appen kan møte, har en forklaring', () => {
     for (const mode of Object.keys(MODE_LABELS) as GameMode[]) {
