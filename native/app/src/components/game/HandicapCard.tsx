@@ -11,6 +11,14 @@ import { HANDICAP_TEXT, handicapCardBody } from '../../lib/handicapCopy';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { HakeIcon } from '../icons/Icons';
 
+/**
+ * K8-2 (#3042): the two buttons share the row, so each is about 120 pt wide inside
+ * its padding on a 375 pt screen. With the largest text «Ja, stemmer» broke into
+ * two lines, and the second line stood outside the button. The label keeps one
+ * line and shrinks to fit, never below 70 % of its size.
+ */
+const BUTTON_TEXT_FIT = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7 } as const;
+
 export function HandicapCard({
   hcp,
   updatedAt,
@@ -55,7 +63,9 @@ export function HandicapCard({
           style={[styles.button, { backgroundColor: colors.primary }, busy && styles.off]}
           testID="hcp-card-confirm"
         >
-          <Text style={[styles.buttonText, { color: colors.onPrimary }]}>{HANDICAP_TEXT.confirm}</Text>
+          <Text style={[styles.buttonText, { color: colors.onPrimary }]} {...BUTTON_TEXT_FIT}>
+            {HANDICAP_TEXT.confirm}
+          </Text>
         </Tap>
         <Tap
           ref={updateRef}
@@ -66,7 +76,9 @@ export function HandicapCard({
           style={[styles.button, styles.outline, { borderColor: colors.primary }, busy && styles.off]}
           testID="hcp-card-update"
         >
-          <Text style={[styles.buttonText, { color: colors.primary }]}>{HANDICAP_TEXT.update}</Text>
+          <Text style={[styles.buttonText, { color: colors.primary }]} {...BUTTON_TEXT_FIT}>
+            {HANDICAP_TEXT.update}
+          </Text>
         </Tap>
       </View>
     </View>
