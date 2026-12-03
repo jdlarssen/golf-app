@@ -204,6 +204,17 @@ describe('startboden (#2254)', () => {
     });
   });
 
+  it('tar med når arrangøren startet runden, til datoen på kortet (K7-5)', async () => {
+    const { queryStub, routeFrom } = mocks();
+    const started = { ...ROW, games: { ...ROW.games, started_at: '2026-08-30T10:15:00.000Z' } };
+    routeFrom({ game_players: [queryStub({ data: [started, ROW], error: null })] });
+
+    const list = await home().fetchHomeCards(ME);
+
+    expect(list.cards[0].startedAt).toBe('2026-08-30T10:15:00.000Z');
+    expect(list.cards[1].startedAt).toBeNull();
+  });
+
   it('henter brutto for forrige runde, og bare for den', async () => {
     const { queryStub, routeFrom, stepArgs } = mocks();
     const gamesStub = queryStub({

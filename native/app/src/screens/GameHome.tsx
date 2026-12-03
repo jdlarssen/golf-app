@@ -85,6 +85,7 @@ import { describeHandicapSaveFailure } from '../lib/handicapCopy';
 import { isHandicapAgeStale } from '../lib/profileCopy';
 import { flightPickerVisible } from '../lib/flightPicker';
 import { paymentView } from '../lib/paymentView';
+import { roundStartIso } from '../lib/roundStart';
 import { gateReason } from '../lib/formatGate';
 import { playerWithdrawKind } from '../lib/playerWithdraw';
 import { GameLoadFailed } from '../components/GameLoadFailed';
@@ -323,7 +324,11 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     teamMode && teamNumber != null && me?.player.courseHandicap != null
       ? teamHandicapFor(computeGameLeaderboard(bundle, scores), teamNumber)
       : null;
-  const start = startField(game.scheduledTeeOffAt, new Date());
+  // K7-5: en startet runde viser når den ble startet, ikke planen.
+  const start = startField(
+    roundStartIso({ startedAt: game.startedAt, scheduledTeeOffAt: game.scheduledTeeOffAt }),
+    new Date(),
+  );
   const slot = slotField(ticketSlot(bundle, userId));
   const strokes = ticketStrokes({
     bundle,

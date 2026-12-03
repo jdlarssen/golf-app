@@ -441,6 +441,24 @@ describe('gameBundle', () => {
     expect(String(stepArgs(gamesQuery, 'select')[0]![0])).toContain('round_report');
   });
 
+  it('K7-5: started_at er med i select-lista og kommer ut som startedAt', async () => {
+    const { queryStub, routeFrom, stepArgs } = mocks();
+    const gamesQuery = queryStub({
+      data: { ...GAME_ROW, started_at: '2026-08-30T10:15:00.000Z' },
+      error: null,
+    });
+    routeFrom({
+      games: [gamesQuery],
+      game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
+    });
+    const { refreshGameBundle } = bundleModule();
+
+    const bundle = await refreshGameBundle(GAME);
+
+    expect(String(stepArgs(gamesQuery, 'select')[0]![0])).toContain('started_at');
+    expect(bundle.game.startedAt).toBe('2026-08-30T10:15:00.000Z');
+  });
+
   it('henter, lagrer og leser tilbake den samme bundelen', async () => {
     riggFetch();
     const { loadGameBundle, refreshGameBundle } = bundleModule();

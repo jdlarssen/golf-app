@@ -586,6 +586,36 @@ describe('GameHome — startbilletten (#2255)', () => {
     focus.mockRestore();
   });
 
+  // K7-5 (#3042): billetten viser når runden ble startet, ikke planen.
+  it.each([
+    ['en startet runde viser starttidspunktet', new Date(2026, 11, 3, 10, 30).toISOString(), '10:30'],
+    ['en runde uten started_at viser planen', null, '00:00'],
+  ])('%s', async (_case, startedAt, clock) => {
+    mockState.bundle = homeBundle({
+      game: {
+        id: 'game-1',
+        status: 'active',
+        modeConfig: { kind: 'stableford', team_size: 1 },
+        scheduledTeeOffAt: new Date(2026, 11, 4, 0, 0).toISOString(),
+        startedAt,
+      },
+      players: [homePlayer({ userId: 'me' })],
+    });
+    mockState.scores = [];
+
+    await render(
+      <GameHome
+        {...({
+          route: { params: { gameId: 'game-1' } },
+          navigation: { navigate: jest.fn(), setOptions: jest.fn() },
+        } as unknown as ScreenProps<'GameHome'>)}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('ticket-start')).toBeTruthy());
+    expect(screen.getByTestId('ticket-start')).toHaveTextContent(new RegExp(`^Start${clock}`));
+  });
+
   // #2752: halve dager og avledede kamper.
   describe('delt cup-dag', () => {
     const players = [homePlayer({ userId: 'me', teamNumber: 1 }), homePlayer({ userId: 'ola', teamNumber: 2 })];

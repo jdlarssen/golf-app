@@ -56,6 +56,12 @@ export interface HomeCard {
   status: string;
   courseName: string | null;
   scheduledTeeOffAt: string | null;
+  /**
+   * K7-5: når arrangøren startet runden (`games.started_at`). Datoen på kortet
+   * går gjennom `roundStartIso`. Valgfri: en cache fra før feltet fantes leses
+   * fortsatt, og viser da planlagt tid til neste henting.
+   */
+  startedAt?: string | null;
   createdAt: string;
   /** Kun for aktive spill — badge-teksten kommer fra den delte tilstanden. */
   state: ActiveCardState | null;
@@ -119,6 +125,7 @@ interface HomeRow {
     hole_segment: string;
     created_at: string;
     ended_at: string | null;
+    started_at?: string | null;
     scheduled_tee_off_at: string | null;
     require_peer_approval: boolean;
     league_round_id?: string | null;
@@ -130,7 +137,7 @@ interface HomeRow {
 }
 
 const HOME_SELECT =
-  'game_id, submitted_at, withdrawn_at, approved_at, result_summary, flight_number, games!inner(id, name, status, game_mode, hole_segment, created_at, ended_at, scheduled_tee_off_at, require_peer_approval, league_round_id, tournament_id, courses(name), tournament:tournaments(status, name))';
+  'game_id, submitted_at, withdrawn_at, approved_at, result_summary, flight_number, games!inner(id, name, status, game_mode, hole_segment, created_at, ended_at, started_at, scheduled_tee_off_at, require_peer_approval, league_round_id, tournament_id, courses(name), tournament:tournaments(status, name))';
 
 /**
  * Statusene en spiller har noe å gjøre med. `draft` er admin-eid og usynlig.
@@ -164,6 +171,7 @@ export async function fetchHomeCards(userId: string): Promise<HomeList> {
       status: row.games.status,
       courseName: row.games.courses?.name ?? null,
       scheduledTeeOffAt: row.games.scheduled_tee_off_at,
+      startedAt: row.games.started_at ?? null,
       createdAt: row.games.created_at,
       state:
         row.games.status === 'active'
