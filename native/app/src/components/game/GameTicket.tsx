@@ -199,6 +199,8 @@ const EDGE = 1;
 const TITLE = fraunces(500, 30, 34.5, { multiline: true });
 const FIELD_VALUE = fraunces(600, 24, 29);
 const HEADER_LINE = interLine(13, 16, { multiline: true });
+/** Luften mellom en feltverdi og neste kolonne, utover de 8 pt mellom kolonnene (K8-3). */
+export const FIELD_AIR = 12;
 
 const styles = StyleSheet.create({
   // Avstanden over billetten gir skjermen (8 pt under toppen, som i designet).
@@ -230,6 +232,10 @@ const styles = StyleSheet.create({
     ...FIELD_VALUE,
     fontVariant: ['tabular-nums'],
     marginTop: 2 + FIELD_VALUE.marginTop,
+    // K8-3 (#3042): with the largest text «00:00» filled its column and stood
+    // against the number in the next one. The value shrinks to fit the column
+    // minus this air, so the two never touch.
+    marginRight: FIELD_AIR,
   },
   small: { fontSize: 12, fontFamily: FONTS.sans },
   roster: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 16 },
