@@ -1017,7 +1017,7 @@
       "aceyDeucey": {
         "legend": "Acey Deucey-oppsett",
         "scoringLabel": "Scoring",
-        "scoringDescription": "Med handicap sammenlignes justerte slag, slik at en høy-handikapper ikke automatisk er «deuce» hvert hull. Brutto teller råslagene direkte.",
+        "scoringDescription": "Med handicap sammenlignes justerte slag, slik at en høyhandicapper ikke automatisk er «deuce» hvert hull. Brutto teller råslagene direkte.",
         "scoringNet": "Med handicap (netto)",
         "scoringGross": "Brutto",
         "scoringAriaLabel": "Acey Deucey-scoring"

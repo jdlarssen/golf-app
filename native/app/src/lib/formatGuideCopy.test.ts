@@ -26,6 +26,11 @@ describe('stavemåte', () => {
     expect(JSON.stringify(FORMAT_GUIDE)).not.toMatch(/handikap/i);
     expect(JSON.stringify(source.formatGuide)).not.toMatch(/handikap/i);
   });
+
+  // Same spelling slip elsewhere on the web (Acey Deucey-oppsettet).
+  it('ingen tekst på nettet skriver «handikap»', () => {
+    expect(JSON.stringify(source)).not.toMatch(/handikap/i);
+  });
 });
 
 describe('formatGuideFor', () => {
