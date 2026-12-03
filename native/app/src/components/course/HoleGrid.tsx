@@ -37,6 +37,17 @@ import {
 import { FONTS, TAP, fraunces, useTheme } from '../../theme';
 import { Chips, Field } from '../create/primitives';
 
+/**
+ * K8-1 (#3042): radetiketten er 40 pt bred (52 på ni hull), og cellene deler
+ * resten, så den kan ikke bli bredere. Med største tekst på 375 pt brøt «Indeks»
+ * midt i ordet. Etiketten krymper heller til den passer, og blir aldri smalere enn
+ * 70 % av størrelsen. «Indeks 1. runde» på ni hull får to linjer, så den kan
+ * bryte mellom ordene.
+ */
+function rowLabelFit(nine: boolean) {
+  return { numberOfLines: nine ? 2 : 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7 } as const;
+}
+
 type Round = 1 | 2;
 const fieldKey = (round: Round, hole: number) => `${round}-${hole}`;
 
@@ -96,7 +107,12 @@ export function HoleGrid({
   function indexRow(label: string, round: Round, indices: { hole: number; value: string }[]) {
     return (
       <View style={styles.row}>
-        <Text style={[styles.rowLabel, nine && styles.rowLabelNine, { color: colors.muted }]}>{label}</Text>
+        <Text
+          style={[styles.rowLabel, nine && styles.rowLabelNine, { color: colors.muted }]}
+          {...rowLabelFit(nine)}
+        >
+          {label}
+        </Text>
         {indices.map(({ hole, value }) => {
           const number = hole + 1;
           const state = strokeIndexCellState(value, duplicates);
@@ -141,7 +157,10 @@ export function HoleGrid({
       <View style={[ui.card, styles.card]} testID={`course-card-${from + 1}`}>
         <Text style={ui.kicker}>{title}</Text>
         <View style={styles.row}>
-          <Text style={[styles.rowLabel, nine && styles.rowLabelNine, { color: colors.muted }]}>
+          <Text
+            style={[styles.rowLabel, nine && styles.rowLabelNine, { color: colors.muted }]}
+            {...rowLabelFit(nine)}
+          >
             {COURSE_TEXT.gridHole}
           </Text>
           {holes.map((_hole, i) => (
@@ -151,7 +170,10 @@ export function HoleGrid({
           ))}
         </View>
         <View style={styles.row}>
-          <Text style={[styles.rowLabel, nine && styles.rowLabelNine, { color: colors.muted }]}>
+          <Text
+            style={[styles.rowLabel, nine && styles.rowLabelNine, { color: colors.muted }]}
+            {...rowLabelFit(nine)}
+          >
             {COURSE_TEXT.gridPar}
           </Text>
           {holes.map((hole, i) => (

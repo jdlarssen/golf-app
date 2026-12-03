@@ -128,4 +128,26 @@ describe('HoleGrid', () => {
     await fireEvent.changeText(screen.getByTestId('course-index-2-2'), '5');
     expect(screen.queryByTestId('course-split-done')).toBeNull();
   });
+
+  // K8-1 (#3042): with the largest text on 375 pt «Indeks» broke into «Indek» and
+  // «s». The label column is 40 pt wide and must not widen (the cells share the
+  // rest), so the label shrinks to fit instead of wrapping inside the word.
+  it('radetikettene brytes aldri midt i et ord: de krymper til de passer', async () => {
+    await render(<Harness initial={emptyCourseDraft('Banen')} />);
+    for (const text of ['Hull', 'Par', 'Indeks']) {
+      for (const label of screen.getAllByText(text)) {
+        expect(label.props.numberOfLines).toBe(1);
+        expect(label.props.adjustsFontSizeToFit).toBe(true);
+      }
+    }
+  });
+
+  it('på ni hull får «Indeks 1. runde» to linjer, så den kan bryte mellom ordene', async () => {
+    await render(<Harness initial={setHoleCount(emptyCourseDraft('Banen'), 9)} />);
+    for (const text of ['Indeks 1. runde', 'Indeks 2. runde']) {
+      const label = screen.getByText(text);
+      expect(label.props.numberOfLines).toBe(2);
+      expect(label.props.adjustsFontSizeToFit).toBe(true);
+    }
+  });
 });
