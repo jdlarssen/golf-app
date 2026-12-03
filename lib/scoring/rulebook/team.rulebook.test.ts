@@ -225,3 +225,17 @@ describe('Vedlegg C: patsomes four-ball-del på 85 % (F24, rettet i #3002)', () 
     ]);
   });
 });
+
+describe('Regel 6.2a: lag-handicapet rundes 0,5 opp (F35, rettet i #3061)', () => {
+  // NGF 6.2a (s. 55): spillehandicapet «avrundes til nærmeste heltall,
+  // hvor 0,5 avrundes oppover», and a plus handicap moves toward zero, also in
+  // the rounding (vedlegg C, s. 76, F10). The Ambrose formula for three is
+  // 100 / 6 % of the sum. Three players at −5 sum to −15, and 1/6 of −15 is
+  // −2,5, so the team gets −2.
+  it('F35: Ambrose med tre plusspillere på −5 gir lag-handicap −2', () => {
+    const result = computeAmbrose(
+      ctx('ambrose', { kind: 'ambrose', team_size: 3, teams_count: 1, team_handicap_pct: 100 / 6 }, team(-5, -5, -5)),
+    );
+    expect(result.teams[0].teamHandicap).toBe(-2);
+  });
+});
