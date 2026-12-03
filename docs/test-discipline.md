@@ -37,6 +37,17 @@ Disse er gjensidig utelukkende. **Hvis en test prøver å svare på to spørsmå
 - **Mocking:** Aldri mock egne interne utilities. Mock kun ved system-grenser (Supabase, Resend, Dexie, network).
 - **Eksempel som passer:** `lib/scoring/sideTournament.test.ts` (154 tester på matrix-baserte poeng-tildelinger).
 
+#### Mutasjonstesting i evaluatorrunden (#2799)
+
+Endrer en PR en fil i `lib/scoring/`, kan evaluatoren kjøre [mutator](https://github.com/unclebob/mutator) på den fila. Klon mutator og [crapper](https://github.com/unclebob/crapper) som søsken utenfor repoet, og kjør mot en egen worktree uten `.env*`.
+
+1. Finn testfilene som importerer fila: `grep -rl "/<modul>'" lib/scoring --include='*.test.ts'`.
+2. Nulltest: sett inn én mutant for hånd (for eksempel `+` → `-`), se testene bli røde, og tilbakestill.
+3. Kjør `<mutator>/mutator --no-coverage --mutate-all --max-workers 6 --test-command "npx vitest run --environment node --exclude 'target/**' <testfilene>" lib/scoring/<fil>.ts`.
+4. Merk hver overlevende som hull i testene, likeverdig kode eller død kode. Et lite hull tettes i PR-en: rød med mutanten, grønn uten.
+
+Pris målt 03.12.2026: 0,4–0,8 s per mutant med seks arbeidere, altså om lag 20 s for en fil med 50 steder. Bruk aldri hele `lib/scoring` som testkommando (4 s per mutant). Slett `target/` og `.metrics/` etterpå.
+
 ### Type B — Rendered output
 
 - **Hvor:** `lib/mail/`, framtidige PDF/CSV-generatorer, alt som produserer en streng/dokument-output til en bruker eller ekstern mottaker.
