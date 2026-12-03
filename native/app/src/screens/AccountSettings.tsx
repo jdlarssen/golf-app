@@ -595,7 +595,12 @@ function RareShotSharingSetting() {
     <View style={styles.aiRow} testID="account-share-rare-shots">
       <View style={styles.aiTexts}>
         <Text style={[styles.aiTitle, { color: colors.text }]}>{PROFILE_TEXT.shareRareShotsTitle}</Text>
-        <Text style={[styles.aiSub, { color: colors.muted }]}>{PROFILE_TEXT.shareRareShotsSublabel}</Text>
+        {/* #3042 K7-8: underteksten følger bryteren; uten et lest valg står den ikke. */}
+        {value !== null ? (
+          <Text style={[styles.aiSub, { color: colors.muted }]}>
+            {value ? PROFILE_TEXT.shareRareShotsSublabelOn : PROFILE_TEXT.shareRareShotsSublabel}
+          </Text>
+        ) : null}
         {failed ? (
           <Text style={[styles.aiSub, { color: colors.danger }]} testID="account-share-rare-shots-error">
             {PROFILE_TEXT.shareRareShotsFailed}
