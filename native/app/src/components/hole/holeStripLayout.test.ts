@@ -1,7 +1,17 @@
 // #3042 K7-1: regelen for brikka i hullstripa (Type A). Tallene er målt med
 // Inter 400 på 11 pt: «10–18» er 28,2 pt, «10–» 16,9 pt, «1–9» 16,8 pt og «1–»
 // 10,0 pt. Ni hull, mellomrom og kanter tar 376 pt før brikkas tekst.
-import { chipFit, DEFAULT_FIT, STRIP_EDGE, STRIP_GAP } from './holeStripLayout';
+import {
+  chipFit,
+  DEFAULT_FIT,
+  pageAfterDrag,
+  pageForOffset,
+  startPage,
+  STRIP_EDGE,
+  STRIP_GAP,
+  stripHalves,
+  SWIPE_DISTANCE,
+} from './holeStripLayout';
 
 const TEN = { oneLine: 28.2, twoLine: 16.9 };
 const ONE = { oneLine: 16.8, twoLine: 10 };
@@ -41,5 +51,73 @@ describe('chipFit', () => {
     expect(DEFAULT_FIT).toEqual({ lines: 2, gap: STRIP_GAP, end: STRIP_EDGE });
     expect(chipFit({ width: 0, count: 9, ...TEN })).toEqual(DEFAULT_FIT);
     expect(chipFit({ width: 440, count: 9, oneLine: 0, twoLine: 0 })).toEqual(DEFAULT_FIT);
+  });
+});
+
+// #3042 funn 2: stripa kan dras sidelengs mellom halvdelene.
+const ALL = Array.from({ length: 18 }, (_, i) => i + 1);
+
+describe('stripHalves', () => {
+  it('deler 18 hull i 1–9 og 10–18', () => {
+    expect(stripHalves(ALL)).toEqual([ALL.slice(0, 9), ALL.slice(9)]);
+  });
+
+  it.each([
+    ['første halvdel', ALL.slice(0, 9)],
+    ['andre halvdel (#2752)', ALL.slice(9)],
+  ])('gir ett spill på 9 hull bare én side (%s): ingenting å dra til', (_name, holes) => {
+    expect(stripHalves(holes)).toEqual([holes]);
+  });
+});
+
+describe('startPage', () => {
+  it.each([
+    [1, 0],
+    [9, 0],
+    [10, 1],
+    [18, 1],
+  ])('hull %i åpner side %i', (hole, page) => {
+    expect(startPage(stripHalves(ALL), hole)).toBe(page);
+  });
+
+  it('har bare én side for et spill på andre halvdel', () => {
+    expect(startPage(stripHalves(ALL.slice(9)), 12)).toBe(0);
+  });
+});
+
+describe('pageForOffset', () => {
+  it.each([
+    [0, 0],
+    [196, 0],
+    [197, 1],
+    [393, 1],
+    [500, 1],
+    [-30, 0],
+  ])('rullet %i pt på 393 pt viser side %i', (x, page) => {
+    expect(pageForOffset(x, 393, 2)).toBe(page);
+  });
+
+  it('står på første side før bredden er målt, og når det bare er én side', () => {
+    expect(pageForOffset(200, 0, 2)).toBe(0);
+    expect(pageForOffset(400, 393, 1)).toBe(0);
+  });
+});
+
+describe('pageAfterDrag (redusert bevegelse)', () => {
+  it.each([
+    // [side, dx, ny side]
+    [0, -SWIPE_DISTANCE, 1], // dra mot venstre: 10–18
+    [1, SWIPE_DISTANCE, 0], // dra mot høyre: 1–9
+    [0, SWIPE_DISTANCE, 0], // ingen side til venstre for 1–9
+    [1, -SWIPE_DISTANCE, 1], // ingen side til høyre for 10–18
+    [0, -(SWIPE_DISTANCE - 1), 0], // for kort drag
+    [1, SWIPE_DISTANCE - 1, 1],
+  ])('side %i, dx %i gir side %i', (page, dx, next) => {
+    expect(pageAfterDrag(page, dx, 2)).toBe(next);
+  });
+
+  it('gjør ingenting for et spill på 9 hull', () => {
+    expect(pageAfterDrag(0, -200, 1)).toBe(0);
+    expect(pageAfterDrag(0, 200, 1)).toBe(0);
   });
 });

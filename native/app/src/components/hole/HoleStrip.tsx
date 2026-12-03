@@ -1,9 +1,9 @@
 // #2385: hullstripa øverst på hullsiden, som på designlerretet (`Main`).
 //
-// Én rad uten å rulle: de ni hullene i halvdelen du står i, og en brikke for
-// den andre halvdelen («10–18» eller «1–9») som bytter hvilke ni som vises.
-// Hullet du står på er alltid synlig når siden åpnes. Spilte hull er kremfylte
-// piller, hullet du står på er fylt skog, og de som gjenstår har bare kant.
+// Én rad: de ni hullene i halvdelen du står i, og en brikke for den andre
+// halvdelen («10–18» eller «1–9») som bytter hvilke ni som vises. Hullet du
+// står på er alltid synlig når siden åpnes. Spilte hull er kremfylte piller,
+// hullet du står på er fylt skog, og de som gjenstår har bare kant.
 //
 // #2752: hullene kommer inn utenfra. På en delt cup-dag er de 18 hullene to spill,
 // men stripa er den samme. Har spillet bare én halvdel, står ingen brikke.
@@ -20,16 +20,44 @@
 // og tallene står i `holeStripLayout.ts`. Stripa måler sin egen bredde og
 // brikkas tekst (usynlige kopier med samme skrift), og står som før til begge
 // er målt.
-import { useState } from 'react';
-import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+//
+// #3042 funn 2: stripa kan dras sidelengs. Halvdelene er to sider i en
+// vannrett rullerad som låser seg på hele sider (`pagingEnabled`): dra mot
+// venstre viser 10–18, dra mot høyre viser 1–9. Brikka ruller til den andre
+// siden. Raden tar ikke et trykk når den rulles, så et drag velger aldri et hull.
+// Med «Reduser bevegelse» glir ingenting: raden rulles ikke med fingeren, og et
+// drag eller et trykk på brikka bytter side med en gang. Et spill med én halvdel
+// har ingen rullerad. Hullsiden har ingen annen sidelengs bevegelse der stripa
+// står (sveipet på hullnummeret finnes bare i sollys, og da står ingen stripe).
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  PanResponder,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { Tap } from '../Tap';
 import { FONTS, fraunces, frauncesFamily, TAP, useTheme } from '../../theme';
 import { HOLE_BOX_TEXT_CAP } from './holeTextCap';
-import { CHIP_MARGIN, chipFit, STRIP_EDGE, STRIP_GAP, STRIP_HOLE_W, type ChipFit } from './holeStripLayout';
+import {
+  CHIP_MARGIN,
+  chipFit,
+  pageAfterDrag,
+  pageForOffset,
+  startPage,
+  STRIP_EDGE,
+  STRIP_GAP,
+  STRIP_HOLE_W,
+  stripHalves,
+  type ChipFit,
+} from './holeStripLayout';
 
 export { STRIP_EDGE, STRIP_GAP } from './holeStripLayout';
-
-const HALF = 9;
 
 /**
  * Skjermleserens tekst per hull, ordrett webbens `holes.entry.hullAriaLabel*`
@@ -73,6 +101,30 @@ export function stripSlop(
   return { left, right };
 }
 
+/** Brikkas tekst for halvdelen `holes`: «10–18» på én linje, «10–» over «18» på to. */
+function chipText(holes: readonly number[], lines: 1 | 2): string {
+  return `${holes[0]}–${lines === 2 ? '\n' : ''}${holes[holes.length - 1]}`;
+}
+
+/** «Reduser bevegelse» i telefonens innstillinger, som `ScoreRail`. */
+function useReduceMotion(): boolean {
+  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => {
+        if (alive) setReduceMotion(value);
+      })
+      .catch(() => undefined);
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, []);
+  return reduceMotion;
+}
+
 export function HoleStrip({
   holeNumber,
   holes: allHoles,
@@ -86,37 +138,165 @@ export function HoleStrip({
   filled: readonly number[];
   onGo: (hole: number) => void;
 }) {
-  const { colors, hole, scheme } = useTheme();
-  const currentHalf = holeNumber > HALF ? 1 : 0;
-  const [half, setHalf] = useState(currentHalf);
-  const inHalf = (h: number, which: number) => (h > HALF ? 1 : 0) === which;
-  const holes = allHoles.filter((n) => inHalf(n, half));
-  const otherHoles = allHoles.filter((n) => !inHalf(n, half));
-  // Kremen på skogen i lys drakt; i mørk er skogen salvie, og tallet følger
-  // `onPrimary`.
-  const onCurrent = scheme === 'dark' ? colors.onPrimary : colors.onStrong;
-
-  // #3042 K7-1: brikkas tekst på én og på to linjer, målt i stripas egen bredde.
-  const chipOne = otherHoles.length > 0 ? `${otherHoles[0]}–${otherHoles[otherHoles.length - 1]}` : '';
-  const chipTwo = chipOne.replace('–', '–\n');
-  const [width, setWidth] = useState(0);
+  const halves = stripHalves(allHoles);
+  const [page, setPage] = useState(() => startPage(halves, holeNumber));
+  // Stripas bredde, og hvor raden står rullet når bredden er ny (#3042).
+  const [frame, setFrame] = useState({ width: 0, x: 0 });
   const [measured, setMeasured] = useState<Record<string, number>>({});
+  const reduceMotion = useReduceMotion();
+  const pager = useRef<ScrollView>(null);
+  const paged = halves.length > 1 && frame.width > 0;
+
+  // Hvor raden skal rulles til, og om den glir dit. Rullingen skjer i en effekt,
+  // så dragets handler slipper å lese `pager` (react-hooks/refs).
+  const [jump, setJump] = useState<{ x: number; animated: boolean } | null>(null);
+  useEffect(() => {
+    if (jump) pager.current?.scrollTo({ x: jump.x, y: 0, animated: jump.animated });
+  }, [jump]);
+  const show = (next: number, animated: boolean) => {
+    setPage(next);
+    setJump({ x: next * frame.width, animated });
+  };
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setPage(pageForOffset(event.nativeEvent.contentOffset.x, frame.width, halves.length));
+  };
+  // Med redusert bevegelse rulles ikke raden med fingeren; et drag sidelengs
+  // bytter side med en gang. Terskelen er den samme som sveipet i sollys.
+  const drag = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_event, gesture) =>
+          Math.abs(gesture.dx) > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
+        onPanResponderRelease: (_event, gesture) => {
+          const next = pageAfterDrag(page, gesture.dx, halves.length);
+          if (next === page) return;
+          setPage(next);
+          setJump({ x: next * frame.width, animated: false });
+        },
+      }),
+    [page, halves.length, frame.width],
+  );
+  const startOffset = useMemo(() => ({ x: frame.x, y: 0 }), [frame.x]);
+
   const measure = (text: string) => (event: LayoutChangeEvent) => {
     const w = event.nativeEvent.layout.width;
     setMeasured((prev) => (prev[text] === w ? prev : { ...prev, [text]: w }));
   };
-  const fit = chipFit({
-    width,
-    count: holes.length,
-    oneLine: measured[chipOne] ?? 0,
-    twoLine: measured[chipTwo] ?? 0,
-  });
+  const row = (p: number) => {
+    const other = halves.length > 1 ? halves[1 - p] : null;
+    return (
+      <StripRow
+        key={p}
+        holes={halves[p]}
+        other={other}
+        holeNumber={holeNumber}
+        filled={filled}
+        onGo={onGo}
+        onOther={() => show(1 - p, !reduceMotion)}
+        fit={chipFit({
+          width: frame.width,
+          count: halves[p].length,
+          oneLine: other ? (measured[chipText(other, 1)] ?? 0) : 0,
+          twoLine: other ? (measured[chipText(other, 2)] ?? 0) : 0,
+        })}
+        width={paged ? frame.width : undefined}
+        hidden={paged && p !== page}
+      />
+    );
+  };
 
   return (
     <View
-      style={[styles.row, { gap: fit.gap, paddingRight: otherHoles.length > 0 ? fit.end : STRIP_EDGE }]}
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       testID="hole-strip"
+      onLayout={(event) => {
+        const width = event.nativeEvent.layout.width;
+        // Ny bredde (første måling, eller iPaden snus): siden du står på blir
+        // stående.
+        if (width === frame.width) return;
+        setFrame({ width, x: page * width });
+        setJump({ x: page * width, animated: false });
+      }}
+      {...(paged && reduceMotion ? drag.panHandlers : null)}
+    >
+      {paged ? (
+        <ScrollView
+          ref={pager}
+          horizontal
+          pagingEnabled
+          scrollEnabled={!reduceMotion}
+          showsHorizontalScrollIndicator={false}
+          contentOffset={startOffset}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          testID="hole-strip-pager"
+        >
+          {halves.map((_half, p) => row(p))}
+        </ScrollView>
+      ) : (
+        halves.length > 0 ? row(Math.min(page, halves.length - 1)) : null
+      )}
+      {halves.length > 1 ? (
+        // Tar ikke trykk: ellers ville de usynlige tekstene stjele trykk fra hull 1.
+        <View
+          style={styles.measure}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {halves.flatMap((half) =>
+            ([1, 2] as const).map((lines) => (
+              <Text
+                key={`${half[0]}-${lines}`}
+                maxFontSizeMultiplier={HOLE_BOX_TEXT_CAP}
+                onLayout={measure(chipText(half, lines))}
+                style={styles.chipText}
+                testID={`hole-strip-measure-${half[0]}-${lines}`}
+              >
+                {chipText(half, lines)}
+              </Text>
+            )),
+          )}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Én halvdel: ni hull og brikka for den andre halvdelen. */
+function StripRow({
+  holes,
+  other,
+  holeNumber,
+  filled,
+  onGo,
+  onOther,
+  fit,
+  width,
+  hidden,
+}: {
+  holes: readonly number[];
+  /** Den andre halvdelen, eller `null` når spillet bare har én. */
+  other: readonly number[] | null;
+  holeNumber: number;
+  filled: readonly number[];
+  onGo: (hole: number) => void;
+  onOther: () => void;
+  fit: ChipFit;
+  /** Sidens bredde i rulleraden; uten rullerad fyller raden stripa. */
+  width: number | undefined;
+  /** Siden som er rullet ut av syne, skjules for skjermleseren. */
+  hidden: boolean;
+}) {
+  const { colors, hole, scheme } = useTheme();
+  // Kremen på skogen i lys drakt; i mørk er skogen salvie, og tallet følger
+  // `onPrimary`.
+  const onCurrent = scheme === 'dark' ? colors.onPrimary : colors.onStrong;
+  return (
+    <View
+      style={[styles.row, { gap: fit.gap, paddingRight: other ? fit.end : STRIP_EDGE }, width ? { width } : null]}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      testID={`hole-strip-row-${holes[0]}`}
     >
       {holes.map((n, i) => {
         const isCurrent = n === holeNumber;
@@ -125,7 +305,7 @@ export function HoleStrip({
           <Tap
             key={n}
             onPress={() => onGo(n)}
-            hitSlop={stripSlop(i, holes.length, otherHoles.length > 0, fit.gap)}
+            hitSlop={stripSlop(i, holes.length, other !== null, fit.gap)}
             style={styles.hit}
             testID={`hole-strip-${n}`}
             accessibilityRole="button"
@@ -157,16 +337,16 @@ export function HoleStrip({
           </Tap>
         );
       })}
-      {otherHoles.length > 0 ? (
+      {other ? (
         <Tap
-          onPress={() => setHalf(half === 0 ? 1 : 0)}
+          onPress={onOther}
           // Brikka er smal i designet; trykkflaten går ut til hull 9 og til
           // kanten av skjermen.
           hitSlop={chipSlop(fit)}
           style={styles.chip}
           testID="hole-strip-other-half"
           accessibilityRole="button"
-          accessibilityLabel={`Vis hull ${chipOne}`}
+          accessibilityLabel={`Vis hull ${chipText(other, 1)}`}
         >
           {/* #3042 K7-1 (eierens svar: «Ja, én linje»): «10–18» på én linje der
               den får plass uten at noe annet krymper. Ellers to linjer, «10–»
@@ -176,25 +356,10 @@ export function HoleStrip({
             style={[styles.chipText, { color: colors.muted }]}
             testID="hole-strip-other-half-text"
           >
-            {fit.lines === 1 ? chipOne : chipTwo}
+            {chipText(other, fit.lines)}
           </Text>
         </Tap>
       ) : null}
-      {otherHoles.length > 0
-        ? [chipOne, chipTwo].map((text) => (
-            <Text
-              key={text}
-              maxFontSizeMultiplier={HOLE_BOX_TEXT_CAP}
-              onLayout={measure(text)}
-              style={[styles.chipText, styles.measure]}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              testID={`hole-strip-measure-${text.includes('\n') ? 2 : 1}`}
-            >
-              {text}
-            </Text>
-          ))
-        : null}
     </View>
   );
 }
@@ -214,6 +379,7 @@ const styles = StyleSheet.create({
   number: { ...fraunces(500, 14) },
   chip: { minHeight: TAP, marginLeft: CHIP_MARGIN, justifyContent: 'center' },
   chipText: { fontSize: 11, fontFamily: FONTS.sans },
-  // Usynlig kopi av brikkas tekst, bare for å måle den. Står utenfor raden.
-  measure: { position: 'absolute', top: 0, left: 0, opacity: 0 },
+  // Usynlige kopier av brikkas tekst, bare for å måle dem. Står utenfor raden;
+  // `flex-start` gir hver tekst sin egen bredde.
+  measure: { position: 'absolute', top: 0, left: 0, opacity: 0, alignItems: 'flex-start' },
 });
