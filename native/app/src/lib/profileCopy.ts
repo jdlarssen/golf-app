@@ -236,6 +236,10 @@ export const PROFILE_TEXT = {
   sectionYouDecide: 'Du bestemmer',
   privacyRow: 'Personvernerklæringen',
   privacySublabel: 'Hele teksten, på vanlig norsk',
+  // #3042 K7-9: vilkårene kunne bare åpnes fra vilkårsspørsmålet ved første
+  // innlogging. Raden står rett under personvernerklæringen og heter det
+  // nettets vilkårsside heter (`legal.terms.metaTitle`).
+  termsRow: 'Brukervilkår',
 
   // --- App-egent: «Del sjeldne slag med alle» (#2894) ----------------------
   // Raden under «AI-tekster om meg», med tegningens ord (gruppe 10, rad 99).

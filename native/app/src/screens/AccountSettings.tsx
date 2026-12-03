@@ -63,6 +63,7 @@ import {
   describeDataExportFailure,
   unsentStrokesWarning,
 } from '../lib/profileCopy';
+import { TERMS_PATH } from '../../../../lib/legal/terms';
 import { CONTACT_EMAIL, MODERATION_TEXT, blockedCountLine } from '../lib/moderationCopy';
 import { isStagingBuild } from '../lib/stagingGate';
 import { PRIVACY_PATH, describeWebLinkFailure, openWeb } from '../lib/webLink';
@@ -77,6 +78,7 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
   // Null til et trykk ikke fikk åpnet nettsiden; da står grunnen under raden
   // til neste trykk.
   const [privacyNote, setPrivacyNote] = useState<string | null>(null);
+  const [termsNote, setTermsNote] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   // Null = ingenting galt. Ellers er det linja som skal stå under raden: enten
   // «du er fortsatt logget inn» (sesjonen overlevde, `signout-failed`) eller
@@ -111,6 +113,14 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
     setPrivacyNote(null);
     void openWeb(PRIVACY_PATH).then((result) => {
       if (!result.ok) setPrivacyNote(describeWebLinkFailure(result.reason));
+    });
+  }, []);
+
+  // #3042 K7-9: vilkårene åpnes på samme måte som personvernerklæringen.
+  const onOpenTerms = useCallback(() => {
+    setTermsNote(null);
+    void openWeb(TERMS_PATH).then((result) => {
+      if (!result.ok) setTermsNote(describeWebLinkFailure(result.reason));
     });
   }, []);
 
@@ -254,6 +264,7 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
           onPress={onOpenPrivacy}
           testID="account-privacy"
         />
+        <SettingRow label={PROFILE_TEXT.termsRow} chevron onPress={onOpenTerms} testID="account-terms" />
         <SettingRow
           label={MODERATION_TEXT.blockedRow}
           sublabel={blockedCountLine(blockedCount)}
@@ -271,6 +282,11 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
       {privacyNote ? (
         <Text style={[ui.error, styles.note]} testID="account-privacy-error">
           {privacyNote}
+        </Text>
+      ) : null}
+      {termsNote ? (
+        <Text style={[ui.error, styles.note]} testID="account-terms-error">
+          {termsNote}
         </Text>
       ) : null}
 
