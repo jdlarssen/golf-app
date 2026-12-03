@@ -104,7 +104,16 @@ function Tile({
       >
         {value ?? ''}
       </Text>
-      <Text style={[styles.label, { color: colors.muted }]} numberOfLines={1}>
+      {/* K8-5 (#3042): three tiles share the row, so the label has about 79 pt on
+          a 375 pt screen, and «beste runde» needs 92 pt at the largest text. It
+          stays on one line and shrinks to fit instead of ending in «beste ru…». */}
+      <Text
+        style={[styles.label, { color: colors.muted }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        testID={`${testID}-label`}
+      >
         {label}
       </Text>
     </View>
