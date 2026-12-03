@@ -17,7 +17,7 @@ export const CUP_TEXT = {
   resultsPending: 'Resultatene kommer når cupen avsluttes',
   sideAwardPoints: 'Sidepoeng: {points}',
   matchInProgress: 'Pågår',
-  matchDraft: 'Utkast',
+  matchDraft: 'Ikke startet',
   matchPlayed: 'Spilt',
   matchScorecardsSubmitted: 'Scorekort levert',
   matchDecidedHalved: 'Halvert — {name} trakk seg',
