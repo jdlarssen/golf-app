@@ -109,7 +109,7 @@ export function MatchView({
                   ]}
                   testID={`match-strip-${cell.holeNumber}`}
                 >
-                  <Text style={[ui.num, styles.cellHole, { color: colors.muted }]}>
+                  <Text style={[ui.num, styles.cellHole, { color: cellHoleInk(cell.outcome, colors) }]}>
                     {cell.holeNumber}
                   </Text>
                   <Text
@@ -146,10 +146,21 @@ function stripRows(strip: readonly StripCell[]): StripCell[][] {
 }
 
 /** Et uspilt hull er bare en ramme på bakgrunnen, som webbens tomme ruter. */
-function cellFill(outcome: StripOutcome, colors: ThemeColors): string {
+export function cellFill(outcome: StripOutcome, colors: ThemeColors): string {
   if (outcome === 'W') return colors.accent;
   if (outcome === 'L') return colors.surface;
   return colors.bg;
+}
+
+/**
+ * K8-7 (#3042): hullnummeret over utfallet. `muted` på den gull-fylte flisen
+ * (vunnet hull) var 1,62:1 i mørk drakt (`#9A9180` på `#D4B870`) og 4,56:1 i
+ * lys. Vunne hull bruker blekket som står på gull, 8,70:1 mørkt og 4,92:1 lyst.
+ * De andre flisene er `surface` og `bg`, der `muted` holder 4,8:1 eller mer
+ * i begge draktene.
+ */
+export function cellHoleInk(outcome: StripOutcome, colors: ThemeColors): string {
+  return outcome === 'W' ? colors.onAccent : colors.muted;
 }
 
 function cellInk(outcome: StripOutcome, colors: ThemeColors): string {
