@@ -2,7 +2,7 @@
 
 Denne fila sammenligner motoren i `lib/scoring/` med regelbøkene, format for format. Hver rad er et avvik eller en sjekk uten avvik. Eieren avgjør hver retting for seg, og orkestratoren lager en sak for hver retting eieren sier ja til.
 
-Gjennomgangen går i fire runder. Runde 1 dekker slagspill og stableford. Runde 2 dekker matchspill, runde 3 scramble og patsome, og runde 4 pottspillene.
+Gjennomgangen går i fire runder. Runde 1 dekker slagspill og stableford. Runde 2 dekker matchspill, runde 3 scramble og patsome, og runde 4 pottspillene. Funn som kom etter rundene, står under «Etterfunn».
 
 ## Kilder
 
@@ -208,9 +208,29 @@ Svaret er eierens, ordrett fra chatten med orkestratoren 24.11.2026. Orkestrator
 | F33 | `games.rulebook.test.ts`, samme poeng med banehandicap 0 og 36 |
 | F34 | ingen test: regelboka har ingen regel for spillene |
 
+## Etterfunn 03.12.2026
+
+Mutasjonstestingen i PR #3058 (#2799) fant samme avrundingsfeil som F3 på to steder til. Begge sto under «Observert, ikke rørt» i PR #3007 (#2939). Saken er #3061. Testene står i `lib/scoring/rulebook/team.rulebook.test.ts` og `lib/scoring/rulebook/handicap.rulebook.test.ts`.
+
+Hyppighetstallene kommer fra samme metode som for F3: et eksakt heltallssvar, `floor((2 · teller + nevner) / (2 · nevner))`, mot tallet appen regner i flyttall. Skriptet for lag-handicapet ligger ikke i repoet. Søket gjennom den ekte funksjonen står som test i `teamHandicap.test.ts` og `scoreDifferential.test.ts`.
+
+### Avvik
+
+| Nr | Format | Motoren gjør | Regelen sier | Regneeksempel | Hvor ofte og hvor mye | Forslag | Avgjørelse |
+|---|---|---|---|---|---|---|---|
+| F35 | Texas, Ambrose og Florida. Avviket slår bare ut i Ambrose-formelen for tre spillere. | `scrambleTeamHandicap` (`lib/scoring/teamHandicap.ts`) rundet lag-handicapet med `Math.round`. Ambrose-formelen for tre lagrer 100 / 6 % (`ambroseDefaultPct`), og et tall som skal ende på nøyaktig ,5, kunne havne like under i flyttall og rundes ned. Rettet i #3061: begge avrundingene i funksjonen bruker `roundHalfUp`, som banehandicapet etter F3. Motoren, scorekortet og hullsiden leser tallet fra `scrambleTeamHandicapFor`, så de får samme tall. | NGF 6.2a, s. 55: spillehandicapet «avrundes til nærmeste heltall, hvor 0,5 avrundes oppover». NGF vedlegg C, s. 76: en spiller med plusshandicap beveger seg mot null, «inkludert avrunding» (F10). | Ambrose med tre spillere på banehandicap −5. Summen er −15, og 1/6 av −15 er −2,5. Regelen gir −2. I flyttall ble regnestykket −2,5000000000000004, og appen ga −3. | Hel prosent (1–99) og prosent med to desimaler (det `averagePctToSumPct` lagrer): 0 feil, fordi koden ganger før den deler. Ambrose-formelen for tre: 9 av 1 542 kombinasjoner med heltallssum −40 til 216, og 13 av 1 735 686 med urundet sum (hvert 1/1130). Alle har negativ lagsum. Laget ga ett slag for mye tilbake til banen. Lag med positiv sum får ingen feil. Lagstørrelsene fullt lag, 3 av 4, 2 av 3 og 1 av 2 er med i tallene. | rett | Rettet i #3061, bestemt av orkestratoren som feilretting. Lag-handicapet lagres ikke, så et eksisterende Ambrose-spill med et plusslag viser det nye tallet neste gang tavla regnes. |
+| F36 | Alle formater med personlig differensial, som i F1. | `computeScoreDifferential` (`lib/scoring/scoreDifferential.ts`) rundet tidelen med `Math.round(raw × 10) / 10`. Rettet i #3061: `roundHalfUp(raw × 10) / 10`. Avslutningen (`lib/games/persistScoreDifferentials.ts`), historikken (`lib/stats/roundDifferentials.ts`) og appen (`native/app/src/lib/roundHistory.ts`) regner differensialen med den funksjonen. | NGF 5.1a, s. 40: handicap spilt til «avrundes til nærmeste tiendedel, der 0,5 avrundes oppover». NGF 5.1c, s. 41: en negativ differensial rundes mot null, «-1,55, avrundes det til -1,5». | Slope 100, course rating 60,0 og AGS 65 gir 113 / 100 × 5 = 5,65. Regelen gir 5,7. I flyttall ble 5,65 × 10 lik 56,49999999999999, og appen ga 5,6. Slope 56, course rating 64,4 og AGS 56 gir −16,95. Regelen gir −16,9, og appen ga −17,0. | 947 av 911 736 kombinasjoner med AGS 50–130, course rating 60,0–80,0 og slope 100–155. Med slope 55–155: 2 268 av 1 644 381. Feilen er én tidel. Differensialen vises i handicapformen på nett og i rundehistorikken i appen. | rett | Rettet i #3061, bestemt av orkestratoren som feilretting (søstersted til F35). Gjelder runder som avsluttes etter rettingen, og historikkrunder uten frosset differensial. Lagrede differensialer regnes ikke om, som for F1 (eierens svar 24.11 på #2939: «Nei, bare nye runder»). |
+
+### Testene og funnene, etterfunn
+
+| Funn | Test |
+|---|---|
+| F35 | `team.rulebook.test.ts`, `it` med Ambrose for tre spillere på −5 (rettet i #3061). Søket mot det eksakte svaret står i `teamHandicap.test.ts`: heltallssum −40 til 216 og urundet sum −40 til 60, mot hel prosent, prosent med to desimaler og Ambrose-formelen for tre, for seks lagstørrelser. |
+| F36 | `handicap.rulebook.test.ts`, `it` med 5,65 og −16,95 (rettet i #3061). Søket gjennom den ekte funksjonen står i `scoreDifferential.test.ts`: AGS 50–130, course rating 60,0–80,0 og slope 55–155. |
+
 ## Oppsummering: alle funn
 
-Gjennomgangen gikk i fire runder fra 20. til 24.11.2026. Tabellen viser hvert funn, forslaget, eierens svar og saken rettingen ligger i. Funn uten avvik står samlet per runde.
+Gjennomgangen gikk i fire runder fra 20. til 24.11.2026. Etterfunnene F35 og F36 kom 03.12.2026. Tabellen viser hvert funn, forslaget, eierens svar og saken rettingen ligger i. Funn uten avvik står samlet per runde.
 
 | Nr | Runde | Funn | Forslag | Eierens svar | Sak |
 |---|---|---|---|---|---|
@@ -233,5 +253,7 @@ Gjennomgangen gikk i fire runder fra 20. til 24.11.2026. Tabellen viser hvert fu
 | F26–F27 | 3 | Ingen avvik | la stå | | |
 | F28–F33 | 4 | Ingen avvik | la stå | ikke lagt fram | |
 | F34 | 4 | Hull-for-hull-spillene gir egne slag (utenfor regelboka) | la stå | «La stå» | ingen (#2997 utvides ikke) |
+| F35 | etterfunn | Lag-handicapet i scramble rundet en halv ned i flyttall (Ambrose for tre, plusslag) | rett | ikke lagt fram (orkestratoren bestemte: feilretting) | Rettet i #3061 |
+| F36 | etterfunn | Differensialen rundet en halv ned i flyttall (5,65 ga 5,6) | rett | ikke lagt fram (orkestratoren bestemte: feilretting) | Rettet i #3061 for nye runder |
 
 Svarene for runde 1 kom 20.11, svarene for runde 2 og 3 kom 23.11, og svaret for runde 4 kom 24.11. Kjent avvik står som `it.fails` i `lib/scoring/rulebook/` til rettingen i saken gjør testen om til `it`.
