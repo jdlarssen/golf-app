@@ -39,11 +39,17 @@ Disse er gjensidig utelukkende. **Hvis en test prøver å svare på to spørsmå
 
 #### Mutasjonstesting i evaluatorrunden (#2799)
 
-Endrer en PR en fil i `lib/scoring/`, kan evaluatoren kjøre [mutator](https://github.com/unclebob/mutator) på den fila. Klon mutator og [crapper](https://github.com/unclebob/crapper) som søsken utenfor repoet, og kjør mot en egen worktree uten `.env*`.
+**Ikke i bruk ennå: venter på eierens ja (spurt 03.12.2026). Kjør ikke oppskriften før denne linja er fjernet.**
+
+Endrer en PR en fil i `lib/scoring/`, kan evaluatoren kjøre [mutator](https://github.com/unclebob/mutator) på den fila. Disse sperrene gjelder hver gang:
+
+- **Låste versjoner:** klon mutator på `a5a0cb803` og [crapper](https://github.com/unclebob/crapper) på `6fd92c4c9` som søsken utenfor repoet. En nyere versjon krever at noen leser diffen først.
+- **Tomt miljø:** kjør verktøyene bare med `env -i HOME="<tom mappe>" PATH="$PATH"`, mot en egen worktree uten `.env*`. Arbeidsmappene til mutator lenker alle filer i prosjektroten.
+- **Nedlasting:** avhengigheten `tree-sitter-language-pack` 1.29.0 henter ved første kjøring en ferdigbygd parser-pakke på 28 MB fra `https://github.com/xberg-io/tree-sitter-language-pack/releases/download/v1.29.0/parsers-macos-arm64.tar.zst`. Den havner i den tomme HOME-mappa. Slett mappa etterpå.
 
 1. Finn testfilene som importerer fila: `grep -rl "/<modul>'" lib/scoring --include='*.test.ts'`.
 2. Nulltest: sett inn én mutant for hånd (for eksempel `+` → `-`), se testene bli røde, og tilbakestill.
-3. Kjør `<mutator>/mutator --no-coverage --mutate-all --max-workers 6 --test-command "npx vitest run --environment node --exclude 'target/**' <testfilene>" lib/scoring/<fil>.ts`.
+3. Kjør `env -i HOME="<tom mappe>" PATH="$PATH" <mutator>/mutator --no-coverage --mutate-all --max-workers 6 --test-command "npx vitest run --environment node --exclude 'target/**' <testfilene>" lib/scoring/<fil>.ts`.
 4. Merk hver overlevende som hull i testene, likeverdig kode eller død kode. Et lite hull tettes i PR-en: rød med mutanten, grønn uten.
 
 Pris målt 03.12.2026 med seks arbeidere: 9–31 s per fil i handicap-kjeden (3–51 steder), om lag 20 s for en fil med 50 steder. Bruk aldri hele `lib/scoring` som testkommando (4 s per mutant). Slett `target/` og `.metrics/` etterpå.
