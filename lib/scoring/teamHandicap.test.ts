@@ -204,7 +204,7 @@ describe('scrambleTeamHandicap rounds a half up (#3061, F35)', () => {
   // which is a whole number of 1/1130 (index in tenths × slope / 113).
   it('matches the exact answer for an unrounded sum −40 to 60 in steps of 1/1130', () => {
     // 181 million calls. A local binding skips the module's getter on each
-    // call, which takes the test from 1,7 s to under one second.
+    // call: about 0,6 s instead of 1,7 s on an idle machine.
     const teamHandicap = scrambleTeamHandicap;
     let mismatches = 0;
     let checked = 0;
