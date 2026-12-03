@@ -15,11 +15,19 @@
 // #2928: `hitSlop` lar flatene møtes, uten å endre det som tegnes. Hvert hull
 // tar halve mellomrommet (2 pt) på hver side, det første går ut til kanten av
 // skjermen, og det siste før brikka stopper der brikkas egen utvidelse begynner.
+//
+// #3042 K7-1: brikka står på én linje der den får plass, ellers på to. Regelen
+// og tallene står i `holeStripLayout.ts`. Stripa måler sin egen bredde og
+// brikkas tekst (usynlige kopier med samme skrift), og står som før til begge
+// er målt.
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Tap } from '../Tap';
 import { FONTS, fraunces, frauncesFamily, TAP, useTheme } from '../../theme';
 import { HOLE_BOX_TEXT_CAP } from './holeTextCap';
+import { CHIP_MARGIN, chipFit, STRIP_EDGE, STRIP_GAP, STRIP_HOLE_W, type ChipFit } from './holeStripLayout';
+
+export { STRIP_EDGE, STRIP_GAP } from './holeStripLayout';
 
 const HALF = 9;
 
@@ -38,18 +46,27 @@ function stripLabel(n: number, filled: boolean, current: number): string {
   return STRIP_LABELS[key].replace('{n}', String(n));
 }
 
-/** Mellomrommet mellom to hull, og luften fra kanten til det første. */
-export const STRIP_GAP = 4;
-export const STRIP_EDGE = 16;
-/** Brikka: ut til hull 9 (mellomrommet og egen marg) og til kanten av skjermen. */
-export const CHIP_SLOP = { left: 6, right: 16 };
+/**
+ * Brikka: ut til hull 9 (mellomrommet og egen marg) og til kanten av skjermen.
+ * `CHIP_SLOP` er slik det står før noe er målt (#3042).
+ */
+export function chipSlop(fit: Pick<ChipFit, 'gap' | 'end'>): { left: number; right: number } {
+  return { left: fit.gap + CHIP_MARGIN, right: fit.end };
+}
+export const CHIP_SLOP = chipSlop({ gap: STRIP_GAP, end: STRIP_EDGE });
 
 /**
  * #2928: hvor langt trykkflaten til hull nummer `i` i raden går ut på hver side.
- * Uten brikke går det siste hullet ut til kanten, som det første.
+ * Uten brikke går det siste hullet ut til kanten, som det første. `gap` er
+ * mellomrommet raden står med (#3042: smalere på 375 pt).
  */
-export function stripSlop(i: number, count: number, chip: boolean): { left: number; right: number } {
-  const half = STRIP_GAP / 2;
+export function stripSlop(
+  i: number,
+  count: number,
+  chip: boolean,
+  gap: number = STRIP_GAP,
+): { left: number; right: number } {
+  const half = gap / 2;
   const left = i === 0 ? STRIP_EDGE : half;
   // Brikkas `hitSlop.left` (6) dekker hele luften fram til den (4 + 2).
   const right = i < count - 1 ? half : chip ? 0 : STRIP_EDGE;
@@ -79,8 +96,28 @@ export function HoleStrip({
   // `onPrimary`.
   const onCurrent = scheme === 'dark' ? colors.onPrimary : colors.onStrong;
 
+  // #3042 K7-1: brikkas tekst på én og på to linjer, målt i stripas egen bredde.
+  const chipOne = otherHoles.length > 0 ? `${otherHoles[0]}–${otherHoles[otherHoles.length - 1]}` : '';
+  const chipTwo = chipOne.replace('–', '–\n');
+  const [width, setWidth] = useState(0);
+  const [measured, setMeasured] = useState<Record<string, number>>({});
+  const measure = (text: string) => (event: LayoutChangeEvent) => {
+    const w = event.nativeEvent.layout.width;
+    setMeasured((prev) => (prev[text] === w ? prev : { ...prev, [text]: w }));
+  };
+  const fit = chipFit({
+    width,
+    count: holes.length,
+    oneLine: measured[chipOne] ?? 0,
+    twoLine: measured[chipTwo] ?? 0,
+  });
+
   return (
-    <View style={styles.row} testID="hole-strip">
+    <View
+      style={[styles.row, { gap: fit.gap, paddingRight: otherHoles.length > 0 ? fit.end : STRIP_EDGE }]}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      testID="hole-strip"
+    >
       {holes.map((n, i) => {
         const isCurrent = n === holeNumber;
         const isFilled = filled.includes(n);
@@ -88,7 +125,7 @@ export function HoleStrip({
           <Tap
             key={n}
             onPress={() => onGo(n)}
-            hitSlop={stripSlop(i, holes.length, otherHoles.length > 0)}
+            hitSlop={stripSlop(i, holes.length, otherHoles.length > 0, fit.gap)}
             style={styles.hit}
             testID={`hole-strip-${n}`}
             accessibilityRole="button"
@@ -125,17 +162,39 @@ export function HoleStrip({
           onPress={() => setHalf(half === 0 ? 1 : 0)}
           // Brikka er smal i designet; trykkflaten går ut til hull 9 og til
           // kanten av skjermen.
-          hitSlop={CHIP_SLOP}
+          hitSlop={chipSlop(fit)}
           style={styles.chip}
           testID="hole-strip-other-half"
           accessibilityRole="button"
-          accessibilityLabel={`Vis hull ${otherHoles[0]}–${otherHoles[otherHoles.length - 1]}`}
+          accessibilityLabel={`Vis hull ${chipOne}`}
         >
-          {/* To linjer, «10–» over «18», som designet: det er ikke plass til
-              begge på én linje etter ni hull. */}
-          <Text maxFontSizeMultiplier={HOLE_BOX_TEXT_CAP} style={[styles.chipText, { color: colors.muted }]}>{`${otherHoles[0]}–\n${otherHoles[otherHoles.length - 1]}`}</Text>
+          {/* #3042 K7-1 (eierens svar: «Ja, én linje»): «10–18» på én linje der
+              den får plass uten at noe annet krymper. Ellers to linjer, «10–»
+              over «18», som designet (#2385). */}
+          <Text
+            maxFontSizeMultiplier={HOLE_BOX_TEXT_CAP}
+            style={[styles.chipText, { color: colors.muted }]}
+            testID="hole-strip-other-half-text"
+          >
+            {fit.lines === 1 ? chipOne : chipTwo}
+          </Text>
         </Tap>
       ) : null}
+      {otherHoles.length > 0
+        ? [chipOne, chipTwo].map((text) => (
+            <Text
+              key={text}
+              maxFontSizeMultiplier={HOLE_BOX_TEXT_CAP}
+              onLayout={measure(text)}
+              style={[styles.chipText, styles.measure]}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              testID={`hole-strip-measure-${text.includes('\n') ? 2 : 1}`}
+            >
+              {text}
+            </Text>
+          ))
+        : null}
     </View>
   );
 }
@@ -144,7 +203,7 @@ export function HoleStrip({
 // 4 pt mellom fra 16 pt inn, og brikker på 22 × 30 pt med helt runde ender.
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: STRIP_GAP, paddingTop: 6, paddingHorizontal: STRIP_EDGE },
-  hit: { width: 34, height: TAP, alignItems: 'center', justifyContent: 'center' },
+  hit: { width: STRIP_HOLE_W, height: TAP, alignItems: 'center', justifyContent: 'center' },
   pill: {
     width: 22,
     height: 30,
@@ -153,6 +212,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   number: { ...fraunces(500, 14) },
-  chip: { minHeight: TAP, marginLeft: 2, justifyContent: 'center' },
+  chip: { minHeight: TAP, marginLeft: CHIP_MARGIN, justifyContent: 'center' },
   chipText: { fontSize: 11, fontFamily: FONTS.sans },
+  // Usynlig kopi av brikkas tekst, bare for å måle den. Står utenfor raden.
+  measure: { position: 'absolute', top: 0, left: 0, opacity: 0 },
 });
