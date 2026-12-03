@@ -2,14 +2,16 @@
 // skjerm. Serveren sletter bare det som ikke er startet, og sier hva som følger med. En cup
 // som alt er borte, er det du ville, så det regnes som slettet (et tapt svar og nytt trykk).
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppCupDeletePreview } from '../../../../lib/cup/appCupDeleteView';
+import type { AppCupStatus } from '../../../../lib/cup/appCupView';
+import { fetchCup } from '../data/cup';
 import { deleteCup, fetchCupDeletePreview } from '../data/cupSetup';
 import { backTo } from '../lib/backTo';
-import { DELETE_APP_TEXT, DELETE_TEXT, deleteFailureText } from '../lib/cupDeleteCopy';
+import { DELETE_TEXT, deleteFailureText, lockedTextFor } from '../lib/cupDeleteCopy';
 import { SETUP_APP_TEXT, setupLoadFailureText } from '../lib/cupSetupCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
@@ -25,6 +27,10 @@ export function CupDelete({ route, navigation }: ScreenProps<'CupDelete'>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
+  // The delete preview only says «draft or not». The locked page needs to know
+  // whether the cup is finished, so it asks for the cup's status (K7-13). Until
+  // the answer is in, or if it fails, the page uses the «started» wording.
+  const [cupStatus, setCupStatus] = useState<AppCupStatus | null>(null);
   // Knappen er deaktivert først når `busy` er tegnet. Refen stopper trykk nummer to før det.
   const sending = useRef(false);
 
@@ -46,6 +52,18 @@ export function CupDelete({ route, navigation }: ScreenProps<'CupDelete'>) {
       void load();
     }, [load]),
   );
+
+  const isLocked = locked || (preview !== null && !preview.draft);
+  useEffect(() => {
+    if (!isLocked) return;
+    let cancelled = false;
+    void fetchCup(cupId).then((result) => {
+      if (!cancelled && result.ok) setCupStatus(result.view.status);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLocked, cupId]);
 
   const leave = () => backTo(navigation, 'Cup', { cupId });
 
@@ -111,13 +129,14 @@ export function CupDelete({ route, navigation }: ScreenProps<'CupDelete'>) {
   );
 
   if (locked || !preview.draft) {
+    const lockedText = lockedTextFor(cupStatus);
     return (
       <ScrollView contentContainerStyle={scroll} testID="cup-delete-screen">
         <View testID="cup-delete-locked">
           <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
-            {DELETE_APP_TEXT.lockedHeading}
+            {lockedText.heading}
           </Text>
-          <Text style={[styles.body, { color: colors.text }]}>{DELETE_APP_TEXT.lockedBody}</Text>
+          <Text style={[styles.body, { color: colors.text }]}>{lockedText.body}</Text>
         </View>
         <View style={styles.actions}>{cancel}</View>
       </ScrollView>

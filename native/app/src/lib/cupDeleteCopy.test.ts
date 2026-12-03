@@ -1,6 +1,6 @@
 // #2752: ordene på slette-skjermen er nettets.
 import source from '../../../../messages/no.json';
-import { DELETE_APP_TEXT, DELETE_TEXT, SESSION_DELETE_TEXT, deleteFailureText } from './cupDeleteCopy';
+import { DELETE_APP_TEXT, DELETE_TEXT, SESSION_DELETE_TEXT, deleteFailureText, lockedTextFor } from './cupDeleteCopy';
 import { LINEUP_TEXT } from './cupLineupCopy';
 import { SETUP_APP_TEXT } from './cupSetupCopy';
 import { formatMessage } from './kavalkadeCopy';
@@ -52,5 +52,20 @@ describe('hva appen sier når det ikke går', () => {
 
   it('appens egne setninger er på plass', () => {
     expect(DELETE_APP_TEXT.lockedHeading).toBe('Cupen er startet');
+  });
+
+  // K7-13: a finished cup is not «i gang». It gets its own heading and body.
+  it('velger låsteksten etter statusen på cupen', () => {
+    expect(lockedTextFor('finished')).toEqual({
+      heading: 'Cupen er avsluttet',
+      body: 'En avsluttet cup kan ikke slettes i appen.',
+    });
+    expect(lockedTextFor('finished').body).not.toMatch(/i gang/);
+    for (const status of ['active', 'draft', null] as const) {
+      expect(lockedTextFor(status)).toEqual({
+        heading: 'Cupen er startet',
+        body: 'En cup som er i gang, kan ikke slettes i appen.',
+      });
+    }
   });
 });
