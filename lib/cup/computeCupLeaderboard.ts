@@ -120,12 +120,16 @@ export function cupMatchDecision(
 }
 
 /**
- * True når kampen er ferdig i regnskapets forstand: spilt ferdig ELLER avgjort
- * ved trekk. Driver «X av N matcher spilt» og `remainingMatches` — en kamp som
- * aldri skal spilles er ikke «gjenstående».
+ * True når kampen er ferdig i regnskapets forstand: den har et resultat ELLER
+ * er avgjort ved trekk — samme regel som poengene (`cupMatchDecision`). Driver
+ * «X av N matcher spilt» og `remainingMatches`.
+ *
+ * #3042 K7-12: en kamp som «Avslutt likevel» stoppet midt i runden står som
+ * `finished` uten resultat og gir ingen poeng. Den er ikke spilt, så den
+ * teller ikke her heller.
  */
 export function isCupMatchSettled(input: CupMatchInput): boolean {
-  return input.status === 'finished' || input.withdrawal != null;
+  return cupMatchDecision(input) !== null;
 }
 
 /**
