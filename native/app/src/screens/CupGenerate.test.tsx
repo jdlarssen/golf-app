@@ -169,6 +169,16 @@ describe('steg 1', () => {
     expect(screen.getByTestId('cup-generate-next')).toBeEnabled();
   });
 
+  // #3042 K7-19: the teams saved under «Spillere» are already in place.
+  it('starter fra lagene som er lagret under «Spillere»', async () => {
+    const saved = PLAYERS.map((p, i) => ({ ...p, teamNumber: i < 2 ? (1 as const) : (2 as const) }));
+    answer(view({ players: saved, plan: { ...view().plan!, presetId: 'klassisk' } }));
+    await renderScreen();
+    expect(screen.getByTestId('cup-generate-count-team1')).toHaveTextContent('2');
+    expect(screen.queryByTestId('cup-generate-block')).toBeNull();
+    expect(screen.getByTestId('cup-generate-next')).toBeEnabled();
+  });
+
   it('ujevne lag sier fra', async () => {
     await renderScreen();
     await assign('a', 'team1');

@@ -18,6 +18,7 @@ import {
   canAdvanceRoster,
   changeMatchPlayer,
   generateMatchPlan,
+  initialTeamAssignments,
   isSplitDayPreset,
   plannedMatchTotal,
   rosterBlock,
@@ -77,6 +78,9 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
     if (!latest.isCurrent(token)) return;
     if (result.ok) {
       setView(result.view);
+      // #3042 K7-19: start from the teams saved under «Spillere». A player the
+      // organiser already moved keeps that place on a new read.
+      setAssignments((prev) => initialTeamAssignments(result.view.players, prev));
       setFailure(null);
     } else {
       if (result.reason === 'not_found' || result.reason === 'not_manager') setView(null);

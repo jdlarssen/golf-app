@@ -7,6 +7,7 @@ import {
   changeMatchPlayer,
   effectiveStrokes,
   generateMatchPlan,
+  initialTeamAssignments,
   plannedMatchTotal,
   rosterBlock,
   sessionCountRowsFor,
@@ -107,6 +108,26 @@ describe('antall og hva som stopper «Neste»', () => {
     const changed = changeMatchPlayer(matches, matches[0].id, 'side1', 0, 'nord-4');
     expect(changed[0].side1).toEqual(['nord-4']);
     expect(changed[1]).toBe(matches[1]);
+  });
+});
+
+// #3042 K7-19: «Fordel & generer» starts from the teams saved under «Spillere».
+describe('initialTeamAssignments', () => {
+  const player = (id: string, teamNumber?: 1 | 2 | null) => ({ id, displayName: id, hcpIndex: 0, teamNumber });
+
+  it('starter fra lagene som er lagret, og resten uten lag', () => {
+    expect(initialTeamAssignments([player('a', 1), player('b', 2), player('c', null), player('d')], {})).toEqual({
+      a: 'team1',
+      b: 'team2',
+      c: 'unassigned',
+      d: 'unassigned',
+    });
+  });
+
+  it('en ny lesing flytter ingen som arrangøren alt har flyttet', () => {
+    expect(
+      initialTeamAssignments([player('a', 1), player('b', 2), player('e', 1)], { a: 'team2', b: 'unassigned' }),
+    ).toEqual({ a: 'team2', b: 'unassigned', e: 'team1' });
   });
 });
 
