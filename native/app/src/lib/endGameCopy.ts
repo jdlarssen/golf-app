@@ -30,15 +30,25 @@ import { WEB_LINK_TEXT } from './webLink';
 import type { DeliveryCounts, FinishSlot } from './endGamePlan';
 
 /**
+ * Veien ut når et kort mangler godkjenning (K7-18), fra `approvalHelpFor`:
+ * `peer` en medspiller godkjenner, `on_behalf` bare arrangøren kan
+ * («Godkjenn på vegne av gruppa»), `own_card` arrangørens eget kort uten noen
+ * som kan godkjenne det.
+ */
+export type ApprovalHelp = 'peer' | 'on_behalf' | 'own_card';
+
+/**
  * Hvorfor avslutningen ikke gikk gjennom.
  *
  * @param reason koden fra `finishRound`.
  * @param names navnene bak `blockedUserIds` — skjermen slår dem opp i
  *   rosteret først, for datalaget kjenner bare id-er.
+ * @param approvalHelp bare for `not-all-approved`: hvem som kan godkjenne.
  */
 export function describeEndRoundFailure(
   reason: EndRoundFailure,
   names: readonly string[] = [],
+  approvalHelp: ApprovalHelp = 'peer',
 ): string {
   const who = formatNameList(names);
   switch (reason) {
@@ -61,6 +71,11 @@ export function describeEndRoundFailure(
         ? `${who} har fortsatt ikke levert. Kryss av, så avslutter du likevel.`
         : 'Noen har fortsatt ikke levert. Hent listen på nytt og prøv igjen.';
     case 'not-all-approved':
+      // K7-18: «En medspiller må godkjenne» er en blindvei når ingen kan.
+      if (approvalHelp === 'on_behalf') {
+        return `${who ? `Kortet til ${who}` : 'Et kort'} mangler godkjenning, og ingen medspiller kan godkjenne det. Trykk «${END_GAME_TEXT.approveOnBehalf}» i lista, så kan du avslutte.`;
+      }
+      if (approvalHelp === 'own_card') return END_GAME_TEXT.ownCardNoPeer;
       return who
         ? `Kortet til ${who} mangler godkjenning. En medspiller må godkjenne før du avslutter.`
         : 'Et kort mangler godkjenning. En medspiller må godkjenne før du avslutter.';

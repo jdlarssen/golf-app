@@ -93,6 +93,19 @@ describe('describeEndRoundFailure', () => {
     expect(isFinishedSentence(describeEndRoundFailure(reason))).toBe(true);
   });
 
+  it('K7-18: når ingen medspiller kan godkjenne, peker teksten til «Godkjenn på vegne av gruppa»', () => {
+    const text = describeEndRoundFailure('not-all-approved', ['Kari'], 'on_behalf');
+    expect(text).toContain('Kortet til Kari mangler godkjenning');
+    expect(text).toContain('«Godkjenn på vegne av gruppa»');
+    expect(text).not.toContain('En medspiller må godkjenne');
+    expect(describeEndRoundFailure('not-all-approved', [], 'on_behalf')).toContain('Et kort mangler godkjenning');
+    expect(isFinishedSentence(text)).toBe(true);
+    // Uten svar fra regelen står den gamle linja.
+    expect(describeEndRoundFailure('not-all-approved', ['Kari'])).toContain('En medspiller må godkjenne');
+    // Eget kort uten noen som kan godkjenne: samme vei ut som i lista.
+    expect(describeEndRoundFailure('not-all-approved', ['Per'], 'own_card')).toBe(END_GAME_TEXT.ownCardNoPeer);
+  });
+
   it('bruker webbens ordlyd der webben har en', () => {
     // Paritetsport: rettes en av strengene på web uten at appen følger etter,
     // blir denne rød. Ellers får arrangøren to ulike forklaringer på samme
