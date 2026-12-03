@@ -134,6 +134,12 @@ NY ENDRING
 
 ## Prosess-disiplin (gjelder alle refactors)
 
+### Lås oppførselen før refactor
+
+Kjør testene som dekker koden og se dem grønne FØR du endrer strukturen. Mangler de, skriv én Type A-test som låser dagens oppførsel. Etter refactoren skal de samme testene være grønne uten endring.
+
+**Symptom på brudd:** Testene ble endret sammen med koden, og ingen kan si om oppførselen er lik.
+
 ### Check Alignment før batch
 
 For refactor-oppgaver som rører 3+ filer: vis skjelett på ÉN fil først, vent på eksplisitt go-ahead, deretter batch resten. Forhindrer at en feilantakelse multipliseres med antall filer.

@@ -18,6 +18,9 @@ test runner's update flag.
 2. **Red before green.** Where a test precedes the fix/feature: take the edge-case table
    from intake (T1 step 4) → write the test → watch it FAIL → implement → green.
    A test that never failed proves nothing. Exit condition: you saw the red run.
+   A test written together with the code, not before it: ask whether it would still pass
+   if the function under test returned nothing (`undefined`, `[]`, `null`). Yes → the
+   test asserts nothing; rewrite or delete it.
 
 3. **Time rules:** no absolute timestamps near now()-dependent logic. Use offsets
    relative to the current clock, or fake/frozen timers (this stack's idiom:

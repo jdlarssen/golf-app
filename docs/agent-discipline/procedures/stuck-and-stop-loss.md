@@ -18,8 +18,11 @@ no file, environment or data change in between.
    - EVIDENCE — outputs/artifacts collected.
    - ELIMINATED — hypotheses ruled out, with the proof.
    - OPEN — what you still don't know.
+   - PREMISE — the one-sentence assumption the failed attempts share. Name who holds it
+     (code, data, environment, instruction).
 
-3. **Pick exactly one** of:
+3. **A new fix may not start until the PREMISE line is written and either proven or
+   replaced.** Then pick exactly one of:
    a. **Re-diagnose:** back to T4 with a widened frame — read the full call path,
       re-check one thing you marked "obvious" or UNAFFECTED.
    b. **Small experiment:** the cheapest probe that discriminates between the remaining
