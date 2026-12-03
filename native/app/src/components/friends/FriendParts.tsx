@@ -65,7 +65,7 @@ export function Avatar({
   size?: AvatarSize;
   initials?: string | null;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const look =
     tone === 'strong'
       ? { bg: colors.surfaceStrong, ink: colors.onStrong }
@@ -74,7 +74,14 @@ export function Avatar({
         : { bg: colors.trackBg, ink: colors.muted };
   return (
     <View
-      style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: look.bg }]}
+      style={[
+        styles.avatar,
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: look.bg },
+        // K8-8: i natt er `primarySoft` nesten lik kortet (kontrast 1,03), så
+        // «Du»-sirkelen forsvant. Ringen i `primary` gir 5,66 mot kortet. Lys
+        // drakt er som i designet.
+        tone === 'soft' && scheme === 'dark' ? { borderWidth: 1.5, borderColor: colors.primary } : null,
+      ]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
