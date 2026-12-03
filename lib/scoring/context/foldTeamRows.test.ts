@@ -282,6 +282,17 @@ describe('foldTeamRows — onto: teamCaptain', () => {
     expect(holeNumbersFor(folded, 'b')).toStrictEqual([]);
     expect(folded.find((r) => r.holeNumber === 5)?.strokes).toBe(7);
   });
+
+  it('beholder eierens putter også når kapteinens gamle rad vinner og ligger på kapteinen', () => {
+    const folded = foldTeamRows({
+      roster: ROSTER_CAPTAIN_WD,
+      rows: [row('a', 5, 4, { putts: 1 }), row('b', 5, null, { putts: 2 })],
+      mode: 'texas_scramble',
+      onto: 'teamCaptain',
+    });
+
+    expect(folded).toStrictEqual([row('a', 5, 4, { putts: 2 })]);
+  });
 });
 
 describe('foldTeamScoreRows — snake_case-rader fra PostgREST', () => {
@@ -356,6 +367,11 @@ describe('foldRowsOntoOwner — én eier sett fra seeren', () => {
   it('lar radene stå uten tidligere eiere', () => {
     const rows = holes('a', 1, 2);
     expect(foldRowsOntoOwner(rows, 'texas_scramble', 'b', [])).toStrictEqual(rows);
+  });
+
+  it('lar radene stå uten eier, også med tidligere eiere', () => {
+    const rows = holes('a', 1, 2);
+    expect(foldRowsOntoOwner(rows, 'texas_scramble', null, ['a'])).toStrictEqual(rows);
   });
 
   it('sorterer de tidligere eierne selv, siste eier først', () => {

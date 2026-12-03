@@ -123,4 +123,42 @@ describe('buildModeResultFromData', () => {
     ]);
     expect(result.teams[0].missingHoles).toEqual([]);
   });
+
+  const SOLO_GAME: GameForScoring = {
+    id: 'game-1',
+    game_mode: 'solo_strokeplay',
+    mode_config: { kind: 'solo_strokeplay', team_size: 1 },
+    course_id: 'course-1',
+  };
+  const solo = { ...player('p1', 1), team_number: null, flight_number: null };
+
+  it('gives no result without holes in scope or without players', () => {
+    expect(buildModeResultFromData(SOLO_GAME, [solo], [], [])).toBeNull();
+    expect(buildModeResultFromData(SOLO_GAME, [], HOLES_18, [])).toBeNull();
+  });
+
+  it('gives a result for one player on one hole', () => {
+    const result = buildModeResultFromData(SOLO_GAME, [solo], HOLES_18.slice(0, 1), [scoreRow('p1', 1, 4)]);
+    expect(result?.kind).toBe('solo_strokeplay');
+  });
+
+  it('never puts a player without a team on team 1 (#844: the column is nullable)', () => {
+    const game: GameForScoring = {
+      id: 'game-1',
+      game_mode: 'best_ball',
+      mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 },
+      course_id: 'course-1',
+    };
+    const result = buildModeResultFromData(
+      game,
+      [
+        { ...player('p1', 1), flight_number: null },
+        { ...player('p2', 2), flight_number: null },
+        { ...player('p3', 1), team_number: null, flight_number: null },
+      ],
+      HOLES_18,
+      [],
+    ) as BestBallResult;
+    expect(result.teams.find((t) => t.teamNumber === 1)?.playerIds).toEqual(['p1']);
+  });
 });

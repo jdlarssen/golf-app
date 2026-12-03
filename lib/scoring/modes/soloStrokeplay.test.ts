@@ -512,6 +512,22 @@ describe('soloStrokeplay.compute — per-hull holes-eksponering (#496)', () => {
     expect(result.holes[0].strokeIndex).toBe(1);
   });
 
+  it('hull i omvendt rekkefølge gir samme tavle: plass i er hull i+1', () => {
+    // u1 er best på de første ni, u2 på de siste ni: likt totalt, u2 vinner på siste ni.
+    const scores = Array.from({ length: 18 }, (_, i) => [
+      { userId: 'u1', holeNumber: i + 1, gross: i < 9 ? 4 : 5 },
+      { userId: 'u2', holeNumber: i + 1, gross: i < 9 ? 5 : 4 },
+    ]).flat();
+    const players = [solo('u1'), solo('u2')];
+    const sorted = compute(makeCtx({ players, holes: par4Holes(18), scores }));
+    const reversed = compute(makeCtx({ players, holes: par4Holes(18).reverse(), scores }));
+    expect(sorted.players.map((p) => [p.userId, p.rank, p.decidedBy])).toEqual([
+      ['u2', 1, null],
+      ['u1', 2, 'back9'],
+    ]);
+    expect(reversed).toEqual(sorted);
+  });
+
   it('perPlayer har gross + net; netto trekker fra tildelte slag', () => {
     // u1 hcp 18 → 1 slag på hvert hull (SI 1-18). gross 5 → net 4.
     const ctx = makeCtx({
@@ -853,6 +869,53 @@ describe('soloStrokeplay.compute — countback: rulebook (#2940)', () => {
     expect(line(compute(ctx(config as GameModeConfig)))).toEqual([
       ['W', 1, 75, 3, [], null],
       ['R', 2, 75, 3, [], 'front6'],
+    ]);
+  });
+
+  // Hole 18 is par 4 from the men's tee and par 5 from the ladies' tee.
+  const mixedParCtx = (mode_config: GameModeConfig, grossM: number[], grossL: number[]): ScoringContext => ({
+    game: { id: 'g1', game_mode: 'solo_strokeplay', mode_config },
+    players: [
+      { userId: 'M', teamNumber: null, flightNumber: null, courseHandicap: 0, teeGender: 'mens' },
+      { userId: 'L', teamNumber: null, flightNumber: null, courseHandicap: 0, teeGender: 'ladies' },
+    ],
+    holes: par4Holes(18).map((h) =>
+      h.number === 18 ? { ...h, parByGender: { mens: 4, ladies: 5, juniors: 4 } } : h,
+    ),
+    scores: [
+      ...grossM.map((gross, i) => ({ userId: 'M', holeNumber: i + 1, gross })),
+      ...grossL.map((gross, i) => ({ userId: 'L', holeNumber: i + 1, gross })),
+    ],
+  });
+
+  it('net to par counts back on gross − own par: par on hole 18 from each tee stays level', () => {
+    const fours = Array(18).fill(4);
+    const result = compute(
+      mixedParCtx(
+        { ...PLAIN, ranking: 'net_to_par', countback: 'rulebook' },
+        fours,
+        fours.map((g, i) => (i === 17 ? 5 : g)),
+      ),
+    );
+    expect(line(result)).toEqual([
+      ['M', 1, 72, 0, ['L'], null],
+      ['L', 1, 73, 0, ['M'], null],
+    ]);
+  });
+
+  it('net total counts back on gross by position: the ladies\' 5 on hole 18 loses the last nine', () => {
+    // Level on 73 net; M's extra stroke is on hole 1, L's on hole 18.
+    const fours = Array(18).fill(4);
+    const result = compute(
+      mixedParCtx(
+        { ...PLAIN, countback: 'rulebook' },
+        fours.map((g, i) => (i === 0 ? 5 : g)),
+        fours.map((g, i) => (i === 17 ? 5 : g)),
+      ),
+    );
+    expect(line(result)).toEqual([
+      ['M', 1, 73, 1, [], null],
+      ['L', 2, 73, 0, [], 'back9'],
     ]);
   });
 });
