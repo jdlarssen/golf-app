@@ -29,37 +29,36 @@ Bildene lastes opp i rekkefølgen filnavnene har:
 
 ## Slik ble de laget
 
-- **Koden:** `main` på `69a2d2dae`, samme kilde som bygget 1.2.0 (4) i TestFlight. Appen kjørte
-  som Debug-bygg med JavaScript fra Metro, i en iPhone 17 Pro Max-simulator (iOS 26.5) og i
-  Android-emulatoren `torny_api36` (Pixel 7-profil, API 36) med skjermen satt til 1080 × 1920.
-- **`02-hullet.png` er tatt på nytt 03.12.2026** i alle tre mappene, fra `cb1694a44`
-  (`origin/main` med #3047, der `formatCapturesPutts` svarer `false` for alle formater), så
-  hullskjermen står uten «Registrer putter». De andre sju bildene i hver mappe er fortsatt fra
-  `69a2d2dae` (18.10). Samme metode som under, med to forskjeller: Debug-appen er
-  `~/Library/Developer/TornySim/TrnyDev.app` på en egen iPhone 17 Pro Max-enhet, og fiksturen
-  har én Stableford-runde (Høstpokalen, Byneset North) med oppdiktede spillere. Hull 12 er
-  samme scene som før: Tor og Ida har tastet, arket står åpent for Kai, neste er Siv. Skjermen
-  er den ekte skjermen i `cb1694a44`, så den ser annerledes ut enn bildet fra 18.10: ingen poeng
-  i radene og på knappene, ingen pil etter «Neste: Siv», og pillen «Alt er lagret» øverst. På
-  Android-skjermen (9:16) dekker arket flight-radene, så bare «Flighten på hull 12 · 2 av 4
-  tastet» står over arket.
-- **Dataene:** en midlertidig probe byttet bare `native/app/src/supabase.ts` mot en lokal fikstur.
-  Alt annet i appen var ekte: hjem-lista, spillhentingen, den lokale basen, poengutregningen og
-  tavlene. Spillerne er 18 oppdiktede personer med korte fornavn og genererte id-er, så navn i
-  smale felt («Lag 1 · Ari, Bo, Una») får plass. Banen (Byneset North: hull, par, indeks og slope
-  for herrer) er lest fra staging. Tee-navnet «Gul» og slope og CR for damer er satt i fiksturen.
-  Ingenting ble skrevet til staging eller prod, og ingen e-postadresse vises. Proben og fiksturen
-  er ikke committet.
+- **Koden:** alle 24 bildene er tatt 03.12.2026 fra `cb1694a44` (`origin/main` med #3047, der
+  `formatCapturesPutts` svarer `false` for alle formater), så ingen skjerm viser putter. De er
+  tatt på nytt fordi appen har endret seg siden 18.10 (`69a2d2dae`, 520 commits i
+  `native/app/src`): ingen poeng i radene og på knappene, ingen pil etter «Neste: Siv», pillen
+  «Alt er lagret» og små bokstaver i etikettene. Appen kjørte som Debug-bygg med JavaScript fra
+  Metro, i en egen iPhone 17 Pro Max-simulator (iOS 26.5) og i Android-emulatoren `torny_api36`
+  (Pixel 7-profil, API 36) med skjermen satt til 1080 × 1920. Debug-appen er
+  `~/Library/Developer/TornySim/TrnyDev.app`.
+- **Dataene og proben:** en midlertidig probe bytter bare `native/app/src/supabase.ts` mot en lokal
+  fikstur. Alt annet i appen er ekte: hjem-lista, spillhentingen, den lokale basen,
+  poengutregningen og tavlene. Fiksturen lages av `gen_fixture.py` med 18 oppdiktede spillere og
+  genererte id-er, fem runder (Høstpokalen, Sommeravslutningen, Lagkampen, Vårcupen og to til
+  Hjem) og banen Byneset North (hull, par og indeks, lest fra staging 03.12.2026). Tee-navnet er
+  «Gul». Klokka i appen er låst til søndag 18.10.2026 kl. 15.41, så Hjem sier «God dag» og alle
+  datoer stemmer. Ingenting skrives til staging eller prod, og ingen e-postadresse vises. Hele
+  proben ligger som én patch-fil med oppskrift i [`probe/`](probe/README.md), så bildene kan tas
+  på nytt etter siste app-endring.
 - **Tilstandene:** hver skjerm er en ekte apptilstand, sett av den spilleren som har den. Tor er
   midt i runden (Hjem, hullet, tavla, resultatet og lagtavla). Eva er ferdig og har tre kort å
-  godkjenne (runden er ferdig, godkjenning). Ari spiller Texas scramble (utslaget). På tavla og
-  resultatet trykket proben appens egen «Vis alle 12 spillere». På Android har fiksturen ett
-  pågående spill mindre, så Hjem viser ikke «Flere runder i gang», og «Forrige runde» får plass
-  på den lavere 9:16-skjermen.
-- **Statuslinja:** klokka står på 15:41, i tråd med «God dag» på Hjem. iOS brukte
-  `simctl status_bar`, og Android brukte demomodus uten varselikoner.
+  godkjenne (runden er ferdig, godkjenning). Ari spiller Texas scramble (utslaget). Hull 12 er
+  slik: Tor og Ida har tastet, arket står åpent for Kai, neste er Siv. På Android har fiksturen
+  ett pågående spill mindre, så Hjem viser ikke «Flere runder i gang».
+- **Statuslinja:** lik i alle bildene i en mappe. Klokka står på 15:41. iOS: full lading,
+  `simctl status_bar`, fire mobilstreker og tre wifi-streker. Android: demomodus med wifi og
+  fullt batteri uten ladeikon, uten varselikoner.
 - **Etterbehandling:** alle bildene er flatet til RGB uten alfakanal. 6,3"-settet er det samme
   som 6,9"-settet, skalert likt i begge retninger (faktor 0,9142) og beskåret 1 px i bredden.
+- **Android og 9:16:** skjermen er lavere enn en iPhone, og pillen «Alt er lagret» tar plass. Derfor
+  skjuler arket flight-radene på hullet, utslag-valget (04) og det meste av tavla, resultatet og
+  lagtavla. Se avvikene mot alt-tekstene i PR-en.
 - **Feature-grafikken:** `node native/assets/store/generate-feature-graphic.mjs` lager den på nytt
   fra ordmerke-masteren. Skriptet feiler hvis størrelsen er feil, hvis bildet har alfakanal eller
   hvis Fraunces ikke lastet.
