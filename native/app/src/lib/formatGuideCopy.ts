@@ -22,7 +22,7 @@ export const FORMAT_GUIDE: Readonly<Record<string, FormatGuide>> = {
       'Du spiller for deg selv og samler poeng på hvert hull. Jo bedre du gjør det mot par, jo flere poeng.',
     points: [
       'Par gir 2 poeng, ett over gir 1, ett under gir 3, og så videre.',
-      'Slagene du får på handikap regnes med før poengene settes.',
+      'Slagene du får på handicap regnes med før poengene settes.',
       'Høyest poengsum til slutt vinner.',
     ],
   },
@@ -41,14 +41,14 @@ export const FORMAT_GUIDE: Readonly<Record<string, FormatGuide>> = {
     points: [
       'Birdie gir 2 poeng, eagle 5, albatross 8. Par gir 0.',
       'Bogey trekker 1 poeng, dobbeltbogey eller verre trekker 3. Du kan altså havne under null.',
-      'Slagene du får på handikap regnes med, og høyest poengsum vinner.',
+      'Slagene du får på handicap regnes med, og høyest poengsum vinner.',
     ],
   },
   solo_strokeplay: {
     summary:
       'Vanlig slagspill: du teller alle slagene dine, og færrest nettoslag vinner.',
     points: [
-      'Netto er totalen din minus slagene du får på handikap.',
+      'Netto er totalen din minus slagene du får på handicap.',
       'Du spiller for deg selv, ingen lag.',
       'Lavest sum etter 18 hull vinner.',
     ],
@@ -67,17 +67,17 @@ export const FORMAT_GUIDE: Readonly<Record<string, FormatGuide>> = {
       'Laget spiller én ball: alle slår, dere plukker det beste slaget, og alle slår derfra igjen.',
     points: [
       'Slik fortsetter dere til ballen er i hull. Laget får én score per hull.',
-      'Laget får et felles handikap som trekkes fra.',
+      'Laget får et felles handicap som trekkes fra.',
       'Lavest lagtotal vinner.',
     ],
   },
   ambrose: {
     summary:
-      'En scramble der laget plukker det beste slaget hele veien, men med et lag-handikap som veier inn alle og jevner ut sterke og svake lag.',
+      'En scramble der laget plukker det beste slaget hele veien, men med et lag-handicap som veier inn alle og jevner ut sterke og svake lag.',
     points: [
       'Alle slår fra tee, dere velger det beste slaget, og alle spiller videre derfra.',
-      'Lag-handikapet bygger på alle på laget, så sterke og svake lag stiller likere.',
-      'Lavest lagtotal etter handikap vinner.',
+      'Lag-handicapet bygger på alle på laget, så sterke og svake lag stiller likere.',
+      'Lavest lagtotal etter handicap vinner.',
     ],
   },
   florida_scramble: {
@@ -86,7 +86,7 @@ export const FORMAT_GUIDE: Readonly<Record<string, FormatGuide>> = {
     points: [
       'Den som slo det valgte slaget, står over neste slag. Resten av laget slår videre.',
       'Slik bytter dere på, og alle er med gjennom hullet. Laget får én score per hull.',
-      'Laget får et felles handikap som trekkes fra. Lavest lagtotal vinner.',
+      'Laget får et felles handicap som trekkes fra. Lavest lagtotal vinner.',
     ],
   },
   singles_matchplay: {
@@ -94,7 +94,7 @@ export const FORMAT_GUIDE: Readonly<Record<string, FormatGuide>> = {
       'Én mot én, hull for hull. Den som bruker færrest slag på et hull vinner hullet.',
     points: [
       'Det er hull som teller, ikke total score — vinn flere hull enn motstanderen.',
-      'Slagene du får på handikap er med når hullet avgjøres.',
+      'Slagene du får på handicap er med når hullet avgjøres.',
       'Den som leder med flere hull enn det er igjen å spille, har vunnet.',
     ],
   },
@@ -159,7 +159,7 @@ export const FORMAT_GUIDE: Readonly<Record<string, FormatGuide>> = {
       'Én runde, tre oppgjør: de første 9 hullene, de siste 9, og alle 18 samlet.',
     points: [
       'Hvert oppgjør avgjøres for seg. Du kan tape de første 9 og likevel ta de siste.',
-      'Du kan spille det brutto eller netto med handikap, alt etter hva som er valgt.',
+      'Du kan spille det brutto eller netto med handicap, alt etter hva som er valgt.',
       'Vinner du alle tre, har du gjort rent bord.',
     ],
   },
@@ -168,7 +168,7 @@ export const FORMAT_GUIDE: Readonly<Record<string, FormatGuide>> = {
       'Hvert hull er verdt ett «skin». Den som har lavest score på hullet helt alene, vinner skinnet.',
     points: [
       'Deler to eller flere den laveste scoren, ruller skinnet videre. Neste hull er da verdt to.',
-      'Du kan spille det brutto eller netto med handikap, alt etter hva som er valgt.',
+      'Du kan spille det brutto eller netto med handicap, alt etter hva som er valgt.',
       'Flest skins til slutt vinner.',
     ],
   },
@@ -207,7 +207,7 @@ export const FORMAT_GUIDE: Readonly<Record<string, FormatGuide>> = {
     points: [
       'Lavest score alene gir +3. Høyest score alene gir −3. De to i midten står i ro.',
       'Deler to eller flere den laveste (eller høyeste) scoren, gir ikke den siden poeng det hullet.',
-      'Du kan spille det brutto eller netto med handikap, alt etter hva som er valgt. Totalen kan bli negativ.',
+      'Du kan spille det brutto eller netto med handicap, alt etter hva som er valgt. Totalen kan bli negativ.',
     ],
   },
   shamble: {

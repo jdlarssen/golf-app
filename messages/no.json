@@ -1844,7 +1844,7 @@
         "summary": "Du spiller for deg selv og samler poeng på hvert hull. Jo bedre du gjør det mot par, jo flere poeng.",
         "points": [
           "Par gir 2 poeng, ett over gir 1, ett under gir 3, og så videre.",
-          "Slagene du får på handikap regnes med før poengene settes.",
+          "Slagene du får på handicap regnes med før poengene settes.",
           "Høyest poengsum til slutt vinner."
         ],
         "sections": [
@@ -1898,19 +1898,19 @@
         "points": [
           "Birdie gir 2 poeng, eagle 5, albatross 8. Par gir 0.",
           "Bogey trekker 1 poeng, dobbeltbogey eller verre trekker 3. Du kan altså havne under null.",
-          "Slagene du får på handikap regnes med, og høyest poengsum vinner."
+          "Slagene du får på handicap regnes med, og høyest poengsum vinner."
         ],
-        "long": "Stableford med proffskala der du premieres tungt for de gode prestasjonene og straffes for de virkelig svake. Eagle gir 5 poeng, birdie 2, par 0. Bogey trekker 1 poeng, dobbeltbogey eller verre trekker 3. Du kan havne under null på totalen. Handikap-slagene regnes inn på vanlig måte, og høyest sum etter 18 hull vinner.",
+        "long": "Stableford med proffskala der du premieres tungt for de gode prestasjonene og straffes for de virkelig svake. Eagle gir 5 poeng, birdie 2, par 0. Bogey trekker 1 poeng, dobbeltbogey eller verre trekker 3. Du kan havne under null på totalen. Handicap-slagene regnes inn på vanlig måte, og høyest sum etter 18 hull vinner.",
         "example": "Hull 6, par 5, SI 1: du har CH 18 og får ett ekstraslag. Du scorer 5 brutto (netto 4) → birdie → +2 poeng. Hull 11, par 4: du scorer 7 brutto (netto 6) → dobbeltbogey → −3 poeng. Netto for disse to hullene: +2 + (−3) = −1 poeng."
       },
       "solo_strokeplay": {
         "summary": "Vanlig slagspill: du teller alle slagene dine, og færrest nettoslag vinner.",
         "points": [
-          "Netto er totalen din minus slagene du får på handikap.",
+          "Netto er totalen din minus slagene du får på handicap.",
           "Du spiller for deg selv, ingen lag.",
           "Lavest sum etter 18 hull vinner."
         ],
-        "long": "Klassisk slagspill: du teller alle slagene dine gjennom hele runden og trekker fra handikap-slagene til slutt. Ingen lagkamerater, ingen hull-per-hull-oppgjør, bare du mot banen. Den som ender med færrest nettoslag etter 18 hull, vinner.",
+        "long": "Klassisk slagspill: du teller alle slagene dine gjennom hele runden og trekker fra handicap-slagene til slutt. Ingen lagkamerater, ingen hull-per-hull-oppgjør, bare du mot banen. Den som ender med færrest nettoslag etter 18 hull, vinner.",
         "example": "Du spiller en runde med CH 10. Bruttoscore er 85. Netto = 85 − 10 = 75. Konkurrenten din scorer 83 brutto med CH 7, netto 76. Du vinner med netto 75 mot 76. Ett dårlig hull gjør deg ikke ferdig, men alt teller til slutt."
       },
       "best_ball": {
@@ -1962,7 +1962,7 @@
         "summary": "Laget spiller én ball: alle slår, dere plukker det beste slaget, og alle slår derfra igjen.",
         "points": [
           "Slik fortsetter dere til ballen er i hull. Laget får én score per hull.",
-          "Laget får et felles handikap som trekkes fra.",
+          "Laget får et felles handicap som trekkes fra.",
           "Lavest lagtotal vinner."
         ],
         "sections": [
@@ -2004,11 +2004,11 @@
         ]
       },
       "ambrose": {
-        "summary": "En scramble der laget plukker det beste slaget hele veien, men med et lag-handikap som veier inn alle og jevner ut sterke og svake lag.",
+        "summary": "En scramble der laget plukker det beste slaget hele veien, men med et lag-handicap som veier inn alle og jevner ut sterke og svake lag.",
         "points": [
           "Alle slår fra tee, dere velger det beste slaget, og alle spiller videre derfra.",
-          "Lag-handikapet bygger på alle på laget, så sterke og svake lag stiller likere.",
-          "Lavest lagtotal etter handikap vinner."
+          "Lag-handicapet bygger på alle på laget, så sterke og svake lag stiller likere.",
+          "Lavest lagtotal etter handicap vinner."
         ],
         "long": "Ambrose er en scramble-variant med et laghandicap som veier inn alle spillernes nivå. Alle slår fra tee, dere plukker beste utslag og alle slår derfra igjen. Slik fortsetter dere hull for hull. Laghandicapet beregnes som sum-CH delt på to ganger lagstørrelsen (12,5 % for 4-mannslag), og det trekkes fra lagets brutto-total. Formelen er standarden i Tørny, og arrangøren kan heller velge en egen prosent.",
         "example": "Lag på 4: CH 8, 12, 16 og 20 → sum-CH 56. Laghandicap = 56 ÷ (2 × 4) = 7. Hull 5, par 5: alle slår fra tee, beste utslag 240 m på fairway. Dere chipper til 2 m på neste slag (alle spiller derfra). En av spillerne putter inn. Lagets brutto hullscore: 3. Netto etter 18 hull: brutto-total − 7."
@@ -2018,7 +2018,7 @@
         "points": [
           "Den som slo det valgte slaget, står over neste slag. Resten av laget slår videre.",
           "Slik bytter dere på, og alle er med gjennom hullet. Laget får én score per hull.",
-          "Laget får et felles handikap som trekkes fra. Lavest lagtotal vinner."
+          "Laget får et felles handicap som trekkes fra. Lavest lagtotal vinner."
         ],
         "long": "Florida Scramble er en Texas-scramble-variant med én viktig regel: den spilleren som slo det valgte slaget, hopper over neste slag. Resten av laget slår, og dere velger igjen det beste blant de gjenværende. Slik rullerer dere gjennom hullet, og alle bidrar. Laget spiller lag à 3 eller 4, og laghandicapet trekkes fra totalen. Tørny vekter hver spiller slik NGF anbefaler, fra lavest til høyest banehandicap.",
         "example": "Hull 8, par 4, lag på 4 (A, B, C, D): A slår det beste utslaget. A hopper over neste slag, så B, C og D slår fra det stedet. C slår best. C hopper over, og A, B og D putter fra 3 m. B er best og går i hull. Lagets score: 1 (A sitt utslag) + 1 (C sitt andre) + 1 (B putter inn) = 3."
@@ -2027,10 +2027,10 @@
         "summary": "Én mot én, hull for hull. Den som bruker færrest slag på et hull vinner hullet.",
         "points": [
           "Det er hull som teller, ikke total score — vinn flere hull enn motstanderen.",
-          "Slagene du får på handikap er med når hullet avgjøres.",
+          "Slagene du får på handicap er med når hullet avgjøres.",
           "Den som leder med flere hull enn det er igjen å spille, har vunnet."
         ],
-        "long": "Du spiller én mot én, hull for hull. Den som bruker færrest nettoslag på et hull vinner hullet. Det er antall vunne hull som avgjør kampen — ikke total score. Handikap-slagene er med i beregningen, og den spilleren som leder med flere hull enn det er igjen å spille, har vunnet og kampen stoppes der.",
+        "long": "Du spiller én mot én, hull for hull. Den som bruker færrest nettoslag på et hull vinner hullet. Det er antall vunne hull som avgjør kampen — ikke total score. Handicap-slagene er med i beregningen, og den spilleren som leder med flere hull enn det er igjen å spille, har vunnet og kampen stoppes der.",
         "example": "Hull 4, par 4: du scorer 4 (netto 4), motspiller scorer 5 (netto 4 med ett slag). Likt → hull deles. Hull 9, par 3: du scorer 3 (netto 3), motspiller scorer 4 (netto 4). Du vinner hullet og leder 1 up. Etter 16 hull: du leder 3 up med 2 hull igjen → 3&2, kampen er avgjort."
       },
       "fourball_matchplay": {
@@ -2169,7 +2169,7 @@
         "summary": "Én runde, tre oppgjør: de første 9 hullene, de siste 9, og alle 18 samlet.",
         "points": [
           "Hvert oppgjør avgjøres for seg. Du kan tape de første 9 og likevel ta de siste.",
-          "Du kan spille det brutto eller netto med handikap, alt etter hva som er valgt.",
+          "Du kan spille det brutto eller netto med handicap, alt etter hva som er valgt.",
           "Vinner du alle tre, har du gjort rent bord."
         ],
         "sections": [
@@ -2214,7 +2214,7 @@
         "summary": "Hvert hull er verdt ett «skin». Den som har lavest score på hullet helt alene, vinner skinnet.",
         "points": [
           "Deler to eller flere den laveste scoren, ruller skinnet videre. Neste hull er da verdt to.",
-          "Du kan spille det brutto eller netto med handikap, alt etter hva som er valgt.",
+          "Du kan spille det brutto eller netto med handicap, alt etter hva som er valgt.",
           "Flest skins til slutt vinner."
         ],
         "sections": [
@@ -2327,7 +2327,7 @@
         "points": [
           "Lavest score alene gir +3. Høyest score alene gir −3. De to i midten står i ro.",
           "Deler to eller flere den laveste (eller høyeste) scoren, gir ikke den siden poeng det hullet.",
-          "Du kan spille det brutto eller netto med handikap, alt etter hva som er valgt. Totalen kan bli negativ."
+          "Du kan spille det brutto eller netto med handicap, alt etter hva som er valgt. Totalen kan bli negativ."
         ],
         "long": "Fire spillere, og på hvert hull er det to roller i spill: «acey» (lavest score alene) tar tre poeng fra alle de andre. «Deucey» (høyest score alene) gir tre poeng til de andre. De to i midten beveger seg ikke. Deler to eller flere den laveste scoren, gis ace-siden ingen poeng det hullet. Samme gjelder for deuce-siden. Totalen kan bli negativ.",
         "example": "Hull 4: A netto 3, B netto 4, C netto 4, D netto 6. A er acey (+3) → A tar 3 fra de andre (B −1, C −1, D −1). D er deucey (−3) → D gir 3 til de andre (B +1, C +1, A +1). Nettoeffekt hull 4: A +4, B 0, C 0, D −4. Hull 8: A og B scorer netto 3, C netto 5, D netto 6. Ingen acey (delt lavest). D er deucey → D −3 til de andre."
@@ -2341,7 +2341,7 @@
           "Lavest sammenlagt for laget vinner."
         ],
         "long": "Alle slår fra tee, og laget velger det beste utslaget. Derfra spiller alle sin egen ball inn til hullet. Det er ikke én lag-ball som i scramble — hver spiller scorer for seg. Lagets hullscore settes til summen av de to (eller arrangørvalgt antall) laveste individuelle scorene på hullet. I Champagne Scramble-varianten velger arrangøren om det er én, to eller tre scorer som skal telle.",
-        "example": "Hull 9, par 5, 4-mannslag (shamble-variant, 2 scorer teller): alle slår, C sitt utslagsted velges. A scorer 5, B 6, C 5, D 7 på hullet. To laveste: A og C, begge netto 4 etter handikap. Lag-hullscore = 4 + 4 = 8. Lag 2 på samme hull: to laveste netto er 5 + 4 = 9. Lag 1 vinner hullet i eventuell per-hull-sammenligning."
+        "example": "Hull 9, par 5, 4-mannslag (shamble-variant, 2 scorer teller): alle slår, C sitt utslagsted velges. A scorer 5, B 6, C 5, D 7 på hullet. To laveste: A og C, begge netto 4 etter handicap. Lag-hullscore = 4 + 4 = 8. Lag 2 på samme hull: to laveste netto er 5 + 4 = 9. Lag 1 vinner hullet i eventuell per-hull-sammenligning."
       },
       "patsome": {
         "summary": "Dere er på lag à to og spiller 18 hull i tre lagformer, seks hull av hver.",
