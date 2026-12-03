@@ -342,6 +342,19 @@ describe('computeCupLeaderboard — kamper avgjort ved trekk (#1814)', () => {
     expect(r.remainingMatches).toBe(1);
   });
 
+  // #3042 K7-12: «Avslutt likevel» ends a match after 3 holes. It is
+  // `finished` but has no result and gives no points, so it was never played.
+  it('teller ikke en kamp avsluttet uten resultat som spilt', () => {
+    const r = computeCupLeaderboard(cup({ status: 'finished', winner_team: 1 }), [
+      match({ gameId: 'g1', status: 'scheduled', result: null, withdrawal: walkoverTo(1) }),
+      match({ gameId: 'g2', status: 'finished', result: null }),
+    ]);
+    expect(r.finishedMatches).toBe(1);
+    expect(r.remainingMatches).toBe(1);
+    expect(r.team1Points).toBe(1);
+    expect(r.team2Points).toBe(0);
+  });
+
   it('kan kåre en vinner på poeng som kom fra trekk', () => {
     const r = computeCupLeaderboard(cup({ points_to_win: 1 }), [
       match({ status: 'scheduled', result: null, withdrawal: walkoverTo(2) }),
