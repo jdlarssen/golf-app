@@ -84,3 +84,15 @@ describe('PlayersStep — lagknapper for flere enn fire lag (#2148)', () => {
     expect(screen.queryByTestId(`create-team-x1-${maxTeamsForSize(2) + 1}`)).toBeNull();
   });
 });
+
+describe('PlayersStep — handicapet i spillerlista (#3042 K7-3)', () => {
+  it('skriver handicapet som resten av appen: «+3,0» for pluss, komma for desimal', async () => {
+    const plus = { ...candidate('p'), hcpIndex: -3 };
+    const decimal = { ...candidate('d'), hcpIndex: 14.2 };
+    await renderStep([{ userId: 'me', teeGender: 'M', teamNumber: null }], [candidate('me'), plus, decimal]);
+    expect(screen.getByText('HCP +3,0')).toBeTruthy();
+    expect(screen.getByText('HCP 14,2')).toBeTruthy();
+    expect(screen.queryByText('HCP -3')).toBeNull();
+    expect(screen.queryByText('HCP 14.2')).toBeNull();
+  });
+});
