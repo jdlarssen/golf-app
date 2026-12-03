@@ -82,6 +82,7 @@ Catching yourself thinking the left column means the right column applies.
 | "The fix is obviously X" | Two obvious fixes failing in a row = your model of the bug is wrong. Diagnose first (T4). |
 | "I'll fix this other thing while I'm here" | Same defect pattern? Then it IS the task — fix it here. Different thing? One line under «Observert» in the PR body, not an issue (I4). |
 | "The test/hook is wrong, I'll bypass it" | The gate encodes a shipped failure. Fix the cause or go to T8 (I7). |
+| "A cast or a disable comment makes it compile" | `as unknown as`, `as any`, `@ts-ignore`, `@ts-expect-error` and `eslint-disable` hide the error the compiler found. Fix the type; for a Json column, type the query with `.overrideTypes<…>()`. A suppression that must stay gets a comment saying why. A `@ts-expect-error` in a test that shows the type rejects something is not suppression: there the error is the assertion. |
 | "Third attempt will probably work" | Stop-loss (I5). |
 | "Recording the assumption slows me down" | An unrecorded wrong assumption costs a debugging session later (I6). |
 | "I fixed the reported site, so the bug is fixed" | The same pattern usually lives in sibling modules (#666, #907). T2 step 3 — and filing the siblings as new issues is not finishing (#2096). |
