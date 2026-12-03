@@ -273,7 +273,34 @@ describe('en venn', () => {
     expect(screen.getByText('Kristian Holm er blokkert')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('moderation-done'));
+    // K7-15: arket går først, og siden går når det er borte.
+    expect(screen.queryByTestId('moderation-sheet')).toBeNull();
+    expect(navigation.goBack).not.toHaveBeenCalled();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
     expect(navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('et sent «Ferdig» etter en blokkering flytter ikke en annen skjerm (#2757)', async () => {
+    asFriend();
+    roundsAre(SEVEN, record(3, 2));
+    const { navigation } = await renderPage({ relation: 'friend' }, { focused: false });
+
+    await fireEvent.press(await screen.findByTestId('friend-page-moderation'));
+    await fireEvent.press(screen.getByTestId('moderation-choose-block'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    const call = (Alert.alert as unknown as jest.Mock).mock.calls.at(-1) as [string, string, AlertButton[]];
+    await act(async () => {
+      call[2].find((b) => b.text === 'Blokker')?.onPress?.();
+    });
+    await fireEvent.press(screen.getByTestId('moderation-done'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    expect(navigation.goBack).not.toHaveBeenCalled();
   });
 
   it('et sent svar på «Fjern venn» flytter ikke en annen skjerm', async () => {
