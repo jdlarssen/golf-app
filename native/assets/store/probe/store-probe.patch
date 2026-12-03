@@ -222,7 +222,7 @@ index 000000000..d6cabe8b2
 +++ b/native/app/src/__probe__/fakeClock.ts
 @@ -0,0 +1,16 @@
 +// PROBE (store screenshots, #3041): the app's clock is fixed to Sunday 18.10.2026, 15:41 Oslo
-+// (13:41 UTC), so Home says «God dag» and every date matches the fixture. The clock keeps running.
++// (13:41 UTC), so Home shows «Søndag 18. oktober» and every date matches the fixture. The clock keeps running.
 +const FAKE_NOW = Date.UTC(2026, 9, 18, 13, 41, 0);
 +const offset = FAKE_NOW - Date.now();
 +const RealDate = Date;

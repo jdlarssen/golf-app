@@ -42,7 +42,7 @@ Bildene lastes opp i rekkefølgen filnavnene har:
   poengutregningen og tavlene. Fiksturen lages av `gen_fixture.py` med 18 oppdiktede spillere og
   genererte id-er, fem runder (Høstpokalen, Sommeravslutningen, Lagkampen, Vårcupen og to til
   Hjem) og banen Byneset North (hull, par og indeks, lest fra staging 03.12.2026). Tee-navnet er
-  «Gul». Klokka i appen er låst til søndag 18.10.2026 kl. 15.41, så Hjem sier «God dag» og alle
+  «Gul». Klokka i appen er låst til søndag 18.10.2026 kl. 15.41, så Hjem viser «Søndag 18. oktober» og alle
   datoer stemmer. Ingenting skrives til staging eller prod, og ingen e-postadresse vises. Hele
   proben ligger som én patch-fil med oppskrift i [`probe/`](probe/README.md), så bildene kan tas
   på nytt etter siste app-endring.
