@@ -103,8 +103,8 @@ Bruk Node 22 og ha disken fri for minst 5 GB. Kjør simulator og emulator én om
 - **Appen husker slagene i den lokale basen.** Etter en endring i fiksturen: `xcrun simctl uninstall`
   og `install` på iPhone, `pm clear` på Android. Ellers viser tavla gamle tall.
 - **Hjem tas sist.** Heltekortet leser den lokale basen, og den fylles når hullskjermen åpnes.
-- **Lagtavla (Texas) regner lag-handicap fra summen av banehandicapene.** Endrer du et lags slag,
-  sjekk plasseringene på bildet. Poengene på lagtavla følger ikke alltid brutto minus lag-handicap
-  slik fiksturen er skrevet.
+- **Lagtavla (Texas) regner lag-handicap som 10 % av summen av banehandicapene i Vårcupen.**
+  Netto er brutto minus lag-handicap. Endrer du slag eller handicap, sjekk plasseringene på bildet
+  (Lag 1 skal vinne foran Lag 5 på «siste ni»).
 - **Android bytter ikon etter at `wm density` endres.** Kjør demomodus-rekkefølgen på nytt.
 - **Statuslinja skal være lik i alle bildene i en mappe.** Endre klokka eller batteriet bare her.
