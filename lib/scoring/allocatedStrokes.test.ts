@@ -413,7 +413,7 @@ describe('alternateShotSideExtras — paritet mot motorene', () => {
   });
 
   it('andre format enn alternate shot gir 0 lag-slag til begge sider', () => {
-    expect(alternateShotSideExtras('fourball_matchplay', FOURBALL, chs([20, 10]), chs([4, 8]))).toEqual({
+    expect(alternateShotSideExtras('fourball_matchplay', { ...FOURBALL, allowance_pct: 100 }, chs([20, 10]), chs([4, 8]))).toEqual({
       side1Extra: 0,
       side2Extra: 0,
     });
