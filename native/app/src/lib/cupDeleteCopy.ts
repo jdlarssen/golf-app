@@ -1,5 +1,6 @@
 // #2752: slette en cup og en økt i appen. Cup-skjermen bruker nettets ord, låst i
 // `cupDeleteCopy.test.ts`. Nettet har ingen bekreftelse for en økt, så de ordene er appens.
+import type { AppCupStatus } from '../../../../lib/cup/appCupView';
 import { SETUP_APP_TEXT } from './cupSetupCopy';
 
 export const DELETE_TEXT = {
@@ -26,7 +27,20 @@ export const DELETE_TEXT = {
 export const DELETE_APP_TEXT = {
   lockedHeading: 'Cupen er startet',
   lockedBody: 'En cup som er i gang, kan ikke slettes i appen.',
+  lockedFinishedHeading: 'Cupen er avsluttet',
+  lockedFinishedBody: 'En avsluttet cup kan ikke slettes i appen.',
 } as const;
+
+/**
+ * Overskrift og tekst når slettingen er låst (K7-13). En avsluttet cup har egen
+ * tekst; alt annet (pågår, ukjent status) bruker «startet»-teksten.
+ */
+export function lockedTextFor(status: AppCupStatus | null): { heading: string; body: string } {
+  if (status === 'finished') {
+    return { heading: DELETE_APP_TEXT.lockedFinishedHeading, body: DELETE_APP_TEXT.lockedFinishedBody };
+  }
+  return { heading: DELETE_APP_TEXT.lockedHeading, body: DELETE_APP_TEXT.lockedBody };
+}
 
 export const SESSION_DELETE_TEXT = {
   heading: 'Slett økten?',

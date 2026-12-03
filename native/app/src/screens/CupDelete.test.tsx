@@ -1,12 +1,16 @@
 // #2752: bekreftelsen før et utkast slettes (Type C).
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fetchCup } from '../data/cup';
 import { deleteCup, fetchCupDeletePreview } from '../data/cupSetup';
 import type { ScreenProps } from '../navigation';
 import { CupDelete } from './CupDelete';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('../data/cup', () => ({
+  fetchCup: jest.fn(async () => ({ ok: false, reason: 'load_failed' })),
+}));
 jest.mock('../data/cupSetup', () => ({
   fetchCupDeletePreview: jest.fn(),
   deleteCup: jest.fn(async () => ({ ok: true })),
@@ -125,6 +129,24 @@ describe('CupDelete', () => {
     await renderScreen();
     expect(screen.getByTestId('cup-delete-locked')).toBeTruthy();
     expect(screen.queryByTestId('cup-delete-submit')).toBeNull();
+  });
+
+  // K7-13: the locked page named a finished cup «i gang».
+  it('en avsluttet cup: egen overskrift og tekst, ikke «i gang»', async () => {
+    (fetchCup as jest.Mock).mockResolvedValueOnce({ ok: true, view: { status: 'finished' } });
+    answer({ ok: true, view: preview({ draft: false }) });
+    await renderScreen();
+    const locked = screen.getByTestId('cup-delete-locked');
+    expect(locked).toHaveTextContent(/Cupen er avsluttet/);
+    expect(locked).toHaveTextContent(/En avsluttet cup kan ikke slettes i appen\./);
+    expect(locked).not.toHaveTextContent(/i gang/);
+  });
+
+  it('en cup som pågår: «startet»-teksten', async () => {
+    (fetchCup as jest.Mock).mockResolvedValueOnce({ ok: true, view: { status: 'active' } });
+    answer({ ok: true, view: preview({ draft: false }) });
+    await renderScreen();
+    expect(screen.getByTestId('cup-delete-locked')).toHaveTextContent(/Cupen er startet/);
   });
 
   it.each([
