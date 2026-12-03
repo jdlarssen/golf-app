@@ -28,6 +28,7 @@ import {
   computeSpillehandicap,
   generateMatchPlan,
   greensomeDefaultOrFallback,
+  initialTeamAssignments,
   isSplitDayPreset,
   playerLookup,
   plannedMatchTotal,
@@ -892,11 +893,10 @@ export function GenerateMatchesWizard({
   const [step, setStep] = useState<Step>(1);
 
   // Step 1: roster assignments
-  const [assignments, setAssignments] = useState<Record<string, TeamAssignment>>(() => {
-    const init: Record<string, TeamAssignment> = {};
-    for (const p of players) init[p.id] = 'unassigned';
-    return init;
-  });
+  // #3042 K7-19: start from the teams saved under «Spillere».
+  const [assignments, setAssignments] = useState<Record<string, TeamAssignment>>(() =>
+    initialTeamAssignments(players, {}),
+  );
 
   // Step 2: generated matches
   const [matches, setMatches] = useState<PlanMatch[]>([]);

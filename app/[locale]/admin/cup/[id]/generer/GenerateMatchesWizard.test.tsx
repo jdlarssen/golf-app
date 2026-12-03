@@ -67,6 +67,13 @@ describe('GenerateMatchesWizard', () => {
     expect(screen.getByRole('button', { name: /neste/i })).toBeInTheDocument();
   });
 
+  // #3042 K7-19: the teams saved under «Spillere» are already in place.
+  it('starter steg 1 fra lagene som er lagret under «Spillere»', () => {
+    const saved = PLAYERS.map((p, i) => ({ ...p, teamNumber: i < 2 ? (1 as const) : (2 as const) }));
+    render(<GenerateMatchesWizard {...BASE} players={saved} />);
+    expect(screen.getByRole('button', { name: /neste/i })).toBeEnabled();
+  });
+
   it('blokkerer «Neste» og viser cap-varsel på steg 1 når personlig-cup-taket overskrides', () => {
     // 6 deltakere, 3 per lag → klassisk-preset (fra planen) gir 5 matcher
     // (1 foursomes + 1 four-ball + 3 singler), over personlig-cup-taket på 4.

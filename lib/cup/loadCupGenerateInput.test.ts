@@ -10,10 +10,13 @@ import { loadCupGenerateInput } from './loadCupGenerateInput';
 
 type Answer = { data: unknown; error: { message: string } | null };
 
-function client(answers: Record<string, Answer>) {
+function client(answers: Record<string, Answer>, selects: Record<string, string> = {}) {
   const chain = (table: string) => {
     const builder = {
-      select: () => builder,
+      select: (columns: string) => {
+        selects[table] = columns;
+        return builder;
+      },
       eq: () => builder,
       order: () => Promise.resolve(answers[table]),
       maybeSingle: () => Promise.resolve(answers[table]),
@@ -35,15 +38,20 @@ const COURSE = { id: 'bane', name: 'Stiklestad', tee_boxes: [TEE] };
 const ok = (data: unknown): Answer => ({ data, error: null });
 const failed: Answer = { data: null, error: { message: 'nede' } };
 const PARTICIPANTS = [
-  { user_id: 'a', users: { id: 'a', name: 'Ola Kompis', nickname: null, hcp_index: '12.4', gender: 'mens' } },
-  { user_id: 'b', users: { id: 'b', name: 'Kari', nickname: ' Kaja ', hcp_index: -3, gender: 'ladies' } },
-  { user_id: 'c', users: null },
+  { user_id: 'a', team_number: 1, users: { id: 'a', name: 'Ola Kompis', nickname: null, hcp_index: '12.4', gender: 'mens' } },
+  { user_id: 'b', team_number: 2, users: { id: 'b', name: 'Kari', nickname: ' Kaja ', hcp_index: -3, gender: 'ladies' } },
+  { user_id: 'c', team_number: null, users: null },
 ];
 
-const load = (plan: Answer, course: Answer, participants: Answer = ok(PARTICIPANTS)) =>
+const load = (
+  plan: Answer,
+  course: Answer,
+  participants: Answer = ok(PARTICIPANTS),
+  selects: Record<string, string> = {},
+) =>
   loadCupGenerateInput(
     client({ tournament_plans: plan, courses: course }),
-    client({ tournament_participants: participants }),
+    client({ tournament_participants: participants }, selects),
     'cup',
     'Ukjent spiller',
   );
@@ -57,10 +65,17 @@ describe('loadCupGenerateInput', () => {
     expect(input.presetId).toBe('singler');
     expect(input.strategy).toBe('random');
     expect(input.participants).toEqual([
-      { id: 'a', displayName: 'Ola Kompis', hcpIndex: 12.4, gender: 'mens' },
-      { id: 'b', displayName: 'Kari', hcpIndex: -3, gender: 'ladies' },
-      { id: 'c', displayName: 'Ukjent spiller', hcpIndex: 0, gender: null },
+      { id: 'a', displayName: 'Ola Kompis', hcpIndex: 12.4, gender: 'mens', teamNumber: 1 },
+      { id: 'b', displayName: 'Kari', hcpIndex: -3, gender: 'ladies', teamNumber: 2 },
+      { id: 'c', displayName: 'Ukjent spiller', hcpIndex: 0, gender: null, teamNumber: null },
     ]);
+  });
+
+  // #3042 K7-19: the teams saved under «Spillere» are where «Fordel & generer» starts.
+  it('leser laget hver spiller ble lagret på', async () => {
+    const selects: Record<string, string> = {};
+    await load(ok(PLAN), ok(COURSE), ok(PARTICIPANTS), selects);
+    expect(selects.tournament_participants).toContain('team_number');
   });
 
   it('ingen plan: ingen tee, og standardverdiene', async () => {

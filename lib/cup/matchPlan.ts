@@ -40,6 +40,10 @@ export type WizardPlayer = {
   // `false`/`undefined` for klubb-medlem- og admin-spillerlistene — de filtrerer
   // pending bort før noen ser dem (kun venne-kilden fikk denne synligheten).
   pending?: boolean;
+  // #3042 K7-19: laget spilleren er lagret på under «Spillere»
+  // (`tournament_participants.team_number`). Bare satt for de påmeldte i
+  // «Fordel & generer»; `null` = ikke plassert ennå.
+  teamNumber?: 1 | 2 | null;
 };
 
 /** En match slik den sendes inn: greensomen med `teamStrokesOverride` (D10). */
@@ -51,6 +55,23 @@ export type CupBatchMatch = (PlannedMatch | PlannedBundleMatch) & {
 export type PlanMatch = PlannedMatch | PlannedBundleMatch;
 
 export type TeamAssignment = 'team1' | 'team2' | 'unassigned';
+
+/**
+ * Lagfordelingen «Fordel & generer» starter med (#3042 K7-19): laget hver spiller
+ * er lagret på under «Spillere». En spiller som alt står i `current` beholder
+ * plassen, så en ny lesing aldri angrer et flytt arrangøren har gjort.
+ */
+export function initialTeamAssignments(
+  players: readonly Pick<WizardPlayer, 'id' | 'teamNumber'>[],
+  current: Readonly<Record<string, TeamAssignment>>,
+): Record<string, TeamAssignment> {
+  const next: Record<string, TeamAssignment> = {};
+  for (const p of players) {
+    next[p.id] =
+      current[p.id] ?? (p.teamNumber === 1 ? 'team1' : p.teamNumber === 2 ? 'team2' : 'unassigned');
+  }
+  return next;
+}
 
 export type WizardTeeBox = {
   id: string;
