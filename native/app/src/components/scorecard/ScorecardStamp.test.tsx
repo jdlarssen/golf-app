@@ -6,8 +6,9 @@
 // kort dato og klubbnavn, og sjekklista merker hvert steg som gjort eller
 // gjenstående og hopper over godkjenningen når det ikke finnes en.
 import { render, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import type { ScorecardStamp as Stamp } from '../../../../../lib/scorecard/scorecardStamp';
-import { ScorecardStampMark, ScorecardStatusList, stampCopy } from './ScorecardStamp';
+import { ScorecardStampMark, ScorecardStatusList, stampCopy, stampShift } from './ScorecardStamp';
 
 // 12:32Z; jest kjører med TZ=UTC, så klokka står som 12:32.
 const BASE: Stamp = {
@@ -103,5 +104,65 @@ describe('ScorecardStatusList', () => {
     );
     expect(screen.getByTestId('scorecard-approval-pending', HIDDEN)).toBeTruthy();
     expect(screen.queryByTestId('scorecard-approval-done', HIDDEN)).toBeNull();
+  });
+});
+
+// K8-10 (#3042): the stamp and the totals are both anchored to the right edge, so on a
+// card that shows «Poeng» the stamp sat on «Poeng» and the total. Type A: the rule.
+describe('stampShift', () => {
+  it('0 when the card shows no points: the stamp stays where the design puts it', () => {
+    expect(stampShift({ pointsShown: false, fontScale: 1 })).toBe(0);
+    expect(stampShift({ pointsShown: false, fontScale: 1.353 })).toBe(0);
+  });
+
+  it('with points, moves the stamp left of the points column, and grows with the text size', () => {
+    // Column 37 pt wide at standard text (measured), plus 8 pt of air.
+    expect(stampShift({ pointsShown: true, fontScale: 1 })).toBe(45);
+    // The largest regular size, 1.353: column 50.06 pt, rounded up.
+    expect(stampShift({ pointsShown: true, fontScale: 1.353 })).toBe(59);
+    // Smaller text than standard never moves the stamp less than at 1.
+    expect(stampShift({ pointsShown: true, fontScale: 0.8 })).toBe(45);
+  });
+
+  // The stamp's right edge is 18 pt from the card edge and the points column's
+  // right edge 16 pt; the circle must end left of the column's left edge.
+  it.each([1, 1.353])('the circle ends left of the points column at fontScale %s', (fontScale) => {
+    const column = 16 + 37 * fontScale;
+    const circleRight = 18 + stampShift({ pointsShown: true, fontScale });
+    expect(circleRight).toBeGreaterThanOrEqual(column + 6);
+  });
+});
+
+describe('ScorecardStampMark, layout at large text and with points', () => {
+  const WINDOW = { ...Dimensions.get('window') };
+  const transformOf = () => StyleSheet.flatten(screen.getByTestId('scorecard-stamp').props.style).transform;
+
+  afterEach(() => {
+    Dimensions.set({ window: WINDOW });
+  });
+
+  it('«SIGNERT» is never broken: one line that shrinks to fit the ring', async () => {
+    await render(<ScorecardStampMark stamp={BASE} />);
+    const signed = screen.getByTestId('scorecard-stamp-signed');
+    expect(signed.props.numberOfLines).toBe(1);
+    expect(signed.props.adjustsFontSizeToFit).toBe(true);
+  });
+
+  it('without points the stamp only has its angle, as in the design', async () => {
+    Dimensions.set({ window: { ...WINDOW, fontScale: 1 } });
+    await render(<ScorecardStampMark stamp={BASE} />);
+    expect(transformOf()).toEqual([{ rotate: '-12deg' }]);
+  });
+
+  it('with points the stamp is moved left first, and then turned', async () => {
+    Dimensions.set({ window: { ...WINDOW, fontScale: 1 } });
+    await render(<ScorecardStampMark stamp={BASE} clearOfPoints />);
+    expect(transformOf()).toEqual([{ translateX: -45 }, { rotate: '-12deg' }]);
+  });
+
+  it('with points and the largest text the shift follows the text size', async () => {
+    Dimensions.set({ window: { ...WINDOW, fontScale: 1.353 } });
+    await render(<ScorecardStampMark stamp={BASE} clearOfPoints />);
+    expect(transformOf()).toEqual([{ translateX: -59 }, { rotate: '-12deg' }]);
   });
 });

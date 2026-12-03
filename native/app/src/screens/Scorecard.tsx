@@ -842,7 +842,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
               showPoints={valueRows.includes('points')}
             />
           }
-          overlay={stamp ? <ScorecardStampMark stamp={stamp} /> : null}
+          overlay={stamp ? <ScorecardStampMark stamp={stamp} clearOfPoints={valueRows.includes('points')} /> : null}
         />
         {showEnteredBy ? (
           <Text style={ui.muted} testID="scorecard-entered-by-note">
