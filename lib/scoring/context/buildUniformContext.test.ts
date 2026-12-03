@@ -174,6 +174,16 @@ describe('buildUniformContext — spiller-mapping', () => {
     expect(ctx.players[0].courseHandicap).toBe(0);
   });
 
+  it('beholder et urundet banehandicap på 0 som 0, ikke som «ikke frosset»', () => {
+    // sideHandicap regner en side urundet bare når alle har tallet (#2997);
+    // en null her ville gjort hele siden om til heltall.
+    const ctx = build({
+      players: [player({ user_id: 'a', course_handicap: 0, raw_course_handicap: 0 })],
+    });
+
+    expect(ctx.players[0].rawCourseHandicap).toBe(0);
+  });
+
   it.each([
     ['mens' as const],
     ['ladies' as const],
