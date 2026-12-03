@@ -100,6 +100,7 @@ import { fetchOwnProfile, type OwnProfile } from '../data/profile';
 import { startSyncTriggers } from '../data/syncTriggers';
 import { ChevronIcon, KonvoluttIcon, PinFlagHero } from '../components/icons/Icons';
 import { ACTIVE_CARD_LABELS, formatTeeOff } from '../lib/display';
+import { roundStartIso } from '../lib/roundStart';
 import { holeHeaderParams } from '../lib/holeHeader';
 import { HOME_TEXT, hcpA11yLabel, profileA11yLabel } from '../lib/homeCopy';
 import { inboxButtonLabel } from '../lib/inboxCopy';
@@ -801,7 +802,8 @@ function Section({
         >
           <Text style={[styles.gameName, { color: colors.text }]}>{card.name}</Text>
           <Text style={ui.muted}>
-            {[card.courseName, formatTeeOff(card.scheduledTeeOffAt)]
+            {/* K7-5 (#3042): et startet spill står med tida det ble startet. */}
+            {[card.courseName, formatTeeOff(roundStartIso(card))]
               .filter((part): part is string => part != null)
               .join(' · ')}
           </Text>

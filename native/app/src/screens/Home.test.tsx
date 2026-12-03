@@ -1048,3 +1048,18 @@ describe('konvolutten', () => {
     await waitFor(() => expect(screen.getByTestId('inbox-unread-count')).toHaveTextContent('1'));
   });
 });
+
+// #3042 K7-5: et spill som er startet, står med tida det ble startet, ikke den
+// planlagte. Regelen er `roundStartIso`, den samme som billetten og dagboka.
+it('#3042 K7-5: «Flere runder i gang» viser når runden ble startet', async () => {
+  // Kortet står under «Flere runder i gang» bare når det ikke er nyest; derfor
+  // ingen planlagt tid her (den ville flyttet det opp som helt).
+  const started = new Date(2026, 8, 1, 21, 15).toISOString();
+  mockState.list = {
+    ...LIST,
+    cards: LIST.cards.map((card) => (card.gameId === 'old' ? { ...card, startedAt: started } : card)),
+  };
+  const { view } = renderHome();
+  await view;
+  expect(await screen.findByTestId('game-card-old')).toHaveTextContent(/01\.09\. kl\. 21:15/);
+});
