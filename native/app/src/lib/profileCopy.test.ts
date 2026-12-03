@@ -553,3 +553,10 @@ describe('pushOnLabel', () => {
     expect(pushOnLabel('android')).toBe('På · Android');
   });
 });
+
+// #3042 K7-9: raden i «Personvern og konto» heter det nettets vilkårsside heter.
+describe('PROFILE_TEXT.termsRow', () => {
+  it('er tittelen på nettets vilkårsside', () => {
+    expect(PROFILE_TEXT.termsRow).toBe(source.legal.terms.metaTitle);
+  });
+});

@@ -412,6 +412,28 @@ describe('AccountSettings', () => {
     expect(navigate).toHaveBeenCalledWith('DeleteAccount');
   });
 
+  // #3042 K7-9: vilkårene står rett under personvernerklæringen og åpner
+  // nettets vilkårsside. Feil vises som for personvernraden.
+  it('#3042 K7-9: «Brukervilkår» står under personvernerklæringen og åpner vilkårene', async () => {
+    await renderScreen();
+
+    const ids = testIdsInOrder();
+    expect(ids.indexOf('account-terms')).toBe(ids.indexOf('account-privacy') + 1);
+    expect(screen.getByTestId('account-terms')).toHaveTextContent(/Brukervilkår/);
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('account-terms'));
+    });
+    expect(openWebMock).toHaveBeenCalledWith('/legal/vilkar');
+    expect(screen.queryByTestId('account-terms-error')).toBeNull();
+
+    openWebMock.mockResolvedValueOnce({ ok: false, reason: 'no-web-base-url' });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('account-terms'));
+    });
+    expect(screen.getByTestId('account-terms-error')).toHaveTextContent(describeWebLinkFailure('no-web-base-url'));
+  });
+
   // #3019 (tegning 11): «Blokkerte» med tallet under personvernerklæringen, og
   // «Hjelp» med «Kontakt oss» som åpner e-postappen.
   it('#3019: «Blokkerte» viser tallet og åpner lista, og «Kontakt oss» åpner e-post', async () => {
