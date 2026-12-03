@@ -6,10 +6,10 @@
 // stubben havner under perforeringen. Og designets drakt der den er et valg:
 // gull kicker, deg først i skogfargen og bare fornavn i navnekolonnen.
 import { render, screen, within } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { homePlayer } from '../../test/homeFixtures';
 import { PALETTES, ThemeScope, themeFor } from '../../theme';
-import { GameTicket, type TicketField } from './GameTicket';
+import { FIELD_AIR, GameTicket, type TicketField } from './GameTicket';
 
 const HIDDEN = { includeHiddenElements: true };
 
@@ -154,4 +154,28 @@ it('klubbhus-natt: skiva di er salvie og de andres dyp skoggrønn, så begge ski
   expect(screen.getByTestId('game-ticket-avatars-disc', HIDDEN)).toHaveStyle({
     backgroundColor: PALETTES.dark.surfaceStrong,
   });
+});
+
+// K8-3 (#3042): with the largest text «00:00» filled its column and stood against the
+// number in the next one. Jest has no text layout, so this locks what keeps the air:
+// each value shrinks to fit its column minus a right margin.
+it('hver feltverdi har luft mot neste kolonne og krymper heller enn å fylle kolonnen', async () => {
+  await render(
+    <GameTicket
+      kicker={null}
+      title="Losby"
+      headerLine=""
+      statusLabel="Planlagt"
+      fields={FIELDS}
+      roster={null}
+    >
+      {null}
+    </GameTicket>,
+  );
+
+  const value = screen.getByText('09:30');
+  expect(value.props.adjustsFontSizeToFit).toBe(true);
+  expect(value.props.numberOfLines).toBe(1);
+  expect(StyleSheet.flatten(value.props.style).marginRight).toBe(FIELD_AIR);
+  expect(FIELD_AIR).toBeGreaterThanOrEqual(12);
 });
