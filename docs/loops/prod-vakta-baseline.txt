@@ -78,6 +78,23 @@ pg:28P01
 # og 2026-10-12).
 pg:57014
 #
+# #3055 - pg:23505 (unique_violation): én forekomst 2026-12-02/03. Prod-vakta
+# får bare kode og antall (personvernregelen i docs/loops/prod-vakta.md), ikke
+# hvilken tabell. Kode-gjennomgang 2026-12-03 fant over et dusin kall-steder i
+# appen som eksplisitt behandler 23505 som "fantes fra før", ikke en feil - et
+# samtidig/duplisert forsøk på en idempotent handling:
+# lib/games/inviteToGame.ts (allerede på rosteret), lib/games/selfRegistration.ts
+# og teamRegistrationCore.ts (dobbel innsending), lib/games/spawnWeeklyRepeat.ts
+# (neste runde finnes fra før), lib/league/joinCode.ts (join-kode tatt, trekk ny),
+# lib/kavalkade/logKavalkadeShare.ts (delingen er alt talt),
+# app/[locale]/games/[id]/holes/[holeNumber]/greenPinActions.ts (pin satt fra
+# før) og app/[locale]/klubber/bli-med/[shortId]/actions.ts (allerede medlem).
+# Postgres logger selve unique-constraint-bruddet som ERROR før PostgREST
+# returnerer det til klienten, selv når appen fanger og svelger feilen rett
+# etter - derfor dukker den opp i telemetrien uten å være en bug. Ett engangs-
+# funn matcher denne støyen, ikke et nytt mønster.
+pg:23505
+#
 # anon-EXECUTE beholdt: SECURITY DEFINER-helpere referert av {public}-policies.
 # anon har fulle tabell-grants (RLS er porten); revoke ville gitt "permission
 # denied for function" på anon-spørringer FØR RLS rekker å nekte.
