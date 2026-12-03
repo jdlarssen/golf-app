@@ -46,7 +46,7 @@ Endrer en PR en fil i `lib/scoring/`, kan evaluatoren kjøre [mutator](https://g
 3. Kjør `<mutator>/mutator --no-coverage --mutate-all --max-workers 6 --test-command "npx vitest run --environment node --exclude 'target/**' <testfilene>" lib/scoring/<fil>.ts`.
 4. Merk hver overlevende som hull i testene, likeverdig kode eller død kode. Et lite hull tettes i PR-en: rød med mutanten, grønn uten.
 
-Pris målt 03.12.2026: 0,4–0,8 s per mutant med seks arbeidere, altså om lag 20 s for en fil med 50 steder. Bruk aldri hele `lib/scoring` som testkommando (4 s per mutant). Slett `target/` og `.metrics/` etterpå.
+Pris målt 03.12.2026 med seks arbeidere: 9–31 s per fil i handicap-kjeden (3–51 steder), om lag 20 s for en fil med 50 steder. Bruk aldri hele `lib/scoring` som testkommando (4 s per mutant). Slett `target/` og `.metrics/` etterpå.
 
 ### Type B — Rendered output
 
