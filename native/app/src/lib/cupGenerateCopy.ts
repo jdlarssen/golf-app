@@ -44,7 +44,7 @@ export const GENERATE_TEXT = {
   irishHint:
     'Vil dere spille greensomen som irish? Begge slår ut, dere bytter ball på andreslaget, velger så én ball og spiller annenhver gang derfra. Appen fører bare lagballen, så scoringen er den samme som i vanlig greensome.',
   teamStrokes: 'Slag til lag {team}',
-  strokesHint: 'Forslag: 60/40-fordeling av spillehandicap (60 % til laveste). Skriv over hvis dere bruker en annen fordeling.',
+  strokesHint: 'Forslag: 60/40-fordeling av spillehandicap (60\u00A0% til laveste). Skriv over hvis dere bruker en annen fordeling.',
   spillehandicap: 'SH {n}',
   hcpIndex: 'HCP {n}',
   front9: 'Hull 1–9',

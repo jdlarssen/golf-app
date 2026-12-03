@@ -106,6 +106,11 @@ describe('ordlyden er nettets', () => {
     expect(PLAN_TEXT[key]).toBe(value);
   });
 
+  it('bestBallHint holder 85 og % sammen med hardt mellomrom (K7-4)', () => {
+    expect(PLAN_TEXT.bestBallHint).not.toMatch(/\d %/);
+    expect(PLAN_TEXT.bestBallHint).toContain('85\u00A0%');
+  });
+
   it.each([
     'plan_course',
     'plan_tee',

@@ -88,7 +88,7 @@ export const PLAN_TEXT = {
   strategyRandom: 'Tilfeldig',
   strategyRandomDescription: 'Trekning av lag og motstandere.',
   bestBallLabel: 'Handicap-andel best ball (%)',
-  bestBallHint: 'Andelen av spillehandicapet som gjelder på best ball-hullene (10–18). Standard er 85 %.',
+  bestBallHint: 'Andelen av spillehandicapet som gjelder på best ball-hullene (10–18). Standard er 85\u00A0%.',
 } as const;
 
 const PLAN_ERRORS: Record<string, string> = {
