@@ -1495,7 +1495,7 @@
       "scoring": {
         "legend": "Scoring",
         "description": "Styrer hvor stor andel av handicap som regnes med. Brutto = ingen handicap, bare bruttoscoren teller.",
-        "nettoHelper": "Andel av spillerens handicap som teller. NGF anbefaler 100 % når alle spiller for seg selv, og 85 % i best ball og stableford i par."
+        "nettoHelper": "Andel av spillerens handicap som teller. NGF anbefaler 100 % når alle spiller for seg selv, og 85 % i best ball og stableford i par."
       },
       "roundRobin": {
         "legend": "Scoring for Round Robin",
@@ -1666,7 +1666,7 @@
       "scoring": {
         "legend": "Scoring",
         "description": "Styrer hvor stor andel av handicap som regnes med. Brutto = ingen handicap, bare bruttoscoren teller.",
-        "nettoHelper": "Andel av spillerens handicap som teller. NGF anbefaler 100 % når alle spiller for seg selv, og 85 % i best ball og stableford i par."
+        "nettoHelper": "Andel av spillerens handicap som teller. NGF anbefaler 100 % når alle spiller for seg selv, og 85 % i best ball og stableford i par."
       },
       "sumEquivalent": "Valget ditt tilsvarer {sumPct} % av summen av banehandicapene.",
       "ruleNgfTitle": "Standard",
@@ -6279,7 +6279,7 @@
       "strategyRandomLabel": "Tilfeldig",
       "strategyRandomDescription": "Trekning av lag og motstandere.",
       "bestBallLabel": "Handicap-andel best ball (%)",
-      "bestBallHint": "Andelen av spillehandicapet som gjelder på best ball-hullene (10–18). Standard er 85 %.",
+      "bestBallHint": "Andelen av spillehandicapet som gjelder på best ball-hullene (10–18). Standard er 85 %.",
       "propagationNotice": "{count, plural, one {Matchen du har laget får ny bane, tee og starttid.} other {De # matchene du har laget får ny bane, tee og starttid.}}",
       "saveButton": "Lagre oppsett",
       "savePending": "Lagrer …",
@@ -6614,7 +6614,7 @@
       "lineupHint": "Velg en annen spiller for å bytte plass — på tvers av flighter, eller med lagkameraten i denne.",
       "irishGreensomeHint": "Vil dere spille greensomen som irish? Begge slår ut, dere bytter ball på andreslaget, velger så én ball og spiller annenhver gang derfra. Appen fører bare lagballen, så scoringen er den samme som i vanlig greensome.",
       "teamStrokesLabel": "Slag til lag {team}",
-      "teamStrokesPrefillHint": "Forslag: 60/40-fordeling av spillehandicap (60 % til laveste). Skriv over hvis dere bruker en annen fordeling.",
+      "teamStrokesPrefillHint": "Forslag: 60/40-fordeling av spillehandicap (60 % til laveste). Skriv over hvis dere bruker en annen fordeling.",
       "spillehandicapShort": "SH {n}",
       "hcpIndexShort": "HCP {n}",
       "pendingBadge": "Venter på profil",

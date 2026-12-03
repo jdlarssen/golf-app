@@ -34,6 +34,15 @@ describe('ALLOWANCE_TEXT', () => {
   });
 });
 
+describe('nettoHelper', () => {
+  // K7-4: a normal space let «%» wrap alone onto the next line.
+  it('holder tallet og % sammen med hardt mellomrom (U+00A0)', () => {
+    expect(ALLOWANCE_TEXT.nettoHelper).not.toMatch(/\d %/);
+    expect(ALLOWANCE_TEXT.nettoHelper).toContain('100\u00A0%');
+    expect(ALLOWANCE_TEXT.nettoHelper).toContain('85\u00A0%');
+  });
+});
+
 describe('hasHcpAllowanceField', () => {
   it('gjelder de fire formatene webben viser feltet for, ikke greensome', () => {
     expect(hasHcpAllowanceField('stableford')).toBe(true);

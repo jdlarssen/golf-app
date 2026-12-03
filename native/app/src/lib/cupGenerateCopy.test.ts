@@ -60,6 +60,11 @@ describe('ordlyden er nettets', () => {
     expect(GENERATE_TEXT[key]).toBe(text);
   });
 
+  it('strokesHint holder 60 og % sammen med hardt mellomrom (K7-4)', () => {
+    expect(GENERATE_TEXT.strokesHint).not.toMatch(/\d %/);
+    expect(GENERATE_TEXT.strokesHint).toContain('60\u00A0%');
+  });
+
   it('formatene', () => {
     expect(FORMAT_LABELS).toEqual({
       foursomes_matchplay: web.formatFoursomes,
