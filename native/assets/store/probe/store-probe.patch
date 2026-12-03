@@ -1,0 +1,614 @@
+diff --git a/native/app/index.ts b/native/app/index.ts
+index 5cf4f8216..b5a83783e 100644
+--- a/native/app/index.ts
++++ b/native/app/index.ts
+@@ -11,11 +11,12 @@
+ // Alternativet — å sende inn en Math.random-shuffle fra appen — ville gitt
+ // appen en annen trekning enn webben. Rotasjonen har ett hjem, og dette
+ // holder den der.
++import './src/__probe__/fakeClock';
+ import 'react-native-get-random-values';
+ 
+ import { registerRootComponent } from 'expo';
+ 
+-import App from './App';
++import App from './src/__probe__/ProbeApp';
+ 
+ // registerRootComponent calls AppRegistry.registerComponent('main', () => App);
+ // It also ensures that whether you load the app in Expo Go or in a native build,
+diff --git a/native/app/metro.config.js b/native/app/metro.config.js
+index 60f80a3c6..e1b7c16f5 100644
+--- a/native/app/metro.config.js
++++ b/native/app/metro.config.js
+@@ -23,4 +23,14 @@ config.watchFolders = [path.resolve(__dirname, '../../lib')];
+ // type-checking resolves the same copy Metro serves; keep the two in lock-step.
+ config.resolver.nodeModulesPaths = [path.resolve(__dirname, 'node_modules')];
+ 
++const probeDir = path.resolve(__dirname, 'src/__probe__');
++const supabaseFile = path.resolve(__dirname, 'src/supabase.ts');
++const upstream = config.resolver.resolveRequest;
++config.resolver.resolveRequest = (context, moduleName, platform) => {
++  const res = upstream ? upstream(context, moduleName, platform) : context.resolveRequest(context, moduleName, platform);
++  if (res && res.type === 'sourceFile' && res.filePath === supabaseFile && !context.originModulePath.startsWith(probeDir)) {
++    return { type: 'sourceFile', filePath: path.join(probeDir, 'fakeSupabase.ts') };
++  }
++  return res;
++};
+ module.exports = config;
+diff --git a/native/app/src/__probe__/ProbeApp.tsx b/native/app/src/__probe__/ProbeApp.tsx
+new file mode 100644
+index 000000000..fc5cf8516
+--- /dev/null
++++ b/native/app/src/__probe__/ProbeApp.tsx
+@@ -0,0 +1,104 @@
++// PROBE (store screenshots, #3041): the app root without login. Same fonts, theme choices and
++// navigator as App.tsx. The driver on 127.0.0.1:8775 serves the scenario (who is logged in, which
++// screen) and waits for «/ready», so the screenshot needs no sleep.
++import { useEffect, useRef, useState } from 'react';
++import { LogBox, View } from 'react-native';
++import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
++import { StatusBar } from 'expo-status-bar';
++import { useFonts } from 'expo-font';
++import * as SplashScreen from 'expo-splash-screen';
++import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
++import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
++import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
++import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
++import { FRAUNCES_FILES } from '../fonts';
++import { RootNavigator } from '../navigation';
++import { applyStoredThemePreference } from '../lib/themePreference';
++import { SessionProvider } from '../session';
++import { loadSunlight } from '../lib/sunlight';
++import { probeUserId } from './fakeSupabase';
++
++LogBox.ignoreAllLogs();
++SplashScreen.preventAutoHideAsync();
++
++const DRIVER = 'http://127.0.0.1:8775';
++
++type Fiber = { child: Fiber | null; sibling: Fiber | null; return: Fiber | null; type?: unknown; memoizedProps: Record<string, unknown> | null };
++type Scenario = { user?: string; screen: string; game?: string; hole?: number; press?: string[] };
++
++function textOf(f: Fiber | null): string {
++  let out = '';
++  const stack: Fiber[] = f?.child ? [f.child] : [];
++  while (stack.length) {
++    const n = stack.pop()!;
++    const c = n.memoizedProps?.children;
++    if (n.type === 'RCTText' && (typeof c === 'string' || typeof c === 'number')) out += String(c);
++    else if (n.type === 'RCTText' && Array.isArray(c)) out += c.filter((x) => typeof x === 'string' || typeof x === 'number').join('');
++    if (n.sibling) stack.push(n.sibling);
++    if (n.child) stack.push(n.child);
++  }
++  return out;
++}
++
++/** The real `onPress` of the first pressable whose text contains `text` (the button's own handler). */
++function press(root: Fiber | null, text: string): boolean {
++  const stack: Fiber[] = root ? [root] : [];
++  while (stack.length) {
++    const f = stack.pop()!;
++    if (typeof f.memoizedProps?.onPress === 'function' && textOf(f).includes(text)) {
++      (f.memoizedProps.onPress as (e: unknown) => void)({ nativeEvent: {} });
++      return true;
++    }
++    if (f.sibling) stack.push(f.sibling);
++    if (f.child) stack.push(f.child);
++  }
++  return false;
++}
++
++const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
++
++export default function ProbeApp() {
++  const [scenario, setScenario] = useState<Scenario | null>(null);
++  const [ready, setReady] = useState(false);
++  const rootRef = useRef<View>(null);
++  const [fontsLoaded, fontsError] = useFonts({ ...FRAUNCES_FILES, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
++  useEffect(() => {
++    void (async () => {
++      const s = (await (await fetch(`${DRIVER}/scenario`)).json()) as Scenario;
++      (globalThis as { __probe?: Scenario }).__probe = s;
++      await Promise.allSettled([loadSunlight(), applyStoredThemePreference()]);
++      setScenario(s);
++      setReady(true);
++    })();
++  }, []);
++  const go = ready && (fontsLoaded || fontsError != null);
++
++  useEffect(() => {
++    if (!go || !scenario) return;
++    void SplashScreen.hideAsync();
++    void (async () => {
++      await wait(4500);
++      const root = (rootRef.current as unknown as { __internalInstanceHandle?: Fiber })?.__internalInstanceHandle ?? null;
++      let top: Fiber | null = root;
++      while (top?.return) top = top.return;
++      for (const label of scenario.press ?? []) {
++        const hit = press((top as { stateNode?: { current?: Fiber } } | null)?.stateNode?.current ?? top, label);
++        console.log('[probe] press', label, hit);
++        await wait(1500);
++      }
++      await fetch(`${DRIVER}/ready`).catch(() => undefined);
++    })();
++  }, [go, scenario]);
++
++  if (!go || !scenario) return null;
++  return (
++    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
++      <View ref={rootRef} style={{ flex: 1 }} collapsable={false}>
++        <SessionProvider value={{ userId: probeUserId(), email: null }}>
++          <RootNavigator />
++          <StatusBar style="auto" />
++        </SessionProvider>
++      </View>
++    </SafeAreaProvider>
++  );
++}
+diff --git a/native/app/src/__probe__/drive.mjs b/native/app/src/__probe__/drive.mjs
+new file mode 100644
+index 000000000..8855cb746
+--- /dev/null
++++ b/native/app/src/__probe__/drive.mjs
+@@ -0,0 +1,64 @@
++// PROBE driver (store screenshots, #3041).
++// Usage: node drive.mjs ios <udid> <outDir> [scene...]   |   node drive.mjs android <outDir> [scene...]
++// For each scene: relaunch the Debug app, serve the scenario on 127.0.0.1:8775, wait for «/ready», screenshot.
++import http from 'node:http';
++import { execFileSync } from 'node:child_process';
++import fs from 'node:fs';
++import path from 'node:path';
++
++const SCENES = {
++  '02-hullet': { user: 'Tor', screen: 'Hole', game: 'host', hole: 12 },
++  '03-tavla': { user: 'Tor', screen: 'Leaderboard', game: 'host', press: ['Vis alle'] },
++  '04-utslaget': { user: 'Ari', screen: 'Hole', game: 'lag', hole: 7 },
++  '05-runden-er-ferdig': { user: 'Eva', screen: 'Scorecard', game: 'host' },
++  '06-godkjenning': { user: 'Eva', screen: 'Approve', game: 'host' },
++  '07-resultat': { user: 'Tor', screen: 'Leaderboard', game: 'sommer', press: ['Vis alle'] },
++  '08-lagtavla': { user: 'Tor', screen: 'Leaderboard', game: 'var' },
++  '01-hjem': { user: 'Tor', screen: 'Home' },
++};
++const ORDER = ['02-hullet', '03-tavla', '04-utslaget', '05-runden-er-ferdig', '06-godkjenning', '07-resultat', '08-lagtavla', '01-hjem'];
++
++const [platform, ...rest] = process.argv.slice(2);
++const udid = platform === 'ios' ? rest.shift() : null;
++const outDir = rest.shift();
++const wanted = rest.length ? rest : ORDER;
++const APP = 'no.tornygolf.dev';
++const ADB = process.env.HOME + '/Library/Android/sdk/platform-tools/adb';
++fs.mkdirSync(outDir, { recursive: true });
++
++const simctl = (...a) => execFileSync('xcrun', ['simctl', ...a], { timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] });
++const adb = (...a) => execFileSync(ADB, a, { timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] });
++
++let scenario = null;
++let waiter = null;
++const server = http.createServer((req, res) => {
++  if (req.url?.startsWith('/scenario')) {
++    res.setHeader('content-type', 'application/json');
++    res.end(JSON.stringify(scenario));
++    return;
++  }
++  res.end('ok');
++  if (req.url?.startsWith('/ready') && waiter) { const w = waiter; waiter = null; w(); }
++});
++await new Promise((r) => server.listen(8775, '127.0.0.1', r));
++
++const results = [];
++for (const name of ORDER.filter((n) => wanted.includes(n))) {
++  scenario = SCENES[name];
++  const ready = new Promise((resolve, reject) => { waiter = resolve; setTimeout(() => reject(new Error('timeout')), 150000); });
++  if (platform === 'ios') {
++    try { simctl('terminate', udid, APP); } catch { /* not running */ }
++    simctl('launch', udid, APP, '-RCT_jsLocation', 'localhost:8090');
++  } else {
++    try { adb('shell', 'am', 'force-stop', APP); } catch { /* not running */ }
++    adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`);
++  }
++  let ok = true;
++  try { await ready; } catch { ok = false; }
++  const file = path.join(outDir, `${name}${ok ? '' : '.FAIL'}.png`);
++  if (platform === 'ios') simctl('io', udid, 'screenshot', file);
++  else fs.writeFileSync(file, adb('exec-out', 'screencap', '-p'));
++  results.push({ name, ok });
++}
++server.close();
++console.log(JSON.stringify(results));
+diff --git a/native/app/src/__probe__/fakeClock.ts b/native/app/src/__probe__/fakeClock.ts
+new file mode 100644
+index 000000000..d6cabe8b2
+--- /dev/null
++++ b/native/app/src/__probe__/fakeClock.ts
+@@ -0,0 +1,16 @@
++// PROBE (store screenshots, #3041): the app's clock is fixed to Sunday 18.10.2026, 15:41 Oslo
++// (13:41 UTC), so Home says «God dag» and every date matches the fixture. The clock keeps running.
++const FAKE_NOW = Date.UTC(2026, 9, 18, 13, 41, 0);
++const offset = FAKE_NOW - Date.now();
++const RealDate = Date;
++
++class FakeDate extends RealDate {
++  constructor(...args: unknown[]) {
++    if (args.length === 0) super(RealDate.now() + offset);
++    else super(...(args as [number]));
++  }
++  static now() {
++    return RealDate.now() + offset;
++  }
++}
++(globalThis as { Date: DateConstructor }).Date = FakeDate as unknown as DateConstructor;
+diff --git a/native/app/src/__probe__/fakeSupabase.ts b/native/app/src/__probe__/fakeSupabase.ts
+new file mode 100644
+index 000000000..c983a9154
+--- /dev/null
++++ b/native/app/src/__probe__/fakeSupabase.ts
+@@ -0,0 +1,87 @@
++// PROBE (store screenshots, #3041): Metro swaps src/supabase.ts for this file. It answers from
++// fixture.json, so the real bundle fetch, seeding, SQLite, hooks and screens run. No network, no login.
++import fixture from './fixture.json';
++
++type Row = Record<string, unknown>;
++const TABLES = fixture as unknown as Record<string, Row[]>;
++const IDS = (fixture as unknown as { ids: Record<string, string> }).ids;
++
++export function probeUserId(): string {
++  const first = (globalThis as { __probe?: { user?: string } }).__probe?.user ?? 'Tor';
++  return IDS[first] as string;
++}
++
++function builder(table: string) {
++  const filters: [string, unknown][] = [];
++  let range: [number, number] | null = null;
++  let single = false;
++  let write = false;
++  const run = () => {
++    if (write) return { data: null, error: null, count: null, status: 200 };
++    let rows = (TABLES[table] ?? []).filter((row) => filters.every(([col, val]) => !(col in row) || row[col] === val));
++    if (range) rows = rows.slice(range[0], range[1] + 1);
++    if (single) return { data: rows[0] ?? null, error: null, count: null, status: 200 };
++    return { data: rows, error: null, count: rows.length, status: 200 };
++  };
++  const self: Record<string, unknown> = {};
++  const chain = () => self;
++  for (const name of ['select', 'order', 'limit', 'in', 'is', 'not', 'neq', 'gt', 'gte', 'lt', 'lte', 'or', 'filter', 'match', 'returns', 'overrideTypes', 'throwOnError', 'abortSignal']) {
++    self[name] = chain;
++  }
++  self.eq = (col: string, val: unknown) => {
++    filters.push([col, val]);
++    return self;
++  };
++  self.range = (from: number, to: number) => {
++    range = [from, to];
++    return self;
++  };
++  self.single = () => {
++    single = true;
++    return self;
++  };
++  self.maybeSingle = self.single;
++  for (const name of ['insert', 'update', 'upsert', 'delete']) {
++    self[name] = () => {
++      write = true;
++      return self;
++    };
++  }
++  self.then = (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) => Promise.resolve(run()).then(resolve, reject);
++  return self;
++}
++
++function channel() {
++  const ch: Record<string, unknown> = {};
++  ch.on = () => ch;
++  ch.subscribe = (cb?: (status: string) => void) => {
++    setTimeout(() => cb?.('SUBSCRIBED'), 0);
++    return ch;
++  };
++  ch.unsubscribe = async () => 'ok';
++  return ch;
++}
++
++const session = () => ({ access_token: 'probe', refresh_token: 'probe', user: { id: probeUserId(), email: null } });
++
++export const supabase = {
++  from: (table: string) => builder(table),
++  rpc: async () => ({ data: null, error: null }),
++  channel: () => channel(),
++  removeChannel: async () => 'ok',
++  realtime: { setAuth: async () => undefined },
++  auth: {
++    getSession: async () => ({ data: { session: session() }, error: null }),
++    getUser: async () => ({ data: { user: session().user }, error: null }),
++    onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
++    startAutoRefresh: () => undefined,
++    stopAutoRefresh: () => undefined,
++    signOut: async () => ({ error: null }),
++  },
++  functions: { invoke: async () => ({ data: null, error: null }) },
++  storage: { from: () => ({ getPublicUrl: () => ({ data: { publicUrl: '' } }) }) },
++};
++
++export async function currentDeviceUserId(): Promise<string | null> {
++  return probeUserId();
++}
+diff --git a/native/app/src/__probe__/gen_fixture.py b/native/app/src/__probe__/gen_fixture.py
+new file mode 100644
+index 000000000..a74145932
+--- /dev/null
++++ b/native/app/src/__probe__/gen_fixture.py
+@@ -0,0 +1,227 @@
++#!/usr/bin/env python3
++"""Store screenshot fixture (#3041): 18 invented players, five rounds on Byneset North.
++
++Run: python3 gen_fixture.py [--android]   (writes fixture.json next to this file)
++--android leaves out the second round in progress, so Home fits on the 9:16 screen.
++All names and ids are invented. Only the course numbers come from staging (read 03.12.2026).
++Everything is dated against the fake clock in fakeClock.ts (Sunday 18.10.2026, 15:41 Oslo).
++"""
++import json, random, sys, uuid, os
++
++ANDROID = '--android' in sys.argv
++rng = random.Random(3041)
++
++# --- Byneset North (par, stroke index), men, read from staging 03.12.2026 -------------
++HOLES = [(5,7),(3,13),(4,5),(4,1),(4,11),(3,17),(5,3),(3,15),(4,9),(5,18),(4,14),(4,8),(3,16),(4,6),(5,10),(4,12),(4,2),(4,4)]
++COURSE_ID = '30410000-0000-4000-8000-00000000c001'
++TEE_ID = '30410000-0000-4000-8000-00000000c002'
++COURSE = {'name': 'Byneset North', 'course_holes': [
++    {'hole_number': i + 1, 'par_mens': p, 'par_ladies': p, 'par_juniors': p, 'stroke_index': si} for i, (p, si) in enumerate(HOLES)]}
++TEE = {'name': 'Gul', 'length_meters': None, 'slope_mens': 129, 'course_rating_mens': 69.7, 'par_total_mens': 72,
++       'slope_ladies': None, 'course_rating_ladies': None, 'par_total_ladies': None,
++       'slope_juniors': None, 'course_rating_juniors': None, 'par_total_juniors': None}
++
++NAMES = ['Tor Strand','Ida Solberg','Kai Aune','Siv Holm','Eva Hagen','Per Lien','Leo Nygaard','Liv Bakke','Ane Røed',
++         'Jon Brekke','Mia Moen','Odd Fiske','Ari Vik','Bo Sand','Una Fjeld','Are Lund','Ina Ek','Tea Dahl']
++def uid(n): return str(uuid.UUID(int=0x30410000000040008000000000000000 + n))
++P = {n.split()[0]: {'id': uid(i + 1), 'name': n} for i, n in enumerate(NAMES)}
++def pid(first): return P[first]['id']
++
++def hs(ch, si): return ch // 18 + (1 if si <= ch % 18 else 0)
++def pts(s, hole_i, ch):
++    par, si = HOLES[hole_i]
++    return max(0, 2 + par - (s - hs(ch, si)))
++def total(card, ch, start=0): return sum(pts(s, start + i, ch) for i, s in enumerate(card))
++
++def solve(ch, n, target, start=0, fixed=(), tries=20000, extra=None):
++    """A random card of n holes whose stableford points equal target."""
++    for _ in range(tries):
++        card = list(fixed)
++        for i in range(len(card), n):
++            par = HOLES[start + i][0]
++            card.append(max(par - 1, 2) if False else par + rng.choice([-1, 0, 0, 0, 1, 1, 2]))
++        for _ in range(400):
++            t = total(card, ch, start)
++            if t == target: break
++            i = rng.randrange(len(fixed), n) if len(fixed) < n else 0
++            par = HOLES[start + i][0]
++            step = 1 if t > target else -1
++            card[i] = min(par + 4, max(par - 1, card[i] + step))
++        if total(card, ch, start) == target and (extra is None or extra(card)):
++            return card
++    raise SystemExit(f'no card for ch={ch} n={n} target={target}')
++
++def fit_ch(card, target):
++    hits = [c for c in range(0, 37) if total(card, c) == target]
++    return hits[0] if hits else min(range(0, 37), key=lambda c: abs(total(card, c) - target))
++
++def gross_card(gross, tries=100000):
++    for _ in range(tries):
++        card = [par + rng.choice([-1, 0, 0, 1, 1, 2]) for par, _ in HOLES]
++        for _ in range(200):
++            d = sum(card) - gross
++            if d == 0: break
++            i = rng.randrange(18)
++            card[i] = min(HOLES[i][0] + 4, max(HOLES[i][0] - 1, card[i] - (1 if d > 0 else -1)))
++        if sum(card) == gross: return card
++    raise SystemExit('gross card')
++
++def split_card(front, back):
++    out = []
++    for lo, hi, target in ((0, 9, front), (9, 18, back)):
++        while True:
++            part = [HOLES[i][0] + rng.choice([-1, 0, 0, 1, 1]) for i in range(lo, hi)]
++            for _ in range(200):
++                d = sum(part) - target
++                if d == 0: break
++                i = rng.randrange(9)
++                part[i] = min(HOLES[lo + i][0] + 4, max(HOLES[lo + i][0] - 1, part[i] - (1 if d > 0 else -1)))
++            if sum(part) == target: break
++        out += part
++    return out
++
++# --- course handicaps -----------------------------------------------------------------
++CH = {'Tor': 14, 'Ida': 12, 'Kai': 16, 'Siv': 15, 'Eva': 12}
++PER = [7,5,4,6,5,3,6,3,6, 4,5,5,3,6,7,4,5,8]
++CH['Per'] = fit_ch(PER, 29)
++for first, gross, target in (('Leo', 82, 31), ('Liv', 95, 33)):
++    for _ in range(500):
++        card = gross_card(gross)
++        c = fit_ch(card, target)
++        if total(card, c) == target: break
++    CH[first] = c; globals()[first.upper() + '_CARD'] = card
++for first in ('Ane','Jon','Mia','Odd','Ari','Bo','Una','Are','Ina','Tea'):
++    CH[first] = rng.randrange(9, 25)
++
++# --- scores for the live round (Høstpokalen) -------------------------------------------
++EVA_FRONT = [7,2,3,5,5,3,5,4,5]
++eva_back = solve(CH['Eva'], 9, 37 - total(EVA_FRONT, CH['Eva']), start=9,
++                 extra=lambda c: sum(1 for i, s in enumerate(c) if s == HOLES[9 + i][0] - 1) == 2)
++HOST = {  # first name: (card, holes played)
++    'Eva': EVA_FRONT + eva_back, 'Liv': LIV_CARD, 'Leo': LEO_CARD, 'Per': PER,
++}
++for first, n, target in (('Ida',12,27),('Tor',12,26),('Kai',11,21),('Siv',11,18),('Ane',9,16),('Jon',9,14),('Mia',9,14),('Odd',8,11)):
++    # hole 12 as in the old picture: Tor par (4), Ida bogey (5)
++    h12 = {'Tor': 4, 'Ida': 5}.get(first)
++    HOST[first] = solve(CH[first], n, target, extra=(lambda c, h12=h12: c[11] == h12) if h12 else None)
++
++# --- scores for the finished round (Sommeravslutningen) --------------------------------
++SOMMER_T = [('Tor',42),('Ida',40),('Kai',36),('Ane',34),('Per',33),('Jon',32),('Liv',31),('Leo',31),('Eva',30),('Siv',29),('Mia',29),('Odd',27)]
++SOMMER = {f: solve(CH[f], 18, t) for f, t in SOMMER_T}
++
++# --- team rounds ------------------------------------------------------------------------
++TEAMS6 = [['Tor','Liv','Odd'],['Bo','Kai','Siv'],['Ari','Mia','Per'],['Eva','Jon','Tea'],['Ane','Ina','Leo'],['Are','Ida','Una']]
++# team scores so Lag 1 (Tor) wins on 60 net: net = gross - team handicap (10 % of the sum of course handicaps)
++VAR_GROSS = [66, 65, 69, 71, 65, 68]
++# Lag 1 and Lag 5 tie on 60 net; Lag 1 wins the count-back on the last nine
++VAR_SPLIT = {0: (34, 32), 4: (32, 33)}
++VAR_CH = {'Tor': 20, 'Liv': 20, 'Odd': 20, 'Bo': 13, 'Kai': 13, 'Siv': 14, 'Ari': 20, 'Mia': 20, 'Per': 20,
++          'Eva': 17, 'Jon': 17, 'Tea': 16, 'Ane': 17, 'Ina': 17, 'Leo': 16, 'Are': 20, 'Ida': 20, 'Una': 20}
++LAG3 = [['Ari','Bo','Una'],['Are','Ina','Tea'],['Mia','Per','Odd']]
++
++# --- rows -------------------------------------------------------------------------------
++def iso(s): return s
++def game_row(key, name, status, mode, config, created_by, *, tee_off, ended=None, approval=False):
++    gid = uid(9000 + key)
++    return {
++        'id': gid, 'name': name, 'status': status, 'game_mode': mode, 'mode_config': config,
++        'course_id': COURSE_ID, 'tee_box_id': TEE_ID, 'require_peer_approval': approval,
++        'scheduled_tee_off_at': tee_off, 'hole_segment': 'full', 'start_type': 'tee', 'source_game_id': None,
++        'created_by': pid(created_by), 'score_visibility': 'live', 'tournament_id': None, 'league_round_id': None,
++        'ended_at': ended, 'foursomes_side1_tee_starter_user_id': None, 'foursomes_side2_tee_starter_user_id': None,
++        'patsome_tee_starters': [], 'side_tournament_enabled': False, 'side_ld_count': 0, 'side_ctp_count': 0,
++        'side_disabled_categories': [], 'side_ld_holes': [], 'side_ctp_holes': [], 'hcp_allowance_pct': 100,
++        'hcp_max_strokes': None, 'spectate_token': None, 'round_report': None, 'entry_fee_kr': None,
++        'payment_link': None, 'prizes': None, 'short_id': f'T{key:03d}', 'registration_type': 'solo',
++        'registration_mode': 'invite_only', 'tee_interval_minutes': None,
++        'courses': COURSE, 'tee_boxes': TEE,
++        'created_at': '2026-09-20T08:00:00.000Z', 'tournament': None,
++    }
++
++STAB = {'kind': 'stableford', 'team_size': 1, 'points_table': 'standard'}
++TEXAS6 = {'kind': 'texas_scramble', 'team_size': 3, 'teams_count': 6, 'team_handicap_pct': 10, 'min_tee_shots': 4}
++TEXAS3 = dict(TEXAS6, teams_count=3)
++MATCH = {'kind': 'singles_matchplay', 'team_size': 1, 'teams_count': 2, 'holes_to_play': 18}
++
++G = {}
++G['host'] = game_row(1, 'Høstpokalen', 'active', 'stableford', STAB, 'Tor', tee_off='2026-10-18T07:00:00.000Z', approval=True)
++G['sommer'] = game_row(2, 'Sommeravslutningen', 'finished', 'stableford', STAB, 'Tor', tee_off='2026-08-23T08:00:00.000Z', ended='2026-08-23T13:30:00.000Z')
++G['lag'] = game_row(3, 'Lagkampen', 'active', 'texas_scramble', TEXAS3, 'Ari', tee_off='2026-10-18T09:00:00.000Z')
++G['var'] = game_row(4, 'Vårcupen', 'finished', 'texas_scramble', TEXAS6, 'Tor', tee_off='2026-05-10T08:00:00.000Z', ended='2026-05-10T13:00:00.000Z')
++G['onsdag'] = game_row(5, 'Onsdagsgolfen', 'active', 'stableford', STAB, 'Tor', tee_off='2026-10-14T15:00:00.000Z')
++G['torsdag'] = game_row(6, 'Torsdagsmatchen', 'scheduled', 'singles_matchplay', MATCH, 'Tor', tee_off='2026-10-22T15:30:00.000Z')
++if ANDROID: del G['onsdag']
++
++def embed(g): return {k: g[k] for k in ('id','name','status','game_mode','hole_segment','created_at','ended_at','scheduled_tee_off_at',
++                                          'require_peer_approval','league_round_id','tournament_id')} | {'courses': {'name': 'Byneset North'}, 'tournament': None}
++
++players = []
++def add_player(gkey, first, **kw):
++    g = G[gkey]
++    row = {'game_id': g['id'], 'user_id': pid(first), 'team_number': None, 'flight_number': None, 'course_handicap': CH[first],
++           'raw_course_handicap': CH[first], 'tee_gender': 'mens', 'accepted_at': '2026-09-21T08:00:00.000Z', 'submitted_at': None,
++           'submitted_by_user_id': None, 'approved_at': None, 'approved_by_user_id': None, 'marker_user_id': None,
++           'rejection_reason': None, 'withdrawn_at': None, 'withdrawn_by_user_id': None, 'result_summary': None,
++           'paid_at': None, 'users': {'name': P[first]['name'], 'nickname': None, 'is_guest': True}, 'games': embed(g)}
++    row.update(kw); players.append(row)
++
++FLIGHTS = {1: ['Tor','Ida','Kai','Siv'], 2: ['Eva','Per','Leo','Liv'], 3: ['Ane','Jon','Mia','Odd']}
++for fl, firsts in FLIGHTS.items():
++    for f in firsts:
++        kw = {'flight_number': fl}
++        if f in ('Per','Leo','Liv'):
++            kw.update(submitted_at='2026-10-18T12:40:00.000Z', submitted_by_user_id=pid(f))
++        add_player('host', f, **kw)
++for i, (f, t) in enumerate(SOMMER_T):
++    add_player('sommer', f, flight_number=i // 4 + 1, submitted_at='2026-08-23T13:00:00.000Z', approved_at='2026-08-23T13:10:00.000Z',
++               result_summary={'kind': 'placement', 'rank': i + 1, 'fieldSize': 12, 'isTeam': False})
++for ti, team in enumerate(LAG3):
++    for f in team: add_player('lag', f, team_number=ti + 1, flight_number=ti + 1)
++for ti, team in enumerate(TEAMS6):
++    for f in team: add_player('var', f, course_handicap=VAR_CH[f], raw_course_handicap=VAR_CH[f], team_number=ti + 1, flight_number=ti // 2 + 1, submitted_at='2026-05-10T12:40:00.000Z',
++                              approved_at='2026-05-10T12:50:00.000Z', result_summary={'kind': 'placement', 'rank': 1, 'fieldSize': 6, 'isTeam': True})
++if 'onsdag' in G:
++    for i, f in enumerate(['Tor','Ida','Kai','Siv']):
++        add_player('onsdag', f, flight_number=1, submitted_at='2026-10-14T18:30:00.000Z' if f == 'Tor' else None)
++for f in ('Tor','Kai'): add_player('torsdag', f)
++
++scores = []
++def add_score(g, first, hole, strokes, when):
++    scores.append({'game_id': G[g]['id'], 'user_id': pid(first), 'hole_number': hole, 'strokes': strokes, 'putts': None,
++                   'entered_by': pid(first), 'client_updated_at': when, 'updated_at': when})
++for f, card in HOST.items():
++    for h, s in enumerate(card, 1): add_score('host', f, h, s, f'2026-10-18T{8 + h // 2:02d}:{(h * 7) % 60:02d}:00.000Z')
++for f, card in SOMMER.items():
++    for h, s in enumerate(card, 1): add_score('sommer', f, h, s, f'2026-08-23T{8 + h // 3:02d}:{(h * 7) % 60:02d}:00.000Z')
++
++tee_shots = []
++def add_tee(g, team, hole, first, when):
++    tee_shots.append({'game_id': G[g]['id'], 'team_number': team, 'hole_number': hole, 'tee_shot_by': pid(first),
++                      'entered_by': pid(first), 'client_updated_at': when, 'updated_at': when})
++# Vårcupen: six teams, 18 holes, 6 tee shots each; team score on the lowest user id (pickTeamCaptain)
++for ti, team in enumerate(TEAMS6):
++    captain = min(team, key=lambda f: pid(f))
++    card = split_card(*VAR_SPLIT[ti]) if ti in VAR_SPLIT else gross_card(VAR_GROSS[ti])
++    for h, s in enumerate(card, 1):
++        add_score('var', captain, h, s, '2026-05-10T10:00:00.000Z')
++        add_tee('var', ti + 1, h, team[(h - 1) % 3], '2026-05-10T10:00:00.000Z')
++# Lagkampen: team 1 has played holes 1-6, two tee shots each (Ari 2, Bo 2, Una 2)
++captain = min(LAG3[0], key=lambda f: pid(f))
++for h, s in enumerate([5, 3, 4, 5, 4, 3], 1):
++    add_score('lag', captain, h, s, '2026-10-18T10:00:00.000Z')
++    add_tee('lag', 1, h, LAG3[0][(h - 1) % 3], '2026-10-18T10:00:00.000Z')
++
++users = []
++for i, f in enumerate(P):
++    users.append({'id': pid(f), 'name': P[f]['name'], 'nickname': None, 'is_guest': True, 'is_admin': False,
++                  'hcp_index': 14.2 if f == 'Tor' else round(8 + rng.random() * 14, 1), 'handicap_updated_at': '2026-10-10T08:00:00.000Z',
++                  'gender': 'male', 'level': None, 'profile_completed_at': '2026-09-01T08:00:00.000Z', 'created_at': '2026-09-01T08:00:00.000Z'})
++
++out = {'games': list(G.values()), 'game_players': players, 'scores': scores, 'team_tee_shots': tee_shots, 'users': users,
++       'ids': {k: g['id'] for k, g in G.items()} | {f: P[f]['id'] for f in P}}
++here = os.path.dirname(os.path.abspath(__file__))
++json.dump(out, open(os.path.join(here, 'fixture.json'), 'w'), ensure_ascii=False)
++print('CH', CH)
++print('host pts', {f: total(c, CH[f]) for f, c in HOST.items()}, 'gross', {f: sum(c) for f, c in HOST.items() if len(c) == 18})
++print('sommer', {f: total(c, CH[f]) for f, c in SOMMER.items()})
++print('eva birdies', sum(1 for i, s in enumerate(HOST['Eva']) if s == HOLES[i][0] - 1), 'tor h12', HOST['Tor'][11], 'ida h12', HOST['Ida'][11])
+diff --git a/native/app/src/__probe__/probeState.ts b/native/app/src/__probe__/probeState.ts
+new file mode 100644
+index 000000000..0db1375d6
+--- /dev/null
++++ b/native/app/src/__probe__/probeState.ts
+@@ -0,0 +1,22 @@
++// PROBE (store screenshots, #3041): the start screen comes from the scenario the driver serves.
++import fixture from './fixture.json';
++
++const IDS = (fixture as unknown as { ids: Record<string, string> }).ids;
++const NAMES: Record<string, [string, string]> = {
++  host: ['Høstpokalen', 'Stableford · Byneset North'],
++  sommer: ['Sommeravslutningen', 'Stableford · Byneset North'],
++  lag: ['Lagkampen', 'Texas scramble · Byneset North'],
++  var: ['Vårcupen', 'Texas scramble · Byneset North'],
++};
++
++type Scenario = { screen: string; game?: string; hole?: number };
++
++export function probeInitialState() {
++  const s = (globalThis as { __probe?: Scenario }).__probe;
++  if (!s || s.screen === 'Home') return undefined;
++  const gameId = IDS[s.game ?? 'host'];
++  const [gameName, topLine] = NAMES[s.game ?? 'host'] ?? ['', ''];
++  const params: Record<string, unknown> =
++    s.screen === 'Hole' ? { gameId, holeNumber: s.hole ?? 1, gameName, topLine } : { gameId };
++  return { index: 1, routes: [{ name: 'Home' }, { name: s.screen, params }] };
++}
+diff --git a/native/app/src/navigation.tsx b/native/app/src/navigation.tsx
+index 8b2c9004b..feaac0552 100644
+--- a/native/app/src/navigation.tsx
++++ b/native/app/src/navigation.tsx
+@@ -24,6 +24,7 @@ import {
+   type NativeStackScreenProps,
+ } from '@react-navigation/native-stack';
+ import Constants from 'expo-constants';
++import { probeInitialState } from './__probe__/probeState';
+ import { useCallback, useEffect, useRef } from 'react';
+ import { ErrorBoundary } from './components/ErrorBoundary';
+ import { errorBoundaryVariantFor } from './lib/errorBoundaryCopy';
+@@ -450,7 +451,7 @@ export function RootNavigator() {
+   // tilbakeknapp virker når en skjerm kaster. Varianten følger skjermen. Den
+   // ytre fanger det som kaster utenfor skjermene, og har ingen tilbakeknapp.
+   const navigator = (
+-    <NavigationContainer ref={navigationRef} onReady={onReady} theme={navigationThemeFor(theme)}>
++    <NavigationContainer ref={navigationRef} onReady={onReady} theme={navigationThemeFor(theme)} initialState={probeInitialState() as never}>
+       <Stack.Navigator
+         screenLayout={({ children, route }) => (
+           <ErrorBoundary variant={errorBoundaryVariantFor(route.name)}>{children}</ErrorBoundary>
