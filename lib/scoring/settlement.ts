@@ -44,6 +44,9 @@ export interface Settlement {
   payments: SettlementPayment[];
 }
 
+/** F37: to avrundingsrester nærmere enn dette er like (flyttallsstøy). */
+const REMAINDER_TIE = 1e-9;
+
 interface SettlementInput {
   units: { userId: string; units: number }[];
   krPerUnit: number;
@@ -75,9 +78,12 @@ export function computeSettlement(input: SettlementInput): Settlement | null {
       .sort((a, b) => {
         // residual > 0: legg +1 der vi rundet mest NED (størst remainder), ellers største raw.
         // residual < 0: trekk −1 der vi rundet mest OPP (minst remainder), ellers minste raw.
+        // F37 (#3064): restene er like i hele tall, men i flyttall skiller de seg i
+        // 15. siffer. Ulike rester skiller seg med minst 1/32 krone, så en rest
+        // innenfor REMAINDER_TIE regnes som lik, og regelen for lik rest slår inn.
         const cmp =
           residual > 0 ? remainder[b] - remainder[a] : remainder[a] - remainder[b];
-        if (cmp !== 0) return cmp;
+        if (Math.abs(cmp) > REMAINDER_TIE) return cmp;
         return residual > 0 ? raw[b] - raw[a] : raw[a] - raw[b];
       });
     const step = residual > 0 ? 1 : -1;
