@@ -13,6 +13,7 @@
     "replyHelp": "The reply goes to the sender from the “Contact us” address.",
     "sendReply": "Send reply",
     "sending": "Sending …",
+    "deleteLink": "Delete",
     "markHandled": "Mark as handled",
     "saving": "Saving …",
     "repliedAt": "Answered {when}",
@@ -20,7 +21,17 @@
     "notices": {
       "replied": "The reply is sent.",
       "handled": "The message is marked as handled.",
-      "replied_unsaved": "The reply is sent, but it was not saved. Do not send it again."
+      "replied_unsaved": "The reply is sent, but it was not saved. Do not send it again.",
+      "deleted": "The message is deleted."
+    },
+    "delete": {
+      "kicker": "Delete message",
+      "heading": "Delete “{subject}”?",
+      "body": "The e-mail from {from} is deleted from Tørny. Any reply you sent is deleted too.",
+      "cannotUndo": "You cannot undo this.",
+      "submit": "Delete the message",
+      "deleting": "Deleting …",
+      "cancel": "Cancel"
     },
     "errors": {
       "invalid": "Something is missing. Try again.",
@@ -7237,6 +7248,7 @@
       "s1Item14": "Requests to join a club or a game, with the message you may write",
       "s1Item15": "Your choices about notifications and about sharing rare shots",
       "s1Item16": "The entry fee for a round: the amount, the Vipps number or payment link the organiser enters, and whether the organiser has ticked that you have paid",
+      "s1Item17": "Email you send to \"Contact us\": the sender, the name, the subject and the text. Attachments are not stored. The email is deleted 6 months after it came in.",
       "s2Heading": "Where is the data stored?",
       "s2Body": "Data is stored with <supabase>Supabase</supabase> in the EU. The servers are in Stockholm, Sweden, and are subject to EU data protection law (GDPR).",
       "pushHeading": "Notifications",
@@ -7247,9 +7259,9 @@
       "processorsIntro": "These services process data on Tørny's behalf:",
       "processorSupabase": "<term>Supabase</term> stores the data and handles sign-in. The servers are in Stockholm, Sweden.",
       "processorVercel": "<term>Vercel</term> runs the website, and the server functions run in Stockholm. Vercel also provides the visitor statistics.",
-      "processorResend": "<term>Resend</term> sends email from Tørny, such as sign-in codes and notifications.",
+      "processorResend": "<term>Resend</term> sends and receives email for Tørny. It sends sign-in codes and notifications, for example, and receives the email you send to \"Contact us\".",
       "processorGithub": "<term>GitHub</term> shows the ideas you send in, openly and without your name. Anyone can read them.",
-      "processorAnthropic": "<term>Anthropic</term> writes the round reports and the year-end cavalcade using its language model Claude, when that feature is turned on. Only players who have said yes are named in the texts. For them, Anthropic receives names and nicknames, results, game and course names, and dates. For others, Anthropic only receives numbers without a name, together with the game and course names and the date of the round. The game name is left out when it mentions a player in the round who has not said yes. Tørny asks you, and you can change your mind at any time under \"Personvern og konto\" in the app or \"AI texts about me\" in your profile on the website.",
+      "processorAnthropic": "<term>Anthropic</term> writes the round reports and the year-end cavalcade using its language model Claude, when that feature is turned on. Only players who have said yes are named in the texts. For them, Anthropic receives names and nicknames, results, game and course names, and dates. For others, Anthropic only receives numbers without a name, together with the game and course names and the date of the round. The game name is left out when it mentions a player in the round who has not said yes. Tørny asks you, and you can change your mind at any time under \"Personvern og konto\" in the app or \"AI texts about me\" in your profile on the website. Anthropic also reads email you send to \"Contact us\". Its language model Claude writes a draft reply, and an administrator reads it before anything is sent. The name, the subject and the text go to Anthropic, but not your email address.",
       "pushRecipients": "Notifications also go through Apple's notification service when they are sent to the Tørny app on iPhone, through Google's notification service when they are sent to the Tørny app on Android, and through the push service of the browser you use, for example Google for Chrome, Mozilla for Firefox and Apple for Safari. They are recipients of the data, not services that process it on Tørny's behalf. Apple and Google can see the text of notifications to the app. In the browser the content is encrypted, so the service only sees that a notification is sent.",
       "processorsOutsideEea": "Vercel, Resend, GitHub, Anthropic, Apple and Google are American companies, as are the companies behind the push services of the most common browsers, and Supabase's contracting party is in Singapore. Data sent to them may therefore be processed outside the EU/EEA.",
       "analyticsHeading": "Statistics",
@@ -7263,6 +7275,7 @@
       "s3Para6": "The owners and admins of a club see the message you write when you ask to join it. The organiser sees the message in a sign-up to a game.",
       "s3Para7": "Holes-in-one, albatrosses and eagles show on the Topplista in the app, and holes-in-one and albatrosses show on the Æreslista. Everyone in Tørny sees it. If you turn off \"Share rare shots with everyone\" in the app, under \"You decide\", you are left off the lists. Your friends still get a notice, and in a league round so do the others in the league.",
       "s3Para8": "The players in a round see the amount, the Vipps number or payment link and the prize table, along with how much has been paid in so far. If the round is open for sign-up, everyone who has the sign-up link sees the same, without logging in. A Vipps number can be a phone number. All players in a round have access to who has paid. Tørny shows this only to the organiser, the administrator and you.",
+      "s3Para9": "Only administrators can see email you send to \"Contact us\".",
       "legalBasisHeading": "Legal basis",
       "legalBasisIntro": "The GDPR requires a legal basis for what we do with your data. This is the basis for each purpose:",
       "legalBasisAccount": "<term>Account, games, strokes, results and spots you save at the green.</term> We need the data to provide the service you have asked for. The basis is our agreement with you (GDPR Article 6(1)(b)).",
@@ -7273,6 +7286,7 @@
       "legalBasisInvitations": "<term>Invitations.</term> When someone invites you to a game or a club, we store the email address the invitation goes to. The basis is legitimate interest (Article 6(1)(f)) in bringing the players together. The invitation stays until the game or club is deleted, until it is withdrawn, until you delete your account, or until you ask us to delete it.",
       "legalBasisGuests": "<term>Guest players.</term> An organiser can add a player without an account, with name, handicap and the tee the player plays from. Gender and player category are read from the tee. If the organiser sends the result to the guest, we store the email address it goes to on the guest profile. The basis is legitimate interest (Article 6(1)(f)) in being able to play with people who have no account. The data, including the email address, stays until the administrator deletes the guest player, until the guest signs in and the profile becomes a regular account, or until the guest or the organiser asks us to delete it.",
       "legalBasisIdeas": "<term>Ideas you send in.</term> The text is posted openly on GitHub, without your name, so that the work on suggestions is visible to everyone. The basis is legitimate interest (Article 6(1)(f)) in keeping an open overview of the suggestions. You can object to this by writing to us.",
+      "legalBasisContact": "<term>Email to \"Contact us\".</term> We store the email so we can answer you. The basis is legitimate interest (Article 6(1)(f)) in answering what you write. If you ask for access or deletion, the basis is our legal obligation to answer (Article 6(1)(c)). \"Your data\" does not include email you have sent. To see it, or to have it deleted before 6 months have passed, write to us and an administrator answers.",
       "legalBasisAnalytics": "<term>Statistics.</term> The basis is legitimate interest (Article 6(1)(f)) in understanding how the pages are used. The visitor measurement uses no cookies, and we cannot see who you are. Counting shared cavalcade cards has the same basis: legitimate interest in knowing whether the cavalcade is used. If you delete your account, the count of your shares is deleted.",
       "legalBasisAfterDeletion": "<term>What stays when you delete your account.</term> The agreement with you has then ended. What stays is everything under \"What stays\" on the <link>account deletion page</link>, and your address if it is on Resend's block list. The basis is legitimate interest (Article 6(1)(f)): the other players' and organisers' interest in a correct history, and Tørny's interest in a correct log and in not sending email to addresses that have been rejected. You can object to this by writing to us.",
       "s4Heading": "How long is data retained?",

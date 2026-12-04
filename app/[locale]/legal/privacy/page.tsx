@@ -103,6 +103,7 @@ export default async function PrivacyPage() {
             <li>{t('s1Item14')}</li>
             <li>{t('s1Item15')}</li>
             <li>{t('s1Item16')}</li>
+            <li>{t('s1Item17')}</li>
           </ul>
         </section>
 
@@ -171,6 +172,7 @@ export default async function PrivacyPage() {
             <p>{t('s3Para6')}</p>
             <p>{t('s3Para7')}</p>
             <p>{t('s3Para8')}</p>
+            <p>{t('s3Para9')}</p>
           </div>
         </section>
 
@@ -189,6 +191,7 @@ export default async function PrivacyPage() {
             <li>{t.rich('legalBasisInvitations', { term })}</li>
             <li>{t.rich('legalBasisGuests', { term })}</li>
             <li>{t.rich('legalBasisIdeas', { term })}</li>
+            <li>{t.rich('legalBasisContact', { term })}</li>
             <li>{t.rich('legalBasisAnalytics', { term })}</li>
             <li>{t.rich('legalBasisAfterDeletion', { term, link: deletePageLink })}</li>
           </ul>
