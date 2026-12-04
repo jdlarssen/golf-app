@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   calculateSideTournament,
+  type SideCategory,
   type SideTournamentInput,
+  type SideTournamentResult,
 } from './sideTournament';
 
 // Helper: bygg per-hole-netto-array for et lag
@@ -4537,4 +4539,456 @@ describe('calculateSideTournament', () => {
       expect(awards.some((a) => a.category === 'most_double_bogeys_individual')).toBe(false);
     });
   });
+});
+
+// Mutation testing (#3064) found these behaviours unpinned. Each test names the
+// rule it holds; the scorecards are built per hole number (1-indexed).
+describe('calculateSideTournament — rules pinned by mutation testing (#3064)', () => {
+  // 18 holes of `base`, with the given holes (1-indexed) overridden.
+  const round = (
+    base: number | null,
+    byHole: Record<number, number | null> = {},
+  ): Array<number | null> => {
+    const values = new Array<number | null>(18).fill(base);
+    for (const [hole, value] of Object.entries(byHole)) values[Number(hole) - 1] = value;
+    return values;
+  };
+  const pars = (base: number, byHole: Record<number, number> = {}): number[] =>
+    round(base, byHole) as number[];
+  // Holes 1 and 10 are par 5, holes 2 and 11 par 3, the rest par 4 (par 72).
+  const mixedCourse = (): number[] => pars(4, { 1: 5, 2: 3, 10: 5, 11: 3 });
+
+  // Gross = netto keeps the cards readable; `perHolePar` is the player's own par.
+  const card = (
+    userId: string,
+    scores: Array<number | null>,
+    perHolePar?: number[],
+  ): SideTournamentInput['playerScoresPerHole'][number] => ({
+    userId,
+    perHoleGross: scores,
+    perHoleNetto: scores,
+    ...(perHolePar ? { perHolePar } : {}),
+  });
+
+  const awardsOf = (result: SideTournamentResult, teamId: number) =>
+    result.teamStandings.find((t) => t.teamId === teamId)!.awards;
+  const count = (result: SideTournamentResult, teamId: number, category: SideCategory) =>
+    awardsOf(result, teamId).filter((a) => a.category === category).length;
+
+  it('hole_win names the winning team and the hole on the award', () => {
+    const result = calculateSideTournament(baseInput());
+    const firstHole = awardsOf(result, 1).find((a) => a.category === 'hole_win' && a.holeNumber === 1);
+    expect(firstHole).toMatchObject({ teamId: 1, detail: 'Hull 1', holeNumber: 1 });
+  });
+
+  it('hole 1 decides best netto F9 and best brutto 18/F9, team and individual', () => {
+    const result = calculateSideTournament(baseInput({
+      playerScoresPerHole: [
+        card('user-a', round(4, { 1: 3 })),
+        card('user-b', round(4)),
+        card('user-c', round(4)),
+        card('user-d', round(4)),
+      ],
+      nettoBestBallPerHole: [
+        { teamId: 1, perHoleNetto: round(4, { 1: 3 }) },
+        { teamId: 2, perHoleNetto: round(4) },
+      ],
+    }));
+    const categories: SideCategory[] = [
+      'best_netto_f9',
+      'best_brutto_18_team',
+      'best_brutto_18_individual',
+      'best_brutto_f9_team',
+      'best_brutto_f9_individual',
+    ];
+    for (const category of categories) {
+      expect(count(result, 1, category), category).toBe(1);
+      expect(count(result, 2, category), category).toBe(0);
+    }
+  });
+
+  it.each([3, 4, 5])(
+    'king_par%i: a lower score on hole 1 decides, also when it is the only hole of that par',
+    (par) => {
+      const result = calculateSideTournament(baseInput({
+        coursePars: pars(4, { 1: par }),
+        playerScoresPerHole: [
+          card('user-a', round(4, { 1: par - 1 })),
+          card('user-b', round(4, { 1: par })),
+          card('user-c', round(4, { 1: par })),
+          card('user-d', round(4, { 1: par })),
+        ],
+      }));
+      for (const kind of ['team', 'individual'] as const) {
+        const category = `king_par${par}_${kind}` as SideCategory;
+        expect(count(result, 1, category), category).toBe(1);
+        expect(count(result, 2, category), category).toBe(0);
+      }
+    },
+  );
+
+  it.each([3, 4, 5])('king_par%i: a course with no other par still has a king', (par) => {
+    const result = calculateSideTournament(baseInput({
+      coursePars: pars(par),
+      playerScoresPerHole: [
+        card('user-a', round(par, { 5: par - 1 })),
+        card('user-b', round(par)),
+        card('user-c', round(par)),
+        card('user-d', round(par)),
+      ],
+    }));
+    for (const kind of ['team', 'individual'] as const) {
+      const category = `king_par${par}_${kind}` as SideCategory;
+      expect(count(result, 1, category), category).toBe(1);
+      expect(count(result, 2, category), category).toBe(0);
+    }
+  });
+
+  it('king_par4: a disabled category gives no award on a course of par-4 holes', () => {
+    const result = calculateSideTournament(baseInput({
+      config: {
+        enabled: true,
+        ldCount: 0,
+        ctpCount: 0,
+        disabledCategories: ['king_par4_team', 'king_par4_individual'],
+      },
+      playerScoresPerHole: [
+        card('user-a', round(4, { 5: 3 })),
+        card('user-b', round(4)),
+        card('user-c', round(4)),
+        card('user-d', round(4)),
+      ],
+    }));
+    const awards = result.teamStandings.flatMap((s) => s.awards);
+    expect(awards.some((a) => a.category === 'king_par4_team')).toBe(false);
+    expect(awards.some((a) => a.category === 'king_par4_individual')).toBe(false);
+  });
+
+  it('hole 1 counts for snowman, worst hole, hole-in-ones, clean front 9 and no double', () => {
+    // Team 1 makes a 9 on hole 1 (par 4) twice; user-c holes in one there.
+    const result = calculateSideTournament(baseInput({
+      playerScoresPerHole: [
+        card('user-a', round(4, { 1: 9 })),
+        card('user-b', round(4, { 1: 9 })),
+        card('user-c', round(4, { 1: 1 })),
+        card('user-d', round(4)),
+      ],
+    }));
+    expect(awardsOf(result, 1).filter((a) => a.category === 'snowman')).toEqual([
+      expect.objectContaining({ holeNumber: 1, score: 5 }),
+    ]);
+    expect(awardsOf(result, 1).filter((a) => a.category === 'worst_single_hole_brutto')).toEqual([
+      expect.objectContaining({ holeNumber: 1, score: 9 }),
+    ]);
+    expect(count(result, 2, 'worst_single_hole_brutto')).toBe(0);
+    expect(awardsOf(result, 2).find((a) => a.category === 'most_hole_in_ones_individual')?.winnerUserId)
+      .toBe('user-c');
+    expect(count(result, 2, 'most_hole_in_ones_team')).toBe(1);
+    expect(count(result, 1, 'clean_front_9')).toBe(0);
+    expect(count(result, 1, 'no_double_plus_round')).toBe(0);
+  });
+
+  it('hardest_hole_winner: SI 1 on hole 1 is a real hardest hole', () => {
+    // baseInput puts SI 1 on hole 1.
+    const result = calculateSideTournament(baseInput({
+      playerScoresPerHole: [
+        card('user-a', round(4)),
+        card('user-b', round(4)),
+        card('user-c', round(4, { 1: 3 })),
+        card('user-d', round(4)),
+      ],
+    }));
+    expect(awardsOf(result, 2).filter((a) => a.category === 'hardest_hole_winner')).toEqual([
+      expect.objectContaining({ holeNumber: 1, score: 3, winnerUserId: 'user-c' }),
+    ]);
+    expect(count(result, 1, 'hardest_hole_winner')).toBe(0);
+  });
+
+  it('single-hole records name the first hole when the player repeats the score', () => {
+    const result = calculateSideTournament(baseInput({
+      playerScoresPerHole: [
+        card('user-a', round(4, { 5: 3, 12: 3 })),
+        card('user-b', round(4, { 4: 7, 15: 7 })),
+        card('user-c', round(4)),
+        card('user-d', round(4)),
+      ],
+    }));
+    const t1 = awardsOf(result, 1);
+    expect(t1.find((a) => a.category === 'lowest_single_hole_brutto')).toMatchObject({
+      winnerUserId: 'user-a', score: 3, holeNumber: 5,
+    });
+    expect(t1.find((a) => a.category === 'worst_single_hole_brutto')).toMatchObject({
+      winnerUserId: 'user-b', score: 7, holeNumber: 4,
+    });
+  });
+
+  it('longest_bogey_free_streak: a best streak of one hole still wins, and the first one is named', () => {
+    // user-a makes par on every odd hole and bogey on every even hole.
+    const result = calculateSideTournament(baseInput({
+      playerScoresPerHole: [
+        card('user-a', round(5, { 1: 4, 3: 4, 5: 4, 7: 4, 9: 4, 11: 4, 13: 4, 15: 4, 17: 4 })),
+        card('user-b', round(5)),
+        card('user-c', round(5)),
+        card('user-d', round(5)),
+      ],
+    }));
+    expect(awardsOf(result, 1).filter((a) => a.category === 'longest_bogey_free_streak')).toEqual([
+      expect.objectContaining({
+        winnerUserId: 'user-a', streakLength: 1, streakStartHole: 1, streakEndHole: 1,
+      }),
+    ]);
+    expect(count(result, 2, 'longest_bogey_free_streak')).toBe(0);
+  });
+
+  it('team_no_bogey_hole_coord marks each award as a one-hole streak', () => {
+    const result = calculateSideTournament(baseInput({
+      playerScoresPerHole: [
+        card('user-a', round(4)),
+        card('user-b', round(4)),
+        card('user-c', round(5)),
+        card('user-d', round(5)),
+      ],
+    }));
+    const coord = awardsOf(result, 1).filter((a) => a.category === 'team_no_bogey_hole_coord');
+    expect(coord).toHaveLength(18);
+    expect(coord[0]).toMatchObject({ holeNumber: 1, streakLength: 1, coordBonus: true });
+  });
+
+  it('count categories: exactly one match is enough to win, for the team and the player', () => {
+    // user-a makes 2 on hole 1 (par 5): one albatross, eagle, birdie and par-or-better.
+    // Everyone else bogeys every hole.
+    const result = calculateSideTournament(baseInput({
+      coursePars: pars(4, { 1: 5 }),
+      playerScoresPerHole: [
+        card('user-a', round(5, { 1: 2 })),
+        card('user-b', round(5, { 1: 6 })),
+        card('user-c', round(5, { 1: 6 })),
+        card('user-d', round(5, { 1: 6 })),
+      ],
+    }));
+    const categories: SideCategory[] = [
+      'most_birdies_team', 'most_birdies_individual',
+      'most_eagles_team', 'most_eagles_individual',
+      'most_pars_team', 'most_pars_individual',
+      'most_albatrosses_team', 'most_albatrosses_individual',
+    ];
+    for (const category of categories) {
+      expect(count(result, 1, category), category).toBe(1);
+      expect(count(result, 2, category), category).toBe(0);
+    }
+  });
+
+  it('count categories: no player with a match → no award, not a shared one', () => {
+    // Bogey on every hole: no par-or-better, no albatross.
+    const result = calculateSideTournament(baseInput({
+      playerScoresPerHole: ['user-a', 'user-b', 'user-c', 'user-d'].map((id) => card(id, round(5))),
+    }));
+    const awards = result.teamStandings.flatMap((s) => s.awards);
+    for (const category of ['most_pars_individual', 'most_albatrosses_individual'] as const) {
+      expect(awards.some((a) => a.category === category), category).toBe(false);
+    }
+  });
+
+  it('most_double_bogeys_individual: one double is enough, and only its owner gets it', () => {
+    const result = calculateSideTournament(baseInput({
+      playerScoresPerHole: [
+        card('user-a', round(4, { 3: 6 })),
+        card('user-b', round(4)),
+        card('user-c', round(4)),
+        card('user-d', round(4)),
+      ],
+    }));
+    expect(awardsOf(result, 1).filter((a) => a.category === 'most_double_bogeys_individual')).toEqual([
+      expect.objectContaining({ winnerUserId: 'user-a', points: -1 }),
+    ]);
+    expect(count(result, 2, 'most_double_bogeys_individual')).toBe(0);
+  });
+
+  it('a lone player wins every individual category on their own', () => {
+    // Solo stroke play allows one player. Hole 1 (par 5): albatross; hole 2
+    // (par 3): hole in one; hole 3: double; F9 39 against B9 36.
+    const solo = round(4, { 1: 2, 2: 1, 3: 6, 4: 5, 5: 5, 6: 5, 7: 5, 8: 5, 9: 5, 10: 5, 11: 3 });
+    const result = calculateSideTournament(baseInput({
+      teams: [{ teamId: 1, userIds: ['solo'] }],
+      coursePars: mixedCourse(),
+      playerScoresPerHole: [card('solo', solo)],
+      nettoBestBallPerHole: [{ teamId: 1, perHoleNetto: solo }],
+    }));
+    const categories: SideCategory[] = [
+      'best_netto_18',
+      'most_birdies_individual',
+      'most_eagles_individual',
+      'most_pars_individual',
+      'best_brutto_18_individual',
+      'best_brutto_f9_individual',
+      'best_brutto_b9_individual',
+      'king_par3_individual',
+      'king_par4_individual',
+      'king_par5_individual',
+      'lowest_single_hole_brutto',
+      'most_albatrosses_individual',
+      'most_hole_in_ones_individual',
+      'hardest_hole_winner',
+      'comeback_kid',
+      'worst_single_hole_brutto',
+      'most_double_bogeys_individual',
+    ];
+    for (const category of categories) {
+      expect(count(result, 1, category), category).toBe(1);
+    }
+  });
+
+  it('two tied teammates give their team one award per individual category (strong round)', () => {
+    // user-a and user-b play the same card: 2 on hole 1 (par 5), 1 on hole 2
+    // (par 3), 3 on hole 3, par elsewhere. user-c and user-d make par everywhere.
+    const strong: Array<number | null> = [...mixedCourse()];
+    strong[0] = 2; strong[1] = 1; strong[2] = 3;
+    const result = calculateSideTournament(baseInput({
+      coursePars: mixedCourse(),
+      playerScoresPerHole: [
+        card('user-a', strong),
+        card('user-b', [...strong]),
+        card('user-c', mixedCourse()),
+        card('user-d', mixedCourse()),
+      ],
+    }));
+    const categories: SideCategory[] = [
+      'most_birdies_individual',
+      'most_eagles_individual',
+      'most_pars_individual',
+      'best_brutto_18_individual',
+      'best_brutto_f9_individual',
+      'best_brutto_b9_individual',
+      'king_par3_individual',
+      'king_par4_individual',
+      'king_par5_individual',
+      'longest_bogey_free_streak',
+      'lowest_single_hole_brutto',
+      'most_albatrosses_individual',
+      'most_hole_in_ones_individual',
+      'clean_front_9',
+      'clean_back_9',
+      'no_double_plus_round',
+      'hardest_hole_winner',
+      'all_par_groups_birdie',
+      'worst_single_hole_brutto',
+    ];
+    for (const category of categories) {
+      expect(count(result, 1, category), category).toBe(1);
+    }
+  });
+
+  it('two tied teammates give their team one award per individual category (late comeback)', () => {
+    // Par-4 course. user-a and user-b: 6 6 6 6 5 5 5 5 5 out (49, four doubles),
+    // 3 3 3 3 3 2 2 2 2 in (23): even par 72 and 26 strokes better after the turn.
+    const comeback = round(5, { 1: 6, 2: 6, 3: 6, 4: 6, 10: 3, 11: 3, 12: 3, 13: 3, 14: 3, 15: 2, 16: 2, 17: 2, 18: 2 });
+    const result = calculateSideTournament(baseInput({
+      playerScoresPerHole: [
+        card('user-a', comeback),
+        card('user-b', [...comeback]),
+        card('user-c', round(5)),
+        card('user-d', round(5)),
+      ],
+    }));
+    const categories: SideCategory[] = [
+      'comeback_kid',
+      'even_par_round',
+      'most_double_bogeys_individual',
+      'worst_single_hole_brutto',
+    ];
+    for (const category of categories) {
+      expect(count(result, 1, category), category).toBe(1);
+    }
+  });
+
+  it('clean_front_9 ends on hole 9 and clean_back_9 on hole 18', () => {
+    // user-a: clean out, bogey on hole 10. user-c: bogey on hole 1, clean in.
+    const result = calculateSideTournament(baseInput({
+      playerScoresPerHole: [
+        card('user-a', round(4, { 10: 5 })),
+        card('user-b', round(5)),
+        card('user-c', round(4, { 1: 5 })),
+        card('user-d', round(5)),
+      ],
+    }));
+    expect(count(result, 1, 'clean_front_9')).toBe(1);
+    expect(count(result, 1, 'clean_back_9')).toBe(0);
+    expect(count(result, 2, 'clean_front_9')).toBe(0);
+    expect(count(result, 2, 'clean_back_9')).toBe(1);
+  });
+
+  it('a missing score never counts as a good hole', () => {
+    // Mixed course. user-a: no score on the par-5 holes 1 and 10, birdies on a
+    // par 3 (hole 2) and a par 4 (hole 6), par elsewhere. user-b: bogey on
+    // hole 4, no score on hole 12, par elsewhere.
+    const a: Array<number | null> = [...mixedCourse()];
+    a[0] = null; a[9] = null; a[1] = 2; a[5] = 3;
+    const b: Array<number | null> = [...mixedCourse()];
+    b[3] = 5; b[11] = null;
+    const bogeys = mixedCourse().map((p) => p + 1);
+    const result = calculateSideTournament(baseInput({
+      coursePars: mixedCourse(),
+      playerScoresPerHole: [
+        card('user-a', a),
+        card('user-b', b),
+        card('user-c', bogeys),
+        card('user-d', [...bogeys]),
+      ],
+    }));
+    const categories: SideCategory[] = [
+      'clean_front_9',
+      'no_double_plus_round',
+      'comeback_kid',
+      'all_par_groups_birdie',
+      'team_all_birdied_bonus',
+    ];
+    for (const category of categories) {
+      expect(count(result, 1, category), category).toBe(0);
+    }
+  });
+
+  it.each([3, 4, 5])('all_par_groups_birdie: no award without a birdie on a par %i', (missing) => {
+    // Mixed course: holes 1 (par 5), 2 (par 3) and 3 (par 4) carry the birdies.
+    const birdieHole: Record<number, number> = { 5: 1, 3: 2, 4: 3 };
+    const birdieScore: Record<number, number> = { 5: 4, 3: 2, 4: 3 };
+    const scores: Array<number | null> = [...mixedCourse()];
+    for (const par of [3, 4, 5]) {
+      if (par !== missing) scores[birdieHole[par]! - 1] = birdieScore[par]!;
+    }
+    const result = calculateSideTournament(baseInput({
+      coursePars: mixedCourse(),
+      playerScoresPerHole: [
+        card('user-a', scores),
+        card('user-b', mixedCourse()),
+        card('user-c', mixedCourse()),
+        card('user-d', mixedCourse()),
+      ],
+    }));
+    const awards = result.teamStandings.flatMap((s) => s.awards);
+    expect(awards.some((a) => a.category === 'all_par_groups_birdie')).toBe(false);
+  });
+
+  it.each([
+    { missing: 3, coursePars: pars(4, { 1: 5 }), ownPars: pars(4, { 1: 5, 2: 3 }) },
+    { missing: 4, coursePars: pars(5, { 2: 3 }), ownPars: pars(5, { 2: 3, 3: 4 }) },
+    { missing: 5, coursePars: pars(4, { 2: 3 }), ownPars: pars(4, { 1: 5, 2: 3 }) },
+  ])(
+    'all_par_groups_birdie: a course without par $missing gives no award, whatever the player\'s own par',
+    ({ coursePars, ownPars }) => {
+      // On her own par the player birdies a par 5 (hole 1), par 3 (hole 2) and par 4 (hole 3).
+      const scores: Array<number | null> = [...ownPars];
+      scores[0] = 4; scores[1] = 2; scores[2] = 3;
+      const result = calculateSideTournament(baseInput({
+        coursePars,
+        playerScoresPerHole: [
+          card('user-a', scores, ownPars),
+          card('user-b', coursePars),
+          card('user-c', coursePars),
+          card('user-d', coursePars),
+        ],
+      }));
+      const awards = result.teamStandings.flatMap((s) => s.awards);
+      expect(awards.some((a) => a.category === 'all_par_groups_birdie')).toBe(false);
+    },
+  );
 });
