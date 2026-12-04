@@ -186,7 +186,7 @@ describe('Pottspillene: netto følger hullindeksen, brutto gir 0 slag', () => {
 });
 
 // F37 (#3064): the money settlement (#937) has no rule in the rule book; its
-// rule is the one in `settlement.ts` (lines 69-82): round each player's share
+// rule is the one in `settlement.ts` (lines 72-90): round each player's share
 // to whole kroner, then give the missing kroner to the largest remainder when
 // the sum rounded down, take the extra ones from the smallest remainder when it
 // rounded up, and break an equal remainder on the raw share (largest first when
