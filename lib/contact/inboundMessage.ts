@@ -123,6 +123,20 @@ function decodeEntity(match: RegExpExecArray): string | null {
   return String.fromCodePoint(code);
 }
 
+/** Writes the entity at `i` (or a plain `&`) and returns where reading goes on. */
+function writeEntity(html: string, i: number, w: TextWriter): number {
+  ENTITY.lastIndex = i;
+  const match = ENTITY.exec(html);
+  const decoded = match ? decodeEntity(match) : null;
+  if (!match || decoded === null) {
+    w.text('&');
+    return i + 1;
+  }
+  if (IS_SPACE.test(decoded)) w.space();
+  else w.text(decoded);
+  return i + match[0].length;
+}
+
 /**
  * Collects text the way a browser lays it out: white space collapses, lines
  * are trimmed, a block boundary ends a line once, a <br> always ends one, and
@@ -158,6 +172,7 @@ function textWriter() {
     done: () => out.join(''),
   };
 }
+type TextWriter = ReturnType<typeof textWriter>;
 
 /**
  * Plain text from an HTML-only e-mail: tags and style/script/head out, line
@@ -237,17 +252,7 @@ export function htmlToText(html: string): string {
     }
 
     if (c === '&') {
-      ENTITY.lastIndex = i;
-      const match = ENTITY.exec(html);
-      const decoded = match ? decodeEntity(match) : null;
-      if (match && decoded !== null) {
-        if (IS_SPACE.test(decoded)) w.space();
-        else w.text(decoded);
-        i += match[0].length;
-      } else {
-        w.text('&');
-        i += 1;
-      }
+      i = writeEntity(html, i, w);
       continue;
     }
 
