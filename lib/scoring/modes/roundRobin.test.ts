@@ -893,6 +893,11 @@ describe('roundRobinConstellationForHole', () => {
     expect(roundRobinConstellationForHole(1, bad, 'A')).toBeNull();
   });
 
+  it('returnerer null ved fire spillere som ikke fyller plass 1–4 (plass 5)', () => {
+    const slot5: RoundRobinConstellationPlayer[] = players.map((p) => (p.teamNumber === 4 ? { ...p, teamNumber: 5 } : p));
+    expect(roundRobinConstellationForHole(1, slot5, 'A')).toBeNull();
+  });
+
   it('returnerer null ved fem spillere, også når plass 1–4 alle er med', () => {
     const five: RoundRobinConstellationPlayer[] = [...players, { userId: 'E', teamNumber: 4, name: 'Eva' }];
     expect(roundRobinConstellationForHole(1, five, 'A')).toBeNull();
