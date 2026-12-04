@@ -578,6 +578,30 @@ describe('compute — defensiv empty-shell ved feil spiller-fordeling', () => {
     expect(r.result).toBeNull();
   });
 
+  it('empty shell har side 1 og side 2 med to tomme plasser og handicap 0', () => {
+    const empty = { userId: '', courseHandicap: 0, effectiveHandicap: 0 };
+    const r = compute(makeCtx({ players: [], holes: par4Holes(18), scores: [] }));
+    expect(r.sides).toEqual([
+      { sideNumber: 1, players: [empty, empty] },
+      { sideNumber: 2, players: [empty, empty] },
+    ]);
+  });
+
+  it('hull i omvendt rekkefølge gir samme match: 10&8, avgjort etter hull 10', () => {
+    // Side 1 vinner hull 1–10, side 2 hull 11–18. Leses hullene baklengs, blir det 2up.
+    const scores: ScoringHoleScore[] = Array.from({ length: 18 }, (_, i) =>
+      fourSides().map((p) => ({
+        userId: p.userId,
+        holeNumber: i + 1,
+        gross: p.teamNumber === 1 ? (i < 10 ? 3 : 5) : 4,
+      })),
+    ).flat();
+    const sorted = compute(makeCtx({ players: fourSides(), holes: par4Holes(18), scores }));
+    const reversed = compute(makeCtx({ players: fourSides(), holes: par4Holes(18).reverse(), scores }));
+    expect(sorted.result?.formatted).toBe('10&8');
+    expect(reversed).toEqual(sorted);
+  });
+
   it('3 spillere på én side (overbooket) → empty shell', () => {
     // #1814 gjorde 1 spiller per side gyldig (makkeren spiller alene), men
     // FLERE enn 2 er fortsatt en umulig fourball-side.

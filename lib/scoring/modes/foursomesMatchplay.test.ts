@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compute } from './foursomesMatchplay';
+import { compute, computeFoursomesCore } from './foursomesMatchplay';
 import { MIXED_PAR_18 } from '../__fixtures__/mixedPar';
 import type {
   GameModeConfig,
@@ -394,6 +394,55 @@ describe('compute — blandet-kjønn-tees (#240)', () => {
     expect(r.holes[0].side1Par).toBe(4);
     expect(r.holes[0].side2Par).toBe(5);
     expect(r.holes[0].par).toBe(4); // backward-compat = side1Par
+  });
+
+});
+
+describe('compute — overstyring, rekkefølge og tomt skall', () => {
+  it.each([
+    { side: 1, override: { side1: 0, side2: 6 }, expected: [0, 6] },
+    { side: 2, override: { side1: 6, side2: 0 }, expected: [6, 0] },
+  ])('overstyringen 0 for side $side er et tall, ikke tomt felt', ({ override, expected }) => {
+    // Uten overstyringen ville 60/40 av 12 og 20 gitt 15,2 på begge sider.
+    const players: ScoringPlayer[] = [
+      { userId: 'a1', teamNumber: 1, flightNumber: 1, courseHandicap: 12 },
+      { userId: 'a2', teamNumber: 1, flightNumber: 1, courseHandicap: 20 },
+      { userId: 'b1', teamNumber: 2, flightNumber: 2, courseHandicap: 12 },
+      { userId: 'b2', teamNumber: 2, flightNumber: 2, courseHandicap: 20 },
+    ];
+    const r = computeFoursomesCore(
+      makeCtx({ players, holes: par4Holes(18), scores: [] }),
+      100,
+      'sixtyForty',
+      override,
+    );
+    expect(r.sides.map((s) => s.effectiveExtraHandicap)).toEqual(expected);
+  });
+
+  it('hull i omvendt rekkefølge gir samme match: 10&8, avgjort etter hull 10', () => {
+    // Side 1 vinner hull 1–10, side 2 hull 11–18. Leses hullene baklengs, blir det 2up.
+    const scores: ScoringHoleScore[] = Array.from({ length: 18 }, (_, i) => [
+      { userId: 'a1', holeNumber: i + 1, gross: i < 10 ? 3 : 5 },
+      { userId: 'b1', holeNumber: i + 1, gross: 4 },
+    ]).flat();
+    const sorted = compute(makeCtx({ players: fourSides(), holes: par4Holes(18), scores }));
+    const reversed = compute(makeCtx({ players: fourSides(), holes: par4Holes(18).reverse(), scores }));
+    expect(sorted.result?.formatted).toBe('10&8');
+    expect(reversed).toEqual(sorted);
+  });
+
+  it('tomt skall har side 1 og side 2 med to tomme plasser og tallene på 0', () => {
+    const side = (sideNumber: number) => ({
+      sideNumber,
+      players: [
+        { userId: '', courseHandicap: 0 },
+        { userId: '', courseHandicap: 0 },
+      ],
+      captainUserId: '',
+      combinedCourseHandicap: 0,
+      effectiveExtraHandicap: 0,
+    });
+    expect(compute(makeCtx({ players: [], holes: par4Holes(18), scores: [] })).sides).toEqual([side(1), side(2)]);
   });
 });
 

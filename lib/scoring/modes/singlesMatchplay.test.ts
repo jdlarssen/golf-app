@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compute, computeMatchResult } from './singlesMatchplay';
+import { compute, computeMatchResult, computeMatchplayRunningStatus } from './singlesMatchplay';
 import { MIXED_PAR_18 } from '../__fixtures__/mixedPar';
 import type {
   ScoringContext,
@@ -746,6 +746,44 @@ describe('compute — defensiv fallback ved feil sider', () => {
     });
     const r = compute(ctx);
     expect(r.holes).toEqual([]);
+  });
+
+  it('tom shell har side 1 og side 2 uten spiller og med handicap 0', () => {
+    const ctx = makeCtx({ players: [], holes: par4Holes(18), scores: [] });
+    expect(compute(ctx).sides).toEqual([
+      { sideNumber: 1, userId: '', courseHandicap: 0 },
+      { sideNumber: 2, userId: '', courseHandicap: 0 },
+    ]);
+  });
+});
+
+describe('compute — hullrekkefølgen', () => {
+  it('hull i omvendt rekkefølge gir samme match: 10&8, avgjort etter hull 10', () => {
+    // a vinner hull 1–10, b vinner hull 11–18. Leses hullene baklengs, blir det 2up.
+    const scores: ScoringHoleScore[] = Array.from({ length: 18 }, (_, i) => [
+      { userId: 'a', holeNumber: i + 1, gross: i < 10 ? 3 : 5 },
+      { userId: 'b', holeNumber: i + 1, gross: 4 },
+    ]).flat();
+    const sorted = compute(makeCtx({ players: side1And2(), holes: par4Holes(18), scores }));
+    const reversed = compute(makeCtx({ players: side1And2(), holes: par4Holes(18).reverse(), scores }));
+    expect(sorted.result?.formatted).toBe('10&8');
+    expect(reversed).toEqual(sorted);
+  });
+});
+
+describe('computeMatchplayRunningStatus — hull igjen', () => {
+  it('holesRemaining er hullene minus de spilte, 0 når alle er spilt', () => {
+    const holes = par4Holes(3).map((h) => ({ number: h.number, strokeIndex: h.strokeIndex }));
+    const side = (userId: string) => ({ userId, courseHandicap: 0 });
+    const scores = (n: number) =>
+      new Map(
+        Array.from({ length: n }, (_, i) => [
+          [`a#${i + 1}`, 4],
+          [`b#${i + 1}`, 4],
+        ] as const).flat(),
+      );
+    expect(computeMatchplayRunningStatus(holes, side('a'), side('b'), scores(1)).holesRemaining).toBe(2);
+    expect(computeMatchplayRunningStatus(holes, side('a'), side('b'), scores(3)).holesRemaining).toBe(0);
   });
 });
 
