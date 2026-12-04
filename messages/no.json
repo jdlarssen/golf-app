@@ -27,7 +27,8 @@
     "delete": {
       "kicker": "Slett henvendelse",
       "heading": "Slette «{subject}»?",
-      "body": "E-posten fra {from} slettes fra Tørny. Svaret du har sendt, slettes også.",
+      "body": "E-posten fra {from} slettes fra Tørny.",
+      "replied": "Svaret du sendte, slettes også.",
       "cannotUndo": "Du kan ikke angre dette.",
       "submit": "Slett henvendelsen",
       "deleting": "Sletter …",
