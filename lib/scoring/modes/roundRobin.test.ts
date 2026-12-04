@@ -112,6 +112,89 @@ describe('compute — emptyShell ved ugyldig spiller-oppsett', () => {
     expect(result.holes).toHaveLength(0);
     expect(result.players).toHaveLength(0);
   });
+
+  it.each([
+    { label: 'plass 5', slots: [1, 2, 3, 5] },
+    // A missing team becomes 0 at the boundary (`buildModeResultFromData`, #844).
+    { label: 'plass 0', slots: [0, 1, 2, 3] },
+  ])('returnerer emptyShell når fire spillere ikke fyller plass 1–4 ($label)', ({ slots }) => {
+    const players = makePlayers(slots.map((teamNumber) => ({ teamNumber })));
+    const result = compute(makeCtx(players, []));
+    expect([result.holes.length, result.players.length]).toEqual([0, 0]);
+  });
+});
+
+describe('compute — tellingen per spiller og segment', () => {
+  // Seg 1 (A+B mot C+D): A+B vinner hull 1–2, C+D hull 3. Seg 2 (A+C mot B+D):
+  // A+C vinner hull 7, B+D hull 8–9. Seg 3 (A+D mot B+C): B+C vinner hull 13–14.
+  // Resten deles. Vinnersiden går på 3, de andre på 4.
+  const side1Wins = new Set([1, 2, 7]);
+  const side2Wins = new Set([3, 8, 9, 13, 14]);
+  const sides: Record<1 | 2 | 3, [string[], string[]]> = {
+    1: [['A', 'B'], ['C', 'D']],
+    2: [['A', 'C'], ['B', 'D']],
+    3: [['A', 'D'], ['B', 'C']],
+  };
+  const scores: ScoringHoleScore[] = makeHoles().flatMap((h) => {
+    const seg = (Math.ceil(h.number / 6) as 1 | 2 | 3);
+    const [s1, s2] = sides[seg];
+    const winners = side1Wins.has(h.number) ? s1 : side2Wins.has(h.number) ? s2 : [];
+    return ['A', 'B', 'C', 'D'].map((userId) => ({
+      userId,
+      holeNumber: h.number,
+      gross: winners.includes(userId) ? 3 : 4,
+    }));
+  });
+
+  it('teller seire, tap og delte hull totalt og per segment', () => {
+    const result = compute(makeCtx(makePlayers(), scores, 0));
+    expect(
+      result.players.map((p) => [
+        p.userId,
+        p.rank,
+        p.totalHoleWins,
+        p.totalHolesLost,
+        p.totalHolesHalved,
+        p.segments.map((s) => [s.holesWon, s.holesLost, s.holesHalved]),
+      ]),
+    ).toEqual([
+      ['B', 1, 6, 2, 10, [[2, 1, 3], [2, 1, 3], [2, 0, 4]]],
+      ['C', 2, 4, 4, 10, [[1, 2, 3], [1, 2, 3], [2, 0, 4]]],
+      ['A', 3, 3, 5, 10, [[2, 1, 3], [1, 2, 3], [0, 2, 4]]],
+      ['D', 3, 3, 5, 10, [[1, 2, 3], [2, 1, 3], [0, 2, 4]]],
+    ]);
+  });
+
+  it('holeWinByPlayer gir 1 til side 2 når side 2 vinner hullet', () => {
+    const result = compute(makeCtx(makePlayers(), scores, 0));
+    expect(result.holes.find((h) => h.holeNumber === 3)?.holeWinByPlayer).toEqual({ A: 0, B: 0, C: 1, D: 1 });
+  });
+
+  it('hull i omvendt rekkefølge gir samme resultat, med hull-radene i hullnummer-rekkefølge', () => {
+    const sorted = compute(makeCtx(makePlayers(), scores, 0));
+    const reversed = compute({ ...makeCtx(makePlayers(), scores, 0), holes: makeHoles().reverse() });
+    expect(reversed).toEqual(sorted);
+  });
+
+  it('delt plass på alt står i plassrekkefølge, også når spillerne kommer baklengs', () => {
+    const players = makePlayers().reverse();
+    const result = compute(makeCtx(players, uniformScores(players, 4), 0));
+    expect(result.players.map((p) => [p.userId, p.rank])).toEqual([
+      ['A', 1],
+      ['B', 1],
+      ['C', 1],
+      ['D', 1],
+    ]);
+  });
+
+  it('sidens par er første spillers tee på siden', () => {
+    const players = makePlayers([{ teeGender: 'ladies' }, {}, { teeGender: 'ladies' }, {}]);
+    const holes = makeHoles().map((h) =>
+      h.number === 1 ? { ...h, parByGender: { mens: 4, ladies: 5, juniors: 4 } } : h,
+    );
+    const hole1 = compute({ ...makeCtx(players, []), holes }).holes[0];
+    expect([hole1.side1Par, hole1.side2Par]).toEqual([5, 5]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -808,6 +891,11 @@ describe('roundRobinConstellationForHole', () => {
       { userId: 'D', teamNumber: 4, name: 'Ola' },
     ];
     expect(roundRobinConstellationForHole(1, bad, 'A')).toBeNull();
+  });
+
+  it('returnerer null ved fem spillere, også når plass 1–4 alle er med', () => {
+    const five: RoundRobinConstellationPlayer[] = [...players, { userId: 'E', teamNumber: 4, name: 'Eva' }];
+    expect(roundRobinConstellationForHole(1, five, 'A')).toBeNull();
   });
 });
 

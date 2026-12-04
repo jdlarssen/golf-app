@@ -132,6 +132,33 @@ describe('patsome.compute — discriminated shape', () => {
 // ---------------------------------------------------------------------------
 
 describe('patsome.compute — 4BBB MAX-regel (hull 1–6)', () => {
+  it('contributorIds peker på spilleren med 1 poeng når det er lagets beste', () => {
+    // u1 bogey (1 poeng), u2 dobbel bogey (0): 1 poeng er et reelt bidrag.
+    const players = [makePlayer('u1', 1, 0), makePlayer('u2', 1, 0)];
+    const ctx = makeCtx({
+      players,
+      holes: [makeHole(1, 4, 1)],
+      scores: [makeScore('u1', 1, 5), makeScore('u2', 1, 6)],
+      patsomeScoring: 'gross',
+    });
+    expect(compute(ctx).teams[0].holes[0].contributorIds).toEqual(['u1']);
+  });
+
+  it('hull i omvendt rekkefølge gir samme tavle: plass i er hull i+1', () => {
+    // Lag 1 er best på hull 1–9, lag 2 på hull 10–18: likt totalt, lag 2 vinner på siste ni.
+    const players = [makePlayer('a', 1, 0), makePlayer('b', 1, 0), makePlayer('c', 2, 0), makePlayer('d', 2, 0)];
+    const scores = Array.from({ length: 18 }, (_, i) =>
+      players.map((p) => makeScore(p.userId, i + 1, (p.teamNumber === 1) === i < 9 ? 4 : 5)),
+    ).flat();
+    const sorted = compute(makeCtx({ players, holes: makeHoles18(), scores, patsomeScoring: 'gross' }));
+    const reversed = compute(makeCtx({ players, holes: makeHoles18().reverse(), scores, patsomeScoring: 'gross' }));
+    expect(sorted.teams.map((t) => [t.teamNumber, t.rank])).toEqual([
+      [2, 1],
+      [1, 2],
+    ]);
+    expect(reversed).toEqual(sorted);
+  });
+
   it('teamPoints = MAX av to partners poeng', () => {
     // Hull 1, par 4, SI=1. Gross-modus for enkelhet.
     // u1 gross=3 (birdie) → 3 pts; u2 gross=5 (bogey) → 1 pt. MAX = 3.
@@ -517,6 +544,12 @@ describe('patsome.compute — uspilte hull', () => {
     expect(result.teams[0].segments.greensome.holesPlayed).toBe(0);
   });
 
+  it('greensome: et uspilt hull viser 0 lag-slag', () => {
+    const players = [makePlayer('u1', 1, 0), makePlayer('u2', 1, 0)];
+    const ctx = makeCtx({ players, holes: [makeHole(7, 4, 7)], scores: [], patsomeScoring: 'gross' });
+    expect(compute(ctx).teams[0].holes[0].teamExtraStrokes).toBe(0);
+  });
+
   it('foursomes: captain mangler gross → teamPoints=0, teller ikke', () => {
     const players = [makePlayer('u1', 1, 0), makePlayer('u2', 1, 0)];
     const holes = [makeHole(13, 4, 1)];
@@ -614,6 +647,23 @@ describe('patsome.compute — defensive draft state', () => {
     expect(result.teams).toHaveLength(1);
   });
 
+  it('lag med 1 spiller: spilleren er kaptein, poengene teller på hull 1–6, og par er spillerens tee', () => {
+    const players: ScoringPlayer[] = [{ ...makePlayer('u1', 1, 0), teeGender: 'ladies' }];
+    const ladies5 = (n: number): ScoringHole => ({ ...makeHole(n, 4, n), parByGender: { mens: 4, ladies: 5, juniors: 4 } });
+    const ctx = makeCtx({
+      players,
+      holes: [ladies5(1), ladies5(7)],
+      scores: [makeScore('u1', 1, 5), makeScore('u1', 7, 5)],
+      patsomeScoring: 'gross',
+    });
+    const team = compute(ctx).teams[0];
+    expect(team.captainUserId).toBe('u1');
+    expect(team.holes.map((h) => [h.holeNumber, h.par, h.teamPoints])).toEqual([
+      [1, 5, 2],
+      [7, 5, 2],
+    ]);
+  });
+
   it('lag med 3 spillere krasjer ikke', () => {
     const players = [
       makePlayer('u1', 1, 0),
@@ -679,6 +729,17 @@ describe('patsome.compute — captain = lex-min userId', () => {
     const result = compute(ctx);
     expect(result.teams[0].captainUserId).toBe('aaa');
     expect(result.teams[0].holes[0].teamGross).toBe(4);
+  });
+
+  it('par følger kapteinens tee på hull 7–18 og første spillers tee på hull 1–6', () => {
+    // Kapteinen 'aaa' spiller fra dameutslaget og står først; makkeren fra herreutslaget.
+    const players: ScoringPlayer[] = [
+      { ...makePlayer('aaa', 1, 0), teeGender: 'ladies' },
+      { ...makePlayer('zzz', 1, 0), teeGender: 'mens' },
+    ];
+    const ladies5 = (n: number): ScoringHole => ({ ...makeHole(n, 4, n), parByGender: { mens: 4, ladies: 5, juniors: 4 } });
+    const ctx = makeCtx({ players, holes: [ladies5(1), ladies5(7)], scores: [], patsomeScoring: 'gross' });
+    expect(compute(ctx).teams[0].holes.map((h) => h.par)).toEqual([5, 5]);
   });
 
   it('playerIds på teamLine inneholder alle lagets userId', () => {
