@@ -14,6 +14,12 @@
 //      on the row. No issue (no token, GitHub failed) → a mail with no content
 //      to every admin instead.
 //
+// The count and the insert are two requests, not one transaction. Webhooks
+// that arrive at the same moment can pass a cap by a few, and a crash between
+// the insert and the alert leaves a row without one (a retry sees a duplicate).
+// Both are fine here: the caps stop floods, not single e-mails, and every open
+// row shows under «Trenger deg» whether it was alerted or not.
+//
 // Logging: only the email_id, the row id and error codes. Never the sender,
 // the name, the subject or the text (acceptance 6).
 

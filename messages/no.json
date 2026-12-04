@@ -25,8 +25,9 @@
     "errors": {
       "invalid": "Noe mangler. Prøv igjen.",
       "not_found": "Fant ikke henvendelsen. Kanskje den alt er behandlet.",
-      "text_too_long": "Svaret er for langt. Bruk høyst 5000 tegn.",
+      "text_too_long": "Svaret er for langt. Bruk høyst 5 000 tegn.",
       "send_failed": "Fikk ikke sendt svaret, og ingenting er lagret. Prøv igjen.",
+      "send_unknown": "E-posttjenesten svarte ikke, så vi vet ikke om svaret ble sendt. Sjekk e-postloggen hos Resend før du sender det på nytt.",
       "db": "Fikk ikke lagret. Prøv igjen."
     }
   },

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { MailSendError } from '@/lib/mail/send';
 import {
   buildSupabaseMock,
   makeLocaleRedirectMock,
@@ -34,15 +35,17 @@ vi.mock('@/lib/contact/githubContactIssue', () => ({
   closeContactIssue: (...a: unknown[]) => closeMock(...a),
 }));
 
+/** The redirect URL, or the form state «Send svar» returns without leaving the page. */
 async function run(
   action: 'sendContactReplyAction' | 'markContactHandled',
   fields: Record<string, string>,
-): Promise<string | undefined> {
+): Promise<string | { error: string | null } | undefined> {
   const actions = await import('./actions');
   const fd = new FormData();
   for (const [k, v] of Object.entries(fields)) fd.set(k, v);
   try {
-    await actions[action](fd);
+    if (action === 'sendContactReplyAction') return await actions.sendContactReplyAction({ error: null }, fd);
+    await actions.markContactHandled(fd);
     return undefined;
   } catch (err) {
     if (err instanceof RedirectError) return err.url;
@@ -90,15 +93,34 @@ describe('sendContactReplyAction', () => {
     expect(closeMock).toHaveBeenCalledWith(900);
   });
 
-  it('a failed send stores nothing, closes nothing and shows an error', async () => {
+  it('a failed send stores nothing, closes nothing and shows an error in the form', async () => {
     supabaseMock = buildSupabaseMock([{ data: OPEN_ROW, error: null }]);
-    sendReplyMock.mockRejectedValueOnce(new Error('Resend send failed: x'));
-    expect(await run('sendContactReplyAction', { id: 'c1', reply: 'Hei' })).toBe(
-      '/admin/henvendelser?error=send_failed',
-    );
+    sendReplyMock.mockRejectedValueOnce(new MailSendError('Resend send failed: x', { outcome: 'not_sent' }));
+    expect(await run('sendContactReplyAction', { id: 'c1', reply: 'Hei' })).toEqual({ error: 'send_failed' });
     expect(supabaseMock.__fromCalls.some((c) => c.method === 'update')).toBe(false);
     expect(auditMock).not.toHaveBeenCalled();
     expect(closeMock).not.toHaveBeenCalled();
+  });
+
+  it('an unknown send outcome warns instead of asking for a retry, and stores nothing', async () => {
+    supabaseMock = buildSupabaseMock([{ data: OPEN_ROW, error: null }]);
+    sendReplyMock.mockRejectedValueOnce(new MailSendError('Resend request failed', { outcome: 'unknown' }));
+    expect(await run('sendContactReplyAction', { id: 'c1', reply: 'Hei' })).toEqual({ error: 'send_unknown' });
+    expect(supabaseMock.__fromCalls.some((c) => c.method === 'update')).toBe(false);
+    expect(closeMock).not.toHaveBeenCalled();
+  });
+
+  it('stores only while the message is still open, so a second tab keeps the first reply', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: OPEN_ROW, error: null },
+      { data: [{ id: 'c1' }], error: null },
+    ]);
+    await run('sendContactReplyAction', { id: 'c1', reply: 'Hei' });
+    const updateIndex = supabaseMock.__fromCalls.findIndex((c) => c.method === 'update');
+    const guard = supabaseMock.__fromCalls
+      .slice(updateIndex)
+      .find((c) => c.method === 'is' && c.args[0] === 'handled_at');
+    expect(guard?.args).toEqual(['handled_at', null]);
   });
 
   it('a failed close leaves the reply sent and stored', async () => {
@@ -123,14 +145,26 @@ describe('sendContactReplyAction', () => {
     );
   });
 
-  it('refuses an empty or too long reply before reading or sending', async () => {
+  it('refuses an empty or too long reply before reading or sending, and keeps the form', async () => {
     supabaseMock = buildSupabaseMock([]);
-    expect(await run('sendContactReplyAction', { id: 'c1', reply: '  ' })).toBe('/admin/henvendelser?error=invalid');
-    expect(await run('sendContactReplyAction', { id: 'c1', reply: 'x'.repeat(5001) })).toBe(
-      '/admin/henvendelser?error=text_too_long',
-    );
+    expect(await run('sendContactReplyAction', { id: 'c1', reply: '  ' })).toEqual({ error: 'invalid' });
+    expect(await run('sendContactReplyAction', { id: 'c1', reply: 'x'.repeat(5001) })).toEqual({
+      error: 'text_too_long',
+    });
     expect(supabaseMock.__fromCalls).toHaveLength(0);
     expect(sendReplyMock).not.toHaveBeenCalled();
+  });
+
+  it('counts a CRLF line break as one character, as the browser did', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: OPEN_ROW, error: null },
+      { data: [{ id: 'c1' }], error: null },
+    ]);
+    // 5 000 characters for the browser's maxLength, 5 001 as submitted.
+    const reply = `${'x'.repeat(2499)}\r\n${'y'.repeat(2500)}`;
+    expect(await run('sendContactReplyAction', { id: 'c1', reply })).toBe('/admin/henvendelser?notice=replied');
+    const patch = supabaseMock.__fromCalls.find((c) => c.method === 'update')?.args[0] as Record<string, string>;
+    expect(patch.reply_text).toBe(`${'x'.repeat(2499)}\n${'y'.repeat(2500)}`);
   });
 
   it('an already handled message is not_found and nothing is sent', async () => {
