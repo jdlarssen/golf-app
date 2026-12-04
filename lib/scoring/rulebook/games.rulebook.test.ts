@@ -31,6 +31,7 @@ import type {
   ScoringPlayer,
 } from '../modes/types';
 import { compute as computeWolf } from '../modes/wolf';
+import { computeSettlement } from '../settlement';
 
 const HOLES: ScoringHole[] = [
   { number: 1, par: 4, strokeIndex: 1 },
@@ -181,5 +182,79 @@ describe('Pottspillene: netto følger hullindeksen, brutto gir 0 slag', () => {
       }).players.map((p) => [p.userId, p.totalPoints]);
     expect(run(36)).toEqual(run(0));
     expect(Object.fromEntries(run(0))).toEqual({ A: 2, B: 3, C: 1 });
+  });
+});
+
+// F37 (#3064): the money settlement (#937) has no rule in the rule book; its
+// rule is the one in `settlement.ts` (lines 69-82): round each player's share
+// to whole kroner, then give the missing kroner to the largest remainder when
+// the sum rounded down, take the extra ones from the smallest remainder when it
+// rounded up, and break an equal remainder on the raw share (largest first when
+// adding, smallest first when taking). `exactSettlement` is that rule in whole
+// numbers. The engine compares the remainders in floating point, where equal
+// remainders differ in the 15th digit, so the tie rule never applies.
+function exactSettlement(units: number[], kr: number): number[] {
+  const n = units.length;
+  const total = units.reduce((a, b) => a + b, 0);
+  const share = units.map((u) => (n * u - total) * kr); // the raw share is share / n
+  const rounded = share.map((x) => Math.floor((2 * x + n) / (2 * n))); // Math.round
+  const residual = -rounded.reduce((a, b) => a + b, 0);
+  const remainder = share.map((x, i) => x - n * rounded[i]); // the remainder is this / n
+  const order = units
+    .map((_, i) => i)
+    .sort((a, b) => {
+      const byRemainder = residual > 0 ? remainder[b] - remainder[a] : remainder[a] - remainder[b];
+      if (byRemainder !== 0) return byRemainder;
+      const byShare = residual > 0 ? share[b] - share[a] : share[a] - share[b];
+      return byShare !== 0 ? byShare : a - b;
+    });
+  const out = [...rounded];
+  for (let k = 0; k < Math.abs(residual); k++) out[order[k]] += residual > 0 ? 1 : -1;
+  return out;
+}
+
+function engineSettlement(units: number[], kr: number): number[] {
+  const s = computeSettlement({ units: units.map((u, i) => ({ userId: `p${i}`, units: u })), krPerUnit: kr, unitLabel: 'poeng' });
+  return units.map((_, i) => s!.perPlayer.find((p) => p.userId === `p${i}`)!.netKr);
+}
+
+function* unitSets(players: number, from = 0): Generator<number[]> {
+  if (players === 0) {
+    yield [];
+    return;
+  }
+  for (let u = from; u <= 9; u++) for (const rest of unitSets(players - 1, u)) yield [u, ...rest];
+}
+
+describe('Pengeoppgjøret: hele kroner etter største rest (#937)', () => {
+  it('eiereksempelet: 200 kr per skin, 2 / 1 / 4 gir −67 / −267 / +334', () => {
+    expect(exactSettlement([2, 1, 4], 200)).toEqual([-67, -267, 334]);
+    expect(engineSettlement([2, 1, 4], 200)).toEqual([-67, -267, 334]);
+  });
+});
+
+describe('Kjent avvik', () => {
+  it.fails('F37: summen rundes ned, så den høyeste andelen får kronen: 4 / 1 / 0 på 10 kr gir +24 / −7 / −17', () => {
+    // 23,33 / −6,67 / −16,67 rundes til 23 / −7 / −17 (sum −1); restene er like (1/3).
+    expect(engineSettlement([4, 1, 0], 10)).toEqual([24, -7, -17]);
+  });
+
+  it.fails('F37: summen rundes opp, så den laveste andelen gir kronen: 0 / 0 / 7 på 10 kr gir −24 / −23 / +47', () => {
+    // −23,33 / −23,33 / 46,67 rundes til −23 / −23 / 47 (sum +1); restene er like (−1/3).
+    expect(engineSettlement([0, 0, 7], 10)).toEqual([-24, -23, 47]);
+  });
+
+  it.fails('F37: 2–8 spillere med 0–9 enheter på 10 og 200 kr gir regelens tall i hvert oppgjør', () => {
+    // Today 6 060 of 43 747 at 10 kr and 8 542 of 43 747 at 200 kr break it.
+    let broken = 0;
+    for (const kr of [10, 200]) {
+      for (let players = 2; players <= 8; players++) {
+        for (const units of unitSets(players)) {
+          const want = exactSettlement(units, kr);
+          if (engineSettlement(units, kr).some((v, i) => v !== want[i])) broken += 1;
+        }
+      }
+    }
+    expect(broken).toBe(0);
   });
 });
