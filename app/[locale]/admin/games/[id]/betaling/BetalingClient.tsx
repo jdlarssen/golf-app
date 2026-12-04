@@ -10,6 +10,8 @@ export type BetalingPlayer = {
   userId: string;
   displayName: string;
   isGuest: boolean;
+  /** #3042 K7-6: the organiser is never reminded, so the button does not count them. */
+  isOrganizer: boolean;
   paid: boolean;
   withdrawn: boolean;
 };
@@ -45,7 +47,7 @@ export function BetalingClient({
   // «Purret N». De vises fortsatt i lista og kan hukes av manuelt.
   // #2749: regelen er `isRemindable`, som purringen selv bruker.
   const unpaidCount = players.filter((p) =>
-    isRemindable({ paid: isPaid(p), withdrawn: p.withdrawn, isGuest: p.isGuest }),
+    isRemindable({ paid: isPaid(p), withdrawn: p.withdrawn, isGuest: p.isGuest, isOrganizer: p.isOrganizer }),
   ).length;
 
   function purre() {

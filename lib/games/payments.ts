@@ -27,6 +27,8 @@ export type PaymentRosterPlayer = {
   /** Name with «nickname», as the web shows it. `null` when the profile can't be read. */
   name: string | null;
   isGuest: boolean;
+  /** Made the game (`games.created_by`): never reminded (#3042 K7-6). */
+  isOrganizer: boolean;
   withdrawn: boolean;
   paid: boolean;
 };
@@ -39,7 +41,7 @@ export type PaymentRoster = {
   paidCount: number;
   /** Everyone who hasn't withdrawn. */
   totalCount: number;
-  /** Who «Purr de som mangler» reaches: not paid, not withdrawn, not a guest. */
+  /** Who «Purr de som mangler» reaches: not paid, not withdrawn, not a guest, not the organiser. */
   remindable: number;
 };
 
@@ -58,9 +60,9 @@ type RosterRow = {
 export async function paymentRoster(client: Client, gameId: string): Promise<PaymentRoster | null> {
   const { data: game, error: gameError } = await client
     .from('games')
-    .select('name, entry_fee_kr')
+    .select('name, entry_fee_kr, created_by')
     .eq('id', gameId)
-    .maybeSingle<{ name: string; entry_fee_kr: number }>();
+    .maybeSingle<{ name: string; entry_fee_kr: number; created_by: string | null }>();
   if (gameError) throw gameError;
   if (!game) return null;
 
@@ -76,6 +78,7 @@ export async function paymentRoster(client: Client, gameId: string): Promise<Pay
     // The web's name rule (`playerNameWithNicknameAfter`): `Ola Nordmann «Kalle»`.
     name: r.users?.name ? playerNameWithNicknameAfter(r.users.name, r.users.nickname) : null,
     isGuest: r.users?.is_guest ?? false,
+    isOrganizer: r.user_id === game.created_by,
     withdrawn: r.withdrawn_at != null,
     paid: r.paid_at != null,
   }));
@@ -131,13 +134,14 @@ type UnpaidPlayerRow = {
  * Reminds everyone who hasn't paid the entry fee: an in-app notice, and mail
  * when they're off the app. Best effort (`Promise.allSettled`): one failure
  * stops neither the rest nor the caller. No idempotency stamp, so the organiser
- * can remind again. Guests are not reminded (placeholder address). The game is
+ * can remind again. Guests are not reminded (placeholder address), nor is the
+ * organiser who made the game (#3042 K7-6). The game is
  * read with `client`, the players with the admin client (their e-mail).
  */
 export async function remindUnpaidPlayers(client: Client, gameId: string): Promise<{ count: number }> {
   const { data: game, error: gameError } = await client
     .from('games')
-    .select('id, name, status, entry_fee_kr, payment_link')
+    .select('id, name, status, entry_fee_kr, payment_link, created_by')
     .eq('id', gameId)
     .single<{
       id: string;
@@ -145,6 +149,7 @@ export async function remindUnpaidPlayers(client: Client, gameId: string): Promi
       status: string;
       entry_fee_kr: number;
       payment_link: string | null;
+      created_by: string | null;
     }>();
 
   // Audit 2026-11-20: a failed read throws (both callers turn it into an error
@@ -161,7 +166,12 @@ export async function remindUnpaidPlayers(client: Client, gameId: string): Promi
   if (playersError) throw playersError;
 
   const targets = (players ?? []).filter((p) =>
-    isRemindable({ paid: p.paid_at != null, withdrawn: p.withdrawn_at != null, isGuest: p.users?.is_guest ?? false }),
+    isRemindable({
+      paid: p.paid_at != null,
+      withdrawn: p.withdrawn_at != null,
+      isGuest: p.users?.is_guest ?? false,
+      isOrganizer: p.user_id === game.created_by,
+    }),
   );
 
   await Promise.allSettled(

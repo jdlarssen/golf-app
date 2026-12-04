@@ -52,6 +52,7 @@ export default async function BetalingPage({ params }: { params: Params }) {
     userId: p.userId,
     displayName: p.name ?? unknown,
     isGuest: p.isGuest,
+    isOrganizer: p.isOrganizer,
     paid: p.paid,
     withdrawn: p.withdrawn,
   }));
