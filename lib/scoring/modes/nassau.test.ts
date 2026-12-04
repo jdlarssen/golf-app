@@ -845,6 +845,33 @@ describe('nassau.compute — per-hull holes-eksponering (#496)', () => {
 // follow the new order as before. Games without the flag keep today's rule.
 // ---------------------------------------------------------------------------
 
+describe('nassau.compute — delt plass og hullrekkefølge', () => {
+  // A vinner første ni (30), B siste ni (30), C totalen (66). A og B står likt på 70,
+  // og B vinner det på siste ni. Én enhet hver, men ulik plass på totalen.
+  const front = (fast: boolean) => (fast ? [3, 3, 3, 3, 3, 3, 4, 4, 4] : [4, 4, 4, 4, 4, 5, 5, 5, 5]);
+  const scores = [
+    ...scoresFor('A', [...front(true), ...front(false)]),
+    ...scoresFor('B', [...front(false), ...front(true)]),
+    ...scoresFor('C', [...[4, 4, 4, 4, 4, 4, 3, 3, 3], ...[4, 4, 4, 4, 4, 4, 3, 3, 3]]),
+  ];
+  const players = [soloPlayer('A'), soloPlayer('B'), soloPlayer('C')];
+
+  it('lik enhetssum, men ulik plass på totalen, er ikke delt plass', () => {
+    const result = compute(makeCtx({ players, holes: par4Holes(18), scores, nassauScoring: 'gross' }));
+    expect(result.players.map((p) => [p.userId, p.units, p.rank, p.tiedWith])).toEqual([
+      ['C', 1, 1, []],
+      ['B', 1, 2, []],
+      ['A', 1, 3, []],
+    ]);
+  });
+
+  it('hull i omvendt rekkefølge gir samme resultat', () => {
+    const sorted = compute(makeCtx({ players, holes: par4Holes(18), scores, nassauScoring: 'gross' }));
+    const reversed = compute(makeCtx({ players, holes: par4Holes(18).reverse(), scores, nassauScoring: 'gross' }));
+    expect(reversed).toEqual(sorted);
+  });
+});
+
 describe('nassau.compute — ranking: net_to_par (#2625)', () => {
   const PLAIN = { kind: 'nassau', team_size: 1, nassau_scoring: 'net' };
   const FLAGGED = { ...PLAIN, ranking: 'net_to_par' };
@@ -859,6 +886,14 @@ describe('nassau.compute — ranking: net_to_par (#2625)', () => {
     holes: par4Holes(18),
     scores: [...card('A', [3, 3, 3]), ...card('B', [3, 3, 4, 4, 4, 4, 4, 4, 4])],
   };
+
+  it('an unplayed hole counts as par once a player has played one hole: A (−1 after 1) leads B (+1 after 18)', () => {
+    const scores = [...card('A', [3]), ...card('B', [...Array(17).fill(4), 5])];
+    const result = compute(
+      makeCtx({ players: [soloPlayer('A'), soloPlayer('B')], holes: par4Holes(18), scores, modeConfigOverride: FLAGGED }),
+    );
+    expect(result.sections.total18.winnerUserIds).toEqual(['A']);
+  });
 
   it('the issue shape: A (−3 after 3) leads the front nine ahead of B (−2 after 9) with the flag', () => {
     const result = compute(makeCtx({ ...frontExample, modeConfigOverride: FLAGGED }));

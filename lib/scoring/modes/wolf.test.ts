@@ -773,6 +773,116 @@ describe('wolf — ranking & tiebreak', () => {
   });
 });
 
+describe('wolf — innsats etter delt hull, rekkefølge og plass', () => {
+  // Hull 1 delt (innsats 2). Hull 2: p2 med p3 som partner taper, så p1 og p4 får 1 × 2.
+  // Hull 3: p3 alene vinner på innsats 1 igjen: 4 × 1.
+  const scores = [
+    ...holeScores(1, { p1: 4, p2: 4, p3: 4, p4: 4 }),
+    ...holeScores(2, { p1: 3, p2: 4, p3: 4, p4: 5 }),
+    ...holeScores(3, { p1: 5, p2: 5, p3: 3, p4: 5 }),
+  ];
+  const wolfChoices: WolfHoleChoice[] = [
+    { holeNumber: 1, wolfUserId: 'p1', choice: 'partner', partnerUserId: 'p2' },
+    { holeNumber: 2, wolfUserId: 'p2', choice: 'partner', partnerUserId: 'p3' },
+    { holeNumber: 3, wolfUserId: 'p3', choice: 'lone', partnerUserId: null },
+  ];
+
+  it('motsiden vinner etter et delt hull: 1 × innsats 2, og innsatsen er 1 igjen etterpå', () => {
+    const result = compute(makeCtx({ scores, wolfChoices, holes: par4Holes(3) }));
+    expect(result.holes.map((h) => h.stake)).toEqual([1, 2, 1]);
+    expect(totalsByPlayer(result)).toEqual({ p1: 2, p2: 0, p3: 4, p4: 2 });
+  });
+
+  it('blind ulv som taper etter et delt hull: motsiden får 2 × innsats 2', () => {
+    const result = compute(
+      makeCtx({
+        holes: par4Holes(2),
+        scores: [
+          ...holeScores(1, { p1: 4, p2: 4, p3: 4, p4: 4 }),
+          ...holeScores(2, { p1: 3, p2: 4, p3: 5, p4: 5 }),
+        ],
+        wolfChoices: [
+          { holeNumber: 1, wolfUserId: 'p1', choice: 'partner', partnerUserId: 'p2' },
+          { holeNumber: 2, wolfUserId: 'p2', choice: 'blind', partnerUserId: null },
+        ],
+      }),
+    );
+    expect(totalsByPlayer(result)).toEqual({ p1: 4, p2: 0, p3: 4, p4: 4 });
+  });
+
+  it('hull i omvendt rekkefølge gir samme resultat', () => {
+    const sorted = compute(makeCtx({ scores, wolfChoices, holes: par4Holes(3) }));
+    const reversed = compute(makeCtx({ scores, wolfChoices, holes: par4Holes(3).reverse() }));
+    expect(reversed).toEqual(sorted);
+  });
+
+  it.each([
+    { order: 'baklengs', players: fourPlayers().reverse() },
+    { order: 'i plassrekkefølge', players: fourPlayers() },
+  ])('lik total: flest poeng på siste ulvehull først, så plassnummer; spillerne kommer $order', ({ players }) => {
+    // p3 alene vinner hull 1 (4). p1 med p2 vinner hull 2, p2 med p1 hull 3: alle tre på 4.
+    // Siste ulvehull: p3 4, p1 2, p2 2.
+    const result = compute(
+      makeCtx({
+        players,
+        holes: par4Holes(3),
+        scores: [
+          ...holeScores(1, { p1: 5, p2: 5, p3: 3, p4: 5 }),
+          ...holeScores(2, { p1: 3, p2: 4, p3: 5, p4: 5 }),
+          ...holeScores(3, { p1: 4, p2: 3, p3: 5, p4: 5 }),
+        ],
+        wolfChoices: [
+          { holeNumber: 1, wolfUserId: 'p3', choice: 'lone', partnerUserId: null },
+          { holeNumber: 2, wolfUserId: 'p1', choice: 'partner', partnerUserId: 'p2' },
+          { holeNumber: 3, wolfUserId: 'p2', choice: 'partner', partnerUserId: 'p1' },
+        ],
+      }),
+    );
+    expect(result.players.map((p) => [p.userId, p.totalPoints, p.rank, p.tiedWith])).toEqual([
+      ['p3', 4, 1, []],
+      ['p1', 4, 2, ['p2']],
+      ['p2', 4, 2, ['p1']],
+      ['p4', 0, 4, []],
+    ]);
+  });
+
+  it('en ulv som tapte, og en spiller som aldri var ulv, står likt med 0 fra siste ulvehull', () => {
+    // Fem spillere, fire hull. p1 alene taper, p2+p3 og p3+p2 vinner, p4+p5 taper. p5 er aldri ulv.
+    const result = compute(
+      makeCtx({
+        players: playersN(5),
+        holes: par4Holes(4),
+        scores: [
+          ...holeScores(1, { p1: 5, p2: 4, p3: 4, p4: 4, p5: 4 }),
+          ...holeScores(2, { p1: 5, p2: 3, p3: 4, p4: 5, p5: 5 }),
+          ...holeScores(3, { p1: 5, p2: 4, p3: 3, p4: 5, p5: 5 }),
+          ...holeScores(4, { p1: 3, p2: 4, p3: 4, p4: 5, p5: 5 }),
+        ],
+        wolfChoices: [
+          { holeNumber: 1, wolfUserId: 'p1', choice: 'lone', partnerUserId: null },
+          { holeNumber: 2, wolfUserId: 'p2', choice: 'partner', partnerUserId: 'p3' },
+          { holeNumber: 3, wolfUserId: 'p3', choice: 'partner', partnerUserId: 'p2' },
+          { holeNumber: 4, wolfUserId: 'p4', choice: 'partner', partnerUserId: 'p5' },
+        ],
+      }),
+    );
+    expect(result.players.map((p) => [p.userId, p.totalPoints, p.rank])).toEqual([
+      ['p2', 6, 1],
+      ['p3', 6, 1],
+      ['p1', 1, 3],
+      ['p4', 1, 3],
+      ['p5', 1, 3],
+    ]);
+  });
+
+  it('et hull uten ulv (ingen på plassen) gir en ventende rad uten catch-up og uten bidragsytere', () => {
+    const players = fourPlayers().slice(1); // plass 2, 3 og 4: ingen har plass 1
+    const result = compute(makeCtx({ players, holes: par4Holes(1), scores: holeScores(1, { p2: 4, p3: 4, p4: 4 }) }));
+    const row = result.holes[0];
+    expect([row.wolfUserId, row.catchUp, row.players.map((c) => c.isContributor)]).toEqual(['', false, [false, false, false]]);
+  });
+});
+
 describe('wolf — outcome on hole row', () => {
   it('outcome reflekterer wolf_side_wins når wolf-side har best score', () => {
     const result = compute(

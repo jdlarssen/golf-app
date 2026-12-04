@@ -496,3 +496,45 @@ describe('bingoBangoBongo.compute — antalls-agnostisk over 4 spillere (#460)',
     expect(total).toBe(12);
   });
 });
+
+describe('bingoBangoBongo.compute — rekkefølge', () => {
+  it('rangerer på poeng, også når spillerne kommer i motsatt rekkefølge', () => {
+    const result = compute(
+      makeCtx({
+        players: [makePlayer('C'), makePlayer('B'), makePlayer('A')],
+        holes: par4Holes(1),
+        bingoBangoBongoHoles: [{ holeNumber: 1, bingoUserId: 'A', bangoUserId: 'A', bongoUserId: 'B' }],
+      }),
+    );
+    expect(result.players.map((p) => p.userId)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('lik sum: flest bingo først, også når spilleren med bingo kommer sist', () => {
+    const result = compute(
+      makeCtx({
+        players: [makePlayer('B'), makePlayer('A')],
+        holes: par4Holes(2),
+        bingoBangoBongoHoles: [
+          { holeNumber: 1, bingoUserId: 'A', bangoUserId: 'B', bongoUserId: 'B' },
+          { holeNumber: 2, bingoUserId: null, bangoUserId: 'A', bongoUserId: null },
+        ],
+      }),
+    );
+    expect(result.players.map((p) => [p.userId, p.totalPoints])).toEqual([
+      ['A', 2],
+      ['B', 2],
+    ]);
+  });
+
+  it('hull i omvendt rekkefølge gir radene i hullnummer-rekkefølge', () => {
+    const events = [
+      { holeNumber: 1, bingoUserId: 'A', bangoUserId: 'B', bongoUserId: 'B' },
+      { holeNumber: 2, bingoUserId: 'B', bangoUserId: 'A', bongoUserId: 'A' },
+    ];
+    const players = [makePlayer('A'), makePlayer('B')];
+    const sorted = compute(makeCtx({ players, holes: par4Holes(2), bingoBangoBongoHoles: events }));
+    const reversed = compute(makeCtx({ players, holes: par4Holes(2).reverse(), bingoBangoBongoHoles: events }));
+    expect(sorted.holes.map((h) => h.holeNumber)).toEqual([1, 2]);
+    expect(reversed).toEqual(sorted);
+  });
+});

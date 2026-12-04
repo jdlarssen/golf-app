@@ -670,3 +670,21 @@ describe('nines.compute — pot sum invariant', () => {
     expect(total).toBe(9);
   });
 });
+
+describe('nines.compute — hullrekkefølgen', () => {
+  it('hull i omvendt rekkefølge gir samme resultat, med radene i hullnummer-rekkefølge', () => {
+    const players = [makePlayer('a'), makePlayer('b'), makePlayer('c')];
+    const scores: ScoringHoleScore[] = [
+      { userId: 'a', holeNumber: 1, gross: 3 },
+      { userId: 'b', holeNumber: 1, gross: 4 },
+      { userId: 'c', holeNumber: 1, gross: 5 },
+      { userId: 'a', holeNumber: 2, gross: 5 },
+      { userId: 'b', holeNumber: 2, gross: 4 },
+      { userId: 'c', holeNumber: 2, gross: 3 },
+    ];
+    const sorted = compute(makeCtx({ players, holes: par4Holes(2), scores }));
+    const reversed = compute(makeCtx({ players, holes: par4Holes(2).reverse(), scores }));
+    expect(sorted.holes.map((h) => h.holeNumber)).toEqual([1, 2]);
+    expect(reversed).toEqual(sorted);
+  });
+});

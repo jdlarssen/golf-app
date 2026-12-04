@@ -439,6 +439,21 @@ describe('skins.compute — pending holes stop resolution', () => {
     expect(result.carriedPot).toBe(1);
   });
 
+  it('et ventende hull etter en overføring viser potten inn, innsatsen og ingen vinner', () => {
+    const ctx = makeCtx({
+      players: [soloPlayer('u1'), soloPlayer('u2')],
+      holes: par4Holes(2),
+      scores: [
+        { userId: 'u1', holeNumber: 1, gross: 4 },
+        { userId: 'u2', holeNumber: 1, gross: 4 },
+        { userId: 'u1', holeNumber: 2, gross: 3 },
+      ],
+      skinsScoring: 'gross',
+    });
+    const row = holeRow(compute(ctx), 2);
+    expect([row.carriedIn, row.atStake, row.perPlayer.map((c) => c.isWinner)]).toEqual([1, 2, [false, false]]);
+  });
+
   it('Tidlig avslutning på delt hull + trailing uspilte hull → carriedPot eksponerer rå pott (#303)', () => {
     // Det rapporterte tilfellet: hull 1 delt (carry 1), hull 2 delt (carry 2),
     // hull 3 pending (admin avsluttet før noen rakk å spille). Tidligere ga
@@ -612,6 +627,25 @@ describe('skins.compute — player counts', () => {
 });
 
 describe('skins.compute — ranking & tiebreak', () => {
+  it('rangerer på skins, så vunne hull, også når spillerne kommer i motsatt rekkefølge', () => {
+    // Hull 1 delt (overføring). a vinner hull 2 (2 skins, 1 hull). b vinner hull 3 og 4 (2 skins, 2 hull).
+    const ctx = makeCtx({
+      players: [soloPlayer('c'), soloPlayer('a'), soloPlayer('b')],
+      holes: par4Holes(4),
+      scores: [
+        ...scoresFor('a', [4, 3, 4, 4]),
+        ...scoresFor('b', [4, 4, 3, 3]),
+        ...scoresFor('c', [4, 4, 4, 4]),
+      ],
+      skinsScoring: 'gross',
+    });
+    expect(compute(ctx).players.map((p) => [p.userId, p.totalSkins, p.holesWon, p.rank, p.tiedWith])).toEqual([
+      ['b', 2, 2, 1, []],
+      ['a', 2, 1, 2, []],
+      ['c', 0, 0, 3, []],
+    ]);
+  });
+
   it('totalSkins desc bestemmer rank', () => {
     // u1 vinner hull 1+2 (2 skins), u2 vinner hull 3 (1 skin).
     const ctx = makeCtx({
