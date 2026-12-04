@@ -239,6 +239,25 @@ describe('shamble.compute — tie på counted-grensa', () => {
     expect(cell.teamScore).toBe(10);
     expect(cell.perPlayer.filter((p) => p.counted)).toHaveLength(2);
   });
+
+  it('lik netto: lavest brutto telles (count=1)', () => {
+    // x: brutto 5 med ett slag = netto 4. y: brutto 4 uten slag = netto 4. y telles.
+    const ctx = makeCtx({
+      players: [makePlayer('x', 1, 18), makePlayer('y', 1, 0), makePlayer('z', 1, 0)],
+      holes: par4Holes(1),
+      scores: holeScores(1, [
+        ['x', 5],
+        ['y', 4],
+        ['z', 6],
+      ]),
+      variant: 'champagne',
+      count: 1,
+      scoring: 'net',
+      teamSize: 3,
+    });
+    const counted = teamCell(compute(ctx), 1, 1).perPlayer.filter((p) => p.counted).map((p) => p.userId);
+    expect(counted).toEqual(['y']);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -306,6 +325,47 @@ describe('shamble.compute — pending hull', () => {
     const line = teamLine(result, 1);
     expect(line.holesCounted).toBe(0);
     expect(line.totalScore).toBe(0);
+    expect(cell.perPlayer.map((p) => p.counted)).toEqual([false, false, false, false]);
+  });
+});
+
+describe('shamble.compute — rekkefølge og delvis spilt runde', () => {
+  const players = [makePlayer('c', 2), makePlayer('d', 2), makePlayer('a', 1), makePlayer('b', 1)];
+
+  it('hullradene har lagene i lagnummer-rekkefølge, ikke i rekkefølgen spillerne kom i', () => {
+    const ctx = makeCtx({ players, holes: par4Holes(1), scores: [] });
+    expect(compute(ctx).holes[0].teams.map((t) => t.teamNumber)).toEqual([1, 2]);
+  });
+
+  it('hull i omvendt rekkefølge gir samme tavle: plass i er hull i+1', () => {
+    // Lag 1 er best på hull 1–9, lag 2 på hull 10–18: likt totalt, lag 2 vinner på siste ni.
+    const scores = Array.from({ length: 18 }, (_, i) =>
+      players.map((p) => ({ userId: p.userId, holeNumber: i + 1, gross: (p.teamNumber === 1) === i < 9 ? 4 : 5 })),
+    ).flat();
+    const sorted = compute(makeCtx({ players, holes: par4Holes(18), scores }));
+    const reversed = compute(makeCtx({ players, holes: par4Holes(18).reverse(), scores }));
+    expect(sorted.teams.map((t) => [t.teamNumber, t.rank, t.decidedBy])).toEqual([
+      [2, 1, null],
+      [1, 2, 'back9'],
+    ]);
+    expect(reversed).toEqual(sorted);
+  });
+
+  it('et uspilt hull teller 0 for et lag som har spilt: 17 hull på 136 slår 18 hull på 137 på totalen', () => {
+    // Lag 1 (a, b) mangler hull 18 og har 8 per hull. Lag 2 har 8 per hull, men c tar 3 på
+    // hull 1–7: 137. Med 1 for det uspilte hullet ville lagene stått likt på 137, og lag 1
+    // vunnet på siste ni i stedet for på totalen.
+    const scores = Array.from({ length: 18 }, (_, i) =>
+      players.flatMap((p) => {
+        if (p.teamNumber === 1) return i === 17 ? [] : [{ userId: p.userId, holeNumber: i + 1, gross: 4 }];
+        return [{ userId: p.userId, holeNumber: i + 1, gross: p.userId === 'c' && i < 7 ? 3 : 4 }];
+      }),
+    ).flat();
+    const result = compute(makeCtx({ players, holes: par4Holes(18), scores }));
+    expect(result.teams.map((t) => [t.teamNumber, t.totalScore, t.rank, t.decidedBy])).toEqual([
+      [1, 136, 1, null],
+      [2, 137, 2, 'total'],
+    ]);
   });
 });
 
@@ -517,6 +577,22 @@ describe('shamble.compute — defensive defaults', () => {
     expect(result.count).toBe(2);
     expect(result.scoring).toBe('net');
     expect(teamCell(result, 1, 1).teamScore).toBe(9); // hcp 0 → net = gross
+  });
+
+  it('champagne uten shamble_count teller 2, som standarden', () => {
+    const ctx = makeCtx({
+      players: [makePlayer('u1', 1), makePlayer('u2', 1), makePlayer('u3', 1), makePlayer('u4', 1)],
+      holes: par4Holes(1),
+      scores: holeScores(1, [
+        ['u1', 4],
+        ['u2', 5],
+        ['u3', 5],
+        ['u4', 6],
+      ]),
+      modeConfigOverride: { kind: 'shamble', team_size: 4, teams_count: 1, shamble_variant: 'champagne', shamble_scoring: 'gross' },
+    });
+    const result = compute(ctx);
+    expect([result.count, teamCell(result, 1, 1).teamScore]).toEqual([2, 9]);
   });
 
   it('perPlayer dekker ALLE teammedlemmer', () => {

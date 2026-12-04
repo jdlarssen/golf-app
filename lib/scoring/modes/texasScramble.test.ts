@@ -468,6 +468,45 @@ describe('texasScramble.compute — ranking', () => {
     expect(team2.rank).toBe(1);
     expect(team1.rank).toBe(2);
   });
+
+  const TWO_PAIRS: ScoringPlayer[] = [
+    { userId: 'a1', teamNumber: 1, flightNumber: 1, courseHandicap: 0 },
+    { userId: 'a2', teamNumber: 1, flightNumber: 1, courseHandicap: 0 },
+    { userId: 'b1', teamNumber: 2, flightNumber: 2, courseHandicap: 0 },
+    { userId: 'b2', teamNumber: 2, flightNumber: 2, courseHandicap: 0 },
+  ];
+  const GROSS_CONFIG: GameModeConfig = { kind: 'texas_scramble', team_size: 2, teams_count: 2, team_handicap_pct: 0 };
+
+  it('hull i omvendt rekkefølge gir samme tavle: plass i er hull i+1', () => {
+    // Lag 1 er best på hull 1–9, lag 2 på hull 10–18: likt totalt, lag 2 vinner på siste ni.
+    const scores: ScoringHoleScore[] = Array.from({ length: 18 }, (_, i) => [
+      { userId: 'a1', holeNumber: i + 1, gross: i < 9 ? 4 : 5 },
+      { userId: 'b1', holeNumber: i + 1, gross: i < 9 ? 5 : 4 },
+    ]).flat();
+    const sorted = compute(makeCtx({ players: TWO_PAIRS, holes: par4Holes(18), scores, modeConfig: GROSS_CONFIG }));
+    const reversed = compute(
+      makeCtx({ players: TWO_PAIRS, holes: par4Holes(18).reverse(), scores, modeConfig: GROSS_CONFIG }),
+    );
+    expect(sorted.teams.map((t) => [t.teamNumber, t.rank, t.decidedBy])).toEqual([
+      [2, 1, null],
+      [1, 2, 'back9'],
+    ]);
+    expect(reversed).toEqual(sorted);
+  });
+
+  it('et uspilt hull teller 0 for et lag som har spilt: 17 hull på 68 slår 18 hull på 69 på totalen', () => {
+    // Lag 1 mangler hull 18. Lag 2 har tre 3-ere på de første ni (69). Med 1 for hullet
+    // ville lagene stått likt på 69, og lag 1 vunnet på siste ni i stedet for på totalen.
+    const scores: ScoringHoleScore[] = Array.from({ length: 18 }, (_, i) => [
+      ...(i === 17 ? [] : [{ userId: 'a1', holeNumber: i + 1, gross: 4 }]),
+      { userId: 'b1', holeNumber: i + 1, gross: i < 3 ? 3 : 4 },
+    ]).flat();
+    const result = compute(makeCtx({ players: TWO_PAIRS, holes: par4Holes(18), scores, modeConfig: GROSS_CONFIG }));
+    expect(result.teams.map((t) => [t.teamNumber, t.totalNet, t.rank, t.decidedBy])).toEqual([
+      [1, 68, 1, null],
+      [2, 69, 2, 'total'],
+    ]);
+  });
 });
 
 describe('texasScramble.compute — edge cases', () => {
