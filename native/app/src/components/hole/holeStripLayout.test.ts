@@ -2,8 +2,10 @@
 // Inter 400 på 11 pt: «10–18» er 28,2 pt, «10–» 16,9 pt, «1–9» 16,8 pt og «1–»
 // 10,0 pt. Ni hull, mellomrom og kanter tar 376 pt før brikkas tekst.
 import {
+  alignFits,
   chipFit,
   DEFAULT_FIT,
+  MIN_GAP,
   pageAfterDrag,
   pageForOffset,
   startPage,
@@ -21,14 +23,14 @@ describe('chipFit', () => {
     // [bredde, tekst, linjer, mellomrom, høyre kant]
     [440, TEN, 1, STRIP_GAP, STRIP_EDGE],
     [440, ONE, 1, STRIP_GAP, STRIP_EDGE],
-    [402, TEN, 2, STRIP_GAP, STRIP_EDGE],
+    // 402 og 393: «10–18» får én linje når mellomrommene gir etter, ned til 2 pt.
+    [402, TEN, 1, 3.5, STRIP_EDGE],
     [402, ONE, 1, STRIP_GAP, STRIP_EDGE],
-    // 393 er bredden designet er tegnet for: to linjer går akkurat opp.
-    [393, TEN, 2, STRIP_GAP, STRIP_EDGE],
+    [393, TEN, 1, 2.5, STRIP_EDGE],
     [393, ONE, 1, STRIP_GAP, STRIP_EDGE],
     // 375: to linjer får ikke plass med 4 pt mellomrom; mellomrommene gir etter.
     [375, TEN, 2, 2, STRIP_EDGE],
-    [375, ONE, 2, 2.5, STRIP_EDGE],
+    [375, ONE, 1, 2, STRIP_EDGE],
   ] as const)('%i pt %o: %i linje(r), %d pt mellomrom, %d pt kant', (width, text, lines, gap, end) => {
     expect(chipFit({ width, count: 9, ...text })).toEqual({ lines, gap, end });
   });
@@ -56,6 +58,26 @@ describe('chipFit', () => {
 
 // #3042 funn 2: stripa kan dras sidelengs mellom halvdelene.
 const ALL = Array.from({ length: 18 }, (_, i) => i + 1);
+
+describe('alignFits', () => {
+  it('gir begge halvdelene det minste mellomrommet, så hullene ikke hopper når du drar', () => {
+    const fits = [chipFit({ width: 393, count: 9, ...TEN }), chipFit({ width: 393, count: 9, ...ONE })];
+    expect(alignFits(fits)).toEqual([
+      { lines: 1, gap: 2.5, end: STRIP_EDGE },
+      { lines: 1, gap: 2.5, end: STRIP_EDGE },
+    ]);
+  });
+
+  it('lar én halvdel stå som den er', () => {
+    const fit = chipFit({ width: 440, count: 9, ...TEN });
+    expect(alignFits([fit])).toEqual([fit]);
+  });
+
+  it('går aldri under MIN_GAP for én linje', () => {
+    expect(MIN_GAP).toBe(2);
+    expect(chipFit({ width: 375, count: 9, ...TEN }).lines).toBe(2);
+  });
+});
 
 describe('stripHalves', () => {
   it('deler 18 hull i 1–9 og 10–18', () => {

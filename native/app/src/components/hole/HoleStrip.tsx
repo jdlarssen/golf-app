@@ -46,6 +46,7 @@ import { FONTS, fraunces, frauncesFamily, TAP, useTheme } from '../../theme';
 import { HOLE_BOX_TEXT_CAP } from './holeTextCap';
 import {
   CHIP_MARGIN,
+  alignFits,
   chipFit,
   pageAfterDrag,
   pageForOffset,
@@ -182,6 +183,18 @@ export function HoleStrip({
     const w = event.nativeEvent.layout.width;
     setMeasured((prev) => (prev[text] === w ? prev : { ...prev, [text]: w }));
   };
+  // Begge halvdelene får samme mellomrom, så hullene står stille når stripa dras.
+  const fits = alignFits(
+    halves.map((half, p) => {
+      const other = halves.length > 1 ? halves[1 - p] : null;
+      return chipFit({
+        width: frame.width,
+        count: half.length,
+        oneLine: other ? (measured[chipText(other, 1)] ?? 0) : 0,
+        twoLine: other ? (measured[chipText(other, 2)] ?? 0) : 0,
+      });
+    }),
+  );
   const row = (p: number) => {
     const other = halves.length > 1 ? halves[1 - p] : null;
     return (
@@ -193,12 +206,7 @@ export function HoleStrip({
         filled={filled}
         onGo={onGo}
         onOther={() => show(1 - p, !reduceMotion)}
-        fit={chipFit({
-          width: frame.width,
-          count: halves[p].length,
-          oneLine: other ? (measured[chipText(other, 1)] ?? 0) : 0,
-          twoLine: other ? (measured[chipText(other, 2)] ?? 0) : 0,
-        })}
+        fit={fits[p]}
         width={paged ? frame.width : undefined}
         hidden={paged && p !== page}
       />
