@@ -10,21 +10,28 @@ import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { closeContactIssue } from '@/lib/contact/githubContactIssue';
 import { sendContactReply } from '@/lib/contact/sendContactReply';
 import { CONTACT_REPLY_MAX } from '@/lib/contact/limits';
+import { MailSendError } from '@/lib/mail/send';
 
 /**
  * #3074: what an admin does with an e-mail to «Kontakt oss». Every action
  * writes as the admin (RLS «contact_messages admin update»), asserts the row
  * it changed (trap 2), logs the row id to the audit log (never the content),
  * and goes back to the list with a notice or an error code the page knows.
+ * «Send svar» is the exception while the reply is still unsent: its errors go
+ * back to the form (useActionState in ReplyForm), so the text the admin wrote
+ * is kept.
  *
  * After the write, the message's GitHub issue is closed. That is best-effort:
  * a failed close leaves the action done and logs the issue number.
  */
 
-export type ContactActionError = 'invalid' | 'not_found' | 'text_too_long' | 'send_failed' | 'db';
+export type ContactActionError = 'invalid' | 'not_found' | 'db';
 export type ContactActionNotice = 'replied' | 'handled' | 'replied_unsaved';
+/** Errors shown in the reply form, with the reply text still in it. */
+export type ContactReplyError = 'invalid' | 'text_too_long' | 'send_failed' | 'send_unknown' | 'db';
+export type ReplyFormState = { error: ContactReplyError | null };
 
-async function back(result: { notice: ContactActionNotice } | { error: ContactActionError }) {
+async function back(result: { notice: ContactActionNotice } | { error: ContactActionError }): Promise<never> {
   const locale = await getLocale();
   revalidatePath('/admin/henvendelser');
   revalidatePath('/admin');
@@ -47,14 +54,18 @@ type OpenRow = {
   github_issue_number: number | null;
 };
 
-export async function sendContactReplyAction(formData: FormData) {
+export async function sendContactReplyAction(_prev: ReplyFormState, formData: FormData): Promise<ReplyFormState> {
   const supabase = await getServerClient();
   const admin = await requireAdmin(supabase);
 
   const id = String(formData.get('id') ?? '');
-  const reply = String(formData.get('reply') ?? '').trim();
-  if (!id || !reply) return back({ error: 'invalid' });
-  if (reply.length > CONTACT_REPLY_MAX) return back({ error: 'text_too_long' });
+  // A browser sends a textarea's line breaks as CRLF but counts each as one
+  // character against maxLength. LF keeps the two counts equal.
+  const reply = String(formData.get('reply') ?? '')
+    .replace(/\r\n?/g, '\n')
+    .trim();
+  if (!id || !reply) return { error: 'invalid' };
+  if (reply.length > CONTACT_REPLY_MAX) return { error: 'text_too_long' };
 
   const { data: row, error: readError } = await supabase
     .from('contact_messages')
@@ -64,8 +75,9 @@ export async function sendContactReplyAction(formData: FormData) {
     .maybeSingle<OpenRow>();
   if (readError) {
     console.error('[admin/henvendelser] lesing feilet', { id, code: readError.code });
-    return back({ error: 'db' });
+    return { error: 'db' };
   }
+  // Handled in another tab, or deleted: back to the list, which shows why.
   if (!row) return back({ error: 'not_found' });
 
   // Send first: a reply that did not go out is never stored as sent.
@@ -77,8 +89,15 @@ export async function sendContactReplyAction(formData: FormData) {
       messageId: row.message_id,
     });
   } catch (err) {
-    console.error('[admin/henvendelser] svaret ble ikke sendt', { id, error: err instanceof Error ? err.name : 'unknown' });
-    return back({ error: 'send_failed' });
+    // 'unknown': the request may have reached Resend before it failed. Saying
+    // «try again» there could send the reply twice.
+    const unknown = err instanceof MailSendError && err.outcome === 'unknown';
+    console.error('[admin/henvendelser] svaret ble ikke sendt', {
+      id,
+      error: err instanceof Error ? err.name : 'unknown',
+      outcome: unknown ? 'unknown' : 'not_sent',
+    });
+    return { error: unknown ? 'send_unknown' : 'send_failed' };
   }
 
   let result: { notice: ContactActionNotice } | { error: ContactActionError };
@@ -89,6 +108,8 @@ export async function sendContactReplyAction(formData: FormData) {
         .from('contact_messages')
         .update({ reply_text: reply, replied_at: now, handled_at: now, handled_by: admin.userId })
         .eq('id', id)
+        // A second tab that answered first keeps its reply on the row.
+        .is('handled_at', null)
         .select('id'),
       'sendContactReplyAction',
     );

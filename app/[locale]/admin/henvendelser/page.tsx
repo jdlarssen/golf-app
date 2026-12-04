@@ -10,9 +10,9 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Banner } from '@/components/ui/Banner';
 import { first } from '@/lib/url/searchParams';
 import { formatHHMMOslo, formatShortOsloDayMonthLocale } from '@/lib/i18n/format';
-import { CONTACT_REPLY_MAX } from '@/lib/contact/limits';
 import type { AppLocale } from '@/i18n/routing';
-import { markContactHandled, sendContactReplyAction } from './actions';
+import { markContactHandled } from './actions';
+import { ReplyForm, type ReplyFormLabels } from './ReplyForm';
 
 // #3074: e-mail that came in to «Kontakt oss». Only admins read it (RLS
 // «contact_messages admin select», 0262). Open messages also show under
@@ -34,7 +34,8 @@ type ContactRow = {
   reply_text: string | null;
 };
 
-const ERROR_CODES = new Set(['invalid', 'not_found', 'text_too_long', 'send_failed', 'db']);
+// The codes the actions send back in the URL. The reply form shows its own.
+const ERROR_CODES = new Set(['invalid', 'not_found', 'db']);
 const NOTICE_CODES = new Set(['replied', 'handled', 'replied_unsaved']);
 const SELECT =
   'id, from_address, from_name, subject, body_text, attachment_count, received_at, handled_at, replied_at, reply_text';
@@ -74,6 +75,20 @@ export default async function AdminContactPage({ searchParams }: { searchParams:
   if (handledRes.error) throw new Error(`admin/henvendelser handled: ${handledRes.error.message}`);
   const open = openRes.data ?? [];
   const handled = handledRes.data ?? [];
+
+  const replyLabels: ReplyFormLabels = {
+    label: t('replyLabel'),
+    help: t('replyHelp'),
+    send: t('sendReply'),
+    sending: t('sending'),
+    errors: {
+      invalid: t('errors.invalid'),
+      text_too_long: t('errors.text_too_long'),
+      send_failed: t('errors.send_failed'),
+      send_unknown: t('errors.send_unknown'),
+      db: t('errors.db'),
+    },
+  };
 
   const when = (iso: string) =>
     `${formatShortOsloDayMonthLocale(iso, locale)} ${locale === 'no' ? 'kl.' : 'at'} ${formatHHMMOslo(iso)}`;
@@ -121,27 +136,7 @@ export default async function AdminContactPage({ searchParams }: { searchParams:
                     {row.attachment_count > 0 && ` · ${t('attachments', { n: row.attachment_count })}`}
                   </p>
 
-                  <form action={sendContactReplyAction} className="space-y-2 border-t border-border pt-3">
-                    <input type="hidden" name="id" value={row.id} />
-                    <label htmlFor={`reply-${row.id}`} className="block font-sans text-sm font-semibold text-text">
-                      {t('replyLabel')}
-                    </label>
-                    <textarea
-                      id={`reply-${row.id}`}
-                      name="reply"
-                      rows={5}
-                      maxLength={CONTACT_REPLY_MAX}
-                      required
-                      className="w-full resize-y rounded-xl border border-border bg-bg px-4 py-3 font-sans text-sm leading-relaxed text-text placeholder:text-muted focus:ring-2 focus:ring-primary/30"
-                      aria-describedby={`reply-help-${row.id}`}
-                    />
-                    <p id={`reply-help-${row.id}`} className="font-sans text-xs text-muted">
-                      {t('replyHelp')}
-                    </p>
-                    <SubmitButton className="text-sm" pendingLabel={t('sending')} data-testid="contact-send-reply">
-                      {t('sendReply')}
-                    </SubmitButton>
-                  </form>
+                  <ReplyForm id={row.id} labels={replyLabels} />
                   <form action={markContactHandled}>
                     <input type="hidden" name="id" value={row.id} />
                     <SubmitButton variant="secondary" className="text-sm" pendingLabel={t('saving')}>

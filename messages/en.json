@@ -25,8 +25,9 @@
     "errors": {
       "invalid": "Something is missing. Try again.",
       "not_found": "Could not find the message. It may already be handled.",
-      "text_too_long": "The reply is too long. Use at most 5000 characters.",
+      "text_too_long": "The reply is too long. Use at most 5,000 characters.",
       "send_failed": "Could not send the reply, and nothing is saved. Try again.",
+      "send_unknown": "The e-mail service did not answer, so we do not know if the reply was sent. Check the e-mail log at Resend before you send it again.",
       "db": "Could not save. Try again."
     }
   },
