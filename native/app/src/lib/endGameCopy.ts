@@ -223,6 +223,11 @@ export const END_GAME_TEXT = {
   // ordrett fra tegningen.
   unapprovedNote:
     'En medspiller må godkjenne kortet. Be dem åpne runden, eller godkjenn det selv her.',
+  // K7-18 (#3042): leverte arrangøren kortet, kan ingen medspiller godkjenne
+  // det, og første setning over blir en blindvei. Da står veien som virker.
+  // Tegningen har bare setningen over.
+  unapprovedNoteOnBehalf:
+    'Ingen medspiller kan godkjenne kortet. Trykk «Godkjenn på vegne av gruppa», så kan du avslutte.',
   /**
    * Egen rad i ventelista (#1891). Ingen kan godkjenne sitt eget kort — vakta i
    * basen nekter det uansett hvem du er — så her står en forklaring i stedet

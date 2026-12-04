@@ -528,6 +528,30 @@ describe('EndGame', () => {
     expect(screen.getByTestId('end-game-notice')).not.toHaveTextContent(/En medspiller må godkjenne/);
   });
 
+  it('K7-18: merknaden under ventelista peker til «Godkjenn på vegne av gruppa» når ingen medspiller kan godkjenne', async () => {
+    // Som på staging (#3042): arrangøren leverte begge kortene, makkeren har
+    // godkjent arrangørens kort, og makkerens kort kan bare arrangøren godkjenne.
+    setBundle([
+      player({
+        userId: mockMe,
+        submittedAt: '2026-09-01T09:00:00.000Z',
+        submittedByUserId: mockMe,
+        approvedAt: '2026-09-01T09:05:00.000Z',
+        approvedByUserId: MATE,
+      }),
+      player({
+        userId: MATE,
+        submittedAt: '2026-09-01T09:00:00.000Z',
+        submittedByUserId: mockMe,
+      }),
+    ], { requirePeerApproval: true });
+    await renderScreen();
+
+    const note = await screen.findByTestId('end-game-unapproved-note');
+    expect(note).toHaveTextContent(/Godkjenn på vegne av gruppa/);
+    expect(note).not.toHaveTextContent(/En medspiller må godkjenne/);
+  });
+
   it('henter lista på nytt når en valgt vinner har trukket seg, og glemmer det valget (#2284)', async () => {
     // Kappløpet: makkeren trekker seg mens arrangøren står her. Databasen
     // nekter kåringen (0193), skjermen henter bundelen på nytt, og valget som
