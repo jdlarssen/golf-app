@@ -32,6 +32,9 @@ const pacer = createPacer({
 });
 
 export type MailMessage = {
+  /** Overrides the default sender (RESEND_FROM_EMAIL). #3074: a reply to
+   * «Kontakt oss» goes from CONTACT_EMAIL. Must be on a verified domain. */
+  from?: string;
   to: string;
   subject: string;
   html: string;
@@ -98,13 +101,14 @@ function retryDelayMs(headers: Record<string, string> | null | undefined): numbe
  */
 export async function sendMail(message: MailMessage): Promise<void> {
   const resend = getClient();
-  const from = resolveFromEmail();
+  const { from: fromOverride, ...payload } = message;
+  const from = fromOverride ?? resolveFromEmail();
 
   for (let attempt = 1; ; attempt++) {
     await pacer.acquire();
     let result: Awaited<ReturnType<typeof resend.emails.send>>;
     try {
-      result = await resend.emails.send({ from, ...message });
+      result = await resend.emails.send({ from, ...payload });
     } catch (err) {
       // The request may have reached Resend before it failed.
       throw new MailSendError(

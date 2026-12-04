@@ -1,4 +1,35 @@
 {
+  "adminHenvendelser": {
+    "backLabel": "Admin",
+    "pageTitle": "Henvendelser",
+    "pageSubtitle": "E-post til «Kontakt oss». Bare admin ser dette, og alt slettes etter 6 måneder.",
+    "openHeading": "Ubesvarte · {count}",
+    "handledHeading": "Behandlet · {count}",
+    "empty": "Ingen ubesvarte henvendelser.",
+    "noSubject": "(uten emne)",
+    "received": "Kom inn {when}",
+    "attachments": "{n, plural, one {# vedlegg} other {# vedlegg}}, som ikke lagres",
+    "replyLabel": "Svar",
+    "replyHelp": "Svaret går til avsenderen fra «Kontakt oss»-adressen.",
+    "sendReply": "Send svar",
+    "sending": "Sender …",
+    "markHandled": "Merk som behandlet",
+    "saving": "Lagrer …",
+    "repliedAt": "Besvart {when}",
+    "handledAt": "Behandlet {when}",
+    "notices": {
+      "replied": "Svaret er sendt.",
+      "handled": "Henvendelsen er merket som behandlet.",
+      "replied_unsaved": "Svaret er sendt, men ble ikke lagret. Ikke send det på nytt."
+    },
+    "errors": {
+      "invalid": "Noe mangler. Prøv igjen.",
+      "not_found": "Fant ikke henvendelsen. Kanskje den alt er behandlet.",
+      "text_too_long": "Svaret er for langt. Bruk høyst 5000 tegn.",
+      "send_failed": "Fikk ikke sendt svaret, og ingenting er lagret. Prøv igjen.",
+      "db": "Fikk ikke lagret. Prøv igjen."
+    }
+  },
   "adminRapporter": {
     "backLabel": "Admin",
     "pageTitle": "Rapporter",
@@ -4456,6 +4487,7 @@
       "morning": {
         "needsYouReports": "{n, plural, one {# rapport fra spillerne} other {# rapporter fra spillerne}}",
         "needsYouReportsAge": "{hours, plural, =0 {Den eldste kom for under en time siden} one {Den eldste kom for # time siden} other {Den eldste kom for # timer siden}}",
+        "needsYouContact": "Henvendelser · {n}",
         "kicker": "Sekretariatet · uke {week}",
         "weekHeading": "Denne uka",
         "weekFinished": "{n, plural, one {runde ferdig} other {runder ferdig}}",
@@ -7533,6 +7565,16 @@
       "bodyMatchplay": "Runden i <g>{game}</g> er ferdig. {res, select, won{Du vant <r>{result}</r> over <o>{opp}</o>. Gratulerer med seieren.} lost{Du tapte <r>{result}</r> mot <o>{opp}</o>. Godt spilt. Kanskje revansje neste runde?} other{Matchen mot <o>{opp}</o> endte uavgjort (<r>AS</r>). En jevn match. Kanskje neste gang.}}",
       "bodySoloStrokeplay": "Runden i <g>{game}</g> er ferdig. Du endte på <p>{rank}. plass{total, plural, =0{} other{ av #}}</p> med <pts>{net} slag netto</pts> ({gross} brutto).{kind, select, win{ Gratulerer med seieren.} solid{ Solid plassering.} other{}}",
       "bodyTexasScramble": "Runden i <g>{game}</g> er ferdig. Laget endte på <p>{rank}. plass{total, plural, =0{} other{ av # lag}}</p> med <pts>{net} slag netto</pts> ({gross} brutto).{kind, select, win{ Gratulerer med seieren.} solid{ Solid plassering.} other{}}{hasPartners, select, yes{ Du spilte med <pa>{partnerList}</pa>.} other{}}"
+    },
+    "contactReceived": {
+      "subject": "Ny henvendelse til Kontakt oss",
+      "heading": "Ny henvendelse til Kontakt oss",
+      "salutationNamed": "Hei {name}!",
+      "salutationGeneric": "Hei!",
+      "body": "Det har kommet en e-post til «Kontakt oss». Du leser og svarer på den i admin.",
+      "openAdmin": "Se henvendelsen i admin",
+      "openAdminText": "Se henvendelsen i admin: {url}",
+      "footer": "Du får denne meldingen fordi du er admin. Logg inn på <link>tornygolf.no</link> for full oversikt."
     },
     "ideaSubmitted": {
       "subject": "Ny idé fra {submitterName}",

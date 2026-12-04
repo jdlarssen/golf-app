@@ -314,6 +314,20 @@ const senders = [
       });
     },
   },
+  // #3074: lib/contact/receiveContactMessage.ts, when no GitHub issue was made.
+  {
+    name: 'sendContactReceivedNotification',
+    invoke: async () => {
+      const { sendContactReceivedNotification } = await import(
+        '../contactReceivedNotification'
+      );
+      return sendContactReceivedNotification({
+        to: 'admin@example.com',
+        adminFirstName: 'Kari',
+        locale: null,
+      });
+    },
+  },
 ] as const;
 
 describe('Resend-kontrakt — alle aktive mail-sendere', () => {
@@ -331,6 +345,21 @@ describe('Resend-kontrakt — alle aktive mail-sendere', () => {
     await invoke();
     expect(sendMock).toHaveBeenCalledTimes(1);
     expect(sendMock.mock.calls[0]![0].from).toBe('Tørny <noreply@tornygolf.no>');
+  });
+
+  // #3074: a reply to «Kontakt oss» goes from that address. The override
+  // replaces the default sender and is not sent as an extra field.
+  it('a from override in the message reaches Resend as the sender', async () => {
+    sendMock.mockClear();
+    const { sendMail } = await import('../send');
+    await sendMail({ from: 'Tørny <kontakt@example.com>', to: 'a@example.com', subject: 's', html: 'h', text: 't' });
+    expect(sendMock.mock.calls[0]![0]).toEqual({
+      from: 'Tørny <kontakt@example.com>',
+      to: 'a@example.com',
+      subject: 's',
+      html: 'h',
+      text: 't',
+    });
   });
 });
 
