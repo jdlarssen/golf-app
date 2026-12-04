@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildCourseArrays, mapSideWinners, playerParsByHole } from './sideTournamentInput';
+import { buildCourseArrays, buildSideTournamentInput, mapSideWinners, playerParsByHole } from './sideTournamentInput';
+import type { TeamLine } from '@/lib/leaderboard';
 import type { SideWinnerRow } from '@/app/[locale]/games/[id]/leaderboard/leaderboardTypes';
 
 // Dense 18-hole course fixture: par cycles 3/4/5, SI = hole number reversed
@@ -106,5 +107,69 @@ describe('playerParsByHole (audit 2026-11-20)', () => {
     expect(pars.slice(0, 2)).toEqual([4, 4]);
     // Same fallback as `buildCourseArrays`' coursePars.
     expect(pars[17]).toBe(4);
+  });
+});
+
+describe('buildSideTournamentInput', () => {
+  const cell = (userId: string, gross: number, net: number, par: number) => ({
+    userId,
+    gross,
+    extraStrokes: gross - net,
+    net,
+    isContributor: true,
+    par,
+  });
+  const line = (teamNumber: number, userId: string, holes: TeamLine['holes']): TeamLine => ({
+    teamNumber,
+    players: [{ userId, name: userId, nickname: null, teamNumber, courseHandicap: 0 }],
+    holes,
+    total: 0,
+    missingHoles: [],
+    toPar: null,
+    rank: teamNumber,
+    tiedWith: [],
+  });
+  const row = (holeNumber: number, teamNet: number, cells: ReturnType<typeof cell>[]) => ({
+    holeNumber,
+    par: 4,
+    strokeIndex: holeNumber,
+    teamNet,
+    contributorIds: cells.map((c) => c.userId),
+    players: cells,
+  });
+  const nulls = (n: number) => Array<null>(n).fill(null);
+
+  it('builds the input in team order, by hole number, with a net of 0 kept as 0', () => {
+    // Team 2 comes first. Team 1 (a) has played holes 1 and 2, net 0 on hole 2 (par 3);
+    // team 2 (b) has played hole 1 from a tee where it is par 5.
+    const input = buildSideTournamentInput({
+      nettoLines: [
+        line(2, 'b', [row(1, 4, [cell('b', 4, 4, 5)])]),
+        line(1, 'a', [row(1, 4, [cell('a', 5, 4, 4)]), row(2, 0, [cell('a', 1, 0, 3)])]),
+      ],
+      holes: dense,
+      ldCount: 1,
+      ctpCount: 0,
+      disabledCategories: [],
+      sideWinnerRows: [],
+    });
+    expect(input).toEqual({
+      config: { enabled: true, ldCount: 1, ctpCount: 0, disabledCategories: [] },
+      teams: [
+        { teamId: 1, userIds: ['a'] },
+        { teamId: 2, userIds: ['b'] },
+      ],
+      coursePars: dense.map((h) => h.par),
+      courseStrokeIndices: dense.map((h) => h.strokeIndex),
+      playerScoresPerHole: [
+        { userId: 'a', perHoleGross: [5, 1, ...nulls(16)], perHoleNetto: [4, 0, ...nulls(16)], perHolePar: [4, 3, ...dense.slice(2).map((h) => h.par)] },
+        { userId: 'b', perHoleGross: [4, ...nulls(17)], perHoleNetto: [4, ...nulls(17)], perHolePar: [5, ...dense.slice(1).map((h) => h.par)] },
+      ],
+      nettoBestBallPerHole: [
+        { teamId: 1, perHoleNetto: [4, 0, ...nulls(16)] },
+        { teamId: 2, perHoleNetto: [4, ...nulls(17)] },
+      ],
+      sideWinners: [],
+    });
   });
 });
