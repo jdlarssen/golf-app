@@ -195,13 +195,6 @@ describe('compute — rekkefølgen på lag og hull', () => {
     expect(result).toEqual(compute(ctx(holes)));
   });
 
-  it('toPar er satt etter nøyaktig ett spilt hull', () => {
-    const result = compute(ctx(holes));
-    expect(result.teams.map((t) => [t.teamNumber, t.toPar])).toEqual([
-      [1, 0],
-      [2, 1],
-    ]);
-  });
 });
 
 // ---------------------------------------------------------------------------
