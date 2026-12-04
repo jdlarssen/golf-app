@@ -91,7 +91,10 @@ export async function closeContactIssue(
       console.error('[closeContactIssue] kommentaren feilet', issueNumber, comment.status);
       return { ok: false, reason: 'github-error' };
     }
-    const closed = await client.rest('PATCH', path, { state: 'closed', state_reason: 'completed' });
+    // «not planned», not «completed»: the issue is an alert, not build work.
+    // The orchestrator's weekly pace counts every issue closed as completed
+    // as one delivery, and a handled e-mail must not count as one.
+    const closed = await client.rest('PATCH', path, { state: 'closed', state_reason: 'not_planned' });
     if (closed.status !== 200) {
       console.error('[closeContactIssue] lukkingen feilet', issueNumber, closed.status);
       return { ok: false, reason: 'github-error' };
