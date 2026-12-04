@@ -122,6 +122,87 @@ describe('computeSettlement — pott-modell (mot feltsnittet)', () => {
     expect(s!.payments).toEqual([]);
   });
 
+  const netOf = (s: ReturnType<typeof computeSettlement>) =>
+    Object.fromEntries(s!.perPlayer.map((p) => [p.userId, p.netKr]));
+
+  it('1 kr per enhet gir et oppgjør på 1 kr', () => {
+    const s = computeSettlement({
+      units: [
+        { userId: 'a', units: 1 },
+        { userId: 'b', units: 0 },
+      ],
+      krPerUnit: 1,
+      unitLabel: 'skin',
+    });
+    expect(netOf(s)).toEqual({ a: 1, b: -1 });
+    expect(s!.payments).toEqual([{ fromUserId: 'b', toUserId: 'a', kr: 1 }]);
+  });
+
+  it('rundes summen opp, betaler de laveste kronen: 12,5 / 2,5 / −7,5 / −7,5 blir 13 / 3 / −8 / −8', () => {
+    const s = computeSettlement({
+      units: [
+        { userId: 'a', units: 2 },
+        { userId: 'b', units: 1 },
+        { userId: 'c', units: 0 },
+        { userId: 'd', units: 0 },
+      ],
+      krPerUnit: 10,
+      unitLabel: 'poeng',
+    });
+    expect(netOf(s)).toEqual({ a: 13, b: 3, c: -8, d: -8 });
+  });
+
+  it('like netto står i bruker-id-rekkefølge, uansett rekkefølgen inn', () => {
+    const s = computeSettlement({
+      units: [
+        { userId: 'z', units: 1 },
+        { userId: 'a', units: 1 },
+        { userId: 'm', units: 0 },
+        { userId: 'n', units: 0 },
+      ],
+      krPerUnit: 10,
+      unitLabel: 'poeng',
+    });
+    expect(s!.perPlayer.map((p) => p.userId)).toEqual(['a', 'z', 'm', 'n']);
+  });
+
+  it('største kreditor får først, også når id-ene står motsatt', () => {
+    // z 20, a 10, c/d/e −10 hver: c og d betaler z, e betaler a.
+    const s = computeSettlement({
+      units: [
+        { userId: 'z', units: 3 },
+        { userId: 'a', units: 2 },
+        { userId: 'c', units: 0 },
+        { userId: 'd', units: 0 },
+        { userId: 'e', units: 0 },
+      ],
+      krPerUnit: 10,
+      unitLabel: 'poeng',
+    });
+    expect(s!.payments).toEqual([
+      { fromUserId: 'c', toUserId: 'z', kr: 10 },
+      { fromUserId: 'd', toUserId: 'z', kr: 10 },
+      { fromUserId: 'e', toUserId: 'a', kr: 10 },
+    ]);
+  });
+
+  it('største skyldner betaler først, også når id-ene står motsatt', () => {
+    // a 30, b −10, c −20: c betaler før b.
+    const s = computeSettlement({
+      units: [
+        { userId: 'a', units: 5 },
+        { userId: 'b', units: 1 },
+        { userId: 'c', units: 0 },
+      ],
+      krPerUnit: 10,
+      unitLabel: 'poeng',
+    });
+    expect(s!.payments).toEqual([
+      { fromUserId: 'c', toUserId: 'a', kr: 20 },
+      { fromUserId: 'b', toUserId: 'a', kr: 10 },
+    ]);
+  });
+
   it('håndterer negative enheter (Acey-Deucey)', () => {
     const s = computeSettlement({
       units: [

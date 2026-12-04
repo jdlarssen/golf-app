@@ -631,3 +631,31 @@ describe('aceyDeucey.compute — perPlayer per-hull exposure', () => {
     expect(cell.effectiveScore).toBe(4); // netto reflekterer HCP-slaget
   });
 });
+
+describe('aceyDeucey.compute — reserve, hullrekkefølge og rangering', () => {
+  it('mode_config uten acey_deucey_scoring rapporterer netto', () => {
+    const ctx = makeCtx({ players: [soloPlayer('a'), soloPlayer('b'), soloPlayer('c'), soloPlayer('d')], holes: par4Holes(1), scores: [] });
+    const result = compute({ ...ctx, game: { ...ctx.game, mode_config: { kind: 'acey_deucey', team_size: 1 } as never } });
+    expect(result.scoring).toBe('net');
+  });
+
+  // a ess på hull 1, z dues; z ess på hull 2, d dues. a 3 (1 ess), z 0 (1 ess), m 0 (0 ess), d −3.
+  const players = [soloPlayer('d'), soloPlayer('m'), soloPlayer('z'), soloPlayer('a')];
+  const scores = [
+    ...scoresFor('a', [3, 4]),
+    ...scoresFor('z', [6, 3]),
+    ...scoresFor('m', [4, 4]),
+    ...scoresFor('d', [4, 6]),
+  ];
+
+  it('rangerer på sum, så flest ess, også når spillerne kommer i motsatt rekkefølge', () => {
+    const result = compute(makeCtx({ players, holes: par4Holes(2), scores }));
+    expect(result.players.map((p) => p.userId)).toEqual(['a', 'z', 'm', 'd']);
+  });
+
+  it('hull i omvendt rekkefølge gir samme resultat', () => {
+    const sorted = compute(makeCtx({ players, holes: par4Holes(2), scores }));
+    const reversed = compute(makeCtx({ players, holes: par4Holes(2).reverse(), scores }));
+    expect(reversed).toEqual(sorted);
+  });
+});

@@ -443,3 +443,64 @@ describe('wolfUpcoming', () => {
     ]);
   });
 });
+
+// #3064: a roster can lose a player before the start, so the slots can have a
+// gap (1, 2, 4 for three players). The rotation then has no Wolf on the hole
+// of the missing slot.
+describe('wolfTurn — hull i plassene og spillere uten poeng', () => {
+  const gap: WolfTurnPlayer[] = [
+    { userId: 'p1', teamNumber: 1 },
+    { userId: 'p2', teamNumber: 2 },
+    { userId: 'p4', teamNumber: 4 },
+  ];
+
+  it('en spiller uten rad i poengene står på 0: likt med p2 på 0, og p1 har lavest plass', () => {
+    expect(wolfForHole({ holeNumber: 17, players: playersN(4).reverse(), pointsBefore: points({ p2: 0, p3: 3, p4: 4 }), rule: 'trailing' })?.userId).toBe('p1');
+  });
+
+  it('likt sist: lavest plassnummer, også når spillerne kommer baklengs', () => {
+    expect(wolfForHole({ holeNumber: 17, players: playersN(4).reverse(), pointsBefore: points({ p1: 1, p2: 1, p3: 3, p4: 4 }), rule: 'trailing' })?.userId).toBe('p1');
+  });
+
+  it('avstanden regner en spiller uten rad i poengene som 0', () => {
+    expect(wolfCatchUpGap(playersN(3), points({ p2: 2, p3: 5 }))).toBe(5);
+  });
+
+  it('en valgt Wolf på et hull der rotasjonen ikke har noen, får ingen catch-up', () => {
+    expect(wolfForHole({ holeNumber: 3, players: gap, pointsBefore: points({}), explicitWolf: 'p4', rule: 'trailing' })).toEqual({
+      userId: 'p4',
+      catchUp: false,
+    });
+  });
+
+  it('de neste hullene viser ingen Wolf der plassen mangler', () => {
+    expect(
+      wolfUpcoming({ fromHole: 3, count: 2, players: gap, pointsBefore: points({}), choices: [], rule: 'trailing' }),
+    ).toEqual([
+      { hole: 3, wolfUserId: null, catchUp: false },
+      { hole: 4, wolfUserId: 'p1', catchUp: false },
+    ]);
+    expect(
+      wolfUpcoming({ fromHole: 2, count: 2, players: gap, pointsBefore: points({}), choices: [], rule: 'trailing' }),
+    ).toEqual([
+      { hole: 2, wolfUserId: 'p2', catchUp: false },
+      { hole: 3, wolfUserId: null, catchUp: false },
+    ]);
+  });
+
+  it('en lagret Wolf som ikke er med i spillet, vises ikke etter de faste hullene (fire spillere: fra hull 17)', () => {
+    const upcoming = wolfUpcoming({
+      fromHole: 16,
+      count: 2,
+      players: playersN(4),
+      pointsBefore: points({}),
+      choices: [{ holeNumber: 17, wolfUserId: 'borte' }],
+      rule: 'trailing',
+    });
+    expect(upcoming[1]).toEqual({ hole: 17, settlesAfterHole: 16 });
+  });
+
+  it('en plass over spillertallet har ingen faste hull', () => {
+    expect(wolfFixedHolesForSlot(4, 3, 'trailing')).toEqual([]);
+  });
+});
