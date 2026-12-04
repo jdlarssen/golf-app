@@ -260,6 +260,69 @@ export type Database = {
           },
         ]
       }
+      contact_messages: {
+        Row: {
+          attachment_count: number
+          body_text: string
+          created_at: string
+          from_address: string
+          from_name: string | null
+          github_issue_number: number | null
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          message_id: string | null
+          received_at: string
+          replied_at: string | null
+          reply_text: string | null
+          resend_email_id: string
+          subject: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attachment_count?: number
+          body_text: string
+          created_at?: string
+          from_address: string
+          from_name?: string | null
+          github_issue_number?: number | null
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          message_id?: string | null
+          received_at: string
+          replied_at?: string | null
+          reply_text?: string | null
+          resend_email_id: string
+          subject?: string | null
+        }
+        Update: {
+          attachment_count?: number
+          body_text?: string
+          created_at?: string
+          from_address?: string
+          from_name?: string | null
+          github_issue_number?: number | null
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          message_id?: string | null
+          received_at?: string
+          replied_at?: string | null
+          reply_text?: string | null
+          resend_email_id?: string
+          subject?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_messages_handled_by_fkey"
+            columns: ["handled_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       content_reports: {
         Row: {
           created_at: string
