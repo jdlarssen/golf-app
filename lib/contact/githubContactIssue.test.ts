@@ -77,7 +77,7 @@ describe('createContactIssue', () => {
 });
 
 describe('closeContactIssue', () => {
-  it('comments «Behandlet i admin.» and closes the issue', async () => {
+  it('comments «Behandlet i admin.» and closes the issue as not planned (an alert, not a delivery)', async () => {
     const { client, rest } = fakeClient({ status: 201, json: {} }, { status: 200, json: {} });
     expect(await closeContactIssue(4242, { client })).toEqual({ ok: true });
     expect(rest).toHaveBeenNthCalledWith(1, 'POST', '/repos/jdlarssen/golf-app/issues/4242/comments', {
@@ -85,7 +85,7 @@ describe('closeContactIssue', () => {
     });
     expect(rest).toHaveBeenNthCalledWith(2, 'PATCH', '/repos/jdlarssen/golf-app/issues/4242', {
       state: 'closed',
-      state_reason: 'completed',
+      state_reason: 'not_planned',
     });
   });
 
