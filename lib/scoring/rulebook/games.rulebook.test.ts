@@ -191,9 +191,10 @@ describe('Pottspillene: netto følger hullindeksen, brutto gir 0 slag', () => {
 // the sum rounded down, take the extra ones from the smallest remainder when it
 // rounded up, and break an equal remainder on the raw share (largest first when
 // adding, smallest first when taking). `exactSettlement` is that rule in whole
-// numbers. The engine compared the remainders in floating point, where equal
-// remainders differ in the 15th digit, so the tie rule never applied (fixed
-// in #3064 with a tolerance).
+// numbers. The engine worked in floating point: equal remainders differed in
+// the 15th digit, so the tie rule never applied, and a share that should end in
+// exactly ,5 kr came out as ,4999…, so it rounded the wrong way (fixed in #3064:
+// the engine now computes in whole numbers too).
 function exactSettlement(units: number[], kr: number): number[] {
   const n = units.length;
   const total = units.reduce((a, b) => a + b, 0);
@@ -219,12 +220,12 @@ function engineSettlement(units: number[], kr: number): number[] {
   return units.map((_, i) => s!.perPlayer.find((p) => p.userId === `p${i}`)!.netKr);
 }
 
-function* unitSets(players: number, from = 0): Generator<number[]> {
+function* unitSets(players: number, from = 0, max = 9): Generator<number[]> {
   if (players === 0) {
     yield [];
     return;
   }
-  for (let u = from; u <= 9; u++) for (const rest of unitSets(players - 1, u)) yield [u, ...rest];
+  for (let u = from; u <= max; u++) for (const rest of unitSets(players - 1, u, max)) yield [u, ...rest];
 }
 
 describe('Pengeoppgjøret: hele kroner etter største rest (#937)', () => {
@@ -251,6 +252,26 @@ describe('Rettet i #3064: oppgjørskronen (F37)', () => {
     for (const kr of [10, 200]) {
       for (let players = 2; players <= 8; players++) {
         for (const units of unitSets(players)) {
+          const want = exactSettlement(units, kr);
+          if (engineSettlement(units, kr).some((v, i) => v !== want[i])) broken += 1;
+        }
+      }
+    }
+    expect(broken).toBe(0);
+  });
+
+  it('F37: en andel som skal ende på nøyaktig ,5 kr, rundes riktig: 10 spillere på 5 kr, 0×7 / 1 / 4 / 4', () => {
+    // 9 units over 10 players: the shares are −4,5 ×7 / +0,5 / +15,5 ×2. All remainders
+    // are −0,5, so the extra 5 kr come from the five smallest shares in input order.
+    expect(engineSettlement([0, 0, 0, 0, 0, 0, 0, 1, 4, 4], 5)).toEqual([-5, -5, -5, -5, -5, -4, -4, 1, 16, 16]);
+  });
+
+  it('F37: 9–16 spillere med 0–4 enheter på 5, 25 og 30 kr gir regelens tall i hvert oppgjør', () => {
+    // Shares that should end in ,5 kr: the tolerance fix alone still broke these.
+    let broken = 0;
+    for (const kr of [5, 25, 30]) {
+      for (let players = 9; players <= 16; players++) {
+        for (const units of unitSets(players, 0, 4)) {
           const want = exactSettlement(units, kr);
           if (engineSettlement(units, kr).some((v, i) => v !== want[i])) broken += 1;
         }
