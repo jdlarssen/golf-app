@@ -77,9 +77,10 @@ describe('legal.privacy who-sees-it paragraphs', () => {
   });
 });
 
-// #3074: e-mail to «Kontakt oss» is stored privately, read by admins and an
-// AI tool for draft replies, received through Resend, and deleted after 6
-// months. The five places the policy says so, in both languages.
+// #3074: e-mail to «Kontakt oss» is stored privately with the reply, read by
+// admins and an AI tool for draft replies, received through Resend (which
+// keeps it up to 30 days), and deleted after 6 months. The places the policy
+// says so, in both languages, as the owner approved them on 04.12.2026.
 describe('legal.privacy Kontakt oss', () => {
   it('says what is stored and for how long, who sees it, who receives it and the legal basis', () => {
     for (const [lang, m] of [['no', no], ['en', en]] as const) {
@@ -92,5 +93,28 @@ describe('legal.privacy Kontakt oss', () => {
       expect(p.processorAnthropic, lang).toMatch(lang === 'no' ? /Kontakt oss/ : /Contact us/);
     }
     expect(source).toContain("'legalBasisContact'");
+  });
+
+  it('says the reply is stored too, that a copy may sit in the admin inbox, and how long Resend keeps it', () => {
+    expect(no.legal.privacy.s1Item17).toMatch(/Svaret vi sender deg, lagres sammen med e-posten\. Begge slettes 6 måneder/);
+    expect(no.legal.privacy.s1Item17).toMatch(/innboksen til administrator/);
+    expect(en.legal.privacy.s1Item17).toMatch(/The reply we send you is stored with the email\. Both are deleted 6 months/);
+    expect(en.legal.privacy.s1Item17).toMatch(/administrator's inbox/);
+    expect(no.legal.privacy.legalBasisContact).toMatch(/Hos Resend ligger e-posten i opptil 30 dager/);
+    expect(en.legal.privacy.legalBasisContact).toMatch(/Resend keeps the email for up to 30 days/);
+  });
+
+  it('says the address only reaches Anthropic when it is in the text itself', () => {
+    expect(no.legal.privacy.processorAnthropic).toMatch(/med mindre du har skrevet den i selve teksten\.$/);
+    expect(no.legal.privacy.processorAnthropic).not.toMatch(/men ikke e-postadressen din/);
+    expect(en.legal.privacy.processorAnthropic).toMatch(/unless you have written it in the text itself\.$/);
+  });
+
+  it('says under «Hvor lenge» that the e-mail is not tied to the account, and keeps the link', () => {
+    for (const [lang, m] of [['no', no], ['en', en]] as const) {
+      const body = m.legal.privacy.s4Body;
+      expect(body, lang).toMatch(lang === 'no' ? /«Kontakt oss», hører ikke til kontoen\. Den slettes 6 måneder/ : /"Contact us" does not belong to your account\. It is deleted 6 months/);
+      expect(body, lang).toMatch(/<link>[^<]+<\/link>/);
+    }
   });
 });
