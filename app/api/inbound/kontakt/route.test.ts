@@ -85,6 +85,16 @@ describe('POST /api/inbound/kontakt', () => {
     expect(receiveMock).not.toHaveBeenCalled();
   });
 
+  it('a malformed secret is 503 with its own log line, not «bad signature»', async () => {
+    process.env.RESEND_INBOUND_WEBHOOK_SECRET = 'whsec_ikke base64!';
+    expect((await call()).status).toBe(503);
+    expect(verifyMock).not.toHaveBeenCalled();
+    expect(receiveMock).not.toHaveBeenCalled();
+    const logged = JSON.stringify(logSpies.flatMap((spy) => spy.mock.calls));
+    expect(logged).toContain('malformed webhook secret');
+    expect(logged).not.toContain('ikke base64');
+  });
+
   it('no API key at all is 503', async () => {
     delete process.env.RESEND_API_KEY;
     expect((await call()).status).toBe(503);
