@@ -723,7 +723,15 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
             ) ? null : (
               <View style={styles.noteBox}>
                 <Text style={[styles.note13, { color: colors.muted }]} testID="end-game-unapproved-note">
-                  {END_GAME_TEXT.unapprovedNote}
+                  {/* K7-18: same rule as the failure line (`approvalHelpFor`). */}
+                  {approvalHelpFor(
+                    toRoster(bundle.players),
+                    game.gameMode as GameMode,
+                    userId,
+                    plan.unapproved.map((player) => player.userId),
+                  ) === 'on_behalf'
+                    ? END_GAME_TEXT.unapprovedNoteOnBehalf
+                    : END_GAME_TEXT.unapprovedNote}
                 </Text>
               </View>
             )}
