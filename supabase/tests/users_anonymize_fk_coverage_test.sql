@@ -127,7 +127,7 @@ insert into fk_coverage (tbl, col, handling) values
   -- 0262 (#3074): the admin who answered a «Kontakt oss» e-mail. The row is
   -- the sender's, not a Tørny user's, and is purged after 6 months.
   ('contact_messages',           'handled_by',                          'kept_no_pii'),
-  ('courses',                   'created_by',                          'kept_no_pii'),
+  ('courses',                    'created_by',                          'kept_no_pii'),
   ('courses',                    'updated_by',                          'kept_no_pii'),
   ('cup_lineup_sessions',        'created_by',                          'kept_no_pii'),
   ('cup_lineup_sessions',        'team_1_submitted_by',                 'kept_no_pii'),
