@@ -94,6 +94,24 @@ describe('htmlToText', () => {
     expect(htmlToText('<!-- skjult -->Synlig')).toBe('Synlig');
   });
 
+  it('ends an empty comment where it stands', () => {
+    expect(htmlToText('<!-->Synlig')).toBe('Synlig');
+    expect(htmlToText('<!--->Synlig')).toBe('Synlig');
+    expect(htmlToText('a<!-->b<!-- c -->d')).toBe('abd');
+  });
+
+  it("keeps Outlook's empty paragraphs as one blank line", () => {
+    const outlook =
+      '<p class=MsoNormal>Hei<o:p></o:p></p><p class=MsoNormal><o:p>&nbsp;</o:p></p>' +
+      '<p class=MsoNormal>Tekst<o:p></o:p></p>';
+    expect(htmlToText(outlook)).toBe('Hei\n\nTekst');
+  });
+
+  it('adds no blank line between pretty-printed paragraphs, and a raw no-break space is a space', () => {
+    expect(htmlToText('<p>a</p>\n  <p>b</p>')).toBe('a\nb');
+    expect(htmlToText('Hei\u00a0der')).toBe('Hei der');
+  });
+
   it('drops a tag cut off at the end', () => {
     expect(htmlToText('<p>Hei</p><td style="font-family:Arial;')).toBe('Hei');
   });

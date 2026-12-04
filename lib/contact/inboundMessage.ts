@@ -89,7 +89,7 @@ function cutBody(text: string, cut: boolean): string {
 
 const ENTITIES: Record<string, string> = {
   amp: '&', AMP: '&', lt: '<', LT: '<', gt: '>', GT: '>', quot: '"', QUOT: '"', apos: "'",
-  nbsp: ' ', shy: '', zwnj: '', zwj: '',
+  nbsp: '\u00a0', shy: '', zwnj: '', zwj: '',
   aelig: 'æ', AElig: 'Æ', oslash: 'ø', Oslash: 'Ø', aring: 'å', Aring: 'Å',
   auml: 'ä', Auml: 'Ä', ouml: 'ö', Ouml: 'Ö', uuml: 'ü', Uuml: 'Ü', eacute: 'é', Eacute: 'É', egrave: 'è',
   laquo: '«', raquo: '»', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”',
@@ -107,10 +107,12 @@ const BLOCKS = new Set([
 /** Closing tags that leave a space, so table cells do not run together. */
 const CELLS = new Set(['td', 'th']);
 
-// HTML's own white space collapses to one space; so does a no-break space.
-const IS_SPACE = /^[ \t\n\r\f ]$/;
-const SPACE = /[ \t\n\r\f ]+/y;
-const PLAIN = /[^<& \t\n\r\f ]+/y;
+// HTML's own white space collapses to one space. A no-break space is a space
+// too, and it also marks an empty paragraph (see textWriter).
+const NBSP = '\u00a0';
+const IS_SPACE = /^[ \t\n\r\f]$/;
+const SPACE = /[ \t\n\r\f]+/y;
+const PLAIN = /[^<& \t\n\r\f\u00a0]+/y;
 const ENTITY = /&(?:#([0-9]{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z][a-zA-Z0-9]{1,31}));/y;
 const TAG_NAME = /\/?([a-zA-Z][a-zA-Z0-9:-]*)/y;
 
@@ -132,7 +134,8 @@ function writeEntity(html: string, i: number, w: TextWriter): number {
     w.text('&');
     return i + 1;
   }
-  if (IS_SPACE.test(decoded)) w.space();
+  if (decoded === NBSP) w.blank();
+  else if (IS_SPACE.test(decoded)) w.space();
   else w.text(decoded);
   return i + match[0].length;
 }
@@ -140,17 +143,20 @@ function writeEntity(html: string, i: number, w: TextWriter): number {
 /**
  * Collects text the way a browser lays it out: white space collapses, lines
  * are trimmed, a block boundary ends a line once, a <br> always ends one, and
- * there is at most one blank line in a row.
+ * there is at most one blank line in a row. A block that holds only a
+ * no-break space is an empty line, as Outlook writes one (<p>&nbsp;</p>).
  */
 function textWriter() {
   const out: string[] = [];
   let lineHasText = false;
   let pendingSpace = false;
   let pendingBreaks = 0;
+  let blankLine = false;
   const lineBreak = () => {
     pendingBreaks += 1;
     pendingSpace = false;
     lineHasText = false;
+    blankLine = false;
   };
   return {
     text(chunk: string) {
@@ -161,13 +167,18 @@ function textWriter() {
       lineHasText = true;
       pendingSpace = false;
       pendingBreaks = 0;
+      blankLine = false;
     },
     space() {
       pendingSpace = true;
     },
+    blank() {
+      pendingSpace = true;
+      if (!lineHasText) blankLine = true;
+    },
     lineBreak,
     blockBoundary() {
-      if (lineHasText) lineBreak();
+      if (lineHasText || blankLine) lineBreak();
     },
     done: () => out.join(''),
   };
@@ -214,7 +225,8 @@ export function htmlToText(html: string): string {
 
     if (c === '<') {
       if (html.startsWith('<!--', i)) {
-        const end = findFrom('-->', i + 4, () => html.indexOf('-->', i + 4));
+        // From i + 2, so «<!-->» and «<!--->» end where they stand.
+        const end = findFrom('-->', i + 2, () => html.indexOf('-->', i + 2));
         i = end === -1 ? i + 4 : end + 3;
         continue;
       }
@@ -260,6 +272,11 @@ export function htmlToText(html: string): string {
     if (SPACE.test(html)) {
       w.space();
       i = SPACE.lastIndex;
+      continue;
+    }
+    if (c === NBSP) {
+      w.blank();
+      i += 1;
       continue;
     }
     PLAIN.lastIndex = i;
