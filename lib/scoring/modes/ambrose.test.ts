@@ -120,6 +120,20 @@ describe('ambrose.compute — gjenbruker scramble-motoren', () => {
     expect(result.teams[0].teamHandicap).toBe(0);
   });
 
+  it('defensiv fallback: feil kind → pct 0 (brutto-scramble)', () => {
+    // Texas-config mens mode er ambrose: 100 i samlet banehandicap gir da 0, ikke 1 eller 25.
+    const ctx = makeCtx({
+      players: [
+        { userId: 'a', teamNumber: 1, flightNumber: 1, courseHandicap: 50 },
+        { userId: 'b', teamNumber: 1, flightNumber: 1, courseHandicap: 50 },
+      ],
+      holes: par4Holes(1),
+      scores: [],
+      modeConfig: { kind: 'texas_scramble', team_size: 2, teams_count: 1, team_handicap_pct: 25 },
+    });
+    expect(compute(ctx).teams[0].teamHandicap).toBe(0);
+  });
+
   it('leser scores fra kaptein-raden (delt lag-scorekort, som Texas)', () => {
     const ctx = makeCtx({
       players: [
