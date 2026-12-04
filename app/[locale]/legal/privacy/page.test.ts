@@ -76,3 +76,21 @@ describe('legal.privacy who-sees-it paragraphs', () => {
     }
   });
 });
+
+// #3074: e-mail to «Kontakt oss» is stored privately, read by admins and an
+// AI tool for draft replies, received through Resend, and deleted after 6
+// months. The five places the policy says so, in both languages.
+describe('legal.privacy Kontakt oss', () => {
+  it('says what is stored and for how long, who sees it, who receives it and the legal basis', () => {
+    for (const [lang, m] of [['no', no], ['en', en]] as const) {
+      const p = m.legal.privacy as Record<string, string>;
+      expect(p.s1Item17, lang).toMatch(/6/);
+      expect(p.s3Para9, lang).toMatch(lang === 'no' ? /administrator/ : /administrators/);
+      expect(p.processorResend, lang).toMatch(lang === 'no' ? /tar imot/ : /receives/);
+      expect(p.legalBasisContact, lang).toMatch(/6\(1\)\(f\)|bokstav f/);
+      expect(p.legalBasisContact, lang).toMatch(/6\(1\)\(c\)|bokstav c/);
+      expect(p.processorAnthropic, lang).toMatch(lang === 'no' ? /Kontakt oss/ : /Contact us/);
+    }
+    expect(source).toContain("'legalBasisContact'");
+  });
+});

@@ -13,6 +13,7 @@
     "replyHelp": "Svaret går til avsenderen fra «Kontakt oss»-adressen.",
     "sendReply": "Send svar",
     "sending": "Sender …",
+    "deleteLink": "Slett",
     "markHandled": "Merk som behandlet",
     "saving": "Lagrer …",
     "repliedAt": "Besvart {when}",
@@ -20,7 +21,17 @@
     "notices": {
       "replied": "Svaret er sendt.",
       "handled": "Henvendelsen er merket som behandlet.",
-      "replied_unsaved": "Svaret er sendt, men ble ikke lagret. Ikke send det på nytt."
+      "replied_unsaved": "Svaret er sendt, men ble ikke lagret. Ikke send det på nytt.",
+      "deleted": "Henvendelsen er slettet."
+    },
+    "delete": {
+      "kicker": "Slett henvendelse",
+      "heading": "Slette «{subject}»?",
+      "body": "E-posten fra {from} slettes fra Tørny. Svaret du har sendt, slettes også.",
+      "cannotUndo": "Du kan ikke angre dette.",
+      "submit": "Slett henvendelsen",
+      "deleting": "Sletter …",
+      "cancel": "Avbryt"
     },
     "errors": {
       "invalid": "Noe mangler. Prøv igjen.",
@@ -7237,6 +7248,7 @@
       "s1Item14": "Forespørsler om å bli med i en klubb eller et spill, med beskjeden du eventuelt skriver",
       "s1Item15": "Valgene dine om varsler og om å dele sjeldne slag",
       "s1Item16": "Startkontingenten for en runde: beløpet, Vipps-nummeret eller betalingslenken arrangøren legger inn, og om arrangøren har krysset av for at du har betalt",
+      "s1Item17": "E-post du sender til «Kontakt oss»: avsenderen, navnet, emnet og teksten. Vedlegg lagres ikke. E-posten slettes 6 måneder etter at den kom inn.",
       "s2Heading": "Hvor lagres dataene?",
       "s2Body": "Dataene lagres hos <supabase>Supabase</supabase> i EU. Serverne står i Stockholm og er underlagt EUs personvernregler (GDPR).",
       "pushHeading": "Varsler",
@@ -7247,9 +7259,9 @@
       "processorsIntro": "Disse tjenestene behandler opplysninger for Tørny:",
       "processorSupabase": "<term>Supabase</term> lagrer dataene og tar seg av innloggingen. Serverne står i Stockholm.",
       "processorVercel": "<term>Vercel</term> driver nettsiden, og serverfunksjonene kjører i Stockholm. Vercel står også for besøksstatistikken.",
-      "processorResend": "<term>Resend</term> sender e-post fra Tørny, for eksempel innloggingskoder og varsler.",
+      "processorResend": "<term>Resend</term> sender og tar imot e-post for Tørny. Resend sender for eksempel innloggingskoder og varsler, og tar imot e-posten du sender til «Kontakt oss».",
       "processorGithub": "<term>GitHub</term> viser ideene du sender inn, åpent, uten navnet ditt. Alle kan lese dem.",
-      "processorAnthropic": "<term>Anthropic</term> skriver rundereferatene og årsoppsummeringen Kavalkaden med språkmodellen Claude når funksjonen er slått på. Bare spillere som har sagt ja, står med navn i tekstene. For dem får Anthropic navn og kallenavn, resultater, spill- og banenavn og datoer. For andre får Anthropic bare tall uten navn, sammen med spill- og banenavn og datoen for runden. Spillnavnet sendes ikke når det nevner en av spillerne i runden som ikke har sagt ja. Tørny spør deg om det, og du kan ombestemme deg når som helst under «Personvern og konto» i appen eller «AI-tekster om meg» i profilen på nettsiden.",
+      "processorAnthropic": "<term>Anthropic</term> skriver rundereferatene og årsoppsummeringen Kavalkaden med språkmodellen Claude når funksjonen er slått på. Bare spillere som har sagt ja, står med navn i tekstene. For dem får Anthropic navn og kallenavn, resultater, spill- og banenavn og datoer. For andre får Anthropic bare tall uten navn, sammen med spill- og banenavn og datoen for runden. Spillnavnet sendes ikke når det nevner en av spillerne i runden som ikke har sagt ja. Tørny spør deg om det, og du kan ombestemme deg når som helst under «Personvern og konto» i appen eller «AI-tekster om meg» i profilen på nettsiden. Anthropic leser også e-post du sender til «Kontakt oss». Språkmodellen Claude lager et utkast til svar, og administrator leser det før noe sendes. Navnet, emnet og teksten går til Anthropic, men ikke e-postadressen din.",
       "pushRecipients": "Varslene går også gjennom varseltjenesten til Apple når de sendes til Tørny-appen på iPhone, gjennom varseltjenesten til Google når de sendes til Tørny-appen på Android, og gjennom push-tjenesten til nettleseren du bruker, for eksempel Google for Chrome, Mozilla for Firefox og Apple for Safari. De er mottakere av opplysningene, ikke tjenester som behandler dem for Tørny. Apple og Google ser teksten i varsler til appen. I nettleseren er innholdet kryptert, så tjenesten ser bare at et varsel blir sendt.",
       "processorsOutsideEea": "Vercel, Resend, GitHub, Anthropic, Apple og Google er amerikanske selskaper, det samme er selskapene bak push-tjenestene til de vanligste nettleserne, og Supabase har avtaleparten sin i Singapore. Opplysninger som sendes til dem, kan derfor bli behandlet utenfor EU/EØS.",
       "analyticsHeading": "Statistikk",
@@ -7263,6 +7275,7 @@
       "s3Para6": "Beskjeden du skriver når du ber om å bli med i en klubb, ser eierne og administratorene i klubben. Beskjeden i en påmelding til et spill ser arrangøren.",
       "s3Para7": "Hole-in-one, albatross og eagle står på Topplista i appen, og hole-in-one og albatross står på Æreslista. Alle i Tørny ser det. Skrur du av «Del sjeldne slag med alle» i appen, under «Du bestemmer», står du ikke på listene. Vennene dine får likevel beskjed, og i en ligarunde de andre i ligaen.",
       "s3Para8": "Beløpet, Vipps-nummeret eller betalingslenken og premiebordet ser spillerne i runden, sammen med hvor mye som er betalt inn til nå. Er runden åpen for påmelding, ser alle som har påmeldingslenken det samme, uten å logge inn. Et Vipps-nummer kan være et telefonnummer. Alle spillerne i runden har tilgang til hvem som har betalt. Tørny viser det bare til arrangøren, administrator og deg selv.",
+      "s3Para9": "E-post du sender til «Kontakt oss», ser bare administrator.",
       "legalBasisHeading": "Rettslig grunnlag",
       "legalBasisIntro": "Personvernforordningen (GDPR) krever et rettslig grunnlag for det vi gjør med opplysningene dine. Slik er det for hvert formål:",
       "legalBasisAccount": "<term>Konto, spill, slag, resultater og punkter du lagrer ved greenen.</term> Vi trenger opplysningene for å gi deg tjenesten du har bedt om. Grunnlaget er avtalen med deg (personvernforordningen artikkel 6 nr. 1 bokstav b).",
@@ -7273,6 +7286,7 @@
       "legalBasisInvitations": "<term>Invitasjoner.</term> Når noen inviterer deg til et spill eller en klubb, lagrer vi e-postadressen invitasjonen går til. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å samle spillerne. Invitasjonen ligger til spillet eller klubben slettes, til den blir trukket tilbake, til du sletter kontoen din, eller til du ber oss slette den.",
       "legalBasisGuests": "<term>Gjestespillere.</term> En arrangør kan legge inn en spiller uten konto, med navn, handicap og hvilken tee spilleren slår ut fra. Kjønn og spillerklasse leses av teen. Sender arrangøren resultatet til gjesten, lagrer vi e-postadressen det går til, på gjesteprofilen. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å kunne spille med folk som ikke har konto. Opplysningene, også e-postadressen, står til administratoren sletter gjestespilleren, til gjesten logger inn og profilen blir en vanlig konto, eller til gjesten eller arrangøren ber oss slette dem.",
       "legalBasisIdeas": "<term>Ideer du sender inn.</term> Teksten legges ut åpent på GitHub, uten navnet ditt, så arbeidet med forslagene er synlig for alle. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å holde oversikt over forslagene åpent. Du kan protestere mot det ved å skrive til oss.",
+      "legalBasisContact": "<term>E-post til «Kontakt oss».</term> Vi lagrer e-posten for å kunne svare deg. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å svare på det du skriver. Ber du om innsyn eller sletting, er grunnlaget den rettslige plikten vi har til å svare (artikkel 6 nr. 1 bokstav c). «Dine data» tar ikke med e-post du har sendt. Vil du se den, eller ha den slettet før det har gått 6 måneder, skriver du til oss, så svarer administrator.",
       "legalBasisAnalytics": "<term>Statistikk.</term> Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å forstå hvordan sidene brukes. Besøksmålingen bruker ingen informasjonskapsler, og vi ser ikke hvem du er. Tellingen av delte Kavalkade-kort har samme grunnlag: berettiget interesse i å vite om Kavalkaden blir brukt. Sletter du kontoen, slettes tellingen av dine delinger.",
       "legalBasisAfterDeletion": "<term>Det som blir igjen når du sletter kontoen.</term> Da er avtalen med deg slutt. Det som står igjen, er alt under «Dette blir igjen» på <link>slettesiden</link>, og adressen din hvis den står på blokklista til Resend. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f): de andre spillernes og arrangørenes interesse i en riktig historikk, og Tørnys interesse i en riktig logg og i å ikke sende e-post til adresser som er avvist. Du kan protestere mot det ved å skrive til oss.",
       "s4Heading": "Hvor lenge lagres dataene?",

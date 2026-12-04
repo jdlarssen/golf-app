@@ -7,6 +7,7 @@ import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Card } from '@/components/ui/Card';
 import { SubmitButton } from '@/components/ui/SubmitButton';
+import { Link } from '@/i18n/navigation';
 import { Banner } from '@/components/ui/Banner';
 import { first } from '@/lib/url/searchParams';
 import { formatHHMMOslo, formatShortOsloDayMonthLocale } from '@/lib/i18n/format';
@@ -36,7 +37,7 @@ type ContactRow = {
 
 // The codes the actions send back in the URL. The reply form shows its own.
 const ERROR_CODES = new Set(['invalid', 'not_found', 'db']);
-const NOTICE_CODES = new Set(['replied', 'handled', 'replied_unsaved']);
+const NOTICE_CODES = new Set(['replied', 'handled', 'replied_unsaved', 'deleted']);
 const SELECT =
   'id, from_address, from_name, subject, body_text, attachment_count, received_at, handled_at, replied_at, reply_text';
 
@@ -137,17 +138,26 @@ export default async function AdminContactPage({ searchParams }: { searchParams:
                   </p>
 
                   <ReplyForm id={row.id} labels={replyLabels} />
-                  <form action={markContactHandled}>
-                    <input type="hidden" name="id" value={row.id} />
-                    <SubmitButton
-                      variant="secondary"
-                      className="text-sm"
-                      pendingLabel={t('saving')}
-                      data-testid="contact-mark-handled"
+                  <div className="flex flex-wrap items-center gap-2">
+                    <form action={markContactHandled}>
+                      <input type="hidden" name="id" value={row.id} />
+                      <SubmitButton
+                        variant="secondary"
+                        className="text-sm"
+                        pendingLabel={t('saving')}
+                        data-testid="contact-mark-handled"
+                      >
+                        {t('markHandled')}
+                      </SubmitButton>
+                    </form>
+                    <Link
+                      href={`/admin/henvendelser/${row.id}/slett`}
+                      className="inline-flex min-h-11 items-center px-3 font-sans text-sm font-semibold text-danger underline"
+                      data-testid="contact-delete-link"
                     >
-                      {t('markHandled')}
-                    </SubmitButton>
-                  </form>
+                      {t('deleteLink')}
+                    </Link>
+                  </div>
                 </div>
               </Card>
             </li>
@@ -162,14 +172,23 @@ export default async function AdminContactPage({ searchParams }: { searchParams:
         <Card>
           <ul className="divide-y divide-border" data-testid="contact-handled">
             {handled.map((row) => (
-              <li key={row.id} className="py-2.5 first:pt-0 last:pb-0">
-                <p className="font-sans text-sm font-semibold text-text">{row.subject ?? t('noSubject')}</p>
-                <p className="font-sans text-xs text-muted">
-                  {row.from_name ?? row.from_address} ·{' '}
-                  {row.replied_at
-                    ? t('repliedAt', { when: when(row.replied_at) })
-                    : t('handledAt', { when: when(row.handled_at!) })}
-                </p>
+              <li key={row.id} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <p className="font-sans text-sm font-semibold text-text">{row.subject ?? t('noSubject')}</p>
+                  <p className="font-sans text-xs text-muted">
+                    {row.from_name ?? row.from_address} ·{' '}
+                    {row.replied_at
+                      ? t('repliedAt', { when: when(row.replied_at) })
+                      : t('handledAt', { when: when(row.handled_at!) })}
+                  </p>
+                </div>
+                <Link
+                  href={`/admin/henvendelser/${row.id}/slett`}
+                  className="inline-flex min-h-11 shrink-0 items-center font-sans text-sm font-semibold text-danger underline"
+                  data-testid="contact-delete-link"
+                >
+                  {t('deleteLink')}
+                </Link>
               </li>
             ))}
           </ul>

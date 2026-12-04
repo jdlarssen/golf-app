@@ -33,7 +33,8 @@ export type AdminAuditEventType =
   // /admin/henvendelser. The target is the contact_messages id; the payload
   // never carries the sender, the subject or the text.
   | 'contact.replied'
-  | 'contact.handled';
+  | 'contact.handled'
+  | 'contact.deleted';
 
 /**
  * Record an admin action to the audit log. Best-effort: insert failures are
