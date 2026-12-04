@@ -44,9 +44,6 @@ export interface Settlement {
   payments: SettlementPayment[];
 }
 
-/** F37: to avrundingsrester nærmere enn dette er like (flyttallsstøy). */
-const REMAINDER_TIE = 1e-9;
-
 interface SettlementInput {
   units: { userId: string; units: number }[];
   krPerUnit: number;
@@ -63,28 +60,29 @@ export function computeSettlement(input: SettlementInput): Settlement | null {
 
   const n = units.length;
   const totalUnits = units.reduce((acc, u) => acc + u.units, 0);
-  const mean = totalUnits / n;
 
-  // Rå netto (eksakt) + avrunding til hele kr.
-  const raw = units.map((u) => (u.units - mean) * krPerUnit);
-  const rounded = raw.map((r) => Math.round(r));
+  // F37 (#3064): regn i hele tall. Andelen er share / n, der share er et helt tall
+  // (enhetene er hele tall, og kr_per_unit rundes ned til hele kroner når spillet
+  // lagres). I flyttall ble like rester ulike i 15. siffer, og en andel som skal
+  // ende på nøyaktig ,5 ble ,4999…, så den ble rundet feil vei.
+  const share = units.map((u) => (n * u.units - totalUnits) * krPerUnit);
+  // Math.round(share / n), uten divisjonen som gir flyttallsstøy.
+  const rounded = share.map((x) => Math.floor((2 * x + n) / (2 * n)));
 
   // Fordel avrundings-residual så summen blir nøyaktig 0 (largest-remainder).
   let residual = -rounded.reduce((acc, r) => acc + r, 0);
   if (residual !== 0) {
-    const remainder = raw.map((r, i) => r - rounded[i]);
+    // Avrundingsresten ganget med n: et helt tall, så like rester er like.
+    const remainder = share.map((x, i) => x - n * rounded[i]);
     const order = units
       .map((_, i) => i)
       .sort((a, b) => {
         // residual > 0: legg +1 der vi rundet mest NED (størst remainder), ellers største raw.
         // residual < 0: trekk −1 der vi rundet mest OPP (minst remainder), ellers minste raw.
-        // F37 (#3064): restene er like i hele tall, men i flyttall skiller de seg i
-        // 15. siffer. Ulike rester skiller seg med minst 1/32 krone, så en rest
-        // innenfor REMAINDER_TIE regnes som lik, og regelen for lik rest slår inn.
         const cmp =
           residual > 0 ? remainder[b] - remainder[a] : remainder[a] - remainder[b];
-        if (Math.abs(cmp) > REMAINDER_TIE) return cmp;
-        return residual > 0 ? raw[b] - raw[a] : raw[a] - raw[b];
+        if (cmp !== 0) return cmp;
+        return residual > 0 ? share[b] - share[a] : share[a] - share[b];
       });
     const step = residual > 0 ? 1 : -1;
     for (let k = 0; k < Math.abs(residual); k++) {
