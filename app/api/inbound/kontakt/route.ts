@@ -16,25 +16,34 @@ import { receiveContactMessage } from '@/lib/contact/receiveContactMessage';
 // verify-webhooks-requests), checked with RESEND_INBOUND_WEBHOOK_SECRET.
 // proxy.ts does not run for api/, so this check is the only gate.
 //
-//   no secret or no API key → 503, nothing stored
+//   no secret, a malformed secret or no API key → 503, nothing stored
 //   bad or missing signature → 401, nothing stored
 //   another event type       → 200, nothing done
 //   stored, duplicate, over the daily cap → 200
 //   fetch or store failed    → 500, so Resend sends the webhook again
 //
 // The key that fetches the e-mail: RESEND_INBOUND_API_KEY when set, else
-// RESEND_API_KEY. Resend documents «sending_access» as «Can only send emails»,
-// so fetching a received e-mail needs a full-access key (see the PR text).
+// RESEND_API_KEY. Resend documents «sending_access» as «Can only send emails»
+// and does not say which right GET /emails/receiving/{id} needs, so it most
+// likely takes a full-access key. Fase 4 tries the narrowest that works.
 
 export const maxDuration = 30;
 
 const LOG_PREFIX = '[inbound/kontakt]';
+
+// A Svix signing secret: «whsec_» and base64. Anything else makes every
+// verify throw, which would read as «bad signature» in the log.
+const SECRET_SHAPE = /^(whsec_)?[A-Za-z0-9+/]+={0,2}$/;
 
 export async function POST(request: NextRequest) {
   const secret = process.env.RESEND_INBOUND_WEBHOOK_SECRET;
   const apiKey = process.env.RESEND_INBOUND_API_KEY || process.env.RESEND_API_KEY;
   if (!secret || !apiKey) {
     console.error(LOG_PREFIX, 'not configured', { secret: !!secret, apiKey: !!apiKey });
+    return NextResponse.json({ error: 'not_configured' }, { status: 503 });
+  }
+  if (!SECRET_SHAPE.test(secret)) {
+    console.error(LOG_PREFIX, 'malformed webhook secret');
     return NextResponse.json({ error: 'not_configured' }, { status: 503 });
   }
 
