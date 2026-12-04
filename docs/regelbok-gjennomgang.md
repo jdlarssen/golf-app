@@ -228,9 +228,25 @@ Hyppighetstallene kommer fra samme metode som for F3: et eksakt heltallssvar, `f
 | F35 | `team.rulebook.test.ts`, `it` med Ambrose for tre spillere på −5 (rettet i #3061). Søket mot det eksakte svaret står i `teamHandicap.test.ts`: heltallssum −40 til 216 og urundet sum −40 til 60, mot hel prosent, prosent med to desimaler og Ambrose-formelen for tre, for seks lagstørrelser. |
 | F36 | `handicap.rulebook.test.ts`, `it` med 5,65 og −16,95 (rettet i #3061). Søket gjennom den ekte funksjonen står i `scoreDifferential.test.ts`: AGS 50–130, course rating 60,0–80,0 og slope 55–155. |
 
+## Etterfunn 04.12.2026
+
+Mutasjonstestingen av pottspillene i #3064 (bolk 4) fant at pengeoppgjøret bryter sin egen regel. Oppgjøret har ingen regel i regelboka; regelen er den i kommentaren i `lib/scoring/settlement.ts` (#937). Testen står i `lib/scoring/rulebook/games.rulebook.test.ts`, med en eksakt fasit i hele tall (`exactSettlement`), regnet etter samme metode som for F3: `floor((2 · teller + nevner) / (2 · nevner))`.
+
+### Avvik
+
+| Nr | Format | Motoren gjør | Regelen sier | Regneeksempel | Hvor ofte og hvor mye | Forslag | Avgjørelse |
+|---|---|---|---|---|---|---|---|
+| F37 | Pengeoppgjøret i Skins, Wolf, Bingo Bango Bongo, Nines, Acey Deucey og Nassau (`kr_per_unit` over 0). | `computeSettlement` (`lib/scoring/settlement.ts`) runder hver andel til hele kroner og gir eller tar kronene som mangler etter avrundingsresten. Restene er like i hele tall, men i flyttall skilte de seg i 15. siffer (0,3333333333333286 mot 0,33333333333333215), så regelen for lik rest slo aldri inn og kronen havnet tilfeldig. Rettet i #3064: to rester nærmere enn 1e-9 regnes som like (ulike rester skiller seg med minst 1/32 krone). Nettet og appen regner oppgjøret med den funksjonen ved hver visning. | `settlement.ts`, linje 69–82: mangler en krone, får spilleren med størst rest den, og ved lik rest den med størst andel; er det en krone for mye, tas den fra minst rest, og ved lik rest fra minst andel. | 3 spillere, 10 kr per enhet, 4 / 1 / 0 enheter: andelene er 23,33 / −6,67 / −16,67. Regelen gir +24 / −7 / −17; appen ga +23 / −6 / −17. 0 / 0 / 7: regelen gir −24 / −23 / +47; appen ga −23 / −23 / +46. Eiereksempelet (200 kr, 2 / 1 / 4 gir −67 / −267 / +334) er likt før og etter. | 6 060 av 43 747 oppgjør med 2–8 spillere og 0–9 enheter på 10 kr, og 8 542 av 43 747 på 200 kr. Feilen er 1 kr, og bare når potten ikke går opp i hele kroner. Summen var hele tiden 0. | rett | Orkestratoren 04.12.2026: ekte feil etter kontrakten, fordi koden bryter regelen i sin egen kommentar. Oppgjøret lagres ikke, så rettingen endrer tallene i avsluttede spill neste gang tavla vises. Stoppregel D7a: eieren svarer etter tellingen i prod før rettingen merges. |
+
+### Testene og funnene, etterfunn 04.12
+
+| Funn | Test |
+|---|---|
+| F37 | `games.rulebook.test.ts`, `it` med 4 / 1 / 0 og 0 / 0 / 7 på 10 kr, og søket over 2–8 spillere med 0–9 enheter på 10 og 200 kr mot `exactSettlement` (rettet i #3064). |
+
 ## Oppsummering: alle funn
 
-Gjennomgangen gikk i fire runder fra 20. til 24.11.2026. Etterfunnene F35 og F36 kom 03.12.2026. Tabellen viser hvert funn, forslaget, eierens svar og saken rettingen ligger i. Funn uten avvik står samlet per runde.
+Gjennomgangen gikk i fire runder fra 20. til 24.11.2026. Etterfunnene F35 og F36 kom 03.12.2026, og F37 kom 04.12.2026. Tabellen viser hvert funn, forslaget, eierens svar og saken rettingen ligger i. Funn uten avvik står samlet per runde.
 
 | Nr | Runde | Funn | Forslag | Eierens svar | Sak |
 |---|---|---|---|---|---|
@@ -255,5 +271,6 @@ Gjennomgangen gikk i fire runder fra 20. til 24.11.2026. Etterfunnene F35 og F36
 | F34 | 4 | Hull-for-hull-spillene gir egne slag (utenfor regelboka) | la stå | «La stå» | ingen (#2997 utvides ikke) |
 | F35 | etterfunn | Lag-handicapet i scramble rundet en halv ned i flyttall (Ambrose for tre, plusslag) | rett | ikke lagt fram (orkestratoren bestemte: feilretting) | Rettet i #3061 |
 | F36 | etterfunn | Differensialen rundet en halv ned i flyttall (5,65 ga 5,6) | rett | ikke lagt fram (orkestratoren bestemte: feilretting) | Rettet i #3061 for nye runder |
+| F37 | etterfunn | Oppgjørskronen havnet tilfeldig, fordi like avrundingsrester var ulike i flyttall (4 / 1 / 0 på 10 kr ga +23 / −6 / −17) | rett | venter: eieren svarer etter tellingen i prod (D7a) | Rettet i #3064, merges etter eierens svar |
 
 Svarene for runde 1 kom 20.11, svarene for runde 2 og 3 kom 23.11, og svaret for runde 4 kom 24.11. Kjent avvik står som `it.fails` i `lib/scoring/rulebook/` til rettingen i saken gjør testen om til `it`.

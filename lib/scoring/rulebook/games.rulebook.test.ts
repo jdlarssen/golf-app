@@ -191,8 +191,9 @@ describe('Pottspillene: netto følger hullindeksen, brutto gir 0 slag', () => {
 // the sum rounded down, take the extra ones from the smallest remainder when it
 // rounded up, and break an equal remainder on the raw share (largest first when
 // adding, smallest first when taking). `exactSettlement` is that rule in whole
-// numbers. The engine compares the remainders in floating point, where equal
-// remainders differ in the 15th digit, so the tie rule never applies.
+// numbers. The engine compared the remainders in floating point, where equal
+// remainders differ in the 15th digit, so the tie rule never applied (fixed
+// in #3064 with a tolerance).
 function exactSettlement(units: number[], kr: number): number[] {
   const n = units.length;
   const total = units.reduce((a, b) => a + b, 0);
@@ -233,19 +234,19 @@ describe('Pengeoppgjøret: hele kroner etter største rest (#937)', () => {
   });
 });
 
-describe('Kjent avvik', () => {
-  it.fails('F37: summen rundes ned, så den høyeste andelen får kronen: 4 / 1 / 0 på 10 kr gir +24 / −7 / −17', () => {
+describe('Rettet i #3064: oppgjørskronen (F37)', () => {
+  it('F37: summen rundes ned, så den høyeste andelen får kronen: 4 / 1 / 0 på 10 kr gir +24 / −7 / −17', () => {
     // 23,33 / −6,67 / −16,67 rundes til 23 / −7 / −17 (sum −1); restene er like (1/3).
     expect(engineSettlement([4, 1, 0], 10)).toEqual([24, -7, -17]);
   });
 
-  it.fails('F37: summen rundes opp, så den laveste andelen gir kronen: 0 / 0 / 7 på 10 kr gir −24 / −23 / +47', () => {
+  it('F37: summen rundes opp, så den laveste andelen gir kronen: 0 / 0 / 7 på 10 kr gir −24 / −23 / +47', () => {
     // −23,33 / −23,33 / 46,67 rundes til −23 / −23 / 47 (sum +1); restene er like (−1/3).
     expect(engineSettlement([0, 0, 7], 10)).toEqual([-24, -23, 47]);
   });
 
-  it.fails('F37: 2–8 spillere med 0–9 enheter på 10 og 200 kr gir regelens tall i hvert oppgjør', () => {
-    // Today 6 060 of 43 747 at 10 kr and 8 542 of 43 747 at 200 kr break it.
+  it('F37: 2–8 spillere med 0–9 enheter på 10 og 200 kr gir regelens tall i hvert oppgjør', () => {
+    // Before the fix 6 060 of 43 747 at 10 kr and 8 542 of 43 747 at 200 kr broke it.
     let broken = 0;
     for (const kr of [10, 200]) {
       for (let players = 2; players <= 8; players++) {
