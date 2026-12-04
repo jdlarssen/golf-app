@@ -54,6 +54,10 @@ jest.mock('expo-constants', () => ({
 }));
 // Ruta og stegene etter innloggingen byttes ut; regelen for kode-steget
 // (`landsOnCodeStep`) er den ekte.
+jest.mock('../lib/webLink', () => ({
+  ...jest.requireActual('../lib/webLink'),
+  openWeb: jest.fn(),
+}));
 jest.mock('../data/loginCode', () => ({
   ...jest.requireActual('../data/loginCode'),
   requestLoginCode: jest.fn(),
@@ -271,5 +275,37 @@ describe('Login: en lenke venter (#2627, #2748)', () => {
       takePendingAppLink();
     });
     expect(screen.queryByTestId('login-app-link')).toBeNull();
+  });
+});
+
+// #3042 K7-10: personvernerklæringen nås før innlogging (Apple 5.1.1).
+describe('Login: lenke til personvernerklæringen (#3042 K7-10)', () => {
+  const openWebMock = require('../lib/webLink').openWeb as jest.Mock;
+  const { describeWebLinkFailure } = jest.requireActual('../lib/webLink') as typeof import('../lib/webLink');
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    openWebMock.mockResolvedValue({ ok: true });
+  });
+
+  it('står nederst og åpner /legal/privacy uten innlogging', async () => {
+    await render(<Login />);
+    const link = screen.getByTestId('login-privacy');
+    expect(link).toHaveTextContent('Personvernerklæringen');
+
+    await act(async () => {
+      fireEvent.press(link);
+    });
+    expect(openWebMock).toHaveBeenCalledWith('/legal/privacy');
+    expect(screen.queryByTestId('login-privacy-error')).toBeNull();
+  });
+
+  it('sier fra når lenka ikke kan åpnes', async () => {
+    openWebMock.mockResolvedValueOnce({ ok: false, reason: 'no-web-base-url' });
+    await render(<Login />);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('login-privacy'));
+    });
+    expect(screen.getByTestId('login-privacy-error')).toHaveTextContent(describeWebLinkFailure('no-web-base-url'));
   });
 });
