@@ -357,8 +357,9 @@ function StripRow({
           accessibilityLabel={`Vis hull ${chipText(other, 1)}`}
         >
           {/* #3042 K7-1 (eierens svar: «Ja, én linje»): «10–18» på én linje der
-              den får plass uten at noe annet krymper. Ellers to linjer, «10–»
-              over «18», som designet (#2385). */}
+              den får plass når mellomrommene mellom hullene gir etter ned til
+              `MIN_GAP` (393 pt). Ellers to linjer, «10–» over «18», som designet
+              (#2385). Regelen er `chipFit`. */}
           <Text
             maxFontSizeMultiplier={HOLE_BOX_TEXT_CAP}
             style={[styles.chipText, { color: colors.muted }]}
