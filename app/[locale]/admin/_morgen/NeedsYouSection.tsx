@@ -13,14 +13,15 @@ import { NeedsYouList, type NeedsYouListRow } from './NeedsYouList';
 /**
  * «Trenger deg · n» (#2345): one row per active game with a card not handed
  * in or waiting for approval, plus the players' unseen ideas. #3019: open
- * reports come first, with a red dot, until an admin marks them handled. Each row opens
+ * reports come first, with a red dot, until an admin marks them handled.
+ * #3074: unanswered e-mail to «Kontakt oss» comes right after. Each row opens
  * the place to act; past five, the rest fold behind «Vis n til». Renders
  * nothing when nothing waits.
  */
 export async function NeedsYouSection() {
   const { supabase } = await getAdminContext();
   const t = await getTranslations('admin.dashboard.morning');
-  const [delivery, ideasRes, reportsRes] = await Promise.all([
+  const [delivery, ideasRes, reportsRes, contactRes] = await Promise.all([
     getActiveRoundsDelivery(),
     // #984: unseen idea submissions, the count the ideas door showed.
     supabase
@@ -34,11 +35,18 @@ export async function NeedsYouSection() {
       .is('handled_at', null)
       .order('created_at', { ascending: true })
       .limit(1),
+    // #3074: e-mail to «Kontakt oss» not yet answered or handled (RLS
+    // «contact_messages admin select», 0262).
+    supabase
+      .from('contact_messages')
+      .select('id', { count: 'exact', head: true })
+      .is('handled_at', null),
   ]);
 
-  if (!delivery || ideasRes.error || reportsRes.error) {
+  if (!delivery || ideasRes.error || reportsRes.error || contactRes.error) {
     if (ideasRes.error) console.error('[admin/morning] idea_submissions', ideasRes.error);
     if (reportsRes.error) console.error('[admin/morning] content_reports', reportsRes.error);
+    if (contactRes.error) console.error('[admin/morning] contact_messages', contactRes.error);
     return (
       <div className="-mx-1 mt-4">
         <SectionError testId="morning-needs-you-error" />
@@ -49,7 +57,8 @@ export async function NeedsYouSection() {
   const games = needsYouRows(delivery.games, delivery.players);
   const ideas = ideasRes.count ?? 0;
   const reports = reportsRes.count ?? 0;
-  if (games.length === 0 && ideas === 0 && reports === 0) return null;
+  const contact = contactRes.count ?? 0;
+  if (games.length === 0 && ideas === 0 && reports === 0 && contact === 0) return null;
 
   const line = (row: NeedsYouRow) =>
     row.notDelivered > 0
@@ -71,6 +80,15 @@ export async function NeedsYouSection() {
       warning: false,
       urgent: true,
       testId: 'morning-needs-you-reports',
+    });
+  }
+  if (contact > 0) {
+    rows.push({
+      key: 'contact',
+      href: '/admin/henvendelser',
+      name: t('needsYouContact', { n: contact }),
+      warning: false,
+      testId: 'morning-needs-you-contact',
     });
   }
   rows.push(...games.map((row) => ({

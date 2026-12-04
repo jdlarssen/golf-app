@@ -28,7 +28,12 @@ export type AdminAuditEventType =
   // payload carries reportId and, for a rename, the old and new name.
   | 'report.game_renamed'
   | 'report.prizes_cleared'
-  | 'report.handled';
+  | 'report.handled'
+  // #3074: an admin answers or handles an e-mail to «Kontakt oss» from
+  // /admin/henvendelser. The target is the contact_messages id; the payload
+  // never carries the sender, the subject or the text.
+  | 'contact.replied'
+  | 'contact.handled';
 
 /**
  * Record an admin action to the audit log. Best-effort: insert failures are
