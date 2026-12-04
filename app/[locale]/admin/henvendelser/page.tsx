@@ -139,7 +139,12 @@ export default async function AdminContactPage({ searchParams }: { searchParams:
                   <ReplyForm id={row.id} labels={replyLabels} />
                   <form action={markContactHandled}>
                     <input type="hidden" name="id" value={row.id} />
-                    <SubmitButton variant="secondary" className="text-sm" pendingLabel={t('saving')}>
+                    <SubmitButton
+                      variant="secondary"
+                      className="text-sm"
+                      pendingLabel={t('saving')}
+                      data-testid="contact-mark-handled"
+                    >
                       {t('markHandled')}
                     </SubmitButton>
                   </form>
