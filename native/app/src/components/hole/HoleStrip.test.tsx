@@ -69,8 +69,10 @@ describe('HoleStrip', () => {
     await layout('hole-strip', 440);
     expect(chipText()).toBe('10–18');
 
+    // 393: én linje når mellomrommene gir etter til 2,5 pt (K7-1, kontrakten #3042).
     await layout('hole-strip', 393);
-    expect(chipText()).toBe('10–\n18');
+    expect(chipText()).toBe('10–18');
+    expect(StyleSheet.flatten(screen.getByTestId('hole-strip-row-1').props.style).gap).toBe(2.5);
 
     await layout('hole-strip', 375);
     expect(chipText()).toBe('10–\n18');
