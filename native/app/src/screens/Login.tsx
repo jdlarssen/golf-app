@@ -85,6 +85,7 @@ import { usePendingAppLink } from '../data/pendingAppLink';
 import { supabase } from '../supabase';
 import { FONTS, fraunces, useTheme, withAlpha } from '../theme';
 import { StatusBarBand } from '../components/StatusBarBand';
+import { PRIVACY_PATH, describeWebLinkFailure, openWeb } from '../lib/webLink';
 
 /** 44 pt trykkflate rundt «Feil adresse?» (linja er 20 høy). */
 const CHANGE_EMAIL_HIT_SLOP = { top: 12, bottom: 12, left: 6, right: 12 };
@@ -109,6 +110,8 @@ export function Login() {
   const [passwordMode, setPasswordMode] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
+  // #3042 K7-10: hvorfor personvernlenka ikke åpnet, til neste trykk.
+  const [privacyNote, setPrivacyNote] = useState<string | null>(null);
   // Når koden sist ble bedt om, til nedtellingen. `null` før første sending.
   const [sentAt, setSentAt] = useState<number | null>(null);
   // Løses én gang per montering: env er bakt inn i bundelen og endrer seg ikke.
@@ -446,6 +449,28 @@ export function Login() {
             />
           </>
         )}
+        {/* #3042 K7-10: personvernerklæringen før innlogging (Apple 5.1.1). Siden er
+            offentlig, så lenka virker uten konto. `openWeb` kaster aldri. */}
+        <View style={styles.privacyBlock}>
+          <Tap
+            onPress={() => {
+              setPrivacyNote(null);
+              void openWeb(PRIVACY_PATH).then((result) => {
+                if (!result.ok) setPrivacyNote(describeWebLinkFailure(result.reason));
+              });
+            }}
+            accessibilityRole="link"
+            style={styles.privacyLink}
+            testID="login-privacy"
+          >
+            <Text style={[styles.privacyText, { color: colors.muted }]}>{LOGIN_TEXT.privacyLink}</Text>
+          </Tap>
+          {privacyNote ? (
+            <Text style={[styles.error, { color: colors.danger }]} testID="login-privacy-error">
+              {privacyNote}
+            </Text>
+          ) : null}
+        </View>
       </ScrollView>
       {/* #1954 D3: fast stripe over statuslinja, i båndets skogfarge, når innholdet ruller under den. */}
       <StatusBarBand color={colors.surfaceStrong} />
@@ -676,6 +701,10 @@ const styles = StyleSheet.create({
   cardButton: { marginTop: 16 },
   pillText: { fontSize: 15, fontFamily: FONTS.sansSemiBold },
   error: { fontSize: 14, fontFamily: FONTS.sans, marginTop: 12 },
+  // K7-10: nederst, sentrert, 44 pt trykkflate.
+  privacyBlock: { marginTop: 28, alignItems: 'center' },
+  privacyLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  privacyText: { fontSize: 13, fontFamily: FONTS.sans, textDecorationLine: 'underline' },
   devSection: { gap: 8, marginTop: 8, marginHorizontal: 16 },
   devRow: {
     flexDirection: 'row',

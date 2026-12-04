@@ -61,6 +61,10 @@ export const APP_NAME_FALLBACK = 'Tørny';
 export { OTP_LENGTH, OTP_RESEND_SECONDS as RESEND_SECONDS, resendWaitSeconds, formatResendCountdown as formatCountdown, maskSentToEmail } from '../../../../lib/auth/otpResend';
 
 export const LOGIN_TEXT = {
+  // #3042 K7-10: lenka nederst på innloggingen. Apple vil at personvern-
+  // erklæringen skal nås før innlogging (5.1.1). Ordet er det samme som raden
+  // i «Personvern og konto» (`PROFILE_TEXT.privacyRow`).
+  privacyLink: 'Personvernerklæringen',
   // --- Innloggingen etter designet (#2216, «Innlogging»-forslaget, #2349) ---
   // Ordlyden er designets, og nettsiden har den samme (`loginCopy.test.ts`
   // låser dem mot hverandre).
