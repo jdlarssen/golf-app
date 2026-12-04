@@ -27,7 +27,8 @@
     "delete": {
       "kicker": "Delete message",
       "heading": "Delete “{subject}”?",
-      "body": "The e-mail from {from} is deleted from Tørny. Any reply you sent is deleted too.",
+      "body": "The e-mail from {from} is deleted from Tørny.",
+      "replied": "The reply you sent is deleted too.",
       "cannotUndo": "You cannot undo this.",
       "submit": "Delete the message",
       "deleting": "Deleting …",

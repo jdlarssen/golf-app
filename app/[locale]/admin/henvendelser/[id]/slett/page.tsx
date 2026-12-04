@@ -22,7 +22,7 @@ export default async function DeleteContactMessagePage({ params }: { params: Par
   // Admins read every row (RLS «contact_messages admin select», 0262).
   const { data: row, error } = await supabase
     .from('contact_messages')
-    .select('id, from_address, from_name, subject')
+    .select('id, from_address, from_name, subject, replied_at')
     .eq('id', id)
     .maybeSingle();
   if (error) throw new Error(`admin/henvendelser/slett: ${error.message}`);
@@ -42,6 +42,7 @@ export default async function DeleteContactMessagePage({ params }: { params: Par
         </h1>
         <p className="font-sans text-[14px] leading-relaxed text-text" data-testid="contact-delete-from">
           {t('delete.body', { from: row.from_name ? `${row.from_name} (${row.from_address})` : row.from_address })}
+          {row.replied_at && ` ${t('delete.replied')}`}
         </p>
         <p className="mt-2 font-sans text-[13px] leading-relaxed text-muted">{t('delete.cannotUndo')}</p>
       </div>
