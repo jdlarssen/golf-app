@@ -30,7 +30,12 @@ beforeEach(() => {
 });
 
 describe('paymentCounts', () => {
-  const p = (paid: boolean, withdrawn = false, isGuest = false) => ({ paid, withdrawn, isGuest });
+  const p = (paid: boolean, withdrawn = false, isGuest = false, isOrganizer = false) => ({
+    paid,
+    withdrawn,
+    isGuest,
+    isOrganizer,
+  });
 
   it('ingen spillere gir nuller', () => {
     expect(paymentCounts([])).toEqual({ paidCount: 0, totalCount: 0, remindable: 0 });
@@ -42,11 +47,21 @@ describe('paymentCounts', () => {
     ).toEqual({ paidCount: 2, totalCount: 5, remindable: 2 });
   });
 
+  it('#3042 K7-6: arrangøren telles ikke i knappen, men står i «X / Y» som før', () => {
+    expect(paymentCounts([p(false, false, false, true), p(false), p(true)])).toEqual({
+      paidCount: 1,
+      totalCount: 3,
+      remindable: 1,
+    });
+  });
+
   it.each([
     [p(false), true],
     [p(true), false],
     [p(false, true), false],
     [p(false, false, true), false],
+    // #3042 K7-6: den som laget spillet, purrer ikke seg selv.
+    [p(false, false, false, true), false],
   ])('isRemindable(%j) er %s', (player, expected) => {
     expect(isRemindable(player)).toBe(expected);
   });
@@ -56,7 +71,7 @@ describe('paymentRoster', () => {
   it('navn med kallenavn som på nettet, og null når profilen ikke kan leses', async () => {
     respond = (op) =>
       op.table === 'games'
-        ? { data: { name: 'Lørdagsrunden', entry_fee_kr: 200 } }
+        ? { data: { name: 'Lørdagsrunden', entry_fee_kr: 200, created_by: 'c' } }
         : {
             data: [
               { user_id: 'a', paid_at: 'x', withdrawn_at: null, users: { name: 'Ada', nickname: 'Albatross', is_guest: false } },
@@ -67,7 +82,9 @@ describe('paymentRoster', () => {
     const roster = await paymentRoster(client, 'g');
     // A blank nickname is no nickname, as everywhere else (`playerNameWithNicknameAfter`).
     expect(roster?.players.map((r) => r.name)).toEqual(['Ada «Albatross»', null, 'Bo']);
-    expect(roster).toMatchObject({ entryFeeKr: 200, paidCount: 1, totalCount: 3, remindable: 2 });
+    // #3042 K7-6: «c» laget spillet og telles ikke blant dem som purres.
+    expect(roster).toMatchObject({ entryFeeKr: 200, paidCount: 1, totalCount: 3, remindable: 1 });
+    expect(roster?.players.map((r) => r.isOrganizer)).toEqual([false, false, true]);
   });
 
   it('et spill som ikke kan leses gir null; en lesefeil kaster', async () => {
@@ -106,12 +123,13 @@ describe('setPlayerPaid', () => {
 describe('remindUnpaidPlayers', () => {
   const user = (is_guest = false) => ({ email: 'spiller@example.test', name: 'N', locale: 'no', is_guest });
 
-  it('når bare ubetalte som ikke har trukket seg og ikke er gjester', async () => {
+  it('når bare ubetalte som ikke har trukket seg, ikke er gjester og ikke laget spillet (#3042 K7-6)', async () => {
     respond = (op) =>
       op.table === 'games'
-        ? { data: { id: 'g', name: 'Runden', status: 'scheduled', entry_fee_kr: 250, payment_link: null } }
+        ? { data: { id: 'g', name: 'Runden', status: 'scheduled', entry_fee_kr: 250, payment_link: null, created_by: 'arrangor' } }
         : {
             data: [
+              { user_id: 'arrangor', paid_at: null, withdrawn_at: null, users: user() },
               { user_id: 'ubetalt', paid_at: null, withdrawn_at: null, users: user() },
               { user_id: 'betalt', paid_at: 'x', withdrawn_at: null, users: user() },
               { user_id: 'trukket', paid_at: null, withdrawn_at: 'x', users: user() },
