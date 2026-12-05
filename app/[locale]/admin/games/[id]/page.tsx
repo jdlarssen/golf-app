@@ -98,6 +98,7 @@ import { EndGameBar } from './_pult/EndGameBar';
 import { ceremonyOpenFor } from '@/app/[locale]/games/[id]/premieutdeling/ceremonyData';
 import { playerNameWithNicknameAfter } from '@/lib/names/playerName';
 import { embedSnippetHeight } from '@/lib/embed/embedHeight';
+import { lockScopeGameIds } from '@/lib/sync/queueScope';
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{
@@ -1621,6 +1622,7 @@ async function PultBody({
         total={counts.total}
         requirePeerApproval={game.require_peer_approval}
         gameId={game.id}
+        lockGameIds={lockScopeGameIds(game)}
         endAction={endGame.bind(null, game.id)}
         sideTournament={{
           enabled: game.side_tournament_enabled,

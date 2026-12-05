@@ -190,6 +190,7 @@ describe('the finish page’s «Meldt inn fra flightene» is the fixture’s', (
     const { container } = render(
       <SideWinnersForm
         gameId="G1"
+        lockGameIds={['G1']}
         ldCount={1}
         ctpCount={1}
         players={players}
@@ -221,6 +222,7 @@ describe('the finish page’s «Meldt inn fra flightene» is the fixture’s', (
       const { container } = render(
         <SideWinnersForm
           gameId="G1"
+          lockGameIds={['G1']}
           ldCount={1}
           ctpCount={1}
           players={players}
@@ -247,6 +249,7 @@ describe('the finish page’s «Meldt inn fra flightene» is the fixture’s', (
     const { container } = render(
       <SideWinnersForm
         gameId="G1"
+        lockGameIds={['G1']}
         ldCount={ld.cases.length}
         ctpCount={ctp.cases.length}
         players={players}

@@ -24,6 +24,7 @@ export async function EndGameBar({
   total,
   requirePeerApproval,
   gameId,
+  lockGameIds,
   endAction,
   sideTournament,
   forceEndHref,
@@ -32,6 +33,8 @@ export async function EndGameBar({
   total: number;
   requirePeerApproval: boolean;
   gameId: string;
+  /** K11-2b (#3042): the games whose queued strokes the finish waits for. */
+  lockGameIds: readonly string[];
   endAction: () => void | Promise<void>;
   sideTournament: { enabled: boolean; ldCount: number; ctpCount: number };
   forceEndHref: string;
@@ -57,6 +60,7 @@ export async function EndGameBar({
           <EndGameButton
             endAction={endAction}
             gameId={gameId}
+            lockGameIds={lockGameIds}
             sideTournament={sideTournament}
             size="bar"
           />

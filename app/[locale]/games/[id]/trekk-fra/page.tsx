@@ -8,6 +8,7 @@ import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { Banner } from '@/components/ui/Banner';
 import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
+import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import { SmartLink } from '@/components/ui/SmartLink';
 import type { GameStatus } from '@/lib/games/status';
 import { localizeGameName } from '@/lib/games/autoGameName';
@@ -54,6 +55,8 @@ type GameRow = {
   scheduled_tee_off_at: string | null;
   /** #1814: en ikke-startet cup-kamp trekker man seg fra på cup-nivå. */
   tournament_id: string | null;
+  /** K11-2b (#3042): a derived cup match keeps its strokes under the host. */
+  source_game_id: string | null;
   courses: { name: string } | null;
 };
 
@@ -78,7 +81,7 @@ export default async function TrekkFraPage({
 
   const { data: game } = await supabase
     .from('games')
-    .select('id, name, short_id, status, game_mode, scheduled_tee_off_at, tournament_id, courses(name)')
+    .select('id, name, short_id, status, game_mode, scheduled_tee_off_at, tournament_id, source_game_id, courses(name)')
     .eq('id', id)
     .maybeSingle<GameRow>();
 
@@ -199,7 +202,7 @@ export default async function TrekkFraPage({
             {/* K11-2b (#3042): withdrawing takes this device's right to write
                 for the flight, so every stroke queued for the game must be out. */}
             <QueueGatedSubmitButton
-              gameIds={[game.id]}
+              gameIds={lockScopeGameIds(game)}
               className="w-full"
               data-testid="withdraw-submit"
               pendingLabel={t('withdrawPending')}

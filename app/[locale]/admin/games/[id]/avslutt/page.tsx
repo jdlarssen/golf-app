@@ -14,6 +14,7 @@ import { localizeGameName } from '@/lib/games/autoGameName';
 import { splitFinishRoster, stampsFromRow } from '@/lib/games/finishGate';
 import { loadSideSlotViews } from '@/lib/games/finishSideSlots';
 import { SideWinnersForm, type PlayerOption } from './SideWinnersForm';
+import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import { endGameWithSideWinners, remindMissingPlayers } from './actions';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 
@@ -58,13 +59,15 @@ export default async function AvsluttPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, require_peer_approval, game_mode, mode_config, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, courses(name)',
+      'id, name, status, require_peer_approval, game_mode, mode_config, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, source_game_id, courses(name)',
     )
     .eq('id', gameId)
     .single<{
       id: string;
       name: string;
       status: GameStatus;
+      // K11-2b (#3042): a derived cup match keeps its strokes under the host.
+      source_game_id: string | null;
       require_peer_approval: boolean;
       game_mode: GameMode;
       // #2580: for the tee-shot notice.
@@ -194,6 +197,7 @@ export default async function AvsluttPage({
       )}
       <SideWinnersForm
         gameId={gameId}
+        lockGameIds={lockScopeGameIds(game)}
         ldCount={game.side_ld_count}
         ctpCount={game.side_ctp_count}
         players={players}

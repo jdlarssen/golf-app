@@ -11,12 +11,23 @@ vi.mock('@/lib/games/sideClaimReports', async (importOriginal) => {
   return { ...actual, reportedBoxView: vi.fn(actual.reportedBoxView) };
 });
 
-// K11-2b (#3042): the submit button waits for the sync queue. Dexie and the
-// sync worker are system boundaries: an empty queue, read at once.
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => 0 }));
+// K11-2b (#3042): the submit button waits for the sync queue. Dexie, the sync
+// worker and the engine start are system boundaries: an empty queue, read at once.
+vi.mock('dexie', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('dexie')>()),
+  liveQuery: () => ({
+    subscribe: (o: { next: (v: unknown) => void }) => {
+      o.next([[], []]);
+      return { unsubscribe: () => {} };
+    },
+  }),
+}));
 vi.mock('@/lib/sync/syncWorker', () => ({
   drainQueue: vi.fn().mockResolvedValue(undefined),
   getLastDrainAt: vi.fn(() => null),
+}));
+vi.mock('@/components/sync/guardThenStart', () => ({
+  guardThenStart: vi.fn().mockResolvedValue(true),
 }));
 
 /**
@@ -28,6 +39,7 @@ vi.mock('@/lib/sync/syncWorker', () => ({
 
 const baseProps = {
   gameId: 'G1',
+  lockGameIds: ['G1'],
   ldCount: 1,
   ctpCount: 0,
   players: [{ user_id: 'P1', display_name: 'Spiller 1' }],
@@ -70,7 +82,7 @@ describe('SideWinnersForm: det flightene har meldt inn (#2283)', () => {
     { user_id: 'jonas', display_name: 'Jonas Berg' },
     { user_id: 'marte', display_name: 'Marte Lie' },
   ];
-  const props = { gameId: 'G1', ldCount: 1, ctpCount: 2, players, action: () => {} };
+  const props = { gameId: 'G1', lockGameIds: ['G1'], ldCount: 1, ctpCount: 2, players, action: () => {} };
   const ld: SideSlotView = {
     hole: 9,
     reports: {

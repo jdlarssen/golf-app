@@ -18,6 +18,8 @@ export type PlayerOption = {
 
 type Props = {
   gameId: string;
+  /** K11-2b (#3042): the games whose queued strokes the finish waits for (`lockScopeGameIds`). */
+  lockGameIds: readonly string[];
   ldCount: number;
   ctpCount: number;
   players: PlayerOption[];
@@ -36,6 +38,7 @@ type Props = {
 
 export function SideWinnersForm({
   gameId,
+  lockGameIds,
   ldCount,
   ctpCount,
   players,
@@ -111,7 +114,7 @@ export function SideWinnersForm({
       <div className="flex gap-3">
         {/* K11-2b (#3042): finishing locks every card in the game. */}
         <QueueGatedSubmitButton
-          gameIds={[gameId]}
+          gameIds={lockGameIds}
           variant="primary"
           pendingLabel={t('submittingBusy')}
         >

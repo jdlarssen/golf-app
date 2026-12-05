@@ -34,6 +34,7 @@ import { fetchScorecardReviewData } from '@/lib/games/scorecardReviewData';
 import { ScorecardTable } from '../_components/ScorecardTable';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { WithdrawPlayerButton } from './WithdrawPlayerButton';
+import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import { isRosterFull, organizerPlayerCap } from '@/lib/games/teamFormatLimits';
 import { showsSignupsLink } from '@/lib/games/signupInbox';
 import { isPubliclyViewable, signupShareUrl } from '@/lib/games/publicSignupVisibility';
@@ -209,7 +210,7 @@ export default async function CreatorSpillerePage({
   const [modeRes, pendingRes] = await Promise.all([
     supabase
       .from('games')
-      .select('registration_mode, group_id, status, signups_closed_at, signup_deadline, short_id')
+      .select('registration_mode, group_id, status, signups_closed_at, signup_deadline, short_id, source_game_id')
       .eq('id', gameId)
       .maybeSingle<{
         registration_mode: 'invite_only' | 'manual_approval' | 'open';
@@ -218,6 +219,8 @@ export default async function CreatorSpillerePage({
         signups_closed_at: string | null;
         signup_deadline: string | null;
         short_id: string;
+        // K11-2b (#3042): a derived cup match keeps its strokes under the host.
+        source_game_id: string | null;
       }>(),
     supabase
       .from('game_registration_requests')
@@ -233,6 +236,9 @@ export default async function CreatorSpillerePage({
     });
   }
   const modeRow = modeRes.error ? null : modeRes.data;
+  // K11-2b (#3042): the queued strokes a withdrawal waits for. A failed read
+  // keeps the game's own id: its strokes are the usual case.
+  const lockGameIds = lockScopeGameIds({ id: gameId, source_game_id: modeRow?.source_game_id ?? null });
   const takesRequests =
     modeRow?.registration_mode === 'manual_approval' || modeRow?.registration_mode === 'invite_only';
   const pendingCount = pendingRes.error ? null : (pendingRes.count ?? 0);
@@ -595,7 +601,7 @@ export default async function CreatorSpillerePage({
                       {isActive && canWithdrawRow && !wd && (
                         <form action={adminWithdrawPlayer.bind(null, gameId, p.user_id)}>
                           <WithdrawPlayerButton
-                            gameId={gameId}
+                            gameIds={lockGameIds}
                             playerId={p.user_id}
                             label={t('withdrawButton')}
                           />

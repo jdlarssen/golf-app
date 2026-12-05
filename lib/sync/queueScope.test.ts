@@ -9,6 +9,7 @@ import {
   isBlockingDelivery,
   isBlockingItem,
   isBlockingLock,
+  lockScopeGameIds,
 } from './queueScope';
 
 /**
@@ -215,5 +216,14 @@ describe('isBlockingDelivery (K11-3)', () => {
     ['a stroke on my card in another game', false, item({ scoreId: `${STRANGER}:${ME}:18` })],
   ])('%s → %s', (_label, expected, queued) => {
     expect(isBlockingDelivery(queued, [GAME, SIBLING], [ME, MATE])).toBe(expected);
+  });
+});
+
+describe('lockScopeGameIds (K11-2b, #3042)', () => {
+  it.each([
+    ['a game of its own', { id: 'g1', source_game_id: null }, ['g1']],
+    ['a derived cup match: its strokes live under the host', { id: 'd1', source_game_id: 'h1' }, ['d1', 'h1']],
+  ])('%s', (_label, game, expected) => {
+    expect(lockScopeGameIds(game)).toEqual(expected);
   });
 });
