@@ -24,6 +24,8 @@
 //     går til lista med valgene i behold — men `replace` til tavla slipper
 //     gjennom. Navigasjons-mocken etterligner hindringen, ellers kunne den
 //     testen aldri bli rød.
+//  9. **Køsperren (K11-2a, #3042):** et slag i telefonens kø for runden holder
+//     «Avslutt runden» og «Trekk meg» igjen, også rett før kallet.
 //
 // Selve setningene er dekket av `lib/endGameCopy.test.ts`; det som testes her
 // er at riktig oversetter brukes på riktig sted.
@@ -47,6 +49,8 @@ import {
 } from '../lib/endGameCopy';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
+import { withdrawSelf } from '../data/withdrawSelf';
+import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
 import { EndGame } from './EndGame';
 
 // `mock`-prefiks kreves: jest heiser `jest.mock`-fabrikkene over
@@ -118,6 +122,8 @@ function setBundle(
 }
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/db', () => require('../test/queueGateMock').queueDbMock());
+jest.mock('../data/syncWorker', () => require('../test/queueGateMock').drainMock());
 // Den ekte avgjørelsen, pakket inn så testen kan se at arket kaller den og tegner svaret
 // (som `endGamePlan.test.ts`). Alt annet i filen går gjennom den ekte funksjonen.
 jest.mock('../../../../lib/games/sideClaimReports', () => {
@@ -1022,3 +1028,75 @@ describe('EndGame', () => {
     }
   });
 });
+
+// K11-2a (#3042): en låst runde avviser slagene som fortsatt står i køen, og de
+// er tapt. Knappene som låser kort, venter derfor til køen er tom.
+describe('EndGame: køsperren (K11-2a)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    landed.length = 0;
+    mockFocus.all.clear();
+  });
+
+  afterEach(() => {
+    resetQueue();
+  });
+
+  function allIn(): void {
+    setBundle([
+      player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' }),
+      player({ userId: MATE, submittedAt: '2026-09-01T09:10:00.000Z' }),
+    ]);
+  }
+
+  it('et slag i køen for runden sperrer «Avslutt runden» og viser hvorfor', async () => {
+    allIn();
+    mockQueueState.strokes = [queuedStroke(`${GAME_ID}:${MATE}:18`)];
+    await renderScreen();
+
+    await waitFor(() => expect(screen.getByTestId('end-game-queue-guard')).toBeTruthy());
+    expect(screen.getByTestId('end-game-submit')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('end-game-submit'));
+    expect(screen.queryByTestId('end-game-confirm')).toBeNull();
+    expect(finishRound).not.toHaveBeenCalled();
+  });
+
+  it('et slag som kommer i køen mens bekreft-steget står åpent, holder avslutningen igjen', async () => {
+    allIn();
+    await renderScreen();
+    await waitFor(() => expect(screen.getByTestId('end-game-submit')).toBeEnabled());
+    await fireEvent.press(screen.getByTestId('end-game-submit'));
+
+    mockQueueState.strokes = [queuedStroke(`${GAME_ID}:${mockMe}:18`)];
+    await fireEvent.press(screen.getByTestId('end-game-confirm-submit'));
+
+    await waitFor(() => expect(screen.getByTestId('end-game-confirm-submit')).toBeDisabled());
+    expect(finishRound).not.toHaveBeenCalled();
+  });
+
+  it('tom kø: runden avsluttes, én gang', async () => {
+    allIn();
+    await renderScreen();
+    await waitFor(() => expect(screen.getByTestId('end-game-submit')).toBeEnabled());
+    await submitAndConfirm();
+
+    await waitFor(() => expect(finishRound).toHaveBeenCalledTimes(1));
+  });
+
+  it('«Trekk meg» venter også på et slag tastet for makkeren: trekket tar retten til å føre for andre', async () => {
+    autoConfirmApprove();
+    setBundle([player({ userId: mockMe }), player({ userId: MATE })]);
+    mockQueueState.strokes = [queuedStroke(`${GAME_ID}:${MATE}:4`)];
+    await renderScreen();
+
+    await waitFor(() => expect(screen.getByTestId('end-game-withdraw-self')).toBeDisabled());
+    await fireEvent.press(screen.getByTestId('end-game-withdraw-self'));
+    expect(withdrawSelf).not.toHaveBeenCalled();
+
+    resetQueue();
+    await waitFor(() => expect(screen.getByTestId('end-game-withdraw-self')).toBeEnabled(), { timeout: 3000 });
+    await fireEvent.press(screen.getByTestId('end-game-withdraw-self'));
+    await waitFor(() => expect(withdrawSelf).toHaveBeenCalledTimes(1));
+  });
+});
+
