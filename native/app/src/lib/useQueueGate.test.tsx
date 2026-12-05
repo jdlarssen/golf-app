@@ -13,8 +13,11 @@ import { isQueueBlocked, useQueueGate } from './useQueueGate';
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('../data/db', () => require('../test/queueGateMock').queueDbMock());
 jest.mock('../data/syncWorker', () => require('../test/queueGateMock').drainMock());
+// Fokus = montering, og testen kan gi skjermen fokus på nytt (`refocus`).
+let mockFocus: () => void = () => undefined;
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => {
+    mockFocus = callback;
     require('react').useEffect(callback, [callback]);
   },
 }));
@@ -124,6 +127,41 @@ describe('useQueueGate', () => {
     await waitFor(() => expect(result.current.counts()).toEqual({ strokes: 0, teeShots: 0 }));
   });
 
+  it('nytt fokus: et avslag holder igjen til tømmingen ved det fokuset er ferdig', async () => {
+    // Evaluatoren på K11-2a, runde 2: GameHome blir stående montert under hullene,
+    // så sperren der får fokus igjen og igjen. Hvert fokus tømmer på nytt.
+    mockQueueState.strokes = [queuedStroke(`${GAME}:${MATE}:3`, { lastError: REFUSED_WRITE_ERROR })];
+    const { result } = await renderHook(() => useQueueGate([GAME]));
+    await waitFor(() => expect(result.current.counts()).toEqual({ strokes: 0, teeShots: 0 }));
+
+    let finish: () => void = () => undefined;
+    (drainQueue as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => {
+            markDrained();
+            resolve({ pushed: 0, rejected: 0, errored: 1, abandoned: 0 });
+          };
+        }),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      mockFocus();
+    });
+    let clear = true;
+    await act(async () => {
+      clear = await result.current.confirmClear();
+    });
+    expect(clear).toBe(false);
+    expect(result.current.counts()).toEqual({ strokes: 1, teeShots: 0 });
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      finish();
+    });
+    await waitFor(() => expect(result.current.counts()).toEqual({ strokes: 0, teeShots: 0 }));
+  });
+
   it('nytt omfang: tellingen fra det gamle åpner ikke knappen', async () => {
     mockQueueState.strokes = [queuedStroke(`${MATCH}:${ME}:2`)];
     const { result, rerender } = await renderHook(({ games }: { games: string[] }) => useQueueGate(games), {
@@ -131,8 +169,20 @@ describe('useQueueGate', () => {
     });
     await waitFor(() => expect(result.current.counts()).toEqual({ strokes: 0, teeShots: 0 }));
 
+    // Den nye lesingen holdes igjen: til den lander, sperrer tellingen fra det gamle omfanget.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    (listQueue as jest.Mock).mockImplementation(() => held.then(() => mockQueueState.strokes));
     await rerender({ games: [MATCH] });
+    expect(result.current.counts()).toBeNull();
+
+    await act(async () => {
+      release();
+    });
     await waitFor(() => expect(result.current.counts()).toEqual({ strokes: 1, teeShots: 0 }));
+    (listQueue as jest.Mock).mockImplementation(async () => mockQueueState.strokes);
   });
 
   it('ukjente spill sperrer; en tom liste sperrer ingenting', async () => {
