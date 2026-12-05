@@ -280,6 +280,38 @@ async function markScoreItemIfUnchanged(
   });
 }
 
+type ServerScoreRow = {
+  strokes: number | null;
+  putts: number | null;
+  entered_by: string;
+  client_updated_at: string;
+  updated_at: string;
+};
+
+/**
+ * The server's row for the hole a queue item carries: one row, by game, player
+ * and hole. `row: null` = the server has none; `ok: false` = the read failed.
+ * Both refusal paths read it — the locked-card settle (#2211) and the
+ * future-clock restamp (K11-1) — so it is one read site.
+ */
+async function readServerScore(
+  score: LocalScore,
+): Promise<{ ok: true; row: ServerScoreRow | null } | { ok: false }> {
+  try {
+    const { data, error } = await getBrowserClient()
+      .from('scores')
+      .select('strokes, putts, entered_by, client_updated_at, updated_at')
+      .eq('game_id', score.gameId)
+      .eq('user_id', score.userId)
+      .eq('hole_number', score.holeNumber)
+      .maybeSingle();
+    if (error) return { ok: false };
+    return { ok: true, row: data };
+  } catch {
+    return { ok: false };
+  }
+}
+
 /**
  * K11-1 (#3042): after 0109's future-clock refusal, give the row the server's
  * stamp + 1 ms — strictly newer than the server row, so the RPC applies it, and
@@ -295,21 +327,9 @@ async function restampFromServer(
   sent: LocalScore,
   lastError: string,
 ): Promise<boolean> {
-  let serverStamp: string;
-  try {
-    const { data, error } = await getBrowserClient()
-      .from('scores')
-      .select('client_updated_at')
-      .eq('game_id', sent.gameId)
-      .eq('user_id', sent.userId)
-      .eq('hole_number', sent.holeNumber)
-      .maybeSingle();
-    if (error || !data) return false;
-    serverStamp = data.client_updated_at;
-  } catch {
-    return false;
-  }
-  const next = Date.parse(serverStamp) + 1;
+  const read = await readServerScore(sent);
+  if (!read.ok || !read.row) return false;
+  const next = Date.parse(read.row.client_updated_at) + 1;
   // Compare instants (#2211). An unparseable stamp is NaN and fails this too.
   if (!(next < Date.parse(sent.clientUpdatedAt))) return false;
   const restamp = new Date(next).toISOString();
@@ -376,26 +396,9 @@ async function settleLockedRefusal(
 
   if (currentUserId == null) return keepForRetry();
 
-  let serverRow: {
-    strokes: number | null;
-    putts: number | null;
-    entered_by: string;
-    client_updated_at: string;
-    updated_at: string;
-  } | null;
-  try {
-    const { data, error } = await getBrowserClient()
-      .from('scores')
-      .select('strokes, putts, entered_by, client_updated_at, updated_at')
-      .eq('game_id', score.gameId)
-      .eq('user_id', score.userId)
-      .eq('hole_number', score.holeNumber)
-      .maybeSingle();
-    if (error) return keepForRetry();
-    serverRow = data;
-  } catch {
-    return keepForRetry();
-  }
+  const read = await readServerScore(score);
+  if (!read.ok) return keepForRetry();
+  const serverRow = read.row;
 
   // p18: settling replaces the local stroke — with the server's row, or by
   // deleting it when the server has none. Do either only when the lock is
