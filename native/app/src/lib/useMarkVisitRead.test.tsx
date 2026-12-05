@@ -58,6 +58,21 @@ describe('useMarkVisitRead', () => {
     expect(mockMarkVisitRead).toHaveBeenCalledTimes(2);
     expect(mockMarkVisitRead).toHaveBeenLastCalledWith('friends', undefined);
   });
+
+  // K9-5 (#3042): Kavalkaden merkes først når den er lastet, som på webben.
+  it('merker ikke mens den er slått av, og merker én gang når den slås på', async () => {
+    const { rerender } = await renderHook(({ enabled }: { enabled: boolean }) => useMarkVisitRead('kavalkade', undefined, enabled), {
+      initialProps: { enabled: false },
+    });
+    focus();
+    expect(mockMarkVisitRead).not.toHaveBeenCalled();
+
+    // Skjermen har fokus; den nye callbacken kjøres slik `useFocusEffect` gjør.
+    await rerender({ enabled: true });
+    focus();
+    expect(mockMarkVisitRead).toHaveBeenCalledTimes(1);
+    expect(mockMarkVisitRead).toHaveBeenCalledWith('kavalkade', undefined);
+  });
 });
 
 /** Skjermene, flaten de ber om, og id-en de sender med. */
@@ -99,8 +114,8 @@ describe('skjermene som merker', () => {
       .filter((name) => name.endsWith('.tsx') && !name.endsWith('.test.tsx'))
       .flatMap((name) =>
         [...readFileSync(path.join(dir, name), 'utf8').matchAll(
-          /useMarkVisitRead\('(\w+)'(?:, (\w+))?\)/g,
-        )].map((m) => [name, { surface: m[1], entity: m[2] ?? null }] as const),
+          /useMarkVisitRead\('(\w+)'(?:, (\w+))?(?:, [^)]+)?\)/g,
+        )].map((m) => [name, { surface: m[1], entity: m[2] === 'undefined' ? null : (m[2] ?? null) }] as const),
       );
     const single = found.filter(([name]) => name !== 'Cup.tsx');
     expect(Object.fromEntries(single)).toEqual(CALLERS);

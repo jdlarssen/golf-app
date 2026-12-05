@@ -41,10 +41,19 @@ describe('Kavalkade', () => {
   });
 
   // #3043: «Kavalkaden er klar» is read when the Kavalkade is open, as on the web.
+  // K9-5: only once it has loaded; the web marks after the read has answered.
   it('marks the varsel about it read when it shows', async () => {
-    fetchKavalkadeMock.mockReturnValue(new Promise(() => undefined));
+    fetchKavalkadeMock.mockResolvedValue({ ok: true, view: { status: 'preview', facts: makeKavalkadeFacts() } });
     await renderScreen();
-    expect(useMarkVisitRead).toHaveBeenCalledWith('kavalkade');
+    expect(await screen.findByTestId('kavalkade-preview')).toBeTruthy();
+    expect(useMarkVisitRead).toHaveBeenLastCalledWith('kavalkade', undefined, true);
+  });
+
+  it('does not mark it read when the Kavalkade failed to load (K9-5)', async () => {
+    fetchKavalkadeMock.mockResolvedValue({ ok: false, reason: 'failed' });
+    await renderScreen();
+    expect(await screen.findByTestId('kavalkade-error')).toBeTruthy();
+    expect(useMarkVisitRead).not.toHaveBeenCalledWith('kavalkade', undefined, true);
   });
 
   it('says it comes on 24 December before the release', async () => {

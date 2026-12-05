@@ -8,20 +8,25 @@
 // skjermen kommer øverst igjen; to like skrivinger på rad gjør ingenting mer.
 // Neste visning etter at kallet er ferdig, merker igjen. Hva som merkes, står
 // i `data/markRead.ts`.
+//
+// `enabled` (K9-5, #3042): en skjerm som først må laste innholdet, sender
+// `false` til det er klart. Blir den `true` mens skjermen har fokus, kjører
+// `useFocusEffect` den nye callbacken, og varselet merkes da. Bare Kavalkaden
+// bruker den: webben merker den først når siden har svart.
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef } from 'react';
 import type { VisitSurface } from '../../../../lib/notifications/readOnVisit';
 import { markVisitRead } from '../data/markRead';
 
-export function useMarkVisitRead(surface: VisitSurface, entityId?: string): void {
+export function useMarkVisitRead(surface: VisitSurface, entityId?: string, enabled = true): void {
   const running = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      if (running.current) return;
+      if (!enabled || running.current) return;
       running.current = true;
       void markVisitRead(surface, entityId).finally(() => {
         running.current = false;
       });
-    }, [surface, entityId]),
+    }, [surface, entityId, enabled]),
   );
 }

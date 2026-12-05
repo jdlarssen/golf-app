@@ -162,7 +162,8 @@ export function Kavalkade(_props: ScreenProps<'Kavalkade'>) {
   const insets = useSafeAreaInsets();
   const { load, retry } = useKavalkade();
   // #3043: «Kavalkaden er klar» is read when the Kavalkade shows, as on the web.
-  useMarkVisitRead('kavalkade');
+  // K9-5: only once it has loaded; a failed load leaves the varsel unread.
+  useMarkVisitRead('kavalkade', undefined, load.state === 'ready');
 
   return (
     <ScrollView
