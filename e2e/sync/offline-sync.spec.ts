@@ -2,6 +2,18 @@ import { test, expect, type Page } from '@playwright/test';
 import type Dexie from 'dexie';
 import type { Table } from 'dexie';
 import type { LocalScore, SyncQueueItem } from '@/lib/sync/db';
+import {
+  envReady,
+  skipReason,
+  adminClient,
+  PLAYER_EMAIL,
+  signInViaOtp,
+  logEgressFailures,
+  seedActiveStablefordGame,
+  cleanupTestGame,
+  type ActiveGame,
+} from '../_helpers/games';
+import { rowScoreNumber } from '../_helpers/scoreRail';
 
 interface TornyDexie extends Dexie {
   scores: Table<LocalScore, string>;
@@ -345,5 +357,92 @@ test.describe('Offline-sync flow', () => {
     const finalScore = await readScore(page, SCORE_ID);
     expect(finalScore?.strokes).toBe(STROKES);
     expect(finalScore?.serverUpdatedAt).not.toBeNull();
+  });
+});
+
+/**
+ * K11-1 (#3042): a phone whose clock runs more than 5 minutes fast corrects a
+ * hole that already has a score on the server. 0109 refuses the update (the
+ * real trigger on staging), the drain restamps the row with the server's time
+ * and sends it again, the queue empties and «Lever» opens. Before the fix the
+ * item retried until real time caught up, and the submit button stayed locked.
+ *
+ * The browser clock runs 10 minutes ahead: past the 5-minute tolerance, and
+ * well inside the session token's lifetime, so supabase-js does not take the
+ * token for expired.
+ */
+test.describe('A phone clock more than 5 minutes fast (K11-1)', () => {
+  test.skip(!envReady, skipReason);
+  test.slow();
+
+  const HOLE = 1;
+  const SEEDED_STROKES = 9;
+  let game: ActiveGame | null = null;
+
+  test.beforeAll(async () => {
+    game = await seedActiveStablefordGame('K11-clock');
+    const { error } = await adminClient()
+      .from('scores')
+      .insert({
+        game_id: game.id,
+        user_id: game.playerUserId,
+        hole_number: HOLE,
+        strokes: SEEDED_STROKES,
+        entered_by: game.playerUserId,
+        client_updated_at: new Date(Date.now() - 60_000).toISOString(),
+      });
+    if (error) throw new Error(`seed score failed: ${error.message}`);
+  });
+
+  test.afterAll(async () => {
+    if (game) await cleanupTestGame(game.id);
+  });
+
+  test('the correction reaches the server and the submit button opens', async ({ browser }) => {
+    const gameId = game!.id;
+    const playerId = game!.playerUserId;
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    logEgressFailures(page);
+    await page.clock.install({ time: Date.now() + 10 * 60_000 });
+
+    await page.goto(`/login?next=/games/${gameId}/holes/${HOLE}`);
+    await signInViaOtp(page, PLAYER_EMAIL!);
+    await page.goto(`/games/${gameId}/holes/${HOLE}`);
+
+    // The server's score is on the player's row; pick the row, then par.
+    const ownRow = page.locator(`[data-testid="flight-row"][data-player-id="${playerId}"]`);
+    await expect(rowScoreNumber(page, playerId)).toHaveText(String(SEEDED_STROKES));
+    await ownRow.click();
+    await expect(ownRow).toHaveAttribute('data-active', 'true');
+    const par = page.getByTestId('rail-option').nth(1);
+    await expect(par).toBeEnabled();
+    await par.click();
+    await expect(rowScoreNumber(page, playerId)).not.toHaveText(String(SEEDED_STROKES));
+    const corrected = Number(await rowScoreNumber(page, playerId).textContent());
+
+    // The value reached the server, past the future-clock guard.
+    const admin = adminClient();
+    await expect
+      .poll(
+        async () => {
+          const { data } = await admin
+            .from('scores')
+            .select('strokes')
+            .eq('game_id', gameId)
+            .eq('user_id', playerId)
+            .eq('hole_number', HOLE)
+            .maybeSingle<{ strokes: number | null }>();
+          return data?.strokes;
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(corrected);
+
+    // The queue is empty, so «Lever» opens.
+    await page.goto(`/games/${gameId}/submit`);
+    await expect(page.getByTestId('submit-scorecard')).toBeEnabled({ timeout: 30_000 });
+
+    await context.close();
   });
 });
