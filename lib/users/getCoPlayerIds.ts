@@ -13,9 +13,28 @@ import type { GameStatus } from '@/lib/games/status';
  * det deg ikke til medspiller av de andre på lista. Speiler medspiller-grenen i
  * `is_invite_eligible` (migrasjon 0202); endre begge sammen.
  *
+ * K10-1 (#3042): this is what «co-player» means in app code. Whether a users
+ * row is visible is not: from 0263 the organiser who does not play also reads
+ * the rows of their games' players. The player picker and invite-by-e-mail ask
+ * here, so 0263 changes neither.
+ *
  * Best-effort: ved query-feil returneres tom liste.
  */
 export async function getCoPlayerIds(userId: string): Promise<string[]> {
+  try {
+    return await getCoPlayerIdsOrThrow(userId);
+  } catch (error) {
+    console.error('[getCoPlayerIds] lookup failed', error);
+    return [];
+  }
+}
+
+/**
+ * As `getCoPlayerIds`, but a failed read throws instead of giving an empty
+ * list. For the player picker (K10-1): there an empty list would quietly hide
+ * people, where a failed users read used to reach the error boundary.
+ */
+export async function getCoPlayerIdsOrThrow(userId: string): Promise<string[]> {
   const admin = getAdminClient();
 
   const { data: myGames, error: myGamesError } = await admin
@@ -25,12 +44,10 @@ export async function getCoPlayerIds(userId: string): Promise<string[]> {
     .returns<
       { game_id: string; games: { status: GameStatus; created_by: string | null } }[]
     >();
-  if (myGamesError || !myGames || myGames.length === 0) {
-    if (myGamesError) {
-      console.error('[getCoPlayerIds] my games lookup failed', myGamesError);
-    }
-    return [];
+  if (myGamesError) {
+    throw new Error(`[getCoPlayerIds] my games lookup failed: ${myGamesError.message}`);
   }
+  if (!myGames || myGames.length === 0) return [];
   const gameIds = [
     ...new Set(
       myGames
@@ -42,7 +59,7 @@ export async function getCoPlayerIds(userId: string): Promise<string[]> {
   if (gameIds.length === 0) return [];
 
   // #2267: the games in slices, since a club-scale player passes the `.in()`
-  // URL limit. A failed slice gives an empty list, as a failed read did.
+  // URL limit. A failed slice fails the whole lookup, as a failed read does.
   const results = await Promise.all(
     chunkIds(gameIds).map((slice) =>
       selectAllRowsResult(
@@ -63,8 +80,9 @@ export async function getCoPlayerIds(userId: string): Promise<string[]> {
   const ids = new Set<string>();
   for (const { data, error } of results) {
     if (error || !data) {
-      if (error) console.error('[getCoPlayerIds] co-player lookup failed', error);
-      return [];
+      throw new Error(
+        `[getCoPlayerIds] co-player lookup failed: ${error?.message ?? 'no data'}`,
+      );
     }
     for (const r of data) ids.add(r.user_id);
   }

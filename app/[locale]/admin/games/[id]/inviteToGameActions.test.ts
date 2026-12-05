@@ -65,6 +65,13 @@ vi.mock('@/lib/games/inviteEligibility', () => ({
   getInviteEligibleIds: (...args: unknown[]) => inviteEligibleIdsMock(...args),
 }));
 
+// K10-1 (#3042): an account is known to a non-admin inviter when it is one of
+// their co-players. Default: RECIPIENT_ID is one, so the e-mail tests below
+// reach the existing-account branch.
+vi.mock('@/lib/users/getCoPlayerIds', () => ({
+  getCoPlayerIds: async () => [RECIPIENT_ID],
+}));
+
 let supabaseMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/server', () => ({
   getServerClient: async () => supabaseMock,
@@ -457,9 +464,7 @@ describe('inviteEmailToGame', () => {
         error: null,
       },
       { data: [], error: null, count: 4 } as never,
-      // users-synlighetssjekken — adressen er funnet med admin-klienten (#2207)
-      { data: { id: RECIPIENT_ID }, error: null },
-      // game_players insert
+      // game_players insert (the address is found with the admin client, #2207)
       { data: null, error: null },
     ]);
     adminSupabaseMock = buildSupabaseMock([{ data: { id: RECIPIENT_ID }, error: null }]);
@@ -842,9 +847,8 @@ describe('inviteEmailToGame', () => {
         data: { id: GAME_ID, name: 'Lørdagsrunde', status: 'scheduled', game_mode: 'stableford', group_id: null },
         error: null,
       },
-      // users-synlighetssjekken — adressen er funnet med admin-klienten (#2207)
-      { data: { id: RECIPIENT_ID }, error: null },
-      // INGEN insert: guarden avviser før dit.
+      // INGEN insert: guarden avviser før dit. Adressen er funnet med
+      // admin-klienten (#2207), og kontoen er en medspiller (K10-1).
     ]);
     adminSupabaseMock = buildSupabaseMock([{ data: { id: RECIPIENT_ID }, error: null }]);
     authedAsCreator();
@@ -954,7 +958,6 @@ describe('arrangørtaket følger påmeldingstaket i alle lag-format (#2059)', ()
         ADMIN_ROLE_READ,
         gameRow('shamble', 4),
         { data: [], error: null, count: 16 } as never,
-        { data: { id: RECIPIENT_ID }, error: null }, // synlighetssjekken (#2207)
         { data: null, error: null },
       ]);
       adminSupabaseMock = buildSupabaseMock([{ data: { id: RECIPIENT_ID }, error: null }]);

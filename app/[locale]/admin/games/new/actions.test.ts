@@ -1124,7 +1124,7 @@ describe('e-mail invitations at publish (#2321)', () => {
       emails: ['a@example.com', 'b@example.com'],
     });
     expect(call.client).toBe(supabaseMock);
-    expect(call.viewer).toBe(supabaseMock);
+    expect('viewer' in call).toBe(false);
     expect(lastRedirect()).toBe('/admin/games/game-inv?status=scheduled&error=invites_failed');
 
     supabaseMock = buildSupabaseMock([

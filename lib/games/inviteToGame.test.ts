@@ -41,6 +41,16 @@ vi.mock('@/lib/games/inviteEligibility', () => ({
   getInviteEligibleIds: (...args: unknown[]) => inviteEligibleIdsMock(...args),
 }));
 
+// K10-1 (#3042): an account counts as known when it is one of the inviter's
+// co-players (the co-player home), not when the inviter's RLS shows the row.
+// Default: the recipient is a co-player.
+const coPlayerIdsMock = vi.fn<(...args: unknown[]) => Promise<string[]>>(
+  async () => [RECIPIENT_ID],
+);
+vi.mock('@/lib/users/getCoPlayerIds', () => ({
+  getCoPlayerIds: (...args: unknown[]) => coPlayerIdsMock(...args),
+}));
+
 // 0251: whose guest it is. Default: the recipient is no one else's guest.
 const foreignGuestIdsMock = vi.fn<(...args: unknown[]) => Promise<Set<string>>>(
   async () => new Set<string>(),
@@ -106,8 +116,6 @@ async function invite(
   const client = buildSupabaseMock(queue, {}, mockOpts);
   const result = await inviteEmailToGameCore({
     client: client as unknown as SupabaseClient<Database>,
-    // Webbens form: RLS-klienten er både skriver og viewer.
-    viewer: client as unknown as SupabaseClient<Database>,
     gameId: GAME_ID,
     inviterUserId: INVITER_ID,
     inviterName: 'Kari',
@@ -120,6 +128,10 @@ async function invite(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // clearAllMocks keeps a queued mockResolvedValueOnce: a test whose path no
+  // longer asks would hand it on to the next test.
+  inviteEligibleIdsMock.mockReset().mockImplementation(async () => new Set([RECIPIENT_ID]));
+  coPlayerIdsMock.mockReset().mockImplementation(async () => [RECIPIENT_ID]);
   blockedPairIds = new Set();
   adminSupabaseMock = buildSupabaseMock([]);
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -205,50 +217,96 @@ describe('avvisninger før noe skrives', () => {
 
 describe('adressen tilhører en registrert bruker', () => {
   // #2207: adressen slås opp med admin-klienten (users.email er ikke lesbar
-  // for innloggede); kallerens klient sjekker så at kontoen er synlig. Kø-
-  // plassen etter spill-raden er derfor synlighetssjekken.
+  // for innloggede). K10-1: kontoen er kjent når den er en av kallerens
+  // medspillere (getCoPlayerIds, mocket over); kallerens klient leser ikke
+  // users. Kø-plassen etter spill-raden er derfor skrivingen.
   beforeEach(() => {
     adminSupabaseMock = buildSupabaseMock([{ data: { id: RECIPIENT_ID }, error: null }]);
   });
 
   it('slår opp adressen eksakt med admin-klienten, ikke med kallerens klient', async () => {
-    const { client } = await invite([
-      gameRow(),
-      { data: { id: RECIPIENT_ID }, error: null },
-      { data: null, error: null },
-    ]);
+    const { client } = await invite([gameRow(), { data: null, error: null }]);
 
     const lookup = adminSupabaseMock.__fromCalls.find((c) => c.method === 'filter');
     expect(lookup).toMatchObject({ table: 'users', args: ['email', 'imatch', '^ny@example\\.com$'] });
     expect(client.__fromCalls.some((c) => c.method === 'filter' || c.method === 'ilike')).toBe(false);
-    expect(client.__fromCalls).toContainEqual({ table: 'users', method: 'eq', args: ['id', RECIPIENT_ID] });
+    expect(client.__fromCalls.some((c) => c.table === 'users')).toBe(false);
   });
 
-  it('synligheten sjekkes med viewer-klienten, ikke med skriveklienten (#2358)', async () => {
-    // App-ruta skriver med tjenesteklienten, men hva arrangøren SER skal
-    // avgjøres av RLS, slik det gjør på nettsiden. Ellers ble en registrert
-    // ikke-venn avvist i appen, mens nettsiden sendte en e-postinvitasjon.
-    const viewer = buildSupabaseMock([{ data: null, error: null }]);
+  it('the answer does not depend on the client the caller writes with (#2358, K10-1)', async () => {
+    // The web writes with its RLS client, the app's route with the service
+    // client, which reads every users row. Neither client decides who is
+    // known: the co-player home does. So both doors give a registered
+    // non-co-player the e-mail branch, as the web always did.
+    coPlayerIdsMock.mockResolvedValueOnce([]);
     const { result, client } = await invite(
       [
         gameRow(),
         { data: null, error: null }, // ingen åpen invitasjon
         { data: { id: 'invitation-1' }, error: null },
       ],
-      { viewer: viewer as unknown as SupabaseClient<Database> },
+      {},
+      // The writing client would show the account (the service client does).
+      { byTable: { users: [{ data: { id: RECIPIENT_ID }, error: null }] } },
     );
 
-    expect(viewer.__fromCalls).toContainEqual({ table: 'users', method: 'eq', args: ['id', RECIPIENT_ID] });
     expect(client.__fromCalls.some((c) => c.table === 'users')).toBe(false);
-    // Ikke synlig for kalleren → e-post-grenen, som på nettsiden.
+    expect(coPlayerIdsMock).toHaveBeenCalledWith(INVITER_ID);
     expect(result).toEqual({ ok: true, kind: 'sent', email: 'ny@example.com' });
     expect(inviteEligibleIdsMock).not.toHaveBeenCalled();
   });
 
-  it('en konto kalleren ikke ser, behandles som ukjent adresse (e-post-grenen)', async () => {
+  it('an organiser who does not play: a player of their own game who is no co-player gets the e-mail (K10-1)', async () => {
+    // From 0263 the organiser's RLS shows the users rows of their games'
+    // players. That must not turn the address into a known account, or the
+    // friend gate would answer invite_not_allowed where the mail went out.
+    coPlayerIdsMock.mockResolvedValueOnce([]);
+    inviteEligibleIdsMock.mockResolvedValueOnce(new Set<string>());
+    const { result, client } = await invite(
+      [
+        gameRow(),
+        { data: null, error: null }, // ingen åpen invitasjon
+        { data: { id: 'invitation-1' }, error: null },
+      ],
+      {},
+      { byTable: { users: [{ data: { id: RECIPIENT_ID }, error: null }] } },
+    );
+
+    expect(result).toEqual({ ok: true, kind: 'sent', email: 'ny@example.com' });
+    expect(client.__fromCalls.find((c) => c.method === 'insert')?.table).toBe('invitations');
+    expect(inviteEligibleIdsMock).not.toHaveBeenCalled();
+  });
+
+  it('a co-player\'s address goes straight onto the roster (K10-1)', async () => {
+    const { result, client } = await invite([gameRow(), { data: null, error: null }]);
+
+    expect(coPlayerIdsMock).toHaveBeenCalledWith(INVITER_ID);
+    expect(result).toEqual({ ok: true, kind: 'added', email: 'ny@example.com' });
+    expect(client.__fromCalls.find((c) => c.method === 'insert')?.table).toBe('game_players');
+  });
+
+  it('your own address is known without a co-player lookup', async () => {
+    adminSupabaseMock = buildSupabaseMock([{ data: { id: INVITER_ID }, error: null }]);
+
+    const { result } = await invite([gameRow(), { data: null, error: null }]);
+
+    expect(coPlayerIdsMock).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, kind: 'added', email: 'ny@example.com' });
+  });
+
+  it('co-players the caller already read are used as given (one lookup per publish)', async () => {
+    const { result } = await invite([gameRow(), { data: null, error: null }], {
+      coPlayerIds: new Set([RECIPIENT_ID]),
+    });
+
+    expect(coPlayerIdsMock).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, kind: 'added', email: 'ny@example.com' });
+  });
+
+  it('en konto som ikke er medspiller, behandles som ukjent adresse (e-post-grenen)', async () => {
+    coPlayerIdsMock.mockResolvedValueOnce([]);
     const { result, client } = await invite([
       gameRow(),
-      { data: null, error: null }, // synlighetssjekken: ikke synlig
       { data: null, error: null }, // ingen åpen invitasjon
       { data: { id: 'invitation-1' }, error: null },
     ]);
@@ -261,7 +319,6 @@ describe('adressen tilhører en registrert bruker', () => {
   it('legges på rosteret → added, uten mail', async () => {
     const { result, client } = await invite([
       gameRow(),
-      { data: { id: RECIPIENT_ID }, error: null },
       { data: null, error: null }, // insert i game_players
     ]);
 
@@ -285,7 +342,6 @@ describe('adressen tilhører en registrert bruker', () => {
   it('allerede på rosteret (23505) → added, men INGEN ny notify', async () => {
     const { result } = await invite([
       gameRow(),
-      { data: { id: RECIPIENT_ID }, error: null },
       { data: null, error: { code: '23505', message: 'duplicate key value' } },
     ]);
 
@@ -296,7 +352,6 @@ describe('adressen tilhører en registrert bruker', () => {
   it('en ekte insert-feil → db_players', async () => {
     const { result } = await invite([
       gameRow(),
-      { data: { id: RECIPIENT_ID }, error: null },
       { data: null, error: { code: '42501', message: 'permission denied' } },
     ]);
 
@@ -308,10 +363,7 @@ describe('adressen tilhører en registrert bruker', () => {
     // Sharing a round makes the guest eligible; whose guest it is decides.
     foreignGuestIdsMock.mockResolvedValueOnce(new Set<string>([RECIPIENT_ID]));
 
-    const { result, client } = await invite([
-      gameRow(),
-      { data: { id: RECIPIENT_ID }, error: null },
-    ]);
+    const { result, client } = await invite([gameRow()]);
 
     expect(foreignGuestIdsMock).toHaveBeenLastCalledWith(INVITER_ID, [RECIPIENT_ID]);
     expect(result).toEqual({ ok: false, reason: 'invite_not_allowed' });
@@ -321,10 +373,7 @@ describe('adressen tilhører en registrert bruker', () => {
   it('a failed guest lookup refuses (0251)', async () => {
     foreignGuestIdsMock.mockRejectedValueOnce(new Error('boom'));
 
-    const { result, client } = await invite([
-      gameRow(),
-      { data: { id: RECIPIENT_ID }, error: null },
-    ]);
+    const { result, client } = await invite([gameRow()]);
 
     expect(result).toEqual({ ok: false, reason: 'invite_not_allowed' });
     expect(client.__fromCalls.some((c) => c.method === 'insert')).toBe(false);
@@ -335,10 +384,7 @@ describe('adressen tilhører en registrert bruker', () => {
     // service-role no-op-er 0115-triggeren.
     inviteEligibleIdsMock.mockResolvedValueOnce(new Set<string>());
 
-    const { result, client } = await invite([
-      gameRow(),
-      { data: { id: RECIPIENT_ID }, error: null },
-    ]);
+    const { result, client } = await invite([gameRow()]);
 
     expect(result).toEqual({ ok: false, reason: 'invite_not_allowed' });
     expect(client.__fromCalls.some((c) => c.method === 'insert')).toBe(false);
@@ -347,17 +393,14 @@ describe('adressen tilhører en registrert bruker', () => {
   it('admin er unntatt scopingen og spør aldri resolveren', async () => {
     inviteEligibleIdsMock.mockResolvedValueOnce(new Set<string>());
 
-    const { result } = await invite(
-      [
-        gameRow(),
-        { data: { id: RECIPIENT_ID }, error: null },
-        { data: null, error: null },
-      ],
-      { isAdmin: true },
-    );
+    const { result } = await invite([gameRow(), { data: null, error: null }], {
+      isAdmin: true,
+    });
 
     expect(result).toEqual({ ok: true, kind: 'added', email: 'ny@example.com' });
     expect(inviteEligibleIdsMock).not.toHaveBeenCalled();
+    // An admin knows every account: no co-player lookup either.
+    expect(coPlayerIdsMock).not.toHaveBeenCalled();
   });
 });
 
@@ -736,13 +779,13 @@ describe('addExistingPlayerToGameCore', () => {
 describe('an address of someone with a block (#3019)', () => {
   it('writes nothing, sends nothing, and answers like a sent invitation', async () => {
     blockedPairIds = new Set([RECIPIENT_ID]);
-    // The inviter cannot see the account (no friendship left), so the viewer
-    // lookup finds nothing; the service role's lookup finds the account.
+    // The account is no co-player (no shared round left), so it is not known;
+    // the service role's lookup finds the account.
+    coPlayerIdsMock.mockResolvedValueOnce([]);
     adminSupabaseMock = buildSupabaseMock([
-      { data: { id: RECIPIENT_ID }, error: null }, // findVisibleUserByEmail: the account
+      { data: { id: RECIPIENT_ID }, error: null }, // findKnownUserByEmail: the account
       { data: { id: RECIPIENT_ID }, error: null }, // isBlockedAddress: the same account
     ]);
-    // The viewer's read of that account finds nothing (the queue's default).
     const { result, client } = await invite([gameRow()]);
     expect(result).toEqual({ ok: true, kind: 'sent', email: 'ny@example.com' });
     expect(client.__fromCalls.some((c) => c.table === 'invitations')).toBe(false);

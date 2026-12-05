@@ -42,10 +42,10 @@ let db: {
   /** Adressen har alt en konto. */
   registered: string | null;
   /**
-   * #2358: kontoene arrangøren SER under RLS (egen, admin, medspiller i et
-   * felles spill). Svaret kommer fra `viewer`, klienten med kallerens token.
+   * K10-1 (#3042): kallerens medspillere (`getCoPlayerIds`). En konto er kjent
+   * når den er en av dem; hvilken klient ruta skriver med, spiller ingen rolle.
    */
-  visibleToCaller: string[];
+  coPlayersOfCaller: string[];
   /** #2358: en åpen invitasjon til samme adresse og runde, sendt av `invited_by`. */
   openInvite: { id: string; invited_by: string } | null;
   /** Radene som ble skrevet, så et negativt bevis er billig. */
@@ -119,35 +119,14 @@ const fake = createAdminClientMock({
   respond: (op) => respond(op),
 });
 
-/**
- * #2358: klienten med kallerens token. Den svarer bare på synlighetssjekken, og
- * svarer som RLS: en konto utenfor `visibleToCaller` finnes ikke.
- */
-const viewer = createAdminClientMock({
-  respond: (op) => {
-    if (op.table !== 'users') throw new Error(`uventet viewer-spørring: ${op.kind} ${op.table}`);
-    const id = String(op.filters.find((f) => f.column === 'id')?.value);
-    return { data: db.visibleToCaller.includes(id) ? { id } : null };
-  },
-});
-/** Hvilket Authorization-header viewer-klienten ble bygd fra. */
-const viewerBuiltFrom: string[] = [];
-
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => fake.client,
 }));
-// Porten (`authenticatedUserId`, `gameOrganiserAccess`) er den ekte. Bare
-// klienten med kallerens token byttes: den ekte snakker HTTP med Supabase.
-vi.mock('@/lib/api/appAuth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/api/appAuth')>();
-  return {
-    ...actual,
-    callerScopedClient: (req: Request) => {
-      viewerBuiltFrom.push(req.headers.get('authorization') ?? '');
-      return viewer.client;
-    },
-  };
-});
+// Porten (`authenticatedUserId`, `gameOrganiserAccess`) er den ekte.
+const coPlayerIdsMock = vi.fn(async (_userId: string) => db.coPlayersOfCaller);
+vi.mock('@/lib/users/getCoPlayerIds', () => ({
+  getCoPlayerIds: (userId: string) => coPlayerIdsMock(userId),
+}));
 // Kjernen revaliderer selv, og `revalidateTag` kaster utenfor en Next-request.
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
 vi.mock('@/lib/notifications/notifyInvitedToGame', () => ({
@@ -193,15 +172,13 @@ const ctx = () => ({ params: Promise.resolve({ id: GAME_ID }) });
 beforeEach(() => {
   vi.clearAllMocks();
   fake.reset();
-  viewer.reset();
-  viewerBuiltFrom.length = 0;
   rateLimitMock.mockResolvedValue(true);
   db = {
     gameExists: true,
     status: 'scheduled',
     admins: {},
     registered: null,
-    visibleToCaller: [],
+    coPlayersOfCaller: [],
     openInvite: null,
     inserted: [],
     coreThrows: false,
@@ -303,21 +280,19 @@ describe('invitasjonen', () => {
     expect(sendInviteNotificationMock).not.toHaveBeenCalled();
   });
 
-  it('en registrert konto arrangøren ikke ser: e-postinvitasjon, som på nettsiden (#2358)', async () => {
+  it('en registrert konto som ikke er medspiller: e-postinvitasjon, som på nettsiden (#2358, K10-1)', async () => {
     // Før #2358 sjekket ruta synligheten med tjenesteklienten, som ser alle
     // kontoer: appen svarte 409 invite_not_allowed der nettsiden sendte en
-    // invitasjon. Nå avgjør RLS med arrangørens eget token.
+    // invitasjon. Fra K10-1 avgjør medspiller-hjemmet for begge dørene, så
+    // tjenesteklienten ruta skriver med, gjør ingen forskjell.
     db.registered = STRANGER;
-    db.visibleToCaller = [];
+    db.coPlayersOfCaller = [];
 
     const res = await POST(request({ token: `Bearer ${ORGANISER_TOKEN}` }), ctx());
 
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ status: 'sent' });
-    expect(viewerBuiltFrom).toEqual([`Bearer ${ORGANISER_TOKEN}`]);
-    expect(viewer.ops).toEqual([
-      expect.objectContaining({ table: 'users', filters: [{ op: 'eq', column: 'id', value: STRANGER }] }),
-    ]);
+    expect(coPlayerIdsMock).toHaveBeenCalledWith(ORGANISER);
     expect(db.inserted.map((r) => r.table)).toEqual(['invitations']);
   });
 

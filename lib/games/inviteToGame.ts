@@ -20,6 +20,7 @@ import { isRosterLocked } from '@/lib/games/status';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
 import { isPlausibleInviteEmail, normalizeInviteEmail } from '@/lib/games/inviteEmail';
 import { getBlockedPairIds } from '@/lib/moderation/blockedPairs';
+import { getCoPlayerIds } from '@/lib/users/getCoPlayerIds';
 
 // E-post-invitasjons-kjernen (#1919): ett hjem for «arrangøren inviterer en
 // e-post inn i en runde».
@@ -51,10 +52,11 @@ import { getBlockedPairIds } from '@/lib/moderation/blockedPairs';
 //
 // **Klienten sendes inn, den hentes ikke.** Webben beholder sine RLS-skrivinger
 // (minst mulig blast-radius på en flate som er i produksjon); ruta sender
-// `getAdminClient()`. #2358: hva kalleren SER, avgjøres av en egen `viewer`-
-// klient — webbens RLS-klient, og på ruta en klient med kallerens eget token
-// (`callerScopedClient`). Da er RLS regelens ene hjem på begge stiene. Før
-// dette sjekket ruta synligheten med tjenesteklienten og så alle kontoer. Ett unntak står igjen med et eksplisitt `getAdminClient()`
+// `getAdminClient()`. Hvilke kontoer som regnes som kjente, avgjør ingen av
+// klientene: K10-1 (#3042) leser det fra medspiller-hjemmet (`getCoPlayerIds`),
+// så nettsiden og appen svarer likt (#2358). Før K10-1 var det kallerens
+// RLS-synlighet, men fra 0263 ser en arrangør som ikke spiller, også spillerne
+// i egne runder. Ett unntak står igjen med et eksplisitt `getAdminClient()`
 // i koden: frist-forlengelsen på en åpen invitasjon, fordi den eneste
 // UPDATE-policyen på `invitations` er «self mark accepted» — en ikke-admin
 // arrangørs bruker-klient ville truffet 0 rader (AGENTS trap 2/3).
@@ -139,20 +141,20 @@ export { normalizeInviteEmail };
  */
 export async function inviteEmailToGameCore(params: {
   client: SupabaseClient<Database>;
-  /**
-   * Klienten med kallerens egen synlighet under RLS (#2358). Webben sender sin
-   * RLS-klient (samme som `client`), ruta en klient med kallerens token. Aldri
-   * tjenesteklienten: da ser kalleren alle kontoer.
-   */
-  viewer: SupabaseClient<Database>;
   gameId: string;
   inviterUserId: string;
   /** Visningsnavnet i mailen. `null` faller til rolle-fallbacken. */
   inviterName: string | null;
   isAdmin: boolean;
   rawEmail: string;
+  /**
+   * Kallerens medspillere (`getCoPlayerIds`), når kalleren alt har lest dem:
+   * `sendPublishInvites` leser dem én gang for alle adressene. Utelatt: de
+   * leses her, og bare når adressen har en konto.
+   */
+  coPlayerIds?: ReadonlySet<string>;
 }): Promise<InviteOutcome> {
-  const { client, viewer, gameId, inviterUserId, inviterName, isAdmin } = params;
+  const { client, gameId, inviterUserId, inviterName, isAdmin } = params;
 
   const email = normalizeInviteEmail(params.rawEmail);
   if (!isPlausibleInviteEmail(email)) {
@@ -178,7 +180,12 @@ export async function inviteEmailToGameCore(params: {
   }
 
   // Eksisterende bruker? Da går vi rett til picker-add-stien.
-  const existingUser = await findVisibleUserByEmail(viewer, email);
+  const existingUser = await findKnownUserByEmail({
+    email,
+    inviterUserId,
+    isAdmin,
+    coPlayerIds: params.coPlayerIds,
+  });
 
   if (existingUser) {
     return addExistingUser({
@@ -192,9 +199,9 @@ export async function inviteEmailToGameCore(params: {
     });
   }
 
-  // #3019: an address the inviter cannot see may still belong to someone
-  // they have a block with (the block ended the friendship that made the row
-  // visible). Then nothing is written and no mail goes out, and the answer is
+  // #3019: an address the inviter does not know may still belong to someone
+  // they have a block with (the block ended the friendship that made the
+  // account known). Then nothing is written and no mail goes out, and the answer is
   // the one a sent invitation gets, so the block stays hidden. afterLogin
   // skips such an invitation too, so an older one never lands on the roster.
   if (!isAdmin && (await isBlockedAddress(inviterUserId, email))) {
@@ -291,31 +298,37 @@ export async function addExistingPlayerToGameCore(params: {
 }
 
 /**
- * Kontoen bak adressen, men bare hvis kalleren alt ser den (#2207).
+ * Kontoen bak adressen, men bare hvis den er kjent for kalleren (#2207).
  *
  * `users.email` er ikke lesbar for innloggede, så oppslaget på adressen går
- * via admin-klienten. Synligheten sjekkes så med `viewer`, kallerens egen
- * klient under RLS: en konto kalleren ikke ser, behandles som ukjent adresse
- * (e-post-grenen). #2358: ruta sender nå en klient med kallerens token her, så
- * nettsiden og appen gir samme utfall for en registrert ikke-venn.
+ * via admin-klienten. Kontoen er kjent når kalleren er admin, når det er
+ * kalleren selv, eller når den er en av kallerens medspillere. En ukjent konto
+ * behandles som ukjent adresse (e-post-grenen).
+ *
+ * K10-1 (#3042): «kjent» var «synlig under kallerens RLS». Det er det samme
+ * settet for alle unntatt arrangøren som ikke spiller: fra 0263 ser hen også
+ * spillerne i egne runder, og da svarte venne-porten `invite_not_allowed` der
+ * mailen før gikk ut. Medspiller-hjemmet gir samme svar som før 0263, på
+ * nettsiden og i appen (#2358). En feilet medspiller-lesing gir tom liste, så
+ * adressen behandles som ukjent, slik en feilet synlighetssjekk gjorde.
  */
-async function findVisibleUserByEmail(
-  viewer: SupabaseClient<Database>,
-  email: string,
-): Promise<{ id: string } | null> {
+async function findKnownUserByEmail(args: {
+  email: string;
+  inviterUserId: string;
+  isAdmin: boolean;
+  coPlayerIds: ReadonlySet<string> | undefined;
+}): Promise<{ id: string } | null> {
+  const { email, inviterUserId, isAdmin } = args;
   const { data: found } = await getAdminClient()
     .from('users')
     .select('id')
     .filter('email', 'imatch', emailMatchPattern(email))
     .maybeSingle<{ id: string }>();
   if (!found) return null;
+  if (isAdmin || found.id === inviterUserId) return found;
 
-  const { data: visible } = await viewer
-    .from('users')
-    .select('id')
-    .eq('id', found.id)
-    .maybeSingle<{ id: string }>();
-  return visible ?? null;
+  const coPlayerIds = args.coPlayerIds ?? new Set(await getCoPlayerIds(inviterUserId));
+  return coPlayerIds.has(found.id) ? found : null;
 }
 
 /**

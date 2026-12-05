@@ -1842,7 +1842,7 @@ describe('e-mail invitations when a draft is published (#2321)', () => {
     signIn('admin-1');
     sendPublishInvitesMock.mockResolvedValueOnce({ failed: 2 });
     // The service client is a different object here, so handing it on by
-    // mistake fails the client/viewer asserts below.
+    // mistake fails the client assert below.
     adminClientOverride = buildSupabaseMock([]);
 
     const { publishFromDraftAction, saveDraftAction } = await import('./actions');
@@ -1862,7 +1862,7 @@ describe('e-mail invitations when a draft is published (#2321)', () => {
       emails: ['a@example.com'],
     });
     expect(call.client).toBe(supabaseMock);
-    expect(call.viewer).toBe(supabaseMock);
+    expect('viewer' in call).toBe(false);
     expect(call.client).not.toBe(adminClientOverride);
     expect(lastRedirect()).toBe('/admin/games/game-inv?status=scheduled&error=invites_failed');
     adminClientOverride = null;

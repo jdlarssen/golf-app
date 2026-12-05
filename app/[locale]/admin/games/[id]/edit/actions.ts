@@ -614,7 +614,6 @@ async function updateGameInternal(
     if (emails.length > 0) {
       const { failed } = await sendPublishInvites({
         client: supabase,
-        viewer: supabase,
         gameId,
         inviterUserId: userId,
         inviterName: ctx.name,
