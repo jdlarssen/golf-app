@@ -56,7 +56,7 @@ export function useQueueLockGate(scope: QueueLockScope): {
     checking.current = true;
     void readQueueNow()
       .then((fresh) => {
-        if (countHeld(fresh, scope) === 0) form.requestSubmit(button);
+        if (fresh != null && countHeld(fresh, scope) === 0) form.requestSubmit(button);
       })
       .finally(() => {
         checking.current = false;

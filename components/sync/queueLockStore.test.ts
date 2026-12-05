@@ -104,13 +104,21 @@ describe('queueLockStore', () => {
     expect(drainQueue).not.toHaveBeenCalled();
   });
 
-  it('reads no IndexedDB as an empty queue, for the page and for the check before the call', async () => {
+  it('reads no IndexedDB as an empty queue, and any other read error as a hold', async () => {
+    const noDatabase = Object.assign(new Error('IndexedDB API missing'), { name: 'MissingAPIError' });
+    const readFailed = Object.assign(new Error('Database has been closed'), { name: 'DatabaseClosedError' });
+
     off.push(subscribeQueueLock(() => {}));
-    observer!.error(new Error('IndexedDB API missing'));
+    observer!.error(readFailed);
+    expect(getQueueLockSnapshot()).toEqual({ read: false });
+    observer!.error(noDatabase);
     expect(getQueueLockSnapshot()).toEqual({ read: true, strokes: [], teeShots: [], drained: false });
 
-    vi.mocked(localDb.syncQueue.toArray).mockRejectedValue(new Error('IndexedDB API missing'));
+    // The check before the call: no database lets it through, a failed read stops it.
+    vi.mocked(localDb.syncQueue.toArray).mockRejectedValue(noDatabase);
     expect(await readQueueNow()).toEqual({ strokes: [], teeShots: [], drained: false });
+    vi.mocked(localDb.syncQueue.toArray).mockRejectedValue(readFailed);
+    expect(await readQueueNow()).toBeNull();
   });
 
   it('counts a refusal until a drain has finished after the page opened', () => {
