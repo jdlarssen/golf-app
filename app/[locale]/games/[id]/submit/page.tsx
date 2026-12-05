@@ -233,9 +233,10 @@ export default async function SubmitPage({
       ? []
       : players.filter((p) => p.team_number === me.team_number);
 
-  // K11-3: the cards «Lever» waits on when my own card is already in. The
-  // front9 cascade (#1466) ran when my card went in, and the server cascades
-  // only to an undelivered sibling, so no sibling is asked here. ReviewBody
+  // K11-3: the cards «Lever» waits on when my own card is already in. No
+  // sibling is passed: FlightOnlyBody's gate covers this game only
+  // (`blockingGameIds={[gameId]}`), so a front9 stroke is outside it either
+  // way, and inside this game the delivery locks [me, ...mates]. ReviewBody
   // asks with the sibling it already loads.
   const deliveredUserIds = deliveredCardIds(userId, game, me.team_number, null, flightCards);
 
