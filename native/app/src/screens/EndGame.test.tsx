@@ -1083,6 +1083,35 @@ describe('EndGame: køsperren (K11-2a)', () => {
     await waitFor(() => expect(finishRound).toHaveBeenCalledTimes(1));
   });
 
+  it('en avledet cup-kamp venter på slagene under vertsspillet, der telefonen lagrer dem', async () => {
+    // Evaluatoren på K11-2a: `finishCupRound` avslutter vertsspillet for en avledet
+    // kamp (`finishCupMatchCore`), og slagene ligger under vertens id (`scoresGameId`).
+    setBundle(
+      [player({ userId: mockMe, submittedAt: '2026-09-01T09:00:00.000Z' })],
+      { tournamentId: 'cup-1', gameMode: 'singles_matchplay', sourceGameId: 'host-1' },
+    );
+    mockQueueState.strokes = [queuedStroke(`host-1:${mockMe}:9`)];
+    await renderScreen();
+
+    await waitFor(() => expect(screen.getByTestId('end-game-submit')).toBeDisabled());
+    await fireEvent.press(screen.getByTestId('end-game-submit'));
+    expect(screen.queryByTestId('end-game-confirm')).toBeNull();
+    expect(finishCupRound).not.toHaveBeenCalled();
+  });
+
+  it('«Trekk meg»: et slag som kommer i køen etter siste lesing, holder trekket igjen', async () => {
+    autoConfirmApprove();
+    setBundle([player({ userId: mockMe }), player({ userId: MATE })]);
+    await renderScreen();
+    await waitFor(() => expect(screen.getByTestId('end-game-withdraw-self')).toBeEnabled());
+
+    mockQueueState.strokes = [queuedStroke(`${GAME_ID}:${MATE}:4`)];
+    await fireEvent.press(screen.getByTestId('end-game-withdraw-self'));
+
+    await waitFor(() => expect(screen.getByTestId('end-game-withdraw-self')).toBeDisabled());
+    expect(withdrawSelf).not.toHaveBeenCalled();
+  });
+
   it('«Trekk meg» venter også på et slag tastet for makkeren: trekket tar retten til å føre for andre', async () => {
     autoConfirmApprove();
     setBundle([player({ userId: mockMe }), player({ userId: MATE })]);

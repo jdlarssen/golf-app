@@ -135,6 +135,7 @@ import { approvalHelpFor } from '../lib/endGameApproval';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
+import { scoresGameId } from '../lib/segmentRound';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
@@ -183,8 +184,12 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // K11-2a (#3042): avslutningen og «Trekk meg» låser kort. Et slag som står i
   // telefonens kø for runden, avvises etterpå og er tapt, så begge venter til det
   // er sendt. «Trekk meg» venter på hele runden: trekket tar fra telefonen retten
-  // til å føre for makkerne. Før bundelen er kjent, er alt sperret.
-  const { counts: queueCountsFor, confirmClear } = useQueueGate(bundle ? [gameId] : null);
+  // til å føre for makkerne. En avledet cup-kamp lagrer slagene under vertsspillet
+  // (`scoresGameId`), og `finishCupRound` avslutter verten, så begge id-ene teller.
+  // Før bundelen er kjent, er alt sperret.
+  const { counts: queueCountsFor, confirmClear } = useQueueGate(
+    bundle ? [...new Set([gameId, scoresGameId(bundle.game)])] : null,
+  );
   const queueCounts = queueCountsFor();
   const queueBlocked = isQueueBlocked(queueCounts);
   const queueSyncing = queueCounts != null && queueBlocked;
@@ -813,7 +818,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
               // til nettsiden. Nå gjøres frafallet her.
               <View style={styles.actionBox}>
                 <Tap
-                  style={[styles.outlinePill, { borderColor: colors.primary }]}
+                  style={[styles.outlinePill, { borderColor: colors.primary }, queueBlocked && { opacity: 0.45 }]}
                   disabled={busy || queueBlocked}
                   accessibilityRole="button"
                   accessibilityState={{ disabled: busy || queueBlocked }}

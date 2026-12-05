@@ -56,6 +56,24 @@ describe('PlayerWithdraw: køsperren (K11-2a)', () => {
     expect(withdrawSelf).not.toHaveBeenCalled();
   });
 
+  it('en avledet kamp venter på slagene under vertsspillet, der telefonen lagrer dem', async () => {
+    mockQueueState.strokes = [queuedStroke('host-1:user-me:4')];
+    await render(
+      <PlayerWithdraw
+        gameId="game-1"
+        scoresGameId="host-1"
+        gameName="Torsdagsrunden"
+        kind="active"
+        onChanged={jest.fn(async () => undefined)}
+        onLeft={jest.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('player-withdraw')).toBeDisabled());
+    await fireEvent.press(screen.getByTestId('player-withdraw'));
+    expect(withdrawSelf).not.toHaveBeenCalled();
+  });
+
   it('tom kø: trekket går, én gang', async () => {
     await renderLink();
     await waitFor(() => expect(screen.getByTestId('player-withdraw')).toBeEnabled());

@@ -334,6 +334,19 @@ describe('køsperren (K11-2a)', () => {
     expect(finishCup).not.toHaveBeenCalled();
   });
 
+  it('én kamp: et slag som kommer i køen etter siste lesing, holder kampen igjen', async () => {
+    answer({ ok: true, view: room({ activeMatches: [levert] }) });
+    await renderFinish();
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    await waitFor(() => expect(screen.getByTestId('cup-finish-match-submit')).toBeEnabled());
+
+    mockQueueState.strokes = [queuedStroke('levert:spiller-1:7')];
+    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
+
+    await waitFor(() => expect(screen.getByTestId('cup-finish-match-submit')).toBeDisabled());
+    expect(finishCupMatch).not.toHaveBeenCalled();
+  });
+
   it('én kamp venter bare på sine egne slag', async () => {
     answer({ ok: true, view: room({ activeMatches: [levert, mangler] }) });
     mockQueueState.strokes = [queuedStroke('levert:spiller-1:7')];

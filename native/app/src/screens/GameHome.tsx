@@ -665,6 +665,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       {withdrawKind ? (
         <PlayerWithdraw
           gameId={gameId}
+          scoresGameId={scoresId}
           gameName={game.name}
           kind={withdrawKind}
           onChanged={refresh}
