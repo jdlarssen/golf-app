@@ -7,7 +7,7 @@ import { requireAdmin } from '@/lib/admin/auth';
 import { AdminShell } from '@/components/ui/AdminShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { SubmitButton } from '@/components/ui/SubmitButton';
+import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
 import type { GameStatus } from '@/lib/games/status';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { supportsWithdrawal } from '@/lib/scoring';
@@ -113,13 +113,16 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
         </p>
 
         <form action={withdrawAction}>
-          <SubmitButton
+          {/* K11-2b (#3042): the withdrawal locks this player's card. */}
+          <QueueGatedSubmitButton
+            gameIds={[gameId]}
+            playerId={userId}
             className="w-full"
             variant={t('dangerVariant') as 'danger'}
             pendingLabel={t('submittingBusy')}
           >
             {t('submitButton', { name: playerName })}
-          </SubmitButton>
+          </QueueGatedSubmitButton>
         </form>
 
         <Link

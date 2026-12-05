@@ -2,7 +2,7 @@
 
 import { Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
-import { SubmitButton } from '@/components/ui/SubmitButton';
+import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
 import { buttonClasses } from '@/components/ui/Button';
 
 type SideTournamentConfig = {
@@ -69,14 +69,16 @@ export function EndGameButton({
         }
       }}
     >
-      <SubmitButton
+      {/* K11-2b (#3042): finishing locks every card in the game. */}
+      <QueueGatedSubmitButton
+        gameIds={[gameId]}
         className="w-full"
         size={size === 'bar' ? 'large' : 'default'}
         disabled={disabled}
         pendingLabel={t('endingGame')}
       >
         {t('endGame')}
-      </SubmitButton>
+      </QueueGatedSubmitButton>
     </form>
   );
 }

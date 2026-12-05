@@ -4,7 +4,7 @@ import { useId, type ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Banner } from '@/components/ui/Banner';
-import { SubmitButton } from '@/components/ui/SubmitButton';
+import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
 import type { AppLocale } from '@/i18n/routing';
 import { formatDistance } from '@/lib/i18n/format';
 import type { SideContestCategory } from '@/lib/games/sideContest';
@@ -109,9 +109,14 @@ export function SideWinnersForm({
       )}
 
       <div className="flex gap-3">
-        <SubmitButton variant="primary" pendingLabel={t('submittingBusy')}>
+        {/* K11-2b (#3042): finishing locks every card in the game. */}
+        <QueueGatedSubmitButton
+          gameIds={[gameId]}
+          variant="primary"
+          pendingLabel={t('submittingBusy')}
+        >
           {t('submitButton')}
-        </SubmitButton>
+        </QueueGatedSubmitButton>
         <Link
           href={cancelHref ?? `/admin/games/${gameId}`}
           className="tap-extend self-center text-sm text-muted underline [--tap-extend:-12px_-6px]"

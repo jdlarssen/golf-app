@@ -11,6 +11,14 @@ vi.mock('@/lib/games/sideClaimReports', async (importOriginal) => {
   return { ...actual, reportedBoxView: vi.fn(actual.reportedBoxView) };
 });
 
+// K11-2b (#3042): the submit button waits for the sync queue. Dexie and the
+// sync worker are system boundaries: an empty queue, read at once.
+vi.mock('dexie-react-hooks', () => ({ useLiveQuery: () => 0 }));
+vi.mock('@/lib/sync/syncWorker', () => ({
+  drainQueue: vi.fn().mockResolvedValue(undefined),
+  getLastDrainAt: vi.fn(() => null),
+}));
+
 /**
  * #1567: db_winners er en databaseskrivefeil, ikke en valideringsfeil — men
  * skjemaet viste «fyll ut feltene»-meldingen for alle koder. Én render-test

@@ -7,7 +7,7 @@ import { requireAdmin } from '@/lib/admin/auth';
 import { AdminShell } from '@/components/ui/AdminShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { SubmitButton } from '@/components/ui/SubmitButton';
+import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
 import { Banner } from '@/components/ui/Banner';
 import { RemindMissing } from '@/components/games/RemindMissing';
 import {
@@ -205,9 +205,14 @@ export default async function AvsluttLikevelPage({
         </p>
 
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
-          <SubmitButton className="w-full" pendingLabel={t('submittingBusy')}>
+          {/* K11-2b (#3042): finishing locks every card in the game. */}
+          <QueueGatedSubmitButton
+            gameIds={[gameId]}
+            className="w-full"
+            pendingLabel={t('submittingBusy')}
+          >
             {t('submitButton')}
-          </SubmitButton>
+          </QueueGatedSubmitButton>
         </form>
 
         <Link

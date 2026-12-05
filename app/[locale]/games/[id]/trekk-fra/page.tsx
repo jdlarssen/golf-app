@@ -7,7 +7,7 @@ import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { Banner } from '@/components/ui/Banner';
-import { SubmitButton } from '@/components/ui/SubmitButton';
+import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
 import { SmartLink } from '@/components/ui/SmartLink';
 import type { GameStatus } from '@/lib/games/status';
 import { localizeGameName } from '@/lib/games/autoGameName';
@@ -196,7 +196,10 @@ export default async function TrekkFraPage({
         ) : (
           <form action={submitWithdraw} data-testid="withdraw-form">
             <input type="hidden" name="gameId" value={game.id} />
-            <SubmitButton
+            {/* K11-2b (#3042): withdrawing takes this device's right to write
+                for the flight, so every stroke queued for the game must be out. */}
+            <QueueGatedSubmitButton
+              gameIds={[game.id]}
               className="w-full"
               data-testid="withdraw-submit"
               pendingLabel={t('withdrawPending')}
@@ -206,7 +209,7 @@ export default async function TrekkFraPage({
               }}
             >
               {t('withdrawButton')}
-            </SubmitButton>
+            </QueueGatedSubmitButton>
           </form>
         )}
         <SmartLink

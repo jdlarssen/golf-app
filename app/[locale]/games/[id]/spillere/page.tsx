@@ -33,6 +33,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { fetchScorecardReviewData } from '@/lib/games/scorecardReviewData';
 import { ScorecardTable } from '../_components/ScorecardTable';
 import { SubmitButton } from '@/components/ui/SubmitButton';
+import { WithdrawPlayerButton } from './WithdrawPlayerButton';
 import { isRosterFull, organizerPlayerCap } from '@/lib/games/teamFormatLimits';
 import { showsSignupsLink } from '@/lib/games/signupInbox';
 import { isPubliclyViewable, signupShareUrl } from '@/lib/games/publicSignupVisibility';
@@ -593,13 +594,11 @@ export default async function CreatorSpillerePage({
 
                       {isActive && canWithdrawRow && !wd && (
                         <form action={adminWithdrawPlayer.bind(null, gameId, p.user_id)}>
-                          <button
-                            type="submit"
-                            data-testid="withdraw-player"
-                            className="min-h-[44px] whitespace-nowrap rounded-full border border-border px-3.5 py-2 text-sm font-medium text-muted transition-colors hover:border-danger/40 hover:text-danger"
-                          >
-                            {t('withdrawButton')}
-                          </button>
+                          <WithdrawPlayerButton
+                            gameId={gameId}
+                            playerId={p.user_id}
+                            label={t('withdrawButton')}
+                          />
                         </form>
                       )}
 
