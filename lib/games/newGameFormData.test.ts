@@ -214,6 +214,16 @@ describe('getNewGameFormData — co-players have their own home (K10-1, #3042)',
     expect(players.map((p) => p.id)).toEqual(['me', 'u1']);
   });
 
+  it('a user without rounds gets only themselves', async () => {
+    callerIsAdmin = false;
+    usersData = [row('me')];
+    coPlayerIds = [];
+
+    const { players } = await getNewGameFormData(false);
+
+    expect(players.map((p) => p.id)).toEqual(['me']);
+  });
+
   it('a global admin still gets every row, and no co-player lookup runs', async () => {
     usersData = [row('me'), row('u1'), row('anyone')];
     coPlayerIds = [];
