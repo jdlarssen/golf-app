@@ -74,7 +74,8 @@ import {
   type ScoreVisibility,
 } from '../../../../lib/games/visibility';
 import { nameInitials } from '../../../../lib/names/initials';
-import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
+import { deliveryCoversWholeTeam, queueGateCards } from '../../../../lib/games/teamDelivery';
+import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
 import { buildScorecardGrid, stablefordPointsFnFor } from '../../../../lib/scorecard/scorecardGrid';
 import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
 import { resolveScorecardStamp } from '../../../../lib/scorecard/scorecardStamp';
@@ -268,16 +269,20 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // K11-3 (#3042): kortene leveringen låser, mitt og makkerkortene i `alsoFor`
   // (samme utregning som `sendCard` sender). Et avslag på et annet kort når
   // aldri serveren ved å vente, og sperrer bare til en tømming er ferdig etter
-  // fokus (`drainedSince`): da har det fått ett forsøk til. I lagformatene låser
-  // leveringen hele laget, og alt teller som før (`null`).
-  const deliversWholeTeam =
-    bundle != null &&
-    myTeamCaptainId(toRoster(bundle.players), userId) != null &&
-    deliveryCoversWholeTeam(bundle.game.gameMode as GameMode);
+  // fokus (`drainedSince`): da har det som regel fått ett forsøk til. Låser leveringen et
+  // helt lagkort, her eller i første halvdel av en delt cup-dag, teller alt som
+  // før (`null`). Regelen er `queueGateCards`, den samme som nettets.
   const deliveredKey =
-    bundle == null || deliversWholeTeam
+    bundle == null
       ? null
-      : [userId, ...flightDeliveryFor(bundle, localScores, userId).map((player) => player.userId)].join(',');
+      : (queueGateCards({
+          userId,
+          gameMode: bundle.game.gameMode as GameMode,
+          holeSegment: bundle.game.holeSegment as HoleSegment,
+          myTeamNumber: bundle.players.find((player) => player.userId === userId)?.teamNumber ?? null,
+          sibling: bundle.segmentSibling ?? null,
+          mateIds: flightDeliveryFor(bundle, localScores, userId).map((player) => player.userId),
+        })?.join(',') ?? null);
   const deliveredIds = useRef<readonly string[] | null>(null);
   useLayoutEffect(() => {
     deliveredIds.current = deliveredKey == null ? null : deliveredKey.split(',');
@@ -419,8 +424,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const sharedHoles = myCaptainId != null && modeCollapsesToTeamCard(mode, 18);
   // «Leverer laget samlet?» styrer alt som sier noe om leveringen, og handicapet
   // i toppen. I Patsome leverer hver spiller sitt eget kort.
-  // Utregnet over de tidlige svarene, for køvakta trenger svaret der (K11-3).
-  const teamMode = deliversWholeTeam;
+  const teamMode = myCaptainId != null && deliveryCoversWholeTeam(mode);
   const myTeamCard = teamMode
     ? findMyTeamCard(buildTeamCards(roster, nameLookup(bundle.players)), userId)
     : null;

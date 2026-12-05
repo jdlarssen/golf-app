@@ -9,7 +9,8 @@
 // element i karantene holder ikke igjen låsen, for det når aldri serveren ved å
 // vente. Men et avslag fra før skjermen fikk fokus, kan skyldes en tilstand som
 // er borte nå. Derfor teller avslag også (`isBlockingItem`) til en tømming er
-// ferdig etter at skjermen fikk fokus: da har hvert element fått ett forsøk til.
+// ferdig etter at skjermen fikk fokus. Da har elementene som regel fått ett
+// forsøk til, men ikke alltid: se `drainedSince`.
 // Hvert fokus teller på nytt, for en skjerm som Hjem for spillet blir stående
 // montert under hullene hele runden. Scorecard
 // bruker ikke denne hooken, bare `drainedSince` (K11-3): «Lever scorekort»
@@ -75,8 +76,12 @@ function countWaiting(waiting: Waiting, narrow: QueueGateNarrow | undefined): Qu
 }
 
 /**
- * En tømming er ferdig etter `since` (ms): da har hvert element fått ett forsøk
- * til. Scorekortet bruker den også (K11-3), med sin egen regel for hva som teller.
+ * En tømming er ferdig etter `since` (ms). Det beviser ikke at hvert element
+ * har fått et nytt forsøk: tømmingen stopper ved første nettfeil og setter
+ * likevel stemplet (`data/syncWorker.ts`, #1954 D2), så elementene bak feilen
+ * er ikke prøvd igjen og beholder sin gamle feil. Et eldre avslag der kan da
+ * slutte å telle uten nytt forsøk. Scorekortet bruker den også (K11-3), med
+ * sin egen regel for hva som teller.
  */
 export function drainedSince(since: number | null): boolean {
   const last = getLastDrain();
