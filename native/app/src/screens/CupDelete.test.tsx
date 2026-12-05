@@ -116,6 +116,7 @@ describe('CupDelete', () => {
   });
 
   it('startet imens: sier det, og knappen er borte', async () => {
+    (fetchCup as jest.Mock).mockResolvedValueOnce({ ok: true, view: { status: 'active' } });
     (deleteCup as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'not_draft' });
     const navigation = await renderScreen();
     await fireEvent.press(screen.getByTestId('cup-delete-submit'));
@@ -140,6 +141,25 @@ describe('CupDelete', () => {
     expect(locked).toHaveTextContent(/Cupen er avsluttet/);
     expect(locked).toHaveTextContent(/En avsluttet cup kan ikke slettes i appen\./);
     expect(locked).not.toHaveTextContent(/i gang/);
+  });
+
+  // K9-6: the page said «Cupen er startet» before the status was in, and kept it offline.
+  it('låst, og statusen er ikke hentet ennå: ventesymbolet', async () => {
+    (fetchCup as jest.Mock).mockReturnValueOnce(new Promise(() => undefined));
+    answer({ ok: true, view: preview({ draft: false }) });
+    await renderScreen();
+    expect(screen.getByTestId('cup-delete-loading')).toBeTruthy();
+    expect(screen.queryByTestId('cup-delete-locked')).toBeNull();
+  });
+
+  it('låst, og statusen kan ikke hentes: en nøytral tekst og «Avbryt»', async () => {
+    (fetchCup as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
+    answer({ ok: true, view: preview({ draft: false }) });
+    await renderScreen();
+    expect(screen.getByTestId('cup-delete-locked')).toHaveTextContent(
+      'Cupen kan ikke slettesEn cup som er startet eller avsluttet, kan ikke slettes i appen.',
+    );
+    expect(screen.getByTestId('cup-delete-cancel')).toBeTruthy();
   });
 
   it('en cup som pågår: «startet»-teksten', async () => {

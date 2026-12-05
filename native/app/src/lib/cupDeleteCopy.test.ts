@@ -61,11 +61,19 @@ describe('hva appen sier når det ikke går', () => {
       body: 'En avsluttet cup kan ikke slettes i appen.',
     });
     expect(lockedTextFor('finished').body).not.toMatch(/i gang/);
-    for (const status of ['active', 'draft', null] as const) {
+    for (const status of ['active', 'draft'] as const) {
       expect(lockedTextFor(status)).toEqual({
         heading: 'Cupen er startet',
         body: 'En cup som er i gang, kan ikke slettes i appen.',
       });
     }
+  });
+
+  // K9-6: a status that could not be read says neither «startet» nor «avsluttet».
+  it('en ukjent status gir en nøytral tekst', () => {
+    expect(lockedTextFor('unknown')).toEqual({
+      heading: 'Cupen kan ikke slettes',
+      body: 'En cup som er startet eller avsluttet, kan ikke slettes i appen.',
+    });
   });
 });

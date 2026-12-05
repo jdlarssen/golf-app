@@ -29,15 +29,22 @@ export const DELETE_APP_TEXT = {
   lockedBody: 'En cup som er i gang, kan ikke slettes i appen.',
   lockedFinishedHeading: 'Cupen er avsluttet',
   lockedFinishedBody: 'En avsluttet cup kan ikke slettes i appen.',
+  lockedUnknownHeading: 'Cupen kan ikke slettes',
+  lockedUnknownBody: 'En cup som er startet eller avsluttet, kan ikke slettes i appen.',
 } as const;
 
 /**
  * Overskrift og tekst når slettingen er låst (K7-13). En avsluttet cup har egen
- * tekst; alt annet (pågår, ukjent status) bruker «startet»-teksten.
+ * tekst. En status som ikke kunne hentes (`'unknown'`, K9-6), får en nøytral
+ * tekst som ikke sier om cupen er startet eller avsluttet. Alt annet (pågår)
+ * bruker «startet»-teksten. Skjermen viser ventesymbolet til statusen er hentet.
  */
-export function lockedTextFor(status: AppCupStatus | null): { heading: string; body: string } {
+export function lockedTextFor(status: AppCupStatus | 'unknown'): { heading: string; body: string } {
   if (status === 'finished') {
     return { heading: DELETE_APP_TEXT.lockedFinishedHeading, body: DELETE_APP_TEXT.lockedFinishedBody };
+  }
+  if (status === 'unknown') {
+    return { heading: DELETE_APP_TEXT.lockedUnknownHeading, body: DELETE_APP_TEXT.lockedUnknownBody };
   }
   return { heading: DELETE_APP_TEXT.lockedHeading, body: DELETE_APP_TEXT.lockedBody };
 }
