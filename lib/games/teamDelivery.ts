@@ -3,6 +3,7 @@ import {
   isScrambleFamily,
   type GameMode,
 } from '@/lib/scoring/modes/types';
+import type { HoleSegment } from '@/lib/scoring/holeSegment';
 
 /**
  * Leverer én levering hele laget i dette formatet? (#1453)
@@ -18,4 +19,39 @@ import {
  */
 export function deliveryCoversWholeTeam(mode: GameMode): boolean {
   return isScrambleFamily(mode) || isAlternateShotMatchplay(mode);
+}
+
+/**
+ * K11-3 (#3042): kortene «Lever scorekort» venter på etter eier, når et slag
+ * serveren har avvist, ikke lenger skal sperre for andre spilleres kort. `null`
+ * når leveringen låser et helt lagkort, og da teller hvert slag i køen som før.
+ *
+ * Samme to regler som leverings-kjernen (`submitScorecardCore.ts`):
+ * - `teamSubmit`: et énball-lagformat der jeg har lag, låser hele lagets kort.
+ * - #1466: en levering på andre halvdel av en delt cup-dag leverer også første
+ *   halvdel, og hele laget der når søskenet er et énball-lagformat og jeg har
+ *   lag. Lagets slag der ligger på kapteinens id, ikke på kortene under.
+ *
+ * Ellers: mitt kort og makkerkortene i leveringen (`alsoFor`). Nett og app
+ * spør begge her.
+ */
+export function queueGateCards(args: {
+  userId: string;
+  gameMode: GameMode;
+  holeSegment: HoleSegment;
+  myTeamNumber: number | null;
+  sibling: { gameMode: GameMode; myTeamNumber: number | null } | null;
+  mateIds: readonly string[];
+}): string[] | null {
+  if (deliveryCoversWholeTeam(args.gameMode) && args.myTeamNumber != null) return null;
+  const sibling = args.sibling;
+  if (
+    args.holeSegment === 'back9' &&
+    sibling != null &&
+    deliveryCoversWholeTeam(sibling.gameMode) &&
+    sibling.myTeamNumber != null
+  ) {
+    return null;
+  }
+  return [args.userId, ...args.mateIds];
 }

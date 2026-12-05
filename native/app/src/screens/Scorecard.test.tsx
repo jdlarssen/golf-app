@@ -749,6 +749,34 @@ describe('Scorecard', () => {
       expect(screen.getByTestId('submit-flight')).toBeDisabled();
     });
 
+    // Andre halvdel av en delt cup-dag leverer også første halvdel (#1466), og
+    // hele laget der når den er et énball-lagformat. Lagets slag ligger på
+    // kapteinens id, som ikke står blant kortene under. Regelen er
+    // `queueGateCards` (teamDelivery.test.ts); her låses koblingen til søskenet.
+    it.each([
+      ['første halvdel er et lagformat der jeg har lag: fortsatt sperret', 'greensome_matchplay', false],
+      ['første halvdel er per spiller: knappen åpner', 'best_ball', true],
+    ])('delt cup-dag, %s', async (_label, siblingMode, opens) => {
+      drainFinishes();
+      mockState.bundle = {
+        ...mockRevealBundle,
+        game: { ...mockRevealBundle.game, id: 'half', scoreVisibility: 'live', holeSegment: 'back9' },
+        segmentSibling: { gameId: 'front9-game', gameMode: siblingMode, holeSegment: 'front9', mySubmittedAt: null, myTeamNumber: 1 },
+      } as never;
+      mockState.scores = card('half', 'me').filter((score) => score.holeNumber >= 10);
+      mockState.queue = Promise.resolve([refused('front9-game:kaptein:3')]);
+
+      await render(scorecardElement('half', jest.fn()));
+      await afterFocusChain();
+
+      if (opens) {
+        await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled());
+      } else {
+        expect(screen.getByTestId('queue-guard')).toBeTruthy();
+        expect(screen.getByTestId('submit-scorecard')).toBeDisabled();
+      }
+    });
+
     it('i et lagformat låser leveringen hele laget: knappen er fortsatt sperret', async () => {
       drainFinishes();
       mockState.bundle = mockBundle;

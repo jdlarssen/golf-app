@@ -46,7 +46,7 @@ import type { HoleSegment } from '@/lib/scoring';
 import type { AppLocale } from '@/i18n/routing';
 import { readMinTeeShots, teeShotDeliveryAdvice } from '@/lib/games/teeShots';
 import { readTeamTeeShotStatuses } from '@/lib/games/teeShotRead';
-import { deliveryCoversWholeTeam } from '@/lib/games/teamDelivery';
+import { deliveryCoversWholeTeam, queueGateCards } from '@/lib/games/teamDelivery';
 import {
   sortByTeeShotName,
   teeShotBoxText,
@@ -233,7 +233,11 @@ export default async function SubmitPage({
       ? []
       : players.filter((p) => p.team_number === me.team_number);
 
-  const deliveredUserIds = deliveredCardIds(userId, myTeam, game.game_mode, flightCards);
+  // K11-3: the cards «Lever» waits on when my own card is already in. The
+  // front9 cascade (#1466) ran when my card went in, and the server cascades
+  // only to an undelivered sibling, so no sibling is asked here. ReviewBody
+  // asks with the sibling it already loads.
+  const deliveredUserIds = deliveredCardIds(userId, game, me.team_number, null, flightCards);
 
   // Solo-modus (stableford) har null team/flight, og kopien skifter fra
   // lag-rettet til personlig: «Lever ditt scorekort» i topp-baren og en
@@ -304,7 +308,7 @@ export default async function SubmitPage({
             tournamentId={game.tournament_id}
             submitAction={submitAction}
             flightCards={flightCards}
-            deliveredUserIds={deliveredUserIds}
+            myTeamNumber={me.team_number}
             teeShotBox={teeShotBox}
             markerOptions={markerOptions}
             markerNote={markerNote}
@@ -328,7 +332,7 @@ async function ReviewBody({
   tournamentId,
   submitAction,
   flightCards,
-  deliveredUserIds,
+  myTeamNumber,
   teeShotBox,
   markerOptions,
   markerNote,
@@ -349,8 +353,8 @@ async function ReviewBody({
   submitAction: (formData: FormData) => void | Promise<void>;
   /** #2200: the flightmates' cards this delivery also covers. */
   flightCards: readonly FlightDeliveryCard[];
-  /** K11-3: the cards this delivery locks; undefined in a team format. */
-  deliveredUserIds: readonly string[] | undefined;
+  /** K11-3: my team on this game (null without one), for the queue gate. */
+  myTeamNumber: number | null;
   /** #2580: someone on a team in this delivery lacks tee shots. */
   teeShotBox: TeeShotBoxData | null;
   /** #2661: the marker picker in a simulator league, else undefined. */
@@ -376,6 +380,14 @@ async function ReviewBody({
       : null;
   const showWholeRoundNotice =
     front9Sibling != null && front9Sibling.mySubmittedAt == null;
+  // K11-3: the cards «Lever» waits on; the sibling decides it too (#1466).
+  const deliveredUserIds = deliveredCardIds(
+    currentUserId,
+    { game_mode: gameMode, hole_segment: holeSegment },
+    myTeamNumber,
+    front9Sibling,
+    flightCards,
+  );
 
   const [holesRes, scoresRes] = await Promise.all([
     supabase
@@ -801,18 +813,28 @@ function submitLayout(
 }
 
 /**
- * K11-3 (#3042): the cards this delivery locks, mine and the flightmates', for
- * the queue gate. A team format locks the whole team, and every queued stroke
- * blocks there (`undefined`), as in the app's scorecard.
+ * K11-3 (#3042): the cards «Lever» waits on by owner, for the queue gate
+ * (`queueGateCards`, the app asks the same). `undefined` when the delivery
+ * locks a whole team's card, here or in the front9 sibling: every queued
+ * stroke blocks there.
  */
 function deliveredCardIds(
   userId: string,
-  myTeam: Parameters<typeof teamScoreOwnerId>[0],
-  gameMode: Parameters<typeof deliveryCoversWholeTeam>[0],
+  game: { game_mode: GameMode; hole_segment: HoleSegment },
+  myTeamNumber: number | null,
+  sibling: { gameMode: GameMode; myTeamNumber: number | null } | null,
   flightCards: readonly { userId: string }[],
 ): string[] | undefined {
-  if (teamScoreOwnerId(myTeam) != null && deliveryCoversWholeTeam(gameMode)) return undefined;
-  return [userId, ...flightCards.map((c) => c.userId)];
+  return (
+    queueGateCards({
+      userId,
+      gameMode: game.game_mode,
+      holeSegment: game.hole_segment,
+      myTeamNumber,
+      sibling,
+      mateIds: flightCards.map((c) => c.userId),
+    }) ?? undefined
+  );
 }
 
 /** The cards a tap on «Lever» sends in: my own (unless it is in) and the flight's. */
