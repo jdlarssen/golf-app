@@ -666,6 +666,34 @@ describe('OrganiserSection — køsperren (K11-2a)', () => {
     await waitFor(() => expect(withdrawPlayer).toHaveBeenCalledTimes(1));
   });
 
+  it('en avledet kamp venter på slagene under vertsspillet, der telefonen lagrer dem', async () => {
+    mockQueueState.strokes = [queuedStroke(`host-1:${MATE}:5`)];
+    await render(
+      <OrganiserSection
+        bundle={bundle('active', { sourceGameId: 'host-1' })}
+        userId={ME}
+        onChanged={jest.fn()}
+        onFinish={jest.fn()}
+        onOpenPayments={jest.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId(`organiser-withdraw-${MATE}`)).toBeDisabled());
+    await fireEvent.press(screen.getByTestId(`organiser-withdraw-${MATE}`));
+    expect(withdrawPlayer).not.toHaveBeenCalled();
+  });
+
+  it('«Trekk meg»: et slag som kommer i køen etter siste lesing, holder trekket igjen', async () => {
+    await renderActive();
+    await waitFor(() => expect(screen.getByTestId('organiser-withdraw-self')).toBeEnabled());
+
+    mockQueueState.strokes = [queuedStroke(`game-1:${MATE}:5`)];
+    await fireEvent.press(screen.getByTestId('organiser-withdraw-self'));
+
+    await waitFor(() => expect(screen.getByTestId('organiser-withdraw-self')).toBeDisabled());
+    expect(withdrawSelf).not.toHaveBeenCalled();
+  });
+
   it('«Trekk meg» venter også på slag tastet for makkeren', async () => {
     mockQueueState.strokes = [queuedStroke(`game-1:${MATE}:5`)];
     await renderActive();

@@ -81,6 +81,7 @@ import { withdrawSelf } from '../../data/withdrawSelf';
 import { displayName } from '../../lib/display';
 import { queueGuardText, queueSyncingLabel } from '../../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../../lib/useQueueGate';
+import { scoresGameId } from '../../lib/segmentRound';
 import {
   describeInviteFailure,
   describeInviteSuccess,
@@ -146,7 +147,10 @@ export function OrganiserSection({
   // avvises etterpå og er tapt, så knappene venter til det er sendt. «Trekk meg»
   // venter på hele runden: trekket tar fra telefonen retten til å føre for
   // makkerne. «Trekk» på en annen spiller venter bare på den spillerens slag.
-  const { counts: queueCountsFor, confirmClear } = useQueueGate([bundle.game.id]);
+  // En avledet cup-kamp lagrer slagene under vertsspillet (`scoresGameId`).
+  const { counts: queueCountsFor, confirmClear } = useQueueGate([
+    ...new Set([bundle.game.id, scoresGameId(bundle.game)]),
+  ]);
   const [picking, setPicking] = useState(false);
   const [candidates, setCandidates] = useState<RosterCandidate[] | null>(null);
   const [candidatesFailed, setCandidatesFailed] = useState(false);
@@ -495,7 +499,7 @@ export function OrganiserSection({
 
                   {canPull ? (
                     <Tap
-                      style={[ui.buttonSecondary, styles.rowAction]}
+                      style={[ui.buttonSecondary, styles.rowAction, rowQueueBlocked && styles.queueBlocked]}
                       hitSlop={ROW_ACTION_SLOP}
                       disabled={busy || rowQueueBlocked}
                       testID={`organiser-withdraw-${player.userId}`}
@@ -575,7 +579,7 @@ export function OrganiserSection({
 
       {showOwnRowWithdraw ? (
         <Tap
-          style={[ui.buttonSecondary, styles.rowButton]}
+          style={[ui.buttonSecondary, styles.rowButton, isQueueBlocked(selfQueue) && styles.queueBlocked]}
           disabled={busy || isQueueBlocked(selfQueue)}
           testID="organiser-withdraw-self"
           onPress={() =>
@@ -772,6 +776,8 @@ function ChipRow({
 const ROW_ACTION_SLOP = { top: 4, bottom: 4 };
 
 const styles = StyleSheet.create({
+  // K11-2a: en knapp køsperren holder igjen, ser sperret ut.
+  queueBlocked: { opacity: 0.45 },
   // #2700: én rad per spiller, skilt med en varm hårlinje (designets
   // `--row-divider-warm`), i stedet for løse knapper mellom navnene.
   list: { borderRadius: 16, gap: 0, paddingVertical: 4 },

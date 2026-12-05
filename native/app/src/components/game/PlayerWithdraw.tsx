@@ -31,6 +31,7 @@ import { useTheme } from '../../theme';
 
 export function PlayerWithdraw({
   gameId,
+  scoresGameId,
   gameName,
   kind,
   onChanged,
@@ -38,6 +39,8 @@ export function PlayerWithdraw({
   onCup,
 }: {
   gameId: string;
+  /** Spillet slagene lagres under: vertsspillet for en avledet cup-kamp. */
+  scoresGameId?: string;
   gameName: string;
   kind: PlayerWithdrawKind;
   onChanged: () => Promise<void>;
@@ -52,7 +55,9 @@ export function PlayerWithdraw({
   // til å føre for makkerne. Et slag i telefonens kø for runden avvises etterpå
   // og er tapt, så lenka venter til køen er tom. Cup-lenka åpner bare cupens
   // egen skjerm, som har sin egen sperre.
-  const { counts: queueCountsFor, confirmClear } = useQueueGate(kind === 'cup' ? [] : [gameId]);
+  const { counts: queueCountsFor, confirmClear } = useQueueGate(
+    kind === 'cup' ? [] : [...new Set([gameId, scoresGameId ?? gameId])],
+  );
   const queue = queueCountsFor();
   const queueBlocked = isQueueBlocked(queue);
   const queueSyncing = queue != null && queueBlocked;

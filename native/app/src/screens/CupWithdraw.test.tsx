@@ -241,6 +241,18 @@ describe('køsperren (K11-2a)', () => {
     await waitFor(() => expect(data().withdrawCupPlayer).toHaveBeenCalledTimes(1));
   });
 
+  it('arrangøren: et slag for spilleren som kommer i køen etter siste lesing, holder trekket igjen', async () => {
+    mockView = { ok: true, view: asAdmin() };
+    await renderWithdraw('ola');
+    await waitFor(() => expect(screen.getByTestId('cup-withdraw-submit')).toBeEnabled());
+
+    mockQueueState.strokes = [queuedStroke('s1:ola:9')];
+    await fireEvent.press(screen.getByTestId('cup-withdraw-submit'));
+
+    await waitFor(() => expect(screen.getByTestId('cup-withdraw-submit')).toBeDisabled());
+    expect(data().withdrawCupPlayer).not.toHaveBeenCalled();
+  });
+
   it('et slag som kommer i køen etter siste lesing, holder trekket igjen', async () => {
     mockView = { ok: true, view: view() };
     await renderWithdraw();
