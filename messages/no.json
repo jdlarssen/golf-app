@@ -6721,6 +6721,7 @@
       "matchInProgress": "Pågår",
       "matchDraft": "Ikke startet",
       "matchPlayed": "Spilt",
+      "matchEnded": "Avsluttet",
       "matchScorecardsSubmitted": "Scorekort levert",
       "resultsDoor": "Se resultatene",
       "matchDecidedHalved": "Halvert — {name} trakk seg",

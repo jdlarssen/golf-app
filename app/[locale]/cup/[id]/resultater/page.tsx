@@ -14,6 +14,7 @@ import { isTeamMatchGameMode } from '@/lib/cup/computeCupLeaderboard';
 import { computeCupPlayerPoints } from '@/lib/cup/computeCupPlayerPoints';
 import { computeCupMvp, computeCupUnderperformer } from '@/lib/cup/computeCupAwards';
 import { formatPoints } from '@/lib/cup/formatPoints';
+import { CUP_MATCH_STATUS_MESSAGE_KEY, cupMatchStatusKey } from '@/lib/cup/cupMatchStatusLabel';
 import { buildSideAwardDetails } from '@/lib/cup/sideAwardDetails';
 import { CupPlayerPoints } from './CupPlayerPoints';
 import { CupAwards } from './CupAwards';
@@ -219,7 +220,18 @@ export default async function CupResultsPage({ params }: { params: Params }) {
             {leaderboard.matches.map((m) => {
               const isFinishedMatch = m.status === 'finished';
               const isActive = m.status === 'active';
-              const scoreLabel = isFinishedMatch
+              // #3042 K9-7: a match «Avslutt likevel» stopped has no result.
+              // It says «Avsluttet», as on the cup page, not «0–0».
+              const ended =
+                cupMatchStatusKey({
+                  status: m.status,
+                  allScorecardsSubmitted: m.allScorecardsSubmitted ?? false,
+                  withdrawal: m.withdrawal,
+                  result: m.result,
+                }) === 'ended';
+              const scoreLabel = ended
+                ? t(CUP_MATCH_STATUS_MESSAGE_KEY.ended)
+                : isFinishedMatch
                 ? `${formatPoints(m.pointsTeam1, locale)}–${formatPoints(m.pointsTeam2, locale)}`
                 : isActive
                   ? t('public.matchInProgress')

@@ -171,6 +171,7 @@ export async function CupMatchList({
               status: m.status,
               allScorecardsSubmitted: m.allScorecardsSubmitted ?? false,
               withdrawal: m.withdrawal,
+              result: m.result,
             });
             const statusLabel = t(
               CUP_MATCH_STATUS_MESSAGE_KEY[statusKey],

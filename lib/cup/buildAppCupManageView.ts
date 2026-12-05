@@ -90,6 +90,7 @@ export function buildAppCupManageView(
       status: match.status,
       allScorecardsSubmitted: match.allScorecardsSubmitted ?? false,
       withdrawal: match.withdrawal,
+      result: match.result,
     });
     return {
       gameId: match.gameId,

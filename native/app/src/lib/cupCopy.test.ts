@@ -17,6 +17,7 @@ describe('ordlyden er nettets', () => {
     ['matchInProgress', web.public.matchInProgress],
     ['matchDraft', web.public.matchDraft],
     ['matchPlayed', web.public.matchPlayed],
+    ['matchEnded', web.public.matchEnded],
     ['matchScorecardsSubmitted', web.public.matchScorecardsSubmitted],
     ['matchDecidedHalved', web.public.matchDecidedHalved],
     ['matchDecidedWalkover', web.public.matchDecidedWalkover],
@@ -85,6 +86,11 @@ describe('linjene', () => {
     expect(matchStatusLabel({ ...base, status: 'decidedHalved' })).toBe('Halvert — Kari trakk seg');
     expect(matchStatusLabel({ ...base, status: 'playOnPending' })).toBe('Valg venter — Kari trakk seg');
     expect(matchStatusLabel({ ...base, status: 'played' })).toBe('Spilt');
+  });
+
+  // K9-7: a match «Avslutt likevel» stopped is «Avsluttet», the word a stopped game has.
+  it('en kamp avsluttet uten resultat står som «Avsluttet»', () => {
+    expect(matchStatusLabel({ withdrawnName: '', walkoverTeam: '', status: 'ended' })).toBe('Avsluttet');
   });
 
   // K7-11: a match in a started cup that nobody has begun is «Ikke startet»,

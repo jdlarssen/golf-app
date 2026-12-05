@@ -19,6 +19,7 @@ export const CUP_TEXT = {
   matchInProgress: 'Pågår',
   matchDraft: 'Ikke startet',
   matchPlayed: 'Spilt',
+  matchEnded: 'Avsluttet',
   matchScorecardsSubmitted: 'Scorekort levert',
   matchDecidedHalved: 'Halvert — {name} trakk seg',
   matchDecidedWalkover: 'Walkover til {team} — {name} trakk seg',
@@ -122,6 +123,8 @@ export function matchStatusLabel(match: Pick<AppCupMatch, 'status' | 'withdrawnN
   switch (match.status) {
     case 'played':
       return CUP_TEXT.matchPlayed;
+    case 'ended':
+      return CUP_TEXT.matchEnded;
     case 'scorecardsSubmitted':
       return CUP_TEXT.matchScorecardsSubmitted;
     case 'inProgress':

@@ -5,24 +5,34 @@ import {
   CUP_MATCH_STATUS_MESSAGE_KEY,
 } from './cupMatchStatusLabel';
 import type { CupMatchWithdrawal } from './cupWithdrawalOutcome';
+import no from '@/messages/no.json';
+import en from '@/messages/en.json';
+
+const WON = { winnerSide: 1 as const, formatted: '3&2' };
 
 describe('cupMatchStatusKey', () => {
-  it('finished → played, regardless of submissions', () => {
-    expect(cupMatchStatusKey({ status: 'finished', allScorecardsSubmitted: false })).toBe('played');
-    expect(cupMatchStatusKey({ status: 'finished', allScorecardsSubmitted: true })).toBe('played');
+  it('finished with a result → played, regardless of submissions', () => {
+    expect(cupMatchStatusKey({ status: 'finished', allScorecardsSubmitted: false, result: WON })).toBe('played');
+    expect(cupMatchStatusKey({ status: 'finished', allScorecardsSubmitted: true, result: WON })).toBe('played');
+  });
+
+  // #3042 K9-7: «Avslutt likevel» leaves a finished match without a result.
+  // It was not played, so it says «Avsluttet», not «Spilt».
+  it('finished without a decision → ended', () => {
+    expect(cupMatchStatusKey({ status: 'finished', allScorecardsSubmitted: true, result: null })).toBe('ended');
   });
 
   it('active + all submitted → scorecardsSubmitted', () => {
-    expect(cupMatchStatusKey({ status: 'active', allScorecardsSubmitted: true })).toBe('scorecardsSubmitted');
+    expect(cupMatchStatusKey({ status: 'active', allScorecardsSubmitted: true, result: null })).toBe('scorecardsSubmitted');
   });
 
   it('active + not all submitted → inProgress', () => {
-    expect(cupMatchStatusKey({ status: 'active', allScorecardsSubmitted: false })).toBe('inProgress');
+    expect(cupMatchStatusKey({ status: 'active', allScorecardsSubmitted: false, result: null })).toBe('inProgress');
   });
 
   it('draft/scheduled → notStarted, regardless of submissions', () => {
-    expect(cupMatchStatusKey({ status: 'draft', allScorecardsSubmitted: false })).toBe('notStarted');
-    expect(cupMatchStatusKey({ status: 'scheduled', allScorecardsSubmitted: true })).toBe('notStarted');
+    expect(cupMatchStatusKey({ status: 'draft', allScorecardsSubmitted: false, result: null })).toBe('notStarted');
+    expect(cupMatchStatusKey({ status: 'scheduled', allScorecardsSubmitted: true, result: null })).toBe('notStarted');
   });
 });
 
@@ -35,7 +45,14 @@ describe('CUP_MATCH_STATUS_MESSAGE_KEY', () => {
       decidedHalved: 'public.matchDecidedHalved',
       decidedWalkover: 'public.matchDecidedWalkover',
       notStarted: 'public.matchDraft',
+      ended: 'public.matchEnded',
     });
+  });
+
+  // K9-7: a match without a result gets the word a stopped game has today.
+  it('says «Avsluttet» for a match without a result, the same word as a finished game', () => {
+    expect(no.cup.public.matchEnded).toBe(no.gameStatus.finished);
+    expect(en.cup.public.matchEnded).toBe(en.gameStatus.finished);
   });
 });
 
@@ -63,6 +80,7 @@ describe('cupMatchStatusKey — avgjort ved trekk (#1814)', () => {
         status: 'scheduled',
         allScorecardsSubmitted: false,
         withdrawal: halved,
+        result: null,
       }),
     ).toBe('decidedHalved');
   });
@@ -73,22 +91,23 @@ describe('cupMatchStatusKey — avgjort ved trekk (#1814)', () => {
         status: 'scheduled',
         allScorecardsSubmitted: false,
         withdrawal: walkover,
+        result: null,
       }),
     ).toBe('decidedWalkover');
   });
 
   it('lar «Spilt» og «Pågår» gå foran — de er ikke avgjort ved trekk', () => {
     expect(
-      cupMatchStatusKey({ status: 'finished', allScorecardsSubmitted: true, withdrawal: halved }),
+      cupMatchStatusKey({ status: 'finished', allScorecardsSubmitted: true, withdrawal: halved, result: null }),
     ).toBe('played');
     expect(
-      cupMatchStatusKey({ status: 'active', allScorecardsSubmitted: false, withdrawal: halved }),
+      cupMatchStatusKey({ status: 'active', allScorecardsSubmitted: false, withdrawal: halved, result: null }),
     ).toBe('inProgress');
   });
 
   it('faller til notStarted uten trekk', () => {
     expect(
-      cupMatchStatusKey({ status: 'scheduled', allScorecardsSubmitted: false, withdrawal: null }),
+      cupMatchStatusKey({ status: 'scheduled', allScorecardsSubmitted: false, withdrawal: null, result: null }),
     ).toBe('notStarted');
   });
 });
