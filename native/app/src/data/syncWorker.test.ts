@@ -1059,6 +1059,33 @@ describe('drainQueue: klokka går for fort (K11-1, #3042)', () => {
     expect((await listQueue(db))[0]).toMatchObject({ createdAt: NEWER, attemptCount: 0, lastError: null });
   });
 
+  it('omstemplingen har en grense: en serverrad stemplet foran serverens klokke gir vanlig nytt forsøk, ingen ny kjøring', async () => {
+    // Et admin-skriv (0109 slipper admin gjennom) lot serverraden stå 59 minutter
+    // foran serverens klokke. Stempelet + 1 ms er da radens eget, og 0109 avviser
+    // det igjen. Å stemple om enda en gang ville gått i løkke for alltid.
+    const { supabase, queryStub, routeFrom } = mocks();
+    await typeStroke(4);
+    supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: FUTURE_CLOCK_ERROR } });
+    routeFrom({
+      scores: [queryStub({ data: { client_updated_at: '2026-08-30T10:59:59.999+00:00' }, error: null })],
+    });
+
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    await drainQueue('test');
+    await jest.advanceTimersByTimeAsync(20);
+
+    expect(supabase.rpc).toHaveBeenCalledTimes(1);
+    const { getDb, getScore, listQueue, scoreKey } = require('./db') as Db;
+    const db = await getDb();
+    expect(await getScore(db, scoreKey(GAME, ME, 1))).toMatchObject({ clientUpdatedAt: FAST_CLOCK });
+    expect((await listQueue(db))[0]).toMatchObject({
+      createdAt: FAST_CLOCK,
+      attemptCount: 1,
+      lastError: FUTURE_CLOCK_ERROR,
+      abandonedAt: null,
+    });
+  });
+
   it('serveren har ingen rad: elementet prøver igjen som før, urørt', async () => {
     const { supabase, queryStub, routeFrom } = mocks();
     await typeStroke(4);

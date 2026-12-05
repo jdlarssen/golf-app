@@ -973,6 +973,31 @@ describe('drainQueue — a phone clock more than 5 minutes fast (K11-1, #3042)',
     expect(fake.syncQueue.get(ID)).toMatchObject({ createdAt: NEWER, attemptCount: 0, lastError: null });
   });
 
+  it('the restamp is bounded: a server row stamped ahead of the server clock gives a plain retry, no new run', async () => {
+    // An admin write (0109 lets admins through) left the server row 59 minutes
+    // ahead of the server clock, so the stamp + 1 ms is the row's own stamp and
+    // 0109 refuses it again. Restamping once more would loop forever.
+    seedScore(4, FAST_CLOCK);
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: FUTURE_CLOCK_ERROR } });
+    maybeSingleMock.mockResolvedValueOnce({
+      data: { client_updated_at: '2026-12-05T10:59:59.999+00:00' },
+      error: null,
+    });
+
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+    expect(fake.scores.get(ID)!.clientUpdatedAt).toBe(FAST_CLOCK);
+    expect(fake.syncQueue.get(ID)).toMatchObject({
+      createdAt: FAST_CLOCK,
+      attemptCount: 1,
+      lastError: FUTURE_CLOCK_ERROR,
+    });
+    expect(fake.syncQueue.get(ID)?.abandonedAt).toBeUndefined();
+  });
+
   it('the server has no row: the item retries as before, untouched', async () => {
     seedScore(4, FAST_CLOCK);
     rpcMock.mockResolvedValueOnce({ data: null, error: { message: FUTURE_CLOCK_ERROR } });
