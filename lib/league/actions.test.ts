@@ -808,7 +808,7 @@ describe('startLeagueRoundFlight — rollback on game_players failure (#737)', (
       { data: [{ user_id: 'u1' }, { user_id: 'u2' }] },
       // 4. game_players.insert FAILS (the roster is on the admin client, S1)
       { error: { message: 'boom' } },
-      // 6. rollback: games.delete().eq('id','g1') — the player's own client,
+      // 5. rollback: games.delete().eq('id','g1') — the player's own client,
       //    under "games creator delete" (created_by is the player)
       { error: null },
     ]);

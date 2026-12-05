@@ -312,10 +312,13 @@ describe('startLeagueRoundFlightCore — co-players\' gender on the service clie
     const rows = user.__fromCalls.find((c) => c.table === 'game_players' && c.method === 'insert')
       ?.args[0] as Array<{ user_id: string; tee_gender: string }> | undefined;
     const genderRead = adminMock.__fromCalls.find((c) => c.table === 'users' && c.method === 'select');
+    const genderIds = adminMock.__fromCalls.find((c) => c.table === 'users' && c.method === 'in');
     expect({
       result,
       tees: rows?.map((row) => [row.user_id, row.tee_gender]),
       readOnService: genderRead?.args[0],
+      // Only the flight's members, never the whole table.
+      readsIds: genderIds?.args,
       starterReadsUsers: user.__fromCalls.some((c) => c.table === 'users'),
     }).toEqual({
       result: { ok: true, gameId: 'g1' },
@@ -324,6 +327,7 @@ describe('startLeagueRoundFlightCore — co-players\' gender on the service clie
         ['u2', 'ladies'],
       ],
       readOnService: 'id, gender',
+      readsIds: ['id', ['u1', 'u2']],
       starterReadsUsers: false,
     });
   });
