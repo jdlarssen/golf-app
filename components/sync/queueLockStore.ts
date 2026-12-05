@@ -43,6 +43,16 @@ let query: Subscription | null = null;
 let drainPoll: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<() => void>();
 
+/**
+ * Dexie could not open IndexedDB at all (missing, or blocked as in some private
+ * windows): no queue can exist, so nothing waits. Any other read error holds:
+ * the queue is there, and it may have strokes in it.
+ */
+function isNoDatabase(err: unknown): boolean {
+  const name = err instanceof Error ? err.name : null;
+  return name === 'MissingAPIError' || name === 'OpenFailedError';
+}
+
 function publish(next: QueueLockSnapshot) {
   snapshot = next;
   listeners.forEach((listener) => listener());
@@ -55,10 +65,11 @@ function start() {
     Promise.all([localDb.syncQueue.toArray(), localDb.teeShotQueue.toArray()]),
   ).subscribe({
     next: ([strokes, teeShots]) => publish({ read: true, strokes, teeShots, drained }),
-    // No IndexedDB (a private window, blocked site data): no queue to wait for.
+    // No IndexedDB: no queue to wait for. Another read error keeps the
+    // snapshot as it was, so a page that has not read the queue stays held.
     error: (err: unknown) => {
       console.error('[queueLockStore] queue read failed', err);
-      publish({ read: true, strokes: NONE, teeShots: NONE, drained });
+      if (isNoDatabase(err)) publish({ read: true, strokes: NONE, teeShots: NONE, drained });
     },
   });
   // The same signal as the app's gate (`drainedSince`): a pass over the queue
@@ -124,9 +135,10 @@ export function countHeld(items: QueueLockItems, { gameIds, playerId }: QueueLoc
 /**
  * Reads the queue once more, right before the call (the app's `confirmClear`):
  * a stroke written in another tab, or between Dexie's notice and the next
- * render, must not be locked out. No IndexedDB: no queue.
+ * render, must not be locked out. No IndexedDB: no queue. Another read error
+ * gives `null`, and the call is not made, as the app's `confirmClear` refuses.
  */
-export async function readQueueNow(): Promise<QueueLockItems> {
+export async function readQueueNow(): Promise<QueueLockItems | null> {
   try {
     const [strokes, teeShots] = await Promise.all([
       localDb.syncQueue.toArray(),
@@ -135,6 +147,6 @@ export async function readQueueNow(): Promise<QueueLockItems> {
     return { strokes, teeShots, drained };
   } catch (err: unknown) {
     console.error('[queueLockStore] queue read failed', err);
-    return { strokes: NONE, teeShots: NONE, drained };
+    return isNoDatabase(err) ? { strokes: NONE, teeShots: NONE, drained } : null;
   }
 }
