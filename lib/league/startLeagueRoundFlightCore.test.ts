@@ -66,10 +66,12 @@ function userQueue(
     { data: ROUND },
     { data: league(isSimulator, hcp) },
     { data: members.map((user_id) => ({ user_id })) },
-    { data: [{ id: 'u1', gender: 'mens' }] },
     { error: null }, // game_players insert
   ];
 }
+
+/** S1 (#3042): the genders, read on the service client right after the round locks. */
+const GENDERS: QueryResult = { data: [{ id: 'u1', gender: 'mens' }] };
 
 function userClient(queue: QueryResult[]) {
   return buildSupabaseMock(queue) as unknown as SupabaseClient<Database> & {
@@ -89,6 +91,7 @@ describe('startLeagueRoundFlightCore — the marker rule follows the league (#26
   it('a simulator league starts a flight of one', async () => {
     adminMock = buildSupabaseMock([
       { data: [] }, // round locks: nobody has played
+      GENDERS,
       { count: 0 }, // no game for the round yet
       { data: [{ id: 'r1' }] }, // the freeze
       { data: { id: 'g1' } }, // the flight game
@@ -117,8 +120,8 @@ describe('startLeagueRoundFlightCore — the league handicap share and cap (#266
   ])('%s: the flight game carries both', async (_label, isSimulator, pct, cap) => {
     adminMock = buildSupabaseMock(
       isSimulator
-        ? [{ data: [] }, { count: 0 }, { data: [{ id: 'r1' }] }, { data: { id: 'g1' } }]
-        : [{ data: [] }, { data: { id: 'g1' } }],
+        ? [{ data: [] }, GENDERS, { count: 0 }, { data: [{ id: 'r1' }] }, { data: { id: 'g1' } }]
+        : [{ data: [] }, GENDERS, { data: { id: 'g1' } }],
     );
     const user = userClient(
       userQueue(isSimulator, ['u1', 'u2'], { hcp_allowance_pct: pct, hcp_max_strokes: cap }),
@@ -139,7 +142,7 @@ describe('startLeagueRoundFlightCore — the league handicap share and cap (#266
 
 describe('startLeagueRoundFlightCore — the flight carries the round (#2688)', () => {
   it('names the flight game after the league and the round', async () => {
-    adminMock = buildSupabaseMock([{ data: [] }, { data: { id: 'g1' } }]);
+    adminMock = buildSupabaseMock([{ data: [] }, GENDERS, { data: { id: 'g1' } }]);
     const { startLeagueRoundFlightCore } = await import('./startLeagueRoundFlightCore');
     await startLeagueRoundFlightCore(userClient(userQueue(false, ['u1', 'u2'])), 'u1', 'r1', ['u2']);
     const insert = adminMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'insert');
@@ -154,14 +157,14 @@ describe('startLeagueRoundFlightCore — the marker approves a simulator card (#
       | undefined;
 
   it('a simulator flight is created with peer approval on', async () => {
-    adminMock = buildSupabaseMock([{ data: [] }, { count: 1 }, { data: { id: 'g1' } }]);
+    adminMock = buildSupabaseMock([{ data: [] }, GENDERS, { count: 1 }, { data: { id: 'g1' } }]);
     const { startLeagueRoundFlightCore } = await import('./startLeagueRoundFlightCore');
     await startLeagueRoundFlightCore(userClient(userQueue(true)), 'u1', 'r1', []);
     expect(inserted()?.require_peer_approval).toBe(true);
   });
 
   it('a regular league flight keeps peer approval off', async () => {
-    adminMock = buildSupabaseMock([{ data: [] }, { data: { id: 'g3' } }]);
+    adminMock = buildSupabaseMock([{ data: [] }, GENDERS, { data: { id: 'g3' } }]);
     const { startLeagueRoundFlightCore } = await import('./startLeagueRoundFlightCore');
     await startLeagueRoundFlightCore(userClient(userQueue(false)), 'u1', 'r1', ['u2']);
     expect(inserted()?.require_peer_approval).toBe(false);
@@ -172,6 +175,7 @@ describe('startLeagueRoundFlightCore — the settings freeze (#2638)', () => {
   it('freezes the league default into the round before the game insert', async () => {
     adminMock = buildSupabaseMock([
       { data: [] },
+      GENDERS,
       { count: 0 },
       { data: [{ id: 'r1' }] },
       { data: { id: 'g1' } },
@@ -190,7 +194,7 @@ describe('startLeagueRoundFlightCore — the settings freeze (#2638)', () => {
   });
 
   it('a freeze that touches no row refuses with settings_freeze_failed and inserts nothing', async () => {
-    adminMock = buildSupabaseMock([{ data: [] }, { count: 0 }, { data: [] }]);
+    adminMock = buildSupabaseMock([{ data: [] }, GENDERS, { count: 0 }, { data: [] }]);
     const { startLeagueRoundFlightCore } = await import('./startLeagueRoundFlightCore');
     const result = await startLeagueRoundFlightCore(userClient(userQueue(true)), 'u1', 'r1', []);
     expect({ result, inserted: calls().includes('games.insert') }).toEqual({
@@ -200,7 +204,7 @@ describe('startLeagueRoundFlightCore — the settings freeze (#2638)', () => {
   });
 
   it('a round that already has a game is not frozen again', async () => {
-    adminMock = buildSupabaseMock([{ data: [] }, { count: 1 }, { data: { id: 'g2' } }]);
+    adminMock = buildSupabaseMock([{ data: [] }, GENDERS, { count: 1 }, { data: { id: 'g2' } }]);
     const { startLeagueRoundFlightCore } = await import('./startLeagueRoundFlightCore');
     const result = await startLeagueRoundFlightCore(userClient(userQueue(true)), 'u1', 'r1', []);
     expect({ result, froze: calls().includes('league_rounds.update') }).toEqual({
@@ -210,7 +214,7 @@ describe('startLeagueRoundFlightCore — the settings freeze (#2638)', () => {
   });
 
   it('a regular league does not freeze anything', async () => {
-    adminMock = buildSupabaseMock([{ data: [] }, { data: { id: 'g3' } }]);
+    adminMock = buildSupabaseMock([{ data: [] }, GENDERS, { data: { id: 'g3' } }]);
     const { startLeagueRoundFlightCore } = await import('./startLeagueRoundFlightCore');
     const result = await startLeagueRoundFlightCore(userClient(userQueue(false)), 'u1', 'r1', ['u2']);
     expect({ result, froze: calls().includes('league_rounds.update') }).toEqual({
@@ -223,6 +227,7 @@ describe('startLeagueRoundFlightCore — the settings freeze (#2638)', () => {
     startScheduledGame.mockResolvedValue({ ok: false, reason: 'tee_missing_rating' });
     adminMock = buildSupabaseMock([
       { data: [] },
+      GENDERS,
       { count: 0 },
       { data: [{ id: 'r1' }] }, // freeze
       { data: { id: 'g1' } }, // game insert
@@ -277,9 +282,69 @@ describe('startLeagueRoundFlightCore — a flight holds at most MAX_FLIGHT_PLAYE
   });
 
   it('four players start (the bound itself)', async () => {
-    adminMock = buildSupabaseMock([{ data: [] }, { count: 0 }, { data: [{ id: 'r1' }] }, { data: { id: 'g4' } }]);
+    adminMock = buildSupabaseMock([{ data: [] }, GENDERS, { count: 0 }, { data: [{ id: 'r1' }] }, { data: { id: 'g4' } }]);
     const user = userClient(userQueue(true, ['u1', 'u2', 'u3', 'u4']));
     const { startLeagueRoundFlightCore } = await import('./startLeagueRoundFlightCore');
     expect(await startLeagueRoundFlightCore(user, 'u1', 'r1', ['u2', 'u3', 'u4'])).toEqual({ ok: true, gameId: 'g4' });
+  });
+});
+
+// S1 (#3042): the starter's own client cannot read a co-player's users row
+// when the two have never shared a round (RLS «users select own or shared
+// games»), and teeGenderOf(null) then locked the men's tee. The gender is read
+// on the service client, after the membership check and before any write.
+describe('startLeagueRoundFlightCore — co-players\' gender on the service client (S1, #3042)', () => {
+  it('a ladies co-player the starter has never played with gets the ladies tee', async () => {
+    adminMock = buildSupabaseMock([
+      { data: [] }, // round locks: nobody has played
+      { data: [{ id: 'u1', gender: 'mens' }, { id: 'u2', gender: 'ladies' }] }, // genders
+      { data: { id: 'g1' } }, // the flight game
+    ]);
+    const user = userClient([
+      { data: ROUND },
+      { data: league(false) },
+      { data: [{ user_id: 'u1' }, { user_id: 'u2' }] },
+      { error: null }, // game_players insert
+    ]);
+    const { startLeagueRoundFlightCore } = await import('./startLeagueRoundFlightCore');
+    const result = await startLeagueRoundFlightCore(user, 'u1', 'r1', ['u2']);
+
+    const rows = user.__fromCalls.find((c) => c.table === 'game_players' && c.method === 'insert')
+      ?.args[0] as Array<{ user_id: string; tee_gender: string }> | undefined;
+    const genderRead = adminMock.__fromCalls.find((c) => c.table === 'users' && c.method === 'select');
+    expect({
+      result,
+      tees: rows?.map((row) => [row.user_id, row.tee_gender]),
+      readOnService: genderRead?.args[0],
+      starterReadsUsers: user.__fromCalls.some((c) => c.table === 'users'),
+    }).toEqual({
+      result: { ok: true, gameId: 'g1' },
+      tees: [
+        ['u1', 'mens'],
+        ['u2', 'ladies'],
+      ],
+      readOnService: 'id, gender',
+      starterReadsUsers: false,
+    });
+  });
+
+  it('a failed gender read refuses with members_failed, before the freeze and the game', async () => {
+    adminMock = buildSupabaseMock([
+      { data: [] }, // round locks: nobody has played
+      { data: null, error: { message: 'read failed' } }, // genders
+    ]);
+    const user = userClient([{ data: ROUND }, { data: league(true) }, { data: [{ user_id: 'u1' }] }]);
+    const { startLeagueRoundFlightCore } = await import('./startLeagueRoundFlightCore');
+    const result = await startLeagueRoundFlightCore(user, 'u1', 'r1', []);
+
+    const writes = (client: { __fromCalls: Array<{ table: string; method: string }> }) =>
+      client.__fromCalls
+        .filter((c) => ['insert', 'update', 'upsert', 'delete'].includes(c.method))
+        .map((c) => `${c.table}.${c.method}`);
+    expect({ result, adminWrites: writes(adminMock), starterWrites: writes(user) }).toEqual({
+      result: { ok: false, error: 'members_failed' },
+      adminWrites: [],
+      starterWrites: [],
+    });
   });
 });

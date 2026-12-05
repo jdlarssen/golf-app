@@ -34,6 +34,8 @@ function respond(op: QueryOp): QueryResponse {
   if (op.table === 'games' && op.kind === 'select' && op.columns === 'id') return { count: 0 };
   if (op.table === 'games' && op.kind === 'select') return { data: [] }; // round locks
   if (op.table === 'league_rounds' && op.kind === 'update') return { data: freezeRows };
+  // S1 (#3042): the flight's genders are read on the service client.
+  if (op.table === 'users' && op.kind === 'select') return { data: [{ id: ME, gender: 'mens' }] };
   if (op.table === 'games' && op.kind === 'insert') {
     return insertError ? { data: null, error: insertError } : { data: { id: GAME_ID } };
   }
@@ -43,7 +45,7 @@ function respond(op: QueryOp): QueryResponse {
 const fake = createAdminClientMock({ tokens: { [TOKEN]: ME }, respond });
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => fake.client }));
 
-/** Klienten med kallerens token: runden, ligaen, deltakerne, rosteren, innsettingen. */
+/** Klienten med kallerens token: runden, ligaen, deltakerne, innsettingen. Kjønnene leses av tjenesteklienten (S1). */
 let caller: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/api/appAuth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/appAuth')>();
@@ -85,7 +87,6 @@ function callerQueue(isSimulator: boolean): QueryResult[] {
       },
     },
     { data: [{ user_id: ME }, { user_id: 'other' }] },
-    { data: [{ id: ME, gender: 'mens' }] },
     { error: null },
   ];
 }

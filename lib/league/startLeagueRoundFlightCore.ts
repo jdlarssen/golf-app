@@ -127,6 +127,21 @@ async function freezeRoundSettings(roundId: string, leagueSettings: unknown): Pr
 }
 
 /**
+ * S1 (#3042): the flight's genders, read on the service client. The starter
+ * may never have shared a round with a co-player, and then RLS («users select
+ * own or shared games») hides the row, so `teeGenderOf(null)` locked the men's
+ * tee for that player. Every other way into a round reads the profile on the
+ * service client for this reason (`lib/games/joinTeeGenders.ts`). Callers pass
+ * only ids that passed the league membership check, and only `id, gender` is
+ * read. `null` when the read fails.
+ */
+async function readFlightGenders(flightIds: readonly string[]): Promise<Map<string, string | null> | null> {
+  const { data, error } = await getAdminClient().from('users').select('id, gender').in('id', [...flightIds]);
+  if (error) return null;
+  return new Map<string, string | null>((data ?? []).map((u) => [u.id, (u.gender as string | null) ?? null]));
+}
+
+/**
  * A participant starts a flight for a round (#2638: moved here from the web
  * action so the app route runs the same code). Server-enforces the play
  * window, membership, the flight size (`flightSizeRefusal`: at least two
@@ -207,18 +222,17 @@ export async function startLeagueRoundFlightCore(
   const lockRefusal = await roundLockRefusal(roundId, userId, flightIds);
   if (lockRefusal) return refuse(lockRefusal);
 
+  // tee_gender per player from profile, after the membership check above and
+  // before the freeze below, so a failed read writes nothing (S1, #3042).
+  const genderById = await readFlightGenders(flightIds);
+  if (!genderById) return refuse('members_failed');
+
   // #2638: every gate has passed; freeze the round's settings before the
   // insert, while no game exists for the round yet (freezeRoundSettings says
   // why a later failure leaves the freeze in place).
   if (league.is_simulator && !(await freezeRoundSettings(roundId, league.sim_settings))) {
     return refuse('settings_freeze_failed');
   }
-
-  // tee_gender per player from profile.
-  const { data: roster } = await supabase.from('users').select('id, gender').in('id', flightIds);
-  const genderById = new Map<string, string | null>(
-    (roster ?? []).map((u) => [u.id, (u.gender as string | null) ?? null]),
-  );
 
   const deliveredOutsideWindow = now > new Date(round.original_closes_at).getTime();
   const name = leagueFlightName(league.name, round.label, GAME_NAME_MAX);

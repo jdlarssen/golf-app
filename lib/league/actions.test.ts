@@ -34,6 +34,8 @@ vi.mock('@/lib/supabase/server', () => ({
 // requireAdminOrClubAdminOfLeague reads the league's group_id via the admin
 // client before delegating to the role gate; the #727 test below drives that path.
 let adminMock: ReturnType<typeof buildSupabaseMock>;
+/** S1 (#3042): the flight's genders, read on the admin client after the round locks. */
+const ROSTER = { data: [{ id: 'u1', gender: 'mens' }, { id: 'u2', gender: 'ladies' }] };
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => adminMock,
 }));
@@ -68,14 +70,13 @@ describe('startLeagueRoundFlight — game_players insert (#647)', () => {
       { data: { id: 'l1', name: 'Test-liga', course_id: 'c1', tee_box_id: 'tb1', status: 'active', format: 'stroke' } },
       // 3. league_players (membership)
       { data: [{ user_id: 'u1' }, { user_id: 'u2' }] },
-      // 4. users (tee_gender roster)
-      { data: [{ id: 'u1', gender: 'mens' }, { id: 'u2', gender: 'ladies' }] },
-      // 5. game_players.insert (the payload under test)
+      // 4. game_players.insert (the payload under test). S1 (#3042): the
+      //    tee_gender roster is read on the admin client, not here.
       { error: null },
     ]);
     // #2214: the round's prior flights are read by the admin client (none);
     // #2207: the flight game itself is inserted by the admin client.
-    adminMock = buildSupabaseMock([{ data: [] }, { data: { id: 'g1' }, error: null }]);
+    adminMock = buildSupabaseMock([{ data: [] }, ROSTER, { data: { id: 'g1' }, error: null }]);
     setUser('u1');
 
     const { startLeagueRoundFlight } = await import('./actions');
@@ -118,10 +119,9 @@ describe('startLeagueRoundFlight — game_players insert (#647)', () => {
       },
       { data: { id: 'l1', name: 'Test-liga', course_id: 'c1', tee_box_id: 'tb1', status: 'active', format: 'stroke' } },
       { data: [{ user_id: 'u1' }, { user_id: 'u2' }] },
-      { data: [{ id: 'u1', gender: 'mens' }, { id: 'u2', gender: 'ladies' }] },
       { error: null },
     ]);
-    adminMock = buildSupabaseMock([{ data: [] }, { data: { id: 'g1' }, error: null }]);
+    adminMock = buildSupabaseMock([{ data: [] }, ROSTER, { data: { id: 'g1' }, error: null }]);
     setUser('u1');
 
     const { startLeagueRoundFlight } = await import('./actions');
@@ -164,7 +164,6 @@ describe('startLeagueRoundFlight — one counted flight per player (#2214)', () 
     },
     { data: { id: 'l1', name: 'Test-liga', course_id: 'c1', tee_box_id: 'tb1', status: 'active', format: 'stroke' } },
     { data: [{ user_id: 'u1' }, { user_id: 'u2' }] },
-    { data: [{ id: 'u1', gender: 'mens' }, { id: 'u2', gender: 'ladies' }] },
     { error: null },
   ];
   // The request client gets its own empty games answer: that is what the
@@ -223,7 +222,7 @@ describe('startLeagueRoundFlight — one counted flight per player (#2214)', () 
 
   it("reads the round's flights for the whole new flight on the admin client", async () => {
     supabaseMock = requestClient();
-    adminMock = buildSupabaseMock([{ data: [] }, { data: { id: 'g1' } }]);
+    adminMock = buildSupabaseMock([{ data: [] }, ROSTER, { data: { id: 'g1' } }]);
     setUser('u1');
     const { startLeagueRoundFlight } = await import('./actions');
 
@@ -244,6 +243,7 @@ describe('startLeagueRoundFlight — one counted flight per player (#2214)', () 
     supabaseMock = requestClient();
     adminMock = buildSupabaseMock([
       { data: [flightOf('finished', 'u2', '2026-06-15T19:00:00Z')] },
+      ROSTER,
       { data: { id: 'g1' } },
     ]);
     setUser('u1');
@@ -806,9 +806,7 @@ describe('startLeagueRoundFlight — rollback on game_players failure (#737)', (
       { data: { id: 'l1', name: 'Test-liga', course_id: 'c1', tee_box_id: 'tb1', status: 'active', format: 'stroke' } },
       // 3. membership
       { data: [{ user_id: 'u1' }, { user_id: 'u2' }] },
-      // 4. tee_gender roster
-      { data: [{ id: 'u1', gender: 'mens' }, { id: 'u2', gender: 'ladies' }] },
-      // 5. game_players.insert FAILS
+      // 4. game_players.insert FAILS (the roster is on the admin client, S1)
       { error: { message: 'boom' } },
       // 6. rollback: games.delete().eq('id','g1') — the player's own client,
       //    under "games creator delete" (created_by is the player)
@@ -816,7 +814,7 @@ describe('startLeagueRoundFlight — rollback on game_players failure (#737)', (
     ]);
     // #2214: prior flights for the round (none) are read by the admin client;
     // #2207: games.insert(...).select('id').single runs on the admin client.
-    adminMock = buildSupabaseMock([{ data: [] }, { data: { id: 'g1' }, error: null }]);
+    adminMock = buildSupabaseMock([{ data: [] }, ROSTER, { data: { id: 'g1' }, error: null }]);
     setUser('u1');
     const { startLeagueRoundFlight } = await import('./actions');
 
