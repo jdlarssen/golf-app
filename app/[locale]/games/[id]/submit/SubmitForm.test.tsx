@@ -164,7 +164,7 @@ describe('SubmitForm', () => {
   it('a refusal for a card the delivery leaves open stops blocking once a drain has finished since mount', () => {
     vi.useFakeTimers();
     try {
-      const lastDrainAt = getLastDrainAt as unknown as Mock;
+      const lastDrainAt = vi.mocked(getLastDrainAt);
       const refused = (scoreId: string) => ({ ...qItem(scoreId), attemptCount: 5, lastError: REFUSED_WRITE_ERROR });
       const props = {
         submitAction: vi.fn(),
