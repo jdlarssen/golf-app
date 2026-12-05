@@ -96,6 +96,22 @@ describe('queueLockStore', () => {
     expect(getQueueLockSnapshot()).toEqual({ read: false });
   });
 
+  it('subscribes once when the page is left and opened again before the database answers', async () => {
+    const opens: Array<() => void> = [];
+    vi.mocked(localDb.open).mockImplementation(
+      () => new Promise((resolve) => opens.push(() => resolve(localDb as never))),
+    );
+    // React StrictMode: subscribe, unsubscribe, subscribe.
+    subscribeQueueLock(() => {})();
+    off.push(subscribeQueueLock(() => {}));
+    expect(opens).toHaveLength(2);
+    opens[1]();
+    opens[0]();
+    await vi.waitFor(() => expect(live.subscribe).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(live.subscribe).toHaveBeenCalledTimes(1);
+  });
+
   it('runs the owner guard before any drain, and drains nothing when the switch wipe failed', async () => {
     let release: (started: boolean) => void = () => {};
     vi.mocked(guardThenStart).mockImplementation(
