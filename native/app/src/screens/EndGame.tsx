@@ -133,6 +133,8 @@ import { teeShotMinimum } from '../lib/teeShotTeams';
 import { useGameBundle } from '../lib/useGameData';
 import { approvalHelpFor } from '../lib/endGameApproval';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
+import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
+import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
@@ -177,6 +179,15 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
 
   const game = bundle?.game ?? null;
   const gameActive = game !== null && game.status === 'active';
+
+  // K11-2a (#3042): avslutningen og «Trekk meg» låser kort. Et slag som står i
+  // telefonens kø for runden, avvises etterpå og er tapt, så begge venter til det
+  // er sendt. «Trekk meg» venter på hele runden: trekket tar fra telefonen retten
+  // til å føre for makkerne. Før bundelen er kjent, er alt sperret.
+  const { counts: queueCountsFor, confirmClear } = useQueueGate(bundle ? [gameId] : null);
+  const queueCounts = queueCountsFor();
+  const queueBlocked = isQueueBlocked(queueCounts);
+  const queueSyncing = queueCounts != null && queueBlocked;
 
   // Kan runden fortsatt avsluttes? Regnet her, før de tidlige returene, så
   // bekreft-steget kan sjekke det på nytt når bundelen hentes på nytt mens
@@ -261,6 +272,9 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
       setBusy(true);
       setNotice(null);
       try {
+        // K11-2a: køen én gang til rett før kallet. Et trykk mellom to lesinger
+        // skal ikke låse runden over et slag i køen.
+        if (!(await confirmClear())) return;
         // #2752: en cup-kamp går via ruta, som tar med de avledede kampene og lar
         // cupen eie varslene. Spørringen står her, ikke i datalaget, fordi cup-ruta
         // verken tar frafall (plan.withdrawalSupported er av) eller kåringer.
@@ -312,7 +326,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
         setBusy(false);
       }
     },
-    [acknowledged, bundle, choices, gameId, navigation, refresh, leaveWhenFocused, userId],
+    [acknowledged, bundle, choices, confirmClear, gameId, navigation, refresh, leaveWhenFocused, userId],
   );
 
   /**
@@ -331,6 +345,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     setBusy(true);
     setNotice(null);
     try {
+      if (!(await confirmClear())) return;
       const result = await withdrawSelf(gameId);
       if (!result.ok) {
         setNotice({ text: describeSelfWithdrawFailure(result.reason), at: 'withdraw-self' });
@@ -341,7 +356,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
       setBusy(false);
       await refresh();
     }
-  }, [gameId, refresh]);
+  }, [confirmClear, gameId, refresh]);
 
   /**
    * Godkjenn en medspillers kort på vegne av gruppa (#1891).
@@ -458,6 +473,8 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
         ]}
         isAdmin={isAdmin}
         busy={busy}
+        queueBlocked={queueBlocked}
+        syncingLabel={queueSyncing ? queueSyncingLabel(queueCounts) : null}
         notice={notice?.at === 'confirm' ? notice.text : null}
         // Samme sperre som knappen på lista: et trykk mellom en ny henting og
         // effekten over skal ikke avslutte en runde som ikke er klar.
@@ -540,7 +557,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
             <Tap
               style={[
                 styles.submit,
-                ready
+                ready && !queueBlocked
                   ? { backgroundColor: colors.primary }
                   : {
                       // Tegningens `--off`: `surface2` i lys, `surface` i natt.
@@ -549,31 +566,39 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                       borderColor: colors.border,
                     },
               ]}
-              disabled={!ready || busy}
+              disabled={!ready || busy || queueBlocked}
               accessibilityRole="button"
-              accessibilityState={{ disabled: !ready || busy }}
+              accessibilityState={{ disabled: !ready || busy || queueBlocked }}
               testID="end-game-submit"
               onPress={() => {
                 setNotice(null);
                 setConfirming(true);
               }}
             >
-              <Text style={[styles.submitText, { color: ready ? colors.onPrimary : colors.muted }]}>
-                {END_GAME_TEXT.submit}
+              <Text
+                style={[styles.submitText, { color: ready && !queueBlocked ? colors.onPrimary : colors.muted }]}
+              >
+                {queueSyncing ? queueSyncingLabel(queueCounts) : END_GAME_TEXT.submit}
               </Text>
             </Tap>
-            <Text style={[styles.barHint, { color: colors.muted }]} testID="end-game-submit-hint">
-              {ready
-                ? END_GAME_TEXT.submitHint
-                : opensWhenNote(
-                    {
-                      unapproved: blockers.unapproved.map(displayName),
-                      unacknowledged: blockers.unacknowledged.map(displayName),
-                      winnersOpen: blockers.winnersOpen,
-                    },
-                    plan.slots.length,
-                  )}
-            </Text>
+            {queueSyncing ? (
+              <Text style={[styles.barHint, { color: colors.muted }]} testID="end-game-queue-guard">
+                {queueGuardText(queueCounts)}
+              </Text>
+            ) : (
+              <Text style={[styles.barHint, { color: colors.muted }]} testID="end-game-submit-hint">
+                {ready
+                  ? END_GAME_TEXT.submitHint
+                  : opensWhenNote(
+                      {
+                        unapproved: blockers.unapproved.map(displayName),
+                        unacknowledged: blockers.unacknowledged.map(displayName),
+                        winnersOpen: blockers.winnersOpen,
+                      },
+                      plan.slots.length,
+                    )}
+              </Text>
+            )}
           </>
         }
       >
@@ -789,9 +814,9 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
               <View style={styles.actionBox}>
                 <Tap
                   style={[styles.outlinePill, { borderColor: colors.primary }]}
-                  disabled={busy}
+                  disabled={busy || queueBlocked}
                   accessibilityRole="button"
-                  accessibilityState={{ disabled: busy }}
+                  accessibilityState={{ disabled: busy || queueBlocked }}
                   testID="end-game-withdraw-self"
                   onPress={() =>
                     Alert.alert(WITHDRAW_SELF.confirmTitle, WITHDRAW_SELF.confirmBody, [
@@ -805,7 +830,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                   }
                 >
                   <Text style={[styles.pillText15, { color: colors.primary }]}>
-                    {WITHDRAW_SELF.label}
+                    {queueSyncing ? queueSyncingLabel(queueCounts) : WITHDRAW_SELF.label}
                   </Text>
                 </Tap>
                 {noticeFor('withdraw-self')}
@@ -1086,6 +1111,8 @@ function ConfirmStep({
   rows,
   isAdmin,
   busy,
+  queueBlocked,
+  syncingLabel,
   notice,
   onConfirm,
   onCancel,
@@ -1095,6 +1122,10 @@ function ConfirmStep({
   rows: { key: string; label: string; value: string }[];
   isAdmin: boolean;
   busy: boolean;
+  /** K11-2a: et slag i køen for runden holder bekreftelsen igjen. */
+  queueBlocked: boolean;
+  /** «Synker slag …» mens noe venter; `null` ellers. */
+  syncingLabel: string | null;
   notice: string | null;
   onConfirm: () => void;
   onCancel: () => void;
@@ -1122,14 +1153,14 @@ function ConfirmStep({
             ) : null}
             <Tap
               style={[styles.submit, { backgroundColor: colors.primary }]}
-              disabled={busy}
+              disabled={busy || queueBlocked}
               accessibilityRole="button"
-              accessibilityState={{ disabled: busy }}
+              accessibilityState={{ disabled: busy || queueBlocked }}
               testID="end-game-confirm-submit"
               onPress={onConfirm}
             >
               <Text style={[styles.submitText, { color: colors.onPrimary }]}>
-                {busy ? END_GAME_TEXT.submitBusy : END_GAME_TEXT.confirmCta}
+                {busy ? END_GAME_TEXT.submitBusy : (syncingLabel ?? END_GAME_TEXT.confirmCta)}
               </Text>
             </Tap>
             <Tap
