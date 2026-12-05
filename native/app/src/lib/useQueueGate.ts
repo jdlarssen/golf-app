@@ -5,21 +5,25 @@
 //
 // Mønsteret er scorekortets (`Scorecard.tsx`, #1370/#2219): tøm ved fokus, les
 // køen hvert 1,5 sekund, og `null` (ikke lest ennå) sperrer. Regelen for hva som
-// teller, bor i `lib/sync/queueScope.ts` (`isBlockingLock`, `isBlockingForPlayer`):
-// et avslag eller et element i karantene holder ikke igjen låsen, for det når
-// aldri serveren ved å vente. Scorecard bruker ikke denne hooken; «Lever
-// scorekort» venter fortsatt på alt som ikke står i karantene.
+// teller, bor i `lib/sync/queueScope.ts` (`isBlockingLock`): et avslag eller et
+// element i karantene holder ikke igjen låsen, for det når aldri serveren ved å
+// vente. Men et avslag fra før sperren kom opp, kan skyldes en tilstand som er
+// borte nå. Derfor teller avslag også (`isBlockingItem`) til en tømming er ferdig
+// etter at sperren kom opp: da har hvert element fått ett forsøk til. Scorecard
+// bruker ikke denne hooken; «Lever scorekort» venter fortsatt på alt som ikke
+// står i karantene.
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   belongsToGame,
-  isBlockingForPlayer,
+  belongsToPlayer,
+  isBlockingItem,
   isBlockingLock,
   queueItemKey,
 } from '../../../../lib/sync/queueScope';
 import type { QueueItemBase } from '../../../../lib/sync/db';
 import { getDb, listQueue, listTeeShotQueue } from '../data/db';
-import { drainQueue } from '../data/syncWorker';
+import { drainQueue, getLastDrain } from '../data/syncWorker';
 
 /** Samme takt som scorekortets kø-vakt. */
 export const QUEUE_GATE_POLL_MS = 1500;
@@ -63,24 +67,43 @@ const SEP = '|';
 function countWaiting(waiting: Waiting, narrow: QueueGateNarrow | undefined): QueueCounts {
   const keep = (item: QueueItemBase) =>
     (narrow?.gameId == null || belongsToGame(queueItemKey(item), narrow.gameId)) &&
-    (narrow?.playerId == null || isBlockingForPlayer(item, waiting.gameIds, narrow.playerId));
+    (narrow?.playerId == null || belongsToPlayer(item, waiting.gameIds, narrow.playerId));
   return { strokes: waiting.strokes.filter(keep).length, teeShots: waiting.teeShots.filter(keep).length };
 }
 
-/** Det som venter i omfanget `key` (spill-id-ene satt sammen); `null` når omfanget ikke er kjent. */
-async function readWaiting(key: string | null): Promise<Waiting | null> {
+/** En tømming er ferdig etter `since` (ms): da har hvert element fått ett forsøk til. */
+function drainedSince(since: number | null): boolean {
+  const last = getLastDrain();
+  return since != null && last != null && Date.parse(last.at) >= since;
+}
+
+/**
+ * Det som venter i omfanget `key` (spill-id-ene satt sammen); `null` når
+ * omfanget ikke er kjent. Før en tømming er ferdig (`drained`), teller også et
+ * avslag.
+ */
+async function readWaiting(key: string | null, drained: boolean): Promise<Waiting | null> {
   if (key == null) return null;
   // Ingen spill å låse: ingenting kan holde handlingen igjen, og køen leses ikke.
   if (key === '') return { key, gameIds: [], strokes: [], teeShots: [] };
   const games = key.split(SEP);
+  const holds = (item: QueueItemBase) => (drained ? isBlockingLock(item, games) : isBlockingItem(item, games));
   const db = await getDb();
   const [strokes, teeShots] = await Promise.all([listQueue(db), listTeeShotQueue(db)]);
-  return {
-    key,
-    gameIds: games,
-    strokes: strokes.filter((item) => isBlockingLock(item, games)),
-    teeShots: teeShots.filter((item) => isBlockingLock(item, games)),
-  };
+  return { key, gameIds: games, strokes: strokes.filter(holds), teeShots: teeShots.filter(holds) };
+}
+
+/** Samme lesing som sist: behold den gamle, så en lang liste ikke tegnes på nytt hvert 1,5 sekund. */
+function keepIfSame(previous: Waiting | null, next: Waiting): Waiting {
+  if (
+    previous != null &&
+    previous.key === next.key &&
+    previous.strokes.map((item) => item.id).join() === next.strokes.map((item) => item.id).join() &&
+    previous.teeShots.map((item) => item.id).join() === next.teeShots.map((item) => item.id).join()
+  ) {
+    return previous;
+  }
+  return next;
 }
 
 /**
@@ -95,14 +118,20 @@ export function useQueueGate(gameIds: readonly string[] | null): QueueGate {
   }, [scopeKey]);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
 
+  // Når sperren kom opp: et avslag teller til en tømming er ferdig etter dette.
+  const mountedAt = useRef<number | null>(null);
+  useEffect(() => {
+    mountedAt.current = Date.now();
+  }, []);
+
   // Les med en gang og hvert 1,5 sekund. En feil lar forrige lesing stå: står den
   // på `null`, er knappen fortsatt sperret, og neste runde prøver igjen.
   useEffect(() => {
     let cancelled = false;
     const tick = async () => {
       try {
-        const next = await readWaiting(scopeKey);
-        if (!cancelled && next) setWaiting(next);
+        const next = await readWaiting(scopeKey, drainedSince(mountedAt.current));
+        if (!cancelled && next) setWaiting((previous) => keepIfSame(previous, next));
       } catch (err: unknown) {
         console.error('[useQueueGate] listQueue', err);
       }
@@ -124,8 +153,8 @@ export function useQueueGate(gameIds: readonly string[] | null): QueueGate {
       const drainThenRead = async () => {
         await drainQueue('lås').catch(() => undefined);
         try {
-          const next = await readWaiting(scope.current);
-          if (!cancelled && next) setWaiting(next);
+          const next = await readWaiting(scope.current, drainedSince(mountedAt.current));
+          if (!cancelled && next) setWaiting((previous) => keepIfSame(previous, next));
         } catch (err: unknown) {
           console.error('[useQueueGate] listQueue', err);
         }
@@ -145,9 +174,9 @@ export function useQueueGate(gameIds: readonly string[] | null): QueueGate {
 
   const confirmClear = useCallback(async (narrow?: QueueGateNarrow) => {
     try {
-      const fresh = await readWaiting(scope.current);
+      const fresh = await readWaiting(scope.current, drainedSince(mountedAt.current));
       if (fresh == null) return false;
-      setWaiting(fresh);
+      setWaiting((previous) => keepIfSame(previous, fresh));
       return !isQueueBlocked(countWaiting(fresh, narrow));
     } catch (err: unknown) {
       console.error('[useQueueGate] listQueue', err);

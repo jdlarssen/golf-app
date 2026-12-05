@@ -3,6 +3,7 @@ import { REFUSED_TEE_SHOT_ERROR, REFUSED_WRITE_ERROR } from './classifyError';
 import type { SyncQueueItem, TeeShotQueueItem } from './db';
 import {
   belongsToGame,
+  belongsToPlayer,
   canStillReachServer,
   isActiveForGame,
   isBlockingForPlayer,
@@ -178,6 +179,14 @@ describe('isBlockingForPlayer (K11-2)', () => {
     ['a tee shot in another game', false, teeShot({ teeShotId: `${STRANGER}:1:3` })],
   ])('%s → %s', (_label, expected, queued) => {
     expect(isBlockingForPlayer(queued, [GAME], ME)).toBe(expected);
+  });
+
+  it('belongsToPlayer: the key alone, whatever the item\'s last error', () => {
+    const refused = item({ scoreId: `${GAME}:${ME}:3`, lastError: REFUSED_WRITE_ERROR });
+    expect(belongsToPlayer(refused, [GAME], ME)).toBe(true);
+    expect(belongsToPlayer(refused, [GAME], MATE)).toBe(false);
+    expect(belongsToPlayer(teeShot({ teeShotId: `${GAME}:1:3` }), [GAME], ME)).toBe(true);
+    expect(belongsToPlayer(teeShot({ teeShotId: `${STRANGER}:1:3` }), [GAME], ME)).toBe(false);
   });
 
   it('a player id that is a prefix of another does not match (colon-split key)', () => {

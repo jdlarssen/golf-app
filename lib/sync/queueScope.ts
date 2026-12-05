@@ -134,7 +134,21 @@ export function isBlockingForPlayer(
   gameIds: readonly string[],
   userId: string,
 ): boolean {
-  if (!isBlockingLock(item, gameIds)) return false;
-  if ('teeShotId' in item) return true;
+  return isBlockingLock(item, gameIds) && belongsToPlayer(item, gameIds, userId);
+}
+
+/**
+ * K11-2 (#3042): the key half of `isBlockingForPlayer`, without the
+ * reachability rule: does the item touch `userId`'s card in `gameIds`? A tee
+ * shot is the team's and may name the player, so it counts for the game.
+ */
+export function belongsToPlayer(
+  item: QueueItemBase,
+  gameIds: readonly string[],
+  userId: string,
+): boolean {
+  if ('teeShotId' in item) {
+    return gameIds.some((gameId) => belongsToGame(item.teeShotId, gameId));
+  }
   return gameIds.some((gameId) => item.scoreId.startsWith(`${gameId}:${userId}:`));
 }

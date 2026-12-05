@@ -7,7 +7,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { REFUSED_WRITE_ERROR } from '../../../../lib/sync/classifyError';
 import { listQueue } from '../data/db';
 import { drainQueue } from '../data/syncWorker';
-import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
+import { markDrained, mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
 import { isQueueBlocked, useQueueGate } from './useQueueGate';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -92,6 +92,47 @@ describe('useQueueGate', () => {
       clear = await result.current.confirmClear();
     });
     expect(clear).toBe(true);
+  });
+
+  it('et avslag holder sperren igjen til en tømming er ferdig etter at sperren kom opp', async () => {
+    // Evaluatoren på K11-2a: den første lesingen går parallelt med tømmingen. Et
+    // avslag fra før kan ha blitt avslått av en tilstand som er borte nå, så det
+    // teller til køen har fått ett forsøk til.
+    mockQueueState.strokes = [queuedStroke(`${GAME}:${MATE}:3`, { lastError: REFUSED_WRITE_ERROR })];
+    let finish: () => void = () => undefined;
+    (drainQueue as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => {
+            markDrained();
+            resolve({ pushed: 0, rejected: 0, errored: 1, abandoned: 0 });
+          };
+        }),
+    );
+    const { result } = await renderHook(() => useQueueGate([GAME]));
+
+    await waitFor(() => expect(result.current.counts()).toEqual({ strokes: 1, teeShots: 0 }));
+    let clear = true;
+    await act(async () => {
+      clear = await result.current.confirmClear();
+    });
+    expect(clear).toBe(false);
+
+    await act(async () => {
+      finish();
+    });
+    await waitFor(() => expect(result.current.counts()).toEqual({ strokes: 0, teeShots: 0 }));
+  });
+
+  it('nytt omfang: tellingen fra det gamle åpner ikke knappen', async () => {
+    mockQueueState.strokes = [queuedStroke(`${MATCH}:${ME}:2`)];
+    const { result, rerender } = await renderHook(({ games }: { games: string[] }) => useQueueGate(games), {
+      initialProps: { games: [GAME] },
+    });
+    await waitFor(() => expect(result.current.counts()).toEqual({ strokes: 0, teeShots: 0 }));
+
+    await rerender({ games: [MATCH] });
+    await waitFor(() => expect(result.current.counts()).toEqual({ strokes: 1, teeShots: 0 }));
   });
 
   it('ukjente spill sperrer; en tom liste sperrer ingenting', async () => {
