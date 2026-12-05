@@ -14,9 +14,18 @@ export const mockQueueState: { strokes: SyncQueueItem[]; teeShots: TeeShotQueueI
   teeShots: [],
 };
 
+/** Siste tømming som ble ferdig, slik `getLastDrain` svarer. */
+let lastDrain: { at: string } | null = null;
+
+/** En tømming er ferdig nå (`getLastDrain().at`). */
+export function markDrained(): void {
+  lastDrain = { at: new Date().toISOString() };
+}
+
 export function resetQueue(): void {
   mockQueueState.strokes = [];
   mockQueueState.teeShots = [];
+  lastDrain = null;
 }
 
 /** Det ekte `data/db`, med de to kø-lesingene byttet ut. */
@@ -28,10 +37,14 @@ export function queueDbMock(): Record<string, unknown> {
   };
 }
 
-/** `drainQueue` som ikke rører køen. */
-export function drainMock(): { drainQueue: jest.Mock } {
+/** `drainQueue` som ikke rører køen, men melder seg ferdig (`getLastDrain`). */
+export function drainMock(): { drainQueue: jest.Mock; getLastDrain: jest.Mock } {
   return {
-    drainQueue: jest.fn(async () => ({ pushed: 0, rejected: 0, errored: 0, abandoned: 0 })),
+    drainQueue: jest.fn(async () => {
+      markDrained();
+      return { pushed: 0, rejected: 0, errored: 0, abandoned: 0 };
+    }),
+    getLastDrain: jest.fn(() => lastDrain),
   };
 }
 
