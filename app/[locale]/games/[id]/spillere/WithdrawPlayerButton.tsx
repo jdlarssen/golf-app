@@ -18,12 +18,13 @@ export function WithdrawPlayerButton({
   label: string;
 }) {
   const t = useTranslations('game.submit');
-  const { blocked, syncing } = useQueueLockGate({ gameIds: [gameId], playerId });
+  const { blocked, syncing, state } = useQueueLockGate({ gameIds: [gameId], playerId });
   return (
     <button
       type="submit"
       data-testid="withdraw-player"
       disabled={blocked}
+      data-queue-gate={state}
       className="min-h-[44px] whitespace-nowrap rounded-full border border-border px-3.5 py-2 text-sm font-medium text-muted transition-colors hover:border-danger/40 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
     >
       {syncing ? t('syncingPending') : label}

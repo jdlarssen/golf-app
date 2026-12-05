@@ -42,6 +42,8 @@ export type QueueLockScope = {
 export function useQueueLockGate({ gameIds, playerId }: QueueLockScope): {
   blocked: boolean;
   syncing: boolean;
+  /** For tests: `unread` until Dexie has answered, then `waiting` or `clear`. */
+  state: 'unread' | 'waiting' | 'clear';
 } {
   // When the page mounted, and whether a drain has finished since. Read every
   // 1.5 s until it has, like `SubmitForm`.
@@ -66,9 +68,19 @@ export function useQueueLockGate({ gameIds, playerId }: QueueLockScope): {
   const waiting = strokes === undefined || teeShots === undefined ? undefined : strokes + teeShots;
   const syncing = waiting !== undefined && waiting > 0;
 
+  // Drain when the page opens, and again when the network or the window comes
+  // back. Pages outside a round have no sync listener (`SyncBoot`), and a
+  // button held by a stroke that cannot leave would wait for a reload.
   useEffect(() => {
     mountedAt.current = Date.now();
-    void drainQueue();
+    const drain = () => void drainQueue();
+    drain();
+    window.addEventListener('online', drain);
+    window.addEventListener('focus', drain);
+    return () => {
+      window.removeEventListener('online', drain);
+      window.removeEventListener('focus', drain);
+    };
   }, []);
 
   useEffect(() => {
@@ -80,7 +92,11 @@ export function useQueueLockGate({ gameIds, playerId }: QueueLockScope): {
     return () => clearInterval(interval);
   }, [drained]);
 
-  return { blocked: waiting === undefined || syncing, syncing };
+  return {
+    blocked: waiting === undefined || syncing,
+    syncing,
+    state: waiting === undefined ? 'unread' : syncing ? 'waiting' : 'clear',
+  };
 }
 
 /** `SubmitButton` behind `useQueueLockGate`, with «Lagrer slag …» while it waits. */
@@ -92,9 +108,9 @@ export function QueueGatedSubmitButton({
   ...props
 }: ComponentProps<typeof SubmitButton> & QueueLockScope) {
   const t = useTranslations('game.submit');
-  const { blocked, syncing } = useQueueLockGate({ gameIds, playerId });
+  const { blocked, syncing, state } = useQueueLockGate({ gameIds, playerId });
   return (
-    <SubmitButton {...props} disabled={disabled || blocked}>
+    <SubmitButton {...props} disabled={disabled || blocked} data-queue-gate={state}>
       {syncing ? t('syncingPending') : children}
     </SubmitButton>
   );

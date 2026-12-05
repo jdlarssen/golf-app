@@ -87,6 +87,7 @@ describe('QueueGatedSubmitButton', () => {
     useLiveQueryMock.mockImplementation(() => undefined);
     const { rerender } = render(ui({ gameIds: ['g1'] }));
     expect(button()).toBeDisabled();
+    expect(button()).toHaveAttribute('data-queue-gate', 'unread');
     expect(drainQueue).toHaveBeenCalledTimes(1);
 
     // A stroke for this game holds the button; one for another game does not.
