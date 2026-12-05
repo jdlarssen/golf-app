@@ -1,46 +1,45 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import type { Mock } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-// Dexie and the sync worker are system boundaries; the rules in
-// `lib/sync/queueScope.ts` stay REAL, so the test proves the wiring.
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: vi.fn() }));
+// Boundaries: Dexie's live query and reads, the sync worker, and the engine
+// start. The store and the rules in `lib/sync/queueScope.ts` stay REAL, so
+// the test proves the wiring.
+const live = vi.hoisted(() => ({ next: null as null | ((v: unknown) => void) }));
+vi.mock('dexie', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('dexie')>()),
+  liveQuery: () => ({
+    subscribe: (o: { next: (v: unknown) => void }) => {
+      live.next = o.next;
+      return { unsubscribe: () => {} };
+    },
+  }),
+}));
 vi.mock('@/lib/sync/db', () => ({
-  localDb: { syncQueue: { filter: vi.fn() }, teeShotQueue: { filter: vi.fn() } },
+  localDb: { syncQueue: { toArray: vi.fn() }, teeShotQueue: { toArray: vi.fn() } },
 }));
 vi.mock('@/lib/sync/syncWorker', () => ({
   drainQueue: vi.fn().mockResolvedValue(undefined),
   getLastDrainAt: vi.fn(() => null),
 }));
+vi.mock('./guardThenStart', () => ({ guardThenStart: vi.fn().mockResolvedValue(true) }));
 
-import { act } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { REFUSED_WRITE_ERROR } from '@/lib/sync/classifyError';
 import { localDb, type SyncQueueItem, type TeeShotQueueItem } from '@/lib/sync/db';
-import { drainQueue, getLastDrainAt } from '@/lib/sync/syncWorker';
 import { QueueGatedSubmitButton } from './QueueGatedSubmitButton';
 
 /**
  * Type C render test (one for the component): the button that locks cards
- * (K11-2b, #3042) stays disabled until the queue is read and while an item
- * the action would lock is waiting, and opens otherwise. Which items count is
- * Type A in `lib/sync/queueScope.test.ts`; here the real rules run through the
- * component.
+ * (K11-2b, #3042) is disabled until the queue is read and while an item the
+ * action locks is waiting, and a tap reads the queue once more before the
+ * call. Which items count is Type A in `queueLockStore.test.ts` and
+ * `lib/sync/queueScope.test.ts`.
  */
 
-// The casts stay, as in `SubmitForm.test.tsx`: the real types return a Dexie
-// `Collection` and a typed live query, and the fakes return a bare count.
-const useLiveQueryMock = useLiveQuery as unknown as Mock;
-const filterMock = localDb.syncQueue.filter as unknown as Mock;
-const teeShotFilterMock = localDb.teeShotQueue.filter as unknown as Mock;
-const getLastDrainAtMock = vi.mocked(getLastDrainAt);
-
-function stroke(scoreId: string, lastError: string | null = null): SyncQueueItem {
+function stroke(scoreId: string): SyncQueueItem {
   return {
     id: scoreId,
     scoreId,
-    attemptCount: lastError ? 1 : 0,
-    lastError,
+    attemptCount: 0,
+    lastError: null,
     createdAt: '2026-12-05T10:00:00.000Z',
     abandonedAt: null,
   };
@@ -57,77 +56,67 @@ function teeShot(teeShotId: string): TeeShotQueueItem {
   };
 }
 
-/** Runs the component's real predicate over `items`, as Dexie would. */
-function setQueue(strokes: SyncQueueItem[], teeShots: TeeShotQueueItem[] = []) {
-  filterMock.mockImplementation((pred: (item: SyncQueueItem) => boolean) => ({
-    count: () => strokes.filter(pred).length,
-  }));
-  teeShotFilterMock.mockImplementation((pred: (item: TeeShotQueueItem) => boolean) => ({
-    count: () => teeShots.filter(pred).length,
-  }));
+/** What the page's live query sees. */
+function showQueue(strokes: SyncQueueItem[], teeShots: TeeShotQueueItem[] = []) {
+  act(() => live.next!([strokes, teeShots]));
+}
+
+/** What the read right before the call finds. */
+function queueAtTap(strokes: SyncQueueItem[]) {
+  vi.mocked(localDb.syncQueue.toArray).mockResolvedValue(strokes as never);
+  vi.mocked(localDb.teeShotQueue.toArray).mockResolvedValue([] as never);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.useRealTimers();
-  getLastDrainAtMock.mockReturnValue(null);
-  useLiveQueryMock.mockImplementation((querier: () => number) => querier());
+  live.next = null;
 });
 
 describe('QueueGatedSubmitButton', () => {
-  it('waits for the queue, holds for a stroke the action locks, and opens otherwise', () => {
-    vi.useFakeTimers({ now: Date.parse('2026-12-05T12:00:00Z') });
-    const button = () => screen.getByTestId('lock');
+  it('holds while the action would lock a queued stroke, and checks the queue again on tap', async () => {
+    const action = vi.fn();
     const ui = (props: { gameIds: string[]; playerId?: string }) => (
-      <form>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          action();
+        }}
+      >
         <QueueGatedSubmitButton data-testid="lock" {...props}>
           Avslutt
         </QueueGatedSubmitButton>
       </form>
     );
+    const button = () => screen.getByTestId('lock');
 
-    // Dexie has not answered yet (first render, and the server HTML).
-    useLiveQueryMock.mockImplementation(() => undefined);
+    // Not read yet (first render, and the server HTML).
     const { rerender } = render(ui({ gameIds: ['g1'] }));
     expect(button()).toBeDisabled();
     expect(button()).toHaveAttribute('data-queue-gate', 'unread');
-    expect(drainQueue).toHaveBeenCalledTimes(1);
 
-    // A stroke for this game holds the button; one for another game does not.
-    useLiveQueryMock.mockImplementation((querier: () => number) => querier());
-    setQueue([stroke('g1:u2:7')]);
-    rerender(ui({ gameIds: ['g1'] }));
+    // A stroke or tee shot for this game holds it; one for another game does not.
+    showQueue([stroke('g1:u2:7')]);
     expect(button()).toBeDisabled();
-    setQueue([stroke('g2:u2:7')]);
-    rerender(ui({ gameIds: ['g1'] }));
+    showQueue([], [teeShot('g1:1:7')]);
+    expect(button()).toBeDisabled();
+    showQueue([stroke('g2:u2:7')]);
     expect(button()).toBeEnabled();
-
-    // A tee shot for the game holds it too.
-    setQueue([], [teeShot('g1:1:7')]);
-    rerender(ui({ gameIds: ['g1'] }));
-    expect(button()).toBeDisabled();
 
     // Withdrawing another player waits only for that player's card.
-    setQueue([stroke('g1:u3:7')]);
+    showQueue([stroke('g1:u3:7')]);
     rerender(ui({ gameIds: ['g1'], playerId: 'u2' }));
     expect(button()).toBeEnabled();
-    setQueue([stroke('g1:u2:7')]);
-    rerender(ui({ gameIds: ['g1'], playerId: 'u2' }));
-    expect(button()).toBeDisabled();
 
-    // No game to lock (undo): nothing holds it.
-    rerender(ui({ gameIds: [] }));
-    expect(button()).toBeEnabled();
+    // A stroke reaches the queue after the last read: the tap does not lock it.
+    queueAtTap([stroke('g1:u2:7')]);
+    fireEvent.click(button());
+    await waitFor(() => expect(localDb.syncQueue.toArray).toHaveBeenCalled());
+    await act(async () => {});
+    expect(action).not.toHaveBeenCalled();
 
-    // A refusal from before the page opened gets one more try first; once a
-    // drain has finished after mount, it no longer holds the button.
-    setQueue([stroke('g1:u2:7', REFUSED_WRITE_ERROR)]);
-    rerender(ui({ gameIds: ['g1'] }));
-    expect(button()).toBeDisabled();
-    getLastDrainAtMock.mockReturnValue(Date.now() + 1);
-    act(() => {
-      vi.advanceTimersByTime(1500);
-    });
-    expect(button()).toBeEnabled();
+    // Nothing waiting at the tap: the call goes through, once.
+    queueAtTap([]);
+    fireEvent.click(button());
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
   });
 });
