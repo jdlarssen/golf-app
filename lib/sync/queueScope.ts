@@ -123,6 +123,37 @@ export function isBlockingLock(
 }
 
 /**
+ * K11-3 (#3042): true when the item must hold back «Lever scorekort» once a
+ * drain has finished since the screen got focus (before that, the screens use
+ * `isBlockingItem`: every item had one more try first).
+ *
+ * The delivery locks my card and the cards in `deliveredUserIds` (`alsoFor`).
+ * An item for one of them blocks as in `isBlockingItem`, refused or not: the
+ * server takes a card with holes missing (#1793), so a refused correction on
+ * a card that is delivered must never drop out silently. A tee shot blocks for
+ * the whole game, as in `isBlockingItem`: the key carries the team, and the
+ * delivery can lock the team card. A stroke for any other player blocks only
+ * while it can still reach the server: a refusal there (the phone lost the
+ * right to write for that player) never drains by waiting, and the delivery
+ * does not lock that card.
+ *
+ * Team formats where the delivery locks the whole team keep `isBlockingItem`:
+ * the set of cards is not `[me, ...alsoFor]` there.
+ */
+export function isBlockingDelivery(
+  item: QueueItemBase,
+  blockingGameIds: readonly string[],
+  deliveredUserIds: readonly string[],
+): boolean {
+  return (
+    isBlockingItem(item, blockingGameIds) &&
+    ('teeShotId' in item ||
+      deliveredUserIds.some((userId) => belongsToPlayer(item, blockingGameIds, userId)) ||
+      canStillReachServer(item))
+  );
+}
+
+/**
  * K11-2 (#3042): does the item touch `userId`'s card in `gameIds`? The key
  * alone, without the reachability rule: the gate in front of the organiser
  * withdrawing another player narrows with it, and decides itself when a refusal
