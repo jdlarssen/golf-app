@@ -32,6 +32,16 @@ type DrainCounts = {
   abandoned: number;
 };
 
+// K11-3 (#3042): when the last pass over the queue finished (ms). The early
+// replies below (a drain already running, the owner-switch block) leave it, so
+// a time after X proves every item had one more try after X. The app has the
+// same signal (`getLastDrain`).
+let lastDrainAt: number | null = null;
+
+export function getLastDrainAt(): number | null {
+  return lastDrainAt;
+}
+
 export async function drainQueue(): Promise<DrainCounts> {
   if (inFlight) {
     rerunRequested = true;
@@ -43,7 +53,9 @@ export async function drainQueue(): Promise<DrainCounts> {
   }
   inFlight = true;
   try {
-    return await drainOnce();
+    const counts = await drainOnce();
+    lastDrainAt = Date.now();
+    return counts;
   } catch (err: unknown) {
     // Audit 20.11 (p18): every caller fires this and forgets it (triggers,
     // the retry button, the hole and submit screens). A failing local read

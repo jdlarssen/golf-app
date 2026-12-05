@@ -11,10 +11,14 @@ vi.mock('@/lib/sync/db', () => ({
 }));
 vi.mock('@/lib/sync/syncWorker', () => ({
   drainQueue: vi.fn().mockResolvedValue(undefined),
+  getLastDrainAt: vi.fn(() => null),
 }));
 
+import { act } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { REFUSED_WRITE_ERROR } from '@/lib/sync/classifyError';
 import { localDb, type SyncQueueItem, type TeeShotQueueItem } from '@/lib/sync/db';
+import { getLastDrainAt } from '@/lib/sync/syncWorker';
 import { SubmitForm } from './SubmitForm';
 
 /**
@@ -149,6 +153,50 @@ describe('SubmitForm', () => {
       note: screen.getByTestId('marker-note').textContent,
       enabled: !(screen.getByTestId('submit-scorecard') as HTMLButtonElement).disabled,
     }).toEqual({ picker: null, note: 'Anders er markøren din.', enabled: true });
+  });
+
+  // K11-3 (#3042): a stroke the server refused for a card this delivery leaves
+  // open blocks only until a drain has finished after the page mounted. Then
+  // it has had one more try, and waiting changes nothing. A refusal on a card
+  // the delivery locks (mine, `alsoFor`) still blocks, and a team format
+  // (`deliveredUserIds` omitted) keeps today's rule. The rule itself is
+  // `isBlockingDelivery` in queueScope.test.ts.
+  it('a refusal for a card the delivery leaves open stops blocking once a drain has finished since mount', () => {
+    vi.useFakeTimers();
+    try {
+      const lastDrainAt = getLastDrainAt as unknown as Mock;
+      const refused = (scoreId: string) => ({ ...qItem(scoreId), attemptCount: 5, lastError: REFUSED_WRITE_ERROR });
+      const props = {
+        submitAction: vi.fn(),
+        missingHoles: 0,
+        blockingGameIds: ['g1'],
+        deliveredUserIds: ['me', 'mate'],
+      };
+      setQueue([refused('g1:other:18')]);
+
+      // A drain that finished before the page mounted proves nothing.
+      lastDrainAt.mockReturnValue(Date.now() - 1000);
+      const { rerender } = render(<SubmitForm {...props} />);
+      act(() => vi.advanceTimersByTime(1500));
+      expect(screen.getByTestId('submit-scorecard')).toBeDisabled();
+
+      // A drain finishes after mount: the other player's card is not delivered.
+      lastDrainAt.mockReturnValue(Date.now());
+      act(() => vi.advanceTimersByTime(1500));
+      expect(screen.getByTestId('submit-scorecard')).toBeEnabled();
+
+      // The same refusal for a mate in `alsoFor` still blocks.
+      setQueue([refused('g1:mate:18')]);
+      rerender(<SubmitForm {...props} />);
+      expect(screen.getByTestId('submit-scorecard')).toBeDisabled();
+
+      // A team format locks the whole team: today's rule.
+      setQueue([refused('g1:other:18')]);
+      rerender(<SubmitForm {...props} deliveredUserIds={undefined} />);
+      expect(screen.getByTestId('submit-scorecard')).toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // #2666: the marker list is the whole league. Six rows, a search over

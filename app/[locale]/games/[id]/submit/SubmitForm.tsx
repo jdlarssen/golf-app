@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter } from '@/i18n/navigation';
-import { localDb } from '@/lib/sync/db';
-import { isBlockingItem } from '@/lib/sync/queueScope';
-import { drainQueue } from '@/lib/sync/syncWorker';
+import { localDb, type QueueItemBase } from '@/lib/sync/db';
+import { isBlockingDelivery, isBlockingItem } from '@/lib/sync/queueScope';
+import { drainQueue, getLastDrainAt } from '@/lib/sync/syncWorker';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { SearchField } from '@/components/ui/SearchField';
 import { PICKER_VISIBLE_ROWS, pickerRows } from '@/lib/league/pickerRows';
@@ -27,6 +27,14 @@ type Props = {
    * `alsoFor` fields; the server delivers only those its own rule allows.
    */
   alsoFor?: readonly string[];
+  /**
+   * K11-3 (#3042): the cards this delivery locks, mine and `alsoFor`. Once a
+   * drain has finished after mount, a stroke the server refused for any other
+   * player stops blocking: it can never reach the server by waiting. Omitted
+   * in a team format, where the delivery locks the whole team: every stroke
+   * blocks as before.
+   */
+  deliveredUserIds?: readonly string[];
   /** #2200: button text when it covers more than my own card. */
   label?: string;
   /**
@@ -82,12 +90,18 @@ type Props = {
  * `useLiveQuery` returns `undefined` until then, and in the server HTML, so a
  * tap before hydration or in the first milliseconds cannot deliver ahead of a
  * queued stroke.
+ *
+ * K11-3 (#3042): a stroke the server refused for a player outside
+ * `deliveredUserIds` never drains by waiting (the device lost the right to
+ * write for that player), and it used to hold «Lever» for good. Once a drain
+ * has finished after mount, it no longer blocks; everything else still does.
  */
 export function SubmitForm({
   submitAction,
   missingHoles,
   blockingGameIds,
   alsoFor = [],
+  deliveredUserIds,
   label,
   teeShotBlocked = false,
   markerOptions,
@@ -99,24 +113,29 @@ export function SubmitForm({
   const [marker, setMarker] = useState<string | null>(null);
   const needsMarker = markerOptions !== undefined && marker === null;
 
+  // K11-3: when the page mounted, and whether a drain has finished since. Read
+  // every 1.5 s, like the app's scorecard, until it has.
+  const mountedAt = useRef<number | null>(null);
+  const [drained, setDrained] = useState(false);
+  const narrow = drained && deliveredUserIds !== undefined;
+  const blocks = (item: QueueItemBase) =>
+    narrow
+      ? isBlockingDelivery(item, blockingGameIds, deliveredUserIds)
+      : isBlockingItem(item, blockingGameIds);
+
   // Dexie query deps must be value-stable; the prop is a fresh array on every
   // render, so key the query on its contents instead.
   const blockingKey = blockingGameIds.join(',');
+  const deliveredKey = deliveredUserIds?.join(',');
   const pendingStrokes = useLiveQuery(
-    () =>
-      localDb.syncQueue
-        .filter((i) => isBlockingItem(i, blockingGameIds))
-        .count(),
-    [blockingKey],
+    () => localDb.syncQueue.filter(blocks).count(),
+    [blockingKey, narrow, deliveredKey],
   );
   // #2580: a tee shot still in its queue blocks the delivery like a stroke —
   // the server counts only what reached it.
   const pendingTeeShots = useLiveQuery(
-    () =>
-      localDb.teeShotQueue
-        .filter((i) => isBlockingItem(i, blockingGameIds))
-        .count(),
-    [blockingKey],
+    () => localDb.teeShotQueue.filter(blocks).count(),
+    [blockingKey, narrow, deliveredKey],
   );
   const pendingCount =
     pendingStrokes === undefined || pendingTeeShots === undefined
@@ -129,8 +148,18 @@ export function SubmitForm({
   // offline reach the server before the card can be frozen by submit. Still
   // drains the WHOLE queue — drain semantics stay global (#1370).
   useEffect(() => {
+    mountedAt.current = Date.now();
     void drainQueue();
   }, []);
+
+  useEffect(() => {
+    if (drained) return;
+    const interval = setInterval(() => {
+      const at = getLastDrainAt();
+      if (at != null && mountedAt.current != null && at >= mountedAt.current) setDrained(true);
+    }, 1500);
+    return () => clearInterval(interval);
+  }, [drained]);
 
   // When the queue empties after having been non-empty, the server-rendered
   // preview is stale (computed before those strokes synced). Refresh so the

@@ -1044,3 +1044,47 @@ describe('drainQueue — a phone clock more than 5 minutes fast (K11-1, #3042)',
     expect(fake.syncQueue.get(ID)?.abandonedAt).toBeUndefined();
   });
 });
+
+// K11-3 (#3042): «Lever scorekort» on the web stops waiting on a refusal for a
+// card it leaves open once a drain has finished after the page mounted. The
+// signal is set when a pass has run, never by the early replies (a drain
+// already running, the owner-switch block): those prove nothing was tried.
+describe('getLastDrainAt (K11-3, #3042)', () => {
+  it('is null until a drain has run, then the time it finished', async () => {
+    const { drainQueue, getLastDrainAt } = await import('./syncWorker');
+    expect(getLastDrainAt()).toBeNull();
+
+    const before = Date.now();
+    await drainQueue();
+
+    expect(getLastDrainAt()).toBeGreaterThanOrEqual(before);
+  });
+
+  it('is not set while the owner-switch block holds the queue', async () => {
+    seedScore(4, '2026-12-05T10:00:00.000Z');
+    const block = await import('./ownerWipeBlock');
+    block.setOwnerWipeBlocked(true);
+    const { drainQueue, getLastDrainAt } = await import('./syncWorker');
+
+    await drainQueue();
+
+    expect(getLastDrainAt()).toBeNull();
+    block.setOwnerWipeBlocked(false);
+  });
+
+  it('is not set by a call that lands while a drain is running', async () => {
+    seedScore(4, '2026-12-05T10:00:00.000Z');
+    const { drainQueue, getLastDrainAt } = await import('./syncWorker');
+    let seenInside: number | null | undefined;
+    rpcMock.mockImplementationOnce(async () => {
+      await drainQueue();
+      seenInside = getLastDrainAt();
+      return { data: [{ was_applied: true, updated_at: '2026-12-05T10:00:01.000Z' }], error: null };
+    });
+
+    await drainQueue();
+
+    expect(seenInside).toBeNull();
+    expect(getLastDrainAt()).not.toBeNull();
+  });
+});
