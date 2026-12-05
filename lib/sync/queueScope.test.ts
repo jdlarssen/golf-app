@@ -6,6 +6,7 @@ import {
   belongsToPlayer,
   canStillReachServer,
   isActiveForGame,
+  isBlockingDelivery,
   isBlockingItem,
   isBlockingLock,
 } from './queueScope';
@@ -186,10 +187,33 @@ describe('belongsToPlayer (K11-2)', () => {
   });
 });
 
-// K11-2: «Lever scorekort» keeps its rule. A refusal still holds the delivery
-// (only quarantine releases it), unlike the new gate in front of a lock.
+// K11-2: isBlockingItem keeps its rule. A refusal still blocks (only quarantine
+// releases it); «Lever scorekort» uses it until a drain has finished after focus.
 describe('isBlockingItem keeps counting refusals (K11-2)', () => {
   it('an item whose last error is a refusal still blocks', () => {
     expect(isBlockingItem(item({ scoreId: `${GAME}:${MATE}:3`, lastError: REFUSED_WRITE_ERROR }), [GAME])).toBe(true);
+  });
+});
+
+// K11-3 (#3042): «Lever scorekort» after a drain since focus. The delivery
+// locks my card and the cards in `alsoFor`, so a refusal there still holds it:
+// the server takes a card with holes missing (#1793). A refusal on a card the
+// delivery leaves open can never reach the server by waiting.
+describe('isBlockingDelivery (K11-3)', () => {
+  const OTHER = 'u-other';
+  it.each([
+    ['a refused stroke for another player', false, item({ scoreId: `${GAME}:${OTHER}:18`, lastError: REFUSED_WRITE_ERROR })],
+    ['an RLS refusal for another player', false, item({ scoreId: `${GAME}:${OTHER}:18`, lastError: RLS_INSERT })],
+    ['a refused stroke on my card', true, item({ scoreId: `${GAME}:${ME}:18`, lastError: REFUSED_WRITE_ERROR })],
+    ["a refused stroke on a mate's card in alsoFor", true, item({ scoreId: `${GAME}:${MATE}:18`, lastError: REFUSED_WRITE_ERROR })],
+    ['a refused stroke for another player in the frozen sibling', false, item({ scoreId: `${SIBLING}:${OTHER}:3`, lastError: REFUSED_WRITE_ERROR })],
+    ['a refused stroke on my card in the frozen sibling', true, item({ scoreId: `${SIBLING}:${ME}:3`, lastError: REFUSED_WRITE_ERROR })],
+    ['a refused tee shot', true, teeShot({ teeShotId: `${GAME}:1:18`, lastError: REFUSED_TEE_SHOT_ERROR })],
+    ['a stroke with a network error for another player', true, item({ scoreId: `${GAME}:${OTHER}:18`, lastError: FAILED_TO_FETCH })],
+    ['a stroke not yet tried for another player', true, item({ scoreId: `${GAME}:${OTHER}:18` })],
+    ['a quarantined stroke on my card', false, item({ scoreId: `${GAME}:${ME}:18`, abandonedAt: '2026-12-05T10:05:00Z' })],
+    ['a stroke on my card in another game', false, item({ scoreId: `${STRANGER}:${ME}:18` })],
+  ])('%s → %s', (_label, expected, queued) => {
+    expect(isBlockingDelivery(queued, [GAME, SIBLING], [ME, MATE])).toBe(expected);
   });
 });
