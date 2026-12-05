@@ -11,7 +11,11 @@ vi.mock('dexie', async (importOriginal) => ({
   liveQuery: () => ({ subscribe: live.subscribe }),
 }));
 vi.mock('@/lib/sync/db', () => ({
-  localDb: { syncQueue: { toArray: vi.fn() }, teeShotQueue: { toArray: vi.fn() } },
+  localDb: {
+    open: vi.fn(),
+    syncQueue: { toArray: vi.fn() },
+    teeShotQueue: { toArray: vi.fn() },
+  },
 }));
 vi.mock('@/lib/sync/syncWorker', () => ({
   drainQueue: vi.fn().mockResolvedValue(undefined),
@@ -68,6 +72,7 @@ beforeEach(() => {
     return { unsubscribe: live.unsubscribe };
   });
   vi.mocked(guardThenStart).mockResolvedValue(true);
+  vi.mocked(localDb.open).mockResolvedValue(localDb as never);
   vi.mocked(getLastDrainAt).mockReturnValue(null);
 });
 
@@ -80,6 +85,7 @@ describe('queueLockStore', () => {
   it('starts the engine and the live query once for every gate on the page', async () => {
     off.push(subscribeQueueLock(() => {}), subscribeQueueLock(() => {}), subscribeQueueLock(() => {}));
     await vi.waitFor(() => expect(drainQueue).toHaveBeenCalled());
+    await vi.waitFor(() => expect(live.subscribe).toHaveBeenCalled());
     expect(live.subscribe).toHaveBeenCalledTimes(1);
     expect(guardThenStart).toHaveBeenCalledTimes(1);
     expect(drainQueue).toHaveBeenCalledTimes(1);
@@ -104,25 +110,29 @@ describe('queueLockStore', () => {
     expect(drainQueue).not.toHaveBeenCalled();
   });
 
-  it('reads no IndexedDB as an empty queue, and any other read error as a hold', async () => {
-    const noDatabase = Object.assign(new Error('IndexedDB API missing'), { name: 'MissingAPIError' });
-    const readFailed = Object.assign(new Error('Database has been closed'), { name: 'DatabaseClosedError' });
-
+  it('holds on a read error once the database is open, and reads a database that will not open as no queue', async () => {
     off.push(subscribeQueueLock(() => {}));
-    observer!.error(readFailed);
+    await vi.waitFor(() => expect(observer).not.toBeNull());
+    observer!.error(new Error('read failed'));
     expect(getQueueLockSnapshot()).toEqual({ read: false });
-    observer!.error(noDatabase);
-    expect(getQueueLockSnapshot()).toEqual({ read: true, strokes: [], teeShots: [], drained: false });
 
-    // The check before the call: no database lets it through, a failed read stops it.
-    vi.mocked(localDb.syncQueue.toArray).mockRejectedValue(noDatabase);
-    expect(await readQueueNow()).toEqual({ strokes: [], teeShots: [], drained: false });
-    vi.mocked(localDb.syncQueue.toArray).mockRejectedValue(readFailed);
+    // The check before the call: a failed read stops it.
+    vi.mocked(localDb.syncQueue.toArray).mockRejectedValue(new Error('read failed'));
     expect(await readQueueNow()).toBeNull();
+
+    // A database that will not open: no queue, for the check and the next page.
+    vi.mocked(localDb.open).mockRejectedValue(new Error('open failed'));
+    expect(await readQueueNow()).toEqual({ strokes: [], teeShots: [], drained: false });
+    off.splice(0).forEach((unsubscribe) => unsubscribe());
+    off.push(subscribeQueueLock(() => {}));
+    await vi.waitFor(() =>
+      expect(getQueueLockSnapshot()).toEqual({ read: true, strokes: [], teeShots: [], drained: false }),
+    );
   });
 
-  it('counts a refusal until a drain has finished after the page opened', () => {
+  it('counts a refusal until a drain has finished after the page opened', async () => {
     off.push(subscribeQueueLock(() => {}));
+    await vi.waitFor(() => expect(observer).not.toBeNull());
     observer!.next([[stroke('g1:u2:7', REFUSED_WRITE_ERROR), stroke('g1:u3:7')], []]);
     const scope = { gameIds: ['g1'] };
     expect(countHeld(readItems(), scope)).toBe(2);
