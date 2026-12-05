@@ -21,8 +21,12 @@
 --     A1  the organiser reads the users row of every player                 → 4, names set
 --     A2  the same through game_players joined to users (the app's shape)   → 4 of 4
 --     A9  the organiser reads the players of their own draft                → all (1)
+--   ANOTHER ORGANISER (the rule is per game, not «has created a game»):
+--     A13 the organiser of game B reads none of game A's players            → 0
+--         …and does read B's own player (control, so the 0 is not vacuous) → 1
 --   UNCHANGED, columns and writes:
---     A4  the organiser cannot read email or friend_code of a player        → 42501
+--     A4  the organiser cannot read email, friend_code or guest_created_by
+--         of a player                                                       → 42501
 --     A5  the organiser's UPDATE of a player's users row                    → 0 rows
 --   THE FUNCTION:
 --     A11 SECURITY DEFINER, search_path set, anon without EXECUTE, authenticated with
@@ -42,7 +46,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(20);
 
 \ir fixtures/rls_helpers.psql
 
@@ -51,6 +55,14 @@ create or replace function torny_rls.uc_draft() returns uuid language sql immuta
   select '00000000-0000-4000-a000-0000000000b3'::uuid $$;
 create or replace function torny_rls.uc_draft_player() returns uuid language sql immutable as $$
   select '00000000-0000-4000-a000-0000000000db'::uuid $$;
+-- Game B: organised by a second non-admin who does not play in game A, with a
+-- player of its own.
+create or replace function torny_rls.uc_game_b() returns uuid language sql immutable as $$
+  select '00000000-0000-4000-a000-0000000000b4'::uuid $$;
+create or replace function torny_rls.uc_other_organiser() returns uuid language sql immutable as $$
+  select '00000000-0000-4000-a000-0000000000dc'::uuid $$;
+create or replace function torny_rls.uc_b_player() returns uuid language sql immutable as $$
+  select '00000000-0000-4000-a000-0000000000dd'::uuid $$;
 
 -- ── Probe helpers (local to this suite) ──────────────────────────────────────
 -- try_rename(target): the current impersonated user renames another user's
@@ -86,7 +98,8 @@ $$;
 --   • withdrawn_id's roster row is deleted: they become the stranger, and the
 --     user without a row in the organiser's games.
 -- On top: a draft D, organised by outsider_id, with one player of its own
--- (uc_draft_player), for A9.
+-- (uc_draft_player), for A9. And game B, organised by uc_other_organiser with
+-- uc_b_player on it, for A13.
 select torny_rls.as_service();
 select torny_rls.seed_active_game();
 
@@ -96,11 +109,17 @@ update public.games set created_by = torny_rls.outsider_id()
 delete from public.game_players
   where game_id = torny_rls.game_id() and user_id = torny_rls.withdrawn_id();
 
-insert into auth.users (id, instance_id, aud, role, email)
-  values (torny_rls.uc_draft_player(), '00000000-0000-0000-0000-000000000000'::uuid,
-          'authenticated', 'authenticated', 'rls-uc-draft@example.test');
-insert into public.users (id, email, name, is_admin)
-  values (torny_rls.uc_draft_player(), 'rls-uc-draft@example.test', 'RLS Draft Player', false)
+insert into auth.users (id, instance_id, aud, role, email) values
+  (torny_rls.uc_draft_player(), '00000000-0000-0000-0000-000000000000'::uuid,
+   'authenticated', 'authenticated', 'rls-uc-draft@example.test'),
+  (torny_rls.uc_other_organiser(), '00000000-0000-0000-0000-000000000000'::uuid,
+   'authenticated', 'authenticated', 'rls-uc-other-organiser@example.test'),
+  (torny_rls.uc_b_player(), '00000000-0000-0000-0000-000000000000'::uuid,
+   'authenticated', 'authenticated', 'rls-uc-b-player@example.test');
+insert into public.users (id, email, name, is_admin) values
+  (torny_rls.uc_draft_player(), 'rls-uc-draft@example.test', 'RLS Draft Player', false),
+  (torny_rls.uc_other_organiser(), 'rls-uc-other-organiser@example.test', 'RLS Other Organiser', false),
+  (torny_rls.uc_b_player(), 'rls-uc-b-player@example.test', 'RLS B Player', false)
   on conflict (id) do update
     set email = excluded.email, name = excluded.name, is_admin = excluded.is_admin;
 
@@ -109,6 +128,12 @@ insert into public.games (id, name, course_id, tee_box_id, status, game_mode, cr
           'draft', 'solo_strokeplay', torny_rls.outsider_id(), 'invite_only');
 insert into public.game_players (game_id, user_id, accepted_at)
   values (torny_rls.uc_draft(), torny_rls.uc_draft_player(), null);
+
+insert into public.games (id, name, course_id, tee_box_id, status, game_mode, created_by, registration_mode)
+  values (torny_rls.uc_game_b(), 'UC Game B', torny_rls.course_id(), torny_rls.tee_box_id(),
+          'scheduled', 'solo_strokeplay', torny_rls.uc_other_organiser(), 'invite_only');
+insert into public.game_players (game_id, user_id, accepted_at)
+  values (torny_rls.uc_game_b(), torny_rls.uc_b_player(), null);
 
 -- ═════════════════════════════════════════════════════════════════════════════
 -- UNCHANGED — nobody else reads more
@@ -186,8 +211,29 @@ select is(
 );
 
 -- ═════════════════════════════════════════════════════════════════════════════
+-- ANOTHER ORGANISER — the rule is per game, not «the caller created a game»
+-- ═════════════════════════════════════════════════════════════════════════════
+select torny_rls.as_user(torny_rls.uc_other_organiser());
+
+select is(
+  (select count(*) from public.users
+    where id in (torny_rls.admin_id(), torny_rls.active_id(),
+                 torny_rls.flightmate_id(), torny_rls.submitted_id())),
+  0::bigint,
+  'A13: the organiser of game B reads none of game A''s players'
+);
+
+select is(
+  (select count(*) from public.users where id = torny_rls.uc_b_player()),
+  1::bigint,
+  'A13 control: the organiser of game B reads B''s own player'
+);
+
+-- ═════════════════════════════════════════════════════════════════════════════
 -- UNCHANGED — the private columns and the rows themselves stay closed
 -- ═════════════════════════════════════════════════════════════════════════════
+select torny_rls.as_user(torny_rls.outsider_id());
+
 select throws_ok(
   format('select email from public.users where id = %L', torny_rls.active_id()),
   '42501',
@@ -200,6 +246,13 @@ select throws_ok(
   '42501',
   null,
   'A4: the organiser cannot read a player''s friend_code'
+);
+
+select throws_ok(
+  format('select guest_created_by from public.users where id = %L', torny_rls.active_id()),
+  '42501',
+  null,
+  'A4: the organiser cannot read a player''s guest_created_by'
 );
 
 select is(
