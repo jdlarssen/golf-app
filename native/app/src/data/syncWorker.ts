@@ -341,6 +341,38 @@ async function markScoreItemIfUnchanged(
   });
 }
 
+type ServerScoreRow = {
+  strokes: number | null;
+  putts: number | null;
+  entered_by: string;
+  client_updated_at: string;
+  updated_at: string;
+};
+
+/**
+ * Serverens rad for hullet et kø-element bærer: én rad, etter spill, spiller og
+ * hull. `row: null` = serveren har ingen; `ok: false` = lesingen feilet. Begge
+ * avslagsveiene leser den — oppgjøret av et låst kort (#2211) og omstemplingen
+ * for en klokke som går for fort (K11-1) — så det er ett lesested.
+ */
+async function readServerScore(
+  score: LocalScore,
+): Promise<{ ok: true; row: ServerScoreRow | null } | { ok: false }> {
+  try {
+    const { data, error } = await supabase
+      .from('scores')
+      .select('strokes, putts, entered_by, client_updated_at, updated_at')
+      .eq('game_id', score.gameId)
+      .eq('user_id', score.userId)
+      .eq('hole_number', score.holeNumber)
+      .maybeSingle();
+    if (error) return { ok: false };
+    return { ok: true, row: data };
+  } catch {
+    return { ok: false };
+  }
+}
+
 /**
  * K11-1 (#3042): etter 0109-avslaget for en klokke som går for fort får raden
  * serverens stempel + 1 ms — strengt nyere enn serverraden, så RPC-en tar den,
@@ -357,21 +389,9 @@ async function restampFromServer(
   sent: LocalScore,
   lastError: string,
 ): Promise<boolean> {
-  let serverStamp: string;
-  try {
-    const { data, error } = await supabase
-      .from('scores')
-      .select('client_updated_at')
-      .eq('game_id', sent.gameId)
-      .eq('user_id', sent.userId)
-      .eq('hole_number', sent.holeNumber)
-      .maybeSingle();
-    if (error || !data) return false;
-    serverStamp = data.client_updated_at;
-  } catch {
-    return false;
-  }
-  const next = Date.parse(serverStamp) + 1;
+  const read = await readServerScore(sent);
+  if (!read.ok || !read.row) return false;
+  const next = Date.parse(read.row.client_updated_at) + 1;
   // Sammenlign øyeblikk (#2211). Et uleselig stempel er NaN og stopper her òg.
   if (!(next < Date.parse(sent.clientUpdatedAt))) return false;
   const restamp = new Date(next).toISOString();
@@ -436,26 +456,9 @@ async function settleLockedRefusal(
 
   if (currentUserId == null) return keepForRetry();
 
-  let serverRow: {
-    strokes: number | null;
-    putts: number | null;
-    entered_by: string;
-    client_updated_at: string;
-    updated_at: string;
-  } | null;
-  try {
-    const { data, error } = await supabase
-      .from('scores')
-      .select('strokes, putts, entered_by, client_updated_at, updated_at')
-      .eq('game_id', score.gameId)
-      .eq('user_id', score.userId)
-      .eq('hole_number', score.holeNumber)
-      .maybeSingle();
-    if (error) return keepForRetry();
-    serverRow = data;
-  } catch {
-    return keepForRetry();
-  }
+  const read = await readServerScore(score);
+  if (!read.ok) return keepForRetry();
+  const serverRow = read.row;
 
   // p18: oppgjøret erstatter det lokale slaget — med serverens rad, eller ved
   // å slette det når serveren ikke har noen. Gjør begge deler bare når låsen er
