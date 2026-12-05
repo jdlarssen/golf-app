@@ -473,7 +473,9 @@ async function queuedStrokes(page: Page): Promise<number> {
  * browser's queue. The organiser (the admin user, who made the game) types a
  * stroke for the player while the sync RPC fails, so it stays queued. The
  * confirm page for withdrawing that player and «Avslutt likevel» are both
- * held; when the RPC goes through again, the queue drains and both open.
+ * held. When the RPC goes through again, the withdraw page (outside a round,
+ * so without `SyncBoot`) drains by itself, with no online or focus event, and
+ * both open.
  */
 test.describe('Locking a card waits for the queue (K11-2b)', () => {
   test.skip(!envReady, skipReason);
@@ -514,27 +516,28 @@ test.describe('Locking a card waits for the queue (K11-2b)', () => {
     await expect(rowScoreNumber(page, playerId)).not.toHaveText('—');
     await expect.poll(() => queuedStrokes(page)).toBe(1);
 
-    // Withdrawing the player would lock the card the stroke is for.
+    // Finishing locks every card. Nobody has delivered, so it is «Avslutt likevel».
     // `data-queue-gate` proves the page has read the queue: the server HTML
     // is disabled too, before Dexie answers.
+    await page.goto(`/games/${gameId}/avslutt`);
+    const finish = page.getByTestId('end-game-finish-anyway');
+    await expect(finish).toHaveAttribute('data-queue-gate', 'waiting');
+    await expect(finish).toBeDisabled();
+
+    // Withdrawing the player would lock the card the stroke is for. This page
+    // is outside a round: no sync engine of its own (`SyncBoot`).
     await page.goto(`/admin/games/${gameId}/trekk-spiller/${playerId}`);
     const withdraw = page.getByTestId('withdraw-player-confirm');
     await expect(withdraw).toHaveAttribute('data-queue-gate', 'waiting');
     await expect(withdraw).toBeDisabled();
     expect(await queuedStrokes(page)).toBe(1);
 
-    // Finishing locks every card. Nobody has delivered, so it is «Avslutt likevel».
-    await page.goto(`/games/${gameId}/avslutt`);
-    const finish = page.getByTestId('end-game-finish-anyway');
-    await expect(finish).toHaveAttribute('data-queue-gate', 'waiting');
-    await expect(finish).toBeDisabled();
-
-    // The connection is back: the queue drains, and the button opens.
+    // The connection is back, with no event to say so: the page tries again
+    // by itself, the queue drains, and the button opens.
     await page.unroute(rpc);
-    await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect.poll(() => queuedStrokes(page), { timeout: 30_000 }).toBe(0);
-    await expect(finish).toHaveAttribute('data-queue-gate', 'clear');
-    await expect(finish).toBeEnabled();
+    await expect(withdraw).toHaveAttribute('data-queue-gate', 'clear', { timeout: 45_000 });
+    await expect(withdraw).toBeEnabled();
+    expect(await queuedStrokes(page)).toBe(0);
 
     const { data } = await adminClient()
       .from('scores')
@@ -545,9 +548,9 @@ test.describe('Locking a card waits for the queue (K11-2b)', () => {
       .maybeSingle<{ strokes: number | null }>();
     expect(data?.strokes).not.toBeNull();
 
-    await page.goto(`/admin/games/${gameId}/trekk-spiller/${playerId}`);
-    await expect(withdraw).toHaveAttribute('data-queue-gate', 'clear');
-    await expect(withdraw).toBeEnabled();
+    await page.goto(`/games/${gameId}/avslutt`);
+    await expect(finish).toHaveAttribute('data-queue-gate', 'clear');
+    await expect(finish).toBeEnabled();
 
     await context.close();
   });
