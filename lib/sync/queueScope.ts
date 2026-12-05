@@ -123,24 +123,13 @@ export function isBlockingLock(
 }
 
 /**
- * K11-2 (#3042): true when the item must hold back the organiser withdrawing
- * `userId` from `gameIds`: that player's card locks, the others stay open. A
- * stroke key carries the player (`${gameId}:${userId}:${hole}`); a tee-shot key
- * carries the team, and the shot may name the withdrawn player, so a tee shot
- * follows the game rule as in `isBlockingItem`.
- */
-export function isBlockingForPlayer(
-  item: QueueItemBase,
-  gameIds: readonly string[],
-  userId: string,
-): boolean {
-  return isBlockingLock(item, gameIds) && belongsToPlayer(item, gameIds, userId);
-}
-
-/**
- * K11-2 (#3042): the key half of `isBlockingForPlayer`, without the
- * reachability rule: does the item touch `userId`'s card in `gameIds`? A tee
- * shot is the team's and may name the player, so it counts for the game.
+ * K11-2 (#3042): does the item touch `userId`'s card in `gameIds`? The key
+ * alone, without the reachability rule: the gate in front of the organiser
+ * withdrawing another player narrows with it, and decides itself when a refusal
+ * stops counting (`useQueueGate`). A stroke key carries the player
+ * (`${gameId}:${userId}:${hole}`); a tee-shot key carries the team, and the shot
+ * may name the withdrawn player, so a tee shot counts for the whole game, as in
+ * `isBlockingItem`.
  */
 export function belongsToPlayer(
   item: QueueItemBase,
