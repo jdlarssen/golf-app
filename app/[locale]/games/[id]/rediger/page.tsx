@@ -47,9 +47,9 @@ import {
  * uses — those branch their redirects to `/games/*` for a non-admin caller
  * (#428). The wizard's options are `/opprett-spill`'s
  * (`getOrganiserWizardMountData`); the form's load through
- * `getNewGameFormData(false)`. Both are the e-post-fri variants (#435). RLS on
- * `users` scopes those pickers to people the creator can see, so an organiser
- * who does not play in this game sees none of its roster. #2210: the
+ * `getNewGameFormData(false)`. Both are the e-post-fri variants (#435). Those
+ * pickers hold the creator's co-players (`getCoPlayerIds`, K10-1), so an
+ * organiser who does not play in this game finds none of its roster there. #2210: the
  * roster's own users are therefore added in both branches via
  * `withRosterPlayerOptions` (service-role, exactly these ids, no e-mail).
  */

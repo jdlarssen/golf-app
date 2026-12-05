@@ -210,8 +210,8 @@ export async function readStartInputs(
   // profile does not play, and would otherwise hold the round forever. The
   // game pages mark who is waiting with the same RPC. #2207: a SECURITY
   // DEFINER RPC, one home for the rule. It sees the whole roster whatever RLS
-  // lets the caller read (an organiser who does not play used to see none of
-  // it: the #366 trap), and it answers with ids only.
+  // lets the caller read (before 0263 an organiser who does not play saw none
+  // of it: the #366 trap), and it answers with ids only.
   const activeIds = roster.filter((r) => r.withdrawn_at == null).map((r) => r.user_id);
   let pendingUserIds: string[] = [];
   if (activeIds.length > 0) {

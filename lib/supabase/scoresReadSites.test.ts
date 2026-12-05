@@ -69,11 +69,11 @@ const BOUNDED: Record<string, { count: number; reason: string }> = {
   },
   'lib/sync/syncWorker.ts': {
     count: 1,
-    reason: 'one row: eq game_id + user_id + hole_number, maybeSingle (#2211 locked-refusal settle)',
+    reason: 'one row: eq game_id + user_id + hole_number, maybeSingle (#2211 locked-refusal settle, K11-1 future-clock restamp)',
   },
   'native/app/src/data/syncWorker.ts': {
     count: 1,
-    reason: 'one row: eq game_id + user_id + hole_number, maybeSingle (#2211 locked-refusal settle)',
+    reason: 'one row: eq game_id + user_id + hole_number, maybeSingle (#2211 locked-refusal settle, K11-1 future-clock restamp)',
   },
 };
 

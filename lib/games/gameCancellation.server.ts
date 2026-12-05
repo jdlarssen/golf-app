@@ -16,9 +16,10 @@ type RosterRow = {
  * `deleteGame` reads them again itself before it deletes (the cascade takes
  * `game_players` with it) and never trusts the form.
  *
- * Service role: an organiser who does not play sees no one else's `users`
- * row («users select own or shared games» needs a shared game). Every caller
- * is gated on `requireAdminOrCreator` first. Throws on a read error, so a
+ * Service role: before 0263 an organiser who does not play saw no one else's
+ * `users` row («users select own or shared games» needs a shared game), and
+ * the list never depends on the caller's RLS. Every caller is gated on
+ * `requireAdminOrCreator` first. Throws on a read error, so a
  * failed read never looks like «no one to tell».
  */
 export async function loadCancellationRecipients(

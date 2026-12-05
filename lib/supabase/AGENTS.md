@@ -128,6 +128,13 @@ arrangøren til medspiller.
 
 Helper functions er `SECURITY DEFINER` for å unngå rekursjons-feller.
 
+## Hvem leser hvilke `users`-rader (0263)
+
+- To leseregler gjelder sammen: «users select own or shared games» (egen rad, global admin, en felles rad i `game_players`) og «users select players of own games» (arrangøren av en runde leser radene til spillerne i den, også når hen ikke spiller selv). Den andre går gjennom `is_player_in_own_game`, som er SECURITY DEFINER så ingen regel-sirkel kan oppstå (0160). Én vei: spillerne leser ikke radene til arrangøren.
+- Hvilke kolonner som kan leses, avgjør kolonnerettighetene (0186), ikke reglene: aldri `email`, `friend_code` eller `guest_created_by`.
+- Synlig er ikke det samme som medspiller. En regel om hvem som er medspiller eller en kjent konto, spør `getCoPlayerIds` (`lib/users/getCoPlayerIds.ts`), aldri hvor mange rader RLS viser. Spillervelgeren (`getNewGameFormData`) og «Inviter på e-post» (`inviteEmailToGameCore`) gjør det.
+- Fasit: `supabase/tests/users_creator_select_rls_test.sql`.
+
 ## Venner — e-postveien og hvem som teller som venn (0252)
 
 - «Legg til venn på e-post» svarer likt for alle adresser. Oppslaget er `friend_request_by_email`, som bare tjenesterollen kaller, og utfallet forlater aldri serveren: `addByEmail` i `lib/friends/friendActionsCore.ts` svarer `requested` uansett, skriver én rad i `invitations` per adresse og sender varselet eller invitasjonen etter at svaret er gitt. Ikke gi en innlogget klient en funksjon som svarer på om en adresse har konto.
