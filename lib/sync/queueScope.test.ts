@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import type { SyncQueueItem } from './db';
-import { belongsToGame, isActiveForGame, isBlockingItem } from './queueScope';
+import { REFUSED_TEE_SHOT_ERROR, REFUSED_WRITE_ERROR } from './classifyError';
+import type { SyncQueueItem, TeeShotQueueItem } from './db';
+import {
+  belongsToGame,
+  canStillReachServer,
+  isActiveForGame,
+  isBlockingForPlayer,
+  isBlockingItem,
+  isBlockingLock,
+} from './queueScope';
 
 /**
  * Type A (#1370): pure scoping rules for the Dexie sync queue. Every UI that
@@ -108,5 +116,71 @@ describe('isBlockingItem', () => {
 
   it('tom liste over spill leveringen berører sperrer ikke', () => {
     expect(isBlockingItem(item({ scoreId: `${GAME}:u1:7` }), [])).toBe(false);
+  });
+});
+
+// K11-2 (#3042): the gate in front of an action that locks cards. Only items
+// that can still reach the server hold it back; a refusal never drains by
+// waiting, and holding the lock back for it would hold it back for good.
+const ME = 'u-me';
+const MATE = 'u-mate';
+const FAILED_TO_FETCH = 'TypeError: Failed to fetch';
+const RLS_INSERT = 'new row violates row-level security policy for table "scores"';
+
+function teeShot(overrides: Partial<TeeShotQueueItem> & { teeShotId: string }): TeeShotQueueItem {
+  return {
+    id: overrides.teeShotId,
+    attemptCount: 0,
+    lastError: null,
+    createdAt: '2026-12-05T10:00:00.000Z',
+    abandonedAt: null,
+    ...overrides,
+  };
+}
+
+describe('canStillReachServer (K11-2)', () => {
+  it.each([
+    ['no error yet', true, item({ scoreId: `${GAME}:${ME}:3` })],
+    ['a network error', true, item({ scoreId: `${GAME}:${ME}:3`, lastError: FAILED_TO_FETCH })],
+    ['quarantined', false, item({ scoreId: `${GAME}:${ME}:3`, abandonedAt: '2026-12-05T10:05:00Z' })],
+    ['refused: the all-NULL row', false, item({ scoreId: `${GAME}:${MATE}:3`, lastError: REFUSED_WRITE_ERROR })],
+    ['refused: RLS on the insert', false, item({ scoreId: `${GAME}:${MATE}:3`, lastError: RLS_INSERT })],
+    ['refused tee shot', false, teeShot({ teeShotId: `${GAME}:1:3`, lastError: REFUSED_TEE_SHOT_ERROR })],
+  ])('%s → %s', (_label, expected, queued) => {
+    expect(canStillReachServer(queued)).toBe(expected);
+  });
+});
+
+describe('isBlockingLock (K11-2)', () => {
+  it.each([
+    ['a stroke in the game', true, item({ scoreId: `${GAME}:${MATE}:3` })],
+    ['a stroke in another game', false, item({ scoreId: `${STRANGER}:${MATE}:3` })],
+    ['a refused stroke in the game', false, item({ scoreId: `${GAME}:${MATE}:3`, lastError: REFUSED_WRITE_ERROR })],
+    ['a quarantined stroke in the game', false, item({ scoreId: `${GAME}:${MATE}:3`, abandonedAt: '2026-12-05T10:05:00Z' })],
+    ['a tee shot in the game', true, teeShot({ teeShotId: `${GAME}:1:3` })],
+  ])('%s → %s', (_label, expected, queued) => {
+    expect(isBlockingLock(queued, [GAME, SIBLING])).toBe(expected);
+  });
+
+  it('no games: nothing blocks', () => {
+    expect(isBlockingLock(item({ scoreId: `${GAME}:${ME}:3` }), [])).toBe(false);
+  });
+});
+
+describe('isBlockingForPlayer (K11-2)', () => {
+  it.each([
+    ['same game and player', true, item({ scoreId: `${GAME}:${ME}:3` })],
+    ['another player', false, item({ scoreId: `${GAME}:${MATE}:3` })],
+    ['another game', false, item({ scoreId: `${STRANGER}:${ME}:3` })],
+    ['quarantined', false, item({ scoreId: `${GAME}:${ME}:3`, abandonedAt: '2026-12-05T10:05:00Z' })],
+    ['refused', false, item({ scoreId: `${GAME}:${ME}:3`, lastError: REFUSED_WRITE_ERROR })],
+    ['a tee shot in the game: the game rule', true, teeShot({ teeShotId: `${GAME}:1:3` })],
+    ['a tee shot in another game', false, teeShot({ teeShotId: `${STRANGER}:1:3` })],
+  ])('%s → %s', (_label, expected, queued) => {
+    expect(isBlockingForPlayer(queued, [GAME], ME)).toBe(expected);
+  });
+
+  it('a player id that is a prefix of another does not match (colon-split key)', () => {
+    expect(isBlockingForPlayer(item({ scoreId: `${GAME}:u-me2:3` }), [GAME], ME)).toBe(false);
   });
 });

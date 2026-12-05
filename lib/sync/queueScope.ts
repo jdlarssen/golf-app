@@ -1,3 +1,4 @@
+import { isLockedCardError } from './classifyError';
 import type { QueueItemBase } from './db';
 
 /**
@@ -81,4 +82,59 @@ export function isBlockingItem(
     item.abandonedAt == null &&
     blockingGameIds.some((gameId) => belongsToGame(queueItemKey(item), gameId))
   );
+}
+
+/**
+ * K11-2 (#3042): can this item still reach the server by waiting? The gate in
+ * front of an action that locks cards (finishing a round, a cup or a cup
+ * match, and withdrawing a player) counts only such items.
+ *
+ * - Quarantined (#668): never drains.
+ * - Refused as its last attempt (`isLockedCardError`: the RPC's all-NULL row
+ *   or an RLS refusal): the server said no, and waiting changes nothing. The
+ *   phone may have lost the right to write for a mate (withdrawn, or the mate
+ *   moved to another flight). Holding the lock back for it would hold it back
+ *   for good. Once the card is locked, the drain settles it as a confirmed lock
+ *   (#2211), and the banner explains it.
+ *
+ * The gate drains the queue before it reads, so a refused item has always had
+ * one more try first. `isBlockingItem` keeps its own rule: «Lever scorekort»
+ * still waits for every item that is not quarantined.
+ */
+export function canStillReachServer(item: QueueItemBase): boolean {
+  return item.abandonedAt == null && !isLockedCardError(item.lastError);
+}
+
+/**
+ * K11-2 (#3042): true when the item must hold back an action that locks every
+ * card in `gameIds` — finishing the round, the cup or a cup match, and
+ * «Trekk meg»: withdrawing takes the device's right to write for its mates
+ * (`can_score_for` needs the writer active), so every stroke this phone typed
+ * for the game must be out first, not only its own.
+ */
+export function isBlockingLock(
+  item: QueueItemBase,
+  gameIds: readonly string[],
+): boolean {
+  return (
+    canStillReachServer(item) &&
+    gameIds.some((gameId) => belongsToGame(queueItemKey(item), gameId))
+  );
+}
+
+/**
+ * K11-2 (#3042): true when the item must hold back the organiser withdrawing
+ * `userId` from `gameIds`: that player's card locks, the others stay open. A
+ * stroke key carries the player (`${gameId}:${userId}:${hole}`); a tee-shot key
+ * carries the team, and the shot may name the withdrawn player, so a tee shot
+ * follows the game rule as in `isBlockingItem`.
+ */
+export function isBlockingForPlayer(
+  item: QueueItemBase,
+  gameIds: readonly string[],
+  userId: string,
+): boolean {
+  if (!isBlockingLock(item, gameIds)) return false;
+  if ('teeShotId' in item) return true;
+  return gameIds.some((gameId) => item.scoreId.startsWith(`${gameId}:${userId}:`));
 }
