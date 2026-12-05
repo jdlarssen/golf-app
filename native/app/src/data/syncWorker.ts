@@ -7,6 +7,7 @@
 // karantene-hopp, RPC, ferskhets-sjekk (#1457), oppgjør av låste avslag og
 // dequeue.
 import {
+  isFutureClockError,
   isLockedCardError,
   REFUSED_TEE_SHOT_ERROR,
   REFUSED_WRITE_ERROR,
@@ -35,6 +36,7 @@ import {
   markTeeShotQueueRetry,
   markTeeStarterAttempt,
   putConflict,
+  putQueueItem,
   putScore,
   putTeeShot,
   settleTeeStarter,
@@ -138,6 +140,18 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
       });
 
       if (error) {
+        // K11-1 (#3042): telefonklokka går mer enn 5 minutter for fort, og 0109
+        // avviste oppdateringen. Å vente på at ekte tid tar igjen klokka holdt
+        // slaget (og «Lever») fast. Stemple om med serverens tid og send én
+        // gang til. Ingenting å stemple om fra → nytt forsøk som før.
+        if (
+          isFutureClockError(error.message) &&
+          (await restampFromServer(item, score, error.message))
+        ) {
+          rerunRequested = true;
+          errored++;
+          continue;
+        }
         // #668: bare EKSPLISITT permanente feil (RLS / constraint / malformed)
         // teller mot taket. Nettverk, auth-utløp og rate-limit prøver videre i
         // det uendelige — et ekte slag skal aldri forsvinne fordi spilleren var
@@ -211,7 +225,14 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         }
 
         if (reply === 'applied' && row) {
-          await putScore(txn, { ...current, serverUpdatedAt: row.updated_at });
+          await putScore(txn, {
+            ...current,
+            serverUpdatedAt: row.updated_at,
+            // K11-1 (#3042): behold stempelet serveren lagret. Det avviker fra
+            // vårt når 0251 byttet et stempel langt fram med now(); vårt ville
+            // gjort hver senere, ekte retting eldre enn raden.
+            clientUpdatedAt: row.client_updated_at ?? current.clientUpdatedAt,
+          });
           await deleteQueueItem(txn, item.id);
           return 'applied' as const;
         }
@@ -316,6 +337,55 @@ async function markScoreItemIfUnchanged(
     if (!current || current.clientUpdatedAt !== sent.clientUpdatedAt) return false;
     if ('abandonedAt' in attempt) await markQueueAbandoned(txn, item.id, attempt);
     else await markQueueRetry(txn, item.id, attempt);
+    return true;
+  });
+}
+
+/**
+ * K11-1 (#3042): etter 0109-avslaget for en klokke som går for fort får raden
+ * serverens stempel + 1 ms — strengt nyere enn serverraden, så RPC-en tar den,
+ * og ikke lenger foran serverens klokke. Verdien er den samme; bare
+ * rekkefølgen mot en retting fra en annen telefon i samme millisekund flytter
+ * seg. Skrives i én transaksjon med ferskhets-sjekken (#1457), på raden og på
+ * kø-elementets `createdAt`. Speiler webbens `restampFromServer`. Usann når
+ * ingenting ble stemplet om: serverraden kunne ikke leses, har intet brukbart
+ * stempel, ville ikke flyttet stempelet bakover, eller raden ble endret mens
+ * RPC-en var i lufta.
+ */
+async function restampFromServer(
+  item: SyncQueueItem,
+  sent: LocalScore,
+  lastError: string,
+): Promise<boolean> {
+  let serverStamp: string;
+  try {
+    const { data, error } = await supabase
+      .from('scores')
+      .select('client_updated_at')
+      .eq('game_id', sent.gameId)
+      .eq('user_id', sent.userId)
+      .eq('hole_number', sent.holeNumber)
+      .maybeSingle();
+    if (error || !data) return false;
+    serverStamp = data.client_updated_at;
+  } catch {
+    return false;
+  }
+  const next = Date.parse(serverStamp) + 1;
+  // Sammenlign øyeblikk (#2211). Et uleselig stempel er NaN og stopper her òg.
+  if (!(next < Date.parse(sent.clientUpdatedAt))) return false;
+  const restamp = new Date(next).toISOString();
+
+  return withTxn(async (txn) => {
+    const current = await getScore(txn, item.scoreId);
+    if (!current || current.clientUpdatedAt !== sent.clientUpdatedAt) return false;
+    await putScore(txn, { ...current, clientUpdatedAt: restamp });
+    await putQueueItem(txn, {
+      ...item,
+      createdAt: restamp,
+      attemptCount: item.attemptCount + 1,
+      lastError,
+    });
     return true;
   });
 }

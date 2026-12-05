@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createFakeDb } from './testing/fakeDb';
+import { FUTURE_CLOCK_ERROR } from './testing/futureClockFixture';
 import { REFUSED_REPLY_FIXTURE } from './testing/refusedReplyFixture';
 import { REFUSED_TEE_SHOT_ERROR, REFUSED_WRITE_ERROR } from './classifyError';
 import type { LocalScore } from './db';
@@ -848,5 +849,144 @@ describe('drainQueue — a refusal overwrites the stroke only on a confirmed loc
     expect(fake.syncQueue.get(ID)).toMatchObject({ attemptCount: 1, lastError: REFUSED_WRITE_ERROR });
     expect(fake.syncQueue.get(ID)?.abandonedAt).toBeUndefined();
     expect(res).toMatchObject({ errored: 1, abandoned: 0 });
+  });
+});
+
+// K11-1 (#3042): a phone whose clock runs more than 5 minutes fast corrects a
+// hole that already has a score on the server. 0109 refuses the update, and the
+// refusal is not permanent, so the item used to retry until real time caught up
+// — and «Lever» stayed locked meanwhile.
+describe('drainQueue — a phone clock more than 5 minutes fast (K11-1, #3042)', () => {
+  const SERVER_NOW = Date.parse('2026-12-05T10:00:00.000Z');
+  const SERVER_STAMP = '2026-12-05T09:58:00+00:00';
+  const FAST_CLOCK = '2026-12-05T11:00:00.000Z';
+  const RESTAMP = '2026-12-05T09:58:00.001Z';
+
+  /** The server's rules for an update of an existing row: 0109's guard, then the write. */
+  function serverUpdate(args: unknown) {
+    const sent = args as { p_client_updated_at: string; p_strokes: number };
+    if (Date.parse(sent.p_client_updated_at) > SERVER_NOW + 5 * 60_000) {
+      return { data: null, error: { message: FUTURE_CLOCK_ERROR } };
+    }
+    return {
+      data: [
+        {
+          was_applied: true,
+          strokes: sent.p_strokes,
+          client_updated_at: sent.p_client_updated_at.replace('Z', '+00:00'),
+          updated_at: '2026-12-05T10:00:00.5+00:00',
+        },
+      ],
+      error: null,
+    };
+  }
+
+  afterEach(() => {
+    rpcMock.mockReset();
+    maybeSingleMock.mockReset();
+  });
+
+  it('the value reaches the server instead of waiting for real time', async () => {
+    seedScore(4, FAST_CLOCK);
+    rpcMock.mockImplementation(async (_name, args) => serverUpdate(args));
+    maybeSingleMock.mockResolvedValue({ data: { client_updated_at: SERVER_STAMP }, error: null });
+
+    const { drainQueue } = await import('./syncWorker');
+    for (let drain = 0; drain < 10 && fake.syncQueue.has(ID); drain++) await drainQueue();
+
+    await vi.waitFor(() => expect(fake.syncQueue.has(ID)).toBe(false));
+    expect(rpcMock.mock.calls.at(-1)?.[1]).toMatchObject({ p_strokes: 4, p_client_updated_at: RESTAMP });
+  });
+
+  it('after one drain the row carries the server stamp + 1 ms, and a new run sends it', async () => {
+    seedScore(4, FAST_CLOCK);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: FUTURE_CLOCK_ERROR } });
+    rpcMock.mockImplementationOnce(async (_name, args) => {
+      await held;
+      return serverUpdate(args);
+    });
+    maybeSingleMock.mockResolvedValueOnce({ data: { client_updated_at: SERVER_STAMP }, error: null });
+
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+
+    expect(fromMock).toHaveBeenCalledWith('scores');
+    expect(eqMock.mock.calls).toEqual([
+      ['game_id', 'g1'],
+      ['user_id', 'u1'],
+      ['hole_number', 5],
+    ]);
+    expect(fake.scores.get(ID)).toMatchObject({ strokes: 4, clientUpdatedAt: RESTAMP });
+    expect(fake.syncQueue.get(ID)).toMatchObject({
+      createdAt: RESTAMP,
+      attemptCount: 1,
+      lastError: FUTURE_CLOCK_ERROR,
+    });
+    await vi.waitFor(() => expect(rpcMock).toHaveBeenCalledTimes(2));
+    release();
+    await vi.waitFor(() => expect(fake.syncQueue.has(ID)).toBe(false));
+  });
+
+  it('applied: the row keeps the stamp the server stored, not the phone\'s', async () => {
+    // 0251 stores now() for a first stroke stamped far ahead and answers
+    // `was_applied = true` with that stamp.
+    seedScore(4, FAST_CLOCK);
+    rpcMock.mockResolvedValueOnce({
+      data: [
+        {
+          was_applied: true,
+          strokes: 4,
+          client_updated_at: '2026-12-05T10:00:00.2+00:00',
+          updated_at: '2026-12-05T10:00:00.2+00:00',
+        },
+      ],
+      error: null,
+    });
+
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+
+    expect(fake.scores.get(ID)).toMatchObject({
+      clientUpdatedAt: '2026-12-05T10:00:00.2+00:00',
+      serverUpdatedAt: '2026-12-05T10:00:00.2+00:00',
+    });
+    expect(fake.syncQueue.has(ID)).toBe(false);
+  });
+
+  it('a tap while the refusal was in the air: the restamp touches nothing (#1457)', async () => {
+    seedScore(4, FAST_CLOCK);
+    const NEWER = '2026-12-05T11:00:01.000Z';
+    rpcMock.mockImplementationOnce(async () => {
+      burstEditDuringFlight(6, NEWER);
+      return { data: null, error: { message: FUTURE_CLOCK_ERROR } };
+    });
+    maybeSingleMock.mockResolvedValueOnce({ data: { client_updated_at: SERVER_STAMP }, error: null });
+
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+
+    expect(fake.scores.get(ID)).toMatchObject({ strokes: 6, clientUpdatedAt: NEWER });
+    expect(fake.syncQueue.get(ID)).toMatchObject({ createdAt: NEWER, attemptCount: 0, lastError: null });
+  });
+
+  it('the server row cannot be read: the item retries as before, untouched', async () => {
+    seedScore(4, FAST_CLOCK);
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: FUTURE_CLOCK_ERROR } });
+    maybeSingleMock.mockResolvedValueOnce({ data: null, error: { message: 'Failed to fetch' } });
+
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+
+    expect(fake.scores.get(ID)!.clientUpdatedAt).toBe(FAST_CLOCK);
+    expect(fake.syncQueue.get(ID)).toMatchObject({
+      createdAt: FAST_CLOCK,
+      attemptCount: 1,
+      lastError: FUTURE_CLOCK_ERROR,
+    });
+    expect(fake.syncQueue.get(ID)?.abandonedAt).toBeUndefined();
   });
 });

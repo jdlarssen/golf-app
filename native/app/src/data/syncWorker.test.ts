@@ -9,6 +9,7 @@ import { waitFor } from '@testing-library/react-native';
 import { useFreshModules } from '../test/harness';
 import { MAX_PERMANENT_ATTEMPTS, REFUSED_TEE_SHOT_ERROR, REFUSED_WRITE_ERROR } from '../../../../lib/sync/classifyError';
 import { REFUSED_REPLY_FIXTURE } from '../../../../lib/sync/testing/refusedReplyFixture';
+import { FUTURE_CLOCK_ERROR } from '../../../../lib/sync/testing/futureClockFixture';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 
@@ -931,5 +932,150 @@ describe('drainQueue: et avvist førstegangsslag slettes bare ved bekreftet lås
     const { score, queue } = await refuseWithoutServerRow(null);
     expect(score).toMatchObject({ strokes: 4 });
     expect(queue[0]!.abandonedAt).toBeNull();
+  });
+});
+
+// K11-1 (#3042): telefonklokka går mer enn 5 minutter for fort, og spilleren
+// retter et hull som har en score på serveren. 0109 avviser oppdateringen. Før
+// sto elementet i køen til ekte tid tok igjen klokka, og «Lever» var sperret.
+describe('drainQueue: klokka går for fort (K11-1, #3042)', () => {
+  useFreshModules();
+
+  // Serverens klokke er FROZEN; telefonens går én time foran.
+  const FAST_CLOCK = '2026-08-30T11:00:00.000Z';
+  const SERVER_STAMP = '2026-08-30T09:58:00+00:00';
+  const RESTAMP = '2026-08-30T09:58:00.001Z';
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(FAST_CLOCK) });
+    mocks().currentDeviceUserId.mockResolvedValue(ME);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  /** Serverens regler for en oppdatering av en rad som finnes: 0109-vakta, så skrivingen. */
+  function serverUpdate(args: { p_client_updated_at: string; p_strokes: number }) {
+    if (Date.parse(args.p_client_updated_at) > Date.parse(FROZEN) + 5 * 60_000) {
+      return { data: null, error: { message: FUTURE_CLOCK_ERROR } };
+    }
+    return appliedRow({
+      strokes: args.p_strokes,
+      client_updated_at: args.p_client_updated_at.replace('Z', '+00:00'),
+    });
+  }
+
+  it('verdien når serveren i stedet for å vente på ekte tid', async () => {
+    const { supabase, queryStub, routeFrom } = mocks();
+    await typeStroke(4);
+    supabase.rpc.mockImplementation(async (_name: string, args: { p_client_updated_at: string; p_strokes: number }) =>
+      serverUpdate(args),
+    );
+    routeFrom({ scores: [queryStub({ data: { client_updated_at: SERVER_STAMP }, error: null })] });
+
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    const { getDb, listQueue } = require('./db') as Db;
+    const db = await getDb();
+    for (let drain = 0; drain < 10 && (await listQueue(db)).length > 0; drain++) await drainQueue('test');
+
+    await waitFor(async () => expect(await listQueue(db)).toHaveLength(0));
+    expect(supabase.rpc.mock.calls.at(-1)![1]).toMatchObject({ p_strokes: 4, p_client_updated_at: RESTAMP });
+  });
+
+  it('etter én drain har raden serverens stempel + 1 ms, og en ny kjøring sender den', async () => {
+    const { supabase, queryStub, routeFrom, stepArgs } = mocks();
+    await typeStroke(4);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    supabase.rpc
+      .mockResolvedValueOnce({ data: null, error: { message: FUTURE_CLOCK_ERROR } })
+      .mockImplementationOnce(async (_name: string, args: { p_client_updated_at: string; p_strokes: number }) => {
+        await held;
+        return serverUpdate(args);
+      });
+    const read = queryStub({ data: { client_updated_at: SERVER_STAMP }, error: null });
+    routeFrom({ scores: [read] });
+
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    await drainQueue('test');
+
+    expect(stepArgs(read, 'eq')).toEqual([
+      ['game_id', GAME],
+      ['user_id', ME],
+      ['hole_number', 1],
+    ]);
+    const { getDb, getScore, listQueue, scoreKey } = require('./db') as Db;
+    const db = await getDb();
+    expect(await getScore(db, scoreKey(GAME, ME, 1))).toMatchObject({ strokes: 4, clientUpdatedAt: RESTAMP });
+    expect((await listQueue(db))[0]).toMatchObject({
+      createdAt: RESTAMP,
+      attemptCount: 1,
+      lastError: FUTURE_CLOCK_ERROR,
+      abandonedAt: null,
+    });
+    await waitFor(() => expect(supabase.rpc).toHaveBeenCalledTimes(2));
+    release();
+    await waitFor(async () => expect(await listQueue(db)).toHaveLength(0));
+  });
+
+  it('lagret: raden beholder stempelet serveren lagret, ikke telefonens', async () => {
+    // 0251 lagrer now() for et første slag stemplet langt fram og svarer
+    // `was_applied = true` med det stempelet.
+    const { supabase } = mocks();
+    await typeStroke(4);
+    supabase.rpc.mockResolvedValueOnce(appliedRow({ client_updated_at: '2026-08-30T10:00:00.2+00:00' }));
+
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    await drainQueue('test');
+
+    const { getDb, getScore, listQueue, scoreKey } = require('./db') as Db;
+    const db = await getDb();
+    expect(await getScore(db, scoreKey(GAME, ME, 1))).toMatchObject({
+      clientUpdatedAt: '2026-08-30T10:00:00.2+00:00',
+      serverUpdatedAt: SERVER_TIME,
+    });
+    expect(await listQueue(db)).toHaveLength(0);
+  });
+
+  it('en tasting mens avslaget var i lufta: omstemplingen rører ingenting (#1457)', async () => {
+    const { supabase, queryStub, routeFrom } = mocks();
+    await typeStroke(4);
+    supabase.rpc.mockImplementationOnce(async () => {
+      await typeStroke(7);
+      return { data: null, error: { message: FUTURE_CLOCK_ERROR } };
+    });
+    routeFrom({ scores: [queryStub({ data: { client_updated_at: SERVER_STAMP }, error: null })] });
+
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    await drainQueue('test');
+
+    const NEWER = '2026-08-30T11:00:00.001Z';
+    const { getDb, getScore, listQueue, scoreKey } = require('./db') as Db;
+    const db = await getDb();
+    expect(await getScore(db, scoreKey(GAME, ME, 1))).toMatchObject({ strokes: 7, clientUpdatedAt: NEWER });
+    expect((await listQueue(db))[0]).toMatchObject({ createdAt: NEWER, attemptCount: 0, lastError: null });
+  });
+
+  it('serverraden kan ikke leses: elementet prøver igjen som før, urørt', async () => {
+    const { supabase, queryStub, routeFrom } = mocks();
+    await typeStroke(4);
+    supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: FUTURE_CLOCK_ERROR } });
+    routeFrom({ scores: [queryStub({ data: null, error: { message: 'Network request failed' } })] });
+
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    await drainQueue('test');
+
+    const { getDb, getScore, listQueue, scoreKey } = require('./db') as Db;
+    const db = await getDb();
+    expect(await getScore(db, scoreKey(GAME, ME, 1))).toMatchObject({ clientUpdatedAt: FAST_CLOCK });
+    expect((await listQueue(db))[0]).toMatchObject({
+      createdAt: FAST_CLOCK,
+      attemptCount: 1,
+      lastError: FUTURE_CLOCK_ERROR,
+      abandonedAt: null,
+    });
   });
 });

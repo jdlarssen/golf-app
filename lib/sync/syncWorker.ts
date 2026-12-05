@@ -7,6 +7,7 @@ import {
 } from './db';
 import { getBrowserClient } from '@/lib/supabase/client';
 import {
+  isFutureClockError,
   isLockedCardError,
   REFUSED_TEE_SHOT_ERROR,
   REFUSED_WRITE_ERROR,
@@ -107,6 +108,18 @@ async function drainOnce(): Promise<DrainCounts> {
     });
 
     if (error) {
+      // K11-1 (#3042): the phone's clock runs more than 5 minutes fast, and
+      // 0109 refused the update. Waiting for real time to catch up kept the
+      // stroke (and «Lever») stuck; restamp it with the server's time and send
+      // it once more. Nothing to restamp from → retry as before.
+      if (
+        isFutureClockError(error.message) &&
+        (await restampFromServer(item, score, error.message))
+      ) {
+        rerunRequested = true;
+        errored++;
+        continue;
+      }
       // #668: a stuck item used to retry forever. Cap ONLY explicitly
       // permanent failures (RLS / constraint / malformed) — transient
       // network / auth / rate-limit / unknown errors keep retrying so a
@@ -179,6 +192,10 @@ async function drainOnce(): Promise<DrainCounts> {
         if (reply === 'applied') {
           await localDb.scores.update(item.scoreId, {
             serverUpdatedAt: row.updated_at,
+            // K11-1 (#3042): keep the stamp the server stored. It differs from
+            // ours when 0251 replaced a far-future stamp with now(); keeping
+            // ours would make every later, real correction look older.
+            clientUpdatedAt: row.client_updated_at ?? current.clientUpdatedAt,
           });
           await localDb.syncQueue.delete(item.id);
           return 'applied' as const;
@@ -259,6 +276,53 @@ async function markScoreItemIfUnchanged(
     if (!current || current.clientUpdatedAt !== sent.clientUpdatedAt) return false;
     // A new quarantine is never hidden by an older dismissal.
     await localDb.syncQueue.update(item.id, patch.abandonedAt ? { ...patch, dismissedAt: null } : patch);
+    return true;
+  });
+}
+
+/**
+ * K11-1 (#3042): after 0109's future-clock refusal, give the row the server's
+ * stamp + 1 ms — strictly newer than the server row, so the RPC applies it, and
+ * no longer ahead of the server clock. The value is unchanged; only its order
+ * against a correction from another phone in the same millisecond moves.
+ * Written in one transaction with the freshness test (#1457), on the row and on
+ * the queue item's `createdAt`. False when nothing was restamped: the server row
+ * could not be read, has no usable stamp, would not move the stamp back, or the
+ * row was edited while the RPC was in the air.
+ */
+async function restampFromServer(
+  item: SyncQueueItem,
+  sent: LocalScore,
+  lastError: string,
+): Promise<boolean> {
+  let serverStamp: string;
+  try {
+    const { data, error } = await getBrowserClient()
+      .from('scores')
+      .select('client_updated_at')
+      .eq('game_id', sent.gameId)
+      .eq('user_id', sent.userId)
+      .eq('hole_number', sent.holeNumber)
+      .maybeSingle();
+    if (error || !data) return false;
+    serverStamp = data.client_updated_at;
+  } catch {
+    return false;
+  }
+  const next = Date.parse(serverStamp) + 1;
+  // Compare instants (#2211). An unparseable stamp is NaN and fails this too.
+  if (!(next < Date.parse(sent.clientUpdatedAt))) return false;
+  const restamp = new Date(next).toISOString();
+
+  return localDb.transaction('rw', localDb.scores, localDb.syncQueue, async () => {
+    const current = await localDb.scores.get(item.scoreId);
+    if (!current || current.clientUpdatedAt !== sent.clientUpdatedAt) return false;
+    await localDb.scores.update(item.scoreId, { clientUpdatedAt: restamp });
+    await localDb.syncQueue.update(item.id, {
+      createdAt: restamp,
+      attemptCount: item.attemptCount + 1,
+      lastError,
+    });
     return true;
   });
 }
