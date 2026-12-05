@@ -161,8 +161,8 @@ function findMaxTeams(
 
 /**
  * The player's own par on hole index `h` (0-based): `perHolePar` when the call
- * site knows the player's tee, else the course par. The hole-type categories
- * (king of par 3/4/5 and the all-par-groups course gate) keep the course par.
+ * site knows the player's tee, else the course par. Only the king of par 3/4/5
+ * categories keep the course par, to pick the same holes for every player.
  */
 function parOf(
   player: SideTournamentInput['playerScoresPerHole'][number],
@@ -1461,40 +1461,37 @@ export function calculateSideTournament(
 
   // 28. All-rounder birdie — `all_par_groups_birdie` (2p individ)
   // For each player: at least one birdie (netto < par) on a par-3 AND a par-4
-  // AND a par-5. Gates up-front on the course having all three par-types.
+  // AND a par-5, all measured on the player's own par (#3079). A player whose
+  // own par lacks one of the three can never qualify; the course par alone
+  // never closes the award.
   if (!isDisabled('all_par_groups_birdie', input.config)) {
-    const hasP3 = input.coursePars.some((p) => p === 3);
-    const hasP4 = input.coursePars.some((p) => p === 4);
-    const hasP5 = input.coursePars.some((p) => p === 5);
-    if (hasP3 && hasP4 && hasP5) {
-      const qualifiers: UserId[] = [];
-      for (const p of input.playerScoresPerHole) {
-        let b3 = false, b4 = false, b5 = false;
-        for (let h = 0; h < 18; h++) {
-          const par = parOf(p, input.coursePars, h);
-          const netto = p.perHoleNetto[h];
-          if (par == null || netto == null) continue;
-          if (netto < par) {
-            if (par === 3) b3 = true;
-            else if (par === 4) b4 = true;
-            else if (par === 5) b5 = true;
-          }
+    const qualifiers: UserId[] = [];
+    for (const p of input.playerScoresPerHole) {
+      let b3 = false, b4 = false, b5 = false;
+      for (let h = 0; h < 18; h++) {
+        const par = parOf(p, input.coursePars, h);
+        const netto = p.perHoleNetto[h];
+        if (par == null || netto == null) continue;
+        if (netto < par) {
+          if (par === 3) b3 = true;
+          else if (par === 4) b4 = true;
+          else if (par === 5) b5 = true;
         }
-        if (b3 && b4 && b5) qualifiers.push(p.userId);
       }
-      if (qualifiers.length > 0) {
-        const seenTeams = new Set<TeamId>();
-        for (const userId of qualifiers) {
-          const teamId = teamIdForUser(input.teams, userId);
-          if (teamId != null && !seenTeams.has(teamId)) {
-            seenTeams.add(teamId);
-            award(teamId, {
-              category: 'all_par_groups_birdie',
-              teamId,
-              points: SIDE_TOURNAMENT_POINTS.allParGroupsBirdie,
-              winnerUserId: userId,
-            });
-          }
+      if (b3 && b4 && b5) qualifiers.push(p.userId);
+    }
+    if (qualifiers.length > 0) {
+      const seenTeams = new Set<TeamId>();
+      for (const userId of qualifiers) {
+        const teamId = teamIdForUser(input.teams, userId);
+        if (teamId != null && !seenTeams.has(teamId)) {
+          seenTeams.add(teamId);
+          award(teamId, {
+            category: 'all_par_groups_birdie',
+            teamId,
+            points: SIDE_TOURNAMENT_POINTS.allParGroupsBirdie,
+            winnerUserId: userId,
+          });
         }
       }
     }
