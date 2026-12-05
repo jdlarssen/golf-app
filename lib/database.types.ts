@@ -3095,6 +3095,7 @@ export type Database = {
         Args: { p_game_id: string }
         Returns: boolean
       }
+      is_player_in_own_game: { Args: { p_user_id: string }; Returns: boolean }
       is_side_contest_hole: {
         Args: { p_category: string; p_game_id: string; p_hole_number: number }
         Returns: boolean
