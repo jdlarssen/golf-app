@@ -13,6 +13,7 @@ import { firstName } from '@/lib/firstName';
 import { courseReportHref } from '@/lib/courses/courseReportHref';
 import { createIdeaIssue } from '@/lib/ideas/githubIdeaIssue';
 import { mailUrl } from '@/lib/mail/i18n';
+import { getCoPlayerIds } from '@/lib/users/getCoPlayerIds';
 
 const MAX_TEXT = 2000;
 // Every idea becomes a public GitHub issue, so the cap per player is low.
@@ -95,9 +96,9 @@ export async function submitIdea(formData: FormData) {
   const [submitterRes, adminsRes] = await Promise.all([
     supabase
       .from('users')
-      .select('name')
+      .select('name, is_admin')
       .eq('id', user.id)
-      .maybeSingle<{ name: string | null }>(),
+      .maybeSingle<{ name: string | null; is_admin: boolean }>(),
     supabase
       .from('users')
       .select('id, name, locale')
@@ -106,10 +107,19 @@ export async function submitIdea(formData: FormData) {
   ]);
 
   const submitterName = submitterRes.data?.name?.trim() || '(ukjent spiller)';
-  const adminRows = (adminsRes.data ?? []).filter((a) => a.id !== user.id);
+  // K10-1 (#3042): for a non-admin submitter these are the admins they share
+  // a round with. From 0263 an organiser who does not play also sees the rows
+  // of the players in their rounds, so the co-player home keeps the set as it
+  // was. An admin submitter sees every admin, as before. A failed lookup
+  // gives an empty list, and then no mail, as a failed read does.
+  const coPlayerIds =
+    submitterRes.data?.is_admin === true ? null : new Set(await getCoPlayerIds(user.id));
+  const adminRows = (adminsRes.data ?? []).filter(
+    (a) => a.id !== user.id && (coPlayerIds === null || coPlayerIds.has(a.id)),
+  );
   // #2207: users.email is not readable through the user's own session. The
-  // row set above stays the one RLS gives the submitter; the addresses for
-  // those ids come from the server-side helper and never leave the server.
+  // row set above is the submitter's own read, filtered as said; the addresses
+  // for those ids come from the server-side helper and never leave the server.
   // Best-effort like the mail itself: a failed lookup sends no mail.
   const emails = await getPrivateUserFields(adminRows.map((a) => a.id)).catch((err) => {
     console.error('[submitIdea] admin e-post lookup failed', err);
