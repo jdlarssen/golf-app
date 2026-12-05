@@ -5,11 +5,12 @@
 // rundene (denne fila og `data/roundHistory.ts`), i stedet for å skrive en ny
 // spørring (AGENTS felle 4).
 //
-// **Året er enhetens lokaltid.** Webben dater runder med `effectiveYear`
+// **Året er enhetens lokaltid.** Runden dateres med samme regel som på
+// webben, `effectiveIso` i `lib/stats/effectiveDate.ts`: planlagt utslag,
+// ellers avslutning (#3042 K9-1). Webben leser året med `effectiveYear`
 // (Oslo-kalender via `osloParts`), men den veien er stengt her: Hermes mangler
-// tidssonene (app-spike.md). Regelen er ellers den samme: planlagt utslag,
-// ellers avslutning. For en spiller i Norge gir de to samme år. Ukesrekka
-// (#2265) regnes på samme måte, med `localDateParts`.
+// tidssonene (app-spike.md). For en spiller i Norge gir de to samme år.
+// Ukesrekka (#2265) regnes på samme måte, med `localDateParts`.
 //
 // **Lagets ball er ingen sin egen runde.** Når laget deler én ball, står
 // slagene på kapteinen, men de er lagets. Regelen bor i
@@ -46,18 +47,16 @@ import {
   type SeasonRoundInput,
   type SeasonSummary,
 } from '../../../../lib/stats/seasonStats';
+import { effectiveIso } from '../../../../lib/stats/effectiveDate';
 import { computeStreak, type StreakSummary } from '../../../../lib/stats/streak';
 import type { CourseHoleRow } from '../../../../lib/supabase/queryFragments';
 import { HISTORY_TEXT } from './historyCopy';
 import { localDateParts } from './homeDates';
-import { roundStartIso } from './roundStart';
 
 /** Ett ferdig spill spilleren var med i, slik datalaget har lest det. */
 export interface HistoryGameInput {
   gameId: string;
   name: string;
-  /** `games.started_at` (K7-5): when the organiser started the round, else null. */
-  startedAt?: string | null;
   scheduledTeeOffAt: string | null;
   endedAt: string | null;
   gameMode: GameMode;
@@ -130,13 +129,15 @@ export interface HistoryRound {
   leagueFlight?: boolean;
 }
 
-type DatedGame = Pick<HistoryGameInput, 'startedAt' | 'scheduledTeeOffAt' | 'endedAt'>;
+type DatedGame = Pick<HistoryGameInput, 'scheduledTeeOffAt' | 'endedAt'>;
+
+function roundIso(game: DatedGame): string | null {
+  return effectiveIso({ scheduled_tee_off_at: game.scheduledTeeOffAt, ended_at: game.endedAt });
+}
 
 function roundDate(game: DatedGame): Date | null {
-  const iso = roundStartIso(game);
-  if (iso == null) return null;
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : date;
+  const iso = roundIso(game);
+  return iso == null ? null : new Date(iso);
 }
 
 /** Året runden hører til, i enhetens lokaltid. `null` = kan ikke dateres. */
@@ -182,7 +183,7 @@ export function buildHistoryRounds(
         courseId: game.courseId,
         gameMode: game.gameMode,
         holeSegment: game.holeSegment,
-        date: date ? roundStartIso(game) : null,
+        date: roundIso(game),
         year: date?.getFullYear() ?? null,
         teamBall: isTeamBallRound(game.gameMode),
         holeCount: own.length,

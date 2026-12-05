@@ -21,14 +21,24 @@ export type DatedRound = {
 };
 
 /**
+ * Effektiv runde-dato som rå tidsstempel: planlagt utslag, ellers avslutning.
+ * `null` når runden er udaterbar, også når strengen ikke kan leses som dato.
+ * Appen (#3042 K9-1) bruker denne og regner året selv i enhetens lokaltid:
+ * Hermes har ikke Oslo-tidssonen som `effectiveYear` trenger.
+ */
+export function effectiveIso(round: DatedRound): string | null {
+  const iso = round.scheduled_tee_off_at ?? round.ended_at;
+  if (iso == null) return null;
+  return Number.isNaN(new Date(iso).getTime()) ? null : iso;
+}
+
+/**
  * Effektiv runde-dato: planlagt utslag, ellers avslutning. `null` når runden ikke
  * har noen av delene (udaterbar — kallstedene utelater den).
  */
 export function effectiveDate(round: DatedRound): Date | null {
-  const iso = round.scheduled_tee_off_at ?? round.ended_at;
-  if (iso == null) return null;
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : date;
+  const iso = effectiveIso(round);
+  return iso == null ? null : new Date(iso);
 }
 
 /** Oslo-kalenderåret runden hører til, eller `null` når den er udaterbar. */
