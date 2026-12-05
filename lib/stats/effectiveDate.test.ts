@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { effectiveDate, effectiveYear } from './effectiveDate';
+import { effectiveDate, effectiveIso, effectiveYear } from './effectiveDate';
+
+describe('effectiveIso', () => {
+  it.each([
+    ['the planned tee-off wins over the end time', '2026-07-04T08:00:00Z', '2026-07-04T13:30:00Z', '2026-07-04T08:00:00Z'],
+    ['falls back to the end time', null, '2026-07-04T13:30:00Z', '2026-07-04T13:30:00Z'],
+    ['an undated round', null, null, null],
+    ['an unreadable timestamp', 'ikke en dato', null, null],
+  ] as const)('%s', (_label, scheduled_tee_off_at, ended_at, expected) => {
+    expect(effectiveIso({ scheduled_tee_off_at, ended_at })).toBe(expected);
+  });
+});
 
 describe('effectiveDate', () => {
   it('prefers the scheduled tee-off over the end time', () => {

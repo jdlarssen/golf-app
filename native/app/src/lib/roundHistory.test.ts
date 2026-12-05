@@ -91,14 +91,11 @@ describe('localRoundYear', () => {
     expect(localRoundYear({ scheduledTeeOffAt, endedAt })).toBe(year);
   });
 
-  it('the start time wins over the plan (K7-5)', () => {
+  it('the plan wins over the start time, as on the web (K9-1)', () => {
+    const started = { startedAt: '2025-12-31T23:30:00.000Z' };
     expect(
-      localRoundYear({
-        startedAt: '2025-12-31T23:30:00.000Z',
-        scheduledTeeOffAt: '2026-01-01T00:10:00.000Z',
-        endedAt: null,
-      }),
-    ).toBe(2025);
+      localRoundYear({ ...started, scheduledTeeOffAt: '2026-01-01T00:10:00.000Z', endedAt: null }),
+    ).toBe(2026);
   });
 });
 
@@ -327,18 +324,13 @@ describe('historyStats', () => {
     expect(stats.courses).toEqual([]);
   });
 
-  it('dates a round by when it was started, not by the plan (K7-5)', () => {
+  it('dates a round by the plan, not by when it was started, as on the web (K9-1)', () => {
+    const started = { startedAt: '2026-06-03T10:00:00.000Z' };
     const rounds = buildHistoryRounds(
-      [
-        game({
-          gameId: 'early',
-          startedAt: '2026-06-03T10:00:00.000Z',
-          scheduledTeeOffAt: '2026-06-04T00:00:00.000Z',
-        }),
-      ],
+      [game({ gameId: 'early', ...started, scheduledTeeOffAt: '2026-06-04T00:00:00.000Z' })],
       [],
     );
-    expect(rounds[0].date).toBe('2026-06-03T10:00:00.000Z');
+    expect(rounds[0].date).toBe('2026-06-04T00:00:00.000Z');
   });
 
   it('has no season without a dated round', () => {
