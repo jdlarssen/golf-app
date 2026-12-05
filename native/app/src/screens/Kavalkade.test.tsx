@@ -53,7 +53,7 @@ describe('Kavalkade', () => {
     fetchKavalkadeMock.mockResolvedValue({ ok: false, reason: 'failed' });
     await renderScreen();
     expect(await screen.findByTestId('kavalkade-error')).toBeTruthy();
-    expect(useMarkVisitRead).not.toHaveBeenCalledWith('kavalkade', undefined, true);
+    expect(useMarkVisitRead).toHaveBeenLastCalledWith('kavalkade', undefined, false);
   });
 
   it('says it comes on 24 December before the release', async () => {
