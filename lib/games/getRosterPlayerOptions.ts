@@ -17,17 +17,18 @@ type RosterUserRow = {
  * #2210 — the users on a game's roster as `PlayerOption` rows, for the
  * creator's edit page (`/games/[id]/rediger`).
  *
- * The page's own options list reads `users` under the creator's RLS, which
- * only shows users the creator shares a game with as a player (0092). An
- * organiser who does not play in their own game saw none of the players:
+ * The page's own options list holds the creator's co-players
+ * (`getNewGameFormData`, from `getCoPlayerIds`), and an organiser who does not
+ * play in their own game is no co-player of its players. Before 0263 users-RLS
+ * hid their rows as well. Such an organiser saw none of the players:
  * best ball with finished teams crashed, and the other formats had invisible
  * players who got the men's tee on save.
  *
  * Service-role, for exactly the ids passed in. The caller is responsible for
  * the gate: the route runs `requireAdminOrCreator`, and the ids come from the
  * game's own `game_players`, which the creator can already read (0160). The
- * columns are the ones users-RLS already shows an organiser who plays in the
- * game, and no e-mail (#435). `deleted_at` is not filtered: 0174 removes
+ * columns are the ones users-RLS shows the organiser of the game (0263), and
+ * no e-mail (#435). `deleted_at` is not filtered: 0174 removes
  * anonymised users from rosters that have not started.
  *
  * Throws on a failed read — the page's error boundary is the right answer,
