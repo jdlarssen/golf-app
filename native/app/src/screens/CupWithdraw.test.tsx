@@ -1,12 +1,15 @@
 // #2752: bekreftelsen for trekk som skjerm (Type C). Tre varianter fra samme data.
 // Konsekvensene regnes på serveren; her låses hva hver variant sender og sier.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { AppCupWithdrawalView } from '../../../../lib/cup/appCupManageView';
 import type { ScreenProps } from '../navigation';
+import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
 import { CupWithdraw } from './CupWithdraw';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/db', () => require('../test/queueGateMock').queueDbMock());
+jest.mock('../data/syncWorker', () => require('../test/queueGateMock').drainMock());
 jest.mock('../data/cupManage', () => ({
   fetchCupWithdrawal: jest.fn(async () => mockView),
   withdrawSelfFromCup: jest.fn(async () => mockAction),
@@ -205,3 +208,49 @@ describe('avbryt og feil', () => {
     expect(screen.getByTestId('cup-withdraw-retry')).toBeTruthy();
   });
 });
+
+// K11-2a (#3042): trekket låser spillerens kort i kampene. Et slag i telefonens kø
+// for dem avvises etterpå og er tapt, så knappen venter til det er sendt.
+describe('køsperren (K11-2a)', () => {
+  afterEach(() => {
+    resetQueue();
+  });
+
+  it('«Trekk meg» venter på hvert slag telefonen har i kampene, også makkerens', async () => {
+    mockView = { ok: true, view: view() };
+    mockQueueState.strokes = [queuedStroke('s1:makker:3')];
+    await renderWithdraw();
+
+    await waitFor(() => expect(screen.getByTestId('cup-withdraw-queue-guard')).toBeTruthy());
+    expect(screen.getByTestId('cup-withdraw-submit')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('cup-withdraw-submit'));
+    expect(data().withdrawSelfFromCup).not.toHaveBeenCalled();
+  });
+
+  it('arrangøren som trekker en spiller, venter bare på den spillerens slag', async () => {
+    mockView = { ok: true, view: asAdmin() };
+    mockQueueState.strokes = [queuedStroke('s1:ola:3')];
+    await renderWithdraw('ola');
+    await waitFor(() => expect(screen.getByTestId('cup-withdraw-submit')).toBeDisabled());
+    await fireEvent.press(screen.getByTestId('cup-withdraw-submit'));
+    expect(data().withdrawCupPlayer).not.toHaveBeenCalled();
+
+    mockQueueState.strokes = [queuedStroke('s1:kari:3')];
+    await waitFor(() => expect(screen.getByTestId('cup-withdraw-submit')).toBeEnabled(), { timeout: 3000 });
+    await fireEvent.press(screen.getByTestId('cup-withdraw-submit'));
+    await waitFor(() => expect(data().withdrawCupPlayer).toHaveBeenCalledTimes(1));
+  });
+
+  it('et slag som kommer i køen etter siste lesing, holder trekket igjen', async () => {
+    mockView = { ok: true, view: view() };
+    await renderWithdraw();
+    await waitFor(() => expect(screen.getByTestId('cup-withdraw-submit')).toBeEnabled());
+
+    mockQueueState.strokes = [queuedStroke('s1:ola:9')];
+    await fireEvent.press(screen.getByTestId('cup-withdraw-submit'));
+
+    await waitFor(() => expect(screen.getByTestId('cup-withdraw-submit')).toBeDisabled());
+    expect(data().withdrawSelfFromCup).not.toHaveBeenCalled();
+  });
+});
+

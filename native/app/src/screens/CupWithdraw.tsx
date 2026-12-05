@@ -25,6 +25,8 @@ import { backTo } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { CUP_TEXT } from '../lib/cupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
+import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
+import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
 import {
   MANAGE_APP_TEXT,
   WITHDRAW_TEXT,
@@ -69,6 +71,17 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
     }
   }, [cupId, userId, latest]);
 
+  // K11-2a (#3042): trekket låser kortene i kampene på lista. Et slag i
+  // telefonens kø for dem avvises etterpå og er tapt, så knappen venter til det
+  // er sendt. Spilleren som trekker seg selv, venter på hvert slag telefonen har
+  // i kampene: trekket tar retten til å føre for makkerne. Arrangøren venter bare
+  // på spillerens egne. Angringen låser ingenting.
+  const undo = view != null && !view.player.isSelf && view.alreadyWithdrawn;
+  const { counts: queueCountsFor, confirmClear } = useQueueGate(
+    view == null ? null : undo ? [] : view.matches.map((match) => match.gameId),
+  );
+  const queueNarrow = view != null && !view.player.isSelf ? { playerId: view.player.userId } : undefined;
+
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -88,6 +101,11 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
     setError(null);
     let result: Awaited<ReturnType<typeof withdrawSelfFromCup>>;
     try {
+      // K11-2a: køen én gang til rett før kallet.
+      if (!(await confirmClear(queueNarrow))) {
+        setBusy(false);
+        return;
+      }
       result = await action();
     } finally {
       sending.current = false;
@@ -132,6 +150,9 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
   const isUndo = !isSelf && alreadyWithdrawn;
   const canWrite = active && !isUndo && matches.length > 0;
   const offered = matches.filter((match) => match.canPlayOn);
+  const queue = queueCountsFor(queueNarrow);
+  const queueBlocked = isQueueBlocked(queue);
+  const queueSyncing = queue != null && queueBlocked;
 
   const heading = isUndo
     ? formatMessage(WITHDRAW_TEXT.undoHeading, { name: player.name })
@@ -273,21 +294,28 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
         </View>
       ) : null}
 
+      {canWrite && queueSyncing ? (
+        <Text style={[styles.small, { color: colors.muted }]} testID="cup-withdraw-queue-guard">
+          {queueGuardText(queue)}
+        </Text>
+      ) : null}
       <View style={styles.actions}>
         {canWrite ? (
           <Tap
             accessibilityRole="button"
-            disabled={busy}
-            style={[ui.button, { backgroundColor: colors.danger }]}
+            disabled={busy || queueBlocked}
+            style={[ui.button, { backgroundColor: colors.danger }, queueBlocked ? styles.dimmed : null]}
             onPress={submit}
             testID="cup-withdraw-submit"
           >
             <Text style={ui.buttonText}>
               {busy
                 ? WITHDRAW_TEXT.withdrawPending
-                : isSelf
-                  ? WITHDRAW_TEXT.withdrawButtonSelf
-                  : WITHDRAW_TEXT.withdrawButtonAdmin}
+                : queueSyncing
+                  ? queueSyncingLabel(queue)
+                  : isSelf
+                    ? WITHDRAW_TEXT.withdrawButtonSelf
+                    : WITHDRAW_TEXT.withdrawButtonAdmin}
             </Text>
           </Tap>
         ) : null}
@@ -328,6 +356,7 @@ const styles = StyleSheet.create({
   choiceLabel: { marginBottom: 2 },
   body: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },
   small: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans },
+  dimmed: { opacity: 0.45 },
   actions: { paddingTop: 14 },
   failure: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   retry: { minHeight: TAP, justifyContent: 'center', paddingHorizontal: 20, borderWidth: 1, borderRadius: 22 },
