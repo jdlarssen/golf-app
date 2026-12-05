@@ -14,11 +14,11 @@ import { isTeamMatchGameMode } from '@/lib/cup/computeCupLeaderboard';
 import { computeCupPlayerPoints } from '@/lib/cup/computeCupPlayerPoints';
 import { computeCupMvp, computeCupUnderperformer } from '@/lib/cup/computeCupAwards';
 import { formatPoints } from '@/lib/cup/formatPoints';
-import { CUP_MATCH_STATUS_MESSAGE_KEY, cupMatchStatusKey } from '@/lib/cup/cupMatchStatusLabel';
 import { buildSideAwardDetails } from '@/lib/cup/sideAwardDetails';
 import { CupPlayerPoints } from './CupPlayerPoints';
 import { CupAwards } from './CupAwards';
 import { SideAwardDetails } from './SideAwardDetails';
+import { matchScore } from './matchScore';
 
 type Params = Promise<{ id: string }>;
 
@@ -219,23 +219,8 @@ export default async function CupResultsPage({ params }: { params: Params }) {
           <ul className="space-y-2">
             {leaderboard.matches.map((m) => {
               const isFinishedMatch = m.status === 'finished';
-              const isActive = m.status === 'active';
-              // #3042 K9-7: a match «Avslutt likevel» stopped has no result.
-              // It says «Avsluttet», as on the cup page, not «0–0».
-              const ended =
-                cupMatchStatusKey({
-                  status: m.status,
-                  allScorecardsSubmitted: m.allScorecardsSubmitted ?? false,
-                  withdrawal: m.withdrawal,
-                  result: m.result,
-                }) === 'ended';
-              const scoreLabel = ended
-                ? t(CUP_MATCH_STATUS_MESSAGE_KEY.ended)
-                : isFinishedMatch
-                ? `${formatPoints(m.pointsTeam1, locale)}–${formatPoints(m.pointsTeam2, locale)}`
-                : isActive
-                  ? t('public.matchInProgress')
-                  : t('public.matchDraft');
+              // #3042 K9-7: a match «Avslutt likevel» stopped says «Avsluttet», not «0–0».
+              const score = matchScore(m, t, locale);
               const card = (
                 <Card
                   className={
@@ -277,9 +262,9 @@ export default async function CupResultsPage({ params }: { params: Params }) {
                           <p
                             className="font-serif text-lg tabular-nums text-primary"
                             data-testid={`cup-results-match-score-${m.gameId}`}
-                            data-status={ended ? 'ended' : m.status}
+                            data-status={score.status}
                           >
-                            {scoreLabel}
+                            {score.label}
                           </p>
                         </div>
                       </div>
