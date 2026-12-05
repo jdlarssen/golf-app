@@ -28,10 +28,12 @@ import { QueueGatedSubmitButton } from './QueueGatedSubmitButton';
  * component.
  */
 
+// The casts stay, as in `SubmitForm.test.tsx`: the real types return a Dexie
+// `Collection` and a typed live query, and the fakes return a bare count.
 const useLiveQueryMock = useLiveQuery as unknown as Mock;
 const filterMock = localDb.syncQueue.filter as unknown as Mock;
 const teeShotFilterMock = localDb.teeShotQueue.filter as unknown as Mock;
-const getLastDrainAtMock = getLastDrainAt as unknown as Mock;
+const getLastDrainAtMock = vi.mocked(getLastDrainAt);
 
 function stroke(scoreId: string, lastError: string | null = null): SyncQueueItem {
   return {
@@ -74,6 +76,7 @@ beforeEach(() => {
 
 describe('QueueGatedSubmitButton', () => {
   it('waits for the queue, holds for a stroke the action locks, and opens otherwise', () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-05T12:00:00Z') });
     const button = () => screen.getByTestId('lock');
     const ui = (props: { gameIds: string[]; playerId?: string }) => (
       <form>
@@ -115,25 +118,16 @@ describe('QueueGatedSubmitButton', () => {
     // No game to lock (undo): nothing holds it.
     rerender(ui({ gameIds: [] }));
     expect(button()).toBeEnabled();
-  });
 
-  it('stops waiting for a refused stroke once a drain has finished after mount', () => {
-    vi.useFakeTimers({ now: Date.parse('2026-12-05T12:00:00Z') });
+    // A refusal from before the page opened gets one more try first; once a
+    // drain has finished after mount, it no longer holds the button.
     setQueue([stroke('g1:u2:7', REFUSED_WRITE_ERROR)]);
-    render(
-      <form>
-        <QueueGatedSubmitButton data-testid="lock" gameIds={['g1']}>
-          Avslutt
-        </QueueGatedSubmitButton>
-      </form>,
-    );
-    // The refusal is from before the page opened: it gets one more try first.
-    expect(screen.getByTestId('lock')).toBeDisabled();
-
+    rerender(ui({ gameIds: ['g1'] }));
+    expect(button()).toBeDisabled();
     getLastDrainAtMock.mockReturnValue(Date.now() + 1);
     act(() => {
       vi.advanceTimersByTime(1500);
     });
-    expect(screen.getByTestId('lock')).toBeEnabled();
+    expect(button()).toBeEnabled();
   });
 });
