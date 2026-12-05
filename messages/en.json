@@ -6721,6 +6721,7 @@
       "matchInProgress": "In progress",
       "matchDraft": "Not started",
       "matchPlayed": "Played",
+      "matchEnded": "Finished",
       "matchScorecardsSubmitted": "Scorecards submitted",
       "resultsDoor": "View the results",
       "matchDecidedHalved": "Halved — {name} withdrew",

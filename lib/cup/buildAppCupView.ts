@@ -1,6 +1,6 @@
 import type { AppCupMatch, AppCupMatchOutcome, AppCupMatchStatus, AppCupResults, AppCupView } from './appCupView';
 import { computeCupMvp, computeCupUnderperformer } from './computeCupAwards';
-import { isTeamMatchGameMode, type CupMatchSummary } from './computeCupLeaderboard';
+import { cupMatchDecision, isTeamMatchGameMode, type CupMatchSummary } from './computeCupLeaderboard';
 import { computeCupPlayerPoints, preferredName } from './computeCupPlayerPoints';
 import { cupMatchStatusKey, cupMatchStatusValues } from './cupMatchStatusLabel';
 import { cupProgress } from './cupRoomRows';
@@ -29,13 +29,16 @@ const STATUS_ORDER: Record<AppCupMatchStatus, number> = {
   decidedHalved: 4,
   decidedWalkover: 4,
   played: 5,
+  ended: 5,
 };
 
 function matchOutcome(
   match: CupMatchSummary,
   teamNames: { team1: string; team2: string },
 ): AppCupMatchOutcome | null {
-  if (match.status !== 'finished') return null;
+  // K9-7: a match «Avslutt likevel» stopped has no decision and no outcome; its
+  // row says «Avsluttet» (status `ended`), not «0–0».
+  if (match.status !== 'finished' || cupMatchDecision(match) === null) return null;
   const side = match.result?.winnerSide;
   const teamFormat = isTeamMatchGameMode(match.gameMode);
   const winnerName =
@@ -115,6 +118,7 @@ export function buildAppCupView(
       status: match.status,
       allScorecardsSubmitted: match.allScorecardsSubmitted ?? false,
       withdrawal: match.withdrawal,
+      result: match.result,
     });
     const values = cupMatchStatusValues(match, {
       nameOf,

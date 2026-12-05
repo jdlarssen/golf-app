@@ -304,6 +304,14 @@ describe('en ferdig cup', () => {
     expect(outcome('delt')).toEqual({ points1: 0.5, points2: 0.5, tied: true, formatted: 'AS', winnerName: null });
   });
 
+  // #3042 K9-7: «Avslutt likevel» leaves a finished match without a result.
+  // It has no outcome, so the row says «Avsluttet», not «0–0».
+  it('en kamp avsluttet uten resultat har ikke noe utfall, og status «ended»', () => {
+    const body = view(snapshot('finished', [match('avbrutt', { status: 'finished', result: null })]));
+
+    expect(body.matches[0]).toMatchObject({ outcome: null, status: 'ended' });
+  });
+
   it('en uferdig kamp i en tvangsavsluttet cup har ikke noe utfall', () => {
     const body = view(snapshot('finished', [match('uferdig', { status: 'active' })]));
 

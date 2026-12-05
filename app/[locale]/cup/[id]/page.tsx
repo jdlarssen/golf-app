@@ -180,6 +180,7 @@ export default async function PublicCupPage({
                 status: m.status,
                 allScorecardsSubmitted: m.allScorecardsSubmitted ?? false,
                 withdrawal: m.withdrawal,
+                result: m.result,
               });
               const nameOf = (uid: string) =>
                 rosterNames.get(uid) ?? t('manage.unknownPlayer');

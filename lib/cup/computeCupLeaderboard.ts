@@ -112,7 +112,7 @@ export type CupMatchInput = {
  * klassifisere «vunnet» vs. «delt» etter nøyaktig samme regel.
  */
 export function cupMatchDecision(
-  input: CupMatchInput,
+  input: Pick<CupMatchInput, 'status' | 'result' | 'withdrawal'>,
 ): { winnerSide: 1 | 2 | 'tied' } | null {
   if (input.withdrawal) return { winnerSide: input.withdrawal.winnerSide };
   if (input.status !== 'finished' || input.result === null) return null;
