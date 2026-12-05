@@ -6,13 +6,14 @@ import {
   type StreakSummary,
   type StreakGrowth,
 } from './streak';
+import { effectiveDate } from './effectiveDate';
 
 /**
  * Slanke server-oppslag for streak-mekanikken (#1194) på flatene UTENFOR
  * /profile/historikk (som avleder streaken fra data den alt har).
  *
  * «Runde» defineres HELT som på historikk-siden — ferdige spill brukeren deltok
- * i, effektiv dato = `scheduled_tee_off_at ?? ended_at` — så hjem-chippen og
+ * i, effektiv dato = `effectiveDate` (`./effectiveDate.ts`) — så hjem-chippen og
  * historikk-panelet alltid viser SAMME streak. (Bevisst forskjellig fra
  * `admin_key_metrics`, som filtrerer trukne spillere: bruker-flate-konsistens
  * vinner over admin-metrikken, og trukket-men-fullført er en sjelden kant.)
@@ -29,8 +30,8 @@ type RoundDateRow = {
 type DatedRound = { gameId: string; date: Date };
 
 function effectiveRound(row: RoundDateRow): DatedRound | null {
-  const iso = row.games?.scheduled_tee_off_at ?? row.games?.ended_at ?? null;
-  return iso ? { gameId: row.game_id, date: new Date(iso) } : null;
+  const date = row.games ? effectiveDate(row.games) : null;
+  return date ? { gameId: row.game_id, date } : null;
 }
 
 /**

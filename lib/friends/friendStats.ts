@@ -6,10 +6,12 @@
  * A shared game is a finished, non-derived game you were both in: the same
  * rule as `getFinishedGamesForUser` (a derived cup single is part of its host,
  * not a round of its own). A round is dated by its planned tee-off, else its
- * end, as in the app's round list (`native/app/src/lib/roundHistory.ts`).
+ * end: `effectiveIso` in `lib/stats/effectiveDate.ts`, as in the app's round
+ * list (`native/app/src/lib/roundHistory.ts`).
  *
  * Pure and I/O-free (Type A). The reads live in `getFriendStats.ts`.
  */
+import { effectiveIso } from '@/lib/stats/effectiveDate';
 
 export type FriendStats = {
   roundsTogether: number;
@@ -28,8 +30,7 @@ export type SharedGame = {
 
 /** A round's date: its planned tee-off, else its end; `null` when neither parses. */
 export function playedAt(game: Pick<SharedGame, 'scheduledTeeOffAt' | 'endedAt'>): string | null {
-  const iso = game.scheduledTeeOffAt ?? game.endedAt;
-  return iso != null && !Number.isNaN(Date.parse(iso)) ? iso : null;
+  return effectiveIso({ scheduled_tee_off_at: game.scheduledTeeOffAt, ended_at: game.endedAt });
 }
 
 /**
