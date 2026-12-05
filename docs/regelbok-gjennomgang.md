@@ -244,9 +244,25 @@ Mutasjonstestingen av pottspillene i #3064 (bolk 4) fant at pengeoppgjøret bryt
 |---|---|
 | F37 | `games.rulebook.test.ts`, `it` med 4 / 1 / 0 og 0 / 0 / 7 på 10 kr, 10 spillere på 5 kr (0 ×7 / 1 / 4 / 4), søket over 2–8 spillere med 0–9 enheter på 10 og 200 kr og søket over 9–16 spillere med 0–4 enheter på 5, 25 og 30 kr, alle mot `exactSettlement` (rettet i #3064). |
 
+## Etterfunn 05.12.2026
+
+Gjennomgangen av sideturneringen i #3064 fant at premien «Allsidig birdie» leste to ulike par. Regelen er Tørnys egen, ikke forbundets: teksten i regelpanelet (`panel.rules.allParGroupsBirdie`). Testene står i `lib/scoring/sideTournament.test.ts` og `lib/scoring/sideTournamentRules.test.ts`.
+
+### Avvik
+
+| Nr | Format | Motoren gjør | Regelen sier | Regneeksempel | Hvor ofte og hvor mye | Forslag | Avgjørelse |
+|---|---|---|---|---|---|---|---|
+| F38 | Sideturneringen, premien «Allsidig birdie» (`all_par_groups_birdie`, 2 poeng). | `calculateSideTournament` (`lib/scoring/sideTournament.ts`, blokk 28) sjekket først om banens herrepar (`coursePars`) hadde par 3, par 4 og par 5. Manglet én av dem, fikk ingen spiller premien. Birdiene ble likevel talt mot spillerens egen par (`perHolePar`, fra 20.11). Rettet i #3079: sperren på banens par er fjernet, og spillerens egen par avgjør både om premien er mulig og om hullet er en birdie. Nettet og appen bruker samme motor. | «minst én netto-birdie på et par-3, et par-4 og et par-5» (regelpanelet). Regelen nevner ikke banens par. | Herrepar: hull 2 er par 3, resten par 4, ingen par 5. Damepar: hull 1 er par 5. Kari spiller fra dametee og har netto 4 på hull 1, netto 2 på hull 2 og netto 3 på hull 3. Regelen gir henne premien, men motoren ga den ikke. | Bare spill med sideturnering der en spiller på dame- eller juniortee har et annet sett av par 3, 4 og 5 enn herreparen. Tellingen på staging 05.12.2026 ga 0 spill. Tellingen i prod er ikke kjørt. Premien er 2 poeng. | rett | Eieren 05.12.2026, på spørsmålet «Skal spillerens egen par avgjøre birdie-premien, med ny sak?»: «Ja, lag saken». Poengene lagres ikke, så rettingen endrer tavla i avsluttede spill neste gang den vises. At rettingen gjelder alle spill, også avsluttede, er orkestratorens valg 05.12.2026, ikke eierens, til eieren har svart. |
+
+### Testene og funnene, etterfunn 05.12
+
+| Funn | Test |
+|---|---|
+| F38 | `sideTournament.test.ts`: `it.each` «a course without par $missing still awards a player whose own par has it» (bane uten par 3, 4 og 5), `it` for en spiller uten par 5 på egen tee og `it` for en bane uten par 5 når ingen har egen par. `sideTournamentRules.test.ts`: `it` med Kari på en herrebane uten par 5. Rettet i #3079. |
+
 ## Oppsummering: alle funn
 
-Gjennomgangen gikk i fire runder fra 20. til 24.11.2026. Etterfunnene F35 og F36 kom 03.12.2026, og F37 kom 04.12.2026. Tabellen viser hvert funn, forslaget, eierens svar og saken rettingen ligger i. Funn uten avvik står samlet per runde.
+Gjennomgangen gikk i fire runder fra 20. til 24.11.2026. Etterfunnene F35 og F36 kom 03.12.2026, F37 kom 04.12.2026 og F38 kom 05.12.2026. Tabellen viser hvert funn, forslaget, eierens svar og saken rettingen ligger i. Funn uten avvik står samlet per runde.
 
 | Nr | Runde | Funn | Forslag | Eierens svar | Sak |
 |---|---|---|---|---|---|
@@ -272,5 +288,6 @@ Gjennomgangen gikk i fire runder fra 20. til 24.11.2026. Etterfunnene F35 og F36
 | F35 | etterfunn | Lag-handicapet i scramble rundet en halv ned i flyttall (Ambrose for tre, plusslag) | rett | ikke lagt fram (orkestratoren bestemte: feilretting) | Rettet i #3061 |
 | F36 | etterfunn | Differensialen rundet en halv ned i flyttall (5,65 ga 5,6) | rett | ikke lagt fram (orkestratoren bestemte: feilretting) | Rettet i #3061 for nye runder |
 | F37 | etterfunn | Oppgjørskronen havnet tilfeldig, fordi like avrundingsrester var ulike i flyttall (4 / 1 / 0 på 10 kr ga +23 / −6 / −17), og en andel som skal ende på ,5 kr ble rundet feil vei | rett | Ikke lagt fram som valg. Eieren sa «Ja, tell» til tellingen (1 spill); orkestratoren bestemte: rett for alle spill. | Rettet i #3064 |
+| F38 | etterfunn | «Allsidig birdie» i sideturneringen sperret på banens herrepar, men talte birdie mot spillerens egen par (en dame med par 5 på en herrebane uten par 5 fikk ikke premien) | rett | «Ja, lag saken». At alle spill får rettingen, er orkestratorens valg. | Rettet i #3079 |
 
 Svarene for runde 1 kom 20.11, svarene for runde 2 og 3 kom 23.11, og svaret for runde 4 kom 24.11. Kjent avvik står som `it.fails` i `lib/scoring/rulebook/` til rettingen i saken gjør testen om til `it`.

@@ -4968,12 +4968,14 @@ describe('calculateSideTournament — rules pinned by mutation testing (#3064)',
     expect(awards.some((a) => a.category === 'all_par_groups_birdie')).toBe(false);
   });
 
+  // #3079: the player's own par decides both whether the award is possible and
+  // whether a hole is a birdie. The course (men's) par alone never closes it.
   it.each([
     { missing: 3, coursePars: pars(4, { 1: 5 }), ownPars: pars(4, { 1: 5, 2: 3 }) },
     { missing: 4, coursePars: pars(5, { 2: 3 }), ownPars: pars(5, { 2: 3, 3: 4 }) },
     { missing: 5, coursePars: pars(4, { 2: 3 }), ownPars: pars(4, { 1: 5, 2: 3 }) },
   ])(
-    'all_par_groups_birdie: a course without par $missing gives no award, whatever the player\'s own par',
+    'all_par_groups_birdie: a course without par $missing still awards a player whose own par has it',
     ({ coursePars, ownPars }) => {
       // On her own par the player birdies a par 5 (hole 1), par 3 (hole 2) and par 4 (hole 3).
       const scores: Array<number | null> = [...ownPars];
@@ -4987,8 +4989,52 @@ describe('calculateSideTournament — rules pinned by mutation testing (#3064)',
           card('user-d', coursePars),
         ],
       }));
-      const awards = result.teamStandings.flatMap((s) => s.awards);
-      expect(awards.some((a) => a.category === 'all_par_groups_birdie')).toBe(false);
+      expect(awardsOf(result, 1).filter((a) => a.category === 'all_par_groups_birdie')).toEqual([
+        expect.objectContaining({ teamId: 1, points: 2, winnerUserId: 'user-a' }),
+      ]);
+      expect(count(result, 2, 'all_par_groups_birdie')).toBe(0);
     },
   );
+
+  it('all_par_groups_birdie: a player whose own par has no par 5 cannot win it on a course that has one', () => {
+    // Mixed course: hole 1 is par 5 from the men's tee, par 4 from user-a's tee.
+    const ownPars = pars(4, { 2: 3, 11: 3 });
+    // user-a: birdie on a par 3 (hole 2) and a par 4 (hole 3), net 4 on hole 1 (par for her).
+    const a: Array<number | null> = [...ownPars];
+    a[0] = 4; a[1] = 2; a[2] = 3;
+    // user-c has no own par: birdies on hole 1 (par 5), hole 2 (par 3) and hole 3 (par 4).
+    const c: Array<number | null> = [...mixedCourse()];
+    c[0] = 4; c[1] = 2; c[2] = 3;
+    const result = calculateSideTournament(baseInput({
+      coursePars: mixedCourse(),
+      playerScoresPerHole: [
+        card('user-a', a, ownPars),
+        card('user-b', mixedCourse()),
+        card('user-c', c),
+        card('user-d', mixedCourse()),
+      ],
+    }));
+    expect(count(result, 1, 'all_par_groups_birdie')).toBe(0);
+    expect(awardsOf(result, 2).filter((x) => x.category === 'all_par_groups_birdie')).toEqual([
+      expect.objectContaining({ teamId: 2, points: 2, winnerUserId: 'user-c' }),
+    ]);
+  });
+
+  it('all_par_groups_birdie: without a per-player par, a course without par 5 gives no award', () => {
+    const coursePars = pars(4, { 2: 3 });
+    // Birdies on a par 3 (hole 2) and a par 4 (hole 3); there is no par 5 to birdie.
+    const scores: Array<number | null> = [...coursePars];
+    scores[1] = 2; scores[2] = 3;
+    const result = calculateSideTournament(baseInput({
+      coursePars,
+      playerScoresPerHole: [
+        card('user-a', scores),
+        card('user-b', coursePars),
+        card('user-c', coursePars),
+        card('user-d', coursePars),
+      ],
+    }));
+    const awards = result.teamStandings.flatMap((s) => s.awards);
+    expect(awards.some((x) => x.category === 'all_par_groups_birdie')).toBe(false);
+  });
 });

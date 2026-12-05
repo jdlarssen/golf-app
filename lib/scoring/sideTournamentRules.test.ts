@@ -145,6 +145,31 @@ describe('side tournament measures each player against their own par', () => {
     expect(pointsOf(result, 1, 'even_par_round')).toHaveLength(1);
     expect(pointsOf(result, 2, 'even_par_round')).toHaveLength(1);
   });
+
+  it('she wins the all-par-groups birdie on a men\'s course without a par 5 (#3079)', () => {
+    // Men's par: hole 2 is par 3, the rest par 4 — no par 5.
+    // Ladies' par: hole 1 is par 5, hole 2 par 3, the rest par 4.
+    const mensPars = [4, 3, ...new Array(16).fill(4)];
+    const ownPars = [5, 3, ...new Array(16).fill(4)];
+    // Kari: net 4 on hole 1 (par 5), net 2 on hole 2 (par 3), net 3 on hole 3 (par 4).
+    const kari = [4, 2, 3, ...new Array(15).fill(5)];
+    const result = calculateSideTournament(
+      baseInput({
+        config: { enabled: true, ldCount: 0, ctpCount: 0, disabledCategories: [] },
+        teams: [
+          { teamId: 1, userIds: ['ola'] },
+          { teamId: 2, userIds: ['kari'] },
+        ],
+        coursePars: mensPars,
+        playerScoresPerHole: [
+          { userId: 'ola', perHoleGross: new Array(18).fill(5), perHoleNetto: new Array(18).fill(5) },
+          { userId: 'kari', perHoleGross: kari, perHoleNetto: kari, perHolePar: ownPars },
+        ],
+      }),
+    );
+    expect(pointsOf(result, 2, 'all_par_groups_birdie')).toHaveLength(1);
+    expect(pointsOf(result, 1, 'all_par_groups_birdie')).toHaveLength(0);
+  });
 });
 
 describe('rankSideStandings', () => {
