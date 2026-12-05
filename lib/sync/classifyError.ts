@@ -90,6 +90,20 @@ export function isLockedCardError(
   return LOCKED_CARD_PATTERNS.some((pattern) => lower.includes(pattern));
 }
 
+// K11-1 (#3042): 0109's guard refuses an update stamped more than 5 minutes
+// ahead of the server clock (supabase/migrations/0109_guard_scores_client_updated_at.sql).
+// It stays NOT permanent — quarantine would lose the stroke. The drain instead
+// restamps the row with the server's stamp + 1 ms and sends it again.
+const FUTURE_CLOCK_PATTERN = 'client_updated_at too far in the future';
+
+/** True when the server refused the write because the phone's clock runs fast. */
+export function isFutureClockError(
+  rawError: string | null | undefined,
+): boolean {
+  if (!rawError) return false;
+  return rawError.toLowerCase().includes(FUTURE_CLOCK_PATTERN);
+}
+
 // HTTP-statuskoder som betyr en permanent klient-feil. Matchet med ord-grenser
 // (\b) så en tilfeldig sifferrekke (f.eks. «timed out after 1400ms») ikke
 // forveksles med en 400 og abandoner et egentlig-transient slag (#668).

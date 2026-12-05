@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
+  isFutureClockError,
   isLockedCardError,
   isPermanentSyncError,
   syncRetryDecision,
@@ -30,6 +31,10 @@ const FUTURE_CLOCK_GUARD = migrationMessage(
   '0109_guard_scores_client_updated_at.sql',
   /'(client_updated_at too far in the future[^']*)'/,
 );
+const BACKWARD_CLOCK_GUARD = migrationMessage(
+  '0109_guard_scores_client_updated_at.sql',
+  /'(client_updated_at may not move backward[^']*)'/,
+);
 
 // #2211: a write refused because the card is locked (submitted / withdrawn /
 // round over) is permanent and settles as a locked refusal.
@@ -46,6 +51,20 @@ describe('locked-card refusals', () => {
     // permanent=true also proves no transient marker matched: those win first.
     expect(isPermanentSyncError(message)).toBe(permanent);
     expect(isLockedCardError(message)).toBe(locked);
+  });
+});
+
+// K11-1 (#3042): the one refusal the drain answers by restamping the row with
+// the server's time and sending it again.
+describe('isFutureClockError', () => {
+  it.each([
+    [FUTURE_CLOCK_GUARD, true],
+    [BACKWARD_CLOCK_GUARD, false],
+    [FINISHED_GAME_GUARD, false],
+    ['TypeError: Failed to fetch', false],
+    [null, false],
+  ])('%j → %s', (message, expected) => {
+    expect(isFutureClockError(message)).toBe(expected);
   });
 });
 
