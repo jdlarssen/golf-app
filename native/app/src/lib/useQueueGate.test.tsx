@@ -97,7 +97,7 @@ describe('useQueueGate', () => {
     expect(clear).toBe(true);
   });
 
-  it('et avslag holder sperren igjen til en tømming er ferdig etter at sperren kom opp', async () => {
+  it('et avslag holder sperren igjen til en tømming er ferdig etter at skjermen fikk fokus', async () => {
     // Evaluatoren på K11-2a: den første lesingen går parallelt med tømmingen. Et
     // avslag fra før kan ha blitt avslått av en tilstand som er borte nå, så det
     // teller til køen har fått ett forsøk til.
