@@ -6,6 +6,7 @@ import { TopBar } from '@/components/ui/TopBar';
 import { BrassRibbon } from '@/components/ui/BrassRibbon';
 import { Banner } from '@/components/ui/Banner';
 import { SubmitButton } from '@/components/ui/SubmitButton';
+import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { formatTeeOffDateLocale } from '@/lib/i18n/format';
 import type { AppLocale } from '@/i18n/routing';
@@ -257,7 +258,11 @@ export async function CupWithdrawConfirm({
                 </div>
               )}
 
-              <SubmitButton
+              {/* K11-2b (#3042): the withdrawal locks this player's cards in
+                  the matches. */}
+              <QueueGatedSubmitButton
+                gameIds={toWrite.map((m) => m.gameId)}
+                playerId={userId}
                 className="w-full"
                 pendingLabel={t('withdraw.withdrawPending')}
                 style={{
@@ -266,7 +271,7 @@ export async function CupWithdrawConfirm({
                 }}
               >
                 {t('withdraw.withdrawButtonAdmin')}
-              </SubmitButton>
+              </QueueGatedSubmitButton>
             </form>
           )
         )}

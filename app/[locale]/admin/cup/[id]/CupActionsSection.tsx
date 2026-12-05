@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { Banner } from '@/components/ui/Banner';
 import { SubmitButton } from '@/components/ui/SubmitButton';
+import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { startTournament, finishTournament } from '@/lib/cup/actions';
 
@@ -21,6 +22,7 @@ export async function CupActionsSection({
   failedMatchesList,
   errorCode,
   deleteHref,
+  lockedGameIds,
 }: {
   tournament: { id: string; status: 'draft' | 'active' | 'finished' };
   canStart: boolean;
@@ -32,6 +34,11 @@ export async function CupActionsSection({
   failedMatchesList: string;
   errorCode?: string;
   deleteHref: string;
+  /**
+   * K11-2b (#3042): the active host matches the finish ends, and so locks.
+   * A derived match keeps its strokes under its host.
+   */
+  lockedGameIds: readonly string[];
 }) {
   const t = await getTranslations('cup');
 
@@ -74,7 +81,8 @@ export async function CupActionsSection({
               <form action={finishTournament} data-testid="cup-finish-anyway-form">
                 <input type="hidden" name="id" value={tournament.id} />
                 <input type="hidden" name="allow_missing" value="true" />
-                <SubmitButton
+                <QueueGatedSubmitButton
+                  gameIds={lockedGameIds}
                   className="w-full"
                   variant="secondary"
                   disabled={!sideAwardsRegistered}
@@ -82,7 +90,7 @@ export async function CupActionsSection({
                   pendingLabel={t('manage.finishAnywayPending')}
                 >
                   {t('manage.finishAnywayButton')}
-                </SubmitButton>
+                </QueueGatedSubmitButton>
               </form>
             </div>
           )}
@@ -97,14 +105,15 @@ export async function CupActionsSection({
 
           <form action={finishTournament} data-testid="cup-finish-form">
             <input type="hidden" name="id" value={tournament.id} />
-            <SubmitButton
+            <QueueGatedSubmitButton
+              gameIds={lockedGameIds}
               className="w-full"
               disabled={!canFinish}
               data-testid="cup-finish-submit"
               pendingLabel={t('manage.finishPending')}
             >
               {t('manage.finishButton')}
-            </SubmitButton>
+            </QueueGatedSubmitButton>
           </form>
         </>
       )}

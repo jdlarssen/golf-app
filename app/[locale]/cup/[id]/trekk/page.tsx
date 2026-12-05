@@ -6,7 +6,7 @@ import { first } from '@/lib/url/searchParams';
 import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { Banner } from '@/components/ui/Banner';
-import { SubmitButton } from '@/components/ui/SubmitButton';
+import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { formatTeeOffDateLocale } from '@/lib/i18n/format';
@@ -199,7 +199,10 @@ export default async function CupSelfWithdrawPage({
         {cupActive && toWrite.length > 0 && (
           <form action={submitSelfCupWithdrawal}>
             <input type="hidden" name="tournament_id" value={id} />
-            <SubmitButton
+            {/* K11-2b (#3042): as «Trekk meg» in a round, every stroke this
+                device queued for the matches must be out first. */}
+            <QueueGatedSubmitButton
+              gameIds={toWrite.map((m) => m.gameId)}
               className="w-full"
               pendingLabel={t('withdraw.withdrawPending')}
               style={{
@@ -208,7 +211,7 @@ export default async function CupSelfWithdrawPage({
               }}
             >
               {t('withdraw.withdrawButtonSelf')}
-            </SubmitButton>
+            </QueueGatedSubmitButton>
           </form>
         )}
         <SmartLink

@@ -10,7 +10,7 @@ import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { SubmitButton } from '@/components/ui/SubmitButton';
+import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
 import { Banner } from '@/components/ui/Banner';
 import { RemindMissing } from '@/components/games/RemindMissing';
 import {
@@ -346,9 +346,15 @@ export default async function CreatorAvsluttPage({
           {allowWd ? t('explanationAllowWd') : t('explanationNoWd')}
         </p>
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
-          <SubmitButton className="w-full" pendingLabel={t('finishPending')}>
+          {/* K11-2b (#3042): finishing locks every card in the game. */}
+          <QueueGatedSubmitButton
+            gameIds={[gameId]}
+            className="w-full"
+            pendingLabel={t('finishPending')}
+            data-testid="end-game-finish-anyway"
+          >
             {t('finishAnywayButton')}
-          </SubmitButton>
+          </QueueGatedSubmitButton>
         </form>
         <Link
           href={detailPath}
@@ -367,13 +373,14 @@ export default async function CreatorAvsluttPage({
           {t('allSubmittedNote')}
         </p>
         <form action={finishAction}>
-          <SubmitButton
+          <QueueGatedSubmitButton
+            gameIds={[gameId]}
             className="w-full"
             pendingLabel={t('finishPending')}
             data-testid="end-game-finish"
           >
             {t('finishButton')}
-          </SubmitButton>
+          </QueueGatedSubmitButton>
         </form>
         <Link
           href={detailPath}

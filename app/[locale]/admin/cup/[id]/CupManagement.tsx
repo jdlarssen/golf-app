@@ -483,6 +483,7 @@ export async function CupManagement({
         failedMatchesList={failedMatchesList}
         errorCode={errorCode}
         deleteHref={roomHref('slett')}
+        lockedGameIds={activeHostMatches.map((m) => m.gameId)}
       />
     </Shell>
   );
