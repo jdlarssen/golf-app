@@ -80,9 +80,9 @@ export async function getCoPlayerIdsOrThrow(userId: string): Promise<string[]> {
   const ids = new Set<string>();
   for (const { data, error } of results) {
     if (error || !data) {
-      throw new Error(
-        `[getCoPlayerIds] co-player lookup failed: ${error?.message ?? 'no data'}`,
-      );
+      throw error instanceof Error
+        ? error
+        : new Error('[getCoPlayerIds] co-player lookup failed');
     }
     for (const r of data) ids.add(r.user_id);
   }
