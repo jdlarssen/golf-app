@@ -973,6 +973,35 @@ describe('drainQueue — a phone clock more than 5 minutes fast (K11-1, #3042)',
     expect(fake.syncQueue.get(ID)).toMatchObject({ createdAt: NEWER, attemptCount: 0, lastError: null });
   });
 
+  it('the server has no row: the item retries as before, untouched', async () => {
+    seedScore(4, FAST_CLOCK);
+    rpcMock.mockResolvedValueOnce({ data: null, error: { message: FUTURE_CLOCK_ERROR } });
+    maybeSingleMock.mockResolvedValueOnce({ data: null, error: null });
+
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+
+    expect(fake.scores.get(ID)!.clientUpdatedAt).toBe(FAST_CLOCK);
+    expect(fake.syncQueue.get(ID)).toMatchObject({ createdAt: FAST_CLOCK, attemptCount: 1 });
+    expect(fake.syncQueue.get(ID)?.abandonedAt).toBeUndefined();
+  });
+
+  it('applied without a stamp in the reply: the row keeps its own', async () => {
+    seedScore(4, FAST_CLOCK);
+    rpcMock.mockResolvedValueOnce({
+      data: [{ was_applied: true, strokes: 4, updated_at: '2026-12-05T10:00:00.2+00:00' }],
+      error: null,
+    });
+
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+
+    expect(fake.scores.get(ID)).toMatchObject({
+      clientUpdatedAt: FAST_CLOCK,
+      serverUpdatedAt: '2026-12-05T10:00:00.2+00:00',
+    });
+  });
+
   it('the server row cannot be read: the item retries as before, untouched', async () => {
     seedScore(4, FAST_CLOCK);
     rpcMock.mockResolvedValueOnce({ data: null, error: { message: FUTURE_CLOCK_ERROR } });
