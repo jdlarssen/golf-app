@@ -29,8 +29,9 @@ export function CupDelete({ route, navigation }: ScreenProps<'CupDelete'>) {
   const [locked, setLocked] = useState(false);
   // The delete preview only says «draft or not». The locked page needs to know
   // whether the cup is finished, so it asks for the cup's status (K7-13). Until
-  // the answer is in, or if it fails, the page uses the «started» wording.
-  const [cupStatus, setCupStatus] = useState<AppCupStatus | null>(null);
+  // the answer is in, the page shows the spinner; if it fails, a neutral text
+  // (`'unknown'`, K9-6). `null` = not asked yet.
+  const [cupStatus, setCupStatus] = useState<AppCupStatus | 'unknown' | null>(null);
   // Knappen er deaktivert først når `busy` er tegnet. Refen stopper trykk nummer to før det.
   const sending = useRef(false);
 
@@ -58,7 +59,7 @@ export function CupDelete({ route, navigation }: ScreenProps<'CupDelete'>) {
     if (!isLocked) return;
     let cancelled = false;
     void fetchCup(cupId).then((result) => {
-      if (!cancelled && result.ok) setCupStatus(result.view.status);
+      if (!cancelled) setCupStatus(result.ok ? result.view.status : 'unknown');
     });
     return () => {
       cancelled = true;
@@ -87,7 +88,7 @@ export function CupDelete({ route, navigation }: ScreenProps<'CupDelete'>) {
 
   const scroll = [styles.scroll, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 24 }];
 
-  if (preview === null && failure === null) {
+  if ((preview === null && failure === null) || (isLocked && cupStatus === null)) {
     return (
       <View style={ui.centered} testID="cup-delete-loading">
         <ActivityIndicator color={colors.primary} />
@@ -129,7 +130,8 @@ export function CupDelete({ route, navigation }: ScreenProps<'CupDelete'>) {
   );
 
   if (locked || !preview.draft) {
-    const lockedText = lockedTextFor(cupStatus);
+    // The spinner above covers `null`; the fallback only satisfies the type.
+    const lockedText = lockedTextFor(cupStatus ?? 'unknown');
     return (
       <ScrollView contentContainerStyle={scroll} testID="cup-delete-screen">
         <View testID="cup-delete-locked">
