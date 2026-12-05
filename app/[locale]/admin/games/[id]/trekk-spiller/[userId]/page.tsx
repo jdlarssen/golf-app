@@ -118,6 +118,7 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
             gameIds={[gameId]}
             playerId={userId}
             className="w-full"
+            data-testid="withdraw-player-confirm"
             variant={t('dangerVariant') as 'danger'}
             pendingLabel={t('submittingBusy')}
           >

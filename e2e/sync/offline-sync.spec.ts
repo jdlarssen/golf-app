@@ -6,6 +6,7 @@ import {
   envReady,
   skipReason,
   adminClient,
+  ADMIN_EMAIL,
   PLAYER_EMAIL,
   signInViaOtp,
   logEgressFailures,
@@ -442,6 +443,111 @@ test.describe('A phone clock more than 5 minutes fast (K11-1)', () => {
     // The queue is empty, so «Lever» opens.
     await page.goto(`/games/${gameId}/submit`);
     await expect(page.getByTestId('submit-scorecard')).toBeEnabled({ timeout: 30_000 });
+
+    await context.close();
+  });
+});
+
+/** Rows in this browser's sync queue, read straight from IndexedDB. */
+async function queuedStrokes(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open('golf-app');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const req = db.transaction('syncQueue').objectStore('syncQueue').count();
+          req.onerror = () => reject(req.error);
+          req.onsuccess = () => {
+            db.close();
+            resolve(req.result);
+          };
+        };
+      }),
+  );
+}
+
+/**
+ * K11-2b (#3042): a web button that locks cards waits for the strokes in this
+ * browser's queue. The organiser (the admin user, who made the game) types a
+ * stroke for the player while the sync RPC fails, so it stays queued. The
+ * confirm page for withdrawing that player and «Avslutt likevel» are both
+ * held; when the RPC goes through again, the queue drains and both open.
+ */
+test.describe('Locking a card waits for the queue (K11-2b)', () => {
+  test.skip(!envReady, skipReason);
+  test.slow();
+
+  const HOLE = 1;
+  let game: ActiveGame | null = null;
+
+  test.beforeAll(async () => {
+    game = await seedActiveStablefordGame('K11-2b-queue');
+  });
+
+  test.afterAll(async () => {
+    if (game) await cleanupTestGame(game.id);
+  });
+
+  test('withdraw and finish are held until the stroke reaches the server', async ({ browser }) => {
+    const gameId = game!.id;
+    const playerId = game!.playerUserId;
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    logEgressFailures(page);
+
+    await page.goto(`/login?next=/games/${gameId}/holes/${HOLE}`);
+    await signInViaOtp(page, ADMIN_EMAIL!);
+
+    // Every attempt to send a stroke fails, as on a lost connection.
+    const rpc = '**/rest/v1/rpc/upsert_score_if_newer';
+    await page.route(rpc, (route) => route.abort());
+
+    await page.goto(`/games/${gameId}/holes/${HOLE}`);
+    const playerRow = page.locator(`[data-testid="flight-row"][data-player-id="${playerId}"]`);
+    await playerRow.click();
+    await expect(playerRow).toHaveAttribute('data-active', 'true');
+    const par = page.getByTestId('rail-option').nth(1);
+    await expect(par).toBeEnabled();
+    await par.click();
+    await expect(rowScoreNumber(page, playerId)).not.toHaveText('—');
+    await expect.poll(() => queuedStrokes(page)).toBe(1);
+
+    // Withdrawing the player would lock the card the stroke is for.
+    // `data-queue-gate` proves the page has read the queue: the server HTML
+    // is disabled too, before Dexie answers.
+    await page.goto(`/admin/games/${gameId}/trekk-spiller/${playerId}`);
+    const withdraw = page.getByTestId('withdraw-player-confirm');
+    await expect(withdraw).toHaveAttribute('data-queue-gate', 'waiting');
+    await expect(withdraw).toBeDisabled();
+    expect(await queuedStrokes(page)).toBe(1);
+
+    // Finishing locks every card. Nobody has delivered, so it is «Avslutt likevel».
+    await page.goto(`/games/${gameId}/avslutt`);
+    const finish = page.getByTestId('end-game-finish-anyway');
+    await expect(finish).toHaveAttribute('data-queue-gate', 'waiting');
+    await expect(finish).toBeDisabled();
+
+    // The connection is back: the queue drains, and the button opens.
+    await page.unroute(rpc);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => queuedStrokes(page), { timeout: 30_000 }).toBe(0);
+    await expect(finish).toHaveAttribute('data-queue-gate', 'clear');
+    await expect(finish).toBeEnabled();
+
+    const { data } = await adminClient()
+      .from('scores')
+      .select('strokes')
+      .eq('game_id', gameId)
+      .eq('user_id', playerId)
+      .eq('hole_number', HOLE)
+      .maybeSingle<{ strokes: number | null }>();
+    expect(data?.strokes).not.toBeNull();
+
+    await page.goto(`/admin/games/${gameId}/trekk-spiller/${playerId}`);
+    await expect(withdraw).toHaveAttribute('data-queue-gate', 'clear');
+    await expect(withdraw).toBeEnabled();
 
     await context.close();
   });
