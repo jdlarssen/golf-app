@@ -79,6 +79,8 @@ import {
 import { startRoundNow } from '../../data/startGame';
 import { withdrawSelf } from '../../data/withdrawSelf';
 import { displayName } from '../../lib/display';
+import { queueGuardText, queueSyncingLabel } from '../../lib/teeShotsCopy';
+import { isQueueBlocked, useQueueGate } from '../../lib/useQueueGate';
 import {
   describeInviteFailure,
   describeInviteSuccess,
@@ -140,6 +142,11 @@ export function OrganiserSection({
   const { colors, ui } = useTheme();
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // K11-2a (#3042): et trekk låser kort. Et slag i telefonens kø for et slikt kort
+  // avvises etterpå og er tapt, så knappene venter til det er sendt. «Trekk meg»
+  // venter på hele runden: trekket tar fra telefonen retten til å føre for
+  // makkerne. «Trekk» på en annen spiller venter bare på den spillerens slag.
+  const { counts: queueCountsFor, confirmClear } = useQueueGate([bundle.game.id]);
   const [picking, setPicking] = useState(false);
   const [candidates, setCandidates] = useState<RosterCandidate[] | null>(null);
   const [candidatesFailed, setCandidatesFailed] = useState(false);
@@ -234,6 +241,7 @@ export function OrganiserSection({
     setBusy(true);
     setNotice(null);
     try {
+      if (!(await confirmClear())) return;
       const result = await withdrawSelf(game.id);
       setNotice(result.ok ? null : describeSelfWithdrawFailure(result.reason));
     } catch {
@@ -242,7 +250,16 @@ export function OrganiserSection({
       await onChanged();
       setBusy(false);
     }
-  }, [game.id, onChanged]);
+  }, [confirmClear, game.id, onChanged]);
+
+  /** K11-2a: arrangøren trekker en spiller, men aldri over et slag i køen for kortet. */
+  const withdrawOther = useCallback(
+    async (playerUserId: string) => {
+      if (!(await confirmClear({ playerId: playerUserId }))) return;
+      await run(() => withdrawPlayer(game.id, playerUserId));
+    },
+    [confirmClear, game.id, run],
+  );
 
   /**
    * «Send invitasjon» — inviter en e-postadresse inn i runden (#1919).
@@ -292,6 +309,8 @@ export function OrganiserSection({
   // avslutningen er alt gjort, og gjenåpning er admin-only på nettsiden.
   // Ingen seksjon der.
   if (!scheduled && !active) return null;
+  const selfQueue = queueCountsFor();
+  const selfQueueSyncing = selfQueue != null && isQueueBlocked(selfQueue);
 
   const mode = game.gameMode as GameMode;
   const teamSize = expectedTeamSize(
@@ -396,6 +415,9 @@ export function OrganiserSection({
           const canPull = canWithdraw && !isMe && player.withdrawnAt == null;
           const canUndo = canWithdraw && !isMe && player.withdrawnAt != null;
           const canReopen = active && player.submittedAt != null;
+          const rowQueue = queueCountsFor({ playerId: player.userId });
+          const rowQueueBlocked = isQueueBlocked(rowQueue);
+          const rowQueueSyncing = rowQueue != null && rowQueueBlocked;
           return (
             <View
               key={player.userId}
@@ -475,18 +497,20 @@ export function OrganiserSection({
                     <Tap
                       style={[ui.buttonSecondary, styles.rowAction]}
                       hitSlop={ROW_ACTION_SLOP}
-                      disabled={busy}
+                      disabled={busy || rowQueueBlocked}
                       testID={`organiser-withdraw-${player.userId}`}
                       onPress={() =>
                         confirmThen(
                           'Trekk spilleren?',
                           `${displayName(player)} teller ikke med i resultatene. Slagene blir liggende.`,
                           'Trekk',
-                          () => void run(() => withdrawPlayer(game.id, player.userId)),
+                          () => void withdrawOther(player.userId),
                         )
                       }
                     >
-                      <Text style={[ui.buttonSecondaryText, styles.rowActionText]}>Trekk</Text>
+                      <Text style={[ui.buttonSecondaryText, styles.rowActionText]}>
+                        {rowQueueSyncing ? queueSyncingLabel(rowQueue) : 'Trekk'}
+                      </Text>
                     </Tap>
                   ) : null}
 
@@ -539,6 +563,11 @@ export function OrganiserSection({
                   ) : null}
                 </View>
               ) : null}
+              {canPull && rowQueueSyncing ? (
+                <Text style={ui.muted} testID={`organiser-withdraw-${player.userId}-queue-guard`}>
+                  {queueGuardText(rowQueue)}
+                </Text>
+              ) : null}
             </View>
           );
         })}
@@ -547,7 +576,7 @@ export function OrganiserSection({
       {showOwnRowWithdraw ? (
         <Tap
           style={[ui.buttonSecondary, styles.rowButton]}
-          disabled={busy}
+          disabled={busy || isQueueBlocked(selfQueue)}
           testID="organiser-withdraw-self"
           onPress={() =>
             confirmThen(
@@ -558,7 +587,9 @@ export function OrganiserSection({
             )
           }
         >
-          <Text style={ui.buttonSecondaryText}>{WITHDRAW_SELF.label}</Text>
+          <Text style={ui.buttonSecondaryText}>
+            {selfQueueSyncing ? queueSyncingLabel(selfQueue) : WITHDRAW_SELF.label}
+          </Text>
         </Tap>
       ) : null}
 

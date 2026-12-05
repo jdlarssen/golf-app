@@ -70,7 +70,9 @@ function countWaiting(waiting: Waiting, narrow: QueueGateNarrow | undefined): Qu
 /** Det som venter i omfanget `key` (spill-id-ene satt sammen); `null` når omfanget ikke er kjent. */
 async function readWaiting(key: string | null): Promise<Waiting | null> {
   if (key == null) return null;
-  const games = key === '' ? [] : key.split(SEP);
+  // Ingen spill å låse: ingenting kan holde handlingen igjen, og køen leses ikke.
+  if (key === '') return { key, gameIds: [], strokes: [], teeShots: [] };
+  const games = key.split(SEP);
   const db = await getDb();
   const [strokes, teeShots] = await Promise.all([listQueue(db), listTeeShotQueue(db)]);
   return {

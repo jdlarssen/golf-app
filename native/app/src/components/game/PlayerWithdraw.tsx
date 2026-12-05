@@ -19,6 +19,8 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { withdrawSelf } from '../../data/withdrawSelf';
 import { CUP_TEXT } from '../../lib/cupCopy';
+import { queueGuardText, queueSyncingLabel } from '../../lib/teeShotsCopy';
+import { isQueueBlocked, useQueueGate } from '../../lib/useQueueGate';
 import type { PlayerWithdrawKind } from '../../lib/playerWithdraw';
 import {
   describePlayerWithdrawFailure,
@@ -46,11 +48,24 @@ export function PlayerWithdraw({
   const { ui, colors } = useTheme();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // K11-2a (#3042): trekket låser spillerens kort og tar fra telefonen retten
+  // til å føre for makkerne. Et slag i telefonens kø for runden avvises etterpå
+  // og er tapt, så lenka venter til køen er tom. Cup-lenka åpner bare cupens
+  // egen skjerm, som har sin egen sperre.
+  const { counts: queueCountsFor, confirmClear } = useQueueGate(kind === 'cup' ? [] : [gameId]);
+  const queue = queueCountsFor();
+  const queueBlocked = isQueueBlocked(queue);
+  const queueSyncing = queue != null && queueBlocked;
 
   const withdraw = async () => {
     setBusy(true);
     setNotice(null);
     try {
+      // Køen én gang til rett før kallet.
+      if (!(await confirmClear())) {
+        setBusy(false);
+        return;
+      }
       const result = await withdrawSelf(gameId);
       if (!result.ok) {
         setNotice(describePlayerWithdrawFailure(result.reason));
@@ -82,15 +97,24 @@ export function PlayerWithdraw({
     <View style={styles.wrap}>
       <Tap
         accessibilityRole="button"
-        disabled={busy}
+        disabled={busy || queueBlocked}
         onPress={kind === 'cup' ? onCup : confirm}
         style={styles.link}
         testID="player-withdraw"
       >
         <Text style={[ui.muted, styles.linkText, { textDecorationColor: colors.muted }]}>
-          {kind === 'cup' ? CUP_TEXT.withdrawSelfLink : PLAYER_WITHDRAW.link}
+          {kind === 'cup'
+            ? CUP_TEXT.withdrawSelfLink
+            : queueSyncing
+              ? queueSyncingLabel(queue)
+              : PLAYER_WITHDRAW.link}
         </Text>
       </Tap>
+      {queueSyncing ? (
+        <Text style={ui.muted} testID="player-withdraw-queue-guard">
+          {queueGuardText(queue)}
+        </Text>
+      ) : null}
       {notice ? (
         <Text style={ui.error} testID="player-withdraw-notice">
           {notice}

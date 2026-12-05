@@ -34,9 +34,18 @@ import { withdrawSelf } from '../../data/withdrawSelf';
 import { inviteToGame } from '../../data/inviteToGame';
 import { REOPEN_SCORECARD } from '../../lib/rosterCopy';
 import source from '../../../../../messages/no.json';
+import { mockQueueState, queuedStroke, resetQueue } from '../../test/queueGateMock';
 import { OrganiserSection } from './OrganiserSection';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
+// K11-2a: køsperren tømmer køen ved fokus; uten en hel NavigationContainer er
+// fokus det samme som montering.
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+}));
+jest.mock('../../data/db', () => require('../../test/queueGateMock').queueDbMock());
+jest.mock('../../data/syncWorker', () => require('../../test/queueGateMock').drainMock());
 
 jest.mock('../../data/createGame', () => ({
   fetchRosterCandidates: jest.fn(async () => []),
@@ -614,3 +623,67 @@ describe('OrganiserSection — Betaling', () => {
     expect(screen.queryByTestId('payment-overview')).toBeNull();
   });
 });
+
+// K11-2a (#3042): et trekk låser kort. Et slag i telefonens kø for et slikt kort
+// avvises etterpå og er tapt, så knappene venter til det er sendt.
+describe('OrganiserSection — køsperren (K11-2a)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
+      buttons?.find((b) => b.style === 'destructive')?.onPress?.();
+    });
+  });
+
+  afterEach(() => {
+    resetQueue();
+    jest.restoreAllMocks();
+  });
+
+  async function renderActive() {
+    await render(
+      <OrganiserSection
+        bundle={bundle('active')}
+        userId={ME}
+        onChanged={jest.fn()}
+        onFinish={jest.fn()}
+        onOpenPayments={jest.fn()}
+      />,
+    );
+  }
+
+  it('«Trekk» på en spiller venter bare på den spillerens slag', async () => {
+    mockQueueState.strokes = [queuedStroke(`game-1:${MATE}:5`)];
+    await renderActive();
+
+    await waitFor(() => expect(screen.getByTestId(`organiser-withdraw-${MATE}-queue-guard`)).toBeTruthy());
+    expect(screen.getByTestId(`organiser-withdraw-${MATE}`)).toBeDisabled();
+    await fireEvent.press(screen.getByTestId(`organiser-withdraw-${MATE}`));
+    expect(withdrawPlayer).not.toHaveBeenCalled();
+
+    mockQueueState.strokes = [queuedStroke(`game-1:${ME}:5`)];
+    await waitFor(() => expect(screen.getByTestId(`organiser-withdraw-${MATE}`)).toBeEnabled(), { timeout: 3000 });
+    await fireEvent.press(screen.getByTestId(`organiser-withdraw-${MATE}`));
+    await waitFor(() => expect(withdrawPlayer).toHaveBeenCalledTimes(1));
+  });
+
+  it('«Trekk meg» venter også på slag tastet for makkeren', async () => {
+    mockQueueState.strokes = [queuedStroke(`game-1:${MATE}:5`)];
+    await renderActive();
+
+    await waitFor(() => expect(screen.getByTestId('organiser-withdraw-self')).toBeDisabled());
+    await fireEvent.press(screen.getByTestId('organiser-withdraw-self'));
+    expect(withdrawSelf).not.toHaveBeenCalled();
+  });
+
+  it('et slag som kommer i køen etter siste lesing, holder trekket igjen', async () => {
+    await renderActive();
+    await waitFor(() => expect(screen.getByTestId(`organiser-withdraw-${MATE}`)).toBeEnabled());
+
+    mockQueueState.strokes = [queuedStroke(`game-1:${MATE}:5`)];
+    await fireEvent.press(screen.getByTestId(`organiser-withdraw-${MATE}`));
+
+    await waitFor(() => expect(screen.getByTestId(`organiser-withdraw-${MATE}`)).toBeDisabled());
+    expect(withdrawPlayer).not.toHaveBeenCalled();
+  });
+});
+
