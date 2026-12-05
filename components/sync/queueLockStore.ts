@@ -34,32 +34,40 @@ export type QueueLockSnapshot = { read: false } | ({ read: true } & QueueLockIte
 const UNREAD: QueueLockSnapshot = { read: false };
 const NONE: readonly QueueItemBase[] = [];
 const DRAIN_POLL_MS = 1500;
+/** How soon the store tries again after the queue could not be read. */
+export const QUEUE_LOCK_RETRY_MS = 3000;
 
 let gates = 0;
 let snapshot: QueueLockSnapshot = UNREAD;
 let openedAt: number | null = null;
 let drained = false;
 let query: Subscription | null = null;
-// Which start the open belongs to: a page left before the open answered must
-// not subscribe for the next one.
+// Which connection an open belongs to: a page left (or a read given up) before
+// the open answered must not subscribe for the next one.
 let run = 0;
+let retry: ReturnType<typeof setTimeout> | null = null;
 let drainPoll: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<() => void>();
 
 /**
- * Opens the queue's database first. Without IndexedDB, Dexie's live query
- * never answers (it returns early), and a database that will not open (blocked,
- * as in some private windows) reads as `DatabaseClosedError`, which the live
- * query hides. Either way no stroke can be queued or sent: `false` means no
- * queue, and nothing waits. A read error after a good open holds instead.
+ * Opens the queue's database before the live query: without IndexedDB, Dexie's
+ * live query never answers (it returns early), and a failed open reads as
+ * `DatabaseClosedError`, which the live query hides.
+ *
+ * - `none`: the browser has no IndexedDB (`MissingAPIError`). No stroke can
+ *   ever be queued, so nothing waits.
+ * - `failed`: any other error. The database may hold strokes (iOS Safari can
+ *   lose its IndexedDB connection after the app sat in the background), so
+ *   every gate holds and the store tries again.
  */
-async function canOpen(): Promise<boolean> {
+async function openQueue(): Promise<'open' | 'none' | 'failed'> {
   try {
     await localDb.open();
-    return true;
+    return 'open';
   } catch (err: unknown) {
+    if (err instanceof Error && err.name === 'MissingAPIError') return 'none';
     console.error('[queueLockStore] queue database will not open', err);
-    return false;
+    return 'failed';
   }
 }
 
@@ -68,26 +76,68 @@ function publish(next: QueueLockSnapshot) {
   listeners.forEach((listener) => listener());
 }
 
-function start() {
-  openedAt = Date.now();
-  drained = false;
-  const thisRun = ++run;
-  void canOpen().then((open) => {
+/** Opens the database and follows the queue; on any failure, holds and tries again. */
+function connect() {
+  const thisRun = run;
+  void openQueue().then((opened) => {
     if (thisRun !== run) return;
-    if (!open) {
+    if (opened === 'none') {
       publish({ read: true, strokes: NONE, teeShots: NONE, drained });
+      return;
+    }
+    if (opened === 'failed') {
+      retryLater();
       return;
     }
     query = liveQuery(() =>
       Promise.all([localDb.syncQueue.toArray(), localDb.teeShotQueue.toArray()]),
     ).subscribe({
       next: ([strokes, teeShots]) => publish({ read: true, strokes, teeShots, drained }),
-      // The database is open, so the queue is there: a failed read keeps the
-      // snapshot as it was. A page that has not read the queue stays held
-      // until it is loaded again.
-      error: (err: unknown) => console.error('[queueLockStore] queue read failed', err),
+      // Dexie's live query ends after an error: hold, and follow the queue again.
+      error: (err: unknown) => {
+        console.error('[queueLockStore] queue read failed', err);
+        holdQueueLock();
+      },
     });
   });
+}
+
+/** While a gate is on the page, try the queue again soon. Focus tries at once. */
+function retryLater() {
+  if (gates === 0 || retry != null) return;
+  retry = setTimeout(() => {
+    retry = null;
+    if (gates > 0 && query == null) connect();
+  }, QUEUE_LOCK_RETRY_MS);
+}
+
+function retryOnFocus() {
+  if (retry == null) return;
+  clearTimeout(retry);
+  retry = null;
+  if (gates > 0 && query == null) connect();
+}
+
+/**
+ * The queue could not be read (the live query failed, or the check before a
+ * call did): every gate holds until the store has read it again. A new
+ * connection, so an open still under way for the old one subscribes nothing.
+ */
+export function holdQueueLock() {
+  if (gates === 0) return;
+  run += 1;
+  query?.unsubscribe();
+  query = null;
+  publish(UNREAD);
+  retryLater();
+}
+
+function start() {
+  openedAt = Date.now();
+  drained = false;
+  run += 1;
+  window.addEventListener('focus', retryOnFocus);
+  connect();
   // The same signal as the app's gate (`drainedSince`): a pass over the queue
   // has finished after the page opened.
   drainPoll = setInterval(() => {
@@ -108,6 +158,9 @@ function stop() {
   run += 1;
   query?.unsubscribe();
   query = null;
+  if (retry) clearTimeout(retry);
+  retry = null;
+  window.removeEventListener('focus', retryOnFocus);
   if (drainPoll) clearInterval(drainPoll);
   drainPoll = null;
   openedAt = null;
@@ -152,12 +205,13 @@ export function countHeld(items: QueueLockItems, { gameIds, playerId }: QueueLoc
 /**
  * Reads the queue once more, right before the call (the app's `confirmClear`):
  * a stroke written in another tab, or between Dexie's notice and the next
- * render, must not be locked out. A database that will not open: no queue.
- * A read error after a good open gives `null`, and the call is not made, as
- * the app's `confirmClear` refuses.
+ * render, must not be locked out. No IndexedDB: no queue. Any other failure
+ * gives `null`: the call is not made, as the app's `confirmClear` refuses.
  */
 export async function readQueueNow(): Promise<QueueLockItems | null> {
-  if (!(await canOpen())) return { strokes: NONE, teeShots: NONE, drained };
+  const opened = await openQueue();
+  if (opened === 'none') return { strokes: NONE, teeShots: NONE, drained };
+  if (opened === 'failed') return null;
   try {
     const [strokes, teeShots] = await Promise.all([
       localDb.syncQueue.toArray(),

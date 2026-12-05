@@ -30,6 +30,7 @@ import { guardThenStart } from './guardThenStart';
 import {
   countHeld,
   getQueueLockSnapshot,
+  holdQueueLock,
   readQueueNow,
   subscribeQueueLock,
 } from './queueLockStore';
@@ -126,24 +127,63 @@ describe('queueLockStore', () => {
     expect(drainQueue).not.toHaveBeenCalled();
   });
 
-  it('holds on a read error once the database is open, and reads a database that will not open as no queue', async () => {
+  it('holds while the database will not open, and reads the queue once it does, without a reload', async () => {
+    vi.mocked(localDb.open).mockRejectedValue(
+      Object.assign(new Error('Connection to Indexed Database server lost'), { name: 'UnknownError' }),
+    );
+    off.push(subscribeQueueLock(() => {}));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getQueueLockSnapshot()).toEqual({ read: false });
+    // The check before the call cannot read the queue either: it stops the call.
+    expect(await readQueueNow()).toBeNull();
+
+    // The database opens again: the store tries again by itself.
+    vi.mocked(localDb.open).mockResolvedValue(localDb as never);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(observer).not.toBeNull();
+    observer!.next([[], []]);
+    expect(getQueueLockSnapshot()).toEqual({ read: true, strokes: [], teeShots: [], drained: false });
+  });
+
+  it('holds after a read error, and reads again without a reload', async () => {
     off.push(subscribeQueueLock(() => {}));
     await vi.waitFor(() => expect(observer).not.toBeNull());
-    observer!.error(new Error('read failed'));
-    expect(getQueueLockSnapshot()).toEqual({ read: false });
+    observer!.next([[stroke('g2:u2:7')], []]);
+    expect(getQueueLockSnapshot()).toMatchObject({ read: true });
 
-    // The check before the call: a failed read stops it.
+    const failed = observer!;
+    failed.error(new Error('read failed'));
+    expect(getQueueLockSnapshot()).toEqual({ read: false });
     vi.mocked(localDb.syncQueue.toArray).mockRejectedValue(new Error('read failed'));
     expect(await readQueueNow()).toBeNull();
 
-    // A database that will not open: no queue, for the check and the next page.
-    vi.mocked(localDb.open).mockRejectedValue(new Error('open failed'));
-    expect(await readQueueNow()).toEqual({ strokes: [], teeShots: [], drained: false });
-    off.splice(0).forEach((unsubscribe) => unsubscribe());
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(live.subscribe).toHaveBeenCalledTimes(2);
+    expect(observer).not.toBe(failed);
+    observer!.next([[], []]);
+    expect(getQueueLockSnapshot()).toEqual({ read: true, strokes: [], teeShots: [], drained: false });
+  });
+
+  it('reads no queue only when the browser has no IndexedDB', async () => {
+    vi.mocked(localDb.open).mockRejectedValue(
+      Object.assign(new Error('IndexedDB API missing'), { name: 'MissingAPIError' }),
+    );
     off.push(subscribeQueueLock(() => {}));
     await vi.waitFor(() =>
       expect(getQueueLockSnapshot()).toEqual({ read: true, strokes: [], teeShots: [], drained: false }),
     );
+    expect(await readQueueNow()).toEqual({ strokes: [], teeShots: [], drained: false });
+    expect(live.subscribe).not.toHaveBeenCalled();
+  });
+
+  it('holds every gate when a tap could not read the queue, and reads again', async () => {
+    off.push(subscribeQueueLock(() => {}));
+    await vi.waitFor(() => expect(observer).not.toBeNull());
+    observer!.next([[], []]);
+    holdQueueLock();
+    expect(getQueueLockSnapshot()).toEqual({ read: false });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(live.subscribe).toHaveBeenCalledTimes(2);
   });
 
   it('counts a refusal until a drain has finished after the page opened', async () => {

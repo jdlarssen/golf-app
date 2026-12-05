@@ -123,5 +123,13 @@ describe('QueueGatedSubmitButton', () => {
     queueAtTap([]);
     fireEvent.click(button());
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+
+    // The tap cannot read the queue: no call, and the button holds until the
+    // page reads the queue again.
+    vi.mocked(localDb.syncQueue.toArray).mockRejectedValue(new Error('read failed'));
+    fireEvent.click(button());
+    await waitFor(() => expect(button()).toHaveAttribute('data-queue-gate', 'unread'));
+    expect(button()).toBeDisabled();
+    expect(action).toHaveBeenCalledTimes(1);
   });
 });
