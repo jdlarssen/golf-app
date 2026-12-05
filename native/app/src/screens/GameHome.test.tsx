@@ -48,7 +48,11 @@ jest.mock('../data/realtime', () => ({
 jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
   listScoresForGame: jest.fn(async () => mockState.scores),
+  // K11-2a: køsperren foran «Trekk meg» og arrangørens «Trekk» leser køen.
+  listQueue: jest.fn(async () => []),
+  listTeeShotQueue: jest.fn(async () => []),
 }));
+jest.mock('../data/syncWorker', () => require('../test/queueGateMock').drainMock());
 jest.mock('../session', () => ({
   useSession: () => ({ userId: 'me', email: 'meg@example.test' }),
 }));

@@ -2,13 +2,16 @@
 // svarer for: hva som stenger knappen, «Avslutt likevel», hvor du havner, og at
 // ingenting kan gjøres uten nett.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { AppCupManageView } from '../../../../lib/cup/appCupManageView';
 import { finishCup, finishCupMatch } from '../data/cupManage';
 import type { ScreenProps } from '../navigation';
+import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
 import { CupFinish } from './CupFinish';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/db', () => require('../test/queueGateMock').queueDbMock());
+jest.mock('../data/syncWorker', () => require('../test/queueGateMock').drainMock());
 jest.mock('../data/cupManage', () => ({
   fetchCupManage: jest.fn(async () => mockResults.shift() ?? mockLast),
   finishCup: jest.fn(async () => ({ ok: true, alreadyFinished: false })),
@@ -300,3 +303,52 @@ describe('eldre svar', () => {
     expect(screen.getByTestId('cup-finish-progress')).toHaveTextContent('5 av 8 matcher spilt');
   });
 });
+
+// K11-2a (#3042): avslutningen låser kortene i kampene. Et slag i telefonens kø
+// for en av dem avvises etterpå og er tapt, så knappene venter til det er sendt.
+describe('køsperren (K11-2a)', () => {
+  afterEach(() => {
+    resetQueue();
+  });
+
+  it('et slag i køen for en kamp i cupen sperrer «Avslutt cupen» og viser hvorfor', async () => {
+    answer({ ok: true, view: room({ activeMatches: [levert] }) });
+    mockQueueState.strokes = [queuedStroke('levert:spiller-1:7')];
+    await renderFinish();
+
+    await waitFor(() => expect(screen.getByTestId('cup-finish-queue-guard')).toBeTruthy());
+    expect(screen.getByTestId('cup-finish-submit')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('cup-finish-submit'));
+    expect(finishCup).not.toHaveBeenCalled();
+  });
+
+  it('et slag som kommer i køen etter siste lesing, holder cupen igjen', async () => {
+    answer({ ok: true, view: room({ activeMatches: [levert] }) });
+    await renderFinish();
+    await waitFor(() => expect(screen.getByTestId('cup-finish-submit')).toBeEnabled());
+
+    mockQueueState.strokes = [queuedStroke('levert:spiller-1:7')];
+    await fireEvent.press(screen.getByTestId('cup-finish-submit'));
+
+    await waitFor(() => expect(screen.getByTestId('cup-finish-submit')).toBeDisabled());
+    expect(finishCup).not.toHaveBeenCalled();
+  });
+
+  it('én kamp venter bare på sine egne slag', async () => {
+    answer({ ok: true, view: room({ activeMatches: [levert, mangler] }) });
+    mockQueueState.strokes = [queuedStroke('levert:spiller-1:7')];
+    await renderFinish();
+
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    await waitFor(() => expect(screen.getByTestId('cup-finish-match-submit')).toBeDisabled());
+    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
+    expect(finishCupMatch).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('cup-finish-match-cancel'));
+    await fireEvent.press(screen.getByTestId('cup-finish-open-match-mangler'));
+    await waitFor(() => expect(screen.getByTestId('cup-finish-match-submit')).toBeEnabled());
+    await fireEvent.press(screen.getByTestId('cup-finish-match-submit'));
+    await waitFor(() => expect(finishCupMatch).toHaveBeenCalledWith('cup-1', 'mangler', true));
+  });
+});
+

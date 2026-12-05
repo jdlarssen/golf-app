@@ -14,6 +14,8 @@ import { backTo, openOrReturn } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { CUP_TEXT, matchesSummary } from '../lib/cupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
+import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
+import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
 import {
   FINISH_APP_TEXT,
   FINISH_TEXT,
@@ -58,6 +60,14 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     return null;
   }, [cupId, latest]);
 
+  // K11-2a (#3042): avslutningen låser kortene i kampene som pågår. Et slag i
+  // telefonens kø for en av dem avvises etterpå og er tapt, så knappene venter
+  // til det er sendt. Én kamp venter bare på sine egne. Står før fokus-effekten
+  // under: lista lastes på nytt der.
+  const { counts: queueCountsFor, confirmClear } = useQueueGate(
+    view ? view.finish.activeMatches.map((match) => match.gameId) : null,
+  );
+
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -100,6 +110,9 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const awardsOpen = missingAwards.length > 0;
   const running = view.status === 'active';
   const current = activeMatches.find((match) => match.gameId === confirming) ?? null;
+  const cupQueue = queueCountsFor();
+  const cupQueueBlocked = isQueueBlocked(cupQueue);
+  const cupQueueSyncing = cupQueue != null && cupQueueBlocked;
 
   const leave = () => backTo(navigation, 'CupManage', { cupId });
 
@@ -117,6 +130,11 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
     setBusy(true);
     setError(null);
     setMatchDone(false);
+    // K11-2a: køen én gang til rett før kallet.
+    if (!(await confirmClear())) {
+      setBusy(false);
+      return;
+    }
     const result = await finishCup(cupId, anyway);
     if (result.ok) {
       leaveWhenFocused(() => backTo(navigation, 'Cup', { cupId, notice: 'cup_finished' }));
@@ -145,6 +163,10 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const sendMatchFinish = async (match: AppCupFinishMatch) => {
     setBusy(true);
     setError(null);
+    if (!(await confirmClear({ gameId: match.gameId }))) {
+      setBusy(false);
+      return;
+    }
     const result = await finishCupMatch(cupId, match.gameId, match.blocksFinish);
     if (result.ok) {
       setConfirming(null);
@@ -157,6 +179,9 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   };
 
   if (current !== null) {
+    const matchQueue = queueCountsFor({ gameId: current.gameId });
+    const matchQueueBlocked = isQueueBlocked(matchQueue);
+    const matchQueueSyncing = matchQueue != null && matchQueueBlocked;
     return (
       <ScrollView
         contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 24 }]}
@@ -181,20 +206,31 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
             {error}
           </Text>
         ) : null}
+        {matchQueueSyncing ? (
+          <Text style={[styles.line, { color: colors.muted }]} testID="cup-finish-match-queue-guard">
+            {queueGuardText(matchQueue)}
+          </Text>
+        ) : null}
         <View style={styles.actions}>
           <Tap
             accessibilityRole="button"
-            disabled={busy || stale}
-            style={[ui.button, current.blocksFinish ? { backgroundColor: colors.danger } : null, stale ? styles.dimmed : null]}
+            disabled={busy || stale || matchQueueBlocked}
+            style={[
+              ui.button,
+              current.blocksFinish ? { backgroundColor: colors.danger } : null,
+              stale || matchQueueBlocked ? styles.dimmed : null,
+            ]}
             onPress={() => void submitMatch(current)}
             testID="cup-finish-match-submit"
           >
             <Text style={ui.buttonText}>
               {busy
                 ? FINISH_APP_TEXT.matchPending
-                : current.blocksFinish
-                  ? FINISH_TEXT.anywayButton
-                  : FINISH_APP_TEXT.matchButton}
+                : matchQueueSyncing
+                  ? queueSyncingLabel(matchQueue)
+                  : current.blocksFinish
+                    ? FINISH_TEXT.anywayButton
+                    : FINISH_APP_TEXT.matchButton}
             </Text>
           </Tap>
           <Tap
@@ -305,15 +341,20 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
         </View>
       ) : null}
 
+      {running && cupQueueSyncing ? (
+        <Text style={[styles.line, { color: colors.muted }]} testID="cup-finish-queue-guard">
+          {queueGuardText(cupQueue)}
+        </Text>
+      ) : null}
       <View style={styles.actions}>
         {running ? (
           <Tap
             accessibilityRole="button"
-            disabled={busy || awardsOpen || stale}
+            disabled={busy || awardsOpen || stale || cupQueueBlocked}
             style={[
               ui.button,
               anyway ? { backgroundColor: colors.danger } : null,
-              awardsOpen || stale ? styles.dimmed : null,
+              awardsOpen || stale || cupQueueBlocked ? styles.dimmed : null,
             ]}
             onPress={() => void submitCup()}
             testID="cup-finish-submit"
@@ -323,9 +364,11 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
                 ? anyway
                   ? FINISH_TEXT.anywayPending
                   : FINISH_TEXT.pending
-                : anyway
-                  ? FINISH_TEXT.anywayButton
-                  : FINISH_TEXT.button}
+                : cupQueueSyncing
+                  ? queueSyncingLabel(cupQueue)
+                  : anyway
+                    ? FINISH_TEXT.anywayButton
+                    : FINISH_TEXT.button}
             </Text>
           </Tap>
         ) : null}
