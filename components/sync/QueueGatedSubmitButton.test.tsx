@@ -15,7 +15,11 @@ vi.mock('dexie', async (importOriginal) => ({
   }),
 }));
 vi.mock('@/lib/sync/db', () => ({
-  localDb: { syncQueue: { toArray: vi.fn() }, teeShotQueue: { toArray: vi.fn() } },
+  localDb: {
+    open: vi.fn().mockResolvedValue(undefined),
+    syncQueue: { toArray: vi.fn() },
+    teeShotQueue: { toArray: vi.fn() },
+  },
 }));
 vi.mock('@/lib/sync/syncWorker', () => ({
   drainQueue: vi.fn().mockResolvedValue(undefined),
@@ -95,6 +99,7 @@ describe('QueueGatedSubmitButton', () => {
     expect(button()).toHaveAttribute('data-queue-gate', 'unread');
 
     // A stroke or tee shot for this game holds it; one for another game does not.
+    await waitFor(() => expect(live.next).not.toBeNull());
     showQueue([stroke('g1:u2:7')]);
     expect(button()).toBeDisabled();
     showQueue([], [teeShot('g1:1:7')]);

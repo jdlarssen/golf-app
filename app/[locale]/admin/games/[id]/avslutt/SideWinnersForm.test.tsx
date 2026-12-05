@@ -1,5 +1,5 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { SideWinnersForm } from './SideWinnersForm';
 import type { SideSlotView } from '@/lib/games/finishSideSlots';
 import { reportedBoxView } from '@/lib/games/sideClaimReports';
@@ -12,7 +12,7 @@ vi.mock('@/lib/games/sideClaimReports', async (importOriginal) => {
 });
 
 // K11-2b (#3042): the submit button waits for the sync queue. Dexie, the sync
-// worker and the engine start are system boundaries: an empty queue, read at once.
+// worker and the engine start are system boundaries: an empty queue.
 vi.mock('dexie', async (importOriginal) => ({
   ...(await importOriginal<typeof import('dexie')>()),
   liveQuery: () => ({
@@ -172,7 +172,7 @@ describe('SideWinnersForm: det flightene har meldt inn (#2283)', () => {
     expect(within(box).queryByText(/har ikke meldt inn$/)).toBeNull();
   });
 
-  it('a failed read shows the app\'s line in the box, and the form still works', () => {
+  it('a failed read shows the app\'s line in the box, and the form still works', async () => {
     render(
       <SideWinnersForm
         {...props}
@@ -186,7 +186,10 @@ describe('SideWinnersForm: det flightene har meldt inn (#2283)', () => {
     const select = screen.getByRole('combobox', { name: /Lengste drive #1/ });
     fireEvent.change(select, { target: { value: 'marte' } });
     expect((select as HTMLSelectElement).value).toBe('marte');
-    expect(screen.getByRole('button', { name: 'Avslutt spillet og publiser sideturneringen' })).toBeEnabled();
+    // K11-2b (#3042): the button opens once the empty queue is read.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Avslutt spillet og publiser sideturneringen' })).toBeEnabled(),
+    );
   });
 
   it('a slot without a hole renders as before: no box, today\'s label, nothing extra', () => {

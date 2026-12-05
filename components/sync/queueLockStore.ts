@@ -40,17 +40,27 @@ let snapshot: QueueLockSnapshot = UNREAD;
 let openedAt: number | null = null;
 let drained = false;
 let query: Subscription | null = null;
+// Which start the open belongs to: a page left before the open answered must
+// not subscribe for the next one.
+let run = 0;
 let drainPoll: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<() => void>();
 
 /**
- * Dexie could not open IndexedDB at all (missing, or blocked as in some private
- * windows): no queue can exist, so nothing waits. Any other read error holds:
- * the queue is there, and it may have strokes in it.
+ * Opens the queue's database first. Without IndexedDB, Dexie's live query
+ * never answers (it returns early), and a database that will not open (blocked,
+ * as in some private windows) reads as `DatabaseClosedError`, which the live
+ * query hides. Either way no stroke can be queued or sent: `false` means no
+ * queue, and nothing waits. A read error after a good open holds instead.
  */
-function isNoDatabase(err: unknown): boolean {
-  const name = err instanceof Error ? err.name : null;
-  return name === 'MissingAPIError' || name === 'OpenFailedError';
+async function canOpen(): Promise<boolean> {
+  try {
+    await localDb.open();
+    return true;
+  } catch (err: unknown) {
+    console.error('[queueLockStore] queue database will not open', err);
+    return false;
+  }
 }
 
 function publish(next: QueueLockSnapshot) {
@@ -61,16 +71,22 @@ function publish(next: QueueLockSnapshot) {
 function start() {
   openedAt = Date.now();
   drained = false;
-  query = liveQuery(() =>
-    Promise.all([localDb.syncQueue.toArray(), localDb.teeShotQueue.toArray()]),
-  ).subscribe({
-    next: ([strokes, teeShots]) => publish({ read: true, strokes, teeShots, drained }),
-    // No IndexedDB: no queue to wait for. Another read error keeps the
-    // snapshot as it was, so a page that has not read the queue stays held.
-    error: (err: unknown) => {
-      console.error('[queueLockStore] queue read failed', err);
-      if (isNoDatabase(err)) publish({ read: true, strokes: NONE, teeShots: NONE, drained });
-    },
+  const thisRun = ++run;
+  void canOpen().then((open) => {
+    if (thisRun !== run) return;
+    if (!open) {
+      publish({ read: true, strokes: NONE, teeShots: NONE, drained });
+      return;
+    }
+    query = liveQuery(() =>
+      Promise.all([localDb.syncQueue.toArray(), localDb.teeShotQueue.toArray()]),
+    ).subscribe({
+      next: ([strokes, teeShots]) => publish({ read: true, strokes, teeShots, drained }),
+      // The database is open, so the queue is there: a failed read keeps the
+      // snapshot as it was. A page that has not read the queue stays held
+      // until it is loaded again.
+      error: (err: unknown) => console.error('[queueLockStore] queue read failed', err),
+    });
   });
   // The same signal as the app's gate (`drainedSince`): a pass over the queue
   // has finished after the page opened.
@@ -89,6 +105,7 @@ function start() {
 }
 
 function stop() {
+  run += 1;
   query?.unsubscribe();
   query = null;
   if (drainPoll) clearInterval(drainPoll);
@@ -135,10 +152,12 @@ export function countHeld(items: QueueLockItems, { gameIds, playerId }: QueueLoc
 /**
  * Reads the queue once more, right before the call (the app's `confirmClear`):
  * a stroke written in another tab, or between Dexie's notice and the next
- * render, must not be locked out. No IndexedDB: no queue. Another read error
- * gives `null`, and the call is not made, as the app's `confirmClear` refuses.
+ * render, must not be locked out. A database that will not open: no queue.
+ * A read error after a good open gives `null`, and the call is not made, as
+ * the app's `confirmClear` refuses.
  */
 export async function readQueueNow(): Promise<QueueLockItems | null> {
+  if (!(await canOpen())) return { strokes: NONE, teeShots: NONE, drained };
   try {
     const [strokes, teeShots] = await Promise.all([
       localDb.syncQueue.toArray(),
@@ -147,6 +166,6 @@ export async function readQueueNow(): Promise<QueueLockItems | null> {
     return { strokes, teeShots, drained };
   } catch (err: unknown) {
     console.error('[queueLockStore] queue read failed', err);
-    return isNoDatabase(err) ? { strokes: NONE, teeShots: NONE, drained } : null;
+    return null;
   }
 }
