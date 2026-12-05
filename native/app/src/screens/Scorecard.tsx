@@ -157,7 +157,7 @@ import {
   teeShotTeam,
   teamTeeShotState,
 } from '../lib/teeShotTeams';
-import { TEE_SHOTS_APP_TEXT, queueGuardText, teeShotBoxText, teeShotCountText } from '../lib/teeShotsCopy';
+import { queueGuardText, queueSyncingLabel, teeShotBoxText, teeShotCountText } from '../lib/teeShotsCopy';
 import {
   buildTeamCards,
   findMyTeamCard,
@@ -714,8 +714,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // mangler.
   const queueBlocked = queued === null || queued > 0 || (minTeeShots != null && !teeShots.loaded);
   const syncing = queued !== null && queued > 0;
-  const syncingLabel =
-    queueCounts && queueCounts.strokes === 0 ? TEE_SHOTS_APP_TEXT.syncingTeeShots : 'Synker slag …';
+  const syncingLabel = queueSyncingLabel(queueCounts);
 
   const onSubmitPress = () => {
     if (queueBlocked || busy || submitting.current || confirming.current) return;

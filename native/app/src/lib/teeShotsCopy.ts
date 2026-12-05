@@ -162,6 +162,15 @@ export function teeShotCountText(player: TeeShotPlayerStatus, minimum: number): 
     : teeShotsT('countReached', { count: player.count });
 }
 
+/**
+ * Knappen mens kø-vakta holder den igjen (#1370): «Synker slag …», eller
+ * «Synker utslag …» når bare utslag venter. Brukt av leverknappen og av knappene
+ * som låser kort (K11-2, `useQueueGate`).
+ */
+export function queueSyncingLabel(counts: { strokes: number; teeShots: number } | null): string {
+  return counts && counts.strokes === 0 ? TEE_SHOTS_APP_TEXT.syncingTeeShots : 'Synker slag …';
+}
+
 /** Kø-vakta: hvor mange slag og utslag som venter på å bli sendt. */
 export function queueGuardText(counts: { strokes: number; teeShots: number }): string {
   const parts = [
