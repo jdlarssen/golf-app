@@ -35,6 +35,13 @@ const adminFake = createAdminClientMock({
 });
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => adminFake.client }));
 
+// K10-1 (#3042): the admins a non-admin submitter mails are their co-players.
+// Default: admin-1 is one.
+const coPlayerIdsMock = vi.fn(async (_userId: string) => ['admin-1']);
+vi.mock('@/lib/users/getCoPlayerIds', () => ({
+  getCoPlayerIds: (userId: string) => coPlayerIdsMock(userId),
+}));
+
 const mailMock = vi.fn(async (..._args: unknown[]) => {});
 vi.mock('@/lib/mail/ideaSubmittedNotification', () => ({
   sendIdeaSubmittedNotification: (...args: unknown[]) => mailMock(...args),
@@ -197,6 +204,61 @@ describe('submitIdea', () => {
         filters: [{ op: 'in', column: 'id', value: ['admin-1'] }],
       }),
     ]);
+  });
+
+  it('a non-admin submitter mails only the admins they share a round with (K10-1)', async () => {
+    // From 0263 an organiser who does not play also sees the users rows of
+    // the players in their rounds, admins included. Visible is not co-player:
+    // admin-2 plays in a round the submitter organises, and gets no mail.
+    supabaseMock = buildSupabaseMock([
+      COUNT_OK,
+      { data: [{ id: 'idea-1' }], error: null },
+      { data: { name: 'Per', is_admin: false }, error: null },
+      {
+        data: [
+          { id: 'admin-1', name: 'Jørgen', locale: 'no' },
+          { id: 'admin-2', name: 'Kari', locale: 'no' },
+        ],
+        error: null,
+      },
+    ]);
+    adminEmailRows = [
+      { id: 'admin-1', email: 'admin@example.test', friend_code: 'k0de' },
+      { id: 'admin-2', email: 'admin2@example.test', friend_code: 'k0d2' },
+    ];
+    setAuth({ id: userId });
+
+    await run(form('En idé'));
+
+    expect(coPlayerIdsMock).toHaveBeenCalledWith(userId);
+    expect(mailMock).toHaveBeenCalledTimes(1);
+    expect(mailMock).toHaveBeenCalledWith(expect.objectContaining({ to: 'admin@example.test' }));
+  });
+
+  it('an admin submitter still mails every other admin, with no co-player lookup', async () => {
+    supabaseMock = buildSupabaseMock([
+      COUNT_OK,
+      { data: [{ id: 'idea-1' }], error: null },
+      { data: { name: 'Jørgen', is_admin: true }, error: null },
+      {
+        data: [
+          { id: userId, name: 'Jørgen', locale: 'no' },
+          { id: 'admin-1', name: 'Kari', locale: 'no' },
+          { id: 'admin-2', name: 'Ola', locale: 'no' },
+        ],
+        error: null,
+      },
+    ]);
+    adminEmailRows = [
+      { id: 'admin-1', email: 'admin@example.test', friend_code: 'k0de' },
+      { id: 'admin-2', email: 'admin2@example.test', friend_code: 'k0d2' },
+    ];
+    setAuth({ id: userId });
+
+    await run(form('En idé'));
+
+    expect(coPlayerIdsMock).not.toHaveBeenCalled();
+    expect(mailMock).toHaveBeenCalledTimes(2);
   });
 
   it('still reaches the sent state when the admin mail fails (best-effort)', async () => {
