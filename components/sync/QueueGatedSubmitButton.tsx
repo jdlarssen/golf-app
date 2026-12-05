@@ -7,6 +7,7 @@ import {
   countHeld,
   getQueueLockSnapshot,
   getServerQueueLockSnapshot,
+  holdQueueLock,
   readQueueNow,
   subscribeQueueLock,
   type QueueLockScope,
@@ -56,7 +57,10 @@ export function useQueueLockGate(scope: QueueLockScope): {
     checking.current = true;
     void readQueueNow()
       .then((fresh) => {
-        if (fresh != null && countHeld(fresh, scope) === 0) form.requestSubmit(button);
+        // The queue could not be read: no call, and every gate holds until
+        // the store has read it again.
+        if (fresh == null) holdQueueLock();
+        else if (countHeld(fresh, scope) === 0) form.requestSubmit(button);
       })
       .finally(() => {
         checking.current = false;
