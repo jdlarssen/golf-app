@@ -70,15 +70,17 @@ export function describeEndRoundFailure(
       return who
         ? `${who} har fortsatt ikke levert. Kryss av, så avslutter du likevel.`
         : 'Noen har fortsatt ikke levert. Hent listen på nytt og prøv igjen.';
-    case 'not-all-approved':
+    case 'not-all-approved': {
+      // K9-3: flere navn gir flertall, som i `withdraw-after-submit` under.
+      const plural = names.length > 1;
+      const cards = who ? `${plural ? 'Kortene' : 'Kortet'} til ${who}` : 'Et kort';
       // K7-18: «En medspiller må godkjenne» er en blindvei når ingen kan.
       if (approvalHelp === 'on_behalf') {
-        return `${who ? `Kortet til ${who}` : 'Et kort'} mangler godkjenning, og ingen medspiller kan godkjenne det. Trykk «${END_GAME_TEXT.approveOnBehalf}» i lista, så kan du avslutte.`;
+        return `${cards} mangler godkjenning, og ingen medspiller kan godkjenne ${plural ? 'dem' : 'det'}. Trykk «${END_GAME_TEXT.approveOnBehalf}» i lista, så kan du avslutte.`;
       }
       if (approvalHelp === 'own_card') return END_GAME_TEXT.ownCardNoPeer;
-      return who
-        ? `Kortet til ${who} mangler godkjenning. En medspiller må godkjenne før du avslutter.`
-        : 'Et kort mangler godkjenning. En medspiller må godkjenne før du avslutter.';
+      return `${cards} mangler godkjenning. En medspiller må godkjenne før du avslutter.`;
+    }
     case 'withdrawal-unsupported':
       return 'I dette formatet kan du ikke trekke en spiller.';
     case 'withdraw-after-submit': {
