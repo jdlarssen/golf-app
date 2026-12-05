@@ -99,7 +99,7 @@ describe('queueLockStore', () => {
   it('subscribes once when the page is left and opened again before the database answers', async () => {
     const opens: Array<() => void> = [];
     vi.mocked(localDb.open).mockImplementation(
-      () => new Promise((resolve) => opens.push(() => resolve(localDb as never))),
+      () => new Promise((resolve) => opens.push(() => resolve(localDb as never))) as never,
     );
     // React StrictMode: subscribe, unsubscribe, subscribe.
     subscribeQueueLock(() => {})();
