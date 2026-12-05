@@ -1,101 +1,73 @@
 'use client';
 
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useRef, useSyncExternalStore, type ComponentProps, type MouseEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { localDb, type QueueItemBase } from '@/lib/sync/db';
-import { belongsToPlayer, isBlockingItem, isBlockingLock } from '@/lib/sync/queueScope';
-import { drainQueue, getLastDrainAt } from '@/lib/sync/syncWorker';
 import { SubmitButton } from '@/components/ui/SubmitButton';
+import {
+  countHeld,
+  getQueueLockSnapshot,
+  getServerQueueLockSnapshot,
+  readQueueNow,
+  subscribeQueueLock,
+  type QueueLockScope,
+} from './queueLockStore';
 
-export type QueueLockScope = {
-  /**
-   * The games whose cards the action locks. A stroke or tee shot this browser
-   * still has queued for one of them holds the action. Empty: nothing to lock.
-   */
-  gameIds: readonly string[];
-  /**
-   * The organiser withdraws another player: only that player's card is
-   * locked, so only strokes for it count (`belongsToPlayer`). Omitted when the
-   * action locks every card in `gameIds` (finishing, «Trekk meg»).
-   */
-  playerId?: string;
-};
+export type { QueueLockScope };
 
 /**
  * K11-2b (#3042): the gate in front of a web action that locks cards —
  * finishing a round or a cup, withdrawing a player. Once a card is locked, the
  * server refuses the strokes still in this browser's queue, and they are lost.
- * So the page drains the queue when it opens, and the action is held until the
- * queue is read and nothing it locks is waiting, as «Lever scorekort» is
- * (`SubmitForm`).
+ * The action is held until the queue is read and nothing it locks is waiting,
+ * as «Lever scorekort» is (`SubmitForm`). The page-wide part (engine, live
+ * query, drain) is `queueLockStore`; this hook applies the rule for one scope.
  *
- * The app's gate (`native/app/src/lib/useQueueGate.ts`) uses the same rules:
- * until a drain has finished after mount, a refused item counts too
- * (`isBlockingItem`), since the refusal may come from a state that is gone
- * now; after that, only what can still reach the server (`isBlockingLock`).
- * The gate sees this browser's queue only, never another device's.
+ * `onClick` goes on the submit button. It reads the queue once more before the
+ * form submits, like the app's `confirmClear`: the click is stopped, and the
+ * form is submitted again only when nothing in the scope waits. Enter in a
+ * field clicks the form's default button too, so it takes the same way.
  *
- * `blocked`: the queue is not read yet, or something waits. `syncing`: it is
- * read, and something waits.
+ * `state` is for tests: `unread` until the queue is read, then `waiting` or
+ * `clear`. The server HTML is disabled before the queue is read, so «disabled»
+ * alone says nothing.
  */
-export function useQueueLockGate({ gameIds, playerId }: QueueLockScope): {
+export function useQueueLockGate(scope: QueueLockScope): {
   blocked: boolean;
   syncing: boolean;
-  /** For tests: `unread` until Dexie has answered, then `waiting` or `clear`. */
   state: 'unread' | 'waiting' | 'clear';
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 } {
-  // When the page mounted, and whether a drain has finished since. Read every
-  // 1.5 s until it has, like `SubmitForm`.
-  const mountedAt = useRef<number | null>(null);
-  const [drained, setDrained] = useState(false);
-  const holds = (item: QueueItemBase) =>
-    (drained ? isBlockingLock(item, gameIds) : isBlockingItem(item, gameIds)) &&
-    (playerId === undefined || belongsToPlayer(item, gameIds, playerId));
-
-  // Dexie query deps must be value-stable; key the query on the contents.
-  const gameKey = gameIds.join(',');
-  const strokes = useLiveQuery(
-    () => localDb.syncQueue.filter(holds).count(),
-    [gameKey, playerId, drained],
+  const snapshot = useSyncExternalStore(
+    subscribeQueueLock,
+    getQueueLockSnapshot,
+    getServerQueueLockSnapshot,
   );
-  const teeShots = useLiveQuery(
-    () => localDb.teeShotQueue.filter(holds).count(),
-    [gameKey, playerId, drained],
-  );
-  // `undefined` until Dexie has answered, and in the server HTML: a tap before
-  // then must not lock a card over a queued stroke (#2219).
-  const waiting = strokes === undefined || teeShots === undefined ? undefined : strokes + teeShots;
+  const waiting = snapshot.read ? countHeld(snapshot, scope) : undefined;
   const syncing = waiting !== undefined && waiting > 0;
 
-  // Drain when the page opens, and again when the network or the window comes
-  // back. Pages outside a round have no sync listener (`SyncBoot`), and a
-  // button held by a stroke that cannot leave would wait for a reload.
-  useEffect(() => {
-    mountedAt.current = Date.now();
-    const drain = () => void drainQueue();
-    drain();
-    window.addEventListener('online', drain);
-    window.addEventListener('focus', drain);
-    return () => {
-      window.removeEventListener('online', drain);
-      window.removeEventListener('focus', drain);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (drained) return;
-    const interval = setInterval(() => {
-      const at = getLastDrainAt();
-      if (at != null && mountedAt.current != null && at >= mountedAt.current) setDrained(true);
-    }, 1500);
-    return () => clearInterval(interval);
-  }, [drained]);
+  // The tap being checked; a second tap meanwhile does nothing.
+  const checking = useRef(false);
+  const onClick = (event: MouseEvent<HTMLButtonElement>) => {
+    const button = event.currentTarget;
+    const form = button.form;
+    if (!form) return;
+    event.preventDefault();
+    if (checking.current) return;
+    checking.current = true;
+    void readQueueNow()
+      .then((fresh) => {
+        if (countHeld(fresh, scope) === 0) form.requestSubmit(button);
+      })
+      .finally(() => {
+        checking.current = false;
+      });
+  };
 
   return {
     blocked: waiting === undefined || syncing,
     syncing,
     state: waiting === undefined ? 'unread' : syncing ? 'waiting' : 'clear',
+    onClick,
   };
 }
 
@@ -108,9 +80,14 @@ export function QueueGatedSubmitButton({
   ...props
 }: ComponentProps<typeof SubmitButton> & QueueLockScope) {
   const t = useTranslations('game.submit');
-  const { blocked, syncing, state } = useQueueLockGate({ gameIds, playerId });
+  const { blocked, syncing, state, onClick } = useQueueLockGate({ gameIds, playerId });
   return (
-    <SubmitButton {...props} disabled={disabled || blocked} data-queue-gate={state}>
+    <SubmitButton
+      {...props}
+      disabled={disabled || blocked}
+      data-queue-gate={state}
+      onClick={onClick}
+    >
       {syncing ? t('syncingPending') : children}
     </SubmitButton>
   );
