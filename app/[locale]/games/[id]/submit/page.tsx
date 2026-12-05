@@ -233,6 +233,8 @@ export default async function SubmitPage({
       ? []
       : players.filter((p) => p.team_number === me.team_number);
 
+  const deliveredUserIds = deliveredCardIds(userId, myTeam, game.game_mode, flightCards);
+
   // Solo-modus (stableford) har null team/flight, og kopien skifter fra
   // lag-rettet til personlig: «Lever ditt scorekort» i topp-baren og en
   // CH-only-info-linje i stedet for «Lag X · Flight Y».
@@ -280,6 +282,7 @@ export default async function SubmitPage({
             gameId={id}
             cards={flightCards}
             submitAction={submitAction}
+            deliveredUserIds={deliveredUserIds}
             teeShotBox={teeShotBox}
             holeSegment={game.hole_segment}
             markerOptions={markerOptions}
@@ -301,6 +304,7 @@ export default async function SubmitPage({
             tournamentId={game.tournament_id}
             submitAction={submitAction}
             flightCards={flightCards}
+            deliveredUserIds={deliveredUserIds}
             teeShotBox={teeShotBox}
             markerOptions={markerOptions}
             markerNote={markerNote}
@@ -324,6 +328,7 @@ async function ReviewBody({
   tournamentId,
   submitAction,
   flightCards,
+  deliveredUserIds,
   teeShotBox,
   markerOptions,
   markerNote,
@@ -344,6 +349,8 @@ async function ReviewBody({
   submitAction: (formData: FormData) => void | Promise<void>;
   /** #2200: the flightmates' cards this delivery also covers. */
   flightCards: readonly FlightDeliveryCard[];
+  /** K11-3: the cards this delivery locks; undefined in a team format. */
+  deliveredUserIds: readonly string[] | undefined;
   /** #2580: someone on a team in this delivery lacks tee shots. */
   teeShotBox: TeeShotBoxData | null;
   /** #2661: the marker picker in a simulator league, else undefined. */
@@ -488,6 +495,7 @@ async function ReviewBody({
         ...(front9Sibling ? [front9Sibling.gameId] : []),
       ]}
       alsoFor={flightCards.map((c) => c.userId)}
+      deliveredUserIds={deliveredUserIds}
       label={
         deliversFlight ? t('flight.submitButton', { count: flightCards.length + 1 }) : undefined
       }
@@ -645,6 +653,7 @@ async function FlightOnlyBody({
   gameId,
   cards,
   submitAction,
+  deliveredUserIds,
   teeShotBox,
   holeSegment,
   markerOptions,
@@ -653,6 +662,8 @@ async function FlightOnlyBody({
   gameId: string;
   cards: readonly FlightDeliveryCard[];
   submitAction: (formData: FormData) => void | Promise<void>;
+  /** K11-3: the cards this delivery locks; undefined in a team format. */
+  deliveredUserIds: readonly string[] | undefined;
   /** #2580: someone on a team in this delivery lacks tee shots. */
   teeShotBox: TeeShotBoxData | null;
   holeSegment: HoleSegment;
@@ -675,6 +686,7 @@ async function FlightOnlyBody({
         missingHoles={0}
         blockingGameIds={[gameId]}
         alsoFor={cards.map((c) => c.userId)}
+        deliveredUserIds={deliveredUserIds}
         label={
           markerNote === undefined
             ? t('submitOthersButton', { names: joinNames(cards) })
@@ -786,6 +798,21 @@ function submitLayout(
     deliversFlight: flightCardCount > 0 && markerNote === undefined,
     fullWidthForm: markerOptions !== undefined || markerNote !== undefined,
   };
+}
+
+/**
+ * K11-3 (#3042): the cards this delivery locks, mine and the flightmates', for
+ * the queue gate. A team format locks the whole team, and every queued stroke
+ * blocks there (`undefined`), as in the app's scorecard.
+ */
+function deliveredCardIds(
+  userId: string,
+  myTeam: Parameters<typeof teamScoreOwnerId>[0],
+  gameMode: Parameters<typeof deliveryCoversWholeTeam>[0],
+  flightCards: readonly { userId: string }[],
+): string[] | undefined {
+  if (teamScoreOwnerId(myTeam) != null && deliveryCoversWholeTeam(gameMode)) return undefined;
+  return [userId, ...flightCards.map((c) => c.userId)];
 }
 
 /** The cards a tap on «Lever» sends in: my own (unless it is in) and the flight's. */
