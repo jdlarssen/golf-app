@@ -12,8 +12,9 @@
 // ferdig etter at skjermen fikk fokus: da har hvert element fått ett forsøk til.
 // Hvert fokus teller på nytt, for en skjerm som Hjem for spillet blir stående
 // montert under hullene hele runden. Scorecard
-// bruker ikke denne hooken; «Lever scorekort» venter fortsatt på alt som ikke
-// står i karantene.
+// bruker ikke denne hooken, bare `drainedSince` (K11-3): «Lever scorekort»
+// slutter å vente på et avslag bare når slaget gjelder et kort leveringen ikke
+// låser (`isBlockingDelivery`).
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -73,8 +74,11 @@ function countWaiting(waiting: Waiting, narrow: QueueGateNarrow | undefined): Qu
   return { strokes: waiting.strokes.filter(keep).length, teeShots: waiting.teeShots.filter(keep).length };
 }
 
-/** En tømming er ferdig etter `since` (ms): da har hvert element fått ett forsøk til. */
-function drainedSince(since: number | null): boolean {
+/**
+ * En tømming er ferdig etter `since` (ms): da har hvert element fått ett forsøk
+ * til. Scorekortet bruker den også (K11-3), med sin egen regel for hva som teller.
+ */
+export function drainedSince(since: number | null): boolean {
   const last = getLastDrain();
   return since != null && last != null && Date.parse(last.at) >= since;
 }

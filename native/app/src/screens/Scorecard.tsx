@@ -80,7 +80,8 @@ import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
 import { resolveScorecardStamp } from '../../../../lib/scorecard/scorecardStamp';
 import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
 import { modeCollapsesToTeamCard } from '../../../../lib/scoring/modes/types';
-import { isBlockingItem } from '../../../../lib/sync/queueScope';
+import type { QueueItemBase } from '../../../../lib/sync/db';
+import { isBlockingDelivery, isBlockingItem } from '../../../../lib/sync/queueScope';
 import {
   ScorecardGrid,
   type EnteredByName,
@@ -166,6 +167,7 @@ import {
   teamHandicapFor,
 } from '../lib/teamPlay';
 import { GAME_BUNDLE_TIMEOUT_MS, useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
+import { drainedSince } from '../lib/useQueueGate';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import { useTeamTeeShots } from '../lib/useTeamTeeShots';
 import type { ScreenProps } from '../navigation';
@@ -263,6 +265,26 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     blockingGames.current = !bundleKnown ? null : frozenSibling ? [gameId, frozenSibling] : [gameId];
   }, [bundleKnown, gameId, frozenSibling]);
 
+  // K11-3 (#3042): kortene leveringen låser, mitt og makkerkortene i `alsoFor`
+  // (samme utregning som `sendCard` sender). Et avslag på et annet kort når
+  // aldri serveren ved å vente, og sperrer bare til en tømming er ferdig etter
+  // fokus (`drainedSince`): da har det fått ett forsøk til. I lagformatene låser
+  // leveringen hele laget, og alt teller som før (`null`).
+  const deliversWholeTeam =
+    bundle != null &&
+    myTeamCaptainId(toRoster(bundle.players), userId) != null &&
+    deliveryCoversWholeTeam(bundle.game.gameMode as GameMode);
+  const deliveredKey =
+    bundle == null || deliversWholeTeam
+      ? null
+      : [userId, ...flightDeliveryFor(bundle, localScores, userId).map((player) => player.userId)].join(',');
+  const deliveredIds = useRef<readonly string[] | null>(null);
+  useLayoutEffect(() => {
+    deliveredIds.current = deliveredKey == null ? null : deliveredKey.split(',');
+  }, [deliveredKey]);
+  // Når skjermen sist fikk fokus. `null` før første fokus, og da teller alt.
+  const focusedAt = useRef<number | null>(null);
+
   // En feil lar `queued` stå: står den på `null`, er knappen fortsatt sperret,
   // og intervallet prøver igjen.
   const refreshQueue = useCallback(async () => {
@@ -271,19 +293,24 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       const [items, teeShotItems] = await Promise.all([listQueue(db), listTeeShotQueue(db)]);
       const blocking = blockingGames.current;
       if (!blocking) return;
+      const delivered = deliveredIds.current;
+      const blocks = (item: QueueItemBase) =>
+        delivered != null && drainedSince(focusedAt.current)
+          ? isBlockingDelivery(item, blocking, delivered)
+          : isBlockingItem(item, blocking);
       setQueueCounts({
-        strokes: items.filter((item) => isBlockingItem(item, blocking)).length,
-        teeShots: teeShotItems.filter((item) => isBlockingItem(item, blocking)).length,
+        strokes: items.filter(blocks).length,
+        teeShots: teeShotItems.filter(blocks).length,
       });
     } catch (err: unknown) {
       console.error('[Scorecard] listQueue', err);
     }
   }, []);
 
-  // Svaret på hvilke spill som teller, er nytt: les køen med en gang.
+  // Svaret på hvilke spill og kort som teller, er nytt: les køen med en gang.
   useEffect(() => {
     void refreshQueue();
-  }, [bundleKnown, gameId, frozenSibling, refreshQueue]);
+  }, [bundleKnown, gameId, frozenSibling, deliveredKey, refreshQueue]);
 
   // Drain først (port 1), les så køen og den lokale basen. Rekkefølgen er
   // hele poenget: slagene skal ut FØR kortet kan fryses. Kjeden kjører hver
@@ -301,6 +328,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // komplett kort gikk da rett til levering foran slagene i køen.
   useFocusEffect(
     useCallback(() => {
+      focusedAt.current = Date.now();
       void refreshQueue();
       void drainQueue('lever')
         .catch(() => undefined)
@@ -391,7 +419,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const sharedHoles = myCaptainId != null && modeCollapsesToTeamCard(mode, 18);
   // «Leverer laget samlet?» styrer alt som sier noe om leveringen, og handicapet
   // i toppen. I Patsome leverer hver spiller sitt eget kort.
-  const teamMode = myCaptainId != null && deliveryCoversWholeTeam(mode);
+  // Utregnet over de tidlige svarene, for køvakta trenger svaret der (K11-3).
+  const teamMode = deliversWholeTeam;
   const myTeamCard = teamMode
     ? findMyTeamCard(buildTeamCards(roster, nameLookup(bundle.players)), userId)
     : null;

@@ -52,6 +52,7 @@ import { drainQueue } from '../data/syncWorker';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
 import { GAME_BUNDLE_TIMEOUT_MS } from '../lib/useGameData';
+import { REFUSED_WRITE_ERROR } from '../../../../lib/sync/classifyError';
 import { Scorecard } from './Scorecard';
 
 const GAME_ID = 'game-1';
@@ -165,12 +166,15 @@ const mockState: {
   scores: unknown[];
   teeShots: unknown[];
   teeShotQueue: unknown[];
+  /** K11-3: siste tømming som ble ferdig, slik `getLastDrain` svarer. */
+  lastDrain: { at: string } | null;
 } = {
   bundle: mockBundle,
   queue: Promise.resolve([]),
   scores: [],
   teeShots: [],
   teeShotQueue: [],
+  lastDrain: null,
 };
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -198,7 +202,10 @@ jest.mock('../data/seedScores', () => ({
 jest.mock('../data/realtime', () => ({
   subscribeGameScores: jest.fn(() => () => undefined),
 }));
-jest.mock('../data/syncWorker', () => ({ drainQueue: jest.fn(async () => undefined) }));
+jest.mock('../data/syncWorker', () => ({
+  drainQueue: jest.fn(async () => undefined),
+  getLastDrain: jest.fn(() => mockState.lastDrain),
+}));
 jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
   listQueue: jest.fn(() => mockState.queue),
@@ -444,6 +451,7 @@ describe('Scorecard', () => {
     mockState.scores = [];
     mockState.teeShots = [];
     mockState.teeShotQueue = [];
+    mockState.lastDrain = null;
   });
 
   // #2752: delt cup-dag. Bare koblingen; reglene er `segmentRound.test.ts` sine.
@@ -651,6 +659,107 @@ describe('Scorecard', () => {
       });
       expect(nav.popTo).not.toHaveBeenCalled();
       expect(nav.replace).not.toHaveBeenCalled();
+    });
+  });
+
+  // K11-3 (#3042): et slag serveren avviste, på et kort leveringen ikke låser,
+  // sperrer bare til en tømming er ferdig etter fokus. Da har det fått ett
+  // forsøk til. Regelen er `isBlockingDelivery` sin (queueScope.test.ts); her
+  // låses koblingen: fokus, tømming, kortene i `alsoFor` og lagformatet.
+  describe('et avvist slag på et kort leveringen ikke låser (K11-3)', () => {
+    // Fire aktive uten flight: jeg kan føre for alle. Jeg har ført mitt kort og
+    // makkerens, så makkeren går med i leveringen (`alsoFor`). Den tredje har
+    // jeg ikke ført for.
+    const fourBundle = {
+      ...mockRevealBundle,
+      game: { ...mockRevealBundle.game, id: 'game-k11', scoreVisibility: 'live' },
+      players: [
+        { ...PLAYER_BASE, userId: 'me', name: 'Meg Selv', teamNumber: null, courseHandicap: 20 },
+        { ...PLAYER_BASE, userId: 'makker', name: 'Makker Makkersen', teamNumber: null, courseHandicap: 10 },
+        { ...PLAYER_BASE, userId: 'tredje', name: 'Tredje Tredjesen', teamNumber: null, courseHandicap: 10 },
+        { ...PLAYER_BASE, userId: 'fjerde', name: 'Fjerde Fjerdesen', teamNumber: null, courseHandicap: 10 },
+      ],
+    };
+    const card = (gameId: string, userId: string) =>
+      Array.from({ length: 18 }, (_, i) => ({
+        id: `${gameId}:${userId}:${i + 1}`,
+        gameId,
+        userId,
+        holeNumber: i + 1,
+        strokes: 4,
+        putts: null,
+        enteredBy: 'me',
+        clientUpdatedAt: '2026-09-01T10:00:00.000Z',
+        serverUpdatedAt: '2026-09-01T10:00:00.000Z',
+      }));
+    const refused = (scoreId: string) => ({
+      id: scoreId,
+      scoreId,
+      attemptCount: 5,
+      lastError: REFUSED_WRITE_ERROR,
+      createdAt: '2026-09-01T10:00:00.000Z',
+      abandonedAt: null,
+    });
+    // Tømmingen ved fokus blir ferdig nå.
+    const drainFinishes = () =>
+      (drainQueue as jest.Mock).mockImplementation(async () => {
+        mockState.lastDrain = { at: new Date().toISOString() };
+      });
+    // Fokus-kjeden (tøm, les køen, last kortet) har gått ferdig.
+    const afterFocusChain = async () => {
+      await waitFor(() => expect(drainQueue).toHaveBeenCalled());
+      await act(async () => {});
+      await act(async () => {});
+    };
+
+    beforeEach(() => {
+      (drainQueue as jest.Mock).mockImplementation(async () => undefined);
+      mockState.bundle = fourBundle;
+      mockState.scores = [...card('game-k11', 'me'), ...card('game-k11', 'makker')];
+    });
+
+    it('før en tømming etter fokus er knappen sperret', async () => {
+      mockState.queue = Promise.resolve([refused('game-k11:tredje:18')]);
+
+      await render(scorecardElement('game-k11', jest.fn()));
+      await afterFocusChain();
+
+      expect(screen.getByTestId('queue-guard')).toBeTruthy();
+      expect(screen.getByTestId('submit-flight')).toBeDisabled();
+    });
+
+    it('etter tømmingen åpner knappen: kortet til den tredje leveres ikke', async () => {
+      drainFinishes();
+      mockState.queue = Promise.resolve([refused('game-k11:tredje:18')]);
+
+      await render(scorecardElement('game-k11', jest.fn()));
+
+      await waitFor(() => expect(screen.getByTestId('submit-flight')).toBeEnabled());
+      expect(screen.queryByTestId('queue-guard')).toBeNull();
+    });
+
+    it('samme slag for makkeren i leveringen: knappen er fortsatt sperret', async () => {
+      drainFinishes();
+      mockState.queue = Promise.resolve([refused('game-k11:makker:18')]);
+
+      await render(scorecardElement('game-k11', jest.fn()));
+      await afterFocusChain();
+
+      expect(screen.getByTestId('queue-guard')).toBeTruthy();
+      expect(screen.getByTestId('submit-flight')).toBeDisabled();
+    });
+
+    it('i et lagformat låser leveringen hele laget: knappen er fortsatt sperret', async () => {
+      drainFinishes();
+      mockState.bundle = mockBundle;
+      mockState.scores = card('game-1', 'me');
+      mockState.queue = Promise.resolve([refused('game-1:rival-a:18')]);
+
+      await render(scorecardElement('game-1', jest.fn()));
+      await afterFocusChain();
+
+      expect(screen.getByTestId('queue-guard')).toBeTruthy();
+      expect(screen.getByTestId('submit-team-card')).toBeDisabled();
     });
   });
 
