@@ -6,7 +6,6 @@ import {
   belongsToPlayer,
   canStillReachServer,
   isActiveForGame,
-  isBlockingForPlayer,
   isBlockingItem,
   isBlockingLock,
 } from './queueScope';
@@ -168,28 +167,29 @@ describe('isBlockingLock (K11-2)', () => {
   });
 });
 
-describe('isBlockingForPlayer (K11-2)', () => {
+describe('belongsToPlayer (K11-2)', () => {
+  // The key alone: reachability (quarantine, refusals) is isBlockingLock's rule,
+  // and the gate applies it itself once a drain has finished.
   it.each([
     ['same game and player', true, item({ scoreId: `${GAME}:${ME}:3` })],
     ['another player', false, item({ scoreId: `${GAME}:${MATE}:3` })],
     ['another game', false, item({ scoreId: `${STRANGER}:${ME}:3` })],
-    ['quarantined', false, item({ scoreId: `${GAME}:${ME}:3`, abandonedAt: '2026-12-05T10:05:00Z' })],
-    ['refused', false, item({ scoreId: `${GAME}:${ME}:3`, lastError: REFUSED_WRITE_ERROR })],
+    ['refused: still the player\'s', true, item({ scoreId: `${GAME}:${ME}:3`, lastError: REFUSED_WRITE_ERROR })],
     ['a tee shot in the game: the game rule', true, teeShot({ teeShotId: `${GAME}:1:3` })],
     ['a tee shot in another game', false, teeShot({ teeShotId: `${STRANGER}:1:3` })],
   ])('%s → %s', (_label, expected, queued) => {
-    expect(isBlockingForPlayer(queued, [GAME], ME)).toBe(expected);
-  });
-
-  it('belongsToPlayer: the key alone, whatever the item\'s last error', () => {
-    const refused = item({ scoreId: `${GAME}:${ME}:3`, lastError: REFUSED_WRITE_ERROR });
-    expect(belongsToPlayer(refused, [GAME], ME)).toBe(true);
-    expect(belongsToPlayer(refused, [GAME], MATE)).toBe(false);
-    expect(belongsToPlayer(teeShot({ teeShotId: `${GAME}:1:3` }), [GAME], ME)).toBe(true);
-    expect(belongsToPlayer(teeShot({ teeShotId: `${STRANGER}:1:3` }), [GAME], ME)).toBe(false);
+    expect(belongsToPlayer(queued, [GAME], ME)).toBe(expected);
   });
 
   it('a player id that is a prefix of another does not match (colon-split key)', () => {
-    expect(isBlockingForPlayer(item({ scoreId: `${GAME}:u-me2:3` }), [GAME], ME)).toBe(false);
+    expect(belongsToPlayer(item({ scoreId: `${GAME}:u-me2:3` }), [GAME], ME)).toBe(false);
+  });
+});
+
+// K11-2: «Lever scorekort» keeps its rule. A refusal still holds the delivery
+// (only quarantine releases it), unlike the new gate in front of a lock.
+describe('isBlockingItem keeps counting refusals (K11-2)', () => {
+  it('an item whose last error is a refusal still blocks', () => {
+    expect(isBlockingItem(item({ scoreId: `${GAME}:${MATE}:3`, lastError: REFUSED_WRITE_ERROR }), [GAME])).toBe(true);
   });
 });
