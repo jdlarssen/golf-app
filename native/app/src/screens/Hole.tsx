@@ -103,7 +103,7 @@ import { BingoBangoBongoCard } from '../components/hole/BingoBangoBongoCard';
 import { FlightRow } from '../components/hole/FlightRow';
 import { HoleHero } from '../components/hole/HoleHero';
 import { HoleSideContests } from '../components/hole/HoleSideContests';
-import { HoleStrip } from '../components/hole/HoleStrip';
+import { HoleStrip, type StripMeasure } from '../components/hole/HoleStrip';
 import { PatsomeSegmentBanner } from '../components/hole/PatsomeSegmentBanner';
 import {
   ScoreRail,
@@ -298,6 +298,14 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
   // #2752: den andre halvdelen ligger klar på telefonen, så broen virker uten nett.
   const siblingFilled = useSegmentSibling(bundle, userId);
 
+  // #3042 K9-2: hullstripas målinger, utenfor `HoleView` som nøkles på hullet.
+  // Neste hull starter fra dem, så stripa hopper ikke fra to linjer til én.
+  // Tilstanden endres bare når stripa måler noe nytt.
+  const [stripMeasure, setStripMeasure] = useState<StripMeasure | null>(null);
+  const rememberStrip = useCallback((next: StripMeasure) => {
+    setStripMeasure((prev) => (prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  }, []);
+
   // I en ref, så en ny bundel ikke gir `goToHole` ny identitet: sollys-effekten
   // under henger på den, og et bytte ville slettet tidtakeren midt i ventetiden.
   const bundleRef = useRef(bundle);
@@ -409,6 +417,8 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
       siblingFilled={siblingFilled}
       sync={sync}
       goToHole={goToHole}
+      stripMeasure={stripMeasure}
+      onStripMeasure={rememberStrip}
       onSubmit={() => openOrReturn(navigation, 'Scorecard', { gameId })}
     />
   );
@@ -477,6 +487,8 @@ function HoleView({
   siblingFilled,
   sync,
   goToHole,
+  stripMeasure,
+  onStripMeasure,
   onSubmit,
 }: {
   gameId: string;
@@ -501,6 +513,9 @@ function HoleView({
   /** #2348: rundens køer (`useRoundSyncState`), lest i hullskjermen. */
   sync: ReturnType<typeof useRoundSyncState>;
   goToHole: (next: number) => void;
+  /** #3042 K9-2: hullstripas siste målinger, og hvor nye meldes. */
+  stripMeasure: StripMeasure | null;
+  onStripMeasure: (measure: StripMeasure) => void;
   onSubmit: () => void;
 }) {
   const { colors, ui } = useTheme();
@@ -1019,6 +1034,8 @@ function HoleView({
             holes={roundHoles}
             filled={[...myFilled, ...siblingFilled]}
             onGo={goToHole}
+            initialMeasure={stripMeasure}
+            onMeasure={onStripMeasure}
           />
         )}
         <HoleSwipe

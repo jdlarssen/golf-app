@@ -29,6 +29,13 @@
 // drag eller et trykk på brikka bytter side med en gang. Et spill med én halvdel
 // har ingen rullerad. Hullsiden har ingen annen sidelengs bevegelse der stripa
 // står (sveipet på hullnummeret finnes bare i sollys, og da står ingen stripe).
+//
+// #3042 K9-2: hullsiden nøkles på hullet, så stripa monteres på nytt ved hvert
+// hullbytte. Målingene lever derfor i hullsiden, utenfor det nøklede treet:
+// stripa melder dem med `onMeasure` og starter fra `initialMeasure`, så første
+// bilde etter et bytte har rulleraden og brikka på én linje. Måler stripa noe
+// nytt (iPaden snus, større tekst), gjelder den nye målingen og meldes igjen.
+// Første hull i en økt måles som før.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -126,11 +133,16 @@ function useReduceMotion(): boolean {
   return reduceMotion;
 }
 
+/** Det stripa sist målte: bredden og brikketekstenes bredde (K9-2). */
+export type StripMeasure = { width: number; measured: Record<string, number> };
+
 export function HoleStrip({
   holeNumber,
   holes: allHoles,
   filled,
   onGo,
+  initialMeasure,
+  onMeasure,
 }: {
   holeNumber: number;
   /** Hullene i runden, stigende. */
@@ -138,12 +150,22 @@ export function HoleStrip({
   /** Hullene med score på raden du fører. */
   filled: readonly number[];
   onGo: (hole: number) => void;
+  /** K9-2: målingene fra forrige hull, eid av hullsiden. Uten dem måles alt på nytt. */
+  initialMeasure?: StripMeasure | null;
+  /** K9-2: får hver ny måling, så hullsiden kan gi den til neste hull. */
+  onMeasure?: (measure: StripMeasure) => void;
 }) {
   const halves = stripHalves(allHoles);
   const [page, setPage] = useState(() => startPage(halves, holeNumber));
   // Stripas bredde, og hvor raden står rullet når bredden er ny (#3042).
-  const [frame, setFrame] = useState({ width: 0, x: 0 });
-  const [measured, setMeasured] = useState<Record<string, number>>({});
+  const [frame, setFrame] = useState(() => {
+    const width = initialMeasure?.width ?? 0;
+    return { width, x: startPage(halves, holeNumber) * width };
+  });
+  const [measured, setMeasured] = useState<Record<string, number>>(() => initialMeasure?.measured ?? {});
+  useEffect(() => {
+    if (frame.width > 0) onMeasure?.({ width: frame.width, measured });
+  }, [onMeasure, frame.width, measured]);
   const reduceMotion = useReduceMotion();
   const pager = useRef<ScrollView>(null);
   const paged = halves.length > 1 && frame.width > 0;

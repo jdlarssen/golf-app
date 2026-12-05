@@ -83,6 +83,16 @@ describe('HoleStrip', () => {
     expect(slop(9).right + screen.getByTestId('hole-strip-other-half').props.hitSlop.left).toBe(gap + 2);
   });
 
+  // #3042 K9-2: `HoleView` is keyed by the hole, so the strip mounts anew on every
+  // hole change. With the last measurements as start values, the first frame
+  // already has the pager and the chip on one line: no jump from two lines to one.
+  it('starter fra forrige måling: rullbar rad og brikka på én linje i første bilde', async () => {
+    const last = { width: 393, measured: { '1–9': 20.4, '1–\n9': 12.1 } };
+    await render(<HoleStrip holeNumber={12} holes={ALL_HOLES} filled={[]} onGo={jest.fn()} initialMeasure={last} />);
+    expect(screen.getByTestId('hole-strip-pager').props.contentOffset).toEqual({ x: 393, y: 0 });
+    expect(screen.getByTestId('hole-strip-other-half-text').props.children).toBe('1–9');
+  });
+
   // #3042 funn 2: halvdelene er to sider i en rullerad. Rulling er det samme
   // som et drag (simulatoren ruller raden uten finger). Regelen for hvilken side
   // som vises er Type A (`holeStripLayout.test.ts`).
