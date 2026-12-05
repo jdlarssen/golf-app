@@ -176,6 +176,35 @@ describe('queueLockStore', () => {
     expect(live.subscribe).not.toHaveBeenCalled();
   });
 
+  it('tries again at once when the window gets focus', async () => {
+    vi.mocked(localDb.open).mockRejectedValue(new Error('open failed'));
+    off.push(subscribeQueueLock(() => {}));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(live.subscribe).not.toHaveBeenCalled();
+
+    vi.mocked(localDb.open).mockResolvedValue(localDb as never);
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(live.subscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('subscribes nothing for an open still under way when a tap holds the gates', async () => {
+    const opens: Array<() => void> = [];
+    vi.mocked(localDb.open).mockImplementation(
+      () => new Promise((resolve) => opens.push(() => resolve(localDb as never))) as never,
+    );
+    off.push(subscribeQueueLock(() => {}));
+    holdQueueLock();
+    opens[0]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(live.subscribe).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(3000);
+    opens[1]();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(live.subscribe).toHaveBeenCalledTimes(1);
+  });
+
   it('holds every gate when a tap could not read the queue, and reads again', async () => {
     off.push(subscribeQueueLock(() => {}));
     await vi.waitFor(() => expect(observer).not.toBeNull());
