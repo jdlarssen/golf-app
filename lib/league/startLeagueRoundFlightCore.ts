@@ -137,7 +137,10 @@ async function freezeRoundSettings(roundId: string, leagueSettings: unknown): Pr
  */
 async function readFlightGenders(flightIds: readonly string[]): Promise<Map<string, string | null> | null> {
   const { data, error } = await getAdminClient().from('users').select('id, gender').in('id', [...flightIds]);
-  if (error) return null;
+  if (error) {
+    console.error('[league] startLeagueRoundFlight gender read failed', { error });
+    return null;
+  }
   return new Map<string, string | null>((data ?? []).map((u) => [u.id, (u.gender as string | null) ?? null]));
 }
 
