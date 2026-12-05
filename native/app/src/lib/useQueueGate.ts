@@ -7,9 +7,11 @@
 // køen hvert 1,5 sekund, og `null` (ikke lest ennå) sperrer. Regelen for hva som
 // teller, bor i `lib/sync/queueScope.ts` (`isBlockingLock`): et avslag eller et
 // element i karantene holder ikke igjen låsen, for det når aldri serveren ved å
-// vente. Men et avslag fra før sperren kom opp, kan skyldes en tilstand som er
-// borte nå. Derfor teller avslag også (`isBlockingItem`) til en tømming er ferdig
-// etter at sperren kom opp: da har hvert element fått ett forsøk til. Scorecard
+// vente. Men et avslag fra før skjermen fikk fokus, kan skyldes en tilstand som
+// er borte nå. Derfor teller avslag også (`isBlockingItem`) til en tømming er
+// ferdig etter at skjermen fikk fokus: da har hvert element fått ett forsøk til.
+// Hvert fokus teller på nytt, for en skjerm som Hjem for spillet blir stående
+// montert under hullene hele runden. Scorecard
 // bruker ikke denne hooken; «Lever scorekort» venter fortsatt på alt som ikke
 // står i karantene.
 import { useFocusEffect } from '@react-navigation/native';
@@ -118,11 +120,9 @@ export function useQueueGate(gameIds: readonly string[] | null): QueueGate {
   }, [scopeKey]);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
 
-  // Når sperren kom opp: et avslag teller til en tømming er ferdig etter dette.
-  const mountedAt = useRef<number | null>(null);
-  useEffect(() => {
-    mountedAt.current = Date.now();
-  }, []);
+  // Når skjermen sist fikk fokus: et avslag teller til en tømming er ferdig etter
+  // dette. `null` før første fokus, og da teller avslag også.
+  const focusedAt = useRef<number | null>(null);
 
   // Les med en gang og hvert 1,5 sekund. En feil lar forrige lesing stå: står den
   // på `null`, er knappen fortsatt sperret, og neste runde prøver igjen.
@@ -130,7 +130,7 @@ export function useQueueGate(gameIds: readonly string[] | null): QueueGate {
     let cancelled = false;
     const tick = async () => {
       try {
-        const next = await readWaiting(scopeKey, drainedSince(mountedAt.current));
+        const next = await readWaiting(scopeKey, drainedSince(focusedAt.current));
         if (!cancelled && next) setWaiting((previous) => keepIfSame(previous, next));
       } catch (err: unknown) {
         console.error('[useQueueGate] listQueue', err);
@@ -149,11 +149,12 @@ export function useQueueGate(gameIds: readonly string[] | null): QueueGate {
   // Tøm først, les så: slagene skal ut før kortet kan låses.
   useFocusEffect(
     useCallback(() => {
+      focusedAt.current = Date.now();
       let cancelled = false;
       const drainThenRead = async () => {
         await drainQueue('lås').catch(() => undefined);
         try {
-          const next = await readWaiting(scope.current, drainedSince(mountedAt.current));
+          const next = await readWaiting(scope.current, drainedSince(focusedAt.current));
           if (!cancelled && next) setWaiting((previous) => keepIfSame(previous, next));
         } catch (err: unknown) {
           console.error('[useQueueGate] listQueue', err);
@@ -174,7 +175,7 @@ export function useQueueGate(gameIds: readonly string[] | null): QueueGate {
 
   const confirmClear = useCallback(async (narrow?: QueueGateNarrow) => {
     try {
-      const fresh = await readWaiting(scope.current, drainedSince(mountedAt.current));
+      const fresh = await readWaiting(scope.current, drainedSince(focusedAt.current));
       if (fresh == null) return false;
       setWaiting((previous) => keepIfSame(previous, fresh));
       return !isQueueBlocked(countWaiting(fresh, narrow));

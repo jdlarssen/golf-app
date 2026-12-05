@@ -1157,7 +1157,7 @@ function ConfirmStep({
               </Text>
             ) : null}
             <Tap
-              style={[styles.submit, { backgroundColor: colors.primary }]}
+              style={[styles.submit, { backgroundColor: colors.primary }, queueBlocked && { opacity: 0.45 }]}
               disabled={busy || queueBlocked}
               accessibilityRole="button"
               accessibilityState={{ disabled: busy || queueBlocked }}
