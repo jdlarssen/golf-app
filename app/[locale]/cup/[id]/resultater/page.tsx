@@ -273,7 +273,14 @@ export default async function CupResultsPage({ params }: { params: Params }) {
                           )}
                         </div>
                         <div className="shrink-0 text-right">
-                          <p className="font-serif text-lg tabular-nums text-primary">{scoreLabel}</p>
+                          {/* K9-7: `data-status` is the language-free key, as on the cup page. */}
+                          <p
+                            className="font-serif text-lg tabular-nums text-primary"
+                            data-testid={`cup-results-match-score-${m.gameId}`}
+                            data-status={ended ? 'ended' : m.status}
+                          >
+                            {scoreLabel}
+                          </p>
                         </div>
                       </div>
                     </Card>
