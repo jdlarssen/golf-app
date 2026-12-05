@@ -12,7 +12,7 @@ vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => adminMock,
 }));
 
-import { getCoPlayerIds } from './getCoPlayerIds';
+import { getCoPlayerIds, getCoPlayerIdsOrThrow } from './getCoPlayerIds';
 
 const ME = '11111111-1111-1111-1111-111111111111';
 const ORGANISER = '22222222-2222-2222-2222-222222222222';
@@ -95,5 +95,28 @@ describe('getCoPlayerIds', () => {
     ]);
 
     expect(await getCoPlayerIds(ME)).toEqual([]);
+  });
+});
+
+describe('getCoPlayerIdsOrThrow (K10-1)', () => {
+  it('gives the same co-players as getCoPlayerIds', async () => {
+    adminMock = buildSupabaseMock([myGames('scheduled', ORGANISER), CO_ROWS]);
+
+    expect(await getCoPlayerIdsOrThrow(ME)).toEqual(['p1', 'p2']);
+  });
+
+  it('throws on a failed first read, where getCoPlayerIds gives an empty list', async () => {
+    adminMock = buildSupabaseMock([{ data: null, error: { message: 'boom' } }]);
+
+    await expect(getCoPlayerIdsOrThrow(ME)).rejects.toThrow('boom');
+  });
+
+  it('throws on a failed slice', async () => {
+    adminMock = buildSupabaseMock([
+      myGames('scheduled', ORGANISER),
+      { data: null, error: { message: 'slice boom' } },
+    ]);
+
+    await expect(getCoPlayerIdsOrThrow(ME)).rejects.toThrow('slice boom');
   });
 });

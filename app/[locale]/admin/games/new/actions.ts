@@ -412,7 +412,6 @@ async function createGameInternal(
     if (emails.length > 0) {
       const { failed } = await sendPublishInvites({
         client: supabase,
-        viewer: supabase,
         gameId: game.id,
         inviterUserId: userId,
         inviterName: gateProfile?.name ?? null,

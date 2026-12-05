@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { inviteEmailToGameCore } from '@/lib/games/inviteToGame';
+import { getCoPlayerIds } from '@/lib/users/getCoPlayerIds';
 
 /**
  * Send the wizard's e-mail invitations once a game is published (#2321).
@@ -19,13 +20,15 @@ import { inviteEmailToGameCore } from '@/lib/games/inviteToGame';
  * **Authz lies with the caller** (the core's file header): both callers have
  * gated before this — `createGameInternal` because the logged-in user has just
  * inserted the game with `created_by` = themselves, `updateGameInternal` with
- * `requireAdminOrCreator`. `client` and `viewer` are the action's own
- * `getServerClient()`, never the service client: as `viewer` it would see
- * every account and put each registered address straight on the roster.
+ * `requireAdminOrCreator`. `client` is the action's own `getServerClient()`.
+ *
+ * K10-1 (#3042): the organiser's co-players decide which accounts are known.
+ * They are read once here for every address, not once per address. A failed
+ * read gives an empty list (`getCoPlayerIds`), so a co-player's address takes
+ * the e-mail branch, as the core does on its own.
  */
 export async function sendPublishInvites(params: {
   client: SupabaseClient<Database>;
-  viewer: SupabaseClient<Database>;
   gameId: string;
   inviterUserId: string;
   inviterName: string | null;
@@ -35,8 +38,13 @@ export async function sendPublishInvites(params: {
   const { emails, ...rest } = params;
   if (emails.length === 0) return { failed: 0 };
 
+  // An admin knows every account, so no lookup runs for one.
+  const coPlayerIds = params.isAdmin
+    ? undefined
+    : new Set(await getCoPlayerIds(params.inviterUserId));
+
   const results = await Promise.allSettled(
-    emails.map((rawEmail) => inviteEmailToGameCore({ ...rest, rawEmail })),
+    emails.map((rawEmail) => inviteEmailToGameCore({ ...rest, rawEmail, coPlayerIds })),
   );
 
   let failed = 0;

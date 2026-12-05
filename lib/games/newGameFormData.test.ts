@@ -90,11 +90,21 @@ vi.mock('@/lib/games/guestOwnership', () => ({
   },
 }));
 
+// K10-1 (#3042): a non-admin's co-players come from the co-player home, not
+// from how many users rows RLS shows. Default: every roster row is one.
+let coPlayerIds: string[] = [];
+const coPlayerLookup = vi.fn<(userId: string) => Promise<string[]>>(async () => coPlayerIds);
+vi.mock('@/lib/users/getCoPlayerIds', () => ({
+  getCoPlayerIdsOrThrow: (userId: string) => coPlayerLookup(userId),
+}));
+
 import { getNewGameFormData } from './newGameFormData';
 
 beforeEach(() => {
   capturedUserSelect.mockReset();
   capturedAdminSelect.mockReset();
+  coPlayerLookup.mockClear();
+  coPlayerIds = ['u1', 'u2'];
   callerIsAdmin = true;
   coursesData = [];
   clubsData = [];
@@ -176,6 +186,49 @@ describe('getNewGameFormData — e-post-scoping (#435)', () => {
     for (const p of players) {
       expect('email' in p).toBe(false);
     }
+  });
+});
+
+describe('getNewGameFormData — co-players have their own home (K10-1, #3042)', () => {
+  const row = (id: string) => ({
+    id,
+    name: `Navn ${id}`,
+    nickname: null,
+    hcp_index: 18,
+    profile_completed_at: '2026-01-01T00:00:00Z',
+    gender: null,
+    level: 'normal',
+    is_guest: false,
+  });
+
+  it('a non-admin gets themselves and their co-players, not every row RLS shows', async () => {
+    // From 0263 an organiser who does not play also reads the players of
+    // their own games. Those rows are visible, but they are not co-players.
+    callerIsAdmin = false;
+    usersData = [row('me'), row('u1'), row('player-in-my-game')];
+    coPlayerIds = ['u1'];
+
+    const { players } = await getNewGameFormData(false);
+
+    expect(coPlayerLookup).toHaveBeenCalledWith('me');
+    expect(players.map((p) => p.id)).toEqual(['me', 'u1']);
+  });
+
+  it('a global admin still gets every row, and no co-player lookup runs', async () => {
+    usersData = [row('me'), row('u1'), row('anyone')];
+    coPlayerIds = [];
+
+    const { players } = await getNewGameFormData(false);
+
+    expect(coPlayerLookup).not.toHaveBeenCalled();
+    expect(players.map((p) => p.id)).toEqual(['me', 'u1', 'anyone']);
+  });
+
+  it('a failed co-player lookup throws, as a failed users read does', async () => {
+    callerIsAdmin = false;
+    coPlayerLookup.mockRejectedValueOnce(new Error('boom'));
+
+    await expect(getNewGameFormData(false)).rejects.toThrow('boom');
   });
 });
 

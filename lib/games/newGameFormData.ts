@@ -4,6 +4,7 @@ import { cache } from 'react';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
+import { getCoPlayerIdsOrThrow } from '@/lib/users/getCoPlayerIds';
 import { isClubExpired } from '@/lib/clubs/clubStatus';
 import { isTeeColor } from '@/lib/courses/teeColors';
 import { teeBoxRatingsOf } from '@/lib/games/teeRating';
@@ -99,7 +100,15 @@ export const getNewGameFormData = cache(async (includeEmail = true) => {
   // is_admin does the roster read go through the admin client (an admin sees
   // every row under RLS anyway). Every other caller gets the e-post-free
   // roster on their own client, whatever they asked for.
-  const withEmail = includeEmail && user ? await callerIsAdmin(supabase, user.id) : false;
+  const isAdmin = user ? await callerIsAdmin(supabase, user.id) : false;
+  const withEmail = includeEmail && isAdmin;
+  // K10-1 (#3042): for a non-admin the roster is «you plus your co-players»
+  // from the co-player home, however many users rows RLS shows. From 0263 an
+  // organiser who does not play also reads the rows of their games' players;
+  // they are not co-players, and guard_game_players_invite_eligibility would
+  // refuse them on save. A failed lookup throws, as a failed users read does.
+  const coPlayersQuery: Promise<string[] | null> =
+    user && !isAdmin ? getCoPlayerIdsOrThrow(user.id) : Promise.resolve(null);
   // Paged (#2227): the picker lists every user, past PostgREST's 1 000-row cap.
   const usersQuery = withEmail
     ? selectAllRowsResult(
@@ -129,7 +138,7 @@ export const getNewGameFormData = cache(async (includeEmail = true) => {
             .returns<UserRow[]>(),
         'getNewGameFormData roster',
       );
-  const [coursesResult, usersResult, clubsResult] = await Promise.all([
+  const [coursesResult, usersResult, clubsResult, coPlayerIds] = await Promise.all([
     supabase
       .from('courses')
       .select(
@@ -147,10 +156,16 @@ export const getNewGameFormData = cache(async (includeEmail = true) => {
           .select('role, groups(id, name, valid_until)')
           .eq('user_id', user.id)
       : Promise.resolve({ data: [], error: null }),
+    coPlayersQuery,
   ]);
 
   if (coursesResult.error) throw coursesResult.error;
   if (usersResult.error) throw usersResult.error;
+
+  const rosterIds = coPlayerIds && user ? new Set([user.id, ...coPlayerIds]) : null;
+  const rosterRows = (usersResult.data ?? []).filter(
+    (u) => rosterIds === null || rosterIds.has(u.id),
+  );
 
   const courses: CourseOption[] = (coursesResult.data ?? []).map((c) => ({
     id: c.id,
@@ -181,7 +196,7 @@ export const getNewGameFormData = cache(async (includeEmail = true) => {
       .sort((a, b) => a.name.localeCompare(b.name, 'no')),
   }));
 
-  const players: PlayerOption[] = (usersResult.data ?? []).map((u) => {
+  const players: PlayerOption[] = rosterRows.map((u) => {
     const base: PlayerOption = {
       id: u.id,
       name: u.name,
