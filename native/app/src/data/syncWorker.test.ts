@@ -1059,6 +1059,37 @@ describe('drainQueue: klokka går for fort (K11-1, #3042)', () => {
     expect((await listQueue(db))[0]).toMatchObject({ createdAt: NEWER, attemptCount: 0, lastError: null });
   });
 
+  it('serveren har ingen rad: elementet prøver igjen som før, urørt', async () => {
+    const { supabase, queryStub, routeFrom } = mocks();
+    await typeStroke(4);
+    supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: FUTURE_CLOCK_ERROR } });
+    routeFrom({ scores: [queryStub({ data: null, error: null })] });
+
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    await drainQueue('test');
+
+    const { getDb, getScore, listQueue, scoreKey } = require('./db') as Db;
+    const db = await getDb();
+    expect(await getScore(db, scoreKey(GAME, ME, 1))).toMatchObject({ clientUpdatedAt: FAST_CLOCK });
+    expect((await listQueue(db))[0]).toMatchObject({ createdAt: FAST_CLOCK, attemptCount: 1, abandonedAt: null });
+  });
+
+  it('lagret uten stempel i svaret: raden beholder sitt eget', async () => {
+    const { supabase } = mocks();
+    await typeStroke(4);
+    supabase.rpc.mockResolvedValueOnce(appliedRow({ client_updated_at: undefined }));
+
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    await drainQueue('test');
+
+    const { getDb, getScore, scoreKey } = require('./db') as Db;
+    const db = await getDb();
+    expect(await getScore(db, scoreKey(GAME, ME, 1))).toMatchObject({
+      clientUpdatedAt: FAST_CLOCK,
+      serverUpdatedAt: SERVER_TIME,
+    });
+  });
+
   it('serverraden kan ikke leses: elementet prøver igjen som før, urørt', async () => {
     const { supabase, queryStub, routeFrom } = mocks();
     await typeStroke(4);
