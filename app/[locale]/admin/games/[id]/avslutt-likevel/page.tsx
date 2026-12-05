@@ -8,6 +8,7 @@ import { AdminShell } from '@/components/ui/AdminShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
+import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import { Banner } from '@/components/ui/Banner';
 import { RemindMissing } from '@/components/games/RemindMissing';
 import {
@@ -74,13 +75,15 @@ export default async function AvsluttLikevelPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, require_peer_approval, side_tournament_enabled, side_ld_count, side_ctp_count, courses(name)',
+      'id, name, status, game_mode, mode_config, require_peer_approval, side_tournament_enabled, side_ld_count, side_ctp_count, source_game_id, courses(name)',
     )
     .eq('id', gameId)
     .single<{
       id: string;
       name: string;
       status: GameStatus;
+      // K11-2b (#3042): a derived cup match keeps its strokes under the host.
+      source_game_id: string | null;
       game_mode: GameMode;
       // #2580: for the tee-shot notice.
       mode_config: unknown;
@@ -207,7 +210,7 @@ export default async function AvsluttLikevelPage({
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}
           <QueueGatedSubmitButton
-            gameIds={[gameId]}
+            gameIds={lockScopeGameIds(game)}
             className="w-full"
             pendingLabel={t('submittingBusy')}
           >

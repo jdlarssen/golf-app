@@ -8,6 +8,7 @@ import { AdminShell } from '@/components/ui/AdminShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
+import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import type { GameStatus } from '@/lib/games/status';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { supportsWithdrawal } from '@/lib/scoring';
@@ -42,13 +43,15 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
 
   const { data: game } = await supabase
     .from('games')
-    .select('id, name, status, game_mode, courses(name)')
+    .select('id, name, status, game_mode, source_game_id, courses(name)')
     .eq('id', gameId)
     .single<{
       id: string;
       name: string;
       status: GameStatus;
       game_mode: GameMode;
+      // K11-2b (#3042): a derived cup match keeps its strokes under the host.
+      source_game_id: string | null;
       courses: { name: string } | null;
     }>();
 
@@ -115,7 +118,7 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
         <form action={withdrawAction}>
           {/* K11-2b (#3042): the withdrawal locks this player's card. */}
           <QueueGatedSubmitButton
-            gameIds={[gameId]}
+            gameIds={lockScopeGameIds(game)}
             playerId={userId}
             className="w-full"
             data-testid="withdraw-player-confirm"

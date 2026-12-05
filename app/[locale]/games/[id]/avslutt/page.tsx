@@ -11,6 +11,7 @@ import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
+import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import { Banner } from '@/components/ui/Banner';
 import { RemindMissing } from '@/components/games/RemindMissing';
 import {
@@ -122,13 +123,15 @@ export default async function CreatorAvsluttPage({
   const { data: game } = await supabase
     .from('games')
     .select(
-      'id, name, status, require_peer_approval, game_mode, mode_config, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, courses(name)',
+      'id, name, status, require_peer_approval, game_mode, mode_config, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, source_game_id, courses(name)',
     )
     .eq('id', gameId)
     .single<{
       id: string;
       name: string;
       status: GameStatus;
+      // K11-2b (#3042): a derived cup match keeps its strokes under the host.
+      source_game_id: string | null;
       require_peer_approval: boolean;
       game_mode: GameMode;
       // #2580: for the tee-shot notice.
@@ -146,6 +149,8 @@ export default async function CreatorAvsluttPage({
   if (game.status !== 'active') {
     redirect({ href: `${detailPath}?error=not_active`, locale });
   }
+  // K11-2b (#3042): the queued strokes finishing would lock.
+  const lockGameIds = lockScopeGameIds(game);
 
   // #2213: roster via service-role. The `users` SELECT policy has no organiser
   // branch, so a non-playing organiser got empty names in every list below.
@@ -309,6 +314,7 @@ export default async function CreatorAvsluttPage({
         {remindBlock}
         <SideWinnersForm
           gameId={gameId}
+          lockGameIds={lockGameIds}
           ldCount={game.side_ld_count}
           ctpCount={game.side_ctp_count}
           players={playerOptions}
@@ -348,7 +354,7 @@ export default async function CreatorAvsluttPage({
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}
           <QueueGatedSubmitButton
-            gameIds={[gameId]}
+            gameIds={lockGameIds}
             className="w-full"
             pendingLabel={t('finishPending')}
             data-testid="end-game-finish-anyway"
@@ -374,7 +380,7 @@ export default async function CreatorAvsluttPage({
         </p>
         <form action={finishAction}>
           <QueueGatedSubmitButton
-            gameIds={[gameId]}
+            gameIds={lockGameIds}
             className="w-full"
             pendingLabel={t('finishPending')}
             data-testid="end-game-finish"

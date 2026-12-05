@@ -16,6 +16,8 @@ type Props = {
   // FormData is enough to trigger it.
   endAction: () => void | Promise<void>;
   gameId: string;
+  /** K11-2b (#3042): the games whose queued strokes the finish waits for (`lockScopeGameIds`). */
+  lockGameIds: readonly string[];
   disabled?: boolean;
   // When the game has LD/CTP side-tournament rows configured, the admin
   // must first record winners in the dedicated /avslutt wizard. The
@@ -37,6 +39,7 @@ const LINK_DISABLED_CLASSES = 'opacity-50 cursor-not-allowed pointer-events-none
 export function EndGameButton({
   endAction,
   gameId,
+  lockGameIds,
   disabled = false,
   sideTournament,
   size = 'default',
@@ -71,7 +74,7 @@ export function EndGameButton({
     >
       {/* K11-2b (#3042): finishing locks every card in the game. */}
       <QueueGatedSubmitButton
-        gameIds={[gameId]}
+        gameIds={lockGameIds}
         className="w-full"
         size={size === 'bar' ? 'large' : 'default'}
         disabled={disabled}

@@ -172,3 +172,13 @@ export function belongsToPlayer(
   }
   return gameIds.some((gameId) => item.scoreId.startsWith(`${gameId}:${userId}:`));
 }
+
+/**
+ * K11-2b (#3042): the games whose queued strokes an action that locks
+ * `game`'s cards waits for: the game itself and, for a derived cup match, its
+ * host. A derived match keeps its strokes under the host (`source_game_id`,
+ * #1441), as the app's `scoresGameId` says.
+ */
+export function lockScopeGameIds(game: { id: string; source_game_id: string | null }): string[] {
+  return game.source_game_id == null ? [game.id] : [game.id, game.source_game_id];
+}
