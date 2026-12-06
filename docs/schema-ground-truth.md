@@ -236,11 +236,11 @@ Cross-links: [docs/bug-prevention.md](bug-prevention.md) · [docs/audits/2026-06
 
 ## Generert snapshot — RLS / CHECK / triggere / SECURITY DEFINER
 
-**Kilde: prod (`glofubopddkjhymcbaph`), målt 2026-11-29.** Staging matcher prod på alt under bortsett fra uventede avvik som er rapportert i eget issue (se dok-skjema-kjøringen).
+**Kilde: prod (`glofubopddkjhymcbaph`), målt 2026-12-06.** Staging matcher prod på alt under bortsett fra uventede avvik som er rapportert i eget issue (se dok-skjema-kjøringen).
 
-**Totaler:** 53 tabeller · 145 CHECK-constraints · 65 triggere · 109 SECURITY DEFINER-funksjoner.
+**Totaler:** 54 tabeller · 149 CHECK-constraints · 65 triggere · 110 SECURITY DEFINER-funksjoner.
 
-### RLS og policy-antall per tabell (alle 53 har RLS på)
+### RLS og policy-antall per tabell (alle 54 har RLS på)
 
 | Tabell | Policies |
 |---|---|
@@ -250,6 +250,7 @@ Cross-links: [docs/bug-prevention.md](bug-prevention.md) · [docs/audits/2026-06
 | apns_tokens | 4 |
 | bingo_bango_bongo_holes | 4 |
 | club_invitations | 3 |
+| contact_messages | 3 |
 | content_reports | 3 |
 | course_holes | 5 |
 | courses | 5 |
@@ -295,16 +296,16 @@ Cross-links: [docs/bug-prevention.md](bug-prevention.md) · [docs/audits/2026-06
 | tournament_side_awards | 1 |
 | tournaments | 4 |
 | user_blocks | 3 |
-| users | 4 |
+| users | 5 |
 | wolf_hole_choices | 4 |
 
 ⛔ = RLS på uten policies → deny-all for anon/authenticated; kun service-role
 når tabellen (bevisst lockdown for admin-/agent-tabeller). ⚠️ RLS AV = RLS ikke
 aktivert (skal aldri skje på public-tabeller — undersøkes umiddelbart).
 
-### CHECK-constraints per tabell (145 totalt)
+### CHECK-constraints per tabell (149 totalt)
 
-apns_tokens 1 · bingo_bango_bongo_holes 1 · content_reports 4 · course_holes 5 · cup_lineup_sessions 2 · cup_lineup_slots 2 · format_intent_mapping 2 · friendships 2 · game_gir_claims 2 · game_players 4 · game_registration_requests 4 · game_side_claims 5 · game_side_winners 2 · games 20 · green_pins 4 · group_join_requests 1 · groups 2 · idea_submissions 2 · kavalkade_shares 2 · kavalkades 2 · league_rounds 4 · leagues 18 · notification_preferences 1 · notifications 1 · patsome_tee_starters 1 · reactions 1 · scores 3 · team_tee_shots 2 · tee_boxes 12 · terms_acceptances 1 · tournament_participants 2 · tournament_plans 1 · tournament_side_awards 6 · tournaments 17 · user_blocks 1 · users 2 · wolf_hole_choices 3
+apns_tokens 1 · bingo_bango_bongo_holes 1 · contact_messages 4 · content_reports 4 · course_holes 5 · cup_lineup_sessions 2 · cup_lineup_slots 2 · format_intent_mapping 2 · friendships 2 · game_gir_claims 2 · game_players 4 · game_registration_requests 4 · game_side_claims 5 · game_side_winners 2 · games 20 · green_pins 4 · group_join_requests 1 · groups 2 · idea_submissions 2 · kavalkade_shares 2 · kavalkades 2 · league_rounds 4 · leagues 18 · notification_preferences 1 · notifications 1 · patsome_tee_starters 1 · reactions 1 · scores 3 · team_tee_shots 2 · tee_boxes 12 · terms_acceptances 1 · tournament_participants 2 · tournament_plans 1 · tournament_side_awards 6 · tournaments 17 · user_blocks 1 · users 2 · wolf_hole_choices 3
 
 Fulle definisjoner: kjør den kanoniske spørringen (docs/loops/dok-avstemmeren.md).
 
@@ -339,8 +340,8 @@ Fulle definisjoner: kjør den kanoniske spørringen (docs/loops/dok-avstemmeren.
 - `users`: guard_users_admin_delete, guard_users_blocked_words, guard_users_guest_created_by, guard_users_self_update, users_record_handicap_history, users_scrub_mentions_on_delete
 - `wolf_hole_choices`: guard_wolf_hole_choices_write, wolf_hole_choices_set_updated_at
 
-### SECURITY DEFINER-funksjoner (109)
+### SECURITY DEFINER-funksjoner (110)
 
-accept_club_invitations · add_club_member_by_email · admin_create_club · admin_key_metrics · anonymize_user · befriend_inviter · can_manage_tournament · can_react_in_game · can_score_for · can_view_league · can_view_tournament · claim_apns_token · claim_fcm_token · claim_open_registration_seat · claim_push_subscription · connect_via_friend_code · consume_admin_rate_limit · create_course_with_layout · decide_join_request · edit_product_update · email_is_in_auth_users · email_is_invited · email_is_registered · foreign_guest_ids · friend_request_by_email · game_side_winners_active_winner_guard · green_pins_gate · guard_bbb_holes_write · guard_bbb_roster_size · guard_bbb_start_size · guard_brought_guest · guard_club_scope_locked · guard_friendships_block · guard_game_players_guest_owner · guard_game_players_handed_over · guard_game_players_insert · guard_game_players_invite_eligibility · guard_game_players_league_marker · guard_game_players_score_differential · guard_game_players_self_update · guard_game_players_system_columns · guard_game_players_tee_shots · guard_games_competition_links · guard_games_finish_pipeline_at · guard_games_league_hcp · guard_games_league_round_id · guard_games_repeated_from_game_id · guard_games_status_transition · guard_group_join_requests_self_insert · guard_group_join_requests_self_update · guard_group_members_last_owner_delete · guard_groups_locked_fields · guard_invitations_insert · guard_invitations_self_update · guard_league_players_self_update · guard_league_rounds_sim_settings_lock · guard_leagues_locked_fields · guard_patsome_tee_starters_write · guard_scores_finished_putts_only · guard_scores_insert_timestamp · guard_scores_self_update · guard_tournament_participants_block · guard_users_admin_delete · guard_users_guest_created_by · guard_users_self_update · guard_wolf_hole_choices_write · guest_usable_by · handle_new_auth_user · incomplete_profile_ids · incomplete_profiles_for_ids · is_admin · is_blocked_between · is_game_creator_or_admin · is_group_admin · is_group_member · is_group_owner · is_in_game · is_invite_eligible · is_league_participant · is_participant_of_finished_tournament · is_sole_club_owner · is_tournament_participant · join_club_league · league_group_id · leave_club_league · mark_email_receipt_accepted · promote_waitlist_seat · purge_admin_action_rate_limit · record_gir_claims · record_handicap_history · record_side_claim · remove_friend · respond_friend_request · rls_auto_enable · roster_candidates · same_flight_or_solo · scrub_user_mentions · scrub_user_mentions_on_delete · send_friend_request · set_club_member_role · set_team_tee_shot_if_newer · set_tee_starter_if_unset · side_claim_flight_key · side_claims_for_finish · similar_courses · team_tee_shot_shortfall · transfer_team_captaincy · user_blocks_end_friendship · withdraw_guests_of_removed_hosts
+accept_club_invitations · add_club_member_by_email · admin_create_club · admin_key_metrics · anonymize_user · befriend_inviter · can_manage_tournament · can_react_in_game · can_score_for · can_view_league · can_view_tournament · claim_apns_token · claim_fcm_token · claim_open_registration_seat · claim_push_subscription · connect_via_friend_code · consume_admin_rate_limit · create_course_with_layout · decide_join_request · edit_product_update · email_is_in_auth_users · email_is_invited · email_is_registered · foreign_guest_ids · friend_request_by_email · game_side_winners_active_winner_guard · green_pins_gate · guard_bbb_holes_write · guard_bbb_roster_size · guard_bbb_start_size · guard_brought_guest · guard_club_scope_locked · guard_friendships_block · guard_game_players_guest_owner · guard_game_players_handed_over · guard_game_players_insert · guard_game_players_invite_eligibility · guard_game_players_league_marker · guard_game_players_score_differential · guard_game_players_self_update · guard_game_players_system_columns · guard_game_players_tee_shots · guard_games_competition_links · guard_games_finish_pipeline_at · guard_games_league_hcp · guard_games_league_round_id · guard_games_repeated_from_game_id · guard_games_status_transition · guard_group_join_requests_self_insert · guard_group_join_requests_self_update · guard_group_members_last_owner_delete · guard_groups_locked_fields · guard_invitations_insert · guard_invitations_self_update · guard_league_players_self_update · guard_league_rounds_sim_settings_lock · guard_leagues_locked_fields · guard_patsome_tee_starters_write · guard_scores_finished_putts_only · guard_scores_insert_timestamp · guard_scores_self_update · guard_tournament_participants_block · guard_users_admin_delete · guard_users_guest_created_by · guard_users_self_update · guard_wolf_hole_choices_write · guest_usable_by · handle_new_auth_user · incomplete_profile_ids · incomplete_profiles_for_ids · is_admin · is_blocked_between · is_game_creator_or_admin · is_group_admin · is_group_member · is_group_owner · is_in_game · is_invite_eligible · is_league_participant · is_participant_of_finished_tournament · is_player_in_own_game · is_sole_club_owner · is_tournament_participant · join_club_league · league_group_id · leave_club_league · mark_email_receipt_accepted · promote_waitlist_seat · purge_admin_action_rate_limit · record_gir_claims · record_handicap_history · record_side_claim · remove_friend · respond_friend_request · rls_auto_enable · roster_candidates · same_flight_or_solo · scrub_user_mentions · scrub_user_mentions_on_delete · send_friend_request · set_club_member_role · set_team_tee_shot_if_newer · set_tee_starter_if_unset · side_claim_flight_key · side_claims_for_finish · similar_courses · team_tee_shot_shortfall · transfer_team_captaincy · user_blocks_end_friendship · withdraw_guests_of_removed_hosts
 
 <!-- GENERERT-SEKSJON-SLUTT -->
