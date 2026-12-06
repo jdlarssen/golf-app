@@ -44,6 +44,16 @@ authenticated_security_definer_function_executable_public_can_view_league_p_leag
 authenticated_security_definer_function_executable_public_is_tournament_participant_p_tournament_id uuid
 authenticated_security_definer_function_executable_public_can_view_tournament_p_tournament_id uuid
 #
+# #3042 (K10-1, migrasjon 0263) - is_player_in_own_game: RLS-helper for
+# users-policyen "users select players of own games". search_path låst, anon
+# og public tilbakekalt, bare authenticated og service_role utfører. Sjekker
+# kalleren selv (g.created_by = auth.uid()) mot game_players for runder
+# organisatøren selv har opprettet - p_user_id styrer bare HVILKEN spiller i
+# den runden, aldri hvilken runde. Samme mønster som is_group_owner og
+# is_league_participant over: organisatøren får ikke noe nytt den ikke alt
+# leser via "game_players creator select" (0160).
+authenticated_security_definer_function_executable_public_is_player_in_own_game_p_user_id uuid
+#
 # ───────────────────────────────────────────────────
 # #1121 - sikkerhetsherding fra prod-vaktas første kjøring (migrasjon 0137).
 # Live katalog-gjennomgang per funksjon (staging + prod read-only, 2026-07-07),
