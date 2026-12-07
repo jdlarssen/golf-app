@@ -1,6 +1,6 @@
 {
   "name": "torny",
-  "version": "1.248.0",
+  "version": "1.249.0",
   "private": true,
   "engines": {
     "node": ">=22 <23"
