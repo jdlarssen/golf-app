@@ -16,6 +16,50 @@ Ett **ukeslipp** per mandag med innhold: nyeste øverst, funksjonene som rader d
 
 ## Ukeslipp
 
+### 1.249.0 · mandag 7. desember 2026
+
+<details>
+<summary><strong>Kavalkaden sier fra når den åpner</strong></summary>
+
+[#3043](https://github.com/jdlarssen/golf-app/issues/3043) — Har du spilt en runde i år, får du et varsel 24. desember som tar deg rett inn i Kavalkaden.
+
+↳ /kavalkade/2026 · «Åpne Kavalkaden»
+</details>
+
+<details>
+<summary><strong>E-post til Kontakt oss samlet i admin</strong></summary>
+
+[#3074](https://github.com/jdlarssen/golf-app/issues/3074) — E-post til «Kontakt oss» havner nå under Henvendelser i admin, og du svarer rett derfra.
+
+↳ /admin/henvendelser · «Se henvendelsene»
+</details>
+
+<details>
+<summary><strong>Personvernerklæringen forklarer e-post til Kontakt oss</strong></summary>
+
+[#3074](https://github.com/jdlarssen/golf-app/issues/3074) — Personvernerklæringen sier nå hva Tørny lagrer når du skriver til «Kontakt oss», hvem som ser det, og at det slettes etter 6 måneder.
+
+↳ /legal/privacy · «Les personvernerklæringen»
+</details>
+
+<details>
+<summary>13 rettinger</summary>
+
+- [#3042](https://github.com/jdlarssen/golf-app/issues/3042) — Arrangerer du en runde uten å spille selv, viser appen nå navnene på spillerne der det før sto «Ukjent spiller».
+- [#3042](https://github.com/jdlarssen/golf-app/issues/3042) — Appen daterer rundene i dagboka som nettet, og hullstripa hopper ikke lenger når du bytter hull. En cupkamp som ble avsluttet uten resultat, står nå som «Avsluttet».
+- [#3042](https://github.com/jdlarssen/golf-app/issues/3042) — Går klokka på telefonen for fort, kommer rettingen din på et hull fram med en gang, og «Lever scorekort» står ikke lenger sperret.
+- [#3042](https://github.com/jdlarssen/golf-app/issues/3042) — På nettet venter nå «Avslutt», «Avslutt cup» og trekk av spillere til slagene i køen er sendt. Da forsvinner ingen slag når kortet låses.
+- [#3042](https://github.com/jdlarssen/golf-app/issues/3042) — I appen venter «Avslutt runden», cupavslutningen og trekk til slagene i køen er sendt, så ingen slag forsvinner når kortet låses.
+- [#3042](https://github.com/jdlarssen/golf-app/issues/3042) — Har du tastet et slag for en medspiller du ikke lenger kan føre for, står ikke «Lever scorekort» sperret for godt. Slag på kortene du leverer, må fortsatt fram først.
+- [#3042](https://github.com/jdlarssen/golf-app/issues/3042) — Starter du en ligaflight, får medspillerne riktig tee også når dere aldri har spilt sammen før.
+- [#3042](https://github.com/jdlarssen/golf-app/issues/3042) — «Purr de som mangler» purrer ikke lenger deg som laget spillet. Innloggingen i appen har nå en lenke til personvernerklæringen.
+- [#3042](https://github.com/jdlarssen/golf-app/issues/3042) — Du fører ikke lenger putter i Tørny, verken i appen eller på nettet. Puttene du har ført, er lagret.
+- [#3042](https://github.com/jdlarssen/golf-app/issues/3042) — Vi har rettet det testerne fant i appen. Handicapet står likt overalt, vilkårene ligger under «Personvern og konto», og du kan dra hullstripa sidelengs for å se de ni andre hullene.
+- [#3061](https://github.com/jdlarssen/golf-app/issues/3061) — Tørny runder nå en halv opp slik handicapreglene sier, både i lag-handicapet i Ambrose og i handicapformen din: 5,65 blir 5,7.
+- [#3064](https://github.com/jdlarssen/golf-app/issues/3064) — Når oppgjøret i et pottspill ikke går opp i hele kroner, går den ekstra kronen nå til riktig spiller og ikke til en tilfeldig.
+- [#3079](https://github.com/jdlarssen/golf-app/issues/3079) — Premien «Allsidig birdie» i sideturneringen følger nå par fra din egen tee. Har du netto birdie på et par 3, et par 4 og et par 5 derfra, får du premien, selv om banen mangler ett av dem fra herretee.
+</details>
+
 ### 1.248.0 · mandag 30. november 2026
 
 <details>
