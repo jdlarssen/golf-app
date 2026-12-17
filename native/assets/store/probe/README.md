@@ -76,6 +76,7 @@ Bruk Node 22 og ha disken fri for minst 5 GB. Kjør simulator og emulator én om
    $ADB shell "run-as no.tornygolf.dev sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/prefs.xml shared_prefs/no.tornygolf.dev_preferences.xml'"
    $ADB shell cmd uimode night no
    $ADB shell wm size 1080x1920
+   $ADB shell wm density 440
    $ADB shell settings put system time_12_24 24
    $ADB shell settings put global sysui_demo_allowed 1
    ```
