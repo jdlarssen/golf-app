@@ -65,7 +65,7 @@ Ett **ukeslipp** per mandag med innhold: nyeste øverst, funksjonene som rader d
 <details>
 <summary><strong>Et lett dunk når slaget er ført</strong></summary>
 
-[#2928](https://github.com/jdlarssen/golf-app/issues/2928) — Telefonen gir et lett dunk når du fører et slag eller en putt. Knappene skifter utseende mens du holder dem inne, og hullstripa og to lenker i «Opprett spill» er lettere å treffe.
+[#2928](https://github.com/jdlarssen/golf-app/issues/2928) — Telefonen gir et lett dunk når du fører et slag. Knappene skifter utseende mens du holder dem inne, og hullstripa og to lenker i «Opprett spill» er lettere å treffe.
 </details>
 
 <details>
@@ -1150,7 +1150,7 @@ Når du sender inn en idé, legges teksten ut åpent på GitHub uten navnet ditt
 <details>
 <summary><strong>Lag på 3 og 4 i samme scramble-turnering</strong></summary>
 
-[#2569](https://github.com/jdlarssen/golf-app/issues/2569) — Går ikke lagene opp, eller melder noen forfall i siste liten, kan du spille scramble med lag på 3 og 4. Hvert lag får handicap etter hvor mange som faktisk spiller, med samme prosent av snittet som de andre lagene.
+[#2569](https://github.com/jdlarssen/golf-app/issues/2569) — Går ikke lagene opp, eller melder noen forfall i siste liten, kan du spille scramble med lag på 3 og 4. Hvert lag får handicap etter hvor mange som faktisk spiller.
 
 ↳ /opprett-spill · «Sett opp en turnering»
 </details>
@@ -1906,9 +1906,9 @@ Når du sender inn en idé, legges teksten ut åpent på GitHub uten navnet ditt
 </details>
 
 <details>
-<summary><strong>Scramble for fire lag — også med tre på laget</strong></summary>
+<summary><strong>Tre på laget i scramble og Ambrose</strong></summary>
 
-[#2009](https://github.com/jdlarssen/golf-app/issues/2009) — Scramble tar nå opptil fire lag og seksten spillere, og du kan velge tre på laget i vanlig scramble og Ambrose — appen foreslår lag-handicapet for størrelsen du velger.
+[#2009](https://github.com/jdlarssen/golf-app/issues/2009) — Du kan nå velge tre på laget i vanlig scramble og Ambrose, og appen foreslår lag-handicapet for størrelsen du velger.
 
 ↳ /admin/games/new · «Sett opp scramble»
 </details>
