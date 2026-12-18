@@ -20,7 +20,7 @@ describe('CourseFixHeading', () => {
     expect(screen.getByTestId('course-fix-subtitle')).toHaveTextContent(messages.courseForm.rett.proposeSubtitle);
   });
 
-  it('en annen spillers bane som ikke er fast: sier hvem som la den inn, ikke «Banen er fast»', () => {
+  it('en bane noen andre la inn, som ikke er fast: sier det, ikke «Banen er fast»', () => {
     renderHeading('propose', null);
     expect(screen.getByTestId('course-fix-subtitle')).toHaveTextContent(
       messages.courseForm.rett.proposeSubtitleNotYours,

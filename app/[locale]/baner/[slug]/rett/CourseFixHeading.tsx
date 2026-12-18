@@ -4,8 +4,9 @@ import type { CourseEditMode } from '@/lib/courses/courseAccess';
 
 /**
  * The heading and line on «Rett banen» (#3104 B5). A proposal says «Banen er
- * fast» only when the course is fixed; on another player's course that is not
- * fixed, it says whose course it is (tillegg 1).
+ * fast» only when the course is fixed; on a course someone else typed in that is
+ * not fixed, it says so (tillegg 1). «Noen andre», not «en annen spiller»: an
+ * admin's new course is not fixed either.
  */
 export function CourseFixHeading({
   mode,
