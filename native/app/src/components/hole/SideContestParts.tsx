@@ -26,7 +26,7 @@ import {
   View,
 } from 'react-native';
 import { Tap } from '../Tap';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '../windowInsets';
 import { parseClaimDistance } from '../../../../../lib/games/sideContest';
 import { formatDistance, SIDE_CONTEST_TEXT, stepDistance } from '../../lib/sideContestCopy';
 import { FONTS, fraunces, frauncesFamily, interLine, sheetScrim, TAP, useTheme } from '../../theme';
@@ -131,7 +131,7 @@ export function ContestSheet({
   testID: string;
 }) {
   const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const { height: windowHeight } = useWindowDimensions();
 
   // iOS har ingen live region: et nytt varsel (uten nett, feil) eller en ny

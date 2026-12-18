@@ -10,7 +10,7 @@
 // «Lukk», trykk på hinnen og Android-tilbake lukker arket.
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '../windowInsets';
 import { PROFILE_TEXT } from '../../lib/profileCopy';
 import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, useTheme } from '../../theme';
 import { QrCode } from './QrCode';
@@ -33,7 +33,7 @@ export function FriendQrSheet({
   onClose: () => void;
 }) {
   const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
 
   return (
     <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>

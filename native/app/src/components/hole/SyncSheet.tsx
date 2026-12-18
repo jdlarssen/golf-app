@@ -14,7 +14,7 @@
 import { useState } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '../windowInsets';
 import {
   syncCellState,
   type RoundSyncState,
@@ -93,7 +93,7 @@ export function SyncSheet({
   onClose: () => void;
 }) {
   const { colors, hole, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const [retrying, setRetrying] = useState(false);
   if (!open) return null;
 

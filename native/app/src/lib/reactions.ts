@@ -32,6 +32,21 @@ export function canReact(bundle: Pick<GameBundle, 'players'>, userId: string | n
 const REVEAL_GAP = 12;
 
 /**
+ * Toppen av reaksjonsstripa i vinduets punkter. Stripa står `stripBottom` over
+ * skjermens bunn og systemlinja (`bottomInset`). Står bunnmenyen (#3101), slutter
+ * skjermen over den: menyens høyde trekkes fra, og `bottomInset` er da 0.
+ */
+export function reactionStripTop(input: {
+  windowHeight: number;
+  tabBarHeight: number;
+  bottomInset: number;
+  stripBottom: number;
+  stripHeight: number;
+}): number {
+  return input.windowHeight - input.tabBarHeight - (input.stripBottom + input.bottomInset) - input.stripHeight;
+}
+
+/**
  * Hvor tavla skal rulle for at raden skal stå over stripa, eller `null` når den
  * alt gjør det. Målene er i vinduets punkter.
  */

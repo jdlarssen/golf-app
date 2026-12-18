@@ -12,11 +12,23 @@
 //
 // Menyen er borte mens tastaturet er oppe, så den aldri står over tastaturet.
 //
+// Et ark (`Modal`) arver luften fra skjermen det åpnes fra, altså 0 nederst mens
+// menyen står. Arkene leser vinduets egen luft med `useWindowInsets`. En skjerm som
+// regner i vinduets mål, trekker fra menyens høyde (`useTabBarHeight`).
+//
 // Innboks-fanen har gull prikk når noe er ulest, uten tall, som på nettet. Tallet
 // hentes når skjermen øverst skifter og når appen kommer i forgrunnen, som
 // konvolutten på Hjem. Står Innboks av, hentes ingenting.
 import type { NavigationContainerRefWithCurrent } from '@react-navigation/native';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchInboxUnreadCount } from '../data/inbox';
@@ -34,6 +46,7 @@ import {
 import type { RootStackParamList } from '../navigation';
 import { FONTS, interLine, useTheme } from '../theme';
 import { useKeyboardShown } from './KeyboardInset';
+import { TabBarHeightProvider, WindowInsetsProvider } from './windowInsets';
 import { Tap } from './Tap';
 import { HjemIcon, KlubbhusIcon, KonvoluttIcon, ProfilIcon, type IconProps } from './icons/Icons';
 
@@ -50,11 +63,13 @@ export function BottomNav({
   active,
   unread,
   onPress,
+  onHeight,
 }: {
   tabs: readonly TabKey[];
   active: TabKey;
   unread: number;
   onPress: (key: TabKey) => void;
+  onHeight?: (height: number) => void;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -66,6 +81,7 @@ export function BottomNav({
         styles.bar,
         { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: insets.bottom },
       ]}
+      onLayout={onHeight ? (event) => onHeight(event.nativeEvent.layout.height) : undefined}
       testID="bottom-nav"
     >
       {tabs.map((key) => {
@@ -121,11 +137,17 @@ export function TabBarFrame({
 }) {
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardShown();
-  const [routeName, setRouteName] = useState<string | undefined>(() =>
-    navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined,
-  );
+  // Navnene i stakken, nederst først, som én streng, så samme stakk ikke tegner på nytt.
+  const readStack = useCallback(() => {
+    if (!navigationRef.isReady()) return '';
+    const state = navigationRef.getRootState();
+    return state ? state.routes.slice(0, state.index + 1).map((route) => route.name).join('/') : '';
+  }, [navigationRef]);
+  const [stackKey, setStackKey] = useState(readStack);
+  const stack = useMemo(() => (stackKey === '' ? [] : stackKey.split('/')), [stackKey]);
+  const routeName = stack.at(-1);
   useEffect(() => {
-    const read = () => setRouteName(navigationRef.getCurrentRoute()?.name);
+    const read = () => setStackKey(readStack());
     const offState = navigationRef.addListener('state', read);
     const offReady = navigationRef.addListener('ready', read);
     if (navigationRef.isReady()) read();
@@ -133,10 +155,12 @@ export function TabBarFrame({
       offState();
       offReady();
     };
-  }, [navigationRef]);
+  }, [navigationRef, readStack]);
 
   const tabs = visibleTabs(ENABLED_TABS);
-  const placed = showsTabBar(routeName, ENABLED_TABS);
+  const placed = showsTabBar(stack, ENABLED_TABS);
+  const [barHeight, setBarHeight] = useState(0);
+  const shownHeight = placed && !keyboard ? barHeight : 0;
   const withInbox = placed && tabs.includes('inbox');
   // Samme objekt så lenge ingenting endres, så skjermene ikke tegnes på nytt ved hvert skifte.
   const stackInsets = useMemo(() => (placed ? { ...insets, bottom: 0 } : insets), [insets, placed]);
@@ -170,15 +194,20 @@ export function TabBarFrame({
   // stakken på nytt, og alt du har åpent, ville forsvunnet.
   return (
     <View style={styles.frame}>
-      <SafeAreaInsetsContext.Provider value={stackInsets}>
-        <View style={styles.frame}>{children}</View>
-      </SafeAreaInsetsContext.Provider>
+      <WindowInsetsProvider insets={insets}>
+        <SafeAreaInsetsContext.Provider value={stackInsets}>
+          <TabBarHeightProvider height={shownHeight}>
+            <View style={styles.frame}>{children}</View>
+          </TabBarHeightProvider>
+        </SafeAreaInsetsContext.Provider>
+      </WindowInsetsProvider>
       {!placed || keyboard ? null : (
         <BottomNav
           tabs={tabs}
           active={activeTab(routeName ?? 'Home', ENABLED_TABS)}
           unread={unread}
           onPress={onPress}
+          onHeight={setBarHeight}
         />
       )}
     </View>

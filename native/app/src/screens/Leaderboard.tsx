@@ -39,6 +39,7 @@ import {
   UNKNOWN_FORMAT_RESULT_MESSAGE,
 } from '../components/leaderboard/ResultView';
 import { ResultHero } from '../components/leaderboard/ResultHero';
+import { useTabBarHeight } from '../components/windowInsets';
 import { RESULT_TEXT_CAP } from '../components/leaderboard/resultTextCap';
 import { RoundReportCard } from '../components/leaderboard/RoundReportCard';
 import {
@@ -104,7 +105,7 @@ import { choicesNotYetHere, useGameChoices } from '../lib/useChoices';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { CHOICES_MISSING_BOARD_TEXT, SEED_FAILED_TEXT } from '../lib/seedCopy';
 import { scoresGameId } from '../lib/segmentRound';
-import { canReact, gameHasReactions, revealScrollY } from '../lib/reactions';
+import { canReact, gameHasReactions, reactionStripTop, revealScrollY } from '../lib/reactions';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { useGameReactions } from '../lib/useGameReactions';
 import { useRoundReportArrival } from '../lib/useRoundReportArrival';
@@ -394,6 +395,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
     scrollY.current = event.nativeEvent.contentOffset.y;
   }, []);
   const { height: windowHeight } = useWindowDimensions();
+  const tabBarHeight = useTabBarHeight();
 
   // #2632: historien fra pressetribunen, når runden er ferdig og den finnes.
   const finishedGame = bundle?.game.status === 'finished';
@@ -444,12 +446,18 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   // Tavla flytter seg ikke, men en rad nederst må stå over stripa.
   const onRowOpened = useCallback(
     (rowBottom: number) => {
-      const stripTop = windowHeight - (STRIP_BOTTOM + insets.bottom) - reactionStripHeight;
+      const stripTop = reactionStripTop({
+        windowHeight,
+        tabBarHeight,
+        bottomInset: insets.bottom,
+        stripBottom: STRIP_BOTTOM,
+        stripHeight: reactionStripHeight,
+      });
       const y = revealScrollY({ rowBottom, stripTop, scrollY: scrollY.current });
       if (y === null) return;
       requestAnimationFrame(() => scrollRef.current?.scrollTo({ y, animated: !reduceMotion }));
     },
-    [insets.bottom, reactionStripHeight, reduceMotion, windowHeight],
+    [insets.bottom, reactionStripHeight, reduceMotion, tabBarHeight, windowHeight],
   );
   const reactionsValue = useMemo<ReactionsContextValue | null>(
     () => (reactionsOn ? { ...reactions, onRowOpened } : null),

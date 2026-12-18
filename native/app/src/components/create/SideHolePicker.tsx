@@ -10,7 +10,7 @@
 // søsken, VoiceOver holdes inne, og «tilbake» lukker.
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '../windowInsets';
 import {
   SIDE_HOLE_TEXT,
   sideHoleRowA11y,
@@ -83,7 +83,7 @@ export function SideHoleSheet({
   onClose: () => void;
 }) {
   const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   if (!slot) return null;
   const pick = (hole: number | null) => {
     onPick(hole);

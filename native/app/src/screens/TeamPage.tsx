@@ -33,6 +33,7 @@ import type {
 } from '../../../../lib/games/appRoundInviteView';
 import { nameInitials } from '../../../../lib/names/initials';
 import { useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { useWindowInsets } from '../components/windowInsets';
 import { Dock, DockButton, Lineup, LineupCell, TeamDisc, teamStyles } from '../components/signup/TeamParts';
 import {
   attachToTeam,
@@ -439,7 +440,8 @@ function MemberSheet({
   onStale: () => void;
 }) {
   const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  // #3101: arket står over hele vinduet, også når bunnmenyen står.
+  const insets = useWindowInsets();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TeamPageActionFailure | null>(null);
   const sending = useRef(false);

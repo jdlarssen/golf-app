@@ -1,7 +1,7 @@
 // #2754: hvem får reaksjoner, og hvor langt tavla må rulle for at raden skal stå
 // over stripa. Type A: rene regler uten nett.
 import type { GameMode } from '../../../../lib/scoring/modes/types';
-import { canReact, gameHasReactions, revealScrollY } from './reactions';
+import { canReact, gameHasReactions, reactionStripTop, revealScrollY } from './reactions';
 
 const game = (gameMode: GameMode, modeConfig: unknown = {}) => ({ gameMode, modeConfig }) as never;
 
@@ -70,5 +70,18 @@ describe('revealScrollY', () => {
 
   it('regner en rad som så vidt er dekket av lufta som dekket', () => {
     expect(revealScrollY({ rowBottom: 595, stripTop: 600, scrollY: 0 })).toBe(7);
+  });
+});
+
+describe('reactionStripTop', () => {
+  const strip = { windowHeight: 844, stripBottom: 12, stripHeight: 56 };
+
+  it('uten bunnmeny står stripa over systemlinja', () => {
+    expect(reactionStripTop({ ...strip, tabBarHeight: 0, bottomInset: 34 })).toBe(844 - 12 - 34 - 56);
+  });
+
+  // #3101: menyen tar systemlinja selv, og skjermen slutter over den.
+  it('med bunnmenyen står stripa over menyen', () => {
+    expect(reactionStripTop({ ...strip, tabBarHeight: 90, bottomInset: 0 })).toBe(844 - 90 - 12 - 56);
   });
 });

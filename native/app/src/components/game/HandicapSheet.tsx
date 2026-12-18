@@ -28,7 +28,7 @@ import {
   type GestureResponderEvent,
 } from 'react-native';
 import { Tap } from '../Tap';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '../windowInsets';
 import type { ProfileSaveResult } from '../../data/profile';
 import {
   describeHandicapSaveFailure,
@@ -73,7 +73,7 @@ export function HandicapSheet({
   onDismissed?: () => void;
 }) {
   const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const keyboardShown = useKeyboardShown();
   const online = useDeviceOnline();
   const min = rulerMin(stored);

@@ -38,7 +38,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '../windowInsets';
 import { nameInitials } from '../../../../../lib/names/initials';
 import { blockUser } from '../../data/blocks';
 import {
@@ -77,7 +77,7 @@ import {
   withAlpha,
 } from '../../theme';
 import { DesignSwitch, listSwitchOffColor } from '../DesignSwitch';
-import { useBottomInsetUnlessKeyboard } from '../KeyboardInset';
+import { useSheetBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { Tap } from '../Tap';
 import { BetaltHakeIcon, BlokkerIcon, ChevronIcon, RapportFlaggIcon } from '../icons/Icons';
 
@@ -128,8 +128,8 @@ export type ReportOrBlockSheetProps = {
 
 export function ReportOrBlockSheet({ start, blockerId, onClose }: ReportOrBlockSheetProps) {
   const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
-  const bottomInset = useBottomInsetUnlessKeyboard();
+  const insets = useWindowInsets();
+  const bottomInset = useSheetBottomInsetUnlessKeyboard();
   const { height: windowHeight } = useWindowDimensions();
 
   const [step, setStep] = useState<Step>(() => firstStep(start));

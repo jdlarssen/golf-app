@@ -14,7 +14,7 @@
 // VoiceOver. Lå knappene inni bakgrunnen, hørte en skjermleser bare «Lukk».
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '../windowInsets';
 import { MAX_STROKES } from '../../../../../lib/scorecard/strokeEntry';
 import { FONTS, fraunces, sheetGrabber, sheetScrim, useTheme } from '../../theme';
 import { HOLE_TEXT_CAP } from './holeTextCap';
@@ -42,7 +42,7 @@ export function SpecificValueSheet({
   const { colors, hole, scheme, ui } = useTheme();
   // #1954 D3: en Modal i bunnen går under navigasjonslinja med kant til kant.
   // Arkets luft står over linja, som WinnerSheet og RejectSheet.
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   if (!open) return null;
 
   const cell = [
