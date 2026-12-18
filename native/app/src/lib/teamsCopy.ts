@@ -11,7 +11,10 @@
 // App-egne er de to linjene i kategoriarket som nettet ikke har ennå: tallene for
 // teen («CR 70,1 · Slope 125») og banehandicapet. Begge er gått gjennom
 // humanizer-sjekken.
+import type { PickerSubtitle, StepFourInstruction } from '../../../../lib/wizard/pickerSubtitle';
+import type { StepFourMissing, StepFourMissingKey } from '../../../../lib/wizard/stepFourPlayers';
 import { formatNameList } from './display';
+import { lineupTranslator } from './formatPickCopy';
 import type { TeeGenderUi } from './wizardPayload';
 
 export const PLAYERS_TEXT = {
@@ -120,4 +123,100 @@ export const CATEGORY_TEXT = {
 /** Et handicap-tall med én desimal og komma, som nettets `formatNumber` på bokmål. */
 export function oneDecimalNb(value: number): string {
   return value.toFixed(1).replace('.', ',');
+}
+
+/** `wizard.stepSubText.step4*`: «Velg …»-linja per format (`stepFourInstruction`). */
+export function instructionText(instruction: StepFourInstruction): string {
+  switch (instruction.kind) {
+    case 'bestBall':
+      return 'Velg et partall spillere, så fordeler du lag og flights';
+    case 'singles':
+      return 'Velg 2 spillere og sett én på hver side';
+    case 'teamMatchplay':
+      return 'Velg 4 spillere og sett to på hver side';
+    case 'parStableford':
+      return 'Velg minst 2 spillere fordelt to og to på lag';
+    case 'teamSize':
+      return `Velg minst ${instruction.teamSize} spillere, så fordeler du lag`;
+    case 'patsome':
+      return 'Velg minst 4 spillere, fordelt to og to på lag';
+  }
+}
+
+/**
+ * Linja under «Hvem skal spille?» på velgeren (`wizard.step4.pickerSubtitle*`),
+ * «Best ball · 4 spillere, 2 lag à 2», som nettets `pickerSubText`. Hva linja sier,
+ * avgjør den delte `pickerSubtitle`; ordene for lag og spillere er
+ * `lineupTranslator` (`wizard.formatGrid.lineup`).
+ */
+export function pickerSubtitleText(format: string, sub: PickerSubtitle): string {
+  if (sub.kind === 'formatOnly') return format;
+  if (sub.kind === 'instruction') return `${format} · ${instructionText(sub.instruction)}`;
+  const players = lineupTranslator('players', { count: sub.players });
+  if (sub.kind === 'players') return `${format} · ${players}`;
+  const { lineup } = sub;
+  const lineupText =
+    lineup.kind === 'versus'
+      ? lineupTranslator('sides', { count: lineup.perSide })
+      : lineup.kind === 'teams'
+        ? lineupTranslator('teams', { teams: lineup.teams, size: lineup.size })
+        : lineup.kind === 'unevenTeams'
+          ? lineupTranslator('unevenTeams', {
+              full: lineup.full,
+              size: lineup.size,
+              short: lineup.short,
+              shortSize: lineup.size - 1,
+            })
+          : lineupTranslator('wolf', { opponents: lineup.opponents });
+  return `${format} · ${players}, ${lineupText}`;
+}
+
+const plural = (n: number, one: string, other: string) => (n === 1 ? one : other);
+
+/** `wizard.form.missing`: tingene steg 4 kan mangle, ordrett. */
+export const MISSING_TEXT: Record<StepFourMissingKey, (v: { count?: number; remaining?: number }) => string> = {
+  twoPlayers: () => '2 spillere',
+  oneMorePlayer: () => '1 spiller til',
+  tooManyMatchplay: () => 'for mange spillere — matchplay krever nøyaktig 2',
+  onePerSide: () => 'én spiller på hver side',
+  bestBallMin: () => 'minst 2 spillere (partall, fordelt 2 per lag)',
+  bestBallOdd: () => 'partall antall spillere (lag à 2)',
+  bestBallAssign: () => 'lagfordeling (2 per lag)',
+  flightAssign: () => 'flightfordeling',
+  min2players: () => 'minst 2 spillere',
+  evenCount: () => 'partall antall spillere',
+  parAssign: () => 'lagfordeling (par à 2)',
+  minCountPlayers: (v) => `minst ${v.count} spillere`,
+  teamOdd2: () => 'partall antall spillere (lag à 2)',
+  teamOdd3: () => 'antall spillere delelig på 3 (lag à 3)',
+  teamOdd4: () => 'antall spillere delelig på 4 (lag à 4)',
+  teamOdd3Short: () => 'antall spillere som kan deles i lag på 3 og 2 (lag à 3)',
+  teamOdd4Short: () => 'antall spillere som kan deles i lag på 4 og 3 (lag à 4)',
+  teamAssign2: () => 'lagfordeling (lag à 2)',
+  teamAssign3: () => 'lagfordeling (lag à 3)',
+  teamAssign4: () => 'lagfordeling (lag à 4)',
+  wolfUnderMin: (v) => `${v.remaining} ${plural(v.remaining!, 'spiller', 'spillere')} til (minst 3)`,
+  wolfTooMany: () => 'for mange spillere — Wolf tar 3 til 5',
+  nassauMin: (v) => plural(v.remaining!, 'minst 1 spiller til', 'minst 2 spillere'),
+  nassauTooMany: () => 'for mange spillere — Nassau tar maks 16',
+  skinsTooMany: () => 'for mange spillere — Skins tar maks 16',
+  bbbTooMany: () => 'for mange spillere — Bingo Bango Bongo tar maks 4',
+  ninesUnderMin: (v) => plural(v.remaining!, '1 spiller til', `${v.remaining} spillere til`),
+  ninesTooMany: () => 'for mange spillere — Nines krever nøyaktig 3',
+  rrUnderMin: (v) => `${v.remaining} ${plural(v.remaining!, 'spiller til', 'spillere til')}`,
+  rrTooMany: () => 'for mange spillere — Round Robin krever nøyaktig 4',
+  aceyTooMany: () => 'for mange spillere — Acey Deucey krever nøyaktig 4',
+  patsomeUnderMin: (v) => plural(v.remaining!, 'minst 1 spiller til', `minst ${v.remaining} spillere til`),
+  patsomeOdd: () => 'partall antall spillere (lag à 2)',
+  patsomeAssign: () => 'lagfordeling (lag à 2)',
+  teamMatchplayUnderMin: (v) => plural(v.remaining!, '1 spiller til', `${v.remaining} spillere til`),
+  teamMatchplayTooMany: () => 'for mange spillere (2 på hver side)',
+  teamMatchplayAssign: () => 'sidefordeling (2 på hver side)',
+  soloMin: () => 'minst én spiller',
+};
+
+/** Linja under en grå «Neste» på steg 4: `wizard.disabledHint.step4Prefix`. */
+export function missingLine(missing: StepFourMissing): string {
+  const values = 'values' in missing ? missing.values : {};
+  return `Mangler: ${MISSING_TEXT[missing.key](values)}`;
 }

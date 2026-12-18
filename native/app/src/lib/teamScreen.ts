@@ -85,9 +85,13 @@ export function teamsFormatFor(mode: AppGameMode, setup: ModeSetup | undefined):
  * de N beste, så et lag må ha minst N; ellers teller shamble 2.
  */
 export function allowedSizesFor(mode: AppGameMode, setup: ModeSetup | undefined, teamSize: number) {
+  return allowedTeamSizes(mode, teamSize, shambleCountFor(setup));
+}
+
+/** Champagnes «N beste», ellers 2, som nettets `effectiveShambleCount`. */
+export function shambleCountFor(setup: ModeSetup | undefined): number {
   const variant = setup?.shambleVariant ?? DEFAULT_SHAMBLE_SETUP.variant;
-  const shambleCount = variant === 'champagne' ? (setup?.shambleCount ?? DEFAULT_SHAMBLE_SETUP.count) : 2;
-  return allowedTeamSizes(mode, teamSize, shambleCount);
+  return variant === 'champagne' ? (setup?.shambleCount ?? DEFAULT_SHAMBLE_SETUP.count) : 2;
 }
 
 /** Lag-nummer → spillerne på laget, i rekkefølgen de ble valgt. */
