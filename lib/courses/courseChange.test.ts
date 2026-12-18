@@ -258,6 +258,17 @@ describe('a proposal from a stale form (#3104 tillegg 1)', () => {
     ).resolves.toEqual({ ok: true, mode: 'proposed', courseId: COURSE, proposalId: 'prop-4' });
   });
 
+  it('a direct save from a stale form is refused the same way, so the creator never removes a tee an admin added', async () => {
+    const m = buildSupabaseMock([
+      { data: courseRow({ updated_at: '2026-12-18T20:46:00Z' }), error: null },
+      { data: { is_admin: false }, error: null },
+    ]);
+    await expect(
+      changeCourse({ client: asClient(m), userId: KARI, courseId: COURSE, parsed: withRedTee, loadedAt: '2026-12-18T20:40:00Z' }),
+    ).resolves.toEqual({ ok: false, error: 'course_changed' });
+    expect(m.__rpcCalls).toEqual([]);
+  });
+
   it('changedSince: later is changed; same, missing or unreadable is not', () => {
     expect(changedSince('2026-12-18T20:46:00Z', '2026-12-18T20:40:00Z')).toBe(true);
     expect(changedSince('2026-12-18T20:40:00Z', '2026-12-18T20:40:00Z')).toBe(false);

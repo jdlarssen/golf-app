@@ -94,10 +94,11 @@ export async function changeCourse(opts: {
   parsed: ParsedCourseForm;
   /**
    * #3104 tillegg 1: the course's `updated_at` when the form was loaded. A
-   * proposal is the whole course as the form shows it, so one built on an older
-   * course would undo what changed since (a tee added by an admin would be
-   * removed on approval): it is refused as `course_changed`. Optional, so a
-   * caller without it (an older app) works as before.
+   * change is the whole course as the form shows it, so one built on an older
+   * course would undo what changed since (a tee an admin added would be removed,
+   * at once by a direct save, or on approval of a proposal): it is refused as
+   * `course_changed`. Optional, so a caller without it (an older app) works as
+   * before.
    */
   loadedAt?: string | null;
 }): Promise<CourseChangeResult> {
@@ -110,7 +111,7 @@ export async function changeCourse(opts: {
     return { ok: false, error: 'db_load' };
   }
   if (!loaded) return { ok: false, error: 'course_not_found' };
-  if (loaded.mode === 'propose' && changedSince(loaded.course.updatedAt, loadedAt)) {
+  if (changedSince(loaded.course.updatedAt, loadedAt)) {
     return { ok: false, error: 'course_changed' };
   }
   return loaded.mode === 'direct'
