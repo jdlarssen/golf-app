@@ -389,6 +389,62 @@ export type Database = {
           },
         ]
       }
+      course_change_proposals: {
+        Row: {
+          course_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          id: string
+          payload: NonNullable<Json>
+          proposed_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          course_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          payload: NonNullable<Json>
+          proposed_by?: string | null
+          status?: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          id?: string
+          payload?: NonNullable<Json>
+          proposed_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_change_proposals_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "course_change_proposals_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "course_change_proposals_proposed_by_fkey"
+            columns: ["proposed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       course_holes: {
         Row: {
           course_id: string
@@ -429,6 +485,8 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          fixed_at: string | null
+          fixed_by: string | null
           id: string
           name: string
           nine_holes: boolean
@@ -440,6 +498,8 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          fixed_at?: string | null
+          fixed_by?: string | null
           id?: string
           name: string
           nine_holes?: boolean
@@ -450,6 +510,8 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          fixed_at?: string | null
+          fixed_by?: string | null
           id?: string
           name?: string
           nine_holes?: boolean
@@ -461,6 +523,13 @@ export type Database = {
           {
             foreignKeyName: "courses_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "courses_fixed_by_fkey"
+            columns: ["fixed_by"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
@@ -2948,8 +3017,20 @@ export type Database = {
       }
       admin_key_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
       anonymize_user: { Args: { p_user_id: string }; Returns: undefined }
+      approve_course_proposal: {
+        Args: {
+          p_proposal_id: string
+          p_tee_archive: Json
+          p_tee_hard_delete: Json
+        }
+        Returns: string
+      }
       bbb_max_players: { Args: Record<PropertyKey, never>; Returns: number }
       befriend_inviter: { Args: { p_inviter: string }; Returns: string }
+      can_edit_course_directly: {
+        Args: { p_course_id: string }
+        Returns: boolean
+      }
       can_manage_tournament: {
         Args: { p_tournament_id: string }
         Returns: boolean
@@ -3031,6 +3112,7 @@ export type Database = {
       }
       email_is_invited: { Args: { check_email: string }; Returns: boolean }
       email_is_registered: { Args: { p_email: string }; Returns: boolean }
+      fix_course: { Args: { p_course_id: string }; Returns: string }
       foreign_guest_ids: {
         Args: { p_actor: string; p_ids: string[] }
         Returns: string[]
@@ -3174,6 +3256,10 @@ export type Database = {
           request_id: string
           user_id: string
         }[]
+      }
+      reject_course_proposal: {
+        Args: { p_proposal_id: string }
+        Returns: string
       }
       remove_friend: { Args: { p_other: string }; Returns: string }
       respond_friend_request: {
