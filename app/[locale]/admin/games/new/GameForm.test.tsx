@@ -2182,7 +2182,7 @@ describe('GameForm — one part of «Rediger spill» (#2322)', () => {
     expect(screen.getByTestId('course-search')).toBeVisible();
     expect(screen.getByTestId('tee-buttons')).toBeVisible();
     expect(container.querySelector('#name')).not.toBeVisible();
-    expect(screen.getByRole('radiogroup', { name: 'Dag', hidden: true })).not.toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: 'Dato', hidden: true })).not.toBeVisible();
     // The other panels are mounted but hidden, never Disclosures.
     expect(container.querySelector('details')).toBeNull();
 
@@ -2352,10 +2352,9 @@ describe('GameForm — «Bane» and «Navn og tid» keep what the game has (#244
     expect(pressed.map((b) => b.dataset.teeId)).toEqual(['tee-2b']);
   });
 
-  it('a tee-off outside the quick picks marks «Annen dag» and «Annen tid» with its values', () => {
+  it('a tee-off on another day marks «Annen dag», with the date and the time in the fields', () => {
     renderEdit('navn-og-tid', { course_id: 'course-2', tee_box_id: 'tee-2b', scheduled_tee_off_at: '2026-11-11T13:30' });
     expect(screen.getByRole('radio', { name: 'Annen dag' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Annen tid' })).toBeChecked();
     expect(screen.getByLabelText('Velg dag')).toHaveValue('2026-11-11');
     expect(screen.getByLabelText('Velg tid')).toHaveValue('13:30');
   });
