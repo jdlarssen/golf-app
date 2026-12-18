@@ -11,6 +11,15 @@ import type { GameMode } from '@/lib/scoring/modes/types';
 import { teamGridShape } from '@/lib/games/teamFormatLimits';
 import { wizardDraftFromState } from './wizardStatePersistence';
 
+// #3099: a new round's clock is the device's zone (`browserTimeZone`). The
+// cases below read their wall clocks as Oslo time, so the device is pinned to
+// Norway; otherwise a UTC CI host turns 09:00 into 09:00 UTC.
+const device = vi.hoisted(() => ({ zone: 'Europe/Oslo' }));
+vi.mock('@/lib/format/zoneTime', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/format/zoneTime')>()),
+  browserTimeZone: () => device.zone,
+}));
+
 const COURSES: CourseOption[] = [
   {
     id: 'course-a',
@@ -3269,5 +3278,33 @@ describe('useGameFormState — starttider per flight (#2451)', () => {
       TWELVE.forEach((p, i) => result.current.assignPlayerToSlot(Math.floor(i / 2) + 1, i % 2, p.id));
     });
     expect(result.current.startGroups.map((g) => g.players.length)).toEqual([4, 4, 4]);
+  });
+});
+
+describe('the tee-off clock\'s zone (#3099)', () => {
+  const PLAYERS: PlayerOption[] = [];
+
+  it('a new round takes the device\'s zone', () => {
+    device.zone = 'Asia/Dubai';
+    try {
+      const { result } = renderHook(() => useGameFormState({ players: PLAYERS, courses: COURSES }));
+      expect(result.current.teeOffZone).toBe('Asia/Dubai');
+      expect(result.current.teeOffZoneSource).toBe('device');
+    } finally {
+      device.zone = 'Europe/Oslo';
+    }
+  });
+
+  it('a stored round keeps its own zone, wherever the device is', () => {
+    device.zone = 'America/Los_Angeles';
+    try {
+      const { result } = renderHook(() =>
+        useGameFormState({ players: PLAYERS, courses: COURSES, initialValues: { timezone: 'Asia/Dubai' } }),
+      );
+      expect(result.current.teeOffZone).toBe('Asia/Dubai');
+      expect(result.current.teeOffZoneSource).toBe('round');
+    } finally {
+      device.zone = 'Europe/Oslo';
+    }
   });
 });
