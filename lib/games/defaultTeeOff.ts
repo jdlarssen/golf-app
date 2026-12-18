@@ -1,4 +1,5 @@
 import { osloParts } from '@/lib/format/teeOff';
+import { DEFAULT_TEE_OFF_HOUR, daysToDefaultTeeOff } from './defaultTeeOffDay';
 
 /**
  * Smart default for the "opprett spill"-wizard's tee-off field (#1171).
@@ -21,10 +22,8 @@ import { osloParts } from '@/lib/format/teeOff';
 export function defaultTeeOffAt(now: Date): string {
   const { year, month, day, weekday, hour } = osloParts(now);
 
-  // Saturday = weekday 6. Before 09:00 → today; otherwise jump a full week.
-  // Every other weekday: how many days until this week's Saturday
-  // (Sun 0 → 6, Mon 1 → 5, … Fri 5 → 1).
-  const daysToAdd = weekday === 6 ? (hour < 9 ? 0 : 7) : 6 - weekday;
+  // The rule's home is `daysToDefaultTeeOff`, which the app reads too.
+  const daysToAdd = daysToDefaultTeeOff(weekday, hour);
 
   // Pure calendar arithmetic via the UTC epoch: DST-immune because we never
   // build an Oslo instant at 09:00 — we only add days to the Oslo wall-clock
@@ -34,5 +33,5 @@ export function defaultTeeOffAt(now: Date): string {
   const mm = String(target.getUTCMonth() + 1).padStart(2, '0');
   const dd = String(target.getUTCDate()).padStart(2, '0');
 
-  return `${yyyy}-${mm}-${dd}T09:00`;
+  return `${yyyy}-${mm}-${dd}T${String(DEFAULT_TEE_OFF_HOUR).padStart(2, '0')}:00`;
 }
