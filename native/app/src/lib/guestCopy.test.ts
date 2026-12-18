@@ -1,0 +1,102 @@
+// native/app/src/lib/guestCopy.test.ts
+// #3097: paritets-porten mellom appens gjeste- og e-post-ord og nettets
+// `messages/no.json`. Kilden leses fra node-siden, og likheten kreves tegn for
+// tegn, som i `createGameCopy.test.ts`.
+import source from '../../../../messages/no.json';
+import type { AddGuestRowsFailure, CreateGuestFailure } from '../data/guests';
+import {
+  describeAddGuestRowsFailure,
+  describeCreateGuestFailure,
+  GUEST_FORM,
+  GUESTS_ONLY_NOTE,
+  INVITE_EMAIL,
+  PLAYER_GRID,
+} from './guestCopy';
+
+const players = source.game.players;
+const wizardPlayers = source.wizard.sections.players;
+
+describe('paritet med messages/no.json', () => {
+  it('skjemaet er game.players.guestForm, ordrett', () => {
+    expect(GUEST_FORM).toEqual(players.guestForm);
+  });
+
+  it('kortene og linja under er wizard.sections.players.grid', () => {
+    expect(PLAYER_GRID.guest).toBe(wizardPlayers.grid.guest);
+    expect(PLAYER_GRID.email).toBe(wizardPlayers.grid.email);
+    expect(PLAYER_GRID.hint).toBe(wizardPlayers.grid.hint);
+  });
+
+  it('e-postfeltet er wizard.sections.players.email', () => {
+    const email = wizardPlayers.email;
+    expect(INVITE_EMAIL.legend).toBe(email.legend);
+    expect(INVITE_EMAIL.label).toBe(email.label);
+    expect(INVITE_EMAIL.add).toBe(email.add);
+    expect(INVITE_EMAIL.listLegend).toBe(email.listLegend);
+    expect(INVITE_EMAIL.noRoom).toBe(email.noRoom);
+    expect(INVITE_EMAIL.noRoomDescription).toBe(email.noRoomDescription);
+    expect(INVITE_EMAIL.removeAria('ny@example.com')).toBe(email.removeAria.replace('{email}', 'ny@example.com'));
+    // App-eget: nettets første setning, uten setningen om utkast.
+    expect(email.hint.startsWith(INVITE_EMAIL.hint)).toBe(true);
+  });
+
+  it('sperren er wizard.ready.checklist.playersGuestsOnly', () => {
+    expect(GUESTS_ONLY_NOTE).toBe(source.wizard.ready.checklist.playersGuestsOnly);
+  });
+
+  it.each([
+    'guest_invalid_name',
+    'guest_invalid_hcp',
+    'guest_invalid_tee',
+    'guest_auth_create_failed',
+  ] as const)('%s er game.players.errorMessages, ordrett', (code) => {
+    expect(describeCreateGuestFailure(code)).toBe(players.errorMessages[code]);
+  });
+
+  it('en gjest som ikke kom inn i runden, er guest_roster_insert_failed', () => {
+    expect(describeAddGuestRowsFailure('db_players')).toBe(
+      players.errorMessages.guest_roster_insert_failed,
+    );
+    expect(describeAddGuestRowsFailure('game_locked')).toBe(players.errorMessages.game_locked);
+  });
+});
+
+describe('hver kode har en setning', () => {
+  const create: CreateGuestFailure[] = [
+    'offline',
+    'network',
+    'no-web-base-url',
+    'unauthorized',
+    'rate_limited',
+    'guest_invalid_name',
+    'guest_invalid_hcp',
+    'guest_invalid_tee',
+    'guest_auth_create_failed',
+  ];
+  const add: AddGuestRowsFailure[] = [
+    'offline',
+    'network',
+    'no-web-base-url',
+    'unauthorized',
+    'invalid_body',
+    'forbidden',
+    'not_guest',
+    'foreign_guest',
+    'not_found',
+    'game_locked',
+    'game_full',
+    'db_players',
+  ];
+
+  it.each(create)('createGuest: %s', (code) => {
+    const text = describeCreateGuestFailure(code);
+    expect(text.length).toBeGreaterThan(0);
+    expect(text).not.toContain(code);
+  });
+
+  it.each(add)('addGuestRows: %s', (code) => {
+    const text = describeAddGuestRowsFailure(code);
+    expect(text.length).toBeGreaterThan(0);
+    expect(text).not.toContain(code);
+  });
+});

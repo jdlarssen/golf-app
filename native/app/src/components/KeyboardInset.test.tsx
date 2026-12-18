@@ -176,6 +176,10 @@ const FIELD_COMPONENTS: Record<string, { host: string; scrollTestID: string } | 
   'components/create/FeeAndPrizes.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
   'components/create/SetupStep.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
   'components/create/PlayersStep.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
+  // #3097: «Legg til gjest» og «Inviter på e-post» på spillersteget. Gjesteskjemaet
+  // står også under «Styr spillere», i spill-hjems rullefelt.
+  'components/create/GuestForm.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
+  'components/create/InviteEmailFields.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
   // #2757: hullkortet og tee-tabellen på «Ny bane».
   'components/cup/GeneratePreview.tsx': { host: 'screens/CupGenerate.tsx', scrollTestID: 'cup-generate-screen' },
   'components/cup/lineup/LineupForms.tsx': { host: 'screens/CupLineup.tsx', scrollTestID: 'cup-lineup-screen' },

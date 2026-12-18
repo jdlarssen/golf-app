@@ -40,6 +40,9 @@
 // spilleren valgte i `coPlayerIds`. Serveren sjekker hver id mot ligaens
 // deltakerliste og avviser hele starten (`not_member`, `co_player_locked`), og
 // den som starter kommer fortsatt bare fra tokenet.
+// Samme unntak (#3097): gjesteradene (`data/guests.ts`) sender gjestenes id-er.
+// Serveren sjekker at hver er en gjest kalleren selv har laget eller brukt, og
+// avviser hele kallet ellers (`not_guest`, `foreign_guest`).
 //
 // Utfallene er TYPEDE koder, aldri bruker-tekst (samme linje som `startGame.ts`
 // og `rosterActions.ts`). HTTP-status oversettes én gang, i kaller-modulen, slik

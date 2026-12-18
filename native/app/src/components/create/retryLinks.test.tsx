@@ -54,6 +54,11 @@ const steps: [string, string, (onRetry: () => void) => ReactElement][] = [
         onTeam={jest.fn()}
         onTee={jest.fn()}
         onRetry={onRetry}
+        guests={[]}
+        inviteEmails={[]}
+        onAddGuest={jest.fn()}
+        onAddEmail={jest.fn()}
+        onRemoveEmail={jest.fn()}
       />
     ),
   ],

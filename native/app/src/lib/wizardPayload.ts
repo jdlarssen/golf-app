@@ -61,6 +61,11 @@ export interface DraftPlayer {
    * fra payloaden (se {@link orderedSlots}), akkurat som på web.
    */
   teamNumber: number | null;
+  /**
+   * #3097: en gjest laget med «+ Gjest». Raden skrives av ruta, ikke av
+   * innlegget under RLS (`publishGame`). Utelatt = en spiller med konto.
+   */
+  isGuest?: boolean;
 }
 
 /**
@@ -197,6 +202,12 @@ export interface GameDraft {
    * bare der `canRepeatWeekly` sier ja; den delte byggeren sjekker det igjen.
    */
   repeatWeekly?: boolean;
+  /**
+   * #3097: adressene fra «E-post» på spillersteget. Invitasjonen går ut når
+   * runden er publisert. Bare de formatet har plass til står her
+   * (`inviteEmailRoom`), som på nettet.
+   */
+  inviteEmails?: readonly string[];
 }
 
 /** Påmeldingen slik runden lagres. */

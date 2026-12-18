@@ -48,9 +48,8 @@ describe('veiviserens lenkeknapper (#1891)', () => {
   });
 
   it('gir en vei videre når det ikke finnes medspillere å velge', async () => {
-    // Invitasjon er Resend + rate-limit og dermed server-eid til #1919 lander.
-    // Veiviseren har ingen runde ennå, så knappen går til webbens veiviser —
-    // den nærmeste flaten som gater på «innlogget arrangør».
+    // #3097: veien videre er i appen nå. «+ Gjest» og «E-post» står under
+    // lista, og lenken til nettsidens veiviser er borte.
     await render(
       <PlayersStep
         candidates={[]}
@@ -65,11 +64,18 @@ describe('veiviserens lenkeknapper (#1891)', () => {
         onTeam={jest.fn()}
         onTee={jest.fn()}
         onRetry={jest.fn()}
+        guests={[]}
+        inviteEmails={[]}
+        onAddGuest={jest.fn()}
+        onAddEmail={jest.fn()}
+        onRemoveEmail={jest.fn()}
       />,
     );
 
     expect(screen.getByTestId('create-players-empty')).toBeTruthy();
-    expect(screen.getByTestId('create-players-empty-link')).toBeTruthy();
+    expect(screen.getByTestId('create-guest-card')).toBeTruthy();
+    expect(screen.getByTestId('create-email-card')).toBeTruthy();
+    expect(screen.queryByTestId('create-players-empty-link')).toBeNull();
   });
 
   it('gir en vei videre når banen mangler aktive teer — men bare til den som slipper inn', async () => {
