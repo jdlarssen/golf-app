@@ -4319,7 +4319,7 @@
       "directSubtitle": "You added {name}, so you can fix it yourself.",
       "proposeHeading": "Propose a change",
       "proposeSubtitle": "The course is fixed. An admin looks at the change before it applies.",
-      "proposeSubtitleNotYours": "Another player added this course, so an admin looks at the change before it applies.",
+      "proposeSubtitleNotYours": "Someone else added this course, so an admin looks at the change before it applies.",
       "pending": "You already sent a proposal on {date}. An admin has not looked at it yet. A new one replaces the old one.",
       "saveLabel": "Save",
       "sendLabel": "Send proposal",
