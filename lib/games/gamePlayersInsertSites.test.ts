@@ -76,6 +76,11 @@ const INSERT_SITES: Record<string, { count: number; reason: string }> = {
     reason:
       "the guest's M/D/J pick, clamped to the game's tee by addGuestToGame (#2437)",
   },
+  // #3097: the native app's guests, at publish and under «Legg til spiller».
+  'lib/games/addGuestRows.ts': {
+    count: 1,
+    reason: "the guest's M/D/J pick from the app, clamped to the game's tee (clampGenderToTee)",
+  },
   // #2460: «Gjenta hver uke».
   'lib/games/spawnWeeklyRepeat.ts': {
     count: 1,
