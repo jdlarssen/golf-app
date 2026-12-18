@@ -78,6 +78,9 @@ const FAILURE_MAP = {
   too_many_players_for_mode: 'too_many_players_for_mode',
   bad_flight: 'bad_flight',
   min_players_for_mode: 'min_players_for_mode',
+  // #3097: gjestesperren, ordrett fra webbens publisering.
+  only_guests: 'only_guests',
+  db_guests: null,
   not_authenticated: null,
   unsupported_mode: null,
   db_format: null,
@@ -103,7 +106,6 @@ const WEB_ONLY: Partial<Record<WizardErrorKey, string>> = {
   not_editable: 'redigerings-flyten på web; appen oppretter bare',
   cup_roster_locked: 'cup-låsen i redigerings-flyten på web (#2210); appen oppretter bare',
   unexpected: 'webbens fallback med rå kode for ukjente koder; appen har en setning per kode',
-  only_guests: 'gjestesperren (#2570) bor i webbens publiser-actions (CreateGameErrorCode), ikke i gamePayload.ts — appen bygger sin egen payload og går ikke via den sperren',
   registration_cap_below_held: '#2482: rediger-eneste (U12, `edit/actions.ts`); appen har ingen rediger-flyt og når aldri dette steget, og webbens tekst har et spillertall-plural appen ikke kan fylle ut',
 };
 

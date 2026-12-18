@@ -29,8 +29,12 @@ import type { WaitingRoomBlock } from '../lib/waitingRoom';
 import { supabase } from '../supabase';
 import type { BundleTeeRatings, GameBundle } from './gameBundle';
 
-/** Bundelens camelCase-rating til kjernens snake_case. Lengden er ikke med. */
-function toTeeBoxRatings(tee: BundleTeeRatings | null | undefined): TeeBoxRatings | null {
+/**
+ * Bundelens camelCase-rating til kjernens snake_case. Lengden er ikke med.
+ * Eksportert for «+ Gjest» under «Styr spillere» (#3097): skjemaet viser bare
+ * kategoriene teen rater (`teeAvailabilityOf`).
+ */
+export function toTeeBoxRatings(tee: BundleTeeRatings | null | undefined): TeeBoxRatings | null {
   if (!tee) return null;
   return {
     slope_mens: tee.slopeMens,

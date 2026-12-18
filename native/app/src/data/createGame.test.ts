@@ -509,6 +509,163 @@ describe('publishGame', () => {
     });
   });
 
+  // #3097: en gjesterad stoppes av 0115 for en innlogget klient, så den går til
+  // ruta etter innlegget. E-postene sendes etter gjestene, best-effort.
+  describe('gjester og e-post (#3097)', () => {
+    const GUEST = 'user-guest';
+    const GUEST_URL = `${BASE_URL}/api/games/${GAME_ID}/guest-players`;
+    const INVITE_URL = `${BASE_URL}/api/games/${GAME_ID}/invite`;
+    const ROSTER_URL = `${BASE_URL}/api/games/${GAME_ID}/invite-roster`;
+
+    const withGuest = (over: Partial<GameDraft> = {}): GameDraft =>
+      draft({
+        players: [
+          { userId: ME, teeGender: 'M', teamNumber: null },
+          { userId: GUEST, teeGender: 'D', teamNumber: null, isGuest: true },
+        ],
+        ...over,
+      });
+
+    /** Svar per rute: [status, kropp]. En rute som ikke står her, svarer 200 {}. */
+    function routes(answers: Record<string, [number, unknown] | 'network'>): void {
+      mockFetch.mockImplementation(async (url: string) => {
+        const answer = answers[url];
+        if (answer === 'network') throw new TypeError('Network request failed');
+        const [status, body] = answer ?? [200, {}];
+        return new Response(JSON.stringify(body), {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      });
+    }
+
+    const calledUrls = () => mockFetch.mock.calls.map((c) => c[0] as string);
+    const bodyFor = (url: string) =>
+      JSON.parse(String((mockFetch.mock.calls.find((c) => c[0] === url)![1] as RequestInit).body));
+
+    it('gjesten står ikke i innlegget, men går til ruta med lag, flight og tee', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const players = queryStub({ data: [{ user_id: ME }], error: null });
+      routeFrom({ formats: [queryStub(ACTIVE_FORMAT)], games: [queryStub(GAME_ROW)], game_players: [players] });
+      routes({ [GUEST_URL]: [200, { added: 1 }] });
+
+      expect(await publish(withGuest())).toEqual({ ok: true, gameId: GAME_ID });
+
+      const rows = stepArgs(players, 'insert')[0]![0] as { user_id: string }[];
+      expect(rows.map((r) => r.user_id)).toEqual([ME]);
+      expect(bodyFor(GUEST_URL)).toEqual({
+        players: [{ user_id: GUEST, team_number: null, flight_number: null, tee: 'D' }],
+      });
+      // Gjestene før varslene, så ruta ser hele lista.
+      expect(calledUrls().indexOf(GUEST_URL)).toBeLessThan(calledUrls().indexOf(ROSTER_URL));
+    });
+
+    it('bare gjester og ingen e-post: sperret med only_guests, og ingenting skrives', async () => {
+      const { routeFrom } = mocks();
+      routeFrom({});
+      const onlyGuests = draft({ players: [{ userId: GUEST, teeGender: 'M', teamNumber: null, isGuest: true }] });
+
+      expect(await publish(onlyGuests)).toEqual({ ok: false, error: 'only_guests' });
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('bare gjester, men en e-post invitert: publiseres', async () => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({ formats: [queryStub(ACTIVE_FORMAT)], games: [queryStub(GAME_ROW)] });
+      routes({ [GUEST_URL]: [200, { added: 1 }], [INVITE_URL]: [200, { status: 'sent' }] });
+      const onlyGuests = draft({
+        players: [{ userId: GUEST, teeGender: 'M', teamNumber: null, isGuest: true }],
+        inviteEmails: ['ny@example.com'],
+      });
+
+      expect(await publish(onlyGuests)).toEqual({ ok: true, gameId: GAME_ID });
+      expect(bodyFor(INVITE_URL)).toEqual({ email: 'ny@example.com' });
+    });
+
+    it('feiler gjesteradene, rulles runden tilbake og koden er db_guests', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const compensate = queryStub({ data: [{ id: GAME_ID }], error: null });
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [queryStub(GAME_ROW), compensate],
+        game_players: [queryStub({ data: [{ user_id: ME }], error: null })],
+      });
+      routes({ [GUEST_URL]: [409, { error: 'game_full' }] });
+
+      expect(await publish(withGuest())).toEqual({ ok: false, error: 'db_guests' });
+      expect(stepArgs(compensate, 'delete')).toHaveLength(1);
+      expect(stepArgs(compensate, 'eq')).toEqual([['id', GAME_ID]]);
+      expect(calledUrls()).not.toContain(ROSTER_URL);
+    });
+
+    it('når svaret fra gjesteruta aldri kom, rulles runden tilbake og nettet får skylda', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const compensate = queryStub({ data: [{ id: GAME_ID }], error: null });
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [queryStub(GAME_ROW), compensate],
+        game_players: [queryStub({ data: [{ user_id: ME }], error: null })],
+      });
+      routes({ [GUEST_URL]: 'network' });
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      expect(await publish(withGuest())).toEqual({ ok: false, error: 'offline' });
+      expect(stepArgs(compensate, 'delete')).toHaveLength(1);
+    });
+
+    it('feiler også tilbakerullingen, sies det: orphan_game', async () => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [queryStub(GAME_ROW), queryStub(ZERO_ROWS)],
+        game_players: [queryStub({ data: [{ user_id: ME }], error: null })],
+      });
+      routes({ [GUEST_URL]: [500, { error: 'db_players' }] });
+
+      expect(await publish(withGuest())).toEqual({ ok: false, error: 'orphan_game' });
+    });
+
+    it('et nytt forsøk sletter ikke gjesten et tidligere forsøk lagret, og upserter bare kontoene', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const removed = queryStub({ data: [], error: null });
+      const upsert = queryStub({ data: [{ user_id: ME }], error: null });
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [
+          queryStub({ data: null, error: { message: 'duplicate key value violates unique constraint "games_pkey"', code: '23505' } }),
+          queryStub(GAME_ROW),
+        ],
+        game_players: [removed, upsert],
+      });
+      routes({ [GUEST_URL]: [200, { added: 1 }] });
+
+      expect(await publish(withGuest())).toEqual({ ok: true, gameId: GAME_ID });
+      expect(stepArgs(removed, 'not')).toEqual([['user_id', 'in', `(${ME},${GUEST})`]]);
+      const rows = stepArgs(upsert, 'upsert')[0]![0] as { user_id: string }[];
+      expect(rows.map((r) => r.user_id)).toEqual([ME]);
+      expect(calledUrls()).toContain(GUEST_URL);
+    });
+
+    it('en e-post som feiler, stopper aldri publiseringen', async () => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({ formats: [queryStub(ACTIVE_FORMAT)], games: [queryStub(GAME_ROW)], game_players: [queryStub(PLAYER_ROWS)] });
+      routes({ [INVITE_URL]: [500, { error: 'invite_failed' }] });
+      const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      expect(await publish(draft({ inviteEmails: ['a@example.com', 'B@Example.com '] }))).toEqual({
+        ok: true,
+        gameId: GAME_ID,
+      });
+      // Én per adresse, normalisert som nettets liste.
+      const sent = mockFetch.mock.calls
+        .filter((c) => c[0] === INVITE_URL)
+        .map((c) => JSON.parse(String((c[1] as RequestInit).body)).email);
+      expect(sent).toEqual(['a@example.com', 'b@example.com']);
+      expect(logged).toHaveBeenCalled();
+      expect(calledUrls()).toContain(ROSTER_URL);
+    });
+  });
+
   describe('portene foran skrivingen', () => {
     it('nekter uten sesjon, uten å røre databasen', async () => {
       const { routeFrom } = mocks();

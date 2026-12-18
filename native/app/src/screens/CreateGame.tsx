@@ -11,7 +11,8 @@
 // `publishGame`, som kjører den delte `buildGameInsertPayload`. Alt som kan
 // avvise en runde — spillerantall, lagbalanse, `mode_config`, tee-off i
 // fortiden — bor der. Det eneste denne fila håndhever selv er spillertaket
-// (så ingen blir stille droppet, se `rosterLimits.ts`) og at man er på nett.
+// (så ingen blir stille droppet, se `rosterLimits.ts`), at man er på nett, og
+// at lista ikke bare har gjester (#3097, `guestOnlyRoster`, som på nettet).
 //
 // **Opprettelsen går aldri i sync-køen.** Den er ikke idempotent: et
 // dobbelttrykk eller en kø-retry ville laget to runder. Offline svarer vi
@@ -45,6 +46,7 @@ import {
   type RosterCandidate,
 } from '../data/createGame';
 import { fetchClubOptions } from '../data/clubOptions';
+import type { CreatedGuest } from '../data/guests';
 import { fetchFormatCatalog, type FormatIntent } from '../data/formatCatalog';
 import { fetchOwnProfile } from '../data/profile';
 import { isDeviceOnline } from '../data/syncTriggers';
@@ -64,6 +66,9 @@ import {
   type AppRegistrationType,
 } from '../lib/registrationCopy';
 import { averagePctToSumPct } from '../../../../lib/games/teamHandicapUnit';
+import { guestOnlyRoster } from '../../../../lib/games/guestOnlyRoster';
+import { inviteEmailRoom } from '../../../../lib/wizard/playerTarget';
+import { GUESTS_ONLY_NOTE } from '../lib/guestCopy';
 import { canRepeatWeekly } from '../../../../lib/games/weeklyRepeatRule';
 import { repeatWeeklyNextText } from '../lib/repeatWeeklyCopy';
 import { openOrReturn } from '../lib/backTo';
@@ -240,6 +245,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // #2460: «Gjenta hver uke» på «Klar?», arrangørens valg. Om runden kan
   // gjentas i det hele tatt, avgjør `repeatWeeklyAllowed` under.
   const [repeatWeeklyChoice, setRepeatWeekly] = useState(false);
+  // #3097: gjestene laget med «+ Gjest» i denne veiviseren, og adressene fra
+  // «E-post». Gjestene står i lista til veiviseren lukkes, valgt eller ikke.
+  const [guests, setGuests] = useState<RosterCandidate[]>([]);
+  const [inviteEmails, setInviteEmails] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   // #1954 D2: runde-id-en lages én gang per veiviser. Når publiseringen når
   // tidstaket etter at serveren lagret, treffer neste trykk den samme raden i
@@ -303,6 +312,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     () => (intent === 'klubb' ? (clubOptions.data?.membersByClub[clubId] ?? []) : candidates.data),
     [candidates.data, clubId, clubOptions.data, intent],
   );
+  // Alle veiviseren kjenner navn og profil for: lista, pluss gjestene (#3097).
+  const knownPlayers = useMemo<RosterCandidate[]>(
+    () => [...(rosterSource ?? []), ...guests],
+    [guests, rosterSource],
+  );
+  const guestIds = useMemo(() => new Set(guests.map((g) => g.id)), [guests]);
   // Egen rad, kun for å vite om tee-knappen har en mottaker (#1934).
   // `useCallback` er PÅKREVD her: effekten i `useRemote` har `fetcher` i
   // dep-lista, så en fersk pilfunksjon per render ville hentet i det uendelige.
@@ -377,11 +392,13 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           p.teeGender,
           p.userId === userId
             ? profile.data
-            : (rosterSource?.find((c) => c.id === p.userId) ?? null),
+            : (knownPlayers.find((c) => c.id === p.userId) ?? null),
           teeAvail,
         ),
+        // #3097: raden skrives av ruta, ikke av innlegget (`publishGame`).
+        ...(guestIds.has(p.userId) ? { isGuest: true } : {}),
       })),
-    [registration, rosterSource, picked, profile.data, teeAvail, userId],
+    [registration, knownPlayers, guestIds, picked, profile.data, teeAvail, userId],
   );
 
   // #2753: typebytte nullstiller formatet, klubben og spillerlista. Formatene,
@@ -444,6 +461,41 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     },
     [gameMode, registration, setup],
   );
+
+  // #3097: en ny gjest står valgt i lista med kategorien fra skjemaet, som
+  // nettets `addGuestPlayer`. Taket gjelder som for de andre (`togglePlayer`).
+  const addGuest = useCallback(
+    (guest: CreatedGuest) => {
+      setGuests((prev) => [
+        ...prev,
+        {
+          id: guest.id,
+          name: guest.name,
+          nickname: null,
+          hcpIndex: guest.hcpIndex,
+          gender: guest.gender,
+          level: guest.level,
+          pending: false,
+          isGuest: true,
+        },
+      ]);
+      setPicked((prev) => {
+        const onRoster = rosterForRegistration(prev, registration).length;
+        if (gameMode && onRoster >= maxPlayersForMode(gameMode, effectiveTeamSize(gameMode, setup))) {
+          return prev;
+        }
+        return [...prev, { userId: guest.id, teamNumber: null, teeGender: guest.tee }];
+      });
+    },
+    [gameMode, registration, setup],
+  );
+
+  const addInviteEmail = useCallback((email: string) => {
+    setInviteEmails((prev) => (prev.includes(email) ? prev : [...prev, email]));
+  }, []);
+  const removeInviteEmail = useCallback((email: string) => {
+    setInviteEmails((prev) => prev.filter((e) => e !== email));
+  }, []);
 
   // A new team size makes the chosen teams wrong (a pair is not a four-ball),
   // so the team choices are cleared, as a new format clears them. The players
@@ -518,6 +570,28 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     });
   const repeatWeekly = repeatWeeklyAllowed && repeatWeeklyChoice;
 
+  const teamLayout = gameMode
+    ? teamLayoutFor(
+        gameMode,
+        isParStableford(gameMode, resolvedSetup),
+        effectiveTeamSize(gameMode, resolvedSetup),
+      )
+    : null;
+  // #3097: adressene som sendes. De formatet ikke har plass til, sendes ikke
+  // (`inviteEmailRoom`, samme tak som `PlayersStep` viser), og uten liste på
+  // skjermen (lagpåmelding via lenken) sendes ingen.
+  const teamSize = teamLayout?.size;
+  const sentInviteEmails = useMemo(
+    () =>
+      gameMode && organiserOnRoster
+        ? inviteEmails.slice(
+            0,
+            inviteEmailRoom({ cap: maxPlayersForMode(gameMode, teamSize), selected: players.length }),
+          )
+        : [],
+    [gameMode, inviteEmails, organiserOnRoster, players.length, teamSize],
+  );
+
   const draft = useMemo<GameDraft | null>(() => {
     if (!gameMode) return null;
     return {
@@ -549,16 +623,19 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       registrationType: registration.type,
       letFriendsSkipGate: registration.letFriendsSkipGate,
       repeatWeekly,
+      inviteEmails: sentInviteEmails,
     };
-  }, [allowancePct, clubId, common, courseId, fee, gameMode, intent, players, registration, repeatWeekly, resolvedSetup, teeBoxId, teeOff]);
+  }, [allowancePct, clubId, common, courseId, fee, gameMode, intent, players, registration, repeatWeekly, resolvedSetup, sentInviteEmails, teeBoxId, teeOff]);
 
-  const teamLayout = gameMode
-    ? teamLayoutFor(
-        gameMode,
-        isParStableford(gameMode, resolvedSetup),
-        effectiveTeamSize(gameMode, resolvedSetup),
-      )
-    : null;
+  // #2570, #3097: bare gjester og ingen e-post betyr at ingen kan føre slag.
+  // Samme regel som nettets «Klar?» og publisering (`guestOnlyRoster`).
+  const guestsOnly =
+    draft !== null &&
+    guestOnlyRoster({
+      playerIds: draft.players.map((p) => p.userId),
+      guestIds,
+      inviteEmailCount: draft.inviteEmails?.length ?? 0,
+    }) === 'block';
 
   // Settes rett før `replace` til spillet, så sperra under slipper den gjennom.
   const leavingRef = useRef(false);
@@ -748,6 +825,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           onTeam={assignTeam}
           onTee={assignTee}
           onRetry={candidates.reload}
+          guests={guests}
+          inviteEmails={inviteEmails}
+          onAddGuest={addGuest}
+          onAddEmail={addInviteEmail}
+          onRemoveEmail={removeInviteEmail}
           club={intent === 'klubb'}
           // #2840 del 4: påmeldingsvalget for en kompisrunde. Klubbturneringen har det
           // ikke: den er låst til «Jeg velger dem nå» og Individuelt (#643).
@@ -775,7 +857,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
 
       {step === 'summary' && draft && gameMode ? (
         <SummaryStep
-          lines={summaryLines(draft, gameMode, courses.data, rosterSource, teeOff)}
+          lines={summaryLines(draft, gameMode, courses.data, knownPlayers, teeOff)}
           repeatWeekly={
             repeatWeeklyAllowed
               ? {
@@ -791,6 +873,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             selfPending: selfPending && draft.players.some((p) => p.userId === userId),
             othersPending: othersPendingCount(draft, rosterSource, userId),
             rosterOptional,
+            guestsOnly,
           })}
           error={failure?.text ?? null}
           errorAction={failure?.action ?? null}
@@ -801,7 +884,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           // der når du er tilbake, og fokus-lytteren henter profilen på nytt.
           onEditProfile={() => navigation.navigate('EditProfile', { returnTo: 'CreateGame' })}
           busy={busy}
-          canPublish={courseId !== null && teeBoxId !== null && everyoneOnRatedTee}
+          canPublish={courseId !== null && teeBoxId !== null && everyoneOnRatedTee && !guestsOnly}
           onPublish={() => void publish()}
         />
       ) : null}
@@ -1043,9 +1126,15 @@ function othersPendingCount(
 function summaryWarnings(
   draft: GameDraft,
   mode: AppGameMode,
-  profiles: { selfPending: boolean; othersPending: number; rosterOptional: boolean },
+  profiles: { selfPending: boolean; othersPending: number; rosterOptional: boolean; guestsOnly: boolean },
 ): SummaryWarning[] {
   const warnings: SummaryWarning[] = [];
+
+  // #3097: sperren, med nettets tekst. Den eneste merknaden som stopper
+  // publiseringen (`canPublish`), så den står først.
+  if (profiles.guestsOnly) {
+    warnings.push({ key: 'guests-only', text: GUESTS_ONLY_NOTE });
+  }
 
   // #2753, #2840: når spillerne kan melde seg på selv (en klubbturnering, eller en
   // kompisrunde med påmelding), sjekkes antallet formatet krever ved start, som på

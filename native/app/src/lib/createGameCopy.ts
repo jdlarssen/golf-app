@@ -99,6 +99,9 @@ export function describeCreateGameFailure(error: CreateGameFailure): string {
       return 'Alle spillerne må ha en flight før du publiserer.';
     case 'min_players_for_mode':
       return 'Formatet trenger flere spillere. Legg til noen før du publiserer.';
+    // #3097: gjestesperren (#2570), som nettets publisering.
+    case 'only_guests':
+      return 'Runden har bare gjester, og de kan ikke logge inn. Legg til deg selv eller en spiller med konto før du publiserer.';
 
     // ── App-egne koder ────────────────────────────────────────────────────
     case 'not_authenticated':
@@ -121,6 +124,10 @@ export function describeCreateGameFailure(error: CreateGameFailure): string {
     // Den ene meldingen som ikke bare sier «prøv igjen»: games-raden kan stå
     // igjen i databasen. Et nytt forsøk fra samme veiviser lager ikke en runde
     // til (samme runde-id, #1954 D2), men arrangøren skal vite at den finnes.
+    // #3097: gjesteradene ble ikke skrevet. Runden er rullet tilbake, så et nytt
+    // trykk lager ikke en runde til.
+    case 'db_guests':
+      return 'Klarte ikke å lagre gjestene. Prøv igjen om litt.';
     case 'orphan_game':
       return 'Spillerne ble ikke lagret, og vi fikk ikke ryddet bort spillet. Se om det ligger under «Mine spill» — da kan du slette det og prøve på nytt.';
   }
