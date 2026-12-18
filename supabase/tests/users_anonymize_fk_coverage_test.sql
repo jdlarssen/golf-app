@@ -129,6 +129,12 @@ insert into fk_coverage (tbl, col, handling) values
   ('contact_messages',           'handled_by',                          'kept_no_pii'),
   ('courses',                    'created_by',                          'kept_no_pii'),
   ('courses',                    'updated_by',                          'kept_no_pii'),
+  -- 0265 (#3104): who took the course in, and who proposed or decided a
+  -- change. The proposal holds the course, not the person; the proposer's
+  -- name in the admins' varsel is `requester_name`, scrubbed by 0253.
+  ('courses',                    'fixed_by',                            'kept_no_pii'),
+  ('course_change_proposals',    'decided_by',                          'kept_no_pii'),
+  ('course_change_proposals',    'proposed_by',                         'kept_no_pii'),
   ('cup_lineup_sessions',        'created_by',                          'kept_no_pii'),
   ('cup_lineup_sessions',        'team_1_submitted_by',                 'kept_no_pii'),
   ('cup_lineup_sessions',        'team_2_submitted_by',                 'kept_no_pii'),

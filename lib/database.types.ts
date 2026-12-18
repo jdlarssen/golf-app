@@ -396,7 +396,7 @@ export type Database = {
           decided_at: string | null
           decided_by: string | null
           id: string
-          payload: Json
+          payload: NonNullable<Json>
           proposed_by: string | null
           status: string
         }
@@ -407,7 +407,7 @@ export type Database = {
           decided_at?: string | null
           decided_by?: string | null
           id?: string
-          payload: Json
+          payload: NonNullable<Json>
           proposed_by?: string | null
           status?: string
         }
@@ -417,7 +417,7 @@ export type Database = {
           decided_at?: string | null
           decided_by?: string | null
           id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           proposed_by?: string | null
           status?: string
         }
