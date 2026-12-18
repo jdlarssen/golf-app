@@ -406,6 +406,7 @@ export function PlayersStep({
       {openForm === 'guest' ? (
         <GuestForm
           testID="create-guest-form"
+          kicker
           teeAvailability={teeAvailability}
           disabled={atCap}
           onAdded={(guest) => {
