@@ -98,13 +98,17 @@ function ChangeCourse({
     setAttempt((n) => n + 1);
   };
 
+  // «Bane» til vi vet måten, så toppen aldri sier «Ny bane» om en bane som finnes.
   const mode = typeof loaded === 'object' && loaded !== null ? loaded.mode : null;
   useEffect(() => {
-    if (mode) {
-      navigation.setOptions({
-        title: mode === 'direct' ? COURSE_CHANGE_TEXT.directHeading : COURSE_CHANGE_TEXT.proposeHeading,
-      });
-    }
+    navigation.setOptions({
+      title:
+        mode === 'direct'
+          ? COURSE_CHANGE_TEXT.directHeading
+          : mode === 'propose'
+            ? COURSE_CHANGE_TEXT.proposeHeading
+            : COURSE_CHANGE_TEXT.kicker,
+    });
   }, [mode, navigation]);
 
   if (loaded === 'loading') {

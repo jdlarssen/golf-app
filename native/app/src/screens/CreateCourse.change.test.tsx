@@ -169,3 +169,38 @@ it('feiler lesingen, står feilen med «Prøv igjen»; en slettet bane sier det'
   expect(screen.queryByTestId('course-change-retry')).toBeNull();
   logged.mockRestore();
 });
+
+it('en lagret tee tatt av og på igjen kommer tilbake med id-en og tallene (som på nettet)', async () => {
+  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'direct', pendingSince: null });
+  saveMock.mockResolvedValueOnce({ ok: true, mode: 'saved' });
+  const { view } = renderChange();
+  await view;
+  await screen.findByTestId('course-change-subtitle-direct');
+
+  await fireEvent.press(screen.getByTestId('tee-chip-yellow'));
+  expect(screen.queryByTestId('tee-0-slope-mens')).toBeNull();
+  await fireEvent.press(screen.getByTestId('tee-chip-yellow'));
+  expect(screen.getByTestId('tee-0-slope-mens').props.value).toBe('125');
+
+  await fireEvent.changeText(screen.getByTestId('course-name'), 'Losby Golfklubb');
+  await fireEvent.press(screen.getByTestId('course-save'));
+  const [, parsed] = saveMock.mock.calls[0]!;
+  expect(parsed.teeBoxes).toEqual([expect.objectContaining({ id: 't-gul', slope_mens: 125, course_rating_mens: 70.5 })]);
+});
+
+it('en bane med juniortall åpner med juniorkolonnen, så tallene synes', async () => {
+  const junior = { ...GUL, slope_juniors: 120, course_rating_juniors: 68.2, par_total_juniors: 72 };
+  loadMock.mockResolvedValueOnce({ layout: { ...LAYOUT, teeBoxes: [junior] }, mode: 'direct', pendingSince: null });
+  const { view } = renderChange();
+  await view;
+  await screen.findByTestId('course-change-subtitle-direct');
+  expect(screen.getByTestId('tee-0-slope-juniors').props.value).toBe('120');
+});
+
+it('toppen sier «Bane» mens banen lastes, ikke «Ny bane»', async () => {
+  loadMock.mockReturnValueOnce(new Promise(() => undefined));
+  const { navigation, view } = renderChange();
+  await view;
+  expect(screen.getByTestId('course-change-loading')).toBeTruthy();
+  expect(navigation.setOptions).toHaveBeenCalledWith({ title: 'Bane' });
+});
