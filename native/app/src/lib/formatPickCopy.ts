@@ -64,6 +64,8 @@ export const FORMAT_GRID_TEXT = {
   noStakesFormat: (count: number) =>
     `Ingen av spillene med litt på spill går opp med ${players(count)}.`,
   notWithCount: (name: string, count: number) => `${name} går ikke opp med ${players(count)}.`,
+  /** `wizard.formatGrid.lineup.versus`: ordet mellom sidene i prikkfiguren. */
+  versus: 'mot',
 } as const;
 
 /**

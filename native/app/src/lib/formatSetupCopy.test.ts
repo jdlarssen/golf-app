@@ -9,6 +9,7 @@ import {
   TEAM_SIZE_TEXT,
   WOLF_SETUP_TEXT,
   sumEquivalentText,
+  teamSizeReason,
 } from './formatSetupCopy';
 
 const patsome = source.wizard.sections.patsome;
@@ -67,6 +68,22 @@ describe('scramble-familien og shamble er nettets (D3b)', () => {
       3: wizard.teamSize.tremannslag.hint,
       4: wizard.teamSize.firemann.hint,
     });
+    // #3097: grunnene på de grå kortene, med tallet fylt inn.
+    expect(TEAM_SIZE_TEXT.needs(6)).toBe(wizard.teamSize.needs.replace('{count}', '6'));
+    expect(TEAM_SIZE_TEXT.notWith(10)).toBe(wizard.teamSize.notWith.replace('{count}', '10'));
+  });
+
+  // #3097: nettets `useTeamSizeReason`, med den delte `teamSizeFit`.
+  it('grunnen på et grått kort for lagstørrelsen', () => {
+    // Texas à 4 trenger sju (4 og 3); med fire går bare par opp.
+    expect(teamSizeReason('texas_scramble', 4, 4, false)).toBe('trenger 7');
+    expect(teamSizeReason('texas_scramble', 2, 4, false)).toBeNull();
+    // Det valgte kortet er aldri grått, og uten antall kan alle velges.
+    expect(teamSizeReason('texas_scramble', 4, 4, true)).toBeNull();
+    expect(teamSizeReason('texas_scramble', 4, null, false)).toBeNull();
+    // 4BBB med én spiller trenger to; med tre går det ikke opp.
+    expect(teamSizeReason('stableford', 2, 1, false)).toBe('trenger 2');
+    expect(teamSizeReason('stableford', 2, 3, false)).toBe('går ikke opp med 3');
   });
 
   it.each([

@@ -185,6 +185,12 @@ export interface ChoiceCardOption<T extends string | number> {
   title: string;
   hint?: string;
   testID: string;
+  /**
+   * #3097: kortet kan ikke velges, og dette er grunnen («trenger 6»). Den står
+   * i stedet for `hint`, og kortet er stiplet og dempet, som nettets
+   * `unavailable` (#2453).
+   */
+  reason?: string | null;
 }
 
 /**
@@ -248,20 +254,25 @@ export function ChoiceCards<T extends string | number>({
     >
       {options.map((option) => {
         const active = option.value === value;
+        const unavailable = option.reason != null;
         return (
           <View key={option.testID} style={{ width: `${100 / columns}%`, paddingHorizontal: gap / 2 }}>
             <Tap
               testID={option.testID}
               accessibilityRole="button"
-              accessibilityState={{ selected: active }}
+              accessibilityState={{ selected: active, disabled: unavailable }}
+              accessibilityHint={option.reason ?? undefined}
+              disabled={unavailable}
               onPress={() => onChange(option.value)}
               style={[
                 styles.card,
                 { minHeight, paddingHorizontal: paddingX, alignItems: centered ? 'center' : 'flex-start' },
                 stretch && styles.cardStretch,
-                active
-                  ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderWidth: 2 }
-                  : { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
+                unavailable
+                  ? { backgroundColor: 'transparent', borderColor: colors.border, borderWidth: 1, borderStyle: 'dashed' }
+                  : active
+                    ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderWidth: 2 }
+                    : { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
               ]}
             >
               {/* Én linje: et ord som «Tremannslag» skal aldri deles. iOS tegner
@@ -271,13 +282,20 @@ export function ChoiceCards<T extends string | number>({
                 numberOfLines={wrapTitle ? undefined : 1}
                 adjustsFontSizeToFit={!wrapTitle}
                 minimumFontScale={wrapTitle ? undefined : 0.85}
-                style={[fraunces(600, titleSize), { color: colors.text }]}
+                style={[
+                  // Nettet: 14 i stedet for 15 på et grått kort i tre-i-bredden.
+                  fraunces(600, unavailable && titleSize === 15 ? 14 : titleSize),
+                  { color: unavailable ? colors.muted : colors.text },
+                ]}
               >
                 {option.title}
               </Text>
-              {option.hint ? (
-                <Text style={[styles.cardHint, { color: colors.muted }, centered && styles.centeredText]}>
-                  {option.hint}
+              {option.reason ?? option.hint ? (
+                <Text
+                  testID={unavailable ? `${option.testID}-reason` : undefined}
+                  style={[styles.cardHint, { color: colors.muted }, centered && styles.centeredText]}
+                >
+                  {option.reason ?? option.hint}
                 </Text>
               ) : null}
             </Tap>

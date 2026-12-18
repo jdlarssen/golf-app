@@ -56,6 +56,7 @@ import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
 import { linkTarget } from './primitives';
+import { LineupFigure } from './LineupFigure';
 import { Kicker } from './ReadyParts';
 import { SettingsSheet } from './SettingsSheet';
 
@@ -182,7 +183,8 @@ export function FormatStep({
 
   const recommendedCard = (entry: FormatCatalogEntry, count: number) => {
     const active = entry.slug === selected;
-    const lineup = formatLineupText(lineupTranslator, formatLineup(entry.slug, count));
+    const shape = formatLineup(entry.slug, count);
+    const lineup = formatLineupText(lineupTranslator, shape);
     let note: string | null = null;
     if (shown?.isFallback) {
       note = goal === 'team' ? FORMAT_GRID_TEXT.noTeamFormat(count) : FORMAT_GRID_TEXT.noStakesFormat(count);
@@ -197,13 +199,17 @@ export function FormatStep({
         testID="create-format-recommended"
         style={[styles.bigCard, { backgroundColor: colors.surface, borderColor: colors.primary }]}
       >
-        <View>
-          <Text style={[styles.bigName, { color: colors.text }]} accessibilityLiveRegion="polite">
-            {entry.label}
-          </Text>
-          <Text style={[styles.meta, { color: colors.muted }]} testID="create-format-recommended-meta">
-            {metaLineText(formatPlayStyle(entry.slug), lineup)}
-          </Text>
+        {/* Navnet og linja til venstre, prikkfiguren til høyre (nettets kort). */}
+        <View style={styles.bigHead}>
+          <View style={styles.grow}>
+            <Text style={[styles.bigName, { color: colors.text }]} accessibilityLiveRegion="polite">
+              {entry.label}
+            </Text>
+            <Text style={[styles.meta, { color: colors.muted }]} testID="create-format-recommended-meta">
+              {metaLineText(formatPlayStyle(entry.slug), lineup)}
+            </Text>
+          </View>
+          <LineupFigure lineup={shape} />
         </View>
         {note ? (
           <Text style={[styles.meta, { color: colors.muted }]} testID="create-format-recommended-note">
@@ -557,6 +563,7 @@ const styles = StyleSheet.create({
   roundGlyph: { ...interLine(20, 22), fontFamily: FONTS.sans },
   // Det store kortet: 2 pt ramme, 18 i hjørnene, 16 inni og 12 mellom.
   bigCard: { marginHorizontal: -BLEED, borderWidth: 2, borderRadius: 18, padding: 16, gap: 12 },
+  bigHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   bigName: { ...fraunces(600, 26, 32, { multiline: true }) },
   meta: { ...interLine(13, 17, { multiline: true }), fontFamily: FONTS.sans, marginTop: 2 },
   pitch: { ...interLine(15, 21.75, { multiline: true }), fontFamily: FONTS.sans },

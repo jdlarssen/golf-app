@@ -100,6 +100,7 @@ describe('paritet med messages/no.json', () => {
     expect(FORMAT_GRID_TEXT.chosen).toBe(grid.chosen);
     expect(FORMAT_GRID_TEXT.change).toBe(grid.change);
     expect(FORMAT_GRID_TEXT.questionsKicker).toBe(grid.questions.kicker);
+    expect(FORMAT_GRID_TEXT.versus).toBe(grid.lineup.versus);
     expect(FORMAT_GRID_TEXT.rulesAriaLabel('Wolf')).toBe(icu(grid.rulesAriaLabel, { name: 'Wolf' }));
     expect(FORMAT_GRID_TEXT.changeAriaLabel('Wolf')).toBe(icu(grid.changeAriaLabel, { name: 'Wolf' }));
     expect(FORMAT_GRID_TEXT.seeAll(12)).toBe(icu(grid.seeAll, { count: 12 }));

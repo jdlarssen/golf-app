@@ -38,6 +38,7 @@ import {
   TEAM_SIZE_TEXT,
   WOLF_SETUP_TEXT,
   sumEquivalentText,
+  teamSizeReason,
 } from '../../lib/formatSetupCopy';
 import {
   defaultHcpAllowancePct,
@@ -164,7 +165,13 @@ export function SetupStep({
   fee,
   onFee,
   sections = ['format'],
+  playerCount = null,
 }: {
+  /**
+   * #3097: kompis-antallet fra steg 2. Satt → lagstørrelsene som ikke går opp,
+   * står grå med grunnen («trenger 6»), som nettets `TeamSizeSelector`.
+   */
+  playerCount?: number | null;
   /** Delene som vises. Utelatt = formatets oppsett, som steget viser det. */
   sections?: readonly SetupSection[];
   mode: AppGameMode;
@@ -210,6 +217,7 @@ export function SetupStep({
     </Text>
   );
   const stablefordFamily = isStablefordFamily(mode);
+  const pairReason = teamSizeReason(mode, 2, playerCount, (setup.stablefordTeamSize ?? 1) === 2);
   const scoringSetup = mode === 'wolf' ? WOLF_SETUP_TEXT : mode === 'skins' ? SKINS_SETUP_TEXT : null;
   // Om formatet spiller om penger, og i hvilken enhet, er den delte regelen
   // resultattavla også leser (#2221): skins sier «per skin», ikke «per poeng».
@@ -256,9 +264,15 @@ export function SetupStep({
             onChange={(stablefordTeamSize) => onSetup({ stablefordTeamSize })}
             options={[
               { value: 1 as const, label: 'Alene', testID: 'create-team-size-1' },
-              { value: 2 as const, label: 'Par', testID: 'create-team-size-2' },
+              { value: 2 as const, label: 'Par', testID: 'create-team-size-2', disabled: pairReason !== null },
             ]}
           />
+          {/* Solo går alltid opp; par kan være grått med nettets grunn. */}
+          {pairReason ? (
+            <Text style={ui.muted} testID="create-team-size-2-reason">
+              {`Par: ${pairReason}`}
+            </Text>
+          ) : null}
         </Field>
       ) : null}
 
@@ -342,6 +356,7 @@ export function SetupStep({
                 title: TEAM_SIZE_TEXT.sizes[n],
                 hint: TEAM_SIZE_TEXT.hints[n],
                 testID: `create-team-size-${n}`,
+                reason: teamSizeReason(mode, n, playerCount, n === teamSize),
               }))}
             />
           </Field>
@@ -446,6 +461,7 @@ export function SetupStep({
                 title: SHAMBLE_TEXT.teamSize[n],
                 hint: SHAMBLE_TEXT.teamSizeDesc[n],
                 testID: `create-shamble-size-${n}`,
+                reason: teamSizeReason(mode, n, playerCount, n === teamSize),
               }))}
             />
             <Text style={[styles.cardLabel, { color: colors.text }]}>{SHAMBLE_TEXT.variantLabel}</Text>
