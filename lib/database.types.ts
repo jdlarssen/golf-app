@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
@@ -1229,8 +1229,9 @@ export type Database = {
           tournament_id: string | null
           tournament_match_label: string | null
           waitlist_enabled: boolean
+          tee_off_local: string | null
         }
-        ComputedFields: never
+        ComputedFields: "tee_off_local"
         Insert: {
           auto_start_blocked_notified_at?: string | null
           ceremony_step?: number | null
@@ -3366,7 +3367,12 @@ export type Database = {
         Returns: number
       }
       tee_off_local: {
-        Args: { g: Database["public"]["Tables"]["games"]["Row"] }
+        Args: {
+          g: Omit<
+            Database["public"]["Tables"]["games"]["Row"],
+            Database["public"]["Tables"]["games"]["ComputedFields"]
+          >
+        }
         Returns: string
       }
       transfer_team_captaincy: {
