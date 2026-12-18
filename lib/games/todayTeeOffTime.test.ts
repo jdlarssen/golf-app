@@ -22,6 +22,13 @@ describe('todayTeeOffMinutes', () => {
     expect(todayTeeOffMinutes(hm(9, 0), hm(23, 44))).toBe(hm(23, 45));
   });
 
+  // Whole minutes in, but the past check counts seconds: a time exactly at the
+  // grace edge (13:55 at 14:00, really 14:00:xx) has passed, so it moves.
+  it('a time exactly at the grace edge moves, since the seconds put it past', () => {
+    expect(todayTeeOffMinutes(hm(13, 55), hm(14, 0))).toBe(hm(14, 15));
+    expect(todayTeeOffMinutes(hm(13, 56), hm(14, 0))).toBe(hm(13, 56));
+  });
+
   it('the grace is the past-tee-off grace', () => {
     expect(TEE_OFF_PAST_GRACE_MS).toBe(5 * 60 * 1000);
   });
