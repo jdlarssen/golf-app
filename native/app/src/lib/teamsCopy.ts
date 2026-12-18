@@ -117,7 +117,7 @@ export const CATEGORY_TEXT = {
   rating: (courseRating: number, slope: number) =>
     `CR ${courseRating.toFixed(1).replace('.', ',')} · Slope ${slope}`,
   // App-egen: hva banehandicapet blir fra den kategorien.
-  courseHandicap: (value: number) => `Banehandicap blir ${value}`,
+  courseHandicap: (value: number) => `Banehandicap blir ${value < 0 ? `+${-value}` : value}`,
 } as const;
 
 /** Et handicap-tall med én desimal og komma, som nettets `formatNumber` på bokmål. */
