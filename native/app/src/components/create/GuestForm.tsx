@@ -10,6 +10,11 @@
 //
 // Tee-kategorien klemmes ved lesing, som på nettet (#2437): skjemaet viser og
 // sender en kategori teen rater, også når teen bare har dame- eller juniorsett.
+//
+// Målene er tegningens (`Nyttspill-4-tee-gjest`): kortet 16 i hjørnene og 14
+// inni, feltene 50 høye, en valgt kategori fylt med skoggrønt, og knappen en
+// 48 pt pille med ramme. Overskriften over kortet står i setningsstil, ikke
+// versaler (DESIGN.md, eierens valg 31.10).
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { clampGenderToTee } from '../../../../../lib/games/clampGenderToTee';
@@ -17,9 +22,8 @@ import type { GuestTee } from '../../../../../lib/games/guestProfile';
 import { createGuest, type CreatedGuest } from '../../data/guests';
 import { describeCreateGuestFailure, GUEST_FORM } from '../../lib/guestCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
-import { useTheme } from '../../theme';
+import { FONTS, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
-import { Chips, Field } from './primitives';
 
 const TEE_LABELS: Record<GuestTee, string> = {
   M: GUEST_FORM.teeMens,
@@ -31,8 +35,11 @@ export function GuestForm({
   teeAvailability,
   disabled = false,
   onAdded,
+  kicker = false,
   testID = 'guest-form',
 }: {
+  /** «Legg til gjest» over kortet, der ingen knapp alt sier det (spillersteget). */
+  kicker?: boolean;
   teeAvailability: TeeGenderAvailability;
   /** Lista er full: knappen står grå. */
   disabled?: boolean;
@@ -77,77 +84,124 @@ export function GuestForm({
     }
   }
 
+  const inputStyle = [
+    styles.input,
+    { borderColor: colors.fieldBorder, backgroundColor: colors.surface, color: colors.text },
+  ];
+
   return (
-    <View testID={testID} style={[ui.card, styles.card]}>
-      <Text style={ui.muted}>{GUEST_FORM.hint}</Text>
-      <Field label={GUEST_FORM.nameLabel}>
-        <TextInput
-          testID={`${testID}-name`}
-          style={ui.input}
-          value={name}
-          onChangeText={setName}
-          placeholder={GUEST_FORM.namePlaceholder}
-          placeholderTextColor={colors.muted}
-          autoCapitalize="words"
-          autoCorrect={false}
-          editable={!blocked}
-          maxLength={80}
-        />
-      </Field>
-      <Field label={GUEST_FORM.hcpLabel}>
-        <TextInput
-          testID={`${testID}-hcp`}
-          style={ui.input}
-          value={hcp}
-          onChangeText={setHcp}
-          placeholder={GUEST_FORM.hcpPlaceholder}
-          placeholderTextColor={colors.muted}
-          // «+» for plusshandicap: tallfeltet på iPhone har ikke pluss.
-          keyboardType="numbers-and-punctuation"
-          autoCorrect={false}
-          editable={!blocked}
-        />
-      </Field>
-      <Field label={GUEST_FORM.teeLabel}>
-        <Chips
-          testID={`${testID}-tee`}
-          value={teeShown}
-          onChange={setTee}
-          options={(['M', 'D', 'J'] as const).map((g) => ({
-            value: g,
-            label: TEE_LABELS[g],
-            testID: `${testID}-tee-${g}`,
-            disabled: blocked || !teeAvailability[g],
-          }))}
-        />
-      </Field>
-      {error ? (
-        <Text style={ui.error} testID={`${testID}-error`} accessibilityRole="alert">
-          {error}
-        </Text>
+    <View testID={testID}>
+      {kicker ? (
+        <Text style={[styles.kicker, { color: colors.muted }]}>{GUEST_FORM.sectionHeading}</Text>
       ) : null}
-      <Tap
-        testID={`${testID}-submit`}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !canAdd }}
-        disabled={!canAdd}
-        onPress={() => void add()}
-        style={[ui.buttonSecondary, styles.submit, !canAdd && styles.dimmed]}
-      >
-        <View style={styles.submitInner}>
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Text style={[styles.hint, { color: colors.muted }]}>{GUEST_FORM.hint}</Text>
+        <View style={styles.field}>
+          <Text style={[styles.label, { color: colors.text }]}>{GUEST_FORM.nameLabel}</Text>
+          <TextInput
+            testID={`${testID}-name`}
+            style={inputStyle}
+            value={name}
+            onChangeText={setName}
+            placeholder={GUEST_FORM.namePlaceholder}
+            placeholderTextColor={colors.muted}
+            autoCapitalize="words"
+            autoCorrect={false}
+            editable={!blocked}
+            maxLength={80}
+          />
+        </View>
+        <View style={styles.field}>
+          <Text style={[styles.label, { color: colors.text }]}>{GUEST_FORM.hcpLabel}</Text>
+          <TextInput
+            testID={`${testID}-hcp`}
+            style={inputStyle}
+            value={hcp}
+            onChangeText={setHcp}
+            placeholder={GUEST_FORM.hcpPlaceholder}
+            placeholderTextColor={colors.muted}
+            // «+» for plusshandicap: tallfeltet på iPhone har ikke pluss.
+            keyboardType="numbers-and-punctuation"
+            autoCorrect={false}
+            editable={!blocked}
+          />
+        </View>
+        <Text style={[styles.teeLabel, { color: colors.text }]}>{GUEST_FORM.teeLabel}</Text>
+        <View style={styles.pills} accessibilityRole="radiogroup">
+          {(['M', 'D', 'J'] as const).map((g) => {
+            const on = teeShown === g;
+            const off = blocked || !teeAvailability[g];
+            return (
+              <Tap
+                key={g}
+                testID={`${testID}-tee-${g}`}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on, disabled: off }}
+                disabled={off}
+                onPress={() => setTee(g)}
+                style={[
+                  styles.pill,
+                  on
+                    ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                    : { backgroundColor: colors.surface, borderColor: colors.border },
+                  off && !on && styles.dimmed,
+                ]}
+              >
+                <Text style={[styles.pillText, { color: on ? colors.onPrimary : colors.text }]}>
+                  {TEE_LABELS[g]}
+                </Text>
+              </Tap>
+            );
+          })}
+        </View>
+        {error ? (
+          <Text style={ui.error} testID={`${testID}-error`} accessibilityRole="alert">
+            {error}
+          </Text>
+        ) : null}
+        <Tap
+          testID={`${testID}-submit`}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canAdd }}
+          disabled={!canAdd}
+          onPress={() => void add()}
+          style={[
+            styles.submit,
+            { borderColor: colors.primary, backgroundColor: colors.surface },
+            !canAdd && styles.dimmed,
+          ]}
+        >
           {busy ? <ActivityIndicator color={colors.primary} /> : null}
-          <Text style={ui.buttonSecondaryText}>
+          <Text style={[styles.submitText, { color: colors.primary }]}>
             {busy ? GUEST_FORM.submitPending : GUEST_FORM.submitButton}
           </Text>
-        </View>
-      </Tap>
+        </Tap>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: 12 },
-  submit: { marginTop: 12 },
-  submitInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Tegningens kicker: 18 over, 8 under, 12 pt halvfet i dempet farge.
+  kicker: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold, marginTop: 18, marginBottom: 8, paddingHorizontal: 4 },
+  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 12, marginTop: 12 },
+  hint: { ...interLine(13, 19), fontFamily: FONTS.sans },
+  field: { gap: 6 },
+  label: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
+  input: { height: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 16, fontFamily: FONTS.sans },
+  teeLabel: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pill: { height: 44, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pillText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  submit: {
+    height: 48,
+    borderRadius: 999,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  submitText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
   dimmed: { opacity: 0.5 },
 });
