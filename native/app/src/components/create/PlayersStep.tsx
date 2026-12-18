@@ -1,50 +1,40 @@
 // native/app/src/components/create/PlayersStep.tsx
-// Native N6a (#1854, #2753): steg 5 — hvem spiller, og på hvilket lag.
+// Native N6a (#1854, #2753), #3097 PR 5: steg 4 — «Hvem skal spille?».
 //
-// **Du står alltid øverst og kan ikke tas bort.** Arrangøren er med i sin egen
-// runde; en avhukbar rad ville bare vært en felle.
+// **Tegnet som nettets velger** (`PlayerPickerGrid`, artboardet `Spillere-forslag`;
+// `Nyttspill-4-spillere` er eldre enn velgeren, og nettet vinner der de er ulike):
+// søket, spillerne som kort i fire kolonner (tre under 360 pt), de stiplede
+// kortene «+ Gjest» og «E-post», og linja under. Brettet nederst med «3 av 4 ·
+// én til» og knappen videre er `PlayerTray`, som veiviseren legger under
+// rullefeltet. Lag og sider fordeles på en egen skjerm (`TeamsStep`).
 //
-// **Unntaket er en klubbturnering (#2753).** Der er lista klubbens medlemmer,
-// du med, og ingen er valgt fra start: arrangøren legges ikke inn av seg selv,
-// og lista kan stå tom fordi medlemmene melder seg på selv (nettets regel,
-// `rosterOptionalAtPublish`). Antallet formatet krever sjekkes ved start.
+// **Rekkefølgen er nettets** (`orderPickerPlayers`): du først, så de du spilte
+// med sist, så resten etter navn, og de uten navn sist. «Sist spilt» leses fra
+// vennelista (`fetchFriends`); feiler den, står de etter navn.
 //
-// **Påmeldingsvalget for en kompisrunde (#2840 del 4)** står over lista
-// (`RegistrationChoice`), og med påmelding kan lista stå tom (`rosterOptionalAtPublish`).
-// Med lagpåmelding via lenken (`organiserStartsOnRoster` er usann) er det ingen liste:
-// lagene melder seg på selv, og du melder på laget ditt fra runden etter publisering.
+// **Du står alltid først og kan ikke tas bort.** Arrangøren er med i sin egen
+// runde, og kortet ditt er valgt for godt. Unntaket er en klubbturnering (#2753):
+// der er lista klubbens medlemmer, du med, og ingen er valgt fra start.
 //
-// **Lista er vennene og medspillerne** (`roster_candidates`, #1919 del B).
+// **Påmeldingsvalget for en kompisrunde (#2840 del 4)** står over kortene
+// (`RegistrationChoice`). Med lagpåmelding via lenken (`organiserStartsOnRoster`
+// er usann) er det ingen liste: lagene melder seg på selv.
 //
-// **«+ Gjest» og «E-post» (#3097)** står som stiplede kort etter spillerne, der
-// nettets `PlayerPickerGrid` har dem, og aldri når lista er skjult. «+ Gjest»
-// åpner `GuestForm`, som lager gjesten; gjesten står så i lista med «Gjest»-
-// merke, valgt, og kan få tee og lag som de andre. Raden i runden skrives ved
-// publisering (`publishGame`). «E-post» samler adresser som inviteres når
-// runden er publisert. Ett skjema er åpent om gangen, og begge kortene er grå
-// når lista er full.
+// **Et trykk velger, et nytt tar bort.** Kortet blir stående. Mens søket har
+// tekst, står bare kortene som passer. Over 16 kort folder resten seg bak «Vis
+// alle N», men en valgt spiller og en gjest står alltid.
 //
-// **Taket sperrer, formatet gjør det ikke.** Er rosteret over `maxPlayersForMode`,
-// låses de uvalgte radene — ellers ville en niende spiller blitt stille
-// droppet av payload-byggeren. Passer ikke ANTALLET formatet (wolf med to),
-// står det bare en rolig linje: å låse noe der ville hindret arrangøren i å
-// bygge rosteret ferdig.
+// **Taket sperrer, formatet gjør det ikke.** Ved taket (`maxPlayersForMode`) er de
+// uvalgte kortene grå, ellers ville en spiller blitt stille droppet. Passer ikke
+// antallet formatet, står en rolig linje.
 //
-// **Lagknappene vokser med rosteret** (#2148). Taket er 20 par, men en rad med
-// tjue knapper under hver spiller er støy når fire er valgt. Antallet følger
-// derfor `teamGridSize` fra `teamFormatLimits`, samme regel som lag-rutenettet
-// på nettsiden, og et lag som alt har spillere vises alltid. Et fullt lag er
-// grått for de andre, men ikke for de to som står i det.
-//
-// **Tee-settet velges her, ikke i profilen** (#1859, web-paritet). Raden står
-// under hver valgt spiller og kommer FØR lag-chipsene: hvem → hvilken tee →
-// hvilket lag. Settet fryser banehandicapet ved start, så et sett teen ikke
-// rater er ikke et valg — de chipsene står grå. Rater teen bare ett sett,
-// finnes det ikke noe valg å ta, og raden byttes ut med én rolig linje.
+// **Tee per spiller** (#2437, tillegg 3) står her for formatene uten lagskjerm:
+// én rad per valgt spiller med kategoritegnet (`TeeCategorySign`). Rater teen
+// bare ett sett, er det ikke noe å velge, og én linje står i stedet.
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import { Tap } from '../Tap';
-import { KonvoluttIcon } from '../icons/Icons';
+import { HakeIcon, KonvoluttIcon } from '../icons/Icons';
 import type { RosterCandidate } from '../../data/createGame';
 import type { CreatedGuest } from '../../data/guests';
 import { APP_MODE_LABELS, type AppGameMode } from '../../lib/appFormats';
@@ -55,99 +45,78 @@ import {
   rosterFitsMode,
   type TeamLayout,
 } from '../../lib/rosterLimits';
-import { teamGridSize } from '../../../../../lib/games/teamFormatLimits';
+import type { TeeBoxRatings } from '../../../../../lib/games/teeRating';
 import { inviteEmailRoom } from '../../../../../lib/wizard/playerTarget';
+import { orderPickerPlayers } from '../../../../../lib/wizard/pickerOrder';
+import { firstName } from '../../../../../lib/firstName';
+import { nameInitials } from '../../../../../lib/names/initials';
 import { CLUB_TEXT } from '../../lib/arrangementCopy';
 import { GUEST_BADGE, PLAYER_GRID } from '../../lib/guestCopy';
 import { formatHcpNb } from '../../lib/profileCopy';
+import { PLAYERS_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import type { DraftPlayer, TeeGenderUi } from '../../lib/wizardPayload';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { GuestForm } from './GuestForm';
 import { InviteEmailForm, InviteEmailList } from './InviteEmailFields';
-import { Chips, Field, linkTarget, MiniChip, Note, SelectRow, type ChipOption } from './primitives';
+import { linkTarget, MiniChip, Note } from './primitives';
+import { TeeCategorySign } from './TeeCategorySign';
 
-/** Tee- og lagvalget står 8 pt under spillerraden, ikke klistret til den (#2716). */
-const CHIP_ROW = { marginTop: 8 } as const;
-
-function teamOptions(layout: TeamLayout, userId: string, players: DraftPlayer[]) {
-  const noun = layout.noun === 'lag' ? 'Lag' : 'Side';
-  if (layout.noun === 'side') {
-    return Array.from({ length: layout.slots }, (_, i) => ({
-      value: i + 1,
-      label: `${noun} ${i + 1}`,
-      testID: `create-team-${userId}-${i + 1}`,
-    }));
-  }
-
-  const membersByTeam = new Map<number, string[]>();
-  for (const p of players) {
-    if (p.teamNumber === null) continue;
-    membersByTeam.set(p.teamNumber, [...(membersByTeam.get(p.teamNumber) ?? []), p.userId]);
-  }
-  const highestTeam = Math.max(0, ...membersByTeam.keys());
-  const count = Math.min(
-    layout.slots,
-    Math.max(teamGridSize(players.length, layout.size), highestTeam),
-  );
-
-  return Array.from({ length: count }, (_, i) => {
-    const team = i + 1;
-    const members = membersByTeam.get(team) ?? [];
-    return {
-      value: team,
-      label: `${noun} ${team}`,
-      testID: `create-team-${userId}-${team}`,
-      disabled: members.length >= layout.size && !members.includes(userId),
-    };
-  });
-}
+/** Flere kort enn dette folder seg bak «Vis alle N» (nettets `PICKER_COLLAPSED_CARDS`). */
+export const PICKER_COLLAPSED_CARDS = 16;
+const GAP = 8;
 
 const TEE_GENDERS = ['M', 'D', 'J'] as const;
-
-/** Chip-etikett. Samme ordforråd som `describeTee` i `CourseStep`. */
-const TEE_LABELS: Record<TeeGenderUi, string> = {
-  M: 'Herre',
-  D: 'Dame',
-  J: 'Junior',
-};
-
-function teeOptions(
-  userId: string,
-  avail: TeeGenderAvailability,
-): ChipOption<TeeGenderUi>[] {
-  return TEE_GENDERS.map((g) => ({
-    value: g,
-    label: TEE_LABELS[g],
-    testID: `create-tee-gender-${userId}-${g}`,
-    disabled: !avail[g],
-  }));
-}
+const TEE_WORD: Record<TeeGenderUi, string> = { M: 'herre', D: 'dame', J: 'junior' };
 
 /**
- * Linja som står i stedet for chipsene når det ikke er noe å velge mellom.
- * `null` betyr «vis chipsene».
+ * Linja som står i stedet for kategoritegnene når det ikke er noe å velge mellom.
+ * `null` betyr «vis tegnene».
  */
-function teeChoiceNote(avail: TeeGenderAvailability): string | null {
+export function teeChoiceNote(avail: TeeGenderAvailability): string | null {
   const rated = TEE_GENDERS.filter((g) => avail[g]);
   if (rated.length > 1) return null;
   if (rated.length === 0) {
     return 'Teen mangler rating. Gå tilbake og velg en annen for å komme videre.';
   }
-  return `Teen har bare ${TEE_LABELS[rated[0]!].toLowerCase()}-sett, så alle spiller derfra.`;
+  return `Teen har bare ${TEE_WORD[rated[0]!]}-sett, så alle spiller derfra.`;
+}
+
+/** Et kort i velgeren: en spiller, eller deg selv. */
+interface CardPerson {
+  id: string;
+  name: string | null;
+  nickname: string | null;
+  hcpIndex: number | null;
+  pending: boolean;
+  isGuest: boolean;
+}
+
+function toCard(c: RosterCandidate): CardPerson {
+  return {
+    id: c.id,
+    name: c.name || null,
+    nickname: c.nickname,
+    hcpIndex: c.hcpIndex,
+    pending: c.pending,
+    isGuest: c.isGuest === true,
+  };
 }
 
 export function PlayersStep({
   candidates,
   failed,
   meId,
+  self,
   selfPending,
   mode,
   players,
   teamLayout,
   teeAvailability,
+  teeRatings = null,
+  teePerPlayer,
+  lastPlayed,
   onToggle,
-  onTeam,
   onTee,
   onRetry,
   guests,
@@ -174,29 +143,33 @@ export function PlayersStep({
   failed: boolean;
   meId: string;
   /**
-   * Din egen profil mangler navn eller handicap. Leses fra din egen profil:
-   * `roster_candidates` gir aldri kalleren tilbake, så kandidatlista vet det
-   * ikke.
+   * Ditt eget kort: navnet og indeksen fra profilen din. `roster_candidates` gir
+   * aldri kalleren tilbake, så kandidatlista vet det ikke.
    */
+  self: { name: string | null; nickname: string | null; hcpIndex: number | null } | null;
+  /** Din egen profil mangler navn eller handicap. */
   selfPending: boolean;
   mode: AppGameMode;
   players: DraftPlayer[];
   teamLayout: TeamLayout | null;
   /** Hvilke tee-sett den valgte teen rater. Alle tre når ingen tee er valgt. */
   teeAvailability: TeeGenderAvailability;
+  /** Teens tall per kategori, til kategoriarket. */
+  teeRatings?: TeeBoxRatings | null;
+  /** «Tee per spiller» står her (formatet har ingen lagskjerm). */
+  teePerPlayer: boolean;
+  /** Id → sist dere spilte sammen (ISO), til nettets rekkefølge. */
+  lastPlayed: ReadonlyMap<string, string | null>;
   onToggle: (candidate: RosterCandidate) => void;
-  onTeam: (userId: string, teamNumber: number) => void;
   onTee: (userId: string, teeGender: TeeGenderUi) => void;
   onRetry: () => void;
-  /** Klubbturnering: medlemmene, du med, og ingen fast rad for deg (#2753). */
+  /** Klubbturnering: medlemmene, du med, og ingen fast plass for deg (#2753). */
   club?: boolean;
-  /**
-   * #2840 del 4: påmeldingsvalget for en kompisrunde. Står i stedet for tittelen
-   * «Hvem spiller?», og lista får `listHeading` over seg.
-   */
+  /** #2840 del 4: påmeldingsvalget for en kompisrunde, over kortene. */
   registration?: ReactNode;
+  /** Linja under påmeldingsvalget («Hvem spiller?» eller «Lista kan stå tom»). */
   listHeading?: string | null;
-  /** Usann med lagpåmelding via lenken: da står ikke raden din (`organiserStartsOnRoster`). */
+  /** Usann med lagpåmelding via lenken: da står ingen liste (`organiserStartsOnRoster`). */
   organiserOnRoster?: boolean;
   /** Lista kan stå tom ved publisering (`rosterOptionalAtPublish`): ingen merknad om antallet. */
   rosterOptional?: boolean;
@@ -204,6 +177,8 @@ export function PlayersStep({
   const { colors, ui } = useTheme();
   const [search, setSearch] = useState('');
   const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [gridWidth, setGridWidth] = useState(0);
 
   const chosen = new Map(players.map((p) => [p.userId, p]));
   const teeNote = teeChoiceNote(teeAvailability);
@@ -211,37 +186,49 @@ export function PlayersStep({
   const cap = maxPlayersForMode(mode, teamLayout?.size);
   const atCap = players.length >= cap;
   const fits = rosterFitsMode(mode, players.length);
-
-  const needle = search.trim().toLowerCase();
-  const matches = (c: RosterCandidate) =>
-    needle === '' || displayName(c).toLowerCase().includes(needle);
-  const others = (candidates ?? []).filter((c) => club || c.id !== meId).filter(matches);
-  const shownGuests = guests.filter(matches);
   // Nettets regel: en valgt spiller går alltid foran en adresse.
   const emailRoom = inviteEmailRoom({ cap, selected: players.length });
 
-  const searchInput = (
-    <TextInput
-      testID="create-player-search"
-      style={ui.input}
-      value={search}
-      onChangeText={setSearch}
-      placeholder="Søk etter navn"
-      placeholderTextColor={colors.muted}
-      autoCapitalize="none"
-      autoCorrect={false}
-    />
-  );
-
-  // #2840: med lagpåmelding via lenken er det ingen liste (tegningen). Lagene melder seg
-  // på selv, og payloaden sender ingen spillere (`rosterForRegistration`).
+  // #2840: med lagpåmelding via lenken er det ingen liste (tegningen).
   if (registration && !organiserOnRoster) {
     return <View testID="create-step-players">{registration}</View>;
   }
 
+  const byId = new Map<string, RosterCandidate>();
+  for (const c of [...(candidates ?? []), ...guests]) byId.set(c.id, c);
+  const lastPlayedStats = new Map(
+    [...lastPlayed].map(([id, lastPlayedAt]) => [id, { lastPlayedAt }] as const),
+  );
+  const listed = (candidates ?? []).filter((c) => club || c.id !== meId).map(toCard);
+  const selfCard: CardPerson[] =
+    club || self === null
+      ? []
+      : [{ id: meId, name: self.name, nickname: self.nickname, hcpIndex: self.hcpIndex, pending: selfPending, isGuest: false }];
+  const ordered = [
+    ...orderPickerPlayers([...selfCard, ...listed], lastPlayedStats, meId),
+    ...guests.filter((g) => !listed.some((c) => c.id === g.id)).map(toCard),
+  ];
+
+  const needle = search.trim().toLowerCase();
+  const searching = needle !== '';
+  const matching = ordered.filter((p) => !searching || displayName(p).toLowerCase().includes(needle));
+  const folded = !searching && !showAll && ordered.length > PICKER_COLLAPSED_CARDS;
+  const cards = folded
+    ? ordered.filter((p, i) => i < PICKER_COLLAPSED_CARDS || chosen.has(p.id) || p.isGuest)
+    : matching;
+
+  // Fire kolonner, tre under 360 pt (nettets `min-[360px]:grid-cols-4`).
+  const columns = gridWidth > 0 && gridWidth < 320 ? 3 : 4;
+  const cardWidth = gridWidth > 0 ? (gridWidth - GAP * (columns - 1)) / columns : 76;
+
+  const toggle = (p: CardPerson) => {
+    const candidate = byId.get(p.id);
+    if (candidate) onToggle(candidate);
+  };
+
   return (
     <View testID="create-step-players">
-      {registration ?? <Text style={ui.title}>Hvem spiller?</Text>}
+      {registration ?? null}
       {registration && listHeading ? (
         <Text style={[styles.sect, { color: colors.muted }]} testID="create-players-heading">
           {listHeading}
@@ -272,10 +259,6 @@ export function PlayersStep({
         </View>
       ) : null}
 
-      <Text style={ui.muted} testID="create-roster-count">
-        {`${players.length} av ${cap} spillere valgt`}
-      </Text>
-
       {club ? <Note testID="create-roster-club">{CLUB_TEXT.emptyRoster}</Note> : null}
 
       {!fits && !rosterOptional ? (
@@ -284,108 +267,51 @@ export function PlayersStep({
         </Note>
       ) : null}
 
-      {/* Én linje for hele lista, ikke én per spiller: teen er den samme for
-          alle, og fire like setninger ville vært støy. */}
-      {teeNote ? <Note testID="create-tee-note">{teeNote}</Note> : null}
+      <TextInput
+        testID="create-player-search"
+        style={[ui.input, styles.search]}
+        value={search}
+        onChangeText={setSearch}
+        placeholder={PLAYERS_TEXT.searchPlaceholder}
+        placeholderTextColor={colors.muted}
+        autoCapitalize="none"
+        autoCorrect={false}
+        accessibilityLabel={PLAYERS_TEXT.searchPlaceholder}
+      />
 
-      {club ? null : (
-        <>
-          <SelectRow
-            testID={`create-player-${meId}`}
-            title="Deg"
-            // #1979: din egen rad sa «Du er alltid med» selv når profilen din
-            // manglet navn og handicap, mens hver ANNEN ufullført spiller ble
-            // merket to linjer lenger ned. Merkingen står nå på begge.
-            subtitle={
-              selfPending
-                ? 'Du er alltid med. Men du har ikke fullført profilen din ennå.'
-                : 'Du er alltid med'
-            }
-            selected
-          />
-          {teeNote === null ? (
-            <Chips
-              testID={`create-tee-row-${meId}`}
-              style={CHIP_ROW}
-              value={chosen.get(meId)?.teeGender ?? null}
-              onChange={(tee) => onTee(meId, tee)}
-              options={teeOptions(meId, teeAvailability)}
-            />
-          ) : null}
-          {teamLayout ? (
-            <Chips
-              testID={`create-team-row-${meId}`}
-              style={CHIP_ROW}
-              value={chosen.get(meId)?.teamNumber ?? null}
-              onChange={(team) => onTeam(meId, team)}
-              options={teamOptions(teamLayout, meId, players)}
-            />
-          ) : null}
-        </>
-      )}
+      <Text style={[styles.kicker, { color: colors.muted }]} accessibilityRole="header" testID="create-players-kicker">
+        {club ? PLAYERS_TEXT.kickerClub : PLAYERS_TEXT.kickerFriends}
+      </Text>
 
-      {/* #3097: nye folk legges til med «+ Gjest» og «E-post» under, ikke på nettsiden. */}
-      {!rosterOptional && candidates !== null && others.length === 0 && needle === '' ? (
-        <Note testID="create-players-empty">
-          Du har ingen medspillere å velge fra ennå. Du kan opprette runden med bare deg selv.
-        </Note>
+      {searching && matching.length === 0 ? (
+        <Text style={[styles.small, { color: colors.muted }]} testID="create-players-no-match">
+          {PLAYERS_TEXT.noSearchResults}
+        </Text>
       ) : null}
 
-      {candidates !== null && (others.length > 0 || guests.length > 0) ? (
-        listHeading ? (
-          // Overskriften over lista sier alt: søket står rett under, som på tegningen.
-          <View style={styles.search}>{searchInput}</View>
-        ) : (
-          <Field label={club ? 'Medlemmer' : 'Medspillere'}>{searchInput}</Field>
-        )
-      ) : null}
-
-      {[...others, ...shownGuests].map((candidate) => {
-        const picked = chosen.get(candidate.id);
-        return (
-          <View key={candidate.id}>
-            <SelectRow
-              testID={`create-player-${candidate.id}`}
-              title={displayName(candidate)}
-              subtitle={
-                candidate.pending
-                  ? 'Har ikke fullført profilen sin ennå'
-                  : `HCP ${formatHcpNb(candidate.hcpIndex)}`
-              }
-              selected={picked !== undefined}
-              disabled={picked === undefined && atCap}
-              onPress={() => onToggle(candidate)}
-              right={
-                candidate.isGuest ? (
-                  <MiniChip testID={`create-player-${candidate.id}-guest`}>{GUEST_BADGE}</MiniChip>
-                ) : undefined
-              }
+      <View
+        style={styles.grid}
+        onLayout={(e: LayoutChangeEvent) => setGridWidth(e.nativeEvent.layout.width)}
+        testID="create-player-grid"
+      >
+        {cards.map((p) => {
+          const isMe = !club && p.id === meId;
+          const selected = isMe || chosen.has(p.id);
+          return (
+            <PlayerCard
+              key={p.id}
+              person={p}
+              width={cardWidth}
+              selected={selected}
+              locked={isMe}
+              disabled={!selected && atCap}
+              onPress={() => toggle(p)}
             />
-            {picked && teeNote === null ? (
-              <Chips
-                testID={`create-tee-row-${candidate.id}`}
-                style={CHIP_ROW}
-                value={picked.teeGender}
-                onChange={(tee) => onTee(candidate.id, tee)}
-                options={teeOptions(candidate.id, teeAvailability)}
-              />
-            ) : null}
-            {picked && teamLayout ? (
-              <Chips
-                testID={`create-team-row-${candidate.id}`}
-                style={CHIP_ROW}
-                value={picked.teamNumber}
-                onChange={(team) => onTeam(candidate.id, team)}
-                options={teamOptions(teamLayout, candidate.id, players)}
-              />
-            ) : null}
-          </View>
-        );
-      })}
-
-      <View style={styles.dashedRow}>
+          );
+        })}
         <DashedCard
           testID="create-guest-card"
+          width={cardWidth}
           label={PLAYER_GRID.guest}
           icon={<Text style={[styles.plus, { color: colors.primary }]}>+</Text>}
           open={openForm === 'guest'}
@@ -394,6 +320,7 @@ export function PlayersStep({
         />
         <DashedCard
           testID="create-email-card"
+          width={cardWidth}
           label={PLAYER_GRID.email}
           icon={<KonvoluttIcon color={colors.primary} size={18} />}
           open={openForm === 'email'}
@@ -401,7 +328,26 @@ export function PlayersStep({
           onPress={() => setOpenForm((cur) => (cur === 'email' ? null : 'email'))}
         />
       </View>
-      <Text style={[ui.muted, styles.gridHint]}>{PLAYER_GRID.hint}</Text>
+
+      {folded ? (
+        <Tap
+          testID="create-players-show-all"
+          accessibilityRole="button"
+          onPress={() => setShowAll(true)}
+          style={[styles.showAll, { borderColor: colors.border, backgroundColor: colors.surface }]}
+        >
+          <Text style={[styles.showAllText, { color: colors.text }]}>{PLAYERS_TEXT.showAll(ordered.length)}</Text>
+        </Tap>
+      ) : null}
+
+      <Text style={[styles.small, styles.gridHint, { color: colors.muted }]}>{PLAYER_GRID.hint}</Text>
+
+      {/* #3097: nye folk legges til med «+ Gjest» og «E-post», ikke på nettsiden. */}
+      {!rosterOptional && candidates !== null && listed.length === 0 && guests.length === 0 && !club ? (
+        <Note testID="create-players-empty">
+          Du har ingen medspillere å velge fra ennå. Du kan opprette runden med bare deg selv.
+        </Note>
+      ) : null}
 
       {openForm === 'guest' ? (
         <GuestForm
@@ -425,16 +371,161 @@ export function PlayersStep({
           {`Formatet tar ${cap} spillere. Vil du bytte noen, må du ta bort en først.`}
         </Note>
       ) : null}
+
+      {teePerPlayer && players.length > 0 ? (
+        <TeePerPlayer
+          players={players}
+          nameOf={(id) => {
+            if (id === meId && self) return displayName(self);
+            const c = byId.get(id);
+            return c ? displayName(c) : '';
+          }}
+          hcpOf={(id) => {
+            if (id === meId) return self && !selfPending ? self.hcpIndex : null;
+            const c = byId.get(id);
+            return c && !c.pending ? c.hcpIndex : null;
+          }}
+          teeNote={teeNote}
+          teeAvailability={teeAvailability}
+          teeRatings={teeRatings}
+          onTee={onTee}
+        />
+      ) : null}
     </View>
   );
 }
 
 /**
- * Et stiplet kort, nettets «+ Gjest» og «E-post» i `PlayerPickerGrid`: ikon over
- * etiketten, stiplet ramme når det er lukket, valgt-rammen når skjemaet er åpent.
+ * «Tee per spiller»: én rad per valgt spiller med kategoritegnet. Delt med
+ * lagskjermen (`TeamsStep`).
+ */
+export function TeePerPlayer({
+  players,
+  nameOf,
+  hcpOf,
+  teeNote = null,
+  teeAvailability,
+  teeRatings,
+  onTee,
+}: {
+  players: readonly DraftPlayer[];
+  nameOf: (userId: string) => string;
+  hcpOf: (userId: string) => number | null;
+  teeNote?: string | null;
+  teeAvailability: TeeGenderAvailability;
+  teeRatings: TeeBoxRatings | null;
+  onTee: (userId: string, teeGender: TeeGenderUi) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View testID="create-tee-per-player">
+      <Text style={[styles.kicker, { color: colors.muted }]} accessibilityRole="header">
+        {TEAMS_TEXT.teePerPlayerHeading}
+      </Text>
+      {teeNote ? (
+        <Note testID="create-tee-note">{teeNote}</Note>
+      ) : (
+        <View style={[styles.list, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          {players.map((p, i) => (
+            <View
+              key={p.userId}
+              style={[styles.teeRow, i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}
+              testID={`create-tee-row-${p.userId}`}
+            >
+              <Text style={[styles.teeName, { color: colors.text }]} numberOfLines={1}>
+                {nameOf(p.userId)}
+              </Text>
+              <TeeCategorySign
+                testID={`create-tee-sign-${p.userId}`}
+                playerName={nameOf(p.userId)}
+                value={p.teeGender}
+                availability={teeAvailability}
+                ratings={teeRatings}
+                hcpIndex={hcpOf(p.userId)}
+                onPick={(g) => onTee(p.userId, g)}
+              />
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** Ett spillerkort: initialer, fornavn, HCP (eller «Venter»), «Gjest», og haken når valgt. */
+function PlayerCard({
+  person,
+  width,
+  selected,
+  locked,
+  disabled,
+  onPress,
+}: {
+  person: CardPerson;
+  width: number;
+  selected: boolean;
+  locked: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const shown = person.pending ? PLAYERS_TEXT.pendingName : (firstName(person.name) ?? person.nickname ?? PLAYERS_TEXT.pendingName);
+  return (
+    <Tap
+      testID={`create-player-${person.id}`}
+      accessibilityRole="checkbox"
+      accessibilityLabel={displayName(person)}
+      accessibilityState={{ checked: selected, selected, disabled: disabled || locked }}
+      disabled={disabled || locked}
+      onPress={onPress}
+      style={[
+        styles.card,
+        { width },
+        selected
+          ? { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.primarySoft }
+          : { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+        disabled && styles.dimmed,
+      ]}
+    >
+      <View
+        style={[
+          styles.avatar,
+          { backgroundColor: selected ? colors.surfaceStrong : colors.surface2 },
+        ]}
+      >
+        <Text style={[styles.initials, { color: selected ? colors.onStrong : colors.muted }]}>
+          {nameInitials(person.pending ? null : person.name)}
+        </Text>
+      </View>
+      <Text style={[styles.cardName, { color: colors.text }]} numberOfLines={1}>
+        {shown}
+      </Text>
+      {person.pending ? (
+        <View style={[styles.waiting, { backgroundColor: colors.warningSoft }]}>
+          <Text style={[styles.waitingText, { color: colors.warningText }]}>{PLAYERS_TEXT.waitingChip}</Text>
+        </View>
+      ) : (
+        <Text style={[styles.cardHcp, { color: colors.muted }]}>
+          {person.hcpIndex === null ? '' : PLAYERS_TEXT.hcp(formatHcpNb(person.hcpIndex))}
+        </Text>
+      )}
+      {person.isGuest ? <MiniChip testID={`create-player-${person.id}-guest`}>{GUEST_BADGE}</MiniChip> : null}
+      {selected ? (
+        <View style={[styles.check, { backgroundColor: colors.primary }]}>
+          <HakeIcon color={colors.onPrimary} size={11} />
+        </View>
+      ) : null}
+    </Tap>
+  );
+}
+
+/**
+ * Et stiplet kort, nettets «+ Gjest» og «E-post»: ikon over etiketten, stiplet
+ * ramme når det er lukket, valgt-rammen når skjemaet er åpent.
  */
 function DashedCard({
   testID,
+  width,
   label,
   icon,
   open,
@@ -442,6 +533,7 @@ function DashedCard({
   onPress,
 }: {
   testID: string;
+  width: number;
   label: string;
   icon: ReactNode;
   open: boolean;
@@ -458,11 +550,12 @@ function DashedCard({
       disabled={disabled}
       onPress={onPress}
       style={[
-        styles.dashed,
+        styles.card,
+        { width },
         open
           ? { borderStyle: 'solid', borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.primarySoft }
-          : { borderColor: colors.border },
-        disabled && styles.dashedDisabled,
+          : { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border },
+        disabled && styles.dimmed,
       ]}
     >
       {icon}
@@ -472,23 +565,54 @@ function DashedCard({
 }
 
 const styles = StyleSheet.create({
-  // Nettets kort: 92 høyt, 16 i hjørnene, ikon over etiketten.
-  dashedRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  dashed: {
-    width: 92,
+  search: { marginTop: 12 },
+  // Tegningens `.sect`: 20 over, 14 pt halvfet i dempet farge.
+  sect: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold, marginTop: 20 },
+  // Nettets kicker over kortene: 12 pt halvfet, dempet, setningsform (DESIGN.md).
+  kicker: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold, marginTop: 18, marginBottom: 8, paddingHorizontal: 4 },
+  small: { ...interLine(12, 16), paddingHorizontal: 4 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
+  // Nettets kort: 92 høyt, 16 i hjørnene, innholdet midt i.
+  card: {
     minHeight: 92,
     borderRadius: 16,
-    borderWidth: 1,
-    borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
+    paddingHorizontal: 4,
+    paddingVertical: 6,
   },
-  dashedDisabled: { opacity: 0.5 },
+  dimmed: { opacity: 0.5 },
+  avatar: { width: 40, height: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  initials: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
+  cardName: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold, maxWidth: '100%' },
+  cardHcp: { ...interLine(10, 13) },
+  waiting: { borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1 },
+  waitingText: { ...interLine(10, 13), fontFamily: FONTS.sansSemiBold },
+  check: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 18,
+    height: 18,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dashedLabel: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
   plus: { fontSize: 22, lineHeight: 24, fontFamily: FONTS.sans },
+  showAll: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    marginTop: 10,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+    justifyContent: 'center',
+  },
+  showAllText: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold },
   gridHint: { marginTop: 10 },
-  // Tegningens `.sect`: 20 over, 8 under, 14 pt halvfet i dempet farge.
-  sect: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold, marginTop: 20 },
-  search: { marginTop: 8 },
+  list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  teeRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8 },
+  teeName: { flex: 1, ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },
 });

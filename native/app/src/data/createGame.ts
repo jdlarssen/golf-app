@@ -59,6 +59,7 @@ import { parseSideTournamentFromFormData } from '../../../../lib/games/sideTourn
 import { stampNewGameModeConfig } from '../../../../lib/games/modeConfigEdit';
 import { isMatchplayFamily } from '../../../../lib/scoring/modes/types';
 import { teeChoiceToDb } from '../../../../lib/games/teeChoice';
+import { teeBoxRatingsOf, type TeeBoxRatings } from '../../../../lib/games/teeRating';
 import { isTeeColor, type TeeColor } from '../../../../lib/courses/teeColors';
 import { textGuardError, type TextGuardError } from '../../../../lib/moderation/textGuardError';
 import {
@@ -174,6 +175,12 @@ export interface TeeOption {
   hasMens: boolean;
   hasLadies: boolean;
   hasJuniors: boolean;
+  /**
+   * #3097 PR 5: de ni tallene (slope, CR og par per kategori), til kategoriarket
+   * på spillersteget. Valgfri: en tee bygget for hånd (tester, «Legg til tee»)
+   * har dem ikke, og arket viser da bare kategoriene.
+   */
+  ratings?: TeeBoxRatings;
 }
 
 export interface CourseOption {
@@ -245,6 +252,7 @@ export async function fetchCourses(): Promise<CourseOption[]> {
         id: tee.id,
         name: tee.name,
         color: isTeeColor(tee.color) ? tee.color : null,
+        ratings: teeBoxRatingsOf(tee),
         hasMens:
           tee.slope_mens !== null &&
           tee.course_rating_mens !== null &&
