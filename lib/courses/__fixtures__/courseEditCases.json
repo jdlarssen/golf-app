@@ -1,0 +1,13 @@
+{
+  "comment": "#3104 B1: who edits a course directly and who proposes. lib/courses/courseAccess.test.ts reads these rows; supabase/tests/course_fixed_and_proposals_rls_test.sql asserts can_edit_course_directly() on the same rows, by name. Change both together.",
+  "cases": [
+    { "name": "admin_on_unfixed_foreign", "viewer": "admin", "creator": "other", "fixed": false, "expected": "direct" },
+    { "name": "admin_on_fixed_foreign", "viewer": "admin", "creator": "other", "fixed": true, "expected": "direct" },
+    { "name": "admin_on_orphan", "viewer": "admin", "creator": "deleted", "fixed": false, "expected": "direct" },
+    { "name": "creator_on_unfixed", "viewer": "creator", "creator": "viewer", "fixed": false, "expected": "direct" },
+    { "name": "creator_on_fixed", "viewer": "creator", "creator": "viewer", "fixed": true, "expected": "propose" },
+    { "name": "other_on_unfixed", "viewer": "player", "creator": "other", "fixed": false, "expected": "propose" },
+    { "name": "other_on_fixed", "viewer": "player", "creator": "other", "fixed": true, "expected": "propose" },
+    { "name": "other_on_orphan", "viewer": "player", "creator": "deleted", "fixed": false, "expected": "propose" }
+  ]
+}

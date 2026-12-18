@@ -16,6 +16,7 @@ import {
   type CourseFormState,
 } from '@/lib/courses/courseFormState';
 import { textGuardError } from '@/lib/moderation/textGuardError';
+import { planTeeRemovals } from '@/lib/courses/teeRemovalPlan';
 
 /**
  * A refused save comes back as `{ error }` so the form keeps the edits
@@ -40,46 +41,13 @@ export async function updateCourse(
   }
   const { name, nineHoles, holes, teeBoxes } = parsed;
 
-  // Eksisterende ikke-arkiverte tees. Arkiverte hopes over slik at
-  // toDelete-utregningen ikke prøver å «slette» dem på nytt på hver lagring
-  // (de er allerede ute av formen).
-  const { data: existingTees, error: existingTeesError } = await supabase
-    .from('tee_boxes')
-    .select('id')
-    .eq('course_id', courseId)
-    .is('archived_at', null);
-  if (existingTeesError) {
-    console.error('[updateCourse] existing tees read failed', existingTeesError);
-    return { error: 'db_load' };
-  }
-
-  const existingIds = new Set((existingTees ?? []).map((t) => t.id));
-  const formIds = new Set(teeBoxes.filter((t) => t.id).map((t) => t.id!));
-  const toDelete = [...existingIds].filter((id) => !formIds.has(id));
-
-  // For tees admin har fjernet fra formen: del i to grupper. Tees uten
-  // spill-referanser hard-deletes; tees i bruk i et eller flere spill
-  // soft-archives via `archived_at`. Beholder FK-integritet for historiske
-  // spill samtidig som admin alltid får fjernet tee-en fra aktiv visning.
-  let toHardDelete: string[] = [];
-  let toArchive: string[] = [];
-  if (toDelete.length > 0) {
-    const { data: gameRefs, error: gameRefsError } = await supabase
-      .from('games')
-      .select('tee_box_id')
-      .in('tee_box_id', toDelete);
-    if (gameRefsError) {
-      console.error('[updateCourse] game refs read failed', gameRefsError);
-      return { error: 'db_load' };
-    }
-    const inUseIds = new Set(
-      (gameRefs ?? [])
-        .map((r) => r.tee_box_id)
-        .filter((id): id is string => id !== null),
-    );
-    toArchive = toDelete.filter((id) => inUseIds.has(id));
-    toHardDelete = toDelete.filter((id) => !inUseIds.has(id));
-  }
+  // #3104 B4: the archive/hard-delete split of removed tees has one home.
+  const plan = await planTeeRemovals(
+    supabase,
+    courseId,
+    teeBoxes.flatMap((t) => (t.id ? [t.id] : [])),
+  );
+  if (!plan.ok) return { error: 'db_load' };
 
   // #846: all writes (course rename + holes replace + tee updates/inserts/
   // hard-deletes/archives) run in ONE transaction via the RPC, so a mid-sequence
@@ -87,7 +55,7 @@ export async function updateCourse(
   // delete+reinsert no longer has a window where the course has zero holes
   // (#642-class leaderboard crash) — the whole edit either lands or rolls back.
   // The tee diff (archive vs hard-delete, computed above from the games-FK
-  // lookup) stays here in TS where it's tested; the RPC is a dumb atomic
+  // lookup, planTeeRemovals) stays in TS where it's tested; the RPC is a dumb atomic
   // executor. The RPC is SECURITY INVOKER, so RLS gates the write to admins.
   const { error: rpcError } = await supabase.rpc('update_course_with_layout', {
     p_course_id: courseId,
@@ -99,8 +67,8 @@ export async function updateCourse(
     // (a null `id` on an insert row is ignored).
     p_tee_updates: teeBoxes.filter((t) => t.id),
     p_tee_inserts: teeBoxes.filter((t) => !t.id),
-    p_tee_hard_delete: toHardDelete,
-    p_tee_archive: toArchive,
+    p_tee_hard_delete: plan.hardDelete,
+    p_tee_archive: plan.archive,
     p_nine_holes: nineHoles,
   });
   if (rpcError) {
