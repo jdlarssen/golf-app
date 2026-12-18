@@ -1,6 +1,6 @@
 'use client';
 
-import type { MissingForPublishCode } from './sections/readyChecklistRules';
+import type { MissingForPublishCode } from '@/lib/wizard/readyChecklistRules';
 import {
   useCallback,
   useEffect,
@@ -19,7 +19,7 @@ import { normalizeSlotHoles, withSlotHole } from '@/lib/games/sideSlotHoles';
 import { clampMinTeeShots, type MinTeeShots } from '@/lib/games/teeShots';
 import { ambroseDefaultPct, defaultFloridaHandicapPct } from '@/lib/scoring';
 import type { TeamSize } from './TeamSizeSelector';
-import { capInBounds } from './sections/seatsAndDeadlineRules';
+import { capInBounds } from '@/lib/wizard/seatsAndDeadlineRules';
 import type { CourseOption, InitialValues, PlayerOption } from './GameForm';
 import { listedTeeId } from './listedTee';
 import { playerGenderDefault } from '@/lib/games/playerGenderDefault';

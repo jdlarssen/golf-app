@@ -9,7 +9,7 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { ReadyRowStatus } from '../../../../../app/[locale]/admin/games/new/sections/readyChecklistRules';
+import type { ReadyRowStatus } from '../../../../../lib/wizard/readyChecklistRules';
 import { READY_TEXT, SEATS_TEXT } from '../../lib/readyCopy';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';

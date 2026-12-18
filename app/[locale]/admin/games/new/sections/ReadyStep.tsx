@@ -46,8 +46,8 @@ import { settleSubmit } from '../submitOutcome';
 import { RepeatWeeklyCard } from './RepeatWeeklyCard';
 import { SeatsAndDeadlineCard } from './SeatsAndDeadlineCard';
 import { SignupPreviewCard } from './SignupPreviewCard';
-import { showsSeatsAndDeadline } from './seatsAndDeadlineRules';
-import type { ReadySettingsKey } from './readySettingsRules';
+import { showsSeatsAndDeadline } from '@/lib/wizard/seatsAndDeadlineRules';
+import type { ReadySettingsKey } from '@/lib/wizard/readySettingsRules';
 import {
   formatRowParts,
   playersRowParts,
@@ -56,7 +56,7 @@ import {
   sourceKeyFor,
   teeOffIso,
   type ReadyRowTarget,
-} from './readyChecklistRules';
+} from '@/lib/wizard/readyChecklistRules';
 
 /** «Ingen feil»-formen; delt så useActionState-initen er referanse-stabil. */
 const NO_ERROR: CreateGameResult = { error: '' };

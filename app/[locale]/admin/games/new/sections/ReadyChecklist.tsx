@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { LIST_CARD_CLASS } from '@/components/ui/FormSection';
-import type { ReadyRow, ReadyRowStatus, ReadyRowTarget } from './readyChecklistRules';
+import type { ReadyRow, ReadyRowStatus, ReadyRowTarget } from '@/lib/wizard/readyChecklistRules';
 
 export type ReadyChecklistItem = ReadyRow & {
   /** «Bane», «Format» … */
