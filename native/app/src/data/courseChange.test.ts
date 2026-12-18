@@ -163,6 +163,7 @@ describe('fetchCourseForChange', () => {
     rig({ pending: { created_at: '2026-12-01T10:00:00Z' } });
     const result = await api().fetchCourseForChange(COURSE_ID, 'me');
     expect(result?.mode).toBe('direct');
+    expect(result?.asAdmin).toBe(false);
     expect(result?.pendingSince).toBeNull();
     expect(result?.layout.teeBoxes).toEqual([YELLOW]);
   });
@@ -182,7 +183,10 @@ describe('fetchCourseForChange', () => {
     rig({ access: { created_by: 'other', fixed_at: null } });
     expect((await api().fetchCourseForChange(COURSE_ID, 'me'))?.mode).toBe('propose');
     rig({ access: { created_by: 'other', fixed_at: '2026-11-01T10:00:00Z' }, isAdmin: true });
-    expect((await api().fetchCourseForChange(COURSE_ID, 'me'))?.mode).toBe('direct');
+    expect(await api().fetchCourseForChange(COURSE_ID, 'me')).toMatchObject({ mode: 'direct', asAdmin: true });
+    // Admin på sin egen bane som ikke er fast: «Du la inn …», ikke admin-linja.
+    rig({ isAdmin: true });
+    expect(await api().fetchCourseForChange(COURSE_ID, 'me')).toMatchObject({ mode: 'direct', asAdmin: false });
   });
 
   it('en bane som ikke finnes, gir null', async () => {

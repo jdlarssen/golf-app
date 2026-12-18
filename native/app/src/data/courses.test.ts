@@ -6,7 +6,7 @@ import { fetchOwnCourses } from './courses';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 
-const holes = (pars: number[]) => pars.map((par_mens) => ({ par_mens }));
+const holes = (pars: number[]) => pars.map((par_mens, i) => ({ hole_number: i + 1, par_mens }));
 
 it('henter banene du har lagt inn, med hull, par og tee-er som ikke er arkivert', async () => {
   const stub = queryStub({
@@ -14,12 +14,15 @@ it('henter banene du har lagt inn, med hull, par og tee-er som ikke er arkivert'
       {
         id: 'c-1',
         name: 'Byneset North',
-        course_holes: holes([4, 4, 3, 5, 4, 4, 3, 4, 4]),
+        nine_holes: true,
+        // En 9-hullsbane har 18 rader; 10–18 er de samme hullene en gang til.
+        course_holes: [...holes([4, 4, 3, 5, 4, 4, 3, 4, 4]), ...holes([4, 4, 3, 5, 4, 4, 3, 4, 4]).map((h, i) => ({ ...h, hole_number: i + 10 }))],
         tee_boxes: [{ archived_at: null }, { archived_at: null }],
       },
       {
         id: 'c-2',
         name: 'Losby GK',
+        nine_holes: false,
         course_holes: holes(Array.from({ length: 18 }, () => 4)),
         tee_boxes: [{ archived_at: null }, { archived_at: '2026-05-01T10:00:00Z' }],
       },
