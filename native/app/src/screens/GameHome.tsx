@@ -100,6 +100,7 @@ import {
   ticketStub,
 } from '../lib/gameTicket';
 import { holeByHoleKind } from '../lib/holeByHole';
+import { roundCardOpen } from '../lib/roundCardChoices';
 import { bridgeHole, gameHoleNumbers, isDerivedGame, scoresGameId } from '../lib/segmentRound';
 import { useSegmentSibling } from '../lib/useSegmentSibling';
 import { buildHeroModel } from '../lib/homeHero';
@@ -592,7 +593,13 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           holeByHole={game.status === 'finished' && holeByHoleKind(game) !== null}
           onBoard={() => navigation.navigate('Leaderboard', { gameId })}
           onHoleByHole={() => navigation.navigate('HoleByHole', { gameId, gameName: game.name })}
-          onScorecard={() => navigation.navigate('Scorecard', { gameId })}
+          // #3113: etter runden åpner «Scorekort» kortene til alle i runden, med
+          // ditt eget valgt først. Under runden er det eget kort, som før.
+          onScorecard={() =>
+            roundCardOpen(bundle, userId)
+              ? openOrReturn(navigation, 'RoundCard', { gameId })
+              : navigation.navigate('Scorecard', { gameId })
+          }
           onRules={scrollToRules}
         />
       ) : null}

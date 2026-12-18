@@ -590,6 +590,30 @@ describe('GameHome — startbilletten (#2255)', () => {
     focus.mockRestore();
   });
 
+  // #3113: etter runden åpner «Scorekort» kortene til alle i runden. En som
+  // ikke spilte (arrangøren), får eget kort-skjermen som før.
+  it.each([
+    ['deltaker i en avsluttet runde', 'RoundCard', [homePlayer({ userId: 'me' }), homePlayer({ userId: 'ola' })]],
+    ['arrangør som ikke spilte', 'Scorecard', [homePlayer({ userId: 'ola' }), homePlayer({ userId: 'kari' })]],
+  ])('%s: «Scorekort» går til %s', async (_case, target, players) => {
+    mockState.bundle = homeBundle({
+      game: { id: 'game-1', status: 'finished', modeConfig: { kind: 'stableford', team_size: 1 }, createdBy: 'me' },
+      players,
+    });
+    mockState.scores = [];
+    const navigation = { ...stackNavigation([{ name: 'Home' }, { name: 'GameHome', params: { gameId: 'game-1' } }]), setOptions: jest.fn() };
+
+    await render(
+      <GameHome
+        {...({ route: { params: { gameId: 'game-1' } }, navigation } as unknown as ScreenProps<'GameHome'>)}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('game-tiles')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('open-scorecard'));
+    expect(navigation.navigate).toHaveBeenLastCalledWith(target, { gameId: 'game-1' });
+  });
+
   // K7-5 (#3042): billetten viser når runden ble startet, ikke planen.
   it.each([
     ['en startet runde viser starttidspunktet', new Date(2026, 11, 3, 10, 30).toISOString(), '10:30'],

@@ -72,6 +72,7 @@ const PARENT: Partial<Record<keyof RootStackParamList, keyof RootStackParamList>
   GameHome: 'Home',
   Hole: 'GameHome',
   Scorecard: 'GameHome',
+  RoundCard: 'GameHome',
   Leaderboard: 'GameHome',
   HoleByHole: 'GameHome',
   Approve: 'GameHome',
