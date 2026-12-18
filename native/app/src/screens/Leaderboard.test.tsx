@@ -141,15 +141,6 @@ const mockSubscribeGameStatus = jest.fn((..._args: unknown[]) => () => undefined
 jest.mock('../data/realtime', () => ({
   subscribeGameScores: jest.fn(() => () => undefined),
   subscribeGameStatus: (...args: unknown[]) => mockSubscribeGameStatus(...args),
-  subscribeGameReactions: (...args: unknown[]) => mockSubscribeGameReactions(...args),
-}));
-// #2754: reaksjonene. Standard er «ingen har reagert».
-const mockFetchGameReactions = jest.fn(async (..._args: unknown[]): Promise<unknown> => ({}));
-const mockToggleReaction = jest.fn(async (..._args: unknown[]): Promise<unknown> => ({ ok: true }));
-const mockSubscribeGameReactions = jest.fn((..._args: unknown[]) => () => undefined);
-jest.mock('../data/reactions', () => ({
-  fetchGameReactions: (...args: unknown[]) => mockFetchGameReactions(...args),
-  toggleReaction: (...args: unknown[]) => mockToggleReaction(...args),
 }));
 jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../data/db', () => ({
@@ -288,149 +279,87 @@ describe('Leaderboard', () => {
   });
 });
 
-describe('Leaderboard — reaksjonene (#2754)', () => {
+// #3113: på en avsluttet runde åpner raden kortet til spilleren. Reaksjonene
+// (#2754) er tatt ut av appen: raden er ingen reaksjonsknapp lenger, live eller
+// avsluttet.
+describe('Leaderboard — kortet etter runden (#3113)', () => {
   beforeEach(() => {
     mockBundleOverride.current = null;
-    mockFetchGameReactions.mockReset();
-    mockFetchGameReactions.mockResolvedValue({});
-    mockToggleReaction.mockReset();
-    mockToggleReaction.mockResolvedValue({ ok: true });
-    mockSubscribeGameReactions.mockClear();
+    mockNavigate.mockClear();
   });
 
-  const rowSelector = 'board-row-mate';
+  const finished = () => ({ ...mockBundle, game: { ...bundleGame, status: 'finished' } });
 
-  it('stripa tar plassen til «Din runde» mens den er åpen, og tavla står', async () => {
+  it('avsluttet tavle: hver rad har pila, og raden åpner kortet til spilleren', async () => {
+    mockBundleOverride.current = finished();
     await renderLeaderboard();
-    await waitFor(() => expect(mockFetchGameReactions).toHaveBeenCalledWith(GAME_ID, 'me'));
-    expect(mockSubscribeGameReactions).toHaveBeenCalledTimes(1);
-    const order = boardOrder();
-    expect(await screen.findByTestId('reaction-hint')).toBeTruthy();
-    expect(screen.getByTestId('board-strip')).toBeTruthy();
+    await screen.findByTestId('solo-board');
+    expect(screen.getByTestId('board-row-mate-chevron')).toBeTruthy();
+    expect(screen.getByTestId('board-row-me-chevron')).toBeTruthy();
+    const row = screen.getByTestId('board-row-mate');
+    expect(row).toHaveProp('accessibilityRole', 'button');
+    expect(row).toHaveProp('accessibilityHint', 'Se kortet til Makker');
+    await fireEvent.press(row);
+    expect(mockNavigate).toHaveBeenLastCalledWith('RoundCard', { gameId: GAME_ID, userId: 'mate' });
+  });
 
-    await act(async () => { fireEvent.press(screen.getByTestId(rowSelector)); });
-    expect(screen.getByTestId('reaction-strip')).toBeTruthy();
-    expect(screen.queryByTestId('board-strip')).toBeNull();
-    expect(boardOrder()).toEqual(order);
-
-    await act(async () => { fireEvent.press(screen.getByTestId('reaction-strip-close')); });
+  it('live tavle: ingen pil, raden er ingen knapp, og ingen reaksjonsstripe', async () => {
+    await renderLeaderboard();
+    await screen.findByTestId('solo-board');
+    expect(screen.queryByTestId('board-row-mate-chevron')).toBeNull();
+    const row = screen.getByTestId('board-row-mate');
+    expect(row.props.accessibilityRole).toBeUndefined();
+    await fireEvent.press(row);
     expect(screen.queryByTestId('reaction-strip')).toBeNull();
-    expect(screen.getByTestId('board-strip')).toBeTruthy();
-  });
-
-  it('en reaksjon vises straks og fjerner hjelpelinja', async () => {
-    await renderLeaderboard();
-    await screen.findByTestId('reaction-hint');
-    await act(async () => { fireEvent.press(screen.getByTestId(rowSelector)); });
-    await act(async () => { fireEvent.press(screen.getByTestId('reaction-button-fire')); });
-    expect(mockToggleReaction).toHaveBeenCalledWith({
-      gameId: GAME_ID,
-      userId: 'me',
-      targetUserId: 'mate',
-      emoji: '🔥',
-    });
-    expect(screen.getByTestId('reaction-plate-mate', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByTestId('reaction-hint')).toBeNull();
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('uten dekning sier stripa fra, tallet går tilbake, og tavla står', async () => {
-    mockToggleReaction.mockResolvedValue({ ok: false, failure: 'db_error' });
+  it('avsluttet tavle: et trykk gir heller ingen reaksjonsstripe', async () => {
+    mockBundleOverride.current = finished();
     await renderLeaderboard();
-    await screen.findByTestId('reaction-hint');
-    mockFetchGameReactions.mockRejectedValue(new Error('uten nett'));
-    await act(async () => { fireEvent.press(screen.getByTestId(rowSelector)); });
-    await act(async () => { fireEvent.press(screen.getByTestId('reaction-button-fire')); });
-    expect(screen.getByTestId('reaction-strip-error')).toBeTruthy();
-    expect(screen.queryByTestId('reaction-plate-mate', { includeHiddenElements: true })).toBeNull();
-    expect(boardOrder()).toEqual(['mate', 'me']);
+    await fireEvent.press(await screen.findByTestId('board-row-me'));
+    expect(screen.queryByTestId('reaction-strip')).toBeNull();
+    expect(screen.queryByTestId(/^reaction-plate-/, { includeHiddenElements: true })).toBeNull();
   });
 
-  it('feiler lesingen ved åpning, står tavla uten reaksjoner og uten feilmelding', async () => {
-    mockFetchGameReactions.mockRejectedValue(new Error('uten nett'));
-    await renderLeaderboard();
-    await waitFor(() => expect(mockFetchGameReactions).toHaveBeenCalled());
-    expect(screen.getByTestId('solo-board')).toBeTruthy();
-    expect(screen.queryByTestId('reaction-hint')).toBeNull();
-    expect(screen.queryByTestId('reaction-strip-error')).toBeNull();
-  });
-
-  it('en arrangør som ikke spiller ser tallene, men får ingen knapp og ingen hjelpelinje', async () => {
-    mockFetchGameReactions.mockResolvedValue({ mate: { counts: { '👏': 2 }, mine: [] } });
+  it('en arrangør som ikke spilte, får ingen pil på den avsluttede tavla', async () => {
     mockBundleOverride.current = {
-      ...mockBundle,
+      ...finished(),
       players: mockBundle.players.map((player) =>
         player.userId === 'me' ? { ...player, userId: 'annen' } : player,
       ),
     };
     await renderLeaderboard();
-    expect(await screen.findByTestId('reaction-plate-mate', { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.queryByTestId('reaction-hint')).toBeNull();
-    expect(screen.getByTestId(rowSelector).props.accessibilityRole).toBeUndefined();
-  });
-
-  it('en spiller som har trukket seg får heller ingen knapp', async () => {
-    mockBundleOverride.current = {
-      ...mockBundle,
-      players: mockBundle.players.map((player) =>
-        player.userId === 'me' ? { ...player, withdrawnAt: '2026-11-01T10:00:00Z' } : player,
-      ),
-    };
-    await renderLeaderboard();
-    await waitFor(() => expect(mockFetchGameReactions).toHaveBeenCalled());
-    expect(screen.getByTestId(rowSelector).props.accessibilityRole).toBeUndefined();
-  });
-
-  it('ferdig tavle: ingen hjelpelinje, også når ingen har reagert', async () => {
-    mockBundleOverride.current = { ...mockBundle, game: { ...bundleGame, status: 'finished' } };
-    await renderLeaderboard();
-    await waitFor(() => expect(mockFetchGameReactions).toHaveBeenCalled());
     await screen.findByTestId('solo-board');
-    await act(async () => { await Promise.resolve(); });
-    expect(screen.queryByTestId('reaction-hint')).toBeNull();
+    expect(screen.queryByTestId('board-row-mate-chevron')).toBeNull();
+    expect(screen.getByTestId('board-row-mate').props.accessibilityRole).toBeUndefined();
   });
 
-  it('ferdig tavle: reaksjonene kan gis der også', async () => {
-    mockBundleOverride.current = { ...mockBundle, game: { ...bundleGame, status: 'finished' } };
-    await renderLeaderboard();
-    await waitFor(() => expect(mockFetchGameReactions).toHaveBeenCalled());
-    await act(async () => { fireEvent.press(await screen.findByTestId(rowSelector)); });
-    expect(screen.getByTestId('reaction-strip')).toBeTruthy();
-  });
-
-  it('nassau: stripa kommer fra radene i lista, nederst på skjermen', async () => {
+  it('avsluttet lagtavle: kortet til laget åpner scorekortet, med den første på navnelinja', async () => {
     mockBundleOverride.current = {
-      ...mockBundle,
+      ...finished(),
       game: {
         ...bundleGame,
-        gameMode: 'nassau',
-        modeConfig: { kind: 'nassau', team_size: 1, nassau_scoring: 'net' },
+        status: 'finished',
+        gameMode: 'texas_scramble',
+        modeConfig: { kind: 'texas_scramble', team_size: 2, teams_count: 2, team_handicap_pct: 25 },
       },
+      players: [
+        { ...mockBundle.players[0], teamNumber: 1 },
+        { ...mockBundle.players[1], teamNumber: 1 },
+        { ...mockBundle.players[1], userId: 'rival-a', name: 'Rival Ravn', teamNumber: 2 },
+        { ...mockBundle.players[1], userId: 'rival-b', name: 'Rita Rask', teamNumber: 2 },
+      ],
     };
     await renderLeaderboard();
-    await act(async () => {
-      fireEvent.press(await screen.findByTestId('nassau-row-mate'));
-    });
-    expect(screen.getByTestId('reaction-strip')).toBeTruthy();
-  });
-
-  it.each([
-    ['singles_matchplay', { kind: 'singles_matchplay', team_size: 1 }],
-    ['fourball_matchplay', { kind: 'fourball_matchplay', team_size: 2 }],
-    ['best_ball', { kind: 'best_ball', team_size: 2 }],
-    ['texas_scramble', { kind: 'texas_scramble', team_size: 2 }],
-    ['stableford', { kind: 'stableford', team_size: 2, points_table: 'standard' }],
-    ['patsome', { kind: 'patsome', team_size: 2 }],
-    // #2317: Skins-stillingen er en slank liste uten reaksjoner.
-    ['skins', { kind: 'skins', team_size: 1, skins_scoring: 'net' }],
-  ])('%s leser ingen reaksjoner og åpner ingen kanal', async (gameMode, modeConfig) => {
-    mockBundleOverride.current = {
-      ...mockBundle,
-      game: { ...bundleGame, gameMode, modeConfig },
-    };
-    await renderLeaderboard();
-    await act(async () => { await Promise.resolve(); });
-    expect(mockFetchGameReactions).not.toHaveBeenCalled();
-    expect(mockSubscribeGameReactions).not.toHaveBeenCalled();
+    await screen.findByTestId('team-board');
+    expect(screen.getByTestId('team-row-1-chevron')).toBeTruthy();
+    const card = screen.getByTestId('team-row-1');
+    expect(card).toHaveProp('accessibilityRole', 'button');
+    await fireEvent.press(card);
+    // Ditt lag: du står først på navnelinja («Deg, Makker»).
+    expect(mockNavigate).toHaveBeenLastCalledWith('RoundCard', { gameId: GAME_ID, userId: 'me' });
   });
 });
 

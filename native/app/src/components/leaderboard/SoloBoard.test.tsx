@@ -6,8 +6,6 @@
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { SoloBoardModel, SoloBoardRow } from '../../lib/soloBoard';
-import type { ReactionRowState } from '../../lib/useGameReactions';
-import { ReactionsContext, type ReactionsContextValue } from './ReactionsProvider';
 import { BoardStrip, SoloBoard } from './SoloBoard';
 import { RESULT_TEXT_CAP } from './resultTextCap';
 
@@ -101,76 +99,41 @@ it('tegner live og ferdig tavle i modellens form, og stripas knapp virker', asyn
   expect(onAction).toHaveBeenCalledTimes(1);
 });
 
-describe('reaksjonene på tavla (#2754)', () => {
+// #3113: på en avsluttet runde åpner raden kortet til spilleren, med pila
+// ytterst. Uten `onOpenCard` (live, eller en som ikke spilte) er raden ingen
+// knapp. Reaksjonene (#2754) er tatt ut av appen.
+describe('raden åpner kortet (#3113)', () => {
   const finished: SoloBoardModel = {
     ...live,
     variant: 'finished',
     showHoles: false,
-    rows: ['a', 'b'].map((id, i) => row(id, i + 1, { movement: null, recent: [] })),
+    rows: ['a', 'b'].map((id, i) => row(id, i + 1, { movement: null, recent: [], shortName: `${id}-kort` })),
   };
-  const value = (overrides: Partial<ReactionsContextValue> = {}): ReactionsContextValue => ({
-    loaded: true,
-    canReact: true,
-    showHint: false,
-    target: null,
-    failure: null,
-    getRow: (userId): ReactionRowState =>
-      userId === 'a' ? { counts: { '👏': 3, '🔥': 2 }, mine: [] } : { counts: {}, mine: [] },
-    openFor: jest.fn(),
-    close: jest.fn(),
-    toggle: jest.fn(),
-    onRowOpened: jest.fn(),
-    ...overrides,
-  });
-  const board = (model: SoloBoardModel, ctx: ReactionsContextValue) => (
-    <ReactionsContext.Provider value={ctx}>
-      <SoloBoard model={model} />
-    </ReactionsContext.Provider>
-  );
 
-  it('uten provider er raden ingen knapp', async () => {
-    await render(<SoloBoard model={live} />);
-    expect(screen.queryAllByRole('button').map((b) => b.props.testID)).toEqual(['board-toggle']);
+  it('uten onOpenCard er raden ingen knapp og har ingen pil', async () => {
+    await render(<SoloBoard model={finished} />);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByTestId('board-row-a-chevron')).toBeNull();
+    // Raden er ett element for skjermleseren, med modellens linje.
+    expect(screen.getByTestId('board-row-a')).toHaveProp('accessible', true);
+    expect(screen.getByTestId('board-row-a')).toHaveProp('accessibilityLabel', 'a');
   });
 
-  it('raden åpner stripa med fornavnet, og skiltet står på raden, live og ferdig', async () => {
-    const ctx = value();
-    const { rerender } = await render(board(live, ctx));
-    expect(screen.getByTestId('reaction-plate-a', { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.queryByTestId('reaction-plate-b', { includeHiddenElements: true })).toBeNull();
-    await fireEvent.press(screen.getByTestId('board-row-a'));
-    expect(ctx.openFor).toHaveBeenCalledWith({ userId: 'a', name: 'a' });
-
-    await rerender(board(finished, ctx));
-    expect(screen.getByTestId('reaction-plate-a', { includeHiddenElements: true })).toBeTruthy();
+  it('med onOpenCard er hele raden én knapp, med pila og fornavnet i hintet', async () => {
+    const onOpenCard = jest.fn();
+    await render(<SoloBoard model={finished} onOpenCard={onOpenCard} />);
+    expect(screen.getAllByRole('button').map((b) => b.props.testID)).toEqual(['board-row-a', 'board-row-b']);
+    expect(screen.getByTestId('board-row-b-chevron')).toBeTruthy();
+    expect(screen.getByTestId('board-row-b')).toHaveProp('accessibilityLabel', 'b');
+    expect(screen.getByTestId('board-row-b')).toHaveProp('accessibilityHint', 'Se kortet til b-kort');
     await fireEvent.press(screen.getByTestId('board-row-b'));
-    expect(ctx.openFor).toHaveBeenCalledWith({ userId: 'b', name: 'b' });
+    expect(onOpenCard).toHaveBeenCalledWith('b');
   });
 
-  it('den åpne raden får ringen på navneskiltet, og bare den', async () => {
-    await render(board(live, value({ target: { userId: 'b', name: 'b' } })));
-    const shadow = (id: string) => {
-      const style = screen.getByTestId(`board-row-${id}-name`).props.style;
-      return Object.assign({}, ...style.flat(2).filter(Boolean)).boxShadow as string;
-    };
-    expect(shadow('b')).toContain('0 0 0 2px');
-    expect(shadow('c')).not.toContain('0 0 0 2px');
-  });
-
-  it('hjelpelinja står på tavla bare når hooken sier det', async () => {
-    const { rerender } = await render(board(live, value({ showHint: true })));
-    expect(screen.getByTestId('reaction-hint')).toBeTruthy();
-    await rerender(board(live, value()));
+  it('tavla har ingen reaksjoner: ingen skilt, ingen hjelpelinje', async () => {
+    await render(<SoloBoard model={live} onOpenCard={jest.fn()} />);
+    expect(screen.queryByTestId(/^reaction-plate-/, { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByTestId('reaction-hint')).toBeNull();
-  });
-
-  it('den som ikke kan reagere ser tallene, men raden er ingen knapp', async () => {
-    await render(board(live, value({ canReact: false })));
-    expect(screen.getByTestId('reaction-plate-a', { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.queryAllByRole('button').map((b) => b.props.testID)).toEqual(['board-toggle']);
-    expect(screen.getByTestId('board-row-a').props.accessibilityLabel).toBe(
-      'a. Reaksjoner: Klappe 3, Ild 2',
-    );
   });
 });
 

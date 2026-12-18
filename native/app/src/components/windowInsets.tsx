@@ -36,7 +36,7 @@ export function TabBarHeightProvider({ height, children }: { height: number; chi
 
 /**
  * Hvor høy menyen er nederst i vinduet, systemlinja med, eller 0 når den ikke står.
- * For skjermer som regner i vinduets mål (tavla holder en rad over reaksjonsstripa).
+ * For skjermer som regner i vinduets mål.
  */
 export function useTabBarHeight(): number {
   return useContext(TabBarHeightContext);

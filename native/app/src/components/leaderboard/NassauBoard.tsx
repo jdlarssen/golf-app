@@ -25,7 +25,6 @@ import {
 } from '../../lib/nassauBoardCopy';
 import { FONTS, fraunces, interLine, useTheme, withAlpha } from '../../theme';
 import { Medal } from './Medal';
-import { ReactableRow, ReactionPlate } from './RowReactions';
 import { SettlementCard } from './SettlementCard';
 
 interface ViewerLine {
@@ -156,7 +155,6 @@ export function NassauBoard({
         result={result}
         viewerUserId={viewerUserId}
         nameOf={nameOf}
-        shortNameOf={shortNameOf}
       />
 
       <Text style={[styles.hint, { color: colors.primary }]}>{NASSAU_BOARD_TEXT.tapHint}</Text>
@@ -298,14 +296,12 @@ function Panel({
   result,
   viewerUserId,
   nameOf,
-  shortNameOf,
 }: {
   sectionKey: NassauSectionKey;
   summary: NassauCardSummary;
   result: NassauResult;
   viewerUserId: string | null;
   nameOf: (userId: string) => string;
-  shortNameOf: (userId: string) => string;
 }) {
   const { colors } = useTheme();
   const section = result.sections[sectionKey];
@@ -363,9 +359,8 @@ function Panel({
               rank: line.rank,
             });
             return (
-              <ReactableRow
+              <View
                 key={line.userId}
-                target={{ userId: line.userId, name: shortNameOf(line.userId) }}
                 style={[
                   styles.row,
                   i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider },
@@ -375,8 +370,9 @@ function Panel({
                       ? { backgroundColor: colors.primarySoft }
                       : null,
                 ]}
-                plainAccessible
-                label={`${spokenPlace}, ${displayName}, ${holes}, ${score}`}
+                // Hele raden er ett element for skjermleseren.
+                accessible
+                accessibilityLabel={`${spokenPlace}, ${displayName}, ${holes}, ${score}`}
                 testID={`nassau-row-${line.userId}`}
               >
                 <View style={styles.place}>
@@ -399,11 +395,10 @@ function Panel({
                   <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
                     {displayName}
                   </Text>
-                  <ReactionPlate userId={line.userId} />
                 </View>
                 <Text style={[styles.rowHoles, { color: colors.muted }]}>{holes}</Text>
                 <Text style={[styles.rowScore, { color: colors.text }]}>{score}</Text>
-              </ReactableRow>
+              </View>
             );
           })}
         </View>

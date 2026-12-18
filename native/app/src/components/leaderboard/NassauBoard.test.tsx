@@ -6,7 +6,6 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { summarizeNassau } from '../../../../../lib/leaderboard/nassauBoard';
 import { AFTER_13, fours, nassauResult } from '../../../../../lib/leaderboard/__fixtures__/nassauResult';
 import { NASSAU_BOARD_TEXT } from '../../lib/nassauBoardCopy';
-import { ReactionsContext, type ReactionsContextValue } from './ReactionsProvider';
 import { NassauBoard } from './NassauBoard';
 
 const NAMES: Record<string, string> = {
@@ -243,38 +242,5 @@ describe('NassauBoard', () => {
     const tabs = screen.getAllByRole('tab');
     expect(tabs).toHaveLength(3);
     expect(screen.getByLabelText('Tre kamper')).toBeTruthy();
-  });
-
-  describe('reaksjoner (#2754)', () => {
-    const value: ReactionsContextValue = {
-      loaded: true,
-      canReact: true,
-      showHint: false,
-      target: null,
-      failure: null,
-      getRow: () => ({ counts: {}, mine: [] }),
-      openFor: jest.fn(),
-      close: jest.fn(),
-      toggle: jest.fn(),
-      onRowOpened: jest.fn(),
-    };
-
-    it('et trykk på en rad åpner reaksjonsstripen for spilleren', async () => {
-      await render(
-        <ReactionsContext.Provider value={value}>
-          <NassauBoard
-            result={nassauResult(AFTER_13)}
-            status="active"
-            viewerUserId="meg"
-            nameOf={nameOf}
-            shortNameOf={shortNameOf}
-          />
-        </ReactionsContext.Provider>,
-      );
-      await act(async () => {
-        fireEvent.press(screen.getByTestId('nassau-row-marte'));
-      });
-      expect(value.openFor).toHaveBeenCalledWith({ userId: 'marte', name: 'Marte' });
-    });
   });
 });

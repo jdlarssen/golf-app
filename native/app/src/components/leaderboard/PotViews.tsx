@@ -11,7 +11,7 @@ import { SkinsCoinGrid, SkinsPotHero, SkinsStanding } from './SkinsPot';
 
 /**
  * Skins (#2317, skinspotten): toppkortet mens runden pågår, én mynt per hull og
- * en slank stilling uten plass, medaljer og reaksjoner, som tegningen og
+ * en slank stilling uten plass og medaljer, som tegningen og
  * nettets `SkinsView`. Et ferdig spill har resultatets topp over seg i stedet
  * for kortet, og linja om skinsene som aldri ble vunnet.
  */

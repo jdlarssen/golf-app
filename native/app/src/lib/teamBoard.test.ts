@@ -352,6 +352,16 @@ describe('teamBoardFor — finished scramble', () => {
     expect(model.holeCard).toBeNull();
   });
 
+  // #3113: kortet raden åpner er den første på navnelinja: deg på ditt lag,
+  // ellers den første etter navn.
+  it('points each card at the first name on its name line', () => {
+    expect(model.rows.map((r) => [r.teamNumber, r.cardUserId])).toEqual([
+      [2, 'jonas'],
+      [3, 'ola'],
+      [1, ME],
+    ]);
+  });
+
   it('adds the holes to every card when a team did not play them all (#1982)', () => {
     const short = teamBoardFor({
       bundle: homeBundle({
