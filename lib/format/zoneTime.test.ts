@@ -149,6 +149,14 @@ describe('zoneOffsetLabel (#3099)', () => {
     );
   });
 
+  it('names a stored round\'s clock «Lokal tid», not the viewer\'s phone', () => {
+    expect(zoneOffsetLabel('Asia/Dubai', winter, 'no', 'round')).toBe('Lokal tid, 3 timer foran norsk tid');
+    expect(zoneOffsetLabel('Asia/Dubai', winter, 'en', 'round')).toBe(
+      'Local time, 3 hours ahead of Norwegian time',
+    );
+    expect(zoneOffsetLabel(OSLO_ZONE, winter, 'no', 'round')).toBe('Norsk tid');
+  });
+
   it('says the time is the same for another zone on Norway’s clock', () => {
     expect(zoneOffsetLabel('Europe/Berlin', winter, 'no')).toBe('Telefonens tid, samme som norsk tid');
     expect(zoneOffsetLabel('Europe/Berlin', winter, 'en')).toBe("Your phone's time, same as Norwegian time");

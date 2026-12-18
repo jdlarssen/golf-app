@@ -145,7 +145,7 @@ export function MoveGameForm({
           )}
           {/* #3099: which clock the time is on, as under the wizard's clock. */}
           <p data-testid="move-zone-label" className="mt-2 px-1 font-sans text-xs leading-[1.4] text-muted">
-            {zoneOffsetLabel(zone, chosenIso ?? teeOffIso, locale)}
+            {zoneOffsetLabel(zone, chosenIso ?? teeOffIso, locale, 'round')}
           </p>
           {inPast && (
             <p role="alert" className="mt-2 px-1 font-sans text-[13px] font-semibold text-warning-text">
