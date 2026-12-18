@@ -336,6 +336,18 @@ describe('Leaderboard — kortet etter runden (#3113)', () => {
     expect(screen.getByTestId('board-row-mate').props.accessibilityRole).toBeUndefined();
   });
 
+  // PR 2: tavlene uten egen tavlevisning går samme vei til skjermen.
+  it.each([
+    ['nassau', { kind: 'nassau', team_size: 1, nassau_scoring: 'net' }, 'nassau-row-mate', 'mate'],
+    ['singles_matchplay', { kind: 'singles_matchplay', team_size: 1, teams_count: 2 }, 'match-side2-open', 'mate'],
+  ])('avsluttet %s: et trykk åpner kortet til spilleren', async (gameMode, modeConfig, target, userId) => {
+    const players = mockBundle.players.map((player, i) => ({ ...player, teamNumber: i + 1 }));
+    mockBundleOverride.current = { ...mockBundle, players, game: { ...bundleGame, status: 'finished', gameMode, modeConfig } };
+    await renderLeaderboard();
+    await fireEvent.press(await screen.findByTestId(target));
+    expect(mockNavigate).toHaveBeenLastCalledWith('RoundCard', { gameId: GAME_ID, userId });
+  });
+
   it('avsluttet lagtavle: kortet til laget åpner scorekortet, med den første på navnelinja', async () => {
     mockBundleOverride.current = {
       ...finished(),
