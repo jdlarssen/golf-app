@@ -13,6 +13,15 @@
  */
 export type CourseEditMode = 'direct' | 'propose';
 
+/**
+ * Why a change becomes a proposal (#3104 tillegg 1): the course is fixed, or
+ * someone else typed it in and it is not fixed yet. «Banen er fast» is said only
+ * for the first.
+ */
+export function proposeReason(course: { fixedAt: string | null }): 'fixed' | 'not_yours' {
+  return course.fixedAt !== null ? 'fixed' : 'not_yours';
+}
+
 export function courseEditMode(
   course: { createdBy: string | null; fixedAt: string | null },
   viewer: { userId: string; isAdmin: boolean },

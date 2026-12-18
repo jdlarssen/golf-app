@@ -17,6 +17,7 @@ import { first } from '@/lib/url/searchParams';
 import { safeInternalPath } from '@/lib/url/safeInternalPath';
 import type { AppLocale } from '@/i18n/routing';
 import { changeCourseAction } from './actions';
+import { CourseFixHeading } from './CourseFixHeading';
 import { toCourseFormInitialData } from './initialData';
 
 // #3104 B5: «Rett banen». The creator of a course that is not fixed yet saves
@@ -106,16 +107,7 @@ export default async function CourseFixPage({
     <AppShell>
       <TopBar backHref={backHref} kicker={t('rett.kicker')} />
 
-      <div>
-        <h1 className="font-serif text-[28px] font-medium leading-[normal]" data-testid="course-fix-heading" data-mode={mode}>
-          {mode === 'direct' ? t('rett.directHeading') : t('rett.proposeHeading')}
-        </h1>
-        <p className="mt-0.5 font-sans text-[13px] leading-[normal] text-muted">
-          {mode === 'direct'
-            ? t('rett.directSubtitle', { name: course.name })
-            : t('rett.proposeSubtitle')}
-        </p>
-      </div>
+      <CourseFixHeading mode={mode} course={course} />
 
       {pending && (
         <div className="mt-3.5">

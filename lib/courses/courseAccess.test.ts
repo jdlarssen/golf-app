@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import cases from './__fixtures__/courseEditCases.json';
-import { courseEditMode } from './courseAccess';
+import { courseEditMode, proposeReason } from './courseAccess';
 
 const VIEWER = 'viewer-id';
 const OTHER = 'other-id';
@@ -25,5 +25,12 @@ describe('courseEditMode (#3104 B1)', () => {
     for (const c of cases.cases) {
       expect(sql, c.name).toContain(`'B1 ${c.name}: ${c.expected}'`);
     }
+  });
+});
+
+describe('proposeReason (#3104 tillegg 1)', () => {
+  it('«fast» bare når fixed_at er satt', () => {
+    expect(proposeReason({ fixedAt: '2026-11-01T10:00:00Z' })).toBe('fixed');
+    expect(proposeReason({ fixedAt: null })).toBe('not_yours');
   });
 });
