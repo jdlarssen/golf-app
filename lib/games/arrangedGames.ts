@@ -46,6 +46,8 @@ export type ArrangedGame = {
   started_at: string | null;
   ended_at: string | null;
   scheduled_tee_off_at: string | null;
+  /** #3099: the zone the tee-off clock is in; absent = Europe/Oslo. */
+  timezone?: string;
   require_peer_approval: boolean;
   registration_mode: Database['public']['Enums']['registration_mode'];
   signups_closed_at: string | null;

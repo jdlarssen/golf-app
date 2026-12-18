@@ -93,6 +93,29 @@ function entry(over: Partial<TerminEntry> = {}): TerminEntry {
 // Thursday 1 Oct 2026, 12:00 Oslo (CEST).
 const NOW = new Date('2026-10-01T10:00:00Z');
 
+describe('buildTerminEntries — the round\'s zone (#3099)', () => {
+  it('every source carries the zone to the row; a round without one stays without', () => {
+    const entries = buildTerminEntries(
+      {
+        clubGames: [club({ timezone: 'Asia/Dubai' })],
+        friendGames: [friend({ timezone: 'Asia/Dubai' })],
+        openGames: [open({ timezone: 'Asia/Dubai' }), open({ id: 'o2' })],
+      },
+      NO_SEATS,
+    );
+    expect(entries.map((e) => e.timezone)).toEqual(['Asia/Dubai', 'Asia/Dubai', 'Asia/Dubai', undefined]);
+  });
+
+  it('the day grouping stays on the Oslo calendar', () => {
+    // 20:30Z is 22:30 on the 3rd in Oslo (CEST) and 00:30 on the 4th in Dubai.
+    const groups = groupTerminByDate(
+      [entry({ scheduled_tee_off_at: '2026-10-03T20:30:00Z', timezone: 'Asia/Dubai' })],
+      NOW,
+    );
+    expect(groups[0]).toMatchObject({ kind: 'day', key: '2026-10-03' });
+  });
+});
+
 describe('buildTerminEntries — the button rule', () => {
   it('club rounds are always direct, whatever the registration mode (#442)', () => {
     const [e] = buildTerminEntries(

@@ -10,12 +10,14 @@
 // player needs — the round, when it was set for, and the organiser's greeting.
 //
 // Locale-aware (i18n Fase M, #594): user-visible text comes from the `mail`
-// catalog for the recipient's locale; the date is formatted in Oslo time.
+// catalog for the recipient's locale; the date is formatted on the round's clock (#3099).
 
 import { getMailTranslator, resolveMailLocale } from './i18n';
 import { sendMail } from './send';
 import { mailWordmarkHtml } from './wordmark';
 import { escapeHtml } from './escapeHtml';
+import { OSLO_ZONE } from '@/lib/format/zoneTime';
+import { teeOffMessageParts } from '@/lib/i18n/format';
 
 export type GameCancelledNotificationParams = {
   to: string;
@@ -25,6 +27,8 @@ export type GameCancelledNotificationParams = {
   gameName: string;
   /** `games.scheduled_tee_off_at`; null when the round had no start time. */
   teeOffAt: string | null;
+  /** #3099: the round's zone (`games.timezone`); absent = Europe/Oslo. */
+  timezone?: string | null;
   courseName: string | null;
   /** The display name of the one who cancelled. Null → the catalog fallback. */
   organizerName: string | null;
@@ -37,8 +41,17 @@ export type GameCancelledNotificationParams = {
 export async function sendGameCancelledNotification(
   params: GameCancelledNotificationParams,
 ): Promise<void> {
-  const { to, playerFirstName, gameName, teeOffAt, courseName, organizerName, message, locale } =
-    params;
+  const {
+    to,
+    playerFirstName,
+    gameName,
+    teeOffAt,
+    timezone,
+    courseName,
+    organizerName,
+    message,
+    locale,
+  } = params;
   const loc = resolveMailLocale(locale);
   const t = await getMailTranslator(locale);
 
@@ -57,11 +70,25 @@ export async function sendGameCancelledNotification(
   const bodyText = t('gameCancelled.bodyText', { organizer, gameName });
 
   const teeOff = teeOffAt ? Date.parse(teeOffAt) : Number.NaN;
-  const scheduledLine = Number.isNaN(teeOff)
+  // #3099: the round's clock. The mail spells the month out («19. desember»),
+  // so the day is formatted here rather than by `teeOffMessageParts` (short month),
+  // with the bare locale tag the catalog's ICU dates used.
+  const when = Number.isNaN(teeOff)
     ? null
-    : courseName
-      ? t('gameCancelled.scheduled', { teeOff, courseName })
-      : t('gameCancelled.scheduledNoCourse', { teeOff });
+    : {
+        teeOffDay: new Intl.DateTimeFormat(loc === 'no' ? 'nb-NO' : loc, {
+          timeZone: timezone || OSLO_ZONE,
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+        }).format(teeOff),
+        teeOffTime: teeOffMessageParts(teeOff, loc, timezone).teeOffTime,
+      };
+  const scheduledLine = when
+    ? courseName
+      ? t('gameCancelled.scheduled', { ...when, courseName })
+      : t('gameCancelled.scheduledNoCourse', { ...when })
+    : null;
 
   const messageHtml = message
     ? `<p style="font-size:16px;line-height:1.5;margin:0 0 8px;">

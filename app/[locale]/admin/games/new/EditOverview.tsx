@@ -6,7 +6,7 @@ import type { AppLocale } from '@/i18n/routing';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { Kicker } from '@/components/ui/Kicker';
 import { StartScheduledGameButton } from '@/app/[locale]/admin/games/[id]/StartScheduledGameButton';
-import { formatTeeOffParts } from '@/lib/i18n/format';
+import { formatTeeOffClockLocale, formatTeeOffParts } from '@/lib/i18n/format';
 import { invitationWhen } from '@/lib/games/invitationCard';
 import { hcpAllowanceInPlay } from '@/lib/games/hcpAllowance';
 import { countPrizesInPlay, prizeShapeFor } from '@/lib/games/prizes';
@@ -127,7 +127,8 @@ export function EditOverview({
   const { gameMode } = state;
   const { startBlock } = editNav;
   const iso = teeOffIso(state.scheduledTeeOffAt, state.teeOffZone);
-  const when = invitationWhen(iso, locale);
+  const whenParts = invitationWhen(iso, locale, state.teeOffZone);
+  const when = whenParts && { ...whenParts, time: `${whenParts.time}${whenParts.zoneSuffix ?? ''}` };
 
   const teeOffPastMessage = state.teeOffInPast ? tBasics('teeOffPastError') : null;
   const checklist = readyChecklist({
@@ -216,7 +217,10 @@ export function EditOverview({
   // decision 25.10, the artboard draws both).
   const autoStart =
     iso && !state.teeOffInPast && !startBlock
-      ? t('autoStart', formatTeeOffParts(new Date(iso), locale))
+      ? t('autoStart', {
+          ...formatTeeOffParts(new Date(iso), locale, state.teeOffZone),
+          time: formatTeeOffClockLocale(new Date(iso), locale, state.teeOffZone),
+        })
       : null;
 
   return (

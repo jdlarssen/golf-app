@@ -36,7 +36,7 @@ const ROUND_BUTTON =
 function deadlineIso(local: string): string | null {
   if (local === '') return null;
   try {
-    return parseOsloDateTimeLocal(local);
+    return parseOsloDateTimeLocal(local); // Oslo med vilje, #3099
   } catch {
     return null;
   }

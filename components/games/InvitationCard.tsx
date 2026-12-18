@@ -46,6 +46,7 @@ export function InvitationCard({
   gameMode,
   modeConfig,
   teeOffAt,
+  teeOffZone = null,
   courseName,
   teeName,
   socialProof,
@@ -59,6 +60,8 @@ export function InvitationCard({
   gameMode: GameMode;
   modeConfig: GameModeConfig;
   teeOffAt: string | null;
+  /** `games.timezone` (#3099): the clock the tee-off is shown on; null = Oslo. */
+  teeOffZone?: string | null;
   courseName: string | null;
   teeName: string | null;
   socialProof: GameSocialProof;
@@ -101,7 +104,7 @@ export function InvitationCard({
               {gameName}
             </Heading>
             <div aria-hidden="true" className="h-px w-16 bg-primary" />
-            <WhenFields teeOffAt={teeOffAt} />
+            <WhenFields teeOffAt={teeOffAt} zone={teeOffZone} />
             <GameLines
               gameMode={gameMode}
               modeConfig={modeConfig}
@@ -136,11 +139,14 @@ export function InvitationCard({
   );
 }
 
-/** Weekday over date, and the tee-off — Oslo wall clock. None without a tee-off. */
-function WhenFields({ teeOffAt }: { teeOffAt: string | null }) {
+/**
+ * Weekday over date, and the tee-off — on the round's clock (Oslo unless
+ * `zone` says otherwise, #3099). None without a tee-off.
+ */
+function WhenFields({ teeOffAt, zone }: { teeOffAt: string | null; zone: string | null }) {
   const t = useTranslations('invitationCard');
   const locale = useLocale() as AppLocale;
-  const when = invitationWhen(teeOffAt, locale);
+  const when = invitationWhen(teeOffAt, locale, zone);
   if (!when || !teeOffAt) return null;
   return (
     <dl className="mt-0.5 grid w-full grid-cols-2">
@@ -154,6 +160,12 @@ function WhenFields({ teeOffAt }: { teeOffAt: string | null }) {
         <dt className={TERM}>{t('teeOff')}</dt>
         <dd className={VALUE}>
           <time dateTime={teeOffAt}>{when.time}</time>
+          {/* #3099: a small line under the clock, so the 22 px time keeps its column. */}
+          {when.zoneSuffix && (
+            <span className="block font-sans text-xs leading-[normal] font-normal text-muted">
+              {when.zoneSuffix.trim()}
+            </span>
+          )}
         </dd>
       </div>
     </dl>

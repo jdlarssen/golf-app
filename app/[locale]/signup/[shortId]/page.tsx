@@ -33,7 +33,8 @@ import { suggestTeamName } from '@/lib/games/teamName';
 import type { GameSeats } from '@/lib/games/seatCapacity';
 import { firstName } from '@/lib/firstName';
 import { nameInitials } from '@/lib/names/initials';
-import { formatDate, formatShortDayMonthLocale, formatTeeOffTimeLocale } from '@/lib/i18n/format';
+import { formatDate, formatShortDayMonthLocale, formatTeeOffClockLocale } from '@/lib/i18n/format';
+import { OSLO_ZONE, zoneParts } from '@/lib/format/zoneTime';
 import {
   isPubliclyViewable,
   signupSourceFromParam,
@@ -173,6 +174,7 @@ export default async function PåmeldingPage({
           courseName={game.courses?.name ?? null}
           teeName={game.tee_box?.name ?? null}
           teeOffAt={game.scheduled_tee_off_at}
+          teeOffZone={game.timezone}
           roster={roster}
           joinHref={`/login?next=${encodeURIComponent(`/signup/${shortId}${srcSuffix}`)}`}
           posterHref={`/signup/${shortId}/plakat`}
@@ -352,6 +354,7 @@ export default async function PåmeldingPage({
         ownInitials: nameInitials(profile.name),
         meta: teamFormMeta(t, locale as AppLocale, {
           teeOffAt: game.scheduled_tee_off_at,
+          teeOffZone: game.timezone,
           courseName: game.courses?.name ?? null,
           seats,
         }),
@@ -434,6 +437,7 @@ export default async function PåmeldingPage({
           gameMode={game.game_mode}
           modeConfig={game.mode_config}
           teeOffAt={game.scheduled_tee_off_at}
+          teeOffZone={game.timezone}
           courseName={game.courses?.name ?? null}
           teeName={game.tee_box?.name ?? null}
           socialProof={socialProof}
@@ -495,17 +499,32 @@ type SignupT = ReturnType<typeof getTranslations<'signup'>> extends Promise<infe
 function teamFormMeta(
   t: SignupT,
   locale: AppLocale,
-  { teeOffAt, courseName, seats }: { teeOffAt: string | null; courseName: string | null; seats: GameSeats | null },
+  {
+    teeOffAt,
+    teeOffZone,
+    courseName,
+    seats,
+  }: {
+    teeOffAt: string | null;
+    teeOffZone?: string | null;
+    courseName: string | null;
+    seats: GameSeats | null;
+  },
 ): string | null {
   const parts: string[] = [];
   const d = teeOffAt ? new Date(teeOffAt) : null;
   if (d && !Number.isNaN(d.getTime())) {
-    const weekday = formatDate(d, locale, { timeZone: 'Europe/Oslo', weekday: 'short' }).replace(/\.$/, '');
+    // #3099: the round's clock. `formatShortDayMonthLocale` is Oslo-pinned, so
+    // it gets noon UTC of the round's calendar day (the same day in Oslo).
+    const zone = teeOffZone || OSLO_ZONE;
+    const p = zoneParts(d, zone);
+    const roundDay = new Date(Date.UTC(p.year, p.month, p.day, 12));
+    const weekday = formatDate(d, locale, { timeZone: zone, weekday: 'short' }).replace(/\.$/, '');
     parts.push(
       t('teamForm.when', {
         weekday: weekday.charAt(0).toUpperCase() + weekday.slice(1),
-        date: formatShortDayMonthLocale(d, locale),
-        time: formatTeeOffTimeLocale(d, locale),
+        date: formatShortDayMonthLocale(roundDay, locale),
+        time: formatTeeOffClockLocale(d, locale, zone),
       }),
     );
   }

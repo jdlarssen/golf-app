@@ -77,7 +77,7 @@ export async function saveCupPlan(
   let scheduledTeeOffAt: string | null = null;
   if (teeOffRaw !== '') {
     try {
-      scheduledTeeOffAt = parseOsloDateTimeLocal(teeOffRaw);
+      scheduledTeeOffAt = parseOsloDateTimeLocal(teeOffRaw); // Oslo med vilje, #3099
     } catch {
       return { error: 'plan_tee_off_invalid' };
     }

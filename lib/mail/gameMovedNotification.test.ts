@@ -67,6 +67,17 @@ describe('sendGameMovedNotification', () => {
     expect(bodyLineHtml(payload.html)).toMatchInlineSnapshot(`"<strong>Lørdagsrunden</strong> har fått ny tid: søndag 4. okt. kl. 09:00. Samme bane og tee."`);
   });
 
+  // #3099: 06:00 UTC on 2026-12-20 is 10:00 in Dubai (07:00 in Oslo).
+  it('a round in another zone says the clock there, with «lokal tid»', async () => {
+    const dubai = { ...baseParams, teeOffAt: '2026-12-20T06:00:00.000Z', timezone: 'Asia/Dubai' };
+    const no = await send(dubai);
+    expect(no.text).toContain('har fått ny tid: søndag 20. des. kl. 10:00 lokal tid. Samme bane og tee.');
+    expect(bodyLineHtml(no.html)).toContain('kl. 10:00 lokal tid');
+    sendMock.mockClear();
+    const en = await send({ ...dubai, locale: 'en' });
+    expect(en.text).toContain('has a new time: Sunday, Dec 20 at 10:00 local time. Same course and tees.');
+  });
+
   it('course or tee changed too, no name', async () => {
     const payload = await send({ ...baseParams, courseChanged: true, recipientFirstName: null });
     expect(payload.text).toMatchInlineSnapshot(`

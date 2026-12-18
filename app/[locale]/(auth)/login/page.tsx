@@ -31,7 +31,7 @@ import {
 import { localizeGameName } from '@/lib/games/autoGameName';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { parseSentAt, resendWaitSeconds } from '@/lib/auth/otpResend';
-import { formatTeeOffParts } from '@/lib/i18n/format';
+import { formatTeeOffClockLocale, formatTeeOffDateLocale } from '@/lib/i18n/format';
 import { firstName } from '@/lib/firstName';
 import { nameInitials } from '@/lib/names/initials';
 import { first, resolveErrorCode } from '@/lib/url/searchParams';
@@ -82,8 +82,14 @@ async function verifyStepInvite(ctx: InviteLoginContext): Promise<LoginBandInvit
   const inviter = firstName(ctx.inviterName);
   const game = localizeGameName(ctx.gameName, ctx.courseName, locale);
   const teeOff = ctx.teeOffAt ? new Date(ctx.teeOffAt) : null;
+  // #3099: the round's clock; «lokal tid» follows the time when it is not Oslo's.
   const when =
-    teeOff && !Number.isNaN(teeOff.getTime()) ? formatTeeOffParts(teeOff, locale) : null;
+    teeOff && !Number.isNaN(teeOff.getTime())
+      ? {
+          date: formatTeeOffDateLocale(teeOff, locale, ctx.teeOffZone),
+          time: formatTeeOffClockLocale(teeOff, locale, ctx.teeOffZone),
+        }
+      : null;
   return {
     initials: inviter ? nameInitials(ctx.inviterName) : null,
     title: inviter ? tBand('invitedBy', { name: inviter }) : tBand('invitedFallback'),
@@ -169,6 +175,7 @@ export default async function LoginPage({
         gameMode={inviteCtx.gameMode as GameMode}
         modeConfig={inviteCtx.modeConfig}
         teeOffAt={inviteCtx.teeOffAt}
+        teeOffZone={inviteCtx.teeOffZone}
         courseName={inviteCtx.courseName}
         teeName={inviteCtx.teeName}
         socialProof={socialProof}

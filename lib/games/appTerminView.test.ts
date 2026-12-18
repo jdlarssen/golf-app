@@ -132,6 +132,18 @@ describe('buildAppTerminView', () => {
     ]);
   });
 
+  it('carries the round\'s zone on its row, for the app to show the clock there (#3099)', () => {
+    const view = buildAppTerminView(
+      { openGames: [open({ id: 'dubai', timezone: 'Asia/Dubai' }), open({ id: 'oslo' })], pendingRequests: [] },
+      new Map(),
+      {},
+    );
+    expect(view.entries.map((e) => [e.id, e.timezone])).toEqual([
+      ['dubai', 'Asia/Dubai'],
+      ['oslo', undefined],
+    ]);
+  });
+
   it('marks a capped round at its cap as full', () => {
     const full = buildAppTerminView(data, seats, {}).entries.find((e) => e.id === 'o2');
     expect(full).toMatchObject({ full: true, capacity: { cap: 8, held: 8 } });

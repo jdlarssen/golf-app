@@ -32,7 +32,11 @@ import { StreakChip } from '@/components/stats/StreakChip';
 import { getUserStreak } from '@/lib/stats/getUserStreak';
 import { MIN_STREAK_WEEKS } from '@/lib/stats/streak';
 import { firstName } from '@/lib/firstName';
-import { formatTeeOffParts, formatWeekdayDayMonthOsloLocale } from '@/lib/i18n/format';
+import {
+  formatTeeOffClockLocale,
+  formatTeeOffDateLocale,
+  formatWeekdayDayMonthOsloLocale,
+} from '@/lib/i18n/format';
 import { teeOffProximity } from '@/lib/format/teeOffProximity';
 import { getFinishedGamesForUser } from '@/lib/games/getFinishedGamesForUser';
 import { toFinishedEntries } from '@/lib/games/finishedEntries';
@@ -203,7 +207,7 @@ const activeGamesQuery = (
       // render as cards); `tournament_id`/`created_at` + the cup name embed let
       // us pair the two host halves of a split cup day into one merged card.
       // #2214: the cup's status drops matches in a finished cup (see below).
-      'game_id, team_number, flight_number, submitted_at, withdrawn_at, approved_at, games!inner(id, name, status, ended_at, scheduled_tee_off_at, created_at, tournament_id, require_peer_approval, game_mode, hole_segment, start_type, courses(name), tournament:tournaments(name, status))',
+      'game_id, team_number, flight_number, submitted_at, withdrawn_at, approved_at, games!inner(id, name, status, ended_at, scheduled_tee_off_at, timezone, created_at, tournament_id, require_peer_approval, game_mode, hole_segment, start_type, courses(name), tournament:tournaments(name, status))',
     )
     .eq('user_id', userId)
     .in('games.status', ['draft', 'scheduled', 'active'])
@@ -507,7 +511,13 @@ async function HomeBody() {
       ? new Date(g.scheduled_tee_off_at)
       : null;
     const prox = teeOffProximity(g.scheduled_tee_off_at, now);
-    const teeParts = teeOff ? formatTeeOffParts(teeOff, locale) : null;
+    // #3099: the round's own clock; the time carries «lokal tid» for another zone.
+    const teeParts = teeOff
+      ? {
+          date: formatTeeOffDateLocale(teeOff, locale, g.timezone),
+          time: formatTeeOffClockLocale(teeOff, locale, g.timezone),
+        }
+      : null;
     return (
       <GameRowCard
         key={g.id}
@@ -669,7 +679,12 @@ async function HomeBody() {
       ? new Date(front9.scheduled_tee_off_at)
       : null;
     const prox = teeOffProximity(front9.scheduled_tee_off_at, now);
-    const teeParts = teeOff ? formatTeeOffParts(teeOff, locale) : null;
+    const teeParts = teeOff
+      ? {
+          date: formatTeeOffDateLocale(teeOff, locale, front9.timezone),
+          time: formatTeeOffClockLocale(teeOff, locale, front9.timezone),
+        }
+      : null;
     return (
       <GameRowCard
         key={`${e.tournamentId}:${e.dayKey}`}

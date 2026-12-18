@@ -38,6 +38,7 @@ type MovedGameRow = {
   game_mode: GameMode;
   mode_config: { team_size?: number } | null;
   tee_interval_minutes: number | null;
+  timezone: string;
 };
 
 type MovedRosterRow = GameMovedRosterRow & Omit<TeeTimePlayer, 'user_id' | 'withdrawn_at'>;
@@ -54,6 +55,8 @@ export async function loadGameMovedRecipients(params: {
   excludeUserIds?: readonly string[];
 }): Promise<{
   gameName: string;
+  /** #3099: the round's zone, for the clock the varsel and the mail show. */
+  timezone: string;
   recipients: GameMovedRecipient[];
   /** #2451: the round without its tee-off, for each player's own start time. */
   round: Omit<TeeTimeRound<MovedRosterRow>, 'scheduled_tee_off_at'>;
@@ -62,7 +65,7 @@ export async function loadGameMovedRecipients(params: {
   const [gameRes, rosterRes] = await Promise.all([
     admin
       .from('games')
-      .select('name, created_by, game_mode, mode_config, tee_interval_minutes')
+      .select('name, created_by, game_mode, mode_config, tee_interval_minutes, timezone')
       .eq('id', params.gameId)
       .maybeSingle<MovedGameRow>(),
     admin
@@ -89,6 +92,7 @@ export async function loadGameMovedRecipients(params: {
   const names = await readNames(admin, ids);
   return {
     gameName: gameRes.data.name,
+    timezone: gameRes.data.timezone,
     recipients: ids.map((userId) => ({
       userId,
       shortName: inboxPerson(displayNameForOthers(names.get(userId) ?? noName))?.short ?? null,
@@ -142,7 +146,7 @@ export async function notifyGameMoved(params: {
   try {
     const loaded = await loadGameMovedRecipients(params);
     if (!loaded || loaded.recipients.length === 0) return { notified: [] };
-    const { gameName, recipients, round } = loaded;
+    const { gameName, timezone, recipients, round } = loaded;
     const ids = recipients.map((r) => r.userId);
 
     const admin = getAdminClient();
@@ -174,6 +178,7 @@ export async function notifyGameMoved(params: {
             game_id: gameId,
             game_name: gameName,
             tee_off_at: teeOffAt,
+            ...(timezone ? { timezone } : {}),
             course_changed: courseChanged,
             moved_by_name: movedByName,
             ...(own ? { own_tee_off_at: own } : {}),
@@ -206,7 +211,7 @@ export async function notifyGameMoved(params: {
       }
     }
 
-    await sendMails(admin, { gameId, gameName, teeOffAt, courseChanged, userIds: mailIds });
+    await sendMails(admin, { gameId, gameName, teeOffAt, timezone, courseChanged, userIds: mailIds });
     return { notified };
   } catch (err) {
     console.error('[notifyGameMoved] failed', { gameId, err });
@@ -230,7 +235,14 @@ async function readNames(admin: AdminClient, ids: readonly string[]): Promise<Ma
 /** The mail to the players who are away. Best-effort, per player. */
 async function sendMails(
   admin: AdminClient,
-  opts: { gameId: string; gameName: string; teeOffAt: string; courseChanged: boolean; userIds: string[] },
+  opts: {
+    gameId: string;
+    gameName: string;
+    teeOffAt: string;
+    timezone: string;
+    courseChanged: boolean;
+    userIds: string[];
+  },
 ): Promise<void> {
   if (opts.userIds.length === 0) return;
   try {
@@ -256,6 +268,7 @@ async function sendMails(
           gameName: opts.gameName,
           gameId: opts.gameId,
           teeOffAt: opts.teeOffAt,
+          timezone: opts.timezone,
           courseChanged: opts.courseChanged,
           locale: user?.locale ?? null,
         });

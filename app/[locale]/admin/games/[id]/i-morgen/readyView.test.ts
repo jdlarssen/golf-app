@@ -122,6 +122,17 @@ describe('buildReadyView', () => {
     ]);
   });
 
+  // #3099: a round in another zone is read on its own clock, with «lokal tid».
+  it('a round in Dubai: the tee-off lines say 10:00 lokal tid', () => {
+    const v = view(confirmedSeven, {
+      teeOffIso: '2026-12-20T06:00:00.000Z',
+      zone: 'Asia/Dubai',
+      now: Date.parse('2026-12-18T18:00:00.000Z'),
+    });
+    expect(v.kicker).toBe('Lørdagsrunden · søndag 20. des. 10:00 lokal tid');
+    expect(v.rows[1].sub).toBe('Tee-off søndag 20. des. kl. 10:00 lokal tid');
+  });
+
   it('two players with the same first name are shown in full', () => {
     const v = view([person('Kari Lund'), person('Kari Berg'), person('Ola Nordmann')]);
     expect(v.rows[0].sub).toBe('Kari Berg, Kari Lund og Ola');

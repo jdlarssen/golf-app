@@ -4,7 +4,13 @@ import { withdrawLockedByDelivery } from '@/lib/league/leagueMarker';
 import { Suspense } from 'react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
-import { formatNumber, formatTeeOffTimeLocale, formatTeeOffDateLocale } from '@/lib/i18n/format';
+import {
+  formatNumber,
+  formatTeeOffClockLocale,
+  formatTeeOffDateLocale,
+  formatTeeOffTimeLocale,
+} from '@/lib/i18n/format';
+import { OSLO_ZONE, teeOffZoneSuffix } from '@/lib/format/zoneTime';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { notFound } from 'next/navigation';
 import { redirect } from '@/i18n/navigation';
@@ -322,6 +328,8 @@ export default async function GameHomePage({
 
   let game: GameRow = {
     ...gwp.game,
+    // #3099: a cache entry from before the column counts as Norwegian.
+    timezone: gwp.game.timezone ?? OSLO_ZONE,
     courses: joinsRes.data.courses,
     tee_boxes: joinsRes.data.tee_boxes,
   };
@@ -854,7 +862,7 @@ export default async function GameHomePage({
       if (!own) return null;
       const byFlight = game.game_mode === 'best_ball' || flightIsFreeGrouping(game.game_mode, teamSize);
       return {
-        time: formatTeeOffTimeLocale(new Date(own.teeOffAt), locale),
+        time: formatTeeOffClockLocale(new Date(own.teeOffAt), locale, game.timezone),
         flight: byFlight ? own.group : null,
         team: byFlight ? null : me.team_number,
       };
@@ -1006,10 +1014,11 @@ export default async function GameHomePage({
               {teeOffDate ? (
                 <>
                   <p className="mt-1 font-serif text-[22px] font-semibold tracking-[-0.02em] text-text tabular-nums">
-                    {formatTeeOffTimeLocale(teeOffDate, locale)}
+                    {formatTeeOffTimeLocale(teeOffDate, locale, game.timezone)}
                   </p>
                   <p className="mt-1 text-[11px] text-muted">
-                    {formatTeeOffDateLocale(teeOffDate, locale)}
+                    {formatTeeOffDateLocale(teeOffDate, locale, game.timezone)}
+                    {teeOffZoneSuffix(game.timezone, locale) && ` ·${teeOffZoneSuffix(game.timezone, locale)}`}
                   </p>
                 </>
               ) : (
@@ -1578,8 +1587,8 @@ export default async function GameHomePage({
                   <p className="text-sm text-text tabular-nums">
                     {t('draftTeeOffPlanned')}{' '}
                     <span className="font-medium">
-                      {formatTeeOffDateLocale(draftTeeOffDate, locale)} {t('draftTeeOffDateAt')}{' '}
-                      {formatTeeOffTimeLocale(draftTeeOffDate, locale)}
+                      {formatTeeOffDateLocale(draftTeeOffDate, locale, game.timezone)} {t('draftTeeOffDateAt')}{' '}
+                      {formatTeeOffClockLocale(draftTeeOffDate, locale, game.timezone)}
                     </span>
                   </p>
                 ) : (
