@@ -21,6 +21,7 @@ const COMMON: CommonSetup = {
 async function renderStep(mode: AppGameMode, setup: ModeSetup = {}) {
   await render(
     <SetupStep
+      sections={['format', 'handicap']}
       mode={mode}
       common={COMMON}
       onCommon={() => {}}
@@ -60,6 +61,7 @@ describe('SetupStep — lag-handicap og patsome-andel (#3002)', () => {
   ) {
     await render(
       <SetupStep
+        sections={['format', 'handicap']}
         mode={mode}
         common={COMMON}
         onCommon={() => {}}
@@ -137,6 +139,7 @@ describe('SetupStep — lag-handicapet som på nettet (#3002)', () => {
     const [text, setText] = useState<SetupText>({ allowance: '', krPerUnit: '' });
     return (
       <SetupStep
+        sections={['format', 'handicap']}
         mode="texas_scramble"
         common={COMMON}
         onCommon={() => {}}
@@ -190,6 +193,7 @@ describe('SetupStep — Ambrose: Standard er formelen (#3002)', () => {
     const [text, setText] = useState<SetupText>({ allowance: '', krPerUnit: '' });
     return (
       <SetupStep
+        sections={['format', 'handicap']}
         mode="ambrose"
         common={COMMON}
         onCommon={() => {}}

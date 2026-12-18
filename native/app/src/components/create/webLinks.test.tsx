@@ -28,6 +28,7 @@ import { SummaryStep } from './SummaryStep';
 // sine, og de kobler på Supabase-klienten ved import. Ingen av testene her
 // leser noe fra basen.
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
+jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
 
 describe('veiviserens lenkeknapper (#1891)', () => {
   it('gir en vei videre når ingen formater er slått på', async () => {
@@ -107,8 +108,12 @@ describe('veiviserens lenkeknapper (#1891)', () => {
 
   it('gir en vei videre når formatet ikke kan opprettes i appen — og bare da', async () => {
     const props = {
-      lines: [],
-      warnings: [],
+      name: 'Torsdagsrunden',
+      onName: jest.fn(),
+      cardWhen: null,
+      cardDetails: 'Stableford',
+      checklist: [],
+      settings: [],
       busy: false,
       canPublish: true,
       onPublish: jest.fn(),
@@ -134,17 +139,10 @@ describe('veiviserens lenkeknapper (#1891)', () => {
     // #1979 og #2441: profilknappen hører til merknaden om din egen profil, og
     // nettlenken til feilen. De er uavhengige: hver vises av sin egen grunn, og
     // den ene tar ikke plassen til den andre.
-    const pendingSelf = [
-      {
-        key: 'pending-self',
-        text: 'Profilen din mangler navn eller handicap.',
-        action: 'profile' as const,
-      },
-    ];
     await rerender(
       <SummaryStep
         {...props}
-        warnings={pendingSelf}
+        selfPending
         error="Dette formatet opprettes på nettsiden ennå."
         errorAction="web"
         onEditProfile={jest.fn()}
@@ -169,7 +167,7 @@ describe('veiviserens lenkeknapper (#1891)', () => {
     await rerender(
       <SummaryStep
         {...props}
-        warnings={pendingSelf}
+        selfPending
         error={null}
         onEditProfile={jest.fn()}
       />,

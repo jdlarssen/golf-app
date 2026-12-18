@@ -49,9 +49,7 @@ export function describeCreateGameFailure(error: CreateGameFailure): string {
     case 'team_registration_unsupported_mode':
       return 'Lagpåmelding funker ikke med dette formatet. Velg «Individuelt», eller bytt til et format som spilles i lag.';
 
-    // #2482: «Plasser og frist» — appens veiviser setter ikke disse feltene
-    // ennå (neste appbygg), men unionen er delt med webben, så switchen må
-    // ha en setning likevel.
+    // #2482: «Plasser og frist». Appen setter feltene på «Klar?» fra #3097 PR 2.
     case 'bad_registration_cap':
       return 'Antall plasser passer ikke med formatet. Sett et nytt tall under «Plasser og frist».';
     case 'bad_signup_deadline':

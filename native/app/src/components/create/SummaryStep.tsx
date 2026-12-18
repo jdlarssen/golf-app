@@ -1,46 +1,30 @@
 // native/app/src/components/create/SummaryStep.tsx
-// Native N6a (#1854): siste steg — les gjennom, publiser.
+// #3097 PR 2: siste steg, «Klar?», som nettets `ReadyStep`
+// (`Nyttspill-forslag-klar`, `-ark`, `-plasser`, `-gjenta`).
 //
-// Rent presentasjons-lag: skjermen har alle valgene og setter dem sammen til
-// linjer, så denne fila aldri kan komme til å vise noe annet enn det som
-// faktisk sendes.
+// Øverst invitasjonen slik gjengen får den, med navnet som felt. Under den
+// sjekklista med Bane, Format, Tee-off og Spillere, hver med status og «Endre».
+// Ved åpen påmelding og godkjenning står «Plasser og frist». Så INNSTILLINGER:
+// én rad per innstilling med verdien som er satt, og «Endre» åpner et
+// bunn-ark med bare den radens felt. «Gjenta hver uke» står under, og
+// «Publiser og del invitasjonen» nederst.
 //
-// Merknadene er MERKNADER, ikke sperrer. Et lag uten tildeling betyr at
-// spilleren droppes fra runden (samme regel som på web), og det skal stå her —
-// men det stopper ikke publiseringen. Porten for et halvferdig lag er STARTEN
-// av runden, ikke opprettelsen.
-//
+// Rent presentasjons-lag: skjermen bygger radene med de delte reglene og gir
+// arkene sine felt, så denne fila aldri kan vise noe annet enn det som sendes.
 // Knappen låses mens skrivingen pågår og åpnes igjen ved feil: et dobbelttrykk
-// ville laget to runder, og en knapp som blir stående grå etter en feilet
-// skriving ser ut som om noe ble lagret.
+// ville laget to runder.
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Tap } from '../Tap';
-import {
-  CREATE_ON_WEB_LABEL,
-  CREATE_ON_WEB_PATH,
-  EDIT_PROFILE_LABEL,
-} from '../../lib/createGameCopy';
+import type { ReadySettingsKey } from '../../../../../app/[locale]/admin/games/new/sections/readySettingsRules';
+import { CREATE_ON_WEB_LABEL, CREATE_ON_WEB_PATH, EDIT_PROFILE_LABEL } from '../../lib/createGameCopy';
+import { READY_TEXT, SETTINGS_TEXT } from '../../lib/readyCopy';
 import { REPEAT_WEEKLY_KICKER, REPEAT_WEEKLY_TITLE } from '../../lib/repeatWeeklyCopy';
-import { useTheme } from '../../theme';
+import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
-import { Note, ToggleRow } from './primitives';
-
-export interface SummaryLine {
-  key: string;
-  label: string;
-  value: string;
-}
-
-export interface SummaryWarning {
-  key: string;
-  text: string;
-  /**
-   * `'profile'`: din egen profil mangler navn eller handicap (#1979, #2441).
-   * «Rediger profil» står rett under merknaden. Profilen stopper ikke
-   * publiseringen, bare starten, så knappen hører til merknaden og ikke feilen.
-   */
-  action?: 'profile';
-}
+import { ToggleRow } from './primitives';
+import { Checklist, InvitationCard, Kicker, SettingsRows, type ChecklistRow } from './ReadyParts';
+import { SettingsSheet } from './SettingsSheet';
 
 /**
  * #2460 «Gjenta hver uke». Skjermen gir den bare der runden kan gjentas
@@ -53,109 +37,159 @@ export interface RepeatWeeklyControl {
   nextText: string;
 }
 
+/** En INNSTILLINGER-rad med verdien og feltene arket viser. */
+export interface SettingsEntry {
+  key: ReadySettingsKey;
+  value: string;
+  sheet: ReactNode;
+}
+
 export function SummaryStep({
-  lines,
-  warnings,
+  name,
+  onName,
+  cardWhen,
+  cardDetails,
+  checklist,
+  seats = null,
+  settings,
   repeatWeekly = null,
+  selfPending = false,
+  onEditProfile,
+  missingLine = null,
   error,
   errorAction = null,
-  onEditProfile,
   busy,
   canPublish,
   onPublish,
 }: {
-  lines: readonly SummaryLine[];
-  warnings: readonly SummaryWarning[];
+  name: string;
+  onName: (name: string) => void;
+  cardWhen: string | null;
+  cardDetails: string;
+  checklist: readonly ChecklistRow[];
+  /** «Plasser og frist», bare ved åpen påmelding og godkjenning. */
+  seats?: ReactNode;
+  settings: readonly SettingsEntry[];
   repeatWeekly?: RepeatWeeklyControl | null;
+  /**
+   * Din egen profil mangler navn eller handicap (#1979, #2441). Stopper ikke
+   * publiseringen, bare starten, så «Rediger profil» står under sjekklista.
+   */
+  selfPending?: boolean;
+  onEditProfile?: () => void;
+  /** «Mangler: …» under knappen når den er grå, som nettet. */
+  missingLine?: string | null;
   error: string | null;
   /**
-   * Hvor veien videre går, hvis den finnes.
-   *
-   *  - `'web'`     — formatet finnes, men appen har ikke flaten (#1891).
-   *  - `null`      — feilen løses her, eller ikke i det hele tatt.
-   *
-   * Skjermen avgjør hvilken (`createFailureBelongsOnWeb`); her rendres bare
-   * knappen, så to steder ikke kan bli uenige om hvilke koder det gjelder.
+   * `'web'`: formatet finnes, men appen har ikke flaten (#1891). Skjermen
+   * avgjør (`createFailureBelongsOnWeb`); her rendres bare knappen.
    */
   errorAction?: 'web' | null;
-  /** Kalles av merknadens `'profile'`-knapp. Skjermen eier navigasjonen. */
-  onEditProfile?: () => void;
   busy: boolean;
-  /** Falsk når et påkrevd valg mangler — knappen står, men gjør ingenting. */
   canPublish: boolean;
   onPublish: () => void;
 }) {
-  const { ui } = useTheme();
+  const { colors, ui } = useTheme();
+  const [open, setOpen] = useState<ReadySettingsKey | null>(null);
+  const openEntry = settings.find((entry) => entry.key === open) ?? null;
 
   return (
     <View testID="create-step-summary">
-      <Text style={ui.title}>Klar til å fyre opp?</Text>
+      <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+        {READY_TEXT.title}
+      </Text>
+      <Text style={[styles.subtitle, { color: colors.muted }]}>{READY_TEXT.subtitle}</Text>
 
-      <View style={ui.card}>
-        {lines.map((line) => (
-          <View key={line.key}>
-            <Text style={ui.label}>{line.label}</Text>
-            <Text style={ui.body} testID={`create-summary-${line.key}`}>
-              {line.value}
-            </Text>
-          </View>
-        ))}
-      </View>
+      <InvitationCard name={name} onName={onName} when={cardWhen} details={cardDetails} />
+
+      <Checklist rows={checklist} />
+
+      {selfPending && onEditProfile ? (
+        <Tap
+          testID="create-warning-profile"
+          accessibilityRole="button"
+          style={[ui.buttonSecondary, styles.profile]}
+          onPress={onEditProfile}
+        >
+          <Text style={ui.buttonSecondaryText}>{EDIT_PROFILE_LABEL}</Text>
+        </Tap>
+      ) : null}
+
+      {seats}
+
+      <Kicker>{SETTINGS_TEXT.kicker}</Kicker>
+      <SettingsRows
+        rows={settings.map((entry) => ({
+          key: entry.key,
+          label: SETTINGS_TEXT.rows[entry.key],
+          value: entry.value,
+          onEdit: () => setOpen(entry.key),
+        }))}
+      />
 
       {repeatWeekly ? (
         <>
-          <Text style={ui.sectionTitle}>{REPEAT_WEEKLY_KICKER}</Text>
-          <ToggleRow
-            testID="create-repeat-weekly"
-            label={REPEAT_WEEKLY_TITLE}
-            hint={repeatWeekly.value ? repeatWeekly.nextText : undefined}
-            value={repeatWeekly.value}
-            onChange={repeatWeekly.onChange}
-          />
+          <Kicker>{REPEAT_WEEKLY_KICKER}</Kicker>
+          <View style={[styles.repeat, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <ToggleRow
+              testID="create-repeat-weekly"
+              label={REPEAT_WEEKLY_TITLE}
+              hint={repeatWeekly.value ? repeatWeekly.nextText : undefined}
+              value={repeatWeekly.value}
+              onChange={repeatWeekly.onChange}
+            />
+          </View>
         </>
       ) : null}
 
-      {warnings.map((warning) => (
-        <View key={warning.key}>
-          <Note testID={`create-warning-${warning.key}`}>{warning.text}</Note>
-          {warning.action === 'profile' && onEditProfile ? (
-            <Tap
-              testID="create-warning-profile"
-              accessibilityRole="button"
-              style={ui.buttonSecondary}
-              onPress={onEditProfile}
-            >
-              <Text style={ui.buttonSecondaryText}>{EDIT_PROFILE_LABEL}</Text>
-            </Tap>
-          ) : null}
-        </View>
-      ))}
+      {error ? (
+        <Text style={[ui.error, styles.error]} testID="create-error">
+          {error}
+        </Text>
+      ) : null}
+      {error && errorAction === 'web' ? (
+        <WebLinkButton label={CREATE_ON_WEB_LABEL} path={CREATE_ON_WEB_PATH} testID="create-error-link" />
+      ) : null}
 
       <Tap
         testID="create-publish"
         accessibilityRole="button"
-        style={[ui.button, (busy || !canPublish) && styles.dimmed]}
+        accessibilityState={{ disabled: busy || !canPublish }}
+        style={[styles.publish, { backgroundColor: colors.primary }, (busy || !canPublish) && styles.dimmed]}
         disabled={busy || !canPublish}
         onPress={onPublish}
       >
-        <Text style={ui.buttonText}>{busy ? 'Oppretter …' : 'Publiser spillet'}</Text>
+        <Text style={[styles.publishText, { color: colors.onPrimary }]}>
+          {busy ? READY_TEXT.publishPending : READY_TEXT.publishButton}
+        </Text>
       </Tap>
-
-      {error ? (
-        <Text style={ui.error} testID="create-error">
-          {error}
+      {missingLine && !canPublish ? (
+        <Text style={[styles.missing, { color: colors.warningText }]} testID="create-publish-missing">
+          {missingLine}
         </Text>
       ) : null}
 
-      {error && errorAction === 'web' ? (
-        <WebLinkButton
-          label={CREATE_ON_WEB_LABEL}
-          path={CREATE_ON_WEB_PATH}
-          testID="create-error-link"
-        />
-      ) : null}
+      <SettingsSheet
+        open={openEntry !== null}
+        title={openEntry ? SETTINGS_TEXT.rows[openEntry.key] : ''}
+        onClose={() => setOpen(null)}
+        testID={`ready-sheet-${open ?? 'none'}`}
+      >
+        {openEntry?.sheet}
+      </SettingsSheet>
     </View>
   );
 }
 
-const styles = StyleSheet.create({ dimmed: { opacity: 0.5 } });
+const styles = StyleSheet.create({
+  // Tegningen: Fraunces 26, så 13 pt dempet linje 4 under.
+  title: { ...fraunces(500, 26, 29.9) },
+  subtitle: { ...interLine(13, 16), fontFamily: FONTS.sans, marginTop: 4 },
+  profile: { marginTop: 12 },
+  repeat: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingBottom: 12 },
+  error: { marginTop: 16 },
+  publish: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
+  publishText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  missing: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sansSemiBold, textAlign: 'center', marginTop: 8 },
+  dimmed: { opacity: 0.5 },
+});

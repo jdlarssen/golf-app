@@ -18,7 +18,7 @@
 // dobbelttrykk eller en kø-retry ville laget to runder. Offline svarer vi
 // derfor rolig i stedet for å la det se ut som en databasefeil.
 import { usePreventRemove } from '@react-navigation/native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { ClubPicker } from '../components/create/ClubPicker';
@@ -26,15 +26,41 @@ import { CourseStep } from '../components/create/CourseStep';
 import { FormatStep } from '../components/create/FormatStep';
 import { PlayersStep } from '../components/create/PlayersStep';
 import { RegistrationChoice } from '../components/create/RegistrationChoice';
+import { SummaryStep, type SettingsEntry } from '../components/create/SummaryStep';
+import { SeatsAndDeadline, type ChecklistRow } from '../components/create/ReadyParts';
 import {
-  SummaryStep,
-  type SummaryLine,
-  type SummaryWarning,
-} from '../components/create/SummaryStep';
+  playersSummary,
+  sourceKeyFor,
+  formatRowParts,
+} from '../../../../app/[locale]/admin/games/new/sections/readyChecklistRules';
+import { readySettingsRows } from '../../../../app/[locale]/admin/games/new/sections/readySettingsRules';
+import {
+  capInBounds,
+  capStep,
+  flightsOfFour,
+  showsSeatsAndDeadline,
+} from '../../../../app/[locale]/admin/games/new/sections/seatsAndDeadlineRules';
+import { effectiveRegistrationCap, organizerCapBounds } from '../../../../lib/wizard/fitsPlayerCount';
+import { isTeeOffInPast } from '../../../../lib/games/gamePayload';
+import { isMatchplayFamily } from '../../../../lib/scoring/modes/types';
+import {
+  defaultHcpAllowancePct,
+  defaultTeamHandicapPct,
+  defaultTeamHandicapRule,
+} from '../../../../lib/games/formatSetupDefaults';
+import { formatTeeOffLongDate } from '../../../../lib/format/teeOff';
+import {
+  READY_TEXT,
+  cardWhenText,
+  checklistTeeOffText,
+  invitationWhen,
+  playersSummaryText,
+  settingsValueText,
+  teeName,
+} from '../lib/readyCopy';
 import type { FeeDraft } from '../components/create/FeeAndPrizes';
 import { activePrizeSlots, countPrizesInPlay, emptyPrizeDraft, prizeShapeFor } from '../../../../lib/games/prizes';
-import { PAYMENT_TEXT, PRIZE_TEXT } from '../lib/paymentCopy';
-import type { CommonSetup, SetupText } from '../components/create/SetupStep';
+import type { CommonSetup, SetupSection, SetupText } from '../components/create/SetupStep';
 import { SetupStep } from '../components/create/SetupStep';
 import { TypeStep } from '../components/create/TypeStep';
 import {
@@ -62,7 +88,6 @@ import {
 } from '../../../../lib/games/registration';
 import {
   REGISTRATION_TEXT,
-  registrationSummary,
   type AppRegistrationType,
 } from '../lib/registrationCopy';
 import { averagePctToSumPct } from '../../../../lib/games/teamHandicapUnit';
@@ -81,7 +106,6 @@ import {
   describePendingOthers,
   PENDING_SELF_NOTE,
 } from '../lib/createGameCopy';
-import { displayName, formatTeeOff } from '../lib/display';
 import {
   describePlayerCounts,
   maxPlayersForMode,
@@ -245,6 +269,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // #2460: «Gjenta hver uke» på «Klar?», arrangørens valg. Om runden kan
   // gjentas i det hele tatt, avgjør `repeatWeeklyAllowed` under.
   const [repeatWeeklyChoice, setRepeatWeekly] = useState(false);
+  // #3097 PR 2: «Plasser og frist» på «Klar?», bare ved påmelding. Ventelista
+  // står på fra start, som på nettet (#2482 F3).
+  const [registrationCap, setRegistrationCap] = useState<number | null>(null);
+  const [signupDeadline, setSignupDeadline] = useState<Date | null>(null);
+  const [waitlistEnabled, setWaitlistEnabled] = useState(true);
   // #3097: gjestene laget med «+ Gjest» i denne veiviseren, og adressene fra
   // «E-post». Gjestene står i lista til veiviseren lukkes, valgt eller ikke.
   const [guests, setGuests] = useState<RosterCandidate[]>([]);
@@ -624,8 +653,14 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       letFriendsSkipGate: registration.letFriendsSkipGate,
       repeatWeekly,
       inviteEmails: sentInviteEmails,
+      registrationCap: capInBounds(
+        registrationCap,
+        organizerCapBounds(gameMode, { team_size: effectiveTeamSize(gameMode, resolvedSetup) }),
+      ),
+      signupDeadlineAt: signupDeadline ? teeOffInstant(signupDeadline) : null,
+      waitlistEnabled,
     };
-  }, [allowancePct, clubId, common, courseId, fee, gameMode, intent, players, registration, repeatWeekly, resolvedSetup, sentInviteEmails, teeBoxId, teeOff]);
+  }, [allowancePct, clubId, common, courseId, fee, gameMode, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, teeBoxId, teeOff, waitlistEnabled]);
 
   // #2570, #3097: bare gjester og ingen e-post betyr at ingen kan føre slag.
   // Samme regel som nettets «Klar?» og publisering (`guestOnlyRoster`).
@@ -857,7 +892,65 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
 
       {step === 'summary' && draft && gameMode ? (
         <SummaryStep
-          lines={summaryLines(draft, gameMode, courses.data, knownPlayers, teeOff)}
+          name={common.name}
+          onName={(name) => {
+            setNameTouched(true);
+            setCommon((prev) => ({ ...prev, name }));
+          }}
+          cardWhen={(() => {
+            const when = invitationWhen(draft.teeOffAt);
+            return when ? cardWhenText(when) : null;
+          })()}
+          cardDetails={cardDetails(draft, gameMode, courses.data)}
+          checklist={readyChecklistRows({
+            draft,
+            mode: gameMode,
+            courses: courses.data,
+            guestsOnly,
+            clubScoped: intent === 'klubb',
+            warnings: summaryWarnings(draft, gameMode, {
+              // #2753: startsperren gjelder bare spillerne på lista. En arrangør som
+              // ikke spiller en klubbturnering, stoppes ikke av egen profil.
+              selfPending: selfPending && draft.players.some((p) => p.userId === userId),
+              othersPending: othersPendingCount(draft, rosterSource, userId),
+              rosterOptional,
+            }),
+            goTo: (target) => setStep(target),
+          })}
+          seats={
+            showsSeatsAndDeadline(registration.mode, intent === 'klubb') ? (
+              <SeatsAndDeadlineFor
+                draft={draft}
+                mode={gameMode}
+                cap={draft.registrationCap ?? null}
+                onCap={setRegistrationCap}
+                deadline={signupDeadline}
+                onDeadline={setSignupDeadline}
+                waitlist={waitlistEnabled}
+                onWaitlist={setWaitlistEnabled}
+              />
+            ) : null
+          }
+          settings={readySettings({
+            draft,
+            mode: gameMode,
+            text: setupText,
+            setup: resolvedSetup,
+            sheet: (sections) => (
+              <SetupStep
+                sections={sections}
+                mode={gameMode}
+                common={common}
+                onCommon={(patch) => setCommon((prev) => ({ ...prev, ...patch }))}
+                setup={setup}
+                onSetup={changeSetup}
+                text={setupText}
+                onText={(patch) => setSetupText((prev) => ({ ...prev, ...patch }))}
+                fee={fee}
+                onFee={(patch) => setFee((prev) => ({ ...prev, ...patch }))}
+              />
+            ),
+          })}
           repeatWeekly={
             repeatWeeklyAllowed
               ? {
@@ -867,22 +960,16 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                 }
               : null
           }
-          warnings={summaryWarnings(draft, gameMode, {
-            // #2753: startsperren gjelder bare spillerne på lista. En arrangør som
-            // ikke spiller en klubbturnering, stoppes ikke av egen profil.
-            selfPending: selfPending && draft.players.some((p) => p.userId === userId),
-            othersPending: othersPendingCount(draft, rosterSource, userId),
-            rosterOptional,
-            guestsOnly,
-          })}
+          selfPending={selfPending && draft.players.some((p) => p.userId === userId)}
+          // #1979: veien ut av «profilen din mangler noe». `EditProfile` ligger i
+          // samme stack, og `returnTo` gjør at Lagre kommer TILBAKE hit. Veiviseren
+          // står montert under, og fokus-lytteren henter profilen på nytt.
+          onEditProfile={() => navigation.navigate('EditProfile', { returnTo: 'CreateGame' })}
+          missingLine={courseId === null || teeBoxId === null ? READY_TEXT.missingPrefix(
+            [courseId === null ? 'bane' : null, teeBoxId === null ? 'tee-boks' : null].filter(Boolean).join(', '),
+          ) : null}
           error={failure?.text ?? null}
           errorAction={failure?.action ?? null}
-          // #1979: veien ut av «profilen din mangler noe», nå under merknaden
-          // (#2441). `EditProfile` ligger i samme stack, og `returnTo` gjør at
-          // Lagre kommer TILBAKE hit i stedet for å legge profil-rommet oppå
-          // veiviseren. Veiviseren står montert under, så alt du har valgt er
-          // der når du er tilbake, og fokus-lytteren henter profilen på nytt.
-          onEditProfile={() => navigation.navigate('EditProfile', { returnTo: 'CreateGame' })}
           busy={busy}
           canPublish={courseId !== null && teeBoxId !== null && everyoneOnRatedTee && !guestsOnly}
           onPublish={() => void publish()}
@@ -972,48 +1059,179 @@ function stepBlocker(
   if (step === 'type' && intent === null) return ARRANGEMENT_TEXT.noIntent;
   if (step === 'format' && gameMode === null) return 'Velg et format for å gå videre.';
   if (step === 'format' && !clubChosen) return CLUB_TEXT.noClub;
-  if (step === 'setup' && name.trim() === '') return 'Gi spillet et navn.';
   if (step === 'course' && (courseId === null || teeBoxId === null)) {
     return 'Velg både bane og tee.';
   }
   return null;
 }
 
-/** Tee-sett i oppsummeringens ordforråd — som `describeTee` i `CourseStep`. */
-const TEE_SET_WORDS: Record<TeeGenderUi, string> = {
-  M: 'herre',
-  D: 'dame',
-  J: 'junior',
-};
+/** En merknad om spillerne på «Klar?» (antall, lag, profiler). Stopper ikke publiseringen. */
+interface SummaryWarning {
+  key: string;
+  text: string;
+  /** Din egen profil: «Rediger profil» står under sjekklista. */
+  action?: 'profile';
+}
 
-export function summaryLines(
-  draft: GameDraft,
-  mode: AppGameMode,
-  courses: CourseOption[] | null,
-  candidates: RosterCandidate[] | null,
-  teeOff: Date,
-): SummaryLine[] {
+/** Banen og teen i utkastet, slått opp i lista. */
+function draftCourse(draft: GameDraft, courses: CourseOption[] | null) {
   const course = (courses ?? []).find((c) => c.id === draft.courseId) ?? null;
   const tee = course?.tees.find((t) => t.id === draft.teeBoxId) ?? null;
-  const nameOf = (userId: string) => {
-    const candidate = (candidates ?? []).find((c) => c.id === userId);
-    return candidate ? displayName(candidate) : 'Deg';
-  };
-  const names = draft.players.map((p) => nameOf(p.userId));
-  // #2840 del 4: en klubbturnering har ikke valget, så raden står bare for en kompisrunde.
-  const club = draft.groupId != null;
+  return { course, tee };
+}
+
+/** «Byneset North · Gul tee · Best ball» under navnet på kortet (nettets `details`). */
+export function cardDetails(draft: GameDraft, mode: AppGameMode, courses: CourseOption[] | null): string {
+  const { course, tee } = draftCourse(draft, courses);
+  return [
+    ...(course ? [course.name, ...(tee ? [teeName(tee.name)] : [])] : []),
+    APP_MODE_LABELS[mode],
+  ].join(' · ');
+}
+
+const SEPARATOR = ' · ';
+
+/**
+ * Sjekklista på «Klar?» (#2282): Bane, Format, Tee-off og Spillere, hver med
+ * status og «Endre» til steget valget bor på. Verdiene lages med nettets
+ * regler (`playersSummary`, `formatRowParts`, `sourceKeyFor`).
+ *
+ * - Bane er rød uten bane eller tee, Tee-off rød når tiden har passert, og
+ *   Spillere rød når lista bare har gjester (#2570): de tre stopper knappen.
+ * - Spillere er gul med merknadene som ikke stopper (antall, lag, profiler).
+ */
+export function readyChecklistRows({
+  draft,
+  mode,
+  courses,
+  guestsOnly,
+  clubScoped,
+  warnings,
+  goTo,
+}: {
+  draft: GameDraft;
+  mode: AppGameMode;
+  courses: CourseOption[] | null;
+  guestsOnly: boolean;
+  clubScoped: boolean;
+  warnings: readonly SummaryWarning[];
+  goTo: (step: 'format' | 'course' | 'players') => void;
+}): ChecklistRow[] {
+  const { course, tee } = draftCourse(draft, courses);
+  const missingCourse = [course ? null : 'bane', tee ? null : 'tee-boks'].filter(Boolean) as string[];
+
+  const teamSize = isParStableford(mode, draft.setup)
+    ? 2
+    : effectiveTeamSizeFor(mode, draft.setup);
+  const parts = formatRowParts({ teamSize });
+  const formatValue = [
+    APP_MODE_LABELS[mode],
+    parts.teamSize === 2
+      ? READY_TEXT.teamSize2
+      : parts.teamSize === 3
+        ? READY_TEXT.teamSize3
+        : parts.teamSize !== null
+          ? READY_TEXT.teamSize4
+          : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  const teeOffPast = draft.teeOffAt !== null && isTeeOffInPast(draft.teeOffAt);
+  const when = invitationWhen(draft.teeOffAt);
+
+  const ids = draft.players.map((p) => p.userId);
+  const byTeam = new Map<number, number>();
+  for (const p of draft.players) {
+    if (p.teamNumber !== null) byTeam.set(p.teamNumber, (byTeam.get(p.teamNumber) ?? 0) + 1);
+  }
+  const summary = playersSummary({
+    count: ids.length,
+    isSolo: !draftNeedsTeamAssignment(draft) && !isMatchplayFamily(mode),
+    isMatchplay: mode === 'singles_matchplay',
+    requiresTeams: draftNeedsTeamAssignment(draft),
+    side1: draft.players.filter((p) => p.teamNumber === 1).length,
+    side2: draft.players.filter((p) => p.teamNumber === 2).length,
+    teamsCount: byTeam.size,
+    isBestBall: mode === 'best_ball',
+    isParStableford: isParStableford(mode, draft.setup),
+    isScramble: isScrambleFamily(mode) || mode === 'shamble',
+    teamSize,
+    fullTeamsCount: [...byTeam.values()].filter((n) => n === teamSize).length,
+    shortTeamsCount: [...byTeam.values()].filter((n) => n === teamSize - 1).length,
+  });
   const registration = draftRegistration(draft);
-  const emptyRoster =
-    !club && registration.mode !== 'invite_only' && registration.type === 'team'
-      ? REGISTRATION_TEXT.teamsSignUpThemselves
-      : CLUB_TEXT.noPlayers;
+  const source = clubScoped ? null : READY_TEXT.source[sourceKeyFor(registration.mode)];
+  const playersValue =
+    ids.length === 0 && source ? source : [playersSummaryText(summary), source].filter(Boolean).join(SEPARATOR);
 
-  // Bare de som IKKE spiller fra herretee. Står alle på herre, sier linja
-  // ingenting nytt — og en oppsummering som gjentar standarden per spiller er
-  // støy i et åtte-spillers følge.
-  const offMens = draft.players.filter((p) => p.teeGender !== 'M');
+  return [
+    {
+      key: 'course',
+      label: READY_TEXT.courseLabel,
+      status: missingCourse.length > 0 ? 'block' : 'ok',
+      value:
+        missingCourse.length > 0
+          ? READY_TEXT.missingPrefix(missingCourse.join(', '))
+          : [course?.name, tee ? teeName(tee.name) : null].filter(Boolean).join(', '),
+      onEdit: () => goTo('course'),
+    },
+    {
+      key: 'format',
+      label: READY_TEXT.formatLabel,
+      status: 'ok',
+      value: formatValue,
+      onEdit: () => goTo('format'),
+    },
+    {
+      key: 'teeOff',
+      label: READY_TEXT.teeOffLabel,
+      status: teeOffPast ? 'block' : 'ok',
+      value: teeOffPast ? TEE_OFF_PAST : when ? checklistTeeOffText(when) : '',
+      onEdit: () => goTo('course'),
+    },
+    {
+      key: 'players',
+      label: READY_TEXT.playersLabel,
+      status: guestsOnly ? 'block' : warnings.length > 0 ? 'warn' : 'ok',
+      value: guestsOnly
+        ? GUESTS_ONLY_NOTE
+        : [playersValue, ...warnings.map((w) => w.text)].join(SEPARATOR),
+      onEdit: () => goTo('players'),
+    },
+  ];
+}
 
-  // Bare premiene som lagres, med nettets teller (`countPrizesInPlay`).
+/** Nettets `wizard.sections.basics.teeOffPastError`. */
+const TEE_OFF_PAST = 'Tee-off kan ikke være i fortiden. Velg et tidspunkt fra nå av.';
+
+/** Lagstørrelsen i et format med lag, ellers 1. */
+function effectiveTeamSizeFor(mode: AppGameMode, setup: ModeSetup | undefined): number {
+  return isScrambleFamily(mode) || mode === 'shamble' ? effectiveTeamSize(mode, setup) : mode === 'best_ball' || mode === 'patsome' ? 2 : 1;
+}
+
+/**
+ * INNSTILLINGER-radene (#2457) med nettets regel (`readySettingsRows`) og
+ * arkene. Handicap-raden står bare der appen har et felt for formatet: ellers
+ * ville «Endre» åpnet et tomt ark.
+ */
+export function readySettings({
+  draft,
+  mode,
+  text,
+  setup,
+  sheet,
+}: {
+  draft: GameDraft;
+  mode: AppGameMode;
+  text: SetupText;
+  setup: ModeSetup;
+  sheet: (sections: readonly SetupSection[]) => ReactNode;
+}): SettingsEntry[] {
+  const teamSize = effectiveTeamSizeFor(mode, setup);
+  const sumPct = setup.teamHandicapSumPct ?? (isScrambleFamily(mode) ? (defaultTeamHandicapPct(mode, teamSize as 2 | 3 | 4) ?? 0) : 0);
+  const allowance =
+    draft.hcpAllowancePct ?? defaultHcpAllowancePct(mode, (setup.stablefordTeamSize ?? 1) as 1 | 2);
   const prizeCount = draft.prizes
     ? countPrizesInPlay(
         draft.prizes,
@@ -1025,86 +1243,90 @@ export function summaryLines(
         }),
       )
     : 0;
+  const rows = readySettingsRows({
+    gameMode: mode,
+    teamSize,
+    hcpAllowance: allowance,
+    fourballAllowancePct: 100,
+    foursomesAllowancePct: 100,
+    greensomeAllowancePct: text.allowance === '' ? 100 : Number(text.allowance),
+    chapmanAllowancePct: 100,
+    gruesomeAllowancePct: 100,
+    roundRobinAllowancePct: 100,
+    texasHandicapPct: sumPct,
+    ambroseHandicapPct: sumPct,
+    floridaHandicapPct: sumPct,
+    teamHandicapRule: setup.teamHandicapRule ?? defaultTeamHandicapRule(mode),
+    entryFeeKr: String(draft.entryFeeKr ?? 0),
+    scoreVisibility: draft.scoreVisibility ?? 'live',
+    requirePeerApproval: draft.requirePeerApproval === true,
+    sideEnabled: draft.sideTournamentEnabled === true,
+    prizeCount,
+  });
+  const appHasHandicapField =
+    hasHcpAllowanceField(mode) || mode === 'greensome_matchplay' || isScrambleFamily(mode);
+  const sections: Record<SettingsEntry['key'], readonly SetupSection[]> = {
+    handicap: ['handicap'],
+    fee: ['fee'],
+    duringRound: ['duringRound'],
+    sideAndPrizes: ['side', 'prizes'],
+  };
+  return rows
+    .filter((row) => row.visible && (row.key !== 'handicap' || appHasHandicapField))
+    .map((row) => ({ key: row.key, value: settingsValueText(row), sheet: sheet(sections[row.key]) }));
+}
 
-  const side = draft.sideTournamentEnabled
-    ? [
-        `${draft.sideLdCount} lengste drive`,
-        `${draft.sideCtpCount} nærmest pinnen`,
-      ].join(' · ')
-    : 'Av';
-
-  return [
-    {
-      key: 'format',
-      label: 'Format',
-      // Samme spoersmaal som resten av veiviseren stiller. Sto det
-      // `stablefordTeamSize === 2` her, hadde regelen hatt to hjem, og
-      // oppsummeringen kunne sagt «Wolf i par».
-      value: isParStableford(mode, draft.setup)
-        ? `${APP_MODE_LABELS[mode]} i par`
-        : APP_MODE_LABELS[mode],
-    },
-    { key: 'name', label: 'Navn', value: draft.name.trim() || defaultGameName(mode) },
-    {
-      key: 'course',
-      label: 'Bane',
-      value: [course?.name, tee?.name].filter(Boolean).join(' · ') || 'Ikke valgt',
-    },
-    {
-      key: 'teeoff',
-      label: 'Tee-off',
-      value: formatTeeOff(teeOff.toISOString()) ?? 'Ikke valgt',
-    },
-    // Tegningen v3.1: «Påmelding» står over spillerne, i klar-stegets ord på nettet.
-    ...(club
-      ? []
-      : [
-          {
-            key: 'registration',
-            label: REGISTRATION_TEXT.summaryLabel,
-            value: registrationSummary(registration.mode, registration.type),
-          },
-        ]),
-    {
-      key: 'players',
-      label: `Spillere (${draft.players.length})`,
-      // #2753: en klubbturnering kan publiseres uten spillere, og med påmelding en
-      // kompisrunde også (#2840).
-      value: names.length > 0 ? names.join(', ') : emptyRoster,
-    },
-    ...(offMens.length > 0
-      ? [
-          {
-            key: 'tees',
-            label: 'Andre tee-sett',
-            value: offMens
-              .map((p) => `${nameOf(p.userId)}: ${TEE_SET_WORDS[p.teeGender]}`)
-              .join(' · '),
-          },
-        ]
-      : []),
-    { key: 'side', label: 'Sideturnering', value: side },
-    // #2749: kontingenten og premiebordet, bare når de er satt.
-    ...((draft.entryFeeKr ?? 0) > 0
-      ? [{ key: 'fee', label: PAYMENT_TEXT.label, value: PAYMENT_TEXT.amount(draft.entryFeeKr ?? 0) }]
-      : []),
-    ...(prizeCount > 0 ? [{ key: 'prizes', label: PRIZE_TEXT.boardTitle, value: PRIZE_TEXT.count(prizeCount) }] : []),
-    {
-      key: 'approval',
-      label: 'Levering',
-      value: draft.requirePeerApproval
-        ? 'Makker må godkjenne kortet'
-        : 'Kortet leveres uten godkjenning',
-    },
-    {
-      key: 'visibility',
-      label: 'Resultater',
-      value:
-        draft.scoreVisibility === 'reveal'
-          ? 'Vises når runden er avsluttet'
-          : 'Vises underveis',
-    },
-  ];
+/** «Plasser og frist» med nettets regler (`capStep`, `flightsOfFour`, U13). */
+function SeatsAndDeadlineFor({
+  draft,
+  mode,
+  cap,
+  onCap,
+  deadline,
+  onDeadline,
+  waitlist,
+  onWaitlist,
+}: {
+  draft: GameDraft;
+  mode: AppGameMode;
+  cap: number | null;
+  onCap: (cap: number | null) => void;
+  deadline: Date | null;
+  onDeadline: (deadline: Date | null) => void;
+  waitlist: boolean;
+  onWaitlist: (waitlist: boolean) => void;
+}) {
+  const modeConfig = { team_size: effectiveTeamSizeFor(mode, draft.setup) };
+  const bounds = organizerCapBounds(mode, modeConfig);
+  const registration = draftRegistration(draft);
+  const deadlineIso = deadline ? teeOffInstant(deadline) : null;
+  const local = deadline
+    ? `${deadline.getFullYear()}-${String(deadline.getMonth() + 1).padStart(2, '0')}-${String(deadline.getDate()).padStart(2, '0')}T${String(deadline.getHours()).padStart(2, '0')}:${String(deadline.getMinutes()).padStart(2, '0')}`
+    : null;
+  const text = local ? formatTeeOffLongDate(local, 'no') : null;
+  return (
+    <SeatsAndDeadline
+      cap={cap}
+      canCap={bounds !== null}
+      canAddSeat={bounds !== null && (cap === null || cap < bounds.max)}
+      flights={flightsOfFour(cap)}
+      onLess={() => bounds && onCap(capStep(cap, -1, bounds))}
+      onMore={() => bounds && onCap(capStep(cap, 1, bounds))}
+      deadlineText={text ? text.charAt(0).toUpperCase() + text.slice(1) : null}
+      deadlineAfterTeeOff={
+        deadlineIso !== null && draft.teeOffAt !== null && new Date(deadlineIso) > new Date(draft.teeOffAt)
+      }
+      deadline={deadline}
+      onDeadline={onDeadline}
+      showsWaitlist={
+        registration.mode === 'open' &&
+        registration.type !== 'team' &&
+        effectiveRegistrationCap(mode, modeConfig, cap) !== null
+      }
+      waitlist={waitlist}
+      onWaitlist={onWaitlist}
+    />
+  );
 }
 
 /**
@@ -1126,15 +1348,9 @@ function othersPendingCount(
 function summaryWarnings(
   draft: GameDraft,
   mode: AppGameMode,
-  profiles: { selfPending: boolean; othersPending: number; rosterOptional: boolean; guestsOnly: boolean },
+  profiles: { selfPending: boolean; othersPending: number; rosterOptional: boolean },
 ): SummaryWarning[] {
   const warnings: SummaryWarning[] = [];
-
-  // #3097: sperren, med nettets tekst. Den eneste merknaden som stopper
-  // publiseringen (`canPublish`), så den står først.
-  if (profiles.guestsOnly) {
-    warnings.push({ key: 'guests-only', text: GUESTS_ONLY_NOTE });
-  }
 
   // #2753, #2840: når spillerne kan melde seg på selv (en klubbturnering, eller en
   // kompisrunde med påmelding), sjekkes antallet formatet krever ved start, som på

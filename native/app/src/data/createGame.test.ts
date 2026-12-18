@@ -509,6 +509,60 @@ describe('publishGame', () => {
     });
   });
 
+  // #3097 PR 2: «Plasser og frist» på «Klar?» lagres på runden, med nettets
+  // regler: fristen bare ved åpen påmelding og godkjenning, og før tee-off (U13).
+  describe('plasser og frist (#3097 PR 2)', () => {
+    // Tee-off om tre dager, så en frist om to ligger før.
+    const openDraft = (over: Partial<GameDraft> = {}) =>
+      draft({ registrationMode: 'open', registrationType: 'solo', teeOffAt: inDays(3), ...over });
+
+    it('åpen påmelding: plassene, fristen og ventelista står på runden', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const gameInsert = queryStub(GAME_ROW);
+      routeFrom({ formats: [queryStub(ACTIVE_FORMAT)], games: [gameInsert], game_players: [queryStub(PLAYER_ROWS)] });
+      const deadline = inDays(2);
+
+      expect(
+        await publish(openDraft({ registrationCap: 8, signupDeadlineAt: deadline, waitlistEnabled: false })),
+      ).toEqual({ ok: true, gameId: GAME_ID });
+      const row = stepArgs(gameInsert, 'insert')[0]![0] as Record<string, unknown>;
+      expect(row).toMatchObject({
+        registration_mode: 'open',
+        registration_cap: 8,
+        signup_deadline: deadline,
+        waitlist_enabled: false,
+      });
+    });
+
+    it('uten valg: ingen grense, ingen frist, og ventelista på', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const gameInsert = queryStub(GAME_ROW);
+      routeFrom({ formats: [queryStub(ACTIVE_FORMAT)], games: [gameInsert], game_players: [queryStub(PLAYER_ROWS)] });
+
+      await publish(openDraft());
+      const row = stepArgs(gameInsert, 'insert')[0]![0] as Record<string, unknown>;
+      expect(row).toMatchObject({ registration_cap: null, signup_deadline: null, waitlist_enabled: true });
+    });
+
+    it('en privat runde får aldri en frist, selv om utkastet har en', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const gameInsert = queryStub(GAME_ROW);
+      routeFrom({ formats: [queryStub(ACTIVE_FORMAT)], games: [gameInsert], game_players: [queryStub(PLAYER_ROWS)] });
+
+      await publish(draft({ signupDeadlineAt: inDays(2) }));
+      const row = stepArgs(gameInsert, 'insert')[0]![0] as Record<string, unknown>;
+      expect(row.signup_deadline).toBeNull();
+    });
+
+    it('en frist etter tee-off stoppes før noe skrives', async () => {
+      const { queryStub, routeFrom } = mocks();
+      // Bare formatsjekken: et innlegg i `games` ville kastet.
+      routeFrom({ formats: [queryStub(ACTIVE_FORMAT)] });
+      const result = await publish(openDraft({ signupDeadlineAt: inDays(30) }));
+      expect(result).toMatchObject({ ok: false, error: 'signup_deadline_after_tee_off' });
+    });
+  });
+
   // #3097: en gjesterad stoppes av 0115 for en innlogget klient, så den går til
   // ruta etter innlegget. E-postene sendes etter gjestene, best-effort.
   describe('gjester og e-post (#3097)', () => {
