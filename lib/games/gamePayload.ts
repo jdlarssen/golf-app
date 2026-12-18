@@ -12,6 +12,12 @@
 // fase 4. Eksisterende admin-flyt produserer derfor samme payload som før.
 
 import { parseStartType, type StartType } from './startType';
+import {
+  OSLO_ZONE,
+  formatDateTimeLocalInZone,
+  parseDateTimeLocalInZone,
+  resolveTimeZone,
+} from '@/lib/format/zoneTime';
 import { organizerCapBounds } from '@/lib/wizard/fitsPlayerCount';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 import { hcpAllowanceInPlay } from './hcpAllowance';
@@ -45,19 +51,6 @@ import {
   type PrizeGameShape,
 } from './prizes';
 
-/**
- * Parse a 'YYYY-MM-DDTHH:mm' string (as emitted by <input type="datetime-local">)
- * as wall-clock time in Europe/Oslo and return the corresponding UTC ISO string.
- *
- * Strategy: ask Intl what the timezone-name short label is for the given Oslo
- * wall-clock date (CET = GMT+1, CEST = GMT+2). Append the matching offset
- * suffix and let `new Date()` parse the offset-bearing string into UTC.
- * This handles DST transitions correctly for any non-ambiguous wall-clock
- * instant. (Ambiguous instants — the autumn fall-back hour — are vanishingly
- * rare for golf tee-offs and fall back to the post-transition offset.)
- *
- * Throws RangeError on malformed input.
- */
 /**
  * Grace margin for the "no past tee-off" guard (#902). A tee-off up to this far
  * before "now" is still allowed — it absorbs the legit "create the game as the
@@ -95,8 +88,10 @@ export type TeeOffForSave =
  * The tee-off a save writes to `scheduled_tee_off_at`: the one home of the
  * rule for both server actions (create and edit, AGENTS.md trap #4).
  *
- * `raw` is the form's Oslo wall clock («YYYY-MM-DDTHH:mm»), `now` whether the
- * organiser chose «Nå» on step 3 (#2463, the hidden `tee_off_now` field).
+ * `raw` is the form's wall clock («YYYY-MM-DDTHH:mm») in `zone`, the round's
+ * time zone (#3099: the device's zone for a new round, the stored one on an
+ * edit), `now` whether the organiser chose «Nå» on step 3 (#2463, the hidden
+ * `tee_off_now` field).
  *
  * - «Nå»: publishing sets the tee-off to `nowMs`, the moment the server
  *   publishes, so no time spent on the later steps can put it in the past. A
@@ -111,11 +106,13 @@ export function resolveTeeOffForSave({
   raw,
   now,
   mode,
+  zone,
   nowMs = Date.now(),
 }: {
   raw: string;
   now: boolean;
   mode: TeeOffSaveMode;
+  zone: string;
   nowMs?: number;
 }): TeeOffForSave {
   if (now) {
@@ -127,7 +124,7 @@ export function resolveTeeOffForSave({
   let iso: string | null = null;
   if (trimmed) {
     try {
-      iso = parseOsloDateTimeLocal(trimmed);
+      iso = parseDateTimeLocalInZone(trimmed, zone);
     } catch {
       // A malformed value (DevTools, a browser with an unexpected format) is
       // «no tee-off»: an error when one is required, nothing in a draft.
@@ -141,47 +138,23 @@ export function resolveTeeOffForSave({
 }
 
 /**
- * True when a datetime-local wall-clock value ('YYYY-MM-DDTHH:mm', browser-local)
- * is more than the grace margin before `nowMs`. Empty/malformed → false. Client-side
- * nudge consistent with the `min` attribute; the server `isTeeOffInPast` (Oslo instant)
- * stays authoritative. Shares TEE_OFF_PAST_GRACE_MS so both layers agree (AGENTS.md trap #4).
+ * The zone a new round is stored with (#3099): the device zone the wizard
+ * posts in the hidden `timezone` field. Missing (no JavaScript), empty or not
+ * a zone `Intl` and Postgres agree on → Oslo, the column's default. An edit
+ * never reads it: a round keeps the zone it was made with.
  */
-export function isDatetimeLocalInPast(
-  value: string,
-  nowMs: number = Date.now(),
-): boolean {
-  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-  if (!m) return false;
-  const t = new Date(
-    Number(m[1]),
-    Number(m[2]) - 1,
-    Number(m[3]),
-    Number(m[4]),
-    Number(m[5]),
-  ).getTime();
-  if (Number.isNaN(t)) return false;
-  return t < nowMs - TEE_OFF_PAST_GRACE_MS;
+export function teeOffZoneFromForm(formData: FormData): string {
+  return resolveTimeZone(formData.get('timezone'));
 }
 
+/**
+ * Parse a 'YYYY-MM-DDTHH:mm' string (as emitted by <input type="datetime-local">)
+ * as wall-clock time in Europe/Oslo and return the corresponding UTC ISO string.
+ * The Oslo case of `parseDateTimeLocalInZone` (#3099); a round's own zone
+ * goes through that one. Throws RangeError on malformed input.
+ */
 export function parseOsloDateTimeLocal(s: string): string {
-  const [datePart] = s.split('T');
-  const [y, m, d] = datePart.split('-').map(Number);
-  // Probe at noon UTC on the target date: avoids straddling the midnight
-  // DST boundary and yields the right offset for the day.
-  const probe = new Date(Date.UTC(y, m - 1, d, 12, 0));
-  const fmt = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Europe/Oslo',
-    timeZoneName: 'short',
-  });
-  const tzPart = fmt
-    .formatToParts(probe)
-    .find((p) => p.type === 'timeZoneName')?.value;
-  const offset = tzPart === 'GMT+2' ? '+02:00' : '+01:00';
-  const result = new Date(`${s}:00${offset}`);
-  if (Number.isNaN(result.getTime())) {
-    throw new RangeError(`Invalid Oslo datetime-local: ${s}`);
-  }
-  return result.toISOString();
+  return parseDateTimeLocalInZone(s, OSLO_ZONE);
 }
 
 /**
@@ -194,23 +167,7 @@ export function parseOsloDateTimeLocal(s: string): string {
  * Throws RangeError on an unparseable ISO string.
  */
 export function formatOsloDateTimeLocal(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) {
-    throw new RangeError(`Invalid ISO timestamp: ${iso}`);
-  }
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Oslo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(d);
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-  // Intl may render midnight as '24' on some engines — normalise to '00'.
-  const hour = get('hour') === '24' ? '00' : get('hour');
-  return `${get('year')}-${get('month')}-${get('day')}T${hour}:${get('minute')}`;
+  return formatDateTimeLocalInZone(iso, OSLO_ZONE);
 }
 
 export type GamePlayerInput = {

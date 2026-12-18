@@ -9,7 +9,7 @@
  * getDate, getMonth, setHours, setMinutes, ...) for user-visible output.
  */
 
-const OSLO = 'Europe/Oslo';
+import { OSLO_ZONE as OSLO, zoneParts, type ZoneParts } from './zoneTime';
 
 // Stable Norwegian day/month abbreviations, matching the project's prior
 // visual output ("tor. 14. mai"). We could let Intl produce them, but its
@@ -27,61 +27,12 @@ const MONTH_NAMES = [
  * primitive every Oslo-pinned helper builds on (year, hour, minute,
  * day-of-month, month index 0-11, weekday index 0-6 sun=0).
  *
- * TZ-stable: reads everything via `Intl.DateTimeFormat(..., { timeZone })`,
- * so it gives Oslo wall-clock regardless of the host TZ (UTC on Vercel).
+ * TZ-stable: the Oslo case of `zoneParts` (#3099), so it gives Oslo
+ * wall-clock regardless of the host TZ (UTC on Vercel).
  * Never derive user-visible Oslo dates/times from `Date#getHours/getDate/...`.
  */
-export function osloParts(date: Date): {
-  year: number;
-  hour: number;
-  minute: number;
-  day: number;
-  month: number;
-  weekday: number;
-} {
-  // en-GB gives us numeric ISO-ish parts in 24-hour form which is easiest to parse.
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: OSLO,
-    hour12: false,
-    weekday: 'short',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).formatToParts(date);
-
-  let year = 1970;
-  let hour = 0;
-  let minute = 0;
-  let day = 1;
-  let month = 0; // 0-indexed to match Date#getMonth semantics
-  let weekdayShort = 'Sun';
-  for (const p of parts) {
-    if (p.type === 'year') year = Number(p.value);
-    else if (p.type === 'hour') hour = Number(p.value);
-    else if (p.type === 'minute') minute = Number(p.value);
-    else if (p.type === 'day') day = Number(p.value);
-    else if (p.type === 'month') month = Number(p.value) - 1;
-    else if (p.type === 'weekday') weekdayShort = p.value;
-  }
-
-  // Intl 'hour' for hour12:false can render midnight as '24' in some
-  // engines (notably older V8); normalise to 0.
-  if (hour === 24) hour = 0;
-
-  const weekdayMap: Record<string, number> = {
-    Sun: 0,
-    Mon: 1,
-    Tue: 2,
-    Wed: 3,
-    Thu: 4,
-    Fri: 5,
-    Sat: 6,
-  };
-  const weekday = weekdayMap[weekdayShort] ?? 0;
-
-  return { year, hour, minute, day, month, weekday };
+export function osloParts(date: Date): ZoneParts {
+  return zoneParts(date, OSLO);
 }
 
 export function formatTeeOffTime(date: Date): string {

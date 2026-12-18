@@ -14,7 +14,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { usePathname } from '@/i18n/navigation';
 import { SmartLink } from '@/components/ui/SmartLink';
@@ -27,6 +27,8 @@ import type { RecentCourse } from '@/lib/wizard/recentCourseCards';
 import { RecentCoursePicker } from './RecentCoursePicker';
 import { TeeButtons } from './TeeButtons';
 import { TeeOffQuickPicks } from './TeeOffQuickPicks';
+import { teeOffIso } from './readyChecklistRules';
+import { zoneOffsetLabel } from '@/lib/format/zoneTime';
 
 type Props = {
   state: GameFormState;
@@ -76,6 +78,7 @@ export function BasicsSection({
   const t = useTranslations('wizard.sections.basics');
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const locale = useLocale();
   const {
     name,
     setName,
@@ -87,6 +90,7 @@ export function BasicsSection({
     setScheduledTeeOffAt,
     teeOffNow: teeOffNowChosen,
     setTeeOffNow,
+    teeOffZone,
     allowTeeOffNow,
     startType,
     setStartType,
@@ -109,6 +113,8 @@ export function BasicsSection({
       <input type="hidden" name="scheduled_tee_off_at" value={scheduledTeeOffAt} />
       {/* #2463: «Nå», set when the server publishes. */}
       <input type="hidden" name="tee_off_now" value={teeOffNowChosen ? '1' : ''} />
+      {/* #3099: the zone the clock is in. A new round is stored with it. */}
+      <input type="hidden" name="timezone" value={teeOffZone} />
 
       <FieldGroup visible={showNameAndTime}>
       {showName && (
@@ -161,6 +167,7 @@ export function BasicsSection({
           value={scheduledTeeOffAt}
           onChange={setScheduledTeeOffAt}
           teeOffNow={teeOffNow}
+          zone={teeOffZone}
           allowNow={allowTeeOffNow}
           now={teeOffNowChosen}
           onNowChange={setTeeOffNow}
@@ -169,6 +176,16 @@ export function BasicsSection({
           {/* No artboard draws the hint, the error or «Shotgun-start»; they
               stay under the rows as they stood under the field (#2426).
               «Nå» draws its own box instead of the hint (#2463). */}
+          {/* #3099: which clock the time is on, counted on the tee-off day. */}
+          {teeOffNowChosen ? null : (
+            <p data-testid="tee-off-zone-label" className={`${CARD_FIELD_HINT} px-1`}>
+              {zoneOffsetLabel(
+                teeOffZone,
+                teeOffIso(scheduledTeeOffAt, teeOffZone) ?? new Date().toISOString(),
+                locale,
+              )}
+            </p>
+          )}
           {teeOffNowChosen ? null : teeOffError ? (
             <p id={TEE_OFF_DESC_ID} role="alert" className={`${CARD_FIELD_ERROR} px-1`}>
               {teeOffError}

@@ -14,6 +14,7 @@ import type { AppLocale } from '@/i18n/routing';
 import type { GameStatus } from '@/lib/games/status';
 import { moveGameAction } from './actions';
 import { MoveGameForm } from './MoveGameForm';
+import { resolveTimeZone } from '@/lib/format/zoneTime';
 
 /**
  * «Flytt runden» (#2480): a scheduled round gets a new day and time, and the
@@ -38,6 +39,7 @@ type GameRow = {
   name: string;
   status: GameStatus;
   scheduled_tee_off_at: string | null;
+  timezone: string;
   courses: { name: string } | null;
 };
 
@@ -73,7 +75,7 @@ export default async function MoveGamePage({
 
   const { data: game, error } = await supabase
     .from('games')
-    .select('id, name, status, scheduled_tee_off_at, courses(name)')
+    .select('id, name, status, scheduled_tee_off_at, timezone, courses(name)')
     .eq('id', id)
     .maybeSingle<GameRow>();
   if (error) throw error;
@@ -114,6 +116,7 @@ export default async function MoveGamePage({
           action={moveGameAction.bind(null, id)}
           gameName={title}
           teeOffIso={teeOffIso}
+          zone={resolveTimeZone(game.timezone)}
           namesLine={
             recipients.length > 0
               ? t('notifyNames', {

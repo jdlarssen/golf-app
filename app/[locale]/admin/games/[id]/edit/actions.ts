@@ -28,6 +28,7 @@ import {
   type RosterEditPlan,
 } from '@/lib/games/rosterEdit';
 import { expectAffected, expectOne } from '@/lib/supabase/affectedRows';
+import { resolveTimeZone } from '@/lib/format/zoneTime';
 import { parseSideTournamentFromFormData } from '@/lib/games/sideTournamentPayload';
 import { isMatchplayFamily, type GameMode } from '@/lib/scoring/modes/types';
 import { registrationSeatTeamSize } from '@/lib/games/teamFormatLimits';
@@ -134,7 +135,7 @@ async function updateGameInternal(
   const { data: existing, error: existingError } = await supabase
     .from('games')
     .select(
-      'status, game_mode, mode_config, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, course_id, tee_box_id, prizes, created_by',
+      'status, game_mode, mode_config, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by',
     )
     .eq('id', gameId)
     .maybeSingle();
@@ -226,10 +227,13 @@ async function updateGameInternal(
   // and never more than the grace in the past for a live row (#902). «Nå»
   // (#2463) publishes a draft with the server's clock; a scheduled game never
   // offers it, so a posted `tee_off_now` there is refused.
+  // #3099: the clock is the round's own zone; the form's `timezone` (the
+  // device's) is for a new round only.
   const teeOff = resolveTeeOffForSave({
     raw: String(formData.get('scheduled_tee_off_at') ?? ''),
     now: formData.get('tee_off_now') === '1',
     mode: mode === 'save_draft' ? 'draft' : mode,
+    zone: resolveTimeZone(existing.timezone),
   });
   if (!teeOff.ok) {
     redirect({ href: editHref({ error: teeOff.error }), locale });

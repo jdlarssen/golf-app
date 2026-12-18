@@ -12,6 +12,7 @@ import { isClubTournament } from './registration';
 import { canRepeatWeekly } from './weeklyRepeat';
 import { isStandaloneRound } from './flightTeeTimes';
 import type { StartType } from './startType';
+import { OSLO_ZONE, formatDateTimeLocalInZone, resolveTimeZone } from '@/lib/format/zoneTime';
 
 /**
  * Shared by both edit flows: admin's `/admin/games/[id]/edit` (Sekretariatet)
@@ -30,7 +31,7 @@ import type { StartType } from './startType';
  * `editGameInitialValues.test.ts` checks it against the update's columns.
  */
 export const EDIT_FORM_COLUMNS =
-  'id, name, status, course_id, courses(name), tee_box_id, scheduled_tee_off_at, start_type, hcp_allowance_pct, require_peer_approval, score_visibility, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, side_disabled_categories, game_mode, mode_config, registration_mode, registration_type, let_friends_skip_gate, entry_fee_kr, payment_link, prizes, repeat_weekly, tee_interval_minutes, registration_cap, signup_deadline, waitlist_enabled';
+  'id, name, status, course_id, courses(name), tee_box_id, scheduled_tee_off_at, start_type, hcp_allowance_pct, require_peer_approval, score_visibility, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, side_disabled_categories, game_mode, mode_config, registration_mode, registration_type, let_friends_skip_gate, entry_fee_kr, payment_link, prizes, repeat_weekly, tee_interval_minutes, registration_cap, signup_deadline, waitlist_enabled, timezone';
 
 /**
  * What both edit pages select: the form's columns plus the club, cup and league
@@ -53,6 +54,9 @@ export type EditGameRow = {
   course_id: string | null;
   tee_box_id: string | null;
   scheduled_tee_off_at: string | null;
+  // #3099: the round's zone. Optional: a row read before 0264 has none, and
+  // that round is Norwegian.
+  timezone?: string | null;
   // #2258 — optional: the edit pages select it; the revansje prefill does
   // not, so a rematch starts from the first tee unless the organiser ticks it.
   start_type?: StartType;
@@ -162,28 +166,14 @@ function storedTeamHandicapRule(config: GameModeConfig): 'ngf' | 'pct' | null | 
 
 /**
  * `datetime-local` inputs want 'YYYY-MM-DDTHH:mm' in browser-local time, but
- * the DB stores `timestamptz` (UTC instant). We pre-format the value in
- * Europe/Oslo wall-clock so the input shows the same time the admin originally
+ * the DB stores `timestamptz` (UTC instant). We pre-format the value as the
+ * wall clock in `zone` (the round's zone for the tee-off, #3099; Oslo for the
+ * signup deadline) so the input shows the same time the organiser originally
  * picked — regardless of where the browser thinks it is right now.
  */
-export function formatForDateTimeLocalInOslo(iso: string | null): string {
+export function formatForDateTimeLocal(iso: string | null, zone: string = OSLO_ZONE): string {
   if (!iso) return '';
-  const d = new Date(iso);
-  const fmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Oslo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-  // en-CA produces YYYY-MM-DD HH:MM (24h); reshape to YYYY-MM-DDTHH:mm so it
-  // matches what <input type="datetime-local"> emits and accepts.
-  const parts = fmt.formatToParts(d);
-  const m: Record<string, string> = {};
-  for (const p of parts) m[p.type] = p.value;
-  return `${m.year}-${m.month}-${m.day}T${m.hour}:${m.minute}`;
+  return formatDateTimeLocalInZone(iso, zone);
 }
 
 /** `true` for a draft without a tee-off that could have chosen «Nå» (#2463), else left out. */
@@ -246,6 +236,7 @@ export function buildEditInitialValues(
   // hypotetisk drift hvis nye kategorier landerer i koden uten å være lagt til
   // i DB-constraintet.
   const validIds = new Set<string>(ALL_CATEGORY_IDS);
+  const zone = resolveTimeZone(game.timezone);
   const loadedDisabledCategories: SideCategoryId[] = (
     game.side_disabled_categories ?? []
   ).filter((id): id is SideCategoryId => validIds.has(id));
@@ -262,9 +253,9 @@ export function buildEditInitialValues(
     // as "not chosen yet", so coerce with ??.
     course_id: game.course_id ?? undefined,
     tee_box_id: game.tee_box_id ?? undefined,
-    scheduled_tee_off_at: formatForDateTimeLocalInOslo(
-      game.scheduled_tee_off_at,
-    ),
+    scheduled_tee_off_at: formatForDateTimeLocal(game.scheduled_tee_off_at, zone),
+    // #3099: the edit keeps the round's zone; the wizard reads the clock in it.
+    timezone: zone,
     // #2463: a draft saved with «Nå» has no tee-off, so it opens with «Nå»
     // chosen again. Not for a club, cup or league game: those never offer it
     // (the wizard checks the intent too). A rematch row is never a draft.
@@ -372,7 +363,7 @@ export function buildEditInitialValues(
     ...(game.waitlist_enabled !== undefined
       ? {
           registration_cap: game.registration_cap ?? null,
-          signup_deadline: formatForDateTimeLocalInOslo(game.signup_deadline ?? null),
+          signup_deadline: formatForDateTimeLocal(game.signup_deadline ?? null),
           waitlist_enabled: game.waitlist_enabled,
         }
       : {}),
