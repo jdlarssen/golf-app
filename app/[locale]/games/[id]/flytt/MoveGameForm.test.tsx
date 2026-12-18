@@ -16,9 +16,18 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-function renderForm(namesLine: string | null = 'Marte, Jonas og Anders får et varsel') {
+function renderForm(
+  namesLine: string | null = 'Marte, Jonas og Anders får et varsel',
+  zone = 'Europe/Oslo',
+) {
   const { container } = render(
-    <MoveGameForm action={vi.fn()} gameName="Lørdagsrunden" teeOffIso={TEE_OFF} namesLine={namesLine} />,
+    <MoveGameForm
+      action={vi.fn()}
+      gameName="Lørdagsrunden"
+      teeOffIso={TEE_OFF}
+      zone={zone}
+      namesLine={namesLine}
+    />,
   );
   const hidden = (name: string) =>
     (container.querySelector(`input[type="hidden"][name="${name}"]`) as HTMLInputElement | null)?.value ?? null;
@@ -104,5 +113,20 @@ describe('MoveGameForm', () => {
 
     expect(screen.getByRole('alert').textContent).toBe('Tee-off kan ikke være i fortiden. Velg et tidspunkt fra nå av.');
     expect((screen.getByTestId('move-submit') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('says which clock the time is on: Norway\'s, or the round\'s own (#3099)', () => {
+    renderForm();
+    expect(screen.getByTestId('move-zone-label').textContent).toBe('Norsk tid');
+  });
+
+  it('offers a Dubai round\'s own clock time, seen from a browser in Norway (#3099)', () => {
+    // TEE_OFF is 07:00 UTC: 11:00 in Dubai (UTC+4).
+    const { hidden } = renderForm(null, 'Asia/Dubai');
+    expect(hidden('time')).toBe('11:00');
+    expect(screen.getByLabelText('11:00')).toBeTruthy();
+    expect(screen.getByTestId('move-zone-label').textContent).toBe(
+      'Telefonens tid, 2 timer foran norsk tid',
+    );
   });
 });

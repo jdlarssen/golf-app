@@ -1,12 +1,13 @@
 'use client';
 
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { FormSection } from '@/components/ui/FormSection';
 import { PillRadio } from '@/components/ui/PillRadio';
 import { movedTeeOffIso } from '@/lib/games/moveGameChoices';
 import { teeOffNowLocal, teeOffQuickPicks } from '@/lib/games/teeOffQuickPicks';
 import { todayTeeOffMinutes } from '@/lib/games/todayTeeOffTime';
+import { OSLO_ZONE, formatDateTimeLocalInZone } from '@/lib/format/zoneTime';
 
 const TODAY = 'today';
 const OTHER = 'other';
@@ -24,13 +25,17 @@ const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.
 
 /**
  * «I dag» with the time that is set (#3097 PR 4, choice B): a time that has
- * passed today moves to the next whole quarter hour after now, read on Oslo's
- * clock when the button is pressed. The rule is `todayTeeOffMinutes`, shared
- * with the app.
+ * passed today moves to the next whole quarter hour after now, read on the
+ * round's clock (#3099: `zone`, Oslo for a Norwegian round) when the button is
+ * pressed. The rule is `todayTeeOffMinutes`, shared with the app.
  */
-function todayTime(time: string): string {
+function todayTime(time: string, zone: string): string {
   if (!/^\d{2}:\d{2}$/.test(time)) return time;
-  const now = teeOffNowLocal(new Date()).slice(11, 16);
+  const now = (
+    zone === OSLO_ZONE
+      ? teeOffNowLocal(new Date())
+      : formatDateTimeLocalInZone(new Date().toISOString(), zone)
+  ).slice(11, 16);
   const minutes = todayTeeOffMinutes(toMinutes(time), toMinutes(now));
   return minutes === null ? time : `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 }
@@ -61,11 +66,18 @@ function todayTime(time: string): string {
  * where the field can sit in a hidden panel. The rule is `isTeeOffInPast`,
  * with its grace, shown as the error under the rows (`teeOffInPast`) and
  * checked again when the server saves.
+ *
+ * #3099: the day and time are on the clock in `zone` (the device's for a new
+ * round, the round's own on an edit). Once hydrated, a zone other than Oslo
+ * counts «I dag» on its own calendar.
  */
+const subscribeNever = () => () => {};
+
 export function TeeOffQuickPicks({
   value,
   onChange,
   teeOffNow,
+  zone,
   allowNow = false,
   now = false,
   onNowChange,
@@ -75,6 +87,8 @@ export function TeeOffQuickPicks({
   value: string;
   onChange: (next: string) => void;
   teeOffNow: string;
+  /** #3099: the zone the clock is in. */
+  zone: string;
   /** #2463: offer «Nå» / «Senere» first (Kompis and Solo in the wizard). */
   allowNow?: boolean;
   /** #2463: «Nå» is chosen. Only read with `allowNow`. */
@@ -86,7 +100,13 @@ export function TeeOffQuickPicks({
   children?: ReactNode;
 }) {
   const t = useTranslations('wizard.sections.basics');
-  const today = useMemo(() => teeOffQuickPicks(teeOffNow).days[0] ?? '', [teeOffNow]);
+  // The server's «now» is Oslo's; another zone's today waits for hydration,
+  // so the server and the first client render agree.
+  const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
+  const localNow =
+    mounted && zone !== OSLO_ZONE ? formatDateTimeLocalInZone(new Date().toISOString(), zone) : teeOffNow;
+  const localDay = localNow.slice(0, 10);
+  const today = useMemo(() => teeOffQuickPicks(localDay).days[0] ?? '', [localDay]);
 
   // A half chosen before the other (only while no tee-off is set).
   const [pending, setPending] = useState({ day: '', time: '' });
@@ -97,7 +117,7 @@ export function TeeOffQuickPicks({
   const { day, time } = value ? splitTeeOff(value) : pending;
 
   function commit(nextDay: string, nextTime: string) {
-    const full = nextDay && nextTime && movedTeeOffIso(nextDay, nextTime) ? `${nextDay}T${nextTime}` : '';
+    const full = nextDay && nextTime && movedTeeOffIso(nextDay, nextTime, zone) ? `${nextDay}T${nextTime}` : '';
     setPending(full ? { day: '', time: '' } : { day: nextDay, time: nextTime });
     if (full !== value) onChange(full);
   }
@@ -162,7 +182,7 @@ export function TeeOffQuickPicks({
               disabled={today === ''}
               onChange={() => {
                 setOtherDayOpen(false);
-                commit(today, todayTime(time));
+                commit(today, todayTime(time, zone));
               }}
             >
               {t('today')}

@@ -12,6 +12,7 @@ import {
   signupDeadlineAfterTeeOff,
   resolveTeeOffForSave,
   parsePrizesFromFormData,
+  teeOffZoneFromForm,
 } from '@/lib/games/gamePayload';
 import type { GameValidationErrorCode } from '@/lib/games/gamePayload';
 import { parseSideTournamentFromFormData } from '@/lib/games/sideTournamentPayload';
@@ -187,10 +188,13 @@ async function createGameInternal(
   // (#902: a past tee-off starts the round on the first visit and sends the
   // countdowns negative). «Nå» (#2463) publishes with the server's clock, so
   // the time spent on the later steps never puts it in the past.
+  // #3099: the clock is the device's, and the round keeps that zone.
+  const timezone = teeOffZoneFromForm(formData);
   const teeOff = resolveTeeOffForSave({
     raw: String(formData.get('scheduled_tee_off_at') ?? ''),
     now: formData.get('tee_off_now') === '1',
     mode,
+    zone: timezone,
   });
   if (!teeOff.ok) {
     return { error: teeOff.error };
@@ -318,6 +322,8 @@ async function createGameInternal(
       // (D5) to flip status to 'active' and freeze handicaps.
       status: mode === 'publish' ? 'scheduled' : 'draft',
       scheduled_tee_off_at: scheduledTeeOffAt,
+      // #3099: the zone the organiser's clock was in; set once, never edited.
+      timezone,
       // #2258: «Shotgun-start» by the tee-off time; first_tee otherwise.
       start_type: payload.start_type,
       // #2460: false unless the round may repeat (repeatAllowed above).

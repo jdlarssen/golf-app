@@ -68,7 +68,7 @@ export function SeatsAndDeadlineCard({ state, kicker = true }: { state: GameForm
 
   const deadlineText = formatTeeOffLongDate(signupDeadline, locale);
   const deadlineAt = deadlineIso(signupDeadline);
-  const teeOffAt = teeOffIso(scheduledTeeOffAt);
+  const teeOffAt = teeOffIso(scheduledTeeOffAt, state.teeOffZone);
   // U13: the server refuses it too; this line says why before the tap.
   const deadlineAfterTeeOff =
     deadlineAt !== null && teeOffAt !== null && new Date(deadlineAt) > new Date(teeOffAt);

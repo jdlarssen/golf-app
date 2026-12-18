@@ -34,6 +34,7 @@ function Harness({
         value={value}
         onChange={setValue}
         teeOffNow={now}
+        zone="Europe/Oslo"
         allowNow={allowNow}
         now={nowChosen}
         // As useGameFormState's setTeeOffNow: «Nå» keeps no time.

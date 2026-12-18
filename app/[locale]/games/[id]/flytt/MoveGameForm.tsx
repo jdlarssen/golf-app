@@ -9,6 +9,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { formatDayChoiceLocale } from '@/lib/i18n/format';
 import { isTeeOffInPast } from '@/lib/games/gamePayload';
 import { moveGameChoices, movedTeeOffIso } from '@/lib/games/moveGameChoices';
+import { zoneOffsetLabel } from '@/lib/format/zoneTime';
 import type { AppLocale } from '@/i18n/routing';
 
 const OTHER = 'other';
@@ -27,16 +28,19 @@ export function MoveGameForm({
   action,
   gameName,
   teeOffIso,
+  zone,
   namesLine,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   gameName: string;
   teeOffIso: string;
+  /** #3099: the round's zone; the day and time are on its clock. */
+  zone: string;
   namesLine: string | null;
 }) {
   const t = useTranslations('game.move');
   const locale = useLocale() as AppLocale;
-  const choices = useMemo(() => moveGameChoices(teeOffIso), [teeOffIso]);
+  const choices = useMemo(() => moveGameChoices(teeOffIso, zone), [teeOffIso, zone]);
 
   const [day, setDay] = useState(choices.currentDay);
   const [time, setTime] = useState(choices.currentTime);
@@ -46,10 +50,10 @@ export function MoveGameForm({
 
   const canNotify = namesLine != null;
   const telling = canNotify && notify;
-  const chosenIso = movedTeeOffIso(day, time);
+  const chosenIso = movedTeeOffIso(day, time, zone);
   const inPast = chosenIso != null && isTeeOffInPast(chosenIso);
   const changed = day !== choices.currentDay || time !== choices.currentTime;
-  const today = moveGameChoices(new Date().toISOString()).currentDay;
+  const today = moveGameChoices(new Date().toISOString(), zone).currentDay;
 
   const fieldClass =
     'mt-2.5 h-11 w-full rounded-xl border border-field-border bg-surface px-3.5 font-sans text-[15px] tabular-nums text-text';
@@ -103,7 +107,7 @@ export function MoveGameForm({
         <FormSection legend={t('timeLegend')} variant="bare">
           <div className="flex flex-wrap gap-2">
             {choices.times.map((tm) => {
-              const iso = movedTeeOffIso(day, tm);
+              const iso = movedTeeOffIso(day, tm, zone);
               return (
                 <PillRadio
                   key={tm}
@@ -139,6 +143,10 @@ export function MoveGameForm({
               className={fieldClass}
             />
           )}
+          {/* #3099: which clock the time is on, as under the wizard's clock. */}
+          <p data-testid="move-zone-label" className="mt-2 px-1 font-sans text-xs leading-[1.4] text-muted">
+            {zoneOffsetLabel(zone, chosenIso ?? teeOffIso, locale)}
+          </p>
           {inPast && (
             <p role="alert" className="mt-2 px-1 font-sans text-[13px] font-semibold text-warning-text">
               {t('inPast')}

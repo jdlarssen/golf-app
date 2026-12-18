@@ -132,7 +132,7 @@ export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResu
   const settingsRef = useRef<HTMLDivElement>(null);
 
   const selectedTeeBox = availableTees.find((tee) => tee.id === teeBoxId) ?? null;
-  const when = invitationWhen(teeOffIso(scheduledTeeOffAt), locale);
+  const when = invitationWhen(teeOffIso(scheduledTeeOffAt, state.teeOffZone), locale);
 
   // MODE_SUMMARY_LABELS — deliberately different wording from lib's MODE_LABELS.
   // Look up via catalog key so values are locale-aware.
@@ -431,7 +431,7 @@ export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResu
             {/* The owner's answer 17.11: the player's view, as drawn. */}
             <SignupPreviewCard
               name={name}
-              teeOffIso={teeOffNow ? null : teeOffIso(scheduledTeeOffAt)}
+              teeOffIso={teeOffNow ? null : teeOffIso(scheduledTeeOffAt, state.teeOffZone)}
               gameMode={gameMode}
               teamSize={teamSize}
               cap={state.registrationCapForSave}
