@@ -1,5 +1,4 @@
 import type { AppLocale } from '@/i18n/routing';
-import { firstName } from '@/lib/firstName';
 import { finishedResultBadge } from '@/lib/games/finishedResultBadge';
 import {
   formatRelativeDayLocale,
@@ -8,7 +7,6 @@ import {
   intlLocaleTag,
 } from '@/lib/i18n/format';
 import { osloParts } from '@/lib/format/teeOff';
-import { nameInitials } from '@/lib/names/initials';
 import type { ResultSummary } from '@/lib/scoring/resultSummary';
 import {
   buildNotificationText,
@@ -16,6 +14,7 @@ import {
   type NotificationTranslator,
 } from './cardContent';
 import { notificationDestination } from './deeplink';
+import { inboxPerson, type InboxPerson } from './inboxPerson';
 import { NOTIFICATION_ICON, type NotificationIconName } from './icons';
 import { isKnownKind } from './readOnVisit';
 import type { NotificationKind, NotificationPayload } from './types';
@@ -201,24 +200,8 @@ export function inboxGroupKey(row: Pick<InboxRow, 'kind' | 'payload'>): string |
 // People
 // ---------------------------------------------------------------------------
 
-export type InboxPerson = { full: string; short: string; initials: string };
-
-/**
- * A name as the inbox shows it. Drops a trailing ` «kallenavn»`; a masked
- * address (`ol•••@gmail.com`, a user without a name) is kept whole with its
- * first character as the initial; anything else gives the first name and the
- * two-letter initials. `null` for a missing name — the caller picks the
- * catalog fallback.
- */
-export function inboxPerson(raw: string | null | undefined): InboxPerson | null {
-  if (!raw) return null;
-  const full = raw.replace(/\s*«[^»]*»\s*$/, '').trim();
-  if (!full) return null;
-  if (full.includes('@')) {
-    return { full, short: full, initials: (Array.from(full)[0] ?? '?').toUpperCase() };
-  }
-  return { full, short: firstName(full) ?? full, initials: nameInitials(full) };
-}
+// `inboxPerson` lives in its own module so the app can share it (#3097).
+export { inboxPerson, type InboxPerson } from './inboxPerson';
 
 /** The payload field that names the person a row is about, per kind. */
 const PERSON_FIELD: Partial<Record<NotificationKind, string>> = {
