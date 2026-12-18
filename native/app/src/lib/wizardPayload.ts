@@ -416,6 +416,21 @@ function orderedSlots(draft: GameDraft): PlayerSlot[] {
 }
 
 /**
+ * #3097 PR 5: radene slik payloaden bærer dem (`orderedSlots`), med databasens
+ * navn. Lagskjermen leser starttidene fra disse, som nettet leser dem fra
+ * `orderedPayload`, så skjermen viser det spillerne får.
+ */
+export function draftRosterRows(
+  draft: GameDraft,
+): { user_id: string; team_number: number | null; flight_number: number | null }[] {
+  return orderedSlots(draft).map((slot) => ({
+    user_id: slot.userId,
+    team_number: slot.team,
+    flight_number: slot.flight,
+  }));
+}
+
+/**
  * Tidspunktet fra datetimepickeren som absolutt ISO-tid.
  *
  * ⚠️ Her lå en ekte feil (funnet på simulator 2026-08-31, første publisering
