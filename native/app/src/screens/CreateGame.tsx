@@ -1,8 +1,11 @@
 // native/app/src/screens/CreateGame.tsx
-// Native N6a (#1854): opprett-veiviseren — arrangement (#2753), format,
-// oppsett, bane og tid, spillere, publiser.
+// Native N6a (#1854): opprett-veiviseren — arrangement (#2753), format med
+// oppsett, bane og tid, spillere, «Klar?».
 //
-// **Seks steg i ÉN skjerm**, ikke fem skjermer i stacken. Utkastet lever i
+// **Fem steg i ÉN skjerm**, som nettets veiviser (#3097), ikke fem skjermer i
+// stacken. Toppen er navigatorens: pila, «Nytt spill · Steg 2 av 5» og
+// stripen (`kickerHeader` med `progress`). Pila går ett steg tilbake gjennom
+// sperra under, som sveipet og Android-tilbake. Utkastet lever i
 // minnet og forkastes hvis arrangøren går ut; draft-lagring og gjenopptak er
 // web-eid (kontraktens Key Decision), og med lokal steg-state slipper vi å
 // tre halve utkast gjennom navigasjons-parametre.
@@ -18,9 +21,10 @@
 // dobbelttrykk eller en kø-retry ville laget to runder. Offline svarer vi
 // derfor rolig i stedet for å la det se ut som en databasefeil.
 import { usePreventRemove } from '@react-navigation/native';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import { Tap } from '../components/Tap';
+import { kickerHeader } from '../components/KickerHeader';
 import { ClubPicker } from '../components/create/ClubPicker';
 import { CourseStep } from '../components/create/CourseStep';
 import { FormatStep } from '../components/create/FormatStep';
@@ -42,9 +46,11 @@ import {
   showsSeatsAndDeadline,
   showsWaitlist,
 } from '../../../../lib/wizard/seatsAndDeadlineRules';
-import { organizerCapBounds } from '../../../../lib/wizard/fitsPlayerCount';
+import { fitsPlayerCount, organizerCapBounds } from '../../../../lib/wizard/fitsPlayerCount';
+import { PLAYER_COUNT_DEFAULT } from '../../../../lib/wizard/playerCount';
+import { startTeamSize } from '../../../../lib/games/teamFormatLimits';
 import { isTeeOffInPast } from '../../../../lib/games/gamePayload';
-import { isMatchplayFamily } from '../../../../lib/scoring/modes/types';
+import { isMatchplayFamily, isStablefordFamily } from '../../../../lib/scoring/modes/types';
 import {
   defaultHcpAllowancePct,
   defaultTeamHandicapPct,
@@ -81,6 +87,7 @@ import { isDeviceOnline } from '../data/syncTriggers';
 import { hasHcpAllowanceField } from '../lib/allowanceCopy';
 import { APP_MODE_LABELS, type AppGameMode } from '../lib/appFormats';
 import { ARRANGEMENT_TEXT, CLUB_TEXT, type AppIntent } from '../lib/arrangementCopy';
+import { WIZARD_TEXT, wizardKicker } from '../lib/formatPickCopy';
 import { isValidClubChoice, startClubId } from '../../../../lib/wizard/clubChoice';
 import {
   gameModeSupportsTeams,
@@ -131,19 +138,37 @@ import {
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { useTheme } from '../theme';
+import { FONTS, fraunces, interLine, useTheme } from '../theme';
 
-const STEPS = ['type', 'format', 'setup', 'course', 'players', 'summary'] as const;
+const STEPS = ['type', 'format', 'course', 'players', 'summary'] as const;
 type Step = (typeof STEPS)[number];
 
-const STEP_TITLES: Record<Step, string> = {
-  type: 'Arrangement',
-  format: 'Format',
-  setup: 'Oppsett',
-  course: 'Bane og tid',
-  players: 'Spillere',
-  summary: 'Oppsummering',
-};
+/** Toppen på steget: «Nytt spill · Steg N av 5» og stripen, som nettets `WizardTop`. */
+export function wizardTopOptions(stepIndex: number) {
+  return kickerHeader(wizardKicker(stepIndex + 1, STEPS.length), WIZARD_TEXT.entry, {
+    backLabel: WIZARD_TEXT.back,
+    progress: (stepIndex + 1) / STEPS.length,
+  });
+}
+
+/**
+ * #2435: lagstørrelsen følger kompis-antallet. Står størrelsen på en som ikke
+ * går opp, flyttes den til den nærmeste som gjør det (`startTeamSize`, nettets
+ * regel). Uten lagvalg i formatet er svaret tomt.
+ */
+function teamSizeForCount(mode: AppGameMode, setup: ModeSetup, count: number): Partial<ModeSetup> {
+  if (isStablefordFamily(mode)) {
+    const current = setup.stablefordTeamSize ?? 1;
+    const next = startTeamSize(mode, count, current) as 1 | 2;
+    return next === current ? {} : { stablefordTeamSize: next };
+  }
+  if (isScrambleFamily(mode) || mode === 'shamble') {
+    const current = effectiveTeamSize(mode, setup);
+    const next = startTeamSize(mode, count, current) as 2 | 3 | 4;
+    return next === current ? {} : { teamSize: next };
+  }
+  return {};
+}
 
 /**
  * Én henting med de to tilstandene som betyr noe: har vi dataen, og feilet
@@ -222,7 +247,7 @@ function defaultTeeOff(): Date {
 
 export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const { userId } = useSession();
-  const { ui } = useTheme();
+  const { colors, ui } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
 
   const [step, setStep] = useState<Step>('type');
@@ -231,6 +256,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // nettets `groupId`.
   const [clubId, setClubId] = useState('');
   const [gameMode, setGameMode] = useState<AppGameMode | null>(null);
+  // #3097: «Dere er − 4 + spillere» på steg 2, bare i en kompisrunde. Antallet
+  // styrer lista og lagstørrelsen; det lagres ikke med runden.
+  const [playerCount, setPlayerCountRaw] = useState(PLAYER_COUNT_DEFAULT);
   const [nameTouched, setNameTouched] = useState(false);
   const [common, setCommon] = useState<CommonSetup>({
     name: '',
@@ -460,7 +488,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       // de fleste har ingen UI utenfor sitt eget format. `stablefordTeamSize`
       // var det verste tilfellet (se `isParStableford`), men en allowance eller
       // en kr-per-poeng fra forrige format hører like lite hjemme her.
-      setSetup({});
+      // I en kompisrunde starter lagstørrelsen på en som går opp med antallet
+      // (#2435), som `handleModeChange` på nettet.
+      setSetup(intent === 'kompis' ? teamSizeForCount(mode, {}, playerCount) : {});
       setSetupText({ allowance: '', krPerUnit: '' });
       // #2840 del 4: et format uten lag kan ikke ha lagpåmelding. Valget går tilbake
       // til Individuelt, som `useGameFormState` gjør på nettet.
@@ -469,7 +499,33 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         nameTouched ? prev : { ...prev, name: defaultGameName(mode) },
       );
     },
-    [gameMode, nameTouched],
+    [gameMode, intent, nameTouched, playerCount],
+  );
+
+  // #373, #2435: et nytt antall som formatet ikke går opp med, tar bort valget,
+  // så lista åpnes igjen (nettets `setExpectedPlayerCount`). Går det opp,
+  // følger lagstørrelsen antallet.
+  const setPlayerCount = useCallback(
+    (next: number) => {
+      setPlayerCountRaw(next);
+      if (!gameMode) return;
+      if (!fitsPlayerCount(gameMode, next)) {
+        setGameMode(null);
+        setSetup({});
+        setSetupText({ allowance: '', krPerUnit: '' });
+        setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null })));
+        return;
+      }
+      const patch = teamSizeForCount(gameMode, setup, next);
+      if (Object.keys(patch).length === 0) return;
+      setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null })));
+      setSetup((prev) => ({ ...prev, ...patch }));
+      // Ny lagstørrelse, ny standard for lag-handicap, som når kortet trykkes.
+      if (patch.teamSize !== undefined && isScrambleFamily(gameMode)) {
+        setSetupText((prev) => ({ ...prev, allowance: '' }));
+      }
+    },
+    [gameMode, setup],
   );
 
   const togglePlayer = useCallback(
@@ -745,6 +801,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     if (leavingRef.current) navigation.dispatch(data.action);
     else if (!busy) setStep(STEPS[stepIndex - 1]!);
   });
+  // #3097: toppen følger steget. Før tegningen, så kickeren aldri står ett steg bak.
+  useLayoutEffect(() => {
+    navigation.setOptions(wizardTopOptions(stepIndex));
+  }, [navigation, stepIndex]);
   const clubChosen = isValidClubChoice({
     intent: intent === 'klubb' ? 'klubb' : 'kompis',
     groupId: clubId,
@@ -761,6 +821,18 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     }
     setStep(STEPS[stepIndex + 1]!);
   };
+  // #3097: et trykk på en flis velger typen og går videre, som nettets
+  // `handleIntentSelect`. Cup åpner sin egen veiviser.
+  const chooseIntent = (next: AppIntent) => {
+    selectIntent(next);
+    if (next === 'cup') openOrReturn(navigation, 'CreateCup');
+    else setStep('format');
+  };
+  // Nettets regel: på steg 2 står «Neste» først når et format er valgt, rett
+  // under oppsettet. «Klar?» har publiseringsknappen sin.
+  const showNext = step === 'format' ? gameMode !== null : step !== 'summary';
+  const stepTitle =
+    step === 'type' ? ARRANGEMENT_TEXT.title : step === 'format' ? WIZARD_TEXT.formatTitle : null;
 
   // Belte og seler, som webbens #721-backstop: ingen skal kunne publiseres på et
   // tee-sett teen ikke rater — banehandicapet fryses fra det settet ved start.
@@ -775,12 +847,18 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       contentContainerStyle={[ui.scroll, { paddingBottom: 20 + bottomInset }]}
       testID="create-screen"
     >
-      <Text style={ui.sectionTitle} testID="create-progress">
-        {`Steg ${stepIndex + 1} av ${STEPS.length} · ${STEP_TITLES[step]}`}
-      </Text>
+      {stepTitle ? (
+        <Text
+          style={[styles.stepTitle, { color: colors.text }]}
+          accessibilityRole="header"
+          testID="create-step-title"
+        >
+          {stepTitle}
+        </Text>
+      ) : null}
 
       {step === 'type' ? (
-        <TypeStep intents={intents} selected={intent} onSelect={selectIntent} />
+        <TypeStep intents={intents} selected={intent} onSelect={chooseIntent} />
       ) : null}
 
       {step === 'format' ? (
@@ -804,23 +882,25 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           selected={gameMode}
           onSelect={selectMode}
           onRetry={formats.reload}
-        />
-      ) : null}
-
-      {step === 'setup' && gameMode ? (
-        <SetupStep
-          mode={gameMode}
-          common={common}
-          onCommon={(patch) => {
-            if (patch.name !== undefined) setNameTouched(true);
-            setCommon((prev) => ({ ...prev, ...patch }));
-          }}
-          setup={setup}
-          onSetup={changeSetup}
-          text={setupText}
-          onText={(patch) => setSetupText((prev) => ({ ...prev, ...patch }))}
-          fee={fee}
-          onFee={(patch) => setFee((prev) => ({ ...prev, ...patch }))}
+          playerCount={intent === 'kompis' ? playerCount : null}
+          onPlayerCount={setPlayerCount}
+          teamSize={gameMode && isParStableford(gameMode, setup) ? 2 : gameMode ? effectiveTeamSizeFor(gameMode, setup) : 1}
+          // Formatets eget oppsett står rett under det valgte formatet (#2454).
+          setup={
+            gameMode ? (
+              <SetupStep
+                mode={gameMode}
+                common={common}
+                onCommon={(patch) => setCommon((prev) => ({ ...prev, ...patch }))}
+                setup={setup}
+                onSetup={changeSetup}
+                text={setupText}
+                onText={(patch) => setSetupText((prev) => ({ ...prev, ...patch }))}
+                fee={fee}
+                onFee={(patch) => setFee((prev) => ({ ...prev, ...patch }))}
+              />
+            ) : null
+          }
         />
       ) : null}
 
@@ -979,41 +1059,23 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         />
       ) : null}
 
-      <View style={styles.nav}>
+      {/* #2260 på nettet: «Neste» står alene, 52 pt og 16 fra kanten. Pila i
+          toppen er veien tilbake. */}
+      {showNext ? (
         <Tap
-          testID="create-back"
+          testID="create-next"
           accessibilityRole="button"
-          // While the game is being created, back does nothing, as the swipe
-          // and the header arrow: the answer lands on the step it came from.
-          disabled={busy}
-          accessibilityState={{ disabled: busy }}
-          style={[ui.buttonSecondary, styles.navButton, busy && styles.dimmed]}
-          onPress={() =>
-            stepIndex === 0
-              ? navigation.goBack()
-              : setStep(STEPS[stepIndex - 1]!)
-          }
+          accessibilityState={{ disabled: blocker !== null }}
+          style={[styles.next, { backgroundColor: colors.primary }, blocker !== null && styles.dimmed]}
+          disabled={blocker !== null}
+          onPress={goNext}
         >
-          <Text style={ui.buttonSecondaryText}>
-            {stepIndex === 0 ? 'Avbryt' : 'Tilbake'}
-          </Text>
+          <Text style={[styles.nextText, { color: colors.onPrimary }]}>{WIZARD_TEXT.next}</Text>
         </Tap>
+      ) : null}
 
-        {step === 'summary' ? null : (
-          <Tap
-            testID="create-next"
-            accessibilityRole="button"
-            style={[ui.button, styles.navButton, blocker !== null && styles.dimmed]}
-            disabled={blocker !== null}
-            onPress={goNext}
-          >
-            <Text style={ui.buttonText}>Neste</Text>
-          </Tap>
-        )}
-      </View>
-
-      {blocker && step !== 'summary' ? (
-        <Text style={ui.muted} testID="create-next-hint">
+      {blocker && showNext ? (
+        <Text style={[styles.nextHint, { color: colors.muted }]} testID="create-next-hint">
           {blocker}
         </Text>
       ) : null}
@@ -1060,7 +1122,7 @@ function stepBlocker(
   teeBoxId: string | null,
 ): string | null {
   if (step === 'type' && intent === null) return ARRANGEMENT_TEXT.noIntent;
-  if (step === 'format' && gameMode === null) return 'Velg et format for å gå videre.';
+  if (step === 'format' && gameMode === null) return WIZARD_TEXT.noFormat;
   if (step === 'format' && !clubChosen) return CLUB_TEXT.noClub;
   if (step === 'course' && (courseId === null || teeBoxId === null)) {
     return 'Velg både bane og tee.';
@@ -1389,7 +1451,10 @@ function summaryWarnings(
 }
 
 const styles = StyleSheet.create({
-  nav: { flexDirection: 'row', gap: 12, marginTop: 24 },
-  navButton: { flex: 1 },
+  // `Nyttspill-*`: tittelen 14 under stripen (skjermen har 20 øverst), Fraunces 26/500.
+  stepTitle: { ...fraunces(500, 26, 29.9, { multiline: true }), marginTop: -6 },
+  next: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 18, marginHorizontal: -4 },
+  nextText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  nextHint: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center', marginTop: 8 },
   dimmed: { opacity: 0.5 },
 });

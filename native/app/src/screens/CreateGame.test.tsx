@@ -226,6 +226,8 @@ async function renderWizard({ atType = false }: { atType?: boolean } = {}) {
     navigate: jest.fn(),
     dispatch: jest.fn(),
     setParams: jest.fn(),
+    // #3097 PR 3: toppen («Nytt spill · Steg N av 5») settes per steg.
+    setOptions: jest.fn(),
     isFocused: jest.fn(() => true),
     // Veiviseren henter profilen på nytt når den får fokus igjen (#2441).
     addListener: jest.fn(() => jest.fn()),
@@ -251,12 +253,29 @@ async function renderWizard({ atType = false }: { atType?: boolean } = {}) {
     return call[1];
   };
 
-  if (!atType) {
-    await fireEvent.press(await screen.findByTestId('create-type-kompis'));
-    await fireEvent.press(screen.getByTestId('create-next'));
-  }
+  // #3097 PR 3: et trykk på flisen går rett til steg 2, som på nettet.
+  if (!atType) await fireEvent.press(await screen.findByTestId('create-type-kompis'));
 
   return { ...view, navigation, focusListener };
+}
+
+/**
+ * #3097 PR 3: tilbake, som pila i toppen, sveipet og Android-tilbake. Sperra
+ * (`usePreventRemove`) tar dem alle; på første steg står den av, og skjermen
+ * ville lukkes.
+ */
+async function pressBack() {
+  if (!mockPreventRemove.enabled) throw new Error('første steg: tilbake lukker veiviseren');
+  await act(async () => {
+    mockPreventRemove.callback!({ data: { action: { type: 'GO_BACK' } } });
+  });
+}
+
+/** «Dere er − N + spillere» til `n`. */
+async function setCount(n: number) {
+  const value = () => Number(screen.getByTestId('create-count-value').props.children);
+  while (value() < n) await fireEvent.press(screen.getByTestId('create-count-more'));
+  while (value() > n) await fireEvent.press(screen.getByTestId('create-count-less'));
 }
 
 /** Teksten som en del av radens tekst (statusmerket og «Endre» står rundt). */
@@ -269,7 +288,6 @@ const textPart = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g
  */
 async function goToReady(slug: string) {
   await fireEvent.press(await screen.findByTestId(`create-format-${slug}`));
-  await fireEvent.press(screen.getByTestId('create-next'));
   await fireEvent.press(screen.getByTestId('create-next'));
   await fireEvent.press(await screen.findByTestId('create-course-course-1'));
   await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
@@ -285,15 +303,14 @@ async function goToReady(slug: string) {
 async function goToCourseStep() {
   await fireEvent.press(await screen.findByTestId('create-format-stableford'));
   await fireEvent.press(screen.getByTestId('create-next'));
-  await fireEvent.press(screen.getByTestId('create-next'));
 }
 
 describe('CreateGame: hva slags arrangement (#2753)', () => {
   it('starter med Kompis-runde og Cup, uten Klubb-turnering og «Solo / test»', async () => {
     await renderWizard({ atType: true });
     expect(await screen.findByTestId('create-step-type')).toBeTruthy();
-    expect(screen.getByTestId('create-progress').props.children).toBe('Steg 1 av 6 · Arrangement');
-    expect(screen.getByText('Hva slags arrangement?')).toBeTruthy();
+    // #3097 PR 3: tittelen står i rammen; kickeren og stripen i toppen (navigator-testen).
+    expect(screen.getByTestId('create-step-title').props.children).toBe('Hva slags arrangement?');
     expect(screen.getByTestId('create-type-kompis')).toBeTruthy();
     expect(screen.getByTestId('create-type-cup')).toBeTruthy();
     // Vent til klubbvalget er hentet, så fravær av flisen betyr noe.
@@ -308,10 +325,11 @@ describe('CreateGame: hva slags arrangement (#2753)', () => {
     expect(screen.getByTestId('create-next-hint').props.children).toBe('Velg hva slags arrangement først');
   });
 
-  it('Kompis-runde går videre til formatene for kompis', async () => {
+  it('et trykk på Kompis-runde går rett til formatene for kompis', async () => {
     (fetchFormatCatalog as jest.Mock).mockClear();
     await renderWizard();
     expect(await screen.findByTestId('create-step-format')).toBeTruthy();
+    expect(screen.getByTestId('create-step-title').props.children).toBe('Hva skal dere spille?');
     expect(fetchFormatCatalog).toHaveBeenCalledWith('kompis');
     expect(screen.getByTestId('create-format-stableford')).toBeTruthy();
     expect(screen.getByTestId('create-format-wolf')).toBeTruthy();
@@ -319,13 +337,181 @@ describe('CreateGame: hva slags arrangement (#2753)', () => {
 
   it('Cup åpner cup-veiviseren og blir stående på typevalget', async () => {
     const { navigation } = await renderWizard({ atType: true });
+    // #3097 PR 3: trykket på flisen åpner cup-veiviseren med én gang.
     await fireEvent.press(await screen.findByTestId('create-type-cup'));
-    expect(screen.getByTestId('create-type-cup').props.accessibilityState).toMatchObject({ selected: true });
-    await fireEvent.press(screen.getByTestId('create-next'));
-
     expect(navigation.navigate).toHaveBeenCalledWith('CreateCup', undefined);
+    expect(screen.getByTestId('create-type-cup').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId('create-step-type')).toBeTruthy();
     expect(screen.queryByTestId('create-step-format')).toBeNull();
+
+    // Tilbake fra cupen står Cup valgt, og «Neste» åpner den igjen.
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(navigation.navigate).toHaveBeenCalledTimes(2);
+  });
+});
+
+/** En katalograd i riggen. Rekkefølgen i lista er rekkefølgen her. */
+const entry = (slug: string, label: string, isPrimary = false) => ({
+  slug,
+  label,
+  iconKey: slug,
+  isPrimary,
+  sortOrder: 1,
+});
+
+describe('CreateGame: steg 2, «Hva skal dere spille?» (#3097 PR 3)', () => {
+  it('«Dere er 4»: det første som passer er det store kortet, tre til under, og resten bak «Se alle»', async () => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      entry('stableford', 'Stableford', true),
+      entry('modified_stableford', 'Modifisert Stableford'),
+      entry('best_ball', 'Best ball'),
+      entry('wolf', 'Wolf'),
+      entry('skins', 'Skins'),
+      entry('nassau', 'Nassau'),
+      // Matchplay spilles bare med to: står ikke for fire.
+      entry('singles_matchplay', 'Matchplay'),
+    ]);
+    await renderWizard();
+    expect(await screen.findByTestId('create-count-value')).toHaveTextContent('4');
+    expect(screen.getByTestId('create-count')).toHaveTextContent(textPart('Dere er'));
+    expect(screen.getByText('Anbefalt for 4 spillere')).toBeTruthy();
+    const card = screen.getByTestId('create-format-recommended');
+    expect(card).toHaveTextContent(textPart('Stableford'));
+    expect(screen.getByTestId('create-format-recommended-meta')).toHaveTextContent('Solo eller lag · 4 spillere');
+    expect(within(card).getByText('Velg stableford')).toBeTruthy();
+    expect(screen.getByText('Andre som passer')).toBeTruthy();
+    for (const slug of ['modified_stableford', 'best_ball', 'wolf']) {
+      expect(screen.getByTestId(`create-format-${slug}`)).toBeTruthy();
+    }
+    expect(screen.queryByTestId('create-format-skins')).toBeNull();
+    expect(screen.queryByTestId('create-format-singles_matchplay')).toBeNull();
+    // Ingen «Neste» før et format er valgt, som på nettet.
+    expect(screen.queryByTestId('create-next')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('create-format-see-all'));
+    expect(screen.getByTestId('create-format-skins')).toBeTruthy();
+    expect(screen.getByTestId('create-format-nassau')).toBeTruthy();
+    expect(screen.queryByTestId('create-format-see-all')).toBeNull();
+  });
+
+  it('linja «Se alle N» teller alle som passer', async () => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      entry('stableford', 'Stableford', true),
+      entry('modified_stableford', 'Modifisert Stableford'),
+      entry('best_ball', 'Best ball'),
+      entry('wolf', 'Wolf'),
+      entry('skins', 'Skins'),
+    ]);
+    await renderWizard();
+    expect(await screen.findByTestId('create-format-see-all')).toHaveTextContent('Se alle 5 som passer');
+  });
+
+  it('antallet styrer lista, og et format som ikke går opp lenger, blir tatt bort', async () => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      entry('stableford', 'Stableford', true),
+      entry('wolf', 'Wolf'),
+      entry('singles_matchplay', 'Matchplay'),
+    ]);
+    await renderWizard();
+    await fireEvent.press(await screen.findByTestId('create-format-wolf'));
+    // Valgt: én linje med «Bytt», oppsettet under, og «Neste».
+    expect(screen.getByTestId('create-format-chosen')).toHaveTextContent(textPart('Wolf'));
+    expect(screen.getByTestId('create-format-chosen')).toHaveTextContent(textPart('Ulven velger partner på hvert hull'));
+    expect(screen.getByLabelText('Valgt')).toBeTruthy();
+    expect(screen.getByTestId('create-format-change').props.accessibilityLabel).toBe('Bytt spillform. Valgt: Wolf');
+    expect(screen.getByText('Wolf-oppsett')).toBeTruthy();
+    expect(screen.getByTestId('create-next')).toBeTruthy();
+
+    // Wolf er for tre til fem. Med to går valget bort, og lista åpnes igjen.
+    await setCount(2);
+    expect(screen.queryByTestId('create-format-chosen')).toBeNull();
+    expect(screen.queryByText('Wolf-oppsett')).toBeNull();
+    expect(screen.queryByTestId('create-next')).toBeNull();
+    expect(screen.queryByTestId('create-format-wolf')).toBeNull();
+    expect(screen.getByTestId('create-format-singles_matchplay')).toBeTruthy();
+    expect(screen.getByText('Anbefalt for 2 spillere')).toBeTruthy();
+  });
+
+  it('telleren stopper på 1 og på spillertaket', async () => {
+    await renderWizard();
+    await screen.findByTestId('create-count');
+    await setCount(1);
+    expect(screen.getByTestId('create-count-less').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('create-count')).toHaveTextContent(textPart('spiller'));
+    expect(screen.getByTestId('create-count-value').props.accessibilityLabel).toBe('1 spiller');
+    await setCount(40);
+    expect(screen.getByTestId('create-count-more').props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it('lagstørrelsen følger antallet: stableford i par med én spiller blir alene', async () => {
+    await renderWizard();
+    await fireEvent.press(await screen.findByTestId('create-format-stableford'));
+    await fireEvent.press(screen.getByTestId('create-team-size-2'));
+    await setCount(1);
+    expect(screen.getByTestId('create-format-chosen')).toBeTruthy();
+    expect(screen.getByTestId('create-team-size-1').props.accessibilityState).toMatchObject({ selected: true });
+  });
+
+  it('«Usikker? To spørsmål» gir forslaget fra nettets regel, med setningen fra /spillformater', async () => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      entry('stableford', 'Stableford', true),
+      entry('solo_strokeplay', 'Slagspill'),
+      entry('singles_matchplay', 'Matchplay'),
+    ]);
+    await renderWizard();
+    await screen.findByTestId('create-format-questions');
+    await setCount(2);
+    expect(screen.getByTestId('create-format-recommended')).toHaveTextContent(textPart('Stableford'));
+    await fireEvent.press(screen.getByTestId('create-format-level-even'));
+    await fireEvent.press(screen.getByTestId('create-format-goal-compete'));
+
+    expect(screen.getByText('Dere bør prøve')).toBeTruthy();
+    const card = screen.getByTestId('create-format-recommended');
+    expect(card).toHaveTextContent(textPart('Matchplay'));
+    expect(card).toHaveTextContent(
+      textPart('Én mot én, hull for hull. Når dere er like gode, blir det jevnt helt inn på siste green.'),
+    );
+    // Stableford står først blant de andre.
+    expect(screen.getByTestId('create-format-stableford')).toBeTruthy();
+  });
+
+  it('et forslag antallet tar bort, står som en linje på kortet', async () => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      entry('stableford', 'Stableford', true),
+      entry('best_ball', 'Best ball'),
+      entry('texas_scramble', 'Texas scramble'),
+    ]);
+    await renderWizard();
+    await screen.findByTestId('create-format-questions');
+    await setCount(7);
+    await fireEvent.press(screen.getByTestId('create-format-level-even'));
+    await fireEvent.press(screen.getByTestId('create-format-goal-team'));
+    expect(screen.getByTestId('create-format-recommended')).toHaveTextContent(textPart('Texas scramble'));
+    expect(screen.getByTestId('create-format-recommended-note')).toHaveTextContent(
+      'Best ball går ikke opp med 7 spillere.',
+    );
+  });
+
+  it('«Reglene» åpner forklaringen av formatet', async () => {
+    await renderWizard();
+    await fireEvent.press(await screen.findByTestId('create-format-rules-stableford'));
+    const sheet = screen.getByTestId('create-format-rules-sheet');
+    expect(sheet).toHaveTextContent(textPart('Du spiller for deg selv og samler poeng på hvert hull.'));
+    await fireEvent.press(screen.getByTestId('create-format-rules-sheet-done'));
+    expect(screen.queryByTestId('create-format-rules-sheet')).toBeNull();
+  });
+
+  it('en klubbturnering har ingen teller, og formatene står under «Vanligst» og «Flere muligheter»', async () => {
+    mockClubOptions.value = ONE_CLUB;
+    await renderWizard({ atType: true });
+    await fireEvent.press(await screen.findByTestId('create-type-klubb'));
+    expect(await screen.findByTestId('create-format-stableford')).toBeTruthy();
+    expect(screen.queryByTestId('create-count')).toBeNull();
+    expect(screen.queryByTestId('create-format-questions')).toBeNull();
+    expect(screen.queryByTestId('create-format-recommended')).toBeNull();
+    expect(screen.getByText('Vanligst')).toBeTruthy();
+    expect(screen.getByText('Flere muligheter')).toBeTruthy();
+    expect(screen.getByTestId('create-format-wolf')).toBeTruthy();
   });
 });
 
@@ -345,12 +531,10 @@ describe('CreateGame: klubbturnering (#2753)', () => {
     const { navigation } = await renderWizard({ atType: true });
 
     await fireEvent.press(await screen.findByTestId('create-type-klubb'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     expect(fetchFormatCatalog).toHaveBeenLastCalledWith('klubb');
     expect(screen.getByTestId('create-club-club-a').props.accessibilityState).toMatchObject({ selected: true });
 
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
@@ -389,9 +573,7 @@ describe('CreateGame: klubbturnering (#2753)', () => {
     try {
       await renderWizard({ atType: true });
       await fireEvent.press(await screen.findByTestId('create-type-klubb'));
-      await fireEvent.press(screen.getByTestId('create-next'));
       await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-      await fireEvent.press(screen.getByTestId('create-next'));
       await fireEvent.press(screen.getByTestId('create-next'));
       await fireEvent.press(await screen.findByTestId('create-course-course-1'));
       await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
@@ -401,7 +583,7 @@ describe('CreateGame: klubbturnering (#2753)', () => {
       expect(screen.queryByTestId('create-warning-profile')).toBeNull();
 
       // Velger arrangøren seg selv, gjelder sperren, og merknaden står.
-      await fireEvent.press(screen.getByTestId('create-back'));
+      await pressBack();
       await fireEvent.press(screen.getByTestId('create-player-me'));
       await fireEvent.press(screen.getByTestId('create-next'));
       // Nettets «1 venter på profil» (`wizard.ready.checklist.pendingProfiles`).
@@ -416,7 +598,6 @@ describe('CreateGame: klubbturnering (#2753)', () => {
     mockClubOptions.value = TWO_CLUBS;
     await renderWizard({ atType: true });
     await fireEvent.press(await screen.findByTestId('create-type-klubb'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
 
     expect(screen.getByTestId('create-next').props.accessibilityState).toMatchObject({ disabled: true });
@@ -424,7 +605,6 @@ describe('CreateGame: klubbturnering (#2753)', () => {
 
     await fireEvent.press(screen.getByTestId('create-club-club-b'));
     expect(screen.getByTestId('create-next').props.accessibilityState).toMatchObject({ disabled: false });
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
@@ -437,19 +617,20 @@ describe('CreateGame: klubbturnering (#2753)', () => {
     mockClubOptions.value = ONE_CLUB;
     await renderWizard({ atType: true });
     await fireEvent.press(await screen.findByTestId('create-type-kompis'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await goToReady('stableford');
     // #3097 PR 2: navnet står på invitasjonskortet på «Klar?».
     await fireEvent.changeText(screen.getByTestId('create-name'), 'Klubbkvelden');
 
-    for (let i = 0; i < 5; i++) await fireEvent.press(screen.getByTestId('create-back'));
+    for (let i = 0; i < 4; i++) await pressBack();
     await fireEvent.press(screen.getByTestId('create-type-klubb'));
-    await fireEvent.press(screen.getByTestId('create-next'));
 
+    // Formatet er nullstilt: lista står åpen, uten noe valgt og uten «Neste».
+    expect(screen.queryByTestId('create-format-chosen')).toBeNull();
+    expect(screen.queryByTestId('create-next')).toBeNull();
     expect(screen.getByTestId('create-format-stableford').props.accessibilityState).toMatchObject({ selected: false });
     await fireEvent.press(screen.getByTestId('create-format-stableford'));
-    // Oppsett, bane (står), spillere (klubbens lista kan stå tom), «Klar?».
-    for (let i = 0; i < 4; i++) await fireEvent.press(screen.getByTestId('create-next'));
+    // Bane (står), spillere (klubbens lista kan stå tom), «Klar?».
+    for (let i = 0; i < 3; i++) await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.getByTestId('create-name').props.value).toBe('Klubbkvelden');
   });
 });
@@ -462,8 +643,8 @@ describe('CreateGame: de nye formatene (#2753 D3)', () => {
     publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'patsome-game' });
     await renderWizard();
     await fireEvent.press(await screen.findByTestId('create-format-patsome'));
-    await fireEvent.press(screen.getByTestId('create-next'));
 
+    // #3097 PR 3: oppsettet står på steg 2, under det valgte formatet.
     expect(screen.getByTestId('create-patsome-Hull 1–6')).toBeTruthy();
     expect(screen.getByTestId('create-patsome-net').props.accessibilityState).toMatchObject({ selected: true });
     await fireEvent.press(screen.getByTestId('create-patsome-gross'));
@@ -495,8 +676,10 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     ]);
     publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'texas-game' });
     await renderWizard();
+    // Åtte går opp i lag på fire, så nettets standard står.
+    await screen.findByTestId('create-count');
+    await setCount(8);
     await fireEvent.press(await screen.findByTestId('create-format-texas_scramble'));
-    await fireEvent.press(screen.getByTestId('create-next'));
 
     // Nettets standard: firemannslag, 40 av snittet = 10 % av summen.
     expect(screen.getByTestId('create-team-size-4').props.accessibilityState).toMatchObject({ selected: true });
@@ -549,8 +732,9 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
       { slug: 'texas_scramble', label: 'Texas scramble', iconKey: 't', isPrimary: false, sortOrder: 10 },
     ]);
     await renderWizard();
+    await screen.findByTestId('create-count');
+    await setCount(8);
     await fireEvent.press(await screen.findByTestId('create-format-texas_scramble'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-team-size-2'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
@@ -561,9 +745,9 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     await fireEvent.press(screen.getByTestId('create-team-p2-1'));
     expect(screen.getByTestId('create-team-p2-1').props.accessibilityState).toMatchObject({ selected: true });
 
-    // Tilbake til oppsettet: firemannslag i stedet for par.
-    await fireEvent.press(screen.getByTestId('create-back'));
-    await fireEvent.press(screen.getByTestId('create-back'));
+    // Tilbake til steg 2: firemannslag i stedet for par.
+    await pressBack();
+    await pressBack();
     await fireEvent.press(screen.getByTestId('create-team-size-4'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-next'));
@@ -578,8 +762,10 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
       { slug: 'shamble', label: 'Shamble / Champagne Scramble', iconKey: 's', isPrimary: false, sortOrder: 20 },
     ]);
     await renderWizard();
+    // Shamble går ikke opp med fire (to lag på minst tre).
+    await screen.findByTestId('create-count');
+    await setCount(8);
     await fireEvent.press(await screen.findByTestId('create-format-shamble'));
-    await fireEvent.press(screen.getByTestId('create-next'));
 
     expect(screen.getByTestId('create-shamble-size-4').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.queryByTestId('create-shamble-count-3')).toBeNull();
@@ -600,7 +786,6 @@ const TEXAS_AND_STABLEFORD = [
 /** Fra formatsteget til spillersteget. Første gang velges bane og tee; de står etterpå. */
 async function formatToPlayers(slug: string, { pickCourse = true }: { pickCourse?: boolean } = {}) {
   await fireEvent.press(await screen.findByTestId(`create-format-${slug}`));
-  await fireEvent.press(screen.getByTestId('create-next'));
   await fireEvent.press(screen.getByTestId('create-next'));
   if (pickCourse) {
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
@@ -696,7 +881,6 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     await renderWizard();
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
     await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
     await fireEvent.press(screen.getByTestId('create-teeoff-open'));
@@ -720,9 +904,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     mockClubOptions.value = ONE_CLUB;
     await renderWizard({ atType: true });
     await fireEvent.press(await screen.findByTestId('create-type-klubb'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
@@ -802,7 +984,8 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     expect(screen.queryByTestId('create-player-me')).toBeNull();
 
     // Tilbake til formatene: Stableford har ikke lag.
-    for (let i = 0; i < 3; i += 1) await fireEvent.press(screen.getByTestId('create-back'));
+    for (let i = 0; i < 2; i += 1) await pressBack();
+    await fireEvent.press(screen.getByTestId('create-format-change'));
     await formatToPlayers('stableford', { pickCourse: false });
     expect(screen.queryByTestId('create-registration-what')).toBeNull();
     expect(screen.queryByTestId('create-registration-organiser-note')).toBeNull();
@@ -812,8 +995,8 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart('Spillere · 1 spiller · Åpen påmelding'));
 
     // Og Texas igjen: Individuelt står valgt, som på nettet.
-    await fireEvent.press(screen.getByTestId('create-back'));
-    for (let i = 0; i < 3; i += 1) await fireEvent.press(screen.getByTestId('create-back'));
+    for (let i = 0; i < 3; i += 1) await pressBack();
+    await fireEvent.press(screen.getByTestId('create-format-change'));
     await formatToPlayers('texas_scramble', { pickCourse: false });
     expect(screen.getByTestId('create-registration-type-solo').props.accessibilityState).toMatchObject({
       selected: true,
@@ -857,7 +1040,6 @@ describe('CreateGame: ordfilteret (#3019)', () => {
   it('sender ikke et rundenavn med et ord fra ordlista, og sier hvilket felt', async () => {
     await renderWizard();
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
@@ -1052,16 +1234,14 @@ describe('CreateGame', () => {
 
     const { navigation } = await renderWizard();
 
-    // ── Steg 1: format ────────────────────────────────────────────────────
+    // ── Steg 2: format og oppsett ─────────────────────────────────────────
     await screen.findByTestId('create-format-stableford');
-    // Wolf er hentet og vises selv om rosteret (bare meg) ikke passer ennå —
-    // antalls-gaten hører hjemme i steg 4, ikke i formatlista.
+    // #3097 PR 3: lista følger «Dere er 4»: Wolf går opp med fire og står,
+    // selv om rosteret (bare meg) ikke passer ennå. Det sjekkes i steg 4.
     expect(screen.getByTestId('create-format-wolf')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
-
-    // ── Steg 2: oppsett ───────────────────────────────────────────────────
-    // #3097 PR 2: navnet, handicapet og sideturneringen står på «Klar?».
+    // Formatets oppsett står under det valgte formatet. #3097 PR 2: navnet,
+    // handicapet og sideturneringen står på «Klar?».
     expect(screen.getByTestId('create-step-setup')).toBeTruthy();
     expect(screen.queryByTestId('create-name')).toBeNull();
     await fireEvent.press(screen.getByTestId('create-next'));
@@ -1176,25 +1356,21 @@ describe('CreateGame', () => {
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
     // Formatet er steg 2 etter #2753, så sperra står alt her.
     expect(mockPreventRemove.enabled).toBe(true);
-    await fireEvent.press(screen.getByTestId('create-next'));
     // #3097 PR 2: navnet står på «Klar?», så valget her er «Par».
     await fireEvent.press(screen.getByTestId('create-team-size-2'));
     await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.getByTestId('create-step-course')).toBeTruthy();
     expect(screen.queryByTestId('create-step-setup')).toBeNull();
 
-    // Steg 3 → tilbake → steg 2, med valget som ble gjort.
+    // Steg 3 → tilbake → steg 2: formatet står som én linje, med oppsettet under.
     expect(mockPreventRemove.enabled).toBe(true);
     await act(async () => {
       mockPreventRemove.callback!({ data: { action: { type: 'GO_BACK' } } });
     });
-    expect(screen.getByTestId('create-step-setup')).toBeTruthy();
+    expect(screen.getByTestId('create-format-chosen')).toHaveTextContent(textPart('Stableford'));
     expect(screen.getByTestId('create-team-size-2').props.accessibilityState).toMatchObject({ selected: true });
-
-    // Steg 3 → tilbake → formatsteget, med formatet fortsatt valgt.
-    await act(async () => {
-      mockPreventRemove.callback!({ data: { action: { type: 'GO_BACK' } } });
-    });
-    expect(screen.queryByTestId('create-step-setup')).toBeNull();
+    // «Bytt» åpner lista igjen, med formatet fortsatt valgt.
+    await fireEvent.press(screen.getByTestId('create-format-change'));
     expect(screen.getByTestId('create-format-stableford').props.accessibilityState).toMatchObject({
       selected: true,
     });
@@ -1244,7 +1420,6 @@ describe('CreateGame', () => {
     mockSettlement.on = on;
     await renderWizard();
     await fireEvent.press(await screen.findByTestId('create-format-wolf'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.getByTestId('create-step-setup')).toBeTruthy();
     expect(screen.queryByTestId('create-kr-per-unit') !== null).toBe(field);
     mockSettlement.on = false;
@@ -1255,13 +1430,11 @@ describe('CreateGame', () => {
 
     // Stableford -> «Par», altsaa 4BBB.
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-team-size-2'));
 
     // Dobbelttrykk paa formatet som ALLEREDE er valgt skal ikke kaste noe.
-    await fireEvent.press(screen.getByTestId('create-back'));
+    await fireEvent.press(screen.getByTestId('create-format-change'));
     await fireEvent.press(screen.getByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.getByTestId('create-team-size-2').props.accessibilityState)
       .toMatchObject({ selected: true });
 
@@ -1269,14 +1442,12 @@ describe('CreateGame', () => {
     // tatt, saa fravaeret av den beviser ingenting -- vi maa gaa TILBAKE til
     // stableford og se at valget faktisk er borte. Uten nullstillingen staar
     // «Par» der fortsatt, og arrangoeren faar 4BBB hen ikke har bedt om.
-    await fireEvent.press(screen.getByTestId('create-back'));
+    await fireEvent.press(screen.getByTestId('create-format-change'));
     await fireEvent.press(screen.getByTestId('create-format-wolf'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.queryByTestId('create-team-size-2')).toBeNull();
 
-    await fireEvent.press(screen.getByTestId('create-back'));
+    await fireEvent.press(screen.getByTestId('create-format-change'));
     await fireEvent.press(screen.getByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.getByTestId('create-team-size-1').props.accessibilityState)
       .toMatchObject({ selected: true });
   });
@@ -1290,7 +1461,6 @@ describe('CreateGame', () => {
     const { focusListener } = await renderWizard();
 
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-next'));
 
     // Hvit rater herre og junior, men ikke dame.
@@ -1407,7 +1577,6 @@ describe('Nassau', () => {
     publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'nassau-game' });
     await renderWizard();
     await fireEvent.press(await screen.findByTestId('create-format-nassau'));
-    await fireEvent.press(screen.getByTestId('create-next'));
 
     expect(screen.getByText('Nassau-oppsett')).toBeTruthy();
     expect(screen.getByText('Scoring')).toBeTruthy();
@@ -1509,7 +1678,6 @@ describe('Nassau', () => {
     ]);
     await renderWizard();
     await fireEvent.press(await screen.findByTestId(`create-format-${slug}`));
-    await fireEvent.press(screen.getByTestId('create-next'));
 
     expect(screen.getByText(legend)).toBeTruthy();
     expect(screen.getByText('Scoring')).toBeTruthy();
@@ -1546,7 +1714,6 @@ describe('Nassau', () => {
       publishGameMock.mockResolvedValueOnce({ ok: true, gameId: `${slug}-game` });
       await renderWizard();
       await fireEvent.press(await screen.findByTestId(`create-format-${slug}`));
-      await fireEvent.press(screen.getByTestId('create-next'));
       if (press) await fireEvent.press(screen.getByTestId(`create-${slug}-${press}`));
 
       await fireEvent.press(screen.getByTestId('create-next'));

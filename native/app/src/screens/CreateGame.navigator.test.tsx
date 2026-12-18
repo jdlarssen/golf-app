@@ -15,7 +15,7 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { createCourse } from '../data/createCourse';
 import { publishGame } from '../data/createGame';
 import { saveProfile } from '../data/profile';
@@ -129,10 +129,8 @@ async function openWizard({ atType = false }: { atType?: boolean } = {}) {
   await act(async () => {
     ref.navigate('CreateGame');
   });
-  if (!atType) {
-    await fireEvent.press(await screen.findByTestId('create-type-kompis'));
-    await fireEvent.press(screen.getByTestId('create-next'));
-  }
+  // #3097 PR 3: et trykk på flisen går rett til steg 2.
+  if (!atType) await fireEvent.press(await screen.findByTestId('create-type-kompis'));
 }
 
 describe('CreateGame i en ekte navigator (#2746)', () => {
@@ -141,7 +139,6 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
     await openWizard();
 
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
@@ -162,32 +159,47 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
       ref.dispatch(StackActions.pop());
     });
     expect(wizardIsOpen()).toBe(true);
-    expect(screen.queryByTestId('create-step-setup')).toBeNull();
-    expect(screen.getByTestId('create-format-stableford')).toBeTruthy();
+    expect(screen.queryByTestId('create-step-course')).toBeNull();
+    expect(screen.getByTestId('create-format-chosen')).toBeTruthy();
+  });
+
+  // #3097 PR 3: toppen er nettets: pila, «Nytt spill · Steg N av 5» og stripen.
+  it('toppen viser steget og fremdriften, og pila i toppen går ett steg', async () => {
+    await openWizard({ atType: true });
+    expect(await screen.findByText('Nytt spill · Steg 1 av 5')).toBeTruthy();
+    const stripe = () => StyleSheet.flatten(screen.getByTestId('kicker-top-bar-progress-fill').props.style);
+    expect(stripe()).toMatchObject({ width: '20%' });
+
+    await fireEvent.press(screen.getByTestId('create-type-kompis'));
+    expect(screen.getByText('Nytt spill · Steg 2 av 5')).toBeTruthy();
+    expect(stripe()).toMatchObject({ width: '40%' });
+
+    // Pila er navigatorens tilbake: sperra gjør den til ett steg.
+    await fireEvent.press(screen.getByTestId('header-back'));
+    expect(wizardIsOpen()).toBe(true);
+    expect(screen.getByTestId('create-step-type')).toBeTruthy();
+    expect(screen.getByText('Nytt spill · Steg 1 av 5')).toBeTruthy();
+
+    // På første steg lukker pila veiviseren.
+    await fireEvent.press(screen.getByTestId('header-back'));
+    expect(wizardIsOpen()).toBe(false);
   });
 
   it('tilbake går ett steg med valgene beholdt, og første steg lukker veiviseren', async () => {
     await openWizard();
 
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     // #3097 PR 2: navnet står på «Klar?», så valget her er «Par».
     await fireEvent.press(screen.getByTestId('create-team-size-2'));
     await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.queryByTestId('create-step-setup')).toBeNull();
 
-    // Steg 3 → steg 2: navigatoren står, og valget er der.
+    // Steg 3 → steg 2: navigatoren står, formatet er valgt, og «Par» står.
     await pressBack();
     expect(wizardIsOpen()).toBe(true);
+    expect(screen.getByTestId('create-format-chosen')).toBeTruthy();
     expect(screen.getByTestId('create-step-setup')).toBeTruthy();
     expect(screen.getByTestId('create-team-size-2').props.accessibilityState).toMatchObject({ selected: true });
-
-    // Oppsett → formatet: formatet er fortsatt valgt.
-    await pressBack();
-    expect(wizardIsOpen()).toBe(true);
-    expect(screen.getByTestId('create-format-stableford').props.accessibilityState).toMatchObject({
-      selected: true,
-    });
 
     // Formatet → typevalget (#2753), med Kompis-runde valgt.
     await pressBack();
@@ -204,8 +216,8 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
 
   it('Cup legges oppå typevalget, og tilbake derfra står på typevalget (#2753)', async () => {
     await openWizard({ atType: true });
+    // #3097 PR 3: trykket på flisen åpner cup-veiviseren.
     await fireEvent.press(await screen.findByTestId('create-type-cup'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual([
       'Home',
       'CreateGame',
@@ -247,7 +259,6 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
     await openWizard();
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
     await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await screen.findByTestId('create-course-new');
 
     // Tilbake uten å lagre: steg 3 står, sperra ett steg tilbake slår ikke inn.
@@ -269,21 +280,16 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
     expect(screen.getByTestId('create-course-change')).toBeTruthy();
     expect(screen.queryByTestId('create-course-search')).toBeNull();
 
-    // Tilbake fra steg 3 går ett steg, ikke inn i skjemaet (regel 6).
+    // Tilbake fra steg 3 går ett steg, ikke inn i skjemaet (regel 6), og
+    // formatet står etter hele turen.
     await pressBack();
     expect(screen.getByTestId('create-step-setup')).toBeTruthy();
-
-    // Formatet fra steg 1 står etter hele turen.
-    await pressBack();
-    expect(screen.getByTestId('create-format-stableford').props.accessibilityState).toMatchObject({
-      selected: true,
-    });
+    expect(screen.getByTestId('create-format-chosen')).toBeTruthy();
   });
 
   async function fillCourseForm() {
     await openWizard();
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-course-new'));
     await fireEvent.changeText(await screen.findByTestId('course-name'), 'Ny bane');
@@ -332,7 +338,6 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
     );
     await openWizard();
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
     await act(async () => {
       ref.navigate('EditProfile', { returnTo: 'CreateGame' });
     });

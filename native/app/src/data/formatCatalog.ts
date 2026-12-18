@@ -72,8 +72,8 @@ export type FormatIntent = 'kompis' | 'klubb';
  * De formatene appen OG databasen er enige om for typen, sortert som
  * veiviseren viser dem.
  *
- * Rekkefølgen er `sort_order` stigende med slug som tiebreak — deterministisk,
- * og den følger nettsidens egen prioritering uten at appen har en mening.
+ * Rekkefølgen er nettets: primærformatene først, så `sort_order` stigende med
+ * slug som tiebreak. Deterministisk, og appen har ingen egen mening om den.
  *
  * @throws {Error} når en av de to spørringene feiler. Kalleren MÅ vise den
  *   ærlige noten ({@link FORMAT_CATALOG_FETCH_NOTE}) og ikke en tom liste:
@@ -128,8 +128,14 @@ export async function fetchFormatCatalog(
     });
   }
 
+  // Nettets `getFormatsForIntent`: primærformatene først, så `sort_order`,
+  // så slug. Steg 2 anbefaler det første som passer antallet (#3097), så
+  // rekkefølgen må være den samme som på nettet.
   return entries.sort(
-    (a, b) => a.sortOrder - b.sortOrder || a.slug.localeCompare(b.slug),
+    (a, b) =>
+      Number(b.isPrimary) - Number(a.isPrimary) ||
+      a.sortOrder - b.sortOrder ||
+      (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0),
   );
 }
 

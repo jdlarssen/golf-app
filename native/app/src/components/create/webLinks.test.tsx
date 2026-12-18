@@ -41,6 +41,10 @@ describe('veiviserens lenkeknapper (#1891)', () => {
         selected={null}
         onSelect={jest.fn()}
         onRetry={jest.fn()}
+        playerCount={4}
+        onPlayerCount={jest.fn()}
+        teamSize={1}
+        setup={null}
       />,
     );
 
