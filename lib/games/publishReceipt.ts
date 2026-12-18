@@ -1,4 +1,4 @@
-import { inboxPerson } from '@/lib/notifications/inboxSections';
+import { inboxPerson } from '@/lib/notifications/inboxPerson';
 import { displayNameForOthers } from '@/lib/users/displayName';
 
 /**

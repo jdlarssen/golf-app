@@ -1,6 +1,7 @@
 import { roundInviteLinkPath } from '@/lib/appLinks/appLinkPaths';
-import type { ShortIdGame } from './getGameByShortId';
+import type { RegistrationMode } from './registration';
 import { isSignupClosed } from './signupClosed';
+import type { GameStatus } from './status';
 
 /**
  * Én regel, ett hjem (#1022): avgjør om et spill får en offentlig
@@ -22,10 +23,17 @@ import { isSignupClosed } from './signupClosed';
  * `isPubliclyViewable`, its club list through `isSignupWindowOpen`, and all
  * three drop the viewer's own games with `isOrganisedBy`.
  */
-export type PublicSignupVisibilityInput = Pick<
-  ShortIdGame,
-  'status' | 'registration_mode' | 'signups_closed_at' | 'signup_deadline'
->;
+/**
+ * The four fields the rule reads, as `ShortIdGame` has them. Spelled out
+ * instead of picked from `getGameByShortId`, which is `server-only`: the native
+ * app reads this rule too (#3097, the receipt after «Publiser»).
+ */
+export type PublicSignupVisibilityInput = {
+  status: GameStatus;
+  registration_mode: RegistrationMode;
+  signups_closed_at: string | null;
+  signup_deadline?: string | null;
+};
 
 /**
  * The signup window (#2276): published and not closed by the organiser. The
