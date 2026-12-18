@@ -13,6 +13,7 @@
 
 import {
   allowedTeamSizes,
+  defaultFlightForTeam,
   randomDrawTeamCount,
   splitIntoTeams,
 } from '@/lib/games/teamFormatLimits';
@@ -117,4 +118,22 @@ export function balanceTeamSizes(
   }
   if (f.isTeamMatchplay && playerCount === 4) return [2, 2];
   return null;
+}
+
+/**
+ * The flight a player on a team is published with (the web's `orderedPayload`,
+ * #3097): par-stableford, the scramble formats but Florida, patsome and team
+ * matchplay go out with flight = team. Best ball and Florida keep the flight
+ * the wizard holds for the player, else the team's default (two pairs per
+ * flight, `defaultFlightForTeam`). The web and the app's payload read it here.
+ */
+export function publishedFlight(
+  f: Pick<TeamsScreenFormat, 'isParStableford' | 'isTexas' | 'isAmbrose' | 'isShamble' | 'isPatsome' | 'isTeamMatchplay'>,
+  team: number,
+  chosenFlight: number | null | undefined,
+): number {
+  if (f.isParStableford || f.isTexas || f.isAmbrose || f.isShamble || f.isPatsome || f.isTeamMatchplay) {
+    return team;
+  }
+  return chosenFlight ?? defaultFlightForTeam(team);
 }

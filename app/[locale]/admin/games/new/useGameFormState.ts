@@ -14,7 +14,6 @@ import { isStablefordFamily, type GameMode } from '@/lib/scoring/modes/types';
 import { settlementUnitKeyFor } from '@/lib/scoring/settlement';
 import { hcpAllowanceInPlay } from '@/lib/games/hcpAllowance';
 import { guestOnlyRoster } from '@/lib/games/guestOnlyRoster';
-import { isValidTeamHandicapSumPct } from '@/lib/games/teamHandicapUnit';
 import { normalizeSlotHoles, withSlotHole } from '@/lib/games/sideSlotHoles';
 import { clampMinTeeShots, type MinTeeShots } from '@/lib/games/teeShots';
 import { ambroseDefaultPct, defaultFloridaHandicapPct } from '@/lib/scoring';
@@ -47,10 +46,9 @@ import {
   startTeamSize,
   teamGridShape,
   teamNumberRange,
-  teamRosterBalance,
 } from '@/lib/games/teamFormatLimits';
 import { balancedTeams, teamHcpValues, type BalancePlayer } from '@/lib/games/balancedTeams';
-import { balanceTeamSizes, randomDrawSizes } from '@/lib/wizard/teamsScreenRules';
+import { balanceTeamSizes, publishedFlight, randomDrawSizes } from '@/lib/wizard/teamsScreenRules';
 import { playerTarget } from '@/lib/wizard/playerTarget';
 import { isDatetimeLocalInPast, parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
 import {
@@ -59,7 +57,7 @@ import {
   startTimesAllowed as startTimesAllowedFor,
 } from '@/lib/games/flightTeeTimes';
 import { canRepeatWeekly } from '@/lib/games/weeklyRepeat';
-import { START_COUNT_RANGES, fitsStartCount } from '@/lib/games/startPlayerCount';
+import { fitsStartCount } from '@/lib/games/startPlayerCount';
 import {
   prizeDraftFromList,
   type PrizeDraft,
@@ -132,77 +130,14 @@ function teamNumbersOf(playersByTeam: Record<number, string[]>): number[] {
 }
 
 // ─── validateTeamSizeFormat ───────────────────────────────────────────────────
-//
-// Pure, React-free helper that encodes the shared validity logic for the four
-// scramble-family formats (Texas, Ambrose, Shamble, Florida). Previously this
-// logic was copy-pasted verbatim in four consecutive blocks inside the hook.
-//
-// Callers supply the format, the current team-assignment maps and a
-// `handicapPct` value (% of the sum, as stored). Every non-empty team must have
-// a size `allowedTeamSizes` allows — the team size, or one fewer where the
-// format has it (#2569: 4/4/3) — and at least one team must be full; that rule
-// lives in `lib/games/teamFormatLimits.ts` with the server validator. The pct
-// must lie within 0–100 % of the team average — `isValidTeamHandicapSumPct`,
-// the cap's one home (#2566):
-//   Texas    → requireIntegerPct=false (fractional since #2009: 80 % of the
-//                                       average on a 3-team is 26.67)
-//   Ambrose  → requireIntegerPct=false (12.5 is the 4-team default)
-//   Florida  → requireIntegerPct=false (same as Ambrose)
-//   Shamble  → handicapPct=undefined   (no pct term; handicapPctValid always true)
-//
-// Mirrors the server-side validators in lib/games/gamePayload.ts — if those
-// change, this function must change too ("a rule has one home", AGENTS.md).
-export interface ValidateTeamSizeFormatArgs {
-  mode: GameMode;
-  /** Champagne's «N beste» (#2569): a team needs at least N players. */
-  shambleCount?: number;
-  playersByTeam: Record<number, string[]>;
-  selectedPlayerIds: string[];
-  teamByPlayer: Record<string, number>;
-  teamSize: number;
-  handicapPct: number | undefined;
-  requireIntegerPct: boolean;
-}
-
-export interface ValidateTeamSizeFormatResult {
-  teamsBalanced: boolean;
-  hasAtLeastOneTeam: boolean;
-  handicapPctValid: boolean;
-  playersValid: boolean;
-}
-
-export function validateTeamSizeFormat({
-  mode,
-  shambleCount,
-  playersByTeam,
-  selectedPlayerIds,
-  teamByPlayer,
-  teamSize,
-  handicapPct,
-  requireIntegerPct,
-}: ValidateTeamSizeFormatArgs): ValidateTeamSizeFormatResult {
-  const teamCounts = teamNumbersOf(playersByTeam)
-    .map((t) => playersByTeam[t].length)
-    .filter((count) => count > 0);
-  const { allAllowed: teamsBalanced, hasFullTeam: hasAtLeastOneTeam } = teamRosterBalance(
-    teamCounts,
-    teamSize,
-    allowedTeamSizes(mode, teamSize, shambleCount),
-  );
-  const handicapPctValid =
-    handicapPct === undefined
-      ? true
-      : (!requireIntegerPct || Number.isInteger(handicapPct)) &&
-        isValidTeamHandicapSumPct(handicapPct, teamSize);
-  const playersValid =
-    selectedPlayerIds.length >= teamSize &&
-    selectedPlayerIds.every((pid) => teamByPlayer[pid] !== undefined) &&
-    teamsBalanced &&
-    hasAtLeastOneTeam &&
-    handicapPctValid;
-
-  return { teamsBalanced, hasAtLeastOneTeam, handicapPctValid, playersValid };
-}
+// Moved to `lib/wizard/stepFourPlayers.ts` (#3097) so the app's step 4 reads the
+// same rule. Re-exported for the callers and tests here.
+export {
+  validateTeamSizeFormat,
+  type ValidateTeamSizeFormatArgs,
+  type ValidateTeamSizeFormatResult,
+} from '@/lib/wizard/stepFourPlayers';
+import { stepFourPlayers, validateTeamSizeFormat } from '@/lib/wizard/stepFourPlayers';
 
 
 // Derive team/flight maps from the optional initialValues.players array so the
@@ -373,22 +308,7 @@ export type { MissingForPublishCode };
  * spiller mindre (#2569, `allowedTeamSizes`), nevner «går ikke opp»-linja
  * begge størrelsene: «lag på 4 og 3».
  */
-function teamOddKey(
-  teamSize: number,
-  shortAllowed: boolean,
-): 'teamOdd2' | 'teamOdd3' | 'teamOdd4' | 'teamOdd3Short' | 'teamOdd4Short' {
-  if (teamSize === 2) return 'teamOdd2';
-  if (teamSize === 3) return shortAllowed ? 'teamOdd3Short' : 'teamOdd3';
-  return shortAllowed ? 'teamOdd4Short' : 'teamOdd4';
-}
 
-function teamAssignKey(
-  teamSize: number,
-): 'teamAssign2' | 'teamAssign3' | 'teamAssign4' {
-  if (teamSize === 2) return 'teamAssign2';
-  if (teamSize === 3) return 'teamAssign3';
-  return 'teamAssign4';
-}
 
 /**
  * Does a player match the picker's search? Case-insensitive substring on name,
@@ -1830,10 +1750,12 @@ export function useGameFormState({
     }[] = [];
     for (const team of teamNumbersOf(playersByTeam)) {
       for (const pid of playersByTeam[team]) {
-        const flight =
-          isParStableford || isTexas || isAmbrose || isShamble || isPatsome || isTeamMatchplay
-            ? team
-            : (flightByPlayer[pid] ?? defaultFlightForTeam(team));
+        // #3097: one home with the app's payload (`publishedFlight`).
+        const flight = publishedFlight(
+          { isParStableford, isTexas, isAmbrose, isShamble, isPatsome, isTeamMatchplay },
+          team,
+          flightByPlayer[pid],
+        );
         rows.push({
           user_id: pid,
           team_number: team,
@@ -1967,21 +1889,6 @@ export function useGameFormState({
     handicapPct: undefined,
     requireIntegerPct: false,
   });
-  // Lagfordelingen alene, for formatet som er valgt: samme sjekk uten
-  // prosent-leddet. Mangel-teksten om lag-fordeling leser den, så et lag-
-  // handicap over taket ikke også melder fulle lag som ufullstendige (#2566).
-  // Lånt fra shamble-sjekken før #2569, men shamble à 3 har ingen lag på 2, og
-  // Texas/Ambrose à 3 har det: 3/3/2 meldte «lag-fordeling» med Publiser på.
-  const { playersValid: teamRosterValid } = validateTeamSizeFormat({
-    mode: gameMode,
-    shambleCount: effectiveShambleCount,
-    playersByTeam,
-    selectedPlayerIds,
-    teamByPlayer,
-    teamSize,
-    handicapPct: undefined,
-    requireIntegerPct: false,
-  });
   // #2569: går antallet opp i lag à teamSize, med lag på én mindre der
   // formatet har den størrelsen? Mangel-teksten og «Trekk tilfeldig» leser
   // samme regel (`allowedTeamSizes` + `splitIntoTeams`) som validatoren.
@@ -2019,21 +1926,10 @@ export function useGameFormState({
     matchplaySide2Count === 1;
 
   // Formatene med fast spillertall (#2222): grensen har ett hjem,
-  // `START_COUNT_RANGES`, som publiseringen (`gamePayload.ts`), påmeldingstaket
-  // og startvakta også leser. Ingen av dem trenger lag-tilordning: rotasjons-
-  // slotten for Wolf og Round Robin trekkes ved spillstart (#969), og resten er
-  // solo-format (team/flight null).
+  // `START_COUNT_RANGES`. Validiteten og mangel-teksten står i `stepFourPlayers`
+  // (#3097); Nines eksporteres av hooken.
   const playerCount = selectedPlayerIds.length;
-  const wolfPlayersValid = isWolf && fitsStartCount('wolf', playerCount);
-  const roundRobinPlayersValid =
-    isRoundRobin && fitsStartCount('round_robin', playerCount);
-  const nassauPlayersValid = isNassau && fitsStartCount('nassau', playerCount);
-  const skinsPlayersValid = isSkins && fitsStartCount('skins', playerCount);
-  const bingoBangoBongoPlayersValid =
-    isBingoBangoBongo && fitsStartCount('bingo_bango_bongo', playerCount);
   const ninesPlayersValid = isNines && fitsStartCount('nines', playerCount);
-  const aceyDeuceyPlayersValid =
-    isAceyDeucey && fitsStartCount('acey_deucey', playerCount);
 
   // Patsome-validitet: minst 4 spillere, partall antall, alle har lag-
   // tilordning, hvert ikke-tomt lag har eksakt 2 spillere. Speiler
@@ -2071,41 +1967,26 @@ export function useGameFormState({
   // - par-stableford (team_size=2): partall 2–40 spillere, hvert ikke-tomt lag
   //   à 2, ingen separat flight-validering (flight = team automatisk)
   // - matchplay (singles_matchplay): nøyaktig 2 spillere, én på hver side
-  const playersValidForMode = isMatchplay
-    ? matchplayPlayersValid
-    : isSolo
-      ? selectedPlayerIds.length >= 1
-      : isBestBall
-        ? teamsComplete && flightsComplete
-        : isParStableford
-          ? parStablefordPlayersValid
-          : isTexas
-            ? texasPlayersValid
-            : isWolf
-              ? wolfPlayersValid
-              : isNassau
-                ? nassauPlayersValid
-                : isSkins
-                  ? skinsPlayersValid
-                  : isBingoBangoBongo
-                    ? bingoBangoBongoPlayersValid
-                    : isNines
-                      ? ninesPlayersValid
-                      : isRoundRobin
-                        ? roundRobinPlayersValid
-                        : isAceyDeucey
-                          ? aceyDeuceyPlayersValid
-                          : isAmbrose
-                            ? ambrosePlayersValid
-                            : isFlorida
-                              ? floridaPlayersValid
-                              : isShamble
-                                ? shamblePlayersValid
-                                : isPatsome
-                                  ? patsomePlayersValid
-                                  : isTeamMatchplay
-                                    ? teamMatchplayPlayersValid
-                                    : false;
+  // #3097: the roster part lives in `lib/wizard/stepFourPlayers.ts`, where the
+  // app's step 4 reads it too. The scramble family's percent is a config value
+  // on top, as before.
+  const stepFour = stepFourPlayers({
+    gameMode,
+    teamSize,
+    shambleCount: effectiveShambleCount,
+    selectedPlayerIds,
+    teamByPlayer,
+    flightByPlayer,
+  });
+  const playersValidForMode =
+    stepFour.valid &&
+    (isTexas
+      ? texasHandicapPctValid
+      : isAmbrose
+        ? ambroseHandicapPctValid
+        : isFlorida
+          ? floridaHandicapPctValid
+          : true);
 
   // Round Robin allowance-validitet: 0..100.
   const roundRobinAllowancePctValid =
@@ -2212,164 +2093,16 @@ export function useGameFormState({
   // hopper over per-modus completeness-meldingene helt. Lag-handicap- og
   // hcp_allowance-sjekkene etter kjeden gjelder fortsatt fordi de er
   // konfig-verdier, ikke spiller-liste-valideringer (#2566).
-  if (playersStepOptional) {
-    // intentionally skip player-list-related missing messages
-  } else if (isMatchplay) {
-    if (selectedPlayerIds.length === 0) {
-      pushMissing('players', tMissing('twoPlayers'));
-    } else if (selectedPlayerIds.length === 1) {
-      pushMissing('players', tMissing('oneMorePlayer'));
-    } else if (selectedPlayerIds.length > 2) {
-      // Eksplisitt copy som speiler `too_many_players_for_mode`-feilkoden
-      // fra server-action. Matchplay er strengt 1v1 — admin må fjerne
-      // overflødige før publish.
-      pushMissing('players', tMissing('tooManyMatchplay'));
-    } else if (!matchplayPlayersValid) {
-      // 2 spillere valgt, men ikke fordelt 1+1 på sidene. Den eneste
-      // gjenstående muligheten er at begge står på samme side eller
-      // mangler side-tilordning.
-      pushMissing('players', tMissing('onePerSide'));
+  if (!playersStepOptional) {
+    // #3097: the format's player items come from `stepFourPlayers` (one home
+    // with the app). Round Robin's own percent stays here.
+    if (stepFour.missing) {
+      const m = stepFour.missing;
+      pushMissing('players', 'values' in m ? tMissing(m.key, m.values) : tMissing(m.key));
     }
-  } else if (isBestBall) {
-    if (selectedPlayerIds.length < 2) {
-      pushMissing('players', tMissing('bestBallMin'));
-    } else if (!pairCountSplits) {
-      pushMissing('players', tMissing('bestBallOdd'));
-    } else if (!teamsComplete) {
-      pushMissing('players', tMissing('bestBallAssign'));
-    } else if (!flightsComplete) {
-      pushMissing('players', tMissing('flightAssign'));
-    }
-  } else if (isParStableford) {
-    if (selectedPlayerIds.length < 2) {
-      pushMissing('players', tMissing('min2players'));
-    } else if (!pairCountSplits) {
-      pushMissing('players', tMissing('evenCount'));
-    } else if (!parStablefordPlayersValid) {
-      // Spillere er valgt og partall, men ikke alle er tilordnet et lag
-      // eller noen lag har 1 spiller. Én melding dekker begge tilfellene
-      // for å holde mangel-listen kort.
-      pushMissing('players', tMissing('parAssign'));
-    }
-  } else if (isTexas) {
-    // Texas: lagstørrelse 2, 3 eller 4. Trenger minst teamSize spillere
-    // fordelt på minst ett fullt lag. Mangler-meldingene speiler
-    // `validateTexasScramble`-feilene fra payload-laget.
-    if (selectedPlayerIds.length < teamSize) {
-      pushMissing('players', tMissing('minCountPlayers', { count: teamSize }));
-    } else if (!teamCountSplits) {
-      pushMissing('players', tMissing(teamOddKey(teamSize, teamSizesAllowed.has(teamSize - 1))));
-    } else if (!teamRosterValid) {
-      pushMissing('players', tMissing(teamAssignKey(teamSize)));
-    }
-  } else if (isAmbrose) {
-    // Ambrose (#284): lagstørrelse 2, 3 eller 4. Speiler Texas-mangler-meldingene.
-    if (selectedPlayerIds.length < teamSize) {
-      pushMissing('players', tMissing('minCountPlayers', { count: teamSize }));
-    } else if (!teamCountSplits) {
-      pushMissing('players', tMissing(teamOddKey(teamSize, teamSizesAllowed.has(teamSize - 1))));
-    } else if (!teamRosterValid) {
-      pushMissing('players', tMissing(teamAssignKey(teamSize)));
-    }
-  } else if (isShamble) {
-    // Shamble: lagstørrelse 3 eller 4. Trenger minst teamSize spillere
-    // fordelt på minst ett fullt lag. Mangler-meldingene speiler
-    // `validateShamble`-feilene fra payload-laget.
-    if (selectedPlayerIds.length < teamSize) {
-      pushMissing('players', tMissing('minCountPlayers', { count: teamSize }));
-    } else if (!teamCountSplits) {
-      pushMissing('players', tMissing(teamOddKey(teamSize, teamSizesAllowed.has(teamSize - 1))));
-    } else if (!shamblePlayersValid) {
-      pushMissing('players', tMissing(teamAssignKey(teamSize)));
-    }
-  } else if (isFlorida) {
-    // Florida Scramble (#283): lagstørrelse 3 eller 4. Speiler Texas-/Ambrose-
-    // mangler-meldingene.
-    if (selectedPlayerIds.length < teamSize) {
-      pushMissing('players', tMissing('minCountPlayers', { count: teamSize }));
-    } else if (!teamCountSplits) {
-      pushMissing('players', tMissing(teamOddKey(teamSize, teamSizesAllowed.has(teamSize - 1))));
-    } else if (!teamRosterValid) {
-      pushMissing('players', tMissing(teamAssignKey(teamSize)));
-    }
-  } else if (isWolf) {
-    // Grensene for de sju formatene med fast spillertall leses fra
-    // `START_COUNT_RANGES` (#2222). Tallene i meldingstekstene er låst mot den
-    // av `startPlayerCount.test.ts`.
-    const { min, max } = START_COUNT_RANGES.wolf;
-    if (playerCount < min) {
-      pushMissing('players', tMissing('wolfUnderMin', { remaining: min - playerCount }));
-    } else if (playerCount > max) {
-      pushMissing('players', tMissing('wolfTooMany'));
-    }
-  } else if (isNassau) {
-    const { min, max } = START_COUNT_RANGES.nassau;
-    if (playerCount < min) {
-      pushMissing('players', tMissing('nassauMin', { remaining: min - playerCount }));
-    } else if (playerCount > max) {
-      pushMissing('players', tMissing('nassauTooMany'));
-    }
-  } else if (isSkins) {
-    const { min, max } = START_COUNT_RANGES.skins;
-    if (playerCount < min) {
-      pushMissing('players', tMissing('nassauMin', { remaining: min - playerCount }));
-    } else if (playerCount > max) {
-      pushMissing('players', tMissing('skinsTooMany'));
-    }
-  } else if (isBingoBangoBongo) {
-    const { min, max } = START_COUNT_RANGES.bingo_bango_bongo;
-    if (playerCount < min) {
-      pushMissing('players', tMissing('nassauMin', { remaining: min - playerCount }));
-    } else if (playerCount > max) {
-      pushMissing('players', tMissing('bbbTooMany'));
-    }
-  } else if (isNines) {
-    const { min, max } = START_COUNT_RANGES.nines;
-    if (playerCount < min) {
-      pushMissing('players', tMissing('ninesUnderMin', { remaining: min - playerCount }));
-    } else if (playerCount > max) {
-      pushMissing('players', tMissing('ninesTooMany'));
-    }
-  } else if (isRoundRobin) {
-    const { min, max } = START_COUNT_RANGES.round_robin;
-    if (playerCount < min) {
-      pushMissing('players', tMissing('rrUnderMin', { remaining: min - playerCount }));
-    } else if (playerCount > max) {
-      pushMissing('players', tMissing('rrTooMany'));
-    }
-    if (!roundRobinAllowancePctValid) {
+    if (isRoundRobin && !roundRobinAllowancePctValid) {
       pushMissing('allowance', tMissing('rrHandicap'));
     }
-  } else if (isAceyDeucey) {
-    const { min, max } = START_COUNT_RANGES.acey_deucey;
-    if (playerCount < min) {
-      pushMissing('players', tMissing('ninesUnderMin', { remaining: min - playerCount }));
-    } else if (playerCount > max) {
-      pushMissing('players', tMissing('aceyTooMany'));
-    }
-  } else if (isPatsome) {
-    // Patsome: minst 4 spillere, partall, fordelt 2 per lag.
-    if (selectedPlayerIds.length < 4) {
-      const remaining = 4 - selectedPlayerIds.length;
-      pushMissing('players', tMissing('patsomeUnderMin', { remaining }));
-    } else if (!pairCountSplits) {
-      pushMissing('players', tMissing('patsomeOdd'));
-    } else if (!patsomePlayersValid) {
-      pushMissing('players', tMissing('patsomeAssign'));
-    }
-  } else if (isTeamMatchplay) {
-    // Lag-matchplay: eksakt 4 spillere, fordelt 2 per side (2v2).
-    if (selectedPlayerIds.length < 4) {
-      const remaining = 4 - selectedPlayerIds.length;
-      pushMissing('players', tMissing('teamMatchplayUnderMin', { remaining }));
-    } else if (selectedPlayerIds.length > 4) {
-      pushMissing('players', tMissing('teamMatchplayTooMany'));
-    } else if (!teamMatchplayPlayersValid) {
-      pushMissing('players', tMissing('teamMatchplayAssign'));
-    }
-  } else if (selectedPlayerIds.length < 1) {
-    // isSolo
-    pushMissing('players', tMissing('soloMin'));
   }
   // #2570: after the format's own player messages, so step 4's hint still
   // names those first.
