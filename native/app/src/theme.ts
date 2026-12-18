@@ -206,6 +206,15 @@ export const TEE_DOT_COLORS: Record<TeeColor, string> = {
 };
 
 /**
+ * #3097 PR 4: prikken foran en tee uten kjent farge («Men's III», «57»).
+ * Webbens `--tee-none`, lys og natt.
+ */
+export const TEE_DOT_NONE: Record<Scheme, string> = {
+  light: '#9a8f7c',
+  dark: '#8a8170',
+};
+
+/**
  * Begge palettene er webbens (`app/globals.css`): lys = `:root`-blokka, mørk =
  * «klubbhus-natt» (`[data-theme='dark']`-blokka), inkl. knappe-regelen
  * `dark:text-bg` fra `components/ui/Button.tsx`. `theme.test.ts` leser

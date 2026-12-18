@@ -7,6 +7,9 @@
 // Arket ruller selv når feltene er høyere enn skjermen (premiebordet). Et ark
 // som åpner et annet (hullvalget i sideturneringen) legger det inne i dette
 // vinduet, så det står øverst.
+//
+// #3097 PR 4: et ark som sender noe («Legg til tee») bytter «Ferdig» med sin
+// egen knapp (`action`). Krysset og et trykk utenfor lukker fortsatt.
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,12 +24,15 @@ export function SettingsSheet({
   onClose,
   testID,
   children,
+  action,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   testID: string;
   children: ReactNode;
+  /** Knappen nederst i stedet for «Ferdig». */
+  action?: { label: string; onPress: () => void; disabled?: boolean };
 }) {
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -69,12 +75,14 @@ export function SettingsSheet({
             {children}
           </ScrollView>
           <Tap
-            onPress={onClose}
-            style={[styles.done, { backgroundColor: colors.primary }]}
+            onPress={action ? action.onPress : onClose}
+            disabled={action?.disabled === true}
+            style={[styles.done, { backgroundColor: colors.primary }, action?.disabled === true && styles.dimmed]}
             accessibilityRole="button"
+            accessibilityState={{ disabled: action?.disabled === true }}
             testID={`${testID}-done`}
           >
-            <Text style={[styles.doneText, { color: colors.onPrimary }]}>{SETTINGS_TEXT.done}</Text>
+            <Text style={[styles.doneText, { color: colors.onPrimary }]}>{action ? action.label : SETTINGS_TEXT.done}</Text>
           </Tap>
         </View>
       </KeyboardAvoidingView>
@@ -93,4 +101,5 @@ const styles = StyleSheet.create({
   body: { flexGrow: 0 },
   done: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   doneText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  dimmed: { opacity: 0.5 },
 });

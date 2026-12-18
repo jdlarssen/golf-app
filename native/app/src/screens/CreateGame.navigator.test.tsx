@@ -27,6 +27,12 @@ import { CreateGame } from './CreateGame';
 import { EditProfile } from './EditProfile';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+// #3097 PR 4: «Sist brukt» leses under RLS. Uten egen mock ville lesingen feilet
+// mot supabase-mocken og logget; kortene testes for seg (CourseStep.test.tsx).
+jest.mock('../data/recentCourses', () => ({
+  ...jest.requireActual('../data/recentCourses'),
+  fetchRecentCourses: jest.fn(async () => []),
+}));
 jest.mock('../data/syncTriggers', () => ({
   ...require('../test/syncTriggersMock'),
   isDeviceOnline: () => true,
@@ -277,8 +283,9 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
     expect(routes?.map((route) => route.name)).toEqual(['Home', 'CreateGame']);
     expect(routes?.[1]?.params).toEqual({ createdCourseId: undefined });
     expect(await screen.findByTestId('create-tee-tee-1')).toBeTruthy();
-    expect(screen.getByTestId('create-course-change')).toBeTruthy();
-    expect(screen.queryByTestId('create-course-search')).toBeNull();
+    // #3097 PR 4: banen står som «Valgt»-kort, og lista er lukket.
+    expect(screen.getByTestId('create-recent-course-1').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.queryByTestId('create-course-list')).toBeNull();
 
     // Tilbake fra steg 3 går ett steg, ikke inn i skjemaet (regel 6), og
     // formatet står etter hele turen.
@@ -324,7 +331,7 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
     });
     expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home', 'CreateGame']);
     expect(screen.getByTestId('create-step-course')).toBeTruthy();
-    expect(await screen.findByTestId('create-course-change')).toBeTruthy();
+    expect(await screen.findByTestId('create-recent-course-1')).toBeTruthy();
     expect(screen.getByTestId('create-tee-tee-1')).toBeTruthy();
   });
 

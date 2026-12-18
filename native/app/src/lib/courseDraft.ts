@@ -249,6 +249,15 @@ function teeProblem(tees: TeeDraft[]): CourseDraftProblem | null {
 }
 
 /**
+ * #3097 PR 4: hva som stopper tee-ene alene, for «Legg til tee» på «Hvor og når?».
+ * Hullene står på banen fra før; her sjekkes bare tallene på tee-ene, med de
+ * samme delte grensene som «Lagre bane».
+ */
+export function teeDraftProblem(tees: TeeDraft[]): CourseDraftProblem | null {
+  return outOfRange(tees) ?? teeProblem(tees);
+}
+
+/**
  * Hva som stopper «Lagre bane», eller `null` når utkastet kan lagres. Parseren
  * avgjør; funksjonene under gir bare navnet og tallene til setningen.
  */

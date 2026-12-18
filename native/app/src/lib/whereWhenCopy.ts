@@ -1,0 +1,135 @@
+// native/app/src/lib/whereWhenCopy.ts
+// #3097 PR 4: ordene på «Hvor og når?», steg 3 i «Nytt spill».
+//
+// Speilet ordrett fra nettets `messages/no.json` → `wizard.stepTitle.3` og
+// `wizard.sections.basics.*`. `whereWhenCopy.test.ts` krever likhet tegn for
+// tegn, så en endring på nettet gjør CI rød til appen følger etter.
+//
+// Unntaket er `ADD_TEE_TEXT` nederst: «Legg til tee» finnes bare i appen. Ordene
+// for lagret og sendt forslag er de samme som nettets «Rett banen» (#3104,
+// `courseForm.rett.*`), men de nøklene ligger ikke på main ennå, så testen kan
+// ikke låse dem før #3104 PR 2 er merget.
+//
+// Datoene lages med telefonens egne gettere, ikke `Intl`: Hermes mangler
+// ICU-tidssonene (samme valg som `readyCopy.ts`).
+import type { RecentCourseCardLine } from '../../../../lib/wizard/recentCourseCards';
+import type { CourseChangeFailure } from '../data/courseChange';
+import { COURSE_TEXT } from './courseCopy';
+
+export const WHERE_WHEN_TEXT = {
+  title: 'Hvor og når?',
+  courseLabel: 'Bane',
+  recentKicker: 'Sist brukt',
+  searchPlaceholder: 'Søk etter en annen bane',
+  noMatch: 'Ingen baner heter det',
+  chosen: 'Valgt',
+  nineHoles: '9 hull',
+  courseNotFoundHint: 'Finner du ikke banen?',
+  courseCreateLink: 'Opprett ny bane',
+  teeLabel: 'Tee',
+  teeRatingMens: 'herre',
+  teeRatingLadies: 'dame',
+  teeRatingJuniors: 'junior',
+  teePlaceholderNoCourse: 'Velg bane først',
+  teeOffLabel: 'Tee-off',
+  teeOffNow: 'Nå',
+  teeOffLater: 'Senere',
+  teeOffNowTitle: 'Dere står på banen',
+  teeOffNowBody:
+    'Tiden settes når du publiserer, og runden starter med en gang. Gjengen får varsel og kan føre slag fra første hull.',
+  dateLabel: 'Dato',
+  today: 'I dag',
+  otherDay: 'Annen dag',
+  timeLabel: 'Tid',
+  teeOffPastError: 'Tee-off kan ikke være i fortiden. Velg et tidspunkt fra nå av.',
+  shotgunLabel: 'Shotgun-start',
+  shotgunHint: 'Alle flightene starter samtidig, hver fra sitt eget hull.',
+  /** `wizard.disabledHint.step3*`: linja under «Neste». */
+  blockNoCourse: 'Velg bane først',
+  blockNoTee: 'Velg tee-boks',
+  blockTeeOffPast: 'Rett tee-off-tiden. Den kan ikke være i fortiden.',
+} as const;
+
+const SEASON_WORD = { spring: 'i vår', summer: 'i sommer', autumn: 'i høst', winter: 'i vinter' } as const;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'des'];
+
+/** «3 runder i høst» (`roundsThisSeason`). */
+export function roundsThisSeasonText(count: number, season: keyof typeof SEASON_WORD): string {
+  return `${count === 1 ? '1 runde' : `${count} runder`} ${SEASON_WORD[season]}`;
+}
+
+/** «12. aug», eller «12. aug 2025» i et annet år. `day` er «YYYY-MM-DD». */
+export function shortDayText(day: string, withYear: boolean): string {
+  const [year, month, date] = day.split('-').map(Number);
+  const text = `${date}. ${MONTHS[(month ?? 1) - 1]}`;
+  return withYear ? `${text} ${year}` : text;
+}
+
+/** «Sist 12. aug» (`lastPlayed`). */
+export const lastPlayedText = (date: string) => `Sist ${date}`;
+
+/** Linja under navnet på et «Sist brukt»-kort, som nettets `RecentCoursePicker`. */
+export function recentCardLineText(line: RecentCourseCardLine, nineHoles: boolean): string {
+  const parts: string[] = [];
+  if (nineHoles) parts.push(WHERE_WHEN_TEXT.nineHoles);
+  if (line?.kind === 'chosen') parts.push(WHERE_WHEN_TEXT.chosen);
+  if (line?.kind === 'season') parts.push(roundsThisSeasonText(line.count, line.season));
+  if (line?.kind === 'last') parts.push(lastPlayedText(shortDayText(line.day, line.withYear)));
+  return parts.join(' · ');
+}
+
+/** Hvem teen er vurdert for: «herre · dame · junior» (nettets `formatRatingBadge`). */
+export function teeRatingText(tee: { hasMens: boolean; hasLadies: boolean; hasJuniors: boolean }): string {
+  const parts: string[] = [];
+  if (tee.hasMens) parts.push(WHERE_WHEN_TEXT.teeRatingMens);
+  if (tee.hasLadies) parts.push(WHERE_WHEN_TEXT.teeRatingLadies);
+  if (tee.hasJuniors) parts.push(WHERE_WHEN_TEXT.teeRatingJuniors);
+  return parts.join(' · ');
+}
+
+/**
+ * «Legg til tee» (#3097 PR 4, kontrakt-tillegg 18.12): bare i appen. Lagret og
+ * sendt er nettets «Rett banen»-ord (#3104 `courseForm.rett.*`).
+ */
+export const ADD_TEE_TEXT = {
+  link: 'Legg til tee',
+  sheetTitle: 'Legg til tee',
+  colorLegend: 'Hvilken tee mangler?',
+  submit: 'Legg til tee-en',
+  submitting: 'Sender …',
+  missingColor: 'Velg hvilken tee som mangler.',
+  savedHeading: 'Banen er lagret',
+  savedBody: (tee: string) => `${tee} er lagt til, og du kan velge den nå.`,
+  proposedHeading: 'Forslaget er sendt',
+  proposedBody: 'Takk. Admin får beskjed, og du får svar i innboksen.',
+} as const;
+
+/**
+ * Linja når teen ikke kom inn. Switchen har ingen `default`, så en ny kode gir
+ * rød `tsc` til noen har skrevet setningen.
+ */
+export function describeAddTeeFailure(reason: CourseChangeFailure): string {
+  switch (reason) {
+    case 'offline':
+    case 'network':
+      return COURSE_TEXT.saveOffline;
+    case 'blocked_word':
+      return COURSE_TEXT.saveBlockedWord;
+    case 'text_too_long':
+      return COURSE_TEXT.saveTooLong;
+    case 'no_changes':
+      return 'Banen har denne tee-en fra før.';
+    case 'not_found':
+      return 'Fant ikke banen. Den kan være slettet.';
+    case 'rate_limited':
+      return 'Du har sendt mange forslag den siste timen. Prøv igjen om en time.';
+    case 'unauthorized':
+      return 'Du er logget ut. Logg inn igjen og prøv på nytt.';
+    case 'no-web-base-url':
+    case 'read_failed':
+    case 'invalid':
+    case 'hole_count_locked':
+    case 'failed':
+      return COURSE_TEXT.saveFailed;
+  }
+}

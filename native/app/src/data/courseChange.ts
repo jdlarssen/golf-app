@@ -1,0 +1,161 @@
+// native/app/src/data/courseChange.ts
+// #3097 PR 4: «Legg til tee» på «Hvor og når?» (kontrakt-tillegg 18.12).
+//
+// **Appen skriver aldri til banetabellene.** Den som la inn en ufast bane retter
+// den selv, alle andre sender et forslag som admin godkjenner (#3104). Valget
+// tas på serveren av `POST /api/courses/{id}/change` (#3104 PR 2), som også
+// varsler admin. Et forslag skrevet rett i databasen fra telefonen ville ikke
+// gitt noe varsel, så appen spør ruta og skriver ingenting selv.
+//
+// **Ruta tar hele banen**, slik den skal bli: navn, hullene og alle tee-ene som
+// står, med id-ene (`ParsedCourseForm`). En tee som mangler i kroppen, fjernes.
+// Derfor leses banen fersk rett før kallet, og den nye teen legges til på
+// slutten; ingenting annet endres.
+//
+// **Wire-kontrakten er frosset** i ruta (#3104 PR 2). Typene her er appens egne,
+// så appen kompilerer uten rutas kode:
+//   POST /api/courses/{id}/change  ParsedCourseForm
+//     200 { mode: 'saved' | 'proposed' }
+//     400 { error: 'invalid_body' | <parserkode> | 'no_changes' | 'blocked_word' | 'text_too_long' }
+//     401 { error: 'unauthorized' } · 404 { error: 'not_found' }
+//     409 { error: 'hole_count_locked' } · 429 { error: 'rate_limited' } · 500 { error: 'failed' }
+//
+// Vakt-rekkefølgen (nett → adresse → token → kall) er `webApi.ts` sin. Ingen
+// bruker-tekst her: `whereWhenCopy.ts` eier setningene.
+import { parseGenderRating, parseLengthMeters } from '../../../../lib/courses/coursePayload';
+import type { ParsedCourseForm, ParsedTeeBox } from '../../../../lib/courses/parseCourseForm';
+import { isTeeColor } from '../../../../lib/courses/teeColors';
+import type { TeeDraft } from '../lib/courseDraft';
+import { supabase } from '../supabase';
+import { callWebRoute, type WebApiFailure } from './webApi';
+
+/** Hva ruta gjorde: lagret endringen, eller sendte et forslag til admin. */
+export type CourseChangeMode = 'saved' | 'proposed';
+
+/**
+ * Hvorfor teen ikke kom inn. De fire første er appens egen tilstand
+ * ({@link WebApiFailure}); `read_failed` er lesingen av banen før kallet; resten
+ * er rutas `error` med wire-stavemåten. En parserkode fra ruta blir `invalid`.
+ */
+export type CourseChangeFailure =
+  | WebApiFailure
+  | 'read_failed'
+  | 'invalid'
+  | 'no_changes'
+  | 'blocked_word'
+  | 'text_too_long'
+  | 'not_found'
+  | 'hole_count_locked'
+  | 'rate_limited'
+  | 'failed';
+
+export type CourseChangeResult =
+  | { ok: true; mode: CourseChangeMode }
+  | { ok: false; reason: CourseChangeFailure };
+
+const TEE_SELECT =
+  'id, name, color, length_meters, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors';
+
+/**
+ * Banen slik den står, i rutas form. Samme utvalg som serverens
+ * `loadCourseLayout`: aktive tee-er, alle 18 hullrader (også en 9-hullsbane har
+ * 18). `courses`, `course_holes` og `tee_boxes` er åpne lesinger.
+ *
+ * @throws {Error} når en av lesingene feiler eller banen ikke finnes.
+ */
+export async function fetchCourseLayout(courseId: string): Promise<ParsedCourseForm> {
+  const [course, holes, tees] = await Promise.all([
+    supabase.from('courses').select('name, nine_holes').eq('id', courseId).maybeSingle(),
+    supabase
+      .from('course_holes')
+      .select('hole_number, par_mens, par_ladies, par_juniors, stroke_index')
+      .eq('course_id', courseId)
+      .order('hole_number'),
+    supabase.from('tee_boxes').select(TEE_SELECT).eq('course_id', courseId).is('archived_at', null).order('name'),
+  ]);
+  if (course.error || holes.error || tees.error) {
+    throw new Error(`fetchCourseLayout: ${(course.error ?? holes.error ?? tees.error)!.message}`);
+  }
+  if (!course.data) throw new Error('fetchCourseLayout: course not found');
+  return {
+    name: course.data.name,
+    nineHoles: course.data.nine_holes,
+    holes: holes.data ?? [],
+    teeBoxes: (tees.data ?? []).map((tee) => ({
+      ...tee,
+      color: isTeeColor(tee.color) ? tee.color : null,
+    })),
+  };
+}
+
+/** Komma er det telefonen gir på norsk. */
+const toDecimal = (value: string) => value.trim().replace(',', '.');
+
+/**
+ * Teen fra skjemaet som tall. Grensene er de delte (`parseGenderRating`,
+ * `parseLengthMeters`); skjemaet har alt stoppet tall utenfor dem
+ * (`teeDraftProblem`). Par-summene regner ruta selv.
+ */
+export function teeDraftToParsed(tee: TeeDraft): ParsedTeeBox {
+  const rating = (gender: 'mens' | 'ladies' | 'juniors') =>
+    parseGenderRating(tee[`slope_${gender}`], toDecimal(tee[`course_rating_${gender}`]));
+  const mens = rating('mens');
+  const ladies = rating('ladies');
+  const juniors = rating('juniors');
+  return {
+    id: null,
+    name: tee.name.trim(),
+    color: tee.color,
+    length_meters: tee.length_meters.trim() === '' ? null : parseLengthMeters(tee.length_meters),
+    slope_mens: mens.slope,
+    course_rating_mens: mens.course_rating,
+    par_total_mens: null,
+    slope_ladies: ladies.slope,
+    course_rating_ladies: ladies.course_rating,
+    par_total_ladies: null,
+    slope_juniors: juniors.slope,
+    course_rating_juniors: juniors.course_rating,
+    par_total_juniors: null,
+  };
+}
+
+const KNOWN_400 = ['no_changes', 'blocked_word', 'text_too_long'] as const;
+
+/** Rutas svar som et typet utfall. Et 200 uten en `mode` vi kjenner, er en feil (fail-closed). */
+export function readCourseChangeResponse(status: number, body: Record<string, unknown>): CourseChangeResult {
+  if (status === 200) {
+    return body.mode === 'saved' || body.mode === 'proposed'
+      ? { ok: true, mode: body.mode }
+      : { ok: false, reason: 'failed' };
+  }
+  if (status === 400) {
+    const code = body.error;
+    return {
+      ok: false,
+      reason: (KNOWN_400 as readonly unknown[]).includes(code) ? (code as (typeof KNOWN_400)[number]) : 'invalid',
+    };
+  }
+  if (status === 401) return { ok: false, reason: 'unauthorized' };
+  if (status === 404) return { ok: false, reason: 'not_found' };
+  if (status === 409) return { ok: false, reason: 'hole_count_locked' };
+  if (status === 429) return { ok: false, reason: 'rate_limited' };
+  return { ok: false, reason: 'failed' };
+}
+
+/**
+ * Legg teen til banen gjennom ruta. Serveren avgjør om den lagres med en gang
+ * eller blir et forslag til admin, og svaret sier hvilket.
+ */
+export async function addTeeToCourse(courseId: string, tee: TeeDraft): Promise<CourseChangeResult> {
+  let course: ParsedCourseForm;
+  try {
+    course = await fetchCourseLayout(courseId);
+  } catch (err) {
+    console.error('[courseChange] lesingen av banen feilet', err);
+    return { ok: false, reason: 'read_failed' };
+  }
+  const body: ParsedCourseForm = { ...course, teeBoxes: [...course.teeBoxes, teeDraftToParsed(tee)] };
+  const call = await callWebRoute(`/api/courses/${encodeURIComponent(courseId)}/change`, 'POST', body);
+  if (!call.ok) return call;
+  return readCourseChangeResponse(call.status, call.body);
+}
