@@ -121,7 +121,7 @@ export default async function CourseFixPage({
 
       <div className="mt-3.5">
         <CourseForm
-          action={changeCourseAction.bind(null, course.id, slug, next ?? null)}
+          action={changeCourseAction.bind(null, course.id, slug, next ?? null, course.updatedAt)}
           errorMessages={errorMessages}
           submitLabel={mode === 'direct' ? t('rett.saveLabel') : t('rett.sendLabel')}
           usedInGamesCount={usedInGamesCount}

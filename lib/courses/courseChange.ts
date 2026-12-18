@@ -26,7 +26,9 @@ export type CourseChangeFailure =
   | 'blocked_word'
   | 'text_too_long'
   | 'db_load'
-  | 'db_course';
+  | 'db_course'
+  /** #3104 tillegg 1: the course changed after the form was loaded. */
+  | 'course_changed';
 
 export type CourseChangeResult =
   | { ok: true; mode: 'saved'; courseId: string }
@@ -90,8 +92,16 @@ export async function changeCourse(opts: {
   userId: string;
   courseId: string;
   parsed: ParsedCourseForm;
+  /**
+   * #3104 tillegg 1: the course's `updated_at` when the form was loaded. A
+   * proposal is the whole course as the form shows it, so one built on an older
+   * course would undo what changed since (a tee added by an admin would be
+   * removed on approval): it is refused as `course_changed`. Optional, so a
+   * caller without it (an older app) works as before.
+   */
+  loadedAt?: string | null;
 }): Promise<CourseChangeResult> {
-  const { client, userId, courseId, parsed } = opts;
+  const { client, userId, courseId, parsed, loadedAt } = opts;
   let loaded;
   try {
     loaded = await loadCourseForEdit(client, { id: courseId }, userId);
@@ -100,9 +110,19 @@ export async function changeCourse(opts: {
     return { ok: false, error: 'db_load' };
   }
   if (!loaded) return { ok: false, error: 'course_not_found' };
+  if (loaded.mode === 'propose' && changedSince(loaded.course.updatedAt, loadedAt)) {
+    return { ok: false, error: 'course_changed' };
+  }
   return loaded.mode === 'direct'
     ? saveDirect(client, userId, loaded.course, parsed)
     : propose(client, userId, loaded.course, parsed);
+}
+
+/** Has the course changed after `loadedAt`? An unreadable or missing time is «no». */
+export function changedSince(updatedAt: string, loadedAt: string | null | undefined): boolean {
+  if (!loadedAt) return false;
+  const loaded = Date.parse(loadedAt);
+  return Number.isFinite(loaded) && Date.parse(updatedAt) > loaded;
 }
 
 async function saveDirect(
