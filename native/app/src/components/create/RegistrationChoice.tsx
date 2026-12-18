@@ -36,6 +36,7 @@ export function RegistrationChoice({
   onMode,
   onType,
   onLetFriendsSkipGate,
+  subtitle = null,
 }: {
   mode: RegistrationMode;
   type: AppRegistrationType;
@@ -47,6 +48,8 @@ export function RegistrationChoice({
   onMode: (mode: RegistrationMode) => void;
   onType: (type: AppRegistrationType) => void;
   onLetFriendsSkipGate: (value: boolean) => void;
+  /** #3097 PR 5: linja under tittelen, som nettets undertekst på steg 4. */
+  subtitle?: string | null;
 }) {
   const { colors, scheme, ui } = useTheme();
 
@@ -60,6 +63,11 @@ export function RegistrationChoice({
   return (
     <View testID="create-registration">
       <Text style={ui.title}>{REGISTRATION_TEXT.sourceTitle}</Text>
+      {subtitle ? (
+        <Text style={[styles.subtitle, { color: colors.muted }]} testID="create-step-subtitle">
+          {subtitle}
+        </Text>
+      ) : null}
 
       <View style={styles.stack} accessibilityRole="radiogroup">
         {REGISTRATION_MODES.map((option) => {
@@ -142,6 +150,8 @@ export function RegistrationChoice({
 }
 
 const styles = StyleSheet.create({
+  // Nettets undertekst: 13 pt dempet, 4 under tittelen.
+  subtitle: { ...interLine(13, 17), marginTop: 4 },
   // `.rows`: 12 over og 8 mellom kortene.
   stack: { marginTop: 12, gap: 8 },
   // `.opt`: 16 i hjørnene, 12/14 inni, minst 68 høy, 1 pt kant, valgt 2 pt skog på lys grønn.

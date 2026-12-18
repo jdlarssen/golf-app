@@ -36,10 +36,13 @@ import {
   balancedAssignment,
   balancePlayersOf,
   randomAssignment,
+  shambleCountFor,
   startGroupsForDraft,
   teamScreenModel,
 } from '../lib/teamScreen';
-import { FOOTER_TEXT, PLAYERS_TEXT } from '../lib/teamsCopy';
+import { FOOTER_TEXT, instructionText, missingLine, pickerSubtitleText, PLAYERS_TEXT } from '../lib/teamsCopy';
+import { pickerSubtitle, stepFourInstruction } from '../../../../lib/wizard/pickerSubtitle';
+import { stepFourPlayers } from '../../../../lib/wizard/stepFourPlayers';
 import { playerTarget } from '../../../../lib/wizard/playerTarget';
 import { DEFAULT_TEE_INTERVAL_MINUTES, type TeeInterval } from '../../../../lib/games/flightTeeTimes';
 import { fetchFriends } from '../data/friends';
@@ -887,6 +890,47 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     teamModel !== null &&
     (teamModel.parts.sides || teamModel.parts.teams || teamModel.parts.flights || teamModel.parts.tee);
   const showTeamsScreen = step === 'players' && teamsScreen && hasTeamsScreen && teamsScreenHasContent;
+  // #3097: nettets regel for steg 4 (`stepFourPlayers`): «Neste» er grå med
+  // «Mangler: …» når lista ikke stemmer med formatet. En valgfri lista og en tom
+  // liste slipper gjennom, som nettets `canAdvance`.
+  const stepFour =
+    gameMode && teamModel
+      ? stepFourPlayers({
+          gameMode,
+          teamSize: teamModel.format.teamSize,
+          shambleCount: shambleCountFor(resolvedSetup),
+          selectedPlayerIds: players.map((p) => p.userId),
+          teamByPlayer: Object.fromEntries(
+            players.flatMap((p) => (p.teamNumber === null ? [] : [[p.userId, p.teamNumber] as const])),
+          ),
+          flightByPlayer: Object.fromEntries(
+            players.flatMap((p) => (p.flightNumber == null ? [] : [[p.userId, p.flightNumber] as const])),
+          ),
+        })
+      : null;
+  const playersOk = rosterOptional || players.length === 0 || (stepFour?.valid ?? true);
+  const playersBlock = playersOk ? null : stepFour?.missing ? missingLine(stepFour.missing) : '';
+  const pickTarget = gameMode
+    ? playerTarget({
+        gameMode,
+        intent: intent === 'klubb' ? 'klubb' : 'kompis',
+        expectedPlayerCount: intent === 'kompis' ? playerCount : undefined,
+      })
+    : null;
+  // Linja under tittelen, som nettets: velgeren «Best ball · 4 spillere, 2 lag à 2»
+  // (`pickerSubtitle`), lagskjermen «Velg …» (`stepFourInstruction`).
+  const stepSubtitle =
+    step !== 'players' || !gameMode || !teamModel
+      ? null
+      : showTeamsScreen
+        ? (() => {
+            const instruction = stepFourInstruction({ gameMode, teamSize: teamModel.format.teamSize });
+            return instruction ? instructionText(instruction) : null;
+          })()
+        : pickerSubtitleText(
+            APP_MODE_LABELS[gameMode],
+            pickerSubtitle({ gameMode, target: pickTarget, teamSize: teamModel.format.teamSize }),
+          );
   // Tilbake fra «Klar?» går til lagskjermen når den gjelder, som nettets `goPrev`.
   const teamsScreenApplies = hasTeamsScreen && teamsScreenHasContent && organiserOnRoster;
 
@@ -919,7 +963,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   });
   // Steg 3: en passert tid stopper «Neste», som nettets `stepValid` (`teeOffInPast`).
   const stepTeeOffPast = !teeOffNow && isTeeOffInPast(teeOffInstant(teeOff));
-  const blocker = stepBlocker(step, intent, gameMode, clubChosen, courseId, teeBoxId, stepTeeOffPast);
+  const blocker =
+    step === 'players' ? playersBlock : stepBlocker(step, intent, gameMode, clubChosen, courseId, teeBoxId, stepTeeOffPast);
 
   // Cup lages i sin egen veiviser (#2752). Den legges oppå typevalget, så
   // tilbake derfra står du her igjen med Cup valgt.
@@ -983,6 +1028,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           testID="create-step-title"
         >
           {stepTitle}
+        </Text>
+      ) : null}
+      {stepTitle && stepSubtitle ? (
+        <Text style={[styles.stepSubtitle, { color: colors.muted }]} testID="create-step-subtitle">
+          {stepSubtitle}
         </Text>
       ) : null}
 
@@ -1134,6 +1184,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                 onMode={setRegistrationModeChoice}
                 onType={setRegistrationTypeChoice}
                 onLetFriendsSkipGate={setLetFriendsSkipGate}
+                subtitle={stepSubtitle}
               />
             )
           }
@@ -1257,11 +1308,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     {showTray && gameMode ? (
       <PlayerTray
         selected={players.map((p) => ({ id: p.userId, name: personOf(p.userId)?.name ?? null }))}
-        target={playerTarget({
-          gameMode,
-          intent: intent === 'klubb' ? 'klubb' : 'kompis',
-          expectedPlayerCount: intent === 'kompis' ? playerCount : undefined,
-        })}
+        target={pickTarget}
         buttonLabel={
           trayToTeams
             ? teamModel?.format.requiresTeams
@@ -1269,12 +1316,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
               : FOOTER_TEXT.nextSides
             : FOOTER_TEXT.nextReady
         }
-        canAdvance={trayToTeams ? teamsScreenHasContent : true}
-        disabledHint={
-          trayToTeams && !teamsScreenHasContent
-            ? `${APP_MODE_LABELS[gameMode]} spilles med ${describePlayerCounts(gameMode)}. Du har ${players.length}.`
-            : null
-        }
+        canAdvance={trayToTeams ? teamsScreenHasContent : playersOk}
+        // Nettets `nextDisabledHint`: «Mangler: …» fra `stepFourPlayers`.
+        disabledHint={playersBlock || null}
         onNext={() => {
           if (trayToTeams) setTeamsScreen(true);
           else goNext();
@@ -1699,6 +1743,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   // `Nyttspill-*`: tittelen 14 under stripen (skjermen har 20 øverst), Fraunces 26/500.
   stepTitle: { ...fraunces(500, 26, 29.9, { multiline: true }), marginTop: -6 },
+  // Nettets undertekst på steg 4: 13 pt dempet, 4 under tittelen.
+  stepSubtitle: { ...interLine(13, 17, { multiline: true }), fontFamily: FONTS.sans, marginTop: 4 },
   next: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 18, marginHorizontal: -4 },
   nextText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
   nextHint: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center', marginTop: 8 },

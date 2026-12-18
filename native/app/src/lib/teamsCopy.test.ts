@@ -5,6 +5,10 @@ import source from '../../../../messages/no.json';
 import {
   CATEGORY_TEXT,
   FOOTER_TEXT,
+  instructionText,
+  MISSING_TEXT,
+  missingLine,
+  pickerSubtitleText,
   oneDecimalNb,
   PLAYERS_TEXT,
   TEAMS_TEXT,
@@ -127,5 +131,62 @@ describe('app-egne former', () => {
     expect(oneDecimalNb(1.5)).toBe('1,5');
     expect(CATEGORY_TEXT.rating(70.1, 125)).toBe('CR 70,1 · Slope 125');
     expect(CATEGORY_TEXT.courseHandicap(16)).toBe('Banehandicap blir 16');
+  });
+});
+
+describe('undertittelen på velgeren (#3097: nettets `pickerSubText`)', () => {
+  const sub = source.wizard.stepSubText;
+  const step4 = source.wizard.step4;
+  it('«Velg …»-linjene', () => {
+    expect(instructionText({ kind: 'bestBall' })).toBe(sub.step4BestBall);
+    expect(instructionText({ kind: 'singles' })).toBe(sub.step4Matchplay);
+    expect(instructionText({ kind: 'teamMatchplay' })).toBe(sub.step4TeamMatchplay);
+    expect(instructionText({ kind: 'parStableford' })).toBe(sub.step4ParStableford);
+    expect(instructionText({ kind: 'teamSize', teamSize: 3 })).toBe(fill(sub.step4TeamSize, { teamSize: 3 }));
+    expect(instructionText({ kind: 'patsome' })).toBe(sub.step4Patsome);
+  });
+
+  it('malene: format, spillere og oppstilling', () => {
+    expect(pickerSubtitleText('Wolf', { kind: 'formatOnly' })).toBe('Wolf');
+    expect(pickerSubtitleText('Best ball', { kind: 'instruction', instruction: { kind: 'bestBall' } })).toBe(
+      fill(step4.pickerSubtitleInstruction, { format: 'Best ball', instruction: sub.step4BestBall }),
+    );
+    expect(pickerSubtitleText('Stableford', { kind: 'players', players: 3 })).toBe(
+      fill(step4.pickerSubtitle, { format: 'Stableford', players: '3 spillere' }),
+    );
+    expect(
+      pickerSubtitleText('Best ball', { kind: 'lineup', players: 4, lineup: { kind: 'teams', teams: 2, size: 2 } }),
+    ).toBe(fill(step4.pickerSubtitleLineup, { format: 'Best ball', players: '4 spillere', lineup: '2 lag à 2' }));
+    expect(
+      pickerSubtitleText('Matchplay', { kind: 'lineup', players: 2, lineup: { kind: 'versus', perSide: 1 } }),
+    ).toBe('Matchplay · 2 spillere, 1 mot 1');
+  });
+});
+
+/** Nok ICU til `wizard.form.missing`: `{n, plural, one {…} other {…}}`, `#` og `{n}`. */
+function icu(template: string, v: Record<string, number>): string {
+  let out = template;
+  const re = /\{(\w+), plural, one \{((?:[^{}]|\{\w+\})*)\} other \{((?:[^{}]|\{\w+\})*)\}\}/;
+  for (let m = re.exec(out); m; m = re.exec(out)) {
+    const n = v[m[1]!]!;
+    out = out.replace(m[0], (n === 1 ? m[2]! : m[3]!).replace('#', String(n)));
+  }
+  return fill(out, v);
+}
+
+describe('«Mangler» på steg 4 (#3097: nettets `missingForPublish`)', () => {
+  const missing = source.wizard.form.missing as Record<string, string>;
+  it.each(Object.keys(MISSING_TEXT))('%s er ordrett nettets', (key) => {
+    for (const n of [1, 2, 3]) {
+      expect(MISSING_TEXT[key as keyof typeof MISSING_TEXT]({ count: n, remaining: n })).toBe(
+        icu(missing[key]!, { count: n, remaining: n }),
+      );
+    }
+  });
+
+  it('prefikset', () => {
+    expect(missingLine({ key: 'teamAssign2' })).toBe(
+      fill(source.wizard.disabledHint.step4Prefix, { item: missing.teamAssign2! }),
+    );
   });
 });
