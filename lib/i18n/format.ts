@@ -222,7 +222,7 @@ export function formatTeeOffClockLocale(
 /**
  * The two strings a message about a round's tee-off takes instead of an ICU
  * date (#3099): `teeOffDay` as `{x, date, ::EEEEdMMM}` renders it («lørdag
- * 19. des.» / «Saturday 19 Dec») and `teeOffTime` as `{x, time, ::HHmm}` plus
+ * 19. des.» / «Saturday, Dec 19») and `teeOffTime` as `{x, time, ::HHmm}` plus
  * the zone suffix («10:00 lokal tid»), both on the round's clock. ICU in a
  * message only knows the translator's zone (Oslo), so a round in another
  * zone must be formatted before it reaches the message. A Norwegian round
