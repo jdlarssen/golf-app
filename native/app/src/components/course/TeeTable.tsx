@@ -7,6 +7,11 @@
 // feltene, så tre kolonner (herre, dame, junior) får plass med felt som er brede
 // nok å treffe. Komma er det telefonen gir på norsk, og det får stå i feltet;
 // `courseDraftToFormData` bytter det før parseren.
+//
+// **En lagret tee som tas av, huskes** (#3101 PR 2, «Rett banen»): trykkes brikken
+// på igjen, kommer teen tilbake med id-en og tallene, som på nettet (`teeChips`,
+// `removed`). Ellers ville et feiltrykk gjort den lagrede teen til en ny, og ruta
+// hadde arkivert den gamle.
 import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../Tap';
@@ -16,6 +21,8 @@ import {
   addCustomTee,
   customNameProblem,
   removeCustomTee,
+  toggleColorTee,
+  type TeeRows,
 } from '../../../../../lib/courses/teeChips';
 import { TEE_COLOR_NAMES, type TeeColor } from '../../../../../lib/courses/teeColors';
 import {
@@ -25,7 +32,7 @@ import {
   teeMaxReached,
   teeNameDuplicate,
 } from '../../lib/courseCopy';
-import { addTeeChip, type TeeDraft } from '../../lib/courseDraft';
+import type { TeeDraft } from '../../lib/courseDraft';
 import { FONTS, TAP, TEE_DOT_COLORS, useTheme } from '../../theme';
 import { Chips, Field } from '../create/primitives';
 
@@ -61,7 +68,12 @@ export function TeeTable({
   onTees: (next: TeeDraft[]) => void;
 }) {
   const { colors, ui } = useTheme();
-  const [juniorsOpen, setJuniorsOpen] = useState(false);
+  // En lagret bane med juniortall åpner med kolonnen, så tallene synes.
+  const [juniorsOpen, setJuniorsOpen] = useState(() =>
+    tees.some((tee) => tee.slope_juniors !== '' || tee.course_rating_juniors !== ''),
+  );
+  // Lagrede tee-er (med id) som er tatt av mens skjemaet står åpent.
+  const [removed, setRemoved] = useState<TeeDraft[]>([]);
   const [otherOpen, setOtherOpen] = useState(false);
   const [otherName, setOtherName] = useState('');
 
@@ -74,20 +86,25 @@ export function TeeTable({
     onTees(tees.map((tee, i) => (i === index ? { ...tee, ...patch } : tee)));
   }
 
+  function apply(next: TeeRows) {
+    setRemoved(next.removed);
+    onTees(next.rows);
+  }
+
   function tapChip(chip: string) {
     if (chip === OTHER) {
       setOtherOpen((open) => !open);
     } else if (chip.startsWith('custom:')) {
-      onTees(removeCustomTee({ rows: tees, removed: [] }, chip.slice('custom:'.length)).rows);
+      apply(removeCustomTee({ rows: tees, removed }, chip.slice('custom:'.length)));
     } else {
-      onTees(addTeeChip(tees, chip as TeeColor));
+      apply(toggleColorTee({ rows: tees, removed }, chip as TeeColor));
     }
   }
 
   function addOther() {
-    const next = addCustomTee({ rows: tees, removed: [] }, otherName);
+    const next = addCustomTee({ rows: tees, removed }, otherName);
     if ('problem' in next) return;
-    onTees(next.rows);
+    apply(next);
     setOtherName('');
     setOtherOpen(false);
   }
