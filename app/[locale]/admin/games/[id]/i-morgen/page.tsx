@@ -48,6 +48,8 @@ type GameRow = {
   mode_config: { team_size?: number } | null;
   tournament_id: string | null;
   scheduled_tee_off_at: string | null;
+  // #3099: the round's zone; its tee-off is shown on this clock.
+  timezone: string;
   tee_interval_minutes: number | null;
   courses: { name: string } | null;
   tee_boxes: { name: string } | null;
@@ -143,7 +145,7 @@ export default async function TomorrowPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, tournament_id, scheduled_tee_off_at, tee_interval_minutes, courses(name), tee_boxes(name)',
+      'id, name, status, game_mode, mode_config, tournament_id, scheduled_tee_off_at, timezone, tee_interval_minutes, courses(name), tee_boxes(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -164,6 +166,7 @@ export default async function TomorrowPage({
     gameMode: game.game_mode,
     teamSize: expectedTeamSize(game.mode_config),
     teeOffIso: game.scheduled_tee_off_at,
+    zone: game.timezone,
     teeIntervalMinutes: game.tee_interval_minutes,
     courseName: game.courses?.name ?? null,
     teeName: game.tee_boxes?.name ?? null,

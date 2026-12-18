@@ -347,6 +347,22 @@ describe('deleteGame — «Avlys og si fra» (#2481)', () => {
     expect(revalidateTagMock).toHaveBeenCalledWith('game-game-1', { expire: 0 });
   });
 
+  it('a round in another zone puts its zone in the notice and the mail (#3099)', async () => {
+    creatorCancels({ ...scheduled, scheduled_tee_off_at: '2026-12-20T06:00:00.000Z', timezone: 'Asia/Dubai' });
+    loadRecipientsMock.mockResolvedValue([jonas]);
+    notifyMock.mockResolvedValueOnce({ shouldAlsoSendMail: true });
+    privateFieldsMock.mockResolvedValue(new Map([['u-jonas', { email: 'jonas@example.com', friendCode: 'x' }]]));
+    const { deleteGame } = await import('./actions');
+
+    await expect(deleteGame(fd('game-1', 'Frost.'))).rejects.toBeInstanceOf(RedirectError);
+
+    expect(notifyMock.mock.calls[0]![0].payload).toMatchObject({
+      tee_off_at: '2026-12-20T06:00:00.000Z',
+      timezone: 'Asia/Dubai',
+    });
+    expect(mailMock.mock.calls[0]![0]).toMatchObject({ timezone: 'Asia/Dubai' });
+  });
+
   it('no greeting → no message in the payload', async () => {
     creatorCancels();
     loadRecipientsMock.mockResolvedValue([marte]);

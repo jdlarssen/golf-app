@@ -169,7 +169,7 @@
       "invite": {
         "title": "{invitedByName} inviterte deg",
         "detail": "{gameName}",
-        "detailTeeOff": "{gameName} · du går ut {teeOffAt, time, ::HHmm}"
+        "detailTeeOff": "{gameName} · du går ut {teeOffTime}"
       },
       "peerApprovalRequest": {
         "title": "Godkjenning trengs",
@@ -287,7 +287,7 @@
       },
       "gameCancelled": {
         "title": "{gameName} er avlyst",
-        "detail": "{organizer} har avlyst runden {teeOff, date, ::EEEEdMMM} kl. {teeOff, time, ::HHmm}",
+        "detail": "{organizer} har avlyst runden {teeOffDay} kl. {teeOffTime}",
         "detailNoDate": "{organizer} har avlyst runden",
         "detailMessage": "{organizer}: «{message}»"
       },
@@ -332,14 +332,14 @@
       },
       "gameMoved": {
         "title": "{gameName} er flyttet",
-        "detail": "Ny tid: {teeOffAt, date, ::EEEEdMMM} kl. {teeOffAt, time, ::HHmm}. Samme bane og tee.",
-        "detailCourseChanged": "Ny tid: {teeOffAt, date, ::EEEEdMMM} kl. {teeOffAt, time, ::HHmm}. Bane eller tee er også endret.",
-        "detailOwn": "Ny tid: {teeOffAt, date, ::EEEEdMMM} kl. {teeOffAt, time, ::HHmm}. Du går ut kl. {ownTeeOffAt, time, ::HHmm}. Samme bane og tee.",
-        "detailOwnCourseChanged": "Ny tid: {teeOffAt, date, ::EEEEdMMM} kl. {teeOffAt, time, ::HHmm}. Du går ut kl. {ownTeeOffAt, time, ::HHmm}. Bane eller tee er også endret."
+        "detail": "Ny tid: {teeOffDay} kl. {teeOffTime}. Samme bane og tee.",
+        "detailCourseChanged": "Ny tid: {teeOffDay} kl. {teeOffTime}. Bane eller tee er også endret.",
+        "detailOwn": "Ny tid: {teeOffDay} kl. {teeOffTime}. Du går ut kl. {ownTeeOffTime}. Samme bane og tee.",
+        "detailOwnCourseChanged": "Ny tid: {teeOffDay} kl. {teeOffTime}. Du går ut kl. {ownTeeOffTime}. Bane eller tee er også endret."
       },
       "teeTimeChanged": {
         "title": "Starttiden din er endret",
-        "detail": "{gameName} · du går ut {teeOffAt, time, ::HHmm}"
+        "detail": "{gameName} · du går ut {teeOffTime}"
       },
       "gameStarted": {
         "title": "Runden er i gang",
@@ -2820,7 +2820,7 @@
       "notifyRoster": "Alle på lista får et varsel med den nye tiden.",
       "notifyNames": "{names} får et varsel",
       "moreNames": "{count} til",
-      "preview": "{gameName} er flyttet til <b>{teeOffAt, date, ::EEEEdMMM} kl. {teeOffAt, time, ::HHmm}</b>. Samme bane og tee.",
+      "preview": "{gameName} er flyttet til <b>{teeOffDay} kl. {teeOffTime}</b>. Samme bane og tee.",
       "submitNotify": "Flytt og si fra",
       "submit": "Flytt runden",
       "pending": "Flytter …",
@@ -4977,8 +4977,8 @@
         "purreRowConfirm": "Sende {name} en påminnelse om å bekrefte?"
       },
       "tomorrow": {
-        "kickerTomorrow": "{name} · i morgen {teeOffAt, time, ::HHmm}",
-        "kickerLater": "{name} · {teeOffAt, date, ::EEEEdMMM} {teeOffAt, time, ::HHmm}",
+        "kickerTomorrow": "{name} · i morgen {teeOffTime}",
+        "kickerLater": "{name} · {teeOffDay} {teeOffTime}",
         "kickerNoTeeOff": "{name} · {status}",
         "headingTomorrow": "Klar for i morgen?",
         "headingLater": "Klar for runden?",
@@ -4989,8 +4989,8 @@
         "purred": "Purret",
         "course": "{course}, {tee} tee",
         "noCourse": "Ingen bane valgt",
-        "teeOff": "Tee-off {teeOffAt, time, ::HHmm}",
-        "teeOffDay": "Tee-off {teeOffAt, date, ::EEEEdMMM} kl. {teeOffAt, time, ::HHmm}",
+        "teeOff": "Tee-off {teeOffTime}",
+        "teeOffDay": "Tee-off {teeOffDay} kl. {teeOffTime}",
         "noTeeOff": "Tee-tiden er ikke satt",
         "flights": "{count, plural, one {Én flight} =2 {To flights} =3 {Tre flights} =4 {Fire flights} other {# flights}}",
         "flightLine": "Flight {n}: {names}",
@@ -7551,10 +7551,10 @@
       "heading": "Runden er flyttet",
       "salutationNamed": "Hei {name}!",
       "salutationGeneric": "Hei!",
-      "body": "<strong>{gameName}</strong> har fått ny tid: {teeOffAt, date, ::EEEEdMMM} kl. {teeOffAt, time, ::HHmm}. Samme bane og tee.",
-      "bodyText": "{gameName} har fått ny tid: {teeOffAt, date, ::EEEEdMMM} kl. {teeOffAt, time, ::HHmm}. Samme bane og tee.",
-      "bodyCourseChanged": "<strong>{gameName}</strong> har fått ny tid: {teeOffAt, date, ::EEEEdMMM} kl. {teeOffAt, time, ::HHmm}. Bane eller tee er også endret.",
-      "bodyTextCourseChanged": "{gameName} har fått ny tid: {teeOffAt, date, ::EEEEdMMM} kl. {teeOffAt, time, ::HHmm}. Bane eller tee er også endret.",
+      "body": "<strong>{gameName}</strong> har fått ny tid: {teeOffDay} kl. {teeOffTime}. Samme bane og tee.",
+      "bodyText": "{gameName} har fått ny tid: {teeOffDay} kl. {teeOffTime}. Samme bane og tee.",
+      "bodyCourseChanged": "<strong>{gameName}</strong> har fått ny tid: {teeOffDay} kl. {teeOffTime}. Bane eller tee er også endret.",
+      "bodyTextCourseChanged": "{gameName} har fått ny tid: {teeOffDay} kl. {teeOffTime}. Bane eller tee er også endret.",
       "button": "Se runden",
       "buttonText": "Se runden: {url}",
       "footer": "Du får denne meldingen fordi du er med i spillet. Logg inn på <link>tornygolf.no</link> for å se det."
@@ -7603,8 +7603,8 @@
       "salutationGeneric": "Hei!",
       "body": "{organizer} har avlyst <strong>{gameName}</strong>.",
       "bodyText": "{organizer} har avlyst {gameName}.",
-      "scheduled": "Den var satt opp {teeOff, date, ::EEEEdMMMM} kl. {teeOff, time, ::HHmm} på {courseName}.",
-      "scheduledNoCourse": "Den var satt opp {teeOff, date, ::EEEEdMMMM} kl. {teeOff, time, ::HHmm}.",
+      "scheduled": "Den var satt opp {teeOffDay} kl. {teeOffTime} på {courseName}.",
+      "scheduledNoCourse": "Den var satt opp {teeOffDay} kl. {teeOffTime}.",
       "messageLead": "Hilsen fra {organizer}:",
       "messageText": "Hilsen fra {organizer}: «{message}»",
       "organizerFallback": "Arrangøren",

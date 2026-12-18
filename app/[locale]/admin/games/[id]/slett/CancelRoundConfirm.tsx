@@ -32,6 +32,7 @@ export async function CancelRoundConfirm({
   header,
   gameId,
   teeOffAt,
+  teeOffZone,
   courseName,
   recipientNames,
   errorCode,
@@ -42,6 +43,8 @@ export async function CancelRoundConfirm({
   header: ReactNode;
   gameId: string;
   teeOffAt: string | null;
+  /** #3099: the round's zone; the line shows its own clock. */
+  teeOffZone?: string | null;
   courseName: string | null;
   /** `users.name` per recipient, in the page's order; `null` for no name. */
   recipientNames: readonly (string | null)[];
@@ -57,10 +60,10 @@ export async function CancelRoundConfirm({
   const moveHref = teeOffAt ? `/games/${gameId}/flytt` : null;
   const locale = (await getLocale()) as AppLocale;
 
-  const when = invitationWhen(teeOffAt, locale);
+  const when = invitationWhen(teeOffAt, locale, teeOffZone);
   const whenLine = [
     when ? `${when.weekday.charAt(0).toUpperCase()}${when.weekday.slice(1)} ${when.date}` : null,
-    when?.time ?? null,
+    when ? `${when.time}${when.zoneSuffix ?? ''}` : null,
     courseName,
   ]
     .filter(Boolean)

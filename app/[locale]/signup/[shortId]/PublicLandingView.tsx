@@ -29,6 +29,7 @@ export function PublicLandingView({
   courseName,
   teeName,
   teeOffAt,
+  teeOffZone,
   roster,
   joinHref,
   posterHref,
@@ -44,6 +45,8 @@ export function PublicLandingView({
   courseName: string | null;
   teeName: string | null;
   teeOffAt: string | null;
+  /** `games.timezone` (#3099). */
+  teeOffZone?: string | null;
   roster: PublicSignupRoster;
   joinHref: string;
   posterHref: string;
@@ -73,6 +76,7 @@ export function PublicLandingView({
           gameMode={gameMode}
           modeConfig={modeConfig}
           teeOffAt={teeOffAt}
+          teeOffZone={teeOffZone}
           courseName={courseName}
           teeName={teeName}
           socialProof={{

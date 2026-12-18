@@ -95,6 +95,18 @@ const send = (extra: Partial<Parameters<typeof notifyGameMoved>[0]> = {}) =>
   notifyGameMoved({ gameId: GAME_ID, actorUserId: ORG, teeOffAt: TEE_OFF, courseChanged: false, ...extra });
 
 describe('notifyGameMoved', () => {
+  // #3099: the round's zone goes into the varsel and the mail, so both show its clock.
+  it('a round in another zone puts its zone in the varsel payload and the mail', async () => {
+    db.game = { ...db.game!, timezone: 'Asia/Dubai' };
+    notifyMock.mockResolvedValue({ shouldAlsoSendMail: true } as Awaited<ReturnType<typeof notify>>);
+    await send({ teeOffAt: '2026-12-20T06:00:00.000Z' });
+    expect(notifyMock.mock.calls[0]![0].payload).toMatchObject({
+      tee_off_at: '2026-12-20T06:00:00.000Z',
+      timezone: 'Asia/Dubai',
+    });
+    expect(mailMock.mock.calls[0]![0]).toMatchObject({ timezone: 'Asia/Dubai' });
+  });
+
   it('sends one game_moved per active player who is not a guest or the mover, with the card payload', async () => {
     const result = await send();
 

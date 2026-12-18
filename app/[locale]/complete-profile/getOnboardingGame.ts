@@ -10,6 +10,8 @@ export type OnboardingGameCardData = {
   name: string;
   courseName: string | null;
   teeOffAt: string | null;
+  /** `games.timezone` (#3099): the clock the tee-off is shown on. */
+  teeOffZone: string;
   gameMode: string;
   modeConfig: GameModeConfig;
 };
@@ -23,6 +25,7 @@ type OnboardingGameRow = {
     game_mode: string;
     mode_config: GameModeConfig;
     scheduled_tee_off_at: string | null;
+    timezone: string;
     source_game_id: string | null;
     courses: { name: string } | null;
   } | null;
@@ -47,7 +50,7 @@ export async function getOnboardingGame(
   const { data, error } = await supabase
     .from('game_players')
     .select(
-      'withdrawn_at, games!game_players_game_id_fkey(id, name, status, game_mode, mode_config, scheduled_tee_off_at, source_game_id, courses(name))',
+      'withdrawn_at, games!game_players_game_id_fkey(id, name, status, game_mode, mode_config, scheduled_tee_off_at, timezone, source_game_id, courses(name))',
     )
     .eq('game_id', gameId)
     .eq('user_id', userId)
@@ -74,6 +77,7 @@ export async function getOnboardingGame(
     name: game.name,
     courseName: game.courses?.name ?? null,
     teeOffAt: game.scheduled_tee_off_at,
+    teeOffZone: game.timezone,
     gameMode: game.game_mode,
     modeConfig: game.mode_config,
   };

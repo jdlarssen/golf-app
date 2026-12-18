@@ -348,7 +348,7 @@ describe('buildNotificationText — a moved round (#2480)', () => {
       title: 'Lørdagsrunden er flyttet',
       detail: 'Ny tid: søndag 4. okt. kl. 09:00. Samme bane og tee.',
     });
-    expect(buildNotificationText('game_moved', moved as NotificationPayload, real('en'))).toEqual({
+    expect(buildNotificationText('game_moved', moved as NotificationPayload, real('en'), 'en')).toEqual({
       title: 'Lørdagsrunden has moved',
       detail: 'New time: Sunday, Oct 4 at 09:00. Same course and tees.',
     });
@@ -418,7 +418,7 @@ describe('buildNotificationText — own start time per flight (#2451)', () => {
     expect(buildNotificationText('invite', timed as NotificationPayload, real('no')).detail).toBe(
       'Lørdagsrunden · du går ut 09:10',
     );
-    expect(buildNotificationText('invite', timed as NotificationPayload, real('en')).detail).toBe(
+    expect(buildNotificationText('invite', timed as NotificationPayload, real('en'), 'en').detail).toBe(
       'Lørdagsrunden · you tee off at 09:10',
     );
     expect(buildNotificationText('invite', invite as NotificationPayload, real('no')).detail).toBe('Lørdagsrunden');
@@ -436,7 +436,7 @@ describe('buildNotificationText — own start time per flight (#2451)', () => {
       'Ny tid: lørdag 21. nov. kl. 09:30. Du går ut kl. 09:40. Samme bane og tee.',
     );
     expect(
-      buildNotificationText('game_moved', { ...moved, course_changed: true } as NotificationPayload, real('en')).detail,
+      buildNotificationText('game_moved', { ...moved, course_changed: true } as NotificationPayload, real('en'), 'en').detail,
     ).toBe('New time: Saturday, Nov 21 at 09:30. You tee off at 09:40. The course or tees changed too.');
   });
 
@@ -446,7 +446,7 @@ describe('buildNotificationText — own start time per flight (#2451)', () => {
       title: 'Starttiden din er endret',
       detail: 'Lørdagsrunden · du går ut 09:12',
     });
-    expect(buildNotificationText('tee_time_changed', changed as NotificationPayload, real('en'))).toEqual({
+    expect(buildNotificationText('tee_time_changed', changed as NotificationPayload, real('en'), 'en')).toEqual({
       title: 'Your tee time has changed',
       detail: 'Lørdagsrunden · you tee off at 09:12',
     });
@@ -515,7 +515,7 @@ describe('buildNotificationText — game_cancelled (#2481)', () => {
     expect(buildNotificationText('game_cancelled', base as NotificationPayload, real('no')).detail).toBe(
       'Jørgen har avlyst runden lørdag 3. okt. kl. 09:00',
     );
-    expect(buildNotificationText('game_cancelled', base as NotificationPayload, real('en')).detail).toBe(
+    expect(buildNotificationText('game_cancelled', base as NotificationPayload, real('en'), 'en').detail).toBe(
       'Jørgen cancelled the round on Saturday, Oct 3 at 09:00',
     );
   });
@@ -790,5 +790,76 @@ describe('buildNotificationText — course proposals (#3104)', () => {
     expect(text.title.length).toBeLessThanOrEqual(TITLE_MAX);
     // The push clamps the body (`clampText`); here only that it reads whole.
     expect(text.detail).toContain('+ 40 endringer til');
+  });
+});
+
+// #3099: a round made on a phone in another zone shows its tee-off on that
+// clock, with «lokal tid». A payload without `timezone` (a row from before)
+// reads as Oslo, which the cases above pin.
+describe('buildNotificationText — a round in another zone (#3099)', () => {
+  const real = (locale: 'no' | 'en') =>
+    createTranslator({
+      locale,
+      messages: locale === 'no' ? noMessages : enMessages,
+      namespace: 'inbox',
+      timeZone: 'Europe/Oslo',
+    }) as unknown as NotificationTranslator;
+  const game = { game_id: '00000000-0000-4000-a000-000000000001', game_name: 'Lørdagsrunden' };
+  // 06:00Z on Sunday 20 December 2026: 10:00 in Dubai, 07:00 in Oslo.
+  const dubai = { tee_off_at: '2026-12-20T06:00:00.000Z', timezone: 'Asia/Dubai' };
+
+  it('the invitation says «10:00 lokal tid»', () => {
+    const invite = { ...game, invited_by_name: 'Jørgen', ...dubai };
+    expect(buildNotificationText('invite', invite as NotificationPayload, real('no')).detail).toBe(
+      'Lørdagsrunden · du går ut 10:00 lokal tid',
+    );
+    expect(buildNotificationText('invite', invite as NotificationPayload, real('en'), 'en').detail).toBe(
+      'Lørdagsrunden · you tee off at 10:00 local time',
+    );
+  });
+
+  it('a moved round gives the day and both times on the round’s clock', () => {
+    const moved = {
+      ...game,
+      ...dubai,
+      course_changed: false,
+      moved_by_name: 'Jørgen',
+      own_tee_off_at: '2026-12-20T06:10:00.000Z',
+    };
+    expect(buildNotificationText('game_moved', moved as NotificationPayload, real('no')).detail).toBe(
+      'Ny tid: søndag 20. des. kl. 10:00 lokal tid. Du går ut kl. 10:10 lokal tid. Samme bane og tee.',
+    );
+    expect(
+      buildNotificationText('game_moved', { ...moved, own_tee_off_at: undefined } as NotificationPayload, real('en'), 'en')
+        .detail,
+    ).toBe('New time: Sunday, Dec 20 at 10:00 local time. Same course and tees.');
+  });
+
+  it('a late round is on the next day there', () => {
+    // 22:30Z on the 20th is 02:30 on Monday 21 December in Dubai.
+    const late = { ...game, tee_off_at: '2026-12-20T22:30:00.000Z', timezone: 'Asia/Dubai', course_changed: false, moved_by_name: null };
+    expect(buildNotificationText('game_moved', late as NotificationPayload, real('no')).detail).toBe(
+      'Ny tid: mandag 21. des. kl. 02:30 lokal tid. Samme bane og tee.',
+    );
+  });
+
+  it('tee_time_changed and game_cancelled follow the zone too', () => {
+    expect(
+      buildNotificationText('tee_time_changed', { ...game, ...dubai } as NotificationPayload, real('no')).detail,
+    ).toBe('Lørdagsrunden · du går ut 10:00 lokal tid');
+    const cancelled = { game_name: 'Lørdagsrunden', organizer_name: 'Jørgen', ...dubai };
+    expect(buildNotificationText('game_cancelled', cancelled as NotificationPayload, real('no')).detail).toBe(
+      'Jørgen har avlyst runden søndag 20. des. kl. 10:00 lokal tid',
+    );
+    expect(buildNotificationText('game_cancelled', cancelled as NotificationPayload, real('en'), 'en').detail).toBe(
+      'Jørgen cancelled the round on Sunday, Dec 20 at 10:00 local time',
+    );
+  });
+
+  it('a Norwegian round names no zone', () => {
+    const oslo = { ...game, tee_off_at: '2026-12-20T06:00:00.000Z', timezone: 'Europe/Oslo' };
+    expect(buildNotificationText('tee_time_changed', oslo as NotificationPayload, real('no')).detail).toBe(
+      'Lørdagsrunden · du går ut 07:00',
+    );
   });
 });

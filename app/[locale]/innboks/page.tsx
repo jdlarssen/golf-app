@@ -42,6 +42,7 @@ export default async function InboxPage() {
       <InboxClient
         initialNotifications={board.rows}
         teeOffByGame={board.teeOffByGame}
+        timezoneByGame={board.timezoneByGame}
         resultByGame={board.resultByGame}
         finishedGameIds={board.finishedGameIds}
         leagueFlightGameIds={board.leagueFlightGameIds}

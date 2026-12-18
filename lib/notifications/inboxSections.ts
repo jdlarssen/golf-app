@@ -3,10 +3,11 @@ import { finishedResultBadge } from '@/lib/games/finishedResultBadge';
 import {
   formatRelativeDayLocale,
   formatShortDayMonthLocale,
-  formatTeeOffTimeLocale,
+  formatTeeOffClockLocale,
   intlLocaleTag,
 } from '@/lib/i18n/format';
 import { osloParts } from '@/lib/format/teeOff';
+import { OSLO_ZONE, zoneParts } from '@/lib/format/zoneTime';
 import type { ResultSummary } from '@/lib/scoring/resultSummary';
 import {
   buildNotificationText,
@@ -664,6 +665,8 @@ export type InboxBoard = {
   /** Unread rows whose matter is done. The caller marks them read (#2263). */
   settledIds: string[];
   teeOffByGame: Record<string, string | null>;
+  /** #3099: `games.timezone` per game id, for the clock on a signup row. */
+  timezoneByGame?: Record<string, string>;
   resultByGame: Record<string, ResultSummary | null>;
   finishedGameIds: string[];
   leagueFlightGameIds: string[];
@@ -707,6 +710,8 @@ export type InboxTextContext = {
   now: number;
   /** `games.scheduled_tee_off_at` per game id (signup rows). */
   teeOffByGame: Readonly<Record<string, string | null>>;
+  /** #3099: `games.timezone` per game id; a game without one reads as Oslo. */
+  timezoneByGame?: Readonly<Record<string, string>>;
   /** Own `game_players.result_summary` per game id (result rows). */
   resultByGame: Readonly<Record<string, ResultSummary | null>>;
   /** Games whose status is `finished` — a reopened game shows no place. */
@@ -790,8 +795,9 @@ function withFirstName(row: InboxRow): NotificationPayload {
   return { ...(row.payload as object), [field]: person.short } as NotificationPayload;
 }
 
-function catalogText(row: InboxRow, t: NotificationTranslator) {
-  return buildNotificationText(row.kind, withFirstName(row), t);
+function catalogText(row: InboxRow, t: NotificationTranslator, locale?: AppLocale) {
+  // #3099: the detail's tee-off strings need the reader's locale; a title-only caller can omit it.
+  return buildNotificationText(row.kind, withFirstName(row), t, locale);
 }
 
 /**
@@ -853,14 +859,27 @@ export function namesLine(people: GroupPeople, ctx: Pick<InboxTextContext, 't' |
   return new Intl.ListFormat(intlLocaleTag(locale), { type: 'conjunction' }).format(parts);
 }
 
-/** «1. okt kl. 17:30» in Oslo time, or `null` without a start time. */
-export function teeOffLine(iso: string | null | undefined, ctx: Pick<InboxTextContext, 't' | 'locale'>): string | null {
+/** `d` itself for an Oslo round, else noon UTC on the day `d` falls on in `zone`. */
+function onZoneDay(d: Date, zone: string | null | undefined): Date {
+  if (!zone || zone === OSLO_ZONE) return d;
+  const { year, month, day } = zoneParts(d, zone);
+  return new Date(Date.UTC(year, month, day, 12));
+}
+
+/** «1. okt kl. 17:30» on the round's clock (#3099; Oslo when `zone` is absent), or `null` without a start time. */
+export function teeOffLine(
+  iso: string | null | undefined,
+  ctx: Pick<InboxTextContext, 't' | 'locale'>,
+  zone?: string | null,
+): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
   return ctx.t('board.teeOff', {
-    date: formatShortDayMonthLocale(d, ctx.locale),
-    time: formatTeeOffTimeLocale(d, ctx.locale),
+    // The helper reads the Oslo day; noon UTC on the round's own calendar day is
+    // that same day in Oslo all year.
+    date: formatShortDayMonthLocale(onZoneDay(d, zone), ctx.locale),
+    time: formatTeeOffClockLocale(d, ctx.locale, zone),
   });
 }
 
@@ -981,7 +1000,7 @@ export function buildInboxEntryView(
         subtitle: [
           p.game_name,
           p.team_name ? t('board.team', { teamName: p.team_name }) : null,
-          teeOffLine(ctx.teeOffByGame[p.game_id], ctx),
+          teeOffLine(ctx.teeOffByGame[p.game_id], ctx, ctx.timezoneByGame?.[p.game_id]),
         ]
           .filter((part): part is string => Boolean(part))
           .join(SEP),
@@ -1059,7 +1078,7 @@ export function buildInboxEntryView(
         destination,
       };
     case 'game_cancelled':
-      return { ...base, ...cancelledText(row, time, t), avatar: singleAvatar(row), destination };
+      return { ...base, ...cancelledText(row, time, t, ctx.locale), avatar: singleAvatar(row), destination };
     // #2800: the row names the player, but the disc is the trophy: it is the
     // brag that is news, not the person.
     case 'friend_achievement':
@@ -1087,12 +1106,13 @@ function cancelledText(
   row: InboxRow,
   time: string,
   t: NotificationTranslator,
+  locale: AppLocale,
 ): Pick<InboxEntryView, 'title' | 'subtitle' | 'body'> {
   const p = row.payload as NotificationPayload<'game_cancelled'>;
   const organizer = inboxPerson(p.organizer_name)?.short ?? t('organizerFallback');
   return {
     title: catalogText(row, t).title,
-    subtitle: [gameCancelledLine(p, organizer, t), time].join(SEP),
+    subtitle: [gameCancelledLine(p, organizer, t, locale), time].join(SEP),
     body: p.message ? t('board.quoted', { message: p.message }) : null,
   };
 }
@@ -1121,7 +1141,7 @@ function plainText(
   if (showsDetail(row)) {
     return {
       title,
-      subtitle: [catalogText(row, ctx.t).detail, time].join(SEP),
+      subtitle: [catalogText(row, ctx.t, ctx.locale).detail, time].join(SEP),
       subtitleIsFreeText: FREE_TEXT_KINDS.has(row.kind),
     };
   }

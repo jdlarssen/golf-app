@@ -21,7 +21,7 @@ function pad(n: number): string {
  */
 function osloInstant(y: number, m: number, d: number, time: string): number {
   return new Date(
-    parseOsloDateTimeLocal(`${y}-${pad(m)}-${pad(d)}T${time}`),
+    parseOsloDateTimeLocal(`${y}-${pad(m)}-${pad(d)}T${time}`), // Oslo med vilje, #3099
   ).getTime();
 }
 

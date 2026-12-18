@@ -662,6 +662,36 @@ describe('TeamsAssignmentSection — starttider per flight (#2451)', () => {
     expect(latest.teeIntervalForSave).toBe(8);
   });
 
+  it('#3099: en runde i en annen sone viser flightenes tider på rundens klokke, «lokal tid» i teksten', () => {
+    function DubaiHarness() {
+      const state = useGameFormState({
+        players: PLAYERS,
+        courses: COURSES,
+        initialValues: {
+          name: 'Dubai',
+          course_id: 'course-a',
+          tee_box_id: 'tee-a1',
+          scheduled_tee_off_at: '2026-12-20T10:00',
+          timezone: 'Asia/Dubai',
+          game_mode: 'best_ball',
+          team_size: 2,
+          hcp_allowance_pct: '85',
+          players: Array.from({ length: 12 }, (_, i) => ({
+            user_id: `p${i + 1}`,
+            team_number: Math.floor(i / 2) + 1,
+            flight_number: Math.floor(i / 4) + 1,
+          })),
+        },
+      });
+      return <TeamsAssignmentSection state={state} players={PLAYERS} hideNumbering />;
+    }
+    render(<DubaiHarness />);
+    const part = screen.getByTestId('start-times');
+    // 10:00 in Dubai is 06:00Z; the first row says 10:00 (Oslo's clock would say 07:00).
+    expect(within(part).getByText('10:00')).toBeInTheDocument();
+    expect(part).toHaveTextContent('10:00 lokal tid');
+  });
+
   it('matchplay har ingen starttider', () => {
     setup('fourball_matchplay', 2, 4);
     expect(screen.queryByTestId('start-times')).toBeNull();

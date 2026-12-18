@@ -1,10 +1,10 @@
 import { useId } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { AppLocale } from '@/i18n/routing';
-import { osloParts } from '@/lib/format/teeOff';
+import { zoneParts } from '@/lib/format/zoneTime';
 import {
   formatShortDayMonthLocale,
-  formatTeeOffTimeLocale,
+  formatTeeOffClockLocale,
   shortMonthLocale,
 } from '@/lib/i18n/format';
 import { localizeGameName } from '@/lib/games/autoGameName';
@@ -18,8 +18,10 @@ import type { OnboardingGameCardData } from './getOnboardingGame';
  * presentation — the page decides whether there is a card at all.
  *
  * The date tile is decoration (`aria-hidden`); a screen reader gets the date
- * as text instead. Everything date-like is Oslo wall clock, since the page
- * renders on the UTC server. Without a tee-off there is no tile and no «kl.».
+ * as text instead. Everything date-like is wall clock, since the page
+ * renders on the UTC server. #3099: on the round's clock (`teeOffZone`), with
+ * «lokal tid» after the time when it is not Oslo's. Without a tee-off there is
+ * no tile and no «kl.».
  */
 export function OnboardingGameCard({ game }: { game: OnboardingGameCardData }) {
   const t = useTranslations('onboarding.game');
@@ -29,7 +31,9 @@ export function OnboardingGameCard({ game }: { game: OnboardingGameCardData }) {
 
   const teeOff = game.teeOffAt ? new Date(game.teeOffAt) : null;
   const validTeeOff = teeOff && !Number.isNaN(teeOff.getTime()) ? teeOff : null;
-  const parts = validTeeOff ? osloParts(validTeeOff) : null;
+  const parts = validTeeOff ? zoneParts(validTeeOff, game.teeOffZone) : null;
+  // `formatShortDayMonthLocale` is Oslo-pinned: noon UTC of the round's day is the same day in Oslo.
+  const roundDay = parts ? new Date(Date.UTC(parts.year, parts.month, parts.day, 12)) : null;
   const shortMonth = parts ? shortMonthLocale(parts.month, locale) : '';
 
   const modeKey = formatDisplayLabelKey(game.gameMode as GameMode, game.modeConfig) as Parameters<
@@ -38,7 +42,7 @@ export function OnboardingGameCard({ game }: { game: OnboardingGameCardData }) {
   const modeName = tModes.has(modeKey) ? tModes(modeKey) : null;
   const line = [
     game.courseName,
-    validTeeOff ? t('teeOffAt', { time: formatTeeOffTimeLocale(validTeeOff, locale) }) : null,
+    validTeeOff ? t('teeOffAt', { time: formatTeeOffClockLocale(validTeeOff, locale, game.teeOffZone) }) : null,
     modeName,
   ]
     .filter((part): part is string => !!part)
@@ -62,7 +66,7 @@ export function OnboardingGameCard({ game }: { game: OnboardingGameCardData }) {
               {shortMonth.charAt(0).toLocaleUpperCase(locale) + shortMonth.slice(1)}
             </span>
           </span>
-          <span className="sr-only">{formatShortDayMonthLocale(validTeeOff, locale)}</span>
+          <span className="sr-only">{formatShortDayMonthLocale(roundDay ?? validTeeOff, locale)}</span>
         </>
       )}
       <div className="min-w-0 text-[14px] leading-[1.4]">

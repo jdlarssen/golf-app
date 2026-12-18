@@ -99,6 +99,9 @@ export async function GET(
     gameName: game.name,
     courseName,
     teeOffAt: new Date(game.scheduled_tee_off_at),
+    // #3099: «kl. 10:00 lokal tid» in the description for a round abroad.
+    zone: game.timezone,
+    locale,
     durationMinutes: DURATION_MINUTES,
     reminderMinutes: REMINDER_MINUTES,
     summary: t('summary', { game: game.name }),

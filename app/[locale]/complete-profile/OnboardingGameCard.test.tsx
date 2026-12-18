@@ -12,6 +12,7 @@ const game: OnboardingGameCardData = {
   courseName: 'Byneset',
   // 22:30 UTC on 3 Oct is 00:30 on 4 Oct in Oslo (summer time).
   teeOffAt: '2026-10-03T22:30:00Z',
+  teeOffZone: 'Europe/Oslo',
   gameMode: 'stableford',
   modeConfig: { kind: 'stableford', team_size: 1, points_table: 'standard' },
 };
@@ -29,5 +30,17 @@ describe('OnboardingGameCard', () => {
     rerender(<OnboardingGameCard game={{ ...game, teeOffAt: null }} />);
     expect(screen.queryByTestId('onboarding-game-date')).toBeNull();
     expect(screen.getByText('Byneset · Stableford')).toBeInTheDocument();
+  });
+
+  it('a Dubai round shows its own clock and says «lokal tid» (#3099)', () => {
+    // 06:00Z on 20 Dec is 10:00 in Dubai (UTC+4), 07:00 in Oslo.
+    render(
+      <OnboardingGameCard
+        game={{ ...game, teeOffAt: '2026-12-20T06:00:00Z', teeOffZone: 'Asia/Dubai' }}
+      />,
+    );
+
+    expect(screen.getByTestId('onboarding-game-date')).toHaveTextContent('20Des');
+    expect(screen.getByText('Byneset · kl. 10:00 lokal tid · Stableford')).toBeInTheDocument();
   });
 });

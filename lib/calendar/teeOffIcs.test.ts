@@ -149,3 +149,29 @@ describe('buildTeeOffIcs — line discipline', () => {
     expect(lines(ics)).toContain(`SUMMARY:${longName}`);
   });
 });
+
+describe('buildTeeOffIcs — the round\'s clock (#3099)', () => {
+  // 06:00Z is 10:00 in Dubai (UTC+4) and 07:00 in Oslo.
+  const dubai: TeeOffIcsInput = {
+    ...base,
+    teeOffAt: new Date('2026-12-20T06:00:00Z'),
+    zone: 'Asia/Dubai',
+  };
+
+  it('a Dubai round adds «kl. 10:00 lokal tid» to the DESCRIPTION; DTSTART stays UTC', () => {
+    const ls = lines(buildTeeOffIcs(dubai));
+    expect(ls).toContain('DTSTART:20261220T060000Z');
+    expect(ls).toContain('DESCRIPTION:Tee-off for Lørdagsturnering · https://tornygolf.no\\nkl. 10:00 lokal tid');
+  });
+
+  it('English says «at 10:00 local time»', () => {
+    const ls = lines(buildTeeOffIcs({ ...dubai, locale: 'en' }));
+    expect(ls.some((l) => l.endsWith('\\nat 10:00 local time'))).toBe(true);
+  });
+
+  it('an Oslo or missing zone leaves the DESCRIPTION as it was', () => {
+    const plain = buildTeeOffIcs(base);
+    expect(buildTeeOffIcs({ ...base, zone: 'Europe/Oslo' })).toBe(plain);
+    expect(buildTeeOffIcs({ ...base, zone: null })).toBe(plain);
+  });
+});

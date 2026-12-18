@@ -5,6 +5,7 @@ import { routing, type AppLocale } from '@/i18n/routing';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { isPubliclyViewable } from '@/lib/games/publicSignupVisibility';
 import { localizeGameName } from '@/lib/games/autoGameName';
+import { OSLO_ZONE, teeOffZoneSuffix } from '@/lib/format/zoneTime';
 import { loadFonts } from '@/lib/og/fonts';
 import { OgWordmark } from '@/lib/og/wordmark';
 import { FOREST, LINEN, MUTED, CHAMP_TINT, HAIRLINE } from '@/lib/og/palette';
@@ -61,10 +62,14 @@ export default async function OpengraphImage({
   const gameName =
     rawName && rawName.length > 34 ? `${rawName.slice(0, 33).trimEnd()}…` : rawName;
 
+  // #3099: the round's own clock; «lokal tid» goes on a small line under it.
+  const zone = (isPublic && game.timezone) || OSLO_ZONE;
+  const zoneNote = teeOffZoneSuffix(zone, resolvedLocale).trim();
+
   const dateLabel =
     isPublic && game.scheduled_tee_off_at
       ? new Intl.DateTimeFormat(resolvedLocale === 'en' ? 'en-GB' : 'nb-NO', {
-          timeZone: 'Europe/Oslo',
+          timeZone: zone,
           weekday: 'long',
           day: 'numeric',
           month: 'long',
@@ -122,6 +127,9 @@ export default async function OpengraphImage({
               <span style={{ fontSize: 32, color: MUTED, marginTop: 18 }}>
                 {metaParts.join(' · ')}
               </span>
+            )}
+            {dateLabel && zoneNote && (
+              <span style={{ fontSize: 24, color: MUTED, marginTop: 6 }}>{zoneNote}</span>
             )}
             <div style={{ display: 'flex', marginTop: 40 }}>
               <span
