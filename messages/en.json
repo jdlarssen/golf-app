@@ -1188,6 +1188,8 @@
         "otherTimeInput": "Pick a time",
         "shotgunLabel": "Shotgun start",
         "shotgunHint": "Every group starts at the same time, each from its own hole.",
+        "teeMissingHint": "Missing a tee?",
+        "teeMissingLink": "Fix the course",
         "visibilityLegend": "Visibility during the round",
         "visibilityLiveTitle": "Show everything during the round",
         "visibilityLiveDesc": "Net scores visible from hole 1 (default)",
@@ -4285,7 +4287,10 @@
       "tee_no_rating": "Each tee must have at least one complete rating set (slope + CR) per gender.",
       "db_course": "Something went wrong while saving. Please try again.",
       "db_holes": "Something went wrong while saving. Please try again.",
-      "db_tees": "Something went wrong while saving. Please try again."
+      "db_tees": "Something went wrong while saving. Please try again.",
+      "hole_count_locked": "The course has been played, so the number of holes cannot change.",
+      "no_changes": "You have not changed anything on the course yet.",
+      "rate_limited": "You have sent many proposals in the last hour. Try again a little later."
     },
     "adminErrors": {
       "blocked_word": "The course name or a tee name has a word that is not allowed in Tørny. Pick another.",
@@ -4307,6 +4312,21 @@
       "toFrontPage": "Go to front page",
       "createAnother": "Add another course",
       "submitLabel": "Save course"
+    },
+    "rett": {
+      "kicker": "Course",
+      "directHeading": "Fix the course",
+      "directSubtitle": "You added {name}, so you can fix it yourself.",
+      "proposeHeading": "Propose a change",
+      "proposeSubtitle": "The course is fixed. An admin looks at the change before it applies.",
+      "pending": "You already sent a proposal on {date}. An admin has not looked at it yet. A new one replaces the old one.",
+      "saveLabel": "Save",
+      "sendLabel": "Send proposal",
+      "savedHeading": "The course is saved",
+      "savedBody": "The change to {name} applies from now.",
+      "proposedHeading": "Proposal sent",
+      "proposedBody": "Thanks. An admin is told, and you get the answer in your inbox.",
+      "backToCourse": "Back to the course"
     },
     "adminDoor": {
       "kicker": "Courses · protocol",
@@ -7926,6 +7946,7 @@
       "indexRound2": "Index round 2",
       "sum": "Sum",
       "ctaButton": "Set up a round at {name}",
+      "fixLink": "Fix the course",
       "reportLink": "Something wrong? Let us know"
     }
   },

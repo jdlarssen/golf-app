@@ -30,6 +30,7 @@ import { TeePanel, type TeeView } from './TeePanel';
  * «Arranger en runde på …» dyplenker til /opprett-spill?bane=<id>; proxyen
  * sender uinnloggede via login med next-param, så knappen fungerer for
  * Google-trafikk uten konto. «Si fra» går samme vei til idéboksen.
+ * «Rett banen» (#3104) åpner /baner/<slug>/rett.
  */
 
 type Params = Promise<{ locale: string; slug: string }>;
@@ -242,12 +243,23 @@ export default async function PublicCoursePage({
         <LinkButton href={`/opprett-spill?bane=${course.id}`} size="xl" full>
           {t('ctaButton', { name: course.name })}
         </LinkButton>
-        <Link
-          href={courseReportHref(course.slug)}
-          className="flex min-h-11 items-center justify-center text-[13px] font-semibold leading-[normal] text-primary underline"
-        >
-          {t('reportLink')}
-        </Link>
+        {/* #3104 B8: the page is static, so the link shows for everyone;
+            /rett checks who is signed in and whether it saves or proposes. */}
+        <div className="flex justify-center gap-5">
+          <Link
+            href={`/baner/${encodeURIComponent(course.slug)}/rett`}
+            className="flex min-h-11 items-center justify-center text-[13px] font-semibold leading-[normal] text-primary underline"
+            data-testid="course-fix-link"
+          >
+            {t('fixLink')}
+          </Link>
+          <Link
+            href={courseReportHref(course.slug)}
+            className="flex min-h-11 items-center justify-center text-[13px] font-semibold leading-[normal] text-primary underline"
+          >
+            {t('reportLink')}
+          </Link>
+        </div>
       </div>
     </AppShell>
   );

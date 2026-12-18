@@ -1188,6 +1188,8 @@
         "otherTimeInput": "Velg tid",
         "shotgunLabel": "Shotgun-start",
         "shotgunHint": "Alle flightene starter samtidig, hver fra sitt eget hull.",
+        "teeMissingHint": "Mangler en tee?",
+        "teeMissingLink": "Rett banen",
         "visibilityLegend": "Synlighet under runden",
         "visibilityLiveTitle": "Vis alt under runden",
         "visibilityLiveDesc": "Netto-tall synlige fra hull 1 (standard)",
@@ -4285,7 +4287,10 @@
       "tee_no_rating": "Hver tee må ha minst ett komplett rating-sett (slope + CR) per kjønn.",
       "db_course": "Noe gikk galt under lagring. Prøv igjen.",
       "db_holes": "Noe gikk galt under lagring. Prøv igjen.",
-      "db_tees": "Noe gikk galt under lagring. Prøv igjen."
+      "db_tees": "Noe gikk galt under lagring. Prøv igjen.",
+      "hole_count_locked": "Banen er brukt i en runde, så antall hull kan ikke endres.",
+      "no_changes": "Du har ikke endret noe på banen ennå.",
+      "rate_limited": "Du har sendt mange forslag den siste timen. Prøv igjen litt senere."
     },
     "adminErrors": {
       "blocked_word": "Banenavnet eller et teenavn har et ord som ikke er lov i Tørny. Velg et annet.",
@@ -4307,6 +4312,21 @@
       "toFrontPage": "Til forsiden",
       "createAnother": "Opprett en bane til",
       "submitLabel": "Lagre bane"
+    },
+    "rett": {
+      "kicker": "Bane",
+      "directHeading": "Rett banen",
+      "directSubtitle": "Du la inn {name}, så du kan rette den selv.",
+      "proposeHeading": "Foreslå en endring",
+      "proposeSubtitle": "Banen er fast. Admin ser over endringen før den gjelder.",
+      "pending": "Du har alt sendt et forslag {date}. Admin har ikke sett på det ennå. Et nytt forslag erstatter det gamle.",
+      "saveLabel": "Lagre",
+      "sendLabel": "Send forslaget",
+      "savedHeading": "Banen er lagret",
+      "savedBody": "Endringen på {name} gjelder fra nå.",
+      "proposedHeading": "Forslaget er sendt",
+      "proposedBody": "Takk. Admin får beskjed, og du får svar i innboksen.",
+      "backToCourse": "Tilbake til banen"
     },
     "adminDoor": {
       "kicker": "Baner · protokoll",
@@ -7926,6 +7946,7 @@
       "indexRound2": "Indeks 2. runde",
       "sum": "Sum",
       "ctaButton": "Arranger en runde på {name}",
+      "fixLink": "Rett banen",
       "reportLink": "Stemmer ikke noe? Si fra"
     }
   },
