@@ -1,0 +1,145 @@
+// native/app/src/components/create/TeamsStep.test.tsx
+// Type B (#3097 PR 5): lagskjermen. Lagkortene følger antallet (#2148, som
+// nettets `teamGridShape`), trykk spilleren så laget, bytt, «Jevne lag»/«Trekk
+// tilfeldig»/«Tøm lag», sider i singles, flights og «Tid mellom flightene».
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { useState } from 'react';
+import type { AppGameMode } from '../../lib/appFormats';
+import { balancePlayersOf, startGroupsForDraft, teamScreenModel } from '../../lib/teamScreen';
+import type { DraftPlayer, ModeSetup } from '../../lib/wizardPayload';
+import { TeamsStep } from './TeamsStep';
+
+jest.mock('../../supabase', () => require('../../test/supabaseMock'));
+jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
+
+const HCP: Record<string, number> = { a: 4.2, b: 18.1, c: 11, d: 27.5, e: 9, f: 30 };
+const players = (...ids: string[]): DraftPlayer[] =>
+  ids.map((userId) => ({ userId, teeGender: 'M', teamNumber: null }));
+
+function Harness({
+  mode,
+  setup = {},
+  start,
+  onBalance = jest.fn(),
+  onRandom = jest.fn(),
+}: {
+  mode: AppGameMode;
+  setup?: ModeSetup;
+  start: DraftPlayer[];
+  onBalance?: () => void;
+  onRandom?: () => void;
+}) {
+  const [list, setList] = useState(start);
+  const [interval, setInterval] = useState<8 | 10 | 12>(10);
+  const balance = balancePlayersOf(list, (id) => ({ name: `Spiller ${id}`, hcpIndex: HCP[id] ?? null, pending: false }));
+  const model = teamScreenModel({ mode, setup, picks: list, balance });
+  return (
+    <TeamsStep
+      model={model}
+      players={list}
+      nameOf={(id) => `Spiller ${id}`}
+      hcpOf={(id) => HCP[id] ?? null}
+      onPlayers={setList}
+      onBalance={onBalance}
+      onRandom={onRandom}
+      startGroups={startGroupsForDraft({
+        name: 'x',
+        gameMode: mode,
+        courseId: 'c',
+        teeBoxId: 't',
+        teeOffAt: '2026-09-01T07:00:00.000Z',
+        players: list,
+        setup,
+        teeIntervalMinutes: interval,
+      })}
+      teeInterval={interval}
+      onTeeInterval={setInterval}
+      teeAvailability={{ M: true, D: true, J: true }}
+      teeRatings={null}
+      teeNote={null}
+      onTee={jest.fn()}
+    />
+  );
+}
+
+describe('lagkortene følger antallet (#2148)', () => {
+  it('best ball med 6: lag 1–3, ingen lag 4', async () => {
+    await render(<Harness mode="best_ball" start={players('a', 'b', 'c', 'd', 'e', 'f')} />);
+    expect(screen.getByTestId('create-team-card-3')).toBeTruthy();
+    expect(screen.queryByTestId('create-team-card-4')).toBeNull();
+  });
+
+  it('best ball med 40: 20 lag, aldri flere', async () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `x${i + 1}`);
+    await render(<Harness mode="best_ball" start={players(...ids)} />);
+    expect(screen.getByTestId('create-team-card-20')).toBeTruthy();
+    expect(screen.queryByTestId('create-team-card-21')).toBeNull();
+  });
+});
+
+describe('trykk spilleren, så laget', () => {
+  it('flytt, et fullt lag tar ikke flere, og bytt', async () => {
+    await render(<Harness mode="best_ball" start={players('a', 'b', 'c', 'd')} />);
+    await fireEvent.press(screen.getByTestId('create-team-tile-a'));
+    expect(screen.getByTestId('create-team-strip')).toHaveTextContent(/Spiller a er valgt/);
+    await fireEvent.press(screen.getByTestId('create-team-move-1'));
+    await fireEvent.press(screen.getByTestId('create-team-tile-b'));
+    await fireEvent.press(screen.getByTestId('create-team-move-1'));
+    await fireEvent.press(screen.getByTestId('create-team-tile-c'));
+    // Lag 1 er fullt: ingen «Flytt hit» der, men lag 2 har plass.
+    expect(screen.queryByTestId('create-team-move-1')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-team-move-2'));
+    // c (lag 2) byttes med a (lag 1).
+    await fireEvent.press(screen.getByTestId('create-team-tile-c'));
+    await fireEvent.press(screen.getByTestId('create-team-tile-a'));
+    expect(screen.getByTestId('create-team-card-1')).toHaveTextContent(/Spiller c/);
+    expect(screen.getByTestId('create-team-card-2')).toHaveTextContent(/Spiller a/);
+    // Lagene er 2 og 1 (d står uten lag), så kortet viser snittet: (11,0 + 18,1) / 2.
+    expect(screen.getByTestId('create-team-hcp-1')).toHaveTextContent(/Snitt HCP14,6/);
+  });
+
+  it('«Tøm lag» tar alle ut, og knappene kaller videre', async () => {
+    const onBalance = jest.fn();
+    const onRandom = jest.fn();
+    await render(<Harness mode="best_ball" start={players('a', 'b')} onBalance={onBalance} onRandom={onRandom} />);
+    await fireEvent.press(screen.getByTestId('create-teams-balance'));
+    await fireEvent.press(screen.getByTestId('create-teams-random'));
+    expect(onBalance).toHaveBeenCalled();
+    expect(onRandom).toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('create-team-tile-a'));
+    await fireEvent.press(screen.getByTestId('create-team-move-1'));
+    await fireEvent.press(screen.getByTestId('create-teams-clear'));
+    expect(screen.queryByTestId('create-team-hcp-1')).toBeNull();
+  });
+
+  it('singles matchplay: to sider, ingen trekk-knapper, og tee per spiller', async () => {
+    await render(<Harness mode="singles_matchplay" start={players('a', 'b')} />);
+    expect(screen.getByTestId('create-team-card-2')).toHaveTextContent(/Side 2/);
+    expect(screen.queryByTestId('create-teams-random')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-team-tile-a'));
+    await fireEvent.press(screen.getByTestId('create-team-move-2'));
+    expect(screen.getByTestId('create-team-card-2')).toHaveTextContent(/Spiller a/);
+    expect(screen.getByTestId('create-tee-sign-a')).toHaveTextContent('Herre');
+  });
+});
+
+describe('flights og «Tid mellom flightene»', () => {
+  const teamed = (): DraftPlayer[] =>
+    ['a', 'b', 'c', 'd', 'e', 'f'].map((userId, i) => ({ userId, teeGender: 'M', teamNumber: Math.floor(i / 2) + 1 }));
+
+  it('best ball med tre par: flightvalg per spiller, kategoritegn på raden, og starttider', async () => {
+    await render(<Harness mode="best_ball" start={teamed()} />);
+    expect(screen.getByTestId('create-flight-row-e')).toBeTruthy();
+    expect(screen.getByTestId('create-tee-sign-e')).toBeTruthy();
+    // Lag 3 går i flight 2 som standard, 10 minutter etter.
+    expect(screen.getByTestId('create-start-group-2')).toHaveTextContent(/Flight 2/);
+    expect(screen.getByTestId('create-tee-interval-10').props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByTestId('create-tee-interval-12'));
+    expect(screen.getByTestId('create-tee-interval-12').props.accessibilityState).toMatchObject({ selected: true });
+    // Alle i flight 1: én startgruppe, ingen starttider.
+    await fireEvent.press(screen.getByTestId('create-flight-e-1'));
+    await fireEvent.press(screen.getByTestId('create-flight-f-1'));
+    expect(screen.queryByTestId('create-start-times')).toBeNull();
+  });
+});
