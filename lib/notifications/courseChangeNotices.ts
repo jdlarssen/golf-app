@@ -63,13 +63,29 @@ export async function notifyAdminsOfCourseProposal(input: {
  */
 export async function archiveProposalNotices(proposalIds: string[]): Promise<void> {
   if (proposalIds.length === 0) return;
+  await archiveWhere({ ids: proposalIds });
+}
+
+/**
+ * Archives every admin's «Godkjenn»-card on a course that is gone: deleting a
+ * course deletes its proposals (ON DELETE CASCADE), so the ids are no longer
+ * there to look up. Best effort.
+ */
+export async function archiveCourseProposalNotices(courseId: string): Promise<void> {
+  await archiveWhere({ courseId });
+}
+
+async function archiveWhere(where: { ids: string[] } | { courseId: string }): Promise<void> {
   const nowIso = new Date().toISOString();
-  const { error } = await getAdminClient()
+  const query = getAdminClient()
     .from('notifications')
     .update({ archived_at: nowIso, read_at: nowIso })
     .eq('kind', 'course_change_proposed')
-    .in('payload->>proposal_id', proposalIds)
     .is('archived_at', null);
+  const { error } =
+    'ids' in where
+      ? await query.in('payload->>proposal_id', where.ids)
+      : await query.eq('payload->>course_id', where.courseId);
   if (error) console.error(`[${LOG_PREFIX}] archive admin cards failed`, error);
 }
 

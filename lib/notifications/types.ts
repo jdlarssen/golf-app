@@ -549,7 +549,7 @@ const courseChangeProposedSchema = z.object({
 
 // course_change_decided (#3104 B6): the admin approved or rejected the
 // player's proposal. To the player who proposed it. Deeplinks to
-// /baner/[course_slug].
+// /opprett-spill?bane=[course_id], a round with the course chosen.
 const courseChangeDecidedSchema = z.object({
   course_id: uuid,
   course_name: z.string().min(1),

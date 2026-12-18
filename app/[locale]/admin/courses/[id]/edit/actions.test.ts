@@ -56,6 +56,10 @@ vi.mock('@/lib/supabase/admin', () => ({
 // Sekretariat actions do with their answers.
 const decideCourseProposalMock = vi.fn();
 const fixCourseMock = vi.fn();
+const archiveCourseCardsMock = vi.fn(async (_courseId: string) => {});
+vi.mock('@/lib/notifications/courseChangeNotices', () => ({
+  archiveCourseProposalNotices: (courseId: string) => archiveCourseCardsMock(courseId),
+}));
 vi.mock('@/lib/courses/courseProposals', () => ({
   decideCourseProposal: (opts: unknown) => decideCourseProposalMock(opts),
   fixCourse: (client: unknown, id: string) => fixCourseMock(client, id),
@@ -573,6 +577,9 @@ describe('deleteCourse — admin path', () => {
 
     // #1045: a deleted course drops off /baner immediately via the cache tag.
     expect(revalidateTagMock).toHaveBeenCalledWith('public-courses', 'max');
+
+    // #3104: the admins' cards for the course's proposals are archived.
+    expect(archiveCourseCardsMock).toHaveBeenCalledWith(courseId);
   });
 
   it('admin blocked by in_use guard: redirects, no delete', async () => {

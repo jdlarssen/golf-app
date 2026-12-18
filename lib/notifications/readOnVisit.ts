@@ -122,8 +122,8 @@ export const INBOX_ONLY_KINDS: readonly NotificationKind[] = [
   // every admin's card (`noticeCourseProposalDecided`), so a visit to the
   // course's edit page has nothing to clear.
   'course_change_proposed',
-  // #3104: links to the public course page, which reads no varsler; a tap
-  // reads it.
+  // #3104: links to the wizard with the course chosen, which reads no
+  // varsler; a tap reads it.
   'course_change_decided',
 ];
 
