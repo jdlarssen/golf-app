@@ -67,9 +67,10 @@ import {
 } from '@/lib/games/prizes';
 
 // #373: standard antall spillere for Kompis-runden. Brukes både som initial
-// state her og som fallback i PlayerCountPicker (GameWizard). 4 er det vanligste
-// kompis-følget og det mest permissive antallet (nesten alle format passer).
-export const PLAYER_COUNT_DEFAULT = 4;
+// state her og som fallback i PlayerCountPicker (GameWizard). Regelen bor i
+// `lib/wizard/playerCount.ts` (#3097), så appens teller starter likt.
+import { PLAYER_COUNT_DEFAULT } from '@/lib/wizard/playerCount';
+export { PLAYER_COUNT_DEFAULT };
 
 // Lagnumre går fra 1 til `MAX_TEAM_NUMBER` (20 par, #2148). Antall lag følger
 // av lagstørrelsen og spillertaket i `lib/games/teamFormatLimits.ts`.
