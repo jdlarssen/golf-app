@@ -126,7 +126,7 @@ describe('MoveGameForm', () => {
     expect(hidden('time')).toBe('11:00');
     expect(screen.getByLabelText('11:00')).toBeTruthy();
     expect(screen.getByTestId('move-zone-label').textContent).toBe(
-      'Telefonens tid, 2 timer foran norsk tid',
+      'Lokal tid, 2 timer foran norsk tid',
     );
   });
 });

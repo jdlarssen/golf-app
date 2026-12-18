@@ -185,14 +185,25 @@ function hoursText(hours: number, locale: ZoneLocale): string {
  * The line under the clock in the wizard and on «Flytt runden»: which clock
  * the time is in. «Norsk tid», or «Telefonens tid, 3 timer foran norsk tid»,
  * counted at `atIso` (the tee-off), so summer time on either side is in it.
+ *
+ * `source` says whose clock it is: `'device'` for a new round (the phone's or
+ * the browser's zone), `'round'` for a stored round seen on «Rediger» or
+ * «Flytt runden», where the viewer's device may be somewhere else: «Lokal
+ * tid, 3 timer foran norsk tid», the same «lokal tid» the round's times carry.
  */
-export function zoneOffsetLabel(zone: string, atIso: string, locale: ZoneLocale): string {
+export function zoneOffsetLabel(
+  zone: string,
+  atIso: string,
+  locale: ZoneLocale,
+  source: 'device' | 'round' = 'device',
+): string {
   const en = locale === 'en';
   if (zone === OSLO_ZONE) return en ? 'Norwegian time' : 'Norsk tid';
   const parsed = Date.parse(atIso);
   const ms = Number.isNaN(parsed) ? Date.now() : parsed;
   const diffHours = (zoneOffsetMs(ms, zone) - zoneOffsetMs(ms, OSLO_ZONE)) / 3_600_000;
-  const lead = en ? "Your phone's time" : 'Telefonens tid';
+  const lead =
+    source === 'round' ? (en ? 'Local time' : 'Lokal tid') : en ? "Your phone's time" : 'Telefonens tid';
   if (diffHours === 0) return en ? `${lead}, same as Norwegian time` : `${lead}, samme som norsk tid`;
   const abs = Math.abs(diffHours);
   const n = hoursText(abs, locale);
