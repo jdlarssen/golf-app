@@ -129,6 +129,42 @@ describe('en ny cup', () => {
     expect(screen.queryByTestId('create-course-new')).toBeNull();
   });
 
+  // #3097 PR 4 (orkestratorens valg A): cupen går gjennom det nye banesteget,
+  // uten «Nå», shotgun, «Sist brukt» og «Legg til tee».
+  it('velger bane, tee, dag og tid i det nye steget, og planen får dem', async () => {
+    await renderWizard();
+    await next();
+    await fireEvent.press(await screen.findByTestId('create-course-bane'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee'));
+    await fireEvent(screen.getByTestId('create-teeoff-toggle'), 'valueChange', true);
+
+    expect(screen.queryByTestId('create-teeoff-now')).toBeNull();
+    expect(screen.queryByTestId('create-teeoff-later')).toBeNull();
+    expect(screen.queryByTestId('create-shotgun')).toBeNull();
+    // Ingen «Sist brukt»: bare den valgte banen står som kort («Valgt»).
+    expect(screen.queryByText('Sist brukt')).toBeNull();
+    expect(screen.getByTestId('create-recent-cards').children).toHaveLength(1);
+    expect(screen.getByTestId('create-recent-bane')).toHaveTextContent(/Valgt/);
+    expect(screen.queryByTestId('create-tee-add')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('create-teeoff-today'));
+    expect(screen.getByTestId('create-teeoff-today').props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByTestId('create-teeoff-other-day'));
+    await fireEvent(screen.getByTestId('create-teeoff-calendar'), 'valueChange', {}, new Date(2030, 5, 15));
+    await fireEvent.press(screen.getByTestId('create-teeoff-time'));
+    await fireEvent(screen.getByTestId('create-teeoff-wheel'), 'valueChange', {}, new Date(2030, 0, 1, 14, 35));
+    await next();
+
+    expect(saveCupPlan).toHaveBeenCalledWith(
+      'ny',
+      expect.objectContaining({
+        courseId: 'bane',
+        teeBoxId: 'tee',
+        teeOffAt: new Date(2030, 5, 15, 14, 35).toISOString(),
+      }),
+    );
+  });
+
   it('tilbake mens cupen lages: du blir stående, og går videre når den er laget', async () => {
     let answer: (value: { ok: true; id: string }) => void = () => {};
     (createCup as jest.Mock).mockImplementationOnce(
