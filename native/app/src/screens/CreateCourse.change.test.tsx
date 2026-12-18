@@ -74,7 +74,7 @@ beforeEach(() => {
 });
 
 it('din egen bane: «Rett banen», skjemaet fylt ut, og «Lagre» lagrer og går tilbake med kvitteringen', async () => {
-  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'direct', pendingSince: null });
+  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'direct', reason: 'not_yours', loadedAt: '2026-12-18T20:40:00Z', pendingSince: null });
   saveMock.mockResolvedValueOnce({ ok: true, mode: 'saved' });
   const { navigation, view } = renderChange();
   await view;
@@ -96,8 +96,10 @@ it('din egen bane: «Rett banen», skjemaet fylt ut, og «Lagre» lagrer og går
   await fireEvent.press(screen.getByTestId('course-save'));
 
   expect(saveMock).toHaveBeenCalledTimes(1);
-  const [courseId, parsed] = saveMock.mock.calls[0]!;
+  const [courseId, parsed, loadedAt] = saveMock.mock.calls[0]!;
   expect(courseId).toBe('c-losby');
+  // #3104 tillegg 1: tiden banen ble lest, følger med.
+  expect(loadedAt).toBe('2026-12-18T20:40:00Z');
   expect(parsed.teeBoxes.map((t: { id: string | null; name: string }) => [t.id, t.name])).toEqual([
     ['t-gul', 'Gul'],
     [null, 'Rød'],
@@ -107,7 +109,7 @@ it('din egen bane: «Rett banen», skjemaet fylt ut, og «Lagre» lagrer og går
 });
 
 it('en fast bane: «Foreslå en endring», ditt ventende forslag, og «Send forslaget»', async () => {
-  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'propose', pendingSince: '2026-12-01T10:00:00Z' });
+  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'propose', reason: 'fixed', loadedAt: '2026-12-18T20:40:00Z', pendingSince: '2026-12-01T10:00:00Z' });
   saveMock.mockResolvedValueOnce({ ok: true, mode: 'proposed' });
   const { navigation, view } = renderChange();
   await view;
@@ -131,8 +133,12 @@ it.each([
   ['hole_count_locked', 'Banen er brukt i en runde, så antall hull kan ikke endres.'],
   ['no_changes', 'Du har ikke endret noe på banen ennå.'],
   ['network', 'Fikk ikke kontakt. Sjekk nettet og prøv igjen.'],
+  [
+    'course_changed',
+    'Banen er endret mens du skrev. Gå tilbake og åpne banen på nytt, så ser du den slik den er nå. Det du har skrevet, blir borte.',
+  ],
 ] as const)('svaret %s står under knappen, og skjemaet blir stående', async (reason, line) => {
-  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'propose', pendingSince: null });
+  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'propose', reason: 'fixed', loadedAt: '2026-12-18T20:40:00Z', pendingSince: null });
   saveMock.mockResolvedValueOnce({ ok: false, reason });
   const { navigation, view } = renderChange();
   await view;
@@ -144,7 +150,7 @@ it.each([
 });
 
 it('uten nett står feilen på skjermen, og ingenting sendes', async () => {
-  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'direct', pendingSince: null });
+  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'direct', reason: 'not_yours', loadedAt: '2026-12-18T20:40:00Z', pendingSince: null });
   const { view } = renderChange();
   await view;
   await screen.findByTestId('course-change-subtitle-direct');
@@ -171,7 +177,7 @@ it('feiler lesingen, står feilen med «Prøv igjen»; en slettet bane sier det'
 });
 
 it('en lagret tee tatt av og på igjen kommer tilbake med id-en og tallene (som på nettet)', async () => {
-  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'direct', pendingSince: null });
+  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'direct', reason: 'not_yours', loadedAt: '2026-12-18T20:40:00Z', pendingSince: null });
   saveMock.mockResolvedValueOnce({ ok: true, mode: 'saved' });
   const { view } = renderChange();
   await view;
@@ -190,7 +196,7 @@ it('en lagret tee tatt av og på igjen kommer tilbake med id-en og tallene (som 
 
 it('en bane med juniortall åpner med juniorkolonnen, så tallene synes', async () => {
   const junior = { ...GUL, slope_juniors: 120, course_rating_juniors: 68.2, par_total_juniors: 72 };
-  loadMock.mockResolvedValueOnce({ layout: { ...LAYOUT, teeBoxes: [junior] }, mode: 'direct', pendingSince: null });
+  loadMock.mockResolvedValueOnce({ layout: { ...LAYOUT, teeBoxes: [junior] }, mode: 'direct', reason: 'not_yours', loadedAt: '2026-12-18T20:40:00Z', pendingSince: null });
   const { view } = renderChange();
   await view;
   await screen.findByTestId('course-change-subtitle-direct');
@@ -208,7 +214,7 @@ it('toppen sier «Bane» mens banen lastes, ikke «Ny bane»', async () => {
 it('lukkes juniorkolonnen, tømmes juniortallene også på en tee som er tatt av', async () => {
   const junior = { ...GUL, slope_juniors: 120, course_rating_juniors: 68.2, par_total_juniors: 72 };
   const red = { ...GUL, id: 't-rod', name: 'Rød', color: 'red', slope_juniors: 118, course_rating_juniors: 67.1 };
-  loadMock.mockResolvedValueOnce({ layout: { ...LAYOUT, teeBoxes: [junior, red] }, mode: 'direct', pendingSince: null });
+  loadMock.mockResolvedValueOnce({ layout: { ...LAYOUT, teeBoxes: [junior, red] }, mode: 'direct', reason: 'not_yours', loadedAt: '2026-12-18T20:40:00Z', pendingSince: null });
   saveMock.mockResolvedValueOnce({ ok: true, mode: 'saved' });
   const { view } = renderChange();
   await view;
@@ -229,7 +235,7 @@ it('lukkes juniorkolonnen, tømmes juniortallene også på en tee som er tatt av
 });
 
 it('admin på en annens bane: «Rett banen» med admin-linja, ikke «Du la inn …»', async () => {
-  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'direct', asAdmin: true, pendingSince: null });
+  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'direct', asAdmin: true, reason: 'fixed', loadedAt: '2026-12-18T20:40:00Z', pendingSince: null });
   const { navigation, view } = renderChange();
   await view;
   expect(await screen.findByTestId('course-change-subtitle-direct')).toHaveTextContent(
@@ -237,4 +243,13 @@ it('admin på en annens bane: «Rett banen» med admin-linja, ikke «Du la inn �
   );
   expect(navigation.setOptions).toHaveBeenCalledWith({ title: 'Rett banen' });
   expect(screen.getByTestId('course-save')).toHaveTextContent('Lagre');
+});
+
+it('en annens bane som ikke er fast: «Foreslå en endring» uten «Banen er fast» (#3104 tillegg 1)', async () => {
+  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'propose', reason: 'not_yours', loadedAt: '2026-12-18T20:40:00Z', pendingSince: null });
+  const { view } = renderChange();
+  await view;
+  const line = await screen.findByTestId('course-change-subtitle-propose');
+  expect(line).toHaveTextContent('Noen andre la inn banen, så admin ser over endringen før den gjelder.');
+  expect(line).not.toHaveTextContent('Banen er fast');
 });

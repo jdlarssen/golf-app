@@ -173,6 +173,7 @@ describe('COURSE_CHANGE_TEXT', () => {
     expect(COURSE_CHANGE_TEXT.directSubtitle('Losby')).toBe(rett.directSubtitle.replace('{name}', 'Losby'));
     expect(COURSE_CHANGE_TEXT.proposeHeading).toBe(rett.proposeHeading);
     expect(COURSE_CHANGE_TEXT.proposeSubtitle).toBe(rett.proposeSubtitle);
+    expect(COURSE_CHANGE_TEXT.proposeSubtitleNotYours).toBe(rett.proposeSubtitleNotYours);
     expect(COURSE_CHANGE_TEXT.pending('1. desember')).toBe(rett.pending.replace('{date}', '1. desember'));
     expect(COURSE_CHANGE_TEXT.saveLabel).toBe(rett.saveLabel);
     expect(COURSE_CHANGE_TEXT.sendLabel).toBe(rett.sendLabel);

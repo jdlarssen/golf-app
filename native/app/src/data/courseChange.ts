@@ -19,11 +19,13 @@
 //     200 { mode: 'saved' | 'proposed' }
 //     400 { error: 'invalid_body' | <parserkode> | 'no_changes' | 'blocked_word' | 'text_too_long' }
 //     401 { error: 'unauthorized' } · 404 { error: 'not_found' }
-//     409 { error: 'hole_count_locked' } · 429 { error: 'rate_limited' } · 500 { error: 'failed' }
+//     409 { error: 'hole_count_locked' | 'course_changed' } · 429 { error: 'rate_limited' } · 500 { error: 'failed' }
+//   `loadedAt` (valgfri, #3104 tillegg 1): banens `updated_at` da skjemaet ble lest. Er
+//   banen endret siden, svarer ruta 409 `course_changed` og lagrer ingenting.
 //
 // Vakt-rekkefølgen (nett → adresse → token → kall) er `webApi.ts` sin. Ingen
 // bruker-tekst her: `whereWhenCopy.ts` eier setningene.
-import { courseEditMode, type CourseEditMode } from '../../../../lib/courses/courseAccess';
+import { courseEditMode, proposeReason, type CourseEditMode } from '../../../../lib/courses/courseAccess';
 import { parseGenderRating, parseLengthMeters } from '../../../../lib/courses/coursePayload';
 import type { ParsedCourseForm, ParsedTeeBox } from '../../../../lib/courses/parseCourseForm';
 import { isTeeColor } from '../../../../lib/courses/teeColors';
@@ -48,6 +50,8 @@ export type CourseChangeFailure =
   | 'text_too_long'
   | 'not_found'
   | 'hole_count_locked'
+  /** #3104 tillegg 1: banen er endret etter at skjemaet ble lest. */
+  | 'course_changed'
   | 'rate_limited'
   | 'failed';
 
@@ -139,7 +143,9 @@ export function readCourseChangeResponse(status: number, body: Record<string, un
   }
   if (status === 401) return { ok: false, reason: 'unauthorized' };
   if (status === 404) return { ok: false, reason: 'not_found' };
-  if (status === 409) return { ok: false, reason: 'hole_count_locked' };
+  if (status === 409) {
+    return { ok: false, reason: body.error === 'course_changed' ? 'course_changed' : 'hole_count_locked' };
+  }
   if (status === 429) return { ok: false, reason: 'rate_limited' };
   return { ok: false, reason: 'failed' };
 }
@@ -171,6 +177,10 @@ export type CourseForChange = {
   pendingSince: string | null;
   /** Admin retter en bane hen ikke la inn selv (eller som er fast): direkte, men ikke «Du la inn …». */
   asAdmin: boolean;
+  /** Hvorfor det blir et forslag: banen er fast, eller noen andre la den inn (#3104 tillegg 1). */
+  reason: 'fixed' | 'not_yours';
+  /** Banens `updated_at` da den ble lest; sendes med, så ruta nekter et skjema som er gått ut. */
+  loadedAt: string;
 };
 
 /**
@@ -181,7 +191,7 @@ export type CourseForChange = {
  */
 export async function fetchCourseForChange(courseId: string, userId: string): Promise<CourseForChange | null> {
   const [course, viewer, pending] = await Promise.all([
-    supabase.from('courses').select('created_by, fixed_at').eq('id', courseId).maybeSingle(),
+    supabase.from('courses').select('created_by, fixed_at, updated_at').eq('id', courseId).maybeSingle(),
     supabase.from('users').select('is_admin').eq('id', userId).maybeSingle(),
     // RLS: egne forslag og admin (0265). Det ventende er høyst ett per bane og spiller.
     supabase
@@ -199,15 +209,27 @@ export async function fetchCourseForChange(courseId: string, userId: string): Pr
   const mode = courseEditMode(access, { userId, isAdmin: viewer.data?.is_admin === true });
   const asAdmin = mode === 'direct' && courseEditMode(access, { userId, isAdmin: false }) === 'propose';
   const layout = await fetchCourseLayout(courseId);
-  return { layout, mode, asAdmin, pendingSince: mode === 'propose' ? (pending.data?.created_at ?? null) : null };
+  return {
+    layout,
+    mode,
+    asAdmin,
+    reason: proposeReason(access),
+    loadedAt: course.data.updated_at,
+    pendingSince: mode === 'propose' ? (pending.data?.created_at ?? null) : null,
+  };
 }
 
 /**
  * Hele banen slik den skal bli, fra «Rett banen». Serveren lagrer den eller lager
  * et forslag til admin, og svaret sier hvilket.
  */
-export async function saveCourseChange(courseId: string, course: ParsedCourseForm): Promise<CourseChangeResult> {
-  const call = await callWebRoute(`/api/courses/${encodeURIComponent(courseId)}/change`, 'POST', course);
+export async function saveCourseChange(
+  courseId: string,
+  course: ParsedCourseForm,
+  loadedAt?: string,
+): Promise<CourseChangeResult> {
+  const body = loadedAt ? { ...course, loadedAt } : course;
+  const call = await callWebRoute(`/api/courses/${encodeURIComponent(courseId)}/change`, 'POST', body);
   if (!call.ok) return call;
   return readCourseChangeResponse(call.status, call.body);
 }

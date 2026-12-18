@@ -134,7 +134,7 @@ function ChangeCourse({
 
   const direct = loaded.mode === 'direct';
   const submit = async (parsed: ParsedCourseForm): Promise<SubmitResult> => {
-    const result = await saveCourseChange(courseId, parsed);
+    const result = await saveCourseChange(courseId, parsed, loaded.loadedAt);
     if (!result.ok) return { ok: false, message: describeCourseChangeFailure(result.reason) };
     const notice = result.mode === 'saved' ? 'course_saved' : 'course_proposed';
     return { ok: true, leave: () => backTo(navigation, 'Klubbhus', { notice, courseName: parsed.name }) };
@@ -152,7 +152,9 @@ function ChangeCourse({
               ? COURSE_CHANGE_TEXT.adminSubtitle
               : direct
                 ? COURSE_CHANGE_TEXT.directSubtitle(loaded.layout.name)
-                : COURSE_CHANGE_TEXT.proposeSubtitle}
+                : loaded.reason === 'fixed'
+                  ? COURSE_CHANGE_TEXT.proposeSubtitle
+                  : COURSE_CHANGE_TEXT.proposeSubtitleNotYours}
           </Text>
           {loaded.pendingSince ? (
             <View

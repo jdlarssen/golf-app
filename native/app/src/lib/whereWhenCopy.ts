@@ -125,6 +125,8 @@ export function describeAddTeeFailure(reason: CourseChangeFailure): string {
       return COURSE_CHANGE_TEXT.rateLimited;
     case 'unauthorized':
       return COURSE_CHANGE_TEXT.signedOut;
+    case 'course_changed':
+      return COURSE_CHANGE_TEXT.courseChanged;
     case 'no-web-base-url':
     case 'read_failed':
     case 'invalid':
