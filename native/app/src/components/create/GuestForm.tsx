@@ -56,6 +56,9 @@ export function GuestForm({
   const [tee, setTee] = useState<GuestTee>('M');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The guest made on a try whose next step failed. A new tap with the same
+  // fields retries only that step, so no second guest account is made.
+  const [made, setMade] = useState<{ key: string; guest: CreatedGuest } | null>(null);
 
   const teeShown = clampGenderToTee(tee, teeAvailability);
   const blocked = disabled || busy;
@@ -66,12 +69,17 @@ export function GuestForm({
     setBusy(true);
     setError(null);
     try {
-      const result = await createGuest({ name, hcp, tee: teeShown });
+      const key = `${name.trim()}|${hcp.trim()}|${teeShown}`;
+      const result =
+        made?.key === key
+          ? ({ ok: true, guest: made.guest } as const)
+          : await createGuest({ name, hcp, tee: teeShown });
       if (!result.ok) {
         setError(describeCreateGuestFailure(result.reason));
         return;
       }
       const next = await onAdded(result.guest);
+      setMade(next ? { key, guest: result.guest } : null);
       if (next) {
         setError(next);
         return;
