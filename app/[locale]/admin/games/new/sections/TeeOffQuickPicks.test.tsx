@@ -83,11 +83,11 @@ describe('TeeOffQuickPicks (#3097 PR 4)', () => {
     expect(value()).toBe('2026-11-04T13:45');
   });
 
-  it('with «I dag» chosen, the time field starts at now', () => {
+  // A browser `min` has no grace and would block a valid save in «Rediger
+  // spill», where the field can sit in a hidden panel. The error line is the rule.
+  it('the time field has no `min`, also with «I dag» chosen', () => {
     render(<Harness initial="2026-11-04T10:00" />);
     expect(pills('Dato').find((p) => p.checked)?.label).toBe('I dag');
-    expect(timeField()).toHaveAttribute('min', '08:30');
-    fireEvent.click(screen.getByRole('radio', { name: 'Annen dag' }));
     expect(timeField()).not.toHaveAttribute('min');
   });
 
