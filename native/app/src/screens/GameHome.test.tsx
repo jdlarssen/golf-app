@@ -1385,6 +1385,22 @@ describe('GameHome i en ligaflight (#2688)', () => {
     expect(screen.getByTestId('organiser-section')).toBeTruthy();
   });
 
+  // #3097 PR 5: RLS «game_players creator update» slipper bare `created_by` til, og
+  // nettets «Styr spillere» og «Rediger spill» sender alle andre enn admin og
+  // oppretteren bort (`requireAdminOrCreator`). Appen viser dem da verken
+  // «Styr spillere» eller «Endre tee».
+  it('viser verken «Styr spillere» eller «Endre tee» til en spiller som ikke opprettet runden', async () => {
+    await renderFlight({ createdBy: 'ola', status: 'scheduled' });
+    expect(screen.queryByTestId('organiser-section')).toBeNull();
+    expect(screen.queryByTestId('organiser-tee-me')).toBeNull();
+    expect(screen.queryByTestId('organiser-tee-ola')).toBeNull();
+  });
+
+  it('viser «Endre tee» til den som opprettet en planlagt runde', async () => {
+    await renderFlight({ status: 'scheduled' });
+    expect(screen.getByTestId('organiser-tee-ola')).toBeTruthy();
+  });
+
   it('viser ingen arrangørseksjon for den som startet en simulatorligaflight', async () => {
     await renderFlight({ leagueRoundId: 'round-1', requirePeerApproval: true });
     expect(screen.queryByTestId('organiser-section')).toBeNull();
