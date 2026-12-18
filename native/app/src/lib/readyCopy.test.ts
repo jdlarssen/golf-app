@@ -33,6 +33,7 @@ describe('paritet med messages/no.json', () => {
     expect(READY_TEXT.subtitle).toBe(source.wizard.stepSubText.step5);
     expect(READY_TEXT.gameNameLabel).toBe(ready.gameNameLabel);
     expect(READY_TEXT.gameNamePlaceholder).toBe(ready.gameNamePlaceholder);
+    expect(READY_TEXT.nameHint).toBe(ready.nameHint);
     expect(READY_TEXT.cardKicker).toBe(ready.card.kicker);
     expect(READY_TEXT.publishButton).toBe(ready.publishButton);
     expect(READY_TEXT.publishPending).toBe(ready.publishPending);
