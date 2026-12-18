@@ -25,6 +25,7 @@ import { SessionProvider } from '../session';
 import { CreateCourse } from './CreateCourse';
 import { CreateGame } from './CreateGame';
 import { EditProfile } from './EditProfile';
+import { GameReady } from './GameReady';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 // #3097 PR 4: «Sist brukt» leses under RLS. Uten egen mock ville lesingen feilet
@@ -88,6 +89,30 @@ jest.mock('../data/similarCourses', () => ({
   ]),
 }));
 jest.mock('../data/createCourse', () => ({ createCourse: jest.fn() }));
+// #3097 PR 6: kvitteringen er den ekte skjermen. Bare lesingen er rigget.
+jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
+jest.mock('../data/gameReceipt', () => ({
+  fetchGameReceipt: jest.fn(async (gameId: string) => ({
+    ok: true,
+    receipt: {
+      gameId,
+      name: 'Losby 18. des',
+      status: 'scheduled',
+      gameMode: 'stableford',
+      modeConfig: {},
+      scheduledTeeOffAt: null,
+      createdBy: 'me',
+      shortId: 'abcd1234',
+      registrationMode: 'invite_only',
+      signupsClosedAt: null,
+      signupDeadline: null,
+      courseName: 'Losby Golfklubb',
+      teeName: 'Gul',
+      players: [],
+      emailInvites: 0,
+    },
+  })),
+}));
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const ref = createNavigationContainerRef<RootStackParamList>();
@@ -127,6 +152,7 @@ async function openWizard({ atType = false }: { atType?: boolean } = {}) {
           <Stack.Screen name="CreateCup" component={CreateCupStub} />
           <Stack.Screen name="RoundInvite" component={InviteStub} />
           <Stack.Screen name="Cup" component={CupStub} />
+          <Stack.Screen name="GameReady" component={GameReady} />
           <Stack.Screen name="GameHome" component={GameStub} />
         </Stack.Navigator>
       </NavigationContainer>
@@ -140,7 +166,7 @@ async function openWizard({ atType = false }: { atType?: boolean } = {}) {
 }
 
 describe('CreateGame i en ekte navigator (#2746)', () => {
-  it('«Opprett» slipper gjennom sperra: spillet erstatter veiviseren', async () => {
+  it('«Opprett» slipper gjennom sperra: kvitteringen erstatter veiviseren (#3097 PR 6)', async () => {
     (publishGame as jest.Mock).mockResolvedValueOnce({ ok: true, gameId: 'new-game-1' });
     await openWizard();
 
@@ -153,8 +179,19 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-publish'));
 
-    expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home', 'GameHome']);
+    expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home', 'GameReady']);
     expect(ref.getRootState()?.routes[1]?.params).toEqual({ gameId: 'new-game-1' });
+
+    // «Gå til spillet» legger spillet oppå, og tilbake fra spillet gir kvitteringen, som nettet.
+    await fireEvent.press(await screen.findByTestId('game-ready-go-to-game'));
+    expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home', 'GameReady', 'GameHome']);
+    expect(ref.getRootState()?.routes[2]?.params).toEqual({ gameId: 'new-game-1' });
+    await pressBack();
+    expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home', 'GameReady']);
+    expect(await screen.findByTestId('game-ready-title')).toHaveTextContent('Losby 18. des er klar');
+    // Tilbake fra kvitteringen er Hjem, aldri veiviseren.
+    await pressBack();
+    expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home']);
   });
 
   it('pila (`pop`) går ett steg, som Android-tilbake', async () => {

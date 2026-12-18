@@ -14,9 +14,9 @@
 //  2. Blir knappene STÅENDE etter en feilet publisering? En veiviser som låser
 //     seg etter en nettverksfeil er verre enn en som feiler — arrangøren har
 //     fylt ut fem steg og har ingen vei videre.
-//  3. Går en vellykket publisering til `replace` og ikke `navigate`? Med
-//     `navigate` ville «tilbake» fra den nye runden ført rett inn i en ferdig
-//     veiviser.
+//  3. Går en vellykket publisering til kvitteringen med `replace` og ikke
+//     `navigate` (#3097 PR 6)? Med `navigate` ville «tilbake» fra kvitteringen
+//     ført rett inn i en ferdig veiviser.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
@@ -630,7 +630,7 @@ describe('CreateGame: klubbturnering (#2753)', () => {
     const [draft] = publishGameMock.mock.calls.at(-1)!;
     expect(draft.groupId).toBe('club-a');
     expect(draft.players).toEqual([]);
-    expect(navigation.replace).toHaveBeenCalledWith('GameHome', { gameId: 'club-game' });
+    expect(navigation.replace).toHaveBeenCalledWith('GameReady', { gameId: 'club-game' });
     // Kallene lekker ellers til neste test, som teller dem.
     publishGameMock.mockClear();
   });
@@ -1105,7 +1105,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
 
     const [draft] = publishGameMock.mock.calls.at(-1)!;
     expect(draft).toMatchObject({ registrationMode: 'open', registrationType: 'team', players: [] });
-    expect(navigation.replace).toHaveBeenCalledWith('GameHome', { gameId: 'g-team' });
+    expect(navigation.replace).toHaveBeenCalledWith('GameReady', { gameId: 'g-team' });
   });
 
   it('et format uten lag setter typen tilbake til Individuelt, og du er på lista igjen', async () => {
@@ -1512,9 +1512,11 @@ describe('CreateGame', () => {
     const [firstId, secondId] = publishGameMock.mock.calls.map((call) => call[1]);
     expect(firstId).toMatch(/^wizard-game-id-\d+$/);
     expect(secondId).toBe(firstId);
-    expect(navigation.replace).toHaveBeenCalledWith('GameHome', {
+    // #3097 PR 6: publiseringen lander på kvitteringen, ikke rett på spillet.
+    expect(navigation.replace).toHaveBeenCalledWith('GameReady', {
       gameId: 'new-game-1',
     });
+    expect(navigation.replace).not.toHaveBeenCalledWith('GameHome', expect.anything());
     expect(navigation.navigate).not.toHaveBeenCalled();
     // #2746: `replace` fjerner veiviseren, og sperra slipper den gjennom i
     // stedet for å gå ett steg tilbake.

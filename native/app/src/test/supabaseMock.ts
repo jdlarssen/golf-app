@@ -17,6 +17,8 @@ export interface StubResult {
    * hver sin melding til spilleren — et mock uten feltet kunne ikke uttrykt det.
    */
   error: { message: string; code?: string } | null;
+  /** `select(…, { count: 'exact', head: true })` svarer med antallet her (#3097). */
+  count?: number | null;
 }
 
 export interface RecordedStep {

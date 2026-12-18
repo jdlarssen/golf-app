@@ -81,6 +81,7 @@ import { Klubbhus } from './screens/Klubbhus';
 import { KLUBBHUS_TEXT } from './lib/klubbhusCopy';
 import { ENABLED_TABS, isTabRoot } from './lib/tabBar';
 import { GameHome } from './screens/GameHome';
+import { GameReady } from './screens/GameReady';
 import { Hole } from './screens/Hole';
 import { HoleByHole } from './screens/HoleByHole';
 import { Home } from './screens/Home';
@@ -142,6 +143,11 @@ export type RootStackParamList = {
    */
   CreateCourse: { name?: string; returnTo?: 'Klubbhus' };
   GameHome: { gameId: string };
+  /**
+   * Kvitteringen etter «Publiser» (#3097 PR 6), nettets `/games/[id]/klar`.
+   * Den tar veiviserens plass, og «Gå til spillet» legger spillet oppå.
+   */
+  GameReady: { gameId: string };
   /**
    * `gameName` og `topLine` (#2228): toppen hullsiden setter selv når bundelen
    * er lest. De sendes også med når siden åpnes, så toppen står også når
@@ -503,6 +509,12 @@ export function RootNavigator() {
             name="CreateCourse"
             component={CreateCourse}
             options={{ title: COURSE_TEXT.topTitle }}
+          />
+          <Stack.Screen
+            name="GameReady"
+            component={GameReady}
+            // Nettets kvittering har ingen tittel. Pila (og sveipet) går til Hjem.
+            options={{ title: '' }}
           />
           <Stack.Screen
             name="GameHome"

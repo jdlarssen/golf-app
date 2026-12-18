@@ -70,6 +70,7 @@ export function backStep(
  */
 const PARENT: Partial<Record<keyof RootStackParamList, keyof RootStackParamList>> = {
   GameHome: 'Home',
+  GameReady: 'Home',
   Hole: 'GameHome',
   Scorecard: 'GameHome',
   Leaderboard: 'GameHome',

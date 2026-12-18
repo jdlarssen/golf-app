@@ -70,6 +70,11 @@ const READERS: Record<string, { kind: 'gate' | 'manual'; reason: string }> = {
   'app/[locale]/games/[id]/ta-med-gjest/actions.ts': { kind: 'gate', reason: '«Ta med en gjest»' },
   'app/[locale]/games/[id]/klar/page.tsx': { kind: 'gate', reason: 'the share link: isPubliclyViewable' },
   'app/[locale]/games/[id]/spillere/page.tsx': { kind: 'gate', reason: 'the share link: isPubliclyViewable' },
+  'native/app/src/data/gameReceipt.ts': { kind: 'gate', reason: "selects both for the app's receipt (#3097)" },
+  'native/app/src/screens/GameReady.tsx': {
+    kind: 'gate',
+    reason: "the app's receipt: the share link through isPubliclyViewable (#3097)",
+  },
 };
 
 const ROOT = join(__dirname, '..', '..');
