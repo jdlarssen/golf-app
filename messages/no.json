@@ -5326,7 +5326,7 @@
         "kickerAddedBy": "Lagt til {date} av {who}",
         "kickerAdded": "Lagt til {date}",
         "statusRestored": "Tee gjenåpnet. Den vises i listen igjen og kan velges for nye spill.",
-        "statusFixed": "Banen er nå en fast bane. Endringer fra andre blir forslag til deg.",
+        "statusFixed": "Banen er nå en fast bane. Endringer fra spillere kommer hit som forslag.",
         "statusProposalApproved": "Forslaget er godkjent. Endringen gjelder fra nå.",
         "statusProposalRejected": "Forslaget er avvist. Banen er som før.",
         "errors": {

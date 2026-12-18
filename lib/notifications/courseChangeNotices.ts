@@ -58,6 +58,22 @@ export async function notifyAdminsOfCourseProposal(input: {
 }
 
 /**
+ * Archives every admin's «Godkjenn»-card for these proposals: decided, or
+ * replaced by a newer one from the same player. Best effort.
+ */
+export async function archiveProposalNotices(proposalIds: string[]): Promise<void> {
+  if (proposalIds.length === 0) return;
+  const nowIso = new Date().toISOString();
+  const { error } = await getAdminClient()
+    .from('notifications')
+    .update({ archived_at: nowIso, read_at: nowIso })
+    .eq('kind', 'course_change_proposed')
+    .in('payload->>proposal_id', proposalIds)
+    .is('archived_at', null);
+  if (error) console.error(`[${LOG_PREFIX}] archive admin cards failed`, error);
+}
+
+/**
  * #3104 B6: the proposal is decided. The player who sent it gets the answer,
  * and every admin's «Godkjenn»-card for it is archived, so a second admin
  * never taps a proposal that is already settled. Both best effort: the
@@ -71,19 +87,7 @@ export async function noticeCourseProposalDecided(input: {
   courseSlug: string;
   outcome: 'approved' | 'rejected';
 }): Promise<void> {
-  const admin = getAdminClient();
-  const nowIso = new Date().toISOString();
-  const tasks: Promise<unknown>[] = [
-    (async () => {
-      const { error } = await admin
-        .from('notifications')
-        .update({ archived_at: nowIso, read_at: nowIso })
-        .eq('kind', 'course_change_proposed')
-        .eq('payload->>proposal_id', input.proposalId)
-        .is('archived_at', null);
-      if (error) console.error(`[${LOG_PREFIX}] archive admin cards failed`, error);
-    })(),
-  ];
+  const tasks: Promise<unknown>[] = [archiveProposalNotices([input.proposalId])];
   if (input.proposerId) {
     tasks.push(
       notify({

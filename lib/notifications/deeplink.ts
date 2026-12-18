@@ -215,7 +215,9 @@ export function notificationDestination(n: DeeplinkInput): string | null {
       // form (admin-only, like the card).
       return `/admin/courses/${(n.payload as NotificationPayload<'course_change_proposed'>).course_id}/edit`;
     case 'course_change_decided':
-      // #3104 B6: the course's public page, as it now stands.
-      return `/baner/${(n.payload as NotificationPayload<'course_change_decided'>).course_slug}`;
+      // #3104 B6: a round on the course, with the course chosen, so a new tee
+      // is right there. Not /baner/<slug>: that page shows only the courses
+      // an admin typed in, and most proposals are on players' courses.
+      return `/opprett-spill?bane=${(n.payload as NotificationPayload<'course_change_decided'>).course_id}`;
   }
 }
