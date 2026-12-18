@@ -13,12 +13,12 @@
 //
 // #3113: på en avsluttet runde åpner kortet til laget scorekortet
 // (`onOpenCard`), med pila ytterst som tegn.
-import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import type { TeamHoleTone } from '../../../../../lib/leaderboard/teamLiveBoard';
 import { BOARD_TEAM_TEXT } from '../../lib/boardCopy';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
+import { CardChevron, CardRow } from './CardRow';
 import { Medal } from './Medal';
 import type {
   TeamBoardModel,
@@ -39,7 +39,7 @@ import {
   withAlpha,
   type ThemeColors,
 } from '../../theme';
-import { ChevronIcon, HatchBar, TavleLaasIcon } from '../icons/Icons';
+import { HatchBar, TavleLaasIcon } from '../icons/Icons';
 
 /** Plass-kolonnen i tegningen. */
 const PLACE_W = 34;
@@ -131,7 +131,7 @@ function TeamCard({
   const cardUserId = onOpenCard ? row.cardUserId : null;
 
   return (
-    <CardFrame
+    <CardRow
       onPress={cardUserId != null && onOpenCard ? () => onOpenCard(cardUserId) : undefined}
       hint={openRoundCardLabel(row.name)}
       label={row.a11y}
@@ -235,52 +235,9 @@ function TeamCard({
       </View>
 
       {cardUserId != null ? (
-        <View style={styles.chevron} testID={`team-row-${row.teamNumber}-chevron`}>
-          <ChevronIcon direction="right" color={colors.muted} size={16} strokeWidth={2} />
-        </View>
+        <CardChevron color={colors.muted} style={styles.chevron} testID={`team-row-${row.teamNumber}-chevron`} />
       ) : null}
-    </CardFrame>
-  );
-}
-
-/**
- * Kortet. Åpner det scorekortet, er det én knapp; ellers en flate uten trykk.
- * Begge er ett element for skjermleseren, med plass, sum og hull i én setning.
- */
-function CardFrame({
-  onPress,
-  hint,
-  label,
-  style,
-  testID,
-  children,
-}: {
-  onPress?: () => void;
-  /** «Se kortet til Lag 2», det knappen gjør. */
-  hint: string;
-  label: string;
-  style: StyleProp<ViewStyle>;
-  testID: string;
-  children: ReactNode;
-}) {
-  if (!onPress) {
-    return (
-      <View style={style} accessible accessibilityLabel={label} testID={testID}>
-        {children}
-      </View>
-    );
-  }
-  return (
-    <Tap
-      style={style}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-      testID={testID}
-    >
-      {children}
-    </Tap>
+    </CardRow>
   );
 }
 
@@ -559,8 +516,8 @@ const styles = StyleSheet.create({
   holesNote: { ...interLine(11, 14), fontFamily: FONTS.sans, marginLeft: 4 },
   glyph: { fontFamily: FONTS.system, fontWeight: '600' },
   totalCol: { alignItems: 'flex-end' },
-  // #3113: pila ytterst på kortet som åpner scorekortet.
-  chevron: { width: 14, marginLeft: -4, alignItems: 'center', justifyContent: 'center' },
+  // #3113: pila ytterst på kortet som åpner scorekortet, 6 pt fra summen.
+  chevron: { marginLeft: -4 },
   total: { ...fraunces(600, 24) },
   totalWinner: { ...fraunces(600, 28) },
   under: { ...interLine(11, 14), fontFamily: FONTS.sans },
