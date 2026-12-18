@@ -62,9 +62,13 @@ import {
 } from '../../../../../lib/scoring/modes/types';
 import { ChevronIcon, PlussIcon } from '../icons/Icons';
 import { WebLinkButton } from '../WebLinkButton';
+import { GuestForm } from '../create/GuestForm';
+import { teeAvailabilityOf } from '../../../../../lib/games/teeChoice';
 import { PaymentOverview } from './PaymentOverview';
 import { fetchRosterCandidates, type RosterCandidate } from '../../data/createGame';
 import { inviteToGame } from '../../data/inviteToGame';
+import { addGuestRows, type CreatedGuest } from '../../data/guests';
+import { toTeeBoxRatings } from '../../data/startBlock';
 import type { BundlePlayer, GameBundle } from '../../data/gameBundle';
 import {
   addPlayerToGame,
@@ -79,6 +83,7 @@ import {
 import { startRoundNow } from '../../data/startGame';
 import { withdrawSelf } from '../../data/withdrawSelf';
 import { displayName } from '../../lib/display';
+import { describeAddGuestRowsFailure, GUEST_FORM } from '../../lib/guestCopy';
 import { queueGuardText, queueSyncingLabel } from '../../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../../lib/useQueueGate';
 import { scoresGameId } from '../../lib/segmentRound';
@@ -156,6 +161,8 @@ export function OrganiserSection({
   const [candidatesFailed, setCandidatesFailed] = useState(false);
   const [search, setSearch] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
+  // #3097: «Legg til gjest» under lista, åpnet fra sin egen rad.
+  const [guestOpen, setGuestOpen] = useState(false);
   /**
    * Forsvinn-vaksinen (#1875).
    *
@@ -295,6 +302,34 @@ export function OrganiserSection({
       setBusy(false);
     }
   }, [game.id, inviteEmail, onChanged]);
+
+  /**
+   * «+ Gjest» (#3097): `GuestForm` har laget gjesten, og her skrives raden i
+   * runden, uten lag og flight, som nettets `addGuestToGame`. Ruta gjør det med
+   * service-role bak sine egne sjekker. Feiler den, står setningen i skjemaet,
+   * og gjesten kan legges til på nytt. Bundelen hentes på nytt uansett, som
+   * etter de andre skrivingene.
+   */
+  const addGuest = useCallback(
+    async (guest: CreatedGuest): Promise<string | null> => {
+      setBusy(true);
+      setNotice(null);
+      try {
+        const result = await addGuestRows(game.id, [
+          { userId: guest.id, teamNumber: null, flightNumber: null, tee: guest.tee },
+        ]);
+        if (!result.ok) return describeAddGuestRowsFailure(result.reason);
+        setGuestOpen(false);
+        return null;
+      } catch {
+        return describeAddGuestRowsFailure('db_players');
+      } finally {
+        await onChanged();
+        setBusy(false);
+      }
+    },
+    [game.id, onChanged],
+  );
 
   const openPicker = useCallback(() => {
     setPicking(true);
@@ -657,6 +692,33 @@ export function OrganiserSection({
               tredje. Lå det bak tom-lista, ville appen arvet blindveien i et
               nytt hjørne. Bygget som søkefeltet over, med tastaturet stilt inn
               på e-post. */}
+          {/* #3097: gjesten trenger ingen konto. Raden over åpner skjemaet. */}
+          <Tap
+            style={[ui.buttonSecondary, styles.rowButton]}
+            disabled={busy}
+            testID="organiser-guest-toggle"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: guestOpen }}
+            onPress={() => setGuestOpen((open) => !open)}
+          >
+            <View style={styles.iconLabel}>
+              {guestOpen ? (
+                <ChevronIcon up color={colors.primary} size={18} />
+              ) : (
+                <PlussIcon color={colors.primary} size={18} />
+              )}
+              <Text style={ui.buttonSecondaryText}>{GUEST_FORM.sectionHeading}</Text>
+            </View>
+          </Tap>
+          {guestOpen ? (
+            <GuestForm
+              testID="organiser-guest-form"
+              teeAvailability={teeAvailabilityOf(toTeeBoxRatings(bundle.teeRatings))}
+              disabled={busy}
+              onAdded={addGuest}
+            />
+          ) : null}
+
           <TextInput
             style={ui.input}
             value={inviteEmail}

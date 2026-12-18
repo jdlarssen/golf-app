@@ -31,6 +31,11 @@ function renderStep(players: DraftPlayer[], candidates: RosterCandidate[]) {
       onTeam={jest.fn()}
       onTee={jest.fn()}
       onRetry={jest.fn()}
+      guests={[]}
+      inviteEmails={[]}
+      onAddGuest={jest.fn()}
+      onAddEmail={jest.fn()}
+      onRemoveEmail={jest.fn()}
     />,
   );
 }

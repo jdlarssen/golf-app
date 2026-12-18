@@ -14,11 +14,15 @@
 // Med lagpåmelding via lenken (`organiserStartsOnRoster` er usann) er det ingen liste:
 // lagene melder seg på selv, og du melder på laget ditt fra runden etter publisering.
 //
-// **Lista er medspillere, ikke venner.** `users`-RLS-en gir egen rad, admin og
-// delte spill — en venn du aldri har spilt med er ikke navnlesbar herfra, og
-// gjester kan ikke opprettes fra appen i det hele tatt. Begge begrensningene
-// er bokført i kontrakten; hint-teksten peker til nettsiden for nye folk i
-// stedet for å late som lista er komplett.
+// **Lista er vennene og medspillerne** (`roster_candidates`, #1919 del B).
+//
+// **«+ Gjest» og «E-post» (#3097)** står som stiplede kort etter spillerne, der
+// nettets `PlayerPickerGrid` har dem, og aldri når lista er skjult. «+ Gjest»
+// åpner `GuestForm`, som lager gjesten; gjesten står så i lista med «Gjest»-
+// merke, valgt, og kan få tee og lag som de andre. Raden i runden skrives ved
+// publisering (`publishGame`). «E-post» samler adresser som inviteres når
+// runden er publisert. Ett skjema er åpent om gangen, og begge kortene er grå
+// når lista er full.
 //
 // **Taket sperrer, formatet gjør det ikke.** Er rosteret over `maxPlayersForMode`,
 // låses de uvalgte radene — ellers ville en niende spiller blitt stille
@@ -40,7 +44,9 @@
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../Tap';
+import { KonvoluttIcon } from '../icons/Icons';
 import type { RosterCandidate } from '../../data/createGame';
+import type { CreatedGuest } from '../../data/guests';
 import { APP_MODE_LABELS, type AppGameMode } from '../../lib/appFormats';
 import { displayName } from '../../lib/display';
 import {
@@ -50,14 +56,16 @@ import {
   type TeamLayout,
 } from '../../lib/rosterLimits';
 import { teamGridSize } from '../../../../../lib/games/teamFormatLimits';
+import { inviteEmailRoom } from '../../../../../lib/wizard/playerTarget';
 import { CLUB_TEXT } from '../../lib/arrangementCopy';
-import { CREATE_ON_WEB_PATH } from '../../lib/createGameCopy';
+import { GUEST_BADGE, PLAYER_GRID } from '../../lib/guestCopy';
 import { formatHcpNb } from '../../lib/profileCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
 import type { DraftPlayer, TeeGenderUi } from '../../lib/wizardPayload';
 import { FONTS, interLine, useTheme } from '../../theme';
-import { WebLinkButton } from '../WebLinkButton';
-import { Chips, Field, linkTarget, Note, SelectRow, type ChipOption } from './primitives';
+import { GuestForm } from './GuestForm';
+import { InviteEmailForm, InviteEmailList } from './InviteEmailFields';
+import { Chips, Field, linkTarget, MiniChip, Note, SelectRow, type ChipOption } from './primitives';
 
 /** Tee- og lagvalget står 8 pt under spillerraden, ikke klistret til den (#2716). */
 const CHIP_ROW = { marginTop: 8 } as const;
@@ -142,6 +150,11 @@ export function PlayersStep({
   onTeam,
   onTee,
   onRetry,
+  guests,
+  inviteEmails,
+  onAddGuest,
+  onAddEmail,
+  onRemoveEmail,
   club = false,
   registration = null,
   listHeading = null,
@@ -150,6 +163,14 @@ export function PlayersStep({
 }: {
   /** `null` mens hentingen pågår. */
   candidates: RosterCandidate[] | null;
+  /** #3097: gjestene laget i denne veiviseren, valgt eller ikke. */
+  guests: readonly RosterCandidate[];
+  /** #3097: adressene fra «E-post», i rekkefølgen de ble lagt til. */
+  inviteEmails: readonly string[];
+  /** Gjesten er laget (`GuestForm`): legg den i lista, valgt. */
+  onAddGuest: (guest: CreatedGuest) => void;
+  onAddEmail: (email: string) => void;
+  onRemoveEmail: (email: string) => void;
   failed: boolean;
   meId: string;
   /**
@@ -182,6 +203,7 @@ export function PlayersStep({
 }) {
   const { colors, ui } = useTheme();
   const [search, setSearch] = useState('');
+  const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(null);
 
   const chosen = new Map(players.map((p) => [p.userId, p]));
   const teeNote = teeChoiceNote(teeAvailability);
@@ -191,11 +213,12 @@ export function PlayersStep({
   const fits = rosterFitsMode(mode, players.length);
 
   const needle = search.trim().toLowerCase();
-  const others = (candidates ?? [])
-    .filter((c) => club || c.id !== meId)
-    .filter(
-      (c) => needle === '' || displayName(c).toLowerCase().includes(needle),
-    );
+  const matches = (c: RosterCandidate) =>
+    needle === '' || displayName(c).toLowerCase().includes(needle);
+  const others = (candidates ?? []).filter((c) => club || c.id !== meId).filter(matches);
+  const shownGuests = guests.filter(matches);
+  // Nettets regel: en valgt spiller går alltid foran en adresse.
+  const emailRoom = inviteEmailRoom({ cap, selected: players.length });
 
   const searchInput = (
     <TextInput
@@ -301,25 +324,14 @@ export function PlayersStep({
         </>
       )}
 
+      {/* #3097: nye folk legges til med «+ Gjest» og «E-post» under, ikke på nettsiden. */}
       {!rosterOptional && candidates !== null && others.length === 0 && needle === '' ? (
-        <>
-          <Note testID="create-players-empty">
-            Du har ingen medspillere å velge fra ennå. Du kan opprette runden med
-            bare deg selv. Nye folk inviterer du på nettsiden.
-          </Note>
-          {/* #1891: veiviseren har ingen runde ennå, så det finnes ingen
-              `/games/{id}/spillere` å peke på. Webbens egen veiviser er den
-              nærmeste flaten som gater riktig — der ligger invitasjonen i
-              samme flyt. */}
-          <WebLinkButton
-            label="Inviter på nettsiden"
-            path={CREATE_ON_WEB_PATH}
-            testID="create-players-empty-link"
-          />
-        </>
+        <Note testID="create-players-empty">
+          Du har ingen medspillere å velge fra ennå. Du kan opprette runden med bare deg selv.
+        </Note>
       ) : null}
 
-      {candidates !== null && others.length > 0 ? (
+      {candidates !== null && (others.length > 0 || guests.length > 0) ? (
         listHeading ? (
           // Overskriften over lista sier alt: søket står rett under, som på tegningen.
           <View style={styles.search}>{searchInput}</View>
@@ -328,7 +340,7 @@ export function PlayersStep({
         )
       ) : null}
 
-      {others.map((candidate) => {
+      {[...others, ...shownGuests].map((candidate) => {
         const picked = chosen.get(candidate.id);
         return (
           <View key={candidate.id}>
@@ -343,6 +355,11 @@ export function PlayersStep({
               selected={picked !== undefined}
               disabled={picked === undefined && atCap}
               onPress={() => onToggle(candidate)}
+              right={
+                candidate.isGuest ? (
+                  <MiniChip testID={`create-player-${candidate.id}-guest`}>{GUEST_BADGE}</MiniChip>
+                ) : undefined
+              }
             />
             {picked && teeNote === null ? (
               <Chips
@@ -366,6 +383,42 @@ export function PlayersStep({
         );
       })}
 
+      <View style={styles.dashedRow}>
+        <DashedCard
+          testID="create-guest-card"
+          label={PLAYER_GRID.guest}
+          icon={<Text style={[styles.plus, { color: colors.primary }]}>+</Text>}
+          open={openForm === 'guest'}
+          disabled={atCap && openForm !== 'guest'}
+          onPress={() => setOpenForm((cur) => (cur === 'guest' ? null : 'guest'))}
+        />
+        <DashedCard
+          testID="create-email-card"
+          label={PLAYER_GRID.email}
+          icon={<KonvoluttIcon color={colors.primary} size={18} />}
+          open={openForm === 'email'}
+          disabled={atCap && openForm !== 'email'}
+          onPress={() => setOpenForm((cur) => (cur === 'email' ? null : 'email'))}
+        />
+      </View>
+      <Text style={[ui.muted, styles.gridHint]}>{PLAYER_GRID.hint}</Text>
+
+      {openForm === 'guest' ? (
+        <GuestForm
+          testID="create-guest-form"
+          teeAvailability={teeAvailability}
+          disabled={atCap}
+          onAdded={(guest) => {
+            onAddGuest(guest);
+            setOpenForm(null);
+          }}
+        />
+      ) : null}
+      {openForm === 'email' ? (
+        <InviteEmailForm emails={inviteEmails} room={emailRoom} onAdd={onAddEmail} />
+      ) : null}
+      <InviteEmailList emails={inviteEmails} room={emailRoom} onRemove={onRemoveEmail} />
+
       {atCap ? (
         <Note testID="create-roster-cap">
           {`Formatet tar ${cap} spillere. Vil du bytte noen, må du ta bort en først.`}
@@ -375,7 +428,65 @@ export function PlayersStep({
   );
 }
 
+/**
+ * Et stiplet kort, nettets «+ Gjest» og «E-post» i `PlayerPickerGrid`: ikon over
+ * etiketten, stiplet ramme når det er lukket, valgt-rammen når skjemaet er åpent.
+ */
+function DashedCard({
+  testID,
+  label,
+  icon,
+  open,
+  disabled,
+  onPress,
+}: {
+  testID: string;
+  label: string;
+  icon: ReactNode;
+  open: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Tap
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ expanded: open, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[
+        styles.dashed,
+        open
+          ? { borderStyle: 'solid', borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.primarySoft }
+          : { borderColor: colors.border },
+        disabled && styles.dashedDisabled,
+      ]}
+    >
+      {icon}
+      <Text style={[styles.dashedLabel, { color: colors.primary }]}>{label}</Text>
+    </Tap>
+  );
+}
+
 const styles = StyleSheet.create({
+  // Nettets kort: 92 høyt, 16 i hjørnene, ikon over etiketten.
+  dashedRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  dashed: {
+    width: 92,
+    minHeight: 92,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  dashedDisabled: { opacity: 0.5 },
+  dashedLabel: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
+  plus: { fontSize: 22, lineHeight: 24, fontFamily: FONTS.sans },
+  gridHint: { marginTop: 10 },
   // Tegningens `.sect`: 20 over, 8 under, 14 pt halvfet i dempet farge.
   sect: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold, marginTop: 20 },
   search: { marginTop: 8 },
