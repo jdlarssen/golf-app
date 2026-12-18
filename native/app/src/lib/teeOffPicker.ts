@@ -58,6 +58,10 @@ export function openAndroidTeeOffDate({
 /**
  * Åpner klokkeslett-dialogen i 24-timers visning. Ved OK får `onPick` valgt
  * klokkeslett på datoen som sto. Avbryt lar verdien stå.
+ *
+ * #3097 PR 4 (eierens valg 17.12): et hjul, ikke urskiva. `display: 'spinner'`
+ * gir Androids TimePicker med timer og minutter i hver sin kolonne, i
+ * 1 minutts steg. Ikke prøvd på emulatoren i denne PR-en ennå.
  */
 export function openAndroidTeeOffTime({
   value,
@@ -70,6 +74,7 @@ export function openAndroidTeeOffTime({
 }): void {
   open({
     mode: 'time',
+    display: 'spinner',
     value,
     is24Hour: true,
     onValueChange: (_event, pickedTime) => onPick(combineDateAndTime(value, pickedTime)),
