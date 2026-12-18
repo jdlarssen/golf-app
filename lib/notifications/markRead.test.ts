@@ -195,6 +195,7 @@ describe('markReadOnVisit', () => {
       viewerId: 'u1',
       now: 0,
       requestStatus: new Map(),
+      proposalStatus: new Map(),
       cards: [],
       own: new Map([[ENTITY, { paid_at: null, submitted_at: null, accepted_at: 'a', withdrawn_at: null }]]),
       gameStatus: new Map([[ENTITY, 'active']]),

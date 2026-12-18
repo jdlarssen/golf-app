@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { safeInternalPath } from '@/lib/url/safeInternalPath';
 import { IDEA_BUILT_LINK_MAX, IDEA_BUILT_SUMMARY_MAX, isIdeaBuiltLink } from './ideaBuiltInput';
 import { CANCEL_MESSAGE_MAX } from '@/lib/games/cancelMessage';
+import { SHOWN_CHANGES, type CourseChange } from '@/lib/courses/courseChangeSummary';
 
 /**
  * In-app notification-kindene som støttes. Polymorf `notifications`-tabell
@@ -58,7 +59,9 @@ export type NotificationKind =
   | 'friend_achievement'
   | 'organizer_evening_status'
   | 'tee_time_changed'
-  | 'kavalkade_open';
+  | 'kavalkade_open'
+  | 'course_change_proposed'
+  | 'course_change_decided';
 
 // `z.guid()` aksepterer enhver UUID-shaped string (8-4-4-4-12 hex), inkludert
 // nil-UUID og ikke-versjonerte kanoniske test-sentinels som "11111111-...".
@@ -495,6 +498,65 @@ const kavalkadeOpenSchema = z.object({
   year: z.number().int(),
 });
 
+// One line of what a course proposal changes (#3104), as
+// `summarizeCourseChange` gives it. Words come from the catalog (#583).
+const gender = z.enum(['mens', 'ladies', 'juniors']);
+const teeRatingLine = z.object({
+  gender,
+  slope: z.number(),
+  courseRating: z.number(),
+});
+const courseChangeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('name'), from: z.string(), to: z.string() }),
+  z.object({ kind: z.literal('holeCount'), nineHoles: z.boolean() }),
+  z.object({ kind: z.literal('teeAdded'), name: z.string(), ratings: z.array(teeRatingLine) }),
+  z.object({ kind: z.literal('teeChanged'), name: z.string(), ratings: z.array(teeRatingLine) }),
+  z.object({ kind: z.literal('teeRemoved'), name: z.string() }),
+  z.object({
+    kind: z.literal('par'),
+    hole: z.number().int(),
+    gender,
+    from: z.number().int(),
+    to: z.number().int(),
+  }),
+  z.object({
+    kind: z.literal('index'),
+    hole: z.number().int(),
+    from: z.number().int(),
+    to: z.number().int(),
+  }),
+]) satisfies z.ZodType<CourseChange>;
+
+// course_change_proposed (#3104 B6): a player sent a change to a course they
+// cannot fix themselves. To every admin (not deleted), once per proposal
+// (`notifyAdminsOfCourseProposal`). The card has «Godkjenn» and «Avvis»
+// (`decideFromInbox`). `changes` are the first SHOWN_CHANGES lines of
+// `summarizeCourseChange`, `more_changes` counts the rest. `finished_rounds`
+// is the number of finished rounds on the course when the proposal changes
+// par or index (those rounds get new points), else 0. `requester_*` is the
+// player who proposed it (`requester_name` is scrubbed on deletion, 0253).
+// Deeplinks to /admin/courses/[course_id]/edit.
+const courseChangeProposedSchema = z.object({
+  proposal_id: uuid,
+  course_id: uuid,
+  course_name: z.string().min(1),
+  requester_id: uuid.nullable(),
+  requester_name: z.string().min(1).nullable(),
+  changes: z.array(courseChangeSchema).max(SHOWN_CHANGES),
+  more_changes: z.number().int().nonnegative(),
+  finished_rounds: z.number().int().nonnegative(),
+});
+
+// course_change_decided (#3104 B6): the admin approved or rejected the
+// player's proposal. To the player who proposed it. Deeplinks to
+// /baner/[course_slug].
+const courseChangeDecidedSchema = z.object({
+  course_id: uuid,
+  course_name: z.string().min(1),
+  course_slug: z.string().min(1),
+  outcome: z.enum(['approved', 'rejected']),
+});
+
 // auto_start_blocked: cron-sweepen fikk ikke startet spillet på tee-tid
 // (#502). Fyres maks én gang per spill til oppretteren, med årsaken fra
 // startScheduledGame (incomplete_sides, pending_players, …). `reason` er
@@ -658,6 +720,8 @@ const schemas = {
   organizer_evening_status: organizerEveningStatusSchema,
   tee_time_changed: teeTimeChangedSchema,
   kavalkade_open: kavalkadeOpenSchema,
+  course_change_proposed: courseChangeProposedSchema,
+  course_change_decided: courseChangeDecidedSchema,
 } as const;
 
 /**

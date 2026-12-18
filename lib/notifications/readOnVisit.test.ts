@@ -70,7 +70,8 @@ describe('READ_ON_VISIT', () => {
     expect(isKnownKind('game_cancelled_in_a_newer_build')).toBe(false);
   });
 
-  it.each(NOTIFICATION_KINDS.filter((k) => destinationOf(k) !== null))(
+  // An inbox-only kind with a link (#3104: a course's pages) is read by the tap.
+  it.each(NOTIFICATION_KINDS.filter((k) => destinationOf(k) !== null && !INBOX_ONLY_KINDS.includes(k)))(
     '%s is cleared on the page it links to',
     (kind) => {
       const destination = destinationOf(kind)!;

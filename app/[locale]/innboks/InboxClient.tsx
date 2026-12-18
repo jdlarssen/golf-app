@@ -27,10 +27,12 @@ import { PullQuote } from '@/components/ui/PullQuote';
 import { InboxFilterChips } from './InboxFilterChips';
 import {
   clearRead,
+  decideCourseProposalFromInbox,
   decideRegistration,
   markAllAsRead,
   markGroupAsRead,
   markOneAsRead,
+  type DecideCourseProposalResult,
   type DecideRegistrationResult,
 } from './actions';
 
@@ -58,6 +60,17 @@ const SECTION_ORDER: InboxSectionKey[] = ['action', 'today', 'earlier'];
 // it is gone, or the round has started (a started game locks the roster, so
 // tapping again would only fail again).
 const SETTLED_REASONS = new Set(['not_pending', 'request_not_found', 'game_not_found', 'game_locked']);
+// #3104: a course proposal that no longer waits (`decideFromInbox` marked it read).
+const SETTLED_PROPOSAL_REASONS = new Set(['not_pending', 'proposal_not_found', 'course_not_found']);
+// #3104: a proposal «Godkjenn» cannot take in; the admin can still «Avvis» it.
+const PROPOSAL_ERROR_KEYS: Partial<
+  Record<string, 'status.courseForbidden' | 'status.courseChanged' | 'status.courseHoleCountLocked' | 'status.courseBadPayload'>
+> = {
+  forbidden: 'status.courseForbidden',
+  course_changed: 'status.courseChanged',
+  hole_count_locked: 'status.courseHoleCountLocked',
+  bad_payload: 'status.courseBadPayload',
+};
 
 export function InboxClient({
   initialNotifications,
@@ -158,6 +171,10 @@ export function InboxClient({
 
   /** «Godta» / «Avslå»: the row leaves at once, the status line says how it went. */
   function handleDecide(row: InboxRowData, decision: 'approve' | 'reject') {
+    if (row.kind === 'course_change_proposed') {
+      handleDecideProposal(row, decision);
+      return;
+    }
     const p = row.payload as NotificationPayload<'registration_request'>;
     if (!p.request_id) return;
     const requestId = p.request_id;
@@ -209,6 +226,38 @@ export function InboxClient({
     });
   }
 
+  /** #3104: «Godkjenn» / «Avvis» on a course proposal, the same way as a signup. */
+  function handleDecideProposal(row: InboxRowData, decision: 'approve' | 'reject') {
+    const proposalId = (row.payload as NotificationPayload<'course_change_proposed'>).proposal_id;
+    setStatus(null);
+    const snapshot = items;
+    setItems((prev) => prev.filter((n) => n.id !== row.id));
+    startDecide(async () => {
+      let result: DecideCourseProposalResult;
+      try {
+        result = await decideCourseProposalFromInbox(row.id, proposalId, decision);
+      } catch (err) {
+        console.error('[innboks] decideCourseProposalFromInbox failed', err);
+        setItems(snapshot);
+        setStatus({ tone: 'error', text: t('actionFailed') });
+        return;
+      }
+      if (result.ok) {
+        const key = result.outcome === 'approved' ? 'status.courseApproved' : 'status.courseRejected';
+        setStatus({ tone: 'ok', text: t(key, { courseName: result.courseName }) });
+        return;
+      }
+      if (SETTLED_PROPOSAL_REASONS.has(result.reason)) {
+        const nowIso = new Date().toISOString();
+        setItems(snapshot.map((n) => (n.id === row.id ? { ...n, read_at: nowIso } : n)));
+        setStatus({ tone: 'ok', text: t('status.alreadyDecided') });
+        return;
+      }
+      setItems(snapshot);
+      setStatus({ tone: 'error', text: t(PROPOSAL_ERROR_KEYS[result.reason] ?? 'actionFailed') });
+    });
+  }
+
   function handleMarkAll() {
     setStatus(null);
     const snapshot = items;
@@ -231,6 +280,13 @@ export function InboxClient({
   // «Godta»/«Avslå» have their own labels; every other action key is one button.
   function buttonLabel(key: InboxEntryView['actionKey']): string {
     return key && key !== 'decide' ? t(`buttons.${key}`) : '';
+  }
+
+  // #3104: a course proposal is «Godkjenn» / «Avvis», a signup «Godta» / «Avslå».
+  function decideLabels(entry: InboxEntry): { approve: string; reject: string } {
+    return entry.type === 'single' && entry.row.kind === 'course_change_proposed'
+      ? { approve: t('buttons.approveChange'), reject: t('buttons.rejectChange') }
+      : { approve: t('buttons.approve'), reject: t('buttons.reject') };
   }
 
   // Always mounted, so screen readers have the live region before a message
@@ -348,8 +404,7 @@ export function InboxClient({
                         labels={{
                           unread: t('unreadLabel'),
                           button: buttonLabel(views[i]!.actionKey),
-                          approve: t('buttons.approve'),
-                          reject: t('buttons.reject'),
+                          ...decideLabels(entry),
                         }}
                         onOpen={() => handleOpen(entry)}
                         onDecide={

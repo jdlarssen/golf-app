@@ -89,4 +89,7 @@ export const NOTIFICATION_ICON: Record<NotificationKind, NotificationIconName> =
   game_cancelled: 'flagg',
   // #2800: a friend's or league player's eagle, albatross or hole-in-one.
   friend_achievement: 'pokal',
+  // #3104: a player's proposal for a course, and the admin's answer: mail to you.
+  course_change_proposed: 'konvolutt',
+  course_change_decided: 'konvolutt',
 };

@@ -116,6 +116,10 @@ export function inboxActionKey(row: Pick<InboxRow, 'kind' | 'payload'>): ActionK
       const p = row.payload as NotificationPayload<'registration_request'>;
       return p.request_id ? 'decide' : null;
     }
+    // #3104 B6: «Godkjenn» / «Avvis». Only admins get it, and the RPCs refuse
+    // anyone else (`decideCourseProposal`).
+    case 'course_change_proposed':
+      return 'decide';
     case 'deliver_reminder':
       return 'deliver';
     case 'missing_score_reminder':
@@ -167,6 +171,8 @@ export function inboxActionKey(row: Pick<InboxRow, 'kind' | 'payload'>): ActionK
     case 'organizer_evening_status':
     // #3043: news, nothing to answer.
     case 'kavalkade_open':
+    // #3104: the admin's answer to the player's proposal.
+    case 'course_change_decided':
       return null;
     default: {
       const unhandled: never = row.kind;
@@ -233,6 +239,7 @@ const PERSON_FIELD: Partial<Record<NotificationKind, string>> = {
   player_added: 'added_by_name',
   game_moved: 'moved_by_name',
   friend_achievement: 'player_name',
+  course_change_proposed: 'requester_name',
 };
 
 /** The raw name of the person a row is about, or `null`. */
@@ -436,6 +443,8 @@ export type SettledInputs = {
   now: number;
   /** `game_registration_requests.status` per request id; a missing id is gone. */
   requestStatus: ReadonlyMap<string, string>;
+  /** `course_change_proposals.status` per proposal id (#3104); a missing id is gone. */
+  proposalStatus: ReadonlyMap<string, string>;
   /** Every card in the games the rows need cards from (`loadInboxBoard`). */
   cards: ReadonlyArray<SettledCard>;
   /** The viewer's own player row per game; a missing id means not on the roster. */
@@ -527,6 +536,12 @@ export function findSettledActionIds(rows: InboxRow[], inputs: SettledInputs): s
           p.request_id != null &&
           (inputs.requestStatus.get(p.request_id) !== 'pending' || gameStarted(p.game_id))
         );
+      }
+      // #3104: decided from the Sekretariat or by another admin. The decision
+      // archives every admin's card, best effort; this catches the rest.
+      case 'course_change_proposed': {
+        const p = row.payload as NotificationPayload<'course_change_proposed'>;
+        return inputs.proposalStatus.get(p.proposal_id) !== 'pending';
       }
       case 'peer_approval_request': {
         const p = row.payload as NotificationPayload<'peer_approval_request'>;
@@ -745,6 +760,10 @@ const DETAIL_KINDS: ReadonlySet<NotificationKind> = new Set([
   'organizer_evening_status',
   // #3043: «Kavalkaden er klar» does not say what is in it; the detail does.
   'kavalkade_open',
+  // #3104: the title names who and which course; the detail says what changes
+  // (proposed), or what the answer means (decided).
+  'course_change_proposed',
+  'course_change_decided',
 ]);
 
 /**

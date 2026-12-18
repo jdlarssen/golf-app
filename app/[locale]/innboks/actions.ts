@@ -8,6 +8,7 @@ import {
 import { archiveNotifications } from '@/lib/notifications/archive';
 import {
   decideFromInbox,
+  type DecideCourseProposalResult as DecideCourseResult,
   type DecideRegistrationResult as DecideResult,
 } from '@/lib/notifications/decideFromInbox';
 import { getServerClient } from '@/lib/supabase/server';
@@ -23,6 +24,7 @@ export type InboxActionResult = { ok: boolean };
 
 /** An ordinary alias: `export type { X }` from a 'use server' file crashes the page (#2748). */
 export type DecideRegistrationResult = DecideResult;
+export type DecideCourseProposalResult = DecideCourseResult;
 
 /**
  * Marker ett spesifikt varsel som lest. Caller (InboxClient) sender alltid
@@ -123,6 +125,34 @@ export async function decideRegistration(
     userId,
     notificationId,
     requestId,
+    decision,
+  });
+}
+
+/**
+ * #3104 B6: «Godkjenn» / «Avvis» on a course proposal from the web's inbox. The
+ * core is `decideFromInbox`, as for a signup; the RPCs refuse anyone but an
+ * admin, so the ids only need to be ids.
+ */
+export async function decideCourseProposalFromInbox(
+  notificationId: string,
+  proposalId: string,
+  decision: 'approve' | 'reject',
+): Promise<DecideCourseProposalResult> {
+  const userId = await getProxyVerifiedUserId();
+  if (
+    !userId ||
+    !isUuid(notificationId) ||
+    !isUuid(proposalId) ||
+    (decision !== 'approve' && decision !== 'reject')
+  ) {
+    return { ok: false, reason: 'error' };
+  }
+  return decideFromInbox({
+    client: await getServerClient(),
+    userId,
+    notificationId,
+    proposalId,
     decision,
   });
 }

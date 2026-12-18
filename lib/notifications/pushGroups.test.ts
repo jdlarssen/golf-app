@@ -35,6 +35,7 @@ const EXPECTED: Record<NotificationKind, PushGroupId> = {
   organizer_evening_status: 'rounds',
   // #3043: one per player per year, like idea_built.
   kavalkade_open: 'rounds',
+  course_change_decided: 'rounds',
   peer_approval_request: 'scorecards',
   scorecard_submitted: 'scorecards',
   scorecard_approved: 'scorecards',
@@ -53,6 +54,7 @@ const EXPECTED: Record<NotificationKind, PushGroupId> = {
   team_member_withdrew: 'signups',
   cup_signup: 'signups',
   club_join_request: 'signups',
+  course_change_proposed: 'signups',
 };
 
 const GROUP_IDS = PUSH_GROUPS.map((g) => g.id);

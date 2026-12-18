@@ -10,6 +10,7 @@ export const TEST_TOURNAMENT_ID = '22222222-2222-2222-2222-222222222222';
 export const TEST_GROUP_ID = '33333333-3333-3333-3333-333333333333';
 export const TEST_LEAGUE_ID = '55555555-5555-5555-5555-555555555555';
 const TEST_ROUND_ID = '66666666-6666-6666-6666-666666666666';
+export const TEST_COURSE_ID = '77777777-7777-7777-7777-777777777777';
 const OTHER_ID = '44444444-4444-4444-4444-444444444444';
 const SHORT_ID = 'abcd1234';
 
@@ -136,5 +137,21 @@ export const testPayloads: { [K in NotificationKind]: NotificationPayload<K> } =
     course_name: 'Bane',
     league_id: null,
     moments: [{ kind: 'eagle', hole_number: 4 }],
+  },
+  course_change_proposed: {
+    proposal_id: OTHER_ID,
+    course_id: TEST_COURSE_ID,
+    course_name: 'Bane',
+    requester_id: OTHER_ID,
+    requester_name: 'Per',
+    changes: [{ kind: 'par', hole: 7, gender: 'mens', from: 4, to: 5 }],
+    more_changes: 0,
+    finished_rounds: 0,
+  },
+  course_change_decided: {
+    course_id: TEST_COURSE_ID,
+    course_name: 'Bane',
+    course_slug: 'bane',
+    outcome: 'approved',
   },
 };
