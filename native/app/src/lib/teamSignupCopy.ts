@@ -4,7 +4,8 @@
 // Tegningen v3.1 er fasiten («Ja, bygg etter den»), og ordene derfra står ordrett.
 // Feilene som også finnes på nettsiden, er nettsidens (`signup.errors` i
 // `messages/no.json`), låst i `teamSignupCopy.test.ts`. Resten er appens egne.
-// Datoene står i enhetens lokaltid, som resten av påmeldingen (`roundInviteCopy.ts`).
+// Datoene står på rundens egen klokke når runden har en sone (#3099), ellers i enhetens
+// lokaltid, som resten av påmeldingen (`roundInviteCopy.ts`).
 import type { AppRoundInviteView, AppTeamSlotResult } from '../../../../lib/games/appRoundInviteView';
 import type { TeamNameValidationError } from '../../../../lib/games/teamName';
 import type { FriendStats } from '../data/friends';
@@ -135,36 +136,38 @@ export function friendTeamLine(friend: { hcp: number | null; stats: FriendStats 
 }
 
 /** «ons 19. nov», med liten forbokstav inne i en linje. */
-function shortDay(teeOffAt: string | null): string | null {
-  const day = formatStubDate(teeOffAt);
+function shortDay(teeOffAt: string | null, zone?: string | null): string | null {
+  const day = formatStubDate(teeOffAt, zone);
   return day ? day.charAt(0).toLowerCase() + day.slice(1) : null;
 }
 
 /** «ons 19. nov kl. 17:30», eller bare dagen uten klokkeslett. */
-function shortDayAndClock(teeOffAt: string | null): string | null {
-  const day = shortDay(teeOffAt);
+function shortDayAndClock(teeOffAt: string | null, zone?: string | null): string | null {
+  const day = shortDay(teeOffAt, zone);
   if (!day) return null;
-  const clock = formatStubClock(teeOffAt);
+  const clock = formatStubClock(teeOffAt, zone);
   return clock ? `${day} ${clock}` : day;
 }
 
 /** Linja under lagnavnet i skjemaet: «Onsdagsgolfen · ons 19. nov · 8 av 12 plasser». */
 export function teamFormMeta(view: Pick<AppRoundInviteView, 'round' | 'seats'>): string {
-  return [view.round.name, shortDay(view.round.teeOffAt), roundSeatsLine(view.seats)]
+  return [view.round.name, shortDay(view.round.teeOffAt, view.round.timezone), roundSeatsLine(view.seats)]
     .filter((part): part is string => part !== null)
     .join(' · ');
 }
 
 /** Runden og tiden: «Onsdagsgolfen · ons 19. nov kl. 17:30». */
-export function teamRoundLine(round: Pick<AppRoundInviteView['round'], 'name' | 'teeOffAt'>): string {
-  return [round.name, shortDayAndClock(round.teeOffAt)]
+export function teamRoundLine(
+  round: Pick<AppRoundInviteView['round'], 'name' | 'teeOffAt' | 'timezone'>,
+): string {
+  return [round.name, shortDayAndClock(round.teeOffAt, round.timezone)]
     .filter((part): part is string => part !== null)
     .join(' · ');
 }
 
 /** Under rundens navn når den er full: «Ons 19. nov kl. 17:30 · 12 av 12 plasser · fullt». */
 export function fullRoundPlace(view: Pick<AppRoundInviteView, 'round' | 'seats'>): string {
-  const when = shortDayAndClock(view.round.teeOffAt);
+  const when = shortDayAndClock(view.round.teeOffAt, view.round.timezone);
   return [when ? when.charAt(0).toUpperCase() + when.slice(1) : null, roundSeatsLine(view.seats)]
     .filter((part): part is string => part !== null)
     .join(' · ');

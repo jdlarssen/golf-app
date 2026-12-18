@@ -644,6 +644,33 @@ describe('GameHome — startbilletten (#2255)', () => {
     expect(screen.getByTestId('ticket-start')).toHaveTextContent(new RegExp(`^Start${clock}`));
   });
 
+  it('#3099: en Dubai-runde viser startklokka på rundens klokke, med «lokal tid» under', async () => {
+    mockState.bundle = homeBundle({
+      game: {
+        id: 'game-1',
+        status: 'active',
+        modeConfig: { kind: 'stableford', team_size: 1 },
+        scheduledTeeOffAt: '2026-12-20T06:00:00.000Z',
+        startedAt: null,
+        timezone: 'Asia/Dubai',
+      },
+      players: [homePlayer({ userId: 'me' })],
+    });
+    mockState.scores = [];
+
+    await render(
+      <GameHome
+        {...({
+          route: { params: { gameId: 'game-1' } },
+          navigation: { navigate: jest.fn(), setOptions: jest.fn() },
+        } as unknown as ScreenProps<'GameHome'>)}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('ticket-start')).toBeTruthy());
+    expect(screen.getByTestId('ticket-start')).toHaveTextContent(/^Start10:00.*lokal tid/);
+  });
+
   // #2752: halve dager og avledede kamper.
   describe('delt cup-dag', () => {
     const players = [homePlayer({ userId: 'me', teamNumber: 1 }), homePlayer({ userId: 'ola', teamNumber: 2 })];

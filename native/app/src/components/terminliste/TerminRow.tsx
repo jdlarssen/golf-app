@@ -9,7 +9,8 @@ import type { AppTerminEntry } from '../../../../../lib/games/appTerminView';
 import { capacityState, terminTimeNote } from '../../../../../lib/games/terminliste';
 import type { AppLeagueSummary } from '../../../../../lib/league/appLeagueView';
 import { nameInitials } from '../../../../../lib/names/initials';
-import { formatStubClock } from '../../lib/homeDates';
+import { formatClock, usableZone } from '../../lib/display';
+import { teeOffZoneSuffix } from '../../../../../lib/format/zoneTime';
 import { LEAGUE_TEXT } from '../../lib/leagueCopy';
 import {
   TERMIN_TEXT,
@@ -38,7 +39,12 @@ export function TerminRow({
   showClub?: boolean;
 }) {
   const { colors } = useTheme();
-  const clock = formatStubClock(entry.scheduled_tee_off_at)?.replace(/^kl\. /, '') ?? null;
+  // #3099: klokka står på rundens egen klokke (`entry.timezone`; mangler den, er det
+  // en runde fra før og enhetens tid). Blokken er for smal til «10:00 lokal tid»
+  // på én linje, så «lokal tid» står på egen liten linje under klokka, som på nettet.
+  const clock = formatClock(entry.scheduled_tee_off_at, entry.timezone);
+  const zoneNote =
+    clock !== null && usableZone(entry.timezone) ? teeOffZoneSuffix(entry.timezone, 'no').trim() : '';
   const note = timeNoteText(terminTimeNote(entry));
   const courseFormat = [
     showClub ? entry.clubName : null,
@@ -50,7 +56,7 @@ export function TerminRow({
     name: entry.name,
     full: entry.full,
     cta: entry.cta,
-    clock,
+    clock: clock !== null && zoneNote !== '' ? `${clock} ${zoneNote}` : clock,
     note,
     courseFormat,
     third: entry.capacity ? seatLineText(entry.capacity) : entry.socialProof ? socialProofText(entry.socialProof) : null,
@@ -71,6 +77,11 @@ export function TerminRow({
         >
           {clock ?? '–'}
         </Text>
+        {zoneNote !== '' ? (
+          <Text style={[styles.note, { color: colors.muted }]} testID={`terminliste-zone-${entry.id}`}>
+            {zoneNote}
+          </Text>
+        ) : null}
         {note ? <Text style={[styles.note, { color: colors.muted }]}>{note}</Text> : null}
       </View>
       <View style={styles.body}>

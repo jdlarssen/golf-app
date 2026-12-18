@@ -283,6 +283,25 @@ describe('en gammel invitasjon på e-post', () => {
   });
 });
 
+describe('en runde på sin egen klokke (#3099)', () => {
+  it('lagsiden viser rundens klokke med «lokal tid» for en Dubai-runde', async () => {
+    mockLoad = {
+      ok: true,
+      view: {
+        kind: 'invited_unknown',
+        game: { ...GAME, teeOffAt: '2026-12-20T06:00:00.000Z', timezone: 'Asia/Dubai' },
+        invitationId: 'i1',
+        captainName: 'Kari Nord',
+        teamName: 'Birdie-jegerne',
+      },
+    };
+    await renderPage();
+    expect(screen.getByTestId('team-page-meta')).toHaveTextContent(
+      'Onsdagsgolfen · søn 20. des kl. 10:00 lokal tid',
+    );
+  });
+});
+
 describe('uten lag', () => {
   it.each([
     ['no_team', { kind: 'no_team', game: GAME }, 'team-page-no-team'],

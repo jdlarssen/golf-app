@@ -107,6 +107,12 @@ export interface BundleGame {
   requirePeerApproval: boolean;
   scheduledTeeOffAt: string | null;
   /**
+   * #3099: `games.timezone`, sona rundens tee-off står i (IANA-navn). Valgfri
+   * og uten ny versjon, som `startedAt`: en bundel i cachen fra før feltet
+   * fantes har den ikke, og da viser klokka enhetens tid som før.
+   */
+  timezone?: string | null;
+  /**
    * Når arrangøren startet runden (`games.started_at`, K7-5), til billetten og
    * dagboka. Valgfri: en bundel i cachen fra før feltet fantes leses fortsatt;
    * da står planlagt tid, som før.
@@ -413,12 +419,13 @@ function toTeeRatings(tee: TeeBoxRow | null): BundleTeeRatings | null {
 }
 
 /**
- * K7-5: appen leser også `started_at`. Den delte `GAME_SELECT` og `GameRow`
+ * K7-5: appen leser også `started_at` (og `timezone`, #3099, til rundens
+ * klokke). Den delte `GAME_SELECT` og `GameRow`
  * (`lib/games/gameBundleRows.ts`) deles med cup-tavla, som ikke trenger den;
  * kolonnen legges til her, valgfri på raden.
  */
-type AppGameRow = GameRow & { started_at?: string | null };
-const APP_GAME_SELECT = `${GAME_SELECT}, started_at`;
+type AppGameRow = GameRow & { started_at?: string | null; timezone?: string | null };
+const APP_GAME_SELECT = `${GAME_SELECT}, started_at, timezone`;
 
 export function toBundle(
   game: AppGameRow,
@@ -437,6 +444,7 @@ export function toBundle(
       teeBoxId: game.tee_box_id,
       requirePeerApproval: game.require_peer_approval,
       scheduledTeeOffAt: game.scheduled_tee_off_at,
+      timezone: game.timezone ?? undefined,
       startedAt: game.started_at,
       holeSegment: game.hole_segment,
       startType: parseStartType(game.start_type),

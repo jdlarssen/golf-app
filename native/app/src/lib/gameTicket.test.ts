@@ -360,6 +360,18 @@ describe('startField', () => {
     });
   });
 
+  it('en Dubai-runde (#3099): rundens klokke, og «lokal tid» under og i setningen', () => {
+    const dubai = '2026-12-20T06:00:00.000Z';
+    expect(startField(dubai, now, 'Asia/Dubai')).toEqual({
+      value: '10:00',
+      sub: 'Søn 20. des · lokal tid',
+      a11y: 'Start: søndag 20. desember kl. 10:00 lokal tid',
+    });
+    // Oslo-sone eller ingen sone: ingen «lokal tid».
+    expect(startField(dubai, now, 'Europe/Oslo').a11y).toBe('Start: søndag 20. desember kl. 07:00');
+    expect(startField(dubai, now).a11y).toBe('Start: søndag 20. desember kl. 06:00');
+  });
+
   it('uten tid: strek som verdi, «Tid ikke satt» under', () => {
     for (const iso of [null, 'ikke en dato']) {
       expect(startField(iso, now)).toEqual({ value: '—', sub: 'Tid ikke satt', a11y: 'Start: Tid ikke satt' });
@@ -577,6 +589,13 @@ describe('ownTeeOff (#2451)', () => {
       ),
     );
     expect(ownTeeOff(pairs, 'me')).toEqual({ clock: '08:10', flight: null, team: 3 });
+  });
+
+  it('en Dubai-runde (#3099): klokka på rundens klokke, med «lokal tid»', () => {
+    const b = nine('solo_strokeplay');
+    const dubai = { ...b, game: { ...b.game, timezone: 'Asia/Dubai' } };
+    // 08:00 UTC + 24 min = 08:24 UTC = 12:24 i Dubai.
+    expect(ownTeeOff(dubai, 'me')).toEqual({ clock: '12:24 lokal tid', flight: 3, team: null });
   });
 
   it('ingen linje uten tid mellom flightene, også i en bundel fra før feltet fantes', () => {

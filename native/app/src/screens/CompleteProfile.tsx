@@ -140,7 +140,7 @@ export function CompleteProfile({
   ];
 
   const shownName = name.trim();
-  const date = game ? onboardingGameDate(game.teeOffAt) : null;
+  const date = game ? onboardingGameDate(game.teeOffAt, game.timezone) : null;
   const gameLine = game ? onboardingGameLine(game) : '';
 
   return (

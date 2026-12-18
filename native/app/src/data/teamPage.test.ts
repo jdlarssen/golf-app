@@ -77,6 +77,16 @@ describe('fetchTeamPage', () => {
     expect(await teamPage().fetchTeamPage(SHORT_ID)).toEqual({ ok: true, view: body });
   });
 
+  it('#3099: rundens sone leses, og en eldre server uten sone gir ingen', async () => {
+    respondWith(200, { ...CAPTAIN, game: { ...GAME, timezone: 'Asia/Dubai' } });
+    const dubai = await teamPage().fetchTeamPage(SHORT_ID);
+    expect(dubai).toMatchObject({ ok: true, view: { game: { teeOffAt: GAME.teeOffAt, timezone: 'Asia/Dubai' } } });
+    respondWith(200, CAPTAIN);
+    const old = await teamPage().fetchTeamPage(SHORT_ID);
+    expect(old).toMatchObject({ ok: true });
+    expect((old as { view: { game: object } }).view.game).not.toHaveProperty('timezone');
+  });
+
   it('en eldre server uten lagstørrelse, tid og venner gir ingen ledige plasser og ingen grå venner', async () => {
     const { teamSize: _s, teeOffAt: _t, ...oldGame } = GAME;
     const { unavailableFriendIds: _u, ...older } = CAPTAIN;

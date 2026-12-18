@@ -611,7 +611,11 @@ function AttachView({
             {view.teamName ?? view.game.name}
           </Text>
           <Text style={[teamStyles.meta, { color: colors.muted }]} testID="team-page-meta">
-            {teamRoundLine({ name: view.game.name, teeOffAt: view.game.teeOffAt })}
+            {teamRoundLine({
+              name: view.game.name,
+              teeOffAt: view.game.teeOffAt,
+              timezone: view.game.timezone,
+            })}
           </Text>
         </View>
         <View style={[teamStyles.block, { backgroundColor: colors.surface }]}>
