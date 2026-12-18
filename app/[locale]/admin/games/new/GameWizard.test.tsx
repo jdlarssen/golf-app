@@ -29,9 +29,9 @@ beforeEach(() => {
 const FUTURE_TEE_OFF = (() => {
   const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   const pad = (n: number) => String(n).padStart(2, '0');
-  // #3048: a minute of exactly 00 collides with TeeOffQuickPicks' fixed
-  // QUICK_PICK_TIMES (08:00/09:00/10:00) and hides the «Velg tid» field this
-  // suite expects, making the test flake ~3 minutes out of every 1440.
+  // #3048: a minute of exactly 00 once collided with the fixed quick-pick times
+  // and hid the «Velg tid» field. #3097 PR 4 took the quick picks out; the
+  // non-zero minute stays as a harmless guard.
   const minutes = d.getMinutes() === 0 ? 1 : d.getMinutes();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(minutes)}`;
 })();
