@@ -131,6 +131,9 @@ describe('app-egne former', () => {
     expect(oneDecimalNb(1.5)).toBe('1,5');
     expect(CATEGORY_TEXT.rating(70.1, 125)).toBe('CR 70,1 · Slope 125');
     expect(CATEGORY_TEXT.courseHandicap(16)).toBe('Banehandicap blir 16');
+    // Golfbox-stil: et banehandicap under null er pluss, som «HCP +3,0» på kortene.
+    expect(CATEGORY_TEXT.courseHandicap(-3)).toBe('Banehandicap blir +3');
+    expect(CATEGORY_TEXT.courseHandicap(0)).toBe('Banehandicap blir 0');
   });
 });
 
