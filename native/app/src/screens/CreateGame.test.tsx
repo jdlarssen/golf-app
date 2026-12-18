@@ -501,6 +501,58 @@ describe('CreateGame: steg 2, «Hva skal dere spille?» (#3097 PR 3)', () => {
     expect(screen.queryByTestId('create-format-rules-sheet')).toBeNull();
   });
 
+  // Fire alene; best ball med fire er to mot to med «mot» mellom; ulven mot
+  // tre; potten i skins.
+  it.each([
+    ['stableford', 'Stableford', { dots: 4, versus: false, pill: false }],
+    ['best_ball', 'Best ball', { dots: 4, versus: true, pill: false }],
+    ['wolf', 'Wolf', { dots: 4, versus: true, pill: false }],
+    ['skins', 'Skins', { dots: 4, versus: false, pill: true }],
+  ])('prikkfiguren for %s med fire følger nettets regel', async (slug, label, expected) => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([entry(slug, label, true)]);
+    await renderWizard();
+    const card = await screen.findByTestId('create-format-recommended');
+    // Figuren er pynt og skjult for skjermleseren, så spørringen tar med det skjulte.
+    const hidden = { includeHiddenElements: true };
+    expect({
+      dots: within(card).queryAllByTestId('create-format-lineup-dot', hidden).length,
+      versus: within(card).queryByTestId('create-format-lineup-versus', hidden) !== null,
+      pill: within(card).queryByTestId('create-format-lineup-pill', hidden) !== null,
+    }).toEqual(expected);
+  });
+
+  it('en lagstørrelse som ikke går opp med antallet, er grå og sier hvorfor', async () => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      entry('stableford', 'Stableford', true),
+      entry('texas_scramble', 'Texas scramble'),
+    ]);
+    await renderWizard();
+    await fireEvent.press(await screen.findByTestId('create-format-texas_scramble'));
+    // Fire spillere: lag på fire trenger sju (4 og 3).
+    const four = screen.getByTestId('create-team-size-4');
+    expect(four.props.accessibilityState).toMatchObject({ disabled: true, selected: false });
+    expect(screen.getByTestId('create-team-size-4-reason')).toHaveTextContent('trenger 7');
+    expect(screen.queryByTestId('create-team-size-2-reason')).toBeNull();
+    await fireEvent.press(four);
+    expect(screen.getByTestId('create-team-size-4').props.accessibilityState).toMatchObject({ selected: false });
+
+    // Med åtte går alle opp, og hintene er de vanlige.
+    await setCount(8);
+    expect(screen.queryByTestId('create-team-size-4-reason')).toBeNull();
+    expect(screen.getByTestId('create-team-size-4')).toHaveTextContent(textPart('4 spillere'));
+  });
+
+  it('stableford i par går ikke opp med tre, og «Par» er grå med grunnen', async () => {
+    await renderWizard();
+    await screen.findByTestId('create-count');
+    await setCount(3);
+    await fireEvent.press(await screen.findByTestId('create-format-stableford'));
+    expect(screen.getByTestId('create-team-size-2').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('create-team-size-2-reason')).toHaveTextContent('Par: går ikke opp med 3');
+    await setCount(4);
+    expect(screen.queryByTestId('create-team-size-2-reason')).toBeNull();
+  });
+
   it('en klubbturnering har ingen teller, og formatene står under «Vanligst» og «Flere muligheter»', async () => {
     mockClubOptions.value = ONE_CLUB;
     await renderWizard({ atType: true });
@@ -827,7 +879,12 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     await fireEvent.press(screen.getByTestId('create-registration-manual_approval'));
 
     await fireEvent.press(screen.getByTestId('create-next'));
-    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart('Spillere · 1 spiller · Du godkjenner påmeldinger'));
+    // #3097 PR 3: én valgt av «Dere er 4» gir nettets gule rad, og påmeldingen står sist.
+    const playersRow = screen.getByTestId('ready-row-players');
+    expect(playersRow).toHaveTextContent(
+      textPart('Spillere · 1 av 4. Du kan legge til flere senere. · Du godkjenner påmeldinger'),
+    );
+    expect(playersRow.props.accessibilityLabel).toMatch(/^Merk: Spillere/);
     await fireEvent.press(screen.getByTestId('create-publish'));
     const [draft] = publishGameMock.mock.calls.at(-1)!;
     expect(draft).toMatchObject({
@@ -872,8 +929,31 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     const row = screen.getByTestId('ready-row-players');
     expect(row).toHaveTextContent(textPart('Spillere · Wolf spilles med'));
     expect(row).toHaveTextContent(textPart('Du har 1. · Privat'));
+    // #3097 PR 3: «1 av 4» står ikke i tillegg. På nettet stopper et feil
+    // antall knappen, og den røde raden slår «færre enn forventet».
+    expect(row).not.toHaveTextContent(textPart('av 4'));
     expect(row.props.accessibilityLabel).toMatch(/^Merk: Spillere/);
     expect(screen.getByTestId('create-publish').props.accessibilityState?.disabled).toBeFalsy();
+  });
+
+  // #3097 PR 3: «Dere er N» fra steg 2, som nettets `readyChecklist`.
+  it('færre valgt enn «Dere er 4» gir en gul rad med nettets setning; like mange er grønn', async () => {
+    await renderWizard();
+    await goToReady('stableford');
+    const row = screen.getByTestId('ready-row-players');
+    expect(row).toHaveTextContent(textPart('Spillere · 2 av 4. Du kan legge til flere senere. · Privat'));
+    expect(row.props.accessibilityLabel).toMatch(/^Merk: Spillere/);
+    // Den stopper ikke knappen.
+    expect(screen.getByTestId('create-publish').props.accessibilityState?.disabled).toBeFalsy();
+
+    // Tilbake til steg 2: to spillere, som lista. Raden blir grønn med antallet.
+    await pressBack();
+    await pressBack();
+    await pressBack();
+    await setCount(2);
+    for (let i = 0; i < 3; i++) await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart('Spillere · 2 spillere · Privat'));
+    expect(screen.getByTestId('ready-row-players').props.accessibilityLabel).toMatch(/^I orden: Spillere/);
   });
 
   // #3097 PR 2: en passert tee-off stopper knappen, som nettets `canPublish`.
@@ -992,7 +1072,9 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     expect(screen.getByTestId('create-player-me')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('create-next'));
-    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart('Spillere · 1 spiller · Åpen påmelding'));
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(
+      textPart('Spillere · 1 av 4. Du kan legge til flere senere. · Åpen påmelding'),
+    );
 
     // Og Texas igjen: Individuelt står valgt, som på nettet.
     for (let i = 0; i < 3; i += 1) await pressBack();
@@ -1236,6 +1318,8 @@ describe('CreateGame', () => {
 
     // ── Steg 2: format og oppsett ─────────────────────────────────────────
     await screen.findByTestId('create-format-stableford');
+    // Tre spillere, som lista under: Spillere-raden sier antallet, ikke «3 av 4».
+    await setCount(3);
     // #3097 PR 3: lista følger «Dere er 4»: Wolf går opp med fire og står,
     // selv om rosteret (bare meg) ikke passer ennå. Det sjekkes i steg 4.
     expect(screen.getByTestId('create-format-wolf')).toBeTruthy();

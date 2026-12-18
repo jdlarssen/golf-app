@@ -56,6 +56,7 @@ describe('paritet med messages/no.json', () => {
     expect(READY_TEXT.teamSize2).toBe(ready.teamSize2);
     expect(READY_TEXT.teamSize3).toBe(ready.teamSize3);
     expect(READY_TEXT.teamSize4).toBe(ready.teamSize4);
+    expect(READY_TEXT.playersWarn(2, 4)).toBe(fill(ready.checklist.playersWarn, { selected: 2, expected: 4 }));
     for (const n of [1, 3]) {
       expect(READY_TEXT.pendingProfiles(n)).toBe(plural(ready.checklist.pendingProfiles, n));
     }
