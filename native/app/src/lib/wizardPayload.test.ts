@@ -505,7 +505,8 @@ describe('shimmen mater den delte byggeren', () => {
         name in fields ? [fields[name]!] : [],
     } as unknown as FormData;
 
-    expect(buildGameInsertPayload(readOnly, 'publish')).toEqual(
+    // #3097 PR 5: appen sender `teeIntervalAllowed` som nettets `actions.ts`.
+    expect(buildGameInsertPayload(readOnly, 'publish', { teeIntervalAllowed: true })).toEqual(
       buildDraftPayload(input).payload,
     );
   });
@@ -1133,5 +1134,48 @@ describe('«Nå» og «Shotgun-start» (#3097 PR 4)', () => {
       'shotgun',
     );
     expect(buildDraftPayload(draft({ gameMode: 'stableford', players: solo('a') })).payload.start_type).toBe('first_tee');
+  });
+});
+
+describe('«Tid mellom flightene» og flight i best ball (#3097 PR 5)', () => {
+  /** Nettets egen vei: det skjulte feltet og `actions.ts` sitt `teeIntervalAllowed`. */
+  function webInterval(form: WizardFormData, value: string) {
+    form.set('tee_interval_minutes', value);
+    return buildGameInsertPayload(asSharedFormData(form), 'publish', { teeIntervalAllowed: true })
+      .tee_interval_minutes;
+  }
+
+  it('starter på 10, som nettets veiviser, og lagrer det samme som nettet', () => {
+    const d = draft({ gameMode: 'stableford', players: solo('a', 'b', 'c') });
+    const { form, payload } = buildDraftPayload(d);
+    expect(form.get('tee_interval_minutes')).toBe('10');
+    expect(payload.tee_interval_minutes).toBe(10);
+    expect(payload.tee_interval_minutes).toBe(webInterval(draftToFormData(d), '10'));
+  });
+
+  it('valget står; et format som går ut samlet får null, som på nettet', () => {
+    expect(
+      buildDraftPayload(draft({ gameMode: 'stableford', players: solo('a', 'b'), teeIntervalMinutes: 12 })).payload
+        .tee_interval_minutes,
+    ).toBe(12);
+    for (const gameMode of ['wolf', 'singles_matchplay', 'greensome_matchplay'] as const) {
+      const d = draft({ gameMode, players: solo('a'), teeIntervalMinutes: 8 });
+      expect(buildDraftPayload(d).payload.tee_interval_minutes).toBeNull();
+      expect(webInterval(draftToFormData(d), '8')).toBeNull();
+    }
+  });
+
+  it('best ball: flighten fra lagskjermen går foran lagets standard', () => {
+    const players: DraftPlayer[] = [
+      ...teamed(['a', 1], ['b', 1], ['c', 2], ['d', 2]),
+    ].map((p) => (p.teamNumber === 2 ? { ...p, flightNumber: 2 } : p));
+    const { payload } = buildDraftPayload(draft({ gameMode: 'best_ball', players }));
+    expect(payload.errorCode).toBeUndefined();
+    expect(payload.players.map((p) => [p.user_id, p.flight_number])).toEqual([
+      ['a', 1],
+      ['b', 1],
+      ['c', 2],
+      ['d', 2],
+    ]);
   });
 });

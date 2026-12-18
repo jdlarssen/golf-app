@@ -224,6 +224,24 @@ describe('publishGame', () => {
       expect(mockFetch).not.toHaveBeenCalledWith(START_URL, expect.anything());
     });
 
+    it('#3097 PR 5: «Tid mellom flightene» står i innlegget, 10 uten valg', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const first = queryStub(GAME_ROW);
+      const second = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT), queryStub(ACTIVE_FORMAT)],
+        games: [first, second],
+        game_players: [queryStub(PLAYER_ROWS), queryStub(PLAYER_ROWS)],
+      });
+
+      expect(await publish(draft())).toEqual({ ok: true, gameId: GAME_ID });
+      expect(await publish(draft({ teeIntervalMinutes: 12 }))).toEqual({ ok: true, gameId: GAME_ID });
+
+      const row = (stub: typeof first) => stepArgs(stub, 'insert')[0]![0] as Record<string, unknown>;
+      expect(row(first).tee_interval_minutes).toBe(10);
+      expect(row(second).tee_interval_minutes).toBe(12);
+    });
+
     it('en start som feiler, gjør aldri publiseringen til en feil', async () => {
       const { queryStub, routeFrom } = mocks();
       routeFrom({

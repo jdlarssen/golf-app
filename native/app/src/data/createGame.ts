@@ -622,6 +622,9 @@ export async function publishGame(
     repeat_weekly: payload.repeat_weekly,
     // #3097 PR 4: «Shotgun-start» (#2258), fra den delte byggeren.
     start_type: payload.start_type,
+    // #3097 PR 5: minuttene mellom flightene (#2451). `null` for et format som
+    // går ut samlet, fra den delte byggeren som nettets `actions.ts`.
+    tee_interval_minutes: payload.tee_interval_minutes,
     entry_fee_kr: payload.entry_fee_kr,
     payment_link: payload.payment_link,
     prizes,
