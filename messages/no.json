@@ -4319,6 +4319,7 @@
       "directSubtitle": "Du la inn {name}, så du kan rette den selv.",
       "proposeHeading": "Foreslå en endring",
       "proposeSubtitle": "Banen er fast. Admin ser over endringen før den gjelder.",
+      "proposeSubtitleNotYours": "En annen spiller la inn banen, så admin ser over endringen før den gjelder.",
       "pending": "Du har alt sendt et forslag {date}. Admin har ikke sett på det ennå. Et nytt forslag erstatter det gamle.",
       "saveLabel": "Lagre",
       "sendLabel": "Send forslaget",
