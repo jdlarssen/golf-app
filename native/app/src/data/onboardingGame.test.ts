@@ -48,6 +48,13 @@ describe('pickOnboardingGame', () => {
     });
   });
 
+  it('#3099: sona rir med på kortet, og en runde uten sone gir ingen', () => {
+    const dubai = row('a', 'scheduled', '2026-12-20T06:00:00.000Z');
+    dubai.games.timezone = 'Asia/Dubai';
+    expect(pickOnboardingGame([dubai])?.timezone).toBe('Asia/Dubai');
+    expect(pickOnboardingGame([row('b', 'scheduled', '2026-12-20T06:00:00.000Z')])?.timezone).toBeUndefined();
+  });
+
   it('banen kan mangle', () => {
     expect(
       pickOnboardingGame([row('a', 'scheduled', null, { courseName: null })])?.courseName,

@@ -204,6 +204,20 @@ describe('startboden (#2254)', () => {
     });
   });
 
+  it('#3099: rundens sone er med i select-lista og kommer ut som timezone på kortet', async () => {
+    const { queryStub, routeFrom, stepArgs } = mocks();
+    const dubai = { ...ROW, games: { ...ROW.games, timezone: 'Asia/Dubai' } };
+    const query = queryStub({ data: [dubai, ROW], error: null });
+    routeFrom({ game_players: [query] });
+
+    const list = await home().fetchHomeCards(ME);
+
+    expect(String(stepArgs(query, 'select')[0]![0])).toContain('timezone');
+    expect(list.cards[0].timezone).toBe('Asia/Dubai');
+    // En runde fra før #3099 har ingen sone, og kortet viser enhetens klokke.
+    expect(list.cards[1].timezone).toBeUndefined();
+  });
+
   it('tar med når arrangøren startet runden, til datoen på kortet (K7-5)', async () => {
     const { queryStub, routeFrom } = mocks();
     const started = { ...ROW, games: { ...ROW.games, started_at: '2026-08-30T10:15:00.000Z' } };

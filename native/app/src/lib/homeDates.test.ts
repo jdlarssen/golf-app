@@ -112,6 +112,17 @@ describe('stubben på billetten', () => {
     expect(formatStubClock(at(9, 3, 9, 5).toISOString())).toBe('kl. 09:05');
   });
 
+  it('en Dubai-runde: klokka og datoen på rundens klokke, «lokal tid» bare på klokka (#3099)', () => {
+    // 20.12.2026 06:00 UTC er 10:00 i Dubai, og dagen er den samme.
+    expect(formatStubClock('2026-12-20T06:00:00.000Z', 'Asia/Dubai')).toBe('kl. 10:00 lokal tid');
+    expect(formatStubDate('2026-12-20T06:00:00.000Z', 'Asia/Dubai')).toBe('Søn 20. des');
+    // Rundens dag skiller seg fra enhetens: 21:00 UTC lørdag er 01:00 søndag i Dubai.
+    expect(formatStubDate('2026-12-19T21:00:00.000Z', 'Asia/Dubai')).toBe('Søn 20. des');
+    expect(formatStubDate('2026-12-19T21:00:00.000Z')).toBe('Lør 19. des');
+    // Oslo-runde: ingen «lokal tid».
+    expect(formatStubClock('2026-12-20T06:00:00.000Z', 'Europe/Oslo')).toBe('kl. 07:00');
+  });
+
   it('gir null for manglende og ugyldig tid', () => {
     expect(formatStubDate(null)).toBeNull();
     expect(formatStubDate('ikke en dato')).toBeNull();

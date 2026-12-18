@@ -114,6 +114,12 @@ describe('linjene om runden', () => {
     expect(teamRoundLine(ROUND)).toBe('Onsdagsgolfen · tor 19. nov kl. 17:30');
   });
 
+  it('en Dubai-runde: rundens klokke med «lokal tid» (#3099)', () => {
+    const dubai = { ...ROUND, teeOffAt: '2026-12-20T06:00:00.000Z', timezone: 'Asia/Dubai' };
+    expect(teamRoundLine(dubai)).toBe('Onsdagsgolfen · søn 20. des kl. 10:00 lokal tid');
+    expect(teamFormMeta({ round: dubai, seats: null })).toBe('Onsdagsgolfen · søn 20. des');
+  });
+
   it('full runde: dagen med stor forbokstav, og plassene', () => {
     expect(fullRoundPlace({ round: ROUND, seats: { kind: 'capped', cap: 12, held: 12 } })).toBe(
       'Tor 19. nov kl. 17:30 · 12 av 12 plasser · fullt',

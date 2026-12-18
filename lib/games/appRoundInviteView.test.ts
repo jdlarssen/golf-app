@@ -42,6 +42,12 @@ describe('buildAppRoundInviteView', () => {
     });
   });
 
+  it('carries the round\'s zone when the game has one, and none for an old game (#3099)', () => {
+    const dubai = buildAppRoundInviteView({ ...GAME, timezone: 'Asia/Dubai' }, 'join', 7, NO_EXTRAS);
+    expect(dubai.round.timezone).toBe('Asia/Dubai');
+    expect(buildAppRoundInviteView(GAME, 'join', 7, NO_EXTRAS).round).not.toHaveProperty('timezone');
+  });
+
   // #2840
   it('carries the team screen and the team page beside the offer, which stays web', () => {
     const teamSignup: AppTeamSignupForm = {

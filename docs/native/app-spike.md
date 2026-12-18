@@ -556,6 +556,13 @@ Webben MÅ gå om veggklokke: `<input type="datetime-local">` har ingen tidssone
 har pickerens `Date` — et faktisk øyeblikk — og bruker det direkte (`teeOffInstant`).
 Picker, lagret verdi og `formatTeeOff` er da alle enhetens lokaltid.
 
+**#3099, sjekket i PR #3103:** `Intl.DateTimeFormat` med `timeZone` fungerer i Hermes på
+både iOS og Android. Bare `timeZoneName`-strengene («GMT+2») feiler, og dem leser vi ikke.
+Appen leser telefonens sone med `Intl.DateTimeFormat().resolvedOptions().timeZone`
+(`deviceTimeZone()`, `expo-localization` trengs ikke) og skriver den til `games.timezone`.
+En runde vises på rundens egen klokke via `zoneParts` (`formatTeeOff(iso, zone)`), med
+« lokal tid» utenfor Oslo; «i dag»/«i morgen» og historikken står fortsatt på telefonens tid.
+
 ⚠️ **`jest.config.js` pinner `process.env.TZ = 'UTC'`, og den linja er lastbærende.**
 Den første regresjonsvakten for denne feilen var verdiløs: på en norsk maskin er
 enhetens lokaltid og Oslo-veggklokke samme tall, så assertionen ble en identitet.

@@ -813,7 +813,7 @@ function Section({
           <Text style={[styles.gameName, { color: colors.text }]}>{card.name}</Text>
           <Text style={ui.muted}>
             {/* K7-5 (#3042): et startet spill står med tida det ble startet. */}
-            {[card.courseName, formatTeeOff(roundStartIso(card))]
+            {[card.courseName, formatTeeOff(roundStartIso(card), card.timezone)]
               .filter((part): part is string => part != null)
               .join(' · ')}
           </Text>

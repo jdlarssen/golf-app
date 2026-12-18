@@ -22,6 +22,8 @@ export interface OnboardingGame {
   name: string;
   courseName: string | null;
   teeOffAt: string | null;
+  /** #3099: `games.timezone`, sona tee-off-klokka står i. uten den står enhetens klokke som før. */
+  timezone?: string | null;
   gameMode: string;
 }
 
@@ -34,6 +36,7 @@ export interface OnboardingGameRow {
     status: string;
     game_mode: string;
     scheduled_tee_off_at: string | null;
+    timezone?: string | null;
     courses: { name: string } | null;
   };
 }
@@ -72,12 +75,13 @@ export function pickOnboardingGame(rows: readonly OnboardingGameRow[]): Onboardi
     name: pick.games.name,
     courseName: pick.games.courses?.name ?? null,
     teeOffAt: pick.games.scheduled_tee_off_at,
+    timezone: pick.games.timezone ?? undefined,
     gameMode: pick.games.game_mode,
   };
 }
 
 const SELECT =
-  'withdrawn_at, games!inner(id, name, status, game_mode, scheduled_tee_off_at, courses(name))';
+  'withdrawn_at, games!inner(id, name, status, game_mode, scheduled_tee_off_at, timezone, courses(name))';
 
 /** Hent spillet til kortet. Kaster aldri; en feil gir `null`. */
 export async function fetchOnboardingGame(userId: string): Promise<OnboardingGame | null> {
