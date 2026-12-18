@@ -32,14 +32,14 @@ import {
   playersSummary,
   sourceKeyFor,
   formatRowParts,
-} from '../../../../app/[locale]/admin/games/new/sections/readyChecklistRules';
-import { readySettingsRows } from '../../../../app/[locale]/admin/games/new/sections/readySettingsRules';
+} from '../../../../lib/wizard/readyChecklistRules';
+import { readySettingsRows } from '../../../../lib/wizard/readySettingsRules';
 import {
   capInBounds,
   capStep,
   flightsOfFour,
   showsSeatsAndDeadline,
-} from '../../../../app/[locale]/admin/games/new/sections/seatsAndDeadlineRules';
+} from '../../../../lib/wizard/seatsAndDeadlineRules';
 import { effectiveRegistrationCap, organizerCapBounds } from '../../../../lib/wizard/fitsPlayerCount';
 import { isTeeOffInPast } from '../../../../lib/games/gamePayload';
 import { isMatchplayFamily } from '../../../../lib/scoring/modes/types';

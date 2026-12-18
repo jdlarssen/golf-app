@@ -33,7 +33,7 @@ import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
 import { buildDraftPayload } from '../lib/wizardPayload';
 import { blockedWordLine } from '../lib/moderationCopy';
 import { CreateGame, blockedWordInDraft, readySettings } from './CreateGame';
-import { CAP_START } from '../../../../app/[locale]/admin/games/new/sections/seatsAndDeadlineRules';
+import { CAP_START } from '../../../../lib/wizard/seatsAndDeadlineRules';
 import { FIELD_GAP, FIELD_SPACE } from '../components/create/primitives';
 import { INTER_LINE, TAP } from '../theme';
 

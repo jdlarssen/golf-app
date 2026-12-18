@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MissingForPublishCode } from '../useGameFormState';
+import type { MissingForPublishCode } from './readyChecklistRules';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import type { GuestOnlyVerdict } from '@/lib/games/guestOnlyRoster';
 import {

@@ -8,8 +8,8 @@
 //
 // Datoene lages med telefonens egne gettere, ikke `Intl`: Hermes mangler
 // ICU-tidssonene (samme valg som `formatTeeOff` i `display.ts`).
-import type { PlayersSummary } from '../../../../app/[locale]/admin/games/new/sections/readyChecklistRules';
-import type { ReadySettingsRow } from '../../../../app/[locale]/admin/games/new/sections/readySettingsRules';
+import type { PlayersSummary } from '../../../../lib/wizard/readyChecklistRules';
+import type { ReadySettingsRow } from '../../../../lib/wizard/readySettingsRules';
 
 export const READY_TEXT = {
   title: 'Klar?',

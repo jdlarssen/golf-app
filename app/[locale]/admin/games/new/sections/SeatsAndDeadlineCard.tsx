@@ -26,8 +26,8 @@ import { SwitchRow } from '@/components/ui/Switch';
 import { formatTeeOffLongDate } from '@/lib/format/teeOff';
 import { formatOsloDateTimeLocal, parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
 import { effectiveRegistrationCap, organizerCapBounds } from '@/lib/wizard/fitsPlayerCount';
-import { teeOffIso } from './readyChecklistRules';
-import { capStep, flightsOfFour } from './seatsAndDeadlineRules';
+import { teeOffIso } from '@/lib/wizard/readyChecklistRules';
+import { capStep, flightsOfFour } from '@/lib/wizard/seatsAndDeadlineRules';
 
 const ROW = 'flex items-center gap-3 px-3.5 py-2.5 border-b border-row-divider-warm';
 const ROUND_BUTTON =
