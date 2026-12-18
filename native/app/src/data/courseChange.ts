@@ -169,6 +169,8 @@ export type CourseForChange = {
   layout: ParsedCourseForm;
   mode: CourseEditMode;
   pendingSince: string | null;
+  /** Admin retter en bane hen ikke la inn selv (eller som er fast): direkte, men ikke «Du la inn …». */
+  asAdmin: boolean;
 };
 
 /**
@@ -193,12 +195,11 @@ export async function fetchCourseForChange(courseId: string, userId: string): Pr
   const failed = course.error ?? viewer.error ?? pending.error;
   if (failed) throw new Error(`fetchCourseForChange: ${failed.message}`);
   if (!course.data) return null;
-  const mode = courseEditMode(
-    { createdBy: course.data.created_by, fixedAt: course.data.fixed_at },
-    { userId, isAdmin: viewer.data?.is_admin === true },
-  );
+  const access = { createdBy: course.data.created_by, fixedAt: course.data.fixed_at };
+  const mode = courseEditMode(access, { userId, isAdmin: viewer.data?.is_admin === true });
+  const asAdmin = mode === 'direct' && courseEditMode(access, { userId, isAdmin: false }) === 'propose';
   const layout = await fetchCourseLayout(courseId);
-  return { layout, mode, pendingSince: mode === 'propose' ? (pending.data?.created_at ?? null) : null };
+  return { layout, mode, asAdmin, pendingSince: mode === 'propose' ? (pending.data?.created_at ?? null) : null };
 }
 
 /**

@@ -148,7 +148,11 @@ function ChangeCourse({
       intro={
         <>
           <Text style={ui.muted} testID={`course-change-subtitle-${loaded.mode}`}>
-            {direct ? COURSE_CHANGE_TEXT.directSubtitle(loaded.layout.name) : COURSE_CHANGE_TEXT.proposeSubtitle}
+            {loaded.asAdmin
+              ? COURSE_CHANGE_TEXT.adminSubtitle
+              : direct
+                ? COURSE_CHANGE_TEXT.directSubtitle(loaded.layout.name)
+                : COURSE_CHANGE_TEXT.proposeSubtitle}
           </Text>
           {loaded.pendingSince ? (
             <View
