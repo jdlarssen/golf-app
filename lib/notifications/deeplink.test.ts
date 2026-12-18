@@ -244,7 +244,7 @@ describe('notificationDestination', () => {
       notificationDestination(
         n('course_change_decided', { course_id: COURSE, course_name: 'Losby', course_slug: 'losby', outcome: 'approved' }),
       ),
-    ).toBe('/baner/losby');
+    ).toBe(`/opprett-spill?bane=${COURSE}`);
   });
 
   // #3043: «Kavalkaden er klar» opens the year's Kavalkade, on the web and in the app.

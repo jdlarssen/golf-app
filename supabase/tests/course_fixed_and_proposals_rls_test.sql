@@ -19,7 +19,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(39);
+select plan(41);
 
 \ir fixtures/rls_helpers.psql
 
@@ -232,6 +232,8 @@ select ok(not torny_rls.try_insert_tee(torny_rls.c(2)), '16. K cannot add a tee 
 select is(torny_rls.patch_course_name(torny_rls.c(3)), 0, '17. K cannot rename O''s unfixed course');
 select is(torny_rls.delete_tees(torny_rls.c(3)), 0, '18. K cannot delete the tee of O''s unfixed course');
 select is(torny_rls.patch_course_name(torny_rls.c(5)), 0, '19. K cannot rename a course whose creator is gone');
+select is(torny_rls.patch_course_name(torny_rls.c(4)), 0, '19b. K cannot rename O''s fixed course');
+select is(torny_rls.patch_tees(torny_rls.c(4)), 0, '19c. K cannot change the tee of O''s fixed course');
 
 -- ── Only an admin sets fixed_at / fixed_by or moves created_by ──────────────
 
