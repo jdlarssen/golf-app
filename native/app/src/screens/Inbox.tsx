@@ -138,11 +138,14 @@ export function Inbox({ navigation }: ScreenProps<'Inbox'>) {
       if (result.ok) {
         say({
           tone: 'ok',
-          text: decidedLine(result.outcome, {
-            name: result.name,
-            teamName: result.teamName,
-            gameName: result.gameName,
-          }),
+          // #3104: a course proposal's line is the server's; a signup's is ours.
+          text:
+            result.status ??
+            decidedLine(result.outcome, {
+              name: result.name,
+              teamName: result.teamName,
+              gameName: result.gameName,
+            }),
         });
         await reload();
         return;
@@ -153,6 +156,8 @@ export function Inbox({ navigation }: ScreenProps<'Inbox'>) {
         case 'not_pending':
         case 'request_not_found':
         case 'game_not_found':
+        case 'proposal_not_found':
+        case 'course_not_found':
           say({ tone: 'ok', text: INBOX_TEXT.alreadyDecided });
           await reload();
           return;
@@ -164,7 +169,20 @@ export function Inbox({ navigation }: ScreenProps<'Inbox'>) {
           say({ tone: 'error', text: INBOX_TEXT.noTeamSlot });
           return;
         case 'forbidden':
-          say({ tone: 'error', text: INBOX_TEXT.forbidden });
+          say({
+            tone: 'error',
+            text: entry.decideKind === 'course' ? INBOX_TEXT.courseForbidden : INBOX_TEXT.forbidden,
+          });
+          return;
+        // #3104: the proposal still waits; the admin can still tap «Avvis».
+        case 'course_changed':
+          say({ tone: 'error', text: INBOX_TEXT.courseChanged });
+          return;
+        case 'hole_count_locked':
+          say({ tone: 'error', text: INBOX_TEXT.courseHoleCountLocked });
+          return;
+        case 'bad_payload':
+          say({ tone: 'error', text: INBOX_TEXT.courseBadPayload });
           return;
         default:
           say({ tone: 'error', text: INBOX_TEXT.actionFailed });

@@ -24,7 +24,8 @@ import { markSettledRead } from '@/lib/notifications/markRead';
 // WIRE (`InboxWire` i `lib/notifications/inboxWire.ts`; feltene legges bare til):
 //   GET 200 { actionCount, hasUnread, unreadCount,
 //             sections: { action: Entry[], today: Entry[], earlier: Entry[] } }
-//       Entry = InboxEntryView & { key, unread, unreadIds, friend, decidable }
+//       Entry = InboxEntryView & { key, unread, unreadIds, friend, decidable,
+//                                   decideKind: 'registration' | 'course' | null }
 //       401 { error: 'unauthorized' }
 //       500 { error: 'load_failed' }
 

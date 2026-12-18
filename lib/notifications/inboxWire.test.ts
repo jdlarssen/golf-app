@@ -152,6 +152,13 @@ describe('buildInboxWire', () => {
     expect(all(wire).filter((e) => e.decidable).map((e) => e.actionKey)).toEqual(['decide']);
   });
 
+  it('#3104: a decidable row says what it is about, so the app picks the words', () => {
+    const wire = wireOf([...mixedRows(), row('course_change_proposed'), row('course_change_decided')]);
+    const decidable = all(wire).filter((e) => e.decidable).map((e) => e.decideKind);
+    expect([...decidable].sort()).toEqual(['course', 'registration']);
+    expect(all(wire).filter((e) => !e.decidable).every((e) => e.decideKind === null)).toBe(true);
+  });
+
   describe('hasUnread is what «Marker alt lest» can touch', () => {
     it('true with an unread row that does not wait', () => {
       expect(wireOf([row('scorecard_submitted')]).hasUnread).toBe(true);

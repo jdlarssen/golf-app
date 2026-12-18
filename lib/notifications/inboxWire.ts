@@ -27,6 +27,12 @@ export type InboxWireEntry = InboxEntryView & {
   friend: boolean;
   /** «Godta» and «Avslå» answer it in place, with `key` as the varsel's id. */
   decidable: boolean;
+  /**
+   * #3104: what a decidable row is about, so the app picks the words: a signup
+   * («Godta» / «Avslå») or a course proposal («Godkjenn» / «Avvis»). Null when
+   * the row is not decidable. Older apps ignore it and read `decidable`.
+   */
+  decideKind: 'registration' | 'course' | null;
 };
 
 export type InboxWire = {
@@ -65,6 +71,12 @@ export function buildInboxWire(
         unreadIds: entry.rows.filter((r) => r.read_at == null && !isWaitingRow(r)).map((r) => r.id),
         friend: entry.rows.some((r) => FRIEND_KINDS.has(r.kind)),
         decidable: entry.type === 'single' && view.actionKey === 'decide',
+        decideKind:
+          entry.type !== 'single' || view.actionKey !== 'decide'
+            ? null
+            : entry.row.kind === 'course_change_proposed'
+              ? 'course'
+              : 'registration',
       };
     });
   return {

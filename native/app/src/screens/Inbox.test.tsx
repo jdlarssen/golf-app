@@ -75,6 +75,7 @@ function entry(over: Partial<InboxEntry> & { key: string; title: string }): Inbo
     unreadIds: [],
     friend: false,
     decidable: false,
+    decideKind: null,
     ...over,
   };
 }
@@ -93,6 +94,17 @@ const SIGNUP = entry({
   actionKey: 'decide',
   unread: true,
   decidable: true,
+  decideKind: 'registration',
+});
+const PROPOSAL = entry({
+  key: 'proposal',
+  title: 'Ola foreslår en endring på Losby',
+  subtitle: 'Ny tee: Rød · dame slope 126 · CR 71,4',
+  destination: '/admin/courses/c1/edit',
+  actionKey: 'decide',
+  unread: true,
+  decidable: true,
+  decideKind: 'course',
 });
 const DELIVERED = entry({
   key: 'delivered',
@@ -385,6 +397,45 @@ describe('«Marker alt lest» og «Tøm leste»', () => {
     expect(await screen.findByTestId('inbox-action-error')).toHaveTextContent('Fikk ikke lagret — prøv igjen.');
     expect(screen.getByText('2 scorekort venter på deg')).toBeTruthy();
     expect(loadMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('#3104: «Godkjenn» og «Avvis» på et baneforslag', () => {
+  const WITH_PROPOSAL: InboxData = { ...BOARD, sections: { ...BOARD.sections, action: [PROPOSAL] } };
+
+  it('knappene heter «Godkjenn» og «Avvis», ikke «Godta» og «Avslå»', async () => {
+    await renderInbox(WITH_PROPOSAL);
+    expect(screen.getByTestId('inbox-approve')).toHaveTextContent('Godkjenn');
+    expect(screen.getByTestId('inbox-reject')).toHaveTextContent('Avvis');
+  });
+
+  it('statuslinja er serverens, ikke en påmeldingslinje', async () => {
+    decideMock.mockResolvedValue({
+      ok: true,
+      outcome: 'approved',
+      gameName: 'Losby',
+      teamName: null,
+      name: 'Ola',
+      status: 'Endringen på Losby er godkjent.',
+    });
+    await renderInbox(WITH_PROPOSAL);
+    await fireEvent.press(screen.getByTestId('inbox-approve'));
+    expect(decideMock).toHaveBeenCalledWith('proposal', 'approve');
+    const line = await screen.findByTestId('inbox-status');
+    expect(line).toHaveTextContent('Endringen på Losby er godkjent.');
+    expect(line).not.toHaveTextContent('er med i');
+  });
+
+  it.each([
+    ['course_changed', 'Banen er endret etter at forslaget kom. Avvis det, så kan spilleren sende et nytt.'],
+    ['hole_count_locked', 'Banen er brukt i en runde, så antall hull kan ikke endres. Avvis forslaget.'],
+    ['forbidden', 'Bare admin kan svare på forslag til baner.'],
+    ['proposal_not_found', 'Den er allerede avgjort'],
+  ])('%s gir sin egen linje', async (reason, text) => {
+    decideMock.mockResolvedValue({ ok: false, reason });
+    await renderInbox(WITH_PROPOSAL);
+    await fireEvent.press(screen.getByTestId('inbox-approve'));
+    expect(await screen.findByTestId('inbox-status')).toHaveTextContent(text);
   });
 });
 
