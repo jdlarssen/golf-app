@@ -133,7 +133,6 @@ import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import {
   createFailureBelongsOnWeb,
   describeCreateGameFailure,
-  describeMissingTeams,
 } from '../lib/createGameCopy';
 import {
   describePlayerCounts,
@@ -1723,18 +1722,9 @@ function summaryWarnings(
     });
   }
 
-  // Web-paritet: en spiller uten lag droppes fra runden i stedet for å stoppe
-  // publiseringen. Da MÅ det stå her — en runde med færre folk enn arrangøren
-  // valgte er verre enn en advarsel.
-  if (draftNeedsTeamAssignment(draft)) {
-    const missing = draft.players.filter((p) => p.teamNumber === null).length;
-    if (missing > 0) {
-      warnings.push({
-        key: 'teams',
-        text: describeMissingTeams(missing),
-      });
-    }
-  }
+  // #3097 PR 5: en spiller uten lag blir stående på lista med tomt lag, som på
+  // nettet (`unassigned_player_id`). Sjekklista sier det i Spillere-raden
+  // (`playersSummary`); steg 4 stopper når lista er påkrevd, og starten stopper ellers.
 
   return warnings;
 }

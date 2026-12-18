@@ -37,6 +37,8 @@ export type WizardFieldValue = string | number | boolean | null | undefined;
  */
 export class WizardFormData {
   private readonly fields = new Map<string, string>();
+  /** #3097 PR 5: felt med flere verdier (`append`), som `unassigned_player_id`. */
+  private readonly repeated = new Map<string, string[]>();
 
   set(name: string, value: WizardFieldValue): this {
     if (value === null || value === undefined) {
@@ -47,17 +49,23 @@ export class WizardFormData {
     return this;
   }
 
+  /** Én verdi til under samme navn, som `FormData.append` (nettets skjulte felt per spiller). */
+  append(name: string, value: string): this {
+    this.repeated.set(name, [...(this.repeated.get(name) ?? []), value]);
+    return this;
+  }
+
   get(name: string): string | null {
-    return this.fields.get(name) ?? null;
+    return this.fields.get(name) ?? this.repeated.get(name)?.[0] ?? null;
   }
 
   getAll(name: string): string[] {
     const value = this.fields.get(name);
-    return value === undefined ? [] : [value];
+    return [...(value === undefined ? [] : [value]), ...(this.repeated.get(name) ?? [])];
   }
 
   has(name: string): boolean {
-    return this.fields.has(name);
+    return this.fields.has(name) || this.repeated.has(name);
   }
 
   /** Feltene som ble satt. Kun for tester og feilsøking. */
