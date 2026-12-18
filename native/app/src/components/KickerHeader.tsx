@@ -64,6 +64,8 @@ type TopOptions = {
   sunlight?: boolean;
   /** Tak på tekstskaleringen i ordet og linja under (hullsiden). */
   textCap?: number;
+  /** Fanens forside når bunnmenyen står (#3101): ingen pil, som nettets fanesider. */
+  noBack?: boolean;
 };
 
 /**
@@ -76,10 +78,11 @@ type TopOptions = {
 export function kickerHeader(
   kicker: string,
   title: string,
-  { backLabel = BACK_LABEL, subtitle, tone = 'muted', sunlight = false, textCap }: TopOptions = {},
+  { backLabel = BACK_LABEL, subtitle, tone = 'muted', sunlight = false, textCap, noBack = false }: TopOptions = {},
 ): NativeStackNavigationOptions {
   return {
     title,
+    ...(noBack ? { gestureEnabled: false } : null),
     header: ({ back, navigation, options }) => (
       <ThemeScope theme={sunlight ? SUNLIGHT_THEME : null}>
         <KickerTopBar
@@ -89,7 +92,7 @@ export function kickerHeader(
           sunlight={sunlight}
           backLabel={backLabel}
           textCap={textCap}
-          onBack={back ? () => navigation.goBack() : undefined}
+          onBack={back && !noBack ? () => navigation.goBack() : undefined}
           right={options.headerRight?.({ canGoBack: back != null })}
         />
       </ThemeScope>

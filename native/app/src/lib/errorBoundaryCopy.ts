@@ -52,6 +52,8 @@ const VARIANT_BY_ROUTE = {
   Friends: 'default',
   FriendPage: 'default',
   Inbox: 'default',
+  // #3101: fanen har ingen topp-rad og dermed ingen tilbakeknapp, som Hjem.
+  Klubbhus: 'noBack',
   FriendLink: 'default',
   RoundDiary: 'default',
   RoundStats: 'default',

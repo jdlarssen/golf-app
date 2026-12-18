@@ -62,7 +62,8 @@ export function backStep(
 /**
  * Skjermen over i hierarkiet (regel 1 i §Tilbake): Hjem → spillet → hull,
  * scorekort, tavla og godkjenning. Hjem → ligaen → start runde og markørens
- * kort. Hjem → Profil → rommene under profilen. Hjem → innboksen. Skjermer en lenke åpner, ligger
+ * kort. Hjem → Profil → rommene under profilen. Hjem → innboksen. Hjem → Klubbhuset
+ * (#3101). Skjermer en lenke åpner, ligger
  * rett under Hjem (#2748). Står andre skjermer åpne når lenka kommer, legges
  * skjermen likevel oppå dem, og tilbake går dit du sto (unntaket i regel 1). Hjem
  * står over alt.
@@ -105,10 +106,11 @@ const PARENT: Partial<Record<keyof RootStackParamList, keyof RootStackParamList>
   Profile: 'Home',
   EditProfile: 'Profile',
   Inbox: 'Home',
+  Klubbhus: 'Home',
 };
 
-/** Står skjermen `screen` over `name` i hierarkiet? */
-function isAbove(screen: string, name: string): boolean {
+/** Står skjermen `screen` over `name` i hierarkiet? Bunnmenyen (#3101) markerer fanen etter den. */
+export function isAbove(screen: string, name: string): boolean {
   for (let parent = PARENT[name as keyof RootStackParamList]; parent; parent = PARENT[parent]) {
     if (parent === screen) return true;
   }

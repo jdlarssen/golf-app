@@ -65,6 +65,15 @@ it('uten ord er raden bare pila, og pila bærer designets etikett', async () => 
   expect(screen.queryByRole('header')).toBeNull();
 });
 
+// #3101: fanens forside i bunnmenyen har ingen pil, og sveip tilbake er av.
+it('`noBack`: ingen pil og ingen sveip, også med en skjerm bak', async () => {
+  const tabRoot = kickerHeader('', 'Profil', { noBack: true });
+  expect(tabRoot.gestureEnabled).toBe(false);
+  expect(kickerHeader('', 'Profil').gestureEnabled).toBeUndefined();
+  await render(<>{headerElement(true, jest.fn(), tabRoot)}</>);
+  expect(screen.queryByLabelText('Tilbake')).toBeNull();
+});
+
 // Solotavla og lagtavlas to snitt (#2579 PR 2) er samme bånd for navigatoren.
 it.each(['solo', 'team', 'team-live'] as const)('tavlas bånd (%s): pila går tilbake, pillen står bare når den er gitt, og prikken bare live', async (variant) => {
   const goBack = jest.fn();
