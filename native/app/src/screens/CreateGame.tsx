@@ -30,6 +30,7 @@ import { SummaryStep, type SettingsEntry } from '../components/create/SummarySte
 import { SeatsAndDeadline, type ChecklistRow } from '../components/create/ReadyParts';
 import {
   playersSummary,
+  playersRowParts,
   sourceKeyFor,
   formatRowParts,
 } from '../../../../lib/wizard/readyChecklistRules';
@@ -103,8 +104,6 @@ import {
   createFailureBelongsOnWeb,
   describeCreateGameFailure,
   describeMissingTeams,
-  describePendingOthers,
-  PENDING_SELF_NOTE,
 } from '../lib/createGameCopy';
 import {
   describePlayerCounts,
@@ -908,13 +907,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             courses: courses.data,
             guestsOnly,
             clubScoped: intent === 'klubb',
-            warnings: summaryWarnings(draft, gameMode, {
-              // #2753: startsperren gjelder bare spillerne på lista. En arrangør som
-              // ikke spiller en klubbturnering, stoppes ikke av egen profil.
-              selfPending: selfPending && draft.players.some((p) => p.userId === userId),
-              othersPending: othersPendingCount(draft, rosterSource, userId),
-              rosterOptional,
-            }),
+            warnings: summaryWarnings(draft, gameMode, { rosterOptional }),
+            // #2441, #2753: startsperren gjelder bare spillerne på lista. En arrangør
+            // som ikke spiller en klubbturnering, stoppes ikke av egen profil.
+            pendingProfiles:
+              (selfPending && draft.players.some((p) => p.userId === userId) ? 1 : 0) +
+              othersPendingCount(draft, rosterSource, userId),
             goTo: (target) => setStep(target),
           })}
           seats={
@@ -1065,12 +1063,10 @@ function stepBlocker(
   return null;
 }
 
-/** En merknad om spillerne på «Klar?» (antall, lag, profiler). Stopper ikke publiseringen. */
+/** En merknad om spillerne på «Klar?» (antall eller lag). Stopper ikke publiseringen. */
 interface SummaryWarning {
   key: string;
   text: string;
-  /** Din egen profil: «Rediger profil» står under sjekklista. */
-  action?: 'profile';
 }
 
 /** Banen og teen i utkastet, slått opp i lista. */
@@ -1107,6 +1103,7 @@ export function readyChecklistRows({
   guestsOnly,
   clubScoped,
   warnings,
+  pendingProfiles,
   goTo,
 }: {
   draft: GameDraft;
@@ -1115,6 +1112,8 @@ export function readyChecklistRows({
   guestsOnly: boolean;
   clubScoped: boolean;
   warnings: readonly SummaryWarning[];
+  /** Valgte spillere med uferdig profil, deg selv medregnet (nettets `pendingProfileCount`). */
+  pendingProfiles: number;
   goTo: (step: 'format' | 'course' | 'players') => void;
 }): ChecklistRow[] {
   const { course, tee } = draftCourse(draft, courses);
@@ -1162,8 +1161,16 @@ export function readyChecklistRows({
   });
   const registration = draftRegistration(draft);
   const source = clubScoped ? null : READY_TEXT.source[sourceKeyFor(registration.mode)];
-  const playersValue =
-    ids.length === 0 && source ? source : [playersSummaryText(summary), source].filter(Boolean).join(SEPARATOR);
+  // Nettets `playersRowParts`: en gul rad har setningen i stedet for antallet,
+  // og «N venter på profil» står foran den (#2441).
+  const playersWarn = warnings.length > 0;
+  const playersValue = playersRowParts({
+    status: playersWarn ? 'warn' : 'ok',
+    selectedCount: ids.length,
+    value: playersWarn ? warnings.map((w) => w.text).join(' ') : playersSummaryText(summary),
+    pendingNote: pendingProfiles > 0 ? READY_TEXT.pendingProfiles(pendingProfiles) : null,
+    source,
+  }).join(SEPARATOR);
 
   return [
     {
@@ -1193,10 +1200,8 @@ export function readyChecklistRows({
     {
       key: 'players',
       label: READY_TEXT.playersLabel,
-      status: guestsOnly ? 'block' : warnings.length > 0 ? 'warn' : 'ok',
-      value: guestsOnly
-        ? GUESTS_ONLY_NOTE
-        : [playersValue, ...warnings.map((w) => w.text)].join(SEPARATOR),
+      status: guestsOnly ? 'block' : playersWarn ? 'warn' : 'ok',
+      value: guestsOnly ? GUESTS_ONLY_NOTE : playersValue,
       onEdit: () => goTo('players'),
     },
   ];
@@ -1331,7 +1336,7 @@ function SeatsAndDeadlineFor({
 
 /**
  * Hvor mange av de andre du har valgt som ikke har fullført profilen (#2441).
- * Deg selv teller ikke her: din egen profil har sin egen merknad.
+ * Deg selv telles for seg: din egen profil gir også «Rediger profil».
  */
 function othersPendingCount(
   draft: GameDraft,
@@ -1348,7 +1353,7 @@ function othersPendingCount(
 function summaryWarnings(
   draft: GameDraft,
   mode: AppGameMode,
-  profiles: { selfPending: boolean; othersPending: number; rosterOptional: boolean },
+  profiles: { rosterOptional: boolean },
 ): SummaryWarning[] {
   const warnings: SummaryWarning[] = [];
 
@@ -1373,18 +1378,6 @@ function summaryWarnings(
         text: describeMissingTeams(missing),
       });
     }
-  }
-
-  // #2441 (eierens valg B): uferdige profiler stopper ikke publiseringen, bare
-  // starten. Derfor merknader, og ingen av dem rører `canPublish`.
-  if (profiles.selfPending) {
-    warnings.push({ key: 'pending-self', text: PENDING_SELF_NOTE, action: 'profile' });
-  }
-  if (profiles.othersPending > 0) {
-    warnings.push({
-      key: 'pending-others',
-      text: describePendingOthers(profiles.othersPending),
-    });
   }
 
   return warnings;

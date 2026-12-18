@@ -25,7 +25,6 @@ import { fetchClubOptions } from '../data/clubOptions';
 import { fetchFormatCatalog } from '../data/formatCatalog';
 import { fetchOwnProfile } from '../data/profile';
 import { ALLOWANCE_TEXT } from '../lib/allowanceCopy';
-import { describePendingOthers, PENDING_SELF_NOTE } from '../lib/createGameCopy';
 import { TEAM_HANDICAP_TEXT } from '../lib/formatSetupCopy';
 import type { ScreenProps } from '../navigation';
 import { SessionProvider } from '../session';
@@ -387,14 +386,15 @@ describe('CreateGame: klubbturnering (#2753)', () => {
       await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
       await fireEvent.press(screen.getByTestId('create-next'));
       await fireEvent.press(screen.getByTestId('create-next'));
-      expect(screen.getByTestId('ready-row-players')).not.toHaveTextContent(textPart(PENDING_SELF_NOTE));
+      expect(screen.getByTestId('ready-row-players')).not.toHaveTextContent(textPart('venter på profil'));
       expect(screen.queryByTestId('create-warning-profile')).toBeNull();
 
       // Velger arrangøren seg selv, gjelder sperren, og merknaden står.
       await fireEvent.press(screen.getByTestId('create-back'));
       await fireEvent.press(screen.getByTestId('create-player-me'));
       await fireEvent.press(screen.getByTestId('create-next'));
-      expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart(PENDING_SELF_NOTE));
+      // Nettets «1 venter på profil» (`wizard.ready.checklist.pendingProfiles`).
+      expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart('Spillere · 1 spiller · 1 venter på profil'));
       expect(screen.getByTestId('create-warning-profile')).toBeTruthy();
     } finally {
       fetchOwnProfileMock.mockResolvedValue(mockProfile);
@@ -665,6 +665,19 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
 
     const [draft] = publishGameMock.mock.calls.at(-1)!;
     expect(draft).toMatchObject({ registrationMode: 'open', registrationCap: CAP_START, waitlistEnabled: true, signupDeadlineAt: null });
+  });
+
+  // #3097 PR 2: et antall formatet ikke spilles med, er en gul rad med setningen
+  // i stedet for antallet (nettets `playersRowParts`). Den stopper ikke knappen.
+  it('feil antall for formatet gir en gul Spillere-rad, og knappen er åpen', async () => {
+    await renderWizard();
+    await formatToPlayers('wolf');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    const row = screen.getByTestId('ready-row-players');
+    expect(row).toHaveTextContent(textPart('Spillere · Wolf spilles med'));
+    expect(row).toHaveTextContent(textPart('Du har 1. · Privat'));
+    expect(row.props.accessibilityLabel).toMatch(/^Merk: Spillere/);
+    expect(screen.getByTestId('create-publish').props.accessibilityState?.disabled).toBeFalsy();
   });
 
   it('en privat runde har ikke «Plasser og frist»', async () => {
@@ -1009,7 +1022,8 @@ describe('CreateGame', () => {
     // En merknad, ikke en sperre: Ola venter, og publiseringen går likevel.
     // Bare de valgte teller: Ola, ikke Per.
     expect(screen.getByTestId('ready-row-players')).toHaveTextContent(
-      textPart(`Spillere · 3 spillere · Privat · ${describePendingOthers(1)}`),
+      // Som på nettet: «N venter på profil» før hvordan spillerne kommer.
+      textPart('Spillere · 3 spillere · 1 venter på profil · Privat'),
     );
     expect(screen.queryByTestId('create-warning-profile')).toBeNull();
     // #1980: HCP-andelen fra webbens AllowanceField, i Handicap-arket.
@@ -1250,7 +1264,7 @@ describe('CreateGame', () => {
 
     // #2441: din egen profil er ikke fullført. Merknaden og «Rediger profil»
     // står, og publiseringen er åpen.
-    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart(PENDING_SELF_NOTE));
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart('1 venter på profil'));
     expect(screen.getByTestId('create-warning-profile')).toBeTruthy();
     expect(screen.getByTestId('create-publish').props.accessibilityState?.disabled).toBeFalsy();
 
