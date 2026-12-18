@@ -461,7 +461,7 @@ function PrimaryButton({ label, onPress, testID }: { label: string; onPress: () 
  * tak, står plassene i stedet for antallet: «9 av 12 plasser» sier begge deler (#2837).
  */
 function Facts({ view, color }: { view: AppRoundInviteView; color: string }) {
-  const when = roundWhenLine(view.round.teeOffAt);
+  const when = roundWhenLine(view.round.teeOffAt, view.round.timezone);
   const fee = roundFeeLine(view.round.entryFeeKr);
   const seats = roundSeatsLine(view.seats);
   return (

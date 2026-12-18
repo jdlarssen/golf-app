@@ -28,7 +28,8 @@ import { Tap } from '../Tap';
 import type { GameBundle } from '../../data/gameBundle';
 import type { HomeCard } from '../../data/homeList';
 import { APP_MODE_LABELS, isAppSupportedMode } from '../../lib/appFormats';
-import { displayName, formatClock } from '../../lib/display';
+import { displayName, formatClock, usableZone } from '../../lib/display';
+import { teeOffZoneSuffix } from '../../../../../lib/format/zoneTime';
 import {
   HOME_TEXT,
   companionsLabel,
@@ -65,10 +66,14 @@ export function NextStartTicket({
   onPress: () => void;
 }) {
   const { colors, ui } = useTheme();
-  const date = formatStubDate(card.scheduledTeeOffAt);
+  const date = formatStubDate(card.scheduledTeeOffAt, card.timezone);
   // Stort klokkeslett uten «kl.» i stubben; etiketten leser «kl. 09:20».
-  const time = formatClock(card.scheduledTeeOffAt);
-  const clock = formatStubClock(card.scheduledTeeOffAt);
+  const time = formatClock(card.scheduledTeeOffAt, card.timezone);
+  const clock = formatStubClock(card.scheduledTeeOffAt, card.timezone);
+  // #3099: stubben er for smal til «09:20 lokal tid» på én linje, så «lokal
+  // tid» står som en liten linje under klokka. A11y-etiketten har det i `clock`.
+  const zoneNote =
+    date && time && usableZone(card.timezone) ? teeOffZoneSuffix(card.timezone, 'no').trim() : '';
   const proximity = proximityText(teeOffProximityLocal(card.scheduledTeeOffAt, now));
   const format = isAppSupportedMode(card.gameMode) ? APP_MODE_LABELS[card.gameMode] : null;
   const flightNumber =
@@ -111,6 +116,11 @@ export function NextStartTicket({
               {time ? (
                 <Text style={[styles.clock, { color: colors.text }]} testID="home-ticket-clock">
                   {time}
+                </Text>
+              ) : null}
+              {zoneNote !== '' ? (
+                <Text style={[styles.proximity, { color: colors.muted }]} testID="home-ticket-zone">
+                  {zoneNote}
                 </Text>
               ) : null}
             </>

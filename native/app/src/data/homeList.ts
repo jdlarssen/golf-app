@@ -57,6 +57,12 @@ export interface HomeCard {
   courseName: string | null;
   scheduledTeeOffAt: string | null;
   /**
+   * #3099: `games.timezone`, sona tee-off-klokka står i. Valgfri uten ny
+   * `HOME_PAYLOAD_VERSION`: en cache fra før feltet fantes mangler den, og da
+   * viser kortet enhetens klokke som før til neste henting.
+   */
+  timezone?: string | null;
+  /**
    * K7-5: når arrangøren startet runden (`games.started_at`). Datoen på kortet
    * går gjennom `roundStartIso`. Valgfri: en cache fra før feltet fantes leses
    * fortsatt, og viser da planlagt tid til neste henting.
@@ -127,6 +133,7 @@ interface HomeRow {
     ended_at: string | null;
     started_at?: string | null;
     scheduled_tee_off_at: string | null;
+    timezone?: string | null;
     require_peer_approval: boolean;
     league_round_id?: string | null;
     courses: { name: string } | null;
@@ -137,7 +144,7 @@ interface HomeRow {
 }
 
 const HOME_SELECT =
-  'game_id, submitted_at, withdrawn_at, approved_at, result_summary, flight_number, games!inner(id, name, status, game_mode, hole_segment, created_at, ended_at, started_at, scheduled_tee_off_at, require_peer_approval, league_round_id, tournament_id, courses(name), tournament:tournaments(status, name))';
+  'game_id, submitted_at, withdrawn_at, approved_at, result_summary, flight_number, games!inner(id, name, status, game_mode, hole_segment, created_at, ended_at, started_at, scheduled_tee_off_at, timezone, require_peer_approval, league_round_id, tournament_id, courses(name), tournament:tournaments(status, name))';
 
 /**
  * Statusene en spiller har noe å gjøre med. `draft` er admin-eid og usynlig.
@@ -171,6 +178,7 @@ export async function fetchHomeCards(userId: string): Promise<HomeList> {
       status: row.games.status,
       courseName: row.games.courses?.name ?? null,
       scheduledTeeOffAt: row.games.scheduled_tee_off_at,
+      timezone: row.games.timezone ?? undefined,
       startedAt: row.games.started_at ?? null,
       createdAt: row.games.created_at,
       state:

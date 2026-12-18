@@ -20,6 +20,12 @@ export type AppRoundInviteView = {
     courseName: string | null;
     teeName: string | null;
     teeOffAt: string | null;
+    /**
+     * #3099: `games.timezone`, the IANA zone the tee-off clock is shown on.
+     * Optional: an older server sends none, and the app then shows the
+     * device's clock as before.
+     */
+    timezone?: string;
     entryFeeKr: number;
   };
   playerCount: number;
@@ -171,6 +177,8 @@ export type AppTeamPageGame = {
   teamSize: number | null;
   /** #2840: `games.scheduled_tee_off_at`, for the line under the title. */
   teeOffAt: string | null;
+  /** #3099: `games.timezone`, the zone of that clock. Optional: an older server sends none. */
+  timezone?: string;
 };
 
 export type AppTeamPageView =
@@ -217,6 +225,8 @@ export type AppRoundInviteViewGame = {
   courses: { name: string } | null;
   tee_box: { name: string } | null;
   scheduled_tee_off_at: string | null;
+  /** #3099: optional, as on `ShortIdGame`. */
+  timezone?: string;
   entry_fee_kr: number;
   /** #2482: for `closure`. Optional, as on `ShortIdGame`. */
   signups_closed_at?: string | null;
@@ -242,6 +252,7 @@ export function buildAppRoundInviteView(
       courseName: game.courses?.name ?? null,
       teeName: game.tee_box?.name ?? null,
       teeOffAt: game.scheduled_tee_off_at,
+      ...(game.timezone ? { timezone: game.timezone } : {}),
       entryFeeKr: game.entry_fee_kr,
     },
     playerCount,

@@ -508,6 +508,16 @@ describe('spillkortet', () => {
     ).toBe('Byneset · kl. 07:20 · Stableford');
   });
 
+  it('en Dubai-runde (#3099): klokka og dagen på rundens klokke, med «lokal tid»', () => {
+    const teeOffAt = '2026-12-20T06:00:00.000Z';
+    expect(
+      onboardingGameLine({ courseName: 'Emirates GC', teeOffAt, timezone: 'Asia/Dubai', gameMode: 'stableford' }),
+    ).toBe('Emirates GC · kl. 10:00 lokal tid · Stableford');
+    // 21:00 UTC lørdag er allerede søndag i Dubai.
+    expect(onboardingGameDate('2026-12-19T21:00:00.000Z', 'Asia/Dubai')).toEqual({ day: '20', month: 'Des' });
+    expect(onboardingGameDate('2026-12-19T21:00:00.000Z')).toEqual({ day: '19', month: 'Des' });
+  });
+
   it('hopper over det som mangler', () => {
     expect(
       onboardingGameLine({ courseName: null, teeOffAt: null, gameMode: 'ukjent-format' }),
