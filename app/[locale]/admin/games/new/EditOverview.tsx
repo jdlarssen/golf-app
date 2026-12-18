@@ -126,7 +126,7 @@ export function EditOverview({
 
   const { gameMode } = state;
   const { startBlock } = editNav;
-  const iso = teeOffIso(state.scheduledTeeOffAt);
+  const iso = teeOffIso(state.scheduledTeeOffAt, state.teeOffZone);
   const when = invitationWhen(iso, locale);
 
   const teeOffPastMessage = state.teeOffInPast ? tBasics('teeOffPastError') : null;

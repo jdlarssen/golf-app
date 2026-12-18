@@ -4,8 +4,8 @@ import {
   parseOsloDateTimeLocal,
   formatOsloDateTimeLocal,
   isTeeOffInPast,
-  isDatetimeLocalInPast,
   resolveTeeOffForSave,
+  teeOffZoneFromForm,
   TEE_OFF_PAST_GRACE_MS,
 } from './gamePayload';
 import { offersNgfWeighting } from './formatSetupDefaults';
@@ -106,7 +106,7 @@ describe('resolveTeeOffForSave (#2463)', () => {
     raw: string,
     now: boolean,
     mode: 'draft' | 'publish' | 'update_scheduled',
-  ) => resolveTeeOffForSave({ raw, now, mode, nowMs: NOW });
+  ) => resolveTeeOffForSave({ raw, now, mode, zone: 'Europe/Oslo', nowMs: NOW });
 
   it('«Nå» on publish is the moment the server publishes, with no past check', () => {
     expect(resolve('', true, 'publish')).toEqual({ ok: true, iso: '2026-06-23T12:00:00.000Z' });
@@ -181,52 +181,56 @@ describe('resolveTeeOffForSave (#2463)', () => {
 
   it('defaults nowMs to the clock', () => {
     const before = Date.now();
-    const res = resolveTeeOffForSave({ raw: '', now: true, mode: 'publish' });
+    const res = resolveTeeOffForSave({ raw: '', now: true, mode: 'publish', zone: 'Europe/Oslo' });
     expect(res.ok).toBe(true);
     const at = res.ok && res.iso ? Date.parse(res.iso) : Number.NaN;
     expect(at).toBeGreaterThanOrEqual(before);
     expect(at).toBeLessThanOrEqual(Date.now());
   });
+
+  it('reads the wall clock in the round\'s zone (#3099)', () => {
+    // 10:00 in Dubai (UTC+4) is 06:00 UTC, not the 08:00 an Oslo reading gives.
+    expect(
+      resolveTeeOffForSave({
+        raw: '2026-12-20T10:00',
+        now: false,
+        mode: 'publish',
+        zone: 'Asia/Dubai',
+        nowMs: Date.parse('2026-12-18T12:00:00.000Z'),
+      }),
+    ).toEqual({ ok: true, iso: '2026-12-20T06:00:00.000Z' });
+  });
+
+  it('checks «in the past» against the instant in the round\'s zone (#3099)', () => {
+    // 15:00 in Dubai is 11:00 UTC, an hour before now: refused, although
+    // 15:00 Oslo time (14:00 UTC) would still lie ahead.
+    expect(
+      resolveTeeOffForSave({
+        raw: '2026-06-23T15:00',
+        now: false,
+        mode: 'publish',
+        zone: 'Asia/Dubai',
+        nowMs: NOW,
+      }),
+    ).toEqual({ ok: false, error: 'tee_off_in_past' });
+  });
 });
 
-describe('isDatetimeLocalInPast (#928)', () => {
-  // Build nowMs and test values in the SAME local frame so the suite is
-  // TZ-independent: new Date(year, month, day, h, m) uses local time, and so
-  // does the function under test when it parses 'YYYY-MM-DDTHH:mm'.
-  const now = new Date(2026, 5, 24, 12, 0); // 2026-06-24 12:00 local
-  const nowMs = now.getTime();
+describe('teeOffZoneFromForm (#3099)', () => {
+  const form = (zone?: string) => {
+    const fd = new FormData();
+    if (zone !== undefined) fd.set('timezone', zone);
+    return fd;
+  };
 
-  it('10 min before now is in the past', () => {
-    expect(isDatetimeLocalInPast('2026-06-24T11:50', nowMs)).toBe(true);
+  it('takes the device zone the form posts', () => {
+    expect(teeOffZoneFromForm(form('Asia/Dubai'))).toBe('Asia/Dubai');
   });
 
-  it('4 min before now (within 5-min grace) is NOT in the past', () => {
-    expect(isDatetimeLocalInPast('2026-06-24T11:56', nowMs)).toBe(false);
-  });
-
-  it('exactly at the grace edge (5 min ago) is NOT in the past', () => {
-    // now - 5 min exactly: t < nowMs - TEE_OFF_PAST_GRACE_MS is false when equal
-    expect(isDatetimeLocalInPast('2026-06-24T11:55', nowMs)).toBe(false);
-  });
-
-  it('exactly now is NOT in the past', () => {
-    expect(isDatetimeLocalInPast('2026-06-24T12:00', nowMs)).toBe(false);
-  });
-
-  it('future time is NOT in the past', () => {
-    expect(isDatetimeLocalInPast('2026-06-24T13:00', nowMs)).toBe(false);
-  });
-
-  it('empty string returns false', () => {
-    expect(isDatetimeLocalInPast('', nowMs)).toBe(false);
-  });
-
-  it('garbage input returns false', () => {
-    expect(isDatetimeLocalInPast('garbage', nowMs)).toBe(false);
-  });
-
-  it('defaults nowMs to Date.now() — a far-past wall-clock is in the past', () => {
-    expect(isDatetimeLocalInPast('2000-01-01T00:00')).toBe(true);
+  it('gives Oslo for a missing, empty or unknown zone', () => {
+    expect(teeOffZoneFromForm(form())).toBe('Europe/Oslo');
+    expect(teeOffZoneFromForm(form(''))).toBe('Europe/Oslo');
+    expect(teeOffZoneFromForm(form('Mars/Olympus'))).toBe('Europe/Oslo');
   });
 });
 

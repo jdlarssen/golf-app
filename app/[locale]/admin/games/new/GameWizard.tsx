@@ -1898,6 +1898,9 @@ function FormDataInputs({
       {/* #2463: «Nå» on step 3. The server sets the tee-off when it publishes
           (resolveTeeOffForSave); the field above is empty then. */}
       <input type="hidden" name="tee_off_now" value={teeOffNow ? '1' : ''} />
+      {/* #3099: the device's zone for a new round; an edit keeps the stored
+          one and the server ignores this field there. */}
+      <input type="hidden" name="timezone" value={state.teeOffZone} />
       {/* #2460: «Gjenta hver uke» on step 5 has no name; this carries it to a
           publish and to «Lagre som utkast». Off when the round may not repeat
           (`repeatWeeklyAllowed`), and the server checks again. */}

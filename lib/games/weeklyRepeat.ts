@@ -1,5 +1,5 @@
 import type { Database } from '@/lib/database.types';
-import { formatOsloDateTimeLocal, parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
+import { formatDateTimeLocalInZone, parseDateTimeLocalInZone } from '@/lib/format/zoneTime';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
 import { NO_ROTATION_MODES } from '@/lib/games/assignRotationSlots';
 import { isAutoGameName, suggestGameName } from '@/lib/games/autoGameName';
@@ -13,7 +13,7 @@ export {
 
 /**
  * #2460 «Gjenta hver uke»: the server half of the pure code. The date of the
- * next round in Oslo time and the rows the finish tail inserts
+ * next round in the round's zone (#3099) and the rows the finish tail inserts
  * (`spawnWeeklyRepeat`). The rule itself and the wall-clock arithmetic live in
  * `weeklyRepeatRule.ts` (re-exported here), which is all the app imports: this
  * file reaches the Oslo `Intl` helpers and the game-name code, which Hermes
@@ -27,21 +27,22 @@ type GamePlayersInsert = Database['public']['Tables']['game_players']['Insert'];
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * The next round's tee-off: the same weekday and Oslo time as `prevIso`, in
- * the first week that is still after `nowIso`. Normally that is one week
- * later; a round finished more than a week after its tee-off gets the next
- * future week instead, never a tee-off in the past (#902). The step is taken
- * on the Oslo wall clock (`formatOsloDateTimeLocal` → seven days →
- * `parseOsloDateTimeLocal`), so 09:00 stays 09:00 across summer time.
+ * The next round's tee-off: the same weekday and clock time as `prevIso` in
+ * the round's `zone` (#3099), in the first week that is still after `nowIso`.
+ * Normally that is one week later; a round finished more than a week after
+ * its tee-off gets the next future week instead, never a tee-off in the past
+ * (#902). The step is taken on the zone's wall clock
+ * (`formatDateTimeLocalInZone` → seven days → `parseDateTimeLocalInZone`), so
+ * 09:00 stays 09:00 across summer time.
  *
  * Null when there is no usable tee-off to repeat.
  */
-export function nextWeeklyTeeOff(prevIso: string | null, nowIso: string): string | null {
+export function nextWeeklyTeeOff(prevIso: string | null, nowIso: string, zone: string): string | null {
   if (!prevIso) return null;
   const prevMs = new Date(prevIso).getTime();
   const nowMs = new Date(nowIso).getTime();
   if (Number.isNaN(prevMs) || Number.isNaN(nowMs)) return null;
-  const local = formatOsloDateTimeLocal(prevIso);
+  const local = formatDateTimeLocalInZone(prevIso, zone);
 
   // Start one week short of the elapsed span so an hour of summer time either
   // way is covered; the loop then needs two or three steps at most.
@@ -49,7 +50,7 @@ export function nextWeeklyTeeOff(prevIso: string | null, nowIso: string): string
   for (;;) {
     const candidate = addDaysLocal(local, 7 * weeks);
     if (candidate === null) return null;
-    const iso = parseOsloDateTimeLocal(candidate);
+    const iso = parseDateTimeLocalInZone(candidate, zone);
     if (new Date(iso).getTime() > nowMs) return iso;
     weeks += 1;
   }
@@ -89,6 +90,7 @@ export type WeeklyRepeatSource = Pick<
   | 'signup_deadline'
   | 'waitlist_enabled'
   | 'tee_interval_minutes'
+  | 'timezone'
 > & {
   /** The organiser. A round without one is never repeated (no one to invite from). */
   created_by: string;
@@ -109,7 +111,7 @@ export type WeeklyRepeatPlayer = {
  * course, or the course and a date) gets the new date in the same language;
  * the organiser's own name («Lørdagsrunden») is kept.
  */
-function nextGameName(name: string, courseName: string | null, nextTeeOff: string): string {
+function nextGameName(name: string, courseName: string | null, nextTeeOff: string, zone: string): string {
   if (!isAutoGameName(name, courseName)) return name;
   const course = courseName?.trim() ?? '';
   const suffix = name.trim().slice(course.length + 1);
@@ -117,7 +119,7 @@ function nextGameName(name: string, courseName: string | null, nextTeeOff: strin
   return (
     suggestGameName({
       courseName: course,
-      scheduledTeeOffAt: formatOsloDateTimeLocal(nextTeeOff),
+      scheduledTeeOffAt: formatDateTimeLocalInZone(nextTeeOff, zone),
       locale,
     }) || name
   );
@@ -167,7 +169,7 @@ export function buildWeeklyRepeatInsert(
 
   const game = {
     id: newGameId,
-    name: nextGameName(source.name, courseName, nextTeeOff),
+    name: nextGameName(source.name, courseName, nextTeeOff, source.timezone),
     course_id: source.course_id,
     tee_box_id: source.tee_box_id,
     hcp_allowance_pct: source.hcp_allowance_pct,
@@ -206,6 +208,8 @@ export function buildWeeklyRepeatInsert(
     signup_deadline: shiftedDeadline(source.signup_deadline, source.scheduled_tee_off_at, nextTeeOff),
     // #2451: the minutes between the flights go with the series, like the flights.
     tee_interval_minutes: source.tee_interval_minutes,
+    // #3099: the series keeps the clock it was made on.
+    timezone: source.timezone,
     repeat_weekly: true,
     repeated_from_game_id: source.id,
   };
