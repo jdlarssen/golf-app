@@ -11,6 +11,7 @@ import { getServerClient } from '@/lib/supabase/server';
 import { courseFormErrorMessages } from '@/lib/courses/courseFormState';
 import { loadCourseForEdit, ownPendingProposal } from '@/lib/courses/courseChange';
 import { loadCourseLayout } from '@/lib/courses/courseProposals';
+import { listPublicCourseSlugs } from '@/lib/courses/publicCourses';
 import { formatShortOsloDayMonthLocale } from '@/lib/i18n/format';
 import { first } from '@/lib/url/searchParams';
 import { safeInternalPath } from '@/lib/url/safeInternalPath';
@@ -50,8 +51,16 @@ export default async function CourseFixPage({
   const { course, mode, isAdmin } = loaded;
   if (isAdmin) redirect({ href: `/admin/courses/${course.id}/edit`, locale });
 
-  const t = await getTranslations({ locale, namespace: 'courseForm' });
-  const backHref = next ?? `/baner/${encodeURIComponent(slug)}`;
+  const [t, publicSlugs] = await Promise.all([
+    getTranslations({ locale, namespace: 'courseForm' }),
+    listPublicCourseSlugs(),
+  ]);
+  // /baner/<slug> shows only the courses an admin typed in. Without `next`,
+  // the way back is that page where it exists, else Home; the receipt offers
+  // a round on the course instead.
+  const coursePage = publicSlugs.includes(slug) ? `/baner/${encodeURIComponent(slug)}` : null;
+  const backHref = next ?? coursePage ?? '/';
+  const receiptHref = next ?? coursePage ?? `/opprett-spill?bane=${course.id}`;
 
   if (status === 'saved' || status === 'proposed') {
     return (
@@ -68,8 +77,8 @@ export default async function CourseFixPage({
                   ? t('rett.savedBody', { name: course.name })
                   : t('rett.proposedBody')}
               </p>
-              <LinkButton href={backHref} full>
-                {next ? t('door.backToGame') : t('rett.backToCourse')}
+              <LinkButton href={receiptHref} full>
+                {next ? t('door.backToGame') : coursePage ? t('rett.backToCourse') : t('rett.toWizard')}
               </LinkButton>
             </div>
           </Card>

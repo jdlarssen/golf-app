@@ -71,6 +71,16 @@ describe('POST /api/courses/[id]/change', () => {
     expect(changeMock).not.toHaveBeenCalled();
   });
 
+  it('more tees than the form has rows: 400 too_many_tees, never a silent drop', async () => {
+    const course = parsedCourse({
+      teeBoxes: Array.from({ length: 8 }, (_, i) => savedTee({ id: null, name: `Tee ${i + 1}`, color: null })),
+    });
+    const res = await post(course);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'too_many_tees' });
+    expect(changeMock).not.toHaveBeenCalled();
+  });
+
   it('the parser\'s rules hold: a duplicate index is 400 si_duplicate', async () => {
     const course = parsedCourse();
     course.holes[1] = { ...course.holes[1], stroke_index: course.holes[0].stroke_index };

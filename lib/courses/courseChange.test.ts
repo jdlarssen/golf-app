@@ -13,8 +13,10 @@ vi.mock('@/lib/games/expireCourseGameCaches', () => ({
   expireCourseGameCaches: (...args: unknown[]) => expireMock(...args),
 }));
 const notifyAdminsMock = vi.fn(async (_input: unknown) => 1);
+const archiveMock = vi.fn(async (_ids: string[]) => {});
 vi.mock('@/lib/notifications/courseChangeNotices', () => ({
   notifyAdminsOfCourseProposal: (input: unknown) => notifyAdminsMock(input),
+  archiveProposalNotices: (ids: string[]) => archiveMock(ids),
 }));
 let adminMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => adminMock }));
@@ -108,7 +110,7 @@ describe('changeCourse (#3104 B5, B9)', () => {
     const m = buildSupabaseMock([
       { data: courseRow({ fixed_at: '2026-12-12T10:00:00Z' }), error: null },
       { data: { is_admin: false }, error: null },
-      { data: null, error: null }, // delete of an old pending proposal
+      { data: [{ id: 'old-prop' }], error: null }, // delete of an old pending proposal
       { data: [{ id: 'prop-1' }], error: null }, // insert
     ]);
     const result = await changeCourse({ client: asClient(m), userId: KARI, courseId: COURSE, parsed: withRedTee });
@@ -131,6 +133,8 @@ describe('changeCourse (#3104 B5, B9)', () => {
     );
     // A new tee changes no hole, so no rounds are counted.
     expect(finishedMock).not.toHaveBeenCalled();
+    // The replaced proposal's cards leave every admin's inbox.
+    expect(archiveMock).toHaveBeenCalledWith(['old-prop']);
   });
 
   it('someone else\'s course: a proposal, and a par change counts the finished rounds with the admin client', async () => {

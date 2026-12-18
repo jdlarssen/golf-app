@@ -4326,7 +4326,8 @@
       "savedBody": "Endringen på {name} gjelder fra nå.",
       "proposedHeading": "Forslaget er sendt",
       "proposedBody": "Takk. Admin får beskjed, og du får svar i innboksen.",
-      "backToCourse": "Tilbake til banen"
+      "backToCourse": "Tilbake til banen",
+      "toWizard": "Sett opp en runde på banen"
     },
     "adminDoor": {
       "kicker": "Baner · protokoll",

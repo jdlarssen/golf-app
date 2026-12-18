@@ -4326,7 +4326,8 @@
       "savedBody": "The change to {name} applies from now.",
       "proposedHeading": "Proposal sent",
       "proposedBody": "Thanks. An admin is told, and you get the answer in your inbox.",
-      "backToCourse": "Back to the course"
+      "backToCourse": "Back to the course",
+      "toWizard": "Set up a round on the course"
     },
     "adminDoor": {
       "kicker": "Courses · protocol",
