@@ -91,7 +91,8 @@ describe('fetchFormatCatalog', () => {
   });
 
   // #2753: typen styrer lista. Filteret ligger i spørringen, så testen ser at
-  // det faktisk sendes, og at typens egen sort_order gir rekkefølgen.
+  // det faktisk sendes, og at rekkefølgen er nettets: primærformatene først,
+  // så typens egen sort_order (#3097).
   it.each(['kompis', 'klubb'] as const)('spør bare etter mappingene for %s', async (intent) => {
     const { queryStub, routeFrom, stepArgs } = mocks();
     const mapping = queryStub({ data: MAPPING_ROWS, error: null });
@@ -105,9 +106,13 @@ describe('fetchFormatCatalog', () => {
       ['intent', intent],
       ['is_visible', true],
     ]);
-    expect(entries.map((e) => e.sortOrder)).toEqual(
-      [...entries.map((e) => e.sortOrder)].sort((a, b) => a - b),
+    expect(entries.map((e) => [e.isPrimary, e.sortOrder])).toEqual(
+      [...entries]
+        .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder)
+        .map((e) => [e.isPrimary, e.sortOrder]),
     );
+    // Primærformatene har den høyeste sort_order i riggen, og står likevel først.
+    expect(entries.slice(0, 2).every((e) => e.isPrimary)).toBe(true);
   });
 
   it('bryter likt sort_order på slug', async () => {

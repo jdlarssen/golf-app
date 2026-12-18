@@ -3,16 +3,13 @@
 //
 // Flisene er nettets steg 1 (`IntentSelector`, artboardet
 // `Nyttspill-1-arrangement`): to i bredden, 150 høye, ikon over navn og én
-// linje forklaring. Et trykk velger flisen, og «Neste» går videre, som på
-// artboardet. Hvilke typer som vises, avgjør skjermen: «Solo / test» finnes
-// ikke i appen.
+// linje forklaring. Et trykk velger flisen og går rett til steg 2, som
+// `handleIntentSelect` på nettet (#3097); «Neste» står for den som kommer
+// tilbake hit. Tittelen står i rammen (`CreateGame`). Hvilke typer som vises,
+// avgjør skjermen: «Solo / test» finnes ikke i appen.
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
-import {
-  ARRANGEMENT_TEXT,
-  ARRANGEMENT_TILES,
-  type AppIntent,
-} from '../../lib/arrangementCopy';
+import { ARRANGEMENT_TILES, type AppIntent } from '../../lib/arrangementCopy';
 import { fraunces, interLine, FONTS, useTheme } from '../../theme';
 import { CupIcon, KlubbIcon, KompisIcon, type IconProps } from '../icons/Icons';
 
@@ -32,11 +29,10 @@ export function TypeStep({
   selected: AppIntent | null;
   onSelect: (intent: AppIntent) => void;
 }) {
-  const { colors, ui } = useTheme();
+  const { colors } = useTheme();
 
   return (
     <View testID="create-step-type">
-      <Text style={ui.title}>{ARRANGEMENT_TEXT.title}</Text>
       {/* To i bredden: hver celle er halve rutenettet, med halve mellomrommet
           som luft på hver side. Da står en flis alene like bred som de andre. */}
       <View style={styles.grid}>
@@ -74,8 +70,9 @@ export function TypeStep({
 const GAP = 10;
 
 const styles = StyleSheet.create({
-  // Artboardet har 16 fra kanten (skjermen har 20) og 10 mellom flisene.
-  grid: { marginTop: 8, marginHorizontal: -4 - GAP / 2, flexDirection: 'row', flexWrap: 'wrap', rowGap: GAP },
+  // Artboardet har 16 under tittelen, 16 fra kanten (skjermen har 20) og 10
+  // mellom flisene.
+  grid: { marginTop: 16, marginHorizontal: -4 - GAP / 2, flexDirection: 'row', flexWrap: 'wrap', rowGap: GAP },
   cell: { width: '50%', paddingHorizontal: GAP / 2 },
   tile: {
     minHeight: 150,
