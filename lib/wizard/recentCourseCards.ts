@@ -78,12 +78,19 @@ function sameSeason(a: string, b: string): boolean {
   return sa.season === sb.season && sa.year === sb.year;
 }
 
-/** The round's Oslo day by the rule the profile and the Kavalkade use, or `null`. */
-function roundDay(row: RecentGameRow): string | null {
-  const date = effectiveDate(row);
-  if (!date) return null;
+/** An instant's Oslo calendar day, «YYYY-MM-DD». The server's reader. */
+export function osloDay(date: Date): string {
   const { year, month, day } = osloParts(date);
   return `${year}-${pad(month + 1)}-${pad(day)}`;
+}
+
+/**
+ * The round's day by the rule the profile and the Kavalkade use
+ * (`effectiveDate`), read with `dayOf`, or `null`.
+ */
+function roundDay(row: RecentGameRow, dayOf: (date: Date) => string): string | null {
+  const date = effectiveDate(row);
+  return date ? dayOf(date) : null;
 }
 
 /**
@@ -92,13 +99,22 @@ function roundDay(row: RecentGameRow): string | null {
  * organised it. Drafts, games you withdrew from, derived games (#1449, as in
  * `getFriendStats`) and games without a course do not count. `today` is the
  * Oslo day the season is read from.
+ *
+ * `dayOf` reads a round's calendar day. The server reads Oslo's (`osloDay`).
+ * The app (#3097 PR 4) passes the phone's own day: Hermes has no ICU time
+ * zones, so `osloParts` cannot run there, and the phone's `today` is read the
+ * same way.
  */
-export function summariseRecentCourses(rows: readonly RecentGameRow[], today: string): RecentCourse[] {
+export function summariseRecentCourses(
+  rows: readonly RecentGameRow[],
+  today: string,
+  dayOf: (date: Date) => string = osloDay,
+): RecentCourse[] {
   const games = new Map<string, { courseId: string; day: string | null }>();
   for (const row of rows) {
     if (!COUNTED_STATUSES.has(row.status)) continue;
     if (row.source_game_id != null || row.course_id == null || row.withdrawn_at) continue;
-    games.set(row.id, { courseId: row.course_id, day: roundDay(row) });
+    games.set(row.id, { courseId: row.course_id, day: roundDay(row, dayOf) });
   }
 
   const courses = new Map<string, RecentCourse & { latest: string | null }>();

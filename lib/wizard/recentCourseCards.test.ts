@@ -130,6 +130,15 @@ describe('summariseRecentCourses (#2448)', () => {
     ];
     expect(summariseRecentCourses(rows, '2027-02-20')[0].seasonRounds).toBe(2);
   });
+
+  it('reads the day with the reader it is given (#3097: the app passes the phone’s day)', () => {
+    // 23:30Z on 30 Nov: Oslo says 1 Dec, a reader in UTC says 30 Nov (autumn).
+    const rows = [row('g', 'a', '2026-11-30T23:30:00Z')];
+    const utcDay = (date: Date) => date.toISOString().slice(0, 10);
+    expect(summariseRecentCourses(rows, '2026-11-30', utcDay)).toEqual([
+      { courseId: 'a', seasonRounds: 1, lastPlayedDay: '2026-11-30' },
+    ]);
+  });
 });
 
 describe('recentCourseCards (#2448)', () => {
