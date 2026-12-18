@@ -13,32 +13,37 @@
  * recommendation's place when it is in the catalogue and fits the count. The
  * format it pushes down stays first in «Andre»; the count of formats that fit
  * does not change. Otherwise the result is the catalogue's own.
+ *
+ * Generic over the row (#3097): the web passes `FormatForIntent`, the native
+ * app its own catalogue entry. Only `slug` is read.
  */
 
-import type { FormatForIntent } from '@/lib/formats/getFormatsForIntent';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { fitsPlayerCount } from './fitsPlayerCount';
 
 /** How many formats «Andre som passer» shows under the recommendation. */
 export const OTHER_FORMATS_SHOWN = 3;
 
-export type FormatSplit = {
+/** The one field the split reads. */
+type FormatRow = { slug: string };
+
+export type FormatSplit<F extends FormatRow = FormatRow> = {
   /** The first format that fits. Undefined without a count or a fit. */
-  recommended: FormatForIntent | undefined;
+  recommended: F | undefined;
   /** The next three, plus the selected format when it sits in the rest. */
-  others: FormatForIntent[];
+  others: F[];
   /** Everything else that fits — the whole catalogue without a count. */
-  rest: FormatForIntent[];
+  rest: F[];
   /** How many formats fit the count (all three groups together). */
   fittingCount: number;
 };
 
-export function splitFormatsForCount(
-  formats: readonly FormatForIntent[],
+export function splitFormatsForCount<F extends FormatRow>(
+  formats: readonly F[],
   count: number | undefined,
   selected: string | undefined,
   preferred?: string,
-): FormatSplit {
+): FormatSplit<F> {
   if (count === undefined) {
     return {
       recommended: undefined,
