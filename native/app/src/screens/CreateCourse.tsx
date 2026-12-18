@@ -8,6 +8,10 @@
 // Android-tilbake lukker skjemaet uten spørsmål, som `EditProfile`. Mens lagringen
 // pågår, gjør tilbake ingenting, som publiseringen i veiviseren.
 //
+// **Fra Klubbhuset** (#3101, `returnTo: 'Klubbhus'`): en lagret bane fører tilbake
+// til Klubbhuset, der den står i lista. Det samme gjør «Bruk denne»: banen finnes
+// alt, og den står i søket der.
+//
 // **Skjermen kjenner ingen regel.** Knappen spør `courseDraftProblem`, og den spør
 // den samme parseren som nettets serveraksjon bruker (`courseDraft.ts`).
 //
@@ -36,6 +40,9 @@ export function CreateCourse({ navigation, route }: ScreenProps<'CreateCourse'>)
   const { colors, ui } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
   const [draft, setDraft] = useState(() => emptyCourseDraft(route.params.name ?? ''));
+  const fromKlubbhus = route.params.returnTo === 'Klubbhus';
+  const leave = (courseId: string) =>
+    fromKlubbhus ? backTo(navigation, 'Klubbhus') : backTo(navigation, 'CreateGame', { createdCourseId: courseId });
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -84,7 +91,7 @@ export function CreateCourse({ navigation, route }: ScreenProps<'CreateCourse'>)
         const createdCourseId = result.courseId;
         leaveWhenFocused(() => {
           leavingRef.current = true;
-          backTo(navigation, 'CreateGame', { createdCourseId });
+          leave(createdCourseId);
         });
         return;
       }
@@ -130,7 +137,7 @@ export function CreateCourse({ navigation, route }: ScreenProps<'CreateCourse'>)
 
       <SimilarCoursesPanel
         query={draft.name}
-        onUse={(courseId) => backTo(navigation, 'CreateGame', { createdCourseId: courseId })}
+        onUse={leave}
       />
 
       <HoleGrid draft={draft} onChange={setDraft} />

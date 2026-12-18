@@ -25,6 +25,7 @@ import {
 } from '@react-navigation/native-stack';
 import Constants from 'expo-constants';
 import { useCallback, useEffect, useRef } from 'react';
+import { TabBarFrame } from './components/BottomNav';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { errorBoundaryVariantFor } from './lib/errorBoundaryCopy';
 import { INBOX_TEXT } from './lib/inboxCopy';
@@ -76,6 +77,9 @@ import { FriendLink } from './screens/FriendLink';
 import { Friends } from './screens/Friends';
 import { FriendPage, type FriendPageRelation } from './screens/FriendPage';
 import { Inbox } from './screens/Inbox';
+import { Klubbhus } from './screens/Klubbhus';
+import { KLUBBHUS_TEXT } from './lib/klubbhusCopy';
+import { ENABLED_TABS, isTabRoot } from './lib/tabBar';
 import { GameHome } from './screens/GameHome';
 import { Hole } from './screens/Hole';
 import { HoleByHole } from './screens/HoleByHole';
@@ -131,8 +135,12 @@ export type RootStackParamList = {
    * «Bruk denne». Veiviseren velger den og nullstiller parameteren med det samme.
    */
   CreateGame: { createdCourseId?: string } | undefined;
-  /** «Ny bane» (#2757), fra banesteget. `name` er det du søkte på. */
-  CreateCourse: { name?: string };
+  /**
+   * «Ny bane» (#2757), fra banesteget. `name` er det du søkte på.
+   * `returnTo: 'Klubbhus'` (#3101): åpnet fra «Legg til en bane» i Klubbhuset,
+   * så en lagret bane fører tilbake dit og ikke til veiviseren.
+   */
+  CreateCourse: { name?: string; returnTo?: 'Klubbhus' };
   GameHome: { gameId: string };
   /**
    * `gameName` og `topLine` (#2228): toppen hullsiden setter selv når bundelen
@@ -223,6 +231,8 @@ export type RootStackParamList = {
   };
   /** Innboksen (#2759), fra knappen på Hjem. */
   Inbox: undefined;
+  /** Klubbhuset (#3101): fanen i bunnmenyen. Fra start bare «Baner». */
+  Klubbhus: undefined;
   /**
    * «Bli venn med …» (#2627): venne-lenka eller QR-koden på bag-taggen åpnet
    * appen. `code` er venne-koden fra lenka (`lib/appLinkUrl.ts`).
@@ -451,372 +461,384 @@ export function RootNavigator() {
   // ytre fanger det som kaster utenfor skjermene, og har ingen tilbakeknapp.
   const navigator = (
     <NavigationContainer ref={navigationRef} onReady={onReady} theme={navigationThemeFor(theme)}>
-      <Stack.Navigator
-        screenLayout={({ children, route }) => (
-          <ErrorBoundary variant={errorBoundaryVariantFor(route.name)}>{children}</ErrorBoundary>
-        )}
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.bg },
-          headerTintColor: colors.text,
-          // Familienavn, ikke `fontWeight`: expo-font registrerer ett snitt per
-          // familie, så en vekt oppå Inter Regular velger ikke snittet. Halvfet
-          // som resten av appen, ikke fet (#2725).
-          headerTitleStyle: { color: colors.text, fontFamily: FONTS.sansSemiBold },
-          headerBackButtonDisplayMode: 'minimal',
-          contentStyle: { backgroundColor: colors.bg },
-        }}
-      >
-        <Stack.Screen
-          name="Home"
-          component={Home}
-          options={{
-            // #2385: Hjem har ingen navigasjonslinje (designlerretet). Datoen
-            // står øverst, og «Profil» er en lenke på datolinja i `Home.tsx`.
-            headerShown: false,
-            // Navnet leses fra den oppløste configen, ikke hardkodes (#1975):
-            // butikk-varianten setter `name` til «Tørny», og en hardkodet
-            // «Tørny Dev» ville fulgt med inn i App Store. Tittelen synes ikke
-            // på Hjem, men iOS viser den i tilbake-menyen på skjermene over.
-            title: Constants.expoConfig?.name ?? APP_NAME_FALLBACK,
+      {/* #3101: bunnmenyen står under stakken, når fanene og skjermen sier det. */}
+      <TabBarFrame navigationRef={navigationRef}>
+        <Stack.Navigator
+          screenLayout={({ children, route }) => (
+            <ErrorBoundary variant={errorBoundaryVariantFor(route.name)}>{children}</ErrorBoundary>
+          )}
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.bg },
+            headerTintColor: colors.text,
+            // Familienavn, ikke `fontWeight`: expo-font registrerer ett snitt per
+            // familie, så en vekt oppå Inter Regular velger ikke snittet. Halvfet
+            // som resten av appen, ikke fet (#2725).
+            headerTitleStyle: { color: colors.text, fontFamily: FONTS.sansSemiBold },
+            headerBackButtonDisplayMode: 'minimal',
+            contentStyle: { backgroundColor: colors.bg },
           }}
-        />
-        <Stack.Screen
-          name="CreateGame"
-          component={CreateGame}
-          options={{ title: 'Nytt spill' }}
-        />
-        <Stack.Screen
-          name="CreateCourse"
-          component={CreateCourse}
-          options={{ title: COURSE_TEXT.topTitle }}
-        />
-        <Stack.Screen
-          name="GameHome"
-          component={GameHome}
-          // Startbilletten (#2255, designlerretet): «Startbillett» som liten
-          // etikett (12 pt, setningsstor bokstav) og ingen skillelinje. Del-knappen til høyre
-          // setter skjermen selv, for bare den vet om live-følging er på.
-          options={kickerHeader(TICKET_TEXT.topTitle, TICKET_TEXT.topTitle)}
-        />
-        <Stack.Screen
-          name="Hole"
-          component={Hole}
-          // Designet (#2385): ingen «Hull N»-tittel. Hullsiden setter selv
-          // spillnavnet i toppen og Sollys og pokalen til høyre. Fra
-          // parametrene står spillnavnet og «format · bane» også når siden
-          // har kastet (#2228); pokalen er bevisst ikke med der.
-          options={({ route }) =>
-            kickerHeader(route.params.gameName ?? '', `Hull ${route.params.holeNumber}`, {
-              subtitle: route.params.topLine || undefined,
-              tone: 'gold',
-            })
-          }
-        />
-        <Stack.Screen
-          name="Scorecard"
-          component={Scorecard}
-          // Designet (#2385): «MITT SCOREKORT» i toppen, og spillnavnet stort
-          // i innholdet. Lagformatene setter sitt eget ord fra skjermen.
-          options={kickerHeader(SCORECARD_TEXT.kicker, SCORECARD_TEXT.screenTitle)}
-        />
-        <Stack.Screen
-          name="Leaderboard"
-          component={Leaderboard}
-          options={{ title: 'Resultater' }}
-        />
-        <Stack.Screen
-          name="HoleByHole"
-          component={HoleByHole}
-          options={({ route }) =>
-            kickerHeader(route.params.gameName ?? HOLES_TEXT.heading, HOLES_TEXT.heading)
-          }
-        />
-        <Stack.Screen
-          name="Approve"
-          component={Approve}
-          options={kickerHeader('', 'Godkjenn')}
-        />
-        <Stack.Screen
-          name="PaymentStatus"
-          component={PaymentStatus}
-          options={kickerHeader('', BETALING_TEXT.heading, { backLabel: END_GAME_TEXT.backToGame })}
-        />
-        <Stack.Screen
-          name="EndGame"
-          component={EndGame}
-          options={kickerHeader('', END_GAME_TEXT.heading, { backLabel: END_GAME_TEXT.backToGame })}
-        />
-        <Stack.Screen
-          name="Profile"
-          component={Profile}
-          // Eierens svar (#2256, Profil v2): den felles topp-raden med bare
-          // tilbake-pila, til bunnmenyen kommer. «Profil» og «Rediger» står
-          // som raden under, i innholdet (`Profile.tsx`), som i designet.
-          options={kickerHeader('', PROFILE_TEXT.heading)}
-        />
-        <Stack.Screen
-          name="EditProfile"
-          component={EditProfile}
-          options={{ title: PROFILE_TEXT.editHeading }}
-        />
-        <Stack.Screen
-          name="DeleteAccount"
-          component={DeleteAccount}
-          options={{ title: 'Slett konto' }}
-        />
-        {/* #2332: som «Varsler»: «Profil» i toppen, og «Dine data» stort i
-            innholdet (designet «Data-forslag»). */}
-        <Stack.Screen
-          name="AccountSettings"
-          component={AccountSettings}
-          options={kickerHeader(PROFILE_TEXT.heading, PROFILE_TEXT.menuAccount, {
-            backLabel: PROFILE_TEXT.backToProfile,
-          })}
-        />
-        {/* #3019 (tegning 12): «Personvern og konto» i toppen, «Blokkerte» stort i innholdet. */}
-        <Stack.Screen
-          name="BlockedUsers"
-          component={BlockedUsers}
-          options={kickerHeader(MODERATION_TEXT.blockedBack, MODERATION_TEXT.blockedTitle)}
-        />
-        {/* Rommene under profilen (#2256, designet): «PROFIL» i toppen, og
-            sidens navn stort i innholdet. */}
-        <Stack.Screen
-          name="NotificationsAndTheme"
-          component={NotificationsAndTheme}
-          options={kickerHeader(PROFILE_TEXT.heading, PROFILE_TEXT.notificationsHeading, {
-            backLabel: PROFILE_TEXT.backToProfile,
-          })}
-        />
-        {/* #2259: «Profil» i toppen som Varsler, og «Toppliste» stort i innholdet (designet «Toppliste B»). */}
-        <Stack.Screen
-          name="Toppliste"
-          component={Toppliste}
-          options={kickerHeader(TOPPLISTE_TEXT.kicker, TOPPLISTE_TEXT.heading, {
-            backLabel: TOPPLISTE_TEXT.backLabel,
-          })}
-        />
-        {/* #2894 PR 2: toppen sier hvor lista ble åpnet fra, og «Æreslista» står stort i innholdet. */}
-        <Stack.Screen
-          name="Aeresliste"
-          component={Aeresliste}
-          options={({ route }) => kickerHeader(aereslisteKicker(route.params?.from), TOPPLISTE_TEXT.aeresHeading)}
-        />
-        {/* Eierens svar (#2256): tilbakepil til bunnmenyen kommer. Tittelen står i innholdet. */}
-        <Stack.Screen
-          name="Inbox"
-          component={Inbox}
-          options={kickerHeader('', INBOX_TEXT.heading)}
-        />
-        <Stack.Screen
-          name="Friends"
-          component={Friends}
-          options={({ route }) => {
-            // #2627: fra «Bli venn med …» nevner ikke toppen Profil.
-            const top = friendsTopBar(route.params?.from);
-            return kickerHeader(top.kicker, FRIENDS_TEXT.heading, { backLabel: top.backLabel });
-          }}
-        />
-        {/* Vennesiden (#2381): «Venner» eller «Liga» i toppen, og pila tilbake dit. */}
-        <Stack.Screen
-          name="FriendPage"
-          component={FriendPage}
-          options={({ route }) => {
-            const top = friendPageTopBar(route.params.from);
-            return kickerHeader(top.kicker, route.params.name || FRIENDS_TEXT.someoneFallback, {
-              backLabel: top.backLabel,
-            });
-          }}
-        />
-        {/* «Bli venn med …» (#2627): «LEGG TIL VENN» i toppen, som nettsiden,
-            og eierens navn stort i innholdet. */}
-        <Stack.Screen
-          name="FriendLink"
-          component={FriendLink}
-          options={kickerHeader(FRIEND_LINK_TEXT.kicker, FRIEND_LINK_TEXT.kicker)}
-        />
-        {/* Invitasjonen (#2748): vises bare når den ikke gir et spill å åpne. */}
-        <Stack.Screen
-          name="InvitationLink"
-          component={InvitationLink}
-          options={kickerHeader(INVITATION_LINK_TEXT.kicker, INVITATION_LINK_TEXT.kicker)}
-        />
-        {/* Den delte påmeldingslenka (#2748): «Meld meg på» eller «Be om å bli med». */}
-        <Stack.Screen
-          name="RoundInvite"
-          component={RoundInvite}
-          options={kickerHeader(ROUND_INVITE_TEXT.kicker, ROUND_INVITE_TEXT.kicker)}
-        />
-        {/* #2840 del 3: lagsiden, bekreftelsene og «Velg en venn». */}
-        <Stack.Screen
-          name="TeamPage"
-          component={TeamPage}
-          options={kickerHeader(TEAM_PAGE_TEXT.heading, TEAM_PAGE_TEXT.heading)}
-        />
-        <Stack.Screen
-          name="TeamRemoveConfirm"
-          component={TeamRemoveConfirm}
-          options={kickerHeader(TEAM_PAGE_TEXT.remove, TEAM_PAGE_TEXT.remove)}
-        />
-        <Stack.Screen
-          name="TeamTransferConfirm"
-          component={TeamTransferConfirm}
-          options={kickerHeader(TEAM_PAGE_TEXT.transfer, TEAM_PAGE_TEXT.transfer)}
-        />
-        <Stack.Screen
-          name="TeamSlotPicker"
-          component={TeamSlotPicker}
-          options={kickerHeader(TEAM_PAGE_TEXT.pickFriend, TEAM_PAGE_TEXT.pickFriend)}
-        />
-        {/* Terminlista (#2838): «Finn turneringer», åpne runder du kan bli med på. */}
-        <Stack.Screen
-          name="Terminliste"
-          component={Terminliste}
-          options={kickerHeader(TERMIN_TEXT.kicker, TERMIN_TEXT.kicker)}
-        />
-        {/* Rundedagboka (#2265, designlerretet): «HISTORIKK» i toppen og
-            «Rundedagboka» stort i innholdet. Pila sier hvor den fører. */}
-        <Stack.Screen
-          name="RoundDiary"
-          component={RoundDiary}
-          options={({ route }) =>
-            kickerHeader(HISTORY_TEXT.kicker, HISTORY_TEXT.kicker, {
-              backLabel: route.params?.from === 'home' ? undefined : PROFILE_TEXT.backToProfile,
-            })
-          }
-        />
-        <Stack.Screen
-          name="RoundStats"
-          component={RoundStats}
-          options={kickerHeader(HISTORY_TEXT.kicker, HISTORY_TEXT.statsTitle)}
-        />
-        {/* Kavalkaden (#2265 PR 2): «KAVALKADEN» i toppen, som webbens side. */}
-        <Stack.Screen
-          name="Kavalkade"
-          component={Kavalkade}
-          options={kickerHeader(KAVALKADE_TEXT.kicker, KAVALKADE_TEXT.kicker)}
-        />
-        {/* Ligaen (#2638 Del 2, tegningene 2–6): «LIGA» og «START RUNDE» i
-            toppen, som nettsiden. */}
-        <Stack.Screen
-          name="League"
-          component={League}
-          options={kickerHeader(LEAGUE_TEXT.kicker, LEAGUE_TEXT.kicker)}
-        />
-        {/* «Bli med i liga» (#2748): samme ord i toppen som nettsiden, og
-            liganavnet stort i innholdet. */}
-        <Stack.Screen
-          name="LeagueJoin"
-          component={LeagueJoin}
-          options={kickerHeader(LEAGUE_JOIN_TEXT.kicker, LEAGUE_JOIN_TEXT.kicker)}
-        />
-        <Stack.Screen
-          name="LeagueLeave"
-          component={LeagueLeave}
-          options={kickerHeader(LEAGUE_TEXT.kicker, LEAGUE_TEXT.kicker)}
-        />
-        {/* Cup-rommet (#2752): «Cup» i toppen, som nettsiden. */}
-        <Stack.Screen
-          name="Cup"
-          component={Cup}
-          options={kickerHeader(CUP_APP_TEXT.kicker, CUP_APP_TEXT.kicker)}
-        />
-        <Stack.Screen
-          name="CupManage"
-          component={CupManage}
-          options={kickerHeader(MANAGE_APP_TEXT.kicker, MANAGE_APP_TEXT.kicker)}
-        />
-        <Stack.Screen
-          name="CupWithdraw"
-          component={CupWithdraw}
-          options={kickerHeader(WITHDRAW_TEXT.kicker, WITHDRAW_TEXT.kicker)}
-        />
-        <Stack.Screen
-          name="CupSwapPlayer"
-          component={CupSwapPlayer}
-          options={kickerHeader(SWAP_TEXT.heading, SWAP_TEXT.heading)}
-        />
-        <Stack.Screen
-          name="CupSideAwards"
-          component={CupSideAwards}
-          options={kickerHeader(SIDE_AWARD_TEXT.heading, SIDE_AWARD_TEXT.heading)}
-        />
-        <Stack.Screen
-          name="CupFinish"
-          component={CupFinish}
-          options={kickerHeader(FINISH_TEXT.button, FINISH_TEXT.button)}
-        />
-        <Stack.Screen
-          name="CupMatchBoard"
-          component={CupMatchBoard}
-          options={({ route }) => kickerHeader(route.params.label, route.params.label)}
-        />
-        <Stack.Screen
-          name="CupGenerate"
-          component={CupGenerate}
-          options={kickerHeader(GENERATE_TEXT.door, GENERATE_TEXT.door)}
-        />
-        <Stack.Screen
-          name="CupLineup"
-          component={CupLineup}
-          options={kickerHeader(LINEUP_TEXT.pageTitle, LINEUP_TEXT.pageTitle)}
-        />
-        <Stack.Screen
-          name="CreateCup"
-          component={CreateCup}
-          options={({ route }) => {
-            const title = route.params?.cupId ? SETUP_APP_TEXT.setup : SETUP_APP_TEXT.newCup;
-            return kickerHeader(title, title);
-          }}
-        />
-        <Stack.Screen
-          name="CupParticipants"
-          component={CupParticipants}
-          options={kickerHeader(PLAYERS_TEXT.pageTitle, PLAYERS_TEXT.pageTitle)}
-        />
-        <Stack.Screen
-          name="CupRemovePlayer"
-          component={CupRemovePlayer}
-          options={kickerHeader(REMOVE_TEXT.kicker, REMOVE_TEXT.kicker)}
-        />
-        <Stack.Screen
-          name="CupDelete"
-          component={CupDelete}
-          options={kickerHeader(DELETE_TEXT.kicker, DELETE_TEXT.kicker)}
-        />
-        <Stack.Screen
-          name="CupDeleteSession"
-          component={CupDeleteSession}
-          options={kickerHeader(DELETE_TEXT.kicker, DELETE_TEXT.kicker)}
-        />
-        <Stack.Screen
-          name="CupJoin"
-          component={CupJoin}
-          options={kickerHeader(JOIN_TEXT.kicker, JOIN_TEXT.kicker)}
-        />
-        {/* #2661: markørens kort. Skjermen setter liganavnet i toppen selv. */}
-        <Stack.Screen
-          name="MarkerApprove"
-          component={MarkerApprove}
-          options={kickerHeader(LEAGUE_TEXT.kicker, MARKER_TEXT.screenTitle)}
-        />
-        {/* #2815: kortet bak et resultat i tabellen. Skjermen setter liganavnet i toppen selv. */}
-        <Stack.Screen
-          name="LeagueCard"
-          component={LeagueCard}
-          options={kickerHeader(LEAGUE_TEXT.kicker, LEAGUE_CARD_TEXT.screenTitle)}
-        />
-        <Stack.Screen
-          name="LeagueRoundStart"
-          component={LeagueRoundStart}
-          options={kickerHeader(LEAGUE_TEXT.startKicker, LEAGUE_TEXT.startKicker)}
-        />
-        <Stack.Screen
-          name="SyncLab"
-          component={SyncLabScreen}
-          options={{ title: 'Sync-lab' }}
-        />
-      </Stack.Navigator>
+        >
+          <Stack.Screen
+            name="Home"
+            component={Home}
+            options={{
+              // #2385: Hjem har ingen navigasjonslinje (designlerretet). Datoen
+              // står øverst, og «Profil» er en lenke på datolinja i `Home.tsx`.
+              headerShown: false,
+              // Navnet leses fra den oppløste configen, ikke hardkodes (#1975):
+              // butikk-varianten setter `name` til «Tørny», og en hardkodet
+              // «Tørny Dev» ville fulgt med inn i App Store. Tittelen synes ikke
+              // på Hjem, men iOS viser den i tilbake-menyen på skjermene over.
+              title: Constants.expoConfig?.name ?? APP_NAME_FALLBACK,
+            }}
+          />
+          <Stack.Screen
+            name="CreateGame"
+            component={CreateGame}
+            options={{ title: 'Nytt spill' }}
+          />
+          <Stack.Screen
+            name="CreateCourse"
+            component={CreateCourse}
+            options={{ title: COURSE_TEXT.topTitle }}
+          />
+          <Stack.Screen
+            name="GameHome"
+            component={GameHome}
+            // Startbilletten (#2255, designlerretet): «Startbillett» som liten
+            // etikett (12 pt, setningsstor bokstav) og ingen skillelinje. Del-knappen til høyre
+            // setter skjermen selv, for bare den vet om live-følging er på.
+            options={kickerHeader(TICKET_TEXT.topTitle, TICKET_TEXT.topTitle)}
+          />
+          <Stack.Screen
+            name="Hole"
+            component={Hole}
+            // Designet (#2385): ingen «Hull N»-tittel. Hullsiden setter selv
+            // spillnavnet i toppen og Sollys og pokalen til høyre. Fra
+            // parametrene står spillnavnet og «format · bane» også når siden
+            // har kastet (#2228); pokalen er bevisst ikke med der.
+            options={({ route }) =>
+              kickerHeader(route.params.gameName ?? '', `Hull ${route.params.holeNumber}`, {
+                subtitle: route.params.topLine || undefined,
+                tone: 'gold',
+              })
+            }
+          />
+          <Stack.Screen
+            name="Scorecard"
+            component={Scorecard}
+            // Designet (#2385): «MITT SCOREKORT» i toppen, og spillnavnet stort
+            // i innholdet. Lagformatene setter sitt eget ord fra skjermen.
+            options={kickerHeader(SCORECARD_TEXT.kicker, SCORECARD_TEXT.screenTitle)}
+          />
+          <Stack.Screen
+            name="Leaderboard"
+            component={Leaderboard}
+            options={{ title: 'Resultater' }}
+          />
+          <Stack.Screen
+            name="HoleByHole"
+            component={HoleByHole}
+            options={({ route }) =>
+              kickerHeader(route.params.gameName ?? HOLES_TEXT.heading, HOLES_TEXT.heading)
+            }
+          />
+          <Stack.Screen
+            name="Approve"
+            component={Approve}
+            options={kickerHeader('', 'Godkjenn')}
+          />
+          <Stack.Screen
+            name="PaymentStatus"
+            component={PaymentStatus}
+            options={kickerHeader('', BETALING_TEXT.heading, { backLabel: END_GAME_TEXT.backToGame })}
+          />
+          <Stack.Screen
+            name="EndGame"
+            component={EndGame}
+            options={kickerHeader('', END_GAME_TEXT.heading, { backLabel: END_GAME_TEXT.backToGame })}
+          />
+          <Stack.Screen
+            name="Profile"
+            component={Profile}
+            // Eierens svar (#2256, Profil v2): den felles topp-raden med bare
+            // tilbake-pila. Er Profil en fane i bunnmenyen (#3101), har raden
+            // ingen pil. «Profil» og «Rediger» står som raden under, i innholdet
+            // (`Profile.tsx`), som i designet.
+            options={() => kickerHeader('', PROFILE_TEXT.heading, { noBack: isTabRoot('Profile', ENABLED_TABS) })}
+          />
+          <Stack.Screen
+            name="EditProfile"
+            component={EditProfile}
+            options={{ title: PROFILE_TEXT.editHeading }}
+          />
+          <Stack.Screen
+            name="DeleteAccount"
+            component={DeleteAccount}
+            options={{ title: 'Slett konto' }}
+          />
+          {/* #2332: som «Varsler»: «Profil» i toppen, og «Dine data» stort i
+              innholdet (designet «Data-forslag»). */}
+          <Stack.Screen
+            name="AccountSettings"
+            component={AccountSettings}
+            options={kickerHeader(PROFILE_TEXT.heading, PROFILE_TEXT.menuAccount, {
+              backLabel: PROFILE_TEXT.backToProfile,
+            })}
+          />
+          {/* #3019 (tegning 12): «Personvern og konto» i toppen, «Blokkerte» stort i innholdet. */}
+          <Stack.Screen
+            name="BlockedUsers"
+            component={BlockedUsers}
+            options={kickerHeader(MODERATION_TEXT.blockedBack, MODERATION_TEXT.blockedTitle)}
+          />
+          {/* Rommene under profilen (#2256, designet): «PROFIL» i toppen, og
+              sidens navn stort i innholdet. */}
+          <Stack.Screen
+            name="NotificationsAndTheme"
+            component={NotificationsAndTheme}
+            options={kickerHeader(PROFILE_TEXT.heading, PROFILE_TEXT.notificationsHeading, {
+              backLabel: PROFILE_TEXT.backToProfile,
+            })}
+          />
+          {/* #2259: «Profil» i toppen som Varsler, og «Toppliste» stort i innholdet (designet «Toppliste B»). */}
+          <Stack.Screen
+            name="Toppliste"
+            component={Toppliste}
+            options={kickerHeader(TOPPLISTE_TEXT.kicker, TOPPLISTE_TEXT.heading, {
+              backLabel: TOPPLISTE_TEXT.backLabel,
+            })}
+          />
+          {/* #2894 PR 2: toppen sier hvor lista ble åpnet fra, og «Æreslista» står stort i innholdet. */}
+          <Stack.Screen
+            name="Aeresliste"
+            component={Aeresliste}
+            options={({ route }) => kickerHeader(aereslisteKicker(route.params?.from), TOPPLISTE_TEXT.aeresHeading)}
+          />
+          {/* Eierens svar (#2256): tilbakepil, men ingen når Innboks er en fane (#3101).
+              Tittelen står i innholdet. */}
+          <Stack.Screen
+            name="Inbox"
+            component={Inbox}
+            options={() => kickerHeader('', INBOX_TEXT.heading, { noBack: isTabRoot('Inbox', ENABLED_TABS) })}
+          />
+          {/* #3101: Klubbhuset er en fane, som Hjem: ingen topp-rad og ingen pil.
+              Tittelen står øverst i innholdet. */}
+          <Stack.Screen
+            name="Klubbhus"
+            component={Klubbhus}
+            options={{ headerShown: false, gestureEnabled: false, title: KLUBBHUS_TEXT.heading }}
+          />
+          <Stack.Screen
+            name="Friends"
+            component={Friends}
+            options={({ route }) => {
+              // #2627: fra «Bli venn med …» nevner ikke toppen Profil.
+              const top = friendsTopBar(route.params?.from);
+              return kickerHeader(top.kicker, FRIENDS_TEXT.heading, { backLabel: top.backLabel });
+            }}
+          />
+          {/* Vennesiden (#2381): «Venner» eller «Liga» i toppen, og pila tilbake dit. */}
+          <Stack.Screen
+            name="FriendPage"
+            component={FriendPage}
+            options={({ route }) => {
+              const top = friendPageTopBar(route.params.from);
+              return kickerHeader(top.kicker, route.params.name || FRIENDS_TEXT.someoneFallback, {
+                backLabel: top.backLabel,
+              });
+            }}
+          />
+          {/* «Bli venn med …» (#2627): «LEGG TIL VENN» i toppen, som nettsiden,
+              og eierens navn stort i innholdet. */}
+          <Stack.Screen
+            name="FriendLink"
+            component={FriendLink}
+            options={kickerHeader(FRIEND_LINK_TEXT.kicker, FRIEND_LINK_TEXT.kicker)}
+          />
+          {/* Invitasjonen (#2748): vises bare når den ikke gir et spill å åpne. */}
+          <Stack.Screen
+            name="InvitationLink"
+            component={InvitationLink}
+            options={kickerHeader(INVITATION_LINK_TEXT.kicker, INVITATION_LINK_TEXT.kicker)}
+          />
+          {/* Den delte påmeldingslenka (#2748): «Meld meg på» eller «Be om å bli med». */}
+          <Stack.Screen
+            name="RoundInvite"
+            component={RoundInvite}
+            options={kickerHeader(ROUND_INVITE_TEXT.kicker, ROUND_INVITE_TEXT.kicker)}
+          />
+          {/* #2840 del 3: lagsiden, bekreftelsene og «Velg en venn». */}
+          <Stack.Screen
+            name="TeamPage"
+            component={TeamPage}
+            options={kickerHeader(TEAM_PAGE_TEXT.heading, TEAM_PAGE_TEXT.heading)}
+          />
+          <Stack.Screen
+            name="TeamRemoveConfirm"
+            component={TeamRemoveConfirm}
+            options={kickerHeader(TEAM_PAGE_TEXT.remove, TEAM_PAGE_TEXT.remove)}
+          />
+          <Stack.Screen
+            name="TeamTransferConfirm"
+            component={TeamTransferConfirm}
+            options={kickerHeader(TEAM_PAGE_TEXT.transfer, TEAM_PAGE_TEXT.transfer)}
+          />
+          <Stack.Screen
+            name="TeamSlotPicker"
+            component={TeamSlotPicker}
+            options={kickerHeader(TEAM_PAGE_TEXT.pickFriend, TEAM_PAGE_TEXT.pickFriend)}
+          />
+          {/* Terminlista (#2838): «Finn turneringer», åpne runder du kan bli med på. */}
+          <Stack.Screen
+            name="Terminliste"
+            component={Terminliste}
+            options={kickerHeader(TERMIN_TEXT.kicker, TERMIN_TEXT.kicker)}
+          />
+          {/* Rundedagboka (#2265, designlerretet): «HISTORIKK» i toppen og
+              «Rundedagboka» stort i innholdet. Pila sier hvor den fører. */}
+          <Stack.Screen
+            name="RoundDiary"
+            component={RoundDiary}
+            options={({ route }) =>
+              kickerHeader(HISTORY_TEXT.kicker, HISTORY_TEXT.kicker, {
+                backLabel: route.params?.from === 'home' ? undefined : PROFILE_TEXT.backToProfile,
+              })
+            }
+          />
+          <Stack.Screen
+            name="RoundStats"
+            component={RoundStats}
+            options={kickerHeader(HISTORY_TEXT.kicker, HISTORY_TEXT.statsTitle)}
+          />
+          {/* Kavalkaden (#2265 PR 2): «KAVALKADEN» i toppen, som webbens side. */}
+          <Stack.Screen
+            name="Kavalkade"
+            component={Kavalkade}
+            options={kickerHeader(KAVALKADE_TEXT.kicker, KAVALKADE_TEXT.kicker)}
+          />
+          {/* Ligaen (#2638 Del 2, tegningene 2–6): «LIGA» og «START RUNDE» i
+              toppen, som nettsiden. */}
+          <Stack.Screen
+            name="League"
+            component={League}
+            options={kickerHeader(LEAGUE_TEXT.kicker, LEAGUE_TEXT.kicker)}
+          />
+          {/* «Bli med i liga» (#2748): samme ord i toppen som nettsiden, og
+              liganavnet stort i innholdet. */}
+          <Stack.Screen
+            name="LeagueJoin"
+            component={LeagueJoin}
+            options={kickerHeader(LEAGUE_JOIN_TEXT.kicker, LEAGUE_JOIN_TEXT.kicker)}
+          />
+          <Stack.Screen
+            name="LeagueLeave"
+            component={LeagueLeave}
+            options={kickerHeader(LEAGUE_TEXT.kicker, LEAGUE_TEXT.kicker)}
+          />
+          {/* Cup-rommet (#2752): «Cup» i toppen, som nettsiden. */}
+          <Stack.Screen
+            name="Cup"
+            component={Cup}
+            options={kickerHeader(CUP_APP_TEXT.kicker, CUP_APP_TEXT.kicker)}
+          />
+          <Stack.Screen
+            name="CupManage"
+            component={CupManage}
+            options={kickerHeader(MANAGE_APP_TEXT.kicker, MANAGE_APP_TEXT.kicker)}
+          />
+          <Stack.Screen
+            name="CupWithdraw"
+            component={CupWithdraw}
+            options={kickerHeader(WITHDRAW_TEXT.kicker, WITHDRAW_TEXT.kicker)}
+          />
+          <Stack.Screen
+            name="CupSwapPlayer"
+            component={CupSwapPlayer}
+            options={kickerHeader(SWAP_TEXT.heading, SWAP_TEXT.heading)}
+          />
+          <Stack.Screen
+            name="CupSideAwards"
+            component={CupSideAwards}
+            options={kickerHeader(SIDE_AWARD_TEXT.heading, SIDE_AWARD_TEXT.heading)}
+          />
+          <Stack.Screen
+            name="CupFinish"
+            component={CupFinish}
+            options={kickerHeader(FINISH_TEXT.button, FINISH_TEXT.button)}
+          />
+          <Stack.Screen
+            name="CupMatchBoard"
+            component={CupMatchBoard}
+            options={({ route }) => kickerHeader(route.params.label, route.params.label)}
+          />
+          <Stack.Screen
+            name="CupGenerate"
+            component={CupGenerate}
+            options={kickerHeader(GENERATE_TEXT.door, GENERATE_TEXT.door)}
+          />
+          <Stack.Screen
+            name="CupLineup"
+            component={CupLineup}
+            options={kickerHeader(LINEUP_TEXT.pageTitle, LINEUP_TEXT.pageTitle)}
+          />
+          <Stack.Screen
+            name="CreateCup"
+            component={CreateCup}
+            options={({ route }) => {
+              const title = route.params?.cupId ? SETUP_APP_TEXT.setup : SETUP_APP_TEXT.newCup;
+              return kickerHeader(title, title);
+            }}
+          />
+          <Stack.Screen
+            name="CupParticipants"
+            component={CupParticipants}
+            options={kickerHeader(PLAYERS_TEXT.pageTitle, PLAYERS_TEXT.pageTitle)}
+          />
+          <Stack.Screen
+            name="CupRemovePlayer"
+            component={CupRemovePlayer}
+            options={kickerHeader(REMOVE_TEXT.kicker, REMOVE_TEXT.kicker)}
+          />
+          <Stack.Screen
+            name="CupDelete"
+            component={CupDelete}
+            options={kickerHeader(DELETE_TEXT.kicker, DELETE_TEXT.kicker)}
+          />
+          <Stack.Screen
+            name="CupDeleteSession"
+            component={CupDeleteSession}
+            options={kickerHeader(DELETE_TEXT.kicker, DELETE_TEXT.kicker)}
+          />
+          <Stack.Screen
+            name="CupJoin"
+            component={CupJoin}
+            options={kickerHeader(JOIN_TEXT.kicker, JOIN_TEXT.kicker)}
+          />
+          {/* #2661: markørens kort. Skjermen setter liganavnet i toppen selv. */}
+          <Stack.Screen
+            name="MarkerApprove"
+            component={MarkerApprove}
+            options={kickerHeader(LEAGUE_TEXT.kicker, MARKER_TEXT.screenTitle)}
+          />
+          {/* #2815: kortet bak et resultat i tabellen. Skjermen setter liganavnet i toppen selv. */}
+          <Stack.Screen
+            name="LeagueCard"
+            component={LeagueCard}
+            options={kickerHeader(LEAGUE_TEXT.kicker, LEAGUE_CARD_TEXT.screenTitle)}
+          />
+          <Stack.Screen
+            name="LeagueRoundStart"
+            component={LeagueRoundStart}
+            options={kickerHeader(LEAGUE_TEXT.startKicker, LEAGUE_TEXT.startKicker)}
+          />
+          <Stack.Screen
+            name="SyncLab"
+            component={SyncLabScreen}
+            options={{ title: 'Sync-lab' }}
+          />
+        </Stack.Navigator>
+      </TabBarFrame>
     </NavigationContainer>
   );
   return <ErrorBoundary variant="noBack">{navigator}</ErrorBoundary>;

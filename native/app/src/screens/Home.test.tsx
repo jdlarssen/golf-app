@@ -1049,6 +1049,33 @@ describe('konvolutten', () => {
   });
 });
 
+// #3101: konvolutten og pillen med bunnmenyen. Eierens svar 18.12: innboksen og
+// HCP-pillen er som i dag. Konvolutten går bare når Innboks blir en fane.
+describe('med bunnmenyen (#3101)', () => {
+  const { ENABLED_TABS } = require('../lib/tabBar') as typeof import('../lib/tabBar');
+  const shipped = { ...ENABLED_TABS };
+  afterEach(() => Object.assign(ENABLED_TABS, shipped));
+
+  it('Hjem, Klubbhuset og Profil: konvolutten med tallet og pillen står som før', async () => {
+    Object.assign(ENABLED_TABS, { clubhouse: true });
+    mockState.unread = 2;
+    await renderHome().view;
+    expect(await screen.findByTestId('inbox-unread-count')).toHaveTextContent('2');
+    expect(screen.getByTestId('open-inbox')).toBeTruthy();
+    expect(screen.getByTestId('open-profile').props.accessibilityLabel).toBe('Profil, handicap 12,4');
+  });
+
+  it('med Innboks som fane er konvolutten borte, og tallet hentes ikke her', async () => {
+    Object.assign(ENABLED_TABS, { clubhouse: true, inbox: true });
+    const { fetchInboxUnreadCount } = require('../data/inbox') as { fetchInboxUnreadCount: jest.Mock };
+    fetchInboxUnreadCount.mockClear();
+    await renderHome().view;
+    expect(await screen.findByTestId('open-profile')).toBeTruthy();
+    expect(screen.queryByTestId('open-inbox')).toBeNull();
+    expect(fetchInboxUnreadCount).not.toHaveBeenCalled();
+  });
+});
+
 // #3042 K7-5: et spill som er startet, står med tida det ble startet, ikke den
 // planlagte. Regelen er `roundStartIso`, den samme som billetten og dagboka.
 it('#3042 K7-5: «Flere runder i gang» viser når runden ble startet', async () => {

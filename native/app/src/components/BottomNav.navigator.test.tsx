@@ -1,0 +1,248 @@
+// #3101: bunnmenyen i en ekte navigator (Type C). Ruteren, native-stack og
+// `TabBarFrame` er ekte; skjermene er stubber, unntatt Klubbhuset og «Ny bane», der
+// veien tilbake etter en lagret bane er det som testes. `goBack()` er det Androids
+// tilbakeknapp sender. Selve trykket på telefonen står i tapptesten.
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { useEffect } from 'react';
+import { Text, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { createCourse } from '../data/createCourse';
+import { fetchOwnCourses } from '../data/courses';
+import { fetchInboxUnreadCount } from '../data/inbox';
+import { ENABLED_TABS } from '../lib/tabBar';
+import type { RootStackParamList } from '../navigation';
+import { CreateCourse } from '../screens/CreateCourse';
+import { Klubbhus } from '../screens/Klubbhus';
+import { SessionProvider } from '../session';
+import { TabBarFrame } from './BottomNav';
+
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => ({
+  ...require('../test/syncTriggersMock'),
+  isDeviceOnline: () => true,
+}));
+jest.mock('../data/inbox', () => ({ fetchInboxUnreadCount: jest.fn(async () => 0) }));
+jest.mock('../data/courses', () => ({ fetchOwnCourses: jest.fn(async () => []) }));
+jest.mock('../data/createGame', () => ({
+  fetchCourses: jest.fn(async () => [
+    { id: 'c-losby', name: 'Losby Golfklubb', tees: [{ id: 't1', name: 'Gul' }] },
+    { id: 'c-byneset', name: 'Byneset North', tees: [{ id: 't2', name: 'Gul' }, { id: 't3', name: 'Rød' }] },
+  ]),
+}));
+jest.mock('../data/similarCourses', () => ({ fetchSimilarCourses: jest.fn(async () => []) }));
+jest.mock('../data/createCourse', () => ({ createCourse: jest.fn() }));
+// Tastaturet: jest har ingen, så testen sier selv når det er oppe.
+const mockKeyboard = { shown: false };
+jest.mock('./KeyboardInset', () => ({
+  ...jest.requireActual('./KeyboardInset'),
+  useKeyboardShown: () => mockKeyboard.shown,
+}));
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const ref = createNavigationContainerRef<RootStackParamList>();
+
+let homeMounts = 0;
+const HomeStub = () => {
+  useEffect(() => {
+    homeMounts += 1;
+  }, []);
+  return <View testID="home-stub" />;
+};
+/** Skriver luften skjermen får nederst, så testen ser hva menyen gjør med den. */
+const Stub = ({ route }: { route: { name: string } }) => {
+  const insets = useSafeAreaInsets();
+  return <Text testID={`stub-${route.name}`}>{`bottom:${insets.bottom}`}</Text>;
+};
+
+const shipped = { ...ENABLED_TABS };
+beforeEach(() => {
+  homeMounts = 0;
+  mockKeyboard.shown = false;
+  Object.assign(ENABLED_TABS, { clubhouse: true });
+});
+afterEach(() => Object.assign(ENABLED_TABS, shipped));
+
+async function renderApp() {
+  await render(
+    <SafeAreaProvider
+      initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, bottom: 34, left: 0, right: 0 } }}
+    >
+      <SessionProvider value={{ userId: 'me', email: 'kari@example.test' }}>
+        <NavigationContainer ref={ref}>
+          <TabBarFrame navigationRef={ref}>
+            <Stack.Navigator>
+              <Stack.Screen name="Home" component={HomeStub} />
+              <Stack.Screen name="GameHome" component={Stub} />
+              <Stack.Screen name="Hole" component={Stub} />
+              <Stack.Screen name="CreateGame" component={Stub} />
+              <Stack.Screen name="CreateCup" component={Stub} />
+              <Stack.Screen name="Profile" component={Stub} />
+              <Stack.Screen name="EditProfile" component={Stub} />
+              <Stack.Screen name="Inbox" component={Stub} />
+              <Stack.Screen name="League" component={Stub} />
+              <Stack.Screen name="Klubbhus" component={Klubbhus} />
+              <Stack.Screen name="CreateCourse" component={CreateCourse} />
+            </Stack.Navigator>
+          </TabBarFrame>
+        </NavigationContainer>
+      </SessionProvider>
+    </SafeAreaProvider>,
+  );
+}
+
+const stack = () => ref.getRootState()?.routes.map((route) => route.name);
+const selected = () =>
+  within(screen.getByTestId('bottom-nav'))
+    .getAllByRole('tab')
+    .filter((tab) => tab.props.accessibilityState?.selected)
+    .map((tab) => tab.props.testID as string);
+
+async function go<N extends keyof RootStackParamList>(...args: [N, RootStackParamList[N]?]) {
+  await act(async () => {
+    (ref.navigate as (name: N, params?: RootStackParamList[N]) => void)(...args);
+  });
+}
+
+it('menyen står på Hjem med Hjem, Klubbhuset og Profil, og Hjem er markert', async () => {
+  await renderApp();
+  const tabs = within(await screen.findByTestId('bottom-nav')).getAllByRole('tab');
+  expect(tabs.map((tab) => tab.props.accessibilityLabel)).toEqual(['Hjem', 'Klubbhuset', 'Profil']);
+  expect(selected()).toEqual(['tab-home']);
+});
+
+it('appens fanevalg (Klubbhuset av) gir ingen meny', async () => {
+  Object.assign(ENABLED_TABS, shipped);
+  await renderApp();
+  await screen.findByTestId('home-stub');
+  expect(screen.queryByTestId('bottom-nav')).toBeNull();
+});
+
+it('Profil fra spillets side gir [Hjem, Profil], og tilbake går til Hjem', async () => {
+  await renderApp();
+  await go('GameHome', { gameId: 'g1' });
+  expect(selected()).toEqual(['tab-home']);
+  const homeKey = ref.getRootState()?.routes[0]?.key;
+
+  await fireEvent.press(screen.getByTestId('tab-profile'));
+  expect(stack()).toEqual(['Home', 'Profile']);
+  expect(ref.getRootState()?.routes[0]?.key).toBe(homeKey);
+  expect(selected()).toEqual(['tab-profile']);
+
+  await act(async () => {
+    ref.goBack();
+  });
+  expect(stack()).toEqual(['Home']);
+  expect(homeMounts).toBe(1);
+});
+
+it('Hjem fra Profil gir [Hjem] uten at Hjem monteres på nytt', async () => {
+  await renderApp();
+  await fireEvent.press(await screen.findByTestId('tab-profile'));
+  await go('EditProfile');
+  expect(selected()).toEqual(['tab-profile']);
+
+  await fireEvent.press(screen.getByTestId('tab-home'));
+  expect(stack()).toEqual(['Home']);
+  expect(homeMounts).toBe(1);
+});
+
+it('et trykk på fanen du står på, gjør ingenting', async () => {
+  await renderApp();
+  await fireEvent.press(await screen.findByTestId('tab-profile'));
+  const before = ref.getRootState();
+  await fireEvent.press(screen.getByTestId('tab-profile'));
+  expect(ref.getRootState()).toBe(before);
+});
+
+it.each(['Hole', 'CreateGame', 'CreateCup'] as const)('menyen står ikke på %s', async (route) => {
+  await renderApp();
+  await go('GameHome', { gameId: 'g1' });
+  expect(screen.getByTestId('bottom-nav')).toBeTruthy();
+  if (route === 'Hole') await go('Hole', { gameId: 'g1', holeNumber: 1 });
+  else await go(route);
+  expect(screen.queryByTestId('bottom-nav')).toBeNull();
+});
+
+it('menyen står ikke på «Ny bane»', async () => {
+  await renderApp();
+  await go('CreateCourse', { returnTo: 'Klubbhus' });
+  expect(await screen.findByTestId('create-course-screen')).toBeTruthy();
+  expect(screen.queryByTestId('bottom-nav')).toBeNull();
+});
+
+it('menyen er borte mens tastaturet er oppe', async () => {
+  mockKeyboard.shown = true;
+  await renderApp();
+  await screen.findByTestId('home-stub');
+  expect(screen.queryByTestId('bottom-nav')).toBeNull();
+});
+
+it('menyen tar systemlinja, og skjermen over får ingen luft for den i tillegg', async () => {
+  await renderApp();
+  await go('GameHome', { gameId: 'g1' });
+  expect(screen.getByTestId('stub-GameHome')).toHaveTextContent('bottom:0');
+  // På hullsiden står ingen meny, og skjermen får systemlinja selv.
+  await go('Hole', { gameId: 'g1', holeNumber: 1 });
+  expect(screen.getByTestId('stub-Hole')).toHaveTextContent('bottom:34');
+});
+
+it('en skjerm åpnet utenfra (varsel, lenke) får riktig fane markert', async () => {
+  await renderApp();
+  await go('League', { leagueId: 'l1' });
+  expect(selected()).toEqual(['tab-home']);
+  await go('EditProfile');
+  expect(selected()).toEqual(['tab-profile']);
+});
+
+it('Innboks som fane: prikken følger tallet fra serveren', async () => {
+  Object.assign(ENABLED_TABS, { inbox: true });
+  (fetchInboxUnreadCount as jest.Mock).mockResolvedValue(2);
+  await renderApp();
+  expect(await screen.findByTestId('tab-inbox-dot')).toBeTruthy();
+  expect(screen.getByTestId('tab-inbox').props.accessibilityLabel).toBe('Innboks, 2 uleste');
+
+  await fireEvent.press(screen.getByTestId('tab-inbox'));
+  expect(stack()).toEqual(['Home', 'Inbox']);
+  expect(selected()).toEqual(['tab-inbox']);
+});
+
+describe('Klubbhuset', () => {
+  it('fanen åpner Klubbhuset, markert, med «Baner»', async () => {
+    await renderApp();
+    await fireEvent.press(await screen.findByTestId('tab-clubhouse'));
+    expect(stack()).toEqual(['Home', 'Klubbhus']);
+    expect(selected()).toEqual(['tab-clubhouse']);
+    expect(await screen.findByRole('header', { name: 'Klubbhuset' })).toBeTruthy();
+    expect(screen.getByTestId('klubbhus-section-courses')).toBeTruthy();
+  });
+
+  it('«Legg til en bane» lagrer og fører tilbake til Klubbhuset, med banen i lista', async () => {
+    (createCourse as jest.Mock).mockResolvedValueOnce({ ok: true, courseId: 'c-new' });
+    await renderApp();
+    await fireEvent.press(await screen.findByTestId('tab-clubhouse'));
+    expect(await screen.findByTestId('klubbhus-own-empty')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('klubbhus-add-course'));
+    expect(stack()).toEqual(['Home', 'Klubbhus', 'CreateCourse']);
+    await fireEvent.changeText(await screen.findByTestId('course-name'), 'Ny bane');
+    for (let hole = 1; hole <= 18; hole++) {
+      await fireEvent.changeText(screen.getByTestId(`course-index-1-${hole}`), String(hole));
+    }
+    await fireEvent.press(screen.getByTestId('tee-chip-yellow'));
+    await fireEvent.changeText(screen.getByTestId('tee-0-slope-mens'), '125');
+    await fireEvent.changeText(screen.getByTestId('tee-0-cr-mens'), '70,5');
+
+    (fetchOwnCourses as jest.Mock).mockResolvedValue([
+      { id: 'c-new', name: 'Ny bane', holeCount: 18, par: 72, teeCount: 1 },
+    ]);
+    await fireEvent.press(screen.getByTestId('course-save'));
+
+    expect(stack()).toEqual(['Home', 'Klubbhus']);
+    expect(await screen.findByTestId('klubbhus-course-c-new')).toHaveTextContent('Ny bane18 hull · par 72 · 1 tee');
+    expect(selected()).toEqual(['tab-clubhouse']);
+  });
+});

@@ -10,13 +10,15 @@
 // ikke om runden. De bor i profil-rommet nå. Hjem handler igjen bare om spill.
 //
 // #2385: Hjem har ingen navigasjonslinje (designlerretet). Veien til
-// profil-rommet er HCP-pillen oppe til høyre, til bunnmenyen kommer (Hjem v2,
-// eierens svar 30.09: «Trykk på HCP-pillen»). Uten handicap viser pillen bare
+// profil-rommet er HCP-pillen oppe til høyre (Hjem v2, eierens svar 30.09:
+// «Trykk på HCP-pillen»). Den står også med bunnmenyen (#3101, eierens svar
+// 18.12: «hcp kan være som i dag»). Uten handicap viser pillen bare
 // fornavnet, og er profilen ikke hentet, står lenka «Profil» der pillen skulle
 // stått, så profilen aldri blir uten dør.
 //
-// #2759: konvolutten ved siden av pillen åpner innboksen, til bunnmenyen kommer
-// (eierens svar 02.11: «Ja, knapp på Hjem»). Tallet kommer fra serveren ved fokus og
+// #2759: konvolutten ved siden av pillen åpner innboksen (eierens svar 02.11: «Ja,
+// knapp på Hjem»). Den står så lenge Innboks ikke er en fane i bunnmenyen (#3101,
+// eierens svar 18.12: «innboks kan være som i dag»). Tallet kommer fra serveren ved fokus og
 // når appen kommer i forgrunnen, uten realtime: det samme kallet merker sakene som
 // er gjort, så tallet faller uten at innboksen åpnes. Feiler kallet, står det forrige.
 //
@@ -104,6 +106,7 @@ import { roundStartIso } from '../lib/roundStart';
 import { holeHeaderParams } from '../lib/holeHeader';
 import { HOME_TEXT, hcpA11yLabel, profileA11yLabel } from '../lib/homeCopy';
 import { inboxButtonLabel } from '../lib/inboxCopy';
+import { ENABLED_TABS, visibleTabs } from '../lib/tabBar';
 import { LEAGUE_TEXT } from '../lib/leagueCopy';
 import { MARKER_TEXT, markerCardSubtitle } from '../lib/markerCopy';
 import { formatWeekdayDayMonth } from '../lib/homeDates';
@@ -167,6 +170,8 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
 
   const [unread, setUnread] = useState(0);
   const latestUnread = useRef(0);
+  // #3101: er Innboks en fane, har menyen prikken, og konvolutten er borte herfra.
+  const envelope = !visibleTabs(ENABLED_TABS).includes('inbox');
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -174,10 +179,12 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
     // Hilsenen og HCP-pillen. Best-effort: uten profil står bare datoen.
     void fetchOwnProfile(userId).then(setProfile, () => undefined);
     // Tallet på konvolutten. Bare det siste svaret teller.
-    const unreadCall = ++latestUnread.current;
-    void fetchInboxUnreadCount().then((count) => {
-      if (count !== null && unreadCall === latestUnread.current) setUnread(count);
-    });
+    if (envelope) {
+      const unreadCall = ++latestUnread.current;
+      void fetchInboxUnreadCount().then((count) => {
+        if (count !== null && unreadCall === latestUnread.current) setUnread(count);
+      });
+    }
     // Ligaene: best-effort, og en feil skjuler seksjonen.
     void fetchMyLeagues().then(
       (result) => {
@@ -230,7 +237,7 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
     } finally {
       setRefreshing(false);
     }
-  }, [userId]);
+  }, [userId, envelope]);
 
   // Cachen først, så nettet. To effekter fordi cachen bare skal leses én gang.
   useEffect(() => {
@@ -493,7 +500,7 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
           profile={profile}
           onProfile={() => navigation.navigate('Profile')}
           unread={unread}
-          onInbox={() => navigation.navigate('Inbox')}
+          onInbox={envelope ? () => navigation.navigate('Inbox') : null}
         />
 
         {/* #2758: spørsmålet om varsler, aldri midt i en runde. */}
@@ -671,7 +678,8 @@ function Top({
   profile: OwnProfile | null;
   onProfile: () => void;
   unread: number;
-  onInbox: () => void;
+  /** `null` når Innboks er en fane i bunnmenyen: da står ingen konvolutt (#3101). */
+  onInbox: (() => void) | null;
 }) {
   const { colors } = useTheme();
   const name = profile ? (firstName(profile.name) ?? HOME_TEXT.playerFallback) : null;
@@ -744,21 +752,23 @@ function Top({
             {dot}
           </Tap>
         )}
-        <Tap
-          onPress={onInbox}
-          hitSlop={HCP_SLOP}
-          accessibilityRole="button"
-          accessibilityLabel={inboxButtonLabel(unread)}
-          style={[styles.inbox, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          testID="open-inbox"
-        >
-          <KonvoluttIcon size={20} color={colors.primary} />
-          {unread > 0 ? (
-            <Text style={[styles.inboxCount, { color: colors.text }]} testID="inbox-unread-count">
-              {unread}
-            </Text>
-          ) : null}
-        </Tap>
+        {onInbox ? (
+          <Tap
+            onPress={onInbox}
+            hitSlop={HCP_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={inboxButtonLabel(unread)}
+            style={[styles.inbox, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            testID="open-inbox"
+          >
+            <KonvoluttIcon size={20} color={colors.primary} />
+            {unread > 0 ? (
+              <Text style={[styles.inboxCount, { color: colors.text }]} testID="inbox-unread-count">
+                {unread}
+              </Text>
+            ) : null}
+          </Tap>
+        ) : null}
       </View>
     </View>
   );

@@ -116,6 +116,15 @@ export const ReplayIcon = (props: IconProps) => (
   </LineIcon>
 );
 
+/** #3101: Hjem-fanen i bunnmenyen, fra webbens sett. */
+export const HjemIcon = (props: IconProps) => (
+  <LineIcon {...props}>
+    <Path d="M 4 11 L 12 4 L 20 11" />
+    <Path d="M 6 9.5 L 6 20 L 18 20 L 18 9.5" />
+    <Path d="M 10 20 L 10 14 L 14 14 L 14 20" />
+  </LineIcon>
+);
+
 export const ProfilIcon = (props: IconProps) => (
   <LineIcon {...props}>
     <Circle cx="12" cy="8" r="3.5" />
