@@ -102,6 +102,13 @@ describe('patsomeBoardFor, mot tegningen', () => {
     expect(model.rows[0]!.members).toBe('Eirik, Hanne');
     // #3113: kortet raden åpner, er den første på navnelinja: deg på ditt lag.
     expect([model.rows[1]!.cardUserId, model.rows[0]!.cardUserId]).toEqual(['me', 'eirik']);
+    // En som har trukket seg, har ingen brikke: kortet peker på den neste på linja.
+    const withdrawn = patsomeBoardFor({
+      bundle: { ...bundle('finished'), players: bundle('finished').players.map((p) => (p.userId === 'eirik' ? { ...p, withdrawnAt: '2026-09-29T10:00:00.000Z' } : p)) },
+      scores: FINISHED_SCORES,
+      userId: 'me',
+    })!;
+    expect(withdrawn.rows.find((r) => r.members.includes('Hanne'))?.cardUserId).toBe('hanne');
     // T2 er helt likt: ingen «avgjort på» mellom dem.
     expect(model.rows.map((r) => r.note)).toEqual([null, null, null, null]);
     expect(model.strip).toEqual({

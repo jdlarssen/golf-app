@@ -27,7 +27,7 @@ import { formatMessage } from './kavalkadeCopy';
 import { hasAnyStroke, leaderboardVisibility } from './leaderboardModel';
 import { asModeConfig, computeGameLeaderboard } from './scoringContext';
 import { DECIDED_TEXT, placeText, srPartText, stripAction, stripPlace } from './soloBoard';
-import { teamMembers, type TeamBoardStrip } from './teamBoard';
+import { cardOwner, teamMembers, type TeamBoardStrip } from './teamBoard';
 
 export function hasPatsomeBoard(game: Pick<BundleGame, 'gameMode'>): boolean {
   return game.gameMode === 'patsome';
@@ -243,7 +243,7 @@ export function patsomeBoardFor(opts: {
       ]
         .filter(Boolean)
         .join('. '),
-      cardUserId: team.ids[0] ?? null,
+      cardUserId: cardOwner(bundle, team.ids),
     };
   });
 

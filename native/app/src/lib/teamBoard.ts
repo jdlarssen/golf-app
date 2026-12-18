@@ -296,7 +296,7 @@ export function teamMembers(
  * #3113: kortet raden åpner, den første på navnelinja som fortsatt er med. En
  * som har trukket seg, har ingen brikke på kortskjermen. `null` når ingen er igjen.
  */
-function cardOwner(bundle: GameBundle, ids: readonly string[]): string | null {
+export function cardOwner(bundle: GameBundle, ids: readonly string[]): string | null {
   const active = new Set(bundle.players.filter((player) => player.withdrawnAt == null).map((player) => player.userId));
   return ids.find((id) => active.has(id)) ?? null;
 }
