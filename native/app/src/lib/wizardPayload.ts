@@ -30,7 +30,7 @@ import {
   defaultTeamSizeForMode,
   offersNgfWeighting,
 } from '../../../../lib/games/formatSetupDefaults';
-import { defaultFlightForTeam } from '../../../../lib/games/teamFormatLimits';
+import { publishedFlight } from '../../../../lib/wizard/teamsScreenRules';
 import {
   DEFAULT_TEE_INTERVAL_MINUTES,
   isStandaloneRound,
@@ -68,9 +68,9 @@ export interface DraftPlayer {
    */
   teamNumber: number | null;
   /**
-   * #3097 PR 5: flighten i best ball, valgt på lagskjermen. Utelatt eller `null` =
-   * lagets standard (`defaultFlightForTeam`, to par per flight), som nettet. De
-   * andre lagformatene har flight = lag og leser den ikke.
+   * #3097 PR 5: flighten i best ball og Florida, som nettet (`publishedFlight`).
+   * Utelatt eller `null` = lagets standard (to par per flight). De andre
+   * lagformatene har flight = lag og leser den ikke.
    */
   flightNumber?: number | null;
   /**
@@ -404,13 +404,22 @@ function orderedSlots(draft: GameDraft): PlayerSlot[] {
       return {
         userId: player.userId,
         team,
-        flight:
-          // Best ball: webbens standard-flight, to par per flight
-          // (`defaultFlightForTeam`, #2148). Alle andre lag-formater setter
-          // flight = lag. Flight kan ikke utelates: DB-CHECK-en
-          // `game_players_team_flight_consistency` krever lag og flight sammen.
-          // #3097 PR 5: flighten fra lagskjermen går foran standarden.
-          draft.gameMode === 'best_ball' ? (player.flightNumber ?? defaultFlightForTeam(team)) : team,
+        // Nettets regel (`publishedFlight`, #3097): best ball og Florida tar
+        // flighten fra lagskjermen, ellers lagets standard (to par per flight);
+        // de andre lagformatene sender flight = lag. Flight kan ikke utelates:
+        // DB-CHECK-en `game_players_team_flight_consistency` krever begge.
+        flight: publishedFlight(
+          {
+            isParStableford: isParStableford(draft.gameMode, draft.setup),
+            isTexas: draft.gameMode === 'texas_scramble',
+            isAmbrose: draft.gameMode === 'ambrose',
+            isShamble: draft.gameMode === 'shamble',
+            isPatsome: draft.gameMode === 'patsome',
+            isTeamMatchplay: draft.gameMode === 'greensome_matchplay',
+          },
+          team,
+          player.flightNumber,
+        ),
       };
     });
 }

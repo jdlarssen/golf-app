@@ -361,6 +361,21 @@ describe('useGameFormState — drawRandomTeams følger valgt lagstørrelse (#201
     return result;
   }
 
+  // #3097: Florida keeps the held flight, the team's default after a draw
+  // (`publishedFlight`); the app's payload locks the same numbers.
+  it('Florida à 4 med 12: flight er lagets standard, ikke laget', () => {
+    const result = setupDraw('florida_scramble', 4, 12);
+    act(() => {
+      result.current.drawRandomTeams();
+    });
+    const flights = result.current.orderedPayload.map((r) => [r.team_number, r.flight_number]);
+    expect(flights).toEqual([
+      [1, 1], [1, 1], [1, 1], [1, 1],
+      [2, 1], [2, 1], [2, 1], [2, 1],
+      [3, 2], [3, 2], [3, 2], [3, 2],
+    ]);
+  });
+
   it.each([
     ['texas_scramble', 3, 12, 4],
     ['ambrose', 3, 12, 4],

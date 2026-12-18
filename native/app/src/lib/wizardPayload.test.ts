@@ -1179,3 +1179,20 @@ describe('«Tid mellom flightene» og flight i best ball (#3097 PR 5)', () => {
     ]);
   });
 });
+
+describe('Florida: flight som nettet (#3097 PR 5)', () => {
+  // Skjemafeltene følger nettets `orderedPayload` (`publishedFlight`): flighten
+  // arrangøren holder, ellers lagets standard. `useGameFormState.test.ts` låser de
+  // samme tallene for nettet. Den delte byggeren (`parseTeamSlotPlayers`) lagrer
+  // så flight = lag for Florida, likt fra begge flatene.
+  it('12 à 4 i tre lag: skjemaet sender 1, 1 og 2; raden lagres med flight = lag', () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `f${i + 1}`);
+    const players: DraftPlayer[] = ids.map((userId, i) => ({ userId, teeGender: 'M', teamNumber: Math.floor(i / 4) + 1 }));
+    const { form, payload } = buildDraftPayload(draft({ gameMode: 'florida_scramble', players, setup: { teamSize: 4 } }));
+    expect(ids.map((_, i) => form.get(`player_${i}_flight`))).toEqual([
+      '1', '1', '1', '1', '1', '1', '1', '1', '2', '2', '2', '2',
+    ]);
+    expect(payload.errorCode).toBeUndefined();
+    expect(payload.players.every((p) => p.flight_number === p.team_number)).toBe(true);
+  });
+});
