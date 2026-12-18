@@ -3,7 +3,6 @@ import {
   formatTeeOffDate as formatTeeOffDateNb,
   formatTeeOffTime as formatTeeOffTimeNb,
   formatDayMonth as formatDayMonthNb,
-  osloParts,
 } from '@/lib/format/teeOff';
 import {
   formatShortDateNb as formatShortDateNbLegacy,
@@ -12,6 +11,7 @@ import {
 } from '@/lib/format/date';
 import { formatRelativeNb as formatRelativeNbLegacy } from '@/lib/format/relativeTimeNb';
 import { osloDayNumber } from '@/lib/format/osloCalendar';
+import { teeOffZoneSuffix, zoneParts } from '@/lib/format/zoneTime';
 
 /**
  * Locale-aware date/number formatting (#475).
@@ -103,11 +103,15 @@ const OSLO = 'Europe/Oslo';
  * (24-hour HH:MM, Oslo wall-clock — same format regardless of locale).
  * Delegates to the legacy helper for 'no' to guarantee byte-identical output.
  */
-export function formatTeeOffTimeLocale(date: Date, locale: AppLocale): string {
-  if (locale === 'no') return formatTeeOffTimeNb(date);
-  // All locales: 24-hour HH:MM in Oslo time.
+export function formatTeeOffTimeLocale(
+  date: Date,
+  locale: AppLocale,
+  zone: string = OSLO,
+): string {
+  if (locale === 'no') return formatTeeOffTimeNb(date, zone);
+  // All locales: 24-hour HH:MM in the round's zone (#3099; Oslo by default).
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: OSLO,
+    timeZone: zone,
     hour12: false,
     hour: '2-digit',
     minute: '2-digit',
@@ -156,12 +160,16 @@ export function formatDayChoiceLocale(day: string, locale: AppLocale): string {
   return `${capitalised} ${formatShortDayMonthLocale(noon, locale)}`;
 }
 
-export function formatTeeOffDateLocale(date: Date, locale: AppLocale): string {
-  if (locale === 'no') return formatTeeOffDateNb(date);
+export function formatTeeOffDateLocale(
+  date: Date,
+  locale: AppLocale,
+  zone: string = OSLO,
+): string {
+  if (locale === 'no') return formatTeeOffDateNb(date, zone);
   // Locale-driven: weekday short, day numeric, month short, no year. nb-NO
   // delegates above; every other locale renders in its own language via Intl.
   const fmt = new Intl.DateTimeFormat(intlLocaleTag(locale), {
-    timeZone: OSLO,
+    timeZone: zone,
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -184,10 +192,53 @@ export function formatTeeOffDateLocale(date: Date, locale: AppLocale): string {
 export function formatTeeOffParts(
   date: Date,
   locale: AppLocale,
+  zone: string = OSLO,
 ): { date: string; time: string } {
   return {
-    date: formatTeeOffDateLocale(date, locale),
-    time: formatTeeOffTimeLocale(date, locale),
+    date: formatTeeOffDateLocale(date, locale, zone),
+    time: formatTeeOffTimeLocale(date, locale, zone),
+  };
+}
+
+/**
+ * A round's clock time as people read it (#3099): «10:00» for a Norwegian
+ * round, «10:00 lokal tid» / «10:00 local time» for one in another zone. The
+ * one way a round's tee-off clock is shown with its zone; `zone` is
+ * `games.timezone` (null/undefined = a round from before #3099 = Oslo).
+ */
+export function formatTeeOffClockLocale(
+  date: Date,
+  locale: AppLocale,
+  zone: string | null | undefined,
+): string {
+  const z = zone || OSLO;
+  return `${formatTeeOffTimeLocale(date, locale, z)}${teeOffZoneSuffix(z, locale)}`;
+}
+
+/**
+ * The two strings a message about a round's tee-off takes instead of an ICU
+ * date (#3099): `teeOffDay` as `{x, date, ::EEEEdMMM}` renders it («lørdag
+ * 19. des.» / «Saturday 19 Dec») and `teeOffTime` as `{x, time, ::HHmm}` plus
+ * the zone suffix («10:00 lokal tid»), both on the round's clock. ICU in a
+ * message only knows the translator's zone (Oslo), so a round in another
+ * zone must be formatted before it reaches the message. A Norwegian round
+ * gives the same characters the ICU form gave.
+ */
+export function teeOffMessageParts(
+  input: DateInput,
+  locale: AppLocale,
+  zone: string | null | undefined,
+): { teeOffDay: string; teeOffTime: string } {
+  const d = toDate(input);
+  const z = zone || OSLO;
+  return {
+    teeOffDay: new Intl.DateTimeFormat(intlLocaleTag(locale), {
+      timeZone: z,
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+    }).format(d),
+    teeOffTime: formatTeeOffClockLocale(d, locale, z),
   };
 }
 
@@ -205,19 +256,22 @@ export function formatTeeOffParts(
 export function formatTeeOffLongParts(
   input: string | Date,
   locale: AppLocale,
-  opts: { weekday?: boolean } = {},
+  opts: { weekday?: boolean; zone?: string | null } = {},
 ): { date: string; time: string } | null {
   const d = toDate(input);
   if (Number.isNaN(d.getTime())) return null;
+  // #3099: the round's zone; `time` stays the bare clock, the caller adds
+  // `teeOffZoneSuffix` where the line has room for it.
+  const zone = opts.zone || OSLO;
   const date = opts.weekday
     ? formatDate(d, locale, {
-        timeZone: OSLO,
+        timeZone: zone,
         weekday: 'long',
         day: 'numeric',
         month: 'long',
       })
-    : formatLongDateOsloLocale(d, locale);
-  return { date, time: formatTeeOffTimeLocale(d, locale) };
+    : formatLongDateOsloLocale(d, locale, zone);
+  return { date, time: formatTeeOffTimeLocale(d, locale, zone) };
 }
 
 /**
@@ -257,13 +311,14 @@ export function formatWeekdayDayMonthOsloLocale(
 export function formatDateBlockOsloLocale(
   date: Date,
   locale: AppLocale,
+  zone: string = OSLO,
 ): { weekday: string; dayMonth: string } {
   const tag = intlLocaleTag(locale);
-  const short = new Intl.DateTimeFormat(tag, { timeZone: OSLO, weekday: 'short' })
+  const short = new Intl.DateTimeFormat(tag, { timeZone: zone, weekday: 'short' })
     .format(date)
     .replace(/\.$/, '');
   const weekday = short.charAt(0).toLocaleUpperCase(tag) + short.slice(1);
-  const { day, month } = osloParts(date);
+  const { day, month } = zoneParts(date, zone);
   const separator = locale === 'no' ? '.' : '/';
   return { weekday, dayMonth: `${day}${separator}${month + 1}` };
 }
@@ -606,9 +661,10 @@ export function formatShortOsloDateWithYearLocale(
 export function formatLongDateOsloLocale(
   input: DateInput,
   locale: AppLocale,
+  zone: string = OSLO,
 ): string {
   return new Intl.DateTimeFormat(intlLocaleTag(locale), {
-    timeZone: OSLO,
+    timeZone: zone,
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -621,9 +677,9 @@ export function formatLongDateOsloLocale(
  * the Klubbhuset activity log shows the time the action actually happened in
  * Norway, not the UTC server time.
  */
-export function formatHHMMOslo(input: DateInput): string {
+export function formatHHMMOslo(input: DateInput, zone: string = OSLO): string {
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: OSLO,
+    timeZone: zone,
     hour12: false,
     hour: '2-digit',
     minute: '2-digit',
