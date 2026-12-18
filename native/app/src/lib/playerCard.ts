@@ -1,0 +1,133 @@
+// #3113: kortet til én spiller i spillet, regnet ett sted.
+//
+// Utregningen sto i `Scorecard.tsx`. Nå kaller både eget kort og kortet til en
+// annen spiller etter runden (`RoundCard.tsx`) denne funksjonen, med kortets
+// eier som `ownerId`. Da sier kortet til Kari det samme som Kari så på sitt
+// eget kort, og det er det samme tavla regner fra.
+//
+// Ingen ny regel her: radene er `buildScorecardRows`, halvdelene og summene
+// den delte `buildScorecardGrid`, og handicapdelen `scorecardHandicapPart`.
+// Funksjonen setter dem sammen for eieren i stedet for for seeren.
+import type { GameStatus } from '../../../../lib/games/status';
+import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
+import { revealState, shouldHideNetto, type ScoreVisibility } from '../../../../lib/games/visibility';
+import {
+  buildScorecardGrid,
+  stablefordPointsFnFor,
+  type ScorecardGrid,
+} from '../../../../lib/scorecard/scorecardGrid';
+import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
+import { modeCollapsesToTeamCard } from '../../../../lib/scoring/modes/types';
+import type { LocalScore } from '../data/db';
+import type { GameBundle } from '../data/gameBundle';
+import { nameLookup } from './leaderboardModel';
+import { findInRoster, toRoster, type RosterEntry } from './roster';
+import { scorecardHandicapPart, type HandicapPart } from './scorecardHeader';
+import { buildScorecardRows, type ScorecardRow, type ScorecardTotals } from './scorecardRows';
+import { matchCourseHandicaps } from './scoringContext';
+import { gameHoles } from './segmentRound';
+import {
+  buildTeamCards,
+  findMyTeamCard,
+  myTeamCaptainId,
+  teamExtraOutcome,
+  teamHandicapFor,
+  type TeamCard,
+} from './teamPlay';
+
+export interface PlayerCard {
+  /** Kortets eier i rosteret. */
+  owner: RosterEntry;
+  rows: ScorecardRow[];
+  totals: ScorecardTotals;
+  grid: ScorecardGrid;
+  /** POENG i stableford-familien, NETTO ellers, ingen av dem i en blind runde som pågår. */
+  valueRows: ('points' | 'net')[];
+  handicapPart: HandicapPart | null;
+  /** Laget eieren står på, når laget leverer ett kort. */
+  teamCard: TeamCard | null;
+  /** Runden har delte hull: radene og motorkallet følger laget (Patsome fra hull 7). */
+  sharedHoles: boolean;
+  /** Laget leverer samlet. I Patsome leverer hver spiller sitt eget kort. */
+  teamMode: boolean;
+  /** Blind runde som pågår (#2219): netto, poeng og handicapen holdes tilbake. */
+  revealActive: boolean;
+}
+
+/** Kortet til `ownerId`, eller `null` når hen ikke står i spillet. */
+export function playerCardFor({
+  bundle,
+  scores,
+  ownerId,
+}: {
+  bundle: GameBundle;
+  /** Slagene, lag-foldet (`useTeamScores`). */
+  scores: readonly LocalScore[];
+  ownerId: string;
+}): PlayerCard | null {
+  const roster = toRoster(bundle.players);
+  const owner = findInRoster(roster, ownerId);
+  if (!owner) return null;
+
+  const mode = bundle.game.gameMode as GameMode;
+  const captainId = myTeamCaptainId(roster, ownerId);
+  // To spørsmål, og i Patsome ulike svar (#2751). «Har runden delte hull?» styrer
+  // radene og motorkallet: hull 18 svarer på det, for patsome er det eneste
+  // formatet der svaret varierer per hull, og foursomes-halvdelen der går til
+  // 18. Selve rad-eierskapet spørres likevel per hull, inne i
+  // `buildScorecardRows`.
+  const sharedHoles = captainId != null && modeCollapsesToTeamCard(mode, 18);
+  // «Leverer laget samlet?» styrer alt som sier noe om leveringen, og handicapet
+  // i toppen. I Patsome leverer hver spiller sitt eget kort.
+  const teamMode = captainId != null && deliveryCoversWholeTeam(mode);
+  const teamCard = teamMode
+    ? findMyTeamCard(buildTeamCards(roster, nameLookup(bundle.players)), ownerId)
+    : null;
+  // Motoren spørres bare når kortet faktisk har delte hull.
+  const leaderboard = sharedHoles ? teamExtraOutcome(bundle, scores) : null;
+  const teamNumber = teamCard?.teamNumber ?? owner.player.teamNumber;
+
+  const { rows, totals } = buildScorecardRows({
+    holes: gameHoles(bundle),
+    scores,
+    mode,
+    game: bundle.game,
+    viewerId: ownerId,
+    teamOwnerId: captainId,
+    teeGender: owner.player.teeGender as ScoringGender,
+    courseHandicap: owner.player.courseHandicap ?? 0,
+    rawCourseHandicap: owner.player.rawCourseHandicap ?? null,
+    matchCourseHandicaps: matchCourseHandicaps(bundle),
+    teamNumber,
+    leaderboard,
+  });
+
+  // #2262: POENG i stableford-familien, NETTO ellers. I en blind runde som
+  // pågår, ingen av dem (#2219): samme delte regel som resultatlista
+  // (`shouldHideNetto`). Brutto står.
+  const revealActive = shouldHideNetto(
+    revealState(bundle.game.scoreVisibility as ScoreVisibility, bundle.game.status as GameStatus),
+  );
+  const pointsFn = revealActive ? null : stablefordPointsFnFor(mode);
+
+  return {
+    owner,
+    rows,
+    totals,
+    grid: buildScorecardGrid({ rows, pointsFn }),
+    valueRows: revealActive ? [] : pointsFn ? ['points'] : ['net'],
+    handicapPart: scorecardHandicapPart({
+      game: bundle.game,
+      courseHandicap: owner.player.courseHandicap,
+      rawCourseHandicap: owner.player.rawCourseHandicap ?? null,
+      teamMode,
+      teamHandicap:
+        leaderboard != null && teamNumber != null ? teamHandicapFor(leaderboard, teamNumber) : null,
+      revealActive,
+    }),
+    teamCard,
+    sharedHoles,
+    teamMode,
+    revealActive,
+  };
+}
