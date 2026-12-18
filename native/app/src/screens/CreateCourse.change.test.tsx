@@ -204,3 +204,26 @@ it('toppen sier «Bane» mens banen lastes, ikke «Ny bane»', async () => {
   expect(screen.getByTestId('course-change-loading')).toBeTruthy();
   expect(navigation.setOptions).toHaveBeenCalledWith({ title: 'Bane' });
 });
+
+it('lukkes juniorkolonnen, tømmes juniortallene også på en tee som er tatt av', async () => {
+  const junior = { ...GUL, slope_juniors: 120, course_rating_juniors: 68.2, par_total_juniors: 72 };
+  const red = { ...GUL, id: 't-rod', name: 'Rød', color: 'red', slope_juniors: 118, course_rating_juniors: 67.1 };
+  loadMock.mockResolvedValueOnce({ layout: { ...LAYOUT, teeBoxes: [junior, red] }, mode: 'direct', pendingSince: null });
+  saveMock.mockResolvedValueOnce({ ok: true, mode: 'saved' });
+  const { view } = renderChange();
+  await view;
+  await screen.findByTestId('course-change-subtitle-direct');
+
+  await fireEvent.press(screen.getByTestId('tee-chip-yellow'));
+  await fireEvent.press(screen.getByTestId('tee-juniors-toggle'));
+  await fireEvent.press(screen.getByTestId('tee-chip-yellow'));
+  expect(screen.queryByTestId('tee-1-slope-juniors')).toBeNull();
+
+  await fireEvent.changeText(screen.getByTestId('course-name'), 'Losby Golfklubb');
+  await fireEvent.press(screen.getByTestId('course-save'));
+  const [, parsed] = saveMock.mock.calls[0]!;
+  expect(parsed.teeBoxes).toEqual([
+    expect.objectContaining({ id: 't-rod', slope_juniors: null, course_rating_juniors: null }),
+    expect.objectContaining({ id: 't-gul', slope_mens: 125, slope_juniors: null, course_rating_juniors: null }),
+  ]);
+});

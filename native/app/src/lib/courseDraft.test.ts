@@ -2,11 +2,10 @@
 // #2757: banen i appen, Type A. Utkastet går gjennom nettets egen parser
 // (`parseCourseHolesAndTees`), så paritetstestene her er at de samme tallene gir
 // de samme radene, og at det parseren stopper, også stopper skjermen.
-import { emptyTee } from '../../../../lib/courses/teeChips';
+import { emptyTee, toggleColorTee } from '../../../../lib/courses/teeChips';
 import {
   courseDraftFromLayout,
   CourseDraftError,
-  addTeeChip,
   courseDraftProblem,
   courseDraftToFormData,
   emptyCourseDraft,
@@ -307,16 +306,6 @@ describe('indexAdvances: når fokus flytter seg til neste felt', () => {
   });
 });
 
-describe('addTeeChip', () => {
-  it('fargen legges til med norsk navn', () => {
-    expect(addTeeChip([], 'yellow').map((t) => [t.name, t.color])).toEqual([['Gul', 'yellow']]);
-  });
-
-  it('et nytt trykk tar teen bort', () => {
-    expect(addTeeChip(addTeeChip([], 'yellow'), 'yellow')).toEqual([]);
-  });
-});
-
 // #3101 PR 2: en lagret bane som utkast, og tilbake gjennom parseren uendret.
 describe('courseDraftFromLayout', () => {
   const tee = (id: string, name: string, color: 'yellow' | 'red') => ({
@@ -386,7 +375,7 @@ describe('courseDraftFromLayout', () => {
 
   it('en ny tee lagt til i utkastet har ingen id', () => {
     const draft = courseDraftFromLayout(course18);
-    const withNew = { ...draft, tees: addTeeChip(draft.tees, 'blue') };
+    const withNew = { ...draft, tees: toggleColorTee({ rows: draft.tees, removed: [] }, 'blue').rows };
     expect(withNew.tees.at(-1)?.id).toBeUndefined();
   });
 });
