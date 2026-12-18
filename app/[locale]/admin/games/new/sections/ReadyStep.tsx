@@ -132,7 +132,20 @@ export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResu
   const settingsRef = useRef<HTMLDivElement>(null);
 
   const selectedTeeBox = availableTees.find((tee) => tee.id === teeBoxId) ?? null;
-  const when = invitationWhen(teeOffIso(scheduledTeeOffAt, state.teeOffZone), locale);
+  // #3099: the round's clock; «lokal tid» follows the time on these one-line
+  // texts (the card's own two-column layout keeps it on a line of its own).
+  const whenParts = invitationWhen(
+    teeOffIso(scheduledTeeOffAt, state.teeOffZone),
+    locale,
+    state.teeOffZone,
+  );
+  const when = whenParts
+    ? {
+        weekday: whenParts.weekday,
+        date: whenParts.date,
+        time: `${whenParts.time}${whenParts.zoneSuffix ?? ''}`,
+      }
+    : null;
 
   // MODE_SUMMARY_LABELS — deliberately different wording from lib's MODE_LABELS.
   // Look up via catalog key so values are locale-aware.
@@ -432,6 +445,7 @@ export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResu
             <SignupPreviewCard
               name={name}
               teeOffIso={teeOffNow ? null : teeOffIso(scheduledTeeOffAt, state.teeOffZone)}
+              zone={state.teeOffZone}
               gameMode={gameMode}
               teamSize={teamSize}
               cap={state.registrationCapForSave}

@@ -20,13 +20,15 @@ import type { AppLocale } from '@/i18n/routing';
 import { Kicker } from '@/components/ui/Kicker';
 import { SeatsLine } from '@/app/[locale]/signup/[shortId]/SeatsLine';
 import type { RegistrationMode, RegistrationType } from '@/lib/games/registration';
-import { formatDate, formatShortDayMonthLocale, formatTeeOffTimeLocale } from '@/lib/i18n/format';
+import { formatDate, formatShortDayMonthLocale, formatTeeOffClockLocale } from '@/lib/i18n/format';
+import { OSLO_ZONE, zoneParts } from '@/lib/format/zoneTime';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { effectiveRegistrationCap } from '@/lib/wizard/fitsPlayerCount';
 
 export function SignupPreviewCard({
   name,
   teeOffIso,
+  zone = OSLO_ZONE,
   gameMode,
   teamSize,
   cap,
@@ -36,6 +38,8 @@ export function SignupPreviewCard({
 }: {
   name: string;
   teeOffIso: string | null;
+  /** The round's clock (`state.teeOffZone`, #3099); Oslo when left out. */
+  zone?: string;
   gameMode: GameMode;
   teamSize: number;
   /** The organiser's cap as the form saves it (`registrationCapForSave`). */
@@ -53,9 +57,13 @@ export function SignupPreviewCard({
   const withList = registrationMode === 'open' && waitlistEnabled;
 
   const d = teeOffIso ? new Date(teeOffIso) : null;
+  // #3099: the round's clock. `formatShortDayMonthLocale` is Oslo-pinned, so it
+  // gets noon UTC of the round's calendar day (the same day in Oslo).
+  const p = d && !Number.isNaN(d.getTime()) ? zoneParts(d, zone) : null;
+  const roundDay = p ? new Date(Date.UTC(p.year, p.month, p.day, 12)) : null;
   const when =
-    d && !Number.isNaN(d.getTime())
-      ? `${formatDate(d, locale, { timeZone: 'Europe/Oslo', weekday: 'short' })} ${formatShortDayMonthLocale(d, locale)} · ${formatTeeOffTimeLocale(d, locale)}`
+    d && roundDay
+      ? `${formatDate(d, locale, { timeZone: zone, weekday: 'short' })} ${formatShortDayMonthLocale(roundDay, locale)} · ${formatTeeOffClockLocale(d, locale, zone)}`
       : null;
 
   return (

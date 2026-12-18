@@ -343,9 +343,9 @@ export async function updateLeagueRound(formData: FormData): Promise<LeagueActio
   // UTC instant so gating (Date.now vs new Date(opens_at)) and display agree
   // (#648). Storing the raw string made Postgres read it as naive UTC.
   const opensAt = str(formData, 'opens_at');
-  if (opensAt) patch.opens_at = parseOsloDateTimeLocal(opensAt);
+  if (opensAt) patch.opens_at = parseOsloDateTimeLocal(opensAt); // Oslo med vilje, #3099
   const closesAt = str(formData, 'closes_at');
-  if (closesAt) patch.closes_at = parseOsloDateTimeLocal(closesAt);
+  if (closesAt) patch.closes_at = parseOsloDateTimeLocal(closesAt); // Oslo med vilje, #3099
 
   if (patch.course_id !== undefined || patch.tee_box_id !== undefined) {
     const refusal = await courseTeeLockRefusal(roundId, leagueId, patch);
@@ -572,8 +572,8 @@ export async function addLeagueRound(formData: FormData): Promise<LeagueActionEr
   if (!leagueId || !opensAtRaw || !closesAtRaw) return { error: 'missing' };
   await requireAdminOrClubAdminOfLeague(supabase, leagueId);
   // datetime-local is Oslo wall-clock → convert to a real UTC instant (#648).
-  const opensAt = parseOsloDateTimeLocal(opensAtRaw);
-  const closesAt = parseOsloDateTimeLocal(closesAtRaw);
+  const opensAt = parseOsloDateTimeLocal(opensAtRaw); // Oslo med vilje, #3099
+  const closesAt = parseOsloDateTimeLocal(closesAtRaw); // Oslo med vilje, #3099
   if (new Date(closesAt).getTime() <= new Date(opensAt).getTime()) return { error: 'window' };
   // #924: a round whose play window has already closed is unplayable
   // (startLeagueRoundFlight → outside_window) — block it. The window-close is
@@ -637,11 +637,11 @@ export async function overrideRoundWindow(formData: FormData): Promise<LeagueAct
   // reopen/extend a round whose window has already closed (audit fields below).
   // datetime-local is Oslo wall-clock → convert to a real UTC instant (#648).
   const patch: TablesUpdate<'league_rounds'> = {
-    closes_at: parseOsloDateTimeLocal(closesAtRaw),
+    closes_at: parseOsloDateTimeLocal(closesAtRaw), // Oslo med vilje, #3099
     window_overridden_by: userId,
     window_overridden_at: new Date().toISOString(),
   };
-  if (opensAtRaw) patch.opens_at = parseOsloDateTimeLocal(opensAtRaw);
+  if (opensAtRaw) patch.opens_at = parseOsloDateTimeLocal(opensAtRaw); // Oslo med vilje, #3099
 
   // #727: assert the override touched a row (bug-prevention #2).
   try {

@@ -80,6 +80,8 @@ const inviteSchema = z.object({
   game_name: z.string().min(1),
   invited_by_name: z.string().min(1),
   tee_off_at: z.string().refine((v) => !Number.isNaN(Date.parse(v))).optional(),
+  // #3099: the round's zone (`games.timezone`); absent = a row from before, which is Oslo.
+  timezone: z.string().min(1).optional(),
 });
 
 // submitter_name / player_name / approver_name / game_name nullable: the card
@@ -473,6 +475,8 @@ const gameMovedSchema = z.object({
   course_changed: z.boolean(),
   moved_by_name: z.string().min(1).nullable(),
   own_tee_off_at: z.string().refine((v) => !Number.isNaN(Date.parse(v))).optional(),
+  // #3099: the round's zone (`games.timezone`); absent = a row from before, which is Oslo.
+  timezone: z.string().min(1).optional(),
 });
 
 // tee_time_changed (#2451): the player's own start time in a scheduled round
@@ -486,6 +490,8 @@ const teeTimeChangedSchema = z.object({
   game_id: uuid,
   game_name: z.string().min(1),
   tee_off_at: z.string().refine((v) => !Number.isNaN(Date.parse(v))),
+  // #3099: the round's zone (`games.timezone`); absent = a row from before, which is Oslo.
+  timezone: z.string().min(1).optional(),
 });
 
 // kavalkade_open (#3043): Kavalkaden has opened, and the player has one to open.
@@ -631,6 +637,8 @@ const gameCancelledSchema = z.object({
   course_name: z.string().min(1).nullable().optional(),
   organizer_name: z.string().min(1).nullable().optional(),
   message: z.string().min(1).max(CANCEL_MESSAGE_MAX).optional(),
+  // #3099: the round's zone (`games.timezone`); absent = a row from before, which is Oslo.
+  timezone: z.string().min(1).optional(),
 });
 
 // friend_achievement (#2800): a player got a gross hole-in-one, albatross or

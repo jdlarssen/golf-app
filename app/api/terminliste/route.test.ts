@@ -108,6 +108,17 @@ describe('GET /api/terminliste', () => {
     expect(body.pendingRequests).toEqual([]);
   });
 
+  it('sends each row\'s timezone (#3099)', async () => {
+    getDiscoverableGames.mockResolvedValue({
+      clubGames: [],
+      friendGames: [],
+      openGames: [{ ...OPEN, timezone: 'Asia/Dubai' }],
+      pendingRequests: [],
+    });
+    const { body } = await call('token-meg');
+    expect(body.entries[0]).toMatchObject({ id: 'o1', timezone: 'Asia/Dubai' });
+  });
+
   it('carries no e-mail address', async () => {
     expect(JSON.stringify((await call('token-meg')).body)).not.toContain('@');
   });

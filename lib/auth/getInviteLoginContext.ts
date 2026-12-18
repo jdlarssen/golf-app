@@ -35,6 +35,8 @@ export type InviteLoginContext = {
   /** «{tee} tee» on the card; null when the game has no tee box (0011). */
   teeName: string | null;
   teeOffAt: string | null;
+  /** `games.timezone` (#3099): the clock the tee-off is shown on. */
+  teeOffZone: string;
   /** Driver frist-linja på invitasjonskortet (#1179) via inviteExpiryTier på /login. */
   expiresAt: string;
 };
@@ -48,6 +50,7 @@ type InviteContextRow = {
     game_mode: string;
     mode_config: GameModeConfig;
     scheduled_tee_off_at: string | null;
+    timezone: string;
     status: string;
     courses: { name: string } | null;
     tee_box: { name: string } | null;
@@ -76,7 +79,7 @@ export async function getInviteLoginContext(
     const { data, error } = await admin
       .from('invitations')
       .select(
-        'expires_at, inviter:users!invitations_invited_by_fkey(name, nickname), games:game_id(id, name, game_mode, mode_config, scheduled_tee_off_at, status, courses(name), tee_box:tee_boxes!games_tee_box_id_fkey(name))',
+        'expires_at, inviter:users!invitations_invited_by_fkey(name, nickname), games:game_id(id, name, game_mode, mode_config, scheduled_tee_off_at, timezone, status, courses(name), tee_box:tee_boxes!games_tee_box_id_fkey(name))',
       )
       .eq('token', token)
       .is('accepted_at', null)
@@ -105,6 +108,7 @@ export async function getInviteLoginContext(
       courseName: data.games.courses?.name ?? null,
       teeName: data.games.tee_box?.name ?? null,
       teeOffAt: data.games.scheduled_tee_off_at,
+      teeOffZone: data.games.timezone,
       expiresAt: data.expires_at,
     };
   } catch (err) {

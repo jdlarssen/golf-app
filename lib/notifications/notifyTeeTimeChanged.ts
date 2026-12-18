@@ -22,7 +22,8 @@ import { notify } from './notify';
 // one who made the change is never told.
 
 /** The round as the rule reads it, plus the name for the varsel. Scheduled only. */
-export type TeeTimeSnapshot = TeeTimeRound & { name: string };
+/** `timezone`: the round's clock (#3099), so the varsel shows the time on it. */
+export type TeeTimeSnapshot = TeeTimeRound & { name: string; timezone?: string };
 
 type GameRow = {
   name: string;
@@ -31,6 +32,7 @@ type GameRow = {
   mode_config: { team_size?: number } | null;
   scheduled_tee_off_at: string | null;
   tee_interval_minutes: number | null;
+  timezone: string;
 };
 
 type RosterRow = {
@@ -52,7 +54,9 @@ export async function readTeeTimeSnapshot(gameId: string): Promise<TeeTimeSnapsh
     const [gameRes, rosterRes] = await Promise.all([
       admin
         .from('games')
-        .select('name, status, game_mode, mode_config, scheduled_tee_off_at, tee_interval_minutes')
+        .select(
+          'name, status, game_mode, mode_config, scheduled_tee_off_at, tee_interval_minutes, timezone',
+        )
         .eq('id', gameId)
         .maybeSingle<GameRow>(),
       admin
@@ -72,6 +76,7 @@ export async function readTeeTimeSnapshot(gameId: string): Promise<TeeTimeSnapsh
       scheduled_tee_off_at: game.scheduled_tee_off_at,
       tee_interval_minutes: game.tee_interval_minutes,
       players: rosterRes.data ?? [],
+      timezone: game.timezone,
     };
   } catch (err) {
     console.error('[notifyTeeTimeChanged] reading the round failed', { gameId, err });
@@ -128,7 +133,12 @@ export async function notifyTeeTimeChanged(params: {
         notify({
           userId: c.userId,
           kind: 'tee_time_changed',
-          payload: { game_id: gameId, game_name: after.name, tee_off_at: c.teeOffAt },
+          payload: {
+            game_id: gameId,
+            game_name: after.name,
+            tee_off_at: c.teeOffAt,
+            ...(after.timezone ? { timezone: after.timezone } : {}),
+          },
         }),
       ),
     );

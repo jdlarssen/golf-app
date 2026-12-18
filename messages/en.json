@@ -170,7 +170,7 @@
       "invite": {
         "title": "{invitedByName} invited you",
         "detail": "{gameName}",
-        "detailTeeOff": "{gameName} · you tee off at {teeOffAt, time, ::HHmm}"
+        "detailTeeOff": "{gameName} · you tee off at {teeOffTime}"
       },
       "peerApprovalRequest": {
         "title": "Approval needed",
@@ -288,7 +288,7 @@
       },
       "gameCancelled": {
         "title": "{gameName} has been cancelled",
-        "detail": "{organizer} cancelled the round on {teeOff, date, ::EEEEdMMM} at {teeOff, time, ::HHmm}",
+        "detail": "{organizer} cancelled the round on {teeOffDay} at {teeOffTime}",
         "detailNoDate": "{organizer} cancelled the round",
         "detailMessage": "{organizer}: “{message}”"
       },
@@ -333,14 +333,14 @@
       },
       "gameMoved": {
         "title": "{gameName} has moved",
-        "detail": "New time: {teeOffAt, date, ::EEEEdMMM} at {teeOffAt, time, ::HHmm}. Same course and tees.",
-        "detailCourseChanged": "New time: {teeOffAt, date, ::EEEEdMMM} at {teeOffAt, time, ::HHmm}. The course or tees changed too.",
-        "detailOwn": "New time: {teeOffAt, date, ::EEEEdMMM} at {teeOffAt, time, ::HHmm}. You tee off at {ownTeeOffAt, time, ::HHmm}. Same course and tees.",
-        "detailOwnCourseChanged": "New time: {teeOffAt, date, ::EEEEdMMM} at {teeOffAt, time, ::HHmm}. You tee off at {ownTeeOffAt, time, ::HHmm}. The course or tees changed too."
+        "detail": "New time: {teeOffDay} at {teeOffTime}. Same course and tees.",
+        "detailCourseChanged": "New time: {teeOffDay} at {teeOffTime}. The course or tees changed too.",
+        "detailOwn": "New time: {teeOffDay} at {teeOffTime}. You tee off at {ownTeeOffTime}. Same course and tees.",
+        "detailOwnCourseChanged": "New time: {teeOffDay} at {teeOffTime}. You tee off at {ownTeeOffTime}. The course or tees changed too."
       },
       "teeTimeChanged": {
         "title": "Your tee time has changed",
-        "detail": "{gameName} · you tee off at {teeOffAt, time, ::HHmm}"
+        "detail": "{gameName} · you tee off at {teeOffTime}"
       },
       "gameStarted": {
         "title": "The round has started",
@@ -2836,7 +2836,7 @@
       "notifyRoster": "Everyone on the list gets a notification with the new time.",
       "notifyNames": "{names} get a notification",
       "moreNames": "{count} more",
-      "preview": "{gameName} has moved to <b>{teeOffAt, date, ::EEEEdMMM} at {teeOffAt, time, ::HHmm}</b>. Same course and tees.",
+      "preview": "{gameName} has moved to <b>{teeOffDay} at {teeOffTime}</b>. Same course and tees.",
       "submitNotify": "Move and tell them",
       "submit": "Move the round",
       "pending": "Moving …",
@@ -4993,8 +4993,8 @@
         "purreRowConfirm": "Send {name} a reminder to confirm?"
       },
       "tomorrow": {
-        "kickerTomorrow": "{name} · tomorrow {teeOffAt, time, ::HHmm}",
-        "kickerLater": "{name} · {teeOffAt, date, ::EEEEdMMM} {teeOffAt, time, ::HHmm}",
+        "kickerTomorrow": "{name} · tomorrow {teeOffTime}",
+        "kickerLater": "{name} · {teeOffDay} {teeOffTime}",
         "kickerNoTeeOff": "{name} · {status}",
         "headingTomorrow": "Ready for tomorrow?",
         "headingLater": "Ready for the round?",
@@ -5005,8 +5005,8 @@
         "purred": "Reminded",
         "course": "{course}, {tee} tee",
         "noCourse": "No course chosen",
-        "teeOff": "Tee-off {teeOffAt, time, ::HHmm}",
-        "teeOffDay": "Tee-off {teeOffAt, date, ::EEEEdMMM} at {teeOffAt, time, ::HHmm}",
+        "teeOff": "Tee-off {teeOffTime}",
+        "teeOffDay": "Tee-off {teeOffDay} at {teeOffTime}",
         "noTeeOff": "No tee-off time set",
         "flights": "{count, plural, one {One flight} =2 {Two flights} =3 {Three flights} =4 {Four flights} other {# flights}}",
         "flightLine": "Flight {n}: {names}",
@@ -7567,10 +7567,10 @@
       "heading": "The round has moved",
       "salutationNamed": "Hi {name}!",
       "salutationGeneric": "Hi!",
-      "body": "<strong>{gameName}</strong> has a new time: {teeOffAt, date, ::EEEEdMMM} at {teeOffAt, time, ::HHmm}. Same course and tees.",
-      "bodyText": "{gameName} has a new time: {teeOffAt, date, ::EEEEdMMM} at {teeOffAt, time, ::HHmm}. Same course and tees.",
-      "bodyCourseChanged": "<strong>{gameName}</strong> has a new time: {teeOffAt, date, ::EEEEdMMM} at {teeOffAt, time, ::HHmm}. The course or tees changed too.",
-      "bodyTextCourseChanged": "{gameName} has a new time: {teeOffAt, date, ::EEEEdMMM} at {teeOffAt, time, ::HHmm}. The course or tees changed too.",
+      "body": "<strong>{gameName}</strong> has a new time: {teeOffDay} at {teeOffTime}. Same course and tees.",
+      "bodyText": "{gameName} has a new time: {teeOffDay} at {teeOffTime}. Same course and tees.",
+      "bodyCourseChanged": "<strong>{gameName}</strong> has a new time: {teeOffDay} at {teeOffTime}. The course or tees changed too.",
+      "bodyTextCourseChanged": "{gameName} has a new time: {teeOffDay} at {teeOffTime}. The course or tees changed too.",
       "button": "See the round",
       "buttonText": "See the round: {url}",
       "footer": "You are getting this because you are in the game. Log in at <link>tornygolf.no</link> to see the round."
@@ -7619,8 +7619,8 @@
       "salutationGeneric": "Hi!",
       "body": "{organizer} has cancelled <strong>{gameName}</strong>.",
       "bodyText": "{organizer} has cancelled {gameName}.",
-      "scheduled": "It was set for {teeOff, date, ::EEEEdMMMM} at {teeOff, time, ::HHmm} at {courseName}.",
-      "scheduledNoCourse": "It was set for {teeOff, date, ::EEEEdMMMM} at {teeOff, time, ::HHmm}.",
+      "scheduled": "It was set for {teeOffDay} at {teeOffTime} at {courseName}.",
+      "scheduledNoCourse": "It was set for {teeOffDay} at {teeOffTime}.",
       "messageLead": "A note from {organizer}:",
       "messageText": "A note from {organizer}: “{message}”",
       "organizerFallback": "The organiser",

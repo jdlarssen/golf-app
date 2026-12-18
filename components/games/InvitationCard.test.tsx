@@ -103,4 +103,19 @@ describe('InvitationCard (#2266)', () => {
     expect(bare).not.toHaveTextContent(card.playStyle.team);
     expect(bare).not.toHaveTextContent(card.tee.replace('{name}', '').trim());
   });
+
+  it('a Dubai round shows its own clock with «lokal tid» under it; an Oslo round has no note (#3099)', () => {
+    // 06:00Z on 20 Dec is 10:00 in Dubai (UTC+4), 07:00 in Oslo.
+    const dubai = render(
+      <InvitationCard {...base} teeOffAt="2026-12-20T06:00:00Z" teeOffZone="Asia/Dubai" />,
+    );
+    const article = screen.getByTestId('invitation-card');
+    expect(article.querySelectorAll('dd time')[1]).toHaveTextContent(/^10:00$/);
+    expect(article.querySelectorAll('dd')[1]).toHaveTextContent('10:00lokal tid');
+    dubai.unmount();
+
+    render(<InvitationCard {...base} teeOffAt="2026-12-20T06:00:00Z" />);
+    const oslo = screen.getByTestId('invitation-card');
+    expect(oslo.querySelectorAll('dd')[1]).toHaveTextContent(/^07:00$/);
+  });
 });

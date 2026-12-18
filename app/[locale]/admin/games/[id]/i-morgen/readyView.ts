@@ -1,7 +1,12 @@
 import { eveningCounts, isTomorrowInOslo, type EveningRosterRow } from '@/lib/games/eveningBeforeRules';
 import { flightBuckets, hasStartlista, isSingleFlightGame } from '@/lib/games/flightScope';
 import { sharesFirstName } from '@/lib/firstName';
-import { formatListLocale, formatRelativeDayLocale, formatTeeOffTimeLocale } from '@/lib/i18n/format';
+import {
+  formatListLocale,
+  formatRelativeDayLocale,
+  formatTeeOffTimeLocale,
+  teeOffMessageParts,
+} from '@/lib/i18n/format';
 import { playerTeeOff } from '@/lib/games/flightTeeTimes';
 import type { AppLocale } from '@/i18n/routing';
 import type { GameMode } from '@/lib/scoring/modes/types';
@@ -35,6 +40,8 @@ export function buildReadyView(input: {
   gameMode: GameMode;
   teamSize: number;
   teeOffIso: string | null;
+  /** #3099: the round's zone (`games.timezone`); absent = Europe/Oslo. */
+  zone?: string;
   /** #2451: minutes between the start groups, null when everyone goes out together. */
   teeIntervalMinutes?: number | null;
   courseName: string | null;
@@ -54,6 +61,8 @@ export function buildReadyView(input: {
   const { t, locale, people, now, gameId } = input;
   const teeOffAt = input.teeOffIso ? Date.parse(input.teeOffIso) : null;
   const tomorrow = input.teeOffIso != null && isTomorrowInOslo(input.teeOffIso, now);
+  // #3099: the messages take the clock as strings, on the round's clock.
+  const teeOffParts = input.teeOffIso ? teeOffMessageParts(input.teeOffIso, locale, input.zone) : null;
 
   const byName = (a: ReadyPerson, b: ReadyPerson) => a.full.localeCompare(b.full, locale);
   const allFull = people.map((p) => p.full);
@@ -98,7 +107,7 @@ export function buildReadyView(input: {
         ? t('course', { course: input.courseName, tee: input.teeName })
         : input.courseName
       : t('noCourse'),
-    sub: teeOffAt == null ? t('noTeeOff') : t(tomorrow ? 'teeOff' : 'teeOffDay', { teeOffAt }),
+    sub: teeOffAt == null ? t('noTeeOff') : t(tomorrow ? 'teeOff' : 'teeOffDay', { ...teeOffParts! }),
   });
 
   const startlista = hasStartlista(input.status, input.gameMode, input.teamSize, [...people]);
@@ -122,7 +131,7 @@ export function buildReadyView(input: {
     kicker:
       teeOffAt == null
         ? t('kickerNoTeeOff', { name: input.title, status: input.statusLabel })
-        : t(tomorrow ? 'kickerTomorrow' : 'kickerLater', { name: input.title, teeOffAt }),
+        : t(tomorrow ? 'kickerTomorrow' : 'kickerLater', { name: input.title, ...teeOffParts! }),
     rows,
     links,
   };
@@ -139,6 +148,7 @@ function flightsRow(
     gameMode: GameMode;
     teamSize: number;
     teeOffIso: string | null;
+    zone?: string;
     teeIntervalMinutes?: number | null;
     locale: AppLocale;
     t: Translate;
@@ -163,7 +173,8 @@ function flightsRow(
     const own = ps[0] ? playerTeeOff(round, { ...ps[0], team_number: ps[0].team_number ?? null }) : null;
     return own
       ? t('flightLineTimed', {
-          time: formatTeeOffTimeLocale(new Date(own.teeOffAt), input.locale),
+          // The flight time sits in a narrow column: the bare clock, «lokal tid» is on the tee-off line.
+          time: formatTeeOffTimeLocale(new Date(own.teeOffAt), input.locale, input.zone),
           n,
           names: names(ps),
         })

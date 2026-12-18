@@ -144,13 +144,14 @@ describe('loadInboxBoard', () => {
     );
     adminAnswers = (op) =>
       op.table === 'games'
-        ? { data: [{ id: GAME, status: 'finished', scheduled_tee_off_at: '2026-10-02T10:00:00Z', league_round_id: ROUND }] }
+        ? { data: [{ id: GAME, status: 'finished', scheduled_tee_off_at: '2026-10-02T10:00:00Z', timezone: 'Asia/Dubai', league_round_id: ROUND }] }
         : { data: [] };
 
     const board = await loadInboxBoard(client, ME);
 
     expect(board.resultByGame).toEqual({ [GAME]: summary });
     expect(board.teeOffByGame).toEqual({ [GAME]: '2026-10-02T10:00:00Z' });
+    expect(board.timezoneByGame).toEqual({ [GAME]: 'Asia/Dubai' });
     expect(board.finishedGameIds).toEqual([GAME]);
     expect(board.leagueFlightGameIds).toEqual([GAME]);
   });

@@ -26,6 +26,7 @@ function row(
         game_mode: 'stableford',
         mode_config: { kind: 'stableford', team_size: 1 },
         scheduled_tee_off_at: '2026-10-04T07:20:00Z',
+        timezone: 'Europe/Oslo',
         source_game_id: overrides.source_game_id ?? null,
         courses: { name: 'Byneset' },
       },
@@ -51,6 +52,7 @@ describe('getOnboardingGame', () => {
       name: 'Lørdagsrunden',
       courseName: 'Byneset',
       teeOffAt: '2026-10-04T07:20:00Z',
+      teeOffZone: 'Europe/Oslo',
       gameMode: 'stableford',
       modeConfig: { kind: 'stableford', team_size: 1 },
     });

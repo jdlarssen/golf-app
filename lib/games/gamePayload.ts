@@ -2651,7 +2651,7 @@ export function parseSignupSettings(
       return { errorCode: 'bad_signup_deadline' };
     }
     try {
-      signup_deadline = parseOsloDateTimeLocal(rawDeadline);
+      signup_deadline = parseOsloDateTimeLocal(rawDeadline); // Oslo med vilje, #3099
     } catch {
       return { errorCode: 'bad_signup_deadline' };
     }

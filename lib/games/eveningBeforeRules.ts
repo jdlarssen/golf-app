@@ -54,7 +54,7 @@ function dayBefore(key: string): string {
 function noticeHourOn(key: string): number {
   // 18:00 is past the 02:00/03:00 clock change, so the day's noon offset that
   // `parseOsloDateTimeLocal` probes is the offset at 18:00 too.
-  return Date.parse(parseOsloDateTimeLocal(`${key}T${pad(EVENING_NOTICE_HOUR)}:00`));
+  return Date.parse(parseOsloDateTimeLocal(`${key}T${pad(EVENING_NOTICE_HOUR)}:00`)); // Oslo med vilje, #3099
 }
 
 /**

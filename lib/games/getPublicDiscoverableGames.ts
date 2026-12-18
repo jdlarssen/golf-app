@@ -37,7 +37,7 @@ export async function getPublicDiscoverableGames(): Promise<
   const { data, error } = await admin
     .from('games')
     .select(
-      'id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, game_mode, mode_config, hole_segment, start_type, courses(name)',
+      'id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, game_mode, mode_config, hole_segment, start_type, timezone, courses(name)',
     )
     // Påmeldingsmåten ER synligheten (#357): open + manual_approval er
     // oppdagbare, invite_only er privat. Speiler isPubliclyViewable.
@@ -89,6 +89,7 @@ export async function getPublicDiscoverableGames(): Promise<
         mode_config: row.mode_config,
         hole_segment: row.hole_segment,
         start_type: row.start_type,
+        timezone: row.timezone,
       };
     });
 }

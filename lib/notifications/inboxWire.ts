@@ -56,6 +56,7 @@ export function buildInboxWire(
     ...translators,
     now: board.now,
     teeOffByGame: board.teeOffByGame,
+    timezoneByGame: board.timezoneByGame,
     resultByGame: board.resultByGame,
     finishedGameIds: board.finishedGameIds,
     leagueFlightGameIds: board.leagueFlightGameIds,

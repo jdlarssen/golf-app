@@ -49,8 +49,8 @@ export function formatTeeOffDate(date: Date, zone: string = OSLO): string {
 
 /** Compact day + month, no weekday or year ("14. mai") — for tight labels
  *  like the formkurve date span (#949). Oslo-pinned like the rest. */
-export function formatDayMonth(date: Date): string {
-  const { day, month } = osloParts(date);
+export function formatDayMonth(date: Date, zone: string = OSLO): string {
+  const { day, month } = zoneParts(date, zone);
   return `${day}. ${MONTH_NAMES[month]}`;
 }
 

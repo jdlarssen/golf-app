@@ -2,7 +2,12 @@ import { Fragment, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { LinkButton } from '@/components/ui/Button';
 import { SmartLink } from '@/components/ui/SmartLink';
-import { formatDateBlockOsloLocale, formatTeeOffTimeLocale } from '@/lib/i18n/format';
+import {
+  formatDateBlockOsloLocale,
+  formatTeeOffClockLocale,
+  formatTeeOffTimeLocale,
+} from '@/lib/i18n/format';
+import { teeOffZoneSuffix } from '@/lib/format/zoneTime';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { formatDisplayLabelKey } from '@/lib/games/formatLabel';
 import { registrationSeatTeamSize } from '@/lib/games/teamFormatLimits';
@@ -166,6 +171,9 @@ function TimeBlock({ entry, locale }: { entry: TerminEntry; locale: AppLocale })
   const teeOff = entry.scheduled_tee_off_at ? new Date(entry.scheduled_tee_off_at) : null;
   const valid = teeOff !== null && !Number.isNaN(teeOff.getTime());
   const note = terminTimeNote(entry);
+  // #3099: the 56 px column has no room for «10:00 lokal tid» on one line, so
+  // the zone word goes on its own small line under the clock.
+  const zoneNote = valid ? teeOffZoneSuffix(entry.timezone, locale).trim() : '';
   return (
     <span className="box-content block w-14 shrink-0 border-r border-row-divider-warm pr-2.5 text-center">
       {valid ? (
@@ -173,13 +181,14 @@ function TimeBlock({ entry, locale }: { entry: TerminEntry; locale: AppLocale })
           dateTime={entry.scheduled_tee_off_at as string}
           className="block font-serif text-[20px] font-semibold text-text"
         >
-          {formatTeeOffTimeLocale(teeOff, locale)}
+          {formatTeeOffTimeLocale(teeOff, locale, entry.timezone ?? undefined)}
         </time>
       ) : (
         <span aria-hidden className="block font-serif text-[20px] font-semibold text-muted">
           –
         </span>
       )}
+      {zoneNote !== '' && <span className="block text-[11px] text-muted">{zoneNote}</span>}
       {note !== null && (
         <span className="block text-[11px] text-muted">
           {note === 'nine_holes'
@@ -200,7 +209,7 @@ function TimeBlock({ entry, locale }: { entry: TerminEntry; locale: AppLocale })
  */
 function DateBlock({ entry, locale }: { entry: TerminEntry; locale: AppLocale }) {
   const teeOff = validTeeOff(entry);
-  const block = teeOff ? formatDateBlockOsloLocale(teeOff, locale) : null;
+  const block = teeOff ? formatDateBlockOsloLocale(teeOff, locale, entry.timezone ?? undefined) : null;
   return (
     <span className="box-content block w-11 shrink-0 border-r border-row-divider-warm pr-2 text-center">
       {block ? (
@@ -257,7 +266,7 @@ function TimeFormatLine({ entry, locale }: { entry: TerminEntry; locale: AppLoca
   const t = useTranslations('discover');
   const tModes = useTranslations('modes');
   const teeOff = validTeeOff(entry);
-  const when = teeOff ? formatTeeOffTimeLocale(teeOff, locale) : t('termin.undated');
+  const when = teeOff ? formatTeeOffClockLocale(teeOff, locale, entry.timezone) : t('termin.undated');
   const parts = [when, ...formatParts(entry, t, tModes)];
   return (
     <span className="block text-[12px] text-muted">

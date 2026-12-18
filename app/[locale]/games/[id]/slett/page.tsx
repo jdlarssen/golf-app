@@ -47,6 +47,7 @@ type GameRow = {
   name: string;
   status: GameStatus;
   scheduled_tee_off_at: string | null;
+  timezone: string;
   created_at: string;
   tournament_id: string | null;
   league_round_id: string | null;
@@ -74,7 +75,7 @@ export default async function CreatorDeleteGamePage({
   const { data: game } = await supabase
     .from('games')
     .select(
-      'id, name, status, scheduled_tee_off_at, created_at, tournament_id, league_round_id, courses(name)',
+      'id, name, status, scheduled_tee_off_at, timezone, created_at, tournament_id, league_round_id, courses(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -105,6 +106,7 @@ export default async function CreatorDeleteGamePage({
             }
             gameId={game.id}
             teeOffAt={game.scheduled_tee_off_at}
+            teeOffZone={game.timezone}
             courseName={game.courses?.name ?? null}
             recipientNames={recipients.map((r) => r.name)}
             errorCode={errorCode}

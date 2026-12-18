@@ -18,6 +18,8 @@ export type GameRow = {
   course_id: string;
   tee_box_id: string;
   scheduled_tee_off_at: string | null;
+  /** #3099: the round's zone; its tee-off is shown on this clock. */
+  timezone: string;
   require_peer_approval: boolean;
   /**
    * Game-mode discriminator — leses fra cache-rad eller re-fetch ved auto-
@@ -93,6 +95,7 @@ const GAME_ROW_COLUMNS: Record<keyof GameRow, string> = {
   course_id: 'course_id',
   tee_box_id: 'tee_box_id',
   scheduled_tee_off_at: 'scheduled_tee_off_at',
+  timezone: 'timezone',
   require_peer_approval: 'require_peer_approval',
   game_mode: 'game_mode',
   mode_config: 'mode_config',

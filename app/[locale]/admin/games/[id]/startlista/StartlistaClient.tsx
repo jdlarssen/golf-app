@@ -17,7 +17,7 @@ import {
   startGroupTeeOffAt,
   startGroupsOf,
 } from '@/lib/games/flightTeeTimes';
-import { formatTeeOffTimeLocale } from '@/lib/i18n/format';
+import { formatTeeOffClockLocale, formatTeeOffTimeLocale } from '@/lib/i18n/format';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { useOnline } from '@/hooks/useOnline';
 import type { AppLocale } from '@/i18n/routing';
@@ -50,6 +50,8 @@ export type StartlistaStartTimes = {
   teamSize: number;
   teeOffAt: string | null;
   interval: number | null;
+  /** #3099: the round's zone (`games.timezone`); absent = Europe/Oslo. */
+  zone?: string;
 };
 
 /**
@@ -171,7 +173,10 @@ export function StartlistaClient({
       tee_interval_minutes: interval,
       players: optimisticPlayers.map((p) => ({ ...p, team_number: null })),
     }).length > 0;
-  const clock = (iso: string) => formatTeeOffTimeLocale(new Date(iso), locale);
+  // #3099: the card times sit on the round's clock; the «lokal tid» suffix
+  // is on the line over the cards, where there is room.
+  const zone = startTimes?.zone;
+  const clock = (iso: string) => formatTeeOffTimeLocale(new Date(iso), locale, zone);
   const cardTime = (n: number) =>
     timed && teeOffAt != null && interval != null ? clock(startGroupTeeOffAt(teeOffAt, n, interval)) : null;
   const cardTitle = (n: number) => {
@@ -240,6 +245,7 @@ export function StartlistaClient({
         <TeeIntervalChoice
           interval={interval}
           teeOffAt={teeOffAt}
+          zone={startTimes.zone}
           online={online}
           onChoose={chooseInterval}
         />
@@ -336,17 +342,19 @@ export function StartlistaClient({
 function TeeIntervalChoice({
   interval,
   teeOffAt,
+  zone,
   online,
   onChoose,
 }: {
   interval: number | null;
   teeOffAt: string | null;
+  zone?: string;
   online: boolean;
   onChoose: (minutes: number) => void;
 }) {
   const t = useTranslations('admin.game.flights');
   const locale = useLocale() as AppLocale;
-  const time = teeOffAt ? formatTeeOffTimeLocale(new Date(teeOffAt), locale) : null;
+  const time = teeOffAt ? formatTeeOffClockLocale(new Date(teeOffAt), locale, zone) : null;
   const status =
     interval == null
       ? time

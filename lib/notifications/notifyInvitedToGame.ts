@@ -14,6 +14,8 @@ type InviteGameRow = {
   mode_config: { team_size?: number } | null;
   scheduled_tee_off_at: string | null;
   tee_interval_minutes: number | null;
+  /** #3099: the round's zone; the card shows the start time on that clock. */
+  timezone: string;
 };
 
 /**
@@ -87,7 +89,7 @@ export async function notifyInvitedToGame(opts: {
 
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select('id, name, status, game_mode, mode_config, scheduled_tee_off_at, tee_interval_minutes')
+    .select('id, name, status, game_mode, mode_config, scheduled_tee_off_at, tee_interval_minutes, timezone')
     .eq('id', gameId)
     .single<InviteGameRow>();
 
@@ -128,7 +130,7 @@ export async function notifyInvitedToGame(opts: {
         game_id: game.id,
         game_name: game.name,
         invited_by_name: invitedByName,
-        ...(teeOffAt ? { tee_off_at: teeOffAt } : {}),
+        ...(teeOffAt ? { tee_off_at: teeOffAt, timezone: game.timezone } : {}),
       },
     });
   } catch (err) {

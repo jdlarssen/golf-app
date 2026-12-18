@@ -23,6 +23,11 @@ export type DiscoverableFormat = {
   hole_segment: HoleSegment;
   /** #2258 PR 2: «første start» / «shotgun» under the clock. */
   start_type: StartType;
+  /**
+   * #3099: the IANA zone the round's tee-off clock is in (`games.timezone`).
+   * Absent = Europe/Oslo; optional so older fixtures and wire bodies parse.
+   */
+  timezone?: string;
 };
 
 export type DiscoverableOpenGame = DiscoverableFormat & {

@@ -124,7 +124,9 @@ export default async function PublishReceiptPage({ params }: { params: Params })
 
   const courseName = row.courses?.name ?? null;
   const name = localizeGameName(game.name, courseName, locale);
-  const when = invitationWhen(game.scheduled_tee_off_at, locale);
+  // #3099: on the round's clock, with «lokal tid» after the time abroad.
+  const whenParts = invitationWhen(game.scheduled_tee_off_at, locale, game.timezone);
+  const when = whenParts && { ...whenParts, time: `${whenParts.time}${whenParts.zoneSuffix ?? ''}` };
   const formatName = tModes(
     formatDisplayLabelKey(game.game_mode, game.mode_config) as Parameters<typeof tModes>[0],
   );
