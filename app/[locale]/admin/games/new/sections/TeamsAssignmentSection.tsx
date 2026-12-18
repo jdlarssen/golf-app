@@ -78,6 +78,7 @@ import {
 import { formatHcpDisplay } from '@/lib/handicap/signFormat';
 import { formatListLocale, formatNumber, formatTeeOffTimeLocale } from '@/lib/i18n/format';
 import { playerName, playerShortName } from '@/lib/names/playerName';
+import { teamsAssignmentParts } from '@/lib/wizard/teamsScreenRules';
 import { PlayerTile } from './PlayerTile';
 import { playerOptionShortName } from './playerLabels';
 
@@ -174,54 +175,12 @@ function PlayerGenderToggle({
   );
 }
 
-type PartsState = Pick<
-  GameFormState,
-  | 'selectedPlayerIds'
-  | 'isMatchplay'
-  | 'requiresTeams'
-  | 'isBestBall'
-  | 'isParStableford'
-  | 'isPatsome'
-  | 'isTeamMatchplay'
-  | 'isTexas'
-  | 'isAmbrose'
-  | 'isFlorida'
-  | 'isShamble'
-  | 'teamSize'
-  | 'teamsComplete'
->;
-
 /**
  * Which of the four parts (sides / team grid / flights / tee per player) the
- * section renders for the current state. The component and
- * `teamsAssignmentHasContent` both read it, so the guards live in one place.
+ * section renders. The rule lives in `lib/wizard/teamsScreenRules.ts` (#3097),
+ * where the app's team screen reads it too; re-exported for the callers here.
  */
-export function teamsAssignmentParts(state: PartsState): {
-  sides: boolean;
-  teams: boolean;
-  flights: boolean;
-  tee: boolean;
-} {
-  const n = state.selectedPlayerIds.length;
-  return {
-    sides: state.isMatchplay && n > 0,
-    teams:
-      state.requiresTeams &&
-      ((state.isBestBall && n >= 2) ||
-        (state.isParStableford && n >= 2) ||
-        (state.isTexas && n >= state.teamSize) ||
-        (state.isAmbrose && n >= state.teamSize) ||
-        (state.isFlorida && n >= state.teamSize) ||
-        (state.isShamble && n >= state.teamSize) ||
-        (state.isPatsome && n >= 2) ||
-        (state.isTeamMatchplay && n >= 2)),
-    flights: state.isBestBall && state.teamsComplete,
-    // #2437: the publish guard (`playersWithUnratedCategory`) checks every
-    // selected player in every format, so the M/D/J toggle must exist wherever
-    // players are picked. Best ball carries it in the flights part.
-    tee: n > 0 && !state.isBestBall,
-  };
-}
+export { teamsAssignmentParts };
 
 /**
  * #909: forteller om TeamsAssignmentSection vil rendre noe innhold for
