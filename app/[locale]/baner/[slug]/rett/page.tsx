@@ -98,7 +98,7 @@ export default async function CourseFixPage({
       <TopBar backHref={backHref} kicker={t('rett.kicker')} />
 
       <div>
-        <h1 className="font-serif text-[28px] font-medium leading-[normal]" data-testid="course-fix-heading">
+        <h1 className="font-serif text-[28px] font-medium leading-[normal]" data-testid="course-fix-heading" data-mode={mode}>
           {mode === 'direct' ? t('rett.directHeading') : t('rett.proposeHeading')}
         </h1>
         <p className="mt-0.5 font-sans text-[13px] leading-[normal] text-muted">
