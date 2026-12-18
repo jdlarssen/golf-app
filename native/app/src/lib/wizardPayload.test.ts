@@ -609,9 +609,9 @@ describe('feltnavn webben er fasit for', () => {
 });
 
 describe('lag-tildeling', () => {
-  // Web-paritet: `orderedPayload` dropper spillere uten lag i en lag-modus.
-  // Å sende dem med tom lag-verdi ville gitt `bad_team` for HELE spillet.
-  it('dropper en spiller uten lag i en lag-modus i stedet for å feile', () => {
+  // #3097 PR 5: som nettet sendes en spiller uten lag som `unassigned_player_id`.
+  // Med påkrevd liste svarer den delte byggeren `bad_team`; steg 4 stopper før det.
+  it('en spiller uten lag på en påkrevd liste gir byggerens bad_team, som nettet', () => {
     const { payload } = buildDraftPayload(
       draft({
         gameMode: 'best_ball',
@@ -621,8 +621,7 @@ describe('lag-tildeling', () => {
         ],
       }),
     );
-    expect(payload.errorCode).toBeUndefined();
-    expect(payload.players.map((p) => p.user_id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(payload.errorCode).toBe('bad_team');
   });
 
   it('beholder alle spillere i wolf, uten lagnummer', () => {
@@ -1194,5 +1193,55 @@ describe('Florida: flight som nettet (#3097 PR 5)', () => {
     ]);
     expect(payload.errorCode).toBeUndefined();
     expect(payload.players.every((p) => p.flight_number === p.team_number)).toBe(true);
+  });
+});
+
+describe('spillere uten lag: `unassigned_player_id` som nettet (#3097 PR 5, #2210)', () => {
+  /**
+   * Nettets vei: de skjulte feltene fra `FormDataInputs`, altså slottene og én
+   * `unassigned_player_id` per valgt spiller som ikke står i `orderedPayload`.
+   */
+  function webForm(fields: Record<string, string>, unassigned: string[]): FormData {
+    return {
+      get: (name: string) => fields[name] ?? (name === 'unassigned_player_id' ? (unassigned[0] ?? null) : null),
+      getAll: (name: string) => (name === 'unassigned_player_id' ? unassigned : name in fields ? [fields[name]!] : []),
+    } as unknown as FormData;
+  }
+
+  const players = (): DraftPlayer[] => [
+    ...teamed(['a', 1], ['b', 1]),
+    { userId: 'c', teeGender: 'M', teamNumber: null },
+  ];
+
+  it('valgfri liste (åpen påmelding): samme payload som nettet, og c står med tomt lag', () => {
+    const d = draft({ gameMode: 'best_ball', players: players(), registrationMode: 'open' });
+    const form = draftToFormData(d);
+    expect(form.getAll('unassigned_player_id')).toEqual(['c']);
+    const { payload } = buildDraftPayload(d);
+    const web = buildGameInsertPayload(webForm(form.toObject(), ['c']), 'publish', {
+      repeatAllowed: true,
+      teeIntervalAllowed: true,
+    });
+    expect(payload).toEqual(web);
+    expect(payload.errorCode).toBeUndefined();
+    expect(payload.players).toEqual([
+      { user_id: 'a', team_number: 1, flight_number: 1 },
+      { user_id: 'b', team_number: 1, flight_number: 1 },
+      { user_id: 'c', team_number: null, flight_number: null },
+    ]);
+  });
+
+  it('påkrevd liste: byggerens sperre `bad_team`, som nettet', () => {
+    const d = draft({ gameMode: 'best_ball', players: players() });
+    expect(buildDraftPayload(d).payload.errorCode).toBe('bad_team');
+    expect(
+      buildGameInsertPayload(webForm(draftToFormData(d).toObject(), ['c']), 'publish', { teeIntervalAllowed: true })
+        .errorCode,
+    ).toBe('bad_team');
+  });
+
+  it('alle har lag: ingen felt', () => {
+    const d = draft({ gameMode: 'best_ball', players: teamed(['a', 1], ['b', 1]) });
+    expect(draftToFormData(d).getAll('unassigned_player_id')).toEqual([]);
   });
 });

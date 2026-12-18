@@ -608,6 +608,13 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
     form.set(`player_${i}_team`, slot.team ?? '');
     form.set(`player_${i}_flight`, slot.flight ?? '');
   });
+  // #3097 PR 5 (#2210): de valgte uten lag eller side, som nettets skjulte
+  // `unassigned_player_id`. Den delte byggeren holder dem på lista med tomt lag når
+  // lista er valgfri, og svarer `bad_team` når den er påkrevd.
+  const slotted = new Set(slots.map((slot) => slot.userId));
+  for (const player of draft.players) {
+    if (!slotted.has(player.userId)) form.append('unassigned_player_id', player.userId);
+  }
 
   // Tee-kjønn nøkles på BRUKER-ID, ikke på slot-indeks. To ulike konvensjoner i
   // samme form er lett å bomme på; webbens `actions.ts:295` leser

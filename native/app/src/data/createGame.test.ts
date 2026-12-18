@@ -224,6 +224,33 @@ describe('publishGame', () => {
       expect(mockFetch).not.toHaveBeenCalledWith(START_URL, expect.anything());
     });
 
+    it('#3097 PR 5: en spiller uten lag på en åpen runde lagres med tomt lag og tom flight, som på nettet', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const playersInsert = queryStub(PLAYER_ROWS);
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [queryStub(GAME_ROW)],
+        game_players: [playersInsert],
+      });
+
+      const result = await publish(
+        draft({
+          gameMode: 'best_ball',
+          registrationMode: 'open',
+          players: [
+            { userId: ME, teeGender: 'M', teamNumber: 1 },
+            { userId: MATE, teeGender: 'D', teamNumber: null },
+          ],
+        }),
+      );
+      expect(result).toEqual({ ok: true, gameId: GAME_ID });
+      const rows = stepArgs(playersInsert, 'insert')[0]![0] as Record<string, unknown>[];
+      expect(rows.map((r) => [r.user_id, r.team_number, r.flight_number])).toEqual([
+        [ME, 1, 1],
+        [MATE, null, null],
+      ]);
+    });
+
     it('#3097 PR 5: «Tid mellom flightene» står i innlegget, 10 uten valg', async () => {
       const { queryStub, routeFrom, stepArgs } = mocks();
       const first = queryStub(GAME_ROW);
