@@ -15,8 +15,8 @@ import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LeagueCardResponse } from '../../../../lib/league/appLeagueView';
 import { kickerHeader } from '../components/KickerHeader';
-import { ScorecardGrid, type ScorecardRowKind } from '../components/scorecard/ScorecardGrid';
-import { ScorecardTotals } from '../components/scorecard/ScorecardTotals';
+import { ReadOnlyCard } from '../components/scorecard/ReadOnlyCard';
+import type { ScorecardRowKind } from '../components/scorecard/ScorecardGrid';
 import { fetchLeagueCard } from '../data/leagueCard';
 import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
 import {
@@ -27,7 +27,7 @@ import {
   leagueCardSubtitle,
 } from '../lib/leagueCopy';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { useTheme } from '../theme';
 
 type Load = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; card: LeagueCardResponse };
 
@@ -98,38 +98,22 @@ export function LeagueCard({ route, navigation }: ScreenProps<'LeagueCard'>) {
       contentContainerStyle={[styles.scroll, { paddingBottom: 32 + insets.bottom }]}
       testID="league-card-screen"
     >
-      <View style={styles.headingBlock}>
-        <Text style={[styles.heading, { color: colors.text }]} accessibilityRole="header">
-          {leagueCardHeading(card.player.name)}
-        </Text>
-        <Text style={[styles.intro, { color: colors.muted }]}>
-          {leagueCardSubtitle(card.roundLabel, card.leagueName)}
-        </Text>
-        <Text style={[styles.intro, { color: colors.text }]} testID="league-card-result">
-          {leagueCardResultLine(card)}
-        </Text>
-      </View>
-
-      <View style={styles.cardWrap} testID="league-card">
-        <ScorecardGrid
-          grid={card.grid}
-          rows={rows}
-          footer={
-            // #2829: NETTO i summene etter samme regel som spillerens eget kort.
-            <ScorecardTotals totals={card.grid.totals} showNet={showsNetTotal({ axis: card.axis })} showPoints={points} />
-          }
-        />
-      </View>
+      {/* #3113: samme tegning som kortet til en annen spiller etter runden. */}
+      <ReadOnlyCard
+        heading={leagueCardHeading(card.player.name)}
+        subtitle={leagueCardSubtitle(card.roundLabel, card.leagueName)}
+        resultLine={leagueCardResultLine(card)}
+        grid={card.grid}
+        rows={rows}
+        // #2829: NETTO i summene etter samme regel som spillerens eget kort.
+        showNet={showsNetTotal({ axis: card.axis })}
+        showPoints={points}
+        testID="league-card"
+      />
     </ScrollView>
   );
 }
 
-const INTRO_LINE = interLine(14, 20.3, { multiline: true });
-
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingBottom: 32 },
-  headingBlock: { paddingTop: 4, paddingHorizontal: 20, paddingBottom: 14, gap: 4 },
-  heading: { ...fraunces(500, 26, 31.2, { multiline: true }) },
-  intro: { ...INTRO_LINE, fontFamily: FONTS.sans, marginTop: INTRO_LINE.marginTop + 4 },
-  cardWrap: { paddingHorizontal: 20 },
 });
