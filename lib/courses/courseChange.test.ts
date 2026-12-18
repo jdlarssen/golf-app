@@ -29,7 +29,7 @@ vi.mock('./courseProposals', () => ({
 const planMock = vi.fn();
 vi.mock('./teeRemovalPlan', () => ({ planTeeRemovals: (...args: unknown[]) => planMock(...args) }));
 
-import { changeCourse } from './courseChange';
+import { changeCourse, changedSince } from './courseChange';
 
 const COURSE = 'course-1';
 const KARI = 'kari-id';
@@ -214,5 +214,54 @@ describe('changeCourse (#3104 B5, B9)', () => {
     await expect(
       changeCourse({ client: asClient(failed), userId: OLA, courseId: COURSE, parsed: withRedTee }),
     ).resolves.toEqual({ ok: false, error: 'db_load' });
+  });
+});
+
+// #3104 tillegg 1: a proposal built on a course that changed after the form was
+// loaded would undo that change on approval (a tee added since would go).
+describe('a proposal from a stale form (#3104 tillegg 1)', () => {
+  const fixedCourse = (updated_at: string) => courseRow({ fixed_at: '2026-11-01T10:00:00Z', updated_at });
+
+  it('is refused as course_changed when the course changed after the page was loaded, and nothing is written', async () => {
+    const m = buildSupabaseMock([
+      { data: fixedCourse('2026-12-18T20:46:00Z'), error: null },
+      { data: { is_admin: false }, error: null },
+    ]);
+    await expect(
+      changeCourse({ client: asClient(m), userId: OLA, courseId: COURSE, parsed: withRedTee, loadedAt: '2026-12-18T20:40:00Z' }),
+    ).resolves.toEqual({ ok: false, error: 'course_changed' });
+    expect(m.__fromCalls.some((c) => c.method === 'insert' || c.method === 'delete')).toBe(false);
+    expect(notifyAdminsMock).not.toHaveBeenCalled();
+  });
+
+  it('goes through when the course is unchanged since the page was loaded', async () => {
+    const m = buildSupabaseMock([
+      { data: fixedCourse('2026-12-18T20:40:00Z'), error: null },
+      { data: { is_admin: false }, error: null },
+      { data: null, error: null },
+      { data: [{ id: 'prop-3' }], error: null },
+    ]);
+    await expect(
+      changeCourse({ client: asClient(m), userId: OLA, courseId: COURSE, parsed: withRedTee, loadedAt: '2026-12-18T20:40:00Z' }),
+    ).resolves.toEqual({ ok: true, mode: 'proposed', courseId: COURSE, proposalId: 'prop-3' });
+  });
+
+  it('without loadedAt (an older app) it works as before', async () => {
+    const m = buildSupabaseMock([
+      { data: fixedCourse('2026-12-18T20:46:00Z'), error: null },
+      { data: { is_admin: false }, error: null },
+      { data: null, error: null },
+      { data: [{ id: 'prop-4' }], error: null },
+    ]);
+    await expect(
+      changeCourse({ client: asClient(m), userId: OLA, courseId: COURSE, parsed: withRedTee }),
+    ).resolves.toEqual({ ok: true, mode: 'proposed', courseId: COURSE, proposalId: 'prop-4' });
+  });
+
+  it('changedSince: later is changed; same, missing or unreadable is not', () => {
+    expect(changedSince('2026-12-18T20:46:00Z', '2026-12-18T20:40:00Z')).toBe(true);
+    expect(changedSince('2026-12-18T20:40:00Z', '2026-12-18T20:40:00Z')).toBe(false);
+    expect(changedSince('2026-12-18T20:46:00Z', null)).toBe(false);
+    expect(changedSince('2026-12-18T20:46:00Z', 'not a date')).toBe(false);
   });
 });

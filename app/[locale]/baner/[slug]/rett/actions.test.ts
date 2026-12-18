@@ -28,6 +28,9 @@ function signedIn(id: string | null) {
   supabaseMock.auth.getUser = vi.fn(async () => ({ data: { user: id ? { id } : null }, error: null })) as never;
 }
 
+/** #3104 tillegg 1: the course's updated_at when the page was drawn. */
+const LOADED = '2026-12-01T10:00:00Z';
+
 beforeEach(() => {
   vi.clearAllMocks();
   signedIn('kari-id');
@@ -37,7 +40,7 @@ beforeEach(() => {
 describe('changeCourseAction', () => {
   it('signed out: to /login, nothing changed', async () => {
     signedIn(null);
-    await expect(changeCourseAction(COURSE, 'losby', null, IDLE, buildCourseFormData())).rejects.toBeInstanceOf(RedirectError);
+    await expect(changeCourseAction(COURSE, 'losby', null, LOADED, IDLE, buildCourseFormData())).rejects.toBeInstanceOf(RedirectError);
     expect(redirectMock).toHaveBeenCalledWith('/login');
     expect(changeMock).not.toHaveBeenCalled();
   });
@@ -45,15 +48,17 @@ describe('changeCourseAction', () => {
   it('a form the parser refuses comes back as its code, the form keeps what was typed', async () => {
     const fd = buildCourseFormData();
     fd.set('name', ' ');
-    await expect(changeCourseAction(COURSE, 'losby', null, IDLE, fd)).resolves.toEqual({ error: 'name_required' });
+    await expect(changeCourseAction(COURSE, 'losby', null, LOADED, IDLE, fd)).resolves.toEqual({ error: 'name_required' });
     expect(changeMock).not.toHaveBeenCalled();
   });
 
   it('a proposal lands on the receipt, with the way back to the wizard', async () => {
     await expect(
-      changeCourseAction(COURSE, 'losby', '/opprett-spill?step=3', IDLE, buildCourseFormData()),
+      changeCourseAction(COURSE, 'losby', '/opprett-spill?step=3', LOADED, IDLE, buildCourseFormData()),
     ).rejects.toBeInstanceOf(RedirectError);
-    expect(changeMock).toHaveBeenCalledWith(expect.objectContaining({ client: supabaseMock, userId: 'kari-id', courseId: COURSE }));
+    expect(changeMock).toHaveBeenCalledWith(
+      expect.objectContaining({ client: supabaseMock, userId: 'kari-id', courseId: COURSE, loadedAt: LOADED }),
+    );
     expect(redirectMock).toHaveBeenCalledWith(
       `/baner/losby/rett?status=proposed&next=${encodeURIComponent('/opprett-spill?step=3')}`,
     );
@@ -62,7 +67,7 @@ describe('changeCourseAction', () => {
   it('a save lands on «Banen er lagret»; a foreign next is dropped', async () => {
     changeMock.mockResolvedValue({ ok: true, mode: 'saved', courseId: COURSE });
     await expect(
-      changeCourseAction(COURSE, 'losby', 'https://example.com', IDLE, buildCourseFormData()),
+      changeCourseAction(COURSE, 'losby', 'https://example.com', LOADED, IDLE, buildCourseFormData()),
     ).rejects.toBeInstanceOf(RedirectError);
     expect(redirectMock).toHaveBeenCalledWith('/baner/losby/rett?status=saved');
   });
@@ -71,9 +76,10 @@ describe('changeCourseAction', () => {
     ['rate_limited', 'rate_limited'],
     ['no_changes', 'no_changes'],
     ['hole_count_locked', 'hole_count_locked'],
+    ['course_changed', 'course_changed'],
     ['course_not_found', 'db_course'],
   ])('the core\'s %s shows %s on the form', async (error, code) => {
     changeMock.mockResolvedValue({ ok: false, error });
-    await expect(changeCourseAction(COURSE, 'losby', null, IDLE, buildCourseFormData())).resolves.toEqual({ error: code });
+    await expect(changeCourseAction(COURSE, 'losby', null, LOADED, IDLE, buildCourseFormData())).resolves.toEqual({ error: code });
   });
 });

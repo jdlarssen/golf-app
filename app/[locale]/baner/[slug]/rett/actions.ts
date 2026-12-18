@@ -24,6 +24,8 @@ export async function changeCourseAction(
   courseId: string,
   slug: string,
   next: string | null,
+  // #3104 tillegg 1: the course's updated_at when the page was drawn.
+  loadedAt: string | null,
   _prev: CourseFormState,
   formData: FormData,
 ): Promise<CourseFormState> {
@@ -43,7 +45,7 @@ export async function changeCourseAction(
     throw err;
   }
 
-  const result = await changeCourse({ client: supabase, userId: user.id, courseId, parsed });
+  const result = await changeCourse({ client: supabase, userId: user.id, courseId, parsed, loadedAt });
   if (!result.ok) {
     return { error: result.error === 'course_not_found' ? 'db_course' : result.error };
   }

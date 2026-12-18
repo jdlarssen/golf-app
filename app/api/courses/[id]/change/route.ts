@@ -20,12 +20,13 @@ import { isUuid } from '@/lib/url/isUuid';
 // totals are the parser's.
 //
 // WIRE:
-//   POST ParsedCourseForm
+//   POST ParsedCourseForm & { loadedAt?: string }   (#3104 tillegg 1: the course's
+//        updated_at when the form was loaded; without it the route works as before)
 //     200 { mode: 'saved' | 'proposed' }
 //     400 { error: 'invalid_body' | 'too_many_tees' | <parser code> | 'no_changes' | 'blocked_word' | 'text_too_long' }
 //     401 { error: 'unauthorized' }
 //     404 { error: 'not_found' }
-//     409 { error: 'hole_count_locked' }
+//     409 { error: 'hole_count_locked' | 'course_changed' }
 //     429 { error: 'rate_limited' }   PROPOSALS_PER_HOUR proposals per player
 //     500 { error: 'failed' }
 
@@ -41,7 +42,8 @@ export async function POST(
     const { id } = await params;
     if (!isUuid(id)) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
-    const course = readProposalPayload(await readJson(request));
+    const body = await readJson(request);
+    const course = readProposalPayload(body);
     if (!course) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
     // The parser reads MAX_TEE_BOXES rows and would drop the rest unsaid.
     if (course.teeBoxes.length > MAX_TEE_BOXES) {
@@ -56,7 +58,8 @@ export async function POST(
       throw err;
     }
 
-    const result = await changeCourse({ client, userId, courseId: id, parsed });
+    const loadedAt = readLoadedAt(body);
+    const result = await changeCourse({ client, userId, courseId: id, parsed, loadedAt });
     if (result.ok) return NextResponse.json({ mode: result.mode });
     return failure(result.error);
   } catch (err) {
@@ -68,6 +71,7 @@ export async function POST(
 const STATUS: Record<CourseChangeFailure, number> = {
   course_not_found: 404,
   hole_count_locked: 409,
+  course_changed: 409,
   no_changes: 400,
   rate_limited: 429,
   blocked_word: 400,
@@ -80,6 +84,13 @@ function failure(error: CourseChangeFailure) {
   const status = STATUS[error];
   if (status === 500) return NextResponse.json({ error: 'failed' }, { status });
   return NextResponse.json({ error: error === 'course_not_found' ? 'not_found' : error }, { status });
+}
+
+/** The optional `loadedAt`: a string, or nothing. Anything else is ignored. */
+function readLoadedAt(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const value = (body as { loadedAt?: unknown }).loadedAt;
+  return typeof value === 'string' ? value : null;
 }
 
 async function readJson(request: NextRequest): Promise<unknown> {

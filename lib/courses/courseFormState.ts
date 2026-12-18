@@ -25,6 +25,8 @@ export const COURSE_FORM_ERROR_CODES = [
   // #3104: a proposal that changes nothing, and the cap on proposals.
   'no_changes',
   'rate_limited',
+  // #3104 tillegg 1: the course changed after the proposal form was loaded.
+  'course_changed',
   'db_course',
   'db_load',
 ] as const;

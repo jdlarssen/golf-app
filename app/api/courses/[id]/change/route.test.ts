@@ -101,6 +101,16 @@ describe('POST /api/courses/[id]/change', () => {
     expect(opts.parsed.teeBoxes[1]).toMatchObject({ id: null, name: 'Rød', par_total_mens: 72 });
   });
 
+  // #3104 tillegg 1: the optional loadedAt reaches the core; without it, null.
+  it('passes the optional loadedAt to the core, and null when it is missing or not a string', async () => {
+    await post({ ...withRedTee, loadedAt: '2026-12-18T20:40:00Z' });
+    expect(changeMock.mock.calls.at(-1)![0]).toMatchObject({ loadedAt: '2026-12-18T20:40:00Z' });
+    await post(withRedTee);
+    expect(changeMock.mock.calls.at(-1)![0]).toMatchObject({ loadedAt: null });
+    await post({ ...withRedTee, loadedAt: 42 });
+    expect(changeMock.mock.calls.at(-1)![0]).toMatchObject({ loadedAt: null });
+  });
+
   it('a save by the creator: 200 saved', async () => {
     changeMock.mockResolvedValue({ ok: true, mode: 'saved', courseId: COURSE });
     const res = await post(withRedTee);
@@ -110,6 +120,7 @@ describe('POST /api/courses/[id]/change', () => {
   it.each([
     ['course_not_found', 404, 'not_found'],
     ['hole_count_locked', 409, 'hole_count_locked'],
+    ['course_changed', 409, 'course_changed'],
     ['no_changes', 400, 'no_changes'],
     ['rate_limited', 429, 'rate_limited'],
     ['blocked_word', 400, 'blocked_word'],
