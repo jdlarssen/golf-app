@@ -323,6 +323,20 @@ export function ToggleRow({
   );
 }
 
+/**
+ * Et lite merke i en rad (#3097): «Gjest» på en gjest, «Ikke plass» på en
+ * adresse formatet ikke har plass til. Nettets `MiniChip` i nøytral tone,
+ * 12 pt halvfet som de andre små etikettene (DESIGN.md).
+ */
+export function MiniChip({ children, testID }: { children: string; testID?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.miniChip, { backgroundColor: colors.surface2 }]} testID={testID}>
+      <Text style={[styles.miniChipText, { color: colors.muted }]}>{children}</Text>
+    </View>
+  );
+}
+
 /** Rolig merknad — ikke en feil, men noe arrangøren bør se før publisering. */
 export function Note({ children, testID }: { children: string; testID: string }) {
   const { ui } = useTheme();
@@ -337,6 +351,8 @@ export function Note({ children, testID }: { children: string; testID: string })
 
 const styles = StyleSheet.create({
   field: { gap: FIELD_GAP, marginTop: FIELD_SPACE },
+  miniChip: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  miniChipText: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

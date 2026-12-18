@@ -27,6 +27,14 @@
 //     sammen til `false`; midt i en opprettelse er det forskjell på «velg noe
 //     annet» og «prøv igjen».
 //
+// **Gjestene og e-postene (#3097).** En gjesterad stoppes av 0115 for en
+// innlogget klient, så gjestene tas ut av innlegget over og skrives av ruta
+// `POST /api/games/{id}/guest-players` (`data/guests.ts`), med service-role bak
+// serverens egne sjekker. Feiler den, rulles runden tilbake som når
+// spiller-innlegget feiler. E-postene fra «E-post» på spillersteget sendes etter
+// gjestene, gjennom den samme ruta som «Styr spillere» bruker
+// (`inviteToGame.ts`), best-effort som på nettet.
+//
 // Skriving krever nett — opprettelsen går aldri i sync-køen (samme v1-valg som
 // valg-skrivene i #1832). Skjermen gater på nett før den kaller hit.
 //
@@ -38,6 +46,8 @@
 // et nytt forsøk dobler ingenting. Varslene er best-effort, som på webben: en
 // feil logges, og publiseringen står.
 import { acceptedAtForActor } from '../../../../lib/games/participantAcceptance';
+import { guestOnlyRoster } from '../../../../lib/games/guestOnlyRoster';
+import { parseInviteEmailList } from '../../../../lib/games/inviteEmail';
 import {
   isTeeOffInPast,
   parsePrizesFromFormData,
@@ -57,7 +67,9 @@ import { asSharedFormData } from '../lib/wizardFormData';
 import { buildDraftPayload, type GameDraft } from '../lib/wizardPayload';
 import { currentDeviceUserId, supabase } from '../supabase';
 import type { Database } from '../../../../lib/database.types';
-import { bestEffortCall } from './bestEffortCall';
+import { BEST_EFFORT_WAIT_MS, bestEffortCall } from './bestEffortCall';
+import { addGuestRows } from './guests';
+import { inviteToGame } from './inviteToGame';
 import { isNetworkFailureMessage, unlessNetwork } from './timedFetch';
 
 // -----------------------------------------------------------------------------
@@ -90,6 +102,11 @@ export interface RosterCandidate {
   level: string | null;
   /** Profilen er ikke fullført. Stopper starten, ikke publiseringen (#2441). */
   pending: boolean;
+  /**
+   * #3097: en gjest laget med «+ Gjest» i denne veiviseren. `roster_candidates`
+   * gir aldri gjester, så bare veiviseren setter den.
+   */
+  isGuest?: boolean;
 }
 
 /**
@@ -108,10 +125,9 @@ export interface RosterCandidate {
  * klubb-grenen — og slås bare opp når runden er din egen. Veiviseren har ingen
  * runde ennå og sender derfor ingenting; da er svaret venner ∪ medspillere.
  *
- * Gjester, slettede kontoer (#1012) og deg selv filtreres server-side. Gjeste-
- * flyten forblir web-eid: en gjesterad MÅ inn via service-role (0115 blokkerer
- * klient-inserten), og å tilby en spiller hvis insert er dømt til å feile er
- * uærlig.
+ * Gjester, slettede kontoer (#1012) og deg selv filtreres server-side. En gjest
+ * legges til med «+ Gjest» i stedet (#3097, `data/guests.ts`): raden må inn via
+ * service-role (0115 blokkerer klient-inserten), så den skrives av en rute.
  *
  * @param gameId runden lista skal gjelde for, når det finnes en. Gir klubb-
  *   grenen; utelates fra veiviseren.
@@ -279,6 +295,13 @@ export type CreateGameFailure =
   /** Spiller-inserten feilet OG kompensasjonen feilet. Raden kan stå igjen. */
   | 'orphan_game'
   /**
+   * #2570: alle på lista er gjester, og ingen e-post er invitert. Ingen kan
+   * logge inn og føre slag. Stavet som webbens kode (`wizard.errors.only_guests`).
+   */
+  | 'only_guests'
+  /** #3097: gjesteradene ble ikke skrevet, og runden er rullet tilbake. */
+  | 'db_guests'
+  /**
    * #3019: databasen sa nei til rundenavnet eller en premie (ordfilteret i 0259),
    * eller navnet er over taket (`GAME_NAME_MAX`). Stavet som webbens koder.
    */
@@ -419,8 +442,10 @@ type PlayerRow = Database['public']['Tables']['game_players']['Insert'] & { user
 async function replacePlayers(
   gameId: string,
   playerRows: PlayerRow[],
+  keepIds: readonly string[],
 ): Promise<ReturnType<typeof readWriteResult<{ user_id: string }>>> {
-  const keep = playerRows.map((row) => row.user_id).join(',');
+  // #3097: gjestene står i `keepIds`, men ikke i `playerRows`: ruta skriver dem.
+  const keep = keepIds.join(',');
   const removed = await supabase
     .from('game_players')
     .delete()
@@ -429,6 +454,7 @@ async function replacePlayers(
     .select('user_id');
   // 0 rader er riktig her (ingen ble tatt ut), så bare feilen leses.
   if (removed.error) return { ok: false, error: 'db_error', message: removed.error.message };
+  if (playerRows.length === 0) return { ok: true, rows: [] };
   return readWriteResult(
     await supabase
       .from('game_players')
@@ -461,9 +487,11 @@ async function clearPlayers(
  *  4. tee-off finnes, er lesbar og ikke i fortiden
  *  5. sideturneringens tellere er 0–2
  *  6. INSERT `games` (status `'scheduled'`, `created_by` = deg)
- *  7. INSERT `game_players`
- *  8. feiler 7 → slett games-raden igjen
- *  9. lyktes 7 → be ruta sende `invite`-varslene (best-effort, #2215)
+ *  7. INSERT `game_players` for spillerne med konto
+ *  8. gjesteradene via ruta (#3097)
+ *  9. feiler 7 eller 8 → slett games-raden igjen
+ * 10. e-postene fra spillersteget (best-effort, #3097)
+ * 11. be ruta sende `invite`-varslene (best-effort, #2215)
  *
  * En venn uten fullført profil stopper ikke publiseringen (#2441). Sperren står
  * ved start: `startScheduledGameCore`, bak ruta `POST /api/games/{id}/start`.
@@ -492,6 +520,20 @@ export async function publishGame(
 
   const { form, payload } = buildDraftPayload(draft);
   if (payload.errorCode) return failed(payload.errorCode);
+
+  // #3097: gjestene i utkastet, og e-postene som sendes. Samme sperre som nettets
+  // publisering (#2570): bare gjester og ingen e-post betyr at ingen kan føre slag.
+  const guestIds = new Set(draft.players.filter((p) => p.isGuest).map((p) => p.userId));
+  const inviteEmails = parseInviteEmailList(draft.inviteEmails ?? []);
+  if (
+    guestOnlyRoster({
+      playerIds: payload.players.map((p) => p.user_id),
+      guestIds,
+      inviteEmailCount: inviteEmails.length,
+    }) === 'block'
+  ) {
+    return failed('only_guests');
+  }
 
   const modeProblem = await refuseUnlessModeIsActive(payload.game_mode);
   if (modeProblem) return failed(modeProblem);
@@ -627,6 +669,10 @@ export async function publishGame(
     accepted_at: acceptedAtForActor(userId, p.user_id, rowAcceptedAt),
   }));
 
+  // #3097: gjestene skrives av ruta under, ikke i innlegget her.
+  const accountRows = playerRows.filter((row) => !guestIds.has(row.user_id));
+  const guestRows = playerRows.filter((row) => guestIds.has(row.user_id));
+
   // #2753: en klubbturnering kan publiseres uten spillere. Da finnes det ingen
   // rader å skrive, og et innlegg av null rader ville lest som en feil.
   const savedPlayers =
@@ -635,30 +681,90 @@ export async function publishGame(
         ? await clearPlayers(gameId)
         : ({ ok: true } as const)
       : retry
-        ? await replacePlayers(gameId, playerRows)
-        : readWriteResult(
-            await supabase.from('game_players').insert(playerRows).select('user_id'),
-            'publishGame(game_players)',
-          );
+        ? await replacePlayers(gameId, accountRows, playerRows.map((row) => row.user_id))
+        : accountRows.length === 0
+          ? ({ ok: true } as const)
+          : readWriteResult(
+              await supabase.from('game_players').insert(accountRows).select('user_id'),
+              'publishGame(game_players)',
+            );
   if (!savedPlayers.ok) {
-    // #737: rull tilbake games-raden. Uten dette står det igjen en runde uten
-    // spillere som ingen kan rydde. Arrangøren har DELETE-RLS på egne spill
-    // (0071), og `game_players` cascade-ryddes av FK-en (0001).
-    const compensated = readWriteResult(
-      await supabase.from('games').delete().eq('id', gameId).select('id'),
-      'publishGame(compensate)',
-    );
     // Feiler kompensasjonen, MÅ det sies. En stille «noe gikk galt» ville
     // etterlatt arrangøren med en tom runde hen ikke vet finnes.
-    if (!compensated.ok) return failed('orphan_game');
+    if (!(await rollBack(gameId))) return failed('orphan_game');
     return failed(
       savedPlayers.error === 'db_error' ? 'db_players' : savedPlayers.error,
       savedPlayers.message,
     );
   }
 
+  if (guestRows.length > 0) {
+    const guests = await addGuestRows(
+      gameId,
+      guestRows.map((row) => ({
+        userId: row.user_id,
+        teamNumber: row.team_number,
+        flightNumber: row.flight_number,
+        tee: teeGenderByUser.get(row.user_id) ?? 'M',
+      })),
+    );
+    if (!guests.ok) {
+      // Ruta kan ha lagret radene uten at svaret kom fram. Slettingen tar dem
+      // med (cascade), så runden står aldri halvferdig.
+      if (!(await rollBack(gameId))) return failed('orphan_game');
+      return failed(
+        guests.reason === 'offline' || guests.reason === 'network' ? 'offline' : 'db_guests',
+      );
+    }
+  }
+
+  await inviteByEmail(gameId, inviteEmails);
   await inviteRoster(gameId);
   return { ok: true, gameId };
+}
+
+/**
+ * #737: rull tilbake games-raden. Uten dette står det igjen en runde uten
+ * spillere som ingen kan rydde. Arrangøren har DELETE-RLS på egne spill
+ * (0071), og `game_players` cascade-ryddes av FK-en (0001).
+ *
+ * @returns `false` når slettingen feilet eller traff 0 rader: da kan raden stå.
+ */
+async function rollBack(gameId: string): Promise<boolean> {
+  return readWriteResult(
+    await supabase.from('games').delete().eq('id', gameId).select('id'),
+    'publishGame(compensate)',
+  ).ok;
+}
+
+/**
+ * E-postene fra spillersteget (#3097), etter at runden og gjestene er lagret.
+ *
+ * Best-effort, som `sendPublishInvites` på nettet: en adresse som feiler,
+ * stopper aldri publiseringen, og skjermen venter høyst `BEST_EFFORT_WAIT_MS`.
+ * Adressene går parallelt, og kallene får gå ferdig etter at vi slutter å vente.
+ * Kjente kontoer settes rett på lista av ruta, ukjente får en invitasjon.
+ */
+async function inviteByEmail(gameId: string, emails: readonly string[]): Promise<void> {
+  if (emails.length === 0) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<'timeout'>((resolve) => {
+    timer = setTimeout(() => resolve('timeout'), BEST_EFFORT_WAIT_MS);
+  });
+  try {
+    const results = await Promise.race([
+      Promise.allSettled(emails.map((email) => inviteToGame(gameId, email))),
+      timedOut,
+    ]);
+    if (results === 'timeout') {
+      console.error('[publishGame] e-postinvitasjonene ga opp etter', BEST_EFFORT_WAIT_MS, 'ms', gameId);
+      return;
+    }
+    const refused = results.filter((r) => r.status === 'rejected' || !r.value.ok).length;
+    if (refused > 0) console.error('[publishGame] e-postinvitasjoner gikk ikke ut', gameId, refused);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
