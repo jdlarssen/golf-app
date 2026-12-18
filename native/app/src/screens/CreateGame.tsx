@@ -40,8 +40,9 @@ import {
   capStep,
   flightsOfFour,
   showsSeatsAndDeadline,
+  showsWaitlist,
 } from '../../../../lib/wizard/seatsAndDeadlineRules';
-import { effectiveRegistrationCap, organizerCapBounds } from '../../../../lib/wizard/fitsPlayerCount';
+import { organizerCapBounds } from '../../../../lib/wizard/fitsPlayerCount';
 import { isTeeOffInPast } from '../../../../lib/games/gamePayload';
 import { isMatchplayFamily } from '../../../../lib/scoring/modes/types';
 import {
@@ -661,6 +662,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     };
   }, [allowancePct, clubId, common, courseId, fee, gameMode, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, teeBoxId, teeOff, waitlistEnabled]);
 
+  // #3097 PR 2: en passert tee-off gjør Tee-off-raden rød og knappen grå, som
+  // nettets `canPublish` (`teeOffInPast`). `publishGame` sjekker det samme.
+  const teeOffPast = draft?.teeOffAt != null && isTeeOffInPast(draft.teeOffAt);
+
   // #2570, #3097: bare gjester og ingen e-post betyr at ingen kan føre slag.
   // Samme regel som nettets «Klar?» og publisering (`guestOnlyRoster`).
   const guestsOnly =
@@ -965,11 +970,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           onEditProfile={() => navigation.navigate('EditProfile', { returnTo: 'CreateGame' })}
           missingLine={courseId === null || teeBoxId === null ? READY_TEXT.missingPrefix(
             [courseId === null ? 'bane' : null, teeBoxId === null ? 'tee-boks' : null].filter(Boolean).join(', '),
-          ) : null}
+          ) : teeOffPast ? READY_TEXT.teeOffPast : null}
           error={failure?.text ?? null}
           errorAction={failure?.action ?? null}
           busy={busy}
-          canPublish={courseId !== null && teeBoxId !== null && everyoneOnRatedTee && !guestsOnly}
+          canPublish={courseId !== null && teeBoxId !== null && everyoneOnRatedTee && !guestsOnly && !teeOffPast}
           onPublish={() => void publish()}
         />
       ) : null}
@@ -1194,7 +1199,7 @@ export function readyChecklistRows({
       key: 'teeOff',
       label: READY_TEXT.teeOffLabel,
       status: teeOffPast ? 'block' : 'ok',
-      value: teeOffPast ? TEE_OFF_PAST : when ? checklistTeeOffText(when) : '',
+      value: teeOffPast ? READY_TEXT.teeOffPast : when ? checklistTeeOffText(when) : '',
       onEdit: () => goTo('course'),
     },
     {
@@ -1207,8 +1212,6 @@ export function readyChecklistRows({
   ];
 }
 
-/** Nettets `wizard.sections.basics.teeOffPastError`. */
-const TEE_OFF_PAST = 'Tee-off kan ikke være i fortiden. Velg et tidspunkt fra nå av.';
 
 /** Lagstørrelsen i et format med lag, ellers 1. */
 function effectiveTeamSizeFor(mode: AppGameMode, setup: ModeSetup | undefined): number {
@@ -1323,11 +1326,13 @@ function SeatsAndDeadlineFor({
       }
       deadline={deadline}
       onDeadline={onDeadline}
-      showsWaitlist={
-        registration.mode === 'open' &&
-        registration.type !== 'team' &&
-        effectiveRegistrationCap(mode, modeConfig, cap) !== null
-      }
+      showsWaitlist={showsWaitlist({
+        registrationMode: registration.mode,
+        registrationType: registration.type,
+        gameMode: mode,
+        teamSize: modeConfig.team_size,
+        cap,
+      })}
       waitlist={waitlist}
       onWaitlist={onWaitlist}
     />

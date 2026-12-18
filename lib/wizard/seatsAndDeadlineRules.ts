@@ -1,4 +1,6 @@
-import type { RegistrationMode } from '@/lib/games/registration';
+import type { RegistrationMode, RegistrationType } from '@/lib/games/registration';
+import type { GameMode } from '@/lib/scoring/modes/types';
+import { effectiveRegistrationCap } from '@/lib/wizard/fitsPlayerCount';
 
 /**
  * «Plasser og frist» on «Klar?» and in «Rediger» (#2482): the pure rules
@@ -43,4 +45,29 @@ export function flightsOfFour(cap: number | null): number | null {
 /** The card shows for open signup and manual approval, never on a club tournament. */
 export function showsSeatsAndDeadline(mode: RegistrationMode, clubScoped: boolean): boolean {
   return !clubScoped && (mode === 'open' || mode === 'manual_approval');
+}
+
+/**
+ * «Venteliste når det er fullt» needs a round that can fill: open signup with
+ * a cap, the organiser's or the format's. Teams have no waiting list (U10).
+ * The web card and the app share this rule (#3097).
+ */
+export function showsWaitlist({
+  registrationMode,
+  registrationType,
+  gameMode,
+  teamSize,
+  cap,
+}: {
+  registrationMode: RegistrationMode;
+  registrationType: RegistrationType;
+  gameMode: GameMode;
+  teamSize: number;
+  cap: number | null;
+}): boolean {
+  return (
+    registrationMode === 'open' &&
+    registrationType !== 'team' &&
+    effectiveRegistrationCap(gameMode, { team_size: teamSize }, cap) !== null
+  );
 }

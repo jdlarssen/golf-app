@@ -13,7 +13,7 @@ import type { ReadyRowStatus } from '../../../../../lib/wizard/readyChecklistRul
 import { READY_TEXT, SEATS_TEXT } from '../../lib/readyCopy';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';
-import { ToggleRow } from './primitives';
+import { DesignSwitch, listSwitchOffColor } from '../DesignSwitch';
 import { SettingsSheet } from './SettingsSheet';
 
 /** Kickeren over en gruppe: 18 over, 8 under, 12 pt halvfet (DESIGN.md). */
@@ -178,7 +178,7 @@ export function SeatsAndDeadline({
   waitlist: boolean;
   onWaitlist: (next: boolean) => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const [sheetOpen, setSheetOpen] = useState(false);
   // Android viser pickeren som en dialog: først dato, så klokkeslett.
   const [androidMode, setAndroidMode] = useState<'date' | 'time' | null>(null);
@@ -246,13 +246,21 @@ export function SeatsAndDeadline({
           <Text style={[styles.edit, { color: colors.primary }]}>{READY_TEXT.edit}</Text>
         </Tap>
         {showsWaitlist ? (
-          <View style={[styles.waitlist, { borderTopWidth: 1, borderTopColor: colors.divider }]}>
-            <ToggleRow
+          // Tegningen `Nyttspill-forslag-plasser`: tittel og linja under til venstre,
+          // bryteren til høyre, som radene over.
+          <View style={[styles.seatRow, { borderTopWidth: 1, borderTopColor: colors.divider }]}>
+            <View style={styles.grow}>
+              <Text style={[styles.rowTitle, { color: colors.text }]}>{SEATS_TEXT.waitlistTitle}</Text>
+              <Text style={[styles.rowHint, { color: colors.muted }]}>{SEATS_TEXT.waitlistHint}</Text>
+            </View>
+            <DesignSwitch
               testID="waitlist-toggle"
-              label={SEATS_TEXT.waitlistTitle}
-              hint={SEATS_TEXT.waitlistHint}
               value={waitlist}
-              onChange={onWaitlist}
+              disabled={false}
+              onValueChange={onWaitlist}
+              label={SEATS_TEXT.waitlistTitle}
+              onColor={colors.primary}
+              offColor={listSwitchOffColor(colors, scheme)}
             />
           </View>
         ) : null}
@@ -368,7 +376,6 @@ const styles = StyleSheet.create({
   round: { width: TAP, height: TAP, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   roundGlyph: { ...interLine(20, 22), fontFamily: FONTS.sansSemiBold },
   seatValue: { ...fraunces(600, 22), minWidth: 28, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  waitlist: { paddingHorizontal: 14, paddingBottom: 10 },
   dimmed: { opacity: 0.4 },
   fieldButton: { height: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
   fieldText: { ...interLine(16, 20), fontFamily: FONTS.sans },

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { effectiveRegistrationCap } from './fitsPlayerCount';
 import {
   CAP_START,
   capInBounds,
   capStep,
   flightsOfFour,
   showsSeatsAndDeadline,
+  showsWaitlist,
 } from './seatsAndDeadlineRules';
 
 // Type A (#2482): − and + on «Antall plasser», the flights line under it, and
@@ -62,5 +64,20 @@ describe('showsSeatsAndDeadline', () => {
     expect(showsSeatsAndDeadline('manual_approval', false)).toBe(true);
     expect(showsSeatsAndDeadline('invite_only', false)).toBe(false);
     expect(showsSeatsAndDeadline('open', true)).toBe(false);
+  });
+});
+
+describe('showsWaitlist (#3097 PR 2: én regel for nettet og appen)', () => {
+  it('åpen påmelding med tak har ventelista', () => {
+    expect(showsWaitlist({ registrationMode: 'open', registrationType: 'solo', gameMode: 'stableford', teamSize: 1, cap: 16 })).toBe(true);
+  });
+  it('godkjenning og lag har den ikke', () => {
+    expect(showsWaitlist({ registrationMode: 'manual_approval', registrationType: 'solo', gameMode: 'stableford', teamSize: 1, cap: 16 })).toBe(false);
+    expect(showsWaitlist({ registrationMode: 'open', registrationType: 'team', gameMode: 'texas_scramble', teamSize: 4, cap: 16 })).toBe(false);
+  });
+  it('uten tak følger den formatets eget tak', () => {
+    expect(showsWaitlist({ registrationMode: 'open', registrationType: 'solo', gameMode: 'stableford', teamSize: 1, cap: null })).toBe(
+      effectiveRegistrationCap('stableford', { team_size: 1 }, null) !== null,
+    );
   });
 });
