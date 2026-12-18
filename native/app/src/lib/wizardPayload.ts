@@ -208,6 +208,16 @@ export interface GameDraft {
    * (`inviteEmailRoom`), som på nettet.
    */
   inviteEmails?: readonly string[];
+  /**
+   * #3097 PR 2: «Plasser og frist» på «Klar?», bare ved påmelding (`open` og
+   * `manual_approval`). `null` = ingen grense / ingen frist. Fristen er et
+   * absolutt tidspunkt fra pickeren, som `teeOffAt`, og går forbi den delte
+   * byggeren: den leser fristen som Oslo-veggklokke (`parseOsloDateTimeLocal`),
+   * og den veien gir feil time under Hermes (`teeOffInstant`).
+   */
+  registrationCap?: number | null;
+  signupDeadlineAt?: string | null;
+  waitlistEnabled?: boolean;
 }
 
 /** Påmeldingen slik runden lagres. */
@@ -441,6 +451,11 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
   form.set('registration_mode', registration.mode);
   form.set('registration_type', registration.type);
   form.set('let_friends_skip_gate', registration.letFriendsSkipGate ? '1' : '');
+  // #3097 PR 2: taket og ventelista valideres av byggeren. Fristen står utenfor
+  // (`signupDeadlineAt`), så byggeren lagrer ingen frist.
+  form.set('registration_cap', draft.registrationCap ?? '');
+  // Ventelista er på til arrangøren slår den av, som nettets `useGameFormState`.
+  form.set('waitlist_enabled', draft.waitlistEnabled === false ? '' : '1');
   // #2460: «Gjenta hver uke», som nettets skjulte felt: '1' når den er på.
   form.set('repeat_weekly', draft.repeatWeekly ? '1' : '');
 
