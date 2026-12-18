@@ -455,7 +455,7 @@ describe('buildInboxEntryView', () => {
     expect(v.title).toBe('Admin tok ikke inn endringen din på Losby');
     expect(v.subtitle).toBe('Banen er som før. · for 1 time siden');
     expect(v.actionKey).toBeNull();
-    expect(v.destination).toBe('/baner/losby');
+    expect(v.destination).toBe(`/opprett-spill?bane=${LEAGUE}`);
   });
 
   it('a captain’s request names the team; no start time → just the game', () => {
