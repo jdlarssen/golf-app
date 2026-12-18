@@ -38,27 +38,33 @@ export function InvitationCard({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.paper, { backgroundColor: colors.surface }]} testID="ready-invitation">
-      <View style={[styles.frame, { borderColor: colors.primary }]}>
-        <View style={[styles.inner, { borderColor: colors.border }]}>
-          <Text style={[styles.cardKicker, { color: colors.muted }]}>{READY_TEXT.cardKicker}</Text>
-          <TextInput
-            testID="create-name"
-            accessibilityLabel={READY_TEXT.gameNameLabel}
-            style={[styles.name, { color: colors.text, borderBottomColor: colors.fieldBorder }]}
-            value={name}
-            onChangeText={(next) => onName(next.replace(/[\r\n]+/g, ' '))}
-            placeholder={READY_TEXT.gameNamePlaceholder}
-            placeholderTextColor={colors.muted}
-            autoCapitalize="sentences"
-            returnKeyType="done"
-            maxLength={120}
-          />
-          {when ? <Text style={[styles.when, { color: colors.text }]}>{when}</Text> : null}
-          <Text style={[styles.details, { color: colors.muted }]}>{details}</Text>
+    <>
+      <View style={[styles.paper, { backgroundColor: colors.surface }]} testID="ready-invitation">
+        <View style={[styles.frame, { borderColor: colors.primary }]}>
+          <View style={[styles.inner, { borderColor: colors.border }]}>
+            <Text style={[styles.cardKicker, { color: colors.muted }]}>{READY_TEXT.cardKicker}</Text>
+            <TextInput
+              testID="create-name"
+              accessibilityLabel={READY_TEXT.gameNameLabel}
+              style={[styles.name, { color: colors.text, borderBottomColor: colors.fieldBorder }]}
+              value={name}
+              onChangeText={(next) => onName(next.replace(/[\r\n]+/g, ' '))}
+              placeholder={READY_TEXT.gameNamePlaceholder}
+              placeholderTextColor={colors.muted}
+              autoCapitalize="sentences"
+              returnKeyType="done"
+              maxLength={120}
+            />
+            {when ? <Text style={[styles.when, { color: colors.text }]}>{when}</Text> : null}
+            <Text style={[styles.details, { color: colors.muted }]}>{details}</Text>
+          </View>
         </View>
       </View>
-    </View>
+      {/* Nettets `nameHint` under kortet, 10 ned og midtstilt, utenfor det skjeve arket. */}
+      <Text style={[styles.nameHint, { color: colors.muted }]} testID="ready-name-hint">
+        {READY_TEXT.nameHint}
+      </Text>
+    </>
   );
 }
 
@@ -347,6 +353,7 @@ const styles = StyleSheet.create({
   },
   frame: { borderWidth: 1, borderRadius: 3, padding: 3 },
   inner: { borderWidth: 1, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 14, alignItems: 'center', gap: 6 },
+  nameHint: { ...interLine(12, 15), fontFamily: FONTS.sans, textAlign: 'center', marginTop: 10 },
   cardKicker: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold },
   name: {
     ...fraunces(500, 24, 28.8),
