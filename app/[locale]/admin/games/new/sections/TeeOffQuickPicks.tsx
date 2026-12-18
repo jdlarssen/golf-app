@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import { FormSection } from '@/components/ui/FormSection';
 import { PillRadio } from '@/components/ui/PillRadio';
 import { movedTeeOffIso } from '@/lib/games/moveGameChoices';
-import { teeOffQuickPicks } from '@/lib/games/teeOffQuickPicks';
+import { teeOffNowLocal, teeOffQuickPicks } from '@/lib/games/teeOffQuickPicks';
+import { todayTeeOffMinutes } from '@/lib/games/todayTeeOffTime';
 
 const TODAY = 'today';
 const OTHER = 'other';
@@ -18,6 +19,22 @@ function splitTeeOff(value: string): { day: string; time: string } {
   return m ? { day: m[1], time: m[2] } : { day: '', time: '' };
 }
 
+const pad = (n: number) => String(n).padStart(2, '0');
+const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+/**
+ * «I dag» with the time that is set (#3097 PR 4, choice B): a time that has
+ * passed today moves to the next whole quarter hour after now, read on Oslo's
+ * clock when the button is pressed. The rule is `todayTeeOffMinutes`, shared
+ * with the app.
+ */
+function todayTime(time: string): string {
+  if (!/^\d{2}:\d{2}$/.test(time)) return time;
+  const now = teeOffNowLocal(new Date()).slice(11, 16);
+  const minutes = todayTeeOffMinutes(toMinutes(time), toMinutes(now));
+  return minutes === null ? time : `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
 /**
  * «TEE-OFF» on «Hvor og når?», after the owner's choice of 17.12 (#3097 PR 4),
  * the same choices as the app's step 3:
@@ -28,6 +45,7 @@ function splitTeeOff(value: string): { day: string; time: string } {
  *   (`resolveTeeOffForSave`), so it travels as BasicsSection's `tee_off_now`
  *   field, never as a time here.
  * - «Dato»: «I dag» or «Annen dag». «Annen dag» opens the browser's date field.
+ *   «I dag» moves a time that has passed today to the next quarter hour.
  * - «Tid»: the browser's own time field.
  *
  * The rows show the tee-off that is set, wherever it came from (#2438's
@@ -144,7 +162,7 @@ export function TeeOffQuickPicks({
               disabled={today === ''}
               onChange={() => {
                 setOtherDayOpen(false);
-                commit(today, time);
+                commit(today, todayTime(time));
               }}
             >
               {t('today')}
