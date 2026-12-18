@@ -67,6 +67,23 @@ const delivered = (name: string | null, id?: string, opts?: Parameters<typeof ro
     { game_id: GAME, game_name: 'Lørdagsrunden', player_name: name, ...(id ? { player_id: id } : {}) },
     opts,
   );
+const PROPOSAL = '99999999-9999-4999-8999-999999999999';
+const proposal = (extra: Record<string, unknown> = {}, opts?: Parameters<typeof row>[2]) =>
+  row(
+    'course_change_proposed',
+    {
+      proposal_id: PROPOSAL,
+      course_id: LEAGUE,
+      course_name: 'Losby',
+      requester_id: MARTE,
+      requester_name: 'Kari Lie',
+      changes: [{ kind: 'par', hole: 7, gender: 'mens', from: 4, to: 5 }],
+      more_changes: 0,
+      finished_rounds: 3,
+      ...extra,
+    },
+    opts,
+  );
 const signup = (name: string, extra: Record<string, unknown> = {}, opts?: Parameters<typeof row>[2]) =>
   row('registration_request', { game_id: GAME_2, game_name: 'Onsdagsgolfen', requester_name: name, ...extra }, opts);
 
@@ -132,6 +149,8 @@ describe('inboxActionKey', () => {
     ['friend_achievement', null],
     ['organizer_evening_status', null],
     ['kavalkade_open', null],
+    ['course_change_proposed', 'decide'],
+    ['course_change_decided', null],
   ] as const)('%s → %s', (kind, expected) => {
     expect(inboxActionKey({ kind, payload: {} as NotificationPayload })).toBe(expected);
   });
@@ -412,6 +431,31 @@ describe('buildInboxEntryView', () => {
     expect(v.subtitle).toBe('Onsdagsgolfen · 1. okt kl. 17:30');
     expect(v.quote).toBe('«Gleder meg!»');
     expect(v.actionKey).toBe('decide');
+  });
+
+  // #3104 B6: the admin's card names the player by first name and lists the changes.
+  it('a course proposal: «Godkjenn»/«Avvis» with what changes', () => {
+    const r = proposal({}, { at: new Date(NOW - 3_600_000).toISOString() });
+    const v = view([r], 'action');
+    expect(v.title).toBe('Kari foreslår en endring på Losby');
+    expect(v.subtitle).toBe(
+      'Hull 7: par 4 → 5 · 3 ferdige runder på banen får nye poeng på tavla. · for 1 time siden',
+    );
+    expect(v.actionKey).toBe('decide');
+    expect(v.destination).toBe(`/admin/courses/${LEAGUE}/edit`);
+  });
+
+  it('the answer to a course proposal says what it means and opens the course', () => {
+    const r = row(
+      'course_change_decided',
+      { course_id: LEAGUE, course_name: 'Losby', course_slug: 'losby', outcome: 'rejected' },
+      { at: new Date(NOW - 3_600_000).toISOString() },
+    );
+    const v = view([r], 'today');
+    expect(v.title).toBe('Admin tok ikke inn endringen din på Losby');
+    expect(v.subtitle).toBe('Banen er som før. · for 1 time siden');
+    expect(v.actionKey).toBeNull();
+    expect(v.destination).toBe('/baner/losby');
   });
 
   it('a captain’s request names the team; no start time → just the game', () => {
@@ -873,6 +917,7 @@ describe('findSettledActionIds', () => {
     viewerId: VIEWER,
     now: NOW,
     requestStatus: new Map(),
+    proposalStatus: new Map(),
     cards: [],
     own: new Map([
       [GAME, PLAYING],
@@ -902,6 +947,18 @@ describe('findSettledActionIds', () => {
       requestStatus: new Map([[REQ, 'pending'], ['r-2', 'approved']]),
     });
     expect(ids).toEqual([decided.id, gone.id]);
+  });
+
+  // #3104: decided elsewhere (the Sekretariat, another admin) or gone.
+  it('a course proposal no longer pending (or gone) is settled', () => {
+    const pending = proposal();
+    expect(
+      findSettledActionIds([pending], { ...base, proposalStatus: new Map([[PROPOSAL, 'pending']]) }),
+    ).toEqual([]);
+    expect(
+      findSettledActionIds([pending], { ...base, proposalStatus: new Map([[PROPOSAL, 'approved']]) }),
+    ).toEqual([pending.id]);
+    expect(findSettledActionIds([pending], base)).toEqual([pending.id]);
   });
 
   it('a request still pending in a game that has started is settled (#2263 follow-up)', () => {

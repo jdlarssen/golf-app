@@ -374,6 +374,26 @@
       "ideaBuilt": {
         "title": "Vi bygde det du foreslo",
         "detail": "Takk for idéen – den er nå en del av Tørny."
+      },
+      "courseChangeProposed": {
+        "title": "{requesterName} foreslår en endring på {courseName}",
+        "name": "Navn: {from} → {to}",
+        "nineHoles": "9 hull, spilles to ganger",
+        "eighteenHoles": "18 hull",
+        "teeAdded": "Ny tee: {name}",
+        "teeChanged": "Endret tee: {name}",
+        "teeRemoved": "Tee tatt bort: {name}",
+        "rating": "{gender, select, ladies {dame slope {slope} · CR {courseRating, number}} juniors {junior slope {slope} · CR {courseRating, number}} other {slope {slope} · CR {courseRating, number}}}",
+        "par": "{gender, select, ladies {Hull {hole}: damepar {from} → {to}} juniors {Hull {hole}: juniorpar {from} → {to}} other {Hull {hole}: par {from} → {to}}}",
+        "index": "Hull {hole}: indeks {from} → {to}",
+        "more": "{count, plural, one {+ # endring til} other {+ # endringer til}}",
+        "finishedRounds": "{count, plural, one {# ferdig runde på banen får nye poeng på tavla.} other {# ferdige runder på banen får nye poeng på tavla.}}"
+      },
+      "courseChangeDecided": {
+        "titleApproved": "Admin godkjente endringen din på {courseName}",
+        "titleRejected": "Admin tok ikke inn endringen din på {courseName}",
+        "detailApproved": "Endringen gjelder fra nå.",
+        "detailRejected": "Banen er som før."
       }
     },
     "blockReasons": {
@@ -414,7 +434,9 @@
       "seeMissing": "Se hva som mangler",
       "seePayment": "Se betaling",
       "finishGame": "Avslutt spillet",
-      "playRound": "Spill runden"
+      "playRound": "Spill runden",
+      "approveChange": "Godkjenn",
+      "rejectChange": "Avvis"
     },
     "board": {
       "approvalTitle": "{count} scorekort venter på deg",
@@ -451,7 +473,13 @@
       "rejected": "{name} fikk beskjed om at det ble nei",
       "rejectedTeam": "Lag {teamName} fikk beskjed om at det ble nei",
       "alreadyDecided": "Den er allerede avgjort",
-      "forbidden": "Du har ikke tilgang til å svare på denne påmeldingen."
+      "forbidden": "Du har ikke tilgang til å svare på denne påmeldingen.",
+      "courseApproved": "Endringen på {courseName} er godkjent.",
+      "courseRejected": "Endringen på {courseName} er avvist.",
+      "courseForbidden": "Bare admin kan svare på forslag til baner.",
+      "courseChanged": "Banen er endret etter at forslaget kom. Avvis det, så kan spilleren sende et nytt.",
+      "courseHoleCountLocked": "Banen er brukt i en runde, så antall hull kan ikke endres. Avvis forslaget.",
+      "courseBadPayload": "Forslaget kan ikke tas inn. Avvis det, så kan spilleren sende et nytt."
     }
   },
   "profile": {
@@ -5278,6 +5306,9 @@
         "kickerAddedBy": "Lagt til {date} av {who}",
         "kickerAdded": "Lagt til {date}",
         "statusRestored": "Tee gjenåpnet. Den vises i listen igjen og kan velges for nye spill.",
+        "statusFixed": "Banen er nå en fast bane. Endringer fra andre blir forslag til deg.",
+        "statusProposalApproved": "Forslaget er godkjent. Endringen gjelder fra nå.",
+        "statusProposalRejected": "Forslaget er avvist. Banen er som før.",
         "errors": {
           "blocked_word": "Banenavnet eller et teenavn har et ord som ikke er lov i Tørny. Velg et annet.",
           "text_too_long": "Banenavnet eller et teenavn er for langt. Bruk høyst 120 tegn.",
@@ -5295,9 +5326,36 @@
           "db_course": "Klarte ikke å lagre banen. Prøv igjen om litt.",
           "db_holes": "Klarte ikke å lagre banen. Prøv igjen om litt.",
           "db_tees": "Klarte ikke å lagre banen. Prøv igjen om litt.",
-          "db_load": "Klarte ikke å lese banen fra databasen. Prøv igjen."
+          "db_load": "Klarte ikke å lese banen fra databasen. Prøv igjen.",
+          "fix_failed": "Fikk ikke tatt inn banen. Prøv igjen.",
+          "proposal_not_pending": "Forslaget er alt avgjort.",
+          "proposal_hole_count_locked": "Forslaget endrer antall hull på en bane som er spilt. Avvis det.",
+          "proposal_course_changed": "Banen er endret etter at forslaget kom. Avvis det, så kan spilleren sende et nytt.",
+          "proposal_failed": "Fikk ikke lagret svaret. Prøv igjen."
         }
       },
+      "fixed": {
+        "heading": "Fast bane",
+        "sinceBy": "Fast siden {date} ({who})",
+        "since": "Fast siden {date}",
+        "notFixed": "Ikke fast ennå",
+        "bodyFixed": "Endringer fra spillere kommer hit som forslag.",
+        "bodyNotFixed": "Den som la inn banen, kan rette den selv. Andre sender forslag.",
+        "fixButton": "Ta inn som fast bane",
+        "fixBusy": "Tar inn …"
+      },
+      "proposals": {
+        "heading": "Forslag som venter ({count})",
+        "byline": "{who} · {date}",
+        "someone": "En spiller",
+        "approve": "Godkjenn",
+        "approveBusy": "Godkjenner …",
+        "reject": "Avvis",
+        "rejectBusy": "Avviser …",
+        "badPayload": "Forslaget kan ikke leses. Avvis det.",
+        "noChanges": "Forslaget endrer ingenting på banen slik den er nå."
+      },
+      "pendingProposals": "{count, plural, one {# forslag} other {# forslag}}",
       "archivedTees": {
         "summaryLabel": "Arkiverte tees ({count})",
         "body": "Disse tee-ene er fjernet fra aktiv visning, men beholdes for spillene som bruker dem. Gjenåpne en tee, så er den tilbake i banens skjema og i teevalget for nye spill.",

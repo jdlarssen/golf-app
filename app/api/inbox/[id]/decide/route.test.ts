@@ -24,6 +24,20 @@ import { POST } from './route';
 const NOTE = '00000000-0000-4000-8000-000000000001';
 const REQ = '00000000-0000-4000-8000-000000000002';
 const SOMEONE_ELSES = '00000000-0000-4000-8000-000000000003';
+const PROPOSAL = '00000000-0000-4000-8000-000000000004';
+const PROPOSAL_ROW = {
+  kind: 'course_change_proposed',
+  payload: {
+    proposal_id: PROPOSAL,
+    course_id: '00000000-0000-4000-8000-000000000005',
+    course_name: 'Losby',
+    requester_id: null,
+    requester_name: 'Kari Lie',
+    changes: [],
+    more_changes: 0,
+    finished_rounds: 0,
+  },
+};
 const ROW = {
   kind: 'registration_request',
   payload: { game_id: 'g', game_name: 'Onsdagsgolfen', requester_name: 'Kristian Holm', request_id: REQ },
@@ -125,5 +139,69 @@ describe('POST /api/inbox/[id]/decide', () => {
     const res = await post({ decision: 'approve' });
     expect(res.status).toBe(500);
     expect(decideMock).not.toHaveBeenCalled();
+  });
+});
+
+// #3104 B6: the same route answers a course proposal. proposal_id comes from
+// the varsel, never from the body.
+describe('POST /api/inbox/[id]/decide — a course proposal', () => {
+  beforeEach(() => {
+    caller = buildSupabaseMock([{ data: PROPOSAL_ROW, error: null }]);
+    decideMock.mockResolvedValue({ ok: true, outcome: 'approved', courseName: 'Losby', courseSlug: 'losby' });
+  });
+
+  it('proposal_id in the body is never read: the varsel’s own goes to the core', async () => {
+    const res = await post({ decision: 'reject', proposal_id: SOMEONE_ELSES, proposalId: SOMEONE_ELSES });
+    expect(res.status).toBe(200);
+    expect(decideMock).toHaveBeenCalledWith({
+      client: caller,
+      userId: 'user-1',
+      notificationId: NOTE,
+      proposalId: PROPOSAL,
+      decision: 'reject',
+    });
+  });
+
+  it('200 carries the status line, and the fields the app reads today', async () => {
+    const res = await post({ decision: 'approve' });
+    expect(await res.json()).toEqual({
+      kind: 'course',
+      outcome: 'approved',
+      courseName: 'Losby',
+      courseSlug: 'losby',
+      status: 'Endringen på Losby er godkjent.',
+      gameName: 'Losby',
+      teamName: null,
+      name: 'Kari',
+    });
+  });
+
+  it('a rejection says so', async () => {
+    decideMock.mockResolvedValue({ ok: true, outcome: 'rejected', courseName: 'Losby', courseSlug: 'losby' });
+    const res = await post({ decision: 'reject' });
+    expect((await res.json()).status).toBe('Endringen på Losby er avvist.');
+  });
+
+  it('a proposal varsel without proposal_id cannot be decided: 400', async () => {
+    caller = buildSupabaseMock([{ data: { kind: 'course_change_proposed', payload: { course_id: 'c' } }, error: null }]);
+    const res = await post({ decision: 'approve' });
+    expect(res.status).toBe(400);
+    expect(decideMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['forbidden', 403],
+    ['not_pending', 409],
+    ['proposal_not_found', 409],
+    ['course_not_found', 409],
+    ['hole_count_locked', 409],
+    ['course_changed', 409],
+    ['bad_payload', 409],
+    ['error', 500],
+  ])('core says %s → %i', async (reason, status) => {
+    decideMock.mockResolvedValue({ ok: false, reason });
+    const res = await post({ decision: 'approve' });
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error: reason === 'error' ? 'failed' : reason });
   });
 });

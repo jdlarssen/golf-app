@@ -160,6 +160,11 @@ async function readSettledLookups(
       (row) => (row.payload as NotificationPayload<'registration_request'>).request_id ?? null,
     ),
   );
+  const proposalIds = distinct(
+    ofKind('course_change_proposed').map(
+      (row) => (row.payload as NotificationPayload<'course_change_proposed'>).proposal_id ?? null,
+    ),
+  );
   const teamGameIds = distinct(ofKind('team_invite').map(payloadGameId));
   const actorIds = distinct(
     ofKind('friend_request').map((row) => (row.payload as NotificationPayload<'friend_request'>).actor_id),
@@ -173,7 +178,7 @@ async function readSettledLookups(
     ),
   );
 
-  const [own, cards, requests, teamRequests, friendships, clubWaits, clubRoles, flights] = await Promise.all([
+  const [own, cards, requests, proposals, teamRequests, friendships, clubWaits, clubRoles, flights] = await Promise.all([
     readInChunks(ownGameIds, (slice) =>
       client
         .from('game_players')
@@ -185,6 +190,9 @@ async function readSettledLookups(
     readCards(cardGameIds),
     readInChunks(requestIds, (slice) =>
       admin.from('game_registration_requests').select('id, status').in('id', slice),
+    ),
+    readInChunks(proposalIds, (slice) =>
+      admin.from('course_change_proposals').select('id, status').in('id', slice),
     ),
     readInChunks(teamGameIds, (slice) =>
       admin
@@ -246,6 +254,7 @@ async function readSettledLookups(
       viewerId: userId,
       now,
       requestStatus: new Map(requests.map((r) => [r.id, r.status as string])),
+      proposalStatus: new Map(proposals.map((r) => [r.id, r.status as string])),
       cards,
       own: new Map(
         own.map((r) => [

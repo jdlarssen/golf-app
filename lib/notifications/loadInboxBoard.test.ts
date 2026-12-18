@@ -105,7 +105,7 @@ describe('loadInboxBoard', () => {
     await expect(loadInboxBoard(client, ME)).rejects.toBeTruthy();
   });
 
-  it.each(['games', 'game_players', 'game_registration_requests', 'friendships', 'group_join_requests'])(
+  it.each(['games', 'game_players', 'game_registration_requests', 'friendships', 'group_join_requests', 'course_change_proposals'])(
     'a lookup on %s that fails throws and settles nothing (#1393)',
     async (table) => {
       const rows = [
@@ -114,6 +114,7 @@ describe('loadInboxBoard', () => {
         row('c', 'team_invite', { game_id: GAME, game_short_id: 'abcd1234', game_name: 'X', request_id: MARTE }),
         row('d', 'friend_request', { actor_id: MARTE }),
         row('e', 'club_join_request', { group_id: CLUB, group_name: 'K', requester_name: 'M' }),
+        row('f', 'course_change_proposed', { proposal_id: ROUND, course_id: CLUB, course_name: 'Losby' }),
       ];
       serveRows(rows);
       adminAnswers = (op) => (op.table === table ? { error: { message: 'nede' } } : { data: [] });
@@ -212,6 +213,17 @@ describe('readSettledInputs', () => {
     expect(inputs.ownRequestStatus.get(GAME)).toBe('approved');
     expect(hasFilter(opsOn(admin, 'game_registration_requests')[0]!, 'user_id', ME)).toBe(true);
     expect(inputs.requestStatus.size).toBe(0);
+  });
+
+  // #3104: like a signup request, by the id the varsel carries.
+  it('a course proposal reads its proposal’s status by id', async () => {
+    adminAnswers = (op) =>
+      op.table === 'course_change_proposals' ? { data: [{ id: ROUND, status: 'rejected' }] } : { data: [] };
+    const inputs = await read([
+      row('p', 'course_change_proposed', { proposal_id: ROUND, course_id: CLUB, course_name: 'Losby' }),
+    ]);
+    expect(inputs.proposalStatus).toEqual(new Map([[ROUND, 'rejected']]));
+    expect(hasFilter(opsOn(admin, 'course_change_proposals')[0]!, 'id', [ROUND])).toBe(true);
   });
 
   it('#2759: a flight the viewer withdrew from does not count as played', async () => {

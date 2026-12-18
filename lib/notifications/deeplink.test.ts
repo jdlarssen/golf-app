@@ -223,6 +223,30 @@ describe('notificationDestination', () => {
     ).toBe('/profile/historikk');
   });
 
+  // #3104 B6: the admin opens the course's edit page, the player the course.
+  it('maps the course proposal to the edit page and the answer to the course page', () => {
+    const COURSE = '77777777-7777-4777-8777-777777777777';
+    expect(
+      notificationDestination(
+        n('course_change_proposed', {
+          proposal_id: GAME,
+          course_id: COURSE,
+          course_name: 'Losby',
+          requester_id: null,
+          requester_name: null,
+          changes: [],
+          more_changes: 0,
+          finished_rounds: 0,
+        }),
+      ),
+    ).toBe(`/admin/courses/${COURSE}/edit`);
+    expect(
+      notificationDestination(
+        n('course_change_decided', { course_id: COURSE, course_name: 'Losby', course_slug: 'losby', outcome: 'approved' }),
+      ),
+    ).toBe('/baner/losby');
+  });
+
   // #3043: «Kavalkaden er klar» opens the year's Kavalkade, on the web and in the app.
   it('maps kavalkade_open to the Kavalkade for its year', () => {
     expect(notificationDestination(n('kavalkade_open', { year: 2026 }))).toBe('/kavalkade/2026');

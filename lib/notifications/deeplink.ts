@@ -210,5 +210,12 @@ export function notificationDestination(n: DeeplinkInput): string | null {
       const p = n.payload as NotificationPayload<'friend_achievement'>;
       return p.league_id ? `/liga/${p.league_id}` : '/profile/venner';
     }
+    case 'course_change_proposed':
+      // #3104 B6: the course's edit page, where the proposal waits under the
+      // form (admin-only, like the card).
+      return `/admin/courses/${(n.payload as NotificationPayload<'course_change_proposed'>).course_id}/edit`;
+    case 'course_change_decided':
+      // #3104 B6: the course's public page, as it now stands.
+      return `/baner/${(n.payload as NotificationPayload<'course_change_decided'>).course_slug}`;
   }
 }

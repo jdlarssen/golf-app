@@ -8,6 +8,7 @@ const markGroupAsReadMock = vi.fn();
 const markAllAsReadMock = vi.fn();
 const clearReadMock = vi.fn();
 const decideMock = vi.fn();
+const decideProposalMock = vi.fn();
 const routerPushMock = vi.fn();
 
 vi.mock('./actions', () => ({
@@ -16,6 +17,7 @@ vi.mock('./actions', () => ({
   markAllAsRead: () => markAllAsReadMock(),
   clearRead: () => clearReadMock(),
   decideRegistration: (...args: unknown[]) => decideMock(...args),
+  decideCourseProposalFromInbox: (...args: unknown[]) => decideProposalMock(...args),
 }));
 
 vi.mock('next/navigation', async () => {
@@ -71,7 +73,7 @@ vi.mock('@/i18n/navigation', async () => {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(NOW));
-  for (const m of [markOneAsReadMock, markGroupAsReadMock, markAllAsReadMock, clearReadMock, decideMock, routerPushMock]) {
+  for (const m of [markOneAsReadMock, markGroupAsReadMock, markAllAsReadMock, clearReadMock, decideMock, decideProposalMock, routerPushMock]) {
     m.mockReset();
   }
   // The server actions answer `{ ok }` since #1394 — default «saved»; single
@@ -121,6 +123,26 @@ function makeRequest(id: string): InboxRow {
       game_name: 'Onsdagsgolfen',
       requester_name: 'Kristian Holm',
       request_id: ID(900),
+    },
+    read_at: null,
+    created_at: '2026-05-24T14:20:00Z',
+  };
+}
+
+// #3104: a player's proposal for a course, to the admin.
+function makeProposal(id: string): InboxRow {
+  return {
+    id,
+    kind: 'course_change_proposed',
+    payload: {
+      proposal_id: ID(901),
+      course_id: ID(902),
+      course_name: 'Losby',
+      requester_id: ID(903),
+      requester_name: 'Kari Lie',
+      changes: [{ kind: 'index', hole: 3, from: 7, to: 11 }],
+      more_changes: 0,
+      finished_rounds: 0,
     },
     read_at: null,
     created_at: '2026-05-24T14:20:00Z',
@@ -406,6 +428,56 @@ describe('InboxClient', () => {
       });
       expect(screen.getByTestId('inbox-action-error')).toHaveTextContent('Spillet har ingen ledige lag igjen.');
       expect(screen.getByRole('button', { name: 'Godta' })).toBeInTheDocument();
+    });
+  });
+
+  // #3104 B6: the same mechanics as a signup, with «Godkjenn» / «Avvis».
+  describe('Godkjenn / Avvis on a course proposal', () => {
+    it('«Godkjenn» decides the proposal and says the change is in', async () => {
+      decideProposalMock.mockResolvedValue({ ok: true, outcome: 'approved', courseName: 'Losby', courseSlug: 'losby' });
+      renderInbox([makeProposal('p')]);
+      expect(screen.getByTestId('inbox-section-action')).toHaveTextContent('Kari foreslår en endring på Losby');
+      expect(screen.getByTestId('inbox-section-action')).toHaveTextContent('Hull 3: indeks 7 → 11');
+      expect(screen.queryByRole('button', { name: 'Godta' })).not.toBeInTheDocument();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Godkjenn' }));
+      });
+      expect(decideProposalMock).toHaveBeenCalledWith('p', ID(901), 'approve');
+      expect(decideMock).not.toHaveBeenCalled();
+      expect(screen.getByTestId('inbox-status')).toHaveTextContent('Endringen på Losby er godkjent.');
+      expect(screen.queryByRole('button', { name: 'Godkjenn' })).not.toBeInTheDocument();
+    });
+
+    it('«Avvis» says the change is rejected', async () => {
+      decideProposalMock.mockResolvedValue({ ok: true, outcome: 'rejected', courseName: 'Losby', courseSlug: 'losby' });
+      renderInbox([makeProposal('p')]);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Avvis' }));
+      });
+      expect(decideProposalMock).toHaveBeenCalledWith('p', ID(901), 'reject');
+      expect(screen.getByTestId('inbox-status')).toHaveTextContent('Endringen på Losby er avvist.');
+    });
+
+    it('decided elsewhere → the row stays, read, with a note', async () => {
+      decideProposalMock.mockResolvedValue({ ok: false, reason: 'not_pending' });
+      renderInbox([makeProposal('p')]);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Godkjenn' }));
+      });
+      expect(screen.getByTestId('inbox-status')).toHaveTextContent('Den er allerede avgjort');
+      expect(screen.queryByTestId('inbox-section-action')).not.toBeInTheDocument();
+    });
+
+    it('the course has changed since → back, with what to do', async () => {
+      decideProposalMock.mockResolvedValue({ ok: false, reason: 'course_changed' });
+      renderInbox([makeProposal('p')]);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Godkjenn' }));
+      });
+      expect(screen.getByTestId('inbox-action-error')).toHaveTextContent(
+        'Banen er endret etter at forslaget kom. Avvis det, så kan spilleren sende et nytt.',
+      );
+      expect(screen.getByRole('button', { name: 'Avvis' })).toBeInTheDocument();
     });
   });
 });

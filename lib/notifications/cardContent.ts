@@ -522,7 +522,71 @@ export function buildNotificationText(
           : gameCancelledLine(p, organizer, t),
       };
     }
+    // #3104 B6: the admin reads what the player wants changed, line by line.
+    case 'course_change_proposed': {
+      const p = payload as NotificationPayload<'course_change_proposed'>;
+      return {
+        title: t('kinds.courseChangeProposed.title', {
+          requesterName: p.requester_name ?? t('somePlayerFallback'),
+          courseName: p.course_name,
+        }),
+        detail: courseChangeLines(p, t).join(' · '),
+      };
+    }
+    case 'course_change_decided': {
+      const p = payload as NotificationPayload<'course_change_decided'>;
+      const approved = p.outcome === 'approved';
+      return {
+        title: t(
+          approved ? 'kinds.courseChangeDecided.titleApproved' : 'kinds.courseChangeDecided.titleRejected',
+          { courseName: p.course_name },
+        ),
+        detail: t(
+          approved ? 'kinds.courseChangeDecided.detailApproved' : 'kinds.courseChangeDecided.detailRejected',
+        ),
+      };
+    }
   }
+}
+
+/**
+ * #3104 B6: what a course proposal changes, one string per line: each change,
+ * then «+ N endringer til» when the payload holds only the first few, then the
+ * finished rounds that get new points. The inbox card joins them; the
+ * Sekretariat list shows them as lines. `t` is the `inbox` namespace. The
+ * catalog formats the course rating (`{courseRating, number}`), so it reads
+ * «71,4» in Norwegian.
+ */
+export function courseChangeLines(
+  p: Pick<NotificationPayload<'course_change_proposed'>, 'changes' | 'more_changes' | 'finished_rounds'>,
+  t: NotificationTranslator,
+): string[] {
+  const key = 'kinds.courseChangeProposed';
+  const lines = p.changes.map((change) => {
+    switch (change.kind) {
+      case 'name':
+        return t(`${key}.name`, { from: change.from, to: change.to });
+      case 'holeCount':
+        return t(change.nineHoles ? `${key}.nineHoles` : `${key}.eighteenHoles`);
+      case 'teeAdded':
+      case 'teeChanged':
+        return [
+          t(change.kind === 'teeAdded' ? `${key}.teeAdded` : `${key}.teeChanged`, { name: change.name }),
+          ...change.ratings.map((r) =>
+            t(`${key}.rating`, { gender: r.gender, slope: r.slope, courseRating: r.courseRating }),
+          ),
+        ].join(' · ');
+      case 'teeRemoved':
+        return t(`${key}.teeRemoved`, { name: change.name });
+      case 'par':
+        return t(`${key}.par`, { gender: change.gender, hole: change.hole, from: change.from, to: change.to });
+      case 'index':
+        return t(`${key}.index`, { hole: change.hole, from: change.from, to: change.to });
+    }
+  });
+  if (p.more_changes > 0) lines.push(t(`${key}.more`, { count: p.more_changes }));
+  if (p.finished_rounds > 0) lines.push(t(`${key}.finishedRounds`, { count: p.finished_rounds }));
+  return lines;
 }
 
 /**

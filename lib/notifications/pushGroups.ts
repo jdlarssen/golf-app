@@ -70,6 +70,8 @@ const PUSH_GROUP_OF_KIND: Record<NotificationKind, PushGroupId> = {
   // #3043: one per player per year, like idea_built; a new group would need a
   // new switch in the app.
   kavalkade_open: 'rounds',
+  // #3104: the answer to the player's own course proposal; rare, like idea_built.
+  course_change_decided: 'rounds',
   auto_start_blocked: 'rounds',
   game_finished: 'rounds',
   game_reopened: 'rounds',
@@ -101,6 +103,9 @@ const PUSH_GROUP_OF_KIND: Record<NotificationKind, PushGroupId> = {
   team_member_withdrew: 'signups',
   cup_signup: 'signups',
   club_join_request: 'signups',
+  // #3104: a player asks the admin to change a course; with the other
+  // requests that wait for an answer.
+  course_change_proposed: 'signups',
 };
 
 /** The group a notification kind belongs to. */

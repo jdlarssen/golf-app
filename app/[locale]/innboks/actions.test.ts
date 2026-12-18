@@ -38,9 +38,15 @@ vi.mock('@/lib/games/registrationDecisionCore', () => ({
   rejectRegistrationCore: (...args: unknown[]) => rejectMock(...args),
 }));
 
+const decideProposalMock = vi.fn();
+vi.mock('@/lib/courses/courseProposals', () => ({
+  decideCourseProposal: (...args: unknown[]) => decideProposalMock(...args),
+}));
+
 const ID = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const NOTE = ID(9001);
 const REQ = ID(9002);
+const PROPOSAL = ID(9004);
 const CTX = { request: {}, game: { id: ID(9003) }, actorId: 'user-1' };
 
 beforeEach(() => {
@@ -205,5 +211,70 @@ describe('decideRegistration', () => {
     proxyUserId = null;
     expect(await decideRegistration(NOTE, REQ, 'approve')).toEqual({ ok: false, reason: 'error' });
     expect(loadMock).not.toHaveBeenCalled();
+  });
+});
+
+// #3104 B6: «Godkjenn» / «Avvis» on a course proposal, through the same
+// `decideFromInbox` as a signup.
+describe('decideCourseProposalFromInbox', () => {
+  it.each(['approve', 'reject'] as const)('%s → the core decides; the card is left to the core', async (decision) => {
+    decideProposalMock.mockResolvedValueOnce({
+      ok: true,
+      outcome: decision === 'approve' ? 'approved' : 'rejected',
+      courseId: ID(9005),
+      courseName: 'Losby',
+      courseSlug: 'losby',
+    });
+    const { decideCourseProposalFromInbox } = await import('./actions');
+    expect(await decideCourseProposalFromInbox(NOTE, PROPOSAL, decision)).toEqual({
+      ok: true,
+      outcome: decision === 'approve' ? 'approved' : 'rejected',
+      courseName: 'Losby',
+      courseSlug: 'losby',
+    });
+    expect(decideProposalMock).toHaveBeenCalledWith({ client: SERVER_CLIENT, proposalId: PROPOSAL, decision });
+    expect(archiveMock).not.toHaveBeenCalled();
+    expect(markSettledMock).not.toHaveBeenCalled();
+    expect(loadMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['not_pending', 'proposal_not_found', 'course_not_found'] as const)(
+    '%s → marks the card read, reports the reason',
+    async (reason) => {
+      decideProposalMock.mockResolvedValueOnce({ ok: false, reason });
+      const { decideCourseProposalFromInbox } = await import('./actions');
+      expect(await decideCourseProposalFromInbox(NOTE, PROPOSAL, 'approve')).toEqual({ ok: false, reason });
+      expect(markSettledMock).toHaveBeenCalledWith({ userId: 'user-1', ids: [NOTE] });
+    },
+  );
+
+  it.each(['forbidden', 'hole_count_locked', 'course_changed', 'bad_payload', 'error'] as const)(
+    '%s → reason, the card still waits (the admin can still «Avvis»)',
+    async (reason) => {
+      decideProposalMock.mockResolvedValueOnce({ ok: false, reason });
+      const { decideCourseProposalFromInbox } = await import('./actions');
+      expect(await decideCourseProposalFromInbox(NOTE, PROPOSAL, 'approve')).toEqual({ ok: false, reason });
+      expect(markSettledMock).not.toHaveBeenCalled();
+      expect(archiveMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('the core throws → ok:false, reason error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    decideProposalMock.mockRejectedValueOnce(new Error('AbortError'));
+    const { decideCourseProposalFromInbox } = await import('./actions');
+    expect(await decideCourseProposalFromInbox(NOTE, PROPOSAL, 'approve')).toEqual({ ok: false, reason: 'error' });
+  });
+
+  it('bad input or no user never reaches the core', async () => {
+    const { decideCourseProposalFromInbox } = await import('./actions');
+    expect(await decideCourseProposalFromInbox(NOTE, 'nope', 'approve')).toEqual({ ok: false, reason: 'error' });
+    expect(await decideCourseProposalFromInbox(NOTE, PROPOSAL, 'maybe' as 'approve')).toEqual({
+      ok: false,
+      reason: 'error',
+    });
+    proxyUserId = null;
+    expect(await decideCourseProposalFromInbox(NOTE, PROPOSAL, 'approve')).toEqual({ ok: false, reason: 'error' });
+    expect(decideProposalMock).not.toHaveBeenCalled();
   });
 });

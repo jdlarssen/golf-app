@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createTranslator } from 'next-intl';
 import noMessages from '@/messages/no.json';
 import enMessages from '@/messages/en.json';
-import { buildNotificationText } from './cardContent';
+import { buildNotificationText, courseChangeLines } from './cardContent';
 import { formatKr } from '@/lib/format/formatKr';
 import type { NotificationKind, NotificationPayload } from './types';
 import type { NotificationTranslator } from './cardContent';
@@ -666,5 +666,129 @@ describe('buildNotificationText — organizer_evening_status (#2483)', () => {
     };
     const t = text(long, 'no');
     expect([t.title.length <= TITLE_MAX, t.detail.length <= BODY_MAX]).toEqual([true, true]);
+  });
+});
+
+// #3104 B6: the admin's card for a course proposal, and the player's answer,
+// read through the real catalog in both languages.
+describe('buildNotificationText — course proposals (#3104)', () => {
+  const real = (locale: 'no' | 'en') =>
+    createTranslator({
+      locale,
+      messages: locale === 'no' ? noMessages : enMessages,
+      namespace: 'inbox',
+      timeZone: 'Europe/Oslo',
+    }) as unknown as NotificationTranslator;
+  const proposed = {
+    proposal_id: '00000000-0000-4000-a000-000000000001',
+    course_id: '00000000-0000-4000-a000-000000000002',
+    course_name: 'Losby',
+    requester_id: '00000000-0000-4000-a000-000000000003',
+    requester_name: 'Kari',
+    changes: [
+      { kind: 'teeAdded', name: 'Rød', ratings: [{ gender: 'ladies', slope: 126, courseRating: 71.4 }] },
+      { kind: 'par', hole: 7, gender: 'mens', from: 4, to: 5 },
+      { kind: 'index', hole: 3, from: 7, to: 11 },
+    ],
+    more_changes: 2,
+    finished_rounds: 1,
+  } satisfies NotificationPayload<'course_change_proposed'>;
+
+  it('proposed: who and which course, then the changes, the rest and the finished rounds', () => {
+    expect(buildNotificationText('course_change_proposed', proposed, real('no'))).toEqual({
+      title: 'Kari foreslår en endring på Losby',
+      detail:
+        'Ny tee: Rød · dame slope 126 · CR 71,4 · Hull 7: par 4 → 5 · Hull 3: indeks 7 → 11 · ' +
+        '+ 2 endringer til · 1 ferdig runde på banen får nye poeng på tavla.',
+    });
+    expect(buildNotificationText('course_change_proposed', proposed, real('en')).title).toBe(
+      'Kari suggests a change to Losby',
+    );
+  });
+
+  it('proposed without a name: the fallback', () => {
+    const text = buildNotificationText(
+      'course_change_proposed',
+      { ...proposed, requester_name: null },
+      real('no'),
+    );
+    expect(text.title).toBe('En spiller foreslår en endring på Losby');
+  });
+
+  it('courseChangeLines: one line per change kind, in Norwegian', () => {
+    const lines = courseChangeLines(
+      {
+        changes: [
+          { kind: 'name', from: 'Losby', to: 'Losby GK' },
+          { kind: 'holeCount', nineHoles: true },
+          { kind: 'holeCount', nineHoles: false },
+          { kind: 'teeChanged', name: 'Gul', ratings: [{ gender: 'mens', slope: 130, courseRating: 71.2 }] },
+          { kind: 'teeRemoved', name: 'Hvit' },
+          { kind: 'par', hole: 7, gender: 'ladies', from: 4, to: 5 },
+          { kind: 'par', hole: 7, gender: 'juniors', from: 4, to: 5 },
+          { kind: 'teeAdded', name: 'Blå', ratings: [] },
+        ],
+        more_changes: 0,
+        finished_rounds: 0,
+      },
+      real('no'),
+    );
+    expect(lines).toEqual([
+      'Navn: Losby → Losby GK',
+      '9 hull, spilles to ganger',
+      '18 hull',
+      'Endret tee: Gul · slope 130 · CR 71,2',
+      'Tee tatt bort: Hvit',
+      'Hull 7: damepar 4 → 5',
+      'Hull 7: juniorpar 4 → 5',
+      'Ny tee: Blå',
+    ]);
+  });
+
+  it('courseChangeLines: «+ 1 endring til» and the plural of finished rounds', () => {
+    expect(
+      courseChangeLines({ changes: [], more_changes: 1, finished_rounds: 12 }, real('no')),
+    ).toEqual(['+ 1 endring til', '12 ferdige runder på banen får nye poeng på tavla.']);
+    expect(courseChangeLines({ changes: [], more_changes: 0, finished_rounds: 0 }, real('no'))).toEqual([]);
+  });
+
+  it.each([
+    ['approved', 'Admin godkjente endringen din på Losby', 'Endringen gjelder fra nå.'],
+    ['rejected', 'Admin tok ikke inn endringen din på Losby', 'Banen er som før.'],
+  ] as const)('decided %s: the answer and what it means', (outcome, title, detail) => {
+    const payload = {
+      course_id: '00000000-0000-4000-a000-000000000002',
+      course_name: 'Losby',
+      course_slug: 'losby',
+      outcome,
+    } satisfies NotificationPayload<'course_change_decided'>;
+    expect(buildNotificationText('course_change_decided', payload, real('no'))).toEqual({ title, detail });
+  });
+
+  it('the longest proposal fits the push caps', () => {
+    const long = {
+      ...proposed,
+      course_name: 'Oslo Golfklubb Bogstad Nordre Sløyfe',
+      requester_name: 'Kristoffer Alexandersen',
+      changes: [
+        {
+          kind: 'teeChanged',
+          name: 'Gul',
+          ratings: [
+            { gender: 'mens', slope: 130, courseRating: 71.2 },
+            { gender: 'ladies', slope: 126, courseRating: 73.4 },
+            { gender: 'juniors', slope: 120, courseRating: 69.8 },
+          ],
+        },
+        { kind: 'name', from: 'Oslo Golfklubb Bogstad', to: 'Oslo Golfklubb Bogstad Nordre Sløyfe' },
+        { kind: 'par', hole: 18, gender: 'juniors', from: 4, to: 5 },
+      ],
+      more_changes: 40,
+      finished_rounds: 120,
+    } satisfies NotificationPayload<'course_change_proposed'>;
+    const text = buildNotificationText('course_change_proposed', long, real('no'));
+    expect(text.title.length).toBeLessThanOrEqual(TITLE_MAX);
+    // The push clamps the body (`clampText`); here only that it reads whole.
+    expect(text.detail).toContain('+ 40 endringer til');
   });
 });

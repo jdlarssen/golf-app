@@ -374,6 +374,26 @@
       "ideaBuilt": {
         "title": "We built what you suggested",
         "detail": "Thanks for the idea – it's now part of Tørny."
+      },
+      "courseChangeProposed": {
+        "title": "{requesterName} suggests a change to {courseName}",
+        "name": "Name: {from} → {to}",
+        "nineHoles": "9 holes played twice",
+        "eighteenHoles": "18 holes",
+        "teeAdded": "New tee: {name}",
+        "teeChanged": "Changed tee: {name}",
+        "teeRemoved": "Tee removed: {name}",
+        "rating": "{gender, select, ladies {women slope {slope} · CR {courseRating, number}} juniors {junior slope {slope} · CR {courseRating, number}} other {slope {slope} · CR {courseRating, number}}}",
+        "par": "{gender, select, ladies {Hole {hole}: women's par {from} → {to}} juniors {Hole {hole}: junior par {from} → {to}} other {Hole {hole}: par {from} → {to}}}",
+        "index": "Hole {hole}: stroke index {from} → {to}",
+        "more": "{count, plural, one {+ # more change} other {+ # more changes}}",
+        "finishedRounds": "{count, plural, one {# finished round on the course gets new points on the leaderboard.} other {# finished rounds on the course get new points on the leaderboard.}}"
+      },
+      "courseChangeDecided": {
+        "titleApproved": "An admin approved your change to {courseName}",
+        "titleRejected": "An admin turned down your change to {courseName}",
+        "detailApproved": "The change applies from now on.",
+        "detailRejected": "The course stays as it was."
       }
     },
     "blockReasons": {
@@ -414,7 +434,9 @@
       "seeMissing": "See what's missing",
       "seePayment": "See payment",
       "finishGame": "Finish the game",
-      "playRound": "Play the round"
+      "playRound": "Play the round",
+      "approveChange": "Approve",
+      "rejectChange": "Reject"
     },
     "board": {
       "approvalTitle": "{count, plural, one {# scorecard is waiting for you} other {# scorecards are waiting for you}}",
@@ -451,7 +473,13 @@
       "rejected": "{name} has been told it's a no",
       "rejectedTeam": "Team {teamName} has been told it's a no",
       "alreadyDecided": "That one is already decided",
-      "forbidden": "You don't have access to answer this sign-up."
+      "forbidden": "You don't have access to answer this sign-up.",
+      "courseApproved": "The change to {courseName} is approved.",
+      "courseRejected": "The change to {courseName} is rejected.",
+      "courseForbidden": "Only an admin can answer course suggestions.",
+      "courseChanged": "The course was changed after the suggestion came in. Reject it, so the player can send a new one.",
+      "courseHoleCountLocked": "The course is used in a round, so the number of holes can't change. Reject the suggestion.",
+      "courseBadPayload": "The suggestion can't be applied. Reject it, so the player can send a new one."
     }
   },
   "profile": {
@@ -5278,6 +5306,9 @@
         "kickerAddedBy": "Added {date} by {who}",
         "kickerAdded": "Added {date}",
         "statusRestored": "Tee reopened. It is visible in the list again and can be selected for new games.",
+        "statusFixed": "The course is now a fixed course. Changes from others become proposals to you.",
+        "statusProposalApproved": "Proposal approved. The change applies from now.",
+        "statusProposalRejected": "Proposal rejected. The course is as before.",
         "errors": {
           "blocked_word": "The course name or a tee name has a word that is not allowed in Tørny. Pick another.",
           "text_too_long": "The course name or a tee name is too long. Use at most 120 characters.",
@@ -5295,9 +5326,36 @@
           "db_course": "Failed to save the course. Please try again in a moment.",
           "db_holes": "Failed to save the course. Please try again in a moment.",
           "db_tees": "Failed to save the course. Please try again in a moment.",
-          "db_load": "Could not read the course from the database. Please try again."
+          "db_load": "Could not read the course from the database. Please try again.",
+          "fix_failed": "Could not take the course in. Try again.",
+          "proposal_not_pending": "The proposal has already been decided.",
+          "proposal_hole_count_locked": "The proposal changes the number of holes on a course that has been played. Reject it.",
+          "proposal_course_changed": "The course has changed since the proposal came in. Reject it, and the player can send a new one.",
+          "proposal_failed": "Could not save the answer. Try again."
         }
       },
+      "fixed": {
+        "heading": "Fixed course",
+        "sinceBy": "Fixed since {date} ({who})",
+        "since": "Fixed since {date}",
+        "notFixed": "Not fixed yet",
+        "bodyFixed": "Changes from players come here as proposals.",
+        "bodyNotFixed": "The player who added the course can fix it. Others send proposals.",
+        "fixButton": "Take in as fixed course",
+        "fixBusy": "Taking in …"
+      },
+      "proposals": {
+        "heading": "Proposals waiting ({count})",
+        "byline": "{who} · {date}",
+        "someone": "A player",
+        "approve": "Approve",
+        "approveBusy": "Approving …",
+        "reject": "Reject",
+        "rejectBusy": "Rejecting …",
+        "badPayload": "The proposal cannot be read. Reject it.",
+        "noChanges": "No changes against the course as it is now."
+      },
+      "pendingProposals": "{count, plural, one {# proposal} other {# proposals}}",
       "archivedTees": {
         "summaryLabel": "Archived tees ({count})",
         "body": "These tees have been removed from active display but are retained for games that use them. Reopen a tee and it is back in the course form and in the tee choice for new games.",

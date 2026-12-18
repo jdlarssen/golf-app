@@ -42,7 +42,8 @@ export const MULTI_FK_TO_USERS: readonly string[] = [
   'game_registration_requests', // user_id, decided_by_user_id
   'wolf_hole_choices', // wolf_user_id, partner_user_id, entered_by
   'bingo_bango_bongo_holes', // bingo_user_id, bango_user_id, bongo_user_id, entered_by
-  'courses', // created_by, updated_by
+  'courses', // created_by, updated_by, fixed_by (#3104)
+  'course_change_proposals', // proposed_by, decided_by (#3104)
   'reactions', // user_id, target_user_id
   'cup_lineup_sessions', // created_by, team_1_submitted_by, team_2_submitted_by
   'team_tee_shots', // tee_shot_by, entered_by

@@ -106,8 +106,10 @@ export const READ_ON_VISIT: Record<VisitSurface, VisitRule> = {
 };
 
 /**
- * Kinds without a page of their own. They are read when tapped in the inbox,
- * or when their push is tapped (`?varsel=`, `readMarker.ts`).
+ * Kinds without a page of their own, or whose page does not clear them. They
+ * are read when tapped in the inbox, or when their push is tapped (`?varsel=`,
+ * `readMarker.ts`); a kind that waits (`isWaitingRow`) only when its matter is
+ * done (`findSettledActionIds`).
  */
 export const INBOX_ONLY_KINDS: readonly NotificationKind[] = [
   'registration_rejected',
@@ -116,6 +118,13 @@ export const INBOX_ONLY_KINDS: readonly NotificationKind[] = [
   'product_update',
   // #2481: the game is deleted before the notice is written.
   'game_cancelled',
+  // #3104: it waits until the proposal is decided, and the decision archives
+  // every admin's card (`noticeCourseProposalDecided`), so a visit to the
+  // course's edit page has nothing to clear.
+  'course_change_proposed',
+  // #3104: links to the public course page, which reads no varsler; a tap
+  // reads it.
+  'course_change_decided',
 ];
 
 /**
@@ -174,6 +183,8 @@ export const WAITING_KINDS: readonly NotificationKind[] = [
   'game_stale_reminder',
   'league_round_open',
   'league_round_closing',
+  // #3104: until the proposal is no longer pending.
+  'course_change_proposed',
 ];
 
 /**
