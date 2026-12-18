@@ -32,6 +32,8 @@ import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
 import { buildDraftPayload } from '../lib/wizardPayload';
 import { blockedWordLine } from '../lib/moderationCopy';
 import { CreateGame, blockedWordInDraft, readySettings } from './CreateGame';
+import { READY_TEXT } from '../lib/readyCopy';
+import { GUESTS_ONLY_NOTE } from '../lib/guestCopy';
 import { CAP_START } from '../../../../lib/wizard/seatsAndDeadlineRules';
 import { FIELD_GAP, FIELD_SPACE } from '../components/create/primitives';
 import { INTER_LINE, TAP } from '../theme';
@@ -97,6 +99,15 @@ jest.mock('../data/formatCatalog', () => ({
 // #2753: klubbvalget fra ruta. Uten klubbrolle står ikke flisen, som før.
 const NO_CLUB = { canCreateClubGame: false, clubs: [], membersByClub: {} };
 const mockClubOptions: { value: unknown } = { value: NO_CLUB };
+// #3097 PR 2: «Legg til gjest» uten nett. Gjesten kommer tilbake som fra ruta.
+jest.mock('../data/guests', () => ({
+  createGuest: jest.fn(async (raw: { name: string }) => ({
+    ok: true,
+    guest: { id: 'guest-1', name: raw.name, hcpIndex: 20, tee: 'M', gender: 'mens', level: 'normal' },
+  })),
+  addGuestRows: jest.fn(),
+}));
+
 jest.mock('../data/clubOptions', () => ({
   fetchClubOptions: jest.fn(async () => mockClubOptions.value),
 }));
@@ -678,6 +689,58 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     expect(row).toHaveTextContent(textPart('Du har 1. · Privat'));
     expect(row.props.accessibilityLabel).toMatch(/^Merk: Spillere/);
     expect(screen.getByTestId('create-publish').props.accessibilityState?.disabled).toBeFalsy();
+  });
+
+  // #3097 PR 2: en passert tee-off stopper knappen, som nettets `canPublish`.
+  it('en passert tee-off gjør Tee-off-raden rød og knappen grå', async () => {
+    await renderWizard();
+    await fireEvent.press(await screen.findByTestId('create-format-stableford'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-teeoff-open'));
+    await fireEvent(screen.getByTestId('create-teeoff-picker'), 'valueChange', {}, new Date(Date.now() - 2 * 60 * 60 * 1000));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    const row = screen.getByTestId('ready-row-teeOff');
+    expect(row.props.accessibilityLabel).toMatch(/^Ikke klar: Tee-off/);
+    expect(row).toHaveTextContent(textPart(READY_TEXT.teeOffPast));
+    expect(screen.getByTestId('create-publish').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('create-publish-missing')).toHaveTextContent(READY_TEXT.teeOffPast);
+
+    // «Endre» på raden går til steget med banen og tiden.
+    await fireEvent.press(row);
+    expect(screen.getByTestId('create-teeoff-open')).toBeTruthy();
+  });
+
+  // #2570, #3097 PR 2: bare gjester gir en rød Spillere-rad og grå knapp.
+  it('bare gjester i en klubbturnering: rød Spillere-rad med nettets setning, og knappen er grå', async () => {
+    mockClubOptions.value = ONE_CLUB;
+    await renderWizard({ atType: true });
+    await fireEvent.press(await screen.findByTestId('create-type-klubb'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-format-stableford'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-guest-card'));
+    await fireEvent.changeText(screen.getByTestId('create-guest-form-name'), 'Geir Gjest');
+    await fireEvent.changeText(screen.getByTestId('create-guest-form-hcp'), '20');
+    await fireEvent.press(screen.getByTestId('create-guest-form-submit'));
+    await fireEvent.press(await screen.findByTestId('create-next'));
+
+    const row = screen.getByTestId('ready-row-players');
+    expect(row.props.accessibilityLabel).toMatch(/^Ikke klar: Spillere/);
+    expect(row).toHaveTextContent(textPart(GUESTS_ONLY_NOTE));
+    expect(screen.getByTestId('create-publish').props.accessibilityState).toMatchObject({ disabled: true });
+
+    // «Endre» går tilbake til spillerne.
+    await fireEvent.press(row);
+    expect(screen.getByTestId('create-step-players')).toBeTruthy();
   });
 
   it('en privat runde har ikke «Plasser og frist»', async () => {

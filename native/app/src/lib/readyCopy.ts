@@ -37,6 +37,8 @@ export const READY_TEXT = {
     open: 'Åpen påmelding',
   },
   missingPrefix: (items: string) => `Mangler: ${items}`,
+  /** `wizard.sections.basics.teeOffPastError`: Tee-off-raden og linja under knappen. */
+  teeOffPast: 'Tee-off kan ikke være i fortiden. Velg et tidspunkt fra nå av.',
   pendingProfiles: (count: number) => (count === 1 ? '1 venter på profil' : `${count} venter på profil`),
 } as const;
 

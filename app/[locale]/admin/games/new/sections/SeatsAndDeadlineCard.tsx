@@ -25,9 +25,9 @@ import { Kicker } from '@/components/ui/Kicker';
 import { SwitchRow } from '@/components/ui/Switch';
 import { formatTeeOffLongDate } from '@/lib/format/teeOff';
 import { formatOsloDateTimeLocal, parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
-import { effectiveRegistrationCap, organizerCapBounds } from '@/lib/wizard/fitsPlayerCount';
+import { organizerCapBounds } from '@/lib/wizard/fitsPlayerCount';
 import { teeOffIso } from '@/lib/wizard/readyChecklistRules';
-import { capStep, flightsOfFour } from '@/lib/wizard/seatsAndDeadlineRules';
+import { capStep, flightsOfFour, showsWaitlist } from '@/lib/wizard/seatsAndDeadlineRules';
 
 const ROW = 'flex items-center gap-3 px-3.5 py-2.5 border-b border-row-divider-warm';
 const ROUND_BUTTON =
@@ -64,12 +64,7 @@ export function SeatsAndDeadlineCard({ state, kicker = true }: { state: GameForm
 
   const bounds = organizerCapBounds(gameMode, { team_size: teamSize });
   const flights = flightsOfFour(cap);
-  // The list needs a round that can fill: open signup with a cap, the
-  // organiser's or the format's. Teams have no waiting list (U10).
-  const showsWaitlist =
-    registrationMode === 'open' &&
-    registrationType !== 'team' &&
-    effectiveRegistrationCap(gameMode, { team_size: teamSize }, cap) !== null;
+  const waitlistShown = showsWaitlist({ registrationMode, registrationType, gameMode, teamSize, cap });
 
   const deadlineText = formatTeeOffLongDate(signupDeadline, locale);
   const deadlineAt = deadlineIso(signupDeadline);
@@ -142,7 +137,7 @@ export function SeatsAndDeadlineCard({ state, kicker = true }: { state: GameForm
           type="button"
           onClick={() => setSheetOpen(true)}
           data-testid="deadline-row"
-          className={`${ROW} min-h-14 w-full text-left ${showsWaitlist ? '' : 'border-b-0'}`}
+          className={`${ROW} min-h-14 w-full text-left ${waitlistShown ? '' : 'border-b-0'}`}
         >
           <span className="min-w-0 flex-1">
             <span className="block font-sans text-[15px] leading-[normal] font-semibold text-text">
@@ -164,7 +159,7 @@ export function SeatsAndDeadlineCard({ state, kicker = true }: { state: GameForm
           </span>
         </button>
 
-        {showsWaitlist && (
+        {waitlistShown && (
           <SwitchRow
             title={t('waitlistTitle')}
             description={t('waitlistHint')}
