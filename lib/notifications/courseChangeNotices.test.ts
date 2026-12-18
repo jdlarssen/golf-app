@@ -7,6 +7,7 @@ const notifyMock = vi.fn(async (_opts: unknown) => ({ shouldAlsoSendMail: false,
 vi.mock('./notify', () => ({ notify: (opts: unknown) => notifyMock(opts) }));
 
 import {
+  archiveCourseProposalNotices,
   archiveProposalNotices,
   noticeCourseProposalDecided,
   notifyAdminsOfCourseProposal,
@@ -61,6 +62,13 @@ describe('courseChangeNotices (#3104 B6)', () => {
     const calls = adminMock.__fromCalls.map((c) => `${c.method}:${JSON.stringify(c.args)}`);
     expect(calls).toContain(`in:${JSON.stringify(['payload->>proposal_id', ['p1', 'p2']])}`);
     expect(calls).toContain(`eq:${JSON.stringify(['kind', 'course_change_proposed'])}`);
+  });
+
+  it('a deleted course: its cards are found by the course, not by proposal ids', async () => {
+    adminMock = buildSupabaseMock([{ data: null, error: null }]);
+    await archiveCourseProposalNotices('c1');
+    const calls = adminMock.__fromCalls.map((c) => `${c.method}:${JSON.stringify(c.args)}`);
+    expect(calls).toContain(`eq:${JSON.stringify(['payload->>course_id', 'c1'])}`);
   });
 
   it('a decision archives the cards and tells the player', async () => {

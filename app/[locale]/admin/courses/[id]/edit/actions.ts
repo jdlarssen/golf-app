@@ -18,6 +18,7 @@ import {
 import { textGuardError } from '@/lib/moderation/textGuardError';
 import { planTeeRemovals } from '@/lib/courses/teeRemovalPlan';
 import { decideCourseProposal, fixCourse } from '@/lib/courses/courseProposals';
+import { archiveCourseProposalNotices } from '@/lib/notifications/courseChangeNotices';
 
 /**
  * A refused save comes back as `{ error }` so the form keeps the edits
@@ -222,6 +223,10 @@ export async function deleteCourse(courseId: string) {
     deleted = !checkError && !stillThere;
   }
   if (!deleted) redirect({ href: '/admin/courses?error=delete_failed', locale });
+
+  // #3104: the course's proposals went with it (cascade); so do the admins'
+  // «Godkjenn»-cards for them, which would point at a course that is gone.
+  await archiveCourseProposalNotices(courseId);
 
   // #1045: a deleted course must drop off `/baner` immediately, not after the
   // 24t revalidate. Before redirect.
