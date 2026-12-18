@@ -28,6 +28,9 @@ import {
   formatHHMMOslo,
   formatWeekdayDayMonthOsloLocale,
   formatDateBlockOsloLocale,
+  formatTeeOffParts,
+  formatTeeOffClockLocale,
+  teeOffMessageParts,
   formatDayChoiceLocale,
 } from './format';
 import type { AppLocale } from '@/i18n/routing';
@@ -854,5 +857,46 @@ describe('formatRelativeLocale (en) rounding, Oslo days and bad input', () => {
   });
   it('an unparseable stamp does not throw', () => {
     expect(formatRelativeLocale('not-a-date', 'en', NOW_MS)).toBe('');
+  });
+});
+
+describe('the round\'s zone (#3099)', () => {
+  // Sunday 20 December 2026, 06:00 UTC: 10:00 in Dubai, 07:00 in Oslo.
+  const dubai = new Date('2026-12-20T06:00:00.000Z');
+
+  it('formatTeeOffParts reads the clock and the day in the round\'s zone', () => {
+    expect(formatTeeOffParts(dubai, 'no', 'Asia/Dubai')).toEqual({ date: 'søn. 20. des', time: '10:00' });
+    expect(formatTeeOffParts(dubai, 'no')).toEqual({ date: 'søn. 20. des', time: '07:00' });
+    expect(formatTeeOffParts(dubai, 'en', 'Asia/Dubai').time).toBe('10:00');
+  });
+
+  it('formatTeeOffClockLocale adds «lokal tid» outside Norway only', () => {
+    expect(formatTeeOffClockLocale(dubai, 'no', 'Asia/Dubai')).toBe('10:00 lokal tid');
+    expect(formatTeeOffClockLocale(dubai, 'en', 'Asia/Dubai')).toBe('10:00 local time');
+    expect(formatTeeOffClockLocale(dubai, 'no', 'Europe/Oslo')).toBe('07:00');
+    expect(formatTeeOffClockLocale(dubai, 'no', null)).toBe('07:00');
+  });
+
+  it('teeOffMessageParts gives a Norwegian round the characters ICU gave', () => {
+    const parts = teeOffMessageParts(dubai, 'no', 'Europe/Oslo');
+    const icu = new Intl.DateTimeFormat('nb-NO', {
+      timeZone: 'Europe/Oslo',
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+    }).format(dubai);
+    expect(parts).toEqual({ teeOffDay: icu, teeOffTime: '07:00' });
+    expect(teeOffMessageParts(dubai, 'no', 'Asia/Dubai').teeOffTime).toBe('10:00 lokal tid');
+  });
+
+  it('a late Dubai tee-off is on the next day there', () => {
+    // 22:30 UTC on the 20th is 02:30 on Monday 21 December in Dubai.
+    const late = new Date('2026-12-20T22:30:00.000Z');
+    expect(formatTeeOffParts(late, 'no', 'Asia/Dubai')).toEqual({ date: 'man. 21. des', time: '02:30' });
+    expect(formatTeeOffLongParts(late, 'no', { zone: 'Asia/Dubai' })).toEqual({
+      date: '21. desember 2026',
+      time: '02:30',
+    });
+    expect(formatDateBlockOsloLocale(late, 'no', 'Asia/Dubai')).toEqual({ weekday: 'Man', dayMonth: '21.12' });
   });
 });
