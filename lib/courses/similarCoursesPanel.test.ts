@@ -3,6 +3,7 @@ import {
   addAnywayName,
   clipQuery,
   courseCreateHref,
+  courseFixHref,
   isDismissed,
   isSearchable,
   similarCourseHref,
@@ -99,6 +100,14 @@ describe('courseCreateHref', () => {
   it('sets step 3 when the address has none, and drops bane and skjerm', () => {
     expect(courseCreateHref('/admin/games/new', 'bane=old&skjerm=lag&klubb=k1')).toBe(
       `/opprett-bane?next=${encodeURIComponent('/admin/games/new?klubb=k1&step=3')}`,
+    );
+  });
+});
+
+describe('courseFixHref (#3104 B8)', () => {
+  it('opens the course\'s «Rett banen» page with the way back to step 3', () => {
+    expect(courseFixHref('losby', '/opprett-spill', 'intent=kompis&bane=c1&step=3')).toBe(
+      `/baner/losby/rett?next=${encodeURIComponent('/opprett-spill?intent=kompis&step=3')}`,
     );
   });
 });

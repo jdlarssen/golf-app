@@ -81,3 +81,40 @@ export function readProposalPayload(raw: unknown): ParsedCourseForm | null {
     teeBoxes: parsedTees as ParsedTeeBox[],
   };
 }
+
+const GENDERS = ['mens', 'ladies', 'juniors'] as const;
+const text = (v: number | null) => (v == null ? '' : String(v));
+
+/**
+ * The course as the course form would post it (#3104 B9), so the app's route
+ * runs the very parser the web uses (`parseCourseHolesAndTees`): one set of
+ * rules for par, index, ratings and names, whichever door the change comes
+ * through. A 9-hole course posts holes 1–9 and the second round's indices.
+ */
+export function courseFormData(course: ParsedCourseForm): FormData {
+  const fd = new FormData();
+  fd.set('name', course.name);
+  fd.set('hole_count', course.nineHoles ? '9' : '18');
+  const holes = [...course.holes].sort((a, b) => a.hole_number - b.hole_number);
+  for (const h of holes) {
+    if (course.nineHoles && h.hole_number > 9) {
+      fd.set(`hole_${h.hole_number - 9}_si2`, String(h.stroke_index));
+      continue;
+    }
+    fd.set(`hole_${h.hole_number}_par_mens`, String(h.par_mens));
+    fd.set(`hole_${h.hole_number}_par_ladies`, String(h.par_ladies));
+    fd.set(`hole_${h.hole_number}_par_juniors`, String(h.par_juniors));
+    fd.set(`hole_${h.hole_number}_si`, String(h.stroke_index));
+  }
+  course.teeBoxes.forEach((t, i) => {
+    fd.set(`tee_${i}_name`, t.name);
+    if (t.id) fd.set(`tee_${i}_id`, t.id);
+    if (t.color) fd.set(`tee_${i}_color`, t.color);
+    fd.set(`tee_${i}_length_meters`, text(t.length_meters));
+    for (const g of GENDERS) {
+      fd.set(`tee_${i}_slope_${g}`, text(t[`slope_${g}`]));
+      fd.set(`tee_${i}_cr_${g}`, text(t[`course_rating_${g}`]));
+    }
+  });
+  return fd;
+}

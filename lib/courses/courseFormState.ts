@@ -22,6 +22,9 @@ export const COURSE_FORM_ERROR_CODES = [
   // #3019: the word filter or the 120-character cap on a course or tee name.
   'blocked_word',
   'text_too_long',
+  // #3104: a proposal that changes nothing, and the cap on proposals.
+  'no_changes',
+  'rate_limited',
   'db_course',
   'db_load',
 ] as const;

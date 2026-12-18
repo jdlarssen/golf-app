@@ -15,6 +15,10 @@
 
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
+import { usePathname } from '@/i18n/navigation';
+import { SmartLink } from '@/components/ui/SmartLink';
+import { courseFixHref } from '@/lib/courses/similarCoursesPanel';
 import type { CourseOption } from '../GameForm';
 import type { GameFormState } from '../useGameFormState';
 import { Input } from '@/components/ui/Input';
@@ -70,6 +74,8 @@ export function BasicsSection({
   visibleFields = 'all',
 }: Props) {
   const t = useTranslations('wizard.sections.basics');
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const {
     name,
     setName,
@@ -134,6 +140,20 @@ export function BasicsSection({
           teeBoxId={teeBoxId}
           onSelect={setTeeBoxId}
         />
+        {/* #3104 B8: a missing tee is fixed on the course's own page, which
+            saves it or sends it to an admin, and comes back here. */}
+        {selectedCourse?.slug && (
+          <p className="flex min-h-11 items-center gap-1 px-1 font-sans text-[13px] leading-[normal] text-muted">
+            {t('teeMissingHint')}
+            <SmartLink
+              href={courseFixHref(selectedCourse.slug, pathname, searchParams.toString())}
+              className="inline-flex min-h-11 items-center font-semibold text-primary underline"
+              data-testid="course-fix-link"
+            >
+              {t('teeMissingLink')}
+            </SmartLink>
+          </p>
+        )}
       </FieldGroup>
 
       <FieldGroup visible={showNameAndTime}>

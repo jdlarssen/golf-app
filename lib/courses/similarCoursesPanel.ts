@@ -69,9 +69,21 @@ export function similarCourseHref(target: SimilarCourseTarget, courseId: string)
  * deep-link course over the one you picked.
  */
 export function courseCreateHref(pathname: string, search: string): string {
+  return `/opprett-bane?next=${encodeURIComponent(backToStep3(pathname, search))}`;
+}
+
+/**
+ * «Mangler en tee? Rett banen» under the tee buttons (#3104 B8): the course's
+ * «Rett banen» page, with the same way back to step 3 as «Opprett ny bane».
+ */
+export function courseFixHref(slug: string, pathname: string, search: string): string {
+  return `/baner/${encodeURIComponent(slug)}/rett?next=${encodeURIComponent(backToStep3(pathname, search))}`;
+}
+
+function backToStep3(pathname: string, search: string): string {
   const params = new URLSearchParams(search);
   params.delete('bane');
   params.delete('skjerm');
   params.set('step', '3');
-  return `/opprett-bane?next=${encodeURIComponent(`${pathname}?${params.toString()}`)}`;
+  return `${pathname}?${params.toString()}`;
 }

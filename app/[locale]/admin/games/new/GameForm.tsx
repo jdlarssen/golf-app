@@ -60,6 +60,8 @@ export type CourseOption = {
   name: string;
   /** A 9-hole course played twice (#2484). Missing reads as an 18-hole course. */
   nineHoles?: boolean;
+  /** #3104: for «Mangler en tee? Rett banen» under the tee buttons. */
+  slug?: string;
   tee_boxes: {
     id: string;
     name: string;
