@@ -25,11 +25,10 @@ export function chooseTee(teeId: string) {
   fireEvent.click(button);
 }
 
-/** Sets the tee-off («YYYY-MM-DDTHH:mm») through «Annen dag» and «Annen tid». */
+/** Sets the tee-off («YYYY-MM-DDTHH:mm») through «Annen dag» and the time field (#3097 PR 4). */
 export function setTeeOff(value: string) {
   const [day, time] = value.split('T');
   fireEvent.click(screen.getByRole('radio', { name: /^annen dag$/i }));
   fireEvent.change(screen.getByLabelText(/^velg dag$/i), { target: { value: day } });
-  fireEvent.click(screen.getByRole('radio', { name: /^annen tid$/i }));
   fireEvent.change(screen.getByLabelText(/^velg tid$/i), { target: { value: time } });
 }
