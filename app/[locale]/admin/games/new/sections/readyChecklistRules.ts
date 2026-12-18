@@ -1,4 +1,3 @@
-import type { MissingForPublishCode } from '../useGameFormState';
 import type { Intent } from '@/lib/wizard/intent';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import type { GuestOnlyVerdict } from '@/lib/games/guestOnlyRoster';
@@ -13,6 +12,24 @@ import type { RegistrationMode } from '@/lib/games/registration';
  * reads only `canPublish`. No translator here; the caller passes the messages
  * already translated.
  */
+
+/**
+ * #1065: a locale-free code for each item in `missingForPublish` (see
+ * `useGameFormState`). Here, not in the hook, so the native app can import
+ * these rules (#3097).
+ *
+ * - 'club' → step 2 (the club choice above the format list, #2439)
+ * - 'course' / 'tee_box' / 'tee_off' → step 3 (course)
+ * - 'players' → players or teams, step 4
+ * - 'allowance' → a setting, the Handicap sheet on step 5
+ */
+export type MissingForPublishCode =
+  | 'club'
+  | 'course'
+  | 'tee_box'
+  | 'tee_off'
+  | 'players'
+  | 'allowance';
 
 export type ReadyRowKey = 'course' | 'format' | 'teeOff' | 'players';
 export type ReadyRowStatus = 'ok' | 'warn' | 'block';

@@ -1,5 +1,6 @@
 'use client';
 
+import type { MissingForPublishCode } from './sections/readyChecklistRules';
 import {
   useCallback,
   useEffect,
@@ -352,13 +353,9 @@ const NO_CLUBS: readonly string[] = [];
  * - 'allowance' → konfig-verdi, hører til steg 5 (allowance-feltene i
  *   ReadyStep sin disclosure)
  */
-export type MissingForPublishCode =
-  | 'club'
-  | 'course'
-  | 'tee_box'
-  | 'tee_off'
-  | 'players'
-  | 'allowance';
+// #3097: the union lives in the rules file, which the native app imports
+// without pulling this hook (and the web graph) into its type-check.
+export type { MissingForPublishCode };
 
 /**
  * State + handlers + memoiserte derived values for `GameForm` og den kommende

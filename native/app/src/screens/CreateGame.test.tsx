@@ -32,7 +32,8 @@ import { SessionProvider } from '../session';
 import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
 import { buildDraftPayload } from '../lib/wizardPayload';
 import { blockedWordLine } from '../lib/moderationCopy';
-import { CreateGame, blockedWordInDraft, summaryLines } from './CreateGame';
+import { CreateGame, blockedWordInDraft, readySettings } from './CreateGame';
+import { CAP_START } from '../../../../app/[locale]/admin/games/new/sections/seatsAndDeadlineRules';
 import { FIELD_GAP, FIELD_SPACE } from '../components/create/primitives';
 import { INTER_LINE, TAP } from '../theme';
 
@@ -248,6 +249,29 @@ async function renderWizard({ atType = false }: { atType?: boolean } = {}) {
   return { ...view, navigation, focusListener };
 }
 
+/** Teksten som en del av radens tekst (statusmerket og «Endre» står rundt). */
+const textPart = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+
+/**
+ * #3097 PR 2: fram til «Klar?» med `slug`, bane, tee og Ada. Texas får to
+ * og to på lag. Handicap, kontingent, «Under runden» og sideturneringen står
+ * i arkene der.
+ */
+async function goToReady(slug: string) {
+  await fireEvent.press(await screen.findByTestId(`create-format-${slug}`));
+  await fireEvent.press(screen.getByTestId('create-next'));
+  await fireEvent.press(screen.getByTestId('create-next'));
+  await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+  await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+  await fireEvent.press(screen.getByTestId('create-next'));
+  await fireEvent.press(await screen.findByTestId('create-player-p2'));
+  if (slug === 'texas_scramble') {
+    await fireEvent.press(screen.getByTestId('create-team-me-1'));
+    await fireEvent.press(screen.getByTestId('create-team-p2-1'));
+  }
+  await fireEvent.press(screen.getByTestId('create-next'));
+}
+
 async function goToCourseStep() {
   await fireEvent.press(await screen.findByTestId('create-format-stableford'));
   await fireEvent.press(screen.getByTestId('create-next'));
@@ -333,8 +357,10 @@ describe('CreateGame: klubbturnering (#2753)', () => {
     expect(screen.queryByTestId('create-registration')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('create-next'));
-    expect(screen.getByText('Ingen spillere ennå.')).toBeTruthy();
-    expect(screen.queryByTestId('create-summary-registration')).toBeNull();
+    // #3097 PR 2: Spillere-raden på «Klar?». En klubbturnering har ikke
+    // påmeldingsvalget, så raden sier bare antallet, som på nettet.
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart('Spillere · 0 spillere'));
+    expect(screen.getByTestId('ready-row-players')).not.toHaveTextContent(textPart('Privat'));
     // #2460: en klubbturnering gjentas aldri (canRepeatWeekly).
     expect(screen.queryByTestId('create-repeat-weekly')).toBeNull();
     await fireEvent.press(screen.getByTestId('create-publish'));
@@ -361,13 +387,15 @@ describe('CreateGame: klubbturnering (#2753)', () => {
       await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
       await fireEvent.press(screen.getByTestId('create-next'));
       await fireEvent.press(screen.getByTestId('create-next'));
-      expect(screen.queryByText(PENDING_SELF_NOTE)).toBeNull();
+      expect(screen.getByTestId('ready-row-players')).not.toHaveTextContent(textPart(PENDING_SELF_NOTE));
+      expect(screen.queryByTestId('create-warning-profile')).toBeNull();
 
       // Velger arrangøren seg selv, gjelder sperren, og merknaden står.
       await fireEvent.press(screen.getByTestId('create-back'));
       await fireEvent.press(screen.getByTestId('create-player-me'));
       await fireEvent.press(screen.getByTestId('create-next'));
-      expect(screen.getByText(PENDING_SELF_NOTE)).toBeTruthy();
+      expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart(PENDING_SELF_NOTE));
+      expect(screen.getByTestId('create-warning-profile')).toBeTruthy();
     } finally {
       fetchOwnProfileMock.mockResolvedValue(mockProfile);
     }
@@ -399,18 +427,18 @@ describe('CreateGame: klubbturnering (#2753)', () => {
     await renderWizard({ atType: true });
     await fireEvent.press(await screen.findByTestId('create-type-kompis'));
     await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
+    await goToReady('stableford');
+    // #3097 PR 2: navnet står på invitasjonskortet på «Klar?».
     await fireEvent.changeText(screen.getByTestId('create-name'), 'Klubbkvelden');
 
-    await fireEvent.press(screen.getByTestId('create-back'));
-    await fireEvent.press(screen.getByTestId('create-back'));
+    for (let i = 0; i < 5; i++) await fireEvent.press(screen.getByTestId('create-back'));
     await fireEvent.press(screen.getByTestId('create-type-klubb'));
     await fireEvent.press(screen.getByTestId('create-next'));
 
     expect(screen.getByTestId('create-format-stableford').props.accessibilityState).toMatchObject({ selected: false });
     await fireEvent.press(screen.getByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
+    // Oppsett, bane (står), spillere (klubbens lista kan stå tom), «Klar?».
+    for (let i = 0; i < 4; i++) await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.getByTestId('create-name').props.value).toBe('Klubbkvelden');
   });
 });
@@ -467,17 +495,9 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     });
     // iOS tegner Fraunces bredere enn tegningen: tittelen krymper heller enn å dele ordet.
     expect(screen.getByText('Tremannslag').props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
-    // #3002 (F23): Texas starter på Netto og «Standard», uten tallfelt.
-    expect(screen.getByTestId('create-team-hcp-ngf').props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.queryByTestId('create-team-hcp')).toBeNull();
-    await fireEvent.press(screen.getByTestId('create-team-hcp-pct'));
-    expect(screen.getByTestId('create-team-hcp').props.placeholder).toBe('40');
+    // #3097 PR 2: lag-handicapet står i Handicap-arket på «Klar?».
+    expect(screen.queryByTestId('create-team-hcp-ngf')).toBeNull();
     await fireEvent.press(screen.getByTestId('create-team-size-2'));
-    expect(screen.getByTestId('create-team-hcp').props.placeholder).toBe('50');
-    await fireEvent.changeText(screen.getByTestId('create-team-hcp'), '60');
-    expect(screen.getByTestId('create-team-hcp-sum').props.children).toBe(
-      'Valget ditt tilsvarer 30\u00a0% av summen av banehandicapene.',
-    );
 
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
@@ -491,6 +511,20 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     expect(screen.getByTestId('create-team-p3-1').props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(screen.getByTestId('create-player-p3'));
     await fireEvent.press(screen.getByTestId('create-next'));
+
+    // #3002 (F23): Texas starter på Netto og «Standard», uten tallfelt.
+    expect(screen.getByTestId('ready-setting-handicap-value').props.children).toBe('Standard');
+    await fireEvent.press(screen.getByTestId('ready-setting-handicap'));
+    expect(screen.getByTestId('create-team-hcp-ngf').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.queryByTestId('create-team-hcp')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-team-hcp-pct'));
+    expect(screen.getByTestId('create-team-hcp').props.placeholder).toBe('50');
+    await fireEvent.changeText(screen.getByTestId('create-team-hcp'), '60');
+    expect(screen.getByTestId('create-team-hcp-sum').props.children).toBe(
+      'Valget ditt tilsvarer 30\u00a0% av summen av banehandicapene.',
+    );
+    await fireEvent.press(screen.getByTestId('ready-sheet-handicap-done'));
+    expect(screen.getByTestId('ready-setting-handicap-value').props.children).toBe('60 % av lagets snitt');
     await fireEvent.press(screen.getByTestId('create-publish'));
 
     const [draft] = publishGameMock.mock.calls.at(-1)!;
@@ -597,7 +631,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     await fireEvent.press(screen.getByTestId('create-registration-manual_approval'));
 
     await fireEvent.press(screen.getByTestId('create-next'));
-    expect(screen.getByTestId('create-summary-registration').props.children).toBe('Du godkjenner påmeldinger');
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart('Spillere · 1 spiller · Du godkjenner påmeldinger'));
     await fireEvent.press(screen.getByTestId('create-publish'));
     const [draft] = publishGameMock.mock.calls.at(-1)!;
     expect(draft).toMatchObject({
@@ -606,6 +640,39 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
       letFriendsSkipGate: true,
     });
     expect(draft.players.map((p) => p.userId)).toEqual(['me']);
+  });
+
+  // #3097 PR 2: «Plasser og frist» på «Klar?», bare ved åpen påmelding og godkjenning.
+  it('åpen påmelding: plassene telles med nettets steg, og ventelista står på', async () => {
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-seats' });
+    await renderWizard();
+    await formatToPlayers('stableford');
+    await fireEvent.press(screen.getByTestId('create-registration-open'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    expect(screen.getByTestId('seats-and-deadline')).toHaveTextContent(textPart('Ingen grense'));
+    expect(screen.getByTestId('seats-value')).toHaveTextContent('–');
+    expect(screen.getByTestId('seats-less').props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByTestId('seats-more'));
+    await fireEvent.press(screen.getByTestId('seats-more'));
+    await fireEvent.press(screen.getByTestId('seats-less'));
+    // Første trykk gir nettets start (16), så ett opp og ett ned.
+    expect(screen.getByTestId('seats-value')).toHaveTextContent(String(CAP_START));
+    expect(screen.getByTestId('seats-and-deadline')).toHaveTextContent(textPart('4 flights à 4'));
+    expect(screen.getByTestId('waitlist-toggle')).toBeTruthy();
+    expect(screen.getByTestId('deadline-value')).toHaveTextContent('Ingen frist');
+    await fireEvent.press(screen.getByTestId('create-publish'));
+
+    const [draft] = publishGameMock.mock.calls.at(-1)!;
+    expect(draft).toMatchObject({ registrationMode: 'open', registrationCap: CAP_START, waitlistEnabled: true, signupDeadlineAt: null });
+  });
+
+  it('en privat runde har ikke «Plasser og frist»', async () => {
+    await renderWizard();
+    await formatToPlayers('stableford');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.getByTestId('create-step-summary')).toBeTruthy();
+    expect(screen.queryByTestId('seats-and-deadline')).toBeNull();
   });
 
   it('Texas med åpen påmelding og Lag: du går av lista, og runden publiseres uten spillere', async () => {
@@ -640,10 +707,9 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     // Lista kan stå tom: «Neste» er åpen, og publiseringen likeså.
     expect(screen.getByTestId('create-next').props.accessibilityState).not.toMatchObject({ disabled: true });
     await fireEvent.press(screen.getByTestId('create-next'));
-    expect(screen.getByTestId('create-summary-registration').props.children).toBe('Åpen påmelding · lag');
-    expect(screen.getByText('Spillere (0)')).toBeTruthy();
-    expect(screen.getByTestId('create-summary-players').props.children).toBe('Lagene melder seg på selv');
-    expect(screen.queryByTestId('create-warning-fit')).toBeNull();
+    // Ingen på lista: raden sier hvordan spillerne kommer, som på nettet.
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart('Spillere · Åpen påmelding'));
+    expect(screen.getByTestId('ready-row-players')).not.toHaveTextContent(textPart('spilles med'));
     await fireEvent.press(screen.getByTestId('create-publish'));
 
     const [draft] = publishGameMock.mock.calls.at(-1)!;
@@ -667,7 +733,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     expect(screen.getByTestId('create-player-me')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('create-next'));
-    expect(screen.getByTestId('create-summary-registration').props.children).toBe('Åpen påmelding');
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart('Spillere · 1 spiller · Åpen påmelding'));
 
     // Og Texas igjen: Individuelt står valgt, som på nettet.
     await fireEvent.press(screen.getByTestId('create-back'));
@@ -716,12 +782,13 @@ describe('CreateGame: ordfilteret (#3019)', () => {
     await renderWizard();
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
     await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.changeText(screen.getByTestId('create-name'), 'Wanker Open');
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-next'));
+    // #3097 PR 2: navnet står på invitasjonskortet.
+    await fireEvent.changeText(screen.getByTestId('create-name'), 'Wanker Open');
 
     await fireEvent.press(screen.getByTestId('create-publish'));
 
@@ -918,16 +985,9 @@ describe('CreateGame', () => {
     await fireEvent.press(screen.getByTestId('create-next'));
 
     // ── Steg 2: oppsett ───────────────────────────────────────────────────
+    // #3097 PR 2: navnet, handicapet og sideturneringen står på «Klar?».
     expect(screen.getByTestId('create-step-setup')).toBeTruthy();
-    // Navnet er forhåndsfylt fra formatet, så `name_required` aldri møter
-    // arrangøren.
-    expect(screen.getByTestId('create-name').props.value).toBe('Stableford');
-    // #1980: HCP-andelen fra webbens AllowanceField.
-    await fireEvent.changeText(screen.getByTestId('create-allowance'), '85');
-    // #2709: Tørnys egen bryter (DesignSwitch), et trykk slår den på.
-    await fireEvent.press(screen.getByTestId('create-side-toggle'));
-    await fireEvent.press(screen.getByTestId('create-side-ld-1'));
-    await fireEvent.press(screen.getByTestId('create-side-ctp-1'));
+    expect(screen.queryByTestId('create-name')).toBeNull();
     await fireEvent.press(screen.getByTestId('create-next'));
 
     // ── Steg 3: bane og tid ───────────────────────────────────────────────
@@ -942,19 +1002,28 @@ describe('CreateGame', () => {
     await fireEvent.press(screen.getByTestId('create-player-p3'));
     await fireEvent.press(screen.getByTestId('create-next'));
 
-    // ── Steg 5: oppsummering ──────────────────────────────────────────────
-    expect(screen.getByTestId('create-summary-players').props.children).toBe(
-      'Deg, Ada Aas, Ola Olsen',
-    );
+    // ── Steg 5: «Klar?» ───────────────────────────────────────────────────
+    // Navnet er forhåndsfylt fra formatet, så `name_required` aldri møter
+    // arrangøren. Det står på invitasjonskortet.
+    expect(screen.getByTestId('create-name').props.value).toBe('Stableford');
     // En merknad, ikke en sperre: Ola venter, og publiseringen går likevel.
     // Bare de valgte teller: Ola, ikke Per.
-    expect(screen.getByTestId('create-warning-pending-others').props.children).toBe(
-      describePendingOthers(1),
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(
+      textPart(`Spillere · 3 spillere · Privat · ${describePendingOthers(1)}`),
     );
-    expect(screen.queryByTestId('create-warning-pending-self')).toBeNull();
-    expect(screen.getByTestId('create-summary-side').props.children).toBe(
-      '1 lengste drive · 1 nærmest pinnen',
-    );
+    expect(screen.queryByTestId('create-warning-profile')).toBeNull();
+    // #1980: HCP-andelen fra webbens AllowanceField, i Handicap-arket.
+    await fireEvent.press(screen.getByTestId('ready-setting-handicap'));
+    await fireEvent.changeText(screen.getByTestId('create-allowance'), '85');
+    await fireEvent.press(screen.getByTestId('ready-sheet-handicap-done'));
+    expect(screen.getByTestId('ready-setting-handicap-value').props.children).toBe('Netto, 85 %');
+    // #2709: Tørnys egen bryter (DesignSwitch), et trykk slår den på.
+    await fireEvent.press(screen.getByTestId('ready-setting-sideAndPrizes'));
+    await fireEvent.press(screen.getByTestId('create-side-toggle'));
+    await fireEvent.press(screen.getByTestId('create-side-ld-1'));
+    await fireEvent.press(screen.getByTestId('create-side-ctp-1'));
+    await fireEvent.press(screen.getByTestId('ready-sheet-sideAndPrizes-done'));
+    expect(screen.getByTestId('ready-setting-sideAndPrizes-value').props.children).toBe('På');
 
     await fireEvent.press(screen.getByTestId('create-publish'));
 
@@ -1031,17 +1100,18 @@ describe('CreateGame', () => {
     // Formatet er steg 2 etter #2753, så sperra står alt her.
     expect(mockPreventRemove.enabled).toBe(true);
     await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.changeText(screen.getByTestId('create-name'), 'Torsdagsrunden');
+    // #3097 PR 2: navnet står på «Klar?», så valget her er «Par».
+    await fireEvent.press(screen.getByTestId('create-team-size-2'));
     await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.queryByTestId('create-step-setup')).toBeNull();
 
-    // Steg 3 → tilbake → steg 2, med navnet som ble skrevet.
+    // Steg 3 → tilbake → steg 2, med valget som ble gjort.
     expect(mockPreventRemove.enabled).toBe(true);
     await act(async () => {
       mockPreventRemove.callback!({ data: { action: { type: 'GO_BACK' } } });
     });
     expect(screen.getByTestId('create-step-setup')).toBeTruthy();
-    expect(screen.getByTestId('create-name').props.value).toBe('Torsdagsrunden');
+    expect(screen.getByTestId('create-team-size-2').props.accessibilityState).toMatchObject({ selected: true });
 
     // Steg 3 → tilbake → formatsteget, med formatet fortsatt valgt.
     await act(async () => {
@@ -1071,8 +1141,9 @@ describe('CreateGame', () => {
   // det som gjoer at SKJERMEN ikke viser et «Par»-valg som ikke lenger gjelder.
   it('setter brutto som 0 % og viser webbens brutto-tekst (#1980)', async () => {
     await renderWizard();
-    await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
+    await goToReady('stableford');
+    // #3097 PR 2: feltet står i Handicap-arket på «Klar?».
+    await fireEvent.press(screen.getByTestId('ready-setting-handicap'));
 
     await fireEvent.press(screen.getByTestId('create-allowance-brutto'));
 
@@ -1177,15 +1248,9 @@ describe('CreateGame', () => {
       .toMatchObject({ selected: true, disabled: false });
     await fireEvent.press(screen.getByTestId('create-next'));
 
-    // Bare avvikene står i oppsummeringen — arrangøren selv spiller fra herre
-    // og skal ikke nevnes.
-    expect(screen.getByTestId('create-summary-tees').props.children).toBe(
-      'Ada Aas: junior',
-    );
-
     // #2441: din egen profil er ikke fullført. Merknaden og «Rediger profil»
     // står, og publiseringen er åpen.
-    expect(screen.getByTestId('create-warning-pending-self')).toBeTruthy();
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart(PENDING_SELF_NOTE));
     expect(screen.getByTestId('create-warning-profile')).toBeTruthy();
     expect(screen.getByTestId('create-publish').props.accessibilityState?.disabled).toBeFalsy();
 
@@ -1202,7 +1267,7 @@ describe('CreateGame', () => {
 });
 
 // #2749 PR B: oppsummeringen sier kontingenten og antallet premier som lagres.
-describe('summaryLines — kontingent og premiebord', () => {
+describe('readySettings — INNSTILLINGER på «Klar?» (#3097 PR 2)', () => {
   const prizes = () => {
     const p = require('../../../../lib/games/prizes').emptyPrizeDraft();
     p.placement_1 = { description: 'Middag for to', sponsor: '', sponsorLogoPath: '' };
@@ -1221,21 +1286,42 @@ describe('summaryLines — kontingent og premiebord', () => {
     sideLdCount: 1 as const,
     sideCtpCount: 0 as const,
   };
-  const lines = (over: object) =>
-    summaryLines({ ...base, ...over }, 'stableford', [], [], new Date('2026-11-20T08:00:00.000Z'));
+  const rows = (over: object, mode: 'stableford' | 'wolf' = 'stableford') =>
+    readySettings({
+      draft: { ...base, gameMode: mode, ...over },
+      mode,
+      text: { allowance: '', krPerUnit: '' },
+      setup: {},
+      sheet: () => null,
+    });
 
-  it('har «Startkontingent 200 kr» og «Premiebord 2 premier» (ld_2 lagres ikke med ett LD-hull)', () => {
-    const found = lines({ entryFeeKr: 200, paymentLink: '12345', prizes: prizes() });
-    expect(found.find((l) => l.key === 'fee')).toMatchObject({ label: 'Startkontingent', value: '200 kr' });
-    expect(found.find((l) => l.key === 'prizes')).toMatchObject({ label: 'Premiebord', value: '2 premier' });
+  it('har nettets fire rader med verdiene: Netto 100 %, 200 kr, Vis alt, På · 2 premier', () => {
+    const found = rows({ entryFeeKr: 200, paymentLink: '12345', prizes: prizes() });
+    expect(found.map((r) => [r.key, r.value])).toEqual([
+      ['handicap', 'Netto, 100 %'],
+      ['fee', '200 kr'],
+      ['duringRound', 'Vis alt'],
+      // ld_2 lagres ikke med ett LD-hull, så den telles ikke.
+      ['sideAndPrizes', 'På · 2 premier'],
+    ]);
   });
 
-  it('uten kontingent og premier står ingen av linjene', () => {
-    const found = lines({ entryFeeKr: 0 });
-    expect(found.map((l) => l.key)).not.toContain('fee');
-    expect(found.map((l) => l.key)).not.toContain('prizes');
+  it('uten kontingent: «Ingen»; avslør og godkjenning står på samme rad', () => {
+    const found = rows({ entryFeeKr: 0, scoreVisibility: 'reveal', requirePeerApproval: true });
+    expect(found.find((r) => r.key === 'fee')?.value).toBe('Ingen');
+    expect(found.find((r) => r.key === 'duringRound')?.value).toBe('Avslør på slutten · Godkjenning fra flighten');
   });
 
+  it('brutto er «Brutto»', () => {
+    expect(rows({ hcpAllowancePct: 0 })[0]).toMatchObject({ key: 'handicap', value: 'Brutto' });
+  });
+
+  it('ingen Handicap-rad for et format uten handicapfelt i appen', () => {
+    expect(rows({}, 'wolf').map((r) => r.key)).not.toContain('handicap');
+  });
+});
+
+describe('Nassau', () => {
   // #2755: Nassau-oppsettet, `Nyttspill-2-nassau`: ett kort med scoring, netto valgt fra start.
   it('Nassau viser oppsettet med netto valgt, tar brutto, og har ikke noe kronefelt', async () => {
     (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
@@ -1282,20 +1368,12 @@ describe('summaryLines — kontingent og premiebord', () => {
     ]);
     publishGameMock.mockResolvedValueOnce({ ok: true, gameId: `${slug}-game` });
     await renderWizard();
-    await fireEvent.press(await screen.findByTestId(`create-format-${slug}`));
-    await fireEvent.press(screen.getByTestId('create-next'));
-    if (press) await fireEvent.press(screen.getByTestId(press));
-
-    await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
-    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
-    await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.press(await screen.findByTestId('create-player-p2'));
-    if (slug === 'texas_scramble') {
-      await fireEvent.press(screen.getByTestId('create-team-me-1'));
-      await fireEvent.press(screen.getByTestId('create-team-p2-1'));
+    await goToReady(slug);
+    if (press) {
+      await fireEvent.press(screen.getByTestId('ready-setting-handicap'));
+      await fireEvent.press(screen.getByTestId(press));
+      await fireEvent.press(screen.getByTestId('ready-sheet-handicap-done'));
     }
-    await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-publish'));
 
     const [draft] = publishGameMock.mock.calls.at(-1)!;
@@ -1313,8 +1391,8 @@ describe('summaryLines — kontingent og premiebord', () => {
       { slug, label: slug, iconKey: slug, isPrimary: false, sortOrder: 10 },
     ]);
     await renderWizard();
-    await fireEvent.press(await screen.findByTestId(`create-format-${slug}`));
-    await fireEvent.press(screen.getByTestId('create-next'));
+    await goToReady(slug);
+    await fireEvent.press(screen.getByTestId('ready-setting-handicap'));
     expect(screen.getByTestId(net).props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId(gross).props.accessibilityState).toMatchObject({ selected: false });
     await fireEvent.press(screen.getByTestId(gross));
@@ -1332,8 +1410,8 @@ describe('summaryLines — kontingent og premiebord', () => {
       { slug, label: slug, iconKey: slug, isPrimary: false, sortOrder: 10 },
     ]);
     await renderWizard();
-    await fireEvent.press(await screen.findByTestId(`create-format-${slug}`));
-    await fireEvent.press(screen.getByTestId('create-next'));
+    await goToReady(slug);
+    await fireEvent.press(screen.getByTestId('ready-setting-handicap'));
     if (reveal) await fireEvent.press(screen.getByTestId(reveal));
     expect(StyleSheet.flatten(screen.getByTestId(input).props.style).minHeight).toBe(50);
     const labelText = screen.getAllByText(/./).find((n) => n.props.children === label);

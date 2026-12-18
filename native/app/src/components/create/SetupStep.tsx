@@ -6,6 +6,11 @@
 // og vært pynt. Derfor er de modus-spesifikke feltene en switch på slug og
 // ikke ett langt skjema.
 //
+// **Delene (#3097 PR 2).** Formatets eget oppsett står på steget. Handicap,
+// «Under runden», sideturneringen, kontingenten og premiene står i hvert sitt
+// bunn-ark på «Klar?», som på nettet; arket viser samme komponent med bare sin
+// del (`sections`). Navnet står på invitasjonskortet der.
+//
 // De to talltekstene (HCP-andel, kroner per enhet) bæres som RÅTEKST fra
 // skjermen. Et halvskrevet «1» i et felt som skal bli «100» er en gyldig
 // mellomtilstand for arrangøren, men ville vært et gyldig TALL for
@@ -48,6 +53,10 @@ import { FeeAndPrizes, type FeeDraft } from './FeeAndPrizes';
 import { ChoiceCards, Chips, Field, ToggleRow } from './primitives';
 import { SideHoleRow, SideHoleSheet, type SideHoleSlot } from './SideHolePicker';
 import { SIDE_HOLE_TEXT, type SideHoleCategory } from '../../lib/createGameCopy';
+import { SHEET_FIELDS } from '../../lib/readyCopy';
+
+/** En del av oppsettet: steget viser `format`, hvert ark på «Klar?» én av de andre. */
+export type SetupSection = 'format' | 'handicap' | 'duringRound' | 'side' | 'fee' | 'prizes';
 
 /** Fellesfeltene, samlet så skjermen kan sende dem videre som én bit. */
 export interface CommonSetup {
@@ -152,7 +161,10 @@ export function SetupStep({
   onText,
   fee,
   onFee,
+  sections = ['format'],
 }: {
+  /** Delene som vises. Utelatt = formatets oppsett, som steget viser det. */
+  sections?: readonly SetupSection[];
   mode: AppGameMode;
   common: CommonSetup;
   onCommon: (patch: Partial<CommonSetup>) => void;
@@ -226,25 +238,15 @@ export function SetupStep({
   const standardChosen = weighting ? teamHandicapRule === 'ngf' : !ambroseOwn;
   const [lastNet, setLastNet] = useState<{ rule: ModeSetup['teamHandicapRule']; allowance: string } | null>(null);
   const shambleNet = (setup.shambleScoring ?? 'net') === 'net';
+  const show = (section: SetupSection) => sections.includes(section);
+  const only = sections.length === 1 ? sections[0] : null;
   const champagne = setup.shambleVariant === 'champagne';
 
   return (
-    <View testID="create-step-setup">
-      <Text style={ui.title}>Sett opp runden</Text>
+    <View testID={only === 'format' ? 'create-step-setup' : `create-setup-${sections.join('-')}`}>
+      {show('format') ? <Text style={ui.title}>Sett opp runden</Text> : null}
 
-      <Field label="Navn på spillet">
-        <TextInput
-          testID="create-name"
-          style={ui.input}
-          value={common.name}
-          onChangeText={(name) => onCommon({ name })}
-          placeholder="Torsdagsrunden"
-          placeholderTextColor={colors.muted}
-          autoCapitalize="sentences"
-        />
-      </Field>
-
-      {stablefordFamily ? (
+      {show('format') && stablefordFamily ? (
         <Field
           label="Spilles alene eller i par?"
           hint="Par er 4BBB: to og to på lag, og beste score på hvert hull teller."
@@ -260,7 +262,7 @@ export function SetupStep({
         </Field>
       ) : null}
 
-      {mode === 'greensome_matchplay' ? (
+      {show('handicap') && mode === 'greensome_matchplay' ? (
         <Field
           label="HCP-andel (%)"
           hint="100 følger WHS. Laget får uansett handicap etter 60/40-regelen."
@@ -282,7 +284,7 @@ export function SetupStep({
       {/* #1980: webbens AllowanceField for de fire formatene. «0» er brutto,
           som i webbens datamodell; tomt felt er formatets standard (#2942):
           85 for best ball og stableford i par, ellers 100. */}
-      {hasHcpAllowanceField(mode) ? (
+      {show('handicap') && hasHcpAllowanceField(mode) ? (
         <Field label={ALLOWANCE_TEXT.legend}>
           {/* #2880: forklaringen over kortene og kortene 52 høye, som `Nyttspill-5-avansert-a`. */}
           <Text style={[styles.cardDescription, styles.descriptionAboveCards, { color: colors.muted }]}>
@@ -320,8 +322,7 @@ export function SetupStep({
         </Field>
       ) : null}
 
-      {isScrambleFamily(mode) ? (
-        <>
+      {show('format') && isScrambleFamily(mode) ? (
           <Field label={TEAM_SIZE_TEXT.legend}>
             {/* Kortene fra `Nyttspill-2-texas`: tre i bredden, 72 høye. */}
             <ChoiceCards
@@ -344,6 +345,8 @@ export function SetupStep({
               }))}
             />
           </Field>
+      ) : null}
+      {show('handicap') && isScrambleFamily(mode) ? (
           <Field label={TEAM_HANDICAP_TEXT.legend}>
             {/* Forklaringen står under overskriften, før valget, som på nettet. */}
             <Text style={[styles.cardDescription, styles.descriptionAboveCards, { color: colors.muted }]}>
@@ -424,11 +427,10 @@ export function SetupStep({
               </NestedField>
             )}
           </Field>
-        </>
       ) : null}
 
       {/* #2753 D3b: shamble og Champagne Scramble, som nettets ShambleSetup. */}
-      {mode === 'shamble' ? (
+      {show('format') && mode === 'shamble' ? (
         <Field label={SHAMBLE_TEXT.legend}>
           {/* Valgene står i et kort, som på artboardet. */}
           <View style={[styles.setupCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -515,7 +517,7 @@ export function SetupStep({
       ) : null}
 
       {/* #2753 D3: Patsome, som nettets PatsomeSetup. Lagstørrelsen er alltid 2. */}
-      {mode === 'patsome' ? (
+      {show('format') && mode === 'patsome' ? (
         <Field label={PATSOME_TEXT.legend}>
           <View style={[styles.setupCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {/* Segmentene i en egen boks, som `Nyttspill-2-patsome`. */}
@@ -561,7 +563,7 @@ export function SetupStep({
       ) : null}
 
       {/* #2755: Nassau, som `Nyttspill-2-nassau`: ett kort med scoring. Kroner settes på nettet (#2561). */}
-      {mode === 'nassau' ? (
+      {show('format') && mode === 'nassau' ? (
         <Field label={NASSAU_SETUP_TEXT.legend}>
           <ScoringCard
             text={NASSAU_SETUP_TEXT}
@@ -573,7 +575,7 @@ export function SetupStep({
       ) : null}
 
       {/* #2880: Wolf og Skins, som `Nyttspill-2-wolf` og `-skins`: samme kort som Nassau. */}
-      {scoringSetup ? (
+      {show('format') && scoringSetup ? (
         <Field label={scoringSetup.legend}>
           <ScoringCard
             text={scoringSetup}
@@ -584,7 +586,7 @@ export function SetupStep({
         </Field>
       ) : null}
 
-      {wagerUnit !== null ? (
+      {show('format') && wagerUnit !== null ? (
         <Field
           label={`Kroner per ${SETTLEMENT_TEXT.units[wagerUnit]}`}
           hint="La stå tomt hvis dere ikke spiller om penger."
@@ -603,47 +605,54 @@ export function SetupStep({
         </Field>
       ) : null}
 
-      <Text style={ui.sectionTitle}>Under runden</Text>
-
-      <ToggleRow
-        testID="create-peer-approval"
-        label="Makker må godkjenne kortet"
-        hint="Som på papir: en medspiller signerer før kortet er levert."
-        value={common.requirePeerApproval}
-        onChange={(requirePeerApproval) => onCommon({ requirePeerApproval })}
-      />
-
-      <Field
-        label="Når ser dere resultatene?"
-        hint="Med «til slutt» ser ingen stillingen før runden er ferdig."
-      >
-        <Chips
-          value={common.scoreVisibility}
-          onChange={(scoreVisibility) => onCommon({ scoreVisibility })}
-          options={[
-            { value: 'live' as const, label: 'Underveis', testID: 'create-visibility-live' },
-            {
-              value: 'reveal' as const,
-              label: 'Til slutt',
-              testID: 'create-visibility-reveal',
-            },
-          ]}
-        />
-      </Field>
-
-      <Text style={ui.sectionTitle}>Sideturnering</Text>
-
-      <ToggleRow
-        testID="create-side-toggle"
-        label="Kjør sideturnering"
-        hint="Poeng for birdier, bragder og hull-konkurranser ved siden av hovedspillet."
-        value={common.sideTournamentEnabled}
-        onChange={(sideTournamentEnabled) => onCommon({ sideTournamentEnabled })}
-      />
-
-      {common.sideTournamentEnabled ? (
+      {show('duringRound') ? (
         <>
-          <Field label="Lengste drive: antall hull">
+          {/* Nettets ord (`wizard.sections.advanced`, `…basics.visibility*`). */}
+          <ToggleRow
+            testID="create-peer-approval"
+            label={SHEET_FIELDS.peerApprovalTitle}
+            hint={SHEET_FIELDS.peerApprovalDesc}
+            value={common.requirePeerApproval}
+            onChange={(requirePeerApproval) => onCommon({ requirePeerApproval })}
+          />
+          <Field label={SHEET_FIELDS.visibilityLegend}>
+            <ChoiceCards
+              columns={1}
+              minHeight={60}
+              value={common.scoreVisibility}
+              onChange={(scoreVisibility) => onCommon({ scoreVisibility })}
+              options={[
+                {
+                  value: 'live' as const,
+                  title: SHEET_FIELDS.visibilityLiveTitle,
+                  hint: SHEET_FIELDS.visibilityLiveDesc,
+                  testID: 'create-visibility-live',
+                },
+                {
+                  value: 'reveal' as const,
+                  title: SHEET_FIELDS.visibilityRevealTitle,
+                  hint: SHEET_FIELDS.visibilityRevealDesc,
+                  testID: 'create-visibility-reveal',
+                },
+              ]}
+            />
+          </Field>
+        </>
+      ) : null}
+
+      {show('side') ? (
+        <ToggleRow
+          testID="create-side-toggle"
+          label={SHEET_FIELDS.sideTournamentTitle}
+          hint={SHEET_FIELDS.sideTournamentDesc}
+          value={common.sideTournamentEnabled}
+          onChange={(sideTournamentEnabled) => onCommon({ sideTournamentEnabled })}
+        />
+      ) : null}
+
+      {show('side') && common.sideTournamentEnabled ? (
+        <>
+          <Field label={SHEET_FIELDS.sideLdLegend}>
             <Chips
               value={common.sideLdCount}
               onChange={(sideLdCount) => onCommon({ sideLdCount })}
@@ -652,7 +661,7 @@ export function SetupStep({
             {holeRows('longest_drive', common.sideLdCount, common.sideLdHoles)}
             {common.sideLdCount > 0 && common.sideCtpCount === 0 ? sideHoleNote : null}
           </Field>
-          <Field label="Nærmest pinnen: antall hull">
+          <Field label={SHEET_FIELDS.sideCtpLegend}>
             <Chips
               value={common.sideCtpCount}
               onChange={(sideCtpCount) => onCommon({ sideCtpCount })}
@@ -670,7 +679,9 @@ export function SetupStep({
         </>
       ) : null}
 
+      {show('fee') || show('prizes') ? (
       <FeeAndPrizes
+        parts={sections.filter((x): x is 'fee' | 'prizes' => x === 'fee' || x === 'prizes')}
         mode={mode}
         side={{
           enabled: common.sideTournamentEnabled,
@@ -680,6 +691,7 @@ export function SetupStep({
         fee={fee}
         onFee={onFee}
       />
+      ) : null}
     </View>
   );
 }

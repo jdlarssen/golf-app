@@ -51,6 +51,7 @@ import { parseInviteEmailList } from '../../../../lib/games/inviteEmail';
 import {
   isTeeOffInPast,
   parsePrizesFromFormData,
+  signupDeadlineAfterTeeOff,
   type GameValidationErrorCode,
 } from '../../../../lib/games/gamePayload';
 import { parseSideTournamentFromFormData } from '../../../../lib/games/sideTournamentPayload';
@@ -556,6 +557,16 @@ export async function publishGame(
   // delte helperen, så «opprett runden idet den starter» går fint.
   if (isTeeOffInPast(scheduledTeeOffAt)) return failed('tee_off_in_past');
 
+  // #3097 PR 2: fristen fra «Plasser og frist», bare der byggeren tar imot
+  // påmeldingsinnstillinger (åpen påmelding og godkjenning). Samme sjekk som
+  // nettets publisering (U13): fristen ligger før tee-off.
+  const takesSignupSettings =
+    payload.registration_mode === 'open' || payload.registration_mode === 'manual_approval';
+  const signupDeadline = takesSignupSettings ? (draft.signupDeadlineAt ?? null) : null;
+  if (signupDeadlineAfterTeeOff(signupDeadline, scheduledTeeOffAt)) {
+    return failed('signup_deadline_after_tee_off');
+  }
+
   const sideResult = parseSideTournamentFromFormData(asSharedFormData(form));
   if (!sideResult.ok) return failed(sideResult.errorCode);
   const side = sideResult.payload;
@@ -584,6 +595,10 @@ export async function publishGame(
     registration_mode: payload.registration_mode,
     registration_type: payload.registration_type,
     let_friends_skip_gate: payload.let_friends_skip_gate,
+    // #3097 PR 2: «Plasser og frist». Taket og lista kommer fra byggeren.
+    registration_cap: payload.registration_cap,
+    signup_deadline: signupDeadline,
+    waitlist_enabled: payload.waitlist_enabled,
     // #2460: «Gjenta hver uke». Den delte byggeren gir av der runden ikke kan gjentas.
     repeat_weekly: payload.repeat_weekly,
     entry_fee_kr: payload.entry_fee_kr,
