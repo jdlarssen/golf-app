@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1080" viewBox="0 0 1180 1080" font-family="-apple-system, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1200" viewBox="0 0 1180 1200" font-family="-apple-system, Helvetica, Arial, sans-serif">
   <defs>
     <marker id="a" markerWidth="10" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#5E6B63"/></marker>
     <marker id="aL" markerWidth="10" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#7FA98E"/></marker>
   </defs>
-  <rect width="1180" height="1080" fill="#F8F6F0"/>
+  <rect width="1180" height="1200" fill="#F8F6F0"/>
   <text x="120" y="58" font-family="Georgia, serif" font-size="32" font-weight="600" fill="#1B4332">3 · Spille en runde — slik blir det</text>
-  <text x="121" y="88" font-size="15" fill="#6B7770">Denne flyten var nesten i mål alt. Det meste fungerer; tre ekte forbedringer (#360, #2200 og #2800).</text>
+  <text x="121" y="88" font-size="15" fill="#6B7770">Denne flyten var nesten i mål alt. Det meste fungerer; fire ekte forbedringer (#360, #2200, #2800 og #3113).</text>
   <g font-size="13">
     <rect x="118" y="104" width="34" height="20" rx="10" fill="#2D6A4F"/><text x="135" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">✓</text>
     <text x="160" y="119" fill="#6B7770">fungerer alt i dag</text>
@@ -82,9 +82,18 @@
   <text x="190" y="930" font-size="15" font-weight="600" fill="#7A5E13">Runden er avsluttet: andre får høre om det</text>
   <text x="190" y="952" font-size="12.5" fill="#6B5526">NY: brutto eagle, albatross og hole-in-one, bare med egen ball</text>
   <text x="190" y="973" font-size="12.5" fill="#6B5526">vennene får beskjed, i en ligarunde også alle i ligaen · ikke de i spillet</text>
+  <line x1="400" y1="988" x2="400" y2="1014" stroke="#5E6B63" stroke-width="1.6" marker-end="url(#a)"/>
+
+  <!-- 8 every player's card after the round, in the app (NY #3113) -->
+  <rect x="120" y="1016" width="560" height="92" rx="14" fill="#FBF6EA" stroke="#C9A961" stroke-width="1.8"/>
+  <rect x="610" y="1026" width="56" height="20" rx="10" fill="#C9A961"/><text x="638" y="1040" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">#3113</text>
+  <text x="156" y="1062" font-size="20">🃏</text>
+  <text x="190" y="1050" font-size="15" font-weight="600" fill="#7A5E13">Se kortet til en annen spiller (appen)</text>
+  <text x="190" y="1072" font-size="12.5" fill="#6B5526">NY: tavla → trykk på raden, eller «Scorekort» → trykk på et navn</text>
+  <text x="190" y="1093" font-size="12.5" fill="#6B5526">bare til lesing, som Vinterliga-kortet · bare deltakerne i runden</text>
 
   <!-- footnote -->
-  <rect x="740" y="674" width="340" height="222" rx="16" fill="#FFFFFF" stroke="#D8D2C4" stroke-width="1.3"/>
+  <rect x="740" y="674" width="340" height="266" rx="16" fill="#FFFFFF" stroke="#D8D2C4" stroke-width="1.3"/>
   <text x="762" y="704" font-size="14" font-weight="700" fill="#1B4332">Hva som endret seg</text>
   <text x="762" y="730" font-size="12.5" fill="#46524B">Peer-godkjenning kan ikke lenger</text>
   <text x="762" y="751" font-size="12.5" fill="#46524B">henge fast (#360).</text>
@@ -92,8 +101,10 @@
   <text x="762" y="794" font-size="12.5" fill="#46524B">flighten (#2200).</text>
   <text x="762" y="816" font-size="12.5" fill="#46524B">Vennene og ligaen får høre</text>
   <text x="762" y="837" font-size="12.5" fill="#46524B">om eaglen din (#2800).</text>
-  <text x="762" y="862" font-size="12.5" fill="#6B7770">#358 + #359 var alt løst — lukket</text>
-  <text x="762" y="879" font-size="12.5" fill="#6B7770">som «allerede ferdig».</text>
+  <text x="762" y="859" font-size="12.5" fill="#46524B">Etter runden ser du kortet til</text>
+  <text x="762" y="880" font-size="12.5" fill="#46524B">hver spiller i appen (#3113).</text>
+  <text x="762" y="906" font-size="12.5" fill="#6B7770">#358 + #359 var alt løst — lukket</text>
+  <text x="762" y="923" font-size="12.5" fill="#6B7770">som «allerede ferdig».</text>
 
-  <text x="120" y="1030" font-size="12.5" fill="#9A937F">Lærdom: auditen overdrev. Verifisering mot koden viste at 2 av 3 «funn» alt var på plass.</text>
+  <text x="120" y="1150" font-size="12.5" fill="#9A937F">Lærdom: auditen overdrev. Verifisering mot koden viste at 2 av 3 «funn» alt var på plass.</text>
 </svg>
