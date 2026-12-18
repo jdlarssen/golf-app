@@ -1,14 +1,11 @@
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { AppShell } from '@/components/ui/AppShell';
 import { BackLink } from '@/components/ui/BackLink';
 import { Kicker } from '@/components/ui/Kicker';
 import { PullQuote } from '@/components/ui/PullQuote';
 import { HourGlass } from '@/components/icons/HourGlass';
 import { firstName } from '@/lib/firstName';
-import {
-  expectedFirstScoreTime,
-  formatTeeOffTime,
-} from '@/lib/format/teeOff';
+import { preRoundTimes } from './preRoundTimes';
 import type { LbPlayer } from '@/lib/leaderboard';
 import { PreRoundLeaderboardRealtime } from '../PreRoundLeaderboard';
 
@@ -28,14 +25,15 @@ import { PreRoundLeaderboardRealtime } from '../PreRoundLeaderboard';
 export async function renderState3(opts: {
   gameId: string;
   teeOffAt: string | null;
+  /** #3099: `games.timezone`; the times are on the round's clock. */
+  teeOffZone?: string | null;
   players: LbPlayer[];
   backHref: string;
 }) {
   const tc = await getTranslations('leaderboard.common');
   const ts3 = await getTranslations('leaderboard.state3');
-  const { gameId, teeOffAt, players, backHref } = opts;
-  const teeOffDate = teeOffAt ? new Date(teeOffAt) : null;
-  const teeOffLabel = teeOffDate ? formatTeeOffTime(teeOffDate) : '—';
+  const { gameId, teeOffAt, teeOffZone, players, backHref } = opts;
+  const { teeOffLabel, firstScoreTime } = preRoundTimes(teeOffAt, teeOffZone, await getLocale());
 
   // Group players by team, sorted by team_number ascending.
   const teamNumbers = Array.from(
@@ -66,8 +64,8 @@ export async function renderState3(opts: {
           {ts3('kicker')}
         </Kicker>
         <h1 className="mt-6 font-serif text-[24px] font-medium tracking-[-0.015em] leading-tight text-text">
-          {teeOffDate
-            ? ts3('firstScoreExpected', { time: expectedFirstScoreTime(teeOffDate) })
+          {firstScoreTime
+            ? ts3('firstScoreExpected', { time: firstScoreTime })
             : ts3('headingFallback')}
         </h1>
         <p className="mt-10 max-w-[280px] font-sans text-[13px] leading-[1.5] text-muted">
