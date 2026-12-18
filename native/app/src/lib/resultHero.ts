@@ -123,7 +123,7 @@ function templateFor(kind: 'won' | 'shared' | 'sharedMany', at: boolean): string
 }
 
 /** Formatnavnet på metalinja, slått opp som nettet gjør det. */
-function modeLabel(mode: string, config: unknown): string {
+export function modeLabel(mode: string, config: unknown): string {
   const key = formatDisplayLabelKey(mode as GameMode, (config ?? {}) as GameModeConfig);
   if (key.startsWith('modeVariants.')) {
     return RESULT_MODE_TEXT.modeVariants[key.slice('modeVariants.'.length) as keyof typeof RESULT_MODE_TEXT.modeVariants];

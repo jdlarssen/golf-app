@@ -33,6 +33,8 @@ const VARIANT_BY_ROUTE = {
   Home: 'noBack',
   CreateGame: 'default',
   CreateCourse: 'default',
+  // Kvitteringen etter «Publiser» (#3097): ingen slag tastes eller vises der.
+  GameReady: 'default',
   GameHome: 'game',
   Hole: 'game',
   Scorecard: 'game',

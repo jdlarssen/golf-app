@@ -127,7 +127,7 @@ import { inviteEmailRoom } from '../../../../lib/wizard/playerTarget';
 import { GUESTS_ONLY_NOTE } from '../lib/guestCopy';
 import { canRepeatWeekly } from '../../../../lib/games/weeklyRepeatRule';
 import { repeatWeeklyNextText } from '../lib/repeatWeeklyCopy';
-import { openOrReturn } from '../lib/backTo';
+import { backTo, openOrReturn } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import {
@@ -803,7 +803,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       inviteEmailCount: draft.inviteEmails?.length ?? 0,
     }) === 'block';
 
-  // Settes rett før `replace` til spillet, så sperra under slipper den gjennom.
+  // Settes rett før veiviseren byttes ut med kvitteringen, så sperra under slipper den gjennom.
   const leavingRef = useRef(false);
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const publishing = useRef(false);
@@ -832,14 +832,16 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     try {
       const result = await publishGame(draft, gameId);
       if (result.ok) {
-        // `replace`, ikke `navigate`: en ferdig veiviser skal ikke ligge igjen
-        // bak spillet i stacken — «tilbake» fra runden hører hjemme på Hjem.
-        // A screen opened on top (a push notification) stays in front; the
-        // game opens when the wizard is in front again.
+        // #3097 PR 6: publiseringen lander på kvitteringen, som nettets
+        // `/games/[id]/klar`. Den tar veiviserens plass (`backTo`, regel 3 i
+        // §Tilbake): en ferdig veiviser ligger aldri igjen i stacken, og
+        // tilbake fra spillet gir kvitteringen. A screen opened on top (a push
+        // notification) stays in front; the receipt opens when the wizard is
+        // in front again.
         const createdGameId = result.gameId;
         leaveWhenFocused(() => {
           leavingRef.current = true;
-          navigation.replace('GameHome', { gameId: createdGameId });
+          backTo(navigation, 'GameReady', { gameId: createdGameId });
         });
         return;
       }

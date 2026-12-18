@@ -1,0 +1,209 @@
+// #3097 PR 6: kvitteringen etter «Publiser» som skjerm (Type C).
+//
+// Reglene for hvem som står på linja og om runden har en lenke er nettets
+// (`lib/games/publishReceipt.ts`, `isPubliclyViewable`) og testes der. Her låses
+// det skjermen svarer for: tittelen, linja, kortet, at delingsknappene står bare
+// med en offentlig lenke, at lenka er nettets, kopieringen, «Gå til spillet» og
+// en runde som alt er i gang («Nå», PR 4).
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Share } from 'react-native';
+import type { GameReceipt, GameReceiptResult } from '../data/gameReceipt';
+import type { ScreenProps } from '../navigation';
+import { SessionProvider } from '../session';
+import { stackNavigation } from '../test/stackNavigation';
+import { GameReady } from './GameReady';
+
+jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
+jest.mock('../data/gameReceipt', () => ({ fetchGameReceipt: jest.fn(async () => mockLoad) }));
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (callback: () => void) => {
+    require('react').useEffect(callback, [callback]);
+  },
+}));
+
+const { fetchGameReceipt } = jest.requireMock('../data/gameReceipt') as { fetchGameReceipt: jest.Mock };
+const setStringAsync = Clipboard.setStringAsync as jest.Mock;
+
+const GAME_ID = 'g-new';
+const player = (userId: string, name: string | null, extra: { isGuest?: boolean; withdrawn?: boolean } = {}) => ({
+  user_id: userId,
+  withdrawn_at: extra.withdrawn ? '2026-12-18T10:00:00.000Z' : null,
+  users: { name, nickname: null, is_guest: extra.isGuest === true },
+});
+
+function receipt(overrides: Partial<GameReceipt> = {}): GameReceipt {
+  return {
+    gameId: GAME_ID,
+    name: 'Fredagsrunden',
+    status: 'scheduled',
+    gameMode: 'stableford',
+    modeConfig: { kind: 'stableford', team_size: 1 },
+    scheduledTeeOffAt: '2026-12-19T09:20:00.000Z',
+    createdBy: 'me',
+    shortId: 'abcd1234',
+    registrationMode: 'open',
+    signupsClosedAt: null,
+    signupDeadline: null,
+    courseName: 'Losby Golfklubb',
+    teeName: 'Gul',
+    players: [
+      player('me', 'Jørgen Arrangør'),
+      player('p1', 'Marte Moe'),
+      player('p2', 'Jonas Berg'),
+      player('p3', 'Anders Lie'),
+      player('p4', 'Kari Dahl'),
+      player('guest', 'Gjest Gjestesen', { isGuest: true }),
+      player('gone', 'Per Trukket', { withdrawn: true }),
+    ],
+    emailInvites: 0,
+    ...overrides,
+  };
+}
+
+let mockLoad: GameReceiptResult = { ok: true, receipt: receipt() };
+
+/** Kvitteringen rendret. `waitFor` er det testen venter på før den går videre. */
+async function renderReady(waitFor = 'game-ready-screen') {
+  const navigation = stackNavigation([{ name: 'Home' }, { name: 'GameReady', params: { gameId: GAME_ID } }]);
+  const props = { navigation, route: { key: 'ready', name: 'GameReady', params: { gameId: GAME_ID } } };
+  await render(
+    <SessionProvider value={{ userId: 'me', email: 'arrangor@example.test' }}>
+      <GameReady {...(props as unknown as ScreenProps<'GameReady'>)} />
+    </SessionProvider>,
+  );
+  await screen.findByTestId(waitFor);
+  return navigation;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockLoad = { ok: true, receipt: receipt() };
+});
+
+describe('kvitteringen', () => {
+  it('viser «✓ {navn} er klar», hvem som fikk invitasjonen, og kortet bare til lesing', async () => {
+    await renderReady();
+    expect(fetchGameReceipt).toHaveBeenCalledWith(GAME_ID);
+    expect(screen.getByLabelText('Publisert')).toBeTruthy();
+    expect(screen.getByTestId('game-ready-title')).toHaveTextContent('Fredagsrunden er klar');
+    // Ikke arrangøren, ikke gjesten, ikke den som trakk seg. Tre fornavn, så «én til».
+    expect(screen.getByTestId('game-ready-line')).toHaveTextContent(
+      'Marte, Jonas, Anders og én til har fått invitasjonen.',
+    );
+    expect(screen.getByTestId('ready-invitation-name')).toHaveTextContent('Fredagsrunden');
+    expect(screen.getByTestId('ready-invitation')).toHaveTextContent(/Losby Golfklubb · Gul tee · Stableford/);
+    // Kortet er til lesing: ikke noe felt og ikke noe hint om å endre navnet.
+    expect(screen.queryByTestId('create-name')).toBeNull();
+    expect(screen.queryByTestId('ready-name-hint')).toBeNull();
+  });
+
+  it('e-postinvitasjonene står sist på linja', async () => {
+    mockLoad = { ok: true, receipt: receipt({ players: [player('me', 'Jørgen'), player('p1', 'Marte Moe')], emailInvites: 2 }) };
+    await renderReady();
+    expect(screen.getByTestId('game-ready-line')).toHaveTextContent('Marte og 2 på e-post har fått invitasjonen.');
+  });
+
+  it('ingen invitert: linja peker på lenka når runden har en', async () => {
+    mockLoad = { ok: true, receipt: receipt({ players: [player('me', 'Jørgen')] }) };
+    await renderReady();
+    expect(screen.getByTestId('game-ready-line')).toHaveTextContent(
+      'Ingen er invitert ennå. Del lenka, så kan gjengen melde seg på.',
+    );
+  });
+
+  it('viser «Prøv igjen» når runden ikke kom, og et nytt forsøk viser kvitteringen', async () => {
+    mockLoad = { ok: false, reason: 'load_failed' };
+    await renderReady('game-retry');
+    mockLoad = { ok: true, receipt: receipt() };
+    await fireEvent.press(screen.getByTestId('game-retry'));
+    expect(await screen.findByTestId('game-ready-title')).toBeTruthy();
+  });
+
+  it('en runde som er borte, sier det uten «Prøv igjen»', async () => {
+    mockLoad = { ok: false, reason: 'not_found' };
+    await renderReady('game-not-found');
+    expect(screen.queryByTestId('game-retry')).toBeNull();
+  });
+});
+
+describe('delingsknappene', () => {
+  it('står med åpen påmelding, og lenka er nettets (`signupShareUrl`)', async () => {
+    await renderReady();
+    const spy = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
+    expect(screen.getByTestId('game-ready-share')).toHaveTextContent('Del i gruppechatten');
+    expect(screen.getByTestId('game-ready-copy')).toHaveTextContent('Kopier lenke');
+
+    await fireEvent.press(screen.getByTestId('game-ready-share'));
+    expect(spy).toHaveBeenCalledWith({ message: expect.stringContaining('https://tornygolf.no/pamelding/abcd1234') });
+    expect(spy.mock.calls[0]![0].message).toMatch(/^Bli med på Fredagsrunden, /);
+    spy.mockRestore();
+
+    await fireEvent.press(screen.getByTestId('game-ready-copy'));
+    expect(setStringAsync).toHaveBeenCalledWith('https://tornygolf.no/pamelding/abcd1234');
+    expect(screen.getByTestId('game-ready-copy')).toHaveTextContent('Kopiert');
+  });
+
+  it('står med godkjenning av påmeldinger', async () => {
+    mockLoad = { ok: true, receipt: receipt({ registrationMode: 'manual_approval' }) };
+    await renderReady();
+    expect(screen.getByTestId('game-ready-share')).toBeTruthy();
+  });
+
+  it.each([
+    ['«Bare de jeg inviterer»', { registrationMode: 'invite_only' as const }],
+    ['stengt påmelding', { signupsClosedAt: '2026-12-18T08:00:00.000Z' }],
+    ['passert frist', { signupDeadline: '2020-01-01T08:00:00.000Z' }],
+  ])('står ikke ved %s', async (_label, overrides) => {
+    mockLoad = { ok: true, receipt: receipt(overrides) };
+    await renderReady();
+    expect(screen.queryByTestId('game-ready-share')).toBeNull();
+    expect(screen.queryByTestId('game-ready-copy')).toBeNull();
+    expect(screen.getByTestId('game-ready-go-to-game')).toBeTruthy();
+  });
+
+  it('en kopiering som feiler, sier det', async () => {
+    setStringAsync.mockRejectedValueOnce(new Error('nei'));
+    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    await renderReady();
+    await fireEvent.press(screen.getByTestId('game-ready-copy'));
+    expect(screen.getByTestId('game-ready-copy-failed')).toHaveTextContent('Fikk ikke kopiert lenka. Prøv igjen.');
+    expect(screen.getByTestId('game-ready-copy')).toHaveTextContent('Kopier lenke');
+    error.mockRestore();
+  });
+});
+
+describe('«Gå til spillet» og en runde i gang', () => {
+  it('«Gå til spillet» legger spillet oppå kvitteringen, så tilbake fra spillet gir kvitteringen', async () => {
+    const navigation = await renderReady();
+    expect(screen.getByTestId('game-ready-go-to-game')).toHaveTextContent('Gå til spillet');
+    await fireEvent.press(screen.getByTestId('game-ready-go-to-game'));
+    expect(navigation.navigate).toHaveBeenCalledWith('GameHome', { gameId: GAME_ID });
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it('en runde startet med «Nå» viser kvitteringen uten lenke å dele', async () => {
+    mockLoad = { ok: true, receipt: receipt({ status: 'active', registrationMode: 'invite_only' }) };
+    await renderReady();
+    expect(screen.getByTestId('game-ready-title')).toHaveTextContent('Fredagsrunden er klar');
+    expect(screen.getByTestId('game-ready-line')).toHaveTextContent(
+      'Marte, Jonas, Anders og én til har fått invitasjonen.',
+    );
+    expect(screen.getByTestId('ready-invitation')).toBeTruthy();
+    expect(screen.queryByTestId('game-ready-share')).toBeNull();
+    expect(screen.queryByTestId('game-ready-copy')).toBeNull();
+    expect(screen.getByTestId('game-ready-go-to-game')).toBeTruthy();
+  });
+
+  it('en runde i gang uten invitasjoner peker til spillet, ikke til en lenke', async () => {
+    mockLoad = { ok: true, receipt: receipt({ status: 'active', registrationMode: 'open', players: [player('me', 'J')] }) };
+    await renderReady();
+    expect(screen.getByTestId('game-ready-line')).toHaveTextContent(
+      'Ingen er invitert ennå. Gå til spillet for å legge til spillere.',
+    );
+    expect(screen.queryByTestId('game-ready-share')).toBeNull();
+  });
+});

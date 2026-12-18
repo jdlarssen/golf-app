@@ -22,7 +22,12 @@ export function Kicker({ children }: { children: string }) {
   return <Text style={[styles.kicker, { color: colors.muted }]}>{children}</Text>;
 }
 
-/** Invitasjonskortet, med navnet som felt midt i kortet. */
+/**
+ * Invitasjonskortet, med navnet som felt midt i kortet. Uten `onName` er kortet
+ * bare til lesing (#3097 PR 6, kvitteringen etter «Publiser», som nettets
+ * `InvitationPreviewCard`): navnet er tekst uten den stiplede streken, og
+ * hintet under kortet står ikke.
+ */
 export function InvitationCard({
   name,
   onName,
@@ -30,7 +35,7 @@ export function InvitationCard({
   details,
 }: {
   name: string;
-  onName: (name: string) => void;
+  onName?: (name: string) => void;
   /** «Lørdag 3. okt · 09:00», «Nå, når du publiserer», eller `null`. */
   when: string | null;
   /** «Byneset North · Gul tee · Best ball». */
@@ -43,6 +48,7 @@ export function InvitationCard({
         <View style={[styles.frame, { borderColor: colors.primary }]}>
           <View style={[styles.inner, { borderColor: colors.border }]}>
             <Text style={[styles.cardKicker, { color: colors.muted }]}>{READY_TEXT.cardKicker}</Text>
+            {onName ? (
             <TextInput
               testID="create-name"
               accessibilityLabel={READY_TEXT.gameNameLabel}
@@ -55,15 +61,22 @@ export function InvitationCard({
               returnKeyType="done"
               maxLength={120}
             />
+            ) : (
+              <Text style={[styles.name, styles.nameText, { color: colors.text }]} testID="ready-invitation-name">
+                {name}
+              </Text>
+            )}
             {when ? <Text style={[styles.when, { color: colors.text }]}>{when}</Text> : null}
             <Text style={[styles.details, { color: colors.muted }]}>{details}</Text>
           </View>
         </View>
       </View>
       {/* Nettets `nameHint` under kortet, 10 ned og midtstilt, utenfor det skjeve arket. */}
-      <Text style={[styles.nameHint, { color: colors.muted }]} testID="ready-name-hint">
-        {READY_TEXT.nameHint}
-      </Text>
+      {onName ? (
+        <Text style={[styles.nameHint, { color: colors.muted }]} testID="ready-name-hint">
+          {READY_TEXT.nameHint}
+        </Text>
+      ) : null}
     </>
   );
 }
@@ -364,6 +377,8 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     paddingVertical: 0,
   },
+  /** Navnet som tekst: samme mål, uten streken, og et langt navn brytes. */
+  nameText: { ...fraunces(500, 24, 28.8, { multiline: true }), borderBottomWidth: 0, paddingVertical: 8 },
   when: { ...interLine(13, 16), fontFamily: FONTS.sans },
   details: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden', marginTop: 14 },
