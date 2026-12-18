@@ -290,6 +290,18 @@ const textPart = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g
  * og to på lag. Handicap, kontingent, «Under runden» og sideturneringen står
  * i arkene der.
  */
+/** #3097 PR 5: lagene fordeles på lagskjermen. «Neste: lagene» åpner den. */
+async function openTeamsScreen() {
+  if (!screen.queryByTestId('create-step-teams')) await fireEvent.press(screen.getByTestId('create-next'));
+}
+
+/** Trykk spilleren, så laget (`TeamsStep`). */
+async function assignTeam(id: string, team: number) {
+  await openTeamsScreen();
+  await fireEvent.press(screen.getByTestId(`create-team-tile-${id}`));
+  await fireEvent.press(screen.getByTestId(`create-team-move-${team}`));
+}
+
 async function goToReady(slug: string) {
   await fireEvent.press(await screen.findByTestId(`create-format-${slug}`));
   await fireEvent.press(screen.getByTestId('create-next'));
@@ -298,8 +310,8 @@ async function goToReady(slug: string) {
   await fireEvent.press(screen.getByTestId('create-next'));
   await fireEvent.press(await screen.findByTestId('create-player-p2'));
   if (slug === 'texas_scramble') {
-    await fireEvent.press(screen.getByTestId('create-team-me-1'));
-    await fireEvent.press(screen.getByTestId('create-team-p2-1'));
+    await assignTeam('me', 1);
+    await assignTeam('p2', 1);
   }
   await fireEvent.press(screen.getByTestId('create-next'));
 }
@@ -712,8 +724,8 @@ describe('CreateGame: de nye formatene (#2753 D3)', () => {
 
     // Lagknappene står, som for best ball.
     await fireEvent.press(await screen.findByTestId('create-player-p2'));
-    await fireEvent.press(screen.getByTestId('create-team-me-1'));
-    await fireEvent.press(screen.getByTestId('create-team-p2-1'));
+    await assignTeam('me', 1);
+    await assignTeam('p2', 1);
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-publish'));
 
@@ -754,12 +766,18 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-player-p2'));
-    await fireEvent.press(screen.getByTestId('create-team-me-1'));
-    await fireEvent.press(screen.getByTestId('create-team-p2-1'));
-    // Laget er fullt med to: lag 1 er grått for den tredje.
+    await assignTeam('me', 1);
+    await assignTeam('p2', 1);
+    // Laget er fullt med to: lag 1 tar ikke en tredje.
+    await pressBack();
     await fireEvent.press(screen.getByTestId('create-player-p3'));
-    expect(screen.getByTestId('create-team-p3-1').props.accessibilityState).toMatchObject({ disabled: true });
+    await openTeamsScreen();
+    await fireEvent.press(screen.getByTestId('create-team-tile-p3'));
+    expect(screen.queryByTestId('create-team-move-1')).toBeNull();
+    expect(screen.getByTestId('create-team-move-2')).toBeTruthy();
+    await pressBack();
     await fireEvent.press(screen.getByTestId('create-player-p3'));
+    await openTeamsScreen();
     await fireEvent.press(screen.getByTestId('create-next'));
 
     // #3002 (F23): Texas starter på Netto og «Standard», uten tallfelt.
@@ -797,20 +815,25 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-player-p2'));
-    await fireEvent.press(screen.getByTestId('create-team-me-1'));
-    await fireEvent.press(screen.getByTestId('create-team-p2-1'));
-    expect(screen.getByTestId('create-team-p2-1').props.accessibilityState).toMatchObject({ selected: true });
+    await assignTeam('me', 1);
+    await assignTeam('p2', 1);
+    expect(screen.getByTestId('create-team-card-1')).toHaveTextContent(/Ada/);
 
-    // Tilbake til steg 2: firemannslag i stedet for par.
+    // Tilbake til steg 2 (lagskjermen, velgeren, banen): firemannslag i stedet for par.
+    await pressBack();
     await pressBack();
     await pressBack();
     await fireEvent.press(screen.getByTestId('create-team-size-4'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-next'));
 
-    expect(await screen.findByTestId('create-team-p2-1')).toBeTruthy();
-    expect(screen.getByTestId('create-team-p2-1').props.accessibilityState).toMatchObject({ selected: false });
-    expect(screen.getByTestId('create-team-me-1').props.accessibilityState).toMatchObject({ selected: false });
+    // Spillerne står, uten lag.
+    expect((await screen.findByTestId('create-player-p2')).props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByTestId('create-next')).toHaveTextContent('Neste: lagene');
+    // To spillere fyller ikke et firemannslag: lagskjermen har bare tee per spiller.
+    await openTeamsScreen();
+    expect(screen.queryByTestId('create-team-card-1')).toBeNull();
+    expect(screen.getByTestId('create-tee-per-player')).toBeTruthy();
   });
 
   it('Shamble: champagne viser antallet, brutto skjuler andelen', async () => {
@@ -1449,9 +1472,9 @@ describe('CreateGame', () => {
     // Tee-kjønnet leses fra profilen: Ada og du står som `ladies` og skal
     // spille fra dametee uten at veiviseren spør.
     expect(draft.players).toEqual([
-      { userId: 'me', teeGender: 'D', teamNumber: null },
-      { userId: 'p2', teeGender: 'D', teamNumber: null },
-      { userId: 'p3', teeGender: 'M', teamNumber: null },
+      { userId: 'me', teeGender: 'D', teamNumber: null, flightNumber: null },
+      { userId: 'p2', teeGender: 'D', teamNumber: null, flightNumber: null },
+      { userId: 'p3', teeGender: 'M', teamNumber: null, flightNumber: null },
     ]);
 
     // Feilet skriving: norsk melding, ingen navigasjon, knappen fortsatt åpen.
@@ -1612,31 +1635,21 @@ describe('CreateGame', () => {
     await fireEvent.press(screen.getByTestId('create-tee-tee-2'));
     await fireEvent.press(screen.getByTestId('create-next'));
 
-    // #2441: din egen rad sier at profilen din ikke er fullført. Leses fra din
-    // egen profil, for kandidatlista har deg aldri.
-    expect(
-      within(screen.getByTestId('create-player-me')).queryByText(
-        /ikke fullført profilen din/,
-      ),
-    ).toBeTruthy();
+    // #2441: ditt eget kort sier «Venter» når profilen din ikke er fullført. Leses
+    // fra din egen profil, for kandidatlista har deg aldri.
+    expect(within(screen.getByTestId('create-player-me')).queryByText('Venter')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('create-player-p2'));
-    // Ada står som `ladies`, men Hvit har ingen dame-rating: klemmen setter
-    // herre, og dame-chipen er avslått.
-    expect(screen.getByTestId('create-tee-gender-p2-M').props.accessibilityState)
-      .toMatchObject({ selected: true });
-    expect(screen.getByTestId('create-tee-gender-p2-D').props.accessibilityState)
+    // #3097 tillegg 3: kategoritegnet. Ada står som `ladies`, men Hvit har ingen
+    // dame-rating: klemmen setter herre, og Dame er avslått i arket.
+    expect(screen.getByTestId('create-tee-sign-p2')).toHaveTextContent('Herre');
+    await fireEvent.press(screen.getByTestId('create-tee-sign-p2'));
+    expect(screen.getByTestId('create-tee-sign-p2-option-D').props.accessibilityState)
       .toMatchObject({ disabled: true });
 
-    // Et avslått valg endrer ingenting.
-    await fireEvent.press(screen.getByTestId('create-tee-gender-p2-D'));
-    expect(screen.getByTestId('create-tee-gender-p2-M').props.accessibilityState)
-      .toMatchObject({ selected: true });
-
     // Junior rates av Hvit, så det er et ekte valg.
-    await fireEvent.press(screen.getByTestId('create-tee-gender-p2-J'));
-    expect(screen.getByTestId('create-tee-gender-p2-J').props.accessibilityState)
-      .toMatchObject({ selected: true, disabled: false });
+    await fireEvent.press(screen.getByTestId('create-tee-sign-p2-option-J'));
+    expect(screen.getByTestId('create-tee-sign-p2')).toHaveTextContent('Junior');
     await fireEvent.press(screen.getByTestId('create-next'));
 
     // #2441: din egen profil er ikke fullført. Merknaden og «Rediger profil»
@@ -1875,4 +1888,48 @@ describe('Nassau', () => {
       publishGameMock.mockClear();
     },
   );
+});
+
+describe('CreateGame: lagskjermen (#3097 PR 5)', () => {
+  it('brettet går til lagene, «Jevne lag» fordeler, tilbake fra «Klar?» er lagskjermen, og intervallet følger med', async () => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      { slug: 'best_ball', label: 'Best ball', iconKey: 'b', isPrimary: true, sortOrder: 10 },
+    ]);
+    await renderWizard();
+    await screen.findByTestId('create-count');
+    await setCount(2);
+    await fireEvent.press(await screen.findByTestId('create-format-best_ball'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    // Med påmeldingsvalget er tittelen «Hvordan får dere spillere?», som nettet.
+    expect(screen.getByText('Hvordan får dere spillere?')).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId('create-player-p2'));
+    expect(screen.getByTestId('player-tray-count')).toHaveTextContent('2 av 2');
+    expect(screen.getByTestId('create-next')).toHaveTextContent('Neste: lagene');
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    expect(screen.getByTestId('create-step-teams')).toBeTruthy();
+    expect(screen.getByTestId('create-step-title')).toHaveTextContent('Hvem skal spille?');
+    await fireEvent.press(screen.getByTestId('create-teams-balance'));
+    expect(screen.getByTestId('create-team-card-1')).toHaveTextContent(/Ada/);
+    // Ett par gir ingen spredning, så linja står tom, som på nettet. Summen: 12,4 + 8,1.
+    expect(screen.getByTestId('create-team-hcp-1')).toHaveTextContent(/Sum HCP20,5/);
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    // Tilbake fra «Klar?» står lagskjermen, som nettets `goPrev`; så velgeren.
+    await pressBack();
+    expect(screen.getByTestId('create-step-teams')).toBeTruthy();
+    await pressBack();
+    expect(screen.getByTestId('create-player-grid')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+
+    const [draft] = publishGameMock.mock.calls.at(-1)!;
+    expect(draft.teeIntervalMinutes).toBe(10);
+    expect(draft.players.map((p: { teamNumber: number | null }) => p.teamNumber)).toEqual([1, 1]);
+  });
 });

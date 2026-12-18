@@ -1,35 +1,67 @@
 // native/app/src/components/create/PlayersStep.test.tsx
-// Type B (#2148): lagknappene under hver spiller følger antallet valgte, som
-// lag-rutenettet på nettsiden (`teamGridSize`), og et fullt lag kan ikke velges
-// av en tredje spiller.
+// Type B (#3097 PR 5): spillersteget som nettets velger — kortene i nettets
+// rekkefølge (du først, så sist spilt først), «Vis alle», taket, og «Tee per
+// spiller» med kategoritegnet og arket (tillegg 3, kriterium 20).
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { RosterCandidate } from '../../data/createGame';
-import { maxTeamsForSize } from '../../../../../lib/games/teamFormatLimits';
+import type { TeeBoxRatings } from '../../../../../lib/games/teeRating';
 import { teamLayoutFor } from '../../lib/rosterLimits';
 import type { DraftPlayer } from '../../lib/wizardPayload';
 import { PlayersStep } from './PlayersStep';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
+jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
 
-function candidate(id: string): RosterCandidate {
-  return { id, name: `Spiller ${id}`, nickname: null, hcpIndex: 18, gender: null, pending: false } as RosterCandidate;
+function candidate(id: string, name = `Spiller ${id}`): RosterCandidate {
+  return { id, name, nickname: null, hcpIndex: 18, gender: null, level: null, pending: false };
 }
+const me: DraftPlayer = { userId: 'me', teeGender: 'M', teamNumber: null };
+const RATINGS: TeeBoxRatings = {
+  slope_mens: 125,
+  course_rating_mens: 70.1,
+  par_total_mens: 72,
+  slope_ladies: 112,
+  course_rating_ladies: 64.6,
+  par_total_ladies: 72,
+  slope_juniors: null,
+  course_rating_juniors: null,
+  par_total_juniors: null,
+};
 
-function renderStep(players: DraftPlayer[], candidates: RosterCandidate[]) {
-  return render(
+async function renderStep({
+  players = [me],
+  candidates = [] as RosterCandidate[],
+  mode = 'stableford' as const,
+  lastPlayed = new Map<string, string | null>(),
+  teePerPlayer = true,
+  onToggle = jest.fn(),
+  onTee = jest.fn(),
+}: Partial<{
+  players: DraftPlayer[];
+  candidates: RosterCandidate[];
+  mode: 'stableford' | 'best_ball' | 'singles_matchplay';
+  lastPlayed: Map<string, string | null>;
+  teePerPlayer: boolean;
+  onToggle: jest.Mock;
+  onTee: jest.Mock;
+}> = {}) {
+  await render(
     <PlayersStep
       candidates={candidates}
       failed={false}
       meId="me"
+      self={{ name: 'Kari Nordmann', nickname: null, hcpIndex: 23.6 }}
       selfPending={false}
-      mode="best_ball"
+      mode={mode}
       players={players}
-      teamLayout={teamLayoutFor('best_ball', false)}
-      teeAvailability={{ M: true, D: false, J: false }}
-      onToggle={jest.fn()}
-      onTeam={jest.fn()}
-      onTee={jest.fn()}
+      teamLayout={teamLayoutFor(mode, false)}
+      teeAvailability={{ M: true, D: true, J: false }}
+      teeRatings={RATINGS}
+      teePerPlayer={teePerPlayer}
+      lastPlayed={lastPlayed}
+      onToggle={onToggle}
+      onTee={onTee}
       onRetry={jest.fn()}
       guests={[]}
       inviteEmails={[]}
@@ -38,66 +70,72 @@ function renderStep(players: DraftPlayer[], candidates: RosterCandidate[]) {
       onRemoveEmail={jest.fn()}
     />,
   );
+  return { onToggle, onTee };
 }
 
-function disabled(testID: string): boolean {
-  return screen.getByTestId(testID).props.accessibilityState?.disabled === true;
-}
+const cardOrder = () =>
+  within(screen.getByTestId('create-player-grid'))
+    .getAllByTestId(/^create-player-[^-]+$/)
+    .map((el) => String(el.props.testID).replace('create-player-', ''));
 
-describe('PlayersStep — lagknapper for flere enn fire lag (#2148)', () => {
-  const ids = ['me', 'a', 'b', 'c', 'd', 'e'];
-  const candidates = ids.map(candidate);
-
-  it('med 6 valgte i best ball vises Lag 1–3 og ingen Lag 4', async () => {
-    const players: DraftPlayer[] = ids.map((userId) => ({ userId, teeGender: 'M', teamNumber: null }));
-    await renderStep(players, candidates);
-    expect(screen.getByTestId('create-team-a-3')).toBeTruthy();
-    expect(screen.queryByTestId('create-team-a-4')).toBeNull();
+describe('kortene', () => {
+  it('du først, så sist spilt først, så resten etter navn', async () => {
+    await renderStep({
+      candidates: [candidate('a', 'Åse'), candidate('b', 'Bjørn'), candidate('c', 'Carl')],
+      lastPlayed: new Map([['c', '2026-11-01T10:00:00Z'], ['a', '2026-12-01T10:00:00Z']]),
+    });
+    expect(cardOrder()).toEqual(['me', 'a', 'c', 'b']);
+    expect(screen.getByTestId('create-players-kicker')).toHaveTextContent('Vennene dine · sist spilt først');
   });
 
-  it('et fullt lag er disabled for en tredje spiller, men ikke for de to som står i det', async () => {
-    const players: DraftPlayer[] = [
-      { userId: 'me', teeGender: 'M', teamNumber: 1 },
-      { userId: 'a', teeGender: 'M', teamNumber: 1 },
-      { userId: 'b', teeGender: 'M', teamNumber: null },
-      { userId: 'c', teeGender: 'M', teamNumber: null },
-      { userId: 'd', teeGender: 'M', teamNumber: null },
-      { userId: 'e', teeGender: 'M', teamNumber: null },
-    ];
-    await renderStep(players, candidates);
-    expect(disabled('create-team-b-1')).toBe(true);
-    expect(disabled('create-team-a-1')).toBe(false);
-    expect(disabled('create-team-me-1')).toBe(false);
-    expect(disabled('create-team-b-2')).toBe(false);
+  it('ditt kort er valgt og kan ikke tas bort; et trykk velger en annen', async () => {
+    const { onToggle } = await renderStep({ candidates: [candidate('a')] });
+    expect(screen.getByTestId('create-player-me').props.accessibilityState).toMatchObject({
+      checked: true,
+      disabled: true,
+    });
+    await fireEvent.press(screen.getByTestId('create-player-a'));
+    expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
   });
 
-  it('et lag som alt har spillere, vises selv om antallet valgte ikke krever det', async () => {
-    const players: DraftPlayer[] = [
-      { userId: 'me', teeGender: 'M', teamNumber: 5 },
-      { userId: 'a', teeGender: 'M', teamNumber: null },
-    ];
-    await renderStep(players, candidates);
-    expect(screen.getByTestId('create-team-a-5')).toBeTruthy();
-    expect(screen.queryByTestId('create-team-a-6')).toBeNull();
+  it('over 16 kort folder seg bak «Vis alle N»', async () => {
+    const many = Array.from({ length: 20 }, (_, i) => candidate(`p${i + 10}`));
+    await renderStep({ candidates: many });
+    expect(cardOrder()).toHaveLength(16);
+    expect(screen.getByTestId('create-players-show-all')).toHaveTextContent('Vis alle 21');
+    await fireEvent.press(screen.getByTestId('create-players-show-all'));
+    expect(cardOrder()).toHaveLength(21);
   });
 
-  it('med 40 valgte vises 20 lag, aldri flere', async () => {
-    const many = Array.from({ length: 40 }, (_, i) => (i === 0 ? 'me' : `x${i}`));
-    const players: DraftPlayer[] = many.map((userId) => ({ userId, teeGender: 'M', teamNumber: null }));
-    await renderStep(players, many.map(candidate));
-    expect(screen.getByTestId(`create-team-x1-${maxTeamsForSize(2)}`)).toBeTruthy();
-    expect(screen.queryByTestId(`create-team-x1-${maxTeamsForSize(2) + 1}`)).toBeNull();
+  it('ved taket er de uvalgte kortene grå', async () => {
+    await renderStep({
+      mode: 'singles_matchplay',
+      candidates: [candidate('a'), candidate('b')],
+      players: [me, { userId: 'a', teeGender: 'M', teamNumber: null }],
+    });
+    expect(screen.getByTestId('create-player-b').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('create-roster-cap')).toBeTruthy();
   });
 });
 
-describe('PlayersStep — handicapet i spillerlista (#3042 K7-3)', () => {
-  it('skriver handicapet som resten av appen: «+3,0» for pluss, komma for desimal', async () => {
-    const plus = { ...candidate('p'), hcpIndex: -3 };
-    const decimal = { ...candidate('d'), hcpIndex: 14.2 };
-    await renderStep([{ userId: 'me', teeGender: 'M', teamNumber: null }], [candidate('me'), plus, decimal]);
-    expect(screen.getByText('HCP +3,0')).toBeTruthy();
-    expect(screen.getByText('HCP 14,2')).toBeTruthy();
-    expect(screen.queryByText('HCP -3')).toBeNull();
-    expect(screen.queryByText('HCP 14.2')).toBeNull();
+describe('«Tee per spiller» med kategoritegnet (kriterium 20)', () => {
+  it('raden viser kategorien, og arket bytter den', async () => {
+    const { onTee } = await renderStep();
+    const sign = screen.getByTestId('create-tee-sign-me');
+    expect(sign).toHaveTextContent('Herre');
+    await fireEvent.press(sign);
+    expect(screen.getByTestId('create-tee-sign-me-sheet')).toBeTruthy();
+    expect(screen.getByTestId('create-tee-sign-me-option-M')).toHaveTextContent(/CR 70,1 · Slope 125/);
+    // 23,6 × 125 / 113 + (70,1 − 72) = 24,2 → 24.
+    expect(screen.getByTestId('create-tee-sign-me-handicap')).toHaveTextContent('Banehandicap blir 24');
+    expect(screen.getByTestId('create-tee-sign-me-option-J').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('create-tee-sign-me-option-J')).toHaveTextContent(/mangler rating/);
+    await fireEvent.press(screen.getByTestId('create-tee-sign-me-option-D'));
+    expect(onTee).toHaveBeenCalledWith('me', 'D');
+  });
+
+  it('formater med lagskjerm har ikke tee-raden her', async () => {
+    await renderStep({ mode: 'best_ball', teePerPlayer: false });
+    expect(screen.queryByTestId('create-tee-per-player')).toBeNull();
   });
 });

@@ -63,7 +63,9 @@ const steps: [string, string, (onRetry: () => void) => ReactElement][] = [
         teamLayout={teamLayoutFor('best_ball', false)}
         teeAvailability={{ M: true, D: false, J: false }}
         onToggle={jest.fn()}
-        onTeam={jest.fn()}
+        self={null}
+        teePerPlayer={false}
+        lastPlayed={new Map()}
         onTee={jest.fn()}
         onRetry={onRetry}
         guests={[]}

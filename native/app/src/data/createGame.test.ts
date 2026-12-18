@@ -1354,6 +1354,18 @@ describe('fetchCourses', () => {
             // Par mangler → banehandicapet kan ikke regnes ut for dame.
             hasLadies: false,
             hasJuniors: false,
+            // #3097 PR 5: de ni tallene til kategoriarket, uten radens andre felt.
+            ratings: {
+              slope_mens: 120,
+              course_rating_mens: 70,
+              par_total_mens: 72,
+              slope_ladies: 118,
+              course_rating_ladies: 72,
+              par_total_ladies: null,
+              slope_juniors: null,
+              course_rating_juniors: null,
+              par_total_juniors: null,
+            },
           },
         ],
       },

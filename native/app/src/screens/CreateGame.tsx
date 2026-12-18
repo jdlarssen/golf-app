@@ -22,13 +22,27 @@
 // derfor rolig i stedet for å la det se ut som en databasefeil.
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { kickerHeader } from '../components/KickerHeader';
 import { ClubPicker } from '../components/create/ClubPicker';
 import { CourseStep } from '../components/create/CourseStep';
 import { FormatStep } from '../components/create/FormatStep';
-import { PlayersStep } from '../components/create/PlayersStep';
+import { PlayersStep, teeChoiceNote } from '../components/create/PlayersStep';
+import { PlayerTray } from '../components/create/PlayerTray';
+import { TeamsStep } from '../components/create/TeamsStep';
+import {
+  applyAssignment,
+  balancedAssignment,
+  balancePlayersOf,
+  randomAssignment,
+  startGroupsForDraft,
+  teamScreenModel,
+} from '../lib/teamScreen';
+import { FOOTER_TEXT, PLAYERS_TEXT } from '../lib/teamsCopy';
+import { playerTarget } from '../../../../lib/wizard/playerTarget';
+import { DEFAULT_TEE_INTERVAL_MINUTES, type TeeInterval } from '../../../../lib/games/flightTeeTimes';
+import { fetchFriends } from '../data/friends';
 import { RegistrationChoice } from '../components/create/RegistrationChoice';
 import { SummaryStep, type SettingsEntry } from '../components/create/SummaryStep';
 import { SeatsAndDeadline, type ChecklistRow } from '../components/create/ReadyParts';
@@ -90,6 +104,7 @@ import { fetchOwnProfile } from '../data/profile';
 import { isDeviceOnline } from '../data/syncTriggers';
 import { hasHcpAllowanceField } from '../lib/allowanceCopy';
 import { APP_MODE_LABELS, type AppGameMode } from '../lib/appFormats';
+import { shortDisplayName } from '../lib/display';
 import { ARRANGEMENT_TEXT, CLUB_TEXT, type AppIntent } from '../lib/arrangementCopy';
 import { WIZARD_TEXT, wizardKicker } from '../lib/formatPickCopy';
 import { isValidClubChoice, startClubId } from '../../../../lib/wizard/clubChoice';
@@ -228,6 +243,8 @@ function useRemote<T>(fetcher: () => Promise<T>): {
 interface PickedPlayer {
   userId: string;
   teamNumber: number | null;
+  /** #3097 PR 5: flighten i best ball fra lagskjermen. Utelatt = lagets standard. */
+  flightNumber?: number | null;
   teeGender: TeeGenderUi | null;
 }
 
@@ -314,6 +331,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // «E-post». Gjestene står i lista til veiviseren lukkes, valgt eller ikke.
   const [guests, setGuests] = useState<RosterCandidate[]>([]);
   const [inviteEmails, setInviteEmails] = useState<string[]>([]);
+  // #3097 PR 5: steg 4s andre skjerm (nettets `skjerm=lag`), og «Tid mellom
+  // flightene», 10 fra start som nettets veiviser.
+  const [teamsScreen, setTeamsScreen] = useState(false);
+  const [teeInterval, setTeeInterval] = useState<TeeInterval>(DEFAULT_TEE_INTERVAL_MINUTES);
   const [busy, setBusy] = useState(false);
   // #1954 D2: runde-id-en lages én gang per veiviser. Når publiseringen når
   // tidstaket etter at serveren lagret, treffer neste trykk den samme raden i
@@ -371,6 +392,18 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     if (createdCourseId) navigation.setParams({ createdCourseId: undefined });
   }, [createdCourseId, navigation]);
   const candidates = useRemote(fetchRosterCandidates);
+  // #3097 PR 5: «sist spilt først» på spillersteget, fra vennelista. Best-effort:
+  // feiler den, står kortene etter navn (`orderPickerPlayers`).
+  const friends = useRemote(fetchFriends);
+  const lastPlayed = useMemo(
+    () =>
+      new Map(
+        friends.data?.ok
+          ? friends.data.data.friends.map((f) => [f.id, f.stats?.lastPlayedAt ?? null] as const)
+          : [],
+      ),
+    [friends.data],
+  );
   // #3097 PR 4: «Sist brukt» på «Hvor og når?». Best-effort: en feil gir ingen kort.
   const recentCourses = useRemote(useCallback(() => fetchRecentCourses(userId), [userId]));
   // «Legg til tee» lagret teen: velg den så snart den nye lista har den.
@@ -471,6 +504,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       rosterForRegistration(picked, registration).map((p) => ({
         userId: p.userId,
         teamNumber: p.teamNumber,
+        flightNumber: p.flightNumber ?? null,
         teeGender: resolveTeeGender(
           p.teeGender,
           p.userId === userId
@@ -509,7 +543,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       // Lag betyr forskjellige ting per format (fire lag i best ball, to sider
       // i matchplay). Et tall fra forrige format ville vært feil her, så
       // tildelingen nullstilles — spillerne selv står.
-      setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null })));
+      setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null, flightNumber: null })));
       // Oppsettet nullstilles av samme grunn: feltene er modus-spesifikke, og
       // de fleste har ingen UI utenfor sitt eget format. `stablefordTeamSize`
       // var det verste tilfellet (se `isParStableford`), men en allowance eller
@@ -539,12 +573,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         setGameMode(null);
         setSetup({});
         setSetupText({ allowance: '', krPerUnit: '' });
-        setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null })));
+        setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null, flightNumber: null })));
         return;
       }
       const patch = teamSizeForCount(gameMode, setup, next);
       if (Object.keys(patch).length === 0) return;
-      setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null })));
+      setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null, flightNumber: null })));
       setSetup((prev) => ({ ...prev, ...patch }));
       // Ny lagstørrelse, ny standard for lag-handicap, som når kortet trykkes.
       if (patch.teamSize !== undefined && isScrambleFamily(gameMode)) {
@@ -618,16 +652,21 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         patch.teamSize !== undefined &&
         patch.teamSize !== effectiveTeamSize(gameMode, setup)
       ) {
-        setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null })));
+        setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null, flightNumber: null })));
       }
       setSetup((prev) => ({ ...prev, ...patch }));
     },
     [gameMode, setup],
   );
 
-  const assignTeam = useCallback((playerId: string, teamNumber: number) => {
+  // #3097 PR 5: lagskjermen gir nye lag og flights for lista. Kategoriene står.
+  const applyTeams = useCallback((next: readonly DraftPlayer[]) => {
+    const byId = new Map(next.map((p) => [p.userId, p] as const));
     setPicked((prev) =>
-      prev.map((p) => (p.userId === playerId ? { ...p, teamNumber } : p)),
+      prev.map((p) => {
+        const n = byId.get(p.userId);
+        return n ? { ...p, teamNumber: n.teamNumber, flightNumber: n.flightNumber ?? null } : p;
+      }),
     );
   }, []);
 
@@ -714,6 +753,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       teeOffAt: teeOffNow ? null : teeOffInstant(teeOff),
       teeOffNow,
       startType,
+      teeIntervalMinutes: teeInterval,
       // Shamble har andelen i sitt eget oppsett, og bare med Netto (#2570).
       hcpAllowancePct:
         hasHcpAllowanceField(gameMode) ||
@@ -745,7 +785,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       signupDeadlineAt: signupDeadline ? teeOffInstant(signupDeadline) : null,
       waitlistEnabled,
     };
-  }, [allowancePct, clubId, common, courseId, fee, gameMode, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, startType, teeBoxId, teeOff, teeOffNow, waitlistEnabled]);
+  }, [allowancePct, clubId, common, courseId, fee, gameMode, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, startType, teeBoxId, teeInterval, teeOff, teeOffNow, waitlistEnabled]);
 
   // #3097 PR 2: en passert tee-off gjør Tee-off-raden rød og knappen grå, som
   // nettets `canPublish` (`teeOffInPast`). `publishGame` sjekker det samme.
@@ -818,6 +858,38 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
 
   const stepIndex = STEPS.indexOf(step);
 
+  // #3097 PR 5: lagskjermen, nettets andre skjerm på steg 4. Den finnes for
+  // lagformatene og singles matchplay, og vises bare når den har innhold
+  // (`teamsAssignmentParts`), så den står aldri tom.
+  const personOf = (id: string) =>
+    id === userId
+      ? profile.data
+        ? { name: profile.data.name, nickname: profile.data.nickname, hcpIndex: profile.data.hcpIndex, pending: selfPending }
+        : null
+      : (knownPlayers.find((c) => c.id === id) ?? null);
+  const shortNameOf = (id: string) => {
+    const who = personOf(id);
+    return who ? shortDisplayName(who) : '';
+  };
+  const hcpOf = (id: string) => {
+    const who = personOf(id);
+    return who && !who.pending ? who.hcpIndex : null;
+  };
+  const balancePlayers = balancePlayersOf(players, (id) => {
+    const who = personOf(id);
+    return who ? { name: who.name, hcpIndex: who.hcpIndex, pending: who.pending } : null;
+  });
+  const teamModel = gameMode
+    ? teamScreenModel({ mode: gameMode, setup: resolvedSetup, picks: players, balance: balancePlayers })
+    : null;
+  const hasTeamsScreen = teamModel !== null && (teamModel.format.requiresTeams || teamModel.format.isMatchplay);
+  const teamsScreenHasContent =
+    teamModel !== null &&
+    (teamModel.parts.sides || teamModel.parts.teams || teamModel.parts.flights || teamModel.parts.tee);
+  const showTeamsScreen = step === 'players' && teamsScreen && hasTeamsScreen && teamsScreenHasContent;
+  // Tilbake fra «Klar?» går til lagskjermen når den gjelder, som nettets `goPrev`.
+  const teamsScreenApplies = hasTeamsScreen && teamsScreenHasContent && organiserOnRoster;
+
   // #2746 (`docs/user-flows.md` §Tilbake): pila, sveipet og Android-tilbake går
   // ett steg tilbake, som «Tilbake»-knappen. På første steg står ingen sperre,
   // og veiviseren lukkes. `replace` til spillet er også en fjerning, så
@@ -828,7 +900,13 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // pila (`onNativeDismissCancelled`), men det er ikke prøvd på en telefon.
   usePreventRemove(stepIndex > 0, ({ data }) => {
     if (leavingRef.current) navigation.dispatch(data.action);
-    else if (!busy) setStep(STEPS[stepIndex - 1]!);
+    else if (busy) return;
+    else if (showTeamsScreen) setTeamsScreen(false);
+    else {
+      const prev = STEPS[stepIndex - 1]!;
+      setTeamsScreen(prev === 'players' && teamsScreenApplies);
+      setStep(prev);
+    }
   });
   // #3097: toppen følger steget. Før tegningen, så kickeren aldri står ett steg bak.
   useLayoutEffect(() => {
@@ -850,6 +928,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       openOrReturn(navigation, 'CreateCup');
       return;
     }
+    setTeamsScreen(false);
     setStep(STEPS[stepIndex + 1]!);
   };
   // #3097: et trykk på en flis velger typen og går videre, som nettets
@@ -861,7 +940,16 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   };
   // Nettets regel: på steg 2 står «Neste» først når et format er valgt, rett
   // under oppsettet. «Klar?» har publiseringsknappen sin.
-  const showNext = step === 'format' ? gameMode !== null : step !== 'summary';
+  // Brettet på velgeren (nettets `PlayerTray`): «Neste: lagene» når lagskjermen har
+  // innhold eller lista er påkrevd, ellers «Neste: Klar?».
+  const trayToTeams =
+    hasTeamsScreen && players.length > 0 && (teamsScreenHasContent || !rosterOptional);
+  const showTray = step === 'players' && gameMode !== null && !showTeamsScreen && organiserOnRoster;
+  // #3097 PR 5: på velgeren står knappen i brettet. Lagskjermen, og steget uten
+  // liste (lagpåmelding via lenken), har «Neste».
+  const showNext =
+    step === 'format' ? gameMode !== null : step === 'players' ? !showTray : step !== 'summary';
+  const registrationShown = !(intent === 'klubb' || teeOffNow);
   const stepTitle =
     step === 'type'
       ? ARRANGEMENT_TEXT.title
@@ -869,7 +957,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         ? WIZARD_TEXT.formatTitle
         : step === 'course'
           ? WHERE_WHEN_TEXT.title
-          : null;
+          : step === 'players' && (showTeamsScreen || !registrationShown)
+            ? PLAYERS_TEXT.title
+            : null;
 
   // Belte og seler, som webbens #721-backstop: ingen skal kunne publiseres på et
   // tee-sett teen ikke rater — banehandicapet fryses fra det settet ved start.
@@ -878,10 +968,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const everyoneOnRatedTee = players.every((p) => teeAvail[p.teeGender]);
 
   return (
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
     <ScrollView
       {...KEYBOARD_SCROLL_PROPS}
       // #1954 D3: luften under innholdet står over systemlinja, og ikke mens tastaturet er oppe (useBottomInsetUnlessKeyboard).
-      contentContainerStyle={[ui.scroll, { paddingBottom: 20 + bottomInset }]}
+      // Med brettet står systemlinja under brettet, ikke under innholdet.
+      contentContainerStyle={[ui.scroll, { paddingBottom: 20 + (showTray ? 0 : bottomInset) }]}
       testID="create-screen"
     >
       {stepTitle ? (
@@ -979,7 +1071,32 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         />
       ) : null}
 
-      {step === 'players' && gameMode ? (
+      {showTeamsScreen && gameMode && teamModel && draft ? (
+        <TeamsStep
+          model={teamModel}
+          players={players}
+          nameOf={shortNameOf}
+          hcpOf={hcpOf}
+          onPlayers={applyTeams}
+          onBalance={() => {
+            const dealt = balancedAssignment(gameMode, resolvedSetup, balancePlayers);
+            if (dealt) applyTeams(applyAssignment(players, dealt));
+          }}
+          onRandom={() => {
+            const drawn = randomAssignment(gameMode, resolvedSetup, players.map((p) => p.userId));
+            if (drawn) applyTeams(applyAssignment(players, drawn));
+          }}
+          startGroups={startGroupsForDraft(draft)}
+          teeInterval={teeInterval}
+          onTeeInterval={setTeeInterval}
+          teeAvailability={teeAvail}
+          teeRatings={selectedTee?.ratings ?? null}
+          teeNote={teeChoiceNote(teeAvail)}
+          onTee={assignTee}
+        />
+      ) : null}
+
+      {step === 'players' && gameMode && !showTeamsScreen ? (
         <PlayersStep
           candidates={rosterSource}
           failed={intent === 'klubb' ? false : candidates.failed}
@@ -989,8 +1106,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           players={players}
           teamLayout={teamLayout}
           teeAvailability={teeAvail}
+          teeRatings={selectedTee?.ratings ?? null}
+          teePerPlayer={!hasTeamsScreen}
+          lastPlayed={lastPlayed}
+          self={profile.data ? { name: profile.data.name, nickname: profile.data.nickname, hcpIndex: profile.data.hcpIndex } : null}
           onToggle={togglePlayer}
-          onTeam={assignTeam}
           onTee={assignTee}
           onRetry={candidates.reload}
           guests={guests}
@@ -1004,7 +1124,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           // #3097 PR 4: med «Nå» starter runden før noen kan melde seg på, så
           // valget står ikke (nettets `showsPlayerSource`).
           registration={
-            intent === 'klubb' || teeOffNow ? null : (
+            !registrationShown ? null : (
               <RegistrationChoice
                 mode={registration.mode}
                 type={registration.type}
@@ -1134,6 +1254,35 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         </Text>
       ) : null}
     </ScrollView>
+    {showTray && gameMode ? (
+      <PlayerTray
+        selected={players.map((p) => ({ id: p.userId, name: personOf(p.userId)?.name ?? null }))}
+        target={playerTarget({
+          gameMode,
+          intent: intent === 'klubb' ? 'klubb' : 'kompis',
+          expectedPlayerCount: intent === 'kompis' ? playerCount : undefined,
+        })}
+        buttonLabel={
+          trayToTeams
+            ? teamModel?.format.requiresTeams
+              ? FOOTER_TEXT.nextTeams
+              : FOOTER_TEXT.nextSides
+            : FOOTER_TEXT.nextReady
+        }
+        canAdvance={trayToTeams ? teamsScreenHasContent : true}
+        disabledHint={
+          trayToTeams && !teamsScreenHasContent
+            ? `${APP_MODE_LABELS[gameMode]} spilles med ${describePlayerCounts(gameMode)}. Du har ${players.length}.`
+            : null
+        }
+        onNext={() => {
+          if (trayToTeams) setTeamsScreen(true);
+          else goNext();
+        }}
+        bottomInset={bottomInset}
+      />
+    ) : null}
+    </View>
   );
 }
 
@@ -1547,6 +1696,7 @@ function summaryWarnings(
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   // `Nyttspill-*`: tittelen 14 under stripen (skjermen har 20 øverst), Fraunces 26/500.
   stepTitle: { ...fraunces(500, 26, 29.9, { multiline: true }), marginTop: -6 },
   next: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 18, marginHorizontal: -4 },
