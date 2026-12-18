@@ -139,7 +139,7 @@ import {
 } from './wizardStatePersistence';
 import { useCourseFromUrl } from './useCourseFromUrl';
 import { COURSE_CHOSEN_PARAM, COURSE_PARAM } from '@/lib/wizard/courseParams';
-import { TEAM_FORMAT_PLAYER_CAP } from '@/lib/games/teamFormatLimits';
+import { PLAYER_COUNT_MAX, PLAYER_COUNT_MIN } from '@/lib/wizard/playerCount';
 import type { RecentCourse } from '@/lib/wizard/recentCourseCards';
 
 type Step = 1 | 2 | 3 | 4 | 5;
@@ -2061,8 +2061,6 @@ function PickerSourceEmptyHint({
 // #2260: én setning som på artboardet — «Dere er − 4 + spillere».
 // ──────────────────────────────────────────────────────────────────────
 
-const PLAYER_COUNT_MIN = 1;
-const PLAYER_COUNT_MAX = TEAM_FORMAT_PLAYER_CAP;
 // PLAYER_COUNT_DEFAULT importeres fra useGameFormState (state-eieren) så initial
 // state og picker-fallback aldri kommer ut av sync.
 
