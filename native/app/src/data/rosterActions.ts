@@ -656,12 +656,12 @@ export async function setPlayerTeeGender(
   );
   if (updated.ok) return afterWrite(gameId, done(false));
   if (updated.error !== 'no-rows') return failed(updated.error, updated.message);
-  return afterWrite(
-    gameId,
-    await resolveZeroRows(gameId, playerUserId, 'tee_gender', (r) =>
-      r?.tee_gender === wanted ? done(true) : failed('no-rows'),
-    ),
+  // 0 rader: står raden alt i målet, er det gjort, og cachen tømmes. Ellers er
+  // det et avslag, og det finnes ingenting å tømme.
+  const resolved = await resolveZeroRows(gameId, playerUserId, 'tee_gender', (r) =>
+    r?.tee_gender === wanted ? done(true) : failed('no-rows'),
   );
+  return resolved.ok ? afterWrite(gameId, resolved) : resolved;
 }
 
 /**
