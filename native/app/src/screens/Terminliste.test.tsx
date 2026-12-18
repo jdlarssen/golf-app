@@ -206,6 +206,16 @@ it('skjermleseren leser knappen først, så klokka, bane og format og plass-linj
   );
 });
 
+it('#3099: en Dubai-runde viser rundens klokke, «lokal tid» på egen linje, og leses høyt med det', async () => {
+  await loaded({
+    entries: [entry({ id: 'dubai', scheduled_tee_off_at: '2026-12-20T06:00:00.000Z', timezone: 'Asia/Dubai' })],
+    pendingRequests: [],
+  });
+  expect(screen.getByTestId('terminliste-clock-dubai')).toHaveTextContent('10:00');
+  expect(screen.getByTestId('terminliste-zone-dubai')).toHaveTextContent('lokal tid');
+  expect(screen.getByTestId('terminliste-row-dubai').props.accessibilityLabel).toContain('kl. 10:00 lokal tid');
+});
+
 it('«Denne helga» viser bare lørdag og søndag; «Alle» henter ikke på nytt', async () => {
   await loaded();
   await fireEvent.press(screen.getByTestId('terminliste-chip-helg'));

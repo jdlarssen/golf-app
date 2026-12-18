@@ -6,14 +6,15 @@
 // er «enhetens lokaltid» og «Oslo-veggklokke» det samme tallet, så en test
 // skrevet der kunne aldri feilet). Under UTC er de to forskjellige — og
 // forventningene under er UTC-veggklokka. Det ER poenget: appen konverterer
-// bevisst ikke til Oslo, fordi Hermes ikke har tidssonene og et forsøk på å
-// gjette dem alt har lagret en tee-off én time feil (#1854-fella).
+// bevisst ikke til Oslo, og et forsøk på å gjette sonen med streng-sammenligning
+// har lagret en tee-off én time feil (#1854-fella). En runde med egen sone (#3099)
+// leses derimot via `Intl` med `timeZone`, som virker i Hermes; de testene står sist.
 //
-// `formatTeeOff` og `displayName` er dekket av kallstedenes egne tester og
-// gjentas ikke her.
+// `displayName` er dekket av kallstedenes egne tester og gjentas ikke her.
 import {
   displayName,
   formatClock,
+  formatTeeOff,
   formatNameList,
   formatDayMonth,
   formatSignedAt,
@@ -138,5 +139,28 @@ describe('formatDayMonth', () => {
 
   it('gir null for en ulesbar verdi', () => {
     expect(formatDayMonth('ikke en dato')).toBeNull();
+  });
+});
+
+describe('en runde på sin egen klokke (#3099)', () => {
+  const DUBAI = '2026-12-20T06:00:00.000Z';
+
+  it('formatTeeOff: rundens veggklokke og «lokal tid» utenfor Oslo', () => {
+    expect(formatTeeOff(DUBAI, 'Asia/Dubai')).toBe('20.12. kl. 10:00 lokal tid');
+  });
+
+  it('formatTeeOff: Oslo-runde uten «lokal tid»; ingen sone gir enhetens klokke som før', () => {
+    expect(formatTeeOff(DUBAI, 'Europe/Oslo')).toBe('20.12. kl. 07:00');
+    expect(formatTeeOff(DUBAI)).toBe('20.12. kl. 06:00');
+    expect(formatTeeOff(DUBAI, null)).toBe('20.12. kl. 06:00');
+  });
+
+  it('formatTeeOff: en sone Intl ikke kjenner gir enhetens klokke, uten «lokal tid»', () => {
+    expect(formatTeeOff(DUBAI, 'Mars/Olympus')).toBe('20.12. kl. 06:00');
+  });
+
+  it('formatClock: klokka alene i rundens sone', () => {
+    expect(formatClock(DUBAI, 'Asia/Dubai')).toBe('10:00');
+    expect(formatClock(DUBAI)).toBe('06:00');
   });
 });

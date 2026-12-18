@@ -936,6 +936,27 @@ describe('loadTeamDashboard', () => {
     await expect(loadTeamDashboard(SHORT_ID, CAPTAIN_ID)).rejects.toThrow();
   });
 
+  it('the team page game carries the round\'s zone (#3099)', async () => {
+    getGameByShortIdMock.mockResolvedValue(
+      makeGame({
+        registration_mode: 'manual_approval',
+        signups_closed_at: '2026-06-11T10:00:00Z',
+        timezone: 'Asia/Dubai',
+        mode_config: { kind: 'texas_scramble' },
+      }),
+    );
+    adminMock = buildSupabaseMock([
+      myRow({ id: CHILD_REQUEST_ID, user_id: MATE_ID, is_team_captain: false, team_request_id: CAPTAIN_REQUEST_ID, status: 'pending' }),
+      { data: [], error: null },
+      { data: [], error: null }, // seats
+      { data: [], error: null },
+    ]);
+    expect(await loadTeamDashboard(SHORT_ID, MATE_ID)).toMatchObject({
+      kind: 'member',
+      game: { timezone: 'Asia/Dubai' },
+    });
+  });
+
   it('a teammate gets the member view of the captain\'s team', async () => {
     getGameByShortIdMock.mockResolvedValue(
       makeGame({

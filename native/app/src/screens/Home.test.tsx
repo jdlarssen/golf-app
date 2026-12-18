@@ -1078,6 +1078,19 @@ describe('med bunnmenyen (#3101)', () => {
 
 // #3042 K7-5: et spill som er startet, står med tida det ble startet, ikke den
 // planlagte. Regelen er `roundStartIso`, den samme som billetten og dagboka.
+it('#3099: et startet spill i en annen sone står med rundens klokke og «lokal tid»', async () => {
+  const started = '2026-12-20T06:00:00.000Z';
+  mockState.list = {
+    ...LIST,
+    cards: LIST.cards.map((card) =>
+      card.gameId === 'old' ? { ...card, startedAt: started, timezone: 'Asia/Dubai' } : card,
+    ),
+  };
+  const { view } = renderHome();
+  await view;
+  expect(await screen.findByTestId('game-card-old')).toHaveTextContent(/20\.12\. kl\. 10:00 lokal tid/);
+});
+
 it('#3042 K7-5: «Flere runder i gang» viser når runden ble startet', async () => {
   // Kortet står under «Flere runder i gang» bare når det ikke er nyest; derfor
   // ingen planlagt tid her (den ville flyttet det opp som helt).
