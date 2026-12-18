@@ -67,7 +67,7 @@ import { BlockedUsers } from './screens/BlockedUsers';
 import { MODERATION_TEXT } from './lib/moderationCopy';
 import { Approve } from './screens/Approve';
 import { CreateCourse } from './screens/CreateCourse';
-import { CreateGame } from './screens/CreateGame';
+import { CreateGame, wizardTopOptions } from './screens/CreateGame';
 import { DeleteAccount } from './screens/DeleteAccount';
 import { EditProfile } from './screens/EditProfile';
 import { EndGame } from './screens/EndGame';
@@ -495,7 +495,9 @@ export function RootNavigator() {
           <Stack.Screen
             name="CreateGame"
             component={CreateGame}
-            options={{ title: 'Nytt spill' }}
+            // #3097: toppen med stripen fra første tegning; skjermen bytter
+            // kickeren per steg.
+            options={wizardTopOptions(0)}
           />
           <Stack.Screen
             name="CreateCourse"

@@ -1,33 +1,66 @@
 // native/app/src/components/create/FormatStep.tsx
-// Native N6a (#1854, #2753): steg 2 — hvilket spill skal dette være?
+// Native N6a (#1854, #2753), #3097 PR 3: steg 2, «Hva skal dere spille?», som
+// nettets steg 2 (`FormatGrid`, `FormatQuestions` og telleren i `GameWizard`).
 //
-// **Alle formatene vises, ingen filtreres bort på spillerantall.** Rosteret
-// settes først i steg 5, så på dette tidspunktet er arrangøren alene i lista;
-// et antalls-filter ville skjult de fleste kortene på en fersk veiviser og
-// fått appen til å se ødelagt ut. Kortene bærer i stedet antallet formatet
-// krever («3–5 spillere»), og steg 5 sier fra hvis rosteret ikke passer. Det
-// er også webbens semantikk: den gater ved steg-overgangen, ikke ved å
-// nullstille formatvalget under føttene på arrangøren.
+// **Kompis-runden har et antall.** «Dere er − 4 + spillere» står øverst, og
+// lista viser bare formatene som går opp med antallet: det første som passer
+// som et stort kort («Anbefalt for 4 spillere»), tre til under, og resten bak
+// «Se alle N som passer». Rekkefølgen er katalogens (`fetchFormatCatalog`),
+// og delingen er nettets (`splitFormatsForCount`). «Usikker? To spørsmål» gir
+// forslaget fra `recommendFormatForCount`, samme regel som på /spillformater.
 //
-// Feilet hentingen, vises den ærlige noten — aldri en tom liste. «Ingen
-// formater er aktive» og «vi fikk ikke sjekket» er to forskjellige svar, og
-// bare det ene betyr at det er nettet som er nede (#1832-guardrailen).
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
-import { Tap } from '../Tap';
+// **Klubbturneringen har ikke antall.** Da står alle formatene som rader under
+// «Vanligst» og «Flere muligheter», som på nettet.
+//
+// **Et valgt format blir én linje** med «Bytt», og formatets eget oppsett
+// (`setup`) står rett under, så «Neste» er i nærheten. «Bytt» åpner lista igjen.
+//
+// Feilet hentingen, vises den ærlige noten, aldri en tom liste. «Ingen formater
+// er aktive» og «vi fikk ikke sjekket» er to forskjellige svar (#1832).
+import { useState, type ReactNode } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { resolveFormatContentKey } from '../../../../../lib/games/formatLabel';
+import { formatPlayStyle } from '../../../../../lib/scoring/modes/types';
+import {
+  recommendFormatForCount,
+  GOALS,
+  LEVELS,
+  type Goal,
+  type Level,
+} from '../../../../../lib/formats/recommendFormat';
+import { splitFormatsForCount } from '../../../../../lib/wizard/formatRecommendation';
+import { formatLineup, formatLineupText } from '../../../../../lib/wizard/formatLineup';
+import {
+  PLAYER_COUNT_MAX,
+  PLAYER_COUNT_MIN,
+  stepPlayerCount,
+} from '../../../../../lib/wizard/playerCount';
 import {
   FORMAT_CATALOG_FETCH_NOTE,
   type FormatCatalogEntry,
 } from '../../data/formatCatalog';
-import type { AppGameMode } from '../../lib/appFormats';
+import { APP_MODE_LABELS, isAppSupportedMode, type AppGameMode } from '../../lib/appFormats';
+import { CREATE_ON_WEB_LABEL, CREATE_ON_WEB_PATH } from '../../lib/createGameCopy';
 import {
-  CREATE_ON_WEB_LABEL,
-  CREATE_ON_WEB_PATH,
-} from '../../lib/createGameCopy';
-import { describePlayerCounts } from '../../lib/rosterLimits';
-import { useTheme } from '../../theme';
+  FORMAT_CARD_TEXT,
+  FORMAT_GRID_TEXT,
+  HELPER_TEXT,
+  HELPER_WHY,
+  lineupTranslator,
+  metaLineText,
+  PLAYER_COUNT_TEXT,
+} from '../../lib/formatPickCopy';
+import { formatGuideFor } from '../../lib/formatGuideCopy';
+import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { ChevronIcon } from '../icons/Icons';
+import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
-import { linkTarget, SelectRow } from './primitives';
+import { linkTarget } from './primitives';
+import { Kicker } from './ReadyParts';
+import { SettingsSheet } from './SettingsSheet';
+
+/** Kortene står 16 pt fra kanten, skjermen har 20: de går 4 pt ut. */
+const BLEED = 4;
 
 export function FormatStep({
   entries,
@@ -36,6 +69,10 @@ export function FormatStep({
   onSelect,
   onRetry,
   beforeList,
+  playerCount,
+  onPlayerCount,
+  teamSize,
+  setup,
 }: {
   /** `null` mens hentingen pågår. */
   entries: FormatCatalogEntry[] | null;
@@ -43,15 +80,217 @@ export function FormatStep({
   selected: AppGameMode | null;
   onSelect: (mode: AppGameMode) => void;
   onRetry: () => void;
-  /** Mellom tittelen og lista: klubbvalget i en klubbturnering (#2753). */
+  /** Over telleren og lista: klubbvalget i en klubbturnering (#2753). */
   beforeList?: ReactNode;
+  /** Kompis-antallet, eller `null` (klubbturneringen har ikke teller). */
+  playerCount: number | null;
+  onPlayerCount: (count: number) => void;
+  /** Lagstørrelsen formatet står på, for forklaringen bak «Reglene» (4BBB). */
+  teamSize: number;
+  /** Formatets eget oppsett, under det valgte formatet. */
+  setup: ReactNode;
 }) {
   const { colors, ui } = useTheme();
+  // Visningsvalg, som på nettet: et format som alt er valgt når steget
+  // monteres (tilbake fra steg 3), står som én linje.
+  const [folded, setFolded] = useState(selected !== null);
+  const [prevSelected, setPrevSelected] = useState(selected);
+  if (prevSelected !== selected) {
+    setPrevSelected(selected);
+    // Antallet tok bort formatet (skjermen nullstiller det): lista åpnes igjen.
+    if (selected === null) setFolded(false);
+  }
+  // «Se alle» gjelder antallet den ble trykket på; et nytt antall er et nytt forslag.
+  const [expandedFor, setExpandedFor] = useState<number | null>(null);
+  const [level, setLevel] = useState<Level | null>(null);
+  const [goal, setGoal] = useState<Goal | null>(null);
+  const [rulesFor, setRulesFor] = useState<AppGameMode | null>(null);
+
+  const withCount = playerCount !== null;
+  const suggestion =
+    withCount && level !== null && goal !== null
+      ? recommendFormatForCount({ count: playerCount, level, goal })
+      : null;
+  const expanded = withCount && expandedFor === playerCount;
+  const split = splitFormatsForCount(
+    entries ?? [],
+    playerCount ?? undefined,
+    expanded ? undefined : (selected ?? undefined),
+    suggestion?.mode,
+  );
+  // Forslaget kan være skjult i katalogen; da står kortet som vanlig anbefaling.
+  const shown = suggestion !== null && split.recommended?.slug === suggestion.mode ? suggestion : null;
+
+  const choose = (mode: AppGameMode) => {
+    onSelect(mode);
+    setFolded(true);
+  };
+
+  const rulesButton = (mode: AppGameMode, size: 'card' | 'row') => (
+    <Tap
+      testID={`create-format-rules-${mode}`}
+      accessibilityRole="button"
+      accessibilityLabel={FORMAT_GRID_TEXT.rulesAriaLabel(APP_MODE_LABELS[mode])}
+      onPress={() => setRulesFor(mode)}
+      style={[
+        styles.pill,
+        size === 'card' ? styles.pillCard : styles.pillRow,
+        { borderColor: colors.border, backgroundColor: colors.surface },
+      ]}
+    >
+      <Text style={[size === 'card' ? styles.pillCardText : styles.pillRowText, { color: colors.primary }]}>
+        {FORMAT_GRID_TEXT.rules}
+      </Text>
+    </Tap>
+  );
+
+  const row = (entry: FormatCatalogEntry, divider: boolean) => {
+    const active = entry.slug === selected;
+    return (
+      <View
+        key={entry.slug}
+        style={[
+          styles.row,
+          divider && !active && { borderBottomWidth: 1, borderBottomColor: colors.divider },
+          active && [styles.rowActive, { borderColor: colors.primary }],
+        ]}
+      >
+        <Tap
+          testID={`create-format-${entry.slug}`}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: active, checked: active }}
+          accessibilityLabel={`${entry.label}, ${FORMAT_CARD_TEXT[entry.slug].line}`}
+          onPress={() => choose(entry.slug)}
+          style={styles.rowTap}
+        >
+          <View style={styles.grow}>
+            <Text style={[styles.rowName, { color: colors.text }]}>{entry.label}</Text>
+            <Text style={[styles.rowLine, { color: colors.muted }]}>{FORMAT_CARD_TEXT[entry.slug].line}</Text>
+          </View>
+          {active ? null : <ChevronIcon direction="right" color={colors.primary} size={18} strokeWidth={2} />}
+        </Tap>
+        {active ? rulesButton(entry.slug, 'row') : null}
+      </View>
+    );
+  };
+
+  const rowCard = (children: ReactNode) => (
+    <View style={[styles.rowCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      {children}
+    </View>
+  );
+
+  const recommendedCard = (entry: FormatCatalogEntry, count: number) => {
+    const active = entry.slug === selected;
+    const lineup = formatLineupText(lineupTranslator, formatLineup(entry.slug, count));
+    let note: string | null = null;
+    if (shown?.isFallback) {
+      note = goal === 'team' ? FORMAT_GRID_TEXT.noTeamFormat(count) : FORMAT_GRID_TEXT.noStakesFormat(count);
+    } else if (shown?.displaced && isAppSupportedMode(shown.displaced)) {
+      // Antallet tok bort forslaget (best ball med 7). Et format appen ikke har,
+      // har ikke noe navn her, og da står ikke linja.
+      note = FORMAT_GRID_TEXT.notWithCount(APP_MODE_LABELS[shown.displaced], count);
+    }
+    const pitch = shown ? (HELPER_WHY[entry.slug] ?? FORMAT_CARD_TEXT[entry.slug].pitch) : FORMAT_CARD_TEXT[entry.slug].pitch;
+    return (
+      <View
+        testID="create-format-recommended"
+        style={[styles.bigCard, { backgroundColor: colors.surface, borderColor: colors.primary }]}
+      >
+        <View>
+          <Text style={[styles.bigName, { color: colors.text }]} accessibilityLiveRegion="polite">
+            {entry.label}
+          </Text>
+          <Text style={[styles.meta, { color: colors.muted }]} testID="create-format-recommended-meta">
+            {metaLineText(formatPlayStyle(entry.slug), lineup)}
+          </Text>
+        </View>
+        {note ? (
+          <Text style={[styles.meta, { color: colors.muted }]} testID="create-format-recommended-note">
+            {note}
+          </Text>
+        ) : null}
+        <Text style={[styles.pitch, { color: colors.text }]}>{pitch}</Text>
+        <View style={styles.bigButtons}>
+          <Tap
+            testID={`create-format-${entry.slug}`}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: active, checked: active }}
+            onPress={() => choose(entry.slug)}
+            style={[styles.chooseButton, { backgroundColor: colors.primary }]}
+          >
+            <Text style={[styles.chooseText, { color: colors.onPrimary }]}>
+              {active ? FORMAT_GRID_TEXT.chosen : FORMAT_CARD_TEXT[entry.slug].choose}
+            </Text>
+          </Tap>
+          {rulesButton(entry.slug, 'card')}
+        </View>
+      </View>
+    );
+  };
+
+  const list = () => {
+    if (entries === null) return null;
+    const visible = withCount
+      ? [...(split.recommended ? [split.recommended] : []), ...split.others, ...(expanded ? split.rest : [])]
+      : split.rest;
+    if (entries.length > 0 && visible.length === 0) {
+      return (
+        <Text style={[ui.muted, styles.empty]} testID="create-format-none-fit">
+          {FORMAT_GRID_TEXT.emptyState}
+        </Text>
+      );
+    }
+    if (withCount && split.recommended) {
+      const rows = visible.slice(1);
+      const showLink = !expanded && split.rest.length > 0;
+      return (
+        <>
+          <Kicker>{shown ? HELPER_TEXT.resultKicker : FORMAT_GRID_TEXT.recommendedFor(playerCount)}</Kicker>
+          {recommendedCard(split.recommended, playerCount)}
+          {split.others.length > 0 ? <Kicker>{FORMAT_GRID_TEXT.others}</Kicker> : null}
+          {rows.length > 0 || showLink
+            ? rowCard(
+                <>
+                  {rows.map((entry, i) => row(entry, showLink || i < rows.length - 1))}
+                  {showLink ? (
+                    <Tap
+                      testID="create-format-see-all"
+                      accessibilityRole="button"
+                      onPress={() => setExpandedFor(playerCount)}
+                      style={styles.seeAll}
+                    >
+                      <Text style={[styles.seeAllText, { color: colors.primary }]}>
+                        {FORMAT_GRID_TEXT.seeAll(split.fittingCount)}
+                      </Text>
+                    </Tap>
+                  ) : null}
+                </>,
+              )
+            : null}
+        </>
+      );
+    }
+    const primary = visible.filter((e) => e.isPrimary);
+    const secondary = visible.filter((e) => !e.isPrimary);
+    const headers = primary.length > 0 && secondary.length > 0;
+    return [
+      { key: 'primary', label: FORMAT_GRID_TEXT.groupPrimary, items: primary },
+      { key: 'secondary', label: FORMAT_GRID_TEXT.groupSecondary, items: secondary },
+    ]
+      .filter((group) => group.items.length > 0)
+      .map((group) => (
+        <View key={group.key} style={headers ? undefined : styles.groupTop}>
+          {headers ? <Kicker>{group.label}</Kicker> : null}
+          {rowCard(group.items.map((entry, i) => row(entry, i < group.items.length - 1)))}
+        </View>
+      ));
+  };
+
+  const guide = rulesFor ? formatGuideFor(resolveFormatContentKey(rulesFor, teamSize)) : null;
 
   return (
     <View testID="create-step-format">
-      <Text style={ui.title}>Hva skal dere spille?</Text>
-
       {beforeList}
 
       {failed ? (
@@ -95,16 +334,273 @@ export function FormatStep({
         </>
       ) : null}
 
-      {(entries ?? []).map((entry) => (
-        <SelectRow
-          key={entry.slug}
-          testID={`create-format-${entry.slug}`}
-          title={entry.label}
-          subtitle={describePlayerCounts(entry.slug)}
-          selected={entry.slug === selected}
-          onPress={() => onSelect(entry.slug)}
-        />
-      ))}
+      {withCount ? <PlayerCount count={playerCount} onChange={onPlayerCount} /> : null}
+
+      {entries !== null && entries.length > 0 ? (
+        folded && selected !== null ? (
+          <ChosenLine mode={selected} onChange={() => setFolded(false)} />
+        ) : (
+          <>
+            {withCount ? (
+              <Questions level={level} goal={goal} onLevel={setLevel} onGoal={setGoal} />
+            ) : null}
+            <View accessibilityRole="radiogroup" accessibilityLabel={FORMAT_GRID_TEXT.legend}>
+              {list()}
+            </View>
+          </>
+        )
+      ) : null}
+
+      {selected !== null ? setup : null}
+
+      {rulesFor !== null && guide !== null ? (
+        <SettingsSheet
+          open
+          title={APP_MODE_LABELS[rulesFor]}
+          onClose={() => setRulesFor(null)}
+          testID="create-format-rules-sheet"
+        >
+          <View style={styles.guide}>
+            <Text style={ui.body}>{guide.summary}</Text>
+            {guide.points.map((point) => (
+              <View key={point} style={styles.point}>
+                <View
+                  style={[styles.dot, { backgroundColor: colors.primary }]}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                />
+                <Text style={[ui.body, styles.grow]}>{point}</Text>
+              </View>
+            ))}
+          </View>
+        </SettingsSheet>
+      ) : null}
     </View>
   );
 }
+
+/** «Dere er − 4 + spillere» (nettets `PlayerCountPicker`). */
+function PlayerCount({ count, onChange }: { count: number; onChange: (count: number) => void }) {
+  const { colors } = useTheme();
+  const round = (delta: -1 | 1) => {
+    const disabled = delta < 0 ? count <= PLAYER_COUNT_MIN : count >= PLAYER_COUNT_MAX;
+    return (
+      <Tap
+        testID={delta < 0 ? 'create-count-less' : 'create-count-more'}
+        accessibilityRole="button"
+        accessibilityLabel={delta < 0 ? PLAYER_COUNT_TEXT.lessAriaLabel : PLAYER_COUNT_TEXT.moreAriaLabel}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={() => onChange(stepPlayerCount(count, delta))}
+        style={[
+          styles.round,
+          { borderColor: colors.border, backgroundColor: colors.surface },
+          disabled && styles.dimmed,
+        ]}
+      >
+        <Text style={[styles.roundGlyph, { color: colors.text }]}>{delta < 0 ? '−' : '+'}</Text>
+      </Tap>
+    );
+  };
+  return (
+    <View style={styles.count} accessibilityLabel={PLAYER_COUNT_TEXT.legend} testID="create-count">
+      <Text style={[styles.countWord, { color: colors.muted }]}>{PLAYER_COUNT_TEXT.prefix}</Text>
+      {round(-1)}
+      <Text
+        style={[styles.countValue, { color: colors.text }]}
+        accessibilityLabel={PLAYER_COUNT_TEXT.countAriaLabel(count)}
+        accessibilityLiveRegion="polite"
+        testID="create-count-value"
+      >
+        {count}
+      </Text>
+      {round(1)}
+      <Text
+        style={[styles.countWord, { color: colors.muted }]}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      >
+        {PLAYER_COUNT_TEXT.suffix(count)}
+      </Text>
+    </View>
+  );
+}
+
+/** «Usikker? To spørsmål» (nettets `FormatQuestions`). Svarene er bare visning. */
+function Questions({
+  level,
+  goal,
+  onLevel,
+  onGoal,
+}: {
+  level: Level | null;
+  goal: Goal | null;
+  onLevel: (level: Level) => void;
+  onGoal: (goal: Goal) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View testID="create-format-questions">
+      <Kicker>{FORMAT_GRID_TEXT.questionsKicker}</Kicker>
+      <View style={[styles.questions, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Answers
+          legend={HELPER_TEXT.levelLegend}
+          options={LEVELS}
+          labels={HELPER_TEXT.levels}
+          value={level}
+          onChange={onLevel}
+          testIdPrefix="create-format-level"
+        />
+        <Answers
+          legend={HELPER_TEXT.goalLegend}
+          options={GOALS}
+          labels={HELPER_TEXT.goals}
+          value={goal}
+          onChange={onGoal}
+          testIdPrefix="create-format-goal"
+        />
+      </View>
+    </View>
+  );
+}
+
+function Answers<T extends string>({
+  legend,
+  options,
+  labels,
+  value,
+  onChange,
+  testIdPrefix,
+}: {
+  legend: string;
+  options: readonly T[];
+  labels: Record<T, string>;
+  value: T | null;
+  onChange: (value: T) => void;
+  testIdPrefix: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.answersBlock}>
+      <Text style={[styles.legend, { color: colors.text }]}>{legend}</Text>
+      <View style={styles.answers} accessibilityRole="radiogroup" accessibilityLabel={legend}>
+        {options.map((option) => {
+          const active = option === value;
+          return (
+            <Tap
+              key={option}
+              testID={`${testIdPrefix}-${option}`}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active, checked: active }}
+              onPress={() => onChange(option)}
+              style={[
+                styles.answer,
+                active
+                  ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderWidth: 2 }
+                  : { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
+              ]}
+            >
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.answerText, { color: colors.text }]}>
+                {labels[option]}
+              </Text>
+            </Tap>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Det valgte formatet som én linje med «Bytt» (nettets `renderChosenLine`). */
+function ChosenLine({ mode, onChange }: { mode: AppGameMode; onChange: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      testID="create-format-chosen"
+      style={[styles.chosen, { backgroundColor: colors.surface, borderColor: colors.primary }]}
+    >
+      <View
+        style={[styles.check, { backgroundColor: colors.primary }]}
+        accessible
+        accessibilityLabel={FORMAT_GRID_TEXT.chosen}
+      >
+        <Text style={[styles.checkGlyph, { color: colors.onPrimary }]}>✓</Text>
+      </View>
+      <View style={styles.grow}>
+        <Text style={[styles.chosenName, { color: colors.text }]}>{APP_MODE_LABELS[mode]}</Text>
+        <Text style={[styles.rowLine, { color: colors.muted }]}>{FORMAT_CARD_TEXT[mode].line}</Text>
+      </View>
+      <Tap
+        testID="create-format-change"
+        accessibilityRole="button"
+        accessibilityLabel={FORMAT_GRID_TEXT.changeAriaLabel(APP_MODE_LABELS[mode])}
+        accessibilityState={{ expanded: false }}
+        onPress={onChange}
+        style={[styles.pill, styles.pillRow, { borderColor: colors.border, backgroundColor: colors.surface }]}
+      >
+        <Text style={[styles.pillRowText, { color: colors.primary }]}>{FORMAT_GRID_TEXT.change}</Text>
+      </Tap>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grow: { flex: 1, minWidth: 0 },
+  dimmed: { opacity: 0.4 },
+  empty: { marginTop: 18 },
+  groupTop: { marginTop: 18 },
+  // Telleren: 10 pt over, «Dere er» og ordet i 14 pt dempet, tallet i Fraunces 24.
+  count: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+  countWord: { ...interLine(14, 17), fontFamily: FONTS.sans },
+  countValue: { ...fraunces(600, 24), minWidth: 20, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  round: { width: TAP, height: TAP, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  roundGlyph: { ...interLine(20, 22), fontFamily: FONTS.sans },
+  // Det store kortet: 2 pt ramme, 18 i hjørnene, 16 inni og 12 mellom.
+  bigCard: { marginHorizontal: -BLEED, borderWidth: 2, borderRadius: 18, padding: 16, gap: 12 },
+  bigName: { ...fraunces(600, 26, 32, { multiline: true }) },
+  meta: { ...interLine(13, 17, { multiline: true }), fontFamily: FONTS.sans, marginTop: 2 },
+  pitch: { ...interLine(15, 21.75, { multiline: true }), fontFamily: FONTS.sans },
+  bigButtons: { flexDirection: 'row', gap: 8 },
+  chooseButton: { flex: 1, height: 48, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  chooseText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
+  pill: { borderWidth: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  pillCard: { height: 48, paddingHorizontal: 16 },
+  pillCardText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  pillRow: { height: TAP, paddingHorizontal: 14 },
+  pillRowText: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
+  // Lista: ett kort med rader på 60 pt, 16 i hjørnene.
+  rowCard: { marginHorizontal: -BLEED, borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  row: { minHeight: 60, flexDirection: 'row', alignItems: 'center' },
+  // Den valgte raden: 2 pt skoggrønn ramme med runde hjørner, på kortets farge.
+  rowActive: { borderWidth: 2, borderRadius: 16, paddingRight: 12 },
+  rowTap: { flex: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
+  rowName: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
+  rowLine: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans },
+  seeAll: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
+  seeAllText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  // Spørsmålene: ett kort, 14 inni, 10 mellom spørsmålene.
+  questions: { marginHorizontal: -BLEED, borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  answersBlock: { gap: 10 },
+  legend: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  answers: { flexDirection: 'row', gap: 8 },
+  answer: { flex: 1, minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  answerText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
+  // Den valgte linja: 18 over, 2 pt ramme, ✓ i en sirkel på 24.
+  chosen: {
+    marginTop: 18,
+    marginHorizontal: -BLEED,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 2,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  check: { width: 24, height: 24, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  checkGlyph: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
+  chosenName: { ...fraunces(600, 20) },
+  guide: { gap: 8, paddingBottom: 8 },
+  point: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  dot: { width: 6, height: 6, borderRadius: 3, marginTop: 9 },
+});
