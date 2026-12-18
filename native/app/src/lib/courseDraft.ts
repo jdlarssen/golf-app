@@ -30,7 +30,12 @@ import { toggleColorTee, type TeeBoxData } from '../../../../lib/courses/teeChip
 import type { TeeColor } from '../../../../lib/courses/teeColors';
 import { WizardFormData, asSharedFormData } from './wizardFormData';
 
-export type HoleDraft = { par: string; index: string };
+/**
+ * `parLadies` og `parJuniors` (#3101 PR 2) står bare når en lagret bane har et
+ * annet par for dame eller junior enn for herre. Appen viser dem ikke, men sender
+ * dem med, så «Rett banen» aldri visker ut det nettet har lagret.
+ */
+export type HoleDraft = { par: string; index: string; parLadies?: string; parJuniors?: string };
 
 /** Felt som tekst, som på nettet. `length_meters` er valgfri (eierens svar 01.11). */
 export type TeeDraft = TeeBoxData;
@@ -55,6 +60,41 @@ export function emptyCourseDraft(name = ''): CourseDraft {
     holes: Array.from({ length: 18 }, () => ({ ...DEFAULT_HOLE })),
     secondRound: [],
     tees: [],
+  };
+}
+
+const text = (value: number | null) => (value == null ? '' : String(value));
+
+/**
+ * #3101 PR 2: en lagret bane som utkast, til «Rett banen». Samme felt som nettets
+ * `toCourseFormInitialData`: tall som tekst, og tee-ene med id-ene sine, så ruta
+ * vet hvilke tee-er som står og hvilke som er nye. En 9-hullsbane har 18 rader;
+ * hull 10–18 gir indeksene i andre runde.
+ */
+export function courseDraftFromLayout(course: ParsedCourseForm): CourseDraft {
+  const typed = course.nineHoles ? course.holes.slice(0, 9) : course.holes;
+  return {
+    name: course.name,
+    holeCount: course.nineHoles ? 9 : 18,
+    holes: typed.map((hole) => ({
+      par: String(hole.par_mens),
+      index: String(hole.stroke_index),
+      ...(hole.par_ladies !== hole.par_mens ? { parLadies: String(hole.par_ladies) } : null),
+      ...(hole.par_juniors !== hole.par_mens ? { parJuniors: String(hole.par_juniors) } : null),
+    })),
+    secondRound: course.nineHoles ? course.holes.slice(9).map((hole) => String(hole.stroke_index)) : [],
+    tees: course.teeBoxes.map((tee) => ({
+      ...(tee.id ? { id: tee.id } : null),
+      name: tee.name,
+      color: tee.color,
+      length_meters: text(tee.length_meters),
+      slope_mens: text(tee.slope_mens),
+      course_rating_mens: text(tee.course_rating_mens),
+      slope_ladies: text(tee.slope_ladies),
+      course_rating_ladies: text(tee.course_rating_ladies),
+      slope_juniors: text(tee.slope_juniors),
+      course_rating_juniors: text(tee.course_rating_juniors),
+    })),
   };
 }
 
@@ -152,12 +192,16 @@ export function courseDraftToFormData(draft: CourseDraft): WizardFormData {
   form.set('hole_count', draft.holeCount);
   draft.holes.forEach((hole, i) => {
     form.set(`hole_${i + 1}_par_mens`, hole.par);
+    if (hole.parLadies !== undefined) form.set(`hole_${i + 1}_par_ladies`, hole.parLadies);
+    if (hole.parJuniors !== undefined) form.set(`hole_${i + 1}_par_juniors`, hole.parJuniors);
     form.set(`hole_${i + 1}_si`, hole.index);
   });
   if (draft.holeCount === 9) {
     draft.secondRound.forEach((index, i) => form.set(`hole_${i + 1}_si2`, index));
   }
   draft.tees.forEach((tee, i) => {
+    // #3101 PR 2: en lagret tee beholder id-en, så ruta retter den i stedet for å lage en ny.
+    if (tee.id) form.set(`tee_${i}_id`, tee.id);
     form.set(`tee_${i}_name`, tee.name);
     form.set(`tee_${i}_color`, tee.color);
     form.set(`tee_${i}_length_meters`, tee.length_meters);

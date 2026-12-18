@@ -21,6 +21,8 @@ import {
   teeLengthLabel,
   teeMaxReached,
   teeNameDuplicate,
+  COURSE_CHANGE_TEXT,
+  describeCourseChangeFailure,
 } from './courseCopy';
 
 const { form, door, errors, similar } = source.courseForm;
@@ -160,5 +162,32 @@ describe('app-egne setninger', () => {
     expect(isFinishedSentence(COURSE_TEXT.parTapHint)).toBe(true);
     expect(isFinishedSentence(COURSE_TEXT.addJuniors)).toBe(true);
     expect(isFinishedSentence(COURSE_TEXT.saveOffline)).toBe(true);
+  });
+});
+
+// #3101 PR 2: «Rett banen» i appen har nettets ord (#3104, `courseForm.rett`).
+describe('COURSE_CHANGE_TEXT', () => {
+  const { rett } = source.courseForm;
+  it('er nettets ord, tegn for tegn', () => {
+    expect(COURSE_CHANGE_TEXT.directHeading).toBe(rett.directHeading);
+    expect(COURSE_CHANGE_TEXT.directSubtitle('Losby')).toBe(rett.directSubtitle.replace('{name}', 'Losby'));
+    expect(COURSE_CHANGE_TEXT.proposeHeading).toBe(rett.proposeHeading);
+    expect(COURSE_CHANGE_TEXT.proposeSubtitle).toBe(rett.proposeSubtitle);
+    expect(COURSE_CHANGE_TEXT.pending('1. desember')).toBe(rett.pending.replace('{date}', '1. desember'));
+    expect(COURSE_CHANGE_TEXT.saveLabel).toBe(rett.saveLabel);
+    expect(COURSE_CHANGE_TEXT.sendLabel).toBe(rett.sendLabel);
+    expect(COURSE_CHANGE_TEXT.savedHeading).toBe(rett.savedHeading);
+    expect(COURSE_CHANGE_TEXT.savedBody('Losby')).toBe(rett.savedBody.replace('{name}', 'Losby'));
+    expect(COURSE_CHANGE_TEXT.proposedHeading).toBe(rett.proposedHeading);
+    expect(COURSE_CHANGE_TEXT.proposedBody).toBe(rett.proposedBody);
+    expect(COURSE_CHANGE_TEXT.noChanges).toBe(errors.no_changes);
+    expect(COURSE_CHANGE_TEXT.holeCountLocked).toBe(errors.hole_count_locked);
+    expect(COURSE_CHANGE_TEXT.rateLimited).toBe(errors.rate_limited);
+  });
+
+  it('hver feilkode fra ruta har en setning', () => {
+    expect(describeCourseChangeFailure('rate_limited')).toBe(errors.rate_limited);
+    expect(describeCourseChangeFailure('invalid')).toBe(COURSE_TEXT.saveFailed);
+    expect(describeCourseChangeFailure('offline')).toBe(COURSE_TEXT.saveOffline);
   });
 });

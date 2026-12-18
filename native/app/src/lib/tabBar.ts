@@ -38,13 +38,13 @@ export type EnabledTabs = Record<TabKey, boolean>;
  * Hvilke faner som står på. Eierens svar 18.12: Hjem, Klubbhuset og Profil.
  * Innboks står av, og konvolutten på Hjem er døra dit som før.
  *
- * Klubbhuset er av til retting av baner er med (#3101 PR 2). Menyen kommer
- * sammen med den fanen (`tabBarOn`), så ingen ser en meny med bare Hjem og Profil.
+ * Menyen kommer sammen med Klubbhus-fanen (`visibleTabs`), så ingen ser en meny
+ * med bare Hjem og Profil. Klubbhuset kom på med retting av baner (#3101 PR 2).
  */
 export const ENABLED_TABS: EnabledTabs = {
   home: true,
   inbox: false,
-  clubhouse: false,
+  clubhouse: true,
   profile: true,
 };
 

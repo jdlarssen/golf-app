@@ -134,3 +134,96 @@ describe('addTeeToCourse', () => {
     expect(logged).toHaveBeenCalled();
   });
 });
+
+// #3101 PR 2: «Rett banen» fra Klubbhuset. Hvem som lagrer og hvem som foreslår,
+// avgjør ruta; appen leser regelen (`courseEditMode`) bare for ordene.
+describe('fetchCourseForChange', () => {
+  useWebRoute();
+
+  function rig({
+    access = { created_by: 'me', fixed_at: null as string | null },
+    isAdmin = false,
+    pending = null as { created_at: string } | null,
+    accessError = null as { message: string } | null,
+  } = {}) {
+    const { queryStub, routeFrom, stepArgs } = mocks();
+    const accessStub = queryStub({ data: accessError ? null : access, error: accessError });
+    const proposals = queryStub({ data: pending, error: null });
+    routeFrom({
+      courses: [accessStub, queryStub({ data: { name: 'Losby', nine_holes: false }, error: null })],
+      users: [queryStub({ data: { is_admin: isAdmin }, error: null })],
+      course_change_proposals: [proposals],
+      course_holes: [queryStub({ data: HOLES, error: null })],
+      tee_boxes: [queryStub({ data: [YELLOW], error: null })],
+    });
+    return { proposalFilters: () => stepArgs(proposals, 'eq') };
+  }
+
+  it('din egen bane som ikke er fast: direkte, uten forslag å vise', async () => {
+    rig({ pending: { created_at: '2026-12-01T10:00:00Z' } });
+    const result = await api().fetchCourseForChange(COURSE_ID, 'me');
+    expect(result?.mode).toBe('direct');
+    expect(result?.pendingSince).toBeNull();
+    expect(result?.layout.teeBoxes).toEqual([YELLOW]);
+  });
+
+  it('en fast bane: forslag, med ditt ventende forslag', async () => {
+    const r = rig({ access: { created_by: 'me', fixed_at: '2026-11-01T10:00:00Z' }, pending: { created_at: '2026-12-01T10:00:00Z' } });
+    const result = await api().fetchCourseForChange(COURSE_ID, 'me');
+    expect(result).toMatchObject({ mode: 'propose', pendingSince: '2026-12-01T10:00:00Z' });
+    expect(r.proposalFilters()).toEqual([
+      ['course_id', COURSE_ID],
+      ['proposed_by', 'me'],
+      ['status', 'pending'],
+    ]);
+  });
+
+  it('en annens bane: forslag; admin retter direkte', async () => {
+    rig({ access: { created_by: 'other', fixed_at: null } });
+    expect((await api().fetchCourseForChange(COURSE_ID, 'me'))?.mode).toBe('propose');
+    rig({ access: { created_by: 'other', fixed_at: '2026-11-01T10:00:00Z' }, isAdmin: true });
+    expect((await api().fetchCourseForChange(COURSE_ID, 'me'))?.mode).toBe('direct');
+  });
+
+  it('en bane som ikke finnes, gir null', async () => {
+    const { queryStub, routeFrom } = mocks();
+    routeFrom({
+      courses: [queryStub({ data: null, error: null })],
+      users: [queryStub({ data: { is_admin: false }, error: null })],
+      course_change_proposals: [queryStub({ data: null, error: null })],
+    });
+    expect(await api().fetchCourseForChange(COURSE_ID, 'me')).toBeNull();
+  });
+
+  it('en lesing som feiler, kaster', async () => {
+    rig({ accessError: { message: 'nede' } });
+    await expect(api().fetchCourseForChange(COURSE_ID, 'me')).rejects.toThrow('nede');
+  });
+});
+
+describe('saveCourseChange', () => {
+  useWebRoute();
+
+  const COURSE = { name: 'Losby', nineHoles: false, holes: HOLES, teeBoxes: [YELLOW] } as never;
+
+  it('sender hele banen til ruta og sier hva den gjorde', async () => {
+    respondWith(200, { mode: 'proposed' });
+    expect(await api().saveCourseChange(COURSE_ID, COURSE)).toEqual({ ok: true, mode: 'proposed' });
+    expect(mockFetch).toHaveBeenCalledWith(
+      `${BASE_URL}/api/courses/${COURSE_ID}/change`,
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(JSON.parse(requestInit().body as string)).toEqual(COURSE);
+  });
+
+  it('uten nett går ingen kall ut', async () => {
+    mockNetwork.online = false;
+    expect(await api().saveCourseChange(COURSE_ID, COURSE)).toEqual({ ok: false, reason: 'offline' });
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('rutas feilkode kommer fram', async () => {
+    respondWith(409, { error: 'hole_count_locked' });
+    expect(await api().saveCourseChange(COURSE_ID, COURSE)).toEqual({ ok: false, reason: 'hole_count_locked' });
+  });
+});
