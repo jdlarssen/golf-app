@@ -427,15 +427,15 @@ describe('#3104: «Godkjenn» og «Avvis» på et baneforslag', () => {
   });
 
   it.each([
-    ['course_changed', 'Banen er endret etter at forslaget kom. Avvis det, så kan spilleren sende et nytt.'],
-    ['hole_count_locked', 'Banen er brukt i en runde, så antall hull kan ikke endres. Avvis forslaget.'],
-    ['forbidden', 'Bare admin kan svare på forslag til baner.'],
-    ['proposal_not_found', 'Den er allerede avgjort'],
-  ])('%s gir sin egen linje', async (reason, text) => {
+    ['course_changed', 'inbox-action-error', 'Banen er endret etter at forslaget kom. Avvis det, så kan spilleren sende et nytt.'],
+    ['hole_count_locked', 'inbox-action-error', 'Banen er brukt i en runde, så antall hull kan ikke endres. Avvis forslaget.'],
+    ['forbidden', 'inbox-action-error', 'Bare admin kan svare på forslag til baner.'],
+    ['proposal_not_found', 'inbox-status', 'Den er allerede avgjort'],
+  ])('%s gir sin egen linje', async (reason, testId, text) => {
     decideMock.mockResolvedValue({ ok: false, reason });
     await renderInbox(WITH_PROPOSAL);
     await fireEvent.press(screen.getByTestId('inbox-approve'));
-    expect(await screen.findByTestId('inbox-status')).toHaveTextContent(text);
+    expect(await screen.findByTestId(testId)).toHaveTextContent(text);
   });
 });
 
