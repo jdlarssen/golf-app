@@ -5306,7 +5306,7 @@
         "kickerAddedBy": "Added {date} by {who}",
         "kickerAdded": "Added {date}",
         "statusRestored": "Tee reopened. It is visible in the list again and can be selected for new games.",
-        "statusFixed": "The course is now a fixed course. Changes from others become proposals to you.",
+        "statusFixed": "The course is now a fixed course. Changes from players come here as proposals.",
         "statusProposalApproved": "Proposal approved. The change applies from now.",
         "statusProposalRejected": "Proposal rejected. The course is as before.",
         "errors": {
