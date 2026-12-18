@@ -227,3 +227,14 @@ it('lukkes juniorkolonnen, tømmes juniortallene også på en tee som er tatt av
     expect.objectContaining({ id: 't-gul', slope_mens: 125, slope_juniors: null, course_rating_juniors: null }),
   ]);
 });
+
+it('admin på en annens bane: «Rett banen» med admin-linja, ikke «Du la inn …»', async () => {
+  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'direct', asAdmin: true, pendingSince: null });
+  const { navigation, view } = renderChange();
+  await view;
+  expect(await screen.findByTestId('course-change-subtitle-direct')).toHaveTextContent(
+    'Du er admin, så endringen gjelder med en gang.',
+  );
+  expect(navigation.setOptions).toHaveBeenCalledWith({ title: 'Rett banen' });
+  expect(screen.getByTestId('course-save')).toHaveTextContent('Lagre');
+});

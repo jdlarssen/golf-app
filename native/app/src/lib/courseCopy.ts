@@ -76,6 +76,8 @@ export const COURSE_TEXT = {
 export const COURSE_CHANGE_TEXT = {
   directHeading: 'Rett banen',
   directSubtitle: (name: string) => `Du la inn ${name}, så du kan rette den selv.`,
+  /** App-egen: admin retter i Sekretariatet på nettet, i appen her. */
+  adminSubtitle: 'Du er admin, så endringen gjelder med en gang.',
   proposeHeading: 'Foreslå en endring',
   proposeSubtitle: 'Banen er fast. Admin ser over endringen før den gjelder.',
   pending: (date: string) =>
