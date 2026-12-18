@@ -236,7 +236,7 @@ Cross-links: [docs/bug-prevention.md](bug-prevention.md) · [docs/audits/2026-06
 
 ## Generert snapshot — RLS / CHECK / triggere / SECURITY DEFINER
 
-**Kilde: prod (`glofubopddkjhymcbaph`), målt 2026-12-06.** Staging matcher prod på alt under bortsett fra uventede avvik som er rapportert i eget issue (se dok-skjema-kjøringen).
+**Kilde: prod (`glofubopddkjhymcbaph`), målt 2026-12-18.** Staging matcher prod på alt under bortsett fra uventede avvik som er rapportert i eget issue (se dok-skjema-kjøringen).
 
 **Totaler:** 54 tabeller · 149 CHECK-constraints · 65 triggere · 110 SECURITY DEFINER-funksjoner.
 
