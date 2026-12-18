@@ -16,6 +16,7 @@ export const READY_TEXT = {
   subtitle: 'Slik ser invitasjonen ut for gjengen.',
   gameNameLabel: 'Navn på runden',
   gameNamePlaceholder: 'Gi spillet et navn',
+  nameHint: 'Trykk på navnet for å endre det',
   cardKicker: 'Invitasjon',
   courseLabel: 'Bane',
   formatLabel: 'Format',
