@@ -37,6 +37,7 @@ describe('paritet med messages/no.json', () => {
     expect(READY_TEXT.publishButton).toBe(ready.publishButton);
     expect(READY_TEXT.publishPending).toBe(ready.publishPending);
     expect(READY_TEXT.missingPrefix('bane')).toBe(fill(ready.missingPrefix, { items: 'bane' }));
+    expect(READY_TEXT.teeOffPast).toBe(basics.teeOffPastError);
     expect(teeName('Gul')).toBe(fill(ready.card.tee, { name: 'Gul' }));
   });
 
