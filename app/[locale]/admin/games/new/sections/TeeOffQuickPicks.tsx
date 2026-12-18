@@ -38,10 +38,11 @@ function splitTeeOff(value: string): { day: string; time: string } {
  * travels in BasicsSection's hidden field.
  *
  * `teeOffNow` is Oslo's «now» from the server, so the server and the client
- * draw the same «I dag» (defaultTeeOff.ts). With «I dag» chosen, the time
- * field's `min` is that «now»: a nudge, not the rule. The rule is
- * `isTeeOffInPast`, shown as the error under the rows (`teeOffInPast`) and
- * checked again when the server publishes.
+ * draw the same «I dag» (defaultTeeOff.ts). The time field has no `min`: a
+ * browser `min` has no grace and would block a valid save in «Rediger spill»,
+ * where the field can sit in a hidden panel. The rule is `isTeeOffInPast`,
+ * with its grace, shown as the error under the rows (`teeOffInPast`) and
+ * checked again when the server saves.
  */
 export function TeeOffQuickPicks({
   value,
@@ -85,7 +86,6 @@ export function TeeOffQuickPicks({
 
   const dayChoice = otherDayOpen || (day !== '' && day !== today) ? OTHER : day === today && day !== '' ? TODAY : '';
 
-  const minTime = dayChoice === TODAY ? splitTeeOff(teeOffNow).time || undefined : undefined;
 
   const fieldClass =
     'mt-2 h-11 w-full min-w-0 appearance-none rounded-xl border border-field-border bg-surface px-3.5 font-sans text-base tabular-nums text-text [&::-webkit-date-and-time-value]:text-left';
@@ -173,7 +173,6 @@ export function TeeOffQuickPicks({
               aria-describedby={describedBy}
               data-testid="tee-off-time"
               value={time}
-              min={minTime}
               step={60}
               onChange={(e) => commit(day, e.target.value)}
               className={`${fieldClass} font-normal`}

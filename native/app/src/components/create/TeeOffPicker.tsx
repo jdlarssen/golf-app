@@ -9,8 +9,9 @@
 // - «Tid» åpner et hjul med timer 00–23 og minutter 00–59 i hver sin kolonne, i
 //   1 minutts steg og 24-timers klokke: telefonens eget hjul (`display="spinner"`,
 //   `mode="time"`) på iPhone, og Androids spinner-dialog med `is24Hour`.
-// - En tid som har passert, kan ikke velges for «I dag» (`atTime`, nettets regel):
-//   den gamle tiden står, og feilteksten sier fra.
+// - En tid som har passert, tas imot som på nettet: feilteksten står under, og
+//   «Neste» venter (nettets `step3TeeOffPast`). Hjulet og raden viser da alltid
+//   samme tid.
 //
 // Uten `now`-propen står bare dato og tid (cupen, som ikke har «Nå»).
 import { useState } from 'react';
@@ -21,7 +22,8 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 import { formatWeekdayDayMonth } from '../../lib/homeDates';
 import { openAndroidTeeOffDate, openAndroidTeeOffTime } from '../../lib/teeOffPicker';
-import { atTime, clockText, isSameLocalDay, onDay, onToday, teeOffPassed } from '../../lib/teeOffChoice';
+import { formatClock } from '../../lib/display';
+import { atTime, currentTime, isSameLocalDay, onDay, onToday, teeOffPassed } from '../../lib/teeOffChoice';
 import { WHERE_WHEN_TEXT } from '../../lib/whereWhenCopy';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { Chips, Field, SelectRow } from './primitives';
@@ -45,26 +47,21 @@ export function TeeOffPicker({
   const { colors, ui } = useTheme();
   const [otherDayOpen, setOtherDayOpen] = useState(false);
   const [wheelOpen, setWheelOpen] = useState(false);
-  // En tid fra hjulet som hadde passert: den gamle står, og linja sier fra.
-  const [refused, setRefused] = useState(false);
   const isAndroid = Platform.OS === 'android';
-  // Tegningen leser klokka fra da steget åpnet; trykkene leser den ferske.
-  // «Klar?» og publiseringen sjekker tiden på nytt (`isTeeOffInPast`).
-  const [openedMs] = useState(() => nowMs ?? Date.now());
-  const clock = () => new Date(nowMs ?? Date.now());
+  // Klokka leses ved hver tegning, så «I dag» og en passert tid stemmer også
+  // når steget står åpent over midnatt.
+  const clock = () => currentTime(nowMs);
+  const today = clock();
 
   const nowChosen = now?.value === true;
-  const day: DayChoice = otherDayOpen || !isSameLocalDay(value, new Date(openedMs)) ? 'other' : 'today';
-  const passed = !nowChosen && teeOffPassed(value, openedMs);
+  const day: DayChoice = otherDayOpen || !isSameLocalDay(value, today) ? 'other' : 'today';
+  const passed = !nowChosen && teeOffPassed(value, today.getTime());
 
   function pickTime(time: Date) {
-    const next = atTime(value, time, clock().getTime());
-    setRefused(next === null);
-    if (next) onChange(next);
+    onChange(atTime(value, time));
   }
 
   function chooseDay(next: DayChoice) {
-    setRefused(false);
     if (next === 'today') {
       setOtherDayOpen(false);
       onChange(onToday(value, clock()));
@@ -134,7 +131,7 @@ export function TeeOffPicker({
               value={value}
               mode="date"
               display="inline"
-              minimumDate={new Date(openedMs)}
+              minimumDate={today}
               onValueChange={(_event: DateTimePickerChangeEvent, date: Date) => {
                 onChange(onDay(value, date));
                 setOtherDayOpen(false);
@@ -146,7 +143,7 @@ export function TeeOffPicker({
           <Text style={[ui.label, styles.sub]}>{WHERE_WHEN_TEXT.timeLabel}</Text>
           <SelectRow
             testID="create-teeoff-time"
-            title={clockText(value)}
+            title={formatClock(value.toISOString()) ?? ''}
             selected={wheelOpen}
             onPress={openWheel}
           />
@@ -163,7 +160,7 @@ export function TeeOffPicker({
               onDismiss={() => setWheelOpen(false)}
             />
           ) : null}
-          {refused || passed ? (
+          {passed ? (
             <Text style={ui.error} accessibilityRole="alert" testID="create-teeoff-past">
               {WHERE_WHEN_TEXT.teeOffPastError}
             </Text>
