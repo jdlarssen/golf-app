@@ -362,6 +362,20 @@ describe('teamBoardFor — finished scramble', () => {
     ]);
   });
 
+  // #3113: a player who withdrew has no chip on the card screen, so the card
+  // points at the first one on the line who is still in the game.
+  it('skips a player who withdrew', () => {
+    const withdrawn = teamBoardFor({
+      bundle: homeBundle({
+        game: { gameMode: 'texas_scramble', status: 'finished', modeConfig: { ...TEXAS, team_handicap_pct: 50 } },
+        players: players.map((p) => (p.userId === 'jonas' ? { ...p, withdrawnAt: '2026-09-29T10:00:00.000Z' } : p)),
+      }),
+      scores,
+      userId: ME,
+    })!;
+    expect(withdrawn.rows.find((r) => r.teamNumber === 2)?.cardUserId).toBe('kari');
+  });
+
   it('adds the holes to every card when a team did not play them all (#1982)', () => {
     const short = teamBoardFor({
       bundle: homeBundle({
