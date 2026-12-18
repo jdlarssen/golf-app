@@ -183,6 +183,14 @@ export type ThemeColors = {
    * `text`-fargen med lav dekning. iOS demper knappen i stedet.
    */
   pressRipple: string;
+  /**
+   * Prikkene i oppstillingsfiguren på formatkortet (#3097, `lineupFigure`):
+   * en spiller alene — webbens `--lineup-solo`.
+   */
+  lineupSolo: string;
+  /** De to sidene som møtes i figuren — webbens `--player-a` og `--player-b`. */
+  playerA: string;
+  playerB: string;
 };
 
 /**
@@ -256,6 +264,9 @@ export const PALETTES: Record<Scheme, ThemeColors> = {
     placeDiscEdge: '#E5E0D3',
     placeDiscRing: '#9A9180',
     pressRipple: 'rgba(26, 46, 31, 0.12)',
+    lineupSolo: '#9A8F7C',
+    playerA: '#2F6D83',
+    playerB: '#C06542',
   },
   dark: {
     bg: '#14201A',
@@ -308,6 +319,9 @@ export const PALETTES: Record<Scheme, ThemeColors> = {
     placeDiscEdge: '#0F2C1F',
     placeDiscRing: '#9A9180',
     pressRipple: 'rgba(236, 229, 210, 0.12)',
+    lineupSolo: '#9A9180',
+    playerA: '#6FA3BD',
+    playerB: '#DB8A66',
   },
 };
 
@@ -632,6 +646,10 @@ export const SUNLIGHT_COLORS: ThemeColors = {
   placeDiscRing: '#9A9180',
   // #2928: ren svart, som `text` i sollys.
   pressRipple: 'rgba(0, 0, 0, 0.12)',
+  // Formatkortet (#3097). Hullsiden tegner det ikke; lys-verdiene.
+  lineupSolo: '#9A8F7C',
+  playerA: '#2F6D83',
+  playerB: '#C06542',
 };
 
 /**
