@@ -2,6 +2,8 @@
 // #2753 D3: oppsettet for formatene appen fikk i D3, med nettets ord
 // (`wizard.sections.*` i `messages/no.json`). Paritetstesten ved siden av låser
 // dem tegn for tegn.
+import { teamSizeFit } from '../../../../lib/games/teamFormatLimits';
+import type { GameMode } from '../../../../lib/scoring/modes/types';
 
 /** `wizard.sections.patsome`. */
 export const PATSOME_TEXT = {
@@ -74,7 +76,29 @@ export const TEAM_SIZE_TEXT = {
   legend: 'Velg lagstørrelse',
   sizes: { 2: 'Par', 3: 'Tremannslag', 4: '4-mann' } as Record<2 | 3 | 4, string>,
   hints: { 2: '2 spillere', 3: '3 spillere', 4: '4 spillere' } as Record<2 | 3 | 4, string>,
+  /** `wizard.teamSize.needs`: for få spillere til størrelsen. */
+  needs: (count: number) => `trenger ${count}`,
+  /** `wizard.teamSize.notWith`: antallet deles ikke i den størrelsen. */
+  notWith: (count: number) => `går ikke opp med ${count}`,
 } as const;
+
+/**
+ * Hvorfor et kort for lagstørrelsen er grått (#2453, #3097): «trenger 6» eller
+ * «går ikke opp med 10», etter den delte `teamSizeFit`, som nettets
+ * `useTeamSizeReason`. `null` når kortet kan velges; det valgte kortet er aldri
+ * grått, og uten antall (klubbturnering) kan alle velges.
+ */
+export function teamSizeReason(
+  mode: GameMode,
+  size: number,
+  count: number | null,
+  selected: boolean,
+): string | null {
+  if (selected) return null;
+  const fit = teamSizeFit(mode, size, count);
+  if (fit.kind === 'fits') return null;
+  return fit.kind === 'needs' ? TEAM_SIZE_TEXT.needs(fit.players) : TEAM_SIZE_TEXT.notWith(fit.count);
+}
 
 /** Formatene med laghandicap i prosent av lagets snitt (`TeamHandicapField`). */
 export type ScrambleMode = 'texas_scramble' | 'ambrose' | 'florida_scramble';

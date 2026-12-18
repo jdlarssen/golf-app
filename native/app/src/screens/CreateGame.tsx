@@ -35,8 +35,10 @@ import { SeatsAndDeadline, type ChecklistRow } from '../components/create/ReadyP
 import {
   playersSummary,
   playersRowParts,
+  readyChecklist,
   sourceKeyFor,
   formatRowParts,
+  type MissingForPublishCode,
 } from '../../../../lib/wizard/readyChecklistRules';
 import { readySettingsRows } from '../../../../lib/wizard/readySettingsRules';
 import {
@@ -898,6 +900,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                 onText={(patch) => setSetupText((prev) => ({ ...prev, ...patch }))}
                 fee={fee}
                 onFee={(patch) => setFee((prev) => ({ ...prev, ...patch }))}
+                playerCount={intent === 'kompis' ? playerCount : null}
               />
             ) : null
           }
@@ -992,6 +995,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             courses: courses.data,
             guestsOnly,
             clubScoped: intent === 'klubb',
+            // #3097: «Dere er N» fra steg 2 (bare kompis), som nettets `readyChecklist`.
+            expectedPlayerCount: intent === 'kompis' ? playerCount : undefined,
             warnings: summaryWarnings(draft, gameMode, { rosterOptional }),
             // #2441, #2753: startsperren gjelder bare spillerne på lista. En arrangør
             // som ikke spiller en klubbturnering, stoppes ikke av egen profil.
@@ -1156,12 +1161,17 @@ const SEPARATOR = ' · ';
 
 /**
  * Sjekklista på «Klar?» (#2282): Bane, Format, Tee-off og Spillere, hver med
- * status og «Endre» til steget valget bor på. Verdiene lages med nettets
- * regler (`playersSummary`, `formatRowParts`, `sourceKeyFor`).
+ * status og «Endre» til steget valget bor på. Statusen er nettets
+ * (`readyChecklist`), og verdiene lages med nettets regler (`playersSummary`,
+ * `formatRowParts`, `sourceKeyFor`, `playersRowParts`).
  *
  * - Bane er rød uten bane eller tee, Tee-off rød når tiden har passert, og
  *   Spillere rød når lista bare har gjester (#2570): de tre stopper knappen.
- * - Spillere er gul med merknadene som ikke stopper (antall, lag, profiler).
+ * - Spillere er gul med appens merknader om antall og lag. På nettet stopper de
+ *   knappen (rød rad, `missingForPublish`), og en rød rad slår «færre enn
+ *   forventet» der; her slår merknadene den på samme måte.
+ * - Ellers er Spillere gul når færre er valgt enn «Dere er N» på steg 2
+ *   (#3097, `playersWarn`), som på nettet.
  */
 export function readyChecklistRows({
   draft,
@@ -1169,6 +1179,7 @@ export function readyChecklistRows({
   courses,
   guestsOnly,
   clubScoped,
+  expectedPlayerCount,
   warnings,
   pendingProfiles,
   goTo,
@@ -1178,6 +1189,8 @@ export function readyChecklistRows({
   courses: CourseOption[] | null;
   guestsOnly: boolean;
   clubScoped: boolean;
+  /** Kompis-antallet fra steg 2; `undefined` i en klubbturnering. */
+  expectedPlayerCount?: number;
   warnings: readonly SummaryWarning[];
   /** Valgte spillere med uferdig profil, deg selv medregnet (nettets `pendingProfileCount`). */
   pendingProfiles: number;
@@ -1228,13 +1241,40 @@ export function readyChecklistRows({
   });
   const registration = draftRegistration(draft);
   const source = clubScoped ? null : READY_TEXT.source[sourceKeyFor(registration.mode)];
+
+  // Nettets statusregel. Kodene er appens sperrer: bane, tee og bare gjester.
+  // Meldingene leses ikke her (radene under har sin egen tekst).
+  const codes: MissingForPublishCode[] = [
+    ...(course ? [] : (['course'] as const)),
+    ...(tee ? [] : (['tee_box'] as const)),
+    ...(guestsOnly ? (['players'] as const) : []),
+  ];
+  const status = Object.fromEntries(
+    readyChecklist({
+      codes,
+      messages: codes.map(() => ''),
+      teeOffPastMessage: teeOffPast ? READY_TEXT.teeOffPast : null,
+      intent: clubScoped ? 'klubb' : 'kompis',
+      expectedPlayerCount,
+      selectedCount: ids.length,
+      lockGameMode: false,
+      gameMode: mode,
+      guestOnly: guestsOnly ? 'block' : 'none',
+    }).map((row) => [row.key, row.status]),
+  ) as Record<'course' | 'format' | 'teeOff' | 'players', 'ok' | 'warn' | 'block'>;
+
   // Nettets `playersRowParts`: en gul rad har setningen i stedet for antallet,
   // og «N venter på profil» står foran den (#2441).
-  const playersWarn = warnings.length > 0;
+  const appWarn = warnings.length > 0;
+  const playersStatus = status.players === 'block' ? 'block' : appWarn ? 'warn' : status.players;
   const playersValue = playersRowParts({
-    status: playersWarn ? 'warn' : 'ok',
+    status: playersStatus === 'warn' ? 'warn' : 'ok',
     selectedCount: ids.length,
-    value: playersWarn ? warnings.map((w) => w.text).join(' ') : playersSummaryText(summary),
+    value: appWarn
+      ? warnings.map((w) => w.text).join(' ')
+      : playersStatus === 'warn'
+        ? READY_TEXT.playersWarn(ids.length, expectedPlayerCount ?? 0)
+        : playersSummaryText(summary),
     pendingNote: pendingProfiles > 0 ? READY_TEXT.pendingProfiles(pendingProfiles) : null,
     source,
   }).join(SEPARATOR);
@@ -1243,7 +1283,7 @@ export function readyChecklistRows({
     {
       key: 'course',
       label: READY_TEXT.courseLabel,
-      status: missingCourse.length > 0 ? 'block' : 'ok',
+      status: status.course,
       value:
         missingCourse.length > 0
           ? READY_TEXT.missingPrefix(missingCourse.join(', '))
@@ -1253,21 +1293,21 @@ export function readyChecklistRows({
     {
       key: 'format',
       label: READY_TEXT.formatLabel,
-      status: 'ok',
+      status: status.format,
       value: formatValue,
       onEdit: () => goTo('format'),
     },
     {
       key: 'teeOff',
       label: READY_TEXT.teeOffLabel,
-      status: teeOffPast ? 'block' : 'ok',
+      status: status.teeOff,
       value: teeOffPast ? READY_TEXT.teeOffPast : when ? checklistTeeOffText(when) : '',
       onEdit: () => goTo('course'),
     },
     {
       key: 'players',
       label: READY_TEXT.playersLabel,
-      status: guestsOnly ? 'block' : playersWarn ? 'warn' : 'ok',
+      status: playersStatus,
       value: guestsOnly ? GUESTS_ONLY_NOTE : playersValue,
       onEdit: () => goTo('players'),
     },
