@@ -35,13 +35,15 @@ export function osloParts(date: Date): ZoneParts {
   return zoneParts(date, OSLO);
 }
 
-export function formatTeeOffTime(date: Date): string {
-  const { hour, minute } = osloParts(date);
+/** «HH:MM» of the tee-off in `zone` (#3099: the round's zone; Oslo by default). */
+export function formatTeeOffTime(date: Date, zone: string = OSLO): string {
+  const { hour, minute } = zoneParts(date, zone);
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
-export function formatTeeOffDate(date: Date): string {
-  const { day, month, weekday } = osloParts(date);
+/** «tor. 14. mai» of the tee-off in `zone` (#3099: the round's zone; Oslo by default). */
+export function formatTeeOffDate(date: Date, zone: string = OSLO): string {
+  const { day, month, weekday } = zoneParts(date, zone);
   return `${DAY_NAMES[weekday]} ${day}. ${MONTH_NAMES[month]}`;
 }
 
@@ -52,7 +54,7 @@ export function formatDayMonth(date: Date): string {
   return `${day}. ${MONTH_NAMES[month]}`;
 }
 
-export function expectedFirstScoreTime(teeOff: Date): string {
+export function expectedFirstScoreTime(teeOff: Date, zone: string = OSLO): string {
   // Add 30 minutes to the absolute instant (this is TZ-safe — Date math
   // is on UTC milliseconds), then read the Oslo wall-clock minute and
   // ceiling-round to the next 5-minute mark. If rounding pushes minute to
@@ -61,11 +63,11 @@ export function expectedFirstScoreTime(teeOff: Date): string {
   // Oslo even across hour, day or DST boundaries.
   const plus30Ms = teeOff.getTime() + 30 * 60 * 1000;
   const plus30 = new Date(plus30Ms);
-  const { minute } = osloParts(plus30);
+  const { minute } = zoneParts(plus30, zone);
   const rounded = Math.ceil(minute / 5) * 5;
   const delta = rounded - minute; // 0..5
   const final = new Date(plus30Ms + delta * 60 * 1000);
-  return formatTeeOffTime(final);
+  return formatTeeOffTime(final, zone);
 }
 
 // English short months, without a dot. Norwegian uses MONTH_NAMES above.
