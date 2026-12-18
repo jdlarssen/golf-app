@@ -92,6 +92,7 @@ function makeItem(overrides: Partial<CoursesLedgerItem> = {}): CoursesLedgerItem
     has_ladies_tee: false,
     has_juniors_tee: false,
     active_game_count: 0,
+    pending_proposals: 0,
     last_played_at: null,
     ...overrides,
   };
@@ -114,6 +115,7 @@ const ITEMS: CoursesLedgerItem[] = [
     has_ladies_tee: true,
     has_juniors_tee: false,
     active_game_count: 2,
+    pending_proposals: 0,
     last_played_at: '2026-05-22T15:00:00Z',
   }),
   makeItem({
@@ -125,6 +127,7 @@ const ITEMS: CoursesLedgerItem[] = [
     has_ladies_tee: true,
     has_juniors_tee: true,
     active_game_count: 0,
+    pending_proposals: 0,
     last_played_at: null, // aldri spilt
   }),
   makeItem({
@@ -136,6 +139,7 @@ const ITEMS: CoursesLedgerItem[] = [
     has_ladies_tee: false,
     has_juniors_tee: false,
     active_game_count: 5,
+    pending_proposals: 0,
     last_played_at: '2026-05-24T10:00:00Z',
   }),
 ];

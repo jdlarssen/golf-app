@@ -4,6 +4,7 @@ import { useMemo, useTransition } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
+import { MiniChip } from '@/components/ui/MiniChip';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { LedgerHeader } from '@/components/admin/LedgerHeader';
 import { formatShortOsloDayMonthLocale } from '@/lib/i18n/format';
@@ -28,6 +29,8 @@ export type CoursesLedgerItem = {
   has_juniors_tee: boolean;
   active_game_count: number;
   last_played_at: string | null;
+  /** #3104 B7: proposals waiting for «Godkjenn» or «Avvis». */
+  pending_proposals: number;
 };
 
 export type SortBy =
@@ -333,9 +336,16 @@ export function CoursesLedgerClient({
                   }}
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-serif text-base font-medium tracking-[-0.005em] text-text">
-                      {course.name}
-                    </p>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <p className="truncate font-serif text-base font-medium tracking-[-0.005em] text-text">
+                        {course.name}
+                      </p>
+                      {course.pending_proposals > 0 && (
+                        <MiniChip tone="waiting" className="tabular-nums">
+                          {t('pendingProposals', { count: course.pending_proposals })}
+                        </MiniChip>
+                      )}
+                    </div>
                     <p className="mt-0.5 truncate font-sans text-[11.5px] tabular-nums text-muted">
                       {rowKicker(course, t, locale)}
                     </p>

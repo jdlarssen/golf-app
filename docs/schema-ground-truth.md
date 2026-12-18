@@ -23,6 +23,14 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 
 ---
 
+## `courses.fixed_at` and `course_change_proposals` (0265, #3104)
+
+- `courses.fixed_at` set = a fixed course («fast bane»); `fixed_by` is the admin who took it in, null when a round by someone other than the creator fixed it (trigger `games_fix_course_on_foreign_use`). Only admins and our own SECURITY DEFINER code change `fixed_at`, `fixed_by` or `created_by` (`guard_courses_fixed_columns`).
+- `can_edit_course_directly(course_id)`: admin, or the creator while `fixed_at` is null. The creator policies on `courses`, `course_holes` and `tee_boxes` use it; its TS twin is `lib/courses/courseAccess.ts`.
+- `course_change_proposals`: `payload` is the whole course as it should become (`ParsedCourseForm`), `status` `pending | approved | rejected`, one pending row per player and course. Only `approve_course_proposal`, `reject_course_proposal` (and `fix_course`) decide; all three refuse non-admins.
+
+---
+
 ## `game_players`
 
 - There is **no `status` column**. Lifecycle is encoded in timestamp columns:

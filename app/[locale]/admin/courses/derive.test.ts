@@ -97,9 +97,25 @@ describe('deriveCourseItem', () => {
       updated_at: '2026-04-01T12:00:00Z',
       tee_boxes: [],
       games: [],
+      course_change_proposals: [],
       ...overrides,
     };
   }
+
+  it('#3104: teller bare forslag som venter', () => {
+    const item = deriveCourseItem(
+      makeRow({
+        course_change_proposals: [
+          { status: 'pending' },
+          { status: 'approved' },
+          { status: 'pending' },
+          { status: 'rejected' },
+        ],
+      }),
+    );
+    expect(item.pending_proposals).toBe(2);
+    expect(deriveCourseItem(makeRow()).pending_proposals).toBe(0);
+  });
 
   it('inkluderer last_played_at i avledet item', () => {
     const item = deriveCourseItem(

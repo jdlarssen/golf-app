@@ -23,6 +23,12 @@ import { formatShortOsloDayMonthLocale } from '@/lib/i18n/format';
 import { playerName, type PlayerNameParts } from '@/lib/names/playerName';
 import { requireAdmin } from '@/lib/admin/auth';
 import type { AppLocale } from '@/i18n/routing';
+import { CourseFixedCard } from './CourseFixedCard';
+import { PendingProposalsSection, type PendingProposalRow } from './PendingProposalsSection';
+import { readProposalPayload } from '@/lib/courses/proposalPayload';
+import { summarizeCourseChange, SHOWN_CHANGES } from '@/lib/courses/courseChangeSummary';
+import { countFinishedRounds, loadCourseLayout } from '@/lib/courses/courseProposals';
+import { courseChangeLines, type NotificationTranslator } from '@/lib/notifications/cardContent';
 
 // Buffer mellom created_at og updated_at som regnes som «samme transaksjon»
 // — eksisterende rader fra før 0037-migrasjonen fikk updated_at = now() ved
@@ -87,8 +93,17 @@ export default async function EditCoursePage({
   const errorMessage = errorCode
     ? tEdit(`errors.${first(errorCode) ?? ''}` as Parameters<typeof tEdit>[0])
     : undefined;
+  const STATUS_KEYS = {
+    restored: 'statusRestored',
+    fixed: 'statusFixed',
+    proposal_approved: 'statusProposalApproved',
+    proposal_rejected: 'statusProposalRejected',
+  } as const;
+  const status = first(statusCode);
   const statusMessage =
-    first(statusCode) === 'restored' ? tEdit('statusRestored') : undefined;
+    status && status in STATUS_KEYS
+      ? tEdit(STATUS_KEYS[status as keyof typeof STATUS_KEYS])
+      : undefined;
 
   const { supabase } = await getEditCourseContext();
   // Page-level gate: admin-only.
@@ -100,9 +115,10 @@ export default async function EditCoursePage({
     .from('courses')
     .select(
       `
-      id, name, nine_holes, created_at, updated_at,
+      id, name, nine_holes, created_at, updated_at, fixed_at,
       created_by_user:users!courses_created_by_fkey(name, nickname),
-      updated_by_user:users!courses_updated_by_fkey(name, nickname)
+      updated_by_user:users!courses_updated_by_fkey(name, nickname),
+      fixed_by_user:users!courses_fixed_by_fkey(name, nickname)
     `,
     )
     .eq('id', id)
@@ -121,7 +137,15 @@ export default async function EditCoursePage({
 
   const kicker = buildAuditKicker(course, tEdit, locale);
 
-  const archivedTees = await getArchivedTees(supabase, id);
+  const [archivedTees, pendingProposals, tFixed, tProposals] = await Promise.all([
+    getArchivedTees(supabase, id),
+    getPendingProposals(supabase, id, locale),
+    getTranslations('admin.courses.fixed'),
+    getTranslations('admin.courses.proposals'),
+  ]);
+
+  const fixedWho = playerName(course.fixed_by_user);
+  const fixedWhen = course.fixed_at ? formatShortOsloDayMonthLocale(course.fixed_at, locale) : null;
 
   return (
     <AdminShell>
@@ -150,6 +174,35 @@ export default async function EditCoursePage({
           <Banner tone="success">{statusMessage}</Banner>
         </div>
       )}
+
+      <div className="mt-5 space-y-4">
+        <CourseFixedCard
+          courseId={id}
+          fixed={course.fixed_at !== null}
+          strings={{
+            heading: tFixed('heading'),
+            status: fixedWhen
+              ? fixedWho
+                ? tFixed('sinceBy', { date: fixedWhen, who: fixedWho })
+                : tFixed('since', { date: fixedWhen })
+              : tFixed('notFixed'),
+            body: fixedWhen ? tFixed('bodyFixed') : tFixed('bodyNotFixed'),
+            fixButton: tFixed('fixButton'),
+            fixBusy: tFixed('fixBusy'),
+          }}
+        />
+        <PendingProposalsSection
+          courseId={id}
+          proposals={pendingProposals}
+          strings={{
+            heading: tProposals('heading', { count: pendingProposals.length }),
+            approve: tProposals('approve'),
+            approveBusy: tProposals('approveBusy'),
+            reject: tProposals('reject'),
+            rejectBusy: tProposals('rejectBusy'),
+          }}
+        />
+      </div>
 
       <div className="mt-5">
         <Suspense
@@ -232,6 +285,58 @@ async function getArchivedTees(
     length_meters: t.length_meters,
     has_active_name_conflict: activeNames.has(t.name.toLowerCase()),
   }));
+}
+
+/**
+ * «Forslag som venter» (#3104 B7): each pending proposal against the course as
+ * it is now, in the same lines as the admin's inbox card. A failed read of the
+ * course or the rounds shows the proposals without lines rather than hiding
+ * them; a proposal whose payload is not a course says so.
+ */
+async function getPendingProposals(
+  supabase: Awaited<ReturnType<typeof getServerClient>>,
+  courseId: string,
+  locale: AppLocale,
+): Promise<PendingProposalRow[]> {
+  const { data, error } = await supabase
+    .from('course_change_proposals')
+    .select(
+      'id, created_at, payload, proposer:users!course_change_proposals_proposed_by_fkey(name, nickname)',
+    )
+    .eq('course_id', courseId)
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  if (!data || data.length === 0) return [];
+
+  const [layout, finished, tInbox, tProposals] = await Promise.all([
+    loadCourseLayout(supabase, courseId),
+    countFinishedRounds(supabase, courseId),
+    getTranslations('inbox'),
+    getTranslations('admin.courses.proposals'),
+  ]);
+  const t: NotificationTranslator = (key, values) =>
+    tInbox(key as Parameters<typeof tInbox>[0], values);
+
+  return data.map((row) => {
+    const after = readProposalPayload(row.payload);
+    const byline = tProposals('byline', {
+      who: playerName(row.proposer) ?? tProposals('someone'),
+      date: formatShortOsloDayMonthLocale(row.created_at, locale),
+    });
+    if (!after) return { id: row.id, byline, lines: [tProposals('badPayload')] };
+    if (!layout.ok) return { id: row.id, byline, lines: [] };
+    const summary = summarizeCourseChange(layout.course, after);
+    const lines = courseChangeLines(
+      {
+        changes: summary.changes.slice(0, SHOWN_CHANGES),
+        more_changes: Math.max(0, summary.changes.length - SHOWN_CHANGES),
+        finished_rounds: summary.holesChanged ? (finished ?? 0) : 0,
+      },
+      t,
+    );
+    return { id: row.id, byline, lines: lines.length > 0 ? lines : [tProposals('noChanges')] };
+  });
 }
 
 async function EditCourseFormBody({
