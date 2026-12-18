@@ -7,6 +7,11 @@
 // Ingen plassering og ingen pall — matchplay-familien har det ikke på web
 // heller (`isMatchplayFamily`, types.ts:113). En duell har en vinner, ikke en
 // rangering.
+//
+// #3113: på en avsluttet runde åpner et trykk på navnet til en side kortet til
+// den siden (første spiller; navneraden på kortet bytter til makkeren), med pila
+// etter navnet.
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { MatchplayHoleResult, MatchplayMatchResult } from '../../../../../lib/scoring/modes/types';
 import {
@@ -16,7 +21,10 @@ import {
   type StripCell,
   type StripOutcome,
 } from '../../lib/leaderboardModel';
-import { FONTS, useTheme, type ThemeColors } from '../../theme';
+import { openRoundCardLabel } from '../../lib/roundCardCopy';
+import { FONTS, TAP, useTheme, type ThemeColors } from '../../theme';
+import { Tap } from '../Tap';
+import { CardChevron } from './CardRow';
 import { plainBoardCard } from './Table';
 
 export interface MatchSideInfo {
@@ -34,6 +42,7 @@ export function MatchView({
   result,
   nameOf,
   resultInSentence = false,
+  onOpenCard,
 }: {
   side1: MatchSideInfo;
   side2: MatchSideInfo;
@@ -44,6 +53,8 @@ export function MatchView({
   nameOf: (userId: string) => string;
   /** Setningen over står for resultatet (#2756): kortet sier bare hvem som møttes. */
   resultInSentence?: boolean;
+  /** #3113: navnet til en side åpner kortet (avsluttet runde, deltaker). */
+  onOpenCard?: (userId: string) => void;
 }) {
   const { colors, ui } = useTheme();
   const side1Name = side1.userIds.map(nameOf).join(' & ');
@@ -56,24 +67,28 @@ export function MatchView({
     <View testID="match-view">
       <View style={[ui.card, plainBoardCard]}>
         <View style={styles.sideRow}>
-          <Text
-            style={[ui.body, styles.sideName, standing.leader === 'side1' ? styles.leading : null]}
-            testID="match-side1-name"
-          >
-            {side1Name}
-          </Text>
+          <SideOpener side={side1} name={side1Name} onOpenCard={onOpenCard} colors={colors}>
+            <Text
+              style={[ui.body, styles.sideName, standing.leader === 'side1' ? styles.leading : null]}
+              testID="match-side1-name"
+            >
+              {side1Name}
+            </Text>
+          </SideOpener>
           <Text style={[ui.muted, styles.versus]}>mot</Text>
-          <Text
-            style={[
-              ui.body,
-              styles.sideName,
-              styles.sideRight,
-              standing.leader === 'side2' ? styles.leading : null,
-            ]}
-            testID="match-side2-name"
-          >
-            {side2Name}
-          </Text>
+          <SideOpener side={side2} name={side2Name} onOpenCard={onOpenCard} colors={colors}>
+            <Text
+              style={[
+                ui.body,
+                styles.sideName,
+                styles.sideRight,
+                standing.leader === 'side2' ? styles.leading : null,
+              ]}
+              testID="match-side2-name"
+            >
+              {side2Name}
+            </Text>
+          </SideOpener>
         </View>
         {resultInSentence ? null : (
           <>
@@ -134,6 +149,40 @@ export function MatchView({
   );
 }
 
+/**
+ * Navnet til en side. Med `onOpenCard` er det en knapp med pila etter navnet,
+ * som åpner kortet til første spiller på siden; ellers bare navnet.
+ */
+function SideOpener({
+  side,
+  name,
+  onOpenCard,
+  colors,
+  children,
+}: {
+  side: MatchSideInfo;
+  name: string;
+  onOpenCard?: (userId: string) => void;
+  colors: ThemeColors;
+  children: ReactNode;
+}) {
+  const first = side.userIds[0];
+  if (!onOpenCard || first == null) return children;
+  return (
+    <Tap
+      onPress={() => onOpenCard(first)}
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      accessibilityHint={openRoundCardLabel(name)}
+      style={[styles.sideOpen, side.sideNumber === 2 && styles.sideOpenRight]}
+      testID={`match-side${side.sideNumber}-open`}
+    >
+      {children}
+      <CardChevron color={colors.muted} testID={`match-side${side.sideNumber}-chevron`} />
+    </Tap>
+  );
+}
+
 /** Ni ruter per rad, i hull-rekkefølge. Et 9-hullsspill blir én rad. */
 const CELLS_PER_ROW = 9;
 
@@ -188,6 +237,10 @@ const styles = StyleSheet.create({
   // names.
   versus: { flexShrink: 0 },
   sideRight: { textAlign: 'right' },
+  // #3113: navnet som åpner kortet, er et trykkmål på minst 44 pt, og navnet
+  // kan fortsatt bryte over flere linjer.
+  sideOpen: { flex: 1, minHeight: TAP, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  sideOpenRight: { justifyContent: 'flex-end' },
   // Egen familie, ikke `fontWeight` — expo-font velger snitt på familienavn.
   leading: { fontFamily: FONTS.sansSemiBold },
   strip: { gap: 4, paddingVertical: 8 },

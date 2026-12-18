@@ -21,6 +21,8 @@ export function SkinsView({
   settlement,
   nameOf,
   viewerUserId = null,
+  shortNameOf = nameOf,
+  onOpenCard,
 }: {
   result: SkinsResult;
   status: string;
@@ -29,6 +31,10 @@ export function SkinsView({
   nameOf: (userId: string) => string;
   /** Seeren: egen rad i stillingen heter «Deg», som på tegningen. */
   viewerUserId?: string | null;
+  /** Fornavnet i hintet på raden som åpner kortet. */
+  shortNameOf?: (userId: string) => string;
+  /** #3113: raden i stillingen åpner kortet til spilleren (avsluttet runde, deltaker). */
+  onOpenCard?: (userId: string) => void;
 }) {
   const { ui } = useTheme();
   const finished = status === 'finished';
@@ -44,7 +50,13 @@ export function SkinsView({
         currentHoleNumber={!finished && pot.kind === 'pending' ? pot.holeNumber : null}
         nameOf={nameOf}
       />
-      <SkinsStanding players={result.players} nameOf={nameOf} viewerUserId={viewerUserId} />
+      <SkinsStanding
+        players={result.players}
+        nameOf={nameOf}
+        viewerUserId={viewerUserId}
+        shortNameOf={shortNameOf}
+        onOpenCard={onOpenCard}
+      />
       {/* Luft mellom stillingskortet og linjene under. */}
       <View style={{ marginTop: 12, gap: 8 }}>
         {potLine ? (
