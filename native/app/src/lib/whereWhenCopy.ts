@@ -14,7 +14,7 @@
 // ICU-tidssonene (samme valg som `readyCopy.ts`).
 import type { RecentCourseCardLine } from '../../../../lib/wizard/recentCourseCards';
 import type { CourseChangeFailure } from '../data/courseChange';
-import { COURSE_TEXT } from './courseCopy';
+import { COURSE_CHANGE_TEXT, COURSE_TEXT } from './courseCopy';
 
 export const WHERE_WHEN_TEXT = {
   title: 'Hvor og når?',
@@ -120,11 +120,11 @@ export function describeAddTeeFailure(reason: CourseChangeFailure): string {
     case 'no_changes':
       return 'Banen har denne tee-en fra før.';
     case 'not_found':
-      return 'Fant ikke banen. Den kan være slettet.';
+      return COURSE_CHANGE_TEXT.notFound;
     case 'rate_limited':
-      return 'Du har sendt mange forslag den siste timen. Prøv igjen om en time.';
+      return COURSE_CHANGE_TEXT.rateLimited;
     case 'unauthorized':
-      return 'Du er logget ut. Logg inn igjen og prøv på nytt.';
+      return COURSE_CHANGE_TEXT.signedOut;
     case 'no-web-base-url':
     case 'read_failed':
     case 'invalid':

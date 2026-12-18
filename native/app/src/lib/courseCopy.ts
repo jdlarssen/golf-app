@@ -93,7 +93,10 @@ export const COURSE_CHANGE_TEXT = {
   loading: 'Henter banen …',
   loadFailed: 'Fikk ikke tak i banen. Sjekk nettet og prøv igjen.',
   notFound: 'Fant ikke banen. Den kan være slettet.',
+  signedOut: 'Du er logget ut. Logg inn igjen og prøv på nytt.',
   retry: 'Prøv igjen',
+  /** Toppen mens banen lastes, før vi vet om det blir «Rett banen» (nettets `rett.kicker`). */
+  kicker: 'Bane',
 } as const;
 
 /** Linja når «Rett banen» ikke gikk gjennom. Ingen `default`: en ny kode gir rød `tsc`. */
@@ -115,7 +118,7 @@ export function describeCourseChangeFailure(reason: CourseChangeFailure): string
     case 'not_found':
       return COURSE_CHANGE_TEXT.notFound;
     case 'unauthorized':
-      return 'Du er logget ut. Logg inn igjen og prøv på nytt.';
+      return COURSE_CHANGE_TEXT.signedOut;
     case 'no-web-base-url':
     case 'read_failed':
     case 'invalid':

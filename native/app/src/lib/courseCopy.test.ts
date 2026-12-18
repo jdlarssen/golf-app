@@ -183,6 +183,7 @@ describe('COURSE_CHANGE_TEXT', () => {
     expect(COURSE_CHANGE_TEXT.noChanges).toBe(errors.no_changes);
     expect(COURSE_CHANGE_TEXT.holeCountLocked).toBe(errors.hole_count_locked);
     expect(COURSE_CHANGE_TEXT.rateLimited).toBe(errors.rate_limited);
+    expect(COURSE_CHANGE_TEXT.kicker).toBe(rett.kicker);
   });
 
   it('hver feilkode fra ruta har en setning', () => {
