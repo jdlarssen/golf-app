@@ -12,14 +12,14 @@
 // #3113: på en avsluttet runde åpner raden kortet til spilleren
 // (`onOpenCard`), med pila ytterst som tegn. Reaksjonene (#2754) er tatt ut av
 // appen; raden var før knappen til dem.
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { toneKey, visibleBoardRows } from '../../../../../lib/leaderboard/boardRules';
 import type { ScoreTone } from '../../../../../lib/scoring/scoreTone';
 import { BOARD_APP_TEXT, BOARD_TEXT } from '../../lib/boardCopy';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
-import { ChevronIcon } from '../icons/Icons';
+import { CARD_CHEVRON_W, CardChevron, CardRow } from './CardRow';
 import { Medal } from './Medal';
 import { RESULT_TEXT_CAP } from './resultTextCap';
 import { formatMessage } from '../../lib/kavalkadeCopy';
@@ -41,8 +41,6 @@ import {
 const PLACE_W = 44;
 const HOLES_W = 46;
 const TOTAL_W = 58;
-/** #3113: pila ytterst på raden som åpner kortet. */
-const CHEVRON_W = 14;
 
 export function SoloBoard({
   model,
@@ -94,7 +92,7 @@ export function SoloBoard({
           <Text maxFontSizeMultiplier={headCap} style={[styles.headText, styles.center, { width: TOTAL_W, color: colors.onStrongWarm }]}>
             {model.totalHeading}
           </Text>
-          {onOpenCard ? <View style={{ width: CHEVRON_W }} /> : null}
+          {onOpenCard ? <View style={{ width: CARD_CHEVRON_W }} /> : null}
         </View>
 
         {visible.map((item) =>
@@ -155,7 +153,7 @@ function BoardRow({
   const nameRings = [BOARD_PLAQUE_SHADOW, live && row.leader ? ring : null, winner ? ring : null].filter(Boolean);
 
   return (
-    <RowFrame
+    <CardRow
       onPress={onOpenCard ? () => onOpenCard(row.userId) : undefined}
       hint={openRoundCardLabel(row.shortName)}
       style={[styles.row, !live && { minHeight: winner ? 54 : 44 }]}
@@ -269,54 +267,8 @@ function BoardRow({
         </Text>
       </View>
 
-      {onOpenCard ? (
-        <View style={styles.chevron} testID={`board-row-${row.userId}-chevron`}>
-          <ChevronIcon direction="right" color={colors.onStrongWarm} size={16} strokeWidth={2} />
-        </View>
-      ) : null}
-    </RowFrame>
-  );
-}
-
-/**
- * Raden. Åpner den kortet, er den én knapp; ellers en flate uten trykk. Begge
- * er ett element for skjermleseren, med plass, tall og hull i én setning:
- * skiltene alene sier ikke hva tallene er.
- */
-function RowFrame({
-  onPress,
-  hint,
-  label,
-  style,
-  testID,
-  children,
-}: {
-  onPress?: () => void;
-  /** «Se kortet til Kari», det knappen gjør. */
-  hint: string;
-  label: string;
-  style: StyleProp<ViewStyle>;
-  testID: string;
-  children: ReactNode;
-}) {
-  if (!onPress) {
-    return (
-      <View style={style} accessible accessibilityLabel={label} testID={testID}>
-        {children}
-      </View>
-    );
-  }
-  return (
-    <Tap
-      style={style}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-      testID={testID}
-    >
-      {children}
-    </Tap>
+      {onOpenCard ? <CardChevron color={colors.onStrongWarm} testID={`board-row-${row.userId}-chevron`} /> : null}
+    </CardRow>
   );
 }
 
@@ -491,7 +443,6 @@ const styles = StyleSheet.create({
   dotsLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, height: 13 },
   dots: { flexDirection: 'row', gap: 4, marginTop: 5 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  chevron: { width: CHEVRON_W, alignItems: 'center', justifyContent: 'center' },
   // Tegningen laster bare Fraunces 500 og 600, så hull-tallet uten vekt
   // tegnes i 500-snittet.
   holes: { ...fraunces(500, 18) },
