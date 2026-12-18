@@ -5,6 +5,7 @@ import {
   resolveTeeGender,
   teeAvailabilityOf,
   teeChoiceToDb,
+  teeChoiceFromDb,
 } from './teeChoice';
 import type { TeeBoxRatings } from './teeRating';
 
@@ -101,5 +102,12 @@ describe('profileTeeGender (#2209)', () => {
     ['junior på tee uten juniorrating', JUNIOR, { ...FULL_TEE, slope_juniors: null }, 'mens'],
   ] as const)('%s', (_label, profile, tee, expected) => {
     expect(profileTeeGender(profile, tee)).toBe(expected);
+  });
+});
+
+describe('teeChoiceFromDb (#3097)', () => {
+  it('is the inverse of teeChoiceToDb, and unknown is M', () => {
+    for (const c of ['M', 'D', 'J'] as const) expect(teeChoiceFromDb(teeChoiceToDb(c))).toBe(c);
+    expect(teeChoiceFromDb('other')).toBe('M');
   });
 });

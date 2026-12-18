@@ -28,7 +28,7 @@
 import { Alert } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { BundlePlayer, GameBundle } from '../../data/gameBundle';
-import { reopenScorecard, setPlayerTeam, withdrawPlayer } from '../../data/rosterActions';
+import { reopenScorecard, setPlayerTeam, setPlayerTeeGender, withdrawPlayer } from '../../data/rosterActions';
 import { startRoundNow } from '../../data/startGame';
 import { withdrawSelf } from '../../data/withdrawSelf';
 import { inviteToGame } from '../../data/inviteToGame';
@@ -38,6 +38,7 @@ import { mockQueueState, queuedStroke, resetQueue } from '../../test/queueGateMo
 import { OrganiserSection } from './OrganiserSection';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
+jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
 // K11-2a: køsperren tømmer køen ved fokus; uten en hel NavigationContainer er
 // fokus det samme som montering.
 jest.mock('@react-navigation/native', () => ({
@@ -57,6 +58,7 @@ jest.mock('../../data/rosterActions', () => ({
   reopenScorecard: jest.fn(async () => ({ ok: true, alreadyDone: false })),
   setPlayerFlight: jest.fn(async () => ({ ok: true, alreadyDone: false })),
   setPlayerTeam: jest.fn(async () => ({ ok: true, alreadyDone: false })),
+  setPlayerTeeGender: jest.fn(async () => ({ ok: true, alreadyDone: false })),
   undoWithdrawPlayer: jest.fn(async () => ({ ok: true, alreadyDone: false })),
   withdrawPlayer: jest.fn(async () => ({ ok: true, alreadyDone: false })),
 }));
@@ -715,3 +717,43 @@ describe('OrganiserSection — køsperren (K11-2a)', () => {
   });
 });
 
+
+// #3097 tillegg 2 og kriterium 20: kategoritegnet på raden, bare før start.
+describe('OrganiserSection — «Endre tee»', () => {
+  const ratings = {
+    lengthMeters: null,
+    slopeMens: 125,
+    courseRatingMens: 70.1,
+    parTotalMens: 72,
+    slopeLadies: 112,
+    courseRatingLadies: 64.6,
+    parTotalLadies: 72,
+    slopeJuniors: null,
+    courseRatingJuniors: null,
+    parTotalJuniors: null,
+  };
+
+  it('planlagt: tegnet viser kategorien, og arket lagrer en ny', async () => {
+    const onChanged = jest.fn();
+    const b: GameBundle = { ...bundle('scheduled'), teeRatings: ratings };
+    await render(
+      <OrganiserSection bundle={b} userId={ME} onChanged={onChanged} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
+    );
+    const sign = screen.getByTestId(`organiser-tee-${MATE}`);
+    expect(sign).toHaveTextContent('Herre');
+    await fireEvent.press(sign);
+    expect(screen.getByTestId(`organiser-tee-${MATE}-option-J`).props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByTestId(`organiser-tee-${MATE}-option-D`));
+    await waitFor(() => {
+      expect(setPlayerTeeGender).toHaveBeenCalledWith('game-1', MATE, 'D', { M: true, D: true, J: false });
+    });
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('startet: valget finnes ikke', async () => {
+    await render(
+      <OrganiserSection bundle={bundle('active')} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
+    );
+    expect(screen.queryByTestId(`organiser-tee-${MATE}`)).toBeNull();
+  });
+});
