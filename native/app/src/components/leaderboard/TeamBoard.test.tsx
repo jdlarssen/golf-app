@@ -24,6 +24,7 @@ const row = (teamNumber: number, rank: number, extra: Partial<TeamBoardRow> = {}
   movement: null,
   note: null,
   a11y: `team ${teamNumber}`,
+  cardUserId: `u${teamNumber}`,
   ...extra,
 });
 
@@ -122,4 +123,34 @@ it('tegner live, best ball og ferdig lagtavle i modellens form, og stripas knapp
   expect(onAction).toHaveBeenCalledTimes(1);
   await rerender(<TeamStrip strip={{ ...strip, action: null }} tabular={false} bottomInset={0} onAction={onAction} />);
   expect(screen.queryByTestId('board-strip-action')).toBeNull();
+});
+
+// #3113: på en avsluttet runde åpner kortet til laget scorekortet, med pila
+// ytterst. Uten `onOpenCard` er kortet ingen knapp.
+describe('kortet åpner scorekortet (#3113)', () => {
+  const finished: TeamBoardModel = {
+    ...live,
+    variant: 'finished',
+    rows: [row(2, 1, { cardUserId: 'anna' }), row(1, 2, { you: true, cardUserId: 'meg' }), row(3, 3, { cardUserId: null })],
+    holeCard: null,
+  };
+
+  it('uten onOpenCard er kortet ingen knapp og har ingen pil', async () => {
+    await render(<TeamBoard model={finished} />);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByTestId('team-row-2-chevron')).toBeNull();
+    expect(screen.getByTestId('team-row-2')).toHaveProp('accessibilityLabel', 'team 2');
+  });
+
+  it('med onOpenCard er hele kortet én knapp, med pila, og åpner kortet raden peker på', async () => {
+    const onOpenCard = jest.fn();
+    await render(<TeamBoard model={finished} onOpenCard={onOpenCard} />);
+    expect(screen.getAllByRole('button').map((b) => b.props.testID)).toEqual(['team-row-2', 'team-row-1']);
+    expect(screen.getByTestId('team-row-1-chevron')).toBeTruthy();
+    expect(screen.getByTestId('team-row-1')).toHaveProp('accessibilityHint', 'Se kortet til team 1');
+    await fireEvent.press(screen.getByTestId('team-row-1'));
+    expect(onOpenCard).toHaveBeenCalledWith('meg');
+    // Et lag uten noen å åpne kortet til, er ingen knapp.
+    expect(screen.queryByTestId('team-row-3-chevron')).toBeNull();
+  });
 });

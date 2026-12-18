@@ -15,6 +15,9 @@
 // lagformatene (scramble, lag-stableford, shamble, best ball) lagtavla. Båndet
 // er navigatorens header (`boardHeader`), så pila står i alle tilstander;
 // stripa nederst ligger fast utenfor rullingen.
+//
+// #3113: på en avsluttet runde åpner raden på tavla og lagtavla kortet til
+// spilleren (`RoundCard`). Reaksjonene (#2754) er tatt ut av appen.
 import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -25,10 +28,7 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
   type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { reportQuote } from '../../../../lib/games/roundReportExcerpt';
@@ -39,7 +39,6 @@ import {
   UNKNOWN_FORMAT_RESULT_MESSAGE,
 } from '../components/leaderboard/ResultView';
 import { ResultHero } from '../components/leaderboard/ResultHero';
-import { useTabBarHeight } from '../components/windowInsets';
 import { RESULT_TEXT_CAP } from '../components/leaderboard/resultTextCap';
 import { RoundReportCard } from '../components/leaderboard/RoundReportCard';
 import {
@@ -48,8 +47,6 @@ import {
 } from '../components/leaderboard/RoundReportQuote';
 import { SideTournamentSection } from '../components/leaderboard/SideTournamentSection';
 import { WithdrawnPlayers } from '../components/leaderboard/WithdrawnPlayers';
-import { ReactionsContext, type ReactionsContextValue } from '../components/leaderboard/ReactionsProvider';
-import { ReactionStrip } from '../components/leaderboard/RowReactions';
 import { BoardStrip } from '../components/leaderboard/SoloBoard';
 import { TeamStrip } from '../components/leaderboard/TeamBoard';
 import { CalmNote, LeaderTable } from '../components/leaderboard/Table';
@@ -82,6 +79,7 @@ import {
 import { holeHeaderParams } from '../lib/holeHeader';
 import { RESULT_CARD_TEXT } from '../lib/resultCardCopy';
 import { resultHeroFor, type ResultHeroModel } from '../lib/resultHero';
+import { roundCardOpen } from '../lib/roundCardChoices';
 import { SETTLEMENT_TEXT } from '../lib/settlementCopy';
 import { SHOW_SETTLEMENT_IN_APP } from '../../../../lib/launchRules';
 import { buildSideTournament } from '../lib/sideTournament';
@@ -105,9 +103,7 @@ import { choicesNotYetHere, useGameChoices } from '../lib/useChoices';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { CHOICES_MISSING_BOARD_TEXT, SEED_FAILED_TEXT } from '../lib/seedCopy';
 import { scoresGameId } from '../lib/segmentRound';
-import { canReact, gameHasReactions, reactionStripTop, revealScrollY } from '../lib/reactions';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
-import { useGameReactions } from '../lib/useGameReactions';
 import { useRoundReportArrival } from '../lib/useRoundReportArrival';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import { teeShotMinimum } from '../lib/teeShotTeams';
@@ -137,8 +133,6 @@ type ReportView = {
 const STRIP_ESTIMATE = 70;
 /** Stripa står 20 pt over bunnen (pluss sikker sone), som i tegningen. */
 const STRIP_BOTTOM = 20;
-/** Reaksjonsstripa før den er målt: raden med tittelen, knappene og luften (#2754). */
-const REACTION_STRIP_ESTIMATE = 116;
 
 /**
  * Skal sideturneringen vises for dette spillet?
@@ -379,23 +373,12 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
     );
   }, [navigation, bundle, boardFormat, hasHero, teamBand, pillText, pillLive]);
   const [stripHeight, setStripHeight] = useState(STRIP_ESTIMATE);
-
-  // #2754: reaksjonene. Lag, matchplay og Patsome koster ingen lesing og ingen kanal.
-  const reactionsOn = bundle != null && gameHasReactions(bundle.game);
-  const reactions = useGameReactions({
-    gameId,
-    userId,
-    enabled: reactionsOn,
-    canReact: reactionsOn && canReact(bundle, userId),
-    live: bundle?.game.status !== 'finished',
-  });
-  const [reactionStripHeight, setReactionStripHeight] = useState(REACTION_STRIP_ESTIMATE);
-  const scrollY = useRef(0);
-  const onBoardScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    scrollY.current = event.nativeEvent.contentOffset.y;
-  }, []);
-  const { height: windowHeight } = useWindowDimensions();
-  const tabBarHeight = useTabBarHeight();
+  // #3113: raden åpner kortet til spilleren. Kroppen spør porten
+  // (`roundCardOpen`) før den gir funksjonen til tavla.
+  const openCard = useCallback(
+    (cardUserId: string) => openOrReturn(navigation, 'RoundCard', { gameId, userId: cardUserId }),
+    [navigation, gameId],
+  );
 
   // #2632: historien fra pressetribunen, når runden er ferdig og den finnes.
   const finishedGame = bundle?.game.status === 'finished';
@@ -443,26 +426,6 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
       animated: !reduceMotion,
     });
   }, [bodyTop, reportTop, reduceMotion]);
-  // Tavla flytter seg ikke, men en rad nederst må stå over stripa.
-  const onRowOpened = useCallback(
-    (rowBottom: number) => {
-      const stripTop = reactionStripTop({
-        windowHeight,
-        tabBarHeight,
-        bottomInset: insets.bottom,
-        stripBottom: STRIP_BOTTOM,
-        stripHeight: reactionStripHeight,
-      });
-      const y = revealScrollY({ rowBottom, stripTop, scrollY: scrollY.current });
-      if (y === null) return;
-      requestAnimationFrame(() => scrollRef.current?.scrollTo({ y, animated: !reduceMotion }));
-    },
-    [insets.bottom, reactionStripHeight, reduceMotion, tabBarHeight, windowHeight],
-  );
-  const reactionsValue = useMemo<ReactionsContextValue | null>(
-    () => (reactionsOn ? { ...reactions, onRowOpened } : null),
-    [onRowOpened, reactions, reactionsOn],
-  );
   const quote = report ? reportQuote(report) : null;
   const reportFor = (variant: RoundReportQuoteVariant): ReportView | null =>
     report && quote ? { report, quote, variant } : null;
@@ -541,6 +504,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
               roundReport={reportFor('team')}
               onReadMore={readMore}
               onReportLayout={onReportLayout}
+              onOpenCard={openCard}
             />
           </View>
         </ScrollView>
@@ -561,156 +525,112 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   if (boardFormat) {
     const stripBottom = STRIP_BOTTOM + insets.bottom;
     const strip = soloBoard?.strip ?? null;
-    const reacting = reactions.target !== null;
     return (
-      <ReactionsContext.Provider value={reactionsValue}>
-        <View style={[styles.screen, { backgroundColor: colors.bg }]}>
-          {focused ? <StatusBar style="light" /> : null}
-          <ScrollView
-            ref={scrollRef}
-            onScroll={onBoardScroll}
-            scrollEventThrottle={16}
-            contentContainerStyle={[
-              styles.boardScroll,
-              // Sideturneringen og «Vis alle» skal ikke havne bak stripa.
-              {
-                paddingBottom: reacting
-                  ? reactionStripHeight + stripBottom + 12
-                  : strip
-                    ? stripHeight + stripBottom + 12
-                    : stripBottom,
-              },
-            ]}
-            testID="leaderboard-screen"
-          >
-            {/* Båndets siste 8 pt, bak tavleflatens øvre kant (tegningens -8). */}
-            <View style={[styles.bandTail, { backgroundColor: colors.surfaceStrong }]} />
-            {seedFailed && !hasHero ? (
-              <Text style={[ui.muted, styles.boardSeed]} testID="leaderboard-seed-failed">
-                {SEED_FAILED_TEXT}
-              </Text>
-            ) : null}
-            <View style={soloBoard ? null : styles.plainBody} onLayout={onBodyLayout}>
-              <LeaderboardBody
-                bundle={bundle}
-                scores={scores}
-                extras={extras}
-                sideWinners={sideWinners}
-                soloBoard={soloBoard}
-                resultHero={heroFor()}
-                roundReport={reportFor('solo')}
-                onReadMore={readMore}
-                onReportLayout={onReportLayout}
-              />
-            </View>
-          </ScrollView>
-          {reacting ? (
-            <ReactionStrip bottom={stripBottom} onLayout={setReactionStripHeight} />
-          ) : strip ? (
-            <BoardStrip
-              strip={strip}
-              finished={soloBoard?.variant === 'finished'}
-              bottom={stripBottom}
-              textCap={hasHero ? RESULT_TEXT_CAP : undefined}
-              onLayout={setStripHeight}
-              onAction={() => onStripAction(strip.action)}
-            />
+      <View style={[styles.screen, { backgroundColor: colors.bg }]}>
+        {focused ? <StatusBar style="light" /> : null}
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={[
+            styles.boardScroll,
+            // Sideturneringen og «Vis alle» skal ikke havne bak stripa.
+            { paddingBottom: strip ? stripHeight + stripBottom + 12 : stripBottom },
+          ]}
+          testID="leaderboard-screen"
+        >
+          {/* Båndets siste 8 pt, bak tavleflatens øvre kant (tegningens -8). */}
+          <View style={[styles.bandTail, { backgroundColor: colors.surfaceStrong }]} />
+          {seedFailed && !hasHero ? (
+            <Text style={[ui.muted, styles.boardSeed]} testID="leaderboard-seed-failed">
+              {SEED_FAILED_TEXT}
+            </Text>
           ) : null}
-        </View>
-      </ReactionsContext.Provider>
+          <View style={soloBoard ? null : styles.plainBody} onLayout={onBodyLayout}>
+            <LeaderboardBody
+              bundle={bundle}
+              scores={scores}
+              extras={extras}
+              sideWinners={sideWinners}
+              soloBoard={soloBoard}
+              resultHero={heroFor()}
+              roundReport={reportFor('solo')}
+              onReadMore={readMore}
+              onReportLayout={onReportLayout}
+              onOpenCard={openCard}
+            />
+          </View>
+        </ScrollView>
+        {strip ? (
+          <BoardStrip
+            strip={strip}
+            finished={soloBoard?.variant === 'finished'}
+            bottom={stripBottom}
+            textCap={hasHero ? RESULT_TEXT_CAP : undefined}
+            onLayout={setStripHeight}
+            onAction={() => onStripAction(strip.action)}
+          />
+        ) : null}
+      </View>
     );
   }
 
-  const plainStripBottom = STRIP_BOTTOM + insets.bottom;
-
   // #2756: et avsluttet spill i et format uten tavle får resultatets topp, med
-  // tabellen under i vanlig luft. Reaksjonene står som på stillingen ellers.
+  // tabellen under i vanlig luft.
   if (hasHero) {
     return (
-      <ReactionsContext.Provider value={reactionsValue}>
-        <View style={[styles.screen, { backgroundColor: colors.bg }]}>
-          {focused ? <StatusBar style="light" /> : null}
-          <ScrollView
-            ref={scrollRef}
-            onScroll={onBoardScroll}
-            scrollEventThrottle={16}
-            contentContainerStyle={[
-              styles.boardScroll,
-              {
-                paddingBottom:
-                  reactions.target !== null
-                    ? reactionStripHeight + plainStripBottom + 12
-                    : 20 + insets.bottom,
-              },
-            ]}
-            testID="leaderboard-screen"
-          >
-            <View onLayout={onBodyLayout}>
-              <LeaderboardBody
-                bundle={bundle}
-                scores={scores}
-                extras={extras}
-                sideWinners={sideWinners}
-                resultHero={heroFor()}
-                // Sitatet står i samme bånd som toppen, med lagtavlas krem.
-                roundReport={reportFor('team')}
-                onReadMore={readMore}
-                onReportLayout={onReportLayout}
-              />
-            </View>
-          </ScrollView>
-          {reactions.target !== null ? (
-            <ReactionStrip bottom={plainStripBottom} onLayout={setReactionStripHeight} />
-          ) : null}
-        </View>
-      </ReactionsContext.Provider>
+      <View style={[styles.screen, { backgroundColor: colors.bg }]}>
+        {focused ? <StatusBar style="light" /> : null}
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={[styles.boardScroll, { paddingBottom: 20 + insets.bottom }]}
+          testID="leaderboard-screen"
+        >
+          <View onLayout={onBodyLayout}>
+            <LeaderboardBody
+              bundle={bundle}
+              scores={scores}
+              extras={extras}
+              sideWinners={sideWinners}
+              resultHero={heroFor()}
+              // Sitatet står i samme bånd som toppen, med lagtavlas krem.
+              roundReport={reportFor('team')}
+              onReadMore={readMore}
+              onReportLayout={onReportLayout}
+            />
+          </View>
+        </ScrollView>
+      </View>
     );
   }
 
   return (
-    <ReactionsContext.Provider value={reactionsValue}>
-      <View style={styles.screen}>
-        {/* #1954 D3: formatene uten egen tavle; luften under står over systemlinja. */}
-        <ScrollView
-          ref={scrollRef}
-          onScroll={onBoardScroll}
-          scrollEventThrottle={16}
-          contentContainerStyle={[
-            ui.scroll,
-            {
-              paddingBottom:
-                reactions.target !== null
-                  ? reactionStripHeight + plainStripBottom + 12
-                  : 20 + insets.bottom,
-            },
-          ]}
-          testID="leaderboard-screen"
-        >
-          <Text style={ui.title}>{bundle.game.name}</Text>
-          <Text style={ui.muted} testID="leaderboard-subtitle">
-            {bundle.game.status === 'finished' ? 'Sluttresultat' : 'Slik står det nå'}
+    <View style={styles.screen}>
+      {/* #1954 D3: formatene uten egen tavle; luften under står over systemlinja. */}
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[ui.scroll, { paddingBottom: 20 + insets.bottom }]}
+        testID="leaderboard-screen"
+      >
+        <Text style={ui.title}>{bundle.game.name}</Text>
+        <Text style={ui.muted} testID="leaderboard-subtitle">
+          {bundle.game.status === 'finished' ? 'Sluttresultat' : 'Slik står det nå'}
+        </Text>
+        {seedFailed ? (
+          <Text style={ui.muted} testID="leaderboard-seed-failed">
+            {SEED_FAILED_TEXT}
           </Text>
-          {seedFailed ? (
-            <Text style={ui.muted} testID="leaderboard-seed-failed">
-              {SEED_FAILED_TEXT}
-            </Text>
-          ) : null}
-
-          <LeaderboardBody
-            bundle={bundle}
-            scores={scores}
-            extras={extras}
-            sideWinners={sideWinners}
-            roundReport={reportFor('plain')}
-            onReadMore={readMore}
-            onReportLayout={onReportLayout}
-          />
-        </ScrollView>
-        {reactions.target !== null ? (
-          <ReactionStrip bottom={plainStripBottom} onLayout={setReactionStripHeight} />
         ) : null}
-      </View>
-    </ReactionsContext.Provider>
+
+        <LeaderboardBody
+          bundle={bundle}
+          scores={scores}
+          extras={extras}
+          sideWinners={sideWinners}
+          roundReport={reportFor('plain')}
+          onReadMore={readMore}
+          onReportLayout={onReportLayout}
+        />
+      </ScrollView>
+    </View>
   );
 }
 
@@ -731,6 +651,7 @@ export function LeaderboardBody({
   roundReport = null,
   onReadMore,
   onReportLayout,
+  onOpenCard,
 }: {
   bundle: GameBundle;
   scores: readonly LocalScore[];
@@ -760,6 +681,11 @@ export function LeaderboardBody({
   onReadMore?: () => void;
   /** Kortets plass i kroppen, så skjermen vet hvor det er. */
   onReportLayout?: (event: LayoutChangeEvent) => void;
+  /**
+   * #3113: raden på tavla åpner kortet til spilleren. Kroppen gir den videre
+   * bare når porten er åpen (`roundCardOpen`: avsluttet runde, og du spiller).
+   */
+  onOpenCard?: (userId: string) => void;
 }) {
   const { game } = bundle;
   const { userId } = useSession();
@@ -826,6 +752,8 @@ export function LeaderboardBody({
   }
 
   const { result } = view;
+  // #3113: bare tabellen etter alle portene, i en avsluttet runde du spilte.
+  const openCard = onOpenCard && roundCardOpen(bundle, userId) ? onOpenCard : undefined;
 
   // Pengeoppgjøret (#2221) — null når formatet ikke spiller om penger eller
   // `kr_per_unit` mangler. Samme delte regel som nettsidens resultattavle, så de
@@ -893,6 +821,7 @@ export function LeaderboardBody({
         resultInSentence={resultHero?.hero.resultInSentence ?? false}
         viewerUserId={userId}
         shortNameOf={shortNameOf}
+        onOpenCard={openCard}
       />
       {/* #1954 A3: «Trukne spillere» rett under hovedresultatet, som på
           nettsiden, med samme sidemarg som sideturneringen. */}

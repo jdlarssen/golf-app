@@ -212,7 +212,7 @@ function Coin({
 }
 
 /**
- * «Stillingen»: navn, hull vunnet og skins, uten plass, medaljer og reaksjoner.
+ * «Stillingen»: navn, hull vunnet og skins, uten plass og medaljer.
  * Seerens egen rad heter «Deg», med lagtavlas tekst, som på tegningen og nettet.
  */
 export function SkinsStanding({

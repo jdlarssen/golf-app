@@ -205,6 +205,11 @@ export type TeamBoardRow = {
   note: string | null;
   /** Hele kortet som én linje for skjermleseren. */
   a11y: string;
+  /**
+   * #3113: kortet raden åpner etter runden: den første på navnelinja. Et lag
+   * med én ball har lagets kort uansett hvem som er valgt.
+   */
+  cardUserId: string | null;
 };
 
 /** «Ditt lag på hull N»: overskriften, hvem sin ball som talte (best ball) og scoren. */
@@ -461,6 +466,7 @@ function liveBoard(
         note: null,
         you,
       }),
+      cardUserId: team.ids[0] ?? null,
     };
   });
 
@@ -652,6 +658,7 @@ function finishedBoard(
         note: rowNote,
         you,
       }),
+      cardUserId: team.ids[0] ?? null,
     };
   });
 

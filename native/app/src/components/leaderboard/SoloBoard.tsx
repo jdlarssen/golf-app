@@ -9,13 +9,17 @@
 // Stripa nederst («Din runde», «Ditt resultat») er en egen komponent fordi
 // skjermen legger den fast over innholdet, utenfor rullingen.
 //
-// #2754: reaksjonene (`RowReactions.tsx`). Uten provider er tavla som før.
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+// #3113: på en avsluttet runde åpner raden kortet til spilleren
+// (`onOpenCard`), med pila ytterst som tegn. Reaksjonene (#2754) er tatt ut av
+// appen; raden var før knappen til dem.
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Tap } from '../Tap';
 import { toneKey, visibleBoardRows } from '../../../../../lib/leaderboard/boardRules';
 import type { ScoreTone } from '../../../../../lib/scoring/scoreTone';
 import { BOARD_APP_TEXT, BOARD_TEXT } from '../../lib/boardCopy';
+import { openRoundCardLabel } from '../../lib/roundCardCopy';
+import { ChevronIcon } from '../icons/Icons';
 import { Medal } from './Medal';
 import { RESULT_TEXT_CAP } from './resultTextCap';
 import { formatMessage } from '../../lib/kavalkadeCopy';
@@ -25,7 +29,6 @@ import {
   FONTS,
   TAP,
   boardRing,
-  boardSelectRing,
   boardSlabShadow,
   boardStripShadow,
   fraunces,
@@ -33,15 +36,22 @@ import {
   useTheme,
   type ThemeColors,
 } from '../../theme';
-import { useReactionsContext } from './ReactionsProvider';
-import { ReactableRow, ReactionHint, ReactionPlate } from './RowReactions';
 
 /** Kolonnene i tegningen: plass 44, spiller, hull 46 og tallet 58, med 6 mellom. */
 const PLACE_W = 44;
 const HOLES_W = 46;
 const TOTAL_W = 58;
+/** #3113: pila ytterst på raden som åpner kortet. */
+const CHEVRON_W = 14;
 
-export function SoloBoard({ model }: { model: SoloBoardModel }) {
+export function SoloBoard({
+  model,
+  onOpenCard,
+}: {
+  model: SoloBoardModel;
+  /** #3113: raden åpner kortet til spilleren. Bare på en avsluttet runde, for en deltaker. */
+  onOpenCard?: (userId: string) => void;
+}) {
   const { colors, scheme } = useTheme();
   const [showAll, setShowAll] = useState(false);
   const live = model.variant === 'live';
@@ -84,6 +94,7 @@ export function SoloBoard({ model }: { model: SoloBoardModel }) {
           <Text maxFontSizeMultiplier={headCap} style={[styles.headText, styles.center, { width: TOTAL_W, color: colors.onStrongWarm }]}>
             {model.totalHeading}
           </Text>
+          {onOpenCard ? <View style={{ width: CHEVRON_W }} /> : null}
         </View>
 
         {visible.map((item) =>
@@ -92,12 +103,11 @@ export function SoloBoard({ model }: { model: SoloBoardModel }) {
               …
             </Text>
           ) : (
-            <BoardRow key={item.userId} row={item} live={live} showHoles={model.showHoles} />
+            <BoardRow key={item.userId} row={item} live={live} showHoles={model.showHoles} onOpenCard={onOpenCard} />
           ),
         )}
 
         {live ? <Legend colors={colors} /> : null}
-        <ReactionHint color={colors.onStrongWarm} />
       </View>
 
       {canCollapse ? (
@@ -119,9 +129,18 @@ export function SoloBoard({ model }: { model: SoloBoardModel }) {
   );
 }
 
-function BoardRow({ row, live, showHoles }: { row: SoloBoardRow; live: boolean; showHoles: boolean }) {
+function BoardRow({
+  row,
+  live,
+  showHoles,
+  onOpenCard,
+}: {
+  row: SoloBoardRow;
+  live: boolean;
+  showHoles: boolean;
+  onOpenCard?: (userId: string) => void;
+}) {
   const { colors, scheme } = useTheme();
-  const selected = useReactionsContext()?.target?.userId === row.userId;
   // Lederen live har hvite skilt og ringen rundt navnet; vinneren ferdig har
   // gull fyll og ring på alle tre.
   const winner = !live && row.leader;
@@ -132,21 +151,14 @@ function BoardRow({ row, live, showHoles }: { row: SoloBoardRow; live: boolean; 
   // Små tekster på din rad er `text` i natt: `muted` er for svak mot `youFill`.
   const small = row.you && scheme === 'dark' ? colors.text : colors.muted;
   const num = live ? null : styles.tabular;
-  // Navneskiltet bærer alt: gullringen til lederen og ringen for åpen stripe.
-  const nameRings = [
-    BOARD_PLAQUE_SHADOW,
-    live && row.leader ? ring : null,
-    winner ? ring : null,
-    selected ? boardSelectRing(colors, scheme) : null,
-  ].filter(Boolean);
+  // Navneskiltet bærer gullringen til lederen.
+  const nameRings = [BOARD_PLAQUE_SHADOW, live && row.leader ? ring : null, winner ? ring : null].filter(Boolean);
 
   return (
-    <ReactableRow
-      target={{ userId: row.userId, name: row.shortName }}
+    <RowFrame
+      onPress={onOpenCard ? () => onOpenCard(row.userId) : undefined}
+      hint={openRoundCardLabel(row.shortName)}
       style={[styles.row, !live && { minHeight: winner ? 54 : 44 }]}
-      // Hele raden er ett element for skjermleseren, med plass, tall og hull
-      // i én setning; skiltene alene sier ikke hva tallene er.
-      plainAccessible
       label={row.a11y}
       testID={`board-row-${row.userId}`}
     >
@@ -210,7 +222,6 @@ function BoardRow({ row, live, showHoles }: { row: SoloBoardRow; live: boolean; 
                   />
                 ))}
               </View>
-              <ReactionPlate userId={row.userId} ink={small} />
             </View>
           </>
         ) : (
@@ -225,12 +236,10 @@ function BoardRow({ row, live, showHoles }: { row: SoloBoardRow; live: boolean; 
                 </Text>
                 {row.you ? <Text style={[styles.you, { color: colors.primary }]}>{BOARD_TEXT.you}</Text> : null}
               </View>
-              {winner ? null : <ReactionPlate userId={row.userId} ink={small} />}
             </View>
             {winner ? (
               <View style={styles.winnerSide}>
                 <Text style={[styles.winnerWord, { color: colors.accentText }]}>{BOARD_APP_TEXT.winner}</Text>
-                <ReactionPlate userId={row.userId} ink={small} />
               </View>
             ) : null}
             {row.note ? (
@@ -259,7 +268,55 @@ function BoardRow({ row, live, showHoles }: { row: SoloBoardRow; live: boolean; 
           {row.total}
         </Text>
       </View>
-    </ReactableRow>
+
+      {onOpenCard ? (
+        <View style={styles.chevron} testID={`board-row-${row.userId}-chevron`}>
+          <ChevronIcon direction="right" color={colors.onStrongWarm} size={16} strokeWidth={2} />
+        </View>
+      ) : null}
+    </RowFrame>
+  );
+}
+
+/**
+ * Raden. Åpner den kortet, er den én knapp; ellers en flate uten trykk. Begge
+ * er ett element for skjermleseren, med plass, tall og hull i én setning:
+ * skiltene alene sier ikke hva tallene er.
+ */
+function RowFrame({
+  onPress,
+  hint,
+  label,
+  style,
+  testID,
+  children,
+}: {
+  onPress?: () => void;
+  /** «Se kortet til Kari», det knappen gjør. */
+  hint: string;
+  label: string;
+  style: StyleProp<ViewStyle>;
+  testID: string;
+  children: ReactNode;
+}) {
+  if (!onPress) {
+    return (
+      <View style={style} accessible accessibilityLabel={label} testID={testID}>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <Tap
+      style={style}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      testID={testID}
+    >
+      {children}
+    </Tap>
   );
 }
 
@@ -431,10 +488,10 @@ const styles = StyleSheet.create({
   move: { ...interLine(11, 14), fontFamily: FONTS.sansSemiBold },
   same: { ...interLine(11, 14), fontFamily: FONTS.sans },
   glyph: { fontFamily: FONTS.system, fontWeight: '600' },
-  // Reaksjonene står ved prikkene og gjør aldri raden høyere.
   dotsLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 6, height: 13 },
   dots: { flexDirection: 'row', gap: 4, marginTop: 5 },
   dot: { width: 8, height: 8, borderRadius: 4 },
+  chevron: { width: CHEVRON_W, alignItems: 'center', justifyContent: 'center' },
   // Tegningen laster bare Fraunces 500 og 600, så hull-tallet uten vekt
   // tegnes i 500-snittet.
   holes: { ...fraunces(500, 18) },

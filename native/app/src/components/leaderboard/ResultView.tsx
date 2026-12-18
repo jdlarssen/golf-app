@@ -57,6 +57,7 @@ export function ResultView({
   resultInSentence = false,
   viewerUserId = null,
   shortNameOf,
+  onOpenCard,
 }: {
   result: ModeResult;
   status: string;
@@ -85,10 +86,12 @@ export function ResultView({
   viewerUserId?: string | null;
   /** Fornavnet på Nassau-kortene (#2813). Uten den står fullt navn. */
   shortNameOf?: (userId: string) => string;
+  /** #3113: raden på tavla og lagtavla åpner kortet til spilleren (avsluttet runde, deltaker). */
+  onOpenCard?: (userId: string) => void;
 }) {
   switch (result.kind) {
     case 'solo_strokeplay': {
-      if (soloBoard) return <SoloBoard model={soloBoard} />;
+      if (soloBoard) return <SoloBoard model={soloBoard} onOpenCard={onOpenCard} />;
       // Slagsummen gjelder bare hullene spilleren har ført (#1982): 12 hull
       // rangeres mot 18 uten at noe annet på skjermen sier det.
       const showHoles = showHolesColumn(
@@ -124,7 +127,7 @@ export function ResultView({
 
     case 'stableford': {
       if (result.variant === 'solo') {
-        if (soloBoard) return <SoloBoard model={soloBoard} />;
+        if (soloBoard) return <SoloBoard model={soloBoard} onOpenCard={onOpenCard} />;
         const showHoles = showHolesColumn(
           status,
           result.players.map((player) => player.holesPlayed),
@@ -152,7 +155,7 @@ export function ResultView({
           />
         );
       }
-      if (teamBoard) return <TeamBoard model={teamBoard} />;
+      if (teamBoard) return <TeamBoard model={teamBoard} onOpenCard={onOpenCard} />;
       return (
         <LeaderTable
           testID="leaderboard-table"
@@ -176,7 +179,7 @@ export function ResultView({
 
     // Ambrose og florida scramble kommer også ut som `texas_scramble`.
     case 'texas_scramble': {
-      if (teamBoard) return <TeamBoard model={teamBoard} />;
+      if (teamBoard) return <TeamBoard model={teamBoard} onOpenCard={onOpenCard} />;
       const showHoles = showHolesColumn(status, result.teams.map(teamHolesPlayed));
       return (
         <LeaderTable
@@ -210,7 +213,7 @@ export function ResultView({
     }
 
     case 'best_ball': {
-      if (teamBoard) return <TeamBoard model={teamBoard} />;
+      if (teamBoard) return <TeamBoard model={teamBoard} onOpenCard={onOpenCard} />;
       const showHoles = showHolesColumn(status, result.teams.map(teamHolesPlayed));
       return (
         <LeaderTable
@@ -236,7 +239,7 @@ export function ResultView({
     }
 
     case 'shamble': {
-      if (teamBoard) return <TeamBoard model={teamBoard} />;
+      if (teamBoard) return <TeamBoard model={teamBoard} onOpenCard={onOpenCard} />;
       const showHoles = showHolesColumn(
         status,
         result.teams.map((team) => team.holesCounted),
@@ -282,7 +285,6 @@ export function ResultView({
             rows={result.players.map((player) => ({
               key: player.userId,
               highlight: player.rank === 1,
-              reactionTarget: { userId: player.userId, name: nameOf(player.userId) },
               cells: [
                 player.rank,
                 nameOf(player.userId),
@@ -309,7 +311,6 @@ export function ResultView({
           rows={result.players.map((player) => ({
             key: player.userId,
             highlight: player.rank === 1,
-            reactionTarget: { userId: player.userId, name: nameOf(player.userId) },
             cells: [
               player.rank,
               nameOf(player.userId),
@@ -334,7 +335,6 @@ export function ResultView({
             rows={result.players.map((player) => ({
               key: player.userId,
               highlight: player.rank === 1,
-              reactionTarget: { userId: player.userId, name: nameOf(player.userId) },
               cells: [player.rank, nameOf(player.userId), player.total, player.aces],
             }))}
           />

@@ -10,10 +10,15 @@
 //
 // Stripa nederst («Laget ditt») er en egen komponent fordi skjermen legger den
 // fast over innholdet, utenfor rullingen, i full bredde.
-import { StyleSheet, Text, View } from 'react-native';
+//
+// #3113: på en avsluttet runde åpner kortet til laget scorekortet
+// (`onOpenCard`), med pila ytterst som tegn.
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Tap } from '../Tap';
 import type { TeamHoleTone } from '../../../../../lib/leaderboard/teamLiveBoard';
 import { BOARD_TEAM_TEXT } from '../../lib/boardCopy';
+import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import { Medal } from './Medal';
 import type {
   TeamBoardModel,
@@ -34,7 +39,7 @@ import {
   withAlpha,
   type ThemeColors,
 } from '../../theme';
-import { HatchBar, TavleLaasIcon } from '../icons/Icons';
+import { ChevronIcon, HatchBar, TavleLaasIcon } from '../icons/Icons';
 
 /** Plass-kolonnen i tegningen. */
 const PLACE_W = 34;
@@ -50,7 +55,14 @@ const STRIP_KICKER_DROP = browserBaseline('inter', 14, 17) - browserBaseline('in
 const STRIP_LINE = fraunces(600, 18);
 const LOCK_SUB = interLine(13, 13 * 1.35, { multiline: true });
 
-export function TeamBoard({ model }: { model: TeamBoardModel }) {
+export function TeamBoard({
+  model,
+  onOpenCard,
+}: {
+  model: TeamBoardModel;
+  /** #3113: kortet åpner scorekortet. Bare på en avsluttet runde, for en deltaker. */
+  onOpenCard?: (userId: string) => void;
+}) {
   const { colors } = useTheme();
   return (
     <View testID="team-board">
@@ -66,7 +78,7 @@ export function TeamBoard({ model }: { model: TeamBoardModel }) {
 
       <View style={[styles.cards, model.halves && styles.cardsUnderHalves]} testID="leaderboard-table">
         {model.rows.map((row) => (
-          <TeamCard key={row.teamNumber} row={row} variant={model.variant} />
+          <TeamCard key={row.teamNumber} row={row} variant={model.variant} onOpenCard={onOpenCard} />
         ))}
       </View>
 
@@ -91,7 +103,15 @@ export function TeamBoard({ model }: { model: TeamBoardModel }) {
   );
 }
 
-function TeamCard({ row, variant }: { row: TeamBoardRow; variant: TeamBoardModel['variant'] }) {
+function TeamCard({
+  row,
+  variant,
+  onOpenCard,
+}: {
+  row: TeamBoardRow;
+  variant: TeamBoardModel['variant'];
+  onOpenCard?: (userId: string) => void;
+}) {
   const { colors, scheme } = useTheme();
   const finished = variant === 'finished';
   const winner = finished && row.leader;
@@ -108,9 +128,13 @@ function TeamCard({ row, variant }: { row: TeamBoardRow; variant: TeamBoardModel
   const num = variant === 'live' ? null : styles.tabular;
   const smallText = { color: small };
   const avatars = row.leader && !finished;
+  const cardUserId = onOpenCard ? row.cardUserId : null;
 
   return (
-    <View
+    <CardFrame
+      onPress={cardUserId != null && onOpenCard ? () => onOpenCard(cardUserId) : undefined}
+      hint={openRoundCardLabel(row.name)}
+      label={row.a11y}
       style={[
         styles.card,
         styles.teamCard,
@@ -121,10 +145,6 @@ function TeamCard({ row, variant }: { row: TeamBoardRow; variant: TeamBoardModel
           boxShadow: ring,
         },
       ]}
-      // Hele kortet er ett element for skjermleseren, med plass, sum og hull i
-      // én setning.
-      accessible
-      accessibilityLabel={row.a11y}
       testID={`team-row-${row.teamNumber}`}
     >
       <View style={styles.placeCol}>
@@ -213,7 +233,54 @@ function TeamCard({ row, variant }: { row: TeamBoardRow; variant: TeamBoardModel
           {row.under}
         </Text>
       </View>
-    </View>
+
+      {cardUserId != null ? (
+        <View style={styles.chevron} testID={`team-row-${row.teamNumber}-chevron`}>
+          <ChevronIcon direction="right" color={colors.muted} size={16} strokeWidth={2} />
+        </View>
+      ) : null}
+    </CardFrame>
+  );
+}
+
+/**
+ * Kortet. Åpner det scorekortet, er det én knapp; ellers en flate uten trykk.
+ * Begge er ett element for skjermleseren, med plass, sum og hull i én setning.
+ */
+function CardFrame({
+  onPress,
+  hint,
+  label,
+  style,
+  testID,
+  children,
+}: {
+  onPress?: () => void;
+  /** «Se kortet til Lag 2», det knappen gjør. */
+  hint: string;
+  label: string;
+  style: StyleProp<ViewStyle>;
+  testID: string;
+  children: ReactNode;
+}) {
+  if (!onPress) {
+    return (
+      <View style={style} accessible accessibilityLabel={label} testID={testID}>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <Tap
+      style={style}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      testID={testID}
+    >
+      {children}
+    </Tap>
   );
 }
 
@@ -492,6 +559,8 @@ const styles = StyleSheet.create({
   holesNote: { ...interLine(11, 14), fontFamily: FONTS.sans, marginLeft: 4 },
   glyph: { fontFamily: FONTS.system, fontWeight: '600' },
   totalCol: { alignItems: 'flex-end' },
+  // #3113: pila ytterst på kortet som åpner scorekortet.
+  chevron: { width: 14, marginLeft: -4, alignItems: 'center', justifyContent: 'center' },
   total: { ...fraunces(600, 24) },
   totalWinner: { ...fraunces(600, 28) },
   under: { ...interLine(11, 14), fontFamily: FONTS.sans },

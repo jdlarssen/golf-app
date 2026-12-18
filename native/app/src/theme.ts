@@ -681,14 +681,6 @@ export function boardRing(colors: ThemeColors, scheme: Scheme): string {
 }
 
 /**
- * Ringen rundt raden stripa står åpen for (#2754, `Reaksjoner-b-*`). Salvie som
- * synes mot den mørke tavla i begge drakter; gull er for lederen.
- */
-export function boardSelectRing(colors: ThemeColors, scheme: Scheme): string {
-  return `0 0 0 2px ${scheme === 'dark' ? colors.primary : colors.live}`;
-}
-
-/**
  * Vinnermynten (#2755, `Nassau-hull-B3-*`): mynten med initialene til den som
  * vant hullet, i Nassau og Skins. Lys drakt og sollys er skoggrønn med det
  * varme blekket. Klubbhus-natt er salvie med mørkt blekk, for `surfaceStrong`
