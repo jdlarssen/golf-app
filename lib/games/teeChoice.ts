@@ -103,6 +103,14 @@ export function teeChoiceToDb(c: TeeGenderChoice): TeeGender {
 }
 
 /**
+ * #3097: the stored `game_players.tee_gender` → the choice, the inverse of
+ * `teeChoiceToDb`. Anything unknown is M, as `asTeeChoice` does.
+ */
+export function teeChoiceFromDb(g: string): TeeGenderChoice {
+  return g === 'ladies' ? 'D' : g === 'juniors' ? 'J' : 'M';
+}
+
+/**
  * The `game_players.tee_gender` a player gets when no one chose for them: the
  * profile default, clamped to the game's tee. The rule every insert path uses.
  */

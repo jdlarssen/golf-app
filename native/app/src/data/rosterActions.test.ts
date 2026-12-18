@@ -1279,3 +1279,65 @@ describe('rosterActions', () => {
     });
   });
 });
+
+// #3097 tillegg 2: «Endre tee» under «Styr spillere».
+describe('setPlayerTeeGender', () => {
+  useWebRoute();
+
+  beforeEach(() => {
+    mocks().currentDeviceUserId.mockResolvedValue(ME);
+    respondWith(200, {});
+  });
+
+  const ALL = { M: true, D: true, J: true };
+  const row = (tee_gender: string) => ({
+    data: { user_id: MATE, team_number: null, flight_number: null, tee_gender },
+    error: null,
+  });
+
+  it('skriver bare tee_gender, filtrert på runden og spilleren, og tømmer web-cachen', async () => {
+    const { queryStub, routeFrom } = mocks();
+    const update = queryStub(ONE_ROW);
+    routeFrom({ games: [queryStub(gameRow('scheduled'))], game_players: [queryStub(row('mens')), update] });
+
+    expect(await actions().setPlayerTeeGender(GAME, MATE, 'D', ALL)).toEqual({ ok: true, alreadyDone: false });
+    expect(patchOf(update, 'update')).toEqual({ tee_gender: 'ladies' });
+    expect(filtersOf(update)).toEqual([`eq(game_id,${GAME})`, `eq(user_id,${MATE})`]);
+    expect(refreshCalls()).toHaveLength(1);
+  });
+
+  it('klemmer til det rundens tee rater (#2437)', async () => {
+    const { queryStub, routeFrom } = mocks();
+    const update = queryStub(ONE_ROW);
+    routeFrom({ games: [queryStub(gameRow('scheduled'))], game_players: [queryStub(row('ladies')), update] });
+
+    await actions().setPlayerTeeGender(GAME, MATE, 'J', { M: true, D: true, J: false });
+    expect(patchOf(update, 'update')).toEqual({ tee_gender: 'mens' });
+  });
+
+  it('samme kategori: ingen skriving (nettets planRosterEdit)', async () => {
+    const { queryStub, routeFrom, supabase } = mocks();
+    routeFrom({ games: [queryStub(gameRow('scheduled'))], game_players: [queryStub(row('juniors'))] });
+
+    expect(await actions().setPlayerTeeGender(GAME, MATE, 'J', ALL)).toEqual({ ok: true, alreadyDone: true });
+    expect(supabase.from).toHaveBeenCalledTimes(2);
+  });
+
+  it('en startet runde er låst: handicapene er fryst', async () => {
+    const { queryStub, routeFrom, supabase } = mocks();
+    routeFrom({ games: [queryStub(gameRow('active'))] });
+
+    expect(await actions().setPlayerTeeGender(GAME, MATE, 'D', ALL)).toEqual({ ok: false, reason: 'roster-locked' });
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+  });
+
+  it('0 rader og raden står ikke i målet: nektet, aldri stille suksess', async () => {
+    const { queryStub, routeFrom } = mocks();
+    routeFrom({
+      games: [queryStub(gameRow('scheduled'))],
+      game_players: [queryStub(row('mens')), queryStub(ZERO_ROWS), queryStub({ data: { tee_gender: 'mens' }, error: null })],
+    });
+
+    expect(await actions().setPlayerTeeGender(GAME, MATE, 'D', ALL)).toMatchObject({ ok: false, reason: 'no-rows' });
+  });
+});

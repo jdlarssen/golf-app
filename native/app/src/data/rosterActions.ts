@@ -63,6 +63,10 @@ import {
   expectAffected,
   NoRowsAffectedError,
 } from '../../../../lib/supabase/affectedRows';
+import { planRosterEdit, type RosterTeeGender } from '../../../../lib/games/rosterEdit';
+import { clampGenderToTee, type TeeGenderAvailability } from '../../../../lib/games/clampGenderToTee';
+import { teeChoiceToDb } from '../../../../lib/games/teeChoice';
+import type { TeeGenderChoice } from '../../../../lib/games/playerGenderDefault';
 import { isAppSupportedMode } from '../lib/appFormats';
 import { maxPlayersForMode } from '../lib/rosterLimits';
 import { currentDeviceUserId, supabase } from '../supabase';
@@ -591,6 +595,71 @@ export async function setPlayerTeam(
     gameId,
     await resolveZeroRows(gameId, playerUserId, 'team_number', (row) =>
       row?.team_number === teamNumber ? done(true) : failed('no-rows'),
+    ),
+  );
+}
+
+/**
+ * #3097 tillegg 2: «Endre tee» for én spiller under «Styr spillere», bare på en
+ * planlagt runde (handicapene fryses ved start). Kategorien klemmes til det
+ * rundens tee rater (`clampGenderToTee`, #2437), og om noe skal skrives avgjør
+ * nettets egen regel for «Rediger spill» (`planRosterEdit`): bare `tee_gender`,
+ * og bare når den er en annen. RLS `game_players creator update` (0071) er
+ * porten; vakta (0147/0258) slipper en endring før start, også på egen rad.
+ */
+export async function setPlayerTeeGender(
+  gameId: string,
+  playerUserId: string,
+  tee: TeeGenderChoice,
+  availability: TeeGenderAvailability,
+): Promise<RosterActionResult> {
+  const userId = await currentDeviceUserId();
+  const notReady = refuseUnlessReady(userId);
+  if (notReady) return notReady;
+
+  const game = await loadGame(gameId);
+  if ('error' in game) return game.error;
+  if (game.row.status !== 'scheduled') return failed('roster-locked');
+
+  const { data: row, error } = await supabase
+    .from('game_players')
+    .select('user_id, team_number, flight_number, tee_gender')
+    .retry(false)
+    .eq('game_id', gameId)
+    .eq('user_id', playerUserId)
+    .maybeSingle<{ user_id: string; team_number: number | null; flight_number: number | null; tee_gender: RosterTeeGender }>();
+  if (error) return failed('db', error.message);
+  if (!row) return failed('not-found');
+
+  const wanted = teeChoiceToDb(clampGenderToTee(tee, availability));
+  const plan = planRosterEdit({
+    prior: [row],
+    desired: [{ ...row, tee_gender: wanted }],
+    loaded: new Set([row.user_id]),
+    modeChanged: false,
+    formOwnsFlight: false,
+    actorUserId: userId!,
+    guestIds: new Set(),
+    nowIso: new Date().toISOString(),
+  });
+  const patch = plan.updates[0]?.patch;
+  if (!patch?.tee_gender) return done(true);
+
+  const updated = readWriteResult(
+    await supabase
+      .from('game_players')
+      .update({ tee_gender: patch.tee_gender })
+      .eq('game_id', gameId)
+      .eq('user_id', playerUserId)
+      .select('user_id'),
+    'setPlayerTeeGender',
+  );
+  if (updated.ok) return afterWrite(gameId, done(false));
+  if (updated.error !== 'no-rows') return failed(updated.error, updated.message);
+  return afterWrite(
+    gameId,
+    await resolveZeroRows(gameId, playerUserId, 'tee_gender', (r) =>
+      r?.tee_gender === wanted ? done(true) : failed('no-rows'),
     ),
   );
 }

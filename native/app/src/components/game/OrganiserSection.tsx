@@ -63,7 +63,8 @@ import {
 import { ChevronIcon, PlussIcon } from '../icons/Icons';
 import { WebLinkButton } from '../WebLinkButton';
 import { GuestForm } from '../create/GuestForm';
-import { teeAvailabilityOf } from '../../../../../lib/games/teeChoice';
+import { teeAvailabilityOf, teeChoiceFromDb } from '../../../../../lib/games/teeChoice';
+import { TeeCategorySign } from '../create/TeeCategorySign';
 import { PaymentOverview } from './PaymentOverview';
 import { fetchRosterCandidates, type RosterCandidate } from '../../data/createGame';
 import { inviteToGame } from '../../data/inviteToGame';
@@ -76,6 +77,7 @@ import {
   reopenScorecard,
   setPlayerFlight,
   setPlayerTeam,
+  setPlayerTeeGender,
   undoWithdrawPlayer,
   withdrawPlayer,
   type RosterActionResult,
@@ -409,6 +411,10 @@ export function OrganiserSection({
     canWithdraw &&
     bundle.players.some((p) => p.userId === userId && p.withdrawnAt == null);
 
+  // #3097 tillegg 2: «Endre tee» per spiller, bare før start. Kategoriene rundens
+  // tee rater, og tallene til arket.
+  const teeRatings = toTeeBoxRatings(bundle.teeRatings);
+  const teeAvail = teeAvailabilityOf(teeRatings);
   const chosen = new Set(bundle.players.map((p) => p.userId));
   const query = search.trim().toLowerCase();
   const pickable = (candidates ?? [])
@@ -478,6 +484,22 @@ export function OrganiserSection({
                   {player.acceptedAt ? 'Bekreftet' : 'Ikke bekreftet'}
                 </Text>
               </View>
+
+              {scheduled ? (
+                <View style={styles.teeRow}>
+                  <TeeCategorySign
+                    testID={`organiser-tee-${player.userId}`}
+                    playerName={displayName(player)}
+                    value={teeChoiceFromDb(player.teeGender)}
+                    availability={teeAvail}
+                    ratings={teeRatings}
+                    // Bundelen har ikke indeksen, så arket viser ikke banehandicapet her.
+                    hcpIndex={null}
+                    disabled={busy}
+                    onPick={(g) => void run(() => setPlayerTeeGender(game.id, player.userId, g, teeAvail))}
+                  />
+                </View>
+              ) : null}
 
               {showTeams ? (
                 <ChipRow
@@ -838,6 +860,7 @@ function ChipRow({
 const ROW_ACTION_SLOP = { top: 4, bottom: 4 };
 
 const styles = StyleSheet.create({
+  teeRow: { flexDirection: 'row', marginTop: 8 },
   // K11-2a: en knapp køsperren holder igjen, ser sperret ut.
   queueBlocked: { opacity: 0.45 },
   // #2700: én rad per spiller, skilt med en varm hårlinje (designets
