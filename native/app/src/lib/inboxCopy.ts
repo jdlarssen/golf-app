@@ -33,6 +33,9 @@ export const INBOX_TEXT = {
   },
   approve: 'Godta',
   reject: 'Avslå',
+  // #3104: the same two buttons on a course proposal, to an admin.
+  approveChange: 'Godkjenn',
+  rejectChange: 'Avvis',
   unread: 'Ulest',
   emptyHeading: 'Ingen nye varsler.',
   emptyBody: 'Når noen inviterer deg, leverer kort eller avslutter et spill du er med i, dukker varselet opp her.',

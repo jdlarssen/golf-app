@@ -33,11 +33,13 @@ describe('paritet mot messages/no.json', () => {
     expect(INBOX_TEXT.sections).toEqual(web.sections);
   });
 
-  it('knappene: alle webben har, unntatt de to som har egne felt', () => {
-    const { approve, reject, ...rest } = web.buttons;
+  it('knappene: alle webben har, unntatt de fire som har egne felt', () => {
+    const { approve, reject, approveChange, rejectChange, ...rest } = web.buttons;
     expect(INBOX_TEXT.buttons).toEqual(rest);
     expect(INBOX_TEXT.approve).toBe(approve);
     expect(INBOX_TEXT.reject).toBe(reject);
+    expect(INBOX_TEXT.approveChange).toBe(approveChange);
+    expect(INBOX_TEXT.rejectChange).toBe(rejectChange);
   });
 
   it('statuslinjene', () => {
