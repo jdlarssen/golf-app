@@ -92,6 +92,8 @@ describe('openAndroidTeeOffTime', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].mode).toBe('time');
     expect(calls[0].is24Hour).toBe(true);
+    // #3097 PR 4: hjulet, med timer og minutter hver for seg.
+    expect(calls[0].display).toBe('spinner');
     expect(calls[0].value).toBe(value);
   });
 

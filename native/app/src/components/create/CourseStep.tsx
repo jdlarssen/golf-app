@@ -1,41 +1,56 @@
 // native/app/src/components/create/CourseStep.tsx
-// Native N6a (#1854, #2753): steg 4 — hvor og når.
+// Native N6a (#1854, #2753), #3097 PR 4: steg 3 — «Hvor og når?», som nettets
+// `BasicsSection` (`Nyttspill-3-bane`, `Nyttspill-forslag-bane`).
 //
-// Bane-lista kollapser til den valgte banen så snart arrangøren har valgt.
-// Med et titalls baner er en åpen liste bare skrolling mellom tee-valget og
-// klokkeslettet, og de to hører sammen med banen.
+// - «Sist brukt»: de to banene du brukte sist som kort, med «3 runder i høst»
+//   eller «Sist 12. aug» (`recentCourseCards`, nettets regel). En bane du har
+//   valgt på en annen måte, står først som «Valgt».
+// - Søket over alle baner, og «Finner du ikke banen? Opprett ny bane», som
+//   alltid står der (kontrakt-tillegg 18.12).
+// - Tee som knapper med fargeprikk og hvem teen er vurdert for, og «Legg til
+//   tee» på en valgt bane (`AddTeeSheet`, gjennom ruta til #3104).
+// - Tee-off (`TeeOffPicker`): «Nå» eller «Senere», dato og tidshjul.
+// - «Shotgun-start» (#2258), med nettets tekst.
 //
-// **Tee-off er forhåndsfylt** (neste hele time) og kan ikke bli tom. Et
-// påkrevd felt som starter tomt er den vanligste grunnen til at noen står
-// fast i en veiviser, og `scheduled_tee_off_at` er påkrevd hele veien inn i
-// databasen. `minimumDate` sperrer for fortiden i selve pickeren — men det er
-// pynt, ikke porten: den delte `isTeeOffInPast` (med 5 minutters slingrings-
-// monn) avgjør ved publisering.
-import { useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import DateTimePicker, {
-  DateTimePickerAndroid,
-  type DateTimePickerChangeEvent,
-} from '@react-native-community/datetimepicker';
+// Cupen (#2752) bruker samme steg uten «Sist brukt», «Nå», shotgun og «Legg til
+// tee», og med tee-off som kan slås av.
+//
+// **Tee-off kan ikke bli tom.** Et påkrevd felt som starter tomt er den
+// vanligste grunnen til at noen står fast i en veiviser. Pickeren sperrer en
+// passert tid for i dag, men det er ikke porten: den delte `isTeeOffInPast`
+// avgjør ved publisering.
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  recentCourseCardLine,
+  recentCourseCards,
+  type RecentCourse,
+} from '../../../../../lib/wizard/recentCourseCards';
+import { teeDotColor, type TeeColor } from '../../../../../lib/courses/teeColors';
+import type { CourseChangeResult } from '../../data/courseChange';
 import type { CourseOption } from '../../data/createGame';
-import { COURSE_TEXT } from '../../lib/courseCopy';
-import { describeTeeCount } from '../../lib/createGameCopy';
-import { formatClock, formatTeeOff } from '../../lib/display';
-import { formatWeekdayDayMonth } from '../../lib/homeDates';
-import { openAndroidTeeOffDate, openAndroidTeeOffTime } from '../../lib/teeOffPicker';
-import { TAP, useTheme } from '../../theme';
+import type { TeeDraft } from '../../lib/courseDraft';
+import { localDay } from '../../lib/teeOffChoice';
+import { ADD_TEE_TEXT, recentCardLineText, teeRatingText, WHERE_WHEN_TEXT } from '../../lib/whereWhenCopy';
+import { fraunces, interLine, FONTS, TAP, TEE_DOT_COLORS, TEE_DOT_NONE, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
-import { Field, FIELD_GAP, FIELD_SPACE, linkTarget, SelectRow, ToggleRow } from './primitives';
+import { AddTeeSheet } from './AddTeeSheet';
+import { Field, linkTarget, SelectRow, ToggleRow } from './primitives';
+import { TeeOffPicker } from './TeeOffPicker';
 
-/** «Herre · Dame» — hvilke tee-kjønn denne teen har rating for. */
-function describeTee(tee: CourseOption['tees'][number]): string {
-  const parts = [
-    tee.hasMens ? 'herre' : null,
-    tee.hasLadies ? 'dame' : null,
-    tee.hasJuniors ? 'junior' : null,
-  ].filter((part): part is string => part !== null);
-  return parts.length > 0 ? parts.join(' · ') : 'mangler rating';
+/** Store og små bokstaver teller ikke: «byn» finner «Byneset North». */
+const normalise = (text: string) => text.trim().toLowerCase();
+
+/** Prikken foran teen. Uten kjent farge får den nettets nøytrale `--tee-none`. */
+function TeeDot({ color }: { color: TeeColor | null }) {
+  const { scheme } = useTheme();
+  return (
+    <View
+      style={[styles.dot, { backgroundColor: color ? TEE_DOT_COLORS[color] : TEE_DOT_NONE[scheme] }]}
+      testID={`tee-dot-${color ?? 'none'}`}
+    />
+  );
 }
 
 export function CourseStep({
@@ -51,6 +66,12 @@ export function CourseStep({
   onCreateCourse,
   isAdmin,
   optionalTeeOff,
+  recentCourses,
+  teeOffNow,
+  shotgun,
+  onAddTee,
+  onTeeAdded,
+  nowMs,
 }: {
   /** `null` mens hentingen pågår. */
   courses: CourseOption[] | null;
@@ -63,8 +84,9 @@ export function CourseStep({
   onTeeOff: (date: Date) => void;
   onRetry: () => void;
   /**
-   * #2757: «Finner du ikke banen?», med det du har søkt på som forslag til navn. Uten
-   * denne er døra borte: skjemaet går tilbake til «Nytt spill», ikke til cupen (#2752).
+   * #2757: «Finner du ikke banen? Opprett ny bane», med det du har søkt på som
+   * forslag til navn. Uten denne er døra borte: skjemaet går tilbake til «Nytt
+   * spill», ikke til cupen (#2752).
    */
   onCreateCourse?: (search: string) => void;
   /**
@@ -73,44 +95,53 @@ export function CourseStep({
    */
   optionalTeeOff?: { enabled: boolean; onEnabled: (enabled: boolean) => void; label: string; hint: string };
   /**
-   * Om arrangøren slipper inn i tee-editoren på nettsiden (#1934). Påkrevd, og
-   * med vilje uten default: en default ville latt et framtidig kallsted glemme
-   * den og stille vist «be en administrator» til en admin.
+   * Om arrangøren slipper inn i tee-editoren på nettsiden (#1934). Gjelder bare
+   * uten «Legg til tee» (cupen). Påkrevd, og med vilje uten default.
    */
   isAdmin: boolean;
+  /** #3097 PR 4: «Sist brukt». Utelatt eller tom: bare søket, som for en ny bruker. */
+  recentCourses?: readonly RecentCourse[];
+  /** #3097 PR 4: «Nå» / «Senere». Utelatt: bare dato og tid. */
+  teeOffNow?: { value: boolean; onChange: (now: boolean) => void };
+  /** #3097 PR 4: «Shotgun-start». Utelatt: ingen bryter. */
+  shotgun?: { value: boolean; onChange: (shotgun: boolean) => void };
+  /** #3097 PR 4: «Legg til tee» på den valgte banen. Utelatt: ingen knapp. */
+  onAddTee?: (tee: TeeDraft) => Promise<CourseChangeResult>;
+  /** Teen er lagret på banen (ikke et forslag): hent banene og velg den. */
+  onTeeAdded?: (teeName: string) => void;
+  /** Klokka testene står på. */
+  nowMs?: number;
 }) {
   const { colors, ui } = useTheme();
   const [search, setSearch] = useState('');
-  const [browsing, setBrowsing] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [addTeeOpen, setAddTeeOpen] = useState(false);
+  // Dagen sesongen leses fra, telefonens kalender, fra da steget åpnet.
+  const [today] = useState(() => localDay(new Date(nowMs ?? Date.now())));
 
-  const selectedCourse = (courses ?? []).find((c) => c.id === courseId) ?? null;
-  const showList = selectedCourse === null || browsing;
-  const needle = search.trim().toLowerCase();
-  const visible = (courses ?? []).filter(
-    (course) => needle === '' || course.name.toLowerCase().includes(needle),
+  const list = useMemo(() => courses ?? [], [courses]);
+  const byId = useMemo(() => new Map(list.map((c) => [c.id, c])), [list]);
+  const selectedCourse = courseId ? (byId.get(courseId) ?? null) : null;
+  const cards = useMemo(
+    () => recentCourseCards(recentCourses ?? [], byId.keys(), courseId ?? ''),
+    [recentCourses, byId, courseId],
   );
+  const hasHistory = cards.some((c) => c.kind === 'recent');
+  const needle = normalise(search);
+  const matches = needle === '' ? list : list.filter((c) => normalise(c.name).includes(needle));
+  // Lista over alle baner står åpen når det ikke finnes kort å velge (en ny
+  // bruker): da er lista det eneste valget, og et ekstra trykk i søket ville
+  // vært en blindvei. Ellers åpner den seg i søket, som på nettet.
+  const showMatches = courses !== null && (searchOpen || needle !== '' || cards.length === 0);
 
-  // `onValueChange` + `onDismiss`, ikke `onChange`: den samlede callbacken er
-  // deprecated i datetimepicker 9 og advarer i konsollen ved hver mount.
-  // Bare iOS rendrer komponenten. Der står den inline til arrangøren lukker
-  // den, så valget lukker ingenting.
-  function handleValueChange(
-    _event: DateTimePickerChangeEvent,
-    date: Date,
-  ): void {
-    onTeeOff(date);
+  function choose(id: string) {
+    onCourse(id);
+    setSearch('');
+    setSearchOpen(false);
   }
-
-  // Android har ikke `mode="datetime"` (#2560): to rader, dato og klokkeslett
-  // (eierens valg 14.10: «To rader»), hver med sin dialog, i stedet for den
-  // inline pickeren.
-  const isAndroid = Platform.OS === 'android';
 
   return (
     <View testID="create-step-course">
-      <Text style={ui.title}>Bane og tid</Text>
-
       {failed ? (
         <View style={ui.banner}>
           <Text style={ui.error} testID="create-course-error">
@@ -135,111 +166,167 @@ export function CourseStep({
         </View>
       ) : null}
 
-      {showList ? (
-        <Field label="Bane">
-          <TextInput
-            testID="create-course-search"
-            style={ui.input}
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Søk etter bane"
-            placeholderTextColor={colors.muted}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {courses !== null && visible.length === 0 ? (
-            <Text style={ui.muted} testID="create-course-none">
-              Fant ingen baner med det navnet.
-            </Text>
-          ) : null}
-          {visible.map((course) => (
-            <SelectRow
-              key={course.id}
-              testID={`create-course-${course.id}`}
-              title={course.name}
-              subtitle={describeTeeCount(course.tees.length)}
-              selected={course.id === courseId}
-              onPress={() => {
-                onCourse(course.id);
-                setBrowsing(false);
-                setSearch('');
-              }}
-            />
-          ))}
-          {courses !== null && onCreateCourse ? (
+      <Field label={hasHistory ? WHERE_WHEN_TEXT.recentKicker : WHERE_WHEN_TEXT.courseLabel}>
+        {cards.length > 0 ? (
+          <View style={styles.grid} testID="create-recent-cards">
+            {cards.map((card) => {
+              const course = byId.get(card.courseId);
+              if (!course) return null;
+              const pressed = card.courseId === courseId;
+              const line = recentCardLineText(recentCourseCardLine(card, today), course.nineHoles === true);
+              return (
+                <Tap
+                  key={card.courseId}
+                  testID={`create-recent-${card.courseId}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: pressed }}
+                  onPress={() => choose(card.courseId)}
+                  style={[
+                    styles.card,
+                    pressed
+                      ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, ...styles.pressed }
+                      : { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.cardName, { color: colors.text }]}>{course.name}</Text>
+                  {line ? <Text style={[styles.cardLine, { color: colors.muted }]}>{line}</Text> : null}
+                </Tap>
+              );
+            })}
+          </View>
+        ) : null}
+
+        <TextInput
+          testID="create-course-search"
+          style={ui.input}
+          value={search}
+          onChangeText={(text) => {
+            setSearch(text);
+            setSearchOpen(true);
+          }}
+          onFocus={() => setSearchOpen(true)}
+          placeholder={WHERE_WHEN_TEXT.searchPlaceholder}
+          accessibilityLabel={WHERE_WHEN_TEXT.searchPlaceholder}
+          placeholderTextColor={colors.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        {showMatches ? (
+          <View testID="create-course-list">
+            {matches.length === 0 ? (
+              <Text style={ui.muted} testID="create-course-none">
+                {WHERE_WHEN_TEXT.noMatch}
+              </Text>
+            ) : (
+              matches.map((course) => (
+                <SelectRow
+                  key={course.id}
+                  testID={`create-course-${course.id}`}
+                  title={course.name}
+                  subtitle={course.nineHoles ? WHERE_WHEN_TEXT.nineHoles : null}
+                  selected={course.id === courseId}
+                  onPress={() => choose(course.id)}
+                />
+              ))
+            )}
+          </View>
+        ) : null}
+
+        {courses !== null && onCreateCourse ? (
+          <View style={styles.inline}>
+            <Text style={[ui.muted, styles.small]}>{WHERE_WHEN_TEXT.courseNotFoundHint} </Text>
             <Tap
               testID="create-course-new"
               accessibilityRole="button"
-              style={styles.newCourse}
+              style={styles.inlineLink}
               onPress={() => onCreateCourse(search.trim())}
             >
-              <Text style={ui.linkText}>{COURSE_TEXT.newCourseLink}</Text>
-            </Tap>
-          ) : null}
-        </Field>
-      ) : (
-        <Field label="Bane">
-          <SelectRow
-            testID={`create-course-${selectedCourse.id}`}
-            title={selectedCourse.name}
-            subtitle="Valgt"
-            selected
-            onPress={() => setBrowsing(true)}
-          />
-          {/* #2928: en ekte knapp. Raden over er en knapp og «Tee» står under,
-              så utvidelsen går bare ut til dem. Resten er luft under teksten. */}
-          <Tap
-            onPress={() => setBrowsing(true)}
-            hitSlop={COURSE_CHANGE.hitSlop}
-            style={styles.courseChange}
-            testID="create-course-change"
-            accessibilityRole="button"
-          >
-            <Text style={ui.linkText}>Velg en annen bane</Text>
-          </Tap>
-        </Field>
-      )}
-
-      {selectedCourse && !browsing ? (
-        <Field label="Tee">
-          {/* #1891 ga noten en knapp; #1934 ga den en mottaker.
-              `/admin/courses/{id}/edit` er den ENESTE flaten med tee-editoren,
-              og den er admin-only (`requireAdmin` sender alle andre hjem til
-              forsiden). Knappen sto derfor for alle og virket for nesten
-              ingen. Admin beholder den raske veien; resten får vite hva som må
-              skje i stedet, og slipper trykket som ender i en låst dør. */}
-          {selectedCourse.tees.length === 0 ? (
-            isAdmin ? (
-              <>
-                <Text style={ui.muted} testID="create-tee-none">
-                  Denne banen har ingen aktive teer. Velg en annen bane, eller
-                  legg inn teene på nettsiden.
-                </Text>
-                <WebLinkButton
-                  label="Legg inn teer på nettsiden"
-                  path={`/admin/courses/${encodeURIComponent(selectedCourse.id)}/edit`}
-                  testID="create-tee-none-link"
-                />
-              </>
-            ) : (
-              <Text style={ui.muted} testID="create-tee-none">
-                Denne banen har ingen aktive teer. Velg en annen bane, eller be
-                en administrator legge dem inn.
+              <Text style={[styles.small, styles.link, { color: colors.primary }]}>
+                {WHERE_WHEN_TEXT.courseCreateLink}
               </Text>
-            )
-          ) : null}
-          {selectedCourse.tees.map((tee) => (
-            <SelectRow
-              key={tee.id}
-              testID={`create-tee-${tee.id}`}
-              title={tee.name}
-              subtitle={describeTee(tee)}
-              selected={tee.id === teeBoxId}
-              onPress={() => onTee(tee.id)}
-            />
-          ))}
-        </Field>
-      ) : null}
+            </Tap>
+          </View>
+        ) : null}
+      </Field>
+
+      <Field label={WHERE_WHEN_TEXT.teeLabel}>
+        {selectedCourse === null ? (
+          <Text style={ui.muted} testID="create-tee-no-course">
+            {WHERE_WHEN_TEXT.teePlaceholderNoCourse}
+          </Text>
+        ) : (
+          <>
+            {selectedCourse.tees.length === 0 && !onAddTee ? (
+              // Cupen, uten «Legg til tee» (#1934): admin får nettets tee-editor,
+              // resten får vite hva som må skje.
+              isAdmin ? (
+                <>
+                  <Text style={ui.muted} testID="create-tee-none">
+                    Denne banen har ingen aktive teer. Velg en annen bane, eller
+                    legg inn teene på nettsiden.
+                  </Text>
+                  <WebLinkButton
+                    label="Legg inn teer på nettsiden"
+                    path={`/admin/courses/${encodeURIComponent(selectedCourse.id)}/edit`}
+                    testID="create-tee-none-link"
+                  />
+                </>
+              ) : (
+                <Text style={ui.muted} testID="create-tee-none">
+                  Denne banen har ingen aktive teer. Velg en annen bane, eller be
+                  en administrator legge dem inn.
+                </Text>
+              )
+            ) : null}
+            <View style={styles.grid} testID="create-tee-buttons">
+              {selectedCourse.tees.map((tee) => {
+                const pressed = tee.id === teeBoxId;
+                return (
+                  <Tap
+                    key={tee.id}
+                    testID={`create-tee-${tee.id}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: pressed }}
+                    onPress={() => onTee(tee.id)}
+                    style={[
+                      styles.tee,
+                      pressed
+                        ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, ...styles.teePressed }
+                        : { backgroundColor: colors.surface, borderColor: colors.border },
+                    ]}
+                  >
+                    <View style={styles.teeName}>
+                      <TeeDot color={teeDotColor({ color: tee.color ?? null, name: tee.name })} />
+                      <Text style={[styles.teeNameText, { color: colors.text }]}>{tee.name}</Text>
+                    </View>
+                    <Text style={[styles.cardLine, { color: colors.muted }]}>{teeRatingText(tee)}</Text>
+                  </Tap>
+                );
+              })}
+            </View>
+            {onAddTee ? (
+              <Tap
+                testID="create-tee-add"
+                accessibilityRole="button"
+                style={styles.inlineLink}
+                onPress={() => setAddTeeOpen(true)}
+              >
+                <Text style={[styles.small, styles.link, { color: colors.primary }]}>{ADD_TEE_TEXT.link}</Text>
+              </Tap>
+            ) : null}
+            {onAddTee && addTeeOpen ? (
+              <AddTeeSheet
+                key={selectedCourse.id}
+                open
+                onClose={() => setAddTeeOpen(false)}
+                tees={selectedCourse.tees}
+                onSubmit={onAddTee}
+                onSaved={(name) => onTeeAdded?.(name)}
+              />
+            ) : null}
+          </>
+        )}
+      </Field>
 
       {optionalTeeOff ? (
         <ToggleRow
@@ -251,65 +338,39 @@ export function CourseStep({
         />
       ) : null}
       {optionalTeeOff && !optionalTeeOff.enabled ? null : (
-      <Field label="Tee-off">
-        {isAndroid ? (
-          <>
-            <SelectRow
-              testID="create-teeoff-date"
-              title={formatWeekdayDayMonth(teeOff)}
-              subtitle="Dato · trykk for å endre"
-              onPress={() =>
-                openAndroidTeeOffDate({
-                  value: teeOff,
-                  minimumDate: new Date(),
-                  onPick: onTeeOff,
-                  open: DateTimePickerAndroid.open,
-                })
-              }
-            />
-            <SelectRow
-              testID="create-teeoff-time"
-              title={formatClock(teeOff.toISOString()) ?? 'Velg klokkeslett'}
-              subtitle="Klokkeslett · trykk for å endre"
-              onPress={() =>
-                openAndroidTeeOffTime({
-                  value: teeOff,
-                  onPick: onTeeOff,
-                  open: DateTimePickerAndroid.open,
-                })
-              }
-            />
-          </>
-        ) : (
-          <SelectRow
-            testID="create-teeoff-open"
-            title={formatTeeOff(teeOff.toISOString()) ?? 'Velg tidspunkt'}
-            subtitle={pickerOpen ? 'Lukk når du er ferdig' : 'Trykk for å endre'}
-            selected={pickerOpen}
-            onPress={() => setPickerOpen((open) => !open)}
-          />
-        )}
-        {pickerOpen ? (
-          <DateTimePicker
-            testID="create-teeoff-picker"
-            value={teeOff}
-            mode="datetime"
-            display="inline"
-            minimumDate={new Date()}
-            onValueChange={handleValueChange}
-            onDismiss={() => setPickerOpen(false)}
-          />
-        ) : null}
-      </Field>
+        <TeeOffPicker value={teeOff} onChange={onTeeOff} now={teeOffNow} nowMs={nowMs} />
       )}
+
+      {shotgun ? (
+        <ToggleRow
+          label={WHERE_WHEN_TEXT.shotgunLabel}
+          hint={WHERE_WHEN_TEXT.shotgunHint}
+          value={shotgun.value}
+          onChange={shotgun.onChange}
+          testID="create-shotgun"
+        />
+      ) : null}
     </View>
   );
 }
 
-/** #2928: «Velg en annen bane», mellom raden med banen og «Tee». */
-const COURSE_CHANGE = linkTarget(FIELD_GAP, FIELD_SPACE);
-
 const styles = StyleSheet.create({
-  courseChange: { paddingBottom: COURSE_CHANGE.paddingBottom },
-  newCourse: { minHeight: TAP, justifyContent: 'center', marginTop: 4 },
+  // To kort per rad og tre tee-knapper per rad, med 8 mellom, som nettet.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // Nettets kort: 72 høyt, 16 i hjørnene, 12 × 10 inni. Valgt: 2 pt ramme, og
+  // pikselen tas fra luften, så navnet ikke brekker om.
+  card: { width: '48%', minHeight: 72, borderRadius: 16, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, justifyContent: 'center' },
+  pressed: { borderWidth: 2, paddingHorizontal: 11, paddingVertical: 9 },
+  cardName: { ...fraunces(600, 16, 19.7, { multiline: true }) },
+  cardLine: { ...interLine(12, 14.5, { multiline: true }), fontFamily: FONTS.sans, marginTop: 2 },
+  // Nettets tee-knapp: minst 64 høy, 14 i hjørnene, 10 inni.
+  tee: { width: '31%', minHeight: 64, borderRadius: 14, borderWidth: 1, padding: 10, justifyContent: 'center' },
+  teePressed: { borderWidth: 2, padding: 9 },
+  teeName: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  teeNameText: { ...fraunces(600, 15, 18.5, { multiline: true }), flexShrink: 1 },
+  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(0, 0, 0, 0.25)' },
+  inline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', minHeight: TAP },
+  inlineLink: { minHeight: TAP, justifyContent: 'center' },
+  small: { fontSize: 13 },
+  link: { fontFamily: FONTS.sansSemiBold, textDecorationLine: 'underline' },
 });
