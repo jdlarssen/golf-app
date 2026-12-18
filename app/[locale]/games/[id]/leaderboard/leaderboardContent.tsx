@@ -546,6 +546,7 @@ export async function renderLeaderboardContent({
     return renderState3({
       gameId,
       teeOffAt: game.scheduled_tee_off_at,
+      teeOffZone: game.timezone,
       players,
       backHref,
     });
