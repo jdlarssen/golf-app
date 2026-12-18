@@ -28,7 +28,7 @@ import {
   readySettingsRows,
   type ReadySettingsKey,
   type ReadySettingsRow,
-} from './readySettingsRules';
+} from '@/lib/wizard/readySettingsRules';
 
 // The row's 48 px include the divider under it, so the text centres above it,
 // as on the artboard. The last row has no divider.

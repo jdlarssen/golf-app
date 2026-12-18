@@ -15,7 +15,7 @@
 // ville laget to runder.
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { ReadySettingsKey } from '../../../../../app/[locale]/admin/games/new/sections/readySettingsRules';
+import type { ReadySettingsKey } from '../../../../../lib/wizard/readySettingsRules';
 import { CREATE_ON_WEB_LABEL, CREATE_ON_WEB_PATH, EDIT_PROFILE_LABEL } from '../../lib/createGameCopy';
 import { READY_TEXT, SETTINGS_TEXT } from '../../lib/readyCopy';
 import { REPEAT_WEEKLY_KICKER, REPEAT_WEEKLY_TITLE } from '../../lib/repeatWeeklyCopy';

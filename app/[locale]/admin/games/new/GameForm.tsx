@@ -29,7 +29,7 @@ import { AdvancedSettingsSection } from './sections/AdvancedSettingsSection';
 import { RepeatWeeklyCard } from './sections/RepeatWeeklyCard';
 import { RegistrationSection } from './sections/RegistrationSection';
 import { SeatsAndDeadlineCard } from './sections/SeatsAndDeadlineCard';
-import { showsSeatsAndDeadline } from './sections/seatsAndDeadlineRules';
+import { showsSeatsAndDeadline } from '@/lib/wizard/seatsAndDeadlineRules';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { LIST_CARD_CLASS } from '@/components/ui/FormSection';
 import { parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
