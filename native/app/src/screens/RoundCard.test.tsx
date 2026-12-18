@@ -6,6 +6,7 @@
 // valgt, porten viser ingen kort, og hentingen av slagene har hjul og linje.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
 import type { GameBundle } from '../data/gameBundle';
 import type { ScreenProps } from '../navigation';
 import { holeScores, homeBundle, homePlayer } from '../test/homeFixtures';
@@ -103,6 +104,30 @@ it('spilleren tavla åpnet, er valgt', async () => {
   expect(screen.getByRole('header', { name: 'Kortet til Kari Nord' })).toBeTruthy();
   expect(screen.getByTestId('round-card-choice-kari')).toHaveProp('accessibilityState', { selected: true });
   expect(screen.getByTestId('round-card-result')).toHaveTextContent('Resultat: 36 poeng · Banehandicap 18');
+});
+
+it('brikken tavla åpnet, rulles fram når raden tegnes, og bare første gang', async () => {
+  const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+  await render(<RoundCard {...props('ola').props} />);
+  await settled('round-card-screen');
+  const layout = (x: number) => ({ nativeEvent: { layout: { x, y: 0, width: 80, height: 44 } } });
+  await fireEvent(screen.getByTestId('round-card-choice-ola'), 'layout', layout(300));
+  expect(scrollTo).toHaveBeenCalledWith({ x: 280, animated: false });
+  scrollTo.mockClear();
+  // Et nytt bytte i raden ruller ikke: spilleren trykket på en brikke hen ser.
+  await fireEvent.press(screen.getByTestId('round-card-choice-kari'));
+  await fireEvent(screen.getByTestId('round-card-choice-kari'), 'layout', layout(150));
+  expect(scrollTo).not.toHaveBeenCalled();
+  scrollTo.mockRestore();
+});
+
+it('ditt eget kort først i raden: ingen rulling', async () => {
+  const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => undefined);
+  await render(<RoundCard {...props().props} />);
+  await settled('round-card-screen');
+  await fireEvent(screen.getByTestId('round-card-choice-me'), 'layout', { nativeEvent: { layout: { x: 20, y: 0, width: 80, height: 44 } } });
+  expect(scrollTo).not.toHaveBeenCalled();
+  scrollTo.mockRestore();
 });
 
 it('navneraden ruller sidelengs og tar ikke resten av høyden (#2759)', async () => {

@@ -10,7 +10,7 @@
 // hull». Etter at runden er avsluttet gir RLS deltakerne alle slag i spillet,
 // så appen leser med spillerens egen sesjon. Porten (`roundCardBlock`) er den
 // samme som rundesiden og tavla spør.
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
@@ -132,10 +132,14 @@ export function RoundCard({ route, navigation }: ScreenProps<'RoundCard'>) {
   );
 }
 
+/** Luften foran første brikke (`choices`-paddingen). */
+const CHOICES_INSET = 20;
+
 /**
  * Navneraden: én linje som ruller sidelengs, med brikker på 44 pt (skissen).
  * `flexGrow: 0`: en vannrett rulle i en voksende rulle tar ellers resten av
- * høyden (#2759).
+ * høyden (#2759). Åpnet tavla kortet til en som står langt ut i raden, ruller
+ * raden dit når den tegnes første gang, så den valgte brikken synes.
  */
 function ChoiceRow({
   choices,
@@ -147,8 +151,11 @@ function ChoiceRow({
   onChoose: (ownerId: string) => void;
 }) {
   const { colors } = useTheme();
+  const scrollRef = useRef<ScrollView>(null);
+  const placed = useRef(false);
   return (
     <ScrollView
+      ref={scrollRef}
       horizontal
       showsHorizontalScrollIndicator={false}
       style={styles.choiceRow}
@@ -156,12 +163,22 @@ function ChoiceRow({
       accessibilityLabel={ROUND_CARD_TEXT.choices}
       testID="round-card-choices"
     >
-      {choices.map((choice) => {
+      {choices.map((choice, index) => {
         const isSelected = choice.ownerId === selectedId;
         return (
           <Tap
             key={choice.ownerId}
             onPress={() => onChoose(choice.ownerId)}
+            onLayout={
+              isSelected
+                ? (event) => {
+                    if (placed.current) return;
+                    placed.current = true;
+                    const { x } = event.nativeEvent.layout;
+                    if (index > 0) scrollRef.current?.scrollTo({ x: Math.max(0, x - CHOICES_INSET), animated: false });
+                  }
+                : undefined
+            }
             accessibilityRole="button"
             accessibilityState={{ selected: isSelected }}
             style={[
@@ -189,7 +206,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingTop: 4 },
   seedFailed: { paddingHorizontal: 20, paddingBottom: 8 },
   choiceRow: { flexGrow: 0 },
-  choices: { paddingHorizontal: 20, paddingBottom: 12, gap: 6 },
+  choices: { paddingHorizontal: CHOICES_INSET, paddingBottom: 12, gap: 6 },
   chip: {
     height: TAP,
     paddingHorizontal: 12,
