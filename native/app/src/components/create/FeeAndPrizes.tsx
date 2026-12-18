@@ -54,11 +54,17 @@ export function capEntryFee(digits: string): string {
 }
 
 export function FeeAndPrizes({
+  parts = ['fee', 'prizes'],
   mode,
   side,
   fee,
   onFee,
 }: {
+  /**
+   * #3097 PR 2: på «Klar?» står kontingenten i arket «Startkontingent» og
+   * premiene i «Sideturnering og premier». I et ark er premiebordet alltid åpent.
+   */
+  parts?: readonly ('fee' | 'prizes')[];
   mode: AppGameMode;
   side: { enabled: boolean; ldCount: number; ctpCount: number };
   fee: FeeDraft;
@@ -75,9 +81,15 @@ export function FeeAndPrizes({
   const setPrize = (key: PrizeSlot['key'], patch: Partial<PrizeDraft[PrizeSlot['key']]>) =>
     onFee({ prizes: { ...fee.prizes, [key]: { ...fee.prizes[key], ...patch } } });
 
+  const showFee = parts.includes('fee');
+  const inSheet = parts.length === 1;
+  const prizesOpen = inSheet || fee.prizesOpen;
+
   return (
     <View testID="create-fee-and-prizes">
-      <Text style={[ui.sectionTitle, styles.section]}>{WIZARD_FEE_TEXT.paymentLegend}</Text>
+      {showFee ? (
+      <>
+      {inSheet ? null : <Text style={[ui.sectionTitle, styles.section]}>{WIZARD_FEE_TEXT.paymentLegend}</Text>}
       <Text style={[ui.muted, styles.hint]}>{WIZARD_FEE_TEXT.paymentHint}</Text>
       <Field label={WIZARD_FEE_TEXT.entryFeeLabel}>
         <TextInput
@@ -106,11 +118,14 @@ export function FeeAndPrizes({
           />
         </Field>
       ) : null}
+      </>
+      ) : null}
 
-      {slots.length > 0 ? (
+      {parts.includes('prizes') && slots.length > 0 ? (
         <>
           <View style={styles.prizesHead}>
             <Text style={[ui.sectionTitle, styles.inRow]}>{WIZARD_FEE_TEXT.prizesLegend}</Text>
+            {inSheet ? null : (
             <Tap
               accessibilityRole="button"
               accessibilityState={{ expanded: fee.prizesOpen }}
@@ -126,8 +141,9 @@ export function FeeAndPrizes({
                     : WIZARD_FEE_TEXT.toggleAdd}
               </Text>
             </Tap>
+            )}
           </View>
-          {fee.prizesOpen ? (
+          {prizesOpen ? (
             <View
               style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
               testID="create-prizes"

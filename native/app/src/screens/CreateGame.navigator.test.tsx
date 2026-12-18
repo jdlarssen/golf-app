@@ -171,15 +171,16 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
 
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
     await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.changeText(screen.getByTestId('create-name'), 'Torsdagsrunden');
+    // #3097 PR 2: navnet står på «Klar?», så valget her er «Par».
+    await fireEvent.press(screen.getByTestId('create-team-size-2'));
     await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.queryByTestId('create-step-setup')).toBeNull();
 
-    // Steg 3 → steg 2: navigatoren står, og navnet er der.
+    // Steg 3 → steg 2: navigatoren står, og valget er der.
     await pressBack();
     expect(wizardIsOpen()).toBe(true);
     expect(screen.getByTestId('create-step-setup')).toBeTruthy();
-    expect(screen.getByTestId('create-name').props.value).toBe('Torsdagsrunden');
+    expect(screen.getByTestId('create-team-size-2').props.accessibilityState).toMatchObject({ selected: true });
 
     // Oppsett → formatet: formatet er fortsatt valgt.
     await pressBack();

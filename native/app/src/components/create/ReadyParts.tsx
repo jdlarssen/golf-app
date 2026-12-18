@@ -1,0 +1,376 @@
+// native/app/src/components/create/ReadyParts.tsx
+// #3097 PR 2: delene av «Klar?», nettets `InvitationPreviewCard`,
+// `ReadyChecklist`, `ReadySettings`-radene og `SeatsAndDeadlineCard` i appen
+// (`Nyttspill-forslag-klar`, `-ark`, `-plasser`).
+//
+// Delene viser bare det skjermen gir dem. Hvilke rader som finnes, og hva de
+// sier, avgjør de delte reglene (`readyChecklist`, `readySettingsRows`,
+// `capStep`) i `SummaryStep`.
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { useState } from 'react';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ReadyRowStatus } from '../../../../../app/[locale]/admin/games/new/sections/readyChecklistRules';
+import { READY_TEXT, SEATS_TEXT } from '../../lib/readyCopy';
+import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
+import { Tap } from '../Tap';
+import { ToggleRow } from './primitives';
+import { SettingsSheet } from './SettingsSheet';
+
+/** Kickeren over en gruppe: 18 over, 8 under, 12 pt halvfet (DESIGN.md). */
+export function Kicker({ children }: { children: string }) {
+  const { colors } = useTheme();
+  return <Text style={[styles.kicker, { color: colors.muted }]}>{children}</Text>;
+}
+
+/** Invitasjonskortet, med navnet som felt midt i kortet. */
+export function InvitationCard({
+  name,
+  onName,
+  when,
+  details,
+}: {
+  name: string;
+  onName: (name: string) => void;
+  /** «Lørdag 3. okt · 09:00», «Nå, når du publiserer», eller `null`. */
+  when: string | null;
+  /** «Byneset North · Gul tee · Best ball». */
+  details: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.paper, { backgroundColor: colors.surface }]} testID="ready-invitation">
+      <View style={[styles.frame, { borderColor: colors.primary }]}>
+        <View style={[styles.inner, { borderColor: colors.border }]}>
+          <Text style={[styles.cardKicker, { color: colors.muted }]}>{READY_TEXT.cardKicker}</Text>
+          <TextInput
+            testID="create-name"
+            accessibilityLabel={READY_TEXT.gameNameLabel}
+            style={[styles.name, { color: colors.text, borderBottomColor: colors.fieldBorder }]}
+            value={name}
+            onChangeText={(next) => onName(next.replace(/[\r\n]+/g, ' '))}
+            placeholder={READY_TEXT.gameNamePlaceholder}
+            placeholderTextColor={colors.muted}
+            autoCapitalize="sentences"
+            returnKeyType="done"
+            maxLength={120}
+          />
+          {when ? <Text style={[styles.when, { color: colors.text }]}>{when}</Text> : null}
+          <Text style={[styles.details, { color: colors.muted }]}>{details}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export interface ChecklistRow {
+  key: 'course' | 'format' | 'teeOff' | 'players';
+  label: string;
+  value: string;
+  status: ReadyRowStatus;
+  /** «Endre» tar arrangøren hit; `null` = ingen «Endre». */
+  onEdit: (() => void) | null;
+}
+
+/** Sjekklista under kortet: status, etikett · verdi, og «Endre». */
+export function Checklist({ rows }: { rows: readonly ChecklistRow[] }) {
+  const { colors } = useTheme();
+  const icon: Record<ReadyRowStatus, { glyph: string; bg: string; fg: string; word: string }> = {
+    ok: { glyph: '✓', bg: colors.primary, fg: colors.onPrimary, word: READY_TEXT.statusOk },
+    warn: { glyph: '!', bg: colors.warningSoft, fg: colors.warningText, word: READY_TEXT.statusWarn },
+    block: { glyph: '!', bg: colors.danger, fg: colors.onPrimary, word: READY_TEXT.statusBlock },
+  };
+  return (
+    <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="ready-checklist">
+      {rows.map((row, i) => {
+        const look = icon[row.status];
+        const body = (
+          <>
+            <View style={[styles.status, { backgroundColor: look.bg }]}>
+              <Text style={[styles.statusGlyph, { color: look.fg }]}>{look.glyph}</Text>
+            </View>
+            <Text style={[styles.rowText, { color: colors.text }]}>
+              <Text style={{ color: colors.muted }}>{row.label}</Text>
+              {' · '}
+              {row.value}
+            </Text>
+            {row.onEdit ? <Text style={[styles.edit, { color: colors.primary }]}>{READY_TEXT.edit}</Text> : null}
+          </>
+        );
+        const rowStyle = [styles.row, i > 0 ? { borderTopWidth: 1, borderTopColor: colors.divider } : null];
+        return row.onEdit ? (
+          <Tap
+            key={row.key}
+            onPress={row.onEdit}
+            style={rowStyle}
+            accessibilityRole="button"
+            accessibilityLabel={`${look.word} ${row.label} ${row.value}. ${READY_TEXT.edit}`}
+            testID={`ready-row-${row.key}`}
+          >
+            {body}
+          </Tap>
+        ) : (
+          <View key={row.key} style={rowStyle} accessible accessibilityLabel={`${look.word} ${row.label} ${row.value}`} testID={`ready-row-${row.key}`}>
+            {body}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** INNSTILLINGER: én rad per innstilling, med verdien og «Endre». */
+export function SettingsRows({
+  rows,
+}: {
+  rows: readonly { key: string; label: string; value: string; onEdit: () => void }[];
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="ready-settings">
+      {rows.map((row, i) => (
+        <Tap
+          key={row.key}
+          onPress={row.onEdit}
+          style={[styles.settingRow, i > 0 ? { borderTopWidth: 1, borderTopColor: colors.divider } : null]}
+          accessibilityRole="button"
+          accessibilityLabel={`${row.label}: ${row.value}. ${READY_TEXT.edit}`}
+          testID={`ready-setting-${row.key}`}
+        >
+          <Text style={[styles.settingLabel, { color: colors.text }]}>{row.label}</Text>
+          <Text style={[styles.settingValue, { color: colors.muted }]} testID={`ready-setting-${row.key}-value`}>
+            {row.value}
+          </Text>
+          <Text style={[styles.edit, { color: colors.primary }]}>{READY_TEXT.edit}</Text>
+        </Tap>
+      ))}
+    </View>
+  );
+}
+
+/** «Plasser og frist» ved åpen påmelding og godkjenning (#2482). */
+export function SeatsAndDeadline({
+  cap,
+  canCap,
+  canAddSeat,
+  flights,
+  onLess,
+  onMore,
+  deadlineText,
+  deadlineAfterTeeOff,
+  deadline,
+  onDeadline,
+  showsWaitlist,
+  waitlist,
+  onWaitlist,
+}: {
+  cap: number | null;
+  /** Formatet har et tak å sette (ikke matchplay). */
+  canCap: boolean;
+  canAddSeat: boolean;
+  flights: number | null;
+  onLess: () => void;
+  onMore: () => void;
+  deadlineText: string | null;
+  deadlineAfterTeeOff: boolean;
+  deadline: Date | null;
+  onDeadline: (next: Date | null) => void;
+  showsWaitlist: boolean;
+  waitlist: boolean;
+  onWaitlist: (next: boolean) => void;
+}) {
+  const { colors } = useTheme();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // Android viser pickeren som en dialog: først dato, så klokkeslett.
+  const [androidMode, setAndroidMode] = useState<'date' | 'time' | null>(null);
+  // Uten frist starter pickeren et døgn fram.
+  const [fallback] = useState(() => new Date(Date.now() + 24 * 60 * 60 * 1000));
+  const draft = deadline ?? fallback;
+  const roundButton = (label: string, glyph: string, disabled: boolean, onPress: () => void, testID: string) => (
+    <Tap
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      style={[styles.round, { borderColor: colors.border, backgroundColor: colors.surface }, disabled && styles.dimmed]}
+      testID={testID}
+    >
+      <Text style={[styles.roundGlyph, { color: colors.text }]}>{glyph}</Text>
+    </Tap>
+  );
+
+  return (
+    <>
+      <Kicker>{SEATS_TEXT.kicker}</Kicker>
+      <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="seats-and-deadline">
+        {canCap ? (
+          <View style={[styles.seatRow]}>
+            <View style={styles.grow}>
+              <Text style={[styles.rowTitle, { color: colors.text }]}>{SEATS_TEXT.seatsTitle}</Text>
+              {cap === null || flights !== null ? (
+                <Text style={[styles.rowHint, { color: colors.muted }]}>
+                  {cap === null ? SEATS_TEXT.seatsNone : SEATS_TEXT.seatsFlights(flights!)}
+                </Text>
+              ) : null}
+            </View>
+            <View style={styles.stepper}>
+              {roundButton(SEATS_TEXT.seatsLess, '−', cap === null, onLess, 'seats-less')}
+              <Text style={[styles.seatValue, { color: colors.text }]} testID="seats-value">
+                {cap ?? '–'}
+              </Text>
+              {roundButton(SEATS_TEXT.seatsMore, '+', !canAddSeat, onMore, 'seats-more')}
+            </View>
+          </View>
+        ) : null}
+        <Tap
+          onPress={() => setSheetOpen(true)}
+          style={[styles.settingRow, canCap ? { borderTopWidth: 1, borderTopColor: colors.divider } : null]}
+          accessibilityRole="button"
+          testID="deadline-row"
+        >
+          <View style={styles.grow}>
+            <Text style={[styles.rowTitle, { color: colors.text }]}>{SEATS_TEXT.deadlineTitle}</Text>
+            <Text
+              style={[
+                styles.rowHint,
+                deadlineAfterTeeOff
+                  ? { color: colors.warningText, fontFamily: FONTS.sansSemiBold }
+                  : { color: colors.muted },
+              ]}
+              testID="deadline-value"
+            >
+              {deadlineText ?? SEATS_TEXT.deadlineNone}
+              {deadlineAfterTeeOff ? ` · ${SEATS_TEXT.deadlineAfterTeeOff}` : ''}
+            </Text>
+          </View>
+          <Text style={[styles.edit, { color: colors.primary }]}>{READY_TEXT.edit}</Text>
+        </Tap>
+        {showsWaitlist ? (
+          <View style={[styles.waitlist, { borderTopWidth: 1, borderTopColor: colors.divider }]}>
+            <ToggleRow
+              testID="waitlist-toggle"
+              label={SEATS_TEXT.waitlistTitle}
+              hint={SEATS_TEXT.waitlistHint}
+              value={waitlist}
+              onChange={onWaitlist}
+            />
+          </View>
+        ) : null}
+      </View>
+
+      <SettingsSheet
+        open={sheetOpen}
+        title={SEATS_TEXT.deadlineTitle}
+        onClose={() => setSheetOpen(false)}
+        testID="deadline-sheet"
+      >
+        <Text style={[styles.rowTitle, { color: colors.text }]}>{SEATS_TEXT.deadlineLabel}</Text>
+        {Platform.OS === 'ios' ? (
+          <DateTimePicker
+            testID="deadline-picker"
+            value={draft}
+            mode="datetime"
+            display="inline"
+            minimumDate={new Date()}
+            onChange={(_event, picked) => picked && onDeadline(picked)}
+            locale="nb-NO"
+          />
+        ) : (
+          <>
+            <Tap
+              onPress={() => setAndroidMode('date')}
+              style={[styles.fieldButton, { borderColor: colors.fieldBorder, backgroundColor: colors.surface }]}
+              accessibilityRole="button"
+              testID="deadline-open-picker"
+            >
+              <Text style={[styles.fieldText, { color: deadlineText ? colors.text : colors.muted }]}>
+                {deadlineText ?? SEATS_TEXT.deadlineNone}
+              </Text>
+            </Tap>
+            {androidMode ? (
+              <DateTimePicker
+                testID="deadline-picker"
+                value={draft}
+                mode={androidMode}
+                is24Hour
+                minimumDate={androidMode === 'date' ? new Date() : undefined}
+                onChange={(event, picked) => {
+                  if (event.type !== 'set' || !picked) {
+                    setAndroidMode(null);
+                    return;
+                  }
+                  onDeadline(picked);
+                  setAndroidMode(androidMode === 'date' ? 'time' : null);
+                }}
+              />
+            ) : null}
+          </>
+        )}
+        <Text style={[styles.rowHint, { color: colors.muted }]}>{SEATS_TEXT.deadlineHint}</Text>
+        {deadline ? (
+          <Tap
+            onPress={() => onDeadline(null)}
+            style={styles.remove}
+            accessibilityRole="button"
+            testID="deadline-remove"
+          >
+            <Text style={[styles.edit, { color: colors.primary }]}>{SEATS_TEXT.deadlineRemove}</Text>
+          </Tap>
+        ) : null}
+      </SettingsSheet>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  kicker: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold, marginTop: 18, marginBottom: 8, paddingHorizontal: 4 },
+  // Tegningen: 28 fra kanten (skjermen har 20), litt skjevt, med skygge.
+  paper: {
+    marginHorizontal: 8,
+    marginTop: 14,
+    borderRadius: 6,
+    padding: 6,
+    transform: [{ rotate: '-1deg' }],
+    shadowColor: '#1A2E1F',
+    shadowOpacity: 0.14,
+    shadowRadius: 11,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 6,
+  },
+  frame: { borderWidth: 1, borderRadius: 3, padding: 3 },
+  inner: { borderWidth: 1, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 14, alignItems: 'center', gap: 6 },
+  cardKicker: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold },
+  name: {
+    ...fraunces(500, 24, 28.8),
+    alignSelf: 'stretch',
+    textAlign: 'center',
+    minHeight: 44,
+    borderBottomWidth: 1.5,
+    borderStyle: 'dashed',
+    paddingVertical: 0,
+  },
+  when: { ...interLine(13, 16), fontFamily: FONTS.sans },
+  details: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
+  list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden', marginTop: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, paddingVertical: 8 },
+  status: { width: 22, height: 22, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  statusGlyph: { ...interLine(12, 14), fontFamily: FONTS.sansSemiBold },
+  rowText: { ...interLine(14, 18, { multiline: true }), fontFamily: FONTS.sans, flex: 1, minWidth: 0 },
+  edit: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
+  settingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, paddingVertical: 8 },
+  settingLabel: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, flex: 1, minWidth: 0 },
+  settingValue: { ...interLine(13, 16), fontFamily: FONTS.sans, flexShrink: 1, textAlign: 'right' },
+  seatRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingHorizontal: 14, paddingVertical: 8 },
+  grow: { flex: 1, minWidth: 0, gap: 2 },
+  rowTitle: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
+  rowHint: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  round: { width: TAP, height: TAP, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  roundGlyph: { ...interLine(20, 22), fontFamily: FONTS.sansSemiBold },
+  seatValue: { ...fraunces(600, 22), minWidth: 28, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  waitlist: { paddingHorizontal: 14, paddingBottom: 10 },
+  dimmed: { opacity: 0.4 },
+  fieldButton: { height: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
+  fieldText: { ...interLine(16, 20), fontFamily: FONTS.sans },
+  remove: { minHeight: TAP, justifyContent: 'center' },
+});
