@@ -6,7 +6,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { expireCourseGameCaches } from '@/lib/games/expireCourseGameCaches';
 import { textGuardError } from '@/lib/moderation/textGuardError';
 import { playerName } from '@/lib/names/playerName';
-import { notifyAdminsOfCourseProposal } from '@/lib/notifications/courseChangeNotices';
+import { archiveProposalNotices, notifyAdminsOfCourseProposal } from '@/lib/notifications/courseChangeNotices';
 import { courseEditMode, type CourseEditMode } from './courseAccess';
 import { summarizeCourseChange } from './courseChangeSummary';
 import { countFinishedRounds, loadCourseLayout } from './courseProposals';
@@ -173,17 +173,21 @@ async function propose(
   if (limitError) console.error('[changeCourse] rate limit failed, letting through', limitError);
   else if (allowed !== true) return { ok: false, error: 'rate_limited' };
 
-  // One pending proposal per player and course (0265): a new one replaces it.
-  const { error: deleteError } = await client
+  // One pending proposal per player and course (0265): a new one replaces it,
+  // and the admins' cards for the old one go, or «Godkjenn» there would answer
+  // «proposal_not_found».
+  const { data: replaced, error: deleteError } = await client
     .from('course_change_proposals')
     .delete()
     .eq('course_id', course.id)
     .eq('proposed_by', userId)
-    .eq('status', 'pending');
+    .eq('status', 'pending')
+    .select('id');
   if (deleteError) {
     console.error('[changeCourse] old proposal delete failed', deleteError);
     return { ok: false, error: 'db_course' };
   }
+  await archiveProposalNotices((replaced ?? []).map((r) => r.id));
 
   const { data: inserted, error: insertError } = await client
     .from('course_change_proposals')

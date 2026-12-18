@@ -22,7 +22,7 @@ import { isUuid } from '@/lib/url/isUuid';
 // WIRE:
 //   POST ParsedCourseForm
 //     200 { mode: 'saved' | 'proposed' }
-//     400 { error: 'invalid_body' | <parser code> | 'no_changes' | 'blocked_word' | 'text_too_long' }
+//     400 { error: 'invalid_body' | 'too_many_tees' | <parser code> | 'no_changes' | 'blocked_word' | 'text_too_long' }
 //     401 { error: 'unauthorized' }
 //     404 { error: 'not_found' }
 //     409 { error: 'hole_count_locked' }
@@ -43,6 +43,10 @@ export async function POST(
 
     const course = readProposalPayload(await readJson(request));
     if (!course) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
+    // The parser reads MAX_TEE_BOXES rows and would drop the rest unsaid.
+    if (course.teeBoxes.length > MAX_TEE_BOXES) {
+      return NextResponse.json({ error: 'too_many_tees' }, { status: 400 });
+    }
 
     let parsed: ParsedCourseForm;
     try {
