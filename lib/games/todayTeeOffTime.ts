@@ -23,7 +23,9 @@ const DAY_MINUTES = 24 * 60;
  * past-tee-off error then says so.
  */
 export function todayTeeOffMinutes(setMinutes: number, nowMinutes: number): number | null {
-  if (setMinutes >= nowMinutes - GRACE_MINUTES) return setMinutes;
+  // Strictly inside the grace: the past check counts seconds, so a time on the
+  // edge (whole minutes equal) has already passed.
+  if (setMinutes > nowMinutes - GRACE_MINUTES) return setMinutes;
   const next = (Math.floor(nowMinutes / TODAY_TEE_OFF_STEP_MINUTES) + 1) * TODAY_TEE_OFF_STEP_MINUTES;
   return next < DAY_MINUTES ? next : null;
 }
