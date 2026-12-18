@@ -709,6 +709,11 @@ describe('CreateGame: de nye formatene (#2753 D3)', () => {
       { slug: 'patsome', label: 'Patsome', iconKey: 'patsome', isPrimary: false, sortOrder: 50 },
     ]);
     publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'patsome-game' });
+    // #3097 PR 5: steg 4 sperrer under fire (nettets `patsomeUnderMin`), så lista får to til.
+    fetchRosterCandidatesMock.mockResolvedValueOnce([
+      ...mockCandidates,
+      { id: 'p4', name: 'Per Pe', nickname: null, hcpIndex: 15, gender: 'mens', level: 'normal', pending: false },
+    ]);
     await renderWizard();
     await fireEvent.press(await screen.findByTestId('create-format-patsome'));
 
@@ -722,17 +727,24 @@ describe('CreateGame: de nye formatene (#2753 D3)', () => {
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
     await fireEvent.press(screen.getByTestId('create-next'));
 
-    // Lagknappene står, som for best ball.
+    // To er for få: brettet går til lagene, men «Neste» der er grå med nettets linje.
     await fireEvent.press(await screen.findByTestId('create-player-p2'));
     await assignTeam('me', 1);
     await assignTeam('p2', 1);
+    expect(screen.getByTestId('create-next').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('create-next-hint')).toHaveTextContent('Mangler: minst 2 spillere til');
+    await pressBack();
+    await fireEvent.press(screen.getByTestId('create-player-p3'));
+    await fireEvent.press(screen.getByTestId('create-player-p4'));
+    await assignTeam('p3', 2);
+    await assignTeam('p4', 2);
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-publish'));
 
     const [draft] = publishGameMock.mock.calls.at(-1)!;
     expect(draft.gameMode).toBe('patsome');
     expect(draft.setup).toMatchObject({ patsomeScoring: 'gross' });
-    expect(draft.players.map((p: { teamNumber: number | null }) => p.teamNumber)).toEqual([1, 1]);
+    expect(draft.players.map((p: { teamNumber: number | null }) => p.teamNumber)).toEqual([1, 1, 2, 2]);
     publishGameMock.mockClear();
   });
 });
@@ -949,18 +961,17 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
 
   // #3097 PR 2: et antall formatet ikke spilles med, er en gul rad med setningen
   // i stedet for antallet (nettets `playersRowParts`). Den stopper ikke knappen.
-  it('feil antall for formatet gir en gul Spillere-rad, og knappen er åpen', async () => {
+  // #3097 PR 5: som på nettet stopper et feil antall «Neste» på steg 4, med
+  // nettets «Mangler: …» (`stepFourPlayers`).
+  it('feil antall for formatet gjør «Neste» grå med nettets linje', async () => {
     await renderWizard();
     await formatToPlayers('wolf');
-    await fireEvent.press(screen.getByTestId('create-next'));
-    const row = screen.getByTestId('ready-row-players');
-    expect(row).toHaveTextContent(textPart('Spillere · Wolf spilles med'));
-    expect(row).toHaveTextContent(textPart('Du har 1. · Privat'));
-    // #3097 PR 3: «1 av 4» står ikke i tillegg. På nettet stopper et feil
-    // antall knappen, og den røde raden slår «færre enn forventet».
-    expect(row).not.toHaveTextContent(textPart('av 4'));
-    expect(row.props.accessibilityLabel).toMatch(/^Merk: Spillere/);
-    expect(screen.getByTestId('create-publish').props.accessibilityState?.disabled).toBeFalsy();
+    expect(screen.getByTestId('create-next').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('create-next-hint')).toHaveTextContent('Mangler: 2 spillere til (minst 3)');
+    await fireEvent.press(screen.getByTestId('create-player-p2'));
+    await fireEvent.press(screen.getByTestId('create-player-p3'));
+    expect(screen.getByTestId('create-next').props.accessibilityState).not.toMatchObject({ disabled: true });
+    expect(screen.queryByTestId('create-next-hint')).toBeNull();
   });
 
   // #3097 PR 3: «Dere er N» fra steg 2, som nettets `readyChecklist`.
@@ -1908,11 +1919,19 @@ describe('CreateGame: lagskjermen (#3097 PR 5)', () => {
     expect(screen.getByText('Hvordan får dere spillere?')).toBeTruthy();
     await fireEvent.press(await screen.findByTestId('create-player-p2'));
     expect(screen.getByTestId('player-tray-count')).toHaveTextContent('2 av 2');
+    // Nettets undertekst (`pickerSubtitle`), under «Hvordan får dere spillere?».
+    expect(screen.getByTestId('create-step-subtitle')).toHaveTextContent(/^Best ball · 2 spillere/);
     expect(screen.getByTestId('create-next')).toHaveTextContent('Neste: lagene');
     await fireEvent.press(screen.getByTestId('create-next'));
 
     expect(screen.getByTestId('create-step-teams')).toBeTruthy();
     expect(screen.getByTestId('create-step-title')).toHaveTextContent('Hvem skal spille?');
+    expect(screen.getByTestId('create-step-subtitle')).toHaveTextContent(
+      'Velg et partall spillere, så fordeler du lag og flights',
+    );
+    // Uten lag er «Neste» grå med nettets «Mangler».
+    expect(screen.getByTestId('create-next').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('create-next-hint')).toHaveTextContent('Mangler: lagfordeling (2 per lag)');
     await fireEvent.press(screen.getByTestId('create-teams-balance'));
     expect(screen.getByTestId('create-team-card-1')).toHaveTextContent(/Ada/);
     // Ett par gir ingen spredning, så linja står tom, som på nettet. Summen: 12,4 + 8,1.
