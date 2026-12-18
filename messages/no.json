@@ -4291,7 +4291,7 @@
       "hole_count_locked": "Banen er brukt i en runde, så antall hull kan ikke endres.",
       "no_changes": "Du har ikke endret noe på banen ennå.",
       "rate_limited": "Du har sendt mange forslag den siste timen. Prøv igjen litt senere.",
-      "course_changed": "Banen er endret mens du skrev. Last siden på nytt, så ser du den slik den er nå."
+      "course_changed": "Banen er endret mens du skrev. Last siden på nytt, så ser du den slik den er nå. Det du har skrevet, blir borte."
     },
     "adminErrors": {
       "blocked_word": "Banenavnet eller et teenavn har et ord som ikke er lov i Tørny. Velg et annet.",

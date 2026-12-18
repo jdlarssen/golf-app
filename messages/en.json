@@ -4291,7 +4291,7 @@
       "hole_count_locked": "The course has been played, so the number of holes cannot change.",
       "no_changes": "You have not changed anything on the course yet.",
       "rate_limited": "You have sent many proposals in the last hour. Try again a little later.",
-      "course_changed": "The course changed while you were editing. Reload the page to see it as it is now."
+      "course_changed": "The course changed while you were editing. Reload the page to see it as it is now. What you typed will be lost."
     },
     "adminErrors": {
       "blocked_word": "The course name or a tee name has a word that is not allowed in Tørny. Pick another.",
