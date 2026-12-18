@@ -2,8 +2,9 @@
 // #2759: en rad under «Krever handling», webbens `InboxActionRow`: prikk, tittel,
 // underlinje og knappene under dem. Raden selv er ikke en lenke, knappene er.
 //
-// En påmelding du kan svare på, får «Godta» og «Avslå». En annen sak får én knapp
-// som går dit varselet peker.
+// En påmelding du kan svare på, får «Godta» og «Avslå», et baneforslag til admin
+// «Godkjenn» og «Avvis» (#3104). En annen sak får én knapp som går dit varselet
+// peker.
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import type { InboxDecision, InboxEntry } from '../../data/inbox';
@@ -27,6 +28,7 @@ export function InboxActionRow({
   const { colors } = useTheme();
   const key = entry.actionKey;
   const label = key && key !== 'decide' ? INBOX_TEXT.buttons[key] : null;
+  const course = entry.decideKind === 'course';
   return (
     <View
       style={[styles.row, !last && { borderBottomWidth: 1, borderBottomColor: colors.divider }]}
@@ -55,7 +57,7 @@ export function InboxActionRow({
               style={[styles.button, { backgroundColor: colors.primary }, locked && styles.waiting]}
               testID="inbox-approve"
             >
-              <Text style={[styles.buttonText, { color: colors.onPrimary }]}>{INBOX_TEXT.approve}</Text>
+              <Text style={[styles.buttonText, { color: colors.onPrimary }]}>{course ? INBOX_TEXT.approveChange : INBOX_TEXT.approve}</Text>
             </Tap>
             <Tap
               accessibilityRole="button"
@@ -69,7 +71,7 @@ export function InboxActionRow({
               ]}
               testID="inbox-reject"
             >
-              <Text style={[styles.buttonText, { color: colors.text }]}>{INBOX_TEXT.reject}</Text>
+              <Text style={[styles.buttonText, { color: colors.text }]}>{course ? INBOX_TEXT.rejectChange : INBOX_TEXT.reject}</Text>
             </Tap>
           </>
         ) : label && entry.destination ? (

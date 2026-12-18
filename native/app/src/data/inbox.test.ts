@@ -45,6 +45,7 @@ const ENTRY = {
   unreadIds: [],
   friend: false,
   decidable: true,
+  decideKind: 'registration',
 };
 const BOARD = {
   actionCount: 1,
@@ -117,10 +118,32 @@ describe('decideRegistration', () => {
       gameName: 'G',
       teamName: null,
       name: 'Kristian',
+      status: null,
     });
     expect(mockFetch.mock.calls[0][0]).toBe(`${BASE_URL}/api/inbox/n1/decide`);
     expect(requestInit().method).toBe('POST');
     expect(JSON.parse(requestInit().body as string)).toEqual({ decision: 'approve' });
+  });
+
+  it('#3104: a course proposal brings the server\'s line', async () => {
+    respondWith(200, {
+      kind: 'course',
+      outcome: 'approved',
+      courseName: 'Losby',
+      courseSlug: 'losby',
+      status: 'Endringen på Losby er godkjent.',
+      gameName: 'Losby',
+      teamName: null,
+      name: 'Ola',
+    });
+    expect(await inbox().decideRegistration('n1', 'approve')).toEqual({
+      ok: true,
+      outcome: 'approved',
+      gameName: 'Losby',
+      teamName: null,
+      name: 'Ola',
+      status: 'Endringen på Losby er godkjent.',
+    });
   });
 
   it.each([
@@ -131,6 +154,11 @@ describe('decideRegistration', () => {
     [409, 'game_not_found', 'game_not_found'],
     [409, 'game_locked', 'game_locked'],
     [409, 'no_team_slot', 'no_team_slot'],
+    [409, 'proposal_not_found', 'proposal_not_found'],
+    [409, 'course_not_found', 'course_not_found'],
+    [409, 'hole_count_locked', 'hole_count_locked'],
+    [409, 'course_changed', 'course_changed'],
+    [409, 'bad_payload', 'bad_payload'],
     [409, 'en_ny_kode', 'failed'],
     [404, 'not_found', 'failed'],
     [400, 'not_decidable', 'failed'],

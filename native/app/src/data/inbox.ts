@@ -119,6 +119,12 @@ export type InboxDecideFailure =
   | 'game_not_found'
   | 'game_locked'
   | 'no_team_slot'
+  // #3104: a course proposal.
+  | 'proposal_not_found'
+  | 'course_not_found'
+  | 'hole_count_locked'
+  | 'course_changed'
+  | 'bad_payload'
   | 'failed';
 
 export type InboxDecideResult =
@@ -128,6 +134,11 @@ export type InboxDecideResult =
       gameName: string;
       teamName: string | null;
       name: string | null;
+      /**
+       * #3104: the line the server wrote for a course proposal («Endringen på
+       * Losby er godkjent.»). Null for a signup, whose line the app writes.
+       */
+      status: string | null;
     }
   | { ok: false; reason: InboxDecideFailure };
 
@@ -137,16 +148,25 @@ const CONFLICTS: ReadonlySet<string> = new Set([
   'game_not_found',
   'game_locked',
   'no_team_slot',
+  'proposal_not_found',
+  'course_not_found',
+  'hole_count_locked',
+  'course_changed',
+  'bad_payload',
 ]);
 
-/** «Godta» eller «Avslå». Stien bærer varselets id; serveren leser `request_id` fra varselet. */
+/**
+ * «Godta» eller «Avslå» på en påmelding, «Godkjenn» eller «Avvis» på et
+ * baneforslag (#3104). Stien bærer varselets id; serveren leser `request_id`
+ * eller `proposal_id` fra varselet.
+ */
 export async function decideRegistration(
   notificationId: string,
   decision: InboxDecision,
 ): Promise<InboxDecideResult> {
   const call = await callWebRoute(`/api/inbox/${encodeURIComponent(notificationId)}/decide`, 'POST', { decision });
   if (!call.ok) return call;
-  const { outcome, gameName, teamName, name, error } = call.body;
+  const { outcome, gameName, teamName, name, error, kind, status } = call.body;
   if (call.status === 200 && (outcome === 'approved' || outcome === 'rejected') && typeof gameName === 'string') {
     return {
       ok: true,
@@ -154,6 +174,7 @@ export async function decideRegistration(
       gameName,
       teamName: typeof teamName === 'string' ? teamName : null,
       name: typeof name === 'string' ? name : null,
+      status: kind === 'course' && typeof status === 'string' ? status : null,
     };
   }
   if (call.status === 401) return { ok: false, reason: 'unauthorized' };
