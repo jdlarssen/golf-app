@@ -31,6 +31,11 @@ import {
   offersNgfWeighting,
 } from '../../../../lib/games/formatSetupDefaults';
 import { defaultFlightForTeam } from '../../../../lib/games/teamFormatLimits';
+import {
+  DEFAULT_TEE_INTERVAL_MINUTES,
+  isStandaloneRound,
+  type TeeInterval,
+} from '../../../../lib/games/flightTeeTimes';
 import { canRepeatWeekly } from '../../../../lib/games/weeklyRepeatRule';
 import type { StartType } from '../../../../lib/games/startType';
 import { isStablefordFamily } from '../../../../lib/scoring/modes/types';
@@ -62,6 +67,12 @@ export interface DraftPlayer {
    * fra payloaden (se {@link orderedSlots}), akkurat som på web.
    */
   teamNumber: number | null;
+  /**
+   * #3097 PR 5: flighten i best ball, valgt på lagskjermen. Utelatt eller `null` =
+   * lagets standard (`defaultFlightForTeam`, to par per flight), som nettet. De
+   * andre lagformatene har flight = lag og leser den ikke.
+   */
+  flightNumber?: number | null;
   /**
    * #3097: en gjest laget med «+ Gjest». Raden skrives av ruta, ikke av
    * innlegget under RLS (`publishGame`). Utelatt = en spiller med konto.
@@ -163,6 +174,12 @@ export interface GameDraft {
   teeOffNow?: boolean;
   /** #3097 PR 4: «Shotgun-start» (#2258). Utelatt = fra første tee. */
   startType?: StartType;
+  /**
+   * #3097 PR 5: «Tid mellom flightene» (#2451), 8, 10 eller 12. Utelatt = 10, som
+   * nettets veiviser starter på. Den delte byggeren lagrer `null` for et format som
+   * alltid går ut samlet (`hasStartGroups`).
+   */
+  teeIntervalMinutes?: TeeInterval;
   /** HCP-andel 0–100. Default 100. */
   hcpAllowancePct?: number;
   /** Krever makker-godkjenning av leverte kort. Default false. */
@@ -392,7 +409,8 @@ function orderedSlots(draft: GameDraft): PlayerSlot[] {
           // (`defaultFlightForTeam`, #2148). Alle andre lag-formater setter
           // flight = lag. Flight kan ikke utelates: DB-CHECK-en
           // `game_players_team_flight_consistency` krever lag og flight sammen.
-          draft.gameMode === 'best_ball' ? defaultFlightForTeam(team) : team,
+          // #3097 PR 5: flighten fra lagskjermen går foran standarden.
+          draft.gameMode === 'best_ball' ? (player.flightNumber ?? defaultFlightForTeam(team)) : team,
       };
     });
 }
@@ -460,6 +478,10 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
   form.set('tee_off_now', draft.teeOffNow ? '1' : '');
   // #2258: «Shotgun-start», som nettets skjulte `start_type`.
   form.set('start_type', draft.startType ?? 'first_tee');
+  // #3097 PR 5: «Tid mellom flightene», som nettets skjulte felt. Nettet starter
+  // en ny runde på 10 og sender valget for hver frittstående runde
+  // (`teeIntervalForSave`); byggeren gir `null` der formatet går ut samlet.
+  form.set('tee_interval_minutes', draft.teeIntervalMinutes ?? DEFAULT_TEE_INTERVAL_MINUTES);
 
   // #2840 del 4: arrangørens valg, som nettets veiviser sender dem. Med påmelding
   // er lista valgfri ved publisering: den delte byggeren kjører da formatets
@@ -604,6 +626,9 @@ export function buildDraftPayload(draft: GameDraft): {
         groupId: draft.groupId,
         teeOffNow: draft.teeOffNow === true,
       }),
+      // #3097 PR 5: appen lager bare frittstående runder (ingen cup, liga eller
+      // avledet spill), som nettets `isStandaloneRound` i `actions.ts`.
+      teeIntervalAllowed: isStandaloneRound({ tournamentId: null }),
     }),
   };
 }
