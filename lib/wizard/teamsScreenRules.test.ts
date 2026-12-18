@@ -3,6 +3,7 @@ import { balancedTeams, type BalancePlayer } from '@/lib/games/balancedTeams';
 import { allowedTeamSizes } from '@/lib/games/teamFormatLimits';
 import {
   balanceTeamSizes,
+  publishedFlight,
   randomDrawSizes,
   teamsAssignmentParts,
   type TeamsScreenFormat,
@@ -83,5 +84,15 @@ describe('the deal sizes', () => {
     ];
     const sizes = balanceTeamSizes(BEST_BALL, players.length, allowedTeamSizes('best_ball', 2));
     expect(balancedTeams(players, sizes!).teamOf).toEqual({ a: 1, d: 1, c: 2, b: 2 });
+  });
+});
+
+describe('publishedFlight (#3097)', () => {
+  const FLAGS = { isParStableford: false, isTexas: false, isAmbrose: false, isShamble: false, isPatsome: false, isTeamMatchplay: false };
+  it('best ball and Florida keep the held flight, else the team default; the rest send the team', () => {
+    expect(publishedFlight(FLAGS, 3, undefined)).toBe(2);
+    expect(publishedFlight(FLAGS, 3, 1)).toBe(1);
+    expect(publishedFlight({ ...FLAGS, isTexas: true }, 3, 1)).toBe(3);
+    expect(publishedFlight({ ...FLAGS, isPatsome: true }, 5, null)).toBe(5);
   });
 });
