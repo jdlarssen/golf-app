@@ -17,7 +17,19 @@ const steps: [string, string, (onRetry: () => void) => ReactElement][] = [
   [
     'formatsteget',
     'create-format-retry',
-    (onRetry) => <FormatStep entries={null} failed selected={null} onSelect={jest.fn()} onRetry={onRetry} />,
+    (onRetry) => (
+      <FormatStep
+        entries={null}
+        failed
+        selected={null}
+        onSelect={jest.fn()}
+        onRetry={onRetry}
+        playerCount={4}
+        onPlayerCount={jest.fn()}
+        teamSize={1}
+        setup={null}
+      />
+    ),
   ],
   [
     'banesteget',

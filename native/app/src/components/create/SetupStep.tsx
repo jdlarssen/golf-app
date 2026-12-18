@@ -1,5 +1,7 @@
 // native/app/src/components/create/SetupStep.tsx
-// Native N6a (#1854, #2753): steg 3 — reglene for runden.
+// Native N6a (#1854, #2753): reglene for runden. #3097 PR 3: formatets eget
+// oppsett står på steg 2, under det valgte formatet (`FormatStep`), og ikke
+// lenger som et eget steg.
 //
 // Feltene her er nøyaktig de `modeValidators` faktisk leser, og ikke ett til:
 // et felt uten mottaker i den delte byggeren ville sett ut som en innstilling
@@ -244,8 +246,6 @@ export function SetupStep({
 
   return (
     <View testID={only === 'format' ? 'create-step-setup' : `create-setup-${sections.join('-')}`}>
-      {show('format') ? <Text style={ui.title}>Sett opp runden</Text> : null}
-
       {show('format') && stablefordFamily ? (
         <Field
           label="Spilles alene eller i par?"

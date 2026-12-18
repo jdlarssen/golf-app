@@ -64,6 +64,11 @@ type TopOptions = {
   sunlight?: boolean;
   /** Tak på tekstskaleringen i ordet og linja under (hullsiden). */
   textCap?: number;
+  /**
+   * #3097: fremdriften i «Nytt spill», 0–1. Satt → stripen på 4 pt under
+   * raden, 20 pt fra kantene, som nettets `WizardTopBar`.
+   */
+  progress?: number;
 };
 
 /**
@@ -76,12 +81,12 @@ type TopOptions = {
 export function kickerHeader(
   kicker: string,
   title: string,
-  { backLabel = BACK_LABEL, subtitle, tone = 'muted', sunlight = false, textCap }: TopOptions = {},
+  { backLabel = BACK_LABEL, subtitle, tone = 'muted', sunlight = false, textCap, progress }: TopOptions = {},
 ): NativeStackNavigationOptions {
   return {
     title,
-    header: ({ back, navigation, options }) => (
-      <ThemeScope theme={sunlight ? SUNLIGHT_THEME : null}>
+    header: ({ back, navigation, options }) => {
+      const bar = (
         <KickerTopBar
           kicker={kicker}
           subtitle={subtitle}
@@ -92,9 +97,33 @@ export function kickerHeader(
           onBack={back ? () => navigation.goBack() : undefined}
           right={options.headerRight?.({ canGoBack: back != null })}
         />
-      </ThemeScope>
-    ),
+      );
+      return (
+        <ThemeScope theme={sunlight ? SUNLIGHT_THEME : null}>
+          {progress === undefined ? bar : <ProgressTop progress={progress}>{bar}</ProgressTop>}
+        </ThemeScope>
+      );
+    },
   };
+}
+
+/** Raden med stripen under (#3097): sporet i `trackBg`, fremdriften i primærfargen. */
+function ProgressTop({ progress, children }: { progress: number; children: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ backgroundColor: colors.bg }}>
+      {children}
+      <View style={[styles.track, { backgroundColor: colors.trackBg }]} testID="kicker-top-bar-progress">
+        <View
+          testID="kicker-top-bar-progress-fill"
+          style={[
+            styles.progress,
+            { backgroundColor: colors.primary, width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` },
+          ]}
+        />
+      </View>
+    </View>
+  );
 }
 
 /** Pillen i tavlas bånd: «Live · etter 7 hull» med prikk, eller sluttresultatet uten. */
@@ -403,6 +432,9 @@ const styles = StyleSheet.create({
   side: { minWidth: TAP, height: TAP, justifyContent: 'center' },
   right: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   back: { width: TAP, height: TAP, alignItems: 'center', justifyContent: 'center' },
+  // `Nyttspill-*`: 4 pt høy, 4 pt under raden, 20 pt fra kantene.
+  track: { height: 4, marginTop: 4, marginHorizontal: 20, borderRadius: 999, overflow: 'hidden' },
+  progress: { height: 4, borderRadius: 999 },
   title: { flex: 1, alignItems: 'center' },
   center: { textAlign: 'center' },
   subtitle: { fontSize: 12, fontFamily: FONTS.sans, marginTop: 2 },
