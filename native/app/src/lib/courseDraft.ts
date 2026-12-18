@@ -26,8 +26,7 @@ import {
   parseCourseHolesAndTees,
   type ParsedCourseForm,
 } from '../../../../lib/courses/parseCourseForm';
-import { toggleColorTee, type TeeBoxData } from '../../../../lib/courses/teeChips';
-import type { TeeColor } from '../../../../lib/courses/teeColors';
+import type { TeeBoxData } from '../../../../lib/courses/teeChips';
 import { WizardFormData, asSharedFormData } from './wizardFormData';
 
 /**
@@ -154,11 +153,6 @@ export function splitNineIndices(draft: CourseDraft): CourseDraft {
     holes: draft.holes.map((h, i) => ({ ...h, index: String(round1[i]) })),
     secondRound: round2.map(String),
   };
-}
-
-/** Et trykk på en fargebrikke. Maks antall og navn bor i `teeChips`, som på nettet. */
-export function addTeeChip(tees: TeeDraft[], color: TeeColor): TeeDraft[] {
-  return toggleColorTee({ rows: tees, removed: [] }, color).rows;
 }
 
 /**
