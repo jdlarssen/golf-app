@@ -379,6 +379,19 @@ describe('tilstandene uten skjema', () => {
     expect(mockOpenWeb).toHaveBeenCalledWith(`/signup/${SHORT_ID}`);
   });
 
+  it('en Dubai-runde (#3099): rundens dag og klokke, med «lokal tid»', async () => {
+    answer({
+      ok: true,
+      view: view({
+        round: { ...view().round, teeOffAt: '2026-12-20T06:00:00.000Z', timezone: 'Asia/Dubai' },
+      }),
+    });
+    await renderInvite();
+    expect(screen.getByTestId('round-invite-when')).toHaveTextContent(
+      'Søndag 20. desember · kl. 10:00 lokal tid',
+    );
+  });
+
   it('en runde uten tee-off har ingen tidslinje', async () => {
     answer({
       ok: true,

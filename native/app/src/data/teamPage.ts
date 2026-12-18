@@ -95,6 +95,8 @@ function readGame(value: unknown): AppTeamPageGame | null {
     // En eldre server sender ingen av dem: da står ingen ledige plasser og ingen tid.
     teamSize: typeof value.teamSize === 'number' && value.teamSize >= 2 ? value.teamSize : null,
     teeOffAt: str(value.teeOffAt),
+    // #3099: en eldre server sender ingen sone, og da står enhetens klokke som før.
+    ...(typeof value.timezone === 'string' && value.timezone !== '' ? { timezone: value.timezone } : {}),
   };
 }
 

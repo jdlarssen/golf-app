@@ -5,6 +5,7 @@
 import { playerFirstName, playerName } from '../../../../lib/names/playerName';
 import { formatStampDate } from '../../../../lib/scorecard/scorecardStamp';
 import type { ActiveCardState } from '../../../../lib/games/activeCardState';
+import { isTimeZone, teeOffZoneSuffix, zoneParts } from '../../../../lib/format/zoneTime';
 
 /** Badge-teksten for et aktivt spill på hjem-kortet. */
 export const ACTIVE_CARD_LABELS: Record<ActiveCardState, string> = {
@@ -62,20 +63,55 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+/** År, dag, måned (0-indeksert), time og minutt på en vegg-klokke. */
+export type WallParts = { year: number; day: number; month: number; hour: number; minute: number; weekday: number };
+
 /**
- * Tee-off som «30.08. kl. 15:30» i enhetens egen tid.
- *
- * Enheten står i Oslo-tid når spilleren er på banen, så `new Date()` sine
- * lokale gettere er riktig her — i motsetning til på serveren, som kjører UTC
- * og derfor må gå veien om Oslo-hjelperne.
+ * Sona en runde står i, hvis den kan brukes (#3099): `null` uten sone og for en
+ * sone `Intl` ikke kjenner, og da leser vi enhetens egen klokke som før.
  */
-export function formatTeeOff(iso: string | null): string | null {
+export function usableZone(zone: string | null | undefined): string | null {
+  return zone && isTimeZone(zone) ? zone : null;
+}
+
+/**
+ * Veggklokka til et tidspunkt: rundens egen (`zone`) eller enhetens (ingen
+ * sone). Hermes kan `Intl.DateTimeFormat` med `timeZone` (sjekket i #3099, PR
+ * #3103); det er bare `timeZoneName`-strengene som feiler, og dem leser vi
+ * ikke. Tallene kommer fra `zoneParts`, aldri fra en streng-sammenligning.
+ */
+export function wallParts(date: Date, zone?: string | null): WallParts {
+  const z = usableZone(zone);
+  if (z) {
+    const { year, day, month, hour, minute, weekday } = zoneParts(date, z);
+    return { year, day, month, hour, minute, weekday };
+  }
+  return {
+    year: date.getFullYear(),
+    day: date.getDate(),
+    month: date.getMonth(),
+    hour: date.getHours(),
+    minute: date.getMinutes(),
+    weekday: date.getDay(),
+  };
+}
+
+/**
+ * Tee-off som «30.08. kl. 15:30».
+ *
+ * Uten `zone` er det enhetens egen tid: `new Date()` sine lokale gettere, i
+ * motsetning til på serveren, som kjører UTC. Med `zone` (#3099, `games.timezone`)
+ * er det veggklokka i rundens egen sone, og utenfor Oslo står « lokal tid»
+ * etter klokka, som på nettet. En runde fra før #3099 har ingen sone og viser
+ * enhetens tid som før.
+ */
+export function formatTeeOff(iso: string | null, zone?: string | null): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}. kl. ${pad(
-    date.getHours(),
-  )}:${pad(date.getMinutes())}`;
+  const p = wallParts(date, zone);
+  const suffix = usableZone(zone) ? teeOffZoneSuffix(zone, 'no') : '';
+  return `${pad(p.day)}.${pad(p.month + 1)}. kl. ${pad(p.hour)}:${pad(p.minute)}${suffix}`;
 }
 
 /**
@@ -83,12 +119,14 @@ export function formatTeeOff(iso: string | null): string | null {
  *
  * **Enhetens egne gettere, ikke en Oslo-konvertering.** Webben pinner alt
  * bruker-synlig til `Europe/Oslo` via `Intl.DateTimeFormat`
- * (`lib/format/teeOff.ts`), fordi serveren kjører UTC. Den veien er stengt
- * her: Hermes har ikke ICU-tidssonene, og forsøket på å gjette sone-offset ved
- * å streng-sammenligne `Intl`-utdata lagret en tee-off én time feil på
- * simulatoren (hele historien står i `wizardPayload.ts`, `teeOffInstant`).
- * Appen bruker derfor gjennomgående enhetens lokaltid — samme valg som
- * {@link formatTeeOff}, og riktig for en arrangør som står på banen.
+ * (`lib/format/teeOff.ts`), fordi serveren kjører UTC. Appen bruker enhetens
+ * lokaltid for alt som ikke er en runde sin tee-off: forsøket på å gjette
+ * sone-offset ved å streng-sammenligne `Intl`-utdata lagret en tee-off én time
+ * feil på simulatoren (historien står i `wizardPayload.ts`, `teeOffInstant`).
+ * #3099 viste at `Intl.DateTimeFormat` med `timeZone` fungerer i Hermes på
+ * begge plattformer; bare `timeZoneName`-strengene («GMT+2») feiler. En runde
+ * sin tee-off går derfor via {@link wallParts} med rundens sone. Med `zone`
+ * er klokka rundens egen; uten er den enhetens, som {@link formatTeeOff}.
  *
  * Kolon og ikke punktum: begge er korrekt norsk, men {@link formatTeeOff} rett
  * over skriver «kl. 15:30», og to skrivemåter for klokkeslett i samme app er
@@ -99,11 +137,12 @@ export function formatTeeOff(iso: string | null): string | null {
  * @returns klokkeslettet, eller `null` for både manglende og ulesbar verdi —
  *   kalleren dropper linja i stedet for å vise «Sist purret kl. NaN».
  */
-export function formatClock(iso: string | null): string | null {
+export function formatClock(iso: string | null, zone?: string | null): string | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const p = wallParts(date, zone);
+  return `${pad(p.hour)}:${pad(p.minute)}`;
 }
 
 const MONTHS = [
@@ -126,9 +165,9 @@ const MONTHS = [
  * skjermleseren leser om stempelet på et levert kort (#2262). Stempelet selv
  * viser den korte formen, {@link formatStampDateLocal}.
  *
- * Enhetens egne gettere og månedsnavn skrevet ut her, samme valg og samme
- * grunn som {@link formatClock}: Hermes har ikke ICU-tidssonene, så `Intl` er
- * ingen trygg vei til verken Oslo-tid eller norske månedsnavn.
+ * Enhetens egne gettere og månedsnavn skrevet ut her, samme valg som
+ * {@link formatClock}: Hermes har ikke de samme lokalene på alle telefoner, så `Intl` er ingen
+ * trygg vei til norske månedsnavn, og stempelet er alltid enhetens tid.
  *
  * @returns teksten, eller `null` for en ulesbar verdi.
  */

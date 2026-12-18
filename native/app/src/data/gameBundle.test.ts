@@ -459,6 +459,23 @@ describe('gameBundle', () => {
     expect(bundle.game.startedAt).toBe('2026-08-30T10:15:00.000Z');
   });
 
+  it('#3099: timezone er med i select-lista og kommer ut som timezone; en rad uten den gir ingen sone', async () => {
+    const { queryStub, routeFrom, stepArgs } = mocks();
+    const gamesQuery = queryStub({ data: { ...GAME_ROW, timezone: 'Asia/Dubai' }, error: null });
+    routeFrom({
+      games: [gamesQuery],
+      game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
+    });
+    const { refreshGameBundle } = bundleModule();
+
+    const bundle = await refreshGameBundle(GAME);
+
+    expect(String(stepArgs(gamesQuery, 'select')[0]![0])).toContain('timezone');
+    expect(bundle.game.timezone).toBe('Asia/Dubai');
+    riggFetch();
+    expect((await refreshGameBundle(GAME)).game.timezone).toBeUndefined();
+  });
+
   it('henter, lagrer og leser tilbake den samme bundelen', async () => {
     riggFetch();
     const { loadGameBundle, refreshGameBundle } = bundleModule();

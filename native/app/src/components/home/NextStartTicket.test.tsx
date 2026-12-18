@@ -86,6 +86,25 @@ it('viser stubb, detaljer og flighten, og åpner spillet ved trykk', async () =>
   expect(screen.getByTestId('home-ticket-detail', HIDDEN)).toHaveTextContent('Losby · Flight 2');
 });
 
+it('#3099: en Dubai-runde står på rundens klokke, med «lokal tid» under klokka og i etiketten', async () => {
+  const now = new Date(2026, 11, 18, 12, 0);
+  const card = homeCard({
+    gameId: 'dubai',
+    name: 'Ørkenrunden',
+    status: 'scheduled',
+    scheduledTeeOffAt: '2026-12-20T06:00:00.000Z',
+    timezone: 'Asia/Dubai',
+  });
+  await render(<NextStartTicket card={card} bundle={null} userId="me" now={now} onPress={jest.fn()} />);
+
+  expect(screen.getByTestId('home-ticket-date', HIDDEN)).toHaveTextContent('Søn 20. des');
+  expect(screen.getByTestId('home-ticket-clock', HIDDEN)).toHaveTextContent('10:00');
+  expect(screen.getByTestId('home-ticket-zone', HIDDEN)).toHaveTextContent('lokal tid');
+  expect(screen.getByTestId('home-ticket-dubai').props.accessibilityLabel).toContain(
+    'Søn 20. des kl. 10:00 lokal tid',
+  );
+});
+
 it('perforeringen får streker fra ende til ende, som designets stiplede kant', () => {
   // Designets billett er 106,3 pt høy innvendig: 11 streker på 6 pt med rundt
   // 4 pt mellom, målt i nettleseren (Hjem v2, #2385).

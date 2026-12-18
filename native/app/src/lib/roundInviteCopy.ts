@@ -3,11 +3,12 @@
 //
 // Der nettsiden har samme tekst, er appens streng nettsidens ordrett, og
 // `roundInviteCopy.test.ts` låser det mot `messages/no.json` (`signup`). Resten finnes
-// bare i appen. Datoen står i enhetens lokaltid, som på Hjem (`homeDates.ts`).
+// bare i appen. Datoen står på rundens egen klokke når
+// runden har en sone (#3099), ellers i enhetens lokaltid, som på Hjem (`homeDates.ts`).
 import type { AppRoundInviteView } from '../../../../lib/games/appRoundInviteView';
 import { capacityState, isCappedFull } from '../../../../lib/games/seatCapacity';
 import type { RoundInviteAnswerFailure, RoundInviteLoadFailure } from '../data/roundInvite';
-import { formatStubClock, formatWeekdayDayMonth } from './homeDates';
+import { formatStubClock, formatWeekdayDayMonth, roundDayDate } from './homeDates';
 import { OFFLINE_NOTE } from './rosterCopy';
 import { PAYMENT_TEXT } from './paymentCopy';
 import { WEB_LINK_TEXT } from './webLink';
@@ -62,11 +63,15 @@ export function roundPlaceLine(round: AppRoundInviteView['round']): string {
     .join(' · ');
 }
 
-/** «Lørdag 21. november · kl. 09:20», eller ingenting uten tee-off. */
-export function roundWhenLine(teeOffAt: string | null): string | null {
-  const clock = formatStubClock(teeOffAt);
+/**
+ * «Lørdag 21. november · kl. 09:20», eller ingenting uten tee-off. Med `zone`
+ * (#3099, `games.timezone`) er dag og klokke rundens egne, og utenfor Oslo
+ * står «lokal tid» etter klokka; uten er det enhetens tid som før.
+ */
+export function roundWhenLine(teeOffAt: string | null, zone?: string | null): string | null {
+  const clock = formatStubClock(teeOffAt, zone);
   if (teeOffAt === null || clock === null) return null;
-  return `${formatWeekdayDayMonth(new Date(teeOffAt))} · ${clock}`;
+  return `${formatWeekdayDayMonth(roundDayDate(new Date(teeOffAt), zone))} · ${clock}`;
 }
 
 /**

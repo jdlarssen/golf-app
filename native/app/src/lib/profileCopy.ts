@@ -39,7 +39,7 @@ import { toSignedHcp } from '../../../../lib/handicap/sign';
 import { HCP_MAX, HCP_MIN, parseHcpMagnitude } from '../../../../lib/users/profileInput';
 import { MODE_LABELS } from '../../../../lib/scoring/modes/types';
 import type { PushGroupId } from '../../../../lib/notifications/pushGroups';
-import { formatStubClock } from './homeDates';
+import { formatStubClock, roundDayDate } from './homeDates';
 
 /** Tekstene profil-rommet viser. */
 export const PROFILE_TEXT = {
@@ -459,13 +459,18 @@ export function onboardingGameTitle(gameName: string): string {
 
 /**
  * Dato-ruta på spillkortet: «4» over «Okt». `null`
- * uten tee-off, og da står ingen rute. Enhetens lokaltid, som resten av appen
- * (`homeDates.ts`): Hermes har ikke Oslo-sonen.
+ * uten tee-off, og da står ingen rute. Dagen er rundens egen når den har en
+ * sone (#3099, `zone`), ellers enhetens lokaltid som resten av appen
+ * (`homeDates.ts`).
  */
-export function onboardingGameDate(teeOffAt: string | null): { day: string; month: string } | null {
+export function onboardingGameDate(
+  teeOffAt: string | null,
+  zone?: string | null,
+): { day: string; month: string } | null {
   if (!teeOffAt) return null;
-  const date = new Date(teeOffAt);
-  if (Number.isNaN(date.getTime())) return null;
+  const teeOff = new Date(teeOffAt);
+  if (Number.isNaN(teeOff.getTime())) return null;
+  const date = roundDayDate(teeOff, zone);
   // `formatShortDateNb` gir «4. okt»; månedsforkortelsen har ett hjem der.
   const raw = formatShortDateNb(date).split(' ')[1] ?? '';
   const month = raw.charAt(0).toUpperCase() + raw.slice(1);
@@ -480,12 +485,14 @@ export function onboardingGameDate(teeOffAt: string | null): { day: string; mont
 export function onboardingGameLine(game: {
   courseName: string | null;
   teeOffAt: string | null;
+  /** #3099: rundens sone; uten den står enhetens klokke. */
+  timezone?: string | null;
   gameMode: string;
 }): string {
   const format = Object.hasOwn(MODE_LABELS, game.gameMode)
     ? MODE_LABELS[game.gameMode as keyof typeof MODE_LABELS]
     : null;
-  return [game.courseName, formatStubClock(game.teeOffAt), format]
+  return [game.courseName, formatStubClock(game.teeOffAt, game.timezone), format]
     .filter((part): part is string => !!part)
     .join(' · ');
 }

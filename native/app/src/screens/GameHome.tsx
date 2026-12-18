@@ -329,6 +329,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const start = startField(
     roundStartIso({ startedAt: game.startedAt, scheduledTeeOffAt: game.scheduledTeeOffAt }),
     new Date(),
+    game.timezone,
   );
   const slot = slotField(ticketSlot(bundle, userId));
   const strokes = ticketStrokes({

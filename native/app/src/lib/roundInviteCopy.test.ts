@@ -70,6 +70,12 @@ describe('roundWhenLine', () => {
     expect(roundWhenLine(local)).toBe('Lørdag 21. november · kl. 09:20');
   });
 
+  it('en Dubai-runde: rundens dag og klokke, med «lokal tid» (#3099)', () => {
+    expect(roundWhenLine('2026-12-20T06:00:00.000Z', 'Asia/Dubai')).toBe(
+      'Søndag 20. desember · kl. 10:00 lokal tid',
+    );
+  });
+
   it.each([[null], ['ikke en dato']])('%s gir ingen linje', (iso) => {
     expect(roundWhenLine(iso)).toBeNull();
   });

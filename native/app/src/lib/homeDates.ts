@@ -1,15 +1,20 @@
 // #2254: datoene på startboden — datolinja øverst på Hjem og stubben på
 // billetten for neste start.
 //
-// **Enhetens lokaltid, ingen `Intl`.** Webben regner slike datoer i Oslo-tid
+// **Enhetens lokaltid.** Webben regner slike datoer i Oslo-tid
 // (`lib/format/teeOff.ts`, `lib/format/teeOffProximity.ts`) fordi serveren går
-// på UTC. Den veien er stengt her: Hermes mangler ICU-tidssonene (app-spike.md,
-// «Ikke bruk webbens Oslo-parser i appen»). Appen regner derfor alle tider i
+// på UTC. Appen regner dag-nærhet («i dag», «i morgen») og historikk i
 // telefonens egen tid, som `formatTeeOff` i `display.ts`, og det er riktig for
-// en spiller som står i Norge.
+// en spiller som står i Norge. Klokka og stubb-datoen til en runde kan leses i
+// rundens egen sone (#3099, `games.timezone`): `formatStubClock` og
+// `formatStubDate` tar sona som valgfritt siste argument, og uten den er alt
+// som før. `Intl.DateTimeFormat` med `timeZone` fungerer i Hermes (#3099, PR
+// #3103); bare `timeZoneName` feiler (app-spike.md, «Ikke bruk webbens
+// Oslo-parser i appen»).
 import { formatShortDateNb } from '../../../../lib/format/date';
 import type { TeeOffProximity } from '../../../../lib/format/teeOffProximity';
-import { formatClock } from './display';
+import { teeOffZoneSuffix } from '../../../../lib/format/zoneTime';
+import { formatClock, usableZone, wallParts } from './display';
 
 /** `Date#getDay()`-rekkefølge: søndag først. */
 const WEEKDAYS = ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'] as const;
@@ -40,6 +45,17 @@ function parse(iso: string | null): Date | null {
   if (!iso) return null;
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
+ * En lokal `Date` på rundens kalenderdag (#3099): dag, måned og år fra rundens
+ * klokke (`zone`), eller enhetens uten sone. Dato-hjelperne her leser enhetens
+ * gettere, så de får denne i stedet for selve tidspunktet. Kl. 12 holder dagen
+ * unna sommertid-hopp. Bare til å skrive ut dagen, ikke til å regne nærhet.
+ */
+export function roundDayDate(date: Date, zone?: string | null): Date {
+  const p = wallParts(date, zone);
+  return new Date(p.year, p.month, p.day, 12);
 }
 
 /** Datolinja øverst på Hjem: «Tirsdag 29. september». */
@@ -75,12 +91,15 @@ export function teeOffProximityLocal(iso: string | null, now: Date): TeeOffProxi
 
 /**
  * Datoen i billettens stubb: «Lør 3. okt». Den korte datoen er den delte
- * `formatShortDateNb`, så månedsforkortelsene har ett hjem.
+ * `formatShortDateNb`, så månedsforkortelsene har ett hjem. Med `zone` (#3099)
+ * er dagen den på rundens egen klokke; uten er den enhetens. Ingen « lokal
+ * tid» her: det står på klokka, ikke på datoen.
  */
-export function formatStubDate(iso: string | null): string | null {
+export function formatStubDate(iso: string | null, zone?: string | null): string | null {
   const date = parse(iso);
   if (!date) return null;
-  return `${capitalize(WEEKDAYS_SHORT[date.getDay()])} ${formatShortDateNb(date)}`;
+  const p = wallParts(date, zone);
+  return `${capitalize(WEEKDAYS_SHORT[p.weekday])} ${formatShortDateNb(roundDayDate(date, zone))}`;
 }
 
 /**
@@ -124,8 +143,14 @@ export function formatDayMonthLong(iso: string | null): string | null {
   return date ? `${date.getDate()}. ${MONTHS[date.getMonth()]}` : null;
 }
 
-/** Klokkeslettet i stubben: «kl. 09:30», samme form som `formatTeeOff`. */
-export function formatStubClock(iso: string | null): string | null {
-  const clock = formatClock(iso);
-  return clock === null ? null : `kl. ${clock}`;
+/**
+ * Klokkeslettet i stubben: «kl. 09:30», samme form som `formatTeeOff`. Med
+ * `zone` (#3099) er det rundens klokke, og utenfor Oslo står « lokal tid»
+ * etter: «kl. 10:00 lokal tid». Uten sone er det enhetens klokke som før.
+ */
+export function formatStubClock(iso: string | null, zone?: string | null): string | null {
+  const clock = formatClock(iso, zone);
+  if (clock === null) return null;
+  const suffix = usableZone(zone) ? teeOffZoneSuffix(zone, 'no') : '';
+  return `kl. ${clock}${suffix}`;
 }

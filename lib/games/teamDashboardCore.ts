@@ -891,6 +891,7 @@ export async function loadTeamDashboard(
     started: game.status !== 'scheduled',
     teamSize: resolveTeamSize(game.mode_config),
     teeOffAt: game.scheduled_tee_off_at,
+    ...(game.timezone ? { timezone: game.timezone } : {}),
   };
 
   const admin = getAdminClient();

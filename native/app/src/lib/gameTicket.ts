@@ -14,7 +14,8 @@
 //    trukket, utkast, planlagt, avsluttet, og i en aktiv runde
 //    `computePrimaryCtaState`.
 //
-// Ren fil: ingen React, ingen nett, ingen `Intl` (Hermes mangler dataene).
+// Ren fil: ingen React, ingen nett. Klokka går via `display.ts` (`wallParts`), som bruker
+// `Intl` bare for en runde sin egen sone (#3099); uten sone er det enhetens gettere.
 import {
   usesGameHcpAllowance,
   effectiveHcpAllowancePct,
@@ -36,8 +37,14 @@ import type { BundlePlayer, BundleTeeRatings, GameBundle } from '../data/gameBun
 import { MAX_AVATARS } from './flightRoster';
 import type { GateReason } from './formatGate';
 import { HOME_TEXT, finishedResultText } from './homeCopy';
-import { formatClock, formatNameList } from './display';
-import { formatStubDate, formatWeekdayDayMonth, teeOffProximityLocal } from './homeDates';
+import { formatClock, formatNameList, usableZone } from './display';
+import {
+  formatStubDate,
+  formatWeekdayDayMonth,
+  roundDayDate,
+  teeOffProximityLocal,
+} from './homeDates';
+import { teeOffZoneSuffix } from '../../../../lib/format/zoneTime';
 import { nextUnfilledHole } from './primaryCtaState';
 import type { StartType } from '../../../../lib/games/startType';
 import type { RoundHole } from './segmentRound';
@@ -236,15 +243,18 @@ export function rosterNames(names: readonly string[], max = MAX_AVATARS): string
 /**
  * START-feltet: klokkeslettet er verdien («09:30», som i designet), og datoen
  * står under når runden ikke er i dag («Lør 3. okt»). Uten tid: en strek, og
- * «Tid ikke satt» under. Skjermleseren får hele setningen. Enhetens lokaltid,
- * som Hjem (`homeDates.ts`).
+ * «Tid ikke satt» under. Skjermleseren får hele setningen. Uten `zone` er det
+ * enhetens lokaltid, som Hjem (`homeDates.ts`). Med `zone` (#3099,
+ * `games.timezone`) er klokka og dagen rundens egen, og utenfor Oslo står
+ * «lokal tid» under og i setningen. «I dag» regnes fortsatt på telefonens dag.
  */
 export function startField(
   iso: string | null,
   now: Date,
+  zone?: string | null,
 ): { value: string; sub: string | null; a11y: string } {
-  const clock = formatClock(iso);
-  const date = formatStubDate(iso);
+  const clock = formatClock(iso, zone);
+  const date = formatStubDate(iso, zone);
   if (!iso || !clock || !date) {
     return {
       value: TICKET_TEXT.noValue,
@@ -253,10 +263,18 @@ export function startField(
     };
   }
   const today = teeOffProximityLocal(iso, now)?.kind === 'today';
+  const suffix = usableZone(zone) ? teeOffZoneSuffix(zone, 'no') : '';
   // Etter kolon midt i setningen: liten forbokstav («Start: lørdag 3. oktober»).
-  const day = formatWeekdayDayMonth(new Date(iso));
-  const spoken = `${day.charAt(0).toLowerCase() + day.slice(1)} kl. ${clock}`;
-  return { value: clock, sub: today ? null : date, a11y: fieldA11y(TICKET_TEXT.start, spoken) };
+  const day = formatWeekdayDayMonth(roundDayDate(new Date(iso), zone));
+  const spoken = `${day.charAt(0).toLowerCase() + day.slice(1)} kl. ${clock}${suffix}`;
+  const subParts = [today ? null : date, suffix ? (today ? 'Lokal tid' : 'lokal tid') : null].filter(
+    (part): part is string => part != null,
+  );
+  return {
+    value: clock,
+    sub: subParts.length > 0 ? subParts.join(' · ') : null,
+    a11y: fieldA11y(TICKET_TEXT.start, spoken),
+  };
 }
 
 /**
@@ -308,7 +326,8 @@ export function calendarEvent(
  * #2451: spillerens egen starttid, til linja «Du går ut 09:10 i flight 2.» i
  * venterommet. `flight` der flighten er startgruppen (fri inndeling, best
  * ball), ellers `team` (lagformatene, der to par går ut sammen). Klokka står
- * i enhetens lokaltid, som resten av billetten.
+ * i rundens egen sone når den har en (#3099), med « lokal tid» etter utenfor
+ * Oslo; ellers i enhetens lokaltid, som resten av billetten.
  */
 export interface OwnTeeOff {
   clock: string;
@@ -344,8 +363,10 @@ export function ownTeeOff(bundle: Pick<GameBundle, 'game' | 'players'>, userId: 
     },
     toRow(me),
   );
-  const clock = own ? formatClock(own.teeOffAt) : null;
-  if (!own || clock === null) return null;
+  const zone = game.timezone;
+  const plain = own ? formatClock(own.teeOffAt, zone) : null;
+  if (!own || plain === null) return null;
+  const clock = `${plain}${usableZone(zone) ? teeOffZoneSuffix(zone, 'no') : ''}`;
   const byFlight = gameMode === 'best_ball' || flightIsFreeGrouping(gameMode, teamSize);
   return { clock, flight: byFlight ? own.group : null, team: byFlight ? null : me.teamNumber };
 }

@@ -53,6 +53,23 @@ const PROFILE: OwnProfile = {
 };
 
 describe('CompleteProfile', () => {
+  it('#3099: spillkortet viser en Dubai-runde på rundens klokke, med «lokal tid»', async () => {
+    (fetchOnboardingGame as jest.Mock).mockResolvedValue({
+      gameId: 'game-2',
+      name: 'Ørkenrunden',
+      courseName: 'Emirates GC',
+      teeOffAt: '2026-12-20T06:00:00.000Z',
+      timezone: 'Asia/Dubai',
+      gameMode: 'stableford',
+    });
+    await render(<CompleteProfile userId="user-me" profile={PROFILE} onDone={jest.fn()} />);
+
+    expect(await screen.findByTestId('complete-profile-game')).toHaveTextContent(
+      'Emirates GC · kl. 10:00 lokal tid · Stableford',
+      { exact: false },
+    );
+  });
+
   it('viser spillet, følger det du skriver, og lagrer uten å skrive over kallenavn og klasse', async () => {
     (fetchOnboardingGame as jest.Mock).mockResolvedValue({
       gameId: 'game-1',
