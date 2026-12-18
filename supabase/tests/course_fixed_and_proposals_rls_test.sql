@@ -311,8 +311,11 @@ select torny_rls.as_user(torny_rls.admin_id());
 select is(torny_rls.rpc_error(format('select public.reject_course_proposal(%L)',
     (select id from public.course_change_proposals where course_id = torny_rls.c(3)))),
   'proposal_not_pending', '37. a decided proposal cannot be decided again');
-select ok(public.fix_course(torny_rls.c(6)) is not null
-    and (select fixed_by = torny_rls.admin_id() from public.courses where id = torny_rls.c(6)),
+-- Two statements: a subquery in the same statement reads the row as it was
+-- before fix_course ran.
+select public.fix_course(torny_rls.c(6));
+select ok((select fixed_at is not null and fixed_by = torny_rls.admin_id()
+     from public.courses where id = torny_rls.c(6)),
   '38. the admin takes K''s course in as fixed');
 
 select torny_rls.as_user(torny_rls.active_id());
