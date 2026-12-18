@@ -67,20 +67,12 @@ import {
 import { Tap } from '../components/Tap';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { GameStatus } from '../../../../lib/games/status';
-import {
-  revealState,
-  shouldHideNetto,
-  type ScoreVisibility,
-} from '../../../../lib/games/visibility';
 import { nameInitials } from '../../../../lib/names/initials';
 import { deliveryCoversWholeTeam, queueGateCards } from '../../../../lib/games/teamDelivery';
 import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
-import { buildScorecardGrid, stablefordPointsFnFor } from '../../../../lib/scorecard/scorecardGrid';
 import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
 import { resolveScorecardStamp } from '../../../../lib/scorecard/scorecardStamp';
-import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
-import { modeCollapsesToTeamCard } from '../../../../lib/scoring/modes/types';
+import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { QueueItemBase } from '../../../../lib/sync/db';
 import { isBlockingDelivery, isBlockingItem } from '../../../../lib/sync/queueScope';
 import {
@@ -120,23 +112,19 @@ import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import {
   bridgeHole,
   gameHoleNumbers,
-  gameHoles,
   gameLastHole,
   isDerivedGame,
 } from '../lib/segmentRound';
 import { bridgeLabel, WHOLE_ROUND_NOTICE } from '../lib/ticketCopy';
 import { isScoringSupported } from '../lib/formatGate';
 import { holeHeaderParams } from '../lib/holeHeader';
-import { nameLookup } from '../lib/leaderboardModel';
 import {
   deliverForButton,
-  findInRoster,
   flightDeliveryButton,
   flightDeliveryFor,
   flightDeliveryLines,
   namesOf,
   partialDeliveryNotice,
-  toRoster,
   toStampPlayers,
 } from '../lib/roster';
 import { assignedToLine, handOverButton, handOverLine, markedByLine, returnedByLine } from '../lib/markerCopy';
@@ -145,12 +133,10 @@ import { reopenHint } from '../lib/rosterCopy';
 import { buildRoundDoneModel, roundDoneBarVisible, submitInView } from '../lib/roundDone';
 import {
   SCORECARD_TEXT,
-  scorecardHandicapPart,
   scorecardHeaderLine,
   teamScorecardKicker,
 } from '../lib/scorecardHeader';
-import { buildScorecardRows } from '../lib/scorecardRows';
-import { matchCourseHandicaps } from '../lib/scoringContext';
+import { playerCardFor } from '../lib/playerCard';
 import {
   UNKNOWN_PLAYER,
   teeShotDeliveryLock,
@@ -160,13 +146,6 @@ import {
   teamTeeShotState,
 } from '../lib/teeShotTeams';
 import { queueGuardText, queueSyncingLabel, teeShotBoxText, teeShotCountText } from '../lib/teeShotsCopy';
-import {
-  buildTeamCards,
-  findMyTeamCard,
-  myTeamCaptainId,
-  teamExtraOutcome,
-  teamHandicapFor,
-} from '../lib/teamPlay';
 import { GAME_BUNDLE_TIMEOUT_MS, useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { drainedSince } from '../lib/useQueueGate';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
@@ -403,9 +382,10 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     );
   }
 
-  const roster = toRoster(bundle.players);
-  const me = findInRoster(roster, userId);
-  if (!me) {
+  // #3113: kortets tall er `playerCardFor`, den samme utregningen som kortet
+  // til en annen spiller etter runden (`RoundCard.tsx`).
+  const card = playerCardFor({ bundle, scores, ownerId: userId });
+  if (!card) {
     return (
       <View style={ui.centered} testID="scorecard-missing">
         <Text style={ui.error}>Du er ikke spiller i dette spillet.</Text>
@@ -413,38 +393,10 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     );
   }
 
-  const courseHandicap = me.player.courseHandicap ?? 0;
+  const me = card.owner;
   const mode = bundle.game.gameMode as GameMode;
-  const myCaptainId = myTeamCaptainId(roster, userId);
-  // To spørsmål, og i Patsome ulike svar (#2751). «Har runden delte hull?» styrer
-  // radene og motorkallet: hull 18 svarer på det, for patsome er det eneste
-  // formatet der svaret varierer per hull, og foursomes-halvdelen der går til
-  // 18. Selve rad-eierskapet spørres likevel per hull, inne i
-  // `buildScorecardRows`.
-  const sharedHoles = myCaptainId != null && modeCollapsesToTeamCard(mode, 18);
-  // «Leverer laget samlet?» styrer alt som sier noe om leveringen, og handicapet
-  // i toppen. I Patsome leverer hver spiller sitt eget kort.
-  const teamMode = myCaptainId != null && deliveryCoversWholeTeam(mode);
-  const myTeamCard = teamMode
-    ? findMyTeamCard(buildTeamCards(roster, nameLookup(bundle.players)), userId)
-    : null;
-  // Motoren spørres bare når kortet faktisk har delte hull.
-  const leaderboard = sharedHoles ? teamExtraOutcome(bundle, scores) : null;
-
-  const { rows, totals } = buildScorecardRows({
-    holes: gameHoles(bundle),
-    scores,
-    mode,
-    game: bundle.game,
-    viewerId: userId,
-    teamOwnerId: myCaptainId,
-    teeGender: me.player.teeGender as ScoringGender,
-    courseHandicap,
-    rawCourseHandicap: me.player.rawCourseHandicap ?? null,
-    matchCourseHandicaps: matchCourseHandicaps(bundle),
-    teamNumber: myTeamCard?.teamNumber ?? me.player.teamNumber,
-    leaderboard,
-  });
+  const { rows, totals, grid, valueRows, sharedHoles, teamMode, revealActive } = card;
+  const myTeamCard = card.teamCard;
   const ownHoles = gameHoleNumbers(bundle.game);
   const missing = ownHoles.length - totals.playedHoles;
   // #2752: første halvdel av en delt cup-dag leverer ikke selv: broen står der
@@ -455,33 +407,11 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     bundle.segmentSibling != null &&
     bundle.segmentSibling.mySubmittedAt == null;
 
-  // #2262: kortet. POENG i stableford-familien, NETTO ellers. I en blind runde
-  // som pågår, ingen av dem (#2219): samme delte regel som resultatlista
-  // (`shouldHideNetto`). Brutto står.
-  const revealActive = shouldHideNetto(
-    revealState(
-      bundle.game.scoreVisibility as ScoreVisibility,
-      bundle.game.status as GameStatus,
-    ),
-  );
-  const pointsFn = revealActive ? null : stablefordPointsFnFor(mode);
-  const grid = buildScorecardGrid({ rows, pointsFn });
-  const valueRows: ScorecardRowKind[] = revealActive ? [] : pointsFn ? ['points'] : ['net'];
-
-  const teamNumber = myTeamCard?.teamNumber ?? me.player.teamNumber;
   const headerLine = scorecardHeaderLine({
     courseName: bundle.courseName,
     teeBoxName: bundle.teeBoxName,
     gameMode: bundle.game.gameMode,
-    handicapPart: scorecardHandicapPart({
-      game: bundle.game,
-      courseHandicap: me.player.courseHandicap,
-      rawCourseHandicap: me.player.rawCourseHandicap ?? null,
-      teamMode,
-      teamHandicap:
-        leaderboard != null && teamNumber != null ? teamHandicapFor(leaderboard, teamNumber) : null,
-      revealActive,
-    }),
+    handicapPart: card.handicapPart,
   });
 
   const stamp = resolveScorecardStamp({
