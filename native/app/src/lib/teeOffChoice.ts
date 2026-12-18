@@ -11,6 +11,7 @@
 // samme 5 minuttene slingringsmonn.
 import { DEFAULT_TEE_OFF_HOUR, daysToDefaultTeeOff } from '../../../../lib/games/defaultTeeOffDay';
 import { isTeeOffInPast } from '../../../../lib/games/gamePayload';
+import { todayTeeOffMinutes } from '../../../../lib/games/todayTeeOffTime';
 import { combineDateAndTime } from './teeOffPicker';
 import { teeOffInstant } from './wizardPayload';
 
@@ -29,9 +30,17 @@ export function teeOffPassed(date: Date, nowMs: number = Date.now()): boolean {
   return isTeeOffInPast(teeOffInstant(date), nowMs);
 }
 
-/** «I dag»: dagens dato med klokkeslettet som står. */
+/**
+ * «I dag»: dagens dato med klokkeslettet som står. Har det passert i dag, flyttes
+ * det til neste hele kvarter etter nå (`todayTeeOffMinutes`, nettets regel).
+ */
 export function onToday(current: Date, now: Date = new Date()): Date {
-  return combineDateAndTime(now, current);
+  const minutes = todayTeeOffMinutes(
+    current.getHours() * 60 + current.getMinutes(),
+    now.getHours() * 60 + now.getMinutes(),
+  );
+  const time = minutes === null ? current : new Date(0, 0, 1, Math.floor(minutes / 60), minutes % 60);
+  return combineDateAndTime(now, time);
 }
 
 /** En dato fra kalenderen, med klokkeslettet som står. */

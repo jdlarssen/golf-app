@@ -91,6 +91,14 @@ describe('TeeOffQuickPicks (#3097 PR 4)', () => {
     expect(timeField()).not.toHaveAttribute('min');
   });
 
+  // Orchestrator's choice B: Oslo is 08:30 here.
+  it('«I dag» moves a time that has passed today to the next whole quarter hour', () => {
+    render(<Harness initial="2026-11-07T08:00" />);
+    fireEvent.click(screen.getByRole('radio', { name: 'I dag' }));
+    expect(value()).toBe('2026-11-04T08:45');
+    expect(timeField()).toHaveValue('08:45');
+  });
+
   it('«Annen dag» opens the date field, and the field sets the tee-off', () => {
     render(<Harness initial="2026-11-04T10:00" />);
     fireEvent.click(screen.getByRole('radio', { name: 'Annen dag' }));

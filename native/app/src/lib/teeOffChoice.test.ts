@@ -21,8 +21,15 @@ describe('dato og tid', () => {
   const now = new Date(2026, 11, 18, 14, 0);
   const saturday = new Date(2026, 11, 19, 9, 30);
 
-  it('«I dag» tar dagens dato og beholder klokkeslettet', () => {
-    expect(onToday(saturday, now).getTime()).toBe(new Date(2026, 11, 18, 9, 30).getTime());
+  it('«I dag» tar dagens dato og beholder et klokkeslett som ikke har passert', () => {
+    expect(onToday(new Date(2026, 11, 19, 16, 30), now).getTime()).toBe(new Date(2026, 11, 18, 16, 30).getTime());
+  });
+
+  it('«I dag» flytter et passert klokkeslett til neste hele kvarter (valg B)', () => {
+    expect(onToday(saturday, now).getTime()).toBe(new Date(2026, 11, 18, 14, 15).getTime());
+    expect(onToday(saturday, new Date(2026, 11, 18, 14, 7)).getTime()).toBe(new Date(2026, 11, 18, 14, 15).getTime());
+    // Etter 23.45 er det ikke noe kvarter igjen: tiden står, og feillinja sier fra.
+    expect(onToday(saturday, new Date(2026, 11, 18, 23, 50)).getTime()).toBe(new Date(2026, 11, 18, 9, 30).getTime());
   });
 
   it('kalenderen gir datoen og beholder klokkeslettet', () => {

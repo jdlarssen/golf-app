@@ -111,6 +111,14 @@ describe('tee-off (eierens valg 17.12)', () => {
     expect(wheel.props).toMatchObject({ mode: 'time', displayIOS: 'spinner', minuteInterval: 1, locale: 'nb-NO' });
   });
 
+  // Orkestratorens valg B: klokka er 12.00, og lørdagens 09:00 har passert i dag.
+  it('«I dag» flytter en passert tid til neste hele kvarter', async () => {
+    const onTeeOff = jest.fn();
+    await render(<CourseStep {...props({ onTeeOff })} />);
+    await fireEvent.press(screen.getByTestId('create-teeoff-today'));
+    expect(onTeeOff).toHaveBeenCalledWith(new Date(2026, 11, 17, 12, 15));
+  });
+
   it('«Annen dag» åpner kalenderen', async () => {
     const onTeeOff = jest.fn();
     await render(<CourseStep {...props({ teeOff: new Date(2026, 11, 17, 15, 0), onTeeOff })} />);
