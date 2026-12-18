@@ -26,6 +26,7 @@ function row(teamNumber: number, overrides: Partial<PatsomeBoardRow> = {}): Pats
     ],
     note: null,
     a11y: `Lag ${teamNumber}`,
+    cardUserId: `u${teamNumber}`,
     ...overrides,
   };
 }

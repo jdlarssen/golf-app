@@ -46,6 +46,11 @@ const HOLES: LeaderColumn = { key: 'holes', label: BOARD_TEXT.colHoles, numeric:
 /** #2625: a team strokeplay game ranked on net to par shows the team's to par. */
 const VS_PAR: LeaderColumn = { key: 'vsPar', label: BOARD_TEXT.colVsPar, numeric: true };
 
+/** #3113: kortet en rad åpner, eller ingenting når laget står uten spillere. */
+function cardFor(userId: string | undefined, name: string): { userId: string; name: string } | undefined {
+  return userId ? { userId, name } : undefined;
+}
+
 export function ResultView({
   result,
   status,
@@ -89,6 +94,8 @@ export function ResultView({
   /** #3113: raden på tavla og lagtavla åpner kortet til spilleren (avsluttet runde, deltaker). */
   onOpenCard?: (userId: string) => void;
 }) {
+  // #3113: hintet på raden som åpner kortet sier fornavnet, som tavla.
+  const shortName = shortNameOf ?? nameOf;
   switch (result.kind) {
     case 'solo_strokeplay': {
       if (soloBoard) return <SoloBoard model={soloBoard} onOpenCard={onOpenCard} />;
@@ -101,6 +108,7 @@ export function ResultView({
       return (
         <LeaderTable
           testID="leaderboard-table"
+          onOpenCard={onOpenCard}
           columns={[
             RANK,
             PLAYER,
@@ -110,6 +118,7 @@ export function ResultView({
           ]}
           rows={result.players.map((player) => ({
             key: player.userId,
+            cardTarget: { userId: player.userId, name: shortName(player.userId) },
             highlight: player.rank === 1,
             cells: [
               player.rank,
@@ -135,6 +144,7 @@ export function ResultView({
         return (
           <LeaderTable
             testID="leaderboard-table"
+            onOpenCard={onOpenCard}
             columns={[
               RANK,
               PLAYER,
@@ -144,6 +154,7 @@ export function ResultView({
             ]}
             rows={result.players.map((player) => ({
               key: player.userId,
+              cardTarget: { userId: player.userId, name: shortName(player.userId) },
               highlight: player.rank === 1,
               cells: [
                 player.rank,
@@ -159,6 +170,7 @@ export function ResultView({
       return (
         <LeaderTable
           testID="leaderboard-table"
+          onOpenCard={onOpenCard}
           columns={[
             RANK,
             TEAM,
@@ -167,6 +179,7 @@ export function ResultView({
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
+            cardTarget: cardFor(team.playerIds[0], teamLabel(team.teamNumber, team.playerIds, nameOf)),
             cells: [
               team.rank,
               teamLabel(team.teamNumber, team.playerIds, nameOf),
@@ -184,6 +197,7 @@ export function ResultView({
       return (
         <LeaderTable
           testID="leaderboard-table"
+          onOpenCard={onOpenCard}
           columns={[
             RANK,
             TEAM,
@@ -196,6 +210,14 @@ export function ResultView({
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
+            cardTarget: cardFor(
+              team.members[0]?.userId,
+              teamLabel(
+                team.teamNumber,
+                team.members.map((member) => member.userId),
+                nameOf,
+              ),
+            ),
             cells: [
               team.rank,
               teamLabel(
@@ -218,6 +240,7 @@ export function ResultView({
       return (
         <LeaderTable
           testID="leaderboard-table"
+          onOpenCard={onOpenCard}
           columns={[
             RANK,
             TEAM,
@@ -227,6 +250,7 @@ export function ResultView({
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
+            cardTarget: cardFor(team.playerIds[0], teamLabel(team.teamNumber, team.playerIds, nameOf)),
             cells: [
               team.rank,
               teamLabel(team.teamNumber, team.playerIds, nameOf),
@@ -247,6 +271,7 @@ export function ResultView({
       return (
         <LeaderTable
           testID="leaderboard-table"
+          onOpenCard={onOpenCard}
           columns={[
             RANK,
             TEAM,
@@ -256,6 +281,7 @@ export function ResultView({
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
+            cardTarget: cardFor(team.members[0], teamLabel(team.teamNumber, team.members, nameOf)),
             cells: [
               team.rank,
               teamLabel(team.teamNumber, team.members, nameOf),
@@ -276,6 +302,7 @@ export function ResultView({
         <>
           <LeaderTable
             testID="leaderboard-table"
+            onOpenCard={onOpenCard}
             columns={[
               RANK,
               PLAYER,
@@ -284,6 +311,7 @@ export function ResultView({
             ]}
             rows={result.players.map((player) => ({
               key: player.userId,
+              cardTarget: { userId: player.userId, name: shortName(player.userId) },
               highlight: player.rank === 1,
               cells: [
                 player.rank,
@@ -302,6 +330,7 @@ export function ResultView({
       return (
         <LeaderTable
           testID="leaderboard-table"
+          onOpenCard={onOpenCard}
           columns={[
             RANK,
             PLAYER,
@@ -310,6 +339,7 @@ export function ResultView({
           ]}
           rows={result.players.map((player) => ({
             key: player.userId,
+            cardTarget: { userId: player.userId, name: shortName(player.userId) },
             highlight: player.rank === 1,
             cells: [
               player.rank,
@@ -326,6 +356,7 @@ export function ResultView({
         <>
           <LeaderTable
             testID="leaderboard-table"
+            onOpenCard={onOpenCard}
             columns={[
               RANK,
               PLAYER,
@@ -334,6 +365,7 @@ export function ResultView({
             ]}
             rows={result.players.map((player) => ({
               key: player.userId,
+              cardTarget: { userId: player.userId, name: shortName(player.userId) },
               highlight: player.rank === 1,
               cells: [player.rank, nameOf(player.userId), player.total, player.aces],
             }))}
@@ -350,6 +382,8 @@ export function ResultView({
           settlement={settlement}
           nameOf={nameOf}
           viewerUserId={viewerUserId}
+          shortNameOf={shortName}
+          onOpenCard={onOpenCard}
         />
       );
 
@@ -361,7 +395,8 @@ export function ResultView({
           settlement={settlement}
           viewerUserId={viewerUserId}
           nameOf={nameOf}
-          shortNameOf={shortNameOf ?? nameOf}
+          shortNameOf={shortName}
+          onOpenCard={onOpenCard}
         />
       );
 
@@ -376,6 +411,7 @@ export function ResultView({
           result={result.result}
           nameOf={nameOf}
           resultInSentence={resultInSentence}
+          onOpenCard={onOpenCard}
         />
       );
 
@@ -396,6 +432,7 @@ export function ResultView({
           result={result.result}
           nameOf={nameOf}
           resultInSentence={resultInSentence}
+          onOpenCard={onOpenCard}
         />
       );
 
@@ -418,26 +455,43 @@ export function ResultView({
           result={result.result}
           nameOf={nameOf}
           resultInSentence={resultInSentence}
+          onOpenCard={onOpenCard}
         />
       );
 
     case 'wolf':
-      return <WolfView result={result} settlement={settlement} nameOf={nameOf} />;
+      return (
+        <WolfView
+          result={result}
+          settlement={settlement}
+          nameOf={nameOf}
+          shortNameOf={shortName}
+          onOpenCard={onOpenCard}
+        />
+      );
 
     case 'bingo_bango_bongo':
       return (
-        <BingoBangoBongoView result={result} settlement={settlement} nameOf={nameOf} />
+        <BingoBangoBongoView
+          result={result}
+          settlement={settlement}
+          nameOf={nameOf}
+          shortNameOf={shortName}
+          onOpenCard={onOpenCard}
+        />
       );
 
     case 'patsome':
-      if (patsomeBoard) return <PatsomeView model={patsomeBoard} />;
+      if (patsomeBoard) return <PatsomeView model={patsomeBoard} onOpenCard={onOpenCard} />;
       return (
         <LeaderTable
           testID="leaderboard-table"
+          onOpenCard={onOpenCard}
           columns={[RANK, TEAM, { key: 'points', label: BOARD_TEXT.colPoints, numeric: true }]}
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
+            cardTarget: cardFor(team.playerIds[0], teamLabel(team.teamNumber, team.playerIds, nameOf)),
             cells: [team.rank, teamLabel(team.teamNumber, team.playerIds, nameOf), team.totalPoints],
           }))}
         />

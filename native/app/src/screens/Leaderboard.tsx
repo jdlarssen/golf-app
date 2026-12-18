@@ -16,8 +16,9 @@
 // er navigatorens header (`boardHeader`), så pila står i alle tilstander;
 // stripa nederst ligger fast utenfor rullingen.
 //
-// #3113: på en avsluttet runde åpner raden på tavla og lagtavla kortet til
-// spilleren (`RoundCard`). Reaksjonene (#2754) er tatt ut av appen.
+// #3113: på en avsluttet runde åpner raden på hver tavle kortet til spilleren
+// (`RoundCard`); i matchplay er det navnet til en side. Reaksjonene (#2754) er
+// tatt ut av appen.
 import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -595,6 +596,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
               roundReport={reportFor('team')}
               onReadMore={readMore}
               onReportLayout={onReportLayout}
+              onOpenCard={openCard}
             />
           </View>
         </ScrollView>
@@ -628,6 +630,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
           roundReport={reportFor('plain')}
           onReadMore={readMore}
           onReportLayout={onReportLayout}
+          onOpenCard={openCard}
         />
       </ScrollView>
     </View>

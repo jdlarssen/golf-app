@@ -8,21 +8,34 @@
 // Poengene kommer fra prestasjonene, ikke fra slagene: en spiller kan lede
 // lenge før noen har tastet et tall. Motoren har rangert radene; her sorteres
 // ingenting om.
+//
+// #3113: på en avsluttet runde er hvert kort en knapp som åpner scorekortet
+// til spilleren, med pila ytterst.
 import { StyleSheet, Text, View } from 'react-native';
+import { BOARD_TEXT } from '../../lib/boardCopy';
+import { formatMessage } from '../../lib/kavalkadeCopy';
+import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import type { BingoBangoBongoResult } from '../../../../../lib/scoring/modes/types';
 import type { Settlement } from '../../../../../lib/scoring/settlement';
 import { useTheme } from '../../theme';
+import { CardChevron, CardRow } from './CardRow';
 import { SettlementCard } from './SettlementCard';
 
 export function BingoBangoBongoView({
   result,
   settlement,
   nameOf,
+  shortNameOf = nameOf,
+  onOpenCard,
 }: {
   result: BingoBangoBongoResult;
   /** Pengeoppgjøret (#2221), eller null når spillet ikke har kroner per poeng. */
   settlement: Settlement | null;
   nameOf: (userId: string) => string;
+  /** Fornavnet i hintet på kortet som åpner scorekortet. */
+  shortNameOf?: (userId: string) => string;
+  /** #3113: kortet åpner scorekortet til spilleren (avsluttet runde, deltaker). */
+  onOpenCard?: (userId: string) => void;
 }) {
   const { colors, ui } = useTheme();
   const anyPoints = result.players.some((player) => player.totalPoints > 0);
@@ -30,8 +43,16 @@ export function BingoBangoBongoView({
   return (
     <View testID="bbb-view">
       {result.players.map((player) => (
-        <View
+        <CardRow
           key={player.userId}
+          onPress={onOpenCard ? () => onOpenCard(player.userId) : undefined}
+          hint={openRoundCardLabel(shortNameOf(player.userId))}
+          label={[
+            formatMessage(BOARD_TEXT.srPlace, { rank: player.rank }),
+            nameOf(player.userId),
+            `${player.bingos} bingo, ${player.bangos} bango, ${player.bongos} bongo`,
+            formatMessage(BOARD_TEXT.srPoints, { total: player.totalPoints }),
+          ].join(', ')}
           style={[ui.card, styles.row, player.rank === 1 ? { borderColor: colors.accent } : null]}
           testID={`bbb-player-${player.userId}`}
         >
@@ -55,7 +76,8 @@ export function BingoBangoBongoView({
           >
             {player.totalPoints}
           </Text>
-        </View>
+          {onOpenCard ? <CardChevron color={colors.muted} testID={`bbb-player-${player.userId}-chevron`} /> : null}
+        </CardRow>
       ))}
 
       {!anyPoints ? (

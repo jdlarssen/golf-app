@@ -6,8 +6,15 @@
 //
 // #1833: layout ligger i det statiske arket under, fargene kommer fra
 // `useTheme()` — appens ene mønster for tema-avhengige stiler.
+//
+// #3113: på en avsluttet runde er en rad som er én spiller (eller ett lag) en
+// knapp som åpner kortet (`cardTarget` + `onOpenCard`), med pila ytterst.
 import { StyleSheet, Text, View } from 'react-native';
-import { FONTS, useTheme } from '../../theme';
+import { BOARD_TEXT } from '../../lib/boardCopy';
+import { formatMessage } from '../../lib/kavalkadeCopy';
+import { openRoundCardLabel } from '../../lib/roundCardCopy';
+import { FONTS, TAP, useTheme } from '../../theme';
+import { CARD_CHEVRON_W, CardChevron, CardRow } from './CardRow';
 
 export interface LeaderColumn {
   key: string;
@@ -24,6 +31,8 @@ export interface LeaderRow {
   cells: (string | number)[];
   /** Framhever raden — brukt på lag/spiller på topp. */
   highlight?: boolean;
+  /** #3113: kortet raden åpner etter runden, og navnet i hintet. */
+  cardTarget?: { userId: string; name: string };
 }
 
 /**
@@ -40,12 +49,16 @@ export function LeaderTable({
   columns,
   rows,
   testID,
+  onOpenCard,
 }: {
   columns: readonly LeaderColumn[];
   rows: readonly LeaderRow[];
   testID: string;
+  /** #3113: radene med `cardTarget` åpner kortet. Bare på en avsluttet runde, for en deltaker. */
+  onOpenCard?: (userId: string) => void;
 }) {
   const { colors, ui } = useTheme();
+  const opens = onOpenCard != null && rows.some((row) => row.cardTarget);
   const cellsOf = (row: LeaderRow) =>
     columns.map((column, index) => (
       <Text
@@ -80,18 +93,52 @@ export function LeaderTable({
             {column.label}
           </Text>
         ))}
+        {opens ? <View style={{ width: CARD_CHEVRON_W }} /> : null}
       </View>
-      {rows.map((row) => (
-        <View
-          key={row.key}
-          style={[styles.row, { borderBottomColor: colors.border }]}
-          testID={`${testID}-row-${row.key}`}
-        >
-          {cellsOf(row)}
-        </View>
-      ))}
+      {rows.map((row) => {
+        if (!opens) {
+          return (
+            <View
+              key={row.key}
+              style={[styles.row, { borderBottomColor: colors.border }]}
+              testID={`${testID}-row-${row.key}`}
+            >
+              {cellsOf(row)}
+            </View>
+          );
+        }
+        const target = row.cardTarget;
+        return (
+          <CardRow
+            key={row.key}
+            onPress={target ? () => onOpenCard?.(target.userId) : undefined}
+            hint={openRoundCardLabel(target?.name ?? '')}
+            label={rowLabel(columns, row)}
+            style={[styles.row, styles.cardRow, { borderBottomColor: colors.border }]}
+            testID={`${testID}-row-${row.key}`}
+          >
+            {cellsOf(row)}
+            {target ? (
+              <CardChevron color={colors.muted} testID={`${testID}-row-${row.key}-chevron`} />
+            ) : (
+              <View style={{ width: CARD_CHEVRON_W }} />
+            )}
+          </CardRow>
+        );
+      })}
     </View>
   );
+}
+
+/** Radens opplesning: «1. plass, Marte Lie, Poeng 12». */
+function rowLabel(columns: readonly LeaderColumn[], row: LeaderRow): string {
+  return columns
+    .map((column, index) => {
+      const cell = row.cells[index] ?? '—';
+      if (column.key === 'rank') return formatMessage(BOARD_TEXT.srPlace, { rank: cell });
+      return column.numeric ? `${column.label} ${cell}` : String(cell);
+    })
+    .join(', ');
 }
 
 /** Rolig tekst når det ikke er noe å vise ennå. Aldri en tom tabell. */
@@ -112,6 +159,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  // #3113: en rad som åpner kortet, er et trykkmål på minst 44 pt.
+  cardRow: { minHeight: TAP },
   numericCell: { textAlign: 'right' },
   // Egen familie, ikke `fontWeight`: expo-font registrerer ett snitt per
   // familie, så en vekt oppå Inter Regular gjør ingenting.
