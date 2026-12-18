@@ -163,6 +163,7 @@ export function BasicsSection({
                 teeOffZone,
                 teeOffIso(scheduledTeeOffAt, teeOffZone) ?? new Date().toISOString(),
                 locale,
+                state.teeOffZoneSource,
               )}
             </p>
           )}

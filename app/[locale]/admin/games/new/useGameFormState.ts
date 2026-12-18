@@ -552,6 +552,8 @@ export function useGameFormState({
     () => OSLO_ZONE,
   );
   const teeOffZone = initialValues?.timezone ?? deviceZone;
+  // Whose clock the line under the field names: the device's, or the stored round's.
+  const teeOffZoneSource: 'device' | 'round' = initialValues?.timezone ? 'round' : 'device';
   // Substring-filter for the spiller-listen. Empty string = vis alle.
   // Klargjør for klubbskala (100+ spillere) der den flate listen blir
   // upraktisk å scrolle gjennom.
@@ -2406,6 +2408,7 @@ export function useGameFormState({
     setScheduledTeeOffAt,
     // #3099
     teeOffZone,
+    teeOffZoneSource,
     // #2463
     teeOffNow,
     setTeeOffNow,
