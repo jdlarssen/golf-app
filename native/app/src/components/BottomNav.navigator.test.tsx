@@ -18,6 +18,7 @@ import { CreateCourse } from '../screens/CreateCourse';
 import { Klubbhus } from '../screens/Klubbhus';
 import { SessionProvider } from '../session';
 import { TabBarFrame } from './BottomNav';
+import { useTabBarHeight, useWindowInsets } from './windowInsets';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -52,10 +53,17 @@ const HomeStub = () => {
   }, []);
   return <View testID="home-stub" />;
 };
-/** Skriver luften skjermen får nederst, så testen ser hva menyen gjør med den. */
+/**
+ * Skriver luften skjermen får nederst, det et ark får (`useWindowInsets`), og menyens
+ * høyde, så testen ser hva menyen gjør med dem.
+ */
 const Stub = ({ route }: { route: { name: string } }) => {
   const insets = useSafeAreaInsets();
-  return <Text testID={`stub-${route.name}`}>{`bottom:${insets.bottom}`}</Text>;
+  const sheet = useWindowInsets();
+  const bar = useTabBarHeight();
+  return (
+    <Text testID={`stub-${route.name}`}>{`bottom:${insets.bottom} sheet:${sheet.bottom} bar:${bar}`}</Text>
+  );
 };
 
 const shipped = { ...ENABLED_TABS };
@@ -84,6 +92,7 @@ async function renderApp() {
               <Stack.Screen name="EditProfile" component={Stub} />
               <Stack.Screen name="Inbox" component={Stub} />
               <Stack.Screen name="League" component={Stub} />
+              <Stack.Screen name="EndGame" component={Stub} />
               <Stack.Screen name="Klubbhus" component={Klubbhus} />
               <Stack.Screen name="CreateCourse" component={CreateCourse} />
             </Stack.Navigator>
@@ -181,13 +190,38 @@ it('menyen er borte mens tastaturet er oppe', async () => {
   expect(screen.queryByTestId('bottom-nav')).toBeNull();
 });
 
-it('menyen tar systemlinja, og skjermen over får ingen luft for den i tillegg', async () => {
+it('menyen tar systemlinja, skjermen over får ingen luft for den i tillegg, og et ark får vinduets', async () => {
   await renderApp();
   await go('GameHome', { gameId: 'g1' });
-  expect(screen.getByTestId('stub-GameHome')).toHaveTextContent('bottom:0');
+  await act(async () => {
+    fireEvent(screen.getByTestId('bottom-nav'), 'layout', { nativeEvent: { layout: { height: 90 } } });
+  });
+  expect(screen.getByTestId('stub-GameHome')).toHaveTextContent('bottom:0 sheet:34 bar:90');
   // På hullsiden står ingen meny, og skjermen får systemlinja selv.
   await go('Hole', { gameId: 'g1', holeNumber: 1 });
-  expect(screen.getByTestId('stub-Hole')).toHaveTextContent('bottom:34');
+  expect(screen.getByTestId('stub-Hole')).toHaveTextContent('bottom:34 sheet:34 bar:0');
+});
+
+it('over en skjerm uten meny står ingen meny: veiviseren under «Rediger profil»', async () => {
+  await renderApp();
+  await go('CreateGame');
+  await go('EditProfile');
+  expect(stack()).toEqual(['Home', 'CreateGame', 'EditProfile']);
+  expect(screen.queryByTestId('bottom-nav')).toBeNull();
+  await act(async () => {
+    ref.goBack();
+  });
+  await act(async () => {
+    ref.goBack();
+  });
+  expect(screen.getByTestId('bottom-nav')).toBeTruthy();
+});
+
+it('menyen står ikke på «Avslutt runden», som sperrer tilbake mens du bekrefter', async () => {
+  await renderApp();
+  await go('GameHome', { gameId: 'g1' });
+  await go('EndGame', { gameId: 'g1' });
+  expect(screen.queryByTestId('bottom-nav')).toBeNull();
 });
 
 it('en skjerm åpnet utenfra (varsel, lenke) får riktig fane markert', async () => {
@@ -218,6 +252,20 @@ describe('Klubbhuset', () => {
     expect(selected()).toEqual(['tab-clubhouse']);
     expect(await screen.findByRole('header', { name: 'Klubbhuset' })).toBeTruthy();
     expect(screen.getByTestId('klubbhus-section-courses')).toBeTruthy();
+  });
+
+  it('«Bruk denne» i «Ny bane» fra Klubbhuset fører tilbake til Klubbhuset', async () => {
+    const { fetchSimilarCourses } = require('../data/similarCourses') as { fetchSimilarCourses: jest.Mock };
+    fetchSimilarCourses.mockResolvedValueOnce([
+      { id: 'c-losby', name: 'Losby Golfklubb', holeCount: 18, par: 72, teeCount: 1, roundCount: 3 },
+    ]);
+    await renderApp();
+    await fireEvent.press(await screen.findByTestId('tab-clubhouse'));
+    await fireEvent.press(await screen.findByTestId('klubbhus-add-course'));
+    await fireEvent.changeText(await screen.findByTestId('course-name'), 'Losby');
+    await fireEvent.press(await screen.findByTestId('similar-course-c-losby', {}, { timeout: 2000 }));
+    expect(stack()).toEqual(['Home', 'Klubbhus']);
+    expect(selected()).toEqual(['tab-clubhouse']);
   });
 
   it('«Legg til en bane» lagrer og fører tilbake til Klubbhuset, med banen i lista', async () => {

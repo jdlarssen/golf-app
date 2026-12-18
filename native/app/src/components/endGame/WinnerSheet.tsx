@@ -15,7 +15,7 @@
 import { useState, type ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '../windowInsets';
 import { reportedBoxView } from '../../../../../lib/games/sideClaimReports';
 import type { BundlePlayer } from '../../data/gameBundle';
 import { displayName } from '../../lib/display';
@@ -62,7 +62,7 @@ export function WinnerSheet({
   onClose: () => void;
 }) {
   const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   // Arket står montert mens det glir ned igjen: innholdet er den siste sloten,
   // og `visible` slår av.
   const [lastSlot, setLastSlot] = useState<FinishSlot | null>(slot);

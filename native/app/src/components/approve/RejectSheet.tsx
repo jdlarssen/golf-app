@@ -25,7 +25,7 @@ import {
 } from 'react-native';
 import { Tap } from '../Tap';
 import { APPROVE_TEXT, rejectSheetText } from '../../lib/approveCopy';
-import { useBottomInsetUnlessKeyboard } from '../KeyboardInset';
+import { useSheetBottomInsetUnlessKeyboard } from '../KeyboardInset';
 import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, useTheme } from '../../theme';
 
 export type RejectSheetProps = {
@@ -57,7 +57,7 @@ export function RejectSheet({
   const { colors, scheme } = useTheme();
   // #1954 Del B: med tastaturet oppe dekker det hjem-linja, så luften for den
   // droppes. Regelen har ett hjem (`useBottomInsetUnlessKeyboard`).
-  const bottomInset = useBottomInsetUnlessKeyboard();
+  const bottomInset = useSheetBottomInsetUnlessKeyboard();
   const [reason, setReason] = useState(initialReason);
   const text = rejectSheetText({ name, teamCard, guest });
   const cancel = () => {

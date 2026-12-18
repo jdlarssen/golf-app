@@ -20,7 +20,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Tap } from '../Tap';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '../windowInsets';
 import type { GameBundle } from '../../data/gameBundle';
 import { joinFlight, type JoinFlightResult } from '../../data/joinFlight';
 import {
@@ -46,7 +46,7 @@ export function FlightPicker({
   onChanged: () => void | Promise<void>;
 }) {
   const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const { height } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);

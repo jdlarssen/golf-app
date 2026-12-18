@@ -52,6 +52,10 @@ export const ENABLED_TABS: EnabledTabs = {
  * Står menyen på skjermen? Som på nettet: ikke der du fører slag, og ikke i
  * veiviseren og skjemaene som åpnes fra den. Hver rute må stå her, så `tsc`
  * stopper en ny skjerm som ikke har tatt stilling.
+ *
+ * En skjerm som holder på tilbake med `usePreventRemove` (et steg i en flyt), har
+ * heller ingen meny: et fanetrykk bytter stakken, og sperra ville stanset trykket
+ * og flyttet skjermen ett steg tilbake i stedet (`tabBar.test.ts` låser lista).
  */
 export const SHOWS_TAB_BAR: Record<RouteName, boolean> = {
   Home: true,
@@ -63,7 +67,7 @@ export const SHOWS_TAB_BAR: Record<RouteName, boolean> = {
   Leaderboard: true,
   HoleByHole: true,
   Approve: true,
-  EndGame: true,
+  EndGame: false,
   PaymentStatus: true,
   Profile: true,
   EditProfile: true,
@@ -99,7 +103,7 @@ export const SHOWS_TAB_BAR: Record<RouteName, boolean> = {
   CupFinish: true,
   CupMatchBoard: true,
   CreateCup: false,
-  CupGenerate: true,
+  CupGenerate: false,
   CupLineup: true,
   CupParticipants: true,
   CupRemovePlayer: true,
@@ -121,10 +125,14 @@ export function visibleTabs(enabled: EnabledTabs): TabKey[] {
   return enabled.clubhouse && on.length >= 2 ? on : [];
 }
 
-/** Står menyen på denne skjermen (tastaturet ikke regnet med)? */
-export function showsTabBar(routeName: string | undefined, enabled: EnabledTabs): boolean {
-  if (routeName === undefined || visibleTabs(enabled).length === 0) return false;
-  return SHOWS_TAB_BAR[routeName as RouteName] ?? false;
+/**
+ * Står menyen over denne stakken (tastaturet ikke regnet med)? Bare når hver skjerm
+ * i den har menyen: ligger veiviseren under «Rediger profil», ville et fanetrykk
+ * truffet veiviserens sperre.
+ */
+export function showsTabBar(routeNames: readonly string[], enabled: EnabledTabs): boolean {
+  if (routeNames.length === 0 || visibleTabs(enabled).length === 0) return false;
+  return routeNames.every((name) => SHOWS_TAB_BAR[name as RouteName] ?? false);
 }
 
 function tabOf(key: TabKey): RouteName {

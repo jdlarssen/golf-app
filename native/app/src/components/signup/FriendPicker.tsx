@@ -21,7 +21,7 @@ import {
   View,
 } from 'react-native';
 import { Tap } from '../Tap';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '../windowInsets';
 import { nameInitials } from '../../../../../lib/names/initials';
 import { fetchFriends, type FriendItem } from '../../data/friends';
 import { ROUND_INVITE_TEXT } from '../../lib/roundInviteCopy';
@@ -262,7 +262,7 @@ export function AddFriendSheet({
   onClose: () => void;
 }) {
   const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const [note, setNote] = useState<string | null>(null);
   const target = friendCode ? webUrl(friendLinkPath(friendCode)) : null;
   const url = target?.ok ? target.url : null;

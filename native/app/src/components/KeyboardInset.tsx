@@ -41,6 +41,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Keyboard, Platform, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
+import { useWindowInsets } from './windowInsets';
 
 /**
  * Spread on the ScrollView of every screen with a text field (iOS keeps the
@@ -78,6 +79,16 @@ export function useKeyboardShown(): boolean {
  */
 export function useBottomInsetUnlessKeyboard(): number {
   const insets = useSafeAreaInsets();
+  const keyboardShown = useKeyboardShown();
+  return keyboardShown ? 0 : insets.bottom;
+}
+
+/**
+ * Det samme for et ark over hele vinduet (#3101): vinduets systemlinje, også mens
+ * bunnmenyen står og skjermene under får 0 (`windowInsets.tsx`).
+ */
+export function useSheetBottomInsetUnlessKeyboard(): number {
+  const insets = useWindowInsets();
   const keyboardShown = useKeyboardShown();
   return keyboardShown ? 0 : insets.bottom;
 }
