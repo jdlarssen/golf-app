@@ -3,7 +3,8 @@
 // rekkefølge (du først, så sist spilt først), «Vis alle», taket, og «Tee per
 // spiller» med kategoritegnet og arket (tillegg 3, kriterium 20).
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { RosterCandidate } from '../../data/createGame';
 import type { TeeBoxRatings } from '../../../../../lib/games/teeRating';
 import { teamLayoutFor } from '../../lib/rosterLimits';
@@ -96,6 +97,20 @@ describe('kortene', () => {
     });
     await fireEvent.press(screen.getByTestId('create-player-a'));
     expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
+  });
+
+  // Evaluatoren (#3097): (350 − 3 × 8) / 4 = 81,5 ble litt for bredt, og Yoga
+  // brøt linja etter tre kort. Bredden rundes ned, så fire står på én rad.
+  it('fire kort får plass på én rad på en vanlig telefon (390 pt minus 2 × 20)', async () => {
+    await renderStep({ candidates: [candidate('a'), candidate('b'), candidate('c')] });
+    const grid = screen.getByTestId('create-player-grid');
+    await act(async () => {
+      grid.props.onLayout({ nativeEvent: { layout: { width: 350, height: 0, x: 0, y: 0 } } });
+    });
+    const width = StyleSheet.flatten(screen.getByTestId('create-player-me').props.style).width as number;
+    expect(Number.isInteger(width)).toBe(true);
+    expect(4 * width + 3 * 8).toBeLessThanOrEqual(350);
+    expect(5 * width + 4 * 8).toBeGreaterThan(350);
   });
 
   it('over 16 kort folder seg bak «Vis alle N»', async () => {

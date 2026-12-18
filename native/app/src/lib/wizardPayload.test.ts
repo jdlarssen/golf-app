@@ -375,9 +375,9 @@ describe('scramble-familien og shamble (#2753 D3b)', () => {
     );
   });
 
-  // Som best ball (webbens skjema): en spiller uten lag kommer ikke med, og
-  // oppsummeringen sier fra (`draftNeedsTeamAssignment`, `describeMissingTeams`).
-  it('en spiller uten lag kommer ikke med, og lag-modusen krever tildeling', () => {
+  // Som best ball (webbens skjema): en spiller uten lag går som
+  // `unassigned_player_id`, og en påkrevd liste gir `bad_team` (#3097 PR 5).
+  it('en spiller uten lag kommer ikke i slottene, og lag-modusen krever tildeling', () => {
     const missing = [...teamed(['a', 1], ['b', 1], ['c', 2], ['d', 2]), { userId: 'e', teeGender: 'M' as const, teamNumber: null }];
     const input = draft({ gameMode: 'texas_scramble', players: missing, setup: { teamSize: 2 } });
     expect(buildDraftPayload(input).payload.players.map((p) => p.user_id)).not.toContain('e');
