@@ -98,6 +98,20 @@ describe('EditOverview (#2322)', () => {
     expect(screen.queryByTestId('start-scheduled-game')).toBeNull();
   });
 
+  it('#3099: a round in another zone says its clock and «lokal tid» in the autostart line', () => {
+    render(
+      <GameForm
+        courses={COURSES}
+        players={PLAYERS}
+        initialValues={{ ...INITIAL, scheduled_tee_off_at: `${FUTURE_TEE_OFF.slice(0, 10)}T10:00`, timezone: 'Asia/Dubai' }}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+        view="overview"
+        editNav={NAV}
+      />,
+    );
+    expect(screen.getByTestId('edit-overview-autostart')).toHaveTextContent(/ 10:00 lokal tid$/);
+  });
+
   it('players without a flight: the amber line and the Startlista link on Spillere, and no autostart', () => {
     renderOverview({
       ...NAV,

@@ -380,6 +380,15 @@ describe('teeOffLine', () => {
   it('no start time → null', () => {
     expect(teeOffLine(null, ctx())).toBeNull();
   });
+
+  // #3099: 06:00 UTC on 2026-12-20 is 10:00 in Dubai (07:00 in Oslo).
+  it('a round in another zone reads on its clock, with «lokal tid»', () => {
+    expect(teeOffLine('2026-12-20T06:00:00Z', ctx('no'), 'Asia/Dubai')).toBe('20. des kl. 10:00 lokal tid');
+    expect(teeOffLine('2026-12-20T06:00:00Z', ctx('en'), 'Asia/Dubai')).toBe('20 Dec at 10:00 local time');
+    // 22:30Z is 02:30 on the next day in Dubai.
+    expect(teeOffLine('2026-12-20T22:30:00Z', ctx('no'), 'Asia/Dubai')).toBe('21. des kl. 02:30 lokal tid');
+    expect(teeOffLine('2026-12-20T06:00:00Z', ctx('no'), 'Europe/Oslo')).toBe('20. des kl. 07:00');
+  });
 });
 
 describe('buildInboxEntryView', () => {
@@ -400,6 +409,18 @@ describe('buildInboxEntryView', () => {
     const v = view([peer('Marte Lie', MARTE)], 'action');
     expect(v.title).toBe('1 scorekort venter på deg');
     expect(v.subtitle).toBe('Lørdagsrunden · Marte har levert');
+  });
+
+  it('a signup request for a round in another zone shows its clock (#3099)', () => {
+    const v = view(
+      [signup('Kristian Holm', { request_id: REQ })],
+      'action',
+      ctx('no', {
+        teeOffByGame: { [GAME_2]: '2026-12-20T06:00:00Z' },
+        timezoneByGame: { [GAME_2]: 'Asia/Dubai' },
+      }),
+    );
+    expect(v.subtitle).toBe('Onsdagsgolfen · 20. des kl. 10:00 lokal tid');
   });
 
   it('the artboard’s signup request, with start time and greeting', () => {

@@ -15,6 +15,8 @@ import { getRegistrationSeats } from '@/lib/games/getRegistrationSeats';
 //
 // WIRE (appen speiler den, `lib/games/appTerminView.ts`):
 //   GET 200 AppTerminView { entries, pendingRequests }
+//       each entry carries `timezone` (#3099): the IANA zone of its tee-off clock;
+//       absent = Europe/Oslo. The day grouping stays on the Oslo calendar.
 //       401 { error: 'unauthorized' }
 //       500 { error: 'load_failed' }   (appen viser feilen med «Prøv igjen»)
 

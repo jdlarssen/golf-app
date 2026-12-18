@@ -42,6 +42,8 @@ type GameRow = {
   mode_config: { team_size?: number } | null;
   // #2451 — the start times per flight, and the links that rule them out.
   scheduled_tee_off_at: string | null;
+  // #3099: the round's zone; the start times are shown on its clock.
+  timezone: string;
   tee_interval_minutes: number | null;
   tournament_id: string | null;
   league_round_id: string | null;
@@ -112,7 +114,7 @@ export default async function StartlistaPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, scheduled_tee_off_at, tee_interval_minutes, tournament_id, league_round_id, source_game_id, courses(name)',
+      'id, name, status, game_mode, mode_config, scheduled_tee_off_at, timezone, tee_interval_minutes, tournament_id, league_round_id, source_game_id, courses(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -210,6 +212,7 @@ function startlistaStartTimes(game: GameRow): StartlistaStartTimes | null {
     teamSize: expectedTeamSize(game.mode_config),
     teeOffAt: game.scheduled_tee_off_at,
     interval: game.tee_interval_minutes,
+    zone: game.timezone,
   };
 }
 

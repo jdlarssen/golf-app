@@ -94,6 +94,18 @@ async function change(mutate: () => void) {
 }
 
 describe('notifyTeeTimeChanged', () => {
+  // #3099: the round's zone goes into the payload, so the card shows its clock.
+  it('a round in another zone puts its zone in the payload', async () => {
+    db.game = { ...db.game!, timezone: 'Asia/Dubai' };
+    await change(() => {
+      db.roster = db.roster.map((r) => (r.user_id === 'g' ? { ...r, flight_number: 2 } : r));
+    });
+    expect(notifyMock.mock.calls[0]![0].payload).toMatchObject({
+      tee_off_at: '2026-11-21T08:12:00.000Z',
+      timezone: 'Asia/Dubai',
+    });
+  });
+
   it('a player moved from flight 3 to flight 2 gets one varsel with 09:12', async () => {
     const result = await change(() => {
       db.roster = db.roster.map((r) => (r.user_id === 'g' ? { ...r, flight_number: 2 } : r));

@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { SectionError } from '@/components/ui/SectionError';
 import { getActiveRoundsDelivery, liveRoundRows, type LiveRoundRow } from '@/lib/admin/actionItems';
 import { scheduledTodayRows } from '@/lib/admin/morningReport';
-import { formatTeeOffTimeLocale } from '@/lib/i18n/format';
+import { formatTeeOffClockLocale } from '@/lib/i18n/format';
 import type { AppLocale } from '@/i18n/routing';
 import { getAdminContext } from '../_dashboardContext';
 import { MorningRow, MorningSection, RowCard } from './parts';
@@ -31,7 +31,7 @@ export async function TodaySection() {
     getActiveRoundsDelivery(),
     supabase
       .from('games')
-      .select('id, name, scheduled_tee_off_at')
+      .select('id, name, scheduled_tee_off_at, timezone')
       .eq('status', 'scheduled')
       .gte('scheduled_tee_off_at', new Date(now.getTime() - DAY_MS).toISOString())
       .lte('scheduled_tee_off_at', new Date(now.getTime() + DAY_MS).toISOString()),
@@ -46,6 +46,8 @@ export async function TodaySection() {
       ? [{ id: g.id, name: g.name, scheduledTeeOffAt: g.scheduled_tee_off_at }]
       : [],
   );
+  // #3099: a round's tee-off is shown on its own clock.
+  const zoneOf = new Map(scheduledRes.data.map((g) => [g.id, g.timezone]));
   const playerCounts = new Map<string, number>();
   if (scheduledGames.length > 0) {
     const { data: roster, error } = await supabase
@@ -103,7 +105,7 @@ export async function TodaySection() {
               }
               trail={
                 <span className="shrink-0 text-xs font-semibold tabular-nums text-muted">
-                  {formatTeeOffTimeLocale(new Date(row.teeOffAt), locale as AppLocale)}
+                  {formatTeeOffClockLocale(new Date(row.teeOffAt), locale as AppLocale, zoneOf.get(row.gameId))}
                 </span>
               }
             />

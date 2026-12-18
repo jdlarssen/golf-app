@@ -1,5 +1,7 @@
 import type { NotificationKind, NotificationPayload } from './types';
 import { formatKr } from '@/lib/format/formatKr';
+import { teeOffMessageParts } from '@/lib/i18n/format';
+import type { AppLocale } from '@/i18n/routing';
 import { RARE_MOMENT_ORDER } from '@/lib/stats/achievementMarks';
 import {
   STRUCTURAL_BLOCK_REASONS,
@@ -25,6 +27,12 @@ export function buildNotificationText(
   kind: NotificationKind,
   payload: NotificationPayload,
   t: NotificationTranslator,
+  /**
+   * The reader's locale, for the tee-off strings (#3099): a message cannot
+   * format a time on the round's clock itself, so the day and clock are made
+   * here with `teeOffMessageParts` and handed to the catalog as text.
+   */
+  locale: AppLocale = 'no',
 ): { title: string; detail: string } {
   switch (kind) {
     case 'invite': {
@@ -35,7 +43,7 @@ export function buildNotificationText(
         detail: p.tee_off_at
           ? t('kinds.invite.detailTeeOff', {
               gameName: p.game_name,
-              teeOffAt: Date.parse(p.tee_off_at),
+              teeOffTime: teeOffMessageParts(p.tee_off_at, locale, p.timezone).teeOffTime,
             })
           : t('kinds.invite.detail', { gameName: p.game_name }),
       };
@@ -401,26 +409,26 @@ export function buildNotificationText(
         detail: t('kinds.gameStarted.detail', { gameName: p.game_name }),
       };
     }
-    // #2480: the new tee-off is formatted by the catalog (ICU date/time), in
-    // the recipient's locale and Oslo time, as the league deadline is.
+    // #2480: the new tee-off in the recipient's locale, on the round's clock
+    // (#3099: `p.timezone`; a row from before has none and reads as Oslo).
     case 'game_moved': {
       const p = payload as NotificationPayload<'game_moved'>;
-      const teeOffAt = Date.parse(p.tee_off_at);
+      const when = teeOffMessageParts(p.tee_off_at, locale, p.timezone);
       // #2451: a later flight hears its own time in the same varsel.
       if (p.own_tee_off_at) {
-        const ownTeeOffAt = Date.parse(p.own_tee_off_at);
+        const ownTeeOffTime = teeOffMessageParts(p.own_tee_off_at, locale, p.timezone).teeOffTime;
         return {
           title: t('kinds.gameMoved.title', { gameName: p.game_name }),
           detail: p.course_changed
-            ? t('kinds.gameMoved.detailOwnCourseChanged', { teeOffAt, ownTeeOffAt })
-            : t('kinds.gameMoved.detailOwn', { teeOffAt, ownTeeOffAt }),
+            ? t('kinds.gameMoved.detailOwnCourseChanged', { ...when, ownTeeOffTime })
+            : t('kinds.gameMoved.detailOwn', { ...when, ownTeeOffTime }),
         };
       }
       return {
         title: t('kinds.gameMoved.title', { gameName: p.game_name }),
         detail: p.course_changed
-          ? t('kinds.gameMoved.detailCourseChanged', { teeOffAt })
-          : t('kinds.gameMoved.detail', { teeOffAt }),
+          ? t('kinds.gameMoved.detailCourseChanged', { ...when })
+          : t('kinds.gameMoved.detail', { ...when }),
       };
     }
     // #2451: the player's own start time moved; formatted like game_moved.
@@ -430,7 +438,7 @@ export function buildNotificationText(
         title: t('kinds.teeTimeChanged.title'),
         detail: t('kinds.teeTimeChanged.detail', {
           gameName: p.game_name,
-          teeOffAt: Date.parse(p.tee_off_at),
+          teeOffTime: teeOffMessageParts(p.tee_off_at, locale, p.timezone).teeOffTime,
         }),
       };
     }
@@ -519,7 +527,7 @@ export function buildNotificationText(
         // The organiser's own words, verbatim, when they wrote any.
         detail: p.message
           ? t('kinds.gameCancelled.detailMessage', { organizer, message: p.message })
-          : gameCancelledLine(p, organizer, t),
+          : gameCancelledLine(p, organizer, t, locale),
       };
     }
   }
@@ -527,18 +535,21 @@ export function buildNotificationText(
 
 /**
  * #2481: «Jørgen har avlyst runden lørdag 3. okt. kl. 09:00» — who cancelled
- * and when the round was. The catalog formats the date in Oslo time (both
- * translators carry the zone). The inbox row shows it above the greeting.
+ * and when the round was, on the round's clock (#3099). The inbox row shows it above the greeting.
  */
 export function gameCancelledLine(
   p: NotificationPayload<'game_cancelled'>,
   organizer: string,
   t: NotificationTranslator,
+  locale: AppLocale = 'no',
 ): string {
   const teeOff = p.tee_off_at ? Date.parse(p.tee_off_at) : Number.NaN;
   return Number.isNaN(teeOff)
     ? t('kinds.gameCancelled.detailNoDate', { organizer })
-    : t('kinds.gameCancelled.detail', { organizer, teeOff });
+    : t('kinds.gameCancelled.detail', {
+        organizer,
+        ...teeOffMessageParts(teeOff, locale, p.timezone),
+      });
 }
 
 // Maps the payload's snake_case moment kind to its camelCase `inbox` catalog key.

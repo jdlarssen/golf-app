@@ -129,4 +129,13 @@ describe('MoveGameForm', () => {
       'Lokal tid, 2 timer foran norsk tid',
     );
   });
+
+  it('the message shows a Dubai round\'s new time on its own clock, with «lokal tid» (#3099)', () => {
+    renderForm('Marte får et varsel', 'Asia/Dubai');
+    fireEvent.click(screen.getByLabelText('Søn. 4. okt'));
+    // 11:00 in Dubai on the 4th (the Oslo clock would say 09:00).
+    expect(screen.getByTestId('move-preview').textContent).toBe(
+      'Lørdagsrunden er flyttet til søndag 4. okt. kl. 11:00 lokal tid. Samme bane og tee.',
+    );
+  });
 });

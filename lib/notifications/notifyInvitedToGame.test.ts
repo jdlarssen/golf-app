@@ -10,6 +10,7 @@ type GameRow = {
   mode_config?: { team_size?: number } | null;
   scheduled_tee_off_at?: string | null;
   tee_interval_minutes?: number | null;
+  timezone?: string;
 };
 type UserRow = { id: string; name: string | null; email: string | null };
 
@@ -268,6 +269,19 @@ describe('notifyInvitedToGame — egen starttid (#2451)', () => {
         invited_by_name: 'Jørgen',
         tee_off_at: '2026-11-21T08:10:00.000Z',
       },
+    });
+  });
+
+  // #3099: the round's zone follows the start time, so the card shows the clock there.
+  it('a round in another zone puts its zone next to the start time', async () => {
+    gameMock.mockResolvedValueOnce({ data: { ...timedGame, timezone: 'Asia/Dubai' }, error: null });
+    userMock.mockResolvedValueOnce({ data: { id: INVITER_ID, name: 'Jørgen', email: 'j@example.com' }, error: null });
+    rosterMock.mockResolvedValueOnce({ data: roster(2), error: null });
+    const { notifyInvitedToGame } = await import('./notifyInvitedToGame');
+    await notifyInvitedToGame({ recipientUserId: RECIPIENT_ID, gameId: GAME_ID, inviterUserId: INVITER_ID });
+    expect((notifyMock.mock.calls[0][0] as { payload: object }).payload).toMatchObject({
+      tee_off_at: '2026-11-21T08:10:00.000Z',
+      timezone: 'Asia/Dubai',
     });
   });
 

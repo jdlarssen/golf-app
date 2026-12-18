@@ -135,10 +135,14 @@ export function formatTeeOffTimeLocale(
  * labels like the formkurve date span (#949). nb delegates to the hand-rolled
  * dot-free table; other locales render via Intl. Oslo-pinned.
  */
-export function formatShortDayMonthLocale(date: Date, locale: AppLocale): string {
-  if (locale === 'no') return formatDayMonthNb(date);
+export function formatShortDayMonthLocale(
+  date: Date,
+  locale: AppLocale,
+  zone: string = OSLO,
+): string {
+  if (locale === 'no') return formatDayMonthNb(date, zone);
   const parts = new Intl.DateTimeFormat(intlLocaleTag(locale), {
-    timeZone: OSLO,
+    timeZone: zone,
     day: 'numeric',
     month: 'short',
   }).formatToParts(date);
@@ -232,7 +236,9 @@ export function teeOffMessageParts(
   const d = toDate(input);
   const z = zone || OSLO;
   return {
-    teeOffDay: new Intl.DateTimeFormat(intlLocaleTag(locale), {
+    // The message catalog formats ICU dates with the bare locale tag ('en' is
+    // «Saturday, Dec 19»), not `intlLocaleTag` ('en-GB'): keep that for Oslo rounds.
+    teeOffDay: new Intl.DateTimeFormat(locale === 'no' ? 'nb-NO' : locale, {
       timeZone: z,
       weekday: 'long',
       day: 'numeric',

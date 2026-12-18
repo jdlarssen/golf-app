@@ -62,6 +62,7 @@ const SETTLED_REASONS = new Set(['not_pending', 'request_not_found', 'game_not_f
 export function InboxClient({
   initialNotifications,
   teeOffByGame,
+  timezoneByGame,
   resultByGame,
   finishedGameIds,
   leagueFlightGameIds,
@@ -70,6 +71,8 @@ export function InboxClient({
 }: {
   initialNotifications: InboxRowData[];
   teeOffByGame: Record<string, string | null>;
+  /** #3099: each looked-up game's zone, so a tee-off line shows its own clock. */
+  timezoneByGame?: Record<string, string>;
   resultByGame: Record<string, ResultSummary | null>;
   finishedGameIds: string[];
   /** #2712: league flights among the looked-up games. */
@@ -108,6 +111,7 @@ export function InboxClient({
     locale,
     now,
     teeOffByGame,
+    timezoneByGame,
     resultByGame,
     finishedGameIds,
     leagueFlightGameIds,

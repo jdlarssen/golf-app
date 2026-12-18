@@ -51,4 +51,16 @@ describe('SignupPreviewCard', () => {
     );
     expect(mp.container).toBeEmptyDOMElement();
   });
+
+  // #3099: the clock is the round's, not Oslo's.
+  it('a Dubai round: the line reads 10:00 lokal tid, an Oslo round has no suffix', () => {
+    const { unmount } = render(
+      <SignupPreviewCard {...base} teeOffIso="2026-12-20T06:00:00Z" zone="Asia/Dubai" />,
+    );
+    expect(screen.getByTestId('signup-preview')).toHaveTextContent('søn. 20. des · 10:00 lokal tid');
+    unmount();
+    render(<SignupPreviewCard {...base} teeOffIso="2026-12-20T06:00:00Z" />);
+    expect(screen.getByTestId('signup-preview')).toHaveTextContent('søn. 20. des · 07:00');
+    expect(screen.getByTestId('signup-preview')).not.toHaveTextContent('lokal tid');
+  });
 });

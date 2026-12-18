@@ -78,6 +78,30 @@ describe('ArrangedRoundsView', () => {
     expect(screen.getByTestId('arranged-next')).toBeTruthy();
   });
 
+  // #3099: 06:00 UTC on Sunday 2026-12-20 is 10:00 in Dubai (07:00 in Oslo).
+  it('a round in another zone shows its own clock and says «lokal tid»', () => {
+    const upcoming = (timezone: string) => [
+      {
+        game: arrangedGame({ id: 'z', scheduled_tee_off_at: '2026-12-20T06:00:00Z', timezone }),
+        signedUp: 8,
+        signups: 'open' as const,
+        missingTeeOff: false,
+        note: null,
+      },
+    ];
+    const dubai = render(
+      <ArrangedRoundsView rounds={rounds({ upcoming: upcoming('Asia/Dubai') })} isAdmin={false} locale="no" />,
+    );
+    const row = screen.getByTestId('arranged-next-row');
+    expect(row).toHaveTextContent('10:00 lokal tid');
+    expect(row.getAttribute('aria-label')).toContain('10:00 lokal tid');
+    dubai.unmount();
+
+    render(<ArrangedRoundsView rounds={rounds({ upcoming: upcoming('Europe/Oslo') })} isAdmin={false} locale="no" />);
+    expect(screen.getByTestId('arranged-next-row')).toHaveTextContent('07:00');
+    expect(screen.getByTestId('arranged-next-row')).not.toHaveTextContent('lokal tid');
+  });
+
   it('caps «Neste» at upcomingLimit and links «Alle n» from its heading only when more rounds wait (#2493)', () => {
     const more = render(
       <ArrangedRoundsView rounds={rounds()} isAdmin={false} locale="no" upcomingLimit={3} upcomingAllHref="/klubbhuset" />,

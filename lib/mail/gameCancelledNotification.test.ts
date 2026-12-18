@@ -122,6 +122,16 @@ describe('sendGameCancelledNotification', () => {
     `);
   });
 
+  // #3099: 06:00 UTC on 2026-12-20 is 10:00 in Dubai (07:00 in Oslo).
+  it('a round in another zone says the day and the clock there, with «lokal tid»', async () => {
+    const dubai = { ...baseParams, teeOffAt: '2026-12-20T06:00:00.000Z', timezone: 'Asia/Dubai' };
+    const no = await send(dubai);
+    expect(no.text).toContain('Den var satt opp søndag 20. desember kl. 10:00 lokal tid på Byneset North.');
+    sendMock.mockClear();
+    const en = await send({ ...dubai, locale: 'en' });
+    expect(en.text).toContain('It was set for Sunday, December 20 at 10:00 local time at Byneset North.');
+  });
+
   it('escapes HTML in the game name, the course and the greeting', async () => {
     const payload = await send({
       ...baseParams,

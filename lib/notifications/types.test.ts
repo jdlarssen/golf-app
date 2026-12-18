@@ -34,6 +34,30 @@ describe('parseNotificationPayload', () => {
     expect(result.payload.game_name).toBe('Hauger Open');
   });
 
+  it('#3099: the tee-off kinds keep the round\'s timezone, and a row without one still parses', () => {
+    const base = {
+      game_id: '11111111-1111-1111-1111-111111111111',
+      game_name: 'Hauger Open',
+      tee_off_at: '2026-12-20T06:00:00.000Z',
+    };
+    expect(parseNotificationPayload('tee_time_changed', { ...base, timezone: 'Asia/Dubai' }).payload).toHaveProperty(
+      'timezone',
+      'Asia/Dubai',
+    );
+    expect(parseNotificationPayload('tee_time_changed', base).payload).not.toHaveProperty('timezone');
+    expect(
+      parseNotificationPayload('game_cancelled', { game_name: 'X', tee_off_at: base.tee_off_at, timezone: 'Asia/Dubai' })
+        .payload,
+    ).toHaveProperty('timezone', 'Asia/Dubai');
+    expect(
+      parseNotificationPayload('game_moved', { ...base, course_changed: false, moved_by_name: null, timezone: 'Asia/Dubai' })
+        .payload,
+    ).toHaveProperty('timezone', 'Asia/Dubai');
+    expect(
+      parseNotificationPayload('invite', { ...base, invited_by_name: 'Per', timezone: 'Asia/Dubai' }).payload,
+    ).toHaveProperty('timezone', 'Asia/Dubai');
+  });
+
   it('#2632: game_finished tar report_start, men ikke over 200 tegn', () => {
     const base = {
       game_id: '11111111-1111-1111-1111-111111111111',

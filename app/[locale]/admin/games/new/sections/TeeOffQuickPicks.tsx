@@ -23,7 +23,7 @@ function splitTeeOff(value: string): { day: string; time: string } {
 /** The instant of an Oslo «YYYY-MM-DDTHH:mm», or NaN. */
 function osloMs(local: string): number {
   try {
-    return Date.parse(parseOsloDateTimeLocal(local));
+    return Date.parse(parseOsloDateTimeLocal(local)); // Oslo med vilje, #3099
   } catch {
     return Number.NaN;
   }
