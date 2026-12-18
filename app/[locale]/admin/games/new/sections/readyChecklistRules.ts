@@ -2,7 +2,7 @@ import type { MissingForPublishCode } from '../useGameFormState';
 import type { Intent } from '@/lib/wizard/intent';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import type { GuestOnlyVerdict } from '@/lib/games/guestOnlyRoster';
-import { parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
+import { parseDateTimeLocalInZone } from '@/lib/format/zoneTime';
 import type { RegistrationMode } from '@/lib/games/registration';
 
 /**
@@ -127,14 +127,14 @@ export function readyChecklist({
 }
 
 /**
- * The tee-off field's Oslo wall time as an ISO instant, the same conversion
- * `createAndPublishGame` stores. `null` for an empty or unreadable value
- * (`parseOsloDateTimeLocal` throws for both).
+ * The tee-off field's wall time in `zone` (the round's, #3099) as an ISO
+ * instant, the same conversion `createAndPublishGame` stores. `null` for an
+ * empty or unreadable value (`parseDateTimeLocalInZone` throws for both).
  */
-export function teeOffIso(scheduledTeeOffAt: string): string | null {
+export function teeOffIso(scheduledTeeOffAt: string, zone: string): string | null {
   if (scheduledTeeOffAt === '') return null;
   try {
-    return parseOsloDateTimeLocal(scheduledTeeOffAt);
+    return parseDateTimeLocalInZone(scheduledTeeOffAt, zone);
   } catch {
     return null;
   }

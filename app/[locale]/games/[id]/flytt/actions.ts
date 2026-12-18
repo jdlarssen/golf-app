@@ -9,12 +9,15 @@ import { isTeeOffInPast } from '@/lib/games/gamePayload';
 import { isTeeOffMove, movedTeeOffIso } from '@/lib/games/moveGameChoices';
 import { expectOne, NoRowsAffectedError } from '@/lib/supabase/affectedRows';
 import { notifyGameMoved } from '@/lib/notifications/notifyGameMoved';
+import { resolveTimeZone } from '@/lib/format/zoneTime';
 
 /**
  * «Flytt og si fra» (#2480): writes the new tee-off and, with «Si fra til
  * gjengen» on, tells the roster (`notifyGameMoved`, best-effort).
  *
- * `requireAdminOrCreator` is the gate, the same as the page's. The write uses
+ * `requireAdminOrCreator` is the gate, the same as the page's. The day and
+ * time are read on the round's clock (`games.timezone`, #3099); the zone is
+ * never written here. The write uses
  * the caller's client, so RLS decides as it does for «Rediger». Only
  * `scheduled_tee_off_at` changes, and only while the game is still scheduled
  * (with it, the evening varsel's stamp is cleared, #2483, so the organiser
@@ -31,23 +34,25 @@ export async function moveGameAction(gameId: string, formData: FormData) {
   const movePath = `/games/${gameId}/flytt`;
   const detailBase = ctx.isAdmin ? `/admin/games/${gameId}` : `/games/${gameId}`;
 
-  const teeOffAt = movedTeeOffIso(
-    String(formData.get('day') ?? '').trim(),
-    String(formData.get('time') ?? '').trim(),
-  );
-  if (!teeOffAt) redirect({ href: `${movePath}?error=invalid`, locale });
-  // The shared guard of create and edit (#902), so the three agree.
-  if (isTeeOffInPast(teeOffAt)) redirect({ href: `${movePath}?error=in_past`, locale });
-
   const { data: current, error: readError } = await supabase
     .from('games')
-    .select('status, scheduled_tee_off_at')
+    .select('status, scheduled_tee_off_at, timezone')
     .eq('id', gameId)
-    .maybeSingle<{ status: string; scheduled_tee_off_at: string | null }>();
+    .maybeSingle<{ status: string; scheduled_tee_off_at: string | null; timezone: string }>();
   if (readError) throw readError;
   if (!current || current.status !== 'scheduled') {
     redirect({ href: `${detailBase}?error=not_editable`, locale });
   }
+
+  // #3099: the day and time are on the round's clock, not the browser's.
+  const teeOffAt = movedTeeOffIso(
+    String(formData.get('day') ?? '').trim(),
+    String(formData.get('time') ?? '').trim(),
+    resolveTimeZone(current.timezone),
+  );
+  if (!teeOffAt) redirect({ href: `${movePath}?error=invalid`, locale });
+  // The shared guard of create and edit (#902), so the three agree.
+  if (isTeeOffInPast(teeOffAt)) redirect({ href: `${movePath}?error=in_past`, locale });
   // The same time, or a round without a tee-off (nothing to move; it gets
   // its first one in «Rediger»): no write, nobody told.
   if (!isTeeOffMove(current.scheduled_tee_off_at, teeOffAt)) {

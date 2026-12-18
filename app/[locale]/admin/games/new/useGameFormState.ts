@@ -51,7 +51,9 @@ import {
 } from '@/lib/games/teamFormatLimits';
 import { balancedTeams, teamHcpValues, type BalancePlayer } from '@/lib/games/balancedTeams';
 import { playerTarget } from '@/lib/wizard/playerTarget';
-import { isDatetimeLocalInPast, parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
+import { isTeeOffInPast } from '@/lib/games/gamePayload';
+import { OSLO_ZONE, browserTimeZone } from '@/lib/format/zoneTime';
+import { teeOffIso as zonedTeeOffIso } from './sections/readyChecklistRules';
 import {
   DEFAULT_TEE_INTERVAL_MINUTES,
   startGroupsOf,
@@ -540,6 +542,16 @@ export function useGameFormState({
     () => true,
     () => false,
   );
+  // #3099: the clock the tee-off field is in. A stored round keeps the zone
+  // it was made with; a new one (a rematch too) takes the device's. The
+  // server cannot know the device, so the first render says Oslo and the
+  // client snapshot switches after hydration, as `hasMounted` does.
+  const deviceZone = useSyncExternalStore(
+    () => () => {},
+    browserTimeZone,
+    () => OSLO_ZONE,
+  );
+  const teeOffZone = initialValues?.timezone ?? deviceZone;
   // Substring-filter for the spiller-listen. Empty string = vis alle.
   // Klargjør for klubbskala (100+ spillere) der den flate listen blir
   // upraktisk å scrolle gjennom.
@@ -1364,7 +1376,9 @@ export function useGameFormState({
   // Client-side inline guard (#928): true only after hydration (hasMounted) so
   // SSR/client HTML agree on the `disabled` prop. False during SSR → no mismatch.
   // «Nå» can never be in the past (#2463).
-  const teeOffInPast = !teeOffNow && hasMounted && isDatetimeLocalInPast(scheduledTeeOffAt);
+  const teeOffInPastIso = zonedTeeOffIso(scheduledTeeOffAt, teeOffZone);
+  const teeOffInPast =
+    !teeOffNow && hasMounted && teeOffInPastIso !== null && isTeeOffInPast(teeOffInPastIso);
 
   const selectedCourse = useMemo(
     () => courses.find((c) => c.id === courseId) ?? null,
@@ -1864,14 +1878,7 @@ export function useGameFormState({
   const teeIntervalForSave = startTimesAllowed ? teeIntervalMinutes : null;
   const startGroups = useMemo(() => {
     if (!startTimesAllowed) return [];
-    let teeOffIso: string | null = null;
-    if (!teeOffNow && scheduledTeeOffAt !== '') {
-      try {
-        teeOffIso = parseOsloDateTimeLocal(scheduledTeeOffAt);
-      } catch {
-        teeOffIso = null;
-      }
-    }
+    const teeOffIso = teeOffNow ? null : zonedTeeOffIso(scheduledTeeOffAt, teeOffZone);
     return startGroupsOf({
       game_mode: gameMode,
       team_size: teamSize,
@@ -1879,7 +1886,7 @@ export function useGameFormState({
       tee_interval_minutes: teeIntervalMinutes,
       players: orderedPayload.map((row) => ({ ...row, withdrawn_at: null })),
     });
-  }, [startTimesAllowed, teeOffNow, scheduledTeeOffAt, gameMode, teamSize, teeIntervalMinutes, orderedPayload]);
+  }, [startTimesAllowed, teeOffNow, scheduledTeeOffAt, teeOffZone, gameMode, teamSize, teeIntervalMinutes, orderedPayload]);
 
   const flightsComplete =
     teamsComplete &&
@@ -2397,6 +2404,8 @@ export function useGameFormState({
     setPlayerGenders,
     scheduledTeeOffAt,
     setScheduledTeeOffAt,
+    // #3099
+    teeOffZone,
     // #2463
     teeOffNow,
     setTeeOffNow,

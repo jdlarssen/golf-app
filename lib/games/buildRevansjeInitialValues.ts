@@ -56,6 +56,8 @@ export function buildRevansjeInitialValues(
   const {
     name: _name,
     scheduled_tee_off_at: _teeOff,
+    // #3099: a rematch is a new round, made in the device's zone.
+    timezone: _zone,
     repeat_weekly: _repeat,
     repeat_weekly_linked: _repeatLinked,
     ...withoutNameAndTeeOff

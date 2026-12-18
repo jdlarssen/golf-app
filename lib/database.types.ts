@@ -1156,6 +1156,7 @@ export type Database = {
           status: Database["public"]["Enums"]["game_status"]
           tee_box_id: string | null
           tee_interval_minutes: number | null
+          timezone: string
           tournament_id: string | null
           tournament_match_label: string | null
           waitlist_enabled: boolean
@@ -1213,6 +1214,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["game_status"]
           tee_box_id?: string | null
           tee_interval_minutes?: number | null
+          timezone?: string
           tournament_id?: string | null
           tournament_match_label?: string | null
           waitlist_enabled?: boolean
@@ -1269,6 +1271,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["game_status"]
           tee_box_id?: string | null
           tee_interval_minutes?: number | null
+          timezone?: string
           tournament_id?: string | null
           tournament_match_label?: string | null
           waitlist_enabled?: boolean
@@ -3101,6 +3104,7 @@ export type Database = {
         Returns: boolean
       }
       is_sole_club_owner: { Args: { p_user_id: string }; Returns: boolean }
+      is_time_zone: { Args: { p: string }; Returns: boolean }
       is_tournament_participant: {
         Args: { p_tournament_id: string }
         Returns: boolean
@@ -3274,6 +3278,10 @@ export type Database = {
           p_team_number: number
         }
         Returns: number
+      }
+      tee_off_local: {
+        Args: { g: Database["public"]["Tables"]["games"]["Row"] }
+        Returns: string
       }
       transfer_team_captaincy: {
         Args: {

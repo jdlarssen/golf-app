@@ -111,21 +111,21 @@ describe('nextWeeklyLocal', () => {
 describe('nextWeeklyTeeOff', () => {
   it('is one week later at the same Oslo time', () => {
     // Saturday 21.11.2026 09:00 Oslo (CET, UTC+1).
-    expect(nextWeeklyTeeOff('2026-11-21T08:00:00.000Z', '2026-11-21T12:00:00.000Z')).toBe(
+    expect(nextWeeklyTeeOff('2026-11-21T08:00:00.000Z', '2026-11-21T12:00:00.000Z', 'Europe/Oslo')).toBe(
       '2026-11-28T08:00:00.000Z',
     );
   });
 
   it('keeps 09:00 Oslo when summer time ends in between', () => {
     // Saturday 24.10.2026 09:00 CEST (07:00Z) → Saturday 31.10.2026 09:00 CET (08:00Z).
-    expect(nextWeeklyTeeOff('2026-10-24T07:00:00.000Z', '2026-10-24T11:00:00.000Z')).toBe(
+    expect(nextWeeklyTeeOff('2026-10-24T07:00:00.000Z', '2026-10-24T11:00:00.000Z', 'Europe/Oslo')).toBe(
       '2026-10-31T08:00:00.000Z',
     );
   });
 
   it('keeps 09:00 Oslo when summer time starts in between', () => {
     // Saturday 27.03.2027 09:00 CET (08:00Z) → Saturday 03.04.2027 09:00 CEST (07:00Z).
-    expect(nextWeeklyTeeOff('2027-03-27T08:00:00.000Z', '2027-03-27T12:00:00.000Z')).toBe(
+    expect(nextWeeklyTeeOff('2027-03-27T08:00:00.000Z', '2027-03-27T12:00:00.000Z', 'Europe/Oslo')).toBe(
       '2027-04-03T07:00:00.000Z',
     );
   });
@@ -133,32 +133,39 @@ describe('nextWeeklyTeeOff', () => {
   it('never lands in the past when the round is finished late', () => {
     // Tee-off Saturday 07.11, finished Sunday 22.11: the 14th has passed, so
     // the next round is Saturday 28.11.
-    expect(nextWeeklyTeeOff('2026-11-07T08:00:00.000Z', '2026-11-22T10:00:00.000Z')).toBe(
+    expect(nextWeeklyTeeOff('2026-11-07T08:00:00.000Z', '2026-11-22T10:00:00.000Z', 'Europe/Oslo')).toBe(
       '2026-11-28T08:00:00.000Z',
     );
   });
 
   it('skips a week that starts exactly now', () => {
-    expect(nextWeeklyTeeOff('2026-11-14T08:00:00.000Z', '2026-11-21T08:00:00.000Z')).toBe(
+    expect(nextWeeklyTeeOff('2026-11-14T08:00:00.000Z', '2026-11-21T08:00:00.000Z', 'Europe/Oslo')).toBe(
       '2026-11-28T08:00:00.000Z',
     );
   });
 
   it('keeps midnight Oslo on the same weekday', () => {
     // Friday 20.11.2026 00:00 Oslo is Thursday 19.11 23:00Z.
-    expect(nextWeeklyTeeOff('2026-11-19T23:00:00.000Z', '2026-11-20T05:00:00.000Z')).toBe(
+    expect(nextWeeklyTeeOff('2026-11-19T23:00:00.000Z', '2026-11-20T05:00:00.000Z', 'Europe/Oslo')).toBe(
       '2026-11-26T23:00:00.000Z',
     );
   });
 
   it('keeps 23:30 Oslo on the same weekday', () => {
-    expect(nextWeeklyTeeOff('2026-11-20T22:30:00.000Z', '2026-11-21T01:00:00.000Z')).toBe(
+    expect(nextWeeklyTeeOff('2026-11-20T22:30:00.000Z', '2026-11-21T01:00:00.000Z', 'Europe/Oslo')).toBe(
       '2026-11-27T22:30:00.000Z',
     );
   });
 
+  it('keeps the round\'s own clock time in its zone (#3099)', () => {
+    // 10:00 in Dubai every week: 06:00 UTC, whatever Norway's clock does.
+    expect(nextWeeklyTeeOff('2026-10-24T06:00:00.000Z', '2026-10-24T10:00:00.000Z', 'Asia/Dubai')).toBe(
+      '2026-10-31T06:00:00.000Z',
+    );
+  });
+
   it.each([null, '', 'not a date'])('is null without a usable tee-off (%j)', (prev) => {
-    expect(nextWeeklyTeeOff(prev, '2026-11-21T12:00:00.000Z')).toBeNull();
+    expect(nextWeeklyTeeOff(prev, '2026-11-21T12:00:00.000Z', 'Europe/Oslo')).toBeNull();
   });
 });
 
@@ -196,6 +203,7 @@ function source(overrides: Partial<WeeklyRepeatSource> = {}): WeeklyRepeatSource
     signup_deadline: null,
     waitlist_enabled: false,
     tee_interval_minutes: 10,
+    timezone: 'Europe/Oslo',
     ...overrides,
   };
 }
@@ -259,6 +267,7 @@ describe('buildWeeklyRepeatInsert', () => {
       waitlist_enabled: false,
       signup_deadline: null,
       tee_interval_minutes: 10,
+      timezone: 'Europe/Oslo',
       repeat_weekly: true,
       repeated_from_game_id: 'g-1',
     });
@@ -410,6 +419,17 @@ describe('buildWeeklyRepeatInsert', () => {
  * every weekly round with its default. The insert is read from the action's
  * source, the same way `editGameInitialValues.test.ts` reads the edit update.
  */
+describe('buildWeeklyRepeatInsert — the round\'s zone (#3099)', () => {
+  it('gives the successor the zone of the round it repeats', () => {
+    const { game } = buildWeeklyRepeatInsert(source({ timezone: 'Asia/Dubai' }), [], NEXT, 'Bogstad', {
+      newGameId: 'g-2',
+      guestIds: new Set(),
+      nowIso: NOW,
+    });
+    expect(game.timezone).toBe('Asia/Dubai');
+  });
+});
+
 describe('buildWeeklyRepeatInsert copies every column the wizard inserts', () => {
   const actions = readFileSync(
     join(__dirname, '..', '..', 'app', '[locale]', 'admin', 'games', 'new', 'actions.ts'),

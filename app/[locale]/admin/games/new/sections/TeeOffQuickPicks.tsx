@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { FormSection } from '@/components/ui/FormSection';
 import { PillRadio } from '@/components/ui/PillRadio';
 import { isTeeOffInPast, parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
+import { OSLO_ZONE, formatDateTimeLocalInZone } from '@/lib/format/zoneTime';
 import { movedTeeOffIso } from '@/lib/games/moveGameChoices';
 import { teeOffQuickPicks } from '@/lib/games/teeOffQuickPicks';
 
@@ -51,11 +52,16 @@ function osloMs(local: string): number {
  * draw the same days (defaultTeeOff.ts). With «I dag» chosen, a time that has
  * passed cannot be chosen (`isTeeOffInPast`, the server's rule, against the
  * device's clock once the page has hydrated).
+ *
+ * #3099: the days and times are on the clock in `zone` (the device's for a
+ * new round, the round's own on an edit). Once hydrated, a zone other than
+ * Oslo counts «I dag» and «I morgen» on its own calendar.
  */
 export function TeeOffQuickPicks({
   value,
   onChange,
   teeOffNow,
+  zone,
   allowNow = false,
   now = false,
   onNowChange,
@@ -65,6 +71,8 @@ export function TeeOffQuickPicks({
   value: string;
   onChange: (next: string) => void;
   teeOffNow: string;
+  /** #3099: the zone the clock is in. */
+  zone: string;
   /** #2463: offer «Nå» first on the day row (Kompis and Solo in the wizard). */
   allowNow?: boolean;
   /** #2463: «Nå» is chosen. Only read with `allowNow`. */
@@ -76,12 +84,17 @@ export function TeeOffQuickPicks({
   children?: ReactNode;
 }) {
   const t = useTranslations('wizard.sections.basics');
-  const picks = useMemo(() => teeOffQuickPicks(teeOffNow), [teeOffNow]);
-  const today = picks.days[0] ?? '';
   // The #928 pattern (useGameFormState's `teeOffInPast`): the server's «now»
   // until hydration, so both render the same pills; the device's clock after.
   const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
   const serverNowMs = osloMs(teeOffNow);
+  // #3099: the server's «now» is Oslo's; another zone's today waits for hydration.
+  const localNow =
+    mounted && zone !== OSLO_ZONE && !Number.isNaN(serverNowMs)
+      ? formatDateTimeLocalInZone(new Date().toISOString(), zone)
+      : teeOffNow;
+  const picks = useMemo(() => teeOffQuickPicks(localNow.slice(0, 10)), [localNow]);
+  const today = picks.days[0] ?? '';
 
   // A half chosen before the other (only while no tee-off is set).
   const [pending, setPending] = useState({ day: '', time: '' });
@@ -93,7 +106,7 @@ export function TeeOffQuickPicks({
   const { day, time } = value ? splitTeeOff(value) : pending;
 
   function commit(nextDay: string, nextTime: string) {
-    const full = nextDay && nextTime && movedTeeOffIso(nextDay, nextTime) ? `${nextDay}T${nextTime}` : '';
+    const full = nextDay && nextTime && movedTeeOffIso(nextDay, nextTime, zone) ? `${nextDay}T${nextTime}` : '';
     setPending(full ? { day: '', time: '' } : { day: nextDay, time: nextTime });
     if (full !== value) onChange(full);
   }
@@ -108,7 +121,7 @@ export function TeeOffQuickPicks({
   const dayText = (i: number) => (i === 0 ? t('today') : t('tomorrow'));
   const timePassed = (tm: string) => {
     if (day !== today) return false;
-    const iso = movedTeeOffIso(day, tm);
+    const iso = movedTeeOffIso(day, tm, zone);
     if (iso == null) return false;
     return mounted ? isTeeOffInPast(iso) : isTeeOffInPast(iso, serverNowMs);
   };

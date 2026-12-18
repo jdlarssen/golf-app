@@ -153,6 +153,12 @@ Do **not** assume one shape across the three. `games.status` is a typed enum; th
   works it out (the cup's 10-minute stagger goes through the same rule). The creator/admin
   UPDATE policies cover it. The same migration adds `tee_time_changed` to
   `notifications_kind_check`.
+- **Rundens tidssone** (0264, #3099): `timezone text NOT NULL DEFAULT 'Europe/Oslo'`, CHECK
+  `games_timezone_valid` (`public.is_time_zone(timezone)`: Postgres knows the name). The IANA
+  zone of the device that made the round; `scheduled_tee_off_at` is shown as that wall clock.
+  Set at creation, never written after by any client; not locked in the DB. Rounds from before
+  0264, and app builds that do not send it, get the default. Computed column
+  `tee_off_local(games)` → `'YYYY-MM-DDTHH24:MI'` in the round's zone, null without a tee-off.
 
 ## `tournaments` — allowance defaults
 

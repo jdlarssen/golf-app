@@ -168,12 +168,16 @@ describe('readyChecklist — only guests (#2570)', () => {
 
 describe('teeOffIso', () => {
   it.each([[''], ['ikke en dato'], ['2026-13-40T25:99']])('gives null for %j', (value) => {
-    expect(teeOffIso(value)).toBeNull();
+    expect(teeOffIso(value, 'Europe/Oslo')).toBeNull();
   });
 
   it('reads the field as Oslo time (summer and winter)', () => {
-    expect(teeOffIso('2026-10-03T09:20')).toBe('2026-10-03T07:20:00.000Z');
-    expect(teeOffIso('2026-11-07T09:20')).toBe('2026-11-07T08:20:00.000Z');
+    expect(teeOffIso('2026-10-03T09:20', 'Europe/Oslo')).toBe('2026-10-03T07:20:00.000Z');
+    expect(teeOffIso('2026-11-07T09:20', 'Europe/Oslo')).toBe('2026-11-07T08:20:00.000Z');
+  });
+
+  it('reads the field in the round\'s zone (#3099)', () => {
+    expect(teeOffIso('2026-12-20T10:00', 'Asia/Dubai')).toBe('2026-12-20T06:00:00.000Z');
   });
 });
 

@@ -39,8 +39,8 @@ vi.mock('@/lib/notifications/notifyGameMoved', () => ({
 
 const GAME = 'g1';
 // Three days from now, at the round's own time: always in the future.
-const soon = moveGameChoices(new Date(Date.now() + 3 * 86_400_000).toISOString()).currentDay;
-const later = moveGameChoices(new Date(Date.now() + 4 * 86_400_000).toISOString()).currentDay;
+const soon = moveGameChoices(new Date(Date.now() + 3 * 86_400_000).toISOString(), 'Europe/Oslo').currentDay;
+const later = moveGameChoices(new Date(Date.now() + 4 * 86_400_000).toISOString(), 'Europe/Oslo').currentDay;
 
 function fd(entries: Record<string, string>): FormData {
   const data = new FormData();
@@ -134,14 +134,31 @@ describe('moveGameAction', () => {
     expect(notifyGameMovedMock).not.toHaveBeenCalled();
   });
 
-  it('refuses a time in the past and a day that is not one, before reading anything', async () => {
-    const yesterday = moveGameChoices(new Date(Date.now() - 86_400_000).toISOString()).currentDay;
-    expect(await move({ day: yesterday, time: '10:00', notify: '1' }, [])).toBe(
+  it('refuses a time in the past and a day that is not one, writing nothing', async () => {
+    // #3099: the round is read first, for the zone its clock is in.
+    const yesterday = moveGameChoices(new Date(Date.now() - 86_400_000).toISOString(), 'Europe/Oslo').currentDay;
+    expect(await move({ day: yesterday, time: '10:00', notify: '1' }, [scheduledAt(soon)])).toBe(
       `/games/${GAME}/flytt?error=in_past`,
     );
-    expect(await move({ day: '2026-02-30', time: '10:00' }, [])).toBe(`/games/${GAME}/flytt?error=invalid`);
-    expect(supabaseMock.__fromCalls).toHaveLength(0);
+    expect(updates()).toHaveLength(0);
+    expect(await move({ day: '2026-02-30', time: '10:00' }, [scheduledAt(soon)])).toBe(
+      `/games/${GAME}/flytt?error=invalid`,
+    );
+    expect(updates()).toHaveLength(0);
     expect(notifyGameMovedMock).not.toHaveBeenCalled();
+  });
+
+  it('reads the chosen time on the round\'s clock, not Oslo\'s (#3099)', async () => {
+    const url = await move({ day: later, time: '11:00' }, [
+      { data: { status: 'scheduled', scheduled_tee_off_at: `${soon}T06:00:00.000Z`, timezone: 'Asia/Dubai' }, error: null },
+      { data: [{ id: GAME }], error: null },
+    ]);
+    expect(url).toBe(`/games/${GAME}?status=moved`);
+    // 11:00 in Dubai (UTC+4) is 07:00 UTC. The zone itself is never written.
+    expect(updates()[0].args[0]).toEqual({
+      scheduled_tee_off_at: `${later}T07:00:00.000Z`,
+      organizer_evening_notice_sent_at: null,
+    });
   });
 
   it('a round that started while the page was open is not moved and nobody is told', async () => {

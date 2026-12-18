@@ -19,6 +19,7 @@ import { ModeSelector } from './ModeSelector';
 import { TeamSizeSelector, type TeamSize } from './TeamSizeSelector';
 import { useGameFormState } from './useGameFormState';
 import { BasicsSection } from './sections/BasicsSection';
+import { teeOffIso } from './sections/readyChecklistRules';
 import { PlayersSection } from './sections/PlayersSection';
 import { PlayerTeeChoiceInputs } from './sections/PlayerTeeChoiceInputs';
 import {
@@ -32,7 +33,6 @@ import { SeatsAndDeadlineCard } from './sections/SeatsAndDeadlineCard';
 import { showsSeatsAndDeadline } from './sections/seatsAndDeadlineRules';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { LIST_CARD_CLASS } from '@/components/ui/FormSection';
-import { parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
 import { isTeeOffMove } from '@/lib/games/moveGameChoices';
 import { SwitchRow } from '@/components/ui/Switch';
 import { SmartLink } from '@/components/ui/SmartLink';
@@ -101,8 +101,13 @@ export type InitialValues = {
   name?: string;
   course_id?: string;
   tee_box_id?: string;
-  /** Format: 'YYYY-MM-DDTHH:mm' in Europe/Oslo local time (matches datetime-local input). */
+  /** Format: 'YYYY-MM-DDTHH:mm' in the round's zone (`timezone`; matches datetime-local input). */
   scheduled_tee_off_at?: string;
+  /**
+   * #3099: the stored round's time zone (`games.timezone`). Only an existing
+   * round has one; a new round, a rematch included, takes the device's zone.
+   */
+  timezone?: string;
   /**
    * #2463: «Nå» is chosen on step 3 (the tee-off is set when the game is
    * published). Omitted = a time. Only the wizard reads it for Kompis and Solo.
@@ -448,15 +453,6 @@ function basicsFieldsFor(section: EditSection | null): 'all' | 'nameAndTime' | '
 
 const TEE_OFF_PAST_HINT_ID = 'tee-off-past-hint';
 
-/** The tee-off field's Oslo wall-clock as an instant, or `null` when empty or half-typed. */
-function osloFieldIso(value: string | undefined): string | null {
-  if (!value) return null;
-  try {
-    return parseOsloDateTimeLocal(value);
-  } catch {
-    return null;
-  }
-}
 
 /**
  * A passed tee-off greys the save (`canPublish`) but is not in «Mangler: …»;
@@ -575,8 +571,9 @@ export function GameForm({
   const teeOffMoved =
     mode.kind === 'edit-scheduled' &&
     isTeeOffMove(
-      osloFieldIso(initialValues?.scheduled_tee_off_at),
-      osloFieldIso(state.scheduledTeeOffAt),
+      // #3099: both on the round's clock (`teeOffZone` is the stored zone here).
+      teeOffIso(initialValues?.scheduled_tee_off_at ?? '', state.teeOffZone),
+      teeOffIso(state.scheduledTeeOffAt, state.teeOffZone),
     );
   const {
     name,
