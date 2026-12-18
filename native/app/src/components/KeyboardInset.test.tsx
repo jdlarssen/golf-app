@@ -183,6 +183,9 @@ const FIELD_COMPONENTS: Record<string, { host: string; scrollTestID: string } | 
   // #3097 PR 2: navnet på invitasjonskortet på «Klar?». Feltene i arkene der
   // (SetupStep, FeeAndPrizes) står i SettingsSheet, en Modal med KeyboardAvoidingView.
   'components/create/ReadyParts.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
+  // #3097 PR 4: «Legg til tee» på «Hvor og når?». Feltene står i SettingsSheet, en
+  // Modal med KeyboardAvoidingView, som arkene på «Klar?».
+  'components/create/AddTeeSheet.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
   // #2757: hullkortet og tee-tabellen på «Ny bane».
   'components/cup/GeneratePreview.tsx': { host: 'screens/CupGenerate.tsx', scrollTestID: 'cup-generate-screen' },
   'components/cup/lineup/LineupForms.tsx': { host: 'screens/CupLineup.tsx', scrollTestID: 'cup-lineup-screen' },

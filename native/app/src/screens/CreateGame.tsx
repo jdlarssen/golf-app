@@ -82,6 +82,8 @@ import {
   type RosterCandidate,
 } from '../data/createGame';
 import { fetchClubOptions } from '../data/clubOptions';
+import { addTeeToCourse } from '../data/courseChange';
+import { fetchRecentCourses } from '../data/recentCourses';
 import type { CreatedGuest } from '../data/guests';
 import { fetchFormatCatalog, type FormatIntent } from '../data/formatCatalog';
 import { fetchOwnProfile } from '../data/profile';
@@ -122,6 +124,9 @@ import {
   teamLayoutFor,
 } from '../lib/rosterLimits';
 import { resolveTeeGender, teeAvailability } from '../lib/teeChoice';
+import { defaultTeeOffDate } from '../lib/teeOffChoice';
+import { WHERE_WHEN_TEXT } from '../lib/whereWhenCopy';
+import type { StartType } from '../../../../lib/games/startType';
 import {
   defaultGameName,
   draftNeedsTeamAssignment,
@@ -239,14 +244,6 @@ function startRoster(intent: AppIntent | null, userId: string): PickedPlayer[] {
   return intent === 'klubb' ? [] : [{ userId, teamNumber: null, teeGender: null }];
 }
 
-/** Neste hele time, minst en time fram. Tee-off skal aldri starte tomt. */
-function defaultTeeOff(): Date {
-  const date = new Date();
-  date.setMinutes(0, 0, 0);
-  date.setHours(date.getHours() + 2);
-  return date;
-}
-
 export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const { userId } = useSession();
   const { colors, ui } = useTheme();
@@ -287,7 +284,16 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   }));
   const [courseId, setCourseId] = useState<string | null>(null);
   const [teeBoxId, setTeeBoxId] = useState<string | null>(null);
-  const [teeOff, setTeeOff] = useState<Date>(defaultTeeOff);
+  // #3097 PR 4: «Senere» med nettets standard, første lørdag 09:00. Tee-off
+  // skal aldri starte tomt.
+  const [teeOff, setTeeOff] = useState<Date>(() => defaultTeeOffDate());
+  // «Nå» på «Hvor og når?», arrangørens valg. Om det tilbys, avgjør
+  // `teeOffNowAllowed` under.
+  const [teeOffNowChoice, setTeeOffNowChoice] = useState(false);
+  // #2258: «Shotgun-start», av fra start.
+  const [startType, setStartType] = useState<StartType>('first_tee');
+  // «Legg til tee» lagret en tee: den velges når banene er hentet på nytt.
+  const [pendingTee, setPendingTee] = useState<{ courseId: string; name: string } | null>(null);
   const [picked, setPicked] = useState<PickedPlayer[]>([
     { userId, teamNumber: null, teeGender: null },
   ]);
@@ -365,6 +371,18 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     if (createdCourseId) navigation.setParams({ createdCourseId: undefined });
   }, [createdCourseId, navigation]);
   const candidates = useRemote(fetchRosterCandidates);
+  // #3097 PR 4: «Sist brukt» på «Hvor og når?». Best-effort: en feil gir ingen kort.
+  const recentCourses = useRemote(useCallback(() => fetchRecentCourses(userId), [userId]));
+  // «Legg til tee» lagret teen: velg den så snart den nye lista har den.
+  if (pendingTee && courses.data) {
+    const added = courses.data
+      .find((c) => c.id === pendingTee.courseId)
+      ?.tees.find((t) => t.name.trim().toLowerCase() === pendingTee.name.trim().toLowerCase());
+    if (added) {
+      setPendingTee(null);
+      if (courseId === pendingTee.courseId) setTeeBoxId(added.id);
+    }
+  }
   // Spillerne veiviseren tilbyr: klubbens medlemmer i en klubbturnering (du med),
   // ellers venner og medspillere.
   const rosterSource = useMemo<RosterCandidate[] | null>(
@@ -409,6 +427,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   /** Hvilke tee-sett den valgte teen rater. Ingen tee valgt → alle tre. */
   const teeAvail = useMemo(() => teeAvailability(selectedTee), [selectedTee]);
 
+  // #3097 PR 4: «Nå» er for gjengen på første tee: en kompisrunde, aldri en
+  // klubbturnering (nettets `teeOffNowAllowed`).
+  const teeOffNowAllowed = intent === 'kompis';
+  const teeOffNow = teeOffNowAllowed && teeOffNowChoice;
+
   const registration = useMemo(
     () =>
       resolveRegistration({
@@ -417,8 +440,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         mode: registrationModeChoice,
         type: registrationTypeChoice,
         letFriendsSkipGate,
+        teeOffNow,
       }),
-    [gameMode, intent, letFriendsSkipGate, registrationModeChoice, registrationTypeChoice],
+    [gameMode, intent, letFriendsSkipGate, registrationModeChoice, registrationTypeChoice, teeOffNow],
   );
   // #2840 (eierens valg): med lagpåmelding via lenken står ikke arrangøren på lista.
   // Regelen bor i `organiserStartsOnRoster`. Raden din blir stående i `picked`, så du er
@@ -644,8 +668,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     [gameMode, setup, setupText],
   );
 
-  // #2460: bare Kompis, aldri en klubbturnering eller en cup (`canRepeatWeekly`,
-  // samme regel som nettet). Appen har ingen «Nå» og ingen liga.
+  // #2460: bare Kompis, aldri en klubbturnering, en cup eller «Nå»
+  // (`canRepeatWeekly`, samme regel som nettet). Appen har ingen liga.
   const repeatWeeklyAllowed =
     intent === 'kompis' &&
     canRepeatWeekly({
@@ -653,7 +677,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       leagueRoundId: null,
       sourceGameId: null,
       groupId: null,
-      teeOffNow: false,
+      teeOffNow,
     });
   const repeatWeekly = repeatWeeklyAllowed && repeatWeeklyChoice;
 
@@ -686,7 +710,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       gameMode,
       courseId,
       teeBoxId,
-      teeOffAt: teeOffInstant(teeOff),
+      // «Nå»: tiden settes ved publisering (`publishGame`), så den står tom her.
+      teeOffAt: teeOffNow ? null : teeOffInstant(teeOff),
+      teeOffNow,
+      startType,
       // Shamble har andelen i sitt eget oppsett, og bare med Netto (#2570).
       hcpAllowancePct:
         hasHcpAllowanceField(gameMode) ||
@@ -718,7 +745,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       signupDeadlineAt: signupDeadline ? teeOffInstant(signupDeadline) : null,
       waitlistEnabled,
     };
-  }, [allowancePct, clubId, common, courseId, fee, gameMode, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, teeBoxId, teeOff, waitlistEnabled]);
+  }, [allowancePct, clubId, common, courseId, fee, gameMode, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, startType, teeBoxId, teeOff, teeOffNow, waitlistEnabled]);
 
   // #3097 PR 2: en passert tee-off gjør Tee-off-raden rød og knappen grå, som
   // nettets `canPublish` (`teeOffInPast`). `publishGame` sjekker det samme.
@@ -812,7 +839,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     groupId: clubId,
     clubIds: clubs.map((c) => c.id),
   });
-  const blocker = stepBlocker(step, intent, gameMode, clubChosen, common.name, courseId, teeBoxId);
+  // Steg 3: en passert tid stopper «Neste», som nettets `stepValid` (`teeOffInPast`).
+  const stepTeeOffPast = !teeOffNow && isTeeOffInPast(teeOffInstant(teeOff));
+  const blocker = stepBlocker(step, intent, gameMode, clubChosen, courseId, teeBoxId, stepTeeOffPast);
 
   // Cup lages i sin egen veiviser (#2752). Den legges oppå typevalget, så
   // tilbake derfra står du her igjen med Cup valgt.
@@ -834,7 +863,13 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // under oppsettet. «Klar?» har publiseringsknappen sin.
   const showNext = step === 'format' ? gameMode !== null : step !== 'summary';
   const stepTitle =
-    step === 'type' ? ARRANGEMENT_TEXT.title : step === 'format' ? WIZARD_TEXT.formatTitle : null;
+    step === 'type'
+      ? ARRANGEMENT_TEXT.title
+      : step === 'format'
+        ? WIZARD_TEXT.formatTitle
+        : step === 'course'
+          ? WHERE_WHEN_TEXT.title
+          : null;
 
   // Belte og seler, som webbens #721-backstop: ingen skal kunne publiseres på et
   // tee-sett teen ikke rater — banehandicapet fryses fra det settet ved start.
@@ -919,11 +954,22 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             setCourseId(id);
             // Teene hører til banen. Beholdt tee fra forrige bane ville vært en
             // fremmed rad i `tee_boxes` og gitt et banehandicap fra feil bane.
-            setTeeBoxId(null);
+            // Har banen bare én tee, er den valgt, som nettets `setCourseId`.
+            const tees = (courses.data ?? []).find((c) => c.id === id)?.tees ?? [];
+            setTeeBoxId(tees.length === 1 ? tees[0]!.id : null);
           }}
           onTee={setTeeBoxId}
           onTeeOff={setTeeOff}
           onRetry={courses.reload}
+          recentCourses={recentCourses.data ?? []}
+          teeOffNow={teeOffNowAllowed ? { value: teeOffNow, onChange: setTeeOffNowChoice } : undefined}
+          shotgun={{ value: startType === 'shotgun', onChange: (on) => setStartType(on ? 'shotgun' : 'first_tee') }}
+          onAddTee={courseId ? (tee) => addTeeToCourse(courseId, tee) : undefined}
+          onTeeAdded={(name) => {
+            if (!courseId) return;
+            setPendingTee({ courseId, name });
+            courses.reload();
+          }}
           onCreateCourse={(search) => navigation.navigate('CreateCourse', { name: search })}
           // Mens profilen hentes, og om lesingen feiler, står den som
           // «ikke admin». Å skjule en knapp et øyeblikk er en bedre feil enn å
@@ -955,8 +1001,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           club={intent === 'klubb'}
           // #2840 del 4: påmeldingsvalget for en kompisrunde. Klubbturneringen har det
           // ikke: den er låst til «Jeg velger dem nå» og Individuelt (#643).
+          // #3097 PR 4: med «Nå» starter runden før noen kan melde seg på, så
+          // valget står ikke (nettets `showsPlayerSource`).
           registration={
-            intent === 'klubb' ? null : (
+            intent === 'klubb' || teeOffNow ? null : (
               <RegistrationChoice
                 mode={registration.mode}
                 type={registration.type}
@@ -985,6 +1033,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             setCommon((prev) => ({ ...prev, name }));
           }}
           cardWhen={(() => {
+            if (draft.teeOffNow) return READY_TEXT.teeOffNow;
             const when = invitationWhen(draft.teeOffAt);
             return when ? cardWhenText(when) : null;
           })()}
@@ -1122,16 +1171,17 @@ function stepBlocker(
   intent: AppIntent | null,
   gameMode: AppGameMode | null,
   clubChosen: boolean,
-  name: string,
   courseId: string | null,
   teeBoxId: string | null,
+  teeOffPast: boolean,
 ): string | null {
   if (step === 'type' && intent === null) return ARRANGEMENT_TEXT.noIntent;
   if (step === 'format' && gameMode === null) return WIZARD_TEXT.noFormat;
   if (step === 'format' && !clubChosen) return CLUB_TEXT.noClub;
-  if (step === 'course' && (courseId === null || teeBoxId === null)) {
-    return 'Velg både bane og tee.';
-  }
+  // #3097 PR 4: nettets tre linjer for steg 3 (`wizard.disabledHint.step3*`).
+  if (step === 'course' && courseId === null) return WHERE_WHEN_TEXT.blockNoCourse;
+  if (step === 'course' && teeBoxId === null) return WHERE_WHEN_TEXT.blockNoTee;
+  if (step === 'course' && teeOffPast) return WHERE_WHEN_TEXT.blockTeeOffPast;
   return null;
 }
 
@@ -1301,7 +1351,13 @@ export function readyChecklistRows({
       key: 'teeOff',
       label: READY_TEXT.teeOffLabel,
       status: status.teeOff,
-      value: teeOffPast ? READY_TEXT.teeOffPast : when ? checklistTeeOffText(when) : '',
+      value: draft.teeOffNow
+        ? READY_TEXT.teeOffNow
+        : teeOffPast
+          ? READY_TEXT.teeOffPast
+          : when
+            ? checklistTeeOffText(when)
+            : '',
       onEdit: () => goTo('course'),
     },
     {

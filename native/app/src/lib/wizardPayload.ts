@@ -32,6 +32,7 @@ import {
 } from '../../../../lib/games/formatSetupDefaults';
 import { defaultFlightForTeam } from '../../../../lib/games/teamFormatLimits';
 import { canRepeatWeekly } from '../../../../lib/games/weeklyRepeatRule';
+import type { StartType } from '../../../../lib/games/startType';
 import { isStablefordFamily } from '../../../../lib/scoring/modes/types';
 import {
   APP_MODE_LABELS,
@@ -155,6 +156,13 @@ export interface GameDraft {
    * på datoen fra pickeren. `null` er ikke publiserbart.
    */
   teeOffAt: string | null;
+  /**
+   * #3097 PR 4: «Nå» på «Hvor og når?». Tiden settes når runden publiseres
+   * (nettets `resolveTeeOffForSave`), så `teeOffAt` leses ikke da. Utelatt = av.
+   */
+  teeOffNow?: boolean;
+  /** #3097 PR 4: «Shotgun-start» (#2258). Utelatt = fra første tee. */
+  startType?: StartType;
   /** HCP-andel 0–100. Default 100. */
   hcpAllowancePct?: number;
   /** Krever makker-godkjenning av leverte kort. Default false. */
@@ -236,6 +244,8 @@ export interface ResolvedRegistration {
  *   ville ellers svart `team_registration_unsupported_mode`.
  * - «Slipp venner direkte inn» gjelder bare «De ber om plass, jeg godkjenner», som i
  *   byggeren.
+ * - #3097 PR 4: med «Nå» starter runden før noen kan melde seg på, så den er låst til
+ *   `invite_only`, som nettets `useGameFormState` (eierens svar 31.10). Typen står.
  *
  * Veiviseren og payloaden leser begge denne, så skjermen aldri viser et valg som ikke
  * blir lagret.
@@ -246,14 +256,17 @@ export function resolveRegistration({
   mode = 'invite_only',
   type = 'solo',
   letFriendsSkipGate = false,
+  teeOffNow = false,
 }: {
   clubScoped: boolean;
   gameMode: AppGameMode | null;
   mode?: RegistrationMode;
   type?: AppRegistrationType;
   letFriendsSkipGate?: boolean;
+  teeOffNow?: boolean;
 }): ResolvedRegistration {
   if (clubScoped) return { mode: 'invite_only', type: 'solo', letFriendsSkipGate: false };
+  if (teeOffNow) mode = 'invite_only';
   return {
     mode,
     type: gameMode !== null && gameModeSupportsTeams(gameMode) ? type : 'solo',
@@ -283,6 +296,7 @@ export function draftRegistration(draft: GameDraft): ResolvedRegistration {
     mode: draft.registrationMode,
     type: draft.registrationType,
     letFriendsSkipGate: draft.letFriendsSkipGate,
+    teeOffNow: draft.teeOffNow === true,
   });
 }
 
@@ -440,7 +454,12 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
   // Checkbox-semantikk: webben tester mot strengen 'on', ikke mot 'true'.
   if (draft.requirePeerApproval) form.set('require_peer_approval', 'on');
   form.set('score_visibility', draft.scoreVisibility ?? 'live');
-  form.set('scheduled_tee_off_at', draft.teeOffAt ?? '');
+  // #3097 PR 4: med «Nå» står feltet tomt, som nettets skjulte felt; tiden settes
+  // ved publisering (`publishGame`).
+  form.set('scheduled_tee_off_at', draft.teeOffNow ? '' : (draft.teeOffAt ?? ''));
+  form.set('tee_off_now', draft.teeOffNow ? '1' : '');
+  // #2258: «Shotgun-start», som nettets skjulte `start_type`.
+  form.set('start_type', draft.startType ?? 'first_tee');
 
   // #2840 del 4: arrangørens valg, som nettets veiviser sender dem. Med påmelding
   // er lista valgfri ved publisering: den delte byggeren kjører da formatets
@@ -577,13 +596,13 @@ export function buildDraftPayload(draft: GameDraft): {
     form,
     payload: buildGameInsertPayload(asSharedFormData(form), 'publish', {
       clubScoped: isClubTournament({ groupId: draft.groupId, tournamentId: null }),
-      // #2460: appen lager aldri cup, liga eller «Nå»; klubben avgjør.
+      // #2460: appen lager aldri cup eller liga; klubben og «Nå» (#3097 PR 4) avgjør.
       repeatAllowed: canRepeatWeekly({
         tournamentId: null,
         leagueRoundId: null,
         sourceGameId: null,
         groupId: draft.groupId,
-        teeOffNow: false,
+        teeOffNow: draft.teeOffNow === true,
       }),
     }),
   };

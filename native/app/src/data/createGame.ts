@@ -51,6 +51,7 @@ import { parseInviteEmailList } from '../../../../lib/games/inviteEmail';
 import {
   isTeeOffInPast,
   parsePrizesFromFormData,
+  resolveTeeOffForSave,
   signupDeadlineAfterTeeOff,
   type GameValidationErrorCode,
 } from '../../../../lib/games/gamePayload';
@@ -58,6 +59,7 @@ import { parseSideTournamentFromFormData } from '../../../../lib/games/sideTourn
 import { stampNewGameModeConfig } from '../../../../lib/games/modeConfigEdit';
 import { isMatchplayFamily } from '../../../../lib/scoring/modes/types';
 import { teeChoiceToDb } from '../../../../lib/games/teeChoice';
+import { isTeeColor, type TeeColor } from '../../../../lib/courses/teeColors';
 import { textGuardError, type TextGuardError } from '../../../../lib/moderation/textGuardError';
 import {
   expectAffected,
@@ -167,6 +169,8 @@ export async function fetchRosterCandidates(
 export interface TeeOption {
   id: string;
   name: string;
+  /** #3097 PR 4: fargen på prikken (`tee_boxes.color`, #2277), `null` uten. */
+  color: TeeColor | null;
   hasMens: boolean;
   hasLadies: boolean;
   hasJuniors: boolean;
@@ -175,12 +179,15 @@ export interface TeeOption {
 export interface CourseOption {
   id: string;
   name: string;
+  /** #3097 PR 4: 9 hull som spilles to ganger («9 hull» på kortet, som nettet). */
+  nineHoles?: boolean;
   tees: TeeOption[];
 }
 
 interface TeeBoxRow {
   id: string;
   name: string;
+  color: string | null;
   archived_at: string | null;
   slope_mens: number | null;
   course_rating_mens: number | null;
@@ -196,11 +203,12 @@ interface TeeBoxRow {
 interface CourseRow {
   id: string;
   name: string;
+  nine_holes: boolean;
   tee_boxes: TeeBoxRow[] | null;
 }
 
 const COURSE_SELECT =
-  'id, name, tee_boxes(id, name, archived_at, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)';
+  'id, name, nine_holes, tee_boxes(id, name, color, archived_at, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)';
 
 /**
  * Alle baner med teene sine, sortert på navn.
@@ -230,11 +238,13 @@ export async function fetchCourses(): Promise<CourseOption[]> {
   return (data ?? []).map((course) => ({
     id: course.id,
     name: course.name,
+    nineHoles: course.nine_holes,
     tees: (course.tee_boxes ?? [])
       .filter((tee) => tee.archived_at === null)
       .map((tee) => ({
         id: tee.id,
         name: tee.name,
+        color: isTeeColor(tee.color) ? tee.color : null,
         hasMens:
           tee.slope_mens !== null &&
           tee.course_rating_mens !== null &&
@@ -544,7 +554,16 @@ export async function publishGame(
   // sommer-/vintertid ved å streng-sammenligne `Intl`-utdata mot `'GMT+2'`, og
   // den sammenligningen holder ikke under Hermes. Resultatet var en tee-off
   // lagret én time feil — se `teeOffInstant` for hele historien.
-  const rawTeeOff = (form.get('scheduled_tee_off_at') ?? '').trim();
+  //
+  // #3097 PR 4: «Nå» går gjennom nettets egen regel (`resolveTeeOffForSave`):
+  // tiden er publiseringsøyeblikket, så tiden på stegene etter kan aldri gjøre
+  // den passert. Runden er planlagt med tee-off nå, og starter av seg selv som
+  // en «Nå»-runde fra nettet.
+  const nowTeeOff = draft.teeOffNow
+    ? resolveTeeOffForSave({ raw: '', now: true, mode: 'publish' })
+    : null;
+  const rawTeeOff =
+    nowTeeOff?.ok === true ? (nowTeeOff.iso ?? '') : (form.get('scheduled_tee_off_at') ?? '').trim();
   if (!rawTeeOff) return failed('tee_off_required');
   const scheduledTeeOffAt = rawTeeOff;
   if (Number.isNaN(new Date(scheduledTeeOffAt).getTime())) {
@@ -601,6 +620,8 @@ export async function publishGame(
     waitlist_enabled: payload.waitlist_enabled,
     // #2460: «Gjenta hver uke». Den delte byggeren gir av der runden ikke kan gjentas.
     repeat_weekly: payload.repeat_weekly,
+    // #3097 PR 4: «Shotgun-start» (#2258), fra den delte byggeren.
+    start_type: payload.start_type,
     entry_fee_kr: payload.entry_fee_kr,
     payment_link: payload.payment_link,
     prizes,
@@ -735,6 +756,13 @@ export async function publishGame(
 
   await inviteByEmail(gameId, inviteEmails);
   await inviteRoster(gameId);
+  // #3097 PR 4: «Nå» starter runden med en gang, som nettets spillside gjør når
+  // arrangøren lander der etter publiseringen (E1). Samme rute som «Start runden
+  // nå». Best-effort: feiler starten, står runden planlagt med tee-off nå, og
+  // cron-sweepen starter den innen ett minutt.
+  if (draft.teeOffNow) {
+    await bestEffortCall(`/api/games/${encodeURIComponent(gameId)}/start`, '[publishGame start]', gameId);
+  }
   return { ok: true, gameId };
 }
 

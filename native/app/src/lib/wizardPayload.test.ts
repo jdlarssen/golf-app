@@ -1107,3 +1107,31 @@ describe('«Gjenta hver uke» (#2460)', () => {
     expect(payload.repeat_weekly).toBe(false);
   });
 });
+
+describe('«Nå» og «Shotgun-start» (#3097 PR 4)', () => {
+  it('«Nå» sender et tomt tidsfelt og nettets skjulte felt, og kan ikke gjentas', () => {
+    const { form, payload } = buildDraftPayload(
+      draft({ gameMode: 'stableford', players: solo('a'), teeOffNow: true, teeOffAt: null, repeatWeekly: true }),
+    );
+    expect(form.get('scheduled_tee_off_at')).toBe('');
+    expect(form.get('tee_off_now')).toBe('1');
+    expect(payload.repeat_weekly).toBe(false);
+  });
+
+  it('«Nå» er privat: påmeldingen låses til invite_only, typen står', () => {
+    expect(
+      resolveRegistration({ clubScoped: false, gameMode: 'best_ball', mode: 'open', type: 'team', teeOffNow: true }),
+    ).toEqual({ mode: 'invite_only', type: 'team', letFriendsSkipGate: false });
+    const { payload } = buildDraftPayload(
+      draft({ gameMode: 'stableford', players: solo('a'), teeOffNow: true, teeOffAt: null, registrationMode: 'open' }),
+    );
+    expect(payload.registration_mode).toBe('invite_only');
+  });
+
+  it('«Shotgun-start» går gjennom den delte byggeren; uten valg er det første tee', () => {
+    expect(buildDraftPayload(draft({ gameMode: 'stableford', players: solo('a'), startType: 'shotgun' })).payload.start_type).toBe(
+      'shotgun',
+    );
+    expect(buildDraftPayload(draft({ gameMode: 'stableford', players: solo('a') })).payload.start_type).toBe('first_tee');
+  });
+});

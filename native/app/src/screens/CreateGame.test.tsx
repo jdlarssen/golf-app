@@ -35,13 +35,17 @@ import { CreateGame, blockedWordInDraft, readySettings } from './CreateGame';
 import { READY_TEXT } from '../lib/readyCopy';
 import { GUESTS_ONLY_NOTE } from '../lib/guestCopy';
 import { CAP_START } from '../../../../lib/wizard/seatsAndDeadlineRules';
-import { FIELD_GAP, FIELD_SPACE } from '../components/create/primitives';
-import { INTER_LINE, TAP } from '../theme';
 
 // Den ekte `supabase.ts` kaster uten EXPO_PUBLIC_-variablene og kobler seg på
 // AppState ved import. `formatCatalog` hentes med `requireActual` under, så
 // den må stå her selv om ingen spørring kjøres i denne testen.
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+// #3097 PR 4: «Sist brukt» leses under RLS. Uten egen mock ville lesingen feilet
+// mot supabase-mocken og logget; kortene testes for seg (CourseStep.test.tsx).
+jest.mock('../data/recentCourses', () => ({
+  ...jest.requireActual('../data/recentCourses'),
+  fetchRecentCourses: jest.fn(async () => []),
+}));
 // #2746: sperra som gjør pila, sveipet og Android-tilbake til ett steg tilbake.
 // Testen holder på det siste skjermen meldte, og trykker «tilbake» ved å kalle
 // tilbakekallet slik navigatoren gjør når skjermen er i ferd med å fjernes.
@@ -957,26 +961,41 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
   });
 
   // #3097 PR 2: en passert tee-off stopper knappen, som nettets `canPublish`.
+  // #3097 PR 4: hjulet tar ikke en passert tid, så tiden passerer mens
+  // arrangøren står på spillersteget.
   it('en passert tee-off gjør Tee-off-raden rød og knappen grå', async () => {
-    await renderWizard();
-    await fireEvent.press(await screen.findByTestId('create-format-stableford'));
-    await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
-    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
-    await fireEvent.press(screen.getByTestId('create-teeoff-open'));
-    await fireEvent(screen.getByTestId('create-teeoff-picker'), 'valueChange', {}, new Date(Date.now() - 2 * 60 * 60 * 1000));
-    await fireEvent.press(screen.getByTestId('create-next'));
-    await fireEvent.press(screen.getByTestId('create-next'));
+    const start = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
+    try {
+      await renderWizard();
+      await fireEvent.press(await screen.findByTestId('create-format-stableford'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+      await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+      await fireEvent.press(screen.getByTestId('create-teeoff-today'));
+      await fireEvent.press(screen.getByTestId('create-teeoff-time'));
+      await fireEvent(screen.getByTestId('create-teeoff-wheel'), 'valueChange', {}, new Date(start + 10 * 60 * 1000));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      clock.mockReturnValue(start + 60 * 60 * 1000);
+      await fireEvent.press(screen.getByTestId('create-next'));
 
-    const row = screen.getByTestId('ready-row-teeOff');
-    expect(row.props.accessibilityLabel).toMatch(/^Ikke klar: Tee-off/);
-    expect(row).toHaveTextContent(textPart(READY_TEXT.teeOffPast));
-    expect(screen.getByTestId('create-publish').props.accessibilityState).toMatchObject({ disabled: true });
-    expect(screen.getByTestId('create-publish-missing')).toHaveTextContent(READY_TEXT.teeOffPast);
+      const row = screen.getByTestId('ready-row-teeOff');
+      expect(row.props.accessibilityLabel).toMatch(/^Ikke klar: Tee-off/);
+      expect(row).toHaveTextContent(textPart(READY_TEXT.teeOffPast));
+      expect(screen.getByTestId('create-publish').props.accessibilityState).toMatchObject({ disabled: true });
+      expect(screen.getByTestId('create-publish-missing')).toHaveTextContent(READY_TEXT.teeOffPast);
 
-    // «Endre» på raden går til steget med banen og tiden.
-    await fireEvent.press(row);
-    expect(screen.getByTestId('create-teeoff-open')).toBeTruthy();
+      // «Endre» på raden går til steget med banen og tiden, der linja sier fra og
+      // «Neste» venter (nettets `step3TeeOffPast`).
+      await fireEvent.press(row);
+      expect(screen.getByTestId('create-teeoff-past')).toBeTruthy();
+      expect(screen.getByTestId('create-next').props.accessibilityState).toMatchObject({ disabled: true });
+      expect(screen.getByTestId('create-next-hint').props.children).toBe(
+        'Rett tee-off-tiden. Den kan ikke være i fortiden.',
+      );
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   // #2570, #3097 PR 2: bare gjester gir en rød Spillere-rad og grå knapp.
@@ -1192,8 +1211,9 @@ describe('CreateGame og «Ny bane» (#2757)', () => {
     await goToCourseStep();
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
-    // Arrangøren sto i lista («Velg en annen bane») da hen åpnet skjemaet.
-    await fireEvent.press(screen.getByTestId('create-course-change'));
+    // Arrangøren sto i søket da hen åpnet skjemaet.
+    await fireEvent(screen.getByTestId('create-course-search'), 'focus');
+    expect(screen.getByTestId('create-course-list')).toBeTruthy();
     (fetchCourses as jest.Mock).mockClear();
     // Lista med den nye banen, for begge hentingene under.
     const withNewCourse = [
@@ -1222,7 +1242,9 @@ describe('CreateGame og «Ny bane» (#2757)', () => {
     );
 
     expect(await screen.findByTestId('create-tee-tee-new')).toBeTruthy();
-    expect(screen.getByTestId('create-course-course-new').props.accessibilityState).toMatchObject({ selected: true });
+    // #3097 PR 4: banen står som «Valgt»-kort, og lista er lukket.
+    expect(screen.getByTestId('create-recent-course-new').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.queryByTestId('create-course-list')).toBeNull();
     expect(screen.getByTestId('create-tee-tee-new').props.accessibilityState).toMatchObject({ selected: false });
     expect(screen.getByTestId('create-next-hint')).toBeTruthy();
     expect(fetchCourses).toHaveBeenCalledTimes(1);
@@ -1235,35 +1257,73 @@ describe('CreateGame og «Ny bane» (#2757)', () => {
       </SessionProvider>
     );
     await rerender(wizard());
-    await fireEvent.press(screen.getByTestId('create-course-change'));
-    expect(screen.queryByTestId('create-tee-tee-new')).toBeNull();
+    await fireEvent(screen.getByTestId('create-course-search'), 'focus');
+    expect(screen.getByTestId('create-course-list')).toBeTruthy();
     await rerender(wizard({ createdCourseId: 'course-new' }));
     expect(await screen.findByTestId('create-tee-tee-new')).toBeTruthy();
-    expect(screen.getByTestId('create-course-change')).toBeTruthy();
+    expect(screen.queryByTestId('create-course-list')).toBeNull();
   });
 });
 
-describe('CreateGame: «Velg en annen bane» er en knapp (#2928)', () => {
-  it('har rollen button, når 44 pt uten å gå inn i raden over, og åpner lista igjen', async () => {
+describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
+  it('har nettets tittel, linjene under «Neste», og søket står etter at banen er valgt', async () => {
+    await renderWizard();
+    await goToCourseStep();
+    expect(screen.getByTestId('create-step-title').props.children).toBe('Hvor og når?');
+    expect(screen.getByTestId('create-next-hint').props.children).toBe('Velg bane først');
+    expect(screen.getByTestId('create-tee-no-course')).toHaveTextContent('Velg bane først');
+
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    expect(screen.getByTestId('create-next-hint').props.children).toBe('Velg tee-boks');
+    // Lista lukkes, banen står som «Valgt», og søket er fortsatt veien til en annen.
+    expect(screen.queryByTestId('create-course-list')).toBeNull();
+    expect(screen.getByTestId('create-recent-course-1')).toHaveTextContent(/Valgt/);
+    await fireEvent(screen.getByTestId('create-course-search'), 'focus');
+    expect(screen.getByTestId('create-course-list')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    expect(screen.queryByTestId('create-next-hint')).toBeNull();
+  });
+
+  it('en bane med én tee får den valgt, som nettet', async () => {
+    (fetchCourses as jest.Mock).mockResolvedValueOnce([
+      {
+        id: 'course-1',
+        name: 'Losby Golfklubb',
+        tees: [{ id: 'tee-1', name: 'Gul', color: 'yellow', hasMens: true, hasLadies: true, hasJuniors: false }],
+      },
+    ]);
     await renderWizard();
     await goToCourseStep();
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
-    const link = screen.getByTestId('create-course-change');
-    expect(link).toHaveProp('accessibilityRole', 'button');
-    expect(within(link).getByText('Velg en annen bane')).toBeTruthy();
-    // Inter 15 er 18,15 pt høy. Utvidelsen går bare opp til raden over og ned
-    // til «Tee» (en senere søsken vinner trykket); resten er luft under teksten.
-    const { top, bottom } = link.props.hitSlop as { top: number; bottom: number };
-    expect(top).toBeLessThanOrEqual(FIELD_GAP);
-    expect(bottom).toBeLessThanOrEqual(FIELD_SPACE);
-    expect(screen.getByText('Tee')).toBeTruthy();
-    const pad = (StyleSheet.flatten(link.props.style)?.paddingBottom as number | undefined) ?? 0;
-    const size = StyleSheet.flatten(within(link).getByText('Velg en annen bane').props.style).fontSize as number;
-    expect(top + size * INTER_LINE + pad + bottom).toBeGreaterThanOrEqual(TAP);
-    expect(screen.queryByTestId('create-course-search')).toBeNull();
+    expect(screen.getByTestId('create-tee-tee-1').props.accessibilityState).toMatchObject({ selected: true });
+  });
 
-    await fireEvent.press(link);
-    expect(screen.getByTestId('create-course-search')).toBeTruthy();
+  it('«Shotgun-start» og «Nå» havner i utkastet, og «Klar?» sier «Nå, når du publiserer»', async () => {
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
+    await renderWizard();
+    await goToCourseStep();
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    // Standard er «Senere», med dato og tid.
+    expect(screen.getByTestId('create-teeoff-later').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('create-teeoff-time')).toBeTruthy();
+    await fireEvent(screen.getByTestId('create-shotgun'), 'valueChange', true);
+    await fireEvent.press(screen.getByTestId('create-teeoff-now'));
+    expect(screen.getByTestId('create-teeoff-now-box')).toBeTruthy();
+    expect(screen.queryByTestId('create-teeoff-time')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-next'));
+    // Med «Nå» velger arrangøren spillerne selv: påmeldingsvalget står ikke.
+    expect(screen.queryByTestId('create-registration')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    expect(screen.getByTestId('ready-row-teeOff')).toHaveTextContent(textPart(READY_TEXT.teeOffNow));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    await waitFor(() => expect(publishGameMock).toHaveBeenCalled());
+    const draft = publishGameMock.mock.calls.at(-1)![0];
+    expect(draft).toMatchObject({ teeOffNow: true, teeOffAt: null, startType: 'shotgun', registrationMode: 'invite_only' });
+    // Kallet skal ikke telles av testene etter denne (mocken nullstilles ikke av seg selv).
+    publishGameMock.mockClear();
   });
 });
 

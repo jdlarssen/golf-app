@@ -179,6 +179,66 @@ describe('publishGame', () => {
     });
   });
 
+  describe('«Nå» og «Shotgun-start» (#3097 PR 4)', () => {
+    const START_URL = `${BASE_URL}/api/games/${GAME_ID}/start`;
+
+    it('«Nå»: tee-off er publiseringsøyeblikket, start_type står, og runden startes etterpå', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const gameInsert = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [gameInsert],
+        game_players: [queryStub(PLAYER_ROWS)],
+      });
+      const before = Date.now();
+
+      expect(await publish(draft({ teeOffNow: true, teeOffAt: null, startType: 'shotgun' }))).toEqual({
+        ok: true,
+        gameId: GAME_ID,
+      });
+
+      const row = stepArgs(gameInsert, 'insert')[0]![0] as Record<string, unknown>;
+      const teeOff = new Date(row.scheduled_tee_off_at as string).getTime();
+      expect(teeOff).toBeGreaterThanOrEqual(before);
+      expect(teeOff).toBeLessThanOrEqual(Date.now());
+      expect(row.start_type).toBe('shotgun');
+      // «Nå» kan ikke gjentas, og er privat (nettets regler).
+      expect(row.repeat_weekly).toBe(false);
+      expect(row.registration_mode).toBe('invite_only');
+      expect(mockFetch).toHaveBeenCalledWith(START_URL, expect.objectContaining({ method: 'POST' }));
+    });
+
+    it('«Senere»: ingen start etterpå, og start_type er fra første tee', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const gameInsert = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [gameInsert],
+        game_players: [queryStub(PLAYER_ROWS)],
+      });
+
+      expect(await publish(draft())).toEqual({ ok: true, gameId: GAME_ID });
+
+      const row = stepArgs(gameInsert, 'insert')[0]![0] as Record<string, unknown>;
+      expect(row.start_type).toBe('first_tee');
+      expect(mockFetch).not.toHaveBeenCalledWith(START_URL, expect.anything());
+    });
+
+    it('en start som feiler, gjør aldri publiseringen til en feil', async () => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [queryStub(GAME_ROW)],
+        game_players: [queryStub(PLAYER_ROWS)],
+      });
+      respondWith(409, { error: 'unconfirmed_players' });
+      const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      expect(await publish(draft({ teeOffNow: true, teeOffAt: null }))).toEqual({ ok: true, gameId: GAME_ID });
+      expect(logged).toHaveBeenCalled();
+    });
+  });
+
   describe('gullstien', () => {
     it('skriver webbens kolonnesett på games og gir id-en tilbake', async () => {
       const { queryStub, routeFrom, stepArgs } = mocks();
@@ -1255,7 +1315,7 @@ describe('fetchCourses', () => {
     routeFrom({
       courses: [
         queryStub({
-          data: [{ id: 'c-1', name: 'Losby', tee_boxes: [tee()] }],
+          data: [{ id: 'c-1', name: 'Losby', nine_holes: false, tee_boxes: [tee({ color: 'yellow' })] }],
           error: null,
         }),
       ],
@@ -1265,10 +1325,13 @@ describe('fetchCourses', () => {
       {
         id: 'c-1',
         name: 'Losby',
+        nineHoles: false,
         tees: [
           {
             id: 'tee-1',
             name: 'Gul',
+            // #3097 PR 4: fargen på prikken på «Hvor og når?».
+            color: 'yellow',
             hasMens: true,
             // Par mangler → banehandicapet kan ikke regnes ut for dame.
             hasLadies: false,
