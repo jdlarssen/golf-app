@@ -23,6 +23,8 @@ export type CourseRow = {
   updated_at: string;
   tee_boxes: CourseTeeRow[];
   games: CourseGameRow[];
+  /** #3104: the course's proposals; only `pending` ones count. */
+  course_change_proposals: { status: string }[];
 };
 
 // «Sist spilt» = MAX(dato) over:
@@ -62,5 +64,6 @@ export function deriveCourseItem(c: CourseRow) {
       (g) => g.status === 'active' || g.status === 'scheduled',
     ).length,
     last_played_at: deriveLastPlayedAt(c.games),
+    pending_proposals: c.course_change_proposals.filter((p) => p.status === 'pending').length,
   };
 }

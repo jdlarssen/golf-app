@@ -17,6 +17,7 @@ import {
 } from '@/lib/courses/courseFormState';
 import { textGuardError } from '@/lib/moderation/textGuardError';
 import { planTeeRemovals } from '@/lib/courses/teeRemovalPlan';
+import { decideCourseProposal, fixCourse } from '@/lib/courses/courseProposals';
 
 /**
  * A refused save comes back as `{ error }` so the form keeps the edits
@@ -227,4 +228,59 @@ export async function deleteCourse(courseId: string) {
   revalidateTag('public-courses', 'max');
 
   redirect({ href: '/admin/courses?status=deleted', locale });
+}
+
+/**
+ * «Ta inn som fast bane» (#3104 B7). From then on the player who typed the
+ * course in proposes changes like everyone else.
+ */
+export async function fixCourseAction(courseId: string, _formData?: FormData) {
+  const supabase = await getServerClient();
+  await requireAdmin(supabase);
+  const locale = await getLocale();
+  const editPath = `/admin/courses/${courseId}/edit`;
+
+  const result = await fixCourse(supabase, courseId);
+  if (!result.ok) redirect({ href: `${editPath}?error=fix_failed`, locale });
+
+  revalidatePath(editPath);
+  revalidatePath('/admin/courses');
+  redirect({ href: `${editPath}?status=fixed`, locale });
+}
+
+/**
+ * «Godkjenn» / «Avvis» in «Forslag som venter» (#3104 B7): the same core as
+ * the inbox card, so the player gets the answer and every admin's card for the
+ * proposal is archived either way.
+ */
+export async function decideProposalAction(
+  courseId: string,
+  proposalId: string,
+  decision: 'approve' | 'reject',
+  _formData?: FormData,
+) {
+  const supabase = await getServerClient();
+  await requireAdmin(supabase);
+  const locale = await getLocale();
+  const editPath = `/admin/courses/${courseId}/edit`;
+
+  const result = await decideCourseProposal({ client: supabase, proposalId, decision });
+  if (!result.ok) {
+    const code =
+      result.reason === 'not_pending' || result.reason === 'proposal_not_found'
+        ? 'proposal_not_pending'
+        : result.reason === 'hole_count_locked'
+          ? 'proposal_hole_count_locked'
+          : result.reason === 'course_changed'
+            ? 'proposal_course_changed'
+            : 'proposal_failed';
+    redirect({ href: `${editPath}?error=${code}`, locale });
+  }
+
+  revalidatePath(editPath);
+  revalidatePath('/admin/courses');
+  redirect({
+    href: `${editPath}?status=${decision === 'approve' ? 'proposal_approved' : 'proposal_rejected'}`,
+    locale,
+  });
 }

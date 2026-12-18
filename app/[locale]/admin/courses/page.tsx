@@ -36,7 +36,8 @@ const getCourses = cache(async () => {
       `
       id, name, created_at, updated_at,
       tee_boxes(slope_ladies, course_rating_ladies, slope_juniors, course_rating_juniors, archived_at),
-      games(status, scheduled_tee_off_at, ended_at)
+      games(status, scheduled_tee_off_at, ended_at),
+      course_change_proposals(status)
     `,
     )
     .order('created_at', { ascending: false })

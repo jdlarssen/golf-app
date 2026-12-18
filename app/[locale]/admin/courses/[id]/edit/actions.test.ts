@@ -52,6 +52,15 @@ vi.mock('@/lib/supabase/admin', () => ({
   },
 }));
 
+// #3104: the proposal and fix cores have their own tests; here only what the
+// Sekretariat actions do with their answers.
+const decideCourseProposalMock = vi.fn();
+const fixCourseMock = vi.fn();
+vi.mock('@/lib/courses/courseProposals', () => ({
+  decideCourseProposal: (opts: unknown) => decideCourseProposalMock(opts),
+  fixCourse: (client: unknown, id: string) => fixCourseMock(client, id),
+}));
+
 function lastRedirect(): string | undefined {
   return redirectMock.mock.calls.at(-1)?.[0];
 }
@@ -589,3 +598,54 @@ describe('deleteCourse — admin path', () => {
   });
 });
 
+
+describe('Sekretariat: fast bane and proposals (#3104 B7)', () => {
+  const proposalId = '44444444-4444-4444-4444-444444444444';
+  const editPath = `/admin/courses/${courseId}/edit`;
+
+  it('fixCourseAction: an admin takes the course in and is told so', async () => {
+    supabaseMock = buildSupabaseMock([{ data: { is_admin: true }, error: null }]);
+    setupAdminAuth();
+    fixCourseMock.mockResolvedValue({ ok: true, fixedAt: '2026-12-18T12:00:00Z' });
+    const { fixCourseAction } = await import('./actions');
+    await expect(fixCourseAction(courseId)).rejects.toBeInstanceOf(RedirectError);
+    expect(fixCourseMock).toHaveBeenCalledWith(supabaseMock, courseId);
+    expect(lastRedirect()).toBe(`${editPath}?status=fixed`);
+    expect(revalidatePathMock).toHaveBeenCalledWith('/admin/courses');
+  });
+
+  it('fixCourseAction: a refused fix says fix_failed', async () => {
+    supabaseMock = buildSupabaseMock([{ data: { is_admin: true }, error: null }]);
+    setupAdminAuth();
+    fixCourseMock.mockResolvedValue({ ok: false, reason: 'error' });
+    const { fixCourseAction } = await import('./actions');
+    await expect(fixCourseAction(courseId)).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe(`${editPath}?error=fix_failed`);
+  });
+
+  it('fixCourseAction: a non-admin never reaches the RPC', async () => {
+    supabaseMock = buildSupabaseMock([{ data: { is_admin: false }, error: null }]);
+    setupAdminAuth();
+    const { fixCourseAction } = await import('./actions');
+    await expect(fixCourseAction(courseId)).rejects.toBeInstanceOf(RedirectError);
+    expect(fixCourseMock).not.toHaveBeenCalled();
+    expect(lastRedirect()).toBe('/');
+  });
+
+  it.each([
+    ['approve', { ok: true, outcome: 'approved' }, `${editPath}?status=proposal_approved`],
+    ['reject', { ok: true, outcome: 'rejected' }, `${editPath}?status=proposal_rejected`],
+    ['approve', { ok: false, reason: 'not_pending' }, `${editPath}?error=proposal_not_pending`],
+    ['approve', { ok: false, reason: 'hole_count_locked' }, `${editPath}?error=proposal_hole_count_locked`],
+    ['approve', { ok: false, reason: 'course_changed' }, `${editPath}?error=proposal_course_changed`],
+    ['approve', { ok: false, reason: 'error' }, `${editPath}?error=proposal_failed`],
+  ] as const)('decideProposalAction %s → %j lands on %s', async (decision, result, href) => {
+    supabaseMock = buildSupabaseMock([{ data: { is_admin: true }, error: null }]);
+    setupAdminAuth();
+    decideCourseProposalMock.mockResolvedValue(result);
+    const { decideProposalAction } = await import('./actions');
+    await expect(decideProposalAction(courseId, proposalId, decision)).rejects.toBeInstanceOf(RedirectError);
+    expect(decideCourseProposalMock).toHaveBeenCalledWith({ client: supabaseMock, proposalId, decision });
+    expect(lastRedirect()).toBe(href);
+  });
+});
