@@ -18,7 +18,7 @@ import {
   teeOffIso,
   type ReadyRowKey,
   type ReadyRowStatus,
-} from './sections/readyChecklistRules';
+} from '@/lib/wizard/readyChecklistRules';
 
 /**
  * Why the round cannot start, resolved on the server (#2204,
