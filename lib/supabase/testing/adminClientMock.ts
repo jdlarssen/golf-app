@@ -39,11 +39,17 @@ export type QueryFilter = {
 /** Én registrert spørring — alt kjeden rakk å fortelle før den ble ventet på. */
 export type QueryOp = {
   table: string;
-  kind: 'select' | 'update' | 'insert' | 'delete';
+  kind: 'select' | 'update' | 'insert' | 'upsert' | 'delete';
   /** Kolonne-strengen som ble bedt om, eller `null` for en kjede uten select. */
   columns: string | null;
   /** Raden som ble skrevet, eller `null` for lesing. */
   payload: Record<string, unknown> | null;
+  /**
+   * Radene en `upsert` skrev (#3097), og `onConflict` den ba om. Bare satt på
+   * en upsert; `payload` er da `null`, fordi en upsert tar en liste.
+   */
+  rows?: Record<string, unknown>[];
+  onConflict?: string | null;
   filters: QueryFilter[];
   /** `true` når kjeden endte i `.single()`/`.maybeSingle()`. */
   single: boolean;
@@ -116,6 +122,10 @@ export interface AdminClientMock {
       select(columns?: string): QueryChain;
       update(payload: Record<string, unknown>): QueryChain;
       insert(payload: Record<string, unknown>): QueryChain;
+      upsert(
+        rows: Record<string, unknown> | Record<string, unknown>[],
+        options?: { onConflict?: string },
+      ): QueryChain;
       delete(): QueryChain;
     };
   };
@@ -149,6 +159,7 @@ export function createAdminClientMock(opts: {
     kind: QueryOp['kind'],
     payload: Record<string, unknown> | null,
     columns: string | null,
+    upsert?: { rows: Record<string, unknown>[]; onConflict: string | null },
   ): QueryChain {
     const op: QueryOp = {
       table,
@@ -158,6 +169,7 @@ export function createAdminClientMock(opts: {
       filters: [],
       single: false,
       range: null,
+      ...upsert,
     };
     const push = (filterOp: QueryFilter['op'], column: string, value: unknown) => {
       op.filters.push({ op: filterOp, column, value });
@@ -237,6 +249,14 @@ export function createAdminClientMock(opts: {
           chain(table, 'update', payload, null),
         insert: (payload: Record<string, unknown>) =>
           chain(table, 'insert', payload, null),
+        upsert: (
+          rows: Record<string, unknown> | Record<string, unknown>[],
+          options?: { onConflict?: string },
+        ) =>
+          chain(table, 'upsert', null, null, {
+            rows: Array.isArray(rows) ? rows : [rows],
+            onConflict: options?.onConflict ?? null,
+          }),
         delete: () => chain(table, 'delete', null, null),
       }),
     },
