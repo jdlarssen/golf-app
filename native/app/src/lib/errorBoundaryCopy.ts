@@ -36,6 +36,7 @@ const VARIANT_BY_ROUTE = {
   GameHome: 'game',
   Hole: 'game',
   Scorecard: 'game',
+  RoundCard: 'game',
   Leaderboard: 'game',
   HoleByHole: 'game',
   Approve: 'default',

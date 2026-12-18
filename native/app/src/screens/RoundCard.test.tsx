@@ -1,0 +1,163 @@
+// #3113 (Type B): kortene etter runden.
+//
+// Tallene er `playerCard.test.ts` sine, og brikkene og porten
+// `roundCardChoices.test.ts` sine. Her låses koblingen: ditt kort er valgt
+// først, et trykk på en annen brikke bytter kort, spilleren tavla åpnet er
+// valgt, porten viser ingen kort, og hentingen av slagene har hjul og linje.
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { GameBundle } from '../data/gameBundle';
+import type { ScreenProps } from '../navigation';
+import { holeScores, homeBundle, homePlayer } from '../test/homeFixtures';
+import { SEED_FAILED_TEXT } from '../lib/seedCopy';
+import { RoundCard } from './RoundCard';
+
+jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../session', () => ({ useSession: () => ({ userId: 'me' }) }));
+jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
+const mockScreen: { bundle: GameBundle | null; scores: unknown[]; seed: () => Promise<number> } = {
+  bundle: null,
+  scores: [],
+  seed: async () => 0,
+};
+jest.mock('../lib/useGameData', () => ({
+  useGameBundle: () => ({ bundle: mockScreen.bundle, loading: true, refresh: async () => undefined }),
+  useLocalScores: () => ({ scores: mockScreen.scores, reload: mockReload }),
+  useTeamScores: (scores: unknown[]) => scores,
+}));
+const mockReload = jest.fn(async () => undefined);
+jest.mock('../data/seedScores', () => ({ seedGameScores: () => mockScreen.seed() }));
+
+const stableford = {
+  id: 'g1',
+  name: 'Torsdagsrunden',
+  gameMode: 'stableford',
+  modeConfig: { kind: 'stableford', team_size: 1, points_table: 'standard' },
+};
+const players = [
+  homePlayer({ userId: 'me', name: 'Meg Selv', courseHandicap: 0 }),
+  homePlayer({ userId: 'kari', name: 'Kari Nord', courseHandicap: 18, flightNumber: 2 }),
+  homePlayer({ userId: 'ola', name: 'Ola Hauge', courseHandicap: 0, flightNumber: 2 }),
+];
+// Meg: par (2 p) på alle 18. Kari: 5 slag med ett slag ekstra, også par netto.
+// Ola: 5 slag uten ekstra, 1 p per hull.
+const scores = [
+  ...holeScores('g1', 'me', 18, 4),
+  ...holeScores('g1', 'kari', 18, 5),
+  ...holeScores('g1', 'ola', 18, 5),
+];
+
+/** Skjermen er tegnet, og hentingen av slagene har landet (ingen act-er henger igjen). */
+async function settled(testID: string) {
+  await waitFor(() => expect(mockReload).toHaveBeenCalled());
+  await waitFor(() => expect(screen.getByTestId(testID)).toBeTruthy());
+}
+
+function props(userId?: string) {
+  const setOptions = jest.fn();
+  return {
+    setOptions,
+    props: {
+      route: { key: 'card', name: 'RoundCard', params: { gameId: 'g1', ...(userId ? { userId } : {}) } },
+      navigation: { setOptions },
+    } as unknown as ScreenProps<'RoundCard'>,
+  };
+}
+
+beforeEach(() => {
+  mockReload.mockClear();
+  mockScreen.bundle = homeBundle({ game: { ...stableford, status: 'finished' }, players });
+  mockScreen.scores = scores;
+  mockScreen.seed = async () => 0;
+});
+
+it('ditt kort er valgt først, og en annen brikke bytter overskrift og tall', async () => {
+  const { props: p, setOptions } = props();
+  await render(<RoundCard {...p} />);
+  await settled('round-card-screen');
+
+  expect(screen.getByRole('header', { name: 'Kortet til Meg Selv' })).toBeTruthy();
+  expect(screen.getByTestId('round-card-choice-me')).toHaveProp('accessibilityState', { selected: true });
+  expect(screen.getByTestId('round-card-result')).toHaveTextContent('Resultat: 36 poeng · Banehandicap 0');
+  expect(screen.getByTestId('total-poeng')).toHaveTextContent('36');
+  // Brikkene: deg først, så alfabetisk.
+  expect(screen.getAllByTestId(/^round-card-choice-/).map((chip) => chip.props.testID)).toEqual([
+    'round-card-choice-me',
+    'round-card-choice-kari',
+    'round-card-choice-ola',
+  ]);
+
+  await fireEvent.press(screen.getByTestId('round-card-choice-ola'));
+  expect(screen.getByRole('header', { name: 'Kortet til Ola Hauge' })).toBeTruthy();
+  expect(screen.getByTestId('round-card-choice-ola')).toHaveProp('accessibilityState', { selected: true });
+  expect(screen.getByTestId('round-card-choice-me')).toHaveProp('accessibilityState', { selected: false });
+  expect(screen.getByTestId('total-poeng')).toHaveTextContent('18');
+  expect(screen.getByTestId('round-card-result')).toHaveTextContent('Resultat: 18 poeng · Banehandicap 0');
+  // Spillnavnet står i toppen.
+  expect(setOptions).toHaveBeenCalled();
+});
+
+it('spilleren tavla åpnet, er valgt', async () => {
+  await render(<RoundCard {...props('kari').props} />);
+  await settled('round-card-screen');
+  expect(screen.getByRole('header', { name: 'Kortet til Kari Nord' })).toBeTruthy();
+  expect(screen.getByTestId('round-card-choice-kari')).toHaveProp('accessibilityState', { selected: true });
+  expect(screen.getByTestId('round-card-result')).toHaveTextContent('Resultat: 36 poeng · Banehandicap 18');
+});
+
+it('navneraden ruller sidelengs og tar ikke resten av høyden (#2759)', async () => {
+  mockScreen.bundle = homeBundle({
+    game: { ...stableford, status: 'finished' },
+    players: Array.from({ length: 16 }, (_, i) =>
+      homePlayer({ userId: i === 0 ? 'me' : `p${i}`, name: `Spiller ${String(i).padStart(2, '0')}` }),
+    ),
+  });
+  await render(<RoundCard {...props().props} />);
+  await settled('round-card-screen');
+  expect(screen.getAllByTestId(/^round-card-choice-/)).toHaveLength(16);
+  expect(screen.getByTestId('round-card-choices')).toHaveProp('horizontal', true);
+  expect(screen.getByTestId('round-card-choices')).toHaveStyle({ flexGrow: 0 });
+});
+
+it('en runde som pågår, viser ingen kort', async () => {
+  mockScreen.bundle = homeBundle({ game: { ...stableford, status: 'active' }, players });
+  await render(<RoundCard {...props().props} />);
+  await settled('round-card-closed');
+  expect(screen.getByText('Du ser kortene til de andre når runden er avsluttet.')).toBeTruthy();
+  expect(screen.queryByTestId('round-card')).toBeNull();
+});
+
+it('en seer som ikke er med, får ingen kort og ingen navnerad', async () => {
+  mockScreen.bundle = homeBundle({
+    game: { ...stableford, status: 'finished' },
+    players: players.filter((player) => player.userId !== 'me'),
+  });
+  await render(<RoundCard {...props().props} />);
+  await settled('round-card-closed');
+  expect(screen.getByText('Bare spillerne i runden ser kortene.')).toBeTruthy();
+  expect(screen.queryByTestId('round-card-choices')).toBeNull();
+});
+
+it('hjulet står mens slagene hentes og ingen ligger på telefonen', async () => {
+  let finish: (value: number) => void = () => undefined;
+  mockScreen.scores = [];
+  mockScreen.seed = () =>
+    new Promise<number>((resolve) => {
+      finish = resolve;
+    });
+  await render(<RoundCard {...props().props} />);
+  expect(screen.getByTestId('round-card-spinner')).toBeTruthy();
+  expect(screen.queryByTestId('round-card')).toBeNull();
+  finish(0);
+  await settled('round-card-screen');
+});
+
+it('en feilet henting sier fra, over kortet fra telefonen', async () => {
+  mockScreen.seed = async () => {
+    throw new Error('uten nett');
+  };
+  await render(<RoundCard {...props().props} />);
+  await settled('round-card-seed-failed');
+  expect(screen.getByTestId('round-card-seed-failed')).toHaveTextContent(SEED_FAILED_TEXT);
+  expect(screen.getByTestId('round-card')).toBeTruthy();
+});

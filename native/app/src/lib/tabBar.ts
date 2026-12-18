@@ -62,6 +62,7 @@ export const SHOWS_TAB_BAR: Record<RouteName, boolean> = {
   GameHome: true,
   Hole: false,
   Scorecard: true,
+  RoundCard: true,
   Leaderboard: true,
   HoleByHole: true,
   Approve: true,

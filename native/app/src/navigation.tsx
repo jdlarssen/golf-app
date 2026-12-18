@@ -120,6 +120,7 @@ import { Kavalkade } from './screens/Kavalkade';
 import { Toppliste } from './screens/Toppliste';
 import { Aeresliste } from './screens/Aeresliste';
 import { TOPPLISTE_TEXT, aereslisteKicker } from './lib/topplisteCopy';
+import { RoundCard } from './screens/RoundCard';
 import { Scorecard } from './screens/Scorecard';
 import { useSession } from './session';
 import { SyncLab } from './SyncLab';
@@ -150,6 +151,11 @@ export type RootStackParamList = {
    */
   Hole: { gameId: string; holeNumber: number; gameName?: string; topLine?: string };
   Scorecard: { gameId: string };
+  /**
+   * #3113: kortene etter runden, fra «Scorekort» på rundesiden og raden på
+   * tavla. `userId` er spilleren raden åpnet; uten den er ditt eget kort valgt.
+   */
+  RoundCard: { gameId: string; userId?: string };
   Leaderboard: { gameId: string };
   /** «Hull for hull» (#2255) — flisa på spillets side når runden er avsluttet. */
   /**
@@ -530,6 +536,12 @@ export function RootNavigator() {
             // Designet (#2385): «MITT SCOREKORT» i toppen, og spillnavnet stort
             // i innholdet. Lagformatene setter sitt eget ord fra skjermen.
             options={kickerHeader(SCORECARD_TEXT.kicker, SCORECARD_TEXT.screenTitle)}
+          />
+          {/* #3113: kortene etter runden. Skjermen setter spillnavnet i toppen selv. */}
+          <Stack.Screen
+            name="RoundCard"
+            component={RoundCard}
+            options={kickerHeader(SCORECARD_TEXT.screenTitle, SCORECARD_TEXT.screenTitle)}
           />
           <Stack.Screen
             name="Leaderboard"

@@ -1,0 +1,203 @@
+// #3113: kortet til hver spiller i en avsluttet runde — fra «Scorekort» på
+// rundesiden og fra raden på tavla.
+//
+// Øverst en rad med navn (ditt eget kort først), og under det valgte kortet,
+// bare til lesing. Kortet er tegnet som Vinterliga-kortet (`ReadOnlyCard`), og
+// tallene er regnet som spillerens eget kort (`playerCardFor`), så kortet til
+// Kari sier det samme som Kari så på sitt eget.
+//
+// Slagene er de lokale, seedet fra serveren når skjermen åpnes, som «Hull for
+// hull». Etter at runden er avsluttet gir RLS deltakerne alle slag i spillet,
+// så appen leser med spillerens egen sesjon. Porten (`roundCardBlock`) er den
+// samme som rundesiden og tavla spør.
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
+import { GameLoadFailed } from '../components/GameLoadFailed';
+import { kickerHeader } from '../components/KickerHeader';
+import { ReadOnlyCard } from '../components/scorecard/ReadOnlyCard';
+import { Tap } from '../components/Tap';
+import { seedGameScores } from '../data/seedScores';
+import { playerCardFor } from '../lib/playerCard';
+import {
+  roundCardBlock,
+  roundCardChoices,
+  roundCardStart,
+  type RoundCardBlock,
+  type RoundCardChoice,
+} from '../lib/roundCardChoices';
+import { ROUND_CARD_TEXT, roundCardHeading, roundCardResultLine, roundCardSubtitle } from '../lib/roundCardCopy';
+import { SEED_FAILED_TEXT } from '../lib/seedCopy';
+import { scoresGameId } from '../lib/segmentRound';
+import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
+import type { ScreenProps } from '../navigation';
+import { useSession } from '../session';
+import { FONTS, TAP, interLine, useTheme } from '../theme';
+
+const BLOCK_TEXT: Record<RoundCardBlock, string> = {
+  'not-finished': ROUND_CARD_TEXT.notFinished,
+  'not-player': ROUND_CARD_TEXT.notPlayer,
+  unsupported: ROUND_CARD_TEXT.unsupported,
+};
+
+export function RoundCard({ route, navigation }: ScreenProps<'RoundCard'>) {
+  const { colors, ui } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { userId } = useSession();
+  const { gameId, userId: openedFor } = route.params;
+  const { bundle, loading, refresh, notFound } = useGameBundle(gameId);
+  const scoresId = bundle ? scoresGameId(bundle.game) : gameId;
+  const { scores: localScores, reload } = useLocalScores(scoresId);
+  // #2067: hullene en trukket kaptein førte, teller for laget, som på eget kort.
+  const scores = useTeamScores(localScores, bundle);
+  // Et bytte i navneraden er lokalt: ingen ny skjerm, så tilbake går rett ut.
+  const [chosen, setChosen] = useState<string | null>(null);
+  // Hentingen av slagene, som «Hull for hull»: et hjul mens den pågår og ingen
+  // slag ligger på telefonen, og en linje når den feilet.
+  const [seed, setSeed] = useState<'loading' | 'done' | 'failed'>('loading');
+  useEffect(() => {
+    void seedGameScores(scoresId)
+      .then(
+        () => 'done' as const,
+        () => 'failed' as const,
+      )
+      .then(async (result) => {
+        await reload();
+        setSeed(result);
+      });
+  }, [scoresId, reload]);
+
+  const gameName = bundle?.game.name ?? null;
+  useLayoutEffect(() => {
+    if (gameName) navigation.setOptions(kickerHeader(gameName, ROUND_CARD_TEXT.screenTitle));
+  }, [navigation, gameName]);
+
+  if (!bundle || (seed === 'loading' && scores.length === 0)) {
+    return (
+      <View style={ui.centered} testID="round-card-loading">
+        {loading || bundle ? (
+          <ActivityIndicator color={colors.primary} testID="round-card-spinner" />
+        ) : (
+          <GameLoadFailed notFound={notFound} onRetry={() => void refresh()} />
+        )}
+      </View>
+    );
+  }
+
+  const block = roundCardBlock(bundle, userId);
+  if (block) {
+    return (
+      <View style={ui.centered} testID="round-card-closed">
+        <Text style={ui.muted}>{BLOCK_TEXT[block]}</Text>
+      </View>
+    );
+  }
+
+  const choices = roundCardChoices(bundle, userId);
+  const selected =
+    choices.find((choice) => choice.ownerId === chosen) ??
+    choices.find((choice) => choice.ownerId === roundCardStart(choices, openedFor, userId)) ??
+    null;
+  const card = selected ? playerCardFor({ bundle, scores, ownerId: selected.ownerId }) : null;
+  const points = card?.valueRows.includes('points') ?? false;
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: colors.bg }}
+      contentContainerStyle={[styles.scroll, { paddingBottom: 32 + insets.bottom }]}
+      testID="round-card-screen"
+    >
+      {seed === 'failed' ? (
+        <Text style={[ui.muted, styles.seedFailed]} testID="round-card-seed-failed">
+          {SEED_FAILED_TEXT}
+        </Text>
+      ) : null}
+
+      <ChoiceRow choices={choices} selectedId={selected?.ownerId ?? null} onChoose={setChosen} />
+
+      {selected && card ? (
+        <ReadOnlyCard
+          heading={roundCardHeading(selected.name)}
+          subtitle={roundCardSubtitle(bundle.courseName, bundle.teeBoxName)}
+          resultLine={roundCardResultLine({ totals: card.grid.totals, points, handicapPart: card.handicapPart })}
+          grid={card.grid}
+          rows={['strokes', ...card.valueRows]}
+          showNet={showsNetTotal({ revealActive: card.revealActive })}
+          showPoints={points}
+          testID="round-card"
+        />
+      ) : null}
+    </ScrollView>
+  );
+}
+
+/**
+ * Navneraden: én linje som ruller sidelengs, med brikker på 44 pt (skissen).
+ * `flexGrow: 0`: en vannrett rulle i en voksende rulle tar ellers resten av
+ * høyden (#2759).
+ */
+function ChoiceRow({
+  choices,
+  selectedId,
+  onChoose,
+}: {
+  choices: readonly RoundCardChoice[];
+  selectedId: string | null;
+  onChoose: (ownerId: string) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.choiceRow}
+      contentContainerStyle={styles.choices}
+      accessibilityLabel={ROUND_CARD_TEXT.choices}
+      testID="round-card-choices"
+    >
+      {choices.map((choice) => {
+        const isSelected = choice.ownerId === selectedId;
+        return (
+          <Tap
+            key={choice.ownerId}
+            onPress={() => onChoose(choice.ownerId)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isSelected }}
+            style={[
+              styles.chip,
+              isSelected
+                ? { borderColor: colors.primary, backgroundColor: colors.primarySoft }
+                : { borderColor: colors.border, backgroundColor: colors.surface },
+            ]}
+            testID={`round-card-choice-${choice.ownerId}`}
+          >
+            <Text
+              style={[styles.chipText, { color: colors.text }, isSelected && styles.chipTextSelected]}
+              numberOfLines={1}
+            >
+              {choice.label}
+            </Text>
+          </Tap>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { flexGrow: 1, paddingTop: 4 },
+  seedFailed: { paddingHorizontal: 20, paddingBottom: 8 },
+  choiceRow: { flexGrow: 0 },
+  choices: { paddingHorizontal: 20, paddingBottom: 12, gap: 6 },
+  chip: {
+    height: TAP,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipText: { ...interLine(14, 17), fontFamily: FONTS.sans },
+  chipTextSelected: { fontFamily: FONTS.sansSemiBold },
+});
