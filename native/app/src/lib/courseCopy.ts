@@ -80,6 +80,7 @@ export const COURSE_CHANGE_TEXT = {
   adminSubtitle: 'Du er admin, så endringen gjelder med en gang.',
   proposeHeading: 'Foreslå en endring',
   proposeSubtitle: 'Banen er fast. Admin ser over endringen før den gjelder.',
+  proposeSubtitleNotYours: 'Noen andre la inn banen, så admin ser over endringen før den gjelder.',
   pending: (date: string) =>
     `Du har alt sendt et forslag ${date}. Admin har ikke sett på det ennå. Et nytt forslag erstatter det gamle.`,
   saveLabel: 'Lagre',
@@ -92,6 +93,9 @@ export const COURSE_CHANGE_TEXT = {
   noChanges: 'Du har ikke endret noe på banen ennå.',
   holeCountLocked: 'Banen er brukt i en runde, så antall hull kan ikke endres.',
   rateLimited: 'Du har sendt mange forslag den siste timen. Prøv igjen litt senere.',
+  /** App-egen: nettet ber deg laste siden på nytt; i appen går du ut og inn av banen. */
+  courseChanged:
+    'Banen er endret mens du skrev. Gå tilbake og åpne banen på nytt, så ser du den slik den er nå. Det du har skrevet, blir borte.',
   loading: 'Henter banen …',
   loadFailed: 'Fikk ikke tak i banen. Sjekk nettet og prøv igjen.',
   notFound: 'Fant ikke banen. Den kan være slettet.',
@@ -115,6 +119,8 @@ export function describeCourseChangeFailure(reason: CourseChangeFailure): string
       return COURSE_CHANGE_TEXT.noChanges;
     case 'hole_count_locked':
       return COURSE_CHANGE_TEXT.holeCountLocked;
+    case 'course_changed':
+      return COURSE_CHANGE_TEXT.courseChanged;
     case 'rate_limited':
       return COURSE_CHANGE_TEXT.rateLimited;
     case 'not_found':

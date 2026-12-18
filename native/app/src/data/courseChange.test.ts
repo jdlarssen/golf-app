@@ -141,7 +141,7 @@ describe('fetchCourseForChange', () => {
   useWebRoute();
 
   function rig({
-    access = { created_by: 'me', fixed_at: null as string | null },
+    access = { created_by: 'me', fixed_at: null as string | null, updated_at: '2026-12-18T20:40:00.123456+00:00' },
     isAdmin = false,
     pending = null as { created_at: string } | null,
     accessError = null as { message: string } | null,
@@ -164,14 +164,18 @@ describe('fetchCourseForChange', () => {
     const result = await api().fetchCourseForChange(COURSE_ID, 'me');
     expect(result?.mode).toBe('direct');
     expect(result?.asAdmin).toBe(false);
+    expect(result?.loadedAt).toBe('2026-12-18T20:40:00.123456+00:00');
     expect(result?.pendingSince).toBeNull();
     expect(result?.layout.teeBoxes).toEqual([YELLOW]);
   });
 
   it('en fast bane: forslag, med ditt ventende forslag', async () => {
-    const r = rig({ access: { created_by: 'me', fixed_at: '2026-11-01T10:00:00Z' }, pending: { created_at: '2026-12-01T10:00:00Z' } });
+    const r = rig({
+      access: { created_by: 'me', fixed_at: '2026-11-01T10:00:00Z', updated_at: '2026-12-02T10:00:00Z' },
+      pending: { created_at: '2026-12-01T10:00:00Z' },
+    });
     const result = await api().fetchCourseForChange(COURSE_ID, 'me');
-    expect(result).toMatchObject({ mode: 'propose', pendingSince: '2026-12-01T10:00:00Z' });
+    expect(result).toMatchObject({ mode: 'propose', reason: 'fixed', pendingSince: '2026-12-01T10:00:00Z' });
     expect(r.proposalFilters()).toEqual([
       ['course_id', COURSE_ID],
       ['proposed_by', 'me'],
@@ -180,9 +184,10 @@ describe('fetchCourseForChange', () => {
   });
 
   it('en annens bane: forslag; admin retter direkte', async () => {
-    rig({ access: { created_by: 'other', fixed_at: null } });
-    expect((await api().fetchCourseForChange(COURSE_ID, 'me'))?.mode).toBe('propose');
-    rig({ access: { created_by: 'other', fixed_at: '2026-11-01T10:00:00Z' }, isAdmin: true });
+    rig({ access: { created_by: 'other', fixed_at: null, updated_at: '2026-12-02T10:00:00Z' } });
+    // #3104 tillegg 1: en annens bane som ikke er fast, er ikke «fast».
+    expect(await api().fetchCourseForChange(COURSE_ID, 'me')).toMatchObject({ mode: 'propose', reason: 'not_yours' });
+    rig({ access: { created_by: 'other', fixed_at: '2026-11-01T10:00:00Z', updated_at: '2026-12-02T10:00:00Z' }, isAdmin: true });
     expect(await api().fetchCourseForChange(COURSE_ID, 'me')).toMatchObject({ mode: 'direct', asAdmin: true });
     // Admin på sin egen bane som ikke er fast: «Du la inn …», ikke admin-linja.
     rig({ isAdmin: true });
@@ -226,8 +231,17 @@ describe('saveCourseChange', () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it('rutas feilkode kommer fram', async () => {
+  it('rutas feilkode kommer fram, og 409 skiller låst hulltall fra en bane som er endret', async () => {
     respondWith(409, { error: 'hole_count_locked' });
     expect(await api().saveCourseChange(COURSE_ID, COURSE)).toEqual({ ok: false, reason: 'hole_count_locked' });
+    respondWith(409, { error: 'course_changed' });
+    expect(await api().saveCourseChange(COURSE_ID, COURSE)).toEqual({ ok: false, reason: 'course_changed' });
+  });
+
+  // #3104 tillegg 1: tiden banen ble lest, så ruta nekter et skjema som er gått ut.
+  it('sender med loadedAt når skjemaet har den, og ikke ellers', async () => {
+    respondWith(200, { mode: 'saved' });
+    await api().saveCourseChange(COURSE_ID, COURSE, '2026-12-18T20:40:00Z');
+    expect(JSON.parse(requestInit().body as string)).toEqual({ ...(COURSE as object), loadedAt: '2026-12-18T20:40:00Z' });
   });
 });
