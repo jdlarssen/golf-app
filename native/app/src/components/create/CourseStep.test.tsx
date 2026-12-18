@@ -122,17 +122,30 @@ describe('tee-off (eierens valg 17.12)', () => {
     expect(onTeeOff).toHaveBeenCalledWith(new Date(2026, 11, 24, 15, 0));
   });
 
-  it('en tid som har passert, kan ikke velges for «I dag»', async () => {
+  // Evaluatorens funn 3: hjulet og raden skal aldri vise hver sin tid. En passert
+  // tid tas imot som på nettet; feillinja sier fra, og «Neste» venter (CreateGame).
+  it('en passert tid i dag tas imot, raden viser den, og feillinja sier fra', async () => {
     const onTeeOff = jest.fn();
-    await render(<CourseStep {...props({ teeOff: new Date(2026, 11, 17, 15, 0), onTeeOff })} />);
+    const { rerender } = await render(<CourseStep {...props({ teeOff: new Date(2026, 11, 17, 15, 0), onTeeOff })} />);
+    expect(screen.queryByTestId('create-teeoff-past')).toBeNull();
     await fireEvent.press(screen.getByTestId('create-teeoff-time'));
     await fireEvent(screen.getByTestId('create-teeoff-wheel'), 'valueChange', {}, new Date(2026, 0, 1, 10, 0));
-    expect(onTeeOff).not.toHaveBeenCalled();
+    expect(onTeeOff).toHaveBeenCalledWith(new Date(2026, 11, 17, 10, 0));
+    await rerender(<CourseStep {...props({ teeOff: new Date(2026, 11, 17, 10, 0), onTeeOff })} />);
+    expect(screen.getByTestId('create-teeoff-time')).toHaveTextContent('10:00');
     expect(screen.getByTestId('create-teeoff-past')).toHaveTextContent(
       'Tee-off kan ikke være i fortiden. Velg et tidspunkt fra nå av.',
     );
-    await fireEvent(screen.getByTestId('create-teeoff-wheel'), 'valueChange', {}, new Date(2026, 0, 1, 18, 30));
-    expect(onTeeOff).toHaveBeenCalledWith(new Date(2026, 11, 17, 18, 30));
+  });
+
+  // Evaluatorens funn 2: klokka leses ved hver tegning, ikke bare da steget åpnet.
+  it('står steget åpent over midnatt, er i går ikke lenger «I dag»', async () => {
+    const teeOff = new Date(2026, 11, 17, 23, 50);
+    const { rerender } = await render(<CourseStep {...props({ teeOff, nowMs: new Date(2026, 11, 17, 23, 0).getTime() })} />);
+    expect(screen.getByTestId('create-teeoff-today').props.accessibilityState).toMatchObject({ selected: true });
+    await rerender(<CourseStep {...props({ teeOff, nowMs: new Date(2026, 11, 18, 0, 30).getTime() })} />);
+    expect(screen.getByTestId('create-teeoff-other-day').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('create-teeoff-past')).toBeTruthy();
   });
 
   it('«Nå» viser «Dere står på banen» i stedet for dato og tid', async () => {

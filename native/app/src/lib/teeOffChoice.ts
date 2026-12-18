@@ -40,12 +40,17 @@ export function onDay(current: Date, day: Date): Date {
 }
 
 /**
- * Et klokkeslett fra hjulet, på datoen som står. En tid som har passert i dag,
- * kan ikke velges (`null`): da står den gamle tiden, og skjermen sier fra.
+ * Et klokkeslett fra hjulet, på datoen som står. En tid som har passert, tas
+ * imot som på nettet: feillinja og sperra på «Neste» (`teeOffPassed`) sier fra,
+ * så hjulet og raden aldri viser hver sin tid.
  */
-export function atTime(current: Date, time: Date, nowMs: number = Date.now()): Date | null {
-  const next = combineDateAndTime(current, time);
-  return teeOffPassed(next, nowMs) ? null : next;
+export function atTime(current: Date, time: Date): Date {
+  return combineDateAndTime(current, time);
+}
+
+/** Klokka nå, eller testens. Lest ved hver tegning, så steget er riktig etter midnatt. */
+export function currentTime(nowMs?: number): Date {
+  return new Date(nowMs ?? Date.now());
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -53,9 +58,4 @@ const pad = (n: number) => String(n).padStart(2, '0');
 /** Telefonens kalenderdag, «YYYY-MM-DD» (dagen «Sist brukt» leser sesongen fra). */
 export function localDay(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-/** «09:05», 24-timers. */
-export function clockText(date: Date): string {
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
