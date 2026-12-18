@@ -47,7 +47,7 @@ import { ROUND_INVITE_TEXT } from './lib/roundInviteCopy';
 import { TEAM_PAGE_TEXT } from './lib/teamPageCopy';
 import { TERMIN_TEXT } from './lib/terminlisteCopy';
 import { HOLES_TEXT } from './lib/holesCopy';
-import { COURSE_TEXT } from './lib/courseCopy';
+import { COURSE_CHANGE_TEXT, COURSE_TEXT } from './lib/courseCopy';
 import { CUP_APP_TEXT } from './lib/cupCopy';
 import { DELETE_TEXT } from './lib/cupDeleteCopy';
 import { GENERATE_TEXT } from './lib/cupGenerateCopy';
@@ -508,7 +508,9 @@ export function RootNavigator() {
           <Stack.Screen
             name="CreateCourse"
             component={CreateCourse}
-            options={{ title: COURSE_TEXT.topTitle }}
+            // «Rett banen» (#3101 PR 2): «Bane» fra første bilde; skjermen setter
+            // ordet for måten når banen er lest.
+            options={({ route }) => ({ title: route.params.courseId ? COURSE_CHANGE_TEXT.kicker : COURSE_TEXT.topTitle })}
           />
           <Stack.Screen
             name="GameHome"

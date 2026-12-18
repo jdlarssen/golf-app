@@ -109,10 +109,13 @@ export function TeeTable({
     setOtherOpen(false);
   }
 
-  // Lukkes kolonnen, tømmes tallene, så skjemaet aldri sender tall du ikke ser.
+  // Lukkes kolonnen, tømmes tallene, så skjemaet aldri sender tall du ikke ser. Også
+  // på tee-er som er tatt av, så de ikke kommer tilbake med tall i en lukket kolonne.
   function toggleJuniors() {
     if (juniorsOpen) {
-      onTees(tees.map((tee) => ({ ...tee, slope_juniors: '', course_rating_juniors: '' })));
+      const clear = (tee: TeeDraft) => ({ ...tee, slope_juniors: '', course_rating_juniors: '' });
+      onTees(tees.map(clear));
+      setRemoved(removed.map(clear));
     }
     setJuniorsOpen(!juniorsOpen);
   }
