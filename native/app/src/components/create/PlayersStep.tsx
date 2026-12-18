@@ -32,7 +32,7 @@
 // én rad per valgt spiller med kategoritegnet (`TeeCategorySign`). Rater teen
 // bare ett sett, er det ikke noe å velge, og én linje står i stedet.
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { Tap } from '../Tap';
 import { HakeIcon, KonvoluttIcon } from '../icons/Icons';
 import type { RosterCandidate } from '../../data/createGame';
@@ -179,6 +179,7 @@ export function PlayersStep({
   const [openForm, setOpenForm] = useState<'guest' | 'email' | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
+  const { width: screenWidth } = useWindowDimensions();
 
   const chosen = new Map(players.map((p) => [p.userId, p]));
   const teeNote = teeChoiceNote(teeAvailability);
@@ -217,9 +218,12 @@ export function PlayersStep({
     ? ordered.filter((p, i) => i < PICKER_COLLAPSED_CARDS || chosen.has(p.id) || p.isGuest)
     : matching;
 
-  // Fire kolonner, tre under 360 pt (nettets `min-[360px]:grid-cols-4`).
-  const columns = gridWidth > 0 && gridWidth < 320 ? 3 : 4;
-  const cardWidth = gridWidth > 0 ? (gridWidth - GAP * (columns - 1)) / columns : 76;
+  // Fire kolonner, tre når skjermen er smalere enn 360 pt: nettets
+  // `min-[360px]:grid-cols-4` er en skjermbredde, ikke bredden på rutenettet.
+  // Bredden rundes ned, ellers blir summen et lite brøkpunkt for bred, og Yoga
+  // bryter linja etter tre kort.
+  const columns = screenWidth < 360 ? 3 : 4;
+  const cardWidth = gridWidth > 0 ? Math.floor((gridWidth - GAP * (columns - 1)) / columns) : 76;
 
   const toggle = (p: CardPerson) => {
     const candidate = byId.get(p.id);

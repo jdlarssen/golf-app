@@ -375,11 +375,11 @@ export function isParStableford(
 /**
  * Spillerne i den rekkefølgen `player_0…player_n` skal bære dem.
  *
- * Lag-modi: sortert på lag stigende (stabilt innen laget), og spillere UTEN
- * lag-tildeling droppes. Webben sender dem som `unassigned_player_id` (#2210) og beholder
- * dem på lista; appen gjør ikke det, og oppsummeringen advarer om dem. Å sende dem
- * med tom lag-verdi ville gitt `bad_team` fra den delte validatoren i både
- * draft og publish, altså en feilmelding i stedet for et halvferdig utkast.
+ * Lag-modi: sortert på lag stigende (stabilt innen laget). Spillere UTEN
+ * lag-tildeling står ikke i slottene: `draftToFormData` sender dem som
+ * `unassigned_player_id`, som nettet (#2210, #3097 PR 5). Den delte byggeren holder dem
+ * på lista med tomt lag når lista er valgfri, og svarer `bad_team` når den er
+ * påkrevd; steg 4 stopper før det (`stepFourPlayers`).
  *
  * Solo-modi og wolf: alle spillere, lag og flight `null`.
  */
