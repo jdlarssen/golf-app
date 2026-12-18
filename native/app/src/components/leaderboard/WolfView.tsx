@@ -28,11 +28,17 @@ export function WolfView({
   result,
   settlement,
   nameOf,
+  shortNameOf = nameOf,
+  onOpenCard,
 }: {
   result: WolfResult;
   /** Pengeoppgjøret (#2221), eller null når spillet ikke har kroner per poeng. */
   settlement: Settlement | null;
   nameOf: (userId: string) => string;
+  /** Fornavnet i hintet på raden som åpner kortet. */
+  shortNameOf?: (userId: string) => string;
+  /** #3113: raden i stillingen åpner kortet til spilleren (avsluttet runde, deltaker). */
+  onOpenCard?: (userId: string) => void;
 }) {
   const { colors, ui } = useTheme();
   const blindWolves = result.players.filter((player) => player.blindWolfWins > 0);
@@ -44,6 +50,7 @@ export function WolfView({
     <View testID="wolf-view">
       <LeaderTable
         testID="leaderboard-table"
+        onOpenCard={onOpenCard}
         columns={[
           { key: 'rank', label: '#', flex: 0.5, numeric: true },
           { key: 'name', label: 'Navn', flex: 3 },
@@ -53,6 +60,7 @@ export function WolfView({
         rows={result.players.map((player) => ({
           key: player.userId,
           highlight: player.rank === 1,
+          cardTarget: { userId: player.userId, name: shortNameOf(player.userId) },
           cells: [
             player.rank,
             nameOf(player.userId),

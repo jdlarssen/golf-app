@@ -6,9 +6,14 @@
 // Tabellen er to stabler ved siden av hverandre, Hull og Par til venstre og
 // lagene til høyre, med skillelinjene lagt over begge. Da kan lagene rulle
 // sideveis mens Hull og Par står fast, når alle kolonnene ikke får plass.
+//
+// #3113: på en avsluttet runde åpner lagkortet scorekortet til den første på
+// navnelinja (hver leverer sitt eget kort; navneraden bytter til makkeren).
 import { Fragment } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BOARD_TEAM_TEXT, BOARD_TEXT } from '../../lib/boardCopy';
+import { openRoundCardLabel } from '../../lib/roundCardCopy';
+import { CardChevron, CardRow } from './CardRow';
 import { Medal } from './Medal';
 import { HOLES_TEXT } from '../../lib/holesCopy';
 import type {
@@ -36,12 +41,24 @@ const ROW_H = 21;
 const SCROLL_FROM_TEAMS = 7;
 const SCROLL_COLUMN_W = 44;
 
-export function PatsomeView({ model }: { model: PatsomeBoardModel }) {
+export function PatsomeView({
+  model,
+  onOpenCard,
+}: {
+  model: PatsomeBoardModel;
+  /** #3113: lagkortet åpner scorekortet (avsluttet runde, deltaker). */
+  onOpenCard?: (userId: string) => void;
+}) {
   return (
     <View testID="patsome-board">
       <View style={styles.cards} testID="leaderboard-table">
         {model.rows.map((row) => (
-          <TeamCard key={row.teamNumber} row={row} finished={model.variant === 'finished'} />
+          <TeamCard
+            key={row.teamNumber}
+            row={row}
+            finished={model.variant === 'finished'}
+            onOpenCard={onOpenCard}
+          />
         ))}
       </View>
       <HoleTable model={model} />
@@ -49,7 +66,15 @@ export function PatsomeView({ model }: { model: PatsomeBoardModel }) {
   );
 }
 
-function TeamCard({ row, finished }: { row: PatsomeBoardRow; finished: boolean }) {
+function TeamCard({
+  row,
+  finished,
+  onOpenCard,
+}: {
+  row: PatsomeBoardRow;
+  finished: boolean;
+  onOpenCard?: (userId: string) => void;
+}) {
   const { colors, scheme } = useTheme();
   const winner = finished && row.leader;
   const fill = winner ? colors.leaderFill : row.you ? colors.youFill : colors.surface;
@@ -61,8 +86,12 @@ function TeamCard({ row, finished }: { row: PatsomeBoardRow; finished: boolean }
   // Små tekster på ditt lag og vinneren er `text` i natt: `muted` er for svak
   // mot `youFill` og `leaderFill` der.
   const small = { color: (row.you || winner) && scheme === 'dark' ? colors.text : colors.muted };
+  const cardUserId = onOpenCard ? row.cardUserId : null;
   return (
-    <View
+    <CardRow
+      onPress={cardUserId != null && onOpenCard ? () => onOpenCard(cardUserId) : undefined}
+      hint={openRoundCardLabel(row.name)}
+      label={row.a11y}
       style={[
         styles.card,
         winner && styles.winnerCard,
@@ -72,8 +101,6 @@ function TeamCard({ row, finished }: { row: PatsomeBoardRow; finished: boolean }
           boxShadow: ring,
         },
       ]}
-      accessible
-      accessibilityLabel={row.a11y}
       testID={`team-row-${row.teamNumber}`}
     >
       <View style={styles.placeCol}>
@@ -152,7 +179,10 @@ function TeamCard({ row, finished }: { row: PatsomeBoardRow; finished: boolean }
           ))}
         </Text>
       </View>
-    </View>
+      {cardUserId != null ? (
+        <CardChevron color={colors.muted} style={styles.chevron} testID={`team-row-${row.teamNumber}-chevron`} />
+      ) : null}
+    </CardRow>
   );
 }
 
@@ -313,6 +343,8 @@ const styles = StyleSheet.create({
   winnerTeam: { ...fraunces(600, 18) },
   members: { ...MEMBERS_LINE, fontFamily: FONTS.sans, marginTop: 2 + MEMBERS_LINE.marginTop },
   totalCol: { alignItems: 'flex-end' },
+  // #3113: pila ytterst på kortet som åpner scorekortet.
+  chevron: { alignSelf: 'center', marginLeft: -4 },
   total: { ...fraunces(600, 24) },
   totalWinner: { ...fraunces(600, 28) },
   under: { ...interLine(11, 14), fontFamily: FONTS.sans },

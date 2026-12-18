@@ -25,7 +25,9 @@ import {
   skinsPotLines,
 } from '../../lib/leaderboardModel';
 import { BOARD_TEAM_TEXT } from '../../lib/boardCopy';
-import { FONTS, fraunces, interLine, useTheme, winCoin, withAlpha } from '../../theme';
+import { openRoundCardLabel } from '../../lib/roundCardCopy';
+import { FONTS, TAP, fraunces, interLine, useTheme, winCoin, withAlpha } from '../../theme';
+import { CardChevron, CardRow } from './CardRow';
 
 /**
  * Det skoggrønne kortet øverst mens runden pågår. Kickeren har ikke spillnavnet
@@ -214,15 +216,20 @@ function Coin({
 /**
  * «Stillingen»: navn, hull vunnet og skins, uten plass og medaljer.
  * Seerens egen rad heter «Deg», med lagtavlas tekst, som på tegningen og nettet.
+ * #3113: på en avsluttet runde åpner raden kortet til spilleren, med pila ytterst.
  */
 export function SkinsStanding({
   players,
   nameOf,
   viewerUserId = null,
+  shortNameOf = nameOf,
+  onOpenCard,
 }: {
   players: SkinsPlayerLine[];
   nameOf: (userId: string) => string;
   viewerUserId?: string | null;
+  shortNameOf?: (userId: string) => string;
+  onOpenCard?: (userId: string) => void;
 }) {
   const { colors } = useTheme();
   return (
@@ -242,14 +249,16 @@ export function SkinsStanding({
               : nameOf(player.userId);
           const skins = skinsCount(player.totalSkins);
           return (
-            <View
+            <CardRow
               key={player.userId}
+              onPress={onOpenCard ? () => onOpenCard(player.userId) : undefined}
+              hint={openRoundCardLabel(shortNameOf(player.userId))}
               style={[
                 styles.row,
+                onOpenCard ? styles.cardRow : null,
                 i < players.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.divider },
               ]}
-              accessible
-              accessibilityLabel={`${name}, ${holes.label}, ${skins}`}
+              label={`${name}, ${holes.label}, ${skins}`}
               testID={`skins-standing-${player.userId}`}
             >
               <Text style={[styles.name, styles.grow, { color: colors.text }]} numberOfLines={1}>
@@ -257,7 +266,10 @@ export function SkinsStanding({
               </Text>
               <Text style={[styles.holes, { color: colors.muted }]}>{holes.shown}</Text>
               <Text style={[styles.skins, { color: colors.text }]}>{skins}</Text>
-            </View>
+              {onOpenCard ? (
+                <CardChevron color={colors.muted} testID={`skins-standing-${player.userId}-chevron`} />
+              ) : null}
+            </CardRow>
           );
         })}
       </View>
@@ -314,6 +326,8 @@ const styles = StyleSheet.create({
   },
   legendText: { ...interLine(11, 13), fontFamily: FONTS.sans },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
+  // #3113: raden som åpner kortet, er et trykkmål på minst 44 pt.
+  cardRow: { minHeight: TAP },
   name: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
   holes: { ...interLine(12, 15), fontFamily: FONTS.sans },
   skins: { ...fraunces(600, 20, 24), minWidth: 64, textAlign: 'right', fontVariant: ['tabular-nums'] },

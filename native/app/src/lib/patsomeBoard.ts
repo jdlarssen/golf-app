@@ -56,6 +56,8 @@ export type PatsomeBoardRow = {
   note: string | null;
   /** Hele kortet som én linje for skjermleseren. */
   a11y: string;
+  /** #3113: kortet raden åpner etter runden: den første på navnelinja. */
+  cardUserId: string | null;
 };
 
 export type PatsomeBoardColumn = {
@@ -197,7 +199,8 @@ export function patsomeBoardFor(opts: {
   const rows = lines.map((line, index): PatsomeBoardRow => {
     const you = line.teamNumber === viewerTeam;
     const leader = showRank && isBoardLeader(line);
-    const members = teamMembers(bundle, line.team.playerIds, userId).names.join(', ');
+    const team = teamMembers(bundle, line.team.playerIds, userId);
+    const members = team.names.join(', ');
     const decided = decidedBy?.get(line.teamNumber) ?? null;
     const above = lines[index - 1];
     const note =
@@ -240,6 +243,7 @@ export function patsomeBoardFor(opts: {
       ]
         .filter(Boolean)
         .join('. '),
+      cardUserId: team.ids[0] ?? null,
     };
   });
 

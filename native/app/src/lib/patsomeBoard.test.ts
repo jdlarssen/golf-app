@@ -100,6 +100,8 @@ describe('patsomeBoardFor, mot tegningen', () => {
     expect(model.rows.map((r) => r.you)).toEqual([false, true, false, false]);
     expect(model.rows[1]!.members).toBe('Deg, Jonas');
     expect(model.rows[0]!.members).toBe('Eirik, Hanne');
+    // #3113: kortet raden åpner, er den første på navnelinja: deg på ditt lag.
+    expect([model.rows[1]!.cardUserId, model.rows[0]!.cardUserId]).toEqual(['me', 'eirik']);
     // T2 er helt likt: ingen «avgjort på» mellom dem.
     expect(model.rows.map((r) => r.note)).toEqual([null, null, null, null]);
     expect(model.strip).toEqual({

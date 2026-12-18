@@ -3,6 +3,9 @@
 // kampen står under. Tallene, hvem som leder og når en kamp er avgjort, regner
 // den delte `lib/leaderboard/nassauBoard.ts` ut (samme som nettets tavle); her
 // er bare tegningen og teksten. Ingen animasjon.
+//
+// #3113: på en avsluttet runde åpner raden i lista kortet til spilleren, med
+// pila ytterst.
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
@@ -24,6 +27,8 @@ import {
   nassauBoardCopy,
 } from '../../lib/nassauBoardCopy';
 import { FONTS, fraunces, interLine, useTheme, withAlpha } from '../../theme';
+import { openRoundCardLabel } from '../../lib/roundCardCopy';
+import { CardChevron, CardRow } from './CardRow';
 import { Medal } from './Medal';
 import { SettlementCard } from './SettlementCard';
 
@@ -60,6 +65,7 @@ export function NassauBoard({
   viewerUserId = null,
   nameOf,
   shortNameOf,
+  onOpenCard,
 }: {
   result: NassauResult;
   status: string;
@@ -71,6 +77,8 @@ export function NassauBoard({
   nameOf: (userId: string) => string;
   /** Fornavnet, eller fullt navn når to i spillet har samme (#2813). På kortene og i sweep-linja. */
   shortNameOf: (userId: string) => string;
+  /** #3113: raden i lista åpner kortet til spilleren (avsluttet runde, deltaker). */
+  onOpenCard?: (userId: string) => void;
 }) {
   const { colors, ui } = useTheme();
   const finished = status === 'finished';
@@ -155,6 +163,8 @@ export function NassauBoard({
         result={result}
         viewerUserId={viewerUserId}
         nameOf={nameOf}
+        shortNameOf={shortNameOf}
+        onOpenCard={onOpenCard}
       />
 
       <Text style={[styles.hint, { color: colors.primary }]}>{NASSAU_BOARD_TEXT.tapHint}</Text>
@@ -296,12 +306,16 @@ function Panel({
   result,
   viewerUserId,
   nameOf,
+  shortNameOf,
+  onOpenCard,
 }: {
   sectionKey: NassauSectionKey;
   summary: NassauCardSummary;
   result: NassauResult;
   viewerUserId: string | null;
   nameOf: (userId: string) => string;
+  shortNameOf: (userId: string) => string;
+  onOpenCard?: (userId: string) => void;
 }) {
   const { colors } = useTheme();
   const section = result.sections[sectionKey];
@@ -359,8 +373,10 @@ function Panel({
               rank: line.rank,
             });
             return (
-              <View
+              <CardRow
                 key={line.userId}
+                onPress={onOpenCard ? () => onOpenCard(line.userId) : undefined}
+                hint={openRoundCardLabel(shortNameOf(line.userId))}
                 style={[
                   styles.row,
                   i > 0 && { borderTopWidth: 1, borderTopColor: colors.divider },
@@ -371,8 +387,7 @@ function Panel({
                       : null,
                 ]}
                 // Hele raden er ett element for skjermleseren.
-                accessible
-                accessibilityLabel={`${spokenPlace}, ${displayName}, ${holes}, ${score}`}
+                label={`${spokenPlace}, ${displayName}, ${holes}, ${score}`}
                 testID={`nassau-row-${line.userId}`}
               >
                 <View style={styles.place}>
@@ -398,7 +413,8 @@ function Panel({
                 </View>
                 <Text style={[styles.rowHoles, { color: colors.muted }]}>{holes}</Text>
                 <Text style={[styles.rowScore, { color: colors.text }]}>{score}</Text>
-              </View>
+                {onOpenCard ? <CardChevron color={colors.muted} testID={`nassau-row-${line.userId}-chevron`} /> : null}
+              </CardRow>
             );
           })}
         </View>

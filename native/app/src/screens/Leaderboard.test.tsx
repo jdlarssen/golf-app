@@ -1328,3 +1328,111 @@ describe('resultatets topp', () => {
     expect(screen.getAllByText(/Torsdagsrunden/)).toHaveLength(1);
   });
 });
+
+// #3113 PR 2 (eierens svar 2: «alle tavler»): hver tavle lar deg åpne kortet
+// etter runden. Der tavla har én rad per spiller eller lag, er raden knappen;
+// i matchplay er det navnet til en side. Hver visning får `onOpenCard` fra
+// `ResultView`; porten (avsluttet runde, du spiller) er `LeaderboardBody` sin,
+// prøvd under for et format uten egen tavle.
+describe('ResultView — kortet fra hver tavle (#3113)', () => {
+  const nameOf = (userId: string) => `${userId[0]!.toUpperCase()}${userId.slice(1)} Navn`;
+  const shortNameOf = (userId: string) => `${userId[0]!.toUpperCase()}${userId.slice(1)}`;
+  const two = <T extends object>(line: (userId: string, i: number) => T) =>
+    ['me', 'mate'].map((userId, i) => ({ userId, rank: i + 1, tiedWith: [], ...line(userId, i) }));
+  const sides = (a: string[], b: string[]) => [
+    { sideNumber: 1, players: a.map((userId) => ({ userId })) },
+    { sideNumber: 2, players: b.map((userId) => ({ userId })) },
+  ];
+  const match = { holes: [], holesUp: 1, holesPlayed: 18, result: { kind: 'won', winner: 'side1', margin: '1 up' } };
+  const patsomeBundle = {
+    ...mockBundle,
+    game: {
+      ...bundleGame,
+      status: 'finished',
+      gameMode: 'patsome',
+      modeConfig: { kind: 'patsome', team_size: 2, teams_count: 2, patsome_scoring: 'net' },
+    },
+    players: [
+      { ...mockBundle.players[0], teamNumber: 1 },
+      { ...mockBundle.players[1], teamNumber: 1 },
+      { ...mockBundle.players[1], userId: 'rival', name: 'Rival Ravn', teamNumber: 2 },
+      { ...mockBundle.players[1], userId: 'rival2', name: 'Rita Rask', teamNumber: 2 },
+    ],
+  } as unknown as GameBundle;
+
+  it.each([
+    ['wolf', { kind: 'wolf', scoring: 'net', rotation: 'random', holes: [], players: two((_id, i) => ({ teamNumber: i + 1, totalPoints: 4 - i, wolfHolesPlayed: 1, blindWolfWins: 0 })) }, 'leaderboard-table-row-mate', 'mate'],
+    ['bingo_bango_bongo', { kind: 'bingo_bango_bongo', holes: [], players: two((_id, i) => ({ bingos: 1, bangos: i, bongos: 0, totalPoints: 1 + i })) }, 'bbb-player-mate', 'mate'],
+    ['nines', { kind: 'nines', variant: 'nines', scoring: 'net', holes: [], players: two((_id, i) => ({ totalPoints: 9 - i, holesScored: 18 })) }, 'leaderboard-table-row-mate', 'mate'],
+    ['round_robin', { kind: 'round_robin', holes: [], players: two((_id, i) => ({ totalHoleWins: 6 - i, totalHolesLost: 2 + i })) }, 'leaderboard-table-row-mate', 'mate'],
+    ['acey_deucey', { kind: 'acey_deucey', scoring: 'net', holes: [], players: two((_id, i) => ({ total: 3 - 3 * i, aces: 1 - i, deuces: i })) }, 'leaderboard-table-row-mate', 'mate'],
+    ['skins', { kind: 'skins', scoring: 'net', carriedPot: 0, holes: [], players: two((_id, i) => ({ holesWon: [], totalSkins: 2 - i })) }, 'skins-standing-mate', 'mate'],
+    ['nassau', nassauResult({ me: fours(18), mate: fours(18) }), 'nassau-row-mate', 'mate'],
+    ['singles_matchplay', { kind: 'singles_matchplay', sides: [{ userId: 'me' }, { userId: 'mate' }], ...match }, 'match-side2-open', 'mate'],
+    ['fourball_matchplay', { kind: 'fourball_matchplay', sides: sides(['me', 'mate'], ['rival', 'rival2']), ...match }, 'match-side2-open', 'rival'],
+    ['foursomes_matchplay', { kind: 'foursomes_matchplay', sides: sides(['me', 'mate'], ['rival', 'rival2']), ...match }, 'match-side1-open', 'me'],
+    ['patsome', { kind: 'patsome', teams: [] }, 'team-row-2', null],
+  ])('%s: et trykk åpner kortet, og uten onOpenCard er det ingen knapp', async (kind, result, target, userId) => {
+    const patsomeBoard =
+      kind === 'patsome' ? patsomeBoardFor({ bundle: patsomeBundle, scores: mockLocalScores, userId: 'me' }) : null;
+    const view = (onOpenCard?: (id: string) => void) => (
+      <ResultView
+        result={result as unknown as ModeResult}
+        status="finished"
+        settlement={null}
+        nameOf={nameOf}
+        shortNameOf={shortNameOf}
+        viewerUserId="me"
+        patsomeBoard={patsomeBoard}
+        onOpenCard={onOpenCard}
+      />
+    );
+    const onOpenCard = jest.fn();
+    const { rerender } = await render(view(onOpenCard));
+    const element = screen.getByTestId(target);
+    expect(element).toHaveProp('accessibilityRole', 'button');
+    expect(screen.getByTestId(`${target.replace(/-open$/, '')}-chevron`)).toBeTruthy();
+    await fireEvent.press(element);
+    // Patsome: den første på navnelinja til Lag 2 (fornavnene i rekkefølge).
+    expect(onOpenCard).toHaveBeenCalledWith(userId ?? patsomeBoard!.rows.find((r) => r.teamNumber === 2)!.cardUserId);
+    expect(onOpenCard).toHaveBeenCalledTimes(1);
+
+    await rerender(view());
+    expect(screen.queryByTestId(`${target.replace(/-open$/, '')}-chevron`)).toBeNull();
+    expect(screen.queryAllByRole('button').map((button) => button.props.testID)).not.toContain(target);
+  });
+});
+
+describe('LeaderboardBody — porten foran kortet (#3113)', () => {
+  const skins = (overrides: Record<string, unknown>, players = mockBundle.players) =>
+    ({
+      ...mockBundle,
+      game: { ...bundleGame, gameMode: 'skins', modeConfig: { kind: 'skins', team_size: 1, skins_scoring: 'net' }, ...overrides },
+      players,
+    }) as never;
+
+  it('avsluttet runde du spilte: raden i stillingen åpner kortet', async () => {
+    const onOpenCard = jest.fn();
+    await render(<LeaderboardBody bundle={skins({ status: 'finished' })} scores={mockLocalScores} onOpenCard={onOpenCard} />);
+    await fireEvent.press(screen.getByTestId('skins-standing-mate'));
+    expect(onOpenCard).toHaveBeenCalledWith('mate');
+  });
+
+  it('runden pågår: ingen pil og ingen knapp', async () => {
+    const onOpenCard = jest.fn();
+    await render(<LeaderboardBody bundle={skins({ status: 'active' })} scores={mockLocalScores} onOpenCard={onOpenCard} />);
+    expect(screen.getByTestId('skins-standing')).toBeTruthy();
+    expect(screen.queryByTestId('skins-standing-mate-chevron')).toBeNull();
+    expect(screen.getByTestId('skins-standing-mate').props.accessibilityRole).toBeUndefined();
+  });
+
+  it('du spilte ikke: ingen pil og ingen knapp, også etter runden', async () => {
+    const onOpenCard = jest.fn();
+    const others = mockBundle.players.map((player) => (player.userId === 'me' ? { ...player, userId: 'annen' } : player));
+    await render(
+      <LeaderboardBody bundle={skins({ status: 'finished' }, others)} scores={mockLocalScores} onOpenCard={onOpenCard} />,
+    );
+    expect(screen.getByTestId('skins-standing')).toBeTruthy();
+    expect(screen.queryByTestId('skins-standing-mate-chevron')).toBeNull();
+  });
+});
