@@ -43,7 +43,6 @@ import {
   allowedTeamSizes,
   defaultFlightForTeam,
   fitAssignmentsToGrid,
-  randomDrawTeamCount,
   splitIntoTeams,
   startTeamSize,
   teamGridShape,
@@ -51,6 +50,7 @@ import {
   teamRosterBalance,
 } from '@/lib/games/teamFormatLimits';
 import { balancedTeams, teamHcpValues, type BalancePlayer } from '@/lib/games/balancedTeams';
+import { balanceTeamSizes, randomDrawSizes } from '@/lib/wizard/teamsScreenRules';
 import { playerTarget } from '@/lib/wizard/playerTarget';
 import { isDatetimeLocalInPast, parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
 import {
@@ -1538,9 +1538,23 @@ export function useGameFormState({
   // selection (and every team that still fits the grid, #2079): 9 players
   // picked at 4 per team can never be dealt (3/3/3 has no full team).
   const teamSizesAllowed = allowedTeamSizes(gameMode, teamSize, effectiveShambleCount);
+  // #3097: the formats and the sizes live in `teamsScreenRules.ts`, where the
+  // app's team screen reads them too, so «Jevne lag» deals the same teams.
+  const dealFormat = {
+    isMatchplay,
+    requiresTeams,
+    isBestBall,
+    isParStableford,
+    isPatsome,
+    isTeamMatchplay,
+    isTexas,
+    isAmbrose,
+    isFlorida,
+    isShamble,
+    teamSize,
+  };
   const canDrawRandomTeams =
-    (isBestBall || isParStableford || isTexas || isAmbrose || isFlorida || isShamble) &&
-    randomDrawTeamCount(teamSize, selectedPlayerIds.length, teamSizesAllowed) !== null;
+    randomDrawSizes(dealFormat, selectedPlayerIds.length, teamSizesAllowed) !== null;
 
   function drawRandomTeams() {
     if (!canDrawRandomTeams) return;
@@ -1585,16 +1599,7 @@ export function useGameFormState({
   // The team sizes the deal fills: the draw's split for the six draw formats,
   // pairs for patsome, and two sides of two for team matchplay. `null` while
   // the count does not split, so the button and the deal agree.
-  const balanceSizes: number[] | null = canDrawRandomTeams
-    ? splitIntoTeams(selectedPlayerIds.length, teamSize, teamSizesAllowed)
-    : isPatsome &&
-        selectedPlayerIds.length >= 4 &&
-        pairCountSplits &&
-        randomDrawTeamCount(2, selectedPlayerIds.length) !== null
-      ? splitIntoTeams(selectedPlayerIds.length, 2, allowedTeamSizes('patsome', 2))
-      : isTeamMatchplay && selectedPlayerIds.length === 4
-        ? [2, 2]
-        : null;
+  const balanceSizes = balanceTeamSizes(dealFormat, selectedPlayerIds.length, teamSizesAllowed);
   const canDrawBalancedTeams =
     balanceSizes !== null && balancePlayers.some((p) => p.hcpIndex !== null);
   // At most 40 players: cheap enough to deal on every render.
