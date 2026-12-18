@@ -53,9 +53,7 @@ export const ENABLED_TABS: EnabledTabs = {
  * veiviseren og skjemaene som åpnes fra den. Hver rute må stå her, så `tsc`
  * stopper en ny skjerm som ikke har tatt stilling.
  *
- * En skjerm som holder på tilbake med `usePreventRemove` (et steg i en flyt), har
- * heller ingen meny: et fanetrykk bytter stakken, og sperra ville stanset trykket
- * og flyttet skjermen ett steg tilbake i stedet (`tabBar.test.ts` låser lista).
+ * En skjerm i `BLOCKS_TAB_RESET` har heller ingen meny.
  */
 export const SHOWS_TAB_BAR: Record<RouteName, boolean> = {
   Home: true,
@@ -117,6 +115,20 @@ export const SHOWS_TAB_BAR: Record<RouteName, boolean> = {
 };
 
 /**
+ * Skjermene som holder på tilbake med `usePreventRemove` (et steg i en flyt). Et
+ * fanetrykk bytter stakken, og sperra ville stanset trykket og flyttet skjermen ett
+ * steg tilbake i stedet. Ligger en av dem i stakken, står ingen meny, også når en
+ * annen skjerm er åpnet over den (`tabBar.test.ts` låser lista mot kildekoden).
+ */
+export const BLOCKS_TAB_RESET: ReadonlySet<RouteName> = new Set<RouteName>([
+  'CreateGame',
+  'CreateCourse',
+  'CreateCup',
+  'CupGenerate',
+  'EndGame',
+]);
+
+/**
  * Fanene i menyen, i rekkefølge. Tom når menyen står av: uten Klubbhuset, eller
  * med færre enn to faner, finnes ingen meny.
  */
@@ -126,13 +138,17 @@ export function visibleTabs(enabled: EnabledTabs): TabKey[] {
 }
 
 /**
- * Står menyen over denne stakken (tastaturet ikke regnet med)? Bare når hver skjerm
- * i den har menyen: ligger veiviseren under «Rediger profil», ville et fanetrykk
- * truffet veiviserens sperre.
+ * Står menyen over denne stakken (tastaturet ikke regnet med)? Skjermen øverst
+ * avgjør (`SHOWS_TAB_BAR`), og ingen skjerm i stakken kan sperre et fanetrykk
+ * (`BLOCKS_TAB_RESET`): ligger veiviseren under «Rediger profil», ville trykket
+ * truffet veiviserens sperre. Hullsiden under tavla sperrer ingenting, så tavla
+ * åpnet fra hullet har menyen.
  */
 export function showsTabBar(routeNames: readonly string[], enabled: EnabledTabs): boolean {
-  if (routeNames.length === 0 || visibleTabs(enabled).length === 0) return false;
-  return routeNames.every((name) => SHOWS_TAB_BAR[name as RouteName] ?? false);
+  const top = routeNames.at(-1);
+  if (top === undefined || visibleTabs(enabled).length === 0) return false;
+  if (routeNames.some((name) => BLOCKS_TAB_RESET.has(name as RouteName))) return false;
+  return SHOWS_TAB_BAR[top as RouteName] ?? false;
 }
 
 function tabOf(key: TabKey): RouteName {

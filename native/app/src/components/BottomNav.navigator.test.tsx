@@ -93,6 +93,7 @@ async function renderApp() {
               <Stack.Screen name="Inbox" component={Stub} />
               <Stack.Screen name="League" component={Stub} />
               <Stack.Screen name="EndGame" component={Stub} />
+              <Stack.Screen name="Leaderboard" component={Stub} />
               <Stack.Screen name="Klubbhus" component={Klubbhus} />
               <Stack.Screen name="CreateCourse" component={CreateCourse} />
             </Stack.Navigator>
@@ -215,6 +216,19 @@ it('over en skjerm uten meny står ingen meny: veiviseren under «Rediger profil
     ref.goBack();
   });
   expect(screen.getByTestId('bottom-nav')).toBeTruthy();
+});
+
+it('tavla åpnet fra hullsiden har menyen, og Hjem gir [Hjem]', async () => {
+  await renderApp();
+  await go('GameHome', { gameId: 'g1' });
+  await go('Hole', { gameId: 'g1', holeNumber: 7 });
+  expect(screen.queryByTestId('bottom-nav')).toBeNull();
+  await go('Leaderboard', { gameId: 'g1' });
+  expect(stack()).toEqual(['Home', 'GameHome', 'Hole', 'Leaderboard']);
+  expect(selected()).toEqual(['tab-home']);
+  await fireEvent.press(screen.getByTestId('tab-home'));
+  expect(stack()).toEqual(['Home']);
+  expect(homeMounts).toBe(1);
 });
 
 it('menyen står ikke på «Avslutt runden», som sperrer tilbake mens du bekrefter', async () => {

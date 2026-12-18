@@ -1,9 +1,10 @@
 // #3101: reglene for bunnmenyen (Type A). Tegningen står i `BottomNav.test.tsx`, og
 // fanetrykkene i en ekte navigator i `BottomNav.navigator.test.tsx`.
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import source from '../../../../messages/no.json';
 import {
+  BLOCKS_TAB_RESET,
   ENABLED_TABS,
   SHOWS_TAB_BAR,
   TAB_TEXT,
@@ -84,9 +85,16 @@ describe('hvor menyen står', () => {
     expect(hidden).toEqual(['CreateCourse', 'CreateCup', 'CreateGame', 'CupGenerate', 'EndGame', 'Hole']);
   });
 
-  it('ligger en skjerm uten meny under, står ingen meny (veiviseren under «Rediger profil»)', () => {
+  it('ligger en skjerm med sperre under, står ingen meny (veiviseren under «Rediger profil»)', () => {
     expect(showsTabBar(['Home', 'CreateGame', 'EditProfile'], ON)).toBe(false);
+    expect(showsTabBar(['Home', 'GameHome', 'EndGame', 'PaymentStatus'], ON)).toBe(false);
     expect(showsTabBar(['Home', 'GameHome', 'Leaderboard'], ON)).toBe(true);
+  });
+
+  it('hullsiden under tavla og scorekortet sperrer ingenting: de har menyen', () => {
+    expect(showsTabBar(['Home', 'GameHome', 'Hole', 'Leaderboard'], ON)).toBe(true);
+    expect(showsTabBar(['Home', 'GameHome', 'Hole', 'Scorecard'], ON)).toBe(true);
+    expect(showsTabBar(['Home', 'GameHome', 'Hole'], ON)).toBe(false);
   });
 
   it('før navigatoren har en skjerm, står ingen meny', () => {
@@ -95,15 +103,28 @@ describe('hvor menyen står', () => {
 
   // Et fanetrykk bytter stakken. En skjerm med `usePreventRemove` ville stanset det og
   // gått ett steg tilbake i stedet, så den skal ikke ha menyen.
-  it('hver skjerm som sperrer tilbake med usePreventRemove, står uten meny', () => {
-    const dir = join(__dirname, '../screens');
-    const guarded = readdirSync(dir)
-      .filter((file) => file.endsWith('.tsx') && !file.includes('.test.'))
-      .filter((file) => /usePreventRemove\(/.test(readFileSync(join(dir, file), 'utf8')))
-      .map((file) => file.replace('.tsx', ''))
+  it('BLOCKS_TAB_RESET er skjermene som sperrer tilbake, og de står uten meny', () => {
+    const files = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const full = join(dir, name);
+        if (statSync(full).isDirectory()) return name === 'test' ? [] : files(full);
+        return /\.tsx?$/.test(name) && !name.includes('.test.') ? [full] : [];
+      });
+    const users = files(join(__dirname, '..'))
+      .filter((file) => /usePreventRemove\(|addListener\('beforeRemove'/.test(readFileSync(file, 'utf8')))
+      .map((file) => relative(join(__dirname, '..'), file))
       .sort();
-    expect(guarded).toEqual(['CreateCourse', 'CreateCup', 'CreateGame', 'CupGenerate', 'EndGame']);
-    for (const route of guarded) expect(SHOWS_TAB_BAR[route as keyof typeof SHOWS_TAB_BAR]).toBe(false);
+    // Bare skjermer sperrer i dag. En komponent som begynner med det, må få sin skjerm i lista.
+    expect(users).toEqual([
+      'screens/CreateCourse.tsx',
+      'screens/CreateCup.tsx',
+      'screens/CreateGame.tsx',
+      'screens/CupGenerate.tsx',
+      'screens/EndGame.tsx',
+    ]);
+    const routes = users.map((file) => file.replace('screens/', '').replace('.tsx', '')).sort();
+    expect([...BLOCKS_TAB_RESET].sort()).toEqual(routes);
+    for (const route of BLOCKS_TAB_RESET) expect(SHOWS_TAB_BAR[route]).toBe(false);
   });
 });
 
