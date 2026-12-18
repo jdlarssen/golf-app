@@ -33,6 +33,9 @@ export type ShortIdGame = {
   // null when the game has no tee box (migration 0011).
   tee_box: { name: string } | null;
   scheduled_tee_off_at: string | null;
+  // #3099: the clock the tee-off is shown on (`games.timezone`). Optional so
+  // literal constructors/tests need not set it: missing reads as Oslo.
+  timezone?: string;
   created_by: string | null;
   group_id: string | null;
   // #369: «Slipp venner direkte inn» — kun relevant for manual_approval.
@@ -71,7 +74,7 @@ export const getGameByShortId = cache(async function getGameByShortId(
   const { data, error } = await admin
     .from('games')
     .select(
-      'id, name, short_id, status, registration_mode, registration_type, game_mode, mode_config, course_id, courses(name), tee_box:tee_boxes!games_tee_box_id_fkey(name), scheduled_tee_off_at, created_by, group_id, let_friends_skip_gate, signups_closed_at, signup_deadline, registration_cap, waitlist_enabled, entry_fee_kr, payment_link, prizes',
+      'id, name, short_id, status, registration_mode, registration_type, game_mode, mode_config, course_id, courses(name), tee_box:tee_boxes!games_tee_box_id_fkey(name), scheduled_tee_off_at, timezone, created_by, group_id, let_friends_skip_gate, signups_closed_at, signup_deadline, registration_cap, waitlist_enabled, entry_fee_kr, payment_link, prizes',
     )
     .eq('short_id', shortId)
     .maybeSingle<ShortIdGame>();

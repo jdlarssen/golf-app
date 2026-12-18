@@ -6,7 +6,7 @@ import { FormSection } from '@/components/ui/FormSection';
 import { PillRadio } from '@/components/ui/PillRadio';
 import { SwitchRow } from '@/components/ui/Switch';
 import { SubmitButton } from '@/components/ui/SubmitButton';
-import { formatDayChoiceLocale } from '@/lib/i18n/format';
+import { formatDayChoiceLocale, teeOffMessageParts } from '@/lib/i18n/format';
 import { isTeeOffInPast } from '@/lib/games/gamePayload';
 import { moveGameChoices, movedTeeOffIso } from '@/lib/games/moveGameChoices';
 import { zoneOffsetLabel } from '@/lib/format/zoneTime';
@@ -167,7 +167,8 @@ export function MoveGameForm({
               <p data-testid="move-preview" className="bg-surface-2 px-3.5 py-3 font-sans text-sm leading-[1.45] text-text">
                 {t.rich('preview', {
                   gameName,
-                  teeOffAt: Date.parse(chosenIso),
+                  // #3099: the chosen time on the round's clock, as strings.
+                  ...teeOffMessageParts(chosenIso, locale, zone),
                   b: (chunks) => <b className="font-semibold">{chunks}</b>,
                 })}
               </p>

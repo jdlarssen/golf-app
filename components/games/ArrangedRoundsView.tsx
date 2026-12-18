@@ -15,8 +15,8 @@ import {
 import { localizeGameName } from '@/lib/games/autoGameName';
 import {
   formatDateBlockOsloLocale,
+  formatTeeOffClockLocale,
   formatTeeOffDateLocale,
-  formatTeeOffTimeLocale,
   intlLocaleTag,
 } from '@/lib/i18n/format';
 import { blockReasonText, type NotificationTranslator } from '@/lib/notifications/cardContent';
@@ -269,10 +269,12 @@ function UpcomingRow({
 }) {
   const { game, note } = round;
   const teeOff = game.scheduled_tee_off_at ? new Date(game.scheduled_tee_off_at) : null;
-  const block = teeOff ? formatDateBlockOsloLocale(teeOff, locale) : null;
-  const time = teeOff ? formatTeeOffTimeLocale(teeOff, locale) : null;
+  // #3099: the round's own clock; «lokal tid» follows the time for another zone.
+  const zone = game.timezone;
+  const block = teeOff ? formatDateBlockOsloLocale(teeOff, locale, zone) : null;
+  const time = teeOff ? formatTeeOffClockLocale(teeOff, locale, zone) : null;
   const when = teeOff
-    ? t('teeOff', { date: formatTeeOffDateLocale(teeOff, locale), time: time ?? '' })
+    ? t('teeOff', { date: formatTeeOffDateLocale(teeOff, locale, zone), time: time ?? '' })
     : null;
 
   // The line under the name: why the round will not start by itself, or the

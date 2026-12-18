@@ -3,6 +3,7 @@ import { redirect } from '@/i18n/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { formatTeeOffLongParts } from '@/lib/i18n/format';
+import { teeOffZoneSuffix } from '@/lib/format/zoneTime';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { roundInviteLinkPath } from '@/lib/appLinks/appLinkPaths';
 import { isPubliclyViewable, signupShareUrl } from '@/lib/games/publicSignupVisibility';
@@ -59,11 +60,14 @@ export default async function PlakatPage({ params }: { params: Params }) {
   );
 
   // #2270: Oslo wall-clock, not the UTC server's — otherwise 09:20 shows as 07:20.
+  // #3099: the round's own clock; «lokal tid» goes on a small line of its own.
   const teeOffParts = game.scheduled_tee_off_at
     ? formatTeeOffLongParts(game.scheduled_tee_off_at, locale, {
         weekday: true,
+        zone: game.timezone,
       })
     : null;
+  const zoneNote = teeOffZoneSuffix(game.timezone, locale).trim();
   const teeOff = teeOffParts ? `${teeOffParts.date} · ${teeOffParts.time}` : null;
 
   return (
@@ -84,6 +88,7 @@ export default async function PlakatPage({ params }: { params: Params }) {
         <div className="mt-3 space-y-1 font-sans text-base text-muted">
           {game.courses?.name && <p>{game.courses.name}</p>}
           {teeOff && <p>{teeOff}</p>}
+          {teeOff && zoneNote && <p className="text-xs">{zoneNote}</p>}
         </div>
 
         <div

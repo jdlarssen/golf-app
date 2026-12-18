@@ -31,6 +31,33 @@ function open(over: Partial<DiscoverableOpenGame>): DiscoverableOpenGame {
 }
 
 describe('Terminliste', () => {
+  // #3099: 06:00 UTC on Sunday 2026-12-20 is 10:00 in Dubai (07:00 in Oslo).
+  it('a round in another zone shows its own clock, with «lokal tid» in the column', () => {
+    render(
+      <Terminliste
+        data={{
+          clubGames: [],
+          friendGames: [],
+          pendingRequests: [],
+          openGames: [
+            open({ id: 'dubai', name: 'Dubairunden', short_id: 'dbai0001', scheduled_tee_off_at: '2026-12-20T06:00:00Z', timezone: 'Asia/Dubai' }),
+            open({ id: 'oslo', name: 'Osloturen', short_id: 'oslo0001', scheduled_tee_off_at: '2026-12-20T06:00:00Z' }),
+          ],
+        }}
+        socialProof={{}}
+        seats={new Map()}
+        filter="alle"
+        now={NOW}
+      />,
+    );
+    const dubai = screen.getByRole('link', { name: 'Meld meg på Dubairunden' }).closest('li') as HTMLElement;
+    expect(dubai.querySelector('time')).toHaveTextContent('10:00');
+    expect(dubai).toHaveTextContent('lokal tid');
+    const oslo = screen.getByRole('link', { name: 'Meld meg på Osloturen' }).closest('li') as HTMLElement;
+    expect(oslo.querySelector('time')).toHaveTextContent('07:00');
+    expect(oslo).not.toHaveTextContent('lokal tid');
+  });
+
   it('renders chips, days, the three kinds of rows and the create card', () => {
     const seats = new Map<string, GameSeats>([
       ['capped', { kind: 'capped', cap: 40, held: 8 }],

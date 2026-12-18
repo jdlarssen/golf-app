@@ -19,6 +19,7 @@ import { buildNotificationText } from '@/lib/notifications/cardContent';
 import { notificationDestination } from '@/lib/notifications/deeplink';
 import { withReadMarker } from '@/lib/notifications/readMarker';
 import { getInboxTranslator } from '@/lib/notifications/inboxTranslator';
+import { resolveMailLocale } from '@/lib/mail/i18n';
 import type { NotificationKind, NotificationPayload } from '@/lib/notifications/types';
 
 type SubRow = { id: string; endpoint: string; p256dh: string; auth: string };
@@ -80,7 +81,7 @@ export async function sendPushToUser<K extends NotificationKind>(opts: {
     if (rows.length === 0 && apnsTokens.length === 0 && fcmTokens.length === 0) return;
 
     const t = await getInboxTranslator(opts.locale);
-    const { title, detail } = buildNotificationText(opts.kind, opts.payload, t);
+    const { title, detail } = buildNotificationText(opts.kind, opts.payload, t, resolveMailLocale(opts.locale));
     const destination =
       notificationDestination({ kind: opts.kind, payload: opts.payload }) ?? '/';
     // Same url for every channel: the page the tap opens reads the marker.

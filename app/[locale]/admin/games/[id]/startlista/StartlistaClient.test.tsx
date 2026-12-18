@@ -101,4 +101,25 @@ describe('StartlistaClient', () => {
       expect(screen.getByTestId(`tee-interval-${m}`)).toHaveAttribute('aria-pressed', 'false');
     }
   });
+
+  it('#3099: the times of a round in another zone sit on its clock, with «lokal tid» on the line over the cards', () => {
+    render(
+      <StartlistaClient
+        gameId="g"
+        players={PLAYERS}
+        focus={null}
+        headingId="h2"
+        startTimes={{
+          gameMode: 'solo_strokeplay',
+          teamSize: 1,
+          teeOffAt: '2026-12-20T06:00:00.000Z',
+          interval: 12,
+          zone: 'Asia/Dubai',
+        }}
+      />,
+    );
+    expect(screen.getByTestId('tee-interval')).toHaveTextContent('10:00 lokal tid');
+    // 06:00Z is 10:00 in Dubai (Oslo would say 07:00); the first card carries the bare clock.
+    expect(screen.getByRole('heading', { name: '10:00 Flight 1' })).toBeInTheDocument();
+  });
 });

@@ -13,6 +13,9 @@
  * lib/format are for *display*, not for the absolute .ics timestamp.
  */
 
+import { formatTeeOffTime } from '@/lib/format/teeOff';
+import { OSLO_ZONE, teeOffZoneSuffix } from '@/lib/format/zoneTime';
+
 export type TeeOffIcsInput = {
   /** Stable, globally-unique event id, e.g. `teeoff-${gameId}@tornygolf.no`. */
   uid: string;
@@ -29,6 +32,15 @@ export type TeeOffIcsInput = {
   summary: string;
   /** Localised DESCRIPTION (may contain a link back to the game). */
   description: string;
+  /**
+   * #3099: `games.timezone`. The event time stays UTC; for a round outside
+   * Oslo the DESCRIPTION gets one more line, «kl. 10:00 lokal tid», so the
+   * round's own clock is readable beside the calendar's converted time.
+   * Missing or Oslo = no extra line.
+   */
+  zone?: string | null;
+  /** Language of the extra DESCRIPTION line (default Norwegian). */
+  locale?: string;
   /** Injected "now" for DTSTAMP (testability). */
   dtstamp: Date;
 };
@@ -99,6 +111,17 @@ function alarmTrigger(minutes: number): string {
   return minutes % 60 === 0 ? `-PT${minutes / 60}H` : `-PT${minutes}M`;
 }
 
+/** The DESCRIPTION: the caller's text, plus the round's own clock when it is not Oslo's (#3099). */
+function describe(input: TeeOffIcsInput): string {
+  const zone = input.zone || OSLO_ZONE;
+  const locale = input.locale ?? 'no';
+  const suffix = teeOffZoneSuffix(zone, locale);
+  if (!suffix) return input.description;
+  const clock = `${formatTeeOffTime(input.teeOffAt, zone)}${suffix}`;
+  const line = locale === 'en' ? `at ${clock}` : `kl. ${clock}`;
+  return `${input.description}\n${line}`;
+}
+
 export function buildTeeOffIcs(input: TeeOffIcsInput): string {
   const start = input.teeOffAt;
   const end = new Date(start.getTime() + input.durationMinutes * 60_000);
@@ -122,7 +145,7 @@ export function buildTeeOffIcs(input: TeeOffIcsInput): string {
     lines.push(textProp('LOCATION', trimmedCourse));
   }
 
-  lines.push(textProp('DESCRIPTION', input.description));
+  lines.push(textProp('DESCRIPTION', describe(input)));
 
   if (input.reminderMinutes > 0) {
     lines.push(

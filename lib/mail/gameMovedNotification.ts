@@ -8,12 +8,13 @@
 // reaches the move that set it off.
 //
 // Locale-aware (#594): the text comes from the `mail` catalog for the
-// recipient's locale, and the tee-off is formatted there in Oslo time.
+// recipient's locale, and the tee-off is formatted on the round's clock (#3099).
 
 import { gameMailUrl, getMailTranslator, resolveMailLocale, mailUrl } from './i18n';
 import { sendMail } from './send';
 import { mailWordmarkHtml } from './wordmark';
 import { escapeHtml } from './escapeHtml';
+import { teeOffMessageParts } from '@/lib/i18n/format';
 
 export type GameMovedNotificationParams = {
   to: string;
@@ -25,6 +26,8 @@ export type GameMovedNotificationParams = {
   gameId: string;
   /** The new tee-off, ISO. */
   teeOffAt: string;
+  /** #3099: the round's zone (`games.timezone`); absent = Europe/Oslo. */
+  timezone?: string | null;
   /** The course or tee changed in the same save («Rediger»). */
   courseChanged: boolean;
   /** The recipient's locale (#594). Usually undefined → Norwegian. */
@@ -32,10 +35,11 @@ export type GameMovedNotificationParams = {
 };
 
 export async function sendGameMovedNotification(params: GameMovedNotificationParams): Promise<void> {
-  const { to, recipientFirstName, gameName, gameId, teeOffAt, courseChanged, locale } = params;
+  const { to, recipientFirstName, gameName, gameId, teeOffAt, timezone, courseChanged, locale } = params;
   const loc = resolveMailLocale(locale);
   const t = await getMailTranslator(locale);
-  const teeOffMs = Date.parse(teeOffAt);
+  // #3099: day and clock on the round's clock, with «lokal tid» for another zone.
+  const when = teeOffMessageParts(teeOffAt, loc, timezone);
 
   const subject = t('gameMoved.subject', { gameName });
   const gameUrl = gameMailUrl(locale, gameId);
@@ -47,12 +51,12 @@ export async function sendGameMovedNotification(params: GameMovedNotificationPar
 
   const bodyHtml = t.markup(courseChanged ? 'gameMoved.bodyCourseChanged' : 'gameMoved.body', {
     gameName: escapeHtml(gameName),
-    teeOffAt: teeOffMs,
+    ...when,
     strong: (c) => `<strong>${c}</strong>`,
   });
   const bodyText = courseChanged
-    ? t('gameMoved.bodyTextCourseChanged', { gameName, teeOffAt: teeOffMs })
-    : t('gameMoved.bodyText', { gameName, teeOffAt: teeOffMs });
+    ? t('gameMoved.bodyTextCourseChanged', { gameName, ...when })
+    : t('gameMoved.bodyText', { gameName, ...when });
 
   const footerHtml = t.markup('gameMoved.footer', {
     link: (c) =>

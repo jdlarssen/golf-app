@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { formatTeeOffDateLocale, formatTeeOffTimeLocale } from '@/lib/i18n/format';
+import { teeOffZoneSuffix } from '@/lib/format/zoneTime';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
@@ -113,10 +114,11 @@ export async function OrganiserGameView({
                   {teeOffDate ? (
                     <>
                       <p className="mt-1 font-serif text-[22px] font-semibold tracking-[-0.02em] text-text tabular-nums">
-                        {formatTeeOffTimeLocale(teeOffDate, locale)}
+                        {formatTeeOffTimeLocale(teeOffDate, locale, game.timezone)}
                       </p>
                       <p className="mt-1 text-[11px] text-muted">
-                        {formatTeeOffDateLocale(teeOffDate, locale)}
+                        {formatTeeOffDateLocale(teeOffDate, locale, game.timezone)}
+                        {teeOffZoneSuffix(game.timezone, locale) && ` ·${teeOffZoneSuffix(game.timezone, locale)}`}
                       </p>
                     </>
                   ) : (

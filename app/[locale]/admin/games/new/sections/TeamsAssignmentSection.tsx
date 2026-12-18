@@ -75,7 +75,12 @@ import {
   teamNumberRange,
 } from '@/lib/games/teamFormatLimits';
 import { formatHcpDisplay } from '@/lib/handicap/signFormat';
-import { formatListLocale, formatNumber, formatTeeOffTimeLocale } from '@/lib/i18n/format';
+import {
+  formatListLocale,
+  formatNumber,
+  formatTeeOffClockLocale,
+  formatTeeOffTimeLocale,
+} from '@/lib/i18n/format';
 import { playerName, playerShortName } from '@/lib/names/playerName';
 import { teamsAssignmentParts } from '@/lib/wizard/teamsScreenRules';
 import { PlayerTeeChips } from './PlayerTeeChips';
@@ -196,14 +201,18 @@ function StartTimesPart({
   const t = useTranslations('wizard.sections.teams');
   const locale = useLocale() as AppLocale;
   const { startGroups, teeIntervalMinutes, setTeeIntervalMinutes, isBestBall, teamByPlayer } = state;
-  const clock = (iso: string) => formatTeeOffTimeLocale(new Date(iso), locale);
+  // #3099: the times are on the round's clock. The rows' narrow time column
+  // shows the bare clock; the lines of text say «lokal tid».
+  const zone = state.teeOffZone;
+  const clock = (iso: string) => formatTeeOffTimeLocale(new Date(iso), locale, zone);
+  const clockText = (iso: string) => formatTeeOffClockLocale(new Date(iso), locale, zone);
   const first = startGroups[0]?.teeOffAt ?? null;
   const aside =
     first == null
       ? undefined
       : teeIntervalMinutes == null
-        ? t('startTimesAllOut', { time: clock(first) })
-        : t('startTimesFirstOut', { time: clock(first) });
+        ? t('startTimesAllOut', { time: clockText(first) })
+        : t('startTimesFirstOut', { time: clockText(first) });
   /** The teams in a group, in order: «Lag 3», or «Lag 1 og 2» for two pairs. */
   const teamsOf = (players: readonly { user_id: string }[]) =>
     [...new Set(players.map((p) => teamByPlayer[p.user_id]).filter((n) => n !== undefined))].sort(
@@ -222,8 +231,8 @@ function StartTimesPart({
     second?.teeOffAt == null || teeIntervalMinutes == null
       ? t('startTimesNote')
       : isBestBall
-        ? t('startTimesNoteFlight', { time: clock(second.teeOffAt), flight: second.group })
-        : t('startTimesNoteTeam', { time: clock(second.teeOffAt), team: teamsOf(second.players)[0] ?? second.group });
+        ? t('startTimesNoteFlight', { time: clockText(second.teeOffAt), flight: second.group })
+        : t('startTimesNoteTeam', { time: clockText(second.teeOffAt), team: teamsOf(second.players)[0] ?? second.group });
 
   return (
     <section data-testid="start-times">

@@ -29,6 +29,7 @@ function inviteRow(
         game_mode: 'stableford',
         mode_config: { kind: 'stableford', team_size: 1 },
         scheduled_tee_off_at: null,
+        timezone: 'Asia/Dubai',
         status,
         courses: { name: 'Bogstad' },
         tee_box: teeBox,
@@ -74,6 +75,15 @@ describe('getInviteLoginContext — card fields (#2266)', () => {
       modeConfig: { kind: 'stableford', team_size: 1 },
       teeName: 'Gul',
     });
+  });
+
+  it('carries the round\'s time zone (#3099)', async () => {
+    adminMock = buildSupabaseMock([inviteRow('scheduled')]);
+    const { getInviteLoginContext } = await import('./getInviteLoginContext');
+
+    const ctx = await getInviteLoginContext(TOKEN);
+
+    expect(ctx?.teeOffZone).toBe('Asia/Dubai');
   });
 
   it('a game without a tee box gives teeName null', async () => {

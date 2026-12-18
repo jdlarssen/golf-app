@@ -208,6 +208,28 @@ describe('getDiscoverableGames', () => {
     ]);
   });
 
+  it('a round in another zone keeps its zone in the row (#3099)', async () => {
+    playerRows.mockReturnValue({ data: [] });
+    requestRows.mockReturnValue({ data: [] });
+    openGamesRows.mockReturnValue({
+      data: [
+        visibleRow({
+          id: 'g2',
+          name: 'Dubairunden',
+          scheduled_tee_off_at: '2026-12-20T06:00:00Z',
+          registration_mode: 'open',
+          timezone: 'Asia/Dubai',
+          courses: { name: 'Hauger' },
+        }),
+      ],
+    });
+
+    const { getDiscoverableGames } = await import('./getDiscoverableGames');
+    const result = await getDiscoverableGames('u1');
+
+    expect(result.openGames[0]).toMatchObject({ id: 'g2', timezone: 'Asia/Dubai' });
+  });
+
   it('query filtrerer på open + manual_approval (invite_only ekskluderes)', async () => {
     playerRows.mockReturnValue({ data: [] });
     requestRows.mockReturnValue({ data: [] });

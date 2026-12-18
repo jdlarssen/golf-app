@@ -7,6 +7,7 @@ import {
   formatShortOsloDayMonthLocale,
 } from '@/lib/i18n/format';
 import { osloYearWindow } from '@/lib/format/osloCalendar';
+import { teeOffZoneSuffix } from '@/lib/format/zoneTime';
 import type { AppLocale } from '@/i18n/routing';
 import { formatWholeHcpDisplay } from '@/lib/handicap/signFormat';
 import { SmartLink } from '@/components/ui/SmartLink';
@@ -141,6 +142,8 @@ type GameRow = {
   started_at: string | null;
   ended_at: string | null;
   scheduled_tee_off_at: string | null;
+  // #3099: the round's zone; its tee-off is shown on this clock.
+  timezone: string;
   created_at: string;
   side_tournament_enabled: boolean;
   side_ld_count: number;
@@ -306,7 +309,7 @@ export default async function GameDetailPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, league_round_id, source_game_id, mode_config, hcp_allowance_pct, require_peer_approval, course_id, tee_box_id, hole_segment, start_type, started_at, ended_at, scheduled_tee_off_at, created_at, side_tournament_enabled, side_ld_count, side_ctp_count, registration_mode, registration_type, short_id, signups_closed_at, signup_deadline, entry_fee_kr, spectate_token, prizes, created_by, courses(name), tee_boxes(name)',
+      'id, name, status, game_mode, league_round_id, source_game_id, mode_config, hcp_allowance_pct, require_peer_approval, course_id, tee_box_id, hole_segment, start_type, started_at, ended_at, scheduled_tee_off_at, timezone, created_at, side_tournament_enabled, side_ld_count, side_ctp_count, registration_mode, registration_type, short_id, signups_closed_at, signup_deadline, entry_fee_kr, spectate_token, prizes, created_by, courses(name), tee_boxes(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -675,14 +678,16 @@ async function buildSections({
   // auto-start sentence quotes exactly the time the organiser sees above.
   // Null when the game has no tee-off (liga/cup-generated rows): no tee-off
   // means the cron sweep never auto-starts it, so the CTA copy stays silent.
+  // #3099: on the round's clock (`games.timezone`), «lokal tid» after it for
+  // a round outside Norway.
   const teeOffLabel = game.scheduled_tee_off_at
     ? formatDateTime(game.scheduled_tee_off_at, locale as AppLocale, {
-        timeZone: 'Europe/Oslo',
+        timeZone: game.timezone,
         day: '2-digit',
         month: 'short',
         hour: '2-digit',
         minute: '2-digit',
-      })
+      }) + teeOffZoneSuffix(game.timezone, locale)
     : null;
 
   // Lag-terminologi: matchplay bruker «Side» i stedet for «Lag» (golf-standard

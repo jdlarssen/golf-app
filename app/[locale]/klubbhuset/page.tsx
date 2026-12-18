@@ -9,7 +9,7 @@ import { SmartLink } from '@/components/ui/SmartLink';
 import { SectionError } from '@/components/ui/SectionError';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { ArrangedRoundsView } from '@/components/games/ArrangedRoundsView';
-import { formatTeeOffDateLocale, formatTeeOffTimeLocale } from '@/lib/i18n/format';
+import { formatTeeOffClockLocale, formatTeeOffDateLocale } from '@/lib/i18n/format';
 import { first } from '@/lib/url/searchParams';
 import type { AppLocale } from '@/i18n/routing';
 import { localizeGameName } from '@/lib/games/autoGameName';
@@ -151,8 +151,8 @@ function ArrangedList({
                   )}
                   {teeOff && (
                     <span className="mt-1 block truncate text-xs tabular-nums text-muted">
-                      {formatTeeOffDateLocale(teeOff, locale)}{' '}
-                      {teeOffAt(formatTeeOffTimeLocale(teeOff, locale))}
+                      {formatTeeOffDateLocale(teeOff, locale, g.timezone)}{' '}
+                      {teeOffAt(formatTeeOffClockLocale(teeOff, locale, g.timezone))}
                     </span>
                   )}
                 </div>

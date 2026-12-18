@@ -31,6 +31,8 @@ type GameLookup = {
   id: string;
   status: string;
   scheduled_tee_off_at: string | null;
+  /** #3099: the zone the tee-off clock is in. */
+  timezone: string;
   league_round_id: string | null;
 };
 
@@ -79,7 +81,7 @@ function readGames(gameIds: string[]): Promise<GameLookup[]> {
   return readInChunks(gameIds, (slice) =>
     getAdminClient()
       .from('games')
-      .select('id, status, scheduled_tee_off_at, league_round_id')
+      .select('id, status, scheduled_tee_off_at, timezone, league_round_id')
       .in('id', slice),
   ) as Promise<GameLookup[]>;
 }
@@ -345,6 +347,7 @@ export async function loadInboxBoard(client: InboxClient, userId: string): Promi
     staleIds: stale.map((row) => row.id),
     settledIds,
     teeOffByGame: Object.fromEntries(games.map((g) => [g.id, g.scheduled_tee_off_at])),
+    timezoneByGame: Object.fromEntries(games.map((g) => [g.id, g.timezone])),
     resultByGame: Object.fromEntries(ownRows.map((r) => [r.game_id, r.result_summary])),
     finishedGameIds: games.filter((g) => g.status === 'finished').map((g) => g.id),
     leagueFlightGameIds: games.filter((g) => g.league_round_id != null).map((g) => g.id),

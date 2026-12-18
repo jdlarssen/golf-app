@@ -36,7 +36,7 @@ import {
   formatDate,
   formatListLocale,
   formatShortDayMonthLocale,
-  formatTeeOffTimeLocale,
+  formatTeeOffClockLocale,
 } from '@/lib/i18n/format';
 import { formatHcpDisplay } from '@/lib/handicap/signFormat';
 import { nameInitials } from '@/lib/names/initials';
@@ -59,6 +59,8 @@ type GameRow = {
   game_mode: GameMode;
   mode_config: { team_size?: number } | null;
   scheduled_tee_off_at: string | null;
+  // #3099: the round's zone; its tee-off is shown on this clock.
+  timezone: string;
   signups_closed_at: string | null;
   signup_deadline: string | null;
   registration_cap: number | null;
@@ -217,7 +219,7 @@ export default async function PåmeldingerPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, short_id, status, registration_mode, registration_type, game_mode, mode_config, scheduled_tee_off_at, signups_closed_at, signup_deadline, registration_cap, waitlist_enabled, group_id, courses(name)',
+      'id, name, short_id, status, registration_mode, registration_type, game_mode, mode_config, scheduled_tee_off_at, timezone, signups_closed_at, signup_deadline, registration_cap, waitlist_enabled, group_id, courses(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -386,9 +388,10 @@ async function statusLineText(
   return t('statusLine', {
     state: stateLabel,
     when: t('when', {
-      weekday: formatDate(teeOff, locale, { timeZone: 'Europe/Oslo', weekday: 'long' }),
-      dayMonth: formatShortDayMonthLocale(teeOff, locale),
-      time: formatTeeOffTimeLocale(teeOff, locale),
+      // #3099: the round's clock.
+      weekday: formatDate(teeOff, locale, { timeZone: game.timezone, weekday: 'long' }),
+      dayMonth: formatShortDayMonthLocale(teeOff, locale, game.timezone),
+      time: formatTeeOffClockLocale(teeOff, locale, game.timezone),
     }),
   });
 }

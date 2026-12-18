@@ -45,6 +45,7 @@ type TerminGame = Pick<
   | 'mode_config'
   | 'hole_segment'
   | 'start_type'
+  | 'timezone'
 >;
 
 export type TerminEntry = TerminGame & {
@@ -67,6 +68,7 @@ function pickGame(game: TerminGame): TerminGame {
     mode_config: game.mode_config,
     hole_segment: game.hole_segment,
     start_type: game.start_type,
+    timezone: game.timezone,
   };
 }
 

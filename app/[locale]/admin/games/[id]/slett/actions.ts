@@ -39,7 +39,7 @@ export async function deleteGame(formData: FormData) {
   // #2481: tee-off, course and cup/league ties for the cancellation notice.
   const { data: game } = await supabase
     .from('games')
-    .select('id, name, status, prizes, created_by, scheduled_tee_off_at, tournament_id, league_round_id, courses(name)')
+    .select('id, name, status, prizes, created_by, scheduled_tee_off_at, timezone, tournament_id, league_round_id, courses(name)')
     .eq('id', gameId)
     .maybeSingle<{
       id: string;
@@ -48,6 +48,7 @@ export async function deleteGame(formData: FormData) {
       prizes: unknown;
       created_by: string;
       scheduled_tee_off_at: string | null;
+      timezone: string;
       tournament_id: string | null;
       league_round_id: string | null;
       courses: { name: string } | null;
@@ -159,6 +160,8 @@ async function sendCancellationNotices(
   game: {
     name: string;
     scheduled_tee_off_at: string | null;
+    /** #3099: the round's zone, for the clock the notice shows. */
+    timezone?: string;
     courses: { name: string } | null;
   },
   notice: { recipients: CancellationRecipient[]; message: string | undefined },
@@ -173,6 +176,7 @@ async function sendCancellationNotices(
   const payload: NotificationPayload<'game_cancelled'> = {
     game_name: game.name,
     tee_off_at: game.scheduled_tee_off_at,
+    ...(game.timezone ? { timezone: game.timezone } : {}),
     course_name: courseName,
     organizer_name: organizerName,
     ...(message ? { message } : {}),
@@ -202,6 +206,7 @@ async function sendCancellationNotices(
           playerFirstName: firstName(r.name),
           gameName: game.name,
           teeOffAt: game.scheduled_tee_off_at,
+          timezone: game.timezone,
           courseName,
           organizerName,
           message,
