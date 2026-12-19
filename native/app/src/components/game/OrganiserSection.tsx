@@ -34,7 +34,7 @@
 // en note der trekk-knappen skulle vært. Nå står knappen, og den går via
 // `/api/games/[id]/withdraw-self` — én rute, samme kjerne som nettsiden, og
 // vakta står urørt.
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -64,9 +64,11 @@ import { ChevronIcon, PlussIcon } from '../icons/Icons';
 import { WebLinkButton } from '../WebLinkButton';
 import { GuestForm } from '../create/GuestForm';
 import { teeAvailabilityOf, teeChoiceFromDb } from '../../../../../lib/games/teeChoice';
-import { TeeCategorySign } from '../create/TeeCategorySign';
+import { clampGenderToTee } from '../../../../../lib/games/clampGenderToTee';
+import { PlayerTeeSigns, playerTeeOf } from '../create/TeeSign';
+import { teeAvailability } from '../../lib/teeChoice';
 import { PaymentOverview } from './PaymentOverview';
-import { fetchRosterCandidates, type RosterCandidate } from '../../data/createGame';
+import { fetchCourseTees, fetchRosterCandidates, type RosterCandidate, type TeeOption } from '../../data/createGame';
 import { inviteToGame } from '../../data/inviteToGame';
 import { addGuestRows, type CreatedGuest } from '../../data/guests';
 import { toTeeBoxRatings } from '../../data/startBlock';
@@ -78,6 +80,7 @@ import {
   reopenScorecard,
   setPlayerFlight,
   setPlayerTeam,
+  setPlayerTee,
   setPlayerTeeGender,
   undoWithdrawPlayer,
   withdrawPlayer,
@@ -182,6 +185,25 @@ export function OrganiserSection({
   const [adjusting, setAdjusting] = useState(false);
 
   const { game } = bundle;
+
+  // #3105: banens tee-er til tee-tegnet, bare før start. Best-effort: feiler
+  // lesingen (uten nett), står bare kategoritegnet, som før.
+  const [courseTees, setCourseTees] = useState<{ courseId: string; tees: TeeOption[] } | null>(null);
+  const teesFor = game.status === 'scheduled' ? game.courseId : null;
+  useEffect(() => {
+    if (!teesFor) return;
+    let cancelled = false;
+    void fetchCourseTees(teesFor)
+      .then((tees) => {
+        if (!cancelled) setCourseTees({ courseId: teesFor, tees });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [teesFor]);
+  const tees = courseTees && courseTees.courseId === teesFor ? courseTees.tees : [];
+  const roundTee = tees.find((t) => t.id === game.teeBoxId) ?? null;
 
   /**
    * Kjør én roster-skriving.
@@ -467,6 +489,11 @@ export function OrganiserSection({
           // #3105: teen spilleren spiller fra; kategorien sjekkes mot den.
           const playerRatings = player.teeBoxId ? toTeeBoxRatings(effectiveTee(bundle, player).ratings) : teeRatings;
           const playerAvail = player.teeBoxId ? teeAvailabilityOf(playerRatings) : teeAvail;
+          // En egen tee som ikke står i lista (arkivert): ingen tee-tegn på raden,
+          // bare kategorien mot bundelens tall, så tegnet aldri viser feil tee.
+          const rowTees = player.teeBoxId && !tees.some((t) => t.id === player.teeBoxId) ? [] : tees;
+          const rowTee = rowTees.length > 0 ? playerTeeOf(rowTees, roundTee, player.teeBoxId) : null;
+          const rowAvail = rowTee ? teeAvailability(rowTee) : playerAvail;
           return (
             <View
               key={player.userId}
@@ -499,16 +526,33 @@ export function OrganiserSection({
 
               {scheduled ? (
                 <View style={styles.teeRow}>
-                  <TeeCategorySign
-                    testID={`organiser-tee-${player.userId}`}
+                  <PlayerTeeSigns
+                    teeTestID={`organiser-tee-chip-${player.userId}`}
+                    categoryTestID={`organiser-tee-${player.userId}`}
                     playerName={displayName(player)}
-                    value={teeChoiceFromDb(player.teeGender)}
-                    availability={playerAvail}
-                    ratings={playerRatings}
+                    tees={rowTees}
+                    roundTee={rowTees.length > 0 ? roundTee : null}
+                    teeBoxId={player.teeBoxId}
+                    category={teeChoiceFromDb(player.teeGender)}
                     // Bundelen har ikke indeksen, så arket viser ikke banehandicapet her.
                     hcpIndex={null}
+                    fallbackAvailability={playerAvail}
+                    fallbackRatings={playerRatings}
                     disabled={busy}
-                    onPick={(g) => void run(() => setPlayerTeeGender(game.id, player.userId, g, playerAvail))}
+                    onTeeBox={(teeId) =>
+                      void run(async () => {
+                        const moved = await setPlayerTee(game.id, player.userId, teeId);
+                        if (!moved.ok) return moved;
+                        // Kategorien klemmes mot den nye teen, som nettets
+                        // `setPlayerTeeBox`: et sett teen ikke rater, stopper starten.
+                        const current = teeChoiceFromDb(player.teeGender);
+                        const newAvail = teeAvailability(rowTees.find((t) => t.id === teeId) ?? null);
+                        return clampGenderToTee(current, newAvail) === current
+                          ? moved
+                          : setPlayerTeeGender(game.id, player.userId, current, newAvail);
+                      })
+                    }
+                    onCategory={(g) => void run(() => setPlayerTeeGender(game.id, player.userId, g, rowAvail))}
                   />
                 </View>
               ) : null}

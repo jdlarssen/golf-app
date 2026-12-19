@@ -25,10 +25,12 @@
 //     kvittering. Knappen forsvinner når bundelen er hentet på nytt, så uten
 //     kvitteringen ville arrangøren ikke visst at noe skjedde.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { BundlePlayer, GameBundle } from '../../data/gameBundle';
-import { reopenScorecard, setPlayerTeam, setPlayerTeeGender, withdrawPlayer } from '../../data/rosterActions';
+import { reopenScorecard, setPlayerTeam, setPlayerTee, setPlayerTeeGender, withdrawPlayer } from '../../data/rosterActions';
+import { fetchCourseTees, type TeeOption } from '../../data/createGame';
+import { PALETTES } from '../../theme';
 import { startRoundNow } from '../../data/startGame';
 import { withdrawSelf } from '../../data/withdrawSelf';
 import { inviteToGame } from '../../data/inviteToGame';
@@ -50,6 +52,8 @@ jest.mock('../../data/syncWorker', () => require('../../test/queueGateMock').dra
 
 jest.mock('../../data/createGame', () => ({
   fetchRosterCandidates: jest.fn(async () => []),
+  // #3105: banens tee-er til tee-tegnet. Tom som standard: bare kategoritegnet.
+  fetchCourseTees: jest.fn(async () => []),
 }));
 
 jest.mock('../../data/rosterActions', () => ({
@@ -58,6 +62,7 @@ jest.mock('../../data/rosterActions', () => ({
   reopenScorecard: jest.fn(async () => ({ ok: true, alreadyDone: false })),
   setPlayerFlight: jest.fn(async () => ({ ok: true, alreadyDone: false })),
   setPlayerTeam: jest.fn(async () => ({ ok: true, alreadyDone: false })),
+  setPlayerTee: jest.fn(async () => ({ ok: true, alreadyDone: false })),
   setPlayerTeeGender: jest.fn(async () => ({ ok: true, alreadyDone: false })),
   undoWithdrawPlayer: jest.fn(async () => ({ ok: true, alreadyDone: false })),
   withdrawPlayer: jest.fn(async () => ({ ok: true, alreadyDone: false })),
@@ -778,5 +783,114 @@ describe('OrganiserSection — «Endre tee»', () => {
     await fireEvent.press(screen.getByTestId(`organiser-tee-${MATE}`));
     // Rød har ikke tall for dame; rundens Gul har det.
     expect(screen.getByTestId(`organiser-tee-${MATE}-option-D`).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
+
+// #3097 tillegg 3: tee-tegnet ved siden av kategorien under «Styr spillere».
+describe('OrganiserSection — tee-tegnet (#3105)', () => {
+  const fetchCourseTeesMock = fetchCourseTees as jest.MockedFunction<typeof fetchCourseTees>;
+  const yellow = {
+    slope_mens: 125,
+    course_rating_mens: 70.1,
+    par_total_mens: 72,
+    slope_ladies: 112,
+    course_rating_ladies: 64.6,
+    par_total_ladies: 72,
+    slope_juniors: null,
+    course_rating_juniors: null,
+    par_total_juniors: null,
+  };
+  const GUL: TeeOption = { id: 'tee-1', name: 'Gul', color: 'yellow', hasMens: true, hasLadies: true, hasJuniors: false, ratings: yellow };
+  const ROD: TeeOption = {
+    id: 'tee-red',
+    name: 'Rød',
+    color: 'red',
+    hasMens: true,
+    hasLadies: false,
+    hasJuniors: false,
+    ratings: { ...yellow, slope_mens: 112, course_rating_mens: 64.6, slope_ladies: null, course_rating_ladies: null, par_total_ladies: null },
+  };
+  const borderOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).borderColor;
+
+  beforeEach(() => {
+    fetchCourseTeesMock.mockReset();
+    fetchCourseTeesMock.mockResolvedValue([GUL, ROD]);
+    (setPlayerTee as jest.Mock).mockClear();
+    (setPlayerTeeGender as jest.Mock).mockClear();
+  });
+
+  it('planlagt: tegnet viser rundens tee, og arket flytter spilleren til en annen', async () => {
+    const onChanged = jest.fn();
+    await render(
+      <OrganiserSection bundle={bundle('scheduled')} userId={ME} onChanged={onChanged} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
+    );
+    const chip = await screen.findByTestId(`organiser-tee-chip-${MATE}`);
+    expect(fetchCourseTeesMock).toHaveBeenCalledWith('course-1');
+    expect(chip).toHaveTextContent('Gul');
+    expect(borderOf(`organiser-tee-chip-${MATE}`)).toBe(PALETTES.light.border);
+    await fireEvent.press(chip);
+    expect(screen.getByTestId(`organiser-tee-chip-${MATE}-option-tee-1`)).toHaveTextContent(/rundens tee/);
+    await fireEvent.press(screen.getByTestId(`organiser-tee-chip-${MATE}-option-tee-red`));
+    await waitFor(() => {
+      expect(setPlayerTee).toHaveBeenCalledWith('game-1', MATE, 'tee-red');
+    });
+    // Herre rates av rød: kategorien står.
+    expect(setPlayerTeeGender).not.toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('en kategori den nye teen ikke rater, klemmes etter flyttingen', async () => {
+    const base = bundle('scheduled');
+    const b: GameBundle = {
+      ...base,
+      players: base.players.map((p) => (p.userId === MATE ? { ...p, teeGender: 'ladies' } : p)),
+    };
+    await render(
+      <OrganiserSection bundle={b} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
+    );
+    await fireEvent.press(await screen.findByTestId(`organiser-tee-chip-${MATE}`));
+    await fireEvent.press(screen.getByTestId(`organiser-tee-chip-${MATE}-option-tee-red`));
+    await waitFor(() => {
+      expect(setPlayerTeeGender).toHaveBeenCalledWith('game-1', MATE, 'D', { M: true, D: false, J: false });
+    });
+    expect((setPlayerTee as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+      (setPlayerTeeGender as jest.Mock).mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('en spiller fra en annen tee har et grønt tegn, og kategorien sjekkes mot den teen', async () => {
+    const base = bundle('scheduled');
+    const b: GameBundle = {
+      ...base,
+      players: base.players.map((p) => (p.userId === MATE ? { ...p, teeBoxId: 'tee-red', teeBoxName: 'Rød' } : p)),
+    };
+    await render(
+      <OrganiserSection bundle={b} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
+    );
+    const chip = await screen.findByTestId(`organiser-tee-chip-${MATE}`);
+    expect(chip).toHaveTextContent('Rød');
+    expect(borderOf(`organiser-tee-chip-${MATE}`)).toBe(PALETTES.light.primary);
+    expect(screen.getByTestId(`organiser-tee-chip-${ME}`)).toHaveTextContent('Gul');
+    await fireEvent.press(screen.getByTestId(`organiser-tee-${MATE}`));
+    expect(screen.getByTestId(`organiser-tee-${MATE}-option-D`).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId(`organiser-tee-${MATE}-tee-note`)).toHaveTextContent('Tallene gjelder Rød.');
+  });
+
+  it('startet: ingen tee-tegn, og teene hentes ikke', async () => {
+    await render(
+      <OrganiserSection bundle={bundle('active')} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
+    );
+    expect(screen.queryByTestId(`organiser-tee-chip-${MATE}`)).toBeNull();
+    expect(fetchCourseTeesMock).not.toHaveBeenCalled();
+  });
+
+  it('feiler lesingen, står bare kategoritegnet', async () => {
+    fetchCourseTeesMock.mockRejectedValue(new Error('offline'));
+    await render(
+      <OrganiserSection bundle={bundle('scheduled')} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
+    );
+    await waitFor(() => expect(fetchCourseTeesMock).toHaveBeenCalled());
+    expect(screen.getByTestId(`organiser-tee-${MATE}`)).toBeTruthy();
+    expect(screen.queryByTestId(`organiser-tee-chip-${MATE}`)).toBeNull();
   });
 });

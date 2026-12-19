@@ -246,28 +246,50 @@ export async function fetchCourses(): Promise<CourseOption[]> {
     id: course.id,
     name: course.name,
     nineHoles: course.nine_holes,
-    tees: (course.tee_boxes ?? [])
-      .filter((tee) => tee.archived_at === null)
-      .map((tee) => ({
-        id: tee.id,
-        name: tee.name,
-        color: isTeeColor(tee.color) ? tee.color : null,
-        ratings: teeBoxRatingsOf(tee),
-        hasMens:
-          tee.slope_mens !== null &&
-          tee.course_rating_mens !== null &&
-          tee.par_total_mens !== null,
-        hasLadies:
-          tee.slope_ladies !== null &&
-          tee.course_rating_ladies !== null &&
-          tee.par_total_ladies !== null,
-        hasJuniors:
-          tee.slope_juniors !== null &&
-          tee.course_rating_juniors !== null &&
-          tee.par_total_juniors !== null,
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'no')),
+    tees: toTeeOptions(course.tee_boxes),
   }));
+}
+
+/** De aktive teene på en bane, med kategoriene de rater, sortert på navn. */
+function toTeeOptions(rows: TeeBoxRow[] | null): TeeOption[] {
+  return (rows ?? [])
+    .filter((tee) => tee.archived_at === null)
+    .map((tee) => ({
+      id: tee.id,
+      name: tee.name,
+      color: isTeeColor(tee.color) ? tee.color : null,
+      ratings: teeBoxRatingsOf(tee),
+      hasMens:
+        tee.slope_mens !== null &&
+        tee.course_rating_mens !== null &&
+        tee.par_total_mens !== null,
+      hasLadies:
+        tee.slope_ladies !== null &&
+        tee.course_rating_ladies !== null &&
+        tee.par_total_ladies !== null,
+      hasJuniors:
+        tee.slope_juniors !== null &&
+        tee.course_rating_juniors !== null &&
+        tee.par_total_juniors !== null,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'no'));
+}
+
+/**
+ * #3105: teene på én bane, til tee-tegnet under «Styr spillere». Samme åpne
+ * lesing og samme filter som `fetchCourses`.
+ *
+ * @throws {Error} når spørringen feiler.
+ */
+export async function fetchCourseTees(courseId: string): Promise<TeeOption[]> {
+  const { data, error } = await supabase
+    .from('courses')
+    .select(COURSE_SELECT)
+    .eq('id', courseId)
+    .maybeSingle<CourseRow>();
+
+  if (error) throw new Error(`fetchCourseTees: ${error.message}`);
+  return toTeeOptions(data?.tee_boxes ?? null);
 }
 
 // -----------------------------------------------------------------------------
