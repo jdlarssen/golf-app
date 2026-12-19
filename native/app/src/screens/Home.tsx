@@ -122,7 +122,9 @@ import { DELETE_TEXT } from '../lib/cupDeleteCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, TAP, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, useTheme } from '../theme';
+// Egen linje: main har tatt TAP ut av linja over, og uten egen linje blir en rett sammenslåing stille ødelagt.
+import { TAP } from '../theme';
 import { PushPromptCard } from '../components/PushPromptCard';
 import { StatusBarBand } from '../components/StatusBarBand';
 
