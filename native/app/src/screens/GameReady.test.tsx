@@ -177,12 +177,14 @@ describe('delingsknappene', () => {
 });
 
 describe('«Gå til spillet» og en runde i gang', () => {
-  it('«Gå til spillet» legger spillet oppå kvitteringen, så tilbake fra spillet gir kvitteringen', async () => {
+  // Orkestratorens valg 19.12: spillet erstatter kvitteringen, så «… er klar»
+  // aldri dukker opp igjen når du går tilbake fra en runde.
+  it('«Gå til spillet» bytter kvitteringen ut med spillet', async () => {
     const navigation = await renderReady();
     expect(screen.getByTestId('game-ready-go-to-game')).toHaveTextContent('Gå til spillet');
     await fireEvent.press(screen.getByTestId('game-ready-go-to-game'));
-    expect(navigation.navigate).toHaveBeenCalledWith('GameHome', { gameId: GAME_ID });
-    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(navigation.replace).toHaveBeenCalledWith('GameHome', { gameId: GAME_ID });
+    expect(navigation.navigate).not.toHaveBeenCalled();
   });
 
   it('en runde startet med «Nå» viser kvitteringen uten lenke å dele', async () => {

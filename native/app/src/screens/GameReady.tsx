@@ -17,9 +17,9 @@
 // dele, for påmeldingen er stengt.
 //
 // Tilbake (`docs/user-flows.md` §Tilbake): publiseringen bytter veiviseren ut
-// med denne skjermen (regel 3), og «Gå til spillet» legger spillet oppå
-// (`openOrReturn`). Tilbake fra spillet gir kvitteringen, som på nettet, og
-// tilbake herfra går til Hjem.
+// med denne skjermen (regel 3), og «Gå til spillet» bytter den ut med spillet
+// (`backTo`, orkestratorens valg 19.12). Tilbake fra spillet går da til Hjem, så
+// «… er klar» aldri kommer igjen; nettet gir kvitteringen her. Tilbake herfra er Hjem.
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -34,7 +34,7 @@ import { GameLoadFailed } from '../components/GameLoadFailed';
 import { InvitationCard } from '../components/create/ReadyParts';
 import { Tap } from '../components/Tap';
 import { fetchGameReceipt, type GameReceipt } from '../data/gameReceipt';
-import { openOrReturn } from '../lib/backTo';
+import { backTo } from '../lib/backTo';
 import { cardWhenText, invitationWhen, teeName } from '../lib/readyCopy';
 import { RECEIPT_TEXT, receiptLine, receiptShareText, receiptTitle } from '../lib/receiptCopy';
 import { modeLabel } from '../lib/resultHero';
@@ -68,7 +68,7 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
     else setLoad((prev) => (prev.kind === 'ready' ? prev : { kind: 'failed', notFound: result.reason === 'not_found' }));
   }, [gameId, latest]);
 
-  // Hentes på nytt når du kommer tilbake fra spillet: lista kan ha endret seg der.
+  // Hentes på nytt når skjermen får fokus igjen, for eksempel etter delingsarket.
   useFocusEffect(
     useCallback(() => {
       void refresh();
@@ -139,7 +139,7 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
       <ReceiptActions
         shareUrl={shareUrl}
         shareText={receiptShareText(receipt.name, when)}
-        onGoToGame={() => openOrReturn(navigation, 'GameHome', { gameId })}
+        onGoToGame={() => backTo(navigation, 'GameHome', { gameId })}
       />
     </ScrollView>
   );
