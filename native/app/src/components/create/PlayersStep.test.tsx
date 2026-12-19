@@ -161,7 +161,8 @@ describe('«Tee per spiller» med kategoritegnet (kriterium 20)', () => {
     const sign = screen.getByTestId('create-tee-sign-me');
     expect(sign).toHaveTextContent('Herre');
     await fireEvent.press(sign);
-    expect(screen.getByTestId('create-tee-sign-me-sheet')).toBeTruthy();
+    // Nettets `categorySheetTitle`, som tee-arkets «… spiller fra» (tegningen 18.12).
+    expect(screen.getByTestId('create-tee-sign-me-sheet')).toHaveTextContent(/Kari Nordmann spiller som/);
     expect(screen.getByTestId('create-tee-sign-me-option-M')).toHaveTextContent(/CR 70,1 · Slope 125/);
     // 23,6 × 125 / 113 + (70,1 − 72) = 24,2 → 24.
     expect(screen.getByTestId('create-tee-sign-me-handicap')).toHaveTextContent('Banehandicap blir 24');
