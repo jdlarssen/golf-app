@@ -524,6 +524,18 @@ describe('shimmen mater den delte byggeren', () => {
   });
 });
 
+describe('#3099: telefonens tidssone', () => {
+  it('sender sonen i `timezone`, som nettets skjulte felt', () => {
+    const form = draftToFormData(draft({ gameMode: 'stableford', timezone: 'Asia/Dubai' }));
+    expect(form.get('timezone')).toBe('Asia/Dubai');
+  });
+
+  it('uten sone står feltet tomt, og den delte regelen gir Oslo', () => {
+    const form = draftToFormData(draft({ gameMode: 'stableford' }));
+    expect(form.get('timezone')).toBe('');
+  });
+});
+
 describe('feltnavn webben er fasit for', () => {
   it('bruker checkbox-semantikk («on») for makker-godkjenning', () => {
     const off = draftToFormData(draft({ gameMode: 'stableford' }));

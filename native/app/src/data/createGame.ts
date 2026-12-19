@@ -53,6 +53,7 @@ import {
   parsePrizesFromFormData,
   resolveTeeOffForSave,
   signupDeadlineAfterTeeOff,
+  teeOffZoneFromForm,
   type GameValidationErrorCode,
 } from '../../../../lib/games/gamePayload';
 import { parseSideTournamentFromFormData } from '../../../../lib/games/sideTournamentPayload';
@@ -567,9 +568,11 @@ export async function publishGame(
   // tiden er publiseringsøyeblikket, så tiden på stegene etter kan aldri gjøre
   // den passert. Runden er planlagt med tee-off nå, og starter av seg selv som
   // en «Nå»-runde fra nettet.
+  // #3099: telefonens sone, sjekket av den delte regelen (ugyldig eller tom
+  // gir Oslo). Runden beholder den.
+  const timezone = teeOffZoneFromForm(asSharedFormData(form));
   const nowTeeOff = draft.teeOffNow
-    ? // «Nå» er publiseringsøyeblikket; sonen endrer det ikke (#3099).
-      resolveTeeOffForSave({ raw: '', now: true, mode: 'publish', zone: 'Europe/Oslo' })
+    ? resolveTeeOffForSave({ raw: '', now: true, mode: 'publish', zone: timezone })
     : null;
   const rawTeeOff =
     nowTeeOff?.ok === true ? (nowTeeOff.iso ?? '') : (form.get('scheduled_tee_off_at') ?? '').trim();
@@ -651,6 +654,8 @@ export async function publishGame(
     // `course_handicap: null` på spiller-radene under.
     status: 'scheduled' as const,
     scheduled_tee_off_at: scheduledTeeOffAt,
+    // #3099: sonen klokka ble valgt i; settes én gang og endres ikke.
+    timezone,
     created_by: userId,
     started_at: null,
     // #2753: klubben for en «Klubb-turnering». Triggeren sjekker at du er

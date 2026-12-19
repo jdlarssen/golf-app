@@ -168,6 +168,11 @@ export interface GameDraft {
    */
   teeOffAt: string | null;
   /**
+   * #3099: telefonens tidssone (`deviceTimeZone()`), lagret på runden som
+   * `games.timezone`. Utelatt = tomt felt, og den delte regelen gir Oslo.
+   */
+  timezone?: string;
+  /**
    * #3097 PR 4: «Nå» på «Hvor og når?». Tiden settes når runden publiseres
    * (nettets `resolveTeeOffForSave`), så `teeOffAt` leses ikke da. Utelatt = av.
    */
@@ -456,9 +461,11 @@ export function draftRosterRows(
  * det direkte. Da stemmer det arrangøren ser i pickeren med det som lagres, og
  * med det {@link formatTeeOff} viser etterpå: alle tre er enhetens lokaltid.
  *
- * Konsekvens verdt å kjenne: på en enhet i en annen tidssone lagrer appen
- * øyeblikket arrangøren faktisk valgte, mens webben ville lest samme tall som
- * Oslo-tid. Appen er selvkonsistent; det er den som er riktig av de to.
+ * #3099: runden husker nå sonen telefonen sto i (`GameDraft.timezone`,
+ * `games.timezone`), og nettet leser veggklokka i rundens sone. Begge viser
+ * derfor samme klokkeslett, med «lokal tid» utenfor Norge. Hermes-sjekken i
+ * #3099 viste at `Intl` med `timeZone` virker; bare `timeZoneName`-strengene
+ * («GMT+2») svikter, og dem bruker ingen av hjelperne lenger.
  */
 export function teeOffInstant(date: Date): string {
   return date.toISOString();
@@ -500,6 +507,8 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
   // ved publisering (`publishGame`).
   form.set('scheduled_tee_off_at', draft.teeOffNow ? '' : (draft.teeOffAt ?? ''));
   form.set('tee_off_now', draft.teeOffNow ? '1' : '');
+  // #3099: sonen klokka står i, som nettets skjulte `timezone`.
+  form.set('timezone', draft.timezone ?? '');
   // #2258: «Shotgun-start», som nettets skjulte `start_type`.
   form.set('start_type', draft.startType ?? 'first_tee');
   // #3097 PR 5: «Tid mellom flightene», som nettets skjulte felt. Nettet starter

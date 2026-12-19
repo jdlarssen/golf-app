@@ -11,6 +11,7 @@ import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import type { CourseChangeResult } from '../../data/courseChange';
 import type { CourseOption } from '../../data/createGame';
 import { CourseStep } from './CourseStep';
+import * as zoneModule from '../../lib/deviceTimeZone';
 
 jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
 
@@ -97,6 +98,24 @@ describe('tee-knappene', () => {
     expect(within(screen.getByTestId('create-tee-men3')).getByTestId('tee-dot-none')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('create-tee-men3'));
     expect(onTee).toHaveBeenCalledWith('men3');
+  });
+});
+
+describe('#3099: hvilken tid klokka står i', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('sier «Norsk tid» når telefonen står i Norge', async () => {
+    jest.spyOn(zoneModule, 'deviceTimeZone').mockReturnValue('Europe/Oslo');
+    await render(<CourseStep {...props()} />);
+    expect(screen.getByTestId('create-teeoff-zone')).toHaveTextContent('Norsk tid');
+  });
+
+  it('sier hvor langt telefonens tid er fra norsk tid ellers', async () => {
+    jest.spyOn(zoneModule, 'deviceTimeZone').mockReturnValue('Asia/Dubai');
+    await render(<CourseStep {...props({ teeOff: new Date('2026-12-19T09:00:00.000Z') })} />);
+    expect(screen.getByTestId('create-teeoff-zone')).toHaveTextContent(
+      'Telefonens tid, 3 timer foran norsk tid',
+    );
   });
 });
 

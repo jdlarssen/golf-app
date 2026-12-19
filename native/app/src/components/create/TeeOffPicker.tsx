@@ -25,6 +25,8 @@ import { openAndroidTeeOffDate, openAndroidTeeOffTime } from '../../lib/teeOffPi
 import { formatClock } from '../../lib/display';
 import { atTime, currentTime, isSameLocalDay, onDay, onToday, teeOffPassed } from '../../lib/teeOffChoice';
 import { WHERE_WHEN_TEXT } from '../../lib/whereWhenCopy';
+import { deviceTimeZone } from '../../lib/deviceTimeZone';
+import { zoneOffsetLabel } from '../../../../../lib/format/zoneTime';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { Chips, Field, SelectRow } from './primitives';
 
@@ -36,9 +38,12 @@ export function TeeOffPicker({
   onChange,
   now,
   nowMs,
+  zone = deviceTimeZone(),
 }: {
   value: Date;
   onChange: (date: Date) => void;
+  /** #3099: sonen klokka står i. Utelatt: telefonens. */
+  zone?: string;
   /** «Nå» / «Senere» (bare en kompisrunde, som nettet). Utelatt: bare dato og tid. */
   now?: { value: boolean; onChange: (now: boolean) => void };
   /** Klokka testene står på. Utelatt: telefonens. */
@@ -147,6 +152,10 @@ export function TeeOffPicker({
             selected={wheelOpen}
             onPress={openWheel}
           />
+          {/* #3099: hvilken tid klokka står i, regnet på tee-off-dagen. */}
+          <Text style={ui.muted} testID="create-teeoff-zone">
+            {zoneOffsetLabel(zone, value.toISOString(), 'no')}
+          </Text>
           {wheelOpen && !isAndroid ? (
             <DateTimePicker
               testID="create-teeoff-wheel"
