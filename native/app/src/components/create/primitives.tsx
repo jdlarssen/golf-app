@@ -40,16 +40,19 @@ export function Field({
   hint,
   children,
   testID,
+  first = false,
 }: {
   label: string;
   hint?: string;
   children: ReactNode;
   testID?: string;
+  /** Øverst i et kort: ingen luft over, så kortets egen kant avgjør (#3097 tillegg 5). */
+  first?: boolean;
 }) {
   const { ui } = useTheme();
   return (
-    <View style={styles.field} testID={testID}>
-      <Text style={ui.label}>{label}</Text>
+    <View style={[styles.field, first && styles.firstInCard]} testID={testID}>
+      <Text style={[ui.label, first && styles.firstInCard]}>{label}</Text>
       {children}
       {hint ? <Text style={ui.muted}>{hint}</Text> : null}
     </View>
@@ -93,7 +96,7 @@ export function SelectRow({
       style={[
         styles.row,
         selected
-          ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, ...styles.rowSelected }
+          ? { backgroundColor: colors.chosenFill, borderColor: colors.primary, ...styles.rowSelected }
           : { backgroundColor: colors.surface, borderColor: colors.border },
         disabled && styles.rowDisabled,
       ]}
@@ -166,7 +169,7 @@ export function Chips<T extends string | number>({
             style={[
               styles.chip,
               active
-                ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, ...styles.chipSelected }
+                ? { backgroundColor: colors.chosenFill, borderColor: colors.primary, ...styles.chipSelected }
                 : { backgroundColor: colors.bg, borderColor: colors.border },
               disabled && styles.chipDisabled,
             ]}
@@ -279,7 +282,7 @@ export function ChoiceCards<T extends string | number>({
                 unavailable
                   ? { backgroundColor: 'transparent', borderColor: colors.border, borderWidth: 1, borderStyle: 'dashed' }
                   : active
-                    ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderWidth: 2 }
+                    ? { backgroundColor: colors.chosenFill, borderColor: colors.primary, borderWidth: 2 }
                     : { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
               ]}
             >
@@ -321,16 +324,19 @@ export function ToggleRow({
   value,
   onChange,
   testID,
+  first = false,
 }: {
   label: string;
   hint?: string;
   value: boolean;
   onChange: (value: boolean) => void;
   testID: string;
+  /** Øverst i et kort: ingen luft over (se `Field`). */
+  first?: boolean;
 }) {
   const { colors, scheme, ui } = useTheme();
   return (
-    <View style={styles.field}>
+    <View style={[styles.field, first && styles.firstInCard]}>
       <View style={styles.toggleRow}>
         <Text style={[ui.body, styles.toggleLabel]}>{label}</Text>
         {/* Tørnys egen bryter, som i innstillingene (#2709). */}
@@ -377,6 +383,7 @@ export function Note({ children, testID }: { children: string; testID: string })
 
 const styles = StyleSheet.create({
   field: { gap: FIELD_GAP, marginTop: FIELD_SPACE },
+  firstInCard: { marginTop: 0 },
   miniChip: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   miniChipText: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
   row: {

@@ -224,6 +224,8 @@ export function SetupStep({
   const shambleNet = (setup.shambleScoring ?? 'net') === 'net';
   const show = (section: SetupSection) => sections.includes(section);
   const only = sections.length === 1 ? sections[0] : null;
+  // I et kort på «Klar?» (#3097 tillegg 5) har første felt ingen luft over seg.
+  const lead = (section: SetupSection) => sections[0] === section;
   const champagne = setup.shambleVariant === 'champagne';
 
   // En sammenfoldet linje med valgt verdi; valgkortene ligger bak et trykk.
@@ -548,6 +550,7 @@ export function SetupStep({
 
       {show('handicap') && mode === 'greensome_matchplay' ? (
         <Field
+          first={lead('handicap')}
           label="HCP-andel (%)"
           hint="100 følger WHS. Laget får uansett handicap etter 60/40-regelen."
         >
@@ -569,7 +572,7 @@ export function SetupStep({
           som i webbens datamodell; tomt felt er formatets standard (#2942):
           85 for best ball og stableford i par, ellers 100. */}
       {show('handicap') && hasHcpAllowanceField(mode) ? (
-        <Field label={ALLOWANCE_TEXT.legend}>
+        <Field first={lead('handicap')} label={ALLOWANCE_TEXT.legend}>
           {/* #2880: forklaringen over kortene og kortene 52 høye, som `Nyttspill-5-avansert-a`. */}
           <Text style={[styles.cardDescription, styles.descriptionAboveCards, { color: colors.muted }]}>
             {ALLOWANCE_TEXT.description}
@@ -607,7 +610,7 @@ export function SetupStep({
       ) : null}
 
       {show('handicap') && isScrambleFamily(mode) ? (
-          <Field label={TEAM_HANDICAP_TEXT.legend}>
+          <Field first={lead('handicap')} label={TEAM_HANDICAP_TEXT.legend}>
             {/* Forklaringen står under overskriften, før valget, som på nettet. */}
             <Text style={[styles.cardDescription, styles.descriptionAboveCards, { color: colors.muted }]}>
               {TEAM_HANDICAP_TEXT.description}
@@ -693,6 +696,7 @@ export function SetupStep({
         <>
           {/* Nettets ord (`wizard.sections.advanced`, `…basics.visibility*`). */}
           <ToggleRow
+            first={lead('duringRound')}
             testID="create-peer-approval"
             label={SHEET_FIELDS.peerApprovalTitle}
             hint={SHEET_FIELDS.peerApprovalDesc}
@@ -726,6 +730,7 @@ export function SetupStep({
 
       {show('side') ? (
         <ToggleRow
+          first={lead('side')}
           testID="create-side-toggle"
           label={SHEET_FIELDS.sideTournamentTitle}
           hint={SHEET_FIELDS.sideTournamentDesc}

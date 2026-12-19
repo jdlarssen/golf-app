@@ -530,7 +530,8 @@ export function OrganiserSection({
             if (teeName) {
               subtitle.push({
                 key: 'tee',
-                text: ownTeeName ? `${ownTeeName} tee` : teeName,
+                // Samme form på alle linjene: «<tee> · <kategori> · <bekreftelse>».
+                text: teeName,
                 testID: ownTeeName ? `organiser-own-tee-${player.userId}` : undefined,
               });
             }

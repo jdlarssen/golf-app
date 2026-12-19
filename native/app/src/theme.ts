@@ -67,6 +67,12 @@ export type ThemeColors = {
   /** Aktiv rad i flighten på hullsiden (#2252), webbens `--primary-soft`. */
   primarySoft: string;
   /**
+   * #3097 tillegg 5: fyllet på det valgte i en velgerrad (`SegmentedControl`,
+   * `Chips`). App-only. `primarySoft` er for svakt inne i et kort (1,03:1 mot
+   * natt-kortet), så det valgte forsvant. Mot kortet: 1,55:1 lys og 1,78:1 natt.
+   */
+  chosenFill: string;
+  /**
    * Strek og tall i scoreformene på hullsiden (#2252), webbens
    * `--score-*-fg`: under par, par, bogey og dobbel bogey eller verre.
    */
@@ -241,6 +247,7 @@ export const PALETTES: Record<Scheme, ThemeColors> = {
     successText: '#2F5A3C',
     fieldBorder: '#CFC7B3',
     primarySoft: '#E8EFE8',
+    chosenFill: '#BCD6C4',
     scoreUnderFg: '#2F5A3C',
     scoreParFg: '#5C5347',
     scoreOver1Fg: '#7A5410',
@@ -296,6 +303,7 @@ export const PALETTES: Record<Scheme, ThemeColors> = {
     successText: '#7DAA8A',
     fieldBorder: '#3D4F43',
     primarySoft: '#1F2C24',
+    chosenFill: '#2F5540',
     scoreUnderFg: '#7DAA8A',
     scoreParFg: '#9A9180',
     scoreOver1Fg: '#E5B26F',
@@ -607,6 +615,8 @@ export const SUNLIGHT_COLORS: ThemeColors = {
   successText: '#2F5A3C',
   fieldBorder: '#000000',
   primarySoft: '#FFFFFF',
+  // Sollys har ingen tonede flater; det valgte skilles av rammen.
+  chosenFill: '#FFFFFF',
   scoreUnderFg: '#2F5A3C',
   scoreParFg: '#5C5347',
   scoreOver1Fg: '#7A5410',

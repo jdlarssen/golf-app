@@ -641,3 +641,14 @@ describe('browserBaseline', () => {
     expect(theme.browserBaseline('inter', 14, 20)).toBe(15);
   });
 });
+
+// #3097 tillegg 5: det valgte i en velgerrad skal synes inne i et kort, ikke bare ved rammen.
+describe('chosenFill', () => {
+  it.each(['light', 'dark'] as const)('skiller det valgte fra kortet og fra det ikke valgte (%s)', (scheme) => {
+    const c = PALETTES[scheme];
+    expect(contrast(c.chosenFill, c.surface)).toBeGreaterThanOrEqual(1.4);
+    expect(contrast(c.chosenFill, c.bg)).toBeGreaterThanOrEqual(1.4);
+    expect(contrast(c.text, c.chosenFill)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.primary, c.surface)).toBeGreaterThanOrEqual(3);
+  });
+});
