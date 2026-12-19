@@ -957,14 +957,14 @@ describe('OrganiserSection — sammenfoldet spillerliste (#3097)', () => {
 
     // Lukket: tee-prikk, tee · kategori · bekreftelse, og ingen kontroller.
     const mateLine = screen.getByTestId(`organiser-line-${MATE}`);
-    expect(mateLine).toHaveTextContent(/Gul · Herre · Ikke bekreftet/);
+    expect(mateLine).toHaveTextContent(/Gul · Herre · Uten lag · Ikke bekreftet/);
     expect(within(mateLine).getByTestId('tee-dot-yellow')).toBeTruthy();
     expect(StyleSheet.flatten(screen.getByTestId(`organiser-accepted-${MATE}`).props.style).color).toBe(
       PALETTES.light.warningText,
     );
     expect(screen.getByTestId(`organiser-line-${ME}`)).toHaveTextContent(/Meg Selv \(deg\)/);
     expect(mateLine.props.accessibilityRole).toBe('button');
-    expect(mateLine.props.accessibilityLabel).toBe('Makker Makkersen, Gul, Herre, Ikke bekreftet');
+    expect(mateLine.props.accessibilityLabel).toBe('Makker Makkersen, Gul, Herre, Uten lag, Ikke bekreftet');
     expect(mateLine.props.accessibilityState).toMatchObject({ expanded: false });
     expect(screen.queryByTestId(`organiser-remove-${MATE}`)).toBeNull();
     expect(screen.getByTestId(`organiser-arrow-${MATE}`)).toBeTruthy();
@@ -987,6 +987,31 @@ describe('OrganiserSection — sammenfoldet spillerliste (#3097)', () => {
     await fireEvent.press(screen.getByTestId(`organiser-line-${ME}`));
     expect(screen.queryByTestId(`organiser-remove-${ME}`)).toBeNull();
     expect(screen.getByTestId(`organiser-line-${ME}`).props.accessibilityState).toMatchObject({ expanded: false });
+  });
+
+  it('lukket linje viser «Uten lag» og «Uten flight» for den som mangler det, i advarselsfarge', async () => {
+    // Best ball: ME har lag, MATE har ikke.
+    const base = bundle('scheduled');
+    const teams: GameBundle = {
+      ...base,
+      players: base.players.map((p) => (p.userId === ME ? { ...p, teamNumber: 1, flightNumber: 1 } : p)),
+    };
+    const { rerender } = await render(<OrganiserSection bundle={teams} onChanged={jest.fn()} {...props} />);
+    expect(screen.getByTestId(`organiser-line-${MATE}`)).toHaveTextContent(/Uten lag/);
+    expect(screen.getByTestId(`organiser-line-${MATE}`).props.accessibilityState).toMatchObject({ expanded: false });
+    expect(screen.getByTestId(`organiser-line-${MATE}`).props.accessibilityLabel).toMatch(/Uten lag/);
+    expect(screen.getByTestId(`organiser-line-${ME}`)).not.toHaveTextContent(/Uten lag/);
+    const warn = within(screen.getByTestId(`organiser-line-${MATE}`)).getByText('Uten lag');
+    expect(StyleSheet.flatten(warn.props.style).color).toBe(PALETTES.light.warningText);
+
+    // Solo-stableford med åtte: flight mangler.
+    const solo = bundle('scheduled', { gameMode: 'stableford', modeConfig: { team_size: 1 } });
+    const eight = Array.from({ length: 8 }, (_, i) =>
+      player({ userId: i === 0 ? ME : `user-${i}`, flightNumber: i === 0 ? 1 : null }),
+    );
+    await rerender(<OrganiserSection bundle={{ ...solo, players: eight }} onChanged={jest.fn()} {...props} />);
+    expect(screen.getByTestId('organiser-line-user-3')).toHaveTextContent(/Uten flight/);
+    expect(screen.getByTestId(`organiser-line-${ME}`)).not.toHaveTextContent(/Uten flight/);
   });
 
   it('etter start viser undertittelen lag, flight og trukket som tekst', async () => {
