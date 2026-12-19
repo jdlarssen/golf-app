@@ -24,6 +24,8 @@ let consents: Array<{ user_id: string; granted: boolean }>;
 let consentError = false;
 function respond(op: QueryOp): QueryResponse {
   if (op.table === 'ai_consents') return consentError ? { error: { message: 'connection reset' } } : { data: consents };
+  // #3106: the consent rule also reads which of them are guests. Nobody here is.
+  if (op.table === 'users') return { data: [] };
   throw new Error(`uventet spørring: ${op.kind} ${op.table}`);
 }
 const fake = createAdminClientMock({ respond: (op) => respond(op) });

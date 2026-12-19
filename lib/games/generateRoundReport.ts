@@ -123,8 +123,9 @@ export async function generateAndPersistRoundReport(
       nameByUserId.set(p.user_id, reportName(p.users, leagueFlight));
     }
 
-    // #2561 PR B: only players who said yes reach the model. Nobody → no
-    // report and no model call. A read error reads as nobody (fail closed).
+    // #2561 PR B: only players who said yes, and guests without an answer
+    // (#3106, `consent.ts`), reach the model. Nobody → no report and no
+    // model call. A read error reads as nobody (fail closed).
     // Everyone in the game is read, withdrawn players too: they are not in
     // the facts, but the game name may name them.
     const aiAllowedUserIds = await readAiAllowedUserIds(
@@ -183,7 +184,7 @@ export async function generateAndPersistRoundReport(
     });
 
     if (facts.scoredHoles < MIN_SCORED_HOLES) return { status: 'skipped', report: null };
-    // #2561: someone said yes, but nobody the facts may show did.
+    // #2561: someone may be named, but nobody the facts may show can.
     const shownNames = new Set(
       [...aiAllowedUserIds].flatMap((id) => nameByUserId.get(id) ?? []),
     );

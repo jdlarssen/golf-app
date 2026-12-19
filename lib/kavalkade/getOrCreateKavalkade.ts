@@ -121,7 +121,8 @@ export async function getOrCreateKavalkade(
   const { facts, input } = await computeFacts(viewerUserId, year);
   // #2561 PR B: the opening text is written only for a viewer who said yes to
   // AI texts, and other players without a yes are named null in what the
-  // model sees. One read covers the viewer, everyone in the facts, and
+  // model sees. A guest without an answer counts as a yes (#3106,
+  // `consent.ts`). One read covers the viewer, everyone in the facts, and
   // everyone in the rounds the facts mention: a round's name is free text and
   // may name any of them («Olas 50-årsdag»), so such a name goes as null.
   const rounds = gamesInFacts(facts, input.games);
