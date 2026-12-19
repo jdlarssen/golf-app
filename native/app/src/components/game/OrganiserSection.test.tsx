@@ -783,7 +783,7 @@ describe('OrganiserSection — «Endre tee»', () => {
     expect(screen.queryByTestId(`organiser-tee-${MATE}`)).toBeNull();
   });
 
-  // #3105: en spiller fra en annen tee får «Rød tee» på raden, og
+  // #3105: en spiller fra en annen tee får «Rød» på raden, samme form som de andre linjene, og
   // kategori-arket leser tallene til den teen, ikke rundens.
   it('#3105: spilleren fra en annen tee får merkelappen, og kategorien sjekkes mot den teen', async () => {
     const red = { ...ratings, slopeMens: 112, courseRatingMens: 64.6, slopeLadies: null, courseRatingLadies: null, parTotalLadies: null };
@@ -799,7 +799,7 @@ describe('OrganiserSection — «Endre tee»', () => {
     await render(
       <OrganiserSection bundle={b} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
     );
-    expect(screen.getByTestId(`organiser-own-tee-${MATE}`)).toHaveTextContent('Rød tee');
+    expect(screen.getByTestId(`organiser-own-tee-${MATE}`)).toHaveTextContent(/^Rød$/);
     expect(screen.queryByTestId(`organiser-own-tee-${ME}`)).toBeNull();
     await openLine(MATE);
     await fireEvent.press(screen.getByTestId(`organiser-tee-${MATE}`));

@@ -49,7 +49,7 @@ export function SegmentedControl<T extends string>({
               styles.segment,
               disabled && styles.disabled,
               active
-                ? { backgroundColor: colors.primarySoft, borderColor: colors.primary }
+                ? { backgroundColor: colors.chosenFill, borderColor: colors.primary }
                 : { backgroundColor: colors.bg, borderColor: colors.border },
             ]}
           >
