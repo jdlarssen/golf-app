@@ -147,6 +147,8 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
 
       <ReceiptActions
         shareUrl={shareUrl}
+        // Eierens valg 19.12 (C): når ingen er invitert ennå, er delingen det første å gjøre.
+        shareFirst={kind === 'none_with_link'}
         shareText={receiptShareText(receipt.name, when)}
         onGoToGame={() => backTo(navigation, 'GameHome', { gameId })}
       />
@@ -154,17 +156,53 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
   );
 }
 
+/** Hovedknappen: fylt, samme mål som «Neste» og «Publiser» i veiviseren. */
+function PrimaryButton({ testID, label, onPress }: { testID: string; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Tap
+      accessibilityRole="button"
+      style={[styles.primary, { backgroundColor: colors.primary }]}
+      onPress={onPress}
+      testID={testID}
+    >
+      <Text style={[styles.primaryText, { color: colors.onPrimary }]}>{label}</Text>
+    </Tap>
+  );
+}
+
+/** En rolig knapp: to like brede på én rad, samme mål. */
+function QuietButton({ testID, label, onPress }: { testID: string; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Tap
+      accessibilityRole="button"
+      style={[styles.secondary, { borderColor: colors.border, backgroundColor: colors.surface }]}
+      onPress={onPress}
+      testID={testID}
+    >
+      <Text style={[styles.secondaryText, { color: colors.text }]}>{label}</Text>
+    </Tap>
+  );
+}
+
 /**
- * Knappene (#3097 tillegg 5, punkt 9): «Del i gruppechatten» og «Kopier lenke»
- * som to like rolige knapper på én rad, og «Gå til spillet» som den ene
- * hovedknappen under. Uten lenke står bare «Gå til spillet».
+ * Knappene (#3097 tillegg 5, punkt 9): én hovedknapp og to like rolige knapper.
+ * - Vanlig: «Gå til spillet» er hovedknappen, og «Del i gruppechatten» og
+ *   «Kopier lenke» står på én rad over den.
+ * - Ingen er invitert ennå og runden har en lenke (`shareFirst`, eierens valg
+ *   19.12): «Del i gruppechatten» er hovedknappen, og «Kopier lenke» og «Gå til
+ *   spillet» er de to rolige på én rad under.
+ * Uten lenke står bare «Gå til spillet».
  */
 function ReceiptActions({
   shareUrl,
+  shareFirst,
   shareText,
   onGoToGame,
 }: {
   shareUrl: string | null;
+  shareFirst: boolean;
   shareText: string;
   onGoToGame: () => void;
 }) {
@@ -203,45 +241,37 @@ function ReceiptActions({
     }
   }
 
+  const shareLabel = copied === 'share' ? RECEIPT_TEXT.copied : RECEIPT_TEXT.share;
+  const copyLabel = copied === 'copy' ? RECEIPT_TEXT.copied : RECEIPT_TEXT.copy;
+  const failed = copyFailed ? (
+    <Text style={[styles.copyFailed, { color: colors.danger }]} accessibilityRole="alert" testID="game-ready-copy-failed">
+      {RECEIPT_TEXT.copyFailed}
+    </Text>
+  ) : null;
+
+  if (shareUrl && shareFirst) {
+    return (
+      <View style={styles.actions}>
+        <PrimaryButton testID="game-ready-share" label={shareLabel} onPress={() => void share(shareUrl)} />
+        {failed}
+        <View style={styles.secondaryRow}>
+          <QuietButton testID="game-ready-copy" label={copyLabel} onPress={() => void copy(shareUrl, 'copy')} />
+          <QuietButton testID="game-ready-go-to-game" label={RECEIPT_TEXT.goToGame} onPress={onGoToGame} />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.actions}>
       {shareUrl ? (
         <View style={styles.secondaryRow}>
-          <Tap
-            accessibilityRole="button"
-            style={[styles.secondary, { borderColor: colors.border, backgroundColor: colors.surface }]}
-            onPress={() => void share(shareUrl)}
-            testID="game-ready-share"
-          >
-            <Text style={[styles.secondaryText, { color: colors.text }]}>
-              {copied === 'share' ? RECEIPT_TEXT.copied : RECEIPT_TEXT.share}
-            </Text>
-          </Tap>
-          <Tap
-            accessibilityRole="button"
-            style={[styles.secondary, { borderColor: colors.border, backgroundColor: colors.surface }]}
-            onPress={() => void copy(shareUrl, 'copy')}
-            testID="game-ready-copy"
-          >
-            <Text style={[styles.secondaryText, { color: colors.text }]}>
-              {copied === 'copy' ? RECEIPT_TEXT.copied : RECEIPT_TEXT.copy}
-            </Text>
-          </Tap>
+          <QuietButton testID="game-ready-share" label={shareLabel} onPress={() => void share(shareUrl)} />
+          <QuietButton testID="game-ready-copy" label={copyLabel} onPress={() => void copy(shareUrl, 'copy')} />
         </View>
       ) : null}
-      {copyFailed ? (
-        <Text style={[styles.copyFailed, { color: colors.danger }]} accessibilityRole="alert" testID="game-ready-copy-failed">
-          {RECEIPT_TEXT.copyFailed}
-        </Text>
-      ) : null}
-      <Tap
-        accessibilityRole="button"
-        style={[styles.primary, { backgroundColor: colors.primary }]}
-        onPress={onGoToGame}
-        testID="game-ready-go-to-game"
-      >
-        <Text style={[styles.primaryText, { color: colors.onPrimary }]}>{RECEIPT_TEXT.goToGame}</Text>
-      </Tap>
+      {failed}
+      <PrimaryButton testID="game-ready-go-to-game" label={RECEIPT_TEXT.goToGame} onPress={onGoToGame} />
     </View>
   );
 }
