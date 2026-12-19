@@ -800,6 +800,35 @@ describe('TeamsAssignmentSection — tee per spiller med to tegn (#3105)', () =>
     expect(state.playerTeeBoxes).toEqual({});
   });
 
+  it('bytte til en bane med én tee nullstiller også, og kategorien følger profilen igjen', () => {
+    const lady: PlayerOption = { ...TEE_PLAYERS[1]!, gender: 'ladies' };
+    const courses: CourseOption[] = [
+      ...TEE_COURSES,
+      {
+        id: 'course-one',
+        name: 'Bane C',
+        tee_boxes: [
+          { id: 'tee-only', name: 'Gul', color: 'yellow', has_mens: true, has_ladies: true, has_juniors: false, ratings: RATINGS(125, 70.1, [128, 75.4]) },
+        ],
+      },
+    ];
+    const { result } = renderHook(() => useGameFormState({ players: [lady], courses }));
+    act(() => result.current.handleModeChange('stableford'));
+    act(() => result.current.setCourseId('course-b'));
+    act(() => result.current.setTeeBoxId('tee-yellow'));
+    act(() => result.current.togglePlayer('kari'));
+    expect(result.current.teeChoiceFor('kari')).toBe('D');
+    // Hvit has no ladies rating: the category is clamped to Herre.
+    act(() => result.current.setPlayerTeeBox('kari', 'tee-white'));
+    expect(result.current.teeChoiceFor('kari')).toBe('M');
+
+    act(() => result.current.setCourseId('course-one'));
+
+    expect(result.current.teeBoxId).toBe('tee-only');
+    expect(result.current.playerTeeBoxes).toEqual({});
+    expect(result.current.teeChoiceFor('kari')).toBe('D');
+  });
+
   it('best ball har de to tegnene i flights-delen', () => {
     setup('best_ball');
     act(() => state.drawRandomTeams());
