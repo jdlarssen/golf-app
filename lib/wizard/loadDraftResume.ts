@@ -31,7 +31,7 @@ export async function loadDraftResume<M extends { formatsByIntent: FormatCatalog
   const [playersResult, wizardData] = await Promise.all([
     supabase
       .from('game_players')
-      .select('user_id, team_number, flight_number, tee_gender')
+      .select('user_id, team_number, flight_number, tee_gender, tee_box_id')
       .eq('game_id', gameId)
       .returns<EditGamePlayerRow[]>(),
     loadMountData(),

@@ -1699,6 +1699,66 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
     expect(rosterWrites()).toEqual([]);
   });
 
+  it('#3105: en egen tee i skjemaet lagres som én patch på spillerens rad', async () => {
+    supabaseMock = buildSupabaseMock(
+      [
+        { data: { is_admin: true }, error: null }, // loadRole
+        {
+          data: { status: 'scheduled', game_mode: 'best_ball', tournament_id: null, course_id: 'course-1', tee_box_id: 'tee-1' },
+          error: null,
+        }, // existing
+        { data: BEST_BALL_IDS.map((_, i) => storedBestBallRow(i)), error: null }, // prior roster
+        { data: [{ id: 'tee-1' }, { id: 'tee-red' }], error: null }, // the course's tees
+        { data: { id: 'game-1' }, error: null }, // games.update
+        { data: [{ user_id: 'u1' }], error: null }, // game_players.update u1
+      ],
+    );
+    signIn('admin-1');
+
+    const form = fullBestBallFormData({ player_u1_tee_box: 'tee-red', player_u2_tee_box: '' });
+    form.set('roster_loaded_ids', BEST_BALL_IDS.join(','));
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(
+      RedirectError,
+    );
+
+    expect(lastRedirect()).toBe('/admin/games/game-1?status=updated');
+    expect(rosterWrites().map((c) => c.args[0])).toEqual([{ tee_box_id: 'tee-red' }]);
+  });
+
+  it('#3105: bytte av bane sender lagrede tee-er tilbake til rundens tee', async () => {
+    supabaseMock = buildSupabaseMock(
+      [
+        { data: { is_admin: true }, error: null }, // loadRole
+        {
+          data: { status: 'scheduled', game_mode: 'best_ball', tournament_id: null, course_id: 'course-old', tee_box_id: 'tee-old' },
+          error: null,
+        }, // existing
+        {
+          data: BEST_BALL_IDS.map((_, i) =>
+            storedBestBallRow(i, i === 1 ? { tee_box_id: 'tee-old-red' } : {}),
+          ),
+          error: null,
+        }, // prior roster
+        { data: { id: 'game-1' }, error: null }, // games.update
+        { data: [{ user_id: 'u1' }], error: null }, // game_players.update u1
+      ],
+    );
+    signIn('admin-1');
+
+    const form = fullBestBallFormData();
+    form.set('roster_loaded_ids', BEST_BALL_IDS.join(','));
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(
+      RedirectError,
+    );
+
+    expect(lastRedirect()).toBe('/admin/games/game-1?status=updated');
+    expect(rosterWrites().map((c) => c.args[0])).toEqual([{ tee_box_id: null }]);
+  });
+
   it('arrangør (ikke admin) som fjerner en spiller i en cupkamp får cup_roster_locked før games.update', async () => {
     supabaseMock = buildSupabaseMock(
       [

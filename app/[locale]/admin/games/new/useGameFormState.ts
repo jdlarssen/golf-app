@@ -433,6 +433,11 @@ export function useGameFormState({
           : players,
       ),
   );
+  // #3105: a player's own tee, only where it differs from the round's.
+  // pid → tee id; a missing key = the round's tee (`teeBoxId`).
+  const [playerTeeBoxes, setPlayerTeeBoxes] = useState<Record<string, string>>(
+    () => initialValues?.player_tee_boxes ?? {},
+  );
   // Required for "Lagre og publiser"; drives the button's disabled state via
   // `canPublish` below. Drafts may omit it. Empty string === "not set".
   const [scheduledTeeOffAt, setScheduledTeeOffAt] = useState<string>(
@@ -1025,6 +1030,8 @@ export function useGameFormState({
     const onlyTee =
       newCourse?.tee_boxes.length === 1 ? newCourse.tee_boxes[0] : undefined;
     setPlayerGenders(deriveDefaultGenders(allPlayers));
+    // #3105: a player's own tee belongs to the old course.
+    setPlayerTeeBoxes({});
     if (onlyTee) {
       setTeeBoxId(onlyTee.id);
     } else {
@@ -1039,20 +1046,48 @@ export function useGameFormState({
   // unike, så dette finner riktig tee uavhengig av om kurs og tee settes i samme
   // batch — og holder klemmen robust mot render-timing. Tom/ukjent id → ingen
   // klemming (ingen tee = ingen begrensning).
+  //
+  // #3105: a player with their own tee keeps it and is clamped to it; one whose
+  // own tee is the new round tee is no longer an exception.
   function setTeeBoxId(nextTeeId: string) {
     setTeeBoxIdRaw(nextTeeId);
-    const newTee = courses
-      .flatMap((c) => c.tee_boxes)
-      .find((t) => t.id === nextTeeId);
+    const allTees = courses.flatMap((c) => c.tee_boxes);
+    const newTee = allTees.find((t) => t.id === nextTeeId);
     if (!newTee) return;
-    const avail = teeGenderAvailabilityOf(newTee);
+    const ownTees = Object.fromEntries(
+      Object.entries(playerTeeBoxes).filter(([, teeId]) => teeId !== nextTeeId),
+    );
+    setPlayerTeeBoxes(ownTees);
     setPlayerGenders((prev) => {
       const clamped: Record<string, 'M' | 'D' | 'J'> = {};
       for (const [pid, g] of Object.entries(prev)) {
-        clamped[pid] = clampGenderToTee(g, avail);
+        const own = ownTees[pid] ? allTees.find((t) => t.id === ownTees[pid]) : undefined;
+        clamped[pid] = clampGenderToTee(g, teeGenderAvailabilityOf(own ?? newTee));
       }
       return clamped;
     });
+  }
+
+  // #3105: give one player their own tee, or `null` for the round's. The
+  // round's own tee is stored as «no exception». The player's category is
+  // clamped to what the new tee rates, as a round tee change does.
+  function setPlayerTeeBox(pid: string, nextTeeId: string | null) {
+    const own = nextTeeId && nextTeeId !== teeBoxId ? nextTeeId : null;
+    setPlayerTeeBoxes((prev) => {
+      const next = { ...prev };
+      if (own) next[pid] = own;
+      else delete next[pid];
+      return next;
+    });
+    const tee = courses
+      .flatMap((c) => c.tee_boxes)
+      .find((t) => t.id === (own ?? teeBoxId));
+    if (!tee) return;
+    setPlayerGenders((prev) =>
+      prev[pid] === undefined
+        ? prev
+        : { ...prev, [pid]: clampGenderToTee(prev[pid], teeGenderAvailabilityOf(tee)) },
+    );
   }
 
   // #373: setter for expectedPlayerCount. Når antallet endres slik at det
@@ -1333,15 +1368,31 @@ export function useGameFormState({
   // while editing, or after a resumed draft — gets the profile, clamped to the
   // chosen tee. Both the hidden form field and the toggle read this, so what
   // is shown is what is sent.
+  // #3105: the tee a selected player plays from: their own while the course
+  // lists it, else the round's. Null before a tee is chosen.
+  const playerTeeFor = useCallback(
+    (pid: string): CourseOption['tee_boxes'][number] | null => {
+      const ownId = playerTeeBoxes[pid];
+      const own = ownId ? selectedCourse?.tee_boxes.find((t) => t.id === ownId) : undefined;
+      return own ?? selectedTeeBox;
+    },
+    [playerTeeBoxes, selectedCourse, selectedTeeBox],
+  );
+  // The categories the player's own tee rates (the round's tee's when they have none).
+  const teeGenderAvailabilityFor = useCallback(
+    (pid: string): TeeGenderAvailability => teeGenderAvailabilityOf(playerTeeFor(pid)),
+    [playerTeeFor],
+  );
+
   const teeChoiceFor = useCallback(
     (pid: string): 'M' | 'D' | 'J' =>
       playerGenders[pid] ??
       resolveTeeGender(
         null,
         allPlayers.find((p) => p.id === pid),
-        teeGenderAvailability,
+        teeGenderAvailabilityFor(pid),
       ),
-    [playerGenders, allPlayers, teeGenderAvailability],
+    [playerGenders, allPlayers, teeGenderAvailabilityFor],
   );
 
   // Map team -> [playerId, playerId | undefined] so each lag-card can display
@@ -2014,7 +2065,7 @@ export function useGameFormState({
   // bør aldri nå publisering takket være klem-ved-tee-bytte, men om pre-
   // eksisterende data eller en edge-case omgår UI-klemmet, stopper vi her.
   const playersWithUnratedCategory = selectedPlayerIds.filter(
-    (pid) => !teeGenderAvailability[teeChoiceFor(pid)],
+    (pid) => !teeGenderAvailabilityFor(pid)[teeChoiceFor(pid)],
   );
 
   // #2441: en valgt spiller uten fullført profil stopper ikke publiseringen.
@@ -2131,6 +2182,9 @@ export function useGameFormState({
     setTeeBoxId,
     playerGenders,
     setPlayerGenders,
+    // #3105
+    playerTeeBoxes,
+    setPlayerTeeBox,
     scheduledTeeOffAt,
     setScheduledTeeOffAt,
     // #2463
@@ -2309,8 +2363,13 @@ export function useGameFormState({
     extraPlayers,
     filteredPlayers,
     availableTees,
+    // #3105: the round's tee, for the player tee chips.
+    selectedTeeBox,
     teeGenderAvailability,
     teeChoiceFor,
+    // #3105
+    playerTeeFor,
+    teeGenderAvailabilityFor,
     playersByTeam,
     teamsComplete,
     flightsComplete,

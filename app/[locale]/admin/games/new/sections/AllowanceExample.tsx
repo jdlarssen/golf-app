@@ -39,6 +39,8 @@ export function useAllowanceExample(state: GameFormState): Example | null {
         hcpIndex: p.hcp_index,
         // What the hidden field sends, so the set is the one the start uses.
         gender: teeChoiceToDb(state.teeChoiceFor(p.id)),
+        // #3105: and on the tee the player plays from.
+        ratings: state.playerTeeFor(p.id)?.ratings,
       };
     }),
     tee,

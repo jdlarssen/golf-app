@@ -22,6 +22,11 @@ export type AllowanceExamplePlayer = {
   hcpIndex: number;
   /** The category the player is sent with (`game_players.tee_gender`). */
   gender: TeeGender;
+  /**
+   * #3105: the rating-sets of the player's own tee. Absent or null = the
+   * round's tee (`tee` below).
+   */
+  ratings?: TeeBoxRatings | null;
 };
 
 export type AllowanceExampleRow = {
@@ -61,7 +66,7 @@ export function allowanceExample({
 
   const rows: AllowanceExampleRow[] = [];
   for (const p of players) {
-    const rating = getRatingForGender(ratings, p.gender);
+    const rating = getRatingForGender(p.ratings ?? ratings, p.gender);
     if (!rating) continue;
     const at = (allowancePct: number) =>
       playingHandicap({ hcpIndex: p.hcpIndex, ...rating, allowancePct });

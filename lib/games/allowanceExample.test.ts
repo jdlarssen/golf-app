@@ -163,3 +163,21 @@ describe('allowanceExample', () => {
     expect(result!.rows.map((r) => r.playerId)).toEqual(['kari', 'ola']);
   });
 });
+
+// #3105: a player with their own tee gets the strokes from that tee's numbers.
+describe('allowanceExample — spillerens egen tee (#3105)', () => {
+  const RED: TeeBoxRatings = { ...GUL, slope_mens: 112, course_rating_mens: 64.6, par_total_mens: 72 };
+  const YELLOW: TeeBoxRatings = { ...GUL, slope_mens: 125, course_rating_mens: 70.1, par_total_mens: 72 };
+
+  it('index 23,6 from red: 16 at 100 %; the round\'s yellow would give 24', () => {
+    const fromRed = { id: 'kari', name: 'Kari', hcpIndex: 23.6, gender: 'mens' as const, ratings: RED };
+    const onYellow = { id: 'ola', name: 'Ola', hcpIndex: 8.1, gender: 'mens' as const };
+    const result = allowanceExample({ players: [fromRed, onYellow], tee: { name: 'Gul', ratings: YELLOW }, pct: 100 });
+    expect(strokes(result!.rows)).toEqual(strokes([
+      { playerId: 'kari', strokes: 16, strokesAtFull: 16 },
+      { playerId: 'ola', strokes: 7, strokesAtFull: 7 },
+    ]));
+    const withoutOwn = allowanceExample({ players: [{ ...fromRed, ratings: undefined }], tee: { name: 'Gul', ratings: YELLOW }, pct: 100 });
+    expect(withoutOwn!.rows[0]!.strokes).toBe(24);
+  });
+});

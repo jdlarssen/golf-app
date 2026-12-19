@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  formPlayerTeeBox,
   ALL_TEE_GENDERS,
   profileTeeGender,
   resolveTeeGender,
@@ -109,5 +110,26 @@ describe('teeChoiceFromDb (#3097)', () => {
   it('is the inverse of teeChoiceToDb, and unknown is M', () => {
     for (const c of ['M', 'D', 'J'] as const) expect(teeChoiceFromDb(teeChoiceToDb(c))).toBe(c);
     expect(teeChoiceFromDb('other')).toBe('M');
+  });
+});
+
+// #3105: the player's own tee as the form posts it (`player_${pid}_tee_box`).
+describe('formPlayerTeeBox (#3105)', () => {
+  const ROUND = 'tee-yellow';
+  const COURSE_TEES = new Set(['tee-yellow', 'tee-red', 'tee-white']);
+  const fd = (entries: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(entries)) f.set(k, v);
+    return f;
+  };
+
+  it.each<[string, Record<string, string>, string | null | undefined]>([
+    ['a tee on the course → that tee', { player_kari_tee_box: 'tee-red' }, 'tee-red'],
+    ['empty → the round\'s tee (null)', { player_kari_tee_box: '' }, null],
+    ['the round\'s own tee → null (no exception)', { player_kari_tee_box: ROUND }, null],
+    ['a tee the course does not list → null', { player_kari_tee_box: 'tee-elsewhere' }, null],
+    ['not sent → undefined (the stored tee stands)', {}, undefined],
+  ])('%s', (_label, entries, expected) => {
+    expect(formPlayerTeeBox(fd(entries), 'kari', ROUND, COURSE_TEES)).toBe(expected);
   });
 });

@@ -106,6 +106,16 @@ describe('buildEditInitialValues', () => {
     const values = buildEditInitialValues(row(config as GameModeConfig), []);
     expect(values[field]).toBe(expected);
   });
+
+  it('#3105: carries each player\'s own tee; a player on the round\'s tee has none', () => {
+    const values = buildEditInitialValues(row({ kind: 'stableford', team_size: 1 } as GameModeConfig), [
+      { user_id: 'kari', team_number: null, flight_number: null, tee_gender: 'mens', tee_box_id: 'tee-red' },
+      { user_id: 'ola', team_number: null, flight_number: null, tee_gender: 'ladies', tee_box_id: null },
+      { user_id: 'per', team_number: null, flight_number: null, tee_gender: 'mens' },
+    ]);
+    expect(values.player_tee_boxes).toEqual({ kari: 'tee-red' });
+    expect(values.player_genders).toEqual({ kari: 'M', ola: 'D', per: 'M' });
+  });
 });
 
 /**

@@ -420,7 +420,7 @@ async function EditGameFormBody({
   const [playersResult, { courses, playerOptions }, { recentCourses, teeOffNow }] = await Promise.all([
     supabase
       .from('game_players')
-      .select('user_id, team_number, flight_number, tee_gender, withdrawn_at')
+      .select('user_id, team_number, flight_number, tee_gender, tee_box_id, withdrawn_at')
       .eq('game_id', gameId)
       .returns<EditGamePlayerRow[]>(),
     getOptions(),

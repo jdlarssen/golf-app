@@ -6,7 +6,7 @@ import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { findGuestIds } from '@/lib/games/createGuestPlayer';
 import { findForeignGuestIds } from '@/lib/games/guestOwnership';
-import { asTeeChoice, teeChoiceToDb } from '@/lib/games/teeChoice';
+import { asTeeChoice, formPlayerTeeBox, teeChoiceToDb } from '@/lib/games/teeChoice';
 import {
   buildGameInsertPayload,
   signupDeadlineAfterTeeOff,
@@ -250,6 +250,26 @@ async function createGameInternal(
       ? tournamentMatchLabelRaw.slice(0, 80)
       : null;
 
+  // #3105: a player's own tee must be one the course lists (the database
+  // refuses a tee from another course). Read only when the form gives someone
+  // a tee, before anything is written.
+  let courseTeeIds: ReadonlySet<string> = new Set();
+  const ownTeeSent = payload.players.some(
+    (p) => String(formData.get(`player_${p.user_id}_tee_box`) ?? '').trim() !== '',
+  );
+  if (ownTeeSent && payload.course_id) {
+    const { data: tees, error: teesError } = await supabase
+      .from('tee_boxes')
+      .select('id')
+      .eq('course_id', payload.course_id)
+      .is('archived_at', null);
+    if (teesError) {
+      console.error('[createGameInternal] course tees read failed', teesError);
+      return { error: 'db_game' };
+    }
+    courseTeeIds = new Set((tees ?? []).map((t) => t.id));
+  }
+
   const { data: game, error: gameError } = await supabase
     .from('games')
     .insert({
@@ -337,6 +357,8 @@ async function createGameInternal(
       team_number: p.team_number,
       flight_number: p.flight_number,
       tee_gender: teeChoiceToDb(playerGenderUi),
+      // #3105: the player's own tee; null = the round's.
+      tee_box_id: formPlayerTeeBox(formData, p.user_id, payload.tee_box_id, courseTeeIds) ?? null,
       // Course handicap is no longer frozen at create-time. Both 'scheduled'
       // and 'draft' rows defer this until the round actually starts (D5).
       course_handicap: null,

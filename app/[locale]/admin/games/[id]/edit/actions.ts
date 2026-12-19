@@ -9,7 +9,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { findGuestIds } from '@/lib/games/createGuestPlayer';
 import { findForeignGuestIds } from '@/lib/games/guestOwnership';
-import { asTeeChoice, teeChoiceToDb } from '@/lib/games/teeChoice';
+import { asTeeChoice, formPlayerTeeBox, teeChoiceToDb } from '@/lib/games/teeChoice';
 import {
   buildGameInsertPayload,
   signupDeadlineAfterTeeOff,
@@ -295,11 +295,34 @@ async function updateGameInternal(
   }
   const priorRosterRows = priorRoster ?? [];
 
+  // #3105: a player's own tee must be one the (new) course lists; the
+  // database refuses a tee from another course. Read only when the form gives
+  // someone a tee. A changed course sends every stored tee back to the round's
+  // (`courseChanged` in the plan).
+  const courseChanged = existing.course_id !== payload.course_id;
+  let courseTeeIds: ReadonlySet<string> = new Set();
+  const ownTeeSent = payload.players.some(
+    (p) => String(formData.get(`player_${p.user_id}_tee_box`) ?? '').trim() !== '',
+  );
+  if (ownTeeSent && payload.course_id) {
+    const { data: tees, error: teesError } = await supabase
+      .from('tee_boxes')
+      .select('id')
+      .eq('course_id', payload.course_id)
+      .is('archived_at', null);
+    if (teesError) {
+      console.error('[updateGameInternal] course tees read failed', { gameId, error: teesError });
+      throw teesError;
+    }
+    courseTeeIds = new Set((tees ?? []).map((t) => t.id));
+  }
+
   const desiredRoster: DesiredRosterRow[] = payload.players.map((p) => ({
     user_id: p.user_id,
     team_number: p.team_number,
     flight_number: p.flight_number,
     tee_gender: formTeeGender(formData, p.user_id),
+    tee_box_id: formPlayerTeeBox(formData, p.user_id, payload.tee_box_id, courseTeeIds),
   }));
   const loadedRoster = parseLoadedRoster(formData);
   // #1009: guest rows go in via service-role — the invite-eligibility guard
@@ -329,6 +352,7 @@ async function updateGameInternal(
     loaded: loadedRoster,
     modeChanged: existing.game_mode !== payload.game_mode,
     formOwnsFlight: formOwnsFlight(payload.game_mode),
+    courseChanged,
     actorUserId: userId,
     guestIds,
     nowIso: new Date().toISOString(),
@@ -497,7 +521,11 @@ async function updateGameInternal(
     gameId,
     plan,
     guestIds,
-    priorRosterRows,
+    // #3105: the course is already saved, so a restore puts nobody back on a
+    // tee from the old course.
+    courseChanged
+      ? priorRosterRows.map((r) => (r.tee_box_id ? { ...r, tee_box_id: null } : r))
+      : priorRosterRows,
   );
   // #2445: a draft notified nobody, so publishing sends the roster its
   // `invite` notice, the draft's players included. Who gets one lives in
