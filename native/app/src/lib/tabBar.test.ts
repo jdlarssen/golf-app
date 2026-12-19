@@ -67,7 +67,7 @@ describe('hvor menyen står', () => {
     },
   );
 
-  it.each(['Home', 'Inbox', 'Profile', 'Klubbhus', 'GameHome', 'Leaderboard', 'League', 'Cup'] as const)(
+  it.each(['Home', 'Inbox', 'Profile', 'Klubbhus', 'Courses', 'GameHome', 'Leaderboard', 'League', 'Cup'] as const)(
     'på %s',
     (route) => {
       expect(showsTabBar(['Home', route], ON)).toBe(true);
@@ -130,6 +130,11 @@ describe('activeTab', () => {
     expect(activeTab('Profile', ON)).toBe('profile');
     expect(activeTab('EditProfile', ON)).toBe('profile');
     expect(activeTab('Klubbhus', ON)).toBe('clubhouse');
+  });
+
+  it('rommene som Klubbhuset åpner, markerer Klubbhuset (#3101)', () => {
+    for (const route of ['Courses', 'Toppliste', 'Terminliste']) expect(activeTab(route, ON)).toBe('clubhouse');
+    expect(showsTabBar(['Home', 'Klubbhus', 'Courses'], ON)).toBe(true);
   });
 
   it('spillets side, ligaen og cupen hører til Hjem', () => {

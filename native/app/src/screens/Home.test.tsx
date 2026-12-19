@@ -372,36 +372,29 @@ it('uten runde i gang står «Opprett spill» øverst, som før, også på et to
   expect(screen.queryByTestId('home-create-cup')).toBeNull();
 });
 
-it('#2838: «Finn turneringer» står rett under «Opprett spill», alltid, og åpner terminlista', async () => {
-  // Uten runde i gang: «Opprett spill» øverst og raden rett under.
+it('#3101: Hjem har ikke «Finn turneringer»; terminlista nås fra Klubbhuset', async () => {
+  // Én vei inn til hvert rom (eierens regel): raden fra #2838 bor i Klubbhuset nå.
+  // Uten runde i gang, med runde i gang og tomt Hjem.
   mockState.list = { ...LIST, cards: CARDS.filter((card) => card.status !== 'active') };
   const top = renderHome();
   await top.view;
   expect(await screen.findByTestId('home-ticket-next')).toBeTruthy();
-  let order = testIdsInOrder();
-  expect(order.indexOf('home-find-tournaments')).toBe(order.indexOf('home-create-game') + 1);
-  expect(order.indexOf('home-find-tournaments')).toBeLessThan(order.indexOf('home-next-start'));
-  const row = screen.getByTestId('home-find-tournaments');
-  expect(row.props.accessibilityLabel).toBe('Finn turneringer. Åpne runder du kan bli med på');
-  await fireEvent.press(row);
-  expect(top.navigate).toHaveBeenCalledWith('Terminliste');
+  expect(screen.queryByTestId('home-find-tournaments')).toBeNull();
+  expect(screen.queryByText('Finn turneringer')).toBeNull();
 
-  // Med runde i gang står «Opprett spill» nederst, og raden følger den.
   await screen.unmount();
   mockState.list = LIST;
   const hero = renderHome();
   await hero.view;
   expect(await screen.findByTestId('home-hero')).toBeTruthy();
-  order = testIdsInOrder();
-  expect(order.indexOf('home-find-tournaments')).toBe(order.indexOf('home-create-game') + 1);
+  expect(screen.queryByTestId('home-find-tournaments')).toBeNull();
 
-  // Et tomt Hjem har den også: veien til å finne en runde er størst der.
   await screen.unmount();
   mockState.list = { ...LIST, cards: [], lastRound: null };
   const empty = renderHome();
   await empty.view;
   expect(await screen.findByTestId('home-empty')).toBeTruthy();
-  expect(screen.getByTestId('home-find-tournaments')).toBeTruthy();
+  expect(screen.queryByTestId('home-find-tournaments')).toBeNull();
 });
 
 it('bruker aldri en bundel som hører til et annet spill enn helten', async () => {

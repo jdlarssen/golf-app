@@ -78,6 +78,7 @@ import { Friends } from './screens/Friends';
 import { FriendPage, type FriendPageRelation } from './screens/FriendPage';
 import { Inbox } from './screens/Inbox';
 import { Klubbhus } from './screens/Klubbhus';
+import { Courses } from './screens/Courses';
 import { KLUBBHUS_TEXT } from './lib/klubbhusCopy';
 import { ENABLED_TABS, isTabRoot } from './lib/tabBar';
 import { GameHome } from './screens/GameHome';
@@ -139,12 +140,12 @@ export type RootStackParamList = {
   CreateGame: { createdCourseId?: string } | undefined;
   /**
    * «Ny bane» (#2757), fra banesteget. `name` er det du søkte på.
-   * `returnTo: 'Klubbhus'` (#3101): åpnet fra «Legg til en bane» i Klubbhuset,
+   * `returnTo: 'Courses'` (#3101): åpnet fra «Legg til en bane» på banesiden,
    * så en lagret bane fører tilbake dit og ikke til veiviseren.
-   * `courseId` (#3101 PR 2): «Rett banen» for en bane i Klubbhuset, samme skjema
-   * fylt ut med banen. Svaret fører tilbake til Klubbhuset.
+   * `courseId` (#3101 PR 2): «Rett banen» for en bane på banesiden, samme skjema
+   * fylt ut med banen. Svaret fører tilbake til banesiden.
    */
-  CreateCourse: { name?: string; returnTo?: 'Klubbhus'; courseId?: string };
+  CreateCourse: { name?: string; returnTo?: 'Courses'; courseId?: string };
   GameHome: { gameId: string };
   /**
    * Kvitteringen etter «Publiser» (#3097 PR 6), nettets `/games/[id]/klar`.
@@ -209,17 +210,18 @@ export type RootStackParamList = {
   /** «Varsler og tema» (#2256): temavalget; varslene kommer i PR 4. */
   NotificationsAndTheme: undefined;
   /**
-   * «Toppliste» (#2259): sesongens topp 10 for hele Tørny, fra profilmenyen.
+   * «Toppliste» (#2259): sesongens topp 10 for hele Tørny, fra Klubbhuset (#3101).
    * `selfInitials` er dine initialer til «Du er på …»-kortet når du står
-   * utenfor topp 10, fra profilen som åpner skjermen.
+   * utenfor topp 10, fra Klubbhuset som åpner skjermen.
    */
   Toppliste: { selfInitials?: string } | undefined;
   /**
    * «Æreslista» (#2894 PR 2): hole-in-one og albatross i Tørny, alle år. `from` sier hvor
    * den ble åpnet fra, og toppen nevner det: «Toppliste» (lenka i «Sjeldne slag»), «Hjem»
-   * (banneret), eller bare pila fra et varsel (`/aeresliste`, PR 3).
+   * (banneret), «Klubbhuset» (raden i menyen, #3101), eller bare pila fra et varsel
+   * (`/aeresliste`, PR 3).
    */
-  Aeresliste: { from?: 'toppliste' | 'home' | 'notification' } | undefined;
+  Aeresliste: { from?: 'toppliste' | 'home' | 'klubbhus' | 'notification' } | undefined;
   /**
    * «Venner» (#2256): vennene dine, via `/api/friends`. `selfInitials` er
    * dine initialer til heltekortet, fra profilen som åpner skjermen.
@@ -246,11 +248,15 @@ export type RootStackParamList = {
   /** Innboksen (#2759), fra knappen på Hjem. */
   Inbox: undefined;
   /**
-   * Klubbhuset (#3101): fanen i bunnmenyen. Fra start bare «Baner». `notice` er
-   * kvitteringen fra «Rett banen» (PR 2), med navnet på banen. Klubbhuset viser den
-   * og nullstiller den når du går videre, som `deletedCup` på Hjem.
+   * Klubbhuset (#3101): fanen i bunnmenyen, en meny over rommene (`KLUBBHUS_SECTIONS`).
    */
-  Klubbhus: { notice?: 'course_saved' | 'course_proposed'; courseName?: string } | undefined;
+  Klubbhus: undefined;
+  /**
+   * «Baner» (#3101): banesiden bak raden i Klubbhuset. `notice` er kvitteringen fra
+   * «Rett banen» (PR 2), med navnet på banen. Siden viser den og nullstiller den
+   * når du går videre, som `deletedCup` på Hjem.
+   */
+  Courses: { notice?: 'course_saved' | 'course_proposed'; courseName?: string } | undefined;
   /**
    * «Bli venn med …» (#2627): venne-lenka eller QR-koden på bag-taggen åpnet
    * appen. `code` er venne-koden fra lenka (`lib/appLinkUrl.ts`).
@@ -662,6 +668,14 @@ export function RootNavigator() {
             name="Klubbhus"
             component={Klubbhus}
             options={{ headerShown: false, gestureEnabled: false, title: KLUBBHUS_TEXT.heading }}
+          />
+          {/* #3101: banesiden bak raden «Baner». Pila fører til Klubbhuset, og titlen står i innholdet. */}
+          <Stack.Screen
+            name="Courses"
+            component={Courses}
+            options={kickerHeader(KLUBBHUS_TEXT.heading, KLUBBHUS_TEXT.courses, {
+              backLabel: KLUBBHUS_TEXT.backLabel,
+            })}
           />
           <Stack.Screen
             name="Friends"

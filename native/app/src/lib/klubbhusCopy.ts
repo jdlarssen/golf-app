@@ -1,11 +1,21 @@
 // native/app/src/lib/klubbhusCopy.ts
 // #3101: tekstene i appens Klubbhus. «Klubbhuset» og «Baner» er nettets ord
 // (`nav.clubhouse`, Verktøy-raden i `PlayerKlubbhus.tsx`); «Ingen baner heter det»
-// er veiviserens. Resten er tegningen `3101-klubbhus.html`.
+// er veiviserens. Menyen (to grupper, fire rader) er eierens valg 19.12 («B, lista»);
+// resten er tegningen `3101-klubbhus.html`.
 
 export const KLUBBHUS_TEXT = {
   heading: 'Klubbhuset',
+  backLabel: 'Tilbake til Klubbhuset',
+  /** Overskriftene over de to gruppene i menyen. */
+  groupGames: 'Spill',
+  groupClub: 'Klubben',
+  /** Radene: etikett og understrek. Topplista og Æreslista låner ordene fra sidene sine. */
+  tournaments: 'Turneringer',
+  tournamentsSub: 'Meld deg på åpne runder',
   courses: 'Baner',
+  coursesSub: 'Finn eller legg til en bane',
+  topplisteSub: 'Seire, birdies og runder i sesongen',
   searchLabel: 'Søk etter bane',
   searchPlaceholder: 'Søk etter bane eller klubb',
   ownHeading: 'Lagt inn av deg',

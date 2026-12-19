@@ -1,48 +1,55 @@
 // native/app/src/screens/Klubbhus.tsx
-// #3101: Klubbhuset, fanen i bunnmenyen (tegningen `3101-klubbhus.html`). Eierens
-// svar 18.12: «Ja, bare Baner». Resten av nettets Klubbhus (ny runde, rundene dine,
-// klubber, cuper) står på Hjem i appen, eller finnes ikke her ennå.
+// #3101: Klubbhuset, fanen i bunnmenyen (tegningen `3101-klubbhus.html`). Eieren
+// 19.12: «jeg liker ikke at vi går rett inn i baner når man trykker på klubbhuset.
+// Jeg synes vi skulle hatt en bedre "meny" der inne», og valgte lista, i Profils
+// mønster: grupper med `SettingList` og `SettingRow`.
 //
-// Skjermen kjenner ingen seksjon. Den tegner overskriften og så seksjonene som står
-// på i `KLUBBHUS_SECTIONS`, i lista-rekkefølgen. En ny seksjon endrer ikke denne fila.
-//
-// Kvitteringen fra «Rett banen» (#3101 PR 2) står øverst til du går videre, som
-// kvitteringen for en slettet cup på Hjem.
+// Skjermen kjenner ingen rad. Den tegner overskriften og så gruppene og radene som
+// står på i `KLUBBHUS_SECTIONS`, i lista-rekkefølgen. Et nytt rom endrer ikke denne
+// fila. Banene har sin egen side (`Courses.tsx`).
 //
 // Som Hjem har den ingen topp-rad: tittelen står 16 pt under statuslinja, og
 // stripa over statuslinja står når innholdet ruller under den.
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { SettingList, SettingRow } from '../components/SettingRow';
 import { StatusBarBand } from '../components/StatusBarBand';
-import { COURSE_CHANGE_TEXT } from '../lib/courseCopy';
+import { fetchOwnProfile } from '../data/profile';
+import { bagTagModel } from '../lib/bagTag';
 import { KLUBBHUS_TEXT } from '../lib/klubbhusCopy';
 import { KLUBBHUS_SECTIONS } from '../lib/klubbhusSections';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { useSession } from '../session';
+import { fraunces, useTheme } from '../theme';
 
-export function Klubbhus({ navigation, route }: ScreenProps<'Klubbhus'>) {
+export function Klubbhus({ navigation }: ScreenProps<'Klubbhus'>) {
   const { colors, ui } = useTheme();
+  const { userId, email } = useSession();
   const insets = useSafeAreaInsets();
   const bottomInset = useBottomInsetUnlessKeyboard();
-  const notice = route.params?.notice;
-  const courseName = route.params?.courseName ?? '';
-  useEffect(
-    () => navigation.addListener('blur', () => navigation.setParams({ notice: undefined, courseName: undefined })),
-    [navigation],
-  );
-  // Klubbhuset står montert der du forlot det; kvitteringen er øverst.
-  const scroll = useRef<ScrollView>(null);
+
+  // Initialene til «Du er på …» på Topplista, som Profil sender dem. Raden åpner
+  // Topplista uten dem til profilen er lest; Topplista tar da initialene fra lista.
+  const [selfInitials, setSelfInitials] = useState<string | undefined>(undefined);
   useEffect(() => {
-    if (notice) scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [notice]);
+    let cancelled = false;
+    void fetchOwnProfile(userId)
+      .then((profile) => {
+        if (!cancelled) setSelfInitials(bagTagModel(profile, undefined, new Date(), email).initials);
+      })
+      .catch((err: unknown) => {
+        console.error('[Klubbhus] profiloppslag feilet', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, email]);
+
   return (
     <>
       <ScrollView
-        ref={scroll}
-        {...KEYBOARD_SCROLL_PROPS}
-        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           ui.scroll,
           styles.scroll,
@@ -53,27 +60,29 @@ export function Klubbhus({ navigation, route }: ScreenProps<'Klubbhus'>) {
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
           {KLUBBHUS_TEXT.heading}
         </Text>
-        {notice ? (
-          <View
-            style={[styles.notice, { backgroundColor: colors.surface, borderColor: colors.border }]}
-            testID={`klubbhus-notice-${notice}`}
-          >
-            <Text style={[styles.noticeHeading, { color: colors.text }]}>
-              {notice === 'course_saved' ? COURSE_CHANGE_TEXT.savedHeading : COURSE_CHANGE_TEXT.proposedHeading}
-            </Text>
-            <Text style={ui.muted}>
-              {notice === 'course_saved' ? COURSE_CHANGE_TEXT.savedBody(courseName) : COURSE_CHANGE_TEXT.proposedBody}
-            </Text>
-          </View>
-        ) : null}
-        {KLUBBHUS_SECTIONS.filter((section) => section.enabled).map(({ key, heading, Component }) => (
-          <View key={key} testID={`klubbhus-section-${key}`}>
-            <Text accessibilityRole="header" style={ui.sectionHead}>
-              {heading}
-            </Text>
-            <Component navigation={navigation} />
-          </View>
-        ))}
+        {KLUBBHUS_SECTIONS.map((section) => {
+          const rows = section.rows.filter((row) => row.enabled);
+          if (rows.length === 0) return null;
+          return (
+            <View key={section.key} testID={`klubbhus-section-${section.key}`}>
+              <Text accessibilityRole="header" style={ui.sectionHead}>
+                {section.heading}
+              </Text>
+              <SettingList>
+                {rows.map((row) => (
+                  <SettingRow
+                    key={row.key}
+                    label={row.label}
+                    sublabel={row.sublabel}
+                    chevron
+                    onPress={() => row.open({ navigation, selfInitials })}
+                    testID={`klubbhus-row-${row.key}`}
+                  />
+                ))}
+              </SettingList>
+            </View>
+          );
+        })}
       </ScrollView>
       <StatusBarBand color={colors.bg} />
     </>
@@ -84,6 +93,4 @@ const styles = StyleSheet.create({
   // Kortene står 16 pt fra kanten og tekstene 20 inn, som på Hjem.
   scroll: { paddingHorizontal: 16 },
   title: { ...fraunces(500, 28, undefined, { multiline: true }), marginHorizontal: 4 },
-  notice: { borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginTop: 12, gap: 2 },
-  noticeHeading: { ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },
 });
