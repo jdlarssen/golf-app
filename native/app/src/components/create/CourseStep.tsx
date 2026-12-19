@@ -26,32 +26,22 @@ import {
   recentCourseCards,
   type RecentCourse,
 } from '../../../../../lib/wizard/recentCourseCards';
-import { teeDotColor, type TeeColor } from '../../../../../lib/courses/teeColors';
+import { teeDotColor } from '../../../../../lib/courses/teeColors';
 import type { CourseChangeResult } from '../../data/courseChange';
 import type { CourseOption } from '../../data/createGame';
 import type { TeeDraft } from '../../lib/courseDraft';
 import { localDay } from '../../lib/teeOffChoice';
 import { ADD_TEE_TEXT, recentCardLineText, teeRatingText, WHERE_WHEN_TEXT } from '../../lib/whereWhenCopy';
-import { fraunces, interLine, FONTS, TAP, TEE_DOT_COLORS, TEE_DOT_NONE, useTheme } from '../../theme';
+import { fraunces, interLine, FONTS, TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
 import { AddTeeSheet } from './AddTeeSheet';
 import { Field, linkTarget, SelectRow, ToggleRow } from './primitives';
+import { TeeDot } from './TeeDot';
 import { TeeOffPicker } from './TeeOffPicker';
 
 /** Store og små bokstaver teller ikke: «byn» finner «Byneset North». */
 const normalise = (text: string) => text.trim().toLowerCase();
-
-/** Prikken foran teen. Uten kjent farge får den nettets nøytrale `--tee-none`. */
-function TeeDot({ color }: { color: TeeColor | null }) {
-  const { scheme } = useTheme();
-  return (
-    <View
-      style={[styles.dot, { backgroundColor: color ? TEE_DOT_COLORS[color] : TEE_DOT_NONE[scheme] }]}
-      testID={`tee-dot-${color ?? 'none'}`}
-    />
-  );
-}
 
 export function CourseStep({
   courses,
@@ -368,7 +358,6 @@ const styles = StyleSheet.create({
   teePressed: { borderWidth: 2, padding: 9 },
   teeName: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   teeNameText: { ...fraunces(600, 15, 18.5, { multiline: true }), flexShrink: 1 },
-  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(0, 0, 0, 0.25)' },
   inline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', minHeight: TAP },
   inlineLink: { minHeight: TAP, justifyContent: 'center' },
   small: { fontSize: 13 },

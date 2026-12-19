@@ -1954,3 +1954,94 @@ describe('CreateGame: lagskjermen (#3097 PR 5)', () => {
     expect(draft.players.map((p: { teamNumber: number | null }) => p.teamNumber)).toEqual([1, 1]);
   });
 });
+
+// #3097 tillegg 3: tee-tegnet per spiller på spillersteget (#3105). Komponenten
+// er dekket i `PlayersStep.test.tsx`; her står koblingen til utkastet.
+describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
+  afterEach(() => publishGameMock.mockClear());
+
+  async function toPlayersOnGul() {
+    await renderWizard();
+    await formatToPlayers('stableford');
+    await fireEvent.press(await screen.findByTestId('create-player-p2'));
+  }
+
+  it('en egen tee går i utkastet, og kategorien klemmes mot den teen', async () => {
+    await toPlayersOnGul();
+    expect(screen.getByTestId('create-tee-chip-p2')).toHaveTextContent('Gul');
+    expect(screen.getByTestId('create-tee-sign-p2')).toHaveTextContent('Dame');
+    await fireEvent.press(screen.getByTestId('create-tee-chip-p2'));
+    await fireEvent.press(screen.getByTestId('create-tee-chip-p2-option-tee-2'));
+    expect(screen.getByTestId('create-tee-chip-p2')).toHaveTextContent('Hvit');
+    // Hvit rater ikke dame: Ada står som herre fra den teen.
+    expect(screen.getByTestId('create-tee-sign-p2')).toHaveTextContent('Herre');
+
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    const draft = publishGameMock.mock.calls[0]![0];
+    expect(draft.teeBoxId).toBe('tee-1');
+    expect(draft.players.find((p) => p.userId === 'p2')).toEqual(
+      expect.objectContaining({ teeBoxId: 'tee-2', teeGender: 'M' }),
+    );
+    expect(draft.players.find((p) => p.userId === 'me')?.teeBoxId ?? null).toBeNull();
+  });
+
+  it('rundens tee i arket er ingen egen tee', async () => {
+    await toPlayersOnGul();
+    await fireEvent.press(screen.getByTestId('create-tee-chip-p2'));
+    await fireEvent.press(screen.getByTestId('create-tee-chip-p2-option-tee-2'));
+    await fireEvent.press(screen.getByTestId('create-tee-chip-p2'));
+    await fireEvent.press(screen.getByTestId('create-tee-chip-p2-option-tee-1'));
+    expect(screen.getByTestId('create-tee-chip-p2')).toHaveTextContent('Gul');
+    expect(screen.getByTestId('create-tee-sign-p2')).toHaveTextContent('Dame');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    const draft = publishGameMock.mock.calls[0]![0];
+    expect(draft.players.find((p) => p.userId === 'p2')?.teeBoxId ?? null).toBeNull();
+  });
+
+  it('en ny rundens tee tar bort de egne som nå er den, så de ikke kommer tilbake', async () => {
+    await toPlayersOnGul();
+    await fireEvent.press(screen.getByTestId('create-tee-chip-p2'));
+    await fireEvent.press(screen.getByTestId('create-tee-chip-p2-option-tee-2'));
+
+    // Tilbake til «Hvor og når?»: Hvit blir rundens, så Gul igjen.
+    await pressBack();
+    await fireEvent.press(screen.getByTestId('create-tee-tee-2'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.getByTestId('create-tee-chip-p2')).toHaveTextContent('Gul');
+  });
+
+  it('en ny bane tar med seg de egne tee-ene, også når arrangøren går tilbake til den første', async () => {
+    const losby = {
+      id: 'course-1',
+      name: 'Losby Golfklubb',
+      tees: [
+        { id: 'tee-1', name: 'Gul', hasMens: true, hasLadies: true, hasJuniors: true },
+        { id: 'tee-2', name: 'Hvit', hasMens: true, hasLadies: false, hasJuniors: true },
+      ],
+    };
+    const other = {
+      id: 'course-2',
+      name: 'Bogstad Golfklubb',
+      tees: [
+        { id: 'tee-3', name: 'Gul', hasMens: true, hasLadies: true, hasJuniors: true },
+        { id: 'tee-4', name: 'Rød', hasMens: true, hasLadies: true, hasJuniors: true },
+      ],
+    };
+    (fetchCourses as jest.Mock).mockResolvedValueOnce([other, losby]);
+    await toPlayersOnGul();
+    await fireEvent.press(screen.getByTestId('create-tee-chip-p2'));
+    await fireEvent.press(screen.getByTestId('create-tee-chip-p2-option-tee-2'));
+
+    await pressBack();
+    await fireEvent(screen.getByTestId('create-course-search'), 'focus');
+    await fireEvent.press(await screen.findByTestId('create-course-course-2'));
+    await fireEvent(screen.getByTestId('create-course-search'), 'focus');
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.getByTestId('create-tee-chip-p2')).toHaveTextContent('Gul');
+  });
+});

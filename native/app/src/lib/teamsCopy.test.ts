@@ -12,6 +12,7 @@ import {
   oneDecimalNb,
   PLAYERS_TEXT,
   TEAMS_TEXT,
+  TEE_TEXT,
 } from './teamsCopy';
 
 const players = source.wizard.sections.players;
@@ -97,7 +98,7 @@ describe('paritet med messages/no.json', () => {
     expect(TEAMS_TEXT.flightLabel(2)).toBe(fill(teams.flightLabel, { flight: 2 }));
     expect(TEAMS_TEXT.teamBadge(2)).toBe(fill(teams.teamBadge, { team: 2 }));
     expect(TEAMS_TEXT.teePerPlayerHeading).toBe(teams.teePerPlayerHeading);
-    expect(TEAMS_TEXT.teeGroupAriaLabel('Kari')).toBe(fill(teams.teeGroupAriaLabel, { name: 'Kari' }));
+    expect(TEAMS_TEXT.categoryChipAria('Kari', 'Dame')).toBe(fill(teams.categoryChipAria, { name: 'Kari', category: 'Dame' }));
     expect(TEAMS_TEXT.categoryNotRated).toBe(teams.categoryNotRated);
   });
 
@@ -119,6 +120,14 @@ describe('paritet med messages/no.json', () => {
     expect(TEAMS_TEXT.startTimesNoteTeam('09:10', 3)).toBe(fill(teams.startTimesNoteTeam, { time: '09:10', team: 3 }));
   });
 
+  it('tee-tegnet og arket (#3105)', () => {
+    expect(TEE_TEXT.chipAria('Kari', 'Rød')).toBe(fill(teams.teeChipAria, { name: 'Kari', tee: 'Rød' }));
+    expect(TEE_TEXT.sheetTitle('Kari N.')).toBe(fill(teams.teeSheetTitle, { name: 'Kari N.' }));
+    expect(TEE_TEXT.roundTee).toBe(teams.roundTee);
+    expect(TEE_TEXT.ratingMissing).toBe(teams.ratingMissing);
+    expect(TEE_TEXT.categoryNote('Rød')).toBe(fill(teams.categoryNote, { tee: 'Rød' }));
+  });
+
   it('kategoriene i arket', () => {
     const form = source.game.players.guestForm;
     expect(CATEGORY_TEXT.sheetTitle).toBe(form.teeLabel);
@@ -134,6 +143,9 @@ describe('app-egne former', () => {
     // Golfbox-stil: et banehandicap under null er pluss, som «HCP +3,0» på kortene.
     expect(CATEGORY_TEXT.courseHandicap(-3)).toBe('Banehandicap blir +3');
     expect(CATEGORY_TEXT.courseHandicap(0)).toBe('Banehandicap blir 0');
+    // Nettets `courseHandicapLineFrom` uten punktum, som linja over.
+    expect(TEE_TEXT.courseHandicapFrom(16, 'Gul', 24)).toBe('Banehandicap blir 16 (fra Gul: 24)');
+    expect(TEE_TEXT.courseHandicapFrom(-1, 'Gul', 2)).toBe('Banehandicap blir +1 (fra Gul: 2)');
   });
 });
 
