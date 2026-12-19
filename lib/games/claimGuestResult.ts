@@ -1,6 +1,5 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { isGuestPlaceholderEmail } from './createGuestPlayer';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
 
 /**
@@ -29,14 +28,8 @@ export type ClaimGuestEmailResult =
   | { ok: true; guestName: string | null; alreadyClaimed: boolean }
   | { ok: false; error: GuestClaimError };
 
-export function normalizeClaimEmail(raw: unknown): string | null {
-  const email = String(raw ?? '').trim().toLowerCase();
-  if (!email || !email.includes('@') || email.length > 254) return null;
-  // Plassholder-domenet kan aldri være et claim-mål — det ville «claimet»
-  // gjesten tilbake til en adresse uten MX.
-  if (isGuestPlaceholderEmail(email)) return null;
-  return email;
-}
+// The pure half (#3138): the native app checks the address with the same rule.
+export { normalizeClaimEmail } from './guestEmail';
 
 export async function claimGuestEmail(opts: {
   gameId: string;

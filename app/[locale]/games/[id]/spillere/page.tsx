@@ -103,6 +103,8 @@ const ERROR_KEYS = new Set([
   'guest_email_taken',
   'guest_claim_failed',
   'guest_claim_mail_failed',
+  // #3138: «Send resultatet» has a cap per sender, shared with invitations.
+  'rate_limited',
   // #2321: the game was published, but an e-mail invitation from the wizard
   // did not go out.
   'invites_failed',

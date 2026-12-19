@@ -3047,6 +3047,7 @@
         "guest_email_taken": "E-posten har allerede en Tørny-konto. Resultatet kan ikke flyttes dit.",
         "guest_claim_failed": "Noe gikk galt med sendingen. Prøv igjen.",
         "guest_claim_mail_failed": "Kontoen er klar, men e-posten kom ikke ut. Gjesten kan logge inn med {email} likevel, eller du kan sende på nytt.",
+        "rate_limited": "Mange e-poster på kort tid. Vent et minutt og prøv igjen.",
         "invites_failed": "Spillet er publisert, men ikke alle e-postinvitasjonene gikk ut. Send dem på nytt her."
       },
       "rosterSearch": "Legg til fra spillere du kjenner",
