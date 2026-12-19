@@ -4,9 +4,9 @@
 //
 // **Enhetens lokaltid, ingen `Intl`.** Datoen er tee-off pluss sju kalenderdager på
 // veggklokka (`nextWeeklyLocal`), lest med telefonens egne gettere, som `formatTeeOff` i
-// `display.ts`. Webbens Oslo-vei (`formatOsloDateTimeLocal`) er stengt her: Hermes mangler
-// ICU-tidssonene. For en arrangør i Norge er det samme dag og klokkeslett som serveren
-// regner ut i Oslo-tid når den lager neste runde. `formatTeeOffLongDate` er ren
+// `display.ts`. Veiviserens runde står i telefonens tid, og serveren regner neste runde ut
+// i rundens egen sone (#3099), så det er samme dag og klokkeslett. (`Intl` med `timeZone`
+// virker i Hermes; bare `timeZoneName`-strengene svikter.) `formatTeeOffLongDate` er ren
 // strengformatering uten `Intl`.
 import { nextWeeklyLocal } from '../../../../lib/games/weeklyRepeatRule';
 import { formatTeeOffLongDate } from '../../../../lib/format/teeOff';
