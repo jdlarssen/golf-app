@@ -27,7 +27,7 @@ import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain';
 import { ownedScoreRows, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
-import { getRatingForGender, type TeeBoxRatings } from '@/lib/games/teeRating';
+import { getRatingForGender, playerTee, type TeeBoxRatings } from '@/lib/games/teeRating';
 import { parForPlayer, type HoleParByGender } from '@/lib/games/parDisplay';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { isHoleInSegment, firstHoleForSegment } from '@/lib/games/holeScope';
@@ -219,9 +219,9 @@ export default async function SubmitPage({
   if (courseTeeRes.error) throw courseTeeRes.error;
   if (!courseTeeRes.data) notFound();
   const courseTee = courseTeeRes.data;
-  const playerRating = courseTee.tee_boxes
-    ? getRatingForGender(courseTee.tee_boxes, me.tee_gender)
-    : null;
+  // #3105: the tee this player plays from: their own, else the game's.
+  const myTee = playerTee(me.tee_box, courseTee.tee_boxes);
+  const playerRating = myTee ? getRatingForGender(myTee, me.tee_gender) : null;
 
   const submitAction = submitScorecard.bind(null, id);
 
@@ -263,8 +263,8 @@ export default async function SubmitPage({
           </p>
           <p className="text-xs text-muted mt-1.5">
             {courseTee.courses?.name ?? t('unknownCourse')}
-            {courseTee.tee_boxes
-              ? ` · ${t('teePrefix')}${courseTee.tee_boxes.name}${playerRating ? `${t('parPrefix')}${playerRating.par}` : ''}`
+            {myTee
+              ? ` · ${t('teePrefix')}${myTee.name}${playerRating ? `${t('parPrefix')}${playerRating.par}` : ''}`
               : ''}
           </p>
           {isStableford ? (

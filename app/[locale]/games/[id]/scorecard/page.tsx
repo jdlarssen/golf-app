@@ -30,7 +30,7 @@ import {
 } from '@/lib/games/visibility';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
-import { getRatingForGender } from '@/lib/games/teeRating';
+import { getRatingForGender, playerTee } from '@/lib/games/teeRating';
 import { scorecardTitle } from '@/lib/games/scorecardTitle';
 import {
   resolveScorecardLayout,
@@ -170,7 +170,9 @@ export default async function ScorecardPage({ params }: { params: Params }) {
     : { data: null as { name: string } | null };
   const courseName = courseRes.data?.name ?? null;
 
-  const rating = getRatingForGender(game.tee_box, me.tee_gender);
+  // #3105: the tee this player plays from: their own, else the game's.
+  const myTee = playerTee(me.tee_box, game.tee_box) ?? game.tee_box;
+  const rating = getRatingForGender(myTee, me.tee_gender);
   const state = revealState(game.score_visibility, game.status);
   const revealActive = state === 'reveal-active';
   // #2941: a new match with the par rule spreads the extra strokes over the
@@ -216,7 +218,7 @@ export default async function ScorecardPage({ params }: { params: Params }) {
         <Card className="px-4 py-3">
           <div className="text-xs text-muted">{tScorecard('playingFrom')}</div>
           <div className="font-serif text-base text-text">
-            {game.tee_box.name}
+            {myTee.name}
             <span className="ml-1.5 text-muted text-sm">
               ({genderLabel})
             </span>

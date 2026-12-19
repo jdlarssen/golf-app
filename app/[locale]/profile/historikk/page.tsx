@@ -51,7 +51,7 @@ import {
 } from '@/lib/supabase/queryFragments';
 import { osloParts } from '@/lib/format/teeOff';
 import { effectiveDate, effectiveYear } from '@/lib/stats/effectiveDate';
-import type { TeeBoxRatings } from '@/lib/games/teeRating';
+import { playerTee, type TeeBoxRatings } from '@/lib/games/teeRating';
 import {
   computeDifferentials,
   type DifferentialDeps,
@@ -145,7 +145,7 @@ export default async function HistorikkPage() {
   const { data: gamePlayers, error: gpError } = await supabase
     .from('game_players')
     .select(
-      'game_id, tee_gender, course_handicap, full_course_handicap, result_summary, score_differential, games!inner(id, name, scheduled_tee_off_at, ended_at, game_mode, mode_config, course_id, tee_box_id, source_game_id, league_round_id, courses(name))',
+      'game_id, tee_gender, tee_box_id, course_handicap, full_course_handicap, result_summary, score_differential, games!inner(id, name, scheduled_tee_off_at, ended_at, game_mode, mode_config, course_id, tee_box_id, source_game_id, league_round_id, courses(name))',
     )
     .eq('user_id', userId)
     .eq('games.status', 'finished')
@@ -174,10 +174,11 @@ export default async function HistorikkPage() {
     ),
   ];
   // #941 — tee ids for slope/CR (live differensial-fallback for ufryste runder).
+  // #3105: the tee the player played from — their own, else the game's.
   const teeBoxIds = [
     ...new Set(
       rows
-        .map((r) => r.games?.tee_box_id)
+        .map((r) => playerTee(r.tee_box_id, r.games?.tee_box_id))
         .filter((tb): tb is string => tb != null),
     ),
   ];
@@ -273,6 +274,8 @@ export default async function HistorikkPage() {
   const sortedGames: GameWithMeta[] = rows
     .map((r) => ({
       ...r.games,
+      // #3105: slope/CR for the live differential come from the player's tee.
+      tee_box_id: playerTee(r.tee_box_id, r.games.tee_box_id),
       course_handicap: r.course_handicap,
       full_course_handicap: r.full_course_handicap,
       result_summary: r.result_summary,

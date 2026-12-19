@@ -59,6 +59,7 @@ import { remindMissingScore } from './pultActions';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { InviteToGameSection } from './InviteToGameSection';
 import { UnconfirmedBadge } from '@/components/ui/UnconfirmedBadge';
+import { PlayerTeeBadge } from '@/components/ui/PlayerTeeBadge';
 import { FlighterSeksjon } from './FlighterSeksjon';
 import { LagSeksjon } from './LagSeksjon';
 import { flightBuckets, hasStartlista, type FlightPlayer } from '@/lib/games/flightScope';
@@ -178,6 +179,9 @@ type GamePlayerRow = {
   accepted_at: string | null;
   // #1586: kortets eier-par styres av spillerens tee-kjønn i review-tabellen.
   tee_gender: ScoringGender;
+  /** #3105: the player's own tee; null = the round's. */
+  tee_box_id: string | null;
+  tee_box: { name: string } | null;
   // #1049: betalt-tidsstempel — non-null = arrangøren har huket av betalt.
   paid_at: string | null;
   users: {
@@ -564,7 +568,7 @@ function fetchRoster(gameId: string) {
   return getAdminClient()
     .from('game_players')
     .select(
-      'user_id, team_number, flight_number, course_handicap, submitted_at, approved_at, withdrawn_at, accepted_at, paid_at, tee_gender, users!game_players_user_id_fkey(name, nickname, hcp_index, email, is_guest)',
+      'user_id, team_number, flight_number, course_handicap, submitted_at, approved_at, withdrawn_at, accepted_at, paid_at, tee_gender, users!game_players_user_id_fkey(name, nickname, hcp_index, email, is_guest), tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(name)',
     )
     .eq('game_id', gameId)
     .returns<GamePlayerRow[]>();
@@ -1051,6 +1055,8 @@ async function buildSections({
                       {p.accepted_at == null && !p.withdrawn_at && (
                         <UnconfirmedBadge />
                       )}
+                      {/* #3105: a player off another tee than the round's. */}
+                      {p.tee_box_id && p.tee_box && <PlayerTeeBadge teeName={p.tee_box.name} />}
                     </div>
                   </td>
                   {!isSolo && (
