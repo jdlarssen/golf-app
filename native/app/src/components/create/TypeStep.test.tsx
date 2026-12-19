@@ -1,0 +1,59 @@
+// native/app/src/components/create/TypeStep.test.tsx
+// Type B (#3097 tillegg 5): steg 1 er ett kort med ei kompakt rad per type.
+// Valgt og ikke valgt rad har samme høyde og skriftstørrelse; bare bakgrunnen og
+// merket til høyre skifter.
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { TypeStep } from './TypeStep';
+
+const INTENTS = ['kompis', 'klubb', 'cup'] as const;
+
+const styleOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style);
+const textStyle = (testID: string, text: RegExp) =>
+  StyleSheet.flatten(within(screen.getByTestId(testID)).getByText(text).props.style);
+
+describe('steg 1 «Hva slags arrangement?»', () => {
+  it('viser navn og én linje forklaring per type, og trykket velger typen', async () => {
+    const onSelect = jest.fn();
+    await render(<TypeStep intents={INTENTS} selected={null} onSelect={onSelect} />);
+    expect(within(screen.getByTestId('create-type-kompis')).getByText('Kompis-runde')).toBeTruthy();
+    expect(within(screen.getByTestId('create-type-cup')).getByText(/To lag, flere matcher/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('create-type-klubb'));
+    expect(onSelect).toHaveBeenCalledWith('klubb');
+  });
+
+  it('har lik høyde, ramme og skriftstørrelse valgt og ikke valgt', async () => {
+    const { rerender } = await render(<TypeStep intents={INTENTS} selected="kompis" onSelect={jest.fn()} />);
+    expect(screen.getByTestId('create-type-kompis').props.accessibilityState).toMatchObject({ selected: true });
+    const check = () => {
+      for (const id of ['create-type-kompis', 'create-type-klubb', 'create-type-cup']) {
+        expect(styleOf(id).minHeight).toBe(styleOf('create-type-kompis').minHeight);
+        expect(styleOf(id).borderWidth).toBe(styleOf('create-type-kompis').borderWidth);
+      }
+      expect(textStyle('create-type-kompis', /Kompis-runde/).fontSize).toBe(
+        textStyle('create-type-klubb', /Klubb-turnering/).fontSize,
+      );
+      expect(textStyle('create-type-kompis', /Gjør runden/).fontSize).toBe(
+        textStyle('create-type-klubb', /For klubben din/).fontSize,
+      );
+    };
+    check();
+    expect(styleOf('create-type-kompis').minHeight).toBeGreaterThan(0);
+    // Bare den valgte raden har bakgrunn; alle tre har et merke til høyre.
+    expect(styleOf('create-type-kompis').backgroundColor).toBeTruthy();
+    expect(styleOf('create-type-klubb').backgroundColor).toBeUndefined();
+    for (const intent of INTENTS) {
+      expect(screen.getByTestId(`create-type-${intent}-mark`, { includeHiddenElements: true })).toBeTruthy();
+    }
+    await rerender(<TypeStep intents={INTENTS} selected="cup" onSelect={jest.fn()} />);
+    expect(screen.getByTestId('create-type-cup').props.accessibilityState).toMatchObject({ selected: true });
+    check();
+    expect(styleOf('create-type-kompis').backgroundColor).toBeUndefined();
+  });
+
+  it('viser bare typene skjermen gir', async () => {
+    await render(<TypeStep intents={['kompis', 'cup']} selected={null} onSelect={jest.fn()} />);
+    expect(screen.queryByTestId('create-type-klubb')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+  });
+});
