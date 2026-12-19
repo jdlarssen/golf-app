@@ -10,8 +10,12 @@
 //
 // #3097 PR 4: et ark som sender noe («Legg til tee») bytter «Ferdig» med sin
 // egen knapp (`action`). Krysset og et trykk utenfor lukker fortsatt.
+//
+// Tastaturet: `padding` på begge plattformer, som `RejectSheet` og `HandicapSheet`
+// (en `Modal` med edge-to-edge på Android endrer ikke vinduets størrelse, så uten
+// `padding` lå feltene og «Legg til tee-en» under tastaturet).
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { KEYBOARD_TAP_PROPS } from '../KeyboardInset';
 import { useWindowInsets } from '../windowInsets';
 import { SETTINGS_TEXT } from '../../lib/readyCopy';
@@ -43,7 +47,7 @@ export function SettingsSheet({
     <Modal transparent visible animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.fill}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         testID={testID}
       >
         <Tap

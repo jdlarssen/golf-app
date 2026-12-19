@@ -251,6 +251,20 @@ describe('rullefeltet på skjermer med tekstfelt', () => {
     expect(sheet).toMatch(/<KeyboardAvoidingView\b/);
   });
 
+  // Tillegg 7 (Android): arket er en Modal med edge-to-edge, som ikke endrer vinduets
+  // størrelse. `padding` på begge plattformer løfter feltene og knappen over tastaturet;
+  // uten det (`undefined` på Android) lå «Legg til tee-en» under tastaturet.
+  it.each([
+    'components/create/SettingsSheet.tsx',
+    ...Object.entries(FIELD_COMPONENTS)
+      .filter(([, v]) => v === 'modal')
+      .map(([file]) => file),
+  ])('arket %s løftes med padding på begge plattformer', (file) => {
+    const sheet = read(file);
+    expect(sheet).toMatch(/<KeyboardAvoidingView[^>]*behavior="padding"/s);
+    expect(sheet).not.toMatch(/behavior=\{Platform\.OS/);
+  });
+
   const hosts = [
     ...screensWithFields,
     ...new Set(Object.values(FIELD_COMPONENTS).flatMap((v) => (v === 'modal' ? [] : [v.host]))),
