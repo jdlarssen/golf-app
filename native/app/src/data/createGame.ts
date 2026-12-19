@@ -807,7 +807,7 @@ export async function publishGame(
     // egen tee og kategori skrives her, som arrangøren skriver dem for alle
     // andre (RLS `game_players creator update`, 0071). Feiler det, rulles runden
     // tilbake som ved de andre feilene: arrangøren ser aldri en halvferdig runde.
-    if (!(await saveGuestOwnTees(gameId, guestRows))) {
+    if (!(await saveGuestOwnTees(gameId, guestRows, retry))) {
       if (!(await rollBack(gameId))) return failed('orphan_game');
       return failed('db_guests');
     }
@@ -832,21 +832,26 @@ export async function publishGame(
  * og banehandicapet ble regnet fra rundens tee. Kategorien skrives med, fordi
  * ruta kan ha klemt den (en dame på en tee som ikke rater damer).
  *
- * Gjester på rundens tee har `tee_box_id: null` og trenger ingenting. 0 rader er
- * en feil (felle 2): da står gjesten med feil tee.
+ * Gjester på rundens tee har `tee_box_id: null` og trenger ingenting, bortsett fra
+ * ved et nytt forsøk (se under). 0 rader er en feil (felle 2): da står gjesten med
+ * feil tee.
  *
  * @returns `false` når en skriving feilet eller traff 0 rader.
  */
 async function saveGuestOwnTees(
   gameId: string,
   guestRows: readonly PlayerRow[],
+  retry: boolean,
 ): Promise<boolean> {
   for (const row of guestRows) {
-    if (!row.tee_box_id) continue;
+    // Ved et nytt forsøk kan et tidligere forsøk ha lagret en egen tee som utkastet
+    // ikke har lenger (gjesten er flyttet til rundens tee, eller banen er byttet),
+    // og ruta overskriver ikke `tee_box_id`. Da skrives `null` også.
+    if (!row.tee_box_id && !retry) continue;
     const saved = readWriteResult(
       await supabase
         .from('game_players')
-        .update({ tee_box_id: row.tee_box_id, tee_gender: row.tee_gender })
+        .update({ tee_box_id: row.tee_box_id ?? null, tee_gender: row.tee_gender })
         .eq('game_id', gameId)
         .eq('user_id', row.user_id)
         .select('user_id'),

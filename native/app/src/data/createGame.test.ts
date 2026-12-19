@@ -928,7 +928,7 @@ describe('publishGame', () => {
           queryStub({ data: null, error: { message: 'duplicate key value violates unique constraint "games_pkey"', code: '23505' } }),
           queryStub(GAME_ROW),
         ],
-        game_players: [removed, upsert],
+        game_players: [removed, upsert, queryStub({ data: [{ user_id: GUEST }], error: null })],
       });
       routes({ [GUEST_URL]: [200, { added: 1 }] });
 
@@ -937,6 +937,30 @@ describe('publishGame', () => {
       const rows = stepArgs(upsert, 'upsert')[0]![0] as { user_id: string }[];
       expect(rows.map((r) => r.user_id)).toEqual([ME]);
       expect(calledUrls()).toContain(GUEST_URL);
+    });
+
+    // Evaluatoren på #3139: ruta upserter uten `tee_box_id`, så en egen tee fra et
+    // tidligere forsøk blir stående. Ved et nytt forsøk skrives derfor hver gjest,
+    // også de som nå står på rundens tee (`null`).
+    it('et nytt forsøk nullstiller en gjest som er flyttet tilbake til rundens tee', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const guestTee = queryStub({ data: [{ user_id: GUEST }], error: null });
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [
+          queryStub({ data: null, error: { message: 'duplicate key value violates unique constraint "games_pkey"', code: '23505' } }),
+          queryStub(GAME_ROW),
+        ],
+        game_players: [
+          queryStub({ data: [], error: null }),
+          queryStub({ data: [{ user_id: ME }], error: null }),
+          guestTee,
+        ],
+      });
+      routes({ [GUEST_URL]: [200, { added: 1 }] });
+
+      expect(await publish(withGuest())).toEqual({ ok: true, gameId: GAME_ID });
+      expect(stepArgs(guestTee, 'update')).toEqual([[{ tee_box_id: null, tee_gender: 'ladies' }]]);
     });
 
     it('en e-post som feiler, stopper aldri publiseringen', async () => {
