@@ -1958,7 +1958,8 @@ describe('CreateGame: lagskjermen (#3097 PR 5)', () => {
 // #3097 tillegg 3: tee-tegnet per spiller på spillersteget (#3105). Komponenten
 // er dekket i `PlayersStep.test.tsx`; her står koblingen til utkastet.
 describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
-  afterEach(() => publishGameMock.mockClear());
+  // Før hver test: kall fra testene over lekker ellers inn i `calls[0]`.
+  beforeEach(() => publishGameMock.mockClear());
 
   async function toPlayersOnGul() {
     await renderWizard();
