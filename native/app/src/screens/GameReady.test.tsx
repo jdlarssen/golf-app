@@ -204,6 +204,37 @@ describe('knappene (#3097 tillegg 5, punkt 9)', () => {
     expect(row).not.toBe(screen.getByTestId('game-ready-go-to-game').parent);
   });
 
+  // Eierens valg 19.12 (C): ingen invitert ennå, så er delingen det første å gjøre.
+  it('ingen invitert ennå: «Del i gruppechatten» er hovedknappen, «Kopier lenke» og «Gå til spillet» er like, rolige', async () => {
+    mockLoad = { ok: true, receipt: receipt({ players: [player('me', 'Jørgen')] }) };
+    await renderReady();
+    expect(screen.getByTestId('game-ready-line')).toHaveTextContent(/Ingen er invitert ennå\. Del lenka/);
+    const share = flat('game-ready-share');
+    const copy = flat('game-ready-copy');
+    const go = flat('game-ready-go-to-game');
+    // Delingen er hovedknappen (fylt, høy); de to andre er rolige og like store.
+    expect(share.backgroundColor).toBeTruthy();
+    expect(copy.backgroundColor).not.toBe(share.backgroundColor);
+    expect(go.backgroundColor).not.toBe(share.backgroundColor);
+    expect(share.height).toBeGreaterThan(copy.minHeight as number);
+    expect(copy.minHeight).toBe(go.minHeight);
+    expect(copy.flex).toBe(go.flex);
+    expect(copy.borderWidth).toBe(go.borderWidth);
+    expect(copy.backgroundColor).toBe(go.backgroundColor);
+    expect(textStyle('game-ready-copy').fontSize).toBe(textStyle('game-ready-go-to-game').fontSize);
+    // De to rolige står på samme rad, hovedknappen utenfor raden.
+    const row = screen.getByTestId('game-ready-copy').parent;
+    expect(row).toBe(screen.getByTestId('game-ready-go-to-game').parent);
+    expect(row).not.toBe(screen.getByTestId('game-ready-share').parent);
+  });
+
+  it('«Gå til spillet» og «Kopier lenke» gjør det samme når ingen er invitert som ellers', async () => {
+    mockLoad = { ok: true, receipt: receipt({ players: [player('me', 'Jørgen')] }) };
+    const navigation = await renderReady();
+    await fireEvent.press(screen.getByTestId('game-ready-go-to-game'));
+    expect(navigation.replace).toHaveBeenCalledWith('GameHome', { gameId: GAME_ID });
+  });
+
   it('uten lenke står bare hovedknappen', async () => {
     mockLoad = { ok: true, receipt: receipt({ registrationMode: 'invite_only' }) };
     await renderReady();
