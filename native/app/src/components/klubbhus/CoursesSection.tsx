@@ -7,8 +7,8 @@
 // hentes på nytt ved hvert fokus, så en bane du nettopp la inn, står der når du
 // kommer tilbake.
 //
-// Radene er ikke trykkbare ennå. Retting av en bane kommer i #3101 PR 2, og til da
-// står Klubbhus-fanen av (`ENABLED_TABS`).
+// Et trykk på en bane åpner «Rett banen» (#3101 PR 2): samme skjema som «Ny bane»,
+// fylt ut med banen. Svaret kommer tilbake hit som kvittering.
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -20,6 +20,7 @@ import { useSession } from '../../session';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { PickerSearchField } from '../PickerSearch';
 import { Tap } from '../Tap';
+import { ChevronIcon } from '../icons/Icons';
 
 type Row = { id: string; name: string; meta: string };
 
@@ -84,7 +85,11 @@ export function CoursesSection({ navigation }: KlubbhusSectionProps) {
           {searching ? KLUBBHUS_TEXT.noMatch : KLUBBHUS_TEXT.ownEmpty}
         </Text>
       ) : (
-        <CourseList rows={rows} testID={searching ? 'klubbhus-search-results' : 'klubbhus-own-courses'} />
+        <CourseList
+          rows={rows}
+          onOpen={(courseId) => navigation.navigate('CreateCourse', { courseId, returnTo: 'Klubbhus' })}
+          testID={searching ? 'klubbhus-search-results' : 'klubbhus-own-courses'}
+        />
       )}
 
       <Tap
@@ -100,19 +105,25 @@ export function CoursesSection({ navigation }: KlubbhusSectionProps) {
 }
 
 /** Lista i ett kort, med strek mellom radene, som tegningen. */
-function CourseList({ rows, testID }: { rows: Row[]; testID: string }) {
+function CourseList({ rows, onOpen, testID }: { rows: Row[]; onOpen: (courseId: string) => void; testID: string }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={testID}>
       {rows.map((row, index) => (
-        <View
+        <Tap
           key={row.id}
+          accessibilityRole="button"
+          accessibilityLabel={`${row.name}, ${row.meta}`}
+          onPress={() => onOpen(row.id)}
           style={[styles.row, index > 0 ? { borderTopWidth: 1, borderTopColor: colors.divider } : null]}
           testID={`klubbhus-course-${row.id}`}
         >
-          <Text style={[styles.name, { color: colors.text }]}>{row.name}</Text>
-          <Text style={[styles.meta, { color: colors.muted }]}>{row.meta}</Text>
-        </View>
+          <View style={styles.rowText}>
+            <Text style={[styles.name, { color: colors.text }]}>{row.name}</Text>
+            <Text style={[styles.meta, { color: colors.muted }]}>{row.meta}</Text>
+          </View>
+          <ChevronIcon direction="right" color={colors.muted} size={16} strokeWidth={2} />
+        </Tap>
       ))}
     </View>
   );
@@ -121,7 +132,15 @@ function CourseList({ rows, testID }: { rows: Row[]; testID: string }) {
 const styles = StyleSheet.create({
   section: { gap: 8 },
   list: { borderWidth: 1, borderRadius: 14 },
-  row: { minHeight: 44, justifyContent: 'center', paddingVertical: 11, paddingHorizontal: 12, gap: 2 },
+  row: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 11,
+    paddingHorizontal: 12,
+  },
+  rowText: { flex: 1, minWidth: 0, gap: 2 },
   name: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   meta: { ...interLine(12, 16), fontFamily: FONTS.sans },
   empty: { marginHorizontal: 4 },

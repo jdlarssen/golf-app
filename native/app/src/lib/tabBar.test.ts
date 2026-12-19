@@ -32,14 +32,11 @@ describe('ordene er nettets (messages/no.json → nav)', () => {
 });
 
 describe('ENABLED_TABS i appen', () => {
-  it('Innboks står av, og Klubbhuset står av til retting av baner er med (PR 2)', () => {
-    expect(ENABLED_TABS).toEqual({ home: true, inbox: false, clubhouse: false, profile: true });
-  });
-
-  it('da finnes ingen meny, så ingen ser Hjem og Profil alene', () => {
-    expect(visibleTabs(ENABLED_TABS)).toEqual([]);
-    expect(showsTabBar(['Home'], ENABLED_TABS)).toBe(false);
-    expect(isTabRoot('Profile', ENABLED_TABS)).toBe(false);
+  it('Hjem, Klubbhuset og Profil står på, Innboks står av (eierens svar 18.12)', () => {
+    expect(ENABLED_TABS).toEqual({ home: true, inbox: false, clubhouse: true, profile: true });
+    expect(visibleTabs(ENABLED_TABS)).toEqual(['home', 'clubhouse', 'profile']);
+    expect(showsTabBar(['Home'], ENABLED_TABS)).toBe(true);
+    expect(isTabRoot('Profile', ENABLED_TABS)).toBe(true);
   });
 });
 

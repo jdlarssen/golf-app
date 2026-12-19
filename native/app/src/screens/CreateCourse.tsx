@@ -12,39 +12,185 @@
 // til Klubbhuset, der den står i lista. Det samme gjør «Bruk denne»: banen finnes
 // alt, og den står i søket der.
 //
+// **«Rett banen»** (#3101 PR 2, `courseId`): samme skjema, fylt ut med banen.
+// Overskriften og knappen sier om endringen lagres med en gang eller blir et
+// forslag til admin (`courseEditMode`, bare for ordene). Ruta avgjør selv
+// (`saveCourseChange`). Svaret fører tilbake til Klubbhuset med kvitteringen.
+// Appen skriver aldri selv til banetabellene.
+//
 // **Skjermen kjenner ingen regel.** Knappen spør `courseDraftProblem`, og den spør
 // den samme parseren som nettets serveraksjon bruker (`courseDraft.ts`).
 //
 // **Lagring krever nett**, som publiseringen av en runde. Et påbegynt skjema
 // overlever ikke at appen lukkes.
 import { usePreventRemove } from '@react-navigation/native';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { HoleGrid } from '../components/course/HoleGrid';
 import { SimilarCoursesPanel } from '../components/course/SimilarCoursesPanel';
 import { TeeTable } from '../components/course/TeeTable';
 import { Field } from '../components/create/primitives';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { fetchCourseForChange, saveCourseChange, type CourseForChange } from '../data/courseChange';
 import { createCourse } from '../data/createCourse';
 import { isDeviceOnline } from '../data/syncTriggers';
 import { backTo } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
-import { COURSE_TEXT, describeCourseProblem, describeCourseSaveFailure } from '../lib/courseCopy';
+import {
+  COURSE_CHANGE_TEXT,
+  COURSE_TEXT,
+  describeCourseChangeFailure,
+  describeCourseProblem,
+  describeCourseSaveFailure,
+} from '../lib/courseCopy';
+import { formatDayMonth } from '../lib/display';
 import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
-import { courseDraftProblem, emptyCourseDraft, parseCourseDraft } from '../lib/courseDraft';
+import {
+  courseDraftFromLayout,
+  courseDraftProblem,
+  emptyCourseDraft,
+  parseCourseDraft,
+  type CourseDraft,
+} from '../lib/courseDraft';
+import type { ParsedCourseForm } from '../../../../lib/courses/parseCourseForm';
+import { useSession } from '../session';
 import type { ScreenProps } from '../navigation';
 import { useTheme } from '../theme';
 
 export function CreateCourse({ navigation, route }: ScreenProps<'CreateCourse'>) {
+  const { courseId } = route.params;
+  if (courseId) return <ChangeCourse navigation={navigation} route={route} courseId={courseId} />;
+  return <CourseFormScreen navigation={navigation} route={route} initial={emptyCourseDraft(route.params.name ?? '')} />;
+}
+
+/** Hva lagringen svarte: videre (skjemaet lukkes), eller linja under knappen. */
+type SubmitResult = { ok: true; leave: () => void } | { ok: false; message: string };
+
+/** «Rett banen»: banen lastes først, så står skjemaet med den. */
+function ChangeCourse({
+  navigation,
+  route,
+  courseId,
+}: ScreenProps<'CreateCourse'> & { courseId: string }) {
+  const { colors, ui } = useTheme();
+  const { userId } = useSession();
+  const [loaded, setLoaded] = useState<CourseForChange | null | 'failed' | 'loading'>('loading');
+  // Økes av «Prøv igjen», så lesingen går en gang til.
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    fetchCourseForChange(courseId, userId).then(
+      (course) => {
+        if (!cancelled) setLoaded(course);
+      },
+      (err: unknown) => {
+        console.error('[CreateCourse] lesingen av banen feilet', err);
+        if (!cancelled) setLoaded('failed');
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, userId, attempt]);
+  const retry = () => {
+    setLoaded('loading');
+    setAttempt((n) => n + 1);
+  };
+
+  const mode = typeof loaded === 'object' && loaded !== null ? loaded.mode : null;
+  useEffect(() => {
+    if (mode) {
+      navigation.setOptions({
+        title: mode === 'direct' ? COURSE_CHANGE_TEXT.directHeading : COURSE_CHANGE_TEXT.proposeHeading,
+      });
+    }
+  }, [mode, navigation]);
+
+  if (loaded === 'loading') {
+    return (
+      <View style={ui.centered} testID="course-change-loading">
+        <ActivityIndicator color={colors.primary} />
+        <Text style={ui.muted}>{COURSE_CHANGE_TEXT.loading}</Text>
+      </View>
+    );
+  }
+  if (loaded === 'failed' || loaded === null) {
+    return (
+      <View style={[ui.centered, styles.failed]} testID="course-change-load-failed">
+        <Text style={ui.error}>{loaded === null ? COURSE_CHANGE_TEXT.notFound : COURSE_CHANGE_TEXT.loadFailed}</Text>
+        {loaded === 'failed' ? (
+          <Tap style={ui.button} accessibilityRole="button" onPress={retry} testID="course-change-retry">
+            <Text style={ui.buttonText}>{COURSE_CHANGE_TEXT.retry}</Text>
+          </Tap>
+        ) : null}
+      </View>
+    );
+  }
+
+  const direct = loaded.mode === 'direct';
+  const submit = async (parsed: ParsedCourseForm): Promise<SubmitResult> => {
+    const result = await saveCourseChange(courseId, parsed);
+    if (!result.ok) return { ok: false, message: describeCourseChangeFailure(result.reason) };
+    const notice = result.mode === 'saved' ? 'course_saved' : 'course_proposed';
+    return { ok: true, leave: () => backTo(navigation, 'Klubbhus', { notice, courseName: parsed.name }) };
+  };
+  return (
+    <CourseFormScreen
+      navigation={navigation}
+      route={route}
+      initial={courseDraftFromLayout(loaded.layout)}
+      submit={submit}
+      intro={
+        <>
+          <Text style={ui.muted} testID={`course-change-subtitle-${loaded.mode}`}>
+            {direct ? COURSE_CHANGE_TEXT.directSubtitle(loaded.layout.name) : COURSE_CHANGE_TEXT.proposeSubtitle}
+          </Text>
+          {loaded.pendingSince ? (
+            <View
+              style={[styles.pending, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              testID="course-change-pending"
+            >
+              <Text style={ui.muted}>
+                {COURSE_CHANGE_TEXT.pending(formatDayMonth(loaded.pendingSince) ?? '')}
+              </Text>
+            </View>
+          ) : null}
+        </>
+      }
+      saveLabel={direct ? COURSE_CHANGE_TEXT.saveLabel : COURSE_CHANGE_TEXT.sendLabel}
+      savingLabel={direct ? COURSE_TEXT.saving : COURSE_CHANGE_TEXT.sending}
+    />
+  );
+}
+
+/**
+ * Selve skjemaet. Uten `submit` er det «Ny bane» (`createCourse`, tilbake til
+ * veiviseren eller Klubbhuset); med `submit` er det «Rett banen».
+ */
+function CourseFormScreen({
+  navigation,
+  route,
+  initial,
+  submit,
+  intro,
+  saveLabel = COURSE_TEXT.save,
+  savingLabel = COURSE_TEXT.saving,
+}: ScreenProps<'CreateCourse'> & {
+  initial: CourseDraft;
+  submit?: (parsed: ParsedCourseForm) => Promise<SubmitResult>;
+  intro?: ReactNode;
+  saveLabel?: string;
+  savingLabel?: string;
+}) {
   const { colors, ui } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
-  const [draft, setDraft] = useState(() => emptyCourseDraft(route.params.name ?? ''));
+  const [draft, setDraft] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const fromKlubbhus = route.params.returnTo === 'Klubbhus';
   const leave = (courseId: string) =>
     fromKlubbhus ? backTo(navigation, 'Klubbhus') : backTo(navigation, 'CreateGame', { createdCourseId: courseId });
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
 
   const scroll = useRef<ScrollView>(null);
 
@@ -62,6 +208,14 @@ export function CreateCourse({ navigation, route }: ScreenProps<'CreateCourse'>)
   usePreventRemove(busy, ({ data }) => {
     if (leavingRef.current) navigation.dispatch(data.action);
   });
+
+  async function create(parsed: ParsedCourseForm): Promise<SubmitResult> {
+    const result = await createCourse(parsed);
+    if (!result.ok) return { ok: false, message: describeCourseSaveFailure(result.code) };
+    // A screen opened on top (a push notification) stays in front; the
+    // wizard gets the course when this screen is in front again.
+    return { ok: true, leave: () => leave(result.courseId) };
+  }
 
   async function save() {
     // Dobbelttrykk-låsen står først: kallet er ikke idempotent.
@@ -84,18 +238,16 @@ export function CreateCourse({ navigation, route }: ScreenProps<'CreateCourse'>)
     setBusy(true);
     setFailure(null);
     try {
-      const result = await createCourse(parseCourseDraft(draft));
+      const parsed = parseCourseDraft(draft);
+      const result = await (submit ?? create)(parsed);
       if (result.ok) {
-        // A screen opened on top (a push notification) stays in front; the
-        // wizard gets the course when this screen is in front again.
-        const createdCourseId = result.courseId;
         leaveWhenFocused(() => {
           leavingRef.current = true;
-          leave(createdCourseId);
+          result.leave();
         });
         return;
       }
-      setFailure(describeCourseSaveFailure(result.code));
+      setFailure(result.message);
     } catch {
       setFailure(describeCourseSaveFailure('db'));
     } finally {
@@ -120,7 +272,7 @@ export function CreateCourse({ navigation, route }: ScreenProps<'CreateCourse'>)
       contentContainerStyle={[ui.scroll, { paddingBottom: 20 + bottomInset }]}
       testID="create-course-screen"
     >
-      <Text style={ui.muted}>{COURSE_TEXT.subtitle}</Text>
+      {intro ?? <Text style={ui.muted}>{COURSE_TEXT.subtitle}</Text>}
 
       <Field label={COURSE_TEXT.nameLabel}>
         <TextInput
@@ -135,10 +287,8 @@ export function CreateCourse({ navigation, route }: ScreenProps<'CreateCourse'>)
         />
       </Field>
 
-      <SimilarCoursesPanel
-        query={draft.name}
-        onUse={leave}
-      />
+      {/* «Finnes banen alt?» hører til en ny bane; en bane du retter, finnes. */}
+      {submit ? null : <SimilarCoursesPanel query={draft.name} onUse={leave} />}
 
       <HoleGrid draft={draft} onChange={setDraft} />
 
@@ -156,7 +306,7 @@ export function CreateCourse({ navigation, route }: ScreenProps<'CreateCourse'>)
         style={[ui.button, styles.save, blocked && styles.dimmed]}
         onPress={() => void save()}
       >
-        <Text style={ui.buttonText}>{busy ? COURSE_TEXT.saving : COURSE_TEXT.save}</Text>
+        <Text style={ui.buttonText}>{busy ? savingLabel : saveLabel}</Text>
       </Tap>
 
       {problem ? (
@@ -177,4 +327,6 @@ const styles = StyleSheet.create({
   save: { marginTop: 24 },
   dimmed: { opacity: 0.5 },
   status: { marginTop: 8, textAlign: 'center' },
+  failed: { gap: 12 },
+  pending: { borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginTop: 8 },
 });

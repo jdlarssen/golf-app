@@ -141,8 +141,10 @@ export type RootStackParamList = {
    * «Ny bane» (#2757), fra banesteget. `name` er det du søkte på.
    * `returnTo: 'Klubbhus'` (#3101): åpnet fra «Legg til en bane» i Klubbhuset,
    * så en lagret bane fører tilbake dit og ikke til veiviseren.
+   * `courseId` (#3101 PR 2): «Rett banen» for en bane i Klubbhuset, samme skjema
+   * fylt ut med banen. Svaret fører tilbake til Klubbhuset.
    */
-  CreateCourse: { name?: string; returnTo?: 'Klubbhus' };
+  CreateCourse: { name?: string; returnTo?: 'Klubbhus'; courseId?: string };
   GameHome: { gameId: string };
   /**
    * Kvitteringen etter «Publiser» (#3097 PR 6), nettets `/games/[id]/klar`.
@@ -243,8 +245,12 @@ export type RootStackParamList = {
   };
   /** Innboksen (#2759), fra knappen på Hjem. */
   Inbox: undefined;
-  /** Klubbhuset (#3101): fanen i bunnmenyen. Fra start bare «Baner». */
-  Klubbhus: undefined;
+  /**
+   * Klubbhuset (#3101): fanen i bunnmenyen. Fra start bare «Baner». `notice` er
+   * kvitteringen fra «Rett banen» (PR 2), med navnet på banen. Klubbhuset viser den
+   * og nullstiller den når du går videre, som `deletedCup` på Hjem.
+   */
+  Klubbhus: { notice?: 'course_saved' | 'course_proposed'; courseName?: string } | undefined;
   /**
    * «Bli venn med …» (#2627): venne-lenka eller QR-koden på bag-taggen åpnet
    * appen. `code` er venne-koden fra lenka (`lib/appLinkUrl.ts`).

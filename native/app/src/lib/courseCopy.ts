@@ -10,6 +10,7 @@
 // rød `tsc` til noen har skrevet setningen.
 import { TEE_BOUNDS } from '../../../../lib/courses/coursePayload';
 import { addAnywayName } from '../../../../lib/courses/similarCoursesPanel';
+import type { CourseChangeFailure } from '../data/courseChange';
 import type { CreateCourseFailure } from '../data/createCourse';
 import type { CourseDraftProblem } from './courseDraft';
 import { formatNameList } from './display';
@@ -66,6 +67,62 @@ export const COURSE_TEXT = {
   saveBlockedWord: 'Banenavnet eller et teenavn har et ord som ikke er lov i Tørny. Velg et annet.',
   saveTooLong: 'Banenavnet eller et teenavn er for langt. Bruk høyst 120 tegn.',
 } as const;
+
+/**
+ * #3101 PR 2: «Rett banen» fra Klubbhuset. Ordene er nettets `/baner/[slug]/rett`
+ * (`courseForm.rett.*` og `courseForm.errors.*`, #3104), tegn for tegn
+ * (`courseCopy.test.ts`). App-egne er lasting og feil før skjemaet står.
+ */
+export const COURSE_CHANGE_TEXT = {
+  directHeading: 'Rett banen',
+  directSubtitle: (name: string) => `Du la inn ${name}, så du kan rette den selv.`,
+  proposeHeading: 'Foreslå en endring',
+  proposeSubtitle: 'Banen er fast. Admin ser over endringen før den gjelder.',
+  pending: (date: string) =>
+    `Du har alt sendt et forslag ${date}. Admin har ikke sett på det ennå. Et nytt forslag erstatter det gamle.`,
+  saveLabel: 'Lagre',
+  sendLabel: 'Send forslaget',
+  sending: 'Sender …',
+  savedHeading: 'Banen er lagret',
+  savedBody: (name: string) => `Endringen på ${name} gjelder fra nå.`,
+  proposedHeading: 'Forslaget er sendt',
+  proposedBody: 'Takk. Admin får beskjed, og du får svar i innboksen.',
+  noChanges: 'Du har ikke endret noe på banen ennå.',
+  holeCountLocked: 'Banen er brukt i en runde, så antall hull kan ikke endres.',
+  rateLimited: 'Du har sendt mange forslag den siste timen. Prøv igjen litt senere.',
+  loading: 'Henter banen …',
+  loadFailed: 'Fikk ikke tak i banen. Sjekk nettet og prøv igjen.',
+  notFound: 'Fant ikke banen. Den kan være slettet.',
+  retry: 'Prøv igjen',
+} as const;
+
+/** Linja når «Rett banen» ikke gikk gjennom. Ingen `default`: en ny kode gir rød `tsc`. */
+export function describeCourseChangeFailure(reason: CourseChangeFailure): string {
+  switch (reason) {
+    case 'offline':
+    case 'network':
+      return COURSE_TEXT.saveOffline;
+    case 'blocked_word':
+      return COURSE_TEXT.saveBlockedWord;
+    case 'text_too_long':
+      return COURSE_TEXT.saveTooLong;
+    case 'no_changes':
+      return COURSE_CHANGE_TEXT.noChanges;
+    case 'hole_count_locked':
+      return COURSE_CHANGE_TEXT.holeCountLocked;
+    case 'rate_limited':
+      return COURSE_CHANGE_TEXT.rateLimited;
+    case 'not_found':
+      return COURSE_CHANGE_TEXT.notFound;
+    case 'unauthorized':
+      return 'Du er logget ut. Logg inn igjen og prøv på nytt.';
+    case 'no-web-base-url':
+    case 'read_failed':
+    case 'invalid':
+    case 'failed':
+      return COURSE_TEXT.saveFailed;
+  }
+}
 
 const list = (numbers: readonly number[]) => formatNameList(numbers.map(String));
 

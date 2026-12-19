@@ -38,18 +38,24 @@ beforeEach(() => {
   (fetchOwnCourses as jest.Mock).mockResolvedValue(OWN);
 });
 
-async function renderKlubbhus() {
+async function renderKlubbhus(params?: ScreenProps<'Klubbhus'>['route']['params']) {
   const navigate = jest.fn();
+  const setParams = jest.fn();
+  const listeners: Record<string, () => void> = {};
+  const addListener = (event: string, listener: () => void) => {
+    listeners[event] = listener;
+    return () => undefined;
+  };
   const props = {
-    navigation: { navigate },
-    route: { key: 'klubbhus', name: 'Klubbhus' },
+    navigation: { navigate, addListener, setParams },
+    route: { key: 'klubbhus', name: 'Klubbhus', params },
   } as unknown as ScreenProps<'Klubbhus'>;
   await render(
     <SessionProvider value={{ userId: 'me', email: 'kari@example.test' }}>
       <Klubbhus {...props} />
     </SessionProvider>,
   );
-  return { navigate };
+  return { navigate, setParams, listeners };
 }
 
 it('har overskriften, «Baner», søkefeltet, «Lagt inn av deg» og «Legg til en bane»', async () => {
@@ -113,11 +119,26 @@ it('uten nett står feilen, og «Prøv igjen» henter på nytt', async () => {
   expect(screen.queryByTestId('klubbhus-courses-error')).toBeNull();
 });
 
-it('radene er ikke trykkbare ennå (retting kommer i PR 2)', async () => {
-  await renderKlubbhus();
-  const row = await screen.findByTestId('klubbhus-course-c-losby');
-  expect(row.props.accessibilityRole).toBeUndefined();
-  expect(row.props.onPress).toBeUndefined();
+it('et trykk på en bane åpner «Rett banen», fra lista og fra søket (PR 2)', async () => {
+  const { navigate } = await renderKlubbhus();
+  await fireEvent.press(await screen.findByTestId('klubbhus-course-c-byneset'));
+  expect(navigate).toHaveBeenLastCalledWith('CreateCourse', { courseId: 'c-byneset', returnTo: 'Klubbhus' });
+
+  await fireEvent.changeText(screen.getByTestId('klubbhus-course-search'), 'oslo');
+  await fireEvent.press(screen.getByTestId('klubbhus-course-c-oslo'));
+  expect(navigate).toHaveBeenLastCalledWith('CreateCourse', { courseId: 'c-oslo', returnTo: 'Klubbhus' });
+  expect(screen.getByTestId('klubbhus-course-c-oslo').props.accessibilityRole).toBe('button');
+});
+
+it.each([
+  ['course_saved', 'Banen er lagret', 'Endringen på Losby Golfklubb gjelder fra nå.'],
+  ['course_proposed', 'Forslaget er sendt', 'Takk. Admin får beskjed, og du får svar i innboksen.'],
+] as const)('kvitteringen %s står øverst og nullstilles når du går videre', async (notice, heading, body) => {
+  const { setParams, listeners } = await renderKlubbhus({ notice, courseName: 'Losby Golfklubb' });
+  const card = screen.getByTestId(`klubbhus-notice-${notice}`);
+  expect(card).toHaveTextContent(`${heading}${body}`);
+  listeners.blur?.();
+  expect(setParams).toHaveBeenCalledWith({ notice: undefined, courseName: undefined });
 });
 
 it('«Legg til en bane» åpner «Ny bane» med vei tilbake til Klubbhuset', async () => {

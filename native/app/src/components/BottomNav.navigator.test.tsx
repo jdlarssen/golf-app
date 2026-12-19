@@ -9,6 +9,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { useEffect } from 'react';
 import { Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fetchCourseForChange, saveCourseChange } from '../data/courseChange';
 import { createCourse } from '../data/createCourse';
 import { fetchOwnCourses } from '../data/courses';
 import { fetchInboxUnreadCount } from '../data/inbox';
@@ -36,6 +37,7 @@ jest.mock('../data/createGame', () => ({
 }));
 jest.mock('../data/similarCourses', () => ({ fetchSimilarCourses: jest.fn(async () => []) }));
 jest.mock('../data/createCourse', () => ({ createCourse: jest.fn() }));
+jest.mock('../data/courseChange', () => ({ fetchCourseForChange: jest.fn(), saveCourseChange: jest.fn() }));
 // Tastaturet: jest har ingen, så testen sier selv når det er oppe.
 const mockKeyboard = { shown: false };
 jest.mock('./KeyboardInset', () => ({
@@ -69,6 +71,7 @@ const Stub = ({ route }: { route: { name: string } }) => {
 const shipped = { ...ENABLED_TABS };
 beforeEach(() => {
   homeMounts = 0;
+  (fetchOwnCourses as jest.Mock).mockResolvedValue([]);
   mockKeyboard.shown = false;
   Object.assign(ENABLED_TABS, { clubhouse: true });
 });
@@ -124,8 +127,15 @@ it('menyen står på Hjem med Hjem, Klubbhuset og Profil, og Hjem er markert', a
   expect(selected()).toEqual(['tab-home']);
 });
 
-it('appens fanevalg (Klubbhuset av) gir ingen meny', async () => {
+it('appens fanevalg gir menyen med Hjem, Klubbhuset og Profil (PR 2)', async () => {
   Object.assign(ENABLED_TABS, shipped);
+  await renderApp();
+  const tabs = within(await screen.findByTestId('bottom-nav')).getAllByRole('tab');
+  expect(tabs.map((tab) => tab.props.accessibilityLabel)).toEqual(['Hjem', 'Klubbhuset', 'Profil']);
+});
+
+it('med Klubbhuset av er det ingen meny', async () => {
+  Object.assign(ENABLED_TABS, { clubhouse: false });
   await renderApp();
   await screen.findByTestId('home-stub');
   expect(screen.queryByTestId('bottom-nav')).toBeNull();
@@ -279,6 +289,57 @@ describe('Klubbhuset', () => {
     await fireEvent.changeText(await screen.findByTestId('course-name'), 'Losby');
     await fireEvent.press(await screen.findByTestId('similar-course-c-losby', {}, { timeout: 2000 }));
     expect(stack()).toEqual(['Home', 'Klubbhus']);
+    expect(selected()).toEqual(['tab-clubhouse']);
+  });
+
+  it('et trykk på en bane åpner «Rett banen», og svaret står som kvittering i Klubbhuset (PR 2)', async () => {
+    (fetchOwnCourses as jest.Mock).mockResolvedValue([
+      { id: 'c-losby', name: 'Losby Golfklubb', holeCount: 18, par: 72, teeCount: 1 },
+    ]);
+    (fetchCourseForChange as jest.Mock).mockResolvedValueOnce({
+      mode: 'propose',
+      pendingSince: null,
+      layout: {
+        name: 'Losby Golfklubb',
+        nineHoles: false,
+        holes: Array.from({ length: 18 }, (_, i) => ({
+          hole_number: i + 1,
+          par_mens: 4,
+          par_ladies: 4,
+          par_juniors: 4,
+          stroke_index: i + 1,
+        })),
+        teeBoxes: [
+          {
+            id: 't1',
+            name: 'Gul',
+            color: 'yellow',
+            length_meters: null,
+            slope_mens: 125,
+            course_rating_mens: 70.5,
+            par_total_mens: 72,
+            slope_ladies: null,
+            course_rating_ladies: null,
+            par_total_ladies: null,
+            slope_juniors: null,
+            course_rating_juniors: null,
+            par_total_juniors: null,
+          },
+        ],
+      },
+    });
+    (saveCourseChange as jest.Mock).mockResolvedValueOnce({ ok: true, mode: 'proposed' });
+    await renderApp();
+    await fireEvent.press(await screen.findByTestId('tab-clubhouse'));
+    await fireEvent.press(await screen.findByTestId('klubbhus-course-c-losby'));
+    expect(stack()).toEqual(['Home', 'Klubbhus', 'CreateCourse']);
+    expect(screen.queryByTestId('bottom-nav')).toBeNull();
+
+    await fireEvent.changeText(await screen.findByTestId('course-name'), 'Losby GK');
+    await fireEvent.press(screen.getByTestId('course-save'));
+
+    expect(stack()).toEqual(['Home', 'Klubbhus']);
+    expect(await screen.findByTestId('klubbhus-notice-course_proposed')).toBeTruthy();
     expect(selected()).toEqual(['tab-clubhouse']);
   });
 

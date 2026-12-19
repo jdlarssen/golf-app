@@ -22,7 +22,7 @@ jest.mock('../lib/klubbhusSections', () => {
 });
 
 const props = {
-  navigation: { navigate: jest.fn() },
+  navigation: { navigate: jest.fn(), addListener: () => () => undefined, setParams: jest.fn() },
   route: { key: 'klubbhus', name: 'Klubbhus' },
 } as unknown as ScreenProps<'Klubbhus'>;
 
