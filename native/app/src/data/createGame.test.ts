@@ -208,6 +208,36 @@ describe('publishGame', () => {
       expect(mockFetch).toHaveBeenCalledWith(START_URL, expect.objectContaining({ method: 'POST' }));
     });
 
+    it('#3099: runden lagres med telefonens sone, og klokka leses i den', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const gameInsert = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [gameInsert],
+        game_players: [queryStub(PLAYER_ROWS)],
+      });
+
+      expect(await publish(draft({ timezone: 'Asia/Dubai' }))).toEqual({ ok: true, gameId: GAME_ID });
+
+      const row = stepArgs(gameInsert, 'insert')[0]![0] as Record<string, unknown>;
+      expect(row.timezone).toBe('Asia/Dubai');
+    });
+
+    it('#3099: uten gyldig sone lagres runden med Oslo, som appbygg 16 og 17', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const gameInsert = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [gameInsert],
+        game_players: [queryStub(PLAYER_ROWS)],
+      });
+
+      expect(await publish(draft({ timezone: 'Mars/Olympus' }))).toEqual({ ok: true, gameId: GAME_ID });
+
+      const row = stepArgs(gameInsert, 'insert')[0]![0] as Record<string, unknown>;
+      expect(row.timezone).toBe('Europe/Oslo');
+    });
+
     it('«Senere»: ingen start etterpå, og start_type er fra første tee', async () => {
       const { queryStub, routeFrom, stepArgs } = mocks();
       const gameInsert = queryStub(GAME_ROW);
