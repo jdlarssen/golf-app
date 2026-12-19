@@ -13,6 +13,7 @@ import type { ReadyRowStatus } from '../../../../../lib/wizard/readyChecklistRul
 import { READY_TEXT, SEATS_TEXT } from '../../lib/readyCopy';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';
+import { ChevronIcon } from '../icons/Icons';
 import { DesignSwitch, listSwitchOffColor } from '../DesignSwitch';
 import { SettingsSheet } from './SettingsSheet';
 
@@ -90,8 +91,61 @@ export interface ChecklistRow {
   onEdit: (() => void) | null;
 }
 
-/** Sjekklista under kortet: status, etikett · verdi, og «Endre». */
-export function Checklist({ rows }: { rows: readonly ChecklistRow[] }) {
+/**
+ * Én linje i et sammendragskort (#3097 tillegg 5, punkt 8): «etikett · verdi»
+ * og en pil til høyre når linja er til å trykke på. Sjekklista og innstillingene
+ * bruker den samme linja, så alle kortene på «Klar?» ser like ut. Statusmerket
+ * står bare på sjekklista.
+ */
+function SummaryLine({
+  testID,
+  first,
+  status,
+  label,
+  value,
+  valueTestID,
+  accessibilityLabel,
+  onPress,
+}: {
+  testID: string;
+  first: boolean;
+  status?: { glyph: string; bg: string; fg: string };
+  label: string;
+  value: string;
+  valueTestID?: string;
+  accessibilityLabel: string;
+  onPress: (() => void) | null;
+}) {
+  const { colors } = useTheme();
+  const body = (
+    <>
+      {status ? (
+        <View style={[styles.status, { backgroundColor: status.bg }]}>
+          <Text style={[styles.statusGlyph, { color: status.fg }]}>{status.glyph}</Text>
+        </View>
+      ) : null}
+      <Text style={[styles.rowText, { color: colors.text }]}>
+        <Text style={{ color: colors.muted }}>{label}</Text>
+        {' · '}
+        <Text testID={valueTestID}>{value}</Text>
+      </Text>
+      {onPress ? <ChevronIcon color={colors.muted} size={16} direction="right" /> : null}
+    </>
+  );
+  const style = [styles.row, first ? null : { borderTopWidth: 1, borderTopColor: colors.divider }];
+  return onPress ? (
+    <Tap onPress={onPress} style={style} accessibilityRole="button" accessibilityLabel={accessibilityLabel} testID={testID}>
+      {body}
+    </Tap>
+  ) : (
+    <View style={style} accessible accessibilityLabel={accessibilityLabel} testID={testID}>
+      {body}
+    </View>
+  );
+}
+
+/** Sjekklista under kortet: status, etikett · verdi, og pil til steget linja hører til. */
+export function Checklist({ kicker, rows }: { kicker: string; rows: readonly ChecklistRow[] }) {
   const { colors } = useTheme();
   const icon: Record<ReadyRowStatus, { glyph: string; bg: string; fg: string; word: string }> = {
     ok: { glyph: '✓', bg: colors.primary, fg: colors.onPrimary, word: READY_TEXT.statusOk },
@@ -99,70 +153,66 @@ export function Checklist({ rows }: { rows: readonly ChecklistRow[] }) {
     block: { glyph: '!', bg: colors.danger, fg: colors.onPrimary, word: READY_TEXT.statusBlock },
   };
   return (
-    <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="ready-checklist">
-      {rows.map((row, i) => {
-        const look = icon[row.status];
-        const body = (
-          <>
-            <View style={[styles.status, { backgroundColor: look.bg }]}>
-              <Text style={[styles.statusGlyph, { color: look.fg }]}>{look.glyph}</Text>
-            </View>
-            <Text style={[styles.rowText, { color: colors.text }]}>
-              <Text style={{ color: colors.muted }}>{row.label}</Text>
-              {' · '}
-              {row.value}
-            </Text>
-            {row.onEdit ? <Text style={[styles.edit, { color: colors.primary }]}>{READY_TEXT.edit}</Text> : null}
-          </>
-        );
-        const rowStyle = [styles.row, i > 0 ? { borderTopWidth: 1, borderTopColor: colors.divider } : null];
-        return row.onEdit ? (
-          <Tap
-            key={row.key}
-            onPress={row.onEdit}
-            style={rowStyle}
-            accessibilityRole="button"
-            accessibilityLabel={`${look.word} ${row.label} ${row.value}. ${READY_TEXT.edit}`}
-            testID={`ready-row-${row.key}`}
-          >
-            {body}
-          </Tap>
-        ) : (
-          <View key={row.key} style={rowStyle} accessible accessibilityLabel={`${look.word} ${row.label} ${row.value}`} testID={`ready-row-${row.key}`}>
-            {body}
-          </View>
-        );
-      })}
-    </View>
+    <>
+      <Kicker>{kicker}</Kicker>
+      <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="ready-checklist">
+        {rows.map((row, i) => {
+          const look = icon[row.status];
+          return (
+            <SummaryLine
+              key={row.key}
+              testID={`ready-row-${row.key}`}
+              first={i === 0}
+              status={look}
+              label={row.label}
+              value={row.value}
+              accessibilityLabel={
+                row.onEdit
+                  ? `${look.word} ${row.label} ${row.value}. ${READY_TEXT.edit}`
+                  : `${look.word} ${row.label} ${row.value}`
+              }
+              onPress={row.onEdit}
+            />
+          );
+        })}
+      </View>
+    </>
   );
 }
 
-/** INNSTILLINGER: én rad per innstilling, med verdien og «Endre». */
+/**
+ * Innstillinger i ett kort: én linje per innstilling med verdien, og et trykk
+ * åpner arket med bare den linjas felt. Skjermen deler innstillingene i kort
+ * etter tema («Regler», «Penger og sideturnering»).
+ */
 export function SettingsRows({
+  kicker,
+  testID,
   rows,
 }: {
+  kicker: string;
+  testID: string;
   rows: readonly { key: string; label: string; value: string; onEdit: () => void }[];
 }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="ready-settings">
-      {rows.map((row, i) => (
-        <Tap
-          key={row.key}
-          onPress={row.onEdit}
-          style={[styles.settingRow, i > 0 ? { borderTopWidth: 1, borderTopColor: colors.divider } : null]}
-          accessibilityRole="button"
-          accessibilityLabel={`${row.label}: ${row.value}. ${READY_TEXT.edit}`}
-          testID={`ready-setting-${row.key}`}
-        >
-          <Text style={[styles.settingLabel, { color: colors.text }]}>{row.label}</Text>
-          <Text style={[styles.settingValue, { color: colors.muted }]} testID={`ready-setting-${row.key}-value`}>
-            {row.value}
-          </Text>
-          <Text style={[styles.edit, { color: colors.primary }]}>{READY_TEXT.edit}</Text>
-        </Tap>
-      ))}
-    </View>
+    <>
+      <Kicker>{kicker}</Kicker>
+      <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={testID}>
+        {rows.map((row, i) => (
+          <SummaryLine
+            key={row.key}
+            testID={`ready-setting-${row.key}`}
+            first={i === 0}
+            label={row.label}
+            value={row.value}
+            valueTestID={`ready-setting-${row.key}-value`}
+            accessibilityLabel={`${row.label}: ${row.value}. ${READY_TEXT.edit}`}
+            onPress={row.onEdit}
+          />
+        ))}
+      </View>
+    </>
   );
 }
 
@@ -245,6 +295,7 @@ export function SeatsAndDeadline({
           onPress={() => setSheetOpen(true)}
           style={[styles.settingRow, canCap ? { borderTopWidth: 1, borderTopColor: colors.divider } : null]}
           accessibilityRole="button"
+          accessibilityLabel={`${SEATS_TEXT.deadlineTitle}: ${deadlineText ?? SEATS_TEXT.deadlineNone}. ${READY_TEXT.edit}`}
           testID="deadline-row"
         >
           <View style={styles.grow}>
@@ -262,7 +313,7 @@ export function SeatsAndDeadline({
               {deadlineAfterTeeOff ? ` · ${SEATS_TEXT.deadlineAfterTeeOff}` : ''}
             </Text>
           </View>
-          <Text style={[styles.edit, { color: colors.primary }]}>{READY_TEXT.edit}</Text>
+          <ChevronIcon color={colors.muted} size={16} direction="right" />
         </Tap>
         {showsWaitlist ? (
           // Tegningen `Nyttspill-forslag-plasser`: tittel og linja under til venstre,
@@ -381,15 +432,14 @@ const styles = StyleSheet.create({
   nameText: { ...fraunces(500, 24, 28.8, { multiline: true }), borderBottomWidth: 0, paddingVertical: 8 },
   when: { ...interLine(13, 16), fontFamily: FONTS.sans },
   details: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
-  list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden', marginTop: 14 },
+  // Kickeren over kortet har 8 under, så kortet har ingen egen marg.
+  list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, paddingVertical: 8 },
   status: { width: 22, height: 22, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   statusGlyph: { ...interLine(12, 14), fontFamily: FONTS.sansSemiBold },
   rowText: { ...interLine(14, 18, { multiline: true }), fontFamily: FONTS.sans, flex: 1, minWidth: 0 },
   edit: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
-  settingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, paddingVertical: 8 },
-  settingLabel: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, flex: 1, minWidth: 0 },
-  settingValue: { ...interLine(13, 16), fontFamily: FONTS.sans, flexShrink: 1, textAlign: 'right' },
+  settingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, paddingVertical: 8 },
   seatRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingHorizontal: 14, paddingVertical: 8 },
   grow: { flex: 1, minWidth: 0, gap: 2 },
   rowTitle: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },

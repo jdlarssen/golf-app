@@ -3,10 +3,11 @@
 // (`Nyttspill-forslag-klar`, `-ark`, `-plasser`, `-gjenta`).
 //
 // Øverst invitasjonen slik gjengen får den, med navnet som felt. Under den
-// sjekklista med Bane, Format, Tee-off og Spillere, hver med status og «Endre».
-// Ved åpen påmelding og godkjenning står «Plasser og frist». Så INNSTILLINGER:
-// én rad per innstilling med verdien som er satt, og «Endre» åpner et
-// bunn-ark med bare den radens felt. «Gjenta hver uke» står under, og
+// ett kort per tema (#3097 tillegg 5, punkt 8), alle med samme linje, «etikett ·
+// verdi» og en pil: «Runden» (Bane, Format, Tee-off og Spillere, hver med status,
+// og et trykk tar deg til steget linja hører til), «Plasser og frist» ved åpen
+// påmelding og godkjenning, «Regler» og «Penger og sideturnering» (et trykk
+// åpner et bunn-ark med bare den linjas felt). «Gjenta hver uke» står under, og
 // «Publiser og del invitasjonen» nederst.
 //
 // Rent presentasjons-lag: skjermen bygger radene med de delte reglene og gir
@@ -17,13 +18,13 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ReadySettingsKey } from '../../../../../lib/wizard/readySettingsRules';
 import { CREATE_ON_WEB_LABEL, CREATE_ON_WEB_PATH, EDIT_PROFILE_LABEL } from '../../lib/createGameCopy';
-import { READY_TEXT, SETTINGS_TEXT } from '../../lib/readyCopy';
-import { REPEAT_WEEKLY_KICKER, REPEAT_WEEKLY_TITLE } from '../../lib/repeatWeeklyCopy';
+import { READY_TEXT, SETTINGS_CARD, SETTINGS_TEXT, SUMMARY_TEXT } from '../../lib/readyCopy';
+import { REPEAT_WEEKLY_TITLE } from '../../lib/repeatWeeklyCopy';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
 import { ToggleRow } from './primitives';
-import { Checklist, InvitationCard, Kicker, SettingsRows, type ChecklistRow } from './ReadyParts';
+import { Checklist, InvitationCard, SettingsRows, type ChecklistRow } from './ReadyParts';
 import { SettingsSheet } from './SettingsSheet';
 
 /**
@@ -102,7 +103,7 @@ export function SummaryStep({
 
       <InvitationCard name={name} onName={onName} when={cardWhen} details={cardDetails} />
 
-      <Checklist rows={checklist} />
+      <Checklist kicker={SUMMARY_TEXT.round} rows={checklist} />
 
       {selfPending && onEditProfile ? (
         <Tap
@@ -117,29 +118,34 @@ export function SummaryStep({
 
       {seats}
 
-      <Kicker>{SETTINGS_TEXT.kicker}</Kicker>
-      <SettingsRows
-        rows={settings.map((entry) => ({
-          key: entry.key,
-          label: SETTINGS_TEXT.rows[entry.key],
-          value: entry.value,
-          onEdit: () => setOpen(entry.key),
-        }))}
-      />
+      {(['rules', 'money'] as const).map((card) => {
+        const rows = settings.filter((entry) => SETTINGS_CARD[entry.key] === card);
+        return rows.length > 0 ? (
+          <SettingsRows
+            key={card}
+            kicker={SUMMARY_TEXT[card]}
+            testID={`ready-settings-${card}`}
+            rows={rows.map((entry) => ({
+              key: entry.key,
+              label: SETTINGS_TEXT.rows[entry.key],
+              value: entry.value,
+              onEdit: () => setOpen(entry.key),
+            }))}
+          />
+        ) : null;
+      })}
 
       {repeatWeekly ? (
-        <>
-          <Kicker>{REPEAT_WEEKLY_KICKER}</Kicker>
-          <View style={[styles.repeat, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <ToggleRow
-              testID="create-repeat-weekly"
-              label={REPEAT_WEEKLY_TITLE}
-              hint={repeatWeekly.value ? repeatWeekly.nextText : undefined}
-              value={repeatWeekly.value}
-              onChange={repeatWeekly.onChange}
-            />
-          </View>
-        </>
+        // Bryterens egen tittel er overskriften: en kicker «Gjenta» over «Gjenta hver uke» ville vært to like.
+        <View style={[styles.repeat, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <ToggleRow
+            testID="create-repeat-weekly"
+            label={REPEAT_WEEKLY_TITLE}
+            hint={repeatWeekly.value ? repeatWeekly.nextText : undefined}
+            value={repeatWeekly.value}
+            onChange={repeatWeekly.onChange}
+          />
+        </View>
       ) : null}
 
       {error ? (
@@ -186,7 +192,7 @@ const styles = StyleSheet.create({
   title: { ...fraunces(500, 26, 29.9) },
   subtitle: { ...interLine(13, 16), fontFamily: FONTS.sans, marginTop: 4 },
   profile: { marginTop: 12 },
-  repeat: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingBottom: 12 },
+  repeat: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingBottom: 12, marginTop: 18 },
   error: { marginTop: 16 },
   publish: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
   publishText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
