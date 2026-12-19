@@ -1,31 +1,30 @@
 // native/app/src/components/create/SummaryStep.tsx
-// #3097 PR 2: siste steg, «Klar?», som nettets `ReadyStep`
-// (`Nyttspill-forslag-klar`, `-ark`, `-plasser`, `-gjenta`).
+// #3097 tillegg 5, punkt 8: siste steg, «Klar?», etter tegningene `Nyttspill-5-klar`,
+// `-mangler`, `-avansert-a`, `-avansert-b` og `-publiser` (lys og natt).
 //
-// Øverst invitasjonen slik gjengen får den, med navnet som felt. Under den
-// ett kort per tema (#3097 tillegg 5, punkt 8), alle med samme linje, «etikett ·
-// verdi» og en pil: «Runden» (Bane, Format, Tee-off og Spillere, hver med status,
-// og et trykk tar deg til steget linja hører til), «Plasser og frist» ved åpen
-// påmelding og godkjenning, «Regler» og «Penger og sideturnering» (et trykk
-// åpner et bunn-ark med bare den linjas felt). «Gjenta hver uke» står under, og
-// «Publiser og del invitasjonen» nederst.
+// Øverst et sammendrag i ett kort: Format, Bane, Tee, Tee-off og Spillere, med
+// verdien til høyre; et trykk på en rad går til steget den hører til. Under det
+// «Spillnavn», så «Plasser og frist» ved åpen påmelding og godkjenning. Så raden
+// «Vis avanserte innstillinger», som folder ut feltene som ellers lå i bunn-ark
+// (scoring, kontingent, under runden, sideturnering og premiebord). «Gjenta hver
+// uke» står under, så Publiser-knappen med hva som publiseres, og «Mangler: …»
+// under den når knappen er grå.
 //
 // Rent presentasjons-lag: skjermen bygger radene med de delte reglene og gir
-// arkene sine felt, så denne fila aldri kan vise noe annet enn det som sendes.
-// Knappen låses mens skrivingen pågår og åpnes igjen ved feil: et dobbelttrykk
-// ville laget to runder.
+// de avanserte feltene sine, så denne fila aldri kan vise noe annet enn det som
+// sendes. Knappen låses mens skrivingen pågår og åpnes igjen ved feil: et
+// dobbelttrykk ville laget to runder.
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { ReadySettingsKey } from '../../../../../lib/wizard/readySettingsRules';
 import { CREATE_ON_WEB_LABEL, CREATE_ON_WEB_PATH, EDIT_PROFILE_LABEL } from '../../lib/createGameCopy';
-import { READY_TEXT, SETTINGS_CARD, SETTINGS_TEXT, SUMMARY_TEXT } from '../../lib/readyCopy';
+import { READY_TEXT } from '../../lib/readyCopy';
 import { REPEAT_WEEKLY_TITLE } from '../../lib/repeatWeeklyCopy';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
 import { ToggleRow } from './primitives';
-import { Checklist, InvitationCard, SettingsRows, type ChecklistRow } from './ReadyParts';
-import { SettingsSheet } from './SettingsSheet';
+import { AdvancedToggle, Checklist, NameField, type ChecklistRow } from './ReadyParts';
 
 /**
  * #2460 «Gjenta hver uke». Skjermen gir den bare der runden kan gjentas
@@ -38,7 +37,7 @@ export interface RepeatWeeklyControl {
   nextText: string;
 }
 
-/** En INNSTILLINGER-rad med verdien og feltene arket viser. */
+/** En avansert innstilling: nøkkelen, verdien og feltene som står i den utfoldede delen. */
 export interface SettingsEntry {
   key: ReadySettingsKey;
   value: string;
@@ -48,8 +47,6 @@ export interface SettingsEntry {
 export function SummaryStep({
   name,
   onName,
-  cardWhen,
-  cardDetails,
   checklist,
   seats = null,
   settings,
@@ -59,14 +56,13 @@ export function SummaryStep({
   missingLine = null,
   error,
   errorAction = null,
+  publishText,
   busy,
   canPublish,
   onPublish,
 }: {
   name: string;
   onName: (name: string) => void;
-  cardWhen: string | null;
-  cardDetails: string;
   checklist: readonly ChecklistRow[];
   /** «Plasser og frist», bare ved åpen påmelding og godkjenning. */
   seats?: ReactNode;
@@ -86,116 +82,122 @@ export function SummaryStep({
    * avgjør (`createFailureBelongsOnWeb`); her rendres bare knappen.
    */
   errorAction?: 'web' | null;
+  /** «Publiser — 4 spillere · Best ball · Byneset North» (`publishLabel`). */
+  publishText: string;
   busy: boolean;
   canPublish: boolean;
   onPublish: () => void;
 }) {
   const { colors, ui } = useTheme();
-  const [open, setOpen] = useState<ReadySettingsKey | null>(null);
-  const openEntry = settings.find((entry) => entry.key === open) ?? null;
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const disabled = busy || !canPublish;
 
   return (
     <View testID="create-step-summary">
       <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
         {READY_TEXT.title}
       </Text>
-      <Text style={[styles.subtitle, { color: colors.muted }]}>{READY_TEXT.subtitle}</Text>
 
-      <InvitationCard name={name} onName={onName} when={cardWhen} details={cardDetails} />
+      {/* Tegningen: kortene står 16 fra kanten, tittelen og kickerne 20. */}
+      <View style={styles.body}>
+        <Checklist rows={checklist} />
 
-      <Checklist kicker={SUMMARY_TEXT.round} rows={checklist} />
+        {selfPending && onEditProfile ? (
+          <Tap
+            testID="create-warning-profile"
+            accessibilityRole="button"
+            style={[ui.buttonSecondary, styles.profile]}
+            onPress={onEditProfile}
+          >
+            <Text style={ui.buttonSecondaryText}>{EDIT_PROFILE_LABEL}</Text>
+          </Tap>
+        ) : null}
 
-      {selfPending && onEditProfile ? (
+        <NameField name={name} onName={onName} />
+
+        {seats}
+
+        <AdvancedToggle open={advancedOpen} onToggle={() => setAdvancedOpen((open) => !open)} />
+        {advancedOpen
+          ? settings.map((entry) => (
+              <View
+                key={entry.key}
+                style={[styles.advancedCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+                testID={`ready-advanced-${entry.key}`}
+              >
+                {entry.sheet}
+              </View>
+            ))
+          : null}
+
+        {repeatWeekly ? (
+          // Bryterens egen tittel er overskriften: en kicker «Gjenta» over «Gjenta hver uke» ville vært to like.
+          <View style={[styles.repeat, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <ToggleRow
+              testID="create-repeat-weekly"
+              label={REPEAT_WEEKLY_TITLE}
+              hint={repeatWeekly.value ? repeatWeekly.nextText : undefined}
+              value={repeatWeekly.value}
+              onChange={repeatWeekly.onChange}
+            />
+          </View>
+        ) : null}
+
+        {error ? (
+          <Text style={[ui.error, styles.error]} testID="create-error">
+            {error}
+          </Text>
+        ) : null}
+        {error && errorAction === 'web' ? (
+          <WebLinkButton label={CREATE_ON_WEB_LABEL} path={CREATE_ON_WEB_PATH} testID="create-error-link" />
+        ) : null}
+
+        {/* Grå knapp når noe mangler (`Nyttspill-5-mangler`): kantfarge som bunn, dempet tekst. */}
         <Tap
-          testID="create-warning-profile"
+          testID="create-publish"
           accessibilityRole="button"
-          style={[ui.buttonSecondary, styles.profile]}
-          onPress={onEditProfile}
+          accessibilityState={{ disabled }}
+          style={[
+            styles.publish,
+            { backgroundColor: canPublish ? colors.primary : colors.border },
+            busy && canPublish && styles.dimmed,
+          ]}
+          disabled={disabled}
+          onPress={onPublish}
         >
-          <Text style={ui.buttonSecondaryText}>{EDIT_PROFILE_LABEL}</Text>
+          <Text style={[styles.publishText, { color: canPublish ? colors.onPrimary : colors.muted }]}>
+            {busy ? READY_TEXT.publishPending : publishText}
+          </Text>
         </Tap>
-      ) : null}
-
-      {seats}
-
-      {(['rules', 'money'] as const).map((card) => {
-        const rows = settings.filter((entry) => SETTINGS_CARD[entry.key] === card);
-        return rows.length > 0 ? (
-          <SettingsRows
-            key={card}
-            kicker={SUMMARY_TEXT[card]}
-            testID={`ready-settings-${card}`}
-            rows={rows.map((entry) => ({
-              key: entry.key,
-              label: SETTINGS_TEXT.rows[entry.key],
-              value: entry.value,
-              onEdit: () => setOpen(entry.key),
-            }))}
-          />
-        ) : null;
-      })}
-
-      {repeatWeekly ? (
-        // Bryterens egen tittel er overskriften: en kicker «Gjenta» over «Gjenta hver uke» ville vært to like.
-        <View style={[styles.repeat, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <ToggleRow
-            testID="create-repeat-weekly"
-            label={REPEAT_WEEKLY_TITLE}
-            hint={repeatWeekly.value ? repeatWeekly.nextText : undefined}
-            value={repeatWeekly.value}
-            onChange={repeatWeekly.onChange}
-          />
-        </View>
-      ) : null}
-
-      {error ? (
-        <Text style={[ui.error, styles.error]} testID="create-error">
-          {error}
-        </Text>
-      ) : null}
-      {error && errorAction === 'web' ? (
-        <WebLinkButton label={CREATE_ON_WEB_LABEL} path={CREATE_ON_WEB_PATH} testID="create-error-link" />
-      ) : null}
-
-      <Tap
-        testID="create-publish"
-        accessibilityRole="button"
-        accessibilityState={{ disabled: busy || !canPublish }}
-        style={[styles.publish, { backgroundColor: colors.primary }, (busy || !canPublish) && styles.dimmed]}
-        disabled={busy || !canPublish}
-        onPress={onPublish}
-      >
-        <Text style={[styles.publishText, { color: colors.onPrimary }]}>
-          {busy ? READY_TEXT.publishPending : READY_TEXT.publishButton}
-        </Text>
-      </Tap>
-      {missingLine && !canPublish ? (
-        <Text style={[styles.missing, { color: colors.warningText }]} testID="create-publish-missing">
-          {missingLine}
-        </Text>
-      ) : null}
-
-      <SettingsSheet
-        open={openEntry !== null}
-        title={openEntry ? SETTINGS_TEXT.rows[openEntry.key] : ''}
-        onClose={() => setOpen(null)}
-        testID={`ready-sheet-${open ?? 'none'}`}
-      >
-        {openEntry?.sheet}
-      </SettingsSheet>
+        {missingLine && !canPublish ? (
+          <Text style={[styles.missing, { color: colors.warningText }]} testID="create-publish-missing">
+            {missingLine}
+          </Text>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Tegningen: Fraunces 26, så 13 pt dempet linje 4 under.
+  // Tegningen: Fraunces 26 og 14 ned til sammendraget (skjermen har 20 til sidene).
   title: { ...fraunces(500, 26, 29.9) },
-  subtitle: { ...interLine(13, 16), fontFamily: FONTS.sans, marginTop: 4 },
+  body: { marginHorizontal: -4, marginTop: 14 },
   profile: { marginTop: 12 },
+  advancedCard: { borderWidth: 1, borderRadius: 16, padding: 14, marginTop: 12 },
   repeat: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingBottom: 12, marginTop: 18 },
   error: { marginTop: 16 },
-  publish: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
-  publishText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  // Tegningen: 18 over, minst 54 høy, 15 pt halvfet i to linjer om teksten er lang.
+  publish: {
+    minHeight: 54,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 6,
+    marginTop: 18,
+  },
+  publishText: { ...interLine(15, 19.5, { multiline: true }), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   missing: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sansSemiBold, textAlign: 'center', marginTop: 8 },
   dimmed: { opacity: 0.5 },
 });

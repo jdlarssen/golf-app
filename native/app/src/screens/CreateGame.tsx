@@ -22,7 +22,7 @@
 // derfor rolig i stedet for å la det se ut som en databasefeil.
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { kickerHeader } from '../components/KickerHeader';
 import { ClubPicker } from '../components/create/ClubPicker';
@@ -79,10 +79,11 @@ import {
 import { formatTeeOffLongDate } from '../../../../lib/format/teeOff';
 import {
   READY_TEXT,
-  cardWhenText,
+  SUMMARY_TEXT,
   checklistTeeOffText,
   invitationWhen,
   playersSummaryText,
+  publishLabel,
   settingsValueText,
   teeName,
 } from '../lib/readyCopy';
@@ -160,7 +161,7 @@ import {
   type ModeSetup,
   type TeeGenderUi,
 } from '../lib/wizardPayload';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard, useKeyboardShown } from '../components/KeyboardInset';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, fraunces, interLine, useTheme } from '../theme';
@@ -275,6 +276,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const { userId } = useSession();
   const { colors, ui } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
+  const keyboardShown = useKeyboardShown();
 
   const [step, setStep] = useState<Step>('type');
   const [intent, setIntent] = useState<AppIntent | null>(null);
@@ -1053,6 +1055,13 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const trayToTeams =
     hasTeamsScreen && players.length > 0 && (teamsScreenHasContent || !rosterOptional);
   const showTray = step === 'players' && gameMode !== null && !showTeamsScreen && organiserOnRoster;
+  // #3097 tillegg 5, punkt 12: på Android krymper KeyboardInset roten til rett over
+  // tastaturet, og brettet (`position: absolute`, bunn 0) legger seg da over de
+  // nederste dp-ene av rullefeltet, der Android ruller det fokuserte feltet til.
+  // Gjesteskjemaet og e-postfeltene endte under brettet. Mens tastaturet er oppe
+  // vises derfor ikke brettet, og polstringen under innholdet er den vanlige. På
+  // iOS dekker tastaturet selv brettet, og iOS ruller feltet over tastaturet.
+  const trayShown = showTray && !(Platform.OS === 'android' && keyboardShown);
   // #3097 PR 5: på velgeren står knappen i brettet. Lagskjermen, og steget uten
   // liste (lagpåmelding via lenken), har «Neste».
   const showNext =
@@ -1085,7 +1094,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       {...KEYBOARD_SCROLL_PROPS}
       // #1954 D3: luften under innholdet står over systemlinja, og ikke mens tastaturet er oppe (useBottomInsetUnlessKeyboard).
       // Med brettet står systemlinja under brettet, ikke under innholdet.
-      contentContainerStyle={[ui.scroll, { paddingBottom: showTray ? trayHeight : 20 + bottomInset }]}
+      contentContainerStyle={[ui.scroll, { paddingBottom: trayShown ? trayHeight : 20 + bottomInset }]}
       testID="create-screen"
     >
       {stepTitle ? (
@@ -1278,12 +1287,6 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             setNameTouched(true);
             setCommon((prev) => ({ ...prev, name }));
           }}
-          cardWhen={(() => {
-            if (draft.teeOffNow) return READY_TEXT.teeOffNow;
-            const when = invitationWhen(draft.teeOffAt);
-            return when ? cardWhenText(when) : null;
-          })()}
-          cardDetails={cardDetails(draft, gameMode, courses.data)}
           checklist={readyChecklistRows({
             draft,
             mode: gameMode,
@@ -1353,6 +1356,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           ) : teeOffPast ? READY_TEXT.teeOffPast : null}
           error={failure?.text ?? null}
           errorAction={failure?.action ?? null}
+          publishText={publishLabel({
+            playerCount: draft.players.length,
+            format: APP_MODE_LABELS[gameMode],
+            course: draftCourse(draft, courses.data).course?.name ?? null,
+          })}
           busy={busy}
           canPublish={courseId !== null && teeBoxId !== null && everyoneOnRatedTee && !guestsOnly && !teeOffPast}
           onPublish={() => void publish()}
@@ -1380,7 +1388,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         </Text>
       ) : null}
     </ScrollView>
-    {showTray && gameMode ? (
+    {trayShown && gameMode ? (
       <PlayerTray
         selected={players.map((p) => ({ id: p.userId, name: personOf(p.userId)?.name ?? null }))}
         target={pickTarget}
@@ -1516,7 +1524,6 @@ export function readyChecklistRows({
   goTo: (step: 'format' | 'course' | 'players') => void;
 }): ChecklistRow[] {
   const { course, tee } = draftCourse(draft, courses);
-  const missingCourse = [course ? null : 'bane', tee ? null : 'tee-boks'].filter(Boolean) as string[];
 
   const teamSize = isParStableford(mode, draft.setup)
     ? 2
@@ -1533,7 +1540,7 @@ export function readyChecklistRows({
           : null,
   ]
     .filter(Boolean)
-    .join(', ');
+    .join(' · ');
 
   const teeOffPast = draft.teeOffAt !== null && isTeeOffInPast(draft.teeOffAt);
   const when = invitationWhen(draft.teeOffAt);
@@ -1600,21 +1607,26 @@ export function readyChecklistRows({
 
   return [
     {
-      key: 'course',
-      label: READY_TEXT.courseLabel,
-      status: status.course,
-      value:
-        missingCourse.length > 0
-          ? READY_TEXT.missingPrefix(missingCourse.join(', '))
-          : [course?.name, tee ? teeName(tee.name) : null].filter(Boolean).join(', '),
-      onEdit: () => goTo('course'),
-    },
-    {
       key: 'format',
       label: READY_TEXT.formatLabel,
       status: status.format,
       value: formatValue,
       onEdit: () => goTo('format'),
+    },
+    // `Nyttspill-5-klar`: banen og teen er hver sin rad, begge til steget med banen.
+    {
+      key: 'course',
+      label: READY_TEXT.courseLabel,
+      status: status.course,
+      value: course ? course.name : READY_TEXT.missingPrefix('bane'),
+      onEdit: () => goTo('course'),
+    },
+    {
+      key: 'tee',
+      label: SUMMARY_TEXT.teeLabel,
+      status: status.course,
+      value: tee ? tee.name : READY_TEXT.missingPrefix('tee-boks'),
+      onEdit: () => goTo('course'),
     },
     {
       key: 'teeOff',

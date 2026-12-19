@@ -116,8 +116,7 @@ describe('veiviserens lenkeknapper (#1891)', () => {
     const props = {
       name: 'Torsdagsrunden',
       onName: jest.fn(),
-      cardWhen: null,
-      cardDetails: 'Stableford',
+      publishText: 'Publiser — Stableford',
       checklist: [],
       settings: [],
       busy: false,
