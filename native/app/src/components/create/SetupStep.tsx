@@ -53,7 +53,10 @@ import { SETTLEMENT_TEXT } from '../../lib/settlementCopy';
 import { effectiveTeamSize, isScrambleFamily, withSlotHole, type ModeSetup } from '../../lib/wizardPayload';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { FeeAndPrizes, type FeeDraft } from './FeeAndPrizes';
+import { FORMAT_LINE_TEXT } from '../../lib/formatStepCopy';
+import { FoldLine } from './FoldLine';
 import { ChoiceCards, Chips, Field, ToggleRow } from './primitives';
+import { SegmentedControl } from './SegmentedControl';
 import { SideHoleRow, SideHoleSheet, type SideHoleSlot } from './SideHolePicker';
 import { SIDE_HOLE_TEXT, type SideHoleCategory } from '../../lib/createGameCopy';
 import { SHEET_FIELDS } from '../../lib/readyCopy';
@@ -107,49 +110,17 @@ function NestedField({ label, hint, children }: { label: string; hint?: string; 
 }
 
 /**
- * Kortet med scoring for Nassau, Wolf og Skins (`Nyttspill-2-nassau|wolf|skins`):
- * «Scoring» og forklaringen står tett (2 pt), så to valgkort, og for Wolf en
- * merknad nederst.
+ * Et felt i kortet «Spilleregler»: etikett (13 halvfet, som linjene), feltet og
+ * en forklaring under. `Field` har egen luft over; kortet har allerede
+ * mellomrommet mellom linjene.
  */
-function ScoringCard({
-  text,
-  value,
-  onChange,
-  testIdPrefix,
-}: {
-  text: {
-    scoringLabel: string;
-    scoringDescription: string;
-    scoringNet: string;
-    scoringGross: string;
-    scoringAriaLabel: string;
-    startNote?: string;
-  };
-  value: 'net' | 'gross';
-  onChange: (value: 'net' | 'gross') => void;
-  testIdPrefix: string;
-}) {
-  const { colors } = useTheme();
+function CardField({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  const { colors, ui } = useTheme();
   return (
-    <View style={[styles.setupCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <View style={styles.cardIntro}>
-        <Text style={[styles.cardLabel, { color: colors.text }]}>{text.scoringLabel}</Text>
-        <Text style={[styles.cardDescription, { color: colors.muted }]}>{text.scoringDescription}</Text>
-      </View>
-      <ChoiceCards
-        columns={2}
-        minHeight={60}
-        wrapTitle
-        stretch
-        accessibilityLabel={text.scoringAriaLabel}
-        value={value}
-        onChange={onChange}
-        options={[
-          { value: 'net' as const, title: text.scoringNet, testID: `${testIdPrefix}-net` },
-          { value: 'gross' as const, title: text.scoringGross, testID: `${testIdPrefix}-gross` },
-        ]}
-      />
-      {text.startNote ? <Text style={[styles.cardNote, { color: colors.muted }]}>{text.startNote}</Text> : null}
+    <View style={styles.cardField}>
+      <Text style={[styles.fieldLabel, { color: colors.text }]}>{label}</Text>
+      {children}
+      {hint ? <Text style={ui.muted}>{hint}</Text> : null}
     </View>
   );
 }
@@ -186,6 +157,9 @@ export function SetupStep({
   onFee: (patch: Partial<FeeDraft>) => void;
 }) {
   const { colors, ui } = useTheme();
+  // Hvilken linje i «Spilleregler» som står åpen: bare én om gangen (#3097 tillegg 5).
+  const [openLine, setOpenLine] = useState<string | null>(null);
+  const toggleLine = (id: string) => setOpenLine((current) => (current === id ? null : id));
   // #2283: plassen hullarket er åpent for, eller `null`.
   const [holeSlot, setHoleSlot] = useState<SideHoleSlot | null>(null);
   const holesOf = (category: SideHoleCategory) =>
@@ -252,28 +226,324 @@ export function SetupStep({
   const only = sections.length === 1 ? sections[0] : null;
   const champagne = setup.shambleVariant === 'champagne';
 
-  return (
-    <View testID={only === 'format' ? 'create-step-setup' : `create-setup-${sections.join('-')}`}>
-      {show('format') && stablefordFamily ? (
-        <Field
-          label="Spilles alene eller i par?"
-          hint="Par er 4BBB: to og to på lag, og beste score på hvert hull teller."
-        >
-          <Chips
-            value={setup.stablefordTeamSize ?? 1}
-            onChange={(stablefordTeamSize) => onSetup({ stablefordTeamSize })}
+  // En sammenfoldet linje med valgt verdi; valgkortene ligger bak et trykk.
+  const line = (id: string, label: string, valueText: string, body: ReactNode) => (
+    <FoldLine
+      label={label}
+      testID={`create-setup-line-${id}`}
+      valueTestID={`create-setup-value-${id}`}
+      valueText={valueText}
+      open={openLine === id}
+      onToggle={() => toggleLine(id)}
+    >
+      {body}
+    </FoldLine>
+  );
+  // Tellemåten for Nassau, Wolf og Skins: forklaringen og to valgkort bak linja «Scoring».
+  const scoringLine = (
+    text: {
+      scoringLabel: string;
+      scoringDescription: string;
+      scoringNet: string;
+      scoringGross: string;
+      scoringAriaLabel: string;
+      startNote?: string;
+    },
+    value: 'net' | 'gross',
+    onChange: (value: 'net' | 'gross') => void,
+    testIdPrefix: string,
+  ) => (
+    <>
+      {line(
+        'scoring',
+        text.scoringLabel,
+        value === 'net' ? text.scoringNet : text.scoringGross,
+        <>
+          <Text style={[styles.cardDescription, { color: colors.muted }]}>{text.scoringDescription}</Text>
+          <ChoiceCards
+            columns={2}
+            minHeight={60}
+            wrapTitle
+            stretch
+            accessibilityLabel={text.scoringAriaLabel}
+            value={value}
+            onChange={onChange}
             options={[
-              { value: 1 as const, label: 'Alene', testID: 'create-team-size-1' },
-              { value: 2 as const, label: 'Par', testID: 'create-team-size-2', disabled: pairReason !== null },
+              { value: 'net' as const, title: text.scoringNet, testID: `${testIdPrefix}-net` },
+              { value: 'gross' as const, title: text.scoringGross, testID: `${testIdPrefix}-gross` },
             ]}
           />
-          {/* Solo går alltid opp; par kan være grått med nettets grunn. */}
-          {pairReason ? (
-            <Text style={ui.muted} testID="create-team-size-2-reason">
-              {`Par: ${pairReason}`}
-            </Text>
-          ) : null}
-        </Field>
+        </>,
+      )}
+      {text.startNote ? <Text style={[styles.cardNote, { color: colors.muted }]}>{text.startNote}</Text> : null}
+    </>
+  );
+  const formatCardTitle =
+    mode === 'shamble'
+      ? SHAMBLE_TEXT.legend
+      : mode === 'patsome'
+        ? PATSOME_TEXT.legend
+        : mode === 'nassau'
+          ? NASSAU_SETUP_TEXT.legend
+          : (scoringSetup?.legend ?? FORMAT_LINE_TEXT.rulesTitle);
+  const hasFormatCard =
+    show('format') &&
+    (stablefordFamily ||
+      isScrambleFamily(mode) ||
+      mode === 'shamble' ||
+      mode === 'patsome' ||
+      mode === 'nassau' ||
+      scoringSetup !== null ||
+      wagerUnit !== null);
+
+  return (
+    <View testID={only === 'format' ? 'create-step-setup' : `create-setup-${sections.join('-')}`}>
+      {/* #3097 tillegg 5: formatets egne valg i ett kort. Hver linje viser valgt verdi;
+          valgkortene åpnes på stedet, og bare én linje er åpen om gangen. */}
+      {hasFormatCard ? (
+        <>
+          <Text style={[ui.kicker, styles.cardTitle]} accessibilityRole="header">
+            {formatCardTitle}
+          </Text>
+          <View style={[ui.banner, styles.panel]} testID="create-setup-format-card">
+            {stablefordFamily ? (
+              <CardField
+                label="Spilles alene eller i par?"
+                hint="Par er 4BBB: to og to på lag, og beste score på hvert hull teller."
+              >
+                <SegmentedControl<'solo' | 'pair'>
+                  role="radio"
+                  testID="create-team-size"
+                  value={(setup.stablefordTeamSize ?? 1) === 2 ? 'pair' : 'solo'}
+                  onChange={(next) => onSetup({ stablefordTeamSize: next === 'pair' ? 2 : 1 })}
+                  options={[
+                    { value: 'solo', label: 'Alene', testID: 'create-team-size-1' },
+                    { value: 'pair', label: 'Par', testID: 'create-team-size-2', disabled: pairReason !== null },
+                  ]}
+                />
+                {/* Solo går alltid opp; par kan være grått med nettets grunn. */}
+                {pairReason ? (
+                  <Text style={ui.muted} testID="create-team-size-2-reason">
+                    {`Par: ${pairReason}`}
+                  </Text>
+                ) : null}
+              </CardField>
+            ) : null}
+
+            {isScrambleFamily(mode)
+              ? line(
+                  'team-size',
+                  SHAMBLE_TEXT.teamSizeLabel,
+                  TEAM_SIZE_TEXT.sizes[teamSize as 2 | 3 | 4],
+                  // Kortene fra `Nyttspill-2-texas`: tre i bredden, 72 høye.
+                  <ChoiceCards
+                    columns={3}
+                    minHeight={72}
+                    titleSize={15}
+                    paddingX={10}
+                    accessibilityLabel={TEAM_SIZE_TEXT.legend}
+                    value={teamSize}
+                    onChange={(next) => {
+                      onSetup({ teamSize: next });
+                      // Ny størrelse, ny standard: nettet setter andelen på nytt.
+                      onText({ allowance: '' });
+                    }}
+                    options={sizes.map((n) => ({
+                      value: n,
+                      title: TEAM_SIZE_TEXT.sizes[n],
+                      hint: TEAM_SIZE_TEXT.hints[n],
+                      testID: `create-team-size-${n}`,
+                      reason: teamSizeReason(mode, n, playerCount, n === teamSize),
+                    }))}
+                  />,
+                )
+              : null}
+
+            {/* #2753 D3b: shamble og Champagne Scramble, som nettets ShambleSetup. */}
+            {mode === 'shamble' ? (
+              <>
+                {line(
+                  'shamble-size',
+                  SHAMBLE_TEXT.teamSizeLabel,
+                  SHAMBLE_TEXT.teamSize[teamSize as 3 | 4],
+                  // Kortene fra `Nyttspill-2-shamble`.
+                  <ChoiceCards
+                    columns={2}
+                    minHeight={64}
+                    value={teamSize}
+                    onChange={(next) => onSetup({ teamSize: next })}
+                    options={([3, 4] as const).map((n) => ({
+                      value: n,
+                      title: SHAMBLE_TEXT.teamSize[n],
+                      hint: SHAMBLE_TEXT.teamSizeDesc[n],
+                      testID: `create-shamble-size-${n}`,
+                      reason: teamSizeReason(mode, n, playerCount, n === teamSize),
+                    }))}
+                  />,
+                )}
+                {line(
+                  'shamble-variant',
+                  SHAMBLE_TEXT.variantLabel,
+                  champagne ? SHAMBLE_TEXT.variantChampagne : SHAMBLE_TEXT.variantShamble,
+                  <ChoiceCards
+                    columns={2}
+                    minHeight={64}
+                    value={setup.shambleVariant ?? 'shamble'}
+                    onChange={(shambleVariant) => onSetup({ shambleVariant })}
+                    options={[
+                      {
+                        value: 'shamble' as const,
+                        title: SHAMBLE_TEXT.variantShamble,
+                        hint: SHAMBLE_TEXT.variantShambleDesc,
+                        testID: 'create-shamble-variant-shamble',
+                      },
+                      {
+                        value: 'champagne' as const,
+                        title: SHAMBLE_TEXT.variantChampagne,
+                        hint: SHAMBLE_TEXT.variantChampagneDesc,
+                        testID: 'create-shamble-variant-champagne',
+                      },
+                    ]}
+                  />,
+                )}
+                {champagne
+                  ? line(
+                      'shamble-count',
+                      SHAMBLE_TEXT.countLabel,
+                      `${setup.shambleCount ?? 2} ${(setup.shambleCount ?? 2) === 1 ? SHAMBLE_TEXT.countSingle : SHAMBLE_TEXT.countPlural}`,
+                      <ChoiceCards
+                        columns={3}
+                        minHeight={60}
+                        centered
+                        value={setup.shambleCount ?? 2}
+                        onChange={(shambleCount) => onSetup({ shambleCount })}
+                        options={([1, 2, 3] as const).map((n) => ({
+                          value: n,
+                          title: String(n),
+                          hint: n === 1 ? SHAMBLE_TEXT.countSingle : SHAMBLE_TEXT.countPlural,
+                          testID: `create-shamble-count-${n}`,
+                        }))}
+                      />,
+                    )
+                  : null}
+                {line(
+                  'shamble-scoring',
+                  SHAMBLE_TEXT.scoringLabel,
+                  shambleNet ? SHAMBLE_TEXT.net : SHAMBLE_TEXT.gross,
+                  <ChoiceCards
+                    columns={2}
+                    minHeight={60}
+                    value={setup.shambleScoring ?? 'net'}
+                    onChange={(shambleScoring) => onSetup({ shambleScoring })}
+                    options={[
+                      { value: 'net' as const, title: SHAMBLE_TEXT.net, hint: SHAMBLE_TEXT.netDesc, testID: 'create-shamble-net' },
+                      { value: 'gross' as const, title: SHAMBLE_TEXT.gross, hint: SHAMBLE_TEXT.grossDesc, testID: 'create-shamble-gross' },
+                    ]}
+                  />,
+                )}
+                {/* #2570: andelen står rett under tellemåten, bare med Netto. */}
+                {shambleNet ? (
+                  <CardField label={SHAMBLE_TEXT.allowanceLabel} hint={SHAMBLE_TEXT.allowanceHint}>
+                    <TextInput
+                      testID="create-shamble-allowance"
+                      style={[ui.input, styles.input50]}
+                      value={text.allowance}
+                      onChangeText={(allowance) => onText({ allowance: allowance.replace(/[^0-9]/g, '') })}
+                      keyboardType="number-pad"
+                      placeholder="100"
+                      placeholderTextColor={colors.muted}
+                    />
+                  </CardField>
+                ) : null}
+              </>
+            ) : null}
+
+            {/* #2753 D3: Patsome, som nettets PatsomeSetup. Lagstørrelsen er alltid 2. */}
+            {mode === 'patsome' ? (
+              <>
+                {/* De tre delene av runden i en egen boks, som `Nyttspill-2-patsome`. */}
+                <View style={[styles.segments, { backgroundColor: colors.surface2 }]}>
+                  {PATSOME_TEXT.segments.map((segment) => (
+                    <View key={segment.holes} style={styles.segment} testID={`create-patsome-${segment.holes}`}>
+                      <Text style={[styles.segmentHoles, { color: colors.text }]}>{segment.holes}</Text>
+                      <Text style={[styles.segmentBody, { color: colors.text }]}>
+                        <Text style={styles.segmentFormat}>{segment.format}</Text>
+                        {` ${segment.body}`}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={ui.muted}>{PATSOME_TEXT.handicapNote}</Text>
+                {line(
+                  'patsome-scoring',
+                  PATSOME_TEXT.scoringFrom,
+                  (setup.patsomeScoring ?? 'net') === 'net' ? PATSOME_TEXT.net : PATSOME_TEXT.gross,
+                  <ChoiceCards
+                    columns={2}
+                    minHeight={60}
+                    value={setup.patsomeScoring ?? 'net'}
+                    onChange={(patsomeScoring) => onSetup({ patsomeScoring })}
+                    options={[
+                      { value: 'net' as const, title: PATSOME_TEXT.net, hint: PATSOME_TEXT.netDesc, testID: 'create-patsome-net' },
+                      { value: 'gross' as const, title: PATSOME_TEXT.gross, hint: PATSOME_TEXT.grossDesc, testID: 'create-patsome-gross' },
+                    ]}
+                  />,
+                )}
+                {/* #3002 (F24): andelen på hull 1–6 under Netto, som shambles andel. */}
+                {(setup.patsomeScoring ?? 'net') === 'net' ? (
+                  <CardField label={PATSOME_TEXT.fourballAllowanceLabel} hint={PATSOME_TEXT.fourballAllowanceHint}>
+                    <TextInput
+                      testID="create-patsome-fourball-allowance"
+                      style={[ui.input, styles.input50]}
+                      value={text.allowance}
+                      onChangeText={(allowance) => onText({ allowance: allowance.replace(/[^0-9]/g, '') })}
+                      keyboardType="number-pad"
+                      placeholder={String(defaultPatsomeFourballAllowancePct())}
+                      placeholderTextColor={colors.muted}
+                    />
+                  </CardField>
+                ) : null}
+              </>
+            ) : null}
+
+            {/* #2755: Nassau, som `Nyttspill-2-nassau`. Kroner settes på nettet (#2561). */}
+            {mode === 'nassau'
+              ? scoringLine(
+                  NASSAU_SETUP_TEXT,
+                  setup.nassauScoring ?? 'net',
+                  (nassauScoring) => onSetup({ nassauScoring }),
+                  'create-nassau',
+                )
+              : null}
+
+            {/* #2880: Wolf og Skins, som `Nyttspill-2-wolf` og `-skins`: samme linje som Nassau. */}
+            {scoringSetup
+              ? scoringLine(
+                  scoringSetup,
+                  (mode === 'wolf' ? setup.wolfScoring : setup.skinsScoring) ?? 'net',
+                  (value) => onSetup(mode === 'wolf' ? { wolfScoring: value } : { skinsScoring: value }),
+                  `create-${mode}`,
+                )
+              : null}
+
+            {wagerUnit !== null ? (
+              <CardField
+                label={`Kroner per ${SETTLEMENT_TEXT.units[wagerUnit]}`}
+                hint="La stå tomt hvis dere ikke spiller om penger."
+              >
+                <TextInput
+                  testID="create-kr-per-unit"
+                  style={[ui.input, styles.input50]}
+                  value={text.krPerUnit}
+                  onChangeText={(krPerUnit) => onText({ krPerUnit: krPerUnit.replace(/[^0-9]/g, '') })}
+                  keyboardType="number-pad"
+                  placeholder="0"
+                  placeholderTextColor={colors.muted}
+                />
+              </CardField>
+            ) : null}
+          </View>
+        </>
       ) : null}
 
       {show('handicap') && mode === 'greensome_matchplay' ? (
@@ -336,31 +606,6 @@ export function SetupStep({
         </Field>
       ) : null}
 
-      {show('format') && isScrambleFamily(mode) ? (
-          <Field label={TEAM_SIZE_TEXT.legend}>
-            {/* Kortene fra `Nyttspill-2-texas`: tre i bredden, 72 høye. */}
-            <ChoiceCards
-              columns={3}
-              minHeight={72}
-              titleSize={15}
-              bleed={4}
-              paddingX={10}
-              value={teamSize}
-              onChange={(next) => {
-                onSetup({ teamSize: next });
-                // Ny størrelse, ny standard: nettet setter andelen på nytt.
-                onText({ allowance: '' });
-              }}
-              options={sizes.map((n) => ({
-                value: n,
-                title: TEAM_SIZE_TEXT.sizes[n],
-                hint: TEAM_SIZE_TEXT.hints[n],
-                testID: `create-team-size-${n}`,
-                reason: teamSizeReason(mode, n, playerCount, n === teamSize),
-              }))}
-            />
-          </Field>
-      ) : null}
       {show('handicap') && isScrambleFamily(mode) ? (
           <Field label={TEAM_HANDICAP_TEXT.legend}>
             {/* Forklaringen står under overskriften, før valget, som på nettet. */}
@@ -442,183 +687,6 @@ export function SetupStep({
               </NestedField>
             )}
           </Field>
-      ) : null}
-
-      {/* #2753 D3b: shamble og Champagne Scramble, som nettets ShambleSetup. */}
-      {show('format') && mode === 'shamble' ? (
-        <Field label={SHAMBLE_TEXT.legend}>
-          {/* Valgene står i et kort, som på artboardet. */}
-          <View style={[styles.setupCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.cardLabel, { color: colors.text }]}>{SHAMBLE_TEXT.teamSizeLabel}</Text>
-            {/* Kortene fra `Nyttspill-2-shamble`. */}
-            <ChoiceCards
-              columns={2}
-              minHeight={64}
-              value={teamSize}
-              onChange={(next) => onSetup({ teamSize: next })}
-              options={([3, 4] as const).map((n) => ({
-                value: n,
-                title: SHAMBLE_TEXT.teamSize[n],
-                hint: SHAMBLE_TEXT.teamSizeDesc[n],
-                testID: `create-shamble-size-${n}`,
-                reason: teamSizeReason(mode, n, playerCount, n === teamSize),
-              }))}
-            />
-            <Text style={[styles.cardLabel, { color: colors.text }]}>{SHAMBLE_TEXT.variantLabel}</Text>
-            <ChoiceCards
-              columns={2}
-              minHeight={64}
-              value={setup.shambleVariant ?? 'shamble'}
-              onChange={(shambleVariant) => onSetup({ shambleVariant })}
-              options={[
-                {
-                  value: 'shamble' as const,
-                  title: SHAMBLE_TEXT.variantShamble,
-                  hint: SHAMBLE_TEXT.variantShambleDesc,
-                  testID: 'create-shamble-variant-shamble',
-                },
-                {
-                  value: 'champagne' as const,
-                  title: SHAMBLE_TEXT.variantChampagne,
-                  hint: SHAMBLE_TEXT.variantChampagneDesc,
-                  testID: 'create-shamble-variant-champagne',
-                },
-              ]}
-            />
-            {champagne ? (
-              <>
-                <Text style={[styles.cardLabel, { color: colors.text }]}>{SHAMBLE_TEXT.countLabel}</Text>
-                <ChoiceCards
-                  columns={3}
-                  minHeight={60}
-                  centered
-                  value={setup.shambleCount ?? 2}
-                  onChange={(shambleCount) => onSetup({ shambleCount })}
-                  options={([1, 2, 3] as const).map((n) => ({
-                    value: n,
-                    title: String(n),
-                    hint: n === 1 ? SHAMBLE_TEXT.countSingle : SHAMBLE_TEXT.countPlural,
-                    testID: `create-shamble-count-${n}`,
-                  }))}
-                />
-              </>
-            ) : null}
-            <Text style={[styles.cardLabel, { color: colors.text }]}>{SHAMBLE_TEXT.scoringLabel}</Text>
-            <ChoiceCards
-              columns={2}
-              minHeight={60}
-              value={setup.shambleScoring ?? 'net'}
-              onChange={(shambleScoring) => onSetup({ shambleScoring })}
-              options={[
-                { value: 'net' as const, title: SHAMBLE_TEXT.net, hint: SHAMBLE_TEXT.netDesc, testID: 'create-shamble-net' },
-                { value: 'gross' as const, title: SHAMBLE_TEXT.gross, hint: SHAMBLE_TEXT.grossDesc, testID: 'create-shamble-gross' },
-              ]}
-            />
-            {/* #2570: andelen står rett under tellemåten, bare med Netto. */}
-            {shambleNet ? (
-              <Field label={SHAMBLE_TEXT.allowanceLabel} hint={SHAMBLE_TEXT.allowanceHint}>
-                <TextInput
-                  testID="create-shamble-allowance"
-                  style={ui.input}
-                  value={text.allowance}
-                  onChangeText={(allowance) => onText({ allowance: allowance.replace(/[^0-9]/g, '') })}
-                  keyboardType="number-pad"
-                  placeholder="100"
-                  placeholderTextColor={colors.muted}
-                />
-              </Field>
-            ) : null}
-          </View>
-        </Field>
-      ) : null}
-
-      {/* #2753 D3: Patsome, som nettets PatsomeSetup. Lagstørrelsen er alltid 2. */}
-      {show('format') && mode === 'patsome' ? (
-        <Field label={PATSOME_TEXT.legend}>
-          <View style={[styles.setupCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            {/* Segmentene i en egen boks, som `Nyttspill-2-patsome`. */}
-            <View style={[styles.segments, { backgroundColor: colors.surface2 }]}>
-              {PATSOME_TEXT.segments.map((segment) => (
-                <View key={segment.holes} style={styles.segment} testID={`create-patsome-${segment.holes}`}>
-                  <Text style={[styles.segmentHoles, { color: colors.text }]}>{segment.holes}</Text>
-                  <Text style={[styles.segmentBody, { color: colors.text }]}>
-                    <Text style={styles.segmentFormat}>{segment.format}</Text>
-                    {` ${segment.body}`}
-                  </Text>
-                </View>
-              ))}
-          </View>
-          <Text style={ui.muted}>{PATSOME_TEXT.handicapNote}</Text>
-          <Text style={[styles.cardLabel, { color: colors.text }]}>{PATSOME_TEXT.scoringFrom}</Text>
-          <ChoiceCards
-            columns={2}
-            minHeight={60}
-            value={setup.patsomeScoring ?? 'net'}
-            onChange={(patsomeScoring) => onSetup({ patsomeScoring })}
-            options={[
-              { value: 'net' as const, title: PATSOME_TEXT.net, hint: PATSOME_TEXT.netDesc, testID: 'create-patsome-net' },
-              { value: 'gross' as const, title: PATSOME_TEXT.gross, hint: PATSOME_TEXT.grossDesc, testID: 'create-patsome-gross' },
-            ]}
-          />
-          {/* #3002 (F24): andelen på hull 1–6 under Netto, som shambles andel. */}
-          {(setup.patsomeScoring ?? 'net') === 'net' ? (
-            <NestedField label={PATSOME_TEXT.fourballAllowanceLabel} hint={PATSOME_TEXT.fourballAllowanceHint}>
-              <TextInput
-                testID="create-patsome-fourball-allowance"
-                style={[ui.input, styles.input50]}
-                value={text.allowance}
-                onChangeText={(allowance) => onText({ allowance: allowance.replace(/[^0-9]/g, '') })}
-                keyboardType="number-pad"
-                placeholder={String(defaultPatsomeFourballAllowancePct())}
-                placeholderTextColor={colors.muted}
-              />
-            </NestedField>
-          ) : null}
-          </View>
-        </Field>
-      ) : null}
-
-      {/* #2755: Nassau, som `Nyttspill-2-nassau`: ett kort med scoring. Kroner settes på nettet (#2561). */}
-      {show('format') && mode === 'nassau' ? (
-        <Field label={NASSAU_SETUP_TEXT.legend}>
-          <ScoringCard
-            text={NASSAU_SETUP_TEXT}
-            value={setup.nassauScoring ?? 'net'}
-            onChange={(nassauScoring) => onSetup({ nassauScoring })}
-            testIdPrefix="create-nassau"
-          />
-        </Field>
-      ) : null}
-
-      {/* #2880: Wolf og Skins, som `Nyttspill-2-wolf` og `-skins`: samme kort som Nassau. */}
-      {show('format') && scoringSetup ? (
-        <Field label={scoringSetup.legend}>
-          <ScoringCard
-            text={scoringSetup}
-            value={(mode === 'wolf' ? setup.wolfScoring : setup.skinsScoring) ?? 'net'}
-            onChange={(value) => onSetup(mode === 'wolf' ? { wolfScoring: value } : { skinsScoring: value })}
-            testIdPrefix={`create-${mode}`}
-          />
-        </Field>
-      ) : null}
-
-      {show('format') && wagerUnit !== null ? (
-        <Field
-          label={`Kroner per ${SETTLEMENT_TEXT.units[wagerUnit]}`}
-          hint="La stå tomt hvis dere ikke spiller om penger."
-        >
-          <TextInput
-            testID="create-kr-per-unit"
-            style={ui.input}
-            value={text.krPerUnit}
-            onChangeText={(krPerUnit) =>
-              onText({ krPerUnit: krPerUnit.replace(/[^0-9]/g, '') })
-            }
-            keyboardType="number-pad"
-            placeholder="0"
-            placeholderTextColor={colors.muted}
-          />
-        </Field>
       ) : null}
 
       {show('duringRound') ? (
@@ -713,16 +781,16 @@ export function SetupStep({
 }
 
 const styles = StyleSheet.create({
+  // Kortet «Spilleregler» (som steg 3 og 4): 16 fra kanten (skjermen har 20), 14 inni,
+  // 14 mellom linjene. Overskriften over har 18 over og 8 under, som kickerne mellom kortene.
+  cardTitle: { marginTop: 18, marginBottom: 8, paddingHorizontal: 4 },
+  panel: { marginTop: 0, marginHorizontal: -4, gap: 14 },
+  cardField: { gap: 6 },
+  // Etiketten over feltet: 13 halvfet, som linjenes etiketter.
+  fieldLabel: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
   // #2283 (`Sidekonk-oppsett` O1): radene står 4 under brikkene og 8 fra hverandre.
   holeRows: { gap: 8, marginTop: 4 },
   sideHoleNote: { ...interLine(14, 17, { multiline: true }), fontFamily: FONTS.sans },
-  // Kortet rundt shamble- og Patsome-oppsettet: 16 fra kanten (skjermen har
-  // 20), 14 luft og 12 mellom radene, som artboardene.
-  setupCard: { marginHorizontal: -4, borderWidth: 1, borderRadius: 16, padding: 14, gap: 12 },
-  // Underoverskriftene i kortet: 14 pt halvfet, som artboardene.
-  cardLabel: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
-  // Scoring-kortet: overskrift og forklaring i én gruppe, 13 pt med 18,85 i linjen, som artboardene.
-  cardIntro: { gap: 2 },
   // Forklaringen over kortene: 12 pt ned til dem (6 fra gruppa pluss 6 her), som `Nyttspill-5-avansert-a`.
   descriptionAboveCards: { marginBottom: 6 },
   nestedField: { gap: 6, marginTop: 6 },

@@ -327,6 +327,21 @@ async function pickRegistration(mode: 'invite_only' | 'manual_approval' | 'open'
   await fireEvent.press(screen.getByTestId(`create-registration-${mode}`));
 }
 
+/**
+ * #3097 tillegg 5: valgene i oppsettet på steg 2 står bak sammenfoldede linjer. Åpne
+ * linja `id` om valgkortet `optionTestID` ikke står. (Bare én linje er åpen om gangen.)
+ */
+async function openSetupLine(id: string, optionTestID: string) {
+  if (!screen.queryByTestId(optionTestID)) await fireEvent.press(screen.getByTestId(`create-setup-line-${id}`));
+}
+
+/** #3097 tillegg 5: «Usikker? To spørsmål» er en sammenfoldet linje over formatlista. */
+async function openFormatQuestions() {
+  if (!screen.queryByTestId('create-format-level-even')) {
+    await fireEvent.press(screen.getByTestId('create-format-questions-line'));
+  }
+}
+
 async function goToCourseStep() {
   await fireEvent.press(await screen.findByTestId('create-format-stableford'));
   await fireEvent.press(screen.getByTestId('create-next'));
@@ -489,6 +504,7 @@ describe('CreateGame: steg 2, «Hva skal dere spille?» (#3097 PR 3)', () => {
     await screen.findByTestId('create-format-questions');
     await setCount(2);
     expect(screen.getByTestId('create-format-recommended')).toHaveTextContent(textPart('Stableford'));
+    await openFormatQuestions();
     await fireEvent.press(screen.getByTestId('create-format-level-even'));
     await fireEvent.press(screen.getByTestId('create-format-goal-compete'));
 
@@ -511,12 +527,56 @@ describe('CreateGame: steg 2, «Hva skal dere spille?» (#3097 PR 3)', () => {
     await renderWizard();
     await screen.findByTestId('create-format-questions');
     await setCount(7);
+    await openFormatQuestions();
     await fireEvent.press(screen.getByTestId('create-format-level-even'));
     await fireEvent.press(screen.getByTestId('create-format-goal-team'));
     expect(screen.getByTestId('create-format-recommended')).toHaveTextContent(textPart('Texas scramble'));
     expect(screen.getByTestId('create-format-recommended-note')).toHaveTextContent(
       'Best ball går ikke opp med 7 spillere.',
     );
+  });
+
+  // #3097 tillegg 5: formatet er én linje i kortet «Spillform». Den viser valgt format,
+  // lista åpnes på stedet, og «Usikker? To spørsmål» er en linje over lista som viser
+  // svarene. Svarknappene er like store valgt og ikke valgt.
+  it('formatet og spørsmålene er sammenfoldede linjer som viser valgt verdi', async () => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      entry('stableford', 'Stableford', true),
+      entry('wolf', 'Wolf'),
+      entry('singles_matchplay', 'Matchplay'),
+    ]);
+    await renderWizard();
+    await screen.findByTestId('create-format-questions');
+    // Ingenting valgt: linja har plassholder og lista står åpen.
+    expect(screen.getByTestId('create-format-value')).toHaveTextContent('Velg spillform');
+    expect(screen.getByTestId('create-format-questions-value')).toHaveTextContent('Svar for å få et forslag');
+    expect(screen.queryByTestId('create-format-level-even')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('create-format-questions-line'));
+    const fontSizeOf = (testID: string) =>
+      StyleSheet.flatten(within(screen.getByTestId(testID)).getByText(/./).props.style).fontSize;
+    const heightOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).minHeight;
+    const sameSize = (a: string, b: string) => {
+      expect(fontSizeOf(a)).toBeGreaterThan(0);
+      expect(fontSizeOf(a)).toBe(fontSizeOf(b));
+      expect(heightOf(a)).toBe(heightOf(b));
+    };
+    sameSize('create-format-level-even', 'create-format-level-uneven');
+    await fireEvent.press(screen.getByTestId('create-format-level-even'));
+    sameSize('create-format-level-even', 'create-format-level-uneven');
+    await fireEvent.press(screen.getByTestId('create-format-goal-compete'));
+    await fireEvent.press(screen.getByTestId('create-format-questions-line'));
+    expect(screen.getByTestId('create-format-questions-value')).toHaveTextContent('Ganske like · Konkurranse');
+    expect(screen.queryByTestId('create-format-level-even')).toBeNull();
+
+    // Valgt format: linja viser navnet, lista er borte, og et trykk åpner den på stedet.
+    await fireEvent.press(await screen.findByTestId('create-format-wolf'));
+    expect(screen.getByTestId('create-format-value')).toHaveTextContent('Wolf');
+    expect(screen.queryByTestId('create-format-singles_matchplay')).toBeNull();
+    expect(screen.queryByTestId('create-format-questions')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-format-change'));
+    expect(screen.getByTestId('create-format-wolf').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('create-format-questions')).toBeTruthy();
   });
 
   it('«Reglene» åpner forklaringen av formatet', async () => {
@@ -556,6 +616,7 @@ describe('CreateGame: steg 2, «Hva skal dere spille?» (#3097 PR 3)', () => {
     await renderWizard();
     await fireEvent.press(await screen.findByTestId('create-format-texas_scramble'));
     // Fire spillere: lag på fire trenger sju (4 og 3).
+    await openSetupLine('team-size', 'create-team-size-4');
     const four = screen.getByTestId('create-team-size-4');
     expect(four.props.accessibilityState).toMatchObject({ disabled: true, selected: false });
     expect(screen.getByTestId('create-team-size-4-reason')).toHaveTextContent('trenger 7');
@@ -730,6 +791,7 @@ describe('CreateGame: de nye formatene (#2753 D3)', () => {
 
     // #3097 PR 3: oppsettet står på steg 2, under det valgte formatet.
     expect(screen.getByTestId('create-patsome-Hull 1–6')).toBeTruthy();
+    await openSetupLine('patsome-scoring', 'create-patsome-net');
     expect(screen.getByTestId('create-patsome-net').props.accessibilityState).toMatchObject({ selected: true });
     await fireEvent.press(screen.getByTestId('create-patsome-gross'));
 
@@ -773,6 +835,8 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     await fireEvent.press(await screen.findByTestId('create-format-texas_scramble'));
 
     // Nettets standard: firemannslag, 40 av snittet = 10 % av summen.
+    expect(screen.getByTestId('create-setup-value-team-size')).toHaveTextContent('4-mann');
+    await openSetupLine('team-size', 'create-team-size-4');
     expect(screen.getByTestId('create-team-size-4').props.accessibilityState).toMatchObject({ selected: true });
     // Artboardets 10 pt luft på sidene, så «Tremannslag» står på én linje.
     expect(StyleSheet.flatten(screen.getByTestId('create-team-size-3').props.style)).toMatchObject({
@@ -832,6 +896,7 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     await screen.findByTestId('create-count');
     await setCount(8);
     await fireEvent.press(await screen.findByTestId('create-format-texas_scramble'));
+    await openSetupLine('team-size', 'create-team-size-2');
     await fireEvent.press(screen.getByTestId('create-team-size-2'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
@@ -846,6 +911,7 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     await pressBack();
     await pressBack();
     await pressBack();
+    await openSetupLine('team-size', 'create-team-size-4');
     await fireEvent.press(screen.getByTestId('create-team-size-4'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-next'));
@@ -869,14 +935,18 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     await setCount(8);
     await fireEvent.press(await screen.findByTestId('create-format-shamble'));
 
+    await openSetupLine('shamble-size', 'create-shamble-size-4');
     expect(screen.getByTestId('create-shamble-size-4').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.queryByTestId('create-shamble-count-3')).toBeNull();
     expect(screen.getByTestId('create-shamble-allowance')).toBeTruthy();
+    await openSetupLine('shamble-variant', 'create-shamble-variant-champagne');
     await fireEvent.press(screen.getByTestId('create-shamble-variant-champagne'));
+    await openSetupLine('shamble-count', 'create-shamble-count-3');
     await fireEvent.press(screen.getByTestId('create-shamble-count-3'));
+    expect(screen.getByTestId('create-shamble-count-3').props.accessibilityState).toMatchObject({ selected: true });
+    await openSetupLine('shamble-scoring', 'create-shamble-gross');
     await fireEvent.press(screen.getByTestId('create-shamble-gross'));
     expect(screen.queryByTestId('create-shamble-allowance')).toBeNull();
-    expect(screen.getByTestId('create-shamble-count-3').props.accessibilityState).toMatchObject({ selected: true });
   });
 });
 
@@ -1825,6 +1895,8 @@ describe('Nassau', () => {
 
     expect(screen.getByText('Nassau-oppsett')).toBeTruthy();
     expect(screen.getByText('Scoring')).toBeTruthy();
+    expect(screen.getByTestId('create-setup-value-scoring')).toHaveTextContent('Med handicap (netto)');
+    await openSetupLine('scoring', 'create-nassau-net');
     expect(screen.getByLabelText('Nassau-scoring')).toBeTruthy();
     expect(screen.getByTestId('create-nassau-net').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId('create-nassau-gross').props.accessibilityState).toMatchObject({ selected: false });
@@ -1926,6 +1998,7 @@ describe('Nassau', () => {
 
     expect(screen.getByText(legend)).toBeTruthy();
     expect(screen.getByText('Scoring')).toBeTruthy();
+    await openSetupLine('scoring', `create-${slug}-net`);
     expect(screen.getByLabelText(label)).toBeTruthy();
     expect(screen.getByTestId(`create-${slug}-net`).props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId(`create-${slug}-gross`).props.accessibilityState).toMatchObject({ selected: false });
@@ -1959,7 +2032,10 @@ describe('Nassau', () => {
       publishGameMock.mockResolvedValueOnce({ ok: true, gameId: `${slug}-game` });
       await renderWizard();
       await fireEvent.press(await screen.findByTestId(`create-format-${slug}`));
-      if (press) await fireEvent.press(screen.getByTestId(`create-${slug}-${press}`));
+      if (press) {
+        await openSetupLine('scoring', `create-${slug}-${press}`);
+        await fireEvent.press(screen.getByTestId(`create-${slug}-${press}`));
+      }
 
       await fireEvent.press(screen.getByTestId('create-next'));
       await fireEvent.press(await screen.findByTestId('create-course-course-1'));
