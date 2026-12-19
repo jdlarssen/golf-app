@@ -1596,6 +1596,18 @@ describe('useGameFormState — klem ved tee-bytte (AC2)', () => {
     expect(result.current.playerGenders['p-junior']).toBe('M');
   });
 
+  // #3097 C: a junior girl gets the ladies' set, not the first available (M).
+  it('juniorjente klemmes til D på M+D-tee (J utilgjengelig)', () => {
+    const players = [...PLAYERS, makePlayer('p-juniorjente', { gender: 'ladies', level: 'junior' })];
+    const { result } = renderHook(() => useGameFormState({ players, courses: COURSES }));
+    act(() => {
+      result.current.togglePlayer('p-juniorjente');
+      result.current.setCourseId('course-d');
+      result.current.setTeeBoxId('tee-d1');
+    });
+    expect(result.current.playerGenders['p-juniorjente']).toBe('D');
+  });
+
   it('dame-spiller beholder D på M+D-tee (D tilgjengelig)', () => {
     const { result } = renderHook(() =>
       useGameFormState({ players: PLAYERS, courses: COURSES }),
