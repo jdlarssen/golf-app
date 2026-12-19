@@ -62,7 +62,7 @@ it('hver rad har en etikett og én kort understrek', async () => {
   const text = (id: string) => screen.getByTestId(id);
   expect(text('klubbhus-row-tournaments')).toHaveTextContent('TurneringerMeld deg på åpne runder');
   expect(text('klubbhus-row-courses')).toHaveTextContent('BanerFinn eller legg til en bane');
-  expect(text('klubbhus-row-toppliste')).toHaveTextContent('TopplisteSeire, birdies og runder i sesongen');
+  expect(text('klubbhus-row-toppliste')).toHaveTextContent('TopplistaSeire, birdies og runder i sesongen');
   expect(text('klubbhus-row-aeresliste')).toHaveTextContent('ÆreslistaHole-in-one og albatross, alle år');
 });
 

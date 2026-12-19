@@ -4,7 +4,8 @@
 import { formatMessage } from './kavalkadeCopy';
 
 export const TOPPLISTE_TEXT = {
-  heading: 'Toppliste',
+  /** Bestemt form som «Æreslista» og resten av teksten i Tørny (#3101: radene i Klubbhuset bruker den). */
+  heading: 'Topplista',
   /** Toppen sier hvor du kom fra, som Varsler: siden åpnes fra Klubbhuset (#3101). */
   kicker: 'Klubbhuset',
   backLabel: 'Tilbake til Klubbhuset',
