@@ -134,10 +134,15 @@ describe('kortene', () => {
   });
 
   // Fornavn på 8–10 tegn skal ikke kuttes med «…» i et kort på ca. 69 pt tekstbredde.
-  it('navnet på kortet krymper til 80 % før det kuttes, på én linje', async () => {
-    await renderStep({ candidates: [candidate('a', 'Alexander Berg')] });
-    const name = within(screen.getByTestId('create-player-a')).getByText('Alexander');
-    expect(name.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.8 });
+  // Eierens regel: alle kortene i en rad har samme størrelse. Navnet krymper ikke
+  // (det ga ulik skrift i samme rad); et langt navn kuttes med «…» på én linje.
+  it('et langt og et kort navn står i samme skriftstørrelse, på én linje, uten krymping', async () => {
+    await renderStep({ candidates: [candidate('a', 'Alexander Berg'), candidate('b', 'Ola Nordmann')] });
+    const long = within(screen.getByTestId('create-player-a')).getByText('Alexander');
+    const short = within(screen.getByTestId('create-player-b')).getByText('Ola');
+    expect(long.props).toMatchObject({ numberOfLines: 1 });
+    expect(long.props.adjustsFontSizeToFit).toBeUndefined();
+    expect(StyleSheet.flatten(long.props.style).fontSize).toBe(StyleSheet.flatten(short.props.style).fontSize);
   });
 
   // Evaluatoren (#3097): (350 − 3 × 8) / 4 = 81,5 ble litt for bredt, og Yoga
