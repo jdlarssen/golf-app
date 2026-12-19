@@ -535,6 +535,14 @@ export function OrganiserSection({
               });
             }
             subtitle.push({ key: 'category', text: CATEGORY_TEXT.labels[teeChoiceFromDb(player.teeGender)] });
+            // Starten er blokkert til alle har lag og flight, så den som mangler
+            // det, må synes uten at linja åpnes. Trukne spillere regnes ikke med.
+            if (hasTeamRows && player.teamNumber == null && player.withdrawnAt == null) {
+              subtitle.push({ key: 'no-team', text: TEAMS_TEXT.unassignedHeading, warn: true });
+            }
+            if (hasFlightRows && player.flightNumber == null && player.withdrawnAt == null) {
+              subtitle.push({ key: 'no-flight', text: NO_FLIGHT_TEXT, warn: true });
+            }
           } else {
             if (ownTeeName) {
               subtitle.push({
@@ -951,6 +959,9 @@ export function OrganiserSection({
     </View>
   );
 }
+
+/** Nettets `flight.unassignedHeading` (messages/no.json); appen har ingen egen konstant for den. */
+const NO_FLIGHT_TEXT = 'Uten flight';
 
 /** Ett ledd i undertittelen under spillerens navn. */
 type SubtitlePart = { key: string; text: string; testID?: string; warn?: boolean };
