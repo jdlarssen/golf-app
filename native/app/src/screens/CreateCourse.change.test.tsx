@@ -204,7 +204,7 @@ it('en bane med juniortall åpner med juniorkolonnen, så tallene synes', async 
 });
 
 // #3097 G og J: et trykk på par, en tee-brikke eller «Lagre» virker med tastaturet
-// oppe. Innstillingen kommer fra KEYBOARD_SCROLL_PROPS, som veiviseren.
+// oppe. Skjermen setter innstillingen selv.
 it('«Rett banen»: rullefeltet slipper trykket fram med tastaturet oppe', async () => {
   loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'direct', reason: 'not_yours', loadedAt: '2026-12-18T20:40:00Z', pendingSince: null });
   const { view } = renderChange();

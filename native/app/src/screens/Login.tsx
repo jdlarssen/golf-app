@@ -254,6 +254,7 @@ export function Login() {
       <ScrollView
         style={{ backgroundColor: colors.bg }}
         contentContainerStyle={[styles.screen, { paddingBottom: bottomInset + 20 }]}
+        keyboardShouldPersistTaps="handled"
         {...KEYBOARD_SCROLL_PROPS}
         testID="login-screen"
       >

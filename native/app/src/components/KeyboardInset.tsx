@@ -48,17 +48,18 @@ import { useWindowInsets } from './windowInsets';
  * up; a tap on empty space still closes it. With RN's default (`'never'`) the
  * ScrollView takes the first tap and only closes the keyboard. A sheet (Modal)
  * gets its touches through every ScrollView above it in the React tree too, so
- * the screen's ScrollView decides for its sheets as well. Spread on its own on a
- * sheet's ScrollView, where the sheet's KeyboardAvoidingView does the lifting.
+ * the screen's ScrollView decides for its sheets as well. Spread next to
+ * KEYBOARD_SCROLL_PROPS on the wizard's ScrollView, and on its own on a sheet's
+ * ScrollView, where the sheet's KeyboardAvoidingView does the lifting. Other
+ * screens set the prop themselves where they need it.
  */
 export const KEYBOARD_TAP_PROPS = { keyboardShouldPersistTaps: 'handled' } as const;
 
 /**
  * Spread on the ScrollView of every screen with a text field (iOS keeps the
- * focused field above the keyboard; Android ignores it and uses KeyboardInset),
- * with the tap rule above.
+ * focused field above the keyboard; Android ignores it and uses KeyboardInset).
  */
-export const KEYBOARD_SCROLL_PROPS = { ...KEYBOARD_TAP_PROPS, automaticallyAdjustKeyboardInsets: true } as const;
+export const KEYBOARD_SCROLL_PROPS = { automaticallyAdjustKeyboardInsets: true } as const;
 
 /**
  * Whether the software keyboard is up, on both platforms. A screen that pads its

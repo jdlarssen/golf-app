@@ -99,6 +99,7 @@ export function TeamSlotPicker({ navigation, route }: ScreenProps<'TeamSlotPicke
       <ScrollView
         {...KEYBOARD_SCROLL_PROPS}
         contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
         testID="team-slot-scroll"
       >
         <View style={styles.head}>

@@ -319,6 +319,7 @@ export function TeamSignupForm({
       <ScrollView
         {...KEYBOARD_SCROLL_PROPS}
         contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
         testID="team-form-scroll"
       >
         {editing ? (

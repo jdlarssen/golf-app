@@ -42,6 +42,7 @@ export function Klubbhus({ navigation, route }: ScreenProps<'Klubbhus'>) {
       <ScrollView
         ref={scroll}
         {...KEYBOARD_SCROLL_PROPS}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           ui.scroll,
           styles.scroll,
