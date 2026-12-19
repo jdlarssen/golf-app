@@ -121,6 +121,18 @@ describe('kortene', () => {
     expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
   });
 
+  // #3097 punkt 10: to som heter Ola står ikke begge som «Ola» på kortene.
+  it('to med samme fornavn får fullt navn, de andre bare fornavnet', async () => {
+    await renderStep({
+      candidates: [candidate('a', 'Ola Nordmann'), candidate('b', 'Ola Hansen'), candidate('c', 'Marte Holm')],
+    });
+    expect(within(screen.getByTestId('create-player-a')).getByText('Ola Nordmann')).toBeTruthy();
+    expect(within(screen.getByTestId('create-player-b')).getByText('Ola Hansen')).toBeTruthy();
+    expect(within(screen.getByTestId('create-player-c')).getByText('Marte')).toBeTruthy();
+    // Ditt eget kort (Kari Nordmann) er ikke «Ola», og forblir fornavnet.
+    expect(within(screen.getByTestId('create-player-me')).getByText('Kari')).toBeTruthy();
+  });
+
   // Evaluatoren (#3097): (350 − 3 × 8) / 4 = 81,5 ble litt for bredt, og Yoga
   // brøt linja etter tre kort. Bredden rundes ned, så fire står på én rad.
   it('fire kort får plass på én rad på en vanlig telefon (390 pt minus 2 × 20)', async () => {

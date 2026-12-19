@@ -12,8 +12,9 @@ import {
   receiptNameParts,
   type ReceiptInvitee,
   type ReceiptLineKind,
+  type ReceiptRosterPlayer,
 } from '../../../../lib/games/publishReceipt';
-import { formatNameList } from './display';
+import { formatNameList, shortNamesAmong } from './display';
 import { formatMessage } from './kavalkadeCopy';
 
 export const RECEIPT_TEXT = {
@@ -38,6 +39,23 @@ export const RECEIPT_TEXT = {
 /** «✓ {navn} er klar». */
 export function receiptTitle(name: string): string {
   return formatMessage(RECEIPT_TEXT.title, { name });
+}
+
+/**
+ * #3097: to som heter Ola står ikke begge som «Ola» på linja. Den delte regelen
+ * (`receiptInvitees`) gir fornavnet; her får de som deler fornavn med en annen
+ * på linja fullt navn i stedet (`shortNamesAmong`, som nettets #2286-regel).
+ * En uten navn forblir uten navn.
+ */
+export function inviteesWithDistinctNames(
+  invitees: readonly ReceiptInvitee[],
+  players: readonly ReceiptRosterPlayer[],
+): ReceiptInvitee[] {
+  const fullNameOf = new Map(players.map((p) => [p.user_id, p.users?.name ?? null] as const));
+  const shorts = shortNamesAmong(
+    invitees.map((i) => ({ name: fullNameOf.get(i.userId) ?? null, nickname: null })),
+  );
+  return invitees.map((i, k) => ({ ...i, shortName: i.shortName === null ? null : (shorts[k] ?? i.shortName) }));
 }
 
 /**

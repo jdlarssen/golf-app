@@ -18,7 +18,7 @@ import { expectedTeamSize } from '../../../../lib/games/teamScope';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { BundlePlayer, GameBundle } from '../data/gameBundle';
 import type { JoinFlightFailure, JoinFlightResult } from '../data/joinFlight';
-import { formatNameList, shortDisplayName } from './display';
+import { formatNameList, shortDisplayNames } from './display';
 import type { TicketStub } from './gameTicket';
 import { toRoster } from './roster';
 import { OFFLINE_NOTE } from './rosterCopy';
@@ -108,7 +108,7 @@ export function flightPickerVisible(
 /** «Du» først, så de andre i rosterens rekkefølge, som navnelista på billetten. */
 function memberNames(members: readonly BundlePlayer[], userId: string): string {
   if (members.length === 0) return FLIGHT_PICKER_TEXT.emptyFlight;
-  const others = members.filter((player) => player.userId !== userId).map(shortDisplayName);
+  const others = shortDisplayNames(members.filter((player) => player.userId !== userId));
   const mine = members.some((player) => player.userId === userId);
   return formatNameList(mine ? [FLIGHT_PICKER_TEXT.you, ...others] : others);
 }
