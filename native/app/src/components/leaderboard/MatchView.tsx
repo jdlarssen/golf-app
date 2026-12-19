@@ -65,27 +65,29 @@ export function MatchView({
   const standing = matchStanding({ holesUp, result });
   const line = matchStandingLine({ standing, holesPlayed, side1Name, side2Name });
   const strip = matchStrip(holes);
-  // Inne i knappen krymper navnet, så pila står rett etter det (ikke ved «mot»).
-  const nameStyle = onOpenCard ? styles.sideNameInOpener : styles.sideName;
+  // #3113: den første på hver side som fortsatt er med, eller `null` (ingen
+  // knapp). Inne i knappen krymper navnet, så pila står rett etter det.
+  const owner1 = onOpenCard ? cardOwnerOf(side1.userIds) : null;
+  const owner2 = onOpenCard ? cardOwnerOf(side2.userIds) : null;
 
   return (
     <View testID="match-view">
       <View style={[ui.card, plainBoardCard]}>
         <View style={styles.sideRow}>
-          <SideOpener side={side1} name={side1Name} onOpenCard={onOpenCard} cardOwnerOf={cardOwnerOf} colors={colors}>
+          <SideOpener side={side1} name={side1Name} owner={owner1} onOpenCard={onOpenCard} colors={colors}>
             <Text
-              style={[ui.body, nameStyle, standing.leader === 'side1' ? styles.leading : null]}
+              style={[ui.body, owner1 ? styles.sideNameInOpener : styles.sideName, standing.leader === 'side1' ? styles.leading : null]}
               testID="match-side1-name"
             >
               {side1Name}
             </Text>
           </SideOpener>
           <Text style={[ui.muted, styles.versus]}>mot</Text>
-          <SideOpener side={side2} name={side2Name} onOpenCard={onOpenCard} cardOwnerOf={cardOwnerOf} colors={colors}>
+          <SideOpener side={side2} name={side2Name} owner={owner2} onOpenCard={onOpenCard} colors={colors}>
             <Text
               style={[
                 ui.body,
-                nameStyle,
+                owner2 ? styles.sideNameInOpener : styles.sideName,
                 styles.sideRight,
                 standing.leader === 'side2' ? styles.leading : null,
               ]}
@@ -155,30 +157,28 @@ export function MatchView({
 }
 
 /**
- * Navnet til en side. Med `onOpenCard` er det en knapp med pila etter navnet,
- * som åpner kortet til første spiller på siden; ellers bare navnet.
+ * Navnet til en side. Har siden en å åpne kortet til (`owner`: den første som
+ * fortsatt er med), er navnet en knapp med pila etter seg; ellers bare navnet.
  */
 function SideOpener({
   side,
   name,
+  owner,
   onOpenCard,
-  cardOwnerOf,
   colors,
   children,
 }: {
   side: MatchSideInfo;
   name: string;
+  owner: string | null;
   onOpenCard?: (userId: string) => void;
-  cardOwnerOf: CardOwnerOf;
   colors: ThemeColors;
   children: ReactNode;
 }) {
-  // Den første på siden som fortsatt er med; uten noen igjen er navnet ingen knapp.
-  const first = onOpenCard ? cardOwnerOf(side.userIds) : null;
-  if (!onOpenCard || first == null) return children;
+  if (!onOpenCard || owner == null) return children;
   return (
     <Tap
-      onPress={() => onOpenCard(first)}
+      onPress={() => onOpenCard(owner)}
       accessibilityRole="button"
       accessibilityLabel={name}
       accessibilityHint={openRoundCardLabel(name)}
