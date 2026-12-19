@@ -1713,7 +1713,9 @@
       "heading": "Slik blir det på {tee} tee",
       "player": "{name} (HCP {hcp})",
       "strokes": "{count} slag",
-      "insteadOf": "i stedet for {count}"
+      "insteadOf": "i stedet for {count}",
+      "appliesToAll": "Andelen gjelder alle spillerne.",
+      "hiddenNote": "Høyeste og laveste handicap vises. {count} andre er med, men vises ikke."
     },
     "allowanceProps": {
       "fourball": {

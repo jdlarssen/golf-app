@@ -2,10 +2,11 @@
 
 /**
  * AllowanceExample — «Slik blir det på Gul tee» under the share pills in the
- * Handicap sheet (#2455, Nyttspill-forslag-hcp-eksempel): the selected players
- * with the highest and the lowest handicap, and their strokes at the chosen
- * share against 100 %. The numbers come from `allowanceExample`, the same
- * pipeline the game freezes at start.
+ * Handicap sheet (#2455, Nyttspill-forslag-hcp-eksempel): up to four selected
+ * players, or the ones with the highest and the lowest handicap in a bigger
+ * group, and their strokes at the chosen share against 100 %. The note under
+ * them says the share applies to everyone. The numbers come from
+ * `allowanceExample`, the same pipeline the game freezes at start.
  *
  * The artboard's kicker is in capitals; the wizard writes its kickers in
  * sentence case (owner, 31.10), so this one is too.
@@ -75,6 +76,10 @@ export function AllowanceExample({ example }: { example: Example }) {
           </span>
         </p>
       ))}
+      <p className="text-xs text-muted">
+        {t('appliesToAll')}
+        {example.hiddenCount > 0 && <> {t('hiddenNote', { count: example.hiddenCount })}</>}
+      </p>
     </div>
   );
 }
