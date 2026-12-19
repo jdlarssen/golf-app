@@ -19,7 +19,7 @@
 //     ført rett inn i en ferdig veiviser.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { fetchCourses, fetchRosterCandidates, publishGame } from '../data/createGame';
 import { fetchClubOptions } from '../data/clubOptions';
 import { fetchFormatCatalog } from '../data/formatCatalog';
@@ -1006,6 +1006,8 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
       await fireEvent.press(screen.getByTestId('create-next'));
       await fireEvent.press(await screen.findByTestId('create-course-course-1'));
       await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+      // #3097 tillegg 5: tee-off-linja er sammenfoldet til den åpnes.
+      await fireEvent.press(screen.getByTestId('create-teeoff-line'));
       await fireEvent.press(screen.getByTestId('create-teeoff-today'));
       await fireEvent.press(screen.getByTestId('create-teeoff-time'));
       await fireEvent(screen.getByTestId('create-teeoff-wheel'), 'valueChange', {}, new Date(start + 10 * 60 * 1000));
@@ -1022,6 +1024,8 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
       // «Endre» på raden går til steget med banen og tiden, der linja sier fra og
       // «Neste» venter (nettets `step3TeeOffPast`).
       await fireEvent.press(row);
+      // Linja er sammenfoldet, men verdien står rød; åpne den for feillinja.
+      await fireEvent.press(screen.getByTestId('create-teeoff-line'));
       expect(screen.getByTestId('create-teeoff-past')).toBeTruthy();
       expect(screen.getByTestId('create-next').props.accessibilityState).toMatchObject({ disabled: true });
       expect(screen.getByTestId('create-next-hint').props.children).toBe(
@@ -1245,7 +1249,9 @@ describe('CreateGame og «Ny bane» (#2757)', () => {
     await goToCourseStep();
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
-    // Arrangøren sto i søket da hen åpnet skjemaet.
+    // Arrangøren sto i søket da hen åpnet skjemaet. (Bane er sammenfoldet etter
+    // banevalget, så linja åpnes først.)
+    await fireEvent.press(screen.getByTestId('create-course-line'));
     await fireEvent(screen.getByTestId('create-course-search'), 'focus');
     expect(screen.getByTestId('create-course-list')).toBeTruthy();
     (fetchCourses as jest.Mock).mockClear();
@@ -1275,12 +1281,14 @@ describe('CreateGame og «Ny bane» (#2757)', () => {
       </SessionProvider>,
     );
 
+    // Banen er valgt og teen tom: Tee står åpen (tillegg 5).
     expect(await screen.findByTestId('create-tee-tee-new')).toBeTruthy();
-    // #3097 PR 4: banen står som «Valgt»-kort, og lista er lukket.
-    expect(screen.getByTestId('create-recent-course-new').props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.queryByTestId('create-course-list')).toBeNull();
     expect(screen.getByTestId('create-tee-tee-new').props.accessibilityState).toMatchObject({ selected: false });
     expect(screen.getByTestId('create-next-hint')).toBeTruthy();
+    // #3097 PR 4: banen står som «Valgt»-kort, og lista er lukket.
+    await fireEvent.press(screen.getByTestId('create-course-line'));
+    expect(screen.getByTestId('create-recent-course-new').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.queryByTestId('create-course-list')).toBeNull();
     expect(fetchCourses).toHaveBeenCalledTimes(1);
     expect(navigation.setParams).toHaveBeenCalledWith({ createdCourseId: undefined });
 
@@ -1311,12 +1319,45 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
     expect(screen.getByTestId('create-next-hint').props.children).toBe('Velg tee-boks');
     // Lista lukkes, banen står som «Valgt», og søket er fortsatt veien til en annen.
     expect(screen.queryByTestId('create-course-list')).toBeNull();
+    // Tillegg 5: Bane er sammenfoldet, og Tee står åpen.
+    expect(screen.getByTestId('create-tee-tee-1')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('create-course-line'));
     expect(screen.getByTestId('create-recent-course-1')).toHaveTextContent(/Valgt/);
     await fireEvent(screen.getByTestId('create-course-search'), 'focus');
     expect(screen.getByTestId('create-course-list')).toBeTruthy();
 
+    await fireEvent.press(screen.getByTestId('create-tee-line'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
     expect(screen.queryByTestId('create-next-hint')).toBeNull();
+  });
+
+  // #3097 tillegg 5, punkt 6: hvert steg arvet rulleposisjonen fra forrige steg.
+  it('et stegbytte nullstiller rullingen, framover og tilbake', async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: () => void }, 'scrollTo');
+    try {
+      await renderWizard();
+      await fireEvent.press(await screen.findByTestId('create-format-stableford'));
+      scrollTo.mockClear();
+      // Framover: steg 2 → 3.
+      await fireEvent.press(screen.getByTestId('create-next'));
+      expect(screen.getByTestId('create-step-course')).toBeTruthy();
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+
+      // Tilbake: steg 3 → 2.
+      scrollTo.mockClear();
+      await pressBack();
+      expect(screen.getByTestId('create-step-setup')).toBeTruthy();
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+
+      // Ingen bytte, ingen rulling: et trykk i steget flytter ikke siden.
+      scrollTo.mockClear();
+      await fireEvent.press(screen.getByTestId('create-count-more'));
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      scrollTo.mockRestore();
+    }
   });
 
   it('en bane med én tee får den valgt, som nettet', async () => {
@@ -1330,6 +1371,10 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
     await renderWizard();
     await goToCourseStep();
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    // Teen er valgt, så Tee-linja er sammenfoldet og viser den.
+    expect(screen.getByTestId('create-tee-value')).toHaveTextContent('Gul');
+    expect(screen.queryByTestId('create-tee-tee-1')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-tee-line'));
     expect(screen.getByTestId('create-tee-tee-1').props.accessibilityState).toMatchObject({ selected: true });
   });
 
@@ -1339,7 +1384,8 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
     await goToCourseStep();
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
-    // Standard er «Senere», med dato og tid.
+    // Standard er «Senere», med dato og tid. Linja er sammenfoldet til den åpnes.
+    await fireEvent.press(screen.getByTestId('create-teeoff-line'));
     expect(screen.getByTestId('create-teeoff-later').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId('create-teeoff-time')).toBeTruthy();
     await fireEvent(screen.getByTestId('create-shotgun'), 'valueChange', true);
@@ -2008,6 +2054,7 @@ describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
 
     // Tilbake til «Hvor og når?»: Hvit blir rundens, så Gul igjen.
     await pressBack();
+    await fireEvent.press(screen.getByTestId('create-tee-line'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-2'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
     await fireEvent.press(screen.getByTestId('create-next'));
@@ -2069,8 +2116,11 @@ describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
     await fireEvent.press(screen.getByTestId('create-tee-chip-p2-option-tee-2'));
 
     await pressBack();
+    // Linjene står sammenfoldet når du kommer tilbake: åpne Bane for søket.
+    await fireEvent.press(screen.getByTestId('create-course-line'));
     await fireEvent(screen.getByTestId('create-course-search'), 'focus');
     await fireEvent.press(await screen.findByTestId('create-course-course-2'));
+    await fireEvent.press(screen.getByTestId('create-course-line'));
     await fireEvent(screen.getByTestId('create-course-search'), 'focus');
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));

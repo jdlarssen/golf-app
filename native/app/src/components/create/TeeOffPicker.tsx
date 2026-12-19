@@ -1,9 +1,13 @@
 // native/app/src/components/create/TeeOffPicker.tsx
 // #3097 PR 4: «Tee-off» på «Hvor og når?», etter eierens valg 17.12.
 //
-// Først «Nå» eller «Senere». «Nå» viser boksen «Dere står på banen»: tiden
-// settes når runden publiseres (`publishGame`). Under «Senere» står «Dato» med
-// «I dag» og «Annen dag», og «Tid» med klokkeslettet.
+// #3097 tillegg 5: dette er det som står under den åpne linja «Tee-off» i kortet
+// (`CourseStep`). Linja og etiketten eier steget; her er bare valgene.
+//
+// Først «Nå» eller «Senere» (to like brede segmenter). «Nå» viser boksen «Dere
+// står på banen»: tiden settes når runden publiseres (`publishGame`). Under
+// «Senere» står «I dag» og «Annen dag» som segmenter, så dato og tid på én rad
+// og sonen («Norsk tid») under.
 //
 // - «Annen dag» åpner telefonens kalender: inline på iPhone, dialogen på Android.
 // - «Tid» åpner et hjul med timer 00–23 og minutter 00–59 i hver sin kolonne, i
@@ -20,15 +24,15 @@ import DateTimePicker, {
   DateTimePickerAndroid,
   type DateTimePickerChangeEvent,
 } from '@react-native-community/datetimepicker';
-import { formatWeekdayDayMonth } from '../../lib/homeDates';
 import { openAndroidTeeOffDate, openAndroidTeeOffTime } from '../../lib/teeOffPicker';
 import { formatClock } from '../../lib/display';
 import { atTime, currentTime, isSameLocalDay, onDay, onToday, teeOffPassed } from '../../lib/teeOffChoice';
-import { WHERE_WHEN_TEXT } from '../../lib/whereWhenCopy';
+import { teeOffDayText, WHERE_WHEN_TEXT } from '../../lib/whereWhenCopy';
 import { deviceTimeZone } from '../../lib/deviceTimeZone';
 import { zoneOffsetLabel } from '../../../../../lib/format/zoneTime';
-import { FONTS, interLine, useTheme } from '../../theme';
-import { Chips, Field, SelectRow } from './primitives';
+import { FONTS, TAP, interLine, useTheme } from '../../theme';
+import { Tap } from '../Tap';
+import { SegmentedControl } from './SegmentedControl';
 
 type DayChoice = 'today' | 'other';
 type WhenChoice = 'now' | 'later';
@@ -95,9 +99,9 @@ export function TeeOffPicker({
   }
 
   return (
-    <Field label={WHERE_WHEN_TEXT.teeOffLabel} testID="create-teeoff">
+    <View style={styles.stack} testID="create-teeoff">
       {now ? (
-        <Chips<WhenChoice>
+        <SegmentedControl<WhenChoice>
           testID="create-teeoff-when"
           value={nowChosen ? 'now' : 'later'}
           onChange={(next) => now.onChange(next === 'now')}
@@ -115,8 +119,7 @@ export function TeeOffPicker({
         </View>
       ) : (
         <>
-          <Text style={[ui.label, styles.sub]}>{WHERE_WHEN_TEXT.dateLabel}</Text>
-          <Chips<DayChoice>
+          <SegmentedControl<DayChoice>
             testID="create-teeoff-day"
             value={day}
             onChange={chooseDay}
@@ -125,11 +128,41 @@ export function TeeOffPicker({
               { value: 'other', label: WHERE_WHEN_TEXT.otherDay, testID: 'create-teeoff-other-day' },
             ]}
           />
-          {day === 'other' ? (
-            <Text style={ui.muted} testID="create-teeoff-date">
-              {formatWeekdayDayMonth(value)}
-            </Text>
-          ) : null}
+          {/* Dato og tid på én rad. Datofeltet åpner kalenderen, som «Annen dag». */}
+          <View style={styles.row}>
+            <View style={styles.cell}>
+              <Text style={[ui.kicker, styles.cellLabel]}>{WHERE_WHEN_TEXT.dateLabel}</Text>
+              <Tap
+                testID="create-teeoff-date-field"
+                accessibilityRole="button"
+                accessibilityLabel={`${WHERE_WHEN_TEXT.dateLabel}, ${teeOffDayText(value)}`}
+                accessibilityState={{ selected: otherDayOpen }}
+                onPress={() => chooseDay('other')}
+                style={[styles.field, { backgroundColor: colors.surface, borderColor: colors.fieldBorder }]}
+              >
+                <Text style={[ui.body, { color: colors.text }]} numberOfLines={1} testID="create-teeoff-date">
+                  {teeOffDayText(value)}
+                </Text>
+              </Tap>
+            </View>
+            <View style={styles.cell}>
+              <Text style={[ui.kicker, styles.cellLabel]}>{WHERE_WHEN_TEXT.timeLabel}</Text>
+              <Tap
+                testID="create-teeoff-time"
+                accessibilityRole="button"
+                accessibilityLabel={`${WHERE_WHEN_TEXT.timeLabel}, ${formatClock(value.toISOString()) ?? ''}`}
+                accessibilityState={{ selected: wheelOpen }}
+                onPress={openWheel}
+                style={[styles.field, { backgroundColor: colors.surface, borderColor: colors.fieldBorder }]}
+              >
+                <Text style={[ui.body, { color: colors.text }]}>{formatClock(value.toISOString()) ?? ''}</Text>
+              </Tap>
+            </View>
+          </View>
+          {/* #3099: hvilken tid klokka står i, regnet på tee-off-dagen. */}
+          <Text style={ui.muted} testID="create-teeoff-zone">
+            {zoneOffsetLabel(zone, value.toISOString(), 'no')}
+          </Text>
           {otherDayOpen && !isAndroid ? (
             <DateTimePicker
               testID="create-teeoff-calendar"
@@ -144,18 +177,6 @@ export function TeeOffPicker({
               onDismiss={() => setOtherDayOpen(false)}
             />
           ) : null}
-
-          <Text style={[ui.label, styles.sub]}>{WHERE_WHEN_TEXT.timeLabel}</Text>
-          <SelectRow
-            testID="create-teeoff-time"
-            title={formatClock(value.toISOString()) ?? ''}
-            selected={wheelOpen}
-            onPress={openWheel}
-          />
-          {/* #3099: hvilken tid klokka står i, regnet på tee-off-dagen. */}
-          <Text style={ui.muted} testID="create-teeoff-zone">
-            {zoneOffsetLabel(zone, value.toISOString(), 'no')}
-          </Text>
           {wheelOpen && !isAndroid ? (
             <DateTimePicker
               testID="create-teeoff-wheel"
@@ -176,12 +197,23 @@ export function TeeOffPicker({
           ) : null}
         </>
       )}
-    </Field>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  sub: { marginTop: 6 },
+  stack: { gap: 10 },
+  row: { flexDirection: 'row', gap: 8 },
+  cell: { flex: 1, gap: 4 },
+  cellLabel: { marginLeft: 2 },
+  // Samme høyde som segmentene over.
+  field: {
+    minHeight: TAP,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+  },
   // Nettets boks: 14 i hjørnene, 14 × 12 inni, tittel 15 halvfet, tekst 13.
   nowBox: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, gap: 4 },
   nowTitle: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
