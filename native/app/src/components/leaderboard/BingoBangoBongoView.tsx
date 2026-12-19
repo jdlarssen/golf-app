@@ -18,7 +18,7 @@ import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import type { BingoBangoBongoResult } from '../../../../../lib/scoring/modes/types';
 import type { Settlement } from '../../../../../lib/scoring/settlement';
 import { useTheme } from '../../theme';
-import { CardChevron, CardRow } from './CardRow';
+import { CardChevron, CardRow, firstOf, type CardOwnerOf } from './CardRow';
 import { SettlementCard } from './SettlementCard';
 
 export function BingoBangoBongoView({
@@ -27,6 +27,7 @@ export function BingoBangoBongoView({
   nameOf,
   shortNameOf = nameOf,
   onOpenCard,
+  cardOwnerOf = firstOf,
 }: {
   result: BingoBangoBongoResult;
   /** Pengeoppgjøret (#2221), eller null når spillet ikke har kroner per poeng. */
@@ -36,16 +37,20 @@ export function BingoBangoBongoView({
   shortNameOf?: (userId: string) => string;
   /** #3113: kortet åpner scorekortet til spilleren (avsluttet runde, deltaker). */
   onOpenCard?: (userId: string) => void;
+  /** #3113: hvem kortet åpner (den første som fortsatt er med). */
+  cardOwnerOf?: CardOwnerOf;
 }) {
   const { colors, ui } = useTheme();
   const anyPoints = result.players.some((player) => player.totalPoints > 0);
 
   return (
     <View testID="bbb-view">
-      {result.players.map((player) => (
+      {result.players.map((player) => {
+        const owner = onOpenCard ? cardOwnerOf([player.userId]) : null;
+        return (
         <CardRow
           key={player.userId}
-          onPress={onOpenCard ? () => onOpenCard(player.userId) : undefined}
+          onPress={owner && onOpenCard ? () => onOpenCard(owner) : undefined}
           hint={openRoundCardLabel(shortNameOf(player.userId))}
           label={[
             formatMessage(BOARD_TEXT.srPlace, { rank: player.rank }),
@@ -76,9 +81,10 @@ export function BingoBangoBongoView({
           >
             {player.totalPoints}
           </Text>
-          {onOpenCard ? <CardChevron color={colors.muted} testID={`bbb-player-${player.userId}-chevron`} /> : null}
+          {owner ? <CardChevron color={colors.muted} testID={`bbb-player-${player.userId}-chevron`} /> : null}
         </CardRow>
-      ))}
+        );
+      })}
 
       {!anyPoints ? (
         <Text style={ui.muted} testID="bbb-no-points">

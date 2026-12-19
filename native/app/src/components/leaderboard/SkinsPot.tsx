@@ -27,7 +27,7 @@ import {
 import { BOARD_TEAM_TEXT } from '../../lib/boardCopy';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import { FONTS, TAP, fraunces, interLine, useTheme, winCoin, withAlpha } from '../../theme';
-import { CardChevron, CardRow } from './CardRow';
+import { CardChevron, CardRow, firstOf, type CardOwnerOf } from './CardRow';
 
 /**
  * Det skoggrønne kortet øverst mens runden pågår. Kickeren har ikke spillnavnet
@@ -224,12 +224,14 @@ export function SkinsStanding({
   viewerUserId = null,
   shortNameOf = nameOf,
   onOpenCard,
+  cardOwnerOf = firstOf,
 }: {
   players: SkinsPlayerLine[];
   nameOf: (userId: string) => string;
   viewerUserId?: string | null;
   shortNameOf?: (userId: string) => string;
   onOpenCard?: (userId: string) => void;
+  cardOwnerOf?: CardOwnerOf;
 }) {
   const { colors } = useTheme();
   return (
@@ -248,14 +250,15 @@ export function SkinsStanding({
               ? BOARD_TEAM_TEXT.you
               : nameOf(player.userId);
           const skins = skinsCount(player.totalSkins);
+          const owner = onOpenCard ? cardOwnerOf([player.userId]) : null;
           return (
             <CardRow
               key={player.userId}
-              onPress={onOpenCard ? () => onOpenCard(player.userId) : undefined}
+              onPress={owner && onOpenCard ? () => onOpenCard(owner) : undefined}
               hint={openRoundCardLabel(shortNameOf(player.userId))}
               style={[
                 styles.row,
-                onOpenCard ? styles.cardRow : null,
+                owner ? styles.cardRow : null,
                 i < players.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.divider },
               ]}
               label={`${name}, ${holes.label}, ${skins}`}
@@ -266,7 +269,7 @@ export function SkinsStanding({
               </Text>
               <Text style={[styles.holes, { color: colors.muted }]}>{holes.shown}</Text>
               <Text style={[styles.skins, { color: colors.text }]}>{skins}</Text>
-              {onOpenCard ? (
+              {owner ? (
                 <CardChevron color={colors.muted} testID={`skins-standing-${player.userId}-chevron`} />
               ) : null}
             </CardRow>

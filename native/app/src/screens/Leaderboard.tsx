@@ -94,6 +94,7 @@ import {
 } from '../lib/soloBoard';
 import { hasPatsomeBoard, patsomeBoardFor, type PatsomeBoardModel } from '../lib/patsomeBoard';
 import {
+  cardOwner,
   hasTeamBoard,
   teamBandVariant,
   teamBoardBand,
@@ -825,6 +826,7 @@ export function LeaderboardBody({
         viewerUserId={userId}
         shortNameOf={shortNameOf}
         onOpenCard={openCard}
+        cardOwnerOf={(ids) => cardOwner(bundle, ids)}
       />
       {/* #1954 A3: «Trukne spillere» rett under hovedresultatet, som på
           nettsiden, med samme sidemarg som sideturneringen. */}
