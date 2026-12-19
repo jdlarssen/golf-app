@@ -4,6 +4,7 @@
 // de samme radene, og at det parseren stopper, også stopper skjermen.
 import { emptyTee } from '../../../../lib/courses/teeChips';
 import {
+  courseDraftFromLayout,
   CourseDraftError,
   addTeeChip,
   courseDraftProblem,
@@ -313,5 +314,79 @@ describe('addTeeChip', () => {
 
   it('et nytt trykk tar teen bort', () => {
     expect(addTeeChip(addTeeChip([], 'yellow'), 'yellow')).toEqual([]);
+  });
+});
+
+// #3101 PR 2: en lagret bane som utkast, og tilbake gjennom parseren uendret.
+describe('courseDraftFromLayout', () => {
+  const tee = (id: string, name: string, color: 'yellow' | 'red') => ({
+    id,
+    name,
+    color,
+    length_meters: 5800,
+    slope_mens: 125,
+    course_rating_mens: 70.5,
+    par_total_mens: 72,
+    slope_ladies: 128,
+    course_rating_ladies: 73.1,
+    par_total_ladies: 73,
+    slope_juniors: null,
+    course_rating_juniors: null,
+    par_total_juniors: null,
+  });
+  const holes18 = Array.from({ length: 18 }, (_, i) => ({
+    hole_number: i + 1,
+    par_mens: i === 0 ? 5 : 4,
+    // Hull 2 er par 5 for dame på nettet; appen viser det ikke, men visker det ikke ut.
+    par_ladies: i === 0 ? 5 : i === 1 ? 5 : 4,
+    par_juniors: i === 0 ? 5 : 4,
+    stroke_index: ((i * 7) % 18) + 1,
+  }));
+  const course18 = {
+    name: 'Losby GK',
+    nineHoles: false,
+    holes: holes18,
+    teeBoxes: [tee('t-gul', 'Gul', 'yellow'), tee('t-rod', 'Rød', 'red')],
+  };
+
+  it('18 hull: tekstfeltene, par for dame der det er annerledes, og tee-ene med id', () => {
+    const draft = courseDraftFromLayout(course18);
+    expect(draft.name).toBe('Losby GK');
+    expect(draft.holeCount).toBe(18);
+    expect(draft.holes[0]).toEqual({ par: '5', index: '1' });
+    expect(draft.holes[1]).toEqual({ par: '4', index: '8', parLadies: '5' });
+    expect(draft.secondRound).toEqual([]);
+    expect(draft.tees[0]).toMatchObject({ id: 't-gul', name: 'Gul', slope_mens: '125', course_rating_mens: '70.5', slope_juniors: '' });
+  });
+
+  it('gjennom parseren igjen blir banen den samme, med id-ene og par-summene', () => {
+    const parsed = parseCourseDraft(courseDraftFromLayout(course18));
+    expect(parsed.name).toBe(course18.name);
+    expect(parsed.nineHoles).toBe(false);
+    expect(parsed.holes).toEqual(course18.holes);
+    expect(parsed.teeBoxes.map((t) => t.id)).toEqual(['t-gul', 't-rod']);
+    expect(parsed.teeBoxes[0]).toMatchObject({ slope_ladies: 128, course_rating_ladies: 73.1, length_meters: 5800 });
+  });
+
+  it('9 hull: hull 1–9 i rutenettet og indeksene fra 10–18 som andre runde', () => {
+    const nine = Array.from({ length: 18 }, (_, i) => ({
+      hole_number: i + 1,
+      par_mens: 4,
+      par_ladies: 4,
+      par_juniors: 4,
+      stroke_index: i < 9 ? i * 2 + 1 : (i - 9) * 2 + 2,
+    }));
+    const course = { name: 'Byneset North', nineHoles: true, holes: nine, teeBoxes: [tee('t-gul', 'Gul', 'yellow')] };
+    const draft = courseDraftFromLayout(course);
+    expect(draft.holeCount).toBe(9);
+    expect(draft.holes).toHaveLength(9);
+    expect(draft.secondRound).toEqual(['2', '4', '6', '8', '10', '12', '14', '16', '18']);
+    expect(parseCourseDraft(draft).holes).toEqual(nine);
+  });
+
+  it('en ny tee lagt til i utkastet har ingen id', () => {
+    const draft = courseDraftFromLayout(course18);
+    const withNew = { ...draft, tees: addTeeChip(draft.tees, 'blue') };
+    expect(withNew.tees.at(-1)?.id).toBeUndefined();
   });
 });

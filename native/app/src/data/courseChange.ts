@@ -1,5 +1,6 @@
 // native/app/src/data/courseChange.ts
 // #3097 PR 4: «Legg til tee» på «Hvor og når?» (kontrakt-tillegg 18.12).
+// #3101 PR 2: «Rett banen» fra Klubbhuset, hele skjemaet gjennom samme rute.
 //
 // **Appen skriver aldri til banetabellene.** Den som la inn en ufast bane retter
 // den selv, alle andre sender et forslag som admin godkjenner (#3104). Valget
@@ -22,6 +23,7 @@
 //
 // Vakt-rekkefølgen (nett → adresse → token → kall) er `webApi.ts` sin. Ingen
 // bruker-tekst her: `whereWhenCopy.ts` eier setningene.
+import { courseEditMode, type CourseEditMode } from '../../../../lib/courses/courseAccess';
 import { parseGenderRating, parseLengthMeters } from '../../../../lib/courses/coursePayload';
 import type { ParsedCourseForm, ParsedTeeBox } from '../../../../lib/courses/parseCourseForm';
 import { isTeeColor } from '../../../../lib/courses/teeColors';
@@ -154,8 +156,57 @@ export async function addTeeToCourse(courseId: string, tee: TeeDraft): Promise<C
     console.error('[courseChange] lesingen av banen feilet', err);
     return { ok: false, reason: 'read_failed' };
   }
-  const body: ParsedCourseForm = { ...course, teeBoxes: [...course.teeBoxes, teeDraftToParsed(tee)] };
-  const call = await callWebRoute(`/api/courses/${encodeURIComponent(courseId)}/change`, 'POST', body);
+  return saveCourseChange(courseId, { ...course, teeBoxes: [...course.teeBoxes, teeDraftToParsed(tee)] });
+}
+
+/**
+ * #3101 PR 2: banen slik «Rett banen» åpner den, og hvilke ord skjermen skal ha.
+ * `mode` er bare for ordene: serveren avgjør selv når skjemaet sendes
+ * (`changeCourse`), med samme regel (`courseEditMode`, tvillingen i 0265).
+ * `pendingSince` er når ditt ventende forslag på banen kom, eller `null`.
+ */
+export type CourseForChange = {
+  layout: ParsedCourseForm;
+  mode: CourseEditMode;
+  pendingSince: string | null;
+};
+
+/**
+ * Banen, hvem som kan rette den, og ditt ventende forslag. Samme lesinger som
+ * nettets `/baner/[slug]/rett`. `null`: banen finnes ikke.
+ *
+ * @throws {Error} når en av lesingene feiler.
+ */
+export async function fetchCourseForChange(courseId: string, userId: string): Promise<CourseForChange | null> {
+  const [course, viewer, pending] = await Promise.all([
+    supabase.from('courses').select('created_by, fixed_at').eq('id', courseId).maybeSingle(),
+    supabase.from('users').select('is_admin').eq('id', userId).maybeSingle(),
+    // RLS: egne forslag og admin (0265). Det ventende er høyst ett per bane og spiller.
+    supabase
+      .from('course_change_proposals')
+      .select('created_at')
+      .eq('course_id', courseId)
+      .eq('proposed_by', userId)
+      .eq('status', 'pending')
+      .maybeSingle(),
+  ]);
+  const failed = course.error ?? viewer.error ?? pending.error;
+  if (failed) throw new Error(`fetchCourseForChange: ${failed.message}`);
+  if (!course.data) return null;
+  const mode = courseEditMode(
+    { createdBy: course.data.created_by, fixedAt: course.data.fixed_at },
+    { userId, isAdmin: viewer.data?.is_admin === true },
+  );
+  const layout = await fetchCourseLayout(courseId);
+  return { layout, mode, pendingSince: mode === 'propose' ? (pending.data?.created_at ?? null) : null };
+}
+
+/**
+ * Hele banen slik den skal bli, fra «Rett banen». Serveren lagrer den eller lager
+ * et forslag til admin, og svaret sier hvilket.
+ */
+export async function saveCourseChange(courseId: string, course: ParsedCourseForm): Promise<CourseChangeResult> {
+  const call = await callWebRoute(`/api/courses/${encodeURIComponent(courseId)}/change`, 'POST', course);
   if (!call.ok) return call;
   return readCourseChangeResponse(call.status, call.body);
 }
