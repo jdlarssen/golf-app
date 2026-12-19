@@ -2,7 +2,7 @@
 //
 // Ingen i18n i appen ennå (N8 eier paritet med webbens no/en) — spike-copyen er
 // norsk og bor rett i skjermene. Dette er bare formatering.
-import { playerFirstName, playerName } from '../../../../lib/names/playerName';
+import { playerFirstName, playerName, playerShortName } from '../../../../lib/names/playerName';
 import { formatStampDate } from '../../../../lib/scorecard/scorecardStamp';
 import type { ActiveCardState } from '../../../../lib/games/activeCardState';
 import { isTimeZone, teeOffZoneSuffix, zoneParts } from '../../../../lib/format/zoneTime';
@@ -37,13 +37,49 @@ export function displayName(player: {
 
 /**
  * Kort navn til billettens navneliste (#2255): fornavnet, ellers kallenavnet
- * (`playerFirstName`, #2813), ellers samme plassholder som over.
+ * (`playerFirstName`, #2813), ellers samme plassholder som over. Bare for en
+ * spiller som står alene: der flere står sammen, bruk {@link shortDisplayNames}.
  */
 export function shortDisplayName(player: {
   name: string | null;
   nickname: string | null;
 }): string {
   return playerFirstName(player) ?? 'Ukjent spiller';
+}
+
+/**
+ * Kortnavnene til spillere som står sammen i én liste (#3097, #2286): fornavnet,
+ * eller fullt navn når en annen i samme liste har samme fornavn. Svaret har
+ * samme rekkefølge som `players`; `null` for en uten navn og kallenavn.
+ *
+ * Det ene hjemmet for regelen i appen: skjermer som viser flere spillere i én
+ * rad eller liste kaller denne i stedet for `shortDisplayName`, som bare
+ * gjelder en spiller som står alene. Selve regelen er `playerShortName`.
+ */
+export function shortNamesAmong(
+  players: readonly { name: string | null; nickname: string | null }[],
+): (string | null)[] {
+  return players.map((player, i) =>
+    playerShortName(
+      player,
+      players.filter((_, j) => j !== i).map((other) => other.name),
+    ),
+  );
+}
+
+/** {@link shortNamesAmong} med samme plassholder som {@link shortDisplayName}. */
+export function shortDisplayNames(
+  players: readonly { name: string | null; nickname: string | null }[],
+): string[] {
+  return shortNamesAmong(players).map((name) => name ?? 'Ukjent spiller');
+}
+
+/** {@link shortDisplayNames} som oppslag på `userId`, for skjermer som slår opp navn per id. */
+export function shortNamesByUserId(
+  players: readonly { userId: string; name: string | null; nickname: string | null }[],
+): Map<string, string> {
+  const shorts = shortDisplayNames(players);
+  return new Map(players.map((player, i) => [player.userId, shorts[i]!] as const));
 }
 
 /**

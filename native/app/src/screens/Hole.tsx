@@ -73,7 +73,6 @@ import {
   shouldHideNetto,
   type ScoreVisibility,
 } from '../../../../lib/games/visibility';
-import { firstName } from '../../../../lib/firstName';
 import { nameInitials } from '../../../../lib/names/initials';
 import {
   formatUsesScoreRail,
@@ -140,7 +139,7 @@ import {
 } from '../lib/segmentRound';
 import { useSegmentSibling } from '../lib/useSegmentSibling';
 import { bridgeLabel } from '../lib/ticketCopy';
-import { displayName, shortDisplayName } from '../lib/display';
+import { displayName, shortDisplayNames, shortNamesByUserId } from '../lib/display';
 import { TEE_STARTER_TEXT, teeHint } from '../lib/holesCopy';
 import { nameLookup } from '../lib/leaderboardModel';
 import { findInRoster, resolveFlight, toRoster, type RosterEntry } from '../lib/roster';
@@ -676,6 +675,9 @@ function HoleView({
       const si = strokeIndexOf(n);
       return si != null && extraFor(n, si) === 0;
     });
+  // #3097: i sollys-visningen og «hopp til» står kortnavnet alene; to Ola i
+  // flighten skal ikke begge stå som «Ola».
+  const flightShortNames = shortNamesByUserId(flight.map((entry) => entry.player));
   const seats: HoleSeat[] = collapsed
     ? teamCards.map((card) => {
         const row = byUserHole.get(`${card.captainId}#${holeNumber}`);
@@ -723,7 +725,7 @@ function HoleView({
           putts: row?.putts ?? null,
           locked: locked || entry.submitted_at != null,
           name,
-          shortName: firstName(entry.player.name) ?? name,
+          shortName: flightShortNames.get(entry.user_id) ?? name,
           a11yName: entry.user_id === userId ? `${name} (deg)` : name,
           initial: nameInitials(entry.player.name),
           // `null` = configen peker på et annet format: da vises ingen badge.
@@ -743,6 +745,7 @@ function HoleView({
     myTeamNumber == null
       ? []
       : roster.filter((entry) => entry.player.teamNumber === myTeamNumber && entry.withdrawn_at == null);
+  const myTeamShortNames = shortDisplayNames(myTeamEntries.map((entry) => entry.player));
   const pickerShown =
     myTeamNumber != null &&
     showsTeeStarterPicker({
@@ -1072,9 +1075,9 @@ function HoleView({
                     ? TEE_STARTER_TEXT.patsomeQuestion
                     : TEE_STARTER_TEXT.foursomesQuestion
                 }
-                options={myTeamEntries.map((entry) => ({
-                  userId: entry.user_id,
-                  name: shortDisplayName(entry.player),
+                options={myTeamShortNames.map((name, i) => ({
+                  userId: myTeamEntries[i]!.user_id,
+                  name,
                 }))}
                 saveFailed={teeStarterFailed}
                 onPick={(teeStarterId) => void pickTeeStarter(teeStarterId)}

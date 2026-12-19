@@ -22,7 +22,7 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { BundlePlayer } from '../../data/gameBundle';
-import { shortDisplayName } from '../../lib/display';
+import { shortDisplayNames } from '../../lib/display';
 import { MAX_TICKET_COMPANIONS, companionsOf } from '../../lib/flightRoster';
 import { rosterNames } from '../../lib/gameTicket';
 import { rosterA11y } from '../../lib/ticketCopy';
@@ -63,7 +63,7 @@ export function GameTicket({
   const [perforationY, setPerforationY] = useState<number | null>(null);
   const ink = { color: colors.onStrong };
   const companions = roster ? companionsOf(roster.players, roster.userId, roster.flightNumber) : [];
-  const names = rosterNames(companions.map(shortDisplayName), MAX_TICKET_COMPANIONS);
+  const names = rosterNames(shortDisplayNames(companions), MAX_TICKET_COMPANIONS);
 
   const notch = { backgroundColor: colors.bg, borderColor: colors.border };
   const notchTop = perforationY === null ? null : perforationY + PERFORATION / 2 - NOTCH / 2;

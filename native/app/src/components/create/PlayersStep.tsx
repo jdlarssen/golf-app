@@ -39,7 +39,7 @@ import { HakeIcon, KonvoluttIcon } from '../icons/Icons';
 import type { RosterCandidate, TeeOption } from '../../data/createGame';
 import type { CreatedGuest } from '../../data/guests';
 import { APP_MODE_LABELS, type AppGameMode } from '../../lib/appFormats';
-import { displayName } from '../../lib/display';
+import { displayName, shortNamesAmong } from '../../lib/display';
 import {
   describePlayerCounts,
   maxPlayersForMode,
@@ -49,7 +49,6 @@ import {
 import type { TeeBoxRatings } from '../../../../../lib/games/teeRating';
 import { inviteEmailRoom } from '../../../../../lib/wizard/playerTarget';
 import { orderPickerPlayers } from '../../../../../lib/wizard/pickerOrder';
-import { firstName } from '../../../../../lib/firstName';
 import { nameInitials } from '../../../../../lib/names/initials';
 import { CLUB_TEXT } from '../../lib/arrangementCopy';
 import { GUEST_BADGE, PLAYER_GRID } from '../../lib/guestCopy';
@@ -220,6 +219,12 @@ export function PlayersStep({
     ...guests.filter((g) => !listed.some((c) => c.id === g.id)).map(toCard),
   ];
 
+  // #3097: to Ola i listen skal ikke begge stå som «Ola». Navnene stilles opp
+  // mot hele lista, ikke bare de synlige kortene, så kortet ikke bytter navn
+  // når «Vis alle» åpnes. Et kort som venter, har ikke noe navn å skille på.
+  const shortNames = shortNamesAmong(ordered.map((p) => ({ name: p.pending ? null : p.name, nickname: p.nickname })));
+  const shortNameById = new Map(ordered.map((p, i) => [p.id, shortNames[i]] as const));
+
   const needle = search.trim().toLowerCase();
   const searching = needle !== '';
   const matching = ordered.filter((p) => !searching || displayName(p).toLowerCase().includes(needle));
@@ -315,6 +320,7 @@ export function PlayersStep({
             <PlayerCard
               key={p.id}
               person={p}
+              shortName={shortNameById.get(p.id) ?? null}
               width={cardWidth}
               selected={selected}
               locked={isMe}
@@ -490,6 +496,7 @@ export function TeePerPlayer({
 /** Ett spillerkort: initialer, fornavn, HCP (eller «Venter»), «Gjest», og haken når valgt. */
 function PlayerCard({
   person,
+  shortName,
   width,
   selected,
   locked,
@@ -497,6 +504,8 @@ function PlayerCard({
   onPress,
 }: {
   person: CardPerson;
+  /** Fornavnet, eller fullt navn når en annen i lista har samme fornavn (#3097). */
+  shortName: string | null;
   width: number;
   selected: boolean;
   locked: boolean;
@@ -504,7 +513,7 @@ function PlayerCard({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const shown = person.pending ? PLAYERS_TEXT.pendingName : (firstName(person.name) ?? person.nickname ?? PLAYERS_TEXT.pendingName);
+  const shown = person.pending ? PLAYERS_TEXT.pendingName : (shortName ?? PLAYERS_TEXT.pendingName);
   return (
     <Tap
       testID={`create-player-${person.id}`}

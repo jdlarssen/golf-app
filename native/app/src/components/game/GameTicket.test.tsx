@@ -179,3 +179,32 @@ it('hver feltverdi har luft mot neste kolonne og krymper heller enn å fylle kol
   expect(StyleSheet.flatten(value.props.style).marginRight).toBe(FIELD_AIR);
   expect(FIELD_AIR).toBeGreaterThanOrEqual(12);
 });
+
+// #3097 punkt 10: to som heter Ola skal kunne skilles på billetten. Fornavnet
+// alene sier ikke hvem som er hvem, så navnelista bruker `playerShortName`.
+it('skiller to med samme fornavn i navnelista', async () => {
+  const players = [
+    homePlayer({ userId: 'me', name: 'Siri Aas', flightNumber: 1 }),
+    homePlayer({ userId: 'ola-n', name: 'Ola Nordmann', flightNumber: 1 }),
+    homePlayer({ userId: 'ola-h', name: 'Ola Hansen', flightNumber: 1 }),
+    homePlayer({ userId: 'marte', name: 'Marte Holm', flightNumber: 1 }),
+  ];
+
+  await render(
+    <GameTicket
+      kicker={null}
+      title="Losby"
+      headerLine="Gul tee · Stableford"
+      statusLabel="Planlagt"
+      fields={FIELDS}
+      roster={{ players, userId: 'me', flightNumber: 1 }}
+    >
+      <Text>stubb</Text>
+    </GameTicket>,
+  );
+
+  const roster = screen.getByTestId('game-ticket-roster');
+  expect(within(roster).getByTestId('game-ticket-names', HIDDEN)).toHaveTextContent(
+    'Du, Ola Nordmann, Ola Hansen og Marte',
+  );
+});
