@@ -568,7 +568,8 @@ export async function publishGame(
   // den passert. Runden er planlagt med tee-off nå, og starter av seg selv som
   // en «Nå»-runde fra nettet.
   const nowTeeOff = draft.teeOffNow
-    ? resolveTeeOffForSave({ raw: '', now: true, mode: 'publish' })
+    ? // «Nå» er publiseringsøyeblikket; sonen endrer det ikke (#3099).
+      resolveTeeOffForSave({ raw: '', now: true, mode: 'publish', zone: 'Europe/Oslo' })
     : null;
   const rawTeeOff =
     nowTeeOff?.ok === true ? (nowTeeOff.iso ?? '') : (form.get('scheduled_tee_off_at') ?? '').trim();
