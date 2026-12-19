@@ -1227,6 +1227,22 @@ describe('blockedWordInDraft (#3019)', () => {
   });
 });
 
+// #3097 G og J: med tastaturet oppe tok rullefeltet første trykk (Android og iOS)
+// og lukket bare tastaturet: et kort i søket, «Dame» i gjesteskjemaet og «Legg til
+// tee-en» i arket. Arket er en Modal, men trykkene der går også gjennom rullefeltet
+// arket står i, så begge må slippe trykket fram. RNTL kan ikke vise selve
+// tastaturet; testen låser innstillingen som avgjør det.
+describe('CreateGame: et trykk virker med tastaturet oppe (#3097 G og J)', () => {
+  it('rullefeltet og «Legg til tee»-arket slipper trykket fram', async () => {
+    await renderWizard();
+    await goToCourseStep();
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-add'));
+    const persist = (id: string) => screen.getByTestId(id).props.keyboardShouldPersistTaps;
+    expect([persist('create-screen'), persist('add-tee-sheet-scroll')]).toEqual(['handled', 'handled']);
+  });
+});
+
 describe('CreateGame og «Ny bane» (#2757)', () => {
   it('døra står under lista, også når søket gir treff, og tar med det du søkte på', async () => {
     const { navigation } = await renderWizard();

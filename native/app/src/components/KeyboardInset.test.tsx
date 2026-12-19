@@ -9,7 +9,7 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { Keyboard, Platform, Text } from 'react-native';
 import { themeFor } from '../theme';
-import { KeyboardInset, useKeyboardShown } from './KeyboardInset';
+import { KEYBOARD_SCROLL_PROPS, KEYBOARD_TAP_PROPS, KeyboardInset, useKeyboardShown } from './KeyboardInset';
 
 type KeyboardEvent = { endCoordinates: { height: number; screenY: number } };
 type Listener = (e: KeyboardEvent) => void;
@@ -210,6 +210,15 @@ const FIELD_COMPONENTS: Record<string, { host: string; scrollTestID: string } | 
   // (#2840 del 3) er den andre verten.
   'components/signup/FriendPicker.tsx': { host: 'screens/TeamSlotPicker.tsx', scrollTestID: 'team-slot-scroll' },
 };
+
+// #3097 G og J: med tastaturet oppe tok rullefeltet første trykk og lukket bare
+// tastaturet. Et ark (Modal) i et rullefelt får trykkene sine gjennom det
+// rullefeltet også, så innstillingen hører til hvert rullefelt med et tekstfelt i
+// seg: vaktene under passer på at alle sprer KEYBOARD_SCROLL_PROPS.
+it('KEYBOARD_SCROLL_PROPS slipper et trykk fram med tastaturet oppe', () => {
+  expect(KEYBOARD_SCROLL_PROPS.keyboardShouldPersistTaps).toBe('handled');
+  expect(KEYBOARD_TAP_PROPS).toEqual({ keyboardShouldPersistTaps: 'handled' });
+});
 
 describe('rullefeltet på skjermer med tekstfelt', () => {
   const screensWithFields = walkTsx('screens').filter((f) => read(f).includes('<TextInput'));

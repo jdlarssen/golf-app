@@ -152,7 +152,6 @@ export function CompleteProfile({
           styles.screen,
           { paddingTop: insets.top + 22, paddingBottom: bottomInset + 20 },
         ]}
-        keyboardShouldPersistTaps="handled"
         {...KEYBOARD_SCROLL_PROPS}
         testID="complete-profile-screen"
       >

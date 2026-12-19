@@ -203,6 +203,16 @@ it('en bane med juniortall åpner med juniorkolonnen, så tallene synes', async 
   expect(screen.getByTestId('tee-0-slope-juniors').props.value).toBe('120');
 });
 
+// #3097 G og J: et trykk på par, en tee-brikke eller «Lagre» virker med tastaturet
+// oppe. Innstillingen kommer fra KEYBOARD_SCROLL_PROPS, som veiviseren.
+it('«Rett banen»: rullefeltet slipper trykket fram med tastaturet oppe', async () => {
+  loadMock.mockResolvedValueOnce({ layout: LAYOUT, mode: 'direct', reason: 'not_yours', loadedAt: '2026-12-18T20:40:00Z', pendingSince: null });
+  const { view } = renderChange();
+  await view;
+  await screen.findByTestId('course-change-subtitle-direct');
+  expect(screen.getByTestId('create-course-screen').props.keyboardShouldPersistTaps).toBe('handled');
+});
+
 it('toppen sier «Bane» mens banen lastes, ikke «Ny bane»', async () => {
   loadMock.mockReturnValueOnce(new Promise(() => undefined));
   const { navigation, view } = renderChange();

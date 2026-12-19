@@ -316,7 +316,6 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
       <ScrollView
         {...KEYBOARD_SCROLL_PROPS}
         contentContainerStyle={scroll}
-        keyboardShouldPersistTaps="handled"
         testID="round-invite-screen"
       >
         {head}

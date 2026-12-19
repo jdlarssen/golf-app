@@ -261,7 +261,6 @@ export function Friends({ navigation, route }: ScreenProps<'Friends'>) {
       <ScrollView
         {...KEYBOARD_SCROLL_PROPS}
         contentContainerStyle={[ui.scroll, styles.scroll, { paddingBottom: 32 + bottomInset }]}
-        keyboardShouldPersistTaps="handled"
         testID="friends-screen"
       >
         <PageTitle

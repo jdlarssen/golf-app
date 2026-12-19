@@ -276,9 +276,8 @@ function CourseFormScreen({
   return (
     <ScrollView
       ref={scroll}
+      // Et trykk på par eller «Lagre bane» virker med tastaturet oppe (KEYBOARD_TAP_PROPS).
       {...KEYBOARD_SCROLL_PROPS}
-      // Et trykk på par eller «Lagre bane» skal virke med tastaturet oppe.
-      keyboardShouldPersistTaps="handled"
       contentContainerStyle={[ui.scroll, { paddingBottom: 20 + bottomInset }]}
       testID="create-course-screen"
     >
