@@ -1135,6 +1135,46 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     }
   });
 
+  // #3097 tillegg 5, punkt 8: «Klar?» er et sammendrag i linjer, ett kort per tema.
+  it('«Klar?» har ett kort per tema, hver linje viser verdien, og et trykk tar deg til linjas steg', async () => {
+    await renderWizard();
+    await goToReady('stableford');
+
+    // Kortene, hver med kicker, og linjene med valgt verdi.
+    expect(screen.getByTestId('ready-checklist')).toBeTruthy();
+    expect(screen.getByTestId('ready-settings-rules')).toBeTruthy();
+    expect(screen.getByTestId('ready-settings-money')).toBeTruthy();
+    expect(screen.getByText('Runden')).toBeTruthy();
+    expect(screen.getByText('Regler')).toBeTruthy();
+    expect(screen.getByText('Penger og sideturnering')).toBeTruthy();
+    expect(screen.getByTestId('ready-row-course')).toHaveTextContent(textPart('Bane · '));
+    expect(screen.getByTestId('ready-row-format')).toHaveTextContent(textPart('Format · Stableford'));
+    expect(screen.getByTestId('ready-row-players')).toHaveTextContent(textPart('Spillere · '));
+    expect(screen.getByTestId('ready-setting-handicap-value').props.children).toBe('Netto, 100 %');
+    expect(screen.getByTestId('ready-setting-fee-value').props.children).toBe('Ingen');
+    // Reglene og pengene står hver i sitt kort.
+    expect(screen.getByTestId('ready-settings-rules')).toContainElement(screen.getByTestId('ready-setting-handicap'));
+    expect(screen.getByTestId('ready-settings-money')).toContainElement(screen.getByTestId('ready-setting-fee'));
+    expect(screen.getByTestId('ready-settings-money')).toContainElement(
+      screen.getByTestId('ready-setting-sideAndPrizes'),
+    );
+
+    // Et trykk på en linje går til steget den hører til; «Neste» fører tilbake hit.
+    await fireEvent.press(screen.getByTestId('ready-row-course'));
+    expect(screen.getByTestId('create-step-course')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.getByTestId('create-step-summary')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('ready-row-format'));
+    expect(screen.getByTestId('create-step-format')).toBeTruthy();
+    for (let i = 0; i < 3; i++) await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.getByTestId('create-step-summary')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('ready-row-players'));
+    expect(screen.getByTestId('create-step-players')).toBeTruthy();
+  });
+
   // #2570, #3097 PR 2: bare gjester gir en rød Spillere-rad og grå knapp.
   it('bare gjester i en klubbturnering: rød Spillere-rad med nettets setning, og knappen er grå', async () => {
     mockClubOptions.value = ONE_CLUB;

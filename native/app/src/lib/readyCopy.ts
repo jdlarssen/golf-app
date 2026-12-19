@@ -70,6 +70,25 @@ export const SETTINGS_TEXT = {
   prizes: (count: number) => (count === 1 ? '1 premie' : `${count} premier`),
 } as const;
 
+/**
+ * Kortene på «Klar?» (#3097 tillegg 5, punkt 8): ett kort per tema. Ikke i
+ * nettets `messages/no.json`; nettet har fortsatt én liste. `rules` og `money`
+ * deler INNSTILLINGER-radene mellom seg (`SETTINGS_TEXT.kicker` brukes ikke lenger).
+ */
+export const SUMMARY_TEXT = {
+  round: 'Runden',
+  rules: 'Regler',
+  money: 'Penger og sideturnering',
+} as const;
+
+/** Hvilket kort en INNSTILLINGER-rad står i. */
+export const SETTINGS_CARD: Record<keyof typeof SETTINGS_TEXT.rows, 'rules' | 'money'> = {
+  handicap: 'rules',
+  duringRound: 'rules',
+  fee: 'money',
+  sideAndPrizes: 'money',
+};
+
 /** Feltene i arkene «Under runden» og «Sideturnering og premier». */
 export const SHEET_FIELDS = {
   peerApprovalTitle: 'Krev godkjenning fra flighten',
