@@ -22,6 +22,10 @@
 ^example@gmail\.com$
 ^ola@gmail\.com$
 ^jorgen@gmail\.com$
+# Plassholderen i feltet «Send resultatet til gjesten» (messages/no.json
+# game.players.guestClaim.emailPlaceholder), speilet ordrett i appen (#3138).
+# Bare den ene adressen, ikke domenet.
+^gjestens@epost\.no$
 
 # Genererte plassholder-domener i appen selv
 @guest\.tornygolf\.no$

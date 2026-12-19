@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1244" viewBox="0 0 1180 1244" font-family="-apple-system, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1350" viewBox="0 0 1180 1350" font-family="-apple-system, Helvetica, Arial, sans-serif">
   <defs><marker id="a" markerWidth="10" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#8A6D27"/></marker></defs>
-  <rect width="1180" height="1244" fill="#F8F6F0"/>
+  <rect width="1180" height="1350" fill="#F8F6F0"/>
   <text x="120" y="58" font-family="Georgia, serif" font-size="32" font-weight="600" fill="#8A6D27">5 · Kjør og avslutt — slik blir det</text>
   <text x="121" y="88" font-size="15" fill="#6B7770">Samme flyt, men den kan aldri låse seg. Varsler går alltid i appen først — ingen unødvendig mail.</text>
   <g font-size="13">
@@ -147,9 +147,16 @@
   <text x="782" y="1079" font-size="12.5" fill="#6B5526">fra «Planlagt» · alle på lista får beskjed,</text>
   <text x="782" y="1099" font-size="12.5" fill="#6B5526">med din hilsen · gamle varsler ryddes bort</text>
 
-  <!-- player parallel -->
-  <text x="120" y="1146" font-size="13.5" font-weight="700" fill="#1B4332">Hva spilleren opplever parallelt</text>
-  <text x="120" y="1172" font-size="13" fill="#46524B">Planlagt → «Du er påmeldt», varsel om runden flyttes eller avlyses · Pågående → taster slag, auto-purr når ferdig · Avsluttet → varsel + endelig leaderboard + «Revansje?».</text>
+  <!-- after the round: the guest gets the result (NY #3138) -->
+  <rect x="760" y="1139" width="320" height="88" rx="14" fill="#FBF6EA" stroke="#C9A961" stroke-width="1.8" stroke-dasharray="6 4"/>
+  <rect x="1006" y="1147" width="60" height="20" rx="10" fill="#C9A961"/><text x="1036" y="1161" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">#3138</text>
+  <text x="782" y="1163" font-size="14.5" font-weight="600" fill="#7A5E13">NY: resultatet til gjesten</text>
+  <text x="782" y="1185" font-size="12.5" fill="#6B5526">fra «Avsluttet» · arrangøren eller den som</text>
+  <text x="782" y="1205" font-size="12.5" fill="#6B5526">tok med gjesten sender, i appen (flyt 1)</text>
 
-  <text x="120" y="1219" font-size="12.5" fill="#9A937F">Kjernen: arrangøren mister aldri kontrollen over å få avsluttet — og runden sår den neste selv.</text>
+  <!-- player parallel -->
+  <text x="120" y="1252" font-size="13.5" font-weight="700" fill="#1B4332">Hva spilleren opplever parallelt</text>
+  <text x="120" y="1278" font-size="13" fill="#46524B">Planlagt → «Du er påmeldt», varsel om runden flyttes eller avlyses · Pågående → taster slag, auto-purr når ferdig · Avsluttet → varsel + endelig leaderboard + «Revansje?».</text>
+
+  <text x="120" y="1325" font-size="12.5" fill="#9A937F">Kjernen: arrangøren mister aldri kontrollen over å få avsluttet — og runden sår den neste selv.</text>
 </svg>
