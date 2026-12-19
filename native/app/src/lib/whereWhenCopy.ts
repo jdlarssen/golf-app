@@ -10,8 +10,9 @@
 // `courseForm.rett.*`), men de nøklene ligger ikke på main ennå, så testen kan
 // ikke låse dem før #3104 PR 2 er merget.
 //
-// Datoene lages med telefonens egne gettere, ikke `Intl`: Hermes mangler
-// ICU-tidssonene (samme valg som `readyCopy.ts`).
+// Datoene lages med telefonens egne gettere: veiviseren lager en ny runde, og
+// den står i telefonens tid (#3099). `Intl` med `timeZone` virker i Hermes, men
+// trengs ikke her (samme valg som `readyCopy.ts`).
 import type { RecentCourseCardLine } from '../../../../lib/wizard/recentCourseCards';
 import type { CourseChangeFailure } from '../data/courseChange';
 import { COURSE_CHANGE_TEXT, COURSE_TEXT } from './courseCopy';
