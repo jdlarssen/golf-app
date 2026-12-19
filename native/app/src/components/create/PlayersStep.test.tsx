@@ -155,6 +155,33 @@ describe('kortene', () => {
   });
 });
 
+describe('«Gjest» og «E-post» (#3097 tillegg 5)', () => {
+  it('står på én rad under rutene, ikke som kort i rutenettet', async () => {
+    await renderStep({ candidates: [candidate('a'), candidate('b')] });
+    const guest = screen.getByTestId('create-guest-card');
+    const email = screen.getByTestId('create-email-card');
+    // Samme rad: begge er barn av raden, og begge står utenfor rutenettet.
+    expect(guest.parent).toBe(email.parent);
+    expect(guest.parent?.props.testID).toBe('create-add-row');
+    expect(within(screen.getByTestId('create-player-grid')).queryByTestId('create-guest-card')).toBeNull();
+    expect(within(screen.getByTestId('create-player-grid')).queryByTestId('create-email-card')).toBeNull();
+    // Like brede og like høye.
+    const flat = (el: typeof guest) => StyleSheet.flatten(el.props.style);
+    expect(flat(guest).flex).toBe(1);
+    expect(flat(email).flex).toBe(1);
+    expect(flat(guest).minHeight).toBe(flat(email).minHeight);
+    expect(flat(guest).minHeight).toBeGreaterThanOrEqual(44);
+  });
+
+  it('spillerkortene er lavere: avatar på 36 pt og minst 44 pt å trykke på', async () => {
+    await renderStep({ candidates: [candidate('a')] });
+    const card = StyleSheet.flatten(screen.getByTestId('create-player-a').props.style);
+    expect(card.minHeight).toBe(78);
+    const avatar = within(screen.getByTestId('create-player-a')).getByText('SA').parent;
+    expect(StyleSheet.flatten(avatar?.props.style)).toMatchObject({ width: 36, height: 36 });
+  });
+});
+
 describe('«Tee per spiller» med kategoritegnet (kriterium 20)', () => {
   it('raden viser kategorien, og arket bytter den', async () => {
     const { onTee } = await renderStep();
