@@ -184,6 +184,7 @@ const styles = StyleSheet.create({
   title: { ...fraunces(500, 26, 29.9) },
   body: { marginHorizontal: -4, marginTop: 14 },
   profile: { marginTop: 12 },
+  // 14 inni; første felt har ingen luft over seg (`first`), så toppen er også 14.
   advancedCard: { borderWidth: 1, borderRadius: 16, padding: 14, marginTop: 12 },
   repeat: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingBottom: 12, marginTop: 18 },
   error: { marginTop: 16 },

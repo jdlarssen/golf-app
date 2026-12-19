@@ -89,7 +89,10 @@ export function FeeAndPrizes({
     <View testID="create-fee-and-prizes">
       {showFee ? (
       <>
-      {inSheet ? null : <Text style={[ui.sectionTitle, styles.section]}>{WIZARD_FEE_TEXT.paymentLegend}</Text>}
+      {/* I kortet på «Klar?» er tittelen kortets første linje, som «Scoring» i kortet over (#3097 tillegg 5). */}
+      <Text style={inSheet ? [ui.label, styles.firstInCard] : [ui.sectionTitle, styles.section]}>
+        {WIZARD_FEE_TEXT.paymentLegend}
+      </Text>
       <Text style={[ui.muted, styles.hint]}>{WIZARD_FEE_TEXT.paymentHint}</Text>
       <Field label={WIZARD_FEE_TEXT.entryFeeLabel}>
         <TextInput
@@ -202,6 +205,7 @@ export function FeeAndPrizes({
 const styles = StyleSheet.create({
   // 24 pt over «Startkontingent» i tegningen: `sectionTitle` har 16, og 8 til.
   section: { marginTop: 24 },
+  firstInCard: { marginTop: 0 },
   // 8 pt mellom overskrift og hjelpetekst, som i tegningen (kolonnens `gap`).
   hint: { marginTop: 8 },
   numbers: { fontVariant: ['tabular-nums'] },
