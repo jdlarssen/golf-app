@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   getRatingForGender,
+  playerTee,
   type TeeBoxRatings,
   type TeeGender,
 } from './teeRating';
@@ -61,5 +62,38 @@ describe('getRatingForGender', () => {
   // Unknown gender must take the same path as a missing rating-set: null.
   it('returns null for a gender outside TeeGender (no NaN rating leaks out)', () => {
     expect(getRatingForGender(fullTee, 'M' as unknown as TeeGender)).toBe(null);
+  });
+});
+
+// #3105: the player's own tee (game_players.tee_box_id) wins over the round's
+// (games.tee_box_id); null or a missing embed means the round's tee.
+describe('playerTee (#3105)', () => {
+  const round = { name: 'Gul' };
+  const own = { name: 'Rød' };
+
+  it('takes the player\'s own tee when there is one', () => {
+    expect(playerTee(own, round)).toBe(own);
+  });
+
+  it('takes the round\'s tee when the player has none (null)', () => {
+    expect(playerTee(null, round)).toBe(round);
+  });
+
+  it('takes the round\'s tee when the row was read without the column (undefined)', () => {
+    expect(playerTee(undefined, round)).toBe(round);
+  });
+
+  it('is null when neither is known', () => {
+    expect(playerTee(null, null)).toBeNull();
+    expect(playerTee(undefined, undefined)).toBeNull();
+  });
+
+  it('resolves rating-sets: the own tee\'s numbers, not the round\'s', () => {
+    expect(getRatingForGender(playerTee(partialTee, fullTee) as TeeBoxRatings, 'mens')).toBe(null);
+    expect(getRatingForGender(playerTee(null, fullTee) as TeeBoxRatings, 'mens')).toEqual({
+      slope: 122,
+      courseRating: 70.1,
+      par: 72,
+    });
   });
 });

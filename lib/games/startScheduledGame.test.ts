@@ -4,6 +4,7 @@ import { startScheduledGame } from './startScheduledGame';
 import { readStartBlock } from './startScheduledGameCore';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { roundHalfUp } from '@/lib/scoring/courseHandicap';
+import type { TeeBoxRatings } from './teeRating';
 
 /**
  * #2207: the profile gate is the `incomplete_profile_ids` RPC, not a users
@@ -2047,5 +2048,91 @@ describe('startScheduledGame — 0,5 rounds up in both frozen numbers (#2939, F3
     });
     const written = chUpdate?.args[0] as { full_course_handicap: number; raw_course_handicap: number };
     expect(roundHalfUp(written.raw_course_handicap)).toBe(written.full_course_handicap);
+  });
+});
+
+// ─── #3105: a player's own tee ───────────────────────────────────────────────
+
+/**
+ * The prod example (#3105): stableford at 100 %, four men, one from red and
+ * three from yellow, par 72 on both. Red has CR 64,6 / slope 112 for men, so
+ * index 23,6 gives 23,6 × 112 / 113 + (64,6 − 72) = 15,99 → 16. From yellow
+ * (CR 70,1 / slope 125) the same index gives 24.
+ */
+describe('startScheduledGame — spillerens egen tee (#3105)', () => {
+  const YELLOW = { ...VALID_TEE, slope_mens: 125, course_rating_mens: 70.1, par_total_mens: 72 };
+  const RED: TeeBoxRatings = { ...VALID_TEE, slope_mens: 112, course_rating_mens: 64.6, par_total_mens: 72 };
+
+  function frozenRows(supabase: unknown) {
+    return (
+      supabase as {
+        __fromCalls: Array<{ table: string; method: string; args: unknown[] }>;
+      }
+    ).__fromCalls
+      .filter(
+        (c) =>
+          c.table === 'game_players' &&
+          c.method === 'update' &&
+          'course_handicap' in (c.args[0] as Record<string, unknown>),
+      )
+      .map(
+        (c) =>
+          c.args[0] as {
+            course_handicap: number;
+            full_course_handicap: number;
+            raw_course_handicap: number;
+          },
+      );
+  }
+
+  function roster(kariTee: { tee_box_id: string | null; tee_box: TeeBoxRatings | null }) {
+    return [
+      { ...soloPlayer('jorgen', null), users: { hcp_index: 12.4 } },
+      { ...soloPlayer('kari', null), users: { hcp_index: 23.6 }, ...kariTee },
+      { ...soloPlayer('ola', null), users: { hcp_index: 8.1 } },
+      { ...soloPlayer('per', null), users: { hcp_index: 18 } },
+    ];
+  }
+
+  async function start(kariTee: { tee_box_id: string | null; tee_box: TeeBoxRatings | null }) {
+    const players = roster(kariTee);
+    const supabase = buildSupabaseMock([
+      { data: { ...makeGameRow2('stableford'), tee_boxes: YELLOW }, error: null },
+      { data: players, error: null },
+      ...passThroughQueue(players),
+    ]);
+    const result = await startScheduledGame(supabase as never, 'game-id');
+    return { result, frozen: frozenRows(supabase) };
+  }
+
+  it('spilleren fra rød fryses fra rød: 16, 16 og 15,99; de tre på gul fra gul', async () => {
+    const { result, frozen } = await start({ tee_box_id: 'tee-red', tee_box: RED });
+
+    expect(result).toEqual({ ok: true, started: false });
+    expect(frozen).toHaveLength(4);
+    const kari = frozen[1];
+    expect(kari.course_handicap).toBe(16);
+    expect(kari.full_course_handicap).toBe(16);
+    expect(kari.raw_course_handicap).toBeCloseTo(15.99, 2);
+    // Yellow: 12,4 → 11,82 → 12 · 8,1 → 7,06 → 7 · 18 → 18,01 → 18.
+    expect([frozen[0], frozen[2], frozen[3]].map((f) => f.course_handicap)).toEqual([12, 7, 18]);
+  });
+
+  it('samme spiller uten egen tee fryses fra rundens tee: 24', async () => {
+    const { frozen } = await start({ tee_box_id: null, tee_box: null });
+
+    expect(frozen[1].course_handicap).toBe(24);
+    expect(frozen[1].full_course_handicap).toBe(24);
+    expect([frozen[0], frozen[2], frozen[3]].map((f) => f.course_handicap)).toEqual([12, 7, 18]);
+  });
+
+  it('spillerens tee uten tall for kategorien stopper starten før noe skrives', async () => {
+    const { result, frozen } = await start({
+      tee_box_id: 'tee-red',
+      tee_box: { ...RED, slope_mens: null, course_rating_mens: null, par_total_mens: null },
+    });
+
+    expect(result).toMatchObject({ ok: false, reason: 'tee_missing_rating' });
+    expect(frozen).toHaveLength(0);
   });
 });

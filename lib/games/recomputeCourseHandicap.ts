@@ -10,7 +10,7 @@ import {
   readStoredTeamStrokesOverride,
   type TeamStrokesOverride,
 } from './greensomeOverridePlan';
-import { getRatingForGender, type TeeBoxRatings, type TeeGender } from './teeRating';
+import { getRatingForGender, playerTee, type TeeBoxRatings, type TeeGender } from './teeRating';
 import type { GameStatus } from './status';
 import { effectiveHcpAllowancePct, effectiveHcpMaxStrokes } from './hcpAllowance';
 import type { Json } from '@/lib/database.types';
@@ -27,7 +27,10 @@ export interface RecomputeGameRow {
   /** The frozen `game_players.course_handicap`; null before `startScheduledGame`. */
   courseHandicap: number | null;
   teeGender: TeeGender;
-  /** The game tee's rating-sets, or null when the tee is missing. */
+  /**
+   * The rating-sets of the tee the player plays from (#3105: their own, else
+   * the game's), or null when the tee is missing.
+   */
   teeRatings: TeeBoxRatings | null;
   /** `games.hcp_allowance_pct` — the format's stroke allowance. */
   allowancePct: number;
@@ -242,7 +245,9 @@ export async function recomputeCourseHandicapForUser(
 
   const { data: memberships, error: membershipError } = await admin
     .from('game_players')
-    .select('game_id, tee_gender, course_handicap, team_number')
+    .select(
+      'game_id, tee_gender, course_handicap, team_number, tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)',
+    )
     .eq('user_id', userId)
     .returns<
       {
@@ -250,6 +255,9 @@ export async function recomputeCourseHandicapForUser(
         tee_gender: TeeGender;
         course_handicap: number | null;
         team_number: number | null;
+        /** #3105: the player's own tee; null = the game's. */
+        tee_box_id: string | null;
+        tee_box: TeeBoxRatings | null;
       }[]
     >();
   if (membershipError) {
@@ -295,7 +303,8 @@ export async function recomputeCourseHandicapForUser(
       status: game?.status ?? 'draft',
       courseHandicap: m.course_handicap,
       teeGender: m.tee_gender,
-      teeRatings: game?.tee_boxes ?? null,
+      // #3105: the same tee the start froze from.
+      teeRatings: playerTee(m.tee_box, game?.tee_boxes),
       // #2210: same percentage as the freeze at start (startScheduledGameCore).
       allowancePct: game
         ? effectiveHcpAllowancePct(game.game_mode, game.hcp_allowance_pct)

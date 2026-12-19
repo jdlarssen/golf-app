@@ -55,7 +55,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import { expectOne } from '@/lib/supabase/affectedRows';
 import { scriptTargetRefusal, supabaseTargetOf } from '@/lib/supabaseTarget';
-import { getRatingForGender, type TeeBoxRatings, type TeeGender } from '@/lib/games/teeRating';
+import { getRatingForGender, playerTee, type TeeBoxRatings, type TeeGender } from '@/lib/games/teeRating';
 import {
   indexCandidates,
   planFullCourseHandicap,
@@ -84,6 +84,8 @@ type PlayerRow = {
   game_id: string;
   user_id: string;
   tee_gender: TeeGender | null;
+  /** #3105: the player's own tee; null = the game's. */
+  tee_box_id: string | null;
   course_handicap: number | null;
   full_course_handicap: number | null;
   score_differential: number | null;
@@ -154,7 +156,7 @@ async function main() {
     (chunk, from, to) =>
       admin
         .from('game_players')
-        .select('game_id, user_id, tee_gender, course_handicap, full_course_handicap, score_differential')
+        .select('game_id, user_id, tee_gender, tee_box_id, course_handicap, full_course_handicap, score_differential')
         .in('game_id', chunk)
         .not('course_handicap', 'is', null)
         .order('game_id')
@@ -163,13 +165,25 @@ async function main() {
     'game_players',
   );
 
-  const teeIds = [...new Set(games.map((g) => g.tee_box_id).filter((id): id is string => !!id))];
+  const teeIds = [
+    ...new Set(
+      [...games.map((g) => g.tee_box_id), ...players.map((p) => p.tee_box_id)].filter(
+        (id): id is string => !!id,
+      ),
+    ),
+  ];
+
   const tees = await readIn<TeeBoxRatings & { id: string }>(
     teeIds,
     (chunk, from, to) => admin.from('tee_boxes').select(TEE_SELECT).in('id', chunk).order('id').range(from, to),
     'tee_boxes',
   );
   const teeById = new Map(tees.map((t) => [t.id, t]));
+  // #3105: the tee a row's player played from — their own, else the game's.
+  const teeOf = (row: PlayerRow, game: GameRow) => {
+    const id = playerTee(row.tee_box_id, game.tee_box_id);
+    return id ? teeById.get(id) : undefined;
+  };
 
   const missing = players.filter((p) => p.full_course_handicap === null);
   const userIds = [...new Set(missing.map((p) => p.user_id))];
@@ -203,7 +217,7 @@ async function main() {
   for (const row of missing) {
     const game = gameById.get(row.game_id);
     if (!game) continue;
-    const tee = game.tee_box_id ? teeById.get(game.tee_box_id) : undefined;
+    const tee = teeOf(row, game);
     const rating = tee ? getRatingForGender(tee, row.tee_gender ?? 'mens') : null;
     const plan = planFullCourseHandicap({
       gameMode: game.game_mode,
@@ -251,9 +265,7 @@ async function main() {
       // Corrected when it came from a different number; frozen when missing.
       return p.score_differential === null || full !== p.course_handicap;
     });
-    if (relevant.length === 0 || !game.course_id || !game.tee_box_id) continue;
-    const tee = teeById.get(game.tee_box_id);
-    if (!tee) continue;
+    if (relevant.length === 0 || !game.course_id) continue;
     const holes = await selectAllRows<HoleRow>(
       (from, to) =>
         admin
@@ -276,6 +288,8 @@ async function main() {
       `scores ${short(game.id)}`,
     );
     for (const row of relevant) {
+      const tee = teeOf(row, game);
+      if (!tee) continue;
       const full = fullByRow.get(`${row.game_id}|${row.user_id}`) as number;
       const scoresByHole = new Map(
         scores.filter((s) => s.user_id === row.user_id).map((s) => [s.hole_number, s.strokes]),

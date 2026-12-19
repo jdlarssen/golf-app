@@ -27,6 +27,7 @@ describe('planTeeRemovals (#3104 B4)', () => {
     const c = client([
       { data: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], error: null },
       { data: [{ tee_box_id: 'c' }, { tee_box_id: 'c' }, { tee_box_id: null }], error: null },
+      { data: [], error: null },
     ]);
     await expect(planTeeRemovals(c, COURSE, ['a'])).resolves.toEqual({
       ok: true,
@@ -47,6 +48,29 @@ describe('planTeeRemovals (#3104 B4)', () => {
   it('a failed tee read is not «nothing to remove»', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const c = client([{ data: null, error: { message: 'boom' } }]);
+    await expect(planTeeRemovals(c, COURSE, [])).resolves.toEqual({ ok: false });
+  });
+
+  it('#3105: a tee only one player uses (their own tee) is archived, not deleted', async () => {
+    const c = client([
+      { data: [{ id: 'a' }, { id: 'red' }], error: null },
+      { data: [], error: null },
+      { data: [{ tee_box_id: 'red' }], error: null },
+    ]);
+    await expect(planTeeRemovals(c, COURSE, [])).resolves.toEqual({
+      ok: true,
+      hardDelete: ['a'],
+      archive: ['red'],
+    });
+  });
+
+  it('#3105: a failed player-tee read is not «no round uses it» either', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const c = client([
+      { data: [{ id: 'a' }], error: null },
+      { data: [], error: null },
+      { data: null, error: { message: 'boom' } },
+    ]);
     await expect(planTeeRemovals(c, COURSE, [])).resolves.toEqual({ ok: false });
   });
 

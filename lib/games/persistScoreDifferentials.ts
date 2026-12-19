@@ -4,7 +4,7 @@ import {
   computeScoreDifferential,
   type DifferentialHole,
 } from '@/lib/scoring/scoreDifferential';
-import { getRatingForGender, type TeeGender } from '@/lib/games/teeRating';
+import { getRatingForGender, playerTee, type TeeGender } from '@/lib/games/teeRating';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 import { modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
 import {
@@ -59,7 +59,10 @@ export async function persistScoreDifferentials(gameId: string): Promise<number>
         .single(),
       admin
         .from('game_players')
-        .select('user_id, tee_gender, course_handicap, full_course_handicap')
+        // #3105: and the player's own tee, when it is not the game's.
+        .select(
+          'user_id, tee_gender, course_handicap, full_course_handicap, tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)',
+        )
         .eq('game_id', gameId),
       selectAllRowsResult(
         (from, to) =>
@@ -141,9 +144,13 @@ export async function persistScoreDifferentials(gameId: string): Promise<number>
       return 0;
     }
 
-    const tee = teeRes.data;
+    const roundTee = teeRes.data;
     const holes = holesRes.data ?? [];
-    const players = playersRes.data ?? [];
+    // #3105: each player's differential uses the tee they played from.
+    const players = (playersRes.data ?? []).map((p) => ({
+      ...p,
+      tee: playerTee(p.tee_box, roundTee) ?? roundTee,
+    }));
     const scores = scoresRes.data ?? [];
 
     // Build a per-user score lookup: user_id → hole_number → strokes.
@@ -160,7 +167,7 @@ export async function persistScoreDifferentials(gameId: string): Promise<number>
     // Rows without the frozen full number (a round started by an app build from
     // before #2215, whose bundled start code does not write it): recover it the
     // way the backfill does, or leave the row without a differential.
-    const recovered = await recoverFullCourseHandicaps(admin, game, tee, players);
+    const recovered = await recoverFullCourseHandicaps(admin, game, players);
 
     // Compute and write a differential per player. Best-effort via Promise.allSettled.
     // Each task resolves to true if a row was written, false if skipped (null differential
@@ -168,7 +175,7 @@ export async function persistScoreDifferentials(gameId: string): Promise<number>
     const writes = await Promise.allSettled(
       players.map(async (player): Promise<boolean> => {
         const differential = computePlayerDifferential({
-          tee,
+          tee: player.tee,
           holes,
           gender: player.tee_gender ?? 'mens',
           scoresByHole: scoresByUser.get(player.user_id),
@@ -306,12 +313,13 @@ async function recoverFullCourseHandicaps(
     scheduled_tee_off_at: string | null;
     created_at: string;
   },
-  tee: Parameters<typeof getRatingForGender>[0],
   players: Array<{
     user_id: string;
     tee_gender: TeeGender | null;
     course_handicap: number | null;
     full_course_handicap: number | null;
+    /** #3105: the tee the player played from. */
+    tee: Parameters<typeof getRatingForGender>[0];
   }>,
 ): Promise<Map<string, number>> {
   const recovered = new Map<string, number>();
@@ -350,7 +358,7 @@ async function recoverFullCourseHandicaps(
       storedPct: game.hcp_allowance_pct,
       storedMaxStrokes: game.hcp_max_strokes,
       frozenCourseHandicap: player.course_handicap,
-      rating: getRatingForGender(tee, player.tee_gender ?? 'mens'),
+      rating: getRatingForGender(player.tee, player.tee_gender ?? 'mens'),
       candidates: indexCandidates({
         startedAt,
         history: (historyRes.data ?? []).filter((h) => h.user_id === player.user_id),

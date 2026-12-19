@@ -118,6 +118,7 @@ describe('planRosterEdit (#2210)', () => {
             team_number: 1,
             flight_number: 1,
             tee_gender: 'mens',
+            tee_box_id: null,
             course_handicap: null,
             accepted_at: NOW,
           },
@@ -126,6 +127,7 @@ describe('planRosterEdit (#2210)', () => {
             team_number: 1,
             flight_number: 1,
             tee_gender: 'ladies',
+            tee_box_id: null,
             course_handicap: null,
             accepted_at: null,
           },
@@ -134,6 +136,7 @@ describe('planRosterEdit (#2210)', () => {
             team_number: 2,
             flight_number: 2,
             tee_gender: 'mens',
+            tee_box_id: null,
             course_handicap: null,
             accepted_at: NOW,
           },
@@ -230,6 +233,7 @@ describe('planRosterEdit (#2210)', () => {
             team_number: null,
             flight_number: null,
             tee_gender: 'mens',
+            tee_box_id: null,
             course_handicap: null,
             accepted_at: null,
           },
@@ -277,15 +281,122 @@ describe('planRosterEdit (#2210)', () => {
     const plan = planRosterEdit(
       input({
         prior: [prior('a', 1, 1, 'mens')],
-        desired: [desired('a', 2, 2, 'juniors')],
+        desired: [{ ...desired('a', 2, 2, 'juniors'), tee_box_id: 'tee-red' }],
         loaded: new Set(['a']),
       }),
     );
     expect(Object.keys(plan.updates[0]!.patch).sort()).toEqual([
       'flight_number',
       'team_number',
+      'tee_box_id',
       'tee_gender',
     ]);
+  });
+});
+
+// #3105: a player's own tee. `tee_box_id` on a desired row: a tee id = this
+// tee, null = the round's tee, undefined = the form sent nothing (keep).
+describe('planRosterEdit — spillerens egen tee (#3105)', () => {
+  const withTee = <T extends PriorRosterRow | DesiredRosterRow>(row: T, tee_box_id: string | null | undefined): T => ({
+    ...row,
+    tee_box_id,
+  });
+
+  it.each<[string, RosterEditInput, RosterEditPlan]>([
+    [
+      'a tee sent and different: patch tee_box_id',
+      input({
+        prior: [prior('kari', null, 1)],
+        desired: [withTee(desired('kari', null, 1), 'tee-red')],
+        loaded: new Set(['kari']),
+      }),
+      { updates: [{ user_id: 'kari', patch: { tee_box_id: 'tee-red' } }], inserts: [], deletes: [] },
+    ],
+    [
+      'null takes the player back to the round\'s tee',
+      input({
+        prior: [withTee(prior('kari', null, 1), 'tee-red')],
+        desired: [withTee(desired('kari', null, 1), null)],
+        loaded: new Set(['kari']),
+      }),
+      { updates: [{ user_id: 'kari', patch: { tee_box_id: null } }], inserts: [], deletes: [] },
+    ],
+    [
+      'the same tee again: nothing to write',
+      input({
+        prior: [withTee(prior('kari', null, 1), 'tee-red')],
+        desired: [withTee(desired('kari', null, 1), 'tee-red')],
+        loaded: new Set(['kari']),
+      }),
+      EMPTY,
+    ],
+    [
+      'the form sent no tee (undefined): the stored tee stands',
+      input({
+        prior: [withTee(prior('kari', null, 1), 'tee-red')],
+        desired: [desired('kari', null, 1)],
+        loaded: new Set(['kari']),
+      }),
+      EMPTY,
+    ],
+    [
+      'a new player carries the tee in the insert',
+      input({
+        prior: [],
+        desired: [withTee(desired('kari', null, 1, 'mens'), 'tee-red')],
+        loaded: new Set(),
+      }),
+      {
+        updates: [],
+        inserts: [
+          {
+            user_id: 'kari',
+            team_number: null,
+            flight_number: 1,
+            tee_gender: 'mens',
+            tee_box_id: 'tee-red',
+            course_handicap: null,
+            accepted_at: null,
+          },
+        ],
+        deletes: [],
+      },
+    ],
+    [
+      'the course changed: every stored tee goes back to the round\'s, a late sign-up too',
+      input({
+        prior: [
+          withTee(prior('kari', null, 1), 'tee-red'),
+          withTee(prior('ola', null, 1), 'tee-white'),
+          withTee(prior('late', null, 1), 'tee-red'),
+          prior('per', null, 1),
+        ],
+        desired: [desired('kari', null, 1), withTee(desired('ola', null, 1), null), desired('per', null, 1)],
+        loaded: new Set(['kari', 'ola', 'per']),
+        courseChanged: true,
+      }),
+      {
+        updates: [
+          { user_id: 'kari', patch: { tee_box_id: null } },
+          { user_id: 'ola', patch: { tee_box_id: null } },
+          { user_id: 'late', patch: { tee_box_id: null } },
+        ],
+        inserts: [],
+        deletes: [],
+      },
+    ],
+    [
+      'the course changed and a tee on the new course was picked: the pick stands',
+      input({
+        prior: [withTee(prior('kari', null, 1), 'tee-red')],
+        desired: [withTee(desired('kari', null, 1), 'tee-new-yellow')],
+        loaded: new Set(['kari']),
+        courseChanged: true,
+      }),
+      { updates: [{ user_id: 'kari', patch: { tee_box_id: 'tee-new-yellow' } }], inserts: [], deletes: [] },
+    ],
+  ])('%s', (_label, planInput, expected) => {
+    expect(planRosterEdit(planInput)).toEqual(expected);
   });
 });
 
@@ -321,6 +432,7 @@ describe('touchesCupRoster (#2210)', () => {
     team_number: 1,
     flight_number: 1,
     tee_gender: 'mens' as const,
+    tee_box_id: null,
     course_handicap: null,
     accepted_at: null,
   };

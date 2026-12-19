@@ -9,6 +9,7 @@ import { expectAffected, expectOne } from '@/lib/supabase/affectedRows';
 import type { GameStatus } from './status';
 import {
   getRatingForGender,
+  playerTee,
   type TeeBoxRatings,
   type TeeGender,
 } from './teeRating';
@@ -131,6 +132,9 @@ type StartRosterRow = {
   flight_number: number | null;
   withdrawn_at: string | null;
   users: { hcp_index: number | string } | null;
+  /** #3105: the player's own tee; null = the game's. */
+  tee_box_id: string | null;
+  tee_box: TeeBoxRatings | null;
 };
 
 export type ReadStartInputsResult =
@@ -193,10 +197,11 @@ export async function readStartInputs(
 
   // All players + their hcp_index + tee_gender, and team_number,
   // flight_number + withdrawn_at for the side, team and flight guards.
+  // #3105: and the player's own tee, when it is not the game's.
   const { data: rosterData, error: rosterError } = await supabase
     .from('game_players')
     .select(
-      'user_id, tee_gender, team_number, flight_number, withdrawn_at, users!game_players_user_id_fkey(hcp_index)',
+      'user_id, tee_gender, team_number, flight_number, withdrawn_at, users!game_players_user_id_fkey(hcp_index), tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)',
     )
     .eq('game_id', gameId)
     .returns<StartRosterRow[]>();
@@ -255,6 +260,7 @@ export async function readStartInputs(
         withdrawnAt: r.withdrawn_at,
         // defensive — FK constraint should prevent a missing users row
         hasUser: r.users != null,
+        tee: r.tee_box,
       })),
       pendingUserIds,
     },
@@ -375,13 +381,15 @@ export async function startScheduledGameCore(
   }
 
   // 3. Compute course_handicap per player using their gender-specific
-  //    rating-set on the game's tee. Supabase returns numerics as strings
-  //    in some configs, hence the Number() coercion on hcp_index.
+  //    rating-set on the tee they play from: their own (#3105), else the
+  //    game's. Supabase returns numerics as strings in some configs, hence
+  //    the Number() coercion on hcp_index.
   const frozenPlayers: GreensomeStartPlayer[] = [];
   for (const row of roster) {
     if (!row.users) continue; // defensive — FK constraint should prevent this
     // Defensive: `startBlockReason` already refused a missing tee or rating.
-    const rating = game.tee_boxes && getRatingForGender(game.tee_boxes, row.tee_gender);
+    const tee = playerTee(row.tee_box, game.tee_boxes);
+    const rating = tee && getRatingForGender(tee, row.tee_gender);
     if (!rating) return { ok: false, reason: 'tee_missing_rating' };
     const raw = rawCourseHandicap({
       hcpIndex: Number(row.users.hcp_index),

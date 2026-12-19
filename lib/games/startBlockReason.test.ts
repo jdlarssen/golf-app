@@ -390,3 +390,27 @@ describe('startBlockReason — uneven teams (#2569)', () => {
     ).toBeNull();
   });
 });
+
+// #3105: a player with their own tee is checked against that tee's rating-set,
+// not the round's.
+describe('startBlockReason — the player\'s own tee (#3105)', () => {
+  it('own tee without a rating for the category → tee_missing_rating, though the round\'s tee has it', () => {
+    expect(
+      startBlockReason(input({ roster: [row('u1'), row('u2', { teeGender: 'ladies', tee: NO_LADIES })] })),
+    ).toEqual({ reason: 'tee_missing_rating' });
+  });
+
+  it('own tee with the rating → starts, though the round\'s tee lacks it', () => {
+    expect(
+      startBlockReason(
+        input({ tee: NO_LADIES, roster: [row('u1'), row('u2', { teeGender: 'ladies', tee: TEE })] }),
+      ),
+    ).toBeNull();
+  });
+
+  it('no own tee (null) → the round\'s tee decides', () => {
+    expect(
+      startBlockReason(input({ tee: NO_LADIES, roster: [row('u1'), row('u2', { teeGender: 'ladies', tee: null })] })),
+    ).toEqual({ reason: 'tee_missing_rating' });
+  });
+});

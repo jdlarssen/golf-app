@@ -206,6 +206,7 @@ function player(overrides: Partial<WeeklyRepeatPlayer> = {}): WeeklyRepeatPlayer
     team_number: null,
     flight_number: 1,
     tee_gender: 'mens',
+    tee_box_id: null,
     withdrawn_at: null,
     ...overrides,
   };
@@ -352,6 +353,7 @@ describe('buildWeeklyRepeatInsert', () => {
         team_number: null,
         flight_number: 1,
         tee_gender: 'mens',
+        tee_box_id: null,
         course_handicap: null,
         accepted_at: NOW,
       },
@@ -361,9 +363,25 @@ describe('buildWeeklyRepeatInsert', () => {
         team_number: null,
         flight_number: 2,
         tee_gender: 'ladies',
+        tee_box_id: null,
         course_handicap: null,
         accepted_at: null,
       },
+    ]);
+  });
+
+  it('#3105: a player\'s own tee goes with the category (same course)', () => {
+    const { players } = buildWeeklyRepeatInsert(
+      source(),
+      [player({ user_id: 'kari', tee_gender: 'mens', tee_box_id: 'tee-red' }), player({ user_id: 'ola' })],
+      NEXT,
+      'Bogstad',
+      opts,
+    );
+
+    expect(players.map((p) => [p.user_id, p.tee_gender, p.tee_box_id])).toEqual([
+      ['kari', 'mens', 'tee-red'],
+      ['ola', 'mens', null],
     ]);
   });
 

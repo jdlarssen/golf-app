@@ -252,3 +252,48 @@ describe('persistScoreDifferentials — netto dobbeltbogey av fullt banehandicap
     expect(historyCalls.some((c) => c.method === 'order' && c.args[0] === 'id')).toBe(true);
   });
 });
+
+// #3105: the score differential uses the player's own tee. 18 holes, adjusted
+// gross 90 (5 on every par 4, under the net double bogey at course handicap
+// 16 and 24). From red: (113 / 112) × (90 − 64,6) = 25,6. From yellow:
+// (113 / 125) × (90 − 70,1) = 18,0.
+describe('persistScoreDifferentials — spillerens egen tee (#3105)', () => {
+  const YELLOW = { ...TEE, slope_mens: 125, course_rating_mens: 70.1, par_total_mens: 72 };
+  const RED = { ...TEE, slope_mens: 112, course_rating_mens: 64.6, par_total_mens: 72 };
+
+  function mockRound() {
+    const players = [
+      { user_id: 'kari', tee_gender: 'mens', course_handicap: 16, full_course_handicap: 16, tee_box_id: 'tee-red', tee_box: RED },
+      { user_id: 'ola', tee_gender: 'mens', course_handicap: 24, full_course_handicap: 24, tee_box_id: null, tee_box: null },
+    ];
+    adminMock = buildSupabaseMock([], {}, {
+      byTable: {
+        games: [
+          {
+            data: { course_id: 'course-1', tee_box_id: 'tee-yellow', game_mode: 'stableford' },
+            error: null,
+          },
+        ],
+        game_players: [
+          { data: players, error: null },
+          { data: [{ user_id: 'kari' }], error: null },
+          { data: [{ user_id: 'ola' }], error: null },
+        ],
+        scores: [{ data: [...eighteenHoles('kari'), ...eighteenHoles('ola')], error: null }],
+        course_holes: [{ data: HOLES, error: null }],
+        tee_boxes: [{ data: YELLOW, error: null }],
+      },
+    });
+  }
+
+  it('fra rød: 25,6 med 64,6 og 112; fra rundens gule tee: 18,0', async () => {
+    mockRound();
+
+    expect(await persistScoreDifferentials(GAME_ID)).toBe(2);
+    // The writes go out in roster order: Kari, then Ola.
+    expect(updates().map((w) => w.args[0])).toEqual([
+      { score_differential: 25.6 },
+      { score_differential: 18 },
+    ]);
+  });
+});
