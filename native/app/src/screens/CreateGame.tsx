@@ -163,6 +163,8 @@ import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../componen
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { deviceTimeZone } from '../lib/deviceTimeZone';
+import { zoneOffsetLabel } from '../../../../lib/format/zoneTime';
 
 const STEPS = ['type', 'format', 'course', 'players', 'summary'] as const;
 type Step = (typeof STEPS)[number];
@@ -753,6 +755,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       teeBoxId,
       // «Nå»: tiden settes ved publisering (`publishGame`), så den står tom her.
       teeOffAt: teeOffNow ? null : teeOffInstant(teeOff),
+      // #3099: runden husker sonen telefonen står i.
+      timezone: deviceTimeZone(),
       teeOffNow,
       startType,
       teeIntervalMinutes: teeInterval,
@@ -1550,7 +1554,7 @@ export function readyChecklistRows({
         : teeOffPast
           ? READY_TEXT.teeOffPast
           : when
-            ? checklistTeeOffText(when)
+            ? withZoneLine(checklistTeeOffText(when), draft)
             : '',
       onEdit: () => goTo('course'),
     },
@@ -1564,6 +1568,17 @@ export function readyChecklistRows({
   ];
 }
 
+
+/**
+ * #3099: på «Klar?» står hvilken tid klokka er i når telefonen ikke står i norsk
+ * tid («… kl. 10:00 · Telefonens tid, 3 timer foran norsk tid»). En runde i Norge
+ * får teksten som før.
+ */
+function withZoneLine(text: string, draft: GameDraft): string {
+  const zone = draft.timezone;
+  if (!zone || zone === 'Europe/Oslo' || !draft.teeOffAt) return text;
+  return `${text} · ${zoneOffsetLabel(zone, draft.teeOffAt, 'no')}`;
+}
 
 /** Lagstørrelsen i et format med lag, ellers 1. */
 function effectiveTeamSizeFor(mode: AppGameMode, setup: ModeSetup | undefined): number {
