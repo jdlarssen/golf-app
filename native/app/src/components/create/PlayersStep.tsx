@@ -541,15 +541,10 @@ function PlayerCard({
           {nameInitials(person.pending ? null : person.name)}
         </Text>
       </View>
-      {/* Et fornavn på 8–10 tegn (Kristian, Marianne, Alexander) er 53–66 pt i 12 pt
-          halvfet, mot 69 pt tekstbredde i et kort på en 390 pt bred telefon: det
-          krymper til 80 % før «…» tar over. Høyden endres ikke. */}
-      <Text
-        style={[styles.cardName, { color: colors.text }]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.8}
-      >
+      {/* Alle navn står i samme størrelse (11,5 pt halvfet), så en rad ser jevn ut.
+          Et fornavn på 8–11 tegn (Kristian, Marianne, Alexander) er 51–69 pt, mot 69 pt
+          tekstbredde i et kort på en 390 pt bred telefon; lengre navn kuttes med «…». */}
+      <Text style={[styles.cardName, { color: colors.text }]} numberOfLines={1}>
         {shown}
       </Text>
       {person.pending ? (
@@ -635,7 +630,7 @@ const styles = StyleSheet.create({
   dimmed: { opacity: 0.5 },
   avatar: { width: 36, height: 36, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   initials: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
-  cardName: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold, maxWidth: '100%' },
+  cardName: { ...interLine(11.5, 15), fontFamily: FONTS.sansSemiBold, maxWidth: '100%' },
   cardHcp: { ...interLine(10, 13) },
   waiting: { borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1 },
   waitingText: { ...interLine(10, 13), fontFamily: FONTS.sansSemiBold },
