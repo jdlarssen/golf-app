@@ -5,9 +5,9 @@ import { formatMessage } from './kavalkadeCopy';
 
 export const TOPPLISTE_TEXT = {
   heading: 'Toppliste',
-  /** Toppen sier hvor du kom fra, som Varsler: siden åpnes fra profilmenyen. */
-  kicker: 'Profil',
-  backLabel: 'Tilbake til profil',
+  /** Toppen sier hvor du kom fra, som Varsler: siden åpnes fra Klubbhuset (#3101). */
+  kicker: 'Klubbhuset',
+  backLabel: 'Tilbake til Klubbhuset',
   subtitleSeason: 'Hele Tørny · sesongen {year}',
   /** Før sesongen er kjent (lasting, uten nett, feil). */
   subtitle: 'Hele Tørny',
@@ -70,6 +70,7 @@ export const TOPPLISTE_TEXT = {
   aeresSubtitle: 'Hole-in-one og albatross i Tørny',
   /** Toppen sier hvor siden ble åpnet fra (tegningen viser «Toppliste»). */
   aeresKickerHome: 'Hjem',
+  aeresKickerKlubbhus: 'Klubbhuset',
   aeresLinkSubtitle: 'Hole-in-one og albatross, alle år',
   aeresNewestHoleInOne: 'Nyeste hole-in-one',
   aeresNewestAlbatross: 'Nyeste albatross',
@@ -96,8 +97,9 @@ export function topplisteT(key: TopplisteKey, values?: Record<string, string | n
 }
 
 /** Ordet i toppen på Æreslista (#2894): hvor den ble åpnet fra, og bare pila fra et varsel. */
-export function aereslisteKicker(from: 'toppliste' | 'home' | 'notification' | undefined): string {
+export function aereslisteKicker(from: 'toppliste' | 'home' | 'klubbhus' | 'notification' | undefined): string {
   if (from === 'toppliste') return TOPPLISTE_TEXT.heading;
   if (from === 'home') return TOPPLISTE_TEXT.aeresKickerHome;
+  if (from === 'klubbhus') return TOPPLISTE_TEXT.aeresKickerKlubbhus;
   return '';
 }

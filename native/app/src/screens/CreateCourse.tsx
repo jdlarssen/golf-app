@@ -8,14 +8,14 @@
 // Android-tilbake lukker skjemaet uten spørsmål, som `EditProfile`. Mens lagringen
 // pågår, gjør tilbake ingenting, som publiseringen i veiviseren.
 //
-// **Fra Klubbhuset** (#3101, `returnTo: 'Klubbhus'`): en lagret bane fører tilbake
-// til Klubbhuset, der den står i lista. Det samme gjør «Bruk denne»: banen finnes
+// **Fra banesiden** (#3101, `returnTo: 'Courses'`): en lagret bane fører tilbake
+// til banesiden i Klubbhuset, der den står i lista. Det samme gjør «Bruk denne»: banen finnes
 // alt, og den står i søket der.
 //
 // **«Rett banen»** (#3101 PR 2, `courseId`): samme skjema, fylt ut med banen.
 // Overskriften og knappen sier om endringen lagres med en gang eller blir et
 // forslag til admin (`courseEditMode`, bare for ordene). Ruta avgjør selv
-// (`saveCourseChange`). Svaret fører tilbake til Klubbhuset med kvitteringen.
+// (`saveCourseChange`). Svaret fører tilbake til banesiden med kvitteringen.
 // Appen skriver aldri selv til banetabellene.
 //
 // **Skjermen kjenner ingen regel.** Knappen spør `courseDraftProblem`, og den spør
@@ -137,7 +137,7 @@ function ChangeCourse({
     const result = await saveCourseChange(courseId, parsed, loaded.loadedAt);
     if (!result.ok) return { ok: false, message: describeCourseChangeFailure(result.reason) };
     const notice = result.mode === 'saved' ? 'course_saved' : 'course_proposed';
-    return { ok: true, leave: () => backTo(navigation, 'Klubbhus', { notice, courseName: parsed.name }) };
+    return { ok: true, leave: () => backTo(navigation, 'Courses', { notice, courseName: parsed.name }) };
   };
   return (
     <CourseFormScreen
@@ -176,7 +176,7 @@ function ChangeCourse({
 
 /**
  * Selve skjemaet. Uten `submit` er det «Ny bane» (`createCourse`, tilbake til
- * veiviseren eller Klubbhuset); med `submit` er det «Rett banen».
+ * veiviseren eller banesiden); med `submit` er det «Rett banen».
  */
 function CourseFormScreen({
   navigation,
@@ -198,9 +198,9 @@ function CourseFormScreen({
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const fromKlubbhus = route.params.returnTo === 'Klubbhus';
+  const fromCourses = route.params.returnTo === 'Courses';
   const leave = (courseId: string) =>
-    fromKlubbhus ? backTo(navigation, 'Klubbhus') : backTo(navigation, 'CreateGame', { createdCourseId: courseId });
+    fromCourses ? backTo(navigation, 'Courses') : backTo(navigation, 'CreateGame', { createdCourseId: courseId });
 
   const scroll = useRef<ScrollView>(null);
 

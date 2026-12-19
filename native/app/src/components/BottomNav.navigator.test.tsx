@@ -16,6 +16,7 @@ import { fetchInboxUnreadCount } from '../data/inbox';
 import { ENABLED_TABS } from '../lib/tabBar';
 import type { RootStackParamList } from '../navigation';
 import { CreateCourse } from '../screens/CreateCourse';
+import { Courses } from '../screens/Courses';
 import { Klubbhus } from '../screens/Klubbhus';
 import { SessionProvider } from '../session';
 import { TabBarFrame } from './BottomNav';
@@ -98,6 +99,8 @@ async function renderApp() {
               <Stack.Screen name="EndGame" component={Stub} />
               <Stack.Screen name="Leaderboard" component={Stub} />
               <Stack.Screen name="Klubbhus" component={Klubbhus} />
+              <Stack.Screen name="Courses" component={Courses} />
+              <Stack.Screen name="Toppliste" component={Stub} />
               <Stack.Screen name="CreateCourse" component={CreateCourse} />
             </Stack.Navigator>
           </TabBarFrame>
@@ -189,7 +192,7 @@ it.each(['Hole', 'CreateGame', 'CreateCup'] as const)('menyen står ikke på %s'
 
 it('menyen står ikke på «Ny bane»', async () => {
   await renderApp();
-  await go('CreateCourse', { returnTo: 'Klubbhus' });
+  await go('CreateCourse', { returnTo: 'Courses' });
   expect(await screen.findByTestId('create-course-screen')).toBeTruthy();
   expect(screen.queryByTestId('bottom-nav')).toBeNull();
 });
@@ -269,30 +272,51 @@ it('Innboks som fane: prikken følger tallet fra serveren', async () => {
 });
 
 describe('Klubbhuset', () => {
-  it('fanen åpner Klubbhuset, markert, med «Baner»', async () => {
+  // Fanen åpner menyen, og «Baner» er raden som fører til banesiden.
+  async function openCourses() {
+    await renderApp();
+    await fireEvent.press(await screen.findByTestId('tab-clubhouse'));
+    await fireEvent.press(await screen.findByTestId('klubbhus-row-courses'));
+  }
+
+  it('fanen åpner Klubbhuset, markert, med menyen', async () => {
     await renderApp();
     await fireEvent.press(await screen.findByTestId('tab-clubhouse'));
     expect(stack()).toEqual(['Home', 'Klubbhus']);
     expect(selected()).toEqual(['tab-clubhouse']);
     expect(await screen.findByRole('header', { name: 'Klubbhuset' })).toBeTruthy();
-    expect(screen.getByTestId('klubbhus-section-courses')).toBeTruthy();
+    expect(screen.getByTestId('klubbhus-section-club')).toBeTruthy();
   });
 
-  it('«Bruk denne» i «Ny bane» fra Klubbhuset fører tilbake til Klubbhuset', async () => {
+  it('«Baner» åpner banesiden, og Klubbhuset står markert', async () => {
+    await openCourses();
+    expect(stack()).toEqual(['Home', 'Klubbhus', 'Courses']);
+    expect(selected()).toEqual(['tab-clubhouse']);
+    expect(await screen.findByTestId('klubbhus-add-course')).toBeTruthy();
+  });
+
+  it('Topplista åpnet fra Klubbhuset har Klubbhuset markert', async () => {
+    await renderApp();
+    await fireEvent.press(await screen.findByTestId('tab-clubhouse'));
+    await fireEvent.press(await screen.findByTestId('klubbhus-row-toppliste'));
+    expect(stack()).toEqual(['Home', 'Klubbhus', 'Toppliste']);
+    expect(selected()).toEqual(['tab-clubhouse']);
+  });
+
+  it('«Bruk denne» i «Ny bane» fra banesiden fører tilbake til banesiden', async () => {
     const { fetchSimilarCourses } = require('../data/similarCourses') as { fetchSimilarCourses: jest.Mock };
     fetchSimilarCourses.mockResolvedValueOnce([
       { id: 'c-losby', name: 'Losby Golfklubb', holeCount: 18, par: 72, teeCount: 1, roundCount: 3 },
     ]);
-    await renderApp();
-    await fireEvent.press(await screen.findByTestId('tab-clubhouse'));
+    await openCourses();
     await fireEvent.press(await screen.findByTestId('klubbhus-add-course'));
     await fireEvent.changeText(await screen.findByTestId('course-name'), 'Losby');
     await fireEvent.press(await screen.findByTestId('similar-course-c-losby', {}, { timeout: 2000 }));
-    expect(stack()).toEqual(['Home', 'Klubbhus']);
+    expect(stack()).toEqual(['Home', 'Klubbhus', 'Courses']);
     expect(selected()).toEqual(['tab-clubhouse']);
   });
 
-  it('et trykk på en bane åpner «Rett banen», og svaret står som kvittering i Klubbhuset (PR 2)', async () => {
+  it('et trykk på en bane åpner «Rett banen», og svaret står som kvittering på banesiden (PR 2)', async () => {
     (fetchOwnCourses as jest.Mock).mockResolvedValue([
       { id: 'c-losby', name: 'Losby Golfklubb', holeCount: 18, par: 72, teeCount: 1 },
     ]);
@@ -329,28 +353,26 @@ describe('Klubbhuset', () => {
       },
     });
     (saveCourseChange as jest.Mock).mockResolvedValueOnce({ ok: true, mode: 'proposed' });
-    await renderApp();
-    await fireEvent.press(await screen.findByTestId('tab-clubhouse'));
+    await openCourses();
     await fireEvent.press(await screen.findByTestId('klubbhus-course-c-losby'));
-    expect(stack()).toEqual(['Home', 'Klubbhus', 'CreateCourse']);
+    expect(stack()).toEqual(['Home', 'Klubbhus', 'Courses', 'CreateCourse']);
     expect(screen.queryByTestId('bottom-nav')).toBeNull();
 
     await fireEvent.changeText(await screen.findByTestId('course-name'), 'Losby GK');
     await fireEvent.press(screen.getByTestId('course-save'));
 
-    expect(stack()).toEqual(['Home', 'Klubbhus']);
-    expect(await screen.findByTestId('klubbhus-notice-course_proposed')).toBeTruthy();
+    expect(stack()).toEqual(['Home', 'Klubbhus', 'Courses']);
+    expect(await screen.findByTestId('courses-notice-course_proposed')).toBeTruthy();
     expect(selected()).toEqual(['tab-clubhouse']);
   });
 
-  it('«Legg til en bane» lagrer og fører tilbake til Klubbhuset, med banen i lista', async () => {
+  it('«Legg til en bane» lagrer og fører tilbake til banesiden, med banen i lista', async () => {
     (createCourse as jest.Mock).mockResolvedValueOnce({ ok: true, courseId: 'c-new' });
-    await renderApp();
-    await fireEvent.press(await screen.findByTestId('tab-clubhouse'));
+    await openCourses();
     expect(await screen.findByTestId('klubbhus-own-empty')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('klubbhus-add-course'));
-    expect(stack()).toEqual(['Home', 'Klubbhus', 'CreateCourse']);
+    expect(stack()).toEqual(['Home', 'Klubbhus', 'Courses', 'CreateCourse']);
     await fireEvent.changeText(await screen.findByTestId('course-name'), 'Ny bane');
     for (let hole = 1; hole <= 18; hole++) {
       await fireEvent.changeText(screen.getByTestId(`course-index-1-${hole}`), String(hole));
@@ -364,7 +386,7 @@ describe('Klubbhuset', () => {
     ]);
     await fireEvent.press(screen.getByTestId('course-save'));
 
-    expect(stack()).toEqual(['Home', 'Klubbhus']);
+    expect(stack()).toEqual(['Home', 'Klubbhus', 'Courses']);
     expect(await screen.findByTestId('klubbhus-course-c-new')).toHaveTextContent('Ny bane18 hull · par 72 · 1 tee');
     expect(selected()).toEqual(['tab-clubhouse']);
   });

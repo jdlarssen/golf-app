@@ -53,14 +53,14 @@ const LAYOUT = { name: 'Losby GK', nineHoles: false, holes: HOLES, teeBoxes: [GU
 
 function renderChange() {
   const navigation = {
-    ...stackNavigation([{ name: 'Home' }, { name: 'Klubbhus' }, { name: 'CreateCourse' }]),
+    ...stackNavigation([{ name: 'Home' }, { name: 'Courses' }, { name: 'CreateCourse' }]),
     setOptions: jest.fn(),
   };
   const view = render(
     <SessionProvider value={{ userId: 'me', email: 'kari@example.test' }}>
       <CreateCourse
         navigation={navigation as unknown as ScreenProps<'CreateCourse'>['navigation']}
-        route={{ key: 'CreateCourse-1', name: 'CreateCourse', params: { courseId: 'c-losby', returnTo: 'Klubbhus' } }}
+        route={{ key: 'CreateCourse-1', name: 'CreateCourse', params: { courseId: 'c-losby', returnTo: 'Courses' } }}
       />
     </SessionProvider>,
   );
@@ -104,7 +104,7 @@ it('din egen bane: «Rett banen», skjemaet fylt ut, og «Lagre» lagrer og går
     ['t-gul', 'Gul'],
     [null, 'Rød'],
   ]);
-  expect(navigation.popTo).toHaveBeenCalledWith('Klubbhus', { notice: 'course_saved', courseName: 'Losby GK' });
+  expect(navigation.popTo).toHaveBeenCalledWith('Courses', { notice: 'course_saved', courseName: 'Losby GK' });
   expect(createCourse).not.toHaveBeenCalled();
 });
 
@@ -125,7 +125,7 @@ it('en fast bane: «Foreslå en endring», ditt ventende forslag, og «Send fors
 
   await fireEvent.changeText(screen.getByTestId('course-name'), 'Losby Golfklubb');
   await fireEvent.press(screen.getByTestId('course-save'));
-  expect(navigation.popTo).toHaveBeenCalledWith('Klubbhus', { notice: 'course_proposed', courseName: 'Losby Golfklubb' });
+  expect(navigation.popTo).toHaveBeenCalledWith('Courses', { notice: 'course_proposed', courseName: 'Losby Golfklubb' });
 });
 
 it.each([
