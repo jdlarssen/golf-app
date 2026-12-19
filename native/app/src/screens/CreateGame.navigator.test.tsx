@@ -182,14 +182,11 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
     expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home', 'GameReady']);
     expect(ref.getRootState()?.routes[1]?.params).toEqual({ gameId: 'new-game-1' });
 
-    // «Gå til spillet» legger spillet oppå, og tilbake fra spillet gir kvitteringen, som nettet.
+    // «Gå til spillet» bytter kvitteringen ut med spillet (orkestratorens valg 19.12),
+    // så tilbake fra spillet er Hjem, og «… er klar» kommer aldri tilbake.
     await fireEvent.press(await screen.findByTestId('game-ready-go-to-game'));
-    expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home', 'GameReady', 'GameHome']);
-    expect(ref.getRootState()?.routes[2]?.params).toEqual({ gameId: 'new-game-1' });
-    await pressBack();
-    expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home', 'GameReady']);
-    expect(await screen.findByTestId('game-ready-title')).toHaveTextContent('Losby 18. des er klar');
-    // Tilbake fra kvitteringen er Hjem, aldri veiviseren.
+    expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home', 'GameHome']);
+    expect(ref.getRootState()?.routes[1]?.params).toEqual({ gameId: 'new-game-1' });
     await pressBack();
     expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home']);
   });
