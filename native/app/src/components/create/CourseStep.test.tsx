@@ -6,7 +6,8 @@
 // jest.config.js pinner TZ=UTC, så telefonens klokke og UTC er det samme her.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikken heises over importene og må bruke require */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { useState } from 'react';
+import { Platform, StyleSheet } from 'react-native';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import type { CourseChangeResult } from '../../data/courseChange';
 import type { CourseOption } from '../../data/createGame';
@@ -32,6 +33,9 @@ const COURSES: CourseOption[] = [
   { id: 'oslo', name: 'Oslo GK', tees: [] },
 ];
 
+// #3097 tillegg 5: linjene er sammenfoldet til de åpnes, så innholdet leses etter ett trykk.
+const openLine = (id: 'course' | 'tee' | 'teeoff') => fireEvent.press(screen.getByTestId(`create-${id}-line`));
+
 function props(over: Partial<Parameters<typeof CourseStep>[0]> = {}) {
   return {
     courses: COURSES,
@@ -49,6 +53,140 @@ function props(over: Partial<Parameters<typeof CourseStep>[0]> = {}) {
     ...over,
   };
 }
+
+/** Foreldrene (`CreateGame`): banevalget nullstiller teen, og en bane med én tee får den valgt. */
+function Parent({ initial = {} }: { initial?: { courseId?: string | null; teeBoxId?: string | null } }) {
+  const [courseId, setCourseId] = useState<string | null>(initial.courseId ?? null);
+  const [teeBoxId, setTeeBoxId] = useState<string | null>(initial.teeBoxId ?? null);
+  return (
+    <CourseStep
+      {...props({ courseId, teeBoxId })}
+      courses={[...COURSES, { id: 'solo', name: 'Solo GK', tees: [{ id: 'enkel', name: 'Hvit', color: 'white', hasMens: true, hasLadies: true, hasJuniors: false }] }]}
+      onCourse={(id) => {
+        setCourseId(id);
+        const tees = [...COURSES, { id: 'solo', tees: [{ id: 'enkel' }] }].find((c) => c.id === id)?.tees ?? [];
+        setTeeBoxId(tees.length === 1 ? tees[0]!.id : null);
+      }}
+      onTee={setTeeBoxId}
+    />
+  );
+}
+
+describe('kortet «Bane og tidspunkt» (#3097 tillegg 5)', () => {
+  it('uten bane står Bane åpen, og Tee sier «Velg bane først», dempet og uten pil', async () => {
+    await render(<CourseStep {...props()} />);
+    expect(screen.getByText('Bane og tidspunkt')).toBeTruthy();
+    expect(screen.getByTestId('create-course-value')).toHaveTextContent('Velg bane');
+    expect(screen.getByTestId('create-course-list')).toBeTruthy();
+    expect(screen.getByTestId('create-tee-no-course')).toHaveTextContent('Velg bane først');
+    expect(screen.getByTestId('create-tee-line').props.accessibilityState).toMatchObject({ disabled: true });
+    // Pila er dekor for skjermleseren (skjult), så den leses med skjulte elementer.
+    expect(screen.queryByTestId('create-tee-line-arrow', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId('create-course-line-arrow', { includeHiddenElements: true })).toBeTruthy();
+    // Et trykk på en dempet linje åpner ingenting.
+    await fireEvent.press(screen.getByTestId('create-tee-line'));
+    expect(screen.queryByTestId('create-tee-buttons')).toBeNull();
+    expect(screen.getByTestId('create-course-list')).toBeTruthy();
+  });
+
+  it('linjene viser det som er valgt: bane, tee med prikk og tee-off', async () => {
+    const { rerender } = await render(<CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul' })} />);
+    expect(screen.getByTestId('create-course-value')).toHaveTextContent('Losby Golfklubb');
+    expect(screen.getByTestId('create-tee-value')).toHaveTextContent('Gul');
+    expect(within(screen.getByTestId('create-tee-line')).getByTestId('tee-dot-yellow')).toBeTruthy();
+    expect(screen.getByTestId('create-teeoff-value')).toHaveTextContent('Lør. 19. des. kl. 09:00');
+    // Alt er valgt, så alle tre linjene står sammenfoldet.
+    expect(screen.queryByTestId('create-course-list')).toBeNull();
+    expect(screen.queryByTestId('create-tee-buttons')).toBeNull();
+    expect(screen.queryByTestId('create-teeoff')).toBeNull();
+    expect(screen.getByTestId('create-teeoff-line').props.accessibilityLabel).toBe('Tee-off, Lør. 19. des. kl. 09:00');
+
+    await rerender(<CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul' })} teeOffNow={{ value: true, onChange: jest.fn() }} />);
+    expect(screen.getByTestId('create-teeoff-value')).toHaveTextContent('Nå');
+  });
+
+  it('et trykk åpner linja på stedet, og bare én linje er åpen', async () => {
+    await render(<CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul' })} />);
+    await openLine('tee');
+    expect(screen.getByTestId('create-tee-buttons')).toBeTruthy();
+    expect(screen.getByTestId('create-tee-line').props.accessibilityState).toMatchObject({ expanded: true });
+    await openLine('teeoff');
+    expect(screen.queryByTestId('create-tee-buttons')).toBeNull();
+    expect(screen.getByTestId('create-teeoff')).toBeTruthy();
+    // Et nytt trykk lukker den.
+    await openLine('teeoff');
+    expect(screen.queryByTestId('create-teeoff')).toBeNull();
+  });
+
+  it('en bane foldes sammen når den er valgt, og Tee åpnes når ingen tee er valgt', async () => {
+    await render(<Parent />);
+    await fireEvent.press(screen.getByTestId('create-course-losby'));
+    expect(screen.queryByTestId('create-course-list')).toBeNull();
+    expect(screen.getByTestId('create-course-value')).toHaveTextContent('Losby Golfklubb');
+    expect(screen.getByTestId('create-tee-buttons')).toBeTruthy();
+    expect(screen.getByTestId('create-tee-value')).toHaveTextContent('Velg tee');
+  });
+
+  it('en bane med én tee har teen valgt, så Tee blir stående sammenfoldet', async () => {
+    await render(<Parent />);
+    await fireEvent.press(screen.getByTestId('create-course-solo'));
+    expect(screen.queryByTestId('create-course-list')).toBeNull();
+    expect(screen.queryByTestId('create-tee-buttons')).toBeNull();
+    expect(screen.getByTestId('create-tee-value')).toHaveTextContent('Hvit');
+  });
+
+  describe('valgt og ikke valgt knapp har samme størrelse', () => {
+    const fontSizeOf = (testID: string) =>
+      StyleSheet.flatten(within(screen.getByTestId(testID)).getByText(/./).props.style).fontSize;
+    const heightOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).minHeight;
+
+    it('«Nå» og «Senere»', async () => {
+      const onChange = jest.fn();
+      const { rerender } = await render(<CourseStep {...props()} teeOffNow={{ value: false, onChange }} />);
+      await openLine('teeoff');
+      expect(fontSizeOf('create-teeoff-now')).toBeGreaterThan(0);
+      expect(fontSizeOf('create-teeoff-now')).toBe(fontSizeOf('create-teeoff-later'));
+      expect(heightOf('create-teeoff-now')).toBe(heightOf('create-teeoff-later'));
+      await rerender(<CourseStep {...props()} teeOffNow={{ value: true, onChange }} />);
+      expect(fontSizeOf('create-teeoff-now')).toBe(fontSizeOf('create-teeoff-later'));
+      expect(heightOf('create-teeoff-now')).toBe(heightOf('create-teeoff-later'));
+    });
+
+    it('«I dag» og «Annen dag»', async () => {
+      const { rerender } = await render(<CourseStep {...props({ teeOff: new Date(2026, 11, 17, 15, 0) })} />);
+      await openLine('teeoff');
+      expect(screen.getByTestId('create-teeoff-today').props.accessibilityState).toMatchObject({ selected: true });
+      expect(fontSizeOf('create-teeoff-today')).toBe(fontSizeOf('create-teeoff-other-day'));
+      expect(heightOf('create-teeoff-today')).toBe(heightOf('create-teeoff-other-day'));
+      await rerender(<CourseStep {...props({ teeOff: SATURDAY })} />);
+      expect(screen.getByTestId('create-teeoff-other-day').props.accessibilityState).toMatchObject({ selected: true });
+      expect(fontSizeOf('create-teeoff-today')).toBe(fontSizeOf('create-teeoff-other-day'));
+      expect(heightOf('create-teeoff-today')).toBe(heightOf('create-teeoff-other-day'));
+    });
+  });
+
+  it('dato og tid står på én rad, med sonen under', async () => {
+    jest.spyOn(zoneModule, 'deviceTimeZone').mockReturnValue('Europe/Oslo');
+    try {
+      await render(<CourseStep {...props()} />);
+      await openLine('teeoff');
+      const date = screen.getByTestId('create-teeoff-date-field');
+      const time = screen.getByTestId('create-teeoff-time');
+      expect(screen.getByTestId('create-teeoff-date')).toHaveTextContent('Lør. 19. des.');
+      expect(time).toHaveTextContent('09:00');
+      // Samme forelder: én rad.
+      expect(date.parent?.parent).toBe(time.parent?.parent);
+      expect(screen.getByTestId('create-teeoff-zone')).toHaveTextContent('Norsk tid');
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  it('en tee-off som har passert, står rød på den sammenfoldede linja', async () => {
+    await render(<CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul', teeOff: new Date(2026, 11, 17, 10, 0) })} />);
+    expect(StyleSheet.flatten(screen.getByTestId('create-teeoff-value').props.style).color).toBe('#B8463E');
+  });
+});
 
 describe('«Sist brukt» og søket', () => {
   it('to kort med nettets linjer, og døra til «Ny bane» står også da', async () => {
@@ -74,6 +212,8 @@ describe('«Sist brukt» og søket', () => {
     await fireEvent.press(screen.getByTestId('create-recent-byneset'));
     expect(onCourse).toHaveBeenCalledWith('byneset');
 
+    // Banevalget foldet Bane sammen; åpne linja igjen for søket.
+    await openLine('course');
     await fireEvent.changeText(screen.getByTestId('create-course-search'), 'losby');
     expect(within(screen.getByTestId('create-course-list')).getByText('Losby Golfklubb')).toBeTruthy();
     expect(screen.queryByTestId('create-course-oslo')).toBeNull();
@@ -91,6 +231,7 @@ describe('tee-knappene', () => {
   it('prikken har teens farge, og en ukjent farge får den nøytrale', async () => {
     const onTee = jest.fn();
     await render(<CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul', onTee })} />);
+    await openLine('tee');
     const gul = screen.getByTestId('create-tee-gul');
     expect(gul.props.accessibilityState).toMatchObject({ selected: true });
     expect(within(gul).getByTestId('tee-dot-yellow')).toBeTruthy();
@@ -107,12 +248,14 @@ describe('#3099: hvilken tid klokka står i', () => {
   it('sier «Norsk tid» når telefonen står i Norge', async () => {
     jest.spyOn(zoneModule, 'deviceTimeZone').mockReturnValue('Europe/Oslo');
     await render(<CourseStep {...props()} />);
+    await openLine('teeoff');
     expect(screen.getByTestId('create-teeoff-zone')).toHaveTextContent('Norsk tid');
   });
 
   it('sier hvor langt telefonens tid er fra norsk tid ellers', async () => {
     jest.spyOn(zoneModule, 'deviceTimeZone').mockReturnValue('Asia/Dubai');
     await render(<CourseStep {...props({ teeOff: new Date('2026-12-19T09:00:00.000Z') })} />);
+    await openLine('teeoff');
     expect(screen.getByTestId('create-teeoff-zone')).toHaveTextContent(
       'Telefonens tid, 3 timer foran norsk tid',
     );
@@ -122,6 +265,7 @@ describe('#3099: hvilken tid klokka står i', () => {
 describe('tee-off (eierens valg 17.12)', () => {
   it('«Senere» viser dato og tid; tidshjulet er telefonens, med timer og minutter i 1 minutts steg', async () => {
     await render(<CourseStep {...props()} />);
+    await openLine('teeoff');
     expect(screen.getByTestId('create-teeoff-other-day').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId('create-teeoff-time')).toHaveTextContent('09:00');
     await fireEvent.press(screen.getByTestId('create-teeoff-time'));
@@ -134,6 +278,7 @@ describe('tee-off (eierens valg 17.12)', () => {
   it('«I dag» flytter en passert tid til neste hele kvarter', async () => {
     const onTeeOff = jest.fn();
     await render(<CourseStep {...props({ onTeeOff })} />);
+    await openLine('teeoff');
     await fireEvent.press(screen.getByTestId('create-teeoff-today'));
     expect(onTeeOff).toHaveBeenCalledWith(new Date(2026, 11, 17, 12, 15));
   });
@@ -141,6 +286,7 @@ describe('tee-off (eierens valg 17.12)', () => {
   it('«Annen dag» åpner kalenderen', async () => {
     const onTeeOff = jest.fn();
     await render(<CourseStep {...props({ teeOff: new Date(2026, 11, 17, 15, 0), onTeeOff })} />);
+    await openLine('teeoff');
     expect(screen.getByTestId('create-teeoff-today').props.accessibilityState).toMatchObject({ selected: true });
     await fireEvent.press(screen.getByTestId('create-teeoff-other-day'));
     const calendar = screen.getByTestId('create-teeoff-calendar');
@@ -154,6 +300,7 @@ describe('tee-off (eierens valg 17.12)', () => {
   it('en passert tid i dag tas imot, raden viser den, og feillinja sier fra', async () => {
     const onTeeOff = jest.fn();
     const { rerender } = await render(<CourseStep {...props({ teeOff: new Date(2026, 11, 17, 15, 0), onTeeOff })} />);
+    await openLine('teeoff');
     expect(screen.queryByTestId('create-teeoff-past')).toBeNull();
     await fireEvent.press(screen.getByTestId('create-teeoff-time'));
     await fireEvent(screen.getByTestId('create-teeoff-wheel'), 'valueChange', {}, new Date(2026, 0, 1, 10, 0));
@@ -169,6 +316,7 @@ describe('tee-off (eierens valg 17.12)', () => {
   it('står steget åpent over midnatt, er i går ikke lenger «I dag»', async () => {
     const teeOff = new Date(2026, 11, 17, 23, 50);
     const { rerender } = await render(<CourseStep {...props({ teeOff, nowMs: new Date(2026, 11, 17, 23, 0).getTime() })} />);
+    await openLine('teeoff');
     expect(screen.getByTestId('create-teeoff-today').props.accessibilityState).toMatchObject({ selected: true });
     await rerender(<CourseStep {...props({ teeOff, nowMs: new Date(2026, 11, 18, 0, 30).getTime() })} />);
     expect(screen.getByTestId('create-teeoff-other-day').props.accessibilityState).toMatchObject({ selected: true });
@@ -178,6 +326,7 @@ describe('tee-off (eierens valg 17.12)', () => {
   it('«Nå» viser «Dere står på banen» i stedet for dato og tid', async () => {
     const onChange = jest.fn();
     const { rerender } = await render(<CourseStep {...props()} teeOffNow={{ value: false, onChange }} />);
+    await openLine('teeoff');
     await fireEvent.press(screen.getByTestId('create-teeoff-now'));
     expect(onChange).toHaveBeenCalledWith(true);
     await rerender(<CourseStep {...props()} teeOffNow={{ value: true, onChange }} />);
@@ -187,6 +336,7 @@ describe('tee-off (eierens valg 17.12)', () => {
 
   it('uten «Nå» (cupen) står bare dato og tid', async () => {
     await render(<CourseStep {...props()} />);
+    await openLine('teeoff');
     expect(screen.queryByTestId('create-teeoff-now')).toBeNull();
   });
 
@@ -195,6 +345,7 @@ describe('tee-off (eierens valg 17.12)', () => {
     const open = jest.spyOn(DateTimePickerAndroid, 'open').mockImplementation(() => {});
     try {
       await render(<CourseStep {...props()} />);
+      await openLine('teeoff');
       await fireEvent.press(screen.getByTestId('create-teeoff-other-day'));
       expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'date' }));
       await fireEvent.press(screen.getByTestId('create-teeoff-time'));

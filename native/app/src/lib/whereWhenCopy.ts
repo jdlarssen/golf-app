@@ -19,6 +19,10 @@ import { COURSE_CHANGE_TEXT, COURSE_TEXT } from './courseCopy';
 
 export const WHERE_WHEN_TEXT = {
   title: 'Hvor og når?',
+  /** Kortet som samler bane, tee og tee-off (tegningen `Nyttspill-3-bane`). Bare i appen. */
+  cardTitle: 'Bane og tidspunkt',
+  coursePlaceholder: 'Velg bane',
+  teePlaceholder: 'Velg tee',
   courseLabel: 'Bane',
   recentKicker: 'Sist brukt',
   searchPlaceholder: 'Søk etter en annen bane',
@@ -57,6 +61,24 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', '
 /** «3 runder i høst» (`roundsThisSeason`). */
 export function roundsThisSeasonText(count: number, season: keyof typeof SEASON_WORD): string {
   return `${count === 1 ? '1 runde' : `${count} runder`} ${SEASON_WORD[season]}`;
+}
+
+const LINE_WEEKDAYS = ['Søn.', 'Man.', 'Tir.', 'Ons.', 'Tor.', 'Fre.', 'Lør.'] as const;
+const LINE_MONTHS = ['jan.', 'feb.', 'mar.', 'apr.', 'mai', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'des.'] as const;
+
+/** «Lør. 26. des.»: dagen i tee-off-linja og i datofeltet. Telefonens kalender. */
+export function teeOffDayText(date: Date): string {
+  return `${LINE_WEEKDAYS[date.getDay()]} ${date.getDate()}. ${LINE_MONTHS[date.getMonth()]}`;
+}
+
+/**
+ * «Lør. 26. des. kl. 09:00»: tee-off-linja når den er lukket. Klokka med kolon,
+ * som `formatTeeOff` og `formatClock` (to skrivemåter i samme app er verre enn
+ * valget mellom dem).
+ */
+export function teeOffLineText(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${teeOffDayText(date)} kl. ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /** «12. aug», eller «12. aug 2025» i et annet år. `day` er «YYYY-MM-DD». */

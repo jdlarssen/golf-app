@@ -173,6 +173,8 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
     await fireEvent.press(await screen.findByTestId('create-format-stableford'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    // #3097 tillegg 5: banen har én tee, så den er valgt og Tee-linja er sammenfoldet.
+    await fireEvent.press(screen.getByTestId('create-tee-line'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-player-p2'));
@@ -317,7 +319,9 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
     expect(routes?.map((route) => route.name)).toEqual(['Home', 'CreateGame']);
     expect(routes?.[1]?.params).toEqual({ createdCourseId: undefined });
     expect(await screen.findByTestId('create-tee-tee-1')).toBeTruthy();
-    // #3097 PR 4: banen står som «Valgt»-kort, og lista er lukket.
+    // #3097 PR 4: banen står som «Valgt»-kort, og lista er lukket. Tillegg 5: Bane er
+    // sammenfoldet (Tee står åpen), så åpne linja først.
+    await fireEvent.press(screen.getByTestId('create-course-line'));
     expect(screen.getByTestId('create-recent-course-1').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.queryByTestId('create-course-list')).toBeNull();
 
@@ -365,8 +369,10 @@ describe('CreateGame i en ekte navigator (#2746)', () => {
     });
     expect(ref.getRootState()?.routes.map((route) => route.name)).toEqual(['Home', 'CreateGame']);
     expect(screen.getByTestId('create-step-course')).toBeTruthy();
-    expect(await screen.findByTestId('create-recent-course-1')).toBeTruthy();
-    expect(screen.getByTestId('create-tee-tee-1')).toBeTruthy();
+    // Banen er valgt og teen tom: Tee står åpen, Bane er sammenfoldet.
+    expect(await screen.findByTestId('create-tee-tee-1')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('create-course-line'));
+    expect(screen.getByTestId('create-recent-course-1')).toBeTruthy();
   });
 
   it('et profilsvar etter at skjemaet er lukket, flytter ikke veiviseren (#2757)', async () => {
