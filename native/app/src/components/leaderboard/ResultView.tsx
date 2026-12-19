@@ -23,6 +23,7 @@ import { SettlementCard } from './SettlementCard';
 import { SoloBoard } from './SoloBoard';
 import { TeamBoard } from './TeamBoard';
 import { CalmNote, LeaderTable, type LeaderColumn } from './Table';
+import { firstOf, type CardOwnerOf } from './CardRow';
 import { WolfView } from './WolfView';
 
 /**
@@ -46,10 +47,6 @@ const HOLES: LeaderColumn = { key: 'holes', label: BOARD_TEXT.colHoles, numeric:
 /** #2625: a team strokeplay game ranked on net to par shows the team's to par. */
 const VS_PAR: LeaderColumn = { key: 'vsPar', label: BOARD_TEXT.colVsPar, numeric: true };
 
-/** #3113: kortet en rad åpner, eller ingenting når laget står uten spillere. */
-function cardFor(userId: string | undefined, name: string): { userId: string; name: string } | undefined {
-  return userId ? { userId, name } : undefined;
-}
 
 export function ResultView({
   result,
@@ -63,6 +60,7 @@ export function ResultView({
   viewerUserId = null,
   shortNameOf,
   onOpenCard,
+  cardOwnerOf = firstOf,
 }: {
   result: ModeResult;
   status: string;
@@ -93,9 +91,16 @@ export function ResultView({
   shortNameOf?: (userId: string) => string;
   /** #3113: raden på tavla og lagtavla åpner kortet til spilleren (avsluttet runde, deltaker). */
   onOpenCard?: (userId: string) => void;
+  /** #3113: hvem av spillerne kortet åpner (den første som fortsatt er med). */
+  cardOwnerOf?: CardOwnerOf;
 }) {
-  // #3113: hintet på raden som åpner kortet sier fornavnet, som tavla.
+  // #3113: hintet på raden som åpner kortet sier fornavnet, som tavla. En rad
+  // der ingen er igjen i spillet, åpner ingenting.
   const shortName = shortNameOf ?? nameOf;
+  const cardFor = (ids: readonly string[], name: string) => {
+    const owner = cardOwnerOf(ids);
+    return owner ? { userId: owner, name } : undefined;
+  };
   switch (result.kind) {
     case 'solo_strokeplay': {
       if (soloBoard) return <SoloBoard model={soloBoard} onOpenCard={onOpenCard} />;
@@ -118,7 +123,7 @@ export function ResultView({
           ]}
           rows={result.players.map((player) => ({
             key: player.userId,
-            cardTarget: { userId: player.userId, name: shortName(player.userId) },
+            cardTarget: cardFor([player.userId], shortName(player.userId)),
             highlight: player.rank === 1,
             cells: [
               player.rank,
@@ -154,7 +159,7 @@ export function ResultView({
             ]}
             rows={result.players.map((player) => ({
               key: player.userId,
-              cardTarget: { userId: player.userId, name: shortName(player.userId) },
+              cardTarget: cardFor([player.userId], shortName(player.userId)),
               highlight: player.rank === 1,
               cells: [
                 player.rank,
@@ -179,7 +184,7 @@ export function ResultView({
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
-            cardTarget: cardFor(team.playerIds[0], teamLabel(team.teamNumber, team.playerIds, nameOf)),
+            cardTarget: cardFor(team.playerIds, teamLabel(team.teamNumber, team.playerIds, nameOf)),
             cells: [
               team.rank,
               teamLabel(team.teamNumber, team.playerIds, nameOf),
@@ -211,7 +216,7 @@ export function ResultView({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
             cardTarget: cardFor(
-              team.members[0]?.userId,
+              team.members.map((member) => member.userId),
               teamLabel(
                 team.teamNumber,
                 team.members.map((member) => member.userId),
@@ -250,7 +255,7 @@ export function ResultView({
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
-            cardTarget: cardFor(team.playerIds[0], teamLabel(team.teamNumber, team.playerIds, nameOf)),
+            cardTarget: cardFor(team.playerIds, teamLabel(team.teamNumber, team.playerIds, nameOf)),
             cells: [
               team.rank,
               teamLabel(team.teamNumber, team.playerIds, nameOf),
@@ -281,7 +286,7 @@ export function ResultView({
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
-            cardTarget: cardFor(team.members[0], teamLabel(team.teamNumber, team.members, nameOf)),
+            cardTarget: cardFor(team.members, teamLabel(team.teamNumber, team.members, nameOf)),
             cells: [
               team.rank,
               teamLabel(team.teamNumber, team.members, nameOf),
@@ -311,7 +316,7 @@ export function ResultView({
             ]}
             rows={result.players.map((player) => ({
               key: player.userId,
-              cardTarget: { userId: player.userId, name: shortName(player.userId) },
+              cardTarget: cardFor([player.userId], shortName(player.userId)),
               highlight: player.rank === 1,
               cells: [
                 player.rank,
@@ -339,7 +344,7 @@ export function ResultView({
           ]}
           rows={result.players.map((player) => ({
             key: player.userId,
-            cardTarget: { userId: player.userId, name: shortName(player.userId) },
+            cardTarget: cardFor([player.userId], shortName(player.userId)),
             highlight: player.rank === 1,
             cells: [
               player.rank,
@@ -365,7 +370,7 @@ export function ResultView({
             ]}
             rows={result.players.map((player) => ({
               key: player.userId,
-              cardTarget: { userId: player.userId, name: shortName(player.userId) },
+              cardTarget: cardFor([player.userId], shortName(player.userId)),
               highlight: player.rank === 1,
               cells: [player.rank, nameOf(player.userId), player.total, player.aces],
             }))}
@@ -384,6 +389,7 @@ export function ResultView({
           viewerUserId={viewerUserId}
           shortNameOf={shortName}
           onOpenCard={onOpenCard}
+          cardOwnerOf={cardOwnerOf}
         />
       );
 
@@ -397,6 +403,7 @@ export function ResultView({
           nameOf={nameOf}
           shortNameOf={shortName}
           onOpenCard={onOpenCard}
+          cardOwnerOf={cardOwnerOf}
         />
       );
 
@@ -412,6 +419,7 @@ export function ResultView({
           nameOf={nameOf}
           resultInSentence={resultInSentence}
           onOpenCard={onOpenCard}
+          cardOwnerOf={cardOwnerOf}
         />
       );
 
@@ -433,6 +441,7 @@ export function ResultView({
           nameOf={nameOf}
           resultInSentence={resultInSentence}
           onOpenCard={onOpenCard}
+          cardOwnerOf={cardOwnerOf}
         />
       );
 
@@ -456,6 +465,7 @@ export function ResultView({
           nameOf={nameOf}
           resultInSentence={resultInSentence}
           onOpenCard={onOpenCard}
+          cardOwnerOf={cardOwnerOf}
         />
       );
 
@@ -467,6 +477,7 @@ export function ResultView({
           nameOf={nameOf}
           shortNameOf={shortName}
           onOpenCard={onOpenCard}
+          cardOwnerOf={cardOwnerOf}
         />
       );
 
@@ -478,6 +489,7 @@ export function ResultView({
           nameOf={nameOf}
           shortNameOf={shortName}
           onOpenCard={onOpenCard}
+          cardOwnerOf={cardOwnerOf}
         />
       );
 
@@ -491,7 +503,7 @@ export function ResultView({
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
-            cardTarget: cardFor(team.playerIds[0], teamLabel(team.teamNumber, team.playerIds, nameOf)),
+            cardTarget: cardFor(team.playerIds, teamLabel(team.teamNumber, team.playerIds, nameOf)),
             cells: [team.rank, teamLabel(team.teamNumber, team.playerIds, nameOf), team.totalPoints],
           }))}
         />

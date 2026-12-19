@@ -1415,8 +1415,52 @@ describe('ResultView — kortet fra hver tavle (#3113)', () => {
   });
 });
 
+// #3113: en som har trukket seg, har ingen brikke på kortskjermen. Kortet går
+// til den første som fortsatt er med (`cardOwner`), og en rad uten noen igjen
+// er ingen knapp.
+describe('ResultView — en som har trukket seg (#3113)', () => {
+  const nameOf = (userId: string) => userId;
+  const active = (ids: readonly string[]) => ids.find((id) => id !== 'rival' && id !== 'mate') ?? null;
+
+  it('alternate shot: navnet til siden åpner kortet til makkeren når den første har trukket seg', async () => {
+    const onOpenCard = jest.fn();
+    const result = {
+      kind: 'foursomes_matchplay',
+      sides: [
+        { sideNumber: 1, players: [{ userId: 'me' }, { userId: 'mate2' }] },
+        { sideNumber: 2, players: [{ userId: 'rival' }, { userId: 'rival2' }] },
+      ],
+      holes: [],
+      holesUp: 0,
+      holesPlayed: 18,
+      result: null,
+    } as unknown as ModeResult;
+    await render(
+      <ResultView result={result} status="finished" settlement={null} nameOf={nameOf} onOpenCard={onOpenCard} cardOwnerOf={active} />,
+    );
+    await fireEvent.press(screen.getByTestId('match-side2-open'));
+    expect(onOpenCard).toHaveBeenCalledWith('rival2');
+  });
+
+  it('Wolf: raden til en som har trukket seg, er ingen knapp og har ingen pil', async () => {
+    const result = {
+      kind: 'wolf',
+      scoring: 'net',
+      rotation: 'random',
+      holes: [],
+      players: ['me', 'mate'].map((userId, i) => ({ userId, rank: i + 1, tiedWith: [], teamNumber: i + 1, totalPoints: 4 - i, wolfHolesPlayed: 1, blindWolfWins: 0 })),
+    } as unknown as ModeResult;
+    await render(
+      <ResultView result={result} status="finished" settlement={null} nameOf={nameOf} onOpenCard={jest.fn()} cardOwnerOf={active} />,
+    );
+    expect(screen.getByTestId('leaderboard-table-row-me')).toHaveProp('accessibilityRole', 'button');
+    expect(screen.getByTestId('leaderboard-table-row-mate').props.accessibilityRole).toBeUndefined();
+    expect(screen.queryByTestId('leaderboard-table-row-mate-chevron')).toBeNull();
+  });
+});
+
 describe('LeaderboardBody — porten foran kortet (#3113)', () => {
-  const skins = (overrides: Record<string, unknown>, players = mockBundle.players) =>
+  const skins = (overrides: Record<string, unknown>, players: readonly object[] = mockBundle.players) =>
     ({
       ...mockBundle,
       game: { ...bundleGame, gameMode: 'skins', modeConfig: { kind: 'skins', team_size: 1, skins_scoring: 'net' }, ...overrides },
@@ -1436,6 +1480,19 @@ describe('LeaderboardBody — porten foran kortet (#3113)', () => {
     expect(screen.getByTestId('skins-standing')).toBeTruthy();
     expect(screen.queryByTestId('skins-standing-mate-chevron')).toBeNull();
     expect(screen.getByTestId('skins-standing-mate').props.accessibilityRole).toBeUndefined();
+  });
+
+  it('en som har trukket seg, har ingen pil i stillingen etter runden', async () => {
+    const players = mockBundle.players.map((player) =>
+      player.userId === 'mate' ? { ...player, withdrawnAt: '2026-11-01T10:00:00Z' } : player,
+    );
+    await render(
+      <LeaderboardBody bundle={skins({ status: 'finished' }, players)} scores={mockLocalScores} onOpenCard={jest.fn()} />,
+    );
+    expect(screen.getByTestId('skins-standing-me-chevron')).toBeTruthy();
+    // Motoren beholder raden hens i stillingen, men den åpner ingenting.
+    expect(screen.getByTestId('skins-standing-mate').props.accessibilityRole).toBeUndefined();
+    expect(screen.queryByTestId('skins-standing-mate-chevron')).toBeNull();
   });
 
   it('du spilte ikke: ingen pil og ingen knapp, også etter runden', async () => {

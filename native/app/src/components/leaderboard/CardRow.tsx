@@ -9,6 +9,16 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
 
+/**
+ * Hvem av spillerne et kort åpner: den første som fortsatt er med
+ * (`cardOwner`). En som har trukket seg, har ingen brikke på kortskjermen.
+ * `null` når ingen er igjen, og da er raden ingen knapp.
+ */
+export type CardOwnerOf = (ids: readonly string[]) => string | null;
+
+/** Uten spillet å slå opp i: den første. Testene som tegner en visning alene, bruker den. */
+export const firstOf: CardOwnerOf = (ids) => ids[0] ?? null;
+
 /** Pilas bredde ytterst på raden. */
 export const CARD_CHEVRON_W = 14;
 

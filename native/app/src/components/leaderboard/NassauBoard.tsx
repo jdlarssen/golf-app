@@ -28,7 +28,7 @@ import {
 } from '../../lib/nassauBoardCopy';
 import { FONTS, fraunces, interLine, useTheme, withAlpha } from '../../theme';
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
-import { CardChevron, CardRow } from './CardRow';
+import { CardChevron, CardRow, firstOf, type CardOwnerOf } from './CardRow';
 import { Medal } from './Medal';
 import { SettlementCard } from './SettlementCard';
 
@@ -66,6 +66,7 @@ export function NassauBoard({
   nameOf,
   shortNameOf,
   onOpenCard,
+  cardOwnerOf = firstOf,
 }: {
   result: NassauResult;
   status: string;
@@ -79,6 +80,8 @@ export function NassauBoard({
   shortNameOf: (userId: string) => string;
   /** #3113: raden i lista åpner kortet til spilleren (avsluttet runde, deltaker). */
   onOpenCard?: (userId: string) => void;
+  /** #3113: hvem kortet åpner (den første som fortsatt er med). */
+  cardOwnerOf?: CardOwnerOf;
 }) {
   const { colors, ui } = useTheme();
   const finished = status === 'finished';
@@ -165,6 +168,7 @@ export function NassauBoard({
         nameOf={nameOf}
         shortNameOf={shortNameOf}
         onOpenCard={onOpenCard}
+        cardOwnerOf={cardOwnerOf}
       />
 
       <Text style={[styles.hint, { color: colors.primary }]}>{NASSAU_BOARD_TEXT.tapHint}</Text>
@@ -308,6 +312,7 @@ function Panel({
   nameOf,
   shortNameOf,
   onOpenCard,
+  cardOwnerOf,
 }: {
   sectionKey: NassauSectionKey;
   summary: NassauCardSummary;
@@ -316,6 +321,7 @@ function Panel({
   nameOf: (userId: string) => string;
   shortNameOf: (userId: string) => string;
   onOpenCard?: (userId: string) => void;
+  cardOwnerOf: CardOwnerOf;
 }) {
   const { colors } = useTheme();
   const section = result.sections[sectionKey];
@@ -369,13 +375,14 @@ function Panel({
             }).text;
             const holes = nassauBoardCopy.rowHoles(line.holesPlayed);
             const placeText = tied ? formatMessage(BOARD_TEXT.tiedRank, { rank: line.rank }) : String(line.rank);
+            const owner = onOpenCard ? cardOwnerOf([line.userId]) : null;
             const spokenPlace = formatMessage(tied ? BOARD_TEXT.srTiedPlace : BOARD_TEXT.srPlace, {
               rank: line.rank,
             });
             return (
               <CardRow
                 key={line.userId}
-                onPress={onOpenCard ? () => onOpenCard(line.userId) : undefined}
+                onPress={owner && onOpenCard ? () => onOpenCard(owner) : undefined}
                 hint={openRoundCardLabel(shortNameOf(line.userId))}
                 style={[
                   styles.row,
@@ -413,7 +420,7 @@ function Panel({
                 </View>
                 <Text style={[styles.rowHoles, { color: colors.muted }]}>{holes}</Text>
                 <Text style={[styles.rowScore, { color: colors.text }]}>{score}</Text>
-                {onOpenCard ? <CardChevron color={colors.muted} testID={`nassau-row-${line.userId}-chevron`} /> : null}
+                {owner ? <CardChevron color={colors.muted} testID={`nassau-row-${line.userId}-chevron`} /> : null}
               </CardRow>
             );
           })}

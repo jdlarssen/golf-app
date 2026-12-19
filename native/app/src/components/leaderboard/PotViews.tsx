@@ -6,6 +6,7 @@ import type { Settlement } from '../../../../../lib/scoring/settlement';
 import { skinsPotNow } from '../../../../../lib/leaderboard/skinsPot';
 import { carriedPotLine } from '../../lib/leaderboardModel';
 import { useTheme } from '../../theme';
+import type { CardOwnerOf } from './CardRow';
 import { SettlementCard } from './SettlementCard';
 import { SkinsCoinGrid, SkinsPotHero, SkinsStanding } from './SkinsPot';
 
@@ -23,6 +24,7 @@ export function SkinsView({
   viewerUserId = null,
   shortNameOf = nameOf,
   onOpenCard,
+  cardOwnerOf,
 }: {
   result: SkinsResult;
   status: string;
@@ -35,6 +37,8 @@ export function SkinsView({
   shortNameOf?: (userId: string) => string;
   /** #3113: raden i stillingen åpner kortet til spilleren (avsluttet runde, deltaker). */
   onOpenCard?: (userId: string) => void;
+  /** #3113: hvem kortet åpner (den første som fortsatt er med). */
+  cardOwnerOf?: CardOwnerOf;
 }) {
   const { ui } = useTheme();
   const finished = status === 'finished';
@@ -56,6 +60,7 @@ export function SkinsView({
         viewerUserId={viewerUserId}
         shortNameOf={shortNameOf}
         onOpenCard={onOpenCard}
+        cardOwnerOf={cardOwnerOf}
       />
       {/* Luft mellom stillingskortet og linjene under. */}
       <View style={{ marginTop: 12, gap: 8 }}>
