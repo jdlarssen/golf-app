@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1344" viewBox="0 0 1200 1344" font-family="-apple-system, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1412" viewBox="0 0 1200 1412" font-family="-apple-system, Helvetica, Arial, sans-serif">
   <defs>
     <marker id="a" markerWidth="10" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#5E6B63"/></marker>
   </defs>
-  <rect width="1200" height="1344" fill="#F8F6F0"/>
+  <rect width="1200" height="1412" fill="#F8F6F0"/>
 
   <!-- Header -->
   <text x="120" y="58" font-family="Georgia, serif" font-size="32" font-weight="600" fill="#1B4332">1 · Bli bruker — slik blir det</text>
@@ -130,5 +130,11 @@
   <text x="134" y="1190" font-size="14.5" font-weight="700" fill="#9A4A2F">Hvis noe er galt — vennlige norske meldinger</text>
   <text x="134" y="1212" font-size="13" fill="#9A6B5A">utløpt invitasjon, ugyldig lenke, runden har startet → klar beskjed med vei videre</text>
 
-  <text x="120" y="1268" font-size="12.5" fill="#9A937F">Rekkefølge: #365 (vern) → #364 (skru på) → #356 + #361 + #357 polerer flyten. #1265 åpner den offentlige forsiden som anonym inngang.</text>
+  <!-- another way in: a guest gets the result (NY #3138) -->
+  <rect x="110" y="1240" width="980" height="64" rx="14" fill="#FBF6EA" stroke="#C9A961" stroke-width="1.8" stroke-dasharray="6 4"/>
+  <rect x="1036" y="1250" width="40" height="20" rx="10" fill="#C9A961"/><text x="1056" y="1264" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF">#3138</text>
+  <text x="134" y="1270" font-size="14.5" font-weight="700" fill="#7A5E13">NY: var du gjest i en runde?</text>
+  <text x="134" y="1292" font-size="13" fill="#6B5526">e-posten «Resultatet ditt fra …» → skriv den adressen ved steg 1 → kontoen er din, med runden på plass (flyt 5)</text>
+
+  <text x="120" y="1336" font-size="12.5" fill="#9A937F">Rekkefølge: #365 (vern) → #364 (skru på) → #356 + #361 + #357 polerer flyten. #1265 åpner den offentlige forsiden som anonym inngang.</text>
 </svg>

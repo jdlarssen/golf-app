@@ -1,0 +1,110 @@
+// #3138: «Send resultatet til gjesten» på en ferdig runde. Hvem som får lista,
+// er rutas regel (`app/api/games/[id]/guest-result/route.test.ts`); ordene er
+// `guestResultCopy.test.ts` sine. Her låses det seksjonen gjør med svarene.
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikker henter modulen med require */
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fetchGuestResultTargets, sendGuestResult } from '../../data/guestResult';
+import type { BundleGame, BundlePlayer } from '../../data/gameBundle';
+import { homeBundle, homePlayer } from '../../test/homeFixtures';
+import { GuestResultSection } from './GuestResultSection';
+
+jest.mock('../../supabase', () => require('../../test/supabaseMock'));
+jest.mock('../../data/guestResult', () => ({
+  fetchGuestResultTargets: jest.fn(async () => [{ userId: 'gjest', name: 'Gina Gjest', sentTo: null }]),
+  sendGuestResult: jest.fn(async () => ({ ok: true, sentTo: 'gina@example.com', mail: 'sent' })),
+}));
+
+const fetchMock = jest.mocked(fetchGuestResultTargets);
+const sendMock = jest.mocked(sendGuestResult);
+
+const withGuest = (): BundlePlayer[] => [
+  homePlayer({ userId: 'me' }),
+  homePlayer({ userId: 'gjest', name: 'Gina Gjest', isGuest: true }),
+];
+
+async function renderSection(status: BundleGame['status'] = 'finished', players = withGuest()) {
+  await render(<GuestResultSection bundle={homeBundle({ game: { id: 'game-1', status }, players })} />);
+}
+
+beforeEach(() => jest.clearAllMocks());
+
+describe('GuestResultSection', () => {
+  it('sender adressen for gjesten og viser kvitteringen og «Sendt til …»', async () => {
+    await renderSection();
+    await screen.findByTestId('guest-result-gjest');
+    expect(screen.getByTestId('guest-result-gjest-send')).toHaveTextContent('Send resultatet');
+
+    await fireEvent.changeText(screen.getByTestId('guest-result-gjest-email'), 'Gina@Example.com');
+    await fireEvent.press(screen.getByTestId('guest-result-gjest-send'));
+
+    expect(sendMock).toHaveBeenCalledWith('game-1', 'gjest', 'Gina@Example.com');
+    await waitFor(() =>
+      expect(screen.getByTestId('guest-result-gjest-notice')).toHaveTextContent(
+        'Resultatet er sendt til gina@example.com. Gjesten logger inn med den adressen og tar over kontoen.',
+      ),
+    );
+    expect(screen.getByTestId('guest-result-gjest-sent-to')).toHaveTextContent(
+      'Sendt til gina@example.com. Gjesten har ikke logget inn ennå.',
+    );
+    expect(screen.getByTestId('guest-result-gjest-send')).toHaveTextContent('Send på nytt');
+  });
+
+  it('en adresse med konto gir nettets tekst', async () => {
+    sendMock.mockResolvedValueOnce({ ok: false, reason: 'guest_email_taken' });
+    await renderSection();
+    await fireEvent.changeText(await screen.findByTestId('guest-result-gjest-email'), 'kari@example.com');
+    await fireEvent.press(screen.getByTestId('guest-result-gjest-send'));
+    await waitFor(() =>
+      expect(screen.getByTestId('guest-result-gjest-notice')).toHaveTextContent(
+        'E-posten har allerede en Tørny-konto. Resultatet kan ikke flyttes dit.',
+      ),
+    );
+    expect(screen.queryByTestId('guest-result-gjest-sent-to')).toBeNull();
+  });
+
+  it('uten nett gir det en feiltekst, ikke en krasj', async () => {
+    sendMock.mockResolvedValueOnce({ ok: false, reason: 'offline' });
+    await renderSection();
+    await fireEvent.changeText(await screen.findByTestId('guest-result-gjest-email'), 'kari@example.com');
+    await fireEvent.press(screen.getByTestId('guest-result-gjest-send'));
+    await waitFor(() =>
+      expect(screen.getByTestId('guest-result-gjest-notice')).toHaveTextContent(
+        'Du er uten nett. Prøv igjen når nettet er tilbake.',
+      ),
+    );
+  });
+
+  it('et kast i sendingen gir nettets «Noe gikk galt»', async () => {
+    sendMock.mockRejectedValueOnce(new Error('boom'));
+    await renderSection();
+    await fireEvent.press(await screen.findByTestId('guest-result-gjest-send'));
+    await waitFor(() =>
+      expect(screen.getByTestId('guest-result-gjest-notice')).toHaveTextContent(
+        'Noe gikk galt med sendingen. Prøv igjen.',
+      ),
+    );
+  });
+
+  it('en gjest det alt er sendt til, viser adressen og «Send på nytt»', async () => {
+    fetchMock.mockResolvedValueOnce([{ userId: 'gjest', name: 'Gina Gjest', sentTo: 'gina@example.com' }]);
+    await renderSection();
+    expect(await screen.findByTestId('guest-result-gjest-sent-to')).toHaveTextContent(
+      'Sendt til gina@example.com. Gjesten har ikke logget inn ennå.',
+    );
+    expect(screen.getByTestId('guest-result-gjest-email').props.value).toBe('gina@example.com');
+    expect(screen.getByTestId('guest-result-gjest-send')).toHaveTextContent('Send på nytt');
+  });
+
+  it('en feilet lesing gir ingen seksjon', async () => {
+    fetchMock.mockResolvedValueOnce(null);
+    await renderSection();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(screen.queryByTestId('guest-result-section')).toBeNull();
+  });
+
+  it('en runde uten gjest gjør ikke kallet', async () => {
+    await renderSection('finished', [homePlayer({ userId: 'me' })]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('guest-result-section')).toBeNull();
+  });
+});
