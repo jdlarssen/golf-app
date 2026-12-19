@@ -120,6 +120,31 @@ describe('scorecardHeaderLine', () => {
     ).toBe('Byneset North · Gul tee · Stableford · banehandicap 15');
   });
 
+  // #3105: en spiller kan spille fra en annen tee enn runden.
+  it('kortets eier sin egen tee, ikke rundens', () => {
+    expect(
+      scorecardHeaderLine({
+        courseName: 'Byneset North',
+        teeBoxName: 'Gul',
+        owner: { teeBoxId: 'tee-red', teeBoxName: 'Rød', teeRatings: null },
+        gameMode: 'stableford',
+        handicapPart: { kind: 'course', value: 16 },
+      }),
+    ).toBe('Byneset North · Rød tee · Stableford · banehandicap 16');
+  });
+
+  it('eieren uten egen tee: rundens tee', () => {
+    expect(
+      scorecardHeaderLine({
+        courseName: 'Byneset North',
+        teeBoxName: 'Gul',
+        owner: { teeBoxId: null, teeBoxName: null, teeRatings: null },
+        gameMode: 'stableford',
+        handicapPart: { kind: 'course', value: 24 },
+      }),
+    ).toBe('Byneset North · Gul tee · Stableford · banehandicap 24');
+  });
+
   it('hopper over det som mangler', () => {
     expect(
       scorecardHeaderLine({

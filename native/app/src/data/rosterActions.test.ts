@@ -63,6 +63,7 @@ function gameRow(
   gameMode = 'stableford',
   modeConfig: { team_size?: number } | null = null,
   tournamentId: string | null = null,
+  teeBoxId: string | null = null,
 ) {
   return {
     data: {
@@ -70,6 +71,7 @@ function gameRow(
       tournament_id: tournamentId,
       game_mode: gameMode,
       mode_config: modeConfig,
+      tee_box_id: teeBoxId,
     },
     error: null,
   };
@@ -1339,5 +1341,112 @@ describe('setPlayerTeeGender', () => {
     });
 
     expect(await actions().setPlayerTeeGender(GAME, MATE, 'D', ALL)).toMatchObject({ ok: false, reason: 'no-rows' });
+  });
+});
+
+// #3105: «Endre tee» for én spiller. Porten er RLS (0071) og triggeren 0266; her
+// låses det klienten selv avgjør: bare på en planlagt runde, rundens egen tee
+// lagres som null, og 0 rader er aldri en stille suksess.
+describe('setPlayerTee', () => {
+  useWebRoute();
+
+  beforeEach(() => {
+    mocks().currentDeviceUserId.mockResolvedValue(ME);
+    respondWith(200, {});
+  });
+
+  const ROUND_TEE = 'tee-yellow';
+  // Riggen hentes per test (jest.resetModules), så stubben lages ved bruk.
+  const queryStubOf = (result: StubResult) => mocks().queryStub(result);
+  const scheduled = () => queryStubOf(gameRow('scheduled', 'stableford', null, null, ROUND_TEE));
+  const row = (tee_box_id: string | null) => ({
+    data: { user_id: MATE, tee_box_id },
+    error: null,
+  });
+
+  it('skriver bare tee_box_id, filtrert på runden og spilleren, og tømmer web-cachen', async () => {
+    const { routeFrom } = mocks();
+    const update = queryStubOf(ONE_ROW);
+    routeFrom({ games: [scheduled()], game_players: [queryStubOf(row(null)), update] });
+
+    expect(await actions().setPlayerTee(GAME, MATE, 'tee-red')).toEqual({ ok: true, alreadyDone: false });
+    expect(patchOf(update, 'update')).toEqual({ tee_box_id: 'tee-red' });
+    expect(filtersOf(update)).toEqual([`eq(game_id,${GAME})`, `eq(user_id,${MATE})`]);
+    expect(refreshCalls()).toHaveLength(1);
+  });
+
+  it('rundens egen tee lagres som null: den er ikke et unntak', async () => {
+    const { routeFrom } = mocks();
+    const update = queryStubOf(ONE_ROW);
+    routeFrom({ games: [scheduled()], game_players: [queryStubOf(row('tee-red')), update] });
+
+    expect(await actions().setPlayerTee(GAME, MATE, ROUND_TEE)).toEqual({ ok: true, alreadyDone: false });
+    expect(patchOf(update, 'update')).toEqual({ tee_box_id: null });
+  });
+
+  it('null fjerner spillerens egen tee', async () => {
+    const { routeFrom } = mocks();
+    const update = queryStubOf(ONE_ROW);
+    routeFrom({ games: [scheduled()], game_players: [queryStubOf(row('tee-red')), update] });
+
+    await actions().setPlayerTee(GAME, MATE, null);
+    expect(patchOf(update, 'update')).toEqual({ tee_box_id: null });
+  });
+
+  it.each([
+    ['samme egen tee', 'tee-red', 'tee-red'],
+    ['rundens tee når spilleren ikke har en egen', null, ROUND_TEE],
+  ])('%s: ingen skriving', async (_case, stored, wanted) => {
+    const { routeFrom, supabase } = mocks();
+    routeFrom({ games: [scheduled()], game_players: [queryStubOf(row(stored))] });
+
+    expect(await actions().setPlayerTee(GAME, MATE, wanted)).toEqual({ ok: true, alreadyDone: true });
+    expect(supabase.from).toHaveBeenCalledTimes(2);
+    expect(refreshCalls()).toHaveLength(0);
+  });
+
+  it('en startet runde er låst: handicapene er fryst', async () => {
+    const { routeFrom, supabase } = mocks();
+    routeFrom({ games: [queryStubOf(gameRow('active', 'stableford', null, null, ROUND_TEE))] });
+
+    expect(await actions().setPlayerTee(GAME, MATE, 'tee-red')).toEqual({ ok: false, reason: 'roster-locked' });
+    expect(supabase.from).toHaveBeenCalledTimes(1);
+  });
+
+  it('en spiller som ikke står i runden: ikke funnet', async () => {
+    const { routeFrom } = mocks();
+    routeFrom({ games: [scheduled()], game_players: [queryStubOf({ data: null, error: null })] });
+
+    expect(await actions().setPlayerTee(GAME, MATE, 'tee-red')).toEqual({ ok: false, reason: 'not-found' });
+  });
+
+  it('RLS eller triggeren nekter: rls-denied, ingen tømming', async () => {
+    const { routeFrom } = mocks();
+    routeFrom({ games: [scheduled()], game_players: [queryStubOf(row(null)), queryStubOf(RLS_ERROR)] });
+
+    expect(await actions().setPlayerTee(GAME, MATE, 'tee-red')).toMatchObject({ ok: false, reason: 'rls-denied' });
+    expect(refreshCalls()).toHaveLength(0);
+  });
+
+  it('0 rader og raden står ikke i målet: nektet, aldri stille suksess', async () => {
+    const { routeFrom } = mocks();
+    routeFrom({
+      games: [scheduled()],
+      game_players: [queryStubOf(row(null)), queryStubOf(ZERO_ROWS), queryStubOf({ data: { tee_box_id: null }, error: null })],
+    });
+
+    expect(await actions().setPlayerTee(GAME, MATE, 'tee-red')).toMatchObject({ ok: false, reason: 'no-rows' });
+    expect(refreshCalls()).toHaveLength(0);
+  });
+
+  it('0 rader men raden står alt i målet: gjort, og cachen tømmes', async () => {
+    const { routeFrom } = mocks();
+    routeFrom({
+      games: [scheduled()],
+      game_players: [queryStubOf(row(null)), queryStubOf(ZERO_ROWS), queryStubOf({ data: { tee_box_id: 'tee-red' }, error: null })],
+    });
+
+    expect(await actions().setPlayerTee(GAME, MATE, 'tee-red')).toEqual({ ok: true, alreadyDone: true });
+    expect(refreshCalls()).toHaveLength(1);
   });
 });

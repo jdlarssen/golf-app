@@ -73,10 +73,12 @@ describe('startBlockInput', () => {
       tournamentStatus: null,
       scheduledTeeOffAt: TEE_OFF,
       roster: [
-        { userId: 'u1', teeGender: 'mens', teamNumber: null, flightNumber: 1, withdrawnAt: null, hasUser: true },
+        // #3105: ingen egen tee = null, så kjernen bruker rundens.
+        { userId: 'u1', teeGender: 'mens', tee: null, teamNumber: null, flightNumber: 1, withdrawnAt: null, hasUser: true },
         {
           userId: 'u2',
           teeGender: 'ladies',
+          tee: null,
           teamNumber: null,
           flightNumber: 1,
           withdrawnAt: WITHDREW_EARLY,
@@ -84,6 +86,36 @@ describe('startBlockInput', () => {
         },
       ],
       pendingUserIds: ['u1'],
+    });
+  });
+
+  // #3105: spillerens egen tee går til kjernen som rating-sett på raden.
+  it('en spiller med egen tee får teens ni rating-felter på raden', () => {
+    const bundle = scheduled({
+      players: [
+        homePlayer({ userId: 'u1' }),
+        homePlayer({
+          userId: 'u2',
+          teeBoxId: 'tee-red',
+          teeBoxName: 'Rød',
+          teeRatings: { ...TEE, slopeMens: 112, courseRatingMens: 64.6 },
+        }),
+      ],
+    });
+
+    const roster = subject().startBlockInput(bundle, []).roster;
+
+    expect(roster[0]!.tee).toBeNull();
+    expect(roster[1]!.tee).toEqual({
+      slope_mens: 112,
+      course_rating_mens: 64.6,
+      par_total_mens: 72,
+      slope_ladies: null,
+      course_rating_ladies: null,
+      par_total_ladies: null,
+      slope_juniors: 120,
+      course_rating_juniors: 70.2,
+      par_total_juniors: 72,
     });
   });
 
@@ -109,6 +141,42 @@ describe('fetchStartBlock', () => {
     expect(mocks().supabase.rpc).toHaveBeenCalledWith('incomplete_profile_ids', {
       p_user_ids: ['u1', 'u2'],
     });
+  });
+
+  // #3105: kjernen sjekker ratingen på teen spilleren spiller fra.
+  it('en dame fra en tee som rater damer, stopper ikke runden selv om rundens tee ikke gjør det', async () => {
+    mocks().supabase.rpc.mockResolvedValue({ data: [], error: null });
+    const bundle = scheduled({
+      players: [
+        homePlayer({ userId: 'u1' }),
+        homePlayer({
+          userId: 'u2',
+          teeGender: 'ladies',
+          teeBoxId: 'tee-red',
+          teeBoxName: 'Rød',
+          teeRatings: { ...TEE, slopeLadies: 118, courseRatingLadies: 66.4, parTotalLadies: 72 },
+        }),
+      ],
+    });
+
+    expect(await subject().fetchStartBlock(bundle)).toBeNull();
+  });
+
+  it('en spiller fra en tee uten rating for kategorien hens stopper runden, selv om rundens tee har den', async () => {
+    mocks().supabase.rpc.mockResolvedValue({ data: [], error: null });
+    const bundle = scheduled({
+      players: [
+        homePlayer({
+          userId: 'u1',
+          teeBoxId: 'tee-red',
+          teeBoxName: 'Rød',
+          teeRatings: { ...TEE, slopeMens: null, courseRatingMens: null, parTotalMens: null },
+        }),
+        homePlayer({ userId: 'u2' }),
+      ],
+    });
+
+    expect(await subject().fetchStartBlock(bundle)).toBe('structural');
   });
 
   it('en spiller uten ferdig profil stopper runden', async () => {

@@ -60,6 +60,11 @@ export interface DraftPlayer {
   /** Hvilken tee spilleren spiller fra. Default `'M'` når veiviseren ikke spør. */
   teeGender: TeeGenderUi;
   /**
+   * #3105: spillerens egen tee når den er en annen enn rundens
+   * (`game_players.tee_box_id`). Utelatt eller `null` = rundens tee.
+   */
+  teeBoxId?: string | null;
+  /**
    * Lag (best ball) eller side (matchplay/greensome), 1-basert.
    *
    * `null` for alle solo-formater OG for wolf — wolf-slottene trekkes ved
@@ -627,6 +632,10 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
   // `wizardPayload.test.ts` låser det.
   for (const player of draft.players) {
     form.set(`player_${player.userId}_gender`, player.teeGender);
+    // #3105: spillerens egen tee, nøklet på bruker-id som kjønnet. Webbens
+    // `formPlayerTeeBox` leser feltet: tomt = rundens tee. Appen skriver selv fra
+    // utkastet (`data/createGame.ts`), så feltet er form-pariteten her også.
+    form.set(`player_${player.userId}_tee_box`, player.teeBoxId ?? '');
   }
 
   return form;

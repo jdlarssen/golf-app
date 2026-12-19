@@ -19,6 +19,7 @@ import { kickerHeader } from '../components/KickerHeader';
 import { ReadOnlyCard } from '../components/scorecard/ReadOnlyCard';
 import { Tap } from '../components/Tap';
 import { seedGameScores } from '../data/seedScores';
+import { effectiveTee } from '../lib/effectiveTee';
 import { playerCardFor } from '../lib/playerCard';
 import {
   roundCardBlock,
@@ -119,7 +120,8 @@ export function RoundCard({ route, navigation }: ScreenProps<'RoundCard'>) {
       {selected && card ? (
         <ReadOnlyCard
           heading={roundCardHeading(selected.name)}
-          subtitle={roundCardSubtitle(bundle.courseName, bundle.teeBoxName)}
+          // #3105: teen til kortets eier, som tallene under er regnet fra.
+          subtitle={roundCardSubtitle(bundle.courseName, effectiveTee(bundle, card.owner.player).name)}
           resultLine={roundCardResultLine({ totals: card.grid.totals, points, handicapPart: card.handicapPart })}
           grid={card.grid}
           rows={['strokes', ...card.valueRows]}

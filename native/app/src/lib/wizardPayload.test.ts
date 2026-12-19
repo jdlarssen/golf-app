@@ -12,6 +12,7 @@
 // det samme spillet opprettet på nettsiden.
 import { buildGameInsertPayload, parsePrizesFromFormData } from '../../../../lib/games/gamePayload';
 import { parseSideTournamentFromFormData } from '../../../../lib/games/sideTournamentPayload';
+import { formPlayerTeeBox } from '../../../../lib/games/teeChoice';
 import {
   emptyPrizeDraft,
   prizeFieldName,
@@ -552,6 +553,27 @@ describe('feltnavn webben er fasit for', () => {
     expect(form.get('player_1_id')).toBe('u-2');
     expect(form.get('player_u-1_gender')).toBe('D');
     expect(form.get('player_u-2_gender')).toBe('J');
+  });
+
+  // #3105: webbens `formPlayerTeeBox` leser `player_${userId}_tee_box`; tomt = rundens tee.
+  it('nøkler spillerens egen tee på bruker-id, tomt når spilleren ikke har en', () => {
+    const form = draftToFormData(
+      draft({
+        gameMode: 'singles_matchplay',
+        players: [
+          { userId: 'u-1', teeGender: 'D', teamNumber: 1, teeBoxId: 'tee-red' },
+          { userId: 'u-2', teeGender: 'J', teamNumber: 2 },
+          { userId: 'u-3', teeGender: 'M', teamNumber: null, teeBoxId: null },
+        ],
+      }),
+    );
+    expect(form.get('player_u-1_tee_box')).toBe('tee-red');
+    expect(form.get('player_u-2_tee_box')).toBe('');
+    expect(form.get('player_u-3_tee_box')).toBe('');
+    // Og webbens leser forstår det: egen tee, ellers rundens (`null`).
+    const courseTees = new Set(['tee-red']);
+    expect(formPlayerTeeBox(asSharedFormData(form), 'u-1', TEE, courseTees)).toBe('tee-red');
+    expect(formPlayerTeeBox(asSharedFormData(form), 'u-2', TEE, courseTees)).toBeNull();
   });
 
   it('slår sideturneringens tellere av når bryteren står av', () => {

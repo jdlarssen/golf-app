@@ -534,6 +534,10 @@ describe('gameBundle', () => {
         // #2997: raden har ikke det urundede tallet (runde startet før 0258).
         rawCourseHandicap: null,
         teeGender: 'mens',
+        // #3105: raden har ingen egen tee, så rundens tee gjelder.
+        teeBoxId: null,
+        teeBoxName: null,
+        teeRatings: null,
         // #463: arrangør-flatene skiller bekreftet fra ubekreftet på dette feltet.
         acceptedAt: '2026-08-29T18:00:00.000Z',
         submittedAt: null,
@@ -555,6 +559,60 @@ describe('gameBundle', () => {
 
     // Rundturen: det som ligger på enheten er det samme som ble hentet.
     expect(await loadGameBundle(GAME)).toEqual(fetched);
+  });
+
+  // #3105: en spiller kan spille fra en annen tee enn runden.
+  describe('spillerens egen tee (#3105)', () => {
+    const RED_TEE = {
+      name: 'Rød',
+      length_meters: 5210,
+      slope_mens: 112,
+      course_rating_mens: '64.6',
+      par_total_mens: 72,
+      slope_ladies: null,
+      course_rating_ladies: null,
+      par_total_ladies: null,
+      slope_juniors: null,
+      course_rating_juniors: null,
+      par_total_juniors: null,
+    };
+
+    it('tee_box_id, navnet og ratingen kommer med på spilleren, og select-lista har FK-hintet', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const players = queryStub({
+        data: [{ ...PLAYER_ROWS[0]!, tee_box_id: 'tee-red', tee_box: RED_TEE }],
+        error: null,
+      });
+      routeFrom({
+        games: [queryStub({ data: GAME_ROW, error: null })],
+        game_players: [players],
+        tournament_side_awards: [queryStub({ data: [], error: null })],
+      });
+
+      const bundle = await bundleModule().fetchGameBundle(GAME);
+
+      expect(String(stepArgs(players, 'select')[0]![0])).toContain(
+        'tee_box:tee_boxes!game_players_tee_box_id_fkey(',
+      );
+      expect(bundle.players[0]).toMatchObject({
+        teeBoxId: 'tee-red',
+        teeBoxName: 'Rød',
+        teeRatings: { slopeMens: 112, courseRatingMens: 64.6, parTotalMens: 72, lengthMeters: 5210 },
+      });
+      // Rundens tee står urørt ved siden av.
+      expect(bundle.teeBoxName).toBe('Gul');
+      expect(bundle.teeRatings?.slopeMens).toBe(125);
+    });
+
+    it('en rad uten egen tee gir null, ikke undefined', async () => {
+      riggFetch();
+
+      const bundle = await bundleModule().fetchGameBundle(GAME);
+
+      expect(bundle.players[0]!.teeBoxId).toBeNull();
+      expect(bundle.players[0]!.teeBoxName).toBeNull();
+      expect(bundle.players[0]!.teeRatings).toBeNull();
+    });
   });
 
   it('spør med FK-hintet på users — et bart users(...) er tvetydig og feiler', async () => {

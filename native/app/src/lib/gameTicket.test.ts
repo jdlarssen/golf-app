@@ -252,6 +252,80 @@ describe('ticketStrokes — DINE SLAG', () => {
   });
 });
 
+// #3105: en spiller kan ha en annen tee enn runden. Billetten viser og regner fra
+// seerens egen tee, ikke rundens.
+describe('spillerens egen tee (#3105)', () => {
+  // Rundens tee er Gul: 125 / 70,1 / par 72.
+  const YELLOW: BundleTeeRatings = { ...RATINGS, slopeMens: 125, courseRatingMens: 70.1, parTotalMens: 72 };
+  const RED: BundleTeeRatings = {
+    ...RATINGS,
+    slopeMens: 112,
+    courseRatingMens: 64.6,
+    parTotalMens: 72,
+    slopeLadies: null,
+    courseRatingLadies: null,
+    parTotalLadies: null,
+  };
+  const stableford = {
+    gameMode: 'stableford',
+    modeConfig: { kind: 'stableford', team_size: 1 },
+    status: 'scheduled',
+    hcpAllowancePct: 100,
+  };
+  const ownRed = { teeBoxId: 'tee-red', teeBoxName: 'Rød', teeRatings: RED };
+
+  function withTee(own: Partial<GameBundle['players'][number]>): GameBundle {
+    return bundleWith(stableford, [homePlayer({ userId: 'me', courseHandicap: null, ...own })], {
+      teeBoxName: 'Gul',
+      teeRatings: YELLOW,
+    });
+  }
+
+  it('hodelinja sier «Rød tee» for en spiller fra rød, selv om runden går fra gul', () => {
+    const bundle = withTee(ownRed);
+    expect(ticketHeaderLine(bundle, bundle.players[0])).toBe('Rød tee · Stableford · 100\u00A0% handicap');
+  });
+
+  it('uten egen tee: rundens «Gul tee»', () => {
+    const bundle = withTee({});
+    expect(ticketHeaderLine(bundle, bundle.players[0])).toBe('Gul tee · Stableford · 100\u00A0% handicap');
+    // Og uten seer, som før.
+    expect(ticketHeaderLine(bundle)).toBe('Gul tee · Stableford · 100\u00A0% handicap');
+  });
+
+  it('DINE SLAG før start regnes fra rød: 23,6 × 112/113 + (64,6 − 72) = 15,99 → 16', () => {
+    const bundle = withTee(ownRed);
+    expect(
+      ticketStrokes({ bundle, me: bundle.players[0], profileHcpIndex: 23.6, teamMode: false, teamHandicap: null }),
+    ).toBe('16');
+  });
+
+  it('DINE SLAG uten egen tee regnes fra rundens gule: 23,6 × 125/113 + (70,1 − 72) = 24,2 → 24', () => {
+    const bundle = withTee({});
+    expect(
+      ticketStrokes({ bundle, me: bundle.players[0], profileHcpIndex: 23.6, teamMode: false, teamHandicap: null }),
+    ).toBe('24');
+  });
+
+  it('en annen spillers egen tee flytter ikke min: seeren er den som regnes', () => {
+    const bundle = bundleWith(stableford, [
+      homePlayer({ userId: 'me', courseHandicap: null }),
+      homePlayer({ userId: 'kari', courseHandicap: null, ...ownRed }),
+    ], { teeBoxName: 'Gul', teeRatings: YELLOW });
+    const me = bundle.players[0];
+    expect(ticketHeaderLine(bundle, me)).toContain('Gul tee');
+    expect(
+      ticketStrokes({ bundle, me, profileHcpIndex: 23.6, teamMode: false, teamHandicap: null }),
+    ).toBe('24');
+  });
+
+  it('kalendernotatet følger seerens tee', () => {
+    const bundle = withTee(ownRed);
+    const own = calendarEvent({ ...bundle, game: { ...bundle.game, scheduledTeeOffAt: '2026-10-03T07:30:00.000Z' } }, bundle.players[0]);
+    expect(own?.notes).toBe('Rød tee · Stableford · 100\u00A0% handicap');
+  });
+});
+
 describe('rosterNames', () => {
   it.each([
     [[], 'Du'],
