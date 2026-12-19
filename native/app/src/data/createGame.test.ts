@@ -393,6 +393,36 @@ describe('publishGame', () => {
       expect(rows[1]).toMatchObject({ user_id: MATE, tee_gender: 'ladies' });
     });
 
+    // #3105: spillerens egen tee. `null` = rundens tee, også når utkastet peker på den.
+    it('bærer spillerens egen tee, og lagrer rundens tee som null', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const playerInsert = queryStub({ data: [{ user_id: 'a' }], error: null });
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [queryStub(GAME_ROW)],
+        game_players: [playerInsert],
+      });
+
+      await publish(
+        draft({
+          players: [
+            { userId: 'a', teeGender: 'M', teamNumber: null, teeBoxId: 'tee-red' },
+            { userId: 'b', teeGender: 'M', teamNumber: null, teeBoxId: 'tee-1' },
+            { userId: 'c', teeGender: 'M', teamNumber: null, teeBoxId: null },
+            { userId: 'd', teeGender: 'M', teamNumber: null },
+          ],
+        }),
+      );
+
+      const rows = stepArgs(playerInsert, 'insert')[0]![0] as Record<string, unknown>[];
+      expect(rows.map((r) => [r.user_id, r.tee_box_id])).toEqual([
+        ['a', 'tee-red'],
+        ['b', null],
+        ['c', null],
+        ['d', null],
+      ]);
+    });
+
     it('sender lag-numrene videre for en lag-modus, og holder tee-settet på riktig spiller', async () => {
       const { queryStub, routeFrom, stepArgs } = mocks();
       const playerInsert = queryStub({ data: [{ user_id: 'a' }], error: null });

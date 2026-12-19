@@ -533,7 +533,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       <GameTicket
         kicker={bundle.courseName ? game.name : null}
         title={bundle.courseName ?? game.name}
-        headerLine={ticketHeaderLine(bundle)}
+        headerLine={ticketHeaderLine(bundle, me?.player)}
         statusLabel={STATUS_LABELS[game.status as GameStatus] ?? game.status}
         fields={fields}
         roster={me ? { players: bundle.players, userId, flightNumber: me.player.flightNumber } : null}
@@ -543,7 +543,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           gameId={gameId}
           courseName={bundle.courseName}
           teeOffAt={game.scheduledTeeOffAt}
-          calendarEvent={calendarEvent(bundle)}
+          calendarEvent={calendarEvent(bundle, me?.player)}
           runningTotal={runningTotal}
           flightCta={flightCtaLabel(flightDeliveryFor(bundle, localScores, userId).length)}
           onChanged={refresh}

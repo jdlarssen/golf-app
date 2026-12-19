@@ -1724,6 +1724,28 @@ describe('GameHome — handicapkortet før runden (#2297)', () => {
     await waitFor(() => expect(mockFetchOwnProfile).toHaveBeenCalledTimes(2));
   });
 
+  // #3105: billetten regner og navngir fra teen spilleren selv spiller fra.
+  it('en spiller fra egen tee ser den teen og slagene derfra, ikke rundens', async () => {
+    mockFetchOwnProfile.mockResolvedValue(ownProfile(20));
+    setBundle('scheduled');
+    const round = mockState.bundle!;
+    // Rød: slope 120, CR 70, par 72. 14,2 × 120/113 + (70 − 72) = 13,08 → 13 (runden: 14).
+    mockState.bundle = {
+      ...round,
+      teeBoxName: 'Gul',
+      players: round.players.map((p) =>
+        p.userId === 'me'
+          ? { ...p, teeBoxId: 'tee-red', teeBoxName: 'Rød', teeRatings: { ...RATINGS, slopeMens: 120, courseRatingMens: 70 } }
+          : p,
+      ),
+    };
+
+    await renderHome();
+
+    await waitFor(() => expect(screen.getByTestId('ticket-strokes')).toHaveTextContent(/13/));
+    expect(screen.getByTestId('game-ticket-line')).toHaveTextContent(/^Rød tee/);
+  });
+
   it('«Ja, stemmer» lagrer samme tall og tar bort kortet uten kvittering', async () => {
     mockFetchOwnProfile.mockResolvedValue(ownProfile(35));
     setBundle('scheduled');

@@ -33,6 +33,7 @@ import { fromSignedHcp } from '../../../../lib/handicap/sign';
 import { playingHandicap } from '../../../../lib/scoring/courseHandicap';
 import { isMatchplayFamily, MODE_LABELS, type GameMode } from '../../../../lib/scoring/modes/types';
 import type { BundlePlayer, BundleTeeRatings, GameBundle } from '../data/gameBundle';
+import { effectiveTee } from './effectiveTee';
 import { MAX_AVATARS } from './flightRoster';
 import type { GateReason } from './formatGate';
 import { HOME_TEXT, finishedResultText } from './homeCopy';
@@ -52,6 +53,9 @@ export type TicketSlot =
   | { kind: 'side'; number: number }
   | { kind: 'flight'; number: number; of: number }
   | { kind: 'players'; count: number };
+
+/** Det billetten trenger av spilleren for å finne hens tee (#3105). */
+type TicketViewer = Pick<BundlePlayer, 'teeBoxId' | 'teeBoxName' | 'teeRatings'>;
 
 function isKnownMode(mode: string): mode is GameMode {
   return Object.hasOwn(MODE_LABELS, mode);
@@ -109,19 +113,24 @@ export function slotField(slot: TicketSlot): { label: string; value: string } {
 }
 
 /**
- * Linja i hodet: «Gul tee · Stableford · 85 % handicap». Prosenten står bare
- * for formatene som bruker den generelle andelen (`usesGameHcpAllowance`); de
- * andre har sin egen i `mode_config`, og da ville tallet her lyve. En
- * ligaflight med tak får det etter prosenten: «75 % handicap · maks 32 slag»
- * (#2660). Det som mangler, hoppes over.
+ * Linja i hodet: «Gul tee · Stableford · 85 % handicap». Teen er seerens egen
+ * (#3105): en spiller fra rød ser «Rød tee» selv om runden går fra gul. Uten
+ * spiller står rundens tee.
+ *
+ * Prosenten står bare for formatene som bruker den generelle andelen
+ * (`usesGameHcpAllowance`); de andre har sin egen i `mode_config`, og da ville
+ * tallet her lyve. En ligaflight med tak får det etter prosenten: «75 %
+ * handicap · maks 32 slag» (#2660). Det som mangler, hoppes over.
  */
 export function ticketHeaderLine(
-  bundle: Pick<GameBundle, 'game' | 'teeBoxName'>,
+  bundle: Pick<GameBundle, 'game' | 'teeBoxName' | 'teeRatings'>,
+  me?: TicketViewer,
 ): string {
   const { gameMode, hcpAllowancePct } = bundle.game;
   const maxStrokes = effectiveHcpMaxStrokes(gameMode, bundle.game.hcpMaxStrokes ?? null);
+  const teeName = effectiveTee(bundle, me).name;
   return [
-    bundle.teeBoxName ? teePart(bundle.teeBoxName) : null,
+    teeName ? teePart(teeName) : null,
     isKnownMode(gameMode) ? MODE_LABELS[gameMode] : null,
     hcpAllowancePct != null && usesGameHcpAllowance(gameMode)
       ? allowancePart(hcpAllowancePct)
@@ -169,7 +178,7 @@ function handicapValue(value: number): string {
  * ikke 20 både før og etter tee-off. I en reveal-runde og uten tall: «—».
  */
 export function ticketStrokes(opts: {
-  bundle: Pick<GameBundle, 'game' | 'teeRatings'>;
+  bundle: Pick<GameBundle, 'game' | 'teeBoxName' | 'teeRatings'>;
   me: BundlePlayer | undefined;
   /** `users.hcp_index` fra profilen, eller `null` når den ikke er hentet. */
   profileHcpIndex: number | null;
@@ -201,11 +210,12 @@ export function ticketStrokes(opts: {
 }
 
 function preStartCourseHandicap(opts: {
-  bundle: Pick<GameBundle, 'game' | 'teeRatings'>;
+  bundle: Pick<GameBundle, 'game' | 'teeBoxName' | 'teeRatings'>;
   me: BundlePlayer | undefined;
   profileHcpIndex: number | null;
 }): number | null {
-  const rating = ratingFor(opts.bundle.teeRatings, opts.me);
+  // #3105: spillerens egen tee når hen har en, ellers rundens.
+  const rating = ratingFor(effectiveTee(opts.bundle, opts.me).ratings, opts.me);
   if (!rating || opts.profileHcpIndex == null) return null;
   const { gameMode, hcpAllowancePct, hcpMaxStrokes } = opts.bundle.game;
   return playingHandicap({
@@ -289,7 +299,8 @@ export interface CalendarEvent {
  * hendelse.
  */
 export function calendarEvent(
-  bundle: Pick<GameBundle, 'game' | 'courseName' | 'teeBoxName'>,
+  bundle: Pick<GameBundle, 'game' | 'courseName' | 'teeBoxName' | 'teeRatings'>,
+  me?: TicketViewer,
 ): CalendarEvent | null {
   const iso = bundle.game.scheduledTeeOffAt;
   const startMs = iso == null ? Number.NaN : Date.parse(iso);
@@ -300,7 +311,7 @@ export function calendarEvent(
     location: bundle.courseName,
     startDate: new Date(startMs).toISOString(),
     endDate: new Date(startMs + minutes * 60_000).toISOString(),
-    notes: ticketHeaderLine(bundle),
+    notes: ticketHeaderLine(bundle, me),
   };
 }
 

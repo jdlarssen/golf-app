@@ -186,3 +186,30 @@ it('en feilet henting sier fra, over kortet fra telefonen', async () => {
   expect(screen.getByTestId('round-card-seed-failed')).toHaveTextContent(SEED_FAILED_TEXT);
   expect(screen.getByTestId('round-card')).toBeTruthy();
 });
+
+// #3105: undertittelen nevner teen til kortets eier, ikke rundens.
+it('undertittelen følger teen til spilleren kortet tilhører', async () => {
+  mockScreen.bundle = {
+    ...homeBundle({
+      game: { ...stableford, status: 'finished' },
+      players: [
+        homePlayer({ userId: 'me', name: 'Meg Selv', courseHandicap: 0 }),
+        homePlayer({
+          userId: 'kari',
+          name: 'Kari Nord',
+          courseHandicap: 18,
+          flightNumber: 2,
+          teeBoxId: 'tee-red',
+          teeBoxName: 'Rød',
+        }),
+      ],
+    }),
+    teeBoxName: 'Gul',
+  };
+  await render(<RoundCard {...props().props} />);
+  await settled('round-card-screen');
+
+  expect(screen.getByText('Losby · Gul tee')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('round-card-choice-kari'));
+  expect(screen.getByText('Losby · Rød tee')).toBeTruthy();
+});

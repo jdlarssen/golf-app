@@ -410,6 +410,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const headerLine = scorecardHeaderLine({
     courseName: bundle.courseName,
     teeBoxName: bundle.teeBoxName,
+    // #3105: kortets eier, ikke runden, eier teen i hodet.
+    owner: me.player,
     gameMode: bundle.game.gameMode,
     handicapPart: card.handicapPart,
   });

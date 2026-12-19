@@ -703,12 +703,24 @@ export async function publishGame(
   const teeGenderByUser = new Map(
     draft.players.map((p) => [p.userId, p.teeGender] as const),
   );
+  // #3105: spillerens egen tee leses fra utkastet på samme måte. `null` = rundens
+  // tee, også når utkastet peker på den (webbens `formPlayerTeeBox`): da er det
+  // ingen unntak å lagre. DB-triggeren `guard_game_players_tee_box` (0266) nekter
+  // en tee fra en annen bane.
+  const teeBoxByUser = new Map(
+    draft.players.map((p) => [p.userId, p.teeBoxId ?? null] as const),
+  );
+  const ownTeeBoxId = (userId: string): string | null => {
+    const own = teeBoxByUser.get(userId) ?? null;
+    return own === payload.tee_box_id ? null : own;
+  };
   const playerRows = payload.players.map((p) => ({
     game_id: gameId,
     user_id: p.user_id,
     team_number: p.team_number,
     flight_number: p.flight_number,
     tee_gender: teeChoiceToDb(teeGenderByUser.get(p.user_id) ?? 'M'),
+    tee_box_id: ownTeeBoxId(p.user_id),
     // Fryses ved start, ikke ved opprettelse.
     course_handicap: null,
     // #463: din egen rad er bekreftet med én gang; de andre står «Ikke

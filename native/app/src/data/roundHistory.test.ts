@@ -105,6 +105,70 @@ describe('fetchRoundHistory', () => {
     ]);
   });
 
+  // #3105: a player can play from another tee than the round. The live
+  // differential reads the player's tee, so the tee read must cover it.
+  it('reads the player’s own tee, and the differential is rated against it', async () => {
+    const { queryStub, routeFrom, stepArgs } = mocks();
+    const withOwnTee = { ...playerRow('g1', '2026-05-01T08:00:00.000Z'), tee_box_id: 'tee-red', full_course_handicap: 12 };
+    const players = queryStub({ data: [withOwnTee], error: null });
+    const holes = queryStub({
+      data: Array.from({ length: 18 }, (_, i) => ({ ...HOLE_ONE, hole_number: i + 1, stroke_index: i + 1 })),
+      error: null,
+    });
+    const scores = queryStub({
+      data: Array.from({ length: 18 }, (_, i) => ({ game_id: 'g1', hole_number: i + 1, strokes: 5, putts: null })),
+      error: null,
+    });
+    // Red: 112 / 64,6. The round's yellow tee ('t1') is not read at all.
+    const tees = queryStub({
+      data: [
+        {
+          id: 'tee-red',
+          slope_mens: 112,
+          course_rating_mens: 64.6,
+          par_total_mens: 72,
+          slope_ladies: null,
+          course_rating_ladies: null,
+          par_total_ladies: null,
+          slope_juniors: null,
+          course_rating_juniors: null,
+          par_total_juniors: null,
+        },
+      ],
+      error: null,
+    });
+    routeFrom({ game_players: [players], scores: [scores], course_holes: [holes], tee_boxes: [tees] });
+
+    const rounds = await subject().fetchRoundHistory(ME);
+
+    expect(String(stepArgs(players, 'select')[0]![0])).toContain('game_id, tee_box_id, tee_gender');
+    expect(stepArgs(tees, 'in')).toEqual([['id', ['tee-red']]]);
+    // 18 × 5 = 90 gross, no hole capped (par 4 + 2 = 6): 113 / 112 × (90 − 64,6) = 25,6.
+    expect(rounds[0]!.differential).toBeCloseTo(25.6, 1);
+  });
+
+  it('a player without an own tee is read against the round’s tee', async () => {
+    const { queryStub, routeFrom, stepArgs } = mocks();
+    const players = queryStub({
+      data: [
+        { ...playerRow('g1', '2026-05-01T08:00:00.000Z'), tee_box_id: null },
+        { ...playerRow('g2', '2026-05-02T08:00:00.000Z'), tee_box_id: 'tee-red' },
+      ],
+      error: null,
+    });
+    const tees = queryStub({ data: [], error: null });
+    routeFrom({
+      game_players: [players],
+      scores: [queryStub({ data: [], error: null })],
+      course_holes: [queryStub({ data: [HOLE_ONE], error: null })],
+      tee_boxes: [tees],
+    });
+
+    await subject().fetchRoundHistory(ME);
+
+    expect(stepArgs(tees, 'in')).toEqual([['id', ['t1', 'tee-red']]]);
+  });
+
   it('without a year, reads every year', async () => {
     const { queryStub, routeFrom, stepArgs } = mocks();
     const players = queryStub({

@@ -13,7 +13,8 @@ import {
   MODE_LABELS,
   type GameMode,
 } from '../../../../lib/scoring/modes/types';
-import type { BundleGame } from '../data/gameBundle';
+import type { BundleGame, BundlePlayer } from '../data/gameBundle';
+import { effectiveTee } from './effectiveTee';
 import { playerStrokeHandicapFor } from './scoringContext';
 
 /**
@@ -98,14 +99,20 @@ export function handicapPartText(part: HandicapPart): string {
  * Linja under spillnavnet, som designet: «Byneset North · Gul tee ·
  * Stableford · banehandicap 15» (#2385, uten kjønn i parentes). Det som
  * mangler, hoppes over.
+ *
+ * #3105: teen er kortets eiers egen (`owner`), ikke rundens. `teeBoxName` er
+ * rundens tee, som står når eieren ikke har en egen.
  */
 export function scorecardHeaderLine(opts: {
   courseName: string | null;
   teeBoxName: string | null;
+  /** Spilleren kortet tilhører. Uten: rundens tee. */
+  owner?: Pick<BundlePlayer, 'teeBoxId' | 'teeBoxName' | 'teeRatings'> | null;
   gameMode: string;
   handicapPart: HandicapPart | null;
 }): string {
-  const tee = opts.teeBoxName ? `${opts.teeBoxName} tee` : null;
+  const teeName = effectiveTee({ teeBoxName: opts.teeBoxName, teeRatings: null }, opts.owner).name;
+  const tee = teeName ? `${teeName} tee` : null;
   return [
     opts.courseName,
     tee,

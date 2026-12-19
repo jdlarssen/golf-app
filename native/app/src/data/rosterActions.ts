@@ -156,6 +156,8 @@ interface GameGateRow {
   tournament_id: string | null;
   game_mode: string;
   mode_config: { team_size?: number } | null;
+  /** #3105: rundens tee. `setPlayerTee` lagrer den som `null` (ikke et unntak). */
+  tee_box_id: string | null;
 }
 
 /**
@@ -178,7 +180,7 @@ async function loadGame(
 ): Promise<{ row: GameGateRow } | { error: RosterActionResult }> {
   const { data, error } = await supabase
     .from('games')
-    .select('status, tournament_id, game_mode, mode_config')
+    .select('status, tournament_id, game_mode, mode_config, tee_box_id')
     // #1954 D2: bak en knapp; ett tidstak, ikke fire (postgrest prøver en GET
     // med nettfeil på nytt etter 1 + 2 + 4 s).
     .retry(false)
@@ -660,6 +662,63 @@ export async function setPlayerTeeGender(
   // det et avslag, og det finnes ingenting å tømme.
   const resolved = await resolveZeroRows(gameId, playerUserId, 'tee_gender', (r) =>
     r?.tee_gender === wanted ? done(true) : failed('no-rows'),
+  );
+  return resolved.ok ? afterWrite(gameId, resolved) : resolved;
+}
+
+/**
+ * #3105: spillerens EGEN tee (`game_players.tee_box_id`) for én spiller, bare på
+ * en planlagt runde (handicapene fryses ved start). `null` = rundens tee. En tee
+ * lik rundens lagres som `null`: den er ikke et unntak, og nettet gjør det samme
+ * (`formPlayerTeeBox`). Kategorien (`tee_gender`) røres ikke her; velgeren
+ * klemmer den med `setPlayerTeeGender` mot den nye teens rating.
+ *
+ * Porten er RLS `game_players creator update` (0071), ikke denne fila: bare
+ * arrangøren skriver. Triggeren `guard_game_players_tee_box` (0266) slipper bare
+ * en endring før start, og bare en tee på rundens bane; en annen tee gir 0 rader
+ * eller en feil, som `readWriteResult` leser som nektet.
+ */
+export async function setPlayerTee(
+  gameId: string,
+  playerUserId: string,
+  teeBoxId: string | null,
+): Promise<RosterActionResult> {
+  const userId = await currentDeviceUserId();
+  const notReady = refuseUnlessReady(userId);
+  if (notReady) return notReady;
+
+  const game = await loadGame(gameId);
+  if ('error' in game) return game.error;
+  if (game.row.status !== 'scheduled') return failed('roster-locked');
+
+  const wanted = teeBoxId === game.row.tee_box_id ? null : teeBoxId;
+
+  const { data: row, error } = await supabase
+    .from('game_players')
+    .select('user_id, tee_box_id')
+    .retry(false)
+    .eq('game_id', gameId)
+    .eq('user_id', playerUserId)
+    .maybeSingle<{ user_id: string; tee_box_id: string | null }>();
+  if (error) return failed('db', error.message);
+  if (!row) return failed('not-found');
+  if ((row.tee_box_id ?? null) === wanted) return done(true);
+
+  const updated = readWriteResult(
+    await supabase
+      .from('game_players')
+      .update({ tee_box_id: wanted })
+      .eq('game_id', gameId)
+      .eq('user_id', playerUserId)
+      .select('user_id'),
+    'setPlayerTee',
+  );
+  if (updated.ok) return afterWrite(gameId, done(false));
+  if (updated.error !== 'no-rows') return failed(updated.error, updated.message);
+  // 0 rader: står raden alt i målet, er det gjort, og cachen tømmes. Ellers er
+  // det et avslag, og det finnes ingenting å tømme.
+  const resolved = await resolveZeroRows(gameId, playerUserId, 'tee_box_id', (r) =>
+    (r?.tee_box_id ?? null) === wanted ? done(true) : failed('no-rows'),
   );
   return resolved.ok ? afterWrite(gameId, resolved) : resolved;
 }

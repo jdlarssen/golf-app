@@ -63,6 +63,8 @@ export function startBlockInput(bundle: GameBundle, pendingUserIds: string[]): S
     roster: bundle.players.map((p) => ({
       userId: p.userId,
       teeGender: p.teeGender as TeeGender,
+      // #3105: spillerens egen tee; null = rundens, som kjernen leser det.
+      tee: toTeeBoxRatings(p.teeRatings),
       teamNumber: p.teamNumber,
       flightNumber: p.flightNumber,
       withdrawnAt: p.withdrawnAt,

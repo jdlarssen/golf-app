@@ -260,6 +260,16 @@ export interface BundlePlayer {
   rawCourseHandicap?: number | null;
   teeGender: string;
   /**
+   * #3105: spillerens EGEN tee (`game_players.tee_box_id`), eller null = rundens
+   * tee. Valgfri og uten ny versjon: en bundel i cachen fra før feltet fantes
+   * leses som «rundens tee», som den var, og neste henting retter det. Les den
+   * effektive teen med `effectiveTee` (`lib/effectiveTee.ts`), aldri disse tre
+   * hver for seg.
+   */
+  teeBoxId?: string | null;
+  teeBoxName?: string | null;
+  teeRatings?: BundleTeeRatings | null;
+  /**
    * Når spilleren bekreftet at hen blir med (#463), eller null.
    *
    * Arrangør-flatene gater bekreftet/ubekreftet på den, og
@@ -474,6 +484,9 @@ export function toBundle(
       courseHandicap: row.course_handicap,
       rawCourseHandicap: row.raw_course_handicap ?? null,
       teeGender: row.tee_gender,
+      teeBoxId: row.tee_box_id ?? null,
+      teeBoxName: row.tee_box?.name ?? null,
+      teeRatings: toTeeRatings(row.tee_box ?? null),
       acceptedAt: row.accepted_at,
       submittedAt: row.submitted_at,
       submittedByUserId: row.submitted_by_user_id ?? null,

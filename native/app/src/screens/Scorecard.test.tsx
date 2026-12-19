@@ -454,6 +454,27 @@ describe('Scorecard', () => {
     mockState.lastDrain = null;
   });
 
+  // #3105: hodet nevner teen til kortets eier, ikke rundens. Reglene er
+  // `effectiveTee.test.ts` og `scorecardHeader.test.ts` sine; her låses koblingen.
+  it('hodet sier teen spilleren selv spiller fra, når hen har en egen', async () => {
+    mockState.bundle = {
+      ...mockBundle,
+      players: mockBundle.players.map((p) =>
+        p.userId === 'me' ? { ...p, teeBoxId: 'tee-red', teeBoxName: 'Rød' } : p,
+      ),
+    };
+
+    await render(scorecardElement(GAME_ID, jest.fn()));
+
+    expect(await screen.findByTestId('scorecard-header-line')).toHaveTextContent(/^Testbanen · Rød tee/);
+  });
+
+  it('uten egen tee sier hodet rundens tee', async () => {
+    await render(scorecardElement(GAME_ID, jest.fn()));
+
+    expect(await screen.findByTestId('scorecard-header-line')).toHaveTextContent(/^Testbanen · Gul tee/);
+  });
+
   // #2752: delt cup-dag. Bare koblingen; reglene er `segmentRound.test.ts` sine.
   describe('delt cup-dag', () => {
     const sibling = (holeSegment: string, mySubmittedAt: string | null = null) => ({
