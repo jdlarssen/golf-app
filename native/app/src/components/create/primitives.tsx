@@ -172,7 +172,15 @@ export function Chips<T extends string | number>({
             ]}
           >
             {option.leading}
-            <Text style={active ? ui.body : ui.muted}>{option.label}</Text>
+            {/* Samme størrelse valgt og ikke valgt (#3097 tillegg 5): bare farge og vekt skifter. */}
+            <Text
+              style={[
+                ui.muted,
+                { color: active ? colors.text : colors.muted, fontFamily: active ? FONTS.sansSemiBold : FONTS.sans },
+              ]}
+            >
+              {option.label}
+            </Text>
           </Tap>
         );
       })}

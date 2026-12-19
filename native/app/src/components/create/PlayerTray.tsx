@@ -6,10 +6,10 @@
 // Målet er formatets faste antall, ellers «Dere er N» fra steg 2 i en
 // kompisrunde (`playerTarget`). Uten mål står bare «3 spillere valgt».
 //
-// Brettet står under rullefeltet, ikke inni det, så det blir stående mens
-// kortene ruller. Initialene er pynt (`accessible={false}`): kortet i velgeren
+// Brettet står over rullefeltet nederst (ikke inni det), så det blir stående
+// mens kortene ruller; innholdet får bunnpolstring lik brettets høyde. Initialene er pynt (`accessible={false}`): kortet i velgeren
 // er kontrollen som tar en spiller bort. Telleren leses opp når den endres.
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { nameInitials } from '../../../../../lib/names/initials';
 import { trayCount } from '../../../../../lib/wizard/playerTarget';
 import { PLAYERS_TEXT } from '../../lib/teamsCopy';
@@ -27,6 +27,7 @@ export function PlayerTray({
   disabledHint,
   onNext,
   bottomInset,
+  onHeight,
 }: {
   /** De valgte, i rekkefølgen de ble valgt. `name` er `null` for en uten profil. */
   selected: readonly { id: string; name: string | null }[];
@@ -36,6 +37,11 @@ export function PlayerTray({
   disabledHint: string | null;
   onNext: () => void;
   bottomInset: number;
+  /**
+   * Brettets høyde, målt. Brettet ligger over innholdet (`position: absolute`), så
+   * skjermen gir rullefeltet like mye bunnpolstring, og ingenting står bak det.
+   */
+  onHeight?: (height: number) => void;
 }) {
   const { colors } = useTheme();
   const count = trayCount({ selected: selected.length, target });
@@ -45,6 +51,7 @@ export function PlayerTray({
   return (
     <View
       testID="player-tray"
+      onLayout={(e: LayoutChangeEvent) => onHeight?.(e.nativeEvent.layout.height)}
       style={[
         styles.tray,
         { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: 20 + bottomInset },
@@ -124,6 +131,10 @@ export function PlayerTray({
 const styles = StyleSheet.create({
   // Nettets brett: 20 i de øvre hjørnene, kantlinje øverst, 12 over og 16 til sidene.
   tray: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     borderTopWidth: 1,

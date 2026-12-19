@@ -316,6 +316,17 @@ async function goToReady(slug: string) {
   await fireEvent.press(screen.getByTestId('create-next'));
 }
 
+/**
+ * #3097 tillegg 5: påmeldingen er en sammenfoldet linje. Åpne den om kortene ikke
+ * står, og velg så kortet. (Skifter påmeldingen plass i steget, åpnes linja på nytt.)
+ */
+async function pickRegistration(mode: 'invite_only' | 'manual_approval' | 'open') {
+  if (!screen.queryByTestId(`create-registration-${mode}`)) {
+    await fireEvent.press(screen.getByTestId('create-registration-line'));
+  }
+  await fireEvent.press(screen.getByTestId(`create-registration-${mode}`));
+}
+
 async function goToCourseStep() {
   await fireEvent.press(await screen.findByTestId('create-format-stableford'));
   await fireEvent.press(screen.getByTestId('create-next'));
@@ -888,12 +899,30 @@ async function formatToPlayers(slug: string, { pickCourse = true }: { pickCourse
 describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
   afterEach(() => publishGameMock.mockClear());
 
+  // #3097 tillegg 5: brettet ligger over innholdet, så ingenting står bak det.
+  it('innholdet får bunnpolstring lik brettets høyde, også når brettet vokser', async () => {
+    await renderWizard();
+    await formatToPlayers('stableford');
+    const padding = () => StyleSheet.flatten(screen.getByTestId('create-screen').props.contentContainerStyle).paddingBottom;
+    const layout = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } });
+    expect(StyleSheet.flatten(screen.getByTestId('player-tray').props.style).position).toBe('absolute');
+    await fireEvent(screen.getByTestId('player-tray'), 'layout', layout(148));
+    expect(padding()).toBe(148);
+    // Hintet under knappen gjør brettet høyere.
+    await fireEvent(screen.getByTestId('player-tray'), 'layout', layout(171));
+    expect(padding()).toBe(171);
+  });
+
   it('tre valg, bryteren bare under godkjenning, og ingen «Hva melder man på?» uten lag', async () => {
     publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-approval' });
     await renderWizard();
     await formatToPlayers('stableford');
 
     expect(screen.getByText('Hvordan får dere spillere?')).toBeTruthy();
+    // Linja viser det valgte kortet, og de tre kortene står bak et trykk.
+    expect(screen.getByTestId('create-registration-value')).toHaveTextContent('Jeg velger dem nå');
+    expect(screen.queryByTestId('create-registration-open')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-registration-line'));
     for (const mode of ['invite_only', 'manual_approval', 'open']) {
       expect(screen.getByTestId(`create-registration-${mode}`)).toBeTruthy();
     }
@@ -904,7 +933,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     expect(screen.queryByTestId('create-registration-friends')).toBeNull();
     expect(screen.getByTestId('create-players-heading').props.children).toBe('Hvem spiller?');
 
-    await fireEvent.press(screen.getByTestId('create-registration-manual_approval'));
+    await pickRegistration('manual_approval');
     expect(screen.getByText('Slipp venner direkte inn')).toBeTruthy();
     expect(screen.getByTestId('create-players-heading').props.children).toBe(
       'Vil du legge inn noen nå? Lista kan stå tom.',
@@ -913,9 +942,9 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     expect(screen.getByTestId('create-player-me')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('create-registration-friends-switch'));
 
-    await fireEvent.press(screen.getByTestId('create-registration-open'));
+    await pickRegistration('open');
     expect(screen.queryByTestId('create-registration-friends')).toBeNull();
-    await fireEvent.press(screen.getByTestId('create-registration-manual_approval'));
+    await pickRegistration('manual_approval');
 
     await fireEvent.press(screen.getByTestId('create-next'));
     // #3097 PR 3: én valgt av «Dere er 4» gir nettets gule rad, og påmeldingen står sist.
@@ -939,7 +968,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-seats' });
     await renderWizard();
     await formatToPlayers('stableford');
-    await fireEvent.press(screen.getByTestId('create-registration-open'));
+    await pickRegistration('open');
     await fireEvent.press(screen.getByTestId('create-next'));
 
     expect(screen.getByTestId('seats-and-deadline')).toHaveTextContent(textPart('Ingen grense'));
@@ -1087,7 +1116,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     // En venn valgt før påmeldingen byttes til lag via lenken.
     await fireEvent.press(screen.getByTestId('create-player-p2'));
 
-    await fireEvent.press(screen.getByTestId('create-registration-open'));
+    await pickRegistration('open');
     expect(screen.getByTestId('create-registration-organiser-note').props.children).toBe(
       'Du står ikke på lista nå. Når runden er publisert, melder du på laget ditt fra runden.',
     );
@@ -1116,7 +1145,7 @@ describe('CreateGame: påmeldingen i en kompisrunde (#2840 del 4)', () => {
     (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce(TEXAS_AND_STABLEFORD);
     await renderWizard();
     await formatToPlayers('texas_scramble');
-    await fireEvent.press(screen.getByTestId('create-registration-open'));
+    await pickRegistration('open');
     await fireEvent.press(screen.getByTestId('create-registration-type-team'));
     expect(screen.queryByTestId('create-player-me')).toBeNull();
 
