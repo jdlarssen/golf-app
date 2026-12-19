@@ -724,3 +724,54 @@ describe('recomputeCourseHandicapForUser — ligaens tak på slag (#2660)', () =
     expect(String(gamesSelect?.args[0])).toContain('hcp_max_strokes');
   });
 });
+
+// ─── #3105: the player's own tee ─────────────────────────────────────────
+
+describe('recomputeCourseHandicapForUser — spillerens egen tee (#3105)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const YELLOW: TeeBoxRatings = { ...TEE, slope_mens: 125, course_rating_mens: 70.1, par_total_mens: 72 };
+  const RED: TeeBoxRatings = { ...TEE, slope_mens: 112, course_rating_mens: 64.6, par_total_mens: 72 };
+
+  async function recompute(membership: Record<string, unknown>) {
+    const client = buildSupabaseMock([
+      {
+        data: [{ game_id: 'g-1', tee_gender: 'mens', course_handicap: 30, team_number: null, ...membership }],
+        error: null,
+      },
+      {
+        data: [
+          {
+            id: 'g-1',
+            status: 'active',
+            hcp_allowance_pct: 100,
+            hcp_max_strokes: null,
+            tee_boxes: YELLOW,
+            game_mode: 'stableford',
+            mode_config: { kind: 'stableford', team_size: 1, points_table: 'standard' },
+          },
+        ],
+        error: null,
+      },
+      { data: [{ game_id: 'g-1' }], error: null },
+    ]);
+    mockAdminClient.mockReturnValue(client as never);
+    await recomputeCourseHandicapForUser('kari', 23.6);
+    return client.__fromCalls.find((c) => c.table === 'game_players' && c.method === 'update')
+      ?.args[0] as { course_handicap: number; full_course_handicap: number; raw_course_handicap: number };
+  }
+
+  it('ny indeks regnes mot spillerens tee (rød: 16), ikke rundens (gul: 24)', async () => {
+    const write = await recompute({ tee_box_id: 'tee-red', tee_box: RED });
+    expect(write.course_handicap).toBe(16);
+    expect(write.full_course_handicap).toBe(16);
+    expect(write.raw_course_handicap).toBeCloseTo(15.99, 2);
+  });
+
+  it('uten egen tee regnes den mot rundens tee', async () => {
+    const write = await recompute({ tee_box_id: null, tee_box: null });
+    expect(write.course_handicap).toBe(24);
+  });
+});

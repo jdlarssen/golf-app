@@ -38,7 +38,7 @@ export type FullCourseHandicapInput = {
   storedMaxStrokes: number | null;
   /** `game_players.course_handicap`: the frozen playing handicap. */
   frozenCourseHandicap: number | null;
-  /** The game tee's rating for the player's tee class; null when missing. */
+  /** The rating for the player's tee class on the tee they played from (#3105: their own, else the game's); null when missing. */
   rating: { slope: number; courseRating: number; par: number } | null;
   /** Index guesses, best first (`indexCandidates`). */
   candidates: IndexCandidate[];

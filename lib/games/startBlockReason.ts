@@ -4,7 +4,7 @@ import {
   readWithdrawalPlayOn,
   resolveCupMatchWithdrawal,
 } from '@/lib/cup/cupWithdrawalOutcome';
-import { getRatingForGender, type TeeBoxRatings, type TeeGender } from './teeRating';
+import { getRatingForGender, playerTee, type TeeBoxRatings, type TeeGender } from './teeRating';
 import { isMatchplayMode, isSideRosterComplete } from './matchplaySides';
 import {
   expectedTeamSize,
@@ -38,6 +38,11 @@ export type StartBlockRosterRow = {
    * one (the FK should prevent it), so the rating check skips it too.
    */
   hasUser: boolean;
+  /**
+   * #3105: the rating-sets of the player's own tee (`game_players.tee_box_id`).
+   * Null or absent = the round's tee.
+   */
+  tee?: TeeBoxRatings | null;
 };
 
 export type StartBlockInput = {
@@ -187,12 +192,14 @@ export function startBlockReason(input: StartBlockInput): StartBlock | null {
     return { reason: 'pending_players', pendingUserIds: input.pendingUserIds };
   }
 
-  // Every player needs a rating-set for their tee gender on the game's tee;
-  // the start freezes the course handicap from it. Checked last, and before
-  // anything is written: the start used to write the Wolf slots first (#2204).
+  // Every player needs a rating-set for their tee gender on the tee they play
+  // from (#3105: their own, else the game's); the start freezes the course
+  // handicap from it. Checked last, and before anything is written: the start
+  // used to write the Wolf slots first (#2204).
   for (const r of roster) {
     if (!r.hasUser) continue;
-    if (!getRatingForGender(tee, r.teeGender)) return { reason: 'tee_missing_rating' };
+    const own = playerTee(r.tee, tee);
+    if (!own || !getRatingForGender(own, r.teeGender)) return { reason: 'tee_missing_rating' };
   }
 
   return null;

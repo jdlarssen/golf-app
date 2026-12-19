@@ -99,6 +99,8 @@ export type WeeklyRepeatPlayer = {
   team_number: number | null;
   flight_number: number | null;
   tee_gender: GamePlayersInsert['tee_gender'];
+  /** #3105: the player's own tee; null = the round's. The series keeps its course. */
+  tee_box_id: string | null;
   withdrawn_at: string | null;
 };
 
@@ -216,6 +218,7 @@ export function buildWeeklyRepeatInsert(
       team_number: clearSlots ? null : p.team_number,
       flight_number: clearSlots ? null : p.flight_number,
       tee_gender: p.tee_gender,
+      tee_box_id: p.tee_box_id,
       course_handicap: null,
       accepted_at: guestIds.has(p.user_id)
         ? nowIso

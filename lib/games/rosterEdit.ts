@@ -24,6 +24,8 @@ export type PriorRosterRow = {
   team_number: number | null;
   flight_number: number | null;
   tee_gender: RosterTeeGender;
+  /** #3105: the player's own tee; null or absent = the round's. */
+  tee_box_id?: string | null;
 };
 
 /** A row the form asks for. `tee_gender: null` = the form sent no category. */
@@ -32,18 +34,27 @@ export type DesiredRosterRow = {
   team_number: number | null;
   flight_number: number | null;
   tee_gender: RosterTeeGender | null;
+  /**
+   * #3105: a tee id = this player's own tee, `null` = the round's tee,
+   * `undefined` = the form sent nothing (the stored tee stands).
+   */
+  tee_box_id?: string | null;
 };
 
 /** The only columns a patch may carry. Everything else belongs to other flows. */
-export type RosterPatch = Partial<
-  Pick<PriorRosterRow, 'team_number' | 'flight_number' | 'tee_gender'>
->;
+export type RosterPatch = {
+  team_number?: number | null;
+  flight_number?: number | null;
+  tee_gender?: RosterTeeGender;
+  tee_box_id?: string | null;
+};
 
 export type RosterInsertRow = {
   user_id: string;
   team_number: number | null;
   flight_number: number | null;
   tee_gender: RosterTeeGender;
+  tee_box_id: string | null;
   course_handicap: null;
   accepted_at: string | null;
 };
@@ -66,6 +77,13 @@ export type RosterEditInput = {
   modeChanged: boolean;
   /** The form has its own flight picker for this format (see `formOwnsFlight`). */
   formOwnsFlight: boolean;
+  /**
+   * #3105: the save moves the round to another course. A player's own tee
+   * belongs to the old course, so every stored one goes back to the round's
+   * tee — a row the form did not send too. A tee the form sends stands: the
+   * form already reset its picks to the new course.
+   */
+  courseChanged?: boolean;
   actorUserId: string;
   guestIds: ReadonlySet<string>;
   nowIso: string;
@@ -109,6 +127,7 @@ export function planRosterEdit(input: RosterEditInput): RosterEditPlan {
       team_number: r.team_number,
       flight_number: r.flight_number,
       tee_gender: r.tee_gender ?? 'mens',
+      tee_box_id: r.tee_box_id ?? null,
       course_handicap: null,
       // #463: the organiser's own row is confirmed; others are pending. #1009:
       // a guest can never confirm themselves, so their row is confirmed here.
@@ -138,8 +157,22 @@ export function planRosterEdit(input: RosterEditInput): RosterEditPlan {
     if (want.tee_gender !== null && want.tee_gender !== have.tee_gender) {
       patch.tee_gender = want.tee_gender;
     }
+    const wantTee = want.tee_box_id === undefined && input.courseChanged ? null : want.tee_box_id;
+    if (wantTee !== undefined && wantTee !== (have.tee_box_id ?? null)) {
+      patch.tee_box_id = wantTee;
+    }
     if (Object.keys(patch).length > 0) {
       updates.push({ user_id: want.user_id, patch });
+    }
+  }
+
+  // #3105: a row the form did not send (a late sign-up) keeps no tee from the
+  // old course either.
+  if (input.courseChanged) {
+    const handled = new Set([...desiredIds, ...deletes]);
+    for (const have of prior) {
+      if (handled.has(have.user_id) || (have.tee_box_id ?? null) === null) continue;
+      updates.push({ user_id: have.user_id, patch: { tee_box_id: null } });
     }
   }
 
@@ -186,7 +219,7 @@ export function formOwnsFlight(mode: string): boolean {
 
 /**
  * True when the plan changes who plays whom: an insert, a delete, or a new
- * team. A flight or tee-category patch alone does not.
+ * team. A flight, tee-category or tee patch alone does not.
  */
 export function touchesCupRoster(plan: RosterEditPlan): boolean {
   return (

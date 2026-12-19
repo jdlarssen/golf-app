@@ -58,3 +58,14 @@ export function getRatingForGender(
   if (slope == null || cr == null || par == null) return null;
   return { slope, courseRating: Number(cr), par };
 }
+
+/**
+ * #3105: the tee a player plays from. `game_players.tee_box_id` is an
+ * exception from the round's tee (`games.tee_box_id`): null — or a row read
+ * without the column — means the round's tee. Generic over what was read about
+ * the tee (rating-sets, name, colour), so every reader resolves it the same way:
+ * `coalesce(game_players.tee_box_id, games.tee_box_id)`.
+ */
+export function playerTee<T>(own: T | null | undefined, round: T | null | undefined): T | null {
+  return own ?? round ?? null;
+}
