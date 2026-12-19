@@ -32,7 +32,8 @@ export function BringGuestForm({
   const [error, setError] = useState<BringGuestError | null>(null);
   const [isPending, startTransition] = useTransition();
   // #2437: the category the tee rates, as the wizard's card does.
-  const teeShown = clampGenderToTee(tee, avail);
+  // A guest has no gender (J stores none), so a junior falls to the first set.
+  const teeShown = clampGenderToTee(tee, avail, null);
   const canSubmit = !isPending && name.trim() !== '' && hcp.trim() !== '';
 
   function submit() {

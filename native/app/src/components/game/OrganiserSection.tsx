@@ -638,7 +638,8 @@ export function OrganiserSection({
                             // `setPlayerTeeBox`: et sett teen ikke rater, stopper starten.
                             const current = teeChoiceFromDb(player.teeGender);
                             const newAvail = teeAvailability(rowTees.find((t) => t.id === teeId) ?? null);
-                            return clampGenderToTee(current, newAvail) === current
+                            // Samme kjønn (null) som `setPlayerTeeGender` klemmer med.
+                            return clampGenderToTee(current, newAvail, null) === current
                               ? moved
                               : setPlayerTeeGender(game.id, player.userId, current, newAvail);
                           })

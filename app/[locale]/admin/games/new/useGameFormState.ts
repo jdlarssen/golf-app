@@ -426,6 +426,9 @@ export function useGameFormState({
     () => (extraPlayers.length === 0 ? players : [...players, ...extraPlayers]),
     [players, extraPlayers],
   );
+  // #3097 C: the clamp gives a junior the set for their gender on a tee
+  // without a junior rating, so it needs the player's gender.
+  const genderOf = (pid: string) => allPlayers.find((p) => p.id === pid)?.gender ?? null;
   const [playerGenders, setPlayerGenders] = useState<Record<string, 'M' | 'D' | 'J'>>(
     () =>
       initialValues?.player_genders ??
@@ -1079,7 +1082,7 @@ export function useGameFormState({
       const clamped: Record<string, 'M' | 'D' | 'J'> = {};
       for (const [pid, g] of Object.entries(prev)) {
         const own = ownTees[pid] ? allTees.find((t) => t.id === ownTees[pid]) : undefined;
-        clamped[pid] = clampGenderToTee(g, teeGenderAvailabilityOf(own ?? newTee));
+        clamped[pid] = clampGenderToTee(g, teeGenderAvailabilityOf(own ?? newTee), genderOf(pid));
       }
       return clamped;
     });
@@ -1103,7 +1106,7 @@ export function useGameFormState({
     setPlayerGenders((prev) =>
       prev[pid] === undefined
         ? prev
-        : { ...prev, [pid]: clampGenderToTee(prev[pid], teeGenderAvailabilityOf(tee)) },
+        : { ...prev, [pid]: clampGenderToTee(prev[pid], teeGenderAvailabilityOf(tee), genderOf(pid)) },
     );
   }
 
@@ -1513,7 +1516,7 @@ export function useGameFormState({
     );
     setPlayerGenders((prev) => ({
       ...prev,
-      [player.id]: clampGenderToTee(tee, teeGenderAvailabilityRef.current),
+      [player.id]: clampGenderToTee(tee, teeGenderAvailabilityRef.current, player.gender),
     }));
     setSelectedPlayerIds((prev) =>
       prev.includes(player.id) ? prev : [...prev, player.id],

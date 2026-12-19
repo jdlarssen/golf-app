@@ -42,6 +42,7 @@ const MENS_ONLY = { M: true, D: false, J: false };
 
 const LADY = { gender: 'ladies', level: 'normal' };
 const JUNIOR = { gender: 'mens', level: 'junior' };
+const JUNIOR_GIRL = { gender: 'ladies', level: 'junior' };
 const MAN = { gender: 'mens', level: 'normal' };
 const UNKNOWN = { gender: null, level: null };
 
@@ -54,6 +55,8 @@ describe('resolveTeeGender (#2209)', () => {
     ['dame på tee med bare herrerating', null, LADY, MENS_ONLY, 'M'],
     ['overstyring slår profil', 'M', LADY, ALL_TEE_GENDERS, 'M'],
     ['overstyring klemmes også', 'D', MAN, MENS_ONLY, 'M'],
+    // #3097 C: the junior girl on a tee without junior rating, from the profile.
+    ['juniorjente på herre+dame-tee', null, JUNIOR_GIRL, { M: true, D: true, J: false }, 'D'],
   ] as const)('%s', (_label, override, profile, avail, expected) => {
     expect(resolveTeeGender(override, profile, avail)).toBe(expected);
   });
@@ -101,6 +104,8 @@ describe('profileTeeGender (#2209)', () => {
     ['junior uten tee', JUNIOR, null, 'juniors'],
     ['dame på tee med bare herrerating', LADY, MENS_ONLY_TEE, 'mens'],
     ['junior på tee uten juniorrating', JUNIOR, { ...FULL_TEE, slope_juniors: null }, 'mens'],
+    // #3097 C: the junior girl on a men's + ladies' tee plays from the ladies' set.
+    ['juniorjente på tee uten juniorrating', JUNIOR_GIRL, { ...FULL_TEE, slope_juniors: null }, 'ladies'],
   ] as const)('%s', (_label, profile, tee, expected) => {
     expect(profileTeeGender(profile, tee)).toBe(expected);
   });
