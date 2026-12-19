@@ -3047,6 +3047,7 @@
         "guest_email_taken": "That email already has a Tørny account. The result can't be moved there.",
         "guest_claim_failed": "Something went wrong while sending. Try again.",
         "guest_claim_mail_failed": "The account is ready, but the email didn't go out. The guest can still log in with {email}, or you can send again.",
+        "rate_limited": "Many emails in a short time. Wait a minute and try again.",
         "invites_failed": "The game is published, but not all the email invitations went out. Send them again here."
       },
       "rosterSearch": "Add from players you know",

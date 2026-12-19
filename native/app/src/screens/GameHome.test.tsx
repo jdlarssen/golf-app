@@ -68,6 +68,14 @@ jest.mock('../data/withdrawSelf', () => ({
   withdrawSelf: jest.fn(async () => ({ ok: true, kept: true })),
   undoSelfWithdraw: jest.fn(async () => ({ ok: true })),
 }));
+// #3138: «Send resultatet til gjesten» spør ruta; her holder det å se kallet.
+const mockGuestTargets = jest.fn(
+  async (..._args: unknown[]): Promise<unknown> => [{ userId: 'gjest', name: 'Gina Gjest', sentTo: null }],
+);
+jest.mock('../data/guestResult', () => ({
+  fetchGuestResultTargets: (...args: unknown[]) => mockGuestTargets(...args),
+  sendGuestResult: jest.fn(async () => ({ ok: true, sentTo: 'gina@example.com', mail: 'sent' })),
+}));
 // #2750: flightvalget går via ruta; her holder det å se kallet og svaret.
 jest.mock('../data/joinFlight', () => ({
   joinFlight: jest.fn(async () => ({ ok: true })),
@@ -1935,5 +1943,55 @@ describe('GameHome — rapporter eller blokker (#3019)', () => {
       await fireEvent.press(screen.getByTestId('game-home-moderation'));
       expect(screen.queryByText('Arrangøren')).toBeNull();
     });
+  });
+});
+
+describe('GameHome — «Send resultatet til gjesten» (#3138)', () => {
+  async function renderWith(game: Partial<BundleGame>, players: BundlePlayer[]) {
+    mockState.bundle = homeBundle({ game: { id: 'game-1', createdBy: 'ola', ...game }, players });
+    mockState.scores = [];
+    await render(
+      <GameHome
+        {...({
+          route: { params: { gameId: 'game-1' } },
+          navigation: { navigate: jest.fn(), setOptions: jest.fn() },
+        } as unknown as ScreenProps<'GameHome'>)}
+      />,
+    );
+    await screen.findByTestId('game-ticket');
+  }
+
+  const withGuest = () => [
+    homePlayer({ userId: 'me' }),
+    homePlayer({ userId: 'gjest', name: 'Gina Gjest', isGuest: true }),
+  ];
+
+  beforeEach(() => mockGuestTargets.mockClear());
+
+  it('en ferdig runde med gjest: verten ser seksjonen, også uten å være arrangør', async () => {
+    await renderWith({ status: 'finished' }, withGuest());
+    expect(await screen.findByTestId('guest-result-section')).toBeTruthy();
+    expect(mockGuestTargets).toHaveBeenCalledWith('game-1');
+    expect(screen.getByTestId('guest-result-gjest')).toHaveTextContent(/Gina Gjest/);
+    expect(screen.queryByTestId('organiser-section')).toBeNull();
+  });
+
+  it('en ferdig runde uten gjest gjør ikke kallet', async () => {
+    await renderWith({ status: 'finished' }, [homePlayer({ userId: 'me' }), homePlayer({ userId: 'ola' })]);
+    expect(mockGuestTargets).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('guest-result-section')).toBeNull();
+  });
+
+  it('før runden er ferdig: ingen kall og ingen seksjon', async () => {
+    await renderWith({ status: 'active' }, withGuest());
+    expect(mockGuestTargets).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('guest-result-section')).toBeNull();
+  });
+
+  it('ruta svarer med en tom liste (en spiller uten gjest): ingen seksjon', async () => {
+    mockGuestTargets.mockResolvedValueOnce([]);
+    await renderWith({ status: 'finished' }, withGuest());
+    await waitFor(() => expect(mockGuestTargets).toHaveBeenCalled());
+    expect(screen.queryByTestId('guest-result-section')).toBeNull();
   });
 });

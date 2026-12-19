@@ -6,6 +6,7 @@ import {
   guestTeeToUserGender,
   type GuestProfile,
 } from '@/lib/games/guestProfile';
+import { GUEST_EMAIL_DOMAIN } from '@/lib/games/guestEmail';
 
 // The pure half (#3097): the native app validates a guest with the same rule
 // before it calls `POST /api/games/guests`. Re-exported so no web caller moves.
@@ -34,12 +35,9 @@ export {
  * av guard_users_self_update (0127).
  */
 
-export const GUEST_EMAIL_DOMAIN = 'guest.tornygolf.no';
-
-/** Claim-UI-ene bruker denne til å skille «ikke claimet» fra «claim sendt». */
-export function isGuestPlaceholderEmail(email: string): boolean {
-  return email.toLowerCase().endsWith(`@${GUEST_EMAIL_DOMAIN}`);
-}
+// The pure half (#3138): the native app checks a claim address with the same
+// rule. Re-exported so no web caller moves.
+export { GUEST_EMAIL_DOMAIN, isGuestPlaceholderEmail } from '@/lib/games/guestEmail';
 
 /**
  * Hvilke av `userIds` er gjester (users.is_guest)? Brukes av publish-/edit-

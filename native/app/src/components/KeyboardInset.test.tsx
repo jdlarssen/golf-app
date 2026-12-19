@@ -172,6 +172,8 @@ const spreads = (opener: string) => opener.includes('{...KEYBOARD_SCROLL_PROPS}'
 // faller ut av testen under til den står her.
 const FIELD_COMPONENTS: Record<string, { host: string; scrollTestID: string } | 'modal'> = {
   'components/game/OrganiserSection.tsx': { host: 'screens/GameHome.tsx', scrollTestID: 'game-home-screen' },
+  // #3138: e-postfeltet i «Send resultatet til gjesten», på en ferdig runde.
+  'components/game/GuestResultSection.tsx': { host: 'screens/GameHome.tsx', scrollTestID: 'game-home-screen' },
   'components/create/CourseStep.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
   'components/create/FeeAndPrizes.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
   'components/create/SetupStep.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },

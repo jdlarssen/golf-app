@@ -3,12 +3,9 @@
 import { redirect } from '@/i18n/navigation';
 import { getLocale } from 'next-intl/server';
 import { expireGameCache } from '@/lib/games/expireGameCache';
-import { randomUUID } from 'node:crypto';
 import { getServerClient } from '@/lib/supabase/server';
-import { getAdminClient } from '@/lib/supabase/admin';
-import { requireAdminOrCreator } from '@/lib/admin/auth';
-import { isDisposableEmailDomain } from '@/lib/auth/disposableEmail';
-import { gameInviteExpiresAtFromNow } from '@/lib/auth/inviteExpiry';
+import { getRoleContext, requireAdminOrCreator } from '@/lib/admin/auth';
+import { getClientIp } from '@/lib/admin/rateLimit';
 import {
   parseGuestProfile,
   createGuestPlayer,
@@ -17,12 +14,7 @@ import {
   guestTeeToLevel,
   type GuestTee,
 } from '@/lib/games/createGuestPlayer';
-import {
-  claimGuestEmail,
-  normalizeClaimEmail,
-} from '@/lib/games/claimGuestResult';
-import { sendGuestClaimNotification } from '@/lib/mail/guestClaimNotification';
-import { firstName } from '@/lib/firstName';
+import { sendGuestResultCore } from '@/lib/games/sendGuestResult';
 import { isRosterFull, organizerPlayerCap } from '@/lib/games/teamFormatLimits';
 import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
 import { TEE_EMBED } from '@/lib/games/joinTeeGenders';
@@ -177,12 +169,16 @@ export async function createGuestForWizard(
 
 /**
  * «Send resultatet til gjesten» (#1009, kontrakt-beslutning 7): på et
- * AVSLUTTET spill flipper arrangøren skygge-brukerens e-post til gjestens
+ * AVSLUTTET spill flipper avsenderen skygge-brukerens e-post til gjestens
  * ekte adresse (claimGuestEmail — auth + public.users, kompensert), legger
  * en invitations-rad (best-effort, audit + venne-kobling ved innlogging) og
- * sender claim-mailen (best-effort — feiler den beholdes flippen, arrangøren
+ * sender claim-mailen (best-effort — feiler den beholdes flippen, avsenderen
  * kan sende på nytt). Gjesten logger inn med vanlig OTP → verifyCode nuller
  * is_guest → kontoen med historikken er deres. Ingen rad-flytting.
+ *
+ * #3138: transport foran `sendGuestResultCore`, som appens rute
+ * (`/api/games/[id]/guest-result`) også bruker. Arrangøren og admin sender
+ * herfra; verten sender fra appen.
  */
 export async function sendGuestResult(
   gameId: string,
@@ -190,90 +186,30 @@ export async function sendGuestResult(
 ): Promise<void> {
   const locale = await getLocale();
   const supabase = await getServerClient();
-  const ctx = await requireAdminOrCreator(supabase, gameId);
+  // Login only; who may send is the core's rule (`lib/games/guestClaimAccess.ts`).
+  const ctx = await getRoleContext(supabase);
   // Claim-seksjonen bor på spillere-cockpiten for begge roller.
   const detailPath = `/games/${gameId}/spillere`;
 
-  const { data: game } = await supabase
-    .from('games')
-    .select('id, name, status')
-    .eq('id', gameId)
-    .single<{ id: string; name: string; status: string }>();
-  if (!game) {
-    redirect({ href: `${detailPath}?error=not_found`, locale });
-  }
-  if (game.status !== 'finished') {
-    redirect({ href: `${detailPath}?error=guest_claim_not_finished`, locale });
-  }
-
-  const guestUserId = String(formData.get('guest_user_id') ?? '').trim();
-  const email = normalizeClaimEmail(formData.get('guest_email'));
-  if (!guestUserId || !email) {
-    redirect({ href: `${detailPath}?error=guest_claim_invalid_email`, locale });
-  }
-
-  // Samme disposable-guard som e-post-invitasjoner (#422): admin er unntatt
-  // (kurator-modellen), vanlige arrangører blokkeres.
-  if (!ctx.isAdmin && isDisposableEmailDomain(email)) {
-    redirect({ href: `${detailPath}?error=disposable_email`, locale });
-  }
-
-  const claimed = await claimGuestEmail({
+  const result = await sendGuestResultCore({
     gameId,
-    guestUserId,
-    email: email,
+    actorUserId: ctx.userId,
+    guestUserId: String(formData.get('guest_user_id') ?? '').trim(),
+    rawEmail: formData.get('guest_email'),
+    ip: await getClientIp(),
   });
-  if (!claimed.ok) {
-    redirect({ href: `${detailPath}?error=${claimed.error}`, locale });
+  if (!result.ok) {
+    // The same place `requireAdminOrCreator` sent a stranger to.
+    if (result.reason === 'forbidden') redirect({ href: '/', locale });
+    redirect({ href: `${detailPath}?error=${result.reason}`, locale });
   }
-  const claim = claimed;
-
-  // Invitations-rad (best-effort): gir claim-en et spor i invitasjonslista og
-  // lar verifyCode-reconciliation koble venne-forholdet ved første innlogging.
-  // Duplikater svelges og andre feil logges — raden er ikke nødvendig for selve
-  // innloggingen (auth-brukeren finnes, signInWithOtp sender kode uansett).
-  try {
-    const admin = getAdminClient();
-    const { error: inviteError } = await admin.from('invitations').insert({
-      email: email,
-      token: randomUUID(),
-      invited_by: ctx.userId,
-      game_id: gameId,
-      expires_at: gameInviteExpiresAtFromNow(),
-    });
-    if (inviteError && inviteError.code !== '23505') {
-      console.error('[sendGuestResult] invitations insert failed (best-effort)', {
-        gameId,
-        error: inviteError,
-      });
-    }
-  } catch (err) {
-    console.error('[sendGuestResult] invitations insert failed (best-effort)', err);
-  }
-
-  // null → «En arrangør» in the recipient's language (the mail fills it in).
-  const invitedByName = ctx.name?.trim() || (ctx.isAdmin ? 'Admin' : null);
-  try {
-    await sendGuestClaimNotification({
-      to: email,
-      guestFirstName: firstName(claim.guestName),
-      invitedByName,
-      gameName: game.name,
-    });
-  } catch (err) {
-    // E-post-flippen beholdes (kontrakt-beslutning 7): gjesten kan logge inn
-    // likevel, og arrangøren kan sende mailen på nytt fra samme skjema.
-    console.error('[sendGuestResult] claim mail failed (flip kept)', err);
-    expireGameCache(gameId);
-    redirect({
-      href: `${detailPath}?error=guest_claim_mail_failed&email=${encodeURIComponent(email)}`,
-      locale,
-    });
-  }
-
-  expireGameCache(gameId);
+  const sent = result;
+  const email = encodeURIComponent(sent.sentTo);
   redirect({
-    href: `${detailPath}?status=guest_claim_sent&email=${encodeURIComponent(email)}`,
+    href:
+      sent.mail === 'failed'
+        ? `${detailPath}?error=guest_claim_mail_failed&email=${email}`
+        : `${detailPath}?status=guest_claim_sent&email=${email}`,
     locale,
   });
 }

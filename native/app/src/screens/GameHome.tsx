@@ -55,6 +55,7 @@ import { CupGameLink } from '../components/cup/CupGameLink';
 import { FlightPicker } from '../components/game/FlightPicker';
 import { GameTicket, type TicketField } from '../components/game/GameTicket';
 import { GameTiles } from '../components/game/GameTiles';
+import { GuestResultSection } from '../components/game/GuestResultSection';
 import { HandicapCard, HandicapReceipt } from '../components/game/HandicapCard';
 import { HandicapSheet } from '../components/game/HandicapSheet';
 import { OrganiserSection } from '../components/game/OrganiserSection';
@@ -699,6 +700,11 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           onOpenPayments={() => openOrReturn(navigation, 'PaymentStatus', { gameId })}
         />
       ) : null}
+
+      {/* #3138: på en ferdig runde med gjest. Ruta svarer hvem som kan sende
+          (arrangøren, admin, og verten for sine egne gjester), så seksjonen
+          står utenfor arrangør-sjekken over. */}
+      <GuestResultSection bundle={bundle} />
 
       {errorText ? (
         <Text style={ui.muted} testID="game-stale">
