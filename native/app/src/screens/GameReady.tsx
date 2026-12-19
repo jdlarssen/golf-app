@@ -146,9 +146,9 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
 }
 
 /**
- * Knappene, som nettets `ReceiptActions`: «Del i gruppechatten» øverst,
- * «Kopier lenke» under, og «Gå til spillet» som tekstlenke. Uten lenke står
- * bare «Gå til spillet».
+ * Knappene (#3097 tillegg 5, punkt 9): «Del i gruppechatten» og «Kopier lenke»
+ * som to like rolige knapper på én rad, og «Gå til spillet» som den ene
+ * hovedknappen under. Uten lenke står bare «Gå til spillet».
  */
 function ReceiptActions({
   shareUrl,
@@ -159,7 +159,7 @@ function ReceiptActions({
   shareText: string;
   onGoToGame: () => void;
 }) {
-  const { colors, ui } = useTheme();
+  const { colors } = useTheme();
   // Hvilken knapp som sa «Kopiert» sist.
   const [copied, setCopied] = useState<'share' | 'copy' | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -197,34 +197,41 @@ function ReceiptActions({
   return (
     <View style={styles.actions}>
       {shareUrl ? (
-        <>
+        <View style={styles.secondaryRow}>
           <Tap
             accessibilityRole="button"
-            style={[ui.button, styles.primary]}
+            style={[styles.secondary, { borderColor: colors.border, backgroundColor: colors.surface }]}
             onPress={() => void share(shareUrl)}
             testID="game-ready-share"
           >
-            <Text style={ui.buttonText}>{copied === 'share' ? RECEIPT_TEXT.copied : RECEIPT_TEXT.share}</Text>
+            <Text style={[styles.secondaryText, { color: colors.text }]}>
+              {copied === 'share' ? RECEIPT_TEXT.copied : RECEIPT_TEXT.share}
+            </Text>
           </Tap>
           <Tap
             accessibilityRole="button"
-            style={[styles.pair, { borderColor: colors.border, backgroundColor: colors.surface }]}
+            style={[styles.secondary, { borderColor: colors.border, backgroundColor: colors.surface }]}
             onPress={() => void copy(shareUrl, 'copy')}
             testID="game-ready-copy"
           >
-            <Text style={[styles.pairText, { color: colors.text }]}>
+            <Text style={[styles.secondaryText, { color: colors.text }]}>
               {copied === 'copy' ? RECEIPT_TEXT.copied : RECEIPT_TEXT.copy}
             </Text>
           </Tap>
-        </>
+        </View>
       ) : null}
       {copyFailed ? (
         <Text style={[styles.copyFailed, { color: colors.danger }]} accessibilityRole="alert" testID="game-ready-copy-failed">
           {RECEIPT_TEXT.copyFailed}
         </Text>
       ) : null}
-      <Tap accessibilityRole="link" style={styles.goToGame} onPress={onGoToGame} testID="game-ready-go-to-game">
-        <Text style={[styles.goToGameText, { color: colors.primary }]}>{RECEIPT_TEXT.goToGame}</Text>
+      <Tap
+        accessibilityRole="button"
+        style={[styles.primary, { backgroundColor: colors.primary }]}
+        onPress={onGoToGame}
+        testID="game-ready-go-to-game"
+      >
+        <Text style={[styles.primaryText, { color: colors.onPrimary }]}>{RECEIPT_TEXT.goToGame}</Text>
       </Tap>
     </View>
   );
@@ -237,18 +244,21 @@ const styles = StyleSheet.create({
   checkMark: { ...interLine(26, 32), fontFamily: FONTS.sans },
   title: { ...fraunces(500, 28, 34, { multiline: true }), textAlign: 'center' },
   line: { ...interLine(14, 18, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
-  actions: { gap: 8, paddingTop: 22 },
-  primary: { minHeight: 50, marginTop: 0 },
-  pair: {
-    minHeight: 48,
+  actions: { gap: 12, paddingTop: 22 },
+  // Én hovedknapp, samme mål som «Neste» og «Publiser» i veiviseren.
+  primary: { height: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  // «Del» og «Kopier lenke»: to like brede, rolige knapper med samme mål.
+  secondaryRow: { flexDirection: 'row', gap: 8 },
+  secondary: {
+    flex: 1,
+    minHeight: TAP,
     borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 18,
+    paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pairText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
+  secondaryText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   copyFailed: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
-  goToGame: { minHeight: TAP, alignItems: 'center', justifyContent: 'center' },
-  goToGameText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, textDecorationLine: 'underline' },
 });
