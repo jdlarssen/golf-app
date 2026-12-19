@@ -1030,10 +1030,12 @@ export function useGameFormState({
     const onlyTee =
       newCourse?.tee_boxes.length === 1 ? newCourse.tee_boxes[0] : undefined;
     setPlayerGenders(deriveDefaultGenders(allPlayers));
-    // #3105: a player's own tee belongs to the old course.
+    // #3105: a player's own tee belongs to the old course. setTeeBoxId gets
+    // the empty map too: it would otherwise put back (and clamp to) the own
+    // tees it read from this render.
     setPlayerTeeBoxes({});
     if (onlyTee) {
-      setTeeBoxId(onlyTee.id);
+      setTeeBoxId(onlyTee.id, {});
     } else {
       setTeeBoxIdRaw(''); // ingen klem ved tee-nullstilling — ingen tee valgt ennå
     }
@@ -1048,14 +1050,15 @@ export function useGameFormState({
   // klemming (ingen tee = ingen begrensning).
   //
   // #3105: a player with their own tee keeps it and is clamped to it; one whose
-  // own tee is the new round tee is no longer an exception.
-  function setTeeBoxId(nextTeeId: string) {
+  // own tee is the new round tee is no longer an exception. `currentOwnTees`
+  // is the map to start from: this render's, or `{}` from a course change.
+  function setTeeBoxId(nextTeeId: string, currentOwnTees: Record<string, string> = playerTeeBoxes) {
     setTeeBoxIdRaw(nextTeeId);
     const allTees = courses.flatMap((c) => c.tee_boxes);
     const newTee = allTees.find((t) => t.id === nextTeeId);
     if (!newTee) return;
     const ownTees = Object.fromEntries(
-      Object.entries(playerTeeBoxes).filter(([, teeId]) => teeId !== nextTeeId),
+      Object.entries(currentOwnTees).filter(([, teeId]) => teeId !== nextTeeId),
     );
     setPlayerTeeBoxes(ownTees);
     setPlayerGenders((prev) => {
