@@ -9,6 +9,7 @@ import type { TeeOption } from '../../data/createGame';
 import type { AppGameMode } from '../../lib/appFormats';
 import { balancePlayersOf, startGroupsForDraft, teamScreenModel } from '../../lib/teamScreen';
 import type { DraftPlayer, ModeSetup } from '../../lib/wizardPayload';
+import { expectTouchTarget } from '../../test/touchTarget';
 import { TeamsStep } from './TeamsStep';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
@@ -105,6 +106,13 @@ describe('trykk spilleren, så laget', () => {
     expect(screen.getByTestId('create-team-card-2')).toHaveTextContent(/Spiller a/);
     // Lagene er 2 og 1 (d står uten lag), så kortet viser snittet: (11,0 + 18,1) / 2.
     expect(screen.getByTestId('create-team-hcp-1')).toHaveTextContent(/Snitt HCP14,6/);
+  });
+
+  // #3097 tillegg 5, punkt 11: «Avbryt» på stripa var 36 høy og leste på `hitSlop`.
+  it('«Avbryt» på stripa er minst 44 pt', async () => {
+    await render(<Harness mode="best_ball" start={players('a', 'b', 'c', 'd')} />);
+    await fireEvent.press(screen.getByTestId('create-team-tile-a'));
+    expectTouchTarget(screen.getByTestId('create-team-cancel').props);
   });
 
   it('«Tøm lag» tar alle ut, og knappene kaller videre', async () => {
