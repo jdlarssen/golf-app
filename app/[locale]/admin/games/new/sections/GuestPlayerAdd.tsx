@@ -55,7 +55,8 @@ export function GuestPlayerFields({
   // while the card is open (GameForm has both on one page). A tee changed
   // while the request runs is caught by the clamp in `addGuestPlayer`.
   const avail = state.teeGenderAvailability;
-  const teeShown = clampGenderToTee(tee, avail);
+  // A guest has no gender (J stores none), so a junior falls to the first set.
+  const teeShown = clampGenderToTee(tee, avail, null);
 
   const blocked = disabled || isPending;
   const canAdd = !blocked && name.trim() !== '' && hcp.trim() !== '';

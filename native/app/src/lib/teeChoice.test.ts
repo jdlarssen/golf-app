@@ -79,6 +79,14 @@ describe('resolveTeeGender', () => {
     expect(resolveTeeGender(null, { gender: 'mens', level: 'junior' }, MENS_ONLY)).toBe('M');
   });
 
+  // #3097 C: steg 4 i appen. En juniorjente på en tee med bare herre- og
+  // damerating fikk «Herre» (første som finnes); hun skal ha damesettet.
+  it('gir en juniorjente damesettet når teen mangler juniorrating', () => {
+    const MENS_AND_LADIES = { M: true, D: true, J: false };
+    expect(resolveTeeGender(null, { gender: 'ladies', level: 'junior' }, MENS_AND_LADIES)).toBe('D');
+    expect(resolveTeeGender(null, { gender: 'mens', level: 'junior' }, MENS_AND_LADIES)).toBe('M');
+  });
+
   it('klemmer også en overstyring teen ikke rater', () => {
     expect(resolveTeeGender('J', null, MENS_ONLY)).toBe('M');
     expect(resolveTeeGender('M', null, { M: false, D: true, J: false })).toBe('D');

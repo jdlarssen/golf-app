@@ -12,6 +12,7 @@
 // egen knapp (`action`). Krysset og et trykk utenfor lukker fortsatt.
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KEYBOARD_TAP_PROPS } from '../KeyboardInset';
 import { useWindowInsets } from '../windowInsets';
 import { SETTINGS_TEXT } from '../../lib/readyCopy';
 import { fraunces, interLine, FONTS, sheetScrim, TAP, useTheme } from '../../theme';
@@ -72,7 +73,7 @@ export function SettingsSheet({
               <LukkIcon color={colors.text} size={18} strokeWidth={2} />
             </Tap>
           </View>
-          <ScrollView style={styles.body} keyboardShouldPersistTaps="handled">
+          <ScrollView style={styles.body} {...KEYBOARD_TAP_PROPS} testID={`${testID}-scroll`}>
             {children}
           </ScrollView>
           <Tap

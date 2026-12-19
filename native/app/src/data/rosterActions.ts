@@ -633,7 +633,8 @@ export async function setPlayerTeeGender(
   if (error) return failed('db', error.message);
   if (!row) return failed('not-found');
 
-  const wanted = teeChoiceToDb(clampGenderToTee(tee, availability));
+  // Bundelen bærer ikke kjønnet, så en junior uten juniortee får første sett (null).
+  const wanted = teeChoiceToDb(clampGenderToTee(tee, availability, null));
   const plan = planRosterEdit({
     prior: [row],
     desired: [{ ...row, tee_gender: wanted }],

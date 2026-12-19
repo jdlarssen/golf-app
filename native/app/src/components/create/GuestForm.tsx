@@ -60,7 +60,8 @@ export function GuestForm({
   // fields retries only that step, so no second guest account is made.
   const [made, setMade] = useState<{ key: string; guest: CreatedGuest } | null>(null);
 
-  const teeShown = clampGenderToTee(tee, teeAvailability);
+  // En gjest har ikke kjønn (J lagrer ingen), så en junior får første sett.
+  const teeShown = clampGenderToTee(tee, teeAvailability, null);
   const blocked = disabled || busy;
   const canAdd = !blocked && name.trim() !== '' && hcp.trim() !== '';
 
