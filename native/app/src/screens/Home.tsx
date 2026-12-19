@@ -715,7 +715,6 @@ function Top({
           <View>
             <Tap
               onPress={onProfile}
-              hitSlop={HCP_SLOP}
               accessibilityRole="link"
               accessibilityLabel={withDot(hcp !== null ? hcpA11yLabel(hcp) : profileA11yLabel(name))}
               style={[
@@ -755,7 +754,6 @@ function Top({
         {onInbox ? (
           <Tap
             onPress={onInbox}
-            hitSlop={HCP_SLOP}
             accessibilityRole="button"
             accessibilityLabel={inboxButtonLabel(unread)}
             style={[styles.inbox, { backgroundColor: colors.surface, borderColor: colors.border }]}
@@ -836,9 +834,6 @@ const TEXT_INSET = 4;
 /** «Profil» er rundt 15 pt høy og 35 bred; slakken gir minst 44 pt å treffe på. */
 const PROFILE_SLOP = { top: 15, bottom: 15, left: 12, right: 12 };
 
-/** HCP-pillen er rundt 40 pt høy; slakken gir 44 pt å treffe på. */
-const HCP_SLOP = { top: 2, bottom: 2, left: 2, right: 2 };
-
 // En lang dato («Onsdag 30. september») kan brekke tittelen.
 const TITLE = fraunces(500, 28, undefined, { multiline: true });
 
@@ -875,12 +870,14 @@ const styles = StyleSheet.create({
   // Pillen og konvolutten side om side.
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'stretch' },
   profileLink: { fontSize: 12, fontFamily: FONTS.sansSemiBold },
-  // Like høy som HCP-pillen (41 pt); slakken gir 44 pt å treffe på.
+  // Like høy som HCP-pillen. Flaten er selv 44 pt: Android måler flaten, ikke
+  // `hitSlop` (#3097 tillegg 5, punkt 11).
   inbox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 41,
+    minHeight: TAP,
+    minWidth: TAP,
     borderRadius: 999,
     borderWidth: 1,
     paddingHorizontal: 12,
@@ -895,7 +892,9 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    // 9 + 23 (HCP-tallet) + 9 + kantene = 43; minHeight løfter flaten til 44 (#3097 tillegg 5, punkt 11).
+    paddingVertical: 9,
+    minHeight: TAP,
   },
   // Navnet er pillens første ord og skal ikke dytte handicapet ut: det avkortes.
   hcpName: { ...interLine(13, 16), fontFamily: FONTS.sansMedium, flexShrink: 1, maxWidth: 112 },

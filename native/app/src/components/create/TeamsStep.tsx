@@ -163,7 +163,6 @@ export function TeamsStep({
           onPress={() => setPickedId(null)}
           accessibilityRole="button"
           testID="create-team-cancel"
-          hitSlop={{ top: 4, bottom: 4, left: 6, right: 6 }}
           style={[styles.stripCancel, { borderColor: colors.onStrong }]}
         >
           <Text style={[styles.stripCancelText, { color: colors.onStrong }]}>{TEAMS_TEXT.cancel}</Text>
@@ -617,11 +616,12 @@ const styles = StyleSheet.create({
     gap: 10,
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 6,
   },
   stripText: { flex: 1, ...interLine(13, 18) },
   stripLead: { fontFamily: FONTS.sansSemiBold },
-  stripCancel: { height: 36, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
+  // 44 høy (#3097 tillegg 5, punkt 11); stripa har 6 over og under i stedet for 10, så den er like høy som før.
+  stripCancel: { minHeight: TAP, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
   stripCancelText: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   card: { flexBasis: '48%', flexGrow: 1, borderWidth: 1, borderRadius: 16, padding: 10, gap: 6 },

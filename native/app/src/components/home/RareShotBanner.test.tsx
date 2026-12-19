@@ -8,6 +8,7 @@ import { Dimensions } from 'react-native';
 import type { AereslisteRow } from '../../../../../lib/stats/aeresliste';
 import { closeRareShot, fetchAeresliste } from '../../data/aeresliste';
 import { localDayKey } from '../../lib/homeDates';
+import { expectTouchTarget } from '../../test/touchTarget';
 import { RareShotBanner } from './RareShotBanner';
 
 jest.mock('@react-navigation/native', () => ({
@@ -80,7 +81,8 @@ describe('RareShotBanner', () => {
     const open = await screen.findByRole('link', { name: 'Hole-in-one: Marte L., hull 7 på Bogstad. Åpner æreslista.' });
     await fireEvent.press(open);
     expect(onOpen).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Lukk' }).props.hitSlop).toBe(6);
+    // #3097 tillegg 5, punkt 11: flaten er selv 44 × 44; Android måler ikke `hitSlop`.
+    expectTouchTarget(screen.getByRole('button', { name: 'Lukk' }).props);
   });
 
   it('marks your own shot «Du»', async () => {
