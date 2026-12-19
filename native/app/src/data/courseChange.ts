@@ -190,6 +190,17 @@ export type CourseForChange = {
  * @throws {Error} når en av lesingene feiler.
  */
 export async function fetchCourseForChange(courseId: string, userId: string): Promise<CourseForChange | null> {
+  const access = await readCourseAccess(courseId, userId);
+  if (!access) return null;
+  const layout = await fetchCourseLayout(courseId);
+  return { layout, ...access };
+}
+
+/**
+ * Tilgangen og ditt ventende forslag, uten banens hull og tee-er. `null`: banen
+ * finnes ikke. Delt av «Rett banen» og «Legg til tee», så de sier det samme.
+ */
+async function readCourseAccess(courseId: string, userId: string): Promise<Omit<CourseForChange, 'layout'> | null> {
   const [course, viewer, pending] = await Promise.all([
     supabase.from('courses').select('created_by, fixed_at, updated_at').eq('id', courseId).maybeSingle(),
     supabase.from('users').select('is_admin').eq('id', userId).maybeSingle(),
@@ -208,15 +219,24 @@ export async function fetchCourseForChange(courseId: string, userId: string): Pr
   const access = { createdBy: course.data.created_by, fixedAt: course.data.fixed_at };
   const mode = courseEditMode(access, { userId, isAdmin: viewer.data?.is_admin === true });
   const asAdmin = mode === 'direct' && courseEditMode(access, { userId, isAdmin: false }) === 'propose';
-  const layout = await fetchCourseLayout(courseId);
   return {
-    layout,
     mode,
     asAdmin,
     reason: proposeReason(access),
     loadedAt: course.data.updated_at,
     pendingSince: mode === 'propose' ? (pending.data?.created_at ?? null) : null,
   };
+}
+
+/**
+ * K14-2 (#3097 tillegg 4): når ditt ventende forslag på banen kom, eller `null`.
+ * «Legg til tee» bygger et helt nytt forslag, og ruta sletter det gamle før det
+ * nye lagres. Arket sier det med samme tekst som «Rett banen» når det finnes ett.
+ *
+ * @throws {Error} når en av lesingene feiler.
+ */
+export async function fetchPendingProposalSince(courseId: string, userId: string): Promise<string | null> {
+  return (await readCourseAccess(courseId, userId))?.pendingSince ?? null;
 }
 
 /**

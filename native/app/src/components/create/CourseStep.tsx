@@ -60,6 +60,7 @@ export function CourseStep({
   teeOffNow,
   shotgun,
   onAddTee,
+  loadPendingSince,
   onTeeAdded,
   nowMs,
 }: {
@@ -97,6 +98,8 @@ export function CourseStep({
   shotgun?: { value: boolean; onChange: (shotgun: boolean) => void };
   /** #3097 PR 4: «Legg til tee» på den valgte banen. Utelatt: ingen knapp. */
   onAddTee?: (tee: TeeDraft) => Promise<CourseChangeResult>;
+  /** K14-2: når ditt ventende forslag på banen kom, så «Legg til tee» kan si at det nye erstatter det. */
+  loadPendingSince?: () => Promise<string | null>;
   /** Teen er lagret på banen (ikke et forslag): hent banene og velg den. */
   onTeeAdded?: (teeName: string) => void;
   /** Klokka testene står på. */
@@ -311,6 +314,7 @@ export function CourseStep({
                 onClose={() => setAddTeeOpen(false)}
                 tees={selectedCourse.tees}
                 onSubmit={onAddTee}
+                loadPendingSince={loadPendingSince}
                 onSaved={(name) => onTeeAdded?.(name)}
               />
             ) : null}

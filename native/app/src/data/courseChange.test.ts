@@ -210,6 +210,49 @@ describe('fetchCourseForChange', () => {
   });
 });
 
+describe('fetchPendingProposalSince (#3097 tillegg 4, K14-2)', () => {
+  useWebRoute();
+
+  function rig({
+    access = { created_by: 'me', fixed_at: '2026-11-01T10:00:00Z' as string | null, updated_at: '2026-12-02T10:00:00Z' },
+    pending = { created_at: '2026-12-01T10:00:00Z' } as { created_at: string } | null,
+    isAdmin = false,
+  } = {}) {
+    const { queryStub, routeFrom } = mocks();
+    // Bare tilgangslesingene: banens hull og tee-er trengs ikke for å vite om arket skal varsle.
+    routeFrom({
+      courses: [queryStub({ data: access, error: null })],
+      users: [queryStub({ data: { is_admin: isAdmin }, error: null })],
+      course_change_proposals: [queryStub({ data: pending, error: null })],
+    });
+  }
+
+  it('et ventende forslag på en fast bane: når det kom', async () => {
+    rig();
+    expect(await api().fetchPendingProposalSince(COURSE_ID, 'me')).toBe('2026-12-01T10:00:00Z');
+  });
+
+  it('ingen forslag: null', async () => {
+    rig({ pending: null });
+    expect(await api().fetchPendingProposalSince(COURSE_ID, 'me')).toBeNull();
+  });
+
+  it('en bane du retter selv lagres direkte og erstatter ikke noe: null selv om en rad finnes', async () => {
+    rig({ access: { created_by: 'me', fixed_at: null, updated_at: '2026-12-02T10:00:00Z' } });
+    expect(await api().fetchPendingProposalSince(COURSE_ID, 'me')).toBeNull();
+  });
+
+  it('en lesing som feiler, kaster', async () => {
+    const { queryStub, routeFrom } = mocks();
+    routeFrom({
+      courses: [queryStub({ data: null, error: { message: 'nede' } })],
+      users: [queryStub({ data: { is_admin: false }, error: null })],
+      course_change_proposals: [queryStub({ data: null, error: null })],
+    });
+    await expect(api().fetchPendingProposalSince(COURSE_ID, 'me')).rejects.toThrow('nede');
+  });
+});
+
 describe('saveCourseChange', () => {
   useWebRoute();
 

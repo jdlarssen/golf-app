@@ -261,6 +261,48 @@ describe('«Legg til tee» (kontrakt-tillegg 18.12)', () => {
     expect(onTeeAdded).not.toHaveBeenCalled();
   });
 
+  // #3097 tillegg 4 (K14-2): ruta sletter ditt ventende forslag før det nye lagres,
+  // så arket sier det, med «Rett banen» sine ord (`COURSE_CHANGE_TEXT.pending`).
+  describe('et ventende forslag fra før (K14-2)', () => {
+    function renderPending(loadPendingSince: () => Promise<string | null>) {
+      return render(
+        <CourseStep
+          {...props({ courseId: 'losby' })}
+          onAddTee={jest.fn(async () => ({ ok: true, mode: 'proposed' }) as CourseChangeResult)}
+          loadPendingSince={loadPendingSince}
+        />,
+      );
+    }
+
+    it('sier at det nye forslaget erstatter det gamle, med datoen', async () => {
+      await renderPending(async () => '2026-12-12T10:00:00Z');
+      await fireEvent.press(screen.getByTestId('create-tee-add'));
+      await waitFor(() => expect(screen.getByTestId('add-tee-pending')).toBeTruthy());
+      expect(screen.getByTestId('add-tee-pending')).toHaveTextContent(
+        'Du har alt sendt et forslag 12. desember. Admin har ikke sett på det ennå. Et nytt forslag erstatter det gamle.',
+      );
+    });
+
+    it('uten ventende forslag står ingen advarsel', async () => {
+      const load = jest.fn(async () => null);
+      await renderPending(load);
+      await fireEvent.press(screen.getByTestId('create-tee-add'));
+      await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+      expect(screen.queryByTestId('add-tee-pending')).toBeNull();
+    });
+
+    it('en lesing som feiler stopper ikke arket: skjemaet står, uten advarsel', async () => {
+      const load = jest.fn(async () => {
+        throw new Error('nede');
+      });
+      await renderPending(load);
+      await fireEvent.press(screen.getByTestId('create-tee-add'));
+      await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+      expect(screen.getByTestId('add-tee-color-red')).toBeTruthy();
+      expect(screen.queryByTestId('add-tee-pending')).toBeNull();
+    });
+  });
+
   it('uten farge eller med et halvt sett går ingen kall ut, og feilen fra ruta står i arket', async () => {
     const { onAddTee, view } = renderWith({ ok: false, reason: 'rate_limited' });
     await view;
