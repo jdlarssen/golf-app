@@ -50,7 +50,7 @@ import {
   formatDisplayLabelKey,
   resolveFormatContentKey,
 } from '@/lib/games/formatLabel';
-import { getRatingForGender } from '@/lib/games/teeRating';
+import { getRatingForGender, playerTee } from '@/lib/games/teeRating';
 import { holeCountForSegment } from '@/lib/games/holeScope';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain';
 import { playingHandicap } from '@/lib/scoring/courseHandicap';
@@ -585,11 +585,11 @@ export default async function GameHomePage({
   // A sweep (app/api/cron/delivery-reminder) sends it to whoever keeps the
   // card, a quarter of an hour after the last hole, on web and app alike.
 
-  // Resolve this player's rating-set from the game's tee. Drives Par/Slope/CR
+  // #3105: the tee this player plays from: their own, else the game's.
+  const myTee = playerTee(me.tee_box, game.tee_boxes);
+  // Resolve this player's rating-set from that tee. Drives Par/Slope/CR
   // surfacing in both the scheduled-state hero and the active-state info-card.
-  const playerRating = game.tee_boxes
-    ? getRatingForGender(game.tee_boxes, me.tee_gender)
-    : null;
+  const playerRating = myTee ? getRatingForGender(myTee, me.tee_gender) : null;
 
   // #640 item 1: DIN INFO showed «Banehandicap —» for a beat right after an
   // auto-start — startScheduledGame had frozen course_handicap, but the cache
@@ -712,7 +712,7 @@ export default async function GameHomePage({
   // State #2 — Scorekort venter. Shell renders synchronously; the flight
   // roster query streams in behind Suspense.
   if (game.status === 'scheduled') {
-    const teeBox = game.tee_boxes;
+    const teeBox = myTee;
     const teeOffDate = game.scheduled_tee_off_at
       ? new Date(game.scheduled_tee_off_at)
       : null;
@@ -1496,9 +1496,9 @@ export default async function GameHomePage({
                 <p className="font-serif text-[19px] font-medium tracking-[-0.01em] text-text">
                   {game.courses.name}
                 </p>
-                {game.tee_boxes && (
+                {myTee && (
                   <p className="text-xs text-muted mt-1.5 tabular-nums">
-                    {t('teeInfo', { teeName: game.tee_boxes.name })}
+                    {t('teeInfo', { teeName: myTee.name })}
                     {playerRating
                       ? ` · Slope ${playerRating.slope} · CR ${formatCourseRating(playerRating.courseRating, locale)} · Par ${playerRating.par}`
                       : ''}
@@ -1542,9 +1542,9 @@ export default async function GameHomePage({
                 <p className="font-serif text-[19px] font-medium tracking-[-0.01em] text-text">
                   {game.courses.name}
                 </p>
-                {game.tee_boxes && (
+                {myTee && (
                   <p className="text-xs text-muted mt-1.5 tabular-nums">
-                    {t('teeInfo', { teeName: game.tee_boxes.name })}
+                    {t('teeInfo', { teeName: myTee.name })}
                     {playerRating
                       ? ` · Slope ${playerRating.slope} · CR ${formatCourseRating(playerRating.courseRating, locale)} · Par ${playerRating.par}`
                       : ''}

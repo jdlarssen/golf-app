@@ -90,6 +90,7 @@
     "back": "Tilbake",
     "metaDescription": "Gratis turneringsapp for golf. Sett opp scramble, stableford eller matchplay på et par minutter, med live leaderboard og WHS-handicap. Over 20 spillformer.",
     "guestBadge": "Gjest",
+    "playerTeeBadge": "{tee} tee",
     "unconfirmed": "Ikke bekreftet",
     "appVersionLabel": "App-versjon",
     "brandTagline": "Fyr opp golfturneringen på et <par>par</par> minutter"

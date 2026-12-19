@@ -12,6 +12,7 @@ import { ScrollToAnchorOnStatus } from '@/components/ui/ScrollToAnchorOnStatus';
 import { MiniRibbon } from '@/components/ui/MiniRibbon';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { GuestBadge } from '@/components/ui/GuestBadge';
+import { PlayerTeeBadge } from '@/components/ui/PlayerTeeBadge';
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import { supportsWithdrawal } from '@/lib/scoring';
 import { ApprovePlayerButton } from '@/app/[locale]/admin/games/[id]/ApprovePlayerButton';
@@ -564,6 +565,10 @@ export default async function CreatorSpillerePage({
                           {rosterRowName(p, pendingProfile, t('pendingPlayerName'))}
                         </p>
                         {p.users?.is_guest && <GuestBadge className="shrink-0" />}
+                        {/* #3105: a player off another tee than the round's. */}
+                        {p.tee_box_id && p.tee_box && (
+                          <PlayerTeeBadge teeName={p.tee_box.name} className="shrink-0" />
+                        )}
                       </div>
                       {stateLabel && (
                         <p
