@@ -11,6 +11,8 @@ export interface SegmentOption<T extends string> {
   value: T;
   label: string;
   testID: string;
+  /** Valget finnes, men kan ikke tas nå (dempet, som `Chips`): «Par» med tre spillere. */
+  disabled?: boolean;
 }
 
 export function SegmentedControl<T extends string>({
@@ -32,15 +34,20 @@ export function SegmentedControl<T extends string>({
     <View style={styles.row} testID={testID} accessibilityRole={role === 'radio' ? 'radiogroup' : undefined}>
       {options.map((option) => {
         const active = option.value === value;
+        const disabled = option.disabled === true;
         return (
           <Tap
             key={option.testID}
             testID={option.testID}
             accessibilityRole={role}
-            accessibilityState={role === 'radio' ? { selected: active, checked: active } : { selected: active }}
+            accessibilityState={
+              role === 'radio' ? { selected: active, checked: active, disabled } : { selected: active, disabled }
+            }
+            disabled={disabled}
             onPress={() => onChange(option.value)}
             style={[
               styles.segment,
+              disabled && styles.disabled,
               active
                 ? { backgroundColor: colors.primarySoft, borderColor: colors.primary }
                 : { backgroundColor: colors.bg, borderColor: colors.border },
@@ -72,5 +79,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  disabled: { opacity: 0.4 },
   text: { ...interLine(15, 18) },
 });

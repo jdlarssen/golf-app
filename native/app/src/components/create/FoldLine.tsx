@@ -23,6 +23,7 @@ export function FoldLine({
   open,
   onToggle,
   lead,
+  accessibilityLabel,
   children,
 }: {
   label: string;
@@ -41,6 +42,8 @@ export function FoldLine({
   onToggle: () => void;
   /** Foran verdien: tee-prikken eller kalenderen. */
   lead?: ReactNode;
+  /** Skjermleserens tekst når den skal si noe annet enn «etikett, verdi». */
+  accessibilityLabel?: string;
   /** Det som står under feltet når linja er åpen. */
   children?: ReactNode;
 }) {
@@ -51,7 +54,7 @@ export function FoldLine({
       <Tap
         testID={testID}
         accessibilityRole="button"
-        accessibilityLabel={`${label}, ${valueText}`}
+        accessibilityLabel={accessibilityLabel ?? `${label}, ${valueText}`}
         accessibilityState={{ expanded: disabled ? undefined : open, disabled }}
         disabled={disabled}
         onPress={onToggle}
