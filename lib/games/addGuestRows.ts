@@ -160,7 +160,8 @@ export async function addGuestRowsCore({
     user_id: p.user_id,
     team_number: p.team_number,
     flight_number: p.flight_number,
-    tee_gender: teeChoiceToDb(clampGenderToTee(p.tee, avail)),
+    // A guest has no gender (J stores none): `null` keeps the first-available set.
+    tee_gender: teeChoiceToDb(clampGenderToTee(p.tee, avail, null)),
     course_handicap: null,
     accepted_at: acceptedAt,
   }));

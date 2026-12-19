@@ -98,6 +98,8 @@ export async function addGuestToGame(
   const tee = clampGenderToTee(
     parsed.profile.tee,
     teeAvailabilityOf(game.tee_boxes ?? null),
+    // A guest has no gender (J stores none): the first-available set.
+    null,
   );
   const created = await createGuestPlayer(
     gameId,
