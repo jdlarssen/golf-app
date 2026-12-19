@@ -73,6 +73,17 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
   frozen, the engines use `course_handicap`. Same two guard checks as `full_course_handicap`.
   Every select that feeds an engine reads it (`lib/games/gamePlayersScoringSelects.test.ts`).
 
+- **`tee_box_id`** (nullable `uuid`, FK `tee_boxes(id)` `on delete set null`, migration 0266,
+  #3105): the player's own tee when it differs from the round's. Null = the round's tee
+  (`games.tee_box_id`); the effective tee is `coalesce(game_players.tee_box_id, games.tee_box_id)`
+  (`playerTee` in `lib/games/teeRating.ts`), and `tee_gender` picks the category on it. The start
+  freezes the course handicap from it, and the finish computes the score differential from it.
+  Embed with the hint `tee_boxes!game_players_tee_box_id_fkey`. Guard
+  `guard_game_players_tee_box`: the tee belongs to the round's course (every caller); a
+  signed-in non-admin never changes it once the round is `active`/`finished`, and before that
+  only the round's organiser sets it. A tee a player uses is archived, not deleted, by a course
+  save (`planTeeRemovals`).
+
 - **Guard trigger `guard_game_players_self_update`** (migrations 0103/0106, #670/#704):
   - A player cannot self-approve their own scorecard or change their own `course_handicap` post-start.
   - A peer may only touch approval columns on another player's row. Since 0191 the peer allowlist

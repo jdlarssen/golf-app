@@ -890,6 +890,7 @@ export type Database = {
           submitted_at: string | null
           submitted_by_user_id: string | null
           team_number: number | null
+          tee_box_id: string | null
           tee_gender: Database["public"]["Enums"]["player_tee_gender"]
           user_id: string
           withdrawn_at: string | null
@@ -916,6 +917,7 @@ export type Database = {
           submitted_at?: string | null
           submitted_by_user_id?: string | null
           team_number?: number | null
+          tee_box_id?: string | null
           tee_gender?: Database["public"]["Enums"]["player_tee_gender"]
           user_id: string
           withdrawn_at?: string | null
@@ -941,6 +943,7 @@ export type Database = {
           submitted_at?: string | null
           submitted_by_user_id?: string | null
           team_number?: number | null
+          tee_box_id?: string | null
           tee_gender?: Database["public"]["Enums"]["player_tee_gender"]
           user_id?: string
           withdrawn_at?: string | null
@@ -973,6 +976,13 @@ export type Database = {
             columns: ["submitted_by_user_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "game_players_tee_box_id_fkey"
+            columns: ["tee_box_id"]
+            isOneToOne: false
+            referencedRelation: "tee_boxes"
             referencedColumns: ["id"]
           },
           {
