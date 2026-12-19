@@ -832,12 +832,17 @@ export function TeamsAssignmentSection({
               const p = players.find((x) => x.id === pid);
               if (!p) return null;
               return (
-                <div key={pid} className="flex min-h-[60px] items-center gap-2.5 px-3.5 py-2">
+                // #3105: the name keeps 8rem. A long tee name («Black – 6828 m»)
+                // sends the chips to a line of their own instead of cutting the
+                // name to «Tes…»; a short one keeps the row on one line.
+                <div key={pid} className="flex min-h-[60px] flex-wrap items-center gap-x-2.5 gap-y-1.5 px-3.5 py-2">
                   {/* 1 px up, as the artboard's row draws the name (the box stays). */}
-                  <span className="relative -top-px min-w-0 flex-1 truncate font-sans text-[15px] font-semibold leading-[normal] text-text">
+                  <span className="relative -top-px min-w-[8rem] flex-1 truncate font-sans text-[15px] font-semibold leading-[normal] text-text">
                     {shortName(p)}
                   </span>
-                  <PlayerTeeChips pid={pid} player={p} name={fullName(p)} state={state} />
+                  <div className="ml-auto">
+                    <PlayerTeeChips pid={pid} player={p} name={fullName(p)} state={state} />
+                  </div>
                 </div>
               );
             })}
