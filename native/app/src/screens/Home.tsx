@@ -122,10 +122,10 @@ import { DELETE_TEXT } from '../lib/cupDeleteCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
-import { FONTS, TAP, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, fraunces, interLine, useTheme } from '../theme';
 import { PushPromptCard } from '../components/PushPromptCard';
 import { StatusBarBand } from '../components/StatusBarBand';
-// Egen linje, borte fra theme-linja over: main tok TAP ut av den, og en felles linje gir en rett sammenslåing uten TAP.
+// Egen linje (main tok TAP ut av theme-linja over): grenen står rent alene og som sammenslått med main.
 import { TAP } from '../theme';
 
 export function Home({ navigation, route }: ScreenProps<'Home'>) {
