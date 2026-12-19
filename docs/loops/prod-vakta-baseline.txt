@@ -218,3 +218,19 @@ authenticated_security_definer_function_executable_public_can_manage_tournament_
 #     id-er siden 0185 (e-post alltid null). Beholdt for app-bygg til og med
 #     1.1.0 (3), som kaller den ved publisering og leser bare antallet.
 authenticated_security_definer_function_executable_public_incomplete_profiles_for_ids_p_user_ids uuid[]
+#
+# #3127 (migrasjon 0265, #3104) - fast bane og forslagsflyten:
+#   - can_edit_course_directly: regelens ene SQL-hjem (speilet i
+#     lib/courses/courseAccess.ts, samme testtabell). Sjekker kalleren selv
+#     (is_admin(), eller created_by = auth.uid() på en ennå ikke fast bane) -
+#     aldri en vilkårlig parameter alene. Brukes også som policy-uttrykk på
+#     courses/course_holes/tee_boxes.
+#   - fix_course, approve_course_proposal, reject_course_proposal: admins tre
+#     trykk. Alle sjekker is_admin() først og kaster insufficient_privilege
+#     ellers - ingen av dem stoler på en parameter alene. approve kjører
+#     update_course_with_layout og markerer forslaget i samme transaksjon.
+#     Samme mønster som can_manage_tournament og de øvrige admin-RPC-ene over.
+authenticated_security_definer_function_executable_public_can_edit_course_directly_p_course_id uuid
+authenticated_security_definer_function_executable_public_fix_course_p_course_id uuid
+authenticated_security_definer_function_executable_public_approve_course_proposal_p_proposal_id uuid, p_tee_hard_delete jsonb, p_tee_archive jsonb
+authenticated_security_definer_function_executable_public_reject_course_proposal_p_proposal_id uuid
