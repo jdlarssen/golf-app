@@ -129,6 +129,13 @@ const ALLOWED: Record<string, Allowed> = {
   },
   // #2840: flyttet fra `app/[locale]/signup/[shortId]/team/page.tsx` og
   // `teamActions.ts`, delt med appens rute.
+  // #3138: lista til «Send resultatet til gjesten». Gjestens adresse går bare
+  // videre når den ikke er plassholderen, og bare til en avsender guestClaimAccess
+  // har sluppet gjennom: arrangøren, admin, eller verten for egne gjester.
+  'lib/games/sendGuestResult.ts': {
+    receivers: ['admin'],
+    reason: '(b) admin-klient bak guestClaimAccess: «Sendt til …» viser adressen resultatet gikk til, aldri plassholderen',
+  },
   'lib/games/teamDashboardCore.ts': {
     receivers: ['admin', 'admin', 'admin'],
     reason:
