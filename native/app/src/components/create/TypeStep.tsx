@@ -1,17 +1,21 @@
 // native/app/src/components/create/TypeStep.tsx
 // #2753: steg 1 — hva slags arrangement?
+// #3097 tillegg 5: en kompakt liste i ett kort, ikke fire store fliser.
 //
-// Flisene er nettets steg 1 (`IntentSelector`, artboardet
-// `Nyttspill-1-arrangement`): to i bredden, 150 høye, ikon over navn og én
-// linje forklaring. Et trykk velger flisen og går rett til steg 2, som
-// `handleIntentSelect` på nettet (#3097); «Neste» står for den som kommer
-// tilbake hit. Tittelen står i rammen (`CreateGame`). Hvilke typer som vises,
-// avgjør skjermen: «Solo / test» finnes ikke i appen.
+// Steget har ett valg, så det er en liste og ikke sammenfoldede linjer: ei rad per
+// type med ikon, navn og én linje forklaring (`Nyttspill-1-arrangement`: Fraunces
+// 17/600 og 12 dempet; tegningens 2 pt ramme og primarySoft går til den valgte
+// raden). Valgt og ikke valgt rad har samme høyde, ramme og skriftstørrelse; bare
+// bakgrunnen og merket til høyre skifter (hake mot pil, begge 18 pt).
+// Et trykk velger raden og går rett til steg 2, som `handleIntentSelect` på nettet
+// (#3097); «Neste» står for den som kommer tilbake hit. Tittelen står i rammen
+// (`CreateGame`). Hvilke typer som vises, avgjør skjermen: «Solo / test» finnes
+// ikke i appen.
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { ARRANGEMENT_TILES, type AppIntent } from '../../lib/arrangementCopy';
 import { fraunces, interLine, FONTS, useTheme } from '../../theme';
-import { CupIcon, KlubbIcon, KompisIcon, type IconProps } from '../icons/Icons';
+import { ChevronIcon, CupIcon, HakeIcon, KlubbIcon, KompisIcon, type IconProps } from '../icons/Icons';
 
 const ICONS: Record<AppIntent, (props: IconProps) => React.JSX.Element> = {
   kompis: KompisIcon,
@@ -33,33 +37,42 @@ export function TypeStep({
 
   return (
     <View testID="create-step-type">
-      {/* To i bredden: hver celle er halve rutenettet, med halve mellomrommet
-          som luft på hver side. Da står en flis alene like bred som de andre. */}
-      <View style={styles.grid}>
-        {intents.map((intent) => {
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {intents.map((intent, index) => {
           const active = intent === selected;
           const Icon = ICONS[intent];
           const tile = ARRANGEMENT_TILES[intent];
           return (
-            <View key={intent} style={styles.cell}>
-              <Tap
-                testID={`create-type-${intent}`}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={tile.label}
-                onPress={() => onSelect(intent)}
-                style={[
-                  styles.tile,
-                  active
-                    ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderWidth: 2 }
-                    : { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
-                ]}
-              >
-                <Icon color={colors.primary} size={26} strokeWidth={1.6} />
+            <Tap
+              key={intent}
+              testID={`create-type-${intent}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={tile.label}
+              onPress={() => onSelect(intent)}
+              style={[
+                styles.row,
+                index > 0 && { borderTopWidth: 1, borderTopColor: colors.divider },
+                active && { backgroundColor: colors.primarySoft },
+              ]}
+            >
+              <Icon color={colors.primary} size={24} strokeWidth={1.6} />
+              <View style={styles.text}>
                 <Text style={[styles.label, { color: colors.text }]}>{tile.label}</Text>
                 <Text style={[styles.description, { color: colors.muted }]}>{tile.description}</Text>
-              </Tap>
-            </View>
+              </View>
+              {active ? (
+                <HakeIcon color={colors.primary} size={18} strokeWidth={2.2} testID={`create-type-${intent}-mark`} />
+              ) : (
+                <ChevronIcon
+                  direction="right"
+                  color={colors.primary}
+                  size={18}
+                  strokeWidth={2}
+                  testID={`create-type-${intent}-mark`}
+                />
+              )}
+            </Tap>
           );
         })}
       </View>
@@ -67,21 +80,11 @@ export function TypeStep({
   );
 }
 
-const GAP = 10;
-
 const styles = StyleSheet.create({
-  // Artboardet har 16 under tittelen, 16 fra kanten (skjermen har 20) og 10
-  // mellom flisene.
-  grid: { marginTop: 16, marginHorizontal: -4 - GAP / 2, flexDirection: 'row', flexWrap: 'wrap', rowGap: GAP },
-  cell: { width: '50%', paddingHorizontal: GAP / 2 },
-  tile: {
-    minHeight: 150,
-    borderRadius: 16,
-    paddingVertical: 16,
-    paddingHorizontal: 14,
-    alignItems: 'flex-start',
-    gap: 8,
-  },
+  // Skjermen har 20 i sidemarg, tegningen 16 (som kortene på steg 2–4).
+  card: { marginTop: 16, marginHorizontal: -4, borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+  row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
+  text: { flex: 1, gap: 2 },
   label: fraunces(600, 17),
-  description: { ...interLine(12, 16.8, { multiline: true }), fontFamily: FONTS.sans },
+  description: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans },
 });
