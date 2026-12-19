@@ -18,23 +18,26 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   testID,
+  role = 'button',
 }: {
   options: readonly SegmentOption<T>[];
   value: T;
   onChange: (value: T) => void;
   testID?: string;
+  /** `radio` når valgene er et enkeltvalg i en gruppe (steg 4: Individuelt / Lag). */
+  role?: 'button' | 'radio';
 }) {
   const { colors } = useTheme();
   return (
-    <View style={styles.row} testID={testID}>
+    <View style={styles.row} testID={testID} accessibilityRole={role === 'radio' ? 'radiogroup' : undefined}>
       {options.map((option) => {
         const active = option.value === value;
         return (
           <Tap
             key={option.testID}
             testID={option.testID}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
+            accessibilityRole={role}
+            accessibilityState={role === 'radio' ? { selected: active, checked: active } : { selected: active }}
             onPress={() => onChange(option.value)}
             style={[
               styles.segment,

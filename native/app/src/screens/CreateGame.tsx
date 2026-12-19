@@ -1010,6 +1010,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // #3097 tillegg 5, punkt 6: hvert steg starter øverst, også når du går tilbake.
   // Uten dette arver steget rulleposisjonen fra forrige steg.
   const scrollRef = useRef<ScrollView>(null);
+  // Brettet på spillersteget ligger over innholdet; polstringen under er like høy som det.
+  const [trayHeight, setTrayHeight] = useState(0);
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [step, showTeamsScreen]);
@@ -1079,7 +1081,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       {...KEYBOARD_SCROLL_PROPS}
       // #1954 D3: luften under innholdet står over systemlinja, og ikke mens tastaturet er oppe (useBottomInsetUnlessKeyboard).
       // Med brettet står systemlinja under brettet, ikke under innholdet.
-      contentContainerStyle={[ui.scroll, { paddingBottom: 20 + (showTray ? 0 : bottomInset) }]}
+      contentContainerStyle={[ui.scroll, { paddingBottom: showTray ? trayHeight : 20 + bottomInset }]}
       testID="create-screen"
     >
       {stepTitle ? (
@@ -1393,6 +1395,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           else goNext();
         }}
         bottomInset={bottomInset}
+        onHeight={setTrayHeight}
       />
     ) : null}
     </View>

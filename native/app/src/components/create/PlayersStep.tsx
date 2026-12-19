@@ -3,8 +3,8 @@
 //
 // **Tegnet som nettets velger** (`PlayerPickerGrid`, artboardet `Spillere-forslag`;
 // `Nyttspill-4-spillere` er eldre enn velgeren, og nettet vinner der de er ulike):
-// søket, spillerne som kort i fire kolonner (tre under 360 pt), de stiplede
-// kortene «+ Gjest» og «E-post», og linja under. Brettet nederst med «3 av 4 ·
+// søket, spillerne som kort i fire kolonner (tre under 360 pt), og linja under.
+// «+ Gjest» og «E-post» er to knapper på én rad under kortene (tillegg 5). Brettet nederst med «3 av 4 ·
 // én til» og knappen videre er `PlayerTray`, som veiviseren legger under
 // rullefeltet. Lag og sider fordeles på en egen skjerm (`TeamsStep`).
 //
@@ -323,24 +323,6 @@ export function PlayersStep({
             />
           );
         })}
-        <DashedCard
-          testID="create-guest-card"
-          width={cardWidth}
-          label={PLAYER_GRID.guest}
-          icon={<Text style={[styles.plus, { color: colors.primary }]}>+</Text>}
-          open={openForm === 'guest'}
-          disabled={atCap && openForm !== 'guest'}
-          onPress={() => setOpenForm((cur) => (cur === 'guest' ? null : 'guest'))}
-        />
-        <DashedCard
-          testID="create-email-card"
-          width={cardWidth}
-          label={PLAYER_GRID.email}
-          icon={<KonvoluttIcon color={colors.primary} size={18} />}
-          open={openForm === 'email'}
-          disabled={atCap && openForm !== 'email'}
-          onPress={() => setOpenForm((cur) => (cur === 'email' ? null : 'email'))}
-        />
       </View>
 
       {folded ? (
@@ -353,6 +335,26 @@ export function PlayersStep({
           <Text style={[styles.showAllText, { color: colors.text }]}>{PLAYERS_TEXT.showAll(ordered.length)}</Text>
         </Tap>
       ) : null}
+
+      {/* #3097 tillegg 5: «Gjest» og «E-post» står på én rad under rutene. */}
+      <View style={styles.addRow} testID="create-add-row">
+        <AddButton
+          testID="create-guest-card"
+          label={PLAYER_GRID.guest}
+          icon={<Text style={[styles.plus, { color: colors.primary }]}>+</Text>}
+          open={openForm === 'guest'}
+          disabled={atCap && openForm !== 'guest'}
+          onPress={() => setOpenForm((cur) => (cur === 'guest' ? null : 'guest'))}
+        />
+        <AddButton
+          testID="create-email-card"
+          label={PLAYER_GRID.email}
+          icon={<KonvoluttIcon color={colors.primary} size={18} />}
+          open={openForm === 'email'}
+          disabled={atCap && openForm !== 'email'}
+          onPress={() => setOpenForm((cur) => (cur === 'email' ? null : 'email'))}
+        />
+      </View>
 
       <Text style={[styles.small, styles.gridHint, { color: colors.muted }]}>{PLAYER_GRID.hint}</Text>
 
@@ -553,12 +555,11 @@ function PlayerCard({
 }
 
 /**
- * Et stiplet kort, nettets «+ Gjest» og «E-post»: ikon over etiketten, stiplet
- * ramme når det er lukket, valgt-rammen når skjemaet er åpent.
+ * «+ Gjest» og «E-post»: to like brede knapper på én rad, 44 høye. Stiplet ramme
+ * når skjemaet er lukket (nettets stiplede kort), valgt-rammen når det er åpent.
  */
-function DashedCard({
+function AddButton({
   testID,
-  width,
   label,
   icon,
   open,
@@ -566,7 +567,6 @@ function DashedCard({
   onPress,
 }: {
   testID: string;
-  width: number;
   label: string;
   icon: ReactNode;
   open: boolean;
@@ -583,8 +583,7 @@ function DashedCard({
       disabled={disabled}
       onPress={onPress}
       style={[
-        styles.card,
-        { width },
+        styles.addButton,
         open
           ? { borderStyle: 'solid', borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.primarySoft }
           : { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border },
@@ -605,18 +604,19 @@ const styles = StyleSheet.create({
   kicker: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold, marginTop: 18, marginBottom: 8, paddingHorizontal: 4 },
   small: { ...interLine(12, 16), paddingHorizontal: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
-  // Nettets kort: 92 høyt, 16 i hjørnene, innholdet midt i.
+  // #3097 tillegg 5: lavere kort, 78 mot nettets 92, så åtte venner står uten rulling:
+  // avatar 36, navn, HCP, 16 i hjørnene.
   card: {
-    minHeight: 92,
+    minHeight: 78,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 2,
     paddingHorizontal: 4,
     paddingVertical: 6,
   },
   dimmed: { opacity: 0.5 },
-  avatar: { width: 40, height: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 36, height: 36, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   initials: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
   cardName: { ...interLine(12, 15), fontFamily: FONTS.sansSemiBold, maxWidth: '100%' },
   cardHcp: { ...interLine(10, 13) },
@@ -632,8 +632,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  addRow: { flexDirection: 'row', gap: GAP, marginTop: GAP },
+  addButton: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
   dashedLabel: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
-  plus: { fontSize: 22, lineHeight: 24, fontFamily: FONTS.sans },
+  plus: { fontSize: 20, lineHeight: 22, fontFamily: FONTS.sans },
   showAll: {
     alignSelf: 'flex-start',
     minHeight: 44,
