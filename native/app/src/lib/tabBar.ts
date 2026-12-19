@@ -59,6 +59,8 @@ export const SHOWS_TAB_BAR: Record<RouteName, boolean> = {
   Home: true,
   CreateGame: false,
   CreateCourse: false,
+  // Nettets kvittering har ingen meny (`data-hides-bottom-nav` i `klar/page.tsx`).
+  GameReady: false,
   GameHome: true,
   Hole: false,
   Scorecard: true,

@@ -62,7 +62,7 @@ describe('visibleTabs', () => {
 });
 
 describe('hvor menyen står', () => {
-  it.each(['Hole', 'CreateGame', 'CreateCourse', 'CreateCup', 'EndGame', 'CupGenerate'] as const)(
+  it.each(['Hole', 'CreateGame', 'CreateCourse', 'CreateCup', 'EndGame', 'CupGenerate', 'GameReady'] as const)(
     'ikke på %s',
     (route) => {
       expect(SHOWS_TAB_BAR[route]).toBe(false);
@@ -82,7 +82,7 @@ describe('hvor menyen står', () => {
       .filter(([, shows]) => !shows)
       .map(([route]) => route)
       .sort();
-    expect(hidden).toEqual(['CreateCourse', 'CreateCup', 'CreateGame', 'CupGenerate', 'EndGame', 'Hole']);
+    expect(hidden).toEqual(['CreateCourse', 'CreateCup', 'CreateGame', 'CupGenerate', 'EndGame', 'GameReady', 'Hole']);
   });
 
   it('ligger en skjerm med sperre under, står ingen meny (veiviseren under «Rediger profil»)', () => {
