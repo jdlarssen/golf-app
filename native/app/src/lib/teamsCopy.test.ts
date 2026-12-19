@@ -98,6 +98,7 @@ describe('paritet med messages/no.json', () => {
     expect(TEAMS_TEXT.flightLabel(2)).toBe(fill(teams.flightLabel, { flight: 2 }));
     expect(TEAMS_TEXT.teamBadge(2)).toBe(fill(teams.teamBadge, { team: 2 }));
     expect(TEAMS_TEXT.teePerPlayerHeading).toBe(teams.teePerPlayerHeading);
+    expect(TEAMS_TEXT.teePerPlayerDescription).toBe(teams.teePerPlayerDescription);
     expect(TEAMS_TEXT.categoryChipAria('Kari', 'Dame')).toBe(fill(teams.categoryChipAria, { name: 'Kari', category: 'Dame' }));
     expect(TEAMS_TEXT.categoryNotRated).toBe(teams.categoryNotRated);
   });

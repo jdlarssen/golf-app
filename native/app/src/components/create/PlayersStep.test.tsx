@@ -183,6 +183,7 @@ describe('tee-tegnet ved siden av kategorien (#3105, kriterium 20)', () => {
 
   it('viser rundens tee nøytralt, og arket gir en annen tee', async () => {
     const { onTeeBox } = await renderStep({ tees: [GUL, ROD] });
+    expect(screen.getByTestId('create-tee-description')).toHaveTextContent('Trykk på teen eller kategorien for å bytte.');
     const chip = screen.getByTestId('create-tee-chip-me');
     expect(chip).toHaveTextContent('Gul');
     expect(chip.props.accessibilityLabel).toBe('Tee for Kari Nordmann: Gul');

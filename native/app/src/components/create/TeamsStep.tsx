@@ -397,12 +397,14 @@ export function TeamsStep({
                     testID={`create-flight-row-${p.userId}`}
                   >
                     <View style={styles.flightHead}>
-                      <View style={[styles.badge, { backgroundColor: colors.surface2 }]}>
-                        <Text style={[styles.badgeText, { color: colors.muted }]}>{TEAMS_TEXT.teamBadge(p.teamNumber!)}</Text>
+                      <View style={styles.flightWho}>
+                        <View style={[styles.badge, { backgroundColor: colors.surface2 }]}>
+                          <Text style={[styles.badgeText, { color: colors.muted }]}>{TEAMS_TEXT.teamBadge(p.teamNumber!)}</Text>
+                        </View>
+                        <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
+                          {nameOf(p.userId)}
+                        </Text>
                       </View>
-                      <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
-                        {nameOf(p.userId)}
-                      </Text>
                       {teeNote ? null : (
                         <PlayerTeeSigns
                           teeTestID={`create-tee-chip-${p.userId}`}
@@ -648,7 +650,10 @@ const styles = StyleSheet.create({
   unassignedRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   flightRow: { paddingHorizontal: 14, paddingVertical: 10, gap: 8 },
-  flightHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  // #3105: lagmerket og navnet står sammen og beholder plassen. Får ikke tegnene
+  // plass ved siden av, går de til en egen linje (som spillersteget).
+  flightHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 8 },
+  flightWho: { flexDirection: 'row', alignItems: 'center', gap: 10, flexGrow: 1, flexShrink: 1, flexBasis: 170, minWidth: 170 },
   badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   badgeText: { ...interLine(11, 14), fontFamily: FONTS.sansSemiBold },
   rowName: { flex: 1, ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },

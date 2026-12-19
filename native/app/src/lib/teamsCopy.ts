@@ -105,6 +105,7 @@ export const TEAMS_TEXT = {
   flightLabel: (flight: number) => `Flight ${flight}`,
   teamBadge: (team: number) => `Lag ${team}`,
   teePerPlayerHeading: 'Tee per spiller',
+  teePerPlayerDescription: 'Trykk på teen eller kategorien for å bytte.',
   categoryNotRated: 'Tee-en mangler rating for denne kategorien',
   categoryChipAria: (name: string, category: string) => `Kategori for ${name}: ${category}`,
 } as const;
