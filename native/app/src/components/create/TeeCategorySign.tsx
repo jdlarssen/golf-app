@@ -6,7 +6,8 @@
 // banehandicapet spilleren får. En kategori teen ikke rater er grå med nettets
 // linje (`categoryNotRated`), så ingen kan velge et sett som stopper starten.
 //
-// Tee-tegnet («● Gul») kommer når #3105 er på main. Til da finnes ett tegn.
+// Tee-tegnet («● Gul») står ved siden av (`TeeSign`, #3105). Har banen flere
+// tee-er, sier arket hvilken tee tallene gjelder (nettets `categoryNote`).
 //
 // Tegnet er nøytralt. Grønt betyr «avviker fra rundens tee» (#3105), og
 // kategorien har ingen rundens verdi å avvike fra. ASSUMPTION, se PR-en.
@@ -19,7 +20,7 @@ import { calculateCourseHandicap } from '../../../../../lib/scoring/courseHandic
 import { getRatingForGender, type TeeBoxRatings } from '../../../../../lib/games/teeRating';
 import { teeChoiceToDb } from '../../../../../lib/games/teeChoice';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
-import { CATEGORY_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
+import { CATEGORY_TEXT, TEAMS_TEXT, TEE_TEXT } from '../../lib/teamsCopy';
 import type { TeeGenderUi } from '../../lib/wizardPayload';
 import { FONTS, interLine, TAP, useTheme } from '../../theme';
 import { ChevronIcon, HakeIcon } from '../icons/Icons';
@@ -51,6 +52,7 @@ export function TeeCategorySign({
   availability,
   ratings,
   hcpIndex,
+  teeName = null,
   disabled = false,
   onPick,
 }: {
@@ -62,6 +64,8 @@ export function TeeCategorySign({
   ratings?: TeeBoxRatings | null;
   /** `null` for en som ikke har fullført profilen: ingen linje om banehandicap. */
   hcpIndex: number | null;
+  /** Teen tallene gjelder, når banen har flere å velge mellom. */
+  teeName?: string | null;
   disabled?: boolean;
   onPick: (g: TeeGenderUi) => void;
 }) {
@@ -75,8 +79,7 @@ export function TeeCategorySign({
       <Tap
         testID={testID}
         accessibilityRole="button"
-        accessibilityLabel={TEAMS_TEXT.teeGroupAriaLabel(playerName)}
-        accessibilityValue={{ text: label }}
+        accessibilityLabel={TEAMS_TEXT.categoryChipAria(playerName, label)}
         accessibilityState={{ disabled, expanded: open }}
         disabled={disabled}
         onPress={() => setOpen(true)}
@@ -131,6 +134,11 @@ export function TeeCategorySign({
             );
           })}
         </View>
+        {teeName ? (
+          <Text style={[styles.handicap, { color: colors.muted }]} testID={`${testID}-tee-note`}>
+            {TEE_TEXT.categoryNote(teeName)}
+          </Text>
+        ) : null}
         {handicap !== null ? (
           <Text style={[styles.handicap, { color: colors.text }]} testID={`${testID}-handicap`}>
             {CATEGORY_TEXT.courseHandicap(handicap)}

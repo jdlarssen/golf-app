@@ -29,6 +29,7 @@ import { ClubPicker } from '../components/create/ClubPicker';
 import { CourseStep } from '../components/create/CourseStep';
 import { FormatStep } from '../components/create/FormatStep';
 import { PlayersStep, teeChoiceNote } from '../components/create/PlayersStep';
+import { playerTeeOf } from '../components/create/TeeSign';
 import { PlayerTray } from '../components/create/PlayerTray';
 import { TeamsStep } from '../components/create/TeamsStep';
 import {
@@ -248,6 +249,11 @@ interface PickedPlayer {
   /** #3097 PR 5: flighten i best ball fra lagskjermen. Utelatt = lagets standard. */
   flightNumber?: number | null;
   teeGender: TeeGenderUi | null;
+  /**
+   * #3105: spillerens egen tee fra tee-tegnet. Utelatt eller `null` = rundens.
+   * Gjelder bare på den valgte banen (`players` slår den opp der).
+   */
+  teeBoxId?: string | null;
 }
 
 /**
@@ -376,6 +382,20 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // effekt, så steget aldri tegnes med den gamle banen. Parameteren nulles etterpå,
   // ellers ville en ny `focus` valgt banen igjen, og samme bane kunne ikke velges to
   // ganger.
+  // #3105: en ny bane tar med seg alle egne tee-er (de hører til banen), og en
+  // ny rundens tee tar bort de egne som nå er den, som nettets `setTeeBoxId`.
+  // Ellers ville et gammelt valg dukket opp igjen når arrangøren går tilbake.
+  function clearOwnTees(keep: (teeId: string) => boolean = () => false) {
+    setPicked((prev) =>
+      prev.some((p) => p.teeBoxId && !keep(p.teeBoxId))
+        ? prev.map((p) => (p.teeBoxId && !keep(p.teeBoxId) ? { ...p, teeBoxId: null } : p))
+        : prev,
+    );
+  }
+  function chooseRoundTee(id: string | null) {
+    setTeeBoxId(id);
+    clearOwnTees((teeId) => teeId !== id);
+  }
   const createdCourseId = route.params?.createdCourseId;
   const [seenCreatedCourse, setSeenCreatedCourse] = useState<string | undefined>(undefined);
   // Nøkkelen på banesteget: en bane utenfra lukker lista og tømmer søket, også når
@@ -386,6 +406,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     if (createdCourseId) {
       setCourseId(createdCourseId);
       setTeeBoxId(null);
+      clearOwnTees();
       setCourseReturns((n) => n + 1);
       courses.reload();
     }
@@ -415,7 +436,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       ?.tees.find((t) => t.name.trim().toLowerCase() === pendingTee.name.trim().toLowerCase());
     if (added) {
       setPendingTee(null);
-      if (courseId === pendingTee.courseId) setTeeBoxId(added.id);
+      if (courseId === pendingTee.courseId) chooseRoundTee(added.id);
     }
   }
   // Spillerne veiviseren tilbyr: klubbens medlemmer i en klubbturnering (du med),
@@ -454,10 +475,14 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
 
   // Den valgte teen, slått opp i den valgte banen. Tee-id-ene er unike, men
   // oppslaget går gjennom banen fordi `courses` bærer dem nøstet.
-  const selectedTee = useMemo(() => {
-    const course = (courses.data ?? []).find((c) => c.id === courseId) ?? null;
-    return course?.tees.find((t) => t.id === teeBoxId) ?? null;
-  }, [courses.data, courseId, teeBoxId]);
+  const courseTees = useMemo(
+    () => (courses.data ?? []).find((c) => c.id === courseId)?.tees ?? [],
+    [courses.data, courseId],
+  );
+  const selectedTee = useMemo(
+    () => courseTees.find((t) => t.id === teeBoxId) ?? null,
+    [courseTees, teeBoxId],
+  );
 
   /** Hvilke tee-sett den valgte teen rater. Ingen tee valgt → alle tre. */
   const teeAvail = useMemo(() => teeAvailability(selectedTee), [selectedTee]);
@@ -501,23 +526,31 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // Din egen tee følger DIN profil. `roster_candidates` gir aldri kalleren
   // tilbake, så et oppslag i kandidatlista ga alltid `null` for deg, og en dame
   // eller junior som arrangerte startet på herretee.
+  //
+  // #3105: en egen tee teller bare når den står på den valgte banen og ikke er
+  // rundens, og kategorien klemmes mot den teen spilleren faktisk spiller fra.
   const players = useMemo<DraftPlayer[]>(
     () =>
-      rosterForRegistration(picked, registration).map((p) => ({
-        userId: p.userId,
-        teamNumber: p.teamNumber,
-        flightNumber: p.flightNumber ?? null,
-        teeGender: resolveTeeGender(
-          p.teeGender,
-          p.userId === userId
-            ? profile.data
-            : (knownPlayers.find((c) => c.id === p.userId) ?? null),
-          teeAvail,
-        ),
-        // #3097: raden skrives av ruta, ikke av innlegget (`publishGame`).
-        ...(guestIds.has(p.userId) ? { isGuest: true } : {}),
-      })),
-    [registration, knownPlayers, guestIds, picked, profile.data, teeAvail, userId],
+      rosterForRegistration(picked, registration).map((p) => {
+        const tee = playerTeeOf(courseTees, selectedTee, p.teeBoxId);
+        const ownTee = tee && tee.id !== selectedTee?.id ? tee.id : null;
+        return {
+          userId: p.userId,
+          teamNumber: p.teamNumber,
+          flightNumber: p.flightNumber ?? null,
+          teeGender: resolveTeeGender(
+            p.teeGender,
+            p.userId === userId
+              ? profile.data
+              : (knownPlayers.find((c) => c.id === p.userId) ?? null),
+            ownTee ? teeAvailability(tee) : teeAvail,
+          ),
+          ...(ownTee ? { teeBoxId: ownTee } : {}),
+          // #3097: raden skrives av ruta, ikke av innlegget (`publishGame`).
+          ...(guestIds.has(p.userId) ? { isGuest: true } : {}),
+        };
+      }),
+    [registration, knownPlayers, guestIds, picked, profile.data, teeAvail, userId, courseTees, selectedTee],
   );
 
   // #2753: typebytte nullstiller formatet, klubben og spillerlista. Formatene,
@@ -677,6 +710,19 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       prev.map((p) => (p.userId === playerId ? { ...p, teeGender } : p)),
     );
   }, []);
+
+  // #3105: tee-tegnet. Rundens tee lagres som «ingen egen», som nettets
+  // `setPlayerTeeBox`. Kategorien klemmes ved lesning (`players`).
+  const assignTeeBox = useCallback(
+    (playerId: string, nextTeeId: string) => {
+      setPicked((prev) =>
+        prev.map((p) =>
+          p.userId === playerId ? { ...p, teeBoxId: nextTeeId === teeBoxId ? null : nextTeeId } : p,
+        ),
+      );
+    },
+    [teeBoxId],
+  );
 
   // Andel-teksten er ett felt i skjemaet, men to kolonner: greensome har sin
   // egen (`greensome_allowance_pct`), de fire med webbens AllowanceField
@@ -1011,7 +1057,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // tee-sett teen ikke rater — banehandicapet fryses fra det settet ved start.
   // Med klem-ved-lesning slår den i praksis bare ut på en tee helt uten rating,
   // og der er veien ut linja i spillersteget: velg en annen tee.
-  const everyoneOnRatedTee = players.every((p) => teeAvail[p.teeGender]);
+  // #3105: hver mot teen hen spiller fra.
+  const everyoneOnRatedTee = players.every((p) =>
+    p.teeBoxId ? teeAvailability(playerTeeOf(courseTees, selectedTee, p.teeBoxId))[p.teeGender] : teeAvail[p.teeGender],
+  );
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
@@ -1100,8 +1149,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             // Har banen bare én tee, er den valgt, som nettets `setCourseId`.
             const tees = (courses.data ?? []).find((c) => c.id === id)?.tees ?? [];
             setTeeBoxId(tees.length === 1 ? tees[0]!.id : null);
+            clearOwnTees();
           }}
-          onTee={setTeeBoxId}
+          onTee={chooseRoundTee}
           onTeeOff={setTeeOff}
           onRetry={courses.reload}
           recentCourses={recentCourses.data ?? []}
@@ -1142,8 +1192,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           onTeeInterval={setTeeInterval}
           teeAvailability={teeAvail}
           teeRatings={selectedTee?.ratings ?? null}
-          teeNote={teeChoiceNote(teeAvail)}
+          tees={courseTees}
+          roundTee={selectedTee}
+          teeNote={teeChoiceNote(teeAvail, courseTees.length)}
           onTee={assignTee}
+          onTeeBox={assignTeeBox}
         />
       ) : null}
 
@@ -1158,11 +1211,14 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           teamLayout={teamLayout}
           teeAvailability={teeAvail}
           teeRatings={selectedTee?.ratings ?? null}
+          tees={courseTees}
+          roundTee={selectedTee}
           teePerPlayer={!hasTeamsScreen}
           lastPlayed={lastPlayed}
           self={profile.data ? { name: profile.data.name, nickname: profile.data.nickname, hcpIndex: profile.data.hcpIndex } : null}
           onToggle={togglePlayer}
           onTee={assignTee}
+          onTeeBox={assignTeeBox}
           onRetry={candidates.reload}
           guests={guests}
           inviteEmails={inviteEmails}

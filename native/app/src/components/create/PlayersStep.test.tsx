@@ -5,7 +5,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import type { RosterCandidate } from '../../data/createGame';
+import type { RosterCandidate, TeeOption } from '../../data/createGame';
+import { PALETTES } from '../../theme';
 import type { TeeBoxRatings } from '../../../../../lib/games/teeRating';
 import { teamLayoutFor } from '../../lib/rosterLimits';
 import type { DraftPlayer } from '../../lib/wizardPayload';
@@ -30,6 +31,18 @@ const RATINGS: TeeBoxRatings = {
   par_total_juniors: null,
 };
 
+// #3105: rundens tee er gul; rød har egne tall (Kari 23,6: 16 fra rød, 24 fra gul).
+const GUL: TeeOption = { id: 'gul', name: 'Gul', color: 'yellow', hasMens: true, hasLadies: true, hasJuniors: false, ratings: RATINGS };
+const ROD: TeeOption = {
+  id: 'rod',
+  name: 'Rød',
+  color: 'red',
+  hasMens: true,
+  hasLadies: false,
+  hasJuniors: false,
+  ratings: { ...RATINGS, slope_mens: 112, course_rating_mens: 64.6, slope_ladies: null, course_rating_ladies: null, par_total_ladies: null },
+};
+
 async function renderStep({
   players = [me],
   candidates = [] as RosterCandidate[],
@@ -38,6 +51,9 @@ async function renderStep({
   teePerPlayer = true,
   onToggle = jest.fn(),
   onTee = jest.fn(),
+  onTeeBox = jest.fn(),
+  tees = [] as TeeOption[],
+  teeAvailability = { M: true, D: true, J: false },
 }: Partial<{
   players: DraftPlayer[];
   candidates: RosterCandidate[];
@@ -46,6 +62,9 @@ async function renderStep({
   teePerPlayer: boolean;
   onToggle: jest.Mock;
   onTee: jest.Mock;
+  onTeeBox: jest.Mock;
+  tees: TeeOption[];
+  teeAvailability: { M: boolean; D: boolean; J: boolean };
 }> = {}) {
   await render(
     <PlayersStep
@@ -57,8 +76,11 @@ async function renderStep({
       mode={mode}
       players={players}
       teamLayout={teamLayoutFor(mode, false)}
-      teeAvailability={{ M: true, D: true, J: false }}
+      teeAvailability={teeAvailability}
       teeRatings={RATINGS}
+      tees={tees}
+      roundTee={tees.length > 0 ? GUL : null}
+      onTeeBox={onTeeBox}
       teePerPlayer={teePerPlayer}
       lastPlayed={lastPlayed}
       onToggle={onToggle}
@@ -71,7 +93,7 @@ async function renderStep({
       onRemoveEmail={jest.fn()}
     />,
   );
-  return { onToggle, onTee };
+  return { onToggle, onTee, onTeeBox };
 }
 
 const cardOrder = () =>
@@ -152,5 +174,63 @@ describe('«Tee per spiller» med kategoritegnet (kriterium 20)', () => {
   it('formater med lagskjerm har ikke tee-raden her', async () => {
     await renderStep({ mode: 'best_ball', teePerPlayer: false });
     expect(screen.queryByTestId('create-tee-per-player')).toBeNull();
+  });
+});
+
+describe('tee-tegnet ved siden av kategorien (#3105, kriterium 20)', () => {
+  const borderOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).borderColor;
+
+  it('viser rundens tee nøytralt, og arket gir en annen tee', async () => {
+    const { onTeeBox } = await renderStep({ tees: [GUL, ROD] });
+    const chip = screen.getByTestId('create-tee-chip-me');
+    expect(chip).toHaveTextContent('Gul');
+    expect(chip.props.accessibilityLabel).toBe('Tee for Kari Nordmann: Gul');
+    expect(borderOf('create-tee-chip-me')).toBe(PALETTES.light.border);
+    await fireEvent.press(chip);
+    expect(screen.getByTestId('create-tee-chip-me-sheet')).toHaveTextContent(/Kari Nordmann spiller fra/);
+    expect(screen.getByTestId('create-tee-chip-me-option-gul')).toHaveTextContent('Gul · rundens teeCR 70,1 · Slope 125');
+    expect(screen.getByTestId('create-tee-chip-me-option-rod')).toHaveTextContent('RødCR 64,6 · Slope 112');
+    expect(screen.getByTestId('create-tee-chip-me-handicap')).toHaveTextContent('Banehandicap blir 24');
+    await fireEvent.press(screen.getByTestId('create-tee-chip-me-option-rod'));
+    expect(onTeeBox).toHaveBeenCalledWith('me', 'rod');
+  });
+
+  it('en egen tee er grønn, og begge arkene regner fra den', async () => {
+    await renderStep({ tees: [GUL, ROD], players: [{ ...me, teeBoxId: 'rod' }] });
+    expect(screen.getByTestId('create-tee-chip-me')).toHaveTextContent('Rød');
+    expect(borderOf('create-tee-chip-me')).toBe(PALETTES.light.primary);
+    await fireEvent.press(screen.getByTestId('create-tee-chip-me'));
+    expect(screen.getByTestId('create-tee-chip-me-handicap')).toHaveTextContent('Banehandicap blir 16 (fra Gul: 24)');
+    await fireEvent.press(screen.getByTestId('create-tee-sign-me'));
+    expect(screen.getByTestId('create-tee-sign-me-option-M')).toHaveTextContent(/CR 64,6 · Slope 112/);
+    // Rød rater ikke dame: grå, selv om rundens gule gjør det.
+    expect(screen.getByTestId('create-tee-sign-me-option-D').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('create-tee-sign-me-tee-note')).toHaveTextContent('Tallene gjelder Rød.');
+    expect(screen.getByTestId('create-tee-sign-me-handicap')).toHaveTextContent('Banehandicap blir 16');
+  });
+
+  it('en kategori teen ikke rater, står som «mangler tall» i tee-arket', async () => {
+    await renderStep({ tees: [GUL, ROD], players: [{ ...me, teeGender: 'D' }] });
+    await fireEvent.press(screen.getByTestId('create-tee-chip-me'));
+    expect(screen.getByTestId('create-tee-chip-me-option-rod')).toHaveTextContent('Rødmangler tall');
+  });
+
+  it('en bane med én tee har bare kategoritegnet', async () => {
+    await renderStep({ tees: [GUL] });
+    expect(screen.queryByTestId('create-tee-chip-me')).toBeNull();
+    expect(screen.getByTestId('create-tee-sign-me')).toBeTruthy();
+    expect(screen.queryByTestId('create-tee-sign-me-tee-note')).toBeNull();
+  });
+
+  it('rater rundens tee ett sett, står tegnene likevel når banen har flere tee-er', async () => {
+    await renderStep({ tees: [GUL, ROD], teeAvailability: { M: true, D: false, J: false } });
+    expect(screen.queryByTestId('create-tee-note')).toBeNull();
+    expect(screen.getByTestId('create-tee-chip-me')).toBeTruthy();
+  });
+
+  it('med én tee og ett sett står linja i stedet, som før', async () => {
+    await renderStep({ tees: [GUL], teeAvailability: { M: true, D: false, J: false } });
+    expect(screen.getByTestId('create-tee-note')).toHaveTextContent('Teen har bare herre-sett, så alle spiller derfra.');
+    expect(screen.queryByTestId('create-tee-chip-me')).toBeNull();
   });
 });

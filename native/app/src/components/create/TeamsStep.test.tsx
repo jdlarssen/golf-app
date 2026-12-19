@@ -5,6 +5,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
+import type { TeeOption } from '../../data/createGame';
 import type { AppGameMode } from '../../lib/appFormats';
 import { balancePlayersOf, startGroupsForDraft, teamScreenModel } from '../../lib/teamScreen';
 import type { DraftPlayer, ModeSetup } from '../../lib/wizardPayload';
@@ -23,12 +24,16 @@ function Harness({
   start,
   onBalance = jest.fn(),
   onRandom = jest.fn(),
+  tees = [],
+  onTeeBox = jest.fn(),
 }: {
   mode: AppGameMode;
   setup?: ModeSetup;
   start: DraftPlayer[];
   onBalance?: () => void;
   onRandom?: () => void;
+  tees?: TeeOption[];
+  onTeeBox?: (userId: string, teeBoxId: string) => void;
 }) {
   const [list, setList] = useState(start);
   const [interval, setInterval] = useState<8 | 10 | 12>(10);
@@ -58,7 +63,10 @@ function Harness({
       teeAvailability={{ M: true, D: true, J: true }}
       teeRatings={null}
       teeNote={null}
+      tees={tees}
+      roundTee={tees[0] ?? null}
       onTee={jest.fn()}
+      onTeeBox={onTeeBox}
     />
   );
 }
@@ -141,5 +149,26 @@ describe('flights og «Tid mellom flightene»', () => {
     await fireEvent.press(screen.getByTestId('create-flight-e-1'));
     await fireEvent.press(screen.getByTestId('create-flight-f-1'));
     expect(screen.queryByTestId('create-start-times')).toBeNull();
+  });
+});
+
+// #3105: tee-tegnet står ved kategorien på flight-radene og i «Tee per spiller».
+describe('tee-tegnet på lagskjermen (#3105)', () => {
+  const GUL: TeeOption = { id: 'gul', name: 'Gul', color: 'yellow', hasMens: true, hasLadies: true, hasJuniors: true };
+  const ROD: TeeOption = { id: 'rod', name: 'Rød', color: 'red', hasMens: true, hasLadies: true, hasJuniors: true };
+
+  it('best ball: flight-raden har tee-tegnet, og arket gir en annen tee', async () => {
+    const onTeeBox = jest.fn();
+    const teamed = ['a', 'b'].map((userId) => ({ userId, teeGender: 'M' as const, teamNumber: 1 }));
+    await render(<Harness mode="best_ball" start={teamed} tees={[GUL, ROD]} onTeeBox={onTeeBox} />);
+    expect(screen.getByTestId('create-tee-chip-a')).toHaveTextContent('Gul');
+    await fireEvent.press(screen.getByTestId('create-tee-chip-a'));
+    await fireEvent.press(screen.getByTestId('create-tee-chip-a-option-rod'));
+    expect(onTeeBox).toHaveBeenCalledWith('a', 'rod');
+  });
+
+  it('singles matchplay: «Tee per spiller» har tee-tegnet', async () => {
+    await render(<Harness mode="singles_matchplay" start={[{ userId: 'a', teeGender: 'M', teamNumber: null, teeBoxId: 'rod' }]} tees={[GUL, ROD]} />);
+    expect(screen.getByTestId('create-tee-chip-a')).toHaveTextContent('Rød');
   });
 });

@@ -105,8 +105,21 @@ export const TEAMS_TEXT = {
   flightLabel: (flight: number) => `Flight ${flight}`,
   teamBadge: (team: number) => `Lag ${team}`,
   teePerPlayerHeading: 'Tee per spiller',
-  teeGroupAriaLabel: (name: string) => `Tee for ${name}`,
   categoryNotRated: 'Tee-en mangler rating for denne kategorien',
+  categoryChipAria: (name: string, category: string) => `Kategori for ${name}: ${category}`,
+} as const;
+
+/** Tee-tegnet og arket (#3097 tillegg 3, #3105). Ordene fra `wizard.sections.teams`. */
+export const TEE_TEXT = {
+  chipAria: (name: string, tee: string) => `Tee for ${name}: ${tee}`,
+  sheetTitle: (name: string) => `${name} spiller fra`,
+  roundTee: 'rundens tee',
+  ratingMissing: 'mangler tall',
+  categoryNote: (tee: string) => `Tallene gjelder ${tee}.`,
+  // App-egen, som `CATEGORY_TEXT.courseHandicap`: banehandicapet fra den valgte
+  // teen og fra rundens tee (nettets `courseHandicapLineFrom`, uten punktum).
+  courseHandicapFrom: (value: number, roundTee: string, roundValue: number) =>
+    `${CATEGORY_TEXT.courseHandicap(value)} (fra ${roundTee}: ${plusHandicap(roundValue)})`,
 } as const;
 
 /** Kategoritegnet og arket (#3097 tillegg 3). Ordene fra `game.players.guestForm`. */
@@ -117,8 +130,13 @@ export const CATEGORY_TEXT = {
   rating: (courseRating: number, slope: number) =>
     `CR ${courseRating.toFixed(1).replace('.', ',')} · Slope ${slope}`,
   // App-egen: hva banehandicapet blir fra den kategorien.
-  courseHandicap: (value: number) => `Banehandicap blir ${value < 0 ? `+${-value}` : value}`,
+  courseHandicap: (value: number) => `Banehandicap blir ${plusHandicap(value)}`,
 } as const;
+
+/** Golfbox-stil: et banehandicap under null er pluss. */
+function plusHandicap(value: number): string {
+  return value < 0 ? `+${-value}` : String(value);
+}
 
 /** Et handicap-tall med én desimal og komma, som nettets `formatNumber` på bokmål. */
 export function oneDecimalNb(value: number): string {

@@ -22,6 +22,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { defaultFlightForTeam, maxTeamsForSize } from '../../../../../lib/games/teamFormatLimits';
 import { TEE_INTERVAL_CHOICES, type StartGroup, type TeeInterval } from '../../../../../lib/games/flightTeeTimes';
 import type { TeeBoxRatings } from '../../../../../lib/games/teeRating';
+import type { TeeOption } from '../../data/createGame';
 import { formatClock, formatNameList } from '../../lib/display';
 import { formatHcpNb } from '../../lib/profileCopy';
 import { oneDecimalNb, PLAYERS_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
@@ -39,7 +40,7 @@ import { fraunces, FONTS, interLine, TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { Chips, Note } from './primitives';
 import { TeePerPlayer } from './PlayersStep';
-import { TeeCategorySign } from './TeeCategorySign';
+import { PlayerTeeSigns } from './TeeSign';
 
 export function TeamsStep({
   model,
@@ -54,8 +55,11 @@ export function TeamsStep({
   onTeeInterval,
   teeAvailability,
   teeRatings,
+  tees = [],
+  roundTee = null,
   teeNote,
   onTee,
+  onTeeBox = () => {},
 }: {
   model: TeamScreenModel;
   /** De valgte, i valgt rekkefølge, med lag, flight og kategori. */
@@ -73,9 +77,14 @@ export function TeamsStep({
   onTeeInterval: (minutes: TeeInterval) => void;
   teeAvailability: TeeGenderAvailability;
   teeRatings: TeeBoxRatings | null;
-  /** Linja i stedet for tegnene når teen bare rater ett sett. */
+  /** #3105: banens tee-er og rundens, til tee-tegnet. Tom = bare kategoritegnet. */
+  tees?: readonly TeeOption[];
+  roundTee?: TeeOption | null;
+  /** Linja i stedet for tegnene når det ikke er noe å velge (`teeChoiceNote`). */
   teeNote: string | null;
   onTee: (userId: string, teeGender: TeeGenderUi) => void;
+  /** #3105: spilleren får en egen tee (rundens = ingen egen). */
+  onTeeBox?: (userId: string, teeBoxId: string) => void;
 }) {
   const { colors } = useTheme();
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -395,14 +404,19 @@ export function TeamsStep({
                         {nameOf(p.userId)}
                       </Text>
                       {teeNote ? null : (
-                        <TeeCategorySign
-                          testID={`create-tee-sign-${p.userId}`}
+                        <PlayerTeeSigns
+                          teeTestID={`create-tee-chip-${p.userId}`}
+                          categoryTestID={`create-tee-sign-${p.userId}`}
                           playerName={nameOf(p.userId)}
-                          value={p.teeGender}
-                          availability={teeAvailability}
-                          ratings={teeRatings}
+                          tees={tees}
+                          roundTee={roundTee}
+                          teeBoxId={p.teeBoxId}
+                          category={p.teeGender}
                           hcpIndex={hcpOf(p.userId)}
-                          onPick={(g) => onTee(p.userId, g)}
+                          fallbackAvailability={teeAvailability}
+                          fallbackRatings={teeRatings}
+                          onTeeBox={(id) => onTeeBox(p.userId, id)}
+                          onCategory={(g) => onTee(p.userId, g)}
                         />
                       )}
                     </View>
@@ -442,7 +456,10 @@ export function TeamsStep({
           teeNote={teeNote}
           teeAvailability={teeAvailability}
           teeRatings={teeRatings}
+          tees={tees}
+          roundTee={roundTee}
           onTee={onTee}
+          onTeeBox={onTeeBox}
         />
       ) : null}
     </View>

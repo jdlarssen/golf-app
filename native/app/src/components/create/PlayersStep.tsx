@@ -29,13 +29,14 @@
 // antallet formatet, står en rolig linje.
 //
 // **Tee per spiller** (#2437, tillegg 3) står her for formatene uten lagskjerm:
-// én rad per valgt spiller med kategoritegnet (`TeeCategorySign`). Rater teen
-// bare ett sett, er det ikke noe å velge, og én linje står i stedet.
+// én rad per valgt spiller med tee-tegnet og kategoritegnet (`PlayerTeeSigns`).
+// Har banen én tee og rater den bare ett sett, er det ikke noe å velge, og én
+// linje står i stedet.
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { Tap } from '../Tap';
 import { HakeIcon, KonvoluttIcon } from '../icons/Icons';
-import type { RosterCandidate } from '../../data/createGame';
+import type { RosterCandidate, TeeOption } from '../../data/createGame';
 import type { CreatedGuest } from '../../data/guests';
 import { APP_MODE_LABELS, type AppGameMode } from '../../lib/appFormats';
 import { displayName } from '../../lib/display';
@@ -60,7 +61,7 @@ import { FONTS, interLine, useTheme } from '../../theme';
 import { GuestForm } from './GuestForm';
 import { InviteEmailForm, InviteEmailList } from './InviteEmailFields';
 import { linkTarget, MiniChip, Note } from './primitives';
-import { TeeCategorySign } from './TeeCategorySign';
+import { PlayerTeeSigns } from './TeeSign';
 
 /** Flere kort enn dette folder seg bak «Vis alle N» (nettets `PICKER_COLLAPSED_CARDS`). */
 export const PICKER_COLLAPSED_CARDS = 16;
@@ -70,15 +71,16 @@ const TEE_GENDERS = ['M', 'D', 'J'] as const;
 const TEE_WORD: Record<TeeGenderUi, string> = { M: 'herre', D: 'dame', J: 'junior' };
 
 /**
- * Linja som står i stedet for kategoritegnene når det ikke er noe å velge mellom.
- * `null` betyr «vis tegnene».
+ * Linja som står i stedet for tegnene når det ikke er noe å velge mellom.
+ * `null` betyr «vis tegnene». Har banen flere tee-er (`teeCount`), kan hver
+ * spiller få en annen tee, så tegnene står selv om rundens tee rater ett sett.
  */
-export function teeChoiceNote(avail: TeeGenderAvailability): string | null {
+export function teeChoiceNote(avail: TeeGenderAvailability, teeCount = 1): string | null {
   const rated = TEE_GENDERS.filter((g) => avail[g]);
-  if (rated.length > 1) return null;
   if (rated.length === 0) {
     return 'Teen mangler rating. Gå tilbake og velg en annen for å komme videre.';
   }
+  if (rated.length > 1 || teeCount > 1) return null;
   return `Teen har bare ${TEE_WORD[rated[0]!]}-sett, så alle spiller derfra.`;
 }
 
@@ -114,10 +116,13 @@ export function PlayersStep({
   teamLayout,
   teeAvailability,
   teeRatings = null,
+  tees = [],
+  roundTee = null,
   teePerPlayer,
   lastPlayed,
   onToggle,
   onTee,
+  onTeeBox = () => {},
   onRetry,
   guests,
   inviteEmails,
@@ -156,12 +161,17 @@ export function PlayersStep({
   teeAvailability: TeeGenderAvailability;
   /** Teens tall per kategori, til kategoriarket. */
   teeRatings?: TeeBoxRatings | null;
+  /** #3105: banens tee-er og rundens, til tee-tegnet. Tom = bare kategoritegnet. */
+  tees?: readonly TeeOption[];
+  roundTee?: TeeOption | null;
   /** «Tee per spiller» står her (formatet har ingen lagskjerm). */
   teePerPlayer: boolean;
   /** Id → sist dere spilte sammen (ISO), til nettets rekkefølge. */
   lastPlayed: ReadonlyMap<string, string | null>;
   onToggle: (candidate: RosterCandidate) => void;
   onTee: (userId: string, teeGender: TeeGenderUi) => void;
+  /** #3105: spilleren får en egen tee (rundens = ingen egen). */
+  onTeeBox?: (userId: string, teeBoxId: string) => void;
   onRetry: () => void;
   /** Klubbturnering: medlemmene, du med, og ingen fast plass for deg (#2753). */
   club?: boolean;
@@ -182,7 +192,7 @@ export function PlayersStep({
   const { width: screenWidth } = useWindowDimensions();
 
   const chosen = new Map(players.map((p) => [p.userId, p]));
-  const teeNote = teeChoiceNote(teeAvailability);
+  const teeNote = teeChoiceNote(teeAvailability, tees.length);
   // #2753: med lag følger taket lagstørrelsen (39 med tremannslag).
   const cap = maxPlayersForMode(mode, teamLayout?.size);
   const atCap = players.length >= cap;
@@ -392,7 +402,10 @@ export function PlayersStep({
           teeNote={teeNote}
           teeAvailability={teeAvailability}
           teeRatings={teeRatings}
+          tees={tees}
+          roundTee={roundTee}
           onTee={onTee}
+          onTeeBox={onTeeBox}
         />
       ) : null}
     </View>
@@ -400,8 +413,8 @@ export function PlayersStep({
 }
 
 /**
- * «Tee per spiller»: én rad per valgt spiller med kategoritegnet. Delt med
- * lagskjermen (`TeamsStep`).
+ * «Tee per spiller»: én rad per valgt spiller med tee-tegnet og kategoritegnet.
+ * Delt med lagskjermen (`TeamsStep`).
  */
 export function TeePerPlayer({
   players,
@@ -410,7 +423,10 @@ export function TeePerPlayer({
   teeNote = null,
   teeAvailability,
   teeRatings,
+  tees,
+  roundTee,
   onTee,
+  onTeeBox,
 }: {
   players: readonly DraftPlayer[];
   nameOf: (userId: string) => string;
@@ -418,7 +434,10 @@ export function TeePerPlayer({
   teeNote?: string | null;
   teeAvailability: TeeGenderAvailability;
   teeRatings: TeeBoxRatings | null;
+  tees: readonly TeeOption[];
+  roundTee: TeeOption | null;
   onTee: (userId: string, teeGender: TeeGenderUi) => void;
+  onTeeBox: (userId: string, teeBoxId: string) => void;
 }) {
   const { colors } = useTheme();
   return (
@@ -439,14 +458,19 @@ export function TeePerPlayer({
               <Text style={[styles.teeName, { color: colors.text }]} numberOfLines={1}>
                 {nameOf(p.userId)}
               </Text>
-              <TeeCategorySign
-                testID={`create-tee-sign-${p.userId}`}
+              <PlayerTeeSigns
+                teeTestID={`create-tee-chip-${p.userId}`}
+                categoryTestID={`create-tee-sign-${p.userId}`}
                 playerName={nameOf(p.userId)}
-                value={p.teeGender}
-                availability={teeAvailability}
-                ratings={teeRatings}
+                tees={tees}
+                roundTee={roundTee}
+                teeBoxId={p.teeBoxId}
+                category={p.teeGender}
                 hcpIndex={hcpOf(p.userId)}
-                onPick={(g) => onTee(p.userId, g)}
+                fallbackAvailability={teeAvailability}
+                fallbackRatings={teeRatings}
+                onTeeBox={(id) => onTeeBox(p.userId, id)}
+                onCategory={(g) => onTee(p.userId, g)}
               />
             </View>
           ))}
