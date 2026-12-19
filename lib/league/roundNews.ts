@@ -21,9 +21,10 @@ type AdminClient = ReturnType<typeof getAdminClient>;
  * once, right before the mails that carry it.
  *
  * The same shape as the round report (`generateRoundReport.ts`): no
- * `ANTHROPIC_API_KEY` means no story, only players who said yes are in the
- * facts, the model's answer is checked before it is used, and nothing here
- * ever throws. Null always means «send the numbers alone».
+ * `ANTHROPIC_API_KEY` means no story, only players who said yes, and guests
+ * without an answer (#3106), are named in the facts, the model's answer is
+ * checked before it is used, and nothing here ever throws. Null always means
+ * «send the numbers alone».
  *
  * A draft that fails the checks gets one more attempt, and the model is told
  * what was wrong with the first one. Both attempts share one deadline of

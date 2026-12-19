@@ -118,3 +118,42 @@ describe('legal.privacy Kontakt oss', () => {
     }
   });
 });
+
+// #3106: a guest player has no account and cannot answer, so guests are named
+// in the round reports and the Kavalkade, on legitimate interest. The places
+// the policy says so, in both languages, as the owner approved them on
+// 18.12.2026.
+describe('legal.privacy guests in the AI texts', () => {
+  it('names guest players without an account in the texts', () => {
+    expect(no.legal.privacy.processorAnthropic).toContain(
+      'Spillere som har sagt ja, og gjestespillere uten konto, står med navn i tekstene.',
+    );
+    expect(no.legal.privacy.processorAnthropic).toContain(
+      'Spillnavnet sendes ikke når det nevner en spiller i runden som har konto og ikke har sagt ja.',
+    );
+    expect(en.legal.privacy.processorAnthropic).toContain(
+      'Players who have said yes, and guest players without an account, are named in the texts.',
+    );
+    expect(en.legal.privacy.processorAnthropic).toContain(
+      'The game name is left out when it mentions a player in the round who has an account and has not said yes.',
+    );
+  });
+
+  it('gives legitimate interest as the basis for a guest, how to object, and what a new account changes', () => {
+    expect(no.legal.privacy.legalBasisAi).toMatch(
+      /gjestespiller har ingen konto og kan ikke svare\..*berettiget interesse \(artikkel 6 nr\. 1 bokstav f\) i at historien om runden kan nevne alle som spilte\. Gjesten eller arrangøren kan protestere.*Får gjesten en vanlig konto, gjelder svaret gjesten selv gir\./,
+    );
+    expect(en.legal.privacy.legalBasisAi).toMatch(
+      /guest player has no account and cannot answer\..*legitimate interest \(Article 6\(1\)\(f\)\) in the story of the round being able to mention everyone who played\. The guest or the organiser can object.*If the guest gets a regular account, the guest's own answer applies\./,
+    );
+  });
+
+  it('points from the guest players to the round reports and the cavalcade', () => {
+    expect(no.legal.privacy.legalBasisGuests).toMatch(
+      /Navnet og resultatene kan også stå i rundereferatet og Kavalkaden, se «Rundereferater og Kavalkaden» over\.$/,
+    );
+    expect(en.legal.privacy.legalBasisGuests).toMatch(
+      /The name and results can also appear in the round report and the cavalcade, see "Round reports and the cavalcade" above\.$/,
+    );
+  });
+});

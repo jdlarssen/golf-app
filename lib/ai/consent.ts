@@ -3,13 +3,21 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 
 /**
- * The AI consent rule (#2561 PR B), one home on the server.
+ * The AI consent rule (#2561 PR B, #3106), one home on the server.
  *
- * Only with «ja» does a player's name reach the language model. No row (never
- * asked) and «nei» are treated alike: the player's name is left out of the
- * round report and of other players' Kavalkade texts, and so is a game name
- * that mentions them (`gameNameGuard.ts`). Numbers without a name can still
- * go, such as a team's result or a rival's record. The app lets a player past its question when
+ * A player's name reaches the language model when their row says «ja», or
+ * when they are a guest (`users.is_guest`, not deleted) without a row. A guest
+ * has no account and cannot answer, so the owner chose «ja» for them (#3106);
+ * the privacy policy gives the basis (`legal.privacy.legalBasisAi`). A row
+ * always wins: a guest who objects gets a row with `granted = false`, put in
+ * by an administrator. When a guest signs in, `afterLogin` clears `is_guest`,
+ * and from then on only their own answer counts.
+ *
+ * For a player with an account, no row (never asked) and «nei» are treated
+ * alike: the player's name is left out of the round report and of other
+ * players' Kavalkade texts, and so is a game name that mentions them
+ * (`gameNameGuard.ts`). Numbers without a name can still go, such as a team's
+ * result or a rival's record. The app lets a player past its question when
  * it is offline (the same rule as `ProfileGate`), so «not answered = yes»
  * would send a player's data before they answered (Apple 5.1.2(i)).
  *
@@ -33,23 +41,34 @@ export type AiConsentRow = { user_id: string; granted: boolean };
  */
 const IN_LIST_CHUNK = 100;
 
-/** The users among `userIds` whose row says yes. Pure. */
+/**
+ * The users among `userIds` whose row says yes, and the guests among them
+ * (`guestIds`) who have no row. Pure.
+ */
 export function aiAllowedUserIds(
   userIds: Iterable<string>,
   rows: readonly AiConsentRow[],
+  guestIds: Iterable<string>,
 ): Set<string> {
   const asked = new Set(userIds);
+  const answered = new Set<string>();
   const allowed = new Set<string>();
   for (const row of rows) {
-    if (row.granted === true && asked.has(row.user_id)) allowed.add(row.user_id);
+    if (!asked.has(row.user_id)) continue;
+    answered.add(row.user_id);
+    if (row.granted === true) allowed.add(row.user_id);
+  }
+  for (const id of guestIds) {
+    if (asked.has(id) && !answered.has(id)) allowed.add(id);
   }
   return allowed;
 }
 
 /**
- * Reads the answers for `userIds` with the service-role client and returns
- * those who said yes. Fails closed: a read error gives an empty set (nobody's
- * data goes out) and is logged.
+ * Reads the answers and the guests among `userIds` with the service-role
+ * client and returns those whose name may go (`aiAllowedUserIds`). Fails
+ * closed: a read error gives an empty set (nobody's data goes out) and is
+ * logged.
  */
 export async function readAiAllowedUserIds(
   admin: Client,
@@ -74,11 +93,23 @@ export async function readAiAllowedUserIdsOrNull(
   for (let i = 0; i < unique.length; i += IN_LIST_CHUNK) {
     chunks.push(unique.slice(i, i + IN_LIST_CHUNK));
   }
-  const answers = await Promise.all(
-    chunks.map((ids) =>
-      admin.from('ai_consents').select('user_id, granted').in('user_id', ids),
+  const [answers, guests] = await Promise.all([
+    Promise.all(
+      chunks.map((ids) =>
+        admin.from('ai_consents').select('user_id, granted').in('user_id', ids),
+      ),
     ),
-  );
+    Promise.all(
+      chunks.map((ids) =>
+        admin
+          .from('users')
+          .select('id')
+          .in('id', ids)
+          .eq('is_guest', true)
+          .is('deleted_at', null),
+      ),
+    ),
+  ]);
 
   const rows: AiConsentRow[] = [];
   for (const { data, error } of answers) {
@@ -91,7 +122,18 @@ export async function readAiAllowedUserIdsOrNull(
     }
     rows.push(...((data ?? []) as AiConsentRow[]));
   }
-  return aiAllowedUserIds(unique, rows);
+  const guestIds: string[] = [];
+  for (const { data, error } of guests) {
+    if (error) {
+      console.error('[aiConsent] reading the guests failed, nobody is sent', {
+        error,
+        count: unique.length,
+      });
+      return null;
+    }
+    guestIds.push(...(data ?? []).map((guest) => guest.id));
+  }
+  return aiAllowedUserIds(unique, rows, guestIds);
 }
 
 /**
