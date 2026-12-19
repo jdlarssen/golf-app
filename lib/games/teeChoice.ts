@@ -68,7 +68,8 @@ export function defaultTeeGender(
 /**
  * The category the player actually plays from: the organiser's override when
  * there is one, otherwise the profile default — both clamped to one the tee
- * rates.
+ * rates. The profile's gender picks the set for a junior on a tee without a
+ * junior rating (#3097).
  *
  * @param override the organiser's choice, or `null` for «follow the profile»
  * @param profile the player's profile, or `null` when it is not known yet
@@ -78,7 +79,11 @@ export function resolveTeeGender(
   profile: TeeProfile | null | undefined,
   avail: TeeGenderAvailability,
 ): TeeGenderChoice {
-  return clampGenderToTee(override ?? defaultTeeGender(profile), avail);
+  return clampGenderToTee(
+    override ?? defaultTeeGender(profile),
+    avail,
+    asUserGender(profile?.gender ?? null),
+  );
 }
 
 /**

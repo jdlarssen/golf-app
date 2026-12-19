@@ -279,7 +279,8 @@ export async function bringGuest(gameId: string, formData: FormData): Promise<Br
     tee: formData.get('guest_tee'),
   });
   if (!parsed.ok) return { ok: false, error: parsed.error };
-  const tee = clampGenderToTee(parsed.profile.tee, teeAvailabilityOf(game.tee_boxes ?? null));
+  // A guest has no gender (J stores none): `null` keeps the first-available set.
+  const tee = clampGenderToTee(parsed.profile.tee, teeAvailabilityOf(game.tee_boxes ?? null), null);
   const profile = { ...parsed.profile, tee };
 
   // (4) The shadow user.
