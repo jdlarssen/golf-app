@@ -57,6 +57,8 @@ const VARIANT_BY_ROUTE = {
   Inbox: 'default',
   // #3101: fanen har ingen topp-rad og dermed ingen tilbakeknapp, som Hjem.
   Klubbhus: 'noBack',
+  // #3101: banesiden har topp-rad og pil til Klubbhuset.
+  Courses: 'default',
   FriendLink: 'default',
   RoundDiary: 'default',
   RoundStats: 'default',

@@ -1,148 +1,92 @@
-// #3101: Klubbhuset med «Baner» (Type C). Hva som står, hva søket treffer, og hvor
-// «Legg til en bane» fører. Veien tilbake etter en lagret bane står i
-// `components/BottomNav.navigator.test.tsx`, i en ekte navigator.
+// #3101: Klubbhuset som meny (Type C). To grupper med fire rader, i Profils mønster,
+// og hver rad åpner riktig skjerm. Banene har sin egen side (`Courses.test.tsx`), og
+// veien tilbake står i `components/BottomNav.navigator.test.tsx`, i en ekte navigator.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { fetchCourses } from '../data/createGame';
-import { fetchOwnCourses } from '../data/courses';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fetchOwnProfile } from '../data/profile';
 import type { ScreenProps } from '../navigation';
 import { SessionProvider } from '../session';
 import { Klubbhus } from './Klubbhus';
 
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
 jest.mock('../supabase', () => require('../test/supabaseMock'));
-// Fokus kommer fra navigatoren; her er skjermen alltid i front.
-jest.mock('@react-navigation/native', () => {
-  const { useEffect } = require('react');
-  return {
-    ...jest.requireActual('@react-navigation/native'),
-    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
-  };
-});
-jest.mock('../data/courses', () => ({ fetchOwnCourses: jest.fn() }));
-jest.mock('../data/createGame', () => ({ fetchCourses: jest.fn() }));
-
-const ALL = [
-  { id: 'c-losby', name: 'Losby Golfklubb', tees: [{ id: 't1' }] },
-  { id: 'c-oslo', name: 'Oslo Golfklubb', tees: [{ id: 't2' }, { id: 't3' }] },
-  { id: 'c-byneset', name: 'Byneset North', tees: [{ id: 't4' }] },
-  { id: 'c-kloster', name: 'Klosterskogen', tees: [] },
-];
-const OWN = [
-  { id: 'c-byneset', name: 'Byneset North', holeCount: 9, par: 35, teeCount: 2 },
-  { id: 'c-losby', name: 'Losby Golfklubb', holeCount: 18, par: 72, teeCount: 1 },
-];
+jest.mock('../data/profile', () => ({ fetchOwnProfile: jest.fn() }));
 
 beforeEach(() => {
-  (fetchCourses as jest.Mock).mockResolvedValue(ALL);
-  (fetchOwnCourses as jest.Mock).mockResolvedValue(OWN);
+  (fetchOwnProfile as jest.Mock).mockResolvedValue({
+    name: 'Jørgen Larssen',
+    nickname: null,
+    hcpIndex: 12.4,
+    handicapUpdatedAt: null,
+    gender: null,
+    level: null,
+    isAdmin: false,
+    profileCompletedAt: '2026-01-01T00:00:00Z',
+    createdAt: '2026-01-01T00:00:00Z',
+  });
 });
 
-async function renderKlubbhus(params?: ScreenProps<'Klubbhus'>['route']['params']) {
+async function renderKlubbhus() {
   const navigate = jest.fn();
-  const setParams = jest.fn();
-  const listeners: Record<string, () => void> = {};
-  const addListener = (event: string, listener: () => void) => {
-    listeners[event] = listener;
-    return () => undefined;
-  };
   const props = {
-    navigation: { navigate, addListener, setParams },
-    route: { key: 'klubbhus', name: 'Klubbhus', params },
+    navigation: { navigate },
+    route: { key: 'klubbhus', name: 'Klubbhus' },
   } as unknown as ScreenProps<'Klubbhus'>;
   await render(
     <SessionProvider value={{ userId: 'me', email: 'kari@example.test' }}>
       <Klubbhus {...props} />
     </SessionProvider>,
   );
-  return { navigate, setParams, listeners };
+  return { navigate };
 }
 
-it('har overskriften, «Baner», søkefeltet, «Lagt inn av deg» og «Legg til en bane»', async () => {
+it('har overskriften og to grupper: Spill med Turneringer, Klubben med Baner, Toppliste og Æreslista', async () => {
   await renderKlubbhus();
-  expect(screen.getByRole('header', { name: 'Klubbhuset' })).toBeTruthy();
-  expect(screen.getByRole('header', { name: 'Baner' })).toBeTruthy();
-  expect(screen.getByTestId('klubbhus-course-search').props.placeholder).toBe('Søk etter bane eller klubb');
-  expect(screen.getByRole('header', { name: 'Lagt inn av deg' })).toBeTruthy();
-  expect(screen.getByTestId('klubbhus-add-course')).toHaveTextContent('Legg til en bane');
+  const headers = screen.getAllByRole('header').map((node) => node.props.children as string);
+  expect(headers).toEqual(['Klubbhuset', 'Spill', 'Klubben']);
+
+  const games = within(screen.getByTestId('klubbhus-section-games'));
+  expect(games.getAllByRole('button').map((node) => node.props.testID)).toEqual(['klubbhus-row-tournaments']);
+  const club = within(screen.getByTestId('klubbhus-section-club'));
+  expect(club.getAllByRole('button').map((node) => node.props.testID)).toEqual([
+    'klubbhus-row-courses',
+    'klubbhus-row-toppliste',
+    'klubbhus-row-aeresliste',
+  ]);
   // Ingen topp-rad og dermed ingen pil: skjermen har ingen tilbakeknapp selv.
   expect(screen.queryByLabelText('Tilbake')).toBeNull();
 });
 
-it('«Lagt inn av deg» viser dine baner med hull, par og tee-er', async () => {
+it('hver rad har en etikett og én kort understrek', async () => {
   await renderKlubbhus();
-  const list = await screen.findByTestId('klubbhus-own-courses');
-  expect(within(list).getByTestId('klubbhus-course-c-byneset')).toHaveTextContent('Byneset North9 hull · par 35 · 2 tee-er');
-  expect(within(list).getByTestId('klubbhus-course-c-losby')).toHaveTextContent('Losby Golfklubb18 hull · par 72 · 1 tee');
-  expect(fetchOwnCourses).toHaveBeenCalledWith('me');
+  const text = (id: string) => screen.getByTestId(id);
+  expect(text('klubbhus-row-tournaments')).toHaveTextContent('TurneringerMeld deg på åpne runder');
+  expect(text('klubbhus-row-courses')).toHaveTextContent('BanerFinn eller legg til en bane');
+  expect(text('klubbhus-row-toppliste')).toHaveTextContent('TopplisteSeire, birdies og runder i sesongen');
+  expect(text('klubbhus-row-aeresliste')).toHaveTextContent('ÆreslistaHole-in-one og albatross, alle år');
 });
 
-it('har du ingen baner, står én rolig linje', async () => {
-  (fetchOwnCourses as jest.Mock).mockResolvedValue([]);
-  await renderKlubbhus();
-  expect(await screen.findByTestId('klubbhus-own-empty')).toHaveTextContent('Du har ikke lagt inn noen baner ennå.');
-});
-
-it('søket på «los» viser alle baner med «los» i navnet, og tomt søk viser dine igjen', async () => {
-  await renderKlubbhus();
-  await screen.findByTestId('klubbhus-own-courses');
-  await fireEvent.changeText(screen.getByTestId('klubbhus-course-search'), 'los');
-
-  const results = screen.getByTestId('klubbhus-search-results');
-  expect(within(results).getByTestId('klubbhus-course-c-losby')).toHaveTextContent('Losby Golfklubb1 tee');
-  expect(within(results).getByTestId('klubbhus-course-c-kloster')).toHaveTextContent('Klosterskogen0 tee-er');
-  expect(within(results).queryByTestId('klubbhus-course-c-oslo')).toBeNull();
-  expect(screen.queryByTestId('klubbhus-own-courses')).toBeNull();
-  expect(screen.queryByRole('header', { name: 'Lagt inn av deg' })).toBeNull();
-
-  await fireEvent.changeText(screen.getByTestId('klubbhus-course-search'), '  ');
-  expect(screen.getByTestId('klubbhus-own-courses')).toBeTruthy();
-  expect(screen.queryByTestId('klubbhus-search-results')).toBeNull();
-});
-
-it('et søk uten treff sier det', async () => {
-  await renderKlubbhus();
-  await fireEvent.changeText(screen.getByTestId('klubbhus-course-search'), 'Stiklestad');
-  expect(await screen.findByTestId('klubbhus-no-match')).toHaveTextContent('Ingen baner heter det');
-});
-
-it('uten nett står feilen, og «Prøv igjen» henter på nytt', async () => {
-  (fetchOwnCourses as jest.Mock).mockRejectedValueOnce(new Error('nett'));
-  (fetchCourses as jest.Mock).mockRejectedValueOnce(new Error('nett'));
-  await renderKlubbhus();
-  expect(await screen.findByTestId('klubbhus-courses-error')).toBeTruthy();
-
-  await act(async () => {
-    fireEvent.press(screen.getByTestId('klubbhus-courses-retry'));
-  });
-  expect(await screen.findByTestId('klubbhus-own-courses')).toBeTruthy();
-  expect(screen.queryByTestId('klubbhus-courses-error')).toBeNull();
-});
-
-it('et trykk på en bane åpner «Rett banen», fra lista og fra søket (PR 2)', async () => {
+it('hver rad åpner riktig skjerm, og Topplista får dine initialer', async () => {
   const { navigate } = await renderKlubbhus();
-  await fireEvent.press(await screen.findByTestId('klubbhus-course-c-byneset'));
-  expect(navigate).toHaveBeenLastCalledWith('CreateCourse', { courseId: 'c-byneset', returnTo: 'Klubbhus' });
+  await fireEvent.press(screen.getByTestId('klubbhus-row-tournaments'));
+  expect(navigate).toHaveBeenLastCalledWith('Terminliste');
+  await fireEvent.press(screen.getByTestId('klubbhus-row-courses'));
+  expect(navigate).toHaveBeenLastCalledWith('Courses');
+  await fireEvent.press(screen.getByTestId('klubbhus-row-aeresliste'));
+  expect(navigate).toHaveBeenLastCalledWith('Aeresliste', { from: 'klubbhus' });
 
-  await fireEvent.changeText(screen.getByTestId('klubbhus-course-search'), 'oslo');
-  await fireEvent.press(screen.getByTestId('klubbhus-course-c-oslo'));
-  expect(navigate).toHaveBeenLastCalledWith('CreateCourse', { courseId: 'c-oslo', returnTo: 'Klubbhus' });
-  expect(screen.getByTestId('klubbhus-course-c-oslo').props.accessibilityRole).toBe('button');
+  // Initialene kommer fra profilen, som på Profil; raden venter ikke på dem.
+  await screen.findByTestId('klubbhus-row-toppliste');
+  await fireEvent.press(screen.getByTestId('klubbhus-row-toppliste'));
+  expect(fetchOwnProfile).toHaveBeenCalledWith('me');
+  expect(navigate).toHaveBeenLastCalledWith('Toppliste', { selfInitials: 'JL' });
 });
 
-it.each([
-  ['course_saved', 'Banen er lagret', 'Endringen på Losby Golfklubb gjelder fra nå.'],
-  ['course_proposed', 'Forslaget er sendt', 'Takk. Admin får beskjed, og du får svar i innboksen.'],
-] as const)('kvitteringen %s står øverst og nullstilles når du går videre', async (notice, heading, body) => {
-  const { setParams, listeners } = await renderKlubbhus({ notice, courseName: 'Losby Golfklubb' });
-  const card = screen.getByTestId(`klubbhus-notice-${notice}`);
-  expect(card).toHaveTextContent(`${heading}${body}`);
-  listeners.blur?.();
-  expect(setParams).toHaveBeenCalledWith({ notice: undefined, courseName: undefined });
-});
-
-it('«Legg til en bane» åpner «Ny bane» med vei tilbake til Klubbhuset', async () => {
+it('en profil som ikke lar seg lese, hindrer ikke Topplista', async () => {
+  (fetchOwnProfile as jest.Mock).mockRejectedValue(new Error('nett'));
+  const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
   const { navigate } = await renderKlubbhus();
-  await fireEvent.press(screen.getByTestId('klubbhus-add-course'));
-  expect(navigate).toHaveBeenCalledWith('CreateCourse', { returnTo: 'Klubbhus' });
+  await fireEvent.press(screen.getByTestId('klubbhus-row-toppliste'));
+  expect(navigate).toHaveBeenLastCalledWith('Toppliste', { selfInitials: undefined });
+  spy.mockRestore();
 });

@@ -123,6 +123,7 @@ describe('aereslisteKicker', () => {
   it('names where the list was opened from, and says nothing from a notification', () => {
     expect(aereslisteKicker('toppliste')).toBe('Toppliste');
     expect(aereslisteKicker('home')).toBe('Hjem');
+    expect(aereslisteKicker('klubbhus')).toBe('Klubbhuset');
     expect(aereslisteKicker('notification')).toBe('');
     expect(aereslisteKicker(undefined)).toBe('');
   });

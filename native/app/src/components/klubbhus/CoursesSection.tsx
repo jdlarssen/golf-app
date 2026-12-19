@@ -1,5 +1,5 @@
 // native/app/src/components/klubbhus/CoursesSection.tsx
-// #3101: «Baner» i Klubbhuset (tegningen `3101-klubbhus.html`). Søket gjelder alle
+// #3101: innholdet på banesiden (`screens/Courses.tsx`, tegningen `3101-klubbhus.html`). Søket gjelder alle
 // baner, banene du har lagt inn står under, og «Legg til en bane» åpner «Ny bane».
 //
 // Søket filtrerer lokalt over `fetchCourses()`, som banesteget i veiviseren: ingen
@@ -15,7 +15,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { fetchCourses, type CourseOption } from '../../data/createGame';
 import { fetchOwnCourses, type OwnCourse } from '../../data/courses';
 import { KLUBBHUS_TEXT, courseMeta, teeCountText } from '../../lib/klubbhusCopy';
-import type { KlubbhusSectionProps } from '../../lib/klubbhusSections';
+import type { ScreenProps } from '../../navigation';
 import { useSession } from '../../session';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { PickerSearchField } from '../PickerSearch';
@@ -24,7 +24,7 @@ import { ChevronIcon } from '../icons/Icons';
 
 type Row = { id: string; name: string; meta: string };
 
-export function CoursesSection({ navigation }: KlubbhusSectionProps) {
+export function CoursesSection({ navigation }: { navigation: ScreenProps<'Courses'>['navigation'] }) {
   const { ui } = useTheme();
   const { userId } = useSession();
   const [query, setQuery] = useState('');
@@ -87,7 +87,7 @@ export function CoursesSection({ navigation }: KlubbhusSectionProps) {
       ) : (
         <CourseList
           rows={rows}
-          onOpen={(courseId) => navigation.navigate('CreateCourse', { courseId, returnTo: 'Klubbhus' })}
+          onOpen={(courseId) => navigation.navigate('CreateCourse', { courseId, returnTo: 'Courses' })}
           testID={searching ? 'klubbhus-search-results' : 'klubbhus-own-courses'}
         />
       )}
@@ -95,7 +95,7 @@ export function CoursesSection({ navigation }: KlubbhusSectionProps) {
       <Tap
         style={[ui.buttonSecondary, styles.add]}
         accessibilityRole="button"
-        onPress={() => navigation.navigate('CreateCourse', { returnTo: 'Klubbhus' })}
+        onPress={() => navigation.navigate('CreateCourse', { returnTo: 'Courses' })}
         testID="klubbhus-add-course"
       >
         <Text style={ui.buttonSecondaryText}>{KLUBBHUS_TEXT.addCourse}</Text>

@@ -82,6 +82,7 @@ export const SHOWS_TAB_BAR: Record<RouteName, boolean> = {
   FriendPage: true,
   Inbox: true,
   Klubbhus: true,
+  Courses: true,
   FriendLink: true,
   InvitationLink: true,
   RoundInvite: true,
