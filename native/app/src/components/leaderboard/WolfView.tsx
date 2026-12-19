@@ -21,6 +21,7 @@ import {
   wolfOutcomeLabel,
 } from '../../lib/leaderboardModel';
 import { FONTS, useTheme } from '../../theme';
+import { firstOf, type CardOwnerOf } from './CardRow';
 import { SettlementCard } from './SettlementCard';
 import { LeaderTable, plainBoardCard } from './Table';
 
@@ -30,6 +31,7 @@ export function WolfView({
   nameOf,
   shortNameOf = nameOf,
   onOpenCard,
+  cardOwnerOf = firstOf,
 }: {
   result: WolfResult;
   /** Pengeoppgjøret (#2221), eller null når spillet ikke har kroner per poeng. */
@@ -39,6 +41,8 @@ export function WolfView({
   shortNameOf?: (userId: string) => string;
   /** #3113: raden i stillingen åpner kortet til spilleren (avsluttet runde, deltaker). */
   onOpenCard?: (userId: string) => void;
+  /** #3113: hvem kortet åpner (den første som fortsatt er med). */
+  cardOwnerOf?: CardOwnerOf;
 }) {
   const { colors, ui } = useTheme();
   const blindWolves = result.players.filter((player) => player.blindWolfWins > 0);
@@ -60,7 +64,7 @@ export function WolfView({
         rows={result.players.map((player) => ({
           key: player.userId,
           highlight: player.rank === 1,
-          cardTarget: { userId: player.userId, name: shortNameOf(player.userId) },
+          cardTarget: cardOwnerOf([player.userId]) ? { userId: player.userId, name: shortNameOf(player.userId) } : undefined,
           cells: [
             player.rank,
             nameOf(player.userId),

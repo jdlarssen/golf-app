@@ -24,7 +24,7 @@ import {
 import { openRoundCardLabel } from '../../lib/roundCardCopy';
 import { FONTS, TAP, useTheme, type ThemeColors } from '../../theme';
 import { Tap } from '../Tap';
-import { CardChevron } from './CardRow';
+import { CardChevron, firstOf, type CardOwnerOf } from './CardRow';
 import { plainBoardCard } from './Table';
 
 export interface MatchSideInfo {
@@ -43,6 +43,7 @@ export function MatchView({
   nameOf,
   resultInSentence = false,
   onOpenCard,
+  cardOwnerOf = firstOf,
 }: {
   side1: MatchSideInfo;
   side2: MatchSideInfo;
@@ -55,6 +56,8 @@ export function MatchView({
   resultInSentence?: boolean;
   /** #3113: navnet til en side åpner kortet (avsluttet runde, deltaker). */
   onOpenCard?: (userId: string) => void;
+  /** #3113: hvem kortet åpner (den første som fortsatt er med). */
+  cardOwnerOf?: CardOwnerOf;
 }) {
   const { colors, ui } = useTheme();
   const side1Name = side1.userIds.map(nameOf).join(' & ');
@@ -62,25 +65,27 @@ export function MatchView({
   const standing = matchStanding({ holesUp, result });
   const line = matchStandingLine({ standing, holesPlayed, side1Name, side2Name });
   const strip = matchStrip(holes);
+  // Inne i knappen krymper navnet, så pila står rett etter det (ikke ved «mot»).
+  const nameStyle = onOpenCard ? styles.sideNameInOpener : styles.sideName;
 
   return (
     <View testID="match-view">
       <View style={[ui.card, plainBoardCard]}>
         <View style={styles.sideRow}>
-          <SideOpener side={side1} name={side1Name} onOpenCard={onOpenCard} colors={colors}>
+          <SideOpener side={side1} name={side1Name} onOpenCard={onOpenCard} cardOwnerOf={cardOwnerOf} colors={colors}>
             <Text
-              style={[ui.body, styles.sideName, standing.leader === 'side1' ? styles.leading : null]}
+              style={[ui.body, nameStyle, standing.leader === 'side1' ? styles.leading : null]}
               testID="match-side1-name"
             >
               {side1Name}
             </Text>
           </SideOpener>
           <Text style={[ui.muted, styles.versus]}>mot</Text>
-          <SideOpener side={side2} name={side2Name} onOpenCard={onOpenCard} colors={colors}>
+          <SideOpener side={side2} name={side2Name} onOpenCard={onOpenCard} cardOwnerOf={cardOwnerOf} colors={colors}>
             <Text
               style={[
                 ui.body,
-                styles.sideName,
+                nameStyle,
                 styles.sideRight,
                 standing.leader === 'side2' ? styles.leading : null,
               ]}
@@ -157,16 +162,19 @@ function SideOpener({
   side,
   name,
   onOpenCard,
+  cardOwnerOf,
   colors,
   children,
 }: {
   side: MatchSideInfo;
   name: string;
   onOpenCard?: (userId: string) => void;
+  cardOwnerOf: CardOwnerOf;
   colors: ThemeColors;
   children: ReactNode;
 }) {
-  const first = side.userIds[0];
+  // Den første på siden som fortsatt er med; uten noen igjen er navnet ingen knapp.
+  const first = onOpenCard ? cardOwnerOf(side.userIds) : null;
   if (!onOpenCard || first == null) return children;
   return (
     <Tap
@@ -237,6 +245,7 @@ const styles = StyleSheet.create({
   // names.
   versus: { flexShrink: 0 },
   sideRight: { textAlign: 'right' },
+  sideNameInOpener: { flexShrink: 1 },
   // #3113: navnet som åpner kortet, er et trykkmål på minst 44 pt, og navnet
   // kan fortsatt bryte over flere linjer.
   sideOpen: { flex: 1, minHeight: TAP, flexDirection: 'row', alignItems: 'center', gap: 4 },
