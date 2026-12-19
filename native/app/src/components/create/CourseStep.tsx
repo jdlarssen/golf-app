@@ -5,7 +5,7 @@
 // #3097 tillegg 5: ett kort, «Bane og tidspunkt», med tre sammenfoldede linjer
 // (`FoldLine`): Bane, Tee og Tee-off. Et trykk åpner linja på stedet, og bare én
 // linje er åpen om gangen. Velger du en bane, foldes Bane sammen, og Tee åpnes
-// når ingen tee er valgt. Shotgun-start står som egen linje under kortet. Under
+// når ingen tee er valgt. Velger du en tee, foldes Tee sammen og viser teen. Shotgun-start står som egen linje under kortet. Under
 // hver linje er innholdet det samme som før:
 //
 // - «Sist brukt»: de to banene du brukte sist som kort, med «3 runder i høst»
@@ -137,6 +137,13 @@ export function CourseStep({
   if (settling) {
     setSettling(false);
     setOpen(courseId !== null && teeBoxId === null ? 'tee' : null);
+  }
+  // En tee er valgt (også av veiviseren, etter «Legg til tee»): Tee foldes sammen
+  // og viser teen. Bare når Tee står åpen, så en annen åpen linje blir stående.
+  const [seenTee, setSeenTee] = useState(teeBoxId);
+  if (seenTee !== teeBoxId) {
+    setSeenTee(teeBoxId);
+    if (teeBoxId !== null && open === 'tee') setOpen(null);
   }
   const toggle = (line: LineId) => setOpen((current) => (current === line ? null : line));
   // Dagen sesongen leses fra, telefonens kalender, fra da steget åpnet.
@@ -340,7 +347,10 @@ export function CourseStep({
                       testID={`create-tee-${tee.id}`}
                       accessibilityRole="button"
                       accessibilityState={{ selected: pressed }}
-                      onPress={() => onTee(tee.id)}
+                      onPress={() => {
+                        onTee(tee.id);
+                        setOpen(null);
+                      }}
                       style={[
                         styles.tee,
                         pressed
@@ -367,20 +377,22 @@ export function CourseStep({
                   <Text style={[styles.small, styles.link, { color: colors.primary }]}>{ADD_TEE_TEXT.link}</Text>
                 </Tap>
               ) : null}
-              {onAddTee && addTeeOpen ? (
-                <AddTeeSheet
-                  key={selectedCourse.id}
-                  open
-                  onClose={() => setAddTeeOpen(false)}
-                  tees={selectedCourse.tees}
-                  onSubmit={onAddTee}
-                  loadPendingSince={loadPendingSince}
-                  onSaved={(name) => onTeeAdded?.(name)}
-                />
-              ) : null}
             </>
           ) : null}
         </FoldLine>
+        {/* Arket står utenfor linja: velger veiviseren den nye teen, foldes Tee
+            sammen, og arket med «Banen er lagret» skal ikke forsvinne med den. */}
+        {onAddTee && addTeeOpen && selectedCourse !== null ? (
+          <AddTeeSheet
+            key={selectedCourse.id}
+            open
+            onClose={() => setAddTeeOpen(false)}
+            tees={selectedCourse.tees}
+            onSubmit={onAddTee}
+            loadPendingSince={loadPendingSince}
+            onSaved={(name) => onTeeAdded?.(name)}
+          />
+        ) : null}
 
         {optionalTeeOff ? (
           // `ToggleRow` har egen luft over; kortet har allerede mellomrommet.

@@ -240,6 +240,32 @@ describe('tee-knappene', () => {
     await fireEvent.press(screen.getByTestId('create-tee-men3'));
     expect(onTee).toHaveBeenCalledWith('men3');
   });
+
+  it('et valgt tee foldes sammen og står på linja med prikk og navn', async () => {
+    await render(<Parent initial={{ courseId: 'losby' }} />);
+    // Bane valgt uten tee: Tee står åpen.
+    expect(screen.getByTestId('create-tee-buttons')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('create-tee-gul'));
+    expect(screen.queryByTestId('create-tee-buttons')).toBeNull();
+    expect(screen.queryByTestId('create-tee-line-body')).toBeNull();
+    expect(screen.getByTestId('create-tee-value')).toHaveTextContent('Gul');
+    expect(within(screen.getByTestId('create-tee-line')).getByTestId('tee-dot-yellow')).toBeTruthy();
+    // Åpnes linja igjen, står valget merket, og et nytt valg foldes også.
+    await openLine('tee');
+    expect(screen.getByTestId('create-tee-gul').props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByTestId('create-tee-men3'));
+    expect(screen.queryByTestId('create-tee-buttons')).toBeNull();
+    expect(screen.getByTestId('create-tee-value')).toHaveTextContent("Men's III");
+  });
+
+  it('velger veiviseren en tee mens en annen linje står åpen, blir den linja stående', async () => {
+    const { rerender } = await render(<CourseStep {...props({ courseId: 'losby' })} />);
+    await openLine('teeoff');
+    expect(screen.getByTestId('create-teeoff')).toBeTruthy();
+    // Veiviseren velger en tee mens Tee-off står åpen: Tee-off blir stående.
+    await rerender(<CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul' })} />);
+    expect(screen.getByTestId('create-teeoff')).toBeTruthy();
+  });
 });
 
 describe('#3099: hvilken tid klokka står i', () => {
@@ -398,6 +424,23 @@ describe('«Legg til tee» (kontrakt-tillegg 18.12)', () => {
       expect.objectContaining({ name: 'Rød', color: 'red', slope_ladies: '126', course_rating_ladies: '71,4' }),
     );
     expect(onTeeAdded).toHaveBeenCalledWith('Rød');
+    expect(screen.getByTestId('add-tee-saved')).toHaveTextContent(/Banen er lagret/);
+  });
+
+  it('arket står utenfor linja: foldes Tee når veiviseren velger den nye teen, blir svaret stående', async () => {
+    const onAddTee = jest.fn(async () => ({ ok: true, mode: 'saved' }) as CourseChangeResult);
+    const { rerender } = await render(
+      <CourseStep {...props({ courseId: 'losby' })} onAddTee={onAddTee} onTeeAdded={jest.fn()} />,
+    );
+    await fillRed();
+    await waitFor(() => expect(screen.getByTestId('add-tee-saved')).toBeTruthy());
+    expect(within(screen.getByTestId('create-tee-line-body')).queryByTestId('add-tee-saved')).toBeNull();
+    // Veiviseren velger teen etter navn: Tee foldes, og arket mister ikke svaret.
+    await rerender(
+      <CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul' })} onAddTee={onAddTee} onTeeAdded={jest.fn()} />,
+    );
+    expect(screen.queryByTestId('create-tee-line-body')).toBeNull();
+    expect(screen.getByTestId('create-tee-value')).toHaveTextContent('Gul');
     expect(screen.getByTestId('add-tee-saved')).toHaveTextContent(/Banen er lagret/);
   });
 
