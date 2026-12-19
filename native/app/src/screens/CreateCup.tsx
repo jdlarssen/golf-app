@@ -474,7 +474,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
               style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
               testID={`create-cup-award-${row.key}`}
             >
-              <Field label={AWARD_SETUP_TEXT.kind}>
+              <Field label={AWARD_SETUP_TEXT.kind} first>
                 <Chips
                   options={AWARD_KINDS.map((kind) => ({
                     value: kind,
