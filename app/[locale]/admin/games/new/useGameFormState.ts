@@ -52,7 +52,7 @@ import { balanceTeamSizes, publishedFlight, randomDrawSizes } from '@/lib/wizard
 import { playerTarget } from '@/lib/wizard/playerTarget';
 import { isTeeOffInPast } from '@/lib/games/gamePayload';
 import { OSLO_ZONE, browserTimeZone } from '@/lib/format/zoneTime';
-import { teeOffIso as zonedTeeOffIso } from './sections/readyChecklistRules';
+import { teeOffIso as zonedTeeOffIso } from '@/lib/wizard/readyChecklistRules';
 import {
   DEFAULT_TEE_INTERVAL_MINUTES,
   startGroupsOf,
