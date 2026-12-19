@@ -803,6 +803,14 @@ export async function publishGame(
         guests.reason === 'offline' || guests.reason === 'network' ? 'offline' : 'db_guests',
       );
     }
+    // K14-1: ruta tar bare kategorien og klemmer den mot rundens tee. Gjestens
+    // egen tee og kategori skrives her, som arrangøren skriver dem for alle
+    // andre (RLS `game_players creator update`, 0071). Feiler det, rulles runden
+    // tilbake som ved de andre feilene: arrangøren ser aldri en halvferdig runde.
+    if (!(await saveGuestOwnTees(gameId, guestRows))) {
+      if (!(await rollBack(gameId))) return failed('orphan_game');
+      return failed('db_guests');
+    }
   }
 
   await inviteByEmail(gameId, inviteEmails);
@@ -815,6 +823,38 @@ export async function publishGame(
     await bestEffortCall(`/api/games/${encodeURIComponent(gameId)}/start`, '[publishGame start]', gameId);
   }
   return { ok: true, gameId };
+}
+
+/**
+ * K14-1 (#3097 tillegg 4): skriv egen tee og kategori for gjestene som spiller
+ * fra en annen tee enn runden. Ruta (`addGuestRows`) kjenner bare kategorien, og
+ * klemmer den mot rundens tee; uten dette stod gjesten uten `tee_box_id` i basen,
+ * og banehandicapet ble regnet fra rundens tee. Kategorien skrives med, fordi
+ * ruta kan ha klemt den (en dame på en tee som ikke rater damer).
+ *
+ * Gjester på rundens tee har `tee_box_id: null` og trenger ingenting. 0 rader er
+ * en feil (felle 2): da står gjesten med feil tee.
+ *
+ * @returns `false` når en skriving feilet eller traff 0 rader.
+ */
+async function saveGuestOwnTees(
+  gameId: string,
+  guestRows: readonly PlayerRow[],
+): Promise<boolean> {
+  for (const row of guestRows) {
+    if (!row.tee_box_id) continue;
+    const saved = readWriteResult(
+      await supabase
+        .from('game_players')
+        .update({ tee_box_id: row.tee_box_id, tee_gender: row.tee_gender })
+        .eq('game_id', gameId)
+        .eq('user_id', row.user_id)
+        .select('user_id'),
+      'publishGame(gjestens tee)',
+    );
+    if (!saved.ok) return false;
+  }
+  return true;
 }
 
 /**

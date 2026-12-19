@@ -779,6 +779,80 @@ describe('publishGame', () => {
       expect(calledUrls().indexOf(GUEST_URL)).toBeLessThan(calledUrls().indexOf(ROSTER_URL));
     });
 
+    // #3097 tillegg 4 (K14-1): ruta tar bare kategorien og klemmer den mot rundens
+    // tee, så en gjest på en annen tee ville stått uten egen tee i basen.
+    describe('gjestens egen tee (K14-1)', () => {
+      const RED = 'tee-red';
+      const onOwnTee = (): GameDraft =>
+        draft({
+          players: [
+            { userId: ME, teeGender: 'M', teamNumber: null },
+            { userId: GUEST, teeGender: 'D', teamNumber: null, isGuest: true, teeBoxId: RED },
+          ],
+        });
+
+      it('en gjest på en annen tee får tee og kategori lagret etter ruta, før varslene', async () => {
+        const { queryStub, routeFrom, stepArgs } = mocks();
+        const players = queryStub({ data: [{ user_id: ME }], error: null });
+        const guestTee = queryStub({ data: [{ user_id: GUEST }], error: null });
+        routeFrom({
+          formats: [queryStub(ACTIVE_FORMAT)],
+          games: [queryStub(GAME_ROW)],
+          game_players: [players, guestTee],
+        });
+        routes({ [GUEST_URL]: [200, { added: 1 }] });
+
+        expect(await publish(onOwnTee())).toEqual({ ok: true, gameId: GAME_ID });
+
+        expect(stepArgs(guestTee, 'update')).toEqual([[{ tee_box_id: RED, tee_gender: 'ladies' }]]);
+        expect(stepArgs(guestTee, 'eq')).toEqual([
+          ['game_id', GAME_ID],
+          ['user_id', GUEST],
+        ]);
+        // Kontosiden skrives som før: gjesten står ikke i innlegget.
+        expect((stepArgs(players, 'insert')[0]![0] as { user_id: string }[]).map((r) => r.user_id)).toEqual([ME]);
+      });
+
+      it('en gjest på rundens tee skriver ingen ekstra rad', async () => {
+        const { queryStub, routeFrom } = mocks();
+        // Bare innlegget: en andre spørring mot game_players ville kastet.
+        routeFrom({
+          formats: [queryStub(ACTIVE_FORMAT)],
+          games: [queryStub(GAME_ROW)],
+          game_players: [queryStub({ data: [{ user_id: ME }], error: null })],
+        });
+        routes({ [GUEST_URL]: [200, { added: 1 }] });
+        const sameTee = withGuest({
+          players: [
+            { userId: ME, teeGender: 'M', teamNumber: null },
+            { userId: GUEST, teeGender: 'D', teamNumber: null, isGuest: true, teeBoxId: 'tee-1' },
+          ],
+        });
+
+        expect(await publish(sameTee)).toEqual({ ok: true, gameId: GAME_ID });
+      });
+
+      it.each([
+        ['en feil', { data: null, error: { message: 'nektet', code: '42501' } }],
+        ['0 rader uten feil', ZERO_ROWS],
+      ])('gir lagringen av teen %s, rulles runden tilbake og koden er db_guests', async (_label, answer) => {
+        const { queryStub, routeFrom, stepArgs } = mocks();
+        const compensate = queryStub({ data: [{ id: GAME_ID }], error: null });
+        routeFrom({
+          formats: [queryStub(ACTIVE_FORMAT)],
+          games: [queryStub(GAME_ROW), compensate],
+          game_players: [queryStub({ data: [{ user_id: ME }], error: null }), queryStub(answer)],
+        });
+        routes({ [GUEST_URL]: [200, { added: 1 }] });
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+
+        expect(await publish(onOwnTee())).toEqual({ ok: false, error: 'db_guests' });
+        expect(stepArgs(compensate, 'delete')).toHaveLength(1);
+        // Arrangøren får ingen varsler for en runde som ikke står.
+        expect(calledUrls()).not.toContain(ROSTER_URL);
+      });
+    });
+
     it('bare gjester og ingen e-post: sperret med only_guests, og ingenting skrives', async () => {
       const { routeFrom } = mocks();
       routeFrom({});
