@@ -1713,7 +1713,9 @@
       "heading": "How it plays from the {tee} tee",
       "player": "{name} (HCP {hcp})",
       "strokes": "{count, plural, one {# stroke} other {# strokes}}",
-      "insteadOf": "instead of {count}"
+      "insteadOf": "instead of {count}",
+      "appliesToAll": "The share applies to every player.",
+      "hiddenNote": "The highest and lowest handicap are shown. {count} others are included but not shown."
     },
     "allowanceProps": {
       "fourball": {

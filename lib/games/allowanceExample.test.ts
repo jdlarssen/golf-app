@@ -82,8 +82,8 @@ describe('allowanceExample', () => {
     ]);
   });
 
-  it('(b) picks the lowest and the highest handicap, highest first', () => {
-    const result = allowanceExample({ players: [ola, marte, jonas, kari], tee, pct: 95 });
+  it('(b) picks the lowest and the highest handicap, highest first (more than four players)', () => {
+    const result = allowanceExample({ players: [ola, marte, jonas, kari, { ...ola, id: 'ola2' }], tee, pct: 95 });
     expect(result!.rows.map((r) => r.playerId)).toEqual(['marte', 'jonas']);
     expect(strokes(result!.rows)).toEqual([
       ['marte', 21, 22],
@@ -158,8 +158,13 @@ describe('allowanceExample', () => {
     ]);
   });
 
-  it('equal handicaps: the first two in selected order', () => {
-    const result = allowanceExample({ players: [kari, ola, { ...ola, id: 'ola2' }], tee, pct: 85 });
+  it('equal handicaps (more than four players): the first two in selected order', () => {
+    const same = (id: string) => ({ ...ola, id });
+    const result = allowanceExample({
+      players: [kari, ola, same('o2'), same('o3'), same('o4')],
+      tee,
+      pct: 85,
+    });
     expect(result!.rows.map((r) => r.playerId)).toEqual(['kari', 'ola']);
   });
 });
@@ -179,5 +184,60 @@ describe('allowanceExample — spillerens egen tee (#3105)', () => {
     ]));
     const withoutOwn = allowanceExample({ players: [{ ...fromRed, ratings: undefined }], tee: { name: 'Gul', ratings: YELLOW }, pct: 100 });
     expect(withoutOwn!.rows[0]!.strokes).toBe(24);
+  });
+});
+
+// #2455 (19.12): up to 4 selected players all show; more than 4 show the
+// highest and the lowest, and say how many are left out.
+describe('allowanceExample — opptil fire spillere vises alle', () => {
+  const p = (id: string, hcpIndex: number): AllowanceExamplePlayer => ({
+    id,
+    name: id,
+    hcpIndex,
+    gender: 'mens',
+  });
+  const four = [p('a', 12.0), p('b', 25.0), p('c', 5.0), p('d', 18.0)];
+
+  it('1, 3, 4 and 5 players give 1, 3, 4 and 2 rows', () => {
+    const rows = (n: number) =>
+      allowanceExample({ players: [...four, p('e', 30.0)].slice(0, n), tee, pct: 90 })!.rows.length;
+    expect([rows(1), rows(3), rows(4), rows(5)]).toEqual([1, 3, 4, 2]);
+  });
+
+  it('shows all four, highest handicap first', () => {
+    const result = allowanceExample({ players: four, tee, pct: 90 });
+    expect(result!.rows.map((r) => r.playerId)).toEqual(['b', 'd', 'a', 'c']);
+    expect(result!.hiddenCount).toBe(0);
+  });
+
+  it('equal indexes keep the selected order', () => {
+    const result = allowanceExample({
+      players: [p('x', 12.0), p('y', 20.0), p('z', 12.0)],
+      tee,
+      pct: 90,
+    });
+    expect(result!.rows.map((r) => r.playerId)).toEqual(['y', 'x', 'z']);
+  });
+
+  it('more than four: the highest and the lowest, and the rest counted', () => {
+    const result = allowanceExample({
+      players: [...four, p('e', 30.0), p('f', 8.0)],
+      tee,
+      pct: 90,
+    });
+    expect(result!.rows.map((r) => r.playerId)).toEqual(['e', 'c']);
+    expect(result!.hiddenCount).toBe(4);
+  });
+
+  it('the cap counts players with numbers: an unrated fifth does not hide anyone', () => {
+    const noRating = { ...p('e', 30.0), ratings: { ...GUL_MENS_ONLY, slope_mens: null } };
+    const result = allowanceExample({ players: [...four, noRating], tee, pct: 90 });
+    expect(result!.rows).toHaveLength(4);
+    expect(result!.hiddenCount).toBe(0);
+  });
+
+  it('one or two players give hiddenCount 0', () => {
+    expect(allowanceExample({ players: [jonas], tee, pct: 90 })!.hiddenCount).toBe(0);
+    expect(allowanceExample({ players: [jonas, marte], tee, pct: 90 })!.hiddenCount).toBe(0);
   });
 });

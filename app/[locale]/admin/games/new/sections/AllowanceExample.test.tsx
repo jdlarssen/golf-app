@@ -14,6 +14,7 @@ describe('AllowanceExample', () => {
             { playerId: 'm', name: 'Marte', hcpIndex: 18.4, strokes: 19, strokesAtFull: 22 },
             { playerId: 'j', name: 'Jonas', hcpIndex: 9.4, strokes: 10, strokesAtFull: 10 },
           ],
+          hiddenCount: 0,
         }}
       />,
     );
@@ -25,6 +26,26 @@ describe('AllowanceExample', () => {
       'Slik blir det på Gul tee',
       'Marte (HCP 18,4) 19 slag i stedet for 22',
       'Jonas (HCP 9,4) 10 slag',
+      'Andelen gjelder alle spillerne.',
     ]);
+  });
+
+  it('says how many players are not shown when the group is bigger than four', () => {
+    render(
+      <AllowanceExample
+        example={{
+          teeName: 'Gul',
+          rows: [
+            { playerId: 'm', name: 'Marte', hcpIndex: 18.4, strokes: 19, strokesAtFull: 22 },
+            { playerId: 'j', name: 'Jonas', hcpIndex: 9.4, strokes: 10, strokesAtFull: 10 },
+          ],
+          hiddenCount: 4,
+        }}
+      />,
+    );
+    const note = screen.getByText(/Andelen gjelder alle spillerne\./);
+    expect(note.textContent).toBe(
+      'Andelen gjelder alle spillerne. Høyeste og laveste handicap vises. 4 andre er med, men vises ikke.',
+    );
   });
 });
