@@ -1,7 +1,7 @@
 import 'server-only';
 import { revalidateTag } from 'next/cache';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '@/lib/database.types';
+import type { Database, Json } from '@/lib/database.types';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { expireCourseGameCaches } from '@/lib/games/expireCourseGameCaches';
 import { textGuardError } from '@/lib/moderation/textGuardError';
@@ -194,21 +194,20 @@ async function propose(
   if (limitError) console.error('[changeCourse] rate limit failed, letting through', limitError);
   else if (allowed !== true) return { ok: false, error: 'rate_limited' };
 
-  // One pending proposal per player and course (0265): a new one replaces it,
-  // and the admins' cards for the old one go, or «Godkjenn» there would answer
-  // «proposal_not_found».
+  // One pending proposal per player and course (0265): a new one replaces it.
+  // The unique index forces delete-then-insert, so the old one is read back
+  // (`payload` too) and put back if the new one cannot be stored (#3097 K14-2).
   const { data: replaced, error: deleteError } = await client
     .from('course_change_proposals')
     .delete()
     .eq('course_id', course.id)
     .eq('proposed_by', userId)
     .eq('status', 'pending')
-    .select('id');
+    .select('id, payload');
   if (deleteError) {
     console.error('[changeCourse] old proposal delete failed', deleteError);
     return { ok: false, error: 'db_course' };
   }
-  await archiveProposalNotices((replaced ?? []).map((r) => r.id));
 
   const { data: inserted, error: insertError } = await client
     .from('course_change_proposals')
@@ -216,8 +215,13 @@ async function propose(
     .select('id');
   if (insertError || !inserted || inserted.length !== 1) {
     console.error('[changeCourse] proposal insert failed', insertError);
+    await restoreProposals(client, course.id, userId, replaced ?? []);
     return { ok: false, error: 'db_course' };
   }
+  // The admins' cards for the old proposal go only now, or «Godkjenn» there
+  // would answer «proposal_not_found». A failed save leaves them in place, and
+  // the restored proposal has the same id.
+  await archiveProposalNotices((replaced ?? []).map((r) => r.id));
   const proposalId = inserted[0]!.id;
 
   // The admin client counts every finished round, not only those the
@@ -236,6 +240,28 @@ async function propose(
     finishedRounds: finished ?? 0,
   });
   return { ok: true, mode: 'proposed', courseId: course.id, proposalId };
+}
+
+/**
+ * Put back the proposals `propose` deleted, under their old ids, so the admins'
+ * cards still point at them. Best effort: when this fails too, the player has no
+ * proposal left, and it is logged with the ids.
+ */
+async function restoreProposals(
+  client: Client,
+  courseId: string,
+  userId: string,
+  old: readonly { id: string; payload: Json }[],
+): Promise<void> {
+  if (old.length === 0) return;
+  // `payload` is not null in the table (0265), but the generated type says `Json`.
+  const rows = old.flatMap((r) =>
+    r.payload === null ? [] : [{ id: r.id, course_id: courseId, proposed_by: userId, payload: r.payload }],
+  );
+  const { data, error } = await client.from('course_change_proposals').insert(rows).select('id');
+  if (error || (data ?? []).length !== old.length) {
+    console.error('[changeCourse] the old proposal could not be put back', { ids: old.map((r) => r.id), error });
+  }
 }
 
 /** The caller's pending proposal on the course, if any (B5: «Du har alt sendt et forslag»). */

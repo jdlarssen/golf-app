@@ -100,7 +100,7 @@ import {
   type RosterCandidate,
 } from '../data/createGame';
 import { fetchClubOptions } from '../data/clubOptions';
-import { addTeeToCourse } from '../data/courseChange';
+import { addTeeToCourse, fetchPendingProposalSince } from '../data/courseChange';
 import { fetchRecentCourses } from '../data/recentCourses';
 import type { CreatedGuest } from '../data/guests';
 import { fetchFormatCatalog, type FormatIntent } from '../data/formatCatalog';
@@ -1162,6 +1162,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           teeOffNow={teeOffNowAllowed ? { value: teeOffNow, onChange: setTeeOffNowChoice } : undefined}
           shotgun={{ value: startType === 'shotgun', onChange: (on) => setStartType(on ? 'shotgun' : 'first_tee') }}
           onAddTee={courseId ? (tee) => addTeeToCourse(courseId, tee) : undefined}
+          loadPendingSince={courseId ? () => fetchPendingProposalSince(courseId, userId) : undefined}
           onTeeAdded={(name) => {
             if (!courseId) return;
             setPendingTee({ courseId, name });

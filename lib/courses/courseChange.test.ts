@@ -188,6 +188,68 @@ describe('changeCourse (#3104 B5, B9)', () => {
     expect(notifyAdminsMock).not.toHaveBeenCalled();
   });
 
+  // #3097 tillegg 4 (K14-2): the old pending proposal is deleted before the new
+  // one goes in (0265 allows one per player and course), so a failed insert must
+  // put the old one back. Otherwise the player loses a proposal and is told nothing.
+  describe('a new proposal that cannot be stored keeps the old one', () => {
+    const OLD_PAYLOAD = parsedCourse();
+    const stored = (
+      insertAnswer: { data: unknown; error: unknown },
+      restoreAnswer: { data: unknown; error: unknown } = { data: [{ id: 'old-prop' }], error: null },
+    ) =>
+      buildSupabaseMock([
+        { data: courseRow({ fixed_at: '2026-12-12T10:00:00Z' }), error: null },
+        { data: { is_admin: false }, error: null },
+        { data: [{ id: 'old-prop', payload: OLD_PAYLOAD }], error: null }, // delete of the old one
+        insertAnswer,
+        restoreAnswer,
+      ]);
+    const inserts = (m: ReturnType<typeof buildSupabaseMock>) =>
+      m.__fromCalls.filter((c) => c.table === 'course_change_proposals' && c.method === 'insert');
+
+    it.each([
+      ['an error', { data: null, error: { message: 'boom' } }],
+      ['0 rows without an error (trap 2)', { data: [], error: null }],
+    ])('%s on the insert: the old proposal is inserted again with its id, its cards stay, no admin is told', async (_label, answer) => {
+      const m = stored(answer);
+      await expect(
+        changeCourse({ client: asClient(m), userId: KARI, courseId: COURSE, parsed: withRedTee }),
+      ).resolves.toEqual({ ok: false, error: 'db_course' });
+
+      const [attempt, restore] = inserts(m);
+      expect(attempt!.args[0]).toEqual({ course_id: COURSE, proposed_by: KARI, payload: withRedTee });
+      expect(restore!.args[0]).toEqual([
+        { id: 'old-prop', course_id: COURSE, proposed_by: KARI, payload: OLD_PAYLOAD },
+      ]);
+      expect(archiveMock).not.toHaveBeenCalled();
+      expect(notifyAdminsMock).not.toHaveBeenCalled();
+    });
+
+    it('when putting the old one back fails too, it is logged and the answer is still db_course', async () => {
+      const m = stored({ data: null, error: { message: 'boom' } }, { data: null, error: { message: 'nektet' } });
+      await expect(
+        changeCourse({ client: asClient(m), userId: KARI, courseId: COURSE, parsed: withRedTee }),
+      ).resolves.toEqual({ ok: false, error: 'db_course' });
+      expect(console.error).toHaveBeenCalledWith(
+        '[changeCourse] the old proposal could not be put back',
+        expect.anything(),
+      );
+    });
+
+    it('with no old proposal, a failed insert has nothing to put back', async () => {
+      const m = buildSupabaseMock([
+        { data: courseRow({ fixed_at: '2026-12-12T10:00:00Z' }), error: null },
+        { data: { is_admin: false }, error: null },
+        { data: [], error: null },
+        { data: null, error: { message: 'boom' } },
+      ]);
+      await expect(
+        changeCourse({ client: asClient(m), userId: KARI, courseId: COURSE, parsed: withRedTee }),
+      ).resolves.toEqual({ ok: false, error: 'db_course' });
+      expect(inserts(m)).toHaveLength(1);
+    });
+  });
+
   it('an admin changes directly, also a fixed course', async () => {
     const m = buildSupabaseMock([
       { data: courseRow({ created_by: KARI, fixed_at: '2026-12-12T10:00:00Z' }), error: null },

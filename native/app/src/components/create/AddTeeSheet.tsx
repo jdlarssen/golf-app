@@ -9,13 +9,20 @@
 // Arket skriver ingenting selv: `onSubmit` går gjennom ruta (`courseChange.ts`).
 // Svaret sier om teen er lagret (den som la inn en ufast bane) eller sendt som
 // forslag til admin (alle andre, #3104). Arket viser hvilket, med nettets ord.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { TEE_CHIP_ORDER, customNameProblem, emptyTee } from '../../../../../lib/courses/teeChips';
 import { TEE_COLOR_NAMES, teeDotColor, type TeeColor } from '../../../../../lib/courses/teeColors';
 import type { CourseChangeResult } from '../../data/courseChange';
 import type { TeeOption } from '../../data/createGame';
-import { COURSE_TEXT, describeCourseProblem, teeCellLabel, teeNameDuplicate } from '../../lib/courseCopy';
+import {
+  COURSE_CHANGE_TEXT,
+  COURSE_TEXT,
+  describeCourseProblem,
+  teeCellLabel,
+  teeNameDuplicate,
+} from '../../lib/courseCopy';
+import { formatDayMonth } from '../../lib/display';
 import { teeDraftProblem, type TeeDraft } from '../../lib/courseDraft';
 import { ADD_TEE_TEXT, describeAddTeeFailure } from '../../lib/whereWhenCopy';
 import { FONTS, TAP, TEE_DOT_COLORS, useTheme } from '../../theme';
@@ -62,6 +69,7 @@ export function AddTeeSheet({
   tees,
   onSubmit,
   onSaved,
+  loadPendingSince,
 }: {
   open: boolean;
   onClose: () => void;
@@ -70,6 +78,12 @@ export function AddTeeSheet({
   onSubmit: (tee: TeeDraft) => Promise<CourseChangeResult>;
   /** Teen er lagret på banen: veiviseren henter banene og velger den. */
   onSaved: (teeName: string) => void;
+  /**
+   * K14-2: når ditt ventende forslag på banen kom, eller `null`. Et nytt forslag
+   * erstatter det gamle, så arket sier det, som «Rett banen». En lesing som feiler
+   * gir ingen advarsel: ruta beholder det gamle forslaget hvis lagringen feiler.
+   */
+  loadPendingSince?: () => Promise<string | null>;
 }) {
   const { colors, ui } = useTheme();
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -81,6 +95,23 @@ export function AddTeeSheet({
     course_rating_ladies: '',
   });
   const [phase, setPhase] = useState<Phase>({ kind: 'form', error: null });
+  const [pendingSince, setPendingSince] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!loadPendingSince) return;
+    let cancelled = false;
+    loadPendingSince().then(
+      (since) => {
+        if (!cancelled) setPendingSince(since);
+      },
+      (err) => console.error('[AddTeeSheet] lesingen av ventende forslag feilet', err),
+    );
+    return () => {
+      cancelled = true;
+    };
+    // Arket monteres når det åpnes, og `key` følger banen: lest én gang per åpning.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const taken = new Set(tees.map((t) => t.color ?? teeDotColor({ color: null, name: t.name })));
   const colorsLeft = TEE_CHIP_ORDER.filter((c) => !taken.has(c));
@@ -131,6 +162,14 @@ export function AddTeeSheet({
         </View>
       ) : (
         <View>
+          {pendingSince ? (
+            <View
+              style={[styles.pending, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              testID="add-tee-pending"
+            >
+              <Text style={ui.muted}>{COURSE_CHANGE_TEXT.pending(formatDayMonth(pendingSince) ?? '')}</Text>
+            </View>
+          ) : null}
           <Field label={ADD_TEE_TEXT.colorLegend}>
             <Chips<Choice>
               testID="add-tee-colors"
@@ -231,6 +270,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   error: { marginTop: 12 },
+  pending: { borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 8 },
   done: { gap: 6, paddingVertical: 8 },
   doneHeading: { fontFamily: FONTS.sansSemiBold },
 });
