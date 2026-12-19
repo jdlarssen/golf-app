@@ -70,7 +70,7 @@ describe('Toppliste', () => {
     fetchMock.mockReturnValue(new Promise(() => undefined));
     await renderScreen();
 
-    expect(screen.getByText('Toppliste')).toBeTruthy();
+    expect(screen.getByText('Topplista')).toBeTruthy();
     expect(screen.getAllByRole('tab')).toHaveLength(3);
     expect(screen.getByTestId('toppliste-skeleton', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByTestId('toppliste-list')).toBeNull();
