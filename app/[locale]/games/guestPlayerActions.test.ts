@@ -42,6 +42,16 @@ vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => buildSupabaseMock([]),
 }));
 
+// #3138: `sendGuestResult` is transport; the core has its suite in the route's
+// test (`app/api/games/[id]/guest-result/route.test.ts`).
+const sendGuestResultCoreMock = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+vi.mock('@/lib/games/sendGuestResult', () => ({
+  sendGuestResultCore: (...args: unknown[]) => sendGuestResultCoreMock(...args),
+}));
+vi.mock('@/lib/admin/rateLimit', () => ({
+  getClientIp: async () => '203.0.113.7',
+}));
+
 const ADMIN_ID = '11111111-1111-1111-1111-111111111111';
 const GAME_ID = '33333333-3333-3333-3333-333333333333';
 
@@ -154,5 +164,56 @@ describe('addGuestToGame — kategorien klemmes til teen (#2437)', () => {
     expect(createGuestPlayerMock).toHaveBeenCalledTimes(1);
     expect(createGuestPlayerMock.mock.calls[0]?.[1]).toMatchObject({ tee: 'M' });
     expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?status=guest_added`);
+  });
+});
+
+describe('sendGuestResult — transport foran kjernen (#3138)', () => {
+  function claimForm(): FormData {
+    const fd = new FormData();
+    fd.set('guest_user_id', ' guest-1 ');
+    fd.set('guest_email', 'Kari@Example.com');
+    return fd;
+  }
+
+  async function send(outcome: unknown): Promise<void> {
+    supabaseMock = buildSupabaseMock([ADMIN_ROLE_READ]);
+    authedAsAdmin();
+    sendGuestResultCoreMock.mockResolvedValue(outcome);
+    const { sendGuestResult } = await import('./guestPlayerActions');
+    await expect(sendGuestResult(GAME_ID, claimForm())).rejects.toBeInstanceOf(RedirectError);
+  }
+
+  it('gir kjernen avsenderen fra sesjonen, gjesten og den rå adressen', async () => {
+    await send({ ok: true, sentTo: 'kari@example.com', mail: 'sent' });
+    expect(sendGuestResultCoreMock).toHaveBeenCalledWith({
+      gameId: GAME_ID,
+      actorUserId: ADMIN_ID,
+      guestUserId: 'guest-1',
+      rawEmail: 'Kari@Example.com',
+      ip: '203.0.113.7',
+    });
+    expect(lastRedirect()).toBe(
+      `/games/${GAME_ID}/spillere?status=guest_claim_sent&email=kari%40example.com`,
+    );
+  });
+
+  it('en feilet e-post gir samme redirect som før', async () => {
+    await send({ ok: true, sentTo: 'kari@example.com', mail: 'failed' });
+    expect(lastRedirect()).toBe(
+      `/games/${GAME_ID}/spillere?error=guest_claim_mail_failed&email=kari%40example.com`,
+    );
+  });
+
+  it.each(['guest_email_taken', 'guest_claim_not_finished', 'rate_limited'])(
+    '%s går tilbake til spillere-siden med koden',
+    async (reason) => {
+      await send({ ok: false, reason });
+      expect(lastRedirect()).toBe(`/games/${GAME_ID}/spillere?error=${reason}`);
+    },
+  );
+
+  it('forbidden sender til forsiden, som requireAdminOrCreator gjorde', async () => {
+    await send({ ok: false, reason: 'forbidden' });
+    expect(lastRedirect()).toBe('/');
   });
 });
