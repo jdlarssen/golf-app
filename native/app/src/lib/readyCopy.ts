@@ -71,23 +71,33 @@ export const SETTINGS_TEXT = {
 } as const;
 
 /**
- * Kortene på «Klar?» (#3097 tillegg 5, punkt 8): ett kort per tema. Ikke i
- * nettets `messages/no.json`; nettet har fortsatt én liste. `rules` og `money`
- * deler INNSTILLINGER-radene mellom seg (`SETTINGS_TEXT.kicker` brukes ikke lenger).
+ * Ordene på «Klar?» som tegningen `Nyttspill-5-klar` har og nettets
+ * `messages/no.json` ikke har: etikettene og knappen. Publiser-knappen sier
+ * hva som publiseres («Publiser — 4 spillere · Best ball · Byneset North»).
  */
 export const SUMMARY_TEXT = {
-  round: 'Runden',
-  rules: 'Regler',
-  money: 'Penger og sideturnering',
+  nameKicker: 'Spillnavn',
+  teeLabel: 'Tee',
+  advanced: 'Vis avanserte innstillinger',
 } as const;
 
-/** Hvilket kort en INNSTILLINGER-rad står i. */
-export const SETTINGS_CARD: Record<keyof typeof SETTINGS_TEXT.rows, 'rules' | 'money'> = {
-  handicap: 'rules',
-  duringRound: 'rules',
-  fee: 'money',
-  sideAndPrizes: 'money',
-};
+/** Teksten på Publiser-knappen: antall spillere, format og bane, de som finnes. */
+export function publishLabel({
+  playerCount,
+  format,
+  course,
+}: {
+  playerCount: number;
+  format: string;
+  course: string | null;
+}): string {
+  const parts = [
+    playerCount > 0 ? `${playerCount} ${playerCount === 1 ? 'spiller' : 'spillere'}` : null,
+    format,
+    course,
+  ].filter((part): part is string => part !== null && part !== '');
+  return `Publiser — ${parts.join(' · ')}`;
+}
 
 /** Feltene i arkene «Under runden» og «Sideturnering og premier». */
 export const SHEET_FIELDS = {

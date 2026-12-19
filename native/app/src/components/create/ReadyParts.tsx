@@ -10,7 +10,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ReadyRowStatus } from '../../../../../lib/wizard/readyChecklistRules';
-import { READY_TEXT, SEATS_TEXT } from '../../lib/readyCopy';
+import { READY_TEXT, SEATS_TEXT, SUMMARY_TEXT } from '../../lib/readyCopy';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { ChevronIcon } from '../icons/Icons';
@@ -83,136 +83,102 @@ export function InvitationCard({
 }
 
 export interface ChecklistRow {
-  key: 'course' | 'format' | 'teeOff' | 'players';
+  key: 'format' | 'course' | 'tee' | 'teeOff' | 'players';
   label: string;
   value: string;
   status: ReadyRowStatus;
-  /** «Endre» tar arrangøren hit; `null` = ingen «Endre». */
+  /** Et trykk tar arrangøren til steget raden hører til; `null` = raden er bare tekst. */
   onEdit: (() => void) | null;
 }
 
 /**
- * Én linje i et sammendragskort (#3097 tillegg 5, punkt 8): «etikett · verdi»
- * og en pil til høyre når linja er til å trykke på. Sjekklista og innstillingene
- * bruker den samme linja, så alle kortene på «Klar?» ser like ut. Statusmerket
- * står bare på sjekklista.
+ * Sammendraget øverst på «Klar?» (`Nyttspill-5-klar`): ett kort med en rad per
+ * valg, etikett til venstre og verdien til høyre. Et trykk på en rad går til
+ * steget raden hører til. Statusen står i fargen på verdien (gul, rød) og i
+ * skjermleserens tekst, ikke i et eget merke.
  */
-function SummaryLine({
-  testID,
-  first,
-  status,
-  label,
-  value,
-  valueTestID,
-  accessibilityLabel,
-  onPress,
-}: {
-  testID: string;
-  first: boolean;
-  status?: { glyph: string; bg: string; fg: string };
-  label: string;
-  value: string;
-  valueTestID?: string;
-  accessibilityLabel: string;
-  onPress: (() => void) | null;
-}) {
+export function Checklist({ rows }: { rows: readonly ChecklistRow[] }) {
   const { colors } = useTheme();
-  const body = (
-    <>
-      {status ? (
-        <View style={[styles.status, { backgroundColor: status.bg }]}>
-          <Text style={[styles.statusGlyph, { color: status.fg }]}>{status.glyph}</Text>
-        </View>
-      ) : null}
-      <Text style={[styles.rowText, { color: colors.text }]}>
-        <Text style={{ color: colors.muted }}>{label}</Text>
-        {' · '}
-        <Text testID={valueTestID}>{value}</Text>
-      </Text>
-      {onPress ? <ChevronIcon color={colors.muted} size={16} direction="right" /> : null}
-    </>
-  );
-  const style = [styles.row, first ? null : { borderTopWidth: 1, borderTopColor: colors.divider }];
-  return onPress ? (
-    <Tap onPress={onPress} style={style} accessibilityRole="button" accessibilityLabel={accessibilityLabel} testID={testID}>
-      {body}
-    </Tap>
-  ) : (
-    <View style={style} accessible accessibilityLabel={accessibilityLabel} testID={testID}>
-      {body}
+  const word: Record<ReadyRowStatus, string> = {
+    ok: READY_TEXT.statusOk,
+    warn: READY_TEXT.statusWarn,
+    block: READY_TEXT.statusBlock,
+  };
+  const ink: Record<ReadyRowStatus, string> = {
+    ok: colors.text,
+    warn: colors.warningText,
+    block: colors.danger,
+  };
+  return (
+    <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="ready-checklist">
+      {rows.map((row, i) => {
+        const body = (
+          <>
+            <Text style={[styles.rowLabel, { color: colors.muted }]}>{row.label}</Text>
+            <Text style={[styles.rowValue, { color: ink[row.status] }]}>{row.value}</Text>
+          </>
+        );
+        const style = [styles.row, i > 0 ? { borderTopWidth: 1, borderTopColor: colors.divider } : null];
+        const label = `${word[row.status]} ${row.label} ${row.value}`;
+        return row.onEdit ? (
+          <Tap
+            key={row.key}
+            onPress={row.onEdit}
+            style={style}
+            accessibilityRole="button"
+            accessibilityLabel={`${label}. ${READY_TEXT.edit}`}
+            testID={`ready-row-${row.key}`}
+          >
+            {body}
+          </Tap>
+        ) : (
+          <View key={row.key} style={style} accessible accessibilityLabel={label} testID={`ready-row-${row.key}`}>
+            {body}
+          </View>
+        );
+      })}
     </View>
   );
 }
 
-/** Sjekklista under kortet: status, etikett · verdi, og pil til steget linja hører til. */
-export function Checklist({ kicker, rows }: { kicker: string; rows: readonly ChecklistRow[] }) {
+/** Navnet på runden: etikett over og et felt på 50 (`Nyttspill-5-klar`, «Spillnavn»). */
+export function NameField({ name, onName }: { name: string; onName: (name: string) => void }) {
   const { colors } = useTheme();
-  const icon: Record<ReadyRowStatus, { glyph: string; bg: string; fg: string; word: string }> = {
-    ok: { glyph: '✓', bg: colors.primary, fg: colors.onPrimary, word: READY_TEXT.statusOk },
-    warn: { glyph: '!', bg: colors.warningSoft, fg: colors.warningText, word: READY_TEXT.statusWarn },
-    block: { glyph: '!', bg: colors.danger, fg: colors.onPrimary, word: READY_TEXT.statusBlock },
-  };
   return (
     <>
-      <Kicker>{kicker}</Kicker>
-      <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="ready-checklist">
-        {rows.map((row, i) => {
-          const look = icon[row.status];
-          return (
-            <SummaryLine
-              key={row.key}
-              testID={`ready-row-${row.key}`}
-              first={i === 0}
-              status={look}
-              label={row.label}
-              value={row.value}
-              accessibilityLabel={
-                row.onEdit
-                  ? `${look.word} ${row.label} ${row.value}. ${READY_TEXT.edit}`
-                  : `${look.word} ${row.label} ${row.value}`
-              }
-              onPress={row.onEdit}
-            />
-          );
-        })}
-      </View>
+      <Kicker>{SUMMARY_TEXT.nameKicker}</Kicker>
+      <TextInput
+        testID="create-name"
+        accessibilityLabel={READY_TEXT.gameNameLabel}
+        style={[styles.nameField, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.fieldBorder }]}
+        value={name}
+        onChangeText={(next) => onName(next.replace(/[\r\n]+/g, ' '))}
+        placeholder={READY_TEXT.gameNamePlaceholder}
+        placeholderTextColor={colors.muted}
+        autoCapitalize="sentences"
+        returnKeyType="done"
+        maxLength={120}
+      />
     </>
   );
 }
 
-/**
- * Innstillinger i ett kort: én linje per innstilling med verdien, og et trykk
- * åpner arket med bare den linjas felt. Skjermen deler innstillingene i kort
- * etter tema («Regler», «Penger og sideturnering»).
- */
-export function SettingsRows({
-  kicker,
-  testID,
-  rows,
-}: {
-  kicker: string;
-  testID: string;
-  rows: readonly { key: string; label: string; value: string; onEdit: () => void }[];
-}) {
+/** «Vis avanserte innstillinger» med + eller –: raden som folder ut de avanserte valgene. */
+export function AdvancedToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { colors } = useTheme();
   return (
-    <>
-      <Kicker>{kicker}</Kicker>
-      <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={testID}>
-        {rows.map((row, i) => (
-          <SummaryLine
-            key={row.key}
-            testID={`ready-setting-${row.key}`}
-            first={i === 0}
-            label={row.label}
-            value={row.value}
-            valueTestID={`ready-setting-${row.key}-value`}
-            accessibilityLabel={`${row.label}: ${row.value}. ${READY_TEXT.edit}`}
-            onPress={row.onEdit}
-          />
-        ))}
-      </View>
-    </>
+    <Tap
+      testID="create-advanced-toggle"
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      onPress={onToggle}
+      style={[styles.advanced, { backgroundColor: colors.surface, borderColor: colors.border }]}
+    >
+      <Text style={[styles.advancedText, { color: colors.text }]}>{SUMMARY_TEXT.advanced}</Text>
+      <Text style={[styles.advancedSign, { color: colors.muted }]} accessible={false}>
+        {open ? '–' : '+'}
+      </Text>
+    </Tap>
   );
 }
 
@@ -434,10 +400,23 @@ const styles = StyleSheet.create({
   details: { ...interLine(12, 15, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   // Kickeren over kortet har 8 under, så kortet har ingen egen marg.
   list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, paddingVertical: 8 },
-  status: { width: 22, height: 22, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  statusGlyph: { ...interLine(12, 14), fontFamily: FONTS.sansSemiBold },
-  rowText: { ...interLine(14, 18, { multiline: true }), fontFamily: FONTS.sans, flex: 1, minWidth: 0 },
+  // Tegningen: 10 over og under, 14 til sidene, 12 mellom etikett og verdi; minst 44 høy (tap-mål).
+  row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, minHeight: TAP, paddingHorizontal: 14, paddingVertical: 10 },
+  rowLabel: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
+  rowValue: { ...interLine(14, 18, { multiline: true }), fontFamily: FONTS.sans, flex: 1, minWidth: 0, textAlign: 'right' },
+  nameField: { minHeight: 50, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, ...interLine(16, 20), fontFamily: FONTS.sans },
+  advanced: {
+    minHeight: 52,
+    marginTop: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  advancedText: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold },
+  advancedSign: { ...interLine(20, 24), fontFamily: FONTS.sans },
   edit: { ...interLine(13, 16), fontFamily: FONTS.sansSemiBold },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, paddingVertical: 8 },
   seatRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 64, paddingHorizontal: 14, paddingVertical: 8 },
