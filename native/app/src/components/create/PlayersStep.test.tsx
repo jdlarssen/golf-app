@@ -133,6 +133,13 @@ describe('kortene', () => {
     expect(within(screen.getByTestId('create-player-me')).getByText('Kari')).toBeTruthy();
   });
 
+  // Fornavn på 8–10 tegn skal ikke kuttes med «…» i et kort på ca. 69 pt tekstbredde.
+  it('navnet på kortet krymper til 80 % før det kuttes, på én linje', async () => {
+    await renderStep({ candidates: [candidate('a', 'Alexander Berg')] });
+    const name = within(screen.getByTestId('create-player-a')).getByText('Alexander');
+    expect(name.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.8 });
+  });
+
   // Evaluatoren (#3097): (350 − 3 × 8) / 4 = 81,5 ble litt for bredt, og Yoga
   // brøt linja etter tre kort. Bredden rundes ned, så fire står på én rad.
   it('fire kort får plass på én rad på en vanlig telefon (390 pt minus 2 × 20)', async () => {

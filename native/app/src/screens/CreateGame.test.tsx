@@ -2271,6 +2271,8 @@ describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
     await pressBack();
     await fireEvent.press(screen.getByTestId('create-tee-line'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-2'));
+    // Valget foldet Tee sammen: åpne linja igjen før neste valg.
+    await fireEvent.press(screen.getByTestId('create-tee-line'));
     await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
     await fireEvent.press(screen.getByTestId('create-next'));
     expect(screen.getByTestId('create-tee-chip-p2')).toHaveTextContent('Gul');
