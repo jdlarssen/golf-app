@@ -4,13 +4,15 @@
 // oppførsel er uendret.
 import { StyleSheet, View } from 'react-native';
 import { Tap } from './Tap';
-import { PALETTES, type Scheme, type ThemeColors } from '../theme';
+import { PALETTES, TAP, type Scheme, type ThemeColors } from '../theme';
 
 /**
  * Bryteren fra tegningen: 52 × 32 spor og en rund knott på 26 pt, 3 pt fra
  * kanten. iOS sin egen `Switch` har en annen form (iOS 26 har en avlang
- * knott), så den tegnes her. Trykkflaten er 44 pt høy, og skjermleseren
- * hører en bryter med «på» eller «av».
+ * knott), så den tegnes her. Selve trykkflaten er 44 pt høy (#3097 tillegg 5,
+ * punkt 11): Android måler flaten, ikke `hitSlop`, og så er sporet bare 32.
+ * Sporet tegnes derfor inni flaten, midtstilt. Skjermleseren hører en bryter
+ * med «på» eller «av».
  */
 export function DesignSwitch({
   value,
@@ -36,16 +38,19 @@ export function DesignSwitch({
       accessibilityState={{ checked: value, disabled }}
       disabled={disabled}
       onPress={() => onValueChange(!value)}
-      hitSlop={SWITCH_HIT_SLOP}
-      style={[
-        styles.switchTrack,
-        { backgroundColor: value ? onColor : offColor },
-        value ? styles.switchOn : null,
-        disabled ? styles.switchDisabled : null,
-      ]}
+      style={styles.switchTap}
       testID={testID}
     >
-      <View style={styles.switchKnob} />
+      <View
+        style={[
+          styles.switchTrack,
+          { backgroundColor: value ? onColor : offColor },
+          value ? styles.switchOn : null,
+          disabled ? styles.switchDisabled : null,
+        ]}
+      >
+        <View style={styles.switchKnob} />
+      </View>
     </Tap>
   );
 }
@@ -61,9 +66,9 @@ export function listSwitchOffColor(colors: ThemeColors, scheme: Scheme): string 
   return scheme === 'dark' ? `${colors.muted}CC` : `${colors.muted}99`;
 }
 
-const SWITCH_HIT_SLOP = { top: 6, bottom: 6, left: 4, right: 4 };
-
 const styles = StyleSheet.create({
+  // Trykkflaten: 52 × 44, med rund ripple. Sporet inni er uendret.
+  switchTap: { width: 52, minHeight: TAP, borderRadius: TAP / 2, justifyContent: 'center' },
   switchTrack: {
     width: 52,
     height: 32,

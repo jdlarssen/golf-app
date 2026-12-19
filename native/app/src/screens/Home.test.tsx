@@ -18,6 +18,7 @@ import type { OwnProfile } from '../data/profile';
 import type { ScreenProps } from '../navigation';
 import { holeScores, homeBundle, homeCard, homePlayer } from '../test/homeFixtures';
 import { fireForeground } from '../test/syncTriggersMock';
+import { expectTouchTarget } from '../test/touchTarget';
 import { Home } from './Home';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
@@ -280,6 +281,8 @@ it('stiller opp dato, pille, helt, flere runder, billett, mine spill og forrige 
   expect(screen.queryByText('Profil')).toBeNull();
   await fireEvent.press(pill);
   expect(navigate).toHaveBeenCalledWith('Profile');
+  // #3097 tillegg 5, punkt 11: pillen var 41 høy; flaten er nå minst 44.
+  expectTouchTarget(pill.props);
 
   // #2228: appen kom i forgrunnen. Lista hentes på nytt, ikke bare ved fokus.
   const { refreshHomeCards } = require('../data/homeList') as { refreshHomeCards: jest.Mock };
@@ -1013,6 +1016,13 @@ describe('konvolutten', () => {
     expect(button.props.accessibilityLabel).toBe('Innboks, 3 uleste');
     await fireEvent.press(button);
     expect(navigate).toHaveBeenCalledWith('Inbox');
+  });
+
+  // #3097 tillegg 5, punkt 11: Android måler flaten, ikke `hitSlop`. Konvolutten var 41 høy.
+  it('konvolutten er minst 44 pt', async () => {
+    const { view } = renderHome();
+    await view;
+    expectTouchTarget(screen.getByTestId('open-inbox').props);
   });
 
   it('ved 0 står konvolutten uten tall', async () => {

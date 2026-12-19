@@ -19,14 +19,13 @@ import { useFocusEffect } from '@react-navigation/native';
 import { closeRareShot, fetchAeresliste, readClosedRareShot } from '../../data/aeresliste';
 import { buildRareShotBanner, type RareShotBannerModel } from '../../lib/aeresliste';
 import { TOPPLISTE_TEXT } from '../../lib/topplisteCopy';
-import { FONTS, interLine, useTheme } from '../../theme';
+import { FONTS, TAP, interLine, useTheme } from '../../theme';
 import { AchievementBadge } from '../history/AchievementBadge';
 import { LukkIcon } from '../icons/Icons';
 
 /** Over denne tekststørrelsen viker merket (tegningen, «stor tekst»). */
 const BADGE_MAX_FONT_SCALE = 1.2;
 /** × er 32; slakken gir 44 å treffe på. */
-const CLOSE_SLOP = 6;
 
 export function RareShotBanner({ onOpen }: { onOpen: () => void }) {
   const { colors } = useTheme();
@@ -95,7 +94,6 @@ export function RareShotBanner({ onOpen }: { onOpen: () => void }) {
         <Tap
           accessibilityRole="button"
           accessibilityLabel={TOPPLISTE_TEXT.bannerClose}
-          hitSlop={CLOSE_SLOP}
           onPress={onClose}
           style={[styles.close]}
           testID="rare-shot-banner-close"
@@ -142,5 +140,7 @@ const styles = StyleSheet.create({
   you: { flexShrink: 0, height: 20, paddingHorizontal: 8, borderRadius: 999, justifyContent: 'center' },
   youText: { ...interLine(12, 20), fontFamily: FONTS.sansSemiBold },
   where: interLine(13, 17),
-  close: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  // 44 × 44 (#3097 tillegg 5, punkt 11). Marginene gir ikonet samme plass som da knappen var 32:
+  // −6 over og til høyre. Kortet er 81 høyt, så knappen vokser ikke ut av det.
+  close: { width: TAP, height: TAP, marginTop: -6, marginRight: -6, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
 });
