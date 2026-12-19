@@ -1007,6 +1007,12 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   useLayoutEffect(() => {
     navigation.setOptions(wizardTopOptions(stepIndex));
   }, [navigation, stepIndex]);
+  // #3097 tillegg 5, punkt 6: hvert steg starter øverst, også når du går tilbake.
+  // Uten dette arver steget rulleposisjonen fra forrige steg.
+  const scrollRef = useRef<ScrollView>(null);
+  useLayoutEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [step, showTeamsScreen]);
   const clubChosen = isValidClubChoice({
     intent: intent === 'klubb' ? 'klubb' : 'kompis',
     groupId: clubId,
@@ -1069,6 +1075,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
     <ScrollView
+      ref={scrollRef}
       {...KEYBOARD_SCROLL_PROPS}
       // #1954 D3: luften under innholdet står over systemlinja, og ikke mens tastaturet er oppe (useBottomInsetUnlessKeyboard).
       // Med brettet står systemlinja under brettet, ikke under innholdet.

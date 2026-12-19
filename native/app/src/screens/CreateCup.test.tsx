@@ -138,15 +138,19 @@ describe('en ny cup', () => {
     await fireEvent.press(screen.getByTestId('create-tee-tee'));
     await fireEvent(screen.getByTestId('create-teeoff-toggle'), 'valueChange', true);
 
+    // #3097 tillegg 5: linjene er sammenfoldet til de åpnes. Tee står åpen etter banevalget.
+    expect(screen.queryByTestId('create-tee-add')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-teeoff-line'));
     expect(screen.queryByTestId('create-teeoff-now')).toBeNull();
     expect(screen.queryByTestId('create-teeoff-later')).toBeNull();
     expect(screen.queryByTestId('create-shotgun')).toBeNull();
     // Ingen «Sist brukt»: bare den valgte banen står som kort («Valgt»).
+    await fireEvent.press(screen.getByTestId('create-course-line'));
     expect(screen.queryByText('Sist brukt')).toBeNull();
     expect(screen.getByTestId('create-recent-cards').children).toHaveLength(1);
     expect(screen.getByTestId('create-recent-bane')).toHaveTextContent(/Valgt/);
-    expect(screen.queryByTestId('create-tee-add')).toBeNull();
 
+    await fireEvent.press(screen.getByTestId('create-teeoff-line'));
     await fireEvent.press(screen.getByTestId('create-teeoff-today'));
     expect(screen.getByTestId('create-teeoff-today').props.accessibilityState).toMatchObject({ selected: true });
     await fireEvent.press(screen.getByTestId('create-teeoff-other-day'));
