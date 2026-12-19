@@ -125,6 +125,8 @@ import { useSession } from '../session';
 import { FONTS, TAP, fraunces, interLine, useTheme } from '../theme';
 import { PushPromptCard } from '../components/PushPromptCard';
 import { StatusBarBand } from '../components/StatusBarBand';
+// Egen linje, borte fra theme-linja over: main tok TAP ut av den, og en felles linje gir en rett sammenslåing uten TAP.
+import { TAP } from '../theme';
 
 export function Home({ navigation, route }: ScreenProps<'Home'>) {
   const { colors, ui } = useTheme();
