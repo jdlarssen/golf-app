@@ -448,6 +448,10 @@ export function TeePerPlayer({
       {teeNote ? (
         <Note testID="create-tee-note">{teeNote}</Note>
       ) : (
+        <>
+        <Text style={[styles.teeDescription, { color: colors.muted }]} testID="create-tee-description">
+          {TEAMS_TEXT.teePerPlayerDescription}
+        </Text>
         <View style={[styles.list, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           {players.map((p, i) => (
             <View
@@ -475,6 +479,7 @@ export function TeePerPlayer({
             </View>
           ))}
         </View>
+        </>
       )}
     </View>
   );
@@ -641,6 +646,18 @@ const styles = StyleSheet.create({
   showAllText: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold },
   gridHint: { marginTop: 10 },
   list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
-  teeRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8 },
-  teeName: { flex: 1, ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },
+  // #3105: navnet beholder 120 pt, som nettets 8rem. Et langt tee-navn («Black –
+  // 6828 m») sender tegnene til en egen linje i stedet for å kutte navnet.
+  teeRow: {
+    minHeight: 60,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 10,
+    rowGap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  teeName: { flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 120, ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },
+  teeDescription: { ...interLine(12, 17), paddingHorizontal: 4, marginBottom: 8 },
 });
