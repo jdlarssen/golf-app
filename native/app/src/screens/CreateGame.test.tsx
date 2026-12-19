@@ -2014,6 +2014,38 @@ describe('CreateGame: tee-tegnet per spiller (#3105)', () => {
     expect(screen.getByTestId('create-tee-chip-p2')).toHaveTextContent('Gul');
   });
 
+  // Evaluatoren (runde 1): sperren leser teen spilleren spiller fra, ikke rundens.
+  it('publiseringen er åpen når spilleren står på en rated kategori fra sin egen tee', async () => {
+    (fetchCourses as jest.Mock).mockResolvedValueOnce([
+      {
+        id: 'course-1',
+        name: 'Losby Golfklubb',
+        tees: [
+          { id: 'tee-d', name: 'Rød', hasMens: false, hasLadies: true, hasJuniors: false },
+          { id: 'tee-m', name: 'Gul', hasMens: true, hasLadies: false, hasJuniors: false },
+        ],
+      },
+    ]);
+    await renderWizard();
+    await fireEvent.press(await screen.findByTestId('create-format-stableford'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-d'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-player-p2'));
+    // Rundens Rød rater bare dame; Gul bare herre. Ada flyttes til Gul og blir herre.
+    await fireEvent.press(screen.getByTestId('create-tee-chip-p2'));
+    await fireEvent.press(screen.getByTestId('create-tee-chip-p2-option-tee-m'));
+    expect(screen.getByTestId('create-tee-sign-p2')).toHaveTextContent('Herre');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.getByTestId('create-publish').props.accessibilityState?.disabled).toBeFalsy();
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    const draft = publishGameMock.mock.calls[0]![0];
+    expect(draft.players.find((p) => p.userId === 'p2')).toEqual(
+      expect.objectContaining({ teeBoxId: 'tee-m', teeGender: 'M' }),
+    );
+  });
+
   it('en ny bane tar med seg de egne tee-ene, også når arrangøren går tilbake til den første', async () => {
     const losby = {
       id: 'course-1',
