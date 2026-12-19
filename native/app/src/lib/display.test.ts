@@ -20,6 +20,8 @@ import {
   formatSignedAt,
   formatStampDateLocal,
   shortDisplayName,
+  shortDisplayNames,
+  shortNamesByUserId,
 } from './display';
 
 describe('formatClock', () => {
@@ -106,6 +108,33 @@ describe('shortDisplayName', () => {
     ['uten navn: plassholderen', { name: null, nickname: null }, 'Ukjent spiller'],
   ])('%s', (_case, player, expected) => {
     expect(shortDisplayName(player)).toBe(expected);
+  });
+});
+
+// #3097 punkt 10: der flere står sammen, skilles like fornavn (`playerShortName`).
+describe('shortDisplayNames', () => {
+  const ola = { name: 'Ola Nordmann', nickname: null };
+  const olaH = { name: 'Ola Hansen', nickname: null };
+  const marte = { name: 'Marte Holm', nickname: null };
+
+  it('gir fullt navn til to med samme fornavn og fornavnet til de andre, i samme rekkefølge', () => {
+    expect(shortDisplayNames([ola, marte, olaH])).toEqual(['Ola Nordmann', 'Marte', 'Ola Hansen']);
+  });
+
+  it('en som står alene beholder fornavnet, og en uten navn får kallenavnet eller plassholderen', () => {
+    expect(shortDisplayNames([ola])).toEqual(['Ola']);
+    expect(
+      shortDisplayNames([{ name: null, nickname: 'Rudi' }, { name: null, nickname: null }]),
+    ).toEqual(['Rudi', 'Ukjent spiller']);
+  });
+
+  it('slås opp på userId', () => {
+    const byId = shortNamesByUserId([
+      { userId: 'u1', ...ola },
+      { userId: 'u2', ...olaH },
+      { userId: 'u3', ...marte },
+    ]);
+    expect([byId.get('u1'), byId.get('u2'), byId.get('u3')]).toEqual(['Ola Nordmann', 'Ola Hansen', 'Marte']);
   });
 });
 

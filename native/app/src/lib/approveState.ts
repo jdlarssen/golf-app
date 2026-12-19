@@ -20,7 +20,7 @@ import { canApproveScorecardFor } from '../../../../lib/games/flightScope';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { LocalScore } from '../data/db';
 import type { BundleGame } from '../data/gameBundle';
-import { displayName, formatNameList, shortDisplayName } from './display';
+import { displayName, formatNameList, shortDisplayNames } from './display';
 import { findInRoster, pendingApprovals, type RosterEntry } from './roster';
 
 export type ApproveGame = Pick<BundleGame, 'gameMode' | 'status' | 'requirePeerApproval'>;
@@ -104,9 +104,9 @@ export function approveScreenState({
       entry.submitted_at == null && (myTeam == null || entry.player.teamNumber !== myTeam),
   );
   // En gjest har ingen app-økt og får verken push eller e-post (beslutning 6).
-  const notifiedNames = approvedByMe
-    .filter((entry) => !entry.player.isGuest)
-    .map((entry) => shortDisplayName(entry.player));
+  const notifiedNames = shortDisplayNames(
+    approvedByMe.filter((entry) => !entry.player.isGuest).map((entry) => entry.player),
+  );
 
   if (notDelivered.length > 0) {
     return { kind: 'notDelivered', approvedByMe, notDelivered, notifiedNames };

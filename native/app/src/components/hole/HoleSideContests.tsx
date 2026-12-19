@@ -21,7 +21,7 @@ import {
 import { nameInitials } from '../../../../../lib/names/initials';
 import { isAlternateShotMatchplay, type GameMode } from '../../../../../lib/scoring/modes/types';
 import type { GameBundle } from '../../data/gameBundle';
-import { displayName, formatNameList, shortDisplayName } from '../../lib/display';
+import { displayName, formatNameList, shortNamesByUserId } from '../../lib/display';
 import type { RosterEntry } from '../../lib/roster';
 import { SIDE_CONTEST_TEXT } from '../../lib/sideContestCopy';
 import { useSideClaims } from '../../lib/useSideClaims';
@@ -70,17 +70,19 @@ export function HoleSideContests({
 
   if (contests.length === 0) return null;
 
+  // #3097: to Ola i spillet skal ikke begge stå som «Ola». Hele spillet er
+  // konteksten, for en krav kan komme fra en som ikke står i flighten.
+  const shortNames = shortNamesByUserId(bundle.players);
   const nameOf = (id: string) => {
     if (id === userId) return SIDE_CONTEST_TEXT.you;
-    const player = bundle.players.find((p) => p.userId === id);
-    return player ? shortDisplayName(player) : null;
+    return shortNames.get(id) ?? null;
   };
   const players: ContestPlayer[] = flight.map((entry) => {
     const me = entry.user_id === userId;
     return {
       userId: entry.user_id,
       label: me ? SIDE_CONTEST_TEXT.you : displayName(entry.player),
-      shortLabel: me ? SIDE_CONTEST_TEXT.you : shortDisplayName(entry.player),
+      shortLabel: me ? SIDE_CONTEST_TEXT.you : (shortNames.get(entry.user_id) ?? displayName(entry.player)),
       initials: nameInitials(displayName(entry.player)),
     };
   });

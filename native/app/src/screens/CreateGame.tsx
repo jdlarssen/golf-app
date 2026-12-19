@@ -108,7 +108,7 @@ import { fetchOwnProfile } from '../data/profile';
 import { isDeviceOnline } from '../data/syncTriggers';
 import { hasHcpAllowanceField } from '../lib/allowanceCopy';
 import { APP_MODE_LABELS, type AppGameMode } from '../lib/appFormats';
-import { shortDisplayName } from '../lib/display';
+import { shortDisplayNames } from '../lib/display';
 import { ARRANGEMENT_TEXT, CLUB_TEXT, type AppIntent } from '../lib/arrangementCopy';
 import { WIZARD_TEXT, wizardKicker } from '../lib/formatPickCopy';
 import { isValidClubChoice, startClubId } from '../../../../lib/wizard/clubChoice';
@@ -921,10 +921,14 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         ? { name: profile.data.name, nickname: profile.data.nickname, hcpIndex: profile.data.hcpIndex, pending: selfPending }
         : null
       : (knownPlayers.find((c) => c.id === id) ?? null);
-  const shortNameOf = (id: string) => {
-    const who = personOf(id);
-    return who ? shortDisplayName(who) : '';
-  };
+  // #3097: to Ola i samme spill skal ikke begge stå som «Ola» i lagsteget.
+  const shortNameById = new Map<string, string>();
+  const playingPeople = players.flatMap((p) => {
+    const who = personOf(p.userId);
+    return who ? [{ id: p.userId, name: who.name, nickname: who.nickname }] : [];
+  });
+  shortDisplayNames(playingPeople).forEach((short, i) => shortNameById.set(playingPeople[i]!.id, short));
+  const shortNameOf = (id: string) => shortNameById.get(id) ?? '';
   const hcpOf = (id: string) => {
     const who = personOf(id);
     return who && !who.pending ? who.hcpIndex : null;

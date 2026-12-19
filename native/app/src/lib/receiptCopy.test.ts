@@ -4,7 +4,13 @@
 // Linja sammenlignes også med nettets oppramsing (`Intl.ListFormat` på node,
 // som `formatListLocale`), så «og» og kommaene er de samme.
 import source from '../../../../messages/no.json';
-import { RECEIPT_TEXT, receiptLine, receiptShareText, receiptTitle } from './receiptCopy';
+import {
+  RECEIPT_TEXT,
+  inviteesWithDistinctNames,
+  receiptLine,
+  receiptShareText,
+  receiptTitle,
+} from './receiptCopy';
 
 const web = source.game.publishReceipt;
 
@@ -63,5 +69,28 @@ describe('tittel og delingstekst', () => {
       'Bli med på Fredagsrunden, lørdag 19. des kl. 09:20',
     );
     expect(receiptShareText('Fredagsrunden', null)).toBe('Bli med på Fredagsrunden');
+  });
+});
+
+// #3097 punkt 10: to som heter Ola står ikke begge som «Ola» på linja.
+describe('inviteesWithDistinctNames', () => {
+  const rosterPlayer = (userId: string, name: string | null) => ({
+    user_id: userId,
+    withdrawn_at: null,
+    users: { name, nickname: null, is_guest: false },
+  });
+
+  it('gir fullt navn til to med samme fornavn, og fornavnet til de andre', () => {
+    const players = [rosterPlayer('a', 'Ola Nordmann'), rosterPlayer('b', 'Ola Hansen'), rosterPlayer('c', 'Marte Holm')];
+    const invitees = [person('a', 'Ola'), person('b', 'Ola'), person('c', 'Marte')];
+    const distinct = inviteesWithDistinctNames(invitees, players);
+    expect(distinct.map((i) => i.shortName)).toEqual(['Ola Nordmann', 'Ola Hansen', 'Marte']);
+    expect(receiptLine('names', distinct, 0)).toBe('Ola Nordmann, Ola Hansen og Marte har fått invitasjonen.');
+  });
+
+  it('en uten navn forblir uten navn', () => {
+    const players = [rosterPlayer('a', null), rosterPlayer('b', 'Ola Hansen')];
+    const distinct = inviteesWithDistinctNames([person('a', null), person('b', 'Ola')], players);
+    expect(distinct.map((i) => i.shortName)).toEqual([null, 'Ola']);
   });
 });

@@ -39,7 +39,6 @@ import {
   type WolfRotationRule,
   type WolfTurn,
 } from '../../../../lib/scoring/modes/wolfTurn';
-import { firstName } from '../../../../lib/firstName';
 import {
   resolveHoleWolf,
   type WolfRotationPlayer,
@@ -50,7 +49,7 @@ import {
   type WolfPayout,
 } from '../../../../lib/wolf/wolfPayout';
 import type { BundlePlayer } from '../data/gameBundle';
-import { displayName } from './display';
+import { displayName, shortNamesByUserId } from './display';
 
 /** Teksten spilleren får når valgene ikke kunne hentes. */
 export const WOLF_CHOICES_UNAVAILABLE =
@@ -385,11 +384,12 @@ export function wolfOrderStrip(args: {
   const rotation = wolfRotationPlayers(players);
   if (gameStatus !== 'active' || rotation.length < 3) return null;
 
+  // #3097: to Ola i spillet skal ikke begge stå som «Ola» i ulverekka.
+  const shortNames = shortNamesByUserId(players);
   const labelOf = (userId: string | null): string => {
     if (userId === null) return 'Ukjent';
     if (userId === myUserId) return 'Deg';
-    const player = players.find((entry) => entry.userId === userId);
-    return player ? (firstName(displayName(player)) ?? displayName(player)) : 'Ukjent';
+    return shortNames.get(userId) ?? 'Ukjent';
   };
 
   const upcoming = wolfUpcoming({

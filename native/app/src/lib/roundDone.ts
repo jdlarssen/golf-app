@@ -25,7 +25,7 @@ import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { countRoundAchievements } from '../../../../lib/stats/achievements';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
-import { formatNameList, shortDisplayName } from './display';
+import { formatNameList, shortDisplayName, shortDisplayNames } from './display';
 import { liveStanding } from './homeHero';
 import { findInRoster, resolveFlight, toRoster } from './roster';
 import type { ScorecardRow } from './scorecardRows';
@@ -180,20 +180,13 @@ function flightRows(opts: {
     mode,
     holeNumbers: gameHoleNumbers(bundle.game),
   });
-  // Kortnavnet, eller hele navnet når to i flighten har samme kortnavn (likt
-  // fornavn, eller likt kallenavn for to uten navn): to «Jonas» på samme liste
-  // sier ikke hvem som mangler hull.
-  const shortCount = new Map<string, number>();
-  for (const mate of mates) {
-    const short = shortDisplayName(mate.player);
-    shortCount.set(short, (shortCount.get(short) ?? 0) + 1);
-  }
+  // Kortnavnet, eller hele navnet når to i flighten har samme fornavn: to
+  // «Jonas» på samme liste sier ikke hvem som mangler hull. Regelen har ett
+  // hjem, `shortDisplayNames` (#3097); før hadde denne lista en egen kopi.
+  const shortNames = shortDisplayNames(mates.map((mate) => mate.player));
   const nameOf = (id: string) => {
-    const entry = mates.find((mate) => mate.user_id === id);
-    if (!entry) return '';
-    const short = shortDisplayName(entry.player);
-    if ((shortCount.get(short) ?? 0) < 2) return short;
-    return entry.player.name?.trim() || short;
+    const index = mates.findIndex((mate) => mate.user_id === id);
+    return index === -1 ? '' : shortNames[index]!;
   };
 
   const rows: RoundDoneFlightRow[] = [];

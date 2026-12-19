@@ -36,7 +36,13 @@ import { Tap } from '../components/Tap';
 import { fetchGameReceipt, type GameReceipt } from '../data/gameReceipt';
 import { backTo } from '../lib/backTo';
 import { cardWhenText, invitationWhen, teeName } from '../lib/readyCopy';
-import { RECEIPT_TEXT, receiptLine, receiptShareText, receiptTitle } from '../lib/receiptCopy';
+import {
+  RECEIPT_TEXT,
+  inviteesWithDistinctNames,
+  receiptLine,
+  receiptShareText,
+  receiptTitle,
+} from '../lib/receiptCopy';
 import { modeLabel } from '../lib/resultHero';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import type { ScreenProps } from '../navigation';
@@ -99,7 +105,10 @@ export function GameReady({ navigation, route }: ScreenProps<'GameReady'>) {
   })
     ? signupShareUrl(receipt.shortId)
     : null;
-  const invitees = receiptInvitees({ players: receipt.players, createdBy: receipt.createdBy, publisherId: userId });
+  const invitees = inviteesWithDistinctNames(
+    receiptInvitees({ players: receipt.players, createdBy: receipt.createdBy, publisherId: userId }),
+    receipt.players,
+  );
   const kind = receiptLineKind({
     invitees: invitees.length,
     emailInvites: receipt.emailInvites,

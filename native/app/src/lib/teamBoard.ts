@@ -58,7 +58,7 @@ import {
   BOARD_TEXT,
   STATE35_TEXT,
 } from './boardCopy';
-import { formatNameList, shortDisplayName } from './display';
+import { formatNameList, shortDisplayName, shortNamesByUserId } from './display';
 import { gateReason } from './formatGate';
 import { heroAction } from './homeHero';
 import { gameSegment } from './segmentRound';
@@ -280,7 +280,9 @@ export function teamMembers(
   you: string = BOARD_TEAM_TEXT.you,
 ): { ids: string[]; names: string[]; initials: string[] } {
   const byId = new Map(bundle.players.map((player) => [player.userId, player]));
-  const nameOf = (id: string) => shortDisplayName(byId.get(id) ?? { name: null, nickname: null });
+  // #3097: to Ola i samme spill skal ikke begge stå som «Ola» på lagtavla.
+  const shortById = shortNamesByUserId(bundle.players);
+  const nameOf = (id: string) => shortById.get(id) ?? shortDisplayName({ name: null, nickname: null });
   const ordered = [
     ...memberIds.filter((id) => id === userId),
     ...memberIds.filter((id) => id !== userId).sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'no')),
