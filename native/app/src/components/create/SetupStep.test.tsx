@@ -1,7 +1,8 @@
 // #2942: plassholderen i HCP-andel-feltet viser tallet et tomt felt sender
 // (Type C). Hva som lagres, er Type A i `wizardPayload.test.ts`.
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { emptyPrizeDraft } from '../../../../../lib/games/prizes';
 import type { AppGameMode } from '../../lib/appFormats';
 import type { ModeSetup } from '../../lib/wizardPayload';
@@ -217,5 +218,87 @@ describe('SetupStep — Ambrose: Standard er formelen (#3002)', () => {
     await fireEvent.press(screen.getByTestId('create-team-hcp-ngf'));
     expect(selected('create-team-hcp-ngf')).toBe(true);
     expect(screen.queryByTestId('create-team-hcp')).toBeNull();
+  });
+});
+
+// #3097 tillegg 5 (Type B): formatets valg står i ett kort med sammenfoldede linjer.
+// Linja viser valgt verdi, valgkortene åpnes på stedet, bare én linje er åpen om
+// gangen, og «Alene» / «Par» er like store valgt og ikke valgt.
+describe('SetupStep — spillereglene som sammenfoldede linjer (#3097 tillegg 5)', () => {
+  async function renderFormat(mode: AppGameMode, setup: ModeSetup = {}, playerCount: number | null = null) {
+    await render(
+      <SetupStep
+        mode={mode}
+        common={COMMON}
+        onCommon={() => {}}
+        setup={setup}
+        onSetup={() => {}}
+        text={{ allowance: '', krPerUnit: '' }}
+        onText={() => {}}
+        fee={{ entryFee: '', paymentLink: '', prizes: emptyPrizeDraft(), prizesOpen: false }}
+        onFee={() => {}}
+        playerCount={playerCount}
+      />,
+    );
+  }
+  const value = (id: string) => screen.getByTestId(`create-setup-value-${id}`);
+
+  it('Nassau: «Scoring» viser valgt verdi, og et trykk åpner kortene', async () => {
+    await renderFormat('nassau', { nassauScoring: 'gross' });
+    expect(screen.getByText('Nassau-oppsett')).toBeTruthy();
+    expect(value('scoring')).toHaveTextContent('Brutto');
+    expect(screen.queryByTestId('create-nassau-net')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-setup-line-scoring'));
+    expect(screen.getByTestId('create-nassau-gross').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('create-nassau-net')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('create-setup-line-scoring'));
+    expect(screen.queryByTestId('create-nassau-net')).toBeNull();
+  });
+
+  it('Shamble: hver linje viser sin verdi, og bare én linje er åpen om gangen', async () => {
+    await renderFormat('shamble', { teamSize: 3, shambleVariant: 'champagne', shambleCount: 1, shambleScoring: 'gross' });
+    expect(value('shamble-size')).toHaveTextContent('3-mannslag');
+    expect(value('shamble-variant')).toHaveTextContent('Champagne Scramble');
+    expect(value('shamble-count')).toHaveTextContent('1 laveste score');
+    expect(value('shamble-scoring')).toHaveTextContent('Brutto');
+    expect(screen.queryByTestId('create-shamble-size-3')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('create-setup-line-shamble-size'));
+    expect(screen.getByTestId('create-shamble-size-3')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('create-setup-line-shamble-variant'));
+    expect(screen.getByTestId('create-shamble-variant-champagne')).toBeTruthy();
+    expect(screen.queryByTestId('create-shamble-size-3')).toBeNull();
+  });
+
+  it('Texas: lagstørrelsen er en linje med verdien, og et trykk åpner kortene', async () => {
+    await renderFormat('texas_scramble', { teamSize: 2 });
+    expect(screen.getByText('Spilleregler')).toBeTruthy();
+    expect(value('team-size')).toHaveTextContent('Par');
+    expect(screen.queryByTestId('create-team-size-4')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-setup-line-team-size'));
+    expect(screen.getByTestId('create-team-size-2').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('create-team-size-4')).toBeTruthy();
+  });
+
+  it('stableford: «Alene» og «Par» er like store valgt og ikke valgt', async () => {
+    const fontSizeOf = (testID: string) =>
+      StyleSheet.flatten(within(screen.getByTestId(testID)).getByText(/./).props.style).fontSize;
+    const heightOf = (testID: string) => StyleSheet.flatten(screen.getByTestId(testID).props.style).minHeight;
+    const radio = (testID: string) => screen.getByTestId(testID).props.accessibilityState;
+    await renderFormat('stableford');
+    expect(radio('create-team-size-1')).toMatchObject({ selected: true });
+    expect(fontSizeOf('create-team-size-1')).toBeGreaterThan(0);
+    expect(fontSizeOf('create-team-size-1')).toBe(fontSizeOf('create-team-size-2'));
+    expect(heightOf('create-team-size-1')).toBe(heightOf('create-team-size-2'));
+
+    await renderFormat('stableford', { stablefordTeamSize: 2 });
+    expect(radio('create-team-size-2')).toMatchObject({ selected: true });
+    expect(fontSizeOf('create-team-size-1')).toBe(fontSizeOf('create-team-size-2'));
+    expect(heightOf('create-team-size-1')).toBe(heightOf('create-team-size-2'));
+  });
+
+  it('et format uten egne valg har ikke noe kort', async () => {
+    await renderFormat('best_ball');
+    expect(screen.queryByTestId('create-setup-format-card')).toBeNull();
   });
 });
