@@ -19,7 +19,7 @@ import { ModeSelector } from './ModeSelector';
 import { TeamSizeSelector, type TeamSize } from './TeamSizeSelector';
 import { useGameFormState } from './useGameFormState';
 import { BasicsSection } from './sections/BasicsSection';
-import { teeOffIso } from './sections/readyChecklistRules';
+import { teeOffIso } from '@/lib/wizard/readyChecklistRules';
 import { PlayersSection } from './sections/PlayersSection';
 import { PlayerTeeChoiceInputs } from './sections/PlayerTeeChoiceInputs';
 import {

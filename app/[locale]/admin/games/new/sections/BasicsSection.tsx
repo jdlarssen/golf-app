@@ -27,7 +27,7 @@ import type { RecentCourse } from '@/lib/wizard/recentCourseCards';
 import { RecentCoursePicker } from './RecentCoursePicker';
 import { TeeButtons } from './TeeButtons';
 import { TeeOffQuickPicks } from './TeeOffQuickPicks';
-import { teeOffIso } from './readyChecklistRules';
+import { teeOffIso } from '@/lib/wizard/readyChecklistRules';
 import { zoneOffsetLabel } from '@/lib/format/zoneTime';
 
 type Props = {
