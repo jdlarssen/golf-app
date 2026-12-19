@@ -26,7 +26,7 @@
 //     kvitteringen ville arrangøren ikke visst at noe skjedde.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { Alert, StyleSheet } from 'react-native';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { BundlePlayer, GameBundle } from '../../data/gameBundle';
 import { reopenScorecard, setPlayerTeam, setPlayerTee, setPlayerTeeGender, withdrawPlayer } from '../../data/rosterActions';
 import { fetchCourseTees, type TeeOption } from '../../data/createGame';
@@ -111,6 +111,12 @@ function player(overrides: Partial<BundlePlayer> & { userId: string }): BundlePl
   };
 }
 
+/** #3097: spillerlinjene er lukket som standard. Åpner linja, og lar en åpen stå. */
+async function openLine(userId: string) {
+  const line = screen.getByTestId(`organiser-line-${userId}`);
+  if (!line.props.accessibilityState?.expanded) await fireEvent.press(line);
+}
+
 /** Best ball med to per lag, og ingen lag tildelt → lag-kontrollen skal vises. */
 function bundle(
   status: string,
@@ -186,6 +192,7 @@ describe('OrganiserSection — Juster (#1875)', () => {
         onOpenPayments={jest.fn()}
       />,
     );
+    await openLine(MATE);
     expect(screen.getByTestId(`organiser-team-${MATE}-1`)).toBeTruthy();
     expect(screen.queryByTestId('organiser-adjust-toggle')).toBeNull();
 
@@ -246,6 +253,7 @@ describe('OrganiserSection — Juster (#1875)', () => {
       />,
     );
     expect(screen.queryByTestId('organiser-adjust-toggle')).toBeNull();
+    await openLine(MATE);
     expect(screen.queryByTestId(`organiser-team-${MATE}-1`)).toBeNull();
     expect(screen.queryByTestId(`organiser-flight-${MATE}-1`)).toBeNull();
   });
@@ -282,6 +290,7 @@ describe('OrganiserSection — flight i lagformater (#2290)', () => {
     );
 
     await fireEvent.press(screen.getByTestId('organiser-adjust-toggle'));
+    await openLine('user-5');
     expect(screen.getByTestId('organiser-team-user-5-1')).toBeTruthy();
     expect(screen.queryByTestId('organiser-flight-user-5-1')).toBeNull();
   });
@@ -301,6 +310,7 @@ describe('OrganiserSection — flight i lagformater (#2290)', () => {
       />,
     );
 
+    await openLine('user-5');
     expect(screen.getByTestId('organiser-flight-user-5-1')).toBeTruthy();
     expect(screen.queryByTestId('organiser-team-user-5-1')).toBeNull();
   });
@@ -324,6 +334,7 @@ describe('OrganiserSection — flight i lagformater (#2290)', () => {
     );
 
     // ceil(8 / 4) + 1 = 3, plus flight 5 that is in use.
+    await openLine('user-4');
     for (const n of [1, 2, 3, 5]) {
       expect(screen.getByTestId(`organiser-flight-user-4-${n}`)).toBeTruthy();
     }
@@ -346,6 +357,7 @@ describe('OrganiserSection — flight i lagformater (#2290)', () => {
     );
 
     await fireEvent.press(screen.getByTestId('organiser-adjust-toggle'));
+    await openLine('user-5');
     expect(screen.getByTestId('organiser-team-user-5-4')).toBeTruthy();
     expect(screen.queryByTestId('organiser-team-user-5-5')).toBeNull();
   });
@@ -398,7 +410,9 @@ describe('OrganiserSection', () => {
     //    hadde paa andres. UI-sperren ble staaende igjen etter at basen aapnet,
     //    saa evnen fantes uten aa vaere naabar — eieren fant det i tapptest,
     //    ikke denne testen. Naa laaser den begge radene.
+    await openLine(MATE);
     expect(screen.getByTestId(`organiser-team-${MATE}-1`)).toBeTruthy();
+    await openLine(ME);
     expect(screen.getByTestId(`organiser-team-${ME}-1`)).toBeTruthy();
 
     // 2b. Foer runden er i gang finnes det ingenting aa trekke seg fra: lag og
@@ -473,9 +487,12 @@ describe('OrganiserSection', () => {
         onOpenPayments={jest.fn()}
       />,
     );
+    await openLine(MATE);
     expect(screen.getByTestId(`organiser-withdraw-${MATE}`)).toBeTruthy();
-    expect(screen.queryByTestId(`organiser-withdraw-${ME}`)).toBeNull();
     expect(screen.queryByTestId(`organiser-remove-${MATE}`)).toBeNull();
+    await openLine(ME);
+    expect(screen.queryByTestId(`organiser-withdraw-${ME}`)).toBeNull();
+    await openLine(MATE);
     // Naa — og foerst naa — finnes «Trekk meg» (#1917). Vakt (c) staar, saa
     // skrivingen gaar via `/api/games/[id]/withdraw-self`; det er knappen som
     // flyttet inn i appen, ikke regelen.
@@ -656,6 +673,7 @@ describe('OrganiserSection — køsperren (K11-2a)', () => {
         onOpenPayments={jest.fn()}
       />,
     );
+    await openLine(MATE);
   }
 
   it('«Trekk» på en spiller venter bare på den spillerens slag', async () => {
@@ -685,6 +703,7 @@ describe('OrganiserSection — køsperren (K11-2a)', () => {
       />,
     );
 
+    await openLine(MATE);
     await waitFor(() => expect(screen.getByTestId(`organiser-withdraw-${MATE}`)).toBeDisabled());
     await fireEvent.press(screen.getByTestId(`organiser-withdraw-${MATE}`));
     expect(withdrawPlayer).not.toHaveBeenCalled();
@@ -744,6 +763,7 @@ describe('OrganiserSection — «Endre tee»', () => {
     await render(
       <OrganiserSection bundle={b} userId={ME} onChanged={onChanged} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
     );
+    await openLine(MATE);
     const sign = screen.getByTestId(`organiser-tee-${MATE}`);
     expect(sign).toHaveTextContent('Herre');
     await fireEvent.press(sign);
@@ -759,6 +779,7 @@ describe('OrganiserSection — «Endre tee»', () => {
     await render(
       <OrganiserSection bundle={bundle('active')} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
     );
+    await openLine(MATE);
     expect(screen.queryByTestId(`organiser-tee-${MATE}`)).toBeNull();
   });
 
@@ -780,6 +801,7 @@ describe('OrganiserSection — «Endre tee»', () => {
     );
     expect(screen.getByTestId(`organiser-own-tee-${MATE}`)).toHaveTextContent('Rød tee');
     expect(screen.queryByTestId(`organiser-own-tee-${ME}`)).toBeNull();
+    await openLine(MATE);
     await fireEvent.press(screen.getByTestId(`organiser-tee-${MATE}`));
     // Rød har ikke tall for dame; rundens Gul har det.
     expect(screen.getByTestId(`organiser-tee-${MATE}-option-D`).props.accessibilityState).toMatchObject({ disabled: true });
@@ -824,6 +846,7 @@ describe('OrganiserSection — tee-tegnet (#3105)', () => {
     await render(
       <OrganiserSection bundle={bundle('scheduled')} userId={ME} onChanged={onChanged} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
     );
+    await openLine(MATE);
     const chip = await screen.findByTestId(`organiser-tee-chip-${MATE}`);
     expect(fetchCourseTeesMock).toHaveBeenCalledWith('course-1');
     expect(chip).toHaveTextContent('Gul');
@@ -848,6 +871,7 @@ describe('OrganiserSection — tee-tegnet (#3105)', () => {
     await render(
       <OrganiserSection bundle={b} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
     );
+    await openLine(MATE);
     await fireEvent.press(await screen.findByTestId(`organiser-tee-chip-${MATE}`));
     await fireEvent.press(screen.getByTestId(`organiser-tee-chip-${MATE}-option-tee-red`));
     await waitFor(() => {
@@ -867,10 +891,12 @@ describe('OrganiserSection — tee-tegnet (#3105)', () => {
     await render(
       <OrganiserSection bundle={b} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
     );
+    await openLine(ME);
+    expect(await screen.findByTestId(`organiser-tee-chip-${ME}`)).toHaveTextContent('Gul');
+    await openLine(MATE);
     const chip = await screen.findByTestId(`organiser-tee-chip-${MATE}`);
     expect(chip).toHaveTextContent('Rød');
     expect(borderOf(`organiser-tee-chip-${MATE}`)).toBe(PALETTES.light.primary);
-    expect(screen.getByTestId(`organiser-tee-chip-${ME}`)).toHaveTextContent('Gul');
     await fireEvent.press(screen.getByTestId(`organiser-tee-${MATE}`));
     expect(screen.getByTestId(`organiser-tee-${MATE}-option-D`).props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.getByTestId(`organiser-tee-${MATE}-tee-note`)).toHaveTextContent('Tallene gjelder Rød.');
@@ -880,6 +906,7 @@ describe('OrganiserSection — tee-tegnet (#3105)', () => {
     await render(
       <OrganiserSection bundle={bundle('active')} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
     );
+    await openLine(MATE);
     expect(screen.queryByTestId(`organiser-tee-chip-${MATE}`)).toBeNull();
     expect(fetchCourseTeesMock).not.toHaveBeenCalled();
   });
@@ -890,7 +917,114 @@ describe('OrganiserSection — tee-tegnet (#3105)', () => {
       <OrganiserSection bundle={bundle('scheduled')} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
     );
     await waitFor(() => expect(fetchCourseTeesMock).toHaveBeenCalled());
+    await openLine(MATE);
     expect(screen.getByTestId(`organiser-tee-${MATE}`)).toBeTruthy();
     expect(screen.queryByTestId(`organiser-tee-chip-${MATE}`)).toBeNull();
+  });
+});
+
+// #3097 del 1: spillerlista er sammenfoldet. Én test per regel.
+describe('OrganiserSection — sammenfoldet spillerliste (#3097)', () => {
+  const ratings = {
+    lengthMeters: null,
+    slopeMens: 125,
+    courseRatingMens: 70.1,
+    parTotalMens: 72,
+    slopeLadies: 112,
+    courseRatingLadies: 64.6,
+    parTotalLadies: 72,
+    slopeJuniors: null,
+    courseRatingJuniors: null,
+    parTotalJuniors: null,
+  };
+  const AASE = 'user-aase';
+  const lineOrder = () => screen.getAllByTestId(/^organiser-line-/).map((n) => n.props.testID as string);
+  const props = { userId: ME, onFinish: jest.fn(), onOpenPayments: jest.fn() };
+
+  /** Tre spillere. `ids` er rekkefølgen serveren svarer i. */
+  function three(ids: string[], mateGender = 'mens'): GameBundle {
+    const base = { ...bundle('scheduled'), teeRatings: ratings };
+    const byId: Record<string, BundlePlayer> = {
+      [ME]: player({ userId: ME, name: 'Meg Selv', acceptedAt: '2026-08-30T08:00:00.000Z' }),
+      [MATE]: player({ userId: MATE, name: 'Makker Makkersen', teeGender: mateGender }),
+      [AASE]: player({ userId: AASE, name: 'Aase Aasen' }),
+    };
+    return { ...base, players: ids.map((id) => byId[id]!) };
+  }
+
+  it('lukket linje viser undertittelen; et trykk åpner, nytt trykk lukker, og bare én er åpen', async () => {
+    await render(<OrganiserSection bundle={three([ME, MATE, AASE])} onChanged={jest.fn()} {...props} />);
+
+    // Lukket: tee-prikk, tee · kategori · bekreftelse, og ingen kontroller.
+    const mateLine = screen.getByTestId(`organiser-line-${MATE}`);
+    expect(mateLine).toHaveTextContent(/Gul · Herre · Ikke bekreftet/);
+    expect(within(mateLine).getByTestId('tee-dot-yellow')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId(`organiser-accepted-${MATE}`).props.style).color).toBe(
+      PALETTES.light.warningText,
+    );
+    expect(screen.getByTestId(`organiser-line-${ME}`)).toHaveTextContent(/Meg Selv \(deg\)/);
+    expect(mateLine.props.accessibilityRole).toBe('button');
+    expect(mateLine.props.accessibilityLabel).toBe('Makker Makkersen, Gul, Herre, Ikke bekreftet');
+    expect(mateLine.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(screen.queryByTestId(`organiser-remove-${MATE}`)).toBeNull();
+    expect(screen.getByTestId(`organiser-arrow-${MATE}`)).toBeTruthy();
+
+    // Et trykk åpner: Fjern står der, og pila snur.
+    await fireEvent.press(mateLine);
+    expect(screen.getByTestId(`organiser-line-${MATE}`).props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByTestId(`organiser-remove-${MATE}`)).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId(`organiser-arrow-${MATE}`).props.style).transform).toEqual([
+      { rotate: '180deg' },
+    ]);
+
+    // Et trykk på en annen linje bytter: bare én er åpen om gangen.
+    await fireEvent.press(screen.getByTestId(`organiser-line-${ME}`));
+    expect(screen.queryByTestId(`organiser-remove-${MATE}`)).toBeNull();
+    expect(screen.getByTestId(`organiser-remove-${ME}`)).toBeTruthy();
+    expect(screen.getAllByTestId(/^organiser-remove-/)).toHaveLength(1);
+
+    // Nytt trykk på den åpne linja lukker den.
+    await fireEvent.press(screen.getByTestId(`organiser-line-${ME}`));
+    expect(screen.queryByTestId(`organiser-remove-${ME}`)).toBeNull();
+    expect(screen.getByTestId(`organiser-line-${ME}`).props.accessibilityState).toMatchObject({ expanded: false });
+  });
+
+  it('etter start viser undertittelen lag, flight og trukket som tekst', async () => {
+    const base = bundle('active');
+    const b: GameBundle = {
+      ...base,
+      players: base.players.map((p) =>
+        p.userId === MATE ? { ...p, teamNumber: 2, flightNumber: 1, withdrawnAt: '2026-08-30T11:00:00.000Z' } : p,
+      ),
+    };
+    await render(<OrganiserSection bundle={b} onChanged={jest.fn()} {...props} />);
+    expect(screen.getByTestId(`organiser-line-${MATE}`)).toHaveTextContent(
+      /Lag 2 · Flight 1 · Trukket · Ikke bekreftet/,
+    );
+    expect(within(screen.getByTestId(`organiser-line-${MATE}`)).queryByTestId('tee-dot-yellow')).toBeNull();
+  });
+
+  // Punkt 7: spillerlista hoppet etter «Endre tee». Spørringen i `fetchGameBundle`
+  // har ingen ORDER BY, så en oppdatert rad kan komme sist i svaret.
+  it('etter en kategoriendring og ny henting er linja fortsatt åpen og på samme plass', async () => {
+    const onChanged = jest.fn();
+    const { rerender } = await render(
+      <OrganiserSection bundle={three([ME, MATE, AASE])} onChanged={onChanged} {...props} />,
+    );
+    const before = lineOrder();
+    await openLine(MATE);
+    await fireEvent.press(screen.getByTestId(`organiser-tee-${MATE}`));
+    await fireEvent.press(screen.getByTestId(`organiser-tee-${MATE}-option-D`));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+
+    // Henting nummer to: kategorien er endret, og serveren svarer med MATE sist.
+    await rerender(<OrganiserSection bundle={three([ME, AASE, MATE], 'ladies')} onChanged={onChanged} {...props} />);
+
+    const after = lineOrder();
+    expect(after).toEqual(before);
+    expect(after.indexOf(`organiser-line-${MATE}`)).toBe(before.indexOf(`organiser-line-${MATE}`));
+    expect(screen.getByTestId(`organiser-line-${MATE}`).props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByTestId(`organiser-line-${MATE}`)).toHaveTextContent(/Dame/);
+    expect(screen.getByTestId(`organiser-remove-${MATE}`)).toBeTruthy();
   });
 });

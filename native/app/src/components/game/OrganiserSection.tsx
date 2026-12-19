@@ -66,6 +66,9 @@ import { GuestForm } from '../create/GuestForm';
 import { teeAvailabilityOf, teeChoiceFromDb } from '../../../../../lib/games/teeChoice';
 import { clampGenderToTee } from '../../../../../lib/games/clampGenderToTee';
 import { PlayerTeeSigns, playerTeeOf } from '../create/TeeSign';
+import { TeeDot } from '../create/TeeDot';
+import { teeDotColor } from '../../../../../lib/courses/teeColors';
+import { CATEGORY_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import { teeAvailability } from '../../lib/teeChoice';
 import { PaymentOverview } from './PaymentOverview';
 import { fetchCourseTees, fetchRosterCandidates, type RosterCandidate, type TeeOption } from '../../data/createGame';
@@ -105,7 +108,7 @@ import {
   START_ROUND_CONFIRM,
   WITHDRAW_SELF,
 } from '../../lib/rosterCopy';
-import { TAP, useTheme } from '../../theme';
+import { FONTS, TAP, useTheme } from '../../theme';
 
 /** `game_players`-formen de delte lag-/flight-reglene leser. */
 function toTeamPlayers(players: readonly BundlePlayer[]): TeamPlayer[] {
@@ -115,6 +118,21 @@ function toTeamPlayers(players: readonly BundlePlayer[]): TeamPlayer[] {
     flight_number: p.flightNumber,
     withdrawn_at: p.withdrawnAt,
   }));
+}
+
+/**
+ * Spillerne i en fast rekkefølge: navn, så id.
+ *
+ * #3097 punkt 7: spørringen i `fetchGameBundle` har ingen `ORDER BY`, så
+ * Postgres svarer i den fysiske rekkefølgen, og en oppdatert rad får en ny
+ * plass i den. Uten dette flyttet spilleren seg i lista etter «Endre tee», og
+ * linja arrangøren hadde åpen, havnet et annet sted.
+ */
+function inStableOrder(players: readonly BundlePlayer[]): BundlePlayer[] {
+  return [...players].sort(
+    (a, b) =>
+      displayName(a).localeCompare(displayName(b), 'nb') || a.userId.localeCompare(b.userId),
+  );
 }
 
 /** Bekreft før en skriving som er vanskelig å angre. */
@@ -183,6 +201,11 @@ export function OrganiserSection({
    * `key` på seksjonen. Setter noen en key her senere, ryker vaksinen.
    */
   const [adjusting, setAdjusting] = useState(false);
+  // #3097 del 1: hvilken spillerlinje som er åpen. Nøkkelen er `userId`, aldri en
+  // indeks: bundelen hentes på nytt etter hver skriving, og en indeks ville pekt
+  // på en annen spiller når rekkefølgen flytter seg. Seksjonen holder tilstanden
+  // (som `adjusting`), så den overlever `onChanged`-refetchen.
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const { game } = bundle;
 
@@ -477,7 +500,7 @@ export function OrganiserSection({
       ) : null}
 
       <View style={[ui.card, styles.list]}>
-        {bundle.players.map((player, index) => {
+        {inStableOrder(bundle.players).map((player, index) => {
           const isMe = player.userId === userId;
           const canRemove = scheduled && !isCupGame;
           const canPull = canWithdraw && !isMe && player.withdrawnAt == null;
@@ -494,6 +517,47 @@ export function OrganiserSection({
           const rowTees = player.teeBoxId && !tees.some((t) => t.id === player.teeBoxId) ? [] : tees;
           const rowTee = rowTees.length > 0 ? playerTeeOf(rowTees, roundTee, player.teeBoxId) : null;
           const rowAvail = rowTee ? teeAvailability(rowTee) : playerAvail;
+
+          // #3097 del 1: linja er lukket som standard, og undertittelen sier det
+          // arrangøren trenger å se uten å åpne den.
+          const open = openId === player.userId;
+          const rowName = `${displayName(player)}${isMe ? ' (deg)' : ''}`;
+          // #3105: en spiller fra en annen tee enn rundens, som nettets «Rød tee».
+          const ownTeeName = player.teeBoxId && player.teeBoxName ? player.teeBoxName : null;
+          const teeName = ownTeeName ?? rowTee?.name ?? bundle.teeBoxName ?? null;
+          const subtitle: SubtitlePart[] = [];
+          if (scheduled) {
+            if (teeName) {
+              subtitle.push({
+                key: 'tee',
+                text: ownTeeName ? `${ownTeeName} tee` : teeName,
+                testID: ownTeeName ? `organiser-own-tee-${player.userId}` : undefined,
+              });
+            }
+            subtitle.push({ key: 'category', text: CATEGORY_TEXT.labels[teeChoiceFromDb(player.teeGender)] });
+          } else {
+            if (ownTeeName) {
+              subtitle.push({
+                key: 'tee',
+                text: `${ownTeeName} tee`,
+                testID: `organiser-own-tee-${player.userId}`,
+              });
+            }
+            if (player.teamNumber != null && modeRequiresTeamNumber(mode, teamSize)) {
+              subtitle.push({ key: 'team', text: TEAMS_TEXT.teamLabel(player.teamNumber) });
+            }
+            if (player.flightNumber != null) {
+              subtitle.push({ key: 'flight', text: TEAMS_TEXT.flightLabel(player.flightNumber) });
+            }
+            if (player.withdrawnAt != null) subtitle.push({ key: 'withdrawn', text: 'Trukket' });
+          }
+          subtitle.push({
+            key: 'accepted',
+            text: player.acceptedAt ? 'Bekreftet' : 'Ikke bekreftet',
+            testID: `organiser-accepted-${player.userId}`,
+            warn: !player.acceptedAt,
+          });
+          const showDot = scheduled && teeName != null;
           return (
             <View
               key={player.userId}
@@ -503,187 +567,209 @@ export function OrganiserSection({
               ]}
               testID={`organiser-row-${player.userId}`}
             >
-              <View style={styles.headerRow}>
+              <Tap
+                style={styles.line}
+                testID={`organiser-line-${player.userId}`}
+                accessibilityRole="button"
+                accessibilityLabel={`${rowName}, ${subtitle.map((part) => part.text).join(', ')}`}
+                accessibilityState={{ expanded: open }}
+                onPress={() => setOpenId((current) => (current === player.userId ? null : player.userId))}
+              >
                 <View style={styles.nameColumn}>
-                  <Text style={ui.body}>
-                    {displayName(player)}
-                    {isMe ? ' (deg)' : ''}
-                  </Text>
-                  {/* #3105: en spiller fra en annen tee enn rundens, som nettets «Rød tee». */}
-                  {player.teeBoxId && player.teeBoxName ? (
-                    <Text style={ui.muted} testID={`organiser-own-tee-${player.userId}`}>
-                      {`${player.teeBoxName} tee`}
+                  <Text style={ui.body}>{rowName}</Text>
+                  <View style={styles.subtitleRow}>
+                    {showDot && teeName ? (
+                      <TeeDot color={teeDotColor({ color: rowTee?.color ?? null, name: teeName })} />
+                    ) : null}
+                    <Text style={[ui.muted, styles.subtitleText]}>
+                      {subtitle.map((part, i) => (
+                        <Text key={part.key}>
+                          {i > 0 ? ' · ' : ''}
+                          <Text
+                            testID={part.testID}
+                            style={part.warn ? { color: colors.warningText } : undefined}
+                          >
+                            {part.text}
+                          </Text>
+                        </Text>
+                      ))}
+                    </Text>
+                  </View>
+                </View>
+                <View
+                  testID={`organiser-arrow-${player.userId}`}
+                  style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
+                >
+                  <ChevronIcon color={colors.muted} size={20} />
+                </View>
+              </Tap>
+
+              {open ? (
+                <View style={styles.detail} testID={`organiser-detail-${player.userId}`}>
+                  {scheduled ? (
+                    <View style={styles.teeRow}>
+                      <PlayerTeeSigns
+                        teeTestID={`organiser-tee-chip-${player.userId}`}
+                        categoryTestID={`organiser-tee-${player.userId}`}
+                        playerName={displayName(player)}
+                        tees={rowTees}
+                        roundTee={rowTees.length > 0 ? roundTee : null}
+                        teeBoxId={player.teeBoxId}
+                        category={teeChoiceFromDb(player.teeGender)}
+                        // Bundelen har ikke indeksen, så arket viser ikke banehandicapet her.
+                        hcpIndex={null}
+                        fallbackAvailability={playerAvail}
+                        fallbackRatings={playerRatings}
+                        disabled={busy}
+                        onTeeBox={(teeId) =>
+                          void run(async () => {
+                            const moved = await setPlayerTee(game.id, player.userId, teeId);
+                            if (!moved.ok) return moved;
+                            // Kategorien klemmes mot den nye teen, som nettets
+                            // `setPlayerTeeBox`: et sett teen ikke rater, stopper starten.
+                            const current = teeChoiceFromDb(player.teeGender);
+                            const newAvail = teeAvailability(rowTees.find((t) => t.id === teeId) ?? null);
+                            return clampGenderToTee(current, newAvail) === current
+                              ? moved
+                              : setPlayerTeeGender(game.id, player.userId, current, newAvail);
+                          })
+                        }
+                        onCategory={(g) => void run(() => setPlayerTeeGender(game.id, player.userId, g, rowAvail))}
+                      />
+                    </View>
+                  ) : null}
+
+                  {showTeams ? (
+                    <ChipRow
+                      label="Lag"
+                      values={teamOptions}
+                      selected={player.teamNumber}
+                      disabled={busy}
+                      testIDPrefix={`organiser-team-${player.userId}`}
+                      onPick={(n) => {
+                        setAdjusting(true);
+                        void run(() => setPlayerTeam(game.id, player.userId, n));
+                      }}
+                    />
+                  ) : null}
+
+                  {showFlights ? (
+                    <ChipRow
+                      label="Flight"
+                      values={flightOptions}
+                      selected={player.flightNumber}
+                      disabled={busy}
+                      testIDPrefix={`organiser-flight-${player.userId}`}
+                      onPick={(n) => {
+                        setAdjusting(true);
+                        void run(() => setPlayerFlight(game.id, player.userId, n));
+                      }}
+                    />
+                  ) : null}
+
+                  {canRemove || canPull || canUndo || canReopen ? (
+                    <View style={styles.actions}>
+                      {canRemove ? (
+                        // Ingen vakt mot å fjerne seg selv — hverken webbens action
+                        // eller RLS har en, og to flater med hver sin regel er verre
+                        // enn regelen selv. Cupkamper har ingen knapp: RLS (0178)
+                        // nekter slettingen, og spilleren byttes på cupsiden (#1937).
+                        <Tap
+                          style={styles.rowAction}
+                          hitSlop={ROW_ACTION_SLOP}
+                          disabled={busy}
+                          testID={`organiser-remove-${player.userId}`}
+                          onPress={() =>
+                            confirmThen(
+                              'Fjern spilleren?',
+                              `Du tar ${displayName(player)} ut av runden.`,
+                              'Fjern',
+                              () => void run(() => removePlayerFromGame(game.id, player.userId)),
+                            )
+                          }
+                        >
+                          <Text style={[ui.buttonSecondaryText, styles.rowActionText, { color: colors.danger }]}>
+                            Fjern
+                          </Text>
+                        </Tap>
+                      ) : null}
+
+                      {canPull ? (
+                        <Tap
+                          style={[styles.rowAction, rowQueueBlocked && styles.queueBlocked]}
+                          hitSlop={ROW_ACTION_SLOP}
+                          disabled={busy || rowQueueBlocked}
+                          testID={`organiser-withdraw-${player.userId}`}
+                          onPress={() =>
+                            confirmThen(
+                              'Trekk spilleren?',
+                              `${displayName(player)} teller ikke med i resultatene. Slagene blir liggende.`,
+                              'Trekk',
+                              () => void withdrawOther(player.userId),
+                            )
+                          }
+                        >
+                          <Text style={[ui.buttonSecondaryText, styles.rowActionText, { color: colors.danger }]}>
+                            {rowQueueSyncing ? queueSyncingLabel(rowQueue) : 'Trekk'}
+                          </Text>
+                        </Tap>
+                      ) : null}
+
+                      {canUndo ? (
+                        <Tap
+                          style={styles.rowAction}
+                          hitSlop={ROW_ACTION_SLOP}
+                          disabled={busy}
+                          testID={`organiser-undo-withdraw-${player.userId}`}
+                          onPress={() =>
+                            confirmThen(
+                              'Angre frafallet?',
+                              `${displayName(player)} teller med i resultatene igjen.`,
+                              'Angre',
+                              () => void run(() => undoWithdrawPlayer(game.id, player.userId)),
+                            )
+                          }
+                        >
+                          <Text style={[ui.buttonSecondaryText, styles.rowActionText]}>Angre trekk</Text>
+                        </Tap>
+                      ) : null}
+
+                      {/* #2220: alle leverte kort i en aktiv runde, også mitt eget og
+                          trukne spilleres, som på nettsiden. Porten er scorekort-rutas
+                          (#2215), som også varsler spilleren. I lagformatene med felles
+                          kort åpnes hele laget. */}
+                      {canReopen ? (
+                        <Tap
+                          style={styles.rowAction}
+                          hitSlop={ROW_ACTION_SLOP}
+                          disabled={busy}
+                          testID={`organiser-reopen-${player.userId}`}
+                          onPress={() =>
+                            confirmThen(
+                              REOPEN_SCORECARD.confirmTitle,
+                              reopenConfirmBody(displayName(player)),
+                              REOPEN_SCORECARD.confirmCta,
+                              () =>
+                                void run(
+                                  () => reopenScorecard(game.id, player.userId),
+                                  REOPEN_SCORECARD.done,
+                                ),
+                            )
+                          }
+                        >
+                          <Text style={[ui.buttonSecondaryText, styles.rowActionText]}>
+                            {REOPEN_SCORECARD.label}
+                          </Text>
+                        </Tap>
+                      ) : null}
+                    </View>
+                  ) : null}
+                  {canPull && rowQueueSyncing ? (
+                    <Text style={ui.muted} testID={`organiser-withdraw-${player.userId}-queue-guard`}>
+                      {queueGuardText(rowQueue)}
                     </Text>
                   ) : null}
                 </View>
-                <Text
-                  style={ui.muted}
-                  testID={`organiser-accepted-${player.userId}`}
-                >
-                  {player.acceptedAt ? 'Bekreftet' : 'Ikke bekreftet'}
-                </Text>
-              </View>
-
-              {scheduled ? (
-                <View style={styles.teeRow}>
-                  <PlayerTeeSigns
-                    teeTestID={`organiser-tee-chip-${player.userId}`}
-                    categoryTestID={`organiser-tee-${player.userId}`}
-                    playerName={displayName(player)}
-                    tees={rowTees}
-                    roundTee={rowTees.length > 0 ? roundTee : null}
-                    teeBoxId={player.teeBoxId}
-                    category={teeChoiceFromDb(player.teeGender)}
-                    // Bundelen har ikke indeksen, så arket viser ikke banehandicapet her.
-                    hcpIndex={null}
-                    fallbackAvailability={playerAvail}
-                    fallbackRatings={playerRatings}
-                    disabled={busy}
-                    onTeeBox={(teeId) =>
-                      void run(async () => {
-                        const moved = await setPlayerTee(game.id, player.userId, teeId);
-                        if (!moved.ok) return moved;
-                        // Kategorien klemmes mot den nye teen, som nettets
-                        // `setPlayerTeeBox`: et sett teen ikke rater, stopper starten.
-                        const current = teeChoiceFromDb(player.teeGender);
-                        const newAvail = teeAvailability(rowTees.find((t) => t.id === teeId) ?? null);
-                        return clampGenderToTee(current, newAvail) === current
-                          ? moved
-                          : setPlayerTeeGender(game.id, player.userId, current, newAvail);
-                      })
-                    }
-                    onCategory={(g) => void run(() => setPlayerTeeGender(game.id, player.userId, g, rowAvail))}
-                  />
-                </View>
-              ) : null}
-
-              {showTeams ? (
-                <ChipRow
-                  label="Lag"
-                  values={teamOptions}
-                  selected={player.teamNumber}
-                  disabled={busy}
-                  testIDPrefix={`organiser-team-${player.userId}`}
-                  onPick={(n) => {
-                    setAdjusting(true);
-                    void run(() => setPlayerTeam(game.id, player.userId, n));
-                  }}
-                />
-              ) : null}
-
-              {showFlights ? (
-                <ChipRow
-                  label="Flight"
-                  values={flightOptions}
-                  selected={player.flightNumber}
-                  disabled={busy}
-                  testIDPrefix={`organiser-flight-${player.userId}`}
-                  onPick={(n) => {
-                    setAdjusting(true);
-                    void run(() => setPlayerFlight(game.id, player.userId, n));
-                  }}
-                />
-              ) : null}
-
-              {canRemove || canPull || canUndo || canReopen ? (
-                <View style={styles.actions}>
-                  {canRemove ? (
-                    // Ingen vakt mot å fjerne seg selv — hverken webbens action
-                    // eller RLS har en, og to flater med hver sin regel er verre
-                    // enn regelen selv. Cupkamper har ingen knapp: RLS (0178)
-                    // nekter slettingen, og spilleren byttes på cupsiden (#1937).
-                    <Tap
-                      style={[ui.buttonSecondary, styles.rowAction]}
-                      hitSlop={ROW_ACTION_SLOP}
-                      disabled={busy}
-                      testID={`organiser-remove-${player.userId}`}
-                      onPress={() =>
-                        confirmThen(
-                          'Fjern spilleren?',
-                          `Du tar ${displayName(player)} ut av runden.`,
-                          'Fjern',
-                          () => void run(() => removePlayerFromGame(game.id, player.userId)),
-                        )
-                      }
-                    >
-                      <Text style={[ui.buttonSecondaryText, styles.rowActionText]}>Fjern</Text>
-                    </Tap>
-                  ) : null}
-
-                  {canPull ? (
-                    <Tap
-                      style={[ui.buttonSecondary, styles.rowAction, rowQueueBlocked && styles.queueBlocked]}
-                      hitSlop={ROW_ACTION_SLOP}
-                      disabled={busy || rowQueueBlocked}
-                      testID={`organiser-withdraw-${player.userId}`}
-                      onPress={() =>
-                        confirmThen(
-                          'Trekk spilleren?',
-                          `${displayName(player)} teller ikke med i resultatene. Slagene blir liggende.`,
-                          'Trekk',
-                          () => void withdrawOther(player.userId),
-                        )
-                      }
-                    >
-                      <Text style={[ui.buttonSecondaryText, styles.rowActionText]}>
-                        {rowQueueSyncing ? queueSyncingLabel(rowQueue) : 'Trekk'}
-                      </Text>
-                    </Tap>
-                  ) : null}
-
-                  {canUndo ? (
-                    <Tap
-                      style={[ui.buttonSecondary, styles.rowAction]}
-                      hitSlop={ROW_ACTION_SLOP}
-                      disabled={busy}
-                      testID={`organiser-undo-withdraw-${player.userId}`}
-                      onPress={() =>
-                        confirmThen(
-                          'Angre frafallet?',
-                          `${displayName(player)} teller med i resultatene igjen.`,
-                          'Angre',
-                          () => void run(() => undoWithdrawPlayer(game.id, player.userId)),
-                        )
-                      }
-                    >
-                      <Text style={[ui.buttonSecondaryText, styles.rowActionText]}>Angre trekk</Text>
-                    </Tap>
-                  ) : null}
-
-                  {/* #2220: alle leverte kort i en aktiv runde, også mitt eget og
-                      trukne spilleres, som på nettsiden. Porten er scorekort-rutas
-                      (#2215), som også varsler spilleren. I lagformatene med felles
-                      kort åpnes hele laget. */}
-                  {canReopen ? (
-                    <Tap
-                      style={[ui.buttonSecondary, styles.rowAction]}
-                      hitSlop={ROW_ACTION_SLOP}
-                      disabled={busy}
-                      testID={`organiser-reopen-${player.userId}`}
-                      onPress={() =>
-                        confirmThen(
-                          REOPEN_SCORECARD.confirmTitle,
-                          reopenConfirmBody(displayName(player)),
-                          REOPEN_SCORECARD.confirmCta,
-                          () =>
-                            void run(
-                              () => reopenScorecard(game.id, player.userId),
-                              REOPEN_SCORECARD.done,
-                            ),
-                        )
-                      }
-                    >
-                      <Text style={[ui.buttonSecondaryText, styles.rowActionText]}>
-                        {REOPEN_SCORECARD.label}
-                      </Text>
-                    </Tap>
-                  ) : null}
-                </View>
-              ) : null}
-              {canPull && rowQueueSyncing ? (
-                <Text style={ui.muted} testID={`organiser-withdraw-${player.userId}-queue-guard`}>
-                  {queueGuardText(rowQueue)}
-                </Text>
               ) : null}
             </View>
           );
@@ -866,6 +952,9 @@ export function OrganiserSection({
   );
 }
 
+/** Ett ledd i undertittelen under spillerens navn. */
+type SubtitlePart = { key: string; text: string; testID?: string; warn?: boolean };
+
 /** Én rad med tall-valg — lag eller flight. */
 function ChipRow({
   label,
@@ -922,18 +1011,24 @@ const styles = StyleSheet.create({
   // #2700: én rad per spiller, skilt med en varm hårlinje (designets
   // `--row-divider-warm`), i stedet for løse knapper mellom navnene.
   list: { borderRadius: 16, gap: 0, paddingVertical: 4 },
-  playerBlock: { gap: 8, paddingVertical: 12 },
-  heading: { marginBottom: 8 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  // Mindre piller i raden: 36 synlig, og 44 å treffe med `ROW_ACTION_SLOP`.
-  rowAction: { minHeight: 36, marginTop: 0, paddingHorizontal: 14 },
-  rowActionText: { fontSize: 14 },
-  headerRow: {
+  playerBlock: { paddingVertical: 0 },
+  // #3097 del 1: hele linja er trykkflaten, minst 44 høy.
+  line: {
+    minHeight: TAP,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 12,
+    paddingVertical: 10,
   },
+  subtitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  subtitleText: { flexShrink: 1 },
+  detail: { gap: 8, paddingBottom: 12 },
+  heading: { marginBottom: 8 },
+  // Små tekstknapper på én rad: 36 synlig, og 44 å treffe med `ROW_ACTION_SLOP`.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginLeft: -12 },
+  rowAction: { minHeight: 36, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  rowActionText: { fontSize: 14, fontFamily: FONTS.sansSemiBold },
   nameColumn: { flexShrink: 1, gap: 2 },
   rowButton: { alignSelf: 'flex-start', paddingHorizontal: 20 },
   iconLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },

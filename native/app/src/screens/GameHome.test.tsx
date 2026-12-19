@@ -1457,6 +1457,8 @@ describe('GameHome i en ligaflight (#2688)', () => {
 
   it('viser «Endre tee» til den som opprettet en planlagt runde', async () => {
     await renderFlight({ status: 'scheduled' });
+    // #3097: spillerlinjene er lukket til de trykkes.
+    await fireEvent.press(screen.getByTestId('organiser-line-ola'));
     expect(screen.getByTestId('organiser-tee-ola')).toBeTruthy();
   });
 
