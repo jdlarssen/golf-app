@@ -12,7 +12,7 @@
 // egen knapp (`action`). Krysset og et trykk utenfor lukker fortsatt.
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '../windowInsets';
 import { SETTINGS_TEXT } from '../../lib/readyCopy';
 import { fraunces, interLine, FONTS, sheetScrim, TAP, useTheme } from '../../theme';
 import { LukkIcon } from '../icons/Icons';
@@ -35,7 +35,8 @@ export function SettingsSheet({
   action?: { label: string; onPress: () => void; disabled?: boolean };
 }) {
   const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  // #3101: the window's inset, not the stack's (0 under the bottom menu).
+  const insets = useWindowInsets();
   if (!open) return null;
   return (
     <Modal transparent visible animationType="slide" onRequestClose={onClose}>
