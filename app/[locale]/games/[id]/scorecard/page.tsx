@@ -217,7 +217,7 @@ export default async function ScorecardPage({ params }: { params: Params }) {
       <div className="space-y-4">
         <Card className="px-4 py-3">
           <div className="text-xs text-muted">{tScorecard('playingFrom')}</div>
-          <div className="font-serif text-base text-text">
+          <div className="font-serif text-base text-text" data-testid="scorecard-tee">
             {myTee.name}
             <span className="ml-1.5 text-muted text-sm">
               ({genderLabel})

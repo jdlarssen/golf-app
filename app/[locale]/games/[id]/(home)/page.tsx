@@ -1497,7 +1497,7 @@ export default async function GameHomePage({
                   {game.courses.name}
                 </p>
                 {myTee && (
-                  <p className="text-xs text-muted mt-1.5 tabular-nums">
+                  <p className="text-xs text-muted mt-1.5 tabular-nums" data-testid="game-home-tee">
                     {t('teeInfo', { teeName: myTee.name })}
                     {playerRating
                       ? ` · Slope ${playerRating.slope} · CR ${formatCourseRating(playerRating.courseRating, locale)} · Par ${playerRating.par}`
@@ -1543,7 +1543,7 @@ export default async function GameHomePage({
                   {game.courses.name}
                 </p>
                 {myTee && (
-                  <p className="text-xs text-muted mt-1.5 tabular-nums">
+                  <p className="text-xs text-muted mt-1.5 tabular-nums" data-testid="game-home-tee">
                     {t('teeInfo', { teeName: myTee.name })}
                     {playerRating
                       ? ` · Slope ${playerRating.slope} · CR ${formatCourseRating(playerRating.courseRating, locale)} · Par ${playerRating.par}`

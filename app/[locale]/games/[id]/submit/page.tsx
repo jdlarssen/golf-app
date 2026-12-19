@@ -261,7 +261,7 @@ export default async function SubmitPage({
           <p className="font-serif text-[19px] font-medium tracking-[-0.01em] text-text">
             {localizeGameName(game.name, courseTee.courses?.name ?? null, locale)}
           </p>
-          <p className="text-xs text-muted mt-1.5">
+          <p className="text-xs text-muted mt-1.5" data-testid="submit-course-tee">
             {courseTee.courses?.name ?? t('unknownCourse')}
             {myTee
               ? ` · ${t('teePrefix')}${myTee.name}${playerRating ? `${t('parPrefix')}${playerRating.par}` : ''}`
