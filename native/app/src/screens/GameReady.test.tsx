@@ -6,9 +6,9 @@
 // med en offentlig lenke, at lenka er nettets, kopieringen, «Gå til spillet» og
 // en runde som alt er i gang («Nå», PR 4).
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Share } from 'react-native';
+import { Share, StyleSheet } from 'react-native';
 import type { GameReceipt, GameReceiptResult } from '../data/gameReceipt';
 import type { ScreenProps } from '../navigation';
 import { SessionProvider } from '../session';
@@ -173,6 +173,43 @@ describe('delingsknappene', () => {
     expect(screen.getByTestId('game-ready-copy-failed')).toHaveTextContent('Fikk ikke kopiert lenka. Prøv igjen.');
     expect(screen.getByTestId('game-ready-copy')).toHaveTextContent('Kopier lenke');
     error.mockRestore();
+  });
+});
+
+describe('knappene (#3097 tillegg 5, punkt 9)', () => {
+  const flat = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+  const textStyle = (id: string) => StyleSheet.flatten(within(screen.getByTestId(id)).getByText(/./).props.style);
+
+  it('har én hovedknapp, og «Del» og «Kopier lenke» er like store, rolige knapper', async () => {
+    await renderReady();
+    const share = flat('game-ready-share');
+    const copy = flat('game-ready-copy');
+    // Like store: samme høyde, bredde (flex), skriftstørrelse og ramme.
+    expect(share.minHeight).toBe(copy.minHeight);
+    expect(share.flex).toBe(copy.flex);
+    expect(share.borderWidth).toBe(copy.borderWidth);
+    expect(share.backgroundColor).toBe(copy.backgroundColor);
+    expect(textStyle('game-ready-share').fontSize).toBe(textStyle('game-ready-copy').fontSize);
+    expect(textStyle('game-ready-share').fontFamily).toBe(textStyle('game-ready-copy').fontFamily);
+
+    // Én hovedknapp: bare «Gå til spillet» er fylt med hovedfargen.
+    const primary = flat('game-ready-go-to-game');
+    expect(primary.backgroundColor).toBeTruthy();
+    expect(share.backgroundColor).not.toBe(primary.backgroundColor);
+    expect(copy.backgroundColor).not.toBe(primary.backgroundColor);
+    expect(primary.height).toBeGreaterThan(share.minHeight as number);
+    // De to rolige står på samme rad som søsken, hovedknappen under.
+    const row = screen.getByTestId('game-ready-share').parent;
+    expect(row).toBe(screen.getByTestId('game-ready-copy').parent);
+    expect(row).not.toBe(screen.getByTestId('game-ready-go-to-game').parent);
+  });
+
+  it('uten lenke står bare hovedknappen', async () => {
+    mockLoad = { ok: true, receipt: receipt({ registrationMode: 'invite_only' }) };
+    await renderReady();
+    expect(screen.getByTestId('game-ready-go-to-game')).toBeTruthy();
+    expect(screen.queryByTestId('game-ready-share')).toBeNull();
+    expect(screen.queryByTestId('game-ready-copy')).toBeNull();
   });
 });
 
