@@ -40,8 +40,8 @@ const SCORER_COLUMNS = `id, name, nickname, ${BOARD_USER_COLUMNS}`;
  * Nothing is told about a player who turned off «Del sjeldne slag med alle»
  * (`share_rare_shots`), or who is a guest or deleted (`leftOffTheBoards`).
  *
- * Runs once per game, inside the finish pipeline's claim, right after
- * `notifyFriendsOfAchievements`. It never throws and fails closed: a failed
+ * Runs once per game, inside the finish pipeline's claim, as the last step of
+ * the tail (after the weekly repeat). It never throws and fails closed: a failed
  * read of the opt-outs, the players, the league or the user list sends
  * nothing, and a failed read of one player's friends or blocks costs only that
  * player's notices. One failed `notify` never stops the others. Returns the
