@@ -70,6 +70,7 @@ import { fetchRosterCandidates, type RosterCandidate } from '../../data/createGa
 import { inviteToGame } from '../../data/inviteToGame';
 import { addGuestRows, type CreatedGuest } from '../../data/guests';
 import { toTeeBoxRatings } from '../../data/startBlock';
+import { effectiveTee } from '../../lib/effectiveTee';
 import type { BundlePlayer, GameBundle } from '../../data/gameBundle';
 import {
   addPlayerToGame,
@@ -463,6 +464,9 @@ export function OrganiserSection({
           const rowQueue = queueCountsFor({ playerId: player.userId });
           const rowQueueBlocked = isQueueBlocked(rowQueue);
           const rowQueueSyncing = rowQueue != null && rowQueueBlocked;
+          // #3105: teen spilleren spiller fra; kategorien sjekkes mot den.
+          const playerRatings = player.teeBoxId ? toTeeBoxRatings(effectiveTee(bundle, player).ratings) : teeRatings;
+          const playerAvail = player.teeBoxId ? teeAvailabilityOf(playerRatings) : teeAvail;
           return (
             <View
               key={player.userId}
@@ -473,10 +477,18 @@ export function OrganiserSection({
               testID={`organiser-row-${player.userId}`}
             >
               <View style={styles.headerRow}>
-                <Text style={ui.body}>
-                  {displayName(player)}
-                  {isMe ? ' (deg)' : ''}
-                </Text>
+                <View style={styles.nameColumn}>
+                  <Text style={ui.body}>
+                    {displayName(player)}
+                    {isMe ? ' (deg)' : ''}
+                  </Text>
+                  {/* #3105: en spiller fra en annen tee enn rundens, som nettets «Rød tee». */}
+                  {player.teeBoxId && player.teeBoxName ? (
+                    <Text style={ui.muted} testID={`organiser-own-tee-${player.userId}`}>
+                      {`${player.teeBoxName} tee`}
+                    </Text>
+                  ) : null}
+                </View>
                 <Text
                   style={ui.muted}
                   testID={`organiser-accepted-${player.userId}`}
@@ -491,12 +503,12 @@ export function OrganiserSection({
                     testID={`organiser-tee-${player.userId}`}
                     playerName={displayName(player)}
                     value={teeChoiceFromDb(player.teeGender)}
-                    availability={teeAvail}
-                    ratings={teeRatings}
+                    availability={playerAvail}
+                    ratings={playerRatings}
                     // Bundelen har ikke indeksen, så arket viser ikke banehandicapet her.
                     hcpIndex={null}
                     disabled={busy}
-                    onPick={(g) => void run(() => setPlayerTeeGender(game.id, player.userId, g, teeAvail))}
+                    onPick={(g) => void run(() => setPlayerTeeGender(game.id, player.userId, g, playerAvail))}
                   />
                 </View>
               ) : null}
@@ -878,6 +890,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  nameColumn: { flexShrink: 1, gap: 2 },
   rowButton: { alignSelf: 'flex-start', paddingHorizontal: 20 },
   iconLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   chipRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
