@@ -257,6 +257,21 @@ describe('wizardStatePersistence — gjenoppretting er best-effort', () => {
     expect(out.values.player_genders).toEqual({ p1: 'M' });
   });
 
+  it('#3105: en egen tee blir med bare for kjente spillere og tee-er banen har', () => {
+    const tee = COURSES[0]!.tee_boxes[0]!.id;
+    const draft = makeDraft({
+      values: {
+        ...makeDraft().values,
+        course_id: COURSES[0]!.id,
+        player_tee_boxes: { p1: tee, borte: tee, p2: 'tee-annen-bane' },
+      },
+    });
+
+    const out = reconcileWizardDraft(draft, { courses: COURSES, players });
+
+    expect(out.values.player_tee_boxes).toEqual({ p1: tee });
+  });
+
   it('beholder økt-gjester — de ligger ikke i players-propen', () => {
     const guest = player('gjest-1');
     const draft = makeDraft({

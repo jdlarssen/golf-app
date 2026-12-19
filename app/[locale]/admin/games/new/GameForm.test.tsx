@@ -1911,6 +1911,46 @@ describe('GameForm — #2209 tee-kategorien sendes for alle valgte spillere', ()
     expect(fd.getAll('player_u1_gender')).toEqual(['D']);
     expect(fd.getAll('player_u0_gender')).toEqual(['M']);
   });
+
+  it('#3105: sender spillerens egen tee, og tomt for rundens tee', () => {
+    const twoTees: CourseOption[] = [
+      {
+        ...COURSES[0]!,
+        tee_boxes: [
+          ...COURSES[0]!.tee_boxes,
+          { id: 'tee-2', name: 'Rød', has_mens: true, has_ladies: true, has_juniors: false },
+        ],
+      },
+    ];
+    const { container } = render(
+      <GameForm
+        courses={twoTees}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        initialValues={{
+          name: 'Skins-runden',
+          course_id: 'course-1',
+          tee_box_id: 'tee-1',
+          scheduled_tee_off_at: FUTURE_TEE_OFF,
+          game_mode: 'skins',
+          team_size: 1,
+          players: [
+            { user_id: 'u0', team_number: null, flight_number: null },
+            { user_id: 'u1', team_number: null, flight_number: null },
+          ],
+          player_tee_boxes: { u1: 'tee-2' },
+        }}
+        mode={{
+          kind: 'edit-scheduled',
+          gameId: 'game-1',
+          updateAction: NO_OP_UPDATE,
+        }}
+      />,
+    );
+
+    const fd = new FormData(container.querySelector('form')!);
+    expect(fd.getAll('player_u1_tee_box')).toEqual(['tee-2']);
+    expect(fd.getAll('player_u0_tee_box')).toEqual(['']);
+  });
 });
 
 describe('GameForm — «Rediger spill» på en klubb-turnering (#2433)', () => {

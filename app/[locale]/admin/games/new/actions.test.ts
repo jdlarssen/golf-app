@@ -709,6 +709,66 @@ describe('createAndPublishGame', () => {
     expect(lastRedirectType).toBe('replace');
   });
 
+  it('#3105: a player\'s own tee is written; the round\'s tee and a tee off the course are null', async () => {
+    supabaseMock = buildSupabaseMock(
+      [
+        { data: { is_admin: true }, error: null }, // gate
+        { data: [{ id: 'tee-1' }, { id: 'tee-red' }], error: null }, // the course's tees
+        { data: { id: 'new-game-3105' }, error: null }, // games.insert.select.single
+        { data: null, error: null }, // game_players.insert
+      ],
+    );
+    signIn('admin-1');
+
+    const { createAndPublishGame } = await import('./actions');
+
+    await expect(
+      createAndPublishGame(
+        fullPublishFormData({
+          player_u1_tee_box: 'tee-red',
+          player_u2_tee_box: 'tee-1',
+          player_u3_tee_box: 'tee-elsewhere',
+          player_u4_tee_box: '',
+        }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+
+    const teeRead = supabaseMock.__fromCalls.find(
+      (c) => c.table === 'tee_boxes' && c.method === 'eq',
+    );
+    expect(teeRead?.args).toEqual(['course_id', 'course-1']);
+    const insert = supabaseMock.__fromCalls.find(
+      (c) => c.table === 'game_players' && c.method === 'insert',
+    );
+    const rows = insert?.args[0] as Array<{ user_id: string; tee_box_id: string | null }>;
+    expect(Object.fromEntries(rows.map((r) => [r.user_id, r.tee_box_id]))).toEqual({
+      u0: null,
+      u1: 'tee-red',
+      u2: null,
+      u3: null,
+      u4: null,
+      u5: null,
+      u6: null,
+      u7: null,
+    });
+  });
+
+  it('#3105: no own tee in the form → the course\'s tees are not read', async () => {
+    supabaseMock = buildSupabaseMock(
+      [
+        { data: { is_admin: true }, error: null }, // gate
+        { data: { id: 'new-game-2' }, error: null }, // games.insert.select.single
+        { data: null, error: null }, // game_players.insert
+      ],
+    );
+    signIn('admin-1');
+
+    const { createAndPublishGame } = await import('./actions');
+
+    await expect(createAndPublishGame(fullPublishFormData())).rejects.toBeInstanceOf(RedirectError);
+    expect(supabaseMock.__fromCalls.some((c) => c.table === 'tee_boxes')).toBe(false);
+  });
+
   it('happy path (fourball publish): persists mode_config with allowance_pct from form', async () => {
     supabaseMock = buildSupabaseMock(
       [

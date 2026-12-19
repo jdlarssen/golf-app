@@ -667,3 +667,152 @@ describe('TeamsAssignmentSection — starttider per flight (#2451)', () => {
     expect(screen.queryByTestId('start-times')).toBeNull();
   });
 });
+
+// Type B (#3105): two chips per player row, the tee and the category, each
+// opening a bottom sheet. The prod example: three on yellow, one from red,
+// index 23,6 → course handicap 16 from red, 24 from yellow.
+describe('TeamsAssignmentSection — tee per spiller med to tegn (#3105)', () => {
+  const RATINGS = (slope: number, cr: number, ladies: [number, number] | null) => ({
+    slope_mens: slope,
+    course_rating_mens: cr,
+    par_total_mens: 72,
+    slope_ladies: ladies ? ladies[0] : null,
+    course_rating_ladies: ladies ? ladies[1] : null,
+    par_total_ladies: ladies ? 72 : null,
+    slope_juniors: null,
+    course_rating_juniors: null,
+    par_total_juniors: null,
+  });
+  const TEE_COURSES: CourseOption[] = [
+    {
+      id: 'course-b',
+      name: 'Bane B',
+      tee_boxes: [
+        { id: 'tee-white', name: 'Hvit', color: 'white', has_mens: true, has_ladies: false, has_juniors: false, ratings: RATINGS(131, 73.2, null) },
+        { id: 'tee-yellow', name: 'Gul', color: 'yellow', has_mens: true, has_ladies: true, has_juniors: false, ratings: RATINGS(125, 70.1, [128, 75.4]) },
+        { id: 'tee-red', name: 'Rød', color: 'red', has_mens: true, has_ladies: true, has_juniors: false, ratings: RATINGS(112, 64.6, [120, 69.3]) },
+      ],
+    },
+  ];
+  const TEE_PLAYERS: PlayerOption[] = [
+    { id: 'jorgen', name: 'Jørgen L.', nickname: null, hcp_index: 12.4, email: 'j@example.test', pending: false, gender: null, level: 'normal' },
+    { id: 'kari', name: 'Kari N.', nickname: null, hcp_index: 23.6, email: 'k@example.test', pending: false, gender: null, level: 'normal' },
+    { id: 'ola', name: 'Ola H.', nickname: null, hcp_index: 8.1, email: 'o@example.test', pending: false, gender: null, level: 'normal' },
+    { id: 'per', name: 'Per S.', nickname: null, hcp_index: 18, email: 'p@example.test', pending: false, gender: null, level: 'normal' },
+  ];
+
+  let state: GameFormState;
+  function TeeHarness() {
+    const s = useGameFormState({ players: TEE_PLAYERS, courses: TEE_COURSES });
+    useEffect(() => {
+      state = s;
+    });
+    return <TeamsAssignmentSection state={s} players={TEE_PLAYERS} hideNumbering />;
+  }
+
+  function setup(mode: GameMode = 'stableford') {
+    render(<TeeHarness />);
+    act(() => state.handleModeChange(mode));
+    act(() => state.setCourseId('course-b'));
+    act(() => state.setTeeBoxId('tee-yellow'));
+    act(() => {
+      for (const p of TEE_PLAYERS) state.togglePlayer(p.id);
+    });
+  }
+  const openSheet = () => screen.getByRole('dialog');
+
+  it('hver rad har tee-tegnet og kategoritegnet; ingen M/D/J-knapper', () => {
+    setup();
+    for (const p of TEE_PLAYERS) {
+      expect(screen.getByTestId(`tee-chip-${p.id}`)).toHaveTextContent('Gul');
+      expect(screen.getByTestId(`tee-chip-${p.id}`)).toHaveAttribute('data-deviates', 'false');
+      expect(screen.getByTestId(`category-chip-${p.id}`)).toHaveTextContent('Herre');
+    }
+    expect(screen.queryByRole('radio', { name: 'M' })).toBeNull();
+  });
+
+  it('tee-arket lister banens tee-er med tall; rød gjør tegnet grønt og gir 16 (fra Gul: 24)', () => {
+    setup();
+    fireEvent.click(screen.getByTestId('tee-chip-kari'));
+    const sheet = openSheet();
+    expect(within(sheet).getByRole('heading', { name: 'Kari N. spiller fra' })).toBeInTheDocument();
+    expect(within(sheet).getAllByRole('radio').map((r) => r.textContent)).toEqual([
+      'HvitCR 73,2 · Slope 131',
+      'Gul · rundens teeCR 70,1 · Slope 125',
+      'RødCR 64,6 · Slope 112',
+    ]);
+    expect(within(sheet).getByText('Banehandicap blir 24.')).toBeInTheDocument();
+
+    fireEvent.click(within(sheet).getByTestId('tee-option-tee-red'));
+
+    expect(state.playerTeeBoxes).toEqual({ kari: 'tee-red' });
+    expect(within(openSheet()).getByText('Banehandicap blir 16 (fra Gul: 24).')).toBeInTheDocument();
+    expect(screen.getByTestId('tee-chip-kari')).toHaveTextContent('Rød');
+    expect(screen.getByTestId('tee-chip-kari')).toHaveAttribute('data-deviates', 'true');
+    expect(screen.getByTestId('tee-chip-ola')).toHaveAttribute('data-deviates', 'false');
+  });
+
+  it('rundens tee i arket tar spilleren tilbake (ingen egen tee lagret)', () => {
+    setup();
+    act(() => state.setPlayerTeeBox('kari', 'tee-red'));
+    fireEvent.click(screen.getByTestId('tee-chip-kari'));
+    fireEvent.click(within(openSheet()).getByTestId('tee-option-tee-yellow'));
+    expect(state.playerTeeBoxes).toEqual({});
+    expect(screen.getByTestId('tee-chip-kari')).toHaveAttribute('data-deviates', 'false');
+  });
+
+  it('kategori-arket bytter kategorien som M/D/J-knappene gjorde; en kategori uten tall kan ikke velges', () => {
+    setup();
+    act(() => state.setPlayerTeeBox('kari', 'tee-red'));
+    fireEvent.click(screen.getByTestId('category-chip-kari'));
+    const sheet = openSheet();
+    expect(within(sheet).getByRole('heading', { name: 'Kari N. spiller som' })).toBeInTheDocument();
+    expect(within(sheet).getByTestId('category-option-D')).toHaveTextContent('CR 69,3 · Slope 120');
+    expect(within(sheet).getByTestId('category-option-J')).toHaveTextContent('mangler tall');
+    expect(within(sheet).getByTestId('category-option-J')).toBeDisabled();
+    expect(within(sheet).getByText('Tallene gjelder Rød. Banehandicap blir 16 (fra Gul: 24).')).toBeInTheDocument();
+
+    fireEvent.click(within(sheet).getByTestId('category-option-D'));
+
+    expect(state.teeChoiceFor('kari')).toBe('D');
+    expect(screen.getByTestId('category-chip-kari')).toHaveTextContent('Dame');
+  });
+
+  it('en tee som ikke rater kategorien klemmer spilleren, som et bytte av rundens tee', () => {
+    setup();
+    act(() => state.setPlayerGenders((prev) => ({ ...prev, kari: 'D' })));
+    act(() => state.setPlayerTeeBox('kari', 'tee-white'));
+    expect(state.teeChoiceFor('kari')).toBe('M');
+  });
+
+  it('nytt valg av rundens tee: en spiller med den som egen tee er ikke lenger et unntak', () => {
+    setup();
+    act(() => state.setPlayerTeeBox('kari', 'tee-red'));
+    act(() => state.setPlayerTeeBox('ola', 'tee-white'));
+    act(() => state.setTeeBoxId('tee-red'));
+    expect(state.playerTeeBoxes).toEqual({ ola: 'tee-white' });
+  });
+
+  it('bytte av bane nullstiller alle spillernes tee', () => {
+    setup();
+    act(() => state.setPlayerTeeBox('kari', 'tee-red'));
+    act(() => state.setCourseId('course-a'));
+    expect(state.playerTeeBoxes).toEqual({});
+  });
+
+  it('best ball har de to tegnene i flights-delen', () => {
+    setup('best_ball');
+    act(() => state.drawRandomTeams());
+    expect(screen.getByTestId('tee-chip-kari')).toHaveTextContent('Gul');
+    expect(screen.getByTestId('category-chip-kari')).toHaveTextContent('Herre');
+  });
+
+  it('en bane med én tee viser bare kategoritegnet', () => {
+    render(<Harness onState={(s) => { latest = s; }} />);
+    act(() => latest.handleModeChange('stableford'));
+    act(() => latest.setCourseId('course-a'));
+    act(() => latest.togglePlayer('p1'));
+    expect(screen.queryByTestId('tee-chip-p1')).toBeNull();
+    expect(screen.getByTestId('category-chip-p1')).toHaveTextContent('Herre');
+  });
+});

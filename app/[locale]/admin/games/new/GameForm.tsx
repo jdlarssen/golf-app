@@ -168,6 +168,11 @@ export type InitialValues = {
   /** Per-player tee selection. Missing key defaults to 'M' in the form state. */
   player_genders?: Record<string, 'M' | 'D' | 'J'>;
   /**
+   * #3105: a player's own tee where it differs from the round's (pid → tee
+   * id). A missing key = the round's tee.
+   */
+  player_tee_boxes?: Record<string, string>;
+  /**
    * #1009: gjester lagt til i veiviser-økta (skygge-brukere opprettet via
    * createGuestForWizard). De ligger ikke i den pre-fetchede `players`-lista,
    * så de må følge med når wizard-en bytter til full-form-visningen — ellers

@@ -127,6 +127,8 @@ export type EditGamePlayerRow = {
   team_number: number | null;
   flight_number: number | null;
   tee_gender: 'mens' | 'ladies' | 'juniors';
+  /** #3105: the player's own tee; null = the round's. Optional for older callers. */
+  tee_box_id?: string | null;
   /** #2322: read by «Rediger spill» to count active players without a flight. */
   withdrawn_at?: string | null;
 };
@@ -251,9 +253,11 @@ export function buildEditInitialValues(
   ).filter((id): id is SideCategoryId => validIds.has(id));
 
   const playerGenders: Record<string, 'M' | 'D' | 'J'> = {};
+  const playerTeeBoxes: Record<string, string> = {};
   for (const p of playerRows) {
     playerGenders[p.user_id] =
       p.tee_gender === 'ladies' ? 'D' : p.tee_gender === 'juniors' ? 'J' : 'M';
+    if (p.tee_box_id) playerTeeBoxes[p.user_id] = p.tee_box_id;
   }
 
   return {
@@ -293,6 +297,8 @@ export function buildEditInitialValues(
     // view of locked games.
     lock_side_tournament: false,
     player_genders: playerGenders,
+    // #3105: the players with their own tee; everyone else plays the round's.
+    player_tee_boxes: playerTeeBoxes,
     players: playerRows.map((p) => ({
       user_id: p.user_id,
       team_number: p.team_number,

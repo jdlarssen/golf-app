@@ -17,9 +17,10 @@
  *  - every other format (stableford, solo strokeplay, Wolf, Nassau, Skins,
  *    Bingo Bango Bongo, Nines, Round Robin, Acey Deucey) → only tee per player
  *
- * Tee per player shows in every format but best ball, which carries the M/D/J
- * toggle in its flights part (#2437). Which parts show is
- * `teamsAssignmentParts`.
+ * Tee per player shows in every format but best ball, which carries the
+ * player's chips in its flights part (#2437). Which parts show is
+ * `teamsAssignmentParts`. #3105: each row has two chips, the tee and the
+ * category, each opening a bottom sheet (`PlayerTeeChips`).
  *
  * Nummerering speiler GameForm-stacked-layouten («4. Lag», «5. Flights»,
  * «5. Tee per spiller»). Wizard-en kan be om å droppe det nummeriske
@@ -67,9 +68,7 @@ import { Button } from '@/components/ui/Button';
 import { CardSelect } from '@/components/ui/CardField';
 import { FormSection } from '@/components/ui/FormSection';
 import { MiniChip } from '@/components/ui/MiniChip';
-import { UNAVAILABLE_OPTION_CLASSES } from '@/components/ui/SegmentedField';
 import { SlotCard } from '@/components/ui/SlotCard';
-import { useRovingFocus } from '@/hooks/useRovingFocus';
 import {
   maxTeamsForSize,
   teamGridShape,
@@ -79,6 +78,7 @@ import { formatHcpDisplay } from '@/lib/handicap/signFormat';
 import { formatListLocale, formatNumber, formatTeeOffTimeLocale } from '@/lib/i18n/format';
 import { playerName, playerShortName } from '@/lib/names/playerName';
 import { teamsAssignmentParts } from '@/lib/wizard/teamsScreenRules';
+import { PlayerTeeChips } from './PlayerTeeChips';
 import { PlayerTile } from './PlayerTile';
 import { playerOptionShortName } from './playerLabels';
 
@@ -98,82 +98,6 @@ type Props = {
    */
   showSelectedCount?: boolean;
 };
-
-const GENDER_CATEGORIES = ['M', 'D', 'J'] as const;
-
-/**
- * M/D/J-kategorivelger for én spiller. Brukt to steder (flight-grid og
- * tee-per-spiller), så logikken for å disable en kategori tee-en mangler
- * rating for (#721) bor ett sted. En utilgjengelig kategori er `disabled`
- * med en forklarende `title`; klem-ved-tee-bytte i hooken sørger for at
- * ingen spiller står igjen på en utilgjengelig kategori.
- *
- * #2240: a radiogroup named after the player (roving tabindex + arrow keys),
- * and every selected category uses the primary pair — the old «J» fill
- * (bg-muted + text-text) read at 1.4:1, and «D» (accent + text) at 1.5:1 in
- * the dark theme.
- *
- * #2321: 44 × 44 px tiles as the step 4 artboards draw them, so the hit area
- * needs no tap-extend. An unavailable category is a dashed, faded tile
- * (`UNAVAILABLE_OPTION_CLASSES`, shared with the guest form's pills, #2437).
- */
-function PlayerGenderToggle({
-  pid,
-  teeChoiceFor,
-  setPlayerGenders,
-  teeGenderAvailability,
-  ariaLabel,
-  unavailableTitle,
-}: {
-  pid: string;
-  teeChoiceFor: GameFormState['teeChoiceFor'];
-  setPlayerGenders: GameFormState['setPlayerGenders'];
-  teeGenderAvailability: GameFormState['teeGenderAvailability'];
-  ariaLabel: string;
-  unavailableTitle: string;
-}) {
-  // #2209: the same value `PlayerTeeChoiceInputs` sends — what is shown is
-  // what the server gets.
-  const current = teeChoiceFor(pid);
-  const select = (g: (typeof GENDER_CATEGORIES)[number]) =>
-    setPlayerGenders((prev) => ({ ...prev, [pid]: g }));
-  const rovingProps = useRovingFocus(
-    GENDER_CATEGORIES,
-    current,
-    select,
-    (g) => !teeGenderAvailability[g],
-  );
-  return (
-    <div className="flex shrink-0 gap-1.5" role="radiogroup" aria-label={ariaLabel}>
-      {GENDER_CATEGORIES.map((g, idx) => {
-        const unavailable = !teeGenderAvailability[g];
-        const selected = current === g;
-        return (
-          <button
-            key={g}
-            {...rovingProps(idx)}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            disabled={unavailable}
-            title={unavailable ? unavailableTitle : undefined}
-            onClick={() => select(g)}
-            // pb-0.5: the letter sits 1 px higher in the 44 px tile, as the artboards draw it.
-            className={`flex h-11 w-11 items-center justify-center rounded-xl pb-0.5 font-sans text-sm font-semibold leading-[normal] transition-colors ${
-              unavailable
-                ? UNAVAILABLE_OPTION_CLASSES
-                : selected
-                  ? 'bg-primary text-white dark:text-bg'
-                  : 'border border-border bg-surface text-text hover:bg-primary-soft'
-            }`}
-          >
-            {g}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 /**
  * Which of the four parts (sides / team grid / flights / tee per player) the
@@ -373,9 +297,6 @@ export function TeamsAssignmentSection({
     selectedPlayerIds,
     teamByPlayer,
     flightByPlayer,
-    teeChoiceFor,
-    setPlayerGenders,
-    teeGenderAvailability,
     playersByTeam,
     isBestBall,
     isParStableford,
@@ -848,19 +769,12 @@ export function TeamsAssignmentSection({
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <PlayerGenderToggle
-                        pid={pid}
-                        teeChoiceFor={teeChoiceFor}
-                        setPlayerGenders={setPlayerGenders}
-                        teeGenderAvailability={teeGenderAvailability}
-                        ariaLabel={t('teeGroupAriaLabel', { name: shortName(p) })}
-                        unavailableTitle={t('categoryNotRated')}
-                      />
+                      <PlayerTeeChips pid={pid} player={p} name={fullName(p)} state={state} />
                       <CardSelect
                         size="compact"
                         labelHidden
                         // 112 px at the row's end; in a narrow panel (GameForm) the
-                        // row wraps and it drops below M/D/J, right-aligned, whole.
+                        // row wraps and it drops below the chips, right-aligned, whole.
                         wrapperClassName="ml-auto w-[112px]"
                         id={`${idPrefix}-flight-${pid}`}
                         data-testid={`flight-select-${pid}`}
@@ -923,14 +837,7 @@ export function TeamsAssignmentSection({
                   <span className="relative -top-px min-w-0 flex-1 truncate font-sans text-[15px] font-semibold leading-[normal] text-text">
                     {shortName(p)}
                   </span>
-                  <PlayerGenderToggle
-                    pid={pid}
-                    teeChoiceFor={teeChoiceFor}
-                    setPlayerGenders={setPlayerGenders}
-                    teeGenderAvailability={teeGenderAvailability}
-                    ariaLabel={t('teeGroupAriaLabel', { name: shortName(p) })}
-                    unavailableTitle={t('categoryNotRated')}
-                  />
+                  <PlayerTeeChips pid={pid} player={p} name={fullName(p)} state={state} />
                 </div>
               );
             })}

@@ -77,6 +77,7 @@ export type PersistedInitialValues = Pick<
   | 'side_ld_holes'
   | 'side_ctp_holes'
   | 'player_genders'
+  | 'player_tee_boxes'
   | 'extra_players'
   | 'players'
   | 'game_mode'
@@ -271,6 +272,9 @@ export function wizardDraftFromState({
       side_ld_holes: state.sideLdHoles,
       side_ctp_holes: state.sideCtpHoles,
       player_genders: state.playerGenders,
+      // #3105: optional, so an older draft without it reads as everyone on the
+      // round's tee, and WIZARD_DRAFT_VERSION stays.
+      player_tee_boxes: state.playerTeeBoxes,
       extra_players: state.extraPlayers,
       players: state.selectedPlayerIds.map((pid) => ({
         user_id: pid,
@@ -372,6 +376,18 @@ export function reconcileWizardDraft(
   if (values.player_genders) {
     values.player_genders = Object.fromEntries(
       Object.entries(values.player_genders).filter(([pid]) => knownIds.has(pid)),
+    );
+  }
+  // #3105: a player's own tee stays only while the player is known and the
+  // draft's course still lists the tee.
+  if (values.player_tee_boxes) {
+    const courseTees = new Set(
+      (courses.find((c) => c.id === values.course_id)?.tee_boxes ?? []).map((t) => t.id),
+    );
+    values.player_tee_boxes = Object.fromEntries(
+      Object.entries(values.player_tee_boxes).filter(
+        ([pid, teeId]) => knownIds.has(pid) && courseTees.has(teeId),
+      ),
     );
   }
 

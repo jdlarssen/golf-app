@@ -120,3 +120,24 @@ export function profileTeeGender(
 ): TeeGender {
   return teeChoiceToDb(resolveTeeGender(null, profile, teeAvailabilityOf(tee)));
 }
+
+/**
+ * #3105: the player's own tee as a form posts it (`player_${pid}_tee_box`,
+ * from `PlayerTeeChoiceInputs`). A tee id on the round's course = that tee.
+ * Empty, the round's own tee, or a tee the course does not list (a stale tab
+ * after a course change) = `null`, the round's tee — the column only holds an
+ * exception, and the database refuses a tee from another course. A field the
+ * form did not send = `undefined`: an edit keeps the stored tee.
+ */
+export function formPlayerTeeBox(
+  formData: FormData,
+  userId: string,
+  roundTeeId: string | null,
+  courseTeeIds: ReadonlySet<string>,
+): string | null | undefined {
+  const raw = formData.get(`player_${userId}_tee_box`);
+  if (raw === null) return undefined;
+  const teeId = String(raw).trim();
+  if (teeId === '' || teeId === roundTeeId || !courseTeeIds.has(teeId)) return null;
+  return teeId;
+}
