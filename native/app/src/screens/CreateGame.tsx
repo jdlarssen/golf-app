@@ -161,7 +161,12 @@ import {
   type ModeSetup,
   type TeeGenderUi,
 } from '../lib/wizardPayload';
-import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard, useKeyboardShown } from '../components/KeyboardInset';
+import {
+  KEYBOARD_SCROLL_PROPS,
+  KEYBOARD_TAP_PROPS,
+  useBottomInsetUnlessKeyboard,
+  useKeyboardShown,
+} from '../components/KeyboardInset';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, fraunces, interLine, useTheme } from '../theme';
@@ -1092,6 +1097,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     <ScrollView
       ref={scrollRef}
       {...KEYBOARD_SCROLL_PROPS}
+      {...KEYBOARD_TAP_PROPS}
       // #1954 D3: luften under innholdet står over systemlinja, og ikke mens tastaturet er oppe (useBottomInsetUnlessKeyboard).
       // Med brettet står systemlinja under brettet, ikke under innholdet.
       contentContainerStyle={[ui.scroll, { paddingBottom: trayShown ? trayHeight : 20 + bottomInset }]}
