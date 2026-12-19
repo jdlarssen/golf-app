@@ -130,7 +130,7 @@ describe('paritet med messages/no.json', () => {
 
   it('kategoriene i arket', () => {
     const form = source.game.players.guestForm;
-    expect(CATEGORY_TEXT.sheetTitle).toBe(form.teeLabel);
+    expect(CATEGORY_TEXT.sheetTitle('Kari N.')).toBe(fill(teams.categorySheetTitle, { name: 'Kari N.' }));
     expect(CATEGORY_TEXT.labels).toEqual({ M: form.teeMens, D: form.teeLadies, J: form.teeJuniors });
   });
 });

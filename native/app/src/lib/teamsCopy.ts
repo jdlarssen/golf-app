@@ -122,9 +122,9 @@ export const TEE_TEXT = {
     `${CATEGORY_TEXT.courseHandicap(value)} (fra ${roundTee}: ${plusHandicap(roundValue)})`,
 } as const;
 
-/** Kategoritegnet og arket (#3097 tillegg 3). Ordene fra `game.players.guestForm`. */
+/** Kategoritegnet og arket (#3097 tillegg 3). Ordene fra `game.players.guestForm` og `wizard.sections.teams`. */
 export const CATEGORY_TEXT = {
-  sheetTitle: 'Tee-kategori',
+  sheetTitle: (name: string) => `${name} spiller som`,
   labels: { M: 'Herre', D: 'Dame', J: 'Junior' } satisfies Record<TeeGenderUi, string>,
   // App-egen: tallene for teen i kategorien.
   rating: (courseRating: number, slope: number) =>

@@ -91,11 +91,10 @@ export function TeeCategorySign({
 
       <SettingsSheet
         open={open}
-        title={CATEGORY_TEXT.sheetTitle}
+        title={CATEGORY_TEXT.sheetTitle(playerName)}
         onClose={() => setOpen(false)}
         testID={`${testID}-sheet`}
       >
-        <Text style={[styles.who, { color: colors.muted }]}>{playerName}</Text>
         <View style={[styles.list, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           {CATEGORIES.map((g, i) => {
             const selected = g === value;
@@ -164,7 +163,6 @@ const styles = StyleSheet.create({
   },
   signText: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold },
   dimmed: { opacity: 0.5 },
-  who: { ...interLine(13, 18), marginBottom: 10 },
   list: { borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   option: { minHeight: 56, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12 },
   optionText: { flex: 1, gap: 2 },
