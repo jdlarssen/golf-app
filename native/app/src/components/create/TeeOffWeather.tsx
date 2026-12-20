@@ -75,7 +75,8 @@ export function TeeOffWeather({ courseId, teeOffIso, zone }: { courseId: string;
       </View>
       <Tap
         accessibilityRole="link"
-        accessibilityLabel={WEATHER_TEXT.credit}
+        // Both sentences, as the web reads them: a label replaces the text inside.
+        accessibilityLabel={`${WEATHER_TEXT.credit} ${WEATHER_TEXT.creditNote}`}
         onPress={() => {
           void Linking.openURL(YR_URL).catch(() => {});
         }}
