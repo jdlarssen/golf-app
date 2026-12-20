@@ -1,5 +1,5 @@
 // #3113 (Type A): linjene over kortet etter runden.
-import { roundCardResultLine, roundCardSubtitle } from './roundCardCopy';
+import { roundCardResultLine, roundCardSubtitle, vsParSpoken } from './roundCardCopy';
 
 const totals = { played: 18, holeCount: 18, brutto: 85, netto: 69, points: 29 };
 
@@ -32,5 +32,16 @@ describe('roundCardSubtitle', () => {
     expect(roundCardSubtitle('Byneset', 'Gul')).toBe('Byneset · Gul tee');
     expect(roundCardSubtitle('Byneset', null)).toBe('Byneset');
     expect(roundCardSubtitle(null, null)).toBeNull();
+  });
+});
+
+// #3042 K16-1: «+14» og «E» leses som tegn; skjermleseren får tavlas ord.
+describe('vsParSpoken', () => {
+  it.each([
+    [14, '14 over par'],
+    [-2, '2 under par'],
+    [0, 'På par'],
+  ])('%i → %s', (vsPar, spoken) => {
+    expect(vsParSpoken(vsPar)).toBe(spoken);
   });
 });

@@ -134,6 +134,7 @@ export function RoundCard({ route, navigation }: ScreenProps<'RoundCard'>) {
           rows={['strokes', ...card.valueRows]}
           showNet={showsNetTotal({ revealActive: card.revealActive })}
           showPoints={points}
+          showVsPar
           testID="round-card"
         />
       ) : null}
