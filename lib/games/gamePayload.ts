@@ -2616,7 +2616,10 @@ export function buildGameInsertPayload(
   });
   if ('errorCode' in signup) return errorPayload(signup.errorCode);
 
-  const teamNames = parseTeamNamesFromForm(formData);
+  const teamNames = parseTeamNamesFromForm(
+    formData,
+    players.flatMap((p) => (p.team_number == null ? [] : [p.team_number])),
+  );
   if ('errorCode' in teamNames) return errorPayload(teamNames.errorCode);
 
   return {
@@ -2634,24 +2637,24 @@ export function buildGameInsertPayload(
     repeat_weekly: parseRepeatWeekly(formData, opts.repeatAllowed),
     tee_interval_minutes: parseTeeInterval(formData, gameMode, opts.teeIntervalAllowed),
     ...signup,
-    team_names: buildTeamNamesPayload(
-      teamNames.names,
-      players.flatMap((p) => (p.team_number == null ? [] : [p.team_number])),
-    ),
+    team_names: buildTeamNamesPayload(teamNames.names, Object.keys(teamNames.names).map(Number)),
   };
 }
 
 /**
- * #2479: the `team_name_<N>` fields, checked by the signup's rule
- * (`validateTeamCardName`). An empty field is no name.
+ * #2479: the `team_name_<N>` fields of the teams that have players, checked by
+ * the signup's rule (`validateTeamCardName`). An empty field is no name, and a
+ * name on a team without players is not read. Only `get` is used: the app
+ * feeds this builder a shim with `get`/`getAll` (`asSharedFormData`).
  */
 function parseTeamNamesFromForm(
   formData: FormData,
+  teamsWithPlayers: readonly number[],
 ): { names: TeamNames } | { errorCode: GameValidationErrorCode } {
   const names: TeamNames = {};
-  for (const [key, raw] of formData.entries()) {
-    const m = /^team_name_([1-9][0-9]{0,8})$/.exec(key);
-    if (!m || typeof raw !== 'string') continue;
+  for (const team of new Set(teamsWithPlayers)) {
+    const raw = formData.get(`team_name_${team}`);
+    if (typeof raw !== 'string') continue;
     const error = validateTeamCardName(raw);
     if (error) {
       return {
@@ -2659,7 +2662,7 @@ function parseTeamNamesFromForm(
       };
     }
     const name = normaliseTeamNameInput(raw);
-    if (name !== null) names[Number(m[1])] = name;
+    if (name !== null) names[team] = name;
   }
   return { names };
 }

@@ -1428,8 +1428,17 @@ describe('buildGameInsertPayload — texas_scramble (issue #44)', () => {
       expect(build({ team_name_1: 'x'.repeat(40) }).team_names).toEqual({ '1': 'x'.repeat(40) });
     });
 
-    it('a field that is not team_name_<positive number> is ignored', () => {
-      expect(build({ team_name_0: 'Null', team_name_x: 'Bokstav' }).team_names).toEqual({});
+    it('a field that is not team_name_<team with players> is ignored, also when too short', () => {
+      const result = build({ team_name_0: 'Null', team_name_x: 'Bokstav', team_name_3: 'ab' });
+      expect(result.errorCode).toBeUndefined();
+      expect(result.team_names).toEqual({});
+    });
+
+    it('reads the fields with get() only (the app feeds a get/getAll shim)', () => {
+      const form = texasFd({ teamSize: '2', handicapPct: '25', players: four, extras: { team_name_2: 'Gutta' } });
+      // The app's `asSharedFormData` has only these two; the cast stands in for it.
+      const shim = { get: (k: string) => form.get(k), getAll: (k: string) => form.getAll(k) } as unknown as FormData;
+      expect(buildGameInsertPayload(shim, 'publish').team_names).toEqual({ '2': 'Gutta' });
     });
   });
 
