@@ -358,6 +358,13 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // #2479: the names typed on the team cards, raw. The shared builder trims
   // them and keeps only the teams with players.
   const [teamNames, setTeamNames] = useState<TeamNames>({});
+  // The team assignment is reset on a new format or team size (below). #2479:
+  // the names belong to the teams and go with them, so an old name never blocks
+  // «Neste» or lands on another format's team (a single's side has no field).
+  const clearTeams = useCallback(() => {
+    setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null, flightNumber: null })));
+    setTeamNames({});
+  }, []);
   const [busy, setBusy] = useState(false);
   // #1954 D2: runde-id-en lages én gang per veiviser. Når publiseringen når
   // tidstaket etter at serveren lagret, treffer neste trykk den samme raden i
@@ -595,7 +602,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       // Lag betyr forskjellige ting per format (fire lag i best ball, to sider
       // i matchplay). Et tall fra forrige format ville vært feil her, så
       // tildelingen nullstilles — spillerne selv står.
-      setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null, flightNumber: null })));
+      clearTeams();
       // Oppsettet nullstilles av samme grunn: feltene er modus-spesifikke, og
       // de fleste har ingen UI utenfor sitt eget format. `stablefordTeamSize`
       // var det verste tilfellet (se `isParStableford`), men en allowance eller
@@ -611,7 +618,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         nameTouched ? prev : { ...prev, name: defaultGameName(mode) },
       );
     },
-    [gameMode, intent, nameTouched, playerCount],
+    [clearTeams, gameMode, intent, nameTouched, playerCount],
   );
 
   // #373, #2435: et nytt antall som formatet ikke går opp med, tar bort valget,
@@ -625,19 +632,19 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         setGameMode(null);
         setSetup({});
         setSetupText({ allowance: '', krPerUnit: '' });
-        setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null, flightNumber: null })));
+        clearTeams();
         return;
       }
       const patch = teamSizeForCount(gameMode, setup, next);
       if (Object.keys(patch).length === 0) return;
-      setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null, flightNumber: null })));
+      clearTeams();
       setSetup((prev) => ({ ...prev, ...patch }));
       // Ny lagstørrelse, ny standard for lag-handicap, som når kortet trykkes.
       if (patch.teamSize !== undefined && isScrambleFamily(gameMode)) {
         setSetupText((prev) => ({ ...prev, allowance: '' }));
       }
     },
-    [gameMode, setup],
+    [clearTeams, gameMode, setup],
   );
 
   const togglePlayer = useCallback(
@@ -704,11 +711,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         patch.teamSize !== undefined &&
         patch.teamSize !== effectiveTeamSize(gameMode, setup)
       ) {
-        setPicked((prev) => prev.map((p) => ({ ...p, teamNumber: null, flightNumber: null })));
+        clearTeams();
       }
       setSetup((prev) => ({ ...prev, ...patch }));
     },
-    [gameMode, setup],
+    [clearTeams, gameMode, setup],
   );
 
   // #3097 PR 5: lagskjermen gir nye lag og flights for lista. Kategoriene står.
