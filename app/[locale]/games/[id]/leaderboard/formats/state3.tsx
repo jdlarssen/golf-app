@@ -92,7 +92,10 @@ export async function renderState3(opts: {
               {idx + 1}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-serif text-[15px] font-medium tracking-[-0.005em] text-text">
+              <p
+                className="truncate font-serif text-[15px] font-medium tracking-[-0.005em] text-text"
+                title={teamDisplayName(teamNames, team.teamNumber, (n) => tc('teamLabel', { number: n }))}
+              >
                 {teamDisplayName(teamNames, team.teamNumber, (n) => tc('teamLabel', { number: n }))}
               </p>
               <p className="mt-0.5 truncate font-sans text-[11.5px] text-muted">

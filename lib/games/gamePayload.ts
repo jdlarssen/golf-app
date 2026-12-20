@@ -2616,9 +2616,15 @@ export function buildGameInsertPayload(
   });
   if ('errorCode' in signup) return errorPayload(signup.errorCode);
 
+  // #2479: only a format with teams of two or more names them. Singles
+  // matchplay's sides, solo formats and Wolf/Round Robin's rotation slots
+  // (team_number without team_size) never carry a name, also when the form
+  // still posts one from a team format the organiser switched away from.
+  const namedTeamFormat =
+    ((modeResult.mode_config as { team_size?: number }).team_size ?? 0) >= 2;
   const teamNames = parseTeamNamesFromForm(
     formData,
-    players.flatMap((p) => (p.team_number == null ? [] : [p.team_number])),
+    namedTeamFormat ? players.flatMap((p) => (p.team_number == null ? [] : [p.team_number])) : [],
   );
   if ('errorCode' in teamNames) return errorPayload(teamNames.errorCode);
 

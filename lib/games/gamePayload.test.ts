@@ -1434,6 +1434,23 @@ describe('buildGameInsertPayload — texas_scramble (issue #44)', () => {
       expect(result.team_names).toEqual({});
     });
 
+    it('a format without teams of two keeps no names (singles matchplay)', () => {
+      const form = fd({
+        name: 'Duell',
+        course_id: 'c1',
+        tee_box_id: 't1',
+        game_mode: 'singles_matchplay',
+        player_0_id: 'a',
+        player_0_team: '1',
+        player_1_id: 'b',
+        player_1_team: '2',
+        team_name_1: 'Slicerne',
+      });
+      const result = buildGameInsertPayload(form, 'publish');
+      expect(result.errorCode).toBeUndefined();
+      expect(result.team_names).toEqual({});
+    });
+
     it('reads the fields with get() only (the app feeds a get/getAll shim)', () => {
       const form = texasFd({ teamSize: '2', handicapPct: '25', players: four, extras: { team_name_2: 'Gutta' } });
       // The app's `asSharedFormData` has only these two; the cast stands in for it.
