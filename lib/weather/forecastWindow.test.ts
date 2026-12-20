@@ -110,6 +110,20 @@ describe('forecastWindow', () => {
     expect(windowClock(weather!.toIso, 'Europe/Oslo', '.')).toBe('4');
   });
 
+  it('starts where the forecast starts when tee-off is earlier', () => {
+    // Steps from 08Z; tee-off 07:15 → window 07:15–13:15, but the data starts at 08:00.
+    expect(forecastWindow(hourly(8, 10), '2026-12-21T07:15:00Z')).toMatchObject({
+      fromIso: '2026-12-21T08:00:00.000Z',
+      toIso: '2026-12-21T13:15:00.000Z',
+    });
+  });
+
+  it('takes the earlier 6-hour step when two cover the window equally', () => {
+    // 06–12 (1 mm) and 12–18 (5 mm); tee-off 09 → window 09–15: 3 h each → the first, 1 mm.
+    const steps = [step('2026-12-24T06:00:00Z', 6, 3, 1), step('2026-12-24T12:00:00Z', 6, 4, 5)];
+    expect(forecastWindow(steps, '2026-12-24T09:00:00Z')?.precipMm).toBe(1);
+  });
+
   it('is null more than 1 hour before the first step, without steps, or without a time', () => {
     const steps = hourly(8, 10);
     expect(forecastWindow(steps, '2026-12-21T07:15:00Z')).not.toBeNull();
@@ -158,6 +172,13 @@ describe('the line’s numbers', () => {
   it('writes one temperature when low and high are equal', () => {
     expect(tempRangeText({ tempMinC: 4, tempMaxC: 7 })).toBe('4–7');
     expect(tempRangeText({ tempMinC: 4, tempMaxC: 4 })).toBe('4');
+  });
+
+  it('writes a real minus sign, and «til» when the range goes below zero', () => {
+    expect(tempRangeText({ tempMinC: -3, tempMaxC: -1 })).toBe('\u22123 til \u22121');
+    expect(tempRangeText({ tempMinC: -2, tempMaxC: 3 })).toBe('\u22122 til 3');
+    expect(tempRangeText({ tempMinC: -2, tempMaxC: 3 }, 'to')).toBe('\u22122 to 3');
+    expect(tempRangeText({ tempMinC: -4, tempMaxC: -4 })).toBe('\u22124');
   });
 
   it('writes the clock without a leading zero, and minutes only when there are some', () => {
