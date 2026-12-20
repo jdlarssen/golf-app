@@ -12,6 +12,7 @@ import type { GameStatus } from '../../../../lib/games/status';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import { revealState, shouldHideNetto, type ScoreVisibility } from '../../../../lib/games/visibility';
 import { fullHandicapNet } from '../../../../lib/scorecard/cardStats';
+import { playerStrokeHandicap } from '../../../../lib/scoring/allocatedStrokes';
 import {
   buildScorecardGrid,
   stablefordPointsFnFor,
@@ -25,7 +26,7 @@ import { nameLookup } from './leaderboardModel';
 import { findInRoster, toRoster, type RosterEntry } from './roster';
 import { scorecardHandicapPart, type HandicapPart } from './scorecardHeader';
 import { buildScorecardRows, type ScorecardRow, type ScorecardTotals } from './scorecardRows';
-import { matchCourseHandicaps } from './scoringContext';
+import { asModeConfig, matchCourseHandicaps } from './scoringContext';
 import { gameHoles } from './segmentRound';
 import {
   buildTeamCards,
@@ -116,6 +117,15 @@ export function playerCardFor({
   );
   const pointsFn = revealActive ? null : stablefordPointsFnFor(mode);
   const grid = buildScorecardGrid({ rows, pointsFn });
+  // #3042 K16-5: handicapet runden ga eierens egne slag. Fourball og Round
+  // Robin fryser det fulle tallet og tar prosenten fra configen, så den frosne
+  // kolonnen alene ville sagt «100 %» der.
+  const cfg = asModeConfig(mode, bundle.game.modeConfig);
+  const frozen = owner.player.courseHandicap;
+  const playingHandicap =
+    frozen == null || cfg == null
+      ? frozen
+      : playerStrokeHandicap(mode, cfg, frozen, owner.player.rawCourseHandicap ?? null);
 
   return {
     owner,
@@ -142,7 +152,7 @@ export function playerCardFor({
       ? null
       : fullHandicapNet({
           grid,
-          courseHandicap: owner.player.courseHandicap,
+          playingHandicap,
           fullCourseHandicap: owner.player.fullCourseHandicap,
           teamCard: teamMode || sharedHoles,
           wholeRound: bundle.game.holeSegment === 'full',
