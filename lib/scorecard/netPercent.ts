@@ -26,14 +26,17 @@ export function snapNetPercent(value: number): number {
 /**
  * The playing handicap at `percent` of the full course handicap. Takes the
  * unrounded course handicap the start froze (`raw_course_handicap`), or the
- * full integer for a round started before that column existed.
+ * full integer for a round started before that column existed. A league
+ * flight's cap on the strokes (`hcp_max_strokes`, #2660) is the round's rule
+ * too, so it holds at every percentage.
  */
 export function playingHandicapAt(opts: {
   percent: number;
   rawCourseHandicap: number | null;
   fullCourseHandicap: number;
+  maxStrokes: number | null;
 }): number {
-  return playingHandicapFromRaw(opts.rawCourseHandicap ?? opts.fullCourseHandicap, opts.percent);
+  return playingHandicapFromRaw(opts.rawCourseHandicap ?? opts.fullCourseHandicap, opts.percent, opts.maxStrokes);
 }
 
 export interface NetPercentRow {

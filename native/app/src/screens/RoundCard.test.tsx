@@ -234,7 +234,9 @@ describe('bryteren for nettoprosent', () => {
     mockScreen.bundle = homeBundle({
       game: stroke85,
       players: [
-        homePlayer({ userId: 'me', name: 'Meg Selv', courseHandicap: 15, rawCourseHandicap: 18, fullCourseHandicap: 18 }),
+        // Frosset 15, mens 85 % av det fulle tallet i dag ville gitt 17: kortet
+        // på rundens prosent skal vise de frosne tallene, ikke regne dem på nytt.
+        homePlayer({ userId: 'me', name: 'Meg Selv', courseHandicap: 15, rawCourseHandicap: 20, fullCourseHandicap: 20 }),
         homePlayer({ userId: 'kari', name: 'Kari Nord', courseHandicap: 18, flightNumber: 2 }),
       ],
     });
@@ -274,17 +276,17 @@ describe('bryteren for nettoprosent', () => {
     await settled('round-card-screen');
     await fireEvent.press(screen.getByTestId('total-netto-toggle'));
 
-    // 100 %: 18 slag, ett på hvert hull.
+    // 100 %: 20 slag, ett på hvert hull og to på indeks 1 og 2.
     await nudge('increment', 3);
     expect(screen.getByText('Netto 100 %')).toBeTruthy();
-    expect(screen.getByTestId('total-netto')).toHaveTextContent('72');
-    expect(dots()).toBe(18);
+    expect(screen.getByTestId('total-netto')).toHaveTextContent('70');
+    expect(dots()).toBe(20);
 
-    // 50 %: 9 slag, på hullene med indeks 1–9.
+    // 50 %: 10 slag, på hullene med indeks 1–10.
     await nudge('decrement', 10);
     expect(screen.getByText('Netto 50 %')).toBeTruthy();
-    expect(screen.getByTestId('total-netto')).toHaveTextContent('81');
-    expect(dots()).toBe(9);
+    expect(screen.getByTestId('total-netto')).toHaveTextContent('80');
+    expect(dots()).toBe(10);
     expect(screen.getByTestId('total-brutto')).toHaveTextContent('90');
     expect(screen.getByTestId('total-brutto-vs-par')).toHaveTextContent('+18');
 
@@ -292,7 +294,7 @@ describe('bryteren for nettoprosent', () => {
     await fireEvent.press(screen.getByTestId('total-netto-toggle'));
     expect(screen.queryByTestId('net-percent-panel')).toBeNull();
     expect(screen.getByText('Netto 50 %')).toBeTruthy();
-    expect(screen.getByTestId('total-netto')).toHaveTextContent('81');
+    expect(screen.getByTestId('total-netto')).toHaveTextContent('80');
 
     // «Tilbake til runden» gir rundens frosne tall igjen.
     await fireEvent.press(screen.getByTestId('total-netto-toggle'));

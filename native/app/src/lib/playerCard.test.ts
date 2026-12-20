@@ -11,17 +11,18 @@ import type { GameStatus } from '../../../../lib/games/status';
 import { revealState, shouldHideNetto, type ScoreVisibility } from '../../../../lib/games/visibility';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import { buildScorecardGrid, stablefordPointsFnFor } from '../../../../lib/scorecard/scorecardGrid';
-import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
+import { matchStrokeHandicap, playerStrokeHandicap } from '../../../../lib/scoring/allocatedStrokes';
+import { MODE_LABELS, type GameMode, type GameModeConfig, type ScoringGender } from '../../../../lib/scoring/modes/types';
 import { modeCollapsesToTeamCard } from '../../../../lib/scoring/modes/types';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
 import { holeScores, homeBundle, homePlayer } from '../test/homeFixtures';
 import { nameLookup } from './leaderboardModel';
-import { playerCardFor } from './playerCard';
+import { DIFFERENCE_MATCH_MODES, playerCardFor } from './playerCard';
 import { findInRoster, toRoster } from './roster';
 import { scorecardHandicapPart } from './scorecardHeader';
 import { buildScorecardRows } from './scorecardRows';
-import { matchCourseHandicaps } from './scoringContext';
+import { asModeConfig, matchCourseHandicaps } from './scoringContext';
 import { gameHoles } from './segmentRound';
 import {
   buildTeamCards,
@@ -123,6 +124,11 @@ describe('playerCardFor', () => {
 
   it.each([
     ['stableford på 100 %', 'stableford', { kind: 'stableford', team_size: 1, points_table: 'standard' }, 100],
+    ['netto skins (100 %)', 'skins', { kind: 'skins', team_size: 1, skins_scoring: 'net' }, 100],
+    ['netto shamble', 'shamble', { kind: 'shamble', team_size: 2, teams_count: 1, shamble_scoring: 'net' }, 100],
+    // Brutto gir 0 slag: netto er brutto, og en bryter ville gitt slag likevel.
+    ['brutto skins', 'skins', { kind: 'skins', team_size: 1, skins_scoring: 'gross' }, null],
+    ['brutto shamble', 'shamble', { kind: 'shamble', team_size: 2, teams_count: 1, shamble_scoring: 'gross' }, null],
     ['texas scramble (lagkort)', 'texas_scramble', { kind: 'texas_scramble', team_size: 2, teams_count: 1, team_handicap_pct: 25 }, null],
     ['singel matchplay', 'singles_matchplay', { kind: 'singles_matchplay', team_size: 1, teams_count: 2 }, null],
     ['fourball', 'fourball_matchplay', { kind: 'fourball_matchplay', team_size: 2, teams_count: 2, allowance_pct: 90 }, null],
@@ -136,6 +142,33 @@ describe('playerCardFor', () => {
     });
     const scores = ['me', 'kari'].flatMap((id) => holeScores('g-live', id, 18, 5));
     expect(playerCardFor({ bundle, scores, ownerId: 'me' })!.netPercent?.roundPercent ?? null).toBe(roundPercent);
+  });
+
+  it('bryteren: en ligaflight tar med taket på slag', () => {
+    const bundle = homeBundle({
+      game: {
+        ...finished,
+        gameMode: 'stableford',
+        modeConfig: { kind: 'stableford', team_size: 1, points_table: 'standard' },
+        hcpAllowancePct: 85,
+        hcpMaxStrokes: 32,
+      },
+      players: [homePlayer({ userId: 'me', courseHandicap: 32, rawCourseHandicap: 54, fullCourseHandicap: 54 })],
+    });
+    const scores = holeScores('g-live', 'me', 18, 6);
+    expect(playerCardFor({ bundle, scores, ownerId: 'me' })!.netPercent).toMatchObject({ roundPercent: 85, maxStrokes: 32 });
+  });
+
+  // To hjem for «hvilke format gir slag av forskjellen i matchen»: listen her
+  // og `isDifferenceMatch` i lib/scoring. Testen låser at de er enige.
+  it('DIFFERENCE_MATCH_MODES er formatene der matchen gir andre slag enn spillerens eget tall', () => {
+    const differs = (Object.keys(MODE_LABELS) as GameMode[]).filter((mode) => {
+      // `match_strokes: 'difference'`: en ny match (revisjonen 20.11, #2997).
+      const cfg = { ...asModeConfig(mode, undefined)!, match_strokes: 'difference' } as GameModeConfig;
+      const own = playerStrokeHandicap(mode, cfg, 10, null);
+      return matchStrokeHandicap(mode, cfg, { courseHandicap: 10, rawCourseHandicap: null }, [4, 10]) !== own;
+    });
+    expect(new Set(differs)).toEqual(DIFFERENCE_MATCH_MODES);
   });
 
   it('slagspill: kortet til Kari har hennes netto, ikke seerens', () => {
