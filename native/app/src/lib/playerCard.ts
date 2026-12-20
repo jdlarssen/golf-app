@@ -11,7 +11,8 @@
 import type { GameStatus } from '../../../../lib/games/status';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import { revealState, shouldHideNetto, type ScoreVisibility } from '../../../../lib/games/visibility';
-import { effectiveHcpAllowancePct, usesGameHcpAllowance } from '../../../../lib/games/hcpAllowance';
+import { effectiveHcpAllowancePct, effectiveHcpMaxStrokes } from '../../../../lib/games/hcpAllowance';
+import { playerStrokeHandicap } from '../../../../lib/scoring/allocatedStrokes';
 import type { NetPercentRow } from '../../../../lib/scorecard/netPercent';
 import type { StablefordPointsFn } from '../../../../lib/scoring/modes/stableford';
 import {
@@ -27,7 +28,7 @@ import { nameLookup } from './leaderboardModel';
 import { findInRoster, toRoster, type RosterEntry } from './roster';
 import { scorecardHandicapPart, type HandicapPart } from './scorecardHeader';
 import { buildScorecardRows, type ScorecardRow, type ScorecardTotals } from './scorecardRows';
-import { matchCourseHandicaps } from './scoringContext';
+import { asModeConfig, matchCourseHandicaps } from './scoringContext';
 import { gameHoles } from './segmentRound';
 import {
   buildTeamCards,
@@ -69,8 +70,21 @@ export interface CardNetPercent {
   rows: NetPercentRow[];
   rawCourseHandicap: number | null;
   fullCourseHandicap: number;
+  /** Ligaflightens tak på slag (`hcp_max_strokes`), eller `null`. */
+  maxStrokes: number | null;
   pointsFn: StablefordPointsFn | null;
 }
+
+/**
+ * Formatene der kortet gir slag av forskjellen til den laveste i matchen. De
+ * samme tre som `isDifferenceMatch` i `lib/scoring/allocatedStrokes.ts` (ikke
+ * eksportert); `playerCard.test.ts` låser at de to er enige.
+ */
+export const DIFFERENCE_MATCH_MODES: ReadonlySet<string> = new Set([
+  'singles_matchplay',
+  'fourball_matchplay',
+  'round_robin',
+]);
 
 /** Kortet til `ownerId`, eller `null` når hen ikke står i spillet. */
 export function playerCardFor({
@@ -155,11 +169,13 @@ export function playerCardFor({
 /**
  * #3042 K16-5 (tillegg 2): bryteren for nettoprosent står bare på et kort som
  * tilhører én spiller, i en hel runde der starten frøs det fulle
- * banehandicapet. Formatet må gi spilleren slag av eget spillehandicap med
- * rundens felles prosent (`usesGameHcpAllowance`): best ball, stableford,
- * slagspill og shamble. Matchformatene gir slag av forskjellen til den
- * laveste, så en annen prosent ville blandet to slags netto. Et lagkort
- * (lagformatene, Patsome fra hull 7) har ingen egen netto.
+ * banehandicapet, og der kortets slag er spillerens eget frosne tall
+ * (`playerStrokeHandicap` gir det tilbake). Det er best ball, stableford,
+ * slagspill og netto-variantene av shamble, skins, nassau, nines, acey deucey,
+ * wolf og bingo bango bongo. En brutto-variant gir 0 slag og får ingen bryter:
+ * netto er brutto der. Matchformatene gir slag av forskjellen til den laveste
+ * (`DIFFERENCE_MATCH_MODES`), så en annen prosent ville blandet to slags
+ * netto. Et lagkort (lagformatene, Patsome fra hull 7) har ingen egen netto.
  */
 function netPercentFor(opts: {
   bundle: GameBundle;
@@ -170,12 +186,17 @@ function netPercentFor(opts: {
   revealActive: boolean;
 }): CardNetPercent | null {
   const { bundle, owner } = opts;
-  const mode = bundle.game.gameMode;
+  const mode = bundle.game.gameMode as GameMode;
   const full = owner.player.fullCourseHandicap;
+  const frozen = owner.player.courseHandicap;
   if (opts.revealActive || opts.teamCard) return null;
   if (bundle.game.holeSegment !== 'full') return null;
-  if (full == null || owner.player.courseHandicap == null) return null;
-  if (!usesGameHcpAllowance(mode) || mode === 'singles_matchplay') return null;
+  if (full == null || frozen == null) return null;
+  if (DIFFERENCE_MATCH_MODES.has(mode)) return null;
+  const cfg = asModeConfig(mode, bundle.game.modeConfig);
+  if (cfg == null) return null;
+  const raw = owner.player.rawCourseHandicap ?? null;
+  if (playerStrokeHandicap(mode, cfg, frozen, raw) !== frozen) return null;
   return {
     roundPercent: effectiveHcpAllowancePct(mode, bundle.game.hcpAllowancePct ?? 100),
     rows: opts.rows.map((row) => ({
@@ -184,8 +205,9 @@ function netPercentFor(opts: {
       strokes: row.strokes,
       strokeIndex: row.strokeIndex,
     })),
-    rawCourseHandicap: owner.player.rawCourseHandicap ?? null,
+    rawCourseHandicap: raw,
     fullCourseHandicap: full,
+    maxStrokes: effectiveHcpMaxStrokes(mode, bundle.game.hcpMaxStrokes ?? null),
     pointsFn: opts.pointsFn,
   };
 }

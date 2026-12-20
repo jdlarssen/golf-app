@@ -12,7 +12,7 @@ const rows = PARS.map((par, i) => ({ holeNumber: i + 1, par, strokes: STROKES[i]
 
 describe('playingHandicapAt', () => {
   // Per: unrounded course handicap 18.2487 (full 18), frozen 16 on 85 %.
-  const per = { rawCourseHandicap: 18.2486725663717, fullCourseHandicap: 18 };
+  const per = { rawCourseHandicap: 18.2486725663717, fullCourseHandicap: 18, maxStrokes: null };
 
   it("the round's own percentage gives the frozen number", () => {
     expect(playingHandicapAt({ ...per, percent: 85 })).toBe(16);
@@ -31,11 +31,25 @@ describe('playingHandicapAt', () => {
     [50, -2],
     [0, 0],
   ])('a plus handicap (−3.4): %i %% gives %i', (percent, expected) => {
-    expect(playingHandicapAt({ rawCourseHandicap: -3.4, fullCourseHandicap: -3, percent })).toBe(expected);
+    expect(playingHandicapAt({ rawCourseHandicap: -3.4, fullCourseHandicap: -3, maxStrokes: null, percent })).toBe(
+      expected,
+    );
   });
 
   it('falls back to the full integer when the round has no unrounded number', () => {
-    expect(playingHandicapAt({ rawCourseHandicap: null, fullCourseHandicap: 18, percent: 50 })).toBe(9);
+    expect(playingHandicapAt({ rawCourseHandicap: null, fullCourseHandicap: 18, maxStrokes: null, percent: 50 })).toBe(9);
+  });
+
+  // A league flight caps the strokes after the percentage (#2660): course
+  // handicap 54 on 85 % with a cap of 32 froze 32, and every other
+  // percentage keeps the cap.
+  it.each([
+    [85, 32],
+    [80, 32],
+    [50, 27],
+    [0, 0],
+  ])('a league cap of 32 on 54: %i %% gives %i', (percent, expected) => {
+    expect(playingHandicapAt({ rawCourseHandicap: 54, fullCourseHandicap: 54, maxStrokes: 32, percent })).toBe(expected);
   });
 });
 

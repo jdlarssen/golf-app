@@ -189,6 +189,7 @@ function cardAtPercent(card: PlayerCard, chosen: number | null) {
             percent,
             rawCourseHandicap: source.rawCourseHandicap,
             fullCourseHandicap: source.fullCourseHandicap,
+            maxStrokes: source.maxStrokes,
           }),
           pointsFn: source.pointsFn,
         });
