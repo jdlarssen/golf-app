@@ -11,6 +11,7 @@ import { sendRegistrationRejectedMail } from '@/lib/mail/registrationRejected';
 import { notify } from '@/lib/notifications/notify';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { expectAffected } from '@/lib/supabase/affectedRows';
+import { writeSignupTeamName } from '@/lib/games/signupTeamName';
 import type { getServerClient } from '@/lib/supabase/server';
 
 /**
@@ -392,6 +393,11 @@ export async function approveRegistrationCore(
       return fail('db_players', ctx);
     }
     for (const row of numberedPlayers ?? []) placedUserIds.add(row.user_id);
+  }
+
+  // #2479: the team's name from the signup comes with it into the game.
+  if (teamNumber !== null && request.is_team_captain) {
+    await writeSignupTeamName(game.id, teamNumber, request.team_name, 'approveRequest');
   }
 
   // Notify those approved now, and early-accepted teammates who got onto the
