@@ -7,6 +7,7 @@ import { readFriendIds } from '@/lib/friends/getFriendIds';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
+import { writeSignupTeamName } from '@/lib/games/signupTeamName';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
 import {
   gameModeSupportsTeams,
@@ -394,6 +395,11 @@ export async function submitTeamRegistrationCore(
       console.error('[submitTeamRegistration] slot threw', err);
       slotResults.push({ ok: false, userId: memberId, reason: 'unexpected' });
     }
+  }
+
+  // #2479: open signup places the team at once, so its name comes with it.
+  if (assignedTeamNumber !== null) {
+    await writeSignupTeamName(game.id, assignedTeamNumber, teamName, 'submitTeamRegistration');
   }
 
   // Manual approval: tell the organiser a request is waiting. Open mode needs

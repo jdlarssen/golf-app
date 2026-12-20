@@ -234,6 +234,58 @@ describe('approveRegistrationCore', () => {
     expect(notified.sort()).toEqual([CAPTAIN_USER, MATE_USER].sort());
   });
 
+  // #2479: the team's name from the signup comes with it into the game.
+  const captainApproval = (rpcResults: Record<string, unknown>, opts?: { rpcErrors?: Record<string, unknown> }) =>
+    buildSupabaseMock(
+      [
+        captainRequest,
+        game(),
+        { data: [{ id: MATE_REQ, user_id: MATE_USER, status: 'pending' }], error: null },
+        { data: [{ team_number: 1 }, { team_number: 3 }], error: null },
+        { data: [{ id: CAPTAIN_REQ }, { id: MATE_REQ }], error: null },
+        { data: [{ user_id: CAPTAIN_USER }, { user_id: MATE_USER }], error: null },
+        { data: [], error: null },
+      ],
+      rpcResults,
+      opts,
+    );
+
+  it('#2479: the approved team gets its signup name on its new team number', async () => {
+    adminMock = captainApproval({ set_game_team_name: 1 });
+    const { loadRegistrationDecision, approveRegistrationCore } = await import('./registrationDecisionCore');
+    const loaded = await loadRegistrationDecision(server(true), CAPTAIN_REQ);
+    if (!loaded.ok) throw new Error('load failed');
+
+    expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: true, outcome: 'approved' });
+    expect(adminMock.__rpcCalls).toEqual([
+      {
+        name: 'set_game_team_name',
+        params: { p_game_id: GAME_ID, p_team_number: 2, p_name: 'Bogeybros' },
+      },
+    ]);
+  });
+
+  it('#2479: a name that is not written leaves the approval standing', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    adminMock = captainApproval({}, { rpcErrors: { set_game_team_name: { message: 'blocked_word' } } });
+    const { loadRegistrationDecision, approveRegistrationCore } = await import('./registrationDecisionCore');
+    const loaded = await loadRegistrationDecision(server(true), CAPTAIN_REQ);
+    if (!loaded.ok) throw new Error('load failed');
+
+    expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: true, outcome: 'approved' });
+    expect(notifyMock).toHaveBeenCalledTimes(2);
+    expect(errorSpy).toHaveBeenCalledWith('[approveRequest] team name not written', expect.anything());
+  });
+
+  it('#2479: a solo approval writes no team name', async () => {
+    adminMock = buildSupabaseMock([soloRequest(), game(), { data: [{ id: SOLO_REQ }], error: null }, { data: [{ user_id: SOLO_USER }], error: null }]);
+    const loaded = await load();
+    if (!loaded.ok) throw new Error('load failed');
+    const { approveRegistrationCore } = await import('./registrationDecisionCore');
+    await approveRegistrationCore(loaded.ctx);
+    expect(adminMock.__rpcCalls).toEqual([]);
+  });
+
   it('no free team slot → no_team_slot, nothing written', async () => {
     adminMock = buildSupabaseMock([
       captainRequest,

@@ -345,6 +345,11 @@ describe('submitTeamRegistrationCore — writes', () => {
       p_seat_team_size: 3,
       p_new_team_size: 3,
     });
+    // #2479: the team's name comes with it into the game, on the claimed number.
+    expect(adminMock.__rpcCalls[1]).toEqual({
+      name: 'set_game_team_name',
+      params: { p_game_id: GAME_ID, p_team_number: 3, p_name: 'Birdie-jegerne' },
+    });
     expect(notifyInvitedToTeamMock).toHaveBeenCalledTimes(2);
     expect(notifyInvitedToTeamMock).toHaveBeenCalledWith(
       expect.objectContaining({ recipientUserId: FRIEND_A, teamName: 'Birdie-jegerne' }),
