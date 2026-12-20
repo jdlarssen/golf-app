@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { AppShell } from '@/components/ui/AppShell';
-import { SmartLink } from '@/components/ui/SmartLink';
 import { LinkButton } from '@/components/ui/Button';
 import { Link } from '@/i18n/navigation';
 import { routing, type AppLocale } from '@/i18n/routing';
@@ -17,6 +16,7 @@ import {
   getPublicCourseBySlug,
   listPublicCourseSlugs,
 } from '@/lib/courses/publicCourses';
+import { CourseBackArrow, CourseBackLink } from './CourseBackLink';
 import { CourseCardGrid } from './CourseCardGrid';
 import { TeePanel, type TeeView } from './TeePanel';
 
@@ -30,7 +30,9 @@ import { TeePanel, type TeeView } from './TeePanel';
  * «Arranger en runde på …» dyplenker til /opprett-spill?bane=<id>; proxyen
  * sender uinnloggede via login med next-param, så knappen fungerer for
  * Google-trafikk uten konto. «Si fra» går samme vei til idéboksen.
- * «Rett banen» (#3104) åpner /baner/<slug>/rett.
+ * «Rett banen» (#3104) åpner /baner/<slug>/rett. Fra Baner-lista i
+ * Klubbhuset (`?kilde=baner`, #2495) går pila tilbake dit; den leses i
+ * nettleseren (`CourseBackLink`), så siden forblir statisk.
  */
 
 type Params = Promise<{ locale: string; slug: string }>;
@@ -80,7 +82,11 @@ export default async function PublicCoursePage({
 }) {
   const { slug } = await params;
   const locale = (await getLocale()) as AppLocale;
-  const t = await getTranslations('publicCourses.detail');
+  const [t, tForm, tNav] = await Promise.all([
+    getTranslations('publicCourses.detail'),
+    getTranslations('courseForm'),
+    getTranslations('nav'),
+  ]);
   const course = await getPublicCourseBySlug(slug);
   if (!course) notFound();
 
@@ -159,25 +165,15 @@ export default async function PublicCoursePage({
         className="bg-surface-strong px-2 pt-2 pb-[18px] leading-[normal] text-on-strong"
       >
         <div className="flex items-center justify-between">
-          <SmartLink
-            href="/baner"
-            aria-label={t('backLabel')}
-            className="flex size-11 items-center justify-center text-on-strong"
-          >
-            <svg
-              aria-hidden
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-          </SmartLink>
+          <Suspense fallback={<CourseBackArrow href="/baner" label={t('backLabel')} />}>
+            <CourseBackLink
+              labels={{
+                list: t('backLabel'),
+                courses: tForm('door.backToCourses'),
+                clubhouse: tNav('backToClubhouse'),
+              }}
+            />
+          </Suspense>
           <p className="text-xs font-semibold text-on-strong/80">
             {t('kicker')}
           </p>

@@ -7,7 +7,7 @@ import { RoomGroupHeading } from '@/components/games/ArrangedRoundsView';
 import type { AppLocale } from '@/i18n/routing';
 import type { MyClub } from '@/lib/clubs/getMyClubs';
 import { formatTeeOffDateLocale } from '@/lib/i18n/format';
-import { withKlubbhusOrigin } from '@/lib/url/klubbhusOrigin';
+import { KLUBBHUS_COURSES_PATH, withKlubbhusOrigin } from '@/lib/url/klubbhusOrigin';
 import { ChevronRightIcon } from '@/components/icons';
 
 // Presentational views for the player's Klubbhus room (#892, redrawn in #2493
@@ -330,14 +330,15 @@ export function RoomSectionSkeleton({ rows }: { rows: number }) {
 /**
  * Verktøy — Baner, Spillformater and «Har du en idé?» as plain rows without
  * icons, as the room artboards draw them: 60 px rows in the room
- * (`rom-rullet`), 56 px for a new player (`ny-spiller`). Baner and Spillformater carry the
- * Klubbhuset origin so their back link returns here (#2487); /foreslaa-ide
+ * (`rom-rullet`), 56 px for a new player (`ny-spiller`). Baner opens the list
+ * under the tab (#2495), which goes back here; Spillformater carries the
+ * Klubbhuset origin so its back link returns here (#2487); /foreslaa-ide
  * already goes back to /admin.
  */
 export function ToolsView({ rowHeight = 'min-h-[60px]' }: { rowHeight?: RowHeight } = {}) {
   const t = useTranslations('admin.dashboard');
   const rows = [
-    { href: withKlubbhusOrigin('/opprett-bane'), name: t('playerBaner'), line: t('playerBanerMeta') },
+    { href: KLUBBHUS_COURSES_PATH, name: t('playerBaner'), line: t('playerBanerMeta') },
     {
       href: withKlubbhusOrigin('/spillformater'),
       name: t('playerSpillformater'),

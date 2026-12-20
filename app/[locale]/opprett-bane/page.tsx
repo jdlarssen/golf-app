@@ -1,6 +1,11 @@
 import { first } from '@/lib/url/searchParams';
 import { safeInternalPath } from '@/lib/url/safeInternalPath';
-import { klubbhusBackHref, withKlubbhusOrigin } from '@/lib/url/klubbhusOrigin';
+import {
+  KLUBBHUS_COURSES_PATH,
+  klubbhusBackHref,
+  klubbhusOrigin,
+  withKlubbhusOrigin,
+} from '@/lib/url/klubbhusOrigin';
 import { redirect } from '@/i18n/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { AppShell } from '@/components/ui/AppShell';
@@ -23,7 +28,9 @@ import { withCourseParam } from '@/lib/courses/similarCoursesPanel';
 // permanent hjem blir Klubbhuset (#392). Ruta kan òg nås via «Finner du ikke
 // banen?»-lenken i spill-velgeren (?next= tar deg tilbake dit). Fra
 // Klubbhuset kommer ?kilde=klubbhuset: tilbake og kvitteringen går da dit
-// (#2487). ?next= vinner alltid.
+// (#2487). Fra Baner-lista i Klubbhuset kommer ?kilde=baner, og da går de
+// tilbake til lista, der den nye banen står (#2495, eierens svar 20.12).
+// ?next= vinner alltid.
 //
 // #2485: «Finnes banen alt?» under navnet. «Bruk denne» går tilbake til
 // veiviseren (?next=) med banen valgt, eller åpner veiviseren med den. En bane
@@ -62,13 +69,13 @@ export default async function OpprettBanePage({
   const next = safeInternalPath(first(sp.next)) ?? undefined;
   const status = first(sp.status);
 
-  // Åpnet fra Klubbhuset (#2487): tilbake går dit, og merket følger med
-  // gjennom skjemaet (feil-retur, kvittering, «Opprett en bane til»).
-  const klubbhusBack = klubbhusBackHref(sp.kilde, '/');
-  const fromKlubbhus = klubbhusBack === '/admin';
-  const backHref = next ?? klubbhusBack;
+  // Åpnet fra Klubbhuset (#2487) eller Baner-lista der (#2495): tilbake går
+  // dit, og merket følger med gjennom skjemaet (feil-retur, kvittering,
+  // «Opprett en bane til»).
+  const origin = klubbhusOrigin(sp.kilde);
+  const backHref = next ?? klubbhusBackHref(sp.kilde, '/');
   const keepOrigin = (href: string) =>
-    fromKlubbhus ? withKlubbhusOrigin(href) : href;
+    origin ? withKlubbhusOrigin(href, origin) : href;
   const createAnotherHref = keepOrigin(
     next ? `/opprett-bane?next=${encodeURIComponent(next)}` : '/opprett-bane',
   );
@@ -106,7 +113,11 @@ export default async function OpprettBanePage({
                   <LinkButton href={backToGame} full>
                     {t('door.backToGame')}
                   </LinkButton>
-                ) : fromKlubbhus ? (
+                ) : origin === 'baner' ? (
+                  <LinkButton href={KLUBBHUS_COURSES_PATH} full>
+                    {t('door.backToCourses')}
+                  </LinkButton>
+                ) : origin === 'klubbhuset' ? (
                   <LinkButton href="/admin" full>
                     {tNav('backToClubhouse')}
                   </LinkButton>

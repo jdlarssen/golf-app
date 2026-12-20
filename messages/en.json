@@ -4328,6 +4328,7 @@
       "successBodyNamed": "“{name}” has been added to the library and can now be selected when setting up a round.",
       "successBodyAnon": "The course has been added to the library and can now be selected when setting up a round.",
       "backToGame": "Back to the game",
+      "backToCourses": "Back to the courses",
       "toFrontPage": "Go to front page",
       "createAnother": "Add another course",
       "submitLabel": "Save course"
@@ -6939,7 +6940,27 @@
     "draftsTitle": "Drafts",
     "finishedTitle": "Finished rounds",
     "draftsEmpty": "You have no drafts.",
-    "finishedEmpty": "You have no finished rounds yet."
+    "finishedEmpty": "You have no finished rounds yet.",
+    "courses": {
+      "title": "Courses",
+      "subtitle": "All the courses in Tørny.",
+      "searchLabel": "Search for a course",
+      "searchPlaceholder": "Search for a course or club",
+      "playedLabel": "You have played",
+      "ownLabel": "You added",
+      "hitsLabel": "Matches",
+      "hitsCount": "{count, plural, one {# match} other {# matches}}",
+      "size": "{holes, plural, one {# hole} other {# holes}} · par {par}",
+      "roundsThisYear": "{count, plural, one {# round this year} other {# rounds this year}}",
+      "lastPlayed": "last played {date}",
+      "addedOn": "added {date}",
+      "fix": "Fix the course",
+      "seeAll": "See all courses",
+      "add": "Add a course",
+      "playedEmpty": "You haven't played any rounds yet.",
+      "ownEmpty": "You haven't added any courses yet.",
+      "noMatch": "No course has that name"
+    }
   },
   "discover": {
     "pageTitle": "Find tournaments",
