@@ -326,8 +326,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const [teeOffNowChoice, setTeeOffNowChoice] = useState(false);
   // #2258: «Shotgun-start», av fra start.
   const [startType, setStartType] = useState<StartType>('first_tee');
-  // «Legg til tee» lagret en tee: den velges når banene er hentet på nytt.
-  const [pendingTee, setPendingTee] = useState<{ courseId: string; name: string } | null>(null);
+  // «Legg til tee» la til en tee: den velges når banene er hentet på nytt. Et
+  // forslag (#3104 19.12) gir id-en, ellers navnet.
+  const [pendingTee, setPendingTee] = useState<{ courseId: string; name: string; id?: string } | null>(null);
   const [picked, setPicked] = useState<PickedPlayer[]>([
     { userId, teamNumber: null, teeGender: null },
   ]);
@@ -442,7 +443,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   if (pendingTee && courses.data) {
     const added = courses.data
       .find((c) => c.id === pendingTee.courseId)
-      ?.tees.find((t) => t.name.trim().toLowerCase() === pendingTee.name.trim().toLowerCase());
+      ?.tees.find((t) =>
+        pendingTee.id ? t.id === pendingTee.id : t.name.trim().toLowerCase() === pendingTee.name.trim().toLowerCase(),
+      );
     if (added) {
       setPendingTee(null);
       if (courseId === pendingTee.courseId) chooseRoundTee(added.id);
@@ -1191,9 +1194,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           shotgun={{ value: startType === 'shotgun', onChange: (on) => setStartType(on ? 'shotgun' : 'first_tee') }}
           onAddTee={courseId ? (tee) => addTeeToCourse(courseId, tee) : undefined}
           loadPendingSince={courseId ? () => fetchPendingProposalSince(courseId, userId) : undefined}
-          onTeeAdded={(name) => {
+          onTeeAdded={(name, id) => {
             if (!courseId) return;
-            setPendingTee({ courseId, name });
+            setPendingTee({ courseId, name, id });
             courses.reload();
           }}
           onCreateCourse={(search) => navigation.navigate('CreateCourse', { name: search })}

@@ -16,7 +16,6 @@ import { TEE_COLOR_NAMES, teeDotColor, type TeeColor } from '../../../../../lib/
 import type { CourseChangeResult } from '../../data/courseChange';
 import type { TeeOption } from '../../data/createGame';
 import {
-  COURSE_CHANGE_TEXT,
   COURSE_TEXT,
   describeCourseProblem,
   teeCellLabel,
@@ -76,11 +75,15 @@ export function AddTeeSheet({
   /** Tee-ene banen har, så en farge ikke tilbys to ganger. */
   tees: readonly TeeOption[];
   onSubmit: (tee: TeeDraft) => Promise<CourseChangeResult>;
-  /** Teen er lagret på banen: veiviseren henter banene og velger den. */
-  onSaved: (teeName: string) => void;
   /**
-   * K14-2: når ditt ventende forslag på banen kom, eller `null`. Et nytt forslag
-   * erstatter det gamle, så arket sier det, som «Rett banen». En lesing som feiler
+   * Teen finnes på banen: veiviseren henter banene og velger den. Lagret: etter
+   * navnet. Forslag (#3104 19.12): etter `teeId`, teen som bare du og spillet ser
+   * til admin har godkjent den.
+   */
+  onSaved: (teeName: string, teeId?: string) => void;
+  /**
+   * K14-2: når ditt ventende forslag på banen kom, eller `null`. Den nye teen
+   * legges til i det, og tee-ene du foreslo før, blir med (#3104 19.12). En lesing som feiler
    * gir ingen advarsel: ruta beholder det gamle forslaget hvis lagringen feiler.
    */
   loadPendingSince?: () => Promise<string | null>;
@@ -129,6 +132,7 @@ export function AddTeeSheet({
       return;
     }
     if (result.mode === 'saved') onSaved(built.tee.name);
+    else if (result.teeId) onSaved(built.tee.name, result.teeId);
     setPhase({ kind: 'done', mode: result.mode, teeName: built.tee.name });
   }
 
@@ -157,7 +161,7 @@ export function AddTeeSheet({
             {phase.mode === 'saved' ? ADD_TEE_TEXT.savedHeading : ADD_TEE_TEXT.proposedHeading}
           </Text>
           <Text style={ui.muted}>
-            {phase.mode === 'saved' ? ADD_TEE_TEXT.savedBody(phase.teeName) : ADD_TEE_TEXT.proposedBody}
+            {phase.mode === 'saved' ? ADD_TEE_TEXT.savedBody(phase.teeName) : ADD_TEE_TEXT.proposedBody(phase.teeName)}
           </Text>
         </View>
       ) : (
@@ -167,7 +171,7 @@ export function AddTeeSheet({
               style={[styles.pending, { backgroundColor: colors.surface, borderColor: colors.border }]}
               testID="add-tee-pending"
             >
-              <Text style={ui.muted}>{COURSE_CHANGE_TEXT.pending(formatDayMonth(pendingSince) ?? '')}</Text>
+              <Text style={ui.muted}>{ADD_TEE_TEXT.pending(formatDayMonth(pendingSince) ?? '')}</Text>
             </View>
           ) : null}
           <Field label={ADD_TEE_TEXT.colorLegend}>

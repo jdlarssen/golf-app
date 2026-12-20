@@ -116,8 +116,8 @@ export function CourseStep({
   onAddTee?: (tee: TeeDraft) => Promise<CourseChangeResult>;
   /** K14-2: når ditt ventende forslag på banen kom, så «Legg til tee» kan si at det nye erstatter det. */
   loadPendingSince?: () => Promise<string | null>;
-  /** Teen er lagret på banen (ikke et forslag): hent banene og velg den. */
-  onTeeAdded?: (teeName: string) => void;
+  /** Teen finnes på banen: hent banene og velg den, etter id når den er et forslag (#3104 19.12). */
+  onTeeAdded?: (teeName: string, teeId?: string) => void;
   /** Klokka testene står på. */
   nowMs?: number;
 }) {
@@ -390,7 +390,7 @@ export function CourseStep({
             tees={selectedCourse.tees}
             onSubmit={onAddTee}
             loadPendingSince={loadPendingSince}
-            onSaved={(name) => onTeeAdded?.(name)}
+            onSaved={(...added) => onTeeAdded?.(...added)}
           />
         ) : null}
 
