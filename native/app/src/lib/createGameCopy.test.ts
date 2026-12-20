@@ -69,6 +69,9 @@ const FAILURE_MAP = {
   // #3019: ordfilteret og lengdetaket i databasen (0259).
   blocked_word: 'blocked_word',
   text_too_long: 'text_too_long',
+  // #2479: lagnavnet på lagkortet.
+  team_name_too_short: 'team_name_too_short',
+  team_name_too_long: 'team_name_too_long',
   // #1858 og #1882: webbens tekster for disse fem navnga ett format under en
   // kode som fyrer for mange — nå er de format-agnostiske, og appen speiler
   // dem igjen.

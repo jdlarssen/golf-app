@@ -81,7 +81,12 @@ export function describeCreateGameFailure(error: CreateGameFailure): string {
     // (lista har drevet fra hverandre), eller navnet er over taket på 120 tegn
     // (`GAME_NAME_MAX`).
     case 'blocked_word':
-      return 'Rundenavnet eller en premie har et ord som ikke er lov i Tørny. Velg et annet.';
+      return 'Rundenavnet, en premie eller et lagnavn har et ord som ikke er lov i Tørny. Velg et annet.';
+    // #2479: et lagnavn på lagkortet utenfor 3–40 tegn (`validateTeamCardName`).
+    case 'team_name_too_short':
+      return 'Et lagnavn må ha minst 3 tegn.';
+    case 'team_name_too_long':
+      return 'Et lagnavn kan ha høyst 40 tegn.';
     case 'text_too_long':
       return 'Rundenavnet er for langt. Bruk høyst 120 tegn.';
 
