@@ -13,7 +13,7 @@ import type { CourseChangeResult } from '../../data/courseChange';
 import type { CourseOption } from '../../data/createGame';
 import { CourseStep } from './CourseStep';
 import * as zoneModule from '../../lib/deviceTimeZone';
-import { toWeatherSteps } from '../../../../../lib/weather/forecastAt';
+import { forecastWindow, toWeatherSteps } from '../../../../../lib/weather/forecastWindow';
 import metAnswer from '../../../../../lib/weather/__fixtures__/met-compact-stiklestad-2026-12-20.json';
 
 jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
@@ -543,11 +543,13 @@ describe('«Legg til tee» (kontrakt-tillegg 18.12)', () => {
 });
 
 describe('#2464: været ved tee-off', () => {
-  // Samme lagrede MET-svar som nettets test (lib/weather/forecastAt.test.ts).
+  afterEach(() => jest.restoreAllMocks());
+  // Samme lagrede MET-svar som nettets test (lib/weather/forecastWindow.test.ts).
   const STEPS = toWeatherSteps(metAnswer)!;
   const MONDAY = new Date('2026-12-21T09:20:00.000Z');
 
   it('står under sonen når en bane og «Senere» er valgt', async () => {
+    jest.spyOn(zoneModule, 'deviceTimeZone').mockReturnValue('Europe/Oslo');
     mockFetchCourseWeather.mockResolvedValue(STEPS);
     await render(
       <CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul', teeOff: MONDAY })} teeOffNow={{ value: false, onChange: jest.fn() }} />,
@@ -555,9 +557,14 @@ describe('#2464: været ved tee-off', () => {
     await openLine('teeoff');
     const line = await screen.findByTestId('create-teeoff-weather');
     expect(mockFetchCourseWeather).toHaveBeenCalledWith('losby');
-    expect(screen.getByTestId('create-teeoff-weather-temp')).toHaveTextContent('3°');
-    expect(screen.getByTestId('create-teeoff-weather-precip')).toHaveTextContent('0,2 mm');
-    expect(screen.getByLabelText('Lett regn')).toBeTruthy();
+    // Mandag 21.12 09:20Z, telefonen i Oslo: perioden er kl. 10.20–16.20 norsk tid.
+    expect(screen.getByTestId('create-teeoff-weather-window')).toHaveTextContent('kl. 10.20–16.20:');
+    const expected = forecastWindow(STEPS, MONDAY.toISOString())!;
+    expect(screen.getByTestId('create-teeoff-weather-temp')).toHaveTextContent(
+      expected.tempMinC === expected.tempMaxC ? `${expected.tempMinC}°` : `${expected.tempMinC}–${expected.tempMaxC}°`,
+    );
+    expect(screen.getByTestId('create-teeoff-weather-precip')).toHaveTextContent(`${String(expected.precipMm).replace('.', ',')} mm`);
+    expect(screen.getByTestId('create-teeoff-weather-symbol').props.accessibilityLabel).toBeTruthy();
     expect(screen.getByTestId('create-teeoff-weather-credit')).toHaveTextContent(/Værdata fra Meteorologisk institutt/);
     expect(StyleSheet.flatten(screen.getByTestId('create-teeoff-weather-temp').props.style).fontVariant).toEqual(['tabular-nums']);
 

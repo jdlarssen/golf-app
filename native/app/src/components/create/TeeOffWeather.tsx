@@ -1,9 +1,10 @@
 // native/app/src/components/create/TeeOffWeather.tsx
-// #2464 PR 2: været på banen ved tee-off, én linje under sonen («Norsk tid») i
-// `TeeOffPicker`, som nettets `TeeOffWeather` på steg 3.
+// #2464 PR 2: været på banen for runden, én linje under sonen («Norsk tid») i
+// `TeeOffPicker`, som nettets `TeeOffWeather` på steg 3. Linja gjelder fra
+// tee-off til 6 timer etter («kl. 10–16: 4–7°, 1,2 mm», eierens regel 20.12).
 //
 // Varselet hentes én gang per bane (`fetchCourseWeather`); å bytte dag eller
-// klokkeslett velger et annet steg (`forecastAt`, delt med nettet). Mens det
+// klokkeslett regner en annen periode (`forecastWindow`, delt med nettet). Mens det
 // hentes, uten nett, uten sted for banen eller for en dag utenfor varselet
 // står ingenting: ingen plassholder og ingen feilmelding.
 //
@@ -13,7 +14,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { forecastAt, type WeatherStep } from '../../../../../lib/weather/forecastAt';
+import { forecastWindow, windowClock, type WeatherStep } from '../../../../../lib/weather/forecastWindow';
 import { WEATHER_ICONS, weatherIconName } from '../../../../../lib/weather/weatherIcons';
 import { fetchCourseWeather } from '../../data/courseWeather';
 import { WEATHER_TEXT, weatherPrecipText, weatherSymbolText, weatherTempText } from '../../lib/weatherCopy';
@@ -22,7 +23,7 @@ import { Tap } from '../Tap';
 
 const YR_URL = 'https://www.yr.no/';
 
-export function TeeOffWeather({ courseId, teeOffIso }: { courseId: string; teeOffIso: string }) {
+export function TeeOffWeather({ courseId, teeOffIso, zone }: { courseId: string; teeOffIso: string; zone: string }) {
   const { colors } = useTheme();
   const [loaded, setLoaded] = useState<{ courseId: string; steps: WeatherStep[] | null } | null>(null);
 
@@ -39,13 +40,16 @@ export function TeeOffWeather({ courseId, teeOffIso }: { courseId: string; teeOf
   }, [courseId]);
 
   const steps = loaded?.courseId === courseId ? loaded.steps : null;
-  const weather = forecastAt(steps, teeOffIso);
+  const weather = forecastWindow(steps, teeOffIso);
   if (!courseId || !weather) return null;
 
   const icon = WEATHER_ICONS[weatherIconName(weather.symbolCode)];
   return (
     <View style={styles.stack} testID="create-teeoff-weather">
       <View style={styles.row}>
+        <Text style={[styles.window, { color: colors.muted }]} testID="create-teeoff-weather-window">
+          {WEATHER_TEXT.window(windowClock(weather.fromIso, zone, '.'), windowClock(weather.toIso, zone, '.'))}
+        </Text>
         <View
           accessible
           accessibilityRole="image"
@@ -60,13 +64,13 @@ export function TeeOffWeather({ courseId, teeOffIso }: { courseId: string; teeOf
           </Svg>
         </View>
         <Text style={[styles.temp, { color: colors.text }]} testID="create-teeoff-weather-temp">
-          {weatherTempText(weather.tempC)}
+          {weatherTempText(weather)}
         </Text>
         <Text style={[styles.precip, { color: colors.muted }]} importantForAccessibility="no" accessibilityElementsHidden>
           ·
         </Text>
         <Text style={[styles.precip, { color: colors.muted }]} testID="create-teeoff-weather-precip">
-          {weatherPrecipText(weather.precipMm, weather.periodHours)}
+          {weatherPrecipText(weather.precipMm)}
         </Text>
       </View>
       <Tap
@@ -89,6 +93,7 @@ export function TeeOffWeather({ courseId, teeOffIso }: { courseId: string; teeOf
 const styles = StyleSheet.create({
   stack: { gap: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  window: { ...interLine(13, 16), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   temp: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, fontVariant: ['tabular-nums'] },
   precip: { ...interLine(11, 14), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
   credit: { minHeight: TAP, justifyContent: 'center' },
