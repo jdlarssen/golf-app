@@ -1,5 +1,6 @@
 import type { JSX, ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { teamDisplayName, type TeamNames } from '@/lib/games/teamNames';
 import { Card } from '@/components/ui/Card';
 import { Medallion } from '@/components/ui/Medallion';
 import { Kicker } from '@/components/ui/Kicker';
@@ -60,6 +61,8 @@ export interface ShambleViewProps {
    * referatet til.
    */
   footerSlot?: ReactNode;
+  /** #2479: the teams' names (games.team_names); a team without one is «Lag N». */
+  teamNames?: TeamNames;
 }
 
 /**
@@ -84,6 +87,7 @@ export function ShambleView({
   backHref = '/',
   chromeless = false,
   footerSlot,
+  teamNames,
 }: ShambleViewProps): JSX.Element {
   const t = useTranslations('leaderboard');
   const isRevealHidden =
@@ -165,6 +169,7 @@ export function ShambleView({
               key={team.teamNumber}
               rank={team.rank}
               teamNumber={team.teamNumber}
+              teamNames={teamNames}
               memberNames={memberNames}
               headline={teamHeadline(result.ranking, { total: team.totalScore, toPar: team.toPar })}
               holesCounted={showHoles ? team.holesCounted : null}
@@ -175,7 +180,7 @@ export function ShambleView({
         })}
       </ul>
 
-      <ShambleHoleList result={result} playersById={playersById} />
+      <ShambleHoleList result={result} playersById={playersById} teamNames={teamNames} />
 
       <LeaderboardFooter gameStatus={gameStatus} className="px-6 pt-1 pb-4" />
     </LeaderboardShell>
@@ -189,9 +194,12 @@ export function ShambleView({
 export function ShambleHoleList({
   result,
   playersById,
+  teamNames,
 }: {
   result: ShambleResult;
   playersById: Map<string, ShamblePlayerInfo>;
+  /** #2479: the teams' names (games.team_names); a team without one is «Lag N». */
+  teamNames?: TeamNames;
 }): JSX.Element {
   const t = useTranslations('leaderboard');
   return (
@@ -201,7 +209,7 @@ export function ShambleHoleList({
       </Kicker>
       <ul data-testid="shamble-hole-list" className="flex flex-col gap-2 list-none">
         {result.holes.map((hole) => (
-          <HoleRow key={hole.holeNumber} hole={hole} playersById={playersById} />
+          <HoleRow key={hole.holeNumber} hole={hole} playersById={playersById} teamNames={teamNames} />
         ))}
       </ul>
     </section>
@@ -211,6 +219,7 @@ export function ShambleHoleList({
 function TeamRow({
   rank,
   teamNumber,
+  teamNames,
   memberNames,
   headline,
   holesCounted,
@@ -219,6 +228,8 @@ function TeamRow({
 }: {
   rank: number;
   teamNumber: number;
+  /** #2479: the teams' names; a team without one is «Lag N». */
+  teamNames?: TeamNames;
   memberNames: string;
   /** #2625: the sum, or the team's to par in a net-to-par game (`teamHeadline`). */
   headline: ReturnType<typeof teamHeadline>;
@@ -254,7 +265,7 @@ function TeamRow({
 
         <div className="min-w-0 flex-1">
           <p className="font-serif text-[17px] font-medium tracking-[-0.005em] text-text truncate">
-            {t('common.teamLabel', { number: teamNumber })}
+            {teamDisplayName(teamNames, teamNumber, (n) => t('common.teamLabel', { number: n }))}
           </p>
           <p className="mt-0.5 text-[12px] text-muted truncate">
             {memberNames}
@@ -293,9 +304,12 @@ function TeamRow({
 function HoleRow({
   hole,
   playersById,
+  teamNames,
 }: {
   hole: ShambleHoleRow;
   playersById: Map<string, ShamblePlayerInfo>;
+  /** #2479: the teams' names; a team without one is «Lag N». */
+  teamNames?: TeamNames;
 }) {
   const t = useTranslations('leaderboard');
   const tc = useTranslations('leaderboard.common');
@@ -320,11 +334,17 @@ function HoleRow({
         {/* Per-lag-scorer på dette hullet */}
         <div className="mt-2 flex flex-col gap-2">
           {hole.teams.map((cell) => {
-            const teamLabel = t('common.teamLabel', { number: cell.teamNumber });
+            const teamLabel = teamDisplayName(teamNames, cell.teamNumber, (n) => t('common.teamLabel', { number: n }));
+            const isNamed = teamNames?.[cell.teamNumber] !== undefined;
             return (
               <div key={cell.teamNumber} className="flex items-start gap-2">
                 {/* Lag-label */}
-                <span className="shrink-0 w-12 text-[11px] font-medium text-muted pt-0.5">
+                <span
+                  className={`shrink-0 text-[11px] font-medium text-muted pt-0.5 ${
+                    isNamed ? 'w-20 min-w-0 truncate' : 'w-12'
+                  }`}
+                  title={isNamed ? teamLabel : undefined}
+                >
                   {teamLabel}
                 </span>
 

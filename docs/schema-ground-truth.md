@@ -176,6 +176,11 @@ Do **not** assume one shape across the three. `games.status` is a typed enum; th
   works it out (the cup's 10-minute stagger goes through the same rule). The creator/admin
   UPDATE policies cover it. The same migration adds `tee_time_changed` to
   `notifications_kind_check`.
+- **Lagnavn** (0270, #2479): `team_names jsonb NOT NULL DEFAULT '{}'`, CHECK
+  `games_team_names_object`. Key = team number as text, value = the name (3-40 characters after
+  trim, no blocked word), checked in `guard_games_blocked_words` when the column changes. The
+  creator/admin UPDATE policies cover it. `set_game_team_name(game, team, name)` merges one key
+  (service role only), used by the signup approval and open signup.
 - **Rundens tidssone** (0264, #3099): `timezone text NOT NULL DEFAULT 'Europe/Oslo'`, CHECK
   `games_timezone_valid` (`public.is_time_zone(timezone)`: Postgres knows the name). The IANA
   zone of the device that made the round; `scheduled_tee_off_at` is shown as that wall clock.

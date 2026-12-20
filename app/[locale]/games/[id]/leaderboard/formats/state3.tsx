@@ -1,3 +1,4 @@
+import { teamDisplayName, type TeamNames } from '@/lib/games/teamNames';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { AppShell } from '@/components/ui/AppShell';
 import { BackLink } from '@/components/ui/BackLink';
@@ -29,10 +30,12 @@ export async function renderState3(opts: {
   teeOffZone?: string | null;
   players: LbPlayer[];
   backHref: string;
+  /** #2479: the teams' names (games.team_names); a team without one is «Lag N». */
+  teamNames?: TeamNames;
 }) {
   const tc = await getTranslations('leaderboard.common');
   const ts3 = await getTranslations('leaderboard.state3');
-  const { gameId, teeOffAt, teeOffZone, players, backHref } = opts;
+  const { gameId, teeOffAt, teeOffZone, players, backHref, teamNames } = opts;
   const { teeOffLabel, firstScoreTime } = preRoundTimes(teeOffAt, teeOffZone, await getLocale());
 
   // Group players by team, sorted by team_number ascending.
@@ -89,8 +92,8 @@ export async function renderState3(opts: {
               {idx + 1}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="font-serif text-[15px] font-medium tracking-[-0.005em] text-text">
-                {tc('teamLabel', { number: team.teamNumber })}
+              <p className="truncate font-serif text-[15px] font-medium tracking-[-0.005em] text-text">
+                {teamDisplayName(teamNames, team.teamNumber, (n) => tc('teamLabel', { number: n }))}
               </p>
               <p className="mt-0.5 truncate font-sans text-[11.5px] text-muted">
                 {team.members

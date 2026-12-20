@@ -1,3 +1,4 @@
+import { parseTeamNames, teamDisplayName } from '@/lib/games/teamNames';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import {
@@ -90,8 +91,10 @@ export async function renderFourballMatchplay(opts: {
   // team_1_name/team_2_name fra tournaments-radet. Ellers fall tilbake til
   // generisk «Lag 1» / «Lag 2». Slim direkte query — cache hits sjelden
   // siden tournament-radet ikke endres ofte.
-  let side1Label = tc('teamLabel', { number: 1 });
-  let side2Label = tc('teamLabel', { number: 2 });
+  // #2479: outside a cup the sides can carry the names the organiser gave them.
+  const teamNames = parseTeamNames(game.team_names);
+  let side1Label = teamDisplayName(teamNames, 1, (n) => tc('teamLabel', { number: n }));
+  let side2Label = teamDisplayName(teamNames, 2, (n) => tc('teamLabel', { number: n }));
   // #1542: se foursomesMatchplay — samme lese-regel, samme lagnavn-felle.
   const supabase = await getResultReadClient(game);
   const { data: tournamentLink } = await supabase

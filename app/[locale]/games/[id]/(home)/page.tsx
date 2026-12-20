@@ -96,6 +96,7 @@ import type { FlightOption } from '../ScheduledWaitingRoom';
 import { getGameContext } from './gameContext';
 import { FlightRoster, FlightRosterSkeleton } from './FlightRoster';
 import { DraftTeamsOverview } from './DraftTeamsOverview';
+import { parseTeamNames } from '@/lib/games/teamNames';
 import { PendingApprovalsBanner } from './PendingApprovalsBanner';
 import { CupStandingsLink } from './CupStandingsLink';
 import { ProfileGateStripe } from './ProfileGateStripe';
@@ -1615,6 +1616,7 @@ export default async function GameHomePage({
                     gameId={id}
                     currentUserId={userId}
                     isMatchplay={isMatchplay}
+                    teamNames={parseTeamNames(gwp.game.team_names)}
                   />
                 </Suspense>
               </Card>

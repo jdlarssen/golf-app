@@ -1,3 +1,4 @@
+import { parseTeamNames, teamDisplayName, type TeamNames } from '@/lib/games/teamNames';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatWholeHcpDisplay } from '@/lib/handicap/signFormat';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -149,6 +150,7 @@ export async function DrilldownBody({
       holeSegment={holeSegment}
       navContext={navContext}
       frozenHandicapByUser={frozenHandicapByUser}
+      teamNames={parseTeamNames(gwp.game.team_names)}
     />
   );
 }
@@ -165,6 +167,7 @@ function DrilldownView({
   holeSegment,
   navContext,
   frozenHandicapByUser,
+  teamNames,
 }: {
   gameId: string;
   mode: LeaderboardMode;
@@ -173,6 +176,8 @@ function DrilldownView({
   holeSegment: HoleSegment;
   navContext?: LeaderboardNavContext;
   frozenHandicapByUser: ReadonlyMap<string, number>;
+  /** #2479: the teams' names; a team without one is «Lag N». */
+  teamNames: TeamNames;
 }) {
   const t = useTranslations('leaderboard.holes');
   const tc = useTranslations('leaderboard.common');
@@ -232,8 +237,8 @@ function DrilldownView({
             {view.rank}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="m-0 font-serif text-[22px] font-medium tracking-[-0.015em] text-text">
-              {tc('teamLabel', { number: view.teamNumber })}
+            <h1 className="m-0 truncate font-serif text-[22px] font-medium tracking-[-0.015em] text-text">
+              {teamDisplayName(teamNames, view.teamNumber, (n) => tc('teamLabel', { number: n }))}
             </h1>
             <p className="mt-0.5 truncate text-[11.5px] text-muted">
               {playerMeta || t('noPlayers')}
@@ -344,6 +349,7 @@ function DrilldownView({
               navContext={navContext}
               target={view.prev}
               direction="prev"
+              teamNames={teamNames}
             />
             <TeamNavLink
               gameId={gameId}
@@ -351,6 +357,7 @@ function DrilldownView({
               navContext={navContext}
               target={view.next}
               direction="next"
+              teamNames={teamNames}
             />
           </div>
         )}
@@ -548,18 +555,23 @@ function TeamNavLink({
   navContext,
   target,
   direction,
+  teamNames,
 }: {
   gameId: string;
   mode: LeaderboardMode;
   navContext?: LeaderboardNavContext;
   target: BestBallTeamRef | null;
   direction: 'prev' | 'next';
+  teamNames: TeamNames;
 }) {
   const t = useTranslations('leaderboard.holes');
+  const tc = useTranslations('leaderboard.common');
   if (!target) {
     return <span className="w-1/2" aria-hidden />;
   }
   const isPrev = direction === 'prev';
+  const teamName = (number: number) =>
+    teamDisplayName(teamNames, number, (n) => tc('teamLabel', { number: n }));
   return (
     <SmartLink
       href={drilldownHref({
@@ -575,8 +587,8 @@ function TeamNavLink({
       {isPrev && <ChevronRightIcon size={14} className="shrink-0 rotate-180" />}
       <span>
         {isPrev
-          ? t('prevTeam', { rank: target.rank, number: target.teamNumber })
-          : t('nextTeam', { rank: target.rank, number: target.teamNumber })}
+          ? t('prevTeam', { rank: target.rank, team: teamName(target.teamNumber) })
+          : t('nextTeam', { rank: target.rank, team: teamName(target.teamNumber) })}
       </span>
       {!isPrev && <ChevronRightIcon size={14} className="shrink-0" />}
     </SmartLink>

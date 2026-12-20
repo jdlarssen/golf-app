@@ -1,3 +1,4 @@
+import { teamDisplayName } from '@/lib/games/teamNames';
 import type { CSSProperties, ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { ceremonyView, type CeremonyPlace } from '@/lib/games/ceremony';
@@ -111,7 +112,10 @@ export function CeremonyStage({
                   slot={slot}
                   current={isCurrent}
                   title={place.lines.length > 1 ? placeTitle(place) : null}
-                  teamLabel={(number) => tc('teamLabel', { number })}
+                  // #2479: a named team is its name, the rest «Lag N».
+                  teamLabel={(number) =>
+                    teamDisplayName(data.teamNames, number, (n) => tc('teamLabel', { number: n }))
+                  }
                   names={(line) => memberNames(line, data.names, unknown)}
                   score={(line) => ceremonyScore(line, units)}
                   srTitle={placeTitle(place)}
@@ -220,7 +224,7 @@ function ShownCard({
   } else if (!shared) {
     body = (
       <>
-        <p className="font-serif font-medium" style={fitted(size.name)}>
+        <p className="font-serif font-medium break-words" style={fitted(size.name)}>
           {teamLabel(first.teamNumber!)}
         </p>
         <p className="mt-1 break-words text-tv-text/80" style={fitted(18)} data-testid="ceremony-members">

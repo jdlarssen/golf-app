@@ -3,6 +3,7 @@
 import { SmartLink } from '@/components/ui/SmartLink';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { teamDisplayName, type TeamNames } from '@/lib/games/teamNames';
 import { ChevronRightIcon, Laurel, PinFlagSm, ReplayIcon } from '@/components/icons';
 import { Medallion } from '@/components/ui/Medallion';
 import {
@@ -70,6 +71,8 @@ type Props = {
   publicView?: boolean;
   /** Hale-seksjon rendret inni shell-en, etter hovedinnholdet (#386). */
   footerSlot?: ReactNode;
+  /** #2479: the teams' names (games.team_names); a team without one is «Lag N». */
+  teamNames?: TeamNames;
 };
 
 /**
@@ -100,6 +103,7 @@ export function State4View({
   chromeless = false,
   publicView = false,
   footerSlot,
+  teamNames,
 }: Props) {
   const tc = useTranslations('leaderboard.common');
   const ts = useTranslations('leaderboard.state4');
@@ -195,6 +199,7 @@ export function State4View({
           line={leader}
           coursePar={coursePar}
           ranking={ranking}
+          teamNames={teamNames}
           showHoles={showHoles}
           t={tc}
           ts={ts}
@@ -213,6 +218,7 @@ export function State4View({
             leader={leader}
             coursePar={coursePar}
             ranking={ranking}
+            teamNames={teamNames}
             showHoles={showHoles}
             staggerIndex={i}
             t={tc}
@@ -388,6 +394,7 @@ function LeaderCard({
   line,
   coursePar,
   ranking,
+  teamNames,
   showHoles,
   t,
   ts,
@@ -399,6 +406,8 @@ function LeaderCard({
   line: TeamLine;
   coursePar: number;
   ranking?: 'net_to_par';
+  /** #2479: the teams' names; a team without one is «Lag N». */
+  teamNames?: TeamNames;
   /** Lagene har spilt ulikt antall hull (#1982) — regnet ut én gang i State4View. */
   showHoles: boolean;
   t: ReturnType<typeof useTranslations<'leaderboard.common'>>;
@@ -495,8 +504,11 @@ function LeaderCard({
           </span>
           <div className="mt-1 flex items-center gap-2">
             <PinFlagSm size={14} />
-            <h2 className="m-0 font-serif text-[26px] font-medium tracking-[-0.015em] text-text">
-              {t('teamLabel', { number: line.teamNumber })}
+            <h2
+              className="m-0 min-w-0 truncate font-serif text-[26px] font-medium tracking-[-0.015em] text-text"
+              title={teamDisplayName(teamNames, line.teamNumber, (n) => t('teamLabel', { number: n }))}
+            >
+              {teamDisplayName(teamNames, line.teamNumber, (n) => t('teamLabel', { number: n }))}
             </h2>
             <PinFlagSm size={14} />
           </div>
@@ -554,6 +566,7 @@ function TeamRow({
   leader,
   coursePar,
   ranking,
+  teamNames,
   showHoles,
   staggerIndex,
   t,
@@ -567,6 +580,8 @@ function TeamRow({
   leader: TeamLine;
   coursePar: number;
   ranking?: 'net_to_par';
+  /** #2479: the teams' names; a team without one is «Lag N». */
+  teamNames?: TeamNames;
   /** Lagene har spilt ulikt antall hull (#1982) — regnet ut én gang i State4View. */
   showHoles: boolean;
   staggerIndex: number;
@@ -617,8 +632,11 @@ function TeamRow({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="font-serif text-[17px] font-medium tracking-[-0.005em] text-text">
-          {t('teamLabel', { number: line.teamNumber })}
+        <p
+          className="min-w-0 truncate font-serif text-[17px] font-medium tracking-[-0.005em] text-text"
+          title={teamDisplayName(teamNames, line.teamNumber, (n) => t('teamLabel', { number: n }))}
+        >
+          {teamDisplayName(teamNames, line.teamNumber, (n) => t('teamLabel', { number: n }))}
         </p>
         <p className="mt-0.5 truncate text-[13px]">
           <span className="font-serif font-medium text-text">

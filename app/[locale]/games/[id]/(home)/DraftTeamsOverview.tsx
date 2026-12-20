@@ -1,3 +1,4 @@
+import { teamDisplayName, type TeamNames } from '@/lib/games/teamNames';
 import { getTranslations } from 'next-intl/server';
 import { firstName } from '@/lib/firstName';
 import { nameInitials } from '@/lib/names/initials';
@@ -18,11 +19,14 @@ export async function DraftTeamsOverview({
   gameId,
   currentUserId,
   isMatchplay,
+  teamNames,
 }: {
   gameId: string;
   currentUserId: string;
   /** #1880: matchplay groups are sides in the duel, not teams. */
   isMatchplay: boolean;
+  /** #2479: the teams' names (games.team_names); a team without one is «Lag N». */
+  teamNames?: TeamNames;
 }) {
   const { supabase } = await getGameContext();
   const { data: rows } = await supabase
@@ -62,9 +66,9 @@ export async function DraftTeamsOverview({
         // A matchplay side outside {1, 2} is stale data: list the players
         // without a heading rather than calling them a «Lag».
         const heading = !isMatchplay
-          ? tHome('teamLabel2', { number: teamNum })
+          ? teamDisplayName(teamNames, teamNum, (n) => tHome('teamLabel2', { number: n }))
           : teamNum <= 2
-            ? tHome('sideValue', { number: teamNum })
+            ? teamDisplayName(teamNames, teamNum, (n) => tHome('sideValue', { number: n }))
             : null;
         return (
           <li key={teamNum}>

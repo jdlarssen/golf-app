@@ -208,4 +208,17 @@ describe('ShambleView', () => {
     expect(screen.queryByTestId('shamble-leaderboard')).toBeNull();
     expect(screen.queryByTestId('shamble-hole-list')).toBeNull();
   });
+
+  // #2479 (Type B): a named team shows its name, an unnamed one stays «Lag N».
+  it('viser lagnavnet når laget har ett, og «Lag N» ellers', () => {
+    render(<ShambleView {...defaultProps({ teamNames: { 1: 'Slicerne' } })} />);
+    const teamRows = within(screen.getByTestId('shamble-leaderboard')).getAllByRole('listitem');
+    expect(teamRows[0].textContent).toContain('Slicerne');
+    expect(teamRows[0].textContent).not.toContain('Lag 1');
+    expect(teamRows[1].textContent).toContain('Lag 2');
+    // Per-hull-lista bruker samme navn.
+    const holeList = screen.getByTestId('shamble-hole-list');
+    expect(holeList.textContent).toContain('Slicerne');
+    expect(holeList.textContent).toContain('Lag 2');
+  });
 });

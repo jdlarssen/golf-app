@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type JSX, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { teamDisplayName, type TeamNames } from '@/lib/games/teamNames';
 import { Card } from '@/components/ui/Card';
 import { Kicker } from '@/components/ui/Kicker';
 import { PullQuote } from '@/components/ui/PullQuote';
@@ -70,6 +71,8 @@ export interface TexasScramblePodiumProps {
    * AI-rundereferat + «Trukne spillere» under podiet.
    */
   footerSlot?: ReactNode;
+  /** #2479: the teams' names (games.team_names); a team without one is «Lag N». */
+  teamNames?: TeamNames;
 }
 
 /**
@@ -88,6 +91,7 @@ export function TexasScramblePodium({
   gameName,
   result,
   playersById,
+  teamNames,
   holesPlayed,
   backHref = '/',
   formatLabel = 'Texas scramble',
@@ -167,6 +171,7 @@ export function TexasScramblePodium({
                 ranking={result.ranking}
                 team={second}
                 playersById={playersById}
+                teamNames={teamNames}
                 staggerIndex={1}
                 tiedBadge={tiedBadge(second)}
                 showHoles={showHoles}
@@ -181,6 +186,7 @@ export function TexasScramblePodium({
               ranking={result.ranking}
               team={first}
               playersById={playersById}
+              teamNames={teamNames}
               staggerIndex={0}
               tiedBadge={tiedBadge(first)}
               showHoles={showHoles}
@@ -195,6 +201,7 @@ export function TexasScramblePodium({
                 ranking={result.ranking}
                 team={third}
                 playersById={playersById}
+                teamNames={teamNames}
                 staggerIndex={2}
                 tiedBadge={tiedBadge(third)}
                 showHoles={showHoles}
@@ -230,7 +237,7 @@ export function TexasScramblePodium({
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="font-serif text-[16px] font-medium tracking-[-0.005em] text-text truncate">
-                        {t('common.teamLabel', { number: team.teamNumber })}
+                        {teamDisplayName(teamNames, team.teamNumber, (n) => t('common.teamLabel', { number: n }))}
                       </p>
                       <p className="mt-0.5 text-[12px] text-muted truncate">
                         {memberNames}
@@ -272,6 +279,7 @@ function PodiumStep({
   team,
   playersById,
   staggerIndex,
+  teamNames,
   tiedBadge,
   showHoles,
 }: {
@@ -281,6 +289,8 @@ function PodiumStep({
   ranking: TeamRanking;
   team: TexasScrambleTeamLine;
   playersById: Map<string, TexasScramblePlayerInfo>;
+  /** #2479: the teams' names; a team without one is «Lag N». */
+  teamNames?: TeamNames;
   staggerIndex: number;
   /** «Delt N. plass»-merke, eller null når laget ikke er delt-rangert. */
   tiedBadge: string | null;
@@ -288,6 +298,7 @@ function PodiumStep({
   showHoles: boolean;
 }) {
   const t = useTranslations('leaderboard');
+  const teamLabel = teamDisplayName(teamNames, team.teamNumber, (n) => t('common.teamLabel', { number: n }));
   const memberNames = team.members
     .map((m) => {
       const info = playersById.get(m.userId);
@@ -322,8 +333,11 @@ function PodiumStep({
         </p>
       )}
 
-      <p className="text-center font-serif text-[14px] font-medium leading-tight text-text">
-        {t('common.teamLabel', { number: team.teamNumber })}
+      <p
+        className="min-w-0 max-w-full truncate text-center font-serif text-[14px] font-medium leading-tight text-text"
+        title={teamLabel}
+      >
+        {teamLabel}
       </p>
       <p className="text-center text-[10.5px] leading-tight text-muted break-words">
         {memberNames}

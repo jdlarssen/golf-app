@@ -1,3 +1,4 @@
+import { parseTeamNames } from '@/lib/games/teamNames';
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -118,6 +119,7 @@ export async function renderShamble(opts: {
     const finishedView = (podiumChromeless: boolean, footerSlot?: ReactNode) => (
       <>
         <ShamblePodium
+          teamNames={parseTeamNames(game.team_names)}
           gameId={gameId}
           gameName={game.name}
           result={result}
@@ -127,6 +129,7 @@ export async function renderShamble(opts: {
           chromeless={podiumChromeless}
         />
         <ShambleView
+          teamNames={parseTeamNames(game.team_names)}
           gameId={gameId}
           gameName={game.name}
           result={result}
@@ -171,7 +174,13 @@ export async function renderShamble(opts: {
       holesRows: rawHolesRows,
       scoresRows: rawScoresRows,
       backHref,
-      footerSlot: <ShambleHoleList result={result} playersById={playersById} />,
+      footerSlot: (
+        <ShambleHoleList
+          result={result}
+          playersById={playersById}
+          teamNames={parseTeamNames(game.team_names)}
+        />
+      ),
       viewerUserId,
       publicView,
     });
@@ -179,6 +188,7 @@ export async function renderShamble(opts: {
 
   return (
     <ShambleView
+      teamNames={parseTeamNames(game.team_names)}
       gameId={gameId}
       gameName={game.name}
       result={result}

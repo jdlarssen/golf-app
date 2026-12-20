@@ -204,6 +204,7 @@ function source(overrides: Partial<WeeklyRepeatSource> = {}): WeeklyRepeatSource
     waitlist_enabled: false,
     tee_interval_minutes: 10,
     timezone: 'Europe/Oslo',
+    team_names: { '1': 'Slicerne' },
     ...overrides,
   };
 }
@@ -269,6 +270,7 @@ describe('buildWeeklyRepeatInsert', () => {
       signup_deadline: null,
       tee_interval_minutes: 10,
       timezone: 'Europe/Oslo',
+      team_names: { '1': 'Slicerne' },
       repeat_weekly: true,
       repeated_from_game_id: 'g-1',
     });

@@ -1,3 +1,4 @@
+import { parseTeamNames } from '@/lib/games/teamNames';
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -153,6 +154,7 @@ export async function renderTexasScramble(opts: {
     const holesPlayedForReveal = new Set(rawScoresRows.map((s) => s.hole_number)).size;
     return (
       <RevealBruttoView
+        teamNames={parseTeamNames(game.team_names)}
         gameId={gameId}
         gameName={game.name}
         teams={orderedBrutto}
@@ -230,6 +232,7 @@ export async function renderTexasScramble(opts: {
   ) : null;
   const podium = (chromeless: boolean) => (
     <TexasScramblePodium
+      teamNames={parseTeamNames(game.team_names)}
       gameId={gameId}
       gameName={game.name}
       result={result}

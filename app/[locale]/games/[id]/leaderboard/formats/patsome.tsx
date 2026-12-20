@@ -1,3 +1,4 @@
+import { parseTeamNames } from '@/lib/games/teamNames';
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -92,6 +93,7 @@ export async function renderPatsome(opts: {
     const finishedView = (podiumChromeless: boolean, footerSlot?: ReactNode) => (
       <>
         <PatsomePodium
+          teamNames={parseTeamNames(game.team_names)}
           gameId={gameId}
           gameName={game.name}
           result={result}
@@ -100,6 +102,7 @@ export async function renderPatsome(opts: {
           chromeless={podiumChromeless}
         />
         <PatsomeView
+          teamNames={parseTeamNames(game.team_names)}
           gameId={gameId}
           gameName={game.name}
           result={result}
@@ -136,6 +139,7 @@ export async function renderPatsome(opts: {
 
   return (
     <PatsomeView
+      teamNames={parseTeamNames(game.team_names)}
       gameId={gameId}
       gameName={game.name}
       result={result}

@@ -1,3 +1,4 @@
+import { parseTeamNames, teamDisplayName } from '@/lib/games/teamNames';
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { AppShell } from '@/components/ui/AppShell';
@@ -143,10 +144,12 @@ export async function computeSideTournament(opts: {
       eligiblePlayers.map((p) => ({ ...p, withdrawn_at: p.withdrawn_at ?? null })),
     ).assigned;
     const teamNumbers = [...byTeam.keys()].sort((a, b) => a - b);
+    // #2479: a named team is its name, the rest «Lag N».
+    const teamNames = parseTeamNames(game.team_names);
     for (const t of teamNumbers) {
       teamGroups.push({
         teamId: t,
-        label: tc('teamLabel', { number: t }),
+        label: teamDisplayName(teamNames, t, (n) => tc('teamLabel', { number: n })),
         userIds: (byTeam.get(t) ?? []).map((p) => p.user_id),
       });
     }
