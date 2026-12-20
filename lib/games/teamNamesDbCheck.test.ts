@@ -5,6 +5,8 @@
  * reads the last migration that defines the guard.
  */
 import { describe, expect, it } from 'vitest';
+import noMessages from '@/messages/no.json';
+import enMessages from '@/messages/en.json';
 import { lastMigrationMatch } from '@/lib/__tests__/migrationCheck';
 import { TEAM_NAME_MAX, TEAM_NAME_MIN } from './registration';
 
@@ -35,5 +37,16 @@ describe('games.team_names guard ↔ registration.ts (#2479)', () => {
       /create trigger guard_games_blocked_words\s+before insert or update of ([^\n]+) on public\.games/,
     );
     expect(trigger[1]).toContain('team_names');
+  });
+});
+
+describe('the wizard messages state the same limits (#2479)', () => {
+  it.each([
+    ['no', noMessages],
+    ['en', enMessages],
+  ])('%s', (_locale, messages) => {
+    const errors = (messages as { wizard: { errors: Record<string, string> } }).wizard.errors;
+    expect(errors.team_name_too_short).toContain(String(TEAM_NAME_MIN));
+    expect(errors.team_name_too_long).toContain(String(TEAM_NAME_MAX));
   });
 });

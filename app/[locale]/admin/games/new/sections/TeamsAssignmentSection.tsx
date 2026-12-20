@@ -75,6 +75,7 @@ import {
   teamNumberRange,
 } from '@/lib/games/teamFormatLimits';
 import { formatHcpDisplay } from '@/lib/handicap/signFormat';
+import { TEAM_NAME_MAX } from '@/lib/games/registration';
 import {
   formatListLocale,
   formatNumber,
@@ -175,6 +176,50 @@ function BalanceLine({
     >
       {text}
     </p>
+  );
+}
+
+/**
+ * #2479: the team's name at the top of its card (`Nyttspill-forslag-lagnavn`):
+ * a 44 px field in the card title's Fraunces 16 px / 600, «Lag 3» as the
+ * placeholder, a pencil at the end. Empty is «Lag N». The length is the
+ * signup's rule (`TEAM_NAME_MAX`); the server checks the minimum.
+ */
+function TeamNameField({
+  id,
+  value,
+  placeholder,
+  ariaLabel,
+  onChange,
+}: {
+  id: string;
+  value: string;
+  placeholder: string;
+  ariaLabel: string;
+  onChange: (name: string) => void;
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className="flex h-11 items-center gap-1.5 rounded-[10px] border border-field-border bg-surface px-2.5"
+    >
+      <input
+        id={id}
+        type="text"
+        value={value}
+        maxLength={TEAM_NAME_MAX}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        autoComplete="off"
+        enterKeyHint="done"
+        data-testid="team-name-input"
+        onChange={(e) => onChange(e.target.value)}
+        className="min-w-0 flex-1 truncate bg-transparent font-serif text-base font-semibold leading-[normal] text-text outline-none placeholder:text-muted"
+      />
+      <span aria-hidden className="shrink-0 font-sans text-[13px] text-muted">
+        ✎
+      </span>
+    </label>
   );
 }
 
@@ -329,6 +374,9 @@ export function TeamsAssignmentSection({
     swapPlayerTeams,
     setFlightForPlayer,
     teamDefaultFlight,
+    teamNames,
+    setTeamName,
+    teamNamesAllowed,
   } = state;
   const n = selectedPlayerIds.length;
 
@@ -468,12 +516,24 @@ export function TeamsAssignmentSection({
     const isTarget = selectedPlayer !== undefined && selectedTeam !== team && hasRoom;
     const label = cardsAreSides ? t('sideTeamLabel', { team }) : t('teamLabel', { team });
     const hcpValue = teamHcp.values[team - 1] ?? null;
+    // #2479: a card of two or more names its team (`Nyttspill-forslag-lagnavn`);
+    // singles matchplay's one-player sides and a cup match's sides do not.
+    const named = slots >= 2 && teamNamesAllowed;
     return (
       <SlotCard
         key={team}
         data-testid={`team-card-${team}`}
         target={isTarget}
         title={
+          named ? (
+            <TeamNameField
+              id={`${idPrefix}-team-name-${team}`}
+              value={teamNames[team] ?? ''}
+              placeholder={label}
+              ariaLabel={t(cardsAreSides ? 'sideNameLabel' : 'teamNameLabel', { team })}
+              onChange={(name) => setTeamName(team, name)}
+            />
+          ) : (
           <span className="flex items-baseline justify-between gap-2">
             <span>{label}</span>
             {isBestBall && (
@@ -482,8 +542,14 @@ export function TeamsAssignmentSection({
               </span>
             )}
           </span>
+          )
         }
       >
+        {named && isBestBall && (
+          <span className="-mt-1 px-1 font-sans text-[11px] leading-[normal] text-muted">
+            {t('flightLabel', { flight: teamDefaultFlight(team) })}
+          </span>
+        )}
         {members.map((p) => (
           <PlayerTile
             key={p.id}
@@ -684,7 +750,8 @@ export function TeamsAssignmentSection({
                 {t(isTeamMatchplay ? 'sidesHeading' : 'teamsHeading')}
               </PartLegend>
             }
-            aside={asideFor('teams')}
+            // #2479: the hint to name the teams, as the artboard draws it.
+            aside={teamNamesAllowed ? t('teamNameHint') : asideFor('teams')}
             description={teamsDescription()}
           >
             {/* «Jevne lag» first (#2478), then «Trekk tilfeldig»/«Tøm lag» for best

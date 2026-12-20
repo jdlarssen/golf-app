@@ -57,14 +57,14 @@ function setup(mode: GameMode, teamSize: TeamSize, count: number) {
 describe('TeamsAssignmentSection — rutenettet vokser med valgte spillere (#2148)', () => {
   it('Texas à 2 med 10 valgte viser fem lagkort', () => {
     setup('texas_scramble', 2, 10);
-    expect(screen.getByText('Lag 5')).toBeInTheDocument();
-    expect(screen.queryByText('Lag 6')).toBeNull();
+    expect(screen.getByPlaceholderText('Lag 5')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Lag 6')).toBeNull();
   });
 
   it('Texas à 4 med 40 valgte viser ti lagkort, og teksten sier ti lag', () => {
     setup('texas_scramble', 4, 40);
-    expect(screen.getByText('Lag 10')).toBeInTheDocument();
-    expect(screen.queryByText('Lag 11')).toBeNull();
+    expect(screen.getByPlaceholderText('Lag 10')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Lag 11')).toBeNull();
     expect(screen.getByText(/Inntil 10 lag à 4 spillere/)).toBeInTheDocument();
   });
 
@@ -72,7 +72,7 @@ describe('TeamsAssignmentSection — rutenettet vokser med valgte spillere (#214
     setup('best_ball', 2, 12);
     act(() => latest.drawRandomTeams());
     expect(screen.getAllByText('Lag 6').length).toBeGreaterThan(0);
-    expect(screen.queryByText('Lag 7')).toBeNull();
+    expect(screen.queryByPlaceholderText('Lag 7')).toBeNull();
     const flightSelects = screen
       .getAllByRole('combobox')
       .filter((el) => within(el).queryByText('Flight 1') !== null);
@@ -873,5 +873,63 @@ describe('TeamsAssignmentSection — tee per spiller med to tegn (#3105)', () =>
     act(() => latest.togglePlayer('p1'));
     expect(screen.queryByTestId('tee-chip-p1')).toBeNull();
     expect(screen.getByTestId('category-chip-p1')).toHaveTextContent('Herre');
+  });
+});
+
+// #2479: each team card of two or more has a name field (`Nyttspill-forslag-lagnavn`).
+describe('TeamsAssignmentSection — lagnavn (#2479)', () => {
+  function CupHarness({ onState }: { onState: (state: GameFormState) => void }) {
+    const state = useGameFormState({
+      players: PLAYERS,
+      courses: COURSES,
+      initialValues: { tournament_id: 'cup-1' },
+    });
+    useEffect(() => onState(state));
+    return <TeamsAssignmentSection state={state} players={PLAYERS} hideNumbering />;
+  }
+
+  it('each team card has a field with «Lag N» as placeholder, at most 40 characters', () => {
+    setup('texas_scramble', 2, 8);
+    const fields = screen.getAllByTestId('team-name-input');
+    expect(fields).toHaveLength(4);
+    expect(fields[0]).toHaveAttribute('placeholder', 'Lag 1');
+    expect(fields[0]).toHaveAttribute('maxLength', '40');
+    expect(screen.getByLabelText('Navn på lag 3')).toBeInTheDocument();
+    expect(screen.getByText('Trykk på navnet for å endre')).toBeInTheDocument();
+  });
+
+  it('typing names the team in state, and the text stays text', () => {
+    setup('texas_scramble', 2, 8);
+    fireEvent.change(screen.getByLabelText('Navn på lag 1'), {
+      target: { value: '<b>Slicerne</b>' },
+    });
+    expect(latest.teamNames[1]).toBe('<b>Slicerne</b>');
+    expect(screen.getByLabelText('Navn på lag 1')).toHaveValue('<b>Slicerne</b>');
+    expect(document.querySelector('b')).toBeNull();
+  });
+
+  it('team matchplay names its sides', () => {
+    setup('fourball_matchplay', 2, 4);
+    expect(screen.getByLabelText('Navn på side 1')).toHaveAttribute('placeholder', 'Side 1');
+  });
+
+  it('singles matchplay has no field', () => {
+    setup('singles_matchplay', 1, 2);
+    expect(screen.queryByTestId('team-name-input')).toBeNull();
+  });
+
+  it('a cup match has no field', () => {
+    render(
+      <CupHarness
+        onState={(state) => {
+          latest = state;
+        }}
+      />,
+    );
+    act(() => latest.handleModeChange('fourball_matchplay'));
+    act(() => {
+      for (let i = 0; i < 4; i++) latest.togglePlayer(`p${i + 1}`);
+    });
+    expect(screen.queryByTestId('team-name-input')).toBeNull();
   });
 });

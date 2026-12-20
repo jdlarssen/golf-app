@@ -331,6 +331,8 @@ async function createGameInternal(
       // #2451: the minutes between the flights; null for a cup match or a
       // format that goes out as one group (teeIntervalAllowed above).
       tee_interval_minutes: payload.tee_interval_minutes,
+      // #2479: the named teams with players; {} when no team has a name.
+      team_names: payload.team_names,
       created_by: userId,
       started_at: null,
       group_id: groupId,

@@ -31,6 +31,12 @@ import {
 import { isValidTeamHandicapSumPct } from './teamHandicapUnit';
 import { MIN_TEE_SHOTS_FIELD, minTeeShotsFeasible, type MinTeeShots } from './teeShots';
 import { hasStartGroups, isTeeInterval } from './flightTeeTimes';
+import {
+  buildTeamNamesPayload,
+  normaliseTeamNameInput,
+  validateTeamCardName,
+  type TeamNames,
+} from './teamNames';
 import { START_COUNT_RANGES, type StartCountMode } from './startPlayerCount';
 import {
   gameModeSupportsTeams,
@@ -240,7 +246,10 @@ export type GameValidationErrorCode =
   | 'bad_registration_cap'
   | 'bad_signup_deadline'
   | 'signup_deadline_after_tee_off'
-  | 'registration_cap_below_held';
+  | 'registration_cap_below_held'
+  // #2479: a team's name on a team card outside 3-40 characters.
+  | 'team_name_too_short'
+  | 'team_name_too_long';
 
 export type ParsedPayload = {
   name: string;
@@ -306,6 +315,12 @@ export type ParsedPayload = {
   registration_cap: number | null;
   signup_deadline: string | null;
   waitlist_enabled: boolean;
+  /**
+   * #2479: `games.team_names`, the named teams that have players on the
+   * roster, as text keys (`buildTeamNamesPayload`). The form posts
+   * `team_name_<N>`; an empty field is «Lag N» and is left out.
+   */
+  team_names: Record<string, string>;
   errorCode?: GameValidationErrorCode;
 };
 
@@ -323,6 +338,7 @@ type ParsedBase = Omit<
   | 'registration_cap'
   | 'signup_deadline'
   | 'waitlist_enabled'
+  | 'team_names'
   | 'errorCode'
 >;
 
@@ -2485,6 +2501,7 @@ export function buildGameInsertPayload(
     registration_cap: null,
     signup_deadline: null,
     waitlist_enabled: false,
+    team_names: {},
     errorCode,
   });
 
@@ -2599,6 +2616,9 @@ export function buildGameInsertPayload(
   });
   if ('errorCode' in signup) return errorPayload(signup.errorCode);
 
+  const teamNames = parseTeamNamesFromForm(formData);
+  if ('errorCode' in teamNames) return errorPayload(teamNames.errorCode);
+
   return {
     ...base,
     // #2210: formats with their own percentage in mode_config store 100, the
@@ -2614,7 +2634,34 @@ export function buildGameInsertPayload(
     repeat_weekly: parseRepeatWeekly(formData, opts.repeatAllowed),
     tee_interval_minutes: parseTeeInterval(formData, gameMode, opts.teeIntervalAllowed),
     ...signup,
+    team_names: buildTeamNamesPayload(
+      teamNames.names,
+      players.flatMap((p) => (p.team_number == null ? [] : [p.team_number])),
+    ),
   };
+}
+
+/**
+ * #2479: the `team_name_<N>` fields, checked by the signup's rule
+ * (`validateTeamCardName`). An empty field is no name.
+ */
+function parseTeamNamesFromForm(
+  formData: FormData,
+): { names: TeamNames } | { errorCode: GameValidationErrorCode } {
+  const names: TeamNames = {};
+  for (const [key, raw] of formData.entries()) {
+    const m = /^team_name_([1-9][0-9]{0,8})$/.exec(key);
+    if (!m || typeof raw !== 'string') continue;
+    const error = validateTeamCardName(raw);
+    if (error) {
+      return {
+        errorCode: error.code === 'teamNameTooShort' ? 'team_name_too_short' : 'team_name_too_long',
+      };
+    }
+    const name = normaliseTeamNameInput(raw);
+    if (name !== null) names[Number(m[1])] = name;
+  }
+  return { names };
 }
 
 /**

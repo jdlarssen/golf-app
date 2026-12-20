@@ -135,6 +135,11 @@ export type InitialValues = {
    * those links in an edit.
    */
   tee_interval_linked?: boolean;
+  /**
+   * #2479: the teams' names as stored (team number → name). Omitted = a new
+   * round, where every team is «Lag N» until the organiser names it.
+   */
+  team_names?: Record<number, string>;
   /** #2258: «Shotgun-start». Omitted = first tee. */
   start_type?: StartType;
   hcp_allowance_pct?: string;
@@ -798,6 +803,14 @@ export function GameForm({
       {/* #2451: «Tid mellom flightene» in the start times part has no name;
           always mounted (#1011), empty when the round has no start times. */}
       <input type="hidden" name="tee_interval_minutes" value={state.teeIntervalForSave ?? ''} />
+      {/* #2479: the teams' names, always mounted (#1011); the payload keeps the
+          named teams that have players. */}
+      {state.teamNamesAllowed &&
+        Object.entries(state.teamNames).map(([team, name]) =>
+          name.trim() ? (
+            <input key={team} type="hidden" name={`team_name_${team}`} value={name} />
+          ) : null,
+        )}
       {initialValues?.tournament_id && (
         <>
           <input
