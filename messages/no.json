@@ -4328,6 +4328,7 @@
       "successBodyNamed": "«{name}» er lagt til i biblioteket, og kan nå velges når noen setter opp en runde.",
       "successBodyAnon": "Banen er lagt til i biblioteket, og kan nå velges når noen setter opp en runde.",
       "backToGame": "Tilbake til spillet",
+      "backToCourses": "Tilbake til banene",
       "toFrontPage": "Til forsiden",
       "createAnother": "Opprett en bane til",
       "submitLabel": "Lagre bane"
@@ -6939,7 +6940,27 @@
     "draftsTitle": "Utkast",
     "finishedTitle": "Ferdige runder",
     "draftsEmpty": "Du har ingen utkast.",
-    "finishedEmpty": "Du har ingen ferdige runder ennå."
+    "finishedEmpty": "Du har ingen ferdige runder ennå.",
+    "courses": {
+      "title": "Baner",
+      "subtitle": "Alle banene i Tørny.",
+      "searchLabel": "Søk etter bane",
+      "searchPlaceholder": "Søk etter bane eller klubb",
+      "playedLabel": "Du har spilt",
+      "ownLabel": "Du har lagt inn",
+      "hitsLabel": "Treff",
+      "hitsCount": "{count} treff",
+      "size": "{holes} hull · par {par}",
+      "roundsThisYear": "{count, plural, one {# runde i år} other {# runder i år}}",
+      "lastPlayed": "sist spilt {date}",
+      "addedOn": "lagt inn {date}",
+      "fix": "Rett banen",
+      "seeAll": "Se alle baner",
+      "add": "Legg til en bane",
+      "playedEmpty": "Du har ikke spilt noen runder ennå.",
+      "ownEmpty": "Du har ikke lagt inn noen baner ennå.",
+      "noMatch": "Ingen baner heter det"
+    }
   },
   "discover": {
     "pageTitle": "Finn turneringer",

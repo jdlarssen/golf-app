@@ -15,6 +15,7 @@ import { listPublicCourseSlugs } from '@/lib/courses/publicCourses';
 import { formatShortOsloDayMonthLocale } from '@/lib/i18n/format';
 import { first } from '@/lib/url/searchParams';
 import { safeInternalPath } from '@/lib/url/safeInternalPath';
+import { receiptLabelFor, type RettReceiptLabel } from '@/lib/courses/rettReturn';
 import type { AppLocale } from '@/i18n/routing';
 import { changeCourseAction } from './actions';
 import { CourseFixHeading } from './CourseFixHeading';
@@ -24,10 +25,19 @@ import { toCourseFormInitialData } from './initialData';
 // a change straight away; everyone else sends it as a proposal an admin
 // approves («Foreslå en endring»). Same course form as /opprett-bane. /baner is
 // public in proxy.ts, so this page sends a signed-out visitor to /login itself.
-// An admin edits in the Sekretariat. `?next=` leads back to the wizard.
+// An admin edits in the Sekretariat. `?next=` leads back to the wizard, or to
+// the Baner list in Klubbhuset (#2495).
 
 type Params = Promise<{ slug: string }>;
 type SearchParams = Promise<{ status?: string | string[]; next?: string | string[] }>;
+
+/** The receipt button's copy per way back (`receiptLabelFor`). */
+const RECEIPT_KEY = {
+  backToCourses: 'door.backToCourses',
+  backToGame: 'door.backToGame',
+  backToCourse: 'rett.backToCourse',
+  toWizard: 'rett.toWizard',
+} as const satisfies Record<RettReceiptLabel, string>;
 
 export default async function CourseFixPage({
   params,
@@ -79,7 +89,7 @@ export default async function CourseFixPage({
                   : t('rett.proposedBody')}
               </p>
               <LinkButton href={receiptHref} full>
-                {next ? t('door.backToGame') : coursePage ? t('rett.backToCourse') : t('rett.toWizard')}
+                {t(RECEIPT_KEY[receiptLabelFor(next, coursePage)])}
               </LinkButton>
             </div>
           </Card>

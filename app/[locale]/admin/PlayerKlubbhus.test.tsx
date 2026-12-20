@@ -129,11 +129,11 @@ describe('PlayerKlubbhus room (#2493)', () => {
     expect(screen.getByTestId('player-club-invite')).toBeInTheDocument();
   });
 
-  it('tools: three plain rows without icons, back to the room (#2487)', () => {
+  it('tools: three plain rows without icons, Baner opens the list (#2495), back to the room (#2487)', () => {
     render(<ToolsView />);
     const tools = screen.getAllByTestId('player-tool-row');
     expect(tools.map((a) => a.getAttribute('href'))).toEqual([
-      '/opprett-bane?kilde=klubbhuset',
+      '/klubbhuset/baner',
       '/spillformater?kilde=klubbhuset',
       '/foreslaa-ide',
     ]);
