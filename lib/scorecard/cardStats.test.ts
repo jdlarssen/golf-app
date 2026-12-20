@@ -52,21 +52,21 @@ describe('cardVsPar', () => {
 // spilt med mindre enn 100 %.
 describe('fullHandicapNet', () => {
   const full = grid(round(14)); // 86 strokes, all 18 holes
-  const base = { grid: full, courseHandicap: 16, fullCourseHandicap: 19, teamCard: false, wholeRound: true };
+  const base = { grid: full, playingHandicap: 16, fullCourseHandicap: 19, teamCard: false, wholeRound: true };
 
   it('best ball on 85 %: gross minus the full course handicap', () => {
     expect(fullHandicapNet(base)).toBe(86 - 19);
   });
 
   it('a plus handicap adds the strokes back', () => {
-    expect(fullHandicapNet({ ...base, grid: grid(round(-2)), courseHandicap: -2, fullCourseHandicap: -3 })).toBe(73);
+    expect(fullHandicapNet({ ...base, grid: grid(round(-2)), playingHandicap: -2, fullCourseHandicap: -3 })).toBe(73);
   });
 
   it.each([
-    ['the round was played on 100 %', { courseHandicap: 19 }],
+    ['the round was played on 100 %', { playingHandicap: 19 }],
     ['the full number is missing (an older round)', { fullCourseHandicap: null }],
     ['the full number was never read (a cached bundle)', { fullCourseHandicap: undefined }],
-    ['the playing handicap is not frozen', { courseHandicap: null }],
+    ['the playing handicap is not frozen', { playingHandicap: null }],
     ['the team hands in one card', { teamCard: true }],
     ['the round is half a round', { wholeRound: false }],
     ['a hole is not played', { grid: grid(round(14).map((s, i) => (i === 17 ? null : s))) }],

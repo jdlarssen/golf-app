@@ -129,6 +129,24 @@ describe('playerCardFor', () => {
     expect(playerCardFor({ bundle: scramble, scores, ownerId: 'me' })!.fullHandicapNet).toBeNull();
   });
 
+  // Fourball og Round Robin fryser det fulle banehandicapet og tar prosenten
+  // fra configen (`playerStrokeHandicap`). Singel matchplay på 100 % har ingen sum.
+  it.each([
+    ['fourball på 90 %', 'fourball_matchplay', { kind: 'fourball_matchplay', team_size: 2, teams_count: 2, allowance_pct: 90 }, 90 - 18],
+    ['round robin på 85 %', 'round_robin', { kind: 'round_robin', team_size: 1, allowance_pct: 85 }, 90 - 18],
+    ['singel matchplay på 100 %', 'singles_matchplay', { kind: 'singles_matchplay', team_size: 1, teams_count: 2 }, null],
+  ])('netto med fullt handicap, %s', (_case, gameMode, modeConfig, expected) => {
+    const bundle = homeBundle({
+      game: { ...finished, gameMode, modeConfig },
+      players: [
+        homePlayer({ userId: 'me', teamNumber: 1, courseHandicap: 18, rawCourseHandicap: 18.2, fullCourseHandicap: 18 }),
+        homePlayer({ userId: 'kari', teamNumber: 2, courseHandicap: 10, rawCourseHandicap: 10.1, fullCourseHandicap: 10 }),
+      ],
+    });
+    const scores = ['me', 'kari'].flatMap((id) => holeScores('g-live', id, 18, 5));
+    expect(playerCardFor({ bundle, scores, ownerId: 'me' })!.fullHandicapNet).toBe(expected);
+  });
+
   it('slagspill: kortet til Kari har hennes netto, ikke seerens', () => {
     const bundle = homeBundle({
       game: { ...finished, gameMode: 'solo_strokeplay', modeConfig: { kind: 'solo_strokeplay', team_size: 1 } },
