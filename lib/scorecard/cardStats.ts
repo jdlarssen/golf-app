@@ -19,3 +19,35 @@ export function cardVsPar(grid: ScorecardGrid): number | null {
     holesInScope: cells.length,
   });
 }
+
+/**
+ * K16-5: net with the full course handicap (100 %), for players who want
+ * their score without the round's percentage. Gross minus the full course
+ * handicap the start froze (`game_players.full_course_handicap`). The round's
+ * own net, the per-hole rows and the leaderboard are unchanged.
+ *
+ * `null`, and the card shows no such sum, when:
+ * - the round's handicap is the full one (played on 100 %): then it is the
+ *   card's net already;
+ * - either number is unknown (a round started before the column existed, a
+ *   bundle cached before the field, or no frozen playing handicap);
+ * - the card is the team's (the team hands in one card);
+ * - the round is half a round, or a hole on the card is not played: the full
+ *   handicap is for the whole round, so the difference would be a guess.
+ */
+export function fullHandicapNet(opts: {
+  grid: ScorecardGrid;
+  /** The frozen playing handicap the round used (`course_handicap`). */
+  courseHandicap: number | null;
+  fullCourseHandicap: number | null | undefined;
+  teamCard: boolean;
+  wholeRound: boolean;
+}): number | null {
+  const { grid, courseHandicap, fullCourseHandicap } = opts;
+  if (fullCourseHandicap == null || courseHandicap == null) return null;
+  if (fullCourseHandicap === courseHandicap) return null;
+  if (opts.teamCard || !opts.wholeRound) return null;
+  const { played, holeCount, brutto } = grid.totals;
+  if (played === 0 || played < holeCount) return null;
+  return brutto - fullCourseHandicap;
+}

@@ -108,6 +108,11 @@ export interface PlayerRow {
    * frozen. Optional: a bundle cached before the column has none.
    */
   raw_course_handicap?: number | null;
+  /**
+   * #3042 K16-5: the full course handicap (100 %) frozen at start (0254);
+   * null = not frozen. Optional: a bundle cached before the column has none.
+   */
+  full_course_handicap?: number | null;
   tee_gender: string;
   accepted_at: string | null;
   submitted_at: string | null;
@@ -133,7 +138,7 @@ export interface PlayerRow {
 // submitted_by_user_id), så et bart `users(...)` er tvetydig og feiler. Samme
 // hint som webben bruker.
 export const PLAYER_SELECT =
-  'user_id, team_number, flight_number, course_handicap, raw_course_handicap, tee_gender, accepted_at, submitted_at, submitted_by_user_id, approved_at, approved_by_user_id, marker_user_id, rejection_reason, withdrawn_at, withdrawn_by_user_id, result_summary, users!game_players_user_id_fkey(name, nickname, is_guest), tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(name, length_meters, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)';
+  'user_id, team_number, flight_number, course_handicap, raw_course_handicap, full_course_handicap, tee_gender, accepted_at, submitted_at, submitted_by_user_id, approved_at, approved_by_user_id, marker_user_id, rejection_reason, withdrawn_at, withdrawn_by_user_id, result_summary, users!game_players_user_id_fkey(name, nickname, is_guest), tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(name, length_meters, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)';
 
 // Bane, tee og hullene rir med på games-raden som embeds. Det gjør hele
 // metadata-hentingen til to spørringer i én Promise.all i stedet for en kjede

@@ -95,6 +95,40 @@ function expectSameAsOwnCard(bundle: GameBundle, scores: readonly LocalScore[], 
 const finished = { status: 'finished' } as const;
 
 describe('playerCardFor', () => {
+  // #3042 K16-5: regelen er `cardStats.test.ts` sin; her låses koblingen til
+  // eierens rad og til lagkortene.
+  it('netto med fullt handicap: best ball på 85 % har summen, lagkortet ikke', () => {
+    const bestBall = homeBundle({
+      game: {
+        ...finished,
+        gameMode: 'best_ball',
+        modeConfig: { kind: 'best_ball', team_size: 2, teams_count: 2 },
+        hcpAllowancePct: 85,
+      },
+      players: [
+        homePlayer({ userId: 'me', teamNumber: 1, courseHandicap: 16, fullCourseHandicap: 19 }),
+        homePlayer({ userId: 'kari', teamNumber: 1, courseHandicap: 9, fullCourseHandicap: 10 }),
+        homePlayer({ userId: 'ola', teamNumber: 2, flightNumber: 2, courseHandicap: 16, fullCourseHandicap: 16 }),
+        homePlayer({ userId: 'per', teamNumber: 2, flightNumber: 2, courseHandicap: 9 }),
+      ],
+    });
+    const scores = ['me', 'kari', 'ola', 'per'].flatMap((id) => holeScores('g-live', id, 18, 5));
+    expect(playerCardFor({ bundle: bestBall, scores, ownerId: 'me' })!.fullHandicapNet).toBe(90 - 19);
+    expect(playerCardFor({ bundle: bestBall, scores, ownerId: 'kari' })!.fullHandicapNet).toBe(90 - 10);
+    // Samme handicap som runden brukte, eller ukjent fullt tall: ingen sum.
+    expect(playerCardFor({ bundle: bestBall, scores, ownerId: 'ola' })!.fullHandicapNet).toBeNull();
+    expect(playerCardFor({ bundle: bestBall, scores, ownerId: 'per' })!.fullHandicapNet).toBeNull();
+
+    const scramble = homeBundle({
+      game: { ...finished, ...{ gameMode: 'texas_scramble', modeConfig: { kind: 'texas_scramble', team_size: 2, teams_count: 1, team_handicap_pct: 25 } } },
+      players: [
+        homePlayer({ userId: 'me', teamNumber: 1, courseHandicap: 16, fullCourseHandicap: 19 }),
+        homePlayer({ userId: 'kari', teamNumber: 1, courseHandicap: 9, fullCourseHandicap: 10 }),
+      ],
+    });
+    expect(playerCardFor({ bundle: scramble, scores, ownerId: 'me' })!.fullHandicapNet).toBeNull();
+  });
+
   it('slagspill: kortet til Kari har hennes netto, ikke seerens', () => {
     const bundle = homeBundle({
       game: { ...finished, gameMode: 'solo_strokeplay', modeConfig: { kind: 'solo_strokeplay', team_size: 1 } },

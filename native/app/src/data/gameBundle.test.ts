@@ -550,6 +550,8 @@ describe('gameBundle', () => {
         courseHandicap: 12,
         // #2997: raden har ikke det urundede tallet (runde startet før 0258).
         rawCourseHandicap: null,
+        // #3042 K16-5: heller ikke det fulle (runde startet før 0254).
+        fullCourseHandicap: null,
         teeGender: 'mens',
         // #3105: raden har ingen egen tee, så rundens tee gjelder.
         teeBoxId: null,
