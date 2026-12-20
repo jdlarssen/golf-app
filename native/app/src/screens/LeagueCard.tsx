@@ -111,6 +111,7 @@ export function LeagueCard({ route, navigation }: ScreenProps<'LeagueCard'>) {
         // #3042 K16: samme tillegg som kortet etter runden.
         showVsPar
         strokeDots
+        showStats
         testID="league-card"
       />
     </ScrollView>
