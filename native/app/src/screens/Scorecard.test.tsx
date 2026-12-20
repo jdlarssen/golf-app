@@ -469,6 +469,35 @@ describe('Scorecard', () => {
     expect(await screen.findByTestId('scorecard-header-line')).toHaveTextContent(/^Testbanen · Rød tee/);
   });
 
+  // #3042 K16: tilleggene på kortene etter runden (mot par, prikker, «Netto
+  // 100 %», statistikken) står aldri på spillerens eget kort under runden.
+  it('eget kort under runden har ingen av K16-tilleggene', async () => {
+    mockState.bundle = {
+      ...mockRevealBundle,
+      game: { ...mockRevealBundle.game, scoreVisibility: 'live', status: 'active' },
+      players: mockRevealBundle.players.map((p) => (p.userId === 'me' ? { ...p, fullCourseHandicap: 24 } : p)),
+    };
+    mockState.scores = Array.from({ length: 18 }, (_, i) => ({
+      id: `game-2:me:${i + 1}`,
+      gameId: 'game-2',
+      userId: 'me',
+      holeNumber: i + 1,
+      strokes: 5,
+      putts: null,
+      enteredBy: 'me',
+      clientUpdatedAt: '2026-09-01T10:00:00.000Z',
+      serverUpdatedAt: '2026-09-01T10:00:00.000Z',
+    }));
+
+    await render(scorecardElement('game-2', jest.fn()));
+
+    expect(await screen.findByTestId('total-brutto')).toHaveTextContent('90');
+    expect(screen.queryByTestId('total-brutto-vs-par')).toBeNull();
+    expect(screen.queryByTestId('total-netto-full')).toBeNull();
+    expect(screen.queryAllByTestId(/^scorecard-dots-/, HIDDEN)).toHaveLength(0);
+    expect(screen.queryAllByTestId(/-stats$/, HIDDEN)).toHaveLength(0);
+  });
+
   it('uten egen tee sier hodet rundens tee', async () => {
     await render(scorecardElement(GAME_ID, jest.fn()));
 
