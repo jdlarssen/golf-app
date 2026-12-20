@@ -171,7 +171,7 @@ export function TeeOffPicker({
             {zoneOffsetLabel(zone, value.toISOString(), 'no')}
           </Text>
           {/* #2464: været på banen ved tee-off, under sonen som på nettet. */}
-          {courseId ? <TeeOffWeather courseId={courseId} teeOffIso={value.toISOString()} /> : null}
+          {courseId ? <TeeOffWeather courseId={courseId} teeOffIso={value.toISOString()} zone={zone} /> : null}
           {otherDayOpen && !isAndroid ? (
             <DateTimePicker
               testID="create-teeoff-calendar"

@@ -6,14 +6,14 @@
 // slår også opp banens sted første gang (`coursePosition`).
 //
 // **Wire-kontrakten er frosset** i ruta. Typen for stegene er den delte
-// (`lib/weather/forecastAt.ts`), så appen og nettet velger steget likt:
+// (`lib/weather/forecastWindow.ts`), så appen og nettet regner perioden likt:
 //   GET /api/courses/{id}/weather
 //     200 { steps: WeatherStep[] | null }   null = ikke noe sted eller ikke noe svar
 //     401 { error: 'unauthorized' } · 404 { error: 'not_found' } · 500 { error: 'failed' }
 //
 // Alt annet enn 200 med en liste gir `null`: ingen værlinje og ingen feilmelding,
 // heller ikke uten nett.
-import type { WeatherStep } from '../../../../lib/weather/forecastAt';
+import type { WeatherStep } from '../../../../lib/weather/forecastWindow';
 import { callWebRoute } from './webApi';
 
 function isStep(value: unknown): value is WeatherStep {
