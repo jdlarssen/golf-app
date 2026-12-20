@@ -1,0 +1,97 @@
+// native/app/src/components/create/TeeOffWeather.tsx
+// #2464 PR 2: været på banen ved tee-off, én linje under sonen («Norsk tid») i
+// `TeeOffPicker`, som nettets `TeeOffWeather` på steg 3.
+//
+// Varselet hentes én gang per bane (`fetchCourseWeather`); å bytte dag eller
+// klokkeslett velger et annet steg (`forecastAt`, delt med nettet). Mens det
+// hentes, uten nett, uten sted for banen eller for en dag utenfor varselet
+// står ingenting: ingen plassholder og ingen feilmelding.
+//
+// Det finnes ikke noe app-artboard for været. Linja følger nettets mål
+// (symbol 22, temperatur 15 halvfet, nedbør 11) og `TeeOffPicker` sin muted
+// tekst. Kreditten åpner yr.no i nettleseren.
+import { useEffect, useState } from 'react';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { forecastAt, type WeatherStep } from '../../../../../lib/weather/forecastAt';
+import { WEATHER_ICONS, weatherIconName } from '../../../../../lib/weather/weatherIcons';
+import { fetchCourseWeather } from '../../data/courseWeather';
+import { WEATHER_TEXT, weatherPrecipText, weatherSymbolText, weatherTempText } from '../../lib/weatherCopy';
+import { FONTS, TAP, interLine, useTheme } from '../../theme';
+import { Tap } from '../Tap';
+
+const YR_URL = 'https://www.yr.no/';
+
+export function TeeOffWeather({ courseId, teeOffIso }: { courseId: string; teeOffIso: string }) {
+  const { colors } = useTheme();
+  const [loaded, setLoaded] = useState<{ courseId: string; steps: WeatherStep[] | null } | null>(null);
+
+  useEffect(() => {
+    if (!courseId) return;
+    let cancelled = false;
+    void (async () => {
+      const steps = await fetchCourseWeather(courseId);
+      if (!cancelled) setLoaded({ courseId, steps });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId]);
+
+  const steps = loaded?.courseId === courseId ? loaded.steps : null;
+  const weather = forecastAt(steps, teeOffIso);
+  if (!courseId || !weather) return null;
+
+  const icon = WEATHER_ICONS[weatherIconName(weather.symbolCode)];
+  return (
+    <View style={styles.stack} testID="create-teeoff-weather">
+      <View style={styles.row}>
+        <View
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={weatherSymbolText(weather.symbolCode)}
+          testID="create-teeoff-weather-symbol"
+        >
+          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={colors.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            {'circles' in icon ? icon.circles.map((c) => <Circle key={`${c.cx}-${c.cy}`} cx={c.cx} cy={c.cy} r={c.r} />) : null}
+            {icon.paths.map((d) => (
+              <Path key={d} d={d} />
+            ))}
+          </Svg>
+        </View>
+        <Text style={[styles.temp, { color: colors.text }]} testID="create-teeoff-weather-temp">
+          {weatherTempText(weather.tempC)}
+        </Text>
+        <Text style={[styles.precip, { color: colors.muted }]} importantForAccessibility="no" accessibilityElementsHidden>
+          ·
+        </Text>
+        <Text style={[styles.precip, { color: colors.muted }]} testID="create-teeoff-weather-precip">
+          {weatherPrecipText(weather.precipMm, weather.periodHours)}
+        </Text>
+      </View>
+      <Tap
+        accessibilityRole="link"
+        accessibilityLabel={WEATHER_TEXT.credit}
+        onPress={() => {
+          void Linking.openURL(YR_URL).catch(() => {});
+        }}
+        style={styles.credit}
+        testID="create-teeoff-weather-credit"
+      >
+        <Text style={[styles.creditText, { color: colors.muted }]}>
+          <Text style={styles.creditLink}>{WEATHER_TEXT.credit}</Text> {WEATHER_TEXT.creditNote}
+        </Text>
+      </Tap>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  temp: { ...interLine(15, 18), fontFamily: FONTS.sansSemiBold, fontVariant: ['tabular-nums'] },
+  precip: { ...interLine(11, 14), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
+  credit: { minHeight: TAP, justifyContent: 'center' },
+  creditText: { ...interLine(12, 17.4, { multiline: true }), fontFamily: FONTS.sans },
+  creditLink: { textDecorationLine: 'underline' },
+});
