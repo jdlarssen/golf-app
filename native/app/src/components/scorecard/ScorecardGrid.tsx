@@ -27,8 +27,8 @@
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ScorecardCell, ScorecardGrid as Grid, ScorecardHalf } from '../../../../../lib/scorecard/scorecardGrid';
-import { strokesOnHole } from '../../../../../lib/scorecard/scoreRail';
 import { FONTS, fraunces, useTheme } from '../../theme';
+import { strokesOnHoleText } from '../../lib/strokeTermText';
 import { TEE_SHOTS_APP_TEXT } from '../../lib/teeShotsCopy';
 import { ScoreShape, scoreShapeRings } from './ScoreShape';
 
@@ -123,16 +123,6 @@ function shapeSize(strokes: number, par: number): number {
   return scoreShapeRings(strokes, par) <= 1 ? SHAPE : SHAPE + RING_GROWTH;
 }
 
-/**
- * Slagene på hullet når prikkene vises, med hullsidens regel og ord
- * (`strokesOnHole`, «får 1 slag»/«gir bort 1 slag»). `null` uten slag.
- */
-function strokesSpoken(extra: number | null): string | null {
-  const strokes = strokesOnHole(extra);
-  if (!strokes) return null;
-  return strokes.give ? `gir bort ${strokes.n} slag` : `får ${strokes.n} slag`;
-}
-
 function holeLabel(
   cell: ScorecardCell,
   rows: readonly ScorecardRowKind[],
@@ -141,7 +131,8 @@ function holeLabel(
   strokeDots: boolean,
 ): string {
   const parts = [`Hull ${cell.holeNumber}`, `par ${cell.par}`];
-  const given = strokeDots ? strokesSpoken(cell.extra) : null;
+  // Slagene på hullet når prikkene vises, med hullsidens ord (`strokesOnHoleText`).
+  const given = strokeDots ? (strokesOnHoleText(cell.extra)?.label ?? null) : null;
   if (given) parts.push(given);
   if (cell.strokes == null) {
     parts.push('ikke spilt');

@@ -109,10 +109,10 @@ describe('ScorecardGrid — prikker for slagene på hullet', () => {
   it('skjermleseren får slagene på hullet med hullsidens ord', async () => {
     await render(<ScorecardGrid grid={grid} rows={['strokes', 'net']} strokeDots />);
     const label = (hole: number) => screen.getByTestId(`scorecard-col-${hole}`).props.accessibilityLabel;
-    expect(label(1)).toBe('Hull 1, par 4, får 1 slag, 5 slag, netto 4');
-    expect(label(2)).toBe('Hull 2, par 4, får 2 slag, 5 slag, netto 3');
+    expect(label(1)).toBe('Hull 1, par 4, får 1 slag på hullet, 5 slag, netto 4');
+    expect(label(2)).toBe('Hull 2, par 4, får 2 slag på hullet, 5 slag, netto 3');
     expect(label(3)).toBe('Hull 3, par 4, 5 slag, netto 5');
-    expect(label(5)).toBe('Hull 5, par 4, gir bort 1 slag, 5 slag, netto 6');
+    expect(label(5)).toBe('Hull 5, par 4, gir bort 1 slag på hullet, 5 slag, netto 6');
   });
 });
 
