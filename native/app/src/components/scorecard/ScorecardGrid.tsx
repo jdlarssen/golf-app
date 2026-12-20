@@ -20,9 +20,14 @@
 //   par er grønne. Skillelinjene står under PAR og under SLAG, i den varme
 //   `divider`.
 // - Er skjermen for smal, ruller kortet sidelengs, aldri skjermen.
+//
+// #3042 K16-2: kortet etter runden viser slagene spilleren får på hullet som
+// prikker under par (`strokeDots`). Av som standard, så eget kort under runden
+// ser ut som før.
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ScorecardCell, ScorecardGrid as Grid, ScorecardHalf } from '../../../../../lib/scorecard/scorecardGrid';
+import { strokesOnHole } from '../../../../../lib/scorecard/scoreRail';
 import { FONTS, fraunces, useTheme } from '../../theme';
 import { TEE_SHOTS_APP_TEXT } from '../../lib/teeShotsCopy';
 import { ScoreShape, scoreShapeRings } from './ScoreShape';
@@ -118,13 +123,26 @@ function shapeSize(strokes: number, par: number): number {
   return scoreShapeRings(strokes, par) <= 1 ? SHAPE : SHAPE + RING_GROWTH;
 }
 
+/**
+ * Slagene på hullet når prikkene vises, med hullsidens regel og ord
+ * (`strokesOnHole`, «får 1 slag»/«gir bort 1 slag»). `null` uten slag.
+ */
+function strokesSpoken(extra: number | null): string | null {
+  const strokes = strokesOnHole(extra);
+  if (!strokes) return null;
+  return strokes.give ? `gir bort ${strokes.n} slag` : `får ${strokes.n} slag`;
+}
+
 function holeLabel(
   cell: ScorecardCell,
   rows: readonly ScorecardRowKind[],
   enteredBy: ReadonlyMap<number, EnteredByName> | undefined,
   teeShots: ReadonlyMap<number, TeeShotName> | undefined,
+  strokeDots: boolean,
 ): string {
   const parts = [`Hull ${cell.holeNumber}`, `par ${cell.par}`];
+  const given = strokeDots ? strokesSpoken(cell.extra) : null;
+  if (given) parts.push(given);
   if (cell.strokes == null) {
     parts.push('ikke spilt');
   } else {
@@ -185,16 +203,41 @@ function Cell({
   );
 }
 
+/**
+ * #3042 K16-2: én prikk per slag spilleren får på hullet, under par-tallet.
+ * Bare for et positivt heltall: 0 og ukjent (`null`) gir ingenting. Et slag
+ * som gis bort (plusshandicap), er en kort strek, aldri en prikk.
+ */
+function StrokeDots({ cell }: { cell: ScorecardCell }) {
+  const { colors } = useTheme();
+  const { extra } = cell;
+  if (extra == null || extra === 0 || !Number.isInteger(extra)) return null;
+  const give = extra < 0;
+  return (
+    <View style={styles.dots} testID={`scorecard-dots-${cell.holeNumber}`}>
+      {Array.from({ length: Math.abs(extra) }, (_, i) => (
+        <View
+          key={i}
+          style={[give ? styles.giveMark : styles.dot, { backgroundColor: colors.muted }]}
+          testID={give ? `scorecard-give-${cell.holeNumber}` : `scorecard-dot-${cell.holeNumber}`}
+        />
+      ))}
+    </View>
+  );
+}
+
 function Half({
   half,
   rows,
   enteredBy,
   teeShots,
+  strokeDots,
 }: {
   half: ScorecardHalf;
   rows: readonly ScorecardRowKind[];
   enteredBy?: ReadonlyMap<number, EnteredByName>;
   teeShots?: ReadonlyMap<number, TeeShotName>;
+  strokeDots: boolean;
 }) {
   const { colors, ui, scheme } = useTheme();
   const kinds: ('hole' | 'par' | ScorecardRowKind)[] = ['hole', 'par', ...rows];
@@ -313,7 +356,7 @@ function Half({
             key={cell.holeNumber}
             style={styles.column}
             accessible
-            accessibilityLabel={holeLabel(cell, rows, enteredBy, teeShots)}
+            accessibilityLabel={holeLabel(cell, rows, enteredBy, teeShots, strokeDots)}
             testID={`scorecard-col-${cell.holeNumber}`}
           >
             <Cell kind="hole" role="data">
@@ -321,6 +364,7 @@ function Half({
             </Cell>
             <Cell kind="par" role="data">
               <Text style={mutedNum}>{cell.par}</Text>
+              {strokeDots ? <StrokeDots cell={cell} /> : null}
             </Cell>
             {rows.map((kind) => (
               <Cell key={kind} kind={kind} role="data">
@@ -366,6 +410,7 @@ export function ScorecardGrid({
   teeShots,
   footer,
   overlay,
+  strokeDots = false,
 }: {
   grid: Grid;
   rows: readonly ScorecardRowKind[];
@@ -374,6 +419,8 @@ export function ScorecardGrid({
   teeShots?: ReadonlyMap<number, TeeShotName>;
   footer?: ReactNode;
   overlay?: ReactNode;
+  /** #3042 K16-2: prikker for slagene på hullet. Av som standard. */
+  strokeDots?: boolean;
 }) {
   const { colors } = useTheme();
   return (
@@ -382,7 +429,14 @@ export function ScorecardGrid({
       testID="scorecard-grid"
     >
       {grid.halves.map((half) => (
-        <Half key={half.key} half={half} rows={rows} enteredBy={enteredBy} teeShots={teeShots} />
+        <Half
+          key={half.key}
+          half={half}
+          rows={rows}
+          enteredBy={enteredBy}
+          teeShots={teeShots}
+          strokeDots={strokeDots}
+        />
       ))}
       {footer ? (
         <View style={[styles.footer, { borderTopColor: colors.primary }]} testID="scorecard-footer">
@@ -437,4 +491,17 @@ const styles = StyleSheet.create({
   initials: { fontSize: 11, fontFamily: FONTS.sansMedium, textAlign: 'center' },
   // #2580: pillen rundt initialene til en som mangler utslag (1 og 4 pt luft).
   pill: { borderRadius: 6, paddingHorizontal: 4, paddingVertical: 1, marginTop: -1 },
+  // #3042 K16-2: prikkene står nederst i PAR-cellen, under tallet, uten å
+  // endre radhøyden. Fem prikker får plass i en kolonne på 24 pt.
+  dots: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 3,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  dot: { width: 4, height: 4, borderRadius: 2 },
+  giveMark: { width: 6, height: 2, borderRadius: 1, marginTop: 1 },
 });

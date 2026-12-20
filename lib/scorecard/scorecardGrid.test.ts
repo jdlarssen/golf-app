@@ -72,7 +72,7 @@ describe('buildScorecardGrid — net and missing holes', () => {
   it('leaves a hole without strokes empty and out of the sums', () => {
     const rows = [row(1, 5, 1), row(2, null, 1), row(3, 4, 0)];
     const { halves, totals } = buildScorecardGrid({ rows, pointsFn: computeStablefordPoints });
-    expect(halves[0].cells[1]).toEqual({ holeNumber: 2, par: 4, strokes: null, net: null, points: null });
+    expect(halves[0].cells[1]).toEqual({ holeNumber: 2, par: 4, strokes: null, extra: 1, net: null, points: null });
     expect(totals).toEqual({ played: 2, holeCount: 3, brutto: 9, netto: 8, points: 4 });
   });
 
@@ -93,6 +93,21 @@ describe('buildScorecardGrid — net and missing holes', () => {
     const rows = [row(1, 5, 1), row(2, null, null)];
     const { totals } = buildScorecardGrid({ rows, pointsFn: computeStablefordPoints });
     expect(totals).toEqual({ played: 1, holeCount: 2, brutto: 5, netto: 4, points: 2 });
+  });
+});
+
+// #3042 K16-2: the card draws a dot per allocated stroke, so the cell carries
+// the allocation as it came in. No new calculation.
+describe('buildScorecardGrid — allocated strokes on the cell', () => {
+  it.each([
+    ['one stroke', 1],
+    ['two strokes', 2],
+    ['no stroke', 0],
+    ['unknown allocation', null],
+    ['a plus handicap giving one back', -1],
+  ])('carries %s unchanged', (_case, extra) => {
+    const { halves } = buildScorecardGrid({ rows: [row(1, 5, extra), row(2, null, extra)], pointsFn: null });
+    expect(halves[0].cells.map((cell) => cell.extra)).toEqual([extra, extra]);
   });
 });
 
