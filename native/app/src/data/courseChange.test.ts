@@ -43,7 +43,7 @@ const YELLOW = {
 };
 const RED = { ...emptyTee('Rød', 'red'), slope_ladies: '126', course_rating_ladies: '71,4' };
 
-function rigCourse(): { selects: () => unknown[] } {
+function rigCourse(): { selects: () => unknown[]; teeFilters: () => unknown[] } {
   const { queryStub, routeFrom, stepArgs } = mocks();
   const course = queryStub({ data: { name: 'Losby', nine_holes: false }, error: null });
   const holes = queryStub({ data: HOLES, error: null });
@@ -56,6 +56,7 @@ function rigCourse(): { selects: () => unknown[] } {
       ...stepArgs(stub, 'upsert'),
       ...stepArgs(stub, 'delete'),
     ]),
+    teeFilters: () => stepArgs(tees, 'is'),
   };
 }
 
@@ -95,7 +96,15 @@ describe('addTeeToCourse', () => {
   it('et forslag til admin er også et ok svar', async () => {
     rigCourse();
     respondWith(200, { mode: 'proposed' });
-    expect(await api().addTeeToCourse(COURSE_ID, RED)).toEqual({ ok: true, mode: 'proposed' });
+    expect(await api().addTeeToCourse(COURSE_ID, RED)).toEqual({ ok: true, mode: 'proposed', teeId: null });
+  });
+
+  it('#3104 19.12: et forslag gir id-en til den nye teen', async () => {
+    const rig = rigCourse();
+    respondWith(200, { mode: 'proposed', teeIds: ['tee-rod'] });
+    expect(await api().addTeeToCourse(COURSE_ID, RED)).toEqual({ ok: true, mode: 'proposed', teeId: 'tee-rod' });
+    // Banen slik alle ser den: en foreslått tee hører til forslaget sitt.
+    expect(rig.teeFilters()).toContainEqual(['proposed_at', null]);
   });
 
   it.each([
@@ -260,7 +269,7 @@ describe('saveCourseChange', () => {
 
   it('sender hele banen til ruta og sier hva den gjorde', async () => {
     respondWith(200, { mode: 'proposed' });
-    expect(await api().saveCourseChange(COURSE_ID, COURSE)).toEqual({ ok: true, mode: 'proposed' });
+    expect(await api().saveCourseChange(COURSE_ID, COURSE)).toEqual({ ok: true, mode: 'proposed', teeId: null });
     expect(mockFetch).toHaveBeenCalledWith(
       `${BASE_URL}/api/courses/${COURSE_ID}/change`,
       expect.objectContaining({ method: 'POST' }),

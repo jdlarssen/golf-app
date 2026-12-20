@@ -444,14 +444,24 @@ describe('«Legg til tee» (kontrakt-tillegg 18.12)', () => {
     expect(screen.getByTestId('add-tee-saved')).toHaveTextContent(/Banen er lagret/);
   });
 
-  it('forslag: arket sier at admin får beskjed, og ingen tee velges', async () => {
-    const { onTeeAdded, view } = renderWith({ ok: true, mode: 'proposed' });
+  // #3104 19.12: et forslag gir en tee runden kan bruke med en gang.
+  it('forslag: veiviseren får den nye teen med id, og arket sier at admin godkjenner den for andre', async () => {
+    const { onTeeAdded, view } = renderWith({ ok: true, mode: 'proposed', teeId: 'tee-rod' });
     await view;
     await fillRed();
     await waitFor(() => expect(screen.getByTestId('add-tee-proposed')).toBeTruthy());
+    expect(onTeeAdded).toHaveBeenCalledWith('Rød', 'tee-rod');
+    expect(screen.getByTestId('add-tee-proposed')).toHaveTextContent(/Teen er valgt/);
     expect(screen.getByTestId('add-tee-proposed')).toHaveTextContent(
-      /Takk\. Admin får beskjed, og du får svar i innboksen\./,
+      /Du kan spille fra Rød i dette spillet nå\. Admin får beskjed og må godkjenne teen før andre kan bruke den\./,
     );
+  });
+
+  it('forslag fra en eldre rute uten id: ingen tee velges, arket sier det samme', async () => {
+    const { onTeeAdded, view } = renderWith({ ok: true, mode: 'proposed', teeId: null });
+    await view;
+    await fillRed();
+    await waitFor(() => expect(screen.getByTestId('add-tee-proposed')).toBeTruthy());
     expect(onTeeAdded).not.toHaveBeenCalled();
   });
 
@@ -468,12 +478,12 @@ describe('«Legg til tee» (kontrakt-tillegg 18.12)', () => {
       );
     }
 
-    it('sier at det nye forslaget erstatter det gamle, med datoen', async () => {
+    it('sier at den nye teen kommer med i det ventende forslaget, med datoen', async () => {
       await renderPending(async () => '2026-12-12T10:00:00Z');
       await fireEvent.press(screen.getByTestId('create-tee-add'));
       await waitFor(() => expect(screen.getByTestId('add-tee-pending')).toBeTruthy());
       expect(screen.getByTestId('add-tee-pending')).toHaveTextContent(
-        'Du har alt sendt et forslag 12. desember. Admin har ikke sett på det ennå. Et nytt forslag erstatter det gamle.',
+        'Du sendte et forslag på banen 12. desember, og admin har ikke sett på det ennå. Den nye teen kommer med i forslaget, sammen med tee-ene du har foreslått før.',
       );
     });
 

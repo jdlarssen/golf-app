@@ -6,9 +6,9 @@
 // tegn, så en endring på nettet gjør CI rød til appen følger etter.
 //
 // Unntaket er `ADD_TEE_TEXT` nederst: «Legg til tee» finnes bare i appen. Ordene
-// for lagret og sendt forslag er de samme som nettets «Rett banen» (#3104,
-// `courseForm.rett.*`), men de nøklene ligger ikke på main ennå, så testen kan
-// ikke låse dem før #3104 PR 2 er merget.
+// for lagret er de samme som nettets «Rett banen» (#3104, `courseForm.rett.*`).
+// Et forslag gir her en tee du kan spille fra med en gang (#3104 19.12), så de
+// ordene er appens egne.
 //
 // Datoene lages med telefonens egne gettere: veiviseren lager en ny runde, og
 // den står i telefonens tid (#3099). `Intl` med `timeZone` virker i Hermes, men
@@ -123,8 +123,12 @@ export const ADD_TEE_TEXT = {
   missingColor: 'Velg hvilken tee som mangler.',
   savedHeading: 'Banen er lagret',
   savedBody: (tee: string) => `${tee} er lagt til, og du kan velge den nå.`,
-  proposedHeading: 'Forslaget er sendt',
-  proposedBody: 'Takk. Admin får beskjed, og du får svar i innboksen.',
+  // #3104 19.12: et forslag gir en tee du kan bruke i spillet med en gang.
+  proposedHeading: 'Teen er valgt',
+  proposedBody: (tee: string) =>
+    `Du kan spille fra ${tee} i dette spillet nå. Admin får beskjed og må godkjenne teen før andre kan bruke den.`,
+  pending: (date: string) =>
+    `Du sendte et forslag på banen ${date}, og admin har ikke sett på det ennå. Den nye teen kommer med i forslaget, sammen med tee-ene du har foreslått før.`,
 } as const;
 
 /**

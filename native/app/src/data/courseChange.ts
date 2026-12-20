@@ -16,7 +16,9 @@
 // **Wire-kontrakten er frosset** i ruta (#3104 PR 2). Typene her er appens egne,
 // så appen kompilerer uten rutas kode:
 //   POST /api/courses/{id}/change  ParsedCourseForm
-//     200 { mode: 'saved' | 'proposed' }
+//     200 { mode: 'saved' } | { mode: 'proposed', teeIds: string[] }
+//       `teeIds` (#3104 19.12): de nye tee-ene i forslaget. De finnes alt, og runden
+//       du lager kan bruke dem; admin godkjenner dem for alle andre.
 //     400 { error: 'invalid_body' | <parserkode> | 'no_changes' | 'blocked_word' | 'text_too_long' }
 //     401 { error: 'unauthorized' } · 404 { error: 'not_found' }
 //     409 { error: 'hole_count_locked' | 'course_changed' } · 429 { error: 'rate_limited' } · 500 { error: 'failed' }
@@ -56,15 +58,17 @@ export type CourseChangeFailure =
   | 'failed';
 
 export type CourseChangeResult =
-  | { ok: true; mode: CourseChangeMode }
+  /** `teeId` (#3104 19.12): den nye teen i et forslag, eller `null` når ruta ikke sa det. */
+  | { ok: true; mode: CourseChangeMode; teeId?: string | null }
   | { ok: false; reason: CourseChangeFailure };
 
 const TEE_SELECT =
   'id, name, color, length_meters, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors';
 
 /**
- * Banen slik den står, i rutas form. Samme utvalg som serverens
- * `loadCourseLayout`: aktive tee-er, alle 18 hullrader (også en 9-hullsbane har
+ * Banen slik alle ser den, i rutas form. Samme utvalg som serverens
+ * `loadCourseLayout`: aktive, vanlige tee-er (en foreslått tee hører til forslaget
+ * sitt, #3104 19.12), alle 18 hullrader (også en 9-hullsbane har
  * 18). `courses`, `course_holes` og `tee_boxes` er åpne lesinger.
  *
  * @throws {Error} når en av lesingene feiler eller banen ikke finnes.
@@ -77,7 +81,13 @@ export async function fetchCourseLayout(courseId: string): Promise<ParsedCourseF
       .select('hole_number, par_mens, par_ladies, par_juniors, stroke_index')
       .eq('course_id', courseId)
       .order('hole_number'),
-    supabase.from('tee_boxes').select(TEE_SELECT).eq('course_id', courseId).is('archived_at', null).order('name'),
+    supabase
+      .from('tee_boxes')
+      .select(TEE_SELECT)
+      .eq('course_id', courseId)
+      .is('archived_at', null)
+      .is('proposed_at', null)
+      .order('name'),
   ]);
   if (course.error || holes.error || tees.error) {
     throw new Error(`fetchCourseLayout: ${(course.error ?? holes.error ?? tees.error)!.message}`);
@@ -130,9 +140,10 @@ const KNOWN_400 = ['no_changes', 'blocked_word', 'text_too_long'] as const;
 /** Rutas svar som et typet utfall. Et 200 uten en `mode` vi kjenner, er en feil (fail-closed). */
 export function readCourseChangeResponse(status: number, body: Record<string, unknown>): CourseChangeResult {
   if (status === 200) {
-    return body.mode === 'saved' || body.mode === 'proposed'
-      ? { ok: true, mode: body.mode }
-      : { ok: false, reason: 'failed' };
+    if (body.mode === 'saved') return { ok: true, mode: 'saved' };
+    if (body.mode !== 'proposed') return { ok: false, reason: 'failed' };
+    const first = Array.isArray(body.teeIds) ? body.teeIds[0] : undefined;
+    return { ok: true, mode: 'proposed', teeId: typeof first === 'string' ? first : null };
   }
   if (status === 400) {
     const code = body.error;
