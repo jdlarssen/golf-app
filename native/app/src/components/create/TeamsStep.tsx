@@ -18,9 +18,11 @@
 //
 // Reglene er de delte (`lib/teamScreen.ts`); skjermen gjør bare trykkene om.
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { defaultFlightForTeam, maxTeamsForSize } from '../../../../../lib/games/teamFormatLimits';
 import { TEE_INTERVAL_CHOICES, type StartGroup, type TeeInterval } from '../../../../../lib/games/flightTeeTimes';
+import { TEAM_NAME_MAX } from '../../../../../lib/games/registration';
+import type { TeamNames } from '../../../../../lib/games/teamNames';
 import type { TeeBoxRatings } from '../../../../../lib/games/teeRating';
 import type { TeeOption } from '../../data/createGame';
 import { formatClock, formatNameList } from '../../lib/display';
@@ -60,6 +62,8 @@ export function TeamsStep({
   teeNote,
   onTee,
   onTeeBox = () => {},
+  teamNames,
+  onTeamName,
 }: {
   model: TeamScreenModel;
   /** De valgte, i valgt rekkefølge, med lag, flight og kategori. */
@@ -85,6 +89,10 @@ export function TeamsStep({
   onTee: (userId: string, teeGender: TeeGenderUi) => void;
   /** #3105: spilleren får en egen tee (rundens = ingen egen). */
   onTeeBox?: (userId: string, teeBoxId: string) => void;
+  /** #2479: what the organiser has typed per team, raw (trimmed when the round is saved). */
+  teamNames: TeamNames;
+  /** #2479: new text in a team's name field. */
+  onTeamName: (team: number, name: string) => void;
 }) {
   const { colors } = useTheme();
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -177,6 +185,10 @@ export function TeamsStep({
     const isTarget = selectedId !== null && selectedTeam !== team && hasRoom;
     const label = cardsAreSides ? TEAMS_TEXT.sideTeamLabel(team) : TEAMS_TEXT.teamLabel(team);
     const value = model.teamHcp.values[team - 1] ?? null;
+    // #2479: a card with room for two or more gets a name field in place of the
+    // label, with «Lag N» («Side N» in greensome) as the placeholder. A single's
+    // side has none.
+    const named = slots >= 2;
     return (
       <View
         key={team}
@@ -190,14 +202,39 @@ export function TeamsStep({
           },
         ]}
       >
-        <View style={styles.cardHead}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>{label}</Text>
-          {format.isBestBall ? (
-            <Text style={[styles.cardAside, { color: colors.muted }]}>
-              {TEAMS_TEXT.flightLabel(defaultFlightForTeam(team))}
+        {named ? (
+          <View style={[styles.nameField, { borderColor: colors.fieldBorder, backgroundColor: colors.surface }]}>
+            <TextInput
+              testID={`create-team-name-${team}`}
+              style={[styles.nameInput, { color: colors.text }]}
+              value={teamNames[team] ?? ''}
+              onChangeText={(text) => onTeamName(team, text)}
+              placeholder={label}
+              placeholderTextColor={colors.muted}
+              accessibilityLabel={cardsAreSides ? TEAMS_TEXT.sideNameLabel(team) : TEAMS_TEXT.teamNameLabel(team)}
+              maxLength={TEAM_NAME_MAX}
+              autoCorrect={false}
+              returnKeyType="done"
+            />
+            <Text
+              style={[styles.namePencil, { color: colors.muted }]}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            >
+              ✎
             </Text>
-          ) : null}
-        </View>
+          </View>
+        ) : null}
+        {named && !format.isBestBall ? null : (
+          <View style={styles.cardHead}>
+            {named ? null : <Text style={[styles.cardTitle, { color: colors.text }]}>{label}</Text>}
+            {format.isBestBall ? (
+              <Text style={[styles.cardAside, { color: colors.muted }]}>
+                {TEAMS_TEXT.flightLabel(defaultFlightForTeam(team))}
+              </Text>
+            ) : null}
+          </View>
+        )}
         {members.map((id) => {
           const pressed = id === selectedId;
           const hcp = hcpOf(id);
@@ -331,7 +368,8 @@ export function TeamsStep({
       {parts.teams ? (
         <Part
           heading={format.isTeamMatchplay ? TEAMS_TEXT.sidesHeading : TEAMS_TEXT.teamsHeading}
-          aside={firstPart === 'teams' ? countText : null}
+          // #2479: the drawing's hint stands where the count stood; the count is in the line under the title.
+          aside={model.slotsPerTeam >= 2 ? TEAMS_TEXT.teamNameHint : firstPart === 'teams' ? countText : null}
         >
           <Text style={[styles.description, { color: colors.muted }]}>{teamsDescription()}</Text>
           {model.showDrawButtons || model.showBalanceOnly ? (
@@ -628,6 +666,18 @@ const styles = StyleSheet.create({
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
   cardTitle: { ...interLine(13, 17), fontFamily: FONTS.sansSemiBold },
   cardAside: { ...interLine(11, 14) },
+  // #2479: the name field on the card (`Nyttspill-forslag-lagnavn`): 44 high, 10 radius, Fraunces 16.
+  nameField: {
+    minHeight: TAP,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  nameInput: { flex: 1, minHeight: TAP, paddingVertical: 0, ...fraunces(600, 16, 20) },
+  namePencil: { ...interLine(13, 16) },
   tile: {
     minHeight: TAP,
     borderRadius: 12,

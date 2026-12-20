@@ -43,6 +43,7 @@ import { scoresGameId } from '../lib/segmentRound';
 import { useGameBundle, useLocalScores } from '../lib/useGameData';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
+import { teamNameOf } from '../lib/teamDisplay';
 import { fraunces, useTheme } from '../theme';
 import { holesStyles } from '../components/holes/holesShared';
 
@@ -256,6 +257,7 @@ export function HoleByHoleBody({
         coursePar={model.coursePar}
         ranking={model.ranking}
         onTeamChange={onTeamChange}
+        teamNameOf={teamNameOf(game)}
       />
     );
   }

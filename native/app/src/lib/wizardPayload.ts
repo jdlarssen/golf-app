@@ -209,6 +209,12 @@ export interface GameDraft {
   sideLdHoles?: readonly (number | null)[];
   sideCtpHoles?: readonly (number | null)[];
   players: DraftPlayer[];
+  /**
+   * #2479: what the organiser typed on each team card, raw. Sent as
+   * `team_name_<N>` for the teams with players; the shared builder checks and
+   * trims them into `team_names`. Omitted = no names.
+   */
+  teamNames?: Record<number, string>;
   setup?: ModeSetup;
   /** #2749: startkontingent i hele kroner per spiller. 0 eller tom = ingen. */
   entryFeeKr?: number;
@@ -482,6 +488,14 @@ export function defaultGameName(mode: AppGameMode): string {
 }
 
 /**
+ * #2479: the teams that have players. Only their names are sent and checked:
+ * a name left on an emptied card neither blocks the screen nor gets saved.
+ */
+export function teamsWithPlayers(players: readonly DraftPlayer[]): Set<number> {
+  return new Set(players.flatMap((p) => (p.teamNumber === null ? [] : [p.teamNumber])));
+}
+
+/**
  * Veiviserens tilstand som form-felter, med webbens navn.
  *
  * Kontingenten, betalingslenka og premie-slottene (#2749) har webbens navn, og
@@ -628,6 +642,13 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
   const slotted = new Set(slots.map((slot) => slot.userId));
   for (const player of draft.players) {
     if (!slotted.has(player.userId)) form.append('unassigned_player_id', player.userId);
+  }
+
+  // #2479: the team cards' names, as the web's `team_name_<N>` fields, for the
+  // teams with players (`teamsWithPlayers`).
+  const named = teamsWithPlayers(draft.players);
+  for (const [team, name] of Object.entries(draft.teamNames ?? {})) {
+    if (named.has(Number(team)) && name.trim() !== '') form.set(`team_name_${team}`, name);
   }
 
   // Tee-kjønn nøkles på BRUKER-ID, ikke på slot-indeks. To ulike konvensjoner i

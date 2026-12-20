@@ -1029,6 +1029,16 @@ describe('OrganiserSection — sammenfoldet spillerliste (#3097)', () => {
     expect(within(screen.getByTestId(`organiser-line-${MATE}`)).queryByTestId('tee-dot-yellow')).toBeNull();
   });
 
+  it('#2479: etter start står lagets navn i undertittelen når laget har et', async () => {
+    const base = bundle('active', { teamNames: { 2: 'Slicerne' } });
+    const b: GameBundle = {
+      ...base,
+      players: base.players.map((p) => (p.userId === MATE ? { ...p, teamNumber: 2, flightNumber: 1 } : p)),
+    };
+    await render(<OrganiserSection bundle={b} onChanged={jest.fn()} {...props} />);
+    expect(screen.getByTestId(`organiser-line-${MATE}`)).toHaveTextContent(/Slicerne · Flight 1/);
+  });
+
   // Punkt 7: spillerlista hoppet etter «Endre tee». Spørringen i `fetchGameBundle`
   // har ingen ORDER BY, så en oppdatert rad kan komme sist i svaret.
   it('etter en kategoriendring og ny henting er linja fortsatt åpen og på samme plass', async () => {

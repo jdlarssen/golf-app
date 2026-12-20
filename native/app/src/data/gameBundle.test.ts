@@ -223,6 +223,25 @@ describe('gameBundle', () => {
     expect((await bundleModule().refreshGameBundle(GAME)).game.teeIntervalMinutes).toBeNull();
   });
 
+  it('#2479: lagnavnene rir med på spillet, og kolonnen er i select-lista', async () => {
+    const { queryStub, routeFrom, stepArgs } = mocks();
+    const gamesQuery = queryStub({
+      data: { ...GAME_ROW, team_names: { '1': 'Slicerne', '3': '  ', x: 'Feil' } },
+      error: null,
+    });
+    routeFrom({
+      games: [gamesQuery],
+      game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
+    });
+    expect((await bundleModule().refreshGameBundle(GAME)).game.teamNames).toEqual({ 1: 'Slicerne' });
+    expect(String(stepArgs(gamesQuery, 'select')[0]![0])).toContain('team_names');
+  });
+
+  it('#2479: en rad uten kolonnen gir ingen navn, så lagene heter «Lag N»', async () => {
+    riggFetch();
+    expect((await bundleModule().refreshGameBundle(GAME)).game.teamNames).toEqual({});
+  });
+
   it('#2840: påmeldingskoden og -typen rir med på spillet', async () => {
     riggFetch({ short_id: 'abcd2345', registration_type: 'team', registration_mode: 'open' });
     expect((await bundleModule().refreshGameBundle(GAME)).game).toMatchObject({
@@ -520,6 +539,7 @@ describe('gameBundle', () => {
       registrationType: null,
       registrationMode: null,
       teeIntervalMinutes: null,
+      teamNames: {},
     });
     expect(fetched.courseName).toBe('Losby');
     expect(fetched.teeBoxName).toBe('Gul');

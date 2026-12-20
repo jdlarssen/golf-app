@@ -55,6 +55,9 @@ describe('paritet med messages/no.json', () => {
     expect(TEAMS_TEXT.sidesHeading).toBe(teams.sidesHeading);
     expect(TEAMS_TEXT.sidesDescription).toBe(teams.sidesDescription);
     expect(TEAMS_TEXT.sideTeamLabel(2)).toBe(fill(teams.sideTeamLabel, { team: 2 }));
+    expect(TEAMS_TEXT.teamNameLabel(3)).toBe(fill(teams.teamNameLabel, { team: 3 }));
+    expect(TEAMS_TEXT.sideNameLabel(2)).toBe(fill(teams.sideNameLabel, { team: 2 }));
+    expect(TEAMS_TEXT.teamNameHint).toBe(teams.teamNameHint);
     expect(TEAMS_TEXT.teamsHeading).toBe(teams.teamsHeading);
     expect(TEAMS_TEXT.teamsDescTeamMatchplay).toBe(teams.teamsDescTeamMatchplay);
     const desc: [string, number][] = [

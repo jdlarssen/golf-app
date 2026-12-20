@@ -22,6 +22,7 @@ import {
 } from '../../../../lib/games/sideContest';
 import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
 import { parseStartType, type StartType } from '../../../../lib/games/startType';
+import { parseTeamNames, type TeamNames } from '../../../../lib/games/teamNames';
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
 import {
   GAME_SELECT,
@@ -240,6 +241,13 @@ export interface BundleGame {
    * cachen, og da kunne ikke spillet åpnes uten nett.
    */
   teeIntervalMinutes?: number | null;
+  /**
+   * #2479: `games.team_names` through `parseTeamNames`, team number → name. A
+   * team without a key is «Lag N» (`teamNameOf`). Optional and without a new
+   * version, like the field above: a cached bundle from before has none, and
+   * the teams are «Lag N» until the next fetch.
+   */
+  teamNames?: TeamNames;
 }
 
 /**
@@ -486,6 +494,7 @@ export function toBundle(
       registrationType: game.registration_type ?? null,
       registrationMode: game.registration_mode ?? null,
       teeIntervalMinutes: game.tee_interval_minutes ?? null,
+      teamNames: parseTeamNames(game.team_names),
     },
     players: players.map((row) => ({
       userId: row.user_id,

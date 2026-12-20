@@ -24,7 +24,6 @@ import {
   boardRowSrParts,
   boardShowsRank,
   isBoardLeader,
-  sentenceName,
   totalLabel,
   type BoardRowSrPart,
 } from '../../../../lib/leaderboard/boardRules';
@@ -63,6 +62,7 @@ import { gateReason } from './formatGate';
 import { heroAction } from './homeHero';
 import { gameSegment } from './segmentRound';
 import { formatMessage } from './kavalkadeCopy';
+import { teamNameOf } from './teamDisplay';
 import { firstHalfScope, hasAnyStroke, leaderboardVisibility } from './leaderboardModel';
 import { computeGameLeaderboard } from './scoringContext';
 import {
@@ -104,8 +104,6 @@ export function hasTeamBoard(game: Pick<BundleGame, 'gameMode' | 'modeConfig'>):
 export function teamBandVariant(game: Pick<BundleGame, 'gameMode' | 'status'>): 'team' | 'team-live' {
   return game.status === 'finished' || game.gameMode === 'best_ball' ? 'team' : 'team-live';
 }
-
-const teamName = (teamNumber: number) => formatMessage(BOARD_COMMON_TEXT.teamLabel, { number: teamNumber });
 
 function unitText(unit: TeamDisplayUnit): string {
   switch (unit) {
@@ -158,7 +156,7 @@ export function teamBoardBand(bundle: GameBundle): { kicker: string; subtitle: s
   }
   const result = outcome.ok ? asTeamResult(outcome.result) : null;
   if (!result) return { kicker: bundle.game.name, subtitle: label };
-  const rows = teamResultBoard(result, teamName).rows;
+  const rows = teamResultBoard(result, teamNameOf(bundle.game)).rows;
   return {
     kicker: bundle.game.name,
     subtitle: [label, teamsText(rows.map((row) => row.memberIds.length)), unitText(teamDisplayUnit(result))].join(' · '),
@@ -351,7 +349,8 @@ function behindText(
   }
   return formatMessage(points ? BOARD_TEXT.behindPoints : BOARD_TEXT.behindStrokes, {
     gap: standing.gap,
-    name: sentenceName(leader, board.rows, (row) => row.name, (row) => row.teamNumber),
+    // #2479: a team's name is said whole («Gutta på tur», «Lag 2»), never cut to a first name.
+    name: leader.name,
   });
 }
 
@@ -424,7 +423,7 @@ function liveBoard(
   const before = firstHalf ? null : computeGameLeaderboard(scope.bundle, withoutLatestHole(bundle, scope.scores));
   const previous = before?.ok ? asTeamResult(before.result) : null;
   // Modifisert stableford har sin egen poengtabell; resultatet sier det ikke.
-  const board = teamLiveBoard(result, previous, teamName, {
+  const board = teamLiveBoard(result, previous, teamNameOf(bundle.game), {
     stablefordTable: bundle.game.gameMode === 'modified_stableford' ? 'modified' : 'standard',
   });
   if (board.rows.length === 0) return null;
@@ -611,7 +610,7 @@ function finishedBoard(
   const outcome = computeGameLeaderboard(bundle, scores);
   const result = outcome.ok ? asTeamResult(outcome.result) : null;
   if (!result) return null;
-  const board = teamResultBoard(result, teamName);
+  const board = teamResultBoard(result, teamNameOf(bundle.game));
   if (board.rows.length === 0) return null;
   const unit = teamDisplayUnit(result);
   const showRank = boardShowsRank(board.holesPlayed);
@@ -626,7 +625,7 @@ function finishedBoard(
     const above = byNumber.get(row.above);
     return above
       ? formatMessage(DECIDED_TEXT[row.decidedBy], {
-          name: sentenceName(above, board.rows, (r) => r.name, (r) => r.teamNumber),
+          name: above.name,
         })
       : null;
   };

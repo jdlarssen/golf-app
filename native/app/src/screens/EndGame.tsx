@@ -61,6 +61,7 @@ import { ChevronIcon, HakeIcon, LaasIcon } from '../components/icons/Icons';
 import { kickerHeader } from '../components/KickerHeader';
 import { PageTitle } from '../components/PageTitle';
 import { TeeShotOrganizerNoticeLive } from '../components/TeeShotOrganizerNotice';
+import { teamNameOf } from '../lib/teamDisplay';
 import { fetchSideClaimsForFinish, finishCupRound, finishRound, type FinishClaim } from '../data/endGame';
 import type { BundlePlayer } from '../data/gameBundle';
 import { approveScorecard } from '../data/playerActions';
@@ -617,7 +618,12 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
 
         {minTeeShots != null ? (
           <View style={styles.teeShotNotice}>
-            <TeeShotOrganizerNoticeLive gameId={gameId} players={bundle.players} minimum={minTeeShots} />
+            <TeeShotOrganizerNoticeLive
+              gameId={gameId}
+              players={bundle.players}
+              minimum={minTeeShots}
+              teamNameOf={teamNameOf(bundle.game)}
+            />
           </View>
         ) : null}
 

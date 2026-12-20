@@ -69,6 +69,7 @@ import type { LocalScore } from '../data/db';
 import type { BundlePlayer, GameBundle } from '../data/gameBundle';
 import type { SideWinnerRow } from '../data/sideWinners';
 import { toRoster } from './roster';
+import { teamNameOf } from './teamDisplay';
 import { foldLocalScores } from './teamPlay';
 
 /**
@@ -124,11 +125,6 @@ export interface SideTournamentData {
   sideWinners: SideTournamentSlotWinner[];
   coursePars: number[];
   disabledCategories: SideCategoryId[];
-}
-
-/** Webbens `leaderboard.common.teamLabel` («Lag {number}»), ren form. */
-function teamLabel(teamNumber: number): string {
-  return `Lag ${teamNumber}`;
 }
 
 /** Webbens `leaderboard.common.unknownPlayer`. */
@@ -235,6 +231,7 @@ interface TeamGroup {
 function groupTeams(
   eligiblePlayers: readonly BundlePlayer[],
   grouping: TeamGrouping,
+  teamName: (teamNumber: number) => string,
 ): TeamGroup[] {
   if (grouping === 'solo') {
     return eligiblePlayers.map((player, index) => {
@@ -258,7 +255,7 @@ function groupTeams(
     .sort((a, b) => a - b)
     .map((teamNumber) => ({
       teamId: teamNumber,
-      label: teamLabel(teamNumber),
+      label: teamName(teamNumber),
       userIds: byTeam.get(teamNumber) ?? [],
     }));
 }
@@ -362,7 +359,7 @@ export function buildSideTournament(opts: {
   });
 
   const teamGrouping = resolveTeamGrouping(bundle.game.gameMode, result);
-  const teamGroups = groupTeams(eligiblePlayers, teamGrouping);
+  const teamGroups = groupTeams(eligiblePlayers, teamGrouping, teamNameOf(bundle.game));
 
   const nettoByUserId = new Map(
     perHolePerPlayer.map((entry) => [entry.userId, entry.perHoleNetto]),

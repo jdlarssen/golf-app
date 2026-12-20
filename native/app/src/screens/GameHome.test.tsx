@@ -186,6 +186,11 @@ describe('RosterRow', () => {
       <RosterRow player={teamPlayer} isMe gameMode="best_ball" players={[teamPlayer]} />,
     );
     expect(screen.getByTestId('roster-marks-a')).toHaveTextContent('Flight 2 · Lag 1');
+    // #2479: a named team stands with its name.
+    await rerender(
+      <RosterRow player={teamPlayer} isMe gameMode="best_ball" players={[teamPlayer]} teamNames={{ 1: 'Slicerne' }} />,
+    );
+    expect(screen.getByTestId('roster-marks-a')).toHaveTextContent('Flight 2 · Slicerne');
     expect(screen.getByTestId('roster-row-a')).toHaveTextContent(/Anna \(deg\)/);
   });
 

@@ -68,6 +68,7 @@ import { clampGenderToTee } from '../../../../../lib/games/clampGenderToTee';
 import { PlayerTeeSigns, playerTeeOf } from '../create/TeeSign';
 import { TeeDot } from '../create/TeeDot';
 import { teeDotColor } from '../../../../../lib/courses/teeColors';
+import { teamNameOf } from '../../lib/teamDisplay';
 import { CATEGORY_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import { teeAvailability } from '../../lib/teeChoice';
 import { PaymentOverview } from './PaymentOverview';
@@ -553,7 +554,7 @@ export function OrganiserSection({
               });
             }
             if (player.teamNumber != null && modeRequiresTeamNumber(mode, teamSize)) {
-              subtitle.push({ key: 'team', text: TEAMS_TEXT.teamLabel(player.teamNumber) });
+              subtitle.push({ key: 'team', text: teamNameOf(game)(player.teamNumber) });
             }
             if (player.flightNumber != null) {
               subtitle.push({ key: 'flight', text: TEAMS_TEXT.flightLabel(player.flightNumber) });

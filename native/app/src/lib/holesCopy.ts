@@ -317,14 +317,14 @@ export const BEST_BALL_HOLES_TEXT = {
   toParPrefix: 'mot par',
 } as const;
 
-/** «Lag 2 · 1. plass» øverst, som webbens topp. */
+/** «Lag 2 · 1. plass» øverst, som webbens topp (the number also for a named team, #2479). */
 export function bestBallTeamHeader(teamNumber: number, rank: number): string {
   return `Lag ${teamNumber} · ${rank}. plass`;
 }
 
-/** «Lag 2». */
-export function bestBallTeamLabel(teamNumber: number): string {
-  return `Lag ${teamNumber}`;
+/** «Lag 2», or the team's name (#2479). */
+export function bestBallTeamLabel(teamNumber: number, teamName?: string): string {
+  return teamName ?? `Lag ${teamNumber}`;
 }
 
 /** «4 hull vunnet». */
@@ -332,9 +332,14 @@ export function bestBallHolesWon(count: number): string {
   return `${count} hull vunnet`;
 }
 
-/** «Forrige · 1. Lag 3» og «Neste · 3. Lag 1». */
-export function bestBallTeamNav(direction: 'prev' | 'next', rank: number, teamNumber: number): string {
-  return `${direction === 'prev' ? 'Forrige' : 'Neste'} · ${rank}. Lag ${teamNumber}`;
+/** «Forrige · 1. Lag 3» og «Neste · 3. Lag 1»; a named team by its name (#2479). */
+export function bestBallTeamNav(
+  direction: 'prev' | 'next',
+  rank: number,
+  teamNumber: number,
+  teamName?: string,
+): string {
+  return `${direction === 'prev' ? 'Forrige' : 'Neste'} · ${rank}. ${bestBallTeamLabel(teamNumber, teamName)}`;
 }
 
 /**

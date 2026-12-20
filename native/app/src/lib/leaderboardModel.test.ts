@@ -140,6 +140,14 @@ describe('navn', () => {
     expect(teamLabel(2, ['a', 'b'], nameOf)).toBe('Lag 2 · Anna, Bjørn');
     expect(teamLabel(3, [], nameOf)).toBe('Lag 3');
   });
+
+  it('#2479: et lag med navn står med navnet foran spillerne', () => {
+    const nameOf = nameLookup([player({ userId: 'a', name: 'Anna' })]);
+    const teamName = (n: number) => (n === 1 ? 'Slicerne' : `Lag ${n}`);
+    expect(teamLabel(1, ['a'], nameOf, teamName)).toBe('Slicerne · Anna');
+    expect(teamLabel(1, [], nameOf, teamName)).toBe('Slicerne');
+    expect(teamLabel(2, ['a'], nameOf, teamName)).toBe('Lag 2 · Anna');
+  });
 });
 
 describe('matchStrip', () => {

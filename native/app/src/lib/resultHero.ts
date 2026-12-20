@@ -39,11 +39,11 @@ import { matchRows, placementRows, type CardRow } from '../../../../lib/og/share
 import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
 import type { GameMode, GameModeConfig, ModeResult } from '../../../../lib/scoring/modes/types';
 import type { GameBundle } from '../data/gameBundle';
-import { BOARD_COMMON_TEXT } from './boardCopy';
 import { formatNameList } from './display';
 import { formatMessage } from './kavalkadeCopy';
 import { RESULT_APP_TEXT, RESULT_CARD_TEXT, RESULT_MODE_TEXT } from './resultCardCopy';
 import { teamMembers } from './teamBoard';
+import { teamNameOf } from './teamDisplay';
 
 /** Kortet slik `ResultShareCard` tegner det. */
 export type ResultCardModel = {
@@ -197,7 +197,12 @@ type Sentence = { lines: Word[][]; goldItalic: boolean; celebrates: boolean; res
 
 const CALM = { goldItalic: false, celebrates: false, resultInSentence: false };
 
-function sentenceFor(spec: HeadlineSpec, podium: Podium | null, noWinner: boolean): Sentence {
+function sentenceFor(
+  spec: HeadlineSpec,
+  podium: Podium | null,
+  noWinner: boolean,
+  teamName: (teamNumber: number) => string,
+): Sentence {
   // Revisjonen 20.11: alle endte på null av det man vinner (ingen skins, ingen
   // poeng). Ingen vant, så linja sier det, og konfettien blir stående. Samme
   // regel som pallene på nett (`nobodyWon`). En ligaflight sier fortsatt
@@ -240,9 +245,10 @@ function sentenceFor(spec: HeadlineSpec, podium: Podium | null, noWinner: boolea
   }
 
   // Et lag heter «Lag 3» i setningen, som på raden under; medlemmene står under.
+  // #2479: a named team is called by its name, «Gutta på tur vant».
   const team = winner.teamNumber !== null;
   const names = team
-    ? podium.winners.map((row) => formatMessage(BOARD_COMMON_TEXT.teamLabel, { number: row.teamNumber ?? 0 }))
+    ? podium.winners.map((row) => teamName(row.teamNumber ?? 0))
     : spec.kind === 'sharedMany'
       ? []
       : spec.names;
@@ -302,12 +308,14 @@ export function resultHeroFor(opts: {
     sideWinners: [],
     playerFallback: RESULT_CARD_TEXT.playerFallback,
     leagueFlight,
+    // #2479: a named team's row on the card is its name.
+    teamNames: game.teamNames,
   });
   const spec = headlineSpec(model, { leagueFlight });
   // Modified stableford: 0 points is a par, so everyone on 0 is a tie.
   const modifiedStableford = game.gameMode === 'modified_stableford';
   const podium = podiumFor(result, { leagueFlight, modifiedStableford });
-  const sentence = sentenceFor(spec, podium, nobodyWon(result, { modifiedStableford }));
+  const sentence = sentenceFor(spec, podium, nobodyWon(result, { modifiedStableford }), teamNameOf(game));
   const soleTeam =
     podium?.winners.length === 1 && podium.winners[0].teamNumber !== null ? podium.winners[0] : null;
   return {

@@ -38,6 +38,7 @@ import { playerShortName } from '../../../../lib/names/playerName';
 import { BOARD_COMMON_TEXT } from './boardCopy';
 import { displayName, formatNameList } from './display';
 import { gameSegment } from './segmentRound';
+import { fallbackTeamName } from './teamDisplay';
 
 /**
  * Hvor mye leaderboardet får lov å vise.
@@ -102,14 +103,18 @@ export function shortNameLookup(
 /**
  * «Lag 2 · Anna, Bjørn». Lagnummeret først fordi det er det som står på
  * kortet på banen; navnene etter fordi det er dem spilleren kjenner igjen.
+ * #2479: a named team stands with its name instead, «Slicerne · Anna, Bjørn»
+ * (`teamName`, from `teamNameOf`; without it every team is «Lag N»).
  */
 export function teamLabel(
   teamNumber: number,
   memberIds: readonly string[],
   nameOf: (userId: string) => string,
+  teamName: (teamNumber: number) => string = fallbackTeamName,
 ): string {
   const names = memberIds.map(nameOf).join(', ');
-  return names ? `Lag ${teamNumber} · ${names}` : `Lag ${teamNumber}`;
+  const team = teamName(teamNumber);
+  return names ? `${team} · ${names}` : team;
 }
 
 // ---------------------------------------------------------------------------

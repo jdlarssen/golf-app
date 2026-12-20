@@ -182,6 +182,8 @@ const FIELD_COMPONENTS: Record<string, { host: string; scrollTestID: string } | 
   // står også under «Styr spillere», i spill-hjems rullefelt.
   'components/create/GuestForm.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
   'components/create/InviteEmailFields.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
+  // #2479: navnefeltet på lagkortet, på lagskjermen.
+  'components/create/TeamsStep.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
   // #3097 PR 2: navnet på invitasjonskortet på «Klar?». Feltene i arkene der
   // (SetupStep, FeeAndPrizes) står i SettingsSheet, en Modal med KeyboardAvoidingView.
   'components/create/ReadyParts.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },

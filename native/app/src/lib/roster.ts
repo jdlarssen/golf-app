@@ -30,6 +30,7 @@ import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { WolfRotationRule } from '../../../../lib/scoring/modes/wolfTurn';
 import { wolfLinearHolesForSlot } from '../../../../lib/wolf/wolfLinearHolesForSlot';
 import type { LocalScore } from '../data/db';
+import type { TeamNames } from '../../../../lib/games/teamNames';
 import type { BundleGame, BundlePlayer } from '../data/gameBundle';
 import { displayName, formatNameList } from './display';
 import { wolfRotationPlayers } from './wolfHole';
@@ -354,10 +355,11 @@ export function rosterMarks(
   gameMode: GameMode,
   players: readonly BundlePlayer[],
   wolfRule: WolfRotationRule = 'trailing',
+  teamNames?: TeamNames,
 ): string[] {
   const status = rosterStatus(player, players);
   return [
-    ...rosterPlacementMarks(player, gameMode, players, wolfRule),
+    ...rosterPlacementMarks(player, gameMode, players, wolfRule, teamNames),
     ...(status ? [status] : []),
   ];
 }
@@ -372,6 +374,8 @@ export function rosterPlacementMarks(
   players: readonly BundlePlayer[],
   /** Spillets wolf-regel (`wolfRotationRule(game.modeConfig)`, #2314). */
   wolfRule: WolfRotationRule = 'trailing',
+  /** #2479: the teams' names (`game.teamNames`); a named team stands with its name. */
+  teamNames?: TeamNames,
 ): string[] {
   // Hard space (U+00A0) between the word and its number (K8-9): at the largest
   // text size a normal space let the number wrap alone onto the next line.
@@ -379,11 +383,11 @@ export function rosterPlacementMarks(
 
   if (isMatchplayMode(gameMode)) {
     if (player.teamNumber === 1 || player.teamNumber === 2) {
-      marks.push(`Side\u00A0${player.teamNumber}`);
+      marks.push(teamNames?.[player.teamNumber] ?? `Side\u00A0${player.teamNumber}`);
     }
   } else if (rotationSlotRange(gameMode) === null) {
     if (player.flightNumber != null) marks.push(`Flight\u00A0${player.flightNumber}`);
-    if (player.teamNumber != null) marks.push(`Lag\u00A0${player.teamNumber}`);
+    if (player.teamNumber != null) marks.push(teamNames?.[player.teamNumber] ?? `Lag\u00A0${player.teamNumber}`);
   } else if (gameMode === 'wolf' && player.teamNumber != null) {
     // Tom liste = plassen gir ikke noe svar (rotasjonen er ikke trukket ennå,
     // raden er utdatert, eller spillertallet er utenfor wolf). Da står raden

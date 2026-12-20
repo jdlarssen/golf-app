@@ -83,11 +83,15 @@ function firstStamp(
  * `labelOrder` (#2580): rekkefølgen navnene står i etiketten. Med «Hvem sitt
  * utslag» er det utslagsknappenes rekkefølge, så linja og knappene under den
  * er like, som på nettet. `memberIds` (og kapteinen) står uansett på id.
+ *
+ * `teamName` (#2479): what the team is called (`teamNameOf(game)`), «Lag N»
+ * without it.
  */
 export function buildTeamCards(
   entries: readonly RosterEntry[],
   nameOf: (userId: string) => string,
   labelOrder?: (teamNumber: number, memberIds: readonly string[]) => readonly string[],
+  teamName?: (teamNumber: number) => string,
 ): TeamCard[] {
   const byTeam = new Map<number, RosterEntry[]>();
   for (const entry of entries) {
@@ -118,6 +122,7 @@ export function buildTeamCards(
         teamNumber,
         labelOrder ? labelOrder(teamNumber, memberIds) : memberIds,
         (id) => nameOf(id).split(' ')[0] ?? '',
+        teamName,
       ),
       submittedAt: firstStamp(members, (entry) => entry.submitted_at),
       approvedAt: firstStamp(members, (entry) => entry.approved_at),

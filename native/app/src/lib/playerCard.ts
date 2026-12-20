@@ -38,6 +38,7 @@ import {
   teamHandicapFor,
   type TeamCard,
 } from './teamPlay';
+import { teamNameOf } from './teamDisplay';
 
 export interface PlayerCard {
   /** Kortets eier i rosteret. */
@@ -113,7 +114,7 @@ export function playerCardFor({
   // i toppen. I Patsome leverer hver spiller sitt eget kort.
   const teamMode = captainId != null && deliveryCoversWholeTeam(mode);
   const teamCard = teamMode
-    ? findMyTeamCard(buildTeamCards(roster, nameLookup(bundle.players)), ownerId)
+    ? findMyTeamCard(buildTeamCards(roster, nameLookup(bundle.players), undefined, teamNameOf(bundle.game)), ownerId)
     : null;
   // Motoren spørres bare når kortet faktisk har delte hull.
   const leaderboard = sharedHoles ? teamExtraOutcome(bundle, scores) : null;
