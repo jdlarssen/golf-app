@@ -37,7 +37,6 @@ export type CourseListLabels = {
   playedEmpty: string;
   ownEmpty: string;
   noMatch: string;
-  fix: string;
   seeAll: string;
   add: string;
 };
@@ -94,7 +93,7 @@ export function KlubbhusCoursesList({
       ) : (
         <>
           <CourseGroup group="played" label={labels.playedLabel} empty={labels.playedEmpty} rows={rows.played} />
-          <CourseGroup group="own" label={labels.ownLabel} empty={labels.ownEmpty} rows={rows.own} fix={labels.fix} />
+          <CourseGroup group="own" label={labels.ownLabel} empty={labels.ownEmpty} rows={rows.own} />
         </>
       )}
 
@@ -135,14 +134,11 @@ function CourseGroup({
   label,
   empty,
   rows,
-  fix,
 }: {
   group: 'played' | 'own' | 'hits';
   label: string;
   empty: string;
   rows: CourseListRow[];
-  /** «Rett banen» in place of the chevron. */
-  fix?: string;
 }) {
   const headingId = `klubbhus-courses-${group}-heading`;
   return (
@@ -167,7 +163,6 @@ function CourseGroup({
               row={row}
               last={i === rows.length - 1}
               testId={`klubbhus-course-${group}-row`}
-              fix={fix}
               // Matches mount and unmount with every keystroke; prefetching each
               // one would fire a request per row while you type. SmartLink still
               // prefetches on touch.
@@ -181,22 +176,19 @@ function CourseGroup({
 }
 
 /**
- * Name over a muted line; the whole row is one link. A course you added ends
- * in «Rett banen» instead of «›», inside the same link, so a screen reader
- * hears one link and the row has one target. «›» is the artboard's glyph, and
- * «Rett banen» is underlined like the artboard's «Meld feil» link.
+ * Name over a muted line, ending in the artboard's «›»; the whole row is one
+ * link. Every group draws its rows alike: «Rett banen» stands inside the
+ * course, not on the row (owner's answer 20.12).
  */
 function CourseRow({
   row,
   last,
   testId,
-  fix,
   prefetch,
 }: {
   row: CourseListRow;
   last: boolean;
   testId: string;
-  fix?: string;
   prefetch?: false;
 }) {
   return (
@@ -213,15 +205,9 @@ function CourseRow({
           <span className="block text-[15px] font-semibold leading-[normal]">{row.name}</span>
           <span className="mt-0.5 block text-xs leading-[normal] text-muted">{row.line}</span>
         </span>
-        {fix ? (
-          <span className="flex min-h-11 shrink-0 items-center whitespace-nowrap text-[13px] font-semibold leading-[normal] text-primary underline">
-            {fix}
-          </span>
-        ) : (
-          <span aria-hidden className="shrink-0 text-[18px] leading-[normal] text-muted">
-            ›
-          </span>
-        )}
+        <span aria-hidden className="shrink-0 text-[18px] leading-[normal] text-muted">
+          ›
+        </span>
       </SmartLink>
     </li>
   );

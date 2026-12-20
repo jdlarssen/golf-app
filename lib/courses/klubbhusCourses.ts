@@ -12,6 +12,7 @@
  */
 import { coursePar } from '@/lib/courses/courseCard';
 import { effectiveIso, effectiveYear } from '@/lib/stats/effectiveDate';
+import { courseFixHref } from '@/lib/courses/rettReturn';
 import { KLUBBHUS_COURSES_PATH, withKlubbhusOrigin } from '@/lib/url/klubbhusOrigin';
 
 /** A course as the list reads it. */
@@ -66,11 +67,6 @@ export type KlubbhusCourses = {
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'nb');
 
-/** «Rett banen» (#3104), back to the list afterwards. */
-function rettHref(slug: string): string {
-  return `/baner/${encodeURIComponent(slug)}/rett?next=${encodeURIComponent(KLUBBHUS_COURSES_PATH)}`;
-}
-
 /**
  * Holes and par as the app counts them (`fetchOwnCourses`): a 9-hole course
  * is stored as 18 rows (#2484), so it counts holes 1–9 and their par.
@@ -105,10 +101,11 @@ export function foldKlubbhusCourses({
       slug: row.slug,
       ...size(row),
       // The course page exists only for public courses; elsewhere a tap
-      // opens «Rett banen», which says whether you save or propose.
+      // opens «Rett banen» (#3104), which says whether you save or propose,
+      // and comes back to the list.
       href: isPublic.has(row.slug)
         ? withKlubbhusOrigin(`/baner/${encodeURIComponent(row.slug)}`, 'baner')
-        : rettHref(row.slug),
+        : courseFixHref(row.slug, KLUBBHUS_COURSES_PATH),
     }))
     .sort(byName);
   const byId = new Map(all.map((c) => [c.courseId, c]));
@@ -133,17 +130,14 @@ export function foldKlubbhusCourses({
     played.set(courseId, entry);
   }
 
+  // Every row leads where the course does (owner's answer 20.12: «Rett
+  // banen» stands inside the course, not on the row).
   const own = courses
     .filter((row) => row.created_by === userId)
-    .map((row): OwnCourse => ({
-      courseId: row.id,
-      name: row.name,
-      slug: row.slug,
-      ...size(row),
-      // A course you added always offers «Rett banen», as the row says.
-      href: rettHref(row.slug),
-      createdAt: row.created_at,
-    }))
+    .flatMap((row): OwnCourse[] => {
+      const course = byId.get(row.id);
+      return course ? [{ ...course, createdAt: row.created_at }] : [];
+    })
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || byName(a, b));
 
   return {

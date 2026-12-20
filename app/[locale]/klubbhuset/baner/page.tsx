@@ -17,9 +17,10 @@ import { KlubbhusCoursesList, type CourseListRows } from './KlubbhusCoursesList'
 /**
  * Baner in Klubbhuset (#2495, artboard `Klubbhus-forslag-baner-lys/-natt`):
  * the Verktøy row in the room opens this list instead of the form for a new
- * course. The courses you played, the ones you added («Rett banen», #3104),
- * a search over all of them, the public list and «Legg til en bane», which
- * comes back here (owner's answer 20.12).
+ * course. The courses you played, the ones you added, a search over all of
+ * them, the public list and «Legg til en bane», which comes back here
+ * (owner's answer 20.12). «Rett banen» stands inside the course, not on the
+ * rows (owner's answer 20.12).
  *
  * Under the Klubbhuset bottom-nav tab, so the arrow goes back to the room.
  * The top is the artboard's, as on /profile/venner: a 44 px arrow, the kicker
@@ -115,7 +116,6 @@ export default async function KlubbhusBanerPage() {
             playedEmpty: t('playedEmpty'),
             ownEmpty: t('ownEmpty'),
             noMatch: t('noMatch'),
-            fix: t('fix'),
             seeAll: t('seeAll'),
             add: t('add'),
           }}
