@@ -3,7 +3,7 @@
 import { getServerClient } from '@/lib/supabase/server';
 import { isUuid } from '@/lib/url/isUuid';
 import { courseWeather } from '@/lib/weather/courseWeather';
-import type { WeatherStep } from '@/lib/weather/forecastAt';
+import type { WeatherStep } from '@/lib/weather/forecastWindow';
 
 /**
  * #2464: the forecast at a course for the weather line on «Hvor og når?».

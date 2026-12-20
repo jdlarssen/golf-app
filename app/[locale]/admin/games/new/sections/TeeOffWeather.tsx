@@ -2,23 +2,34 @@
 
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { forecastAt, type WeatherStep } from '@/lib/weather/forecastAt';
+import { forecastWindow, tempRangeText, windowClock, type WeatherStep } from '@/lib/weather/forecastWindow';
 import { WEATHER_ICONS, symbolBase, weatherIconName } from '@/lib/weather/weatherIcons';
 import { loadCourseWeather } from '../weatherActions';
 
 const YR_URL = 'https://www.yr.no/';
 
 /**
- * #2464: the weather at the course at tee-off, one line under the clock on
+ * #2464: the weather at the course for the round, one line under the clock on
  * «Hvor og når?» (artboard `Nyttspill-forslag-vaeret`, one line under the
- * clock by the owner's answer of 20.12), with MET's credit under it.
+ * clock by the owner's answer of 20.12), with MET's credit under it. The line
+ * covers tee-off to 6 hours after («kl. 10–16: 4–7°, 1,2 mm», the owner's
+ * rule of 20.12, `forecastWindow`).
  *
  * The forecast is fetched once per course; changing the day or the time picks
- * another step of it (`forecastAt`). While it loads, and whenever there is no
+ * another window of it. While it loads, and whenever there is no
  * weather (no place, a day past the forecast, MET did not answer), nothing
  * stands here: no skeleton, no error.
  */
-export function TeeOffWeather({ courseId, teeOffIso }: { courseId: string; teeOffIso: string | null }) {
+export function TeeOffWeather({
+  courseId,
+  teeOffIso,
+  zone,
+}: {
+  courseId: string;
+  teeOffIso: string | null;
+  /** The zone the clock is in (#3099), for «kl. 10–16». */
+  zone: string;
+}) {
   const t = useTranslations('wizard.weather');
   const locale = useLocale();
   const [loaded, setLoaded] = useState<{ courseId: string; steps: WeatherStep[] | null } | null>(null);
@@ -39,7 +50,7 @@ export function TeeOffWeather({ courseId, teeOffIso }: { courseId: string; teeOf
   }, [courseId]);
 
   const steps = loaded?.courseId === courseId ? loaded.steps : null;
-  const weather = forecastAt(steps, teeOffIso);
+  const weather = forecastWindow(steps, teeOffIso);
   if (!courseId || !weather) return null;
 
   const icon = WEATHER_ICONS[weatherIconName(weather.symbolCode)];
@@ -51,10 +62,18 @@ export function TeeOffWeather({ courseId, teeOffIso }: { courseId: string; teeOf
   // turns it into «Været ved tee-off» instead.
   const symbolKey = `symbols.${symbolBase(weather.symbolCode)}` as Parameters<typeof t>[0];
   const label = t.has(symbolKey) ? t(symbolKey) : t('label');
+  const separator = locale === 'en' ? ':' : '.';
+  const windowText = t('window', {
+    from: windowClock(weather.fromIso, zone, separator),
+    to: windowClock(weather.toIso, zone, separator),
+  });
 
   return (
     <div data-testid="tee-off-weather" className="mt-2 px-1">
       <p className="flex items-center gap-2">
+        <span className="font-sans text-[13px] leading-[normal] tabular-nums text-muted" data-testid="tee-off-weather-window">
+          {windowText}
+        </span>
         <span role="img" aria-label={label} className="flex text-muted" data-testid="tee-off-weather-symbol">
           <svg
             width="22"
@@ -74,13 +93,13 @@ export function TeeOffWeather({ courseId, teeOffIso }: { courseId: string; teeOf
           </svg>
         </span>
         <span className="font-sans text-[15px] font-semibold leading-[normal] tabular-nums text-text">
-          {t('temp', { temp: weather.tempC })}
+          {t('temp', { temp: tempRangeText(weather) })}
         </span>
         <span aria-hidden="true" className="font-sans text-[11px] text-muted">
           ·
         </span>
         <span className="font-sans text-[11px] leading-[normal] tabular-nums text-muted">
-          {weather.periodHours === 6 ? t('precip6h', { mm }) : t('precip', { mm })}
+          {t('precip', { mm })}
         </span>
       </p>
       {/* The link stays inline in the sentence, as on the artboard. Its

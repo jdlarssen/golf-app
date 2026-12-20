@@ -1,6 +1,6 @@
 import 'server-only';
 import { tornyUserAgent } from '@/lib/http/tornyUserAgent';
-import type { WeatherStep } from './forecastAt';
+import { toWeatherSteps, type WeatherStep } from './forecastWindow';
 
 /**
  * MET's forecast for a place (#2464): Locationforecast 2.0 «compact».
@@ -21,38 +21,6 @@ import type { WeatherStep } from './forecastAt';
 export const LOCATIONFORECAST_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/compact';
 export const FORECAST_CACHE_SECONDS = 3600;
 const TIMEOUT_MS = 3000;
-
-type Period = { summary?: { symbol_code?: string }; details?: { precipitation_amount?: number } };
-type Timestep = {
-  time?: string;
-  data?: {
-    instant?: { details?: { air_temperature?: number } };
-    next_1_hours?: Period;
-    next_6_hours?: Period;
-  };
-};
-
-/** One step per period with a symbol: the 1-hour period where MET gives one, else the 6-hour one. */
-export function toWeatherSteps(body: unknown): WeatherStep[] | null {
-  const timeseries = (body as { properties?: { timeseries?: unknown } } | null)?.properties?.timeseries;
-  if (!Array.isArray(timeseries)) return null;
-  const steps: WeatherStep[] = [];
-  for (const raw of timeseries as Timestep[]) {
-    const tempC = raw.data?.instant?.details?.air_temperature;
-    const one = raw.data?.next_1_hours;
-    const six = raw.data?.next_6_hours;
-    const period = one?.summary?.symbol_code ? one : six?.summary?.symbol_code ? six : null;
-    if (!raw.time || typeof tempC !== 'number' || !period?.summary?.symbol_code) continue;
-    steps.push({
-      time: raw.time,
-      symbolCode: period.summary.symbol_code,
-      tempC,
-      precipMm: period.details?.precipitation_amount ?? 0,
-      periodHours: period === one ? 1 : 6,
-    });
-  }
-  return steps;
-}
 
 export async function locationforecast(
   lat: number,
