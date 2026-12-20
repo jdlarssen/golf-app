@@ -5,7 +5,6 @@ import { SearchField } from '@/components/ui/SearchField';
 import { SectionError } from '@/components/ui/SectionError';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { LinkButton } from '@/components/ui/Button';
-import { ChevronRightIcon } from '@/components/icons';
 import { filterCourses } from '@/lib/courses/klubbhusCourses';
 import { withKlubbhusOrigin } from '@/lib/url/klubbhusOrigin';
 
@@ -79,6 +78,7 @@ export function KlubbhusCoursesList({
           placeholder={labels.searchPlaceholder}
           value={query}
           onChange={setQuery}
+          size="large"
         />
       </div>
       <p className="sr-only" aria-live="polite" data-testid="klubbhus-course-hit-count">
@@ -102,11 +102,13 @@ export function KlubbhusCoursesList({
         <SmartLink
           href="/baner"
           data-testid="klubbhus-courses-all"
-          className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold leading-[normal] text-primary"
+          className="inline-flex min-h-11 items-center text-sm font-semibold leading-[normal] text-primary underline"
         >
-          {labels.seeAll}
-          {/* Inter's latin subset has no →; the artboard falls back to system-ui (#2345). */}
-          <span aria-hidden className="font-[system-ui]">→</span>
+          <span>
+            {labels.seeAll}{' '}
+            {/* Inter's latin subset has no →; the artboard falls back to system-ui (#2345). */}
+            <span aria-hidden className="font-[system-ui]">→</span>
+          </span>
         </SmartLink>
       </div>
       <div className="px-4 pt-3">
@@ -177,7 +179,8 @@ function CourseGroup({
 /**
  * Name over a muted line; the whole row is one link. A course you added ends
  * in «Rett banen» instead of «›», inside the same link, so a screen reader
- * hears one link and the row has one target.
+ * hears one link and the row has one target. «›» is the artboard's glyph, and
+ * «Rett banen» is underlined like the artboard's «Meld feil» link.
  */
 function CourseRow({
   row,
@@ -204,11 +207,13 @@ function CourseRow({
           <span className="mt-0.5 block text-xs leading-[normal] text-muted">{row.line}</span>
         </span>
         {fix ? (
-          <span className="flex min-h-11 shrink-0 items-center whitespace-nowrap text-[13px] font-semibold leading-[normal] text-primary">
+          <span className="flex min-h-11 shrink-0 items-center whitespace-nowrap text-[13px] font-semibold leading-[normal] text-primary underline">
             {fix}
           </span>
         ) : (
-          <ChevronRightIcon className="shrink-0 text-muted" />
+          <span aria-hidden className="shrink-0 text-[18px] leading-[normal] text-muted">
+            ›
+          </span>
         )}
       </SmartLink>
     </li>
