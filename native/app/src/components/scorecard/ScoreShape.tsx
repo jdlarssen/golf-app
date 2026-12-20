@@ -51,9 +51,15 @@ export function ScoreShape({
   size = 26,
   toned = false,
   tonedNumber = false,
+  display,
 }: {
   strokes: number;
   par: number;
+  /**
+   * #3042 K16-3: tallet i formen, når det ikke er slagene: statistikken under
+   * kortet tegner antall hull i formen gruppen har på kortet.
+   */
+  display?: number;
   size?: number;
   /** Ringene i scoretonen (webbens «Hull for hull»), ellers i blekk. */
   toned?: boolean;
@@ -73,7 +79,7 @@ export function ScoreShape({
       style={[styles.number, ui.num, fraunces(600, NUMBER_SIZE[count]), { color: numberColor }]}
       testID="score-shape-number"
     >
-      {strokes}
+      {display ?? strokes}
     </Text>
   );
   // Innerst først: hver ring legger seg rundt den forrige.

@@ -137,6 +137,7 @@ export function RoundCard({ route, navigation }: ScreenProps<'RoundCard'>) {
           showVsPar
           strokeDots
           fullNet={card.fullHandicapNet}
+          showStats
           testID="round-card"
         />
       ) : null}

@@ -7,12 +7,14 @@
 //
 // #3042 K16: tilleggene etter Kilde 16 er hver sin egenskap, så Vinterliga-
 // kortet kan slå dem av hver for seg: brutto mot par (K16-1) og prikker for
-// slagene på hullet (K16-2). Netto med fullt handicap (K16-5) kommer ferdig
-// regnet inn (`fullNet`), bare på kortet etter runden.
+// slagene på hullet (K16-2) og statistikken under kortet (K16-3). Netto med
+// fullt handicap (K16-5) kommer ferdig regnet inn (`fullNet`), bare på kortet
+// etter runden.
 import { StyleSheet, Text, View } from 'react-native';
 import { cardVsPar } from '../../../../../lib/scorecard/cardStats';
 import type { ScorecardGrid as ScorecardGridModel } from '../../../../../lib/scorecard/scorecardGrid';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { CardStats } from './CardStats';
 import { ScorecardGrid, type ScorecardRowKind } from './ScorecardGrid';
 import { ScorecardTotals } from './ScorecardTotals';
 
@@ -27,6 +29,7 @@ export function ReadOnlyCard({
   showVsPar = false,
   strokeDots = false,
   fullNet = null,
+  showStats = false,
   testID,
 }: {
   heading: string;
@@ -44,6 +47,8 @@ export function ReadOnlyCard({
   strokeDots?: boolean;
   /** K16-5: «Netto 100 %» i summene. `null` = summen vises ikke. */
   fullNet?: number | null;
+  /** K16-3: antall birdier, par, bogeyer og verre under kortet. */
+  showStats?: boolean;
   /** Kortets testID; resultatlinja får `${testID}-result`. */
   testID: string;
 }) {
@@ -77,6 +82,7 @@ export function ReadOnlyCard({
             />
           }
         />
+        {showStats ? <CardStats grid={grid} testID={`${testID}-stats`} /> : null}
       </View>
     </>
   );

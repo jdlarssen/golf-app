@@ -90,6 +90,9 @@ it('ditt kort er valgt først, og en annen brikke bytter overskrift og tall', as
   // #3042 K16-1: brutto mot par ved siden av bruttoen, også i stableford.
   expect(screen.getByTestId('total-brutto-vs-par')).toHaveTextContent('E');
   expect(screen.getByLabelText('Brutto 72, På par')).toBeTruthy();
+  // #3042 K16-3: statistikken under kortet, i kortets former. Par på alle 18.
+  expect(screen.getByLabelText('Hullene: Birdie 0, Par 18, Bogey 0, Dobbeltbogey eller verre 0')).toBeTruthy();
+  expect(screen.queryByTestId('round-card-stats-eagle')).toBeNull();
   // Brikkene: deg først, så alfabetisk.
   expect(screen.getAllByTestId(/^round-card-choice-/).map((chip) => chip.props.testID)).toEqual([
     'round-card-choice-me',
