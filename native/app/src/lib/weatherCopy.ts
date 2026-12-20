@@ -12,7 +12,8 @@ export const WEATHER_TEXT = {
   window: (from: string, to: string) => `kl. ${from}–${to}:`,
   credit: 'Værdata fra Meteorologisk institutt.',
   creditNote: 'Varselet blir mer presist jo nærmere runden dere kommer.',
-  label: 'Været ved tee-off',
+  label: 'Været for runden',
+  until: 'til',
 } as const;
 
 export const WEATHER_SYMBOL_TEXT: Record<string, string> = {
@@ -59,14 +60,14 @@ export const WEATHER_SYMBOL_TEXT: Record<string, string> = {
   fog: 'Tåke',
 };
 
-/** Skjermlesertekst for symbolet; en kode MET legger til senere får «Været ved tee-off». */
+/** Skjermlesertekst for symbolet; en kode MET legger til senere får «Været for runden». */
 export function weatherSymbolText(symbolCode: string): string {
   return WEATHER_SYMBOL_TEXT[symbolBase(symbolCode)] ?? WEATHER_TEXT.label;
 }
 
-/** «4–7°» eller «4°», som nettets `wizard.weather.temp` med `tempRangeText`. */
+/** «4–7°», «4°» eller «−3 til 1°», som nettets `wizard.weather.temp` med `tempRangeText`. */
 export function weatherTempText(weather: Pick<RoundWeather, 'tempMinC' | 'tempMaxC'>): string {
-  return `${tempRangeText(weather)}°`;
+  return `${tempRangeText(weather, WEATHER_TEXT.until)}°`;
 }
 
 /** «1,2 mm», som nettets `wizard.weather.precip`. */
