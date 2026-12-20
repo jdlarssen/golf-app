@@ -47,7 +47,9 @@ describe('KlubbhusCoursesList (#2495)', () => {
     const own = screen.getByTestId('klubbhus-courses-own');
     expect(within(own).getAllByRole('link')).toHaveLength(1);
     expect(screen.getByTestId('klubbhus-course-own-row')).toHaveAttribute('href', OPPDAL.href);
-    expect(screen.getByTestId('klubbhus-course-own-row').querySelector('svg')).toBeNull();
+    // «Rett banen» takes the place of the row's «›».
+    expect(screen.getByTestId('klubbhus-course-played-row').querySelector('[aria-hidden]')).not.toBeNull();
+    expect(screen.getByTestId('klubbhus-course-own-row').querySelector('[aria-hidden]')).toBeNull();
     expect(screen.getByTestId('klubbhus-course-hit-count')).toBeEmptyDOMElement();
 
     const search = screen.getByRole('searchbox');
