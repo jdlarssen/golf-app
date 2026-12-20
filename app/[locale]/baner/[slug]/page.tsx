@@ -11,12 +11,14 @@ import { formatNumber } from '@/lib/i18n/format';
 import { getRatingForGender, type TeeGender } from '@/lib/games/teeRating';
 import { coursePar, hardestAndEasiest, sortTeesForCard } from '@/lib/courses/courseCard';
 import { courseReportHref } from '@/lib/courses/courseReportHref';
+import { courseFixHref } from '@/lib/courses/rettReturn';
 import { isTeeColor } from '@/lib/courses/teeColors';
 import {
   getPublicCourseBySlug,
   listPublicCourseSlugs,
 } from '@/lib/courses/publicCourses';
 import { CourseBackArrow, CourseBackLink } from './CourseBackLink';
+import { CourseFixAnchor, CourseFixLink } from './CourseFixLink';
 import { CourseCardGrid } from './CourseCardGrid';
 import { TeePanel, type TeeView } from './TeePanel';
 
@@ -31,8 +33,9 @@ import { TeePanel, type TeeView } from './TeePanel';
  * sender uinnloggede via login med next-param, så knappen fungerer for
  * Google-trafikk uten konto. «Si fra» går samme vei til idéboksen.
  * «Rett banen» (#3104) åpner /baner/<slug>/rett. Fra Baner-lista i
- * Klubbhuset (`?kilde=baner`, #2495) går pila tilbake dit; den leses i
- * nettleseren (`CourseBackLink`), så siden forblir statisk.
+ * Klubbhuset (`?kilde=baner`, #2495) går pila tilbake dit, og «Rett banen»
+ * kommer tilbake til lista. Begge leser `kilde` i nettleseren
+ * (`CourseBackLink`, `CourseFixLink`), så siden forblir statisk.
  */
 
 type Params = Promise<{ locale: string; slug: string }>;
@@ -242,13 +245,9 @@ export default async function PublicCoursePage({
         {/* #3104 B8: the page is static, so the link shows for everyone;
             /rett checks who is signed in and whether it saves or proposes. */}
         <div className="flex justify-center gap-5">
-          <Link
-            href={`/baner/${encodeURIComponent(course.slug)}/rett`}
-            className="flex min-h-11 items-center justify-center text-[13px] font-semibold leading-[normal] text-primary underline"
-            data-testid="course-fix-link"
-          >
-            {t('fixLink')}
-          </Link>
+          <Suspense fallback={<CourseFixAnchor href={courseFixHref(course.slug)} label={t('fixLink')} />}>
+            <CourseFixLink slug={course.slug} label={t('fixLink')} />
+          </Suspense>
           <Link
             href={courseReportHref(course.slug)}
             className="flex min-h-11 items-center justify-center text-[13px] font-semibold leading-[normal] text-primary underline"

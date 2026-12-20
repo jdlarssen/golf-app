@@ -196,7 +196,7 @@ describe('foldKlubbhusCourses — your courses, holes and par', () => {
 });
 
 describe('foldKlubbhusCourses — where a row leads', () => {
-  it('opens the course page from the list for a public course, else «Rett banen»', () => {
+  it('opens the course page for a public course, else «Rett banen», on every row', () => {
     const { all, played, own } = fold(
       [
         course({ id: 'pub', slug: 'stiklestad-golfbane', created_by: ME }),
@@ -210,8 +210,9 @@ describe('foldKlubbhusCourses — where a row leads', () => {
     expect(hrefOf(all, 'pub')).toBe('/baner/stiklestad-golfbane?kilde=baner');
     expect(hrefOf(played, 'pub')).toBe('/baner/stiklestad-golfbane?kilde=baner');
     expect(hrefOf(all, 'priv')).toBe('/baner/oppdal/rett?next=%2Fklubbhuset%2Fbaner');
-    // A course you added always offers «Rett banen», public or not.
-    expect(hrefOf(own, 'pub')).toBe('/baner/stiklestad-golfbane/rett?next=%2Fklubbhuset%2Fbaner');
+    // A course you added leads where every row does (owner's answer 20.12:
+    // «Rett banen» stands inside the course, not on the row).
+    expect(hrefOf(own, 'pub')).toBe('/baner/stiklestad-golfbane?kilde=baner');
   });
 
   it('encodes a slug that needs it', () => {

@@ -6953,7 +6953,6 @@
       "roundsThisYear": "{count, plural, one {# runde i år} other {# runder i år}}",
       "lastPlayed": "sist spilt {date}",
       "addedOn": "lagt inn {date}",
-      "fix": "Rett banen",
       "seeAll": "Se alle baner",
       "add": "Legg til en bane",
       "playedEmpty": "Du har ikke spilt noen runder ennå.",

@@ -6953,7 +6953,6 @@
       "roundsThisYear": "{count, plural, one {# round this year} other {# rounds this year}}",
       "lastPlayed": "last played {date}",
       "addedOn": "added {date}",
-      "fix": "Fix the course",
       "seeAll": "See all courses",
       "add": "Add a course",
       "playedEmpty": "You haven't played any rounds yet.",
