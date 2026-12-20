@@ -525,6 +525,26 @@ describe('shimmen mater den delte byggeren', () => {
   });
 });
 
+describe('#2479: lagnavnene', () => {
+  it('sender `team_name_<N>` for lag med spillere, og byggeren gir `team_names`', () => {
+    const input = draft({
+      gameMode: 'best_ball',
+      players: teamed(['a', 1], ['b', 1], ['c', 2], ['d', 2]),
+      teamNames: { 1: ' Slicerne ', 2: '', 3: 'Ingen spillere' },
+    });
+    const form = draftToFormData(input);
+    expect(form.get('team_name_1')).toBe(' Slicerne ');
+    expect(form.has('team_name_2')).toBe(false);
+    expect(form.has('team_name_3')).toBe(false);
+    expect(buildDraftPayload(input).payload.team_names).toEqual({ '1': 'Slicerne' });
+  });
+
+  it('et navn på to tegn gir byggerens feilkode', () => {
+    const input = draft({ gameMode: 'best_ball', players: teamed(['a', 1], ['b', 1]), teamNames: { 1: 'Ab' } });
+    expect(buildDraftPayload(input).payload.errorCode).toBe('team_name_too_short');
+  });
+});
+
 describe('#3099: telefonens tidssone', () => {
   it('sender sonen i `timezone`, som nettets skjulte felt', () => {
     const form = draftToFormData(draft({ gameMode: 'stableford', timezone: 'Asia/Dubai' }));

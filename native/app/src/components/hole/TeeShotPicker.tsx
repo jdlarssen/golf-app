@@ -14,6 +14,7 @@ import { FONTS, interLine, useTheme } from '../../theme';
 import {
   teamTeeShotState,
   teeShotNameOf,
+  teeShotTeamLabel,
   type TeeShotRowLike,
   type TeeShotTeam,
 } from '../../lib/teeShotTeams';
@@ -29,6 +30,7 @@ export function TeeShotPicker({
   rows,
   disabled,
   onPick,
+  teamNameOf = teeShotTeamLabel,
 }: {
   holeNumber: number;
   gameMode: GameMode;
@@ -41,6 +43,8 @@ export function TeeShotPicker({
   disabled: boolean;
   /** Lagets nye valg på hullet; null tømmer det. */
   onPick: (teamNumber: number, teeShotBy: string | null) => void;
+  /** #2479: what a team is called (`teamNameOf(game)`). Without it every team is «Lag N». */
+  teamNameOf?: (teamNumber: number) => string;
 }) {
   return (
     <View testID="tee-shot-picker">
@@ -52,7 +56,7 @@ export function TeeShotPicker({
           minimum={minimum}
           team={team}
           rows={rows}
-          showTeamLabel={teams.length > 1}
+          teamLabel={teams.length > 1 ? teamNameOf(team.teamNumber) : null}
           disabled={disabled}
           onPick={onPick}
         />
@@ -67,7 +71,7 @@ function TeamBlock({
   minimum,
   team,
   rows,
-  showTeamLabel,
+  teamLabel,
   disabled,
   onPick,
 }: {
@@ -76,7 +80,8 @@ function TeamBlock({
   minimum: number;
   team: TeeShotTeam;
   rows: readonly TeeShotRowLike[];
-  showTeamLabel: boolean;
+  /** The team's name in front of the question when the flight has more than one team. */
+  teamLabel: string | null;
   disabled: boolean;
   onPick: (teamNumber: number, teeShotBy: string | null) => void;
 }) {
@@ -96,7 +101,7 @@ function TeamBlock({
     <View testID={`tee-shot-team-${team.teamNumber}`}>
       <View style={[styles.head, deliveryCoversWholeTeam(gameMode) ? null : styles.headShamble]}>
         <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.question, { color: colors.text }]} accessibilityRole="header">
-          {showTeamLabel ? `${teeShotsT('teamLabel', { team: team.teamNumber })} · ` : ''}
+          {teamLabel ? `${teamLabel} · ` : ''}
           {teeShotsT('question')}
         </Text>
         <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.minimum, { color: colors.muted }]} numberOfLines={1}>

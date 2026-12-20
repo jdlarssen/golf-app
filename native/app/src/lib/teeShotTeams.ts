@@ -135,15 +135,22 @@ export function teeShotDeliveryLock(args: {
   return null;
 }
 
+/** «Lag 2», the tee-shot copy's team label: what a team without a name is called. */
+export function teeShotTeamLabel(teamNumber: number): string {
+  return teeShotsT('teamLabel', { team: teamNumber });
+}
+
 /**
  * Arrangørens linjer (#2580, punkt 19): «Per har 2 av 4 utslag» for hver
  * spiller under minimum, lag for lag, med «Lag N · » foran når spillet har
  * flere lag. Som webbens `TeeShotOrganizerNotice`. Tom liste når ingen mangler.
+ * #2479: `teamName` (`teamNameOf(game)`) gives a named team its name in front.
  */
 export function teeShotOrganizerNotice(
   players: readonly BundlePlayer[],
   minimum: number,
   rows: readonly TeeShotRowLike[],
+  teamName: (teamNumber: number) => string = teeShotTeamLabel,
 ): { key: string; text: string }[] {
   const teams = teeShotTeams(players, players.map((p) => p.teamNumber));
   const showTeam = teams.length > 1;
@@ -154,7 +161,7 @@ export function teeShotOrganizerNotice(
     // `teeShotOrganizerLines` gir én linje per spiller i `status.short`.
     return status.short.map((player, i) => ({
       key: `${team.teamNumber}:${player.userId}`,
-      text: showTeam ? `${teeShotsT('teamLabel', { team: team.teamNumber })} · ${lines[i]}` : lines[i]!,
+      text: showTeam ? `${teamName(team.teamNumber)} · ${lines[i]}` : lines[i]!,
     }));
   });
 }

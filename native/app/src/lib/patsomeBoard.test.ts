@@ -158,6 +158,18 @@ describe('patsomeBoardFor, mot tegningen', () => {
     expect(hole(18)).toMatchObject({ par: 4, cells: ['—', '—', '—', '—'] });
     expect(hole(10).a11y).toBe('Hull 10, par 4. Lag 3, 1 poeng. Lag 1, 2 poeng. Lag 2, ikke spilt. Lag 4, ikke spilt');
   });
+  // #2479: a named team carries its name on the row, the columns, the strip and
+  // the tie note; the others are «Lag N».
+  it('#2479: et lag med navn heter navnet, de andre «Lag N»', () => {
+    const model = patsomeBoardFor({
+      bundle: bundle('finished', { teamNames: { 3: 'Gutta på tur' } }),
+      scores: FINISHED_SCORES,
+      userId: 'me',
+    })!;
+    expect(model.rows.map((r) => r.name)).toEqual(['Gutta på tur', 'Lag 2', 'Lag 4', 'Lag 1']);
+    expect(model.columns.map((c) => c.label)).toEqual(['Gutta på tur', 'Lag 2', 'Lag 4', 'Lag 1']);
+    expect(model.strip?.detail).toBe('4 poeng bak Gutta på tur');
+  });
 });
 
 describe('patsomeBoardFor, grensetilfeller', () => {

@@ -162,6 +162,7 @@ import {
   teeStarterIdFor,
   type TeamCard,
 } from '../lib/teamPlay';
+import { teamNameOf } from '../lib/teamDisplay';
 import { useGameChoices, type GameChoices } from '../lib/useChoices';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { usePuttsTracking, type PuttsTracking } from '../lib/usePuttsTracking';
@@ -589,7 +590,7 @@ function HoleView({
         return order.map((m) => m.userId).filter((id) => memberIds.includes(id));
       }
     : undefined;
-  const teamCards = collapsed ? buildTeamCards(flight, nameOf, teeShotLabelOrder) : [];
+  const teamCards = collapsed ? buildTeamCards(flight, nameOf, teeShotLabelOrder, teamNameOf(bundle.game)) : [];
   const myCard = findMyTeamCard(teamCards, userId);
   // Hull-stripen teller radene JEG fører i: lagets i de kollapsede modiene,
   // mine egne ellers. Den delte regelen svarer per hull.
@@ -1198,6 +1199,7 @@ function HoleView({
             minimum={teeShots.minimum}
             teams={teeShotTeamsHere}
             rows={teeShots.rows}
+            teamNameOf={teamNameOf(bundle.game)}
             disabled={bundle.game.status !== 'active' || me.withdrawn_at != null}
             onPick={(teamNumber, teeShotBy) => void pickTeeShot(teamNumber, teeShotBy)}
           />

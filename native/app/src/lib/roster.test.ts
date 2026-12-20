@@ -399,6 +399,14 @@ describe('rosterMarks', () => {
     expect(rosterMarks(me, 'best_ball', [me])).toEqual(['Flight\u00A02', 'Lag\u00A01']);
   });
 
+  it('#2479: et lag med navn står med navnet i stedet for «Lag N»', () => {
+    const me = player({ userId: 'a', teamNumber: 1, flightNumber: 2 });
+    const mate = player({ userId: 'b', teamNumber: 2, flightNumber: 2 });
+    const names = { 1: 'Slicerne' };
+    expect(rosterMarks(me, 'best_ball', [me, mate], 'trailing', names)).toEqual(['Flight\u00A02', 'Slicerne']);
+    expect(rosterMarks(mate, 'best_ball', [me, mate], 'trailing', names)).toEqual(['Flight\u00A02', 'Lag\u00A02']);
+  });
+
   // #1880: i matchplay er `team_number` en side i duellen, ikke et lag, og
   // flighten er alltid 1 — en merkelapp som aldri endrer seg er bare støy.
   it('kaller matchplay-plassen en side, uten flight — og gjetter ikke på stale sider', () => {
@@ -407,6 +415,9 @@ describe('rosterMarks', () => {
 
     const stale = player({ userId: 'b', teamNumber: 3, flightNumber: 1 });
     expect(rosterMarks(stale, 'fourball_matchplay', [stale])).toEqual([]);
+    // #2479: a named side in fourball stands with its name.
+    const side = player({ userId: 'c', teamNumber: 1, flightNumber: 1 });
+    expect(rosterMarks(side, 'fourball_matchplay', [side], 'trailing', { 1: 'Slicerne' })).toEqual(['Slicerne']);
   });
 
   it('holder status-merkene uendret', () => {

@@ -662,6 +662,8 @@ export async function publishGame(
     entry_fee_kr: payload.entry_fee_kr,
     payment_link: payload.payment_link,
     prizes,
+    // #2479: the teams' names, from the shared builder (teams with players only).
+    team_names: payload.team_names,
     side_tournament_enabled: side.enabled,
     side_ld_count: side.ldCount,
     side_ctp_count: side.ctpCount,

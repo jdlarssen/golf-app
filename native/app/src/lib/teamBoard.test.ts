@@ -187,6 +187,26 @@ describe('teamBoardFor — live scramble', () => {
     expect([mine.dots, mine.holesNote, mine.movement, mine.under, mine.total]).toEqual([null, null, null, 'hull 0', '—']);
   });
 
+  // #2479: a named team carries its name on the card, in the line read aloud
+  // and in the strip; a team without a name is «Lag N» as before.
+  it('#2479: names a named team by its name, the others «Lag N»', () => {
+    const named = teamBoardFor({
+      bundle: homeBundle({
+        game: { gameMode: 'texas_scramble', modeConfig: TEXAS, teamNames: { 1: 'Slicerne', 2: 'Gutta på tur' } },
+        players: teams,
+      }),
+      scores,
+      userId: ME,
+    })!;
+    expect(named.rows.map((r) => [r.teamNumber, r.name])).toEqual([
+      [2, 'Gutta på tur'],
+      [1, 'Slicerne'],
+      [3, 'Lag 3'],
+    ]);
+    expect(named.rows[1].a11y.startsWith('Slicerne. Deg og Marte. 2. plass.')).toBe(true);
+    expect(named.strip?.detail).toBe('3 slag bak Gutta på tur');
+  });
+
   it('has no hole card or strip for a viewer without a team', () => {
     const outside = teamBoardFor({ bundle, scores, userId: 'organiser' })!;
     expect([outside.viewerTeam, outside.holeCard, outside.strip]).toEqual([null, null, null]);
@@ -350,6 +370,27 @@ describe('teamBoardFor — finished scramble', () => {
       [1, '3', false, '70', 'netto · lag-hcp 7', 'Likt med Lag 3 · avgjort på siste ni', null],
     ]);
     expect(model.holeCard).toBeNull();
+  });
+
+  it('#2479: the tie note names a named team by its name', () => {
+    const named = teamBoardFor({
+      bundle: homeBundle({
+        game: {
+          gameMode: 'texas_scramble',
+          status: 'finished',
+          modeConfig: { ...TEXAS, team_handicap_pct: 50 },
+          teamNames: { 3: 'Slicerne' },
+        },
+        players,
+      }),
+      scores,
+      userId: ME,
+    })!;
+    expect(named.rows.map((r) => [r.teamNumber, r.name, r.note])).toEqual([
+      [2, 'Lag 2', null],
+      [3, 'Slicerne', null],
+      [1, 'Lag 1', 'Likt med Slicerne · avgjort på siste ni'],
+    ]);
   });
 
   // #3113: kortet raden åpner er den første på navnelinja: deg på ditt lag,

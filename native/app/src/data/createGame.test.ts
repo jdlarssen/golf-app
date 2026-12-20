@@ -495,6 +495,56 @@ describe('publishGame', () => {
       ]);
     });
 
+    // #2479: lagnavnene fra lagkortene går i `team_names`, trimmet, bare for lag med spillere.
+    it('#2479: skriver lagnavnene i team_names, og et lag uten spillere tas ikke med', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const gameInsert = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'best_ball' }, error: null })],
+        games: [gameInsert],
+        game_players: [queryStub({ data: [{ user_id: 'a' }], error: null })],
+      });
+
+      await publish(
+        draft({
+          gameMode: 'best_ball',
+          players: [
+            { userId: 'a', teeGender: 'M', teamNumber: 1 },
+            { userId: 'b', teeGender: 'M', teamNumber: 2 },
+            { userId: 'c', teeGender: 'M', teamNumber: 1 },
+            { userId: 'd', teeGender: 'M', teamNumber: 2 },
+          ],
+          teamNames: { 1: '  Slicerne ', 2: '', 3: 'Ingen spillere' },
+        }),
+      );
+
+      expect(stepArgs(gameInsert, 'insert')[0]![0]).toMatchObject({ team_names: { '1': 'Slicerne' } });
+    });
+
+    it('#2479: et lagnavn på to tegn stopper publiseringen før skrivingen', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const gameInsert = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'best_ball' }, error: null })],
+        games: [gameInsert],
+        game_players: [queryStub({ data: [{ user_id: 'a' }], error: null })],
+      });
+
+      expect(
+        await publish(
+          draft({
+            gameMode: 'best_ball',
+            players: [
+              { userId: 'a', teeGender: 'M', teamNumber: 1 },
+              { userId: 'b', teeGender: 'M', teamNumber: 1 },
+            ],
+            teamNames: { 1: 'Ab' },
+          }),
+        ),
+      ).toEqual({ ok: false, error: 'team_name_too_short' });
+      expect(stepArgs(gameInsert, 'insert')).toEqual([]);
+    });
+
     // #2314: et nytt wolf-spill går etter catch-up-regelen på de siste hullene.
     it('stempler catch-up-regelen på et nytt wolf-spill', async () => {
       const { queryStub, routeFrom, stepArgs } = mocks();

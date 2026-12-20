@@ -78,6 +78,7 @@ import { isGameOrganiser } from '../lib/gameOrganiser';
 import { DelIcon, HakeIcon } from '../components/icons/Icons';
 import { SyncBanner } from '../components/sync/SyncBanner';
 import type { BundlePlayer } from '../data/gameBundle';
+import type { TeamNames } from '../../../../lib/games/teamNames';
 import { fetchOwnProfile, saveHandicap, type OwnProfile } from '../data/profile';
 import { confirmParticipation } from '../data/rosterActions';
 import { displayName } from '../lib/display';
@@ -125,6 +126,7 @@ import {
   myTeamCaptainId,
   teamHandicapFor,
 } from '../lib/teamPlay';
+import { teamNameOf } from '../lib/teamDisplay';
 import { canShareLiveFollow, shareLiveFollow } from '../lib/shareLive';
 import { TICKET_TEXT, approveButton, fieldA11y, stubTotal } from '../lib/ticketCopy';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
@@ -309,7 +311,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const myCaptainId = myTeamCaptainId(roster, userId);
   const teamMode = myCaptainId != null && deliveryCoversWholeTeam(mode);
   const myTeamCard = teamMode
-    ? findMyTeamCard(buildTeamCards(roster, nameLookup(bundle.players)), userId)
+    ? findMyTeamCard(buildTeamCards(roster, nameLookup(bundle.players), undefined, teamNameOf(bundle.game)), userId)
     : null;
   // #2752: hullene spillet eier, og mine slag på dem. En avledet kamp har ingen.
   const holes = gameHoleNumbers(game);
@@ -644,6 +646,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
                 gameMode={mode}
                 players={bundle.players}
                 wolfRule={wolfRotationRule(game.modeConfig)}
+                teamNames={game.teamNames}
               />
             ))}
           </View>
@@ -762,6 +765,7 @@ export function RosterRow({
   gameMode,
   players,
   wolfRule = 'trailing',
+  teamNames,
 }: {
   player: BundlePlayer;
   isMe: boolean;
@@ -770,9 +774,11 @@ export function RosterRow({
   players: readonly BundlePlayer[];
   /** Spillets wolf-regel: hvor den faste rundgangen slutter (#2314). */
   wolfRule?: WolfRotationRule;
+  /** #2479: the teams' names (`game.teamNames`). */
+  teamNames?: TeamNames;
 }) {
   const { colors, ui } = useTheme();
-  const marks = rosterPlacementMarks(player, gameMode, players, wolfRule);
+  const marks = rosterPlacementMarks(player, gameMode, players, wolfRule, teamNames);
   const kind = rosterStatusKind(player);
   const status = rosterStatus(player, players);
   const checked = kind === 'submitted' || kind === 'approved';

@@ -905,6 +905,42 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     publishGameMock.mockClear();
   });
 
+  // #2479: navnefeltet på lagkortet. Et navn på to tegn holder «Neste» grått med
+  // nettets linje; et godt navn går med i utkastet.
+  it('#2479: lagnavnet på kortet sjekkes før «Neste» og går med til publiseringen', async () => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      { slug: 'texas_scramble', label: 'Texas scramble', iconKey: 't', isPrimary: false, sortOrder: 10 },
+    ]);
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'texas-game' });
+    await renderWizard();
+    await screen.findByTestId('create-count');
+    await setCount(8);
+    await fireEvent.press(await screen.findByTestId('create-format-texas_scramble'));
+    await openSetupLine('team-size', 'create-team-size-2');
+    await fireEvent.press(screen.getByTestId('create-team-size-2'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-player-p2'));
+    await assignTeam('me', 1);
+    await assignTeam('p2', 1);
+
+    await fireEvent.changeText(screen.getByTestId('create-team-name-1'), 'Ab');
+    expect(screen.getByTestId('create-next-hint')).toHaveTextContent('Et lagnavn må ha minst 3 tegn.');
+    expect(screen.getByTestId('create-next').props.accessibilityState).toMatchObject({ disabled: true });
+    // Et navn på et lag uten spillere stopper ingenting.
+    await fireEvent.changeText(screen.getByTestId('create-team-name-1'), 'Slicerne');
+    await fireEvent.changeText(screen.getByTestId('create-team-name-2'), 'X');
+    expect(screen.queryByTestId('create-next-hint')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    const [draft] = publishGameMock.mock.calls.at(-1)!;
+    expect(draft.teamNames).toEqual({ 1: 'Slicerne', 2: 'X' });
+    publishGameMock.mockClear();
+  });
+
   it('Texas: ny lagstørrelse nullstiller lagene, spillerne står', async () => {
     (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
       { slug: 'texas_scramble', label: 'Texas scramble', iconKey: 't', isPrimary: false, sortOrder: 10 },
@@ -1448,6 +1484,21 @@ describe('blockedWordInDraft (#3019)', () => {
   // Samme slott som lagres (`countPrizesInPlay`): ld_2 står ikke med ett LD-hull.
   it('en premie som ikke lagres, stopper ikke runden', () => {
     expect(blockedWordInDraft({ ...base, prizes: withPrize('ld_2', 'Twat') })).toBeNull();
+  });
+
+  // #2479: et lagnavn med et ord fra lista stopper runden, men bare på et lag som lagres.
+  it('#2479: et lagnavn med et ord fra lista, på et lag med spillere', () => {
+    const teamed = {
+      ...base,
+      gameMode: 'best_ball' as const,
+      players: [
+        { userId: 'a', teeGender: 'M' as const, teamNumber: 1 },
+        { userId: 'b', teeGender: 'M' as const, teamNumber: 1 },
+      ],
+    };
+    expect(blockedWordInDraft({ ...teamed, teamNames: { 1: 'Wanker FC' } })).toBe(blockedWordLine('Lagnavnet'));
+    expect(blockedWordInDraft({ ...teamed, teamNames: { 2: 'Wanker FC' } })).toBeNull();
+    expect(blockedWordInDraft({ ...teamed, teamNames: { 1: 'Slicerne' } })).toBeNull();
   });
 });
 

@@ -13,6 +13,7 @@
 // etter navnet.
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import type { TeamNames } from '../../../../../lib/games/teamNames';
 import type { MatchplayHoleResult, MatchplayMatchResult } from '../../../../../lib/scoring/modes/types';
 import {
   matchStanding,
@@ -44,6 +45,7 @@ export function MatchView({
   resultInSentence = false,
   onOpenCard,
   cardOwnerOf = firstOf,
+  teamNames,
 }: {
   side1: MatchSideInfo;
   side2: MatchSideInfo;
@@ -58,10 +60,22 @@ export function MatchView({
   onOpenCard?: (userId: string) => void;
   /** #3113: hvem kortet åpner (den første som fortsatt er med). */
   cardOwnerOf?: CardOwnerOf;
+  /**
+   * #2479: the sides' names (`game.teamNames`, keyed 1 and 2). A named side
+   * stands as «Slicerne · Anna & Bjørn» on the row, like the team tables, and
+   * as «Slicerne» in the sentences. Without a name nothing changes.
+   */
+  teamNames?: TeamNames;
 }) {
   const { colors, ui } = useTheme();
-  const side1Name = side1.userIds.map(nameOf).join(' & ');
-  const side2Name = side2.userIds.map(nameOf).join(' & ');
+  const side1Players = side1.userIds.map(nameOf).join(' & ');
+  const side2Players = side2.userIds.map(nameOf).join(' & ');
+  const side1Team = teamNames?.[1];
+  const side2Team = teamNames?.[2];
+  const side1Row = side1Team ? `${side1Team} · ${side1Players}` : side1Players;
+  const side2Row = side2Team ? `${side2Team} · ${side2Players}` : side2Players;
+  const side1Name = side1Team ?? side1Players;
+  const side2Name = side2Team ?? side2Players;
   const standing = matchStanding({ holesUp, result });
   const line = matchStandingLine({ standing, holesPlayed, side1Name, side2Name });
   const strip = matchStrip(holes);
@@ -74,16 +88,16 @@ export function MatchView({
     <View testID="match-view">
       <View style={[ui.card, plainBoardCard]}>
         <View style={styles.sideRow}>
-          <SideOpener side={side1} name={side1Name} owner={owner1} onOpenCard={onOpenCard} colors={colors}>
+          <SideOpener side={side1} name={side1Row} owner={owner1} onOpenCard={onOpenCard} colors={colors}>
             <Text
               style={[ui.body, owner1 ? styles.sideNameInOpener : styles.sideName, standing.leader === 'side1' ? styles.leading : null]}
               testID="match-side1-name"
             >
-              {side1Name}
+              {side1Row}
             </Text>
           </SideOpener>
           <Text style={[ui.muted, styles.versus]}>mot</Text>
-          <SideOpener side={side2} name={side2Name} owner={owner2} onOpenCard={onOpenCard} colors={colors}>
+          <SideOpener side={side2} name={side2Row} owner={owner2} onOpenCard={onOpenCard} colors={colors}>
             <Text
               style={[
                 ui.body,
@@ -93,7 +107,7 @@ export function MatchView({
               ]}
               testID="match-side2-name"
             >
-              {side2Name}
+              {side2Row}
             </Text>
           </SideOpener>
         </View>

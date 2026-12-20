@@ -244,6 +244,8 @@ describe('best ball (#2255 PR 3d): paritet mot messages/no.json', () => {
     // #2479: nettets nøkkel tar visningsnavnet (`{team}`); et lag uten navn er «Lag N».
     expect(bestBallTeamNav('prev', 1, 3)).toBe(fill(holes.prevTeam, { rank: 1, team: 'Lag 3' }));
     expect(bestBallTeamNav('next', 3, 1)).toBe(fill(holes.nextTeam, { rank: 3, team: 'Lag 1' }));
+    expect(bestBallTeamNav('next', 3, 1, 'Slicerne')).toBe(fill(holes.nextTeam, { rank: 3, team: 'Slicerne' }));
+    expect(bestBallTeamLabel(2, 'Slicerne')).toBe('Slicerne');
   });
 
   it('det skjermleseren sier om en spiller og om stjerna ved par', () => {

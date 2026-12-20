@@ -332,6 +332,19 @@ describe('byTeamNumber grouping', () => {
     });
     expect(data.teams.map((t) => t.label)).toEqual(['Lag 1', 'Lag 2', 'Lag 3']);
   });
+
+  it('#2479: labels a named team by its name, the others «Lag N»', () => {
+    const base = bundle({
+      players: [player({ userId: 'user-a', teamNumber: 1 }), player({ userId: 'user-b', teamNumber: 2 })],
+    });
+    const data = buildSideTournament({
+      bundle: { ...base, game: { ...base.game, teamNames: { 2: 'Slicerne' } } },
+      scores: [],
+      sideWinnerRows: [],
+      result: BEST_BALL,
+    });
+    expect(data.teams.map((t) => t.label)).toEqual(['Lag 1', 'Slicerne']);
+  });
 });
 
 // ---------------------------------------------------------------------------

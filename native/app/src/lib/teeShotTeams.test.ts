@@ -89,6 +89,13 @@ describe('teeShotTeams', () => {
     ]);
     const oneTeam = PLAYERS.filter((p) => p.teamNumber === 1);
     expect(teeShotOrganizerNotice(oneTeam, 4, TEAM_1_SHORT)).toEqual([{ key: '1:u-per', text: 'Per har 2 av 4 utslag' }]);
+    // #2479: a named team stands with its name.
+    expect(
+      teeShotOrganizerNotice(PLAYERS, 4, [...TEAM_1_SHORT, ...TEAM_2_SHORT], (n) => (n === 2 ? 'Slicerne' : `Lag ${n}`)),
+    ).toEqual([
+      { key: '1:u-per', text: 'Lag 1 · Per har 2 av 4 utslag' },
+      { key: '2:u-ola', text: 'Slicerne · Ola har 1 av 4 utslag' },
+    ]);
     // En trukket spiller teller ikke med.
     const withdrawn = oneTeam.map((p) => (p.userId === 'u-per' ? { ...p, withdrawnAt: '2026-10-16T10:00:00Z' } : p));
     expect(teeShotOrganizerNotice(withdrawn, 4, TEAM_1_SHORT)).toEqual([]);

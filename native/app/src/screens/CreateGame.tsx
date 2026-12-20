@@ -69,6 +69,7 @@ import {
 import { fitsPlayerCount, organizerCapBounds } from '../../../../lib/wizard/fitsPlayerCount';
 import { PLAYER_COUNT_DEFAULT } from '../../../../lib/wizard/playerCount';
 import { startTeamSize } from '../../../../lib/games/teamFormatLimits';
+import { buildTeamNamesPayload, validateTeamCardName, type TeamNames } from '../../../../lib/games/teamNames';
 import { isTeeOffInPast } from '../../../../lib/games/gamePayload';
 import { isMatchplayFamily, isStablefordFamily } from '../../../../lib/scoring/modes/types';
 import {
@@ -155,6 +156,7 @@ import {
   isScrambleFamily,
   resolveRegistration,
   rosterForRegistration,
+  teamsWithPlayers,
   teeOffInstant,
   type DraftPlayer,
   type GameDraft,
@@ -353,6 +355,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // flightene», 10 fra start som nettets veiviser.
   const [teamsScreen, setTeamsScreen] = useState(false);
   const [teeInterval, setTeeInterval] = useState<TeeInterval>(DEFAULT_TEE_INTERVAL_MINUTES);
+  // #2479: the names typed on the team cards, raw. The shared builder trims
+  // them and keeps only the teams with players.
+  const [teamNames, setTeamNames] = useState<TeamNames>({});
   const [busy, setBusy] = useState(false);
   // #1954 D2: runde-id-en lages én gang per veiviser. Når publiseringen når
   // tidstaket etter at serveren lagret, treffer neste trykk den samme raden i
@@ -830,6 +835,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       sideLdHoles: common.sideLdHoles,
       sideCtpHoles: common.sideCtpHoles,
       players,
+      teamNames,
       setup: resolvedSetup,
       entryFeeKr: fee.entryFee === '' ? 0 : Number(fee.entryFee),
       paymentLink: fee.paymentLink,
@@ -847,7 +853,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       signupDeadlineAt: signupDeadline ? teeOffInstant(signupDeadline) : null,
       waitlistEnabled,
     };
-  }, [allowancePct, clubId, common, courseId, fee, gameMode, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, startType, teeBoxId, teeInterval, teeOff, teeOffNow, waitlistEnabled]);
+  }, [allowancePct, clubId, common, courseId, fee, gameMode, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, startType, teamNames, teeBoxId, teeInterval, teeOff, teeOffNow, waitlistEnabled]);
 
   // #3097 PR 2: en passert tee-off gjør Tee-off-raden rød og knappen grå, som
   // nettets `canPublish` (`teeOffInPast`). `publishGame` sjekker det samme.
@@ -975,6 +981,18 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       : null;
   const playersOk = rosterOptional || players.length === 0 || (stepFour?.valid ?? true);
   const playersBlock = playersOk ? null : stepFour?.missing ? missingLine(stepFour.missing) : '';
+  // #2479: a name on a team card follows the signup's rule (3–40 characters),
+  // checked before «Neste» like the rest of the screen. Teams without players
+  // are not saved, so their names do not block.
+  const teamNameBlock = (() => {
+    for (const team of [...teamsWithPlayers(players)].sort((a, b) => a - b)) {
+      const error = validateTeamCardName(teamNames[team]);
+      if (error) {
+        return describeCreateGameFailure(error.code === 'teamNameTooShort' ? 'team_name_too_short' : 'team_name_too_long');
+      }
+    }
+    return null;
+  })();
   const pickTarget = gameMode
     ? playerTarget({
         gameMode,
@@ -1037,7 +1055,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // Steg 3: en passert tid stopper «Neste», som nettets `stepValid` (`teeOffInPast`).
   const stepTeeOffPast = !teeOffNow && isTeeOffInPast(teeOffInstant(teeOff));
   const blocker =
-    step === 'players' ? playersBlock : stepBlocker(step, intent, gameMode, clubChosen, courseId, teeBoxId, stepTeeOffPast);
+    step === 'players'
+      ? (playersBlock ?? (showTeamsScreen ? teamNameBlock : null))
+      : stepBlocker(step, intent, gameMode, clubChosen, courseId, teeBoxId, stepTeeOffPast);
 
   // Cup lages i sin egen veiviser (#2752). Den legges oppå typevalget, så
   // tilbake derfra står du her igjen med Cup valgt.
@@ -1233,6 +1253,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           teeNote={teeChoiceNote(teeAvail, courseTees.length)}
           onTee={assignTee}
           onTeeBox={assignTeeBox}
+          teamNames={teamNames}
+          onTeamName={(team, name) => setTeamNames((cur) => ({ ...cur, [team]: name }))}
         />
       ) : null}
 
@@ -1442,8 +1464,13 @@ export function blockedWordInDraft(draft: GameDraft): string | null {
         .map((slot) => prizes[slot.key])
         .filter((prize) => prize.description.trim() !== '')
     : [];
+  // #2479: the names on the teams that are saved, in team order.
+  const teamNames = Object.entries(buildTeamNamesPayload(draft.teamNames ?? {}, teamsWithPlayers(draft.players))).map(
+    ([, value]) => ({ field: FILTER_FIELDS.team, value }),
+  );
   return firstBlockedWordLine([
     { field: FILTER_FIELDS.round, value: draft.name },
+    ...teamNames,
     ...saved.flatMap((prize) => [
       { field: FILTER_FIELDS.prize, value: prize.description, other: 'en annen' as const },
       { field: FILTER_FIELDS.sponsor, value: prize.sponsor },

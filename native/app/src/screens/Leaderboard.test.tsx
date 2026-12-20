@@ -1479,6 +1479,50 @@ describe('ResultView — en som har trukket seg (#3113)', () => {
   });
 });
 
+// #2479: the team tables name a named team by its name, the rest «Lag N».
+describe('ResultView — lagnavn (#2479)', () => {
+  it('patsome uten tavle: et lag med navn heter navnet i tabellen', async () => {
+    const result = {
+      kind: 'patsome',
+      teams: [
+        { teamNumber: 1, playerIds: ['me'], rank: 1, totalPoints: 30 },
+        { teamNumber: 2, playerIds: ['mate'], rank: 2, totalPoints: 28 },
+      ],
+    } as unknown as ModeResult;
+    await render(
+      <ResultView
+        result={result}
+        status="finished"
+        settlement={null}
+        nameOf={(userId) => (userId === 'me' ? 'Meg' : 'Makker')}
+        teamNames={{ 1: 'Slicerne' }}
+      />,
+    );
+    expect(screen.getByText('Slicerne · Meg')).toBeTruthy();
+    expect(screen.getByText('Lag 2 · Makker')).toBeTruthy();
+  });
+
+  it('foursomes: en side med navn står med navnet foran spillerne, og setningen bruker navnet', async () => {
+    const result = {
+      kind: 'foursomes_matchplay',
+      sides: [
+        { sideNumber: 1, players: [{ userId: 'me' }, { userId: 'mate' }] },
+        { sideNumber: 2, players: [{ userId: 'rival' }, { userId: 'rival2' }] },
+      ],
+      holes: [],
+      holesUp: 0,
+      holesPlayed: 18,
+      result: null,
+    } as unknown as ModeResult;
+    await render(
+      <ResultView result={result} status="finished" settlement={null} nameOf={(id) => id} teamNames={{ 1: 'Slicerne' }} />,
+    );
+    expect(screen.getByTestId('match-side1-name')).toHaveTextContent('Slicerne · me & mate');
+    expect(screen.getByTestId('match-side2-name')).toHaveTextContent('rival & rival2');
+    expect(screen.getByText(/W = Slicerne tok hullet · L = rival & rival2 tok hullet/)).toBeTruthy();
+  });
+});
+
 describe('LeaderboardBody — porten foran kortet (#3113)', () => {
   const skins = (overrides: Record<string, unknown>, players: readonly object[] = mockBundle.players) =>
     ({

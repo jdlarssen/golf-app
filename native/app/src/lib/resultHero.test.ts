@@ -81,6 +81,18 @@ describe('setningen', () => {
     expect(model.members).toBe('Jonas og Marte');
   });
 
+  it('#2479: et lag med navn heter navnet i setningen, et lag uten «Lag N»', () => {
+    const teams = (rank3: number) => [
+      { teamNumber: 3, rank: 1, totalNet: 62, toPar: -10, teamHandicap: 7, members: [{ userId: 'a' }, { userId: 'b' }], holes: [{}], missingHoles: [], decidedBy: null },
+      { teamNumber: 1, rank: rank3, totalNet: 62, toPar: -10, teamHandicap: 8, members: [{ userId: 'c' }, { userId: 'd' }], holes: [{}], missingHoles: [], decidedBy: null },
+    ];
+    const b = bundle(['a', 'b', 'c', 'd'], { teamNames: { 3: 'Gutta på tur' } });
+    const won = { kind: 'texas_scramble', holes: [], teams: teams(2) } as unknown as ModeResult;
+    expect(text(hero(won, b, 'c').lines)).toEqual(['Gutta på tur vant', 'på 62 netto']);
+    const shared = { kind: 'texas_scramble', holes: [], teams: teams(1) } as unknown as ModeResult;
+    expect(text(hero(shared, b, 'c').lines)).toEqual(['Lag 1 og Gutta på tur', 'delte seieren', 'på 62 netto']);
+  });
+
   it('to lag på delt seier: ingen medlemslinje', () => {
     const result = {
       kind: 'texas_scramble',
@@ -240,6 +252,23 @@ describe('kortet', () => {
       ],
     } as unknown as ModeResult;
     expect(text(hero(result).card.headline.lines)).toEqual(['Marte og Jonas vant', 'på −10']);
+  });
+
+  it('#2479: et lag med navn står med navnet på kortets rad', () => {
+    const result = {
+      kind: 'texas_scramble',
+      holes: [],
+      teams: [
+        { teamNumber: 3, rank: 1, totalNet: 62, toPar: -10, teamHandicap: 7, members: [{ userId: 'a' }, { userId: 'b' }], holes: [{}], missingHoles: [], decidedBy: null },
+        { teamNumber: 1, rank: 2, totalNet: 63, toPar: -9, teamHandicap: 8, members: [{ userId: 'c' }, { userId: 'd' }], holes: [{}], missingHoles: [], decidedBy: null },
+      ],
+    } as unknown as ModeResult;
+    const named = hero(result, bundle(['a', 'b', 'c', 'd'], { teamNames: { 3: 'Gutta på tur' } })).card;
+    expect(named.rows.map((r) => r.name)).toEqual(['Gutta på tur', 'Sigrid A. / Kari M.']);
+    expect(hero(result, bundle(['a', 'b', 'c', 'd'])).card.rows.map((r) => r.name)).toEqual([
+      'Marte L. / Jonas B.',
+      'Sigrid A. / Kari M.',
+    ]);
   });
 
   it('uten dato utelates den, og ni hull står på metalinja', () => {

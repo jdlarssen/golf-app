@@ -52,6 +52,7 @@ import {
   foldLocalScores,
   myTeamCaptainId,
 } from './teamPlay';
+import { teamNameOf } from './teamDisplay';
 
 /**
  * Tidspunktet «nyest» måles på: tee-off når den er satt, ellers opprettet.
@@ -208,7 +209,7 @@ function heroProgress(opts: HeroInput) {
   // hver spiller sitt eget kort (#2751), selv om laget deler hull 7–18.
   const teamCard =
     captainId != null && deliveryCoversWholeTeam(mode)
-      ? findMyTeamCard(buildTeamCards(roster, nameLookup(bundle.players)), userId)
+      ? findMyTeamCard(buildTeamCards(roster, nameLookup(bundle.players), undefined, teamNameOf(bundle.game)), userId)
       : null;
   const own = new Set(holes);
   const filled = filledHolesForOwner(scores, mode, userId, captainId).filter((hole) => own.has(hole));

@@ -27,6 +27,7 @@ function Harness({
   onRandom = jest.fn(),
   tees = [],
   onTeeBox = jest.fn(),
+  names: startNames = {},
 }: {
   mode: AppGameMode;
   setup?: ModeSetup;
@@ -35,8 +36,10 @@ function Harness({
   onRandom?: () => void;
   tees?: TeeOption[];
   onTeeBox?: (userId: string, teeBoxId: string) => void;
+  names?: Record<number, string>;
 }) {
   const [list, setList] = useState(start);
+  const [names, setNames] = useState<Record<number, string>>(startNames);
   const [interval, setInterval] = useState<8 | 10 | 12>(10);
   const balance = balancePlayersOf(list, (id) => ({ name: `Spiller ${id}`, hcpIndex: HCP[id] ?? null, pending: false }));
   const model = teamScreenModel({ mode, setup, picks: list, balance });
@@ -68,6 +71,8 @@ function Harness({
       roundTee={tees[0] ?? null}
       onTee={jest.fn()}
       onTeeBox={onTeeBox}
+      teamNames={names}
+      onTeamName={(team, name) => setNames((cur) => ({ ...cur, [team]: name }))}
     />
   );
 }
@@ -178,5 +183,39 @@ describe('tee-tegnet på lagskjermen (#3105)', () => {
   it('singles matchplay: «Tee per spiller» har tee-tegnet', async () => {
     await render(<Harness mode="singles_matchplay" start={[{ userId: 'a', teeGender: 'M', teamNumber: null, teeBoxId: 'rod' }]} tees={[GUL, ROD]} />);
     expect(screen.getByTestId('create-tee-chip-a')).toHaveTextContent('Rød');
+  });
+});
+
+// #2479: lagkortet har et navnefelt øverst (tegningen `Nyttspill-forslag-lagnavn`).
+describe('lagnavnet på kortet (#2479)', () => {
+  it('best ball: feltet har «Lag N» som plassholder, skjermleser-etiketten og taket på 40 tegn', async () => {
+    await render(<Harness mode="best_ball" start={players('a', 'b', 'c', 'd')} />);
+    const field = screen.getByTestId('create-team-name-2');
+    expect(field.props.placeholder).toBe('Lag 2');
+    expect(field.props.accessibilityLabel).toBe('Navn på lag 2');
+    expect(field.props.maxLength).toBe(40);
+    expect(field.props.value).toBe('');
+    expectTouchTarget(field.props);
+    expect(screen.getByText('Trykk på navnet for å endre')).toBeTruthy();
+  });
+
+  it('det som skrives, står i feltet', async () => {
+    await render(<Harness mode="best_ball" start={players('a', 'b', 'c', 'd')} names={{ 1: 'Slicerne' }} />);
+    expect(screen.getByTestId('create-team-name-1').props.value).toBe('Slicerne');
+    await fireEvent.changeText(screen.getByTestId('create-team-name-2'), 'Gutta på tur');
+    expect(screen.getByTestId('create-team-name-2').props.value).toBe('Gutta på tur');
+  });
+
+  it('greensome: sidene har feltet med «Side N»', async () => {
+    await render(<Harness mode="greensome_matchplay" start={players('a', 'b', 'c', 'd')} />);
+    const field = screen.getByTestId('create-team-name-1');
+    expect(field.props.placeholder).toBe('Side 1');
+    expect(field.props.accessibilityLabel).toBe('Navn på side 1');
+  });
+
+  it('singles matchplay: en side med én plass har ikke feltet', async () => {
+    await render(<Harness mode="singles_matchplay" start={players('a', 'b')} />);
+    expect(screen.queryByTestId('create-team-name-1')).toBeNull();
+    expect(screen.queryByText('Trykk på navnet for å endre')).toBeNull();
   });
 });
