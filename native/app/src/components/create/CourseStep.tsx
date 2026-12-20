@@ -417,7 +417,7 @@ export function CourseStep({
             open={open === 'teeoff'}
             onToggle={() => toggle('teeoff')}
           >
-            <TeeOffPicker value={teeOff} onChange={onTeeOff} now={teeOffNow} nowMs={nowMs} />
+            <TeeOffPicker value={teeOff} onChange={onTeeOff} now={teeOffNow} nowMs={nowMs} courseId={courseId} />
           </FoldLine>
         )}
       </View>
