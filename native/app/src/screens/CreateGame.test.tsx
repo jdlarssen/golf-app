@@ -941,6 +941,44 @@ describe('CreateGame: scramble og shamble (#2753 D3b)', () => {
     publishGameMock.mockClear();
   });
 
+  // #2479 (evaluator): the names belong to the teams. When the format or the
+  // team size resets the teams, the names go too, so an old name never blocks
+  // «Neste» or lands on a team in another format (singles has no field at all).
+  it('#2479: et nytt format nullstiller lagnavnene sammen med lagene', async () => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      { slug: 'texas_scramble', label: 'Texas scramble', iconKey: 't', isPrimary: false, sortOrder: 10 },
+      { slug: 'best_ball', label: 'Best ball', iconKey: 'b', isPrimary: false, sortOrder: 20 },
+    ]);
+    await renderWizard();
+    await screen.findByTestId('create-count');
+    await setCount(8);
+    await fireEvent.press(await screen.findByTestId('create-format-texas_scramble'));
+    await openSetupLine('team-size', 'create-team-size-2');
+    await fireEvent.press(screen.getByTestId('create-team-size-2'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-player-p2'));
+    await assignTeam('me', 1);
+    await assignTeam('p2', 1);
+    await fireEvent.changeText(screen.getByTestId('create-team-name-1'), 'Ab');
+    expect(screen.getByTestId('create-next-hint')).toHaveTextContent('Et lagnavn må ha minst 3 tegn.');
+
+    // Tilbake til formatet (lagskjermen, velgeren, banen), og best ball i stedet.
+    await pressBack();
+    await pressBack();
+    await pressBack();
+    await fireEvent.press(screen.getByTestId('create-format-change'));
+    await fireEvent.press(await screen.findByTestId('create-format-best_ball'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await assignTeam('me', 1);
+    await assignTeam('p2', 1);
+    expect(screen.getByTestId('create-team-name-1').props.value).toBe('');
+    expect(screen.queryByTestId('create-next-hint')).toBeNull();
+  });
+
   it('Texas: ny lagstørrelse nullstiller lagene, spillerne står', async () => {
     (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
       { slug: 'texas_scramble', label: 'Texas scramble', iconKey: 't', isPrimary: false, sortOrder: 10 },
