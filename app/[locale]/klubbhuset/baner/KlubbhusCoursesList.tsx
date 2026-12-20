@@ -168,6 +168,10 @@ function CourseGroup({
               last={i === rows.length - 1}
               testId={`klubbhus-course-${group}-row`}
               fix={fix}
+              // Matches mount and unmount with every keystroke; prefetching each
+              // one would fire a request per row while you type. SmartLink still
+              // prefetches on touch.
+              prefetch={group === 'hits' ? false : undefined}
             />
           ))
         )}
@@ -187,16 +191,19 @@ function CourseRow({
   last,
   testId,
   fix,
+  prefetch,
 }: {
   row: CourseListRow;
   last: boolean;
   testId: string;
   fix?: string;
+  prefetch?: false;
 }) {
   return (
     <li>
       <SmartLink
         href={row.href}
+        prefetch={prefetch}
         data-testid={testId}
         data-course-id={row.courseId}
         {...row.data}
