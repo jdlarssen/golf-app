@@ -83,12 +83,14 @@ export function TeeOffWeather({ courseId, teeOffIso }: { courseId: string; teeOf
           {weather.periodHours === 6 ? t('precip6h', { mm }) : t('precip', { mm })}
         </span>
       </p>
-      <p className="font-sans text-xs leading-[1.45] text-muted">
+      {/* The link stays inline in the sentence, as on the artboard. Its
+          padding makes the target 47 px tall without moving the lines. */}
+      <p className="mt-1 font-sans text-xs leading-[1.45] text-muted">
         <a
           href={YR_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center underline"
+          className="-my-4 py-4 underline"
           data-testid="tee-off-weather-credit"
         >
           {t('credit')}

@@ -35,7 +35,7 @@ describe('TeeOffWeather', () => {
     expect(credit).toHaveAttribute('href', 'https://www.yr.no/');
     expect(credit).toHaveAttribute('target', '_blank');
     expect(credit).toHaveTextContent('Meteorologisk institutt');
-    expect(credit.className).toContain('min-h-11');
+    expect(credit.className).toContain('py-4');
     expect(loadCourseWeather).toHaveBeenCalledWith('course-1');
   });
 
