@@ -4,7 +4,11 @@
 // scorekortet under, slik Vinterliga-kortet tegnet dem (#2815). Både
 // `LeagueCard.tsx` og `RoundCard.tsx` tegner kortet med denne komponenten, så
 // de to ser like ut og ikke er to kopier. Tallene kommer ferdige inn.
+//
+// #3042 K16: tilleggene etter Kilde 16 er hver sin egenskap, så Vinterliga-
+// kortet kan slå dem av hver for seg: brutto mot par (K16-1).
 import { StyleSheet, Text, View } from 'react-native';
+import { cardVsPar } from '../../../../../lib/scorecard/cardStats';
 import type { ScorecardGrid as ScorecardGridModel } from '../../../../../lib/scorecard/scorecardGrid';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { ScorecardGrid, type ScorecardRowKind } from './ScorecardGrid';
@@ -18,6 +22,7 @@ export function ReadOnlyCard({
   rows,
   showNet,
   showPoints,
+  showVsPar = false,
   testID,
 }: {
   heading: string;
@@ -29,6 +34,8 @@ export function ReadOnlyCard({
   showNet: boolean;
   /** POENG i summene. */
   showPoints: boolean;
+  /** K16-1: brutto mot par ved siden av bruttoen i summene. */
+  showVsPar?: boolean;
   /** Kortets testID; resultatlinja får `${testID}-result`. */
   testID: string;
 }) {
@@ -51,7 +58,14 @@ export function ReadOnlyCard({
         <ScorecardGrid
           grid={grid}
           rows={rows}
-          footer={<ScorecardTotals totals={grid.totals} showNet={showNet} showPoints={showPoints} />}
+          footer={
+            <ScorecardTotals
+              totals={grid.totals}
+              showNet={showNet}
+              showPoints={showPoints}
+              vsPar={showVsPar ? cardVsPar(grid) : null}
+            />
+          }
         />
       </View>
     </>

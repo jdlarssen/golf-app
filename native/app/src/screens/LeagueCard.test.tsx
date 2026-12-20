@@ -61,6 +61,8 @@ it('en feil gir «Prøv igjen»; kortet viser navnet, runden, resultatet og nett
   expect(screen.getByTestId('league-card-result')).toHaveTextContent('Resultat: +1 · Spillehandicap 2');
   expect(screen.getByTestId('total-netto')).toHaveTextContent('12');
   expect(screen.queryByTestId('total-poeng')).toBeNull();
+  // #3042 K16-1: brutto 14 på par 11, ved siden av bruttoen.
+  expect(screen.getByTestId('total-brutto-vs-par')).toHaveTextContent('+3');
   expect(setOptions).toHaveBeenCalled();
 });
 

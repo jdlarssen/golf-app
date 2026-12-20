@@ -108,6 +108,8 @@ export function LeagueCard({ route, navigation }: ScreenProps<'LeagueCard'>) {
         // #2829: NETTO i summene etter samme regel som spillerens eget kort.
         showNet={showsNetTotal({ axis: card.axis })}
         showPoints={points}
+        // #3042 K16: samme tillegg som kortet etter runden.
+        showVsPar
         testID="league-card"
       />
     </ScrollView>

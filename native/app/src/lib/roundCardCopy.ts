@@ -3,6 +3,8 @@
 // Overskriften er den samme som på Vinterliga-kortet («Kortet til …»), så de
 // to kortene leses likt.
 import type { ScorecardGridTotals } from '../../../../lib/scorecard/scorecardGrid';
+import { BOARD_TEXT } from './boardCopy';
+import { formatMessage } from './kavalkadeCopy';
 import { handicapPartText, SCORECARD_TEXT, type HandicapPart } from './scorecardHeader';
 
 export const ROUND_CARD_TEXT = {
@@ -47,6 +49,15 @@ export function roundCardResultLine(opts: {
   const handicap = opts.handicapPart ? capitalize(handicapPartText(opts.handicapPart)) : null;
   const parts = [result, handicap].filter((part): part is string => part != null);
   return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/**
+ * #3042 K16-1: brutto mot par for skjermleseren, med tavlas ord: «14 over
+ * par», «2 under par», «På par». «+14» og «E» leses ellers som tegn.
+ */
+export function vsParSpoken(vsPar: number): string {
+  if (vsPar === 0) return BOARD_TEXT.srEven;
+  return formatMessage(vsPar > 0 ? BOARD_TEXT.srOverPar : BOARD_TEXT.srUnderPar, { count: Math.abs(vsPar) });
 }
 
 /** Raden på tavla som åpner kortet: «Se kortet til Kari». */

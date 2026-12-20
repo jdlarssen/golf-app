@@ -87,6 +87,9 @@ it('ditt kort er valgt først, og en annen brikke bytter overskrift og tall', as
   expect(screen.getByTestId('round-card-choice-me')).toHaveProp('accessibilityState', { selected: true });
   expect(screen.getByTestId('round-card-result')).toHaveTextContent('Resultat: 36 poeng · Banehandicap 0');
   expect(screen.getByTestId('total-poeng')).toHaveTextContent('36');
+  // #3042 K16-1: brutto mot par ved siden av bruttoen, også i stableford.
+  expect(screen.getByTestId('total-brutto-vs-par')).toHaveTextContent('E');
+  expect(screen.getByLabelText('Brutto 72, På par')).toBeTruthy();
   // Brikkene: deg først, så alfabetisk.
   expect(screen.getAllByTestId(/^round-card-choice-/).map((chip) => chip.props.testID)).toEqual([
     'round-card-choice-me',
@@ -100,6 +103,8 @@ it('ditt kort er valgt først, og en annen brikke bytter overskrift og tall', as
   expect(screen.getByTestId('round-card-choice-me')).toHaveProp('accessibilityState', { selected: false });
   expect(screen.getByTestId('total-poeng')).toHaveTextContent('18');
   expect(screen.getByTestId('round-card-result')).toHaveTextContent('Resultat: 18 poeng · Banehandicap 0');
+  expect(screen.getByTestId('total-brutto-vs-par')).toHaveTextContent('+18');
+  expect(screen.getByLabelText('Brutto 90, 18 over par')).toBeTruthy();
   // Spillnavnet står i toppen.
   expect(setOptions).toHaveBeenCalled();
   // En som spiller, trenger ikke adminsvaret.

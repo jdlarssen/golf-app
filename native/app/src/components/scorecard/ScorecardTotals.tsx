@@ -5,22 +5,30 @@
 // #2385 la summene på designlerretet (`Scorekort-forslag`): de står nederst i
 // det siste kortet (`ScorecardGrid` sin `footer`, under den tykke streken),
 // BRUTTO og NETTO til venstre og POENG større og skoggrønt til høyre.
+//
+// #3042 K16-1: kortet etter runden har brutto mot par ved siden av bruttoen
+// («86 +14», `vsPar`). Uten verdien står summene som før.
 import { StyleSheet, Text, View } from 'react-native';
+import { formatVsPar } from '../../../../../lib/leaderboard/vsPar';
 import type { ScorecardGridTotals } from '../../../../../lib/scorecard/scorecardGrid';
+import { vsParSpoken } from '../../lib/roundCardCopy';
 import { FONTS, fraunces, useTheme } from '../../theme';
 
 export function ScorecardTotals({
   totals,
   showNet,
   showPoints,
+  vsPar = null,
 }: {
   totals: ScorecardGridTotals;
   showNet: boolean;
   showPoints: boolean;
+  /** Brutto mot par (`cardVsPar`). `null` = ingen verdi, og ingenting vises. */
+  vsPar?: number | null;
 }) {
   const { colors, ui } = useTheme();
-  const left: { key: string; label: string; value: number | null }[] = [
-    { key: 'brutto', label: 'Brutto', value: totals.brutto },
+  const left: { key: string; label: string; value: number | null; vsPar?: number | null }[] = [
+    { key: 'brutto', label: 'Brutto', value: totals.brutto, vsPar },
     ...(showNet ? [{ key: 'netto', label: 'Netto', value: totals.netto }] : []),
   ];
   const label = [styles.label, { color: colors.muted }];
@@ -33,12 +41,22 @@ export function ScorecardTotals({
             <View
               key={stat.key}
               accessible
-              accessibilityLabel={`${stat.label} ${stat.value ?? 'ukjent'}`}
+              accessibilityLabel={[
+                `${stat.label} ${stat.value ?? 'ukjent'}`,
+                ...(stat.vsPar != null ? [vsParSpoken(stat.vsPar)] : []),
+              ].join(', ')}
             >
               <Text style={label}>{stat.label}</Text>
-              <Text style={[styles.value, ui.num, { color: colors.text }]} testID={`total-${stat.key}`}>
-                {stat.value ?? '—'}
-              </Text>
+              <View style={styles.valueRow}>
+                <Text style={[styles.value, ui.num, { color: colors.text }]} testID={`total-${stat.key}`}>
+                  {stat.value ?? '—'}
+                </Text>
+                {stat.vsPar != null ? (
+                  <Text style={[styles.vsPar, ui.num, { color: colors.muted }]} testID={`total-${stat.key}-vs-par`}>
+                    {formatVsPar(stat.vsPar)}
+                  </Text>
+                ) : null}
+              </View>
             </View>
           ))}
         </View>
@@ -83,6 +101,9 @@ const styles = StyleSheet.create({
   // 12 pt setningsstil trenger 15 i linjehøyde, ellers klippes «g» (#2728).
   rowLabel: { lineHeight: 15 },
   value: { ...fraunces(600, 22, 28) },
+  // K16-1: «+14» står på tallets grunnlinje, mindre og dempet.
+  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  vsPar: { fontSize: 14, fontFamily: FONTS.sansSemiBold },
   // Designets `line-height: 1`, som nettleseren tegner den (#2385).
   points: { ...fraunces(600, 30, 30) },
 });
