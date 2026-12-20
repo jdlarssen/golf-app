@@ -801,8 +801,9 @@
       "creditNote": "Varselet blir mer presist jo nærmere runden dere kommer.",
       "temp": "{temp}°",
       "precip": "{mm} mm",
+      "until": "til",
       "window": "kl. {from}–{to}:",
-      "label": "Været ved tee-off",
+      "label": "Været for runden",
       "symbols": {
         "clearsky": "Klarvær",
         "fair": "Lettskyet",

@@ -59,7 +59,7 @@ export function TeeOffWeather({
   );
   // The key is MET's code, read at run time, so the typed key needs the cast
   // (as in RoundStartClient). A code MET adds later has no text yet: `has`
-  // turns it into «Været ved tee-off» instead.
+  // turns it into «Været for runden» instead.
   const symbolKey = `symbols.${symbolBase(weather.symbolCode)}` as Parameters<typeof t>[0];
   const label = t.has(symbolKey) ? t(symbolKey) : t('label');
   const separator = locale === 'en' ? ':' : '.';
@@ -93,7 +93,7 @@ export function TeeOffWeather({
           </svg>
         </span>
         <span className="font-sans text-[15px] font-semibold leading-[normal] tabular-nums text-text">
-          {t('temp', { temp: tempRangeText(weather) })}
+          {t('temp', { temp: tempRangeText(weather, t('until')) })}
         </span>
         <span aria-hidden="true" className="font-sans text-[11px] text-muted">
           ·
