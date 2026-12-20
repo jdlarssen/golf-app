@@ -76,10 +76,10 @@ export function TeeOffWeather({ courseId, teeOffIso }: { courseId: string; teeOf
         <span className="font-sans text-[15px] font-semibold leading-[normal] tabular-nums text-text">
           {t('temp', { temp: weather.tempC })}
         </span>
-        <span aria-hidden="true" className="font-sans text-[13px] text-muted">
+        <span aria-hidden="true" className="font-sans text-[11px] text-muted">
           ·
         </span>
-        <span className="font-sans text-[13px] leading-[normal] tabular-nums text-muted">
+        <span className="font-sans text-[11px] leading-[normal] tabular-nums text-muted">
           {weather.periodHours === 6 ? t('precip6h', { mm }) : t('precip', { mm })}
         </span>
       </p>
