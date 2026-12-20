@@ -87,6 +87,13 @@ async function main() {
     const places = parseSet(setArg);
     if (places.length === 0) throw new Error("--apply needs --set '<id>:<lat>,<lng>;…': only the places the owner accepted");
     for (const place of places) {
+      // A rerun with the same --set skips the rows that already have exactly
+      // this place, so a stop halfway can be resumed with the same command.
+      const { data: current } = await admin.from('courses').select('name, lat, lng').eq('id', place.id).maybeSingle();
+      if (current && current.lat === place.lat && current.lng === place.lng) {
+        console.log(`[already] ${current.name}: ${place.lat}, ${place.lng}`);
+        continue;
+      }
       const [row] = expectAffected(
         await admin
           .from('courses')

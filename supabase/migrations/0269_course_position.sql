@@ -3,9 +3,9 @@
 -- #2464 - where a course lies, so «Hvor og når?» can show the weather at
 -- tee-off.
 --
---   1. courses.lat / lng: the course's place. Both or neither. The bounds live
---      only here: the server writes places it got from the map (always in
---      bounds) or from players (part 2 of #2464), never typed-in numbers.
+--   1. courses.lat / lng: the course's place. Both or neither. The bounds
+--      below are the database's guard; scripts/geo/backfill-course-positions.ts
+--      checks the same bounds on the numbers it is given before it writes.
 --   2. courses.position_source: 'osm' (looked up on the name in OpenStreetMap)
 --      or 'players' (confirmed by players on the course, part 2 of #2464).
 --   3. courses.position_checked_at: set once the name has been looked up, hit
