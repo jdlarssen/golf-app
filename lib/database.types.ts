@@ -2504,6 +2504,8 @@ export type Database = {
           par_total_juniors: number | null
           par_total_ladies: number | null
           par_total_mens: number | null
+          proposed_at: string | null
+          proposed_by: string | null
           slope_juniors: number | null
           slope_ladies: number | null
           slope_mens: number | null
@@ -2522,6 +2524,8 @@ export type Database = {
           par_total_juniors?: number | null
           par_total_ladies?: number | null
           par_total_mens?: number | null
+          proposed_at?: string | null
+          proposed_by?: string | null
           slope_juniors?: number | null
           slope_ladies?: number | null
           slope_mens?: number | null
@@ -2539,6 +2543,8 @@ export type Database = {
           par_total_juniors?: number | null
           par_total_ladies?: number | null
           par_total_mens?: number | null
+          proposed_at?: string | null
+          proposed_by?: string | null
           slope_juniors?: number | null
           slope_ladies?: number | null
           slope_mens?: number | null
@@ -2549,6 +2555,13 @@ export type Database = {
             columns: ["course_id"]
             isOneToOne: false
             referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tee_boxes_proposed_by_fkey"
+            columns: ["proposed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]
@@ -3050,6 +3063,7 @@ export type Database = {
         Args: { p_game_id: string; p_other_user: string }
         Returns: boolean
       }
+      can_see_proposed_tee: { Args: { p_tee_id: string }; Returns: boolean }
       can_view_league: { Args: { p_league_id: string }; Returns: boolean }
       can_view_tournament: {
         Args: { p_tournament_id: string }
@@ -3226,6 +3240,10 @@ export type Database = {
           p_seat_team_size: number
           p_tee_gender?: Database["public"]["Enums"]["player_tee_gender"]
         }
+        Returns: Json
+      }
+      propose_course_change: {
+        Args: { p_course_id: string; p_payload: Json }
         Returns: Json
       }
       purge_admin_action_rate_limit: {

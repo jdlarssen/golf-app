@@ -36,6 +36,12 @@ describe('planTeeRemovals (#3104 B4)', () => {
     });
   });
 
+  it('#3104 19.12: only ordinary tees are candidates; a proposed tee is its proposal\'s to decide', async () => {
+    const c = client([{ data: [{ id: 'a' }], error: null }]);
+    await planTeeRemovals(c, COURSE, ['a']);
+    expect(c.__fromCalls).toContainEqual({ table: 'tee_boxes', method: 'is', args: ['proposed_at', null] });
+  });
+
   it('no tees on the course and an empty form: nothing to do', async () => {
     const c = client([{ data: [], error: null }]);
     await expect(planTeeRemovals(c, COURSE, [])).resolves.toEqual({

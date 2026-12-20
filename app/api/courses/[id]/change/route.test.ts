@@ -44,7 +44,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => {});
   authMock.mockResolvedValue('kari-id');
-  changeMock.mockResolvedValue({ ok: true, mode: 'proposed', courseId: COURSE, proposalId: 'p1' });
+  changeMock.mockResolvedValue({ ok: true, mode: 'proposed', courseId: COURSE, proposalId: 'p1', teeIds: ['tee-rod'] });
 });
 
 describe('POST /api/courses/[id]/change', () => {
@@ -93,7 +93,8 @@ describe('POST /api/courses/[id]/change', () => {
   it('a valid course goes to the core as the caller, parsed (par totals the parser\'s)', async () => {
     const res = await post(withRedTee);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ mode: 'proposed' });
+    // #3104 19.12: the new tee's id, so the app can pick it in the round.
+    expect(await res.json()).toEqual({ mode: 'proposed', teeIds: ['tee-rod'] });
     const opts = changeMock.mock.calls[0]![0] as { client: unknown; userId: string; courseId: string; parsed: typeof withRedTee };
     expect(opts.client).toBe(caller);
     expect(opts.userId).toBe('kari-id');

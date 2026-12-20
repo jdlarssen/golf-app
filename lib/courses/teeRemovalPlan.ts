@@ -11,7 +11,9 @@ export type TeeRemovalPlan =
  * no round uses it, archived (`archived_at`) when one does — as the round's
  * tee or, #3105, as one player's own tee — so the history of those rounds
  * keeps its tee. Archived tees are already out of the form and
- * are left alone, so a save never «removes» them again.
+ * are left alone, so a save never «removes» them again. So are proposed tees
+ * (#3104 19.12, 0268): a round may already play one, and its own proposal
+ * decides it, so neither another proposal's approval nor a save removes it.
  *
  * The one home of the split: the admin's edit, the creator's own fix and the
  * approval of a proposal all pass its two lists to `update_course_with_layout`
@@ -30,7 +32,8 @@ export async function planTeeRemovals(
     .from('tee_boxes')
     .select('id')
     .eq('course_id', courseId)
-    .is('archived_at', null);
+    .is('archived_at', null)
+    .is('proposed_at', null);
   if (existingTeesError) {
     console.error('[planTeeRemovals] existing tees read failed', existingTeesError);
     return { ok: false };

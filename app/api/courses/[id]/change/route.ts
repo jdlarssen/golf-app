@@ -22,7 +22,8 @@ import { isUuid } from '@/lib/url/isUuid';
 // WIRE:
 //   POST ParsedCourseForm & { loadedAt?: string }   (#3104 tillegg 1: the course's
 //        updated_at when the form was loaded; without it the route works as before)
-//     200 { mode: 'saved' | 'proposed' }
+//     200 { mode: 'saved' } | { mode: 'proposed', teeIds: string[] }   (#3104 19.12: the new
+//         tees, already usable in the player's round; an older app ignores them)
 //     400 { error: 'invalid_body' | 'too_many_tees' | <parser code> | 'no_changes' | 'blocked_word' | 'text_too_long' }
 //     401 { error: 'unauthorized' }
 //     404 { error: 'not_found' }
@@ -60,7 +61,9 @@ export async function POST(
 
     const loadedAt = readLoadedAt(body);
     const result = await changeCourse({ client, userId, courseId: id, parsed, loadedAt });
-    if (result.ok) return NextResponse.json({ mode: result.mode });
+    if (result.ok) {
+      return NextResponse.json(result.mode === 'proposed' ? { mode: result.mode, teeIds: result.teeIds } : { mode: result.mode });
+    }
     return failure(result.error);
   } catch (err) {
     console.error('[api/courses/change] failed', err);
@@ -76,6 +79,7 @@ const STATUS: Record<CourseChangeFailure, number> = {
   rate_limited: 429,
   blocked_word: 400,
   text_too_long: 400,
+  too_many_tees: 400,
   db_load: 500,
   db_course: 500,
 };

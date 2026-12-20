@@ -17,7 +17,7 @@ vi.mock('@/lib/notifications/courseChangeNotices', () => ({
   noticeCourseProposalDecided: (input: unknown) => decidedMock(input),
 }));
 
-import { decideCourseProposal, fixCourse } from './courseProposals';
+import { decideCourseProposal, fixCourse, loadCourseLayout } from './courseProposals';
 
 const PROPOSAL = 'prop-1';
 const COURSE = 'course-1';
@@ -190,5 +190,20 @@ describe('fixCourse (#3104 B7)', () => {
     await expect(fixCourse(asClient(refused), COURSE)).resolves.toEqual({ ok: false, reason: 'forbidden' });
     const empty = buildSupabaseMock([], { fix_course: null });
     await expect(fixCourse(asClient(empty), COURSE)).resolves.toEqual({ ok: false, reason: 'error' });
+  });
+});
+
+describe('loadCourseLayout (#3104 19.12)', () => {
+  it('reads the course as everyone sees it: active, ordinary tees only', async () => {
+    const m = buildSupabaseMock([
+      { data: { name: 'Losby', nine_holes: false }, error: null },
+      { data: parsedCourse().holes, error: null },
+      { data: [savedTee()], error: null },
+    ]);
+    await expect(loadCourseLayout(m as unknown as SupabaseClient<Database>, COURSE)).resolves.toEqual({
+      ok: true,
+      course: parsedCourse(),
+    });
+    expect(m.__fromCalls).toContainEqual({ table: 'tee_boxes', method: 'is', args: ['proposed_at', null] });
   });
 });
