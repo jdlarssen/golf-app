@@ -7,9 +7,10 @@
 //
 // #3042 K16: tilleggene etter Kilde 16 er hver sin egenskap, så Vinterliga-
 // kortet kan slå dem av hver for seg: brutto mot par (K16-1) og prikker for
-// slagene på hullet (K16-2) og statistikken under kortet (K16-3). Netto med
-// fullt handicap (K16-5) kommer ferdig regnet inn (`fullNet`), bare på kortet
-// etter runden.
+// slagene på hullet (K16-2) og statistikken under kortet (K16-3). Bryteren for
+// nettoprosent (K16-5) eies av kortet etter runden: det sender navnet på
+// nettosummen, knappen og raden under summene inn (`net`).
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { cardVsPar } from '../../../../../lib/scorecard/cardStats';
 import type { ScorecardGrid as ScorecardGridModel } from '../../../../../lib/scorecard/scorecardGrid';
@@ -28,7 +29,7 @@ export function ReadOnlyCard({
   showPoints,
   showVsPar = false,
   strokeDots = false,
-  fullNet = null,
+  net = null,
   showStats = false,
   testID,
 }: {
@@ -45,8 +46,8 @@ export function ReadOnlyCard({
   showVsPar?: boolean;
   /** K16-2: prikker under par for slagene spilleren får på hullet. */
   strokeDots?: boolean;
-  /** K16-5: «Netto 100 %» i summene. `null` = summen vises ikke. */
-  fullNet?: number | null;
+  /** K16-5: nettosummen som knapp for bryteren. `null` = summene som før. */
+  net?: { label: string; open: boolean; onToggle: () => void; panel: ReactNode } | null;
   /** K16-3: antall birdier, par, bogeyer og verre under kortet. */
   showStats?: boolean;
   /** Kortets testID; resultatlinja får `${testID}-result`. */
@@ -78,7 +79,9 @@ export function ReadOnlyCard({
               showNet={showNet}
               showPoints={showPoints}
               vsPar={showVsPar ? cardVsPar(grid) : null}
-              fullNet={fullNet}
+              netLabel={net?.label}
+              netToggle={net ? { open: net.open, onPress: net.onToggle } : null}
+              netPanel={net?.panel}
             />
           }
         />

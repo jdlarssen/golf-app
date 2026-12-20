@@ -21,41 +21,6 @@ export function cardVsPar(grid: ScorecardGrid): number | null {
   });
 }
 
-/**
- * K16-5: net with the full course handicap (100 %), for players who want
- * their score without the round's percentage. Gross minus the full course
- * handicap the start froze (`game_players.full_course_handicap`). The round's
- * own net, the per-hole rows and the leaderboard are unchanged.
- *
- * `null`, and the card shows no such sum, when:
- * - the round's playing handicap is the full one (played on 100 %): then it is
- *   the card's net already. The playing handicap is the format's own
- *   (`playerStrokeHandicap`): best ball and stableford freeze it at their
- *   percentage, while fourball and Round Robin freeze the full number and take
- *   their percentage from `mode_config` when the strokes are drawn;
- * - either number is unknown (a round started before the column existed, a
- *   bundle cached before the field, or no frozen playing handicap);
- * - the card is the team's (the team hands in one card);
- * - the round is half a round, or a hole on the card is not played: the full
- *   handicap is for the whole round, so the difference would be a guess.
- */
-export function fullHandicapNet(opts: {
-  grid: ScorecardGrid;
-  /** The playing handicap the round used for the player's own strokes. */
-  playingHandicap: number | null;
-  fullCourseHandicap: number | null | undefined;
-  teamCard: boolean;
-  wholeRound: boolean;
-}): number | null {
-  const { grid, playingHandicap, fullCourseHandicap } = opts;
-  if (fullCourseHandicap == null || playingHandicap == null) return null;
-  if (fullCourseHandicap === playingHandicap) return null;
-  if (opts.teamCard || !opts.wholeRound) return null;
-  const { played, holeCount, brutto } = grid.totals;
-  if (played === 0 || played < holeCount) return null;
-  return brutto - fullCourseHandicap;
-}
-
 /** K16-3: the holes per group under the card. */
 export interface CardStrokeGroups {
   /** Eagle or better: two circles on the card. */

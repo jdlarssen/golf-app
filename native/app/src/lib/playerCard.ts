@@ -11,8 +11,9 @@
 import type { GameStatus } from '../../../../lib/games/status';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import { revealState, shouldHideNetto, type ScoreVisibility } from '../../../../lib/games/visibility';
-import { fullHandicapNet } from '../../../../lib/scorecard/cardStats';
-import { playerStrokeHandicap } from '../../../../lib/scoring/allocatedStrokes';
+import { effectiveHcpAllowancePct, usesGameHcpAllowance } from '../../../../lib/games/hcpAllowance';
+import type { NetPercentRow } from '../../../../lib/scorecard/netPercent';
+import type { StablefordPointsFn } from '../../../../lib/scoring/modes/stableford';
 import {
   buildScorecardGrid,
   stablefordPointsFnFor,
@@ -26,7 +27,7 @@ import { nameLookup } from './leaderboardModel';
 import { findInRoster, toRoster, type RosterEntry } from './roster';
 import { scorecardHandicapPart, type HandicapPart } from './scorecardHeader';
 import { buildScorecardRows, type ScorecardRow, type ScorecardTotals } from './scorecardRows';
-import { asModeConfig, matchCourseHandicaps } from './scoringContext';
+import { matchCourseHandicaps } from './scoringContext';
 import { gameHoles } from './segmentRound';
 import {
   buildTeamCards,
@@ -55,10 +56,20 @@ export interface PlayerCard {
   /** Blind runde som pågår (#2219): netto, poeng og handicapen holdes tilbake. */
   revealActive: boolean;
   /**
-   * #3042 K16-5: netto med fullt handicap (`fullHandicapNet`), når runden ble
-   * spilt med mindre enn 100 % og kortet er eierens eget. Ellers `null`.
+   * #3042 K16-5 (tillegg 2): det glidebryteren for nettoprosent trenger, eller
+   * `null` når kortet ikke får bryteren (`netPercentFor`).
    */
-  fullHandicapNet: number | null;
+  netPercent: CardNetPercent | null;
+}
+
+/** Grunnlaget for å lese kortet med en annen nettoprosent. */
+export interface CardNetPercent {
+  /** Prosenten runden ble spilt med. Der står kortet med de frosne tallene. */
+  roundPercent: number;
+  rows: NetPercentRow[];
+  rawCourseHandicap: number | null;
+  fullCourseHandicap: number;
+  pointsFn: StablefordPointsFn | null;
 }
 
 /** Kortet til `ownerId`, eller `null` når hen ikke står i spillet. */
@@ -117,15 +128,6 @@ export function playerCardFor({
   );
   const pointsFn = revealActive ? null : stablefordPointsFnFor(mode);
   const grid = buildScorecardGrid({ rows, pointsFn });
-  // #3042 K16-5: handicapet runden ga eierens egne slag. Fourball og Round
-  // Robin fryser det fulle tallet og tar prosenten fra configen, så den frosne
-  // kolonnen alene ville sagt «100 %» der.
-  const cfg = asModeConfig(mode, bundle.game.modeConfig);
-  const frozen = owner.player.courseHandicap;
-  const playingHandicap =
-    frozen == null || cfg == null
-      ? frozen
-      : playerStrokeHandicap(mode, cfg, frozen, owner.player.rawCourseHandicap ?? null);
 
   return {
     owner,
@@ -146,16 +148,44 @@ export function playerCardFor({
     sharedHoles,
     teamMode,
     revealActive,
-    // Et kort med lagets hull (lagkort, eller Patsome fra hull 7) har ingen
-    // egen brutto å trekke det fulle handicapet fra.
-    fullHandicapNet: revealActive
-      ? null
-      : fullHandicapNet({
-          grid,
-          playingHandicap,
-          fullCourseHandicap: owner.player.fullCourseHandicap,
-          teamCard: teamMode || sharedHoles,
-          wholeRound: bundle.game.holeSegment === 'full',
-        }),
+    netPercent: netPercentFor({ bundle, owner, rows, pointsFn, teamCard: teamMode || sharedHoles, revealActive }),
+  };
+}
+
+/**
+ * #3042 K16-5 (tillegg 2): bryteren for nettoprosent står bare på et kort som
+ * tilhører én spiller, i en hel runde der starten frøs det fulle
+ * banehandicapet. Formatet må gi spilleren slag av eget spillehandicap med
+ * rundens felles prosent (`usesGameHcpAllowance`): best ball, stableford,
+ * slagspill og shamble. Matchformatene gir slag av forskjellen til den
+ * laveste, så en annen prosent ville blandet to slags netto. Et lagkort
+ * (lagformatene, Patsome fra hull 7) har ingen egen netto.
+ */
+function netPercentFor(opts: {
+  bundle: GameBundle;
+  owner: RosterEntry;
+  rows: readonly ScorecardRow[];
+  pointsFn: StablefordPointsFn | null;
+  teamCard: boolean;
+  revealActive: boolean;
+}): CardNetPercent | null {
+  const { bundle, owner } = opts;
+  const mode = bundle.game.gameMode;
+  const full = owner.player.fullCourseHandicap;
+  if (opts.revealActive || opts.teamCard) return null;
+  if (bundle.game.holeSegment !== 'full') return null;
+  if (full == null || owner.player.courseHandicap == null) return null;
+  if (!usesGameHcpAllowance(mode) || mode === 'singles_matchplay') return null;
+  return {
+    roundPercent: effectiveHcpAllowancePct(mode, bundle.game.hcpAllowancePct ?? 100),
+    rows: opts.rows.map((row) => ({
+      holeNumber: row.holeNumber,
+      par: row.par,
+      strokes: row.strokes,
+      strokeIndex: row.strokeIndex,
+    })),
+    rawCourseHandicap: owner.player.rawCourseHandicap ?? null,
+    fullCourseHandicap: full,
+    pointsFn: opts.pointsFn,
   };
 }

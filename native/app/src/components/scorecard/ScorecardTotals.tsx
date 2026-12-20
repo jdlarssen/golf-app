@@ -7,40 +7,45 @@
 // BRUTTO og NETTO til venstre og POENG større og skoggrønt til høyre.
 //
 // #3042 K16-1: kortet etter runden har brutto mot par ved siden av bruttoen
-// («86 +14», `vsPar`). Uten verdien står summene som før. #3042 K16-5: og
-// netto med fullt handicap som en egen sum («Netto 100 %», `fullNet`), når
-// runden ble spilt med mindre.
+// («86 +14», `vsPar`). Uten verdien står summene som før. #3042 K16-5
+// (tillegg 2): på kortet etter runden er «Netto …» en knapp med en pil ned
+// (eierens valg «a»). Den viser og skjuler bryteren for nettoprosent
+// (`netPanel`) under summene, og pila snur opp mens den er åpen.
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { formatVsPar } from '../../../../../lib/leaderboard/vsPar';
 import type { ScorecardGridTotals } from '../../../../../lib/scorecard/scorecardGrid';
+import { NET_PERCENT_TEXT } from '../../lib/netPercentCopy';
 import { vsParSpoken } from '../../lib/roundCardCopy';
-import { FONTS, fraunces, useTheme } from '../../theme';
-
-export const SCORECARD_TOTALS_TEXT = {
-  /** K16-5: netto med fullt handicap, ved siden av rundens netto. */
-  fullNet: 'Netto 100 %',
-} as const;
+import { FONTS, TAP, fraunces, useTheme } from '../../theme';
+import { ChevronIcon } from '../icons/Icons';
+import { Tap } from '../Tap';
 
 export function ScorecardTotals({
   totals,
   showNet,
   showPoints,
   vsPar = null,
-  fullNet = null,
+  netLabel = NET_PERCENT_TEXT.net,
+  netToggle = null,
+  netPanel = null,
 }: {
   totals: ScorecardGridTotals;
   showNet: boolean;
   showPoints: boolean;
   /** Brutto mot par (`cardVsPar`). `null` = ingen verdi, og ingenting vises. */
   vsPar?: number | null;
-  /** Netto med fullt handicap (`fullHandicapNet`). `null` = summen vises ikke. */
-  fullNet?: number | null;
+  /** Navnet på nettosummen (`netLabel`): «Netto» eller «Netto 85 %». */
+  netLabel?: string;
+  /** Gjør nettosummen til en knapp som viser og skjuler `netPanel`. */
+  netToggle?: { open: boolean; onPress: () => void } | null;
+  /** Raden under summene mens `netToggle` er åpen. */
+  netPanel?: ReactNode;
 }) {
   const { colors, ui } = useTheme();
   const left: { key: string; label: string; value: number | null; vsPar?: number | null }[] = [
     { key: 'brutto', label: 'Brutto', value: totals.brutto, vsPar },
-    ...(showNet ? [{ key: 'netto', label: 'Netto', value: totals.netto }] : []),
-    ...(fullNet != null ? [{ key: 'netto-full', label: SCORECARD_TOTALS_TEXT.fullNet, value: fullNet }] : []),
+    ...(showNet ? [{ key: 'netto', label: netLabel, value: totals.netto }] : []),
   ];
   const label = [styles.label, { color: colors.muted }];
 
@@ -48,28 +53,50 @@ export function ScorecardTotals({
     <View style={styles.wrap} testID="scorecard-totals">
       <View style={styles.row}>
         <View style={styles.left}>
-          {left.map((stat) => (
-            <View
-              key={stat.key}
-              accessible
-              accessibilityLabel={[
-                `${stat.label} ${stat.value ?? 'ukjent'}`,
-                ...(stat.vsPar != null ? [vsParSpoken(stat.vsPar)] : []),
-              ].join(', ')}
-            >
-              <Text style={label}>{stat.label}</Text>
-              <View style={styles.valueRow}>
-                <Text style={[styles.value, ui.num, { color: colors.text }]} testID={`total-${stat.key}`}>
-                  {stat.value ?? '—'}
-                </Text>
-                {stat.vsPar != null ? (
-                  <Text style={[styles.vsPar, ui.num, { color: colors.muted }]} testID={`total-${stat.key}-vs-par`}>
-                    {formatVsPar(stat.vsPar)}
+          {left.map((stat) => {
+            const spoken = [
+              `${stat.label} ${stat.value ?? 'ukjent'}`,
+              ...(stat.vsPar != null ? [vsParSpoken(stat.vsPar)] : []),
+            ].join(', ');
+            const toggle = stat.key === 'netto' ? netToggle : null;
+            const body = (
+              <>
+                <View style={styles.labelRow}>
+                  <Text style={label}>{stat.label}</Text>
+                  {toggle ? <ChevronIcon color={colors.muted} size={12} strokeWidth={2} up={toggle.open} /> : null}
+                </View>
+                <View style={styles.valueRow}>
+                  <Text style={[styles.value, ui.num, { color: colors.text }]} testID={`total-${stat.key}`}>
+                    {stat.value ?? '—'}
                   </Text>
-                ) : null}
+                  {stat.vsPar != null ? (
+                    <Text style={[styles.vsPar, ui.num, { color: colors.muted }]} testID={`total-${stat.key}-vs-par`}>
+                      {formatVsPar(stat.vsPar)}
+                    </Text>
+                  ) : null}
+                </View>
+              </>
+            );
+            return toggle ? (
+              <Tap
+                key={stat.key}
+                onPress={toggle.onPress}
+                accessibilityRole="button"
+                accessibilityLabel={spoken}
+                accessibilityHint={toggle.open ? NET_PERCENT_TEXT.closeHint : NET_PERCENT_TEXT.openHint}
+                accessibilityState={{ expanded: toggle.open }}
+                hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
+                style={styles.toggle}
+                testID="total-netto-toggle"
+              >
+                {body}
+              </Tap>
+            ) : (
+              <View key={stat.key} accessible accessibilityLabel={spoken}>
+                {body}
               </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
         {showPoints ? (
           <View
@@ -87,6 +114,7 @@ export function ScorecardTotals({
           </View>
         ) : null}
       </View>
+      {netToggle?.open && netPanel ? <View testID="net-percent-panel">{netPanel}</View> : null}
       {totals.played < totals.holeCount ? (
         <Text style={ui.muted} testID="totals-progress">
           {totals.played} av {totals.holeCount} hull
@@ -114,6 +142,9 @@ const styles = StyleSheet.create({
   value: { ...fraunces(600, 22, 28) },
   // K16-1: «+14» står på tallets grunnlinje, mindre og dempet.
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  // K16-5: knappen er minst 44 pt høy, og hitSlop gir den luft til sidene.
+  toggle: { minHeight: TAP },
   vsPar: { fontSize: 14, fontFamily: FONTS.sansSemiBold },
   // Designets `line-height: 1`, som nettleseren tegner den (#2385).
   points: { ...fraunces(600, 30, 30) },
