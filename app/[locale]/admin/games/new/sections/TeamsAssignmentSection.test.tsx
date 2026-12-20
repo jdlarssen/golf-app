@@ -913,6 +913,14 @@ describe('TeamsAssignmentSection — lagnavn (#2479)', () => {
     expect(screen.getByLabelText('Navn på side 1')).toHaveAttribute('placeholder', 'Side 1');
   });
 
+  it('a switch to singles matchplay stops posting the names', () => {
+    setup('texas_scramble', 2, 8);
+    fireEvent.change(screen.getByLabelText('Navn på lag 1'), { target: { value: 'Slicerne' } });
+    expect(latest.teamNamesInPlay).toBe(true);
+    act(() => latest.handleModeChange('singles_matchplay'));
+    expect(latest.teamNamesInPlay).toBe(false);
+  });
+
   it('singles matchplay has no field', () => {
     setup('singles_matchplay', 1, 2);
     expect(screen.queryByTestId('team-name-input')).toBeNull();

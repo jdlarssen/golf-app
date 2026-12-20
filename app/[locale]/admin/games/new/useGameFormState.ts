@@ -1,6 +1,7 @@
 'use client';
 
 import type { MissingForPublishCode } from '@/lib/wizard/readyChecklistRules';
+import { teamsAssignmentParts } from '@/lib/wizard/teamsScreenRules';
 import {
   useCallback,
   useEffect,
@@ -2194,6 +2195,12 @@ export function useGameFormState({
   if (hcpAllowanceInPlay(gameMode, shambleScoring) && !allowanceValid)
     pushMissing('allowance', tMissing('invalidAllowance'));
 
+  // #2479: the team cards with name fields show (the same rule as the screen).
+  const teamsPartShown = teamsAssignmentParts({
+    isMatchplay, requiresTeams, isBestBall, isParStableford, isPatsome, isTeamMatchplay,
+    isTexas, isAmbrose, isFlorida, isShamble, teamSize, selectedPlayerIds, teamsComplete,
+  }).teams;
+
   return {
     // Raw state
     name,
@@ -2223,6 +2230,9 @@ export function useGameFormState({
     teamNames,
     setTeamName,
     teamNamesAllowed,
+    // The names are posted only while the team cards with fields show, so a
+    // name from a team format never follows a switch to singles or solo.
+    teamNamesInPlay: teamNamesAllowed && teamsPartShown,
     // #2451
     teeIntervalMinutes,
     setTeeIntervalMinutes,
