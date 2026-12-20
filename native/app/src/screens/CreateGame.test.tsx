@@ -21,6 +21,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Keyboard, Platform, ScrollView, StyleSheet } from 'react-native';
 import { fetchCourses, fetchRosterCandidates, publishGame } from '../data/createGame';
+import { addTeeToCourse } from '../data/courseChange';
 import { fetchClubOptions } from '../data/clubOptions';
 import { fetchFormatCatalog } from '../data/formatCatalog';
 import { fetchOwnProfile } from '../data/profile';
@@ -186,6 +187,12 @@ const mockCandidates = [
     pending: false,
   },
 ];
+
+// #3104 19.12: «Legg til tee» går gjennom ruta; testen styrer svaret.
+jest.mock('../data/courseChange', () => ({
+  addTeeToCourse: jest.fn(),
+  fetchPendingProposalSince: jest.fn(async () => null),
+}));
 
 // Navnet må starte med `mock`: jest.mock-fabrikkene heises over importene.
 let mockIdCount = 0;
@@ -1457,6 +1464,43 @@ describe('CreateGame: et trykk virker med tastaturet oppe (#3097 G og J)', () =>
     await fireEvent.press(screen.getByTestId('create-tee-add'));
     const persist = (id: string) => screen.getByTestId(id).props.keyboardShouldPersistTaps;
     expect([persist('create-screen'), persist('add-tee-sheet-scroll')]).toEqual(['handled', 'handled']);
+  });
+});
+
+// #3104 19.12: en tee foreslått på en fast bane finnes med en gang, og ruta gir
+// id-en. Veiviseren velger den etter id, også når en annen tee med samme navn
+// står på banen (en annens foreslåtte tee du ser fordi du spiller med hen).
+describe('CreateGame: en foreslått tee velges i steg 3 (#3104)', () => {
+  it('velger teen ruta ga id-en til, ikke en annen med samme navn', async () => {
+    (addTeeToCourse as jest.Mock).mockResolvedValueOnce({ ok: true, mode: 'proposed', teeId: 'tee-rod' });
+    await renderWizard();
+    await goToCourseStep();
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    (fetchCourses as jest.Mock).mockResolvedValueOnce([
+      {
+        id: 'course-1',
+        name: 'Losby Golfklubb',
+        tees: [
+          { id: 'tee-1', name: 'Gul', hasMens: true, hasLadies: true, hasJuniors: true },
+          { id: 'tee-2', name: 'Hvit', hasMens: true, hasLadies: false, hasJuniors: true },
+          { id: 'tee-rod-other', name: 'Rød', hasMens: false, hasLadies: true, hasJuniors: false },
+          { id: 'tee-rod', name: 'Rød', hasMens: false, hasLadies: true, hasJuniors: false },
+        ],
+      },
+    ]);
+    await fireEvent.press(screen.getByTestId('create-tee-add'));
+    await fireEvent.press(screen.getByTestId('add-tee-color-red'));
+    await fireEvent.changeText(screen.getByTestId('add-tee-slope-ladies'), '126');
+    await fireEvent.changeText(screen.getByTestId('add-tee-cr-ladies'), '71,4');
+    await fireEvent.press(screen.getByTestId('add-tee-sheet-done'));
+    expect(await screen.findByTestId('add-tee-proposed')).toBeTruthy();
+    expect(addTeeToCourse).toHaveBeenCalledWith('course-1', expect.objectContaining({ name: 'Rød' }));
+
+    // Valget folder Tee sammen: åpne linja og se hvilken som står valgt.
+    await waitFor(() => expect(screen.getByTestId('create-tee-value')).toHaveTextContent('Rød'));
+    await fireEvent.press(screen.getByTestId('create-tee-line'));
+    expect(screen.getByTestId('create-tee-tee-rod').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('create-tee-tee-rod-other').props.accessibilityState).toMatchObject({ selected: false });
   });
 });
 

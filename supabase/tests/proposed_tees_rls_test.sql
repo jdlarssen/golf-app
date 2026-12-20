@@ -17,7 +17,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(30);
+select plan(32);
 
 \ir fixtures/rls_helpers.psql
 
@@ -269,6 +269,13 @@ select torny_rls.as_service();
 create temporary table hvit (id uuid) on commit drop;
 insert into hvit select torny_rls.tee_named('Hvit');
 grant select on hvit to authenticated, anon;
+-- K plays a round on Hvit with O before the admin decides.
+insert into public.games (id, name, course_id, tee_box_id, status, game_mode, created_by)
+  select torny_rls.g(3), 'K sin runde på Hvit', torny_rls.c(1), id, 'scheduled', 'solo_strokeplay', torny_rls.active_id()
+  from hvit;
+insert into public.game_players (game_id, user_id, team_number, flight_number) values
+  (torny_rls.g(3), torny_rls.active_id(), 1, 1),
+  (torny_rls.g(3), torny_rls.flightmate_id(), 1, 1);
 select torny_rls.as_user(torny_rls.admin_id());
 select public.reject_course_proposal(
   (select id from public.course_change_proposals
@@ -281,6 +288,11 @@ select torny_rls.as_user(torny_rls.active_id());
 select ok(torny_rls.sees_tee((select id from hvit)), '27. K still sees her rejected tee');
 select torny_rls.as_user(torny_rls.outsider_id());
 select ok(not torny_rls.sees_tee((select id from hvit)), '28. a stranger does not');
+select torny_rls.as_service();
+select ok((select g.tee_box_id = hvit.id from public.games g, hvit where g.id = torny_rls.g(3)),
+  '28b. the round keeps the rejected tee');
+select torny_rls.as_user(torny_rls.flightmate_id());
+select ok(torny_rls.sees_tee((select id from hvit)), '28c. O, a player in that round, still sees it');
 
 -- ── Approval never publishes a tee someone else proposed ────────────────────
 
