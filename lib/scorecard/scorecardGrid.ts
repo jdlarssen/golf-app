@@ -28,6 +28,12 @@ export interface ScorecardCell {
   holeNumber: number;
   par: number;
   strokes: number | null;
+  /**
+   * #3042 K16-2: the allocated strokes the row came in with, unchanged, so the
+   * card can draw them. `null` = unknown; negative = a plus handicap giving
+   * strokes back.
+   */
+  extra: number | null;
   net: number | null;
   points: number | null;
 }
@@ -77,7 +83,7 @@ export function stablefordPointsFnFor(mode: GameMode): StablefordPointsFn | null
 function toCell(row: ScorecardGridRow, pointsFn: StablefordPointsFn | null): ScorecardCell {
   const net = row.strokes != null && row.extra != null ? row.strokes - row.extra : null;
   const points = pointsFn != null && net != null ? pointsFn({ par: row.par, netStrokes: net }) : null;
-  return { holeNumber: row.holeNumber, par: row.par, strokes: row.strokes, net, points };
+  return { holeNumber: row.holeNumber, par: row.par, strokes: row.strokes, extra: row.extra, net, points };
 }
 
 /**

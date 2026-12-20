@@ -6,7 +6,8 @@
 // de to ser like ut og ikke er to kopier. Tallene kommer ferdige inn.
 //
 // #3042 K16: tilleggene etter Kilde 16 er hver sin egenskap, så Vinterliga-
-// kortet kan slå dem av hver for seg: brutto mot par (K16-1).
+// kortet kan slå dem av hver for seg: brutto mot par (K16-1) og prikker for
+// slagene på hullet (K16-2).
 import { StyleSheet, Text, View } from 'react-native';
 import { cardVsPar } from '../../../../../lib/scorecard/cardStats';
 import type { ScorecardGrid as ScorecardGridModel } from '../../../../../lib/scorecard/scorecardGrid';
@@ -23,6 +24,7 @@ export function ReadOnlyCard({
   showNet,
   showPoints,
   showVsPar = false,
+  strokeDots = false,
   testID,
 }: {
   heading: string;
@@ -36,6 +38,8 @@ export function ReadOnlyCard({
   showPoints: boolean;
   /** K16-1: brutto mot par ved siden av bruttoen i summene. */
   showVsPar?: boolean;
+  /** K16-2: prikker under par for slagene spilleren får på hullet. */
+  strokeDots?: boolean;
   /** Kortets testID; resultatlinja får `${testID}-result`. */
   testID: string;
 }) {
@@ -58,6 +62,7 @@ export function ReadOnlyCard({
         <ScorecardGrid
           grid={grid}
           rows={rows}
+          strokeDots={strokeDots}
           footer={
             <ScorecardTotals
               totals={grid.totals}
