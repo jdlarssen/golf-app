@@ -33,7 +33,7 @@ export type RoundWeather = {
   tempMaxC: number;
   /** One decimal. */
   precipMm: number;
-  /** Tee-off, ISO in UTC. */
+  /** Tee-off, or where the forecast starts when that is later. ISO in UTC. */
   fromIso: string;
   /** Tee-off + 6 h, or where the forecast ends when it ends sooner. */
   toIso: string;
@@ -140,13 +140,15 @@ export function forecastWindow(
   const temps = inWindow.map((s) => s.step.tempC);
   const worst = inWindow.reduce((a, b) => (symbolRank(b.step.symbolCode) > symbolRank(a.step.symbolCode) ? b : a));
   const coveredTo = Math.min(to, Math.max(...inWindow.map((s) => s.end)));
+  // A tee-off up to an hour before the first step: the line starts where the data does.
+  const coveredFrom = Math.max(from, Math.min(...inWindow.map((s) => s.start)));
 
   return {
     symbolCode: worst.step.symbolCode,
     tempMinC: wholeDegrees(Math.min(...temps)),
     tempMaxC: wholeDegrees(Math.max(...temps)),
     precipMm: Math.round(precip * 10) / 10,
-    fromIso: new Date(from).toISOString(),
+    fromIso: new Date(coveredFrom).toISOString(),
     toIso: new Date(coveredTo).toISOString(),
   };
 }
@@ -169,7 +171,17 @@ export function windowClock(iso: string, zone: string, separator: string): strin
   return minute === '00' ? h : `${h}${separator}${minute}`;
 }
 
-/** «4–7», or «4» when the window has one temperature. */
-export function tempRangeText(weather: Pick<RoundWeather, 'tempMinC' | 'tempMaxC'>): string {
-  return weather.tempMinC === weather.tempMaxC ? String(weather.tempMinC) : `${weather.tempMinC}–${weather.tempMaxC}`;
+/** A degree with a real minus sign (U+2212), so «−3» does not read as a dash. */
+const degrees = (c: number) => (c < 0 ? `\u2212${-c}` : String(c));
+
+/**
+ * «4–7», «4» when the window has one temperature, and «−3 til 1» when it
+ * goes below zero: an en dash next to a minus sign reads as «−3–−1».
+ * `until` is the word between («til», «to»).
+ */
+export function tempRangeText(weather: Pick<RoundWeather, 'tempMinC' | 'tempMaxC'>, until = 'til'): string {
+  if (weather.tempMinC === weather.tempMaxC) return degrees(weather.tempMinC);
+  return weather.tempMinC < 0
+    ? `${degrees(weather.tempMinC)} ${until} ${degrees(weather.tempMaxC)}`
+    : `${weather.tempMinC}–${weather.tempMaxC}`;
 }
