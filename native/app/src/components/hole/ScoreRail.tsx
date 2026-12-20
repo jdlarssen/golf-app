@@ -30,11 +30,11 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { strokesOnHole, type StrokeTerm } from '../../../../../lib/scorecard/scoreRail';
+import type { StrokeTerm } from '../../../../../lib/scorecard/scoreRail';
 import { MAX_PUTTS, MIN_PUTTS } from '../../../../../lib/scorecard/puttEntry';
 import { scoreTone, type ScoreTone } from '../../../../../lib/scoring/scoreTone';
 import { scoreToneColor } from '../../lib/scoreToneColor';
-import { SHORT_LABELS, termText } from '../../lib/strokeTermText';
+import { SHORT_LABELS, strokesOnHoleText, termText } from '../../lib/strokeTermText';
 import { FONTS, fraunces, sheetShadowColor, TAP, useTheme, withAlpha, type ThemeColors } from '../../theme';
 import { HOLE_TEXT_CAP } from './holeTextCap';
 
@@ -137,12 +137,7 @@ function shortTermText(option: RailOption, par: number): string {
 export function railStrokesLine(
   extraStrokes: number | null,
 ): { text: string; label: string } | null {
-  const strokes = strokesOnHole(extraStrokes);
-  if (!strokes) return null;
-  const { n } = strokes;
-  return strokes.give
-    ? { text: `Mister ${n} slag`, label: `gir bort ${n} slag på hullet` }
-    : { text: `Får ${n} slag`, label: `får ${n} slag på hullet` };
+  return strokesOnHoleText(extraStrokes);
 }
 
 /**
