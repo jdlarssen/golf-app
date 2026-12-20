@@ -1,0 +1,9 @@
+osmGolfCoursesNo.json: names and centres of Norway's golf courses
+(leisure=golf_course), taken from OpenStreetMap by
+scripts/geo/refresh-osm-golf-courses.mjs.
+
+© OpenStreetMap-bidragsytere (© OpenStreetMap contributors)
+
+The data is available under the Open Database License (ODbL) 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+See https://www.openstreetmap.org/copyright for the full terms.

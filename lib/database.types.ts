@@ -488,8 +488,12 @@ export type Database = {
           fixed_at: string | null
           fixed_by: string | null
           id: string
+          lat: number | null
+          lng: number | null
           name: string
           nine_holes: boolean
+          position_checked_at: string | null
+          position_source: string | null
           slug: string
           updated_at: string
           updated_by: string | null
@@ -501,8 +505,12 @@ export type Database = {
           fixed_at?: string | null
           fixed_by?: string | null
           id?: string
+          lat?: number | null
+          lng?: number | null
           name: string
           nine_holes?: boolean
+          position_checked_at?: string | null
+          position_source?: string | null
           slug?: string
           updated_at?: string
           updated_by?: string | null
@@ -513,8 +521,12 @@ export type Database = {
           fixed_at?: string | null
           fixed_by?: string | null
           id?: string
+          lat?: number | null
+          lng?: number | null
           name?: string
           nine_holes?: boolean
+          position_checked_at?: string | null
+          position_source?: string | null
           slug?: string
           updated_at?: string
           updated_by?: string | null
