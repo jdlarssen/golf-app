@@ -28,6 +28,11 @@ jest.mock('../lib/useGameData', () => ({
 }));
 const mockReload = jest.fn(async () => undefined);
 jest.mock('../data/seedScores', () => ({ seedGameScores: () => mockScreen.seed() }));
+// #3042 K16-4: adminsvaret, bare hentet for en seer som ikke spiller.
+const mockFetchOwnProfile = jest.fn((..._args: unknown[]): Promise<unknown> => Promise.resolve({ isAdmin: false }));
+jest.mock('../data/profile', () => ({
+  fetchOwnProfile: (...args: unknown[]) => mockFetchOwnProfile(...args),
+}));
 
 const stableford = {
   id: 'g1',
@@ -67,6 +72,7 @@ function props(userId?: string) {
 
 beforeEach(() => {
   mockReload.mockClear();
+  mockFetchOwnProfile.mockClear();
   mockScreen.bundle = homeBundle({ game: { ...stableford, status: 'finished' }, players });
   mockScreen.scores = scores;
   mockScreen.seed = async () => 0;
@@ -96,6 +102,8 @@ it('ditt kort er valgt først, og en annen brikke bytter overskrift og tall', as
   expect(screen.getByTestId('round-card-result')).toHaveTextContent('Resultat: 18 poeng · Banehandicap 0');
   // Spillnavnet står i toppen.
   expect(setOptions).toHaveBeenCalled();
+  // En som spiller, trenger ikke adminsvaret.
+  expect(mockFetchOwnProfile).not.toHaveBeenCalled();
 });
 
 it('spilleren tavla åpnet, er valgt', async () => {
@@ -161,6 +169,43 @@ it('en seer som ikke er med, får ingen kort og ingen navnerad', async () => {
   await settled('round-card-closed');
   expect(screen.getByText('Bare spillerne i runden ser kortene.')).toBeTruthy();
   expect(screen.queryByTestId('round-card-choices')).toBeNull();
+});
+
+// #3042 K16-4: RLS gir admin alle slag, så en admin som ikke spiller, ser kortene.
+it('en admin som ikke spiller, ser kortene, med første brikke valgt', async () => {
+  mockScreen.bundle = homeBundle({
+    game: { ...stableford, status: 'finished' },
+    players: players.filter((player) => player.userId !== 'me'),
+  });
+  mockFetchOwnProfile.mockImplementationOnce(() => Promise.resolve({ isAdmin: true }));
+  await render(<RoundCard {...props().props} />);
+  await settled('round-card-screen');
+  expect(screen.getByRole('header', { name: 'Kortet til Kari Nord' })).toBeTruthy();
+  expect(screen.getByTestId('round-card-choice-kari')).toHaveProp('accessibilityState', { selected: true });
+  expect(screen.getAllByTestId(/^round-card-choice-/)).toHaveLength(2);
+  expect(screen.getByTestId('total-poeng')).toHaveTextContent('36');
+  expect(screen.queryByText('Bare spillerne i runden ser kortene.')).toBeNull();
+});
+
+it('hjulet står til adminsvaret er kjent, så nei-teksten aldri blinker', async () => {
+  mockScreen.bundle = homeBundle({
+    game: { ...stableford, status: 'finished' },
+    players: players.filter((player) => player.userId !== 'me'),
+  });
+  let answer: (value: unknown) => void = () => undefined;
+  mockFetchOwnProfile.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  await render(<RoundCard {...props().props} />);
+  await waitFor(() => expect(mockReload).toHaveBeenCalled());
+  expect(screen.getByTestId('round-card-spinner')).toBeTruthy();
+  expect(screen.queryByTestId('round-card-closed')).toBeNull();
+  answer({ isAdmin: true });
+  await settled('round-card-screen');
+  expect(screen.queryByTestId('round-card-closed')).toBeNull();
 });
 
 it('hjulet står mens slagene hentes og ingen ligger på telefonen', async () => {

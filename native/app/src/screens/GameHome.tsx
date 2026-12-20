@@ -101,7 +101,7 @@ import {
   ticketStub,
 } from '../lib/gameTicket';
 import { holeByHoleKind } from '../lib/holeByHole';
-import { roundCardOpen } from '../lib/roundCardChoices';
+import { roundCardAwaitsAdmin, roundCardFromTile } from '../lib/roundCardChoices';
 import { bridgeHole, gameHoleNumbers, isDerivedGame, scoresGameId } from '../lib/segmentRound';
 import { useSegmentSibling } from '../lib/useSegmentSibling';
 import { buildHeroModel } from '../lib/homeHero';
@@ -134,6 +134,7 @@ import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, useTheme } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import { useIsAdmin } from '../lib/useIsAdmin';
 
 export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const { colors, ui } = useTheme();
@@ -148,6 +149,9 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const { scores: localScores, reload } = useLocalScores(scoresId);
   // #2752: den andre halvdelen av en delt cup-dag ligger klar før runden starter.
   useSegmentSibling(bundle, userId);
+  // #3042 K16-4: en admin som ikke spiller, ser kortene etter runden. Svaret
+  // hentes bare når det avgjør porten.
+  const viewerIsAdmin = useIsAdmin(userId, bundle != null && roundCardAwaitsAdmin(bundle, userId));
   // #2067: hullene en trukket kaptein førte, teller for laget. Foldes inn før
   // noe annet leser slagene.
   const scores = useTeamScores(localScores, bundle);
@@ -598,7 +602,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           // #3113: etter runden åpner «Scorekort» kortene til alle i runden, med
           // ditt eget valgt først. Under runden er det eget kort, som før.
           onScorecard={() =>
-            roundCardOpen(bundle, userId)
+            roundCardFromTile(bundle, userId, { isAdmin: viewerIsAdmin })
               ? openOrReturn(navigation, 'RoundCard', { gameId })
               : navigation.navigate('Scorecard', { gameId })
           }

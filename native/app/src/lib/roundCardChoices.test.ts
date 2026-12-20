@@ -3,7 +3,14 @@
 // Hvem som får en brikke og i hvilken rekkefølge, hvilket kort som er valgt når
 // skjermen åpnes, og når kortene i det hele tatt vises.
 import { homeBundle, homePlayer } from '../test/homeFixtures';
-import { roundCardBlock, roundCardChoices, roundCardOpen, roundCardStart } from './roundCardChoices';
+import {
+  roundCardAwaitsAdmin,
+  roundCardBlock,
+  roundCardChoices,
+  roundCardFromTile,
+  roundCardOpen,
+  roundCardStart,
+} from './roundCardChoices';
 
 const finished = { status: 'finished' } as const;
 const SCRAMBLE = {
@@ -122,6 +129,23 @@ describe('roundCardStart', () => {
     expect(roundCardStart(roundCardChoices(bundle, 'admin'), undefined, 'admin')).toBe('a1');
     expect(roundCardStart([], undefined, 'me')).toBeNull();
   });
+
+  // #3042 K16-4: en admin utenfor spillet får brikkene alfabetisk og den
+  // første valgt, eller spilleren tavla åpnet.
+  it('en seer utenfor lista i et spill med eget kort: alfabetisk, første valgt', () => {
+    const solo = homeBundle({
+      game: finished,
+      players: [
+        homePlayer({ userId: 'u-per', name: 'Per Sand' }),
+        homePlayer({ userId: 'u-kari', name: 'Kari Nord' }),
+        homePlayer({ userId: 'u-ola', name: 'Ola Hauge' }),
+      ],
+    });
+    const outside = roundCardChoices(solo, 'admin');
+    expect(outside.map((c) => c.label)).toEqual(['Kari', 'Ola', 'Per']);
+    expect(roundCardStart(outside, undefined, 'admin')).toBe('u-kari');
+    expect(roundCardStart(outside, 'u-per', 'admin')).toBe('u-per');
+  });
 });
 
 describe('roundCardOpen', () => {
@@ -142,8 +166,35 @@ describe('roundCardOpen', () => {
     expect(roundCardBlock(homeBundle({ game: { status: 'scheduled' }, players }), 'me')).toBe('not-finished');
   });
 
-  it('stengt for en som ikke spiller (arrangør eller admin)', () => {
-    expect(roundCardBlock(homeBundle({ game: finished, players }), 'organiser')).toBe('not-player');
+  it('stengt for en som ikke spiller og ikke er admin (arrangøren uten adminrett)', () => {
+    const bundle = homeBundle({ game: finished, players });
+    expect(roundCardBlock(bundle, 'organiser')).toBe('not-player');
+    expect(roundCardBlock(bundle, 'organiser', { isAdmin: false })).toBe('not-player');
+    expect(roundCardOpen(bundle, 'organiser', { isAdmin: false })).toBe(false);
+  });
+
+  // #3042 K16-4: RLS gir admin alle slag (`is_admin()`, første gren).
+  it('åpen for en admin som ikke spiller, når runden er avsluttet', () => {
+    const bundle = homeBundle({ game: finished, players });
+    expect(roundCardBlock(bundle, 'admin', { isAdmin: true })).toBeNull();
+    expect(roundCardOpen(bundle, 'admin', { isAdmin: true })).toBe(true);
+  });
+
+  it('stengt for en admin mens svaret hentes: ukjent er ikke admin', () => {
+    expect(roundCardBlock(homeBundle({ game: finished, players }), 'admin', { isAdmin: null })).toBe('not-player');
+  });
+
+  it('en admin får fortsatt vente til runden er avsluttet, og et avledet spill er stengt', () => {
+    expect(roundCardBlock(homeBundle({ players }), 'admin', { isAdmin: true })).toBe('not-finished');
+    expect(
+      roundCardBlock(homeBundle({ game: { ...finished, sourceGameId: 'vert' }, players }), 'admin', { isAdmin: true }),
+    ).toBe('unsupported');
+  });
+
+  it('adminrett endrer ingenting for en som spiller', () => {
+    const bundle = homeBundle({ game: finished, players });
+    expect(roundCardBlock(bundle, 'me', { isAdmin: false })).toBeNull();
+    expect(roundCardBlock(bundle, 'me', { isAdmin: null })).toBeNull();
   });
 
   // Formatporten (`isScoringSupported`) står tom i dag, så bare den avledede
@@ -152,5 +203,35 @@ describe('roundCardOpen', () => {
     expect(
       roundCardBlock(homeBundle({ game: { ...finished, sourceGameId: 'vert' }, players }), 'me'),
     ).toBe('unsupported');
+  });
+});
+
+describe('roundCardAwaitsAdmin', () => {
+  const players = [homePlayer({ userId: 'me' }), homePlayer({ userId: 'kari', flightNumber: 2 })];
+
+  it('bare en som ikke spiller, i en avsluttet runde, venter på adminsvaret', () => {
+    expect(roundCardAwaitsAdmin(homeBundle({ game: finished, players }), 'admin')).toBe(true);
+    expect(roundCardAwaitsAdmin(homeBundle({ game: finished, players }), 'me')).toBe(false);
+    expect(roundCardAwaitsAdmin(homeBundle({ players }), 'admin')).toBe(false);
+    expect(roundCardAwaitsAdmin(homeBundle({ game: { ...finished, sourceGameId: 'vert' }, players }), 'admin')).toBe(
+      false,
+    );
+  });
+});
+
+describe('roundCardFromTile', () => {
+  const players = [homePlayer({ userId: 'me' }), homePlayer({ userId: 'kari', flightNumber: 2 })];
+  const bundle = homeBundle({ game: finished, players });
+
+  it('til kortene for en spiller og en admin, og mens adminsvaret hentes', () => {
+    expect(roundCardFromTile(bundle, 'me', { isAdmin: null })).toBe(true);
+    expect(roundCardFromTile(bundle, 'admin', { isAdmin: true })).toBe(true);
+    expect(roundCardFromTile(bundle, 'admin', { isAdmin: null })).toBe(true);
+  });
+
+  it('til eget kort for en som ikke spiller og ikke er admin, og mens runden pågår', () => {
+    expect(roundCardFromTile(bundle, 'organiser', { isAdmin: false })).toBe(false);
+    expect(roundCardFromTile(homeBundle({ players }), 'admin', { isAdmin: null })).toBe(false);
+    expect(roundCardFromTile(homeBundle({ players }), 'admin', { isAdmin: true })).toBe(false);
   });
 });

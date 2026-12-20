@@ -80,7 +80,7 @@ import {
 import { holeHeaderParams } from '../lib/holeHeader';
 import { RESULT_CARD_TEXT } from '../lib/resultCardCopy';
 import { resultHeroFor, type ResultHeroModel } from '../lib/resultHero';
-import { roundCardOpen } from '../lib/roundCardChoices';
+import { roundCardAwaitsAdmin, roundCardOpen } from '../lib/roundCardChoices';
 import { SETTLEMENT_TEXT } from '../lib/settlementCopy';
 import { SHOW_SETTLEMENT_IN_APP } from '../../../../lib/launchRules';
 import { buildSideTournament } from '../lib/sideTournament';
@@ -112,6 +112,7 @@ import { teeShotMinimum } from '../lib/teeShotTeams';
 import { useTeamTeeShots } from '../lib/useTeamTeeShots';
 import { useSideWinners, type SideWinnersState } from '../lib/useSideWinners';
 import type { ScreenProps } from '../navigation';
+import { useIsAdmin } from '../lib/useIsAdmin';
 import { useSession } from '../session';
 import { useTheme } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
@@ -376,7 +377,9 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   }, [navigation, bundle, boardFormat, hasHero, teamBand, pillText, pillLive]);
   const [stripHeight, setStripHeight] = useState(STRIP_ESTIMATE);
   // #3113: raden åpner kortet til spilleren. Kroppen spør porten
-  // (`roundCardOpen`) før den gir funksjonen til tavla.
+  // (`roundCardOpen`) før den gir funksjonen til tavla. #3042 K16-4: en admin
+  // som ikke spiller, slipper inn; svaret hentes bare når det avgjør porten.
+  const viewerIsAdmin = useIsAdmin(userId, bundle != null && roundCardAwaitsAdmin(bundle, userId));
   const openCard = useCallback(
     (cardUserId: string) => openOrReturn(navigation, 'RoundCard', { gameId, userId: cardUserId }),
     [navigation, gameId],
@@ -507,6 +510,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
               onReadMore={readMore}
               onReportLayout={onReportLayout}
               onOpenCard={openCard}
+              viewerIsAdmin={viewerIsAdmin}
             />
           </View>
         </ScrollView>
@@ -558,6 +562,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
               onReadMore={readMore}
               onReportLayout={onReportLayout}
               onOpenCard={openCard}
+              viewerIsAdmin={viewerIsAdmin}
             />
           </View>
         </ScrollView>
@@ -598,6 +603,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
               onReadMore={readMore}
               onReportLayout={onReportLayout}
               onOpenCard={openCard}
+              viewerIsAdmin={viewerIsAdmin}
             />
           </View>
         </ScrollView>
@@ -632,6 +638,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
           onReadMore={readMore}
           onReportLayout={onReportLayout}
           onOpenCard={openCard}
+          viewerIsAdmin={viewerIsAdmin}
         />
       </ScrollView>
     </View>
@@ -656,6 +663,7 @@ export function LeaderboardBody({
   onReadMore,
   onReportLayout,
   onOpenCard,
+  viewerIsAdmin = null,
 }: {
   bundle: GameBundle;
   scores: readonly LocalScore[];
@@ -687,9 +695,12 @@ export function LeaderboardBody({
   onReportLayout?: (event: LayoutChangeEvent) => void;
   /**
    * #3113: raden på tavla åpner kortet til spilleren. Kroppen gir den videre
-   * bare når porten er åpen (`roundCardOpen`: avsluttet runde, og du spiller).
+   * bare når porten er åpen (`roundCardOpen`: avsluttet runde, og du spiller
+   * eller er admin).
    */
   onOpenCard?: (userId: string) => void;
+  /** #3042 K16-4: adminsvaret fra skjermen (`useIsAdmin`). `null` = ikke kjent. */
+  viewerIsAdmin?: boolean | null;
 }) {
   const { game } = bundle;
   const { userId } = useSession();
@@ -756,8 +767,10 @@ export function LeaderboardBody({
   }
 
   const { result } = view;
-  // #3113: bare tabellen etter alle portene, i en avsluttet runde du spilte.
-  const openCard = onOpenCard && roundCardOpen(bundle, userId) ? onOpenCard : undefined;
+  // #3113: bare tabellen etter alle portene, i en avsluttet runde du spilte
+  // eller ser som admin.
+  const openCard =
+    onOpenCard && roundCardOpen(bundle, userId, { isAdmin: viewerIsAdmin }) ? onOpenCard : undefined;
 
   // Pengeoppgjøret (#2221) — null når formatet ikke spiller om penger eller
   // `kr_per_unit` mangler. Samme delte regel som nettsidens resultattavle, så de
