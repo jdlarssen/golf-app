@@ -18,6 +18,9 @@
 //   samme tid.
 //
 // Uten `now`-propen står bare dato og tid (cupen, som ikke har «Nå»).
+//
+// #2464: med `courseId` står været på banen under sonen (`TeeOffWeather`), ikke
+// når «Nå» er valgt.
 import { useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker, {
@@ -33,6 +36,7 @@ import { zoneOffsetLabel } from '../../../../../lib/format/zoneTime';
 import { FONTS, TAP, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { SegmentedControl } from './SegmentedControl';
+import { TeeOffWeather } from './TeeOffWeather';
 
 type DayChoice = 'today' | 'other';
 type WhenChoice = 'now' | 'later';
@@ -43,6 +47,7 @@ export function TeeOffPicker({
   now,
   nowMs,
   zone = deviceTimeZone(),
+  courseId = null,
 }: {
   value: Date;
   onChange: (date: Date) => void;
@@ -52,6 +57,8 @@ export function TeeOffPicker({
   now?: { value: boolean; onChange: (now: boolean) => void };
   /** Klokka testene står på. Utelatt: telefonens. */
   nowMs?: number;
+  /** #2464: banen som er valgt, for værlinja under sonen. Utelatt eller `null`: ingen linje. */
+  courseId?: string | null;
 }) {
   const { colors, ui } = useTheme();
   const [otherDayOpen, setOtherDayOpen] = useState(false);
@@ -163,6 +170,8 @@ export function TeeOffPicker({
           <Text style={ui.muted} testID="create-teeoff-zone">
             {zoneOffsetLabel(zone, value.toISOString(), 'no')}
           </Text>
+          {/* #2464: været på banen ved tee-off, under sonen som på nettet. */}
+          {courseId ? <TeeOffWeather courseId={courseId} teeOffIso={value.toISOString()} /> : null}
           {otherDayOpen && !isAndroid ? (
             <DateTimePicker
               testID="create-teeoff-calendar"
