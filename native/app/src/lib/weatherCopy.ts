@@ -5,9 +5,11 @@
 // `weatherCopy.test.ts` krever likhet tegn for tegn, så en endring på nettet gjør
 // CI rød til appen følger etter. Symboltekstene er MET sine (metno/weathericons,
 // `weather/legend.csv`), med symbolkoden uten `_day`/`_night` som nøkkel.
+import { tempRangeText, type RoundWeather } from '../../../../lib/weather/forecastWindow';
 import { symbolBase } from '../../../../lib/weather/weatherIcons';
 
 export const WEATHER_TEXT = {
+  window: (from: string, to: string) => `kl. ${from}–${to}:`,
   credit: 'Værdata fra Meteorologisk institutt.',
   creditNote: 'Varselet blir mer presist jo nærmere runden dere kommer.',
   label: 'Været ved tee-off',
@@ -62,13 +64,12 @@ export function weatherSymbolText(symbolCode: string): string {
   return WEATHER_SYMBOL_TEXT[symbolBase(symbolCode)] ?? WEATHER_TEXT.label;
 }
 
-/** «3°», som nettets `wizard.weather.temp`. */
-export function weatherTempText(tempC: number): string {
-  return `${tempC}°`;
+/** «4–7°» eller «4°», som nettets `wizard.weather.temp` med `tempRangeText`. */
+export function weatherTempText(weather: Pick<RoundWeather, 'tempMinC' | 'tempMaxC'>): string {
+  return `${tempRangeText(weather)}°`;
 }
 
-/** «0,2 mm», eller «2,4 mm på 6 t» for et 6-timers steg (nettets `precip`/`precip6h`). */
-export function weatherPrecipText(precipMm: number, periodHours: 1 | 6): string {
-  const mm = String(precipMm).replace('.', ',');
-  return periodHours === 6 ? `${mm} mm på 6 t` : `${mm} mm`;
+/** «1,2 mm», som nettets `wizard.weather.precip`. */
+export function weatherPrecipText(precipMm: number): string {
+  return `${String(precipMm).replace('.', ',')} mm`;
 }
