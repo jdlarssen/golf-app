@@ -11,6 +11,7 @@ import { courseEditMode, type CourseEditMode } from './courseAccess';
 import { summarizeCourseChange } from './courseChangeSummary';
 import { countFinishedRounds, loadCourseLayout } from './courseProposals';
 import type { ParsedCourseForm } from './parseCourseForm';
+import { readProposalPayload } from './proposalPayload';
 import { planTeeRemovals } from './teeRemovalPlan';
 
 type Client = SupabaseClient<Database>;
@@ -27,12 +28,15 @@ export type CourseChangeFailure =
   | 'text_too_long'
   | 'db_load'
   | 'db_course'
+  /** #3104 19.12: with the tees kept from the pending proposal, more than MAX_TEE_BOXES. */
+  | 'too_many_tees'
   /** #3104 tillegg 1: the course changed after the form was loaded. */
   | 'course_changed';
 
 export type CourseChangeResult =
   | { ok: true; mode: 'saved'; courseId: string }
-  | { ok: true; mode: 'proposed'; courseId: string; proposalId: string }
+  /** `teeIds`: the tees the proposal added, usable at once in the player's round (#3104 19.12). */
+  | { ok: true; mode: 'proposed'; courseId: string; proposalId: string; teeIds: string[] }
   | { ok: false; error: CourseChangeFailure };
 
 export type CourseForEdit = {
@@ -83,9 +87,11 @@ export async function loadCourseForEdit(
  * `updated_at` is read after it: unchanged means nothing landed (trap 2).
  *
  * `propose` (everyone else): the whole course as it should become is stored
- * as a proposal under the caller's RLS, replacing the caller's own pending
- * one on the course, and every admin gets a varsel. Rate-limited, since each
- * proposal reaches every admin.
+ * as a proposal as the caller (`propose_course_change`, 0268), replacing the
+ * caller's own pending one on the course, and every admin gets a varsel. A new
+ * tee in it is a real tee at once, which the caller's round can use; the
+ * admin's approval makes it everyone's (#3104 19.12). Rate-limited, since
+ * each proposal reaches every admin.
  */
 export async function changeCourse(opts: {
   client: Client;
@@ -194,74 +200,63 @@ async function propose(
   if (limitError) console.error('[changeCourse] rate limit failed, letting through', limitError);
   else if (allowed !== true) return { ok: false, error: 'rate_limited' };
 
-  // One pending proposal per player and course (0265): a new one replaces it.
-  // The unique index forces delete-then-insert, so the old one is read back
-  // (`payload` too) and put back if the new one cannot be stored (#3097 K14-2).
-  const { data: replaced, error: deleteError } = await client
-    .from('course_change_proposals')
-    .delete()
-    .eq('course_id', course.id)
-    .eq('proposed_by', userId)
-    .eq('status', 'pending')
-    .select('id, payload');
-  if (deleteError) {
-    console.error('[changeCourse] old proposal delete failed', deleteError);
+  // #3104 19.12: one transaction (0268) replaces the player's pending proposal
+  // on the course, stores every new tee as a tee the player's round can use at
+  // once (proposed, not yet for everyone), and stores the proposal with the
+  // new ids. A failure leaves the old proposal and no tee behind.
+  const { data: stored, error: proposeError } = await client.rpc('propose_course_change', {
+    p_course_id: course.id,
+    p_payload: parsed,
+  });
+  if (proposeError) {
+    const guard = textGuardError(proposeError);
+    if (guard) return { ok: false, error: guard };
+    if (proposeError.message?.includes('too_many_tees')) return { ok: false, error: 'too_many_tees' };
+    console.error('[changeCourse] propose_course_change failed', proposeError);
     return { ok: false, error: 'db_course' };
   }
-
-  const { data: inserted, error: insertError } = await client
-    .from('course_change_proposals')
-    .insert({ course_id: course.id, proposed_by: userId, payload: parsed })
-    .select('id');
-  if (insertError || !inserted || inserted.length !== 1) {
-    console.error('[changeCourse] proposal insert failed', insertError);
-    await restoreProposals(client, course.id, userId, replaced ?? []);
+  const answer = readProposeAnswer(stored);
+  if (!answer) {
+    console.error('[changeCourse] propose_course_change answered without a proposal', { stored });
     return { ok: false, error: 'db_course' };
   }
   // The admins' cards for the old proposal go only now, or «Godkjenn» there
-  // would answer «proposal_not_found». A failed save leaves them in place, and
-  // the restored proposal has the same id.
-  await archiveProposalNotices((replaced ?? []).map((r) => r.id));
-  const proposalId = inserted[0]!.id;
+  // would answer «proposal_not_found».
+  await archiveProposalNotices(answer.replacedIds);
 
+  // The admins see the proposal as stored: a tee kept from the old one is in it.
+  const storedSummary = summarizeCourseChange(layout.course, answer.payload);
   // The admin client counts every finished round, not only those the
   // player can see; the player's name is read the same way.
   const [finished, nameRes] = await Promise.all([
-    summary.holesChanged ? countFinishedRounds(admin, course.id) : Promise.resolve(0),
+    storedSummary.holesChanged ? countFinishedRounds(admin, course.id) : Promise.resolve(0),
     admin.from('users').select('name, nickname').eq('id', userId).maybeSingle(),
   ]);
   await notifyAdminsOfCourseProposal({
-    proposalId,
+    proposalId: answer.proposalId,
     courseId: course.id,
     courseName: course.name,
     requesterId: userId,
     requesterName: playerName(nameRes.data),
-    summary,
+    summary: storedSummary,
     finishedRounds: finished ?? 0,
   });
-  return { ok: true, mode: 'proposed', courseId: course.id, proposalId };
+  return { ok: true, mode: 'proposed', courseId: course.id, proposalId: answer.proposalId, teeIds: answer.teeIds };
 }
 
-/**
- * Put back the proposals `propose` deleted, under their old ids, so the admins'
- * cards still point at them. Best effort: when this fails too, the player has no
- * proposal left, and it is logged with the ids.
- */
-async function restoreProposals(
-  client: Client,
-  courseId: string,
-  userId: string,
-  old: readonly { id: string; payload: Json }[],
-): Promise<void> {
-  if (old.length === 0) return;
-  // `payload` is not null in the table (0265), but the generated type says `Json`.
-  const rows = old.flatMap((r) =>
-    r.payload === null ? [] : [{ id: r.id, course_id: courseId, proposed_by: userId, payload: r.payload }],
-  );
-  const { data, error } = await client.from('course_change_proposals').insert(rows).select('id');
-  if (error || (data ?? []).length !== old.length) {
-    console.error('[changeCourse] the old proposal could not be put back', { ids: old.map((r) => r.id), error });
-  }
+/** `propose_course_change`'s answer (0268), or null when it is not one. */
+function readProposeAnswer(
+  raw: Json,
+): { proposalId: string; teeIds: string[]; replacedIds: string[]; payload: ParsedCourseForm } | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const { proposal_id, tee_ids, replaced_ids, payload } = raw;
+  const strings = (v: Json | undefined) =>
+    Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]) : null;
+  const teeIds = strings(tee_ids);
+  const replacedIds = strings(replaced_ids);
+  const course = readProposalPayload(payload);
+  if (typeof proposal_id !== 'string' || !teeIds || !replacedIds || !course) return null;
+  return { proposalId: proposal_id, teeIds, replacedIds, payload: course };
 }
 
 /** The caller's pending proposal on the course, if any (B5: «Du har alt sendt et forslag»). */

@@ -365,6 +365,8 @@ async function EditCourseFormBody({
       )
       .eq('course_id', courseId)
       .is('archived_at', null)
+      // #3104 19.12: a proposed tee is decided in «Forslag som venter», not here.
+      .is('proposed_at', null)
       .order('name', { ascending: true }),
     // #2484: every game on the course, scheduled and finished alike. Above 0 the form
     // locks the hole count (update_course_with_layout refuses the switch) and

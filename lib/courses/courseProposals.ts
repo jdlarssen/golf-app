@@ -152,7 +152,11 @@ export async function fixCourse(
   return { ok: true, fixedAt: data };
 }
 
-/** The course as it is stored, in the shape the form parses to. */
+/**
+ * The course as everyone sees it, in the shape the form parses to. A proposed
+ * tee (#3104 19.12, 0268) is not in it: it is new in its proposal, and the
+ * proposal decides it.
+ */
 export async function loadCourseLayout(
   client: Client,
   courseId: string,
@@ -171,6 +175,7 @@ export async function loadCourseLayout(
       )
       .eq('course_id', courseId)
       .is('archived_at', null)
+      .is('proposed_at', null)
       .order('name'),
   ]);
   if (courseRes.error || holesRes.error || teesRes.error || !courseRes.data) {

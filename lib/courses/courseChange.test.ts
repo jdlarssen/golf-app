@@ -49,6 +49,17 @@ function courseRow(overrides: Record<string, unknown> = {}) {
 
 const asClient = (m: ReturnType<typeof buildSupabaseMock>) => m as unknown as SupabaseClient<Database>;
 const withRedTee = parsedCourse({ teeBoxes: [savedTee(), savedTee({ id: null, name: 'Rød', color: 'red' })] });
+/** The course as propose_course_change stores it: Rød with the id it got (0268). */
+const withProposedRed = (id: string) =>
+  parsedCourse({ teeBoxes: [savedTee(), savedTee({ id, name: 'Rød', color: 'red' })] });
+/** propose_course_change's answer (0268). */
+const proposeAnswer = (overrides: Record<string, unknown> = {}) => ({
+  proposal_id: 'prop-1',
+  tee_ids: ['tee-rod'],
+  replaced_ids: [],
+  payload: withProposedRed('tee-rod'),
+  ...overrides,
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -106,22 +117,23 @@ describe('changeCourse (#3104 B5, B9)', () => {
     ).resolves.toEqual({ ok: false, error: 'hole_count_locked' });
   });
 
-  it('on a fixed course the creator proposes: the old pending one goes, the new one is inserted, every admin is told', async () => {
-    const m = buildSupabaseMock([
-      { data: courseRow({ fixed_at: '2026-12-12T10:00:00Z' }), error: null },
-      { data: { is_admin: false }, error: null },
-      { data: [{ id: 'old-prop' }], error: null }, // delete of an old pending proposal
-      { data: [{ id: 'prop-1' }], error: null }, // insert
-    ]);
+  // #3104 19.12 (0268): one RPC stores the proposal and its new tees together.
+  it('on a fixed course the creator proposes in one call: the new tee comes back, every admin is told', async () => {
+    const storedPayload = withProposedRed('tee-rod');
+    const m = buildSupabaseMock(
+      [
+        { data: courseRow({ fixed_at: '2026-12-12T10:00:00Z' }), error: null },
+        { data: { is_admin: false }, error: null },
+      ],
+      { propose_course_change: proposeAnswer({ payload: storedPayload, replaced_ids: ['old-prop'] }) },
+    );
     const result = await changeCourse({ client: asClient(m), userId: KARI, courseId: COURSE, parsed: withRedTee });
-    expect(result).toEqual({ ok: true, mode: 'proposed', courseId: COURSE, proposalId: 'prop-1' });
-    expect(m.__rpcCalls).toEqual([]);
-    const writes = m.__fromCalls.filter((c) => c.method === 'delete' || c.method === 'insert');
-    expect(writes.map((c) => `${c.table}.${c.method}`)).toEqual([
-      'course_change_proposals.delete',
-      'course_change_proposals.insert',
+    expect(result).toEqual({ ok: true, mode: 'proposed', courseId: COURSE, proposalId: 'prop-1', teeIds: ['tee-rod'] });
+    expect(m.__rpcCalls).toEqual([
+      { name: 'propose_course_change', params: { p_course_id: COURSE, p_payload: withRedTee } },
     ]);
-    expect(writes[1]!.args[0]).toEqual({ course_id: COURSE, proposed_by: KARI, payload: withRedTee });
+    // Nothing is written outside the one transaction.
+    expect(m.__fromCalls.some((c) => ['insert', 'delete', 'update'].includes(c.method))).toBe(false);
     expect(notifyAdminsMock).toHaveBeenCalledWith(
       expect.objectContaining({
         proposalId: 'prop-1',
@@ -137,15 +149,31 @@ describe('changeCourse (#3104 B5, B9)', () => {
     expect(archiveMock).toHaveBeenCalledWith(['old-prop']);
   });
 
+  it('the admins are told about the proposal as stored, with a tee kept from the old one', async () => {
+    const kept = savedTee({ id: 'tee-bla', name: 'Blå', color: 'blue' });
+    const storedPayload = parsedCourse({ teeBoxes: [...withProposedRed('tee-rod').teeBoxes, kept] });
+    const m = buildSupabaseMock(
+      [
+        { data: courseRow({ fixed_at: '2026-12-12T10:00:00Z' }), error: null },
+        { data: { is_admin: false }, error: null },
+      ],
+      { propose_course_change: proposeAnswer({ payload: storedPayload }) },
+    );
+    await changeCourse({ client: asClient(m), userId: KARI, courseId: COURSE, parsed: withRedTee });
+    const { summary } = notifyAdminsMock.mock.calls[0]![0] as { summary: { changes: { kind: string; name?: string }[] } };
+    expect(summary.changes.filter((c) => c.kind === 'teeAdded').map((c) => c.name)).toEqual(['Rød', 'Blå']);
+  });
+
   it('someone else\'s course: a proposal, and a par change counts the finished rounds with the admin client', async () => {
-    const m = buildSupabaseMock([
-      { data: courseRow(), error: null },
-      { data: { is_admin: false }, error: null },
-      { data: null, error: null },
-      { data: [{ id: 'prop-2' }], error: null },
-    ]);
     const after = parsedCourse();
     after.holes[6] = { ...after.holes[6], par_mens: 5 };
+    const m = buildSupabaseMock(
+      [
+        { data: courseRow(), error: null },
+        { data: { is_admin: false }, error: null },
+      ],
+      { propose_course_change: proposeAnswer({ payload: after, tee_ids: [] }) },
+    );
     await changeCourse({ client: asClient(m), userId: OLA, courseId: COURSE, parsed: after });
     expect(finishedMock).toHaveBeenCalledWith(adminMock, COURSE);
     expect(notifyAdminsMock).toHaveBeenCalledWith(expect.objectContaining({ finishedRounds: 3 }));
@@ -159,7 +187,7 @@ describe('changeCourse (#3104 B5, B9)', () => {
     await expect(
       changeCourse({ client: asClient(m), userId: OLA, courseId: COURSE, parsed: parsedCourse() }),
     ).resolves.toEqual({ ok: false, error: 'no_changes' });
-    expect(m.__fromCalls.some((c) => c.method === 'insert')).toBe(false);
+    expect(m.__rpcCalls).toEqual([]);
   });
 
   it('over the hourly cap: rate_limited, nothing written, no admin told', async () => {
@@ -171,82 +199,34 @@ describe('changeCourse (#3104 B5, B9)', () => {
     await expect(
       changeCourse({ client: asClient(m), userId: OLA, courseId: COURSE, parsed: withRedTee }),
     ).resolves.toEqual({ ok: false, error: 'rate_limited' });
-    expect(m.__fromCalls.some((c) => c.method === 'insert' || c.method === 'delete')).toBe(false);
+    expect(m.__rpcCalls).toEqual([]);
     expect(notifyAdminsMock).not.toHaveBeenCalled();
   });
 
-  it('an insert RLS refuses (0 rows) is db_course, and no admin is told (trap 2)', async () => {
-    const m = buildSupabaseMock([
-      { data: courseRow(), error: null },
-      { data: { is_admin: false }, error: null },
-      { data: null, error: null },
-      { data: [], error: null },
-    ]);
-    await expect(
-      changeCourse({ client: asClient(m), userId: OLA, courseId: COURSE, parsed: withRedTee }),
-    ).resolves.toEqual({ ok: false, error: 'db_course' });
-    expect(notifyAdminsMock).not.toHaveBeenCalled();
-  });
-
-  // #3097 tillegg 4 (K14-2): the old pending proposal is deleted before the new
-  // one goes in (0265 allows one per player and course), so a failed insert must
-  // put the old one back. Otherwise the player loses a proposal and is told nothing.
-  describe('a new proposal that cannot be stored keeps the old one', () => {
-    const OLD_PAYLOAD = parsedCourse();
-    const stored = (
-      insertAnswer: { data: unknown; error: unknown },
-      restoreAnswer: { data: unknown; error: unknown } = { data: [{ id: 'old-prop' }], error: null },
-    ) =>
-      buildSupabaseMock([
-        { data: courseRow({ fixed_at: '2026-12-12T10:00:00Z' }), error: null },
-        { data: { is_admin: false }, error: null },
-        { data: [{ id: 'old-prop', payload: OLD_PAYLOAD }], error: null }, // delete of the old one
-        insertAnswer,
-        restoreAnswer,
-      ]);
-    const inserts = (m: ReturnType<typeof buildSupabaseMock>) =>
-      m.__fromCalls.filter((c) => c.table === 'course_change_proposals' && c.method === 'insert');
+  describe('a proposal that cannot be stored: the RPC rolled back, nobody is told', () => {
+    const failing = (rpcError: unknown, answer?: unknown) =>
+      buildSupabaseMock(
+        [
+          { data: courseRow({ fixed_at: '2026-12-12T10:00:00Z' }), error: null },
+          { data: { is_admin: false }, error: null },
+        ],
+        answer === undefined ? {} : { propose_course_change: answer },
+        rpcError ? { rpcErrors: { propose_course_change: rpcError } } : {},
+      );
 
     it.each([
-      ['an error', { data: null, error: { message: 'boom' } }],
-      ['0 rows without an error (trap 2)', { data: [], error: null }],
-    ])('%s on the insert: the old proposal is inserted again with its id, its cards stay, no admin is told', async (_label, answer) => {
-      const m = stored(answer);
+      ['an error', { message: 'boom' }, undefined, 'db_course'],
+      ['an answer without a proposal (trap 2)', null, null, 'db_course'],
+      ['an answer missing the tee ids', null, { proposal_id: 'prop-1', replaced_ids: [], payload: withRedTee }, 'db_course'],
+      ['a blocked word in the tee name', { message: 'blocked_word' }, undefined, 'blocked_word'],
+      ['too many tees with the kept ones', { message: 'too_many_tees' }, undefined, 'too_many_tees'],
+    ])('%s', async (_label, rpcError, answer, expected) => {
+      const m = failing(rpcError, answer);
       await expect(
         changeCourse({ client: asClient(m), userId: KARI, courseId: COURSE, parsed: withRedTee }),
-      ).resolves.toEqual({ ok: false, error: 'db_course' });
-
-      const [attempt, restore] = inserts(m);
-      expect(attempt!.args[0]).toEqual({ course_id: COURSE, proposed_by: KARI, payload: withRedTee });
-      expect(restore!.args[0]).toEqual([
-        { id: 'old-prop', course_id: COURSE, proposed_by: KARI, payload: OLD_PAYLOAD },
-      ]);
+      ).resolves.toEqual({ ok: false, error: expected });
       expect(archiveMock).not.toHaveBeenCalled();
       expect(notifyAdminsMock).not.toHaveBeenCalled();
-    });
-
-    it('when putting the old one back fails too, it is logged and the answer is still db_course', async () => {
-      const m = stored({ data: null, error: { message: 'boom' } }, { data: null, error: { message: 'nektet' } });
-      await expect(
-        changeCourse({ client: asClient(m), userId: KARI, courseId: COURSE, parsed: withRedTee }),
-      ).resolves.toEqual({ ok: false, error: 'db_course' });
-      expect(console.error).toHaveBeenCalledWith(
-        '[changeCourse] the old proposal could not be put back',
-        expect.anything(),
-      );
-    });
-
-    it('with no old proposal, a failed insert has nothing to put back', async () => {
-      const m = buildSupabaseMock([
-        { data: courseRow({ fixed_at: '2026-12-12T10:00:00Z' }), error: null },
-        { data: { is_admin: false }, error: null },
-        { data: [], error: null },
-        { data: null, error: { message: 'boom' } },
-      ]);
-      await expect(
-        changeCourse({ client: asClient(m), userId: KARI, courseId: COURSE, parsed: withRedTee }),
-      ).resolves.toEqual({ ok: false, error: 'db_course' });
-      expect(inserts(m)).toHaveLength(1);
     });
   });
 
@@ -292,7 +272,7 @@ describe('a proposal from a stale form (#3104 tillegg 1)', () => {
     await expect(
       changeCourse({ client: asClient(m), userId: OLA, courseId: COURSE, parsed: withRedTee, loadedAt: '2026-12-18T20:40:00Z' }),
     ).resolves.toEqual({ ok: false, error: 'course_changed' });
-    expect(m.__fromCalls.some((c) => c.method === 'insert' || c.method === 'delete')).toBe(false);
+    expect(m.__rpcCalls).toEqual([]);
     expect(notifyAdminsMock).not.toHaveBeenCalled();
   });
 
@@ -300,24 +280,20 @@ describe('a proposal from a stale form (#3104 tillegg 1)', () => {
     const m = buildSupabaseMock([
       { data: fixedCourse('2026-12-18T20:40:00Z'), error: null },
       { data: { is_admin: false }, error: null },
-      { data: null, error: null },
-      { data: [{ id: 'prop-3' }], error: null },
-    ]);
+    ], { propose_course_change: proposeAnswer({ proposal_id: 'prop-3', tee_ids: [] }) });
     await expect(
       changeCourse({ client: asClient(m), userId: OLA, courseId: COURSE, parsed: withRedTee, loadedAt: '2026-12-18T20:40:00Z' }),
-    ).resolves.toEqual({ ok: true, mode: 'proposed', courseId: COURSE, proposalId: 'prop-3' });
+    ).resolves.toEqual({ ok: true, mode: 'proposed', courseId: COURSE, proposalId: 'prop-3', teeIds: [] });
   });
 
   it('without loadedAt (an older app) it works as before', async () => {
     const m = buildSupabaseMock([
       { data: fixedCourse('2026-12-18T20:46:00Z'), error: null },
       { data: { is_admin: false }, error: null },
-      { data: null, error: null },
-      { data: [{ id: 'prop-4' }], error: null },
-    ]);
+    ], { propose_course_change: proposeAnswer({ proposal_id: 'prop-4', tee_ids: [] }) });
     await expect(
       changeCourse({ client: asClient(m), userId: OLA, courseId: COURSE, parsed: withRedTee }),
-    ).resolves.toEqual({ ok: true, mode: 'proposed', courseId: COURSE, proposalId: 'prop-4' });
+    ).resolves.toEqual({ ok: true, mode: 'proposed', courseId: COURSE, proposalId: 'prop-4', teeIds: [] });
   });
 
   it('a direct save from a stale form is refused the same way, so the creator never removes a tee an admin added', async () => {

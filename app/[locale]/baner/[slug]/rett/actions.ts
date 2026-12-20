@@ -47,7 +47,12 @@ export async function changeCourseAction(
 
   const result = await changeCourse({ client: supabase, userId: user.id, courseId, parsed, loadedAt });
   if (!result.ok) {
-    return { error: result.error === 'course_not_found' ? 'db_course' : result.error };
+    // too_many_tees: the form holds MAX_TEE_BOXES, so only tees kept from the
+    // pending proposal (#3104 19.12) can tip it over; rare enough for the
+    // general message.
+    return {
+      error: result.error === 'course_not_found' || result.error === 'too_many_tees' ? 'db_course' : result.error,
+    };
   }
 
   const safeNext = safeInternalPath(next);
