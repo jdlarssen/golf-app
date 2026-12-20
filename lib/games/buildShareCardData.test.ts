@@ -3,6 +3,7 @@
  * Written FIRST (TDD); run `npx vitest run lib/games/buildShareCardData` to verify.
  */
 
+import { matchRows, placementRows } from '@/lib/og/shareCardRows';
 import { describe, expect, it } from 'vitest';
 
 import type {
@@ -598,6 +599,9 @@ describe('texas_scramble — team names (#2479)', () => {
     });
     expect(card.podium.map((r) => r.name)).toEqual(['Slicerne', 'Cleo / Dan']);
     expect(card.podium[0].memberNames).toEqual(['Alice', 'Bob']);
+    expect(card.podium.map((r) => r.teamName)).toEqual(['Slicerne', undefined]);
+    // The card's rows read the team name (lib/og/shareCardRows).
+    expect(placementRows(card, false).map((r) => r.name)).toEqual(['Slicerne', 'Cleo / Dan']);
   });
 
   it('without names it is as before', () => {
@@ -1075,6 +1079,7 @@ describe('match.sides (#2319)', () => {
     };
     const card = buildShareCardData({ result, nameByUserId: nameMap, sharerId: null, parByHole: PAR_72, sideWinners: [], teamNames: { 2: 'Gutta på tur' } });
     expect(card.match!.sides.map((x) => x.name)).toEqual(['Alice / Bob', 'Gutta på tur']);
+    expect(matchRows(card).map((r) => r.name)).toEqual(['Alice / Bob', 'Gutta på tur']);
   });
 });
 

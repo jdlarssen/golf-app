@@ -1,7 +1,7 @@
 import type { ShareCardModel, ShareCardRow } from '@/lib/games/buildShareCardData';
 
 import { scoreFigure } from './shareCardHeadline';
-import { rowDisplayName } from './shareCardLayout';
+import { cardRowName } from './shareCardLayout';
 
 /**
  * The rows of the result card (#2319), before they are drawn. The web's PNG
@@ -24,7 +24,7 @@ export function placementRows(model: ShareCardModel, unplaced: boolean): CardRow
   const shown = unplaced ? model.podium : model.podium.slice(0, 3);
   return shown.map((r: ShareCardRow) => ({
     rank: unplaced ? null : r.rank,
-    name: rowDisplayName(r.memberNames),
+    name: cardRowName(r),
     figure: scoreFigure(r.score),
     winner: winnerRank !== null && r.rank === winnerRank,
   }));
@@ -36,7 +36,7 @@ export function matchRows(model: ShareCardModel): CardRow[] {
   const margin = match.headline.kind === 'winner' ? match.headline.margin : null;
   return match.sides.map((side) => ({
     rank: null,
-    name: rowDisplayName(side.memberNames),
+    name: cardRowName(side),
     figure: side.won ? margin : null,
     winner: side.won,
   }));
