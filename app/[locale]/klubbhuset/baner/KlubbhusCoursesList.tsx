@@ -9,12 +9,17 @@ import { ChevronRightIcon } from '@/components/icons';
 import { filterCourses } from '@/lib/courses/klubbhusCourses';
 import { withKlubbhusOrigin } from '@/lib/url/klubbhusOrigin';
 
-/** One row as the list draws it: the course's name over its line. */
+/**
+ * One row as the list draws it: the course's name over its line. `data` puts
+ * the row's numbers on the link as data attributes, so the staging oracle
+ * checks them without reading Norwegian copy (as the room's rows do).
+ */
 export type CourseListRow = {
   courseId: string;
   href: string;
   name: string;
   line: string;
+  data?: Record<`data-${string}`, string | number>;
 };
 
 /** The rows of the three cards; `all` is what the search looks through. */
@@ -191,6 +196,7 @@ function CourseRow({
         href={row.href}
         data-testid={testId}
         data-course-id={row.courseId}
+        {...row.data}
         className={`flex min-h-[60px] items-center gap-3 px-3.5 py-2.5 text-text ${last ? '' : 'border-b border-row-divider-warm'}`}
       >
         <span className="min-w-0 grow">
