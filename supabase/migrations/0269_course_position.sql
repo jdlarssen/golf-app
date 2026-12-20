@@ -4,8 +4,8 @@
 -- tee-off.
 --
 --   1. courses.lat / lng: the course's place. Both or neither. The bounds live
---      here and in lib/geo/coursePositionRules.ts; a test reads this file and
---      checks that the two agree (trap 4).
+--      only here: the server writes places it got from the map (always in
+--      bounds) or from players (part 2 of #2464), never typed-in numbers.
 --   2. courses.position_source: 'osm' (looked up on the name in OpenStreetMap)
 --      or 'players' (confirmed by players on the course, part 2 of #2464).
 --   3. courses.position_checked_at: set once the name has been looked up, hit
@@ -13,7 +13,7 @@
 --      needs its weather (lib/geo/coursePosition.ts). Every course that
 --      exists today is stamped now(), so the server never looks one up by
 --      itself: those get their place from a list the owner approves
---      (scripts/geo/backfill-course-positions.mjs).
+--      (scripts/geo/backfill-course-positions.ts).
 --   4. guard_courses_fixed_columns: a signed-in non-admin can never set or
 --      change the four columns, on insert or update. Without it the creator
 --      of an unfixed course could PATCH its place straight through
