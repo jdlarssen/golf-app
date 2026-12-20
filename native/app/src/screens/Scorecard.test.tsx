@@ -493,7 +493,7 @@ describe('Scorecard', () => {
 
     expect(await screen.findByTestId('total-brutto')).toHaveTextContent('90');
     expect(screen.queryByTestId('total-brutto-vs-par')).toBeNull();
-    expect(screen.queryByTestId('total-netto-full')).toBeNull();
+    expect(screen.queryByTestId('total-netto-toggle')).toBeNull();
     expect(screen.queryAllByTestId(/^scorecard-dots-/, HIDDEN)).toHaveLength(0);
     expect(screen.queryAllByTestId(/-stats$/, HIDDEN)).toHaveLength(0);
   });

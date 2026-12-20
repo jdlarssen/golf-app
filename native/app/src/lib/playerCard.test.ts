@@ -95,9 +95,9 @@ function expectSameAsOwnCard(bundle: GameBundle, scores: readonly LocalScore[], 
 const finished = { status: 'finished' } as const;
 
 describe('playerCardFor', () => {
-  // #3042 K16-5: regelen er `cardStats.test.ts` sin; her låses koblingen til
-  // eierens rad og til lagkortene.
-  it('netto med fullt handicap: best ball på 85 % har summen, lagkortet ikke', () => {
+  // #3042 K16-5 (tillegg 2): hvilke kort som får bryteren for nettoprosent.
+  // Utregningen er `lib/scorecard/netPercent.test.ts` sin.
+  it('bryteren: best ball på 85 % har den, med rundens prosent og hullenes indeks', () => {
     const bestBall = homeBundle({
       game: {
         ...finished,
@@ -106,45 +106,36 @@ describe('playerCardFor', () => {
         hcpAllowancePct: 85,
       },
       players: [
-        homePlayer({ userId: 'me', teamNumber: 1, courseHandicap: 16, fullCourseHandicap: 19 }),
+        homePlayer({ userId: 'me', teamNumber: 1, courseHandicap: 16, rawCourseHandicap: 19.4, fullCourseHandicap: 19 }),
         homePlayer({ userId: 'kari', teamNumber: 1, courseHandicap: 9, fullCourseHandicap: 10 }),
-        homePlayer({ userId: 'ola', teamNumber: 2, flightNumber: 2, courseHandicap: 16, fullCourseHandicap: 16 }),
         homePlayer({ userId: 'per', teamNumber: 2, flightNumber: 2, courseHandicap: 9 }),
       ],
     });
-    const scores = ['me', 'kari', 'ola', 'per'].flatMap((id) => holeScores('g-live', id, 18, 5));
-    expect(playerCardFor({ bundle: bestBall, scores, ownerId: 'me' })!.fullHandicapNet).toBe(90 - 19);
-    expect(playerCardFor({ bundle: bestBall, scores, ownerId: 'kari' })!.fullHandicapNet).toBe(90 - 10);
-    // Samme handicap som runden brukte, eller ukjent fullt tall: ingen sum.
-    expect(playerCardFor({ bundle: bestBall, scores, ownerId: 'ola' })!.fullHandicapNet).toBeNull();
-    expect(playerCardFor({ bundle: bestBall, scores, ownerId: 'per' })!.fullHandicapNet).toBeNull();
-
-    const scramble = homeBundle({
-      game: { ...finished, ...{ gameMode: 'texas_scramble', modeConfig: { kind: 'texas_scramble', team_size: 2, teams_count: 1, team_handicap_pct: 25 } } },
-      players: [
-        homePlayer({ userId: 'me', teamNumber: 1, courseHandicap: 16, fullCourseHandicap: 19 }),
-        homePlayer({ userId: 'kari', teamNumber: 1, courseHandicap: 9, fullCourseHandicap: 10 }),
-      ],
-    });
-    expect(playerCardFor({ bundle: scramble, scores, ownerId: 'me' })!.fullHandicapNet).toBeNull();
+    const scores = ['me', 'kari', 'per'].flatMap((id) => holeScores('g-live', id, 18, 5));
+    const mine = playerCardFor({ bundle: bestBall, scores, ownerId: 'me' })!.netPercent!;
+    expect(mine.roundPercent).toBe(85);
+    expect(mine).toMatchObject({ rawCourseHandicap: 19.4, fullCourseHandicap: 19 });
+    expect(mine.rows).toHaveLength(18);
+    expect(mine.rows[0]).toEqual({ holeNumber: 1, par: 4, strokes: 5, strokeIndex: 1 });
+    // Uten frosset fullt banehandicap (en eldre runde): ingen bryter.
+    expect(playerCardFor({ bundle: bestBall, scores, ownerId: 'per' })!.netPercent).toBeNull();
   });
 
-  // Fourball og Round Robin fryser det fulle banehandicapet og tar prosenten
-  // fra configen (`playerStrokeHandicap`). Singel matchplay på 100 % har ingen sum.
   it.each([
-    ['fourball på 90 %', 'fourball_matchplay', { kind: 'fourball_matchplay', team_size: 2, teams_count: 2, allowance_pct: 90 }, 90 - 18],
-    ['round robin på 85 %', 'round_robin', { kind: 'round_robin', team_size: 1, allowance_pct: 85 }, 90 - 18],
-    ['singel matchplay på 100 %', 'singles_matchplay', { kind: 'singles_matchplay', team_size: 1, teams_count: 2 }, null],
-  ])('netto med fullt handicap, %s', (_case, gameMode, modeConfig, expected) => {
+    ['stableford på 100 %', 'stableford', { kind: 'stableford', team_size: 1, points_table: 'standard' }, 100],
+    ['texas scramble (lagkort)', 'texas_scramble', { kind: 'texas_scramble', team_size: 2, teams_count: 1, team_handicap_pct: 25 }, null],
+    ['singel matchplay', 'singles_matchplay', { kind: 'singles_matchplay', team_size: 1, teams_count: 2 }, null],
+    ['fourball', 'fourball_matchplay', { kind: 'fourball_matchplay', team_size: 2, teams_count: 2, allowance_pct: 90 }, null],
+  ])('bryteren: %s', (_case, gameMode, modeConfig, roundPercent) => {
     const bundle = homeBundle({
-      game: { ...finished, gameMode, modeConfig },
+      game: { ...finished, gameMode, modeConfig, hcpAllowancePct: 100 },
       players: [
-        homePlayer({ userId: 'me', teamNumber: 1, courseHandicap: 18, rawCourseHandicap: 18.2, fullCourseHandicap: 18 }),
-        homePlayer({ userId: 'kari', teamNumber: 2, courseHandicap: 10, rawCourseHandicap: 10.1, fullCourseHandicap: 10 }),
+        homePlayer({ userId: 'me', teamNumber: 1, courseHandicap: 18, fullCourseHandicap: 18 }),
+        homePlayer({ userId: 'kari', teamNumber: gameMode === 'texas_scramble' ? 1 : 2, courseHandicap: 10, fullCourseHandicap: 10 }),
       ],
     });
     const scores = ['me', 'kari'].flatMap((id) => holeScores('g-live', id, 18, 5));
-    expect(playerCardFor({ bundle, scores, ownerId: 'me' })!.fullHandicapNet).toBe(expected);
+    expect(playerCardFor({ bundle, scores, ownerId: 'me' })!.netPercent?.roundPercent ?? null).toBe(roundPercent);
   });
 
   it('slagspill: kortet til Kari har hennes netto, ikke seerens', () => {

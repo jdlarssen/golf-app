@@ -14,14 +14,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { gridAtPlayingHandicap, playingHandicapAt } from '../../../../lib/scorecard/netPercent';
 import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { kickerHeader } from '../components/KickerHeader';
+import { NetPercentSlider } from '../components/scorecard/NetPercentSlider';
 import { ReadOnlyCard } from '../components/scorecard/ReadOnlyCard';
 import { Tap } from '../components/Tap';
 import { seedGameScores } from '../data/seedScores';
 import { effectiveTee } from '../lib/effectiveTee';
-import { playerCardFor } from '../lib/playerCard';
+import { NET_PERCENT_TEXT, netLabel } from '../lib/netPercentCopy';
+import { playerCardFor, type CardNetPercent, type PlayerCard } from '../lib/playerCard';
 import {
   roundCardAwaitsAdmin,
   roundCardBlock,
@@ -64,6 +67,11 @@ export function RoundCard({ route, navigation }: ScreenProps<'RoundCard'>) {
   // Hentingen av slagene, som «Hull for hull»: et hjul mens den pågår og ingen
   // slag ligger på telefonen, og en linje når den feilet.
   const [seed, setSeed] = useState<'loading' | 'done' | 'failed'>('loading');
+  // #3042 K16-5 (tillegg 2): bryteren for nettoprosent. Skjult som standard;
+  // `null` = rundens prosent. Valget står når raden skjules og når en annen
+  // brikke velges, men skjermen åpner alltid på rundens prosent.
+  const [netOpen, setNetOpen] = useState(false);
+  const [netPercent, setNetPercent] = useState<number | null>(null);
   useEffect(() => {
     void seedGameScores(scoresId)
       .then(
@@ -109,6 +117,7 @@ export function RoundCard({ route, navigation }: ScreenProps<'RoundCard'>) {
     null;
   const card = selected ? playerCardFor({ bundle, scores, ownerId: selected.ownerId }) : null;
   const points = card?.valueRows.includes('points') ?? false;
+  const net = card ? cardAtPercent(card, netPercent) : null;
 
   return (
     <ScrollView
@@ -129,19 +138,98 @@ export function RoundCard({ route, navigation }: ScreenProps<'RoundCard'>) {
           heading={roundCardHeading(selected.name)}
           // #3105: teen til kortets eier, som tallene under er regnet fra.
           subtitle={roundCardSubtitle(bundle.courseName, effectiveTee(bundle, card.owner.player).name)}
+          // Resultatlinja er rundens, uansett hva bryteren står på.
           resultLine={roundCardResultLine({ totals: card.grid.totals, points, handicapPart: card.handicapPart })}
-          grid={card.grid}
+          grid={net?.grid ?? card.grid}
           rows={['strokes', ...card.valueRows]}
           showNet={showsNetTotal({ revealActive: card.revealActive })}
           showPoints={points}
           showVsPar
           strokeDots
-          fullNet={card.fullHandicapNet}
+          net={
+            net
+              ? {
+                  label: netLabel(net.percent, net.roundPercent),
+                  open: netOpen,
+                  onToggle: () => setNetOpen((open) => !open),
+                  panel: (
+                    <NetPanel
+                      percent={net.percent}
+                      roundPercent={net.roundPercent}
+                      onChange={setNetPercent}
+                      onBack={() => setNetPercent(null)}
+                    />
+                  ),
+                }
+              : null
+          }
           showStats
           testID="round-card"
         />
       ) : null}
     </ScrollView>
+  );
+}
+
+/**
+ * Kortet på prosenten bryteren står på. På rundens prosent er det kortet som
+ * det er, med de frosne tallene; ellers regnes slagene per hull fra det fulle
+ * banehandicapet (`lib/scorecard/netPercent.ts`). `null` uten bryter.
+ */
+function cardAtPercent(card: PlayerCard, chosen: number | null) {
+  const source: CardNetPercent | null = card.netPercent;
+  if (!source) return null;
+  const percent = chosen ?? source.roundPercent;
+  const grid =
+    percent === source.roundPercent
+      ? card.grid
+      : gridAtPlayingHandicap({
+          rows: source.rows,
+          playingHandicap: playingHandicapAt({
+            percent,
+            rawCourseHandicap: source.rawCourseHandicap,
+            fullCourseHandicap: source.fullCourseHandicap,
+          }),
+          pointsFn: source.pointsFn,
+        });
+  return { percent, roundPercent: source.roundPercent, grid };
+}
+
+/** Raden under summene: bryteren, prosenten og veien tilbake til rundens. */
+function NetPanel({
+  percent,
+  roundPercent,
+  onChange,
+  onBack,
+}: {
+  percent: number;
+  roundPercent: number;
+  onChange: (percent: number) => void;
+  onBack: () => void;
+}) {
+  const { colors, ui } = useTheme();
+  const atRound = percent === roundPercent;
+  return (
+    <View style={styles.netPanel}>
+      <View style={styles.netRow}>
+        <View style={styles.netSlider}>
+          <NetPercentSlider value={percent} onChange={onChange} testID="net-percent-slider" />
+        </View>
+        <Text style={[styles.netValue, ui.num, { color: colors.text }]} testID="net-percent-value">
+          {percent} %
+        </Text>
+      </View>
+      <Tap
+        onPress={onBack}
+        disabled={atRound}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: atRound }}
+        style={[styles.netBack, atRound && styles.netBackDisabled]}
+        testID="net-percent-back"
+      >
+        <Text style={[styles.netBackText, { color: colors.primary }]}>{NET_PERCENT_TEXT.back}</Text>
+      </Tap>
+    </View>
   );
 }
 
@@ -230,4 +318,11 @@ const styles = StyleSheet.create({
   },
   chipText: { ...interLine(14, 17), fontFamily: FONTS.sans },
   chipTextSelected: { fontFamily: FONTS.sansSemiBold },
+  netPanel: { paddingTop: 6, gap: 2 },
+  netRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  netSlider: { flex: 1 },
+  netValue: { ...interLine(15, 20), fontFamily: FONTS.sansSemiBold, minWidth: 48, textAlign: 'right' },
+  netBack: { minHeight: TAP, justifyContent: 'center', alignSelf: 'flex-start' },
+  netBackDisabled: { opacity: 0.4 },
+  netBackText: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold },
 });

@@ -216,24 +216,98 @@ it('hjulet står til adminsvaret er kjent, så nei-teksten aldri blinker', async
   expect(screen.queryByTestId('round-card-closed')).toBeNull();
 });
 
-// #3042 K16-5: runden ble spilt med mindre enn fullt handicap, så kortet har
-// en sum til. Regelen er `cardStats.test.ts` sin.
-it('«Netto 100 %» står ved siden av netto når det fulle handicapet er et annet', async () => {
-  mockScreen.bundle = homeBundle({
-    game: { ...stableford, status: 'finished', hcpAllowancePct: 85 },
-    players: [
-      homePlayer({ userId: 'me', name: 'Meg Selv', courseHandicap: 0, fullCourseHandicap: 2 }),
-      homePlayer({ userId: 'kari', name: 'Kari Nord', courseHandicap: 18, flightNumber: 2 }),
-    ],
+// #3042 K16-5 (tillegg 2): bryteren for nettoprosent, skjult som standard.
+// Utregningen er `lib/scorecard/netPercent.test.ts` sin; her låses vis/skjul og
+// at bryteren styrer netto og prikker, men ikke brutto og mot par.
+describe('bryteren for nettoprosent', () => {
+  const HIDDEN = { includeHiddenElements: true };
+  const stroke85 = {
+    id: 'g1',
+    name: 'Torsdagsrunden',
+    gameMode: 'solo_strokeplay',
+    modeConfig: { kind: 'solo_strokeplay', team_size: 1 },
+    status: 'finished',
+    hcpAllowancePct: 85,
+  };
+
+  beforeEach(() => {
+    mockScreen.bundle = homeBundle({
+      game: stroke85,
+      players: [
+        homePlayer({ userId: 'me', name: 'Meg Selv', courseHandicap: 15, rawCourseHandicap: 18, fullCourseHandicap: 18 }),
+        homePlayer({ userId: 'kari', name: 'Kari Nord', courseHandicap: 18, flightNumber: 2 }),
+      ],
+    });
+    mockScreen.scores = [...holeScores('g1', 'me', 18, 5), ...holeScores('g1', 'kari', 18, 5)];
   });
-  await render(<RoundCard {...props().props} />);
-  await settled('round-card-screen');
-  expect(screen.getByText('Netto 100 %')).toBeTruthy();
-  expect(screen.getByTestId('total-netto-full')).toHaveTextContent('70');
-  expect(screen.getByLabelText('Netto 100 % 70')).toBeTruthy();
-  // Uten det fulle tallet: ingen sum, og ingen gjetning.
-  await fireEvent.press(screen.getByTestId('round-card-choice-kari'));
-  expect(screen.queryByTestId('total-netto-full')).toBeNull();
+
+  const nudge = async (action: 'increment' | 'decrement', times: number) => {
+    for (let i = 0; i < times; i++) {
+      await fireEvent(screen.getByTestId('net-percent-slider'), 'accessibilityAction', { nativeEvent: { actionName: action } });
+    }
+  };
+  const dots = () => screen.queryAllByTestId(/^scorecard-dot-/, HIDDEN).length;
+
+  it('er skjult til summen trykkes, og summen sier rundens prosent', async () => {
+    await render(<RoundCard {...props().props} />);
+    await settled('round-card-screen');
+    const toggle = screen.getByTestId('total-netto-toggle');
+    expect(toggle).toHaveProp('accessibilityState', { expanded: false });
+    expect(screen.getByText('Netto 85 %')).toBeTruthy();
+    expect(screen.getByTestId('total-netto')).toHaveTextContent('75');
+    expect(screen.queryByTestId('net-percent-panel')).toBeNull();
+    expect(dots()).toBe(15);
+
+    await fireEvent.press(toggle);
+    expect(screen.getByTestId('net-percent-panel')).toBeTruthy();
+    expect(screen.getByTestId('total-netto-toggle')).toHaveProp('accessibilityState', { expanded: true });
+    expect(screen.getByTestId('net-percent-slider')).toHaveProp('accessibilityValue', {
+      min: 0,
+      max: 100,
+      now: 85,
+      text: '85 %',
+    });
+  });
+
+  it('prosenten styrer netto og prikkene, aldri brutto og mot par, og valget står når raden skjules', async () => {
+    await render(<RoundCard {...props().props} />);
+    await settled('round-card-screen');
+    await fireEvent.press(screen.getByTestId('total-netto-toggle'));
+
+    // 100 %: 18 slag, ett på hvert hull.
+    await nudge('increment', 3);
+    expect(screen.getByText('Netto 100 %')).toBeTruthy();
+    expect(screen.getByTestId('total-netto')).toHaveTextContent('72');
+    expect(dots()).toBe(18);
+
+    // 50 %: 9 slag, på hullene med indeks 1–9.
+    await nudge('decrement', 10);
+    expect(screen.getByText('Netto 50 %')).toBeTruthy();
+    expect(screen.getByTestId('total-netto')).toHaveTextContent('81');
+    expect(dots()).toBe(9);
+    expect(screen.getByTestId('total-brutto')).toHaveTextContent('90');
+    expect(screen.getByTestId('total-brutto-vs-par')).toHaveTextContent('+18');
+
+    // Skjult: valget står, og summen sier fortsatt prosenten.
+    await fireEvent.press(screen.getByTestId('total-netto-toggle'));
+    expect(screen.queryByTestId('net-percent-panel')).toBeNull();
+    expect(screen.getByText('Netto 50 %')).toBeTruthy();
+    expect(screen.getByTestId('total-netto')).toHaveTextContent('81');
+
+    // «Tilbake til runden» gir rundens frosne tall igjen.
+    await fireEvent.press(screen.getByTestId('total-netto-toggle'));
+    await fireEvent.press(screen.getByTestId('net-percent-back'));
+    expect(screen.getByText('Netto 85 %')).toBeTruthy();
+    expect(screen.getByTestId('total-netto')).toHaveTextContent('75');
+    expect(dots()).toBe(15);
+  });
+
+  it('et kort uten frosset fullt banehandicap har ingen bryter', async () => {
+    await render(<RoundCard {...props('kari').props} />);
+    await settled('round-card-screen');
+    expect(screen.queryByTestId('total-netto-toggle')).toBeNull();
+    expect(screen.getByText('Netto')).toBeTruthy();
+  });
 });
 
 it('hjulet står mens slagene hentes og ingen ligger på telefonen', async () => {
