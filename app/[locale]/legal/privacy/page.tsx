@@ -145,6 +145,9 @@ export default async function PrivacyPage() {
             <li>{t.rich('processorResend', { term })}</li>
             <li>{t.rich('processorGithub', { term })}</li>
             <li>{t.rich('processorAnthropic', { term })}</li>
+            {/* #2464: the course's place and its weather. No personal data goes there. */}
+            <li>{t.rich('processorOpenStreetMap', { term })}</li>
+            <li>{t.rich('processorMet', { term })}</li>
           </ul>
           <p className="text-text mb-2">{t('pushRecipients')}</p>
           <p className="text-text">{t('processorsOutsideEea')}</p>
