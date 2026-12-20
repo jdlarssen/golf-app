@@ -264,6 +264,13 @@ export interface BundlePlayer {
    * prosent (four-ball, Round Robin, lagformatene) tar prosenten av det.
    */
   rawCourseHandicap?: number | null;
+  /**
+   * #3042 K16-5: spillerens fulle banehandicap (100 %), frosset ved start
+   * (`full_course_handicap`), eller null. Valgfri og uten ny versjon: en
+   * bundel i cachen fra før feltet fantes, viser ingen «Netto 100 %» til
+   * neste henting, og ingen tall gjettes.
+   */
+  fullCourseHandicap?: number | null;
   teeGender: string;
   /**
    * #3105: spillerens EGEN tee (`game_players.tee_box_id`), eller null = rundens
@@ -491,6 +498,7 @@ export function toBundle(
       flightNumber: row.flight_number,
       courseHandicap: row.course_handicap,
       rawCourseHandicap: row.raw_course_handicap ?? null,
+      fullCourseHandicap: row.full_course_handicap ?? null,
       teeGender: row.tee_gender,
       teeBoxId: row.tee_box_id ?? null,
       teeBoxName: row.tee_box?.name ?? null,

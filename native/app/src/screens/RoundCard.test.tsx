@@ -213,6 +213,26 @@ it('hjulet står til adminsvaret er kjent, så nei-teksten aldri blinker', async
   expect(screen.queryByTestId('round-card-closed')).toBeNull();
 });
 
+// #3042 K16-5: runden ble spilt med mindre enn fullt handicap, så kortet har
+// en sum til. Regelen er `cardStats.test.ts` sin.
+it('«Netto 100 %» står ved siden av netto når det fulle handicapet er et annet', async () => {
+  mockScreen.bundle = homeBundle({
+    game: { ...stableford, status: 'finished', hcpAllowancePct: 85 },
+    players: [
+      homePlayer({ userId: 'me', name: 'Meg Selv', courseHandicap: 0, fullCourseHandicap: 2 }),
+      homePlayer({ userId: 'kari', name: 'Kari Nord', courseHandicap: 18, flightNumber: 2 }),
+    ],
+  });
+  await render(<RoundCard {...props().props} />);
+  await settled('round-card-screen');
+  expect(screen.getByText('Netto 100 %')).toBeTruthy();
+  expect(screen.getByTestId('total-netto-full')).toHaveTextContent('70');
+  expect(screen.getByLabelText('Netto 100 % 70')).toBeTruthy();
+  // Uten det fulle tallet: ingen sum, og ingen gjetning.
+  await fireEvent.press(screen.getByTestId('round-card-choice-kari'));
+  expect(screen.queryByTestId('total-netto-full')).toBeNull();
+});
+
 it('hjulet står mens slagene hentes og ingen ligger på telefonen', async () => {
   let finish: (value: number) => void = () => undefined;
   mockScreen.scores = [];

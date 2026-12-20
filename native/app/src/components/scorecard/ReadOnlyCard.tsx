@@ -7,7 +7,8 @@
 //
 // #3042 K16: tilleggene etter Kilde 16 er hver sin egenskap, så Vinterliga-
 // kortet kan slå dem av hver for seg: brutto mot par (K16-1) og prikker for
-// slagene på hullet (K16-2).
+// slagene på hullet (K16-2). Netto med fullt handicap (K16-5) kommer ferdig
+// regnet inn (`fullNet`), bare på kortet etter runden.
 import { StyleSheet, Text, View } from 'react-native';
 import { cardVsPar } from '../../../../../lib/scorecard/cardStats';
 import type { ScorecardGrid as ScorecardGridModel } from '../../../../../lib/scorecard/scorecardGrid';
@@ -25,6 +26,7 @@ export function ReadOnlyCard({
   showPoints,
   showVsPar = false,
   strokeDots = false,
+  fullNet = null,
   testID,
 }: {
   heading: string;
@@ -40,6 +42,8 @@ export function ReadOnlyCard({
   showVsPar?: boolean;
   /** K16-2: prikker under par for slagene spilleren får på hullet. */
   strokeDots?: boolean;
+  /** K16-5: «Netto 100 %» i summene. `null` = summen vises ikke. */
+  fullNet?: number | null;
   /** Kortets testID; resultatlinja får `${testID}-result`. */
   testID: string;
 }) {
@@ -69,6 +73,7 @@ export function ReadOnlyCard({
               showNet={showNet}
               showPoints={showPoints}
               vsPar={showVsPar ? cardVsPar(grid) : null}
+              fullNet={fullNet}
             />
           }
         />

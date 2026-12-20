@@ -11,6 +11,7 @@
 import type { GameStatus } from '../../../../lib/games/status';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import { revealState, shouldHideNetto, type ScoreVisibility } from '../../../../lib/games/visibility';
+import { fullHandicapNet } from '../../../../lib/scorecard/cardStats';
 import {
   buildScorecardGrid,
   stablefordPointsFnFor,
@@ -52,6 +53,11 @@ export interface PlayerCard {
   teamMode: boolean;
   /** Blind runde som pågår (#2219): netto, poeng og handicapen holdes tilbake. */
   revealActive: boolean;
+  /**
+   * #3042 K16-5: netto med fullt handicap (`fullHandicapNet`), når runden ble
+   * spilt med mindre enn 100 % og kortet er eierens eget. Ellers `null`.
+   */
+  fullHandicapNet: number | null;
 }
 
 /** Kortet til `ownerId`, eller `null` når hen ikke står i spillet. */
@@ -109,12 +115,13 @@ export function playerCardFor({
     revealState(bundle.game.scoreVisibility as ScoreVisibility, bundle.game.status as GameStatus),
   );
   const pointsFn = revealActive ? null : stablefordPointsFnFor(mode);
+  const grid = buildScorecardGrid({ rows, pointsFn });
 
   return {
     owner,
     rows,
     totals,
-    grid: buildScorecardGrid({ rows, pointsFn }),
+    grid,
     valueRows: revealActive ? [] : pointsFn ? ['points'] : ['net'],
     handicapPart: scorecardHandicapPart({
       game: bundle.game,
@@ -129,5 +136,16 @@ export function playerCardFor({
     sharedHoles,
     teamMode,
     revealActive,
+    // Et kort med lagets hull (lagkort, eller Patsome fra hull 7) har ingen
+    // egen brutto å trekke det fulle handicapet fra.
+    fullHandicapNet: revealActive
+      ? null
+      : fullHandicapNet({
+          grid,
+          courseHandicap: owner.player.courseHandicap,
+          fullCourseHandicap: owner.player.fullCourseHandicap,
+          teamCard: teamMode || sharedHoles,
+          wholeRound: bundle.game.holeSegment === 'full',
+        }),
   };
 }

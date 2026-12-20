@@ -7,29 +7,40 @@
 // BRUTTO og NETTO til venstre og POENG større og skoggrønt til høyre.
 //
 // #3042 K16-1: kortet etter runden har brutto mot par ved siden av bruttoen
-// («86 +14», `vsPar`). Uten verdien står summene som før.
+// («86 +14», `vsPar`). Uten verdien står summene som før. #3042 K16-5: og
+// netto med fullt handicap som en egen sum («Netto 100 %», `fullNet`), når
+// runden ble spilt med mindre.
 import { StyleSheet, Text, View } from 'react-native';
 import { formatVsPar } from '../../../../../lib/leaderboard/vsPar';
 import type { ScorecardGridTotals } from '../../../../../lib/scorecard/scorecardGrid';
 import { vsParSpoken } from '../../lib/roundCardCopy';
 import { FONTS, fraunces, useTheme } from '../../theme';
 
+export const SCORECARD_TOTALS_TEXT = {
+  /** K16-5: netto med fullt handicap, ved siden av rundens netto. */
+  fullNet: 'Netto 100 %',
+} as const;
+
 export function ScorecardTotals({
   totals,
   showNet,
   showPoints,
   vsPar = null,
+  fullNet = null,
 }: {
   totals: ScorecardGridTotals;
   showNet: boolean;
   showPoints: boolean;
   /** Brutto mot par (`cardVsPar`). `null` = ingen verdi, og ingenting vises. */
   vsPar?: number | null;
+  /** Netto med fullt handicap (`fullHandicapNet`). `null` = summen vises ikke. */
+  fullNet?: number | null;
 }) {
   const { colors, ui } = useTheme();
   const left: { key: string; label: string; value: number | null; vsPar?: number | null }[] = [
     { key: 'brutto', label: 'Brutto', value: totals.brutto, vsPar },
     ...(showNet ? [{ key: 'netto', label: 'Netto', value: totals.netto }] : []),
+    ...(fullNet != null ? [{ key: 'netto-full', label: SCORECARD_TOTALS_TEXT.fullNet, value: fullNet }] : []),
   ];
   const label = [styles.label, { color: colors.muted }];
 
