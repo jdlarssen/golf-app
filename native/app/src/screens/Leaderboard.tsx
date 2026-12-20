@@ -840,6 +840,7 @@ export function LeaderboardBody({
         shortNameOf={shortNameOf}
         onOpenCard={openCard}
         cardOwnerOf={(ids) => cardOwner(bundle, ids)}
+        teamNames={game.teamNames}
       />
       {/* #1954 A3: «Trukne spillere» rett under hovedresultatet, som på
           nettsiden, med samme sidemarg som sideturneringen. */}

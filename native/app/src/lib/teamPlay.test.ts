@@ -152,6 +152,17 @@ describe('buildTeamCards', () => {
     expect(buildTeamCards(roster, nameOf)[0]!.label).toBe('Lag 1 · Anna, Bjørn');
   });
 
+  it('#2479: et lag med navn står med navnet foran fornavnene', () => {
+    const roster = toRoster([
+      player({ userId: 'anna', teamNumber: 1 }),
+      player({ userId: 'bjorn', teamNumber: 1 }),
+    ]);
+
+    const [card] = buildTeamCards(roster, nameOf, undefined, (n) => (n === 1 ? 'Slicerne' : `Lag ${n}`));
+
+    expect(card!.label).toBe('Slicerne · Anna, Bjørn');
+  });
+
   it('#2580: med labelOrder står navnene i den rekkefølgen, mens memberIds står på id', () => {
     const roster = toRoster([
       player({ userId: 'anna', teamNumber: 1 }),

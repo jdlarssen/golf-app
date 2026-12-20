@@ -597,6 +597,37 @@ describe('best ball (#2255 PR 3d)', () => {
     expect(screen.queryByTestId('hole-by-hole-team-next')).toBeNull();
   });
 
+  it('#2479: et lag med navn heter navnet i heltefeltet og på knappen; toppen har nummeret, som nettet', async () => {
+    const bundle = homeBundle({
+      game: {
+        id: 'gb',
+        status: 'finished',
+        gameMode: 'best_ball',
+        modeConfig: { kind: 'best_ball', team_size: 2 },
+        teamNames: { 2: 'Gutta på tur' },
+      },
+      players: [
+        homePlayer({ userId: 'ola', name: 'Ola Kompis', teamNumber: 2, courseHandicap: 0 }),
+        homePlayer({ userId: 'kari', name: 'Kari Nordmann', teamNumber: 2, courseHandicap: 18 }),
+        homePlayer({ userId: 'per', name: 'Per Berg', teamNumber: 1, courseHandicap: 0 }),
+        homePlayer({ userId: 'lise', name: 'Lise Dahl', teamNumber: 1, courseHandicap: 0 }),
+      ],
+    });
+    const bbScores = [
+      ...holeScores('gb', 'ola', 18, 4),
+      ...holeScores('gb', 'kari', 18, 5),
+      ...holeScores('gb', 'per', 18, 5),
+      ...holeScores('gb', 'lise', 18, 6),
+    ];
+    await render(<HoleByHoleBody bundle={bundle} scores={bbScores} />);
+
+    expect(screen.getByTestId('hole-by-hole-team-header')).toHaveTextContent('Lag 2 · 1. plass');
+    expect(screen.getByRole('header', { name: 'Gutta på tur' })).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('hole-by-hole-team-next'));
+    expect(screen.getByTestId('hole-by-hole-team-header')).toHaveTextContent('Lag 1 · 2. plass');
+    expect(screen.getByTestId('hole-by-hole-team-prev')).toHaveTextContent('‹ Forrige · 1. Gutta på tur');
+  });
+
   it('et hull med annen par for damer: stjerna ved «P4», og hver spiller mot sin egen par', async () => {
     const bundle = homeBundle({
       game: { id: 'gp', status: 'finished', gameMode: 'best_ball', modeConfig: { kind: 'best_ball', team_size: 2 } },

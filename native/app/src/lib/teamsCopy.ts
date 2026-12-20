@@ -85,6 +85,11 @@ export const TEAMS_TEXT = {
   unassignedHeading: 'Uten lag',
   unassignedSidesHeading: 'Uten side',
   teamLabel: (team: number) => `Lag ${team}`,
+  /** #2479: the name field on a team or side card, for the screen reader. */
+  teamNameLabel: (team: number) => `Navn på lag ${team}`,
+  sideNameLabel: (team: number) => `Navn på side ${team}`,
+  /** #2479: over the team cards, where the count stood (the drawing's hint). */
+  teamNameHint: 'Trykk på navnet for å endre',
   flightsHeading: 'Flights',
   flightsDescription:
     'Standard: lag 1 + 2 = flight 1, lag 3 + 4 = flight 2. Endre per spiller om dere spiller i flere flighter.',

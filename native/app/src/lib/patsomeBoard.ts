@@ -13,7 +13,7 @@
 // sier hvor langt hvert lag er kommet. Aldri «mot par» (#2738).
 import { parForPlayer } from '../../../../lib/games/parDisplay';
 import { STATUS_LABELS } from '../../../../lib/games/status';
-import { boardRowSrParts, boardShowsRank, isBoardLeader, sentenceName, totalLabel } from '../../../../lib/leaderboard/boardRules';
+import { boardRowSrParts, boardShowsRank, isBoardLeader, totalLabel } from '../../../../lib/leaderboard/boardRules';
 import { showHolesColumn } from '../../../../lib/leaderboard/holesColumn';
 import { medalRank } from '../../../../lib/leaderboard/podium';
 import type { PatsomeHoleRow, PatsomeTeamLine, ScoringGender } from '../../../../lib/scoring/modes/types';
@@ -28,6 +28,7 @@ import { hasAnyStroke, leaderboardVisibility } from './leaderboardModel';
 import { asModeConfig, computeGameLeaderboard } from './scoringContext';
 import { DECIDED_TEXT, placeText, srPartText, stripAction, stripPlace } from './soloBoard';
 import { cardOwner, teamMembers, type TeamBoardStrip } from './teamBoard';
+import { teamNameOf } from './teamDisplay';
 
 export function hasPatsomeBoard(game: Pick<BundleGame, 'gameMode'>): boolean {
   return game.gameMode === 'patsome';
@@ -92,8 +93,6 @@ export type PatsomeBoardModel = {
   strip: TeamBoardStrip | null;
 };
 
-const teamName = (teamNumber: number) => formatMessage(BOARD_COMMON_TEXT.teamLabel, { number: teamNumber });
-
 const SEGMENT_LABEL = {
   fourball: BOARD_PATSOME_TEXT.fourball,
   greensome: BOARD_PATSOME_TEXT.greensome,
@@ -148,7 +147,8 @@ function behindText(
   if (leaders.length > 1) return formatMessage(BOARD_TEXT.behindPointsLead, { gap });
   return formatMessage(BOARD_TEXT.behindPoints, {
     gap,
-    name: sentenceName(leader, rows, (row) => row.name, (row) => row.teamNumber),
+    // #2479: a team's name is said whole («Gutta på tur», «Lag 2»), never cut to a first name.
+    name: leader.name,
   });
 }
 
@@ -176,6 +176,7 @@ export function patsomeBoardFor(opts: {
   const finished = game.status === 'finished';
   const rankCounts = new Map<number, number>();
   for (const team of teams) rankCounts.set(team.rank, (rankCounts.get(team.rank) ?? 0) + 1);
+  const teamName = teamNameOf(game);
   const lines = teams.map((team) => {
     const holesPlayed = teamHolesPlayed(team);
     return {
@@ -206,7 +207,7 @@ export function patsomeBoardFor(opts: {
     const note =
       decided !== null && decided !== 'total' && above
         ? formatMessage(DECIDED_TEXT[decided], {
-            name: sentenceName(above, lines, (row) => row.name, (row) => row.teamNumber),
+            name: above.name,
           })
         : null;
     const { fourball, greensome, foursomes } = line.team.segments;

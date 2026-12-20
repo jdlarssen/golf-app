@@ -37,6 +37,7 @@ import {
   bestBallTeamLabel,
   bestBallTeamNav,
 } from '../../lib/holesCopy';
+import { fallbackTeamName } from '../../lib/teamDisplay';
 import { FONTS, fraunces, frauncesFamily, TAP, useTheme, type ThemeColors } from '../../theme';
 import { ScoreShape } from '../scorecard/ScoreShape';
 import { holesStyles } from './holesShared';
@@ -79,6 +80,7 @@ export function BestBallHoleCardsView({
   coursePar,
   ranking,
   onTeamChange,
+  teamNameOf = fallbackTeamName,
 }: {
   lines: readonly TeamLine[];
   coursePar: number;
@@ -86,6 +88,8 @@ export function BestBallHoleCardsView({
   ranking?: 'net_to_par';
   /** Et annet lag er valgt; skjermen ruller til toppen av det nye laget. */
   onTeamChange?: () => void;
+  /** #2479: what a team is called (`teamNameOf(game)`). Without it every team is «Lag N». */
+  teamNameOf?: (teamNumber: number) => string;
 }) {
   const { colors, ui } = useTheme();
   const [team, setTeam] = useState<number | null>(null);
@@ -117,7 +121,7 @@ export function BestBallHoleCardsView({
         </Text>
         <View style={holesStyles.shrink}>
           <Text accessibilityRole="header" style={[styles.teamName, { color: colors.text }]}>
-            {bestBallTeamLabel(view.teamNumber)}
+            {bestBallTeamLabel(view.teamNumber, teamNameOf(view.teamNumber))}
           </Text>
           <Text numberOfLines={1} style={[styles.meta, { color: colors.muted }]}>
             {meta || BEST_BALL_HOLES_TEXT.noPlayers}
@@ -178,8 +182,8 @@ export function BestBallHoleCardsView({
 
       {view.teamCount > 1 && (
         <View style={styles.nav}>
-          <TeamNavButton target={view.prev} direction="prev" onPress={selectTeam} />
-          <TeamNavButton target={view.next} direction="next" onPress={selectTeam} />
+          <TeamNavButton target={view.prev} direction="prev" onPress={selectTeam} teamNameOf={teamNameOf} />
+          <TeamNavButton target={view.next} direction="next" onPress={selectTeam} teamNameOf={teamNameOf} />
         </View>
       )}
     </View>
@@ -301,15 +305,17 @@ function TeamNavButton({
   target,
   direction,
   onPress,
+  teamNameOf,
 }: {
   target: BestBallTeamRef | null;
   direction: 'prev' | 'next';
   onPress: (teamNumber: number) => void;
+  teamNameOf: (teamNumber: number) => string;
 }) {
   const { colors } = useTheme();
   // Uten nabo står en tom halvdel, så «neste» alltid ligger til høyre.
   if (!target) return <View style={styles.navHalf} />;
-  const label = bestBallTeamNav(direction, target.rank, target.teamNumber);
+  const label = bestBallTeamNav(direction, target.rank, target.teamNumber, teamNameOf(target.teamNumber));
   return (
     <Tap
       accessibilityRole="button"

@@ -17,6 +17,7 @@ import { nameLookup, shortNameLookup } from './leaderboardModel';
 import { toRoster } from './roster';
 import { isDerivedGame } from './segmentRound';
 import { buildTeamCards } from './teamPlay';
+import { teamNameOf } from './teamDisplay';
 
 /** Én brikke i navneraden. */
 export interface RoundCardChoice {
@@ -40,7 +41,7 @@ export interface RoundCardChoice {
 export function roundCardChoices(bundle: GameBundle, viewerId: string): RoundCardChoice[] {
   const mode = bundle.game.gameMode as GameMode;
   if (deliveryCoversWholeTeam(mode)) {
-    const teams = buildTeamCards(toRoster(bundle.players), nameLookup(bundle.players));
+    const teams = buildTeamCards(toRoster(bundle.players), nameLookup(bundle.players), undefined, teamNameOf(bundle.game));
     if (teams.length > 0) {
       const mine = teams.filter((team) => team.memberIds.includes(viewerId));
       const others = teams.filter((team) => !team.memberIds.includes(viewerId));

@@ -11,6 +11,8 @@ import type { ModeResult } from '../../../../../lib/scoring/modes/types';
 import type { Settlement } from '../../../../../lib/scoring/settlement';
 import { BOARD_TEXT } from '../../lib/boardCopy';
 import { nameLookup, teamLabel } from '../../lib/leaderboardModel';
+import { teamDisplayName, type TeamNames } from '../../../../../lib/games/teamNames';
+import { fallbackTeamName } from '../../lib/teamDisplay';
 import type { PatsomeBoardModel } from '../../lib/patsomeBoard';
 import type { SoloBoardModel } from '../../lib/soloBoard';
 import type { TeamBoardModel } from '../../lib/teamBoard';
@@ -61,6 +63,7 @@ export function ResultView({
   shortNameOf,
   onOpenCard,
   cardOwnerOf = firstOf,
+  teamNames,
 }: {
   result: ModeResult;
   status: string;
@@ -93,7 +96,10 @@ export function ResultView({
   onOpenCard?: (userId: string) => void;
   /** #3113: hvem av spillerne kortet åpner (den første som fortsatt er med). */
   cardOwnerOf?: CardOwnerOf;
+  /** #2479: the teams' names (`game.teamNames`). Without them every team is «Lag N». */
+  teamNames?: TeamNames;
 }) {
+  const teamNameOf = (teamNumber: number) => teamDisplayName(teamNames, teamNumber, fallbackTeamName);
   // #3113: hintet på raden som åpner kortet sier fornavnet, som tavla. En rad
   // der ingen er igjen i spillet, åpner ingenting.
   const shortName = shortNameOf ?? nameOf;
@@ -184,10 +190,10 @@ export function ResultView({
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
-            cardTarget: cardFor(team.playerIds, teamLabel(team.teamNumber, team.playerIds, nameOf)),
+            cardTarget: cardFor(team.playerIds, teamLabel(team.teamNumber, team.playerIds, nameOf, teamNameOf)),
             cells: [
               team.rank,
-              teamLabel(team.teamNumber, team.playerIds, nameOf),
+              teamLabel(team.teamNumber, team.playerIds, nameOf, teamNameOf),
               pointsHeadline(team).text,
             ],
           }))}
@@ -221,6 +227,7 @@ export function ResultView({
                 team.teamNumber,
                 team.members.map((member) => member.userId),
                 nameOf,
+                teamNameOf,
               ),
             ),
             cells: [
@@ -229,6 +236,7 @@ export function ResultView({
                 team.teamNumber,
                 team.members.map((member) => member.userId),
                 nameOf,
+                teamNameOf,
               ),
               team.teamHandicap,
               teamHeadline(result.ranking, { total: team.totalNet, toPar: team.toPar }).text,
@@ -255,10 +263,10 @@ export function ResultView({
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
-            cardTarget: cardFor(team.playerIds, teamLabel(team.teamNumber, team.playerIds, nameOf)),
+            cardTarget: cardFor(team.playerIds, teamLabel(team.teamNumber, team.playerIds, nameOf, teamNameOf)),
             cells: [
               team.rank,
-              teamLabel(team.teamNumber, team.playerIds, nameOf),
+              teamLabel(team.teamNumber, team.playerIds, nameOf, teamNameOf),
               teamHeadline(result.ranking, team).text,
               ...(showHoles ? [teamHolesPlayed(team)] : []),
             ],
@@ -286,10 +294,10 @@ export function ResultView({
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
-            cardTarget: cardFor(team.members, teamLabel(team.teamNumber, team.members, nameOf)),
+            cardTarget: cardFor(team.members, teamLabel(team.teamNumber, team.members, nameOf, teamNameOf)),
             cells: [
               team.rank,
-              teamLabel(team.teamNumber, team.members, nameOf),
+              teamLabel(team.teamNumber, team.members, nameOf, teamNameOf),
               teamHeadline(result.ranking, { total: team.totalScore, toPar: team.toPar }).text,
               ...(showHoles ? [team.holesCounted] : []),
             ],
@@ -442,6 +450,7 @@ export function ResultView({
           resultInSentence={resultInSentence}
           onOpenCard={onOpenCard}
           cardOwnerOf={cardOwnerOf}
+          teamNames={teamNames}
         />
       );
 
@@ -466,6 +475,7 @@ export function ResultView({
           resultInSentence={resultInSentence}
           onOpenCard={onOpenCard}
           cardOwnerOf={cardOwnerOf}
+          teamNames={teamNames}
         />
       );
 
@@ -503,8 +513,8 @@ export function ResultView({
           rows={result.teams.map((team) => ({
             key: String(team.teamNumber),
             highlight: team.rank === 1,
-            cardTarget: cardFor(team.playerIds, teamLabel(team.teamNumber, team.playerIds, nameOf)),
-            cells: [team.rank, teamLabel(team.teamNumber, team.playerIds, nameOf), team.totalPoints],
+            cardTarget: cardFor(team.playerIds, teamLabel(team.teamNumber, team.playerIds, nameOf, teamNameOf)),
+            cells: [team.rank, teamLabel(team.teamNumber, team.playerIds, nameOf, teamNameOf), team.totalPoints],
           }))}
         />
       );

@@ -79,4 +79,21 @@ describe('TeeShotPicker', () => {
     expect(screen.getByTestId('tee-shot-team-2')).toBeTruthy();
     expect(screen.getAllByText(teeShotsT('teamLabel', { team: 2 }), { exact: false })).toHaveLength(1);
   });
+
+  it('#2479: et lag med navn står med navnet i overskriften', async () => {
+    await render(
+      <TeeShotPicker
+        holeNumber={16}
+        gameMode="texas_scramble"
+        minimum={4}
+        teams={[TEAM, team(2, ['kari', 'ola'])]}
+        rows={ROWS}
+        disabled={false}
+        onPick={jest.fn()}
+        teamNameOf={(n) => (n === 2 ? 'Slicerne' : `Lag ${n}`)}
+      />,
+    );
+    expect(screen.getByText(`Slicerne · ${teeShotsT('question')}`)).toBeTruthy();
+    expect(screen.getByText(`Lag 1 · ${teeShotsT('question')}`)).toBeTruthy();
+  });
 });

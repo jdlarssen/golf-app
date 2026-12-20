@@ -13,13 +13,16 @@ export function TeeShotOrganizerNotice({
   players,
   minimum,
   rows,
+  teamNameOf,
 }: {
   players: readonly BundlePlayer[];
   minimum: number;
   rows: readonly TeeShotRowLike[];
+  /** #2479: what a team is called (`teamNameOf(game)`). Without it every team is «Lag N». */
+  teamNameOf?: (teamNumber: number) => string;
 }) {
   const { colors } = useTheme();
-  const lines = teeShotOrganizerNotice(players, minimum, rows);
+  const lines = teeShotOrganizerNotice(players, minimum, rows, teamNameOf);
   if (lines.length === 0) return null;
   return (
     <View style={[styles.box, { backgroundColor: colors.warningSoft }]} testID="tee-shot-organizer">
@@ -45,15 +48,17 @@ export function TeeShotOrganizerNoticeLive({
   gameId,
   players,
   minimum,
+  teamNameOf,
 }: {
   gameId: string;
   players: readonly BundlePlayer[];
   minimum: number;
+  teamNameOf?: (teamNumber: number) => string;
 }) {
   const { rows, reload, loaded } = useTeamTeeShots(gameId, { enabled: true, failQuietly: true });
   useScoreCatchUp(gameId, noReload, { reloadTeeShots: reload });
   if (!loaded) return null;
-  return <TeeShotOrganizerNotice players={players} minimum={minimum} rows={rows} />;
+  return <TeeShotOrganizerNotice players={players} minimum={minimum} rows={rows} teamNameOf={teamNameOf} />;
 }
 
 const styles = StyleSheet.create({

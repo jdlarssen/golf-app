@@ -66,6 +66,7 @@ import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import { useTeamTeeShots } from '../lib/useTeamTeeShots';
 import { teeShotMinimum } from '../lib/teeShotTeams';
 import { TeeShotOrganizerNotice } from '../components/TeeShotOrganizerNotice';
+import { teamNameOf } from '../lib/teamDisplay';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, fraunces, interLine, useTheme } from '../theme';
@@ -197,7 +198,12 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
   const teeShotNotice =
     minTeeShots != null && teeShots.loaded ? (
       <View style={styles.teeShotNotice}>
-        <TeeShotOrganizerNotice players={bundle.players} minimum={minTeeShots} rows={teeShots.rows} />
+        <TeeShotOrganizerNotice
+          players={bundle.players}
+          minimum={minTeeShots}
+          rows={teeShots.rows}
+          teamNameOf={teamNameOf(bundle.game)}
+        />
       </View>
     ) : null;
 
