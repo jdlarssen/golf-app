@@ -1245,7 +1245,7 @@ export type Database = {
           start_type: string
           started_at: string | null
           status: Database["public"]["Enums"]["game_status"]
-          team_names: Json
+          team_names: NonNullable<Json>
           tee_box_id: string | null
           tee_interval_minutes: number | null
           timezone: string
@@ -1305,7 +1305,7 @@ export type Database = {
           start_type?: string
           started_at?: string | null
           status?: Database["public"]["Enums"]["game_status"]
-          team_names?: Json
+          team_names?: NonNullable<Json>
           tee_box_id?: string | null
           tee_interval_minutes?: number | null
           timezone?: string
@@ -1363,7 +1363,7 @@ export type Database = {
           start_type?: string
           started_at?: string | null
           status?: Database["public"]["Enums"]["game_status"]
-          team_names?: Json
+          team_names?: NonNullable<Json>
           tee_box_id?: string | null
           tee_interval_minutes?: number | null
           timezone?: string
