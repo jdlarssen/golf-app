@@ -24,9 +24,7 @@ export function CardStats({ grid, testID }: { grid: ScorecardGrid; testID: strin
       {shown.map((key) => (
         <View key={key} style={styles.item} testID={`${testID}-${key}`}>
           <ScoreShape strokes={PAR + SHAPE_OF[key]} par={PAR} display={groups[key]} size={30} toned tonedNumber />
-          <Text style={[styles.label, { color: colors.muted }]} numberOfLines={2}>
-            {CARD_STATS_TEXT.labels[key]}
-          </Text>
+          <Text style={[styles.label, { color: colors.muted }]}>{CARD_STATS_TEXT.shown[key]}</Text>
         </View>
       ))}
     </View>
