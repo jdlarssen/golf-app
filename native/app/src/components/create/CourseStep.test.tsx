@@ -13,8 +13,19 @@ import type { CourseChangeResult } from '../../data/courseChange';
 import type { CourseOption } from '../../data/createGame';
 import { CourseStep } from './CourseStep';
 import * as zoneModule from '../../lib/deviceTimeZone';
+import { toWeatherSteps } from '../../../../../lib/weather/forecastAt';
+import metAnswer from '../../../../../lib/weather/__fixtures__/met-compact-stiklestad-2026-12-20.json';
 
 jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
+// #2464 PR 2: værlinja under sonen spør serveren; her svarer mocken.
+const mockFetchCourseWeather = jest.fn();
+jest.mock('../../data/courseWeather', () => ({
+  fetchCourseWeather: (...args: unknown[]) => mockFetchCourseWeather(...args),
+}));
+beforeEach(() => {
+  mockFetchCourseWeather.mockReset();
+  mockFetchCourseWeather.mockResolvedValue(null);
+});
 
 // Torsdag 17. desember 2026 kl. 12.00.
 const NOW = new Date(2026, 11, 17, 12, 0).getTime();
@@ -528,5 +539,65 @@ describe('«Legg til tee» (kontrakt-tillegg 18.12)', () => {
   it('uten «Legg til tee» (cupen) står knappen ikke', async () => {
     await render(<CourseStep {...props({ courseId: 'losby' })} />);
     expect(screen.queryByTestId('create-tee-add')).toBeNull();
+  });
+});
+
+describe('#2464: været ved tee-off', () => {
+  // Samme lagrede MET-svar som nettets test (lib/weather/forecastAt.test.ts).
+  const STEPS = toWeatherSteps(metAnswer)!;
+  const MONDAY = new Date('2026-12-21T09:20:00.000Z');
+
+  it('står under sonen når en bane og «Senere» er valgt', async () => {
+    mockFetchCourseWeather.mockResolvedValue(STEPS);
+    await render(
+      <CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul', teeOff: MONDAY })} teeOffNow={{ value: false, onChange: jest.fn() }} />,
+    );
+    await openLine('teeoff');
+    const line = await screen.findByTestId('create-teeoff-weather');
+    expect(mockFetchCourseWeather).toHaveBeenCalledWith('losby');
+    expect(screen.getByTestId('create-teeoff-weather-temp')).toHaveTextContent('3°');
+    expect(screen.getByTestId('create-teeoff-weather-precip')).toHaveTextContent('0,2 mm');
+    expect(screen.getByLabelText('Lett regn')).toBeTruthy();
+    expect(screen.getByTestId('create-teeoff-weather-credit')).toHaveTextContent(/Værdata fra Meteorologisk institutt/);
+    expect(StyleSheet.flatten(screen.getByTestId('create-teeoff-weather-temp').props.style).fontVariant).toEqual(['tabular-nums']);
+
+    // Linja står rett under sonen.
+    const zone = screen.getByTestId('create-teeoff-zone');
+    const siblings = zone.parent!.children as unknown[];
+    expect(siblings.indexOf(line.parent === zone.parent ? line : line.parent!)).toBe(siblings.indexOf(zone) + 1);
+  });
+
+  it('står ikke når «Nå» er valgt', async () => {
+    mockFetchCourseWeather.mockResolvedValue(STEPS);
+    await render(
+      <CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul', teeOff: MONDAY })} teeOffNow={{ value: true, onChange: jest.fn() }} />,
+    );
+    await openLine('teeoff');
+    expect(screen.queryByTestId('create-teeoff-weather')).toBeNull();
+    expect(mockFetchCourseWeather).not.toHaveBeenCalled();
+  });
+
+  it('står ikke uten bane', async () => {
+    await render(<CourseStep {...props({ teeOff: MONDAY })} />);
+    await openLine('teeoff');
+    expect(screen.queryByTestId('create-teeoff-weather')).toBeNull();
+    expect(mockFetchCourseWeather).not.toHaveBeenCalled();
+  });
+
+  it('står ikke når serveren ikke har vær (feil eller uten nett gir null)', async () => {
+    mockFetchCourseWeather.mockResolvedValue(null);
+    await render(<CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul', teeOff: MONDAY })} />);
+    await openLine('teeoff');
+    await waitFor(() => expect(mockFetchCourseWeather).toHaveBeenCalled());
+    expect(screen.queryByTestId('create-teeoff-weather')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('står ikke for en dag utenfor varselet', async () => {
+    mockFetchCourseWeather.mockResolvedValue(STEPS);
+    await render(<CourseStep {...props({ courseId: 'losby', teeBoxId: 'gul', teeOff: new Date('2027-01-04T09:00:00.000Z') })} />);
+    await openLine('teeoff');
+    await waitFor(() => expect(mockFetchCourseWeather).toHaveBeenCalled());
+    expect(screen.queryByTestId('create-teeoff-weather')).toBeNull();
   });
 });
