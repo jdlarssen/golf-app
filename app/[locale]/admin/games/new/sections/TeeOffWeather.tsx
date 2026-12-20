@@ -84,8 +84,9 @@ export function TeeOffWeather({ courseId, teeOffIso }: { courseId: string; teeOf
         </span>
       </p>
       {/* The link stays inline in the sentence, as on the artboard. Its
-          padding makes the target 47 px tall without moving the lines. */}
-      <p className="mt-1 font-sans text-xs leading-[1.45] text-muted">
+          padding makes the target 47 px tall without moving the lines, and
+          the 16 px margin keeps that target off the weather row above. */}
+      <p className="mt-4 font-sans text-xs leading-[1.45] text-muted">
         <a
           href={YR_URL}
           target="_blank"

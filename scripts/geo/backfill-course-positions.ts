@@ -10,9 +10,13 @@
  *   npx tsx --env-file=.env.staging.local --tsconfig scripts/tsconfig.json \
  *     scripts/geo/backfill-course-positions.ts
  *
- *   # Write the places of the chosen courses:
+ *   # Write the places the owner accepted, exactly as the list showed them:
  *   npx tsx --env-file=.env.staging.local --tsconfig scripts/tsconfig.json \
- *     scripts/geo/backfill-course-positions.ts --apply --ids <id>,<id>
+ *     scripts/geo/backfill-course-positions.ts --apply --set '<id>:<lat>,<lng>;<id>:<lat>,<lng>'
+ *
+ * The list ends with the `--set` value for every hit; drop the rows the
+ * owner said no to. `--apply` writes those numbers and looks nothing up, so
+ * what lands is what the owner saw.
  *
  * Staging first, always. Against production the list is read by the
  * orchestrator after merge and shown to the owner; `--apply --prod` runs only
@@ -39,8 +43,22 @@ process.env.NEXT_PUBLIC_APP_VERSION ||= version;
 const args = process.argv.slice(2);
 const apply = args.includes('--apply');
 const wantProd = args.includes('--prod');
-const idsArg = args[args.indexOf('--ids') + 1];
-const ids = args.includes('--ids') && idsArg ? idsArg.split(',').map((s) => s.trim()).filter(Boolean) : [];
+const setArg = args.includes('--set') ? args[args.indexOf('--set') + 1] ?? '' : '';
+
+/** `<id>:<lat>,<lng>;…` → the places to write; throws on anything else. */
+function parseSet(value: string): Array<{ id: string; lat: number; lng: number }> {
+  return value
+    .split(';')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const m = /^([0-9a-f-]{36}):(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/i.exec(part);
+      const lat = Number(m?.[2]);
+      const lng = Number(m?.[3]);
+      if (!m || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Error(`--set: cannot read «${part}»`);
+      return { id: m[1], lat, lng };
+    });
+}
 
 const NOMINATIM_GAP_MS = 1200;
 let lastCall = 0;
@@ -61,20 +79,31 @@ async function main() {
   if (apply) {
     const refusal = scriptTargetRefusal({ url, wantProd });
     if (refusal) throw new Error(refusal);
-    if (ids.length === 0) throw new Error('--apply needs --ids <id>,<id>: only the courses the owner accepted');
   }
   console.log(`[backfill-course-positions] ${apply ? 'writing to' : 'reading'} ${supabaseTargetOf(url)} (${new URL(url).host})`);
   const admin = createClient<Database>(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 
-  const { data: courses, error } = await admin
-    .from('courses')
-    .select('id, name, lat, lng')
-    .order('name');
-  if (error) throw new Error(error.message);
-  const todo = courses.filter((c) => c.lat === null && (!apply || ids.includes(c.id)));
-  if (apply && todo.length !== ids.length) {
-    throw new Error(`--ids names ${ids.length} courses, ${todo.length} of them exist without a place`);
+  if (apply) {
+    const places = parseSet(setArg);
+    if (places.length === 0) throw new Error("--apply needs --set '<id>:<lat>,<lng>;…': only the places the owner accepted");
+    for (const place of places) {
+      const [row] = expectAffected(
+        await admin
+          .from('courses')
+          .update({ lat: place.lat, lng: place.lng, position_source: 'osm', position_checked_at: new Date().toISOString() })
+          .eq('id', place.id)
+          .is('lat', null)
+          .select('id, name, lat, lng, position_source'),
+        `backfill ${place.id} (no course without a place has this id)`,
+      );
+      console.log(`[written] ${row.name}: ${row.lat}, ${row.lng} (${row.position_source})`);
+    }
+    return;
   }
+
+  const { data: courses, error } = await admin.from('courses').select('id, name, lat, lng').order('name');
+  if (error) throw new Error(error.message);
+  const todo = courses.filter((c) => c.lat === null);
 
   const rows: Array<{ course: (typeof todo)[number]; found: GeocodedCourse | null; games: number; greensKm: string }> = [];
   for (const course of todo) {
@@ -102,25 +131,10 @@ async function main() {
       } | ${games} | ${greensKm} | ${course.id} |`,
     );
   }
-  const hits = rows.filter((r) => r.found).length;
-  console.log(`\n${hits} av ${rows.length} baner uten sted fikk treff.`);
-
-  if (!apply) return;
-  for (const { course, found } of rows) {
-    if (!found) {
-      console.log(`[skip] ${course.name}: no hit, nothing written`);
-      continue;
-    }
-    const [row] = expectAffected(
-      await admin
-        .from('courses')
-        .update({ lat: found.lat, lng: found.lng, position_source: 'osm', position_checked_at: new Date().toISOString() })
-        .eq('id', course.id)
-        .is('lat', null)
-        .select('id, lat, lng, position_source'),
-      `backfill ${course.id}`,
-    );
-    console.log(`[written] ${course.name}: ${row.lat}, ${row.lng} (${row.position_source})`);
+  const hits = rows.filter((r) => r.found);
+  console.log(`\n${hits.length} av ${rows.length} baner uten sted fikk treff.`);
+  if (hits.length) {
+    console.log(`\n--set '${hits.map(({ course, found }) => `${course.id}:${found!.lat},${found!.lng}`).join(';')}'`);
   }
 }
 
