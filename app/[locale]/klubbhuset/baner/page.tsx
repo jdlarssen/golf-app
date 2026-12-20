@@ -55,12 +55,14 @@ export default async function KlubbhusBanerPage() {
         ]
           .filter(Boolean)
           .join(' · '),
+        data: { 'data-rounds-this-year': c.roundsThisYear, 'data-last-played': c.lastPlayedAt ?? '' },
       })),
       own: courses.own.map((c) => ({
         courseId: c.courseId,
         href: c.href,
         name: c.name,
         line: `${size(c)} · ${t('addedOn', { date: formatShortOsloDayMonthLocale(c.createdAt, locale) })}`,
+        data: { 'data-created-at': c.createdAt },
       })),
       all: courses.all.map((c) => ({ courseId: c.courseId, href: c.href, name: c.name, line: size(c) })),
     };
