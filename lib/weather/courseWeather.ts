@@ -1,6 +1,6 @@
 import 'server-only';
 import { coursePosition } from '@/lib/geo/coursePosition';
-import type { WeatherStep } from './forecastAt';
+import type { WeatherStep } from './forecastWindow';
 import { locationforecast } from './locationforecast';
 
 /**

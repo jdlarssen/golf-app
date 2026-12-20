@@ -189,9 +189,9 @@ export function BasicsSection({
               )}
             </p>
           )}
-          {/* #2464: the weather at the course at tee-off, under the clock. */}
+          {/* #2464: the weather at the course for the round, under the clock. */}
           {teeOffNowChosen || !courseId ? null : (
-            <TeeOffWeather courseId={courseId} teeOffIso={teeOffIso(scheduledTeeOffAt, teeOffZone)} />
+            <TeeOffWeather courseId={courseId} teeOffIso={teeOffIso(scheduledTeeOffAt, teeOffZone)} zone={teeOffZone} />
           )}
           {teeOffNowChosen ? null : teeOffError ? (
             <p id={TEE_OFF_DESC_ID} role="alert" className={`${CARD_FIELD_ERROR} px-1`}>

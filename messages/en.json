@@ -801,7 +801,7 @@
       "creditNote": "The forecast gets sharper the closer you get to the round.",
       "temp": "{temp}°",
       "precip": "{mm} mm",
-      "precip6h": "{mm} mm in 6 h",
+      "window": "{from}–{to}:",
       "label": "Weather at tee-off",
       "symbols": {
         "clearsky": "Clear sky",
