@@ -6,7 +6,8 @@
  *
  * Ansvar: spillnavn (valgfritt), de sist brukte banene som kort med søk
  * (RecentCoursePicker), tee-knappene (TeeButtons), hurtigvalgene for tee-off
- * (TeeOffQuickPicks) og «Shotgun-start» (#2258). Begge skjemaene bruker denne
+ * (TeeOffQuickPicks), været ved tee-off (TeeOffWeather, #2464) og
+ * «Shotgun-start» (#2258). Begge skjemaene bruker denne
  * seksjonen, så de to flatene ikke kan skli fra hverandre.
  * Wizard-en skjuler navnefeltet i steg 2. «Synlighet under runden» og
  * «Sideturnering» bor i AdvancedSettingsSection — begge flatene går dit
@@ -27,6 +28,7 @@ import type { RecentCourse } from '@/lib/wizard/recentCourseCards';
 import { RecentCoursePicker } from './RecentCoursePicker';
 import { TeeButtons } from './TeeButtons';
 import { TeeOffQuickPicks } from './TeeOffQuickPicks';
+import { TeeOffWeather } from './TeeOffWeather';
 import { teeOffIso } from '@/lib/wizard/readyChecklistRules';
 import { zoneOffsetLabel } from '@/lib/format/zoneTime';
 
@@ -186,6 +188,10 @@ export function BasicsSection({
                 state.teeOffZoneSource,
               )}
             </p>
+          )}
+          {/* #2464: the weather at the course at tee-off, under the clock. */}
+          {teeOffNowChosen || !courseId ? null : (
+            <TeeOffWeather courseId={courseId} teeOffIso={teeOffIso(scheduledTeeOffAt, teeOffZone)} />
           )}
           {teeOffNowChosen ? null : teeOffError ? (
             <p id={TEE_OFF_DESC_ID} role="alert" className={`${CARD_FIELD_ERROR} px-1`}>

@@ -23,6 +23,10 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 
 ---
 
+## `courses` place (0269, #2464)
+
+- `courses.lat` / `lng` (double precision, both or neither), `position_source` (`'osm'` or `'players'`) and `position_checked_at` (set once the name is looked up, hit or miss; null = look it up next time). Only the server and admins write them (`guard_courses_fixed_columns`); a new name clears a place that came from the map. Courses that existed before 0269 are stamped as checked.
+
 ## `courses.fixed_at` and `course_change_proposals` (0265, #3104)
 
 - `courses.fixed_at` set = a fixed course («fast bane»); `fixed_by` is the admin who took it in, null when a round by someone other than the creator fixed it (trigger `games_fix_course_on_foreign_use`). Only admins and our own SECURITY DEFINER code change `fixed_at`, `fixed_by` or `created_by` (`guard_courses_fixed_columns`).
