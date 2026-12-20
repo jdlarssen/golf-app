@@ -1,7 +1,10 @@
 // #3042 K16-3: ordene i statistikken under kortet etter runden. Ordene for
 // birdie, par og bogey er hullsidens (`TERM_LABELS`), så de leses likt.
+// Under formene står «Dobbel», som på knappene på hullsiden (`SHORT_LABELS`):
+// med fem grupper er hver bare 60 pt bred, og «Dobbeltbogey» ble delt midt i
+// ordet. Skjermleseren får hele ordet.
 import type { CardStrokeGroups } from '../../../../lib/scorecard/cardStats';
-import { TERM_LABELS } from './strokeTermText';
+import { SHORT_LABELS, TERM_LABELS } from './strokeTermText';
 
 export const CARD_STATS_TEXT = {
   /** Skjermleserens innledning før tallene. */
@@ -12,6 +15,14 @@ export const CARD_STATS_TEXT = {
     par: TERM_LABELS.par,
     bogey: TERM_LABELS.bogey,
     double: 'Dobbeltbogey eller verre',
+  } satisfies Record<keyof CardStrokeGroups, string>,
+  /** Det som står under formene. */
+  shown: {
+    eagle: 'Eagle eller bedre',
+    birdie: TERM_LABELS.birdie,
+    par: TERM_LABELS.par,
+    bogey: TERM_LABELS.bogey,
+    double: `${SHORT_LABELS.doubleBogey} eller verre`,
   } satisfies Record<keyof CardStrokeGroups, string>,
 } as const;
 
