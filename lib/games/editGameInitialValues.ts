@@ -7,6 +7,7 @@ import {
 } from '@/lib/scoring/sideTournamentConfig';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 import { safeParsePrizes } from '@/lib/games/prizes';
+import { parseTeamNames } from '@/lib/games/teamNames';
 import { readMinTeeShots } from '@/lib/games/teeShots';
 import { isClubTournament } from './registration';
 import { canRepeatWeekly } from './weeklyRepeat';
@@ -31,7 +32,7 @@ import { OSLO_ZONE, formatDateTimeLocalInZone, resolveTimeZone } from '@/lib/for
  * `editGameInitialValues.test.ts` checks it against the update's columns.
  */
 export const EDIT_FORM_COLUMNS =
-  'id, name, status, course_id, courses(name), tee_box_id, scheduled_tee_off_at, start_type, hcp_allowance_pct, require_peer_approval, score_visibility, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, side_disabled_categories, game_mode, mode_config, registration_mode, registration_type, let_friends_skip_gate, entry_fee_kr, payment_link, prizes, repeat_weekly, tee_interval_minutes, registration_cap, signup_deadline, waitlist_enabled, timezone';
+  'id, name, status, course_id, courses(name), tee_box_id, scheduled_tee_off_at, start_type, hcp_allowance_pct, require_peer_approval, score_visibility, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, side_disabled_categories, game_mode, mode_config, registration_mode, registration_type, let_friends_skip_gate, entry_fee_kr, payment_link, prizes, repeat_weekly, tee_interval_minutes, registration_cap, signup_deadline, waitlist_enabled, timezone, team_names';
 
 /**
  * What both edit pages select: the form's columns plus the club, cup and league
@@ -106,6 +107,9 @@ export type EditGameRow = {
   // #2451 — minutes between the flights. Optional like repeat_weekly: the
   // rematch row does not carry it, and a new round starts on the default.
   tee_interval_minutes?: number | null;
+  // #2479 — the teams' names (jsonb). Optional like tee_interval_minutes: the
+  // edit pages select it, the rematch row does not.
+  team_names?: unknown;
   // #1385 — koblings-kolonnene. Begge redigeringsrutene selekterer
   // `group_id` og `tournament_id` (admin-edit-ruta også `league_round_id`,
   // for veiviser-intent og fail-closed på cup/liga, se
@@ -266,6 +270,7 @@ export function buildEditInitialValues(
     tee_off_now: teeOffNowDraft(game),
     ...repeatWeeklyValues(game),
     ...teeIntervalValues(game),
+    ...(game.team_names !== undefined ? { team_names: parseTeamNames(game.team_names) } : {}),
     hcp_allowance_pct: String(game.hcp_allowance_pct),
     require_peer_approval: game.require_peer_approval,
     score_visibility: game.score_visibility,

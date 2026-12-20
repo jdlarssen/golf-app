@@ -1337,6 +1337,9 @@
         "sidesHeading": "Sides",
         "sidesDescription": "Matchplay is 1v1. Assign one player to Side 1 and one to Side 2. Players without a side are not in the match.",
         "sideTeamLabel": "Side {team}",
+        "teamNameLabel": "Name of team {team}",
+        "sideNameLabel": "Name of side {team}",
+        "teamNameHint": "Tap the name to change it",
         "teamsHeading": "Teams",
         "teamsDescTeamMatchplay": "Two sides of 2 players. Each side must have exactly 2 players.",
         "teamsDescParStableford": "Up to {maxTeams} teams of 2. Each team must have either 0 or 2 players. Empty teams are not published.",
@@ -1847,7 +1850,7 @@
       }
     },
     "errors": {
-      "blocked_word": "The round name or a prize has a word that is not allowed in Tørny. Pick another.",
+      "blocked_word": "The round name, a prize or a team name has a word that is not allowed in Tørny. Pick another.",
       "text_too_long": "The round name is too long. Use at most 120 characters.",
       "name_required": "The game must have a name.",
       "course_required": "Choose a course.",
@@ -1885,6 +1888,8 @@
       "bad_signup_deadline": "The signup deadline is invalid. Pick the date and time again.",
       "signup_deadline_after_tee_off": "The signup deadline must be before tee-off.",
       "registration_cap_below_held": "{held, plural, one {# player is} other {# players are}} already in, so the number of spots can't be lower.",
+      "team_name_too_short": "A team name needs at least 3 characters.",
+      "team_name_too_long": "A team name can have at most 40 characters.",
       "unexpected": "Couldn't save the game ({code}). The course, time, format and players are still as you set them, so give it another go."
     },
     "page": {

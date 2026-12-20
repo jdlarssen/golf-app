@@ -68,6 +68,7 @@ export type PersistedInitialValues = Pick<
   | 'repeat_weekly'
   | 'start_type'
   | 'tee_interval_minutes'
+  | 'team_names'
   | 'hcp_allowance_pct'
   | 'require_peer_approval'
   | 'score_visibility'
@@ -259,6 +260,9 @@ export function wizardDraftFromState({
       // #2451: optional, so an older draft without it starts on the default
       // (10), and WIZARD_DRAFT_VERSION stays.
       tee_interval_minutes: state.teeIntervalMinutes,
+      // #2479: optional, so an older draft without it reads as no names, and
+      // WIZARD_DRAFT_VERSION stays.
+      team_names: Object.keys(state.teamNames).length > 0 ? state.teamNames : undefined,
       hcp_allowance_pct: String(state.hcpAllowance),
       require_peer_approval: state.requirePeerApproval,
       // #1400: controlled state siden synlighets-valget måtte overleve en

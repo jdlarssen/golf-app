@@ -748,6 +748,16 @@ export function useGameFormState({
       ? DEFAULT_TEE_INTERVAL_MINUTES
       : initialValues.tee_interval_minutes,
   );
+  // #2479: the teams' names, team number → what the organiser typed. A team
+  // without a key is «Lag N». «Rediger spill» opens with what is stored. Not in
+  // a cup match: its sides are the cup's teams (`teamNamesAllowed`).
+  const [teamNames, setTeamNames] = useState<Record<number, string>>(
+    initialValues?.team_names ?? {},
+  );
+  const setTeamName = useCallback((team: number, name: string) => {
+    setTeamNames((cur) => ({ ...cur, [team]: name }));
+  }, []);
+  const teamNamesAllowed = !initialValues?.tournament_id;
   const initialScoreVisibility: 'live' | 'reveal' =
     initialValues?.score_visibility === 'reveal' ? 'reveal' : 'live';
   const lockScoreVisibility = initialValues?.lock_score_visibility ?? false;
@@ -2209,6 +2219,10 @@ export function useGameFormState({
     teeOffNow,
     setTeeOffNow,
     allowTeeOffNow,
+    // #2479
+    teamNames,
+    setTeamName,
+    teamNamesAllowed,
     // #2451
     teeIntervalMinutes,
     setTeeIntervalMinutes,

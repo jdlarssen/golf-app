@@ -1909,6 +1909,14 @@ function FormDataInputs({
           a publish and to «Lagre som utkast», also from a step where the part
           is not drawn. Empty when the round has no start times. */}
       <input type="hidden" name="tee_interval_minutes" value={state.teeIntervalForSave ?? ''} />
+      {/* #2479: the teams' names, always mounted (#1011); the payload keeps the
+          named teams that have players. */}
+      {state.teamNamesAllowed &&
+        Object.entries(state.teamNames).map(([team, name]) =>
+          name.trim() ? (
+            <input key={team} type="hidden" name={`team_name_${team}`} value={name} />
+          ) : null,
+        )}
       {/* #2258: «Shotgun-start» lives in BasicsSection (step 3, no name); the
           mirror here carries it to a publish from any step. */}
       <input type="hidden" name="start_type" value={startType} />

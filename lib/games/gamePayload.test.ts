@@ -1401,6 +1401,38 @@ describe('buildGameInsertPayload — texas_scramble (issue #44)', () => {
     return fd({ ...base, ...extras });
   }
 
+  // #2479: the teams' names.
+  describe('team_names (#2479)', () => {
+    const four = [
+      { userId: 'a', team: 1 },
+      { userId: 'b', team: 1 },
+      { userId: 'c', team: 2 },
+      { userId: 'd', team: 2 },
+    ];
+    const build = (extras: Record<string, string>) =>
+      buildGameInsertPayload(texasFd({ teamSize: '2', handicapPct: '25', players: four, extras }), 'publish');
+
+    it('keeps the named teams that have players, trimmed, as text keys', () => {
+      const result = build({ team_name_1: '  Slicerne ', team_name_2: '', team_name_3: 'Tomme' });
+      expect(result.errorCode).toBeUndefined();
+      expect(result.team_names).toEqual({ '1': 'Slicerne' });
+    });
+
+    it('no names gives {}', () => {
+      expect(build({}).team_names).toEqual({});
+    });
+
+    it('2 characters → team_name_too_short, 41 → team_name_too_long, 40 → ok', () => {
+      expect(build({ team_name_1: 'ab' }).errorCode).toBe('team_name_too_short');
+      expect(build({ team_name_1: 'x'.repeat(41) }).errorCode).toBe('team_name_too_long');
+      expect(build({ team_name_1: 'x'.repeat(40) }).team_names).toEqual({ '1': 'x'.repeat(40) });
+    });
+
+    it('a field that is not team_name_<positive number> is ignored', () => {
+      expect(build({ team_name_0: 'Null', team_name_x: 'Bokstav' }).team_names).toEqual({});
+    });
+  });
+
   it('publish med 2 lag à 2 spillere (team_size=2) → ok', () => {
     const result = buildGameInsertPayload(
       texasFd({

@@ -479,6 +479,8 @@ async function updateGameInternal(
       // #2451: posted by the wizard's mirror or GameForm's; null when the
       // round may not have start times (teeIntervalAllowed above).
       tee_interval_minutes: payload.tee_interval_minutes,
+      // #2479: the named teams with players; {} when no team has a name.
+      team_names: payload.team_names,
       status: nextStatus,
       // started_at is intentionally not touched — only D5's "Start runden nå"
       // flow transitions out of 'scheduled'.

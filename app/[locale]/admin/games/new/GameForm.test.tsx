@@ -695,9 +695,9 @@ describe('GameForm — lag-matchplay (#634)', () => {
     expect(screen.getByText(/to sider à 2 spillere/i)).toBeInTheDocument();
 
     // Eksakt to «Side N»-kort (lag 3/4 skjult for 2v2).
-    expect(screen.getByText('Side 1')).toBeInTheDocument();
-    expect(screen.getByText('Side 2')).toBeInTheDocument();
-    expect(screen.queryByText('Side 3')).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Side 1')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Side 2')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('Side 3')).not.toBeInTheDocument();
 
     // Ingen nedtrekkslister i side-delen (#2456): spillerne uten side står
     // samlet, og trykk på en spiller gir «Flytt hit» på hver side.

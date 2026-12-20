@@ -1337,6 +1337,9 @@
         "sidesHeading": "Sider",
         "sidesDescription": "Matchplay er 1v1. Tilordne én spiller til Side 1 og én til Side 2. Spillere uten side er ikke med i matchen.",
         "sideTeamLabel": "Side {team}",
+        "teamNameLabel": "Navn på lag {team}",
+        "sideNameLabel": "Navn på side {team}",
+        "teamNameHint": "Trykk på navnet for å endre",
         "teamsHeading": "Lag",
         "teamsDescTeamMatchplay": "To sider à 2 spillere. Hver side må ha eksakt 2 spillere.",
         "teamsDescParStableford": "Inntil {maxTeams} lag à 2 spillere. Hvert lag må ha enten 0 eller 2 spillere. Tomme lag publiseres ikke.",
@@ -1847,7 +1850,7 @@
       }
     },
     "errors": {
-      "blocked_word": "Rundenavnet eller en premie har et ord som ikke er lov i Tørny. Velg et annet.",
+      "blocked_word": "Rundenavnet, en premie eller et lagnavn har et ord som ikke er lov i Tørny. Velg et annet.",
       "text_too_long": "Rundenavnet er for langt. Bruk høyst 120 tegn.",
       "name_required": "Spillet må ha et navn.",
       "course_required": "Velg en bane.",
@@ -1885,6 +1888,8 @@
       "bad_signup_deadline": "Påmeldingsfristen er ugyldig. Velg dato og klokkeslett på nytt.",
       "signup_deadline_after_tee_off": "Påmeldingsfristen må være før tee-off.",
       "registration_cap_below_held": "{held, plural, one {# spiller er} other {# spillere er}} alt med, så antall plasser kan ikke være lavere.",
+      "team_name_too_short": "Et lagnavn må ha minst 3 tegn.",
+      "team_name_too_long": "Et lagnavn kan ha høyst 40 tegn.",
       "unexpected": "Klarte ikke å lagre spillet ({code}). Bane, tid, format og spillere står som du satte dem, så prøv en gang til."
     },
     "page": {
