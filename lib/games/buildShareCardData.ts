@@ -42,6 +42,8 @@ export type ShareCardRow = {
    * name to first names from these (#2319).
    */
   memberNames: string[];
+  /** #2479: the team's own name, when the organiser gave it one; the card's row shows it. */
+  teamName?: string;
   /** Mode-framed score, structured for locale-aware rendering in the route. */
   score: ShareCardScore;
   /** True when this row is the sharer (for podium-row highlight). */
@@ -72,9 +74,11 @@ export type ShareCardMatchHeadline =
 
 /** One side of a matchplay card (#2319). */
 export type ShareCardMatchSide = {
-  /** Members joined with « / ». */
+  /** Members joined with « / », or the side's name (#2479). */
   name: string;
   memberNames: string[];
+  /** #2479: the side's own name outside a cup; the card's row shows it. */
+  teamName?: string;
   /** False on both sides when the match is halved or has no result yet. */
   won: boolean;
 };
@@ -427,6 +431,9 @@ function buildPlacementModel(
       (c.teamNumber !== undefined ? teamNames[c.teamNumber] : undefined) ??
       resolveTeamName(c.userIds, nameByUserId, playerFallback),
     memberNames: resolveMemberNames(c.userIds, nameByUserId, playerFallback),
+    ...(c.teamNumber !== undefined && teamNames[c.teamNumber] !== undefined
+      ? { teamName: teamNames[c.teamNumber] }
+      : {}),
     score: c.score,
     isSharer: sharerId !== null && c.userIds.includes(sharerId),
     ...(withUserIds
@@ -562,6 +569,9 @@ function buildMatchplayMatch(
       teamNames[ids === side1UserIds ? 1 : 2] ??
       resolveTeamName([...ids], nameByUserId, playerFallback),
     memberNames: resolveMemberNames(ids, nameByUserId, playerFallback),
+    ...(teamNames[ids === side1UserIds ? 1 : 2] !== undefined
+      ? { teamName: teamNames[ids === side1UserIds ? 1 : 2] }
+      : {}),
     won,
   });
 

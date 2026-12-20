@@ -84,6 +84,11 @@ export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? '';
 }
 
+/** #2479: a row's name: the team's own name when it has one, else `rowDisplayName`. */
+export function cardRowName(row: { memberNames: readonly string[]; teamName?: string }): string {
+  return row.teamName ?? rowDisplayName(row.memberNames);
+}
+
 /**
  * The name on one row: the members joined with « / ». A joined name longer
  * than a row's line budget is shortened to first names, so a row takes at most
@@ -156,10 +161,10 @@ const FOOTER_AIR = 40;
 function rowNames(model: ShareCardModel | null, unplaced: boolean): string[] {
   if (model === null) return [];
   if (model.band === 'matchplay') {
-    return model.match ? model.match.sides.map((s) => rowDisplayName(s.memberNames)) : [];
+    return model.match ? model.match.sides.map(cardRowName) : [];
   }
   // A league flight lists every player in the flight (#2850); the rest show three.
-  return (unplaced ? model.podium : model.podium.slice(0, 3)).map((r) => rowDisplayName(r.memberNames));
+  return (unplaced ? model.podium : model.podium.slice(0, 3)).map(cardRowName);
 }
 
 export function shareCardHeight(
