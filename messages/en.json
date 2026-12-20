@@ -6949,7 +6949,6 @@
       "playedLabel": "You have played",
       "ownLabel": "You added",
       "hitsLabel": "Matches",
-      "hitsCount": "{count, plural, one {# match} other {# matches}}",
       "size": "{holes, plural, one {# hole} other {# holes}} · par {par}",
       "roundsThisYear": "{count, plural, one {# round this year} other {# rounds this year}}",
       "lastPlayed": "last played {date}",

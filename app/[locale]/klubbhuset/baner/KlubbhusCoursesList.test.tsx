@@ -1,43 +1,37 @@
 import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import type { KlubbhusCourses } from '@/lib/courses/klubbhusCourses';
-import { KlubbhusCoursesList } from './KlubbhusCoursesList';
+import { KlubbhusCoursesList, type CourseListLabels, type CourseListRows } from './KlubbhusCoursesList';
 
 // Type C render test for the Baner list in Klubbhuset (#2495): the two groups,
 // «Rett banen» inside the row's one link, the search swapping the groups for
 // matches and back, and the error box with the doors still there. Asserts on
-// data-testid/role/href only, never on Norwegian copy. Which rounds and
-// courses land in which group is Type A (`lib/courses/klubbhusCourses.test.ts`).
+// data-testid/role/href only, never on copy; the labels are placeholders. Which
+// rounds and courses land in which group is Type A
+// (`lib/courses/klubbhusCourses.test.ts`).
 
-const BYNESET = {
-  courseId: 'a',
-  name: 'Byneset North',
-  slug: 'byneset',
-  holeCount: 18,
-  par: 72,
-  href: '/baner/byneset?kilde=baner',
-};
+const BYNESET = { courseId: 'a', name: 'Byneset North', href: '/baner/byneset?kilde=baner', line: 'a-line' };
 const OPPDAL = {
   courseId: 'b',
   name: 'Oppdal Golfklubb',
-  slug: 'oppdal',
-  holeCount: 18,
-  par: 72,
   href: '/baner/oppdal/rett?next=%2Fklubbhuset%2Fbaner',
+  line: 'b-line',
 };
-const STIKLESTAD = {
-  courseId: 'c',
-  name: 'Stiklestad Golfbane',
-  slug: 'stiklestad',
-  holeCount: 9,
-  par: 35,
-  href: '/baner/stiklestad?kilde=baner',
-};
+const STIKLESTAD = { courseId: 'c', name: 'Stiklestad Golfbane', href: '/baner/stiklestad?kilde=baner', line: 'c-line' };
 
-const COURSES: KlubbhusCourses = {
-  played: [{ ...BYNESET, roundsThisYear: 6, lastPlayedAt: '2026-11-01T08:00:00Z' }],
-  own: [{ ...OPPDAL, createdAt: '2026-09-12T10:00:00Z' }],
-  all: [BYNESET, OPPDAL, STIKLESTAD],
+const ROWS: CourseListRows = { played: [BYNESET], own: [OPPDAL], all: [BYNESET, OPPDAL, STIKLESTAD] };
+
+const LABELS: CourseListLabels = {
+  searchLabel: 'search-label',
+  searchPlaceholder: 'search-placeholder',
+  playedLabel: 'played-label',
+  ownLabel: 'own-label',
+  hitsLabel: 'hits-label',
+  playedEmpty: 'played-empty',
+  ownEmpty: 'own-empty',
+  noMatch: 'no-match',
+  fix: 'fix',
+  seeAll: 'see-all',
+  add: 'add',
 };
 
 const rowIds = (testId: string) =>
@@ -45,7 +39,7 @@ const rowIds = (testId: string) =>
 
 describe('KlubbhusCoursesList (#2495)', () => {
   it('shows the groups, swaps them for matches while you search, and shows an error box on a failed read', () => {
-    const { rerender } = render(<KlubbhusCoursesList courses={COURSES} />);
+    const { rerender } = render(<KlubbhusCoursesList rows={ROWS} labels={LABELS} />);
 
     expect(rowIds('klubbhus-course-played-row')).toEqual(['a']);
     expect(screen.getByTestId('klubbhus-course-played-row')).toHaveAttribute('href', BYNESET.href);
@@ -76,7 +70,7 @@ describe('KlubbhusCoursesList (#2495)', () => {
     expect(screen.getByTestId('klubbhus-course-add')).toHaveAttribute('href', '/opprett-bane?kilde=baner');
 
     // A failed read (#2490): the error box, no groups, the search and the doors.
-    rerender(<KlubbhusCoursesList courses={null} />);
+    rerender(<KlubbhusCoursesList rows={null} labels={LABELS} />);
     expect(screen.getByTestId('klubbhus-courses-error')).toBeInTheDocument();
     expect(screen.queryByTestId('klubbhus-courses-played')).toBeNull();
     expect(screen.getByRole('searchbox')).toBeInTheDocument();

@@ -6949,7 +6949,6 @@
       "playedLabel": "Du har spilt",
       "ownLabel": "Du har lagt inn",
       "hitsLabel": "Treff",
-      "hitsCount": "{count} treff",
       "size": "{holes} hull · par {par}",
       "roundsThisYear": "{count, plural, one {# runde i år} other {# runder i år}}",
       "lastPlayed": "sist spilt {date}",
