@@ -599,11 +599,20 @@ describe('GameHome — startbilletten (#2255)', () => {
   });
 
   // #3113: etter runden åpner «Scorekort» kortene til alle i runden. En som
-  // ikke spilte (arrangøren), får eget kort-skjermen som før.
+  // ikke spilte (arrangøren), får eget kort-skjermen som før. #3042 K16-4: en
+  // admin som ikke spilte, får kortene, og mens adminsvaret hentes, venter
+  // kortskjermen på det.
+  const spilte = [homePlayer({ userId: 'me' }), homePlayer({ userId: 'ola' })];
+  const ikkeMed = [homePlayer({ userId: 'ola' }), homePlayer({ userId: 'kari' })];
   it.each([
-    ['deltaker i en avsluttet runde', 'RoundCard', [homePlayer({ userId: 'me' }), homePlayer({ userId: 'ola' })]],
-    ['arrangør som ikke spilte', 'Scorecard', [homePlayer({ userId: 'ola' }), homePlayer({ userId: 'kari' })]],
-  ])('%s: «Scorekort» går til %s', async (_case, target, players) => {
+    ['deltaker i en avsluttet runde', 'RoundCard', spilte, null],
+    ['arrangør som ikke spilte', 'Scorecard', ikkeMed, false],
+    ['admin som ikke spilte', 'RoundCard', ikkeMed, true],
+    ['en som ikke spilte, mens adminsvaret hentes', 'RoundCard', ikkeMed, 'venter'],
+  ] as const)('%s: «Scorekort» går til %s', async (_case, target, players, admin) => {
+    mockFetchOwnProfile.mockClear();
+    if (admin === true) mockFetchOwnProfile.mockImplementationOnce(() => Promise.resolve({ isAdmin: true }));
+    if (admin === 'venter') mockFetchOwnProfile.mockImplementationOnce(() => new Promise(() => undefined));
     mockState.bundle = homeBundle({
       game: { id: 'game-1', status: 'finished', modeConfig: { kind: 'stableford', team_size: 1 }, createdBy: 'me' },
       players,
@@ -618,6 +627,10 @@ describe('GameHome — startbilletten (#2255)', () => {
     );
 
     await waitFor(() => expect(screen.getByTestId('game-tiles')).toBeTruthy());
+    // Adminsvaret hentes bare for en som ikke spilte, og må ha landet før trykket.
+    if (admin === null) expect(mockFetchOwnProfile).not.toHaveBeenCalled();
+    else await waitFor(() => expect(mockFetchOwnProfile).toHaveBeenCalled());
+    await act(async () => undefined);
     await fireEvent.press(screen.getByTestId('open-scorecard'));
     expect(navigation.navigate).toHaveBeenLastCalledWith(target, { gameId: 'game-1' });
   });

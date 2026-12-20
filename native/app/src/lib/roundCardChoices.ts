@@ -5,8 +5,9 @@
 // rader og selve skjermen spør den samme funksjonen, så de tre kan ikke være
 // uenige om hvem som ser kortene. RLS er den ekte porten (`scores select
 // gating per mode`, låst i `supabase/tests/scores_finished_game_select_rls_test.sql`):
-// en deltaker leser alle slag i et avsluttet spill, en arrangør som ikke spiller
-// får ingen.
+// en deltaker leser alle slag i et avsluttet spill, og en admin leser alle slag
+// (`is_admin()`, første gren). En arrangør som verken spiller eller er admin,
+// får ingen (#3042 K16-4).
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { GameBundle } from '../data/gameBundle';
@@ -90,19 +91,53 @@ export function roundCardStart(
 /** Hvorfor kortene ikke vises. */
 export type RoundCardBlock = 'not-finished' | 'not-player' | 'unsupported';
 
+/** Det porten vet om seeren utover id-en. */
+export interface RoundCardViewer {
+  /**
+   * `users.is_admin` (`useIsAdmin`). `null` mens svaret hentes, og uten svar
+   * slipper porten ingen inn som ikke spiller.
+   */
+  isAdmin?: boolean | null;
+}
+
 /**
- * `null` når kortene vises: runden er avsluttet, du står i spillet, formatet
- * føres i appen, og kampen har egne slag (ikke avledet, #2752). En som har
- * trukket seg, står fortsatt i spillet og får slagene av RLS.
+ * `null` når kortene vises: runden er avsluttet, du står i spillet eller er
+ * admin, formatet føres i appen, og kampen har egne slag (ikke avledet, #2752).
+ * En som har trukket seg, står fortsatt i spillet og får slagene av RLS.
  */
-export function roundCardBlock(bundle: GameBundle, viewerId: string): RoundCardBlock | null {
+export function roundCardBlock(
+  bundle: GameBundle,
+  viewerId: string,
+  viewer: RoundCardViewer = {},
+): RoundCardBlock | null {
   if (!isScoringSupported(bundle.game) || isDerivedGame(bundle.game)) return 'unsupported';
   if (bundle.game.status !== 'finished') return 'not-finished';
-  if (!bundle.players.some((player) => player.userId === viewerId)) return 'not-player';
+  if (viewer.isAdmin !== true && !bundle.players.some((player) => player.userId === viewerId)) {
+    return 'not-player';
+  }
   return null;
 }
 
 /** Vises kortene? Svaret rundesiden og tavla spør om. */
-export function roundCardOpen(bundle: GameBundle, viewerId: string): boolean {
-  return roundCardBlock(bundle, viewerId) === null;
+export function roundCardOpen(bundle: GameBundle, viewerId: string, viewer: RoundCardViewer = {}): boolean {
+  return roundCardBlock(bundle, viewerId, viewer) === null;
+}
+
+/**
+ * Avgjør adminsvaret porten? Bare for en som ikke spiller, i en avsluttet
+ * runde der kortene ellers vises. Da hentes svaret, og kortskjermen venter på
+ * det. For alle andre hentes ingenting.
+ */
+export function roundCardAwaitsAdmin(bundle: GameBundle, viewerId: string): boolean {
+  return roundCardBlock(bundle, viewerId) === 'not-player';
+}
+
+/**
+ * Går «Scorekort» på rundesiden til kortene? Ja når porten er åpen, og mens
+ * adminsvaret hentes: da venter kortskjermen på svaret i stedet for at et
+ * tidlig trykk havner på eget kort. Ellers går flisa til eget kort, som før.
+ */
+export function roundCardFromTile(bundle: GameBundle, viewerId: string, viewer: RoundCardViewer): boolean {
+  if (roundCardOpen(bundle, viewerId, viewer)) return true;
+  return viewer.isAdmin == null && roundCardAwaitsAdmin(bundle, viewerId);
 }

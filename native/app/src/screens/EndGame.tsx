@@ -64,7 +64,6 @@ import { TeeShotOrganizerNoticeLive } from '../components/TeeShotOrganizerNotice
 import { fetchSideClaimsForFinish, finishCupRound, finishRound, type FinishClaim } from '../data/endGame';
 import type { BundlePlayer } from '../data/gameBundle';
 import { approveScorecard } from '../data/playerActions';
-import { fetchOwnProfile } from '../data/profile';
 import {
   fetchReminderPreview,
   sendReminder,
@@ -131,6 +130,7 @@ import {
 } from '../lib/rosterCopy';
 import { teeShotMinimum } from '../lib/teeShotTeams';
 import { useGameBundle } from '../lib/useGameData';
+import { useIsAdmin } from '../lib/useIsAdmin';
 import { approvalHelpFor } from '../lib/endGameApproval';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
@@ -171,7 +171,10 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // glir ned sammen med arket i stedet for å forsvinne midt i animasjonen
   // (`WinnerSheet` holder plassen på samme måte).
   const [reportSlot, setReportSlot] = useState<FinishSlot | null>(null);
-  const isAdmin = useIsAdmin(userId);
+  // Til lås-linja på bekreft-steget. Fail-closed: `false` mens profilen lastes
+  // og ved feil. Da sier linja «Bare en administrator kan åpne runden igjen.»,
+  // som ikke lover noe.
+  const isAdmin = useIsAdmin(userId) === true;
   // #2283: det flightene har meldt inn, bare når en plass har hull.
   const finishClaims = useFinishClaims(
     gameId,
@@ -980,31 +983,6 @@ function useFinishClaims(
     reload();
   }, [reload]);
   return { claims, reload };
-}
-
-/**
- * Om den innloggede er admin, til lås-linja på bekreft-steget.
- *
- * Fail-closed: `false` mens profilen lastes og ved feil. Da sier linja «Bare
- * en administrator kan åpne runden igjen.», som ikke lover noe. Samme
- * `cancelled`-form som purre-panelets henting.
- */
-function useIsAdmin(userId: string): boolean {
-  const [isAdmin, setIsAdmin] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    fetchOwnProfile(userId)
-      .then((profile) => {
-        if (!cancelled) setIsAdmin(profile.isAdmin);
-      })
-      .catch(() => {
-        if (!cancelled) setIsAdmin(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
-  return isAdmin;
 }
 
 /**

@@ -7,9 +7,10 @@
 // Kari sier det samme som Kari så på sitt eget.
 //
 // Slagene er de lokale, seedet fra serveren når skjermen åpnes, som «Hull for
-// hull». Etter at runden er avsluttet gir RLS deltakerne alle slag i spillet,
-// så appen leser med spillerens egen sesjon. Porten (`roundCardBlock`) er den
-// samme som rundesiden og tavla spør.
+// hull». Etter at runden er avsluttet gir RLS deltakerne og admin alle slag i
+// spillet, så appen leser med seerens egen sesjon. Porten (`roundCardBlock`) er
+// den samme som rundesiden og tavla spør. En admin som ikke spiller (#3042
+// K16-4), ser et hjul til adminsvaret er kjent, og så kortene.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +23,7 @@ import { seedGameScores } from '../data/seedScores';
 import { effectiveTee } from '../lib/effectiveTee';
 import { playerCardFor } from '../lib/playerCard';
 import {
+  roundCardAwaitsAdmin,
   roundCardBlock,
   roundCardChoices,
   roundCardStart,
@@ -32,6 +34,7 @@ import { ROUND_CARD_TEXT, roundCardHeading, roundCardResultLine, roundCardSubtit
 import { SEED_FAILED_TEXT } from '../lib/seedCopy';
 import { scoresGameId } from '../lib/segmentRound';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
+import { useIsAdmin } from '../lib/useIsAdmin';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, TAP, interLine, useTheme } from '../theme';
@@ -52,6 +55,10 @@ export function RoundCard({ route, navigation }: ScreenProps<'RoundCard'>) {
   const { scores: localScores, reload } = useLocalScores(scoresId);
   // #2067: hullene en trukket kaptein førte, teller for laget, som på eget kort.
   const scores = useTeamScores(localScores, bundle);
+  // Står du ikke i spillet, avgjør adminsvaret om kortene vises. Til det er
+  // kjent står hjulet, så «Bare spillerne …» aldri blinker for en admin.
+  const awaitsAdmin = bundle != null && roundCardAwaitsAdmin(bundle, userId);
+  const isAdmin = useIsAdmin(userId, awaitsAdmin);
   // Et bytte i navneraden er lokalt: ingen ny skjerm, så tilbake går rett ut.
   const [chosen, setChosen] = useState<string | null>(null);
   // Hentingen av slagene, som «Hull for hull»: et hjul mens den pågår og ingen
@@ -74,7 +81,7 @@ export function RoundCard({ route, navigation }: ScreenProps<'RoundCard'>) {
     if (gameName) navigation.setOptions(kickerHeader(gameName, ROUND_CARD_TEXT.screenTitle));
   }, [navigation, gameName]);
 
-  if (!bundle || (seed === 'loading' && scores.length === 0)) {
+  if (!bundle || (seed === 'loading' && scores.length === 0) || (awaitsAdmin && isAdmin === null)) {
     return (
       <View style={ui.centered} testID="round-card-loading">
         {loading || bundle ? (
@@ -86,7 +93,7 @@ export function RoundCard({ route, navigation }: ScreenProps<'RoundCard'>) {
     );
   }
 
-  const block = roundCardBlock(bundle, userId);
+  const block = roundCardBlock(bundle, userId, { isAdmin });
   if (block) {
     return (
       <View style={ui.centered} testID="round-card-closed">

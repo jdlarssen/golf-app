@@ -122,6 +122,11 @@ beforeEach(() => {
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 // #2579: tavla vet hvem som ser den («DU», stripa), og stripa står over sikker sone.
 jest.mock('../session', () => ({ useSession: () => ({ userId: 'me', email: null }) }));
+// #3042 K16-4: adminsvaret, bare hentet for en seer som ikke spiller.
+const mockFetchOwnProfile = jest.fn((..._args: unknown[]): Promise<unknown> => Promise.resolve({ isAdmin: false }));
+jest.mock('../data/profile', () => ({
+  fetchOwnProfile: (...args: unknown[]) => mockFetchOwnProfile(...args),
+}));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
 // #2201: merk-lest har sin egen test; manuell mock i lib/__mocks__/.
 jest.mock('../lib/useMarkVisitRead');
@@ -334,6 +339,21 @@ describe('Leaderboard — kortet etter runden (#3113)', () => {
     await screen.findByTestId('solo-board');
     expect(screen.queryByTestId('board-row-mate-chevron')).toBeNull();
     expect(screen.getByTestId('board-row-mate').props.accessibilityRole).toBeUndefined();
+  });
+
+  // #3042 K16-4: RLS gir admin alle slag, så raden åpner kortet også for hen.
+  it('en admin som ikke spilte, får pila og åpner kortet til spilleren', async () => {
+    mockFetchOwnProfile.mockImplementationOnce(() => Promise.resolve({ isAdmin: true }));
+    mockBundleOverride.current = {
+      ...finished(),
+      players: mockBundle.players.map((player) =>
+        player.userId === 'me' ? { ...player, userId: 'annen' } : player,
+      ),
+    };
+    await renderLeaderboard();
+    await screen.findByTestId('board-row-mate-chevron');
+    await fireEvent.press(screen.getByTestId('board-row-mate'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('RoundCard', { gameId: GAME_ID, userId: 'mate' });
   });
 
   // PR 2: tavlene uten egen tavlevisning går samme vei til skjermen.
