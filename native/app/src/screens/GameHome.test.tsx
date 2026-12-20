@@ -653,12 +653,18 @@ describe('GameHome — startbilletten (#2255)', () => {
   });
 
   it('#3099: en Dubai-runde viser startklokka på rundens klokke, med «lokal tid» under', async () => {
+    // Faste klokkeslett (06:00Z = 10:00 i Dubai, UTC+4 uten sommertid), men
+    // datoen må holde seg i fremtiden slik at «i dag»-logikken (gameTicket.ts)
+    // ikke slår om til «Lokal tid» med stor forbokstav når ekte «i dag» en
+    // gang tar igjen en hardkodet dato (skjedde 2026-12-20, CI-vakt #3148).
+    const dubaiTeeOff = new Date(Date.now() + 2 * 86_400_000);
+    dubaiTeeOff.setUTCHours(6, 0, 0, 0);
     mockState.bundle = homeBundle({
       game: {
         id: 'game-1',
         status: 'active',
         modeConfig: { kind: 'stableford', team_size: 1 },
-        scheduledTeeOffAt: '2026-12-20T06:00:00.000Z',
+        scheduledTeeOffAt: dubaiTeeOff.toISOString(),
         startedAt: null,
         timezone: 'Asia/Dubai',
       },
