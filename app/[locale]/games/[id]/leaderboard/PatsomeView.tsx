@@ -1,5 +1,6 @@
 import type { JSX, ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { teamDisplayName, type TeamNames } from '@/lib/games/teamNames';
 import { Card } from '@/components/ui/Card';
 import { Medallion } from '@/components/ui/Medallion';
 import { Kicker } from '@/components/ui/Kicker';
@@ -63,6 +64,8 @@ export interface PatsomeViewProps {
    * referatet til.
    */
   footerSlot?: ReactNode;
+  /** #2479: the teams' names (games.team_names); a team without one is «Lag N». */
+  teamNames?: TeamNames;
 }
 
 const SEGMENT_LABELS: Record<PatsomeSegment, string> = {
@@ -112,6 +115,7 @@ export function PatsomeView({
   backHref = '/',
   chromeless = false,
   footerSlot,
+  teamNames,
 }: PatsomeViewProps): JSX.Element {
   const t = useTranslations('leaderboard');
   const isRevealHidden =
@@ -175,6 +179,7 @@ export function PatsomeView({
             key={team.teamNumber}
             team={team}
             playersById={playersById}
+            teamNames={teamNames}
             staggerIndex={i}
           />
         ))}
@@ -208,10 +213,13 @@ export function PatsomeView({
 function TeamRow({
   team,
   playersById,
+  teamNames,
   staggerIndex,
 }: {
   team: PatsomeTeamLine;
   playersById: Map<string, PatsomePlayerInfo>;
+  /** #2479: the teams' names; a team without one is «Lag N». */
+  teamNames?: TeamNames;
   staggerIndex: number;
 }) {
   const t = useTranslations('leaderboard');
@@ -253,7 +261,7 @@ function TeamRow({
           {/* Lag-info + segment-delsummer */}
           <div className="min-w-0 flex-1">
             <p className="font-serif text-[17px] font-medium tracking-[-0.005em] text-text truncate">
-              {t('common.teamLabel', { number: team.teamNumber })}
+              {teamDisplayName(teamNames, team.teamNumber, (n) => t('common.teamLabel', { number: n }))}
             </p>
             <p className="mt-0.5 text-[12px] text-muted truncate">
               {partnerLabel}
@@ -275,7 +283,7 @@ function TeamRow({
               <p className="mt-0.5 text-[11px] text-muted tabular-nums">
                 {t('common.tiedWith', {
                   rank: team.rank,
-                  teams: team.tiedWith.map((n) => t('common.teamLabel', { number: n })).join(', '),
+                  teams: team.tiedWith.map((n) => teamDisplayName(teamNames, n, (m) => t('common.teamLabel', { number: m }))).join(', '),
                 })}
               </p>
             )}

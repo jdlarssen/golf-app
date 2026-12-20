@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type JSX } from 'react';
 import { useTranslations } from 'next-intl';
+import { teamDisplayName, type TeamNames } from '@/lib/games/teamNames';
 import { Card } from '@/components/ui/Card';
 import { Kicker } from '@/components/ui/Kicker';
 import { PullQuote } from '@/components/ui/PullQuote';
@@ -44,6 +45,8 @@ export interface PatsomePodiumProps {
    * `LeaderboardTabs`. Speiler TeamStablefordPodium-mønsteret.
    */
   chromeless?: boolean;
+  /** #2479: the teams' names (games.team_names); a team without one is «Lag N». */
+  teamNames?: TeamNames;
 }
 
 /**
@@ -63,6 +66,7 @@ export function PatsomePodium({
   playersById,
   backHref = '/',
   chromeless = false,
+  teamNames,
 }: PatsomePodiumProps): JSX.Element {
   const t = useTranslations('leaderboard');
   const [replayKey, setReplayKey] = useState(0);
@@ -134,6 +138,7 @@ export function PatsomePodium({
                 slot={2}
                 team={second}
                 playersById={playersById}
+                teamNames={teamNames}
                 staggerIndex={1}
                 tiedBadge={tiedBadge(second)}
               />
@@ -146,6 +151,7 @@ export function PatsomePodium({
               slot={1}
               team={first}
               playersById={playersById}
+              teamNames={teamNames}
               staggerIndex={0}
               tiedBadge={tiedBadge(first)}
             />
@@ -158,6 +164,7 @@ export function PatsomePodium({
                 slot={3}
                 team={third}
                 playersById={playersById}
+                teamNames={teamNames}
                 staggerIndex={2}
                 tiedBadge={tiedBadge(third)}
               />
@@ -184,7 +191,7 @@ export function PatsomePodium({
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="font-serif text-[16px] font-medium tracking-[-0.005em] text-text truncate">
-                      {t('common.teamLabel', { number: team.teamNumber })}
+                      {teamDisplayName(teamNames, team.teamNumber, (n) => t('common.teamLabel', { number: n }))}
                     </p>
                     <p className="mt-0.5 text-[12px] text-muted truncate">
                       {teamPartnerLabel(team.playerIds, playersById, t('common.noPlayers'), t('common.unknownPlayer'))}
@@ -232,17 +239,21 @@ function PodiumStep({
   team,
   playersById,
   staggerIndex,
+  teamNames,
   tiedBadge,
 }: {
   /** Grid-posisjon: 1 = midten (høyest trinn), 2 = venstre, 3 = høyre. */
   slot: PodiumSlot;
   team: PatsomeTeamLine;
   playersById: Map<string, PatsomePlayerInfo>;
+  /** #2479: the teams' names; a team without one is «Lag N». */
+  teamNames?: TeamNames;
   staggerIndex: number;
   /** «Delt N. plass»-merke, eller null når laget ikke er delt-rangert. */
   tiedBadge: string | null;
 }) {
   const t = useTranslations('leaderboard');
+  const teamLabel = teamDisplayName(teamNames, team.teamNumber, (n) => t('common.teamLabel', { number: n }));
   const partners = teamPartnerLabel(
     team.playerIds,
     playersById,
@@ -275,8 +286,11 @@ function PodiumStep({
         </p>
       )}
 
-      <p className="text-center font-serif text-[14px] font-medium leading-tight text-text">
-        {t('common.teamLabel', { number: team.teamNumber })}
+      <p
+        className="min-w-0 max-w-full truncate text-center font-serif text-[14px] font-medium leading-tight text-text"
+        title={teamLabel}
+      >
+        {teamLabel}
       </p>
 
       <p className="text-center font-sans text-[11px] leading-tight text-muted break-words">

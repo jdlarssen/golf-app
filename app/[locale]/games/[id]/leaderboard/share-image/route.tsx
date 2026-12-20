@@ -1,3 +1,4 @@
+import { parseTeamNames } from '@/lib/games/teamNames';
 import { isValidElement, type ReactNode } from 'react';
 import { ImageResponse } from 'next/og';
 import { hasLocale } from 'next-intl';
@@ -269,6 +270,8 @@ export async function GET(
           sideWinners: [],
           playerFallback,
           leagueFlight,
+          // #2479: a named team's row is its name.
+          teamNames: parseTeamNames(gwp.game.team_names),
         });
 
   const spec = headlineSpec(model, { leagueFlight });

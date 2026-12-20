@@ -1,3 +1,4 @@
+import { parseTeamNames, teamDisplayName } from '@/lib/games/teamNames';
 import type { ReactNode } from 'react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -134,7 +135,10 @@ export async function renderTeamLiveBoard(opts: {
     : resultFor(
         withoutLatestHolePerTeam(boardScores, (userId) => teamOf.get(userId) ?? null, game.hole_segment, startType),
       );
-  const teamName = (teamNumber: number) => tc('teamLabel', { number: teamNumber });
+  // #2479: a named team is its name, the rest «Lag N».
+  const teamNames = parseTeamNames(game.team_names);
+  const teamName = (teamNumber: number) =>
+    teamDisplayName(teamNames, teamNumber, (n) => tc('teamLabel', { number: n }));
   const board = teamLiveBoard(result, previous, teamName, {
     stablefordTable: game.game_mode === 'modified_stableford' ? 'modified' : 'standard',
   });

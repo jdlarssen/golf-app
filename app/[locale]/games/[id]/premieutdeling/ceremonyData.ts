@@ -1,3 +1,4 @@
+import { parseTeamNames, type TeamNames } from '@/lib/games/teamNames';
 import 'server-only';
 import type { GameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -28,6 +29,8 @@ export interface CeremonyData {
   sidePrizes: CeremonySidePrize[];
   /** userId → the name as the podium shows it. A missing id is an unknown player. */
   names: Record<string, string>;
+  /** #2479: the teams' names (games.team_names); a team without one is «Lag N». */
+  teamNames?: TeamNames;
   /**
    * Everyone ended on zero (`nobodyWon`, audit 2026-11-20): the stage turns
    * the top card without confetti, as the podiums do.
@@ -82,6 +85,7 @@ export async function loadCeremonyData({ game, players }: GameWithPlayers): Prom
     steps: ceremonySteps(places, sidePrizes.length > 0),
     sidePrizes,
     names,
+    teamNames: parseTeamNames(game.team_names),
     nobodyWon:
       result !== null &&
       nobodyWon(result, { modifiedStableford: game.game_mode === 'modified_stableford' }),

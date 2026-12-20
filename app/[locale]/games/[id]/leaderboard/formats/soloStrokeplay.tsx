@@ -1,3 +1,4 @@
+import { parseTeamNames } from '@/lib/games/teamNames';
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -165,6 +166,7 @@ export async function renderSoloStrokeplay(opts: {
     const orderedBrutto = [...bruttoLines].sort((a, b) => a.rank - b.rank);
     return (
       <RevealBruttoView
+        teamNames={parseTeamNames(game.team_names)}
         gameId={gameId}
         gameName={game.name}
         teams={orderedBrutto}

@@ -1,3 +1,4 @@
+import { parseTeamNames, teamDisplayName } from '@/lib/games/teamNames';
 import type { ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
@@ -549,6 +550,7 @@ export async function renderLeaderboardContent({
       teeOffZone: game.timezone,
       players,
       backHref,
+      teamNames: parseTeamNames(game.team_names),
     });
   }
 
@@ -600,6 +602,7 @@ export async function renderLeaderboardContent({
   if (!showSideTournament) {
     return (
       <State4View
+        teamNames={parseTeamNames(game.team_names)}
         gameId={gameId}
         gameName={game.name}
         teams={orderedLines}
@@ -632,9 +635,10 @@ export async function renderLeaderboardContent({
     (a, b) => a.teamNumber - b.teamNumber,
   );
 
+  const teamNames = parseTeamNames(game.team_names);
   const sideTeams: SideTournamentTeam[] = sortedNettoLines.map((line) => ({
     teamId: line.teamNumber,
-    label: tc('teamLabel', { number: line.teamNumber }),
+    label: teamDisplayName(teamNames, line.teamNumber, (n) => tc('teamLabel', { number: n })),
     members: line.players.map((p) => ({
       userId: p.userId,
       displayName: formatRevealName(p.name ?? '', p.nickname),
@@ -664,6 +668,7 @@ export async function renderLeaderboardContent({
         mainContent={
           <>
             <State4View
+              teamNames={parseTeamNames(game.team_names)}
               gameId={gameId}
               gameName={game.name}
               teams={orderedLines}

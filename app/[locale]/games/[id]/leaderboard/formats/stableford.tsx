@@ -1,3 +1,4 @@
+import { parseTeamNames } from '@/lib/games/teamNames';
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -232,6 +233,7 @@ export async function renderStableford(opts: {
     const orderedBrutto = [...bruttoLines].sort((a, b) => a.rank - b.rank);
     return (
       <RevealBruttoView
+        teamNames={parseTeamNames(game.team_names)}
         gameId={gameId}
         gameName={game.name}
         teams={orderedBrutto}
@@ -250,6 +252,7 @@ export async function renderStableford(opts: {
     if (game.status === 'finished') {
       const podium = (chromeless: boolean, footerSlot?: ReactNode) => (
         <TeamStablefordPodium
+          teamNames={parseTeamNames(game.team_names)}
           modifiedStableford={stablefordMode === 'modified_stableford'}
           gameId={gameId}
           gameName={game.name}

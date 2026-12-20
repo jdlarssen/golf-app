@@ -11,6 +11,7 @@
  * Mirrors the band-routing of computeResultSummaries in lib/scoring/resultSummary.ts.
  */
 
+import type { TeamNames } from '@/lib/games/teamNames';
 import type { ModeResult, ShambleHoleRow, SoloStrokeplayHoleRow } from '@/lib/scoring/modes/types';
 import { vsParOverPlayed } from '@/lib/leaderboard/vsPar';
 
@@ -139,6 +140,13 @@ export function buildShareCardData(opts: {
    * every player in the flight instead of cutting the podium at three.
    */
   leagueFlight?: boolean;
+  /**
+   * #2479: the teams' names (games.team_names). A named team's row is its
+   * name; `memberNames` stays the players, so the headline still names them.
+   * Without it, or for a team without a name, the row joins the players with
+   * « / » as before. Four-ball and foursomes take side 1 and 2's names.
+   */
+  teamNames?: TeamNames;
 }): ShareCardModel {
   const {
     result,
@@ -149,6 +157,7 @@ export function buildShareCardData(opts: {
     playerFallback = '',
     withUserIds = false,
     leagueFlight = false,
+    teamNames = {},
   } = opts;
   const vsParScore = makeVsParScore(parByHole);
 
@@ -166,21 +175,21 @@ export function buildShareCardData(opts: {
     case 'singles_matchplay': {
       const side1Ids = [result.sides[0].userId];
       const side2Ids = [result.sides[1].userId];
-      const match = buildMatchplayMatch(result.result, side1Ids, side2Ids, sharerId, nameByUserId, playerFallback);
+      const match = buildMatchplayMatch(result.result, side1Ids, side2Ids, sharerId, nameByUserId, playerFallback, {});
       return { band: 'matchplay', podium: [], winners: [], sharerStrip: null, match, sideTournaments };
     }
 
     case 'fourball_matchplay': {
       const side1Ids = result.sides[0].players.map((p) => p.userId);
       const side2Ids = result.sides[1].players.map((p) => p.userId);
-      const match = buildMatchplayMatch(result.result, side1Ids, side2Ids, sharerId, nameByUserId, playerFallback);
+      const match = buildMatchplayMatch(result.result, side1Ids, side2Ids, sharerId, nameByUserId, playerFallback, teamNames);
       return { band: 'matchplay', podium: [], winners: [], sharerStrip: null, match, sideTournaments };
     }
 
     case 'foursomes_matchplay': {
       const side1Ids = result.sides[0].players.map((p) => p.userId);
       const side2Ids = result.sides[1].players.map((p) => p.userId);
-      const match = buildMatchplayMatch(result.result, side1Ids, side2Ids, sharerId, nameByUserId, playerFallback);
+      const match = buildMatchplayMatch(result.result, side1Ids, side2Ids, sharerId, nameByUserId, playerFallback, teamNames);
       return { band: 'matchplay', podium: [], winners: [], sharerStrip: null, match, sideTournaments };
     }
 
@@ -193,7 +202,7 @@ export function buildShareCardData(opts: {
         rank: p.rank,
         score: { kind: 'skins', value: p.totalSkins },
       }));
-      return buildPlacementModel('skins', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+      return buildPlacementModel('skins', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
     // -----------------------------------------------------------------------
@@ -208,7 +217,7 @@ export function buildShareCardData(opts: {
           rank: p.rank,
           score: { kind: 'points', value: p.totalPoints },
         }));
-        return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+        return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
       } else {
         // team stableford
         const rows: IndividualCompetitor[] = result.teams.map((t) => ({
@@ -217,7 +226,7 @@ export function buildShareCardData(opts: {
           rank: t.rank,
           score: { kind: 'points', value: t.totalPoints },
         }));
-        return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+        return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
       }
     }
 
@@ -236,7 +245,7 @@ export function buildShareCardData(opts: {
             ? { kind: 'vsPar', label: vsParLabel(p.netToPar) }
             : vsParScore(p.totalNetStrokes, soloUnplayedHoles(result.holes, p.userId), result.holes.length),
       }));
-      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
     // -----------------------------------------------------------------------
@@ -254,7 +263,7 @@ export function buildShareCardData(opts: {
             ? { kind: 'vsPar', label: vsParLabel(t.toPar) }
             : vsParScore(t.total, teamUnplayedHoles(t.holes), t.holes.length),
       }));
-      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
     case 'texas_scramble': {
@@ -267,7 +276,7 @@ export function buildShareCardData(opts: {
             ? { kind: 'vsPar', label: vsParLabel(t.toPar) }
             : vsParScore(t.totalNet, teamUnplayedHoles(t.holes), t.holes.length),
       }));
-      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
     case 'shamble': {
@@ -287,7 +296,7 @@ export function buildShareCardData(opts: {
                 result.count,
               ),
       }));
-      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
     case 'patsome': {
@@ -298,7 +307,7 @@ export function buildShareCardData(opts: {
         // patsome uses stableford points
         score: { kind: 'points', value: t.totalPoints },
       }));
-      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
     // -----------------------------------------------------------------------
@@ -310,7 +319,7 @@ export function buildShareCardData(opts: {
         rank: p.rank,
         score: { kind: 'points', value: p.totalPoints },
       }));
-      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
     case 'nassau': {
@@ -320,7 +329,7 @@ export function buildShareCardData(opts: {
         rank: p.rank,
         score: { kind: 'points', value: p.units },
       }));
-      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
     case 'bingo_bango_bongo': {
@@ -329,7 +338,7 @@ export function buildShareCardData(opts: {
         rank: p.rank,
         score: { kind: 'points', value: p.totalPoints },
       }));
-      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
     case 'nines': {
@@ -338,7 +347,7 @@ export function buildShareCardData(opts: {
         rank: p.rank,
         score: { kind: 'points', value: p.totalPoints },
       }));
-      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
     case 'round_robin': {
@@ -348,7 +357,7 @@ export function buildShareCardData(opts: {
         rank: p.rank,
         score: { kind: 'points', value: p.totalHoleWins },
       }));
-      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
     case 'acey_deucey': {
@@ -358,7 +367,7 @@ export function buildShareCardData(opts: {
         rank: p.rank,
         score: { kind: 'points', value: p.total },
       }));
-      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight);
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
     }
 
     default: {
@@ -401,6 +410,7 @@ function buildPlacementModel(
   playerFallback: string,
   withUserIds: boolean,
   leagueFlight: boolean,
+  teamNames: TeamNames,
 ): ShareCardModel {
   // Sort: rank ascending, then name ascending for stable tie ordering
   const sorted = [...competitors].sort((a, b) => {
@@ -413,7 +423,9 @@ function buildPlacementModel(
   // Resolve all rows
   const allRows: ShareCardRow[] = sorted.map((c) => ({
     rank: c.rank,
-    name: resolveTeamName(c.userIds, nameByUserId, playerFallback),
+    name:
+      (c.teamNumber !== undefined ? teamNames[c.teamNumber] : undefined) ??
+      resolveTeamName(c.userIds, nameByUserId, playerFallback),
     memberNames: resolveMemberNames(c.userIds, nameByUserId, playerFallback),
     score: c.score,
     isSharer: sharerId !== null && c.userIds.includes(sharerId),
@@ -543,9 +555,12 @@ function buildMatchplayMatch(
   sharerId: string | null,
   nameByUserId: Map<string, string>,
   playerFallback: string,
+  teamNames: TeamNames,
 ): ShareCardMatch {
   const sideOf = (ids: ReadonlyArray<string>, won: boolean): ShareCardMatchSide => ({
-    name: resolveTeamName([...ids], nameByUserId, playerFallback),
+    name:
+      teamNames[ids === side1UserIds ? 1 : 2] ??
+      resolveTeamName([...ids], nameByUserId, playerFallback),
     memberNames: resolveMemberNames(ids, nameByUserId, playerFallback),
     won,
   });

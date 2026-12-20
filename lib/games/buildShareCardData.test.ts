@@ -562,6 +562,50 @@ describe('texas_scramble — team score labels', () => {
   });
 });
 
+// #2479: a named team's row is its name; the players stay in memberNames.
+describe('texas_scramble — team names (#2479)', () => {
+  const team = (teamNumber: number, ids: [string, string], rank: number) => ({
+    teamNumber,
+    members: [
+      { userId: ids[0], courseHandicap: 10, isCaptain: true },
+      { userId: ids[1], courseHandicap: 8, isCaptain: false },
+    ],
+    combinedCourseHandicap: 18,
+    teamHandicap: 2,
+    holes: [],
+    totalNet: 66 + rank * 2,
+    totalGross: 70,
+    missingHoles: [],
+    toPar: null,
+    rank,
+    tiedWith: [],
+  });
+  const result: TexasScrambleResult = {
+    kind: 'texas_scramble',
+    ranking: 'net_total',
+    teams: [team(1, ['u1', 'u2'], 1), team(2, ['u3', 'u4'], 2)],
+  };
+  const nameMap = names(['u1', 'Alice'], ['u2', 'Bob'], ['u3', 'Cleo'], ['u4', 'Dan']);
+
+  it('a named team is its name, the rest the players joined', () => {
+    const card = buildShareCardData({
+      result,
+      nameByUserId: nameMap,
+      sharerId: null,
+      parByHole: PAR_72,
+      sideWinners: [],
+      teamNames: { 1: 'Slicerne' },
+    });
+    expect(card.podium.map((r) => r.name)).toEqual(['Slicerne', 'Cleo / Dan']);
+    expect(card.podium[0].memberNames).toEqual(['Alice', 'Bob']);
+  });
+
+  it('without names it is as before', () => {
+    const card = buildShareCardData({ result, nameByUserId: nameMap, sharerId: null, parByHole: PAR_72, sideWinners: [] });
+    expect(card.podium.map((r) => r.name)).toEqual(['Alice / Bob', 'Cleo / Dan']);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Additional: acey_deucey — "{total} poeng" (can be negative)
 // ---------------------------------------------------------------------------
@@ -1014,6 +1058,23 @@ describe('match.sides (#2319)', () => {
       { name: 'Alice / Bob', memberNames: ['Alice', 'Bob'], won: false },
       { name: 'Cleo / Dan', memberNames: ['Cleo', 'Dan'], won: true },
     ]);
+  });
+
+  it('#2479: fourball sides take the names the organiser gave them', () => {
+    const result: FourballMatchplayResult = {
+      kind: 'fourball_matchplay',
+      sides: [
+        { sideNumber: 1, players: [{ userId: 'u1', courseHandicap: 5, effectiveHandicap: 5 }, { userId: 'u2', courseHandicap: 8, effectiveHandicap: 8 }] },
+        { sideNumber: 2, players: [{ userId: 'u3', courseHandicap: 5, effectiveHandicap: 5 }, { userId: 'u4', courseHandicap: 8, effectiveHandicap: 8 }] },
+      ],
+      holes: [],
+      holesUp: -2,
+      holesPlayed: 18,
+      holesRemaining: 0,
+      result: { winner: 'side2', marginUp: 2, decidedAtHole: 18, remainingAtDecision: 0, formatted: '2up' },
+    };
+    const card = buildShareCardData({ result, nameByUserId: nameMap, sharerId: null, parByHole: PAR_72, sideWinners: [], teamNames: { 2: 'Gutta på tur' } });
+    expect(card.match!.sides.map((x) => x.name)).toEqual(['Alice / Bob', 'Gutta på tur']);
   });
 });
 

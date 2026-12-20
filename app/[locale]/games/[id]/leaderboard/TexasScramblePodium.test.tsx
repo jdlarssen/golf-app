@@ -115,4 +115,50 @@ describe('TexasScramblePodium', () => {
       within(screen.getByTestId('texas-rest')).getByTestId('row-holes'),
     ).toBeInTheDocument();
   });
+
+  // #2479 (Type B): named team shows its name, the other stays «Lag N», and a
+  // name with markup is plain text.
+  it('viser lagnavnet, beholder «Lag N» for lag uten navn, og rendrer markup som ren tekst', () => {
+    window.sessionStorage.clear();
+    const players = makePlayers([
+      ['u1', 'Alice Andersen', null],
+      ['u2', 'Bjørn Berg', null],
+      ['u3', 'Camilla Carlsen', null],
+      ['u4', 'David Dahl', null],
+    ]);
+    const result = makeResult([
+      makeTeamLine(1, ['u1', 'u2'], 1, 66),
+      makeTeamLine(2, ['u3', 'u4'], 2, 70),
+    ]);
+    const { unmount } = render(
+      <TexasScramblePodium
+        gameId="g1"
+        gameName="Sommerturnering"
+        result={result}
+        playersById={players}
+        holesPlayed={18}
+        backHref="/games/g1"
+        teamNames={{ 1: 'Slicerne' }}
+      />,
+    );
+    const podium = screen.getByTestId('texas-podium');
+    expect(within(podium).getByText('Slicerne')).toBeInTheDocument();
+    expect(within(podium).getByText('Lag 2')).toBeInTheDocument();
+    expect(within(podium).queryByText('Lag 1')).toBeNull();
+    unmount();
+
+    const { container } = render(
+      <TexasScramblePodium
+        gameId="g1"
+        gameName="Sommerturnering"
+        result={result}
+        playersById={players}
+        holesPlayed={18}
+        backHref="/games/g1"
+        teamNames={{ 1: '<b>Slicerne</b>' }}
+      />,
+    );
+    expect(screen.getByText('<b>Slicerne</b>')).toBeInTheDocument();
+    expect(container.querySelector('b')).toBeNull();
+  });
 });

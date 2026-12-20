@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl';
+import { teamDisplayName, type TeamNames } from '@/lib/games/teamNames';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
@@ -26,6 +27,8 @@ type Props = {
    * leads each row with its brutto to par, the number `teams` is ranked on.
    */
   ranking?: 'net_to_par';
+  /** #2479: the teams' names (games.team_names); a team without one is «Lag N». */
+  teamNames?: TeamNames;
 };
 
 /**
@@ -42,6 +45,7 @@ export function RevealBruttoView({
   backHref,
   footerSlot,
   ranking,
+  teamNames,
 }: Props) {
   const t = useTranslations('leaderboard');
   return (
@@ -73,7 +77,7 @@ export function RevealBruttoView({
           </li>
         )}
         {teams.map((line) => (
-          <RevealTeamRow key={line.teamNumber} line={line} ranking={ranking} />
+          <RevealTeamRow key={line.teamNumber} line={line} ranking={ranking} teamNames={teamNames} />
         ))}
       </ul>
 
@@ -92,8 +96,18 @@ function deltaText(total: number, parPlayed: number, ranking?: 'net_to_par'): st
   return formatTeamVsPar(ranking, total - parPlayed);
 }
 
-function RevealTeamRow({ line, ranking }: { line: TeamLine; ranking?: 'net_to_par' }) {
+function RevealTeamRow({
+  line,
+  ranking,
+  teamNames,
+}: {
+  line: TeamLine;
+  ranking?: 'net_to_par';
+  /** #2479: the teams' names; a team without one is «Lag N». */
+  teamNames?: TeamNames;
+}) {
   const t = useTranslations('leaderboard');
+  const teamLabel = teamDisplayName(teamNames, line.teamNumber, (n) => t('common.teamLabel', { number: n }));
   // Per-player brutto sum + par-played across played holes.
   const perPlayerBrutto = new Map<string, number>();
   const perPlayerParPlayed = new Map<string, number>();
@@ -128,8 +142,11 @@ function RevealTeamRow({ line, ranking }: { line: TeamLine; ranking?: 'net_to_pa
       <Card>
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <p className="font-serif text-[19px] font-medium tracking-tight text-text">
-              {t('common.teamLabel', { number: line.teamNumber })}
+            <p
+              className="min-w-0 truncate font-serif text-[19px] font-medium tracking-tight text-text"
+              title={teamLabel}
+            >
+              {teamLabel}
             </p>
             <ul className="mt-1.5 flex flex-col gap-0.5 list-none">
               {line.players.map((p) => {

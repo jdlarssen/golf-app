@@ -91,6 +91,7 @@ export type WeeklyRepeatSource = Pick<
   | 'waitlist_enabled'
   | 'tee_interval_minutes'
   | 'timezone'
+  | 'team_names'
 > & {
   /** The organiser. A round without one is never repeated (no one to invite from). */
   created_by: string;
@@ -210,6 +211,9 @@ export function buildWeeklyRepeatInsert(
     tee_interval_minutes: source.tee_interval_minutes,
     // #3099: the series keeps the clock it was made on.
     timezone: source.timezone,
+    // #2479: the teams keep their names with the roster's team numbers; a
+    // format that redraws its slots at start keeps none.
+    team_names: clearSlots ? {} : source.team_names,
     repeat_weekly: true,
     repeated_from_game_id: source.id,
   };

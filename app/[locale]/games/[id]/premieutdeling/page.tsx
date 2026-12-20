@@ -1,3 +1,4 @@
+import { teamDisplayName } from '@/lib/games/teamNames';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -78,7 +79,8 @@ export default async function CeremonyPage({ params }: { params: Params }) {
   const words: PlaceWords = {
     placeTitle: (place: CeremonyPlace) =>
       place.lines.length > 1 ? tc('tiedRank', { rank: place.rank }) : t('placeTitle', { rank: place.rank }),
-    teamLabel: (number) => tc('teamLabel', { number }),
+    // #2479: a named team is its name, the rest «Lag N».
+    teamLabel: (number) => teamDisplayName(data.teamNames, number, (n) => tc('teamLabel', { number: n })),
     units: { points: tc('poengLabel'), net: tc('slagLabel'), toPar: tc('vsParLabel') },
     names: data.names,
     unknown: tc('unknownPlayer'),
