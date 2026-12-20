@@ -135,6 +135,9 @@ insert into fk_coverage (tbl, col, handling) values
   ('courses',                    'fixed_by',                            'kept_no_pii'),
   ('course_change_proposals',    'decided_by',                          'kept_no_pii'),
   ('course_change_proposals',    'proposed_by',                         'kept_no_pii'),
+  -- 0268 (#3104, 19.12): who proposed a tee. The row is the course's tee;
+  -- it stays proposed (proposed_at) whoever proposed it.
+  ('tee_boxes',                  'proposed_by',                         'kept_no_pii'),
   ('cup_lineup_sessions',        'created_by',                          'kept_no_pii'),
   ('cup_lineup_sessions',        'team_1_submitted_by',                 'kept_no_pii'),
   ('cup_lineup_sessions',        'team_2_submitted_by',                 'kept_no_pii'),
