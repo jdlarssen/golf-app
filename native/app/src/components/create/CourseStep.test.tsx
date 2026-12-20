@@ -566,6 +566,7 @@ describe('#2464: været ved tee-off', () => {
     expect(screen.getByTestId('create-teeoff-weather-precip')).toHaveTextContent(`${String(expected.precipMm).replace('.', ',')} mm`);
     expect(screen.getByTestId('create-teeoff-weather-symbol').props.accessibilityLabel).toBeTruthy();
     expect(screen.getByTestId('create-teeoff-weather-credit')).toHaveTextContent(/Værdata fra Meteorologisk institutt/);
+    expect(screen.getByTestId('create-teeoff-weather-credit').props.accessibilityLabel).toMatch(/Meteorologisk institutt\. Varselet blir mer presist/);
     expect(StyleSheet.flatten(screen.getByTestId('create-teeoff-weather-temp').props.style).fontVariant).toEqual(['tabular-nums']);
 
     // Linja står rett under sonen.
