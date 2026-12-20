@@ -1,13 +1,18 @@
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { getServerClient } from '@/lib/supabase/server';
 import { getRoleContext } from '@/lib/admin/auth';
 import { AppShell } from '@/components/ui/AppShell';
 import { Kicker } from '@/components/ui/Kicker';
 import { SmartLink } from '@/components/ui/SmartLink';
+import type { AppLocale } from '@/i18n/routing';
+import {
+  formatShortOsloDateWithYearLocale,
+  formatShortOsloDayMonthLocale,
+} from '@/lib/i18n/format';
 import { getKlubbhusCourses } from '@/lib/courses/getKlubbhusCourses';
-import type { KlubbhusCourses } from '@/lib/courses/klubbhusCourses';
+import type { KlubbhusCourse } from '@/lib/courses/klubbhusCourses';
 import { osloDay } from '@/lib/wizard/recentCourseCards';
-import { KlubbhusCoursesList } from './KlubbhusCoursesList';
+import { KlubbhusCoursesList, type CourseListRows } from './KlubbhusCoursesList';
 
 /**
  * Baner in Klubbhuset (#2495, artboard `Klubbhus-forslag-baner-lys/-natt`):
@@ -18,20 +23,47 @@ import { KlubbhusCoursesList } from './KlubbhusCoursesList';
  *
  * Under the Klubbhuset bottom-nav tab, so the arrow goes back to the room.
  * The top is the artboard's, as on /profile/venner: a 44 px arrow, the kicker
- * and the title, not TopBar's 32 px «‹».
+ * and the title, not TopBar's 32 px «‹». The rows' lines are written here, so
+ * the list gets them as text (`KlubbhusCoursesList`).
  */
 export default async function KlubbhusBanerPage() {
-  const [t, tNav, tRoom] = await Promise.all([
+  const [t, tNav, tRoom, locale] = await Promise.all([
     getTranslations('klubbhuset.courses'),
     getTranslations('nav'),
     getTranslations('klubbhuset'),
+    getLocale() as Promise<AppLocale>,
   ]);
   const supabase = await getServerClient();
   const { userId } = await getRoleContext(supabase);
 
-  let courses: KlubbhusCourses | null = null;
+  let rows: CourseListRows | null = null;
   try {
-    courses = await getKlubbhusCourses(supabase, userId, osloDay(new Date()));
+    const courses = await getKlubbhusCourses(supabase, userId, osloDay(new Date()));
+    const size = (c: KlubbhusCourse) => t('size', { holes: c.holeCount, par: c.par });
+    rows = {
+      played: courses.played.map((c) => ({
+        courseId: c.courseId,
+        href: c.href,
+        name: c.name,
+        line: [
+          size(c),
+          c.roundsThisYear > 0
+            ? t('roundsThisYear', { count: c.roundsThisYear })
+            : c.lastPlayedAt
+              ? t('lastPlayed', { date: formatShortOsloDateWithYearLocale(c.lastPlayedAt, locale) })
+              : null,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      })),
+      own: courses.own.map((c) => ({
+        courseId: c.courseId,
+        href: c.href,
+        name: c.name,
+        line: `${size(c)} · ${t('addedOn', { date: formatShortOsloDayMonthLocale(c.createdAt, locale) })}`,
+      })),
+      all: courses.all.map((c) => ({ courseId: c.courseId, href: c.href, name: c.name, line: size(c) })),
+    };
   } catch (error) {
     // A failed read is not «no courses» (#2490).
     console.error('[klubbhusCourses]', error);
@@ -70,7 +102,22 @@ export default async function KlubbhusBanerPage() {
           <p className="mt-1 text-[13px] text-muted">{t('subtitle')}</p>
         </div>
 
-        <KlubbhusCoursesList courses={courses} />
+        <KlubbhusCoursesList
+          rows={rows}
+          labels={{
+            searchLabel: t('searchLabel'),
+            searchPlaceholder: t('searchPlaceholder'),
+            playedLabel: t('playedLabel'),
+            ownLabel: t('ownLabel'),
+            hitsLabel: t('hitsLabel'),
+            playedEmpty: t('playedEmpty'),
+            ownEmpty: t('ownEmpty'),
+            noMatch: t('noMatch'),
+            fix: t('fix'),
+            seeAll: t('seeAll'),
+            add: t('add'),
+          }}
+        />
       </div>
     </AppShell>
   );
