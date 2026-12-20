@@ -2,7 +2,9 @@
  * The weather at tee-off (#2464) — pure TS, no imports (Type A). Shared by
  * the web's «Hvor og når?» and the app's «Nytt spill»: the server sends the
  * whole forecast for the course once, and changing the time picks a step here
- * without a new call.
+ * without a new call. `toWeatherSteps` turns MET's answer into the steps; it
+ * lives here, not in the server's fetch, so the app's tests read the same
+ * stored answer (lib/weather/__fixtures__).
  */
 
 /** One step of MET's forecast, as the server sends it (lib/weather/locationforecast.ts). */
@@ -27,6 +29,38 @@ export type TeeOffWeather = {
   precipMm: number;
   periodHours: 1 | 6;
 };
+
+type Period = { summary?: { symbol_code?: string }; details?: { precipitation_amount?: number } };
+type Timestep = {
+  time?: string;
+  data?: {
+    instant?: { details?: { air_temperature?: number } };
+    next_1_hours?: Period;
+    next_6_hours?: Period;
+  };
+};
+
+/** One step per period with a symbol: the 1-hour period where MET gives one, else the 6-hour one. */
+export function toWeatherSteps(body: unknown): WeatherStep[] | null {
+  const timeseries = (body as { properties?: { timeseries?: unknown } } | null)?.properties?.timeseries;
+  if (!Array.isArray(timeseries)) return null;
+  const steps: WeatherStep[] = [];
+  for (const raw of timeseries as Timestep[]) {
+    const tempC = raw.data?.instant?.details?.air_temperature;
+    const one = raw.data?.next_1_hours;
+    const six = raw.data?.next_6_hours;
+    const period = one?.summary?.symbol_code ? one : six?.summary?.symbol_code ? six : null;
+    if (!raw.time || typeof tempC !== 'number' || !period?.summary?.symbol_code) continue;
+    steps.push({
+      time: raw.time,
+      symbolCode: period.summary.symbol_code,
+      tempC,
+      precipMm: period.details?.precipitation_amount ?? 0,
+      periodHours: period === one ? 1 : 6,
+    });
+  }
+  return steps;
+}
 
 const HOUR_MS = 3_600_000;
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forecastAt, type WeatherStep } from './forecastAt';
-import { toWeatherSteps } from './locationforecast';
+import { forecastAt, toWeatherSteps, type WeatherStep } from './forecastAt';
 import metAnswer from './__fixtures__/met-compact-stiklestad-2026-12-20.json';
 
 /**
