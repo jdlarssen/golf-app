@@ -2114,7 +2114,9 @@ function PlayerCountPicker({
       >
         {/* aria-label on a plain span is ignored (and never announced by the
             live region); the spoken text goes in as sr-only text instead. */}
-        <span aria-hidden="true">{value !== undefined ? count : '?'}</span>
+        <span aria-hidden="true" data-testid="player-count-value">
+          {value !== undefined ? count : '?'}
+        </span>
         <span className="sr-only">
           {value !== undefined
             ? t('playerCount.countAriaLabel', { count })
