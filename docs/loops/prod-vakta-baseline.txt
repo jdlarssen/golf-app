@@ -234,3 +234,21 @@ authenticated_security_definer_function_executable_public_can_edit_course_direct
 authenticated_security_definer_function_executable_public_fix_course_p_course_id uuid
 authenticated_security_definer_function_executable_public_approve_course_proposal_p_proposal_id uuid, p_tee_hard_delete jsonb, p_tee_archive jsonb
 authenticated_security_definer_function_executable_public_reject_course_proposal_p_proposal_id uuid
+#
+# #3127 (migrasjon 0268, #3104) - foreslåtte tees:
+#   - can_see_proposed_tee: RLS-helper for policyen "tees select ordinary or
+#     proposed visible" på tee_boxes. Sjekker kalleren selv - is_admin(),
+#     proposed_by = auth.uid(), eller organisator/spiller i runden som bruker
+#     teen (games.created_by/is_in_game, game_players.tee_box_id) - aldri en
+#     vilkårlig parameter alene. anon-EXECUTE beholdt av samme grunn som
+#     is_in_game og de øvrige RLS-helperne over: policyen når funksjonen også
+#     for anon, og en manglende grant ville feilet hele lesingen i stedet for
+#     å skjule raden.
+anon_security_definer_function_executable_public_can_see_proposed_tee_p_tee_id uuid
+authenticated_security_definer_function_executable_public_can_see_proposed_tee_p_tee_id uuid
+#   - propose_course_change: spillerens vei til å foreslå en tee-endring på en
+#     fast bane. Kaster unauthorized uten auth.uid(), course_not_found uten
+#     banen, og direct_edit hvis kalleren kan redigere banen direkte
+#     (can_edit_course_directly) - ingen vilkårlig parameter styrer hvem sitt
+#     forslag som lagres. anon revoked, kun authenticated.
+authenticated_security_definer_function_executable_public_propose_course_change_p_course_id uuid, p_payload jsonb
