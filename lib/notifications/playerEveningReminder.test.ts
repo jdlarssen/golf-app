@@ -283,6 +283,27 @@ describe('runPlayerReminderForGame', () => {
     expect(vi.mocked(getPrivateUserFields)).toHaveBeenCalledTimes(1);
   });
 
+  it('a failed mail read or a rejected mail is logged; the varsler stand and the stamp stays', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    notifyMock.mockResolvedValue({ shouldAlsoSendMail: true, inserted: true });
+    db.roster = [member(ORG, 'Jørgen', 1), member('marte', 'Marte Hansen', 1), member('jonas', 'Jonas Berg', 1)];
+
+    vi.mocked(getPrivateUserFields).mockRejectedValueOnce(new Error('addresses down'));
+    await expect(run()).resolves.toEqual({ notified: 2 });
+    expect(mailMock).not.toHaveBeenCalled();
+    expect(updates()).toHaveLength(1);
+    expect(err).toHaveBeenCalledWith('[eveningBefore] player reminder mail read failed', expect.anything());
+
+    fake.reset();
+    db.claimsLeft = 1;
+    mailMock.mockRejectedValueOnce(new Error('resend down'));
+    await expect(run()).resolves.toEqual({ notified: 2 });
+    expect(mailMock).toHaveBeenCalledTimes(2);
+    expect(updates()).toHaveLength(1);
+    expect(err).toHaveBeenCalledWith('[eveningBefore] player reminder mail failed', expect.anything());
+    err.mockRestore();
+  });
+
   it('one player\'s failed send is logged and the others still get theirs; the stamp stays', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     notifyMock.mockRejectedValueOnce(new Error('push down'));
