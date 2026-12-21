@@ -16,6 +16,266 @@ Ett **ukeslipp** per mandag med innhold: nyeste øverst, funksjonene som rader d
 
 ## Ukeslipp
 
+### 1.250.0 · mandag 21. desember 2026
+
+<details>
+<summary><strong>Været på banen i appens «Nytt spill»</strong></summary>
+
+[#2464](https://github.com/jdlarssen/golf-app/issues/2464) — Appen viser nå været på banen for hele runden når du velger bane, dag og klokkeslett i «Nytt spill», som på nettet.
+</details>
+
+<details>
+<summary><strong>Været på banen når dere slår ut</strong></summary>
+
+[#2464](https://github.com/jdlarssen/golf-app/issues/2464) — Når du velger bane, dag og klokkeslett i «Nytt spill», ser du været på banen for hele runden, de seks timene fra tee-off: symbol, temperatur og nedbør, fra Meteorologisk institutt.
+
+↳ /opprett-spill · «Lag et spill»
+</details>
+
+<details>
+<summary><strong>Lagene får navn i appen også</strong></summary>
+
+[#2479](https://github.com/jdlarssen/golf-app/issues/2479) — Gi hvert lag et navn på lagkortet når du setter opp runden i appen. Navnet står på tavla, i resultatet, på hullsidene og i spillerlista. Et lag uten navn heter «Lag 1», «Lag 2» som før.
+</details>
+
+<details>
+<summary><strong>Lagene kan få navn</strong></summary>
+
+[#2479](https://github.com/jdlarssen/golf-app/issues/2479) — Gi lagene navn i «Nytt spill». Navnet står på tavla, på pallen og på delekortet. Et lag som meldte seg på med navn, har navnet med seg inn i spillet.
+
+↳ /opprett-spill · «Lag et spill»
+</details>
+
+<details>
+<summary><strong>Banene dine i Klubbhuset</strong></summary>
+
+[#2495](https://github.com/jdlarssen/golf-app/issues/2495) — «Baner» i Klubbhuset viser nå banene du har spilt og lagt inn, med søk, i stedet for å gå rett til skjemaet for ny bane.
+
+↳ /klubbhuset/baner · «Åpne banene»
+</details>
+
+<details>
+<summary><strong>Hele Tørny får vite om hole-in-one</strong></summary>
+
+[#2894](https://github.com/jdlarssen/golf-app/issues/2894) — Slår noen hole-in-one eller albatross, får alle i Tørny et varsel, og et trykk åpner Æreslista. Vil du ikke dele slagene dine, slår du av «Del sjeldne slag med alle» under Personvern og konto.
+</details>
+
+<details>
+<summary><strong>Mot par på kortene etter runden</strong></summary>
+
+[#3042](https://github.com/jdlarssen/golf-app/issues/3042) — Kortene etter runden viser nå resultatet mot par, for eksempel +14, ved siden av bruttoen.
+</details>
+
+<details>
+<summary><strong>Velg nettoprosent på kortene etter runden</strong></summary>
+
+[#3042](https://github.com/jdlarssen/golf-app/issues/3042) — Trykk på nettosummen under kortet etter runden, så kan du se netto med en annen prosent, fra 0 til 100 %.
+</details>
+
+<details>
+<summary><strong>Prikker for slagene du får på kortene etter runden</strong></summary>
+
+[#3042](https://github.com/jdlarssen/golf-app/issues/3042) — Kortene etter runden har nå en prikk under par-tallet for hvert slag spilleren får på hullet.
+</details>
+
+<details>
+<summary><strong>Birdier, par og bogeyer under kortene etter runden</strong></summary>
+
+[#3042](https://github.com/jdlarssen/golf-app/issues/3042) — Under kortene etter runden står nå hvor mange hull som ble birdie, par, bogey og dobbeltbogey eller verre.
+</details>
+
+<details>
+<summary><strong>Legg til en gjest i en planlagt runde fra appen</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Under «Legg til spiller» i appen kan du nå legge til en gjest i en runde som ikke har startet.
+</details>
+
+<details>
+<summary><strong>Gjester og e-post når du lager spill i appen</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Nå kan du legge til gjester og invitere på e-post rett fra «Nytt spill» i appen.
+</details>
+
+<details>
+<summary><strong>Velg bane og tid i appen</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — I appen velger du blant banene du brukte sist, teen med fargeprikk og tidspunktet på et hjul. Mangler banen en tee, kan du legge den til.
+</details>
+
+<details>
+<summary><strong>«I dag» velger en tid som ikke har passert</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Velger du «I dag» og klokkeslettet alt har passert, flytter Tørny det til neste hele kvarter. Det gjelder både i appen og på nettet.
+</details>
+
+<details>
+<summary><strong>«Klar?» i appens «Nytt spill»</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Det siste steget i «Nytt spill» i appen viser invitasjonen slik gjengen får den. Under står en sjekkliste, og innstillingene endrer du rett der. Har runden åpen påmelding, velger du antall plasser, påmeldingsfrist og om det skal være venteliste.
+</details>
+
+<details>
+<summary><strong>«Klar?» sier fra når dere er færre enn du sa</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Sier du på steg 2 at dere er fire, og bare to står på lista, blir Spillere-raden på «Klar?» gul: «2 av 4. Du kan legge til flere senere.» Du kan fortsatt publisere.
+</details>
+
+<details>
+<summary><strong>Del lenka først når ingen er invitert</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Når ingen er invitert ennå, er «Del i gruppechatten» hovedknappen på kvitteringen. «Kopier lenke» og «Gå til spillet» står som to like, rolige knapper under.
+</details>
+
+<details>
+<summary><strong>Kvittering når du publiserer i appen</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Når du publiserer en runde i appen, ser du hvem som har fått invitasjonen og hvordan den ser ut. Har runden åpen påmelding, kan du dele lenka i gruppechatten eller kopiere den.
+
+↳ /opprett-spill · «Lag et spill»
+</details>
+
+<details>
+<summary><strong>Rolige knapper på kvitteringen</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Etter «Publiser» har kvitteringen én hovedknapp, «Gå til spillet». «Del i gruppechatten» og «Kopier lenke» står ved siden av hverandre som like store, rolige knapper.
+</details>
+
+<details>
+<summary><strong>«Nytt spill» i appen har fem steg, som på nettet</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — «Nytt spill» i appen har fem steg, som på nettet. Trykker du på en type, går du rett videre. På steg 2 velger du hvor mange dere er, og appen viser formatene som går opp. Er du usikker, hjelper to spørsmål deg å velge. Formatet du velger, blir til én linje med oppsettet rett under.
+</details>
+
+<details>
+<summary><strong>Velg spillere og lag i appen</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Vennene dine står som kort, med dem du spilte med sist først. Telleren nederst viser hvor mange som mangler. Lagene fordeler du på en egen skjerm, eller du trykker «Jevne lag». Før start kan du endre herre, dame eller junior for hver spiller.
+
+↳ /opprett-spill · «Lag et spill»
+</details>
+
+<details>
+<summary><strong>Ryddigere spillerliste for arrangøren i appen</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Spillerlista under Arrangør er nå én linje per spiller, og et trykk åpner tee, kategori og handlinger. Lista flytter seg ikke lenger etter at du har endret tee.
+</details>
+
+<details>
+<summary><strong>Første steg er en kompakt liste</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Steg 1 i «Nytt spill» er én kompakt liste i stedet for store fliser. Hver type står på ei rad med ikon, navn og én linje forklaring. Den valgte raden har hake og lys bakgrunn, og alle radene er like høye.
+</details>
+
+<details>
+<summary><strong>Formatsteget er kortere</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — På steg 2 i «Nytt spill» står valgt format som én linje du kan åpne, og lista er kompakte rader. «Usikker? To spørsmål» og valgene for formatet (lagstørrelse, scoring, variant) er sammenfoldede linjer som viser valgt verdi. «Alene» og «Par» er like store.
+</details>
+
+<details>
+<summary><strong>Bane, tee og tee-off i ett kort</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Steg 3 i «Nytt spill» i appen har bane, tee og tee-off som tre linjer i ett kort. Nå/Senere og I dag/Annen dag er like store, og hvert steg starter øverst.
+</details>
+
+<details>
+<summary><strong>Spillersteget er kortere</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — På steg 4 i «Nytt spill» står påmeldingen som én linje du kan åpne, «Individuelt» og «Lag» er like store, spillerrutene er lavere, og «Gjest» og «E-post» står på én rad. Ingenting havner bak knappen nederst.
+</details>
+
+<details>
+<summary><strong>«Klar?» er et kort sammendrag</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Siste steg i «Nytt spill» viser valgene i ett kort: Format, Bane, Tee, Tee-off og Spillere. Et trykk på en rad tar deg til steget den hører til. Under står navnet på runden og «Vis avanserte innstillinger», som folder ut scoring, kontingent, sideturnering og premier på siden. Publiser-knappen sier hva som publiseres, og blir grå med «Mangler: …» når noe mangler.
+</details>
+
+<details>
+<summary><strong>Publiser-knappen sier hva som publiseres</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — På «Klar?» står publiseringsknappen nå med spillernes antall, formatet og banen. Mangler noe, står det under knappen hva som mangler, og fargen på knappen viser at den ikke kan trykkes.
+</details>
+
+<details>
+<summary><strong>Tee-off nå eller senere</strong></summary>
+
+[#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Når du lager et spill, velger du «Nå» eller «Senere». Velger du «Senere», setter du dato og klokkeslett selv.
+
+↳ /opprett-spill · «Lag et spill»
+</details>
+
+<details>
+<summary><strong>Bunnmeny og Klubbhus i appen</strong></summary>
+
+[#3101](https://github.com/jdlarssen/golf-app/issues/3101) — Appen har fått bunnmeny med Hjem, Klubbhuset og Profil. I Klubbhuset søker du i banene, legger inn en ny og trykker på en bane for å rette den.
+</details>
+
+<details>
+<summary><strong>Klubbhuset i appen er en meny</strong></summary>
+
+[#3101](https://github.com/jdlarssen/golf-app/issues/3101) — Klubbhuset i appen har nå en meny i stedet for å gå rett til banene. Under Spill finner du Turneringer. Under Klubben finner du Baner, Topplista og Æreslista. Topplista ligger ikke lenger i Profil, og Turneringer ikke lenger på Hjem. Hvert rom har én inngang.
+
+↳ /klubbhuset · «Åpne Klubbhuset»
+</details>
+
+<details>
+<summary><strong>Teen du foreslår, kan du spille fra med en gang</strong></summary>
+
+[#3104](https://github.com/jdlarssen/golf-app/issues/3104) — Legger du til en tee som mangler på en fast bane, kan du velge den i spillet du lager. Admin godkjenner teen før andre kan bruke den.
+</details>
+
+<details>
+<summary><strong>Rett banen selv, eller send et forslag</strong></summary>
+
+[#3104](https://github.com/jdlarssen/golf-app/issues/3104) — Mangler banen en tee? Har du lagt den inn selv, retter du den med en gang. Er banen fast, sender du endringen, og den gjelder så snart admin har sagt ja.
+
+↳ /opprett-spill · «Sett opp en runde»
+</details>
+
+<details>
+<summary><strong>Én spiller kan spille fra en annen tee</strong></summary>
+
+[#3105](https://github.com/jdlarssen/golf-app/issues/3105), [#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Spiller én i gjengen fra rød mens resten spiller fra gul, velger du det på spillerraden, både på nettet og i appen. Tørny regner handicapet og skåreforskjellen fra teen spilleren faktisk spiller fra.
+
+↳ /opprett-spill · «Sett opp en runde»
+</details>
+
+<details>
+<summary><strong>Gjestene står med navn i historien om runden</strong></summary>
+
+[#3106](https://github.com/jdlarssen/golf-app/issues/3106) — Har du med gjester uten konto, står de nå med navn i historien om runden og i Kavalkaden.
+</details>
+
+<details>
+<summary><strong>Se scorekortet til de andre etter runden</strong></summary>
+
+[#3113](https://github.com/jdlarssen/golf-app/issues/3113) — Når runden er ferdig, åpner du kortet til hvem som helst i runden i appen. Trykk på raden på tavla, eller trykk på «Scorekort» og bytt mellom navnene øverst. Appen har ikke lenger reaksjoner på tavla.
+</details>
+
+<details>
+<summary><strong>Send resultatet til gjesten fra appen</strong></summary>
+
+[#3138](https://github.com/jdlarssen/golf-app/issues/3138) — Etter runden sender du resultatet til gjesten fra appen, også når det var du som tok gjesten med. Gjesten logger inn med e-posten og har runden på plass.
+</details>
+
+<details>
+<summary>13 rettinger</summary>
+
+- [#2455](https://github.com/jdlarssen/golf-app/issues/2455) — Handicap-eksempelet i veiviseren viser nå slagene for alle når spillet har opptil fire spillere, og sier at andelen gjelder alle. Med flere spillere vises høyeste og laveste, og eksempelet sier hvor mange som ikke vises.
+- [#3042](https://github.com/jdlarssen/golf-app/issues/3042) — Som admin åpner du nå scorekortene til alle i en avsluttet runde i appen, også når du ikke spilte selv.
+- [#3097](https://github.com/jdlarssen/golf-app/issues/3097) — En gjest som får en annen tee enn resten av runden, spiller nå fra den teen når du publiserer. Før fikk gjesten rundens tee, selv om «Klar?» viste noe annet.
+- [#3097](https://github.com/jdlarssen/golf-app/issues/3097) — En juniorjente spiller nå fra damesettet når teen mangler juniorvurdering, ikke fra herresettet.
+- [#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Har du alt sendt et forslag på en bane, sier «Legg til tee» nå at det nye forslaget erstatter det gamle. Feiler sendingen, blir det gamle stående.
+- [#3097](https://github.com/jdlarssen/golf-app/issues/3097) — To spillere som heter det samme i fornavn, kan nå skilles i appen: de får fullt navn i veiviseren, på kvitteringen og på startbilletten i stedet for to like fornavn.
+- [#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Med tastaturet oppe virker første trykk i «Nytt spill» nå: et spillerkort, «Dame» i gjesteskjemaet og «Legg til tee-en» blir valgt eller sendt med én gang.
+- [#3097](https://github.com/jdlarssen/golf-app/issues/3097) — Bryterne, profilbrikken og innboksen på Hjem er nå store nok å trykke på. På Android skjuler ikke lenger knappefeltet gjesteskjemaet når tastaturet er oppe.
+- [#3099](https://github.com/jdlarssen/golf-app/issues/3099) — Appen husker hvilken tidssone telefonen sto i da runden ble laget, og viser tee-off i rundens tid også på en telefon et annet sted.
+- [#3099](https://github.com/jdlarssen/golf-app/issues/3099) — Tee-off-tiden du legger inn, er klokka der du er, og runden husker den. Under klokka står det om det er norsk tid eller telefonens tid.
+- [#3099](https://github.com/jdlarssen/golf-app/issues/3099) — En runde i utlandet viser tiden dere faktisk skal spille, med «lokal tid» bak, overalt på nettet.
+- [#3104](https://github.com/jdlarssen/golf-app/issues/3104) — «Foreslå en endring» sier nå «Banen er fast» bare når banen er fast. Ellers står det at noen andre la inn banen.
+- [#3104](https://github.com/jdlarssen/golf-app/issues/3104) — Ble banen endret mens du rettet den, får du nå beskjed i stedet for at endringen sendes, så et gammelt skjema aldri fjerner en tee admin la til imens.
+</details>
+
 ### 1.249.0 · mandag 7. desember 2026
 
 <details>
