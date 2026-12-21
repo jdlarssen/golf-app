@@ -47,6 +47,8 @@ export function notificationDestination(n: DeeplinkInput): string | null {
     case 'game_moved':
     // #2451: spill-hjem viser spillerens egen starttid.
     case 'tee_time_changed':
+    // #2450: spill-hjem viser tid, bane, tee og flighten for runden i morgen.
+    case 'player_evening_reminder':
     case 'registration_approved': {
       const p = n.payload as NotificationPayload<'invite'>;
       return `/games/${p.game_id}`;

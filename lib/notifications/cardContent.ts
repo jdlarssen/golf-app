@@ -270,6 +270,13 @@ export function buildNotificationText(
         detail: eveningStatusDetail(p, t),
       };
     }
+    case 'player_evening_reminder': {
+      const p = payload as NotificationPayload<'player_evening_reminder'>;
+      return {
+        title: t('kinds.playerEveningReminder.title', { gameName: p.game_name }),
+        detail: playerReminderDetail(p, t, locale),
+      };
+    }
     // #2638: the deadline is formatted by the catalog (ICU date/time), in the
     // recipient's locale and Oslo time: both translators carry the zone.
     case 'league_round_open': {
@@ -690,16 +697,61 @@ function eveningStatusDetail(
   if (p.unanswered_names.length === 0) {
     return t(`${key}.detailCountOnly`, { confirmed: p.confirmed, total: p.total });
   }
-  const parts = [...p.unanswered_names];
-  if (p.unanswered_more > 0) parts.push(t(`${key}.more`, { count: p.unanswered_more }));
-  const [a, b, c, d] = parts;
-  const names =
-    parts.length === 1
-      ? a
-      : parts.length === 2
-        ? t(`${key}.list2`, { a, b })
-        : parts.length === 3
-          ? t(`${key}.list3`, { a, b, c })
-          : t(`${key}.list4`, { a, b, c, d });
+  const names = nameList(p.unanswered_names, p.unanswered_more, key, t);
   return t(`${key}.detail`, { confirmed: p.confirmed, total: p.total, names, people });
+}
+
+/**
+ * «Kari», «Kari og Ola», «Kari, Ola og Per», «Kari, Ola, Per og 2 til», with
+ * the catalog's own «og» under `key` (`list2`–`list4`, `more`). At least one
+ * name: the caller handles a list of none.
+ */
+function nameList(
+  shown: readonly string[],
+  more: number,
+  key: string,
+  t: NotificationTranslator,
+): string {
+  const parts = [...shown];
+  if (more > 0) parts.push(t(`${key}.more`, { count: more }));
+  const [a, b, c, d] = parts;
+  return parts.length === 1
+    ? a
+    : parts.length === 2
+      ? t(`${key}.list2`, { a, b })
+      : parts.length === 3
+        ? t(`${key}.list3`, { a, b, c })
+        : t(`${key}.list4`, { a, b, c, d });
+}
+
+/**
+ * #2450: «09:00 på Byneset North. Gul tee, og du går ut i flight 1 med Marte,
+ * Jonas og Anders.» The time is the player's own, on the round's clock. A
+ * round that goes out as one group has no flight («09:00 på Byneset North, Gul
+ * tee.»); a flight without anyone else drops «med …»; a missing tee drops the
+ * tee. Mates without a name are counted («Marte og 1 til»), and a flight of
+ * only nameless mates says the flight alone.
+ */
+function playerReminderDetail(
+  p: NotificationPayload<'player_evening_reminder'>,
+  t: NotificationTranslator,
+  locale: AppLocale,
+): string {
+  const key = 'kinds.playerEveningReminder';
+  const time = teeOffMessageParts(p.tee_off_at, locale, p.timezone).teeOffTime;
+  const lead = p.course_name
+    ? t(`${key}.lead`, { time, courseName: p.course_name })
+    : t(`${key}.leadNoCourse`, { time });
+  if (p.flight_number == null) {
+    return p.tee_name
+      ? t(`${key}.detailTee`, { lead, teeName: p.tee_name })
+      : t(`${key}.detailPlain`, { lead });
+  }
+  const n = p.flight_number;
+  const tee = p.tee_name ? 'Tee' : '';
+  if (p.flight_mates.length === 0) {
+    return t(`${key}.detailFlight${tee}Alone`, { lead, n, teeName: p.tee_name ?? '' });
+  }
+  const names = nameList(p.flight_mates, p.flight_mates_more, key, t);
+  return t(`${key}.detailFlight${tee}`, { lead, n, names, teeName: p.tee_name ?? '' });
 }

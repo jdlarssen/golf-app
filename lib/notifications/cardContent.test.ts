@@ -669,6 +669,110 @@ describe('buildNotificationText — organizer_evening_status (#2483)', () => {
   });
 });
 
+// #2450: the players' reminder the evening before, through the real catalog in
+// both languages. The time is the one in the payload (the player's own start
+// time, `playerReminderPayload`), on the round's clock.
+describe('buildNotificationText — player_evening_reminder (#2450)', () => {
+  const real = (locale: 'no' | 'en') =>
+    createTranslator({
+      locale,
+      messages: locale === 'no' ? noMessages : enMessages,
+      namespace: 'inbox',
+      timeZone: 'Europe/Oslo',
+    }) as unknown as NotificationTranslator;
+  // Saturday 3 October 2026, 09:00 Oslo (summer, UTC+2).
+  const base = {
+    game_id: '11111111-1111-1111-1111-111111111111',
+    game_name: 'Lørdagsrunden',
+    tee_off_at: '2026-10-03T07:00:00.000Z',
+    timezone: 'Europe/Oslo',
+    course_name: 'Byneset North',
+    tee_name: 'Gul',
+    flight_number: 1,
+    flight_mates: ['Marte', 'Jonas', 'Anders'],
+    flight_mates_more: 0,
+  };
+  const text = (p: object, locale: 'no' | 'en' = 'no') =>
+    buildNotificationText('player_evening_reminder', p as NotificationPayload, real(locale), locale);
+
+  it('with a flight: the drawn text, word for word', () => {
+    expect(text(base)).toEqual({
+      title: 'I morgen: Lørdagsrunden',
+      detail: '09:00 på Byneset North. Gul tee, og du går ut i flight 1 med Marte, Jonas og Anders.',
+    });
+    expect(text(base, 'en')).toEqual({
+      title: 'Tomorrow: Lørdagsrunden',
+      detail: '09:00 at Byneset North. Gul tees, and you tee off in flight 1 with Marte, Jonas and Anders.',
+    });
+  });
+
+  it('a later flight says its own time; one or two mates, and more than three', () => {
+    const later = { ...base, tee_off_at: '2026-10-03T07:10:00.000Z', flight_number: 2 };
+    expect(text({ ...later, flight_mates: ['Kari'] }).detail).toBe(
+      '09:10 på Byneset North. Gul tee, og du går ut i flight 2 med Kari.',
+    );
+    expect(text({ ...later, flight_mates: ['Kari', 'Ola'] }).detail).toBe(
+      '09:10 på Byneset North. Gul tee, og du går ut i flight 2 med Kari og Ola.',
+    );
+    expect(text({ ...later, flight_mates: ['Kari', 'Ola', 'Per'], flight_mates_more: 2 }).detail).toBe(
+      '09:10 på Byneset North. Gul tee, og du går ut i flight 2 med Kari, Ola, Per og 2 til.',
+    );
+  });
+
+  it('a flight without anyone else, or with only nameless mates, says the flight alone', () => {
+    expect(text({ ...base, flight_mates: [] }).detail).toBe(
+      '09:00 på Byneset North. Gul tee, og du går ut i flight 1.',
+    );
+    expect(text({ ...base, flight_mates: [], flight_mates_more: 2 }).detail).toBe(
+      '09:00 på Byneset North. Gul tee, og du går ut i flight 1.',
+    );
+  });
+
+  it('a round that goes out as one group has no flight', () => {
+    const one = { ...base, flight_number: null, flight_mates: [] };
+    expect(text(one).detail).toBe('09:00 på Byneset North, Gul tee.');
+    expect(text(one, 'en').detail).toBe('09:00 at Byneset North, Gul tees.');
+  });
+
+  it('without a tee the tee drops out, with and without a flight', () => {
+    expect(text({ ...base, tee_name: null }).detail).toBe(
+      '09:00 på Byneset North. Du går ut i flight 1 med Marte, Jonas og Anders.',
+    );
+    expect(text({ ...base, tee_name: null, flight_mates: [] }).detail).toBe(
+      '09:00 på Byneset North. Du går ut i flight 1.',
+    );
+    expect(text({ ...base, tee_name: null, flight_number: null, flight_mates: [] }).detail).toBe(
+      '09:00 på Byneset North.',
+    );
+  });
+
+  it('without a course the time stands alone', () => {
+    expect(text({ ...base, course_name: null, flight_number: null, flight_mates: [] }).detail).toBe(
+      '09:00, Gul tee.',
+    );
+  });
+
+  it('the time is on the round\'s clock, with «lokal tid» outside Norway', () => {
+    // 07:00Z is 08:00 in London (BST, UTC+1) on 3 October 2026.
+    const london = { ...base, timezone: 'Europe/London', flight_number: null, flight_mates: [] };
+    expect(text(london).detail).toBe('08:00 lokal tid på Byneset North, Gul tee.');
+  });
+
+  it('title and detail fit the push caps with the longest game name on staging (51 characters)', () => {
+    const long = {
+      ...base,
+      game_name: 'TEST-Mode-singles_matchplay-1786714894544-matchplay',
+      course_name: 'Oslo Golfklubb Bogstad 18 hull',
+      tee_name: 'Gul (herrer)',
+      flight_number: 12,
+      flight_mates: ['Kristoffer', 'Alexandra', 'Margrethe'],
+      flight_mates_more: 1,
+    };
+    const t = text(long);
+    expect([t.title.length <= TITLE_MAX, t.detail.length <= BODY_MAX]).toEqual([true, true]);
+  });
+});
+
 // #3104 B6: the admin's card for a course proposal, and the player's answer,
 // read through the real catalog in both languages.
 describe('buildNotificationText — course proposals (#3104)', () => {

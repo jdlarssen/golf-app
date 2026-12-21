@@ -55,6 +55,17 @@ export const testPayloads: { [K in NotificationKind]: NotificationPayload<K> } =
     unanswered_names: ['Kari'],
     unanswered_more: 0,
   },
+  player_evening_reminder: {
+    game_id: TEST_GAME_ID,
+    game_name: 'X',
+    tee_off_at: '2026-11-21T08:00:00.000Z',
+    timezone: 'Europe/Oslo',
+    course_name: 'Bane',
+    tee_name: 'Gul',
+    flight_number: 1,
+    flight_mates: ['Kari'],
+    flight_mates_more: 0,
+  },
   league_round_open: {
     league_id: TEST_LEAGUE_ID,
     league_name: 'Liga',

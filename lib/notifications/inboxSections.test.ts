@@ -148,6 +148,7 @@ describe('inboxActionKey', () => {
     ['game_cancelled', null],
     ['friend_achievement', null],
     ['organizer_evening_status', null],
+    ['player_evening_reminder', null],
     ['kavalkade_open', null],
     ['course_change_proposed', 'decide'],
     ['course_change_decided', null],

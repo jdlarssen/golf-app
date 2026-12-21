@@ -49,6 +49,24 @@ describe('notificationDestination', () => {
     ).toBe(`/admin/games/${GAME}/i-morgen`);
   });
 
+  it('#2450: the players\' reminder the evening before opens the round', () => {
+    expect(
+      notificationDestination(
+        n('player_evening_reminder', {
+          game_id: GAME,
+          game_name: 'X',
+          tee_off_at: '2026-11-21T08:00:00.000Z',
+          timezone: 'Europe/Oslo',
+          course_name: 'Bane',
+          tee_name: 'Gul',
+          flight_number: 1,
+          flight_mates: ['Kari'],
+          flight_mates_more: 0,
+        }),
+      ),
+    ).toBe(`/games/${GAME}`);
+  });
+
   it('#2638: both league round messages land on the league page', () => {
     const LEAGUE = '55555555-5555-5555-5555-555555555555';
     const payload = {

@@ -19,7 +19,8 @@
 -- and year: the unique index notifications_kavalkade_open_once refuses a
 -- second row (23505), so two runs of the sweep never send twice.
 -- A gross hole-in-one or albatross told to everyone in Tørny writes
--- 'rare_shot_shared' (0267, #2894).
+-- 'rare_shot_shared' (0267, #2894). The players' reminder the evening before a
+-- scheduled round writes 'player_evening_reminder' (0271, #2450).
 -- Before their
 -- migration the CHECK refused them, and `notify` only logged the failure: no
 -- inbox row, no push, no mail.
@@ -41,12 +42,13 @@
 --    14. kind = 'kavalkade_open'           → lives
 --    15. kavalkade_open, another year      → lives
 --    16. kind = 'rare_shot_shared'         → lives
+--    17. kind = 'player_evening_reminder'  → lives
 --   FORBIDDEN:
---    17. kavalkade_open, same player and year again → 23505 (unique_violation)
---    18. kind = 'not_a_kind'               → 23514 (check_violation)
+--    18. kavalkade_open, same player and year again → 23505 (unique_violation)
+--    19. kind = 'not_a_kind'               → 23514 (check_violation)
 --   THE WHOLE LIST:
---    19. the CHECK holds exactly these 45 kinds, so a migration that re-adds
---        it can not drop an older kind on the way (0267, #2894)
+--    20. the CHECK holds exactly these 46 kinds, so a migration that re-adds
+--        it can not drop an older kind on the way (0267, #2894; 0271, #2450)
 --
 -- Inserts run as the service role, the only role that writes notifications
 -- (there is no insert policy). The insert and the check are separate
@@ -57,7 +59,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(19);
+select plan(20);
 
 \ir fixtures/rls_helpers.psql
 
@@ -190,6 +192,17 @@ select lives_ok(
   'a rare_shot_shared notification can be inserted'
 );
 
+select lives_ok(
+  $$ insert into public.notifications (user_id, kind, payload)
+     values (torny_rls.active_id(), 'player_evening_reminder',
+             jsonb_build_object('game_id', torny_rls.game_id(), 'game_name', 'Lørdagsrunden',
+                                'tee_off_at', '2026-10-03T07:00:00.000Z', 'timezone', 'Europe/Oslo',
+                                'course_name', 'Byneset North', 'tee_name', 'Gul', 'flight_number', 1,
+                                'flight_mates', jsonb_build_array('Marte', 'Jonas', 'Anders'),
+                                'flight_mates_more', 0)) $$,
+  'a player_evening_reminder notification can be inserted'
+);
+
 select throws_ok(
   $$ insert into public.notifications (user_id, kind, payload)
      values (torny_rls.active_id(), 'kavalkade_open', jsonb_build_object('year', 2026)) $$,
@@ -256,7 +269,8 @@ select set_eq(
     'kavalkade_open',
     'course_change_proposed',
     'course_change_decided',
-    'rare_shot_shared'
+    'rare_shot_shared',
+    'player_evening_reminder'
   ],
   'notifications_kind_check holds every kind, old and new'
 );

@@ -33,6 +33,7 @@ const EXPECTED: Record<NotificationKind, PushGroupId> = {
   league_round_open: 'rounds',
   league_round_closing: 'rounds',
   organizer_evening_status: 'rounds',
+  player_evening_reminder: 'rounds',
   // #3043: one per player per year, like idea_built.
   kavalkade_open: 'rounds',
   course_change_decided: 'rounds',

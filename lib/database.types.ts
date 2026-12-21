@@ -1204,6 +1204,7 @@ export type Database = {
           delivered_outside_window: boolean
           ended_at: string | null
           entry_fee_kr: number
+          evening_reminder: boolean
           finish_pipeline_at: string | null
           foursomes_side1_tee_starter_user_id: string | null
           foursomes_side2_tee_starter_user_id: string | null
@@ -1221,6 +1222,7 @@ export type Database = {
           organizer_evening_notice_sent_at: string | null
           organizer_stale_reminder_sent_at: string | null
           payment_link: string | null
+          player_evening_reminder_sent_at: string | null
           prizes: NonNullable<Json>
           registration_cap: number | null
           registration_mode: Database["public"]["Enums"]["registration_mode"]
@@ -1264,6 +1266,7 @@ export type Database = {
           delivered_outside_window?: boolean
           ended_at?: string | null
           entry_fee_kr?: number
+          evening_reminder?: boolean
           finish_pipeline_at?: string | null
           foursomes_side1_tee_starter_user_id?: string | null
           foursomes_side2_tee_starter_user_id?: string | null
@@ -1281,6 +1284,7 @@ export type Database = {
           organizer_evening_notice_sent_at?: string | null
           organizer_stale_reminder_sent_at?: string | null
           payment_link?: string | null
+          player_evening_reminder_sent_at?: string | null
           prizes?: NonNullable<Json>
           registration_cap?: number | null
           registration_mode?: Database["public"]["Enums"]["registration_mode"]
@@ -1322,6 +1326,7 @@ export type Database = {
           delivered_outside_window?: boolean
           ended_at?: string | null
           entry_fee_kr?: number
+          evening_reminder?: boolean
           finish_pipeline_at?: string | null
           foursomes_side1_tee_starter_user_id?: string | null
           foursomes_side2_tee_starter_user_id?: string | null
@@ -1339,6 +1344,7 @@ export type Database = {
           organizer_evening_notice_sent_at?: string | null
           organizer_stale_reminder_sent_at?: string | null
           payment_link?: string | null
+          player_evening_reminder_sent_at?: string | null
           prizes?: NonNullable<Json>
           registration_cap?: number | null
           registration_mode?: Database["public"]["Enums"]["registration_mode"]
