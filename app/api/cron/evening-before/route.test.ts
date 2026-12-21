@@ -187,7 +187,8 @@ describe('POST /api/cron/evening-before — the players\' pass (#2450)', () => {
     expect(extra).toEqual([]);
     expect(organiser.filters.some((f) => f.column === 'organizer_evening_notice_sent_at')).toBe(true);
     expect(read.table).toBe('games');
-    // The same predicates as 0272's EXISTS gate and `isPlayerReminderDue`.
+    // The same predicates as 0272's EXISTS gate and `isPlayerReminderDue`;
+    // the tee-off is tomorrow's Oslo date with two hours on each side.
     expect(read.filters).toEqual([
       { op: 'eq', column: 'status', value: 'scheduled' },
       { op: 'eq', column: 'evening_reminder', value: true },
@@ -195,8 +196,8 @@ describe('POST /api/cron/evening-before — the players\' pass (#2450)', () => {
       { op: 'is', column: 'source_game_id', value: null },
       { op: 'is', column: 'league_round_id', value: null },
       { op: 'is', column: 'player_evening_reminder_sent_at', value: null },
-      { op: 'gt', column: 'scheduled_tee_off_at', value: '2026-11-20T20:00:00.000Z' },
-      { op: 'lt', column: 'scheduled_tee_off_at', value: '2026-11-22T20:00:00.000Z' },
+      { op: 'gt', column: 'scheduled_tee_off_at', value: '2026-11-20T21:00:00.000Z' },
+      { op: 'lt', column: 'scheduled_tee_off_at', value: '2026-11-22T01:00:00.000Z' },
     ]);
     expect(read.range).toEqual([0, 19]);
   });
@@ -220,6 +221,22 @@ describe('POST /api/cron/evening-before — the players\' pass (#2450)', () => {
       reminded: 10,
       failed: [],
     });
+  });
+
+  it('starts no new round after 30 seconds; the rest waits for the next run', async () => {
+    vi.setSystemTime(LATER);
+    pendingPlayers = { data: [game('a'), game('b'), game('c')] };
+    playersMock.mockImplementationOnce(async () => {
+      vi.setSystemTime(LATER.getTime() + 31_000);
+      return { notified: 150 };
+    });
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const res = await POST(cronRequest());
+
+    expect(playersMock.mock.calls.map((c) => (c[1] as { id: string }).id)).toEqual(['a']);
+    await expect(res.json()).resolves.toMatchObject({ playersChecked: 1, reminded: 150, failed: [] });
+    warnSpy.mockRestore();
   });
 
   it('one round that throws does not stop the others', async () => {

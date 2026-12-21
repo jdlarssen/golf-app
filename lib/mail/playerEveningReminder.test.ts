@@ -158,7 +158,7 @@ describe('sendPlayerEveningReminder', () => {
                     </a>
                   </div>
                   <p style="font-size:13px;color:#4A3F30;line-height:1.5;margin:32px 0 0;border-top:1px solid #E5E0D3;padding-top:24px;">
-                    Du får denne meldingen fordi du er med i spillet. Logg inn på <a href="https://tornygolf.no" style="color:#1B4332;text-decoration:underline;">tornygolf.no</a> for å se det.
+                    Du får denne meldingen fordi du er med i spillet. Logg inn på <a href="https://tornygolf.no" style="color:#1B4332;text-decoration:underline;">tornygolf.no</a> for å se runden.
                   </p>
                 </td></tr>
               </table>

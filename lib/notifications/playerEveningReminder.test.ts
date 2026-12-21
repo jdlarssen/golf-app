@@ -57,7 +57,11 @@ function respond(op: QueryOp): QueryResponse {
       ? { error: { message: 'tees down' } }
       : { data: [{ id: ROUND_TEE, name: 'Gul' }, { id: OWN_TEE, name: 'Rød' }] };
   }
-  if (op.table === 'users') return { data: { name: 'Marte Hansen', locale: 'no' } };
+  if (op.table === 'users') {
+    // One read for all the mails: the ids the query asked for.
+    const ids = (op.filters.find((f) => f.op === 'in' && f.column === 'id')?.value ?? []) as string[];
+    return { data: ids.map((id) => ({ id, name: id === 'marte' ? 'Marte Hansen' : null, locale: 'no' })) };
+  }
   throw new Error(`unexpected query: ${op.kind} ${op.table}`);
 }
 
@@ -75,6 +79,7 @@ vi.mock('@/lib/mail/playerEveningReminder', () => ({ sendPlayerEveningReminder: 
 
 import { notify } from './notify';
 import { sendPlayerEveningReminder } from '@/lib/mail/playerEveningReminder';
+import { getPrivateUserFields } from '@/lib/users/privateUserFields';
 import { runPlayerReminderForGame, type PlayerReminderSweepGame } from './playerEveningReminder';
 
 const notifyMock = vi.mocked(notify);
@@ -263,6 +268,19 @@ describe('runPlayerReminderForGame', () => {
       reminder: payloadFor('marte'),
       locale: 'no',
     });
+  });
+
+  it('a club round of 150: every varsel at once, and one read of names and addresses for the mails', async () => {
+    notifyMock.mockResolvedValue({ shouldAlsoSendMail: true, inserted: true });
+    db.roster = [
+      member(ORG, 'Jørgen', 1),
+      ...Array.from({ length: 150 }, (_, i) => member(`p${i}`, `Spiller ${i}`, Math.floor(i / 4) + 1)),
+    ];
+    await expect(run()).resolves.toEqual({ notified: 150 });
+    expect(notifyMock).toHaveBeenCalledTimes(150);
+    expect(mailMock).toHaveBeenCalledTimes(150);
+    expect(fake.ops.filter((op) => op.table === 'users')).toHaveLength(1);
+    expect(vi.mocked(getPrivateUserFields)).toHaveBeenCalledTimes(1);
   });
 
   it('one player\'s failed send is logged and the others still get theirs; the stamp stays', async () => {

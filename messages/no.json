@@ -7675,7 +7675,7 @@
       "bodyText": "{gameName} spilles i morgen. {detail}",
       "button": "Se runden",
       "buttonText": "Se runden: {url}",
-      "footer": "Du får denne meldingen fordi du er med i spillet. Logg inn på <link>tornygolf.no</link> for å se det."
+      "footer": "Du får denne meldingen fordi du er med i spillet. Logg inn på <link>tornygolf.no</link> for å se runden."
     },
     "gameMoved": {
       "subject": "{gameName} er flyttet",

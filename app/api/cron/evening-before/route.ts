@@ -50,6 +50,11 @@ const SWEEP_BATCH_LIMIT = 50;
 // taket er lavere. Det som ikke rekkes, tas i neste kjøring et kvarter senere.
 const PLAYERS_BATCH_LIMIT = 20;
 
+// #2450: ingen ny runde startes når kjøringen har gått så lenge. En klubbrunde
+// med 150 spillere og e-post til de fleste tar sin tid, og funksjonen stoppes
+// etter 60 s (`maxDuration`) med stempelet alt satt. Resten tas i neste kjøring.
+const PLAYERS_TIME_BUDGET_MS = 30_000;
+
 export async function POST(request: NextRequest) {
   const denied = requireCronAuth(request, LOG_PREFIX);
   if (denied) return denied;
@@ -163,8 +168,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    playersChecked = games?.length ?? 0;
     for (const game of games ?? []) {
+      if (Date.now() - now > PLAYERS_TIME_BUDGET_MS) {
+        console.warn(`[${LOG_PREFIX}] players time budget spent, the rest waits for the next run`, {
+          left: (games?.length ?? 0) - playersChecked,
+        });
+        break;
+      }
+      playersChecked += 1;
       try {
         const result = await runPlayerReminderForGame(admin, game, now);
         reminded += result.notified;
@@ -176,8 +187,8 @@ export async function POST(request: NextRequest) {
   }
 
   // `checked` teller arrangørens runder i batchen, `notified` varslene som
-  // gikk; `playersChecked` og `reminded` det samme for spillernes pass
-  // (`reminded` teller spillere, ikke runder).
+  // gikk; `playersChecked` rundene spillernes pass rakk, og `reminded`
+  // spillerne som fikk påminnelsen.
   return NextResponse.json({
     ok: true,
     checked: candidates?.length ?? 0,
