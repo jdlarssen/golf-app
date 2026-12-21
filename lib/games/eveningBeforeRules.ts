@@ -29,7 +29,15 @@ export const UNANSWERED_NAMES_MAX = 3;
 export const PLAYER_REMINDER_HOUR = 20;
 
 /** #2450: a round set up less than this before its tee-off gets no reminder. */
-const PLAYER_REMINDER_MIN_LEAD_MS = 24 * 60 * 60 * 1000;
+export const PLAYER_REMINDER_MIN_LEAD_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * #2450: how far the players' sweep window reaches past tomorrow's Oslo
+ * midnights. `parseOsloDateTimeLocal` reads a day's offset at noon, so on the
+ * two days the clocks change a midnight comes out an hour off; two hours on
+ * each side keep the whole of tomorrow inside.
+ */
+const PLAYER_WINDOW_MARGIN_MS = 2 * 60 * 60 * 1000;
 
 /** The game fields the rule reads. */
 export type EveningGame = {
@@ -59,9 +67,17 @@ function osloDateKey(ms: number): string {
 }
 
 function dayBefore(key: string): string {
+  return shiftDay(key, -1);
+}
+
+function dayAfter(key: string): string {
+  return shiftDay(key, 1);
+}
+
+function shiftDay(key: string, days: number): string {
   const [y, m, d] = key.split('-').map(Number);
-  const prev = new Date(Date.UTC(y, m - 1, d - 1));
-  return `${prev.getUTCFullYear()}-${pad(prev.getUTCMonth() + 1)}-${pad(prev.getUTCDate())}`;
+  const next = new Date(Date.UTC(y, m - 1, d + days));
+  return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
 }
 
 /** `hour`:00 Oslo on the given Oslo day, as an instant. */
@@ -210,9 +226,10 @@ export function isPlayerReminderDue(game: PlayerReminderGame, now: number): bool
 
 /**
  * What the players' pass asks the database for at `now` (#2450). Closed before
- * PLAYER_REMINDER_HOUR Oslo. The tee-off range is the next 48 hours, a superset
- * so a 23- or 25-hour day is never cut short; `isPlayerReminderDue` decides
- * per round, also the 24 hours since the round was set up (a comparison of two
+ * PLAYER_REMINDER_HOUR Oslo. The tee-off range is tomorrow's Oslo date, with
+ * PLAYER_WINDOW_MARGIN_MS on each side, so overmorrow's rounds and the rest of
+ * tonight never take a place in the batch. `isPlayerReminderDue` decides per
+ * round, also the 24 hours since the round was set up (a comparison of two
  * columns, which the query cannot make).
  */
 export function playerReminderSweepWindow(now: number): {
@@ -220,10 +237,13 @@ export function playerReminderSweepWindow(now: number): {
   teeOffAfter: string;
   teeOffBefore: string;
 } {
+  const tomorrow = dayAfter(osloDateKey(now));
+  const start = Date.parse(parseOsloDateTimeLocal(`${tomorrow}T00:00`)) - PLAYER_WINDOW_MARGIN_MS; // Oslo med vilje, #3099
+  const end = Date.parse(parseOsloDateTimeLocal(`${dayAfter(tomorrow)}T00:00`)) + PLAYER_WINDOW_MARGIN_MS; // Oslo med vilje, #3099
   return {
     open: osloParts(new Date(now)).hour >= PLAYER_REMINDER_HOUR,
-    teeOffAfter: new Date(now).toISOString(),
-    teeOffBefore: new Date(now + 48 * 60 * 60 * 1000).toISOString(),
+    teeOffAfter: new Date(Math.max(now, start)).toISOString(),
+    teeOffBefore: new Date(end).toISOString(),
   };
 }
 

@@ -11,10 +11,10 @@
 // recipient's locale. The line about the round is the inbox card's detail,
 // from the same catalog, so the two cannot say different things.
 
-import { createTranslator } from 'next-intl';
-import { buildNotificationText, type NotificationTranslator } from '@/lib/notifications/cardContent';
+import { buildNotificationText } from '@/lib/notifications/cardContent';
+import { getInboxTranslator } from '@/lib/notifications/inboxTranslator';
 import type { NotificationPayload } from '@/lib/notifications/types';
-import { gameMailUrl, getMailMessages, getMailTranslator, resolveMailLocale, mailUrl } from './i18n';
+import { gameMailUrl, getMailTranslator, resolveMailLocale, mailUrl } from './i18n';
 import { sendMail } from './send';
 import { mailWordmarkHtml } from './wordmark';
 import { escapeHtml } from './escapeHtml';
@@ -40,12 +40,7 @@ export async function sendPlayerEveningReminder(params: PlayerEveningReminderPar
   const detail = buildNotificationText(
     'player_evening_reminder',
     reminder,
-    createTranslator({
-      locale: loc,
-      messages: await getMailMessages(loc),
-      namespace: 'inbox',
-      timeZone: 'Europe/Oslo',
-    }) as unknown as NotificationTranslator,
+    await getInboxTranslator(loc),
     loc,
   ).detail;
 

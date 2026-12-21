@@ -115,6 +115,11 @@ export function playerReminderPayload(input: {
  * The sends are best-effort: one player's failure is logged and the others
  * still get theirs. A round with nobody to remind keeps its stamp, so it
  * leaves the candidates.
+ *
+ * The varsler go out together (`Promise.allSettled`), and the mails after them
+ * with one read of names and addresses, as `notifyGameMoved` does: a club round
+ * of 150 players must be done well inside the route's 60 seconds, since the
+ * stamp is already set and a list cut short is never sent again.
  */
 export async function runPlayerReminderForGame(
   admin: AdminClient,
@@ -168,12 +173,32 @@ export async function runPlayerReminderForGame(
   if (!won || won.length === 0) return { notified: 0 };
   if (targets.length === 0) return { notified: 0 };
 
+  const sends = targets.map((player) => ({
+    userId: player.user_id,
+    payload: playerReminderPayload({ game, roster, player, teeNames }),
+  }));
+  const results = await Promise.allSettled(
+    sends.map(({ userId, payload }) => notify({ userId, kind: 'player_evening_reminder', payload })),
+  );
   let notified = 0;
-  for (const player of targets) {
-    const payload = playerReminderPayload({ game, roster, player, teeNames });
-    if (await sendReminder(admin, player.user_id, payload)) notified += 1;
+  const mail: typeof sends = [];
+  results.forEach((r, i) => {
+    const { userId } = sends[i];
+    if (r.status === 'rejected') {
+      console.error(`[${LOG_PREFIX}] player reminder notify failed`, { gameId: game.id, userId, err: r.reason });
+      return;
+    }
+    if (r.value.inserted === false) {
+      console.error(`[${LOG_PREFIX}] player reminder did not land`, { gameId: game.id, userId });
+      return;
+    }
+    notified += 1;
+    if (r.value.shouldAlsoSendMail) mail.push(sends[i]);
+  });
+  if (notified > 0) {
+    await sendMails(admin, game.id, mail);
+    return { notified };
   }
-  if (notified > 0) return { notified };
 
   // No varsel landed: give the stamp back (only this run's own), so the next
   // sweep tries again while the evening lasts.
@@ -189,48 +214,47 @@ export async function runPlayerReminderForGame(
 }
 
 /**
- * The varsel to one player (in-app, push when away), then the mail when
- * `notify` says the player is off-app. Best-effort: never throws. Answers true
- * when the varsel landed; the mail does not change the answer.
+ * The mail to the players `notify` found off-app, after their varsel landed.
+ * One read of names, locales and addresses for all of them, then the mails
+ * together. Best-effort: never throws; a failed read or send is logged.
  */
-async function sendReminder(
+async function sendMails(
   admin: AdminClient,
-  userId: string,
-  payload: NotificationPayload<'player_evening_reminder'>,
-): Promise<boolean> {
-  let shouldMail = false;
+  gameId: string,
+  mail: readonly { userId: string; payload: NotificationPayload<'player_evening_reminder'> }[],
+): Promise<void> {
+  if (mail.length === 0) return;
+  const ids = mail.map((m) => m.userId);
   try {
-    const r = await notify({ userId, kind: 'player_evening_reminder', payload });
-    if (r.inserted === false) {
-      console.error(`[${LOG_PREFIX}] player reminder did not land`, { gameId: payload.game_id, userId });
-      return false;
-    }
-    shouldMail = r.shouldAlsoSendMail;
-  } catch (err) {
-    console.error(`[${LOG_PREFIX}] player reminder notify failed`, { gameId: payload.game_id, userId, err });
-    return false;
-  }
-  if (!shouldMail) return true;
-
-  try {
-    const [userRes, privateFields] = await Promise.all([
+    const [usersRes, privateFields] = await Promise.all([
       admin
         .from('users')
-        .select('name, locale')
-        .eq('id', userId)
-        .maybeSingle<{ name: string | null; locale: string | null }>(),
-      getPrivateUserFields([userId]),
+        .select('id, name, locale')
+        .in('id', ids)
+        .returns<{ id: string; name: string | null; locale: string | null }[]>(),
+      getPrivateUserFields(ids),
     ]);
-    const email = privateFields.get(userId)?.email;
-    if (!email) return true;
-    await sendPlayerEveningReminder({
-      to: email,
-      recipientFirstName: firstName(userRes.data?.name ?? null),
-      reminder: payload,
-      locale: userRes.data?.locale ?? null,
+    if (usersRes.error) throw usersRes.error;
+    const users = new Map((usersRes.data ?? []).map((u) => [u.id, u]));
+    const results = await Promise.allSettled(
+      mail.map(async ({ userId, payload }) => {
+        const email = privateFields.get(userId)?.email;
+        if (!email) return;
+        const user = users.get(userId);
+        await sendPlayerEveningReminder({
+          to: email,
+          recipientFirstName: firstName(user?.name ?? null),
+          reminder: payload,
+          locale: user?.locale ?? null,
+        });
+      }),
+    );
+    results.forEach((r, i) => {
+      if (r.status === 'rejected') {
+        console.error(`[${LOG_PREFIX}] player reminder mail failed`, { gameId, userId: ids[i], err: r.reason });
+      }
     });
   } catch (err) {
-    console.error(`[${LOG_PREFIX}] player reminder mail failed`, { gameId: payload.game_id, userId, err });
+    console.error(`[${LOG_PREFIX}] player reminder mail read failed`, { gameId, err });
   }
-  return true;
 }

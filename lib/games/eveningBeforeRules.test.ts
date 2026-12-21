@@ -8,6 +8,7 @@ import type { NotificationPayload } from '@/lib/notifications/types';
 import {
   EVENING_NOTICE_HOUR,
   PLAYER_REMINDER_HOUR,
+  PLAYER_REMINDER_MIN_LEAD_MS,
   eveningCounts,
   eveningSweepWindow,
   flightOf,
@@ -358,7 +359,27 @@ describe('playerReminderSweepWindow', () => {
 
   it('covers the whole next day also on the evening the clocks go back', () => {
     const w = playerReminderSweepWindow(at('2026-10-24T21:59:00.000Z'));
-    expect(Date.parse('2026-10-25T22:59:00.000Z') < Date.parse(w.teeOffBefore)).toBe(true);
+    // Sunday 25 October runs from 22:00Z (00:00 CEST) to 23:00Z on the 25th (24:00 CET).
+    for (const teeOff of ['2026-10-24T22:00:00.000Z', '2026-10-25T22:59:00.000Z']) {
+      expect(Date.parse(teeOff) > Date.parse(w.teeOffAfter)).toBe(true);
+      expect(Date.parse(teeOff) < Date.parse(w.teeOffBefore)).toBe(true);
+    }
+  });
+
+  it('covers the whole next day also on the evening before the clocks go forward', () => {
+    const w = playerReminderSweepWindow(at('2026-03-28T19:00:00.000Z'));
+    // Sunday 29 March runs from 23:00Z on the 28th (00:00 CET) to 22:00Z (24:00 CEST).
+    for (const teeOff of ['2026-03-28T23:00:00.000Z', '2026-03-29T21:59:00.000Z']) {
+      expect(Date.parse(teeOff) > Date.parse(w.teeOffAfter)).toBe(true);
+      expect(Date.parse(teeOff) < Date.parse(w.teeOffBefore)).toBe(true);
+    }
+  });
+
+  it('leaves out overmorrow and the start of tonight, so they never take a place in the batch', () => {
+    const w = playerReminderSweepWindow(at('2026-11-20T19:00:00.000Z')); // Friday 20:00 Oslo
+    // Sunday 09:00 Oslo, and Friday 21:00 Oslo.
+    expect(Date.parse('2026-11-22T08:00:00.000Z') < Date.parse(w.teeOffBefore)).toBe(false);
+    expect(Date.parse('2026-11-20T20:00:00.000Z') > Date.parse(w.teeOffAfter)).toBe(false);
   });
 });
 
@@ -456,5 +477,9 @@ it('the cron gate in 0272 opens at EVENING_NOTICE_HOUR and PLAYER_REMINDER_HOUR'
   const created = [...sql.matchAll(/created_at <= g\.scheduled_tee_off_at - interval '(\d+) hours'/g)].map((m) =>
     Number(m[1]),
   );
-  expect([hours, cutoffs, created]).toEqual([[EVENING_NOTICE_HOUR, PLAYER_REMINDER_HOUR], [EVENING_NOTICE_HOUR], [24]]);
+  expect([hours, cutoffs, created]).toEqual([
+    [EVENING_NOTICE_HOUR, PLAYER_REMINDER_HOUR],
+    [EVENING_NOTICE_HOUR],
+    [PLAYER_REMINDER_MIN_LEAD_MS / (60 * 60 * 1000)],
+  ]);
 });
