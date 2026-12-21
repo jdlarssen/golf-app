@@ -267,6 +267,21 @@
         "list4": "{a}, {b}, {c} and {d}",
         "more": "{count} more"
       },
+      "playerEveningReminder": {
+        "title": "Tomorrow: {gameName}",
+        "lead": "{time} at {courseName}",
+        "leadNoCourse": "{time}",
+        "detailFlightTee": "{lead}. {teeName} tees, and you tee off in flight {n} with {names}.",
+        "detailFlightTeeAlone": "{lead}. {teeName} tees, and you tee off in flight {n}.",
+        "detailFlight": "{lead}. You tee off in flight {n} with {names}.",
+        "detailFlightAlone": "{lead}. You tee off in flight {n}.",
+        "detailTee": "{lead}, {teeName} tees.",
+        "detailPlain": "{lead}.",
+        "list2": "{a} and {b}",
+        "list3": "{a}, {b} and {c}",
+        "list4": "{a}, {b}, {c} and {d}",
+        "more": "{count} more"
+      },
       "leagueRoundOpen": {
         "title": "{roundLabel} in {leagueName} is open",
         "detail": "Play it when it suits you. The deadline is {closesAt, date, ::EEEEdMMM} at {closesAt, time, ::HHmm}."

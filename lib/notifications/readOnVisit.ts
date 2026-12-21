@@ -67,6 +67,8 @@ export const READ_ON_VISIT: Record<VisitSurface, VisitRule> = {
       'game_moved',
       // #2451: the game page shows the player's own start time.
       'tee_time_changed',
+      // #2450: the game page shows the round tomorrow.
+      'player_evening_reminder',
     ],
     key: 'game_id',
   },

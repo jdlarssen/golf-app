@@ -67,6 +67,8 @@ const PUSH_GROUP_OF_KIND: Record<NotificationKind, PushGroupId> = {
   game_cancelled: 'rounds',
   // #2483: the organiser's own round, the evening before it.
   organizer_evening_status: 'rounds',
+  // #2450: the player's round, the evening before it.
+  player_evening_reminder: 'rounds',
   // #3043: one per player per year, like idea_built; a new group would need a
   // new switch in the app.
   kavalkade_open: 'rounds',

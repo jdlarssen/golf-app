@@ -267,6 +267,21 @@
         "list4": "{a}, {b}, {c} og {d}",
         "more": "{count} til"
       },
+      "playerEveningReminder": {
+        "title": "I morgen: {gameName}",
+        "lead": "{time} på {courseName}",
+        "leadNoCourse": "{time}",
+        "detailFlightTee": "{lead}. {teeName} tee, og du går ut i flight {n} med {names}.",
+        "detailFlightTeeAlone": "{lead}. {teeName} tee, og du går ut i flight {n}.",
+        "detailFlight": "{lead}. Du går ut i flight {n} med {names}.",
+        "detailFlightAlone": "{lead}. Du går ut i flight {n}.",
+        "detailTee": "{lead}, {teeName} tee.",
+        "detailPlain": "{lead}.",
+        "list2": "{a} og {b}",
+        "list3": "{a}, {b} og {c}",
+        "list4": "{a}, {b}, {c} og {d}",
+        "more": "{count} til"
+      },
       "leagueRoundOpen": {
         "title": "{roundLabel} i {leagueName} er åpen",
         "detail": "Spill den når det passer deg. Fristen er {closesAt, date, ::EEEEdMMM} kl. {closesAt, time, ::HHmm}."

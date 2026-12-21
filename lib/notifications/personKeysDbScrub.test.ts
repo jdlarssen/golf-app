@@ -79,4 +79,17 @@ describe('person keys: payload schemas ↔ scrub_user_mentions (trap 4)', () => 
       .find((text) => text.includes('c_person_keys constant text[]'));
     expect(sql).toContain("'{unanswered_names}'");
   });
+
+  // #2450: so are the flight mates' first names in the players' reminder.
+  it('the flight mates of the players\' reminder are still handled by name', () => {
+    const source = fs.readFileSync(TYPES_FILE, 'utf-8');
+    expect(source).toMatch(/flight_mates:\s*z\.array/);
+    const sql = fs
+      .readdirSync(MIGRATIONS_DIR)
+      .sort()
+      .reverse()
+      .map((file) => fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf-8'))
+      .find((text) => text.includes('c_person_keys constant text[]'));
+    expect(sql).toContain("'{flight_mates}'");
+  });
 });

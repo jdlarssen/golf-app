@@ -170,6 +170,8 @@ export function inboxActionKey(row: Pick<InboxRow, 'kind' | 'payload'>): ActionK
     case 'rare_shot_shared':
     // #2483: a status; the page it opens is where the reminders are.
     case 'organizer_evening_status':
+    // #2450: a reminder of the round tomorrow, nothing to answer.
+    case 'player_evening_reminder':
     // #3043: news, nothing to answer.
     case 'kavalkade_open':
     // #3104: the admin's answer to the player's proposal.
@@ -749,6 +751,8 @@ const DETAIL_KINDS: ReadonlySet<NotificationKind> = new Set([
   'rare_shot_shared',
   // #2483: the title names the game; the detail says who has confirmed.
   'organizer_evening_status',
+  // #2450: the title names the game; the detail gives time, course, tee and flight.
+  'player_evening_reminder',
   // #3043: «Kavalkaden er klar» does not say what is in it; the detail does.
   'kavalkade_open',
   // #3104: the title names who and which course; the detail says what changes

@@ -31,22 +31,24 @@
 --    19. the organiser's own words in a cancellation notice go with the name
 --    20. a report where the name is only the START of another word stays
 --        («Pettersen», «Åttafjell»)
+--    21. the first name leaves the flight mates of the players' reminder the
+--        evening before and is counted (0271, #2450)
 --
 --   hard delete (auth.users cascade, an account that never played):
---    21. the delete succeeds
---    22. the name is replaced in other people's notifications
+--    22. the delete succeeds
+--    23. the name is replaced in other people's notifications
 --
 --   hard delete of a guest (a host typed the name):
---    23. the delete succeeds
---    24. a namesake's notice without an id is left alone
---    25. a notice with the guest's id next to the name is replaced
+--    24. the delete succeeds
+--    25. a namesake's notice without an id is left alone
+--    26. a notice with the guest's id next to the name is replaced
 --
 --   hard delete of an account that never completed its profile:
---    26. the delete succeeds
---    27. its masked address is replaced in other people's notifications
+--    27. the delete succeeds
+--    28. its masked address is replaced in other people's notifications
 --
 --   EXECUTE:
---    28. authenticated cannot call scrub_user_mentions
+--    29. authenticated cannot call scrub_user_mentions
 --
 -- See supabase/tests/README.md for how to run.
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -55,7 +57,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(28);
+select plan(29);
 
 \ir fixtures/rls_helpers.psql
 
@@ -128,6 +130,10 @@ insert into public.notifications (user_id, kind, payload) values
      'tag', 'evening', 'game_id', torny_rls.game_id(), 'game_name', 'G',
      'tee_off_at', now(), 'confirmed', 1, 'total', 3,
      'unanswered_names', jsonb_build_array('Petter', 'Kari'), 'unanswered_more', 0)),
+  (torny_rls.flightmate_id(), 'player_evening_reminder', jsonb_build_object(
+     'tag', 'reminder', 'game_id', torny_rls.game_id(), 'game_name', 'G',
+     'tee_off_at', now(), 'course_name', 'C', 'tee_name', null, 'flight_number', 1,
+     'flight_mates', jsonb_build_array('Kari', 'Petter'), 'flight_mates_more', 1)),
   (torny_rls.flightmate_id(), 'game_finished', jsonb_build_object(
      'tag', 'report-start', 'game_id', torny_rls.game_id(), 'game_name', 'G',
      'report_start', 'Petter Åttesen åpnet med birdie.')),
@@ -259,6 +265,11 @@ select is(
   (select round_report from public.games where id = '00000000-0000-4000-a000-0000000000a8'),
   'Pettersen og Åttafjell spilte jevnt hele veien.',
   'a report where the name is only the start of another word stays');
+
+select ok(
+  pg_temp.note('reminder')->'flight_mates' = '["Kari"]'::jsonb
+    and (pg_temp.note('reminder')->>'flight_mates_more')::int = 2,
+  'the first name leaves the flight mates of the reminder and is counted in flight_mates_more');
 
 -- ═════════════════════════════════════════════════════════════════════════════
 -- Hard delete — the auth.users cascade fires the trigger

@@ -58,6 +58,7 @@ export type NotificationKind =
   | 'game_cancelled'
   | 'friend_achievement'
   | 'organizer_evening_status'
+  | 'player_evening_reminder'
   | 'tee_time_changed'
   | 'kavalkade_open'
   | 'course_change_proposed'
@@ -710,6 +711,32 @@ const organizerEveningStatusSchema = z.object({
   unanswered_more: z.number().int().nonnegative(),
 });
 
+// player_evening_reminder (#2450): the evening before a scheduled round, from
+// 20:00 Oslo, each player on the list hears when, where and with whom. To
+// every player not withdrawn, not a guest and not the organiser
+// (`playerReminderTargets`), once per round (the claim on
+// `games.player_evening_reminder_sent_at`, sent by the sweep `evening-before`).
+// `tee_off_at` is the player's own start time (`playerTeeOff`), else the
+// round's, ISO; the card formats it on the round's clock (`timezone`).
+// `tee_name` is the player's effective tee (`playerTee`). `flight_number` is the
+// player's start group, null when the round goes out as one group;
+// `flight_mates` are up to three first names of the others in it
+// (`summarizeFlightMates`), and `flight_mates_more` counts the rest, nameless
+// ones included, so the payload holds no text in the sender's language (#583).
+// The first names leave the list when that person deletes the account
+// (`scrub_user_mentions`, 0271). Deeplinks to /games/[game_id].
+const playerEveningReminderSchema = z.object({
+  game_id: uuid,
+  game_name: z.string().min(1),
+  tee_off_at: z.string().refine((v) => !Number.isNaN(Date.parse(v))),
+  timezone: z.string().min(1),
+  course_name: z.string().min(1).nullable(),
+  tee_name: z.string().min(1).nullable(),
+  flight_number: z.number().int().positive().nullable(),
+  flight_mates: z.array(z.string().min(1)),
+  flight_mates_more: z.number().int().nonnegative(),
+});
+
 const schemas = {
   invite: inviteSchema,
   peer_approval_request: peerApprovalRequestSchema,
@@ -751,6 +778,7 @@ const schemas = {
   game_cancelled: gameCancelledSchema,
   friend_achievement: friendAchievementSchema,
   organizer_evening_status: organizerEveningStatusSchema,
+  player_evening_reminder: playerEveningReminderSchema,
   tee_time_changed: teeTimeChangedSchema,
   kavalkade_open: kavalkadeOpenSchema,
   course_change_proposed: courseChangeProposedSchema,

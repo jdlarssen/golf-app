@@ -274,6 +274,40 @@ describe('parseNotificationPayload', () => {
     });
   });
 
+  describe('player_evening_reminder (#2450)', () => {
+    const valid = {
+      game_id: '11111111-1111-1111-1111-111111111111',
+      game_name: 'Lørdagsrunden',
+      tee_off_at: '2026-11-21T08:00:00.000Z',
+      timezone: 'Europe/Oslo',
+      course_name: 'Byneset North',
+      tee_name: 'Gul',
+      flight_number: 1,
+      flight_mates: ['Marte', 'Jonas', 'Anders'],
+      flight_mates_more: 0,
+    };
+
+    it('aksepterer gyldig payload, også uten flight, tee og bane', () => {
+      expect(parseNotificationPayload('player_evening_reminder', valid).payload).toEqual(valid);
+      const bare = { ...valid, course_name: null, tee_name: null, flight_number: null, flight_mates: [] };
+      expect(parseNotificationPayload('player_evening_reminder', bare).payload).toEqual(bare);
+    });
+
+    it('avviser tomt navn, flight 0, en tid som ikke er en dato og manglende klokke', () => {
+      expect(() =>
+        parseNotificationPayload('player_evening_reminder', { ...valid, flight_mates: [''] }),
+      ).toThrow();
+      expect(() =>
+        parseNotificationPayload('player_evening_reminder', { ...valid, flight_number: 0 }),
+      ).toThrow();
+      expect(() =>
+        parseNotificationPayload('player_evening_reminder', { ...valid, tee_off_at: 'i morgen' }),
+      ).toThrow();
+      const { timezone: _zone, ...noZone } = valid;
+      expect(() => parseNotificationPayload('player_evening_reminder', noZone)).toThrow();
+    });
+  });
+
   describe('kavalkade_open (#3043)', () => {
     it('aksepterer året, og bare det', () => {
       expect(parseNotificationPayload('kavalkade_open', { year: 2026 }).payload).toEqual({ year: 2026 });
