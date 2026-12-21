@@ -43,14 +43,15 @@ export const LATEST_APP_BUILD = {
     ] as readonly string[],
   },
   android: {
-    latestVersionCode: 16,
+    latestVersionCode: 18,
     latestVersion: '1.2.0',
     notes: [
-      'Du kan rapportere eller blokkere en spiller fra siden til en venn, startbilletten og påmeldingen.',
-      'Første gang du åpner appen etter oppdateringen, spør den om du godtar vilkårene.',
-      'I sollys sier appen fra før den hopper til neste hull. Trykk «Bli her» for å bli stående.',
-      'Poengene følger regelboka i flere spillformer, blant annet Texas scramble, Fourball og Matchplay.',
-      'I ligaen ser du poengene dine for hver runde.',
+      '«Nytt spill» er enklere: fem korte steg og et sammendrag til slutt.',
+      'Etter runden ser du scorekortene til alle, med slag mot par og netto.',
+      'Lagene kan få egne navn på tavla og i resultatet.',
+      'Du ser været for runden når du velger bane og tid.',
+      'Mangler en tee på banen? Legg den til og spill fra den med en gang.',
+      'Klubbhuset har fått meny: Turneringer, Baner, Toppliste og Æreslista.',
     ] as readonly string[],
   },
 } as const;
