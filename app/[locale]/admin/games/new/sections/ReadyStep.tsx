@@ -11,7 +11,8 @@
  * lista (#2482). Under det står INNSTILLINGER (#2457): Handicap, Startkontingent,
  * Under runden og Sideturnering og premier som korte rader med verdien som er
  * satt; «Endre» åpner et bunn-ark med bare den radens felt (ReadySettings).
- * Under dem står «Gjenta hver uke» for Kompis og Solo (#2460).
+ * Under dem står «Gjenta hver uke» for Kompis og Solo (#2460), og «Minn
+ * gjengen på runden» for frittstående runder med et klokkeslett (#2450).
  * Type påmelding («Hva melder man på?») står på steg 4.
  * Publiser og utkast står i et brett som følger bunnen av skjermen.
  *
@@ -44,6 +45,7 @@ import { ReadyChecklist, type ReadyChecklistItem } from './ReadyChecklist';
 import { ReadySettings } from './ReadySettings';
 import { settleSubmit } from '../submitOutcome';
 import { RepeatWeeklyCard } from './RepeatWeeklyCard';
+import { EveningReminderCard, eveningReminderPreview } from './EveningReminderCard';
 import { SeatsAndDeadlineCard } from './SeatsAndDeadlineCard';
 import { SignupPreviewCard } from './SignupPreviewCard';
 import { showsSeatsAndDeadline } from '@/lib/wizard/seatsAndDeadlineRules';
@@ -466,6 +468,24 @@ export function ReadyStep({ state, mode, onGoToStep, onSubmitStart, onSubmitResu
             checked={state.repeatWeekly}
             onChange={state.setRepeatWeekly}
             scheduledTeeOffAt={scheduledTeeOffAt}
+          />
+        )}
+
+        {/* #2450: a standalone round with a time (`eveningReminderAllowed`). */}
+        {state.eveningReminderAllowed && (
+          <EveningReminderCard
+            checked={state.eveningReminder}
+            onChange={state.setEveningReminder}
+            preview={eveningReminderPreview({
+              name,
+              teeOffIso: teeOffIso(scheduledTeeOffAt, state.teeOffZone),
+              zone: state.teeOffZone,
+              courseName: selectedCourse?.name ?? null,
+              roundTeeName: selectedTeeBox?.name ?? null,
+              startGroups: state.startGroups,
+              players: state.allPlayers,
+              teeNameFor: (id) => state.playerTeeFor(id)?.name ?? null,
+            })}
           />
         )}
       </div>

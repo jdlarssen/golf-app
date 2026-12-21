@@ -92,6 +92,7 @@ export type WeeklyRepeatSource = Pick<
   | 'tee_interval_minutes'
   | 'timezone'
   | 'team_names'
+  | 'evening_reminder'
 > & {
   /** The organiser. A round without one is never repeated (no one to invite from). */
   created_by: string;
@@ -215,6 +216,9 @@ export function buildWeeklyRepeatInsert(
     // format that redraws its slots at start keeps none.
     team_names: clearSlots ? {} : source.team_names,
     repeat_weekly: true,
+    // #2450: «Minn gjengen på runden» goes with the series; the stamp starts
+    // empty, so next week's players get theirs.
+    evening_reminder: source.evening_reminder,
     repeated_from_game_id: source.id,
   };
 

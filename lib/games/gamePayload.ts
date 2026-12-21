@@ -299,6 +299,12 @@ export type ParsedPayload = {
    */
   repeat_weekly: boolean;
   /**
+   * #2450: «Minn gjengen på runden». The form posts `evening_reminder=1` (on)
+   * or an empty value (off). A form without the field gives true, the
+   * column's default, so an older client never turns the reminder off.
+   */
+  evening_reminder: boolean;
+  /**
    * #2451: minutes between two start groups (8, 10 or 12), or null when
    * everyone goes out at the tee-off. Set only when the caller says the round
    * may have start times (`opts.teeIntervalAllowed`: a standalone round, not a
@@ -334,6 +340,7 @@ type ParsedBase = Omit<
   | 'registration_type'
   | 'let_friends_skip_gate'
   | 'repeat_weekly'
+  | 'evening_reminder'
   | 'tee_interval_minutes'
   | 'registration_cap'
   | 'signup_deadline'
@@ -476,6 +483,17 @@ export function parsePrizesFromFormData(
 /** #2460: the switch counts only where the caller allows it (fail-closed). */
 function parseRepeatWeekly(formData: FormData, allowed: boolean | undefined): boolean {
   return allowed === true && formData.get('repeat_weekly') === '1';
+}
+
+/**
+ * #2450: the reminder switch. '1' is on, any other value off; no field at all
+ * is on, the default the database gives a round from the app or an older form.
+ * Whether the round gets the reminder at all (a standalone round with a
+ * tee-off a day away) is the sweep's rule, so no `allowed` here.
+ */
+function parseEveningReminder(formData: FormData): boolean {
+  const raw = formData.get('evening_reminder');
+  return raw == null ? true : raw === '1';
 }
 
 /**
@@ -2497,6 +2515,7 @@ export function buildGameInsertPayload(
     registration_type: 'solo',
     let_friends_skip_gate: false,
     repeat_weekly: false,
+    evening_reminder: true,
     tee_interval_minutes: null,
     registration_cap: null,
     signup_deadline: null,
@@ -2641,6 +2660,7 @@ export function buildGameInsertPayload(
     registration_type: registrationType,
     let_friends_skip_gate: letFriendsSkipGate,
     repeat_weekly: parseRepeatWeekly(formData, opts.repeatAllowed),
+    evening_reminder: parseEveningReminder(formData),
     tee_interval_minutes: parseTeeInterval(formData, gameMode, opts.teeIntervalAllowed),
     ...signup,
     team_names: buildTeamNamesPayload(teamNames.names, Object.keys(teamNames.names).map(Number)),

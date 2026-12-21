@@ -241,6 +241,11 @@ const ALLOWED: Record<string, Allowed> = {
     reason:
       '(c) serverside utsending (#2483): fornavnene i arrangørens kveldsvarsel, maskert adresse når navnet mangler (displayNameForOthers)',
   },
+  'lib/notifications/playerEveningReminder.ts': {
+    receivers: ['admin'],
+    reason:
+      '(c) serverside utsending (#2450): fornavnene på medspillerne i påminnelsen kvelden før, maskert adresse når navnet mangler (displayNameForOthers)',
+  },
   'lib/notifications/notifyGameMoved.ts': {
     receivers: ['admin'],
     reason:

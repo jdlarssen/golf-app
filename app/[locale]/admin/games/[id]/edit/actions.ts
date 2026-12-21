@@ -409,9 +409,10 @@ async function updateGameInternal(
       scheduled_tee_off_at: scheduledTeeOffAt,
       // #2483: a moved round gets the organiser's evening status again, the
       // evening before its new day. The same rule as the move notice below
-      // (`isTeeOffMove`), in the same write as the new time.
+      // (`isTeeOffMove`), in the same write as the new time. #2450: so do the
+      // players' reminders.
       ...(isTeeOffMove(existing.scheduled_tee_off_at, scheduledTeeOffAt)
-        ? { organizer_evening_notice_sent_at: null }
+        ? { organizer_evening_notice_sent_at: null, player_evening_reminder_sent_at: null }
         : {}),
       // #2258: same draft/scheduled gating as the tee-off (status filter below).
       start_type: payload.start_type,
@@ -476,6 +477,9 @@ async function updateGameInternal(
       // #2460: posted by the wizard's mirror or GameForm's switch; false when
       // the round may not repeat (repeatAllowed above) or the switch is off.
       repeat_weekly: payload.repeat_weekly,
+      // #2450: posted by the wizard's mirror or GameForm's; on when the field
+      // is missing (an older client), the column's default.
+      evening_reminder: payload.evening_reminder,
       // #2451: posted by the wizard's mirror or GameForm's; null when the
       // round may not have start times (teeIntervalAllowed above).
       tee_interval_minutes: payload.tee_interval_minutes,

@@ -25,6 +25,9 @@ import { NO_ROTATION_MODES } from '@/lib/games/assignRotationSlots';
  *    mot fortid gjelder uansett når de setter en ny dato.
  *  - `repeat_weekly` utelates (#2460): en revansje er en enkeltrunde, og
  *    arrangøren slår på gjentakelsen selv på «Klar?».
+ *  - `evening_reminder` (#2450) følger med fra kilden: slo arrangøren av
+ *    påminnelsen sist, står den av også nå. Kilden er alltid frittstående, så
+ *    `evening_reminder_linked` utelates.
  *  - `lock_game_mode` tvinges til `false` — buildEditInitialValues setter
  *    `true` for alt som ikke er draft (kilden er alltid 'finished' her), men
  *    revansje er et FORSLAG, ikke en lås.
@@ -60,6 +63,7 @@ export function buildRevansjeInitialValues(
     timezone: _zone,
     repeat_weekly: _repeat,
     repeat_weekly_linked: _repeatLinked,
+    evening_reminder_linked: _reminderLinked,
     ...withoutNameAndTeeOff
   } = base;
 

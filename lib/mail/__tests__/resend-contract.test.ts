@@ -223,6 +223,28 @@ const senders = [
     },
   },
   {
+    // #2450: the line about the round comes from the inbox catalog.
+    name: 'sendPlayerEveningReminder',
+    invoke: async () => {
+      const { sendPlayerEveningReminder } = await import('../playerEveningReminder');
+      return sendPlayerEveningReminder({
+        to: 'spiller@example.com',
+        recipientFirstName: 'Marte',
+        reminder: {
+          game_id: '11111111-1111-1111-1111-111111111111',
+          game_name: 'Lørdagsrunden',
+          tee_off_at: '2026-10-03T07:00:00.000Z',
+          timezone: 'Europe/Oslo',
+          course_name: 'Byneset North',
+          tee_name: 'Gul',
+          flight_number: 1,
+          flight_mates: ['Jonas', 'Anders', 'Kari'],
+          flight_mates_more: 0,
+        },
+      });
+    },
+  },
+  {
     name: 'sendGameMovedNotification',
     invoke: async () => {
       const { sendGameMovedNotification } = await import('../gameMovedNotification');

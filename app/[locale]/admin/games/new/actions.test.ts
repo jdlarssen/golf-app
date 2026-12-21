@@ -342,6 +342,35 @@ describe('createGameDraft — start_type (#2258)', () => {
   });
 });
 
+describe('createGameDraft — «Minn gjengen på runden» (#2450)', () => {
+  function reminderInsert() {
+    const insert = supabaseMock.__fromCalls.find(
+      (c) => c.table === 'games' && c.method === 'insert',
+    );
+    return (insert!.args[0] as { evening_reminder: boolean }).evening_reminder;
+  }
+
+  it.each([
+    ['on', { evening_reminder: '1' }, true],
+    ['off in the wizard', { evening_reminder: '' }, false],
+    ['a post without the field', {}, true],
+  ] as const)('%s → evening_reminder %s in the row', async (_label, form, expected) => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: false }, error: null }, // gate
+      { data: { id: 'er-game-1' }, error: null }, // games.insert
+      { data: null, error: null }, // game_players.insert
+    ]);
+    signIn('reg-1', 'random@example.com');
+
+    const { createGameDraft } = await import('./actions');
+    await expect(
+      createGameDraft(fd({ name: 'Lørdagsrunden', side_tournament_enabled: 'false', ...form })),
+    ).rejects.toBeInstanceOf(RedirectError);
+
+    expect(reminderInsert()).toBe(expected);
+  });
+});
+
 describe('createGameDraft — «Gjenta hver uke» (#2460)', () => {
   function repeatInsert() {
     const insert = supabaseMock.__fromCalls.find(

@@ -3120,6 +3120,66 @@ describe('useGameFormState — «Gjenta hver uke» (#2460)', () => {
   });
 });
 
+// ─── #2450 — «Minn gjengen på runden» ────────────────────────────────────────
+
+describe('useGameFormState — «Minn gjengen på runden» (#2450)', () => {
+  function setup(
+    opts: {
+      intent?: 'kompis' | 'solo' | 'klubb' | 'cup';
+      tournamentId?: string;
+      reminder?: boolean;
+      linked?: boolean;
+    } = {},
+  ) {
+    return renderHook(() =>
+      useGameFormState({
+        players: PLAYERS,
+        courses: COURSES,
+        initialIntent: opts.intent,
+        initialValues: {
+          scheduled_tee_off_at: '2026-11-07T09:00',
+          tournament_id: opts.tournamentId,
+          evening_reminder: opts.reminder,
+          evening_reminder_linked: opts.linked,
+        },
+      }),
+    ).result;
+  }
+
+  it.each([
+    ['kompis', { intent: 'kompis' as const }],
+    ['solo', { intent: 'solo' as const }],
+    ['klubb', { intent: 'klubb' as const }],
+    ['«Rediger spill» (no intent)', {}],
+  ])('%s offers the switch, on from the start, and it follows the organiser', (_label, opts) => {
+    const result = setup(opts);
+    expect(result.current.eveningReminderAllowed).toBe(true);
+    expect(result.current.eveningReminder).toBe(true);
+    act(() => result.current.setEveningReminder(false));
+    expect(result.current.eveningReminder).toBe(false);
+  });
+
+  it('«Rediger spill» starts as stored', () => {
+    expect(setup({ reminder: false }).current.eveningReminder).toBe(false);
+  });
+
+  it.each([
+    ['a cup link', { intent: 'cup' as const, tournamentId: 'cup-1' }],
+    ['a stored cup match, league round or derived game', { linked: true }],
+  ])('%s does not offer it', (_label, opts) => {
+    expect(setup(opts).current.eveningReminderAllowed).toBe(false);
+  });
+
+  it('«Nå» hides it, and a time brings it back as it was', () => {
+    const result = setup({ intent: 'kompis' });
+    act(() => result.current.setEveningReminder(false));
+    act(() => result.current.setTeeOffNow(true));
+    expect(result.current.eveningReminderAllowed).toBe(false);
+    act(() => result.current.setTeeOffNow(false));
+    expect([result.current.eveningReminderAllowed, result.current.eveningReminder]).toEqual([true, false]);
+  });
+});
+
 // #2482 (F3): «Venteliste når det er fullt» is on for a new round, with no cap
 // and no deadline; «Rediger» starts from what is stored.
 describe('useGameFormState — Plasser og frist', () => {

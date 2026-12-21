@@ -66,6 +66,7 @@ export type PersistedInitialValues = Pick<
   | 'scheduled_tee_off_at'
   | 'tee_off_now'
   | 'repeat_weekly'
+  | 'evening_reminder'
   | 'start_type'
   | 'tee_interval_minutes'
   | 'team_names'
@@ -256,6 +257,10 @@ export function wizardDraftFromState({
       // WIZARD_DRAFT_VERSION stays. The effective value: the hook checks
       // `repeatWeeklyAllowed` again on restore.
       repeat_weekly: state.repeatWeekly || undefined,
+      // #2450: «Minn gjengen på runden» is on from the start, so only «off» is
+      // kept. Optional, so an older draft without it reads as on, and
+      // WIZARD_DRAFT_VERSION stays.
+      evening_reminder: state.eveningReminder ? undefined : false,
       start_type: state.startType,
       // #2451: optional, so an older draft without it starts on the default
       // (10), and WIZARD_DRAFT_VERSION stays.

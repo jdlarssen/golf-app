@@ -1152,7 +1152,8 @@ describe('«Si fra til gjengen» when tee-off moves in «Rediger» (#2480)', () 
 
   // #2483: the organiser's evening status comes again the evening before the
   // new day. The stamp is cleared in the same write as the new time, also with
-  // the switch off; a save that keeps the time leaves it.
+  // the switch off; a save that keeps the time leaves it. #2450: the players'
+  // reminder stamp follows the same rule.
   const gameUpdate = () =>
     supabaseMock.__fromCalls.find((c) => c.method === 'update')?.args[0] as Record<string, unknown>;
 
@@ -1168,6 +1169,21 @@ describe('«Si fra til gjengen» when tee-off moves in «Rediger» (#2480)', () 
       clears,
       null,
     ]);
+    expect(['player_evening_reminder_sent_at' in update, update.player_evening_reminder_sent_at ?? null]).toEqual([
+      clears,
+      null,
+    ]);
+  });
+
+  // #2450: «Minn gjengen på runden» is saved as posted, and a post without the
+  // field (an older client) keeps the reminder on.
+  it.each([
+    ['on', { evening_reminder: '1' }, true],
+    ['off', { evening_reminder: '' }, false],
+    ['no field', {}, true],
+  ] as const)('the reminder switch %s → evening_reminder %s', async (_label, form, expected) => {
+    await save({ storedTeeOff: 'same', form });
+    expect(gameUpdate().evening_reminder).toBe(expected);
   });
 });
 

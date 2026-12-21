@@ -63,7 +63,12 @@ export async function moveGameAction(gameId: string, formData: FormData) {
     expectOne(
       await supabase
         .from('games')
-        .update({ scheduled_tee_off_at: teeOffAt, organizer_evening_notice_sent_at: null })
+        // #2483, #2450: the evening varsler come again the evening before the new day.
+        .update({
+          scheduled_tee_off_at: teeOffAt,
+          organizer_evening_notice_sent_at: null,
+          player_evening_reminder_sent_at: null,
+        })
         .eq('id', gameId)
         .eq('status', 'scheduled')
         .select('id'),

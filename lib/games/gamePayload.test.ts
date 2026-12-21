@@ -5155,6 +5155,26 @@ describe('buildGameInsertPayload — repeat_weekly (#2460)', () => {
   });
 });
 
+// #2450: «Minn gjengen på runden». The switch posts '1' or ''; a form without
+// the field is on, the column's default, so an older client never turns it off.
+describe('buildGameInsertPayload — evening_reminder (#2450)', () => {
+  const base = { name: 'Lørdagsrunden', game_mode: 'stableford', stableford_team_size: '1' };
+
+  it('is on when the form says so, and off when the switch is off', () => {
+    expect(buildGameInsertPayload(fd({ ...base, evening_reminder: '1' }), 'draft').evening_reminder).toBe(true);
+    expect(buildGameInsertPayload(fd({ ...base, evening_reminder: '' }), 'draft').evening_reminder).toBe(false);
+  });
+
+  it('a post without the field is on', () => {
+    expect(buildGameInsertPayload(fd(base), 'draft').evening_reminder).toBe(true);
+    expect(buildGameInsertPayload(fd(base), 'publish').evening_reminder).toBe(true);
+  });
+
+  it('is on, the default, on an error payload', () => {
+    expect(buildGameInsertPayload(fd({ evening_reminder: '' }), 'draft').evening_reminder).toBe(true);
+  });
+});
+
 // #2451: the minutes between the flights are fail-closed too. They count only
 // for a standalone round (the caller's `teeIntervalAllowed`) in a format that
 // can go out in more than one group, and only as 8, 10 or 12.

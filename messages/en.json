@@ -1528,6 +1528,14 @@
         "done": "Done",
         "close": "Close"
       },
+      "reminder": {
+        "kicker": "Reminder",
+        "title": "Remind the group of the round",
+        "when": "The evening before, at {time}",
+        "previewKicker": "What it looks like",
+        "sender": "Tørny",
+        "stamp": "{weekday} at {time}"
+      },
       "repeat": {
         "kicker": "Repeat",
         "title": "Repeat every week",
@@ -7657,6 +7665,17 @@
       "button": "Open hole {hole}",
       "buttonText": "Open hole {hole}: {url}",
       "footer": "You're receiving this because the organiser sent you a reminder. Log in at <link>tornygolf.no</link> to enter the score."
+    },
+    "playerEveningReminder": {
+      "subject": "Tomorrow: {gameName}",
+      "heading": "The round is tomorrow",
+      "salutationNamed": "Hi {name}!",
+      "salutationGeneric": "Hi!",
+      "body": "<strong>{gameName}</strong> is tomorrow. {detail}",
+      "bodyText": "{gameName} is tomorrow. {detail}",
+      "button": "See the round",
+      "buttonText": "See the round: {url}",
+      "footer": "You are getting this because you are in the game. Log in at <link>tornygolf.no</link> to see the round."
     },
     "gameMoved": {
       "subject": "{gameName} has moved",

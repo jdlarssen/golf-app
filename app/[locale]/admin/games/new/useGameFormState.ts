@@ -58,6 +58,7 @@ import {
   DEFAULT_TEE_INTERVAL_MINUTES,
   startGroupsOf,
   startTimesAllowed as startTimesAllowedFor,
+  isStandaloneRound,
 } from '@/lib/games/flightTeeTimes';
 import { canRepeatWeekly } from '@/lib/games/weeklyRepeat';
 import { fitsStartCount } from '@/lib/games/startPlayerCount';
@@ -740,6 +741,11 @@ export function useGameFormState({
   const [repeatWeeklyChoice, setRepeatWeekly] = useState(
     initialValues?.repeat_weekly ?? false,
   );
+  // #2450: «Minn gjengen på runden», on from the start. Where it is shown is
+  // `eveningReminderAllowed` below; the hidden field always posts the choice.
+  const [eveningReminder, setEveningReminder] = useState(
+    initialValues?.evening_reminder ?? true,
+  );
   // #2451: «Tid mellom flightene». A new round starts on 10 minutes; «Rediger
   // spill» opens with what is stored, null for a round from before #2451 (no
   // choice made, everyone out together). Whether the round has start times at
@@ -977,6 +983,13 @@ export function useGameFormState({
       teeOffNow,
     });
   const repeatWeekly = repeatWeeklyChoice && repeatWeeklyAllowed;
+  // #2450: a standalone round (`isStandaloneRound`) with a time: «Nå» has no
+  // evening before. An edit tells the form the links it cannot see
+  // (`evening_reminder_linked`); the sweep checks them again.
+  const eveningReminderAllowed =
+    !initialValues?.evening_reminder_linked &&
+    isStandaloneRound({ tournamentId: initialValues?.tournament_id }) &&
+    !teeOffNow;
   /** «Nå» on: no time is kept, the server sets it. Off: the picks work as before. */
   function setTeeOffNow(next: boolean) {
     setTeeOffNowChoice(next);
@@ -2328,6 +2341,10 @@ export function useGameFormState({
     repeatWeekly,
     setRepeatWeekly,
     repeatWeeklyAllowed,
+    // #2450
+    eveningReminder,
+    setEveningReminder,
+    eveningReminderAllowed,
     sideEnabled,
     setSideEnabled,
     sideLdCount,

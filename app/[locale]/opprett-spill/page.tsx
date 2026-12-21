@@ -129,7 +129,7 @@ async function loadRevansjeContext(
   const { data: extra, error } = await getAdminClient()
     .from('games')
     .select(
-      'hcp_allowance_pct, registration_mode, registration_type, let_friends_skip_gate',
+      'hcp_allowance_pct, registration_mode, registration_type, let_friends_skip_gate, evening_reminder',
     )
     .eq('id', fraId)
     .single<{
@@ -137,6 +137,7 @@ async function loadRevansjeContext(
       registration_mode: 'invite_only' | 'manual_approval' | 'open';
       registration_type: 'solo' | 'team' | 'both';
       let_friends_skip_gate: boolean;
+      evening_reminder: boolean;
     }>();
   // Best-effort by design (#1445): revansje-prefill er en bekvemmelighet. Å
   // kaste her ville velte hele opprett-døra fordi ett valgfritt oppslag glapp
@@ -170,6 +171,8 @@ async function loadRevansjeContext(
     registration_mode: extra.registration_mode,
     registration_type: extra.registration_type,
     let_friends_skip_gate: extra.let_friends_skip_gate,
+    // #2450: the rematch keeps «Minn gjengen på runden» as the organiser left it.
+    evening_reminder: extra.evening_reminder,
   };
   // Audit 20.11 (0251): another organiser's guest does not follow into your
   // round. The roster picker leaves the same guests out, and the save refuses
