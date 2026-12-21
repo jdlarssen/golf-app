@@ -170,6 +170,13 @@ Do **not** assume one shape across the three. `games.status` is a typed enum; th
   league_round_id, source_game_id all NULL)`; the club rule is TS (`canRepeatWeekly`). Guard
   trigger `guard_games_repeated_from_game_id`: a non-null, new or changed link only from the
   service role or a global admin. Clearing it is never checked.
+- **Påminnelse kvelden før** (0271, #2450): `evening_reminder boolean NOT NULL DEFAULT true` (the
+  organiser's switch «Minn gjengen på runden»; the existing creator/admin UPDATE policies cover
+  it, `supabase/tests/games_evening_reminder_test.sql`) and `player_evening_reminder_sent_at
+  timestamptz NULL` (the players' reminder's claim stamp, once per round, set by the service role
+  in the `evening-before` sweep and cleared when the tee-off moves). The same migration adds
+  `player_evening_reminder` to `notifications_kind_check` and teaches `scrub_user_mentions` the
+  flight mates' first names.
 - **Starttid per flight** (0243, #2451): `tee_interval_minutes smallint NULL`, no default, CHECK
   `games_tee_interval_minutes_choices` (8, 10 or 12). NULL = every start group goes out at
   `scheduled_tee_off_at`. The time per group is never stored: `lib/games/flightTeeTimes.ts`
