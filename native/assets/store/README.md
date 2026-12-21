@@ -29,15 +29,14 @@ Bildene lastes opp i rekkefølgen filnavnene har:
 
 ## Slik ble de laget
 
-- **Koden:** 18 av de 24 bildene er tatt 03.12.2026 fra `cb1694a44` (`origin/main` med #3047, der
-  `formatCapturesPutts` svarer `false` for alle formater), så ingen skjerm viser putter.
-  `02-hullet` og `04-utslaget` er tatt på nytt 17.12.2026 fra `5fc1f7c9c` (`origin/main`, samme
-  `native/app/src` som innsendingsbygget) i alle tre størrelser. Hullstripa viser nå «1–9» og
-  «10–18» på én linje (`7e5528abd`); før brøt «1–9» over to linjer. Alle åtte iPhone-bildene ble
-  tatt på nytt og sammenlignet piksel for piksel med de gamle: bare 02 og 04 hadde en synlig
-  forskjell, og den lå i hullstripa. Hjem, tavla, runden er ferdig, godkjenning, resultat og
-  lagtavla er uendret og er ikke tatt på nytt. Android: de andre seks bildene er ikke byttet; de
-  skiller seg bare med noen få piksler i høyden. Feature-grafikken er uendret. De er
+- **Koden:** `02-hullet` og `04-utslaget` er tatt 17.12.2026 fra `5fc1f7c9c` (hullstripa viser «1–9» og
+  «10–18» på én linje, `7e5528abd`). De seks andre (`01-hjem`, `03-tavla`, `05-runden-er-ferdig`,
+  `06-godkjenning`, `07-resultat`, `08-lagtavla`) er tatt 21.12.2026 fra `e82e0a3f6`: koden bygg 18 er
+  laget av (`native/app/src` er den samme som i `d10a0b369`). De er tatt på nytt fordi fanelinja
+  «Hjem · Klubbhuset · Profil» nå står nederst, scorekortet i 05 har flere rader, og radene i 07 og 08
+  har pil. Ingen skjerm viser putter (`formatCapturesPutts` svarer `false`). Feature-grafikken er
+  uendret. Alle seks er tatt i alle tre størrelser; 6,3"-bildene er laget av 6,9"-bildene. Android er
+  tatt med `wm density 440`. Alle åtte er sammenlignet med de gamle, og 02 og 04 er uendret siden 17.12. De er
   tatt på nytt fordi appen har endret seg siden 18.10 (`69a2d2dae`, 520 commits i
   `native/app/src`): ingen poeng i radene og på knappene, ingen pil etter «Neste: Siv», pillen
   «Alt er lagret» og små bokstaver i etikettene. Appen kjørte som Debug-bygg med JavaScript fra
