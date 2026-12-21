@@ -19,6 +19,7 @@ import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { getRoleContext } from '@/lib/admin/auth';
 import { parseIntent, type Intent } from '@/lib/wizard/intent';
+import { prefillPlayerCount } from '@/lib/wizard/playerCount';
 import { resolveWizardDeepLink, type WizardDeepLink } from '@/lib/wizard/formatDeepLink';
 import { PRESET_INTENT } from '@/lib/seo/arrangePresets';
 import {
@@ -429,6 +430,26 @@ function wizardKeyFor({
   return seedKey ?? 'blank';
 }
 
+/**
+ * The count step 2 opens on. #2449: a rematch or «Som sist» opens on the
+ * roster's size, not on 4, and only a Kompis round has a count on step 2. The
+ * prefill wins over a suggestion link, as it does for the values. #2328/#2331:
+ * a suggestion link sends its own count (`null` = the format without a count).
+ * `undefined` = the wizard's default 4.
+ */
+function initialExpectedCount(
+  prefill: RevansjeContext | null,
+  seed: { expectedPlayerCount: number | null } | null,
+  intent: Intent | undefined,
+): number | null | undefined {
+  if (!prefill) return seed ? seed.expectedPlayerCount : undefined;
+  if (intent !== 'kompis') return undefined;
+  return prefillPlayerCount({
+    rosterSize: prefill.initialValues.players?.length,
+    mode: prefill.initialValues.game_mode,
+  });
+}
+
 export default async function OpprettSpillPage({
   searchParams,
 }: {
@@ -499,6 +520,8 @@ export default async function OpprettSpillPage({
     (first(sp.klubb) ? 'klubb' : undefined) ??
     prefill?.initialIntent;
 
+  const expectedPlayerCount = initialExpectedCount(prefill, seed, initialIntent);
+
   // #2446: «Som sist» on a blank start or `?intent=kompis`. The read starts
   // here and the card awaits it inside the wizard's Suspense boundary, so it
   // runs alongside the mount data and the card arrives with the wizard.
@@ -539,8 +562,7 @@ export default async function OpprettSpillPage({
               scheduled_tee_off_at: teeOffDefault,
             }
           }
-          // #2328/#2331: null = the format without a count; left out = default 4.
-          initialExpectedPlayerCount={seed ? seed.expectedPlayerCount : undefined}
+          initialExpectedPlayerCount={expectedPlayerCount}
           wizardKey={wizardKeyFor({
             fraId,
             sistId,
