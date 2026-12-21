@@ -28,6 +28,7 @@ import {
 } from './sections/TeamsAssignmentSection';
 import { AdvancedSettingsSection } from './sections/AdvancedSettingsSection';
 import { RepeatWeeklyCard } from './sections/RepeatWeeklyCard';
+import { EveningReminderCard, eveningReminderPreview } from './sections/EveningReminderCard';
 import { RegistrationSection } from './sections/RegistrationSection';
 import { SeatsAndDeadlineCard } from './sections/SeatsAndDeadlineCard';
 import { showsSeatsAndDeadline } from '@/lib/wizard/seatsAndDeadlineRules';
@@ -123,6 +124,14 @@ export type InitialValues = {
    * state; these links it cannot see in an edit.
    */
   repeat_weekly_linked?: boolean;
+  /** #2450: «Minn gjengen på runden» as stored. Omitted = on (the column's default). */
+  evening_reminder?: boolean;
+  /**
+   * #2450: the stored game is a cup match, a league round or a derived game,
+   * so it gets no reminder (`isStandaloneRound`). Like `tee_interval_linked`,
+   * the form cannot see those links in an edit.
+   */
+  evening_reminder_linked?: boolean;
   /**
    * #2451: minutes between the flights as stored (8, 10 or 12), null when
    * everyone goes out together. Omitted = a new round, which starts on the
@@ -1407,6 +1416,26 @@ export function GameForm({
             checked={state.repeatWeekly}
             onChange={state.setRepeatWeekly}
             scheduledTeeOffAt={state.scheduledTeeOffAt}
+          />
+        )}
+        {/* #2450: the switch has no name; the hidden field always carries the
+            choice, also for a round the card is not drawn for (a cup match),
+            so the save keeps what is stored. */}
+        <input type="hidden" name="evening_reminder" value={state.eveningReminder ? '1' : ''} />
+        {state.eveningReminderAllowed && (
+          <EveningReminderCard
+            checked={state.eveningReminder}
+            onChange={state.setEveningReminder}
+            preview={eveningReminderPreview({
+              name: state.name,
+              teeOffIso: teeOffIso(state.scheduledTeeOffAt, state.teeOffZone),
+              zone: state.teeOffZone,
+              courseName: state.selectedCourse?.name ?? null,
+              roundTeeName: state.selectedTeeBox?.name ?? null,
+              startGroups: state.startGroups,
+              players: state.allPlayers,
+              teeNameFor: (id) => state.playerTeeFor(id)?.name ?? null,
+            })}
           />
         )}
       </Panel>

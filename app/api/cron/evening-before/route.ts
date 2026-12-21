@@ -1,28 +1,38 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { requireCronAuth } from '@/lib/cron/auth';
-import { eveningSweepWindow } from '@/lib/games/eveningBeforeRules';
+import { eveningSweepWindow, playerReminderSweepWindow } from '@/lib/games/eveningBeforeRules';
 import {
   runEveningNoticeForGame,
   type EveningSweepGame,
 } from '@/lib/notifications/eveningStatusNotice';
+import {
+  runPlayerReminderForGame,
+  type PlayerReminderSweepGame,
+} from '@/lib/notifications/playerEveningReminder';
 
-// Kvelden før — #2483.
+// Kvelden før — #2483 og #2450.
 //
 // Kvelden før en planlagt runde, fra kl. 18 norsk tid, får arrangøren ett
 // varsel: «I morgen: Lørdagsrunden. 7 av 8 har bekreftet. Kari har ikke
 // svart.» Regelen bor i `lib/games/eveningBeforeRules.ts`
 // (`isEveningNoticeDue`), kravet og sendingen per runde i
-// `runEveningNoticeForGame`. Ruta er bare orkestreringen. Navnet er generelt,
-// så påminnelsen til spillerne kvelden før (#2450) kan legges hit senere.
+// `runEveningNoticeForGame`.
 //
-// Kalt av pg_cron + pg_net (migrasjon 0242) hvert kvarter, men bare når en
-// runde er kandidat (jobbens EXISTS-port). Ikke en Vercel-cron: Hobby gir én
-// kjøring i døgnet (samme grunn som start-scheduled-games, #502). POST fordi
-// pg_net bare kan POST-e.
+// Fra kl. 20 (#2450) får hver spiller på lista sin påminnelse: «I morgen:
+// Lørdagsrunden. 09:00 på Byneset North. Gul tee, og du går ut i flight 1 med
+// Marte, Jonas og Anders.» Et eget pass etter arrangørens, med egen
+// kandidatspørring: regelen er `isPlayerReminderDue`, kravet og sendingen
+// `runPlayerReminderForGame`. Ruta er bare orkestreringen.
+//
+// Kalt av pg_cron + pg_net (migrasjon 0242, porten utvidet i 0272) hvert
+// kvarter, men bare når en runde er kandidat (jobbens EXISTS-port). Ikke en
+// Vercel-cron: Hobby gir én kjøring i døgnet (samme grunn som
+// start-scheduled-games, #502). POST fordi pg_net bare kan POST-e.
 //
 // Idempotens er IKKE rutas jobb: kravet per runde
-// (`organizer_evening_notice_sent_at is null`) gjør at varselet går én gang
+// (`organizer_evening_notice_sent_at is null`,
+// `player_evening_reminder_sent_at is null`) gjør at hvert varsel går én gang
 // per runde, også når to kjøringer møtes.
 
 export const maxDuration = 60;
@@ -36,13 +46,19 @@ const LOG_PREFIX = 'eveningBefore';
 // 60 s.
 const SWEEP_BATCH_LIMIT = 50;
 
+// #2450: spillernes pass sender ett varsel per spiller, ikke per runde, så
+// taket er lavere. Det som ikke rekkes, tas i neste kjøring et kvarter senere.
+const PLAYERS_BATCH_LIMIT = 20;
+
 export async function POST(request: NextRequest) {
   const denied = requireCronAuth(request, LOG_PREFIX);
   if (denied) return denied;
 
   const now = Date.now();
   const window = eveningSweepWindow(now);
-  if (!window.open) return NextResponse.json({ ok: true, checked: 0, notified: 0, failed: [] });
+  if (!window.open) {
+    return NextResponse.json({ ok: true, checked: 0, notified: 0, playersChecked: 0, reminded: 0, failed: [] });
+  }
 
   // Service-role: sveipen leser spillerlistene og stempler
   // `organizer_evening_notice_sent_at` på runder den ikke eier.
@@ -101,6 +117,73 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // `checked` teller rundene i batchen, `notified` varslene som gikk.
-  return NextResponse.json({ ok: true, checked: candidates?.length ?? 0, notified, failed });
+  // ── Spillernes pass (#2450) ─────────────────────────────────────────────
+  // Stengt før kl. 20. Arrangørens pass over har alt kjørt, så en feil her
+  // koster ikke arrangøren varselet.
+  const players = playerReminderSweepWindow(now);
+  let playersChecked = 0;
+  let reminded = 0;
+  if (players.open) {
+    // ÉN REGEL, TRE HJEM (AGENTS.md trap 4). `isPlayerReminderDue` avgjør;
+    // denne spørringen og 0272s EXISTS-port velger rundene den kan si ja til.
+    // Endres ett predikat, endres alle tre i samme commit:
+    //   status = 'scheduled'                         runden er satt opp, ikke i gang
+    //   evening_reminder = true                      arrangørens bryter er på
+    //   tournament_id is null                        ikke en cupkamp
+    //   source_game_id is null                       ikke et avledet spill
+    //   league_round_id is null                      ikke en ligaflight
+    //   player_evening_reminder_sent_at is null      én gang per runde
+    //   tee-off i morgen (Oslo)                      her et videre vindu; regelen
+    //                                                avgjør dagen
+    //   klokka i Oslo er 20 eller mer                `players.open`
+    //   created_at minst 24 timer før tee-off        regelen, etter at raden er
+    //                                                lest (to kolonner)
+    const { data: games, error: gamesError } = await admin
+      .from('games')
+      .select(
+        'id, name, status, scheduled_tee_off_at, created_at, created_by, evening_reminder, tournament_id, source_game_id, league_round_id, player_evening_reminder_sent_at, tee_box_id, game_mode, mode_config, tee_interval_minutes, timezone, courses(name)',
+      )
+      .eq('status', 'scheduled')
+      .eq('evening_reminder', true)
+      .is('tournament_id', null)
+      .is('source_game_id', null)
+      .is('league_round_id', null)
+      .is('player_evening_reminder_sent_at', null)
+      .gt('scheduled_tee_off_at', players.teeOffAfter)
+      .lt('scheduled_tee_off_at', players.teeOffBefore)
+      .order('scheduled_tee_off_at', { ascending: true })
+      .range(0, PLAYERS_BATCH_LIMIT - 1)
+      .returns<PlayerReminderSweepGame[]>();
+
+    if (gamesError) {
+      console.error(`[${LOG_PREFIX}] players candidate query failed`, gamesError);
+      return NextResponse.json(
+        { ok: false, error: 'players candidate query failed', checked: candidates?.length ?? 0, notified, failed },
+        { status: 500 },
+      );
+    }
+
+    playersChecked = games?.length ?? 0;
+    for (const game of games ?? []) {
+      try {
+        const result = await runPlayerReminderForGame(admin, game, now);
+        reminded += result.notified;
+      } catch (err) {
+        console.error(`[${LOG_PREFIX}] players game ${game.id} failed`, err);
+        failed.push({ id: game.id, error: err instanceof Error ? err.message : 'unknown' });
+      }
+    }
+  }
+
+  // `checked` teller arrangørens runder i batchen, `notified` varslene som
+  // gikk; `playersChecked` og `reminded` det samme for spillernes pass
+  // (`reminded` teller spillere, ikke runder).
+  return NextResponse.json({
+    ok: true,
+    checked: candidates?.length ?? 0,
+    notified,
+    playersChecked,
+    reminded,
+    failed,
+  });
 }

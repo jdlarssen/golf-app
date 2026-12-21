@@ -205,6 +205,8 @@ function source(overrides: Partial<WeeklyRepeatSource> = {}): WeeklyRepeatSource
     tee_interval_minutes: 10,
     timezone: 'Europe/Oslo',
     team_names: { '1': 'Slicerne' },
+    // #2450: off in the source, so the copy is seen (the default is on).
+    evening_reminder: false,
     ...overrides,
   };
 }
@@ -272,6 +274,8 @@ describe('buildWeeklyRepeatInsert', () => {
       timezone: 'Europe/Oslo',
       team_names: { '1': 'Slicerne' },
       repeat_weekly: true,
+      // #2450: «Minn gjengen på runden» goes with the series.
+      evening_reminder: false,
       repeated_from_game_id: 'g-1',
     });
   });

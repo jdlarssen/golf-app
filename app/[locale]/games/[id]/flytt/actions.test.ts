@@ -81,8 +81,13 @@ describe('moveGameAction', () => {
     expect(url).toBe(`/games/${GAME}?status=moved_told`);
     const iso = updates()[0].args[0] as { scheduled_tee_off_at: string };
     // #2483: the evening varsel's stamp is cleared in the same write, so the
-    // organiser hears the status again the evening before the new day.
-    expect(iso).toEqual({ scheduled_tee_off_at: iso.scheduled_tee_off_at, organizer_evening_notice_sent_at: null });
+    // organiser hears the status again the evening before the new day. #2450:
+    // so is the players' reminder stamp.
+    expect(iso).toEqual({
+      scheduled_tee_off_at: iso.scheduled_tee_off_at,
+      organizer_evening_notice_sent_at: null,
+      player_evening_reminder_sent_at: null,
+    });
     expect(supabaseMock.__fromCalls.filter((c) => c.method === 'eq').map((c) => c.args)).toContainEqual([
       'status',
       'scheduled',
@@ -158,6 +163,7 @@ describe('moveGameAction', () => {
     expect(updates()[0].args[0]).toEqual({
       scheduled_tee_off_at: `${later}T07:00:00.000Z`,
       organizer_evening_notice_sent_at: null,
+      player_evening_reminder_sent_at: null,
     });
   });
 

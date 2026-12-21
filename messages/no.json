@@ -1528,6 +1528,14 @@
         "done": "Ferdig",
         "close": "Lukk"
       },
+      "reminder": {
+        "kicker": "Påminnelse",
+        "title": "Minn gjengen på runden",
+        "when": "Kvelden før, kl. {time}",
+        "previewKicker": "Slik ser den ut",
+        "sender": "Tørny",
+        "stamp": "{weekday} kl. {time}"
+      },
       "repeat": {
         "kicker": "Gjenta",
         "title": "Gjenta hver uke",
@@ -7657,6 +7665,17 @@
       "button": "Åpne hull {hole}",
       "buttonText": "Åpne hull {hole}: {url}",
       "footer": "Du får denne meldingen fordi arrangøren sendte deg en påminnelse. Logg inn på <link>tornygolf.no</link> for å føre slag."
+    },
+    "playerEveningReminder": {
+      "subject": "I morgen: {gameName}",
+      "heading": "Runden er i morgen",
+      "salutationNamed": "Hei {name}!",
+      "salutationGeneric": "Hei!",
+      "body": "<strong>{gameName}</strong> spilles i morgen. {detail}",
+      "bodyText": "{gameName} spilles i morgen. {detail}",
+      "button": "Se runden",
+      "buttonText": "Se runden: {url}",
+      "footer": "Du får denne meldingen fordi du er med i spillet. Logg inn på <link>tornygolf.no</link> for å se det."
     },
     "gameMoved": {
       "subject": "{gameName} er flyttet",

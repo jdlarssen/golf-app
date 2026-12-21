@@ -328,6 +328,8 @@ async function createGameInternal(
       start_type: payload.start_type,
       // #2460: false unless the round may repeat (repeatAllowed above).
       repeat_weekly: payload.repeat_weekly,
+      // #2450: «Minn gjengen på runden», on unless the organiser turned it off.
+      evening_reminder: payload.evening_reminder,
       // #2451: the minutes between the flights; null for a cup match or a
       // format that goes out as one group (teeIntervalAllowed above).
       tee_interval_minutes: payload.tee_interval_minutes,

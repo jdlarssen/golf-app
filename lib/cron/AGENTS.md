@@ -13,7 +13,7 @@ pg_cron (every minute) → EXISTS gate in the job body → `net.http_post` (pg_n
 | `delivery-reminder-sweep` (every 5 min) | 0192 | an active, non-derived game started in the last 2 days has a player with `submitted_at`, `withdrawn_at` and `deliver_reminder_sent_at` all null | `app/api/cron/delivery-reminder/route.ts` |
 | `stale-game-reminder-sweep` (hourly, :17) | 0205 | an active game that is not a cup match or derived, has a `created_by`, started over 24 h ago and has `organizer_stale_reminder_sent_at is null` | `app/api/cron/stale-game-reminder/route.ts` |
 | `league-round-reminder-sweep` (hourly, :41) | 0217 (stamps), 0218 | an open round (`opens_at <= now() < closes_at`) of an `active` league has `opening_notice_sent_at is null`, or `closing_reminder_sent_at is null` with under 48 h left. The gate does not know the clock: in quiet hours (22:00–07:00 Oslo) it still opens, and the route sends and stamps nothing (`dueNotices`, #2974) | `app/api/cron/league-round-reminder/route.ts` |
-| `evening-before-sweep` (every 15 min) | 0241 (stamp), 0242 | it is 18:00 or later in Oslo, and a scheduled game that is not a cup match, derived game or league flight, has a `created_by`, `organizer_evening_notice_sent_at is null`, tee-off on tomorrow's Oslo date, was created before 18:00 Oslo today, and has another non-guest, non-withdrawn player than the organiser | `app/api/cron/evening-before/route.ts` |
+| `evening-before-sweep` (every 15 min) | 0241 (stamp), 0242, 0271 (switch + stamp), 0272 (gate) | the organiser's status: it is 18:00 or later in Oslo, and a scheduled game that is not a cup match, derived game or league flight, has a `created_by`, `organizer_evening_notice_sent_at is null`, tee-off on tomorrow's Oslo date, was created before 18:00 Oslo today, and has another non-guest, non-withdrawn player than the organiser. OR the players' reminder (#2450): it is 20:00 or later in Oslo, and a scheduled game that is not a cup match, derived game or league flight has `evening_reminder` on, `player_evening_reminder_sent_at is null`, tee-off on tomorrow's Oslo date, and was created at least 24 hours before its tee-off | `app/api/cron/evening-before/route.ts` (two passes) |
 | `kavalkade-open-notice` (every 15 min, 09:00–11:45 Oslo on 24 December only) | 0260 (kind + unique index), 0261 | always: the schedule is the gate (12 calls a year). The route sends only from the opening (`isKavalkadeNoticeDue`, `lib/kavalkade/release.ts`) and for 48 hours, so the job's calls on 24 December 2027 send nothing | `app/api/cron/kavalkade-open/route.ts` |
 
 `purge-rate-limit-buckets` (nightly, 03:23 UTC, migration 0251) is plain SQL with no HTTP call: it runs `public.purge_admin_action_rate_limit()`, which deletes rate-limit buckets older than 2 days. Like `purge-cron-run-history` it is scheduled only where `cron_secret` is in Vault (prod).
@@ -91,6 +91,23 @@ select id, name, scheduled_tee_off_at,
 from public.games
 where organizer_evening_notice_sent_at is not null
 order by organizer_evening_notice_sent_at desc limit 20;
+```
+
+```sql
+-- 3g. The players' reminder the evening before (#2450): when each scheduled
+--     round reminded its players, against its tee-off, and how many varsler
+--     went. Due from 20:00 Oslo the evening before; the stamp lands between
+--     20:00 and 20:15 Oslo (later only for a round moved that evening). A
+--     round with nobody to remind is stamped with no varsler. Moving the
+--     tee-off clears the stamp. The route's answer counts the players as
+--     `reminded`.
+select g.id, g.name, g.scheduled_tee_off_at,
+       g.player_evening_reminder_sent_at at time zone 'Europe/Oslo' as reminded_oslo,
+       (select count(*) from public.notifications n
+         where n.kind = 'player_evening_reminder' and n.payload->>'game_id' = g.id::text) as varsler
+from public.games g
+where g.player_evening_reminder_sent_at is not null
+order by g.player_evening_reminder_sent_at desc limit 20;
 ```
 
 ```sql

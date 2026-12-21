@@ -32,7 +32,7 @@ import { OSLO_ZONE, formatDateTimeLocalInZone, resolveTimeZone } from '@/lib/for
  * `editGameInitialValues.test.ts` checks it against the update's columns.
  */
 export const EDIT_FORM_COLUMNS =
-  'id, name, status, course_id, courses(name), tee_box_id, scheduled_tee_off_at, start_type, hcp_allowance_pct, require_peer_approval, score_visibility, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, side_disabled_categories, game_mode, mode_config, registration_mode, registration_type, let_friends_skip_gate, entry_fee_kr, payment_link, prizes, repeat_weekly, tee_interval_minutes, registration_cap, signup_deadline, waitlist_enabled, timezone, team_names';
+  'id, name, status, course_id, courses(name), tee_box_id, scheduled_tee_off_at, start_type, hcp_allowance_pct, require_peer_approval, score_visibility, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, side_disabled_categories, game_mode, mode_config, registration_mode, registration_type, let_friends_skip_gate, entry_fee_kr, payment_link, prizes, repeat_weekly, evening_reminder, tee_interval_minutes, registration_cap, signup_deadline, waitlist_enabled, timezone, team_names';
 
 /**
  * What both edit pages select: the form's columns plus the club, cup and league
@@ -104,6 +104,9 @@ export type EditGameRow = {
   // #2460 — «Gjenta hver uke». Optional: the edit pages select it; the rematch
   // row may carry it, and buildRevansjeInitialValues drops it.
   repeat_weekly?: boolean;
+  // #2450 — «Minn gjengen på runden». Optional like repeat_weekly: the edit
+  // pages select it, and the rematch row carries it from the source round.
+  evening_reminder?: boolean;
   // #2451 — minutes between the flights. Optional like repeat_weekly: the
   // rematch row does not carry it, and a new round starts on the default.
   tee_interval_minutes?: number | null;
@@ -233,6 +236,26 @@ function teeIntervalValues(
   };
 }
 
+/**
+ * #2450: «Minn gjengen på runden» as stored, and whether the round may have it
+ * at all. A row without the column leaves the value out, so the form starts on
+ * (the default). A cup match, league round or derived game never gets the
+ * reminder; the form cannot see those links, so it is told here.
+ */
+function eveningReminderValues(
+  game: EditGameRow,
+): Pick<InitialValues, 'evening_reminder' | 'evening_reminder_linked'> {
+  return {
+    ...(game.evening_reminder !== undefined ? { evening_reminder: game.evening_reminder } : {}),
+    evening_reminder_linked:
+      !isStandaloneRound({
+        tournamentId: game.tournament_id,
+        leagueRoundId: game.league_round_id,
+        sourceGameId: game.source_game_id,
+      }) || undefined,
+  };
+}
+
 export function buildEditInitialValues(
   game: EditGameRow,
   playerRows: EditGamePlayerRow[],
@@ -269,6 +292,7 @@ export function buildEditInitialValues(
     // (the wizard checks the intent too). A rematch row is never a draft.
     tee_off_now: teeOffNowDraft(game),
     ...repeatWeeklyValues(game),
+    ...eveningReminderValues(game),
     ...teeIntervalValues(game),
     ...(game.team_names !== undefined ? { team_names: parseTeamNames(game.team_names) } : {}),
     hcp_allowance_pct: String(game.hcp_allowance_pct),
