@@ -14,6 +14,7 @@ import {
 import { playerTeeOff, type TeeTimeRound } from '@/lib/games/flightTeeTimes';
 import { playerTee } from '@/lib/games/teeRating';
 import { expectedTeamSize } from '@/lib/games/teamScope';
+import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { inboxPerson } from './inboxSections';
 import { notify } from './notify';
@@ -116,8 +117,8 @@ export function playerReminderPayload(input: {
  * still get theirs. A round with nobody to remind keeps its stamp, so it
  * leaves the candidates.
  *
- * The varsler go out together (`Promise.allSettled`), and the mails after them
- * with one read of names and addresses, as `notifyGameMoved` does: a club round
+ * The varsler go out together, 20 at a time (`allSettledInBatches`, #1544),
+ * and the mails after them with one read of names and addresses: a club round
  * of 150 players must be done well inside the route's 60 seconds, since the
  * stamp is already set and a list cut short is never sent again.
  */
@@ -177,8 +178,8 @@ export async function runPlayerReminderForGame(
     userId: player.user_id,
     payload: playerReminderPayload({ game, roster, player, teeNames }),
   }));
-  const results = await Promise.allSettled(
-    sends.map(({ userId, payload }) => notify({ userId, kind: 'player_evening_reminder', payload })),
+  const results = await allSettledInBatches(sends, ({ userId, payload }) =>
+    notify({ userId, kind: 'player_evening_reminder', payload }),
   );
   let notified = 0;
   const mail: typeof sends = [];
@@ -236,19 +237,17 @@ async function sendMails(
     ]);
     if (usersRes.error) throw usersRes.error;
     const users = new Map((usersRes.data ?? []).map((u) => [u.id, u]));
-    const results = await Promise.allSettled(
-      mail.map(async ({ userId, payload }) => {
-        const email = privateFields.get(userId)?.email;
-        if (!email) return;
-        const user = users.get(userId);
-        await sendPlayerEveningReminder({
-          to: email,
-          recipientFirstName: firstName(user?.name ?? null),
-          reminder: payload,
-          locale: user?.locale ?? null,
-        });
-      }),
-    );
+    const results = await allSettledInBatches(mail, async ({ userId, payload }) => {
+      const email = privateFields.get(userId)?.email;
+      if (!email) return;
+      const user = users.get(userId);
+      await sendPlayerEveningReminder({
+        to: email,
+        recipientFirstName: firstName(user?.name ?? null),
+        reminder: payload,
+        locale: user?.locale ?? null,
+      });
+    });
     results.forEach((r, i) => {
       if (r.status === 'rejected') {
         console.error(`[${LOG_PREFIX}] player reminder mail failed`, { gameId, userId: ids[i], err: r.reason });
