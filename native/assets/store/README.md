@@ -33,8 +33,8 @@ Bildene lastes opp i rekkefølgen filnavnene har:
   «10–18» på én linje, `7e5528abd`). De seks andre (`01-hjem`, `03-tavla`, `05-runden-er-ferdig`,
   `06-godkjenning`, `07-resultat`, `08-lagtavla`) er tatt 21.12.2026 fra `e82e0a3f6`: koden bygg 18 er
   laget av (`native/app/src` er den samme som i `d10a0b369`). De er tatt på nytt fordi fanelinja
-  «Hjem · Klubbhuset · Profil» nå står nederst, scorekortet i 05 har flere rader, og radene i 07 og 08
-  har pil. Ingen skjerm viser putter (`formatCapturesPutts` svarer `false`). Feature-grafikken er
+  «Hjem · Klubbhuset · Profil» nå står nederst (i 05 er scorekortet derfor kortet av før «Poeng»-raden,
+  og knappen «Se over og lever scorekortet» står over fanelinja), og radene i 07 og 08 har pil. Ingen skjerm viser putter (`formatCapturesPutts` svarer `false`). Feature-grafikken er
   uendret. Alle seks er tatt i alle tre størrelser; 6,3"-bildene er laget av 6,9"-bildene. Android er
   tatt med `wm density 440`. Alle åtte er sammenlignet med de gamle, og 02 og 04 er uendret siden 17.12. De er
   tatt på nytt fordi appen har endret seg siden 18.10 (`69a2d2dae`, 520 commits i
