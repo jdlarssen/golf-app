@@ -289,3 +289,17 @@ Grafikken bruker ordmerket, ikke ikonet, men på samme grønne flate, og den vis
 fra appen. Eieren avgjør om den heller skal vise et utsnitt av appen. Den lages på nytt med
 `node native/assets/store/generate-feature-graphic.mjs`. Ikonet lages av
 `native/assets/generate-icons.mjs` fra `icon-master-full-bleed.svg`.
+
+## Posisjon fra #2464 del 3: steg før innsendingen
+
+Gjelder det første appbygget med kortet «Står du på <bane>?». Eieren gjør dette i Google Play Console:
+
+1. Åpne Tørny i Play Console.
+2. Velg «App content» i menyen til venstre (under «Policy and programs»).
+3. Trykk «Manage» ved «Data safety».
+4. Gå til «Data types», og kryss av for «Approximate location» under «Location». La «Precise location» stå tom.
+5. Trykk «Next», og åpne «Approximate location».
+6. Velg «Collected», ikke «Shared».
+7. Velg «Users can choose whether this data is collected» (valgfri).
+8. Velg «App functionality» som formål, og trykk «Save».
+9. Trykk «Next» til siste side, og trykk «Submit».

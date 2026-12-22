@@ -578,3 +578,18 @@ VERIFICATION GAP: bare Apples egen gjennomgang kan bekrefte lesningen av 5.3.1, 
 klubbturnering med kontingent og et premiebord arrangøren deler ut ikke regnes som en
 konkurranse appen selv holder. Vi sender inn med linja og notatet, og tar det opp i
 svaret hvis reviewer spør.
+
+## Posisjon fra #2464 del 3: steg før innsendingen
+
+Gjelder det første appbygget med kortet «Står du på <bane>?». Eieren gjør dette i App Store Connect:
+
+1. Åpne Tørny i App Store Connect.
+2. Velg «App Privacy» i menyen til venstre.
+3. Trykk «Edit» ved «Data Types».
+4. Kryss av for «Coarse Location» under «Location». La «Precise Location» stå tom.
+5. Trykk «Save».
+6. Trykk på «Coarse Location» i lista.
+7. Velg «App Functionality» som formål, og trykk «Next».
+8. Velg «Yes» på «Linked to the user», og trykk «Next».
+9. Velg «No» på «Used for tracking», og trykk «Save».
+10. Trykk «Publish» øverst til høyre.
