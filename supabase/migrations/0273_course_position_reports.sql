@@ -23,12 +23,10 @@ create table public.course_position_reports (
   user_id    uuid not null references public.users(id) on delete cascade,
   lat        double precision not null,
   lng        double precision not null,
-  accuracy_m real null,
   created_at timestamptz not null default now(),
   primary key (course_id, user_id),
   constraint course_position_reports_lat_check check (lat >= -90 and lat <= 90),
-  constraint course_position_reports_lng_check check (lng >= -180 and lng <= 180),
-  constraint course_position_reports_accuracy_check check (accuracy_m is null or accuracy_m >= 0)
+  constraint course_position_reports_lng_check check (lng >= -180 and lng <= 180)
 );
 
 comment on table public.course_position_reports is
@@ -40,8 +38,8 @@ create policy "course position reports read own"
   on public.course_position_reports for select to authenticated
   using (user_id = (select auth.uid()));
 
-revoke all on public.course_position_reports from anon;
-revoke insert, update, delete on public.course_position_reports from authenticated;
+revoke all on public.course_position_reports from anon, authenticated;
+grant select on public.course_position_reports to authenticated;
 
 -- ── 2. Account deletion ─────────────────────────────────────────────────────
 -- 0259's function, with the reports among the personal rows.

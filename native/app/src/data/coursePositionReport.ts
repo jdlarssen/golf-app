@@ -3,7 +3,7 @@
 // telefonens omtrentlige posisjon én gang til serveren.
 //
 // **Wire-kontrakten er frosset** i ruta:
-//   POST /api/courses/{id}/position-report  { lat, lng, accuracyM }
+//   POST /api/courses/{id}/position-report  { lat, lng }
 //     200 { changed: boolean } · 400 { error: 'invalid_body' } · 401 · 403 { error: 'not_playing' }
 //     404 { error: 'not_found' } · 500 { error: 'failed' }
 //
@@ -16,7 +16,7 @@ export type PositionReportResult = 'sent' | 'refused' | 'failed';
 
 export async function sendCoursePositionReport(
   courseId: string,
-  report: { lat: number; lng: number; accuracyM: number | null },
+  report: { lat: number; lng: number },
 ): Promise<PositionReportResult> {
   try {
     const result = await callWebRoute(`/api/courses/${encodeURIComponent(courseId)}/position-report`, 'POST', report);

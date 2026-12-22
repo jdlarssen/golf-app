@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId } from '@/lib/api/appAuth';
+import { roundCanReportPosition } from '@/lib/geo/reportWindow';
 import { resolveCoursePosition, type CoursePlace } from '@/lib/geo/resolveCoursePosition';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { expectAffected } from '@/lib/supabase/affectedRows';
@@ -10,30 +11,46 @@ import { isUuid } from '@/lib/url/isUuid';
 // decimals (about 100 m) in course_position_reports (0273) and lets
 // `resolveCoursePosition` confirm or correct the course's place.
 //
-// Only a player in a round that is going on at this course may report: the
-// place has to come from someone standing there. The user id comes from the
+// Only a player in a round that is going on at this course today, outside a
+// simulator league, may report (`roundCanReportPosition`): the place has to
+// come from someone standing there. The user id comes from the
 // token alone; the course id from the path. Everything is written with the
 // service role, because players never write the table or the place (0269,
 // 0273).
 //
 // WIRE:
-//   POST { lat: number, lng: number, accuracyM?: number | null }
+//   POST { lat: number, lng: number }   (any other field is ignored)
 //     200 { changed: boolean }   changed = the course's place was set or moved
 //     400 { error: 'invalid_body' }
 //     401 { error: 'unauthorized' }
-//     403 { error: 'not_playing' }   no round going on at this course for the caller
-//     404 { error: 'not_found' }
+//     403 { error: 'not_playing' }   no round today at this course for the caller (also a uuid that is no course)
+//     404 { error: 'not_found' }     not a uuid
 //     500 { error: 'failed' }
 
 const round3 = (n: number) => Math.round(n * 1e3) / 1e3;
 
-function readBody(body: unknown): { lat: number; lng: number; accuracyM: number | null } | null {
+function readBody(body: unknown): { lat: number; lng: number } | null {
   if (body === null || typeof body !== 'object') return null;
-  const { lat, lng, accuracyM } = body as Record<string, unknown>;
+  const { lat, lng } = body as Record<string, unknown>;
   if (typeof lat !== 'number' || typeof lng !== 'number') return null;
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-  if (accuracyM !== undefined && accuracyM !== null && (typeof accuracyM !== 'number' || !(accuracyM >= 0))) return null;
-  return { lat, lng, accuracyM: typeof accuracyM === 'number' ? accuracyM : null };
+  return { lat, lng };
+}
+
+type Admin = ReturnType<typeof getAdminClient>;
+
+/** The game ids, of those given, that belong to a simulator league. */
+async function simulatorGames(admin: Admin, games: Array<{ id: string; league_round_id: string | null }>): Promise<Set<string>> {
+  const roundIds = [...new Set(games.map((g) => g.league_round_id).filter((r): r is string => r !== null))];
+  if (roundIds.length === 0) return new Set();
+  const { data: rounds, error } = await admin.from('league_rounds').select('id, league_id').in('id', roundIds);
+  if (error) throw new Error(error.message);
+  const leagueIds = [...new Set((rounds ?? []).map((r) => r.league_id))];
+  const { data: leagues, error: leaguesError } = await admin.from('leagues').select('id, is_simulator').in('id', leagueIds);
+  if (leaguesError) throw new Error(leaguesError.message);
+  const simulatorLeagues = new Set((leagues ?? []).filter((l) => l.is_simulator).map((l) => l.id));
+  const simulatorRounds = new Set((rounds ?? []).filter((r) => simulatorLeagues.has(r.league_id)).map((r) => r.id));
+  return new Set(games.filter((g) => g.league_round_id && simulatorRounds.has(g.league_round_id)).map((g) => g.id));
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -50,11 +67,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const admin = getAdminClient();
     const { data: games, error: gamesError } = await admin
       .from('games')
-      .select('id')
+      .select('id, scheduled_tee_off_at, created_at, league_round_id')
       .eq('course_id', id)
       .eq('status', 'active');
     if (gamesError) throw new Error(gamesError.message);
-    const gameIds = (games ?? []).map((g) => g.id);
+    const simulator = await simulatorGames(admin, games ?? []);
+    const now = Date.now();
+    const gameIds = (games ?? [])
+      .filter((g) =>
+        roundCanReportPosition(
+          { teeOffAt: g.scheduled_tee_off_at, createdAt: g.created_at, simulator: simulator.has(g.id) },
+          now,
+        ),
+      )
+      .map((g) => g.id);
     if (gameIds.length === 0) return NextResponse.json({ error: 'not_playing' }, { status: 403 });
     const { data: seats, error: seatsError } = await admin
       .from('game_players')
@@ -75,7 +101,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             user_id: userId,
             lat: round3(report.lat),
             lng: round3(report.lng),
-            accuracy_m: report.accuracyM,
             created_at: new Date().toISOString(),
           },
           { onConflict: 'course_id,user_id' },
