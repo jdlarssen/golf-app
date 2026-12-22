@@ -76,13 +76,10 @@ export function CoursePositionAsk({
   const [shown, setShown] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const today = roundCanReportPosition(
-    { teeOffAt, createdAt: null, simulator: leagueRound },
-    nowMs ?? Date.now(),
-  );
-
   useEffect(() => {
-    if (!active || !today || !courseId || !courseName) return;
+    if (!active || !courseId || !courseName) return;
+    // The clock is read here, not while drawing (react-hooks/purity).
+    if (!roundCanReportPosition({ teeOffAt, createdAt: null, simulator: leagueRound }, nowMs ?? Date.now())) return;
     let cancelled = false;
     void (async () => {
       if ((await storedAnswer(courseId)) !== null) return;
@@ -92,9 +89,9 @@ export function CoursePositionAsk({
     return () => {
       cancelled = true;
     };
-  }, [active, today, courseId, courseName]);
+  }, [active, courseId, courseName, teeOffAt, leagueRound, nowMs]);
 
-  if (!active || !today || !courseId || !courseName || shown !== courseId) return null;
+  if (!active || !courseId || !courseName || shown !== courseId) return null;
 
   const hide = () => setShown(null);
 
