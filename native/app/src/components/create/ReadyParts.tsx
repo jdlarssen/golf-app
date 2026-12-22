@@ -163,7 +163,6 @@ export function NameField({ name, onName }: { name: string; onName: (name: strin
   );
 }
 
-/** «Vis avanserte innstillinger» med + eller –: raden som folder ut de avanserte valgene. */
 /**
  * En bryter alene i et kort (#2450 «Minn gjengen på runden», tegningen
  * `Nyttspill-forslag-paminnelse`): tittelen og linja under til venstre,
@@ -204,6 +203,7 @@ export function SwitchCard({
   );
 }
 
+/** «Vis avanserte innstillinger» med + eller –: raden som folder ut de avanserte valgene. */
 export function AdvancedToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { colors } = useTheme();
   return (

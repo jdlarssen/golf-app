@@ -1479,7 +1479,10 @@ describe('CreateGame: «Minn gjengen på runden» (#2450)', () => {
     expect(toggle.props.accessibilityRole).toBe('switch');
     expect(toggle.props.accessibilityLabel).toBe('Minn gjengen på runden');
     expect(toggle.props.accessibilityState).toMatchObject({ checked: true });
-    expect(screen.getByTestId('create-evening-reminder-preview')).toBeTruthy();
+    // Fire eller færre går ut samlet: ingen flight i varselet.
+    expect(screen.getByTestId('create-evening-reminder-preview')).toHaveTextContent(
+      'TTørnyfre. kl. 20:00I morgen: Stableford09:00 på Losby Golfklubb, Gul tee.',
+    );
 
     await fireEvent.press(toggle);
     expect(screen.getByTestId('create-evening-reminder').props.accessibilityState).toMatchObject({ checked: false });
@@ -1488,6 +1491,27 @@ describe('CreateGame: «Minn gjengen på runden» (#2450)', () => {
     await fireEvent.press(screen.getByTestId('create-publish'));
     const [draft] = publishGameMock.mock.calls.at(-1)!;
     expect(draft.eveningReminder).toBe(false);
+  });
+
+  it('med to startgrupper viser varselet flight 1 og fornavnene på de andre i den', async () => {
+    fetchRosterCandidatesMock.mockResolvedValueOnce([
+      ...mockCandidates,
+      { id: 'p4', name: 'Per Pe', nickname: null, hcpIndex: 15, gender: 'mens', level: 'normal', pending: false },
+      { id: 'p5', name: 'Kari Ku', nickname: null, hcpIndex: 20, gender: 'ladies', level: 'normal', pending: false },
+      { id: 'p6', name: 'Lars Li', nickname: null, hcpIndex: 12, gender: 'mens', level: 'normal', pending: false },
+    ]);
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce(TEXAS_AND_STABLEFORD);
+    await renderWizard();
+    await formatToPlayers('texas_scramble');
+    for (const id of ['p2', 'p3', 'p4', 'p5', 'p6']) await fireEvent.press(screen.getByTestId(`create-player-${id}`));
+    // Lag på to: lag 1 og 2 går ut i flight 1, lag 3 i flight 2.
+    for (const [id, team] of [['me', 1], ['p2', 1], ['p3', 2], ['p4', 2], ['p5', 3], ['p6', 3]] as const) await assignTeam(id, team);
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    // Den første i flight 1 er arrangøren; Kari og Lars går i flight 2 og står ikke.
+    expect(screen.getByTestId('create-evening-reminder-preview')).toHaveTextContent(
+      'TTørnyfre. kl. 20:00I morgen: Texas scramble09:00 på Losby Golfklubb. Gul tee, og du går ut i flight 1 med Ada, Ola og Per.',
+    );
   });
 });
 
