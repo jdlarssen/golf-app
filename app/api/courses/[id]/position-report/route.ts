@@ -53,6 +53,36 @@ async function simulatorGames(admin: Admin, games: Array<{ id: string; league_ro
   return new Set(games.filter((g) => g.league_round_id && simulatorRounds.has(g.league_round_id)).map((g) => g.id));
 }
 
+/** The caller sits, not withdrawn, in a round going on at this course today (`roundCanReportPosition`). */
+async function playingHereToday(admin: Admin, courseId: string, userId: string): Promise<boolean> {
+  const { data: games, error: gamesError } = await admin
+    .from('games')
+    .select('id, scheduled_tee_off_at, created_at, league_round_id')
+    .eq('course_id', courseId)
+    .eq('status', 'active');
+  if (gamesError) throw new Error(gamesError.message);
+  const simulator = await simulatorGames(admin, games ?? []);
+  const now = Date.now();
+  const gameIds = (games ?? [])
+    .filter((g) =>
+      roundCanReportPosition(
+        { teeOffAt: g.scheduled_tee_off_at, createdAt: g.created_at, simulator: simulator.has(g.id) },
+        now,
+      ),
+    )
+    .map((g) => g.id);
+  if (gameIds.length === 0) return false;
+  const { data: seats, error: seatsError } = await admin
+    .from('game_players')
+    .select('game_id')
+    .eq('user_id', userId)
+    .in('game_id', gameIds)
+    .is('withdrawn_at', null)
+    .limit(1);
+  if (seatsError) throw new Error(seatsError.message);
+  return (seats?.length ?? 0) > 0;
+}
+
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const userId = await authenticatedUserId(request);
@@ -65,32 +95,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!report) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
 
     const admin = getAdminClient();
-    const { data: games, error: gamesError } = await admin
-      .from('games')
-      .select('id, scheduled_tee_off_at, created_at, league_round_id')
-      .eq('course_id', id)
-      .eq('status', 'active');
-    if (gamesError) throw new Error(gamesError.message);
-    const simulator = await simulatorGames(admin, games ?? []);
-    const now = Date.now();
-    const gameIds = (games ?? [])
-      .filter((g) =>
-        roundCanReportPosition(
-          { teeOffAt: g.scheduled_tee_off_at, createdAt: g.created_at, simulator: simulator.has(g.id) },
-          now,
-        ),
-      )
-      .map((g) => g.id);
-    if (gameIds.length === 0) return NextResponse.json({ error: 'not_playing' }, { status: 403 });
-    const { data: seats, error: seatsError } = await admin
-      .from('game_players')
-      .select('game_id')
-      .eq('user_id', userId)
-      .in('game_id', gameIds)
-      .is('withdrawn_at', null)
-      .limit(1);
-    if (seatsError) throw new Error(seatsError.message);
-    if (!seats?.length) return NextResponse.json({ error: 'not_playing' }, { status: 403 });
+    if (!(await playingHereToday(admin, id, userId))) {
+      return NextResponse.json({ error: 'not_playing' }, { status: 403 });
+    }
 
     expectAffected(
       await admin
