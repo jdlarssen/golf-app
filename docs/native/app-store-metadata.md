@@ -56,6 +56,7 @@ Så hakes disse av, én rad per datatype:
 | Contact Info | **Phone Number** | Vipps-nummeret arrangøren legger inn som betalingsmåte for startkontingenten (`native/app/src/components/create/FeeAndPrizes.tsx`, feltet `create-payment-link`; `wizardPayload.ts`, `payment_link`). Feltet er fritekst, og et telefonnummer er bruken det er laget for. Arrangøren velger selv om kontingent og nummer settes (valgfritt). Spillerne i runden ser nummeret på kontingentkortet (`PaymentCard.tsx`). I en runde som er åpen for påmelding ser alle som har påmeldingslenka det også, uten innlogging (`app/[locale]/signup/[shortId]/page.tsx`, nettsiden). | App Functionality | **Yes** | **No** |
 | Purchases | **Purchase History** | At arrangøren har krysset av for at en spiller har betalt startkontingenten (`game_players.paid_at`; `native/app/src/data/payments.ts`, `PaymentStatus.tsx`). Betalingen skjer utenfor appen, og appen ser den aldri; avkrysningen er arrangørens liste. Vi oppgir den likevel, fordi en etikett som rapporterer for lite er en avvisningsgrunn. Se tolkningen under. | App Functionality | **Yes** | **No** |
 | Contacts | **Contacts** | Vennelista, e-postadressene spilleren taster for å legge til eller invitere en venn (`native/app/src/data/friends.ts`, `addFriendByEmail` og `inviteFriend`), og adressene arrangøren inviterer inn i en runde (`OrganiserSection.tsx`, `inviteToGame`). Apple regner en «social graph» som kontakter. Appen leser aldri kontaktene på telefonen. | App Functionality | **Yes** | **No** |
+| Location | **Coarse Location** | Fra første appbygg etter #2464 del 3: telefonens omtrentlige posisjon, én gang per bane, når spilleren trykker «Ja, bruk posisjonen» på kortet «Står du på <bane>?» i en runde (`native/app/src/components/round/CoursePositionAsk.tsx` → `app/api/courses/[id]/position-report`). Serveren lagrer den avrundet til 3 desimaler i `course_position_reports` med konto-id-en og bruker den til å bekrefte banens sted, så været stemmer. Andre spillere ser den ikke. iPhone gir bare omtrentlig posisjon (`NSLocationDefaultAccuracyReduced`). | App Functionality | **Yes** | **No** |
 | Identifiers | **User ID** | Konto-id-en radene i databasen henger på (Supabase Auth). | App Functionality | **Yes** | **No** |
 | Identifiers | **Device ID** | Varsel-tokenet fra Apple, som `turnOnPush` lagrer i `apns_tokens` sammen med konto-id-en og iOS-versjonen («Tørny-appen iOS …», `userAgent()`), bare når spilleren slår på varsler (`native/app/src/data/pushDevice.ts:110-137`). Se tolkningen under. | App Functionality | **Yes** | **No** |
 | User Content | **Gameplay Content** | Slagene, resultatene og handicapet poengregningen bygger på, og hvem som spiller i hvilken runde (`lib/scoring/`, `CompleteProfile.tsx`, feltet `complete-profile-hcp`). Apple: «Such as saved games, multiplayer matching or gameplay logic, or user-generated content in-game». | App Functionality | **Yes** | **No** |
@@ -95,10 +96,9 @@ under spilldataene.
 
 Dette hakes **ikke** av, og her er grunnen:
 
-- **Location.** Appen leser aldri hvor telefonen er: `expo-location` finnes ikke
-  blant avhengighetene, og `native/app/src` har null treff på geolokasjon.
-  «Vis på kart» på startbilletten åpner Kart med banens navn
-  (`TicketStub.tsx`, `mapSearchUrl`), ikke med telefonens posisjon.
+- **Precise Location.** Appen ber bare om omtrentlig posisjon (Coarse Location over),
+  aldri nøyaktig, og aldri i bakgrunnen. «Vis på kart» på startbilletten åpner Kart med
+  banens navn (`TicketStub.tsx`, `mapSearchUrl`), ikke med telefonens posisjon.
 - **Resten av Usage Data, og Diagnostics.** Appen har ingen analyse- eller krasj-SDK.
   `expo-network` sier bare om telefonen har nett, og sender ingenting. Det eneste vi
   teller, er delte Kavalkade-kort (raden Product Interaction).

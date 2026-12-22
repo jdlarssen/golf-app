@@ -80,6 +80,7 @@ insert into fk_coverage (tbl, col, handling) values
   -- account sent or that were about it.
   ('content_reports',            'reporter_id',                         'deleted'),
   ('content_reports',            'target_user_id',                      'deleted'),
+  ('course_position_reports',    'user_id',                             'deleted'),
   ('terms_acceptances',          'user_id',                             'deleted'),
   ('user_blocks',                'blocked_id',                          'deleted'),
   ('user_blocks',                'blocker_id',                          'deleted'),

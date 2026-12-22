@@ -481,6 +481,49 @@ export type Database = {
           },
         ]
       }
+      course_position_reports: {
+        Row: {
+          accuracy_m: number | null
+          course_id: string
+          created_at: string
+          lat: number
+          lng: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accuracy_m?: number | null
+          course_id: string
+          created_at?: string
+          lat: number
+          lng: number
+          user_id: string
+        }
+        Update: {
+          accuracy_m?: number | null
+          course_id?: string
+          created_at?: string
+          lat?: number
+          lng?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "course_position_reports_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "course_position_reports_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       courses: {
         Row: {
           created_at: string
