@@ -12,7 +12,8 @@
       "infoPlist": {
         "CFBundleDevelopmentRegion": "nb",
         "CFBundleLocalizations": ["nb"],
-        "NSPhotoLibraryAddUsageDescription": "Tørny lagrer bildet du deler i Bilder."
+        "NSPhotoLibraryAddUsageDescription": "Tørny lagrer bildet du deler i Bilder.",
+        "NSLocationDefaultAccuracyReduced": true
       },
       "privacyManifests": {
         "NSPrivacyAccessedAPITypes": [
@@ -31,7 +32,10 @@
         "backgroundImage": "./assets/android-icon-background.png"
       },
       "predictiveBackGestureEnabled": false,
+      "permissions": ["android.permission.ACCESS_COARSE_LOCATION"],
       "blockedPermissions": [
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.READ_CALENDAR",
         "android.permission.WRITE_CALENDAR",
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -62,6 +66,15 @@
     "plugins": [
       "expo-sqlite",
       "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Tørny bruker omtrentlig posisjon for å se om banen ligger der vi tror, så været stemmer.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false
+        }
+      ],
       [
         "expo-splash-screen",
         {

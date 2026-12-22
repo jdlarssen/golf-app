@@ -9,6 +9,8 @@ exports[`resolveConfig — butikk-varianten (APP_VARIANT=store) snapshot 1`] = `
       "foregroundImage": "./assets/android-icon-foreground.png",
     },
     "blockedPermissions": [
+      "android.permission.ACCESS_FINE_LOCATION",
+      "android.permission.ACCESS_BACKGROUND_LOCATION",
       "android.permission.READ_CALENDAR",
       "android.permission.WRITE_CALENDAR",
       "android.permission.READ_EXTERNAL_STORAGE",
@@ -165,6 +167,9 @@ exports[`resolveConfig — butikk-varianten (APP_VARIANT=store) snapshot 1`] = `
       },
     ],
     "package": "no.tornygolf.app",
+    "permissions": [
+      "android.permission.ACCESS_COARSE_LOCATION",
+    ],
     "predictiveBackGestureEnabled": false,
     "versionCode": 18,
   },
@@ -184,6 +189,7 @@ exports[`resolveConfig — butikk-varianten (APP_VARIANT=store) snapshot 1`] = `
       "CFBundleLocalizations": [
         "nb",
       ],
+      "NSLocationDefaultAccuracyReduced": true,
       "NSPhotoLibraryAddUsageDescription": "Tørny lagrer bildet du deler i Bilder.",
     },
     "privacyManifests": {
@@ -203,6 +209,15 @@ exports[`resolveConfig — butikk-varianten (APP_VARIANT=store) snapshot 1`] = `
   "plugins": [
     "expo-sqlite",
     "expo-font",
+    [
+      "expo-location",
+      {
+        "locationAlwaysAndWhenInUsePermission": false,
+        "locationAlwaysPermission": false,
+        "locationWhenInUsePermission": "Tørny bruker omtrentlig posisjon for å se om banen ligger der vi tror, så været stemmer.",
+        "motionUsagePermission": false,
+      },
+    ],
     [
       "expo-splash-screen",
       {
@@ -258,6 +273,8 @@ exports[`resolveConfig — dev-varianten (ingen APP_VARIANT) snapshot 1`] = `
       "foregroundImage": "./assets/android-icon-foreground.png",
     },
     "blockedPermissions": [
+      "android.permission.ACCESS_FINE_LOCATION",
+      "android.permission.ACCESS_BACKGROUND_LOCATION",
       "android.permission.READ_CALENDAR",
       "android.permission.WRITE_CALENDAR",
       "android.permission.READ_EXTERNAL_STORAGE",
@@ -282,6 +299,9 @@ exports[`resolveConfig — dev-varianten (ingen APP_VARIANT) snapshot 1`] = `
       "me.everything.badger.permission.BADGE_COUNT_WRITE",
     ],
     "package": "no.tornygolf.dev",
+    "permissions": [
+      "android.permission.ACCESS_COARSE_LOCATION",
+    ],
     "predictiveBackGestureEnabled": false,
   },
   "icon": "./assets/icon.png",
@@ -292,6 +312,7 @@ exports[`resolveConfig — dev-varianten (ingen APP_VARIANT) snapshot 1`] = `
       "CFBundleLocalizations": [
         "nb",
       ],
+      "NSLocationDefaultAccuracyReduced": true,
       "NSPhotoLibraryAddUsageDescription": "Tørny lagrer bildet du deler i Bilder.",
     },
     "privacyManifests": {
@@ -311,6 +332,15 @@ exports[`resolveConfig — dev-varianten (ingen APP_VARIANT) snapshot 1`] = `
   "plugins": [
     "expo-sqlite",
     "expo-font",
+    [
+      "expo-location",
+      {
+        "locationAlwaysAndWhenInUsePermission": false,
+        "locationAlwaysPermission": false,
+        "locationWhenInUsePermission": "Tørny bruker omtrentlig posisjon for å se om banen ligger der vi tror, så været stemmer.",
+        "motionUsagePermission": false,
+      },
+    ],
     [
       "expo-splash-screen",
       {
