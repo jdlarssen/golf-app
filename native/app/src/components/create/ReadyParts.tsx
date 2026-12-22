@@ -164,6 +164,46 @@ export function NameField({ name, onName }: { name: string; onName: (name: strin
 }
 
 /** «Vis avanserte innstillinger» med + eller –: raden som folder ut de avanserte valgene. */
+/**
+ * En bryter alene i et kort (#2450 «Minn gjengen på runden», tegningen
+ * `Nyttspill-forslag-paminnelse`): tittelen og linja under til venstre,
+ * bryteren til høyre, som ventelista i «Plasser og frist».
+ */
+export function SwitchCard({
+  title,
+  hint,
+  value,
+  onChange,
+  testID,
+}: {
+  title: string;
+  hint: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  testID: string;
+}) {
+  const { colors, scheme } = useTheme();
+  return (
+    <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={styles.seatRow}>
+        <View style={styles.grow}>
+          <Text style={[styles.rowTitle, { color: colors.text }]}>{title}</Text>
+          <Text style={[styles.rowHint, { color: colors.muted }]}>{hint}</Text>
+        </View>
+        <DesignSwitch
+          testID={testID}
+          value={value}
+          disabled={false}
+          onValueChange={onChange}
+          label={title}
+          onColor={colors.primary}
+          offColor={listSwitchOffColor(colors, scheme)}
+        />
+      </View>
+    </View>
+  );
+}
+
 export function AdvancedToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { colors } = useTheme();
   return (
