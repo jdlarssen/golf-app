@@ -7,8 +7,9 @@
 // «Spillnavn», så «Plasser og frist» ved åpen påmelding og godkjenning. Så raden
 // «Vis avanserte innstillinger», som folder ut feltene som ellers lå i bunn-ark
 // (scoring, kontingent, under runden, sideturnering og premiebord). «Gjenta hver
-// uke» står under, så Publiser-knappen med hva som publiseres, og «Mangler: …»
-// under den når knappen er grå.
+// uke» står under, så «Minn gjengen på runden» med «Slik ser den ut» (#2450,
+// `Nyttspill-forslag-paminnelse`), så Publiser-knappen med hva som publiseres, og
+// «Mangler: …» under den når knappen er grå.
 //
 // Rent presentasjons-lag: skjermen bygger radene med de delte reglene og gir
 // de avanserte feltene sine, så denne fila aldri kan vise noe annet enn det som
@@ -20,11 +21,12 @@ import type { ReadySettingsKey } from '../../../../../lib/wizard/readySettingsRu
 import { CREATE_ON_WEB_LABEL, CREATE_ON_WEB_PATH, EDIT_PROFILE_LABEL } from '../../lib/createGameCopy';
 import { READY_TEXT } from '../../lib/readyCopy';
 import { REPEAT_WEEKLY_TITLE } from '../../lib/repeatWeeklyCopy';
+import { EVENING_REMINDER_TEXT, type EveningReminderPreviewText } from '../../lib/eveningReminderCopy';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
 import { ToggleRow } from './primitives';
-import { AdvancedToggle, Checklist, NameField, type ChecklistRow } from './ReadyParts';
+import { AdvancedToggle, Checklist, Kicker, NameField, type ChecklistRow } from './ReadyParts';
 
 /**
  * #2460 «Gjenta hver uke». Skjermen gir den bare der runden kan gjentas
@@ -35,6 +37,17 @@ export interface RepeatWeeklyControl {
   onChange: (value: boolean) => void;
   /** Linja under bryteren når den er på (`repeatWeeklyNextText`). */
   nextText: string;
+}
+
+/**
+ * #2450 «Minn gjengen på runden», på fra start. Skjermen gir den der runden har
+ * et klokkeslett (ikke «Nå»), ellers står bryteren ikke her.
+ */
+export interface EveningReminderControl {
+  value: boolean;
+  onChange: (value: boolean) => void;
+  /** «Slik ser den ut» (`eveningReminderPreviewText`); `null` uten tidspunkt. */
+  preview: EveningReminderPreviewText | null;
 }
 
 /** En avansert innstilling: nøkkelen, verdien og feltene som står i den utfoldede delen. */
@@ -51,6 +64,7 @@ export function SummaryStep({
   seats = null,
   settings,
   repeatWeekly = null,
+  eveningReminder = null,
   selfPending = false,
   onEditProfile,
   missingLine = null,
@@ -68,6 +82,7 @@ export function SummaryStep({
   seats?: ReactNode;
   settings: readonly SettingsEntry[];
   repeatWeekly?: RepeatWeeklyControl | null;
+  eveningReminder?: EveningReminderControl | null;
   /**
    * Din egen profil mangler navn eller handicap (#1979, #2441). Stopper ikke
    * publiseringen, bare starten, så «Rediger profil» står under sjekklista.
@@ -143,6 +158,27 @@ export function SummaryStep({
           </View>
         ) : null}
 
+        {eveningReminder ? (
+          <>
+            <Kicker>{EVENING_REMINDER_TEXT.kicker}</Kicker>
+            <View style={[styles.reminder, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <ToggleRow
+                testID="create-evening-reminder"
+                label={EVENING_REMINDER_TEXT.title}
+                hint={EVENING_REMINDER_TEXT.when}
+                value={eveningReminder.value}
+                onChange={eveningReminder.onChange}
+              />
+            </View>
+            {eveningReminder.value && eveningReminder.preview ? (
+              <>
+                <Kicker>{EVENING_REMINDER_TEXT.previewKicker}</Kicker>
+                <ReminderPreview preview={eveningReminder.preview} />
+              </>
+            ) : null}
+          </>
+        ) : null}
+
         {error ? (
           <Text style={[ui.error, styles.error]} testID="create-error">
             {error}
@@ -179,6 +215,30 @@ export function SummaryStep({
   );
 }
 
+/**
+ * «Slik ser den ut»: varselet slik spillerne får det kvelden før, som en
+ * innboksrad (tegningen: 36 pt ikon med «T», avsender og tidspunkt, tittel og
+ * linja under).
+ */
+function ReminderPreview({ preview }: { preview: EveningReminderPreviewText }) {
+  const { colors } = useTheme();
+  return (
+    <View testID="create-evening-reminder-preview" style={[styles.preview, { backgroundColor: colors.surface2 }]}>
+      <View style={[styles.previewIcon, { backgroundColor: colors.primary }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Text style={[styles.previewIconText, { color: colors.onPrimary }]}>T</Text>
+      </View>
+      <View style={styles.previewBody}>
+        <View style={styles.previewHead}>
+          <Text style={[styles.previewMeta, { color: colors.muted }]}>{EVENING_REMINDER_TEXT.sender}</Text>
+          <Text style={[styles.previewMeta, { color: colors.muted }]}>{preview.stamp}</Text>
+        </View>
+        <Text style={[styles.previewTitle, { color: colors.text }]}>{preview.title}</Text>
+        <Text style={[styles.previewDetail, { color: colors.text }]}>{preview.detail}</Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   // Tegningen: Fraunces 26 og 14 ned til sammendraget (skjermen har 20 til sidene).
   title: { ...fraunces(500, 26, 29.9) },
@@ -187,6 +247,17 @@ const styles = StyleSheet.create({
   // 14 inni; første felt har ingen luft over seg (`first`), så toppen er også 14.
   advancedCard: { borderWidth: 1, borderRadius: 16, padding: 14, marginTop: 12 },
   repeat: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingBottom: 12, marginTop: 18 },
+  // #2450: som «Gjenta», men kickeren over har alt luften, så kortet har ingen egen marg.
+  reminder: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingBottom: 12 },
+  // Tegningen: 18 i hjørnene, 12 over og under, 14 til sidene, 12 mellom ikonet og teksten.
+  preview: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12 },
+  previewIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  previewIconText: { ...fraunces(600, 18) },
+  previewBody: { flex: 1, minWidth: 0 },
+  previewHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  previewMeta: { ...interLine(12, 15), fontFamily: FONTS.sans },
+  previewTitle: { ...interLine(14, 17), fontFamily: FONTS.sansSemiBold, marginTop: 2 },
+  previewDetail: { ...interLine(13, 18.2, { multiline: true }), fontFamily: FONTS.sans },
   error: { marginTop: 16 },
   // Tegningen: 18 over, minst 54 høy, 15 pt halvfet i to linjer om teksten er lang.
   publish: {

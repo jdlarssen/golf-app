@@ -1162,6 +1162,22 @@ describe('«Gjenta hver uke» (#2460)', () => {
   });
 });
 
+describe('«Minn gjengen på runden» (#2450)', () => {
+  it('på fra start: et utkast uten feltet sender \'1\', og byggeren lagrer på', () => {
+    const { form, payload } = buildDraftPayload(draft({ gameMode: 'stableford', players: solo('a') }));
+    expect(form.get('evening_reminder')).toBe('1');
+    expect(payload.evening_reminder).toBe(true);
+  });
+
+  it('av sender et tomt felt, som nettets skjulte felt, og byggeren lagrer av', () => {
+    const { form, payload } = buildDraftPayload(
+      draft({ gameMode: 'stableford', players: solo('a'), eveningReminder: false }),
+    );
+    expect(form.get('evening_reminder')).toBe('');
+    expect(payload.evening_reminder).toBe(false);
+  });
+});
+
 describe('«Nå» og «Shotgun-start» (#3097 PR 4)', () => {
   it('«Nå» sender et tomt tidsfelt og nettets skjulte felt, og kan ikke gjentas', () => {
     const { form, payload } = buildDraftPayload(
