@@ -23,6 +23,10 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 
 ---
 
+## `course_position_reports` (0273, #2464)
+
+- One row per player and course (`primary key (course_id, user_id)`): where the phone was, rounded to 3 decimals, when the player said «Ja, bruk posisjonen» in a round on that course today. Only the server writes (`app/api/courses/[id]/position-report`); a signed-in player reads own rows (RLS «course position reports read own»); anon has no rights. `lib/geo/resolveCoursePosition.ts` turns the reports into the course's place (`position_source = 'players'`). `anonymize_user` deletes the rows.
+
 ## `courses` place (0269, #2464)
 
 - `courses.lat` / `lng` (double precision, both or neither), `position_source` (`'osm'` or `'players'`) and `position_checked_at` (set once the name is looked up, hit or miss; null = look it up next time). Only the server and admins write them (`guard_courses_fixed_columns`); a new name clears a place that came from the map. Courses that existed before 0269 are stamped as checked.

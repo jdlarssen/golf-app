@@ -40,8 +40,18 @@ beforeEach(async () => {
   mockLocation.getLastKnownPositionAsync.mockReset().mockResolvedValue(null);
 });
 
-const ask = (active = true) =>
-  render(<CoursePositionAsk courseId={COURSE} courseName="Stiklestad Golfklubb" active={active} />);
+const NOW = Date.parse('2026-12-22T12:00:00Z');
+const ask = (active = true, over: { teeOffAt?: string | null; leagueRound?: boolean } = {}) =>
+  render(
+    <CoursePositionAsk
+      courseId={COURSE}
+      courseName="Stiklestad Golfklubb"
+      active={active}
+      teeOffAt={over.teeOffAt === undefined ? '2026-12-22T10:00:00Z' : over.teeOffAt}
+      leagueRound={over.leagueRound ?? false}
+      nowMs={NOW}
+    />,
+  );
 
 describe('CoursePositionAsk', () => {
   it('asks «Står du på <bane>?» in a round on a course the players have not confirmed', async () => {
@@ -65,6 +75,20 @@ describe('CoursePositionAsk', () => {
     expect(screen.queryByTestId('course-position-ask')).toBeNull();
   });
 
+  it('is not there for a round that teed off more than 12 hours ago, or without a tee-off', async () => {
+    await ask(true, { teeOffAt: '2026-12-21T23:00:00Z' });
+    expect(screen.queryByTestId('course-position-ask')).toBeNull();
+    await ask(true, { teeOffAt: null });
+    expect(screen.queryByTestId('course-position-ask')).toBeNull();
+    expect(mockConfirmed).not.toHaveBeenCalled();
+  });
+
+  it('is not there in a league round (the app cannot tell a simulator league)', async () => {
+    await ask(true, { leagueRound: true });
+    expect(screen.queryByTestId('course-position-ask')).toBeNull();
+    expect(mockConfirmed).not.toHaveBeenCalled();
+  });
+
   it('is not there when the course cannot be read (no net)', async () => {
     mockConfirmed.mockResolvedValue(null);
     await ask();
@@ -78,7 +102,9 @@ describe('CoursePositionAsk', () => {
     await waitFor(() => expect(mockSend).toHaveBeenCalled());
     expect(mockLocation.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(mockLocation.getCurrentPositionAsync).toHaveBeenCalledWith({ accuracy: 2 });
-    expect(mockSend).toHaveBeenCalledWith(COURSE, { lat: 63.81734, lng: 11.41455, accuracyM: 1200 });
+    expect(mockSend).toHaveBeenCalledWith(COURSE, { lat: 63.81734, lng: 11.41455 });
+    // Never an old position from earlier.
+    expect(mockLocation.getLastKnownPositionAsync).not.toHaveBeenCalled();
     expect(screen.queryByTestId('course-position-ask')).toBeNull();
     expect(await AsyncStorage.getItem(COURSE_POSITION_KEY_PREFIX + COURSE)).toBe('sent');
   });

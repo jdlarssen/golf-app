@@ -5,8 +5,11 @@
 // eller retter banens sted (`lib/geo/resolveCoursePosition.ts`), så været
 // stemmer. Eierens svar 22.12: «Ja, bygg uendret».
 //
-// Kortet står bare når runden pågår, banen ikke er bekreftet av spillerne, og
-// spilleren ikke har svart før på denne telefonen. Svaret huskes per bane i
+// Kortet står bare når runden pågår i dag (`roundCanReportPosition`, samme regel
+// som serveren), runden ikke er en ligarunde, banen ikke er bekreftet av
+// spillerne, og spilleren ikke har svart før på denne telefonen. Ligarunder står
+// utenfor fordi appen ikke vet om ligaen spilles i simulator; serveren avviser
+// simulatorligaer uansett. Svaret huskes per bane i
 // AsyncStorage: «Ikke nå», et nei fra telefonen og en sendt posisjon gir aldri
 // kortet igjen for den banen. Ingen feil vises: en posisjon som ikke kom fram,
 // er bare en bekreftelse som mangler, og kortet kan komme igjen neste gang.
@@ -14,6 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { roundCanReportPosition } from '../../../../../lib/geo/reportWindow';
 import { courseConfirmedByPlayers, sendCoursePositionReport } from '../../data/coursePositionReport';
 import { COURSE_POSITION_TEXT } from '../../lib/coursePositionCopy';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
@@ -40,14 +44,11 @@ async function remember(courseId: string, answer: Answer): Promise<void> {
   }
 }
 
-/** Telefonens omtrentlige posisjon én gang, eller `null` når den ikke kom. */
-async function approximatePosition(): Promise<{ lat: number; lng: number; accuracyM: number | null } | null> {
+/** Telefonens omtrentlige posisjon nå, én gang, eller `null` når den ikke kom. Aldri en gammel posisjon. */
+async function approximatePosition(): Promise<{ lat: number; lng: number } | null> {
   try {
-    const fix =
-      (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low })) ??
-      (await Location.getLastKnownPositionAsync());
-    if (!fix) return null;
-    return { lat: fix.coords.latitude, lng: fix.coords.longitude, accuracyM: fix.coords.accuracy ?? null };
+    const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
+    return { lat: fix.coords.latitude, lng: fix.coords.longitude };
   } catch {
     return null;
   }
@@ -57,18 +58,31 @@ export function CoursePositionAsk({
   courseId,
   courseName,
   active,
+  teeOffAt,
+  leagueRound,
+  nowMs,
 }: {
   courseId: string | null;
   courseName: string | null;
   /** Runden pågår. */
   active: boolean;
+  teeOffAt: string | null;
+  /** Runden er en ligarunde. */
+  leagueRound: boolean;
+  /** Klokka testene står på. Utelatt: telefonens. */
+  nowMs?: number;
 }) {
   const { colors, ui } = useTheme();
   const [shown, setShown] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const today = roundCanReportPosition(
+    { teeOffAt, createdAt: null, simulator: leagueRound },
+    nowMs ?? Date.now(),
+  );
+
   useEffect(() => {
-    if (!active || !courseId || !courseName) return;
+    if (!active || !today || !courseId || !courseName) return;
     let cancelled = false;
     void (async () => {
       if ((await storedAnswer(courseId)) !== null) return;
@@ -78,9 +92,9 @@ export function CoursePositionAsk({
     return () => {
       cancelled = true;
     };
-  }, [active, courseId, courseName]);
+  }, [active, today, courseId, courseName]);
 
-  if (!active || !courseId || !courseName || shown !== courseId) return null;
+  if (!active || !today || !courseId || !courseName || shown !== courseId) return null;
 
   const hide = () => setShown(null);
 

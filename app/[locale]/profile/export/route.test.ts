@@ -43,6 +43,8 @@ const NEW_TABLES = [
   'kavalkade_shares',
   'reactions',
   'idea_submissions',
+  // #2464 part 3: where the player stood on a course.
+  'course_position_reports',
   // Audit 20.11: sign-ups, league and cup rows, devices and the newsletter log.
   'game_registration_requests',
   'league_players',

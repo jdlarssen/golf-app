@@ -10,7 +10,7 @@ jest.mock('./syncTriggers', () => ({
 
 type Api = typeof import('./coursePositionReport');
 const api = () => require('./coursePositionReport') as Api;
-const REPORT = { lat: 63.81734, lng: 11.41455, accuracyM: 1200 };
+const REPORT = { lat: 63.81734, lng: 11.41455 };
 
 describe('sendCoursePositionReport', () => {
   useWebRoute();

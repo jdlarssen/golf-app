@@ -494,7 +494,13 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       <SyncBanner gameId={gameId} />
 
       {/* #2464 del 3: «Står du på <bane>?», bare mens runden pågår. */}
-      <CoursePositionAsk courseId={game.courseId} courseName={bundle.courseName} active={game.status === 'active'} />
+      <CoursePositionAsk
+        courseId={game.courseId}
+        courseName={bundle.courseName}
+        active={game.status === 'active'}
+        teeOffAt={game.scheduledTeeOffAt}
+        leagueRound={game.leagueRoundId != null}
+      />
 
       {me?.player.rejectionReason ? (
         <View style={ui.banner} testID="rejected-banner">

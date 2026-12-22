@@ -483,7 +483,6 @@ export type Database = {
       }
       course_position_reports: {
         Row: {
-          accuracy_m: number | null
           course_id: string
           created_at: string
           lat: number
@@ -492,7 +491,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          accuracy_m?: number | null
           course_id: string
           created_at?: string
           lat: number
@@ -500,7 +498,6 @@ export type Database = {
           user_id: string
         }
         Update: {
-          accuracy_m?: number | null
           course_id?: string
           created_at?: string
           lat?: number
