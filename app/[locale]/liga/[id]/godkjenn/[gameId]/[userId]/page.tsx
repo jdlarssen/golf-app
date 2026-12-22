@@ -108,7 +108,7 @@ export default async function LeagueMarkerPage({
               holes={card.holes}
               scores={card.strokes}
               teeGender={review.card.teeGender}
-              holeSegment={review.game.holeSegment}
+              holeRange={review.game.holeRange}
             />
           </div>
           <div className="px-4 py-3">

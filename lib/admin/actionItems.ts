@@ -5,8 +5,8 @@ import {
   type FilledRosterRow,
   type FilledScoreRow,
 } from '@/lib/games/filledHoles';
-import { holeCountForSegment } from '@/lib/games/holeScope';
-import type { HoleSegment } from '@/lib/scoring';
+import { holeCountForRange } from '@/lib/games/holeScope';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 
@@ -21,7 +21,7 @@ export interface ActiveGameInput {
    * Antall hull som skal til for «ferdig» for DENNE spilleren (#1441). Uten
    * feltet defaulter `classifyDeliveryStatus` til 18 — samme etablerte
    * mønster som `app/[locale]/admin/games/[id]/status/page.tsx` bruker
-   * (`holeCountForSegment(game.hole_segment)`). Uten dette leser et komplett
+   * (`holeCountForRange(holeRangeForGame(game))`). Uten dette leser et komplett
    * 9-hulls segment-spill aldri som «klart» i Sekretariatets action-items.
    */
   expectedHoles?: number;
@@ -235,7 +235,7 @@ export const getActiveRoundsDelivery = cache(
     // 1. Fetch all active games, the earliest started first.
     const { data: gamesData, error: gamesError } = await supabase
       .from('games')
-      .select('id, name, require_peer_approval, hole_segment, game_mode, started_at')
+      .select('id, name, require_peer_approval, hole_from, hole_to, game_mode, started_at')
       .eq('status', 'active')
       .order('started_at', { ascending: true, nullsFirst: false });
 
@@ -305,7 +305,7 @@ export const getActiveRoundsDelivery = cache(
       name: g.name,
       requirePeerApproval: g.require_peer_approval ?? false,
       // #1441 — front9/back9-spill er «ferdig» ved 9 hull, ikke 18.
-      expectedHoles: holeCountForSegment(g.hole_segment as HoleSegment),
+      expectedHoles: holeCountForRange(holeRangeForGame(g)),
       startedAt: g.started_at,
     }));
 

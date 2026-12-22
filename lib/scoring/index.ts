@@ -100,8 +100,16 @@ export {
 } from './courseHandicap';
 export { strokesForHole, allStrokeAllocations } from './strokeAllocation';
 export { rankTeams, ranksByNetToPar } from './tiebreaker';
-export { holesForSegment } from './holeSegment';
-export type { HoleSegment } from './holeSegment';
+export {
+  FULL_ROUND,
+  halfForRange,
+  holeRangeForGame,
+  holesForRange,
+  isFullRound,
+  rangeForSegment,
+  segmentForRange,
+} from './holeSegment';
+export type { HoleRange, NamedSegment, RoundHalf } from './holeSegment';
 export { computeStablefordPoints } from './modes/stableford';
 export { computeModifiedStablefordPoints } from './modes/modifiedStableford';
 export { isStablefordFamily, isScrambleFamily, isAlternateShotMatchplay, isMatchplayFamily, isSoloFormat, supportsWithdrawal, supportsHoleSegment } from './modes/types';

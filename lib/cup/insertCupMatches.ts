@@ -11,6 +11,7 @@ import { calculateCourseHandicap } from '@/lib/scoring/courseHandicap';
 import { greensomeTeamHandicap } from '@/lib/scoring/modes/greensomeMatchplay';
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
 import type { CupBundleFormat } from './cupPairing';
+import { rangeForSegment, segmentForRange } from '@/lib/scoring/holeSegment';
 import { stampNewMatchConfig } from '@/lib/games/modeConfigEdit';
 
 /**
@@ -375,6 +376,7 @@ export async function insertCupMatches(
             ),
           }
         : undefined;
+    const range = rangeForSegment(match.segment ?? 'full');
     const { data: game, error: gameErr } = await client
       .from('games')
       .insert({
@@ -407,7 +409,9 @@ export async function insertCupMatches(
         // presetene (og for splittet-cup-dagens greensome-host, som spiller
         // front9 men vet det via `match.segment` selv), front9/back9 for
         // bunt-matchene `generateSplitDayPlan` satte segment på.
-        hole_segment: match.segment ?? 'full',
+        hole_segment: segmentForRange(range),
+        hole_from: range.from,
+        hole_to: range.to,
         // #1441 (D12): kun bunt-matcher gates blinde — ordinære matcher
         // utelater feltet og arver DB-default 'live' (dagens oppførsel).
         ...(bundle ? { score_visibility: 'reveal' } : {}),

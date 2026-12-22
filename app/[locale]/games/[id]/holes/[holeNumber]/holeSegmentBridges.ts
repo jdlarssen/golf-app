@@ -3,9 +3,9 @@
 // bunn-CTA-en får, og hvilke hull hull-stripa skal vise fra den andre siden.
 
 import {
-  firstHoleForSegment,
-  holeNumbersForSegment,
-  lastHoleForSegment,
+  firstHoleForRange,
+  holeNumbersForRange,
+  lastHoleForRange,
 } from '@/lib/games/holeScope';
 import {
   findSegmentSibling,
@@ -18,6 +18,10 @@ import type {
   HoleStripSibling,
   SegmentSiblingLink,
 } from './holeClientProps';
+import { halfForRange, holeRangeForGame, rangeForSegment } from '@/lib/scoring/holeSegment';
+
+const FRONT9 = rangeForSegment('front9');
+const BACK9 = rangeForSegment('back9');
 
 /**
  * #1466 (eier-tillegget): resolve the segment sibling for ALL holes of a
@@ -32,7 +36,7 @@ export async function resolveSiblingMatch(
 ): Promise<SegmentSibling | null> {
   if (
     !isSegmentSiblingCandidate({
-      holeSegment: game.hole_segment,
+      holeRange: holeRangeForGame(game),
       sourceGameId: game.source_game_id,
       tournamentId: game.tournament_id,
     })
@@ -41,7 +45,7 @@ export async function resolveSiblingMatch(
   }
   return findSegmentSibling(userId, {
     gameId: game.id,
-    holeSegment: game.hole_segment,
+    holeRange: holeRangeForGame(game),
     sourceGameId: game.source_game_id,
     tournamentId: game.tournament_id,
   });
@@ -78,13 +82,14 @@ export function resolveSegmentBridges(args: {
   siblingMatch: SegmentSibling | null;
 }): SegmentBridges {
   const { game, holeNumber, siblingMatch } = args;
-  const broModus = isBroModus(game.hole_segment, siblingMatch);
+  const broModus = isBroModus(holeRangeForGame(game), siblingMatch);
 
+  const half = halfForRange(holeRangeForGame(game));
   const isSegmentBoundaryHole =
-    (game.hole_segment === 'front9' &&
-      holeNumber === lastHoleForSegment('front9')) ||
-    (game.hole_segment === 'back9' &&
-      holeNumber === firstHoleForSegment('back9'));
+    (half === 'front9' &&
+      holeNumber === lastHoleForRange(FRONT9)) ||
+    (half === 'back9' &&
+      holeNumber === firstHoleForRange(BACK9));
 
   const segmentSibling =
     siblingMatch && isSegmentBoundaryHole
@@ -93,8 +98,8 @@ export function resolveSegmentBridges(args: {
           gameMode: siblingMatch.gameMode,
           holeNumber:
             siblingMatch.holeSegment === 'back9'
-              ? firstHoleForSegment('back9')
-              : lastHoleForSegment('front9'),
+              ? firstHoleForRange(BACK9)
+              : lastHoleForRange(FRONT9),
         }
       : null;
 
@@ -102,7 +107,7 @@ export function resolveSegmentBridges(args: {
     broModus && siblingMatch
       ? {
           gameId: siblingMatch.gameId,
-          holeNumber: firstHoleForSegment('back9'),
+          holeNumber: firstHoleForRange(BACK9),
           gameMode: siblingMatch.gameMode,
         }
       : null;
@@ -125,7 +130,7 @@ export function buildHoleStripSibling(args: {
   if (!siblingMatch) return null;
   return {
     gameId: siblingMatch.gameId,
-    holes: holeNumbersForSegment(siblingMatch.holeSegment),
+    holes: holeNumbersForRange(rangeForSegment(siblingMatch.holeSegment)),
     gameMode: siblingMatch.gameMode,
     teamOwnerId,
     formerTeamRowOwnerIds,

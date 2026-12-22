@@ -20,7 +20,7 @@ vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
 
 import { getFinishedGameWins } from './getFinishedGameWins';
 
-const game = (id: string) => ({ id, course_id: 'c-1', game_mode: 'strokeplay', mode_config: null, hole_segment: null, source_game_id: null, league_round_id: null });
+const game = (id: string) => ({ id, course_id: 'c-1', game_mode: 'strokeplay', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null, league_round_id: null });
 const place = (rank: number) => ({ kind: 'placement', rank, fieldSize: 3, isTeam: false });
 const live = (name: string) => ({ name, nickname: null, is_guest: false, deleted_at: null });
 const player = (gameId: string, userId: string, rank: number, users: object) => ({ game_id: gameId, user_id: userId, withdrawn_at: null, result_summary: place(rank), users });

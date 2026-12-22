@@ -17,7 +17,7 @@
 import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import type { GameMode } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring/holeSegment';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import {
   buildCupSideReports,
   type CupGirClaimRow,
@@ -33,7 +33,8 @@ type GameRow = {
   status: CupReportGame['status'];
   game_mode: GameMode;
   tournament_match_label: string | null;
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   source_game_id: string | null;
 };
 
@@ -46,7 +47,7 @@ type PlayerRow = {
   users: { name: string | null; nickname: string | null } | null;
 };
 
-const GAME_COLUMNS = 'id, status, game_mode, tournament_match_label, hole_segment, source_game_id';
+const GAME_COLUMNS = 'id, status, game_mode, tournament_match_label, hole_from, hole_to, source_game_id';
 const PLAYER_COLUMNS =
   'game_id, user_id, team_number, withdrawn_at, users!game_players_user_id_fkey(name, nickname)';
 // Not `users`: both claim tables have two foreign keys to it (`embedAmbiguity.ts`).
@@ -150,7 +151,7 @@ export async function loadCupSideReports(args: {
           id: game.id,
           status: game.status,
           gameMode: game.game_mode,
-          holeSegment: game.hole_segment,
+          holeRange: holeRangeForGame(game),
           sourceGameId: game.source_game_id,
           matchLabel: game.tournament_match_label,
           players: playersByGame.get(game.id) ?? [],

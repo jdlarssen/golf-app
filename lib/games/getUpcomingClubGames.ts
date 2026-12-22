@@ -1,7 +1,6 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
 import type { StartType } from './startType';
 import { notPastTerminDayFilter } from './terminliste';
 
@@ -11,13 +10,15 @@ import { notPastTerminDayFilter } from './terminliste';
  * (#2493).
  */
 export const UPCOMING_CLUB_GAME_SELECT =
-  'id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, created_by, group_id, game_mode, mode_config, hole_segment, start_type, timezone, courses(name), groups(name)';
+  'id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, created_by, group_id, game_mode, mode_config, hole_segment, hole_from, hole_to, start_type, timezone, courses(name), groups(name)';
 
 /** The Json/text columns the select narrows with `overrideTypes`. */
 export type UpcomingClubGameFormat = {
   game_mode: GameMode;
   mode_config: GameModeConfig;
-  hole_segment: HoleSegment;
+  hole_segment: string;
+  hole_from: number;
+  hole_to: number;
   start_type: StartType;
 };
 

@@ -12,7 +12,7 @@ function game(
   return {
     name: `Spill ${over.id}`,
     tournamentId: null,
-    holeSegment: 'full',
+    holeRange: { from: 1, to: 18 },
     sourceGameId: null,
     playerIds: [],
     ...over,
@@ -30,21 +30,21 @@ function bundleFlight(): StartedGameForNotify[] {
       id: 'g-greensome',
       name: 'Sommercup – Greensome 1',
       tournamentId: CUP,
-      holeSegment: 'front9',
+      holeRange: { from: 1, to: 9 },
       playerIds: ['a', 'b', 'c', 'd'],
     }),
     game({
       id: 'g-bestball',
       name: 'Sommercup – Best ball 1',
       tournamentId: CUP,
-      holeSegment: 'back9',
+      holeRange: { from: 10, to: 18 },
       playerIds: ['a', 'b', 'c', 'd'],
     }),
     game({
       id: 'g-singles-1',
       name: 'Sommercup – Singles 1',
       tournamentId: CUP,
-      holeSegment: 'back9',
+      holeRange: { from: 10, to: 18 },
       sourceGameId: 'g-bestball',
       playerIds: ['a', 'c'],
     }),
@@ -52,7 +52,7 @@ function bundleFlight(): StartedGameForNotify[] {
       id: 'g-singles-2',
       name: 'Sommercup – Singles 2',
       tournamentId: CUP,
-      holeSegment: 'back9',
+      holeRange: { from: 10, to: 18 },
       sourceGameId: 'g-bestball',
       playerIds: ['b', 'd'],
     }),
@@ -117,13 +117,13 @@ describe('pickStartNotificationTargets', () => {
       game({
         id: 'g-b',
         tournamentId: CUP,
-        holeSegment: 'back9',
+        holeRange: { from: 10, to: 18 },
         playerIds: ['a'],
       }),
       game({
         id: 'g-a',
         tournamentId: CUP,
-        holeSegment: 'back9',
+        holeRange: { from: 10, to: 18 },
         playerIds: ['a'],
       }),
     ];
@@ -149,19 +149,19 @@ describe('pickStartNotificationTargets', () => {
       game({
         id: 'g1',
         tournamentId: 'cup-1',
-        holeSegment: 'front9',
+        holeRange: { from: 1, to: 9 },
         playerIds: ['a'],
       }),
       game({
         id: 'g2',
         tournamentId: 'cup-1',
-        holeSegment: 'back9',
+        holeRange: { from: 10, to: 18 },
         playerIds: ['a'],
       }),
       game({
         id: 'g3',
         tournamentId: 'cup-2',
-        holeSegment: 'front9',
+        holeRange: { from: 1, to: 9 },
         playerIds: ['a'],
       }),
     ]);
@@ -173,13 +173,13 @@ describe('pickStartNotificationTargets', () => {
       game({
         id: 'g-front',
         tournamentId: CUP,
-        holeSegment: 'front9',
+        holeRange: { from: 1, to: 9 },
         playerIds: ['a', 'b'],
       }),
       game({
         id: 'g-back',
         tournamentId: CUP,
-        holeSegment: 'back9',
+        holeRange: { from: 10, to: 18 },
         playerIds: ['a', 'b'],
       }),
     ]);
@@ -192,13 +192,13 @@ describe('pickStartNotificationTargets', () => {
       game({
         id: 'g-front',
         tournamentId: CUP,
-        holeSegment: 'front9',
+        holeRange: { from: 1, to: 9 },
         playerIds: ['a', 'b'],
       }),
       game({
         id: 'g-back',
         tournamentId: CUP,
-        holeSegment: 'back9',
+        holeRange: { from: 10, to: 18 },
         playerIds: ['b', 'c'],
       }),
     ]);

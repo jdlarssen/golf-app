@@ -16,7 +16,8 @@ import {
   osloWeekendDateKeys,
   type DatePartsReader,
 } from '@/lib/format/osloCalendar';
-import { holeCountForSegment } from './holeScope';
+import { holeRangeForGame } from '../scoring/holeSegment';
+import { holeCountForRange } from './holeScope';
 import { capacityState, type GameSeats } from './seatCapacity';
 import type {
   DiscoverableClubGame,
@@ -44,6 +45,8 @@ type TerminGame = Pick<
   | 'game_mode'
   | 'mode_config'
   | 'hole_segment'
+  | 'hole_from'
+  | 'hole_to'
   | 'start_type'
   | 'timezone'
 >;
@@ -67,6 +70,8 @@ function pickGame(game: TerminGame): TerminGame {
     game_mode: game.game_mode,
     mode_config: game.mode_config,
     hole_segment: game.hole_segment,
+    hole_from: game.hole_from,
+    hole_to: game.hole_to,
     start_type: game.start_type,
     timezone: game.timezone,
   };
@@ -340,9 +345,9 @@ export type TerminTimeNote = 'nine_holes' | 'first_tee' | 'shotgun' | null;
  * time says nothing: a start type means little before there is a tee-off.
  */
 export function terminTimeNote(
-  entry: Pick<TerminEntry, 'hole_segment' | 'start_type' | 'scheduled_tee_off_at'>,
+  entry: Pick<TerminEntry, 'hole_from' | 'hole_to' | 'start_type' | 'scheduled_tee_off_at'>,
 ): TerminTimeNote {
-  if (holeCountForSegment(entry.hole_segment) === 9) return 'nine_holes';
+  if (holeCountForRange(holeRangeForGame(entry)) === 9) return 'nine_holes';
   if (!entry.scheduled_tee_off_at || Number.isNaN(new Date(entry.scheduled_tee_off_at).getTime())) {
     return null;
   }

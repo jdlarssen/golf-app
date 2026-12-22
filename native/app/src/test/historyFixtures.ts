@@ -18,7 +18,7 @@ export function historyRound(partial: Partial<HistoryRound> & { gameId: string }
     courseName: 'Byneset North',
     courseId: 'c1',
     gameMode: 'solo_strokeplay',
-    holeSegment: 'full',
+    holeRange: { from: 1, to: 18 },
     year: date ? new Date(date).getFullYear() : null,
     teamBall: false,
     holeCount: 18,

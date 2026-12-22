@@ -5,9 +5,10 @@ import {
   type DeliveryPlayer,
   type DeliveryScore,
 } from './flightDelivery';
-import { holeCountForSegment } from './holeScope';
+import { holeCountForRange } from './holeScope';
 import { teamScoreOwnerId } from './teamCaptain';
 import { deliveryCoversWholeTeam } from './teamDelivery';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 // Påminnelsen går til den som fører (#2200 del 2). Før gikk den bare når
 // spilleren selv åpnet spillsiden, og aldri til gjester. Målt i prod: de som
@@ -75,7 +76,7 @@ export function deliveryReminderGroups(input: {
 }): ReminderGroup[] {
   const { players, scores, game, now, undeliveredSiblingUserIds } = input;
   const mode = game.game_mode;
-  const expectedHoles = holeCountForSegment(game.hole_segment);
+  const expectedHoles = holeCountForRange(holeRangeForGame(game));
   const owned = ownedScoresByPlayer({
     players,
     scores: scores.filter((s) => s.strokes != null),

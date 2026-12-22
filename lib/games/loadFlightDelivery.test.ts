@@ -15,7 +15,8 @@ import { loadFlightDeliveryCards } from './loadFlightDelivery';
 const GAME_ID = 'game-1';
 const stableford = {
   game_mode: 'stableford' as const,
-  hole_segment: 'full' as const,
+  hole_from: 1,
+  hole_to: 18,
   source_game_id: null,
 };
 

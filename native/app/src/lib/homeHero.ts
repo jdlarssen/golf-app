@@ -34,7 +34,6 @@ import {
   type ViewerStanding,
 } from '../../../../lib/leaderboard/liveBoard';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
-import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
@@ -147,7 +146,8 @@ export function liveBoardFor(bundle: GameBundle, scores: readonly LocalScore[]):
       mode_config: modeConfig,
       status: bundle.game.status as GameStatus,
       score_visibility: bundle.game.scoreVisibility as ScoreVisibility,
-      hole_segment: bundle.game.holeSegment as HoleSegment,
+      hole_from: bundle.game.holeRange.from,
+      hole_to: bundle.game.holeRange.to,
       league_round_id: bundle.game.leagueRoundId,
     },
     players,

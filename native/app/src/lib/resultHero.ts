@@ -13,7 +13,7 @@ import {
 } from '../../../../lib/games/buildShareCardData';
 import { isUnplacedLeagueCard } from '../../../../lib/games/finishedResultBadge';
 import { formatDisplayLabelKey } from '../../../../lib/games/formatLabel';
-import { isHoleInSegment } from '../../../../lib/games/holeScope';
+import { isHoleInRange } from '../../../../lib/games/holeScope';
 import { formatVsPar } from '../../../../lib/leaderboard/vsPar';
 import { nobodyWon, podiumFor, type Podium, type PodiumRow } from '../../../../lib/leaderboard/podium';
 import { formatPublicName } from '../../../../lib/names/formatPublicName';
@@ -36,7 +36,6 @@ import {
   shareCardHeight,
 } from '../../../../lib/og/shareCardLayout';
 import { matchRows, placementRows, type CardRow } from '../../../../lib/og/shareCardRows';
-import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
 import type { GameMode, GameModeConfig, ModeResult } from '../../../../lib/scoring/modes/types';
 import type { GameBundle } from '../data/gameBundle';
 import { formatNameList } from './display';
@@ -133,7 +132,7 @@ export function modeLabel(mode: string, config: unknown): string {
 
 function cardModel(bundle: GameBundle, model: ShareCardModel, spec: HeadlineSpec): ResultCardModel {
   const { game } = bundle;
-  const holes = bundle.holes.filter((hole) => isHoleInSegment(hole.holeNumber, game.holeSegment as HoleSegment));
+  const holes = bundle.holes.filter((hole) => isHoleInRange(hole.holeNumber, game.holeRange));
   const kicker = cardKicker(game.name, bundle.courseName);
   const words = cardWords(spec);
   const variants = [headlineWordLines(words, spec), [words]];
@@ -297,7 +296,7 @@ export function resultHeroFor(opts: {
   );
   const parByHole = new Map(
     bundle.holes
-      .filter((hole) => isHoleInSegment(hole.holeNumber, game.holeSegment as HoleSegment))
+      .filter((hole) => isHoleInRange(hole.holeNumber, game.holeRange))
       .map((hole) => [hole.holeNumber, hole.parMens]),
   );
   const model = buildShareCardData({

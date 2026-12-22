@@ -16,9 +16,9 @@ import {
   type DeliveryStatus,
 } from '@/lib/games/deliveryStatus';
 import { ownedScoresByPlayer } from '@/lib/games/filledHoles';
-import { holeCountForSegment } from '@/lib/games/holeScope';
+import { holeCountForRange } from '@/lib/games/holeScope';
 import { previewReminder } from '@/lib/games/remindUnsubmitted';
-import type { HoleSegment } from '@/lib/scoring';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { remindUnsubmittedPlayers, remindUnconfirmedPlayers } from './actions';
 import { RemindButton } from './RemindButton';
@@ -42,7 +42,8 @@ type GameRow = {
   // #624 — banenavn for re-lokalisering av auto-genererte spillnavn.
   courses: { name: string } | null;
   // #1441 — front9/back9-spill er «ferdig» ved 9 hull, ikke 18.
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   // #2041: decides who owns each hole's row. DB type is `string`;
   // games_game_mode_check constrains it to GameMode.
   game_mode: GameMode;
@@ -94,7 +95,7 @@ export default async function GameStatusPage({
 
   const { data: game, error: gameError } = await supabase
     .from('games')
-    .select('id, name, status, require_peer_approval, courses(name), hole_segment, game_mode, mode_config')
+    .select('id, name, status, require_peer_approval, courses(name), hole_from, hole_to, game_mode, mode_config')
     .eq('id', id)
     .maybeSingle<GameRow>();
   // Error ≠ absence (#1445): a transient query failure must reach the error
@@ -106,7 +107,7 @@ export default async function GameStatusPage({
   if (!game) notFound();
 
   // #1441: front9/back9-spill er «ferdig» ved 9 hull, ikke 18.
-  const expectedHoles = holeCountForSegment(game.hole_segment);
+  const expectedHoles = holeCountForRange(holeRangeForGame(game));
 
   const [playersRes, scoresRes] = await Promise.all([
     getAdminClient()

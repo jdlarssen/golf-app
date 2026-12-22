@@ -28,9 +28,9 @@ import {
   formatCapturesPutts,
 } from '@/lib/scoring/modes/types';
 import {
-  holeNumbersForSegment,
-  lastHoleForSegment,
-  positionInSegment,
+  holeNumbersForRange,
+  lastHoleForRange,
+  positionInRange,
 } from '@/lib/games/holeScope';
 import { WolfChoiceModal } from './WolfChoiceModal';
 import { BingoBangoBongoEntry } from './BingoBangoBongoEntry';
@@ -72,6 +72,7 @@ import {
   MissingFlightScoresHint,
   WithdrawnBanner,
 } from './HoleNotices';
+import { isFullRound } from '@/lib/scoring/holeSegment';
 
 // Props-kontrakten (og defaultene) bor i `holeClientProps.ts`; re-eksportert
 // her fordi callsites og tester har importert dem herfra siden #1058.
@@ -153,7 +154,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     gameName,
     gameStatus,
     gameMode,
-    holeSegment,
+    holeRange,
     withdrawn,
     selfWithdrawn,
     currentHole,
@@ -440,15 +441,15 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   // 18 — a front9 game's last hole is 9, and a back9 game's round is
   // complete at 9 holes filled (holes 10-18) even though its holes are
   // numbered up to 18.
-  const totalHoles = holeNumbersForSegment(holeSegment).length;
+  const totalHoles = holeNumbersForRange(holeRange).length;
   // #1441 (F5 polish): a front9/back9 game's real hole number (e.g. 12) and
   // its segment hole COUNT (9) live on different scales — HoleHero's plain
   // "{holeNumber} av {totalHoles}" suffix read as "hull 12 av 9" for those
   // games. Only set for segment games; 'full' keeps the unchanged suffix.
   const heroSegmentPosition =
-    holeSegment === 'full'
+    isFullRound(holeRange)
       ? undefined
-      : { position: positionInSegment(currentHole, holeSegment), total: totalHoles };
+      : { position: positionInRange(currentHole, holeRange), total: totalHoles };
   // Once the player has a score on every hole, the natural next action is
   // to submit — regardless of which hole they're currently editing. Skip
   // the 'Neste hull' chain and offer the submit CTA on every screen. The
@@ -460,12 +461,12 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   const bottomCta = (
     <HoleBottomCta
       gameId={gameId}
-      holeSegment={holeSegment}
+      holeRange={holeRange}
       isStableford={isStableford}
       isTexas={isTexas}
       roundComplete={roundComplete}
       myScoreEntered={myScoreEntered}
-      isLastHole={currentHole === lastHoleForSegment(holeSegment)}
+      isLastHole={currentHole === lastHoleForRange(holeRange)}
       nextHole={currentHole + 1}
       disabled={disabled}
       broBridge={broBridge}
@@ -504,7 +505,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
         gameId={gameId}
         currentHole={currentHole}
         scoredHoles={scoredHoles}
-        holes={holeNumbersForSegment(holeSegment)}
+        holes={holeNumbersForRange(holeRange)}
         sibling={
           holeStripSibling
             ? {

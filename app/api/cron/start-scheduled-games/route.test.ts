@@ -91,7 +91,8 @@ type DueRow = {
   name: string;
   created_by: string | null;
   tournament_id: string | null;
-  hole_segment: 'front9' | 'full' | 'back9';
+  hole_from: number;
+  hole_to: number;
   source_game_id: string | null;
 };
 
@@ -100,7 +101,8 @@ function dueGame(overrides: Partial<DueRow> & { id: string }): DueRow {
     name: `Runde ${overrides.id}`,
     created_by: 'admin-1',
     tournament_id: null,
-    hole_segment: 'full',
+    hole_from: 1,
+    hole_to: 18,
     source_game_id: null,
     ...overrides,
   };
@@ -134,10 +136,10 @@ describe('POST /api/cron/start-scheduled-games', () => {
     rosters.set('g-back', players);
     dueReturnsMock.mockResolvedValue({
       data: [
-        dueGame({ id: 'g-back', tournament_id: 'cup-1', hole_segment: 'back9' }),
-        dueGame({ id: 'g-d1', tournament_id: 'cup-1', hole_segment: 'back9', source_game_id: 'g-back' }),
-        dueGame({ id: 'g-front', tournament_id: 'cup-1', hole_segment: 'front9' }),
-        dueGame({ id: 'g-d2', tournament_id: 'cup-1', hole_segment: 'back9', source_game_id: 'g-back' }),
+        dueGame({ id: 'g-back', tournament_id: 'cup-1', hole_from: 10, hole_to: 18 }),
+        dueGame({ id: 'g-d1', tournament_id: 'cup-1', hole_from: 10, hole_to: 18, source_game_id: 'g-back' }),
+        dueGame({ id: 'g-front', tournament_id: 'cup-1', hole_from: 1, hole_to: 9 }),
+        dueGame({ id: 'g-d2', tournament_id: 'cup-1', hole_from: 10, hole_to: 18, source_game_id: 'g-back' }),
       ],
       error: null,
     });

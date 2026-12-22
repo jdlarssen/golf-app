@@ -13,7 +13,7 @@ import { revealState, shouldHideNetto } from '@/lib/games/visibility';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain';
-import { holeNumbersForSegment } from '@/lib/games/holeScope';
+import { holeNumbersForRange } from '@/lib/games/holeScope';
 import { HoleClient } from './HoleClient';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { HoleTopBanners } from './HoleTopBanners';
@@ -28,7 +28,7 @@ import {
   computeSkinsStake,
   computeWolfContext,
 } from './holePageScoring';
-import { holesForSegment } from '@/lib/scoring/holeSegment';
+import { holeRangeForGame, holesForRange } from '@/lib/scoring/holeSegment';
 import { toScoringHoles } from '@/lib/scoring/context/scoringHoles';
 import {
   buildPlayersForClient,
@@ -105,7 +105,7 @@ export default async function HolePage({ params }: { params: Params }) {
   // scoring. En URL utenfor segmentet (f.eks. hull 12 på et front9-spill)
   // sender spilleren til segmentets første hull i stedet for et 404 —
   // matcher den øvrige statusbaserte redirect-praksisen i denne filen.
-  const segmentHoles = holeNumbersForSegment(game.hole_segment);
+  const segmentHoles = holeNumbersForRange(holeRangeForGame(game));
   if (!segmentHoles.includes(holeNumber)) {
     redirect({
       href: `/games/${id}/holes/${segmentHoles[0]}`,
@@ -303,7 +303,7 @@ export default async function HolePage({ params }: { params: Params }) {
     unknownPlayer,
     teamName: (number, names) => tEntry('teamWithNames', { number, names }),
     // #2941: the holes in scope, for a new match's par strokes.
-    scopeHoles: holesForSegment(toScoringHoles(data.parHoles), game.hole_segment),
+    scopeHoles: holesForRange(toScoringHoles(data.parHoles), holeRangeForGame(game)),
   });
 
   // #2283: the side contests on this hole. A failed read is a `failed` marker
@@ -347,7 +347,7 @@ export default async function HolePage({ params }: { params: Params }) {
         gameName={localizeGameName(game.name, data.courseName, locale)}
         gameStatus={game.status}
         gameMode={game.game_mode}
-        holeSegment={game.hole_segment}
+        holeRange={holeRangeForGame(game)}
         withdrawn={me.withdrawn_at != null}
         selfWithdrawn={me.withdrawn_by_user_id === userId}
         currentHole={holeNumber}

@@ -12,6 +12,10 @@
 // skal se på.
 /* eslint-disable @typescript-eslint/no-require-imports -- modulene hentes per test, etter jest.resetModules() (se harness.ts) */
 import { useFreshModules } from '../test/harness';
+import { rangeForSegment, type HoleRange } from '../../../../lib/scoring/holeSegment';
+
+const FRONT9 = rangeForSegment('front9');
+const BACK9 = rangeForSegment('back9');
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 
@@ -171,7 +175,8 @@ describe('startboden (#2254)', () => {
         name: `Runde ${id}`,
         status: 'finished',
         game_mode: 'stableford',
-        hole_segment: 'full',
+        hole_from: 1,
+        hole_to: 18,
         created_at: createdAt,
         ended_at: endedAt,
         scheduled_tee_off_at: null,
@@ -187,17 +192,17 @@ describe('startboden (#2254)', () => {
       ...ROW,
       result_summary: null,
       flight_number: 2,
-      games: { ...ROW.games, game_mode: 'texas_scramble', hole_segment: 'full', ended_at: null },
+      games: { ...ROW.games, game_mode: 'texas_scramble', hole_from: 1, hole_to: 18, ended_at: null },
     };
     routeFrom({ game_players: [queryStub({ data: [active], error: null })] });
 
     const list = await home().fetchHomeCards(ME);
 
-    expect(list.version).toBe(4);
+    expect(list.version).toBe(5);
     expect(list.lastRound).toBeNull();
     expect(list.cards[0]).toMatchObject({
       gameMode: 'texas_scramble',
-      holeSegment: 'full',
+      holeRange: { from: 1, to: 18 },
       endedAt: null,
       resultSummary: null,
       flightNumber: 2,
@@ -232,13 +237,13 @@ describe('startboden (#2254)', () => {
   it('henter brutto for forrige runde, og bare for den', async () => {
     const { queryStub, routeFrom, stepArgs } = mocks();
     const gamesStub = queryStub({
-      data: [{ id: 'new', source_game_id: null, game_mode: 'stableford' }],
+      data: [{ id: 'new', source_game_id: null, game_mode: 'stableford', hole_from: 1, hole_to: 18 }],
       error: null,
     });
     const scoresStub = queryStub({
       data: [
-        { game_id: 'new', strokes: 5 },
-        { game_id: 'new', strokes: 4 },
+        { game_id: 'new', hole_number: 1, strokes: 5 },
+        { game_id: 'new', hole_number: 2, strokes: 4 },
       ],
       error: null,
     });
@@ -331,7 +336,8 @@ describe('en avsluttet cup (#2214)', () => {
         name: `Kamp ${id}`,
         status,
         game_mode: 'singles_matchplay',
-        hole_segment: 'full',
+        hole_from: 1,
+        hole_to: 18,
         created_at: '2026-09-01T08:00:00.000Z',
         ended_at: endedAt,
         scheduled_tee_off_at: '2026-09-02T08:00:00.000Z',
@@ -377,7 +383,7 @@ describe('splitHomeCards', () => {
     createdAt,
     state: null,
     gameMode: 'stableford',
-    holeSegment: 'full',
+    holeRange: { from: 1, to: 18 },
     endedAt,
     resultSummary: null,
     flightNumber: null,
@@ -396,9 +402,9 @@ describe('splitHomeCards', () => {
 
   // #2752: én runde, ett kort, som på nettet (#1449).
   describe('en delt cup-dag', () => {
-    const half = (gameId: string, holeSegment: string, overrides: Record<string, unknown> = {}) => ({
+    const half = (gameId: string, holeRange: HoleRange, overrides: Record<string, unknown> = {}) => ({
       ...card(gameId, 'active', '2026-11-01T07:00:00.000Z'),
-      holeSegment,
+      holeRange,
       scheduledTeeOffAt: '2026-11-01T09:00:00.000Z',
       tournamentId: 'cup-1',
       cupName: 'Klubbmesterskapet',
@@ -408,32 +414,32 @@ describe('splitHomeCards', () => {
     });
 
     it('står som ett kort: første halvdel, med cupens navn og andre halvdel på seg', () => {
-      const { active } = home().splitHomeCards([half('back', 'back9'), half('front', 'front9')]);
+      const { active } = home().splitHomeCards([half('back', BACK9), half('front', FRONT9)]);
 
       expect(active).toHaveLength(1);
       expect(active[0]).toMatchObject({
         gameId: 'front',
         pairedGameId: 'back',
         name: 'Klubbmesterskapet',
-        holeSegment: 'front9',
+        holeRange: { from: 1, to: 9 },
       });
     });
 
     it('står i planlagt til en av halvdelene har startet', () => {
       const scheduled = { status: 'scheduled', state: null };
-      const before = home().splitHomeCards([half('front', 'front9', scheduled), half('back', 'back9', scheduled)]);
+      const before = home().splitHomeCards([half('front', FRONT9, scheduled), half('back', BACK9, scheduled)]);
       expect(before.scheduled.map((c) => c.gameId)).toEqual(['front']);
       expect(before.active).toEqual([]);
 
-      const started = home().splitHomeCards([half('front', 'front9'), half('back', 'back9', scheduled)]);
+      const started = home().splitHomeCards([half('front', FRONT9), half('back', BACK9, scheduled)]);
       expect(started.active.map((c) => c.gameId)).toEqual(['front']);
       expect(started.scheduled).toEqual([]);
     });
 
     it('kortet er levert først når begge halvdelene er det', () => {
       const { active } = home().splitHomeCards([
-        half('front', 'front9', { state: 'submitted' }),
-        half('back', 'back9', { state: 'continue' }),
+        half('front', FRONT9, { state: 'submitted' }),
+        half('back', BACK9, { state: 'continue' }),
       ]);
       expect(active[0].state).toBe('continue');
     });
@@ -444,8 +450,8 @@ describe('splitHomeCards', () => {
       ['halvdelene spilles to ulike dager', { scheduledTeeOffAt: '2026-11-02T09:00:00.000Z' }],
     ])('står som to kort når %s', (_label, overrides) => {
       const { active } = home().splitHomeCards([
-        half('front', 'front9'),
-        half('back', 'back9', overrides),
+        half('front', FRONT9),
+        half('back', BACK9, overrides),
       ]);
       expect(active.map((c) => c.gameId).sort()).toEqual(['back', 'front']);
       expect(active[0].pairedGameId).toBeUndefined();
@@ -463,7 +469,7 @@ describe('splitHomeCards', () => {
         return new real(locale, options);
       }) as never);
       try {
-        const { active } = home().splitHomeCards([half('front', 'front9'), half('back', 'back9')]);
+        const { active } = home().splitHomeCards([half('front', FRONT9), half('back', BACK9)]);
         expect(active.map((c) => c.pairedGameId)).toEqual(['back']);
       } finally {
         spy.mockRestore();
@@ -473,7 +479,7 @@ describe('splitHomeCards', () => {
     it('et vanlig spill og en halvdel uten motstykke står som før', () => {
       const { active } = home().splitHomeCards([
         card('plain', 'active', '2026-11-01T07:00:00.000Z'),
-        half('alone', 'back9'),
+        half('alone', BACK9),
       ]);
       expect(active.map((c) => c.gameId)).toEqual(['plain', 'alone']);
     });

@@ -57,7 +57,8 @@ export async function loadCeremonyData({ game, players }: GameWithPlayers): Prom
       game_mode: game.game_mode,
       mode_config: game.mode_config,
       course_id: game.course_id,
-      hole_segment: game.hole_segment,
+      hole_from: game.hole_from,
+      hole_to: game.hole_to,
       source_game_id: game.source_game_id,
     }),
     game.side_tournament_enabled ? fetchSideWinners(admin, game.id) : Promise.resolve([]),
@@ -99,7 +100,8 @@ type CeremonyGame = Pick<
   | 'game_mode'
   | 'mode_config'
   | 'course_id'
-  | 'hole_segment'
+  | 'hole_from'
+  | 'hole_to'
   | 'source_game_id'
   | 'league_round_id'
   | 'status'
@@ -122,7 +124,8 @@ export async function ceremonyOpenFor(game: CeremonyGame): Promise<boolean> {
     game_mode: game.game_mode,
     mode_config: game.mode_config,
     course_id: game.course_id,
-    hole_segment: game.hole_segment,
+    hole_from: game.hole_from,
+    hole_to: game.hole_to,
     source_game_id: game.source_game_id,
   });
   const noWinner =

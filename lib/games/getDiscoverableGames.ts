@@ -156,6 +156,8 @@ export async function getDiscoverableGames(userId: string): Promise<{
           game_mode: row.game_mode,
           mode_config: row.mode_config,
           hole_segment: row.hole_segment,
+          hole_from: row.hole_from,
+          hole_to: row.hole_to,
           start_type: row.start_type,
           timezone: row.timezone,
         };
@@ -176,7 +178,7 @@ export async function getDiscoverableGames(userId: string): Promise<{
   if (friendIds.length > 0) {
     let friendQuery = admin
       .from('games')
-      .select('id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, created_by, let_friends_skip_gate, game_mode, mode_config, hole_segment, start_type, timezone, courses(name)')
+      .select('id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, created_by, let_friends_skip_gate, game_mode, mode_config, hole_segment, hole_from, hole_to, start_type, timezone, courses(name)')
       .in('created_by', friendIds)
       .in('registration_mode', ['open', 'manual_approval'])
       // #2445: a draft is hidden from everyone but its organiser.
@@ -227,6 +229,8 @@ export async function getDiscoverableGames(userId: string): Promise<{
           game_mode: row.game_mode,
           mode_config: row.mode_config,
           hole_segment: row.hole_segment,
+          hole_from: row.hole_from,
+          hole_to: row.hole_to,
           start_type: row.start_type,
           timezone: row.timezone,
         };
@@ -243,7 +247,7 @@ export async function getDiscoverableGames(userId: string): Promise<{
 
   let openQuery = admin
     .from('games')
-    .select('id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, created_by, game_mode, mode_config, hole_segment, start_type, timezone, courses(name)')
+    .select('id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, created_by, game_mode, mode_config, hole_segment, hole_from, hole_to, start_type, timezone, courses(name)')
     // Påmeldingsmåten ER synligheten: open + manual_approval er oppdagbare,
     // invite_only er privat (#357). Ingen egen synlighets-bryter.
     .in('registration_mode', ['open', 'manual_approval'])
@@ -288,6 +292,8 @@ export async function getDiscoverableGames(userId: string): Promise<{
         game_mode: row.game_mode,
         mode_config: row.mode_config,
         hole_segment: row.hole_segment,
+        hole_from: row.hole_from,
+        hole_to: row.hole_to,
         start_type: row.start_type,
         timezone: row.timezone,
       };

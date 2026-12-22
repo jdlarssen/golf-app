@@ -25,7 +25,7 @@ import { finishedCupBlocksPlay } from '../../../../lib/cup/finishedCup';
 import { mergePairState } from '../../../../lib/games/pairActiveCard';
 import { pairSplitDayGames } from '../../../../lib/games/splitDayPairing';
 import { localDayKey } from '../lib/homeDates';
-import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
+import { holeRangeForGame, type HoleRange } from '../../../../lib/scoring/holeSegment';
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
 import { currentDeviceUserId, supabase } from '../supabase';
 import { getCacheEntry, getDb, putCacheEntry, withTxn } from './db';
@@ -46,8 +46,11 @@ export const HOME_CACHE_KEY = 'home';
  * v4 (#2752): kortene fikk `tournamentId`, `cupName` og `withdrawn`. En cache
  * fra før mangler dem, og da ville en delt cup-dag stått som to kort til neste
  * henting.
+ *
+ * v5 (#3174): `holeSegment` ble `holeRange`. En cache fra før mangler den, og
+ * da kan ikke en delt cup-dag pares.
  */
-export const HOME_PAYLOAD_VERSION = 4;
+export const HOME_PAYLOAD_VERSION = 5;
 
 /** Ett kort på hjem-skjermen. Alt kortet viser, ingenting mer. */
 export interface HomeCard {
@@ -73,7 +76,7 @@ export interface HomeCard {
   state: ActiveCardState | null;
   gameMode: string;
   /** `'full'` for vanlige spill; halvdelene av en delt cup-dag ellers. */
-  holeSegment: string;
+  holeRange: HoleRange;
   /** Når spillet ble avsluttet, eller null. «Forrige runde» sorteres på den. */
   endedAt: string | null;
   /** Egen plass i et avsluttet spill (`game_players.result_summary`), eller null. */
@@ -128,7 +131,8 @@ interface HomeRow {
     name: string;
     status: string;
     game_mode: string;
-    hole_segment: string;
+    hole_from: number;
+    hole_to: number;
     created_at: string;
     ended_at: string | null;
     started_at?: string | null;
@@ -144,7 +148,7 @@ interface HomeRow {
 }
 
 const HOME_SELECT =
-  'game_id, submitted_at, withdrawn_at, approved_at, result_summary, flight_number, games!inner(id, name, status, game_mode, hole_segment, created_at, ended_at, started_at, scheduled_tee_off_at, timezone, require_peer_approval, league_round_id, tournament_id, courses(name), tournament:tournaments(status, name))';
+  'game_id, submitted_at, withdrawn_at, approved_at, result_summary, flight_number, games!inner(id, name, status, game_mode, hole_from, hole_to, created_at, ended_at, started_at, scheduled_tee_off_at, timezone, require_peer_approval, league_round_id, tournament_id, courses(name), tournament:tournaments(status, name))';
 
 /**
  * Statusene en spiller har noe å gjøre med. `draft` er admin-eid og usynlig.
@@ -191,7 +195,7 @@ export async function fetchHomeCards(userId: string): Promise<HomeList> {
             })
           : null,
       gameMode: row.games.game_mode,
-      holeSegment: row.games.hole_segment,
+      holeRange: holeRangeForGame(row.games),
       endedAt: row.games.ended_at,
       resultSummary: row.result_summary ?? null,
       flightNumber: row.flight_number,
@@ -319,7 +323,7 @@ function foldSplitDays(cards: readonly HomeCard[]): HomeCard[] {
     cards.map((card) => ({
       gameId: card.gameId,
       tournamentId: card.tournamentId ?? null,
-      holeSegment: card.holeSegment as HoleSegment,
+      holeRange: card.holeRange,
       dayAnchor: new Date(card.scheduledTeeOffAt ?? card.createdAt),
       pairEligible: card.withdrawn !== true,
       data: card,

@@ -1,5 +1,5 @@
-import type { HoleSegment } from '@/lib/scoring';
-import { holeNumbersForSegment } from './holeScope';
+import type { HoleRange } from '@/lib/scoring/holeSegment';
+import { holeNumbersForRange } from './holeScope';
 import type { StartType } from './startType';
 
 /**
@@ -12,11 +12,11 @@ import type { StartType } from './startType';
  * first hole, as today.
  */
 export function playOrder(
-  segment: HoleSegment,
+  segment: HoleRange,
   startType: StartType,
   filled: ReadonlySet<number>,
 ): number[] {
-  return playOrderOf(holeNumbersForSegment(segment), startType, filled);
+  return playOrderOf(holeNumbersForRange(segment), startType, filled);
 }
 
 /**
@@ -56,11 +56,11 @@ export function playOrderOf(
  * player to different holes. #2286: a shotgun round walks `playOrder`.
  */
 export function nextUnfilledHole(
-  segment: HoleSegment,
+  segment: HoleRange,
   filled: ReadonlySet<number>,
   startType: StartType = 'first_tee',
 ): number | null {
-  return nextUnfilledHoleOf(holeNumbersForSegment(segment), filled, startType);
+  return nextUnfilledHoleOf(holeNumbersForRange(segment), filled, startType);
 }
 
 /**

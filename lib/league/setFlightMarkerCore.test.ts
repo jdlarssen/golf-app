@@ -75,7 +75,7 @@ const row = (user_id: string, over: Partial<Row> = {}): Row => ({
 /** The flight game: A alone, or A and B. */
 const ALONE = { data: [row('a')] };
 const FLIGHT_AB = { data: [row('a'), row('b')] };
-const GAME = { data: { game_mode: 'stableford', hole_segment: 'full', source_game_id: null } };
+const GAME = { data: { game_mode: 'stableford', hole_from: 1, hole_to: 18, source_game_id: null } };
 const player = {} as SupabaseClient<Database>;
 const delivered = { ok: true, alreadySubmitted: false, submitted: 1, alsoDelivered: 0 };
 const updates = () =>

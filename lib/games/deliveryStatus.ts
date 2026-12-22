@@ -11,7 +11,7 @@
  * cup-dag) introduserte front9/back9-spill som kun spiller 9 av de 18 —
  * `classifyDeliveryStatus` tar derfor et valgfritt `expectedHoles`
  * (default `TOTAL_HOLES`) som callers med et segment-spill sender inn via
- * `holeCountForSegment(game.hole_segment)` (lib/games/holeScope.ts).
+ * `holeCountForRange(holeRangeForGame(game))` (lib/games/holeScope.ts).
  */
 
 export const TOTAL_HOLES = 18;

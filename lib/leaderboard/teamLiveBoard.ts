@@ -11,7 +11,7 @@
 import { playOrder } from '@/lib/games/nextHole';
 import type { StartType } from '@/lib/games/startType';
 import { strokeTerm, type StrokeTerm } from '@/lib/scorecard/scoreRail';
-import type { HoleSegment } from '@/lib/scoring/holeSegment';
+import { FULL_ROUND, type HoleRange } from '@/lib/scoring/holeSegment';
 import { computeModifiedStablefordPoints } from '@/lib/scoring/modes/modifiedStableford';
 import { computeStablefordPoints, type StablefordPointsInput } from '@/lib/scoring/modes/stableford';
 import type { BestBallResult, TexasScrambleResult } from '@/lib/scoring/modes/types';
@@ -167,7 +167,7 @@ export function teamLiveBoard(
 export function withoutLatestHolePerTeam<T extends { user_id: string; hole_number: number; strokes: number | null }>(
   rows: readonly T[],
   teamOf: (userId: string) => number | null,
-  segment: HoleSegment = 'full',
+  range: HoleRange = FULL_ROUND,
   startType: StartType = 'first_tee',
 ): T[] {
   const filled = new Map<number, Set<number>>();
@@ -180,7 +180,7 @@ export function withoutLatestHolePerTeam<T extends { user_id: string; hole_numbe
   }
   const latest = new Map<number, number>();
   for (const [team, holes] of filled) {
-    const last = [...playOrder(segment, startType, holes)].reverse().find((h) => holes.has(h));
+    const last = [...playOrder(range, startType, holes)].reverse().find((h) => holes.has(h));
     if (last !== undefined) latest.set(team, last);
   }
   return rows.filter((r) => {

@@ -102,7 +102,7 @@ async function callSection(opts: {
     approvedAt: null,
     requirePeerApproval: opts.requirePeerApproval ?? false,
     leagueFlight: opts.leagueFlight ?? false,
-    holeSegment: 'full',
+    holeRange: { from: 1, to: 18 },
     startType: opts.startType ?? 'first_tee',
     tournamentId: null,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -249,7 +249,8 @@ describe('PrimaryCtaSection flight cards (#2200)', () => {
     expect(props.flightCardCount).toBe(2);
     expect(loadCardsMock).toHaveBeenCalledWith('game-1', VIEWER, {
       game_mode: 'stableford',
-      hole_segment: 'full',
+      hole_from: 1,
+      hole_to: 18,
       source_game_id: null,
     });
   });

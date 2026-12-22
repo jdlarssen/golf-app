@@ -26,8 +26,8 @@ import {
   reviewScoresByHolder,
 } from '@/lib/games/scorecardReviewData';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
-import { isHoleInSegment } from '@/lib/games/holeScope';
-import type { HoleSegment } from '@/lib/scoring';
+import { isHoleInRange } from '@/lib/games/holeScope';
+import { holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { playerNameWithNicknameAfter } from '@/lib/names/playerName';
 
@@ -143,7 +143,7 @@ export default async function ApprovePage({
             gameId={id}
             courseId={game.course_id}
             currentUserId={userId}
-            holeSegment={game.hole_segment}
+            holeRange={holeRangeForGame(game)}
           />
         </Suspense>
       </div>
@@ -155,12 +155,12 @@ async function PendingApprovals({
   gameId,
   courseId,
   currentUserId,
-  holeSegment,
+  holeRange,
 }: {
   gameId: string;
   courseId: string;
   currentUserId: string;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
 }) {
   const t = await getTranslations('game.approve');
   const { supabase } = await getApproveContext();
@@ -216,7 +216,7 @@ async function PendingApprovals({
   // kortet — ellers ville brutto/hull-tellingen og /18-badgen ta med de 9
   // hullene som aldri spilles på dette spillet.
   const holes = (holesRes.data ?? []).filter((h) =>
-    isHoleInSegment(h.hole_number, holeSegment),
+    isHoleInRange(h.hole_number, holeRange),
   );
   const scoresByHolder = reviewScoresByHolder({
     rows: scoresData ?? [],
@@ -290,7 +290,7 @@ async function PendingApprovals({
                 holes={holes}
                 scores={inner ?? new Map()}
                 teeGender={p.tee_gender}
-                holeSegment={holeSegment}
+                holeRange={holeRange}
               />
             </details>
 

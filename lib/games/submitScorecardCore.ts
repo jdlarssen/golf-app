@@ -14,6 +14,7 @@ import type { DeliveryGame } from '@/lib/games/flightDelivery';
 import { deliveryCoversWholeTeam } from '@/lib/games/teamDelivery';
 import { readMinTeeShots, teeShotStatus } from '@/lib/games/teeShots';
 import type { GameMode } from '@/lib/scoring/modes/types';
+import { halfForRange, holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 // Leverings-kjernen (#1453/#1466 → #1918): ett hjem for «marker kortet som
 // levert». Regelen bodde inni server-action-en `submitScorecard` på webbens
@@ -138,7 +139,7 @@ export async function submitScorecardCore(
   const { data: game } = await supabase
     .from('games')
     .select(
-      'name, status, require_peer_approval, game_mode, mode_config, hole_segment, tournament_id, source_game_id, created_by',
+      'name, status, require_peer_approval, game_mode, mode_config, hole_from, hole_to, tournament_id, source_game_id, created_by',
     )
     .eq('id', gameId)
     .single<{
@@ -148,7 +149,8 @@ export async function submitScorecardCore(
       game_mode: string;
       // #2580: read for the «Hvem sitt utslag» minimum only.
       mode_config: unknown;
-      hole_segment: 'full' | 'front9' | 'back9';
+      hole_from: number;
+      hole_to: number;
       tournament_id: string | null;
       source_game_id: string | null;
       created_by: string | null;
@@ -185,7 +187,8 @@ export async function submitScorecardCore(
   // #2200: the flightmates' cards to deliver too — `alsoFor ∩ candidates`.
   const mates = await flightMatesToDeliver(gameId, userId, opts.alsoFor, {
     game_mode: mode,
-    hole_segment: game.hole_segment,
+    hole_from: game.hole_from,
+    hole_to: game.hole_to,
     source_game_id: game.source_game_id,
   });
   if (mates === null) return { ok: false, reason: 'db' };
@@ -310,7 +313,7 @@ export async function submitScorecardCore(
   // for the back9 host and the front9 marking stays silent (the admin sees
   // both cards in the approve queue regardless).
   if (
-    game.hole_segment === 'back9' &&
+    halfForRange(holeRangeForGame(game)) === 'back9' &&
     game.tournament_id != null &&
     game.source_game_id == null
   ) {
@@ -318,7 +321,7 @@ export async function submitScorecardCore(
     try {
       const sibling = await findSegmentSibling(userId, {
         gameId,
-        holeSegment: 'back9',
+        holeRange: holeRangeForGame(game),
         sourceGameId: null,
         tournamentId: game.tournament_id,
       });

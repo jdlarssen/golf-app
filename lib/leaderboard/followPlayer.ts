@@ -6,7 +6,7 @@
 import { sharesFirstName } from '@/lib/firstName';
 import { nextUnfilledHole } from '@/lib/games/nextHole';
 import type { StartType } from '@/lib/games/startType';
-import type { HoleSegment } from '@/lib/scoring/holeSegment';
+import type { HoleRange } from '@/lib/scoring/holeSegment';
 import type { ScoringGender } from '@/lib/scoring/modes/types';
 import { parForGender, underParMoment, type UnderParMoment } from '@/lib/stats/achievements';
 import type { CourseHoleRow } from '@/lib/supabase/queryFragments';
@@ -80,7 +80,7 @@ export function buildFollowView(opts: {
   players: ReadonlyArray<FollowPlayerRow>;
   holesRows: ReadonlyArray<CourseHoleRow>;
   scoresRows: ReadonlyArray<{ user_id: string; hole_number: number; strokes: number | null }>;
-  segment: HoleSegment;
+  segment: HoleRange;
   /** A shotgun group plays on from its own start (`playOrder`, #2286). */
   startType?: StartType;
 }): FollowViewData | null {
@@ -120,7 +120,7 @@ function nextFor(
   userId: string,
   holesRows: ReadonlyArray<CourseHoleRow>,
   scoresRows: ReadonlyArray<{ user_id: string; hole_number: number; strokes: number | null }>,
-  segment: HoleSegment,
+  segment: HoleRange,
   startType: StartType,
 ): FollowNext | null {
   if (player?.submitted_at) return { kind: 'submitted' };

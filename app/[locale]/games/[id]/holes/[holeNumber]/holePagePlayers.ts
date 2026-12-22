@@ -110,7 +110,7 @@ export function buildPlayersForClient(args: {
   /** «Lag 2 · Ola, Kari» in the viewer's language; defaults to Norwegian. */
   teamName?: (number: number, names: string) => string;
   /**
-   * #2941: the holes in scope (`holesForSegment`), with par per tee. A new
+   * #2941: the holes in scope (`holesForRange`), with par per tee. A new
    * match gives the higher par extra strokes over them, as the engine does.
    * Empty (the default) gives no par strokes.
    */

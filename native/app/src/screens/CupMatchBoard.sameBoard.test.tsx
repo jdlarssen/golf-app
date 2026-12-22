@@ -14,6 +14,7 @@ import { hasSoloBoard, soloBoardFor } from '../lib/soloBoard';
 import { hasTeamBoard, teamBoardFor } from '../lib/teamBoard';
 import { foldLocalScores } from '../lib/teamPlay';
 import { LeaderboardBody } from './Leaderboard';
+import { rangeForSegment, type NamedSegment } from '../../../../lib/scoring/holeSegment';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -48,7 +49,7 @@ type Case = {
   players: [number, 1 | 2][];
   scored: number[];
   holes?: [number, number];
-  segment?: string;
+  segment?: NamedSegment;
   source?: string;
   withdrawn?: number;
   missingCard?: number;
@@ -73,6 +74,8 @@ const fullGame = (c: Case): GameRow => ({
   require_peer_approval: true,
   scheduled_tee_off_at: STAMP,
   hole_segment: c.segment ?? 'full',
+  hole_from: rangeForSegment(c.segment ?? 'full').from,
+  hole_to: rangeForSegment(c.segment ?? 'full').to,
   source_game_id: c.source ?? null,
   created_by: U[0],
   score_visibility: 'reveal',
@@ -194,7 +197,7 @@ describe('cupBoardRows', () => {
   const { game, players } = cupBoardRows(fullGame(c), c.players.map(([i, team]) => fullPlayer(c, i, team)));
 
   it('tar med det tavla leser', () => {
-    expect(game).toMatchObject({ id: 'kamp', status: 'finished', game_mode: 'best_ball', hole_segment: 'full' });
+    expect(game).toMatchObject({ id: 'kamp', status: 'finished', game_mode: 'best_ball', hole_from: 1, hole_to: 18 });
     expect(game.courses?.course_holes).toHaveLength(18);
     expect(game.tee_boxes?.name).toBe('Gul');
     expect(players[0]).toMatchObject({ user_id: U[0], team_number: 1, course_handicap: 10, tee_gender: 'mens' });

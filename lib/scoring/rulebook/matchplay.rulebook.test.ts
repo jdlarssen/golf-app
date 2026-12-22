@@ -18,7 +18,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { MIXED_PAR_18 } from '../__fixtures__/mixedPar';
-import { holesForSegment } from '../holeSegment';
+import { holesForRange } from '../holeSegment';
 import { compute as computeFourball } from '../modes/fourballMatchplay';
 import { compute as computeFoursomes } from '../modes/foursomesMatchplay';
 import { compute as computeGreensome } from '../modes/greensomeMatchplay';
@@ -393,7 +393,7 @@ describe('Regel 6.1b: ni hull med 18-hullsindeksen (NGF s. 55)', () => {
         'singles_matchplay',
         SINGLES,
         [player('A', 1, 0), player('B', 2, 5)],
-        holesForSegment(NGF_HOLES, 'back9'),
+        holesForRange(NGF_HOLES, { from: 10, to: 18 }),
       ),
     );
     const rows = result.holes.map((h) => ({ holeNumber: h.holeNumber, extra: h.side2Extra }));
@@ -509,10 +509,10 @@ describe('Regel 6.2b(i): ulik par i matchspill gir tilleggsslag (NGF s. 56-57, v
   // holes played. On the back nine both play par 36, so no extra strokes.
   it('F17: på siste ni teller bare forskjellen i par over hull 10-18', () => {
     const front = computeSingles(
-      ctx('singles_matchplay', SINGLES_PAR, [herre('herre', 1, 0), dame('dame', 2, 0)], holesForSegment(MIXED, 'front9')),
+      ctx('singles_matchplay', SINGLES_PAR, [herre('herre', 1, 0), dame('dame', 2, 0)], holesForRange(MIXED, { from: 1, to: 9 })),
     );
     const back = computeSingles(
-      ctx('singles_matchplay', SINGLES_PAR, [herre('herre', 1, 0), dame('dame', 2, 0)], holesForSegment(MIXED, 'back9')),
+      ctx('singles_matchplay', SINGLES_PAR, [herre('herre', 1, 0), dame('dame', 2, 0)], holesForRange(MIXED, { from: 10, to: 18 })),
     );
     expect(front.holes.reduce((sum, h) => sum + h.side2Extra, 0)).toBe(2);
     expect(back.holes.reduce((sum, h) => sum + h.side2Extra, 0)).toBe(0);

@@ -16,12 +16,13 @@
 import { finishedResultBadge } from '../../../../lib/games/finishedResultBadge';
 import { MODE_LABELS, isMatchplayFamily } from '../../../../lib/scoring/modes/types';
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
-import { COMPLETE_ROUND_HOLES } from '../../../../lib/stats/playerStats';
 import { HISTORY_TEXT, placementSpoken, pointsShort } from './historyCopy';
 import { HOME_TEXT, bruttoText, finishedResultText, pointsText } from './homeCopy';
 import { formatWeekdayDayMonth } from './homeDates';
 import { countsPoints } from './lastRound';
 import type { HistoryRound } from './roundHistory';
+import { isFullRound } from '../../../../lib/scoring/holeSegment';
+import { holeCountForRange } from '../../../../lib/games/holeScope';
 
 /** Én måned i dagboka. `year`/`month` er `null` for de udaterte rundene. */
 export interface DiaryMonth {
@@ -105,11 +106,6 @@ export function diaryResult(
   };
 }
 
-/** Hullene runden har etter lengden: 18, eller 9 på en ni-hullsrunde. */
-function segmentHoles(round: HistoryRound): number {
-  return round.holeSegment === 'full' ? COMPLETE_ROUND_HOLES : COMPLETE_ROUND_HOLES / 2;
-}
-
 type Result = { shown: string; spoken: string };
 
 /**
@@ -123,7 +119,7 @@ function lineResult(round: HistoryRound, points: number | null | undefined): Res
   if (countsPoints(round.gameMode)) {
     return points != null ? { shown: pointsShort(points), spoken: pointsText(points) } : null;
   }
-  if (round.brutto != null && round.holeCount === segmentHoles(round)) {
+  if (round.brutto != null && round.holeCount === holeCountForRange(round.holeRange)) {
     const text = bruttoText(round.brutto);
     return { shown: text, spoken: text };
   }
@@ -131,7 +127,7 @@ function lineResult(round: HistoryRound, points: number | null | undefined): Res
 }
 
 function formatPart(round: HistoryRound): string | null {
-  if (round.holeSegment !== 'full') return HISTORY_TEXT.nineHoles;
+  if (!isFullRound(round.holeRange)) return HISTORY_TEXT.holes(holeCountForRange(round.holeRange));
   return MODE_LABELS[round.gameMode] ?? null;
 }
 

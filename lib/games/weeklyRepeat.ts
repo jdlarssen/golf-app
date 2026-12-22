@@ -85,6 +85,8 @@ export type WeeklyRepeatSource = Pick<
   | 'tournament_id'
   | 'tournament_match_label'
   | 'hole_segment'
+  | 'hole_from'
+  | 'hole_to'
   | 'scheduled_tee_off_at'
   | 'registration_cap'
   | 'signup_deadline'
@@ -203,6 +205,8 @@ export function buildWeeklyRepeatInsert(
     tournament_id: source.tournament_id,
     tournament_match_label: source.tournament_match_label,
     hole_segment: source.hole_segment,
+    hole_from: source.hole_from,
+    hole_to: source.hole_to,
     // #2482: «Plasser og frist» goes with the series; the deadline keeps its
     // distance to the tee-off.
     registration_cap: source.registration_cap,

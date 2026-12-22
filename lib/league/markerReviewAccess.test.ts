@@ -25,7 +25,7 @@ const FLIGHT: LeagueFlight = {
   isSimulator: true,
   leagueCreatorId: 'org',
 };
-const GAME = { name: 'Vinterliga – Runde', status: 'active', game_mode: 'stableford', course_id: 'c1', hole_segment: 'full' };
+const GAME = { name: 'Vinterliga – Runde', status: 'active', game_mode: 'stableford', course_id: 'c1', hole_from: 1, hole_to: 18 };
 const card = (over: Record<string, unknown> = {}) => ({
   user_id: 'anders',
   submitted_at: '2026-11-10T19:00:00Z',

@@ -7,12 +7,13 @@ import type { BundlePlayer } from '../data/gameBundle';
 import { holeScores, homeBundle, homePlayer } from '../test/homeFixtures';
 import { lastRoundPoints } from './lastRound';
 import { computeGameLeaderboard } from './scoringContext';
+import type { HoleRange } from '../../../../lib/scoring/holeSegment';
 
 const PLAYERS = [homePlayer({ userId: 'me' }), homePlayer({ userId: 'marte' })];
 
 function finished(
   gameMode: string,
-  opts: { modeConfig?: unknown; players?: BundlePlayer[]; holeSegment?: string } = {},
+  opts: { modeConfig?: unknown; players?: BundlePlayer[]; holeRange?: HoleRange } = {},
 ) {
   return homeBundle({
     game: {
@@ -20,7 +21,7 @@ function finished(
       status: 'finished',
       gameMode,
       modeConfig: opts.modeConfig ?? {},
-      holeSegment: opts.holeSegment ?? 'full',
+      holeRange: opts.holeRange ?? { from: 1, to: 18 },
     },
     players: opts.players ?? PLAYERS,
   });
@@ -139,5 +140,5 @@ it('gir ingen poeng for formater som teller slag, uten egne slag, eller når tav
 it('regner en cup-halvdel på sine ni hull (#2752)', () => {
   const scores = holeScores('last', 'me', 18, 4);
   // Par på ni hull, to poeng hvert. Slagene utenfor halvdelen teller ikke.
-  expect(lastRoundPoints(finished('stableford', { holeSegment: 'front9' }), scores, 'me')).toBe(18);
+  expect(lastRoundPoints(finished('stableford', { holeRange: { from: 1, to: 9 } }), scores, 'me')).toBe(18);
 });

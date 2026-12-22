@@ -12,7 +12,6 @@ import {
   type ResultSummary,
 } from '@/lib/scoring/resultSummary';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
 import {
   aggregateFinishedGame,
   isWinningSummary,
@@ -27,7 +26,8 @@ type GameRow = {
   game_mode: GameMode;
   mode_config: GameModeConfig;
   /** #2217: a cup match on 9 holes is scored over its own holes only. */
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   /** #2217: a derived single owns no scores — they live on the host game. */
   source_game_id: string | null;
   /** #2712: a league flight; it counts as played, not won. */
@@ -133,7 +133,7 @@ export const getFinishedGameWins = unstable_cache(
       (from, to) => {
         let query = supabase
           .from('games')
-          .select('id, course_id, game_mode, mode_config, hole_segment, source_game_id, league_round_id')
+          .select('id, course_id, game_mode, mode_config, hole_from, hole_to, source_game_id, league_round_id')
           .eq('status', 'finished');
         if (opts.groupId) query = query.eq('group_id', opts.groupId);
         if (season) query = query.gte('ended_at', season.startIso).lt('ended_at', season.endIso);
@@ -243,7 +243,8 @@ export const getFinishedGameWins = unstable_cache(
             game_mode: game.game_mode,
             mode_config: game.mode_config,
             course_id: game.course_id,
-            hole_segment: game.hole_segment,
+            hole_from: game.hole_from,
+            hole_to: game.hole_to,
             source_game_id: game.source_game_id,
           });
           if (result === null) return;

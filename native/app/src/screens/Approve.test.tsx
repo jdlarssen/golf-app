@@ -79,7 +79,7 @@ const texasGame: BundleGame = {
   teeBoxId: 'tee-1',
   requirePeerApproval: true,
   scheduledTeeOffAt: null,
-  holeSegment: 'full',
+  holeRange: { from: 1, to: 18 },
   sourceGameId: null,
   createdBy: 'rival-a',
   scoreVisibility: 'live',

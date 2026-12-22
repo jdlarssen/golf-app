@@ -3,8 +3,8 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { COURSE_HOLES_SELECT } from '@/lib/supabase/queryFragments';
 import { parForPlayer } from '@/lib/games/parDisplay';
 import type { GameMode, ScoringGender } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
-import { isHoleInSegment } from '@/lib/games/holeScope';
+import { holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
+import { isHoleInRange } from '@/lib/games/holeScope';
 import type { ScorecardHole } from '@/lib/games/scorecardReviewData';
 import { readSimulatorLeagueFlight, type LeagueFlight } from './leagueFlight';
 import { mayApproveAsMarker } from './leagueMarker';
@@ -41,7 +41,7 @@ export type MarkerReview =
         status: string;
         gameMode: GameMode;
         courseId: string;
-        holeSegment: HoleSegment;
+        holeRange: HoleRange;
       };
       card: {
         userId: string;
@@ -83,14 +83,15 @@ export async function markerReviewAccess(
   const [gameRes, cardRes, profileRes] = await Promise.all([
     admin
       .from('games')
-      .select('name, status, game_mode, course_id, hole_segment')
+      .select('name, status, game_mode, course_id, hole_from, hole_to')
       .eq('id', gameId)
       .maybeSingle<{
         name: string;
         status: string;
         game_mode: GameMode;
         course_id: string;
-        hole_segment: HoleSegment;
+        hole_from: number;
+        hole_to: number;
       }>(),
     admin
       .from('game_players')
@@ -150,7 +151,7 @@ export async function markerReviewAccess(
       status: game.status,
       gameMode: game.game_mode,
       courseId: game.course_id,
-      holeSegment: game.hole_segment,
+      holeRange: holeRangeForGame(game),
     },
     card: {
       userId: card.user_id,
@@ -192,7 +193,7 @@ export async function loadMarkerCard(
   ]);
   if (holesRes.error) throw new Error(`loadMarkerCard: ${holesRes.error.message}`);
   if (scoresRes.error) throw new Error(`loadMarkerCard: ${scoresRes.error.message}`);
-  const holes = (holesRes.data ?? []).filter((h) => isHoleInSegment(h.hole_number, review.game.holeSegment));
+  const holes = (holesRes.data ?? []).filter((h) => isHoleInRange(h.hole_number, review.game.holeRange));
   return {
     holes,
     strokes: new Map((scoresRes.data ?? []).map((row) => [row.hole_number, row.strokes])),

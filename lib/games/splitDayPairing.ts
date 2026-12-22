@@ -1,4 +1,4 @@
-import type { HoleSegment } from '@/lib/scoring';
+import { halfForRange, type HoleRange } from '@/lib/scoring/holeSegment';
 import { osloParts } from '@/lib/format/teeOff';
 
 /**
@@ -20,7 +20,7 @@ export type PairableGame<T> = {
   gameId: string;
   /** The cup this game belongs to, or `null` for a non-cup game. */
   tournamentId: string | null;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   /**
    * The instant used to bucket a game into an Oslo calendar day — the caller
    * passes `scheduled_tee_off_at ?? created_at` (active list) or
@@ -124,7 +124,7 @@ export function pairSplitDayGames<T>(
   for (const game of games) {
     if (game.pairEligible === false) continue;
     if (game.tournamentId == null || game.dayAnchor == null) continue;
-    if (game.holeSegment !== 'front9' && game.holeSegment !== 'back9') continue;
+    if (halfForRange(game.holeRange) == null) continue;
     const key = `${game.tournamentId}${BUCKET_KEY_SEP}${dayKeyOf(game.dayAnchor)}`;
     const bucket = buckets.get(key);
     if (bucket) bucket.push(game);
@@ -140,8 +140,8 @@ export function pairSplitDayGames<T>(
   games.forEach((game, i) => orderIndex.set(game.gameId, i));
 
   for (const [key, bucket] of buckets) {
-    const front9s = bucket.filter((g) => g.holeSegment === 'front9');
-    const back9s = bucket.filter((g) => g.holeSegment === 'back9');
+    const front9s = bucket.filter((g) => halfForRange(g.holeRange) === 'front9');
+    const back9s = bucket.filter((g) => halfForRange(g.holeRange) === 'back9');
     if (front9s.length !== 1 || back9s.length !== 1) continue;
     const front9 = front9s[0];
     const back9 = back9s[0];

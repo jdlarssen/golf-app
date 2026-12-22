@@ -129,7 +129,7 @@ describe('flightDeliveryFor (#2200)', () => {
   // Regelen er den delte `flightDeliveryCandidates` og testes der. Her testes
   // at bundelen og de lokale slagene kommer riktig inn, og at svaret er
   // bundel-spillere i roster-rekkefølge.
-  const GAME = { gameMode: SOLO, holeSegment: 'full', sourceGameId: null };
+  const GAME = { gameMode: SOLO, holeRange: { from: 1, to: 18 }, sourceGameId: null };
 
   /** Et fullt kort for `userId`, tastet av `enteredBy`. */
   function card(userId: string, enteredBy: string): LocalScore[] {

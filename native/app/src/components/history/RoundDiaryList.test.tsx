@@ -30,7 +30,7 @@ const ROUNDS = [
   historyRound({
     gameId: 'nine',
     date: localIso(8, 16),
-    holeSegment: 'back9',
+    holeRange: { from: 10, to: 18 },
     holeCount: 9,
     brutto: 42,
     completeBrutto: null,

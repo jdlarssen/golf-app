@@ -133,11 +133,11 @@ export function isMatchplayFamily(mode: GameMode): boolean {
 }
 
 /**
- * True for formater der `games.hole_segment` kan settes til noe annet enn
- * `'full'` (#1441, D11) — front9/back9-splitt. TS-motparten til
- * `games_hole_segment_matchplay_only`-CHECK-en (opprinnelig 0151, revidert i
- * 0152); layer-agreement-testen i `holeSegmentDbCheck.test.ts` leser 0152 som
- * fasit og forventer at denne funksjonen er enig for hver `game_mode`.
+ * True for formater der spillet kan telle færre enn 18 hull (#1441, D11; et
+ * hvilket som helst strekk siden #3174). TS-motparten til CHECK-en
+ * `games_hole_range_modes` (0274, tidligere `games_hole_segment_matchplay_only`
+ * i 0151/0152); `holeSegmentDbCheck.test.ts` leser migrasjonen som fasit og
+ * forventer at denne funksjonen er enig for hver `game_mode`.
  *
  * = hele matchplay-familien (duell-hull-for-hull, D2: motoren regner mot
  * antall hull i `ctx.holes` i stedet for hardkodet 18) PLUSS `best_ball`.

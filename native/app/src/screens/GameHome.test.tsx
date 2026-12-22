@@ -262,7 +262,7 @@ describe('GameHome', () => {
       teeBoxId: 'tee-1',
       requirePeerApproval: true,
       scheduledTeeOffAt: null,
-      holeSegment: 'full',
+      holeRange: { from: 1, to: 18 },
       sourceGameId: null,
       createdBy: 'other',
       scoreVisibility: 'live',
@@ -355,7 +355,7 @@ describe('GameHome', () => {
       teeBoxId: 'tee-1',
       requirePeerApproval: false,
       scheduledTeeOffAt: null,
-      holeSegment: 'full',
+      holeRange: { from: 1, to: 18 },
       sourceGameId: null,
       createdBy: 'rival-a',
       scoreVisibility: 'live',
@@ -479,7 +479,7 @@ describe('GameHome — trukket-banneret (#2358)', () => {
         teeBoxId: 'tee-1',
         requirePeerApproval: false,
         scheduledTeeOffAt: null,
-        holeSegment: 'full',
+        holeRange: { from: 1, to: 18 },
         sourceGameId: null,
         createdBy: 'other',
         scoreVisibility: 'live',
@@ -726,7 +726,7 @@ describe('GameHome — startbilletten (#2255)', () => {
     it('en avledet kamp i gang: ingen føring, tavla står, og knappen går til kampen slagene føres i', async () => {
       mockState.bundle = {
         ...homeBundle({
-          game: { id: 'game-1', gameMode: 'singles_matchplay', holeSegment: 'back9', sourceGameId: 'host-1' },
+          game: { id: 'game-1', gameMode: 'singles_matchplay', holeRange: { from: 10, to: 18 }, sourceGameId: 'host-1' },
           players,
         }),
         sourceGameName: 'Best ball, flight 1',
@@ -752,7 +752,7 @@ describe('GameHome — startbilletten (#2255)', () => {
 
     it('første halvdel ført ferdig: broen til hull 10 i stedet for levering', async () => {
       mockState.bundle = {
-        ...homeBundle({ game: { id: 'game-1', gameMode: 'best_ball', holeSegment: 'front9' }, players }),
+        ...homeBundle({ game: { id: 'game-1', gameMode: 'best_ball', holeRange: { from: 1, to: 9 } }, players }),
         segmentSibling: {
           gameId: 'back9-game',
           gameMode: 'best_ball',
@@ -774,7 +774,7 @@ describe('GameHome — startbilletten (#2255)', () => {
 
     it('andre halvdel starter på hull 10', async () => {
       mockState.bundle = homeBundle({
-        game: { id: 'game-1', gameMode: 'best_ball', holeSegment: 'back9' },
+        game: { id: 'game-1', gameMode: 'best_ball', holeRange: { from: 10, to: 18 } },
         players,
       });
       mockState.scores = scoresOn(10, 12);

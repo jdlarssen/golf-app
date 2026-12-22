@@ -23,7 +23,7 @@ function g(
 ): PairableGame<string> {
   return {
     tournamentId: 't1',
-    holeSegment: 'front9',
+    holeRange: { from: 1, to: 9 },
     dayAnchor: DAY1_MORNING,
     data: overrides.gameId,
     ...overrides,
@@ -52,22 +52,22 @@ describe('pairSplitDayGames', () => {
 
   it('a single full-segment game → one single entry (unchanged, never paired)', () => {
     const entries = pairSplitDayGames([
-      g({ gameId: 'a', holeSegment: 'full' }),
+      g({ gameId: 'a', holeRange: { from: 1, to: 18 } }),
     ]);
     expect(entries).toEqual([{ kind: 'single', game: expect.objectContaining({ gameId: 'a' }) }]);
   });
 
   it('a non-cup half (tournamentId null) → single (only cup halves pair)', () => {
     const entries = pairSplitDayGames([
-      g({ gameId: 'a', holeSegment: 'front9', tournamentId: null }),
+      g({ gameId: 'a', holeRange: { from: 1, to: 9 }, tournamentId: null }),
     ]);
     expect(entries.map((e) => e.kind)).toEqual(['single']);
   });
 
   it('front9 + back9, same tournament + same Oslo day → one pair', () => {
     const entries = pairSplitDayGames([
-      g({ gameId: 'f', holeSegment: 'front9', dayAnchor: DAY1_MORNING }),
-      g({ gameId: 'b', holeSegment: 'back9', dayAnchor: DAY1_AFTERNOON }),
+      g({ gameId: 'f', holeRange: { from: 1, to: 9 }, dayAnchor: DAY1_MORNING }),
+      g({ gameId: 'b', holeRange: { from: 10, to: 18 }, dayAnchor: DAY1_AFTERNOON }),
     ]);
     expect(entries).toHaveLength(1);
     const entry = entries[0];
@@ -81,8 +81,8 @@ describe('pairSplitDayGames', () => {
 
   it('roles are resolved by segment, not input order (back9 listed first)', () => {
     const entries = pairSplitDayGames([
-      g({ gameId: 'b', holeSegment: 'back9' }),
-      g({ gameId: 'f', holeSegment: 'front9' }),
+      g({ gameId: 'b', holeRange: { from: 10, to: 18 } }),
+      g({ gameId: 'f', holeRange: { from: 1, to: 9 } }),
     ]);
     expect(entries).toHaveLength(1);
     const entry = entries[0];
@@ -95,7 +95,7 @@ describe('pairSplitDayGames', () => {
 
   it('an unpairable half (no opposite sibling) → degrades to a single, never hidden', () => {
     const entries = pairSplitDayGames([
-      g({ gameId: 'f', holeSegment: 'front9' }),
+      g({ gameId: 'f', holeRange: { from: 1, to: 9 } }),
     ]);
     expect(entries).toEqual([
       { kind: 'single', game: expect.objectContaining({ gameId: 'f' }) },
@@ -104,18 +104,18 @@ describe('pairSplitDayGames', () => {
 
   it('two halves in the SAME cup on DIFFERENT days → two singles, not a cross-day pair', () => {
     const entries = pairSplitDayGames([
-      g({ gameId: 'f', holeSegment: 'front9', dayAnchor: DAY1_MORNING }),
-      g({ gameId: 'b', holeSegment: 'back9', dayAnchor: DAY2 }),
+      g({ gameId: 'f', holeRange: { from: 1, to: 9 }, dayAnchor: DAY1_MORNING }),
+      g({ gameId: 'b', holeRange: { from: 10, to: 18 }, dayAnchor: DAY2 }),
     ]);
     expect(entries.map((e) => e.kind)).toEqual(['single', 'single']);
   });
 
   it('boundary: two split days in one cup → two pairs, one per day', () => {
     const entries = pairSplitDayGames([
-      g({ gameId: 'f1', holeSegment: 'front9', dayAnchor: DAY1_MORNING }),
-      g({ gameId: 'b1', holeSegment: 'back9', dayAnchor: DAY1_AFTERNOON }),
-      g({ gameId: 'f2', holeSegment: 'front9', dayAnchor: DAY2 }),
-      g({ gameId: 'b2', holeSegment: 'back9', dayAnchor: DAY2 }),
+      g({ gameId: 'f1', holeRange: { from: 1, to: 9 }, dayAnchor: DAY1_MORNING }),
+      g({ gameId: 'b1', holeRange: { from: 10, to: 18 }, dayAnchor: DAY1_AFTERNOON }),
+      g({ gameId: 'f2', holeRange: { from: 1, to: 9 }, dayAnchor: DAY2 }),
+      g({ gameId: 'b2', holeRange: { from: 10, to: 18 }, dayAnchor: DAY2 }),
     ]);
     expect(entries).toHaveLength(2);
     expect(entries.every((e) => e.kind === 'pair')).toBe(true);
@@ -127,27 +127,27 @@ describe('pairSplitDayGames', () => {
 
   it('duplicate halves in one bucket (two front9) → no ambiguous pair, all singles', () => {
     const entries = pairSplitDayGames([
-      g({ gameId: 'f1', holeSegment: 'front9' }),
-      g({ gameId: 'f2', holeSegment: 'front9' }),
-      g({ gameId: 'b', holeSegment: 'back9' }),
+      g({ gameId: 'f1', holeRange: { from: 1, to: 9 } }),
+      g({ gameId: 'f2', holeRange: { from: 1, to: 9 } }),
+      g({ gameId: 'b', holeRange: { from: 10, to: 18 } }),
     ]);
     expect(entries.map((e) => e.kind)).toEqual(['single', 'single', 'single']);
   });
 
   it('withdrawn from one half (pairEligible: false) → the halves do not merge; both are singles', () => {
     const entries = pairSplitDayGames([
-      g({ gameId: 'f', holeSegment: 'front9' }),
-      g({ gameId: 'b', holeSegment: 'back9', pairEligible: false }),
+      g({ gameId: 'f', holeRange: { from: 1, to: 9 } }),
+      g({ gameId: 'b', holeRange: { from: 10, to: 18 }, pairEligible: false }),
     ]);
     expect(entries.map((e) => e.kind)).toEqual(['single', 'single']);
   });
 
   it('preserves input order, anchoring the pair at its first-seen half', () => {
     const entries = pairSplitDayGames([
-      g({ gameId: 'full', holeSegment: 'full' }),
-      g({ gameId: 'f', holeSegment: 'front9' }),
-      g({ gameId: 'b', holeSegment: 'back9' }),
-      g({ gameId: 'normal', holeSegment: 'full', tournamentId: null }),
+      g({ gameId: 'full', holeRange: { from: 1, to: 18 } }),
+      g({ gameId: 'f', holeRange: { from: 1, to: 9 } }),
+      g({ gameId: 'b', holeRange: { from: 10, to: 18 } }),
+      g({ gameId: 'normal', holeRange: { from: 1, to: 18 }, tournamentId: null }),
     ]);
     expect(entries.map((e) => (e.kind === 'pair' ? 'pair' : e.game.gameId))).toEqual([
       'full',
@@ -158,8 +158,8 @@ describe('pairSplitDayGames', () => {
 
   it('a null dayAnchor half cannot bucket → single (defensive)', () => {
     const entries = pairSplitDayGames([
-      g({ gameId: 'f', holeSegment: 'front9', dayAnchor: null }),
-      g({ gameId: 'b', holeSegment: 'back9' }),
+      g({ gameId: 'f', holeRange: { from: 1, to: 9 }, dayAnchor: null }),
+      g({ gameId: 'b', holeRange: { from: 10, to: 18 } }),
     ]);
     expect(entries.map((e) => e.kind)).toEqual(['single', 'single']);
   });

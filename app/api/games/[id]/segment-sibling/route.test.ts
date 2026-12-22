@@ -25,16 +25,20 @@ type GameRow = {
   id: string;
   game_mode: string;
   hole_segment: string;
+  hole_from: number;
+  hole_to: number;
   source_game_id: string | null;
   tournament_id: string | null;
   scheduled_tee_off_at: string;
   created_at: string;
 };
 
-const host = (id: string, hole_segment: string, game_mode: string): GameRow => ({
+const host = (id: string, hole_segment: 'full' | 'front9' | 'back9', game_mode: string): GameRow => ({
   id,
   game_mode,
   hole_segment,
+  hole_from: hole_segment === 'back9' ? 10 : 1,
+  hole_to: hole_segment === 'front9' ? 9 : 18,
   source_game_id: null,
   tournament_id: CUP,
   scheduled_tee_off_at: TEE_OFF,

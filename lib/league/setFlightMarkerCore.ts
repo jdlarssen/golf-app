@@ -11,7 +11,6 @@ import { loadFlightDeliveryCards } from '@/lib/games/loadFlightDelivery';
 import { approveScorecardCore } from '@/lib/games/reviewScorecardCore';
 import { sendDeliveryReminder } from '@/lib/notifications/deliveryReminder';
 import type { GameMode } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
 import { readSimulatorLeagueFlight, type LeagueFlight } from './leagueFlight';
 import {
   activeFlightmates,
@@ -153,9 +152,9 @@ async function deliverableMates(
   try {
     const { data: game, error } = await getAdminClient()
       .from('games')
-      .select('game_mode, hole_segment, source_game_id')
+      .select('game_mode, hole_from, hole_to, source_game_id')
       .eq('id', gameId)
-      .maybeSingle<{ game_mode: GameMode; hole_segment: HoleSegment; source_game_id: string | null }>();
+      .maybeSingle<{ game_mode: GameMode; hole_from: number; hole_to: number; source_game_id: string | null }>();
     if (error || !game) throw error ?? new Error('game not found');
     const cards = await loadFlightDeliveryCards(gameId, delivererId, game);
     return cards.map((c) => c.userId).filter((id) => asked.has(id));

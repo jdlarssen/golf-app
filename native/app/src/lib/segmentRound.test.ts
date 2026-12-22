@@ -12,6 +12,7 @@ import {
   roundHoleNumbers,
   scoresGameId,
 } from './segmentRound';
+import { rangeForSegment, type NamedSegment } from '../../../../lib/scoring/holeSegment';
 
 const HOLES = Array.from({ length: 18 }, (_, i) => ({
   holeNumber: i + 1,
@@ -37,9 +38,9 @@ const front9Sibling: SegmentSibling = {
   myTeamNumber: 1,
 };
 
-const game = (holeSegment: string, id = 'this-game') => ({
+const game = (segment: NamedSegment, id = 'this-game') => ({
   id,
-  holeSegment,
+  holeRange: rangeForSegment(segment),
   sourceGameId: null,
 });
 
@@ -48,11 +49,16 @@ describe('hullene spillet eier', () => {
     ['full', 18, 1, 18],
     ['front9', 9, 1, 9],
     ['back9', 9, 10, 18],
-  ])('%s har %i hull fra %i til %i', (segment, count, first, last) => {
-    const numbers = gameHoleNumbers({ holeSegment: segment });
+  ] as const)('%s har %i hull fra %i til %i', (segment, count, first, last) => {
+    const numbers = gameHoleNumbers({ holeRange: rangeForSegment(segment) });
     expect(numbers).toHaveLength(count);
     expect(numbers[0]).toBe(first);
-    expect(gameLastHole({ holeSegment: segment })).toBe(last);
+    expect(gameLastHole({ holeRange: rangeForSegment(segment) })).toBe(last);
+  });
+
+  it('et fritt strekk eier bare sine egne hull (#3174)', () => {
+    expect(gameHoleNumbers({ holeRange: { from: 7, to: 12 } })).toEqual([7, 8, 9, 10, 11, 12]);
+    expect(gameLastHole({ holeRange: { from: 5, to: 5 } })).toBe(5);
   });
 
   it('klipper banens hull til spillet, og lar et vanlig spill stå urørt', () => {
@@ -136,7 +142,7 @@ describe('lenka mellom halvdelene', () => {
   it.each([
     ['hull midt i en halvdel', 'back9', 12],
     ['første hull i første halvdel', 'front9', 1],
-  ])('%s har ingen lenke', (_label, segment, hole) => {
+  ] as const)('%s har ingen lenke', (_label, segment, hole) => {
     expect(boundaryLink({ game: game(segment) as never, segmentSibling: front9Sibling }, hole)).toBeNull();
   });
 });

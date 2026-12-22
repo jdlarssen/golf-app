@@ -66,6 +66,8 @@ function entry(over: Partial<AppTerminEntry> & Pick<AppTerminEntry, 'id'>): AppT
     game_mode: 'stableford',
     mode_config: { kind: 'stableford', team_size: 1, points_table: 'standard' },
     hole_segment: 'full',
+    hole_from: 1,
+    hole_to: 18,
     start_type: 'first_tee',
     source: 'open',
     clubName: null,
@@ -82,7 +84,7 @@ function entry(over: Partial<AppTerminEntry> & Pick<AppTerminEntry, 'id'>): AppT
 const ENTRIES: AppTerminEntry[] = [
   entry({ id: 'today', name: 'Etter jobb', scheduled_tee_off_at: at(12, 18) }),
   entry({ id: 'tomorrow', name: 'Fredagsrunden', scheduled_tee_off_at: at(13, 15), cta: 'request', source: 'friend' }),
-  entry({ id: 'nine', name: 'Ni hull', scheduled_tee_off_at: at(14, 9, 20), hole_segment: 'front9' }),
+  entry({ id: 'nine', name: 'Ni hull', scheduled_tee_off_at: at(14, 9, 20), hole_from: 1, hole_to: 9 }),
   entry({
     id: 'shot',
     name: 'Shotgun-lørdag',

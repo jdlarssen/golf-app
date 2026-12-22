@@ -27,7 +27,7 @@ function match(overrides: Partial<StoredCupMatch> & { id: string }): StoredCupMa
     status: 'scheduled',
     sourceGameId: null,
     matchLabel: null,
-    holeSegment: 'full',
+    holeRange: { from: 1, to: 18 },
     ...overrides,
   };
 }
@@ -44,23 +44,23 @@ function flightRows(flightIndex: number): StoredCupMatch[] {
     match({
       id: `gs-${flightIndex}`,
       matchLabel: `Greensome ${flightIndex}`,
-      holeSegment: 'front9',
+      holeRange: { from: 1, to: 9 },
     }),
     match({
       id: bestBallId,
       matchLabel: `Best ball ${flightIndex}`,
-      holeSegment: 'back9',
+      holeRange: { from: 10, to: 18 },
     }),
     match({
       id: `s-${flightIndex}-a`,
       matchLabel: `Singel ${flightIndex * 2 - 1}`,
-      holeSegment: 'back9',
+      holeRange: { from: 10, to: 18 },
       sourceGameId: bestBallId,
     }),
     match({
       id: `s-${flightIndex}-b`,
       matchLabel: `Singel ${flightIndex * 2}`,
-      holeSegment: 'back9',
+      holeRange: { from: 10, to: 18 },
       sourceGameId: bestBallId,
     }),
   ];
@@ -188,8 +188,8 @@ describe('planCupPlanPropagation', () => {
   it('bunt-host uten tall i labelen: ren base-tid, aldri en gjettet forskyvning', () => {
     const updates = planCupPlanPropagation(
       [
-        match({ id: 'rar', matchLabel: 'Greensome', holeSegment: 'front9' }),
-        match({ id: 'tom', matchLabel: null, holeSegment: 'back9' }),
+        match({ id: 'rar', matchLabel: 'Greensome', holeRange: { from: 1, to: 9 } }),
+        match({ id: 'tom', matchLabel: null, holeRange: { from: 10, to: 18 } }),
       ],
       PLAN,
     );
@@ -201,7 +201,7 @@ describe('planCupPlanPropagation', () => {
 
   it('avledet rad uten host i settet: ren base-tid (defensivt, FK hindrer det)', () => {
     const updates = planCupPlanPropagation(
-      [match({ id: 'foreldreløs', matchLabel: 'Singel 3', holeSegment: 'back9', sourceGameId: 'borte' })],
+      [match({ id: 'foreldreløs', matchLabel: 'Singel 3', holeRange: { from: 10, to: 18 }, sourceGameId: 'borte' })],
       PLAN,
     );
 

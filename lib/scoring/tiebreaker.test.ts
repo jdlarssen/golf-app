@@ -219,6 +219,25 @@ describe('rankingHolesByNumber', () => {
     expect(arr[17]).toBe(5);
   });
 
+  it('puts holes 7–12 on slots 6–11 and fills the rest with 0 (#3174)', () => {
+    const arr = rankingHolesByNumber(rows(range(7, 12), (n) => n));
+    expect(arr).toEqual([...Array(6).fill(0), 7, 8, 9, 10, 11, 12, ...Array(6).fill(0)]);
+  });
+
+  it('puts a one-hole match on its own slot (#3174)', () => {
+    const arr = rankingHolesByNumber(rows([5], () => 3));
+    expect(arr[4]).toBe(3);
+    expect(arr.reduce((a, b) => a + b, 0)).toBe(3);
+  });
+
+  it('ranks a team with no score on holes 7–12 last (#3174)', () => {
+    const ranked = rankTeams([
+      { id: 1, holes: rankingHolesByNumber(rows(range(7, 12), () => null)) },
+      { id: 2, holes: rankingHolesByNumber(rows(range(7, 12), () => 9)) },
+    ]);
+    expect(ranked.map((r) => r.id)).toEqual([2, 1]);
+  });
+
   it('lets rankTeams break a back9 tie on the last holes', () => {
     // Equal total 36; team 1 is better on 13–18.
     const team1 = rankingHolesByNumber(

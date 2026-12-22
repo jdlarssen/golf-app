@@ -198,7 +198,8 @@ describe('finishDerivedGames', () => {
     game_mode: 'singles_matchplay',
     mode_config: {},
     course_id: 'course-1',
-    hole_segment: 'back9',
+    hole_from: 10,
+    hole_to: 18,
     source_game_id: HOST,
   });
 

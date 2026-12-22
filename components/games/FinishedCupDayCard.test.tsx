@@ -6,7 +6,10 @@ import type {
   FinishedGame,
   FinishedTournament,
 } from '@/lib/games/getFinishedGamesForUser';
-import type { HoleSegment } from '@/lib/scoring';
+import { rangeForSegment, type HoleRange } from '@/lib/scoring/holeSegment';
+
+const FRONT9 = rangeForSegment('front9');
+const BACK9 = rangeForSegment('back9');
 
 /**
  * Type C render-test (one per component): the cup-day card links to the cup
@@ -15,7 +18,7 @@ import type { HoleSegment } from '@/lib/scoring';
  * mapping itself is covered in `finishedEntries` (Type A).
  */
 function host(
-  segment: HoleSegment,
+  segment: HoleRange,
   id: string,
   tournament: FinishedTournament,
   teamNumber: number,
@@ -29,7 +32,8 @@ function host(
     courses: { name: 'Byneset' },
     result_summary: null,
     tournament_id: 't1',
-    hole_segment: segment,
+    hole_from: segment.from,
+    hole_to: segment.to,
     team_number: teamNumber,
     scheduled_tee_off_at: null,
     league_round_id: null,
@@ -39,8 +43,8 @@ function host(
 
 function cupDayEntry(tournament: FinishedTournament, myTeam: number) {
   const entry = toFinishedEntries([
-    host('front9', 'f', tournament, myTeam),
-    host('back9', 'b', tournament, myTeam),
+    host(FRONT9, 'f', tournament, myTeam),
+    host(BACK9, 'b', tournament, myTeam),
   ])[0];
   if (entry.kind !== 'cupDay') throw new Error('expected a cupDay entry');
   return entry;

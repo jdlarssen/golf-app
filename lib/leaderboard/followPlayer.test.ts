@@ -8,6 +8,10 @@ import {
   resolveFollowUserId,
   type FollowPlayerRow,
 } from './followPlayer';
+import { FULL_ROUND, rangeForSegment, type HoleRange } from '@/lib/scoring/holeSegment';
+
+const FRONT9 = rangeForSegment('front9');
+const BACK9 = rangeForSegment('back9');
 
 // Type A (#2286): following one player on the live link — which id the address
 // gives, the lead over number two, the next hole, the flight and the stored
@@ -65,7 +69,7 @@ function view(opts: {
   userId: string;
   players?: FollowPlayerRow[];
   scoresRows?: ReturnType<typeof scores>;
-  segment?: 'full' | 'front9' | 'back9';
+  segment?: HoleRange;
   unit?: LiveBoardUnit;
   startType?: 'first_tee' | 'shotgun';
 }) {
@@ -75,7 +79,7 @@ function view(opts: {
     players: opts.players ?? opts.rows.map((r) => player(r.userId)),
     holesRows: HOLES,
     scoresRows: opts.scoresRows ?? [],
-    segment: opts.segment ?? 'full',
+    segment: opts.segment ?? FULL_ROUND,
     startType: opts.startType,
   });
 }
@@ -227,9 +231,9 @@ describe('buildFollowView — the next hole', () => {
   });
 
   it.each([
-    ['back9 starts at 10', 'back9', [10, 11], { kind: 'hole', holeNumber: 12, par: 4 }],
-    ['front9 is done after 9', 'front9', range(1, 9), { kind: 'allPlayed' }],
-    ['every hole of the round', 'full', range(1, 18), { kind: 'allPlayed' }],
+    ['back9 starts at 10', BACK9, [10, 11], { kind: 'hole', holeNumber: 12, par: 4 }],
+    ['front9 is done after 9', FRONT9, range(1, 9), { kind: 'allPlayed' }],
+    ['every hole of the round', FULL_ROUND, range(1, 18), { kind: 'allPlayed' }],
   ] as const)('%s', (_label, segment, holes, expected) => {
     expect(view({ rows, userId: 'a', segment, scoresRows: scores('a', [...holes]) })?.next).toEqual(expected);
   });

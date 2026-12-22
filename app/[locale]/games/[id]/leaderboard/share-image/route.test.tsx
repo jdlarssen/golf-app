@@ -50,7 +50,8 @@ function mockGame(overrides: Record<string, unknown> = {}) {
       course_id: 'course-1',
       game_mode: 'solo_strokeplay',
       mode_config: {},
-      hole_segment: null,
+      hole_from: 1,
+      hole_to: 18,
       source_game_id: null,
       side_tournament_enabled: false,
       ...overrides,
@@ -157,7 +158,7 @@ describe('share-image route gate (#2312)', () => {
         players: [player('user-a', 70, 1), player('user-b', 72, 2), player('user-c', 75, 3), player('user-d', 80, 4)],
       });
       vi.mocked(getGameWithPlayers).mockResolvedValue({
-        game: { id: GAME_ID, name: 'Fredagsrunden', status: 'finished', course_id: 'course-1', game_mode: 'solo_strokeplay', mode_config: {}, hole_segment: null, source_game_id: null, side_tournament_enabled: false, league_round_id: 'round-1' },
+        game: { id: GAME_ID, name: 'Fredagsrunden', status: 'finished', course_id: 'course-1', game_mode: 'solo_strokeplay', mode_config: {}, hole_from: 1, hole_to: 18, source_game_id: null, side_tournament_enabled: false, league_round_id: 'round-1' },
         players: [
           { user_id: 'user-a', withdrawn_at: null, users: { name: 'Anna Lie', nickname: null, is_guest: false } },
           { user_id: 'user-b', withdrawn_at: null, users: { name: 'Bjørn Aas', nickname: null, is_guest: false } },
@@ -199,14 +200,15 @@ describe('share-image route gate (#2312)', () => {
 
   it('passes the hole segment and source game to the mode result (#2217)', async () => {
     vi.mocked(getProxyVerifiedUserId).mockResolvedValue('user-a');
-    mockGame({ hole_segment: 'back9', source_game_id: 'host-game' });
+    mockGame({ hole_from: 10, hole_to: 18, source_game_id: 'host-game' });
 
     const res = await callRoute();
 
     expect(res.status).toBe(200);
     expect(vi.mocked(buildModeResultForGame).mock.calls[0][1]).toMatchObject({
       id: GAME_ID,
-      hole_segment: 'back9',
+      hole_from: 10,
+      hole_to: 18,
       source_game_id: 'host-game',
     });
   });

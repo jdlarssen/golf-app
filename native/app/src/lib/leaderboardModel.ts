@@ -5,7 +5,7 @@
 // motoren (`holesUp`, `result.formatted`), og dette laget setter norske ord på
 // den. En egen «hvem leder»-formel i appen ville vært et tredje hjem for en
 // regel som alt har to.
-import { firstHalfHoleNumbersForSegment } from '../../../../lib/games/holeScope';
+import { firstHalfHoleNumbersForRange } from '../../../../lib/games/holeScope';
 import {
   firstHalfTableView,
   revealActiveTable,
@@ -37,7 +37,7 @@ import type { BundlePlayer, GameBundle } from '../data/gameBundle';
 import { playerShortName } from '../../../../lib/names/playerName';
 import { BOARD_COMMON_TEXT } from './boardCopy';
 import { displayName, formatNameList } from './display';
-import { gameSegment } from './segmentRound';
+import { gameRange } from './segmentRound';
 import { fallbackTeamName } from './teamDisplay';
 
 /**
@@ -302,7 +302,7 @@ export function firstHalfScope(
   scores: readonly LocalScore[],
 ): { view: FirstHalfTableView; bundle: GameBundle; scores: readonly LocalScore[] } {
   const { game } = bundle;
-  const gateHoles = firstHalfHoleNumbersForSegment(gameSegment(game));
+  const gateHoles = firstHalfHoleNumbersForRange(gameRange(game));
   const openHoles = new Set(gateHoles);
   const view = firstHalfTableView({
     gameMode: game.gameMode as GameMode,

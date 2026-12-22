@@ -23,7 +23,7 @@ describe('ScorecardTable', () => {
       holes,
       scores,
       teeGender: 'mens',
-      holeSegment: 'full',
+      holeRange: { from: 1, to: 18 },
     });
     const { container } = render(table as React.ReactElement);
 
@@ -37,7 +37,7 @@ describe('ScorecardTable', () => {
       holes,
       scores,
       teeGender: 'mens',
-      holeSegment: 'full',
+      holeRange: { from: 1, to: 18 },
       extraColumn: { label: 'Poeng', values: new Map(holes.map((h) => [h.hole_number, 1])) },
     });
     const extra = render(withExtra as React.ReactElement).container;

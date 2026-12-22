@@ -51,7 +51,7 @@ function parTotal(holes: readonly ScoringHole[], tee: ScoringGender | undefined)
 /**
  * NGF 6.2b(i): Σ own par − Σ lowest par in the match over the holes in scope;
  * 0 when every tee shares par (#2941). `holes` are the holes in scope
- * (`holesForSegment`), so nine holes give the difference over the nine.
+ * (`holesForRange`), so nine holes give the difference over the nine.
  * `inMatch` is every tee in the match; the player's own may be included.
  */
 export function parDifferenceStrokes(

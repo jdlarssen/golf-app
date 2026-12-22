@@ -36,7 +36,7 @@ export const HISTORY_TEXT = {
 
   /** Underlinja i dagboka: laget delte én ball. */
   teamShort: 'lag',
-  nineHoles: '9 hull',
+  holes: (count: number) => `${count} hull`,
 
   // Statistikken (webbens `profile.myStats.*` og `profile.historikk.*`).
   myStatsHeading: 'Mine tall',

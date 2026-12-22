@@ -63,8 +63,8 @@ let errorSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   tables = {
     games: [
-      { id: 'g1', status: 'active', game_mode: 'fourball_matchplay', tournament_match_label: 'Four-ball 1', hole_segment: 'full', source_game_id: null },
-      { id: 'g2', status: 'active', game_mode: 'fourball_matchplay', tournament_match_label: 'Four-ball 2', hole_segment: 'full', source_game_id: null },
+      { id: 'g1', status: 'active', game_mode: 'fourball_matchplay', tournament_match_label: 'Four-ball 1', hole_from: 1, hole_to: 18, source_game_id: null },
+      { id: 'g2', status: 'active', game_mode: 'fourball_matchplay', tournament_match_label: 'Four-ball 2', hole_from: 1, hole_to: 18, source_game_id: null },
     ],
     game_players: [
       player('g1', 'jonas', 'Jonas Berg', 1),

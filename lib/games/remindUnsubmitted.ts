@@ -6,10 +6,10 @@ import {
   selectDeliveryReminderTargets,
   type UnremindableCounts,
 } from '@/lib/games/deliveryStatus';
-import { holeCountForSegment } from '@/lib/games/holeScope';
+import { holeCountForRange } from '@/lib/games/holeScope';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
 import { filledHolesByPlayer } from '@/lib/games/filledHoles';
-import type { HoleSegment } from '@/lib/scoring';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 
@@ -43,7 +43,8 @@ type GameRow = {
   status: string;
   // DB type is `string`; games_game_mode_check (0111) constrains it to GameMode.
   game_mode: GameMode;
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   tournament_id: string | null;
   scheduled_tee_off_at: string | null;
   created_at: string | null;
@@ -139,7 +140,7 @@ async function loadReminderContext(
   const { data: game, error: gameError } = await admin
     .from('games')
     .select(
-      'id, name, status, game_mode, hole_segment, tournament_id, scheduled_tee_off_at, created_at',
+      'id, name, status, game_mode, hole_from, hole_to, tournament_id, scheduled_tee_off_at, created_at',
     )
     .eq('id', gameId)
     .maybeSingle<GameRow>();
@@ -152,7 +153,7 @@ async function loadReminderContext(
   if (game.status !== 'active') return { ok: false, reason: 'not_active' };
 
   // #1441: front9/back9-spill er «ferdig» ved 9 hull, ikke 18.
-  const expectedHoles = holeCountForSegment(game.hole_segment);
+  const expectedHoles = holeCountForRange(holeRangeForGame(game));
 
   const [playersRes, scoresRes] = await Promise.all([
     admin

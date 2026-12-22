@@ -214,11 +214,11 @@ describe('buildRoundDoneModel — delt cup-dag', () => {
     const onBackNine = (userId: string, count: number) =>
       holeScores(GAME, userId, count, 4).map((score, i) => ({ ...score, holeNumber: 10 + i }));
 
-    const front = model({ game: { holeSegment: 'front9' }, players });
+    const front = model({ game: { holeRange: { from: 1, to: 9 } }, players });
     expect(front?.lastHole).toBe(9);
 
     const back = model({
-      game: { holeSegment: 'back9' },
+      game: { holeRange: { from: 10, to: 18 } },
       players,
       scores: [...onBackNine(ME, 9), ...onBackNine('mate', 8)],
     });

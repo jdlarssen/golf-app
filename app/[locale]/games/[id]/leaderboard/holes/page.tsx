@@ -27,6 +27,7 @@ import { NassauHolesBody } from './formats/nassau';
 import { SoloStrokeplayHolesBody } from './formats/soloStrokeplay';
 import { SoloStablefordHolesBody } from './formats/soloStableford';
 import { DrilldownBody } from './formats/drilldown';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{
@@ -271,7 +272,7 @@ export default async function LeaderboardHolesPage({
         mode={mode}
         isActive={isActive}
         requestedTeam={requestedTeam}
-        holeSegment={game.hole_segment}
+        holeRange={holeRangeForGame(game)}
         navContext={navContext}
       />
     </Suspense>,

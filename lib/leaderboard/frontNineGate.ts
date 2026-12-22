@@ -11,7 +11,7 @@ const FRONT_9 = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
  *
  * `gateHoles` defaults to the front 9 (1–9) — today's full-18-hole behavior,
  * unchanged. Segment games (#1441 splittet cup-dag) pass a narrower list —
- * `lib/games/holeScope.ts`'s `firstHalfHoleNumbersForSegment(segment)` — so
+ * `lib/games/holeScope.ts`'s `firstHalfHoleNumbersForRange(segment)` — so
  * a back9 game (holes 10–18) can open the gate too: the hardcoded 1–9 range
  * would never appear in a back9 game's scores, so the gate would silently
  * never open without this. Caller guarantees finite hole numbers; values

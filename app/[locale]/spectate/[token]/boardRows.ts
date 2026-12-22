@@ -6,8 +6,8 @@ import {
   SCORES_SELECT,
   type CourseHoleRow,
 } from '@/lib/supabase/queryFragments';
-import { holeNumbersForSegment } from '@/lib/games/holeScope';
-import type { HoleSegment } from '@/lib/scoring/holeSegment';
+import { holeNumbersForRange } from '@/lib/games/holeScope';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import type { TvFeedScore } from '@/lib/leaderboard/tvBoard';
 
 type AdminClient = ReturnType<typeof getAdminClient>;
@@ -22,7 +22,7 @@ type AdminClient = ReturnType<typeof getAdminClient>;
  */
 export async function readBoardRows(
   admin: AdminClient,
-  game: { course_id: string; hole_segment: HoleSegment; source_game_id: string | null },
+  game: { course_id: string; hole_from: number; hole_to: number; source_game_id: string | null },
   gameId: string,
 ): Promise<{ holesRows: CourseHoleRow[]; scoresRows: TvFeedScore[] }> {
   const scoresGameId = game.source_game_id ?? gameId;
@@ -48,7 +48,7 @@ export async function readBoardRows(
   if (holesRes.error) throw holesRes.error;
   if (scoresRes.data === null) throw scoresRes.error;
 
-  const inSegment = new Set(holeNumbersForSegment(game.hole_segment));
+  const inSegment = new Set(holeNumbersForRange(holeRangeForGame(game)));
   return {
     holesRows: (holesRes.data ?? []).filter((h) => inSegment.has(h.hole_number)),
     scoresRows: scoresRes.data.filter((s) => inSegment.has(s.hole_number)),

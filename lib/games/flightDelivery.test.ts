@@ -48,7 +48,8 @@ function range(from: number, to: number): number[] {
 
 const stableford: DeliveryGame = {
   game_mode: 'stableford',
-  hole_segment: 'full',
+  hole_from: 1,
+  hole_to: 18,
   source_game_id: null,
 };
 
@@ -227,7 +228,7 @@ describe('flightDeliveryCandidates', () => {
       flightDeliveryCandidates('kari', {
         players,
         scores,
-        game: { game_mode: 'wolf', hole_segment: 'full', source_game_id: null },
+        game: { game_mode: 'wolf', hole_from: 1, hole_to: 18, source_game_id: null },
       }),
     ).toEqual(['a', 'b']);
   });
@@ -249,7 +250,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode, hole_segment: 'full', source_game_id: null },
+          game: { game_mode, hole_from: 1, hole_to: 18, source_game_id: null },
         }),
       ).toEqual([]);
     });
@@ -259,7 +260,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode: 'best_ball', hole_segment: 'back9', source_game_id: null },
+          game: { game_mode: 'best_ball', hole_from: 10, hole_to: 18, source_game_id: null },
         }),
       ).toEqual([]);
     });
@@ -269,7 +270,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode: 'singles_matchplay', hole_segment: 'full', source_game_id: 'host' },
+          game: { game_mode: 'singles_matchplay', hole_from: 1, hole_to: 18, source_game_id: 'host' },
         }),
       ).toEqual([]);
     });
@@ -279,7 +280,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode: 'best_ball', hole_segment: 'full', source_game_id: null },
+          game: { game_mode: 'best_ball', hole_from: 1, hole_to: 18, source_game_id: null },
         }),
       ).toEqual(['ola', 'per']);
     });
@@ -301,7 +302,7 @@ describe('flightDeliveryPool', () => {
     expect(
       flightDeliveryPool('kari', {
         players: [player('kari', { team_number: 1 }), player('ola', { team_number: 1 })],
-        game: { game_mode: 'ambrose', hole_segment: 'full', source_game_id: null },
+        game: { game_mode: 'ambrose', hole_from: 1, hole_to: 18, source_game_id: null },
       }),
     ).toEqual([]);
   });

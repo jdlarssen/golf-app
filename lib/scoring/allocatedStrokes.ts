@@ -180,7 +180,7 @@ export interface MatchStrokePlayer {
  */
 export interface MatchStrokeField {
   players: readonly { basis: number; teeGender: ScoringGender | undefined }[];
-  /** The holes in scope (`holesForSegment`), the par is summed over them. */
+  /** The holes in scope (`holesForRange`), the par is summed over them. */
   holes: readonly ScoringHole[];
 }
 

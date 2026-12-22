@@ -103,7 +103,8 @@ describe('golfåret: motoren lagrer resultatene fasiten sier', () => {
         game_mode: game.gameMode,
         mode_config: game.modeConfig,
         course_id: COURSE_ID,
-        hole_segment: 'full',
+        hole_from: 1,
+        hole_to: 18,
       },
       game.players.map((p) => ({
         user_id: idOf(p.key),

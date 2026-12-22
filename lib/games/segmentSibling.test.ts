@@ -20,7 +20,7 @@ describe('isSegmentSiblingCandidate', () => {
   it('true for en front9-host med tournament', () => {
     expect(
       isSegmentSiblingCandidate({
-        holeSegment: 'front9',
+        holeRange: { from: 1, to: 9 },
         sourceGameId: null,
         tournamentId: 't1',
       }),
@@ -30,7 +30,7 @@ describe('isSegmentSiblingCandidate', () => {
   it('true for en back9-host med tournament', () => {
     expect(
       isSegmentSiblingCandidate({
-        holeSegment: 'back9',
+        holeRange: { from: 10, to: 18 },
         sourceGameId: null,
         tournamentId: 't1',
       }),
@@ -40,7 +40,7 @@ describe('isSegmentSiblingCandidate', () => {
   it('false for full-segment spill (ordinær cup/enkeltspill)', () => {
     expect(
       isSegmentSiblingCandidate({
-        holeSegment: 'full',
+        holeRange: { from: 1, to: 18 },
         sourceGameId: null,
         tournamentId: 't1',
       }),
@@ -50,7 +50,7 @@ describe('isSegmentSiblingCandidate', () => {
   it('false for et avledet spill (source_game_id satt) — ingen egen entry-flate', () => {
     expect(
       isSegmentSiblingCandidate({
-        holeSegment: 'front9',
+        holeRange: { from: 1, to: 9 },
         sourceGameId: 'host-1',
         tournamentId: 't1',
       }),
@@ -60,7 +60,7 @@ describe('isSegmentSiblingCandidate', () => {
   it('false uten tournament_id (ikke en cup-match)', () => {
     expect(
       isSegmentSiblingCandidate({
-        holeSegment: 'front9',
+        holeRange: { from: 1, to: 9 },
         sourceGameId: null,
         tournamentId: null,
       }),

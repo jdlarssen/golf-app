@@ -43,8 +43,7 @@ import {
 import { nassauHoleCards, type NassauHoleCards } from '../../../../lib/leaderboard/nassauHoles';
 import { computeLeaderboard as computeTeamLines, type TeamLine } from '../../../../lib/leaderboard';
 import { bestBallBoardInput } from '../../../../lib/leaderboard/bestBallInput';
-import { isHoleInSegment } from '../../../../lib/games/holeScope';
-import type { HoleSegment } from '../../../../lib/scoring';
+import { isHoleInRange } from '../../../../lib/games/holeScope';
 import {
   MODE_LABELS,
   type GameMode,
@@ -141,12 +140,12 @@ function bestBallLines(
 ): { lines: TeamLine[]; coursePar: number; ranking: 'net_to_par' | undefined } | null {
   const modeConfig = asModeConfig('best_ball', bundle.game.modeConfig);
   if (modeConfig === null) return null;
-  const segment = bundle.game.holeSegment as HoleSegment;
+  const segment = bundle.game.holeRange;
   const roster = toPlayerRows(bundle);
-  const holeRows = toHoleRows(bundle).filter((h) => isHoleInSegment(h.hole_number, segment));
+  const holeRows = toHoleRows(bundle).filter((h) => isHoleInRange(h.hole_number, segment));
   if (holeRows.length === 0) return null;
   const scoreRows = toScoreRows(scores, new Set(roster.map((p) => p.user_id))).filter((s) =>
-    isHoleInSegment(s.hole_number, segment),
+    isHoleInRange(s.hole_number, segment),
   );
   const input = bestBallBoardInput({
     gameMode: 'best_ball',

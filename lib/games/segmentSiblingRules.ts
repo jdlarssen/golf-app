@@ -1,17 +1,16 @@
 import type { GameMode } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring/holeSegment';
+import { halfForRange, type HoleRange, type RoundHalf } from '@/lib/scoring/holeSegment';
 
 // The pure half of the split-day sibling rules (#1441, #1466), split out of
 // `segmentSibling.ts` for #2752. That file reads the database with the admin
 // client and is `server-only`; the app needs the same answers on the phone,
 // also offline. Nothing here reads anything.
 
-export type SegmentHalf = Extract<HoleSegment, 'front9' | 'back9'>;
-
 export type SegmentSibling = {
   gameId: string;
   gameMode: GameMode;
-  holeSegment: SegmentHalf;
+  /** Named on the wire (`segment-sibling`), which installed apps read. */
+  holeSegment: RoundHalf;
   /**
    * #1466: the acting player's own `submitted_at` on the sibling game (null =
    * not yet delivered there). Drives broModus (front9's bridge-as-primary CTA)
@@ -30,15 +29,15 @@ export type SegmentSibling = {
 /** The wire shape of `GET /api/games/{id}/segment-sibling`. */
 export type SegmentSiblingResponse = { sibling: SegmentSibling | null };
 
-const OPPOSITE_HALF: Record<SegmentHalf, SegmentHalf> = {
+const OPPOSITE_HALF: Record<RoundHalf, RoundHalf> = {
   front9: 'back9',
   back9: 'front9',
 };
 
 /** Pure: the segment a sibling lookup should search for, given the current
  *  game's own segment. Exported for direct unit coverage. */
-export function oppositeSegmentHalf(segment: SegmentHalf): SegmentHalf {
-  return OPPOSITE_HALF[segment];
+export function oppositeSegmentHalf(half: RoundHalf): RoundHalf {
+  return OPPOSITE_HALF[half];
 }
 
 /**
@@ -48,18 +47,18 @@ export function oppositeSegmentHalf(segment: SegmentHalf): SegmentHalf {
  * tournament. Exported for direct unit coverage.
  */
 export function isSegmentSiblingCandidate(game: {
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   sourceGameId: string | null;
   tournamentId: string | null;
 }): game is {
-  holeSegment: SegmentHalf;
+  holeRange: HoleRange;
   sourceGameId: null;
   tournamentId: string;
 } {
   return (
     game.sourceGameId == null &&
     game.tournamentId != null &&
-    (game.holeSegment === 'front9' || game.holeSegment === 'back9')
+    halfForRange(game.holeRange) != null
   );
 }
 
@@ -71,8 +70,8 @@ export function isSegmentSiblingCandidate(game: {
  * brings the deliver button back.
  */
 export function isBroModus(
-  segment: HoleSegment,
+  range: HoleRange,
   sibling: Pick<SegmentSibling, 'mySubmittedAt'> | null,
 ): boolean {
-  return segment === 'front9' && sibling != null && sibling.mySubmittedAt == null;
+  return halfForRange(range) === 'front9' && sibling != null && sibling.mySubmittedAt == null;
 }

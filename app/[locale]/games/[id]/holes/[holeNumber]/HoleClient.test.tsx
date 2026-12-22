@@ -692,7 +692,7 @@ describe('HoleClient — hole-segment scope (#1441)', () => {
   it('front9 game: hole 9 is the last hole, so the CTA offers "Lever scorekort" once my score is entered', () => {
     withLocalRows([{ strokes: 4 }, undefined, undefined, undefined]);
     render(
-      <HoleClient {...baseProps({ currentHole: 9, holeSegment: 'front9' })} />,
+      <HoleClient {...baseProps({ currentHole: 9, holeRange: { from: 1, to: 9 } })} />,
     );
     const link = screen.getByRole('link', { name: 'Lever scorekort' });
     expect(link.getAttribute('href')).toBe('/games/g1/submit');
@@ -701,7 +701,7 @@ describe('HoleClient — hole-segment scope (#1441)', () => {
   it('back9 game: hole 12 is NOT the last hole (18 is) — still shows "Neste hull"', () => {
     withLocalRows([{ strokes: 4 }, undefined, undefined, undefined]);
     render(
-      <HoleClient {...baseProps({ currentHole: 12, holeSegment: 'back9' })} />,
+      <HoleClient {...baseProps({ currentHole: 12, holeRange: { from: 10, to: 18 } })} />,
     );
     const link = screen.getByRole('link', { name: 'Neste hull · 13' });
     expect(link.getAttribute('href')).toBe('/games/g1/holes/13');
@@ -713,7 +713,7 @@ describe('HoleClient — hole-segment scope (#1441)', () => {
       <HoleClient
         {...baseProps({
           currentHole: 12,
-          holeSegment: 'back9',
+          holeRange: { from: 10, to: 18 },
           myScoredHoles: BACK9_SCORED,
         })}
       />,
@@ -728,7 +728,7 @@ describe('HoleClient — hole-segment scope (#1441)', () => {
       <HoleClient
         {...baseProps({
           currentHole: 9,
-          holeSegment: 'front9',
+          holeRange: { from: 1, to: 9 },
           segmentSibling: { gameId: 'back9-game', holeNumber: 10, gameMode: 'best_ball' },
         })}
       />,
@@ -747,7 +747,7 @@ describe('HoleClient — hole-segment scope (#1441)', () => {
     withLocalRows([{ strokes: 4 }, undefined, undefined, undefined]);
     render(
       <HoleClient
-        {...baseProps({ currentHole: 9, holeSegment: 'front9', segmentSibling: null })}
+        {...baseProps({ currentHole: 9, holeRange: { from: 1, to: 9 }, segmentSibling: null })}
       />,
     );
     expect(screen.queryByText(/Videre til hull/)).toBeNull();
@@ -767,7 +767,7 @@ describe('HoleClient — broModus (#1466)', () => {
       <HoleClient
         {...baseProps({
           currentHole: 9,
-          holeSegment: 'front9',
+          holeRange: { from: 1, to: 9 },
           // Boundary hole → both broBridge (primary) and segmentSibling
           // (secondary) would be set; secondary must be suppressed.
           segmentSibling: { gameId: 'back9-game', holeNumber: 10, gameMode: 'best_ball' },
@@ -790,7 +790,7 @@ describe('HoleClient — broModus (#1466)', () => {
       <HoleClient
         {...baseProps({
           currentHole: 3,
-          holeSegment: 'front9',
+          holeRange: { from: 1, to: 9 },
           myScoredHoles: FRONT9_SCORED, // roundComplete surfaces the CTA on every hole
           broBridge,
         })}
@@ -808,7 +808,7 @@ describe('HoleClient — broModus (#1466)', () => {
       <HoleClient
         {...baseProps({
           currentHole: 3,
-          holeSegment: 'front9',
+          holeRange: { from: 1, to: 9 },
           myScoredHoles: FRONT9_SCORED,
           // broBridge is null because the back9 was delivered (e.g. front9
           // rejected after the cascade) — the server passes no boundary bridge

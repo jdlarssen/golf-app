@@ -14,7 +14,7 @@ import {
   isStructuralBlockReason,
   maybeNotifyAutoStartBlocked,
 } from '@/lib/notifications/autoStartBlocked';
-import type { HoleSegment } from '@/lib/scoring';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 // Scheduled-start sweep — issue #502.
 //
@@ -59,8 +59,8 @@ type DueGame = {
   name: string;
   created_by: string | null;
   tournament_id: string | null;
-  /** DB-kolonnen er `text` med default 'full'; verdiene er HoleSegment-unionen. */
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   source_game_id: string | null;
 };
 
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
 
   const { data: due, error: dueError } = await admin
     .from('games')
-    .select('id, name, created_by, tournament_id, hole_segment, source_game_id')
+    .select('id, name, created_by, tournament_id, hole_from, hole_to, source_game_id')
     .eq('status', 'scheduled')
     .lte('scheduled_tee_off_at', now.toISOString())
     .gte('scheduled_tee_off_at', windowStart.toISOString())
@@ -212,7 +212,7 @@ async function notifyStartedGames(
         id: game.id,
         name: game.name,
         tournamentId: game.tournament_id,
-        holeSegment: game.hole_segment,
+        holeRange: holeRangeForGame(game),
         sourceGameId: game.source_game_id,
         playerIds: (roster ?? []).map((p) => p.user_id),
       });

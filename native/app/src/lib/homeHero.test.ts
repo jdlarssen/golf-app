@@ -340,12 +340,12 @@ describe('delt cup-dag', () => {
   };
   const me = homePlayer({ userId: ME, teamNumber: 1 });
   const front9 = (segmentSibling: typeof SIBLING | null = SIBLING) => ({
-    ...homeBundle({ game: { id: 'front9', gameMode: 'best_ball', holeSegment: 'front9' }, players: [me] }),
+    ...homeBundle({ game: { id: 'front9', gameMode: 'best_ball', holeRange: { from: 1, to: 9 } }, players: [me] }),
     segmentSibling,
   });
   const back9 = (submittedAt: string | null = null) =>
     homeBundle({
-      game: { id: 'back9', gameMode: 'best_ball', holeSegment: 'back9' },
+      game: { id: 'back9', gameMode: 'best_ball', holeRange: { from: 10, to: 18 } },
       players: [homePlayer({ userId: ME, teamNumber: 1, submittedAt })],
     });
   const holes = (gameId: string, from: number, to: number) =>
@@ -393,7 +393,7 @@ describe('delt cup-dag', () => {
     const deliveredSibling = { ...SIBLING, mySubmittedAt: DELIVERED };
     const frontWith = (submittedAt: string | null) => ({
       ...homeBundle({
-        game: { id: 'front9', gameMode: 'best_ball', holeSegment: 'front9' },
+        game: { id: 'front9', gameMode: 'best_ball', holeRange: { from: 1, to: 9 } },
         players: [homePlayer({ userId: ME, teamNumber: 1, submittedAt })],
       }),
       segmentSibling: deliveredSibling,

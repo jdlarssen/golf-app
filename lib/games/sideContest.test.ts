@@ -347,7 +347,7 @@ describe('sumGirClaimsByTeam', () => {
     id: 'm1',
     status: 'active',
     gameMode: 'fourball_matchplay',
-    holeSegment: 'full',
+    holeRange: { from: 1, to: 18 },
     sourceGameId: null,
     players: [row('ole', 1), row('kari', 1), row('per', 2), row('liv', 2)],
   };
@@ -355,7 +355,7 @@ describe('sumGirClaimsByTeam', () => {
     id: 'm2',
     status: 'active',
     gameMode: 'foursomes_matchplay',
-    holeSegment: 'full',
+    holeRange: { from: 1, to: 18 },
     sourceGameId: null,
     players: [row('ola', 1), row('kim', 1), row('pia', 2), row('tor', 2)],
   };
@@ -363,7 +363,7 @@ describe('sumGirClaimsByTeam', () => {
     id: 'm3',
     status: 'active',
     gameMode: 'singles_matchplay',
-    holeSegment: 'full',
+    holeRange: { from: 1, to: 18 },
     sourceGameId: null,
     players: [row('ane', 1), row('bo', 2)],
   };
@@ -413,7 +413,7 @@ describe('sumGirClaimsByTeam', () => {
 
   it('a derived game and a half of a split day without the hole neither count nor go missing', () => {
     const derived: GirSumGame = { ...silent, id: 'd1', sourceGameId: 'm1' };
-    const back9: GirSumGame = { ...silent, id: 'b9', holeSegment: 'back9' };
+    const back9: GirSumGame = { ...silent, id: 'b9', holeRange: { from: 10, to: 18 } };
     const sum = sumGirClaimsByTeam(5, [], [derived, back9]);
     expect(sum.missingGameIds).toEqual([]);
     expect(sum.reportedGameIds).toEqual([]);
@@ -422,11 +422,11 @@ describe('sumGirClaimsByTeam', () => {
 
 describe('cupMatchReportsHole', () => {
   it('a host match reports on every hole of its segment, and a derived game on none', () => {
-    expect(cupMatchReportsHole({ sourceGameId: null, holeSegment: 'full' }, 18)).toBe(true);
-    expect(cupMatchReportsHole({ sourceGameId: null, holeSegment: 'front9' }, 9)).toBe(true);
-    expect(cupMatchReportsHole({ sourceGameId: null, holeSegment: 'front9' }, 10)).toBe(false);
-    expect(cupMatchReportsHole({ sourceGameId: null, holeSegment: 'back9' }, 10)).toBe(true);
-    expect(cupMatchReportsHole({ sourceGameId: null, holeSegment: 'back9' }, 9)).toBe(false);
-    expect(cupMatchReportsHole({ sourceGameId: 'host', holeSegment: 'full' }, 5)).toBe(false);
+    expect(cupMatchReportsHole({ sourceGameId: null, holeRange: { from: 1, to: 18 } }, 18)).toBe(true);
+    expect(cupMatchReportsHole({ sourceGameId: null, holeRange: { from: 1, to: 9 } }, 9)).toBe(true);
+    expect(cupMatchReportsHole({ sourceGameId: null, holeRange: { from: 1, to: 9 } }, 10)).toBe(false);
+    expect(cupMatchReportsHole({ sourceGameId: null, holeRange: { from: 10, to: 18 } }, 10)).toBe(true);
+    expect(cupMatchReportsHole({ sourceGameId: null, holeRange: { from: 10, to: 18 } }, 9)).toBe(false);
+    expect(cupMatchReportsHole({ sourceGameId: 'host', holeRange: { from: 1, to: 18 } }, 5)).toBe(false);
   });
 });

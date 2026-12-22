@@ -1,5 +1,5 @@
 import type { CourseHoleRow, ScoreRow } from '@/lib/supabase/queryFragments';
-import { computeLeaderboard, holesForSegment, type HoleSegment } from '@/lib/scoring';
+import { computeLeaderboard, holeRangeForGame, holesForRange } from '@/lib/scoring';
 import type {
   ModeResult,
   ScoringContext,
@@ -33,13 +33,12 @@ export interface GameForScoring {
   mode_config: GameModeConfig;
   course_id: string;
   /**
-   * #1441 (splittet cup-dag): the game's own hole scope. Optional — omitting
-   * it defaults to 'full' (every hole 1-18), byte-identical to pre-#1441
-   * callers. A front9/back9 HOST game (not just a derived one) needs this
-   * too: without it, its result summary would compute over all 18 holes
-   * even though its players only ever wrote scores for their 9.
+   * The holes the game counts (#1441, any stretch since #3174). Required, so a
+   * read that forgets the columns fails to compile: a HOST on 9 holes would
+   * otherwise get a result over 18 its players never played.
    */
-  hole_segment?: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   /**
    * #1441: non-null when this game is DERIVED from another game (no own
    * scores — every score read redirects to the host). Optional — omitting
@@ -107,14 +106,11 @@ export function buildModeResultFromData(
     team_number: p.team_number ?? 0,
   }));
 
-  // #1441: scope course_holes down to the game's hole_segment before it
-  // reaches any per-mode context builder. 'full' (the default for callers
-  // that don't pass hole_segment) is a no-op — every hole 1-18, wrapped/
-  // unwrapped through holesForSegment to reuse its canonical 1-9/10-18
-  // boundary rather than duplicating it here.
-  const scopedHolesRows = holesForSegment(
+  // #1441/#3174: only the holes the game counts reach the per-mode context
+  // builder. The stroke index on each hole stays the course's own.
+  const scopedHolesRows = holesForRange(
     holesRows.map((row) => ({ row, number: row.hole_number })),
-    game.hole_segment ?? 'full',
+    holeRangeForGame(game),
   ).map((wrapped) => wrapped.row);
   const scopedHoleNumbers = new Set(scopedHolesRows.map((h) => h.hole_number));
   const scopedScoresRows = scoresRows.filter((s) =>

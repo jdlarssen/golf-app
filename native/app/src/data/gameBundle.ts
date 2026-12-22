@@ -20,7 +20,7 @@ import {
   type CupSideAward,
   type CupSideAwardRow,
 } from '../../../../lib/games/sideContest';
-import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
+import { holeRangeForGame, type HoleRange } from '../../../../lib/scoring/holeSegment';
 import { parseStartType, type StartType } from '../../../../lib/games/startType';
 import { parseTeamNames, type TeamNames } from '../../../../lib/games/teamNames';
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
@@ -93,8 +93,10 @@ import { fetchSegmentSibling } from './segmentSibling';
  * v16 (#2997): la til `rawCourseHandicap` per spiller, det urundede
  * banehandicapet starten fryser. En v15-oppføring mangler det: hullsiden ville
  * gitt slag av heltallet, ikke regelens tall, til neste henting.
+ * v17 (#3174): `holeSegment` ble `holeRange`, hullene spillet teller. En
+ * v16-oppføring mangler den, og da vet ikke hullsiden hvilke hull som er spillets.
  */
-export const BUNDLE_PAYLOAD_VERSION = 16;
+export const BUNDLE_PAYLOAD_VERSION = 17;
 
 /** Spillet selv. Feltene er nøyaktig de skjermene gater og viser på. */
 export interface BundleGame {
@@ -119,7 +121,7 @@ export interface BundleGame {
    * da står planlagt tid, som før.
    */
   startedAt?: string | null;
-  holeSegment: string;
+  holeRange: HoleRange;
   /**
    * Første tee eller shotgun (`games.start_type`). Mangler i en bundel som ble
    * lagret av en eldre versjon av appen; da leses den som første tee til neste
@@ -461,7 +463,7 @@ export function toBundle(
       scheduledTeeOffAt: game.scheduled_tee_off_at,
       timezone: game.timezone ?? undefined,
       startedAt: game.started_at,
-      holeSegment: game.hole_segment,
+      holeRange: holeRangeForGame(game),
       startType: parseStartType(game.start_type),
       sourceGameId: game.source_game_id,
       createdBy: game.created_by,
@@ -593,7 +595,7 @@ async function fetchRelated(
   signal: AbortSignal | undefined,
 ): Promise<Pick<GameBundle, 'segmentSibling' | 'sourceGameName'>> {
   const candidate = isSegmentSiblingCandidate({
-    holeSegment: game.hole_segment as HoleSegment,
+    holeRange: holeRangeForGame(game),
     sourceGameId: game.source_game_id,
     tournamentId: game.tournament_id,
   });

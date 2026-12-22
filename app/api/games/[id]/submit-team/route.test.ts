@@ -78,7 +78,8 @@ function respond(op: QueryOp): QueryResponse {
               mode_config: db.modeConfig,
               // `full` holder søsken-kaskaden (#1466) utenfor: den nås aldri fra
               // appen, som stenger segment-avledede spill i formatGate.
-              hole_segment: 'full',
+              hole_from: 1,
+              hole_to: 18,
               tournament_id: null,
               source_game_id: null,
             }

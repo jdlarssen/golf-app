@@ -3,7 +3,7 @@ import {
   isScrambleFamily,
   type GameMode,
 } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring/holeSegment';
+import { halfForRange, type HoleRange } from '@/lib/scoring/holeSegment';
 
 /**
  * Leverer én levering hele laget i dette formatet? (#1453)
@@ -38,7 +38,7 @@ export function deliveryCoversWholeTeam(mode: GameMode): boolean {
 export function queueGateCards(args: {
   userId: string;
   gameMode: GameMode;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   myTeamNumber: number | null;
   sibling: { gameMode: GameMode; myTeamNumber: number | null } | null;
   mateIds: readonly string[];
@@ -46,7 +46,7 @@ export function queueGateCards(args: {
   if (deliveryCoversWholeTeam(args.gameMode) && args.myTeamNumber != null) return null;
   const sibling = args.sibling;
   if (
-    args.holeSegment === 'back9' &&
+    halfForRange(args.holeRange) === 'back9' &&
     sibling != null &&
     deliveryCoversWholeTeam(sibling.gameMode) &&
     sibling.myTeamNumber != null

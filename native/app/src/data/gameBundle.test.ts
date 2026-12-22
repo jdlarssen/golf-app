@@ -32,7 +32,8 @@ const GAME_ROW = {
   tee_box_id: 'tee-1',
   require_peer_approval: true,
   scheduled_tee_off_at: '2026-08-30T14:00:00.000Z',
-  hole_segment: 'full',
+  hole_from: 1,
+  hole_to: 18,
   source_game_id: null,
   created_by: 'user-admin',
   score_visibility: 'live',
@@ -512,7 +513,7 @@ describe('gameBundle', () => {
       teeBoxId: 'tee-1',
       requirePeerApproval: true,
       scheduledTeeOffAt: '2026-08-30T14:00:00.000Z',
-      holeSegment: 'full',
+      holeRange: { from: 1, to: 18 },
       startType: 'first_tee',
       sourceGameId: null,
       createdBy: 'user-admin',
@@ -690,7 +691,7 @@ describe('gameBundle', () => {
 
   // #2752: broen fra hull 9 til hull 10 må virke uten nett.
   describe('den andre halvdelen', () => {
-    const CUP_HOST = { hole_segment: 'front9', tournament_id: 'cup-1' };
+    const CUP_HOST = { hole_from: 1, hole_to: 9, tournament_id: 'cup-1' };
     const SIBLING = {
       gameId: 'back9-game',
       gameMode: 'best_ball',
@@ -732,8 +733,8 @@ describe('gameBundle', () => {
 
     it.each([
       ['et vanlig spill', {}],
-      ['en halvdel uten cup', { hole_segment: 'front9', tournament_id: null }],
-      ['en avledet kamp', { ...CUP_HOST, source_game_id: 'host', hole_segment: 'back9' }],
+      ['en halvdel uten cup', { hole_from: 1, hole_to: 9, tournament_id: null }],
+      ['en avledet kamp', { ...CUP_HOST, source_game_id: 'host', hole_from: 10, hole_to: 18 }],
     ])('%s spør ikke serveren', async (_label, overrides) => {
       const { queryStub, routeFrom } = mocks();
       routeFrom({

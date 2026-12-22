@@ -28,7 +28,7 @@ const holes = Array.from({ length: 18 }, (_, i) => ({
   stroke_index: i + 1,
 }));
 
-const gameRow = (id: string, hole_segment: string, game_mode: string) => ({
+const gameRow = (id: string, [hole_from, hole_to]: [number, number], game_mode: string) => ({
   id,
   name: id,
   status: 'active',
@@ -38,7 +38,8 @@ const gameRow = (id: string, hole_segment: string, game_mode: string) => ({
   tee_box_id: null,
   require_peer_approval: false,
   scheduled_tee_off_at: '2026-11-01T09:00:00.000Z',
-  hole_segment,
+  hole_from,
+  hole_to,
   source_game_id: null,
   created_by: 'organiser',
   score_visibility: 'live',
@@ -92,14 +93,14 @@ describe('en delt cup-dag uten nett', () => {
 
     // Hjemme: begge halvdelene legges på telefonen.
     routeFrom({
-      games: [queryStub({ data: gameRow(FRONT9, 'front9', 'greensome_matchplay'), error: null })],
+      games: [queryStub({ data: gameRow(FRONT9, [1, 9], 'greensome_matchplay'), error: null })],
       game_players: [queryStub({ data: [playerRow], error: null })],
       tournament_side_awards: [queryStub({ data: [], error: null })],
     });
     respondWith(200, sibling(BACK9, 'back9', 'best_ball'));
     const front = await refreshGameBundle(FRONT9);
     routeFrom({
-      games: [queryStub({ data: gameRow(BACK9, 'back9', 'best_ball'), error: null })],
+      games: [queryStub({ data: gameRow(BACK9, [10, 18], 'best_ball'), error: null })],
       game_players: [queryStub({ data: [playerRow], error: null })],
       tournament_side_awards: [queryStub({ data: [], error: null })],
     });
@@ -115,7 +116,7 @@ describe('en delt cup-dag uten nett', () => {
     await writeScore({ gameId: FRONT9, userId: ME, holeNumber: 9, strokes: 4, enteredBy: ME });
     // Hull 10 tegnes fra det som ligger på telefonen.
     const cached = await loadGameBundle(bridge!.gameId);
-    expect(cached?.game.holeSegment).toBe('back9');
+    expect(cached?.game.holeRange).toEqual({ from: 10, to: 18 });
     await writeScore({ gameId: BACK9, userId: ME, holeNumber: 10, strokes: 5, enteredBy: ME });
 
     const db = await getDb();

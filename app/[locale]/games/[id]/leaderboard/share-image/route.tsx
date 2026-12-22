@@ -13,7 +13,7 @@ import {
 import { formatPublicName } from '@/lib/names/formatPublicName';
 import { formatDisplayLabelKey } from '@/lib/games/formatLabel';
 import { localizeGameName } from '@/lib/games/autoGameName';
-import { isHoleInSegment } from '@/lib/games/holeScope';
+import { isHoleInRange } from '@/lib/games/holeScope';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { routing, type AppLocale } from '@/i18n/routing';
 import { loadFonts } from '@/lib/og/fonts';
@@ -48,6 +48,7 @@ import {
   MEDAL_SILVER,
   MEDAL_BRONZE,
 } from '@/lib/og/palette';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 /** The `leaderboard.shareCard` translator, resolved on the request locale (#971). */
 type ShareT = Awaited<ReturnType<typeof getTranslations>>;
@@ -213,7 +214,8 @@ export async function GET(
       game_mode: game.game_mode,
       mode_config: game.mode_config,
       course_id: game.course_id,
-      hole_segment: game.hole_segment,
+      hole_from: game.hole_from,
+      hole_to: game.hole_to,
       source_game_id: game.source_game_id,
     }),
     admin
@@ -229,7 +231,7 @@ export async function GET(
   // Par and the «9 hull» meta note cover the game's own holes (#2217), same
   // filter as the round report (generateRoundReport.ts).
   const holeRows = (holesRes.data ?? []).filter((h) =>
-    isHoleInSegment(h.hole_number, game.hole_segment),
+    isHoleInRange(h.hole_number, holeRangeForGame(game)),
   );
   const parByHole = new Map(holeRows.map((h) => [h.hole_number, h.par_mens]));
   const holeCount = holeRows.length;

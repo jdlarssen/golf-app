@@ -272,7 +272,7 @@ describe('compute — WD-scenario: redusert lag-størrelse (#386)', () => {
 // ---------------------------------------------------------------------------
 // Hole-segment-bevissthet (#1441, D11). Back9-hosten på splittet cup-dag er
 // et best_ball-spill: motoren må regne lagtotal over hull-i-scope, ikke
-// hardkodet 18. Caller segment-filtrerer ctx.holes via `holesForSegment` FØR
+// hardkodet 18. Caller segment-filtrerer ctx.holes via `holesForRange` FØR
 // kall — 18 hull inn er identisk med i dag; 9 hull inn skal regne total,
 // rank og tie-break-cascade over KUN de 9 hullene i scope.
 // ---------------------------------------------------------------------------
@@ -417,7 +417,7 @@ describe('compute — hole segment-bevissthet (#1441, D11)', () => {
 
   it('18-hull (full) uendret: eksisterende ranking-oppførsel er byte-identisk', () => {
     // Speiler #635-testen over, men bekrefter eksplisitt at full-18-banen
-    // (holesForSegment('full') === alle hull) ikke er påvirket av
+    // (holesForRange med 1–18 === alle hull) ikke er påvirket av
     // segment-fiksen — samme scenario, samme forventede rank.
     const holes = Array.from({ length: 18 }, (_, i) => ({
       number: i + 1,

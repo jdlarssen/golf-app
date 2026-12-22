@@ -44,6 +44,7 @@ import { CreatorRosterClient } from './CreatorRosterClient';
 import type { PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { AppLocale } from '@/i18n/routing';
 import { localizeGameName } from '@/lib/games/autoGameName';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{
@@ -762,7 +763,7 @@ export default async function CreatorSpillerePage({
                           holes={approvalHoles}
                           scores={approvalScores.get(p.user_id) ?? new Map()}
                           teeGender={p.tee_gender}
-                          holeSegment={game.hole_segment}
+                          holeRange={holeRangeForGame(game)}
                         />
                       </details>
                     )}

@@ -72,6 +72,8 @@ function sourceRow(overrides: Record<string, unknown> = {}) {
     league_round_id: null,
     source_game_id: null,
     hole_segment: 'full',
+    hole_from: 1,
+    hole_to: 18,
     scheduled_tee_off_at: '2026-11-21T08:00:00.000Z',
     courses: { name: 'Bogstad' },
     ...overrides,

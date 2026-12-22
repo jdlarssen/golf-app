@@ -34,6 +34,8 @@ export function demoStanding(youScores: DemoYouScores): DemoStanding | null {
       mode_config: DEMO_MODE_CONFIG,
       status: 'active',
       score_visibility: 'live',
+      hole_from: 1,
+      hole_to: 18,
       // #2712: the demo is never a league round.
       league_round_id: null,
     },

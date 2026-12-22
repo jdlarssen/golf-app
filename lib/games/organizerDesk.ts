@@ -1,11 +1,11 @@
-import type { GameMode, HoleSegment } from '@/lib/scoring';
+import type { GameMode, HoleRange } from '@/lib/scoring';
 import { splitFinishRoster, stampsFromRow } from './finishGate';
 import { ownedScoresByPlayer, type FilledScoreRow } from './filledHoles';
 import { flightBuckets } from './flightScope';
 import {
-  holeCountForSegment,
-  holeNumbersForSegment,
-  positionInSegment,
+  holeCountForRange,
+  holeNumbersForRange,
+  positionInRange,
 } from './holeScope';
 import type { StartType } from './startType';
 
@@ -96,7 +96,7 @@ type DeskInput = {
   /** Progress rows, already filtered to entered strokes (`FilledScoreRow`). */
   scores: readonly FilledScoreRow[];
   mode: GameMode;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   startType: StartType;
 };
 
@@ -125,7 +125,7 @@ export type ScoreGap = {
 export function findScoreGaps(input: DeskInput): ScoreGap[] {
   if (input.startType === 'shotgun') return [];
 
-  const segmentHoles = holeNumbersForSegment(input.holeSegment);
+  const segmentHoles = holeNumbersForRange(input.holeRange);
   const owned = ownedScoresByPlayer({
     players: input.players,
     scores: input.scores,
@@ -142,7 +142,7 @@ export function findScoreGaps(input: DeskInput): ScoreGap[] {
     );
     if (entered.size === 0) continue;
     const lastPosition = Math.max(
-      ...[...entered].map((h) => positionInSegment(h, input.holeSegment)),
+      ...[...entered].map((h) => positionInRange(h, input.holeRange)),
     );
     const missing = segmentHoles.filter(
       (h, i) => i + 1 < lastPosition && !entered.has(h),
@@ -211,8 +211,8 @@ export type FlightProgress = {
  * 15-18 and 1 has played 5, not 18.
  */
 export function flightProgress(input: DeskInput): FlightProgress[] {
-  const segmentHoles = holeNumbersForSegment(input.holeSegment);
-  const holeCount = holeCountForSegment(input.holeSegment);
+  const segmentHoles = holeNumbersForRange(input.holeRange);
+  const holeCount = holeCountForRange(input.holeRange);
   const owned = ownedScoresByPlayer({
     players: input.players,
     scores: input.scores,
@@ -253,7 +253,7 @@ export function flightProgress(input: DeskInput): FlightProgress[] {
     } else {
       position = entered.size === 0
         ? 0
-        : Math.max(...[...entered].map((h) => positionInSegment(h, input.holeSegment)));
+        : Math.max(...[...entered].map((h) => positionInRange(h, input.holeRange)));
       maxHole = position === 0 ? null : segmentHoles[position - 1];
     }
     return {

@@ -34,7 +34,7 @@ const fourball1: CupReportGame = {
   matchLabel: 'Four-ball 1',
   status: 'active',
   gameMode: 'fourball_matchplay',
-  holeSegment: 'full',
+  holeRange: { from: 1, to: 18 },
   sourceGameId: null,
   players: [row('jonas', 'Jonas Berg', 1), row('marte', 'Marte Lie', 1), row('tore', 'Tore Lunde', 2), row('kari', 'Kari Nilsen', 2)],
 };
@@ -43,7 +43,7 @@ const fourball2: CupReportGame = {
   matchLabel: 'Four-ball 2',
   status: 'active',
   gameMode: 'fourball_matchplay',
-  holeSegment: 'full',
+  holeRange: { from: 1, to: 18 },
   sourceGameId: null,
   players: [row('sigrid', 'Sigrid Aas', 1), row('kristian', 'Kristian Holm', 1), row('anders', 'Anders Moe', 2), row('ingrid', 'Ingrid Dahl', 2)],
 };
@@ -155,7 +155,7 @@ describe('buildCupSideReports: closest to pin and longest drive', () => {
   });
 
   it('a match whose half of a split day does not include the hole is not missing', () => {
-    const front9: CupReportGame = { ...fourball2, holeSegment: 'front9' };
+    const front9: CupReportGame = { ...fourball2, holeRange: { from: 1, to: 9 } };
     const { slots } = build({
       awards: [{ kind: 'ctp', holeNumber: 12 }],
       games: [fourball1, front9],

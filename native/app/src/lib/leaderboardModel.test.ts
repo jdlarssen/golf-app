@@ -6,8 +6,8 @@
 //  2. at match-etikettene sier det motoren mener. Fasiten kommer derfor FRA
 //     motoren i den siste testen, ikke fra tall skrevet for hånd her.
 import {
-  firstHalfHoleNumbersForSegment,
-  hiddenHoleNumbersForSegment,
+  firstHalfHoleNumbersForRange,
+  hiddenHoleNumbersForRange,
 } from '../../../../lib/games/holeScope';
 import { buildModeResultFromData } from '../../../../lib/scoring/buildModeResultFromData';
 import type { WolfResult } from '../../../../lib/scoring/modes/types';
@@ -36,6 +36,7 @@ import {
   wolfOutcomeLabel,
 } from './leaderboardModel';
 import { computeGameLeaderboard } from './scoringContext';
+import { rangeForSegment, type HoleRange } from '../../../../lib/scoring/holeSegment';
 
 function player(overrides: Partial<BundlePlayer> = {}): BundlePlayer {
   return {
@@ -220,7 +221,7 @@ describe('matchStanding + matchStandingLine', () => {
         teeBoxId: 'tee-1',
         requirePeerApproval: false,
         scheduledTeeOffAt: null,
-        holeSegment: 'full',
+        holeRange: { from: 1, to: 18 },
         sourceGameId: null,
         createdBy: 'a',
         scoreVisibility: 'live',
@@ -450,7 +451,7 @@ describe('en halvdel av en delt cup-dag', () => {
     parJuniors: 4,
     strokeIndex: i + 1,
   }));
-  const bundle = (holeSegment: string, status = 'active'): GameBundle =>
+  const bundle = (holeRange: HoleRange, status = 'active'): GameBundle =>
     ({
       game: {
         id: 'g',
@@ -458,7 +459,7 @@ describe('en halvdel av en delt cup-dag', () => {
         status,
         gameMode: 'best_ball',
         modeConfig: { kind: 'best_ball' },
-        holeSegment,
+        holeRange,
         sourceGameId: null,
         scoreVisibility: 'live',
       },
@@ -489,10 +490,11 @@ describe('en halvdel av en delt cup-dag', () => {
     ['front9', [1, 2, 3, 4, 5]],
     ['back9', [10, 11, 12, 13, 14]],
   ] as const)('%s åpner og viser det nettets port regner ut', (segment, open) => {
-    expect(firstHalfHoleNumbersForSegment(segment)).toEqual(open);
+    const range = rangeForSegment(segment);
+    expect(firstHalfHoleNumbersForRange(range)).toEqual(open);
     const [from, to] = [open[0], open[open.length - 1]];
 
-    const scope = firstHalfScope(bundle(segment), allPlayed(from, to));
+    const scope = firstHalfScope(bundle(range), allPlayed(from, to));
 
     expect(scope.view).toBe('first-half');
     expect(scope.bundle.holes.map((h) => h.holeNumber)).toEqual(open);
@@ -500,16 +502,16 @@ describe('en halvdel av en delt cup-dag', () => {
   });
 
   it('venter til første halvdel av SEGMENTET er spilt, ikke hull 1–9', () => {
-    expect(firstHalfScope(bundle('back9'), allPlayed(10, 13)).view).toBe('waiting');
-    expect(firstHalfScope(bundle('back9'), allPlayed(10, 14)).view).toBe('first-half');
+    expect(firstHalfScope(bundle(rangeForSegment('back9')), allPlayed(10, 13)).view).toBe('waiting');
+    expect(firstHalfScope(bundle(rangeForSegment('back9')), allPlayed(10, 14)).view).toBe('first-half');
   });
 
   it('skjuler resten av segmentet til arrangøren avslutter', () => {
-    expect(hiddenHoleNumbersForSegment('back9')).toEqual([15, 16, 17, 18]);
-    const scope = firstHalfScope(bundle('back9'), allPlayed(10, 18));
+    expect(hiddenHoleNumbersForRange({ from: 10, to: 18 })).toEqual([15, 16, 17, 18]);
+    const scope = firstHalfScope(bundle(rangeForSegment('back9')), allPlayed(10, 18));
     expect(scope.scores.some((s) => s.holeNumber > 14)).toBe(false);
 
-    expect(firstHalfScope(bundle('back9', 'finished'), allPlayed(10, 18)).scores).toHaveLength(36);
+    expect(firstHalfScope(bundle(rangeForSegment('back9'), 'finished'), allPlayed(10, 18)).scores).toHaveLength(36);
   });
 
   it('motoren regner bare hullene i segmentet, som nettets tavle', () => {
@@ -521,7 +523,8 @@ describe('en halvdel av en delt cup-dag', () => {
         game_mode: 'best_ball',
         mode_config: { kind: 'best_ball' } as never,
         course_id: 'c',
-        hole_segment: 'back9',
+        hole_from: 10,
+        hole_to: 18,
       },
       roster.map((p) => ({
         user_id: p.userId,
@@ -545,7 +548,7 @@ describe('en halvdel av en delt cup-dag', () => {
         strokes: s.strokes,
       })),
     );
-    const app = computeGameLeaderboard(bundle('back9', 'finished'), [
+    const app = computeGameLeaderboard(bundle(rangeForSegment('back9'), 'finished'), [
       ...allPlayed(10, 18),
       stroke('a', 3, 9),
     ]);

@@ -631,6 +631,8 @@ test.describe('Cup one-tap finish — split-day bundle (#1488 K9)', () => {
           tournament_id: tournamentId,
           tournament_match_label: opts.label,
           hole_segment: opts.segment,
+          hole_from: opts.segment === 'front9' ? 1 : 10,
+          hole_to: opts.segment === 'front9' ? 9 : 18,
           score_visibility: 'reveal',
           ...(opts.sourceGameId ? { source_game_id: opts.sourceGameId } : {}),
         })

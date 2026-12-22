@@ -272,7 +272,7 @@ describe('kortet', () => {
   });
 
   it('uten dato utelates den, og ni hull står på metalinja', () => {
-    const b = { ...bundle(['a'], { endedAt: undefined, holeSegment: 'front9' }) };
+    const b = { ...bundle(['a'], { endedAt: undefined, holeRange: { from: 1, to: 9 } }) };
     const { card } = hero(stableford([['a', 18, 1]]), b);
     expect(card.meta).toBe('Stableford · 1 spiller · 9 hull');
   });
