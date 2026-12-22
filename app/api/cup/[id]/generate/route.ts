@@ -25,7 +25,11 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     const [cupRes, gamesRes, input] = await Promise.all([
       admin.from('tournaments').select('name, status, team_1_name, team_2_name').eq('id', id).maybeSingle(),
       // Admin-klienten: games-RLS lar bare den som laget kampen se den (#2214).
-      admin.from('games').select('id', { head: true, count: 'exact' }).eq('tournament_id', id),
+      admin
+        .from('games')
+        .select('id', { head: true, count: 'exact' })
+        .eq('tournament_id', id)
+        .eq('is_round_card', false),
       loadCupGenerateInput(gate.caller, admin, id, APP_CUP_UNKNOWN_PLAYER),
     ]);
     if (cupRes.error) throw cupRes.error;

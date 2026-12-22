@@ -64,7 +64,9 @@ export async function finishTournamentCore(
   // via `finishDerivedGames` i pipelinen. Vi arbeider på ACTIVE host-kamper —
   // allerede finished hopper over (idempotent re-trykk), og scheduled/draft
   // ble aldri spilt (dagens flip rørte uansett aldri kampene).
-  const activeHostMatches = snapshot.leaderboard.matches.filter(
+  // #3174: rundekortet er verten for kampene som leser det, så det endes her
+  // og kampene følger med. Selv gir det ingen poeng.
+  const activeHostMatches = [...snapshot.roundCards, ...snapshot.leaderboard.matches].filter(
     (m) => (m.sourceGameId ?? null) === null && m.status === 'active',
   );
 

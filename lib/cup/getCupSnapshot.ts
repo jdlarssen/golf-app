@@ -70,6 +70,12 @@ export type CupSnapshot = {
     tie_points: number;
   };
   leaderboard: CupLeaderboardResult;
+  /**
+   * #3174: rundekortene, ett per gruppe. De er ingen kamper og står derfor ikke
+   * i `leaderboard.matches`, men de er vertene kampene følger når cupen
+   * avsluttes. Tom liste for en cup uten rundekort.
+   */
+  roundCards: CupMatchInput[];
   roster: CupRoster;
   /** Cupens sidepoeng-oppsett (#1441, D9) — tom liste for cuper uten. */
   sideAwards: CupSideAwardSnapshot[];
@@ -184,7 +190,7 @@ export async function getCupSnapshot(
   const { data: gameRows, error: gErr } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, mode_config, tournament_match_label, course_id, tee_box_id, created_at, created_by, hole_from, hole_to, source_game_id, score_visibility, scheduled_tee_off_at',
+      'id, name, status, game_mode, mode_config, tournament_match_label, course_id, tee_box_id, created_at, created_by, hole_from, hole_to, source_game_id, is_round_card, cup_win_points, cup_tie_points, score_visibility, scheduled_tee_off_at',
     )
     .eq('tournament_id', tournamentId)
     .order('created_at', { ascending: true });
@@ -319,6 +325,7 @@ export async function getCupSnapshot(
   return {
     tournament: t,
     leaderboard,
+    roundCards: matchInputs.filter((match) => match.isRoundCard),
     sideAwards,
     performanceInputs,
     roster,

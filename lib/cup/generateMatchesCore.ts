@@ -142,7 +142,8 @@ export async function generateCupMatchesCore(
     const { data: existingGames, error: existingGamesError } = await admin
       .from('games')
       .select('id')
-      .eq('tournament_id', tournamentId);
+      .eq('tournament_id', tournamentId)
+      .eq('is_round_card', false);
     if (existingGamesError) {
       console.error('[cup] generateMatches cap read failed (games)', {
         tournamentId,

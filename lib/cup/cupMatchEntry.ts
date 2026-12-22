@@ -59,6 +59,11 @@ export type CupMatchGameRow = {
    * `/games/[id]` only when they own or play the match.
    */
   created_by?: string | null;
+  /** #3174: rundekortet, scorekortet kampene leser. Ingen kamp selv. */
+  is_round_card?: boolean;
+  /** #3174: kampens egne poeng; `null` = cupens. */
+  cup_win_points?: number | null;
+  cup_tie_points?: number | null;
 };
 
 export type CupMatchEntryInput = {
@@ -257,6 +262,10 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
       withdrawal,
       soloPlayOn,
       playOnChoicePending,
+      // #3174: `null` = cupens verdi (`resolveMatchPoints`).
+      winPoints: game.cup_win_points ?? null,
+      tiePoints: game.cup_tie_points ?? null,
+      isRoundCard: game.is_round_card ?? false,
     },
     performance: buildPerformanceGame(input, holes),
   };

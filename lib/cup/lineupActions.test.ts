@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { buildSupabaseMock } from '@/tests/serverActionMocks';
+import { buildSupabaseMock, cupMatchRows } from '@/tests/serverActionMocks';
 import { MAX_PERSONAL_CUP_MATCHES } from './limits';
 
 /**
@@ -565,7 +565,7 @@ describe('setCupPlannedMatchCount — planlagt antall kamper (#1902)', () => {
         },
         error: null,
       },
-      { count: matches },
+      cupMatchRows(matches),
       { data: [{ id: 'cup-1' }], error: null },
     ];
   }
@@ -684,7 +684,7 @@ describe('setCupPlannedMatchCount — planlagt antall kamper (#1902)', () => {
         },
         error: null,
       },
-      { count: 0 },
+      cupMatchRows(0),
     ]);
     supabaseMock = buildSupabaseMock([]);
     setUser('organizer');
@@ -976,7 +976,7 @@ describe('revealCupLineupSession — målet følger med når kampene kommer (#19
         },
         error: null,
       },
-      { count: matches },
+      cupMatchRows(matches),
       { data: [{ id: 'cup-1' }], error: null },
     ];
   }

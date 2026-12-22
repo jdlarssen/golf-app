@@ -154,6 +154,46 @@ describe('withdrawCupPlayer — hvilke kamper som flagges (#1814)', () => {
     expect(updates('games')).toHaveLength(0);
   });
 
+  it('skriver trekket på rundekortet også, sammen med kampene som leser det (#3174)', async () => {
+    adminMock = buildSupabaseMock([
+      gateGroupIdNull,
+      ...reads({
+        games: [
+          { ...game('g1', 'scheduled', 'solo_strokeplay'), is_round_card: true },
+          game('g2', 'scheduled'),
+        ],
+        rows: [playerRow('g1'), playerRow('g2')],
+      }),
+      { data: [{ user_id: PLAYER }], error: null },
+      { data: [{ user_id: PLAYER }], error: null },
+      { data: [{ id: 'g1', status: 'scheduled' }, { id: 'g2', status: 'scheduled' }], error: null },
+    ]);
+
+    const { withdrawCupPlayer } = await import('./withdrawalActions');
+    await withdrawCupPlayer(form({ tournament_id: CUP, user_id: PLAYER })).catch(() => {});
+
+    expect(updates('game_players')).toHaveLength(2);
+  });
+
+  it('et rundekort alene er ingen kamp å trekke seg fra (#3174)', async () => {
+    adminMock = buildSupabaseMock([
+      gateGroupIdNull,
+      ...reads({
+        games: [
+          { ...game('g1', 'scheduled', 'solo_strokeplay'), is_round_card: true },
+          game('g2', 'finished'),
+        ],
+        rows: [playerRow('g1'), playerRow('g2')],
+      }),
+    ]);
+
+    const { withdrawCupPlayer } = await import('./withdrawalActions');
+    expect(
+      await withdrawCupPlayer(form({ tournament_id: CUP, user_id: PLAYER })),
+    ).toEqual({ error: 'no_pending_matches' });
+    expect(updates('game_players')).toHaveLength(0);
+  });
+
   it('hopper over en kamp som rakk å starte mellom lesing og skriving, og nuller den', async () => {
     adminMock = buildSupabaseMock([
       gateGroupIdNull,

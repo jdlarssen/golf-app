@@ -374,3 +374,63 @@ describe('computeCupLeaderboard — kamper avgjort ved trekk (#1814)', () => {
     expect(r.team2Points).toBe(0.5);
   });
 });
+
+// #3174: a cup round can hold matches of different length, so each match can
+// be worth its own points. The group's round card holds the strokes and is
+// never a match.
+describe('computeCupLeaderboard — points per match and the round card (#3174)', () => {
+  it('uses the match\'s own points where they are set, else the cup\'s', () => {
+    const result = computeCupLeaderboard(cup({ win_points: 5, tie_points: 2 }), [
+      match({ gameId: 'egen', winPoints: 2, tiePoints: 1 }),
+      match({ gameId: 'cupens', result: { winnerSide: 2, formatted: '1up' } }),
+      match({
+        gameId: 'egen-delt',
+        winPoints: 3,
+        tiePoints: 1.5,
+        result: { winnerSide: 'tied', formatted: 'AS' },
+      }),
+      match({ gameId: 'null', winPoints: null, tiePoints: null }),
+    ]);
+    expect(result.matches.map((m) => [m.gameId, m.pointsTeam1, m.pointsTeam2])).toEqual([
+      ['egen', 2, 0],
+      ['cupens', 0, 5],
+      ['egen-delt', 1.5, 1.5],
+      ['null', 5, 0],
+    ]);
+    expect([result.team1Points, result.team2Points]).toEqual([8.5, 6.5]);
+  });
+
+  it('a withdrawal pays the match\'s own points: walkover the win, halved the tie', () => {
+    const withdrawn = (winnerSide: 1 | 2 | 'tied') =>
+      ({ winnerSide }) as NonNullable<CupMatchInput['withdrawal']>;
+    const result = computeCupLeaderboard(cup(), [
+      match({
+        gameId: 'wo',
+        status: 'scheduled',
+        result: null,
+        winPoints: 3,
+        tiePoints: 1.5,
+        withdrawal: withdrawn(2),
+      }),
+      match({
+        gameId: 'halvert',
+        status: 'scheduled',
+        result: null,
+        winPoints: 2,
+        tiePoints: 1,
+        withdrawal: withdrawn('tied'),
+      }),
+    ]);
+    expect([result.team1Points, result.team2Points]).toEqual([1, 4]);
+  });
+
+  it('the round card is not a match: no points, no row, no count', () => {
+    const result = computeCupLeaderboard(cup(), [
+      match({ gameId: 'kort', isRoundCard: true }),
+      match({ gameId: 'g1', isRoundCard: false }),
+      match({ gameId: 'g2', status: 'active', result: null }),
+    ]);
+    expect(result.matches.map((m) => m.gameId)).toEqual(['g1', 'g2']);
+    expect([result.team1Points, result.finishedMatches, result.remainingMatches]).toEqual([1, 1, 1]);
+  });
+});

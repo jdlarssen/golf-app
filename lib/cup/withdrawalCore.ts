@@ -54,7 +54,16 @@ type GameRow = {
   status: 'draft' | 'scheduled' | 'active' | 'finished';
   game_mode: string;
   mode_config: unknown;
+  /** #3174: rundekortet følger trekket, men er ingen kamp å trekke seg fra. */
+  is_round_card: boolean;
 };
+
+/**
+ * #3174: et trekk skrives på hele bunten, også rundekortet gruppa fører. Ellers
+ * ville kortet ventet på en levering fra en som ikke spiller. Men bare kampene
+ * avgjør om det finnes noe å trekke seg fra eller angre.
+ */
+const isMatch = (game: GameRow): boolean => !game.is_round_card;
 
 /** Cupens spill + spillerens rader i dem. Delt av alle fire handlingene. */
 async function readCupTarget(
@@ -88,7 +97,7 @@ async function readCupTarget(
 
   const { data: gameRows, error: gErr } = await admin
     .from('games')
-    .select('id, status, game_mode, mode_config, created_at')
+    .select('id, status, game_mode, mode_config, is_round_card, created_at')
     .eq('tournament_id', tournamentId)
     .order('created_at', { ascending: true });
   if (gErr) {
@@ -338,7 +347,7 @@ export async function withdrawCupPlayerCore(
       target.myGameIds.includes(g.id) &&
       !target.withdrawnGameIds.includes(g.id),
   );
-  if (pending.length === 0) return { error: 'no_pending_matches' };
+  if (!pending.some(isMatch)) return { error: 'no_pending_matches' };
 
   const result = await writeWithdrawal(admin, {
     tournamentId,
@@ -390,7 +399,7 @@ export async function withdrawSelfFromCupCore(
       target.myGameIds.includes(g.id) &&
       !target.withdrawnGameIds.includes(g.id),
   );
-  if (pending.length === 0) return { error: 'no_pending_matches' };
+  if (!pending.some(isMatch)) return { error: 'no_pending_matches' };
 
   const result = await writeWithdrawal(admin, {
     tournamentId,
@@ -427,7 +436,7 @@ export async function undoCupWithdrawalCore(
   const toUndo = target.games.filter(
     (g) => isNotStartedCupMatch(g.status) && target.withdrawnGameIds.includes(g.id),
   );
-  if (toUndo.length === 0) return { error: 'not_withdrawn' };
+  if (!toUndo.some(isMatch)) return { error: 'not_withdrawn' };
 
   // Er det ANDRE trukne rader igjen i kampen etter denne angringen, gjelder
   // alene-valget fortsatt og skal bli stående: en fourball der begge lagene

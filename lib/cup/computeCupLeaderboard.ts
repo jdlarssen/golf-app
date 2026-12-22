@@ -11,13 +11,15 @@
 // uten å mocke games/game_players/scores.
 //
 import type { CupMatchWithdrawal } from './cupWithdrawalOutcome';
-import { DEFAULT_TIE_POINTS, DEFAULT_WIN_POINTS } from './pointsToWin';
+import { DEFAULT_TIE_POINTS, DEFAULT_WIN_POINTS, resolveMatchPoints } from './pointsToWin';
 
 // Point-tildelings-regel (matcher PGA/European Tour-ryder-cup-tradisjon):
 //   - winnerSide === 1 → 1 point til team 1
 //   - winnerSide === 2 → 1 point til team 2
 //   - winnerSide === 'tied' (AS) → 0,5 til hvert lag
 //   - result === null (matchen ikke ferdig) → 0 til begge
+// 1 og 0,5 er standarden: cupen kan ha egne vekter (#1441), og en kamp kan ha
+// egne poeng (#3174).
 
 export type CupMatchInput = {
   gameId: string;
@@ -101,6 +103,18 @@ export type CupMatchInput = {
    * En eksplisitt `false` er et valg og gir `false` her.
    */
   playOnChoicePending?: boolean;
+  /**
+   * #3174: kampens egne poeng (`games.cup_win_points`/`cup_tie_points`).
+   * `null`/`undefined` = cupens verdi, hver for seg.
+   */
+  winPoints?: number | null;
+  tiePoints?: number | null;
+  /**
+   * #3174: rundekortet (`games.is_round_card`), scorekortet gruppa fører og
+   * kampene leser slagene fra. Det er ingen kamp: `computeCupLeaderboard`
+   * holder det utenfor radene, tellingene og poengene.
+   */
+  isRoundCard?: boolean;
 };
 
 /**
@@ -216,30 +230,33 @@ export type CupLeaderboardResult = {
 
 function pointsForMatch(
   input: CupMatchInput,
-  winPoints: number,
-  tiePoints: number,
+  cup: { winPoints: number; tiePoints: number },
 ): { team1: number; team2: number } {
   const decision = cupMatchDecision(input);
   if (!decision) return { team1: 0, team2: 0 };
-  if (decision.winnerSide === 1) return { team1: winPoints, team2: 0 };
-  if (decision.winnerSide === 2) return { team1: 0, team2: winPoints };
-  return { team1: tiePoints, team2: tiePoints };
+  const points = resolveMatchPoints(input, cup);
+  if (decision.winnerSide === 1) return { team1: points.winPoints, team2: 0 };
+  if (decision.winnerSide === 2) return { team1: 0, team2: points.winPoints };
+  return { team1: points.tiePoints, team2: points.tiePoints };
 }
 
 export function computeCupLeaderboard(
   tournament: TournamentInput,
-  matches: CupMatchInput[],
+  cupGames: CupMatchInput[],
   sideAwards: CupSideAwardInput[] = [],
 ): CupLeaderboardResult {
-  const winPoints = tournament.win_points ?? DEFAULT_WIN_POINTS;
-  const tiePoints = tournament.tie_points ?? DEFAULT_TIE_POINTS;
+  const cupPoints = {
+    winPoints: tournament.win_points ?? DEFAULT_WIN_POINTS,
+    tiePoints: tournament.tie_points ?? DEFAULT_TIE_POINTS,
+  };
+  const matches = cupGames.filter((game) => !game.isRoundCard);
 
   let team1Points = 0;
   let team2Points = 0;
   let finished = 0;
 
   const summarized: CupMatchSummary[] = matches.map((m) => {
-    const pts = pointsForMatch(m, winPoints, tiePoints);
+    const pts = pointsForMatch(m, cupPoints);
     team1Points += pts.team1;
     team2Points += pts.team2;
     // #1814: en kamp avgjort ved trekk teller som ferdig — den skal aldri
