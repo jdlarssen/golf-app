@@ -1241,6 +1241,8 @@ export type Database = {
           course_id: string | null
           created_at: string
           created_by: string | null
+          cup_tie_points: number | null
+          cup_win_points: number | null
           delivered_outside_window: boolean
           ended_at: string | null
           entry_fee_kr: number
@@ -1252,8 +1254,11 @@ export type Database = {
           group_id: string | null
           hcp_allowance_pct: number
           hcp_max_strokes: number | null
+          hole_from: number
           hole_segment: string
+          hole_to: number
           id: string
+          is_round_card: boolean
           league_round_id: string | null
           let_friends_skip_gate: boolean
           mode_config: NonNullable<Json>
@@ -1303,6 +1308,8 @@ export type Database = {
           course_id?: string | null
           created_at?: string
           created_by?: string | null
+          cup_tie_points?: number | null
+          cup_win_points?: number | null
           delivered_outside_window?: boolean
           ended_at?: string | null
           entry_fee_kr?: number
@@ -1314,8 +1321,11 @@ export type Database = {
           group_id?: string | null
           hcp_allowance_pct?: number
           hcp_max_strokes?: number | null
+          hole_from?: number
           hole_segment?: string
+          hole_to?: number
           id?: string
+          is_round_card?: boolean
           league_round_id?: string | null
           let_friends_skip_gate?: boolean
           mode_config?: NonNullable<Json>
@@ -1363,6 +1373,8 @@ export type Database = {
           course_id?: string | null
           created_at?: string
           created_by?: string | null
+          cup_tie_points?: number | null
+          cup_win_points?: number | null
           delivered_outside_window?: boolean
           ended_at?: string | null
           entry_fee_kr?: number
@@ -1374,8 +1386,11 @@ export type Database = {
           group_id?: string | null
           hcp_allowance_pct?: number
           hcp_max_strokes?: number | null
+          hole_from?: number
           hole_segment?: string
+          hole_to?: number
           id?: string
+          is_round_card?: boolean
           league_round_id?: string | null
           let_friends_skip_gate?: boolean
           mode_config?: NonNullable<Json>
