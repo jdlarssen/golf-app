@@ -40,7 +40,8 @@ create policy "course position reports read own"
   on public.course_position_reports for select to authenticated
   using (user_id = (select auth.uid()));
 
-revoke insert, update, delete on public.course_position_reports from anon, authenticated;
+revoke all on public.course_position_reports from anon;
+revoke insert, update, delete on public.course_position_reports from authenticated;
 
 -- ── 2. Account deletion ─────────────────────────────────────────────────────
 -- 0259's function, with the reports among the personal rows.
