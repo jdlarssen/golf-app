@@ -21,6 +21,7 @@ import {
   type LiveBoardRow,
   type LiveBoardUnit,
 } from './liveBoard';
+import { FULL_ROUND } from '@/lib/scoring/holeSegment';
 
 // Type A (#2253): the live board's own logic — movement since the previous
 // hole, the last five holes, the gap to the lead and when there is no board.
@@ -40,6 +41,8 @@ function game(overrides: Partial<LiveBoardGame> = {}): LiveBoardGame {
     mode_config: STABLEFORD,
     status: 'active',
     score_visibility: 'live',
+    hole_from: 1,
+    hole_to: 18,
     league_round_id: null,
     ...overrides,
   };
@@ -159,7 +162,7 @@ describe('computeLiveBoard — the last five holes', () => {
 
   it('a shotgun group (#2286): the last five in the order played, not by hole number', () => {
     const b = board({
-      game: game({ start_type: 'shotgun', hole_segment: 'full' }),
+      game: game({ start_type: 'shotgun', hole_from: 1, hole_to: 18 }),
       players: [player('p')],
       scores: card('p', { 14: 4, 15: 4, 16: 5, 17: 3, 18: 4, 1: 6 }),
     });
@@ -505,7 +508,7 @@ describe('comparableGap (#2286) — the one rule for comparing two rows', () => 
 describe('withoutLatestHolePerPlayer', () => {
   it('in a shotgun (#2286) the latest hole is the last one in the order played', () => {
     const rows = card('p', { 17: 4, 18: 4, 1: 4 });
-    expect(withoutLatestHolePerPlayer(rows, 'full', 'shotgun').map((r) => r.hole_number)).toEqual([17, 18]);
+    expect(withoutLatestHolePerPlayer(rows, FULL_ROUND, 'shotgun').map((r) => r.hole_number)).toEqual([17, 18]);
     // First tee: the highest hole number is the latest (`card` lists holes in number order).
     expect(withoutLatestHolePerPlayer(rows).map((r) => r.hole_number)).toEqual([1, 17]);
   });
@@ -529,7 +532,7 @@ describe('liveBoardStripAction — the strip’s button', () => {
   const base = {
     gameId: 'g1',
     status: 'active' as const,
-    holeSegment: 'full' as const,
+    holeRange: { from: 1, to: 18 },
     requirePeerApproval: false,
     viewer: playing,
     viewerScores: card('me', { 1: 4, 2: 5, 3: null as unknown as number, 4: 4 }),
@@ -546,7 +549,7 @@ describe('liveBoardStripAction — the strip’s button', () => {
   it('points to «Lever scorekort» when every hole in the segment is filled', () => {
     const allFront = card('me', Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, 4])));
     expect(
-      liveBoardStripAction({ ...base, holeSegment: 'front9', viewerScores: allFront }),
+      liveBoardStripAction({ ...base, holeRange: { from: 1, to: 9 }, viewerScores: allFront }),
     ).toEqual({ kind: 'submit', href: '/games/g1/submit' });
   });
 
@@ -572,7 +575,7 @@ describe('liveBoardStripAction — a team’s filled holes (#2316)', () => {
   const base = {
     gameId: 'g1',
     status: 'active' as const,
-    holeSegment: 'full' as const,
+    holeRange: { from: 1, to: 18 },
     requirePeerApproval: false,
     viewer: playing,
     // The scramble captain owns the team's rows: the teammate has none of their own.
@@ -591,7 +594,7 @@ describe('liveBoardStripAction — a team’s filled holes (#2316)', () => {
     expect(
       liveBoardStripAction({
         ...base,
-        holeSegment: 'front9',
+        holeRange: { from: 1, to: 9 },
         filledHoles: [1, 2, 3, 4, 5, 6, 7, 8, 9],
       }),
     ).toEqual({ kind: 'submit', href: '/games/g1/submit' });
@@ -612,7 +615,7 @@ describe('liveBoardStripAction — a shotgun group (#2286)', () => {
       liveBoardStripAction({
         gameId: 'g1',
         status: 'active',
-        holeSegment: 'full',
+        holeRange: { from: 1, to: 18 },
         startType: 'shotgun',
         requirePeerApproval: false,
         viewer: { submitted_at: null, approved_at: null, withdrawn_at: null },

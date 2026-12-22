@@ -69,7 +69,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nameInitials } from '../../../../lib/names/initials';
 import { deliveryCoversWholeTeam, queueGateCards } from '../../../../lib/games/teamDelivery';
-import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
+import { halfForRange } from '../../../../lib/scoring/holeSegment';
 import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
 import { resolveScorecardStamp } from '../../../../lib/scorecard/scorecardStamp';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
@@ -239,7 +239,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // bundel skrives ingen telling: `queued` står på `null`, og knappen er sperret.
   const bundleKnown = bundle != null;
   const frozenSibling =
-    bundle?.game.holeSegment === 'back9' ? (bundle.segmentSibling?.gameId ?? null) : null;
+    bundle != null && halfForRange(bundle.game.holeRange) === 'back9'
+      ? (bundle.segmentSibling?.gameId ?? null)
+      : null;
   const blockingGames = useRef<readonly string[] | null>(null);
   useLayoutEffect(() => {
     blockingGames.current = !bundleKnown ? null : frozenSibling ? [gameId, frozenSibling] : [gameId];
@@ -257,7 +259,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       : (queueGateCards({
           userId,
           gameMode: bundle.game.gameMode as GameMode,
-          holeSegment: bundle.game.holeSegment as HoleSegment,
+          holeRange: bundle.game.holeRange,
           myTeamNumber: bundle.players.find((player) => player.userId === userId)?.teamNumber ?? null,
           sibling: bundle.segmentSibling ?? null,
           mateIds: flightDeliveryFor(bundle, localScores, userId).map((player) => player.userId),
@@ -403,7 +405,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // «Lever» ellers ville stått (#1466). Hele runden leveres fra andre halvdel.
   const bridge = bridgeHole(bundle);
   const wholeRound =
-    bundle.game.holeSegment === 'back9' &&
+    halfForRange(bundle.game.holeRange) === 'back9' &&
     bundle.segmentSibling != null &&
     bundle.segmentSibling.mySubmittedAt == null;
 

@@ -57,7 +57,7 @@ import {
   resolveFormatContentKey,
 } from '@/lib/games/formatLabel';
 import { getRatingForGender, playerTee } from '@/lib/games/teeRating';
-import { holeCountForSegment } from '@/lib/games/holeScope';
+import { holeCountForRange } from '@/lib/games/holeScope';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain';
 import { playingHandicap } from '@/lib/scoring/courseHandicap';
 import { markReadOnVisit, settleOnVisit } from '@/lib/notifications/markRead';
@@ -118,6 +118,7 @@ import { START_REFUSAL_CODES, startErrorMessageArgs } from '@/lib/games/startErr
 import { ChevronRightIcon } from '@/components/icons';
 import { playerName } from '@/lib/names/playerName';
 import { embedSnippetHeight } from '@/lib/embed/embedHeight';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 /**
  * Audit 2026-11-20: the page's one uncached games read (see the Promise.all
@@ -1002,7 +1003,7 @@ export default async function GameHomePage({
               </p>
               {teeBox && (
                 <p className="mt-1 text-xs text-muted">
-                  {t('holeCount', { count: holeCountForSegment(game.hole_segment) })}
+                  {t('holeCount', { count: holeCountForRange(holeRangeForGame(game)) })}
                   {playerRating ? ` · Par ${playerRating.par}` : ''}
                   {teeBox.length_meters
                     ? ` · ${formatLengthMeters(teeBox.length_meters, locale)} m`
@@ -1444,7 +1445,7 @@ export default async function GameHomePage({
                   approvedAt={me.approved_at}
                   requirePeerApproval={game.require_peer_approval}
                   leagueFlight={game.league_round_id != null}
-                  holeSegment={game.hole_segment}
+                  holeRange={holeRangeForGame(game)}
                   startType={gwp.game.start_type ?? 'first_tee'}
                   tournamentId={game.tournament_id}
                   gameMode={game.game_mode}

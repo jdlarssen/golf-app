@@ -186,7 +186,7 @@ export function resolveScorecardLayout(
   revealActive: boolean,
   fmt: ColumnFormatter,
   /**
-   * #2941: the holes in scope (`holesForSegment`), with par per tee. A new
+   * #2941: the holes in scope (`holesForRange`), with par per tee. A new
    * match gives the higher par extra strokes over them, as the engine does.
    * Empty (the default) gives no par strokes.
    */

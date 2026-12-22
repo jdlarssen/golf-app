@@ -543,7 +543,7 @@ describe('calendarEvent — «Legg til i kalender» (#2255 PR 2)', () => {
   });
 
   it('9 hull: 2 t 15 min', () => {
-    const bundle = bundleWith({ scheduledTeeOffAt: teeOff, holeSegment: 'back9' }, []);
+    const bundle = bundleWith({ scheduledTeeOffAt: teeOff, holeRange: { from: 10, to: 18 } }, []);
     expect(calendarEvent(bundle)?.endDate).toBe('2026-10-03T09:45:00.000Z');
   });
 

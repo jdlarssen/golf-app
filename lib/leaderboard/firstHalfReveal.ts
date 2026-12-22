@@ -58,7 +58,7 @@ export type FirstHalfTableView = 'full' | 'waiting' | 'first-half';
  * Klippe-avgjørelsen for resultattabellen.
  *
  * `gateOpen` er `isFrontNineOpen(...)` for spillets egne første-halvdel-hull
- * (`firstHalfHoleNumbersForSegment`). Den holdes utenfor med vilje: porten
+ * (`firstHalfHoleNumbersForRange`). Den holdes utenfor med vilje: porten
  * trenger spillere og slag, og denne funksjonen skal kunne testes på fire
  * enkle verdier.
  *

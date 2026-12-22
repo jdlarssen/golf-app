@@ -13,7 +13,7 @@
  */
 
 import { buildCupRoster, type CupRosterGame, type CupRosterPlayer } from '../cup/cupRoster';
-import { holesForSegment, type HoleSegment } from '../scoring/holeSegment';
+import { holesForRange, type HoleRange } from '../scoring/holeSegment';
 import { isSingleFlightGame, type FlightPlayer } from './flightScope';
 import { isAlternateShotMatchplay, type GameMode } from '../scoring/modes/types';
 
@@ -334,7 +334,7 @@ export type GirClaimInput = { gameId: string; holeNumber: number; userId: string
 export type GirSumGame = CupRosterGame & {
   id: string;
   gameMode: GameMode;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   /** A derived game (0151) reports nothing; its host does. */
   sourceGameId: string | null;
 };
@@ -363,11 +363,11 @@ export type GirHoleSum = {
  * longest-drive boxes both ask it.
  */
 export function cupMatchReportsHole(
-  game: Pick<GirSumGame, 'sourceGameId' | 'holeSegment'>,
+  game: Pick<GirSumGame, 'sourceGameId' | 'holeRange'>,
   holeNumber: number,
 ): boolean {
   if (game.sourceGameId != null) return false;
-  return holesForSegment([{ number: holeNumber }], game.holeSegment).length > 0;
+  return holesForRange([{ number: holeNumber }], game.holeRange).length > 0;
 }
 
 /**

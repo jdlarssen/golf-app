@@ -1,4 +1,4 @@
-import { holesForSegment, type HoleSegment } from '@/lib/scoring/holeSegment';
+import { holeRangeForGame, holesForRange } from '@/lib/scoring/holeSegment';
 import { PERSONALLY_SCORED_CUP_GAME_MODES, type CupPerformanceGame } from './computeCupAwards';
 import { computeCupMatchDisplayResult } from './cupMatchDisplayResult';
 import { toCupMatchGameMode } from './cupMatchGameMode';
@@ -48,8 +48,8 @@ export type CupMatchGameRow = {
   game_mode: string;
   mode_config: unknown;
   tournament_match_label: string | null;
-  /** `NOT NULL DEFAULT 'full'` i DB — leses defensivt (`?? 'full'`) uansett. */
-  hole_segment: string;
+  hole_from: number;
+  hole_to: number;
   source_game_id: string | null;
   score_visibility: string;
   /** #1814: 30-minutters-fristen konvoluttregelen måler trekket mot. */
@@ -125,10 +125,8 @@ function buildPerformanceGame(
 export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
   const { game, players, scores, unknownLabel } = input;
 
-  // #1441 (D1/D2): hull-i-scope for matchen — 'full' (dagens oppførsel) med
-  // mindre bunt-genereringen satte front9/back9.
-  const segment = (game.hole_segment as HoleSegment | undefined) ?? 'full';
-  const holes = holesForSegment(input.courseHoles, segment);
+  // #1441/#3174: bare hullene kampen teller.
+  const holes = holesForRange(input.courseHoles, holeRangeForGame(game));
 
   // Per side: alle spillere med team_number 1 eller 2. Singles har 1 per side,
   // lag-format (fourball/foursomes/greensome/chapman/gruesome/best_ball) har 2.

@@ -1,7 +1,6 @@
 import type { GameStatus } from '@/lib/games/status';
 import type { GameForHole } from '@/lib/games/getGameWithPlayers';
 import type { TeeBoxRatings } from '@/lib/games/teeRating';
-import type { HoleSegment } from '@/lib/scoring';
 
 export type GameRow = {
   id: string;
@@ -67,7 +66,8 @@ export type GameRow = {
     | null;
   /** #1441: limits the game to holes 1-9/10-18 — drives the holeCount copy
    *  + the segment-aware CTA thread further down. */
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   /**
    * #1441: non-null when this game is DERIVED from another game in the same
    * cup bundle (e.g. a back9 singles match derived from the back9 best-ball
@@ -102,7 +102,8 @@ const GAME_ROW_COLUMNS: Record<keyof GameRow, string> = {
   courses: 'courses(name)',
   tee_boxes:
     'tee_boxes(name, length_meters, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)',
-  hole_segment: 'hole_segment',
+  hole_from: 'hole_from',
+  hole_to: 'hole_to',
   source_game_id: 'source_game_id',
 };
 

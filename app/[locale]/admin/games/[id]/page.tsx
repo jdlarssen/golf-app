@@ -43,7 +43,7 @@ import { ScorecardTable } from '@/app/[locale]/games/[id]/_components/ScorecardT
 import { LiveFollowControl } from '@/app/[locale]/games/[id]/(home)/LiveFollowControl';
 import { fetchScorecardReviewData } from '@/lib/games/scorecardReviewData';
 import type { ScoringGender } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { ReopenGameButton } from './ReopenGameButton';
 import { RegistrationOverviewSection } from './RegistrationOverviewSection';
 import { BetalingOverviewSection } from './BetalingOverviewSection';
@@ -133,7 +133,8 @@ type GameRow = {
   course_id: string;
   tee_box_id: string;
   // #1586: segment-filter for review-kortene (front9/back9-spill, #1441).
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   /** #1441: a derived game reads its host's scores; the prize-giving's result build needs it. */
   source_game_id: string | null;
   // #2268: a shotgun round has no hole gaps on the desk, and its groups count
@@ -309,7 +310,7 @@ export default async function GameDetailPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, league_round_id, source_game_id, mode_config, hcp_allowance_pct, require_peer_approval, course_id, tee_box_id, hole_segment, start_type, started_at, ended_at, scheduled_tee_off_at, timezone, created_at, side_tournament_enabled, side_ld_count, side_ctp_count, registration_mode, registration_type, short_id, signups_closed_at, signup_deadline, entry_fee_kr, spectate_token, prizes, created_by, courses(name), tee_boxes(name)',
+      'id, name, status, game_mode, league_round_id, source_game_id, mode_config, hcp_allowance_pct, require_peer_approval, course_id, tee_box_id, hole_from, hole_to, start_type, started_at, ended_at, scheduled_tee_off_at, timezone, created_at, side_tournament_enabled, side_ld_count, side_ctp_count, registration_mode, registration_type, short_id, signups_closed_at, signup_deadline, entry_fee_kr, spectate_token, prizes, created_by, courses(name), tee_boxes(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -1200,7 +1201,7 @@ async function buildSections({
                         holes={review.holes}
                         scores={review.scoresByHolder.get(p.user_id) ?? new Map()}
                         teeGender={p.tee_gender}
-                        holeSegment={game.hole_segment}
+                        holeRange={holeRangeForGame(game)}
                       />
                     </details>
                   )}
@@ -1464,7 +1465,7 @@ async function PultBody({
     players,
     scores: progress,
     mode: game.game_mode,
-    holeSegment: game.hole_segment,
+    holeRange: holeRangeForGame(game),
     startType: game.start_type,
   };
 
@@ -1558,7 +1559,7 @@ async function PultBody({
         }
         gaps={gaps}
       />
-      <FlightProgressList groups={groups} holeSegment={game.hole_segment} />
+      <FlightProgressList groups={groups} holeRange={holeRangeForGame(game)} />
       {s.submittedCard}
       <div className="mt-4 px-1 text-center">
         <SmartLink

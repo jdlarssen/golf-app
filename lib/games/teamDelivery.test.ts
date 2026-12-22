@@ -29,7 +29,7 @@ describe('queueGateCards (K11-3)', () => {
   const base = {
     userId: 'me',
     gameMode: 'singles_matchplay' as GameMode,
-    holeSegment: 'full' as const,
+    holeRange: { from: 1, to: 18 },
     myTeamNumber: null,
     sibling: null,
     mateIds: ['mate'],
@@ -40,22 +40,22 @@ describe('queueGateCards (K11-3)', () => {
     ['a one-ball team format without a team: my cards', { ...base, gameMode: 'greensome_matchplay' as GameMode }, ['me', 'mate']],
     [
       'a back9 host with a one-ball team sibling where I have a team: the whole team',
-      { ...base, holeSegment: 'back9' as const, sibling: { gameMode: 'foursomes_matchplay' as GameMode, myTeamNumber: 2 } },
+      { ...base, holeRange: { from: 10, to: 18 }, sibling: { gameMode: 'foursomes_matchplay' as GameMode, myTeamNumber: 2 } },
       null,
     ],
     [
       'a back9 host with a per-player sibling: my cards',
-      { ...base, holeSegment: 'back9' as const, sibling: { gameMode: 'best_ball' as GameMode, myTeamNumber: 2 } },
+      { ...base, holeRange: { from: 10, to: 18 }, sibling: { gameMode: 'best_ball' as GameMode, myTeamNumber: 2 } },
       ['me', 'mate'],
     ],
     [
       'a back9 host with a team sibling where I have no team: my cards',
-      { ...base, holeSegment: 'back9' as const, sibling: { gameMode: 'foursomes_matchplay' as GameMode, myTeamNumber: null } },
+      { ...base, holeRange: { from: 10, to: 18 }, sibling: { gameMode: 'foursomes_matchplay' as GameMode, myTeamNumber: null } },
       ['me', 'mate'],
     ],
     [
       'a front9 game never cascades: my cards',
-      { ...base, holeSegment: 'front9' as const, sibling: { gameMode: 'foursomes_matchplay' as GameMode, myTeamNumber: 2 } },
+      { ...base, holeRange: { from: 1, to: 9 }, sibling: { gameMode: 'foursomes_matchplay' as GameMode, myTeamNumber: 2 } },
       ['me', 'mate'],
     ],
   ])('%s', (_label, args, expected) => {

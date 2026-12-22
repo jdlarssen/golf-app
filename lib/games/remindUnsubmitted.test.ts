@@ -16,7 +16,7 @@ import {
  *
  * Det denne fila bevisst IKKE re-asserterer: selve mål-predikatet
  * (`selectDeliveryReminderTargets`) og hull-tellingen per segment
- * (`holeCountForSegment`) har egne Type A-suiter. Her testes at kjernen KOBLER
+ * (`holeCountForRange`) har egne Type A-suiter. Her testes at kjernen KOBLER
  * dem riktig — riktig `expectedHoles` inn, riktig søsken-sett inn, riktig
  * utvalg ut — og alt som bare finnes her: `lastRemindedAt`, de to
  * blokkerings-grunnene, og stemplingen.
@@ -41,7 +41,8 @@ type GameRow = {
   name: string;
   status: string;
   game_mode: string;
-  hole_segment: 'full' | 'front9' | 'back9';
+  hole_from: number;
+  hole_to: number;
   tournament_id: string | null;
   scheduled_tee_off_at: string | null;
   created_at: string | null;
@@ -159,7 +160,8 @@ beforeEach(() => {
       name: 'Tirsdagsrunden',
       status: 'active',
       game_mode: 'stableford',
-      hole_segment: 'full',
+      hole_from: 1,
+      hole_to: 18,
       tournament_id: null,
       scheduled_tee_off_at: '2026-09-02T08:00:00+00:00',
       created_at: '2026-09-01T18:00:00+00:00',
@@ -234,7 +236,7 @@ describe('previewReminder — antall', () => {
   });
 
   it('et front9-spill er «ferdig» ved 9 hull, ikke 18 (#1441)', async () => {
-    db.game = { ...db.game!, hole_segment: 'front9' };
+    db.game = { ...db.game!, hole_from: 1, hole_to: 9 };
     db.scores = [...holes('ferdig', 9), ...holes('midt-i', 4)];
 
     const result = await previewReminder(GAME_ID);
@@ -433,7 +435,7 @@ describe('sendReminders — stempling', () => {
 
 describe('sendReminders — split-dag (#1466)', () => {
   beforeEach(() => {
-    db.game = { ...db.game!, hole_segment: 'front9', tournament_id: 'cup-1' };
+    db.game = { ...db.game!, hole_from: 1, hole_to: 9, tournament_id: 'cup-1' };
     db.players = [player('begge-halvdeler'), player('kun-front9')];
     db.scores = [...holes('begge-halvdeler', 9), ...holes('kun-front9', 9)];
   });
@@ -473,7 +475,7 @@ describe('sendReminders — split-dag (#1466)', () => {
   });
 
   it('spør ikke etter søsken i det hele tatt for et vanlig 18-hulls spill', async () => {
-    db.game = { ...db.game!, hole_segment: 'full', tournament_id: 'cup-1' };
+    db.game = { ...db.game!, hole_from: 1, hole_to: 18, tournament_id: 'cup-1' };
     db.scores = [...holes('begge-halvdeler', 18), ...holes('kun-front9', 18)];
 
     await sendReminders(GAME_ID);

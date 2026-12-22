@@ -107,7 +107,7 @@ const mockState: {
 } = {
   unread: 0,
   online: true,
-  list: { version: 4, cards: [], lastRound: null, fetchedAt: '' },
+  list: { version: 5, cards: [], lastRound: null, fetchedAt: '' },
   cached: undefined,
   bundles: {},
   leagues: { ok: true, joinable: [], leagues: [] },
@@ -156,7 +156,7 @@ const CARDS = [
 ];
 
 const LIST: HomeList = {
-  version: 4,
+  version: 5,
   cards: CARDS,
   lastRound: { gameId: 'last', brutto: 88, netto: 76, teamBall: false },
   fetchedAt: '2026-09-29T09:00:00.000Z',
@@ -710,6 +710,8 @@ describe('«Ligaene dine» (#2638, tegning 1)', () => {
       game_mode: 'stableford',
       mode_config: { kind: 'stableford', team_size: 1, points_table: 'standard' },
       hole_segment: 'full',
+      hole_from: 1,
+      hole_to: 18,
       start_type: 'first_tee',
       source: 'club',
       cta: 'direct',
@@ -795,6 +797,8 @@ describe('«Ligaene dine» (#2638, tegning 1)', () => {
               game_mode: 'stableford',
               mode_config: { kind: 'stableford', team_size: 1, points_table: 'standard' },
               hole_segment: 'full',
+              hole_from: 1,
+              hole_to: 18,
               start_type: 'first_tee',
               source: 'club',
               cta: 'direct',

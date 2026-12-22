@@ -39,6 +39,7 @@ import {
   type TeamCard,
 } from './teamPlay';
 import { teamNameOf } from './teamDisplay';
+import { isFullRound } from '../../../../lib/scoring/holeSegment';
 
 export interface PlayerCard {
   /** Kortets eier i rosteret. */
@@ -191,7 +192,7 @@ function netPercentFor(opts: {
   const full = owner.player.fullCourseHandicap;
   const frozen = owner.player.courseHandicap;
   if (opts.revealActive || opts.teamCard) return null;
-  if (bundle.game.holeSegment !== 'full') return null;
+  if (!isFullRound(bundle.game.holeRange)) return null;
   if (full == null || frozen == null) return null;
   if (DIFFERENCE_MATCH_MODES.has(mode)) return null;
   const cfg = asModeConfig(mode, bundle.game.modeConfig);

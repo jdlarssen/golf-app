@@ -96,7 +96,8 @@ beforeEach(() => {
       name: 'Lørdagsrunden',
       status: 'active',
       game_mode: 'stableford',
-      hole_segment: 'full',
+      hole_from: 1,
+      hole_to: 18,
       start_type: 'first_tee',
     },
     // Tore skipped hole 10; Ola is up to date.

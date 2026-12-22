@@ -21,12 +21,12 @@ import {
 } from '@/lib/leaderboard/navContext';
 import { formatOtherGendersPar } from '@/lib/games/parDisplay';
 import {
-  isHoleInSegment,
-  firstHalfHoleNumbersForSegment,
-  hiddenHoleNumbersForSegment,
-  lastHoleForSegment,
+  isHoleInRange,
+  firstHalfHoleNumbersForRange,
+  hiddenHoleNumbersForRange,
+  lastHoleForRange,
 } from '@/lib/games/holeScope';
-import type { HoleSegment } from '@/lib/scoring';
+import type { HoleRange } from '@/lib/scoring/holeSegment';
 import { bestBallBoardInput } from '@/lib/leaderboard/bestBallInput';
 import { teamHeadline } from '@/lib/leaderboard/vsPar';
 import { formatVsPar } from '@/lib/scoring/scoreTone';
@@ -53,7 +53,7 @@ export async function DrilldownBody({
   mode,
   isActive,
   requestedTeam,
-  holeSegment,
+  holeRange,
   navContext,
 }: {
   gameId: string;
@@ -61,7 +61,7 @@ export async function DrilldownBody({
   mode: LeaderboardMode;
   isActive: boolean;
   requestedTeam: number | null;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   /** Back-context forwarded from the leaderboard (#1517). */
   navContext?: LeaderboardNavContext;
 }) {
@@ -80,10 +80,10 @@ export async function DrilldownBody({
   // er et rent pass-through, bit-identisk med før. Filtrert på råradene, før
   // den delte best ball-inputen (#2217).
   const scopedHoleRows = rawHoles.filter((h) =>
-    isHoleInSegment(h.hole_number, holeSegment),
+    isHoleInRange(h.hole_number, holeRange),
   );
   const scopedScoreRows = rawScores.filter((s) =>
-    isHoleInSegment(s.hole_number, holeSegment),
+    isHoleInRange(s.hole_number, holeRange),
   );
 
   // WD (#386, #2217): samme input som tavla — en trukket spiller og slagene
@@ -112,7 +112,7 @@ export async function DrilldownBody({
   // Active rounds: clip to the segment's first half so second-half suspense
   // stays intact. Matches state #3.5 on the leaderboard view ('full' → 1-9,
   // byte-identical to the old hardcoded clip).
-  const firstHalf = new Set(firstHalfHoleNumbersForSegment(holeSegment));
+  const firstHalf = new Set(firstHalfHoleNumbersForRange(holeRange));
   const holes = isActive
     ? scopedHoles.filter((h) => firstHalf.has(h.holeNumber))
     : scopedHoles;
@@ -147,7 +147,7 @@ export async function DrilldownBody({
       mode={mode}
       isActive={isActive}
       view={view}
-      holeSegment={holeSegment}
+      holeRange={holeRange}
       navContext={navContext}
       frozenHandicapByUser={frozenHandicapByUser}
       teamNames={parseTeamNames(gwp.game.team_names)}
@@ -164,7 +164,7 @@ function DrilldownView({
   mode,
   isActive,
   view,
-  holeSegment,
+  holeRange,
   navContext,
   frozenHandicapByUser,
   teamNames,
@@ -173,7 +173,7 @@ function DrilldownView({
   mode: LeaderboardMode;
   isActive: boolean;
   view: BestBallDrilldown;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   navContext?: LeaderboardNavContext;
   frozenHandicapByUser: ReadonlyMap<string, number>;
   /** #2479: the teams' names; a team without one is «Lag N». */
@@ -189,8 +189,8 @@ function DrilldownView({
   // 10–18 i et fullt spill, 6–9 i et front9-spill, 15–18 i et back9-spill.
   // Teksten må følge segmentet; ellers lover kortet hull som hører til
   // søsterspillet på en splittet cup-dag og aldri dukker opp her. Spennet
-  // har ett hjem (`hiddenHoleNumbersForSegment`), delt med tavla (#2579).
-  const hiddenHoles = hiddenHoleNumbersForSegment(holeSegment);
+  // har ett hjem (`hiddenHoleNumbersForRange`), delt med tavla (#2579).
+  const hiddenHoles = hiddenHoleNumbersForRange(holeRange);
   const hiddenFrom = hiddenHoles[0];
   const hiddenTo = hiddenHoles[hiddenHoles.length - 1];
 
@@ -298,10 +298,10 @@ function DrilldownView({
           </>
         )}
 
-        {isActive ? (
+        {isActive && hiddenHoles.length > 0 ? (
           <div className="mx-4 mt-5 rounded-2xl border border-dashed border-border bg-surface px-5 py-6 text-center">
             <p className="font-serif text-[16px] font-medium text-text">
-              {t('hiddenBackNineHeading', { last: lastHoleForSegment(holeSegment) })}
+              {t('hiddenBackNineHeading', { last: lastHoleForRange(holeRange) })}
             </p>
             <p className="mt-2 text-xs text-muted">
               {t('hiddenBackNineSub', { from: hiddenFrom, to: hiddenTo })}

@@ -99,7 +99,8 @@ describe('buildModeResultFromData', () => {
       game_mode: 'best_ball',
       mode_config: { team_size: 2 } as unknown as GameForScoring['mode_config'],
       course_id: 'course-1',
-      hole_segment: 'back9',
+      hole_from: 10,
+      hole_to: 18,
     };
     const scores: ScoreRow[] = [
       ...[1, 2, 3].map((h) => scoreRow('p1', h, 9)),
@@ -129,6 +130,8 @@ describe('buildModeResultFromData', () => {
     game_mode: 'solo_strokeplay',
     mode_config: { kind: 'solo_strokeplay', team_size: 1 },
     course_id: 'course-1',
+    hole_from: 1,
+    hole_to: 18,
   };
   const solo = { ...player('p1', 1), team_number: null, flight_number: null };
 
@@ -148,6 +151,8 @@ describe('buildModeResultFromData', () => {
       game_mode: 'best_ball',
       mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 },
       course_id: 'course-1',
+      hole_from: 1,
+      hole_to: 18,
     };
     const result = buildModeResultFromData(
       game,

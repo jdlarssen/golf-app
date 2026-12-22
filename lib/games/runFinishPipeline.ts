@@ -18,7 +18,6 @@ import { logAdminEvent } from '@/lib/admin/auditLog';
 import { firstName } from '@/lib/firstName';
 import type { EndGameActor } from '@/lib/games/endGameCore';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
 
 /**
  * The server-owned TAIL of a game finish (#1856, N6c) — everything that has to
@@ -92,7 +91,8 @@ export type FinishPipelineGame = {
   course_id: string;
   game_mode: GameMode;
   mode_config: GameModeConfig;
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   /** #2712: a league flight; the result mail has no placement. */
   league_round_id: string | null;
 };
@@ -235,7 +235,8 @@ export async function runFinishPipeline(
     game_mode: game.game_mode,
     mode_config: game.mode_config,
     course_id: game.course_id,
-    hole_segment: game.hole_segment,
+    hole_from: game.hole_from,
+    hole_to: game.hole_to,
   });
 
   // #941: fryser WHS score-differensial per spiller. Best-effort — se
@@ -399,7 +400,7 @@ export async function runFinishPipelineForGame(
   const { data: game, error: gameErr } = await supabase
     .from('games')
     .select(
-      'id, name, status, ended_at, created_by, course_id, game_mode, mode_config, hole_segment, league_round_id, users!games_created_by_fkey(name)',
+      'id, name, status, ended_at, created_by, course_id, game_mode, mode_config, hole_from, hole_to, league_round_id, users!games_created_by_fkey(name)',
     )
     .eq('id', gameId)
     .maybeSingle<{
@@ -411,7 +412,8 @@ export async function runFinishPipelineForGame(
       course_id: string;
       game_mode: GameMode;
       mode_config: GameModeConfig;
-      hole_segment: HoleSegment;
+      hole_from: number;
+      hole_to: number;
       league_round_id: string | null;
       users: { name: string | null } | null;
     }>();
@@ -448,7 +450,8 @@ export async function runFinishPipelineForGame(
       course_id: game.course_id,
       game_mode: game.game_mode,
       mode_config: game.mode_config,
-      hole_segment: game.hole_segment,
+      hole_from: game.hole_from,
+      hole_to: game.hole_to,
       league_round_id: game.league_round_id,
     },
     players: players ?? [],

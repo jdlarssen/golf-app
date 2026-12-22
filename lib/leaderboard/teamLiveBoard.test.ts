@@ -16,6 +16,7 @@ import {
   teamLiveBoard,
   withoutLatestHolePerTeam,
 } from './teamLiveBoard';
+import { FULL_ROUND } from '@/lib/scoring/holeSegment';
 
 // Type A (#2579): the live team board's own logic. Ranks, totals and N come
 // from the engine and from resultBoard.ts (tested there); this tests the
@@ -252,11 +253,11 @@ describe('teamLiveBoard — movement since each team’s latest hole', () => {
     // The team started on hole 17: holes 17, 18, 1, 2 are played, so hole 2 is the latest.
     const rows = [17, 18, 1, 2].map((hole_number) => ({ user_id: 'a1', hole_number, strokes: 4 }));
     expect(
-      withoutLatestHolePerTeam(rows, () => 1, 'full', 'shotgun').map((r) => r.hole_number),
+      withoutLatestHolePerTeam(rows, () => 1, FULL_ROUND, 'shotgun').map((r) => r.hole_number),
     ).toEqual([17, 18, 1]);
     // From the first tee the same rows end on hole 18.
     expect(
-      withoutLatestHolePerTeam(rows, () => 1, 'full', 'first_tee').map((r) => r.hole_number),
+      withoutLatestHolePerTeam(rows, () => 1, FULL_ROUND, 'first_tee').map((r) => r.hole_number),
     ).toEqual([17, 1, 2]);
   });
 

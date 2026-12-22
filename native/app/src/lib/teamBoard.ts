@@ -13,9 +13,9 @@
 // opplesningen er de delte reglene; best balls port og klipp er
 // `firstHalfScope`; stripas knapp er Hjem-kortets (`heroAction`).
 import {
-  firstHalfHoleNumbersForSegment,
-  hiddenHoleNumbersForSegment,
-  lastHoleForSegment,
+  firstHalfHoleNumbersForRange,
+  hiddenHoleNumbersForRange,
+  lastHoleForRange,
 } from '../../../../lib/games/holeScope';
 import { STATUS_LABELS } from '../../../../lib/games/status';
 import { showHolesColumn } from '../../../../lib/leaderboard/holesColumn';
@@ -45,7 +45,6 @@ import {
   type TeamHoleTone,
 } from '../../../../lib/leaderboard/teamLiveBoard';
 import { nameInitials } from '../../../../lib/names/initials';
-import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
 import { MODE_LABELS, type GameMode, type ModeResult } from '../../../../lib/scoring/modes/types';
 import type { ScoreTone } from '../../../../lib/scoring/scoreTone';
 import type { LocalScore } from '../data/db';
@@ -60,7 +59,7 @@ import {
 import { formatNameList, shortDisplayName, shortNamesByUserId } from './display';
 import { gateReason } from './formatGate';
 import { heroAction } from './homeHero';
-import { gameSegment } from './segmentRound';
+import { gameRange } from './segmentRound';
 import { formatMessage } from './kavalkadeCopy';
 import { teamNameOf } from './teamDisplay';
 import { firstHalfScope, hasAnyStroke, leaderboardVisibility } from './leaderboardModel';
@@ -397,7 +396,7 @@ function withoutLatestHole(bundle: GameBundle, scores: readonly LocalScore[]): L
         index,
       })),
       (userId) => teamOf.get(userId) ?? null,
-      bundle.game.holeSegment as HoleSegment,
+      bundle.game.holeRange,
     ).map((row) => row.index),
   );
   return scores.filter((_, index) => kept.has(index));
@@ -507,8 +506,8 @@ function liveBoard(
     },
     rows,
     viewerTeam,
-    halves: firstHalf ? halvesText(bundle.game) : null,
-    lock: firstHalf ? lockText(bundle.game) : null,
+    halves: firstHalf && halves(bundle.game).hidden.length > 0 ? halvesText(bundle.game) : null,
+    lock: firstHalf && halves(bundle.game).hidden.length > 0 ? lockText(bundle.game) : null,
     holeCard:
       viewerTeam === null ? null : holeCard(bundle, result, viewerTeam, firstHalf, userId, teeShots),
     teeShotCard: null,
@@ -518,11 +517,11 @@ function liveBoard(
 
 /** Hullene i første halvdel og resten, samme spenn som webbens tavle (`holeScope.ts`). */
 function halves(game: GameBundle['game']): { open: number[]; hidden: number[]; last: number } {
-  const segment = gameSegment(game);
+  const range = gameRange(game);
   return {
-    open: firstHalfHoleNumbersForSegment(segment),
-    hidden: hiddenHoleNumbersForSegment(segment),
-    last: lastHoleForSegment(segment),
+    open: firstHalfHoleNumbersForRange(range),
+    hidden: hiddenHoleNumbersForRange(range),
+    last: lastHoleForRange(range),
   };
 }
 

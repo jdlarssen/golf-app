@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
 import type { ResultSummary } from '@/lib/scoring/resultSummary';
 import { byEndedAtDesc } from './finishedOrder';
 
@@ -38,7 +37,7 @@ export type FinishedGame = {
    */
   result_summary: ResultSummary | null;
   /**
-   * #1449: split-day cup fields. `tournament_id` + `hole_segment` let the
+   * #1449: split-day cup fields. `tournament_id` + the hole range let the
    * caller pair the two host halves of one cup day into a single cup-branded
    * card. `team_number` is the viewer's own cup side (1|2) read from their
    * `game_players` row — the slim roster source, never a recomputed snapshot.
@@ -48,7 +47,8 @@ export type FinishedGame = {
    * midnight still pairs; `ended_at` is only the fallback.
    */
   tournament_id: string | null;
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   team_number: number | null;
   scheduled_tee_off_at: string | null;
   tournament: FinishedTournament | null;
@@ -88,7 +88,7 @@ export async function getFinishedGamesForUser(
   const { data, error } = await supabase
     .from('game_players')
     .select(
-      'result_summary, team_number, games!inner(id, name, ended_at, game_mode, mode_config, hole_segment, tournament_id, scheduled_tee_off_at, league_round_id, courses(name), tournament:tournaments(name, status, winner_team, team_1_name, team_2_name))',
+      'result_summary, team_number, games!inner(id, name, ended_at, game_mode, mode_config, hole_from, hole_to, tournament_id, scheduled_tee_off_at, league_round_id, courses(name), tournament:tournaments(name, status, winner_team, team_1_name, team_2_name))',
     )
     .eq('user_id', userId)
     .eq('games.status', 'finished')

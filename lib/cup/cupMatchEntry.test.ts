@@ -35,7 +35,8 @@ function entryInput(overrides: Partial<CupMatchEntryInput> = {}): CupMatchEntryI
       game_mode: 'fourball_matchplay',
       mode_config: null,
       tournament_match_label: 'Kamp 1',
-      hole_segment: 'full',
+      hole_from: 1,
+      hole_to: 18,
       source_game_id: null,
       score_visibility: 'live',
       scheduled_tee_off_at: null,
@@ -113,35 +114,24 @@ describe('buildCupMatchEntry — match-input', () => {
 });
 
 describe('buildCupMatchEntry — segment-filtrering (#1441 D1/D2)', () => {
-  it.each<[string, number]>([
-    ['full', 18],
-    ['front9', 9],
-    ['back9', 9],
-  ])('%s gir %s hull i prestasjons-inputen', (segment, expectedHoles) => {
+  it.each<[number, number, number]>([
+    [1, 18, 18],
+    [1, 9, 9],
+    [10, 18, 9],
+    [7, 12, 6],
+    [5, 5, 1],
+  ])('hull %s–%s gir %s hull i prestasjons-inputen', (from, to, expectedHoles) => {
     const { performance } = buildCupMatchEntry(
-      entryInput({ game: { ...entryInput().game, hole_segment: segment } }),
+      entryInput({ game: { ...entryInput().game, hole_from: from, hole_to: to } }),
     );
     expect(performance?.holes).toHaveLength(expectedHoles);
   });
 
   it('back9 scorer kun hull 10–18', () => {
     const { performance } = buildCupMatchEntry(
-      entryInput({ game: { ...entryInput().game, hole_segment: 'back9' } }),
+      entryInput({ game: { ...entryInput().game, hole_from: 10, hole_to: 18 } }),
     );
     expect(performance?.holes.map((h) => h.number)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18]);
-  });
-
-  // `hole_segment` er NOT NULL DEFAULT 'full' i DB; `?? 'full'` er en defensiv
-  // lesing av en manglende verdi, ikke en validering av ukjente strenger (en
-  // ukjent segment-streng ville falt gjennom `holesForSegment`s switch). Samme
-  // smalhet som før utdraget — DB-CHECK-en er det som holder verdien i unionen.
-  it('manglende segment leses defensivt som full', () => {
-    const { performance } = buildCupMatchEntry(
-      entryInput({
-        game: { ...entryInput().game, hole_segment: null as unknown as string },
-      }),
-    );
-    expect(performance?.holes).toHaveLength(18);
   });
 
   // Arvet matchplay-oppførsel: null spilte hull = «all square». Ikke innført
@@ -216,7 +206,8 @@ describe('buildCupMatchEntry — avledet kamp leser host-ens scores', () => {
           ...entryInput().game,
           id: 'derived',
           game_mode: 'singles_matchplay',
-          hole_segment: 'back9',
+          hole_from: 10,
+          hole_to: 18,
           source_game_id: 'host-game',
         },
         players: [
@@ -269,7 +260,8 @@ describe('buildCupMatchEntry — trukne rader og scoring (#1814)', () => {
             withdrawal_play_on: true,
           },
           tournament_match_label: 'Kamp 1',
-          hole_segment: 'full',
+          hole_from: 1,
+          hole_to: 18,
           source_game_id: null,
           score_visibility: 'live',
           scheduled_tee_off_at: '2026-09-10T08:00:00.000Z',
@@ -342,7 +334,8 @@ describe('buildCupMatchEntry — trukne rader og scoring (#1814)', () => {
             ...(flag === undefined ? {} : { withdrawal_play_on: flag }),
           },
           tournament_match_label: 'Kamp 1',
-          hole_segment: 'full',
+          hole_from: 1,
+          hole_to: 18,
           source_game_id: null,
           score_visibility: 'live',
           scheduled_tee_off_at: '2026-09-10T08:00:00.000Z',
@@ -369,7 +362,8 @@ describe('buildCupMatchEntry — trukne rader og scoring (#1814)', () => {
           game_mode: 'fourball_matchplay',
           mode_config: { kind: 'fourball_matchplay', team_size: 2, teams_count: 2 },
           tournament_match_label: 'Kamp 1',
-          hole_segment: 'full',
+          hole_from: 1,
+          hole_to: 18,
           source_game_id: null,
           score_visibility: 'live',
           scheduled_tee_off_at: '2026-09-10T08:00:00.000Z',
@@ -396,7 +390,8 @@ describe('buildCupMatchEntry — trukne rader og scoring (#1814)', () => {
           game_mode: 'best_ball',
           mode_config: null,
           tournament_match_label: 'Kamp 1',
-          hole_segment: 'full',
+          hole_from: 1,
+          hole_to: 18,
           source_game_id: null,
           score_visibility: 'live',
           scheduled_tee_off_at: null,
@@ -475,7 +470,8 @@ describe('buildCupMatchEntry — four-ball med trukket makker og forskjellen (#2
         withdrawal_play_on: true,
       },
       tournament_match_label: 'Kamp 1',
-      hole_segment: 'full',
+      hole_from: 1,
+      hole_to: 18,
       source_game_id: null,
       score_visibility: 'live',
       scheduled_tee_off_at: null,
@@ -508,7 +504,8 @@ describe('buildCupMatchEntry — ulik par (#2941, F17)', () => {
         game_mode: 'singles_matchplay',
         mode_config: { kind: 'singles_matchplay', team_size: 1, match_strokes: 'difference', ...modeConfig },
         tournament_match_label: 'Kamp 1',
-        hole_segment: 'full',
+        hole_from: 1,
+        hole_to: 18,
         source_game_id: null,
         score_visibility: 'live',
         scheduled_tee_off_at: null,

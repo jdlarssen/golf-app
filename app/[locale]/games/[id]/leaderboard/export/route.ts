@@ -6,7 +6,7 @@ import { getServerClient } from '@/lib/supabase/server';
 import { COURSE_HOLES_SELECT, SCORES_SELECT } from '@/lib/supabase/queryFragments';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
-import { holeNumbersForSegment } from '@/lib/games/holeScope';
+import { holeNumbersForRange } from '@/lib/games/holeScope';
 import { computeLeaderboard, teamMembersLabel } from '@/lib/leaderboard';
 import { bestBallBoardInput } from '@/lib/leaderboard/bestBallInput';
 import { bestBallLineVsPar } from '@/lib/leaderboard/vsPar';
@@ -15,6 +15,7 @@ import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 import { getResultReadClient } from '../leaderboardContext';
 import { formatVsPar } from '@/lib/scoring/scoreTone';
 import { osloDateKey } from '@/lib/format/osloCalendar';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 type CourseHoleRow = {
   hole_number: number;
@@ -157,7 +158,7 @@ export async function GET(
   // computing anything — 'full' is a no-op (every hole 1-18, byte-identical
   // to pre-#1441 exports), front9/back9 narrow to their 9 hole numbers so
   // coursePar/totalHoles below sum the segment, not the whole round.
-  const scopedHoleNumbers = new Set(holeNumbersForSegment(game.hole_segment));
+  const scopedHoleNumbers = new Set(holeNumbersForRange(holeRangeForGame(game)));
   const scopedHolesRows = (rawHolesRes.data ?? []).filter((h) =>
     scopedHoleNumbers.has(h.hole_number),
   );

@@ -78,7 +78,8 @@ const GAME_ROW = {
     name: 'Lørdagscup',
     // #1441: every GameForHole carries these two now — a host (the only
     // kind generateAndPersistRoundReport ever runs on) is 'full'/null.
-    hole_segment: 'full' as const,
+    hole_from: 1,
+    hole_to: 18,
     source_game_id: null as string | null,
   },
   players: [
@@ -266,9 +267,9 @@ describe('generateAndPersistRoundReport', () => {
     expect(messagesCreateMock).not.toHaveBeenCalled();
   });
 
-  it('#1441: threads hole_segment through to buildModeResultForGame', async () => {
+  it('#1441: threads hole_from, hole_to through to buildModeResultForGame', async () => {
     getGameWithPlayersMock.mockResolvedValue({
-      game: { ...GAME_ROW.game, hole_segment: 'back9' },
+      game: { ...GAME_ROW.game, hole_from: 10, hole_to: 18 },
       players: GAME_ROW.players,
     });
 
@@ -276,7 +277,7 @@ describe('generateAndPersistRoundReport', () => {
 
     expect(buildModeResultForGameMock).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ hole_segment: 'back9' }),
+      expect.objectContaining({ hole_from: 10, hole_to: 18 }),
     );
   });
 

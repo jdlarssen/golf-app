@@ -183,6 +183,8 @@ describe('getDiscoverableGames', () => {
           game_mode: 'texas_scramble',
           mode_config: { kind: 'texas_scramble', team_size: 4, teams_count: 2, team_handicap_pct: 10 },
           hole_segment: 'full',
+          hole_from: 1,
+          hole_to: 18,
           start_type: 'shotgun',
           courses: { name: 'Hauger' },
         }),
@@ -203,6 +205,8 @@ describe('getDiscoverableGames', () => {
         game_mode: 'texas_scramble',
         mode_config: { kind: 'texas_scramble', team_size: 4, teams_count: 2, team_handicap_pct: 10 },
         hole_segment: 'full',
+        hole_from: 1,
+        hole_to: 18,
         start_type: 'shotgun',
       },
     ]);
@@ -486,6 +490,8 @@ describe('getDiscoverableGames', () => {
           game_mode: 'texas_scramble',
           mode_config: { kind: 'texas_scramble', team_size: 4, teams_count: 2, team_handicap_pct: 10 },
           hole_segment: 'full',
+          hole_from: 1,
+          hole_to: 18,
           courses: { name: 'Bane' },
           groups: { name: 'Min Klubb' },
         }),
@@ -507,6 +513,8 @@ describe('getDiscoverableGames', () => {
         game_mode: 'texas_scramble',
         mode_config: { kind: 'texas_scramble', team_size: 4, teams_count: 2, team_handicap_pct: 10 },
         hole_segment: 'full',
+        hole_from: 1,
+        hole_to: 18,
       },
     ]);
     // Klubb-spill spørres på medlemskapets group_id-er.
@@ -593,6 +601,8 @@ describe('getDiscoverableGames', () => {
           game_mode: 'fourball_matchplay',
           mode_config: { kind: 'fourball_matchplay', team_size: 2, teams_count: 2 },
           hole_segment: 'front9',
+          hole_from: 1,
+          hole_to: 9,
           courses: { name: 'Bogstad' },
         }),
       ],
@@ -613,6 +623,8 @@ describe('getDiscoverableGames', () => {
         game_mode: 'fourball_matchplay',
         mode_config: { kind: 'fourball_matchplay', team_size: 2, teams_count: 2 },
         hole_segment: 'front9',
+        hole_from: 1,
+        hole_to: 9,
       },
     ]);
   });

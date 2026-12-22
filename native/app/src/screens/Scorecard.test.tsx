@@ -54,6 +54,7 @@ import { stackNavigation } from '../test/stackNavigation';
 import { GAME_BUNDLE_TIMEOUT_MS } from '../lib/useGameData';
 import { REFUSED_WRITE_ERROR } from '../../../../lib/sync/classifyError';
 import { Scorecard } from './Scorecard';
+import { rangeForSegment, type NamedSegment } from '../../../../lib/scoring/holeSegment';
 
 const GAME_ID = 'game-1';
 
@@ -96,7 +97,7 @@ const mockBundle = {
     teeBoxId: 'tee-1',
     requirePeerApproval: false,
     scheduledTeeOffAt: null,
-    holeSegment: 'full',
+    holeRange: { from: 1, to: 18 },
     sourceGameId: null,
     createdBy: 'me',
     scoreVisibility: 'live',
@@ -513,9 +514,9 @@ describe('Scorecard', () => {
       mySubmittedAt,
       myTeamNumber: 1,
     });
-    const half = (holeSegment: string, segmentSibling: unknown, sourceGameId: string | null = null) => ({
+    const half = (segment: NamedSegment, segmentSibling: unknown, sourceGameId: string | null = null) => ({
       ...mockRevealBundle,
-      game: { ...mockRevealBundle.game, id: 'half', scoreVisibility: 'live', holeSegment, sourceGameId },
+      game: { ...mockRevealBundle.game, id: 'half', scoreVisibility: 'live', holeRange: rangeForSegment(segment), sourceGameId },
       segmentSibling,
     });
     const scored = (from: number, to: number) =>
@@ -648,7 +649,7 @@ describe('Scorecard', () => {
       expect(screen.queryByTestId('queue-guard')).toBeNull();
     });
 
-    it.each([
+    it.each<[string, NamedSegment, ReturnType<typeof sibling> | null]>([
       ['et vanlig spill', 'full', null],
       ['andre halvdel uten søsken', 'back9', null],
       ['første halvdel med andre halvdel levert', 'front9', sibling('back9', '2026-09-01T12:00:00.000Z')],
@@ -810,7 +811,7 @@ describe('Scorecard', () => {
       drainFinishes();
       mockState.bundle = {
         ...mockRevealBundle,
-        game: { ...mockRevealBundle.game, id: 'half', scoreVisibility: 'live', holeSegment: 'back9' },
+        game: { ...mockRevealBundle.game, id: 'half', scoreVisibility: 'live', holeRange: { from: 10, to: 18 } },
         segmentSibling: { gameId: 'front9-game', gameMode: siblingMode, holeSegment: 'front9', mySubmittedAt: null, myTeamNumber: 1 },
       } as never;
       mockState.scores = card('half', 'me').filter((score) => score.holeNumber >= 10);

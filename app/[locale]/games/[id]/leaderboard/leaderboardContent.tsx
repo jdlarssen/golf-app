@@ -14,7 +14,7 @@ import {
   EMPTY_NAV_CONTEXT,
   type LeaderboardNavContext,
 } from '@/lib/leaderboard/navContext';
-import { holeNumbersForSegment, firstHalfHoleNumbersForSegment } from '@/lib/games/holeScope';
+import { holeNumbersForRange, firstHalfHoleNumbersForRange } from '@/lib/games/holeScope';
 import { computeLeaderboard, type LeaderboardMode } from '@/lib/leaderboard';
 import { State4View } from './State4View';
 import { RevealHiddenView } from './RevealHiddenView';
@@ -73,6 +73,7 @@ import type {
   ScoreRow,
 } from './leaderboardTypes';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 export type LeaderboardContentOpts = {
   gameId: string;
@@ -240,13 +241,13 @@ export async function renderLeaderboardContent({
   };
 
   // #1441 (D1/D2): filter the shared course-holes + scores rows down to the
-  // game's `hole_segment` scope ONCE, here, before they reach any format
-  // consumer below. 'full' (today's default) resolves to every hole number
-  // 1-18 — a no-op filter, byte-identical to pre-#1441 behavior. 'front9'/
-  // 'back9' narrow both arrays to their 9 hole numbers, which every format
+  // game's hole range ONCE, here, before they reach any format
+  // consumer below. The whole round resolves to every hole number
+  // 1-18 — a no-op filter, byte-identical to pre-#1441 behavior. A shorter
+  // range narrows both arrays to its own hole numbers, which every format
   // branch (matchplay/fourball/foursomes included — D2's "caller passes
   // segment-filtered holes" contract) then treats as the game's full scope.
-  const scopedHoleNumbers = new Set(holeNumbersForSegment(game.hole_segment));
+  const scopedHoleNumbers = new Set(holeNumbersForRange(holeRangeForGame(game)));
   const scopedHolesRows = (rawHolesRes.data ?? []).filter((h) =>
     scopedHoleNumbers.has(h.hole_number),
   );
@@ -512,7 +513,7 @@ export async function renderLeaderboardContent({
     })),
     // #1441: 'full' resolves to [1..9] — byte-identical to the pre-#1441
     // hardcoded default. front9/back9 games get their own first-half gate.
-    gateHoles: firstHalfHoleNumbersForSegment(game.hole_segment),
+    gateHoles: firstHalfHoleNumbersForRange(holeRangeForGame(game)),
   });
 
   type View =

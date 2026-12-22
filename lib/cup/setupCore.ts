@@ -14,6 +14,7 @@ import { getCupCandidatePlayers } from './getCupCandidatePlayers';
 import type { CupDraftValues } from './parseCupDraftForm';
 import type { CupPlanValues } from './planValidation';
 import { textGuardError } from '@/lib/moderation/textGuardError';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 /**
  * Oppsettet av en cup, delt av nettets handlinger og appens ruter (#2752). Kjernene
@@ -125,7 +126,7 @@ async function writePlanToScheduledMatches(
 ): Promise<boolean> {
   const { data: rows, error } = await admin
     .from('games')
-    .select('id, status, source_game_id, tournament_match_label, hole_segment')
+    .select('id, status, source_game_id, tournament_match_label, hole_from, hole_to')
     .eq('tournament_id', tournamentId);
   if (error) throw new Error(`propagatePlanToScheduledMatches: ${error.message}`);
 
@@ -134,7 +135,7 @@ async function writePlanToScheduledMatches(
     status: r.status,
     sourceGameId: r.source_game_id,
     matchLabel: r.tournament_match_label,
-    holeSegment: r.hole_segment,
+    holeRange: holeRangeForGame(r),
   }));
 
   const updates = planCupPlanPropagation(matches, plan);

@@ -5,7 +5,7 @@
 // allowance, the lowest playing handicap plays off zero.
 
 import { describe, expect, it } from 'vitest';
-import { holesForSegment } from './holeSegment';
+import { holesForRange } from './holeSegment';
 import { parDifferenceStrokes, usesParDifference, withParDifference } from './parDifference';
 import type { GameModeConfig } from './modes/types';
 import { MIXED_PAR_18 as MIXED } from './__fixtures__/mixedPar';
@@ -22,8 +22,8 @@ describe('parDifferenceStrokes', () => {
   });
 
   it('teller bare hullene i scope: forsiden har begge damehullene, baksiden ingen', () => {
-    expect(parDifferenceStrokes(holesForSegment(MIXED, 'front9'), 'ladies', ['mens', 'ladies'])).toBe(2);
-    expect(parDifferenceStrokes(holesForSegment(MIXED, 'back9'), 'ladies', ['mens', 'ladies'])).toBe(0);
+    expect(parDifferenceStrokes(holesForRange(MIXED, { from: 1, to: 9 }), 'ladies', ['mens', 'ladies'])).toBe(2);
+    expect(parDifferenceStrokes(holesForRange(MIXED, { from: 10, to: 18 }), 'ladies', ['mens', 'ladies'])).toBe(0);
   });
 
   it('med tre utslagssteder får hver forskjellen til den laveste par', () => {

@@ -4,6 +4,7 @@ import {
   splitDayAnchor,
   type PairableGame,
 } from './splitDayPairing';
+import { halfForRange, holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 /**
  * Finished-list entries (#1449): the raw finished games fold into ONE cup-day
@@ -51,7 +52,7 @@ export function toFinishedEntries(games: FinishedGame[]): FinishedEntry[] {
   const pairable: PairableGame<FinishedGame>[] = games.map((game) => ({
     gameId: game.id,
     tournamentId: game.tournament_id,
-    holeSegment: game.hole_segment,
+    holeRange: holeRangeForGame(game),
     // Physical-day identity, not the finish moment (round-1 deviation).
     dayAnchor: splitDayAnchor({
       scheduled_tee_off_at: game.scheduled_tee_off_at,
@@ -76,13 +77,13 @@ export function toFinishedEntries(games: FinishedGame[]): FinishedEntry[] {
   );
   const finishedOppositeHostExists = (game: FinishedGame): boolean => {
     if (game.tournament_id == null) return false;
-    const opposite = game.hole_segment === 'front9' ? 'back9' : 'front9';
+    const opposite = halfForRange(holeRangeForGame(game)) === 'front9' ? 'back9' : 'front9';
     return games.some(
       (g) =>
         g.id !== game.id &&
         singleHostIds.has(g.id) &&
         g.tournament_id === game.tournament_id &&
-        g.hole_segment === opposite,
+        halfForRange(holeRangeForGame(g)) === opposite,
     );
   };
 
@@ -111,7 +112,7 @@ export function toFinishedEntries(games: FinishedGame[]): FinishedEntry[] {
     const game = entry.game.data;
     const isSplitHost =
       game.tournament_id != null &&
-      (game.hole_segment === 'front9' || game.hole_segment === 'back9');
+      halfForRange(holeRangeForGame(game)) != null;
     // Suppress a lone finished split host only when its sibling is NOT itself a
     // finished host in this set (sibling still active → lives in the active
     // list). If a finished opposite host exists yet didn't pair (belt), show the

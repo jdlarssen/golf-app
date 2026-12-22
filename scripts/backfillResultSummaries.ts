@@ -50,7 +50,7 @@
 import { getAdminClient } from '@/lib/supabase/admin';
 import { persistResultSummaries } from '@/lib/games/persistResultSummaries';
 import { scriptTargetRefusal, supabaseTargetOf } from '@/lib/supabaseTarget';
-import type { HoleSegment } from '@/lib/scoring';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import type { ResultSummary } from '@/lib/scoring/resultSummary';
 import type {
   GameMode,
@@ -70,7 +70,8 @@ interface FinishedGameRow {
   // front9/back9 game computes over all 18 holes; without source_game_id a
   // derived game reads its own (empty) scores. Either way matchplay yields no
   // result → persistResultSummaries writes 0 rows and the run silently no-ops.
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   source_game_id: string | null;
 }
 
@@ -81,7 +82,7 @@ interface PlayerSummaryRow {
 }
 
 const GAME_SELECT =
-  'id, game_mode, mode_config, course_id, hole_segment, source_game_id';
+  'id, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id';
 
 /** The one `kind` this script cares about, tied to the real union so it can't drift. */
 const MATCHPLAY_KIND: Extract<ResultSummary, { kind: 'matchplay' }>['kind'] =
@@ -210,7 +211,7 @@ async function runMatchplayMarginRepair(
     if (written === 0) emptyGames.push(game.id);
 
     console.log(
-      `[repair] ${game.id} (${game.game_mode}, segment=${game.hole_segment}` +
+      `[repair] ${game.id} (${game.game_mode}, segment=${holeRangeForGame(game)}` +
         `${game.source_game_id ? ', derived' : ''}) → ${written} row(s) written`,
     );
 

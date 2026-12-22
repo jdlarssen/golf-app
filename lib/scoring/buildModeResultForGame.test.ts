@@ -44,15 +44,17 @@ const scoreRow = (userId: string, holeNumber: number, strokes: number): ScoreRow
   strokes,
 });
 
-const baseGame: Omit<GameForScoring, 'hole_segment' | 'source_game_id'> = {
+const baseGame: Omit<GameForScoring, 'source_game_id'> = {
   id: 'game-1',
   game_mode: 'best_ball',
   mode_config: { team_size: 2 } as unknown as GameForScoring['mode_config'],
   course_id: 'course-1',
+  hole_from: 1,
+  hole_to: 18,
 };
 
-describe('buildModeResultFromData — #1441 hole_segment scoping', () => {
-  it('omitting hole_segment behaves exactly like "full" — all 18 holes in scope', () => {
+describe('buildModeResultFromData — #1441 hole_from, hole_to scoping', () => {
+  it('omitting hole_from, hole_to behaves exactly like "full" — all 18 holes in scope', () => {
     const scores: ScoreRow[] = Array.from({ length: 18 }, (_, i) =>
       scoreRow('p1', i + 1, 4),
     ).concat(Array.from({ length: 18 }, (_, i) => scoreRow('p2', i + 1, 4)));
@@ -70,7 +72,7 @@ describe('buildModeResultFromData — #1441 hole_segment scoping', () => {
   });
 
   it('back9 scopes course_holes to 10-18 and ignores front-9 score rows', () => {
-    const game: GameForScoring = { ...baseGame, hole_segment: 'back9' };
+    const game: GameForScoring = { ...baseGame, hole_from: 10, hole_to: 18 };
     // Deliberately include front-9 rows too (as if callers forgot to
     // redirect/scope scores) — they must never leak into the back9 result.
     const scores: ScoreRow[] = [
@@ -94,7 +96,7 @@ describe('buildModeResultFromData — #1441 hole_segment scoping', () => {
   });
 
   it('front9 scopes course_holes to 1-9', () => {
-    const game: GameForScoring = { ...baseGame, hole_segment: 'front9' };
+    const game: GameForScoring = { ...baseGame, hole_from: 1, hole_to: 9 };
     const scores: ScoreRow[] = [
       ...Array.from({ length: 9 }, (_, i) => scoreRow('p1', i + 1, 4)),
       ...Array.from({ length: 9 }, (_, i) => scoreRow('p2', i + 1, 4)),
@@ -160,7 +162,8 @@ describe('buildModeResultFromData — withdrawn captain in a one-ball format (#2
         teams_count: 2,
         team_handicap_pct: 25,
       },
-      hole_segment: 'full',
+      hole_from: 1,
+      hole_to: 18,
       source_game_id: null,
     };
     const players = [

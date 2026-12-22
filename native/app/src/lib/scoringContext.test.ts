@@ -51,7 +51,7 @@ function bundle(overrides: Partial<GameBundle> = {}): GameBundle {
       teeBoxId: 'tee-1',
       requirePeerApproval: false,
       scheduledTeeOffAt: null,
-      holeSegment: 'full',
+      holeRange: { from: 1, to: 18 },
       sourceGameId: null,
       createdBy: 'user-a',
       scoreVisibility: 'live',
@@ -548,7 +548,7 @@ describe('playerExtraForHole', () => {
     // A row on no side (CH 0) must not move the lowest handicap: the engine
     // reads sides 1 and 2 only.
     const roster = matchCourseHandicaps({
-      game: { ...game, holeSegment: 'full' },
+      game: { ...game, holeRange: { from: 1, to: 18 } },
       players: [
         { teamNumber: 1, courseHandicap: 20, withdrawnAt: null },
         { teamNumber: 2, courseHandicap: 5, withdrawnAt: null },
@@ -578,7 +578,7 @@ describe('playerExtraForHole', () => {
       { teamNumber: 2, courseHandicap: 10, rawCourseHandicap: 9.5, withdrawnAt: null },
       { teamNumber: 2, courseHandicap: 10, rawCourseHandicap: 9.5, withdrawnAt: null },
     ];
-    const bases = matchCourseHandicaps({ game: { ...game, holeSegment: 'full' }, players, holes: [] } as unknown as Parameters<
+    const bases = matchCourseHandicaps({ game: { ...game, holeRange: { from: 1, to: 18 } }, players, holes: [] } as unknown as Parameters<
       typeof matchCourseHandicaps
     >[0]);
     // 90 % of 20,4 − 9,5 = 9,81 → 10: one stroke on SI 1–10, none on SI 11.
@@ -603,15 +603,15 @@ describe('playerExtraForHole — ulik par', () => {
   const singles = (extra: object) => ({
     id: 'g',
     gameMode: 'singles_matchplay',
-    holeSegment: 'full',
+    holeRange: { from: 1, to: 18 },
     modeConfig: { kind: 'singles_matchplay', team_size: 1, teams_count: 2, match_strokes: 'difference', ...extra },
   });
   const players = [
     { teamNumber: 1, courseHandicap: 0, rawCourseHandicap: null, withdrawnAt: null, teeGender: 'mens' },
     { teamNumber: 2, courseHandicap: 0, rawCourseHandicap: null, withdrawnAt: null, teeGender: 'ladies' },
   ];
-  const field = (game: object, holeSegment = 'full') =>
-    matchCourseHandicaps({ game: { ...game, holeSegment }, players, holes } as unknown as Parameters<
+  const field = (game: object, holeRange = { from: 1, to: 18 }) =>
+    matchCourseHandicaps({ game: { ...game, holeRange }, players, holes } as unknown as Parameters<
       typeof matchCourseHandicaps
     >[0]);
 
@@ -629,6 +629,6 @@ describe('playerExtraForHole — ulik par', () => {
 
   it('på siste ni teller bare hull 10–18, der parene er like', () => {
     const game = singles({ par_strokes: 'difference' });
-    expect(playerExtraForHole(game, players[1], 1, field(game, 'back9'))).toBe(0);
+    expect(playerExtraForHole(game, players[1], 1, field(game, { from: 10, to: 18 }))).toBe(0);
   });
 });

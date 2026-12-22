@@ -10,16 +10,17 @@
 //    Uten en rad per familie kan en senere endring dra en av dem tilbake uten
 //    at noe sier fra.
 import { gateMessage, gateReason, isScoringSupported } from './formatGate';
+import type { HoleRange } from '../../../../lib/scoring/holeSegment';
 
 type GameLike = Parameters<typeof isScoringSupported>[0] & {
-  holeSegment: string;
+  holeRange: HoleRange;
   sourceGameId: string | null;
 };
 
 function game(overrides: Partial<GameLike> = {}): GameLike {
   return {
     gameMode: 'solo_strokeplay',
-    holeSegment: 'full',
+    holeRange: { from: 1, to: 18 },
     sourceGameId: null,
     ...overrides,
   };
@@ -55,8 +56,8 @@ describe('isScoringSupported', () => {
     // #2751: føres, vises og avsluttes i appen.
     ['patsome — segment-hybrid', game({ gameMode: 'patsome' }), true],
     // #2752: halve dager og avledede kamper føres og vises i appen.
-    ['front9-halvdel av en delt cup-dag', game({ holeSegment: 'front9' }), true],
-    ['back9-halvdel', game({ holeSegment: 'back9' }), true],
+    ['front9-halvdel av en delt cup-dag', game({ holeRange: { from: 1, to: 9 } }), true],
+    ['back9-halvdel', game({ holeRange: { from: 10, to: 18 } }), true],
     ['avledet cup-spill', game({ sourceGameId: 'host-game' }), true],
   ])('%s', (_label: string, input: Parameters<typeof isScoringSupported>[0], expected: boolean) => {
     expect(isScoringSupported(input)).toBe(expected);
@@ -66,12 +67,12 @@ describe('isScoringSupported', () => {
 describe('gateReason', () => {
   it('stenger ingen format lenger: Patsome går gjennom, også på en halvdel', () => {
     expect(gateReason(game({ gameMode: 'patsome' }))).toBeNull();
-    expect(gateReason(game({ gameMode: 'patsome', holeSegment: 'front9' }))).toBeNull();
+    expect(gateReason(game({ gameMode: 'patsome', holeRange: { from: 1, to: 9 } }))).toBeNull();
     expect(gateReason(game())).toBeNull();
     expect(gateMessage()).toBe('Dette formatet føres på nettsiden ennå.');
   });
 
   it('åpner en cup-halvdel for et åpent format: wolf på front9', () => {
-    expect(gateReason(game({ gameMode: 'wolf', holeSegment: 'front9' }))).toBeNull();
+    expect(gateReason(game({ gameMode: 'wolf', holeRange: { from: 1, to: 9 } }))).toBeNull();
   });
 });

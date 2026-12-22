@@ -4,8 +4,8 @@ import { ScoreShape } from '@/components/scoring/ScoreShape';
 import { scoreShape } from '@/lib/scoring/scoreShape';
 import { scoreTone } from '@/lib/scoring/scoreTone';
 import { parForPlayer, type HoleParByGender } from '@/lib/games/parDisplay';
-import { isHoleInSegment } from '@/lib/games/holeScope';
-import type { HoleSegment } from '@/lib/scoring';
+import { isHoleInRange } from '@/lib/games/holeScope';
+import type { HoleRange } from '@/lib/scoring/holeSegment';
 import type { ScoringGender } from '@/lib/scoring/modes/types';
 import type { ScorecardHole } from '@/lib/games/scorecardReviewData';
 
@@ -25,18 +25,18 @@ export async function ScorecardTable({
   holes,
   scores,
   teeGender,
-  holeSegment,
+  holeRange,
   extraColumn,
 }: {
   holes: ScorecardHole[];
   scores: ReadonlyMap<number, number | null>;
   teeGender: ScoringGender;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   extraColumn?: { label: string; values: ReadonlyMap<number, number | null> };
 }) {
   const t = await getTranslations('game.approve');
   const segmentHoles = holes.filter((h) =>
-    isHoleInSegment(h.hole_number, holeSegment),
+    isHoleInRange(h.hole_number, holeRange),
   );
 
   return (

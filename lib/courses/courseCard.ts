@@ -1,4 +1,5 @@
-import { isHoleInSegment } from '@/lib/games/holeScope';
+import { isHoleInRange } from '@/lib/games/holeScope';
+import { rangeForSegment } from '@/lib/scoring/holeSegment';
 
 /**
  * The course card on the public course page (#2277): out and in nines, the
@@ -18,8 +19,8 @@ type HolePars = {
 export function splitNines<T extends HoleNumber>(holes: T[]): { out: T[]; in: T[] } {
   const sorted = [...holes].sort((a, b) => a.hole_number - b.hole_number);
   return {
-    out: sorted.filter((h) => isHoleInSegment(h.hole_number, 'front9')),
-    in: sorted.filter((h) => isHoleInSegment(h.hole_number, 'back9')),
+    out: sorted.filter((h) => isHoleInRange(h.hole_number, rangeForSegment('front9'))),
+    in: sorted.filter((h) => isHoleInRange(h.hole_number, rangeForSegment('back9'))),
   };
 }
 

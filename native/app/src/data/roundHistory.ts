@@ -18,7 +18,7 @@
 //
 // Ingen cache: uten nett står skjermens feillinje.
 import { playerTee, type TeeBoxRatings } from '../../../../lib/games/teeRating';
-import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
+import { holeRangeForGame } from '../../../../lib/scoring/holeSegment';
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
 import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
 import {
@@ -51,7 +51,8 @@ interface HistoryRow {
     scheduled_tee_off_at: string | null;
     ended_at: string | null;
     game_mode: string;
-    hole_segment: string;
+    hole_from: number;
+    hole_to: number;
     course_id: string | null;
     tee_box_id: string | null;
     league_round_id?: string | null;
@@ -60,7 +61,7 @@ interface HistoryRow {
 }
 
 const HISTORY_SELECT =
-  'game_id, tee_box_id, tee_gender, course_handicap, full_course_handicap, result_summary, score_differential, games!inner(id, name, scheduled_tee_off_at, ended_at, game_mode, hole_segment, course_id, tee_box_id, league_round_id, courses(name))';
+  'game_id, tee_box_id, tee_gender, course_handicap, full_course_handicap, result_summary, score_differential, games!inner(id, name, scheduled_tee_off_at, ended_at, game_mode, hole_from, hole_to, course_id, tee_box_id, league_round_id, courses(name))';
 
 /** Webbens utvalg av tee-ratinger (slope, CR og par per kjønn). */
 const TEE_SELECT =
@@ -162,10 +163,9 @@ export async function fetchRoundHistory(
     name: row.games.name,
     scheduledTeeOffAt: row.games.scheduled_tee_off_at,
     endedAt: row.games.ended_at,
-    // Enumene i basen er `GameMode`- og `HoleSegment`-unionene; PostgREST gir
-    // dem som strenger.
+    // Enumen i basen er `GameMode`-unionen; PostgREST gir den som streng.
     gameMode: row.games.game_mode as GameMode,
-    holeSegment: row.games.hole_segment as HoleSegment,
+    holeRange: holeRangeForGame(row.games),
     courseId: row.games.course_id,
     courseName: row.games.courses?.name ?? null,
     // #3105: teen spilleren spilte fra. `fetchCourseData` leser rating for disse

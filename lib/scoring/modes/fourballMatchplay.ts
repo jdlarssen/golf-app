@@ -178,7 +178,7 @@ export function compute(ctx: ScoringContext): FourballMatchplayResult {
 
   const holesSorted = [...ctx.holes].sort((a, b) => a.number - b.number);
   // #1441: antall hull i scope. Caller segment-filtrerer ctx.holes (front9/
-  // back9/full) via `holesForSegment` før kall.
+  // back9/full) via `holesForRange` før kall.
   const totalHoles = holesSorted.length;
   const grossByKey = new Map<string, number | null>();
   for (const s of ctx.scores) {

@@ -2,8 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { modeCollapsesToTeamCard } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
-import { lastHoleForSegment } from './holeScope';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
+import { lastHoleForRange } from './holeScope';
 import { nextUnfilledHole } from './nextHole';
 import type { StartType } from './startType';
 import { pendingApprovalsFor } from './flightScope';
@@ -24,7 +24,8 @@ export type ActiveGameForCard = {
    * front9/back9, 18 for 'full') so a completed 9-hole round links to
    * /submit instead of an out-of-scope hole.
    */
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   /** #2286: a shotgun group goes on from its own start (`playOrder`). Left out, a first-tee start. */
   start_type?: StartType;
 };
@@ -172,7 +173,7 @@ export async function getActiveGameCardData(
   // Patsome only collapses from hole 7, so the question here is «does this
   // round collapse at any point» — ask at its last hole.
   const collapsedGames = continueGames.filter((g) =>
-    modeCollapsesToTeamCard(g.game_mode, lastHoleForSegment(g.hole_segment)),
+    modeCollapsesToTeamCard(g.game_mode, lastHoleForRange(holeRangeForGame(g))),
   );
 
   const rosterIds = [
@@ -240,7 +241,7 @@ export async function getActiveGameCardData(
     let nextHole: number | null = null;
     if (state === 'continue') {
       const filled = filledByGame.get(g.id) ?? new Set<number>();
-      const next = nextUnfilledHole(g.hole_segment, filled, g.start_type);
+      const next = nextUnfilledHole(holeRangeForGame(g), filled, g.start_type);
       if (next === null) {
         href = `/games/${g.id}/submit`;
       } else {

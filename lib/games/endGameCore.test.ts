@@ -182,7 +182,8 @@ function gameRow(overrides: Record<string, unknown> = {}) {
       course_id: 'course-1',
       game_mode: 'best_ball',
       mode_config: { kind: 'best_ball', team_size: 2, teams_count: 4 },
-      hole_segment: null,
+      hole_from: 1,
+      hole_to: 18,
       ...overrides,
     },
     error: null,
@@ -903,7 +904,8 @@ describe('endGameCore — post-flip tail', () => {
       game_mode: 'best_ball',
       mode_config: { kind: 'best_ball', team_size: 2, teams_count: 4 },
       course_id: 'course-1',
-      hole_segment: null,
+      hole_from: 1,
+      hole_to: 18,
     });
     expect(persistScoreDifferentialsMock).toHaveBeenCalledWith(GAME_ID);
     expect(notifyAchievementUnlocksMock).toHaveBeenCalledWith(GAME_ID);

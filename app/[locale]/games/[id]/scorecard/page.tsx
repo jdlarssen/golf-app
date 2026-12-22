@@ -45,14 +45,13 @@ import {
 import { nameInitials } from '@/lib/names/initials';
 import { parForPlayer, type HoleParByGender } from '@/lib/games/parDisplay';
 import type { GameMode, ScoringGender } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
-import { holesForSegment } from '@/lib/scoring/holeSegment';
+import { holeRangeForGame, holesForRange, type HoleRange } from '@/lib/scoring/holeSegment';
 import { usesParDifference } from '@/lib/scoring/parDifference';
 import { toScoringHoles } from '@/lib/scoring/context/scoringHoles';
 import {
-  isHoleInSegment,
-  firstHoleForSegment,
-  lastHoleForSegment,
+  isHoleInRange,
+  firstHoleForRange,
+  lastHoleForRange,
 } from '@/lib/games/holeScope';
 import { formatNumber } from '@/lib/i18n/format';
 import { localizeGameName } from '@/lib/games/autoGameName';
@@ -193,7 +192,7 @@ export default async function ScorecardPage({ params }: { params: Params }) {
     me,
     revealActive,
     columnFormatter,
-    holesForSegment(toScoringHoles(parHolesRes.data), game.hole_segment),
+    holesForRange(toScoringHoles(parHolesRes.data), holeRangeForGame(game)),
   );
   const titleKeys = scorecardTitle(game.game_mode, game.mode_config);
   const kickerText = tScorecard(titleKeys.titleKey as Parameters<typeof tScorecard>[0]);
@@ -253,7 +252,7 @@ export default async function ScorecardPage({ params }: { params: Params }) {
             revealState={state}
             myTeeGender={me.tee_gender}
             pointsFn={stablefordPointsFn}
-            holeSegment={game.hole_segment}
+            holeRange={holeRangeForGame(game)}
           />
         </Suspense>
       </div>
@@ -273,7 +272,7 @@ async function ScorecardTable({
   revealState: state,
   myTeeGender,
   pointsFn,
-  holeSegment,
+  holeRange,
 }: {
   gameId: string;
   courseId: string;
@@ -292,7 +291,7 @@ async function ScorecardTable({
   myTeeGender: ScoringGender;
   pointsFn: StablefordPointsFn;
   /** #1441: front9/back9-spill viser og navigerer kun sitt segments hull. */
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
 }) {
   const t = await getTranslations('scorecard');
   const showHandicapTotal = state !== 'reveal-active';
@@ -341,14 +340,14 @@ async function ScorecardTable({
   // på dette spillet, og nextHole() ville kunne foreslå et hull utenfor
   // scope.
   const holes = (holesRes.data ?? []).filter((h) =>
-    isHoleInSegment(h.hole_number, holeSegment),
+    isHoleInRange(h.hole_number, holeRange),
   );
 
   const continueHref = `/games/${gameId}/holes/${nextHole(
     holes,
     scoresByUserHole,
     layout.primaryUserId,
-    holeSegment,
+    holeRange,
   )}`;
 
   return (
@@ -406,7 +405,7 @@ function nextHole(
   holes: HoleRow[],
   scoresByUserHole: Map<string, number | null>,
   userId: string,
-  holeSegment: HoleSegment,
+  holeRange: HoleRange,
 ): number {
   const playedHoles = holes
     .filter((h) => scoresByUserHole.get(`${userId}#${h.hole_number}`) != null)
@@ -416,8 +415,8 @@ function nextHole(
   // segment's LAST hole (still 18 on back9; 9 on front9).
   const lastWithScore = playedHoles.length
     ? Math.max(...playedHoles)
-    : firstHoleForSegment(holeSegment);
-  return Math.min(lastHoleForSegment(holeSegment), lastWithScore);
+    : firstHoleForRange(holeRange);
+  return Math.min(lastHoleForRange(holeRange), lastWithScore);
 }
 
 function extractHoleFromHref(href: string): number {

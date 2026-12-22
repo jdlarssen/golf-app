@@ -2,7 +2,7 @@ import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 import { sendMissingScoreReminder } from '@/lib/notifications/missingScoreReminder';
-import type { HoleSegment } from '@/lib/scoring';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { parseStartType } from './startType';
 import { findScoreGaps, missingScoreTargets } from './organizerDesk';
@@ -27,7 +27,8 @@ type GameRow = {
   name: string;
   status: string;
   game_mode: GameMode;
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   start_type: string;
 };
 
@@ -67,7 +68,7 @@ export async function sendMissingScoreReminders(
   const admin = getAdminClient();
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select('id, name, status, game_mode, hole_segment, start_type')
+    .select('id, name, status, game_mode, hole_from, hole_to, start_type')
     .eq('id', gameId)
     .maybeSingle<GameRow>();
   if (gameError) throw gameError;
@@ -103,7 +104,7 @@ export async function sendMissingScoreReminders(
     players,
     scores: scoresRes.data ?? [],
     mode: game.game_mode,
-    holeSegment: game.hole_segment,
+    holeRange: holeRangeForGame(game),
     startType: parseStartType(game.start_type),
   });
   const target = missingScoreTargets(

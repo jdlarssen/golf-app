@@ -20,6 +20,8 @@ const ROUND = {
   game_mode: 'stableford',
   mode_config: { kind: 'stableford', team_size: 1, points_table: 'standard' },
   hole_segment: 'full',
+  hole_from: 1,
+  hole_to: 18,
   start_type: 'first_tee',
   courses: { name: 'Byneset North' },
   groups: { name: 'Byneset GK' },

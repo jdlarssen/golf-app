@@ -24,7 +24,7 @@ import type {
   StablefordSoloResult,
 } from '@/lib/scoring/modes/types';
 import { scoreTone, type ScoreTone } from '@/lib/scoring/scoreTone';
-import type { HoleSegment } from '@/lib/scoring/holeSegment';
+import { FULL_ROUND, holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
 import { resolveActiveCardState } from '@/lib/games/activeCardState';
 import { leagueFlightHasNoPlace } from '@/lib/games/finishedResultBadge';
 import { nextUnfilledHole, playOrder } from '@/lib/games/nextHole';
@@ -98,9 +98,10 @@ export type LiveBoardGame = {
   score_visibility: ScoreVisibility;
   /**
    * #2286: the order the holes are played in (`playOrder`) — the last five
-   * holes and the movement read it. Left out, a full round from the first tee.
+   * holes and the movement read it.
    */
-  hole_segment?: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   start_type?: StartType;
   /**
    * #2712: a league flight; it shows no place
@@ -145,10 +146,10 @@ function filledByPlayer(
  */
 export function withoutLatestHolePerPlayer<
   T extends { user_id: string; hole_number: number; strokes: number | null },
->(rows: T[], segment: HoleSegment = 'full', startType: StartType = 'first_tee'): T[] {
+>(rows: T[], range: HoleRange = FULL_ROUND, startType: StartType = 'first_tee'): T[] {
   const latest = new Map<string, number>();
   for (const [userId, holes] of filledByPlayer(rows)) {
-    const order = playOrder(segment, startType, holes);
+    const order = playOrder(range, startType, holes);
     const last = [...order].reverse().find((h) => holes.has(h));
     if (last !== undefined) latest.set(userId, last);
   }
@@ -233,10 +234,10 @@ export function computeLiveBoard(opts: {
 
   const result = resultFor(scoresRows);
   if (!result) return null;
-  const segment = game.hole_segment ?? 'full';
+  const range = holeRangeForGame(game);
   const startType = game.start_type ?? 'first_tee';
   const filled = filledByPlayer(scoresRows);
-  const previous = resultFor(withoutLatestHolePerPlayer(scoresRows, segment, startType));
+  const previous = resultFor(withoutLatestHolePerPlayer(scoresRows, range, startType));
   const previousRank = new Map(previous?.players.map((p) => [p.userId, p.rank]) ?? []);
 
   const unit = boardUnit(result);
@@ -259,7 +260,7 @@ export function computeLiveBoard(opts: {
     const recentHoles = lastPlayedHoles(
       result.holes,
       l.userId,
-      playOrder(segment, startType, filled.get(l.userId) ?? new Set()),
+      playOrder(range, startType, filled.get(l.userId) ?? new Set()),
     );
     return {
       userId: l.userId,
@@ -410,7 +411,7 @@ export type LiveBoardStripAction =
 export function liveBoardStripAction(opts: {
   gameId: string;
   status: GameStatus;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   /** #2286: a shotgun group plays on from its own start (`playOrder`). */
   startType?: StartType;
   requirePeerApproval: boolean;
@@ -420,7 +421,7 @@ export function liveBoardStripAction(opts: {
   viewerScores: ReadonlyArray<{ hole_number: number; strokes: number | null }>;
   filledHoles?: readonly number[];
 }): LiveBoardStripAction | null {
-  const { gameId, status, holeSegment, startType, requirePeerApproval, viewer, viewerScores, filledHoles } = opts;
+  const { gameId, status, holeRange, startType, requirePeerApproval, viewer, viewerScores, filledHoles } = opts;
   if (status !== 'active' || !viewer) return null;
   const state = resolveActiveCardState({
     ...viewer,
@@ -431,7 +432,7 @@ export function liveBoardStripAction(opts: {
   const filled = new Set(
     filledHoles ?? viewerScores.filter((s) => s.strokes != null).map((s) => s.hole_number),
   );
-  const next = nextUnfilledHole(holeSegment, filled, startType);
+  const next = nextUnfilledHole(holeRange, filled, startType);
   return next === null
     ? { kind: 'submit', href: `/games/${gameId}/submit` }
     : { kind: 'hole', holeNumber: next, href: `/games/${gameId}/holes/${next}` };

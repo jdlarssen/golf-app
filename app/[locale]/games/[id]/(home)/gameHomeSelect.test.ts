@@ -32,7 +32,8 @@ describe('GAME_HOME_SELECT', () => {
   const READ_AFTER_REFETCH = [
     'courses',
     'game_mode',
-    'hole_segment',
+    'hole_from',
+    'hole_to',
     'id',
     'league_round_id',
     'mode_config',

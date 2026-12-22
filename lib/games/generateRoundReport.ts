@@ -18,7 +18,8 @@ import { getGameWithPlayers } from './getGameWithPlayers';
 import { buildRoundReportFacts, factsShowAnyPlayer, reportName } from './roundReportFacts';
 import { gameNameMentions } from '@/lib/ai/gameNameGuard';
 import { buildRoundReportPrompt, checkRoundReport } from './roundReportPrompt';
-import { holeCountForSegment, isHoleInSegment } from './holeScope';
+import { holeCountForRange, isHoleInRange } from './holeScope';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 // Modell, innsats, token-tak, timeout og retries deles med Kavalkadens
 // innledning (#2128) — `lib/ai/narrative.ts` er hjemmet, så de to AI-tekstene
@@ -108,7 +109,8 @@ export async function generateAndPersistRoundReport(
       game_mode: game.game_mode,
       mode_config: game.mode_config,
       course_id: game.course_id,
-      hole_segment: game.hole_segment,
+      hole_from: game.hole_from,
+      hole_to: game.hole_to,
     });
     if (result === null) return { status: 'skipped', report: null };
 
@@ -152,7 +154,7 @@ export async function generateAndPersistRoundReport(
     // should read as ~36 (its own 9 holes), not the full 72. Per hole, so the
     // vs-par labels count only the holes a competitor played (#2217).
     const scopedHoles = (holesRes.data ?? []).filter((h) =>
-      isHoleInSegment(h.hole_number, game.hole_segment),
+      isHoleInRange(h.hole_number, holeRangeForGame(game)),
     );
     const parByHole = new Map(scopedHoles.map((h) => [h.hole_number, h.par_mens]));
 
@@ -175,7 +177,7 @@ export async function generateAndPersistRoundReport(
       courseName,
       gameMode: game.game_mode,
       parByHole,
-      totalHoles: holeCountForSegment(game.hole_segment),
+      totalHoles: holeCountForRange(holeRangeForGame(game)),
       // #2712: a league flight crowns nobody.
       leagueFlight,
       activePlayerCount: activePlayers.length,

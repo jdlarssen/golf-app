@@ -3,7 +3,6 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { isPubliclyViewable } from './publicSignupVisibility';
 import type { DiscoverableOpenGame } from './getDiscoverableGames';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
 import type { StartType } from './startType';
 import { isPastTerminDay, notPastTerminDayFilter } from './terminliste';
 
@@ -37,7 +36,7 @@ export async function getPublicDiscoverableGames(): Promise<
   const { data, error } = await admin
     .from('games')
     .select(
-      'id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, game_mode, mode_config, hole_segment, start_type, timezone, courses(name)',
+      'id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, game_mode, mode_config, hole_segment, hole_from, hole_to, start_type, timezone, courses(name)',
     )
     // Påmeldingsmåten ER synligheten (#357): open + manual_approval er
     // oppdagbare, invite_only er privat. Speiler isPubliclyViewable.
@@ -56,7 +55,9 @@ export async function getPublicDiscoverableGames(): Promise<
       Array<{
         game_mode: GameMode;
         mode_config: GameModeConfig;
-        hole_segment: HoleSegment;
+        hole_segment: string;
+        hole_from: number;
+        hole_to: number;
         start_type: StartType;
       }>
     >();
@@ -88,6 +89,8 @@ export async function getPublicDiscoverableGames(): Promise<
         game_mode: row.game_mode,
         mode_config: row.mode_config,
         hole_segment: row.hole_segment,
+        hole_from: row.hole_from,
+        hole_to: row.hole_to,
         start_type: row.start_type,
         timezone: row.timezone,
       };

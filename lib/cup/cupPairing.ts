@@ -13,7 +13,7 @@
  *    spillere i en sesjon blir «bye» (utelatt fra den sesjonen).
  */
 
-import type { HoleSegment } from '@/lib/scoring/holeSegment';
+import type { NamedSegment } from '@/lib/scoring/holeSegment';
 import type { CupSessionFormat, SessionPlan } from './cupTemplates';
 
 export type PairingStrategy = 'random' | 'handicap';
@@ -44,7 +44,7 @@ export type PlannedMatch = {
    * `PlannedMatch`-fixtures for hånd uten feltet — utenfor scope å endre i
    * denne fasen (F3a), så et required felt ville brukket den filens tsc.
    */
-  segment?: HoleSegment;
+  segment?: NamedSegment;
   /**
    * Plan-lokal id til match-en denne matchen LESER scores fra i stedet for å
    * eie egne (#1441, D3) — kun satt på splittet-cup-dagens avledede singles
@@ -84,7 +84,7 @@ export type CupBundleFormat = CupSessionFormat | 'best_ball';
  */
 export type PlannedBundleMatch = Omit<PlannedMatch, 'format' | 'segment' | 'flightIndex'> & {
   format: CupBundleFormat;
-  segment: HoleSegment;
+  segment: NamedSegment;
   flightIndex: number;
 };
 

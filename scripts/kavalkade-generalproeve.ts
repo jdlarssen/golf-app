@@ -241,7 +241,8 @@ async function main() {
           started_at: game.teeOffAt,
           ended_at: game.endedAt,
           finish_pipeline_at: game.endedAt,
-          hole_segment: 'full',
+          hole_from: 1,
+          hole_to: 18,
           league_round_id: game.leagueFlight ? leagueRound.id : null,
         })
         .select('id')
@@ -294,7 +295,8 @@ async function main() {
       game_mode: game.gameMode,
       mode_config: game.modeConfig,
       course_id: course.id,
-      hole_segment: 'full',
+      hole_from: 1,
+      hole_to: 18,
     });
 
     // Les tilbake: en 0-rads skriving gir ingen feil (felle 2).

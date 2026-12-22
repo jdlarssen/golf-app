@@ -15,6 +15,7 @@ import { formatDisplayLabelKey } from '@/lib/games/formatLabel';
 import type { GameForHole } from '@/lib/games/getGameWithPlayers';
 import type { ScoringGender } from '@/lib/scoring/modes/types';
 import type { CourseHoleRow } from '@/lib/supabase/queryFragments';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 /**
  * Heiagjengen (#2286): what the live link sends down. Only spectate sets it;
@@ -84,7 +85,7 @@ export async function renderLiveBoard(opts: {
           players,
           holesRows,
           scoresRows,
-          segment: game.hole_segment,
+          segment: holeRangeForGame(game),
           startType,
         })
       : null;
@@ -122,7 +123,7 @@ export async function renderLiveBoard(opts: {
     ? liveBoardStripAction({
         gameId,
         status: game.status,
-        holeSegment: game.hole_segment,
+        holeRange: holeRangeForGame(game),
         startType,
         requirePeerApproval: game.require_peer_approval,
         viewer: viewer && {

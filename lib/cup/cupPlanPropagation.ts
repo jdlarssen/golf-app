@@ -16,6 +16,7 @@
 
 import type { GameStatus } from '@/lib/games/status';
 import { resolveScheduledTeeOffAt } from './splitDayLineup';
+import { isFullRound, type HoleRange } from '@/lib/scoring/holeSegment';
 
 /** Én lagret cup-match, slik `saveCupPlan` leser den fra `games`. */
 export type StoredCupMatch = {
@@ -25,8 +26,8 @@ export type StoredCupMatch = {
   sourceGameId: string | null;
   /** `games.tournament_match_label`, f.eks. «Greensome 2». */
   matchLabel: string | null;
-  /** `games.hole_segment` — 'full' | 'front9' | 'back9'. */
-  holeSegment: string;
+  /** Hullene kampen teller (`games.hole_from`/`hole_to`). */
+  holeRange: HoleRange;
 };
 
 /** Feltene Oppsett-rommet nettopp lagret i `tournament_plans`. */
@@ -47,12 +48,12 @@ export type CupMatchPlanUpdate = {
 
 /**
  * Speiler `isBundleMatch` i genereringen (generer/actions.ts), men mot lagrede
- * kolonner: en bunt-match har enten et delt-segment (`front9`/`back9`) eller en
- * kilde-match. Trygt som skille fordi `hole_segment` KUN skrives av
- * cup-genereringen — alt annet arver DB-defaulten `'full'`.
+ * kolonner: en bunt-match teller enten færre enn 18 hull eller har en
+ * kilde-match. Trygt som skille fordi hullene KUN skrives av
+ * cup-genereringen — alt annet arver DB-defaulten 1–18.
  */
 function isBundleRow(match: StoredCupMatch): boolean {
-  return match.holeSegment !== 'full' || match.sourceGameId !== null;
+  return !isFullRound(match.holeRange) || match.sourceGameId !== null;
 }
 
 /**

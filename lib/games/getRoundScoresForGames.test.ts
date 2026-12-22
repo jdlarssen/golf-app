@@ -13,8 +13,14 @@ const USER = 'user-1';
  * terminal call in each chain.
  */
 function makeSupabase(data: {
-  games: { id: string; source_game_id: string | null; game_mode: GameMode }[];
-  scores: { game_id: string; strokes: number }[];
+  games: {
+    id: string;
+    source_game_id: string | null;
+    game_mode: GameMode;
+    hole_from?: number;
+    hole_to?: number;
+  }[];
+  scores: { game_id: string; strokes: number; hole_number?: number }[];
   game_players: { game_id: string; course_handicap: number | null }[];
 }) {
    
@@ -25,7 +31,9 @@ function makeSupabase(data: {
           select: () => ({
             in: (_col: string, ids: string[]) =>
               Promise.resolve({
-                data: data.games.filter((g) => ids.includes(g.id)),
+                data: data.games
+                  .filter((g) => ids.includes(g.id))
+                  .map((g) => ({ hole_from: 1, hole_to: 18, ...g })),
                 error: null,
               }),
           }),
@@ -36,7 +44,10 @@ function makeSupabase(data: {
           select: () => ({
             eq: () => ({
               in: () => ({
-                not: () => Promise.resolve({ data: data.scores, error: null }),
+                not: () => Promise.resolve({
+                    data: data.scores.map((r, i) => ({ hole_number: i + 1, ...r })),
+                    error: null,
+                  }),
               }),
             }),
           }),
@@ -132,6 +143,35 @@ describe('getRoundScoresForGames', () => {
       courseHandicap: 12,
       teamBall: false,
     });
+  });
+});
+
+// #3174: several matches on their own holes read one round card.
+describe('getRoundScoresForGames — a match on part of the round card', () => {
+  const card = Array.from({ length: 18 }, (_, i) => ({
+    game_id: 'card',
+    hole_number: i + 1,
+    strokes: i + 1,
+  }));
+
+  it.each<[string, number, number, number[]]>([
+    ['hull 7–12', 7, 12, [7, 8, 9, 10, 11, 12]],
+    ['ett hull', 5, 5, [5]],
+    ['hull 1–9', 1, 9, [1, 2, 3, 4, 5, 6, 7, 8, 9]],
+  ])('%s: only the strokes on its own holes', async (_label, from, to, expected) => {
+    const supabase = makeSupabase({
+      games: [
+        { id: 'card', source_game_id: null, game_mode: 'solo_strokeplay' },
+        { id: 'match', source_game_id: 'card', game_mode: 'singles_matchplay', hole_from: from, hole_to: to },
+      ],
+      scores: card,
+      game_players: [{ game_id: 'match', course_handicap: 12 }],
+    });
+
+    const result = await getRoundScoresForGames(supabase, USER, ['match', 'card']);
+
+    expect(result.get('match')?.strokes).toEqual(expected);
+    expect(result.get('card')?.strokes).toHaveLength(18);
   });
 });
 

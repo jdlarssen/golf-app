@@ -10,7 +10,6 @@ import { isSideWinnerNotActive } from '@/lib/games/sideWinnerGuard';
 import { finishGate, stampsFromRow } from '@/lib/games/finishGate';
 import type { GameStatus } from '@/lib/games/status';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
 
 /**
  * Actor context the finish pipeline needs for audit-logging. `name` is the
@@ -170,7 +169,7 @@ export async function endGameCore(
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, require_peer_approval, course_id, game_mode, mode_config, hole_segment, league_round_id',
+      'id, name, status, require_peer_approval, course_id, game_mode, mode_config, hole_from, hole_to, league_round_id',
     )
     .eq('id', gameId)
     .single<{
@@ -181,7 +180,8 @@ export async function endGameCore(
       course_id: string;
       game_mode: GameMode;
       mode_config: GameModeConfig;
-      hole_segment: HoleSegment;
+      hole_from: number;
+      hole_to: number;
       league_round_id: string | null;
     }>();
   // Audit 2026-11-20: error ≠ absence (#1445). A failed read is not «the game
@@ -320,7 +320,8 @@ export async function endGameCore(
         course_id: game.course_id,
         game_mode: game.game_mode,
         mode_config: game.mode_config,
-        hole_segment: game.hole_segment,
+        hole_from: game.hole_from,
+        hole_to: game.hole_to,
         league_round_id: game.league_round_id,
       },
       // Unfiltered on purpose: withdrawn players still get the round-over varsel.

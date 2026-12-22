@@ -8,7 +8,7 @@ import type { CSSProperties, JSX } from 'react';
 import { useTranslations } from 'next-intl';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { BottomActionBar } from '@/components/hole/BottomActionBar';
-import type { HoleSegment } from '@/lib/scoring';
+import { halfForRange, type HoleRange } from '@/lib/scoring/holeSegment';
 import type { SegmentSiblingLink } from './holeClientProps';
 
 // #1441 (owner-QA finding B): subtle secondary link below the primary CTA —
@@ -31,7 +31,7 @@ const segmentBridgeLinkStyle: CSSProperties = {
 
 export function HoleBottomCta({
   gameId,
-  holeSegment,
+  holeRange,
   isStableford,
   isTexas,
   roundComplete,
@@ -43,7 +43,7 @@ export function HoleBottomCta({
   segmentSibling,
 }: {
   gameId: string;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   isStableford: boolean;
   isTexas: boolean;
   roundComplete: boolean;
@@ -128,7 +128,7 @@ export function HoleBottomCta({
           className="tap-extend"
           style={segmentBridgeLinkStyle}
         >
-          {holeSegment === 'front9'
+          {halfForRange(holeRange) === 'front9'
             ? t('entry.continueToSibling', {
                 hole: segmentSibling.holeNumber,
                 format: tModes(

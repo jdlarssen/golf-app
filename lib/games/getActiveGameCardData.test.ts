@@ -70,7 +70,8 @@ function baseGame(overrides: Partial<ActiveGameForCard> = {}): ActiveGameForCard
     submitted_at: null,
     withdrawn_at: null,
     approved_at: null,
-    hole_segment: 'full',
+    hole_from: 1,
+    hole_to: 18,
     ...overrides,
   };
 }
@@ -93,7 +94,7 @@ describe('getActiveGameCardData — hole-segment scope (#1441)', () => {
     const result = await getActiveGameCardData(
       fakeSupabase([]),
       'u1',
-      [baseGame({ hole_segment: 'full' })],
+      [baseGame({ hole_from: 1, hole_to: 18 })],
     );
     expect(result.get('g1')?.href).toBe('/games/g1/holes/1');
   });
@@ -102,7 +103,7 @@ describe('getActiveGameCardData — hole-segment scope (#1441)', () => {
     const result = await getActiveGameCardData(
       fakeSupabase(holes('g1', [10, 11])),
       'u1',
-      [baseGame({ hole_segment: 'full', start_type: 'shotgun' })],
+      [baseGame({ hole_from: 1, hole_to: 18, start_type: 'shotgun' })],
     );
     expect(result.get('g1')?.href).toBe('/games/g1/holes/12');
   });
@@ -111,7 +112,7 @@ describe('getActiveGameCardData — hole-segment scope (#1441)', () => {
     const result = await getActiveGameCardData(
       fakeSupabase([]),
       'u1',
-      [baseGame({ hole_segment: 'back9' })],
+      [baseGame({ hole_from: 10, hole_to: 18 })],
     );
     expect(result.get('g1')?.href).toBe('/games/g1/holes/10');
   });
@@ -120,7 +121,7 @@ describe('getActiveGameCardData — hole-segment scope (#1441)', () => {
     const result = await getActiveGameCardData(
       fakeSupabase(holes('g1', [10])),
       'u1',
-      [baseGame({ hole_segment: 'back9' })],
+      [baseGame({ hole_from: 10, hole_to: 18 })],
     );
     expect(result.get('g1')?.href).toBe('/games/g1/holes/11');
   });
@@ -129,7 +130,7 @@ describe('getActiveGameCardData — hole-segment scope (#1441)', () => {
     const result = await getActiveGameCardData(
       fakeSupabase(holes('g1', [10, 11, 12, 13, 14, 15, 16, 17, 18])),
       'u1',
-      [baseGame({ hole_segment: 'back9' })],
+      [baseGame({ hole_from: 10, hole_to: 18 })],
     );
     expect(result.get('g1')?.href).toBe('/games/g1/submit');
   });
@@ -138,7 +139,7 @@ describe('getActiveGameCardData — hole-segment scope (#1441)', () => {
     const result = await getActiveGameCardData(
       fakeSupabase(holes('g1', [1, 2, 3, 4, 5, 6, 7, 8, 9])),
       'u1',
-      [baseGame({ hole_segment: 'front9' })],
+      [baseGame({ hole_from: 1, hole_to: 9 })],
     );
     expect(result.get('g1')?.href).toBe('/games/g1/submit');
   });
@@ -150,7 +151,8 @@ describe('getActiveGameCardData — team-collapsed rounds count the captain’s 
   const greensome = baseGame({
     id: 'g1',
     game_mode: 'greensome_matchplay',
-    hole_segment: 'front9',
+    hole_from: 1,
+    hole_to: 9,
   });
   const greensomeRoster: MateRow[] = [
     { game_id: 'g1', user_id: 'u1', team_number: 1 },
@@ -260,7 +262,7 @@ describe('getActiveGameCardData — team-collapsed rounds count the captain’s 
         ],
       ),
       'u2',
-      [baseGame({ id: 'g1', game_mode: 'patsome', hole_segment: 'full' })],
+      [baseGame({ id: 'g1', game_mode: 'patsome', hole_from: 1, hole_to: 18 })],
     );
     // Holes 4-5 belong to u1 alone, so u2 is still sent to hole 4.
     expect(result.get('g1')?.nextHole).toBe(4);
@@ -290,7 +292,8 @@ describe('getActiveGameCardData — withdrawn captain keeps the team’s holes (
   const greensome = baseGame({
     id: 'g1',
     game_mode: 'greensome_matchplay',
-    hole_segment: 'front9',
+    hole_from: 1,
+    hole_to: 9,
   });
   const WD = '2026-09-17T10:00:00Z';
 

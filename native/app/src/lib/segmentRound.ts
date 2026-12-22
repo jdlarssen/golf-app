@@ -9,13 +9,15 @@
 // er nettets: hullene fra `holeScope.ts`, broen fra `segmentSiblingRules.ts`.
 // Søskenet ligger i bundelen (`gameBundle.ts`), så alt her virker uten nett.
 import {
-  firstHoleForSegment,
-  holeNumbersForSegment,
-  lastHoleForSegment,
+  holeNumbersForRange,
+  lastHoleForRange,
 } from '../../../../lib/games/holeScope';
 import { isBroModus } from '../../../../lib/games/segmentSiblingRules';
-import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
+import { halfForRange, rangeForSegment, type HoleRange } from '../../../../lib/scoring/holeSegment';
 import type { BundleGame, BundleHole, GameBundle } from '../data/gameBundle';
+
+const FRONT9 = rangeForSegment('front9');
+const BACK9 = rangeForSegment('back9');
 
 /** Et hull i runden: nummeret, og spillet det føres i. */
 export interface RoundHole {
@@ -23,19 +25,19 @@ export interface RoundHole {
   holeNumber: number;
 }
 
-/** `games.hole_segment`. Kolonnen er NOT NULL, med default `'full'`. */
-export function gameSegment(game: Pick<BundleGame, 'holeSegment'>): HoleSegment {
-  return game.holeSegment as HoleSegment;
+/** Hullene spillet teller (`games.hole_from`/`hole_to`). */
+export function gameRange(game: Pick<BundleGame, 'holeRange'>): HoleRange {
+  return game.holeRange;
 }
 
-/** Hullene spillet selv eier: [1..18], [1..9] eller [10..18]. */
-export function gameHoleNumbers(game: Pick<BundleGame, 'holeSegment'>): number[] {
-  return holeNumbersForSegment(gameSegment(game));
+/** Hullene spillet selv eier: [1..18], [10..18] eller [7..12]. */
+export function gameHoleNumbers(game: Pick<BundleGame, 'holeRange'>): number[] {
+  return holeNumbersForRange(gameRange(game));
 }
 
 /** Siste hull spillet selv eier. */
-export function gameLastHole(game: Pick<BundleGame, 'holeSegment'>): number {
-  return lastHoleForSegment(gameSegment(game));
+export function gameLastHole(game: Pick<BundleGame, 'holeRange'>): number {
+  return lastHoleForRange(gameRange(game));
 }
 
 /** Banens hull, klippet til spillet. Hele banen for et vanlig spill. */
@@ -59,7 +61,7 @@ export function roundHoleNumbers(bundle: Pick<GameBundle, 'game' | 'segmentSibli
   const own = gameHoleNumbers(bundle.game);
   const sibling = bundle.segmentSibling;
   if (!sibling) return own;
-  return [...own, ...holeNumbersForSegment(sibling.holeSegment)].sort((a, b) => a - b);
+  return [...own, ...holeNumbersForRange(rangeForSegment(sibling.holeSegment))].sort((a, b) => a - b);
 }
 
 /** Hvilket spill hullet føres i, eller `null` når hullet ikke er i runden. */
@@ -71,7 +73,7 @@ export function roundHole(
     return { gameId: bundle.game.id, holeNumber };
   }
   const sibling = bundle.segmentSibling;
-  return sibling && holeNumbersForSegment(sibling.holeSegment).includes(holeNumber)
+  return sibling && holeNumbersForRange(rangeForSegment(sibling.holeSegment)).includes(holeNumber)
     ? { gameId: sibling.gameId, holeNumber }
     : null;
 }
@@ -82,8 +84,8 @@ export function roundHole(
  */
 export function bridgeHole(bundle: Pick<GameBundle, 'game' | 'segmentSibling'>): RoundHole | null {
   const sibling = bundle.segmentSibling ?? null;
-  if (!sibling || !isBroModus(gameSegment(bundle.game), sibling)) return null;
-  return { gameId: sibling.gameId, holeNumber: firstHoleForSegment('back9') };
+  if (!sibling || !isBroModus(gameRange(bundle.game), sibling)) return null;
+  return { gameId: sibling.gameId, holeNumber: BACK9.from };
 }
 
 /**
@@ -98,12 +100,12 @@ export function boundaryLink(
 ): RoundHole | null {
   const sibling = bundle.segmentSibling;
   if (!sibling) return null;
-  const segment = gameSegment(bundle.game);
-  if (segment === 'front9' && holeNumber === lastHoleForSegment('front9') && !bridgeHole(bundle)) {
-    return { gameId: sibling.gameId, holeNumber: firstHoleForSegment('back9') };
+  const half = halfForRange(gameRange(bundle.game));
+  if (half === 'front9' && holeNumber === FRONT9.to && !bridgeHole(bundle)) {
+    return { gameId: sibling.gameId, holeNumber: BACK9.from };
   }
-  if (segment === 'back9' && holeNumber === firstHoleForSegment('back9')) {
-    return { gameId: sibling.gameId, holeNumber: lastHoleForSegment('front9') };
+  if (half === 'back9' && holeNumber === BACK9.from) {
+    return { gameId: sibling.gameId, holeNumber: FRONT9.to };
   }
   return null;
 }

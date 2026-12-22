@@ -74,7 +74,7 @@ const GAME_BASE: BundleGame = {
   teeBoxId: 'tee-1',
   requirePeerApproval: false,
   scheduledTeeOffAt: null,
-  holeSegment: 'full',
+  holeRange: { from: 1, to: 18 },
   sourceGameId: null,
   createdBy: 'anna',
   scoreVisibility: 'live',

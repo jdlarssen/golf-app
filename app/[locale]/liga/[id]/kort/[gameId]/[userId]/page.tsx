@@ -100,7 +100,7 @@ export default async function LeagueCardPage({ params }: { params: Params }) {
             holes={holes}
             scores={strokes}
             teeGender={teeGender}
-            holeSegment="full"
+            holeRange={{ from: 1, to: 18 }}
             extraColumn={extraColumn}
           />
         </div>

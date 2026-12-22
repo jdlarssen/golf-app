@@ -123,11 +123,11 @@ describe('diarySubline', () => {
     ).toBe('Byneset North · Texas scramble · lag');
   });
 
-  // En ni-hullsrunde er alltid matchplay (`games_hole_segment_matchplay_only`).
+  // En ni-hullsrunde er alltid matchplay (`games_hole_range_modes`).
   it('writes «9 hull» instead of the format on a 9-hole round', () => {
     expect(
       diarySubline(
-        round({ gameId: 'g', gameMode: 'singles_matchplay', holeSegment: 'back9', holeCount: 9, brutto: 42, completeBrutto: null }),
+        round({ gameId: 'g', gameMode: 'singles_matchplay', holeRange: { from: 10, to: 18 }, holeCount: 9, brutto: 42, completeBrutto: null }),
         undefined,
       ),
     ).toBe('Byneset North · 9 hull');

@@ -11,7 +11,7 @@ import type { LatLng } from '@/lib/geo/distance';
 import type { HoleParByGender } from '@/lib/games/parDisplay';
 import type { GirClaim, SideClaim } from '@/lib/games/sideClaims';
 import type { HoleContest } from '@/lib/games/sideContest';
-import type { HoleSegment } from '@/lib/scoring';
+import { FULL_ROUND, type HoleRange } from '@/lib/scoring/holeSegment';
 import type { RoundRobinConstellationPlayer } from '@/lib/scoring/modes/roundRobin';
 import type {
   GameMode,
@@ -166,13 +166,13 @@ export interface HoleClientProps {
    */
   gameMode?: GameMode;
   /**
-   * #1441 (splittet cup-dag): begrenser spillet til hull 1-9 ('front9'),
-   * 10-18 ('back9'), eller hele runden (default 'full'). Styrer
+   * #1441 (splittet cup-dag): hullene spillet teller (#3174: et hvilket
+   * som helst strekk), eller hele runden når feltet utelates. Styrer
    * isLastHole/roundComplete-grensa, HoleStrip sitt hull-utvalg og
-   * HoleHero sin «hull N av total»-tekst. Default 'full' holder eldre
+   * HoleHero sin «hull N av total»-tekst. Defaulten holder eldre
    * callsites bakoverkompatible inntil de oppdateres.
    */
-  holeSegment?: HoleSegment;
+  holeRange?: HoleRange;
   currentHole: number;
   par: number;
   /**
@@ -335,7 +335,7 @@ export type ResolvedHoleClientProps = HoleClientProps &
     Pick<
       HoleClientProps,
       | 'gameMode'
-      | 'holeSegment'
+      | 'holeRange'
       | 'withdrawn'
       | 'selfWithdrawn'
       | 'myTeamNumber'
@@ -359,7 +359,7 @@ export function resolveHoleClientProps(
 ): ResolvedHoleClientProps {
   const {
     gameMode = 'best_ball',
-    holeSegment = 'full',
+    holeRange = FULL_ROUND,
     withdrawn = false,
     selfWithdrawn = false,
     myTeamNumber = null,
@@ -378,7 +378,7 @@ export function resolveHoleClientProps(
   return {
     ...props,
     gameMode,
-    holeSegment,
+    holeRange,
     withdrawn,
     selfWithdrawn,
     myTeamNumber,

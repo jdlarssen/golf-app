@@ -766,7 +766,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
     const rows = gameInserts.map((c) => c.args[0] as Record<string, unknown>);
     const [greensomeRow, bestBallRow, singles1Row, singles2Row] = rows;
 
-    expect(greensomeRow.hole_segment).toBe('front9');
+    expect(greensomeRow).toMatchObject({ hole_segment: 'front9', hole_from: 1, hole_to: 9 });
     expect(greensomeRow.score_visibility).toBe('reveal');
     expect(greensomeRow.source_game_id).toBeUndefined();
     expect(greensomeRow.mode_config).toEqual({
@@ -777,7 +777,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
       par_strokes: 'difference',
     });
 
-    expect(bestBallRow.hole_segment).toBe('back9');
+    expect(bestBallRow).toMatchObject({ hole_segment: 'back9', hole_from: 10, hole_to: 18 });
     expect(bestBallRow.score_visibility).toBe('reveal');
     expect(bestBallRow.source_game_id).toBeUndefined();
     // #1539/#1551: best_ball bærer allowancen på games-raden, ikke i
@@ -794,7 +794,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
 
     // #1441 (D3): kjernebeviset — source_game_id peker på det VIRKELIG
     // innsatte host-id-et ('game-bestball'), ikke plan-lokale 'best_ball-1'.
-    expect(singles1Row.hole_segment).toBe('back9');
+    expect(singles1Row).toMatchObject({ hole_segment: 'back9', hole_from: 10, hole_to: 18 });
     expect(singles1Row.score_visibility).toBe('reveal');
     expect(singles1Row.source_game_id).toBe('game-bestball');
     expect(singles1Row.mode_config).toEqual({
@@ -992,7 +992,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
 });
 
 describe('createCupMatchesFromPlan — ordinære preset-matcher beholder dagens kolonner (#1441 regresjon)', () => {
-  it('hole_segment eksplisitt "full"; score_visibility UTELATES (arver DB-default \'live\')', async () => {
+  it('hole_from, hole_to eksplisitt "full"; score_visibility UTELATES (arver DB-default \'live\')', async () => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true }, error: null },
       { data: draftCup, error: null },
@@ -1021,7 +1021,7 @@ describe('createCupMatchesFromPlan — ordinære preset-matcher beholder dagens 
     const row = supabaseMock.__fromCalls.find(
       (c) => c.table === 'games' && c.method === 'insert',
     )!.args[0] as Record<string, unknown>;
-    expect(row.hole_segment).toBe('full');
+    expect(row).toMatchObject({ hole_segment: 'full', hole_from: 1, hole_to: 18 });
     expect('score_visibility' in row).toBe(false);
     expect('source_game_id' in row).toBe(false);
   });

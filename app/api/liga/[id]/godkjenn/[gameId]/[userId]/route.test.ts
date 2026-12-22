@@ -32,7 +32,7 @@ const review = (leagueId = LEAGUE) => ({
   ok: true,
   role: 'marker',
   flight: { gameId: GAME, roundId: 'r1', roundLabel: 'Runde 3', leagueId, leagueName: 'Vinterliga', isSimulator: true, leagueCreatorId: 'org' },
-  game: { name: 'Vinterliga – Runde', status: 'active', gameMode: 'stableford', courseId: 'c1', holeSegment: 'full' },
+  game: { name: 'Vinterliga – Runde', status: 'active', gameMode: 'stableford', courseId: 'c1', holeRange: { from: 1, to: 18 } },
   card: { userId: PLAYER, name: 'Anders', markerUserId: 'mia', markerName: 'Mia', submittedAt: 'x', approvedAt: null, teeGender: 'ladies', courseHandicap: 10 },
   state: 'pending',
 });

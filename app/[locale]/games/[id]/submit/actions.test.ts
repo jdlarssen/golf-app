@@ -398,7 +398,8 @@ describe('submitScorecard — én levering på tvers av segmentet (#1466)', () =
     status: 'active',
     require_peer_approval: false,
     game_mode: 'best_ball',
-    hole_segment: 'back9',
+    hole_from: 10,
+    hole_to: 18,
     tournament_id: 't1',
     source_game_id: null,
   };
@@ -417,8 +418,8 @@ describe('submitScorecard — én levering på tvers av segmentet (#1466)', () =
   };
 
   const hostRows = (front9Mode: string) => [
-    { id: 'game-1', game_mode: 'best_ball', hole_segment: 'back9', scheduled_tee_off_at: TEE, created_at: null },
-    { id: 'front9-a', game_mode: front9Mode, hole_segment: 'front9', scheduled_tee_off_at: TEE, created_at: null },
+    { id: 'game-1', game_mode: 'best_ball', hole_from: 10, hole_to: 18, scheduled_tee_off_at: TEE, created_at: null },
+    { id: 'front9-a', game_mode: front9Mode, hole_from: 1, hole_to: 9, scheduled_tee_off_at: TEE, created_at: null },
   ];
 
   it('back9-host: én levering markerer både back9-raden og front9-søskenet (egen-rad)', async () => {
@@ -569,7 +570,8 @@ describe('submitScorecard — levering for flighten (#2200)', () => {
           status: 'active',
           require_peer_approval: false,
           game_mode: 'stableford',
-          hole_segment: 'full',
+          hole_from: 1,
+          hole_to: 18,
           tournament_id: null,
           source_game_id: null,
         },
@@ -608,7 +610,8 @@ describe('submitScorecard — levering for flighten (#2200)', () => {
           status: 'active',
           require_peer_approval: false,
           game_mode: 'stableford',
-          hole_segment: 'full',
+          hole_from: 1,
+          hole_to: 18,
           tournament_id: null,
           source_game_id: null,
         },

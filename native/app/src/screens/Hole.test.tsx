@@ -36,6 +36,7 @@ import { stackNavigation } from '../test/stackNavigation';
 import { strokesLine } from '../components/hole/FlightRow';
 import { fireForeground, fireOnline } from '../test/syncTriggersMock';
 import { Hole } from './Hole';
+import { rangeForSegment, type NamedSegment } from '../../../../lib/scoring/holeSegment';
 
 const GAME_ID = 'game-1';
 
@@ -56,7 +57,7 @@ const GAME_BASE = {
   teeBoxId: 'tee-1',
   requirePeerApproval: true,
   scheduledTeeOffAt: null,
-  holeSegment: 'full',
+  holeRange: { from: 1, to: 18 },
   sourceGameId: null,
   createdBy: 'me',
   scoreVisibility: 'live',
@@ -758,9 +759,9 @@ describe('Hole', () => {
       mySubmittedAt,
       myTeamNumber: null,
     });
-    const halfBundle = (holeSegment: string, segmentSibling: unknown = null, sourceGameId: string | null = null) => ({
+    const halfBundle = (segment: NamedSegment, segmentSibling: unknown = null, sourceGameId: string | null = null) => ({
       ...mockSoloBundle,
-      game: { ...mockSoloBundle.game, holeSegment, sourceGameId, tournamentId: 'cup-1' },
+      game: { ...mockSoloBundle.game, holeRange: rangeForSegment(segment), sourceGameId, tournamentId: 'cup-1' },
       segmentSibling,
     });
     const openOn = async (holeNumber: number) => {

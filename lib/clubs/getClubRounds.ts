@@ -61,6 +61,8 @@ export async function getClubRounds(
     game_mode: row.game_mode,
     mode_config: row.mode_config,
     hole_segment: row.hole_segment,
+    hole_from: row.hole_from,
+    hole_to: row.hole_to,
     start_type: row.start_type,
     created_by: row.created_by as string | null,
     signups_closed_at: row.signups_closed_at as string | null,

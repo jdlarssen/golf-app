@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
+import { holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
 import { modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
+import { isHoleInRange } from './holeScope';
 
 /**
  * The viewer's own stroke entries + course handicap for one finished game —
@@ -36,6 +38,9 @@ export type RoundScoreInputs = {
  * match's handicap, e.g. a 100%-allowance derived singles match, not the
  * host's 85%-allowance best-ball handicap).
  *
+ * #3174: the host can be a round card of 18 holes that the match counts a
+ * stretch of, so only the strokes on the requested game's own holes come back.
+ *
  * #2273: a game where the team shares one ball gets `teamBall: true` and no
  * strokes, for every player on the team (the rule is the format, not who owns
  * the rows). A derived game follows its host's mode, since the host's rows are
@@ -54,22 +59,24 @@ export async function getRoundScoresForGames(
 
   const { data: gamesRows, error: gamesError } = await supabase
     .from('games')
-    .select('id, source_game_id, game_mode')
+    .select('id, source_game_id, game_mode, hole_from, hole_to')
     .in('id', gameIds);
   if (gamesError) throw gamesError;
 
   // requestedId → the game_id scores actually live under (itself, unless derived).
   const scoresGameIdFor = new Map<string, string>();
+  const rangeFor = new Map<string, HoleRange>();
   for (const id of gameIds) scoresGameIdFor.set(id, id);
   for (const g of gamesRows ?? []) {
     scoresGameIdFor.set(g.id, g.source_game_id ?? g.id);
+    rangeFor.set(g.id, holeRangeForGame(g));
   }
   const scoresGameIds = [...new Set(scoresGameIdFor.values())];
 
   const [scoresRes, playersRes] = await Promise.all([
     supabase
       .from('scores')
-      .select('game_id, strokes')
+      .select('game_id, hole_number, strokes')
       .eq('user_id', userId)
       .in('game_id', scoresGameIds)
       .not('strokes', 'is', null),
@@ -100,7 +107,10 @@ export async function getRoundScoresForGames(
   for (const s of scoresRes.data ?? []) {
     for (const requestedId of requestersByScoresGameId.get(s.game_id) ?? []) {
       const entry = result.get(requestedId);
-      if (entry && !entry.teamBall) entry.strokes.push(s.strokes);
+      if (!entry || entry.teamBall) continue;
+      const range = rangeFor.get(requestedId);
+      if (range && !isHoleInRange(s.hole_number, range)) continue;
+      entry.strokes.push(s.strokes);
     }
   }
   return result;

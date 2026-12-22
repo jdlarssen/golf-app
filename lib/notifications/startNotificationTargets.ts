@@ -1,4 +1,4 @@
-import type { HoleSegment } from '@/lib/scoring';
+import type { HoleRange } from '@/lib/scoring/holeSegment';
 
 /**
  * Ett startet spill med troppen sin, slik varsel-fasen i cron-sweepen
@@ -9,7 +9,7 @@ export type StartedGameForNotify = {
   name: string;
   /** `null` for frittstående spill — de dedupes aldri mot noe. */
   tournamentId: string | null;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   /** Satt for avledede cup-matcher (#1441 D3) — de varsler aldri selv. */
   sourceGameId: string | null;
   /** Aktive spillere (trukkede allerede filtrert bort av kalleren). */
@@ -29,14 +29,13 @@ export type StartNotificationTarget = {
 };
 
 /**
- * front9 spilles før back9; `full` ligger imellom fordi et helrunde-spill
- * verken er «først» eller «sist» i en splittet dag.
+ * Rekkefølgen hullene spilles i: det spillet som begynner først, og ved lik
+ * start det korteste. Delt cup-dag får da 1–9 før 10–18, og et helrunde-spill
+ * ligger imellom fordi det verken er «først» eller «sist» den dagen.
  */
-const SEGMENT_ORDER: Record<HoleSegment, number> = {
-  front9: 0,
-  full: 1,
-  back9: 2,
-};
+function byHoles(a: HoleRange, b: HoleRange): number {
+  return a.from - b.from || a.to - b.to;
+}
 
 /**
  * Velger hvilket spill hver spiller skal få `game_started` for, når flere
@@ -75,7 +74,7 @@ export function pickStartNotificationTargets(
     .filter((g) => g.sourceGameId == null)
     .slice()
     .sort((a, b) => {
-      const bySegment = SEGMENT_ORDER[a.holeSegment] - SEGMENT_ORDER[b.holeSegment];
+      const bySegment = byHoles(a.holeRange, b.holeRange);
       if (bySegment !== 0) return bySegment;
       return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
     });

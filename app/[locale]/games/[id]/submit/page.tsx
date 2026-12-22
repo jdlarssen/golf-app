@@ -30,7 +30,7 @@ import { ownedScoreRows, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import { getRatingForGender, playerTee, type TeeBoxRatings } from '@/lib/games/teeRating';
 import { parForPlayer, type HoleParByGender } from '@/lib/games/parDisplay';
 import { localizeGameName } from '@/lib/games/autoGameName';
-import { isHoleInSegment, firstHoleForSegment } from '@/lib/games/holeScope';
+import { isHoleInRange, firstHoleForRange } from '@/lib/games/holeScope';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
 import {
   loadFlightDeliveryCards,
@@ -42,7 +42,7 @@ import {
   type GameMode,
   type ScoringGender,
 } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
+import { halfForRange, holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
 import type { AppLocale } from '@/i18n/routing';
 import { readMinTeeShots, teeShotDeliveryAdvice } from '@/lib/games/teeShots';
 import { readTeamTeeShotStatuses } from '@/lib/games/teeShotRead';
@@ -289,7 +289,7 @@ export default async function SubmitPage({
             submitAction={submitAction}
             deliveredUserIds={deliveredUserIds}
             teeShotBox={teeShotBox}
-            holeSegment={game.hole_segment}
+            holeRange={holeRangeForGame(game)}
             markerOptions={markerOptions}
             markerNote={markerNote}
           />
@@ -305,7 +305,7 @@ export default async function SubmitPage({
             // their account was deleted.
             formerTeamRowOwnerIds={formerTeamRowOwnerIds(myTeam)}
             meTeeGender={me.tee_gender}
-            holeSegment={game.hole_segment}
+            holeRange={holeRangeForGame(game)}
             tournamentId={game.tournament_id}
             submitAction={submitAction}
             flightCards={flightCards}
@@ -329,7 +329,7 @@ async function ReviewBody({
   teamScoreOwner,
   formerTeamRowOwnerIds,
   meTeeGender,
-  holeSegment,
+  holeRange,
   tournamentId,
   submitAction,
   flightCards,
@@ -347,7 +347,7 @@ async function ReviewBody({
   /** #2067: withdrawn teammates whose rows are folded onto `teamScoreOwner`. */
   formerTeamRowOwnerIds: readonly string[];
   meTeeGender: ScoringGender;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   /** #1466: non-null on cup matches — drives the "whole round" delivery notice
    *  when this is a back9 host with an undelivered front9 sibling. */
   tournamentId: string | null;
@@ -371,10 +371,10 @@ async function ReviewBody({
   // findSegmentSibling only resolves for a back9 host with a tournament; every
   // other submit page pays nothing (the gate below short-circuits the lookup).
   const front9Sibling =
-    holeSegment === 'back9' && tournamentId != null
+    halfForRange(holeRange) === 'back9' && tournamentId != null
       ? await findSegmentSibling(currentUserId, {
           gameId,
-          holeSegment: 'back9',
+          holeRange,
           sourceGameId: null,
           tournamentId,
         })
@@ -384,7 +384,7 @@ async function ReviewBody({
   // K11-3: the cards «Lever» waits on; the sibling decides it too (#1466).
   const deliveredUserIds = deliveredCardIds(
     currentUserId,
-    { game_mode: gameMode, hole_segment: holeSegment },
+    { game_mode: gameMode, hole_from: holeRange.from, hole_to: holeRange.to },
     myTeamNumber,
     front9Sibling,
     flightCards,
@@ -415,7 +415,7 @@ async function ReviewBody({
   // ville missingHoles-regnestykket alltid inkludere de 9 hullene som aldri
   // skal spilles på dette spillet.
   const holesInScope = (holesRes.data ?? []).filter((h) =>
-    isHoleInSegment(h.hole_number, holeSegment),
+    isHoleInRange(h.hole_number, holeRange),
   );
 
   // #1577: keep the row that owns each hole. Identical to the old
@@ -491,7 +491,7 @@ async function ReviewBody({
   const { deliversFlight, fullWidthForm } = submitLayout(flightCards.length, markerOptions, markerNote);
   const editLink = (
     <SmartLink
-      href={`/games/${gameId}/holes/${firstHoleForSegment(holeSegment)}`}
+      href={`/games/${gameId}/holes/${firstHoleForRange(holeRange)}`}
       className="inline-flex items-center justify-center min-h-[44px] rounded-full border border-border px-[18px] py-2.5 text-sm font-medium text-text hover:bg-primary-soft transition-colors"
     >
       {t('editButton')}
@@ -610,7 +610,7 @@ async function ReviewBody({
 
       {deliversFlight && <FlightDeliveryNotice cards={flightCards} />}
 
-      {teeShotBox && <TeeShotBoxOnPage box={teeShotBox} gameId={gameId} holeSegment={holeSegment} />}
+      {teeShotBox && <TeeShotBoxOnPage box={teeShotBox} gameId={gameId} holeRange={holeRange} />}
 
       {/* #1793: gap-6 (24px) gir feiltrykk-margin mellom Rediger og Lever —
           de to knappene har motsatt konsekvens. #2661: med markørvelgeren
@@ -635,12 +635,13 @@ async function ReviewBody({
 async function flightCardsFor(
   gameId: string,
   userId: string,
-  game: { game_mode: GameMode; hole_segment: HoleSegment; source_game_id: string | null },
+  game: { game_mode: GameMode; hole_from: number; hole_to: number; source_game_id: string | null },
 ): Promise<FlightDeliveryCard[]> {
   try {
     return await loadFlightDeliveryCards(gameId, userId, {
       game_mode: game.game_mode,
-      hole_segment: game.hole_segment,
+      hole_from: game.hole_from,
+      hole_to: game.hole_to,
       source_game_id: game.source_game_id,
     });
   } catch (err) {
@@ -668,7 +669,7 @@ async function FlightOnlyBody({
   submitAction,
   deliveredUserIds,
   teeShotBox,
-  holeSegment,
+  holeRange,
   markerOptions,
   markerNote,
 }: {
@@ -679,7 +680,7 @@ async function FlightOnlyBody({
   deliveredUserIds: readonly string[] | undefined;
   /** #2580: someone on a team in this delivery lacks tee shots. */
   teeShotBox: TeeShotBoxData | null;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   /** #2661: the marker picker in a simulator league, else undefined. */
   markerOptions: readonly MarkerOption[] | undefined;
   /** #2814: in a simulator league the cards are handed over, not delivered. */
@@ -693,7 +694,7 @@ async function FlightOnlyBody({
         <p className="text-sm text-text">{t('ownDelivered')}</p>
       </Card>
       {markerNote === undefined && <FlightDeliveryNotice cards={cards} />}
-      {teeShotBox && <TeeShotBoxOnPage box={teeShotBox} gameId={gameId} holeSegment={holeSegment} />}
+      {teeShotBox && <TeeShotBoxOnPage box={teeShotBox} gameId={gameId} holeRange={holeRange} />}
       <SubmitForm
         submitAction={submitAction}
         missingHoles={0}
@@ -821,7 +822,7 @@ function submitLayout(
  */
 function deliveredCardIds(
   userId: string,
-  game: { game_mode: GameMode; hole_segment: HoleSegment },
+  game: { game_mode: GameMode; hole_from: number; hole_to: number },
   myTeamNumber: number | null,
   sibling: { gameMode: GameMode; myTeamNumber: number | null } | null,
   flightCards: readonly { userId: string }[],
@@ -830,7 +831,7 @@ function deliveredCardIds(
     queueGateCards({
       userId,
       gameMode: game.game_mode,
-      holeSegment: game.hole_segment,
+      holeRange: holeRangeForGame(game),
       myTeamNumber,
       sibling,
       mateIds: flightCards.map((c) => c.userId),
@@ -918,11 +919,11 @@ async function teeShotBoxFor(args: {
 function TeeShotBoxOnPage({
   box,
   gameId,
-  holeSegment,
+  holeRange,
 }: {
   box: TeeShotBoxData;
   gameId: string;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
 }) {
   return (
     <TeeShotShortBox
@@ -931,7 +932,7 @@ function TeeShotBoxOnPage({
       players={box.players}
       action={
         <SmartLink
-          href={`/games/${gameId}/holes/${firstHoleForSegment(holeSegment)}`}
+          href={`/games/${gameId}/holes/${firstHoleForRange(holeRange)}`}
           // 20 px of text; tap-extend makes the target 44 px (8 up into the
           // gap above, 16 down into the box's padding) without moving the box.
           className="tap-extend self-start font-sans text-sm font-semibold text-primary underline underline-offset-2 [--tap-extend:-8px_0_-16px]"

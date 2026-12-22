@@ -14,7 +14,8 @@ import { undeliveredBack9SiblingUserIds } from './segmentSibling';
 
 const TEE = '2026-09-29T08:00:00.000Z';
 const front9 = {
-  hole_segment: 'front9' as const,
+  hole_from: 1,
+  hole_to: 9,
   tournament_id: 'cup-1',
   scheduled_tee_off_at: TEE,
   created_at: null,
@@ -43,7 +44,7 @@ describe('undeliveredBack9SiblingUserIds', () => {
   it('bare for en front9 cup-vert; ellers leses ingenting', async () => {
     reset();
     await expect(
-      undeliveredBack9SiblingUserIds(admin(), { ...front9, hole_segment: 'full' }),
+      undeliveredBack9SiblingUserIds(admin(), { ...front9, hole_from: 1, hole_to: 18 }),
     ).resolves.toBeUndefined();
     expect(fake.ops).toEqual([]);
   });

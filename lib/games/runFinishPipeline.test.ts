@@ -141,7 +141,8 @@ const GAME = {
   course_id: 'course-1',
   game_mode: 'best_ball',
   mode_config: { kind: 'best_ball', team_size: 2, teams_count: 4 },
-  hole_segment: null,
+  hole_from: 1,
+  hole_to: 18,
 } as unknown as RunFinishPipelineInput['game'];
 
 const PLAYERS = [{ user_id: 'user-a' }, { user_id: 'user-b' }];
@@ -455,7 +456,8 @@ describe('runFinishPipeline — the tail', () => {
       game_mode: 'best_ball',
       mode_config: { kind: 'best_ball', team_size: 2, teams_count: 4 },
       course_id: 'course-1',
-      hole_segment: null,
+      hole_from: 1,
+      hole_to: 18,
     });
     expect(persistScoreDifferentialsMock).toHaveBeenCalledWith(GAME_ID);
     expect(notifyAchievementUnlocksMock).toHaveBeenCalledWith(GAME_ID);
@@ -637,7 +639,8 @@ describe('runFinishPipelineForGame', () => {
         course_id: 'course-1',
         game_mode: 'best_ball',
         mode_config: { kind: 'best_ball', team_size: 2, teams_count: 4 },
-        hole_segment: null,
+        hole_from: 1,
+        hole_to: 18,
         users: { name: 'Kari Nordmann' },
         ...overrides,
       },

@@ -133,7 +133,7 @@ function bundle(
       teeBoxId: 'tee-1',
       requirePeerApproval: false,
       scheduledTeeOffAt: null,
-      holeSegment: 'all18',
+      holeRange: { from: 1, to: 18 },
       sourceGameId: null,
       createdBy: ME,
       scoreVisibility: 'live',

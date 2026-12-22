@@ -25,7 +25,7 @@ function game(partial: Partial<HistoryGameInput> & { gameId: string }): HistoryG
     scheduledTeeOffAt: '2026-06-01T08:00:00.000Z',
     endedAt: '2026-06-01T13:00:00.000Z',
     gameMode: 'solo_strokeplay',
-    holeSegment: 'full',
+    holeRange: { from: 1, to: 18 },
     courseId: 'c1',
     courseName: 'Byneset North',
     teeBoxId: 't1',
@@ -108,7 +108,7 @@ describe('buildHistoryRounds', () => {
       courseName: 'Byneset North',
       courseId: 'c1',
       gameMode: 'solo_strokeplay',
-      holeSegment: 'full',
+      holeRange: { from: 1, to: 18 },
       date: '2026-06-01T08:00:00.000Z',
       year: 2026,
       teamBall: false,
@@ -127,10 +127,10 @@ describe('buildHistoryRounds', () => {
 
   it('gives a 9-hole round its brutto, but no complete brutto', () => {
     const [round] = buildHistoryRounds(
-      [game({ gameId: 'g1', holeSegment: 'front9' })],
+      [game({ gameId: 'g1', holeRange: { from: 1, to: 9 } })],
       strokes('g1', EIGHTEEN.slice(0, 9)),
     );
-    expect(round).toMatchObject({ holeSegment: 'front9', holeCount: 9, brutto: 38, completeBrutto: null });
+    expect(round).toMatchObject({ holeRange: { from: 1, to: 9 }, holeCount: 9, brutto: 38, completeBrutto: null });
   });
 
   it('keeps a round without strokes (withdrawn, or never entered)', () => {
@@ -271,7 +271,7 @@ describe('formSeries', () => {
       [
         game({ gameId: 'new', scheduledTeeOffAt: '2026-06-03T08:00:00.000Z' }),
         game({ gameId: 'team', scheduledTeeOffAt: '2026-06-02T08:00:00.000Z', gameMode: 'texas_scramble' }),
-        game({ gameId: 'nine', scheduledTeeOffAt: '2026-06-02T09:00:00.000Z', holeSegment: 'front9' }),
+        game({ gameId: 'nine', scheduledTeeOffAt: '2026-06-02T09:00:00.000Z', holeRange: { from: 1, to: 9 } }),
         game({ gameId: 'old', scheduledTeeOffAt: '2026-06-01T08:00:00.000Z' }),
       ],
       [
@@ -294,7 +294,7 @@ describe('historyStats', () => {
       ...buildHistoryRounds(
         [
           game({ gameId: 'team', gameMode: 'texas_scramble', scheduledTeeOffAt: '2026-05-01T08:00:00.000Z' }),
-          game({ gameId: 'nine', holeSegment: 'back9', scheduledTeeOffAt: '2026-05-02T08:00:00.000Z' }),
+          game({ gameId: 'nine', holeRange: { from: 10, to: 18 }, scheduledTeeOffAt: '2026-05-02T08:00:00.000Z' }),
           game({ gameId: 'last-year', scheduledTeeOffAt: '2025-06-01T08:00:00.000Z' }),
         ],
         [...strokes('team', EIGHTEEN), ...strokes('nine', EIGHTEEN.slice(0, 9)), ...strokes('last-year', EIGHTEEN)],

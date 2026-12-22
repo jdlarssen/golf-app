@@ -67,7 +67,7 @@ function placeholderSides(): [MatchplaySide, MatchplaySide] {
  * mens matchen er live (ikke alle hull i scope spilt og ikke mat-em).
  *
  * `totalHoles` (#1441) er antall hull i scope — 18 for et fullt spill, 9 for
- * en front9/back9-match (se `holesForSegment`). Default 18 for
+ * en front9/back9-match (se `holesForRange`). Default 18 for
  * bakoverkompatibilitet med eksisterende 3-argument-kall.
  *
  * Regler (golf-standard):
@@ -280,7 +280,7 @@ export function computeMatchplayRunningStatus(
     holesUp: side1Wins - side2Wins,
     holesPlayed,
     // #1441: hull-i-scope er `holes.length` (caller segment-filtrerer via
-    // `holesForSegment` før kall) — ikke hardkodet 18.
+    // `holesForRange` før kall) — ikke hardkodet 18.
     holesRemaining: Math.max(0, holes.length - holesPlayed),
   };
 }
@@ -350,7 +350,7 @@ export function compute(ctx: ScoringContext): SinglesMatchplayResult {
 
   const holesSorted = [...ctx.holes].sort((a, b) => a.number - b.number);
   // #1441: antall hull i scope. Caller segment-filtrerer ctx.holes (front9/
-  // back9/full) via `holesForSegment` før kall — 18 hull inn er identisk med
+  // back9/full) via `holesForRange` før kall — 18 hull inn er identisk med
   // dagens oppførsel, 9 hull inn skalerer AS/mat-em/Nup-grensene til scopet.
   const totalHoles = holesSorted.length;
   const grossByKey = new Map<string, number | null>();

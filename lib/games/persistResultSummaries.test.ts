@@ -24,6 +24,8 @@ const GAME: GameForScoring = {
   game_mode: 'solo_strokeplay',
   mode_config: { kind: 'solo_strokeplay', team_size: 1 },
   course_id: 'course-1',
+  hole_from: 1,
+  hole_to: 18,
 };
 
 function soloStrokeplayResult(userIds: string[]): ModeResult {

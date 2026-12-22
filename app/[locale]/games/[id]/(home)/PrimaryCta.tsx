@@ -1,7 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { LinkButton } from '@/components/ui/Button';
-import { firstHoleForSegment, holeNumbersForSegment } from '@/lib/games/holeScope';
+import { firstHoleForRange, holeNumbersForRange } from '@/lib/games/holeScope';
 import { nextUnfilledHole } from '@/lib/games/nextHole';
 import type { StartType } from '@/lib/games/startType';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
@@ -9,7 +9,7 @@ import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import { loadFlightDeliveryCards } from '@/lib/games/loadFlightDelivery';
 import { computePrimaryCtaState, type PrimaryCtaState } from '@/lib/games/primaryCtaState';
 import type { GameMode } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
+import { halfForRange, rangeForSegment, type HoleRange } from '@/lib/scoring/holeSegment';
 import { getGameContext } from './gameContext';
 
 export async function PrimaryCtaSection({
@@ -18,7 +18,7 @@ export async function PrimaryCtaSection({
   submittedAt,
   approvedAt,
   requirePeerApproval,
-  holeSegment,
+  holeRange,
   startType,
   tournamentId,
   gameMode,
@@ -38,7 +38,7 @@ export async function PrimaryCtaSection({
    */
   leagueFlight: boolean;
   /** #1441: limits «all holes filled» + the next-hole scan to the game's segment. */
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   /** A shotgun round continues on the group's own start, not on hole 1. */
   startType: StartType;
   /**
@@ -103,9 +103,9 @@ export async function PrimaryCtaSection({
   // /submit i stedet).
   // The shared rule (`nextUnfilledHole`) also walks a shotgun round in the
   // order the group plays it, as the app does.
-  const segmentHoles = holeNumbersForSegment(holeSegment);
+  const segmentHoles = holeNumbersForRange(holeRange);
   const nextHole =
-    nextUnfilledHole(holeSegment, new Set(filledHoles), startType) ?? segmentHoles[0];
+    nextUnfilledHole(holeRange, new Set(filledHoles), startType) ?? segmentHoles[0];
 
   const state = computePrimaryCtaState({
     strokesCount,
@@ -125,13 +125,13 @@ export async function PrimaryCtaSection({
   // the bridge as the PRIMARY action instead of «Se over og lever».
   const siblingMatch =
     tournamentId != null &&
-    holeSegment === 'front9' &&
+    halfForRange(holeRange) === 'front9' &&
     (state === 'submitted_pending_approval' ||
       state === 'submitted_approved' ||
       state === 'ready_to_submit')
       ? await findSegmentSibling(currentUserId, {
           gameId,
-          holeSegment,
+          holeRange,
           sourceGameId: null,
           tournamentId,
         })
@@ -140,7 +140,7 @@ export async function PrimaryCtaSection({
     ? {
         gameId: siblingMatch.gameId,
         gameMode: siblingMatch.gameMode,
-        holeNumber: firstHoleForSegment('back9'),
+        holeNumber: firstHoleForRange(rangeForSegment('back9')),
         mySubmittedAt: siblingMatch.mySubmittedAt,
       }
     : null;
@@ -150,7 +150,7 @@ export async function PrimaryCtaSection({
   // so the read only runs once I have delivered.
   const flightCardCount =
     state === 'submitted_pending_approval' || state === 'submitted_approved'
-      ? await countFlightCards(gameId, currentUserId, gameMode, holeSegment)
+      ? await countFlightCards(gameId, currentUserId, gameMode, holeRange)
       : 0;
 
   return (
@@ -176,12 +176,13 @@ async function countFlightCards(
   gameId: string,
   userId: string,
   gameMode: GameMode,
-  holeSegment: HoleSegment,
+  holeRange: HoleRange,
 ): Promise<number> {
   try {
     const cards = await loadFlightDeliveryCards(gameId, userId, {
       game_mode: gameMode,
-      hole_segment: holeSegment,
+      hole_from: holeRange.from,
+      hole_to: holeRange.to,
       // Derived games never render this section (see the prop doc above).
       source_game_id: null,
     });

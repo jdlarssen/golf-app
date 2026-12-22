@@ -8,7 +8,6 @@ import { startScheduledGame } from './startScheduledGame';
 import { persistResultSummaries } from './persistResultSummaries';
 import { persistScoreDifferentials } from './persistScoreDifferentials';
 import type { GameStatus } from './status';
-import type { HoleSegment } from '@/lib/scoring';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 
 export type DerivedStatusPatch = {
@@ -112,7 +111,8 @@ type DerivedGameForScoring = {
   game_mode: GameMode;
   mode_config: GameModeConfig;
   course_id: string;
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   source_game_id: string | null;
 };
 
@@ -149,7 +149,7 @@ export async function finishDerivedGames(
   try {
     const { data: derived, error } = await supabase
       .from('games')
-      .select('id, game_mode, mode_config, course_id, hole_segment, source_game_id')
+      .select('id, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id')
       .eq('source_game_id', hostGameId)
       .returns<DerivedGameForScoring[]>();
     if (error) {

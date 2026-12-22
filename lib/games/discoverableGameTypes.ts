@@ -1,6 +1,5 @@
 import type { RegistrationMode } from './registration';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
 import type { StartType } from './startType';
 
 /**
@@ -20,7 +19,13 @@ import type { StartType } from './startType';
 export type DiscoverableFormat = {
   game_mode: GameMode;
   mode_config: GameModeConfig;
-  hole_segment: HoleSegment;
+  /**
+   * `hole_segment` is what the app builds from before #3174 read in the
+   * terminliste answer. New code reads the two columns.
+   */
+  hole_segment: string;
+  hole_from: number;
+  hole_to: number;
   /** #2258 PR 2: «første start» / «shotgun» under the clock. */
   start_type: StartType;
   /**

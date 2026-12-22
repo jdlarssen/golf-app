@@ -12,8 +12,12 @@ import {
   type DeliveryCounts,
 } from './organizerDesk';
 import { splitFinishRoster, stampsFromRow } from './finishGate';
-import type { GameMode, HoleSegment } from '@/lib/scoring';
+import type { GameMode } from '@/lib/scoring';
 import type { StartType } from './startType';
+import { FULL_ROUND, rangeForSegment, type HoleRange } from '@/lib/scoring/holeSegment';
+
+const FRONT9 = rangeForSegment('front9');
+const BACK9 = rangeForSegment('back9');
 
 /**
  * #2268: the organiser's desk (arrangørpulten) reads its counts, gaps and
@@ -104,7 +108,7 @@ describe('findScoreGaps', () => {
   type Case = {
     name: string;
     mode?: GameMode;
-    segment?: HoleSegment;
+    segment?: HoleRange;
     startType?: StartType;
     players: Row[];
     scores: { user_id: string; hole_number: number }[];
@@ -139,7 +143,7 @@ describe('findScoreGaps', () => {
     {
       name: 'back9: ekte hullnummer',
       mode: 'singles_matchplay',
-      segment: 'back9',
+      segment: BACK9,
       players: [player('ola', { team_number: 1, flight_number: 1 })],
       scores: holes('ola', 11, 12),
       expected: [{ userIds: ['ola'], holes: [10], lastHole: 12 }],
@@ -147,7 +151,7 @@ describe('findScoreGaps', () => {
     {
       name: 'back9: rader utenfor segmentet ignoreres',
       mode: 'singles_matchplay',
-      segment: 'back9',
+      segment: BACK9,
       players: [player('ola', { team_number: 1, flight_number: 1 })],
       scores: holes('ola', 3, 10, 12),
       expected: [{ userIds: ['ola'], holes: [11], lastHole: 12 }],
@@ -224,7 +228,7 @@ describe('findScoreGaps', () => {
         players: c.players,
         scores: c.scores,
         mode: c.mode ?? 'stableford',
-        holeSegment: c.segment ?? 'full',
+        holeRange: c.segment ?? FULL_ROUND,
         startType: c.startType ?? 'first_tee',
       }),
     ).toEqual(c.expected);
@@ -235,7 +239,7 @@ describe('flightProgress', () => {
   type Case = {
     name: string;
     mode?: GameMode;
-    segment?: HoleSegment;
+    segment?: HoleRange;
     startType?: StartType;
     players: Row[];
     scores: { user_id: string; hole_number: number }[];
@@ -246,7 +250,7 @@ describe('flightProgress', () => {
     {
       name: 'singles matchplay, begge sider i flight 1 (cup-oppsett) → én flight-gruppe',
       mode: 'singles_matchplay',
-      segment: 'front9',
+      segment: FRONT9,
       players: [
         player('a', { team_number: 1, flight_number: 1 }),
         player('b', { team_number: 2, flight_number: 1 }),
@@ -293,7 +297,7 @@ describe('flightProgress', () => {
     {
       name: 'back9: hull 12 er posisjon 3 av 9',
       mode: 'singles_matchplay',
-      segment: 'back9',
+      segment: BACK9,
       players: [
         player('a', { team_number: 1, flight_number: 1 }),
         player('b', { team_number: 2, flight_number: 1 }),
@@ -356,7 +360,7 @@ describe('flightProgress', () => {
       players: c.players,
       scores: c.scores,
       mode: c.mode ?? 'stableford',
-      holeSegment: c.segment ?? 'full',
+      holeRange: c.segment ?? FULL_ROUND,
       startType: c.startType ?? 'first_tee',
     });
     expect(result).toHaveLength(c.expected.length);
@@ -370,7 +374,7 @@ describe('gapLocation', () => {
   type Case = {
     name: string;
     mode?: GameMode;
-    segment?: HoleSegment;
+    segment?: HoleRange;
     players: Row[];
     scores: { user_id: string; hole_number: number }[];
     expected: ReturnType<typeof gapLocation>;
@@ -413,7 +417,7 @@ describe('gapLocation', () => {
     {
       name: 'bakre ni: ekte hullnummer 12',
       mode: 'best_ball',
-      segment: 'back9',
+      segment: BACK9,
       players: [
         player('lars', { team_number: 1, flight_number: 1 }),
         player('ola', { team_number: 1, flight_number: 1 }),
@@ -428,7 +432,7 @@ describe('gapLocation', () => {
       players: c.players,
       scores: c.scores,
       mode: c.mode ?? 'stableford',
-      holeSegment: c.segment ?? 'full',
+      holeRange: c.segment ?? FULL_ROUND,
       startType: 'first_tee' as const,
     };
     const [gap] = findScoreGaps(input);
@@ -514,7 +518,7 @@ describe('missingScoreTargets', () => {
       players: c.players,
       scores: c.scores,
       mode: c.mode ?? 'stableford',
-      holeSegment: 'full' as const,
+      holeRange: { from: 1, to: 18 },
       startType: 'first_tee' as const,
     };
     expect(missingScoreTargets(findScoreGaps(input), c.players, c.pressed)).toEqual(c.expected);

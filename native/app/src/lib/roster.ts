@@ -25,7 +25,6 @@ import {
 } from '../../../../lib/games/flightScope';
 import { isMatchplayMode } from '../../../../lib/games/matchplaySides';
 import type { StampPlayer } from '../../../../lib/scorecard/scorecardStamp';
-import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { WolfRotationRule } from '../../../../lib/scoring/modes/wolfTurn';
 import { wolfLinearHolesForSlot } from '../../../../lib/wolf/wolfLinearHolesForSlot';
@@ -178,7 +177,7 @@ export function canApproveOnBehalf(
  */
 export function flightDeliveryFor(
   bundle: {
-    game: Pick<BundleGame, 'gameMode' | 'holeSegment' | 'sourceGameId'>;
+    game: Pick<BundleGame, 'gameMode' | 'holeRange' | 'sourceGameId'>;
     players: readonly BundlePlayer[];
   },
   scores: readonly LocalScore[],
@@ -206,7 +205,8 @@ export function flightDeliveryFor(
       })),
       game: {
         game_mode: bundle.game.gameMode as GameMode,
-        hole_segment: bundle.game.holeSegment as HoleSegment,
+        hole_from: bundle.game.holeRange.from,
+        hole_to: bundle.game.holeRange.to,
         source_game_id: bundle.game.sourceGameId,
       },
     }),

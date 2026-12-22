@@ -1,8 +1,8 @@
 import { modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring/holeSegment';
+import { holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
 import { canApproveScorecardFor, type FlightPlayer } from './flightScope';
 import { ownedScoresByPlayer } from './filledHoles';
-import { holeCountForSegment } from './holeScope';
+import { holeCountForRange } from './holeScope';
 import { enteredAllBy } from '../league/leagueMarker';
 
 // Levering for flighten (#2200): den som fører slagene, kan levere kortene til
@@ -37,7 +37,8 @@ export type DeliveryScore = {
 
 export type DeliveryGame = {
   game_mode: GameMode;
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   source_game_id: string | null;
 };
 
@@ -54,7 +55,7 @@ export function flightDeliveryPool(
   const mode = game.game_mode;
 
   if (modeCollapsesToTeamCard(mode, 18)) return [];
-  if (game.hole_segment !== 'full') return [];
+  if (!isFullRound(holeRangeForGame(game))) return [];
   if (game.source_game_id != null) return [];
 
   const actor = players.find((p) => p.user_id === actorId);
@@ -99,7 +100,7 @@ export function flightDeliveryCandidates(
   const pool = new Set(flightDeliveryPool(actorId, input));
   if (pool.size === 0) return [];
 
-  const holeCount = holeCountForSegment(game.hole_segment);
+  const holeCount = holeCountForRange(holeRangeForGame(game));
   const owned = ownedScoresByPlayer({
     players,
     scores: input.scores.filter((s) => s.strokes != null),

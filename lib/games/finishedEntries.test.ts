@@ -4,7 +4,6 @@ import {
   cupDayFinishedBadge,
 } from './finishedEntries';
 import type { FinishedGame, FinishedTournament } from './getFinishedGamesForUser';
-import type { HoleSegment } from '@/lib/scoring';
 
 /**
  * Type A coverage for the finished cup-day fold (#1449): the two host halves of
@@ -22,7 +21,8 @@ function game(over: Partial<FinishedGame> & { id: string }): FinishedGame {
     courses: { name: 'Byneset' },
     result_summary: null,
     tournament_id: null,
-    hole_segment: 'full' as HoleSegment,
+    hole_from: 1,
+    hole_to: 18,
     team_number: null,
     scheduled_tee_off_at: null,
     tournament: null,
@@ -49,8 +49,8 @@ describe('toFinishedEntries', () => {
 
   it('folds both host halves of a split cup day into one cupDay entry', () => {
     const entries = toFinishedEntries([
-      game({ id: 'f', hole_segment: 'front9', tournament_id: 't1', team_number: 2, tournament: CUP }),
-      game({ id: 'b', hole_segment: 'back9', tournament_id: 't1', team_number: 2, tournament: CUP }),
+      game({ id: 'f', hole_from: 1, hole_to: 9, tournament_id: 't1', team_number: 2, tournament: CUP }),
+      game({ id: 'b', hole_from: 10, hole_to: 18, tournament_id: 't1', team_number: 2, tournament: CUP }),
     ]);
     expect(entries).toHaveLength(1);
     const entry = entries[0];
@@ -66,14 +66,14 @@ describe('toFinishedEntries', () => {
 
   it('suppresses a lone finished split-day host (sibling still active → shown in the active list)', () => {
     const entries = toFinishedEntries([
-      game({ id: 'f', hole_segment: 'front9', tournament_id: 't1', tournament: CUP }),
+      game({ id: 'f', hole_from: 1, hole_to: 9, tournament_id: 't1', tournament: CUP }),
     ]);
     expect(entries).toEqual([]);
   });
 
   it('a full-segment cup match (not split) stays a plain game entry', () => {
     const entries = toFinishedEntries([
-      game({ id: 'm', hole_segment: 'full', tournament_id: 't1', tournament: CUP }),
+      game({ id: 'm', hole_from: 1, hole_to: 18, tournament_id: 't1', tournament: CUP }),
     ]);
     expect(entries.map((e) => e.kind)).toEqual(['game']);
   });
@@ -81,8 +81,8 @@ describe('toFinishedEntries', () => {
   it('keeps plain games alongside a cup day, newest-first order preserved', () => {
     const entries = toFinishedEntries([
       game({ id: 'newer', ended_at: '2026-06-20T10:00:00Z' }),
-      game({ id: 'f', hole_segment: 'front9', tournament_id: 't1', tournament: CUP }),
-      game({ id: 'b', hole_segment: 'back9', tournament_id: 't1', tournament: CUP }),
+      game({ id: 'f', hole_from: 1, hole_to: 9, tournament_id: 't1', tournament: CUP }),
+      game({ id: 'b', hole_from: 10, hole_to: 18, tournament_id: 't1', tournament: CUP }),
     ]);
     expect(entries.map((e) => e.kind)).toEqual(['game', 'cupDay']);
   });
@@ -95,7 +95,8 @@ describe('toFinishedEntries', () => {
     const entries = toFinishedEntries([
       game({
         id: 'f',
-        hole_segment: 'front9',
+        hole_from: 1,
+        hole_to: 9,
         tournament_id: 't1',
         tournament: CUP,
         scheduled_tee_off_at: '2026-06-12T08:00:00Z',
@@ -103,7 +104,8 @@ describe('toFinishedEntries', () => {
       }),
       game({
         id: 'b',
-        hole_segment: 'back9',
+        hole_from: 10,
+        hole_to: 18,
         tournament_id: 't1',
         tournament: CUP,
         scheduled_tee_off_at: '2026-06-12T08:00:00Z',
@@ -121,7 +123,8 @@ describe('toFinishedEntries', () => {
     const entries = toFinishedEntries([
       game({
         id: 'f',
-        hole_segment: 'front9',
+        hole_from: 1,
+        hole_to: 9,
         tournament_id: 't1',
         tournament: CUP,
         scheduled_tee_off_at: null,
@@ -129,7 +132,8 @@ describe('toFinishedEntries', () => {
       }),
       game({
         id: 'b',
-        hole_segment: 'back9',
+        hole_from: 10,
+        hole_to: 18,
         tournament_id: 't1',
         tournament: CUP,
         scheduled_tee_off_at: null,
@@ -152,7 +156,8 @@ describe('toFinishedEntries', () => {
     const entries = toFinishedEntries([
       game({
         id: 'd2f',
-        hole_segment: 'front9',
+        hole_from: 1,
+        hole_to: 9,
         tournament_id: 't1',
         tournament: CUP,
         scheduled_tee_off_at: '2026-06-13T08:00:00Z',
@@ -160,7 +165,8 @@ describe('toFinishedEntries', () => {
       }),
       game({
         id: 'd1f',
-        hole_segment: 'front9',
+        hole_from: 1,
+        hole_to: 9,
         tournament_id: 't1',
         tournament: CUP,
         scheduled_tee_off_at: '2026-06-12T08:00:00Z',
@@ -168,7 +174,8 @@ describe('toFinishedEntries', () => {
       }),
       game({
         id: 'd1b',
-        hole_segment: 'back9',
+        hole_from: 10,
+        hole_to: 18,
         tournament_id: 't1',
         tournament: CUP,
         scheduled_tee_off_at: '2026-06-12T08:00:00Z',

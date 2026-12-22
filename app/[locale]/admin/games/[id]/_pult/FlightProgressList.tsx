@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
-import type { HoleSegment } from '@/lib/scoring';
+import type { HoleRange } from '@/lib/scoring/holeSegment';
 import type { FlightProgress } from '@/lib/games/organizerDesk';
 
 /** A group from `flightProgress`, with its label already translated. */
@@ -15,10 +15,10 @@ export type FlightProgressRow = FlightProgress & { name: string };
  */
 export async function FlightProgressList({
   groups,
-  holeSegment,
+  holeRange,
 }: {
   groups: readonly FlightProgressRow[];
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
 }) {
   if (groups.length === 0) return null;
   const t = await getTranslations('admin.game.pult');
@@ -47,7 +47,7 @@ export async function FlightProgressList({
               <span className="text-[13px] tabular-nums text-muted">
                 {g.startType === 'shotgun' || g.maxHole == null
                   ? t.rich('holesPlayed', { played: g.played, count: g.holeCount, num })
-                  : holeSegment === 'back9'
+                  : holeRange.from > 1
                     ? t.rich('holeOfSegment', {
                         hole: g.maxHole,
                         position: g.position,

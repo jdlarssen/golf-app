@@ -8,7 +8,6 @@ import {
   type SweepScore,
 } from '@/lib/games/deliveryReminderSweep';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
-import type { HoleSegment } from '@/lib/scoring';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import { notify } from './notify';
@@ -93,7 +92,8 @@ export type SweepGame = {
   id: string;
   name: string;
   game_mode: GameMode;
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   source_game_id: string | null;
   tournament_id: string | null;
   scheduled_tee_off_at: string | null;
@@ -173,7 +173,8 @@ export async function runDeliveryReminderSweepForGame(
     scores,
     game: {
       game_mode: game.game_mode,
-      hole_segment: game.hole_segment,
+      hole_from: game.hole_from,
+      hole_to: game.hole_to,
       source_game_id: game.source_game_id,
     },
     now,

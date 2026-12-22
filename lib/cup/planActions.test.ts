@@ -131,11 +131,11 @@ describe('saveCupPlan', () => {
   it('genererte matcher: scheduled-radene får ny bane/tee/starttid, én UPDATE per flight-tid', async () => {
     // Én splittet-cup-dag-flight per host-par; «Singel»-radene er avledede.
     const games = [
-      { id: 'gs-1', status: 'scheduled', source_game_id: null, tournament_match_label: 'Greensome 1', hole_segment: 'front9' },
-      { id: 'bb-1', status: 'scheduled', source_game_id: null, tournament_match_label: 'Best ball 1', hole_segment: 'back9' },
-      { id: 's-1', status: 'scheduled', source_game_id: 'bb-1', tournament_match_label: 'Singel 1', hole_segment: 'back9' },
-      { id: 'gs-2', status: 'scheduled', source_game_id: null, tournament_match_label: 'Greensome 2', hole_segment: 'front9' },
-      { id: 'aktiv', status: 'active', source_game_id: null, tournament_match_label: 'Greensome 3', hole_segment: 'front9' },
+      { id: 'gs-1', status: 'scheduled', source_game_id: null, tournament_match_label: 'Greensome 1', hole_from: 1, hole_to: 9 },
+      { id: 'bb-1', status: 'scheduled', source_game_id: null, tournament_match_label: 'Best ball 1', hole_from: 10, hole_to: 18 },
+      { id: 's-1', status: 'scheduled', source_game_id: 'bb-1', tournament_match_label: 'Singel 1', hole_from: 10, hole_to: 18 },
+      { id: 'gs-2', status: 'scheduled', source_game_id: null, tournament_match_label: 'Greensome 2', hole_from: 1, hole_to: 9 },
+      { id: 'aktiv', status: 'active', source_game_id: null, tournament_match_label: 'Greensome 3', hole_from: 1, hole_to: 9 },
     ];
     adminMock = buildSupabaseMock([
       gateGroupIdNull,
@@ -224,7 +224,7 @@ describe('saveCupPlan', () => {
       { data: [{ tournament_id: 'cup-1' }], error: null }, // plan upsert
       {
         data: [
-          { id: 'g1', status: 'scheduled', source_game_id: null, tournament_match_label: 'Singel 1', hole_segment: 'full' },
+          { id: 'g1', status: 'scheduled', source_game_id: null, tournament_match_label: 'Singel 1', hole_from: 1, hole_to: 18 },
         ],
         error: null,
       },

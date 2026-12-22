@@ -21,7 +21,7 @@
 // Ren og I/O-fri (Type A). Mappingen fra snake_case bor i `data/roundHistory.ts`.
 import { computeRoundScore } from '../../../../lib/games/roundScore';
 import type { TeeBoxRatings } from '../../../../lib/games/teeRating';
-import type { HoleSegment } from '../../../../lib/scoring/holeSegment';
+import type { HoleRange } from '../../../../lib/scoring/holeSegment';
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
 import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
 import {
@@ -61,7 +61,7 @@ export interface HistoryGameInput {
   endedAt: string | null;
   gameMode: GameMode;
   /** Hele runden, eller en av nierne (#1441). */
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   courseId: string | null;
   courseName: string | null;
   teeBoxId: string | null;
@@ -103,7 +103,7 @@ export interface HistoryRound {
   courseName: string | null;
   courseId: string | null;
   gameMode: GameMode;
-  holeSegment: HoleSegment;
+  holeRange: HoleRange;
   /** Tidsstempelet runden dateres av (planlagt utslag, ellers avslutning). */
   date: string | null;
   /** Kalenderåret i enhetens lokaltid, `null` når runden ikke kan dateres. */
@@ -182,7 +182,7 @@ export function buildHistoryRounds(
         courseName: game.courseName,
         courseId: game.courseId,
         gameMode: game.gameMode,
-        holeSegment: game.holeSegment,
+        holeRange: game.holeRange,
         date: roundIso(game),
         year: date?.getFullYear() ?? null,
         teamBall: isTeamBallRound(game.gameMode),

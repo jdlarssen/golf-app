@@ -9,9 +9,9 @@ import type { TeamHoleCardData } from '../TeamHoleCard';
 import type { GameForHole } from '@/lib/games/getGameWithPlayers';
 import type { TeeGender } from '@/lib/games/teeRating';
 import {
-  firstHalfHoleNumbersForSegment,
-  hiddenHoleNumbersForSegment,
-  lastHoleForSegment,
+  firstHalfHoleNumbersForRange,
+  hiddenHoleNumbersForRange,
+  lastHoleForRange,
 } from '@/lib/games/holeScope';
 import { parseStartType } from '@/lib/games/startType';
 import { scoredHoleNumbers } from '@/lib/games/scoreOwner';
@@ -35,6 +35,7 @@ import { nameInitials } from '@/lib/names/initials';
 import { computeLeaderboard as computeModeResult } from '@/lib/scoring';
 import { buildStablefordContext } from '@/lib/scoring/context/buildStablefordContext';
 import { buildUniformContext } from '@/lib/scoring/context/buildUniformContext';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 type PlayerRow = {
   user_id: string;
@@ -100,7 +101,7 @@ export async function renderTeamLiveBoard(opts: {
   ]);
   const startType = parseStartType(game.start_type);
   const firstHalf = scope === 'first-half';
-  const openHoles = new Set(firstHalfHoleNumbersForSegment(game.hole_segment));
+  const openHoles = new Set(firstHalfHoleNumbersForRange(holeRangeForGame(game)));
   const holesRows = firstHalf ? opts.holesRows.filter((h) => openHoles.has(h.hole_number)) : opts.holesRows;
   const boardScores = firstHalf ? opts.scoresRows.filter((s) => openHoles.has(s.hole_number)) : opts.scoresRows;
 
@@ -133,7 +134,7 @@ export async function renderTeamLiveBoard(opts: {
   const previous = firstHalf
     ? null
     : resultFor(
-        withoutLatestHolePerTeam(boardScores, (userId) => teamOf.get(userId) ?? null, game.hole_segment, startType),
+        withoutLatestHolePerTeam(boardScores, (userId) => teamOf.get(userId) ?? null, holeRangeForGame(game), startType),
       );
   // #2479: a named team is its name, the rest «Lag N».
   const teamNames = parseTeamNames(game.team_names);
@@ -182,19 +183,20 @@ export async function renderTeamLiveBoard(opts: {
     };
   };
 
-  const hidden = hiddenHoleNumbersForSegment(game.hole_segment);
-  const open = firstHalfHoleNumbersForSegment(game.hole_segment);
+  const hidden = hiddenHoleNumbersForRange(holeRangeForGame(game));
+  const open = firstHalfHoleNumbersForRange(holeRangeForGame(game));
   const boardData: TeamBoardData = {
     unit: board.unit,
     displayUnit: unit,
     holesPlayed: board.holesPlayed,
     rows: board.rows.map(rowData),
-    firstHalf: firstHalf
+    // A one-hole match has nothing to keep back (#3174): no lock card.
+    firstHalf: firstHalf && hidden.length > 0
       ? {
           holes: open.length,
           shown: { from: open[0], to: open[open.length - 1] },
           hidden: { from: hidden[0], to: hidden[hidden.length - 1] },
-          last: lastHoleForSegment(game.hole_segment),
+          last: lastHoleForRange(holeRangeForGame(game)),
         }
       : null,
   };
@@ -210,7 +212,7 @@ export async function renderTeamLiveBoard(opts: {
     const action = liveBoardStripAction({
       gameId,
       status: game.status,
-      holeSegment: game.hole_segment,
+      holeRange: holeRangeForGame(game),
       startType,
       requirePeerApproval: game.require_peer_approval,
       viewer: me && {

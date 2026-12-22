@@ -21,7 +21,8 @@ function makeGame(result_summary: ResultSummary | null): FinishedGame {
     result_summary,
     // #1449: split-day cup fields — a plain finished game is not a cup half.
     tournament_id: null,
-    hole_segment: 'full',
+    hole_from: 1,
+    hole_to: 18,
     team_number: null,
     scheduled_tee_off_at: null,
     league_round_id: null,

@@ -4,17 +4,20 @@ import { candidatesOnSameSplitDay } from './splitDayPairing';
 import {
   isSegmentSiblingCandidate,
   oppositeSegmentHalf,
-  type SegmentHalf,
   type SegmentSibling,
 } from './segmentSiblingRules';
 import type { GameMode } from '@/lib/scoring/modes/types';
-import type { HoleSegment } from '@/lib/scoring';
+import {
+  halfForRange,
+  holeRangeForGame,
+  rangeForSegment,
+  type HoleRange,
+} from '@/lib/scoring/holeSegment';
 
 export {
   isBroModus,
   isSegmentSiblingCandidate,
   oppositeSegmentHalf,
-  type SegmentHalf,
   type SegmentSibling,
 } from './segmentSiblingRules';
 
@@ -43,7 +46,8 @@ type SiblingMembership = {
 type SegmentHostRow = {
   id: string;
   game_mode: GameMode;
-  hole_segment: SegmentHalf;
+  hole_from: number;
+  hole_to: number;
   scheduled_tee_off_at: string | null;
   created_at: string | null;
 };
@@ -107,14 +111,15 @@ export async function findSegmentSibling(
     /** The source game's own id — needed to read its split-day anchor and to
      *  exclude itself from the opposite-half candidates (#1449 finding 1). */
     gameId: string;
-    holeSegment: HoleSegment;
+    holeRange: HoleRange;
     sourceGameId: string | null;
     tournamentId: string | null;
   },
 ): Promise<SegmentSibling | null> {
-  if (!isSegmentSiblingCandidate(game)) return null;
+  const half = halfForRange(game.holeRange);
+  if (half == null || !isSegmentSiblingCandidate(game)) return null;
 
-  const targetSegment = oppositeSegmentHalf(game.holeSegment);
+  const targetHalf = oppositeSegmentHalf(half);
   const supabase = getAdminClient();
 
   // Fetch EVERY host half in the tournament (both segments, both days), carrying
@@ -131,7 +136,7 @@ export async function findSegmentSibling(
   // would risk dropping a legitimately-resolvable sibling for no correctness gain.
   const { data: hostRows, error: hostsError } = await supabase
     .from('games')
-    .select('id, game_mode, hole_segment, scheduled_tee_off_at, created_at')
+    .select('id, game_mode, hole_from, hole_to, scheduled_tee_off_at, created_at')
     .eq('tournament_id', game.tournamentId)
     .is('source_game_id', null)
     .in('hole_segment', ['front9', 'back9'])
@@ -143,7 +148,7 @@ export async function findSegmentSibling(
   if (!source) return null; // defensive: source row not found → no bridge
   const candidates = candidatesOnSameSplitDay(
     source,
-    hosts.filter((h) => h.hole_segment === targetSegment && h.id !== game.gameId),
+    hosts.filter((h) => halfForRange(holeRangeForGame(h)) === targetHalf && h.id !== game.gameId),
   );
   if (candidates.length === 0) return null;
   // #1535: NO candidate-count bail here. A cup with N flights has N
@@ -171,7 +176,7 @@ export async function findSegmentSibling(
     ? {
         gameId: match.id,
         gameMode: match.game_mode,
-        holeSegment: targetSegment,
+        holeSegment: targetHalf,
         mySubmittedAt: match.submitted_at,
         myTeamNumber: match.team_number,
       }
@@ -199,18 +204,21 @@ export async function findSegmentSibling(
 export async function undeliveredBack9SiblingUserIds(
   admin: ReturnType<typeof getAdminClient>,
   game: {
-    hole_segment: HoleSegment;
+    hole_from: number;
+    hole_to: number;
     tournament_id: string | null;
     scheduled_tee_off_at: string | null;
     created_at: string | null;
   },
 ): Promise<Set<string> | undefined> {
-  if (game.hole_segment !== 'front9' || game.tournament_id == null) return undefined;
+  if (halfForRange(holeRangeForGame(game)) !== 'front9' || game.tournament_id == null) return undefined;
+  const back9 = rangeForSegment('back9');
   const { data: back9Hosts, error: hostsError } = await admin
     .from('games')
     .select('id, scheduled_tee_off_at, created_at')
     .eq('tournament_id', game.tournament_id)
-    .eq('hole_segment', 'back9')
+    .eq('hole_from', back9.from)
+    .eq('hole_to', back9.to)
     .is('source_game_id', null)
     .returns<
       { id: string; scheduled_tee_off_at: string | null; created_at: string | null }[]

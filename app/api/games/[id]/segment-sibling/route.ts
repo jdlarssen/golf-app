@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId } from '@/lib/api/appAuth';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
 import type { SegmentSiblingResponse } from '@/lib/games/segmentSiblingRules';
-import type { HoleSegment } from '@/lib/scoring';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { isUuid } from '@/lib/url/isUuid';
 
@@ -27,7 +27,8 @@ const LOG_PREFIX = 'api/games/[id]/segment-sibling';
 type RouteContext = { params: Promise<{ id: string }> };
 
 type GameRow = {
-  hole_segment: HoleSegment;
+  hole_from: number;
+  hole_to: number;
   source_game_id: string | null;
   tournament_id: string | null;
 };
@@ -48,7 +49,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     const [gameRes, membershipRes] = await Promise.all([
       admin
         .from('games')
-        .select('hole_segment, source_game_id, tournament_id')
+        .select('hole_from, hole_to, source_game_id, tournament_id')
         .eq('id', gameId)
         .maybeSingle<GameRow>(),
       admin
@@ -67,7 +68,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     const body: SegmentSiblingResponse = {
       sibling: await findSegmentSibling(userId, {
         gameId,
-        holeSegment: gameRes.data.hole_segment,
+        holeRange: holeRangeForGame(gameRes.data),
         sourceGameId: gameRes.data.source_game_id,
         tournamentId: gameRes.data.tournament_id,
       }),

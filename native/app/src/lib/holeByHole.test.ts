@@ -331,7 +331,7 @@ describe('buildHoleByHole', () => {
 
     it('et spill på de ni siste regner bare hull 10–18, og tavlas par er de ni', () => {
       const scores = [...holeScores('bb', 'ola', 18, 4), ...holeScores('bb', 'per', 18, 5)];
-      const model = lines(buildHoleByHole(bestBall({ holeSegment: 'back9' }), scores));
+      const model = lines(buildHoleByHole(bestBall({ holeRange: { from: 10, to: 18 } }), scores));
       expect(model.coursePar).toBe(36);
       expect(model.lines[0]!.holes.map((h) => h.holeNumber)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18]);
       expect(model.lines.map((l) => l.total)).toEqual([36, 45]);

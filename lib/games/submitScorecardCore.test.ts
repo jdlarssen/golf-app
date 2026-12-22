@@ -79,7 +79,8 @@ function activeGame(overrides: Record<string, unknown> = {}) {
     status: 'active',
     require_peer_approval: false,
     game_mode: 'stableford',
-    hole_segment: 'full',
+    hole_from: 1,
+    hole_to: 18,
     tournament_id: null,
     source_game_id: null,
     created_by: ORG_ID,
@@ -477,7 +478,8 @@ describe('submitScorecardCore — levering for flighten (#2200)', () => {
     ).toBe(true);
     expect(loadCardsMock).toHaveBeenCalledWith(GAME_ID, USER_ID, {
       game_mode: 'stableford',
-      hole_segment: 'full',
+      hole_from: 1,
+      hole_to: 18,
       source_game_id: null,
     });
   });
