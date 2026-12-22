@@ -5,11 +5,12 @@
 // eller retter banens sted (`lib/geo/resolveCoursePosition.ts`), så været
 // stemmer. Eierens svar 22.12: «Ja, bygg uendret».
 //
-// Kortet står bare når runden pågår i dag (`roundCanReportPosition`, samme regel
-// som serveren), runden ikke er en ligarunde, banen ikke er bekreftet av
+// Kortet står bare når runden pågår i dag (`roundCanReportPosition`, serverens
+// regel, men strengere: uten tee-off står kortet ikke, fordi dataene bak skjermen
+// ikke har når spillet ble laget), runden ikke er en ligarunde, banen ikke er bekreftet av
 // spillerne, og spilleren ikke har svart før på denne telefonen. Ligarunder står
-// utenfor fordi appen ikke vet om ligaen spilles i simulator; serveren avviser
-// simulatorligaer uansett. Svaret huskes per bane i
+// utenfor fordi dataene bak spillets side ikke sier om ligaen spilles i simulator;
+// serveren avviser simulatorligaer uansett. Svaret huskes per bane i
 // AsyncStorage: «Ikke nå», et nei fra telefonen og en sendt posisjon gir aldri
 // kortet igjen for den banen. Ingen feil vises: en posisjon som ikke kom fram,
 // er bare en bekreftelse som mangler, og kortet kan komme igjen neste gang.
