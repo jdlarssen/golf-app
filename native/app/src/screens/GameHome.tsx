@@ -130,6 +130,7 @@ import { teamNameOf } from '../lib/teamDisplay';
 import { canShareLiveFollow, shareLiveFollow } from '../lib/shareLive';
 import { TICKET_TEXT, approveButton, fieldA11y, stubTotal } from '../lib/ticketCopy';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
+import { CoursePositionAsk } from '../components/round/CoursePositionAsk';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import type { ScreenProps } from '../navigation';
@@ -491,6 +492,9 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     >
       {/* #1980: slag som strandet i køen, synlig også i butikkbygget. */}
       <SyncBanner gameId={gameId} />
+
+      {/* #2464 del 3: «Står du på <bane>?», bare mens runden pågår. */}
+      <CoursePositionAsk courseId={game.courseId} courseName={bundle.courseName} active={game.status === 'active'} />
 
       {me?.player.rejectionReason ? (
         <View style={ui.banner} testID="rejected-banner">
