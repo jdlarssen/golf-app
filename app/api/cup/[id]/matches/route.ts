@@ -40,7 +40,8 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
     const { count, error: countError } = await getAdminClient()
       .from('games')
       .select('id', { head: true, count: 'exact' })
-      .eq('tournament_id', id);
+      .eq('tournament_id', id)
+      .eq('is_round_card', false);
     if (countError) throw countError;
     if ((count ?? 0) !== expected) return cupActionFailure('matches_changed', 'insert_failed');
 

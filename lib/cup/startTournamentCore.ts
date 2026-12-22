@@ -8,9 +8,9 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import {
   DEFAULT_TIE_POINTS,
   DEFAULT_WIN_POINTS,
-  derivePointsToWinWeighted,
-  resolveCupMatchTotal,
+  derivePointsToWinForMatches,
 } from './pointsToWin';
+import { readCupMatchPoints } from './cupMatchPoints';
 import { loadTournamentParticipantEmails } from './tournamentParticipants';
 
 export type StartTournamentResult =
@@ -30,11 +30,13 @@ export async function startTournamentCore(
   // dem, og games-RLS lar bare oppretteren (eller en global admin) se dem: en
   // annen klubbadmin så 0 og fikk too_few_matches. Gaten over har kjørt
   // (samme grunn som finishTournament og slettingen).
-  const { count } = await getAdminClient()
-    .from('games')
-    .select('id', { head: true, count: 'exact' })
-    .eq('tournament_id', id);
-  if ((count ?? 0) < 2) return { ok: false, error: 'too_few_matches' };
+  // #3174: rundekortet er ingen kamp og teller ikke her.
+  const { matches, error: matchesError } = await readCupMatchPoints(getAdminClient(), id);
+  if (matchesError) {
+    console.error('[cup] startTournament match read failed', { id, err: matchesError });
+    return { ok: false, error: 'start_failed' };
+  }
+  if (matches.length < 2) return { ok: false, error: 'too_few_matches' };
 
   const { data: current } = await caller
     .from('tournaments')
@@ -54,21 +56,20 @@ export async function startTournamentCore(
   // fra default 1/0,5, settes points_to_win til NULL i stedet («først til
   // X»-UI-en skjules; vinneren avgjøres ved finishTournament, som allerede
   // takler NULL, #1142). Med default-vektene er dette bit for bit
-  // `derivePointsToWin(count)` som før.
+  // `derivePointsToWin(antall kamper)` som før.
   // #1902: målet regnes av PLANLAGT antall kamper når arrangøren har oppgitt
   // det, ikke av de kampene som tilfeldigvis finnes akkurat nå. Uttaks-økter
   // (#1884) legger til kamper etter start, og uten dette ville en Ryder Cup
   // som starter med 8 av 28 fått målet 4,5 — kronet etter dag 1. Planlagt er
   // et gulv: blir det flere kamper enn planlagt, vinner faktisk antall.
-  // NULL planlagt → `count`, bit for bit som før.
-  const pointsToWin = derivePointsToWinWeighted(
-    resolveCupMatchTotal(
-      count ?? 0,
-      (current.planned_match_count as number | null) ?? null,
-    ),
-    (current.win_points as number | null) ?? DEFAULT_WIN_POINTS,
-    (current.tie_points as number | null) ?? DEFAULT_TIE_POINTS,
-  );
+  // NULL planlagt → antallet som finnes, bit for bit som før.
+  // #3174: har kampene egne poeng, regnes målet av dem.
+  const pointsToWin = derivePointsToWinForMatches({
+    matches,
+    plannedMatchCount: (current.planned_match_count as number | null) ?? null,
+    winPoints: (current.win_points as number | null) ?? DEFAULT_WIN_POINTS,
+    tiePoints: (current.tie_points as number | null) ?? DEFAULT_TIE_POINTS,
+  });
 
   // #727: assert the status flip touched a row (bug-prevention #2). Audit
   // 2026-11-20: the flip is bound to `status = 'draft'`, so two taps at once

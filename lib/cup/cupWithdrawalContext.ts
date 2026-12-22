@@ -119,6 +119,9 @@ export async function loadCupWithdrawalContext(args: {
       'id, status, game_mode, mode_config, tournament_match_label, scheduled_tee_off_at, created_at',
     )
     .eq('tournament_id', tournamentId)
+    // #3174: rundekortet er ingen kamp. Trekket skrives på det også, men siden
+    // viser bare kampene.
+    .eq('is_round_card', false)
     .order('created_at', { ascending: true });
   if (gErr) throw gErr;
   const games = (gameRows ?? []) as GameRow[];

@@ -7,12 +7,14 @@ import {
   DEFAULT_WIN_POINTS,
   MAX_PLANNED_MATCH_COUNT,
   derivePointsToWin,
+  derivePointsToWinForMatches,
   derivePointsToWinWeighted,
   hasDefaultCupWeights,
   parsePlannedMatchCount,
   parseTiePoints,
   parseWinPoints,
   resolveCupMatchTotal,
+  resolveMatchPoints,
 } from './pointsToWin';
 
 // Type A per docs/test-discipline.md — ren regel-logikk (#1142).
@@ -349,5 +351,96 @@ describe('cup weights have at most one decimal', () => {
     );
     expect(sql).toMatch(/check\s*\(\s*win_points\s*=\s*round\(\s*win_points\s*,\s*1\s*\)\s*\)/i);
     expect(sql).toMatch(/check\s*\(\s*tie_points\s*=\s*round\(\s*tie_points\s*,\s*1\s*\)\s*\)/i);
+  });
+});
+
+/**
+ * #3174: a match can carry its own points. `null` on a match means the cup's
+ * value, for each of the two on its own.
+ */
+describe('resolveMatchPoints', () => {
+  const cup = { winPoints: 5, tiePoints: 2 };
+
+  it.each([
+    ['ingen egne poeng', { winPoints: null, tiePoints: null }, { winPoints: 5, tiePoints: 2 }],
+    ['begge egne', { winPoints: 2, tiePoints: 1 }, { winPoints: 2, tiePoints: 1 }],
+    ['bare seier', { winPoints: 3, tiePoints: null }, { winPoints: 3, tiePoints: 2 }],
+    ['delt er 0, ikke «ikke satt»', { winPoints: 1, tiePoints: 0 }, { winPoints: 1, tiePoints: 0 }],
+  ])('%s', (_label, match, expected) => {
+    expect(resolveMatchPoints(match, cup)).toEqual(expected);
+  });
+});
+
+describe('derivePointsToWinForMatches (#3174)', () => {
+  const NONE = { winPoints: null, tiePoints: null };
+  const own = (winPoints: number, tiePoints: number) => ({ winPoints, tiePoints });
+  const target = (
+    matches: { winPoints: number | null; tiePoints: number | null }[],
+    cup: { winPoints?: number; tiePoints?: number; plannedMatchCount?: number | null } = {},
+  ) =>
+    derivePointsToWinForMatches({
+      matches,
+      plannedMatchCount: cup.plannedMatchCount ?? null,
+      winPoints: cup.winPoints ?? 1,
+      tiePoints: cup.tiePoints ?? 0.5,
+    });
+
+  it('kamper uten egne poeng følger dagens regel', () => {
+    expect(target([NONE, NONE, NONE, NONE])).toBe(2.5);
+    expect(target([NONE, NONE], { plannedMatchCount: 28 })).toBe(14.5);
+    // En cup med like vekter på 2/1 har ikke noe mål i dag heller.
+    expect(target([NONE, NONE], { winPoints: 2, tiePoints: 1 })).toBeNull();
+  });
+
+  it('kamper med ulik verdi: halve potten pluss et halvt poeng', () => {
+    // 18 hull (2/1) + to nihullskamper (1/0,5) = 4 poeng i potten.
+    expect(target([own(2, 1), own(1, 0.5), own(1, 0.5)])).toBe(2.5);
+    // En kamp uten egne poeng teller cupens 1.
+    expect(target([own(2, 1), NONE])).toBe(2);
+  });
+
+  it('planlagte kamper som ikke finnes ennå, teller cupens verdi', () => {
+    // 2 egne + 2 ikke laget ennå à 1 poeng = 6 i potten.
+    expect(target([own(2, 1), own(2, 1)], { plannedMatchCount: 4 })).toBe(3.5);
+    // Planlagt er et gulv: færre enn det som finnes, endrer ingenting.
+    expect(target([own(2, 1), own(2, 1)], { plannedMatchCount: 1 })).toBe(2.5);
+  });
+
+  it.each([
+    ['delt er ikke halve seieren', [own(5, 2), own(1, 0.5)]],
+    ['seier er ikke et helt tall', [own(1.5, 0.7), own(1, 0.5)]],
+  ])('intet mål når %s', (_label, matches) => {
+    expect(target(matches)).toBeNull();
+  });
+
+  it('intet mål når cupens egne vekter bryter regelen og en kamp bruker dem', () => {
+    expect(target([own(2, 1), NONE], { winPoints: 5, tiePoints: 2 })).toBeNull();
+    // Bruker ingen kamp cupens vekter, spiller de ingen rolle.
+    expect(target([own(2, 1), own(2, 1)], { winPoints: 5, tiePoints: 2 })).toBe(2.5);
+  });
+
+  it('motstanderen kan aldri nå målet når laget har det', () => {
+    const matches = [own(2, 1), own(1, 0.5), own(1, 0.5), own(3, 1.5)];
+    const pot = 7;
+    expect(target(matches)).toBeGreaterThan(pot - (target(matches) as number));
+  });
+});
+
+// #3174, trap #4: a match's own points follow the same rule as the cup's.
+describe('games.cup_win_points/cup_tie_points DB CHECK ↔ parsers', () => {
+  const sql = readFileSync(
+    resolve(
+      __dirname,
+      '../../supabase/migrations/0274_games_hole_range_round_card_match_points.sql',
+    ),
+    'utf-8',
+  );
+
+  it('win > 0, tie >= 0, both with one decimal and nullable', () => {
+    expect(sql).toMatch(/add column cup_win_points numeric null/i);
+    expect(sql).toMatch(/add column cup_tie_points numeric null/i);
+    expect(sql).toMatch(/cup_win_points > 0\s+and[\s\S]*?cup_win_points = round\(cup_win_points, 1\)/i);
+    expect(sql).toMatch(/cup_tie_points >= 0\s+and[\s\S]*?cup_tie_points = round\(cup_tie_points, 1\)/i);
+    expect([parseWinPoints('0'), parseTiePoints('0')]).toEqual([null, 0]);
   });
 });

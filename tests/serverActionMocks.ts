@@ -69,6 +69,17 @@ export type QueryResult = {
 };
 
 /**
+ * What `readCupMatchPoints` reads for the points target: one row per match,
+ * without points of its own (#3174).
+ */
+export function cupMatchRows(count: number): QueryResult {
+  return {
+    data: Array.from({ length: count }, () => ({ cup_win_points: null, cup_tie_points: null })),
+    error: null,
+  };
+}
+
+/**
  * Build a fake Supabase server-client that resolves queries from a FIFO
  * `queue` of pre-canned results.
  *

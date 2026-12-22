@@ -205,7 +205,7 @@ export async function setCupPlannedMatchCountCore(
         .from('cup_lineup_sessions')
         .select('slot_count, revealed_at')
         .eq('tournament_id', tournamentId),
-      admin.from('games').select('id').eq('tournament_id', tournamentId),
+      admin.from('games').select('id').eq('tournament_id', tournamentId).eq('is_round_card', false),
     ]);
   // Et gulv vi ikke kan regne ut er et gulv vi ikke håndhever (I3) — samme
   // fail-lukket-regel som tak-tellingen i openCupLineupSession.
@@ -350,7 +350,7 @@ export async function openCupLineupSessionCore(
         .from('cup_lineup_sessions')
         .select('session_index, slot_count, revealed_at')
         .eq('tournament_id', tournamentId),
-      admin.from('games').select('id').eq('tournament_id', tournamentId),
+      admin.from('games').select('id').eq('tournament_id', tournamentId).eq('is_round_card', false),
     ]);
   // Feiler tellingen, åpner vi ikke — «ingen feil» er ikke det samme som
   // «0 rader» (I3), og et tak vi ikke kan regne ut er et tak vi ikke håndhever.

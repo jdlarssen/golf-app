@@ -9,7 +9,8 @@ import { buildSupabaseMock } from '@/tests/serverActionMocks';
 
 const snapshotMock = vi.fn();
 vi.mock('./getCupSnapshot', () => ({ getCupSnapshot: (...a: unknown[]) => snapshotMock(...a) }));
-vi.mock('@/lib/games/endGameCore', () => ({ endGameCore: vi.fn(async () => ({ ok: true })) }));
+const endGameMock = vi.fn(async () => ({ ok: true }));
+vi.mock('@/lib/games/endGameCore', () => ({ endGameCore: (...a: unknown[]) => endGameMock(...(a as [])) }));
 const notifyFinishedMock = vi.fn(async () => new Map<string, boolean>());
 vi.mock('@/lib/notifications/events', () => ({
   notifyParticipantsCupFinished: (...a: unknown[]) => notifyFinishedMock(...(a as [])),
@@ -17,11 +18,12 @@ vi.mock('@/lib/notifications/events', () => ({
 vi.mock('./tournamentParticipants', () => ({ loadTournamentParticipantEmails: vi.fn(async () => []) }));
 vi.mock('@/lib/mail/cupFinishedNotification', () => ({ sendCupFinishedNotification: vi.fn() }));
 
-function snapshot(status: string) {
+function snapshot(status: string, roundCards: unknown[] = [], matches: unknown[] = []) {
   return {
     tournament: { id: 'cup-1', name: 'Ryder Cup', status },
     sideAwards: [],
-    leaderboard: { matches: [], team1Points: 0, team2Points: 0 },
+    roundCards,
+    leaderboard: { matches, team1Points: 0, team2Points: 0 },
   };
 }
 
@@ -64,5 +66,54 @@ describe('finishTournamentCore — only an active cup finishes', () => {
     );
     expect(statusEq.map((c) => c.args[1])).toEqual(['active']);
     expect(notifyFinishedMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * #3174: the round card is no match, so it is not on the leaderboard. It is
+ * still the host the group's matches follow, so finishing the cup ends it.
+ */
+describe('finishTournamentCore — round cards', () => {
+  const card = (gameId: string, submitted: boolean) => ({
+    gameId,
+    status: 'active',
+    sourceGameId: null,
+    isRoundCard: true,
+    allScorecardsSubmitted: submitted,
+    allPlayersWithdrawn: false,
+  });
+  const derived = {
+    gameId: 'singel',
+    status: 'active',
+    sourceGameId: 'kort-1',
+    allScorecardsSubmitted: true,
+    allPlayersWithdrawn: false,
+  };
+
+  it('ends the round card and leaves the matches to follow it', async () => {
+    snapshotMock.mockResolvedValue(snapshot('active', [card('kort-1', true)], [derived]));
+    const writer = buildSupabaseMock([{ data: [{ id: 'cup-1' }], error: null }]);
+    const { finishTournamentCore } = await import('./finishTournamentCore');
+
+    const result = await finishTournamentCore(buildSupabaseMock([]) as never, writer as never, args);
+
+    expect(result.ok).toBe(true);
+    expect(endGameMock.mock.calls.map((c) => (c as unknown[])[1])).toEqual(['kort-1']);
+  });
+
+  it('a round card that is not handed in stops the finish', async () => {
+    snapshotMock.mockResolvedValue(
+      snapshot('active', [card('kort-1', true), card('kort-2', false)], [derived]),
+    );
+    const { finishTournamentCore } = await import('./finishTournamentCore');
+
+    const result = await finishTournamentCore(
+      buildSupabaseMock([]) as never,
+      buildSupabaseMock([]) as never,
+      args,
+    );
+
+    expect(result).toEqual({ ok: false, error: 'matches_not_submitted' });
+    expect(endGameMock).not.toHaveBeenCalled();
   });
 });

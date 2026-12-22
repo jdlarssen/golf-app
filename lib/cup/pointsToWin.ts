@@ -52,6 +52,59 @@ export function derivePointsToWinWeighted(
 }
 
 /**
+ * Poengene en kamp selv bærer (#3174: `games.cup_win_points`/`cup_tie_points`).
+ * `null` = cupens verdi, hver for seg.
+ */
+export type CupMatchOwnPoints = { winPoints: number | null; tiePoints: number | null };
+
+/** Hva en kamp er verdt: kampens egne poeng der de er satt, ellers cupens. */
+export function resolveMatchPoints(
+  match: { winPoints?: number | null; tiePoints?: number | null },
+  cup: { winPoints: number; tiePoints: number },
+): { winPoints: number; tiePoints: number } {
+  return {
+    winPoints: match.winPoints ?? cup.winPoints,
+    tiePoints: match.tiePoints ?? cup.tiePoints,
+  };
+}
+
+/**
+ * Poengmålet når kampene kan ha hver sin verdi (#3174).
+ *
+ * Har ingen kamp egne poeng, er dette dagens regel uendret
+ * (`derivePointsToWinWeighted` over `resolveCupMatchTotal`).
+ *
+ * Ellers er målet halvparten av potten + 0,5. Det holder bare når hver kamp
+ * deler ut hele verdien sin også når den deles (delt = halve seieren), og når
+ * seieren er et helt tall, så stillingen flytter seg i hele eller halve poeng.
+ * Bryter én kamp det, finnes ikke noe mål (`null`), som for en vektet cup
+ * (#1441 D8). Planlagte kamper som ikke er laget ennå, teller cupens verdi.
+ *
+ * Rundekortet er ingen kamp: kalleren sender det aldri inn.
+ */
+export function derivePointsToWinForMatches(args: {
+  matches: readonly CupMatchOwnPoints[];
+  plannedMatchCount: number | null;
+  winPoints: number;
+  tiePoints: number;
+}): number | null {
+  const { matches, plannedMatchCount, winPoints, tiePoints } = args;
+  const total = resolveCupMatchTotal(matches.length, plannedMatchCount);
+  if (matches.every((m) => m.winPoints === null && m.tiePoints === null)) {
+    return derivePointsToWinWeighted(total, winPoints, tiePoints);
+  }
+
+  const cup = { winPoints, tiePoints };
+  const values = matches.map((m) => resolveMatchPoints(m, cup));
+  for (let i = matches.length; i < total; i++) values.push(cup);
+  const hasTarget = values.every(
+    (v) => Number.isInteger(v.winPoints) && v.tiePoints * 2 === v.winPoints,
+  );
+  if (!hasTarget) return null;
+  return values.reduce((sum, v) => sum + v.winPoints, 0) / 2 + 0.5;
+}
+
+/**
  * Har cupen dagens 1/½-vekter — altså: gir den et «først til X» i det hele
  * tatt (#1441 D8)?
  *
@@ -151,6 +204,16 @@ function hasAtMostOneDecimal(n: number): boolean {
   return Math.abs(n * 10 - Math.round(n * 10)) < 1e-9;
 }
 
+/** Regelen for poeng ved seier, på cupen (0153, 0257) og på en kamp (0274). */
+export function isValidWinPoints(n: number): boolean {
+  return Number.isFinite(n) && n > 0 && hasAtMostOneDecimal(n);
+}
+
+/** Regelen for poeng ved delt: som seier, men 0 er lov. */
+export function isValidTiePoints(n: number): boolean {
+  return Number.isFinite(n) && n >= 0 && hasAtMostOneDecimal(n);
+}
+
 /**
  * Parser `tournaments.win_points` fra et form-felt (#1441, D8 — F3b sitt
  * ansvar, se `derivePointsToWinWeighted`s JSDoc). Tom streng → `undefined`
@@ -166,8 +229,7 @@ export function parseWinPoints(raw: string): number | null | undefined {
   const cleaned = raw.trim();
   if (cleaned === '') return undefined;
   const n = Number(cleaned);
-  if (!Number.isFinite(n) || n <= 0 || !hasAtMostOneDecimal(n)) return null;
-  return n;
+  return isValidWinPoints(n) ? n : null;
 }
 
 /**
@@ -180,6 +242,5 @@ export function parseTiePoints(raw: string): number | null | undefined {
   const cleaned = raw.trim();
   if (cleaned === '') return undefined;
   const n = Number(cleaned);
-  if (!Number.isFinite(n) || n < 0 || !hasAtMostOneDecimal(n)) return null;
-  return n;
+  return isValidTiePoints(n) ? n : null;
 }

@@ -116,9 +116,12 @@ vi.mock('@/lib/supabase/admin', () => ({
       if (table === 'games') {
         return {
           select: () => ({
-            eq: async () => ({
-              data: adminExistingGamesError ? null : adminExistingGameRows,
-              error: adminExistingGamesError,
+            // `.eq('tournament_id').eq('is_round_card', false)` (#3174).
+            eq: () => ({
+              eq: async () => ({
+                data: adminExistingGamesError ? null : adminExistingGameRows,
+                error: adminExistingGamesError,
+              }),
             }),
           }),
           insert: (rows: unknown) => {

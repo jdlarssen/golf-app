@@ -144,7 +144,8 @@ export async function loadCupLineupBoardFor(
     admin
       .from('games')
       .select('id', { head: true, count: 'exact' })
-      .eq('tournament_id', tournamentId),
+      .eq('tournament_id', tournamentId)
+      .eq('is_round_card', false),
   ]);
 
   if (sessionsError) throw sessionsError;

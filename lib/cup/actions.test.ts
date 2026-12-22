@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   buildSupabaseMock,
+  cupMatchRows,
   makeRedirectMock,
   RedirectError,
   type QueryResult,
@@ -908,7 +909,7 @@ describe('startTournament — poengmålet regnes av planlagt antall (#1902)', ()
   /** Kjører start-flyten med `actual` eksisterende kamper og et planlagt antall. */
   async function start(actual: number, planned: number | null) {
     // #2214: the gate's group_id read, then the match count — both admin client.
-    adminMock = buildSupabaseMock([{ data: { group_id: null }, error: null }, { count: actual }]);
+    adminMock = buildSupabaseMock([{ data: { group_id: null }, error: null }, cupMatchRows(actual)]);
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true, email: 'a@x.no', name: 'Arrangør' }, error: null },
       cupRow(planned),
@@ -969,7 +970,7 @@ describe('startTournament — poengmålet regnes av planlagt antall (#1902)', ()
   });
 
   it('vektet cup får fortsatt NULL, uansett planlagt antall (#1441 D8)', async () => {
-    adminMock = buildSupabaseMock([{ data: { group_id: null }, error: null }, { count: 8 }]);
+    adminMock = buildSupabaseMock([{ data: { group_id: null }, error: null }, cupMatchRows(8)]);
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true, email: 'a@x.no', name: 'Arrangør' }, error: null },
       {
@@ -996,6 +997,39 @@ describe('startTournament — poengmålet regnes av planlagt antall (#1902)', ()
 
     expect(writtenPointsToWin()).toBeNull();
   });
+
+  it('kamper med egne poeng: målet er halve potten + 0,5, uten rundekortet (#3174)', async () => {
+    adminMock = buildSupabaseMock([
+      { data: { group_id: null }, error: null },
+      {
+        data: [
+          { cup_win_points: 2, cup_tie_points: 1 },
+          { cup_win_points: 1, cup_tie_points: 0.5 },
+          { cup_win_points: null, cup_tie_points: null },
+        ],
+        error: null,
+      },
+    ]);
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true, name: 'Arrangør' }, error: null },
+      cupRow(null),
+      { data: [{ id: 'cup-1' }], error: null },
+    ]);
+    setUser('organizer');
+
+    const { startTournament } = await import('./actions');
+    const fd = new FormData();
+    fd.set('id', 'cup-1');
+    await expect(startTournament(fd)).rejects.toBeInstanceOf(RedirectError);
+
+    expect(writtenPointsToWin()).toBe(2.5);
+    expect(
+      adminMock.__fromCalls.filter((c) => c.table === 'games' && c.method === 'eq').map((c) => c.args),
+    ).toEqual([
+      ['tournament_id', 'cup-1'],
+      ['is_round_card', false],
+    ]);
+  });
 });
 
 /**
@@ -1019,7 +1053,7 @@ describe('startTournament — only a draft cup starts, notices go once', () => {
   };
 
   async function startWith(updateResult: QueryResult) {
-    adminMock = buildSupabaseMock([{ data: { group_id: null }, error: null }, { count: 4 }]);
+    adminMock = buildSupabaseMock([{ data: { group_id: null }, error: null }, cupMatchRows(4)]);
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true, name: 'Arrangør' }, error: null },
       draftRow,
@@ -1166,7 +1200,7 @@ describe('club cup: any club admin can delete and start it (#2214)', () => {
   it('startTournament counts the matches with the admin client', async () => {
     adminMock = buildSupabaseMock([
       { data: { group_id: 'club-1' }, error: null }, // gate
-      { count: 8 }, // games count
+      cupMatchRows(8), // the matches
     ]);
     supabaseMock = buildSupabaseMock([
       ...ownerGate(),

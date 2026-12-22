@@ -5,9 +5,9 @@ import { expectAffected } from '@/lib/supabase/affectedRows';
 import {
   DEFAULT_TIE_POINTS,
   DEFAULT_WIN_POINTS,
-  derivePointsToWinWeighted,
-  resolveCupMatchTotal,
+  derivePointsToWinForMatches,
 } from './pointsToWin';
+import { readCupMatchPoints } from './cupMatchPoints';
 
 /**
  * Holder `tournaments.points_to_win` i takt med kampene (#1902).
@@ -24,7 +24,7 @@ import {
  *  - `finished` røres aldri; da er vinneren kåret og tallet er historie.
  *
  * Idempotent: samme input gir samme verdi, så den kan kalles så ofte man vil.
- * To samtidige avdekkinger regner begge fra dagens `count` og skriver samme
+ * To samtidige avdekkinger regner begge fra dagens kamper og skriver samme
  * tall — siste skriv vinner harmløst.
  *
  * Kaster ved lesefeil eller 0-rads skriving (`expectAffected`) — kalleren
@@ -36,17 +36,14 @@ export async function syncCupPointsToWin(
   admin: SupabaseClient<Database>,
   tournamentId: string,
 ): Promise<void> {
-  const [{ data: cup, error: cupError }, { count, error: gamesError }] =
+  const [{ data: cup, error: cupError }, { matches, error: gamesError }] =
     await Promise.all([
       admin
         .from('tournaments')
         .select('status, planned_match_count, win_points, tie_points')
         .eq('id', tournamentId)
         .maybeSingle(),
-      admin
-        .from('games')
-        .select('id', { head: true, count: 'exact' })
-        .eq('tournament_id', tournamentId),
+      readCupMatchPoints(admin, tournamentId),
     ]);
 
   // «Ingen feil» er ikke det samme som «data» (I3): en defaultet lesefeil
@@ -59,14 +56,12 @@ export async function syncCupPointsToWin(
   // når arrangøren lagrer planlagt antall før cupen har startet.
   if (cup.status !== 'active') return;
 
-  const pointsToWin = derivePointsToWinWeighted(
-    resolveCupMatchTotal(
-      count ?? 0,
-      (cup.planned_match_count as number | null) ?? null,
-    ),
-    (cup.win_points as number | null) ?? DEFAULT_WIN_POINTS,
-    (cup.tie_points as number | null) ?? DEFAULT_TIE_POINTS,
-  );
+  const pointsToWin = derivePointsToWinForMatches({
+    matches,
+    plannedMatchCount: (cup.planned_match_count as number | null) ?? null,
+    winPoints: (cup.win_points as number | null) ?? DEFAULT_WIN_POINTS,
+    tiePoints: (cup.tie_points as number | null) ?? DEFAULT_TIE_POINTS,
+  });
 
   expectAffected(
     await admin

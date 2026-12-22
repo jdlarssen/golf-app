@@ -428,3 +428,108 @@ describe('getCupSnapshot — sidepoeng-slots + GIR (#1489)', () => {
     expect(snap!.leaderboard.team2Points).toBe(2);
   });
 });
+
+/**
+ * #3174: one round card per group. The matches read its strokes, each on its
+ * own holes, and carry their own points. The card itself is no match.
+ */
+describe('getCupSnapshot — rundekort med kamper på hver sine hull (#3174)', () => {
+  it('kampene leser kortet på egne hull og egne poeng; kortet er ingen kamp', async () => {
+    const holes = Array.from({ length: 18 }, (_, i) => ({
+      course_id: 'c1',
+      hole_number: i + 1,
+      par_mens: 4,
+      par_ladies: 4,
+      par_juniors: 4,
+      stroke_index: i + 1,
+    }));
+    const game = (id: string, extra: object) => ({
+      id,
+      name: id,
+      status: 'finished',
+      game_mode: 'singles_matchplay',
+      mode_config: { kind: 'singles_matchplay', team_size: 1, teams_count: 2 },
+      tournament_match_label: id,
+      course_id: 'c1',
+      tee_box_id: 'tb1',
+      created_at: '2026-12-01T10:00:00Z',
+      hole_from: 1,
+      hole_to: 18,
+      source_game_id: 'kort',
+      is_round_card: false,
+      cup_win_points: null,
+      cup_tie_points: null,
+      score_visibility: 'live',
+      ...extra,
+    });
+    const players = (gameId: string) =>
+      ['u1', 'u2'].map((user_id, i) => ({
+        game_id: gameId,
+        user_id,
+        team_number: i + 1,
+        course_handicap: 0,
+        submitted_at: gameId === 'kort' ? '2026-12-01T14:00:00Z' : null,
+        withdrawn_at: null,
+        users: { name: user_id, nickname: null },
+      }));
+    // u1 vinner hull 1-9, u2 vinner hull 10-18.
+    const scores = holes.flatMap((h) =>
+      ['u1', 'u2'].map((user_id) => ({
+        game_id: 'kort',
+        user_id,
+        hole_number: h.hole_number,
+        strokes: (user_id === 'u1') === h.hole_number <= 9 ? 4 : 5,
+      })),
+    );
+    supabaseMock = buildSupabaseMock([
+      {
+        data: {
+          id: 't1',
+          name: 'Cup',
+          team_1_name: 'Lag A',
+          team_2_name: 'Lag B',
+          points_to_win: null,
+          status: 'active',
+          winner_team: null,
+          created_by: 'admin',
+          created_at: '2026-12-01T10:00:00Z',
+          started_at: null,
+          finished_at: null,
+          group_id: null,
+          win_points: 1,
+          tie_points: 0.5,
+        },
+      },
+      {
+        data: [
+          game('kort', {
+            game_mode: 'solo_strokeplay',
+            mode_config: { kind: 'solo_strokeplay', team_size: 1 },
+            source_game_id: null,
+            is_round_card: true,
+          }),
+          game('hele', { cup_win_points: 2, cup_tie_points: 1 }),
+          game('forste', { hole_to: 6 }),
+          game('siste', { hole_from: 13, cup_win_points: 3 }),
+        ],
+      },
+      { data: [] },
+      { data: ['kort', 'hele', 'forste', 'siste'].flatMap(players) },
+      { data: scores },
+      { data: holes },
+    ]);
+
+    const { getCupSnapshot } = await import('@/lib/cup/getCupSnapshot');
+    const snap = await getCupSnapshot('t1', 'Ukjent spiller');
+
+    expect(
+      snap!.leaderboard.matches.map((m) => [m.gameId, m.result, m.pointsTeam1, m.pointsTeam2]),
+    ).toEqual([
+      ['hele', { winnerSide: 'tied', formatted: 'AS' }, 1, 1],
+      ['forste', { winnerSide: 1, formatted: '4&2' }, 1, 0],
+      ['siste', { winnerSide: 2, formatted: '4&2' }, 0, 3],
+    ]);
+    expect(snap!.leaderboard).toMatchObject({ team1Points: 2, team2Points: 4, remainingMatches: 0 });
+    expect(snap!.roundCards.map((c) => [c.gameId, c.allScorecardsSubmitted])).toEqual([['kort', true]]);
+  });
+});
