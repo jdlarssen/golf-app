@@ -244,6 +244,11 @@ export interface GameDraft {
    */
   repeatWeekly?: boolean;
   /**
+   * #2450: «Minn gjengen på runden». Utelatt = på, det samme som kolonnens
+   * standard og nettets skjulte felt.
+   */
+  eveningReminder?: boolean;
+  /**
    * #3097: adressene fra «E-post» på spillersteget. Invitasjonen går ut når
    * runden er publisert. Bare de formatet har plass til står her
    * (`inviteEmailRoom`), som på nettet.
@@ -551,6 +556,8 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
   form.set('waitlist_enabled', draft.waitlistEnabled === false ? '' : '1');
   // #2460: «Gjenta hver uke», som nettets skjulte felt: '1' når den er på.
   form.set('repeat_weekly', draft.repeatWeekly ? '1' : '');
+  // #2450: «Minn gjengen på runden», som nettets skjulte felt: '1' på, tomt av.
+  form.set('evening_reminder', draft.eveningReminder === false ? '' : '1');
 
   const sideEnabled = draft.sideTournamentEnabled === true;
   form.set('side_tournament_enabled', sideEnabled ? 'true' : 'false');

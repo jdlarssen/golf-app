@@ -179,6 +179,22 @@ describe('publishGame', () => {
     });
   });
 
+  describe('«Minn gjengen på runden» (#2450)', () => {
+    it('bryteren av lagres som evening_reminder = false i inserten', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const gameInsert = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub(ACTIVE_FORMAT)],
+        games: [gameInsert],
+        game_players: [queryStub(PLAYER_ROWS)],
+      });
+
+      expect(await publish(draft({ eveningReminder: false }))).toEqual({ ok: true, gameId: GAME_ID });
+      const row = stepArgs(gameInsert, 'insert')[0]![0] as Record<string, unknown>;
+      expect(row.evening_reminder).toBe(false);
+    });
+  });
+
   describe('«Nå» og «Shotgun-start» (#3097 PR 4)', () => {
     const START_URL = `${BASE_URL}/api/games/${GAME_ID}/start`;
 
@@ -204,6 +220,8 @@ describe('publishGame', () => {
       expect(row.start_type).toBe('shotgun');
       // «Nå» kan ikke gjentas, og er privat (nettets regler).
       expect(row.repeat_weekly).toBe(false);
+      // #2450: påminnelsen står på når utkastet ikke sier noe (kolonnens standard).
+      expect(row.evening_reminder).toBe(true);
       expect(row.registration_mode).toBe('invite_only');
       expect(mockFetch).toHaveBeenCalledWith(START_URL, expect.objectContaining({ method: 'POST' }));
     });

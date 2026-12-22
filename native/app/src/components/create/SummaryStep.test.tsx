@@ -56,6 +56,42 @@ describe('SummaryStep', () => {
   });
 });
 
+// #2450: «Minn gjengen på runden» etter `Nyttspill-forslag-paminnelse` (rad 61).
+describe('SummaryStep — «Minn gjengen på runden»', () => {
+  const preview = {
+    stamp: 'fre. kl. 20:00',
+    title: 'I morgen: Lørdagsrunden',
+    detail: '09:00 på Byneset North. Gul tee, og du går ut i flight 1 med Marte, Jonas og Anders.',
+  };
+
+  it('på fra start: bryteren, kvelden og varselet slik spillerne får det', async () => {
+    await render(
+      <SummaryStep {...base} canPublish eveningReminder={{ value: true, onChange: jest.fn(), preview }} />,
+    );
+    expect(screen.getByTestId('create-evening-reminder').props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByText('Påminnelse')).toBeTruthy();
+    expect(screen.getByText('Minn gjengen på runden')).toBeTruthy();
+    expect(screen.getByText('Kvelden før, kl. 20:00')).toBeTruthy();
+    expect(screen.getByText('Slik ser den ut')).toBeTruthy();
+    expect(screen.getByTestId('create-evening-reminder-preview')).toHaveTextContent(
+      'TTørnyfre. kl. 20:00I morgen: Lørdagsrunden09:00 på Byneset North. Gul tee, og du går ut i flight 1 med Marte, Jonas og Anders.',
+    );
+  });
+
+  it('av: bryteren står av, og forhåndsvisningen er borte', async () => {
+    const onChange = jest.fn();
+    await render(<SummaryStep {...base} canPublish eveningReminder={{ value: false, onChange, preview }} />);
+    expect(screen.getByTestId('create-evening-reminder').props.accessibilityState).toMatchObject({ checked: false });
+    expect(screen.queryByTestId('create-evening-reminder-preview')).toBeNull();
+  });
+
+  it('«Nå» (ingen kontroll fra skjermen): bryteren står ikke her', async () => {
+    await render(<SummaryStep {...base} canPublish />);
+    expect(screen.queryByTestId('create-evening-reminder')).toBeNull();
+    expect(screen.queryByText('Påminnelse')).toBeNull();
+  });
+});
+
 describe('publishLabel', () => {
   it('tar med det som finnes', () => {
     expect(publishLabel({ playerCount: 4, format: 'Best ball', course: 'Byneset North' })).toBe(

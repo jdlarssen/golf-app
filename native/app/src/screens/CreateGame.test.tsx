@@ -1466,6 +1466,31 @@ describe('CreateGame: «Gjenta hver uke» (#2460)', () => {
   });
 });
 
+describe('CreateGame: «Minn gjengen på runden» (#2450)', () => {
+  afterEach(() => publishGameMock.mockClear());
+
+  it('står på fra start på «Klar?», med varselet under, og av havner i utkastet', async () => {
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-reminder' });
+    await renderWizard();
+    await formatToPlayers('stableford');
+    await fireEvent.press(screen.getByTestId('create-next'));
+
+    const toggle = screen.getByTestId('create-evening-reminder');
+    expect(toggle.props.accessibilityRole).toBe('switch');
+    expect(toggle.props.accessibilityLabel).toBe('Minn gjengen på runden');
+    expect(toggle.props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByTestId('create-evening-reminder-preview')).toBeTruthy();
+
+    await fireEvent.press(toggle);
+    expect(screen.getByTestId('create-evening-reminder').props.accessibilityState).toMatchObject({ checked: false });
+    expect(screen.queryByTestId('create-evening-reminder-preview')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    const [draft] = publishGameMock.mock.calls.at(-1)!;
+    expect(draft.eveningReminder).toBe(false);
+  });
+});
+
 describe('CreateGame: ordfilteret (#3019)', () => {
   afterEach(() => publishGameMock.mockClear());
 
@@ -1760,6 +1785,8 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
     await fireEvent.press(screen.getByTestId('create-next'));
 
     expect(screen.getByTestId('ready-row-teeOff')).toHaveTextContent(textPart(READY_TEXT.teeOffNow));
+    // #2450: med «Nå» finnes ingen kveld før, så «Minn gjengen på runden» står ikke.
+    expect(screen.queryByTestId('create-evening-reminder')).toBeNull();
     await fireEvent.press(screen.getByTestId('create-publish'));
     await waitFor(() => expect(publishGameMock).toHaveBeenCalled());
     const draft = publishGameMock.mock.calls.at(-1)![0];

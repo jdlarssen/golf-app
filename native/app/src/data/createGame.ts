@@ -654,6 +654,9 @@ export async function publishGame(
     waitlist_enabled: payload.waitlist_enabled,
     // #2460: «Gjenta hver uke». Den delte byggeren gir av der runden ikke kan gjentas.
     repeat_weekly: payload.repeat_weekly,
+    // #2450: «Minn gjengen på runden», fra den delte byggeren. Et eldre appbygg
+    // uten feltet får kolonnens standard (på).
+    evening_reminder: payload.evening_reminder,
     // #3097 PR 4: «Shotgun-start» (#2258), fra den delte byggeren.
     start_type: payload.start_type,
     // #3097 PR 5: minuttene mellom flightene (#2451). `null` for et format som

@@ -130,6 +130,9 @@ import { inviteEmailRoom } from '../../../../lib/wizard/playerTarget';
 import { GUESTS_ONLY_NOTE } from '../lib/guestCopy';
 import { canRepeatWeekly } from '../../../../lib/games/weeklyRepeatRule';
 import { repeatWeeklyNextText } from '../lib/repeatWeeklyCopy';
+import { eveningReminderPreviewText } from '../lib/eveningReminderCopy';
+import { firstName } from '../../../../lib/firstName';
+import { summarizeFlightMates } from '../../../../lib/games/eveningBeforeRules';
 import { backTo, openOrReturn } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
@@ -342,6 +345,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // #2460: «Gjenta hver uke» på «Klar?», arrangørens valg. Om runden kan
   // gjentas i det hele tatt, avgjør `repeatWeeklyAllowed` under.
   const [repeatWeeklyChoice, setRepeatWeekly] = useState(false);
+  // #2450: «Minn gjengen på runden» på «Klar?», på fra start, som på nettet.
+  // Bryteren står der runden har et klokkeslett (`eveningReminderAllowed` under).
+  const [eveningReminder, setEveningReminder] = useState(true);
   // #3097 PR 2: «Plasser og frist» på «Klar?», bare ved påmelding. Ventelista
   // står på fra start, som på nettet (#2482 F3).
   const [registrationCap, setRegistrationCap] = useState<number | null>(null);
@@ -791,6 +797,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       teeOffNow,
     });
   const repeatWeekly = repeatWeeklyAllowed && repeatWeeklyChoice;
+  // #2450: appens runder er alltid frittstående (ingen cup eller liga), så bare
+  // «Nå» skjuler bryteren: da finnes ingen kveld før. Valget sendes uansett.
+  const eveningReminderAllowed = !teeOffNow;
 
   const teamLayout = gameMode
     ? teamLayoutFor(
@@ -852,6 +861,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       registrationType: registration.type,
       letFriendsSkipGate: registration.letFriendsSkipGate,
       repeatWeekly,
+      eveningReminder,
       inviteEmails: sentInviteEmails,
       registrationCap: capInBounds(
         registrationCap,
@@ -860,7 +870,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       signupDeadlineAt: signupDeadline ? teeOffInstant(signupDeadline) : null,
       waitlistEnabled,
     };
-  }, [allowancePct, clubId, common, courseId, fee, gameMode, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, startType, teamNames, teeBoxId, teeInterval, teeOff, teeOffNow, waitlistEnabled]);
+  }, [allowancePct, clubId, common, courseId, eveningReminder, fee, gameMode, intent, players, registration, registrationCap, repeatWeekly, resolvedSetup, sentInviteEmails, signupDeadline, startType, teamNames, teeBoxId, teeInterval, teeOff, teeOffNow, waitlistEnabled]);
 
   // #3097 PR 2: en passert tee-off gjør Tee-off-raden rød og knappen grå, som
   // nettets `canPublish` (`teeOffInPast`). `publishGame` sjekker det samme.
@@ -955,6 +965,28 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const hcpOf = (id: string) => {
     const who = personOf(id);
     return who && !who.pending ? who.hcpIndex : null;
+  };
+  // #2450: «Slik ser den ut», varselet slik den første i flight 1 får det, som
+  // nettets `eveningReminderPreview`: flightens tid, spillerens tee og fornavnene
+  // på de andre i flighten. Uten startgrupper går runden ut samlet, uten flight.
+  const eveningReminderPreview = (d: GameDraft) => {
+    if (!d.teeOffAt) return null;
+    const group = startGroupsForDraft(d)[0];
+    const [first, ...mates] = group?.players ?? [];
+    const own = first ? d.players.find((p) => p.userId === first.user_id)?.teeBoxId : undefined;
+    const tee = first ? playerTeeOf(courseTees, selectedTee, own) : selectedTee;
+    const { flight_mates, flight_mates_more } = summarizeFlightMates(
+      mates.map((m) => firstName(personOf(m.user_id)?.name)),
+    );
+    return eveningReminderPreviewText({
+      gameName: d.name,
+      teeOffAt: group?.teeOffAt ?? d.teeOffAt,
+      courseName: draftCourse(d, courses.data).course?.name ?? null,
+      teeName: tee?.name ?? null,
+      flight: group ? group.group : null,
+      mates: flight_mates,
+      more: flight_mates_more,
+    });
   };
   const balancePlayers = balancePlayersOf(players, (id) => {
     const who = personOf(id);
@@ -1381,6 +1413,15 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
                   value: repeatWeekly,
                   onChange: setRepeatWeekly,
                   nextText: repeatWeeklyNextText(draft.teeOffAt),
+                }
+              : null
+          }
+          eveningReminder={
+            eveningReminderAllowed
+              ? {
+                  value: eveningReminder,
+                  onChange: setEveningReminder,
+                  preview: eveningReminderPreview(draft),
                 }
               : null
           }
