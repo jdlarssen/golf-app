@@ -131,7 +131,7 @@ import { GUESTS_ONLY_NOTE } from '../lib/guestCopy';
 import { canRepeatWeekly } from '../../../../lib/games/weeklyRepeatRule';
 import { repeatWeeklyNextText } from '../lib/repeatWeeklyCopy';
 import { eveningReminderPreviewText } from '../lib/eveningReminderCopy';
-import { firstName } from '../../../../lib/firstName';
+import { inboxPerson } from '../../../../lib/notifications/inboxPerson';
 import { summarizeFlightMates } from '../../../../lib/games/eveningBeforeRules';
 import { backTo, openOrReturn } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
@@ -797,8 +797,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       teeOffNow,
     });
   const repeatWeekly = repeatWeeklyAllowed && repeatWeeklyChoice;
-  // #2450: appens runder er alltid frittstående (ingen cup eller liga), så bare
-  // «Nå» skjuler bryteren: da finnes ingen kveld før. Valget sendes uansett.
+  // #2450: rundene fra «Nytt spill» er alltid frittstående (cuper og ligaer
+  // lages ikke her), så bare «Nå» skjuler bryteren: da finnes ingen kveld før.
+  // Valget sendes uansett.
   const eveningReminderAllowed = !teeOffNow;
 
   const teamLayout = gameMode
@@ -976,7 +977,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     const own = first ? d.players.find((p) => p.userId === first.user_id)?.teeBoxId : undefined;
     const tee = first ? playerTeeOf(courseTees, selectedTee, own) : selectedTee;
     const { flight_mates, flight_mates_more } = summarizeFlightMates(
-      mates.map((m) => firstName(personOf(m.user_id)?.name)),
+      // Som serveren (`inboxPerson`); appens spillerliste har ingen adresse å maskere.
+      mates.map((m) => inboxPerson(personOf(m.user_id)?.name)?.short ?? null),
     );
     return eveningReminderPreviewText({
       gameName: d.name,
