@@ -26,7 +26,7 @@ import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { WebLinkButton } from '../WebLinkButton';
 import { ToggleRow } from './primitives';
-import { AdvancedToggle, Checklist, Kicker, NameField, type ChecklistRow } from './ReadyParts';
+import { AdvancedToggle, Checklist, Kicker, NameField, SwitchCard, type ChecklistRow } from './ReadyParts';
 
 /**
  * #2460 «Gjenta hver uke». Skjermen gir den bare der runden kan gjentas
@@ -161,15 +161,13 @@ export function SummaryStep({
         {eveningReminder ? (
           <>
             <Kicker>{EVENING_REMINDER_TEXT.kicker}</Kicker>
-            <View style={[styles.reminder, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <ToggleRow
-                testID="create-evening-reminder"
-                label={EVENING_REMINDER_TEXT.title}
-                hint={EVENING_REMINDER_TEXT.when}
-                value={eveningReminder.value}
-                onChange={eveningReminder.onChange}
-              />
-            </View>
+            <SwitchCard
+              testID="create-evening-reminder"
+              title={EVENING_REMINDER_TEXT.title}
+              hint={EVENING_REMINDER_TEXT.when}
+              value={eveningReminder.value}
+              onChange={eveningReminder.onChange}
+            />
             {eveningReminder.value && eveningReminder.preview ? (
               <>
                 <Kicker>{EVENING_REMINDER_TEXT.previewKicker}</Kicker>
@@ -247,8 +245,6 @@ const styles = StyleSheet.create({
   // 14 inni; første felt har ingen luft over seg (`first`), så toppen er også 14.
   advancedCard: { borderWidth: 1, borderRadius: 16, padding: 14, marginTop: 12 },
   repeat: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingBottom: 12, marginTop: 18 },
-  // #2450: som «Gjenta», men kickeren over har alt luften, så kortet har ingen egen marg.
-  reminder: { borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, paddingBottom: 12 },
   // Tegningen: 18 i hjørnene, 12 over og under, 14 til sidene, 12 mellom ikonet og teksten.
   preview: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12 },
   previewIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
