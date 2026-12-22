@@ -50,6 +50,8 @@ const NEW_READS = [
   'kavalkade_shares',
   'reactions',
   'idea_submissions',
+  // #2464 part 3: where the player stood on a course.
+  'course_position_reports',
   // Audit 20.11: sign-ups, league and cup participation, club requests, the
   // notification devices and the newsletter log.
   'game_registration_requests',
@@ -244,6 +246,7 @@ describe('teksten under «Last ned dataene dine»', () => {
     kavalkades: 'Kavalkaden',
     kavalkade_shares: 'Kavalkaden',
     idea_submissions: 'ideene',
+    course_position_reports: 'posisjonene',
   };
 
   it('lister nøyaktig det fila har', () => {

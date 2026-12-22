@@ -136,6 +136,7 @@ Svarene øverst i skjemaet:
 | Personal info → User IDs | Konto-id-en radene i databasen henger på (Supabase Auth). | Nei | Påkrevd | App functionality, Account management |
 | Personal info → Other info | Kjønn (herre eller dame) og spillerklasse (junior, voksen eller senior) fra «Rediger profil» (`EditProfile.tsx`). De velger tee for spilleren (`lib/games/joinTeeGenders.ts`). Google: «Any other personal information such as date of birth, gender identity, veteran status, etc.» | Nei | Valgfri (kjønn kan stå tomt, `lib/users/profileInput.ts:128-139`, og spillerklassen står som voksen til spilleren velger noe annet) | App functionality |
 | Contacts | Vennelista, e-postadressene spilleren taster for å legge til eller invitere en venn (`native/app/src/data/friends.ts`), og adressene arrangøren inviterer inn i en runde (`OrganiserSection.tsx`, `inviteToGame`). Google regner «social graph information like usernames» som kontakter. Appen leser aldri kontaktene på telefonen. | Nei | Valgfri (venner og invitasjoner er ikke nødvendig for å spille) | App functionality |
+| Location → Approximate location | Fra første appbygg etter #2464 del 3: telefonens omtrentlige posisjon, én gang per bane, når spilleren trykker «Ja, bruk posisjonen» på kortet «Står du på <bane>?» i en runde (`CoursePositionAsk.tsx` → `app/api/courses/[id]/position-report`). Lagres avrundet til 3 desimaler i `course_position_reports` og brukes til å bekrefte banens sted, så været stemmer. Andre spillere ser den ikke. Bare `ACCESS_COARSE_LOCATION`; `ACCESS_FINE_LOCATION` og `ACCESS_BACKGROUND_LOCATION` står i `blockedPermissions`. | Nei | Valgfri | App functionality |
 | Device or other IDs | Varsel-tokenet fra Google, som `turnOnPush` lagrer i `fcm_tokens` sammen med konto-id-en og Android-versjonen («Tørny-appen Android …», `userAgent()`), bare når spilleren slår på varsler. Appen har ingen reklame-id. | Nei | Valgfri | App functionality |
 | Messages → Other in-app messages | Grunnen en makker eller arrangøren skriver når et scorekort sendes tilbake, som spilleren ser på spillsiden (`Approve.tsx`, `GameHome.tsx:268`). Fra bygg 15 også den valgfrie hilsenen til arrangøren i en påmelding (`RoundInvite.tsx`). Google: «Any other types of messages. For example, instant messages or chat content.» | Nei | Valgfri (grunnen kan stå tom) | App functionality |
 | App activity → App interactions | At spilleren delte et kort fra Kavalkaden, hvilket kort og hvilket år, og når (`ShareKavalkadeCardButton.tsx` → `kavalkade_shares`). Vi bruker det bare til å telle hvor mange spillere som har delt. Google: «Information about how a user interacts with the app». | Nei | Valgfri (bare når spilleren deler) | Analytics |
@@ -148,8 +149,8 @@ oppgir den samme teksten (se `app-store-metadata.md`).
 
 Dette hakes **ikke** av, og her er grunnen:
 
-- **Location.** Appen leser aldri hvor telefonen er (ingen `expo-location`, null treff på
-  geolokasjon i `native/app/src`). «Vis på kart» åpner kartappen med banens navn.
+- **Location → Precise location.** Appen ber bare om omtrentlig posisjon (raden over),
+  aldri nøyaktig og aldri i bakgrunnen. «Vis på kart» åpner kartappen med banens navn.
 - **Calendar.** «Legg til i kalender» åpner telefonens eget skjema for ny hendelse
   (`native/app/src/lib/addToCalendar.ts`), og `READ_CALENDAR` og `WRITE_CALENDAR` står i
   `blockedPermissions`. Hendelsen blir på telefonen.
@@ -190,7 +191,7 @@ spør om.
 | Pengespill med ekte penger | Nei | Appen har ingen innsats, og pengeoppgjøret mellom spillerne er skjult (`SHOW_SETTLEMENT_IN_APP = false` i `lib/launchRules.ts`). Fra #2749 viser appen startkontingenten til et ekte arrangement, arrangørens betalingslenke eller Vipps-nummer, og premiebordet; betalingen skjer utenfor appen, og svaret er fortsatt Nei. Vurderingen mot Googles «Real-Money Gambling, Games, and Contests» står i `app-store-metadata.md`, «Kontingent og premiebord mot butikkreglene». |
 | Simulert pengespill | Nei | De seks formatene som ellers kan spilles om penger (Skins, Wolf, Bingo Bango Bongo, Nines, Acey Deucey og Nassau, `lib/scoring/settlement.ts`), er måter å telle poeng på, og i appen er det ingen innsats. Samme svar som for Apple (`app-store-metadata.md`, «Aldersgrense (Apple)»). |
 | Kan brukerne samhandle eller dele innhold med hverandre? | **Ja** | Spillerne ser hverandres navn, slag og resultater i felles runder, kan legge til venner, en makker eller arrangøren kan sende et kort tilbake med en grunn i fritekst (`Approve.tsx`), spillerne kan sende faste reaksjoner (seks emojier) på tavla, og påmeldingen har en valgfri hilsen til arrangøren på 200 tegn. Terminlista viser rundenavn og klubbnavn til alle innloggede spillere. Appen har ingen chat ut over det. Google Plays regel om brukerskapt innhold (#3019): spillerne godtar vilkårene én gang før de bruker appen («Før første utslag»), et ordfilter stopper stygge ord i navn, rundenavn, premier, baner, cuper og lag, og appen har «Rapporter eller blokker» på vennesiden, startbilletten og påmeldingen. Rapportene går straks på e-post til admin, som svarer innen 24 timer. |
-| Deler appen brukerens posisjon? | Nei | Appen leser ikke posisjon. |
+| Deler appen brukerens posisjon? | Nei | Fra #2464 del 3 leser appen omtrentlig posisjon én gang per bane når spilleren sier ja, men andre spillere ser den aldri. Den brukes bare til banens sted. |
 | Digitale kjøp | Nei | Appen har ingen kjøp. |
 | Ubegrenset tilgang til internett | Nei | Appen har ingen nettleser. Lenker åpnes i nettleseren, utenfor appen. |
 

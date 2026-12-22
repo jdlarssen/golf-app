@@ -68,6 +68,7 @@ export const EXPORT_KEYS = [
   'kavalkade_shares',
   'reactions',
   'idea_submissions',
+  'course_position_reports',
 ] as const;
 
 export type ExportKey = (typeof EXPORT_KEYS)[number];
@@ -252,6 +253,12 @@ export async function buildUserExport(userId: string, rlsClient: Client): Promis
       await rlsClient.from('idea_submissions').select('*').eq('user_id', userId),
     );
 
+    // #2464 part 3 (0273): where the player stood on a course, own rows only (RLS).
+    const coursePositionReports = rowsOf(
+      'course_position_reports',
+      await rlsClient.from('course_position_reports').select('*').eq('user_id', userId),
+    );
+
     return {
       ok: true,
       payload: {
@@ -279,6 +286,7 @@ export async function buildUserExport(userId: string, rlsClient: Client): Promis
         kavalkade_shares: kavalkadeShares,
         reactions,
         idea_submissions: ideaSubmissions,
+        course_position_reports: coursePositionReports,
       },
     };
   } catch (failure) {
