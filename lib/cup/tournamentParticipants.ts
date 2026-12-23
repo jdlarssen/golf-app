@@ -41,7 +41,10 @@ export async function loadTournamentParticipantEmails(
   const { data: gameRows, error: gamesError } = await admin
     .from('games')
     .select('id')
-    .eq('tournament_id', tournamentId);
+    .eq('tournament_id', tournamentId)
+    // En avledet kamp har samme spillere som verten (#1441), og id-ene står i
+    // URL-en: en bygget runde (#3174) har opptil 27 kamper per rundekort.
+    .is('source_game_id', null);
   if (gamesError) {
     // Bevisst best-effort (#1543): kallstedene kjører ugatet ETTER at
     // cup-statusen er flippet — et kast ville gitt arrangøren en feilside for

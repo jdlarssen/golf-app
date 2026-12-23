@@ -89,3 +89,20 @@ export function computeSubmissionStatusByGame(
   }
   return result;
 }
+
+/**
+ * The games of a cup that are still being played and are ended on their own:
+ * the hosts. A derived match follows its host. A built round's scorecard
+ * (#3174) is the host of all its matches, so it stands here although it is no
+ * match itself. The one-tap finish ends these, and both screens list them.
+ */
+export function activeCupHosts<
+  T extends { sourceGameId?: string | null; status: string },
+>(snapshot: {
+  roundCards: readonly T[];
+  leaderboard: { matches: readonly T[] };
+}): T[] {
+  return [...snapshot.roundCards, ...snapshot.leaderboard.matches].filter(
+    (game) => (game.sourceGameId ?? null) === null && game.status === 'active',
+  );
+}

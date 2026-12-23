@@ -18,6 +18,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
+import { chunks } from '@/lib/stats/chunks';
 import {
   buildCupSideReports,
   type CupGirClaimRow,
@@ -85,6 +86,9 @@ export async function loadCupSideReports(args: {
     if (gamesError) throw gamesError;
 
     const gameIds = (gameRows ?? []).map((game) => game.id);
+    // Only a host has claims (`buildCupSideReports`). The ids stand in the URL,
+    // and a built round (#3174) has up to 27 matches per scorecard.
+    const hostIds = (gameRows ?? []).filter((game) => game.source_game_id === null).map((game) => game.id);
     const wantsSide = awards.some((award) => award.kind !== 'gir');
     const wantsGir = awards.some((award) => award.kind === 'gir');
 
@@ -92,25 +96,29 @@ export async function loadCupSideReports(args: {
       gameIds.length === 0
         ? [[], [], []]
         : await Promise.all([
-            selectAllRows(
-              (from, to) =>
-                admin
-                  .from('game_players')
-                  .select(PLAYER_COLUMNS)
-                  .in('game_id', gameIds)
-                  .order('game_id')
-                  .order('user_id')
-                  .range(from, to)
-                  .returns<PlayerRow[]>(),
-              'loadCupSideReports game_players',
-            ),
+            Promise.all(
+              chunks(gameIds).map((ids) =>
+                selectAllRows(
+                  (from, to) =>
+                    admin
+                      .from('game_players')
+                      .select(PLAYER_COLUMNS)
+                      .in('game_id', ids)
+                      .order('game_id')
+                      .order('user_id')
+                      .range(from, to)
+                      .returns<PlayerRow[]>(),
+                  'loadCupSideReports game_players',
+                ),
+              ),
+            ).then((pages) => pages.flat()),
             wantsSide
               ? selectAllRows(
                   (from, to) =>
                     admin
                       .from('game_side_claims')
                       .select(SIDE_CLAIM_COLUMNS)
-                      .in('game_id', gameIds)
+                      .in('game_id', hostIds)
                       .order('game_id')
                       .order('category')
                       .order('hole_number')
@@ -126,7 +134,7 @@ export async function loadCupSideReports(args: {
                     admin
                       .from('game_gir_claims')
                       .select(GIR_CLAIM_COLUMNS)
-                      .in('game_id', gameIds)
+                      .in('game_id', hostIds)
                       .order('game_id')
                       .order('hole_number')
                       .order('user_id')

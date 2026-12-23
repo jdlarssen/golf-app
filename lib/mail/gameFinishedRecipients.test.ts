@@ -1762,6 +1762,16 @@ describe('buildGameFinishedRecipients', () => {
     expect(league).toHaveLength(2);
     expect(league.map((r) => r.mode)).toEqual([undefined, undefined]);
 
+    // #3174: nobody wins a cup group's scorecard either.
+    const card = await buildGameFinishedRecipients(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      rosterClient(fixture()) as any,
+      'game-1',
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      { course_id: 'c1', game_mode, mode_config: mode_config as any, is_round_card: true },
+    );
+    expect(card.map((r) => r.mode)).toEqual([undefined, undefined]);
+
     // Two outside a league keep their placement.
     const plain = await buildGameFinishedRecipients(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -32,7 +32,20 @@ type GameRow = {
   source_game_id: string | null;
   /** #2712: a league flight; it counts as played, not won. */
   league_round_id: string | null;
+  /** #3174: a cup group's scorecard; it counts as played, not won. */
+  is_round_card: boolean;
 };
+
+/**
+ * #3174: the matches of a built cup round never count here. A player can stand
+ * in ten of them on one round, and ten wins would bury everyone who played ten
+ * rounds. The scorecard they read is the round, and it is finished together
+ * with them, so it is always in the same list.
+ */
+function withoutRoundMatches(games: GameRow[]): GameRow[] {
+  const cards = new Set(games.filter((g) => g.is_round_card).map((g) => g.id));
+  return games.filter((g) => g.source_game_id === null || !cards.has(g.source_game_id));
+}
 
 type GamePlayerRow = {
   game_id: string;
@@ -129,11 +142,11 @@ export const getFinishedGameWins = unstable_cache(
     // rare fallback path that re-derives the result for null-summary games).
     // Both reads grow with every finished game in the app, so they are paged
     // past PostgREST's 1 000-row cap (#2227).
-    const games = await selectAllRows(
+    const allGames = await selectAllRows(
       (from, to) => {
         let query = supabase
           .from('games')
-          .select('id, course_id, game_mode, mode_config, hole_from, hole_to, source_game_id, league_round_id')
+          .select('id, course_id, game_mode, mode_config, hole_from, hole_to, source_game_id, league_round_id, is_round_card')
           .eq('status', 'finished');
         if (opts.groupId) query = query.eq('group_id', opts.groupId);
         if (season) query = query.gte('ended_at', season.startIso).lt('ended_at', season.endIso);
@@ -141,6 +154,7 @@ export const getFinishedGameWins = unstable_cache(
       },
       'club stats games',
     );
+    const games = withoutRoundMatches(allGames);
 
     if (games.length === 0) {
       return {
@@ -226,8 +240,10 @@ export const getFinishedGameWins = unstable_cache(
     // Games with NO stored summary at all (pre-#572 / failed persist) →
     // recompute the real per-mode result via the same engine that wrote the
     // summaries. The engine excludes withdrawn players, so winners are WD-clean.
+    // A round card never has one, and nobody wins it.
+    const roundCards = new Set(games.filter((g) => g.is_round_card).map((g) => g.id));
     const fallbackGameIds = tallyGames
-      .filter((g) => aggregateFinishedGame(g.players).needsFallback)
+      .filter((g) => !roundCards.has(g.id) && aggregateFinishedGame(g.players).needsFallback)
       .map((g) => g.id);
 
     const fallbackWinnersByGameId = new Map<string, string[]>();

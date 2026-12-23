@@ -36,12 +36,14 @@ describe('getUpcomingClubGames', () => {
 
   it('without options: no signup or tee-off filter, no organiser or id exclusion', async () => {
     await getUpcomingClubGames(['c1']);
-    expect(names().filter((n) => ['is', 'gte', 'neq', 'not', 'or'].includes(n))).toEqual([]);
+    expect(names().filter((n) => ['gte', 'neq', 'not', 'or'].includes(n))).toEqual([]);
+    // Always there: a match on another game's strokes is no round (#3174).
+    expect(calls().filter((c) => c[0] === 'is')).toEqual([['is', 'source_game_id', null]]);
   });
 
   it('openSignupsOnly filters closed signups in the query itself, so the 50-row window is not spent on them', async () => {
     await getUpcomingClubGames(['c1'], { openSignupsOnly: true });
-    expect(calls().filter((c) => c[0] === 'is')).toEqual([['is', 'signups_closed_at', null]]);
+    expect(calls()).toContainEqual(['is', 'signups_closed_at', null]);
     expect(calls().filter((c) => c[0] === 'limit')).toEqual([['limit', 50]]);
   });
 

@@ -26,15 +26,19 @@ import {
  * avsluttes. Returnerer antall spiller-rader som faktisk fikk et sammendrag
  * (nullingen telles ikke med).
  *
+ * Et rundekort (#3174) får `null` for alle: det er scorekortet matchene leser, og
+ * ingen vinner det. Uten dette ble laveste netto i gruppa «Du vant» i historikken
+ * og en seier i statistikken, enda laget kunne ha tapt alle matchene.
+ *
  * Brukes av begge ende-spill-actionene (`endGame`, `endGameWithSideWinners`) og
  * av backfill-scriptet (`scripts/backfillResultSummaries.ts`).
  */
 export async function persistResultSummaries(
-  game: GameForScoring,
+  game: GameForScoring & { is_round_card: boolean },
 ): Promise<number> {
   try {
     const admin = getAdminClient();
-    const result = await buildModeResultForGame(admin, game);
+    const result = game.is_round_card ? null : await buildModeResultForGame(admin, game);
     const summaries =
       result === null
         ? new Map<string, ResultSummary>()

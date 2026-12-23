@@ -28,6 +28,8 @@ export type StoredCupMatch = {
   matchLabel: string | null;
   /** Hullene kampen teller (`games.hole_from`/`hole_to`). */
   holeRange: HoleRange;
+  /** `games.is_round_card` (#3174): gruppas scorekort, «Gruppe 2». Hull 1–18. */
+  isRoundCard: boolean;
 };
 
 /** Feltene Oppsett-rommet nettopp lagret i `tournament_plans`. */
@@ -50,10 +52,11 @@ export type CupMatchPlanUpdate = {
  * Speiler `isBundleMatch` i genereringen (generer/actions.ts), men mot lagrede
  * kolonner: en bunt-match teller enten færre enn 18 hull eller har en
  * kilde-match. Trygt som skille fordi hullene KUN skrives av
- * cup-genereringen — alt annet arver DB-defaulten 1–18.
+ * cup-genereringen — alt annet arver DB-defaulten 1–18. Et rundekort er også
+ * en vert med starttid per gruppe, enda det teller alle 18.
  */
 function isBundleRow(match: StoredCupMatch): boolean {
-  return !isFullRound(match.holeRange) || match.sourceGameId !== null;
+  return match.isRoundCard || !isFullRound(match.holeRange) || match.sourceGameId !== null;
 }
 
 /**

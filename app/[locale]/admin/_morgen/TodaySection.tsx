@@ -33,6 +33,7 @@ export async function TodaySection() {
       .from('games')
       .select('id, name, scheduled_tee_off_at, timezone')
       .eq('status', 'scheduled')
+      .is('source_game_id', null)
       .gte('scheduled_tee_off_at', new Date(now.getTime() - DAY_MS).toISOString())
       .lte('scheduled_tee_off_at', new Date(now.getTime() + DAY_MS).toISOString()),
   ]);

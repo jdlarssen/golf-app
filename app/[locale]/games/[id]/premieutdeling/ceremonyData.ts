@@ -104,6 +104,7 @@ type CeremonyGame = Pick<
   | 'hole_to'
   | 'source_game_id'
   | 'league_round_id'
+  | 'is_round_card'
   | 'status'
 >;
 
@@ -116,6 +117,8 @@ type CeremonyGame = Pick<
  * hand out and the entries are hidden by their own status check.
  */
 export async function ceremonyOpenFor(game: CeremonyGame): Promise<boolean> {
+  // #3174: nobody wins a cup group's scorecard.
+  if (game.is_round_card) return false;
   const leagueFlight = game.league_round_id != null;
   if (!ceremonyAvailable(game.game_mode, leagueFlight)) return false;
   if (game.status !== 'finished') return true;

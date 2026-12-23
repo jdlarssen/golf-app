@@ -175,7 +175,7 @@ export async function finishDerivedGames(
     await allSettledInBatches(
       derived,
       async (g) => {
-        await persistResultSummaries(g);
+        await persistResultSummaries({ ...g, is_round_card: false });
         await persistScoreDifferentials(g.id);
       },
       DERIVED_BATCH,

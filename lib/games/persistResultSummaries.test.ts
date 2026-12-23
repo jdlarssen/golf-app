@@ -19,13 +19,14 @@ vi.mock('@/lib/scoring/buildModeResultForGame', () => ({
 import { persistResultSummaries } from './persistResultSummaries';
 
 const GAME_ID = 'game-2213';
-const GAME: GameForScoring = {
+const GAME: GameForScoring & { is_round_card: boolean } = {
   id: GAME_ID,
   game_mode: 'solo_strokeplay',
   mode_config: { kind: 'solo_strokeplay', team_size: 1 },
   course_id: 'course-1',
   hole_from: 1,
   hole_to: 18,
+  is_round_card: false,
 };
 
 function soloStrokeplayResult(userIds: string[]): ModeResult {
@@ -132,5 +133,16 @@ describe('persistResultSummaries — stale placements (#2213)', () => {
 
     expect(written).toBe(0);
     expect(updateChains()).toHaveLength(0);
+  });
+});
+
+describe('persistResultSummaries — a cup group\'s scorecard (#3174)', () => {
+  it('ranks nobody on it: the matches on it are what is won', async () => {
+    buildModeResultForGameMock.mockResolvedValue(soloStrokeplayResult(['u1', 'u2']));
+
+    const written = await persistResultSummaries({ ...GAME, is_round_card: true });
+
+    expect(written).toBe(0);
+    expect(updateChains()).toEqual(cleanupChains());
   });
 });

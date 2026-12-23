@@ -105,6 +105,7 @@ const snapshot = {
       },
     ],
   },
+  roundCards: [],
   roster: {
     team1: [{ userId: TARGET, name: 'Ola', nickname: null, withdrawn: false }],
     team2: [{ userId: 'kari', name: 'Kari', nickname: null, withdrawn: false }],

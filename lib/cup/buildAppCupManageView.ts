@@ -4,7 +4,7 @@ import { cupMatchStatusKey, cupMatchStatusValues } from './cupMatchStatusLabel';
 import { remainingPartnerName } from './cupSoloPartner';
 import { cupProgress } from './cupRoomRows';
 import { isNotStartedCupMatch } from './cupWithdrawalOutcome';
-import { matchBlocksOneTapFinish } from './matchSubmissionStatus';
+import { activeCupHosts, matchBlocksOneTapFinish } from './matchSubmissionStatus';
 import { unregisteredSideAwards } from './sideAwardsRegistered';
 import type { CupSideReportsResult } from './cupSideReports';
 import type { CupSnapshot } from './getCupSnapshot';
@@ -148,16 +148,13 @@ export function buildAppCupManageView(
         kind: award.kind,
         holeNumber: award.holeNumber,
       })),
-      // Hosts only: a derived match follows its host and is never ended itself.
-      activeMatches: leaderboard.matches
-        .filter((match) => (match.sourceGameId ?? null) === null && match.status === 'active')
-        .map((match) => ({
-          gameId: match.gameId,
-          label: match.matchLabel,
-          side1: match.team1PlayerName,
-          side2: match.team2PlayerName,
-          blocksFinish: matchBlocksOneTapFinish(match),
-        })),
+      activeMatches: activeCupHosts(snapshot).map((match) => ({
+        gameId: match.gameId,
+        label: match.matchLabel,
+        side1: match.team1PlayerName,
+        side2: match.team2PlayerName,
+        blocksFinish: matchBlocksOneTapFinish(match),
+      })),
     },
   };
 }

@@ -126,7 +126,7 @@ async function writePlanToScheduledMatches(
 ): Promise<boolean> {
   const { data: rows, error } = await admin
     .from('games')
-    .select('id, status, source_game_id, tournament_match_label, hole_from, hole_to')
+    .select('id, status, source_game_id, tournament_match_label, hole_from, hole_to, is_round_card')
     .eq('tournament_id', tournamentId);
   if (error) throw new Error(`propagatePlanToScheduledMatches: ${error.message}`);
 
@@ -136,6 +136,7 @@ async function writePlanToScheduledMatches(
     sourceGameId: r.source_game_id,
     matchLabel: r.tournament_match_label,
     holeRange: holeRangeForGame(r),
+    isRoundCard: r.is_round_card,
   }));
 
   const updates = planCupPlanPropagation(matches, plan);

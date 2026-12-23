@@ -95,6 +95,8 @@ export type FinishPipelineGame = {
   hole_to: number;
   /** #2712: a league flight; the result mail has no placement. */
   league_round_id: string | null;
+  /** #3174: a cup group's scorecard; nobody wins it, the matches on it are won. */
+  is_round_card: boolean;
 };
 
 export type RunFinishPipelineInput = {
@@ -237,6 +239,7 @@ export async function runFinishPipeline(
     course_id: game.course_id,
     hole_from: game.hole_from,
     hole_to: game.hole_to,
+    is_round_card: game.is_round_card,
   });
 
   // #941: fryser WHS score-differensial per spiller. Best-effort — se
@@ -323,6 +326,7 @@ async function runSlowTail(input: RunFinishPipelineInput): Promise<void> {
       game_mode: game.game_mode,
       mode_config: game.mode_config,
       league_round_id: game.league_round_id,
+      is_round_card: game.is_round_card,
     });
     const mailRecipients = recipients.filter(
       (r) => sendMailByUserId.get(r.userId) === true,
@@ -400,7 +404,7 @@ export async function runFinishPipelineForGame(
   const { data: game, error: gameErr } = await supabase
     .from('games')
     .select(
-      'id, name, status, ended_at, created_by, course_id, game_mode, mode_config, hole_from, hole_to, league_round_id, users!games_created_by_fkey(name)',
+      'id, name, status, ended_at, created_by, course_id, game_mode, mode_config, hole_from, hole_to, league_round_id, is_round_card, users!games_created_by_fkey(name)',
     )
     .eq('id', gameId)
     .maybeSingle<{
@@ -415,6 +419,7 @@ export async function runFinishPipelineForGame(
       hole_from: number;
       hole_to: number;
       league_round_id: string | null;
+      is_round_card: boolean;
       users: { name: string | null } | null;
     }>();
 
@@ -453,6 +458,7 @@ export async function runFinishPipelineForGame(
       hole_from: game.hole_from,
       hole_to: game.hole_to,
       league_round_id: game.league_round_id,
+      is_round_card: game.is_round_card,
     },
     players: players ?? [],
     // A finished game without `ended_at` is possible on old/service-role-written

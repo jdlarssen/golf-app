@@ -22,6 +22,7 @@ const snapshot = (
   matches: unknown[],
   withdrawn: string[] = [],
   sideAwards: unknown[] = [],
+  roundCards: unknown[] = [],
 ) =>
   ({
     tournament: {
@@ -32,6 +33,7 @@ const snapshot = (
       team_2_name: 'Team Sør',
     },
     leaderboard: { matches },
+    roundCards,
     roster: {
       team1: [
         { userId: 'ola', name: 'Ola Kompis', nickname: null, withdrawn: withdrawn.includes('ola') },
@@ -109,6 +111,21 @@ describe('avslutningen', () => {
     expect(body.finish.activeMatches).toEqual([
       { gameId: 'levert', label: 'levert', side1: 'Ola', side2: 'Kari', blocksFinish: false },
       { gameId: 'mangler', label: 'mangler', side1: 'Ola', side2: 'Kari', blocksFinish: true },
+    ]);
+  });
+
+  it('en bygget runde avsluttes per gruppe: rundekortet står i lista, matchene ikke (#3174)', () => {
+    const body = view(
+      snapshot(
+        'active',
+        [match('singel', { status: 'active', sourceGameId: 'Gruppe 1' })],
+        [],
+        [],
+        [match('Gruppe 1', { status: 'active', allScorecardsSubmitted: false })],
+      ),
+    );
+    expect(body.finish.activeMatches).toEqual([
+      { gameId: 'Gruppe 1', label: 'Gruppe 1', side1: 'Ola', side2: 'Kari', blocksFinish: true },
     ]);
   });
 });

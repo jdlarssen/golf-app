@@ -206,6 +206,12 @@ export type GameForHole = {
    * derived game — see the hole/scorecard/submit routes.
    */
   source_game_id: string | null;
+  /**
+   * #3174: the scorecard a cup group shares. Its matches are derived games, and
+   * it decides nothing itself, so its board is the cup page. Optional so a
+   * hand-built row (tests, the demo) reads as an ordinary game.
+   */
+  is_round_card?: boolean;
 };
 
 export type PlayerForHole = {
@@ -281,7 +287,7 @@ export type GameWithPlayers = {
  * `getGameWithPlayers`, so any change to them gives a fresh cache entry.
  */
 export const GAME_SELECT =
-  'id, name, status, created_by, tournament_id, league_round_id, group_id, course_id, tee_box_id, score_visibility, require_peer_approval, scheduled_tee_off_at, timezone, tee_interval_minutes, team_names, side_tournament_enabled, side_ld_count, side_ctp_count, side_disabled_categories, side_ld_holes, side_ctp_holes, game_mode, mode_config, foursomes_side1_tee_starter_user_id, foursomes_side2_tee_starter_user_id, round_report, entry_fee_kr, payment_link, prizes, hole_from, hole_to, start_type, source_game_id, tee_box:tee_boxes!games_tee_box_id_fkey(name, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)';
+  'id, name, status, created_by, tournament_id, league_round_id, group_id, course_id, tee_box_id, score_visibility, require_peer_approval, scheduled_tee_off_at, timezone, tee_interval_minutes, team_names, side_tournament_enabled, side_ld_count, side_ctp_count, side_disabled_categories, side_ld_holes, side_ctp_holes, game_mode, mode_config, foursomes_side1_tee_starter_user_id, foursomes_side2_tee_starter_user_id, round_report, entry_fee_kr, payment_link, prizes, hole_from, hole_to, start_type, source_game_id, is_round_card, tee_box:tee_boxes!games_tee_box_id_fkey(name, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)';
 
 export const PLAYERS_SELECT =
   'user_id, team_number, flight_number, course_handicap, raw_course_handicap, submitted_at, submitted_by_user_id, marker_user_id, approved_at, rejection_reason, withdrawn_at, withdrawn_by_user_id, accepted_at, paid_at, tee_gender, users!game_players_user_id_fkey(name, nickname, is_guest), tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(name, length_meters, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)';

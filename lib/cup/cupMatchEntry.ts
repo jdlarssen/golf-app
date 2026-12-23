@@ -93,7 +93,8 @@ export type CupMatchEntry = {
  * nødvendige:
  *   - Kun modi med personlig føring (PERSONALLY_SCORED_CUP_GAME_MODES) —
  *     foursomes-familien fører lagball og kan aldri attribuere individuell
- *     prestasjon.
+ *     prestasjon. Et rundekort (#3174) er også personlig føring: det bærer alle
+ *     slagene i en bygget runde, og kampene på det er avledede.
  *   - Kun HOST-spill: en avledet match (#1441 D3) eier ingen egne scores,
  *     den leser host-ens. Uten dette filteret ville splittet cup-dag telt
  *     det samme scoresettet to ganger.
@@ -104,7 +105,9 @@ function buildPerformanceGame(
 ): CupPerformanceGame | null {
   const { game } = input;
   if (game.source_game_id != null) return null;
-  if (!(PERSONALLY_SCORED_CUP_GAME_MODES as readonly string[]).includes(game.game_mode)) return null;
+  const personal =
+    game.is_round_card || (PERSONALLY_SCORED_CUP_GAME_MODES as readonly string[]).includes(game.game_mode);
+  if (!personal) return null;
 
   return {
     gameId: game.id,

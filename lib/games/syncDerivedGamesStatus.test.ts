@@ -238,8 +238,8 @@ describe('finishDerivedGames', () => {
       persistScoreDifferentialsMock.mock.invocationCallOrder[1],
     );
     expect(persistResultSummariesMock).toHaveBeenCalledTimes(2);
-    expect(persistResultSummariesMock).toHaveBeenCalledWith(rows[0]);
-    expect(persistResultSummariesMock).toHaveBeenCalledWith(rows[1]);
+    expect(persistResultSummariesMock).toHaveBeenCalledWith({ ...rows[0], is_round_card: false });
+    expect(persistResultSummariesMock).toHaveBeenCalledWith({ ...rows[1], is_round_card: false });
     expect(persistScoreDifferentialsMock).toHaveBeenCalledWith('d1');
     expect(persistScoreDifferentialsMock).toHaveBeenCalledWith('d2');
   });

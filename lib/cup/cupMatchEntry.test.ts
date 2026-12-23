@@ -532,3 +532,28 @@ describe('buildCupMatchEntry — ulik par (#2941, F17)', () => {
     expect(buildCupMatchEntry(input({})).match.result).toEqual({ winnerSide: 1, formatted: '2&1' });
   });
 });
+
+describe('buildCupMatchEntry — rundekortet (#3174)', () => {
+  it('bærer slagene til «dro ned mest»; matchene som leser det, gjør ikke', () => {
+    const base = entryInput();
+    const card = buildCupMatchEntry({
+      ...base,
+      game: { ...base.game, id: 'card', game_mode: 'solo_strokeplay', is_round_card: true },
+    });
+    const derived = buildCupMatchEntry({
+      ...base,
+      game: { ...base.game, id: 'match', source_game_id: 'card' },
+    });
+    expect(card.performance?.scores).toHaveLength(72);
+    expect(derived.performance).toBeNull();
+  });
+
+  it('et vanlig slagspill er fortsatt utenfor', () => {
+    const base = entryInput();
+    const { performance } = buildCupMatchEntry({
+      ...base,
+      game: { ...base.game, game_mode: 'solo_strokeplay' },
+    });
+    expect(performance).toBeNull();
+  });
+});

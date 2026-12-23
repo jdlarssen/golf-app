@@ -237,6 +237,9 @@ export const getActiveRoundsDelivery = cache(
       .from('games')
       .select('id, name, require_peer_approval, hole_from, hole_to, game_mode, started_at')
       .eq('status', 'active')
+      // A match on another game's strokes has none of its own (#1441, #3174):
+      // it would stand at 0 holes all day. Its host is the round.
+      .is('source_game_id', null)
       .order('started_at', { ascending: true, nullsFirst: false });
 
     if (gamesError) {
