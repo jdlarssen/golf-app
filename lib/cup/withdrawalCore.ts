@@ -10,6 +10,7 @@ import {
   isPlayOnAvailable,
   readWithdrawalPlayOn,
 } from './cupWithdrawalOutcome';
+import { readRowsInCup } from './readRowsInCup';
 
 /**
  * Trekk underveis i en cup (#1814) — arrangørens og spillerens vei ut.
@@ -107,14 +108,15 @@ async function readCupTarget(
   const games = (gameRows ?? []) as GameRow[];
   if (games.length === 0) return { error: 'not_participant' };
 
-  const { data: playerRows, error: pErr } = await admin
-    .from('game_players')
-    .select('game_id, withdrawn_at')
-    .eq('user_id', userId)
-    .in(
-      'game_id',
-      games.map((g) => g.id),
-    );
+  const { data: playerRows, error: pErr } = await readRowsInCup(
+    games.map((g) => g.id),
+    (ids) =>
+      admin
+        .from('game_players')
+        .select('game_id, withdrawn_at')
+        .eq('user_id', userId)
+        .in('game_id', ids),
+  );
   if (pErr) {
     console.error('[cup] withdrawal roster read failed', { tournamentId, pErr });
     return { error: 'withdraw_failed' };
@@ -273,10 +275,9 @@ async function writeWithdrawal(
   // TOCTOU mot cron-sveipet: en kamp som rakk å bli `active` mellom lesing og
   // skriving skal IKKE stå flagget — den spilles, og trekket gjelder bare de
   // ikke-startede (E3).
-  const { data: after, error: afterError } = await admin
-    .from('games')
-    .select('id, status')
-    .in('id', written);
+  const { data: after, error: afterError } = await readRowsInCup(written, (ids) =>
+    admin.from('games').select('id, status').in('id', ids),
+  );
   if (afterError) {
     console.error('[cup] withdrawCupPlayer recheck failed', { tournamentId, afterError });
     await compensate(written);
@@ -304,11 +305,13 @@ async function undoRows(
   gameIds: string[],
 ): Promise<void> {
   if (gameIds.length === 0) return;
-  const { error } = await admin
-    .from('game_players')
-    .update({ withdrawn_at: null, withdrawn_by_user_id: null })
-    .in('game_id', gameIds)
-    .eq('user_id', userId);
+  const { error } = await readRowsInCup(gameIds, (ids) =>
+    admin
+      .from('game_players')
+      .update({ withdrawn_at: null, withdrawn_by_user_id: null })
+      .in('game_id', ids)
+      .eq('user_id', userId),
+  );
   if (error) console.error('[cup] withdrawal undo failed', { userId, gameIds, error });
 }
 
@@ -441,15 +444,16 @@ export async function undoCupWithdrawalCore(
   // Er det ANDRE trukne rader igjen i kampen etter denne angringen, gjelder
   // alene-valget fortsatt og skal bli stående: en fourball der begge lagene
   // mistet en spiller mister ikke arrangørens svar fordi den ene kom tilbake.
-  const { data: otherRows, error: oErr } = await admin
-    .from('game_players')
-    .select('game_id')
-    .in(
-      'game_id',
-      toUndo.map((g) => g.id),
-    )
-    .neq('user_id', userId)
-    .not('withdrawn_at', 'is', null);
+  const { data: otherRows, error: oErr } = await readRowsInCup(
+    toUndo.map((g) => g.id),
+    (ids) =>
+      admin
+        .from('game_players')
+        .select('game_id')
+        .in('game_id', ids)
+        .neq('user_id', userId)
+        .not('withdrawn_at', 'is', null),
+  );
   if (oErr) {
     console.error('[cup] undoCupWithdrawal peer read failed', { tournamentId, oErr });
     return { error: 'withdraw_failed' };

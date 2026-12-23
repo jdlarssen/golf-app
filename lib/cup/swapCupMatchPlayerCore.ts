@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Tables } from '@/lib/database.types';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { teeGenderOf } from '@/lib/games/teeGender';
-import { readInChunks } from '@/lib/notifications/inboxReads';
 import { notifyInvitedToGame } from '@/lib/notifications/notifyInvitedToGame';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { hasPersistentCupRole } from './captainRoles';
@@ -12,6 +11,7 @@ import {
   planParticipantRosterSync,
   swapExceedsPersonalPlayerCap,
 } from './participantRosterSync';
+import { readRowsInCup } from './readRowsInCup';
 
 /**
  * Spillerbyttet i en cup-kamp (#1473), delt av nettets `swapCupMatchPlayer` og
@@ -37,22 +37,6 @@ type SwapPlan = {
   allCupGameIds: string[];
   teeGender: 'mens' | 'ladies';
 };
-
-/**
- * Reads rows for all the cup's games, in slices: the ids stand in the URL, and a
- * built cup (#3174) can have several hundred matches. One failed slice is a
- * failed read, never «no rows».
- */
-async function readRowsInCup<R>(
-  gameIds: readonly string[],
-  read: (ids: string[]) => PromiseLike<{ data: R[] | null; error: unknown }>,
-): Promise<{ data: R[] | null; error: unknown }> {
-  try {
-    return { data: await readInChunks(gameIds, read), error: null };
-  } catch (error) {
-    return { data: null, error };
-  }
-}
 
 /** A row's `team_number` as a side, `null` when the row or the team is missing. */
 function teamOf(row: { team_number: number | null } | null | undefined): 1 | 2 | null {
@@ -170,12 +154,14 @@ async function planCupMatchSwap(
   const bundleIds = bundle.map((g) => g.id);
   if (bundleIds.length === 0) return { error: 'not_found' };
 
-  const { data: playerRows, error: playersError } = await admin
-    .from('game_players')
-    // #1814: `withdrawn_at` leses her for guarden under — en kamp med et
-    // registrert trekk kan ikke få noen byttet inn (E6).
-    .select('game_id, user_id, withdrawn_at, team_number')
-    .in('game_id', bundleIds);
+  const { data: playerRows, error: playersError } = await readRowsInCup(bundleIds, (ids) =>
+    admin
+      .from('game_players')
+      // #1814: `withdrawn_at` leses her for guarden under — en kamp med et
+      // registrert trekk kan ikke få noen byttet inn (E6).
+      .select('game_id, user_id, withdrawn_at, team_number')
+      .in('game_id', ids),
+  );
   // Audit 2026-11-20: the in-player's fixed team (captain cups), so a player of
   // the other team is not put on this side. No row = not a participant yet.
   const { data: inParticipant, error: inParticipantError } = await admin
@@ -455,11 +441,9 @@ export async function swapCupMatchPlayerCore(
    */
   async function compensate(): Promise<void> {
     if (insertedGameIds.length > 0) {
-      const { error } = await admin
-        .from('game_players')
-        .delete()
-        .in('game_id', insertedGameIds)
-        .eq('user_id', inUserId);
+      const { error } = await readRowsInCup(insertedGameIds, (ids) =>
+        admin.from('game_players').delete().in('game_id', ids).eq('user_id', inUserId),
+      );
       if (error) {
         console.error('[cup] swapCupMatchPlayer compensation delete failed', error);
       }
@@ -514,12 +498,11 @@ export async function swapCupMatchPlayerCore(
     // `scheduled_tee_off_at` har passert, og fryser handicap per rad. Lander
     // byttet rett etter frysingen, ville inn-spilleren stått i en aktiv match
     // med course_handicap = null. Les statusen på nytt og rull tilbake.
-    const { data: afterRows, error: afterError } = await admin
-      .from('games')
-      .select('id, status')
-      .in('id', bundleIds);
+    const { data: afterRows, error: afterError } = await readRowsInCup(bundleIds, (ids) =>
+      admin.from('games').select('id, status').in('id', ids),
+    );
     if (afterError) {
-      throw new Error(`swapCupMatchPlayer.recheckStatus: ${afterError.message}`);
+      throw new Error('swapCupMatchPlayer.recheckStatus', { cause: afterError });
     }
     if ((afterRows ?? []).some((g) => g.status !== 'scheduled')) {
       await compensate();

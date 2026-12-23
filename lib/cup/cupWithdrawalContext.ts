@@ -1,4 +1,5 @@
 import 'server-only';
+import { chunkIds } from '@/lib/notifications/inboxReads';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import type { CupUserRel } from './cupRoster';
@@ -134,23 +135,25 @@ export async function loadCupWithdrawalContext(args: {
     };
   }
 
-  const playerRows = await selectAllRows(
-    (from, to) =>
-      admin
-        .from('game_players')
-        .select(
-          'game_id, user_id, team_number, withdrawn_at, users!game_players_user_id_fkey(name, nickname)',
-        )
-        .in(
-          'game_id',
-          games.map((g) => g.id),
-        )
-        .order('game_id')
-        .order('user_id')
-        .range(from, to),
-    'cupWithdrawalContext game_players',
+  // #3174: in slices, because the ids stand in the URL.
+  const slices = await Promise.all(
+    chunkIds(games.map((g) => g.id)).map((ids) =>
+      selectAllRows(
+        (from, to) =>
+          admin
+            .from('game_players')
+            .select(
+              'game_id, user_id, team_number, withdrawn_at, users!game_players_user_id_fkey(name, nickname)',
+            )
+            .in('game_id', ids)
+            .order('game_id')
+            .order('user_id')
+            .range(from, to),
+        'cupWithdrawalContext game_players',
+      ),
+    ),
   );
-  const players: PlayerRow[] = playerRows;
+  const players: PlayerRow[] = slices.flat();
 
   const byGame = new Map<string, PlayerRow[]>();
   for (const row of players) {
