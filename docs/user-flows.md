@@ -224,6 +224,8 @@ flowchart LR
 
 **Med appen ute (#2562, `NEXT_PUBLIC_APP_LAUNCH`):** hintet under invitasjonsskjemaet sier ikke lenger «Ingen app å laste ned», og invitéen lander på spill-hjem, der «Hent appen» (`GetTheApp`) står rett under startbilletten.
 
+**Appen i test (#3164, `APP_TEST_IOS_URL` og `APP_TEST_ANDROID_GROUP_URL`):** invitasjonen på e-post har avsnittet «Hent appen» under «Åpne Tørny», med TestFlight for iPhone og to steg for Android (bli medlem av testgruppa, så åpne testsiden i Google Play). Klubbinvitasjonen har samme avsnitt. På nettet står det samme i kortet «Hent appen»: på spill-hjem før start, på påmeldingskvitteringene og i ligaen rett etter «Bli med». Live-tavla og `/demo` viser det ikke. Regelen er `appChannels` i `lib/app/appLaunch.ts`: er butikken ute for en plattform, vises butikklenka i stedet. Uten variablene er alt som før.
+
 ### P2 — Selv-påmelding (offentlig lenke)
 
 `/signup/[shortId]` (offentlig). Tre moduser styrt av `games.registration_mode`:

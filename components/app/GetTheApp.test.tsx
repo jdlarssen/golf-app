@@ -80,6 +80,61 @@ describe('GetTheApp', () => {
   });
 });
 
+// Made-up links only (#3164).
+const testLinks = {
+  ios: 'https://testflight.apple.com/join/EXAMPLE1',
+  androidGroup: 'https://groups.google.com/g/example-testers',
+};
+const TESTING = 'https://play.google.com/apps/testing/no.tornygolf.app';
+
+const testflight = [t.testflightLink, testLinks.ios];
+const join = [t.androidJoin, testLinks.androidGroup];
+const open = [t.androidOpen, TESTING];
+const appStore = [t.appStoreAria, APP_STORE_URL];
+
+/** Every link as [its name, where it goes], in page order. */
+function namedLinks() {
+  return screen
+    .queryAllByRole('link')
+    .map((a) => [a.getAttribute('aria-label') ?? a.textContent, a.getAttribute('href')]);
+}
+
+describe('GetTheApp with test links', () => {
+  it.each<[string | undefined, Device, string[][]]>([
+    [undefined, 'iphone', [testflight]],
+    [undefined, 'android', [join, open]],
+    [undefined, 'pc', [testflight, join, open]],
+    ['ios', 'android', [join, open]],
+    ['ios', 'pc', [appStore, join, open]],
+    ['on', 'android', [[t.googlePlayAria, GOOGLE_PLAY_URL]]],
+  ])('%s on %s', (flag, ua, expected) => {
+    on(flag, ua);
+    render(<GetTheApp testLinks={testLinks} />);
+    expect(namedLinks()).toEqual(expected);
+    for (const link of screen.getAllByRole('link')) {
+      expect(link).not.toHaveAttribute('target');
+      expect(link.className).toContain('min-h-11');
+    }
+    // The Android steps are a numbered list: the group first, then the page.
+    const list = screen.queryByRole('list');
+    if (expected.includes(join)) {
+      expect(list?.tagName).toBe('OL');
+      expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+        t.androidJoin,
+        t.androidOpen,
+      ]);
+    } else {
+      expect(list).toBeNull();
+    }
+  });
+
+  it.each(['inline', 'badges'] as const)('the %s variant never shows the test', (variant) => {
+    on(undefined, 'pc');
+    const { container } = render(<GetTheApp variant={variant} testLinks={testLinks} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
 describe('AppCtaLink', () => {
   it.each<[string | undefined, Device, string]>([
     ['on', 'iphone', APP_STORE_URL],

@@ -349,6 +349,15 @@ ikke er tester, havner i TestFlight. Det godtas. Hvert bygg tar med seg lenka de
 
 ## Nettsiden samme dag
 
+Før lansering tilbyr invitasjonsmailene og «Hent appen» testversjonen (#3164), styrt av to
+variabler i Vercel (uten `NEXT_PUBLIC_`; lenkene skrives aldri i repoet):
+`APP_TEST_IOS_URL` (den åpne TestFlight-lenka) og
+`APP_TEST_ANDROID_GROUP_URL` (lenka til testgruppa). Hva lenkene må starte med, står i
+`lib/app/testLinks.ts`. En endring virker
+etter en ny deploy. Fjernes begge, er tilbudet av. Bryteren under overtar per plattform: med
+`ios` viser iPhone App Store, med `on` viser Android Google Play. Gamle e-poster beholder
+testlenkene, så la dem stå åpne noen uker etter lansering.
+
 Nettsiden har en bryter for lanseringsdagen (#2562): `NEXT_PUBLIC_APP_LAUNCH`, med regelen i
 `lib/app/appLaunch.ts`.
 

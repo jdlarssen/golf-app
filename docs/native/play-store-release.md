@@ -285,6 +285,10 @@ Bryteren for lanseringsdagen (#2562) står i `app-store-release.md` §«Nettside
 merkene på PC. Demoknappene heter «Hent appen» og går rett til butikken på telefon (til
 `/demo` på PC), og `/demo` peker til appen i stedet for å kjøre demorunden.
 
+Fram til `on` får Android-brukere testversjonen (#3164) når `APP_TEST_ANDROID_GROUP_URL` er
+satt: testgruppa, og så `https://play.google.com/apps/testing/no.tornygolf.app`. Med `on`
+forsvinner den av seg selv.
+
 1. Åpne `https://play.google.com/store/apps/details?id=no.tornygolf.app` (står i
    `lib/app/storeLinks.ts`) i en nettleser. Viser den ikke Tørny, venter du.
 2. Eieren setter `NEXT_PUBLIC_APP_LAUNCH` til `on` i Vercel (Production), og prod deployes på

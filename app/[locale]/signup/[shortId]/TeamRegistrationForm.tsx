@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Banner';
 import { GetTheApp } from '@/components/app/GetTheApp';
+import type { TestLinks } from '@/lib/app/appLaunch';
 import type { TeamPickerFriend } from '@/lib/games/teamFriendPicker';
 import { TEAM_NAME_MAX } from '@/lib/games/registration';
 import { validateTeamName, type TeamNameValidationError } from './teamFormValidation';
@@ -66,6 +67,7 @@ export function TeamRegistrationForm({
   suggestedName,
   ownInitials,
   meta,
+  testLinks,
 }: {
   shortId: string;
   /** Players per team (captain + teammates). Seats = teamSize − 1. */
@@ -80,6 +82,8 @@ export function TeamRegistrationForm({
   ownInitials: string;
   /** «Ons 19. nov kl. 17:30 · Byneset North · 8 av 12 plasser»; null = no line. */
   meta: string | null;
+  /** #3164: the test version of the app, offered on the receipt. */
+  testLinks?: TestLinks;
 }) {
   const t = useTranslations('signup');
   const tp = useTranslations('signup.friendPicker');
@@ -185,8 +189,8 @@ export function TeamRegistrationForm({
             {t('teamSuccessFailedFix')}
           </Banner>
         )}
-        {/* #2562: «Hent appen» under kvitteringen; ingenting før appen er ute. */}
-        <GetTheApp />
+        {/* #2562/#3164: «Hent appen» under kvitteringen; ingenting før appen er ute eller i test. */}
+        <GetTheApp testLinks={testLinks} />
         <a
           href={`/signup/${shortId}/team`}
           className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-primary px-[18px] py-2.5 font-medium text-white hover:bg-primary-hover dark:text-bg"

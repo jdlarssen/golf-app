@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { ClubInviteNotificationParams } from './clubInviteNotification';
 
 // Approval-style tester: snapshot subject + text + body-line HTML per case.
@@ -29,9 +29,18 @@ vi.mock('resend', () => ({
   },
 }));
 
+vi.mock('server-only', () => ({}));
+
 beforeEach(() => {
   vi.clearAllMocks();
   process.env.RESEND_API_KEY = 'test-key';
+  vi.stubEnv('NEXT_PUBLIC_APP_LAUNCH', undefined);
+  vi.stubEnv('APP_TEST_IOS_URL', undefined);
+  vi.stubEnv('APP_TEST_ANDROID_GROUP_URL', undefined);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 async function send(params: ClubInviteNotificationParams) {
@@ -177,6 +186,16 @@ describe('sendClubInviteNotification', () => {
       </body>
       </html>"
     `);
+  });
+
+  it('with the test links: «Hent appen», without a «tap again» line (#3164)', async () => {
+    vi.stubEnv('APP_TEST_IOS_URL', 'https://testflight.apple.com/join/EXAMPLE1');
+    vi.stubEnv('APP_TEST_ANDROID_GROUP_URL', 'https://groups.google.com/g/example-testers');
+    const payload = await send(baseParams);
+    expect(payload.text).toMatchSnapshot('text');
+    expect(payload.html.match(/<div class="get-the-app"[\s\S]*?<\/div>/)?.[0]).toMatchSnapshot(
+      'section',
+    );
   });
 
   it('no inviter or club name: the fallbacks come in the recipient\'s language', async () => {

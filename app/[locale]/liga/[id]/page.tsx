@@ -29,6 +29,7 @@ import { markerQueues, type QueuedCard } from '@/lib/league/markerQueues';
 import { LeagueIntroSteps } from '@/components/league/LeagueIntroSteps';
 import { ShareLinkField } from '@/components/ui/ShareLinkField';
 import { GetTheApp } from '@/components/app/GetTheApp';
+import { readTestLinks } from '@/lib/app/testLinks';
 import { participantShareUrl } from '@/lib/league/joinCode';
 import { roundPlayedBy } from '@/lib/league/roundPlayedBy';
 import { isPointsBasedFormat } from '@/lib/league/flightFormat';
@@ -143,7 +144,7 @@ function NewcomerBlocks({
           <Banner tone="success" testId="liga-joined-banner">
             {joinedLabel}
           </Banner>
-          <GetTheApp />
+          <GetTheApp testLinks={readTestLinks()} />
         </div>
       )}
       {showIntro && (

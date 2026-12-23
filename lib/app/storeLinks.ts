@@ -15,6 +15,14 @@ export const GOOGLE_PLAY_URL =
   'https://play.google.com/store/apps/details?id=no.tornygolf.app';
 
 /**
+ * Step 2 of the Android test (#3164): the Play page where a member of the test
+ * group becomes a tester. Step 1, the group itself, comes from the environment
+ * (`lib/app/testLinks.ts`).
+ */
+export const ANDROID_TESTING_URL =
+  'https://play.google.com/apps/testing/no.tornygolf.app';
+
+/**
  * Opens the Play Store app directly (the app's update guard, #2619). Falls back
  * to `GOOGLE_PLAY_URL` on phones without Play.
  */
@@ -24,7 +32,8 @@ export const GOOGLE_PLAY_MARKET_URL = 'market://details?id=no.tornygolf.app';
  * Opens the TestFlight app on Tørny's page (#2975), where a tester taps
  * "Update". Apple does not document this link form, so a phone test is the
  * proof; with TestFlight installed the scheme opens the app either way. The
- * public join link is kept out of this public repo on purpose.
+ * public join link is kept out of this public repo on purpose
+ * (it comes from the environment, `lib/app/testLinks.ts`).
  */
 export const TESTFLIGHT_APP_URL = 'itms-beta://beta.itunes.apple.com/v1/app/6806675951';
 

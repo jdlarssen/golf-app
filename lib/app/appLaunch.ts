@@ -1,4 +1,4 @@
-import { STORE_URLS, type Store } from './storeLinks';
+import { ANDROID_TESTING_URL, STORE_URLS, type Store } from './storeLinks';
 import type { DevicePlatform } from '@/lib/pwa/detect';
 
 /**
@@ -51,6 +51,49 @@ export function storesFor(flag: AppLaunchFlag, platform: StorePlatform): Store[]
       if (platform === 'android') return ['googlePlay'];
       return ['appStore', 'googlePlay'];
   }
+}
+
+/** The test links from the environment (`lib/app/testLinks.ts`, #3164). */
+export type TestLinks = { ios: string | null; androidGroup: string | null };
+
+/** One way to get the app on one platform. */
+export type AppChannel =
+  | { platform: 'ios' | 'android'; kind: 'store'; store: Store }
+  | { platform: 'ios'; kind: 'testflight'; url: string }
+  | { platform: 'android'; kind: 'androidTest'; groupUrl: string; testingUrl: string };
+
+/**
+ * How to get the app (#3164), for the invitation mail and «Hent appen». A
+ * platform whose store is out gets the store; before that it gets the test, if
+ * its link is set. A PC, a mail and the server render get both platforms.
+ * `storesFor` stays the rule for everything that only knows about the stores.
+ */
+export function appChannels(
+  flag: AppLaunchFlag,
+  platform: StorePlatform,
+  links?: TestLinks,
+): AppChannel[] {
+  const channels: AppChannel[] = [];
+  if (platform !== 'android') {
+    if (flag !== 'off') {
+      channels.push({ platform: 'ios', kind: 'store', store: 'appStore' });
+    } else if (links?.ios) {
+      channels.push({ platform: 'ios', kind: 'testflight', url: links.ios });
+    }
+  }
+  if (platform !== 'ios') {
+    if (flag === 'on') {
+      channels.push({ platform: 'android', kind: 'store', store: 'googlePlay' });
+    } else if (links?.androidGroup) {
+      channels.push({
+        platform: 'android',
+        kind: 'androidTest',
+        groupUrl: links.androidGroup,
+        testingUrl: ANDROID_TESTING_URL,
+      });
+    }
+  }
+  return channels;
 }
 
 /**

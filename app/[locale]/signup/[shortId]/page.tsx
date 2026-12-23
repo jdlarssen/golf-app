@@ -47,6 +47,7 @@ import { PaymentInfo } from '@/components/PaymentInfo';
 import { PublicLandingView } from './PublicLandingView';
 import { PremiebordCard } from '@/components/PremiebordCard';
 import { safeParsePrizes } from '@/lib/games/prizes';
+import { readTestLinks } from '@/lib/app/testLinks';
 import { RegistrationForm, type MatchplaySideData } from './RegistrationForm';
 import { TeamRegistrationForm } from './TeamRegistrationForm';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
@@ -565,9 +566,18 @@ function renderBody({
   const seatsLine = seats?.kind === 'capped' ? <SeatsLine seats={seats} /> : null;
   // #2482: an open round with the waiting list on («Venteliste når det er fullt»).
   const hasWaitlist = game.registration_mode === 'open' && game.waitlist_enabled === true;
+  // #3164: for «Hent appen» under the receipts.
+  const testLinks = readTestLinks();
   switch (view) {
     case 'already_registered':
-      return <AlreadyRegisteredView shortId={game.short_id} gameId={game.id} team={ownTeam} />;
+      return (
+        <AlreadyRegisteredView
+          shortId={game.short_id}
+          gameId={game.id}
+          team={ownTeam}
+          testLinks={testLinks}
+        />
+      );
 
     // #1422: en kaptein som har satt deg på laget sitt lager en child-rad med
     // samme `pending`-status som en selv-sendt forespørsel. «Forespørsel sendt»
@@ -590,13 +600,21 @@ function renderBody({
           shortId={game.short_id}
           withTeam={ownTeam != null}
           waitlist={hasWaitlist && ownTeam == null}
+          testLinks={testLinks}
         />
       );
 
     // #2061: du har sagt ja til laget, og laget venter på arrangøren. Samme
     // beskjed som en sendt forespørsel — ikke påmeldingsskjemaet igjen.
     case 'team_awaiting_approval':
-      return <RequestSentView shortId={game.short_id} withTeam testId="team-awaiting-approval" />;
+      return (
+        <RequestSentView
+          shortId={game.short_id}
+          withTeam
+          testId="team-awaiting-approval"
+          testLinks={testLinks}
+        />
+      );
 
     case 'locked':
       return (
@@ -634,6 +652,7 @@ function renderBody({
             {t('clubMemberDirectIntro')}
           </p>
           <RegistrationForm
+            testLinks={testLinks}
             mode="open"
             shortId={game.short_id}
             sideData={matchplaySideData}
@@ -652,6 +671,7 @@ function renderBody({
             {t('friendSkipGateIntro')}
           </p>
           <RegistrationForm
+            testLinks={testLinks}
             mode="open"
             shortId={game.short_id}
             sideData={matchplaySideData}
@@ -697,7 +717,7 @@ function renderBody({
           <p className="font-sans text-sm leading-relaxed text-text">
             {t('inviteNotInvitedIntro')}
           </p>
-          <RegistrationForm mode="manual_approval" shortId={game.short_id} />
+          <RegistrationForm mode="manual_approval" shortId={game.short_id} testLinks={testLinks} />
         </div>
       );
 
@@ -744,6 +764,7 @@ function renderBody({
           )}
           {teamForm && (
             <TeamRegistrationForm
+              testLinks={testLinks}
               shortId={game.short_id}
               teamSize={teamSize}
               friends={teamForm.picker.friends}
@@ -767,7 +788,7 @@ function renderBody({
         return (
           <div className="flex flex-col gap-2" data-testid="game-full-waitlist">
             {seatsLine}
-            <RegistrationForm mode="manual_approval" shortId={game.short_id} waitlist />
+            <RegistrationForm mode="manual_approval" shortId={game.short_id} waitlist testLinks={testLinks} />
           </div>
         );
       }
@@ -777,7 +798,7 @@ function renderBody({
           <Banner tone="info" testId="game-full-request">
             {t('soloOpenFullBanner')}
           </Banner>
-          <RegistrationForm mode="manual_approval" shortId={game.short_id} />
+          <RegistrationForm mode="manual_approval" shortId={game.short_id} testLinks={testLinks} />
         </div>
       );
 
@@ -798,6 +819,7 @@ function renderBody({
             </p>
           )}
           <RegistrationForm
+            testLinks={testLinks}
             mode={mode}
             shortId={game.short_id}
             sideData={mode === 'open' ? matchplaySideData : null}
