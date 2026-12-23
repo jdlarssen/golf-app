@@ -10,12 +10,17 @@ import { ChevronIcon } from '../../icons/Icons';
 import { Tap } from '../../Tap';
 import { useWindowInsets } from '../../windowInsets';
 
+// Tak på den største teksten: så stort at det lengste ordet («endringene?», «Greensome»)
+// fortsatt får plass på én linje på en 375-telefon. Uten taket deles det midt i ordet.
+const TITLE_CAP = 2.6;
+export const WORD_CAP = 2.9;
+
 /** Siden sin tittel og linja under. */
 export function PageHead({ title, sub }: { title: string; sub?: string }) {
   const { colors } = useTheme();
   return (
     <View>
-      <Text style={[text.t26, { color: colors.text }]} accessibilityRole="header" testID="round-title">
+      <Text style={[text.t26, { color: colors.text }]} maxFontSizeMultiplier={TITLE_CAP} accessibilityRole="header" testID="round-title">
         {title}
       </Text>
       {sub ? (
@@ -190,7 +195,9 @@ export function DoorRow({
       testID={testID}
     >
       <View style={styles.grow}>
-        <Text style={[serif ? text.t18 : text.b14, { color: colors.text }]}>{title}</Text>
+        <Text style={[serif ? text.t18 : text.b14, { color: colors.text }]} maxFontSizeMultiplier={WORD_CAP}>
+          {title}
+        </Text>
         <Text style={[text.p13, { color: colors.muted }]}>{sub}</Text>
       </View>
       {disabled ? null : <ChevronIcon direction="right" color={colors.primary} size={18} strokeWidth={2} />}
@@ -221,7 +228,9 @@ export function PrimaryButton({
       style={[styles.button, { backgroundColor: colors.primary }, (disabled || busy) && styles.dimmed]}
       testID={testID}
     >
-      <Text style={[styles.buttonText, { color: colors.onPrimary }]}>{label}</Text>
+      <Text style={[styles.buttonText, { color: colors.onPrimary }]} maxFontSizeMultiplier={WORD_CAP}>
+        {label}
+      </Text>
     </Tap>
   );
 }
@@ -307,7 +316,7 @@ export function BottomSheet({
         >
           <View style={[styles.grabber, { backgroundColor: sheetGrabber(scheme) }]} />
           <ScrollView style={styles.sheetScroll} bounces={false}>
-            <Text style={[text.t22, { color: colors.text }]} accessibilityRole="header">
+            <Text style={[text.t22, { color: colors.text }]} maxFontSizeMultiplier={TITLE_CAP} accessibilityRole="header">
               {title}
             </Text>
             {children}
@@ -332,7 +341,9 @@ export function DiscardSheet({ onKeep, onDiscard }: { onKeep: () => void; onDisc
           style={[styles.button, styles.outlined, { borderColor: colors.danger }]}
           testID="round-discard-confirm"
         >
-          <Text style={[styles.buttonText, { color: colors.danger }]}>{ROUND_TEXT.discard}</Text>
+          <Text style={[styles.buttonText, { color: colors.danger }]} maxFontSizeMultiplier={WORD_CAP}>
+            {ROUND_TEXT.discard}
+          </Text>
         </Tap>
       </View>
     </BottomSheet>
@@ -359,7 +370,8 @@ const styles = StyleSheet.create({
   pill: {
     minHeight: TAP,
     borderWidth: 1,
-    borderRadius: 999,
+    // Halve høyden, ikke 999: går teksten over to linjer, skjærer et rundere hjørne i den.
+    borderRadius: TAP / 2,
     paddingHorizontal: 14,
     paddingVertical: 6,
     justifyContent: 'center',

@@ -348,12 +348,12 @@ function Scoring({ game, onChange }: { game: DraftGame; onChange: (scoring: Best
   );
 }
 
-const HOLES = Array.from({ length: 18 }, (_, i) => i + 1);
+/** Seks i hver rad: brede nok til å treffe, også på den smaleste telefonen. */
+const HOLE_ROWS = [0, 6, 12].map((start) => Array.from({ length: 6 }, (_, i) => start + i + 1));
 
 /** Første trykk er første hull, andre trykk er siste. To trykk på samme hull er ett hull. */
 function OwnHoles({ game, onChange }: { game: DraftGame; onChange: (game: DraftGame) => void }) {
   const { colors } = useTheme();
-  const stacked = useStackedText();
   const [first, setFirst] = useState<number | null>(null);
   const [taken, setTaken] = useState<number | null>(null);
 
@@ -378,30 +378,33 @@ function OwnHoles({ game, onChange }: { game: DraftGame; onChange: (game: DraftG
     <>
       <Label>{first === null ? ROUND_TEXT.pickHoles : ROUND_TEXT.pickLast}</Label>
       <View style={styles.holes} testID="round-hole-grid">
-        {HOLES.map((hole) => {
-          const on = hole === first || game.parts.some(({ holes }) => hole >= holes.from && hole <= holes.to);
-          return (
-            <View key={hole} style={[styles.holeCell, { width: `${100 / (stacked ? 6 : 9)}%` }]}>
-              <Tap
-                accessibilityRole="button"
-                accessibilityLabel={`Hull ${hole}`}
-                accessibilityState={{ selected: on }}
-                onPress={() => press(hole)}
-                style={[
-                  styles.hole,
-                  on
-                    ? { backgroundColor: colors.primary, borderColor: colors.primary }
-                    : { backgroundColor: colors.surface, borderColor: colors.fieldBorder },
-                ]}
-                testID={`round-hole-${hole}`}
-              >
-                <Text style={[styles.holeText, { color: on ? colors.onPrimary : colors.text }]} maxFontSizeMultiplier={1.8}>
-                  {hole}
-                </Text>
-              </Tap>
-            </View>
-          );
-        })}
+        {HOLE_ROWS.map((row) => (
+          <View key={row[0]} style={styles.holeRow}>
+            {row.map((hole) => {
+              const on = hole === first || game.parts.some(({ holes }) => hole >= holes.from && hole <= holes.to);
+              return (
+                <Tap
+                  key={hole}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Hull ${hole}`}
+                  accessibilityState={{ selected: on }}
+                  onPress={() => press(hole)}
+                  style={[
+                    styles.hole,
+                    on
+                      ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                      : { backgroundColor: colors.surface, borderColor: colors.fieldBorder },
+                  ]}
+                  testID={`round-hole-${hole}`}
+                >
+                  <Text style={[styles.holeText, { color: on ? colors.onPrimary : colors.text }]} maxFontSizeMultiplier={1.8}>
+                    {hole}
+                  </Text>
+                </Tap>
+              );
+            })}
+          </View>
+        ))}
       </View>
       {taken !== null ? (
         <Text style={[text.p13, styles.clash, { color: colors.danger }]} accessibilityLiveRegion="polite" testID="round-hole-taken">
@@ -449,9 +452,9 @@ const styles = StyleSheet.create({
   partHead: { marginTop: 18 },
   stack: { gap: 8 },
   choice: { minHeight: 56, borderWidth: 1, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 10 },
-  holes: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -2, rowGap: 4 },
-  holeCell: { paddingHorizontal: 2 },
-  hole: { minHeight: TAP, borderWidth: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  holes: { gap: 4 },
+  holeRow: { flexDirection: 'row', gap: 4 },
+  hole: { flex: 1, minHeight: TAP, borderWidth: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   holeText: { ...fraunces(500, 16, 20) },
   clash: { marginTop: 8 },
   ranges: { marginTop: 12 },

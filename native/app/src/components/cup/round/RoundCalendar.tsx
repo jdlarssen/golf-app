@@ -19,8 +19,8 @@ const AXIS_GAP = 6;
 /** Fra denne høyden har blokka plass til tre linjer. */
 const TALL = 70;
 
-/** Ett hull er 46 høyt, og hvert hull til gir 5. */
-const rowHeight = (holes: number) => 46 + (holes - 1) * 5;
+/** Ett hull er 48 høyt, så blokka blir 44 med luft over og under. Hvert hull til gir 5. */
+const rowHeight = (holes: number) => 48 + (holes - 1) * 5;
 
 const blockLabel = (game: DraftGame, part: DraftPart) => {
   const lines = partLines(game.kind, part.winPoints);

@@ -7,7 +7,7 @@ import { FONTS, interLine, useTheme } from '../../../theme';
 import { PlussIcon } from '../../icons/Icons';
 import { Tap } from '../../Tap';
 import { RoundCalendar } from './RoundCalendar';
-import { BottomSheet, Card, DoorRow, PageHead, PrimaryButton, SectionLabel, text } from './parts';
+import { BottomSheet, Card, DoorRow, PageHead, PrimaryButton, SectionLabel, WORD_CAP, text } from './parts';
 
 export function SetupPage({
   subtitle,
@@ -56,7 +56,9 @@ export function SetupPage({
         testID="round-add-game"
       >
         <PlussIcon color={colors.primary} size={18} strokeWidth={2} />
-        <Text style={[styles.addText, { color: colors.primary }]}>{ROUND_TEXT.addGame}</Text>
+        <Text style={[styles.addText, { color: colors.primary }]} maxFontSizeMultiplier={WORD_CAP}>
+          {ROUND_TEXT.addGame}
+        </Text>
       </Tap>
       {games.length > 0 ? (
         <RoundCalendar games={games} fresh={fresh} onOpen={(id) => (busy ? undefined : onOpenGame(id))} />

@@ -163,7 +163,7 @@ function SinglesRow({
         accessibilityRole="button"
         accessibilityLabel={formatMessage(ROUND_TEXT.swapLabel, { holes: `hull ${rangeText(holes)}` })}
         onPress={onSwap}
-        style={styles.swap}
+        style={[styles.swap, stacked && styles.swapStacked]}
         testID={`${testID}-swap`}
       >
         <Text style={[text.p13, styles.swapText, { color: colors.primary }]}>{ROUND_TEXT.swap}</Text>
@@ -235,6 +235,7 @@ const styles = StyleSheet.create({
   holes: { width: 78 },
   mot: { fontSize: 12, fontFamily: FONTS.sans },
   swap: { minHeight: TAP, minWidth: TAP, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  swapStacked: { paddingHorizontal: 0, alignItems: 'flex-start' },
   swapText: { fontFamily: FONTS.sansMedium },
   note: { marginTop: 10 },
   moveList: { marginTop: 14 },
