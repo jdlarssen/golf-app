@@ -12,6 +12,9 @@ import {
   type CupBatchError,
   type CupBatchMatch,
 } from './insertCupMatches';
+import { validateRoundSetup, type RoundSetup } from './roundBuild';
+import { buildRoundInserts, type CupInsertMatch } from './roundPlan';
+import { chunks } from '@/lib/stats/chunks';
 import { exceedsPersonalMatchCap, exceedsPersonalPlayerCap } from './limits';
 import { countPendingLineupSlots } from './lineupData';
 
@@ -43,6 +46,34 @@ export async function generateCupMatchesCore(
       return { error: 'invalid_team_strokes_override' };
     }
   }
+
+  return writeCupGames(caller, { tournamentId, userId, isAdmin, matches });
+}
+
+/**
+ * A round built from matches on any holes (#3174): one scorecard per group and
+ * the matches that read it, under the same gates as the wizard's own batch.
+ *
+ * Team ball comes later in the case, so a setup with it is refused here rather
+ * than written as something the hole page cannot keep score for.
+ */
+export async function generateCupRoundCore(
+  caller: SupabaseClient<Database>,
+  input: { tournamentId: string; userId: string; isAdmin: boolean; setup: RoundSetup },
+): Promise<{ ok: true; groupId: string | null } | CupBatchError> {
+  const { setup, ...who } = input;
+  if (setup.teamBall.length > 0) return { error: 'team_ball_not_ready' };
+  if (setup.groups.length === 0) return { error: 'no_matches' };
+  if (validateRoundSetup(setup).length > 0) return { error: 'invalid_round_setup' };
+  return writeCupGames(caller, { ...who, matches: buildRoundInserts(setup) });
+}
+
+/** The gates every batch passes, and the write. */
+async function writeCupGames(
+  caller: SupabaseClient<Database>,
+  input: { tournamentId: string; userId: string; isAdmin: boolean; matches: CupInsertMatch[] },
+): Promise<{ ok: true; groupId: string | null } | CupBatchError> {
+  const { tournamentId, userId, isAdmin, matches } = input;
 
   // #1441 (D3): en `sourceId` som ikke peker på en host-match i DENNE planen er
   // en manipulert payload. Avvises her, FØR cupen, planen og teen leses — en
@@ -153,12 +184,12 @@ export async function generateCupMatchesCore(
     }
     const existingGameIds = (existingGames ?? []).map((g) => g.id);
 
-    let existingPlayerIds: string[] = [];
-    if (existingGameIds.length > 0) {
+    const existingPlayerIds: string[] = [];
+    for (const ids of chunks(existingGameIds)) {
       const { data: existingPlayers, error: existingPlayersError } = await admin
         .from('game_players')
         .select('user_id')
-        .in('game_id', existingGameIds);
+        .in('game_id', ids);
       if (existingPlayersError) {
         console.error('[cup] generateMatches cap read failed (game_players)', {
           tournamentId,
@@ -166,9 +197,7 @@ export async function generateCupMatchesCore(
         });
         return { error: 'insert_failed' };
       }
-      existingPlayerIds = (existingPlayers ?? []).map(
-        (p) => p.user_id,
-      );
+      for (const p of existingPlayers ?? []) existingPlayerIds.push(p.user_id);
     }
 
     // #1884: åpnede, ikke-avdekkede uttaks-økter er kamper som ER lovet — de
@@ -180,8 +209,10 @@ export async function generateCupMatchesCore(
     const pendingLineupSlots = await countPendingLineupSlots(tournamentId);
     if (pendingLineupSlots === null) return { error: 'insert_failed' };
 
+    // The scorecards are not matches (#3174).
+    const newMatchCount = matches.filter((m) => m.kind !== 'roundCard').length;
     const totalMatches =
-      existingGameIds.length + pendingLineupSlots + matches.length;
+      existingGameIds.length + pendingLineupSlots + newMatchCount;
     if (exceedsPersonalMatchCap(totalMatches, isAdmin)) {
       return { error: 'too_many_matches' };
     }
@@ -205,6 +236,7 @@ export async function generateCupMatchesCore(
   const gruesomePct =
     (cup.gruesome_allowance_pct as number | null) ?? ALLOWANCE_DEFAULTS.gruesome;
   const allowances: CupAllowancePcts = {
+    singles: ALLOWANCE_DEFAULTS.singles,
     fourball: fourballPct,
     foursomes: foursomesPct,
     greensome: greensomePct,

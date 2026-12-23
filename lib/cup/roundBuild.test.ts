@@ -18,6 +18,7 @@ const match = (id: string, overrides: Partial<RoundMatch> = {}): RoundMatch => (
   holes: { from: 1, to: 18 },
   winPoints: 2,
   tiePoints: 1,
+  allowancePct: 100,
   ...overrides,
 });
 
@@ -117,6 +118,14 @@ describe('validateRoundSetup', () => {
 
   it('points: 0 for a tie and one decimal are fine', () => {
     expect(codes(setup({ matches: [match('m1', { winPoints: 1.5, tiePoints: 0 })] }))).toEqual([]);
+  });
+
+  it.each([-1, 101, 90.5, Number.NaN])('a handicap share of %s', (allowancePct) => {
+    expect(codes(setup({ matches: [match('m1', { allowancePct })] }))).toEqual(['allowance']);
+  });
+
+  it('a gross match (0 %) is fine', () => {
+    expect(codes(setup({ matches: [match('m1', { allowancePct: 0 })] }))).toEqual([]);
   });
 
   describe('one type of ball per hole', () => {

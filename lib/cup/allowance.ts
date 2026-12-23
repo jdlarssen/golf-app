@@ -13,6 +13,8 @@
  */
 
 export const ALLOWANCE_DEFAULTS = {
+  /** Singles match play: the full course handicap (WHS). */
+  singles: 100,
   /**
    * NGF default for four-ball matchplay (vedlegg C s. 75): 90 % of the
    * difference to the lowest (#2997, the owner's «Ja, også cupen» 24.11). The

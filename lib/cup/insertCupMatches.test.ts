@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { cupMatchModeConfig } from './insertCupMatches';
+import { cupMatchModeConfig, roundGameColumns } from './insertCupMatches';
+import type { RoundMatchInsert } from './roundPlan';
 import type { CupAllowancePcts } from './cupMatchAllowance';
 
 const PCTS: CupAllowancePcts = {
+  singles: 100,
   fourball: 90,
   foursomes: 50,
   greensome: 100,
@@ -45,5 +47,47 @@ describe('cupMatchModeConfig — singles (audit 2026-11-20)', () => {
 
   it('cup best ball keeps the original ranking rule (contract #2625)', () => {
     expect(cupMatchModeConfig('best_ball', PCTS)).not.toHaveProperty('ranking');
+  });
+});
+
+describe('roundGameColumns — a built round (#3174)', () => {
+  const match = (over: Partial<RoundMatchInsert>): RoundMatchInsert => ({
+    kind: 'roundMatch',
+    id: 'm',
+    sourceId: 'card',
+    label: 'Match',
+    side1: ['a'],
+    side2: ['b'],
+    flightIndex: 1,
+    format: 'singles_matchplay',
+    holes: { from: 4, to: 6 },
+    winPoints: 2,
+    tiePoints: 1,
+    allowancePct: 90,
+    ...over,
+  });
+
+  it('the scorecard is stroke play on the full handicap, marked as a scorecard', () => {
+    expect(
+      roundGameColumns({ kind: 'roundCard', id: 'c', label: 'Gruppe 1', side1: ['a'], side2: ['b'], flightIndex: 1 }),
+    ).toEqual({
+      game_mode: 'solo_strokeplay',
+      mode_config: { kind: 'solo_strokeplay', team_size: 1 },
+      hcp_allowance_pct: 100,
+      is_round_card: true,
+    });
+  });
+
+  // The share has one home per match type: taken twice, a player loses strokes.
+  it.each([
+    ['singles_matchplay', 90, undefined],
+    ['best_ball', 90, undefined],
+    ['fourball_matchplay', 100, 90],
+  ] as const)('%s keeps its share in one place', (format, column, inConfig) => {
+    const row = roundGameColumns(match({ format }));
+    expect(row.hcp_allowance_pct).toBe(column);
+    expect((row.mode_config as { allowance_pct?: number }).allowance_pct).toBe(inConfig);
+    expect(row).toMatchObject({ cup_win_points: 2, cup_tie_points: 1 });
+    expect(row).not.toHaveProperty('score_visibility');
   });
 });

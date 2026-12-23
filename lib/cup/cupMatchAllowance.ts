@@ -26,9 +26,13 @@ import type { CupBundleFormat } from './cupPairing';
  *   og frittstående best ball regner dermed likt.
  * - Matchplay-familiens 2v2-format bor i lag 2: deres compute-funksjoner kaller
  *   `applyAllowance` selv og forutsetter at det frosne tallet er rått.
- * - `singles_matchplay` spilles på fullt banehandicap og bærer ingen allowance.
+ * - `singles_matchplay` bor i lag 1, som frittstående singel: motoren leser det
+ *   frosne tallet rått. Cupene fra malene spiller på 100; i en runde arrangøren
+ *   bygger selv, kan andelen være en annen (#3174).
  */
 export type CupAllowancePcts = {
+  /** 100 i alle cuper fra malene: `tournaments` har ingen egen andel for singel. */
+  singles: number;
   fourball: number;
   foursomes: number;
   greensome: number;
@@ -94,7 +98,7 @@ export function cupMatchAllowance(
     return { hcpAllowancePct: allowances.bestBall, modeConfigAllowancePct: null };
   }
   if (format === 'singles_matchplay') {
-    return { hcpAllowancePct: 100, modeConfigAllowancePct: null };
+    return { hcpAllowancePct: allowances.singles, modeConfigAllowancePct: null };
   }
   // Uttømmende switch, ikke en ternær-kjede med hale: et framtidig format som
   // ikke får en egen gren feiler på `never`-vakten i stedet for å arve
@@ -122,4 +126,17 @@ export function cupMatchAllowance(
     }
   }
   return { hcpAllowancePct: 100, modeConfigAllowancePct };
+}
+
+/** The same share for every format: what a match in a built round carries (#3174). */
+export function sameAllowance(pct: number): CupAllowancePcts {
+  return {
+    singles: pct,
+    fourball: pct,
+    foursomes: pct,
+    greensome: pct,
+    chapman: pct,
+    gruesome: pct,
+    bestBall: pct,
+  };
 }
