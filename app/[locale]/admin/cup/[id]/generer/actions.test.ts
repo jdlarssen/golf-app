@@ -24,7 +24,8 @@ import {
  *   2. tournaments.select(...).eq.maybeSingle — status gate + allowance defaults
  *   3. tournament_plans.select(...).eq.maybeSingle — bane/tee/tee-off/best-ball
  *   4. tee_boxes.select(...).eq.maybeSingle — re-valider tee mot bane + arkivert
- *   5. per match: games.insert(...).select('id').single, then game_players.insert
+ *   5. games.insert([...]).select('id') and game_players.insert([...]), first for the
+ *      matches that own a scorecard, then for those that read one (#3174)
  *   6. redirect
  *
  * #1628: roster-lesingen (`users.select('id, gender, hcp_index')`) ligger IKKE
@@ -95,7 +96,7 @@ let adminUserRowsError: unknown = null;
 // `game_players`-lesingen bruker `.in()`, som fallback-en ikke tilbyr.
 // Defaultene (tomme rader, ingen feil) matcher det fallback-en effektivt ga
 // (`data` undefined → `?? []`), så eksisterende tester er uendret.
-let adminExistingGameRows: { id: string }[] = [];
+let adminExistingGameRows: { id: string; source_game_id: string | null }[] = [];
 let adminExistingGamesError: unknown = null;
 let adminExistingPlayerRows: { user_id: string }[] = [];
 let adminExistingPlayersError: unknown = null;
@@ -199,6 +200,13 @@ function setUser(id: string | null) {
   (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({
     data: { user: id ? { id, email: `${id}@x.no` } : null },
   });
+}
+
+/** The rows the action wrote, across all its inserts, in the order it wrote them. */
+function insertedRows(table: 'games' | 'game_players'): Record<string, unknown>[] {
+  return supabaseMock.__fromCalls
+    .filter((c) => c.table === table && c.method === 'insert')
+    .flatMap((c) => c.args[0] as Record<string, unknown>[]);
 }
 
 function lastRedirect(): string | undefined {
@@ -431,14 +439,12 @@ describe('createCupMatchesFromPlan — happy path', () => {
       { data: draftCup, error: null },
       planResult(),
       teeResult(),
-      { data: { id: 'game-1' }, error: null },
-      { data: null, error: null },
-      { data: { id: 'game-2' }, error: null },
-      { data: null, error: null },
+      { data: [{ id: 'game-1' }, { id: 'game-2' }], error: null }, // games
+      { data: null, error: null }, // game_players
     ];
   }
 
-  it('inserts one game + game_players per match, then redirects', async () => {
+  it('inserts one game per match with its players, then redirects', async () => {
     supabaseMock = buildSupabaseMock(happyQueue());
     setUser('admin-1');
     const { createCupMatchesFromPlan } = await import('./actions');
@@ -447,16 +453,8 @@ describe('createCupMatchesFromPlan — happy path', () => {
     );
     expect(lastRedirect()).toBe('/admin/cup/cup-1?status=matches_generated');
 
-    expect(
-      supabaseMock.__fromCalls.filter(
-        (c) => c.table === 'games' && c.method === 'insert',
-      ),
-    ).toHaveLength(2);
-    expect(
-      supabaseMock.__fromCalls.filter(
-        (c) => c.table === 'game_players' && c.method === 'insert',
-      ),
-    ).toHaveLength(2);
+    expect(insertedRows('games')).toHaveLength(2);
+    expect(insertedRows('game_players')).toHaveLength(6); // 2v2 + 1v1
   });
 
   it('first match game row: scheduled status, format, label, mode_config + cup FK; bane/tee from plan', async () => {
@@ -467,9 +465,7 @@ describe('createCupMatchesFromPlan — happy path', () => {
       RedirectError,
     );
 
-    const firstGame = supabaseMock.__fromCalls.find(
-      (c) => c.table === 'games' && c.method === 'insert',
-    )!.args[0] as Record<string, unknown>;
+    const firstGame = insertedRows('games')[0];
     expect(firstGame.status).toBe('scheduled');
     expect(firstGame.game_mode).toBe('foursomes_matchplay');
     expect(firstGame.tournament_id).toBe('cup-1');
@@ -496,9 +492,7 @@ describe('createCupMatchesFromPlan — happy path', () => {
       RedirectError,
     );
 
-    const singlesGame = supabaseMock.__fromCalls
-      .filter((c) => c.table === 'games' && c.method === 'insert')
-      .map((c) => c.args[0] as Record<string, unknown>)
+    const singlesGame = insertedRows('games')
       .find((row) => row.game_mode === 'singles_matchplay')!;
     // Audit 2026-11-20: a new cup singles match carries the difference rule.
     expect(singlesGame.mode_config).toEqual({
@@ -523,9 +517,7 @@ describe('createCupMatchesFromPlan — happy path', () => {
       RedirectError,
     );
 
-    const firstPlayers = supabaseMock.__fromCalls.find(
-      (c) => c.table === 'game_players' && c.method === 'insert',
-    )!.args[0] as Array<Record<string, unknown>>;
+    const firstPlayers = insertedRows('game_players').slice(0, 4);
     expect(firstPlayers).toHaveLength(4);
     // The non-existent `status` column must never be sent again.
     expect(firstPlayers.every((r) => !('status' in r))).toBe(true);
@@ -533,7 +525,7 @@ describe('createCupMatchesFromPlan — happy path', () => {
     expect(firstPlayers.every((r) => r.flight_number === 1)).toBe(true);
     // Admin-generated → immediately active (accepted_at is a non-null ISO string).
     expect(firstPlayers.every((r) => typeof r.accepted_at === 'string')).toBe(true);
-    expect(firstPlayers.every((r) => r.game_id === 'game-1')).toBe(true);
+    expect(firstPlayers.every((r) => r.game_id === insertedRows('games')[0].id)).toBe(true);
     const a1 = firstPlayers.find((r) => r.user_id === 'A1')!;
     expect(a1.team_number).toBe(1);
     expect(a1.tee_gender).toBe('mens');
@@ -542,9 +534,7 @@ describe('createCupMatchesFromPlan — happy path', () => {
     // #1053: the ladies-fixture player (A3, match 2) must get the ladies tee —
     // teeGenderOf compared against 'female' (a value user_gender never had)
     // and silently mapped every player to 'mens'.
-    const allPlayers = supabaseMock.__fromCalls
-      .filter((c) => c.table === 'game_players' && c.method === 'insert')
-      .flatMap((c) => c.args[0] as Array<Record<string, unknown>>);
+    const allPlayers = insertedRows('game_players');
     expect(allPlayers.find((r) => r.user_id === 'A3')?.tee_gender).toBe('ladies');
   });
 });
@@ -561,10 +551,8 @@ describe('createCupMatchesFromPlan — writes on the organiser\'s own client (#2
       { data: draftCup, error: null },
       planResult(),
       teeResult(),
-      { data: { id: 'game-1' }, error: null },
-      { data: null, error: null },
-      { data: { id: 'game-2' }, error: null },
-      { data: null, error: null },
+      { data: [{ id: 'game-1' }, { id: 'game-2' }], error: null }, // games
+      { data: null, error: null }, // game_players
     ]);
     setUser('user-1');
 
@@ -574,16 +562,8 @@ describe('createCupMatchesFromPlan — writes on the organiser\'s own client (#2
     );
     expect(lastRedirect()).toBe('/admin/cup/cup-1?status=matches_generated');
 
-    expect(
-      supabaseMock.__fromCalls.filter(
-        (c) => c.table === 'games' && c.method === 'insert',
-      ),
-    ).toHaveLength(2);
-    expect(
-      supabaseMock.__fromCalls.filter(
-        (c) => c.table === 'game_players' && c.method === 'insert',
-      ),
-    ).toHaveLength(2);
+    expect(insertedRows('games')).toHaveLength(2);
+    expect(insertedRows('game_players')).toHaveLength(6); // 2v2 + 1v1
     expect(adminInsertSpy).not.toHaveBeenCalled();
   });
 });
@@ -597,10 +577,8 @@ describe('createCupMatchesFromPlan — klubb-cup (#524)', () => {
       { data: { ...draftCup, group_id: 'club-1' }, error: null },
       planResult(),
       teeResult(),
-      { data: { id: 'game-1' }, error: null },
-      { data: null, error: null },
-      { data: { id: 'game-2' }, error: null },
-      { data: null, error: null },
+      { data: [{ id: 'game-1' }, { id: 'game-2' }], error: null }, // games
+      { data: null, error: null }, // game_players
     ]);
     setUser('admin-1');
     const { createCupMatchesFromPlan } = await import('./actions');
@@ -610,9 +588,7 @@ describe('createCupMatchesFromPlan — klubb-cup (#524)', () => {
     expect(lastRedirect()).toBe(
       '/klubber/club-1/cup/cup-1?status=matches_generated',
     );
-    const firstGame = supabaseMock.__fromCalls.find(
-      (c) => c.table === 'games' && c.method === 'insert',
-    )!.args[0] as Record<string, unknown>;
+    const firstGame = insertedRows('games')[0];
     expect(firstGame.group_id).toBe('club-1');
   });
 
@@ -638,17 +614,15 @@ describe('createCupMatchesFromPlan — klubb-cup (#524)', () => {
   });
 });
 
-describe('createCupMatchesFromPlan — rollback on mid-loop failure (#675)', () => {
-  it('game_players insert fails on match 2: deletes ALL accumulated games, returns insert_failed', async () => {
+describe('createCupMatchesFromPlan — rollback when a later write fails (#675)', () => {
+  it('game_players insert fails: deletes ALL the games it wrote, returns insert_failed', async () => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true }, error: null }, // requireAdmin
       { data: draftCup, error: null }, // tournament gate
       planResult(), // plan lookup
       teeResult(), // tee re-validate
-      { data: { id: 'game-1' }, error: null }, // match 1 game insert
-      { data: null, error: null }, // match 1 game_players insert OK
-      { data: { id: 'game-2' }, error: null }, // match 2 game insert
-      { data: null, error: { message: 'boom' } }, // match 2 game_players insert FAILS
+      { data: [{ id: 'game-1' }, { id: 'game-2' }], error: null }, // games
+      { data: null, error: { message: 'boom' } }, // game_players
       { data: [{ id: 'game-1' }, { id: 'game-2' }], error: null }, // rollback: games.delete().in(...).select('id')
     ]);
     setUser('admin-1');
@@ -688,8 +662,8 @@ describe('createCupMatchesFromPlan — rollback that did not happen (#2064)', ()
       { data: draftCup, error: null }, // tournament gate
       planResult(), // plan lookup
       teeResult(), // tee re-validate
-      { data: { id: 'game-1' }, error: null }, // match 1 game insert
-      { data: null, error: { message: 'boom' } }, // match 1 game_players FAILS
+      { data: [{ id: 'game-1' }, { id: 'game-2' }], error: null }, // games
+      { data: null, error: { message: 'boom' } }, // game_players FAILS
       result, // rollback: games.delete().in(...).select('id')
     ]);
     setUser('admin-1');
@@ -699,8 +673,8 @@ describe('createCupMatchesFromPlan — rollback that did not happen (#2064)', ()
       error: 'rollback_failed',
     });
     expect(errorSpy).toHaveBeenCalledWith(
-      '[cup] insertCupMatches rollback failed',
-      expect.objectContaining({ tournamentId: 'cup-1', gameIds: ['game-1'] }),
+      '[cup] deleteCupGames failed',
+      expect.objectContaining({ tournamentId: 'cup-1', gameIds: ['game-1', 'game-2'] }),
     );
     const selectAfterDelete = supabaseMock.__fromCalls.filter(
       (c) => c.table === 'games' && c.method === 'select',
@@ -741,14 +715,10 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
       { data: draftCup, error: null }, // tournament gate (fourball 85, greensome unset → default 100)
       planResult(), // plan (best_ball null → best_ball allowance faller til fourball 85)
       teeResult(), // tee re-validate
-      { data: { id: 'game-greensome' }, error: null }, // pass 1: greensome host insert
-      { data: null, error: null }, // greensome game_players OK
-      { data: { id: 'game-bestball' }, error: null }, // pass 1: best_ball host insert
-      { data: null, error: null }, // best_ball game_players OK
-      { data: { id: 'game-singles1' }, error: null }, // pass 2: derived singles 1 insert
-      { data: null, error: null }, // singles1 game_players OK
-      { data: { id: 'game-singles2' }, error: null }, // pass 2: derived singles 2 insert
-      { data: null, error: null }, // singles2 game_players OK
+      { data: [{ id: 'g1' }, { id: 'g2' }], error: null }, // pass 1: the two hosts
+      { data: null, error: null }, // their players
+      { data: [{ id: 'g3' }, { id: 'g4' }], error: null }, // pass 2: the two derived singles
+      { data: null, error: null }, // their players
     ]);
     setUser('admin-1');
     const { createCupMatchesFromPlan } = await import('./actions');
@@ -760,13 +730,10 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
       }),
     ).rejects.toBeInstanceOf(RedirectError);
 
-    const gameInserts = supabaseMock.__fromCalls.filter(
-      (c) => c.table === 'games' && c.method === 'insert',
-    );
-    expect(gameInserts).toHaveLength(4);
+    const rows = insertedRows('games');
+    expect(rows).toHaveLength(4);
 
     // Pass-rekkefølge: begge host-ene (uten sourceId) FØR begge avledede.
-    const rows = gameInserts.map((c) => c.args[0] as Record<string, unknown>);
     const [greensomeRow, bestBallRow, singles1Row, singles2Row] = rows;
 
     expect(greensomeRow).toMatchObject({ hole_segment: 'front9', hole_from: 1, hole_to: 9 });
@@ -795,11 +762,11 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
     // Matchplay-familien beholder sitt hjem i mode_config og står på 100 der.
     expect(greensomeRow.hcp_allowance_pct).toBe(100);
 
-    // #1441 (D3): kjernebeviset — source_game_id peker på det VIRKELIG
-    // innsatte host-id-et ('game-bestball'), ikke plan-lokale 'best_ball-1'.
+    // #1441 (D3): kjernebeviset — source_game_id peker på id-en host-raden
+    // settes inn med, ikke plan-lokale 'best_ball-1'.
     expect(singles1Row).toMatchObject({ hole_segment: 'back9', hole_from: 10, hole_to: 18 });
     expect(singles1Row.score_visibility).toBe('reveal');
-    expect(singles1Row.source_game_id).toBe('game-bestball');
+    expect(singles1Row.source_game_id).toBe(bestBallRow.id);
     expect(singles1Row.mode_config).toEqual({
       kind: 'singles_matchplay',
       team_size: 1,
@@ -807,7 +774,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
       par_strokes: 'difference',
     });
 
-    expect(singles2Row.source_game_id).toBe('game-bestball');
+    expect(singles2Row.source_game_id).toBe(bestBallRow.id);
   });
 
   it('greensome med teamStrokesOverride: forwardes til mode_config.team_strokes_override', async () => {
@@ -826,7 +793,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
       { data: draftCup, error: null },
       planResult(),
       teeResult(),
-      { data: { id: 'game-greensome' }, error: null },
+      { data: [{ id: 'game-greensome' }], error: null },
       { data: null, error: null },
     ]);
     setUser('admin-1');
@@ -839,9 +806,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
       }),
     ).rejects.toBeInstanceOf(RedirectError);
 
-    const row = supabaseMock.__fromCalls.find(
-      (c) => c.table === 'games' && c.method === 'insert',
-    )!.args[0] as Record<string, unknown>;
+    const row = insertedRows('games')[0];
     expect(row.mode_config).toEqual({
       kind: 'greensome_matchplay',
       team_size: 2,
@@ -899,7 +864,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
         },
         error: null,
       },
-      { data: { id: 'game-greensome' }, error: null },
+      { data: [{ id: 'game-greensome' }], error: null },
       { data: null, error: null },
     ]);
     setUser('admin-1');
@@ -909,9 +874,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
       createCupMatchesFromPlan({ tournamentId: 'cup-1', matches: [match] }),
     ).rejects.toBeInstanceOf(RedirectError);
 
-    const row = supabaseMock.__fromCalls.find(
-      (c) => c.table === 'games' && c.method === 'insert',
-    )!.args[0] as Record<string, unknown>;
+    const row = insertedRows('games')[0];
     const config = row.mode_config as Record<string, unknown>;
     expect(config.team_strokes_override).toEqual({ team1: 3, team2: 12 });
     expect(config.team_strokes_override_auto).toEqual({ team1: 16, team2: 16 });
@@ -933,7 +896,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
       { data: draftCup, error: null },
       planResult(),
       teeResult(),
-      { data: { id: 'game-bestball' }, error: null },
+      { data: [{ id: 'game-bestball' }], error: null },
       { data: null, error: null },
     ]);
     setUser('admin-1');
@@ -943,9 +906,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
       createCupMatchesFromPlan({ tournamentId: 'cup-1', matches: [match] }),
     ).rejects.toBeInstanceOf(RedirectError);
 
-    const row = supabaseMock.__fromCalls.find(
-      (c) => c.table === 'games' && c.method === 'insert',
-    )!.args[0] as Record<string, unknown>;
+    const row = insertedRows('games')[0];
     expect(row.mode_config).toEqual({
       kind: 'best_ball',
       team_size: 2,
@@ -968,7 +929,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
       { data: draftCup, error: null }, // fourball_allowance_pct: 85 — skal IKKE brukes her
       planResult({ best_ball_allowance_pct: 70 }), // planen har egen best-ball-andel
       teeResult(),
-      { data: { id: 'game-bestball' }, error: null },
+      { data: [{ id: 'game-bestball' }], error: null },
       { data: null, error: null },
     ]);
     setUser('admin-1');
@@ -981,9 +942,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
       }),
     ).rejects.toBeInstanceOf(RedirectError);
 
-    const row = supabaseMock.__fromCalls.find(
-      (c) => c.table === 'games' && c.method === 'insert',
-    )!.args[0] as Record<string, unknown>;
+    const row = insertedRows('games')[0];
     // #1539/#1551: verdien lander på games-raden, ikke i mode_config.
     expect(row.mode_config).toEqual({
       kind: 'best_ball',
@@ -1001,7 +960,7 @@ describe('createCupMatchesFromPlan — ordinære preset-matcher beholder dagens 
       { data: draftCup, error: null },
       planResult(),
       teeResult(),
-      { data: { id: 'game-1' }, error: null },
+      { data: [{ id: 'game-1' }], error: null },
       { data: null, error: null },
     ]);
     setUser('admin-1');
@@ -1021,9 +980,7 @@ describe('createCupMatchesFromPlan — ordinære preset-matcher beholder dagens 
       }),
     ).rejects.toBeInstanceOf(RedirectError);
 
-    const row = supabaseMock.__fromCalls.find(
-      (c) => c.table === 'games' && c.method === 'insert',
-    )!.args[0] as Record<string, unknown>;
+    const row = insertedRows('games')[0];
     expect(row).toMatchObject({ hole_segment: 'full', hole_from: 1, hole_to: 18 });
     expect('score_visibility' in row).toBe(false);
     expect('source_game_id' in row).toBe(false);
@@ -1117,14 +1074,10 @@ describe('createCupMatchesFromPlan — scheduled_tee_off_at / cup-start (#1441 o
       { data: draftCup, error: null }, // tournament gate
       planResult({ scheduled_tee_off_at: '2099-06-01T07:00:00.000Z' }), // planens tee-off
       teeResult(),
-      { data: { id: 'game-greensome' }, error: null }, // pass 1: greensome host
-      { data: null, error: null },
-      { data: { id: 'game-bestball' }, error: null }, // pass 1: best_ball host
-      { data: null, error: null },
-      { data: { id: 'game-singles1' }, error: null }, // pass 2: derived singles 1
-      { data: null, error: null },
-      { data: { id: 'game-singles2' }, error: null }, // pass 2: derived singles 2
-      { data: null, error: null },
+      { data: [{ id: 'g1' }, { id: 'g2' }], error: null }, // pass 1: the two hosts
+      { data: null, error: null }, // their players
+      { data: [{ id: 'g3' }, { id: 'g4' }], error: null }, // pass 2: the two derived singles
+      { data: null, error: null }, // their players
     ]);
     setUser('admin-1');
     const { createCupMatchesFromPlan } = await import('./actions');
@@ -1136,9 +1089,7 @@ describe('createCupMatchesFromPlan — scheduled_tee_off_at / cup-start (#1441 o
       }),
     ).rejects.toBeInstanceOf(RedirectError);
 
-    const rows = supabaseMock.__fromCalls
-      .filter((c) => c.table === 'games' && c.method === 'insert')
-      .map((c) => c.args[0] as Record<string, unknown>);
+    const rows = insertedRows('games');
     expect(rows).toHaveLength(4); // greensome host + best_ball host + 2 derived singles
     // Alle fire matchene sitter i flight 1 — cup-starten selv, INGEN
     // forsinkelse. Selve forskyvnings-matematikken for flight ≥2 er dekket
@@ -1155,10 +1106,8 @@ describe('createCupMatchesFromPlan — scheduled_tee_off_at / cup-start (#1441 o
       { data: draftCup, error: null },
       planResult(), // scheduled_tee_off_at null
       teeResult(),
-      { data: { id: 'game-1' }, error: null },
-      { data: null, error: null },
-      { data: { id: 'game-2' }, error: null },
-      { data: null, error: null },
+      { data: [{ id: 'game-1' }, { id: 'game-2' }], error: null }, // games
+      { data: null, error: null }, // game_players
     ]);
     setUser('admin-1');
     const { createCupMatchesFromPlan } = await import('./actions');
@@ -1167,9 +1116,7 @@ describe('createCupMatchesFromPlan — scheduled_tee_off_at / cup-start (#1441 o
       RedirectError,
     );
 
-    const rows = supabaseMock.__fromCalls
-      .filter((c) => c.table === 'games' && c.method === 'insert')
-      .map((c) => c.args[0] as Record<string, unknown>);
+    const rows = insertedRows('games');
     expect(rows).toHaveLength(2);
     for (const row of rows) {
       expect(row.scheduled_tee_off_at).toBeNull();
@@ -1230,9 +1177,9 @@ describe('createCupMatchesFromPlan — rollback dekker pass 2 (#1441, D3/#675)',
       { data: draftCup, error: null }, // tournament gate
       planResult(), // plan lookup
       teeResult(), // tee re-validate
-      { data: { id: 'game-host' }, error: null }, // host insert OK
+      { data: [{ id: 'game-host' }], error: null }, // host insert OK
       { data: null, error: null }, // host game_players OK
-      { data: { id: 'game-derived' }, error: null }, // derived insert OK
+      { data: [{ id: 'game-derived' }], error: null }, // derived insert OK
       { data: null, error: { message: 'boom' } }, // derived game_players FAILS
       // rollback: the host's CASCADE takes the derived game, so one row back
       { data: [{ id: 'game-host' }], error: null },
@@ -1424,7 +1371,7 @@ describe('createCupMatchesFromPlan — cap-vakta feiler lukket ved lesefeil (#18
   it('game_players-lesingen feiler: insert_failed, ingen insert', async () => {
     capSetup();
     // Deltaker-lesingen kjøres bare når det finnes minst ett eksisterende spill.
-    adminExistingGameRows = [{ id: 'game-old' }];
+    adminExistingGameRows = [{ id: 'game-old', source_game_id: null }];
     adminExistingPlayersError = { message: 'boom' };
 
     const { createCupMatchesFromPlan } = await import('./actions');
