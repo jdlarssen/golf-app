@@ -1,9 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
+  completeHoles,
   computeMatchStanding,
+  latestCompleteHole,
   matchStrokesOnHole,
   resultForSide,
   seatStrokesOnHole,
+  standingThrough,
   tallyStandings,
   type RoundCardMatch,
 } from './matchStanding';
@@ -200,5 +203,33 @@ describe('for one side', () => {
         { match: m, standing: { state: 'not_started' }, side: 1 },
       ]),
     ).toEqual({ won: 1, tied: 1, lost: 1, points: 3 });
+  });
+});
+
+describe('which hole the standing is after', () => {
+  const holes = (...from: number[]) => new Set(from);
+
+  it('counts a hole when everyone in the group has scored it', () => {
+    const card = scores({ selma: [4, 4, 4], even: [5, 5] });
+    expect(completeHoles(card, ['selma', 'even'])).toEqual(holes(1, 2));
+    expect(completeHoles([...card, { userId: 'even', holeNumber: 3, gross: null }], ['selma', 'even'])).toEqual(holes(1, 2));
+    expect(completeHoles(card, [])).toEqual(holes());
+  });
+
+  it('follows the group round the turn after a shotgun start', () => {
+    expect(latestCompleteHole(holes())).toBeNull();
+    expect(latestCompleteHole(holes(1, 2, 3))).toBe(3);
+    expect(latestCompleteHole(holes(16, 17, 18, 1, 2))).toBe(2);
+    expect(latestCompleteHole(new Set(HOLES.map((h) => h.number)))).toBe(18);
+  });
+
+  it('is the viewed hole once it is scored, else the one before', () => {
+    expect(standingThrough(5, holes(1, 2, 3, 4))).toBe(4);
+    expect(standingThrough(4, holes(1, 2, 3, 4))).toBe(4);
+    expect(standingThrough(12, holes(1, 2, 3, 4))).toBe(4);
+    expect(standingThrough(1, holes())).toBe(0);
+    // Started on hole 10, or a hole is missing: «etter hull N» would be wrong.
+    expect(standingThrough(11, holes(10))).toBeNull();
+    expect(standingThrough(4, holes(1, 3))).toBeNull();
   });
 });

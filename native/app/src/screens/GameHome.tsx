@@ -31,7 +31,7 @@
 // #2297: før runden står «Sjekk handicapet ditt» over billetten når handicapet
 // er fire uker gammelt. «Oppdater» åpner arket med linjalen, og etter lagring
 // står kvitteringen der kortet sto.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -58,6 +58,8 @@ import { GameTiles } from '../components/game/GameTiles';
 import { GuestResultSection } from '../components/game/GuestResultSection';
 import { HandicapCard, HandicapReceipt } from '../components/game/HandicapCard';
 import { HandicapSheet } from '../components/game/HandicapSheet';
+import { OwnMatches } from '../components/game/OwnMatches';
+import { RoundCardSummary } from '../components/game/RoundCardSummary';
 import { OrganiserSection } from '../components/game/OrganiserSection';
 import { PaymentCard } from '../components/game/PaymentCard';
 import { PrizeTable } from '../components/game/PrizeTable';
@@ -109,6 +111,8 @@ import { bridgeHole, gameHoleNumbers, isDerivedGame, scoresGameId } from '../lib
 import { useSegmentSibling } from '../lib/useSegmentSibling';
 import { buildHeroModel } from '../lib/homeHero';
 import { nameLookup } from '../lib/leaderboardModel';
+import { matchOverview } from '../lib/roundMatches';
+import { kickerHeader } from '../components/KickerHeader';
 import {
   findInRoster,
   flightCtaLabel,
@@ -275,6 +279,17 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       headerRight: shareToken ? () => <ShareLiveButton token={shareToken} /> : undefined,
     });
   }, [navigation, shareToken]);
+
+  // #3174 (tegning 6, mange matcher): cupens navn står i toppen, for der er
+  // billetten et enkelt kort uten hode.
+  const own = useMemo(
+    () => (bundle?.game.isRoundCard ? matchOverview(bundle, localScores, userId) : null),
+    [bundle, localScores, userId],
+  );
+  const cupTitle = own?.many && bundle?.game.status === 'active' ? bundle.roundMatches?.cupName : null;
+  useLayoutEffect(() => {
+    if (cupTitle) navigation.setOptions(kickerHeader(cupTitle, cupTitle));
+  }, [navigation, cupTitle]);
 
   // #1954 Del B: serveren svarte, men spillet finnes ikke for deg. Da er det
   // ikke nettet som er problemet (nettsiden svarer 404 her), og en eldre lagret
@@ -494,6 +509,36 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     closeSheet('receipt');
   };
 
+  const openScorecard = () =>
+    roundCardFromTile(bundle, userId, { isAdmin: viewerIsAdmin })
+      ? openOrReturn(navigation, 'RoundCard', { gameId })
+      : navigation.navigate('Scorecard', { gameId });
+  // #3174: et rundekort i gang viser slagene mine og matchene mine. Alt annet på
+  // billetten (felt, avatarrad, plass på tavla) hører til en vanlig runde.
+  const roundCardActive = own !== null && stub.kind === 'active';
+  const strokesSoFar = scores.reduce(
+    (sum, row) => (row.userId === userId && holes.includes(row.holeNumber) ? sum + (row.strokes ?? 0) : sum),
+    0,
+  );
+  const ticketStubView = (
+    <TicketStub
+      stub={stub}
+      gameId={gameId}
+      courseName={bundle.courseName}
+      teeOffAt={game.scheduledTeeOffAt}
+      calendarEvent={calendarEvent(bundle, me?.player)}
+      runningTotal={runningTotal}
+      flightCta={flightCtaLabel(flightDeliveryFor(bundle, localScores, userId).length)}
+      onChanged={refresh}
+      onNavigate={navigation.navigate}
+      // `push`, ikke `navigate`: samme skjermnavn ville byttet ut denne, og
+      // tilbake fra verten ville gått forbi kampen du kom fra (#2746, regel 1).
+      onOpenGame={(id) => navigation.push('GameHome', { gameId: id })}
+      bundle={bundle}
+      roundCard={roundCardActive ? { strokes: strokesSoFar, progress: !own?.many } : undefined}
+    />
+  );
+
   return (
     <ScrollView
       ref={scrollRef}
@@ -560,30 +605,27 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         />
       ) : null}
 
-      <GameTicket
-        kicker={bundle.courseName ? game.name : null}
-        title={bundle.courseName ?? game.name}
-        headerLine={ticketHeaderLine(bundle, me?.player)}
-        statusLabel={STATUS_LABELS[game.status as GameStatus] ?? game.status}
-        fields={fields}
-        roster={me ? { players: bundle.players, userId, flightNumber: me.player.flightNumber } : null}
-      >
-        <TicketStub
-          stub={stub}
-          gameId={gameId}
-          courseName={bundle.courseName}
-          teeOffAt={game.scheduledTeeOffAt}
-          calendarEvent={calendarEvent(bundle, me?.player)}
-          runningTotal={runningTotal}
-          flightCta={flightCtaLabel(flightDeliveryFor(bundle, localScores, userId).length)}
-          onChanged={refresh}
-          onNavigate={navigation.navigate}
-          // `push`, ikke `navigate`: samme skjermnavn ville byttet ut denne, og
-          // tilbake fra verten ville gått forbi kampen du kom fra (#2746, regel 1).
-          onOpenGame={(id) => navigation.push('GameHome', { gameId: id })}
-          bundle={bundle}
-        />
-      </GameTicket>
+      {roundCardActive && own?.many ? (
+        <RoundCardSummary
+          title={bundle.courseName ?? game.name}
+          played={filled.length}
+          total={holes.length}
+          strokes={strokesSoFar}
+        >
+          {ticketStubView}
+        </RoundCardSummary>
+      ) : (
+        <GameTicket
+          kicker={bundle.courseName ? (bundle.roundMatches?.cupName || game.name) : null}
+          title={bundle.courseName ?? game.name}
+          headerLine={ticketHeaderLine(bundle, me?.player)}
+          statusLabel={STATUS_LABELS[game.status as GameStatus] ?? game.status}
+          fields={roundCardActive ? [] : own ? fields.filter((field) => field.testID !== 'ticket-strokes') : fields}
+          roster={me && !roundCardActive ? { players: bundle.players, userId, flightNumber: me.player.flightNumber } : null}
+        >
+          {ticketStubView}
+        </GameTicket>
+      )}
 
       {strokesOpen && hasGroupToShow(group) ? (
         <GroupStrokesSheet group={group} onClose={() => setStrokesOpen(false)} />
@@ -620,7 +662,11 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         <FlightPicker bundle={bundle} userId={userId} onChanged={refresh} />
       ) : null}
 
-      {inPlay ? (
+      {own && me ? (
+        <OwnMatches overview={own} onOpen={(id) => openOrReturn(navigation, 'Leaderboard', { gameId: id })} />
+      ) : null}
+
+      {inPlay && own === null ? (
         <GameTiles
           supported={supported}
           scorecard={!derived}
@@ -629,11 +675,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           onHoleByHole={() => navigation.navigate('HoleByHole', { gameId, gameName: game.name })}
           // #3113: etter runden åpner «Scorekort» kortene til alle i runden, med
           // ditt eget valgt først. Under runden er det eget kort, som før.
-          onScorecard={() =>
-            roundCardFromTile(bundle, userId, { isAdmin: viewerIsAdmin })
-              ? openOrReturn(navigation, 'RoundCard', { gameId })
-              : navigation.navigate('Scorecard', { gameId })
-          }
+          onScorecard={openScorecard}
           onRules={scrollToRules}
         />
       ) : null}
@@ -645,6 +687,11 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       {/* #2752: cup-rommet, som `CupStandingsLink` på nettet. */}
       {game.tournamentId ? (
         <CupGameLink onPress={() => openOrReturn(navigation, 'Cup', { cupId: game.tournamentId as string })} />
+      ) : null}
+
+      {/* #3174: på et rundekort står matchene og «Se cupen» først, som på tegningen. */}
+      {inPlay && own ? (
+        <CupGameLink label={TICKET_TEXT.tileScorecard} onPress={openScorecard} testID="open-scorecard" />
       ) : null}
 
       {approvals.length > 0 ? (
@@ -679,14 +726,17 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         </>
       ) : null}
 
-      <RulesSection
-        gameMode={game.gameMode}
-        modeConfig={game.modeConfig}
-        headingRef={rulesHeadingRef}
-        onLayout={(event) => {
-          rulesY.current = event.nativeEvent.layout.y;
-        }}
-      />
+      {/* #3174: rundekortet er lagret som slagspill, men reglene er matchenes. */}
+      {own ? null : (
+        <RulesSection
+          gameMode={game.gameMode}
+          modeConfig={game.modeConfig}
+          headingRef={rulesHeadingRef}
+          onLayout={(event) => {
+            rulesY.current = event.nativeEvent.layout.y;
+          }}
+        />
+      )}
 
       {/* #3019 (tegning 9): under reglene. Uten medspillere med konto (bare
           gjester, som ikke kan blokkeres) går lenka rett til rapporten om runden. */}

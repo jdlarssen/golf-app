@@ -20,6 +20,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
+import { roundMatch } from '../test/roundCardFixtures';
 import { useMemo, useState, type ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
@@ -1857,5 +1858,34 @@ describe('Hole', () => {
       await waitFor(() => expect(screen.getByTestId('score-rail-heading').props.children).toBe('Makker Makkersen'));
       expect(screen.queryByTestId('hole-save-error')).toBeNull();
     });
+  });
+});
+
+// #3174: rundekortet på hullsiden. Tekstene er dekket i `roundMatches.test.ts`.
+describe('hullsiden på et rundekort', () => {
+  const single = (from: number, to: number) => roundMatch('singles_matchplay', from, to, ['me'], ['mate']);
+  const show = async (matches: ReturnType<typeof roundMatch>[]) => {
+    mockState.scores = [];
+    mockState.bundle = {
+      ...mockSoloBundle,
+      game: { ...mockSoloBundle.game, isRoundCard: true, tournamentId: 'cup-1' },
+      roundMatches: { cupName: 'Vårcupen', matches },
+    };
+    const navigation = await renderHole();
+    await waitFor(() => expect(screen.getByTestId('flight-row-me')).toBeTruthy());
+    return navigation;
+  };
+
+  it('en match står fast på siden', async () => {
+    await show([single(1, 9)]);
+    expect(screen.getByTestId('hole-match-singles_matchplay-1-9-mate')).toBeTruthy();
+    expect(screen.queryByTestId('hole-matches-line')).toBeNull();
+  });
+
+  it('flere enn to matcher er én linje som åpner arket', async () => {
+    await show([single(1, 9), single(1, 18), single(1, 6)]);
+    expect(screen.getByTestId('hole-matches-line')).toHaveTextContent(/3 matcher på hullet/);
+    await fireEvent.press(screen.getByTestId('hole-matches-line'));
+    expect(screen.getByTestId('match-sheet-row-singles_matchplay-1-6-mate')).toBeTruthy();
   });
 });

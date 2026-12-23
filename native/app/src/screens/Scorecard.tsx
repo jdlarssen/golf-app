@@ -117,7 +117,7 @@ import {
 } from '../lib/segmentRound';
 import { bridgeLabel, WHOLE_ROUND_NOTICE } from '../lib/ticketCopy';
 import { isScoringSupported } from '../lib/formatGate';
-import { holeHeaderParams } from '../lib/holeHeader';
+import { bundleHoleHeader } from '../lib/holeHeader';
 import {
   deliverForButton,
   flightDeliveryButton,
@@ -415,6 +415,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     // #3105: kortets eier, ikke runden, eier teen i hodet.
     owner: me.player,
     gameMode: bundle.game.gameMode,
+    roundCard: bundle.game.isRoundCard,
     handicapPart: card.handicapPart,
   });
 
@@ -482,7 +483,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     openOrReturn(navigation, 'Hole', {
       gameId,
       holeNumber,
-      ...holeHeaderParams(bundle.game, bundle.courseName),
+      ...bundleHoleHeader(bundle),
     });
 
   // «Ført av» (eierens svar 2026-09-29): før levering, og bare når noen andre

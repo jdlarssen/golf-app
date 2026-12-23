@@ -196,6 +196,43 @@ export function seatStrokesOnHole(
   };
 }
 
+/** The holes every one of `userIds` has a score on. */
+export function completeHoles(
+  scores: readonly StandingScore[],
+  userIds: readonly string[],
+): ReadonlySet<number> {
+  const byHole = new Map<number, Set<string>>();
+  for (const score of scores) {
+    if (score.gross === null) continue;
+    const have = byHole.get(score.holeNumber) ?? new Set<string>();
+    have.add(score.userId);
+    byHole.set(score.holeNumber, have);
+  }
+  const complete = [...byHole].filter(([, have]) => userIds.every((id) => have.has(id)));
+  return new Set(userIds.length === 0 ? [] : complete.map(([hole]) => hole));
+}
+
+/**
+ * The last hole the group finished, or `null` before the first. A group that
+ * started on hole 10 and has played 10–18 and 1–2, is on hole 2, not 18.
+ */
+export function latestCompleteHole(complete: ReadonlySet<number>): number | null {
+  if (complete.size === 0) return null;
+  const ends = [...complete].filter((hole) => !complete.has(hole === 18 ? 1 : hole + 1));
+  return ends.length > 0 ? Math.max(...ends) : 18;
+}
+
+/**
+ * Which hole «Stillingen etter hull N» may name on hole `viewed`: the hole
+ * itself when everyone has scored it, else the one before. `null` = the group
+ * did not start on hole 1, or a score is missing on the way, and then only the
+ * standing right now is true.
+ */
+export function standingThrough(viewed: number, complete: ReadonlySet<number>): number | null {
+  for (let hole = 1; hole <= complete.size; hole += 1) if (!complete.has(hole)) return null;
+  return Math.min(complete.has(viewed) ? viewed : viewed - 1, complete.size);
+}
+
 export type SideResult = 'ahead' | 'level' | 'behind' | 'won' | 'tied' | 'lost';
 
 /** The standing seen from one side; `null` while there is none to see. */

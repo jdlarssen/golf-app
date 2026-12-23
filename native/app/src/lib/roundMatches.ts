@@ -1,0 +1,212 @@
+// #3174: matchene på et rundekort, sett fra spilleren. Reglene er delte
+// (`lib/cup/matchStanding.ts`); her bindes de til bundelen og de lokale slagene,
+// så alt virker uten nett.
+import {
+  completeHoles,
+  computeMatchStanding,
+  countsHole,
+  latestCompleteHole,
+  matchStrokesOnHole,
+  resultForSide,
+  seatStrokesOnHole,
+  sideOf,
+  standingThrough,
+  tallyStandings,
+  type MatchStanding,
+  type RoundCardMatch,
+  type SeatStrokes,
+  type StandingHole,
+  type StandingScore,
+} from '../../../../lib/cup/matchStanding';
+import { holesText, roundMatchTypeLabel } from '../../../../lib/cup/roundMatchText';
+import type { LocalScore } from '../data/db';
+import type { GameBundle } from '../data/gameBundle';
+import { shortNamesByUserId } from './display';
+import { opponentsLine, strokeReceiversLine } from './roundMatchesCopy';
+
+type RoundBundle = Pick<GameBundle, 'game' | 'holes' | 'players' | 'roundMatches'>;
+
+/** Flere enn dette på hullet: én linje i stedet for en rute per match. */
+const MAX_CELLS = 2;
+/** Flere enn dette på spillets side: ferdige og ikke startede foldes sammen. */
+export const MANY_OWN_MATCHES = 6;
+
+export interface OwnMatch {
+  match: RoundCardMatch;
+  side: 1 | 2;
+  standing: MatchStanding;
+  /** «Best ball». */
+  type: string;
+  /** «hele runden», «hull 4–6». */
+  holes: string;
+  /** «Med Aksel mot Tuva / Even». */
+  against: string;
+  /** Spilleren har ingen makker: «Du vant», ikke «Dere vant». */
+  alone: boolean;
+}
+
+function courseHoles(bundle: RoundBundle): StandingHole[] {
+  return bundle.holes.map((hole) => ({
+    number: hole.holeNumber,
+    par: hole.parMens,
+    strokeIndex: hole.strokeIndex,
+    parByGender: { mens: hole.parMens, ladies: hole.parLadies, juniors: hole.parJuniors },
+  }));
+}
+
+const standingScores = (scores: readonly LocalScore[]): StandingScore[] =>
+  scores.map(({ userId, holeNumber, strokes }) => ({ userId, holeNumber, gross: strokes }));
+
+/** De som går runden: en trukket spiller fører ikke flere hull. */
+const onCourse = (bundle: RoundBundle) =>
+  bundle.players.filter((player) => player.withdrawnAt == null).map((player) => player.userId);
+
+/** Alle spillerens matcher i runden, med stillingen etter hull `through`. */
+export function ownMatches(
+  bundle: RoundBundle,
+  scores: readonly LocalScore[],
+  userId: string,
+  through = 18,
+): OwnMatch[] {
+  const holes = courseHoles(bundle);
+  const played = standingScores(scores);
+  const names = shortNamesByUserId(bundle.players);
+  const nameOf = (id: string) => names.get(id) ?? 'Ukjent spiller';
+  return (bundle.roundMatches?.matches ?? []).flatMap((match) => {
+    const side = sideOf(match, userId);
+    if (side === null) return [];
+    const partners = match.players.filter((p) => p.team === side && p.userId !== userId);
+    const opponents = match.players.filter((p) => p.team !== side);
+    return [
+      {
+        match,
+        side,
+        standing: computeMatchStanding(match, holes, played, through),
+        type: roundMatchTypeLabel(match.gameMode),
+        holes: holesText(match.holes),
+        against: opponentsLine(
+          partners.map((p) => nameOf(p.userId)),
+          opponents.map((p) => nameOf(p.userId)),
+        ),
+        alone: partners.length === 0,
+      },
+    ];
+  });
+}
+
+export interface HoleMatch extends OwnMatch {
+  /** «Best ball» eller «Mot Even», med hullene når to matcher ellers heter det samme. */
+  label: string;
+  /** «Aksel og Even får 1 slag». */
+  strokes: string;
+}
+
+export interface HoleMatches {
+  rows: HoleMatch[];
+  /** Én rute per match, eller én linje som åpner arket. */
+  compact: boolean;
+  /** Hullet stillingen gjelder etter; `null` = bare «nå» er riktig. */
+  through: number | null;
+}
+
+/** Spillerens matcher på hullet. `null` når spilleren ikke har noen. */
+export function holeMatches(
+  bundle: RoundBundle,
+  scores: readonly LocalScore[],
+  userId: string,
+  holeNumber: number,
+): HoleMatches | null {
+  const through = standingThrough(holeNumber, completeHoles(standingScores(scores), onCourse(bundle)));
+  const holes = courseHoles(bundle);
+  const names = shortNamesByUserId(bundle.players);
+  const own = ownMatches(bundle, scores, userId, through ?? 18).filter((row) =>
+    countsHole(row.match, holeNumber),
+  );
+  if (own.length === 0) return null;
+  const labels = own.map((row) => (row.alone ? row.against : row.type));
+  const rows = own.map((row, i): HoleMatch => {
+    const players = [...row.match.players]
+      // Egen side først, og spilleren selv aller først.
+      .sort(
+        (a, b) =>
+          Number(b.userId === userId) - Number(a.userId === userId) ||
+          Number(b.team === row.side) - Number(a.team === row.side),
+      )
+      .map((p) => ({
+        name: p.userId === userId ? 'Du' : (names.get(p.userId) ?? 'Ukjent spiller'),
+        strokes: matchStrokesOnHole(row.match, p.userId, holes, holeNumber),
+      }));
+    const shared = labels.filter((label) => label === labels[i]).length > 1;
+    return {
+      ...row,
+      label: shared ? `${labels[i]} · ${row.holes}` : labels[i]!,
+      strokes: strokeReceiversLine(players),
+    };
+  });
+  return { rows, compact: rows.length > MAX_CELLS, through };
+}
+
+/** Slagene en rad i flighten får, over alle spillerens matcher på hullet. */
+export function seatStrokes(bundle: RoundBundle, userId: string, holeNumber: number): SeatStrokes | null {
+  return seatStrokesOnHole(bundle.roundMatches?.matches ?? [], userId, courseHoles(bundle), holeNumber);
+}
+
+export interface MatchOverview {
+  /** Matchene som går nå, og de som starter på hullet som er neste. */
+  now: OwnMatch[];
+  finished: OwnMatch[];
+  notStarted: OwnMatch[];
+  tally: { won: number; tied: number; lost: number; points: number };
+  /** Hullet den neste matchen starter på. */
+  nextStart: number | null;
+  /** Siste hull hele gruppa har score på. */
+  through: number | null;
+  /** Serveren har svart. `false` = matchene er ikke på telefonen ennå. */
+  loaded: boolean;
+  /** Mange matcher: bare det som går nå, står åpent. */
+  many: boolean;
+}
+
+/** «Matchene dine» på spillets side. */
+export function matchOverview(
+  bundle: RoundBundle,
+  scores: readonly LocalScore[],
+  userId: string,
+): MatchOverview {
+  const rows = ownMatches(bundle, scores, userId);
+  const through = latestCompleteHole(completeHoles(standingScores(scores), onCourse(bundle)));
+  const nextHole = through === null ? firstScoredHole(scores) : (through % 18) + 1;
+  const roundOver = bundle.game.status === 'finished';
+  // Før start har ingen match en stilling, og ingen av dem «går nå».
+  const started = roundOver || bundle.game.status === 'active';
+  const over = (row: OwnMatch) => roundOver || row.standing.state === 'decided';
+  const waiting = (row: OwnMatch) =>
+    !started ||
+    (row.standing.state === 'not_started' && !countsHole(row.match, nextHole));
+  const finished = rows.filter(over);
+  const notStarted = rows.filter((row) => !over(row) && waiting(row));
+  const byDistance = notStarted
+    .map((row) => row.match.holes.from)
+    .sort((a, b) => ((a - nextHole + 18) % 18) - ((b - nextHole + 18) % 18));
+  return {
+    now: rows.filter((row) => !over(row) && !waiting(row)),
+    finished,
+    notStarted,
+    tally: tallyStandings(finished),
+    nextStart: byDistance[0] ?? null,
+    through,
+    loaded: bundle.roundMatches != null,
+    many: rows.length > MANY_OWN_MATCHES,
+  };
+}
+
+/** Før hele gruppa har ført et hull: det første som er begynt på, ellers hull 1. */
+function firstScoredHole(scores: readonly LocalScore[]): number {
+  return scores.find((score) => score.strokes != null)?.holeNumber ?? 1;
+}
+
+/** Poengene spillerens lag fikk i en avgjort match. */
+export function pointsFor(row: OwnMatch): number {
+  const result = resultForSide(row.standing, row.side);
+  return result === 'won' ? row.match.winPoints : result === 'tied' ? row.match.tiePoints : 0;
+}

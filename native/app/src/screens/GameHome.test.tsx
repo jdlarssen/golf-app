@@ -20,6 +20,7 @@ import { TICKET_TEXT } from '../lib/ticketCopy';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
 import { holeScores, homeBundle, homePlayer } from '../test/homeFixtures';
+import { roundMatch } from '../test/roundCardFixtures';
 import { fireForeground } from '../test/syncTriggersMock';
 import { GameHome, RosterRow } from './GameHome';
 import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
@@ -2088,5 +2089,47 @@ describe('slag i gruppa (#3042 K17)', () => {
     await mount({ scoreVisibility: 'reveal' });
     expect(screen.getByTestId('ticket-strokes')).toHaveTextContent(/—/);
     expect(screen.queryByText('Se alle')).toBeNull();
+  });
+});
+
+// #3174: spillets side for et rundekort. Hva radene SIER er dekket i
+// `roundMatches.test.ts`; her er det skjermens valg mellom få og mange.
+describe('GameHome på et rundekort', () => {
+  const mount = async (matches: ReturnType<typeof roundMatch>[]) => {
+    const base = homeBundle({
+      game: { id: 'game-1', name: 'Gruppe 1', gameMode: 'solo_strokeplay', tournamentId: 'cup-1', isRoundCard: true },
+      players: [homePlayer({ userId: 'me', name: 'Meg' }), homePlayer({ userId: 'tuva', name: 'Tuva' })],
+    });
+    mockState.bundle = { ...base, roundMatches: { cupName: 'Vårcupen', matches } };
+    mockState.scores = [...holeScores('game-1', 'me', 10, 4), ...holeScores('game-1', 'tuva', 10, 5)];
+    const navigation = { ...stackNavigation([{ name: 'GameHome', params: { gameId: 'game-1' } }]), setOptions: jest.fn() };
+    await render(
+      <GameHome {...({ route: { params: { gameId: 'game-1' } }, navigation } as unknown as ScreenProps<'GameHome'>)} />,
+    );
+    await waitFor(() => expect(screen.getByTestId('own-matches')).toBeTruthy());
+    return navigation;
+  };
+  const single = (from: number, to: number) => roundMatch('singles_matchplay', from, to, ['me'], ['tuva']);
+
+  it('få matcher: billetten med slagene mine, og en rad som åpner matchen', async () => {
+    const navigation = await mount([single(10, 18), single(1, 9)]);
+    expect(screen.getByTestId('ticket-total')).toHaveTextContent('40 slag');
+    expect(screen.getByTestId('primary-cta')).toHaveTextContent('Fortsett på hull 11');
+    expect(screen.getByTestId('own-match-singles_matchplay-10-18-tuva')).toHaveTextContent(/hull 10–18.*Mot Tuva.*1 opp/);
+    expect(screen.queryByTestId('open-leaderboard')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('own-match-singles_matchplay-10-18-tuva'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Leaderboard', { gameId: 'singles_matchplay-10-18-tuva' });
+  });
+
+  it('mange matcher: et enkelt kort, og de ferdige er foldet til de åpnes', async () => {
+    await mount([...Array.from({ length: 8 }, (_, i) => single(i + 1, i + 1)), single(10, 18), single(16, 18)]);
+    expect(screen.getByTestId('round-card-summary')).toHaveTextContent(/10 av 18 hull spilt.*40 slag/);
+    expect(screen.getByTestId('own-matches-finished')).toHaveTextContent(/8 ferdige.*Vant 8.*8/);
+    expect(screen.getByTestId('own-matches-waiting')).toHaveTextContent(/1 som ikke har startet.*Neste på hull 16/);
+    expect(screen.queryByTestId('own-match-singles_matchplay-1-1-tuva')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('own-matches-finished'));
+    expect(screen.getByTestId('own-match-singles_matchplay-1-1-tuva')).toBeTruthy();
   });
 });

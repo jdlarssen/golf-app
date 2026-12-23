@@ -57,6 +57,7 @@ export function GameTicket({
   title: string;
   headerLine: string;
   statusLabel: string;
+  /** Uten felt (et rundekort i gang, #3174) står stubben rett under hodet, uten perforering. */
   fields: readonly TicketField[];
   /** Hvem du spiller med. `null` når skjermen ikke vet hvem du er. */
   roster: { players: readonly BundlePlayer[]; userId: string; flightNumber: number | null } | null;
@@ -106,6 +107,7 @@ export function GameTicket({
           ) : null}
         </View>
 
+        {fields.length > 0 ? (
         <View style={styles.fields}>
           {fields.map((field) => {
             const content = (
@@ -145,6 +147,7 @@ export function GameTicket({
             );
           })}
         </View>
+        ) : null}
 
         {roster && companions.length > 0 ? (
           <View
@@ -166,6 +169,7 @@ export function GameTicket({
           </View>
         ) : null}
 
+        {fields.length > 0 ? (
         <View
           style={styles.perforation}
           onLayout={(event) => setPerforationY(event.nativeEvent.layout.y)}
@@ -177,8 +181,9 @@ export function GameTicket({
             <View key={i} style={[styles.dash, { backgroundColor: colors.border }]} />
           ))}
         </View>
+        ) : null}
 
-        <View style={styles.stub} testID="game-ticket-stub">
+        <View style={[styles.stub, fields.length === 0 && styles.stubAlone]} testID="game-ticket-stub">
           {children}
         </View>
       </View>
@@ -280,6 +285,7 @@ const styles = StyleSheet.create({
   },
   dash: { width: 6, height: 2 },
   stub: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20, gap: 12 },
+  stubAlone: { paddingTop: 16 },
   // Boksen dekker kanten og den indre halvdelen av sirkelen; resten klippes.
   notchClip: {
     position: 'absolute',

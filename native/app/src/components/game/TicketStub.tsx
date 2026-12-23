@@ -19,7 +19,7 @@ import {
   type CalendarEvent,
   type TicketStub as TicketStubModel,
 } from '../../lib/gameTicket';
-import { holeHeaderParams } from '../../lib/holeHeader';
+import { bundleHoleHeader } from '../../lib/holeHeader';
 import { HOME_TEXT, continueOnHole } from '../../lib/homeCopy';
 import { WITHDRAW_SELF, describeSelfWithdrawFailure } from '../../lib/rosterCopy';
 import {
@@ -31,7 +31,8 @@ import {
   playedLine,
 } from '../../lib/ticketCopy';
 import type { ScreenProps } from '../../navigation';
-import { FONTS, fraunces, useTheme } from '../../theme';
+import { holesPlayedLine } from '../../lib/roundMatchesCopy';
+import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { WebLinkButton } from '../WebLinkButton';
 import { WaitingRoom } from './WaitingRoom';
 
@@ -49,6 +50,7 @@ export function TicketStub({
   onNavigate,
   onOpenGame,
   bundle,
+  roundCard,
 }: {
   stub: TicketStubModel;
   gameId: string;
@@ -72,6 +74,11 @@ export function TicketStub({
   onNavigate: Navigate;
   /** #2752: åpne et annet spill: kampen slagene føres i, fra en avledet kamp. */
   onOpenGame?: (gameId: string) => void;
+  /**
+   * #3174: et rundekort i gang. `strokes` er slagene mine så langt. `false` på
+   * `progress` = fremdriften står alt over stubben, så bare knappen tegnes.
+   */
+  roundCard?: { strokes: number; progress: boolean };
   /** #2204: venterommet sier hvorfor runden står fast etter tee-off. */
   bundle?: GameBundle;
 }) {
@@ -154,14 +161,17 @@ export function TicketStub({
           ) : (
             <Text style={[styles.text, { color: colors.muted }]}>{TICKET_TEXT.finishedNoResult}</Text>
           )}
-          <Tap
-            accessibilityRole="button"
-            style={[ui.button, styles.cta]}
-            onPress={() => onNavigate('Leaderboard', { gameId })}
-            testID="ticket-board"
-          >
-            <Text style={ui.buttonText}>{HOME_TEXT.board}</Text>
-          </Tap>
+          {/* #3174: rundekortet har ingen tavle. Matchene og «Se cupen» står under. */}
+          {bundle?.game.isRoundCard ? null : (
+            <Tap
+              accessibilityRole="button"
+              style={[ui.button, styles.cta]}
+              onPress={() => onNavigate('Leaderboard', { gameId })}
+              testID="ticket-board"
+            >
+              <Text style={ui.buttonText}>{HOME_TEXT.board}</Text>
+            </Tap>
+          )}
         </View>
       );
     case 'active':
@@ -172,8 +182,9 @@ export function TicketStub({
           runningTotal={runningTotal}
           flightCta={flightCta}
           onNavigate={onNavigate}
-          holeHeader={bundle ? holeHeaderParams(bundle.game, bundle.courseName) : undefined}
+          holeHeader={bundle ? bundleHoleHeader(bundle) : undefined}
           leagueFlight={bundle?.game.leagueRoundId != null}
+          roundCard={roundCard}
         />
       );
     case 'none':
@@ -189,6 +200,7 @@ function ActiveStub({
   onNavigate,
   holeHeader,
   leagueFlight,
+  roundCard,
 }: {
   stub: Extract<TicketStubModel, { kind: 'active' }>;
   gameId: string;
@@ -199,6 +211,7 @@ function ActiveStub({
   holeHeader?: { gameName: string; topLine: string };
   /** #2688: en ligaflight, der markøren (ikke en makker) svarer på kortet. */
   leagueFlight: boolean;
+  roundCard?: { strokes: number; progress: boolean };
 }) {
   const { colors, ui } = useTheme();
   const flightButton = flightCta ? (
@@ -257,6 +270,30 @@ function ActiveStub({
               ...holeHeader,
             }),
         ];
+  if (roundCard) {
+    return (
+      <View style={styles.block}>
+        {roundCard.progress ? (
+          <View style={styles.roundRow}>
+            <Text style={[styles.roundPlayed, { color: colors.muted }]} testID="ticket-played">
+              {holesPlayedLine(stub.played, stub.total)}
+            </Text>
+            <Text style={[styles.roundStrokes, { color: colors.text }]} testID="ticket-total">
+              {`${roundCard.strokes} slag`}
+            </Text>
+          </View>
+        ) : null}
+        <Tap
+          accessibilityRole="button"
+          style={[ui.button, styles.roundCta]}
+          onPress={onPress}
+          testID="primary-cta"
+        >
+          <Text style={ui.buttonText}>{label}</Text>
+        </Tap>
+      </View>
+    );
+  }
   const share = stub.total > 0 ? Math.min(1, stub.played / stub.total) : 0;
 
   return (
@@ -449,6 +486,11 @@ const styles = StyleSheet.create({
   playedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   played: { flexShrink: 1, fontSize: 13, fontFamily: FONTS.sans },
   total: { ...fraunces(600, 16), fontVariant: ['tabular-nums'] },
+  // #3174 (tegning 6): 22 pt slagtall på samme grunnlinje som teksten.
+  roundRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12 },
+  roundPlayed: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sans },
+  roundStrokes: { ...fraunces(600, 22, 28), fontVariant: ['tabular-nums'] },
+  roundCta: { minHeight: 48, marginTop: 4 },
   actions: { gap: 6 },
   actionRow: { flexDirection: 'row', gap: 10 },
   action: { flex: 1, paddingHorizontal: 8, paddingVertical: 8 },

@@ -1,0 +1,163 @@
+import type { RoundCardMatch } from '../../../../lib/cup/matchStanding';
+import type { LocalScore } from '../data/db';
+import type { GameBundle } from '../data/gameBundle';
+import { roundMatch } from '../test/roundCardFixtures';
+import { holeMatches, matchOverview, seatStrokes } from './roundMatches';
+import {
+  decidedLine,
+  marginText,
+  seatStrokesText,
+  sheetSubtitle,
+  standingsLine,
+  standingText,
+  strokeReceiversLine,
+} from './roundMatchesCopy';
+
+// Type A (#3174): hva hullsiden og «Matchene dine» sier. Reglene bak stillingen
+// har sin egen test (`lib/cup/matchStanding.test.ts`).
+
+const HOLES = Array.from({ length: 18 }, (_, i) => ({
+  holeNumber: i + 1, parMens: 4, parLadies: 4, parJuniors: 4, strokeIndex: i + 1,
+}));
+const NAMES = ['Selma', 'Aksel', 'Tuva', 'Even'];
+const HCP: Record<string, number> = { selma: 0, aksel: 5, tuva: 0, even: 5 };
+
+const match = (mode: string, from: number, to: number, side1: string[], side2: string[]) =>
+  roundMatch(mode, from, to, side1, side2, HCP);
+
+const bundle = (matches: RoundCardMatch[], status = 'active') =>
+  ({
+    game: { status, isRoundCard: true },
+    holes: HOLES,
+    players: NAMES.map((name) => ({ userId: name.toLowerCase(), name, nickname: null, withdrawnAt: null })),
+    roundMatches: { cupName: 'Vårcupen', matches },
+  }) as unknown as GameBundle;
+
+/** Alle fire fører de samme hullene; hvert tall er spillerens slag hull for hull. */
+const card = (rows: Record<string, number[]>, first = 1) =>
+  Object.entries(rows).flatMap(([userId, strokes]) =>
+    strokes.map((n, i) => ({ userId, holeNumber: first + i, strokes: n })),
+  ) as unknown as LocalScore[];
+
+// Tegningens fem matcher på hull 5 (`3174-runde8`).
+const FIVE = [
+  match('fourball_matchplay', 1, 18, ['selma', 'aksel'], ['tuva', 'even']),
+  match('fourball_matchplay', 4, 6, ['selma', 'aksel'], ['tuva', 'even']),
+  match('singles_matchplay', 1, 9, ['selma'], ['even']),
+  match('singles_matchplay', 1, 6, ['selma'], ['tuva']),
+  match('singles_matchplay', 5, 5, ['selma'], ['even']),
+];
+const FOUR_HOLES = card({ selma: [4, 4, 4, 4], aksel: [5, 5, 5, 5], tuva: [4, 4, 5, 4], even: [5, 4, 5, 5] });
+
+describe('matchene på hullet', () => {
+  it('fem matcher står på én linje, med stillingen etter hullet før', () => {
+    const here = holeMatches(bundle(FIVE), FOUR_HOLES, 'selma', 5)!;
+    expect(here.compact).toBe(true);
+    expect(sheetSubtitle(here.through)).toBe('Stillingen etter hull 4');
+    expect(here.rows.map((r) => [r.type, r.holes, r.against, r.strokes])).toEqual([
+      ['Best ball', 'hele runden', 'Med Aksel mot Tuva / Even', 'Aksel og Even får 1 slag'],
+      ['Best ball', 'hull 4–6', 'Med Aksel mot Tuva / Even', 'Aksel og Even får 1 slag'],
+      ['Singel', 'hull 1–9', 'Mot Even', 'Even får 1 slag'],
+      ['Singel', 'hull 1–6', 'Mot Tuva', 'Ingen får slag'],
+      ['Singel', 'hull 5', 'Mot Even', 'Even får 1 slag'],
+    ]);
+    expect(standingText(here.rows[4]!.standing, 1)).toBe('Starter nå');
+  });
+
+  it('når alle har score på hullet, gjelder stillingen etter det', () => {
+    const scores = [...FOUR_HOLES, ...card({ selma: [3], aksel: [5], tuva: [4], even: [5] }, 5)];
+    expect(holeMatches(bundle(FIVE), scores, 'selma', 5)!.through).toBe(5);
+  });
+
+  it('en gruppe som startet på hull 10, får stillingen nå', () => {
+    const scores = card({ selma: [4], aksel: [4], tuva: [5], even: [5] }, 10);
+    const here = holeMatches(bundle([FIVE[0]!]), scores, 'selma', 1)!;
+    expect(sheetSubtitle(here.through)).toBe('Stillingen nå');
+    expect(standingText(here.rows[0]!.standing, 1)).toBe('1 opp');
+  });
+
+  it('to matcher har hver sin rute, og like navn skilles med hullene', () => {
+    const two = [FIVE[0]!, FIVE[1]!];
+    const here = holeMatches(bundle(two), [], 'selma', 5)!;
+    expect(here.compact).toBe(false);
+    expect(here.rows.map((r) => r.label)).toEqual(['Best ball · hele runden', 'Best ball · hull 4–6']);
+    expect(holeMatches(bundle([FIVE[0]!, FIVE[2]!]), [], 'selma', 5)!.rows.map((r) => r.label)).toEqual([
+      'Best ball', 'Mot Even',
+    ]);
+  });
+
+  it('raden sier hvor mange av matchene spilleren får slag i', () => {
+    // Even mot Aksel: likt handicap, så ingen slag der. Mot Selma får Even ett.
+    const mixed = [
+      match('singles_matchplay', 1, 9, ['selma'], ['even']),
+      match('singles_matchplay', 1, 9, ['aksel'], ['even']),
+    ];
+    expect(seatStrokesText(seatStrokes(bundle(mixed), 'even', 5))?.text).toBe('Får 1 slag i 1 av 2 matcher');
+    expect(seatStrokesText(seatStrokes(bundle(FIVE), 'even', 5))?.text).toBe('Får 1 slag');
+    expect(seatStrokesText(seatStrokes(bundle(FIVE), 'selma', 5))).toBeNull();
+  });
+});
+
+describe('matchene dine på spillets side', () => {
+  it('deler i de som går, de ferdige og de som ikke har startet', () => {
+    const matches = [
+      ...FIVE,
+      match('singles_matchplay', 10, 18, ['selma'], ['tuva']),
+      match('singles_matchplay', 7, 9, ['selma'], ['even']),
+      match('singles_matchplay', 1, 4, ['aksel'], ['even']),
+    ];
+    const view = matchOverview(bundle(matches), FOUR_HOLES, 'selma');
+    expect(view.through).toBe(4);
+    // Matchen på hull 5 er den neste som spilles, så den står blant dem som går.
+    expect(view.now.map((r) => r.holes)).toEqual(['hele runden', 'hull 4–6', 'hull 1–9', 'hull 1–6', 'hull 5']);
+    expect(view.notStarted.map((r) => r.holes)).toEqual(['hull 10–18', 'hull 7–9']);
+    expect(view.nextStart).toBe(7);
+    expect(view.many).toBe(true);
+  });
+
+  it('en ferdig runde har ingen matcher som går', () => {
+    const view = matchOverview(bundle(FIVE, 'finished'), FOUR_HOLES, 'selma');
+    expect([view.now.length, view.notStarted.length, view.finished.length]).toEqual([0, 0, 5]);
+  });
+});
+
+describe('tekstene', () => {
+  const decided = (winnerSide: 1 | 2 | 'tied', formatted: string) =>
+    ({ state: 'decided', unit: 'holes', winnerSide, margin: 1, formatted }) as const;
+
+  it('stillingen sett fra hver side', () => {
+    const lead = { state: 'ongoing', unit: 'holes', lead: 2 } as const;
+    expect([standingText(lead, 1), standingText(lead, 2)]).toEqual(['2 opp', '2 ned']);
+    const strokes = { state: 'ongoing', unit: 'strokes', lead: -2 } as const;
+    expect([standingText(strokes, 1), standingText(strokes, 2)]).toEqual(['2 slag bak', '2 slag foran']);
+    expect(standingText({ ...lead, lead: 0 }, 2)).toBe('Likt');
+  });
+
+  it('en avgjort match', () => {
+    expect(marginText('1up')).toBe('1 opp');
+    expect(decidedLine(decided(1, '4&2'), 1, true)).toBe('Du vant 4&2');
+    expect(decidedLine(decided(1, '2up'), 2, false)).toBe('Dere tapte 2 opp');
+    expect(decidedLine(decided('tied', 'AS'), 1, true)).toBe('Delt');
+    expect(
+      decidedLine({ state: 'decided', unit: 'strokes', winnerSide: 1, margin: 3, formatted: '31–34' }, 1, false),
+    ).toBe('Dere vant med 3 slag');
+  });
+
+  it('linja teller bare det som finnes', () => {
+    const row = (standing: Parameters<typeof standingText>[0]) => ({ standing, side: 1 as const });
+    const at = (lead: number) => row({ state: 'ongoing', unit: 'holes', lead });
+    expect(standingsLine([at(2), at(1), at(0), at(-1), row({ state: 'not_started' })])).toBe('Leder 2 · likt 1 · under 1');
+    expect(standingsLine([row(decided(1, '2&1')), at(-1)])).toBe('Under 1 · avgjort 1');
+    expect(standingsLine([row({ state: 'not_started' })])).toBe('Starter nå');
+  });
+
+  it('ulikt antall slag og plusshandicap', () => {
+    expect(strokeReceiversLine([{ name: 'Aksel', strokes: 1 }, { name: 'Even', strokes: 2 }])).toBe(
+      'Aksel får 1 slag, Even får 2 slag',
+    );
+    expect(strokeReceiversLine([{ name: 'Selma', strokes: -1 }, { name: 'Even', strokes: 0 }])).toBe('Selma mister 1 slag');
+    // Uten handicap er «Ingen får slag» en påstand vi ikke kan stå for.
+    expect(strokeReceiversLine([{ name: 'Selma', strokes: null }])).toBe('Slagene er ikke klare ennå');
+    expect(seatStrokesText({ kind: 'some', min: 1, max: 2, matches: 3, of: 3 })?.text).toBe('Får 1 til 2 slag i 3 av 3 matcher');
+  });
+});

@@ -77,7 +77,7 @@ import {
   type ScoringContextProblem,
   type ScoringExtras,
 } from '../lib/scoringContext';
-import { holeHeaderParams } from '../lib/holeHeader';
+import { bundleHoleHeader } from '../lib/holeHeader';
 import { RESULT_CARD_TEXT } from '../lib/resultCardCopy';
 import { resultHeroFor, type ResultHeroModel } from '../lib/resultHero';
 import { roundCardAwaitsAdmin, roundCardOpen } from '../lib/roundCardChoices';
@@ -286,6 +286,12 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   // #2067/#2228: lagets rader følger laget. Uten foldingen mister sideturneringen
   // og den blinde bruttotabellen hullene en trukket kaptein førte.
   const scores = useTeamScores(localScores, bundle);
+  // #3174: et rundekort har ingen tavle. Et varsel eller en gammel lenke hit
+  // går til cupen, der resultatene er.
+  const roundCardCup = bundle?.game.isRoundCard ? bundle.game.tournamentId : null;
+  useEffect(() => {
+    if (roundCardCup) navigation.replace('Cup', { cupId: roundCardCup });
+  }, [navigation, roundCardCup]);
   // Wolf og BBB henter halve regnestykket fra serveren. Alle andre formater
   // svarer `null` på kilde-spørsmålet og koster ikke et eneste kall — og før
   // bundelen har landet vet vi ikke formatet, så vi spør ikke da heller.
@@ -445,7 +451,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
     };
   };
 
-  if (!bundle || choicesPending) {
+  if (!bundle || choicesPending || roundCardCup) {
     return (
       <View style={ui.centered} testID="leaderboard-loading">
         {boardFormat && focused ? <StatusBar style="light" /> : null}
@@ -469,7 +475,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
           : {
               gameId,
               holeNumber: action.holeNumber,
-              ...holeHeaderParams(bundle.game, bundle.courseName),
+              ...bundleHoleHeader(bundle),
             },
       );
     } else if (action) {
