@@ -1,0 +1,232 @@
+import { holesForRange, type HoleRange } from '@/lib/scoring/holeSegment';
+import { matchStrokeField, matchStrokeHandicap } from '@/lib/scoring/allocatedStrokes';
+import { strokesForHole } from '@/lib/scoring/strokeAllocation';
+import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
+import { runCupBestBall } from './computeCupBestBallAward';
+import { runCupMatchplay, type CupMatchScoringInput } from './computeCupMatchResult';
+
+/**
+ * The matches on one round card (#3174): how each stands, and the strokes each
+ * player gets in it. Everything is worked out from the round card's strokes,
+ * so the app can do it without a network connection.
+ *
+ * Pure, and shared: the app's hole page and «Matchene dine» read it from the
+ * bundle, and the cup room's route reads it on the server. The numbers come
+ * from the engines that decide the cup points, so a standing here and the
+ * result later cannot disagree.
+ */
+
+export type RoundCardMatchPlayer = {
+  userId: string;
+  /** The side in the match, and the cup team. */
+  team: 1 | 2;
+  /** Frozen when the match started; `null` = it has not started. */
+  courseHandicap: number | null;
+  rawCourseHandicap: number | null;
+  teeGender: string | null;
+  withdrawnAt: string | null;
+};
+
+export type RoundCardMatch = {
+  /** The match's own game id. */
+  id: string;
+  gameMode: string;
+  modeConfig: unknown;
+  holes: HoleRange;
+  status: string;
+  scoreVisibility: string;
+  /** What the match is worth, with the cup's points filled in. */
+  winPoints: number;
+  tiePoints: number;
+  players: RoundCardMatchPlayer[];
+};
+
+/** One of the course's holes, all 18 of them: each match picks its own. */
+export type StandingHole = CupMatchScoringInput['holes'][number];
+export type StandingScore = CupMatchScoringInput['scores'][number];
+
+export type MatchStanding =
+  /** Kept hidden until the organiser finishes the round. */
+  | { state: 'hidden' }
+  /** The handicaps are not set, so nothing can be said. */
+  | { state: 'unknown' }
+  | { state: 'not_started' }
+  /** `lead` is side 1's; negative = side 2 is ahead. */
+  | { state: 'ongoing'; unit: StandingUnit; lead: number }
+  | {
+      state: 'decided';
+      unit: StandingUnit;
+      winnerSide: 1 | 2 | 'tied';
+      /** Holes or strokes between the sides. */
+      margin: number;
+      /** «2&1», «1up», «AS», or the two totals for strokes. */
+      formatted: string;
+    };
+
+/** Best ball on the fewest strokes is counted in strokes, every other match in holes. */
+export type StandingUnit = 'holes' | 'strokes';
+
+/** The side `userId` plays on, or `null` when they are not in the match. */
+export function sideOf(match: RoundCardMatch, userId: string): 1 | 2 | null {
+  return match.players.find((p) => p.userId === userId)?.team ?? null;
+}
+
+export function countsHole(match: Pick<RoundCardMatch, 'holes'>, holeNumber: number): boolean {
+  return holeNumber >= match.holes.from && holeNumber <= match.holes.to;
+}
+
+/**
+ * How the match stands after hole `through`. Later strokes are left out, so the
+ * hole page can say «Stillingen etter hull 4» and mean it.
+ */
+export function computeMatchStanding(
+  match: RoundCardMatch,
+  courseHoles: readonly StandingHole[],
+  scores: readonly StandingScore[],
+  through = 18,
+): MatchStanding {
+  if (match.scoreVisibility === 'reveal' && match.status !== 'finished') return { state: 'hidden' };
+  if (match.players.some((p) => p.courseHandicap === null)) return { state: 'unknown' };
+
+  // A withdrawn four-ball player is left out, as in the cup points (#1814).
+  const side = (team: 1 | 2) =>
+    match.players
+      .filter((p) => p.team === team)
+      .filter((p) => match.gameMode !== 'fourball_matchplay' || p.withdrawnAt === null)
+      .map((p) => ({
+        userId: p.userId,
+        courseHandicap: p.courseHandicap ?? 0,
+        rawCourseHandicap: p.rawCourseHandicap,
+        teeGender: p.teeGender,
+      }));
+  const input = {
+    side1: side(1),
+    side2: side(2),
+    holes: holesForRange(courseHoles, match.holes),
+    scores: scores.filter((s) => s.holeNumber <= through),
+  };
+
+  if (match.gameMode === 'best_ball') {
+    const run = runCupBestBall(input);
+    if (!run) return { state: 'unknown' };
+    if (run.holesPlayed === 0) return { state: 'not_started' };
+    const lead = run.side2Total - run.side1Total;
+    if (run.holesPlayed < input.holes.length) return { state: 'ongoing', unit: 'strokes', lead };
+    return {
+      state: 'decided',
+      unit: 'strokes',
+      winnerSide: lead > 0 ? 1 : lead < 0 ? 2 : 'tied',
+      margin: Math.abs(lead),
+      formatted: `${run.side1Total}–${run.side2Total}`,
+    };
+  }
+
+  const run = runCupMatchplay({
+    ...input,
+    gameId: match.id,
+    gameMode: match.gameMode,
+    modeConfig: match.modeConfig as CupMatchScoringInput['modeConfig'],
+  });
+  if (!run) return { state: 'unknown' };
+  if (run.result) {
+    const { winner, marginUp, formatted } = run.result;
+    return {
+      state: 'decided',
+      unit: 'holes',
+      winnerSide: winner === 'side1' ? 1 : winner === 'side2' ? 2 : 'tied',
+      margin: marginUp,
+      formatted,
+    };
+  }
+  if (run.holesPlayed === 0) return { state: 'not_started' };
+  return { state: 'ongoing', unit: 'holes', lead: run.holesUp };
+}
+
+/**
+ * The strokes a player gets on a hole in one match, or `null` when it cannot be
+ * said: they are not in the match, or the handicaps are not set yet.
+ */
+export function matchStrokesOnHole(
+  match: RoundCardMatch,
+  userId: string,
+  courseHoles: readonly StandingHole[],
+  holeNumber: number,
+): number | null {
+  const player = match.players.find((p) => p.userId === userId);
+  const strokeIndex = courseHoles.find((h) => h.number === holeNumber)?.strokeIndex;
+  if (!player || strokeIndex === undefined) return null;
+  if (match.players.some((p) => p.courseHandicap === null)) return null;
+  const mode = match.gameMode as GameMode;
+  const roster = match.players.map((p) => ({ ...p, teamNumber: p.team }));
+  const field = matchStrokeField(mode, roster, holesForRange(courseHoles, match.holes));
+  return strokesForHole(
+    matchStrokeHandicap(mode, match.modeConfig as GameModeConfig, player, field),
+    strokeIndex,
+  );
+}
+
+/**
+ * What a player's row on the hole page says about strokes, over all their
+ * matches on the hole. `null` = no match on the hole, or one cannot be said.
+ */
+export type SeatStrokes =
+  | { kind: 'same'; strokes: number }
+  /** Strokes in `matches` of the `of` matches, from `min` to `max` in each. */
+  | { kind: 'some'; min: number; max: number; matches: number; of: number };
+
+export function seatStrokesOnHole(
+  matches: readonly RoundCardMatch[],
+  userId: string,
+  courseHoles: readonly StandingHole[],
+  holeNumber: number,
+): SeatStrokes | null {
+  const perMatch = matches
+    .filter((m) => countsHole(m, holeNumber) && sideOf(m, userId) !== null)
+    .map((m) => matchStrokesOnHole(m, userId, courseHoles, holeNumber));
+  if (perMatch.length === 0 || perMatch.some((n) => n === null)) return null;
+  const strokes = perMatch as number[];
+  if (strokes.every((n) => n === strokes[0])) return { kind: 'same', strokes: strokes[0] };
+  const given = strokes.filter((n) => n !== 0);
+  return {
+    kind: 'some',
+    min: Math.min(...given),
+    max: Math.max(...given),
+    matches: given.length,
+    of: strokes.length,
+  };
+}
+
+export type SideResult = 'ahead' | 'level' | 'behind' | 'won' | 'tied' | 'lost';
+
+/** The standing seen from one side; `null` while there is none to see. */
+export function resultForSide(standing: MatchStanding, side: 1 | 2): SideResult | null {
+  if (standing.state === 'ongoing') {
+    const lead = side === 1 ? standing.lead : -standing.lead;
+    return lead > 0 ? 'ahead' : lead < 0 ? 'behind' : 'level';
+  }
+  if (standing.state === 'decided') {
+    if (standing.winnerSide === 'tied') return 'tied';
+    return standing.winnerSide === side ? 'won' : 'lost';
+  }
+  return null;
+}
+
+/** The decided matches added up for one player: «Vant 6 · likt 1 · tapte 3» and the points. */
+export function tallyStandings(
+  rows: readonly { match: RoundCardMatch; standing: MatchStanding; side: 1 | 2 }[],
+): { won: number; tied: number; lost: number; points: number } {
+  const tally = { won: 0, tied: 0, lost: 0, points: 0 };
+  for (const { match, standing, side } of rows) {
+    const result = resultForSide(standing, side);
+    if (result === 'won') {
+      tally.won += 1;
+      tally.points += match.winPoints;
+    } else if (result === 'tied') {
+      tally.tied += 1;
+      tally.points += match.tiePoints;
+    } else if (result === 'lost') {
+      tally.lost += 1;
+    }
+  }
+  return tally;
+}

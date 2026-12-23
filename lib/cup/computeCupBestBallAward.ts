@@ -1,5 +1,5 @@
 import { strokesForHole } from '@/lib/scoring/strokeAllocation';
-import { bestBallForHole, teamTotal } from '@/lib/scoring/modes/bestBall';
+import { bestBallForHole } from '@/lib/scoring/modes/bestBall';
 
 /**
  * Splittet-cup-dagens best-ball-cup-poeng (#1441, D4/D11): en av de fire
@@ -51,13 +51,30 @@ export type CupBestBallAwardResult = {
  * Returnerer `null` når en rettferdig sammenligning ikke er mulig:
  *  - `side1`/`side2` har ikke nøyaktig 2 spillere hver,
  *  - `holes` er tom, eller
- *  - ETT ELLER BEGGE lag mangler netto på minst ett hull (`teamTotal`s
- *    `missingHoles`-kontrakt — en partial sum kan ikke sammenlignes rettferdig
- *    mot en komplett sum).
+ *  - ETT ELLER BEGGE lag mangler netto på minst ett hull (en partial sum kan
+ *    ikke sammenlignes rettferdig mot en komplett sum).
  */
 export function computeCupBestBallAward(
   input: CupBestBallAwardInput,
 ): CupBestBallAwardResult | null {
+  const run = runCupBestBall(input);
+  if (!run || run.holesPlayed < input.holes.length) return null;
+
+  const formatted = `${run.side1Total}–${run.side2Total}`;
+  if (run.side1Total < run.side2Total) return { winnerSide: 1, formatted };
+  if (run.side2Total < run.side1Total) return { winnerSide: 2, formatted };
+  return { winnerSide: 'tied', formatted };
+}
+
+/**
+ * The two net team totals over the holes both teams have a score on: the
+ * standing while the match is played (#3174). A hole only one team has
+ * finished waits, or the other team would look ahead for having played less.
+ * `null` = a side does not have two players, or there are no holes.
+ */
+export function runCupBestBall(
+  input: CupBestBallAwardInput,
+): { side1Total: number; side2Total: number; holesPlayed: number } | null {
   if (input.side1.length !== 2 || input.side2.length !== 2) return null;
   if (input.holes.length === 0) return null;
 
@@ -66,26 +83,23 @@ export function computeCupBestBallAward(
     grossByKey.set(`${s.userId}#${s.holeNumber}`, s.gross);
   }
 
-  const teamNetTotal = (side: CupBestBallSidePlayer[]) => {
-    const holeRows = input.holes.map((hole) => {
-      const players = side.map((p) => {
-        const gross = grossByKey.get(`${p.userId}#${hole.number}`) ?? null;
-        const extraStrokes = strokesForHole(p.courseHandicap, hole.strokeIndex);
-        return { userId: p.userId, gross, extraStrokes };
-      });
-      const bb = bestBallForHole(players);
-      return { holeNumber: hole.number, teamNet: bb.teamNet };
-    });
-    return teamTotal(holeRows);
-  };
+  const teamNet = (side: CupBestBallSidePlayer[], hole: { number: number; strokeIndex: number }) =>
+    bestBallForHole(
+      side.map((p) => ({
+        userId: p.userId,
+        gross: grossByKey.get(`${p.userId}#${hole.number}`) ?? null,
+        extraStrokes: strokesForHole(p.courseHandicap, hole.strokeIndex),
+      })),
+    ).teamNet;
 
-  const t1 = teamNetTotal(input.side1);
-  const t2 = teamNetTotal(input.side2);
-
-  if (t1.missingHoles.length > 0 || t2.missingHoles.length > 0) return null;
-
-  const formatted = `${t1.total}–${t2.total}`;
-  if (t1.total < t2.total) return { winnerSide: 1, formatted };
-  if (t2.total < t1.total) return { winnerSide: 2, formatted };
-  return { winnerSide: 'tied', formatted };
+  const run = { side1Total: 0, side2Total: 0, holesPlayed: 0 };
+  for (const hole of input.holes) {
+    const net1 = teamNet(input.side1, hole);
+    const net2 = teamNet(input.side2, hole);
+    if (net1 === null || net2 === null) continue;
+    run.side1Total += net1;
+    run.side2Total += net2;
+    run.holesPlayed += 1;
+  }
+  return run;
 }

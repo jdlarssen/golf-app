@@ -1,0 +1,204 @@
+import { describe, it, expect } from 'vitest';
+import {
+  computeMatchStanding,
+  matchStrokesOnHole,
+  resultForSide,
+  seatStrokesOnHole,
+  tallyStandings,
+  type RoundCardMatch,
+} from './matchStanding';
+
+// Type A: the standing and the strokes of the matches on one scorecard (#3174).
+// Contract criteria 3 (overlapping matches), 10 (best ball both ways) and 16
+// (strokes in some matches, not all).
+
+/** 18 holes, par 4, stroke index = hole number. */
+const HOLES = Array.from({ length: 18 }, (_, i) => ({
+  number: i + 1,
+  par: 4,
+  strokeIndex: i + 1,
+  parByGender: { mens: 4, ladies: 4, juniors: 4 },
+}));
+
+type Card = Record<string, number[]>;
+const scores = (card: Card) =>
+  Object.entries(card).flatMap(([userId, strokes]) =>
+    strokes.map((gross, i) => ({ userId, holeNumber: i + 1, gross })),
+  );
+
+const HANDICAPS: Record<string, number> = { selma: 0, aksel: 0, tuva: 0, even: 0 };
+
+function match(
+  gameMode: string,
+  from: number,
+  to: number,
+  side1: string[],
+  side2: string[],
+  over: Partial<RoundCardMatch> & { handicaps?: Record<string, number | null> } = {},
+): RoundCardMatch {
+  const { handicaps = HANDICAPS, ...rest } = over;
+  const player = (team: 1 | 2) => (userId: string) => ({
+    userId,
+    team,
+    courseHandicap: handicaps[userId] ?? null,
+    rawCourseHandicap: handicaps[userId] ?? null,
+    teeGender: 'mens',
+    withdrawnAt: null,
+  });
+  return {
+    id: `${gameMode}-${from}-${to}-${side1}-${side2}`,
+    gameMode,
+    modeConfig:
+      gameMode === 'best_ball'
+        ? { kind: gameMode, team_size: 2, teams_count: 2 }
+        : {
+            kind: gameMode,
+            match_strokes: 'difference',
+            par_strokes: 'difference',
+            ...(gameMode === 'fourball_matchplay' ? { allowance_pct: 90 } : {}),
+          },
+    holes: { from, to },
+    status: 'active',
+    scoreVisibility: 'live',
+    winPoints: 1,
+    tiePoints: 0.5,
+    players: [...side1.map(player(1)), ...side2.map(player(2))],
+    ...rest,
+  };
+}
+
+const standing = (m: RoundCardMatch, card: Card, through = 18) =>
+  computeMatchStanding(m, HOLES, scores(card), through);
+
+describe('computeMatchStanding', () => {
+  it('overlapping matches read the same strokes and get their own result', () => {
+    // Selma wins holes 1-3, Even wins 4-6.
+    const card = { selma: [3, 3, 3, 5, 5, 5], even: [4, 4, 4, 4, 4, 4] };
+    expect(standing(match('singles_matchplay', 1, 3, ['selma'], ['even']), card)).toMatchObject({
+      state: 'decided', winnerSide: 1, formatted: '2&1',
+    });
+    expect(standing(match('singles_matchplay', 1, 6, ['selma'], ['even']), card)).toMatchObject({
+      state: 'decided', winnerSide: 'tied',
+    });
+    expect(standing(match('singles_matchplay', 4, 6, ['selma'], ['even']), card)).toMatchObject({
+      state: 'decided', winnerSide: 2,
+    });
+    expect(standing(match('singles_matchplay', 1, 18, ['selma'], ['even']), card)).toEqual({
+      state: 'ongoing', unit: 'holes', lead: 0,
+    });
+  });
+
+  it('counts only the holes up to the one asked for', () => {
+    const card = { selma: [3, 3, 5, 5], even: [4, 4, 4, 4] };
+    const m = match('singles_matchplay', 1, 9, ['selma'], ['even']);
+    expect(standing(m, card, 2)).toEqual({ state: 'ongoing', unit: 'holes', lead: 2 });
+    expect(standing(m, card, 4)).toEqual({ state: 'ongoing', unit: 'holes', lead: 0 });
+    expect(standing(m, card, 0)).toEqual({ state: 'not_started' });
+  });
+
+  it('best ball by holes and by strokes can have different winners', () => {
+    // Side 1 wins two holes by one stroke, side 2 wins one hole by three.
+    const card = { selma: [3, 3, 7], aksel: [6, 6, 7], tuva: [4, 4, 4], even: [6, 6, 6] };
+    const sides = [['selma', 'aksel'], ['tuva', 'even']] as const;
+    expect(
+      standing(match('fourball_matchplay', 1, 3, [...sides[0]], [...sides[1]]), card),
+    ).toMatchObject({ state: 'decided', winnerSide: 1 });
+    expect(standing(match('best_ball', 1, 3, [...sides[0]], [...sides[1]]), card)).toEqual({
+      state: 'decided', unit: 'strokes', winnerSide: 2, margin: 1, formatted: '13–12',
+    });
+    expect(standing(match('best_ball', 1, 9, [...sides[0]], [...sides[1]]), card)).toEqual({
+      state: 'ongoing', unit: 'strokes', lead: -1,
+    });
+  });
+
+  it('a hidden match says nothing until it is finished', () => {
+    const card = { selma: [3, 3, 3], even: [4, 4, 4] };
+    const hidden = { scoreVisibility: 'reveal' } as const;
+    expect(standing(match('singles_matchplay', 1, 3, ['selma'], ['even'], hidden), card)).toEqual({
+      state: 'hidden',
+    });
+    expect(
+      standing(match('singles_matchplay', 1, 3, ['selma'], ['even'], { ...hidden, status: 'finished' }), card),
+    ).toMatchObject({ state: 'decided' });
+  });
+
+  it('handicaps that are not set yet give no standing, never one on zero strokes', () => {
+    const card = { selma: [4], even: [5] };
+    const m = match('singles_matchplay', 1, 9, ['selma'], ['even'], { handicaps: { selma: 0, even: null } });
+    expect(standing(m, card)).toEqual({ state: 'unknown' });
+  });
+});
+
+describe('strokes on a hole', () => {
+  // Singles from the difference: even gets 4 on selma, tuva gets 2.
+  const handicaps = { selma: 10, aksel: 12, tuva: 12, even: 14 };
+  const h = { handicaps };
+
+  it('are worked out per match, from the lowest in that match', () => {
+    const vsSelma = match('singles_matchplay', 1, 18, ['selma'], ['even'], h);
+    const vsAksel = match('singles_matchplay', 1, 18, ['aksel'], ['even'], h);
+    expect(matchStrokesOnHole(vsSelma, 'even', HOLES, 4)).toBe(1);
+    expect(matchStrokesOnHole(vsAksel, 'even', HOLES, 4)).toBe(0);
+    expect(matchStrokesOnHole(vsSelma, 'selma', HOLES, 4)).toBe(0);
+  });
+
+  it('the same in every match is one number', () => {
+    const matches = [
+      match('singles_matchplay', 1, 9, ['selma'], ['even'], h),
+      match('singles_matchplay', 1, 6, ['aksel'], ['even'], h),
+    ];
+    expect(seatStrokesOnHole(matches, 'even', HOLES, 2)).toEqual({ kind: 'same', strokes: 1 });
+    expect(seatStrokesOnHole(matches, 'even', HOLES, 6)).toEqual({ kind: 'same', strokes: 0 });
+  });
+
+  it('different numbers say how many matches, counting only matches on the hole', () => {
+    const matches = [
+      match('singles_matchplay', 1, 9, ['selma'], ['even'], h),
+      match('singles_matchplay', 1, 6, ['aksel'], ['even'], h),
+      match('singles_matchplay', 10, 18, ['selma'], ['even'], h),
+    ];
+    expect(seatStrokesOnHole(matches, 'even', HOLES, 4)).toEqual({
+      kind: 'some', min: 1, max: 1, matches: 1, of: 2,
+    });
+  });
+
+  it('one stroke in one match and two in another is a span', () => {
+    const matches = [
+      match('singles_matchplay', 1, 9, ['selma'], ['even'], { handicaps: { selma: 0, even: 20 } }),
+      match('singles_matchplay', 1, 9, ['aksel'], ['even'], { handicaps: { aksel: 10, even: 20 } }),
+    ];
+    expect(seatStrokesOnHole(matches, 'even', HOLES, 1)).toEqual({
+      kind: 'some', min: 1, max: 2, matches: 2, of: 2,
+    });
+  });
+
+  it('no match on the hole, or a handicap not set yet, is unknown', () => {
+    const m = match('singles_matchplay', 1, 3, ['selma'], ['even'], { handicaps: { selma: 0, even: null } });
+    expect(seatStrokesOnHole([m], 'even', HOLES, 1)).toBeNull();
+    expect(seatStrokesOnHole([m], 'even', HOLES, 9)).toBeNull();
+  });
+});
+
+describe('for one side', () => {
+  it('turns the lead and the winner round for side 2', () => {
+    expect(resultForSide({ state: 'ongoing', unit: 'holes', lead: 2 }, 2)).toBe('behind');
+    expect(resultForSide({ state: 'ongoing', unit: 'holes', lead: 0 }, 1)).toBe('level');
+    expect(
+      resultForSide({ state: 'decided', unit: 'holes', winnerSide: 2, margin: 3, formatted: '3&2' }, 2),
+    ).toBe('won');
+  });
+
+  it('adds up won, tied and lost, with the points of each match', () => {
+    const won = { state: 'decided', unit: 'holes', winnerSide: 1, margin: 1, formatted: '1up' } as const;
+    const tied = { state: 'decided', unit: 'holes', winnerSide: 'tied', margin: 0, formatted: 'AS' } as const;
+    const m = match('singles_matchplay', 1, 9, ['selma'], ['even'], { winPoints: 2, tiePoints: 1 });
+    expect(
+      tallyStandings([
+        { match: m, standing: won, side: 1 },
+        { match: m, standing: tied, side: 1 },
+        { match: m, standing: won, side: 2 },
+        { match: m, standing: { state: 'not_started' }, side: 1 },
+      ]),
+    ).toEqual({ won: 1, tied: 1, lost: 1, points: 3 });
+  });
+});
