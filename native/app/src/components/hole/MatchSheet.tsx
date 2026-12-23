@@ -4,6 +4,7 @@
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useReduceMotion } from '../../lib/useReduceMotion';
 import type { HoleMatches } from '../../lib/roundMatches';
+import { useStackedText } from '../../lib/useStackedText';
 import {
   ROUND_MATCH_TEXT,
   capitalized,
@@ -27,6 +28,7 @@ export function MatchSheet({
   const { colors, scheme } = useTheme();
   const insets = useWindowInsets();
   const reduceMotion = useReduceMotion();
+  const stacked = useStackedText();
   return (
     <Modal
       visible
@@ -50,7 +52,7 @@ export function MatchSheet({
           testID="match-sheet"
         >
           <View style={[styles.grabber, { backgroundColor: sheetGrabber(scheme) }]} />
-          <ScrollView style={styles.scroll} bounces={false}>
+          <ScrollView style={styles.scroll} bounces={false} testID="match-sheet-scroll">
             <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
               {sheetTitle(holeNumber)}
             </Text>
@@ -66,10 +68,10 @@ export function MatchSheet({
                     key={row.match.id}
                     accessible
                     accessibilityLabel={[row.type, holes, row.against, result, row.strokes].join(', ')}
-                    style={[styles.row, i > 0 && [styles.ruled, { borderTopColor: colors.border }]]}
+                    style={[styles.row, stacked && styles.stacked, i > 0 && [styles.ruled, { borderTopColor: colors.border }]]}
                     testID={`match-sheet-row-${row.match.id}`}
                   >
-                    <View style={styles.what}>
+                    <View style={stacked ? null : styles.what}>
                       <Text style={[styles.type, { color: colors.text }]}>
                         {row.type}
                         <Text style={[styles.holes, { color: colors.muted }]}>{` · ${holes}`}</Text>
@@ -114,7 +116,6 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 14 },
   row: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     columnGap: 10,
     minHeight: 72,
@@ -123,7 +124,8 @@ const styles = StyleSheet.create({
   },
   ruled: { borderTopWidth: 1 },
   // Med stor tekst går stillingen ned under navnene i stedet for å klemme dem.
-  what: { flexGrow: 1, flexShrink: 1, flexBasis: 200 },
+  stacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  what: { flex: 1, minWidth: 0 },
   type: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   holes: { fontFamily: FONTS.sans },
   small: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },
@@ -138,5 +140,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeText: { ...interLine(16, 20), fontFamily: FONTS.sansSemiBold },
+  closeText: { ...interLine(16, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
 });

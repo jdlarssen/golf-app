@@ -3,6 +3,7 @@
 // kort. Mange matcher står som rader i ett kort, og resten foldes sammen.
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useStackedText } from '../../lib/useStackedText';
 import { FONTS, TAP, fraunces, interLine, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
@@ -26,14 +27,15 @@ export type MatchRowProps = {
 /** `card` = sitt eget kort. `row` = en rad i et kort, med strek over. */
 export function MatchRow({ variant, ...row }: MatchRowProps & { variant: 'card' | 'row' }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   const card = variant === 'card';
   const frame = card
     ? [styles.card, styles.cardRow, { backgroundColor: colors.surface, borderColor: colors.border }]
     : [styles.row];
   const spoken = [row.what, row.whoSpoken, row.right, row.sub].filter(Boolean).join(', ');
   const body = (
-    <>
-      <View style={styles.text}>
+    <View style={stacked ? styles.bodyStacked : styles.body}>
+      <View style={stacked ? null : styles.text}>
         <Text style={[card ? styles.what : styles.whatRow, { color: colors.muted }]}>{row.what}</Text>
         <Text style={[card ? styles.who : styles.whoRow, { color: colors.text }]}>{row.who}</Text>
         {card && row.sub ? <Text style={[styles.sub, { color: colors.muted }]}>{row.sub}</Text> : null}
@@ -42,15 +44,15 @@ export function MatchRow({ variant, ...row }: MatchRowProps & { variant: 'card' 
         <Text
           style={
             card && row.rightIsText
-              ? [styles.status, { color: colors.text }]
-              : [styles.result, { color: colors.primary }]
+              ? [styles.status, stacked && styles.under, { color: colors.text }]
+              : [styles.result, stacked && styles.under, { color: colors.primary }]
           }
           testID={`${row.testID}-result`}
         >
           {row.right}
         </Text>
       ) : null}
-    </>
+    </View>
   );
   if (!row.onOpen) {
     return (
@@ -98,6 +100,7 @@ export function FoldCard({
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
+  const stacked = useStackedText();
   return (
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Tap
@@ -108,11 +111,15 @@ export function FoldCard({
         style={styles.fold}
         testID={testID}
       >
-        <View style={styles.text}>
-          <Text style={[styles.foldTitle, { color: colors.text }]}>{title}</Text>
-          {sub ? <Text style={[styles.whatRow, { color: colors.muted }]}>{sub}</Text> : null}
+        <View style={stacked ? styles.bodyStacked : styles.body}>
+          <View style={stacked ? null : styles.text}>
+            <Text style={[styles.foldTitle, { color: colors.text }]}>{title}</Text>
+            {sub ? <Text style={[styles.whatRow, { color: colors.muted }]}>{sub}</Text> : null}
+          </View>
+          {right ? (
+            <Text style={[styles.result, stacked && styles.under, { color: colors.primary }]}>{right}</Text>
+          ) : null}
         </View>
-        {right ? <Text style={[styles.result, { color: colors.primary }]}>{right}</Text> : null}
         <ChevronIcon direction={open ? 'up' : 'down'} color={colors.primary} size={16} strokeWidth={2} />
       </Tap>
       {open
@@ -140,13 +147,17 @@ const styles = StyleSheet.create({
   cardRow: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 12 },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 12 },
   ruled: { borderTopWidth: 1 },
+  body: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  // Med stor tekst står resultatet under navnene, og navnene får hele bredden.
+  bodyStacked: { flex: 1, minWidth: 0, gap: 2 },
+  under: { maxWidth: '100%', textAlign: 'left' },
   text: { flex: 1, minWidth: 0 },
   what: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   whatRow: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },
   who: { ...fraunces(500, 15, 20, { multiline: true }) },
   whoRow: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   sub: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans },
-  // Aldri mer enn halve raden: med stor tekst brytes resultatet, ikke navnene.
+  // Aldri mer enn halve raden, så navnene får plass.
   result: { ...fraunces(500, 18, 24), flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
   status: { ...interLine(13, 18), fontFamily: FONTS.sansSemiBold, flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
   fold: { minHeight: Math.max(56, TAP), flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingHorizontal: 12 },

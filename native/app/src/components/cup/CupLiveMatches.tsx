@@ -8,6 +8,7 @@ import { CUP_APP_TEXT, CUP_TEXT, cupPoints } from '../../lib/cupCopy';
 import { myCardLine, showAll, type CupLiveModel, type LiveGroup, type LiveRow } from '../../lib/cupLive';
 import { formatMessage } from '../../lib/kavalkadeCopy';
 import { pointsText } from '../../lib/roundMatchesCopy';
+import { useStackedText } from '../../lib/useStackedText';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
 import { Tap } from '../Tap';
@@ -57,7 +58,7 @@ export function CupLiveMatches({
 
   if (!model.many) {
     return (
-      <View style={styles.list}>
+      <View style={[styles.list, styles.few]}>
         {mine.length > 0 ? <MatchHeading>{CUP_APP_TEXT.mineHeading}</MatchHeading> : null}
         {mine.map((row) => (
           <Row key={row.match.gameId} row={row} variant="card" open={open} />
@@ -73,7 +74,7 @@ export function CupLiveMatches({
   }
 
   return (
-    <View style={styles.list}>
+    <View style={[styles.list, styles.many]}>
       {myCards.map((card) => (
         <Tap
           key={card.gameId}
@@ -153,11 +154,12 @@ export function CupLiveSideAwards({
   teamName: (team: 1 | 2) => string;
 }) {
   const { colors } = useTheme();
+  const stacked = useStackedText();
   const rows = awards.flatMap((group) => group.rows);
   if (rows.length === 0) return null;
   const waiting = rows.some((row) => (row.kind === 'gir' ? !row.registered : row.outcome === 'unregistered'));
   return (
-    <View style={styles.list} testID="cup-live-side-awards">
+    <View style={[styles.list, styles.few]} testID="cup-live-side-awards">
       <MatchHeading>{CUP_APP_TEXT.sideHeading}</MatchHeading>
       <RowCard>
         {rows.map((row) => {
@@ -167,8 +169,8 @@ export function CupLiveSideAwards({
               : '';
           const outcome = sideOutcome(row, teamName);
           return (
-            <View key={row.id} style={styles.side}>
-              <View style={styles.doorText}>
+            <View key={row.id} style={[styles.side, stacked && styles.sideStacked]}>
+              <View style={stacked ? null : styles.doorText}>
                 <Text style={[styles.sideName, { color: colors.text }]}>
                   {`${SIDE_KIND[row.kind]} · ${formatMessage(CUP_TEXT.holeShort, { n: row.holeNumber })}${slot}`}
                 </Text>
@@ -188,6 +190,9 @@ export function CupLiveSideAwards({
 
 const styles = StyleSheet.create({
   list: { gap: 8 },
+  // Avstanden til det over: 18 pt til en overskrift, 12 pt til et kort.
+  few: { marginTop: 8 },
+  many: { marginTop: 12 },
   mot: { ...interLine(12, 16), fontFamily: FONTS.sans },
   door: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingHorizontal: 12, borderWidth: 1, borderRadius: 14 },
   doorText: { flex: 1, minWidth: 0 },
@@ -195,6 +200,7 @@ const styles = StyleSheet.create({
   sub: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },
   all: { minHeight: 56, justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 12 },
   side: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 12 },
+  sideStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
   sideName: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sans },
   later: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans, marginTop: -2 },
 });

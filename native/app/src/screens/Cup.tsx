@@ -193,7 +193,7 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
           </Text>
         ) : null}
         {finished ? null : (
-          <Text style={[styles.line, { color: colors.muted }]} testID="cup-progress">
+          <Text style={[styles.line, live ? styles.lineTight : null, { color: colors.muted }]} testID="cup-progress">
             {matchesSummary(view.progress)}
           </Text>
         )}
@@ -272,6 +272,7 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
           names={[view.team1Name, view.team2Name]}
           points={[score.team1, score.team2]}
           compact={live?.many}
+          live
         />
       ) : null}
       {!finished && !stale && !score ? (
@@ -457,6 +458,8 @@ const styles = StyleSheet.create({
   title: { ...fraunces(500, 26, 30, { multiline: true }) },
   pill: { flexDirection: 'row' },
   line: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },
+  // #3174 (tegning 7): linjene om poeng og matcher står tett.
+  lineTight: { marginTop: -6 },
   pending: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans, paddingTop: 4 },
   note: { borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginTop: 4, marginBottom: 4 },
   noteText: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },

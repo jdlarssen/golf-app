@@ -31,11 +31,14 @@ export function TeamScores({
   points,
   winner = null,
   compact = false,
+  live = false,
 }: {
   names: readonly [string, string];
   points: readonly [number, number];
   winner?: 1 | 2 | null;
   compact?: boolean;
+  /** Poengene mens runden går, med tegningens tekstfarge. */
+  live?: boolean;
 }) {
   const { colors } = useTheme();
   return (
@@ -53,7 +56,7 @@ export function TeamScores({
           testID={`cup-team-${team}`}
         >
           <Text style={[styles.teamName, { color: colors.muted }]}>{names[team - 1]}</Text>
-          <Text style={[compact ? styles.teamPointsCompact : styles.teamPoints, { color: colors.primary }]}>
+          <Text style={[compact ? styles.teamPointsCompact : styles.teamPoints, { color: live ? colors.text : colors.primary }]}>
             {cupPoints(points[team - 1]!)}
           </Text>
         </View>
