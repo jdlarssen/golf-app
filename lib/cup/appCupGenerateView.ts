@@ -1,5 +1,7 @@
 import type { PairingStrategy } from './cupPairing';
 import type { CupSessionFormat } from './cupTemplates';
+import type { RoundSetup } from './roundBuild';
+import type { SavedRound } from './roundDraft';
 import type { CupBatchMatch, WizardPlayer, WizardTeeBox } from './matchPlan';
 
 /**
@@ -15,6 +17,8 @@ export type AppCupGeneratePlan = {
   presetId: string;
   customSessions: CupSessionFormat[];
   strategy: PairingStrategy;
+  /** Cupens starttid, ISO. `null`: ikke satt. */
+  teeOffAt: string | null;
 };
 
 export type AppCupGenerateView = {
@@ -29,6 +33,10 @@ export type AppCupGenerateView = {
   existingMatchCount: number;
   plan: AppCupGeneratePlan | null;
   players: WizardPlayer[];
+  /** Én per premie: to vinnere på nærmest pinnen er to. */
+  sideAwards: { kind: 'ctp' | 'ld' | 'gir'; points: number }[];
+  /** Runden arrangøren har bygget av matcher (#3174). `null`: ingen. */
+  round: SavedRound | null;
 };
 
 /**
@@ -39,4 +47,14 @@ export type AppCupGenerateView = {
 export type CupMatchesBody = {
   matches: CupBatchMatch[];
   expectedExisting: number;
+};
+
+/**
+ * `POST /api/cup/{id}/generate` (#3174). `replaces` er rundekortene skjermen viste da du
+ * åpnet den, og de går ut når den nye runden er skrevet. Har cupen andre rundekort, svarer
+ * ruta `round_changed` og skriver ingenting.
+ */
+export type CupRoundBody = {
+  setup: RoundSetup;
+  replaces: string[];
 };

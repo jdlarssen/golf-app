@@ -11,6 +11,8 @@
  * er kun et genererings-tids-konsept og lagres ikke i databasen.
  */
 
+import { newGame, type DraftGame } from './roundDraft';
+
 export type CupSessionFormat =
   | 'foursomes_matchplay'
   | 'fourball_matchplay'
@@ -70,6 +72,40 @@ export const CUP_PRESETS: CupPreset[] = [
     minPerTeam: 2,
   },
 ];
+
+export type RoundTemplate = {
+  /** The preset it stands for in `tournament_plans.preset_id`. */
+  presetId: 'fourball-singler' | 'singler';
+  name: string;
+  description: string;
+  games: readonly DraftGame[];
+};
+
+/**
+ * The templates in the app (#3174): rounds the organiser can use as they are,
+ * or change. The web keeps the presets above. The two with team ball («Klassisk
+ * cup» and «Splittet cup-dag») are not here before the app can keep score for
+ * team ball in a built round.
+ */
+export const ROUND_TEMPLATES: readonly RoundTemplate[] = [
+  {
+    presetId: 'fourball-singler',
+    name: 'Best ball + singler',
+    description: 'Best ball og singler på hver ni. Nye motstandere i singlene etter hull 9.',
+    games: [newGame('best-ball', 'bestBall', 9), newGame('singler', 'singles', 9)],
+  },
+  {
+    presetId: 'singler',
+    name: 'Bare singler',
+    description: 'Alle møter én motstander over 18 hull.',
+    games: [newGame('singler', 'singles', 18)],
+  },
+];
+
+/** The cups the app sets up as a round of matches. The others keep the wizard. */
+export function isRoundPreset(presetId: string): boolean {
+  return ROUND_TEMPLATES.some((template) => template.presetId === presetId);
+}
 
 /**
  * Hvor mange matcher et format kan fylle gitt lagstørrelse. Singles bruker én

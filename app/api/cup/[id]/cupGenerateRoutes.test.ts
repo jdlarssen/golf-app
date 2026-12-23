@@ -23,6 +23,7 @@ let gamesError: { message: string } | null;
 
 function respond(op: QueryOp): QueryResponse {
   if (op.table === 'tournaments') return { data: cupRow, error: null };
+  if (op.table === 'tournament_side_awards') return { data: [{ kind: 'ctp', points: 1 }] };
   if (op.table === 'games') return { data: null, count: gameCount, error: gamesError } as QueryResponse;
   throw new Error(`ruta leser ikke ${op.table} med admin-klienten`);
 }
@@ -41,6 +42,8 @@ vi.mock('@/lib/api/appAuth', async (importOriginal) => {
 
 const core = vi.hoisted(() => ({
   generateCupMatchesCore: vi.fn(),
+  generateCupRoundCore: vi.fn(),
+  loadSavedRound: vi.fn(),
   revalidateCupGenerated: vi.fn(),
   startTournamentCore: vi.fn(),
   revalidateCupStarted: vi.fn(),
@@ -48,16 +51,19 @@ const core = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/cup/generateMatchesCore', () => ({
   generateCupMatchesCore: core.generateCupMatchesCore,
+  generateCupRoundCore: core.generateCupRoundCore,
   revalidateCupGenerated: core.revalidateCupGenerated,
 }));
 vi.mock('@/lib/cup/startTournamentCore', () => ({
   startTournamentCore: core.startTournamentCore,
   revalidateCupStarted: core.revalidateCupStarted,
 }));
+vi.mock('@/lib/cup/loadSavedRound', () => ({ loadSavedRound: core.loadSavedRound }));
 vi.mock('@/lib/cup/loadCupGenerateInput', () => ({ loadCupGenerateInput: core.loadCupGenerateInput }));
 
 import { NextRequest } from 'next/server';
-import { GET as generate } from './generate/route';
+import { MAX_PERSONAL_CUP_MATCHES } from '@/lib/cup/limits';
+import { GET as generate, POST as saveRound } from './generate/route';
 import { POST as matches } from './matches/route';
 import { POST as start } from './start/route';
 
@@ -84,11 +90,21 @@ const params = { params: Promise.resolve({ id: CUP }) };
 const MATCH = { id: 'singles_matchplay-1', format: 'singles_matchplay', label: 'Singel 1', side1: [A], side2: [B], segment: 'full' };
 const BODY = { matches: [MATCH], expectedExisting: 0 };
 const callMatches = (body: unknown = BODY) => matches(request(token, 'POST', body), params);
+const PLAYERS = [A, B].map((userId, i) => ({ userId, team: i + 1 }));
+const ROUND_MATCH = { id: 'm', type: 'singles_matchplay', holes: { from: 1, to: 9 }, winPoints: 1, tiePoints: 0.5, allowancePct: 100 };
+const SETUP = {
+  teamBall: [],
+  matches: [ROUND_MATCH],
+  groups: [{ players: PLAYERS, sides: { m: { side1: [A], side2: [B] } } }],
+};
+const ROUND_BODY = { setup: SETUP, replaces: [B] };
+const callRound = (body: unknown = ROUND_BODY) => saveRound(request(token, 'POST', body), params);
 const callStart = () => start(request(token, 'POST'), params);
 const callGenerate = () => generate(request(token, 'GET'), params);
 
 const ROUTES = [
   ['GET generate', callGenerate],
+  ['POST generate', () => callRound()],
   ['POST matches', () => callMatches()],
   ['POST start', callStart],
 ] as const;
@@ -101,6 +117,7 @@ const INPUT = {
   presetId: 'singler',
   customSessions: [],
   strategy: 'handicap',
+  teeOffAt: '2027-06-01T08:00:00Z',
 };
 
 beforeEach(() => {
@@ -111,6 +128,8 @@ beforeEach(() => {
   gamesError = null;
   asManager();
   core.generateCupMatchesCore.mockResolvedValue({ ok: true, groupId: null });
+  core.generateCupRoundCore.mockResolvedValue({ ok: true, groupId: null });
+  core.loadSavedRound.mockResolvedValue(null);
   core.startTournamentCore.mockResolvedValue({ ok: true });
   core.loadCupGenerateInput.mockResolvedValue(INPUT);
 });
@@ -121,6 +140,7 @@ describe('portene', () => {
     const res = await call();
     expect(res.status).toBe(401);
     expect(core.generateCupMatchesCore).not.toHaveBeenCalled();
+    expect(core.generateCupRoundCore).not.toHaveBeenCalled();
     expect(core.startTournamentCore).not.toHaveBeenCalled();
   });
 
@@ -131,6 +151,7 @@ describe('portene', () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: 'not_manager' });
     expect(core.generateCupMatchesCore).not.toHaveBeenCalled();
+    expect(core.generateCupRoundCore).not.toHaveBeenCalled();
     expect(core.startTournamentCore).not.toHaveBeenCalled();
   });
 
@@ -151,7 +172,7 @@ describe('GET generate', () => {
       status: 'draft',
       team1Name: 'Team Nord',
       team2Name: 'Team Sør',
-      matchCap: 36,
+      matchCap: MAX_PERSONAL_CUP_MATCHES,
       existingMatchCount: 3,
       plan: {
         courseName: 'Stiklestad',
@@ -160,8 +181,11 @@ describe('GET generate', () => {
         presetId: 'singler',
         customSessions: [],
         strategy: 'handicap',
+        teeOffAt: '2027-06-01T08:00:00Z',
       },
       players: INPUT.participants,
+      sideAwards: [{ kind: 'ctp', points: 1 }],
+      round: null,
     });
   });
 
@@ -234,6 +258,47 @@ describe('POST matches', () => {
   ] as const)('koden %s blir %s', async (code, status) => {
     core.generateCupMatchesCore.mockResolvedValue({ error: code });
     const res = await callMatches();
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error: code });
+    expect(core.revalidateCupGenerated).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST generate (#3174)', () => {
+  it('writes the round with the organiser’s own client, and refreshes the cup pages', async () => {
+    const res = await callRound();
+    expect(res.status).toBe(200);
+    const [client, input] = core.generateCupRoundCore.mock.calls[0];
+    expect(client).toBe(caller);
+    expect(input).toEqual({ tournamentId: CUP, userId: MANAGER, isAdmin: false, setup: SETUP, replaces: [B] });
+    expect(core.revalidateCupGenerated).toHaveBeenCalledWith(CUP, null);
+  });
+
+  it.each([
+    ['no setup', { replaces: [] }],
+    ['no list of what it replaces', { setup: SETUP }],
+    ['a scorecard that is no id', { setup: SETUP, replaces: ['x'] }],
+  ])('400 %s', async (_name, body) => {
+    expect((await callRound(body)).status).toBe(400);
+    expect(core.generateCupRoundCore).not.toHaveBeenCalled();
+  });
+
+  it('a setup the rules refuse comes back with the reason', async () => {
+    core.generateCupRoundCore.mockResolvedValue({ error: 'invalid_round_setup', message: 'Fordi.' });
+    const res = await callRound();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'invalid_round_setup', message: 'Fordi.' });
+  });
+
+  it.each([
+    ['round_changed', 409],
+    ['round_started', 409],
+    ['team_ball_not_ready', 409],
+    ['too_many_matches', 409],
+    ['insert_failed', 500],
+  ] as const)('%s gives %s', async (code, status) => {
+    core.generateCupRoundCore.mockResolvedValue({ error: code });
+    const res = await callRound();
     expect(res.status).toBe(status);
     expect(await res.json()).toEqual({ error: code });
     expect(core.revalidateCupGenerated).not.toHaveBeenCalled();

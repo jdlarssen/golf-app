@@ -6,6 +6,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { ALLOWANCE_DEFAULTS } from './allowance';
 import type { CupAllowancePcts } from './cupMatchAllowance';
 import {
+  deleteCupGames,
   hasValidSourceMatches,
   insertCupMatches,
   teeRatingsFrom,
@@ -13,6 +14,7 @@ import {
   type CupBatchMatch,
 } from './insertCupMatches';
 import { validateRoundSetup, type RoundSetup } from './roundBuild';
+import { roundGameId } from './roundGameId';
 import { buildRoundInserts, type CupInsertMatch } from './roundPlan';
 import { chunks } from '@/lib/stats/chunks';
 import { exceedsPersonalMatchCap, exceedsPersonalPlayerCap } from './limits';
@@ -47,32 +49,110 @@ export async function generateCupMatchesCore(
     }
   }
 
-  return writeCupGames(caller, { tournamentId, userId, isAdmin, matches });
+  const outcome = await writeCupGames(caller, { tournamentId, userId, isAdmin, matches });
+  return 'error' in outcome ? outcome : { ok: true, groupId: outcome.groupId };
 }
 
+/** `message` is the rule's own sentence, for the screen. */
+export type CupRoundError = CupBatchError & { message?: string };
+
 /**
- * A round built from matches on any holes (#3174): one scorecard per group and
- * the matches that read it, under the same gates as the wizard's own batch.
+ * The cup's round becomes this setup (#3174): one scorecard per group and the
+ * matches that read it, under the same gates as the wizard's own batch.
+ *
+ * `replaces` is the scorecards the organiser had in front of them. The new round
+ * is written before those are deleted, so a failure leaves the old round
+ * standing. A cup has one built round, so if the scorecards are others than
+ * the organiser saw, nothing is written: a second tap, a lost answer or a
+ * co-organiser got there first. Two requests at the same time both pass that
+ * check, and the ids stop the second one (`roundGameId`).
  *
  * Team ball comes later in the case, so a setup with it is refused here rather
  * than written as something the hole page cannot keep score for.
  */
 export async function generateCupRoundCore(
   caller: SupabaseClient<Database>,
-  input: { tournamentId: string; userId: string; isAdmin: boolean; setup: RoundSetup },
-): Promise<{ ok: true; groupId: string | null } | CupBatchError> {
-  const { setup, ...who } = input;
+  input: {
+    tournamentId: string;
+    userId: string;
+    isAdmin: boolean;
+    setup: RoundSetup;
+    replaces: readonly string[];
+  },
+): Promise<{ ok: true; groupId: string | null } | CupRoundError> {
+  const { setup, replaces, ...who } = input;
+  const { tournamentId } = who;
   if (setup.teamBall.length > 0) return { error: 'team_ball_not_ready' };
   if (setup.groups.length === 0) return { error: 'no_matches' };
-  if (validateRoundSetup(setup).length > 0) return { error: 'invalid_round_setup' };
-  return writeCupGames(caller, { ...who, matches: buildRoundInserts(setup) });
+  const [broken] = validateRoundSetup(setup);
+  if (broken) return { error: 'invalid_round_setup', message: broken.message };
+
+  const admin = getAdminClient();
+  const { data: cards, error: cardsError } = await admin
+    .from('games')
+    .select('id, status')
+    .eq('tournament_id', tournamentId)
+    .eq('is_round_card', true);
+  if (cardsError) {
+    console.error('[cup] generateCupRound scorecards read failed', { tournamentId, error: cardsError });
+    return { error: 'insert_failed' };
+  }
+  if (cards.length !== replaces.length || cards.some((c) => !replaces.includes(c.id))) {
+    return { error: 'round_changed' };
+  }
+  if (cards.some((c) => c.status !== 'scheduled')) return { error: 'round_started' };
+
+  const outcome = await writeCupGames(caller, {
+    ...who,
+    matches: buildRoundInserts(setup),
+    replaces,
+    gameIdOf: (planId) => roundGameId(tournamentId, replaces, planId),
+  });
+  if ('error' in outcome) {
+    return outcome.error === 'already_written' ? { error: 'round_changed' } : outcome;
+  }
+  if (replaces.length === 0) return { ok: true, groupId: outcome.groupId };
+
+  // The admin client: a co-organiser cannot delete games another one made. The
+  // route has checked that the caller runs the cup, and the filters keep the
+  // delete to this cup's own scorecards that have not started. A scorecard
+  // takes its matches with it (0151).
+  const { data: removed, error: removeError } = await admin
+    .from('games')
+    .delete()
+    .in('id', [...replaces])
+    .eq('tournament_id', tournamentId)
+    .eq('is_round_card', true)
+    .eq('status', 'scheduled')
+    .select('id');
+  if (removeError || removed.length === 0) {
+    console.error('[cup] generateCupRound old round not deleted', { tournamentId, error: removeError });
+    return (await deleteCupGames(caller, tournamentId, outcome.gameIds))
+      ? { error: 'insert_failed' }
+      : { error: 'rollback_failed' };
+  }
+  if (removed.length !== replaces.length) {
+    // A group started between the check and the delete. The rest of the old
+    // round is gone, so the new one stays, and the cup needs cleaning by hand.
+    console.error('[cup] generateCupRound old round partly deleted', { tournamentId });
+    return { error: 'rollback_failed' };
+  }
+  return { ok: true, groupId: outcome.groupId };
 }
 
 /** The gates every batch passes, and the write. */
 async function writeCupGames(
   caller: SupabaseClient<Database>,
-  input: { tournamentId: string; userId: string; isAdmin: boolean; matches: CupInsertMatch[] },
-): Promise<{ ok: true; groupId: string | null } | CupBatchError> {
+  input: {
+    tournamentId: string;
+    userId: string;
+    isAdmin: boolean;
+    matches: CupInsertMatch[];
+    /** Scorecards this batch takes the place of: they do not count against the cap. */
+    replaces?: readonly string[];
+    gameIdOf?: (planId: string) => string;
+  },
+): Promise<{ ok: true; groupId: string | null; gameIds: string[] } | CupBatchError> {
   const { tournamentId, userId, isAdmin, matches } = input;
 
   // #1441 (D3): en `sourceId` som ikke peker på en host-match i DENNE planen er
@@ -172,7 +252,7 @@ async function writeCupGames(
     const admin = getAdminClient();
     const { data: existingGames, error: existingGamesError } = await admin
       .from('games')
-      .select('id')
+      .select('id, source_game_id')
       .eq('tournament_id', tournamentId)
       .eq('is_round_card', false);
     if (existingGamesError) {
@@ -182,7 +262,9 @@ async function writeCupGames(
       });
       return { error: 'insert_failed' };
     }
-    const existingGameIds = (existingGames ?? []).map((g) => g.id);
+    const existingGameIds = (existingGames ?? [])
+      .filter((g) => g.source_game_id === null || !input.replaces?.includes(g.source_game_id))
+      .map((g) => g.id);
 
     const existingPlayerIds: string[] = [];
     for (const ids of chunks(existingGameIds)) {
@@ -269,12 +351,13 @@ async function writeCupGames(
       allowances,
       scheduledTeeOffAt,
       createdBy: userId,
+      gameIdOf: input.gameIdOf,
     },
     matches,
   );
   if ('error' in outcome) return outcome;
 
-  return { ok: true, groupId };
+  return { ok: true, groupId, gameIds: outcome.gameIds };
 }
 
 /** Det samme begge veier etter en generering: cup-sidene skal vise de nye kampene. */

@@ -131,6 +131,11 @@ const CONFLICT_CODES = new Set([
   'invalid_team_strokes_override',
   'invalid_source_match',
   'too_few_matches',
+  // #3174: a round built from matches.
+  'invalid_round_setup',
+  'team_ball_not_ready',
+  'round_changed',
+  'round_started',
 ]);
 
 /**
@@ -138,10 +143,14 @@ const CONFLICT_CODES = new Set([
  * sentence for each one.
  *
  *   404 not_found · 409 what the rules said no to · 500 the rest, `fallback`
+ *
+ * `message` is a sentence the rule wrote itself; only a 409 carries it.
  */
-export function cupActionFailure(error: string, fallback: string): NextResponse {
+export function cupActionFailure(error: string, fallback: string, message?: string): NextResponse {
   if (error === 'not_found') return NextResponse.json({ error }, { status: 404 });
-  if (CONFLICT_CODES.has(error)) return NextResponse.json({ error }, { status: 409 });
+  if (CONFLICT_CODES.has(error)) {
+    return NextResponse.json(message ? { error, message } : { error }, { status: 409 });
+  }
   // A match that would not finish is named for the screen, and the cup stands.
   if (error === 'match_finish_failed') return NextResponse.json({ error }, { status: 502 });
   // The plan IS saved, and only the matches missed it. A new try is safe.

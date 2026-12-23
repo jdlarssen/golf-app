@@ -33,6 +33,10 @@ export const ROUND_MATCH_TYPES = [
 
 export type RoundMatchType = (typeof ROUND_MATCH_TYPES)[number];
 
+export function isRoundMatchType(value: unknown): value is RoundMatchType {
+  return (ROUND_MATCH_TYPES as readonly unknown[]).includes(value);
+}
+
 export type RoundMatch = {
   /** The setup's own key for the match, the same in every group. */
   id: string;
