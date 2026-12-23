@@ -46,7 +46,7 @@ export type CupWithdrawalError = { error: string };
  *   not_participant     spilleren står ikke i noen av cupens kamper
  *   no_pending_matches  ingen ikke-startede kamper igjen å trekke seg fra
  *   not_withdrawn       angre-forsøk på en spiller som ikke er trukket
- *   match_not_eligible  fourball-valget peker på feil kamp
+ *   match_not_eligible  fourball-valget peker på feil kamp, eller rundekortet er ferdig
  *   withdraw_failed     lese-/skrivefeil (fail-closed, ingenting delvis)
  */
 
@@ -57,6 +57,8 @@ type GameRow = {
   mode_config: unknown;
   /** #3174: rundekortet følger trekket, men er ingen kamp å trekke seg fra. */
   is_round_card: boolean;
+  /** #3174: rundekortet kampen leser slagene fra, eller null. */
+  source_game_id: string | null;
 };
 
 /**
@@ -98,7 +100,7 @@ async function readCupTarget(
 
   const { data: gameRows, error: gErr } = await admin
     .from('games')
-    .select('id, status, game_mode, mode_config, is_round_card, created_at')
+    .select('id, status, game_mode, mode_config, is_round_card, source_game_id, created_at')
     .eq('tournament_id', tournamentId)
     .order('created_at', { ascending: true });
   if (gErr) {
@@ -424,6 +426,10 @@ export async function withdrawSelfFromCupCore(
  * ligge og skjule seg i `mode_config`. Er en annen spiller fortsatt trukket fra
  * kampen, gjelder valget og blir stående.
  *
+ * #3174: er rundekortet alt i gang, kommer spilleren tilbake på det også. Uten
+ * det kunne ingen ført slagene kampen trenger. Er kortet ferdig, kan kampen ikke
+ * spilles lenger, og trekket står.
+ *
  * Har tee-off passert, starter cron-sveipet kampen neste minutt hvis siden er
  * komplett. Det er ønsket — arrangøren angret nettopp fordi folk er der.
  */
@@ -436,10 +442,19 @@ export async function undoCupWithdrawalCore(
   const target = await readCupTarget(admin, tournamentId, userId);
   if ('error' in target) return { error: target.error };
 
-  const toUndo = target.games.filter(
-    (g) => isNotStartedCupMatch(g.status) && target.withdrawnGameIds.includes(g.id),
+  const withdrawn = target.games.filter((g) => target.withdrawnGameIds.includes(g.id));
+  const notStarted = withdrawn.filter((g) => isNotStartedCupMatch(g.status));
+  if (!notStarted.some(isMatch)) return { error: 'not_withdrawn' };
+
+  const cardStatus = new Map(target.games.filter((g) => !isMatch(g)).map((g) => [g.id, g.status]));
+  const playable = notStarted.filter(
+    (g) => g.source_game_id == null || cardStatus.get(g.source_game_id) !== 'finished',
   );
-  if (!toUndo.some(isMatch)) return { error: 'not_withdrawn' };
+  if (!playable.some(isMatch)) return { error: 'match_not_eligible' };
+  const startedCards = withdrawn.filter(
+    (g) => !isMatch(g) && g.status === 'active' && playable.some((m) => m.source_game_id === g.id),
+  );
+  const toUndo = [...startedCards, ...playable];
 
   // Er det ANDRE trukne rader igjen i kampen etter denne angringen, gjelder
   // alene-valget fortsatt og skal bli stående: en fourball der begge lagene
@@ -530,7 +545,7 @@ export async function setFourballWithdrawalChoiceCore(
   // ville en fremmed kamp vært skrivbar med en cup kalleren tilfeldigvis styrer.
   const { data: game, error: gErr } = await admin
     .from('games')
-    .select('id, tournament_id, status, game_mode, mode_config')
+    .select('id, tournament_id, status, game_mode, mode_config, source_game_id')
     .eq('id', gameId)
     .maybeSingle();
   if (gErr) {
@@ -540,6 +555,19 @@ export async function setFourballWithdrawalChoiceCore(
   if (!game || game.tournament_id !== tournamentId) return { error: 'not_found' };
   if (game.status !== 'scheduled' || game.game_mode !== 'fourball_matchplay') {
     return { error: 'match_not_eligible' };
+  }
+  // #3174: er scorekortet kampen leser ferdig, er det ingen igjen til å spille den.
+  if (game.source_game_id) {
+    const { data: card, error: cardErr } = await admin
+      .from('games')
+      .select('status')
+      .eq('id', game.source_game_id)
+      .maybeSingle();
+    if (cardErr) {
+      console.error('[cup] setFourballWithdrawalChoice card read failed', { gameId, cardErr });
+      return { error: 'withdraw_failed' };
+    }
+    if (card?.status === 'finished') return { error: 'match_not_eligible' };
   }
 
   const { data: rows, error: pErr } = await admin

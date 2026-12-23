@@ -6,6 +6,7 @@ import {
   completeHoles,
   computeMatchStanding,
   latestCompleteHole,
+  roundPoints,
   type MatchStanding,
   type RoundCardMatch,
   type StandingHole,
@@ -34,8 +35,6 @@ export type CupRound = {
   scores: StandingScore[];
   matches: RoundCardMatch[];
 };
-
-const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /** The points a match gives now: decided on the course, or by the organiser. */
 function pointsNow(
@@ -123,14 +122,14 @@ export function buildCupLive(
       label: round.label ?? `Gruppe ${group + 1}`,
       names,
       through: open ? through : null,
-      points: open ? { team1: round1(total.team1), team2: round1(total.team2) } : null,
+      points: open ? { team1: roundPoints(total.team1), team2: roundPoints(total.team2) } : null,
       mine: round.players.some((p) => p.userId === opts.userId),
       gameId: round.gameId,
     };
   });
 
   const sum = (team: 'team1' | 'team2') =>
-    round1(groups.reduce((n, group) => n + (group.points?.[team] ?? 0), 0) + leaderboard.sideAwardPoints[team]);
+    roundPoints(groups.reduce((n, group) => n + (group.points?.[team] ?? 0), 0) + leaderboard.sideAwardPoints[team]);
   return {
     groups,
     matches,

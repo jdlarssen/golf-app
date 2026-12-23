@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
+import { withdrawalOfGameRow } from '@/lib/cup/cupWithdrawalOutcome';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { isSilentBlockReason } from '@/lib/notifications/autoStartBlocked';
 import { expireGameCache } from './expireGameCache';
@@ -58,10 +59,47 @@ async function findDerivedGameIds(
   return (data ?? []).map((row) => row.id);
 }
 
+type DerivedGameRow = {
+  id: string;
+  status: GameStatus;
+  game_mode: GameMode;
+  mode_config: GameModeConfig;
+  course_id: string;
+  hole_from: number;
+  hole_to: number;
+  source_game_id: string | null;
+  scheduled_tee_off_at: string | null;
+  game_players: { user_id: string; team_number: number | null; withdrawn_at: string | null }[];
+};
+
+/**
+ * The derived games that follow the host when it finishes and reopens: all but
+ * the matches a withdrawal decided before the start. The cup derives their
+ * points from «not started» and `withdrawn_at` (#1814), so a match marked
+ * finished or active would lose them. A round card starts with such a match on
+ * it (#3174).
+ */
+async function findPlayedDerivedGames(
+  supabase: SupabaseClient<Database>,
+  hostGameId: string,
+): Promise<DerivedGameRow[]> {
+  const { data, error } = await supabase
+    .from('games')
+    .select(
+      'id, status, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id, scheduled_tee_off_at, game_players(user_id, team_number, withdrawn_at)',
+    )
+    .eq('source_game_id', hostGameId)
+    .returns<DerivedGameRow[]>();
+  if (error) {
+    throw new Error(`findPlayedDerivedGames: ${error.message}`);
+  }
+  return (data ?? []).filter((game) => withdrawalOfGameRow(game, game.game_players) === null);
+}
+
 /**
  * Fans a host game's reopen out to its derived games (#1441 D3): a raw
- * batch UPDATE that gives every derived game (`source_game_id =
- * hostGameId`) the identical status/timestamp patch as the host, in the
+ * batch UPDATE that gives every derived game (`findPlayedDerivedGames`)
+ * the identical status/timestamp patch as the host, in the
  * same operation. Used by `reopenGame` (→ 'active', clearing `ended_at` +
  * `round_report`) — reopening needs no per-player computation, unlike
  * finishing (see `finishDerivedGames` below, used by `endGame` /
@@ -88,14 +126,14 @@ export async function syncDerivedGamesStatus(
   patch: DerivedStatusPatch,
 ): Promise<{ count: number }> {
   try {
-    const derivedIds = await findDerivedGameIds(supabase, hostGameId);
-    if (derivedIds.length === 0) return { count: 0 };
+    const derived = await findPlayedDerivedGames(supabase, hostGameId);
+    if (derived.length === 0) return { count: 0 };
 
     const updated = expectAffected(
       await supabase
         .from('games')
         .update(patch)
-        .eq('source_game_id', hostGameId)
+        .in('id', derived.map((g) => g.id))
         .select('id'),
       'syncDerivedGamesStatus',
     );
@@ -112,16 +150,6 @@ export async function syncDerivedGamesStatus(
     return { count: 0 };
   }
 }
-
-type DerivedGameForScoring = {
-  id: string;
-  game_mode: GameMode;
-  mode_config: GameModeConfig;
-  course_id: string;
-  hole_from: number;
-  hole_to: number;
-  source_game_id: string | null;
-};
 
 /**
  * Finishes every derived game belonging to `hostGameId` (#1441 D3): the
@@ -154,21 +182,14 @@ export async function finishDerivedGames(
   endedAt: string,
 ): Promise<{ count: number }> {
   try {
-    const { data: derived, error } = await supabase
-      .from('games')
-      .select('id, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id')
-      .eq('source_game_id', hostGameId)
-      .returns<DerivedGameForScoring[]>();
-    if (error) {
-      throw new Error(`finishDerivedGames lookup: ${error.message}`);
-    }
-    if (!derived || derived.length === 0) return { count: 0 };
+    const derived = await findPlayedDerivedGames(supabase, hostGameId);
+    if (derived.length === 0) return { count: 0 };
 
     const updated = expectAffected(
       await supabase
         .from('games')
         .update({ status: 'finished', ended_at: endedAt })
-        .eq('source_game_id', hostGameId)
+        .in('id', derived.map((g) => g.id))
         .select('id'),
       'finishDerivedGames',
     );

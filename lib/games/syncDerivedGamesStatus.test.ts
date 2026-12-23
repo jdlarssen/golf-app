@@ -34,7 +34,7 @@ const HOST = 'host-1';
  * Minimal chainable mock of the two query shapes these helpers issue
  * against `supabase.from('games')`:
  *   - lookup:  .select('id'[, more cols]).eq('source_game_id', id).returns()
- *   - patch:   .update(patch).eq('source_game_id', id).select('id')
+ *   - patch:   .update(patch).in('id', ids).select('id')
  * `lookupResult` backs the lookup chain; `updateResult` backs the patch
  * chain (only reached by `syncDerivedGamesStatus`/`finishDerivedGames`).
  */
@@ -43,6 +43,7 @@ function makeSupabase(opts: {
   updateResult?: { data: { id: string }[] | null; error: { message: string } | null };
 }) {
   const updateSpy = vi.fn();
+  const patchedIds = vi.fn();
   const client = {
     from: () => ({
       select: () => ({
@@ -53,17 +54,47 @@ function makeSupabase(opts: {
       update: (patch: unknown) => {
         updateSpy(patch);
         return {
-          eq: () => ({
-            select: () => Promise.resolve(opts.updateResult),
-          }),
+          in: (_column: string, ids: string[]) => {
+            patchedIds(ids);
+            return { select: () => Promise.resolve(opts.updateResult) };
+          },
         };
       },
     }),
     updateSpy,
+    patchedIds,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any;
   return client;
 }
+
+/** A derived match as the finish and the reopen read it. */
+const derivedRow = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  status: 'active',
+  game_mode: 'singles_matchplay',
+  mode_config: {},
+  course_id: 'course-1',
+  hole_from: 10,
+  hole_to: 18,
+  source_game_id: HOST,
+  scheduled_tee_off_at: '2026-08-06T08:00:00.000Z',
+  game_players: [
+    { user_id: 'a1', team_number: 1, withdrawn_at: null },
+    { user_id: 'b1', team_number: 2, withdrawn_at: null },
+  ],
+  ...over,
+});
+
+/** #3174: b1 withdrew the day before, so the match is halved and never starts. */
+const decidedRow = (id: string) =>
+  derivedRow(id, {
+    status: 'scheduled',
+    game_players: [
+      { user_id: 'a1', team_number: 1, withdrawn_at: null },
+      { user_id: 'b1', team_number: 2, withdrawn_at: '2026-08-05T08:00:00.000Z' },
+    ],
+  });
 
 beforeEach(() => {
   revalidateTagMock.mockReset();
@@ -88,7 +119,7 @@ describe('syncDerivedGamesStatus', () => {
 
   it('patches every derived game with the same status/timestamp and returns the count', async () => {
     const supabase = makeSupabase({
-      lookupResult: { data: [{ id: 'd1' }, { id: 'd2' }], error: null },
+      lookupResult: { data: [derivedRow('d1'), derivedRow('d2')], error: null },
       updateResult: { data: [{ id: 'd1' }, { id: 'd2' }], error: null },
     });
 
@@ -103,9 +134,20 @@ describe('syncDerivedGamesStatus', () => {
     ]);
   });
 
+  it('a match decided by a withdrawal stays not started when the round is reopened (#3174)', async () => {
+    const supabase = makeSupabase({
+      lookupResult: { data: [derivedRow('d1', { status: 'finished' }), decidedRow('d2')], error: null },
+      updateResult: { data: [{ id: 'd1' }], error: null },
+    });
+
+    await syncDerivedGamesStatus(supabase, HOST, { status: 'active', ended_at: null });
+
+    expect(supabase.patchedIds.mock.calls).toEqual([[['d1']]]);
+  });
+
   it('swallows a 0-row UPDATE on a non-empty derived set instead of throwing (#667/#704 pattern)', async () => {
     const supabase = makeSupabase({
-      lookupResult: { data: [{ id: 'd1' }], error: null },
+      lookupResult: { data: [derivedRow('d1')], error: null },
       updateResult: { data: [], error: null },
     });
 
@@ -193,16 +235,6 @@ describe('startDerivedGames', () => {
 });
 
 describe('finishDerivedGames', () => {
-  const derivedRow = (id: string) => ({
-    id,
-    game_mode: 'singles_matchplay',
-    mode_config: {},
-    course_id: 'course-1',
-    hole_from: 10,
-    hole_to: 18,
-    source_game_id: HOST,
-  });
-
   it('no-ops without patching or persisting when there are 0 derived games', async () => {
     const supabase = makeSupabase({ lookupResult: { data: [], error: null } });
 
@@ -242,6 +274,27 @@ describe('finishDerivedGames', () => {
     expect(persistResultSummariesMock).toHaveBeenCalledWith({ ...rows[1], is_round_card: false });
     expect(persistScoreDifferentialsMock).toHaveBeenCalledWith('d1');
     expect(persistScoreDifferentialsMock).toHaveBeenCalledWith('d2');
+  });
+
+  // #3174: the cup derives the points of such a match from «not started» and
+  // `withdrawn_at`. Marked finished, it would lose them.
+  it('leaves a match decided by a withdrawal as it is, without a result', async () => {
+    const supabase = makeSupabase({
+      lookupResult: { data: [derivedRow('d1'), decidedRow('d2')], error: null },
+      updateResult: { data: [{ id: 'd1' }], error: null },
+    });
+
+    expect(await finishDerivedGames(supabase, HOST, '2026-08-06T12:00:00.000Z')).toEqual({ count: 1 });
+
+    expect(supabase.patchedIds.mock.calls).toEqual([[['d1']]]);
+    expect(persistResultSummariesMock).toHaveBeenCalledTimes(1);
+    expect(persistScoreDifferentialsMock.mock.calls).toEqual([['d1']]);
+  });
+
+  it('writes nothing when every match was decided by a withdrawal', async () => {
+    const supabase = makeSupabase({ lookupResult: { data: [decidedRow('d1')], error: null } });
+    expect(await finishDerivedGames(supabase, HOST, '2026-08-06T12:00:00.000Z')).toEqual({ count: 0 });
+    expect(supabase.updateSpy).not.toHaveBeenCalled();
   });
 
   it('swallows a 0-row UPDATE on a non-empty derived set instead of throwing', async () => {

@@ -18,6 +18,7 @@ const roundMatch = (id: string, from: number, to: number, over: Partial<RoundCar
   scoreVisibility: 'live',
   winPoints: 1,
   tiePoints: 0.5,
+  withdrawal: null,
   players: [
     { userId: 'selma', team: 1, courseHandicap: 0, rawCourseHandicap: 0, teeGender: 'mens', withdrawnAt: null },
     { userId: 'tuva', team: 2, courseHandicap: 0, rawCourseHandicap: 0, teeGender: 'mens', withdrawnAt: null },

@@ -79,6 +79,11 @@ export type CupMatchEntryInput = {
   courseHoles: ReadonlyArray<CourseHole>;
   /** Fra `computeSubmissionStatusByGame` (#1488 K4 — avledet arver host). */
   submission: MatchSubmissionStatus;
+  /**
+   * #3174: spillet kampen leser slagene fra, er ferdig. Da er det ingen igjen til
+   * å spille en kamp som ikke har startet, og arrangørens valg er borte.
+   */
+  sourceFinished?: boolean;
   unknownLabel: string;
 };
 
@@ -179,7 +184,8 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
   // `CupManagement` maser om det.
   // #1967: the rule lives in `isPlayOnChoicePending`, so the waiting room asks
   // exactly the same question.
-  const playOnChoicePending = isPlayOnChoicePending(ruleInput, game.mode_config);
+  const playOnChoicePending =
+    !input.sourceFinished && isPlayOnChoicePending(ruleInput, game.mode_config);
 
   // Kampen SKAL spilles, men står én mot to fordi arrangøren valgte det (E4).
   // Kortet må si hvorfor — ellers ser en fourball med tre navn ut som en feil.

@@ -65,6 +65,7 @@ function match(
     scoreVisibility: 'live',
     winPoints: 1,
     tiePoints: 0.5,
+    withdrawal: null,
     players: [...side1.map(player(1)), ...side2.map(player(2))],
     ...rest,
   };
@@ -180,6 +181,43 @@ describe('strokes on a hole', () => {
     expect(seatStrokesOnHole([m], 'even', HOLES, 1)).toBeNull();
     expect(seatStrokesOnHole([m], 'even', HOLES, 9)).toBeNull();
   });
+
+  it('a match decided by a withdrawal is not played, so it does not count in the row', () => {
+    const played = match('singles_matchplay', 1, 9, ['selma'], ['even'], { handicaps: { selma: 0, even: 1 } });
+    expect(seatStrokesOnHole([played, decidedByWithdrawal(1)], 'even', HOLES, 1)).toEqual({ kind: 'same', strokes: 1 });
+    expect(seatStrokesOnHole([decidedByWithdrawal(1)], 'even', HOLES, 1)).toBeNull();
+  });
+});
+
+/** Tuva withdrew before the start: the match never starts, so no handicap is set. */
+const decidedByWithdrawal = (winnerSide: 1 | 2 | 'tied', over: Partial<RoundCardMatch> = {}) =>
+  match('fourball_matchplay', 1, 18, ['selma', 'aksel'], ['tuva', 'even'], {
+    status: 'scheduled',
+    handicaps: { selma: null, aksel: null, tuva: null, even: null },
+    withdrawal: { winnerSide, withdrawnUserIds: ['tuva'], playOnPending: false },
+    ...over,
+  });
+
+describe('a match decided by a withdrawal before the start', () => {
+  it('has its outcome at once, whatever is scored on the card', () => {
+    expect(standing(decidedByWithdrawal(1), {})).toEqual({ state: 'withdrawn', winnerSide: 1 });
+    expect(standing(decidedByWithdrawal('tied'), { even: [3, 3], selma: [5, 5], aksel: [5, 5] })).toEqual({
+      state: 'withdrawn',
+      winnerSide: 'tied',
+    });
+  });
+
+  it('is not kept hidden: no stroke says anything about it', () => {
+    expect(standing(decidedByWithdrawal(1, { scoreVisibility: 'reveal' }), {}).state).toBe('withdrawn');
+  });
+
+  it('counts as won, tied or lost, with the points the cup room gives', () => {
+    const rows = ([1, 'tied', 2] as const).map((winnerSide) => {
+      const m = decidedByWithdrawal(winnerSide);
+      return { match: m, standing: standing(m, {}), side: 1 as const };
+    });
+    expect(tallyStandings(rows)).toEqual({ won: 1, tied: 1, lost: 1, points: 1.5 });
+  });
 });
 
 describe('for one side', () => {
@@ -203,6 +241,13 @@ describe('for one side', () => {
         { match: m, standing: { state: 'not_started' }, side: 1 },
       ]),
     ).toEqual({ won: 1, tied: 1, lost: 1, points: 3 });
+  });
+
+  it('three matches at 0.7 are 2.1 points, not 2.0999999999999996', () => {
+    const won = { state: 'decided', unit: 'holes', winnerSide: 1, margin: 1, formatted: '1up' } as const;
+    const m = match('singles_matchplay', 1, 9, ['selma'], ['even'], { winPoints: 0.7 });
+    const row = { match: m, standing: won, side: 1 as const };
+    expect(tallyStandings([row, row, row]).points).toBe(2.1);
   });
 });
 

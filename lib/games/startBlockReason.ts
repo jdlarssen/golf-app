@@ -49,6 +49,8 @@ export type StartBlockInput = {
   gameMode: string;
   /** `games.mode_config`, raw. Read defensively by the guards. */
   modeConfig: unknown;
+  /** `games.is_round_card` (#3174): the group's scorecard, and no match. */
+  isRoundCard: boolean;
   teeBoxId: string | null;
   tee: TeeBoxRatings | null;
   tournamentId: string | null;
@@ -101,8 +103,14 @@ export function startBlockReason(input: StartBlockInput): StartBlock | null {
   // Sjekken kommer FØR side-vakta under, ellers ville den samme kampen meldt
   // 'incomplete_sides' og utløst «auto-start blokkert»-varselet til arrangøren
   // for noe hen selv bestemte.
+  //
+  // #3174: a round card is the scorecard the group keeps, not a match. Its
+  // matches are decided one by one; the card starts for those who are left, and
+  // stays silent only when nobody is.
   const playOn = readWithdrawalPlayOn(input.modeConfig);
-  if (tournamentId) {
+  if (input.isRoundCard) {
+    if (roster.every((r) => r.withdrawnAt != null)) return { reason: 'decided_by_withdrawal' };
+  } else if (tournamentId) {
     const decided = resolveCupMatchWithdrawal({
       status: 'scheduled',
       gameMode: input.gameMode,

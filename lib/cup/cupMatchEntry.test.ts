@@ -317,12 +317,14 @@ describe('buildCupMatchEntry — trukne rader og scoring (#1814)', () => {
   // E4: fravær av `withdrawal_play_on` = ingen har bestemt seg, og kampen
   // venter på arrangøren. En eksplisitt `true`/`false` er et valg.
   it.each([
-    ['ingen nøkkel — valget venter', undefined, true],
-    ['eksplisitt nei — arrangøren har valgt regelen', false, false],
-    ['eksplisitt ja — makkeren spiller alene', true, false],
-  ] as const)('playOnChoicePending: %s', (_name, flag, expected) => {
+    ['ingen nøkkel — valget venter', undefined, true, false],
+    ['ingen nøkkel, men rundekortet er ferdig (#3174)', undefined, false, true],
+    ['eksplisitt nei — arrangøren har valgt regelen', false, false, false],
+    ['eksplisitt ja — makkeren spiller alene', true, false, false],
+  ] as const)('playOnChoicePending: %s', (_name, flag, expected, sourceFinished) => {
     const { match } = buildCupMatchEntry(
       entryInput({
+        sourceFinished,
         game: {
           id: 'g1',
           status: 'scheduled',

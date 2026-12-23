@@ -30,6 +30,7 @@ export function roundMatch(
     scoreVisibility: 'live',
     winPoints: 1,
     tiePoints: 0.5,
+    withdrawal: null,
     players: [...side1.map(player(1)), ...side2.map(player(2))],
   };
 }

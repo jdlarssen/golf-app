@@ -54,6 +54,7 @@ const match = (id: string, over: Record<string, unknown> = {}) => ({
   score_visibility: 'live',
   cup_win_points: null,
   cup_tie_points: null,
+  scheduled_tee_off_at: '2026-12-01T10:00:00Z',
   ...over,
 });
 
@@ -90,6 +91,37 @@ describe('GET /api/games/[id]/round-matches', () => {
       { userId: 'aksel', team: 1, courseHandicap: 12, rawCourseHandicap: 11.6 },
       { userId: 'even', team: 2, courseHandicap: null, rawCourseHandicap: null },
     ]);
+  });
+
+  it('says who withdrew and who gets the points of a match that never starts', async () => {
+    const answer = asAdmin.respond!;
+    asAdmin.respond = (raw) => {
+      const op = raw as QueryOp;
+      if (op.table === 'games') {
+        return {
+          data: [
+            match('m1', { status: 'scheduled' }),
+            match('m2'),
+            match('m3', { status: 'scheduled', game_mode: 'fourball_matchplay' }),
+          ],
+        };
+      }
+      const res = answer(raw) as { data: Record<string, unknown>[] };
+      if (op.table !== 'game_players') return res;
+      // Ten minutes before tee-off: too late, so the other side wins.
+      return {
+        data: [
+          ...res.data,
+          ...['aksel', 'even', 'tuva'].map((user_id) => ({ ...res.data[1], game_id: 'm3', user_id, team_number: user_id === 'aksel' ? 1 : 2 })),
+        ].map((row) => (row.user_id === 'even' ? { ...row, withdrawn_at: '2026-12-01T09:50:00Z' } : row)),
+      };
+    };
+    const { body } = await call('token');
+    expect(body.matches[0].withdrawal).toEqual({ winnerSide: 1, withdrawnUserIds: ['even'], playOnPending: false });
+    // Under way when Even withdrew: played on as it stands.
+    expect(body.matches[1].withdrawal).toBeNull();
+    // Tuva can still play alone if the organiser says so.
+    expect(body.matches[2].withdrawal).toEqual({ winnerSide: 1, withdrawnUserIds: ['even'], playOnPending: true });
   });
 
   it.each([

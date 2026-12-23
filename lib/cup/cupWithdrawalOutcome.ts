@@ -267,3 +267,43 @@ export function isDecidedByWithdrawal(match: {
 }): boolean {
   return match.withdrawal != null && match.playOnChoicePending !== true;
 }
+
+/** A withdrawal as the matches on a round card carry it (#3174). */
+export type RoundCardWithdrawal = Pick<CupMatchWithdrawal, 'winnerSide' | 'withdrawnUserIds'> & {
+  /** The organiser can still let the partner play alone, so the outcome may change. */
+  playOnPending: boolean;
+};
+
+/**
+ * The rule on raw rows, a `games` row and its `game_players`, for readers that
+ * have nothing else (#3174). `null` = the match is played.
+ */
+export function withdrawalOfGameRow(
+  game: {
+    status: string;
+    game_mode: string;
+    mode_config: unknown;
+    scheduled_tee_off_at: string | null;
+  },
+  players: readonly { user_id: string; team_number: number | null; withdrawn_at: string | null }[],
+): RoundCardWithdrawal | null {
+  const input: CupWithdrawalInput = {
+    status: game.status as CupWithdrawalInput['status'],
+    gameMode: game.game_mode,
+    scheduledTeeOffAt: game.scheduled_tee_off_at,
+    playOn: readWithdrawalPlayOn(game.mode_config),
+    players: players.flatMap((p) =>
+      p.team_number === 1 || p.team_number === 2
+        ? [{ userId: p.user_id, side: p.team_number, withdrawnAt: p.withdrawn_at }]
+        : [],
+    ),
+  };
+  const decided = resolveCupMatchWithdrawal(input);
+  return (
+    decided && {
+      winnerSide: decided.winnerSide,
+      withdrawnUserIds: decided.withdrawnUserIds,
+      playOnPending: isPlayOnChoicePending(input, game.mode_config),
+    }
+  );
+}
