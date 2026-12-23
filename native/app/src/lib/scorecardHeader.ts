@@ -15,6 +15,7 @@ import {
 } from '../../../../lib/scoring/modes/types';
 import type { BundleGame, BundlePlayer } from '../data/gameBundle';
 import { effectiveTee } from './effectiveTee';
+import { ROUND_MATCH_TEXT } from './roundMatchesCopy';
 import { playerStrokeHandicapFor } from './scoringContext';
 
 /**
@@ -109,6 +110,8 @@ export function scorecardHeaderLine(opts: {
   /** Spilleren kortet tilhører. Uten: rundens tee. */
   owner?: Pick<BundlePlayer, 'teeBoxId' | 'teeBoxName' | 'teeRatings'> | null;
   gameMode: string;
+  /** #3174: rundekortet er lagret som slagspill, men er spillerens cuprunde. */
+  roundCard?: boolean;
   handicapPart: HandicapPart | null;
 }): string {
   const teeName = effectiveTee({ teeBoxName: opts.teeBoxName, teeRatings: null }, opts.owner).name;
@@ -116,7 +119,7 @@ export function scorecardHeaderLine(opts: {
   return [
     opts.courseName,
     tee,
-    MODE_LABELS[opts.gameMode as GameMode] ?? null,
+    opts.roundCard ? ROUND_MATCH_TEXT.roundCard : (MODE_LABELS[opts.gameMode as GameMode] ?? null),
     opts.handicapPart ? handicapPartText(opts.handicapPart) : null,
   ]
     .filter((part): part is string => Boolean(part))

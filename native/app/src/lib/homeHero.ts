@@ -135,6 +135,9 @@ export interface HeroModel {
  */
 export function liveBoardFor(bundle: GameBundle, scores: readonly LocalScore[]): LiveBoard | null {
   if (bundle.holes.length === 0) return null;
+  // #3174: et rundekort er gruppas scorekort. Der er det matchene som teller,
+  // ikke plassen i gruppa.
+  if (bundle.game.isRoundCard) return null;
   const mode = bundle.game.gameMode as GameMode;
   const modeConfig = asModeConfig(mode, bundle.game.modeConfig);
   if (modeConfig === null) return null;

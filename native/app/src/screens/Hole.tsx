@@ -103,6 +103,7 @@ import { FlightRow } from '../components/hole/FlightRow';
 import { HoleHero } from '../components/hole/HoleHero';
 import { HoleSideContests } from '../components/hole/HoleSideContests';
 import { HoleStrip, type StripMeasure } from '../components/hole/HoleStrip';
+import { MatchStandings } from '../components/hole/MatchStandings';
 import { PatsomeSegmentBanner } from '../components/hole/PatsomeSegmentBanner';
 import {
   ScoreRail,
@@ -128,7 +129,9 @@ import { writeTeeStarter } from '../data/writeTeeStarter';
 import { LOCAL_SAVE_FAILED, type LocalSaveAction } from '../lib/actionFeedback';
 import { landingTap } from '../lib/haptics';
 import { backTo, openOrReturn } from '../lib/backTo';
-import { holeTopLine } from '../lib/holeHeader';
+import { bundleHoleHeader, holeTopLine } from '../lib/holeHeader';
+import { holeMatches, seatStrokes } from '../lib/roundMatches';
+import { seatStrokesText } from '../lib/roundMatchesCopy';
 import {
   boundaryLink,
   bridgeHole,
@@ -350,10 +353,10 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
   const sunlight = useSunlight();
   // Til bundelen er lest, står toppen fra parametrene (#2228), så den ikke
   // blankes i mellomtiden.
-  const gameName = bundle?.game.name ?? route.params.gameName ?? '';
-  const topLine = bundle
-    ? holeTopLine(bundle.game.gameMode, bundle.courseName)
-    : (route.params.topLine ?? '');
+  const cupId = bundle?.game.isRoundCard ? bundle.game.tournamentId : null;
+  const header = bundle ? bundleHoleHeader(bundle) : null;
+  const gameName = header?.gameName ?? route.params.gameName ?? '';
+  const topLine = header?.topLine ?? route.params.topLine ?? '';
   useLayoutEffect(() => {
     navigation.setOptions({
       ...kickerHeader(sunlight ? '' : gameName, `Hull ${holeNumber}`, {
@@ -365,11 +368,16 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
       headerRight: () => (
         <HoleTopTools
           sunlight={sunlight}
-          onLeaderboard={() => openOrReturn(navigation, 'Leaderboard', { gameId })}
+          // #3174: resultatene for et rundekort er cupens, ikke en plass i gruppa.
+          onLeaderboard={() =>
+            cupId
+              ? openOrReturn(navigation, 'Cup', { cupId })
+              : openOrReturn(navigation, 'Leaderboard', { gameId })
+          }
         />
       ),
     });
-  }, [navigation, sunlight, gameName, topLine, holeNumber, gameId]);
+  }, [navigation, sunlight, gameName, topLine, holeNumber, gameId, cupId]);
 
   if (!bundle || derived || firstOwnHole !== null) {
     return (
@@ -468,6 +476,8 @@ type HoleSeat = ScoreRailSeat & {
   scratchRound: boolean;
   /** #3042 K17: summen for runden, eller `null` når den ikke vises. */
   roundStrokes: number | null;
+  /** #3174: slagene på et rundekort, over matchene på hullet. Utelatt ellers. */
+  matchStrokes?: { text: string; label: string } | null;
   submitted: boolean;
   note: string | null;
   /** Raden slagene skrives til (`scoreOwnerForHole` i lagformatene). */
@@ -726,6 +736,10 @@ function HoleView({
             strokeIndex,
             matchCourseHandicaps(bundle),
           );
+        // #3174: et rundekort har ingen egne slag. Hver match har sine.
+        const inMatches = bundle.game.isRoundCard
+          ? seatStrokes(bundle, entry.user_id, holeNumber)
+          : undefined;
         return {
           id: entry.user_id,
           score: row?.strokes ?? null,
@@ -736,14 +750,17 @@ function HoleView({
           a11yName: entry.user_id === userId ? `${name} (deg)` : name,
           initial: nameInitials(entry.player.name),
           // `null` = configen peker på et annet format: da vises ingen badge.
-          extraStrokes: extraOn(hole.strokeIndex),
-          scratchRound: noStrokesOnRound((_n, si) => extraOn(si)),
+          extraStrokes: inMatches === undefined ? extraOn(hole.strokeIndex) : null,
+          scratchRound: inMatches === undefined && noStrokesOnRound((_n, si) => extraOn(si)),
+          matchStrokes: inMatches === undefined ? undefined : seatStrokesText(inMatches),
           roundStrokes: roundSum((_n, si) => extraOn(si)),
           submitted: entry.submitted_at != null,
           note: null,
           owner: entry.user_id,
         };
       });
+  // #3174: stillingen i matchene mine på hullet, regnet av de lokale slagene.
+  const matchesHere = bundle.game.isRoundCard ? holeMatches(bundle, scores, userId, holeNumber) : null;
   const seatOf = (seatId: string) => seats.find((seat) => seat.id === seatId);
 
   // #2751: «Hvem slår ut?» for laget mitt. Medlemmene leses fra hele rosteret,
@@ -1065,6 +1082,7 @@ function HoleView({
             sunlight={sunlight}
           />
         </HoleSwipe>
+        {matchesHere ? <MatchStandings holeNumber={holeNumber} matches={matchesHere} /> : null}
         {/* #2228 (designlerretet): telefonen fikk ikke lagret et trykk. Rett
             under hull-hodet, over flighten. */}
         {saveFailed ? (
@@ -1163,6 +1181,7 @@ function HoleView({
                 extraStrokes={seat.extraStrokes}
                 scratchRound={seat.scratchRound}
                 roundStrokes={seat.roundStrokes}
+                matchStrokes={seat.matchStrokes === undefined ? undefined : (seat.matchStrokes?.text ?? null)}
                 score={seat.score}
                 par={par}
                 active={!locked && seat.id === rail.activeSeatId}
@@ -1288,6 +1307,7 @@ function HoleView({
                     name: railSeat.name,
                     extraStrokes: railSeat.extraStrokes,
                     roundStrokes: railSeat.roundStrokes,
+                    matchStrokes: railSeat.matchStrokes,
                     score: rail.activeScore,
                     putts: railSeat.putts,
                   }

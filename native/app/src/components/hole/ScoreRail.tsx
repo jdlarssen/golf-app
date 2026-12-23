@@ -53,6 +53,8 @@ export type RailActiveSeat = {
   extraStrokes: number | null;
   /** #3042 K17: slagene setet får på hele runden. `null` = vises ikke. */
   roundStrokes?: number | null;
+  /** #3174: slagene på et rundekort, ferdig som tekst. Utelatt på andre spill. */
+  matchStrokes?: { text: string; label: string } | null;
   score: number | null;
   putts: number | null;
 };
@@ -313,7 +315,8 @@ export function ScoreRail({
     { borderWidth: hole.borderW, borderColor: colors.border, backgroundColor: colors.surface },
   ];
   // #3042 K17: «Får 1 slag · 12 på runden», eller summen alene på et hull uten.
-  const holeStrokes = railStrokesLine(active.extraStrokes);
+  const holeStrokes =
+    active.matchStrokes === undefined ? railStrokesLine(active.extraStrokes) : active.matchStrokes;
   const roundStrokes = active.roundStrokes ?? null;
   const strokesText = holeAndRoundStrokes(holeStrokes?.text ?? null, roundStrokes);
   const strokesSpoken = [

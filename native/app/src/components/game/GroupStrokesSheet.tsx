@@ -3,8 +3,7 @@
 //
 // Samme hinne og grep-strek som de andre arkene (`NewVersionSheet.tsx`). Lista
 // ruller inne i arket ved stor tekst, og «Lukk» står fast nederst.
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { strokesPatternLine, type GroupSeat, type GroupStrokes } from '../../lib/groupStrokes';
 import {
   GROUP_STROKES_TEXT,
@@ -12,28 +11,11 @@ import {
   roundTotalValue,
 } from '../../lib/groupStrokesCopy';
 import { GUEST_BADGE } from '../../lib/guestCopy';
+import { useReduceMotion } from '../../lib/useReduceMotion';
 import { FONTS, TAP, fraunces, interLine, sheetGrabber, sheetScrim, useTheme } from '../../theme';
 import { MiniChip } from '../create/primitives';
 import { Tap } from '../Tap';
 import { useWindowInsets } from '../windowInsets';
-
-function useReduceMotion(): boolean {
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => {
-    let active = true;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .then((value) => {
-        if (active) setReduce(value);
-      })
-      .catch(() => undefined);
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
-    return () => {
-      active = false;
-      sub.remove();
-    };
-  }, []);
-  return reduce;
-}
 
 /** Linja under navnet: den laveste i en match med forskjell, ellers mønsteret. */
 function seatLine(seat: GroupSeat): string | null {

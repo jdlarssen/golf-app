@@ -34,6 +34,7 @@ import { scoreToneColor } from '../../lib/scoreToneColor';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { DashedRing } from '../icons/Icons';
 import { holeAndRoundStrokes, roundTotalPhrase } from '../../lib/groupStrokesCopy';
+import { ROUND_MATCH_TEXT } from '../../lib/roundMatchesCopy';
 import { railStrokesLine } from './ScoreRail';
 import { HOLE_BOX_TEXT_CAP, HOLE_TEXT_CAP } from './holeTextCap';
 
@@ -61,6 +62,12 @@ export type FlightRowProps = {
   scratchRound: boolean;
   /** #3042 K17: slagene raden får på hele runden. `null` = vises ikke. */
   roundStrokes?: number | null;
+  /**
+   * #3174: på et rundekort har hver match sine slag, så raden får teksten ferdig
+   * («Får 1 slag i 4 av 5 matcher»). `null` = ingen slag på hullet, eller ikke
+   * klart ennå. Utelatt på alle andre spill.
+   */
+  matchStrokes?: string | null;
   score: number | null;
   par: number;
   /** Skinna taster denne raden nå. */
@@ -179,6 +186,7 @@ export function FlightRow({
   extraStrokes,
   scratchRound,
   roundStrokes = null,
+  matchStrokes,
   score,
   par,
   active,
@@ -195,7 +203,10 @@ export function FlightRow({
   const status = score != null ? null : WAITING_STATUS;
   const subLine = active
     ? [note, ACTIVE_STATUS].filter(Boolean).join(' · ')
-    : [
+    : matchStrokes !== undefined
+      ? // Slagene alene, som på tegningen; «Venter» bare når linja ellers er tom.
+        (matchStrokes ?? (score == null ? ROUND_MATCH_TEXT.waiting : null))
+      : [
         note,
         holeAndRoundStrokes(strokesLine(extraStrokes, scratchRound), roundStrokes),
         status,
@@ -206,7 +217,7 @@ export function FlightRow({
   const waiting = !active && score == null;
   const a11yLabel = `${
     score == null ? `${spoken}: ingen score ennå` : `${spoken}: ${score} slag`
-  }${submitted ? ', levert' : ''}${
+  }${submitted ? ', levert' : ''}${matchStrokes ? `, ${matchStrokes}` : ''}${
     roundStrokes ? `, ${roundTotalPhrase(roundStrokes, false)}` : ''
   }`;
   const common = {

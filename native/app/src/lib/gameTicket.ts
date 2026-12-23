@@ -51,6 +51,7 @@ import type { StartType } from '../../../../lib/games/startType';
 import type { RoundHole } from './segmentRound';
 import { scorecardHandicapPart } from './scorecardHeader';
 import type { GroupStrokes } from './groupStrokes';
+import { ROUND_MATCH_TEXT } from './roundMatchesCopy';
 import { TICKET_TEXT, allowancePart, fieldA11y, flightOf, maxStrokesPart, teePart } from './ticketCopy';
 import { holeCountForRange } from '../../../../lib/games/holeScope';
 
@@ -138,6 +139,10 @@ export function ticketHeaderLine(
   const { gameMode, hcpAllowancePct } = bundle.game;
   const maxStrokes = effectiveHcpMaxStrokes(gameMode, bundle.game.hcpMaxStrokes ?? null);
   const teeName = effectiveTee(bundle, me).name;
+  // #3174: andelen av handicapet er matchens, så hodet på rundekortet har ingen.
+  if (bundle.game.isRoundCard) {
+    return [teeName ? teePart(teeName) : null, ROUND_MATCH_TEXT.roundCard].filter(Boolean).join(SEPARATOR);
+  }
   return [
     teeName ? teePart(teeName) : null,
     isKnownMode(gameMode) ? MODE_LABELS[gameMode] : null,
