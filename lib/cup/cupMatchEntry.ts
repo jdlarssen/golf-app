@@ -275,6 +275,7 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
       winPoints: game.cup_win_points ?? null,
       tiePoints: game.cup_tie_points ?? null,
       isRoundCard: game.is_round_card ?? false,
+      cardFinished: input.sourceFinished ?? false,
     },
     performance: buildPerformanceGame(input, holes),
   };

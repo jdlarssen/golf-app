@@ -12,6 +12,7 @@ import {
   CUP_MATCH_STATUS_MESSAGE_KEY,
 } from '@/lib/cup/cupMatchStatusLabel';
 import { remainingPartnerName } from '@/lib/cup/cupSoloPartner';
+import { isOpenForWithdrawal } from '@/lib/cup/cupWithdrawalOutcome';
 import { adminCupMatchHref } from '@/lib/games/nonPlayerGameDoor';
 import { SwapMatchPlayer, type SwapPlayerOption } from './SwapMatchPlayer';
 import { FourballPlayOnPanel } from './FourballPlayOnPanel';
@@ -252,6 +253,7 @@ export async function CupMatchList({
             const showPlayOn =
               cupActive &&
               m.status === 'scheduled' &&
+              isOpenForWithdrawal(m) &&
               m.gameMode === 'fourball_matchplay' &&
               hasWithdrawal &&
               partnerName !== null;

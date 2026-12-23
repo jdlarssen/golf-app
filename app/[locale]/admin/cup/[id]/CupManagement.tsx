@@ -18,7 +18,7 @@ import { activeCupHosts, matchBlocksOneTapFinish } from '@/lib/cup/matchSubmissi
 import { formatPoints } from '@/lib/cup/formatPoints';
 import { unregisteredSideAwards } from '@/lib/cup/sideAwardsRegistered';
 import { pendingPlayOnChoices } from '@/lib/cup/pendingPlayOnChoices';
-import { isNotStartedCupMatch } from '@/lib/cup/cupWithdrawalOutcome';
+import { isOpenForWithdrawal } from '@/lib/cup/cupWithdrawalOutcome';
 import { SideAwardsPanel, type SideAwardRosterOption } from './SideAwardsPanel';
 import { CupMatchList } from './CupMatchList';
 import { CupActionsSection } from './CupActionsSection';
@@ -90,7 +90,7 @@ function cupMatchesSummary(
 function playersWithNotStartedMatch(matches: CupMatchSummary[]): Set<string> {
   return new Set(
     matches
-      .filter((m) => isNotStartedCupMatch(m.status))
+      .filter(isOpenForWithdrawal)
       .flatMap((m) => [...(m.team1UserIds ?? []), ...(m.team2UserIds ?? [])]),
   );
 }
