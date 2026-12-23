@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import type { CupBatchMatch } from './matchPlan';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
@@ -212,6 +213,12 @@ export type InsertCupMatchesContext = {
   scheduledTeeOffAt: string | undefined;
   /** `games.created_by` — cupens arrangør, ikke nødvendigvis den som klikket. */
   createdBy: string;
+  /**
+   * The id each game gets, from its plan-local id. A built round (#3174) gives
+   * ids the same request would give again, so two of them at once cannot both
+   * be written. Left out: a random id.
+   */
+  gameIdOf?: (planId: string) => string;
 };
 
 /** The columns of a `games` row that differ between the kinds of cup game. */
@@ -261,6 +268,54 @@ function rangeOf(match: CupInsertMatch): HoleRange {
 
 function sourceIdOf(match: CupInsertMatch): string | undefined {
   return match.kind === 'roundCard' ? undefined : match.sourceId;
+}
+
+type GameInsert = Database['public']['Tables']['games']['Insert'];
+type GamePlayerInsert = Database['public']['Tables']['game_players']['Insert'];
+
+/**
+ * Rows per insert (#3174). One row at a time took 16.6 s for 81 matches, and a
+ * cup can have 300. One statement for all of them would hold its locks for the
+ * whole write and put every row in one request body.
+ */
+const GAMES_PER_INSERT = 100;
+const PLAYERS_PER_INSERT = 400;
+
+/** Another request has written a game with the same id (`gameIdOf`). */
+function isTakenGameId(error: { code?: string; message?: string } | null): boolean {
+  return error?.code === '23505' && (error.message ?? '').includes('games_pkey');
+}
+
+/**
+ * Deletes games a batch wrote, and says if it did. game_players goes with them
+ * by FK (`on delete cascade`, 0001), and a host takes its derived games (0151).
+ *
+ * #2064: the delete is checked, not trusted (AGENTS.md trap 2). At least one
+ * row, not exactly N: a host's CASCADE already took its derived games, so the
+ * count is lower than the ids we send. `false` means half-built games are left
+ * behind, and "try again" would add a second batch next to them.
+ */
+export async function deleteCupGames(
+  client: SupabaseClient<Database>,
+  tournamentId: string,
+  gameIds: readonly string[],
+): Promise<boolean> {
+  // The hosts come first in the list, so the first request takes them and, by
+  // CASCADE, every match under them. The later ones may then find nothing.
+  let deletedCount = 0;
+  for (const ids of chunks(gameIds)) {
+    const { data: deleted, error } = await client
+      .from('games')
+      .delete()
+      .in('id', ids)
+      .select('id');
+    deletedCount += deleted?.length ?? 0;
+    if (error || deletedCount === 0) {
+      console.error('[cup] deleteCupGames failed', { tournamentId, gameIds, error });
+      return false;
+    }
+  }
+  return true;
 }
 
 export type InsertCupMatchesResult = { gameIds: string[] } | CupBatchError;
@@ -364,47 +419,19 @@ export async function insertCupMatches(
     ]),
   );
 
-  // Løkka er ikke-atomisk: hver match er en egen games- + game_players-insert.
-  // Feiler én av dem midtveis, er tidligere matchers rader allerede committet.
-  // Samle alle innsatte game-id-er og rull hele batchen tilbake ved feil, ellers
+  // Flere kall, og hvert er for seg: feiler ett, står radene fra de forrige igjen.
+  // Samle de innsatte game-id-ene og rull hele batchen tilbake ved feil, ellers
   // blir en halvbygd cup liggende som eier ikke kan rydde (#675; samme symptom
-  // som #641). game_players ryddes av FK `on delete cascade` (0001) når
-  // games-raden slettes. #1441: samler id-er fra BEGGE pass — en host slettet
-  // her CASCADE-er allerede sine avledede (0151), men vi samler alle likevel og
-  // sletter alle via samme `.in(...)`; det andre delete-forsøket på en
-  // allerede-CASCADE-fjernet rad er en harmløs 0-rows-affected no-op.
+  // som #641).
   //
-  // #2064: the delete is checked, not trusted (AGENTS.md trap 2). At least one
-  // row, not exactly N: a host's CASCADE already took its derived games, so
-  // the count is lower than the ids we send. A failed rollback returns
-  // `rollback_failed` instead of the original error, because half-built games
-  // are left behind and "try again" would add a second batch next to them.
+  // Only ids the database has confirmed are collected. An insert that failed
+  // because the ids were taken (`gameIdOf`) must never delete the games that
+  // have them.
   const insertedGameIds: string[] = [];
-  const rollbackBatch = async (
-    original: CupBatchError,
-  ): Promise<CupBatchError> => {
-    if (insertedGameIds.length === 0) return original;
-    // The hosts come first in the list, so the first request takes them and, by
-    // CASCADE, every match under them. The later ones may then find nothing.
-    let deletedCount = 0;
-    for (const ids of chunks(insertedGameIds)) {
-      const { data: deleted, error: deleteError } = await client
-        .from('games')
-        .delete()
-        .in('id', ids)
-        .select('id');
-      deletedCount += deleted?.length ?? 0;
-      if (deleteError || deletedCount === 0) {
-        console.error('[cup] insertCupMatches rollback failed', {
-          tournamentId,
-          gameIds: insertedGameIds,
-          error: deleteError,
-        });
-        return { error: 'rollback_failed' };
-      }
-    }
-    return original;
-  };
+  const rollbackBatch = async (original: CupBatchError): Promise<CupBatchError> =>
+    insertedGameIds.length === 0 || (await deleteCupGames(client, tournamentId, insertedGameIds))
+      ? original
+      : { error: 'rollback_failed' };
 
   /** The columns of a match from the wizard or the captains' picks. */
   function wizardGameColumns(match: CupBatchMatch): CupGameColumns {
@@ -438,69 +465,56 @@ export async function insertCupMatches(
     };
   }
 
-  /**
-   * Insetter ÉN match (games-rad + game_players-rader). `sourceGameId` er kun
-   * satt for pass 2 (avledede matcher, #1441 D3). Feil returneres som
-   * `{ error }` i stedet for å kaste — kalleren avgjør rollback selv.
-   */
-  async function insertMatch(
-    match: CupInsertMatch,
-    sourceGameId: string | undefined,
-  ): Promise<{ gameId: string } | CupBatchError> {
-    const name = `${cupName} – ${match.label}`.slice(0, GAME_NAME_MAX);
-    const range = rangeOf(match);
-    const { data: game, error: gameErr } = await client
-      .from('games')
-      .insert({
-        name,
-        course_id: courseId,
-        tee_box_id: teeBoxId,
-        status: 'scheduled',
-        ...(match.kind ? roundGameColumns(match) : wizardGameColumns(match)),
-        created_by: createdBy,
-        tournament_id: tournamentId,
-        tournament_match_label: match.label.slice(0, MATCH_LABEL_MAX),
-        // Klubb-cup: bind match-spillet til klubben (data-konsistens). Null for
-        // frittstående. Kolonnen er nullable (0075).
-        group_id: groupId,
-        // #1441 (D1): hull-i-scope for matchen — 'full' for alle tre eldre
-        // presetene (og for splittet-cup-dagens greensome-host, som spiller
-        // front9 men vet det via `match.segment` selv), front9/back9 for
-        // bunt-matchene `generateSplitDayPlan` satte segment på.
-        hole_segment: segmentForRange(range),
-        hole_from: range.from,
-        hole_to: range.to,
-        // #1441 (D3): kun avledede matcher peker på en host.
-        ...(sourceGameId ? { source_game_id: sourceGameId } : {}),
-        // #1441 (owner-QA, F3d): NULL når cup-start-feltet stod tomt (dagens
-        // oppførsel — organisatoren starter manuelt). Satt på BÅDE host- og
-        // avledede matcher (begge pass) slik at auto-start-maskineriet (E1-
-        // fallback + cron-sweeten) faktisk fyrer for splittet-cup-dagens
-        // bunt — se `resolveScheduledTeeOffAt`s docstring for forskyvningen.
-        scheduled_tee_off_at: resolveScheduledTeeOffAt(
-          scheduledTeeOffAt,
-          match.flightIndex,
-        ),
-      })
-      .select('id')
-      .single();
-    if (gameErr || !game) {
-      // The outcome only carries the string, so the caller cannot log the cause.
-      console.error('[cup] insertCupMatches game insert failed', {
-        tournamentId,
-        error: gameErr,
-      });
-      return { error: 'insert_failed' };
-    }
+  const gameIdByPlanId = new Map(
+    matches.map((m) => [m.id, ctx.gameIdOf?.(m.id) ?? randomUUID()]),
+  );
+  // One insert is one transaction, so `now()` would give every row in it the
+  // same `created_at`, and the cup lists its matches by that column.
+  const createdFrom = Date.now();
+  const orderByPlanId = new Map([...hostMatches, ...derivedMatches].map((m, i) => [m.id, i]));
 
-    const gameId = (game as { id: string }).id;
-    insertedGameIds.push(gameId);
-    const acceptedAt = new Date().toISOString();
-    const playerRows = [
+  function gameRow(match: CupInsertMatch): GameInsert {
+    const range = rangeOf(match);
+    const sourceId = sourceIdOf(match);
+    return {
+      id: gameIdByPlanId.get(match.id),
+      created_at: new Date(createdFrom + (orderByPlanId.get(match.id) ?? 0)).toISOString(),
+      name: `${cupName} – ${match.label}`.slice(0, GAME_NAME_MAX),
+      course_id: courseId,
+      tee_box_id: teeBoxId,
+      status: 'scheduled',
+      ...(match.kind ? roundGameColumns(match) : wizardGameColumns(match)),
+      created_by: createdBy,
+      tournament_id: tournamentId,
+      tournament_match_label: match.label.slice(0, MATCH_LABEL_MAX),
+      // Klubb-cup: bind match-spillet til klubben (data-konsistens). Null for
+      // frittstående. Kolonnen er nullable (0075).
+      group_id: groupId,
+      // #1441 (D1): hull-i-scope for matchen — 'full' for alle tre eldre
+      // presetene (og for splittet-cup-dagens greensome-host, som spiller
+      // front9 men vet det via `match.segment` selv), front9/back9 for
+      // bunt-matchene `generateSplitDayPlan` satte segment på.
+      hole_segment: segmentForRange(range),
+      hole_from: range.from,
+      hole_to: range.to,
+      // #1441 (D3): kun avledede matcher peker på en host.
+      ...(sourceId ? { source_game_id: gameIdByPlanId.get(sourceId) } : {}),
+      // #1441 (owner-QA, F3d): NULL når cup-start-feltet stod tomt (dagens
+      // oppførsel — organisatoren starter manuelt). Satt på BÅDE host- og
+      // avledede matcher (begge pass) slik at auto-start-maskineriet (E1-
+      // fallback + cron-sweeten) faktisk fyrer for splittet-cup-dagens
+      // bunt — se `resolveScheduledTeeOffAt`s docstring for forskyvningen.
+      scheduled_tee_off_at: resolveScheduledTeeOffAt(scheduledTeeOffAt, match.flightIndex),
+    };
+  }
+
+  const acceptedAt = new Date().toISOString();
+  function playerRows(match: CupInsertMatch): GamePlayerInsert[] {
+    return [
       ...match.side1.map((uid) => ({ uid, team: 1 })),
       ...match.side2.map((uid) => ({ uid, team: 2 })),
     ].map(({ uid, team }) => ({
-      game_id: gameId,
+      game_id: gameIdByPlanId.get(match.id) as string,
       user_id: uid,
       team_number: team,
       // En match = én spillegruppe. Uten flight_number bryter team_number 1/2
@@ -513,40 +527,37 @@ export async function insertCupMatches(
       // aktive, ingen «Ikke bekreftet»-gate (eier-beslutning, jf. #641).
       accepted_at: acceptedAt,
     }));
-    const { error: gpErr } = await client
-      .from('game_players')
-      .insert(playerRows);
-    if (gpErr) {
-      console.error('[cup] insertCupMatches game_players insert failed', {
-        tournamentId,
-        gameId,
-        error: gpErr,
-      });
-      return { error: 'insert_failed' };
+  }
+
+  // Hosts first, then the matches that point at them: `source_game_id` needs a
+  // row to point at, and the players need their game.
+  for (const pass of [hostMatches, derivedMatches]) {
+    for (const batch of chunks(pass, GAMES_PER_INSERT)) {
+      const { data: games, error: gameErr } = await client
+        .from('games')
+        .insert(batch.map(gameRow))
+        .select('id');
+      if (gameErr || (games ?? []).length !== batch.length) {
+        // The outcome only carries the string, so the caller cannot log the cause.
+        console.error('[cup] insertCupMatches game insert failed', {
+          tournamentId,
+          error: gameErr,
+        });
+        insertedGameIds.push(...(games ?? []).map((g) => g.id));
+        return rollbackBatch({ error: isTakenGameId(gameErr) ? 'already_written' : 'insert_failed' });
+      }
+      insertedGameIds.push(...(games ?? []).map((g) => g.id));
     }
-
-    return { gameId };
-  }
-
-  // Pass 1: host-matcher (uten `sourceId`). Må fullføre før pass 2, som mapper
-  // plan-lokal id → innsatt game-id via `planIdToGameId`.
-  const planIdToGameId = new Map<string, string>();
-  for (const match of hostMatches) {
-    const outcome = await insertMatch(match, undefined);
-    if ('error' in outcome) return rollbackBatch(outcome);
-    planIdToGameId.set(match.id, outcome.gameId);
-  }
-
-  // Pass 2: avledede matcher (#1441, D3) — `sourceId` er pre-validert mot
-  // `hostPlanIds` over, så oppslaget her kan ikke feile i praksis; den
-  // defensive grenen dekker kun et host-insert som teoretisk lyktes uten å
-  // havne i kartet (kan ikke skje slik koden er skrevet, men vi stoler ikke
-  // blindt på det for en batch som skriver til DB).
-  for (const match of derivedMatches) {
-    const sourceGameId = planIdToGameId.get(sourceIdOf(match) as string);
-    if (!sourceGameId) return rollbackBatch({ error: 'insert_failed' });
-    const outcome = await insertMatch(match, sourceGameId);
-    if ('error' in outcome) return rollbackBatch(outcome);
+    for (const rows of chunks(pass.flatMap(playerRows), PLAYERS_PER_INSERT)) {
+      const { error: gpErr } = await client.from('game_players').insert(rows);
+      if (gpErr) {
+        console.error('[cup] insertCupMatches game_players insert failed', {
+          tournamentId,
+          error: gpErr,
+        });
+        return rollbackBatch({ error: 'insert_failed' });
+      }
+    }
   }
 
   return { gameIds: insertedGameIds };

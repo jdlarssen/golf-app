@@ -4,7 +4,9 @@ import type { Database } from '@/lib/database.types';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { exceedsPersonalPlayerCap } from '@/lib/cup/limits';
+import { chunks } from '@/lib/stats/chunks';
 import { expectAffected } from '@/lib/supabase/affectedRows';
+import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import {
   planCupPlanPropagation,
   type CupPlanValues as CupPlanPropagationValues,
@@ -124,13 +126,18 @@ async function writePlanToScheduledMatches(
   tournamentId: string,
   plan: CupPlanPropagationValues,
 ): Promise<boolean> {
-  const { data: rows, error } = await admin
-    .from('games')
-    .select('id, status, source_game_id, tournament_match_label, hole_from, hole_to, is_round_card')
-    .eq('tournament_id', tournamentId);
-  if (error) throw new Error(`propagatePlanToScheduledMatches: ${error.message}`);
+  const rows = await selectAllRows(
+    (from, to) =>
+      admin
+        .from('games')
+        .select('id, status, source_game_id, tournament_match_label, hole_from, hole_to, is_round_card')
+        .eq('tournament_id', tournamentId)
+        .order('id')
+        .range(from, to),
+    'propagatePlanToScheduledMatches',
+  );
 
-  const matches: StoredCupMatch[] = (rows ?? []).map((r) => ({
+  const matches: StoredCupMatch[] = rows.map((r) => ({
     id: r.id,
     status: r.status,
     sourceGameId: r.source_game_id,
@@ -149,22 +156,26 @@ async function writePlanToScheduledMatches(
     byTeeOff.set(u.scheduledTeeOffAt, ids);
   }
 
+  // #3174: a cup can have 300 matches with the same start, and a list of that
+  // many ids does not fit in a URL.
   const updatedIds: string[] = [];
-  for (const [scheduledTeeOffAt, ids] of byTeeOff) {
-    const affected = expectAffected(
-      await admin
-        .from('games')
-        .update({
-          course_id: plan.courseId,
-          tee_box_id: plan.teeBoxId,
-          scheduled_tee_off_at: scheduledTeeOffAt,
-        })
-        .in('id', ids)
-        .eq('status', 'scheduled')
-        .select('id'),
-      'saveCupPlan.propagateToMatches',
-    );
-    updatedIds.push(...affected.map((row) => row.id));
+  for (const [scheduledTeeOffAt, idsAtTeeOff] of byTeeOff) {
+    for (const ids of chunks(idsAtTeeOff)) {
+      const affected = expectAffected(
+        await admin
+          .from('games')
+          .update({
+            course_id: plan.courseId,
+            tee_box_id: plan.teeBoxId,
+            scheduled_tee_off_at: scheduledTeeOffAt,
+          })
+          .in('id', ids)
+          .eq('status', 'scheduled')
+          .select('id'),
+        'saveCupPlan.propagateToMatches',
+      );
+      updatedIds.push(...affected.map((row) => row.id));
+    }
   }
 
   for (const gameId of updatedIds) expireGameCache(gameId);
