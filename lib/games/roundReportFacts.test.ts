@@ -528,6 +528,23 @@ describe('singles_matchplay — #1441 segment match (totalHoles: 9)', () => {
 
     expect(decided(facts.matchplay).decidedAtHole).toBe(7);
     expect(decided(facts.matchplay).margin).toBe('3&2');
+
+    // The same finish on holes 10–18 (#3174): the seventh hole played is hole 16.
+    const back = buildRoundReportFacts({
+      result: {
+        ...result,
+        holes: Array.from({ length: 9 }, (_, i) => ({
+          holeNumber: i + 10, par: 4, side1Par: 4, side2Par: 4, strokeIndex: i + 1,
+          side1Gross: null, side2Gross: null, side1Net: null, side2Net: null,
+          side1Extra: 0, side2Extra: 0, result: 'unplayed' as const,
+        })),
+      },
+      nameByUserId,
+      gameMode: 'singles_matchplay',
+      totalHoles: 9,
+      ...BASE,
+    });
+    expect(decided(back.matchplay).decidedAtHole).toBe(16);
   });
 
   it('omitting totalHoles defaults to 18 (byte-identical to pre-#1441 callers)', () => {

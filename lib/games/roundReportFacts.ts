@@ -472,12 +472,15 @@ function buildMatchplayFacts(
   // 18), not a hardcoded 18. Without this, a front9/back9 match that goes
   // the distance (decidedAtHole === totalHoles === 9) would read `9 < 18`
   // as true and wrongly report a mat-em finish instead of "gikk hele veien".
+  // The engine counts holes played; the report names the hole. They differ in a
+  // match on holes 10–18 (#3174).
+  const firstHole = result.holes[0]?.holeNumber ?? 1;
   return {
     undecided: false,
     winnerName,
     margin: result.result.formatted,
     decidedAtHole:
-      result.result.decidedAtHole < totalHoles ? result.result.decidedAtHole : null,
+      result.result.decidedAtHole < totalHoles ? firstHole + result.result.decidedAtHole - 1 : null,
     leadChanges,
     biggestLeadSide1,
     biggestLeadSide2,

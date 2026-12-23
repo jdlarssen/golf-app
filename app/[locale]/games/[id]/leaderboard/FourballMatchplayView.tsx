@@ -160,6 +160,7 @@ export function FourballMatchplayView({
           holeResults={result.holes.map((h) => h.result)}
           holesUp={result.holesUp}
           holesPlayed={result.holesPlayed}
+          firstHole={result.holes[0]?.holeNumber ?? 1}
           matchResult={result.result}
         />
       </div>
