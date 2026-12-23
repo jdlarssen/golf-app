@@ -68,6 +68,7 @@ import { HandicapConfirmCard } from '@/components/handicap/HandicapConfirmCard';
 import { ModeGuideCard } from '@/components/ModeGuideCard';
 import { ScheduledWaitingRoom } from '../ScheduledWaitingRoom';
 import { GetTheApp } from '@/components/app/GetTheApp';
+import { readTestLinks } from '@/lib/app/testLinks';
 import { GameStartListener } from '../GameStartListener';
 import { GAME_HOME_SELECT, type GameRow } from './gameHomeSelect';
 import { softWithdrawOpen } from '@/lib/games/softWithdrawRule';
@@ -1113,8 +1114,8 @@ export default async function GameHomePage({
         </Card>
 
         {/* #2562: «Hent appen» rett under startbilletten. Rendrer ingenting
-            før appen er ute (NEXT_PUBLIC_APP_LAUNCH). */}
-        <GetTheApp className="mx-4 mt-4" />
+            før appen er ute (NEXT_PUBLIC_APP_LAUNCH) eller i test (#3164). */}
+        <GetTheApp testLinks={readTestLinks()} className="mx-4 mt-4" />
 
         {/* Spillform — gir spilleren en rask forklaring av modusen før start
             (#299). Synlig uavhengig av om de kjenner formatet fra før. */}

@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import { Banner } from '@/components/ui/Banner';
 import { GetTheApp } from '@/components/app/GetTheApp';
+import type { TestLinks } from '@/lib/app/appLaunch';
 import { LinkButton } from '@/components/ui/Button';
 
 /**
@@ -15,10 +16,12 @@ export function AlreadyRegisteredView({
   shortId,
   gameId,
   team,
+  testLinks,
 }: {
   shortId: string;
   gameId: string;
   team: { name: string | null } | null;
+  testLinks?: TestLinks;
 }) {
   const t = useTranslations('signup');
   return (
@@ -27,7 +30,7 @@ export function AlreadyRegisteredView({
         {team?.name ? t('teamRegisteredBanner', { teamName: team.name }) : t('alreadyRegisteredBanner')}
       </Banner>
       {/* #2562: «Hent appen» under kvitteringen; ingenting før appen er ute. */}
-      <GetTheApp />
+      <GetTheApp testLinks={testLinks} />
       {team && (
         <LinkButton href={`/signup/${shortId}/team`} full>
           {t('goToTeamButton')}
@@ -50,12 +53,14 @@ export function RequestSentView({
   withTeam,
   testId,
   waitlist = false,
+  testLinks,
 }: {
   shortId: string;
   withTeam: boolean;
   testId?: string;
   /** #2482: the request stands on the round's waiting list. */
   waitlist?: boolean;
+  testLinks?: TestLinks;
 }) {
   const t = useTranslations('signup');
   return (
@@ -68,7 +73,7 @@ export function RequestSentView({
           {t('goToTeamButton')}
         </LinkButton>
       )}
-      <GetTheApp />
+      <GetTheApp testLinks={testLinks} />
     </div>
   );
 }

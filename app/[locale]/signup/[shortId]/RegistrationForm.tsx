@@ -6,6 +6,7 @@ import { useRouter } from '@/i18n/navigation';
 import { Button, LinkButton } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Banner';
 import { GetTheApp } from '@/components/app/GetTheApp';
+import type { TestLinks } from '@/lib/app/appLaunch';
 import { useRovingFocus } from '@/hooks/useRovingFocus';
 import { REGISTRATION_MESSAGE_MAX } from '@/lib/games/registration';
 import {
@@ -30,6 +31,7 @@ export function RegistrationForm({
   sideData = null,
   src = null,
   waitlist = false,
+  testLinks,
 }: {
   mode: Mode;
   shortId: string;
@@ -42,6 +44,8 @@ export function RegistrationForm({
    * first on the list gets the next free seat by itself.
    */
   waitlist?: boolean;
+  /** #3164: the test version of the app, offered on the receipt. */
+  testLinks?: TestLinks;
 }) {
   const t = useTranslations('signup');
   const router = useRouter();
@@ -115,8 +119,8 @@ export function RegistrationForm({
         <Banner tone="success" testId="request-sent-banner">
           {waitlist ? t('waitlistBanner') : t('requestSentBanner')}
         </Banner>
-        {/* #2562: rendrer ingenting før appen er ute. */}
-        <GetTheApp />
+        {/* #2562/#3164: rendrer ingenting før appen er ute eller i test. */}
+        <GetTheApp testLinks={testLinks} />
         <LinkButton href="/finn-turneringer" variant="secondary" full>
           {t('findMoreButton')}
         </LinkButton>

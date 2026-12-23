@@ -1,0 +1,200 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`sendInviteNotification, «Hent appen» > both tests, English > section 1`] = `
+"<h3 style="font-family:Georgia,'Times New Roman',serif;font-size:19px;line-height:1.2;margin:0 0 8px;color:#1A2E1F;font-weight:500;">Get the app</h3>
+              <p style="font-size:15px;line-height:1.5;margin:0;color:#4A3F30;">The app is in testing, and you can use it now. The website works as before.</p>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#1A2E1F;"><strong>iPhone</strong></p>
+              <p style="font-size:15px;line-height:1.5;margin:8px 0 0;color:#1A2E1F;">Get it with TestFlight, Apple’s app for test versions.</p>
+              <a href="https://testflight.apple.com/join/EXAMPLE1" style="display:inline-block;margin:8px 0 0;border:1px solid #1B4332;border-radius:9999px;padding:12px 20px;font-size:15px;line-height:20px;font-weight:600;color:#1B4332;text-decoration:none;">Get it with TestFlight</a>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#1A2E1F;"><strong>Android</strong></p>
+              <ol style="margin:0;padding:0 0 0 20px;font-size:15px;color:#1A2E1F;">
+                <li><a href="https://groups.google.com/g/example-testers" style="display:inline-block;margin:8px 0 0;border:1px solid #1B4332;border-radius:9999px;padding:12px 20px;font-size:15px;line-height:20px;font-weight:600;color:#1B4332;text-decoration:none;">Join the test group</a></li>
+                <li><a href="https://play.google.com/apps/testing/no.tornygolf.app" style="display:inline-block;margin:8px 0 0;border:1px solid #1B4332;border-radius:9999px;padding:12px 20px;font-size:15px;line-height:20px;font-weight:600;color:#1B4332;text-decoration:none;">Open the test page on Google Play</a></li>
+              </ol>
+              <p style="font-size:15px;line-height:1.5;margin:8px 0 0;color:#1A2E1F;">Become a tester on the test page. Use the same Google account in both places, the one your phone uses for Google Play.</p>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#4A3F30;">When the app is installed, tap “Open Tørny” in this email again.</p>"
+`;
+
+exports[`sendInviteNotification, «Hent appen» > both tests, English > text 1`] = `
+"You're invited to Stiklestad 25. mai on Tørny
+
+Jørgen has invited you to Stiklestad 25. mai on Tørny.
+
+Go to https://tornygolf.no/en/invitasjon/11111111-2222-3333-4444-555555555555?email=venn%40example.com, enter this email address, and log in with the code we send you.
+
+Get the app
+The app is in testing, and you can use it now. The website works as before.
+
+iPhone
+Get it with TestFlight, Apple’s app for test versions.
+Get it with TestFlight: https://testflight.apple.com/join/EXAMPLE1
+
+Android
+1. Join the test group: https://groups.google.com/g/example-testers
+2. Open the test page on Google Play: https://play.google.com/apps/testing/no.tornygolf.app
+Become a tester on the test page. Use the same Google account in both places, the one your phone uses for Google Play.
+
+When the app is installed, tap “Open Tørny” in this email again.
+
+Tørny — fire up your golf tournament in a couple of minutes.
+"
+`;
+
+exports[`sendInviteNotification, «Hent appen» > both tests, Norwegian > section 1`] = `
+"<h3 style="font-family:Georgia,'Times New Roman',serif;font-size:19px;line-height:1.2;margin:0 0 8px;color:#1A2E1F;font-weight:500;">Hent appen</h3>
+              <p style="font-size:15px;line-height:1.5;margin:0;color:#4A3F30;">Appen er i test, og du kan bruke den allerede nå. Nettsiden virker som før.</p>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#1A2E1F;"><strong>iPhone</strong></p>
+              <p style="font-size:15px;line-height:1.5;margin:8px 0 0;color:#1A2E1F;">Hent den med TestFlight, Apples app for testversjoner.</p>
+              <a href="https://testflight.apple.com/join/EXAMPLE1" style="display:inline-block;margin:8px 0 0;border:1px solid #1B4332;border-radius:9999px;padding:12px 20px;font-size:15px;line-height:20px;font-weight:600;color:#1B4332;text-decoration:none;">Hent med TestFlight</a>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#1A2E1F;"><strong>Android</strong></p>
+              <ol style="margin:0;padding:0 0 0 20px;font-size:15px;color:#1A2E1F;">
+                <li><a href="https://groups.google.com/g/example-testers" style="display:inline-block;margin:8px 0 0;border:1px solid #1B4332;border-radius:9999px;padding:12px 20px;font-size:15px;line-height:20px;font-weight:600;color:#1B4332;text-decoration:none;">Bli medlem av testgruppa</a></li>
+                <li><a href="https://play.google.com/apps/testing/no.tornygolf.app" style="display:inline-block;margin:8px 0 0;border:1px solid #1B4332;border-radius:9999px;padding:12px 20px;font-size:15px;line-height:20px;font-weight:600;color:#1B4332;text-decoration:none;">Åpne testsiden i Google Play</a></li>
+              </ol>
+              <p style="font-size:15px;line-height:1.5;margin:8px 0 0;color:#1A2E1F;">Bli tester på testsiden. Bruk samme Google-konto begge steder, den du har i Google Play på telefonen.</p>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#4A3F30;">Når appen er på plass, trykker du «Åpne Tørny» i denne e-posten igjen.</p>"
+`;
+
+exports[`sendInviteNotification, «Hent appen» > both tests, Norwegian > text 1`] = `
+"Du er invitert til Stiklestad 25. mai på Tørny
+
+Jørgen har invitert deg til spillet Stiklestad 25. mai på Tørny.
+
+Gå til https://tornygolf.no/invitasjon/11111111-2222-3333-4444-555555555555?email=venn%40example.com, skriv inn denne e-posten, og logg inn med koden du får tilsendt.
+
+Hent appen
+Appen er i test, og du kan bruke den allerede nå. Nettsiden virker som før.
+
+iPhone
+Hent den med TestFlight, Apples app for testversjoner.
+Hent med TestFlight: https://testflight.apple.com/join/EXAMPLE1
+
+Android
+1. Bli medlem av testgruppa: https://groups.google.com/g/example-testers
+2. Åpne testsiden i Google Play: https://play.google.com/apps/testing/no.tornygolf.app
+Bli tester på testsiden. Bruk samme Google-konto begge steder, den du har i Google Play på telefonen.
+
+Når appen er på plass, trykker du «Åpne Tørny» i denne e-posten igjen.
+
+Tørny — fyr opp golfturneringen på et par minutter.
+"
+`;
+
+exports[`sendInviteNotification, «Hent appen» > iPhone only > section 1`] = `
+"<h3 style="font-family:Georgia,'Times New Roman',serif;font-size:19px;line-height:1.2;margin:0 0 8px;color:#1A2E1F;font-weight:500;">Hent appen</h3>
+              <p style="font-size:15px;line-height:1.5;margin:0;color:#4A3F30;">Appen er i test, og du kan bruke den allerede nå. Nettsiden virker som før.</p>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#1A2E1F;"><strong>iPhone</strong></p>
+              <p style="font-size:15px;line-height:1.5;margin:8px 0 0;color:#1A2E1F;">Hent den med TestFlight, Apples app for testversjoner.</p>
+              <a href="https://testflight.apple.com/join/EXAMPLE1" style="display:inline-block;margin:8px 0 0;border:1px solid #1B4332;border-radius:9999px;padding:12px 20px;font-size:15px;line-height:20px;font-weight:600;color:#1B4332;text-decoration:none;">Hent med TestFlight</a>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#4A3F30;">Når appen er på plass, trykker du «Åpne Tørny» i denne e-posten igjen.</p>"
+`;
+
+exports[`sendInviteNotification, «Hent appen» > iPhone only > text 1`] = `
+"Du er invitert til Stiklestad 25. mai på Tørny
+
+Jørgen har invitert deg til spillet Stiklestad 25. mai på Tørny.
+
+Gå til https://tornygolf.no/invitasjon/11111111-2222-3333-4444-555555555555?email=venn%40example.com, skriv inn denne e-posten, og logg inn med koden du får tilsendt.
+
+Hent appen
+Appen er i test, og du kan bruke den allerede nå. Nettsiden virker som før.
+
+iPhone
+Hent den med TestFlight, Apples app for testversjoner.
+Hent med TestFlight: https://testflight.apple.com/join/EXAMPLE1
+
+Når appen er på plass, trykker du «Åpne Tørny» i denne e-posten igjen.
+
+Tørny — fyr opp golfturneringen på et par minutter.
+"
+`;
+
+exports[`sendInviteNotification, «Hent appen» > switch ios: App Store and the Android test > section 1`] = `
+"<h3 style="font-family:Georgia,'Times New Roman',serif;font-size:19px;line-height:1.2;margin:0 0 8px;color:#1A2E1F;font-weight:500;">Hent appen</h3>
+              <p style="font-size:15px;line-height:1.5;margin:0;color:#4A3F30;">Nettsiden virker som før.</p>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#1A2E1F;"><strong>iPhone</strong></p>
+              <a href="https://apps.apple.com/no/app/id6806675951" style="display:inline-block;margin:8px 0 0;border:1px solid #1B4332;border-radius:9999px;padding:12px 20px;font-size:15px;line-height:20px;font-weight:600;color:#1B4332;text-decoration:none;">Hent Tørny i App Store</a>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#1A2E1F;"><strong>Android</strong></p>
+              <p style="font-size:15px;line-height:1.5;margin:8px 0 0;color:#1A2E1F;">Appen for Android er i test.</p>
+              <ol style="margin:0;padding:0 0 0 20px;font-size:15px;color:#1A2E1F;">
+                <li><a href="https://groups.google.com/g/example-testers" style="display:inline-block;margin:8px 0 0;border:1px solid #1B4332;border-radius:9999px;padding:12px 20px;font-size:15px;line-height:20px;font-weight:600;color:#1B4332;text-decoration:none;">Bli medlem av testgruppa</a></li>
+                <li><a href="https://play.google.com/apps/testing/no.tornygolf.app" style="display:inline-block;margin:8px 0 0;border:1px solid #1B4332;border-radius:9999px;padding:12px 20px;font-size:15px;line-height:20px;font-weight:600;color:#1B4332;text-decoration:none;">Åpne testsiden i Google Play</a></li>
+              </ol>
+              <p style="font-size:15px;line-height:1.5;margin:8px 0 0;color:#1A2E1F;">Bli tester på testsiden. Bruk samme Google-konto begge steder, den du har i Google Play på telefonen.</p>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#4A3F30;">Når appen er på plass, trykker du «Åpne Tørny» i denne e-posten igjen.</p>"
+`;
+
+exports[`sendInviteNotification, «Hent appen» > switch ios: App Store and the Android test > text 1`] = `
+"Du er invitert til Stiklestad 25. mai på Tørny
+
+Jørgen har invitert deg til spillet Stiklestad 25. mai på Tørny.
+
+Gå til https://tornygolf.no/invitasjon/11111111-2222-3333-4444-555555555555?email=venn%40example.com, skriv inn denne e-posten, og logg inn med koden du får tilsendt.
+
+Hent appen
+Nettsiden virker som før.
+
+iPhone
+Hent Tørny i App Store: https://apps.apple.com/no/app/id6806675951
+
+Android
+Appen for Android er i test.
+1. Bli medlem av testgruppa: https://groups.google.com/g/example-testers
+2. Åpne testsiden i Google Play: https://play.google.com/apps/testing/no.tornygolf.app
+Bli tester på testsiden. Bruk samme Google-konto begge steder, den du har i Google Play på telefonen.
+
+Når appen er på plass, trykker du «Åpne Tørny» i denne e-posten igjen.
+
+Tørny — fyr opp golfturneringen på et par minutter.
+"
+`;
+
+exports[`sendInviteNotification, «Hent appen» > switch on: both stores > section 1`] = `
+"<h3 style="font-family:Georgia,'Times New Roman',serif;font-size:19px;line-height:1.2;margin:0 0 8px;color:#1A2E1F;font-weight:500;">Hent appen</h3>
+              <p style="font-size:15px;line-height:1.5;margin:0;color:#4A3F30;">Appen er gratis. Nettsiden virker som før.</p>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#1A2E1F;"><strong>iPhone</strong></p>
+              <a href="https://apps.apple.com/no/app/id6806675951" style="display:inline-block;margin:8px 0 0;border:1px solid #1B4332;border-radius:9999px;padding:12px 20px;font-size:15px;line-height:20px;font-weight:600;color:#1B4332;text-decoration:none;">Hent Tørny i App Store</a>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#1A2E1F;"><strong>Android</strong></p>
+              <a href="https://play.google.com/store/apps/details?id=no.tornygolf.app" style="display:inline-block;margin:8px 0 0;border:1px solid #1B4332;border-radius:9999px;padding:12px 20px;font-size:15px;line-height:20px;font-weight:600;color:#1B4332;text-decoration:none;">Hent Tørny på Google Play</a>
+              <p style="font-size:15px;line-height:1.5;margin:20px 0 0;color:#4A3F30;">Når appen er på plass, trykker du «Åpne Tørny» i denne e-posten igjen.</p>"
+`;
+
+exports[`sendInviteNotification, «Hent appen» > switch on: both stores > text 1`] = `
+"Du er invitert til Stiklestad 25. mai på Tørny
+
+Jørgen har invitert deg til spillet Stiklestad 25. mai på Tørny.
+
+Gå til https://tornygolf.no/invitasjon/11111111-2222-3333-4444-555555555555?email=venn%40example.com, skriv inn denne e-posten, og logg inn med koden du får tilsendt.
+
+Hent appen
+Appen er gratis. Nettsiden virker som før.
+
+iPhone
+Hent Tørny i App Store: https://apps.apple.com/no/app/id6806675951
+
+Android
+Hent Tørny på Google Play: https://play.google.com/store/apps/details?id=no.tornygolf.app
+
+Når appen er på plass, trykker du «Åpne Tørny» i denne e-posten igjen.
+
+Tørny — fyr opp golfturneringen på et par minutter.
+"
+`;
+
+exports[`sendInviteNotification, «Hent appen» > without a round there is no «tap again» line > text 1`] = `
+"Du er invitert til Tørny
+
+Jørgen har invitert deg til en golfturnering i Tørny.
+
+Gå til https://tornygolf.no/login?email=venn%40example.com, skriv inn denne e-posten, og logg inn med koden du får tilsendt.
+
+Hent appen
+Appen er i test, og du kan bruke den allerede nå. Nettsiden virker som før.
+
+iPhone
+Hent den med TestFlight, Apples app for testversjoner.
+Hent med TestFlight: https://testflight.apple.com/join/EXAMPLE1
+
+Tørny — fyr opp golfturneringen på et par minutter.
+"
+`;

@@ -18,6 +18,7 @@ import { getMailTranslator, resolveMailLocale, mailUrl } from './i18n';
 import { sendMail } from './send';
 import { mailWordmarkHtml } from './wordmark';
 import { escapeHtml } from './escapeHtml';
+import { getTheAppSection } from './getTheAppSection';
 
 export type ClubInviteNotificationParams = {
   to: string;
@@ -66,6 +67,9 @@ export async function sendClubInviteNotification(
     link: () => loginUrl,
   });
 
+  // #3164: no round to open, so no «tap again» line.
+  const app = getTheAppSection(t, { reopenHint: false });
+
   const html = `<!DOCTYPE html><html lang="${loc}">
 <head>
   <meta charset="utf-8">
@@ -98,7 +102,7 @@ export async function sendClubInviteNotification(
                 ${t('common.openButton')}
               </a>
             </div>
-            <p style="font-size:13px;color:#4A3F30;line-height:1.5;margin:32px 0 0;border-top:1px solid #E5E0D3;padding-top:24px;">
+            ${app.html}<p style="font-size:13px;color:#4A3F30;line-height:1.5;margin:32px 0 0;border-top:1px solid #E5E0D3;padding-top:24px;">
               ${t('clubInvite.footerDisclaimer', { name: escapeHtml(invitedByName) })}
             </p>
           </td></tr>
@@ -113,6 +117,7 @@ export async function sendClubInviteNotification(
     `${subject}\n\n` +
     `${introLineText}\n\n` +
     `${getStartedText}\n\n` +
+    app.text +
     `${t('common.footerTagline')}\n`;
 
   await sendMail({

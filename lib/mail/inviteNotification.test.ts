@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { InviteNotificationParams } from './inviteNotification';
 
 // Approval-style tester: snapshot subject + text + body-line HTML per case.
@@ -26,9 +26,19 @@ vi.mock('resend', () => ({
   },
 }));
 
+vi.mock('server-only', () => ({}));
+
 beforeEach(() => {
   vi.clearAllMocks();
   process.env.RESEND_API_KEY = 'test-key';
+  // The cases below are the mail without «Hent appen», whatever the shell has.
+  vi.stubEnv('NEXT_PUBLIC_APP_LAUNCH', undefined);
+  vi.stubEnv('APP_TEST_IOS_URL', undefined);
+  vi.stubEnv('APP_TEST_ANDROID_GROUP_URL', undefined);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 async function send(params: InviteNotificationParams) {
@@ -356,5 +366,44 @@ describe('sendInviteNotification', () => {
     sendMock.mockClear();
     const friend = await send({ ...baseParams, invitedByName: null, inviterFallback: 'friend', locale: 'en' });
     expect(bodyLineHtml(friend.html)).toMatchInlineSnapshot(`"<strong>A friend</strong> has invited you to a golf tournament on Tørny."`);
+  });
+});
+
+// ─── «Hent appen» (#3164) ──────────────────────────────────────────────────
+// Made-up links only: the real ones are never written in this repo.
+
+function appSectionHtml(html: string): string | null {
+  const m = html.match(/<div class="get-the-app"[^>]*>\s*([\s\S]*?)\s*<\/div>/);
+  return m ? m[1] : null;
+}
+
+describe('sendInviteNotification, «Hent appen»', () => {
+  const IOS = 'https://testflight.apple.com/join/EXAMPLE1';
+  const GROUP = 'https://groups.google.com/g/example-testers';
+  const game = {
+    ...baseParams,
+    gameName: 'Stiklestad 25. mai',
+    inviteToken: '11111111-2222-3333-4444-555555555555',
+  };
+
+  it.each<[string, string | undefined, string | undefined, string | undefined, string]>([
+    ['both tests, Norwegian', undefined, IOS, GROUP, 'no'],
+    ['both tests, English', undefined, IOS, GROUP, 'en'],
+    ['iPhone only', undefined, IOS, undefined, 'no'],
+    ['switch ios: App Store and the Android test', 'ios', IOS, GROUP, 'no'],
+    ['switch on: both stores', 'on', IOS, GROUP, 'no'],
+  ])('%s', async (_name, flag, ios, group, locale) => {
+    vi.stubEnv('NEXT_PUBLIC_APP_LAUNCH', flag);
+    vi.stubEnv('APP_TEST_IOS_URL', ios);
+    vi.stubEnv('APP_TEST_ANDROID_GROUP_URL', group);
+    const payload = await send({ ...game, locale });
+    expect(payload.text).toMatchSnapshot('text');
+    expect(appSectionHtml(payload.html)).toMatchSnapshot('section');
+  });
+
+  it('without a round there is no «tap again» line', async () => {
+    vi.stubEnv('APP_TEST_IOS_URL', IOS);
+    const payload = await send(baseParams);
+    expect(payload.text).toMatchSnapshot('text');
   });
 });

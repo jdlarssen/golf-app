@@ -4293,7 +4293,7 @@
       "emailLabel": "E-post",
       "selfRegHelper": "Skriv inn e-posten din. Er du ny her, lager vi en konto til deg.",
       "submitButton": "Send meg kode",
-      "inviteHint": "Du får en kode på e-post. Ingen app å laste ned, og det tar under et minutt.",
+      "inviteHint": "Du får en kode på e-post, og det tar under et minutt.",
       "inviteHintLaunched": "Du får en kode på e-post, og det tar under et minutt.",
       "emailPlaceholder": "navn@eksempel.no",
       "kicker": "Steg 1 av 2"
@@ -7540,6 +7540,21 @@
     }
   },
   "mail": {
+    "getTheApp": {
+      "title": "Hent appen",
+      "introTest": "Appen er i test, og du kan bruke den allerede nå. Nettsiden virker som før.",
+      "introStore": "Appen er gratis. Nettsiden virker som før.",
+      "introMixed": "Nettsiden virker som før.",
+      "testflightHint": "Hent den med TestFlight, Apples app for testversjoner.",
+      "testflightLink": "Hent med TestFlight",
+      "appStoreLink": "Hent Tørny i App Store",
+      "googlePlayLink": "Hent Tørny på Google Play",
+      "androidInTest": "Appen for Android er i test.",
+      "androidJoin": "Bli medlem av testgruppa",
+      "androidOpen": "Åpne testsiden i Google Play",
+      "androidHint": "Bli tester på testsiden. Bruk samme Google-konto begge steder, den du har i Google Play på telefonen.",
+      "reopen": "Når appen er på plass, trykker du «Åpne Tørny» i denne e-posten igjen."
+    },
     "contentReport": {
       "subject": "Ny rapport: {target}",
       "heading": "En spiller har sagt fra",
@@ -8019,7 +8034,14 @@
     "bodyVisitor": "Appen er gratis.",
     "inline": "Tørny finnes også som gratis app.",
     "appStoreAria": "Hent Tørny i App Store",
-    "googlePlayAria": "Hent Tørny på Google Play"
+    "googlePlayAria": "Hent Tørny på Google Play",
+    "bodyTest": "Appen er i test, og du kan bruke den allerede nå. Du logger inn med samme e-post.",
+    "testflightHint": "Hent den med TestFlight, Apples app for testversjoner.",
+    "testflightLink": "Hent med TestFlight",
+    "androidInTest": "Appen for Android er i test.",
+    "androidJoin": "Bli medlem av testgruppa",
+    "androidOpen": "Åpne testsiden i Google Play",
+    "androidHint": "Bli tester på testsiden. Bruk samme Google-konto begge steder, den du har i Google Play på telefonen."
   },
   "installInstructions": {
     "titleSafari": "Slik installerer du Tørny",

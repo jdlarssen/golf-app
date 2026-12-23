@@ -25,6 +25,7 @@ import {
 import { sendMail } from './send';
 import { mailWordmarkHtml } from './wordmark';
 import { escapeHtml } from './escapeHtml';
+import { getTheAppSection } from './getTheAppSection';
 
 export type InviteNotificationParams = {
   to: string;
@@ -201,6 +202,10 @@ export async function sendInviteNotification(
     : '';
   const expiresLineText = showExpiry ? `${expiresLine}\n\n` : '';
 
+  // #3164: tapping «Åpne Tørny» again opens the round in the app (#2748), so
+  // only a round invitation says so.
+  const app = getTheAppSection(t, { reopenHint: hasGame });
+
   const html = `<!DOCTYPE html><html lang="${loc}">
 <head>
   <meta charset="utf-8">
@@ -233,7 +238,7 @@ export async function sendInviteNotification(
                 ${t('common.openButton')}
               </a>
             </div>
-            ${expiresLineHtml}<p style="font-size:13px;color:#4A3F30;line-height:1.5;margin:32px 0 0;border-top:1px solid #E5E0D3;padding-top:24px;">
+            ${expiresLineHtml}${app.html}<p style="font-size:13px;color:#4A3F30;line-height:1.5;margin:32px 0 0;border-top:1px solid #E5E0D3;padding-top:24px;">
               ${t('invite.footerDisclaimer', { name: escapeHtml(invitedByName) })}
             </p>
           </td></tr>
@@ -250,6 +255,7 @@ export async function sendInviteNotification(
     modeHintText +
     `${getStartedText}\n\n` +
     expiresLineText +
+    app.text +
     `${t('common.footerTagline')}\n`;
 
   await sendMail({

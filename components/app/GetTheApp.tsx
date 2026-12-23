@@ -2,7 +2,13 @@
 
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
-import { appLaunchFlag, storesFor } from '@/lib/app/appLaunch';
+import {
+  appChannels,
+  appLaunchFlag,
+  storesFor,
+  type AppChannel,
+  type TestLinks,
+} from '@/lib/app/appLaunch';
 import { useStorePlatform } from '@/hooks/useStorePlatform';
 import { StoreBadges } from './StoreBadges';
 
@@ -22,16 +28,21 @@ import { StoreBadges } from './StoreBadges';
  *   it with `ios`, where the demo stays and an iPhone gets the card above it.
  * - `visitor`: the card's line for someone who may have no account (`/demo`):
  *   it does not mention logging in with the same email.
+ * - `testLinks`: the card also offers the test version where a store is not out
+ *   yet (#3164). Server pages pass `readTestLinks()`; the live board and `/demo`
+ *   do not, since most visitors there were not invited.
  */
 export function GetTheApp({
   variant = 'card',
   deviceOnly = false,
   visitor = false,
+  testLinks,
   className = '',
 }: {
   variant?: 'card' | 'inline' | 'badges';
   deviceOnly?: boolean;
   visitor?: boolean;
+  testLinks?: TestLinks;
   className?: string;
 }) {
   const t = useTranslations('getTheApp');
@@ -41,8 +52,14 @@ export function GetTheApp({
   if (deviceOnly && (platform === 'unknown' || platform === 'other')) {
     return null;
   }
-  const stores = storesFor(appLaunchFlag(), platform);
-  if (stores.length === 0) return null;
+  const flag = appLaunchFlag();
+  const stores = storesFor(flag, platform);
+  // Only the card has room for the test steps.
+  const tests =
+    variant === 'card'
+      ? appChannels(flag, platform, testLinks).filter((c) => c.kind !== 'store')
+      : [];
+  if (stores.length === 0 && tests.length === 0) return null;
 
   if (variant === 'badges') {
     return (
@@ -77,9 +94,52 @@ export function GetTheApp({
         {t('title')}
       </h2>
       <p className="mt-1 text-[14px] leading-relaxed text-muted">
-        {t(visitor ? 'bodyVisitor' : 'body')}
+        {t(stores.length === 0 ? 'bodyTest' : visitor ? 'bodyVisitor' : 'body')}
       </p>
-      <StoreBadges stores={stores} className="mt-2" />
+      {stores.length > 0 && <StoreBadges stores={stores} className="mt-2" />}
+      {tests.map((channel) => (
+        <TestChannel key={channel.platform} channel={channel} mixed={stores.length > 0} />
+      ))}
     </section>
+  );
+}
+
+const testLinkClass =
+  'inline-flex min-h-11 items-center justify-center rounded-full border border-border px-4 py-2 text-[14px] font-semibold text-primary hover:bg-bg-tint';
+
+/** TestFlight on iPhone, the two steps on Android (#3164). Never a store badge. */
+function TestChannel({ channel, mixed }: { channel: AppChannel; mixed: boolean }) {
+  const t = useTranslations('getTheApp');
+
+  if (channel.kind === 'testflight') {
+    return (
+      <div className="mt-3">
+        <h3 className="text-[14px] font-semibold text-text">iPhone</h3>
+        <p className="text-[14px] leading-relaxed text-muted">{t('testflightHint')}</p>
+        <a href={channel.url} className={`mt-2 ${testLinkClass}`}>
+          {t('testflightLink')}
+        </a>
+      </div>
+    );
+  }
+  if (channel.kind !== 'androidTest') return null;
+  return (
+    <div className="mt-3">
+      <h3 className="text-[14px] font-semibold text-text">Android</h3>
+      {mixed && <p className="text-[14px] leading-relaxed text-muted">{t('androidInTest')}</p>}
+      <ol className="mt-2 list-decimal space-y-2 pl-5 text-[14px] text-muted">
+        <li>
+          <a href={channel.groupUrl} className={testLinkClass}>
+            {t('androidJoin')}
+          </a>
+        </li>
+        <li>
+          <a href={channel.testingUrl} className={testLinkClass}>
+            {t('androidOpen')}
+          </a>
+        </li>
+      </ol>
+      <p className="mt-2 text-[14px] leading-relaxed text-muted">{t('androidHint')}</p>
+    </div>
   );
 }

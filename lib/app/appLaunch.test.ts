@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   APP_LAUNCH_SWAPS,
   appBannerStores,
+  appChannels,
   appLaunchFlag,
   appLaunchKey,
   deviceStoreUrl,
@@ -10,6 +11,7 @@ import {
   launchedSibling,
   parseAppLaunch,
   storesFor,
+  type AppChannel,
   type AppLaunchFlag,
   type StorePlatform,
 } from './appLaunch';
@@ -81,6 +83,56 @@ describe('storesFor', () => {
     ['on', 'unknown', ['appStore', 'googlePlay']],
   ])('%s on %s → %j', (flag, platform, expected) => {
     expect(storesFor(flag, platform)).toEqual(expected);
+  });
+});
+
+// #3164: the test channel. One letter per channel keeps the table readable:
+// A = App Store, T = TestFlight, G = Google Play, g = the Android test.
+const LINKS = {
+  ios: 'https://testflight.apple.com/join/EXAMPLE1',
+  androidGroup: 'https://groups.google.com/g/example-testers',
+};
+const NO_LINKS = { ios: null, androidGroup: null };
+
+function letters(channels: AppChannel[]): string {
+  return channels
+    .map((c) =>
+      c.kind === 'testflight' ? 'T' : c.kind === 'androidTest' ? 'g' : c.store === 'appStore' ? 'A' : 'G',
+    )
+    .join('');
+}
+
+describe('appChannels', () => {
+  it.each<[AppLaunchFlag, StorePlatform, string, string]>([
+    // flag, platform, with links, without links
+    ['off', 'ios', 'T', ''],
+    ['off', 'android', 'g', ''],
+    ['off', 'other', 'Tg', ''],
+    ['off', 'unknown', 'Tg', ''],
+    ['ios', 'ios', 'A', 'A'],
+    ['ios', 'android', 'g', ''],
+    ['ios', 'other', 'Ag', 'A'],
+    ['ios', 'unknown', 'Ag', 'A'],
+    ['on', 'ios', 'A', 'A'],
+    ['on', 'android', 'G', 'G'],
+    ['on', 'other', 'AG', 'AG'],
+    ['on', 'unknown', 'AG', 'AG'],
+  ])('%s on %s → «%s», without links «%s»', (flag, platform, withLinks, without) => {
+    expect(letters(appChannels(flag, platform, LINKS))).toBe(withLinks);
+    expect(letters(appChannels(flag, platform, NO_LINKS))).toBe(without);
+    expect(letters(appChannels(flag, platform))).toBe(without);
+  });
+
+  it('carries the links, with the Play testing page as Android step 2', () => {
+    expect(appChannels('off', 'unknown', LINKS)).toEqual([
+      { platform: 'ios', kind: 'testflight', url: LINKS.ios },
+      {
+        platform: 'android',
+        kind: 'androidTest',
+        groupUrl: LINKS.androidGroup,
+        testingUrl: 'https://play.google.com/apps/testing/no.tornygolf.app',
+      },
+    ]);
   });
 });
 
