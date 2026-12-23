@@ -102,6 +102,7 @@ export type CupGenerateInput = {
   presetId: string;
   customSessions: CupSessionFormat[];
   strategy: PairingStrategy;
+  teeOffAt: string | null;
 };
 
 /**
@@ -160,5 +161,6 @@ export async function loadCupGenerateInput(
     presetId: plan?.preset_id ?? 'klassisk',
     customSessions: normalizeCustomSessions(plan?.custom_sessions),
     strategy: plan?.strategy === 'random' ? 'random' : 'handicap',
+    teeOffAt: plan?.scheduled_tee_off_at ?? null,
   };
 }

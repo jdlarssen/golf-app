@@ -1,0 +1,200 @@
+import { describe, it, expect } from 'vitest';
+import { ROUND_TEMPLATES } from './cupTemplates';
+import { validateRoundSetup, type RoundSetup } from './roundBuild';
+import {
+  buildGroups,
+  draftFromSaved,
+  draftTotals,
+  everyNthHole,
+  intervalOf,
+  newGame,
+  newPart,
+  partKey,
+  singlesOn,
+  swapOpponents,
+  toRoundSetup,
+  tradePlayers,
+  withScoring,
+  type DraftGame,
+  type DraftGroup,
+  type SavedRound,
+} from './roundDraft';
+
+const players = (...ids: [string, number][]) => ids.map(([id, hcpIndex]) => ({ id, hcpIndex }));
+const RANK: Record<string, number> = { selma: 5, aksel: 12, even: 3, tuva: 20, ola: 7, kari: 9, per: 8, anne: 30 };
+const rank = (id: string) => RANK[id];
+const FOUR: DraftGroup = { team1: ['selma', 'aksel'], team2: ['even', 'tuva'], swapped: [] };
+const OTHER: DraftGroup = { team1: ['ola', 'kari'], team2: ['per', 'anne'], swapped: [] };
+
+/** What `loadSavedRound` reads back after the setup is written. */
+function saved(setup: RoundSetup): SavedRound {
+  return {
+    cardIds: setup.groups.map((_, i) => `card-${i}`),
+    started: false,
+    groups: setup.groups.map((g) => ({
+      team1: g.players.filter((p) => p.team === 1).map((p) => p.userId).sort(),
+      team2: g.players.filter((p) => p.team === 2).map((p) => p.userId).sort(),
+      matches: setup.matches.map(({ id, ...match }) => ({
+        ...match,
+        side1: [...g.sides[id].side1],
+        side2: [...g.sides[id].side2],
+      })),
+    })),
+  };
+}
+
+describe('the templates', () => {
+  // The numbers on the owner's drawing of the template choice.
+  it.each([
+    ['Best ball + singler', { matches: 6, points: 6 }],
+    ['Bare singler', { matches: 2, points: 4 }],
+  ])('%s gives a group %o', (name, totals) => {
+    const template = ROUND_TEMPLATES.find((t) => t.name === name);
+    expect(draftTotals(template!.games)).toEqual(totals);
+    expect(validateRoundSetup(toRoundSetup(template!.games, [FOUR, OTHER]))).toEqual([]);
+  });
+
+  it('best ball and singles: everyone meets both opponents, one on each nine', () => {
+    const setup = toRoundSetup(ROUND_TEMPLATES[0].games, [FOUR]);
+    const { sides } = setup.groups[0];
+    expect(setup.matches.map((m) => [m.type, m.holes.from, sides[m.id].side1, sides[m.id].side2])).toEqual([
+      ['fourball_matchplay', 1, ['selma', 'aksel'], ['even', 'tuva']],
+      ['fourball_matchplay', 10, ['selma', 'aksel'], ['even', 'tuva']],
+      ['singles_matchplay', 1, ['selma'], ['even']],
+      ['singles_matchplay', 1, ['aksel'], ['tuva']],
+      ['singles_matchplay', 10, ['selma'], ['tuva']],
+      ['singles_matchplay', 10, ['aksel'], ['even']],
+    ]);
+  });
+});
+
+describe('a game', () => {
+  it.each([[18, 1], [9, 2], [6, 3], [3, 6]] as const)('a new match every %i holes covers the round in %i parts', (n, parts) => {
+    const ranges = everyNthHole(n);
+    expect(ranges).toHaveLength(parts);
+    expect(ranges[0].from).toBe(1);
+    expect(ranges.at(-1)?.to).toBe(18);
+    expect(intervalOf(ranges.map(newPart))).toBe(n);
+  });
+
+  it('holes of the organiser’s own are no interval', () => {
+    expect(intervalOf([newPart({ from: 5, to: 5 }), newPart({ from: 12, to: 12 })])).toBeNull();
+    expect(intervalOf([])).toBeNull();
+  });
+
+  it('the share follows the scoring until the organiser has changed it', () => {
+    const game = newGame('g', 'bestBall', 9);
+    expect(game.allowancePct).toBe(90);
+    expect(withScoring(game, 'strokes').allowancePct).toBe(85);
+    expect(withScoring(withScoring(game, 'strokes'), 'holes').allowancePct).toBe(90);
+    expect(withScoring({ ...game, allowancePct: 70 }, 'strokes').allowancePct).toBe(70);
+  });
+
+  it('«Bytt» gives the two singles the other opponents, and back again', () => {
+    const game = newGame('g', 'singles', 9);
+    const key = partKey(game, game.parts[0]);
+    const swapped = swapOpponents(FOUR, key);
+    expect(singlesOn(game, 0, swapped)).toEqual([
+      { player1: 'selma', player2: 'tuva' },
+      { player1: 'aksel', player2: 'even' },
+    ]);
+    // The other part stands.
+    expect(singlesOn(game, 1, swapped)).toEqual(singlesOn(game, 1, FOUR));
+    expect(swapOpponents(swapped, key)).toEqual(FOUR);
+  });
+
+  it('the same opponents all the way', () => {
+    const game: DraftGame = { ...newGame('g', 'singles', 6), opponents: 'same' };
+    expect([0, 1, 2].map((i) => singlesOn(game, i, FOUR)[0].player2)).toEqual(['even', 'even', 'even']);
+  });
+});
+
+describe('the groups', () => {
+  const one = players(['a', 20], ['b', 4], ['c', 11], ['d', 9], ['e', 36]);
+  const two = players(['p', 18], ['q', 2], ['r', 30], ['s', 7]);
+
+  it('by handicap: the best four together, and whoever is over is named', () => {
+    expect(buildGroups(one, two, 'handicap')).toEqual({
+      groups: [
+        { team1: ['b', 'd'], team2: ['q', 's'], swapped: [] },
+        { team1: ['c', 'a'], team2: ['p', 'r'], swapped: [] },
+      ],
+      left: ['e'],
+    });
+  });
+
+  it('at random: everyone is placed once', () => {
+    const { groups, left } = buildGroups(one, two, 'random', () => 0.3);
+    const all = [...groups.flatMap((g) => [...g.team1, ...g.team2]), ...left];
+    expect(all.sort()).toEqual([...one, ...two].map((p) => p.id).sort());
+    expect(groups).toHaveLength(2);
+  });
+
+  it('too few on one team gives no group', () => {
+    expect(buildGroups(one, two.slice(0, 1), 'handicap').groups).toEqual([]);
+  });
+
+  it('two players trade places across groups, or with someone left over', () => {
+    const { groups, left } = buildGroups(one, two, 'handicap');
+    expect(tradePlayers(groups, left, 'b', 'c').groups.map((g) => g.team1)).toEqual([['c', 'd'], ['b', 'a']]);
+    const withLeft = tradePlayers(groups, left, 'b', 'e');
+    expect(withLeft.groups[0].team1).toEqual(['e', 'd']);
+    expect(withLeft.left).toEqual(['b']);
+  });
+});
+
+describe('a saved round opens as what it was made from', () => {
+  const roundTrip = (games: readonly DraftGame[], groups: DraftGroup[]) => {
+    const setup = toRoundSetup(games, groups);
+    const draft = draftFromSaved(saved(setup), rank);
+    return { setup, draft, again: toRoundSetup(draft.games, draft.groups) };
+  };
+  /** Who plays whom for what, without the ids. */
+  const meaning = (setup: RoundSetup) =>
+    setup.groups.map((g) =>
+      setup.matches
+        .map(({ id, ...m }) => JSON.stringify([m.type, m.holes, m.winPoints, m.tiePoints, m.allowancePct, g.sides[id]]))
+        .sort(),
+    );
+
+  it.each(ROUND_TEMPLATES.map((t) => [t.name, t.games] as const))('%s', (_name, games) => {
+    const { draft } = roundTrip(games, [FOUR, OTHER]);
+    expect(draft.groups.map(({ team1, team2 }) => ({ team1, team2, swapped: [] }))).toEqual([FOUR, OTHER]);
+    expect(draft.groups.map((g) => g.swapped)).toEqual([[], []]);
+    expect(draft.games.map(({ id: _id, ...game }) => game)).toEqual(games.map(({ id: _id, ...game }) => game));
+  });
+
+  it('a swap in one group only, own points on one part, and two layers of singles', () => {
+    const nines = newGame('n', 'singles', 9);
+    const sixes = newGame('s', 'singles', 6);
+    const games: DraftGame[] = [
+      { ...withScoring(newGame('b', 'bestBall', 18), 'strokes'), allowancePct: 75 },
+      { ...nines, parts: nines.parts.map((p, i) => (i === 1 ? { ...p, winPoints: 3, tiePoints: 1 } : p)) },
+      sixes,
+    ];
+    const swapped = swapOpponents(OTHER, partKey(sixes, sixes.parts[1]));
+    const { setup, draft, again } = roundTrip(games, [FOUR, swapped]);
+    expect(meaning(again)).toEqual(meaning(setup));
+    expect(draft.games.map((g) => [g.kind, g.scoring, g.parts.length])).toEqual([
+      ['bestBall', 'strokes', 1],
+      ['singles', 'holes', 2],
+      ['singles', 'holes', 3],
+    ]);
+    expect(draft.groups.map((g) => g.swapped.length)).toEqual([0, 1]);
+  });
+
+  it('everyone meets both opponents over the same 18 holes', () => {
+    const first = newGame('x', 'singles', 18);
+    const second = newGame('y', 'singles', 18);
+    const { setup, again } = roundTrip([first, second], [swapOpponents(FOUR, partKey(second, second.parts[0]))]);
+    expect(setup.matches).toHaveLength(4);
+    expect(meaning(again)).toEqual(meaning(setup));
+  });
+
+  it('a group that has lost a player is left out, and nothing hangs', () => {
+    const round = saved(toRoundSetup(ROUND_TEMPLATES[0].games, [FOUR, OTHER]));
+    round.groups[0].team1 = ['selma'];
+    expect(draftFromSaved(round, rank).groups).toHaveLength(1);
+    expect(draftFromSaved({ ...round, groups: [] }, rank)).toEqual({ games: [], groups: [] });
+  });
+});
