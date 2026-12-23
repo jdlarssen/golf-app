@@ -5,7 +5,7 @@ type Row = Record<string, unknown>;
 
 /**
  * Small in-memory stand-in for the PostgREST builder: `gte`, `order` and
- * `limit` act on the rows, `or` lets every row through (so the pre-#2340
+ * `limit` act on the rows, and `is` as a null check. `or` lets every row through (so the pre-#2340
  * query still runs), the rest pass through. Awaiting the chain resolves
  * `{ data, error: null }`.
  */
@@ -18,6 +18,10 @@ function fakeClient(tables: Record<string, Row[]>) {
         not: () => chain,
         returns: () => chain,
         or: () => chain,
+        is(col: string) {
+          rows = rows.filter((r) => r[col] == null);
+          return chain;
+        },
         gte(col: string, v: string) {
           rows = rows.filter((r) => r[col] != null && (r[col] as string) >= v);
           return chain;
@@ -62,6 +66,15 @@ const games: Row[] = [
     started_at: new Date(now - 60 * 60 * 1000).toISOString(),
     ended_at: null,
   },
+  // A cup round's matches start with the group's scorecard (#3174). Three of
+  // them are newer than every other row, and none of them is an event.
+  ...Array.from({ length: 3 }, (_, i) => ({
+    id: `round-match-${i}`,
+    name: `Singel ${i}`,
+    source_game_id: 'started-today',
+    started_at: new Date(now - 30 * 60 * 1000).toISOString(),
+    ended_at: new Date(now - 10 * 60 * 1000).toISOString(),
+  })),
 ];
 
 vi.mock('./_dashboardContext', () => ({

@@ -101,10 +101,13 @@ export async function getActivityEntries(): Promise<ActivityEntry[] | null> {
         .limit(8)
         .returns<ApprovalRow[]>(),
       // #2340: starts and ends are read apart, each newest first, so the
-      // database never picks which games make the ledger.
+      // database never picks which games make the ledger. #3174: a match that
+      // reads another game's scorecard starts and ends with it, so a cup round
+      // is one line for each group and not one for each match.
       supabase
         .from('games')
         .select('id, name, started_at')
+        .is('source_game_id', null)
         .gte('started_at', sinceIso)
         .order('started_at', { ascending: false })
         .limit(8)
@@ -112,6 +115,7 @@ export async function getActivityEntries(): Promise<ActivityEntry[] | null> {
       supabase
         .from('games')
         .select('id, name, ended_at')
+        .is('source_game_id', null)
         .gte('ended_at', sinceIso)
         .order('ended_at', { ascending: false })
         .limit(8)
