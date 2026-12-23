@@ -50,7 +50,6 @@
 import { getAdminClient } from '@/lib/supabase/admin';
 import { persistResultSummaries } from '@/lib/games/persistResultSummaries';
 import { scriptTargetRefusal, supabaseTargetOf } from '@/lib/supabaseTarget';
-import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import type { ResultSummary } from '@/lib/scoring/resultSummary';
 import type {
   GameMode,
