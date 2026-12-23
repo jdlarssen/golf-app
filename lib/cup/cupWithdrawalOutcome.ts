@@ -76,6 +76,16 @@ export function isNotStartedCupMatch(status: string): boolean {
   return status === 'draft' || status === 'scheduled';
 }
 
+/**
+ * Can the organiser still undo a withdrawal here, or let the partner play
+ * alone? A match the withdrawal decided keeps `scheduled` for good, so in a
+ * built round (#3174) the status alone would offer both after the group has
+ * finished its scorecard. The server refuses them then (`match_not_eligible`).
+ */
+export function isOpenForWithdrawal(match: { status: string; cardFinished?: boolean }): boolean {
+  return isNotStartedCupMatch(match.status) && match.cardFinished !== true;
+}
+
 /** Én spillerrad i kampen, redusert til det regelen faktisk trenger. */
 export type CupWithdrawalPlayer = {
   userId: string;

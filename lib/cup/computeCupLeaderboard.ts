@@ -115,6 +115,8 @@ export type CupMatchInput = {
    * holder det utenfor radene, tellingene og poengene.
    */
   isRoundCard?: boolean;
+  /** #3174: the scorecard this match reads is finished, so it can no longer be played. */
+  cardFinished?: boolean;
 };
 
 /**

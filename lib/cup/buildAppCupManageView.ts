@@ -3,7 +3,7 @@ import type { AppCupManageMatch, AppCupManageView, AppCupSwapCandidates } from '
 import { cupMatchStatusKey, cupMatchStatusValues } from './cupMatchStatusLabel';
 import { remainingPartnerName } from './cupSoloPartner';
 import { cupProgress } from './cupRoomRows';
-import { isNotStartedCupMatch } from './cupWithdrawalOutcome';
+import { isNotStartedCupMatch, isOpenForWithdrawal } from './cupWithdrawalOutcome';
 import { activeCupHosts, matchBlocksOneTapFinish } from './matchSubmissionStatus';
 import { unregisteredSideAwards } from './sideAwardsRegistered';
 import type { CupSideReportsResult } from './cupSideReports';
@@ -62,7 +62,7 @@ export function buildAppCupManageView(
   // match that has not started keeps the undo link (#1814).
   const notStarted = leaderboard.matches.filter((match) => isNotStartedCupMatch(match.status));
   const withMatch = new Set(
-    notStarted.flatMap((match) => [...(match.team1UserIds ?? []), ...(match.team2UserIds ?? [])]),
+    notStarted.filter(isOpenForWithdrawal).flatMap((match) => [...(match.team1UserIds ?? []), ...(match.team2UserIds ?? [])]),
   );
   const rosterRow = (team: 1 | 2) => (player: (typeof roster.team1)[number]) => ({
     userId: player.userId,
@@ -78,6 +78,7 @@ export function buildAppCupManageView(
     const showChoice =
       active &&
       match.status === 'scheduled' &&
+      isOpenForWithdrawal(match) &&
       match.gameMode === 'fourball_matchplay' &&
       hasWithdrawal(match) &&
       partnerName !== null;

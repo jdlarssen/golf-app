@@ -182,6 +182,12 @@ describe('spillerne', () => {
     ]);
   });
 
+  // A match the withdrawal decided stays `scheduled` after the group is done (#3174).
+  it('gruppas scorekort er ferdig: trekket kan ikke angres', () => {
+    const body = view(snapshot('active', [match('a', { sourceGameId: 'kort', cardFinished: true })], ['ola']));
+    expect(body.players.some((p) => p.canAct)).toBe(false);
+  });
+
   it.each(['draft', 'finished'])('en cup i %s: ingen lenker', (status) => {
     expect(view(snapshot(status, [match('a')])).players.every((p) => !p.canAct)).toBe(true);
   });
@@ -243,6 +249,7 @@ describe('makkervalget', () => {
   it.each([
     ['ikke fourball', { gameMode: 'foursomes_matchplay' }],
     ['ikke planlagt', { status: 'draft' }],
+    ['gruppas scorekort er ferdig (#3174)', { cardFinished: true }],
     ['ingen makker igjen', { team1UserIds: ['ola'] }],
     ['begge sider trukket', { withdrawal: { outcome: 'halved', withdrawnSide: 'both', withdrawnUserIds: ['ola', 'kari'] } }],
   ])('%s: ingen valg', (_case, overrides) => {
