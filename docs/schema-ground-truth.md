@@ -155,9 +155,21 @@ Do **not** assume one shape across the three. `games.status` is a typed enum; th
 
 - `score_visibility IN ('live', 'reveal')`
 - `short_id ~ ^[0-9a-z]{8}$`
-- `hole_segment IN ('full', 'front9', 'back9')` — named `games_hole_segment_valid` in BOTH envs
-  since migration 0165 (#1649; prod previously carried the auto-named `games_hole_segment_check`,
-  renamed 2026-08-29).
+- **Which holes a game counts** (0274, #3174): `hole_from` / `hole_to smallint NOT NULL`, default
+  1 and 18, CHECK `games_hole_range_valid` (`1 <= hole_from <= hole_to <= 18`). Read these two.
+  `hole_segment` stays for old readers: `IN ('full', 'front9', 'back9', 'range')`
+  (`games_hole_segment_valid`), and `games_hole_segment_matches_range` ties it to the two columns,
+  so an UPDATE of the holes must send the segment name too. Only the match play modes and
+  `best_ball` can count fewer than 18 holes (`games_hole_range_modes`; TS: `supportsHoleSegment`).
+- **Round card** (0274, #3174): `is_round_card boolean NOT NULL DEFAULT false`, the one scorecard a
+  group keeps in a cup round; the matches read it through `source_game_id`. CHECK
+  `games_round_card_shape`: in a cup, no source game, holes 1 to 18. It is never a cup match, so a
+  query that counts matches filters `is_round_card = false`.
+- **A match's own cup points** (0274, #3174): `cup_win_points` / `cup_tie_points numeric NULL`, NULL
+  = `tournaments.win_points` / `tie_points`. One decimal, win > 0, tie >= 0
+  (`games_cup_win_points_valid`, `games_cup_tie_points_valid`; TS: `lib/cup/pointsToWin.ts`).
+- **Trigger `games_keep_hole_range_shape`** (0274): an INSERT that only knows `front9` / `back9`
+  gets its holes, and a round card that loses its cup becomes an ordinary round.
 - **Guard trigger `guard_games_competition_links`** (0185, #2207): a non-null, new or changed
   `tournament_id` or `source_game_id` only from someone who manages the cup
   (`can_manage_tournament`, the mirror of the tournaments UPDATE policy; a derived game's source
