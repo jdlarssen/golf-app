@@ -211,7 +211,7 @@ async function runMatchplayMarginRepair(
     if (written === 0) emptyGames.push(game.id);
 
     console.log(
-      `[repair] ${game.id} (${game.game_mode}, segment=${holeRangeForGame(game)}` +
+      `[repair] ${game.id} (${game.game_mode}, holes=${game.hole_from}-${game.hole_to}` +
         `${game.source_game_id ? ', derived' : ''}) → ${written} row(s) written`,
     );
 
