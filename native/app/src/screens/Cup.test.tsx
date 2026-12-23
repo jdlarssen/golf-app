@@ -675,7 +675,7 @@ describe('Cup — en bygget runde mens den spilles', () => {
           ids.map((id) => [
             id,
             {
-              group: 0, type: 'Singel', holes: 'hull 1–18', lastHole: 18, side1: 'Selma', side2: 'Tuva', winPoints: 1,
+              group: 0, type: 'Singel', holes: 'hull 1–18', firstHole: 1, lastHole: 18, side1: 'Selma', side2: 'Tuva', winPoints: 1,
               standing: { state: 'ongoing', unit: 'holes', lead: 1 }, points: null,
             },
           ]),

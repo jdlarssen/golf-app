@@ -346,7 +346,14 @@ export async function getCupSnapshot(
     .map((card): CupRound => ({
       gameId: card.id,
       label: card.tournament_match_label,
-      players: (playersByGame.get(card.id) ?? []).map((p) => ({
+      // The rows come sorted by user id: team 1 first, then by name.
+      players: [...(playersByGame.get(card.id) ?? [])]
+        .sort(
+          (a, b) =>
+            (a.team_number ?? 0) - (b.team_number ?? 0) ||
+            (a.users?.name ?? '').localeCompare(b.users?.name ?? '', 'nb'),
+        )
+        .map((p) => ({
         userId: p.user_id,
         name: p.users?.name ?? null,
         nickname: p.users?.nickname ?? null,

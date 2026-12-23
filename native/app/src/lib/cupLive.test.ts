@@ -9,6 +9,7 @@ const entry = (over: Partial<AppCupLiveMatch> = {}): AppCupLiveMatch => ({
   group: 0,
   type: 'Singel',
   holes: 'hull 1–9',
+  firstHole: 1,
   lastHole: 9,
   side1: 'Selma',
   side2: 'Tuva',
@@ -104,6 +105,12 @@ it('en gruppe åpner med de som går og de tre siste avgjorte', () => {
   expect(showAll(group!.rows.length)).toBe('Vis alle 13 matcher');
   expect(model.myCards).toEqual([{ gameId: 'card', label: 'Gruppe 1', count: 1, ongoing: 1 }]);
   expect(myCardLine(model.myCards[0]!)).toBe('1 match, 1 pågår nå');
+});
+
+it('matchene som går, står med hele runden først, som på spillets side', () => {
+  const going = (firstHole: number, lastHole: number) => ({ ...lead(1), firstHole, lastHole });
+  const model = cupLiveModel(view([['13–15', going(13, 15)], ['10–18', going(10, 18)], ['13–18', going(13, 18)], ['1–18', going(1, 18)]]))!;
+  expect(model.rest.map((row) => row.match.gameId)).toEqual(['1–18', '10–18', '13–18', '13–15']);
 });
 
 it('en match utenfor den bygde runden vises som før', () => {

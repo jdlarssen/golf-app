@@ -83,6 +83,7 @@ export function buildCupLive(
         ) ?? opts.unknownLabel,
     );
     const nameOf = new Map(round.players.map((player, i) => [player.userId, names[i]!]));
+    const seat = (userId: string) => round.players.findIndex((player) => player.userId === userId);
     const through = latestCompleteHole(
       completeHoles(
         round.scores,
@@ -98,14 +99,17 @@ export function buildCupLive(
       total.team1 += points?.team1 ?? 0;
       total.team2 += points?.team2 ?? 0;
       const side = (team: 1 | 2) =>
-        match.players
+        // The group's order, so the partners stand in the same order in every match.
+        [...match.players]
           .filter((p) => p.team === team)
+          .sort((a, b) => seat(a.userId) - seat(b.userId))
           .map((p) => nameOf.get(p.userId) ?? opts.unknownLabel)
           .join(' / ');
       matches[match.id] = {
         group,
         type: roundMatchTypeLabel(match.gameMode),
         holes: holesText(match.holes),
+        firstHole: match.holes.from,
         lastHole: match.holes.to,
         side1: side(1),
         side2: side(2),
