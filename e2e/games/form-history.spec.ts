@@ -25,6 +25,9 @@ test.describe('et sendt skjema i historikken', () => {
   });
 
   test('lever kort: nettleserens tilbake gir ikke skjemaet @gate', async ({ page }) => {
+    // Playwright gir en test 30 s. Ventetidene under er større enn det, og mot
+    // en treg staging går tiden med til innlogging og to sidelastinger (#3173).
+    test.setTimeout(180_000);
     const game = await seedActiveStablefordGame('form-history');
     gameIds.push(game.id);
     const { error } = await adminClient()
@@ -42,7 +45,11 @@ test.describe('et sendt skjema i historikken', () => {
     expect(error).toBeNull();
 
     await signInViaOtp(page, PLAYER_EMAIL!);
-    await page.goto(`/games/${game.id}`);
+    // Denne siden skal bare ligge i historikken. Spillsiden strømmes, så `load`
+    // venter på den tregeste spørringen uten at testen trenger svaret.
+    // Merket i adressen skiller den fra spillsiden leveringssiden selv sender et
+    // levert kort til; uten det ser tilbake-sjekken lik ut med og uten feilen.
+    await page.goto(`/games/${game.id}?fra=historikken`, { waitUntil: 'commit' });
     await page.goto(`/games/${game.id}/submit`);
     const [response] = await Promise.all([
       page.waitForResponse((r) => Boolean(r.headers()['x-action-redirect']), { timeout: 60_000 }),
@@ -52,6 +59,6 @@ test.describe('et sendt skjema i historikken', () => {
     await expect(page).toHaveURL(new RegExp(`/games/${game.id}\\?`), { timeout: 60_000 });
 
     await page.goBack({ waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(new RegExp(`/games/${game.id}$`), { timeout: 30_000 });
+    await expect(page).toHaveURL(new RegExp(`/games/${game.id}\\?fra=historikken$`), { timeout: 30_000 });
   });
 });
