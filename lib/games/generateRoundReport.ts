@@ -98,7 +98,9 @@ export async function generateAndPersistRoundReport(
     // derived-game fan-out in finishDerivedGames deliberately does not call
     // this at all). Guard defensively in case some future call-site ever
     // passes a derived game's id directly.
-    if (game.source_game_id) {
+    // #3174: nor is a cup group's scorecard. It is no contest, so a report on
+    // it would crown the lowest score while the matches say something else.
+    if (game.source_game_id || game.is_round_card) {
       return { status: 'skipped', report: null };
     }
 

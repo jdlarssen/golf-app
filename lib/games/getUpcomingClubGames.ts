@@ -60,7 +60,10 @@ export async function getUpcomingClubGames(
     .from('games')
     .select(UPCOMING_CLUB_GAME_SELECT)
     .in('group_id', clubIds)
-    .eq('status', 'scheduled');
+    .eq('status', 'scheduled')
+    // A match on another game's strokes is no round of its own (#1441). A built
+    // cup round (#3174) has up to 27 per group; they would fill the window.
+    .is('source_game_id', null);
   if (opts.openSignupsOnly) query = query.is('signups_closed_at', null);
   if (opts.excludeCreatedBy) query = query.neq('created_by', opts.excludeCreatedBy);
   if (opts.teeOffFrom) query = query.gte('scheduled_tee_off_at', opts.teeOffFrom);

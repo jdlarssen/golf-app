@@ -20,7 +20,7 @@ vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
 
 import { getFinishedGameWins } from './getFinishedGameWins';
 
-const game = (id: string) => ({ id, course_id: 'c-1', game_mode: 'strokeplay', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null, league_round_id: null });
+const game = (id: string) => ({ id, course_id: 'c-1', game_mode: 'strokeplay', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null, league_round_id: null, is_round_card: false });
 const place = (rank: number) => ({ kind: 'placement', rank, fieldSize: 3, isTeam: false });
 const live = (name: string) => ({ name, nickname: null, is_guest: false, deleted_at: null });
 const player = (gameId: string, userId: string, rank: number, users: object) => ({ game_id: gameId, user_id: userId, withdrawn_at: null, result_summary: place(rank), users });
@@ -55,5 +55,23 @@ describe('getFinishedGameWins', () => {
 
     const read = fake.ops.find((op) => op.table === 'game_players');
     expect(read?.columns).toContain('is_guest, deleted_at');
+  });
+
+  it('counts a cup group\'s scorecard once and its matches never (#3174)', async () => {
+    const match = (id: string) => ({ ...game(id), game_mode: 'singles_matchplay', source_game_id: 'card' });
+    const won = { kind: 'matchplay', outcome: 'win', margin: '3&2' };
+    tables = {
+      games: [{ ...game('card'), game_mode: 'solo_strokeplay', is_round_card: true }, match('m-1'), match('m-2')],
+      game_players: ['card', 'm-1', 'm-2'].map((id) => ({
+        ...player(id, 'u-anne', 1, live('Anne Berg')),
+        result_summary: id === 'card' ? null : won,
+      })),
+    };
+    const result = await getFinishedGameWins({ seasonYear: 2026 });
+
+    expect(result.participationCounts).toEqual([['u-anne', 1]]);
+    expect(result.winnerCounts).toEqual([]);
+    const read = fake.ops.find((op) => op.table === 'game_players');
+    expect(JSON.stringify(read)).not.toContain('m-1');
   });
 });

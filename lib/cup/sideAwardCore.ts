@@ -137,7 +137,10 @@ export async function registerSideAwardWinnerCore(
     const { data: gameRows } = await admin
       .from('games')
       .select('id')
-      .eq('tournament_id', tournamentId);
+      .eq('tournament_id', tournamentId)
+      // En avledet kamp har samme spillere som verten (#1441), og id-ene står i
+      // URL-en: en bygget runde (#3174) har opptil 27 kamper per rundekort.
+      .is('source_game_id', null);
     const gameIds = (gameRows ?? []).map((g) => g.id as string);
     if (gameIds.length === 0) return { ok: false, error: 'not_a_participant' };
 

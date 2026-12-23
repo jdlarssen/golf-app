@@ -72,6 +72,8 @@ interface FinishedGameRow {
   hole_from: number;
   hole_to: number;
   source_game_id: string | null;
+  // #3174: a cup group's scorecard has no result of its own.
+  is_round_card: boolean;
 }
 
 interface PlayerSummaryRow {
@@ -81,7 +83,7 @@ interface PlayerSummaryRow {
 }
 
 const GAME_SELECT =
-  'id, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id';
+  'id, game_mode, mode_config, course_id, hole_from, hole_to, source_game_id, is_round_card';
 
 /** The one `kind` this script cares about, tied to the real union so it can't drift. */
 const MATCHPLAY_KIND: Extract<ResultSummary, { kind: 'matchplay' }>['kind'] =

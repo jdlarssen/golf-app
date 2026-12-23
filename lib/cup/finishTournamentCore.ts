@@ -7,7 +7,7 @@ import { expectAffected } from '@/lib/supabase/affectedRows';
 import { notifyParticipantsCupFinished } from '@/lib/notifications/events';
 import { cupWinnerFromPoints } from './cupWinner';
 import { getCupSnapshot } from './getCupSnapshot';
-import { matchBlocksOneTapFinish } from './matchSubmissionStatus';
+import { activeCupHosts, matchBlocksOneTapFinish } from './matchSubmissionStatus';
 import { allSideAwardsRegistered } from './sideAwardsRegistered';
 import { loadTournamentParticipantEmails } from './tournamentParticipants';
 
@@ -66,9 +66,7 @@ export async function finishTournamentCore(
   // ble aldri spilt (dagens flip rørte uansett aldri kampene).
   // #3174: rundekortet er verten for kampene som leser det, så det endes her
   // og kampene følger med. Selv gir det ingen poeng.
-  const activeHostMatches = [...snapshot.roundCards, ...snapshot.leaderboard.matches].filter(
-    (m) => (m.sourceGameId ?? null) === null && m.status === 'active',
-  );
+  const activeHostMatches = activeCupHosts(snapshot);
 
   // 3. Leverings-gate (#1501/#375/#1488 K5): med mindre «Avslutt likevel», må
   // hver active host-kamp enten ha alle ikke-trukne kort levert ELLER være helt

@@ -128,6 +128,12 @@ export default async function LeaderboardPage({
     if (door.kind === 'redirect') redirect({ href: door.href, locale });
     if (door.kind !== 'board') notFound();
   }
+  // #3174: a cup group's scorecard decides nothing, so it has no board of its
+  // own: as stroke play it would crown the lowest score. The matches do, and
+  // they stand on the cup page. The app does the same (`Leaderboard.tsx`).
+  if (game.is_round_card && game.tournament_id) {
+    redirect({ href: `/cup/${game.tournament_id}`, locale });
+  }
   // Realtime on `scores` follows RLS, so a non-playing organiser gets no
   // events; the board refreshes on a timer for them, like an embed (#2202).
   const organiserPolls =

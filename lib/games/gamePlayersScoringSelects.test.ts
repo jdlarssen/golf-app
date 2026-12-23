@@ -40,6 +40,11 @@ const SELECT_SITES: Record<string, { selects: number; feedsEngine: boolean; reas
     feedsEngine: true,
     reason: 'the cup match results (computeCupMatchResult)',
   },
+  'lib/cup/loadRoundMatches.ts': {
+    selects: 1,
+    feedsEngine: true,
+    reason: 'the standing of a round\'s matches on the hole page (computeCupMatchResult, matchStrokeHandicap)',
+  },
   'lib/mail/gameFinishedRecipients.ts': {
     selects: 1,
     feedsEngine: true,

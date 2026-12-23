@@ -14,7 +14,7 @@ import { SmartLink } from '@/components/ui/SmartLink';
 import { getCupSnapshot, type CupRosterPlayer } from '@/lib/cup/getCupSnapshot';
 import { loadCupSideReports } from '@/lib/cup/loadCupSideReports';
 import type { CupMatchSummary } from '@/lib/cup/computeCupLeaderboard';
-import { matchBlocksOneTapFinish } from '@/lib/cup/matchSubmissionStatus';
+import { activeCupHosts, matchBlocksOneTapFinish } from '@/lib/cup/matchSubmissionStatus';
 import { formatPoints } from '@/lib/cup/formatPoints';
 import { unregisteredSideAwards } from '@/lib/cup/sideAwardsRegistered';
 import { pendingPlayOnChoices } from '@/lib/cup/pendingPlayOnChoices';
@@ -251,9 +251,7 @@ export async function CupManagement({
   // #1501: host-kamper som fortsatt er aktive driver leverings-/feil-banneret.
   // Avledede kamper følger verten (source_game_id !== null) og endes aldri
   // eksplisitt, så de holdes utenfor listene.
-  const activeHostMatches = leaderboard.matches.filter(
-    (m) => (m.sourceGameId ?? null) === null && m.status === 'active',
-  );
+  const activeHostMatches = activeCupHosts(snapshot);
   const notSubmittedMatchesList = activeHostMatches
     .filter(matchBlocksOneTapFinish)
     .map((m) => m.matchLabel ?? t('matchFallback'))

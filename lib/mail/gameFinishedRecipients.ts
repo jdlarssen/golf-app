@@ -213,6 +213,8 @@ export async function buildGameFinishedRecipients(
      * the mail takes the neutral line (no «1. plass av 1 … Gratulerer»).
      */
     league_round_id?: string | null;
+    /** #3174: a cup group's scorecard. Nobody wins it, so the neutral line. */
+    is_round_card?: boolean;
   },
 ): Promise<FinishedMailRecipient[]> {
   // Felles fetch: hent game_players med email + course_handicap + team_number.
@@ -284,6 +286,8 @@ export async function buildGameFinishedRecipients(
     guestUserIds.size === 0
       ? recipients
       : recipients.filter((r) => !guestUserIds.has(r.userId));
+
+  if (game.is_round_card) return withoutGuests(neutralRecipients(playerRows));
 
   // Singles matchplay (epic #45): bygg per-spiller payload med motspillerens
   // navn + match-resultat sett FRA mottakerens perspektiv. Speilet pattern

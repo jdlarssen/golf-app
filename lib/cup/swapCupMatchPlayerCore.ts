@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Tables } from '@/lib/database.types';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { teeGenderOf } from '@/lib/games/teeGender';
+import { readInChunks } from '@/lib/notifications/inboxReads';
 import { notifyInvitedToGame } from '@/lib/notifications/notifyInvitedToGame';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { hasPersistentCupRole } from './captainRoles';
@@ -36,6 +37,22 @@ type SwapPlan = {
   allCupGameIds: string[];
   teeGender: 'mens' | 'ladies';
 };
+
+/**
+ * Reads rows for all the cup's games, in slices: the ids stand in the URL, and a
+ * built cup (#3174) can have several hundred matches. One failed slice is a
+ * failed read, never «no rows».
+ */
+async function readRowsInCup<R>(
+  gameIds: readonly string[],
+  read: (ids: string[]) => PromiseLike<{ data: R[] | null; error: unknown }>,
+): Promise<{ data: R[] | null; error: unknown }> {
+  try {
+    return { data: await readInChunks(gameIds, read), error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
+}
 
 /** A row's `team_number` as a side, `null` when the row or the team is missing. */
 function teamOf(row: { team_number: number | null } | null | undefined): 1 | 2 | null {
@@ -258,11 +275,9 @@ async function checkSwapParticipantCap(
   // Ut-spillerens rader over ALLE cupens matcher: en rad utenfor matchene som
   // skrives betyr at hun blir stående i en annen bunt (splittet cup-dag,
   // #1441) og beholder deltaker-raden sin.
-  const { data: outRows, error: outRowsError } = await admin
-    .from('game_players')
-    .select('game_id')
-    .eq('user_id', outUserId)
-    .in('game_id', args.allCupGameIds);
+  const { data: outRows, error: outRowsError } = await readRowsInCup(args.allCupGameIds, (ids) =>
+    admin.from('game_players').select('game_id').eq('user_id', outUserId).in('game_id', ids),
+  );
   if (participantsError || outRowsError) {
     console.error('[cup] swapCupMatchPlayer cap read failed', {
       tournamentId,
@@ -334,11 +349,13 @@ async function syncParticipantsAfterSwap(
     // trengs fordi planen kun spør om disse to — å lese hele cup-rosteret var
     // O(alle deltakere) og kunne bli stille trunkert av PostgREST, slik at en
     // spiller som fortsatt står i en match feilaktig ble fjernet (#1745).
-    const { data: rosterRows, error: rosterError } = await admin
-      .from('game_players')
-      .select('user_id')
-      .in('game_id', allCupGameIds)
-      .in('user_id', [outUserId, inUserId]);
+    const { data: rosterRows, error: rosterError } = await readRowsInCup(allCupGameIds, (ids) =>
+      admin
+        .from('game_players')
+        .select('user_id')
+        .in('game_id', ids)
+        .in('user_id', [outUserId, inUserId]),
+    );
     if (rosterError) logFailure(rosterError);
 
     // #1884: ut-spillerens varige rolle. En benket spiller eller en

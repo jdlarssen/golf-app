@@ -297,6 +297,7 @@ async function main() {
       course_id: course.id,
       hole_from: 1,
       hole_to: 18,
+      is_round_card: false,
     });
 
     // Les tilbake: en 0-rads skriving gir ingen feil (felle 2).

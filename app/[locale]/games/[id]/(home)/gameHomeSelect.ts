@@ -76,6 +76,8 @@ export type GameRow = {
    * has its own scores.
    */
   source_game_id: string | null;
+  /** #3174: a cup group's scorecard. Its result is the matches, on the cup page. */
+  is_round_card?: boolean;
 };
 
 /**
@@ -105,6 +107,7 @@ const GAME_ROW_COLUMNS: Record<keyof GameRow, string> = {
   hole_from: 'hole_from',
   hole_to: 'hole_to',
   source_game_id: 'source_game_id',
+  is_round_card: 'is_round_card',
 };
 
 export const GAME_HOME_SELECT = Object.values(GAME_ROW_COLUMNS).join(', ');

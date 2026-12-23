@@ -1678,7 +1678,7 @@ export default async function GameHomePage({
               </Card>
             )}
 
-            {isFinished ? (
+            {isFinished && game.is_round_card ? null : isFinished ? (
               <LinkButton href={`/games/${id}/leaderboard`} full>
                 {t('leaderboardButton')}
               </LinkButton>
@@ -1742,7 +1742,8 @@ export default async function GameHomePage({
           </SmartLink>
         )}
 
-        {isActive && (
+        {/* #3174: et rundekort har ingen tavle; «Se cupen» under viser matchene. */}
+        {isActive && !game.is_round_card && (
           <SmartLink href={`/games/${id}/leaderboard`} className="block">
             <Card className="min-h-[44px] flex items-center justify-between transition-colors hover:border-primary/30">
               <span className="text-base font-medium text-text">
@@ -1760,7 +1761,7 @@ export default async function GameHomePage({
 
         {/* #938: live-følg — kun for oppretter på aktive spill. Lar oppretteren
             dele en offentlig live-lenke uten at tilskuere trenger konto. */}
-        {isActive && isCreator && (
+        {isActive && isCreator && !game.is_round_card && (
           <LiveFollowControl
             gameId={id}
             spectateToken={spectateToken}

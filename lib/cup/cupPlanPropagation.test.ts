@@ -28,6 +28,7 @@ function match(overrides: Partial<StoredCupMatch> & { id: string }): StoredCupMa
     sourceGameId: null,
     matchLabel: null,
     holeRange: { from: 1, to: 18 },
+    isRoundCard: false,
     ...overrides,
   };
 }
@@ -213,5 +214,27 @@ describe('planCupPlanPropagation', () => {
     expect(planCupPlanPropagation(rows, PLAN)).toEqual(
       planCupPlanPropagation(rows, PLAN),
     );
+  });
+});
+
+describe('planCupPlanPropagation — bygget runde (#3174)', () => {
+  it('gruppa får én starttid, for rundekortet og matchene på det', () => {
+    const updates = planCupPlanPropagation(
+      [1, 2].flatMap((group) => [
+        match({ id: `card-${group}`, matchLabel: `Gruppe ${group}`, isRoundCard: true }),
+        match({
+          id: `match-${group}`,
+          matchLabel: 'Singel · hull 1–9',
+          holeRange: { from: 1, to: 9 },
+          sourceGameId: `card-${group}`,
+        }),
+      ]),
+      PLAN,
+    );
+    const teeOff = Object.fromEntries(updates.map((u) => [u.gameId, u.scheduledTeeOffAt]));
+    expect(teeOff['card-1']).toBe(PLAN.scheduledTeeOffAt);
+    expect(teeOff['match-1']).toBe(teeOff['card-1']);
+    expect(teeOff['card-2']).not.toBe(teeOff['card-1']);
+    expect(teeOff['match-2']).toBe(teeOff['card-2']);
   });
 });
