@@ -924,6 +924,7 @@ async function loadRevealContext(
       groupId: (cup.group_id as string | null) ?? null,
       createdBy: cup.created_by as string,
       allowances: {
+        singles: ALLOWANCE_DEFAULTS.singles,
         fourball,
         foursomes:
           (cup.foursomes_allowance_pct as number | null) ??

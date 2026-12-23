@@ -3,7 +3,9 @@ import type { CupBatchMatch } from './matchPlan';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { cupMatchAllowance, type CupAllowancePcts } from './cupMatchAllowance';
+import { cupMatchAllowance, sameAllowance, type CupAllowancePcts } from './cupMatchAllowance';
+import type { CupInsertMatch, RoundCardInsert, RoundMatchInsert } from './roundPlan';
+import { chunks } from '@/lib/stats/chunks';
 import { resolveScheduledTeeOffAt } from './splitDayLineup';
 import { teeGenderOf } from '@/lib/games/teeGender';
 import { getRatingForGender, type TeeBoxRatings } from '@/lib/games/teeRating';
@@ -11,7 +13,7 @@ import { calculateCourseHandicap } from '@/lib/scoring/courseHandicap';
 import { greensomeTeamHandicap } from '@/lib/scoring/modes/greensomeMatchplay';
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
 import type { CupBundleFormat } from './cupPairing';
-import { rangeForSegment, segmentForRange } from '@/lib/scoring/holeSegment';
+import { FULL_ROUND, rangeForSegment, segmentForRange, type HoleRange } from '@/lib/scoring/holeSegment';
 import { stampNewMatchConfig } from '@/lib/games/modeConfigEdit';
 
 /**
@@ -212,6 +214,55 @@ export type InsertCupMatchesContext = {
   createdBy: string;
 };
 
+/** The columns of a `games` row that differ between the kinds of cup game. */
+type CupGameColumns = Pick<
+  Database['public']['Tables']['games']['Insert'],
+  | 'game_mode'
+  | 'mode_config'
+  | 'hcp_allowance_pct'
+  | 'score_visibility'
+  | 'is_round_card'
+  | 'cup_win_points'
+  | 'cup_tie_points'
+>;
+
+/**
+ * A built round (#3174): the group's scorecard, or a match that reads it.
+ *
+ * The scorecard is ordinary stroke play on the full handicap. It decides
+ * nothing, so no share is taken from it; each match takes its own. Neither kind
+ * sets `score_visibility`: a new round shows its standing while it is played
+ * (DB default 'live'), unlike the split day's bundle.
+ */
+export function roundGameColumns(match: RoundCardInsert | RoundMatchInsert): CupGameColumns {
+  if (match.kind === 'roundCard') {
+    return {
+      game_mode: 'solo_strokeplay',
+      mode_config: { kind: 'solo_strokeplay', team_size: 1 },
+      hcp_allowance_pct: 100,
+      is_round_card: true,
+    };
+  }
+  const allowances = sameAllowance(match.allowancePct);
+  return {
+    game_mode: match.format,
+    mode_config: cupMatchModeConfig(match.format, allowances),
+    hcp_allowance_pct: cupMatchAllowance(match.format, allowances).hcpAllowancePct,
+    cup_win_points: match.winPoints,
+    cup_tie_points: match.tiePoints,
+  };
+}
+
+function rangeOf(match: CupInsertMatch): HoleRange {
+  if (match.kind === 'roundCard') return FULL_ROUND;
+  if (match.kind === 'roundMatch') return match.holes;
+  return rangeForSegment(match.segment ?? 'full');
+}
+
+function sourceIdOf(match: CupInsertMatch): string | undefined {
+  return match.kind === 'roundCard' ? undefined : match.sourceId;
+}
+
 export type InsertCupMatchesResult = { gameIds: string[] } | CupBatchError;
 
 /**
@@ -224,13 +275,13 @@ export type InsertCupMatchesResult = { gameIds: string[] } | CupBatchError;
  * egen del — sjekken er ren og gratis, og kjernen skal ikke stole på at hver
  * framtidig kaller har husket den.
  */
-export function hasValidSourceMatches(matches: CupBatchMatch[]): boolean {
+export function hasValidSourceMatches(matches: readonly CupInsertMatch[]): boolean {
   const hostPlanIds = new Set(
-    matches.filter((m) => !m.sourceId).map((m) => m.id),
+    matches.filter((m) => !sourceIdOf(m)).map((m) => m.id),
   );
   return matches
-    .filter((m) => m.sourceId)
-    .every((m) => hostPlanIds.has(m.sourceId as string));
+    .map(sourceIdOf)
+    .every((sourceId) => !sourceId || hostPlanIds.has(sourceId));
 }
 
 /**
@@ -249,11 +300,12 @@ export function hasValidSourceMatches(matches: CupBatchMatch[]): boolean {
  * best-ball-host) MÅ eksistere i DB før en avledet singles-match kan peke på
  * den via `source_game_id`. De tre eldre presetene — og kaptein-uttaket, som
  * alltid lager hele matcher — har ingen avledede matcher og går uendret gjennom
- * kun host-passet.
+ * kun host-passet. A built round (#3174) uses the same two passes: the groups'
+ * scorecards first, then the matches that read them.
  */
 export async function insertCupMatches(
   ctx: InsertCupMatchesContext,
-  matches: CupBatchMatch[],
+  matches: CupInsertMatch[],
 ): Promise<InsertCupMatchesResult> {
   const {
     client,
@@ -275,8 +327,8 @@ export async function insertCupMatches(
   if (!hasValidSourceMatches(matches)) {
     return { error: 'invalid_source_match' };
   }
-  const hostMatches = matches.filter((m) => !m.sourceId);
-  const derivedMatches = matches.filter((m) => m.sourceId);
+  const hostMatches = matches.filter((m) => !sourceIdOf(m));
+  const derivedMatches = matches.filter((m) => sourceIdOf(m));
 
   // Resolve tee_gender + HCP-indeks per player from their profile in one
   // round-trip. Admin-client (#1628): `hcp_index` er input til greensomens
@@ -332,21 +384,59 @@ export async function insertCupMatches(
     original: CupBatchError,
   ): Promise<CupBatchError> => {
     if (insertedGameIds.length === 0) return original;
-    const { data: deleted, error: deleteError } = await client
-      .from('games')
-      .delete()
-      .in('id', insertedGameIds)
-      .select('id');
-    if (deleteError || !deleted || deleted.length === 0) {
-      console.error('[cup] insertCupMatches rollback failed', {
-        tournamentId,
-        gameIds: insertedGameIds,
-        error: deleteError,
-      });
-      return { error: 'rollback_failed' };
+    // The hosts come first in the list, so the first request takes them and, by
+    // CASCADE, every match under them. The later ones may then find nothing.
+    let deletedCount = 0;
+    for (const ids of chunks(insertedGameIds)) {
+      const { data: deleted, error: deleteError } = await client
+        .from('games')
+        .delete()
+        .in('id', ids)
+        .select('id');
+      deletedCount += deleted?.length ?? 0;
+      if (deleteError || deletedCount === 0) {
+        console.error('[cup] insertCupMatches rollback failed', {
+          tournamentId,
+          gameIds: insertedGameIds,
+          error: deleteError,
+        });
+        return { error: 'rollback_failed' };
+      }
     }
     return original;
   };
+
+  /** The columns of a match from the wizard or the captains' picks. */
+  function wizardGameColumns(match: CupBatchMatch): CupGameColumns {
+    // #1628: bare greensome-matcher med en overstyring får et auto-spor —
+    // uten overstyring er det ingenting å avgjøre «urørt» for.
+    const teamStrokesOverrideAuto =
+      match.format === 'greensome_matchplay' && match.teamStrokesOverride
+        ? {
+            team1: greensomeAutoTeamStrokes(match.side1, profileById, teeRatings),
+            team2: greensomeAutoTeamStrokes(match.side2, profileById, teeRatings),
+          }
+        : undefined;
+    return {
+      game_mode: match.format,
+      mode_config: cupMatchModeConfig(
+        match.format,
+        allowances,
+        match.teamStrokesOverride,
+        teamStrokesOverrideAuto,
+      ),
+      // #1539/#1551: settes ALLTID eksplisitt, aldri arvet fra DB-defaulten
+      // (100). For best_ball og singel er dette hjemmet til allowancen — den
+      // anvendes når `startScheduledGame` fryser `game_players.course_handicap`,
+      // og alle flater leser den frosne verdien rått etterpå. For de øvrige
+      // formatene er 100 en aktiv beslutning: de anvender sin egen
+      // `mode_config.allowance_pct` ved beregning, oppå et rått frosset tall.
+      hcp_allowance_pct: cupMatchAllowance(match.format, allowances).hcpAllowancePct,
+      // #1441 (D12): kun bunt-matcher gates blinde — ordinære matcher
+      // utelater feltet og arver DB-default 'live' (dagens oppførsel).
+      ...(isBundleMatch(match) ? { score_visibility: 'reveal' } : {}),
+    };
+  }
 
   /**
    * Insetter ÉN match (games-rad + game_players-rader). `sourceGameId` er kun
@@ -354,29 +444,11 @@ export async function insertCupMatches(
    * `{ error }` i stedet for å kaste — kalleren avgjør rollback selv.
    */
   async function insertMatch(
-    match: CupBatchMatch,
+    match: CupInsertMatch,
     sourceGameId: string | undefined,
   ): Promise<{ gameId: string } | CupBatchError> {
     const name = `${cupName} – ${match.label}`.slice(0, GAME_NAME_MAX);
-    const bundle = isBundleMatch(match);
-    // #1628: bare greensome-matcher med en overstyring får et auto-spor —
-    // uten overstyring er det ingenting å avgjøre «urørt» for.
-    const teamStrokesOverrideAuto =
-      match.format === 'greensome_matchplay' && match.teamStrokesOverride
-        ? {
-            team1: greensomeAutoTeamStrokes(
-              match.side1,
-              profileById,
-              teeRatings,
-            ),
-            team2: greensomeAutoTeamStrokes(
-              match.side2,
-              profileById,
-              teeRatings,
-            ),
-          }
-        : undefined;
-    const range = rangeForSegment(match.segment ?? 'full');
+    const range = rangeOf(match);
     const { data: game, error: gameErr } = await client
       .from('games')
       .insert({
@@ -384,21 +456,7 @@ export async function insertCupMatches(
         course_id: courseId,
         tee_box_id: teeBoxId,
         status: 'scheduled',
-        game_mode: match.format,
-        mode_config: cupMatchModeConfig(
-          match.format,
-          allowances,
-          match.teamStrokesOverride,
-          teamStrokesOverrideAuto,
-        ),
-        // #1539/#1551: settes ALLTID eksplisitt, aldri arvet fra DB-defaulten
-        // (100). For best_ball er dette hjemmet til allowancen — den anvendes
-        // når `startScheduledGame` fryser `game_players.course_handicap`, og
-        // alle flater leser den frosne verdien rått etterpå. For de øvrige
-        // formatene er 100 en aktiv beslutning: de anvender sin egen
-        // `mode_config.allowance_pct` ved beregning, oppå et rått frosset tall.
-        hcp_allowance_pct: cupMatchAllowance(match.format, allowances)
-          .hcpAllowancePct,
+        ...(match.kind ? roundGameColumns(match) : wizardGameColumns(match)),
         created_by: createdBy,
         tournament_id: tournamentId,
         tournament_match_label: match.label.slice(0, MATCH_LABEL_MAX),
@@ -412,9 +470,6 @@ export async function insertCupMatches(
         hole_segment: segmentForRange(range),
         hole_from: range.from,
         hole_to: range.to,
-        // #1441 (D12): kun bunt-matcher gates blinde — ordinære matcher
-        // utelater feltet og arver DB-default 'live' (dagens oppførsel).
-        ...(bundle ? { score_visibility: 'reveal' } : {}),
         // #1441 (D3): kun avledede matcher peker på en host.
         ...(sourceGameId ? { source_game_id: sourceGameId } : {}),
         // #1441 (owner-QA, F3d): NULL når cup-start-feltet stod tomt (dagens
@@ -488,7 +543,7 @@ export async function insertCupMatches(
   // havne i kartet (kan ikke skje slik koden er skrevet, men vi stoler ikke
   // blindt på det for en batch som skriver til DB).
   for (const match of derivedMatches) {
-    const sourceGameId = planIdToGameId.get(match.sourceId as string);
+    const sourceGameId = planIdToGameId.get(sourceIdOf(match) as string);
     if (!sourceGameId) return rollbackBatch({ error: 'insert_failed' });
     const outcome = await insertMatch(match, sourceGameId);
     if ('error' in outcome) return rollbackBatch(outcome);

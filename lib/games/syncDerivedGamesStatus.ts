@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
+import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { isSilentBlockReason } from '@/lib/notifications/autoStartBlocked';
 import { expireGameCache } from './expireGameCache';
@@ -9,6 +10,12 @@ import { persistResultSummaries } from './persistResultSummaries';
 import { persistScoreDifferentials } from './persistScoreDifferentials';
 import type { GameStatus } from './status';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
+
+/**
+ * How many derived games are started or summed up at once. A group in a built
+ * cup round can have 27 of them (#3174); one at a time took the whole request.
+ */
+const DERIVED_BATCH = 9;
 
 export type DerivedStatusPatch = {
   status: GameStatus;
@@ -165,10 +172,14 @@ export async function finishDerivedGames(
         .select('id'),
       'finishDerivedGames',
     );
-    for (const g of derived) {
-      await persistResultSummaries(g);
-      await persistScoreDifferentials(g.id);
-    }
+    await allSettledInBatches(
+      derived,
+      async (g) => {
+        await persistResultSummaries(g);
+        await persistScoreDifferentials(g.id);
+      },
+      DERIVED_BATCH,
+    );
     // #2068: after the summaries, so the first read sees them too.
     for (const row of updated) expireGameCache(row.id);
 
@@ -222,7 +233,7 @@ export async function startDerivedGames(
 
   let startedCount = 0;
   const failedIds: string[] = [];
-  for (const id of derivedIds) {
+  await allSettledInBatches(derivedIds, async (id) => {
     try {
       const result = await startScheduledGame(supabase, id);
       if (result.ok) {
@@ -249,6 +260,6 @@ export async function startDerivedGames(
         err,
       });
     }
-  }
+  }, DERIVED_BATCH);
   return { startedCount, failedIds };
 }

@@ -41,6 +41,8 @@ export type RoundMatch = {
   /** `null` = the cup's points. */
   winPoints: number | null;
   tiePoints: number | null;
+  /** The share of the handicap, 0-100. `ALLOWANCE_DEFAULTS` has the usual one. */
+  allowancePct: number;
 };
 
 export type RoundGroup = {
@@ -64,6 +66,7 @@ export type RoundSetupErrorCode =
   | 'needs_team_ball'
   | 'win_points'
   | 'tie_points'
+  | 'allowance'
   | 'player_in_two_groups'
   | 'side_size'
   | 'not_same_group'
@@ -163,6 +166,9 @@ function matchErrors(
   }
   if (match.tiePoints !== null && !isValidTiePoints(match.tiePoints)) {
     add('tie_points', 'Poeng ved delt må være 0 eller mer, med høyst én desimal.');
+  }
+  if (!Number.isInteger(match.allowancePct) || match.allowancePct < 0 || match.allowancePct > 100) {
+    add('allowance', 'Andelen av handicapet må være et helt tall fra 0 til 100.');
   }
   return errors;
 }

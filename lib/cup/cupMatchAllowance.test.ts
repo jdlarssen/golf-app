@@ -13,6 +13,7 @@ import {
 // sammenligner to lag som ellers kan drive fra hverandre.
 
 const PCTS: CupAllowancePcts = {
+  singles: 100,
   fourball: 85,
   foursomes: 50,
   greensome: 100,
@@ -67,6 +68,13 @@ describe('cupMatchAllowance', () => {
         modeConfigAllowancePct: null,
       });
     });
+
+    it('en andel arrangøren har satt, bor på spill-raden (#3174)', () => {
+      expect(cupMatchAllowance('singles_matchplay', { ...PCTS, singles: 90 })).toEqual({
+        hcpAllowancePct: 90,
+        modeConfigAllowancePct: null,
+      });
+    });
   });
 
   describe('invariant: allowancen har ett hjem', () => {
@@ -112,6 +120,7 @@ describe('cupMatchAllowance', () => {
       '%s: holder invarianten også når arrangøren har satt en egen prosent',
       (format) => {
         const skewed: CupAllowancePcts = {
+          singles: 90,
           fourball: 75,
           foursomes: 40,
           greensome: 90,

@@ -91,6 +91,7 @@ describe('effectiveHcpMaxStrokes (#2660)', () => {
 // percentage. The game-side rule must agree with it.
 describe('usesGameHcpAllowance agrees with the cup generator (#2210)', () => {
   const PCTS = {
+    singles: 100,
     fourball: 90,
     foursomes: 50,
     greensome: 60,
