@@ -247,6 +247,24 @@ describe('MatchplayMatchView', () => {
       expect(banner.textContent).toMatch(/Avgjort på hull 16/);
     });
 
+    it('sier hullets nummer i en match på hull 10–18, ikke hvor mange som er spilt', () => {
+      render(
+        <MatchplayMatchView
+          {...defaultProps({
+            result: makeResult({
+              holes: Array.from({ length: 9 }, (_, i) => makeHole(i + 10)),
+              holesUp: 3,
+              holesPlayed: 7,
+              holesRemaining: 2,
+              result: { ...decided('3&2', 'side1'), decidedAtHole: 7 },
+            }),
+            gameStatus: 'finished',
+          })}
+        />,
+      );
+      expect(screen.getByTestId('matchplay-banner-decided').textContent).toMatch(/Avgjort på hull 16/);
+    });
+
     it('viser vinner-banner med formattert resultat «2up» når spilt ferdig 18', () => {
       render(
         <MatchplayMatchView

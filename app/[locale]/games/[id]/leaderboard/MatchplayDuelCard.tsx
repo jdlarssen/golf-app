@@ -41,6 +41,8 @@ export interface MatchplayDuelCardProps {
   /** Løpende match-status fra scoring-laget (positiv = side 1 leder). */
   holesUp: number;
   holesPlayed: number;
+  /** Matchens første hull (#3174): 10 i en match på hull 10–18. */
+  firstHole: number;
   /** `null` mens matchen er live; satt når avgjort (mat-em eller 18 hull). */
   matchResult: MatchplayMatchResult | null;
 }
@@ -65,6 +67,7 @@ export function MatchplayDuelCard({
   holeResults,
   holesUp,
   holesPlayed,
+  firstHole,
   matchResult,
 }: MatchplayDuelCardProps): JSX.Element {
   const t = useTranslations('leaderboard.duel');
@@ -173,6 +176,7 @@ export function MatchplayDuelCard({
           sideB={sideB}
           holesUp={holesUp}
           holesPlayed={holesPlayed}
+          firstHole={firstHole}
           matchResult={matchResult}
           t={t}
         />
@@ -285,6 +289,7 @@ function Verdict({
   sideB,
   holesUp,
   holesPlayed,
+  firstHole,
   matchResult,
   t,
 }: {
@@ -293,6 +298,7 @@ function Verdict({
   sideB: DuelSide;
   holesUp: number;
   holesPlayed: number;
+  firstHole: number;
   matchResult: MatchplayMatchResult | null;
   t: ReturnType<typeof useTranslations<'leaderboard.duel'>>;
 }): JSX.Element {
@@ -327,7 +333,8 @@ function Verdict({
           {t('decidedText', { winner: winnerLabel, formatted: matchResult.formatted })}
         </p>
         <p className="text-[12px] text-muted tabular-nums">
-          {t('decidedAtHole', { hole: matchResult.decidedAtHole })}
+          {/* `decidedAtHole` teller hull i matchen; teksten sier hullets nummer. */}
+          {t('decidedAtHole', { hole: firstHole + matchResult.decidedAtHole - 1 })}
         </p>
       </div>
     );
