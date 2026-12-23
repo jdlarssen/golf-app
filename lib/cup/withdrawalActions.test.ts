@@ -28,6 +28,11 @@ vi.mock('@/lib/i18n/revalidateLocalePath', () => ({
   revalidatePath: vi.fn(),
 }));
 
+const startDerivedGames = vi.fn();
+vi.mock('@/lib/games/syncDerivedGamesStatus', () => ({
+  startDerivedGames: (...args: unknown[]) => startDerivedGames(...args),
+}));
+
 let supabaseMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/server', () => ({
   getServerClient: async () => supabaseMock,
@@ -597,6 +602,7 @@ describe('undoCupWithdrawal (#1814)', () => {
 
     expect(updates('game_players')).toHaveLength(1);
     expect(updates('games')).toHaveLength(0);
+    expect(startDerivedGames).not.toHaveBeenCalled();
   });
 
   // #3174: gruppa er ute og går når spilleren likevel dukker opp. Uten raden på
@@ -622,6 +628,30 @@ describe('undoCupWithdrawal (#1814)', () => {
       .filter((c) => c.table === 'game_players' && c.method === 'eq' && c.args[0] === 'game_id')
       .map((c) => c.args[1]);
     expect(cleared).toEqual(['g1', 'g2']);
+    // Uten starttid på cupen tar ingen cron kampen: den må starte her, ellers
+    // får den aldri handicap og regnes med 0 når runden avsluttes.
+    expect(startDerivedGames.mock.calls).toEqual([[adminMock, 'g1']]);
+  });
+
+  it('starter kampene også når spilleren ikke var trukket på selve rundekortet (#3174)', async () => {
+    adminMock = buildSupabaseMock([
+      gateGroupIdNull,
+      ...reads({
+        games: [
+          { ...game('g1', 'active', 'solo_strokeplay'), is_round_card: true },
+          { ...game('g2', 'scheduled'), source_game_id: 'g1' },
+        ],
+        rows: [playerRow('g1'), playerRow('g2', '2026-09-09T20:00:00.000Z')],
+      }),
+      { data: [], error: null },
+      { data: [{ user_id: PLAYER }], error: null },
+    ]);
+
+    const { undoCupWithdrawal } = await import('./withdrawalActions');
+    await undoCupWithdrawal(form({ tournament_id: CUP, user_id: PLAYER })).catch(() => {});
+
+    expect(updates('game_players')).toHaveLength(1);
+    expect(startDerivedGames.mock.calls.map((call) => call[1])).toEqual(['g1']);
   });
 
   it('en kamp på et ferdig rundekort kan ikke tas opp igjen (#3174)', async () => {
@@ -712,6 +742,36 @@ describe('setFourballWithdrawalChoice (#1814)', () => {
       await setFourballWithdrawalChoice(form({ tournament_id: CUP, game_id: 'g1', play_on: '1' })),
     ).toEqual({ error: 'match_not_eligible' });
     expect(updates('games')).toHaveLength(0);
+  });
+
+  it.each([
+    ['i gang: kampen starter med en gang', 'active', [['card']]],
+    ['ikke startet: kampen starter sammen med kortet', 'scheduled', []],
+  ])('rundekortet er %s (#3174)', async (_name, status, started) => {
+    adminMock = buildSupabaseMock([
+      gateGroupIdNull,
+      cupActive,
+      { data: { ...FOURBALL, source_game_id: 'card' }, error: null },
+      { data: { status }, error: null },
+      {
+        data: [
+          { user_id: 'a1', team_number: 1, withdrawn_at: '2026-09-09T20:00:00.000Z' },
+          { user_id: 'a2', team_number: 1, withdrawn_at: null },
+          { user_id: 'b1', team_number: 2, withdrawn_at: null },
+          { user_id: 'b2', team_number: 2, withdrawn_at: null },
+        ],
+        error: null,
+      },
+      { data: [{ id: 'g1' }], error: null },
+    ]);
+
+    const { setFourballWithdrawalChoice } = await import('./withdrawalActions');
+    await setFourballWithdrawalChoice(
+      form({ tournament_id: CUP, game_id: 'g1', play_on: '1' }),
+    ).catch(() => {});
+
+    expect(updates('games')).toHaveLength(1);
+    expect(startDerivedGames.mock.calls.map((call) => call.slice(1))).toEqual(started);
   });
 
   it('avviser en kamp fra en annen cup', async () => {

@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@/lib/database.types';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
+import { startDerivedGames } from '@/lib/games/syncDerivedGamesStatus';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { cupBasePath } from './cupPaths';
 import {
@@ -430,6 +431,9 @@ export async function withdrawSelfFromCupCore(
  * det kunne ingen ført slagene kampen trenger. Er kortet ferdig, kan kampen ikke
  * spilles lenger, og trekket står.
  *
+ * Er kortet i gang, starter kampene her: cron tar bare kamper med en starttid,
+ * og cupen kan mangle den. En kamp som ikke har startet, har ingen handicap.
+ *
  * Har tee-off passert, starter cron-sveipet kampen neste minutt hvis siden er
  * komplett. Det er ønsket — arrangøren angret nettopp fordi folk er der.
  */
@@ -451,10 +455,10 @@ export async function undoCupWithdrawalCore(
     (g) => g.source_game_id == null || cardStatus.get(g.source_game_id) !== 'finished',
   );
   if (!playable.some(isMatch)) return { error: 'match_not_eligible' };
-  const startedCards = withdrawn.filter(
+  const startedCards = target.games.filter(
     (g) => !isMatch(g) && g.status === 'active' && playable.some((m) => m.source_game_id === g.id),
   );
-  const toUndo = [...startedCards, ...playable];
+  const toUndo = [...startedCards.filter((card) => withdrawn.includes(card)), ...playable];
 
   // Er det ANDRE trukne rader igjen i kampen etter denne angringen, gjelder
   // alene-valget fortsatt og skal bli stående: en fourball der begge lagene
@@ -509,6 +513,8 @@ export async function undoCupWithdrawalCore(
     return { error: 'withdraw_failed' };
   }
 
+  for (const card of startedCards) await startDerivedGames(admin, card.id);
+
   return { undoneGameIds: toUndo.map((g) => g.id) };
 }
 
@@ -557,6 +563,7 @@ export async function setFourballWithdrawalChoiceCore(
     return { error: 'match_not_eligible' };
   }
   // #3174: er scorekortet kampen leser ferdig, er det ingen igjen til å spille den.
+  let sourceActive = false;
   if (game.source_game_id) {
     const { data: card, error: cardErr } = await admin
       .from('games')
@@ -568,6 +575,7 @@ export async function setFourballWithdrawalChoiceCore(
       return { error: 'withdraw_failed' };
     }
     if (card?.status === 'finished') return { error: 'match_not_eligible' };
+    sourceActive = card?.status === 'active';
   }
 
   const { data: rows, error: pErr } = await admin
@@ -615,6 +623,10 @@ export async function setFourballWithdrawalChoiceCore(
   } catch (err) {
     console.error('[cup] setFourballWithdrawalChoice write failed', { gameId, err });
     return { error: 'withdraw_failed' };
+  }
+  // Som ved angring: gruppa er ute og går, så kampen starter nå.
+  if (playOn && sourceActive && game.source_game_id) {
+    await startDerivedGames(admin, game.source_game_id);
   }
 
   return { gameId };
