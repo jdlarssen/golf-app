@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
             id: cup.id,
             name: cup.name,
             status: cup.status,
-            progress: cup.progress,
+            progress: cup.liveProgress ?? cup.progress,
           }),
         ),
         // Eierens svar 02.11: de tre siste ferdige står under de aktive.

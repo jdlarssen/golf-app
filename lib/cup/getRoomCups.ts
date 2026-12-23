@@ -1,6 +1,7 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { getMyCupIds } from './myCups';
+import { buildCupLive, liveProgress } from './cupLive';
 import { getCupSnapshot } from './getCupSnapshot';
 import { cupProgress, latestFinishedCups, splitCupsForRoom } from './cupRoomRows';
 
@@ -19,6 +20,11 @@ export type RoomCupRead = {
    * read failed, or the cup was gone by the time it ran.
    */
   progress: { played: number; total: number } | null;
+  /**
+   * #3174: the same line as the app's cup room, which counts a decided match in
+   * a built round while the round is played. The web's cup page does not.
+   */
+  liveProgress: { played: number; total: number } | null;
 };
 
 type CupStatusRow = {
@@ -95,6 +101,7 @@ export async function getRoomCups(
         group_id: cup.group_id,
         playing: playing.has(cup.id),
         progress: snapshot ? cupProgress(snapshot.leaderboard) : null,
+        liveProgress: snapshot ? liveProgress(buildCupLive(snapshot, { userId: '', unknownLabel })) : null,
       };
     }),
   };

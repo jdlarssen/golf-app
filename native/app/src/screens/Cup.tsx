@@ -4,7 +4,8 @@
 // Mens cupen pågår: poengmålet, «3 av 8 matcher spilt» og kampene, dine først.
 // Ingen poeng og ingen vinner: eieren vil at resultatet kommer når cupen avsluttes
 // (#1468, og eierens svar igjen 01.11). Ruta sender dem ikke heller. Når cupen er
-// ferdig, står resultatene her (`CupResults`).
+// ferdig, står resultatene her (`CupResults`). Unntaket er en bygget runde (#3174):
+// der sender ruta stillingen mens den spilles, og `CupLiveMatches` viser den.
 //
 // Alt kommer fra `GET /api/cup/[id]` (`data/cup.ts`). Skjermen henter ved hvert
 // fokus og når du drar ned. Ingen lagring på disk i v1, som ligaen: uten nett står
@@ -17,7 +18,8 @@ import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppCupMatch, AppCupView } from '../../../../lib/cup/appCupView';
 import { CupMatchRow } from '../components/cup/CupMatchRow';
-import { CupResultLine, CupResults } from '../components/cup/CupResults';
+import { CupLiveMatches, CupLiveSideAwards } from '../components/cup/CupLiveMatches';
+import { CupResultLine, CupResults, TeamScores } from '../components/cup/CupResults';
 import { ChevronIcon } from '../components/icons/Icons';
 import { StatusPill } from '../components/league/LeaguePills';
 import { fetchCup, type CupLoadFailure } from '../data/cup';
@@ -37,6 +39,7 @@ import { playerCountLine, SETUP_APP_TEXT } from '../lib/cupSetupCopy';
 import { DELETE_TEXT } from '../lib/cupDeleteCopy';
 import { FORMAT_LABELS, GENERATE_TEXT, START_TEXT, startFailureText } from '../lib/cupGenerateCopy';
 import { LINEUP_ROOM_TEXT } from '../lib/cupLineupCopy';
+import { cupLiveModel, pointsHeaderWithTotal } from '../lib/cupLive';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
@@ -132,22 +135,39 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
   }
 
   const stale = failure !== null;
-  const mine = view.matches.filter((match) => match.mine);
-  const rest = view.matches.filter((match) => !match.mine);
+  // #3174: en bygget runde viser matchene for seg, og stillingen mens den spilles.
+  const live = cupLiveModel(view);
+  const score = view.results ? null : (view.live?.score ?? null);
+  const listed = live ? live.others : view.matches;
+  const mine = listed.filter((match) => match.mine);
+  const rest = listed.filter((match) => !match.mine);
   const finished = view.results !== null;
   const draft = view.status === 'draft';
-  const header = finished ? null : pointsHeader(view.pointsToWin, view.status);
+  const header = finished
+    ? null
+    : live && view.pointsToWin !== null
+      ? pointsHeaderWithTotal(view.pointsToWin)
+      : pointsHeader(view.pointsToWin, view.status);
   const openMatch = (match: AppCupMatch) => {
     if (match.canOpen) {
       openOrReturn(navigation, 'GameHome', { gameId: match.gameId });
       return;
     }
+    openBoard(match);
+  };
+  const openBoard = (match: AppCupMatch) =>
     openOrReturn(navigation, 'CupMatchBoard', {
       cupId,
       gameId: match.gameId,
       label: match.label ?? CUP_TEXT.matchFallback,
       names: `${match.side1} ${CUP_TEXT.mot} ${match.side2}`,
     });
+  // Matchene i en bygget runde føres på rundekortet, så veien inn er tavla. Før
+  // runden er det ingen tavle å åpne.
+  const liveOpen = (match: AppCupMatch) => {
+    if (match.status === 'notStarted') return undefined;
+    if (match.canOpen) return () => openOrReturn(navigation, 'Leaderboard', { gameId: match.gameId });
+    return match.boardOpen ? () => openBoard(match) : undefined;
   };
 
   return (
@@ -247,7 +267,14 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
       ) : null}
 
       {view.results ? <CupResults view={view} results={view.results} userId={userId} /> : null}
-      {!finished && !stale ? (
+      {score && view.status === 'active' ? (
+        <TeamScores
+          names={[view.team1Name, view.team2Name]}
+          points={[score.team1, score.team2]}
+          compact={live?.many}
+        />
+      ) : null}
+      {!finished && !stale && !score ? (
         <Text style={[styles.pending, { color: colors.muted }]} testID="cup-results-pending">
           {CUP_TEXT.resultsPending}
         </Text>
@@ -258,6 +285,19 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
           <Heading text={CUP_TEXT.matchesHeading} />
           <Note text={CUP_TEXT.noMatches} testID="cup-no-matches" />
         </>
+      ) : null}
+      {live && live.groups.length > 0 ? (
+        <CupLiveMatches
+          model={live}
+          open={liveOpen}
+          onOpenCard={(gameId) => openOrReturn(navigation, 'GameHome', { gameId })}
+        />
+      ) : null}
+      {view.sideAwards ? (
+        <CupLiveSideAwards
+          awards={view.sideAwards}
+          teamName={(team) => (team === 1 ? view.team1Name : view.team2Name)}
+        />
       ) : null}
       {mine.length > 0 ? (
         <View testID="cup-my-matches">

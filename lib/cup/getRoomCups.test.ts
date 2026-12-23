@@ -28,6 +28,7 @@ const cup = (id: string, status: 'draft' | 'active' | 'finished') => ({
 });
 const snapshot = (finishedMatches: number, remainingMatches: number) => ({
   leaderboard: { finishedMatches, remainingMatches },
+  rounds: [],
 });
 
 beforeEach(() => {
@@ -52,7 +53,7 @@ describe('getRoomCups', () => {
       ok: true,
       finishedCount: 1,
       recentFinished: [{ id: 'f', name: 'Cup f' }],
-      live: [{ id: 'a', name: 'Cup a', status: 'active', created_by: 'someone', group_id: null, playing: true, progress: { played: 1, total: 3 } }],
+      live: [{ id: 'a', name: 'Cup a', status: 'active', created_by: 'someone', group_id: null, playing: true, progress: { played: 1, total: 3 }, liveProgress: null }],
     });
   });
 

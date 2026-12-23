@@ -99,6 +99,7 @@ function cup(status: 'draft' | 'active' | 'finished', groupId: string | null = n
     },
     sideAwards: [],
     performanceInputs: [],
+    rounds: [],
   } as unknown as CupSnapshot;
 }
 

@@ -85,10 +85,10 @@ describe('Cup — mens cupen pågår (#1468)', () => {
     const { navigate } = await renderCup();
 
     const mine = await screen.findByTestId('cup-my-matches');
-    expect(within(mine).getByText('Dine kamper')).toBeTruthy();
+    expect(within(mine).getByText('Dine matcher')).toBeTruthy();
     expect(within(mine).getByTestId('cup-match-status-mine-1')).toHaveTextContent('Pågår');
     const rest = screen.getByTestId('cup-other-matches');
-    expect(within(rest).getByText('Andre kamper')).toBeTruthy();
+    expect(within(rest).getByText('Andre matcher')).toBeTruthy();
     expect(within(rest).getByTestId('cup-match-status-other-1')).toHaveTextContent('Scorekort levert');
 
     expect(screen.getByTestId('cup-match-mine-1').props.accessibilityRole).toBe('button');
@@ -125,7 +125,7 @@ describe('Cup — mens cupen pågår (#1468)', () => {
     await renderCup();
     expect(await screen.findByText('Matcher')).toBeTruthy();
     expect(screen.queryByTestId('cup-my-matches')).toBeNull();
-    expect(screen.queryByText('Andre kamper')).toBeNull();
+    expect(screen.queryByText('Andre matcher')).toBeNull();
   });
 
   it('åpent uttak sier at kapteinene setter opp lagene, og uten kamper står det', async () => {
@@ -654,5 +654,71 @@ describe('fra utkast til start (#2752)', () => {
     answer({ ok: true, view: draft({ matches: twoMatches }) });
     await renderCup({ notice });
     expect(await screen.findByTestId('cup-notice')).toHaveTextContent(text);
+  });
+});
+
+// #3174 (tegning 7): en bygget runde. Ordene er dekket i `lib/cupLive.test.ts`.
+describe('Cup — en bygget runde mens den spilles', () => {
+  const round = (count: number, status: AppCupView['status'] = 'active'): AppCupView => {
+    const ids = Array.from({ length: count }, (_, i) => `m${i + 1}`);
+    return {
+      ...liveCup({
+        status,
+        pointsToWin: 4.5,
+        matches: ids.map((gameId, i) => cupMatch({ gameId, status: 'inProgress', mine: i === 0, canOpen: i === 0 })),
+      }),
+      live: {
+        groups: [
+          { label: 'Gruppe 1', names: ['Selma', 'Tuva'], through: 9, points: { team1: 2, team2: 1 }, mine: true, gameId: 'card' },
+        ],
+        matches: Object.fromEntries(
+          ids.map((id) => [
+            id,
+            {
+              group: 0, type: 'Singel', holes: 'hull 1–18', lastHole: 18, side1: 'Selma', side2: 'Tuva', winPoints: 1,
+              standing: { state: 'ongoing', unit: 'holes', lead: 1 }, points: null,
+            },
+          ]),
+        ),
+        score: { team1: 2, team2: 1, decided: 3 },
+      },
+      sideAwards: [
+        {
+          holeNumber: 7,
+          rows: [
+            {
+              id: 'ctp', kind: 'ctp', holeNumber: 7, points: 1, slot: 1, slotCount: 1, showSlot: false,
+              outcome: 'unregistered', winnerName: null, winnerTeam: null,
+            },
+          ],
+        },
+      ],
+    };
+  };
+
+  it('få matcher: lagenes poeng, og min match åpner tavla', async () => {
+    answer({ ok: true, view: round(2) });
+    const { navigate } = await renderCup();
+    expect(await screen.findByTestId('cup-team-1')).toHaveTextContent(/2$/);
+    expect(screen.getByTestId('cup-points-to-win')).toHaveTextContent('Først til 4,5 av 8 poeng vinner');
+    expect(screen.queryByTestId('cup-results-pending')).toBeNull();
+    expect(screen.getByTestId('cup-match-m1')).toHaveTextContent(/Selma mot Tuva.*Team Nord 1 opp/);
+    expect(screen.getByTestId('cup-live-side-awards')).toHaveTextContent(/Nærmest pinnen · hull 7.*1 poeng/);
+    expect(screen.getByTestId('cup-match-m2').props.accessibilityRole).toBeUndefined();
+
+    await fireEvent.press(screen.getByTestId('cup-match-m1'));
+    expect(navigate).toHaveBeenCalledWith('Leaderboard', { gameId: 'm1' });
+  });
+
+  it('mange matcher: gruppa er én linje til den åpnes, og «Matchene dine» åpner rundekortet', async () => {
+    answer({ ok: true, view: round(13) });
+    const { navigate } = await renderCup();
+    expect(await screen.findByTestId('cup-group-card')).toHaveTextContent(/Gruppe 1.*Selma og Tuva · hull 9.*2–1/);
+    expect(screen.queryByTestId('cup-match-m1')).toBeNull();
+    await fireEvent.press(screen.getByTestId('cup-group-card'));
+    expect(screen.getByTestId('cup-match-m13')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('cup-my-card-card'));
+    expect(navigate).toHaveBeenCalledWith('GameHome', { gameId: 'card' });
   });
 });

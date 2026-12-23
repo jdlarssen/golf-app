@@ -7,8 +7,10 @@ import type { AppCupLineupSummary } from './appCupLineupView';
  * Types only, importing nothing that is not pure: the native app imports this
  * file by relative path.
  *
- * **Nothing about the result before the cup is finished.** The owner's rule
- * from #1468: the cup page shows the matches without results, and the result
+ * **Nothing about the result before the cup is finished**, with one exception:
+ * `live` (#3174). A built round where every match reads a scorecard shows its
+ * standing while it is played (the owner, 23.12.2026). For every other cup the
+ * owner's rule from #1468 stands: the cup page shows the matches without results, and the result
  * comes when the organiser ends the cup. `results` and every match's `outcome`
  * are `null` until then, so a player reading the response learns no more than
  * the screen shows.
@@ -16,6 +18,7 @@ import type { AppCupLineupSummary } from './appCupLineupView';
 import type { CupMvpAward, CupUnderperformerAward } from './computeCupAwards';
 import type { CupPlayerPointsRow } from './computeCupPlayerPoints';
 import type { CupMatchStatusKey } from './cupMatchStatusLabel';
+import type { MatchStanding } from './matchStanding';
 import type { CupSideAwardHoleGroup } from './sideAwardDetails';
 
 export type AppCupStatus = 'draft' | 'active' | 'finished';
@@ -96,6 +99,47 @@ export type AppCupResults = {
   sideAwards: CupSideAwardHoleGroup[];
 };
 
+/** One group's scorecard in a built round (#3174). */
+export type AppCupLiveGroup = {
+  /** «Gruppe 1». */
+  label: string;
+  /** The players, first names where they tell them apart. */
+  names: string[];
+  /** The last hole the whole group has scored. */
+  through: number | null;
+  /** The points this group's decided matches give. `null` = not shown yet. */
+  points: { team1: number; team2: number } | null;
+  mine: boolean;
+  /** The round card. */
+  gameId: string;
+};
+
+export type AppCupLiveMatch = {
+  /** Index in `groups`. */
+  group: number;
+  /** «Best ball». */
+  type: string;
+  /** «hull 10–18». */
+  holes: string;
+  lastHole: number;
+  side1: string;
+  side2: string;
+  winPoints: number;
+  /** `null` before the round starts, and when the standing is not shown. */
+  standing: MatchStanding | null;
+  /** `null` until the match is decided. */
+  points: { team1: number; team2: number } | null;
+};
+
+/** A built round (#3174). `null` for a cup without one. */
+export type AppCupLive = {
+  groups: AppCupLiveGroup[];
+  /** By game id. A match outside every round card has no entry. */
+  matches: Record<string, AppCupLiveMatch>;
+  /** The points now, side awards included. `null` = not shown before the cup ends. */
+  score: { team1: number; team2: number; decided: number } | null;
+};
+
 export type AppCupView = {
   id: string;
   name: string;
@@ -120,4 +164,8 @@ export type AppCupView = {
   /** The caller has withdrawn from the cup. */
   selfWithdrawn: boolean;
   results: AppCupResults | null;
+  /** #3174: absent from a server older than the app. */
+  live?: AppCupLive | null;
+  /** #3174: the side awards while the round is played. Only when `live.score` is. */
+  sideAwards?: CupSideAwardHoleGroup[] | null;
 };

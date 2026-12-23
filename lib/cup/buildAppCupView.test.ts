@@ -72,6 +72,7 @@ const snapshot = (
     },
     sideAwards: [],
     performanceInputs: [],
+    rounds: [],
   }) as unknown as CupSnapshot;
 
 const view = (snap: CupSnapshot, userId = ME, lineupPending = false, readable: string[] = []) =>
