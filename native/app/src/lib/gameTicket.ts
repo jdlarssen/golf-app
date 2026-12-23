@@ -50,6 +50,7 @@ import { nextUnfilledHole } from './primaryCtaState';
 import type { StartType } from '../../../../lib/games/startType';
 import type { RoundHole } from './segmentRound';
 import { scorecardHandicapPart } from './scorecardHeader';
+import type { GroupStrokes } from './groupStrokes';
 import { TICKET_TEXT, allowancePart, fieldA11y, flightOf, maxStrokesPart, teePart } from './ticketCopy';
 import { holeCountForRange } from '../../../../lib/games/holeScope';
 
@@ -179,11 +180,16 @@ function handicapValue(value: number): string {
 }
 
 /**
- * DINE SLAG: det samme tallet som hodet på scorekortet (#2262). Før start er
- * banehandicapen ikke frosset, og den regnes da fra hcp-indeksen i profilen,
- * teens rating og spillets andel, samme vei som frysingen ved start. Tallet
- * går deretter gjennom samme regel som etter start, så fourball viser 17 og
- * ikke 20 både før og etter tee-off. I en reveal-runde og uten tall: «—».
+ * DINE SLAG. Fra start er det mitt setes sum fra `groupStrokes` (#3042 K17):
+ * summen av slagene på hullene, så tallet stemmer med hullsiden, også i matchspill
+ * med forskjell. `null` derfra betyr at motoren ikke kunne svare: «—».
+ *
+ * Uten sum (`undefined`) står det samme tallet som hodet på scorekortet
+ * (#2262). Før start er banehandicapen ikke frosset, og den regnes da fra
+ * hcp-indeksen i profilen, teens rating og spillets andel, samme vei som
+ * frysingen ved start. Tallet går deretter gjennom samme regel som etter start,
+ * så fourball viser 17 og ikke 20 både før og etter tee-off. I en reveal-runde
+ * og uten tall: «—».
  */
 export function ticketStrokes(opts: {
   bundle: Pick<GameBundle, 'game' | 'teeBoxName' | 'teeRatings'>;
@@ -194,9 +200,14 @@ export function ticketStrokes(opts: {
   teamMode: boolean;
   /** Lagets handicap fra motoren (`teamHandicapFor`), eller `null`. */
   teamHandicap: number | null;
+  /** `groupStrokes` for runden, når den viser en sum. */
+  group?: GroupStrokes | null;
 }): string {
   const { bundle, me } = opts;
   if (!me) return TICKET_TEXT.noValue;
+  if (opts.group === null) return TICKET_TEXT.noValue;
+  const mine = opts.group?.seats.find((seat) => seat.isMe);
+  if (mine) return handicapValue(mine.total);
   // Lagshandicapen finnes først når banehandicapene er frosset ved start.
   // Før det regner motoren de manglende som 0, og laget ville fått 0 slag.
   if (opts.teamMode && me.courseHandicap == null) return TICKET_TEXT.noValue;

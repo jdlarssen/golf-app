@@ -142,6 +142,7 @@ import { bridgeLabel } from '../lib/ticketCopy';
 import { displayName, shortDisplayNames, shortNamesByUserId } from '../lib/display';
 import { TEE_STARTER_TEXT, teeHint } from '../lib/holesCopy';
 import { nameLookup } from '../lib/leaderboardModel';
+import { seatRoundStrokes, showsRoundStrokes } from '../lib/groupStrokes';
 import { findInRoster, resolveFlight, toRoster, type RosterEntry } from '../lib/roster';
 import { isGameOrganiser } from '../lib/gameOrganiser';
 import { reopenHint } from '../lib/rosterCopy';
@@ -465,6 +466,8 @@ type HoleSeat = ScoreRailSeat & {
   extraStrokes: number | null;
   /** Setet får ingen slag på noe av spillets hull («Scratch»). */
   scratchRound: boolean;
+  /** #3042 K17: summen for runden, eller `null` når den ikke vises. */
+  roundStrokes: number | null;
   submitted: boolean;
   note: string | null;
   /** Raden slagene skrives til (`scoreOwnerForHole` i lagformatene). */
@@ -676,6 +679,11 @@ function HoleView({
       const si = strokeIndexOf(n);
       return si != null && extraFor(n, si) === 0;
     });
+  // #3042 K17: summen over rundens hull, fra samme funksjon som hullets slag.
+  // En avledet match viser ingen sum i radene.
+  const showRoundSum = showsRoundStrokes(bundle.game) && !isDerivedGame(bundle.game);
+  const roundSum = (extraFor: (holeNumber: number, strokeIndex: number) => number | null) =>
+    showRoundSum ? (seatRoundStrokes(bundle, extraFor)?.total ?? null) : null;
   // #3097: i sollys-visningen og «hopp til» står kortnavnet alene; to Ola i
   // flighten skal ikke begge stå som «Ola».
   const flightShortNames = shortNamesByUserId(flight.map((entry) => entry.player));
@@ -705,6 +713,9 @@ function HoleView({
           scratchRound: leaderboard
             ? noStrokesOnRound((n, si) => teamExtraForHole(leaderboard, card.teamNumber, n, si))
             : false,
+          roundStrokes: leaderboard
+            ? roundSum((n, si) => teamExtraForHole(leaderboard, card.teamNumber, n, si))
+            : null,
           submitted: card.submittedAt != null,
           note: teeStarter ? teeHint(teeStarter) : null,
           owner: scoreOwnerForHole(mode, holeNumber, userId, card.captainId),
@@ -732,6 +743,7 @@ function HoleView({
           // `null` = configen peker på et annet format: da vises ingen badge.
           extraStrokes: extraOn(hole.strokeIndex),
           scratchRound: noStrokesOnRound((_n, si) => extraOn(si)),
+          roundStrokes: roundSum((_n, si) => extraOn(si)),
           submitted: entry.submitted_at != null,
           note: null,
           owner: entry.user_id,
@@ -1155,6 +1167,7 @@ function HoleView({
                 initial={seat.initial}
                 extraStrokes={seat.extraStrokes}
                 scratchRound={seat.scratchRound}
+                roundStrokes={seat.roundStrokes}
                 score={seat.score}
                 par={par}
                 active={!locked && seat.id === rail.activeSeatId}
@@ -1279,6 +1292,7 @@ function HoleView({
                     seatId: railSeat.id,
                     name: railSeat.name,
                     extraStrokes: railSeat.extraStrokes,
+                    roundStrokes: railSeat.roundStrokes,
                     score: rail.activeScore,
                     putts: railSeat.putts,
                   }

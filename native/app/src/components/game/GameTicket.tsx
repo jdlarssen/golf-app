@@ -26,7 +26,9 @@ import { shortDisplayNames } from '../../lib/display';
 import { MAX_TICKET_COMPANIONS, companionsOf } from '../../lib/flightRoster';
 import { rosterNames } from '../../lib/gameTicket';
 import { rosterA11y } from '../../lib/ticketCopy';
-import { cardShadow, FONTS, fraunces, interLine, useTheme, withAlpha } from '../../theme';
+import { cardShadow, FONTS, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
+import { ChevronIcon } from '../icons/Icons';
+import { Tap } from '../Tap';
 import { FlightAvatars } from '../home/FlightAvatars';
 
 export interface TicketField {
@@ -37,6 +39,8 @@ export interface TicketField {
   /** Hele feltet som én setning for skjermleseren. */
   a11y: string;
   testID: string;
+  /** #3042 K17: en linje under verdien som gjør hele feltet til en knapp. */
+  action?: { label: string; onPress: () => void };
 }
 
 export function GameTicket({
@@ -103,21 +107,43 @@ export function GameTicket({
         </View>
 
         <View style={styles.fields}>
-          {fields.map((field) => (
-            <View
-              key={field.testID}
-              accessible
-              accessibilityLabel={field.a11y}
-              style={styles.field}
-              testID={field.testID}
-            >
-              <Text style={[styles.fieldLabel, { color: colors.muted }]}>{field.label}</Text>
-              <Text style={[styles.fieldValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
-                {field.value}
-              </Text>
-              {field.sub ? <Text style={[styles.small, ui.num, { color: colors.muted }]}>{field.sub}</Text> : null}
-            </View>
-          ))}
+          {fields.map((field) => {
+            const content = (
+              <>
+                <Text style={[styles.fieldLabel, { color: colors.muted }]}>{field.label}</Text>
+                <Text style={[styles.fieldValue, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {field.value}
+                </Text>
+                {field.sub ? <Text style={[styles.small, ui.num, { color: colors.muted }]}>{field.sub}</Text> : null}
+              </>
+            );
+            return field.action ? (
+              <Tap
+                key={field.testID}
+                accessibilityRole="button"
+                accessibilityLabel={`${field.a11y}. ${field.action.label}`}
+                onPress={field.action.onPress}
+                style={[styles.field, styles.fieldTap]}
+                testID={field.testID}
+              >
+                {content}
+                <View style={styles.action}>
+                  <Text style={[styles.actionText, { color: colors.primary }]}>{field.action.label}</Text>
+                  <ChevronIcon direction="right" color={colors.primary} size={10} strokeWidth={2.4} />
+                </View>
+              </Tap>
+            ) : (
+              <View
+                key={field.testID}
+                accessible
+                accessibilityLabel={field.a11y}
+                style={styles.field}
+                testID={field.testID}
+              >
+                {content}
+              </View>
+            );
+          })}
         </View>
 
         {roster && companions.length > 0 ? (
@@ -224,6 +250,11 @@ const styles = StyleSheet.create({
   },
   fields: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingVertical: 16 },
   field: { flex: 1 },
+  // Trykkflaten er hele feltet, minst 44 × 44.
+  fieldTap: { minHeight: TAP, minWidth: TAP },
+  // Linja brytes heller enn å kuttes ved stor tekst.
+  action: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 2 },
+  actionText: { fontSize: 12, fontFamily: FONTS.sansSemiBold },
   fieldLabel: {
     fontSize: 12,
     fontFamily: FONTS.sansSemiBold,

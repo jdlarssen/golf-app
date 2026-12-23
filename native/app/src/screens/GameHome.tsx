@@ -101,6 +101,8 @@ import {
   ownTeeOff,
   ticketStub,
 } from '../lib/gameTicket';
+import { GroupStrokesSheet } from '../components/game/GroupStrokesSheet';
+import { groupStrokes, hasGroupToShow } from '../lib/groupStrokes';
 import { holeByHoleKind } from '../lib/holeByHole';
 import { roundCardAwaitsAdmin, roundCardFromTile } from '../lib/roundCardChoices';
 import { bridgeHole, gameHoleNumbers, isDerivedGame, scoresGameId } from '../lib/segmentRound';
@@ -179,6 +181,8 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const [receipt, setReceipt] = useState(false);
   // #3019: arket «Rapporter eller blokker» fra startbilletten (tegning 9 og 10).
   const [moderationOpen, setModerationOpen] = useState(false);
+  // #3042 K17: arket «Slag i gruppa» fra «Se alle» på billetten.
+  const [strokesOpen, setStrokesOpen] = useState(false);
   const updateRef = useRef<ComponentRef<typeof View>>(null);
   const receiptRef = useRef<ComponentRef<typeof View>>(null);
   const focusAfterSheet = useRef<'update' | 'receipt' | null>(null);
@@ -340,7 +344,12 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     game.timezone,
   );
   const slot = slotField(ticketSlot(bundle, userId));
+  // #3042 K17: fra start er DINE SLAG summen av slagene på hullene, som i arket
+  // og på hullsiden. Ellers (før start, blind runde, ingen sum for formatet)
+  // står tallet fra `ticketStrokes`.
+  const group = me ? groupStrokes(bundle, scores, userId) : undefined;
   const strokes = ticketStrokes({
+    group,
     bundle,
     me: me?.player,
     profileHcpIndex: profile?.hcpIndex ?? null,
@@ -358,6 +367,9 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         strokes === TICKET_TEXT.noValue ? TICKET_TEXT.noValueSpoken : strokes,
       ),
       testID: 'ticket-strokes',
+      action: hasGroupToShow(group)
+        ? { label: TICKET_TEXT.seeAll, onPress: () => setStrokesOpen(true) }
+        : undefined,
     },
   ];
   // «15 p» til høyre for fremdriften (eierens svar a): tavlas tall for meg,
@@ -572,6 +584,10 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           bundle={bundle}
         />
       </GameTicket>
+
+      {strokesOpen && hasGroupToShow(group) ? (
+        <GroupStrokesSheet group={group} onClose={() => setStrokesOpen(false)} />
+      ) : null}
 
       {teamShortId ? (
         <TeamLink
