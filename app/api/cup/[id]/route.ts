@@ -15,7 +15,8 @@ import { isUuid } from '@/lib/url/isUuid';
 //
 // **Ingen poeng før cupen er avsluttet** (#1468, eierens svar igjen 01.11).
 // `buildAppCupView` er det eneste som slipper data ut, så svaret sier ikke mer
-// enn skjermen viser, heller ikke til den som leser JSON-en.
+// enn skjermen viser, heller ikke til den som leser JSON-en. Unntaket er en bygget
+// runde uten skjulte matcher (#3174, eieren 23.12): `buildCupLive` avgjør når.
 //
 // AUTH: `authenticatedUserId`. Tilgangen er den samme som på nettsiden, med
 // samme regel (`canViewCupPageAs`): en personlig cup er åpen for alle innloggede,

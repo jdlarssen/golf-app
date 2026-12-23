@@ -1,4 +1,5 @@
 import type { AppCupMatch, AppCupMatchOutcome, AppCupMatchStatus, AppCupResults, AppCupView } from './appCupView';
+import { buildCupLive, liveProgress } from './cupLive';
 import { computeCupMvp, computeCupUnderperformer } from './computeCupAwards';
 import { cupMatchDecision, isTeamMatchGameMode, type CupMatchSummary } from './computeCupLeaderboard';
 import { computeCupPlayerPoints, preferredName } from './computeCupPlayerPoints';
@@ -16,6 +17,7 @@ import { buildSideAwardDetails } from './sideAwardDetails';
 // The one rule that must not slip: until the cup is finished nothing here says
 // who is ahead (#1468, the owner's answer again on 2026-11-01). `results` and
 // every `outcome` stay `null`, and the raw leaderboard never goes on the wire.
+// The exception is `live` (#3174), and `cupLive.ts` alone decides when it is open.
 
 /** `cup.manage.unknownPlayer`. The app is Norwegian only, so the route has no locale. */
 export const APP_CUP_UNKNOWN_PLAYER = 'Ukjent spiller';
@@ -146,6 +148,7 @@ export function buildAppCupView(
       outcome: finished ? matchOutcome(match, teamNames) : null,
     };
   });
+  const live = buildCupLive(snapshot, { userId, unknownLabel });
   // `sort` is stable, so matches with the same rank keep the cup's own order.
   matches.sort(
     (a, b) => Number(b.mine) - Number(a.mine) || STATUS_ORDER[a.status] - STATUS_ORDER[b.status],
@@ -158,7 +161,7 @@ export function buildAppCupView(
     team1Name: tournament.team_1_name,
     team2Name: tournament.team_2_name,
     pointsToWin: tournament.points_to_win,
-    progress: cupProgress(leaderboard),
+    progress: liveProgress(live) ?? cupProgress(leaderboard),
     // A finished cup has no line-up left to wait for, even with a session never revealed.
     lineupPending: opts.lineupPending && !finished,
     lineup: opts.lineup,
@@ -175,5 +178,10 @@ export function buildAppCupView(
     }),
     matches,
     results: finished ? buildResults(snapshot, unknownLabel) : null,
+    live,
+    sideAwards:
+      live?.score && !finished
+        ? buildSideAwardDetails({ sideAwards: snapshot.sideAwards, roster, unknownLabel })
+        : null,
   };
 }

@@ -2,6 +2,7 @@ import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { COURSE_HOLES_SELECT, SCORES_SELECT } from '@/lib/supabase/queryFragments';
 import type { CupPerformanceGame } from './computeCupAwards';
+import type { CupRound } from './cupLive';
 import { computeSubmissionStatusByGame } from './matchSubmissionStatus';
 import { buildCupRoster, type CupRoster, type CupRosterPlayer } from './cupRoster';
 import {
@@ -22,6 +23,9 @@ import {
   type TournamentInput,
 } from './computeCupLeaderboard';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
+import { chunks } from '@/lib/stats/chunks';
+import { resolveMatchPoints } from './pointsToWin';
 
 /**
  * Server-side snapshot-loader for en cup. Fetcher tournament + alle matches +
@@ -76,6 +80,8 @@ export type CupSnapshot = {
    * avsluttes. Tom liste for en cup uten rundekort.
    */
   roundCards: CupMatchInput[];
+  /** #3174: rundekortene med slagene og matchene, til `buildCupLive`. */
+  rounds: CupRound[];
   roster: CupRoster;
   /** Cupens sidepoeng-oppsett (#1441, D9) — tom liste for cuper uten. */
   sideAwards: CupSideAwardSnapshot[];
@@ -154,6 +160,18 @@ function groupHolesByCourse(rows: readonly CourseHoleRow[]): Map<string, Snapsho
   return byCourse;
 }
 
+/** Id-lista står i URL-en, så den leses i deler (`IN_LIST_CHUNK`). */
+async function readChunked<T, E>(
+  ids: readonly string[],
+  read: (ids: string[]) => PromiseLike<{ data: T[] | null; error: E | null }>,
+): Promise<{ data: T[]; error: E | null }> {
+  const pages = await Promise.all(chunks(ids).map((part) => read(part)));
+  return {
+    data: pages.flatMap((page) => page.data ?? []),
+    error: pages.find((page) => page.error !== null)?.error ?? null,
+  };
+}
+
 /** Banens hull for ett spill — tom liste for et spill uten bane. */
 function holesForCourse(
   byCourse: Map<string, SnapshotHole[]>,
@@ -198,6 +216,8 @@ export async function getCupSnapshot(
 
   const games = (gameRows ?? []) as GameRow[];
   const gameIds = games.map((g) => g.id);
+  // Bare vertene eier slag (#1441 D3). En runde på 81 matcher har tre verter.
+  const hostIds = games.filter((g) => !g.source_game_id).map((g) => g.id);
 
   // #1441 (D9): sidepoeng-konfigurasjonen er tournament-scoped (ingen
   // games-avhengighet) — egen sekventiell fetch, ikke bundlet i Promise.all-
@@ -216,33 +236,33 @@ export async function getCupSnapshot(
   if (saErr) throw saErr;
 
   const [playersRes, scoresRes, holesByCourseRes] = await Promise.all([
-    gameIds.length === 0
-      ? Promise.resolve({ data: [] as PlayerRow[], error: null })
-      : selectAllRowsResult(
+    readChunked(gameIds, (ids) =>
+      selectAllRowsResult(
           (from, to) =>
             supabase
               .from('game_players')
               .select(
                 'game_id, user_id, team_number, course_handicap, raw_course_handicap, submitted_at, withdrawn_at, tee_gender, users!game_players_user_id_fkey(name, nickname)',
               )
-              .in('game_id', gameIds)
+              .in('game_id', ids)
               .order('game_id')
               .order('user_id')
               .range(from, to),
           'getCupSnapshot game_players',
         ),
-    gameIds.length === 0
-      ? Promise.resolve({ data: [] as ScoreRow[], error: null })
-      : selectAllRowsResult(
+    ),
+    readChunked(hostIds, (ids) =>
+      selectAllRowsResult(
           (from, to) =>
             supabase
               .from('scores')
               .select(`game_id, ${SCORES_SELECT}`)
-              .in('game_id', gameIds)
+              .in('game_id', ids)
               .order('id')
               .range(from, to),
           'getCupSnapshot scores',
         ),
+    ),
     games.length === 0
       ? Promise.resolve({ data: [] as CourseHoleRow[], error: null })
       : supabase
@@ -320,12 +340,61 @@ export async function getCupSnapshot(
     tie_points: t.tie_points,
   };
 
+  const cupPoints = { winPoints: t.win_points, tiePoints: t.tie_points };
+  const rounds = games
+    .filter((game) => game.is_round_card)
+    .map((card): CupRound => ({
+      gameId: card.id,
+      label: card.tournament_match_label,
+      players: (playersByGame.get(card.id) ?? []).map((p) => ({
+        userId: p.user_id,
+        name: p.users?.name ?? null,
+        nickname: p.users?.nickname ?? null,
+        withdrawnAt: p.withdrawn_at,
+      })),
+      holes: holesForCourse(holesByCourse, card.course_id),
+      scores: (scoresByGame.get(card.id) ?? []).map((s) => ({
+        userId: s.user_id,
+        holeNumber: s.hole_number,
+        gross: s.strokes,
+      })),
+      matches: games
+        .filter((game) => game.source_game_id === card.id)
+        .map((game) => ({
+          id: game.id,
+          gameMode: game.game_mode,
+          modeConfig: game.mode_config,
+          holes: holeRangeForGame(game),
+          status: game.status,
+          scoreVisibility: game.score_visibility,
+          ...resolveMatchPoints(
+            { winPoints: game.cup_win_points ?? null, tiePoints: game.cup_tie_points ?? null },
+            cupPoints,
+          ),
+          players: (playersByGame.get(game.id) ?? []).flatMap((p) =>
+            p.team_number === 1 || p.team_number === 2
+              ? [
+                  {
+                    userId: p.user_id,
+                    team: p.team_number,
+                    courseHandicap: p.course_handicap,
+                    rawCourseHandicap: p.raw_course_handicap ?? null,
+                    teeGender: p.tee_gender ?? null,
+                    withdrawnAt: p.withdrawn_at,
+                  },
+                ]
+              : [],
+          ),
+        })),
+    }));
+
   const leaderboard = computeCupLeaderboard(tournamentInput, matchInputs, leaderboardInputs);
 
   return {
     tournament: t,
     leaderboard,
     roundCards: matchInputs.filter((match) => match.isRoundCard),
+    rounds,
     sideAwards,
     performanceInputs,
     roster,

@@ -25,6 +25,43 @@ export function CupResultLine({ results }: { results: AppCupResults }) {
   );
 }
 
+/** Lagenes poeng i hver sin boks. `compact` når runden har mange matcher (#3174). */
+export function TeamScores({
+  names,
+  points,
+  winner = null,
+  compact = false,
+}: {
+  names: readonly [string, string];
+  points: readonly [number, number];
+  winner?: 1 | 2 | null;
+  compact?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.teams} testID="cup-totals">
+      {([1, 2] as const).map((team) => (
+        <View
+          key={team}
+          style={[
+            styles.team,
+            compact && styles.teamCompact,
+            winner === team
+              ? { backgroundColor: withAlpha(colors.accent, 0.14), borderColor: withAlpha(colors.accent, 0.45) }
+              : { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+          testID={`cup-team-${team}`}
+        >
+          <Text style={[styles.teamName, { color: colors.muted }]}>{names[team - 1]}</Text>
+          <Text style={[compact ? styles.teamPointsCompact : styles.teamPoints, { color: colors.primary }]}>
+            {cupPoints(points[team - 1]!)}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function CupResults({
   view,
   results,
@@ -51,28 +88,11 @@ export function CupResults({
 
   return (
     <View testID="cup-results">
-      <View style={styles.teams} testID="cup-totals">
-        {([1, 2] as const).map((team) => {
-          const won = results.winner === team;
-          return (
-            <View
-              key={team}
-              style={[
-                styles.team,
-                won
-                  ? { backgroundColor: withAlpha(colors.accent, 0.14), borderColor: withAlpha(colors.accent, 0.45) }
-                  : { backgroundColor: colors.surface, borderColor: colors.border },
-              ]}
-              testID={`cup-team-${team}`}
-            >
-              <Text style={[styles.teamName, { color: colors.muted }]}>{nameOfTeam(team)}</Text>
-              <Text style={[styles.teamPoints, { color: colors.primary }]}>
-                {cupPoints(team === 1 ? results.team1Points : results.team2Points)}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
+      <TeamScores
+        names={[view.team1Name, view.team2Name]}
+        points={[results.team1Points, results.team2Points]}
+        winner={results.winner}
+      />
       <Text style={[styles.centered, { color: colors.muted }]} testID="cup-summary">
         {summary}
       </Text>
@@ -247,8 +267,10 @@ const styles = StyleSheet.create({
   tied: { fontSize: 15, fontFamily: FONTS.sans },
   teams: { flexDirection: 'row', gap: 10, marginTop: 4 },
   team: { flex: 1, alignItems: 'center', gap: 4, padding: 14, borderRadius: 16, borderWidth: 1 },
+  teamCompact: { gap: 0, padding: 10, borderRadius: 14 },
   teamName: { fontSize: 12, fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
   teamPoints: { ...fraunces(500, 36, 40) },
+  teamPointsCompact: { ...fraunces(500, 26, 31) },
   centered: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center', paddingTop: 4 },
   heading: { fontSize: 12, fontFamily: FONTS.sansSemiBold, marginTop: 16, marginBottom: 6 },
   hint: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans, marginBottom: 8 },
