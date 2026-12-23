@@ -14,6 +14,7 @@ const SECRET = 'motstanderens-valg';
 
 let revealedAt: string | null = null;
 let slotReadError: { message: string } | null = null;
+let sideAwards: { kind: string; points: number }[] = [];
 
 function respond(op: QueryOp): QueryResponse {
   switch (op.table) {
@@ -29,6 +30,8 @@ function respond(op: QueryOp): QueryResponse {
       };
     case 'games':
       return { data: null, count: 0, error: null } as QueryResponse;
+    case 'tournament_side_awards':
+      return { data: sideAwards, error: null };
     case 'cup_lineup_slots':
       return {
         data: [
@@ -68,6 +71,7 @@ const teams = async (role: CupLineupAccess['role']) => {
 beforeEach(() => {
   revealedAt = null;
   slotReadError = null;
+  sideAwards = [];
 });
 
 describe('før avdekking', () => {
@@ -109,6 +113,16 @@ describe('etter avdekking', () => {
       expect(one.slots).toHaveLength(1);
       expect(two.slots).toHaveLength(1);
     }
+  });
+});
+
+describe('sidepoengene i målet (#3174)', () => {
+  it('summen følger med tavla, og greentreff gir ikke noe «først til X»', async () => {
+    sideAwards = [{ kind: 'ctp', points: 1 }, { kind: 'ld', points: 2 }];
+    expect((await teams({ kind: 'organizer' })).board).toMatchObject({ hasDefaultWeights: true, sideAwardPoints: 3 });
+
+    sideAwards = [{ kind: 'gir', points: 1 }];
+    expect((await teams({ kind: 'organizer' })).board).toMatchObject({ hasDefaultWeights: false, sideAwardPoints: null });
   });
 });
 

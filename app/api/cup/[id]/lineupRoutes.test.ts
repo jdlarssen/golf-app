@@ -208,6 +208,7 @@ describe('GET lineup', () => {
       cupStatus: 'active',
       teamNames: { 1: 'Nord', 2: 'Sør' },
       hasDefaultWeights: true,
+      sideAwardPoints: 0,
       plannedMatchCount: null,
       pointsToWin: null,
       matchCount: 0,

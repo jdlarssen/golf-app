@@ -6896,7 +6896,7 @@
       "noMatches": "No matches have been created yet.",
       "firstTo": "First to {points} points wins",
       "pointsPendingDraft": "Points target is set once the cup starts",
-      "pointsPendingActive": "Points are weighted — the winner is decided when the cup finishes",
+      "pointsPendingActive": "The winner is decided when the cup finishes",
       "sideAwardPoints": "Side points: {points}",
       "matchInProgress": "In progress",
       "matchDraft": "Not started",
@@ -6943,7 +6943,7 @@
     },
     "sideAwards": {
       "heading": "Side points",
-      "hint": "Side points for closest to pin, longest drive and GIR. The points land on the team in the cup total once you register the result after the round.",
+      "hint": "Side points for closest to pin, longest drive and GIR. The points land on the team in the cup total once you register the result after the round. They count towards «first to X». If you add GIR, the total is not known in advance, and the winner is decided when the cup finishes.",
       "empty": "No side awards added yet.",
       "emptyLocked": "No side awards were set up for this cup.",
       "kindCtp": "Closest to pin",

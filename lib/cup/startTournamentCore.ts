@@ -10,7 +10,7 @@ import {
   DEFAULT_WIN_POINTS,
   derivePointsToWinForMatches,
 } from './pointsToWin';
-import { readCupMatchPoints } from './cupMatchPoints';
+import { readCupMatchPoints, readCupSideAwardPoints } from './cupMatchPoints';
 import { loadTournamentParticipantEmails } from './tournamentParticipants';
 
 export type StartTournamentResult =
@@ -31,9 +31,14 @@ export async function startTournamentCore(
   // annen klubbadmin så 0 og fikk too_few_matches. Gaten over har kjørt
   // (samme grunn som finishTournament og slettingen).
   // #3174: rundekortet er ingen kamp og teller ikke her.
-  const { matches, error: matchesError } = await readCupMatchPoints(getAdminClient(), id);
-  if (matchesError) {
-    console.error('[cup] startTournament match read failed', { id, err: matchesError });
+  const admin = getAdminClient();
+  const [{ matches, error: matchesError }, { points: sideAwardPoints, error: sideAwardsError }] =
+    await Promise.all([readCupMatchPoints(admin, id), readCupSideAwardPoints(admin, id)]);
+  if (matchesError || sideAwardsError) {
+    console.error('[cup] startTournament points read failed', {
+      id,
+      err: matchesError ?? sideAwardsError,
+    });
     return { ok: false, error: 'start_failed' };
   }
   if (matches.length < 2) return { ok: false, error: 'too_few_matches' };
@@ -63,12 +68,14 @@ export async function startTournamentCore(
   // som starter med 8 av 28 fått målet 4,5 — kronet etter dag 1. Planlagt er
   // et gulv: blir det flere kamper enn planlagt, vinner faktisk antall.
   // NULL planlagt → antallet som finnes, bit for bit som før.
-  // #3174: har kampene egne poeng, regnes målet av dem.
+  // #3174: har kampene egne poeng, regnes målet av dem. Sidepoengene er med i
+  // potten; uten en fast sum (greentreff) blir det intet mål.
   const pointsToWin = derivePointsToWinForMatches({
     matches,
     plannedMatchCount: (current.planned_match_count as number | null) ?? null,
     winPoints: (current.win_points as number | null) ?? DEFAULT_WIN_POINTS,
     tiePoints: (current.tie_points as number | null) ?? DEFAULT_TIE_POINTS,
+    sideAwardPoints,
   });
 
   // #727: assert the status flip touched a row (bug-prevention #2). Audit

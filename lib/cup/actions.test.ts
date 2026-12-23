@@ -998,6 +998,49 @@ describe('startTournament — poengmålet regnes av planlagt antall (#1902)', ()
     expect(writtenPointsToWin()).toBeNull();
   });
 
+  /** En start med 6 kamper à 1 poeng og svaret på sidepoeng-lesingen. */
+  async function startWithSideAwards(sideAwards: QueryResult): Promise<RedirectError> {
+    adminMock = buildSupabaseMock([
+      { data: { group_id: null }, error: null },
+      cupMatchRows(6),
+      sideAwards,
+    ]);
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true, name: 'Arrangør' }, error: null },
+      cupRow(null),
+      { data: [{ id: 'cup-1' }], error: null },
+    ]);
+    setUser('organizer');
+    const { startTournament } = await import('./actions');
+    const fd = new FormData();
+    fd.set('id', 'cup-1');
+    return (await startTournament(fd).catch((e: unknown) => e)) as RedirectError;
+  }
+
+  it('6 kamper og 2 sidepoeng à 1 gir først til 4,5 (#3174)', async () => {
+    await startWithSideAwards({
+      data: [
+        { kind: 'ctp', points: 1 },
+        { kind: 'ld', points: 1 },
+      ],
+      error: null,
+    });
+    expect(writtenPointsToWin()).toBe(4.5);
+  });
+
+  it('greentreff har ingen fast sum: cupen starter uten mål (#3174)', async () => {
+    await startWithSideAwards({ data: [{ kind: 'gir', points: 1 }], error: null });
+    expect(writtenPointsToWin()).toBeNull();
+  });
+
+  it('kan ikke sidepoengene leses, starter ikke cupen (#3174)', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const err = await startWithSideAwards({ data: null, error: { message: 'boom' } });
+    expect(err.url).toBe('/admin/cup/cup-1?error=start_failed');
+    expect(writtenPointsToWin()).toBeUndefined();
+    errorSpy.mockRestore();
+  });
+
   it('kamper med egne poeng: målet er halve potten + 0,5, uten rundekortet (#3174)', async () => {
     adminMock = buildSupabaseMock([
       { data: { group_id: null }, error: null },

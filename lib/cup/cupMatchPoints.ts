@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
-import type { CupMatchOwnPoints } from './pointsToWin';
+import { sumSideAwardPoints, type CupMatchOwnPoints } from './pointsToWin';
 
 /**
  * Reads what each of the cup's matches is worth (#3174), for the points target.
@@ -29,6 +29,27 @@ export async function readCupMatchPoints(
       winPoints: row.cup_win_points,
       tiePoints: row.cup_tie_points,
     })),
+    error: null,
+  };
+}
+
+/**
+ * Reads what the cup's side awards are worth together (#3174), for the points
+ * target. `points: null` = no fixed sum, so no target (`sumSideAwardPoints`).
+ */
+export async function readCupSideAwardPoints(
+  admin: SupabaseClient<Database>,
+  tournamentId: string,
+): Promise<{ points: number | null; error: null } | { points: null; error: { message: string } }> {
+  const { data, error } = await admin
+    .from('tournament_side_awards')
+    .select('kind, points')
+    .eq('tournament_id', tournamentId);
+  if (error) return { points: null, error };
+  return {
+    points: sumSideAwardPoints(
+      (data ?? []).map((row) => ({ kind: row.kind, points: Number(row.points) })),
+    ),
     error: null,
   };
 }

@@ -29,6 +29,7 @@ function board(over: Partial<CupLineupBoard> = {}): CupLineupBoard {
     plannedMatchCount: 4,
     pointsToWin: 2.5,
     hasDefaultWeights: true,
+    sideAwardPoints: 0,
     matchCount: 0,
     pendingSlotCount: 1,
     squads: {
