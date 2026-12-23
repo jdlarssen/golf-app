@@ -36,8 +36,8 @@ function useReduceMotion(): boolean {
 }
 
 /** Linja under navnet: den laveste i en match med forskjell, ellers mønsteret. */
-function seatLine(seat: GroupSeat, difference: boolean): string | null {
-  if (difference && seat.total === 0) return GROUP_STROKES_TEXT.lowest;
+function seatLine(seat: GroupSeat): string | null {
+  if (seat.lowest) return GROUP_STROKES_TEXT.lowest;
   return strokesPatternLine(seat.perHole);
 }
 
@@ -85,7 +85,7 @@ export function GroupStrokesSheet({ group, onClose }: { group: GroupStrokes; onC
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               {seats.map((seat, index) => {
                 const name = seat.isMe && !teamBall ? `${seat.name} (deg)` : seat.name;
-                const line = seatLine(seat, difference);
+                const line = seatLine(seat);
                 const value = roundTotalValue(seat.total);
                 return (
                   <View

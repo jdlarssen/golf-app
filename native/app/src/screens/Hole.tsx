@@ -146,7 +146,7 @@ import { seatRoundStrokes, showsRoundStrokes } from '../lib/groupStrokes';
 import { findInRoster, resolveFlight, toRoster, type RosterEntry } from '../lib/roster';
 import { isGameOrganiser } from '../lib/gameOrganiser';
 import { reopenHint } from '../lib/rosterCopy';
-import { teeShotMinimum, teeShotTeams } from '../lib/teeShotTeams';
+import { teeShotLabelOrder, teeShotMinimum, teeShotTeams } from '../lib/teeShotTeams';
 import {
   computeGameLeaderboard,
   matchCourseHandicaps,
@@ -587,13 +587,8 @@ function HoleView({
   const teeShotTeamsHere = teeShots
     ? teeShotTeams(bundle.players, flight.map((entry) => entry.player.teamNumber))
     : [];
-  const teeShotLabelOrder = teeShots
-    ? (teamNumber: number, memberIds: readonly string[]) => {
-        const order = teeShotTeamsHere.find((team) => team.teamNumber === teamNumber)?.members ?? [];
-        return order.map((m) => m.userId).filter((id) => memberIds.includes(id));
-      }
-    : undefined;
-  const teamCards = collapsed ? buildTeamCards(flight, nameOf, teeShotLabelOrder, teamNameOf(bundle.game)) : [];
+  const labelOrder = teeShots ? teeShotLabelOrder(teeShotTeamsHere) : undefined;
+  const teamCards = collapsed ? buildTeamCards(flight, nameOf, labelOrder, teamNameOf(bundle.game)) : [];
   const myCard = findMyTeamCard(teamCards, userId);
   // Hull-stripen teller radene JEG fører i: lagets i de kollapsede modiene,
   // mine egne ellers. Den delte regelen svarer per hull.

@@ -1275,6 +1275,29 @@ describe('Hole', () => {
     expect(screen.getByTestId('score-rail-strokes').props.accessibilityLabel).toBe(spoken);
   });
 
+  it('singel med forskjell: motstanderens rad viser forskjellen, ikke hele handicapet (#3042 K17)', async () => {
+    mockState.bundle = {
+      ...mockSoloBundle,
+      game: {
+        ...mockSoloBundle.game,
+        gameMode: 'singles_matchplay',
+        modeConfig: { kind: 'singles_matchplay', match_strokes: 'difference' },
+      },
+      players: mockSoloBundle.players.slice(0, 2).map((player, i) => ({
+        ...player,
+        teamNumber: i + 1,
+        courseHandicap: player.userId === 'me' ? 12 : 24,
+      })),
+    };
+    await renderHole();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('flight-row-mate-note')).toHaveTextContent(/12 på runden|12 slag på runden/);
+    });
+    // Den laveste får ingen: skinna har ingen slaglinje.
+    expect(screen.queryByTestId('score-rail-strokes')).toBeNull();
+  });
+
   it('blind runde som pågår: hullsiden viser ingen sum (#3042 K17)', async () => {
     mockState.bundle = {
       ...mockSoloBundle,

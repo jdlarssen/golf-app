@@ -118,6 +118,40 @@ describe('groupStrokes — summen er hullenes slag', () => {
   });
 });
 
+describe('groupStrokes — tekstene rundt tallet', () => {
+  it('9 hull: bare den laveste merkes, ikke alle med 0', () => {
+    const fourball = { kind: 'fourball_matchplay', allowance_pct: 100, match_strokes: 'difference' };
+    const group = groupStrokes(
+      bundle({ gameMode: 'fourball_matchplay', modeConfig: fourball, holeRange: { from: 10, to: 18 } }, [
+        player('a', 12, { teamNumber: 1 }),
+        player('b', 20, { teamNumber: 1 }),
+        player('c', 8, { teamNumber: 2 }),
+        player('d', 12, { teamNumber: 2 }),
+      ]),
+      [],
+      'a',
+    )!;
+    expect(group.seats.map((seat) => [seat.id, seat.total, seat.lowest])).toEqual([
+      ['a', 0, false],
+      ['b', 3, false],
+      ['c', 0, true],
+      ['d', 0, false],
+    ]);
+  });
+
+  it('lagnavnet har utslagsvalgets rekkefølge, som hullsiden', () => {
+    const players = [
+      player('a', 12, { teamNumber: 1, name: 'Zoe Berg' }),
+      player('b', 20, { teamNumber: 1, name: 'Arne Dahl' }),
+    ];
+    const config = { kind: 'texas_scramble', team_size: 2, team_handicap_pct: 25 };
+    const label = (modeConfig: unknown) =>
+      groupStrokes(bundle({ gameMode: 'texas_scramble', modeConfig }, players), [], 'a')!.seats[0].name;
+    expect(label({ ...config, min_tee_shots: 4 })).toMatch(/Arne.*Zoe/);
+    expect(label(config)).toMatch(/Zoe.*Arne/);
+  });
+});
+
 describe('groupStrokes — når ingen sum vises', () => {
   const players = [player('a', 12), player('b', 24)];
   it.each([

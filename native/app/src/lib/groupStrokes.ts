@@ -23,6 +23,7 @@ import { findInRoster, resolveFlight, toRoster } from './roster';
 import { asModeConfig, matchCourseHandicaps, playerExtraForHole } from './scoringContext';
 import { gameHoleNumbers } from './segmentRound';
 import { teamNameOf } from './teamDisplay';
+import { teeShotLabelOrder, teeShotMinimum, teeShotTeams } from './teeShotTeams';
 import {
   buildTeamCards,
   findMyTeamCard,
@@ -43,6 +44,8 @@ export interface GroupSeat {
   name: string;
   isMe: boolean;
   isGuest: boolean;
+  /** Matchspill med forskjell: setet slagene regnes fra. */
+  lowest: boolean;
   /** Summen over rundens hull. Negativ: setet gir slag tilbake (plusshandicap). */
   total: number;
   perHole: HoleExtra[];
@@ -125,7 +128,12 @@ export function groupStrokes(
   if (teamBall && myTeamCaptainId(roster, userId) != null) {
     // Lagshandicapen finnes først når banehandicapene er frosset.
     if (me.player.courseHandicap == null) return null;
-    const cards = buildTeamCards(flight, nameLookup(bundle.players), undefined, teamNameOf(bundle.game));
+    // Samme navnerekkefølge som hullsidens lagkort, også med utslagsvalg (#2580).
+    const labelOrder =
+      teeShotMinimum(bundle.game) == null
+        ? undefined
+        : teeShotLabelOrder(teeShotTeams(bundle.players, flight.map((entry) => entry.player.teamNumber)));
+    const cards = buildTeamCards(flight, nameLookup(bundle.players), labelOrder, teamNameOf(bundle.game));
     const myTeam = findMyTeamCard(cards, userId)?.teamNumber;
     const outcome = teamExtraOutcome(bundle, scores);
     const seats: GroupSeat[] = [];
@@ -139,9 +147,14 @@ export function groupStrokes(
         name: card.label,
         isMe: card.teamNumber === myTeam,
         isGuest: false,
+        lowest: false,
         ...round,
       });
     }
+    // To sider: står bare én med 0, er den lavest. Står begge med 0 (kort
+    // strekke), vet vi ikke hvem, og sier det ikke.
+    const zeros = seats.filter((seat) => seat.total === 0);
+    if (difference && zeros.length === 1) zeros[0].lowest = true;
     return { seats, teamBall: true, difference };
   }
 
@@ -157,6 +170,9 @@ export function groupStrokes(
       name: displayName(entry.player),
       isMe: entry.user_id === userId,
       isGuest: entry.player.isGuest === true,
+      // Indeks 1 får slag først. Summen 0 er ikke nok: på 9 hull kan også en
+      // annen enn den laveste stå med 0.
+      lowest: difference && playerExtraForHole(bundle.game, entry.player, 1, bases) === 0,
       ...round,
     });
   }
