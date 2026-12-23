@@ -29,3 +29,8 @@
 # Prod manglet policy-delen og fikk en idempotent variant under nytt navn
 # (#1290 del B, 2026-07-28).
 0148_putts_backfill = putts_backfill_policy_repair
+
+# Påført under navn med nummeret bakerst. Verifisert 2026-12-24 (#3150):
+# notifications_kind_check er lik i prod og på staging, og `rare_shot_shared`
+# er med. Ikke påfør fila på nytt: den ville fjernet `player_evening_reminder`.
+0267_rare_shot_shared_notification = rare_shot_shared_notification_0267
