@@ -34,6 +34,7 @@ import {
 import { currentDeviceUserId, supabase } from '../supabase';
 import { deleteCacheEntry, getCacheEntry, getDb, putCacheEntry, withTxn } from './db';
 import { GameNotFoundError } from './gameNotFound';
+import { fetchRoundMatches, type RoundMatches } from './roundMatches';
 import { fetchSegmentSibling } from './segmentSibling';
 
 /**
@@ -408,6 +409,13 @@ export interface GameBundle {
    * Valgfri av samme grunn som `teeRatings`: mangler den, er det ingen cup-hull.
    */
   cupSideAwards?: CupSideAward[];
+  /**
+   * #3174: matchene som leser slagene fra dette rundekortet, og navnet på cupen.
+   * `null` for alle andre spill. Valgfri og uten ny versjon: mangler den, vet
+   * appen ikke hvilke matcher det er, og da sier den ingenting om stilling eller
+   * slag. Å kaste cachen ville tatt banen fra en spiller uten nett.
+   */
+  roundMatches?: RoundMatches | null;
   /** Når bundelen sist ble hentet fra serveren (ISO). */
   fetchedAt: string;
 }
@@ -457,7 +465,10 @@ const APP_GAME_SELECT = `${GAME_SELECT}, started_at, timezone, is_round_card`;
 export function toBundle(
   game: AppGameRow,
   players: PlayerRow[],
-  related: Pick<GameBundle, 'segmentSibling' | 'sourceGameName' | 'myPaidAt' | 'cupSideAwards'>,
+  related: Pick<
+    GameBundle,
+    'segmentSibling' | 'sourceGameName' | 'myPaidAt' | 'cupSideAwards' | 'roundMatches'
+  >,
 ): GameBundle {
   return {
     ...related,
@@ -586,12 +597,18 @@ export async function fetchGameBundle(
     throw new GameNotFoundError(gameId);
   }
 
-  const [related, myPaidAt, cupSideAwards] = await Promise.all([
+  const [related, myPaidAt, cupSideAwards, roundMatches] = await Promise.all([
     fetchRelated(gameRes.data, signal),
     fetchMyPaidAt(gameId, signal),
     fetchCupSideAwards(gameRes.data, signal),
+    gameRes.data.is_round_card === true ? roundMatchesOrLast(gameId) : null,
   ]);
-  return toBundle(gameRes.data, playersRes.data ?? [], { ...related, myPaidAt, cupSideAwards });
+  return toBundle(gameRes.data, playersRes.data ?? [], {
+    ...related,
+    myPaidAt,
+    cupSideAwards,
+    roundMatches,
+  });
 }
 
 /**
@@ -614,6 +631,20 @@ async function fetchRelated(
     segmentSibling: candidate ? await fetchSegmentSibling(game.id) : null,
     sourceGameName: game.source_game_id ? await fetchGameName(game.source_game_id, signal) : null,
   };
+}
+
+/**
+ * #3174: matchene på rundekortet. Svarer ikke ruta, brukes de som alt ligger på
+ * telefonen; har den ingen, åpnes runden uten stilling. Føringen skal aldri
+ * vente på en stilling, så feilen stopper ikke resten av bundelen.
+ */
+async function roundMatchesOrLast(gameId: string): Promise<RoundMatches | undefined> {
+  try {
+    return await fetchRoundMatches(gameId);
+  } catch (err: unknown) {
+    console.error('[gameBundle] matchene på rundekortet ble ikke hentet', err);
+    return (await loadGameBundle(gameId))?.roundMatches ?? undefined;
+  }
 }
 
 /**

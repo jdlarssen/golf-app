@@ -1,0 +1,108 @@
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import {
+  createAdminClientMock,
+  type QueryOp,
+  type QueryResponse,
+} from '@/lib/supabase/testing/adminClientMock';
+
+/**
+ * Type C (#3174): who gets the matches on a round card, and what they get. The
+ * right to see the card is asked as the caller (games-RLS); the matches come
+ * from the admin client, since a player may not read a group mate's match.
+ */
+
+const CARD = '00000000-0000-4000-8000-0000000000ca';
+
+const { asAdmin, asCaller } = vi.hoisted(() => ({
+  asAdmin: { respond: null as null | ((op: unknown) => unknown) },
+  asCaller: { card: null as null | { tournament_id: string | null; is_round_card: boolean } },
+}));
+
+const admin = createAdminClientMock({
+  tokens: { token: 'selma' },
+  respond: (op) => asAdmin.respond!(op) as QueryResponse,
+});
+const caller = createAdminClientMock({ respond: () => ({ data: asCaller.card }) });
+
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => admin.client }));
+vi.mock('@/lib/api/appAuth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api/appAuth')>()),
+  callerScopedClient: () => caller.client,
+}));
+
+import { NextRequest } from 'next/server';
+import { GET } from './route';
+
+async function call(token?: string, id = CARD) {
+  const res = await GET(
+    new NextRequest(`http://localhost/api/games/${id}/round-matches`, {
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    }),
+    { params: Promise.resolve({ id }) },
+  );
+  return { status: res.status, body: await res.json() };
+}
+
+const match = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  game_mode: 'singles_matchplay',
+  mode_config: { kind: 'singles_matchplay' },
+  hole_from: 4,
+  hole_to: 6,
+  status: 'active',
+  score_visibility: 'live',
+  cup_win_points: null,
+  cup_tie_points: null,
+  ...over,
+});
+
+beforeEach(() => {
+  admin.reset();
+  caller.reset();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  asCaller.card = { tournament_id: 'cup', is_round_card: true };
+  asAdmin.respond = (raw) => {
+    const op = raw as QueryOp;
+    if (op.table === 'tournaments') return { data: { name: 'Vårcupen', win_points: 1, tie_points: 0.5 } };
+    if (op.table === 'games') {
+      return { data: [match('m1'), match('m2', { cup_win_points: 2, cup_tie_points: 1 })] };
+    }
+    return {
+      data: ['m1', 'm2'].flatMap((game_id) => [
+        { game_id, user_id: 'aksel', team_number: 1, course_handicap: 12, raw_course_handicap: '11.6', tee_gender: 'mens', withdrawn_at: null },
+        { game_id, user_id: 'even', team_number: 2, course_handicap: null, raw_course_handicap: null, tee_gender: 'mens', withdrawn_at: null },
+      ]),
+    };
+  };
+});
+
+describe('GET /api/games/[id]/round-matches', () => {
+  it('gives every match on the card, the caller\'s own or not, with the cup\'s points filled in', async () => {
+    const { status, body } = await call('token');
+    expect(status).toBe(200);
+    expect(body.cupName).toBe('Vårcupen');
+    expect(body.matches).toHaveLength(2);
+    expect(body.matches[0]).toMatchObject({ id: 'm1', holes: { from: 4, to: 6 }, winPoints: 1, tiePoints: 0.5 });
+    expect(body.matches[1]).toMatchObject({ id: 'm2', winPoints: 2, tiePoints: 1 });
+    // A handicap that is not set stays unset: 0 would read as «gets no strokes».
+    expect(body.matches[0].players).toMatchObject([
+      { userId: 'aksel', team: 1, courseHandicap: 12, rawCourseHandicap: 11.6 },
+      { userId: 'even', team: 2, courseHandicap: null, rawCourseHandicap: null },
+    ]);
+  });
+
+  it.each([
+    ['a game the caller cannot see', null],
+    ['a game that is no round card', { tournament_id: 'cup', is_round_card: false }],
+  ])('%s is 404, and no match is read', async (_label, card) => {
+    asCaller.card = card;
+    expect(await call('token')).toEqual({ status: 404, body: { error: 'not_found' } });
+    expect(admin.ops).toEqual([]);
+  });
+
+  it('401 without a token, and nothing is read', async () => {
+    expect(await call()).toEqual({ status: 401, body: { error: 'unauthorized' } });
+    expect([...admin.ops, ...caller.ops]).toEqual([]);
+  });
+});
