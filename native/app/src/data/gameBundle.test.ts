@@ -792,6 +792,55 @@ describe('gameBundle', () => {
     });
   });
 
+  // #3174: stillingen på hullsiden må virke uten nett.
+  describe('matchene på rundekortet', () => {
+    const CARD = { is_round_card: true, tournament_id: 'cup-1' };
+    const MATCHES = { cupName: 'Vårcupen', matches: [{ id: 'match-1' }] };
+    const route = jest.fn();
+
+    beforeEach(() => {
+      route.mockReset();
+      jest.doMock('./roundMatches', () => ({ fetchRoundMatches: route }));
+    });
+
+    it('ligger i bundelen og overlever en omstart uten nett', async () => {
+      riggFetch(CARD);
+      route.mockResolvedValue(MATCHES);
+      const { loadGameBundle, refreshGameBundle } = bundleModule();
+
+      await refreshGameBundle(GAME);
+
+      expect(route).toHaveBeenCalledWith(GAME);
+      expect((await loadGameBundle(GAME))?.roundMatches).toEqual(MATCHES);
+    });
+
+    it('svarer ikke ruta, hentes runden likevel, med matchene som alt lå der', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      route.mockRejectedValue(new Error('Fant ikke matchene: network'));
+      const { refreshGameBundle } = bundleModule();
+      riggFetch(CARD);
+      const first = await refreshGameBundle(GAME);
+      expect(first.roundMatches).toBeUndefined();
+
+      route.mockResolvedValueOnce(MATCHES);
+      riggFetch(CARD);
+      await refreshGameBundle(GAME);
+      riggFetch({ ...CARD, status: 'finished' });
+      const last = await refreshGameBundle(GAME);
+
+      expect(last.game.status).toBe('finished');
+      expect(last.roundMatches).toEqual(MATCHES);
+    });
+
+    it('et vanlig spill spør ikke serveren', async () => {
+      riggFetch();
+      const { refreshGameBundle } = bundleModule();
+
+      expect((await refreshGameBundle(GAME)).roundMatches).toBeNull();
+      expect(route).not.toHaveBeenCalled();
+    });
+  });
+
   it('lar den forrige bundelen stå når en refetch feiler', async () => {
     riggFetch();
     const { loadGameBundle, refreshGameBundle } = bundleModule();
