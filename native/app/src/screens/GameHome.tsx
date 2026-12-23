@@ -686,7 +686,9 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
 
       {/* #2752: cup-rommet, som `CupStandingsLink` på nettet. */}
       {game.tournamentId ? (
-        <CupGameLink onPress={() => openOrReturn(navigation, 'Cup', { cupId: game.tournamentId as string })} />
+        <View style={own ? styles.afterMatches : null}>
+          <CupGameLink onPress={() => openOrReturn(navigation, 'Cup', { cupId: game.tournamentId as string })} />
+        </View>
       ) : null}
 
       {/* #3174: på et rundekort står matchene og «Se cupen» først, som på tegningen. */}
@@ -906,6 +908,8 @@ const styles = StyleSheet.create({
    * felles toppen (#2403) er designets rad (8 + 44 pt).
    */
   scroll: { paddingHorizontal: 16, paddingTop: 8 },
+  // #3174 (tegning 6): luft mellom matchene og «Se cupen».
+  afterMatches: { marginTop: 10 },
   // Skjermen har alt kanten og 8 pt mellom delene: raden får de 4 som mangler til 12.
   teamLink: { marginHorizontal: 0, marginTop: 4 },
   // #2700: designets kortradius (16) under billetten. `ui.card` har fortsatt 12

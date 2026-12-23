@@ -2,8 +2,9 @@
 // hullnummeret. Én eller to matcher står i hver sin rute. Flere står på én
 // linje, og et trykk åpner arket med alle.
 import { useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { HoleMatches } from '../../lib/roundMatches';
+import { useStackedText } from '../../lib/useStackedText';
 import { matchesOnHole, standingsLine, standingText } from '../../lib/roundMatchesCopy';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { ChevronIcon } from '../icons/Icons';
@@ -11,12 +12,10 @@ import { Tap } from '../Tap';
 import { HOLE_TEXT_CAP } from './holeTextCap';
 import { MatchSheet } from './MatchSheet';
 
-/** Fra denne tekststørrelsen står rutene under hverandre. */
-const STACK_FROM = 1.2;
-
 export function MatchStandings({ holeNumber, matches }: { holeNumber: number; matches: HoleMatches }) {
   const { colors, hole } = useTheme();
-  const { fontScale } = useWindowDimensions();
+  // Med stor tekst står rutene under hverandre.
+  const stacked = useStackedText();
   const [open, setOpen] = useState(false);
   const rule = { borderBottomWidth: hole.borderW, borderBottomColor: colors.border };
 
@@ -51,7 +50,6 @@ export function MatchStandings({ holeNumber, matches }: { holeNumber: number; ma
     );
   }
 
-  const stacked = fontScale > STACK_FROM;
   return (
     <View style={[styles.cells, stacked && styles.stacked, rule]} testID="hole-matches">
       {matches.rows.map((row, i) => (
