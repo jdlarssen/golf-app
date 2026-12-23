@@ -3,12 +3,15 @@
 // for delt dag og slagene på greensomen er med. Regnestykket er delt med nettet
 // (`lib/cup/matchPlan.ts`), og `CupGenerate.test.tsx` holder de to til samme fasit.
 //
+// #3174: er formatet singler eller best ball og singler, settes runden opp av matcher i
+// `RoundSetupFlow`. Klassisk cup, delt dag og egne økter har lagball og bruker veiviseren her.
+//
 // Bane, tee og format kommer fra den lagrede planen, og serveren er fasit ved innsending.
 // Alt krever nett. En generering legger til kamper, så kroppen sier hvor mange skjermen
 // så da du første gang sendte. Stemmer ikke tallet, svarer ruta `matches_changed` uten å
 // skrive, og du sendes til cupen for å se hva som finnes.
 import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import type { AppCupGenerateView } from '../../../../lib/cup/appCupGenerateView';
@@ -28,23 +31,27 @@ import {
   type TeamAssignment,
   type TeamStrokesInputs,
 } from '../../../../lib/cup/matchPlan';
+import { isRoundPreset } from '../../../../lib/cup/cupTemplates';
 import { swapFlightPlayer, type FlightTeamSide } from '../../../../lib/cup/splitDayLineup';
 import type { PlannedBundleMatch } from '../../../../lib/cup/cupPairing';
 import { GeneratePreview, GenerateRecap } from '../components/cup/GeneratePreview';
 import { GenerateRoster, GenerateSessionCounts } from '../components/cup/GenerateRoster';
+import { RoundSetupFlow } from '../components/cup/round/RoundSetupFlow';
 import { Note } from '../components/create/primitives';
+import { kickerHeader } from '../components/KickerHeader';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { createCupMatches, fetchCupGenerate } from '../data/cupSetup';
 import { backTo, openOrReturn } from '../lib/backTo';
 import { GENERATE_TEXT, generateFailureText } from '../lib/cupGenerateCopy';
 import { SETUP_APP_TEXT, setupLoadFailureText } from '../lib/cupSetupCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
+import { ROUND_TEXT } from '../lib/roundSetupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import type { ScreenProps } from '../navigation';
 import { FONTS, interLine, TAP, useTheme } from '../theme';
 
 type Step = 1 | 2;
-type CupArrival = 'matches_generated' | 'matches_changed';
+type CupArrival = 'matches_generated' | 'matches_changed' | 'round_changed';
 const TOTAL_STEPS = 2;
 
 export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
@@ -95,6 +102,17 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
     },
     [cupId, navigation],
   );
+
+  const arrive = (notice: CupArrival) => {
+    arrived.current = notice;
+    if (navigation.isFocused()) toCup(notice);
+  };
+
+  // #3174: cupens navn står i toppen mens du setter opp runden, som i tegningene.
+  const roundCup = view?.plan && isRoundPreset(view.plan.presetId) ? view.name : null;
+  useEffect(() => {
+    if (roundCup) navigation.setOptions(kickerHeader(roundCup, ROUND_TEXT.setupTitle));
+  }, [navigation, roundCup]);
 
   useFocusEffect(
     useCallback(() => {
@@ -186,6 +204,28 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
     );
   }
 
+  if (isRoundPreset(plan.presetId)) {
+    if (view.round?.started) {
+      return (
+        <View style={ui.centered} testID="cup-generate-locked">
+          <Text style={[styles.failure, { color: colors.text }]}>{ROUND_TEXT.started}</Text>
+        </View>
+      );
+    }
+    return (
+      <RoundSetupFlow
+        view={view}
+        plan={plan}
+        leaving={leaving}
+        dispatch={(action) => navigation.dispatch(action as Parameters<typeof navigation.dispatch>[0])}
+        onSaved={arrive}
+        onReload={() => void load()}
+        onPlayers={() => openOrReturn(navigation, 'CupParticipants', { cupId })}
+        onAwards={() => openOrReturn(navigation, 'CreateCup', { cupId, only: 'awards' })}
+      />
+    );
+  }
+
   const setup: MatchPlanSetup = {
     presetId: plan.presetId,
     customSessions: plan.customSessions,
@@ -244,9 +284,7 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
     }
     // `matches_changed` kan være et svar som gikk tapt, rester etter en feil eller en annen
     // arrangør. Ingenting ble skrevet nå, så kvitteringen sier ikke at disse kampene er laget.
-    const arrival = result.ok ? 'matches_generated' : 'matches_changed';
-    arrived.current = arrival;
-    if (navigation.isFocused()) toCup(arrival);
+    arrive(result.ok ? 'matches_generated' : 'matches_changed');
   };
 
   const heading = step === 1 ? GENERATE_TEXT.step1Heading : GENERATE_TEXT.step2Heading;

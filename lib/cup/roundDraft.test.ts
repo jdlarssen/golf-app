@@ -10,11 +10,15 @@ import {
   newGame,
   newPart,
   partKey,
+  regroup,
+  samePoints,
   singlesOn,
   swapOpponents,
   toRoundSetup,
   tradePlayers,
+  withPart,
   withScoring,
+  withWinPoints,
   type DraftGame,
   type DraftGroup,
   type SavedRound,
@@ -196,5 +200,67 @@ describe('a saved round opens as what it was made from', () => {
     round.groups[0].team1 = ['selma'];
     expect(draftFromSaved(round, rank).groups).toHaveLength(1);
     expect(draftFromSaved({ ...round, groups: [] }, rank)).toEqual({ games: [], groups: [] });
+  });
+});
+
+describe('the organiser’s own holes and points', () => {
+  const empty: DraftGame = { ...newGame('s', 'singles', 18), parts: [] };
+
+  it('a match goes in where it is played, with the usual points for its length', () => {
+    const later = withPart(empty, { from: 10, to: 18 })!;
+    const game = withPart(later, { from: 5, to: 5 })!;
+    expect(game.parts).toEqual([
+      { holes: { from: 5, to: 5 }, winPoints: 1, tiePoints: 0.5 },
+      { holes: { from: 10, to: 18 }, winPoints: 1, tiePoints: 0.5 },
+    ]);
+  });
+
+  it('two matches in one game never share a hole', () => {
+    const game = withPart(empty, { from: 4, to: 6 })!;
+    expect(withPart(game, { from: 6, to: 9 })).toBeNull();
+    expect(withPart(game, { from: 1, to: 18 })).toBeNull();
+    expect(withPart(game, { from: 7, to: 9 })).not.toBeNull();
+  });
+
+  it('the points for a tie follow the win until they are set by hand', () => {
+    const part = newPart({ from: 1, to: 9 });
+    expect(withWinPoints(part, 3)).toMatchObject({ winPoints: 3, tiePoints: 1.5 });
+    expect(withWinPoints({ ...part, winPoints: 3, tiePoints: 1 }, 4)).toMatchObject({ tiePoints: 1 });
+    expect(withWinPoints({ ...part, winPoints: 3, tiePoints: 2 }, 1)).toMatchObject({ tiePoints: 1 });
+  });
+
+  it('the same points on every part, or not', () => {
+    const { parts } = newGame('b', 'bestBall', 9);
+    expect(samePoints(parts)).toEqual({ winPoints: 1, tiePoints: 0.5 });
+    expect(samePoints([parts[0], withWinPoints(parts[1], 2)])).toBeNull();
+    expect(samePoints([])).toBeNull();
+  });
+});
+
+describe('regroup', () => {
+  const one = players(['selma', 5], ['aksel', 12], ['ola', 7], ['kari', 9]);
+  const two = players(['even', 3], ['tuva', 20], ['per', 8], ['anne', 30]);
+  const swappedFour: DraftGroup = { ...FOUR, swapped: ['s:1-9'] };
+
+  it('starts from nothing the same way as buildGroups', () => {
+    expect(regroup([], one, two, 'handicap')).toEqual(buildGroups(one, two, 'handicap'));
+  });
+
+  it('a group stands with its swaps, and new players get their own', () => {
+    expect(regroup([swappedFour], one, two, 'handicap')).toEqual({
+      groups: [swappedFour, { team1: ['ola', 'kari'], team2: ['per', 'anne'], swapped: [] }],
+      left: [],
+    });
+  });
+
+  it('a group that lost a player is taken apart', () => {
+    const { groups, left } = regroup([swappedFour, OTHER], one, two.filter((p) => p.id !== 'tuva'), 'handicap');
+    expect(groups).toEqual([OTHER]);
+    expect([...left].sort()).toEqual(['aksel', 'even', 'selma']);
+  });
+
+  it('a player who changed team breaks the group too', () => {
+    const { groups } = regroup([FOUR], [...one.filter((p) => p.id !== 'aksel')], [...two, ...players(['aksel', 12])], 'handicap');
+    expect(groups).not.toContainEqual(FOUR);
   });
 });

@@ -1,6 +1,7 @@
 // #2752: ordene i «Fordel & generer» og starten er nettets, og hver kode har en setning.
 import source from '../../../../messages/no.json';
 import { CUP_PRESETS } from '../../../../lib/cup/cupTemplates';
+import { MAX_PERSONAL_CUP_MATCHES, MAX_PERSONAL_CUP_PLAYERS } from '../../../../lib/cup/limits';
 import {
   FORMAT_LABELS,
   GENERATE_TEXT,
@@ -104,8 +105,8 @@ describe('generateFailureText', () => {
     ['profile_read_failed', web.errors.profile_read_failed],
     ['tee_off_in_past', web.errors.tee_off_in_past],
     ['rollback_failed', web.errors.rollback_failed],
-    ['too_many_matches', formatMessage(web.errors.too_many_matches, { max: 36 })],
-    ['too_many_players', formatMessage(web.errors.too_many_players, { max: 40 })],
+    ['too_many_matches', formatMessage(web.errors.too_many_matches, { max: MAX_PERSONAL_CUP_MATCHES })],
+    ['too_many_players', formatMessage(web.errors.too_many_players, { max: MAX_PERSONAL_CUP_PLAYERS })],
   ])('%s', (code, text) => {
     expect(generateFailureText(code)).toBe(text);
   });

@@ -50,9 +50,9 @@ import { HOLES_TEXT } from './lib/holesCopy';
 import { COURSE_CHANGE_TEXT, COURSE_TEXT } from './lib/courseCopy';
 import { CUP_APP_TEXT } from './lib/cupCopy';
 import { DELETE_TEXT } from './lib/cupDeleteCopy';
-import { GENERATE_TEXT } from './lib/cupGenerateCopy';
 import { LINEUP_TEXT } from './lib/cupLineupCopy';
 import { JOIN_TEXT, PLAYERS_TEXT, REMOVE_TEXT, SETUP_APP_TEXT } from './lib/cupSetupCopy';
+import { ROUND_TEXT } from './lib/roundSetupCopy';
 import { FINISH_TEXT, MANAGE_APP_TEXT, SIDE_AWARD_TEXT, SWAP_TEXT, WITHDRAW_TEXT, type CupManageNotice } from './lib/cupManageCopy';
 import { LEAGUE_CARD_TEXT, LEAGUE_JOIN_TEXT, LEAGUE_TEXT } from './lib/leagueCopy';
 import { APP_NAME_FALLBACK } from './lib/loginCopy';
@@ -329,7 +329,10 @@ export type RootStackParamList = {
   LeagueLeave: { leagueId: string };
   /** #2752: cup-rommet, kampene under spill og resultatene når cupen er ferdig. */
   /** `notice`: kvitteringen når kampene er laget, eller cupen er startet eller avsluttet. */
-  Cup: { cupId: string; notice?: 'cup_finished' | 'cup_started' | 'matches_generated' | 'matches_changed' };
+  Cup: {
+    cupId: string;
+    notice?: 'cup_finished' | 'cup_started' | 'matches_generated' | 'matches_changed' | 'round_changed';
+  };
   /** #2752: arrangørens rom. `notice` er kvitteringen etter et trekk eller bytte. */
   CupManage: { cupId: string; notice?: CupManageNotice };
   /** #2752: trekk og angring. Uten `userId`: spilleren trekker seg selv. */
@@ -345,10 +348,11 @@ export type RootStackParamList = {
   /**
    * #2752: veiviseren for en ny cup. Med `cupId` fortsetter den et utkast fra
    * cup-rommet, og hopper over steget med navn og lag. `notice` er kvitteringen
-   * etter at en spiller er fjernet.
+   * etter at en spiller er fjernet. `only: 'awards'` (#3174) er bare sidepoengene,
+   * åpnet fra oppsettet av runden, og fører tilbake dit.
    */
-  CreateCup: { cupId?: string; notice?: 'participant_removed' } | undefined;
-  /** #2752: «Fordel & generer»: lagene, forslaget og kampene. */
+  CreateCup: { cupId?: string; notice?: 'participant_removed'; only?: 'awards' } | undefined;
+  /** #2752: lagene, forslaget og kampene. #3174: oppsettet av en runde bygget av matcher. */
   CupGenerate: { cupId: string };
   /** #2752: kapteinuttaket, for arrangøren og kapteinene. */
   CupLineup: { cupId: string };
@@ -823,7 +827,7 @@ export function RootNavigator() {
           <Stack.Screen
             name="CupGenerate"
             component={CupGenerate}
-            options={kickerHeader(GENERATE_TEXT.door, GENERATE_TEXT.door)}
+            options={kickerHeader(ROUND_TEXT.door, ROUND_TEXT.door)}
           />
           <Stack.Screen
             name="CupLineup"

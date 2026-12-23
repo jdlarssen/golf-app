@@ -9,7 +9,7 @@
 // **Wire-kontrakten** (rutene og denne fila endres i samme PR) står i rutene under
 // `app/api/cup/`, og typene i `lib/cup/appCupSetupView.ts`.
 import type { AppCupDeletePreview } from '../../../../lib/cup/appCupDeleteView';
-import type { AppCupGenerateView, CupMatchesBody } from '../../../../lib/cup/appCupGenerateView';
+import type { AppCupGenerateView, CupMatchesBody, CupRoundBody } from '../../../../lib/cup/appCupGenerateView';
 import type { AppCupLineupView } from '../../../../lib/cup/appCupLineupView';
 import type {
   AppCupJoinView,
@@ -130,6 +130,18 @@ export function fetchCupGenerate(cupId: string) {
 
 export function createCupMatches(cupId: string, body: CupMatchesBody): Promise<CupSetupResult> {
   return send(`${base(cupId)}/matches`, 'POST', body);
+}
+
+export type CupRoundResult = { ok: true } | { ok: false; reason: CupSetupFailure; message?: string };
+
+/** Lagrer runden arrangøren har satt opp (#3174). Sier serveren hvorfor ikke, følger setningen med. */
+export async function saveCupRound(cupId: string, body: CupRoundBody): Promise<CupRoundResult> {
+  const call = await callWebRoute(`${base(cupId)}/generate`, 'POST', body);
+  if (!call.ok) return { ok: false, reason: call.reason };
+  if (call.status === 200) return { ok: true };
+  const message = (call.body as { message?: unknown } | null)?.message;
+  const reason = failureOf(call.status, call.body);
+  return typeof message === 'string' ? { ok: false, reason, message } : { ok: false, reason };
 }
 
 export function startCup(cupId: string): Promise<CupSetupResult> {

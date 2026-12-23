@@ -144,4 +144,20 @@ describe('data/cupSetup', () => {
     await expect(api().saveCupPlan('c', PLAN)).resolves.toEqual({ ok: false, reason: 'offline' });
     expect(mockFetch).not.toHaveBeenCalled();
   });
+
+  it('runden sendes til generate, og serverens egen setning følger med et nei', async () => {
+    const body = { setup: { teamBall: [], matches: [], groups: [] }, replaces: ['kort'] };
+    respondWith(200, { ok: true });
+    await expect(api().saveCupRound('c', body)).resolves.toEqual({ ok: true });
+    expect(sent()).toEqual({ url: `${BASE_URL}/api/cup/c/generate`, method: 'POST', body });
+
+    respondWith(409, { error: 'invalid_round_setup', message: 'Runden har ingen matcher. Legg til minst én.' });
+    await expect(api().saveCupRound('c', body)).resolves.toEqual({
+      ok: false,
+      reason: 'invalid_round_setup',
+      message: 'Runden har ingen matcher. Legg til minst én.',
+    });
+    respondWith(409, { error: 'round_changed' });
+    await expect(api().saveCupRound('c', body)).resolves.toEqual({ ok: false, reason: 'round_changed' });
+  });
 });

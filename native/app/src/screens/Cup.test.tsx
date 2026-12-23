@@ -555,7 +555,7 @@ describe('fra utkast til start (#2752)', () => {
     (startCup as jest.Mock).mockClear();
   });
 
-  it('arrangøren har døra til «Fordel & generer»', async () => {
+  it('arrangøren har døra til å sette opp matchene', async () => {
     answer({ ok: true, view: draft() });
     const { navigate } = await renderCup();
     await fireEvent.press(await screen.findByTestId('cup-open-generate'));
@@ -649,6 +649,7 @@ describe('fra utkast til start (#2752)', () => {
   it.each([
     ['cup_started', 'Cupen er startet. Spillerne får varsel.'],
     ['matches_generated', 'Matchene er opprettet. Se gjennom listen under.'],
+    ['round_changed', 'Cupen har allerede en runde. Se gjennom matchene under.'],
     ['matches_changed', 'Antallet matcher i cupen er endret. Se gjennom listen under før du lager flere.'],
   ])('kvitteringen %s', async (notice, text) => {
     answer({ ok: true, view: draft({ matches: twoMatches }) });

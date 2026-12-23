@@ -260,6 +260,33 @@ describe('et utkast', () => {
     expect(createCup).not.toHaveBeenCalled();
   });
 
+  // #3174: singler og best ball er én rad. Hvilken mal det var, huskes til malvalget.
+  it('«Bare singler» står på raden for singler og best ball, og planen er den samme etterpå', async () => {
+    await renderWizard({ cupId: 'utkast' });
+    expect(screen.getByTestId('create-cup-preset-fourball-singler')).toBeSelected();
+    expect(screen.queryByTestId('create-cup-preset-singler')).toBeNull();
+    await fireEvent.press(screen.getByTestId('create-cup-preset-fourball-singler'));
+    await next();
+    expect((saveCupPlan as jest.Mock).mock.calls[0][1]).toMatchObject({ presetId: 'singler' });
+  });
+
+  it('en cup uten plan foreslår singler og best ball', async () => {
+    (fetchCupSetup as jest.Mock).mockResolvedValue({ ok: true, view: draft({ plan: null }) });
+    await renderWizard({ cupId: 'utkast' });
+    expect(screen.getByTestId('create-cup-preset-fourball-singler')).toBeSelected();
+  });
+
+  it('bare sidepoengene, åpnet fra oppsettet av runden: lagrer og går tilbake dit', async () => {
+    const navigation = await renderWizard({ cupId: 'utkast', only: 'awards' });
+    expect(screen.getByTestId('create-cup-progress')).toHaveTextContent('Sidepoeng');
+    expect(screen.getByTestId('create-cup-next')).toHaveTextContent('Lagre');
+    expect(mockPrevent.enabled).toBe(false);
+    await next();
+    expect(saveCupSideAwards).toHaveBeenCalledWith('utkast', [{ kind: 'ctp', holeNumber: 7, points: 1, winnerCount: 2 }]);
+    expect(saveCupPlan).not.toHaveBeenCalled();
+    expect(navigation.replace).toHaveBeenCalledWith('CupGenerate', { cupId: 'utkast' });
+  });
+
   it('starttiden er valgfri: slått på sendes den som UTC', async () => {
     await renderWizard({ cupId: 'utkast' });
     await fireEvent(screen.getByTestId('create-teeoff-toggle'), 'valueChange', true);

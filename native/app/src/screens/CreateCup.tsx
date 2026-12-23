@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import type { AppCupSetupView } from '../../../../lib/cup/appCupSetupView';
-import type { CupSessionFormat } from '../../../../lib/cup/cupTemplates';
+import { isRoundPreset, type CupSessionFormat } from '../../../../lib/cup/cupTemplates';
 import type { SideAwardConfigInput } from '../../../../lib/cup/sideAwardRows';
 import { CourseStep } from '../components/create/CourseStep';
 import { Chips, Field, SelectRow } from '../components/create/primitives';
@@ -43,6 +43,10 @@ import { FONTS, interLine, TAP, useTheme } from '../theme';
 
 type Step = 'details' | 'plan' | 'awards' | 'players';
 
+const NEW_STEPS: readonly Step[] = ['details', 'plan', 'awards', 'players'];
+const CONTINUE_STEPS: readonly Step[] = ['plan', 'awards', 'players'];
+const AWARDS_STEPS: readonly Step[] = ['awards'];
+
 const STEP_TITLE: Record<Step, string> = {
   details: SETUP_APP_TEXT.stepDetails,
   plan: SETUP_APP_TEXT.stepPlan,
@@ -52,6 +56,10 @@ const STEP_TITLE: Record<Step, string> = {
 
 /** En rad i sidepoengene, som tekst til den sendes. `count` er vinnere, eller maks per lag for GIR. */
 type AwardRow = { key: string; kind: 'ctp' | 'ld' | 'gir'; hole: string; points: string; count: string };
+
+/** «Singler og best ball» er raden for alle formatene som settes opp av matcher. */
+const isChosen = (rowId: string, presetId: string) =>
+  rowId === presetId || (isRoundPreset(rowId) && isRoundPreset(presetId));
 
 const asNumber = (text: string) => Number(text.trim().replace(',', '.'));
 const pointsText = (value: number) => String(value).replace('.', ',');
@@ -87,7 +95,9 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
   const { userId } = useSession();
   // Fastsatt ved start: en ny cup får `cupId` underveis, og fortsetter da ikke noe utkast.
   const [continuing] = useState(route.params?.cupId ?? null);
-  const steps: readonly Step[] = continuing ? ['plan', 'awards', 'players'] : ['details', 'plan', 'awards', 'players'];
+  // #3174: bare sidepoengene, åpnet fra oppsettet av runden.
+  const [awardsOnly] = useState(continuing !== null && route.params?.only === 'awards');
+  const steps = awardsOnly ? AWARDS_STEPS : continuing ? CONTINUE_STEPS : NEW_STEPS;
 
   const [cupId, setCupId] = useState<string | null>(continuing);
   const [step, setStep] = useState<Step>(steps[0]);
@@ -111,7 +121,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
   const [teeBoxId, setTeeBoxId] = useState<string | null>(null);
   const [teeOffEnabled, setTeeOffEnabled] = useState(false);
   const [teeOff, setTeeOff] = useState<Date>(defaultTeeOff);
-  const [presetId, setPresetId] = useState('klassisk');
+  const [presetId, setPresetId] = useState<string>(PRESETS[0].id);
   const [customSessions, setCustomSessions] = useState<CupSessionFormat[] | null>(null);
   const [strategy, setStrategy] = useState<'handicap' | 'random'>('handicap');
   const [bestBall, setBestBall] = useState('85');
@@ -250,6 +260,11 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       else setError(planFailureText(result.reason));
     } else if (step === 'awards' && cupId) {
       const result = await saveCupSideAwards(cupId, awards.map(toAward));
+      if (result.ok && awardsOnly) {
+        leaving.current = true;
+        backTo(navigation, 'CupGenerate', { cupId });
+        return;
+      }
       if (result.ok) setStep('players');
       else setError(awardFailureText(result.reason));
     }
@@ -306,7 +321,9 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
     >
       {loaded ? <Text style={ui.title} testID="create-cup-name">{loaded.name}</Text> : null}
       <Text style={ui.sectionTitle} testID="create-cup-progress">
-        {formatMessage(SETUP_APP_TEXT.step, { n: stepIndex + 1, total: steps.length, title: STEP_TITLE[step] })}
+        {awardsOnly
+          ? STEP_TITLE.awards
+          : formatMessage(SETUP_APP_TEXT.step, { n: stepIndex + 1, total: steps.length, title: STEP_TITLE[step] })}
       </Text>
 
       {step === 'details' ? (
@@ -413,9 +430,10 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
               key={preset.id}
               title={preset.name}
               subtitle={preset.description}
-              selected={presetId === preset.id}
+              selected={isChosen(preset.id, presetId)}
               onPress={() => {
-                setPresetId(preset.id);
+                // En plan med «Bare singler» står på samme rad, og malvalget husker den.
+                if (!isChosen(preset.id, presetId)) setPresetId(preset.id);
                 setCustomSessions(null);
               }}
               testID={`create-cup-preset-${preset.id}`}
@@ -578,7 +596,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
             onPress={() => void submit()}
             testID="create-cup-next"
           >
-            <Text style={ui.buttonText}>{busy ? SETUP_APP_TEXT.saving : SETUP_APP_TEXT.next}</Text>
+            <Text style={ui.buttonText}>{busy ? SETUP_APP_TEXT.saving : awardsOnly ? SETUP_APP_TEXT.save : SETUP_APP_TEXT.next}</Text>
           </Tap>
         )}
       </View>

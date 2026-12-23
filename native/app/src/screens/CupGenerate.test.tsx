@@ -4,6 +4,7 @@
 // ganger.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { isRoundPreset } from '../../../../lib/cup/cupTemplates';
 import type { AppCupGenerateView } from '../../../../lib/cup/appCupGenerateView';
 import {
   PARITY_PLAYERS,
@@ -49,15 +50,19 @@ const view = (over: Partial<AppCupGenerateView> = {}): AppCupGenerateView => ({
   status: 'draft',
   team1Name: 'Team Nord',
   team2Name: 'Team Sør',
-  matchCap: 36,
+  matchCap: 300,
   existingMatchCount: 0,
+  sideAwards: [],
+  round: null,
   plan: {
     courseName: 'Stiklestad Golfbane',
     teeName: 'Gul',
     tee: { id: 'tee', name: 'Gul' },
-    presetId: 'singler',
-    customSessions: [],
+    // Én økt med singler, satt sammen på nettet. Formatet «singler» går til `RoundSetupFlow`.
+    presetId: 'tilpasset',
+    customSessions: ['singles_matchplay'],
     strategy: 'handicap',
+    teeOffAt: null,
   },
   players: PLAYERS,
   ...over,
@@ -71,6 +76,7 @@ async function renderScreen() {
     popTo: jest.fn(),
     replace: jest.fn(),
     dispatch: jest.fn(),
+    setOptions: jest.fn(),
     setParams: jest.fn(),
     isFocused: jest.fn(() => true),
     getState: () => ({
@@ -154,7 +160,7 @@ describe('steg 1', () => {
     answer(view({ plan: { ...view().plan!, presetId: 'klassisk' } }));
     await renderScreen();
     expect(screen.getByTestId('cup-generate-progress')).toHaveTextContent('Steg 1 av 2 · Fordel spillere på lag');
-    expect(screen.getByTestId('cup-generate-cap')).toHaveTextContent(/maks 36 matcher/);
+    expect(screen.getByTestId('cup-generate-cap')).toHaveTextContent(/maks 300 matcher/);
     expect(screen.getByTestId('cup-generate-block')).toHaveTextContent('Team Nord trenger minst 2 spillere.');
     expect(screen.getByTestId('cup-generate-next')).toBeDisabled();
 
@@ -261,7 +267,7 @@ describe('steg 2', () => {
   });
 
   it('et trykk på plassen viser laget, og et valg lukker lista', async () => {
-    answer(view({ plan: { ...view().plan!, presetId: 'fourball-singler' } }));
+    answer(view({ plan: { ...view().plan!, presetId: 'tilpasset', customSessions: ['fourball_matchplay', 'singles_matchplay'] } }));
     await toPreview();
     const slot = 'cup-generate-slot-fourball_matchplay-1:side1:0';
     expect(screen.getByTestId(slot)).toHaveTextContent('Ola');
@@ -383,7 +389,7 @@ describe('steg 2', () => {
     (createCupMatches as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'too_many_matches' });
     const navigation = await toPreview();
     await submit();
-    expect(screen.getByTestId('cup-generate-error')).toHaveTextContent(/^En personlig cup tar maks 36 matcher\./);
+    expect(screen.getByTestId('cup-generate-error')).toHaveTextContent(/^En personlig cup tar maks 300 matcher\./);
     expect(navigation.popTo).not.toHaveBeenCalled();
     await submit();
     expect(createCupMatches).toHaveBeenCalledTimes(2);
@@ -503,7 +509,8 @@ describe('delt dag', () => {
 
 // Kriterium 18: nettets `GenerateMatchesWizard.test.tsx` trykker seg til den samme fila.
 describe('samme kamper som nettet', () => {
-  it.each(PARITY_PRESET_IDS)('%s', async (presetId) => {
+  // Singler og best ball settes opp i `RoundSetupFlow` i appen (#3174), så de er ikke med her.
+  it.each(PARITY_PRESET_IDS.filter((id) => !isRoundPreset(id)))('%s', async (presetId) => {
     answer(view({ players: PARITY_PLAYERS, plan: { ...view().plan!, presetId, tee: PARITY_TEE } }));
     await renderScreen();
     for (const p of PARITY_TEAM_1) await assign(p.id, 'team1');
