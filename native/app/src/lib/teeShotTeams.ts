@@ -75,6 +75,16 @@ export function teeShotTeams(
     .filter((team) => team.members.some((m) => !m.withdrawnAt));
 }
 
+/** Lagkortets navnelinje i utslagsknappenes rekkefølge (`buildTeamCards`). */
+export function teeShotLabelOrder(
+  teams: readonly TeeShotTeam[],
+): (teamNumber: number, memberIds: readonly string[]) => string[] {
+  return (teamNumber, memberIds) => {
+    const order = teams.find((team) => team.teamNumber === teamNumber)?.members ?? [];
+    return order.map((m) => m.userId).filter((id) => memberIds.includes(id));
+  };
+}
+
 /** Navnet en knapp, en linje eller en boks setter inn for en spiller på laget. */
 export function teeShotNameOf(team: TeeShotTeam): NameOf {
   const byId = new Map(team.members.map((m) => [m.userId, m.name]));
