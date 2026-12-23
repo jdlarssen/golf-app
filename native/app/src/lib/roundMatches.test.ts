@@ -2,7 +2,7 @@ import type { RoundCardMatch } from '../../../../lib/cup/matchStanding';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
 import { roundMatch } from '../test/roundCardFixtures';
-import { holeMatches, matchOverview, seatStrokes } from './roundMatches';
+import { holeMatches, matchOverview, ownSideFirst, seatStrokes } from './roundMatches';
 import {
   decidedLine,
   marginText,
@@ -160,4 +160,10 @@ describe('tekstene', () => {
     expect(strokeReceiversLine([{ name: 'Selma', strokes: null }])).toBe('Slagene er ikke klare ennå');
     expect(seatStrokesText({ kind: 'some', min: 1, max: 2, matches: 3, of: 3 })?.text).toBe('Får 1 til 2 slag i 3 av 3 matcher');
   });
+});
+
+it('spilleren og makkeren står før motstanderne på hullsiden', () => {
+  const seat = (user_id: string, teamNumber: number) => ({ user_id, player: { teamNumber } });
+  const order = ownSideFirst([seat('even', 2), seat('tuva', 2), seat('aksel', 1), seat('selma', 1)], 'selma');
+  expect(order.map((entry) => entry.user_id)).toEqual(['selma', 'aksel', 'even', 'tuva']);
 });

@@ -26,6 +26,16 @@ import { opponentsLine, strokeReceiversLine } from './roundMatchesCopy';
 
 type RoundBundle = Pick<GameBundle, 'game' | 'holes' | 'players' | 'roundMatches'>;
 
+/** Rekkefølgen på et rundekort: spilleren selv, makkeren, så motstanderne. */
+export function ownSideFirst<T extends { user_id: string; player: { teamNumber: number | null } }>(
+  flight: readonly T[],
+  userId: string,
+): T[] {
+  const side = flight.find((entry) => entry.user_id === userId)?.player.teamNumber ?? null;
+  const rank = (entry: T) => (entry.user_id === userId ? 0 : entry.player.teamNumber === side ? 1 : 2);
+  return [...flight].sort((a, b) => rank(a) - rank(b));
+}
+
 /** Flere enn dette på hullet: én linje i stedet for en rute per match. */
 const MAX_CELLS = 2;
 /** Flere enn dette på spillets side: ferdige og ikke startede foldes sammen. */

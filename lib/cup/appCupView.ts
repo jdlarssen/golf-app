@@ -121,6 +121,7 @@ export type AppCupLiveMatch = {
   type: string;
   /** «hull 10–18». */
   holes: string;
+  firstHole: number;
   lastHole: number;
   side1: string;
   side2: string;

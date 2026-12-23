@@ -130,7 +130,7 @@ import { LOCAL_SAVE_FAILED, type LocalSaveAction } from '../lib/actionFeedback';
 import { landingTap } from '../lib/haptics';
 import { backTo, openOrReturn } from '../lib/backTo';
 import { bundleHoleHeader, holeTopLine } from '../lib/holeHeader';
-import { holeMatches, seatStrokes } from '../lib/roundMatches';
+import { holeMatches, ownSideFirst, seatStrokes } from '../lib/roundMatches';
 import { seatStrokesText } from '../lib/roundMatchesCopy';
 import {
   boundaryLink,
@@ -578,7 +578,8 @@ function HoleView({
       bundle.game.status as GameStatus,
     ),
   );
-  const flight = resolveFlight(roster, mode, me);
+  const seated = resolveFlight(roster, mode, me);
+  const flight = bundle.game.isRoundCard ? ownSideFirst(seated, userId) : seated;
   const par = parForPlayer(
     { mens: hole.parMens, ladies: hole.parLadies, juniors: hole.parJuniors },
     me.player.teeGender as ScoringGender,

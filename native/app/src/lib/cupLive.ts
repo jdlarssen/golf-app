@@ -102,11 +102,14 @@ export function cupLiveModel(view: AppCupView): CupLiveModel | null {
     return entry ? [liveRow(match, entry, view)] : [];
   });
   // Pågående først, så de avgjorte med den siste øverst, så de som ikke har startet.
+  // Hele runden står over et kortere strekk som går samtidig, som på spillets side.
   const rank = (row: LiveRow) => (ongoing(row) ? 0 : row.decided ? 1 : 2);
   rows.sort(
     (a, b) =>
       rank(a) - rank(b) ||
-      (rank(a) === 1 ? b.live.lastHole - a.live.lastHole : a.live.lastHole - b.live.lastHole),
+      (rank(a) === 1
+        ? b.live.lastHole - a.live.lastHole
+        : a.live.firstHole - b.live.firstHole || b.live.lastHole - a.live.lastHole),
   );
   const groups = live.groups.map((group, index): LiveGroup => {
     const own = rows.filter((row) => row.live.group === index);
