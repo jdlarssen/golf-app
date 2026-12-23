@@ -2,6 +2,7 @@ import { holesForRange, type HoleRange } from '@/lib/scoring/holeSegment';
 import { matchStrokeField, matchStrokeHandicap } from '@/lib/scoring/allocatedStrokes';
 import { strokesForHole } from '@/lib/scoring/strokeAllocation';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
+import type { RoundCardWithdrawal } from './cupWithdrawalOutcome';
 import { runCupBestBall } from './computeCupBestBallAward';
 import { runCupMatchplay, type CupMatchScoringInput } from './computeCupMatchResult';
 
@@ -38,6 +39,11 @@ export type RoundCardMatch = {
   /** What the match is worth, with the cup's points filled in. */
   winPoints: number;
   tiePoints: number;
+  /**
+   * A player withdrew before the start and that decided the match: it is never
+   * played, and stays not started (#1814). `null` = it is played.
+   */
+  withdrawal: RoundCardWithdrawal | null;
   players: RoundCardMatchPlayer[];
 };
 
@@ -51,6 +57,8 @@ export type MatchStanding =
   /** The handicaps are not set, so nothing can be said. */
   | { state: 'unknown' }
   | { state: 'not_started' }
+  /** Decided by a withdrawal before the start, never played. */
+  | { state: 'withdrawn'; winnerSide: 1 | 2 | 'tied' }
   /** `lead` is side 1's; negative = side 2 is ahead. */
   | { state: 'ongoing'; unit: StandingUnit; lead: number }
   | {
@@ -85,6 +93,7 @@ export function computeMatchStanding(
   scores: readonly StandingScore[],
   through = 18,
 ): MatchStanding {
+  if (match.withdrawal) return { state: 'withdrawn', winnerSide: match.withdrawal.winnerSide };
   if (match.scoreVisibility === 'reveal' && match.status !== 'finished') return { state: 'hidden' };
   if (match.players.some((p) => p.courseHandicap === null)) return { state: 'unknown' };
 
@@ -167,7 +176,7 @@ export function matchStrokesOnHole(
 
 /**
  * What a player's row on the hole page says about strokes, over all their
- * matches on the hole. `null` = no match on the hole, or one cannot be said.
+ * matches on the hole that are played. `null` = none, or one cannot be said.
  */
 export type SeatStrokes =
   | { kind: 'same'; strokes: number }
@@ -181,7 +190,7 @@ export function seatStrokesOnHole(
   holeNumber: number,
 ): SeatStrokes | null {
   const perMatch = matches
-    .filter((m) => countsHole(m, holeNumber) && sideOf(m, userId) !== null)
+    .filter((m) => !m.withdrawal && countsHole(m, holeNumber) && sideOf(m, userId) !== null)
     .map((m) => matchStrokesOnHole(m, userId, courseHoles, holeNumber));
   if (perMatch.length === 0 || perMatch.some((n) => n === null)) return null;
   const strokes = perMatch as number[];
@@ -241,12 +250,15 @@ export function resultForSide(standing: MatchStanding, side: 1 | 2): SideResult 
     const lead = side === 1 ? standing.lead : -standing.lead;
     return lead > 0 ? 'ahead' : lead < 0 ? 'behind' : 'level';
   }
-  if (standing.state === 'decided') {
+  if (standing.state === 'decided' || standing.state === 'withdrawn') {
     if (standing.winnerSide === 'tied') return 'tied';
     return standing.winnerSide === side ? 'won' : 'lost';
   }
   return null;
 }
+
+/** Points have at most one decimal, and 0.7 + 0.7 + 0.7 is not 2.1 in floating point. */
+export const roundPoints = (points: number): number => Math.round(points * 10) / 10;
 
 /** The decided matches added up for one player: «Vant 6 · likt 1 · tapte 3» and the points. */
 export function tallyStandings(
@@ -265,5 +277,5 @@ export function tallyStandings(
       tally.lost += 1;
     }
   }
-  return tally;
+  return { ...tally, points: roundPoints(tally.points) };
 }

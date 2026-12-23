@@ -1231,7 +1231,7 @@ describe('reopenGame', () => {
         error: null,
       }, // games.select(id, name, status)
       { data: [{ id: 'game-1' }], error: null }, // games.update(...) on the host → ok
-      { data: [{ id: 'derived-1' }], error: null }, // findDerivedGameIds
+      { data: [{ id: 'derived-1', status: 'finished', game_players: [] }], error: null }, // the derived lookup
       { data: [{ id: 'derived-1' }], error: null }, // the derived batch UPDATE
       { data: [{ user_id: 'admin-1' }], error: null }, // roster (actor only)
     ]);

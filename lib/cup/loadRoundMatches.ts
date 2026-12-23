@@ -4,6 +4,7 @@ import type { Database } from '@/lib/database.types';
 import { chunks } from '@/lib/stats/chunks';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { resolveMatchPoints } from './pointsToWin';
+import { withdrawalOfGameRow } from './cupWithdrawalOutcome';
 import type { RoundCardMatch } from './matchStanding';
 
 /**
@@ -25,7 +26,7 @@ export async function loadRoundMatches(
     admin
       .from('games')
       .select(
-        'id, game_mode, mode_config, hole_from, hole_to, status, score_visibility, cup_win_points, cup_tie_points',
+        'id, game_mode, mode_config, hole_from, hole_to, status, score_visibility, cup_win_points, cup_tie_points, scheduled_tee_off_at',
       )
       .eq('source_game_id', card.gameId)
       .order('created_at')
@@ -52,6 +53,7 @@ export async function loadRoundMatches(
         .order('user_id'),
     ),
   );
+  const rows = playerPages.flatMap((page) => page.data ?? []);
   for (const page of playerPages) {
     if (page.error) throw page.error;
     for (const row of page.data) {
@@ -85,6 +87,7 @@ export async function loadRoundMatches(
         },
         cup,
       ),
+      withdrawal: withdrawalOfGameRow(g, rows.filter((row) => row.game_id === g.id)),
       players: playersByGame.get(g.id) ?? [],
     })),
   };

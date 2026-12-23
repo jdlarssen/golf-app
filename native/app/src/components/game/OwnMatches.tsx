@@ -7,8 +7,8 @@ import { cupPoints, CUP_TEXT } from '../../lib/cupCopy';
 import {
   afterHoleLine,
   capitalized,
-  decidedLine,
   finishedCount,
+  finishedLine,
   nextOnHole,
   notStartedCount,
   pointsText,
@@ -52,10 +52,11 @@ export function OwnMatches({
   });
   const finishedRow = (row: OwnMatch): MatchRowProps => {
     // «Avslutt likevel» kan stoppe en match før den er avgjort. Den gir ingen poeng.
-    if (row.standing.state !== 'decided') return { ...base(row), sub: CUP_TEXT.matchEnded, right: '' };
+    const how = finishedLine(row);
+    if (how === null) return { ...base(row), sub: CUP_TEXT.matchEnded, right: '' };
     return {
       ...base(row),
-      sub: decidedLine(row.standing, row.side, row.alone),
+      sub: how,
       right: many ? standingText(row.standing, row.side) : pointsWon(pointsFor(row)),
     };
   };

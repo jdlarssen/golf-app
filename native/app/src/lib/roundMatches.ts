@@ -21,7 +21,7 @@ import {
 import { holesText, roundMatchTypeLabel } from '../../../../lib/cup/roundMatchText';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
-import { shortNamesByUserId } from './display';
+import { formatNameList, shortNamesByUserId } from './display';
 import { opponentsLine, strokeReceiversLine } from './roundMatchesCopy';
 
 type RoundBundle = Pick<GameBundle, 'game' | 'holes' | 'players' | 'roundMatches'>;
@@ -53,6 +53,10 @@ export interface OwnMatch {
   against: string;
   /** Spilleren har ingen makker: «Du vant», ikke «Dere vant». */
   alone: boolean;
+  /** Hvem som trakk seg og avgjorde matchen før start. Tom ellers. */
+  withdrawn: string;
+  /** Arrangøren kan fortsatt la makkeren spille alene, så utfallet er foreløpig. */
+  playOnPending: boolean;
 }
 
 function courseHoles(bundle: RoundBundle): StandingHole[] {
@@ -99,9 +103,17 @@ export function ownMatches(
           opponents.map((p) => nameOf(p.userId)),
         ),
         alone: partners.length === 0,
+        withdrawn: withdrawnNames(match.withdrawal?.withdrawnUserIds ?? [], userId, nameOf),
+        // Er runden ferdig, er det ingen igjen til å spille den.
+        playOnPending: bundle.game.status !== 'finished' && match.withdrawal?.playOnPending === true,
       },
     ];
   });
+}
+
+/** Leseren står alene som «du», også når makkeren trakk seg samtidig. */
+function withdrawnNames(ids: readonly string[], userId: string, nameOf: (id: string) => string): string {
+  return ids.includes(userId) ? 'du' : formatNameList(ids.map(nameOf));
 }
 
 export interface HoleMatch extends OwnMatch {
@@ -119,7 +131,7 @@ export interface HoleMatches {
   through: number | null;
 }
 
-/** Spillerens matcher på hullet. `null` når spilleren ikke har noen. */
+/** Matchene spilleren spiller på hullet. `null` når det ikke er noen. */
 export function holeMatches(
   bundle: RoundBundle,
   scores: readonly LocalScore[],
@@ -129,13 +141,14 @@ export function holeMatches(
   const through = standingThrough(holeNumber, completeHoles(standingScores(scores), onCourse(bundle)));
   const holes = courseHoles(bundle);
   const names = shortNamesByUserId(bundle.players);
-  const own = ownMatches(bundle, scores, userId, through ?? 18).filter((row) =>
-    countsHole(row.match, holeNumber),
+  const own = ownMatches(bundle, scores, userId, through ?? 18).filter(
+    (row) => row.standing.state !== 'withdrawn' && countsHole(row.match, holeNumber),
   );
   if (own.length === 0) return null;
   const labels = own.map((row) => (row.alone ? row.against : row.type));
   const rows = own.map((row, i): HoleMatch => {
-    const players = [...row.match.players]
+    const players = row.match.players
+      .filter((p) => p.withdrawnAt === null)
       // Egen side først, og spilleren selv aller først.
       .sort(
         (a, b) =>
@@ -189,7 +202,8 @@ export function matchOverview(
   const roundOver = bundle.game.status === 'finished';
   // Før start har ingen match en stilling, og ingen av dem «går nå».
   const started = roundOver || bundle.game.status === 'active';
-  const over = (row: OwnMatch) => roundOver || row.standing.state === 'decided';
+  const over = (row: OwnMatch) =>
+    roundOver || row.standing.state === 'decided' || row.standing.state === 'withdrawn';
   const waiting = (row: OwnMatch) =>
     !started ||
     (row.standing.state === 'not_started' && !countsHole(row.match, nextHole));

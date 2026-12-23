@@ -57,6 +57,7 @@ describe('startBlockInput', () => {
     expect(subject().startBlockInput(bundle, ['u1'])).toEqual({
       gameMode: 'stableford',
       modeConfig: {},
+      isRoundCard: false,
       teeBoxId: 'tee-1',
       tee: {
         slope_mens: 130,
@@ -215,6 +216,25 @@ describe('fetchStartBlock', () => {
     });
 
     expect(await subject().fetchStartBlock(bundle)).toBe('will_not_play');
+  });
+
+  it('et rundekort der én har trukket seg, starter for de andre (#3174)', async () => {
+    mocks().supabase.rpc.mockResolvedValue({ data: [], error: null });
+    const bundle = scheduled({
+      game: {
+        gameMode: 'solo_strokeplay',
+        modeConfig: { kind: 'solo_strokeplay', team_size: 1 },
+        tournamentId: 'cup-1',
+        isRoundCard: true,
+      },
+      players: [
+        homePlayer({ userId: 'a1', teamNumber: 1 }),
+        homePlayer({ userId: 'b1', teamNumber: 2, withdrawnAt: WITHDREW_EARLY }),
+        homePlayer({ userId: 'b2', teamNumber: 2 }),
+      ],
+    });
+
+    expect(await subject().fetchStartBlock(bundle)).toBeNull();
   });
 
   it('en fourball der arrangøren ikke har valgt om makkeren spiller alene, venter på oppsettet', async () => {

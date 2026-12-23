@@ -51,6 +51,7 @@ function input(over: Partial<StartBlockInput> = {}): StartBlockInput {
   return {
     gameMode: 'stableford',
     modeConfig: { kind: 'stableford', team_size: 1 },
+    isRoundCard: false,
     teeBoxId: 'tee-1',
     tee: TEE,
     tournamentId: null,
@@ -200,6 +201,37 @@ describe('startBlockReason — the start order', () => {
     ],
   ])('%s', (_label, given, expected) => {
     expect(startBlockReason(given)?.reason).toBe(expected);
+  });
+});
+
+describe('startBlockReason — a round card (#3174)', () => {
+  // The group's scorecard, two against two. The withdrawal rule decides matches,
+  // and the card is no match: the three who are left still have a round to play.
+  const roundCard = (withdrawn: string[]) =>
+    input({
+      gameMode: 'solo_strokeplay',
+      modeConfig: { kind: 'solo_strokeplay', team_size: 1 },
+      isRoundCard: true,
+      tournamentId: 'cup-1',
+      tournamentStatus: 'active',
+      roster: ['a1', 'a2', 'b1', 'b2'].map((id) =>
+        row(id, {
+          teamNumber: id.startsWith('a') ? 1 : 2,
+          withdrawnAt: withdrawn.includes(id) ? WITHDREW_EARLY : null,
+        }),
+      ),
+    });
+
+  it('starts when one of the four has withdrawn', () => {
+    expect(startBlockReason(roundCard(['b1']))).toBeNull();
+  });
+
+  it('starts when one on each side has withdrawn', () => {
+    expect(startBlockReason(roundCard(['a1', 'b1']))).toBeNull();
+  });
+
+  it('never starts when nobody is left, and says so quietly', () => {
+    expect(startBlockReason(roundCard(['a1', 'a2', 'b1', 'b2']))).toEqual({ reason: 'decided_by_withdrawal' });
   });
 });
 

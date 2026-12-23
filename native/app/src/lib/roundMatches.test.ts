@@ -5,6 +5,7 @@ import { roundMatch } from '../test/roundCardFixtures';
 import { holeMatches, matchOverview, ownSideFirst, seatStrokes } from './roundMatches';
 import {
   decidedLine,
+  finishedLine,
   marginText,
   seatStrokesText,
   sheetSubtitle,
@@ -118,6 +119,61 @@ describe('matchene dine på spillets side', () => {
   it('en ferdig runde har ingen matcher som går', () => {
     const view = matchOverview(bundle(FIVE, 'finished'), FOUR_HOLES, 'selma');
     expect([view.now.length, view.notStarted.length, view.finished.length]).toEqual([0, 0, 5]);
+  });
+});
+
+describe('en spiller trakk seg før start', () => {
+  /** Matchen startet aldri: ingen handicap, og utfallet kommer fra serveren. */
+  const cancelled = (
+    base: RoundCardMatch,
+    winnerSide: 1 | 2 | 'tied',
+    withdrawnUserIds = ['tuva'],
+    playOnPending = false,
+  ): RoundCardMatch => ({
+    ...base,
+    status: 'scheduled',
+    withdrawal: { winnerSide, withdrawnUserIds, playOnPending },
+    players: base.players.map((p) => ({ ...p, courseHandicap: null, rawCourseHandicap: null })),
+  });
+  const MATCHES = [cancelled(FIVE[0]!, 'tied'), FIVE[2]!, cancelled(FIVE[3]!, 1)];
+
+  it('hullsiden viser bare matchen som spilles, og slagene i den', () => {
+    const here = holeMatches(bundle(MATCHES), FOUR_HOLES, 'selma', 1)!;
+    expect(here.rows.map((r) => [r.label, r.strokes])).toEqual([['Mot Even', 'Even får 1 slag']]);
+    expect(seatStrokesText(seatStrokes(bundle(MATCHES), 'even', 1))?.text).toBe('Får 1 slag');
+    expect(holeMatches(bundle([MATCHES[0]!]), FOUR_HOLES, 'selma', 1)).toBeNull();
+  });
+
+  it('matchene dine har dem blant de ferdige, med poengene', () => {
+    const view = matchOverview(bundle(MATCHES), FOUR_HOLES, 'selma');
+    expect(view.now.map((r) => r.against)).toEqual(['Mot Even']);
+    expect(view.finished.map(finishedLine)).toEqual([
+      'Delt · Tuva trakk seg',
+      'Du vant på walkover · Tuva trakk seg',
+    ]);
+    expect(view.tally).toEqual({ won: 1, tied: 1, lost: 0, points: 1.5 });
+  });
+
+  it('kan arrangøren fortsatt la makkeren spille alene, venter valget', () => {
+    const waiting = [cancelled(FIVE[0]!, 1, ['tuva'], true)];
+    const line = (status: string) =>
+      matchOverview(bundle(waiting, status), FOUR_HOLES, 'selma').finished.map(finishedLine);
+    expect(line('active')).toEqual(['Valg venter · Tuva trakk seg']);
+    expect(line('finished')).toEqual(['Dere vant på walkover · Tuva trakk seg']);
+  });
+
+  it('den som trakk seg, leser det om seg selv', () => {
+    const view = matchOverview(bundle([MATCHES[2]!]), FOUR_HOLES, 'tuva');
+    expect(view.finished.map(finishedLine)).toEqual(['Du tapte på walkover · du trakk deg']);
+    expect(standingText(view.finished[0]!.standing, 2)).toBe('Tapte');
+  });
+
+  it('er makkeren igjen alene, får den som trakk seg ingen slag i linja', () => {
+    const alone: RoundCardMatch = {
+      ...FIVE[0]!,
+      players: FIVE[0]!.players.map((p) => (p.userId === 'even' ? { ...p, withdrawnAt: '2026-09-09T20:00:00Z' } : p)),
+    };
+    expect(holeMatches(bundle([alone]), FOUR_HOLES, 'selma', 1)!.rows[0]!.strokes).toBe('Aksel får 1 slag');
   });
 });
 

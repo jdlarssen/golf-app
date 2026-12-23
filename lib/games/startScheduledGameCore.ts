@@ -104,6 +104,8 @@ type StartGameRow = {
   hcp_max_strokes: number | null;
   tee_box_id: string | null;
   game_mode: string;
+  /** #3174: the group's scorecard in a built cup round, and no match. */
+  is_round_card: boolean;
   // #1814: cup-kamper avgjøres av konvoluttregelen når noen har trukket
   // seg; begge feltene er input til den (`tournament_id` avgrenser regelen
   // til cup, `scheduled_tee_off_at` er 30-minutters-fristen).
@@ -167,7 +169,7 @@ export async function readStartInputs(
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, hcp_allowance_pct, hcp_max_strokes, tee_box_id, game_mode, mode_config, tournament_id, scheduled_tee_off_at, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), tournament:tournaments(status)',
+      'id, name, status, hcp_allowance_pct, hcp_max_strokes, tee_box_id, game_mode, is_round_card, mode_config, tournament_id, scheduled_tee_off_at, tee_boxes(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors), tournament:tournaments(status)',
     )
     .eq('id', gameId)
     .maybeSingle<StartGameRow>();
@@ -247,6 +249,7 @@ export async function readStartInputs(
     input: {
       gameMode: game.game_mode,
       modeConfig: game.mode_config,
+      isRoundCard: game.is_round_card,
       teeBoxId: game.tee_box_id,
       tee: game.tee_boxes,
       tournamentId: game.tournament_id,

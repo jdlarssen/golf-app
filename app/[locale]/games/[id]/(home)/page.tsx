@@ -785,7 +785,8 @@ export default async function GameHomePage({
       pendingPartner: cupPlayOnPendingPartner,
       winnerTeam: decidedWinnerTeam,
     } = cupWaitingRoomWithdrawalState({
-      tournamentId: game.tournament_id,
+      // #3174: a round card is no match, so no withdrawal decides it.
+      tournamentId: game.is_round_card ? null : game.tournament_id,
       gameMode: game.game_mode,
       scheduledTeeOffAt: game.scheduled_tee_off_at,
       modeConfig: gwp.game.mode_config,

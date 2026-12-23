@@ -18,6 +18,8 @@ export const ROUND_MATCH_TEXT = {
   notStarted: 'Ikke startet',
   level: 'Likt',
   halved: 'Delt',
+  /** Som cup-rommets «Valg venter — Tuva trakk seg». */
+  choicePending: 'Valg venter',
   hidden: 'Skjult',
   unknown: '—',
   noStrokes: 'Ingen får slag',
@@ -65,8 +67,12 @@ export function standingText(standing: MatchStanding, side: 1 | 2): string {
     }
     case 'decided':
       return wonOrLost(standing, resultForSide(standing, side));
+    case 'withdrawn':
+      return RESULT_TEXT[standing.winnerSide === 'tied' ? 'tied' : standing.winnerSide === side ? 'won' : 'lost'];
   }
 }
+
+const RESULT_TEXT = { won: 'Vant', tied: ROUND_MATCH_TEXT.halved, lost: 'Tapte' } as const;
 
 type Decided = Extract<MatchStanding, { state: 'decided' }>;
 
@@ -86,6 +92,28 @@ export function decidedLine(standing: Decided, side: 1 | 2, alone: boolean): str
   const text = wonOrLost(standing, resultForSide(standing, side));
   if (text === ROUND_MATCH_TEXT.halved) return text;
   return `${alone ? 'Du' : 'Dere'} ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
+
+/**
+ * En ferdig match på spillets side: «Du vant 4&2», eller «Dere vant på walkover
+ * · Tuva trakk seg» når den aldri ble spilt. `null` = stoppet før den var avgjort.
+ */
+export function finishedLine(row: {
+  standing: MatchStanding;
+  side: 1 | 2;
+  alone: boolean;
+  /** Hvem som trakk seg før start: «Tuva», «Tuva og Even», «du». */
+  withdrawn: string;
+  playOnPending: boolean;
+}): string | null {
+  const { standing, side, alone, withdrawn, playOnPending } = row;
+  if (standing.state === 'decided') return decidedLine(standing, side, alone);
+  if (standing.state !== 'withdrawn') return null;
+  const result = standingText(standing, side);
+  const outcome =
+    standing.winnerSide === 'tied' ? result : `${alone ? 'Du' : 'Dere'} ${result.toLowerCase()} på walkover`;
+  const how = playOnPending ? ROUND_MATCH_TEXT.choicePending : outcome;
+  return `${how} · ${withdrawn} trakk ${withdrawn === 'du' ? 'deg' : 'seg'}`;
 }
 
 /** «Mot Even», «Med Aksel mot Tuva / Even». */

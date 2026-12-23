@@ -55,6 +55,7 @@ export function startBlockInput(bundle: GameBundle, pendingUserIds: string[]): S
   return {
     gameMode: game.gameMode,
     modeConfig: game.modeConfig,
+    isRoundCard: game.isRoundCard === true,
     teeBoxId: game.teeBoxId,
     tee: toTeeBoxRatings(bundle.teeRatings),
     tournamentId: game.tournamentId,
