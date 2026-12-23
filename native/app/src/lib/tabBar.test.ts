@@ -111,15 +111,19 @@ describe('hvor menyen står', () => {
       .filter((file) => /usePreventRemove\(|addListener\('beforeRemove'/.test(readFileSync(file, 'utf8')))
       .map((file) => relative(join(__dirname, '..'), file))
       .sort();
-    // Bare skjermer sperrer i dag. En komponent som begynner med det, må få sin skjerm i lista.
+    // En komponent som sperrer, må ha skjermen sin i lista.
+    const SCREEN_OF: Record<string, string> = { 'components/cup/round/RoundSetupFlow.tsx': 'CupGenerate' };
     expect(users).toEqual([
+      'components/cup/round/RoundSetupFlow.tsx',
       'screens/CreateCourse.tsx',
       'screens/CreateCup.tsx',
       'screens/CreateGame.tsx',
       'screens/CupGenerate.tsx',
       'screens/EndGame.tsx',
     ]);
-    const routes = users.map((file) => file.replace('screens/', '').replace('.tsx', '')).sort();
+    const routes = [
+      ...new Set(users.map((file) => SCREEN_OF[file] ?? file.replace('screens/', '').replace('.tsx', ''))),
+    ].sort();
     expect([...BLOCKS_TAB_RESET].sort()).toEqual(routes);
     for (const route of BLOCKS_TAB_RESET) expect(SHOWS_TAB_BAR[route]).toBe(false);
   });

@@ -1,5 +1,6 @@
 // #2752: ordlyden er nettets der de to sier det samme, og hver kode har en setning.
 import source from '../../../../messages/no.json';
+import { isRoundPreset } from '../../../../lib/cup/cupTemplates';
 import {
   AWARD_SETUP_TEXT,
   DETAILS_TEXT,
@@ -126,7 +127,8 @@ describe('ordlyden er nettets', () => {
     expect(planFailureText(code)).toBe(web.plan.errors[code]);
   });
 
-  it.each(PRESETS.map((preset) => [preset.id, preset] as const))('cup.presets: %s', (id, preset) => {
+  // «Singler og best ball» er appens egen rad (#3174) og finnes ikke på nettet.
+  it.each(PRESETS.filter(({ id }) => !isRoundPreset(id)).map((preset) => [preset.id, preset] as const))('cup.presets: %s', (id, preset) => {
     expect(preset.name).toBe(web.presets[id].name);
     expect(preset.description).toBe(web.presets[id].description);
   });

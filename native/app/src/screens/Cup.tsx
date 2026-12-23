@@ -41,6 +41,7 @@ import { FORMAT_LABELS, GENERATE_TEXT, START_TEXT, startFailureText } from '../l
 import { LINEUP_ROOM_TEXT } from '../lib/cupLineupCopy';
 import { cupLiveModel, pointsHeaderWithTotal } from '../lib/cupLive';
 import { formatMessage } from '../lib/kavalkadeCopy';
+import { ROUND_TEXT } from '../lib/roundSetupCopy';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
@@ -203,6 +204,7 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
       {notice === 'cup_started' ? <Note text={START_TEXT.started} testID="cup-notice" /> : null}
       {notice === 'matches_generated' ? <Note text={START_TEXT.matchesGenerated} testID="cup-notice" /> : null}
       {notice === 'matches_changed' ? <Note text={GENERATE_TEXT.matchesChanged} testID="cup-notice" /> : null}
+      {notice === 'round_changed' ? <Note text={ROUND_TEXT.changed} testID="cup-notice" /> : null}
       {stale ? <Note text={CUP_APP_TEXT.stale} testID="cup-stale" /> : null}
       {view.selfWithdrawn ? <Note text={CUP_TEXT.withdrawnBanner} testID="cup-self-withdrawn" /> : null}
       {draft && view.canManage && !stale ? (
@@ -219,7 +221,7 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
             testID="cup-open-players"
           />
           <Door
-            text={GENERATE_TEXT.door}
+            text={ROUND_TEXT.door}
             onPress={() => openOrReturn(navigation, 'CupGenerate', { cupId })}
             testID="cup-open-generate"
           />

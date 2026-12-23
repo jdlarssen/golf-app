@@ -65,6 +65,26 @@ export function everyNthHole(n: RoundInterval): HoleRange[] {
 const sameHoles = (a: HoleRange, b: HoleRange) => a.from === b.from && a.to === b.to;
 export const holesOverlap = (a: HoleRange, b: HoleRange) => a.from <= b.to && b.from <= a.to;
 
+/** The game with a match on these holes too, or `null` when it already has one there. */
+export function withPart(game: DraftGame, holes: HoleRange): DraftGame | null {
+  if (game.parts.some((part) => holesOverlap(part.holes, holes))) return null;
+  return { ...game, parts: [...game.parts, newPart(holes)].sort((a, b) => a.holes.from - b.holes.from) };
+}
+
+/** A tie gives half the win until the organiser picks something else. */
+export function withWinPoints(part: DraftPart, winPoints: number): DraftPart {
+  const untouched = part.tiePoints === part.winPoints / 2;
+  return { ...part, winPoints, tiePoints: untouched ? winPoints / 2 : Math.min(part.tiePoints, winPoints) };
+}
+
+/** The points when every part gives the same, else `null`. */
+export function samePoints(parts: readonly DraftPart[]): { winPoints: number; tiePoints: number } | null {
+  const [first] = parts;
+  if (!first) return null;
+  const { winPoints, tiePoints } = first;
+  return parts.every((p) => p.winPoints === winPoints && p.tiePoints === tiePoints) ? { winPoints, tiePoints } : null;
+}
+
 /** The interval the parts follow, or `null` when the organiser chose the holes. */
 export function intervalOf(parts: readonly Pick<DraftPart, 'holes'>[]): RoundInterval | null {
   return (
@@ -227,6 +247,27 @@ export function buildGroups(
     groups: Array.from({ length: count }, (_, i) => ({ team1: pair(one, i), team2: pair(two, i), swapped: [] })),
     left: [...one.slice(count * 2), ...two.slice(count * 2)],
   };
+}
+
+/**
+ * The groups after the player list has changed. A group stands while its four
+ * players are still on their teams. Everybody else is grouped again, last.
+ */
+export function regroup(
+  groups: readonly DraftGroup[],
+  team1: readonly GroupPlayer[],
+  team2: readonly GroupPlayer[],
+  strategy: PairingStrategy,
+  random?: () => number,
+): { groups: DraftGroup[]; left: string[] } {
+  const on = (team: readonly GroupPlayer[]) => new Set(team.map((p) => p.id));
+  const one = on(team1);
+  const two = on(team2);
+  const standing = groups.filter((g) => g.team1.every((id) => one.has(id)) && g.team2.every((id) => two.has(id)));
+  const placed = new Set(standing.flatMap((g) => [...g.team1, ...g.team2]));
+  const free = (team: readonly GroupPlayer[]) => team.filter((p) => !placed.has(p.id));
+  const added = buildGroups(free(team1), free(team2), strategy, random);
+  return { groups: [...standing, ...added.groups], left: added.left };
 }
 
 /** Two players of the same team change places: between groups, or in from the ones left over. */

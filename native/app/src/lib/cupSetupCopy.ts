@@ -104,22 +104,20 @@ const PLAN_ERRORS: Record<string, string> = {
   not_draft: 'Cupen er allerede startet, så oppsettet er låst.',
 };
 
-/** `cup.presets`, de fire appen tilbyr. Sammensatte økter lager du på nettet. */
+/**
+ * Formatene i appen. De to med lagball er nettets `cup.presets`. Singler og best ball er
+ * én rad (#3174): hva dere spiller på hvilke hull, velges i `RoundSetupFlow`.
+ */
 export const PRESETS = [
+  {
+    id: 'fourball-singler',
+    name: 'Singler og best ball',
+    description: 'Alle spiller egen ball. Hull, matcher og poeng velger du når spillerne er på plass.',
+  },
   {
     id: 'klassisk',
     name: 'Klassisk cup',
     description: 'Foursomes, four-ball og singler — som en ekte Ryder Cup. Alle spiller flere matcher.',
-  },
-  {
-    id: 'fourball-singler',
-    name: 'Four-ball + singler',
-    description: 'En four-ball-økt og en single-økt. Trenger ikke foursomes.',
-  },
-  {
-    id: 'singler',
-    name: 'Bare singler',
-    description: 'Alle møter én motspiller. Funker uansett hvor mange dere er.',
   },
   {
     id: 'splittet-cup-dag',
@@ -213,6 +211,7 @@ export const SETUP_APP_TEXT = {
   stepAwards: 'Sidepoeng',
   stepPlayers: 'Spillere',
   next: 'Neste',
+  save: 'Lagre',
   saving: 'Lagrer …',
   done: 'Ferdig',
   retry: 'Prøv igjen',
