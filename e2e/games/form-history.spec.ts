@@ -26,7 +26,7 @@ test.describe('et sendt skjema i historikken', () => {
 
   test('lever kort: nettleserens tilbake gir ikke skjemaet @gate', async ({ page }) => {
     // Playwright gir en test 30 s. Ventetidene under er større enn det, og mot
-    // en treg staging går tiden med til innlogging og to sidelastinger (#3173).
+    // en treg staging går tiden med til testdata, innlogging og sidelastinger (#3173).
     test.setTimeout(180_000);
     const game = await seedActiveStablefordGame('form-history');
     gameIds.push(game.id);
