@@ -33,6 +33,7 @@ import { scoreTone } from '../../../../../lib/scoring/scoreTone';
 import { scoreToneColor } from '../../lib/scoreToneColor';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { DashedRing } from '../icons/Icons';
+import { holeAndRoundStrokes, roundTotalPhrase } from '../../lib/groupStrokesCopy';
 import { railStrokesLine } from './ScoreRail';
 import { HOLE_BOX_TEXT_CAP, HOLE_TEXT_CAP } from './holeTextCap';
 
@@ -58,6 +59,8 @@ export type FlightRowProps = {
   extraStrokes: number | null;
   /** Raden får ingen slag på noe hull i runden: bare da står «Scratch». */
   scratchRound: boolean;
+  /** #3042 K17: slagene raden får på hele runden. `null` = vises ikke. */
+  roundStrokes?: number | null;
   score: number | null;
   par: number;
   /** Skinna taster denne raden nå. */
@@ -175,6 +178,7 @@ export function FlightRow({
   initial,
   extraStrokes,
   scratchRound,
+  roundStrokes = null,
   score,
   par,
   active,
@@ -191,12 +195,20 @@ export function FlightRow({
   const status = score != null ? null : WAITING_STATUS;
   const subLine = active
     ? [note, ACTIVE_STATUS].filter(Boolean).join(' · ')
-    : [note, strokesLine(extraStrokes, scratchRound), status].filter(Boolean).join(' · ');
+    : [
+        note,
+        holeAndRoundStrokes(strokesLine(extraStrokes, scratchRound), roundStrokes),
+        status,
+      ]
+        .filter(Boolean)
+        .join(' · ');
   // En som ikke har tastet ennå og ikke er på tur, får en blek skive.
   const waiting = !active && score == null;
   const a11yLabel = `${
     score == null ? `${spoken}: ingen score ennå` : `${spoken}: ${score} slag`
-  }${submitted ? ', levert' : ''}`;
+  }${submitted ? ', levert' : ''}${
+    roundStrokes ? `, ${roundTotalPhrase(roundStrokes, false)}` : ''
+  }`;
   const common = {
     onPress: () => onSelect(seatId),
     disabled: locked,

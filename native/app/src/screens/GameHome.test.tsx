@@ -2021,3 +2021,72 @@ describe('GameHome — «Send resultatet til gjesten» (#3138)', () => {
     expect(screen.queryByTestId('guest-result-section')).toBeNull();
   });
 });
+
+// #3042 K17: «Se alle» på billetten og arket «Slag i gruppa» (Type C). Tallene
+// regnes i `groupStrokes.test.ts`; her låses koblingen.
+describe('slag i gruppa (#3042 K17)', () => {
+  const players = [
+    homePlayer({ userId: 'me', name: 'Selma Vik', courseHandicap: 12 }),
+    homePlayer({ userId: 'even', name: 'Even Moe', courseHandicap: 24, isGuest: true }),
+  ];
+
+  async function mount(game: Partial<BundleGame> = {}, roster = players) {
+    mockState.bundle = homeBundle({
+      game: { id: 'game-1', status: 'active', modeConfig: {}, createdBy: 'me', ...game },
+      players: roster,
+    });
+    mockState.scores = [];
+    await render(
+      <GameHome
+        {...({
+          route: { params: { gameId: 'game-1' } },
+          navigation: { navigate: jest.fn(), setOptions: jest.fn() },
+        } as unknown as ScreenProps<'GameHome'>)}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('ticket-strokes')).toBeTruthy());
+  }
+
+  it('«Se alle» åpner arket med summen for alle, også gjesten', async () => {
+    await mount();
+    const field = screen.getByTestId('ticket-strokes');
+    expect(field).toHaveTextContent(/12.*Se alle/);
+    expect(field.props.accessibilityLabel).toBe('Dine slag: 12. Se alle');
+
+    await fireEvent.press(field);
+    expect(screen.getByText('Slag i gruppa')).toBeTruthy();
+    expect(screen.getByTestId('group-strokes-intro')).toHaveTextContent('Så mange slag får hver spiller på runden.');
+    expect(screen.getByTestId('group-strokes-row-me')).toHaveTextContent(/Selma Vik \(deg\).*1 slag på indeks 1–12.*12/);
+    expect(screen.getByTestId('group-strokes-row-even')).toHaveTextContent(/Gjest.*1 ekstra på indeks 1–6.*24/);
+
+    await fireEvent.press(screen.getByTestId('group-strokes-close'));
+    expect(screen.queryByTestId('group-strokes-sheet')).toBeNull();
+  });
+
+  it('matchspill med forskjell: den laveste viser 0, også på billetten', async () => {
+    await mount(
+      { gameMode: 'singles_matchplay', modeConfig: { kind: 'singles_matchplay', match_strokes: 'difference' } },
+      [{ ...players[0]!, teamNumber: 1 }, { ...players[1]!, teamNumber: 2 }],
+    );
+    expect(screen.getByTestId('ticket-strokes')).toHaveTextContent(/Dine slag0Se alle/);
+
+    await fireEvent.press(screen.getByTestId('ticket-strokes'));
+    expect(screen.getByText('Slag i matchen')).toBeTruthy();
+    expect(screen.getByTestId('group-strokes-intro')).toHaveTextContent(
+      'Den som har færrest slag, får ingen. Den andre får forskjellen.',
+    );
+    expect(screen.getByTestId('group-strokes-line-me')).toHaveTextContent('Færrest slag i matchen');
+    expect(screen.getByTestId('group-strokes-total-even')).toHaveTextContent('12');
+  });
+
+  it('før start: ingen «Se alle» og ingen andres sum', async () => {
+    await mount({ status: 'scheduled' });
+    expect(screen.queryByText('Se alle')).toBeNull();
+  });
+
+  it('blind runde som pågår: tallet er skjult, og ingen «Se alle»', async () => {
+    await mount({ scoreVisibility: 'reveal' });
+    expect(screen.getByTestId('ticket-strokes')).toHaveTextContent(/—/);
+    expect(screen.queryByText('Se alle')).toBeNull();
+  });
+});

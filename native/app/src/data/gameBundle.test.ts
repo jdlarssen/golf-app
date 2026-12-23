@@ -496,6 +496,21 @@ describe('gameBundle', () => {
     expect((await refreshGameBundle(GAME)).game.timezone).toBeUndefined();
   });
 
+  it('#3042 K17: is_round_card er med i select-lista og kommer ut som isRoundCard', async () => {
+    const { queryStub, routeFrom, stepArgs } = mocks();
+    const gamesQuery = queryStub({ data: { ...GAME_ROW, is_round_card: true }, error: null });
+    routeFrom({
+      games: [gamesQuery],
+      game_players: [queryStub({ data: PLAYER_ROWS, error: null })],
+    });
+    const { refreshGameBundle } = bundleModule();
+
+    const bundle = await refreshGameBundle(GAME);
+
+    expect(String(stepArgs(gamesQuery, 'select')[0]![0])).toContain('is_round_card');
+    expect(bundle.game.isRoundCard).toBe(true);
+  });
+
   it('henter, lagrer og leser tilbake den samme bundelen', async () => {
     riggFetch();
     const { loadGameBundle, refreshGameBundle } = bundleModule();
@@ -522,6 +537,8 @@ describe('gameBundle', () => {
       foursomesSide1TeeStarterUserId: null,
       foursomesSide2TeeStarterUserId: null,
       sideTournamentEnabled: true,
+      // #3042 K17: raden er ikke et rundekort.
+      isRoundCard: false,
       sideLdCount: 2,
       sideCtpCount: 1,
       sideDisabledCategories: [],

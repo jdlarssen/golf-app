@@ -32,6 +32,8 @@ export const TICKET_TEXT = {
   side: 'Side',
   players: 'Spillere',
   strokes: 'Dine slag',
+  /** #3042 K17: under tallet; åpner arket med alle i gruppa. */
+  seeAll: 'Se alle',
   /** Verdien når tallet ikke finnes eller er skjult (reveal). */
   noValue: '—',
   /** Det samme for skjermleseren, som ellers leser streken høyt. */

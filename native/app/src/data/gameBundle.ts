@@ -123,6 +123,12 @@ export interface BundleGame {
   startedAt?: string | null;
   holeRange: HoleRange;
   /**
+   * `games.is_round_card` (#3174): scorekortet gruppa fører for flere matcher.
+   * Valgfri og uten ny versjon, som `startedAt`: en bundel i cachen fra før
+   * feltet fantes har den ikke, og leses som «ikke rundekort».
+   */
+  isRoundCard?: boolean;
+  /**
    * Første tee eller shotgun (`games.start_type`). Mangler i en bundel som ble
    * lagret av en eldre versjon av appen; da leses den som første tee til neste
    * henting skriver den om.
@@ -441,8 +447,12 @@ function toTeeRatings(tee: TeeBoxRow | null): BundleTeeRatings | null {
  * (`lib/games/gameBundleRows.ts`) deles med cup-tavla, som ikke trenger den;
  * kolonnen legges til her, valgfri på raden.
  */
-type AppGameRow = GameRow & { started_at?: string | null; timezone?: string | null };
-const APP_GAME_SELECT = `${GAME_SELECT}, started_at, timezone`;
+type AppGameRow = GameRow & {
+  started_at?: string | null;
+  timezone?: string | null;
+  is_round_card?: boolean;
+};
+const APP_GAME_SELECT = `${GAME_SELECT}, started_at, timezone, is_round_card`;
 
 export function toBundle(
   game: AppGameRow,
@@ -464,6 +474,7 @@ export function toBundle(
       timezone: game.timezone ?? undefined,
       startedAt: game.started_at,
       holeRange: holeRangeForGame(game),
+      isRoundCard: game.is_round_card === true,
       startType: parseStartType(game.start_type),
       sourceGameId: game.source_game_id,
       createdBy: game.created_by,

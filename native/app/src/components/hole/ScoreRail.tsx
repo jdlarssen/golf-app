@@ -34,6 +34,7 @@ import type { StrokeTerm } from '../../../../../lib/scorecard/scoreRail';
 import { MAX_PUTTS, MIN_PUTTS } from '../../../../../lib/scorecard/puttEntry';
 import { scoreTone, type ScoreTone } from '../../../../../lib/scoring/scoreTone';
 import { scoreToneColor } from '../../lib/scoreToneColor';
+import { holeAndRoundStrokes, roundTotalPhrase } from '../../lib/groupStrokesCopy';
 import { SHORT_LABELS, strokesOnHoleText, termText } from '../../lib/strokeTermText';
 import { FONTS, fraunces, sheetShadowColor, TAP, useTheme, withAlpha, type ThemeColors } from '../../theme';
 import { HOLE_TEXT_CAP } from './holeTextCap';
@@ -50,6 +51,8 @@ export type RailActiveSeat = {
   name: string;
   /** Slagene setet får på hullet, `null` når motoren ikke kunne svare. */
   extraStrokes: number | null;
+  /** #3042 K17: slagene setet får på hele runden. `null` = vises ikke. */
+  roundStrokes?: number | null;
   score: number | null;
   putts: number | null;
 };
@@ -309,7 +312,16 @@ export function ScoreRail({
     styles.step,
     { borderWidth: hole.borderW, borderColor: colors.border, backgroundColor: colors.surface },
   ];
-  const strokesLine = railStrokesLine(active.extraStrokes);
+  // #3042 K17: «Får 1 slag · 12 på runden», eller summen alene på et hull uten.
+  const holeStrokes = railStrokesLine(active.extraStrokes);
+  const roundStrokes = active.roundStrokes ?? null;
+  const strokesText = holeAndRoundStrokes(holeStrokes?.text ?? null, roundStrokes);
+  const strokesSpoken = [
+    holeStrokes?.label,
+    roundStrokes ? roundTotalPhrase(roundStrokes, false) : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <View style={section} testID="score-rail">
@@ -324,13 +336,13 @@ export function ScoreRail({
           >
             {active.name}
           </Text>
-          {strokesLine ? (
+          {strokesText ? (
             <Text maxFontSizeMultiplier={HOLE_TEXT_CAP}
               style={[styles.headingNote, { color: colors.muted }]}
-              accessibilityLabel={strokesLine.label}
+              accessibilityLabel={strokesSpoken}
               testID="score-rail-strokes"
             >
-              {strokesLine.text}
+              {strokesText}
             </Text>
           ) : null}
         </View>
@@ -645,9 +657,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   handle: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  // #3042 K17: slaglinja går på egen linje når navnet og den ikke får plass.
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   heading: { ...fraunces(500, 20), flexShrink: 1 },
-  headingNote: { fontSize: 12, fontFamily: FONTS.sans },
+  headingNote: { fontSize: 12, fontFamily: FONTS.sans, flexShrink: 1, marginLeft: 'auto', textAlign: 'right' },
   linkButton: { minHeight: TAP, justifyContent: 'center' },
   linkText: { fontSize: 12, fontFamily: FONTS.sansSemiBold },
   bottomRow: {

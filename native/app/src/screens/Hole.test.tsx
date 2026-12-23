@@ -501,7 +501,7 @@ describe('Hole', () => {
     // Designet (#2385): ingen «(deg)» på skjermen; skjermleseren får det.
     // Navnet står både i raden og øverst i skinna.
     expect(within(screen.getByTestId('flight-row-me')).getByText('Meg Selv')).toBeTruthy();
-    expect(screen.getByLabelText('Meg Selv (deg): ingen score ennå')).toBeTruthy();
+    expect(screen.getByLabelText('Meg Selv (deg): ingen score ennå, 18 slag på runden')).toBeTruthy();
     expect(screen.queryByTestId('player-card-me')).toBeNull();
 
     // Den leverte raden er låst: grå, merket «Levert», og kan ikke velges.
@@ -574,7 +574,7 @@ describe('Hole', () => {
     // Tildelingen er motorens tall: høysiden får 10 slag, altså ett på SI 1.
     // Laget som er på tur, har den øverst i skinna (#2385); lavsiden får
     // ingen, og raden sier «Scratch».
-    expect(screen.getByTestId('score-rail-strokes')).toHaveTextContent('Får 1 slag');
+    expect(screen.getByTestId('score-rail-strokes')).toHaveTextContent('Får 1 slag · 10 på runden');
     expect(screen.getByTestId('flight-row-rival-a-note').props.children).toBe(`${strokesLine(0, true)} · venter`);
 
     // Jeg taster, men raden er kapteinens («makker» er lex-min av laget).
@@ -1229,7 +1229,7 @@ describe('Hole', () => {
     });
     expect(screen.getByLabelText('Sett 4 slag for Meg Selv: Par')).toBeTruthy();
     // Slagene er tildelingen og står; poengene er borte.
-    expect(screen.getByTestId('flight-row-mate-note').props.children).toBe(strokesLine(1, false));
+    expect(screen.getByTestId('flight-row-mate-note').props.children).toBe(`${strokesLine(1, false)} · 9 på runden`);
     await fireEvent.press(screen.getByTestId('rail-other'));
     expect(screen.getByTestId('specific-value-strike')).toHaveTextContent('Stryk');
   });
@@ -1250,7 +1250,43 @@ describe('Hole', () => {
     await waitFor(() => {
       expect(screen.getByTestId('flight-row-zero-note').props.children).toBe('Scratch · venter');
     });
-    expect(screen.getByTestId('flight-row-mate-note').props.children).toBe('venter');
+    expect(screen.getByTestId('flight-row-mate-note').props.children).toBe('1 slag på runden · venter');
+  });
+
+  // #3042 K17: summen står i raden og i skinna, med og uten slag på hullet, og
+  // blir stående når scoren er ført. Makker har 9 slag: hull 1–9.
+  it.each([
+    [1, 'Får 1 slag · 9 på runden', 'får 1 slag på hullet, 9 slag på runden'],
+    [12, '9 slag på runden', '9 slag på runden'],
+  ])('hull %i: summen for runden i raden og skinna', async (holeNumber, strokes, spoken) => {
+    mockState.scores = [localScore('mate', 5, null, holeNumber)];
+    await renderHole(holeNumber);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('flight-row-mate-note').props.children).toBe(strokes);
+    });
+    expect(screen.getByTestId('flight-row-mate').props.accessibilityLabel).toBe(
+      'Makker Makkersen: 5 slag, 9 slag på runden',
+    );
+
+    // Et trykk på raden gir skinna til makker.
+    await fireEvent.press(screen.getByTestId('flight-row-mate'));
+    expect(screen.getByTestId('score-rail-strokes')).toHaveTextContent(strokes);
+    expect(screen.getByTestId('score-rail-strokes').props.accessibilityLabel).toBe(spoken);
+  });
+
+  it('blind runde som pågår: hullsiden viser ingen sum (#3042 K17)', async () => {
+    mockState.bundle = {
+      ...mockSoloBundle,
+      game: { ...mockSoloBundle.game, scoreVisibility: 'reveal' },
+    };
+    mockState.scores = [localScore('mate', 5, null)];
+    await renderHole();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('flight-row-mate-note').props.children).toBe(strokesLine(1, false));
+    });
+    expect(screen.getByTestId('score-rail-strokes')).not.toHaveTextContent(/på runden/);
   });
 
   // Bingo Bango Bongo er formatet uten skinne (`formatUsesScoreRail`): kortene
