@@ -309,7 +309,7 @@ function PlannedMatchCountForm({
           />
         </label>
 
-        {preview !== null && (
+        {preview !== null && board.sideAwardPoints !== null && (
           <p
             data-testid="cup-lineup-planned-target"
             className="text-xs text-muted tabular-nums"
@@ -318,7 +318,7 @@ function PlannedMatchCountForm({
                 helper som cup-siden og resultat-flatene bruker. */}
             {t('plannedTarget', {
               count: preview,
-              points: formatPoints(derivePointsToWin(preview), locale),
+              points: formatPoints(derivePointsToWin(preview, board.sideAwardPoints), locale),
             })}
           </p>
         )}

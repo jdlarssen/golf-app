@@ -553,8 +553,12 @@ describe('setCupPlannedMatchCount — planlagt antall kamper (#1902)', () => {
     ];
   }
 
-  /** Synk-helperens tre kall for en aktiv cup med `matches` kamper. */
-  function syncReads(matches: number, planned: number | null) {
+  /** Synk-helperens fire kall for en aktiv cup med `matches` kamper. */
+  function syncReads(
+    matches: number,
+    planned: number | null,
+    sideAwards: { kind: string; points: number }[] = [],
+  ) {
     return [
       {
         data: {
@@ -566,6 +570,7 @@ describe('setCupPlannedMatchCount — planlagt antall kamper (#1902)', () => {
         error: null,
       },
       cupMatchRows(matches),
+      { data: sideAwards, error: null },
       { data: [{ id: 'cup-1' }], error: null },
     ];
   }
@@ -700,6 +705,28 @@ describe('setCupPlannedMatchCount — planlagt antall kamper (#1902)', () => {
     expect(tournamentUpdates()).toEqual([{ planned_match_count: 28 }]);
   });
 
+  it('sidepoengene er med i målet synken skriver (#3174)', async () => {
+    adminMock = buildSupabaseMock([
+      ...accessReads(),
+      ACTIVE,
+      ...floorReads(4),
+      { data: [{ id: 'cup-1' }], error: null },
+      ...syncReads(4, 6, [
+        { kind: 'ctp', points: 1 },
+        { kind: 'ld', points: 1 },
+      ]),
+    ]);
+    supabaseMock = buildSupabaseMock([]);
+    setUser('organizer');
+
+    const { setCupPlannedMatchCount } = await import('./lineupActions');
+    expect(
+      await setCupPlannedMatchCount(form({ id: 'cup-1', planned_match_count: '6' })),
+    ).toEqual({ error: '' });
+
+    expect(tournamentUpdates()).toEqual([{ planned_match_count: 6 }, { points_to_win: 4.5 }]);
+  });
+
   it('synken feiler ETTER at tallet er lagret → egen kode, og tavla revalideres', async () => {
     // Feilkoden må ikke være `save_failed`: tallet ER lagret, og «klarte ikke å
     // lagre» ville fått arrangøren til å tro det motsatte. Revalideringen må
@@ -822,6 +849,26 @@ describe('openCupLineupSession — første økt krever planlagt antall (#1902)',
         (c) => c.table === 'cup_lineup_sessions' && c.method === 'insert',
       ),
     ).toHaveLength(1);
+  });
+
+  it('cup med greentreff slipper spørsmålet: den har ikke noe «først til X» (#3174)', async () => {
+    adminMock = buildSupabaseMock([
+      ...accessReads(),
+      cupRow(null),
+      { data: [{ kind: 'gir', points: 1 }], error: null }, // sidepoeng
+      { data: [], error: null }, // sessions
+      { data: [], error: null }, // games
+      { data: null, error: null }, // insert
+    ]);
+    supabaseMock = buildSupabaseMock([]);
+    setUser('organizer');
+
+    const { openCupLineupSession } = await import('./lineupActions');
+    expect(
+      await openCupLineupSession(
+        form({ id: 'cup-1', format: 'singles_matchplay', slot_count: '2' }),
+      ),
+    ).toEqual({ error: '' });
   });
 
   it('planlagt satt → økta åpnes som før', async () => {
@@ -964,8 +1011,9 @@ describe('revealCupLineupSession — målet følger med når kampene kommer (#19
   /** Varsel-mottakerne, lest etter synken. */
   const NOTIFY_RECIPIENTS = { data: [{ user_id: 'pl' }], error: null };
 
-  /** Synk-helperens tre kall. */
+  /** Synk-helperens fire kall. */
   function syncQueue(matches: number, planned: number | null) {
+    const sideAwards: { kind: string; points: number }[] = [];
     return [
       {
         data: {
@@ -977,6 +1025,7 @@ describe('revealCupLineupSession — målet følger med når kampene kommer (#19
         error: null,
       },
       cupMatchRows(matches),
+      { data: sideAwards, error: null },
       { data: [{ id: 'cup-1' }], error: null },
     ];
   }

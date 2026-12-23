@@ -9,6 +9,7 @@ import {
   DEFAULT_WIN_POINTS,
   hasDefaultCupWeights,
 } from './pointsToWin';
+import { readCupSideAwardPoints } from './cupMatchPoints';
 import { playerName } from '@/lib/names/playerName';
 
 /**
@@ -65,10 +66,13 @@ export type CupLineupBoard = {
   /** Dagens mål fra DB — `null` i utkast (#1142) og i vektede cuper (#1441). */
   pointsToWin: number | null;
   /**
-   * Har cupen 1/½-vektene? Er den vektet, finnes det ikke noe «først til X»,
-   * og arrangøren får ikke spørsmålet om planlagt antall i det hele tatt.
+   * Kan cupen ha et «først til X»? Det krever 1/½-vektene og sidepoeng med en
+   * fast sum (#3174). Ellers får ikke arrangøren spørsmålet om planlagt antall i
+   * det hele tatt. Navnet er fra før sidepoengene telte; appene ute leser det.
    */
   hasDefaultWeights: boolean;
+  /** Cupens sidepoeng til sammen, for forhåndsvisningen av målet. `null` = ingen fast sum. */
+  sideAwardPoints: number | null;
   /** Kamper som alt finnes. */
   matchCount: number;
   /** Plasser i åpnede, ikke-avdekkede økter — de blir kamper ved avdekking. */
@@ -131,6 +135,7 @@ export async function loadCupLineupBoardFor(
   const [
     { data: sessionRows, error: sessionsError },
     { count: matchCount, error: matchCountError },
+    { points: sideAwardPoints, error: sideAwardsError },
   ] = await Promise.all([
     admin
       .from('cup_lineup_sessions')
@@ -146,10 +151,12 @@ export async function loadCupLineupBoardFor(
       .select('id', { head: true, count: 'exact' })
       .eq('tournament_id', tournamentId)
       .eq('is_round_card', false),
+    readCupSideAwardPoints(admin, tournamentId),
   ]);
 
   if (sessionsError) throw sessionsError;
   if (matchCountError) throw matchCountError;
+  if (sideAwardsError) throw sideAwardsError;
 
   const sessionIds = (sessionRows ?? []).map((r) => r.id as string);
   const { data: slotRows, error: slotsError } = sessionIds.length
@@ -242,10 +249,13 @@ export async function loadCupLineupBoardFor(
     cupStatus: cup.status as string,
     plannedMatchCount: (cup.planned_match_count as number | null) ?? null,
     pointsToWin: (cup.points_to_win as number | null) ?? null,
-    hasDefaultWeights: hasDefaultCupWeights(
-      (cup.win_points as number | null) ?? DEFAULT_WIN_POINTS,
-      (cup.tie_points as number | null) ?? DEFAULT_TIE_POINTS,
-    ),
+    hasDefaultWeights:
+      sideAwardPoints !== null &&
+      hasDefaultCupWeights(
+        (cup.win_points as number | null) ?? DEFAULT_WIN_POINTS,
+        (cup.tie_points as number | null) ?? DEFAULT_TIE_POINTS,
+      ),
+    sideAwardPoints,
     matchCount: matchCount ?? 0,
     pendingSlotCount,
     teamNames: {

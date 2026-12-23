@@ -11,7 +11,7 @@ import { WEB_LINK_TEXT } from './webLink';
 export const CUP_TEXT = {
   firstTo: 'Først til {points} poeng vinner',
   pointsPendingDraft: 'Poengmålet er klart når cupen starter',
-  pointsPendingActive: 'Poeng er vektet — vinneren avgjøres når cupen avsluttes',
+  pointsPendingActive: 'Vinneren avgjøres når cupen avsluttes',
   matchesSummary: '{finished} av {total} {total, plural, one {match} other {matcher}} spilt',
   noMatches: 'Ingen matcher er opprettet ennå.',
   resultsPending: 'Resultatene kommer når cupen avsluttes',

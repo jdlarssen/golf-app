@@ -56,6 +56,7 @@ function board(overrides: Partial<Board> = {}): Board {
     plannedMatchCount: null,
     pointsToWin: null,
     hasDefaultWeights: true,
+    sideAwardPoints: 0,
     matchCount: 0,
     pendingSlotCount: 0,
     // To per lag: default-formatet er foursomes, og med bare én spiller per

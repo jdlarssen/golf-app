@@ -3,7 +3,8 @@
  *
  * Regelen er halvparten av de tilgjengelige poengene + 0,5: det laveste
  * antallet motstanderen ikke kan møte, selv om de tar alt som er igjen.
- * Én match = ett poeng, delt match = et halvt til hver.
+ * Én match = ett poeng, delt match = et halvt til hver. Oppsatte sidepoeng er med i
+ * de tilgjengelige poengene (eieren 23.12.2026, #3174).
  *
  * Målet utledes ved cup-start (#1142), ikke ved opprettelse: matchene
  * genereres i /generer mens cupen er draft, så antallet finnes rett og slett
@@ -12,8 +13,23 @@
  * Egen modul fordi `lib/cup/actions.ts` er `'use server'` — der er kun async
  * exports lov, og denne skal kunne testes direkte.
  */
-export function derivePointsToWin(matchCount: number): number {
-  return matchCount / 2 + 0.5;
+export function derivePointsToWin(matchCount: number, sideAwardPoints = 0): number {
+  return (matchCount + sideAwardPoints) / 2 + 0.5;
+}
+
+/**
+ * Det cupens sidepoeng deler ut til sammen (#3174), én rad per vinnerplass som i
+ * `tournament_side_awards`. Et sidepoeng ingen vinner, er med: målet flytter seg ikke.
+ *
+ * `null` = ingen fast sum, og da finnes det ikke noe mål. Greentreff (`gir`) gir
+ * poeng per treff, så summen er ukjent til runden er spilt. Et sidepoeng som ikke er
+ * et helt tall, bryter «halve potten + 0,5», som en seier som ikke er det.
+ */
+export function sumSideAwardPoints(
+  awards: readonly { kind: string; points: number }[],
+): number | null {
+  if (awards.some((a) => a.kind === 'gir' || !Number.isInteger(a.points))) return null;
+  return awards.reduce((sum, a) => sum + a.points, 0);
 }
 
 /** Dagens 1/½-default (#1441, D8) — ett hjem for vektene en cup faller
@@ -46,9 +62,10 @@ export function derivePointsToWinWeighted(
   matchCount: number,
   winPoints: number,
   tiePoints: number,
+  sideAwardPoints = 0,
 ): number | null {
   if (!hasDefaultCupWeights(winPoints, tiePoints)) return null;
-  return derivePointsToWin(matchCount);
+  return derivePointsToWin(matchCount, sideAwardPoints);
 }
 
 /**
@@ -80,6 +97,9 @@ export function resolveMatchPoints(
  * Bryter én kamp det, finnes ikke noe mål (`null`), som for en vektet cup
  * (#1441 D8). Planlagte kamper som ikke er laget ennå, teller cupens verdi.
  *
+ * `sideAwardPoints` er svaret fra `sumSideAwardPoints` og legges til potten. `null`
+ * der gir intet mål.
+ *
  * Rundekortet er ingen kamp: kalleren sender det aldri inn.
  */
 export function derivePointsToWinForMatches(args: {
@@ -87,11 +107,13 @@ export function derivePointsToWinForMatches(args: {
   plannedMatchCount: number | null;
   winPoints: number;
   tiePoints: number;
+  sideAwardPoints: number | null;
 }): number | null {
-  const { matches, plannedMatchCount, winPoints, tiePoints } = args;
+  const { matches, plannedMatchCount, winPoints, tiePoints, sideAwardPoints } = args;
+  if (sideAwardPoints === null) return null;
   const total = resolveCupMatchTotal(matches.length, plannedMatchCount);
   if (matches.every((m) => m.winPoints === null && m.tiePoints === null)) {
-    return derivePointsToWinWeighted(total, winPoints, tiePoints);
+    return derivePointsToWinWeighted(total, winPoints, tiePoints, sideAwardPoints);
   }
 
   const cup = { winPoints, tiePoints };
@@ -101,7 +123,7 @@ export function derivePointsToWinForMatches(args: {
     (v) => Number.isInteger(v.winPoints) && v.tiePoints * 2 === v.winPoints,
   );
   if (!hasTarget) return null;
-  return values.reduce((sum, v) => sum + v.winPoints, 0) / 2 + 0.5;
+  return derivePointsToWin(values.reduce((sum, v) => sum + v.winPoints, 0), sideAwardPoints);
 }
 
 /**

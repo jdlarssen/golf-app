@@ -7,7 +7,7 @@ import {
   DEFAULT_WIN_POINTS,
   derivePointsToWinForMatches,
 } from './pointsToWin';
-import { readCupMatchPoints } from './cupMatchPoints';
+import { readCupMatchPoints, readCupSideAwardPoints } from './cupMatchPoints';
 
 /**
  * Holder `tournaments.points_to_win` i takt med kampene (#1902).
@@ -36,20 +36,25 @@ export async function syncCupPointsToWin(
   admin: SupabaseClient<Database>,
   tournamentId: string,
 ): Promise<void> {
-  const [{ data: cup, error: cupError }, { matches, error: gamesError }] =
-    await Promise.all([
+  const [
+    { data: cup, error: cupError },
+    { matches, error: gamesError },
+    { points: sideAwardPoints, error: sideAwardsError },
+  ] = await Promise.all([
       admin
         .from('tournaments')
         .select('status, planned_match_count, win_points, tie_points')
         .eq('id', tournamentId)
         .maybeSingle(),
       readCupMatchPoints(admin, tournamentId),
+      readCupSideAwardPoints(admin, tournamentId),
     ]);
 
   // «Ingen feil» er ikke det samme som «data» (I3): en defaultet lesefeil
   // ville blitt til «0 kamper» og senket målet til 0,5.
   if (cupError) throw new Error(`syncCupPointsToWin: ${cupError.message}`);
   if (gamesError) throw new Error(`syncCupPointsToWin: ${gamesError.message}`);
+  if (sideAwardsError) throw new Error(`syncCupPointsToWin: ${sideAwardsError.message}`);
   if (!cup) throw new Error('syncCupPointsToWin: cup not found');
 
   // Draft og finished: ingen skriving. Ikke en feil — den vanlige tilstanden
@@ -61,6 +66,7 @@ export async function syncCupPointsToWin(
     plannedMatchCount: (cup.planned_match_count as number | null) ?? null,
     winPoints: (cup.win_points as number | null) ?? DEFAULT_WIN_POINTS,
     tiePoints: (cup.tie_points as number | null) ?? DEFAULT_TIE_POINTS,
+    sideAwardPoints,
   });
 
   expectAffected(

@@ -131,7 +131,7 @@ export const PRESETS = [
 /** `cup.sideAwards`: oppsettet. */
 export const AWARD_SETUP_TEXT = {
   heading: 'Sidepoeng',
-  hint: 'Sidepoeng for nærmest pinnen, lengste drive og GIR. Poengene legges på laget i cup-totalen når du registrerer resultatet etter runden.',
+  hint: 'Sidepoeng for nærmest pinnen, lengste drive og GIR. Poengene legges på laget i cup-totalen når du registrerer resultatet etter runden. De teller med i «først til X». Legger du til GIR, er ikke summen kjent på forhånd, og vinneren avgjøres når cupen avsluttes.',
   empty: 'Ingen sidepoeng lagt til ennå.',
   kind: 'Type',
   hole: 'Hull',

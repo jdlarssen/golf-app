@@ -56,9 +56,12 @@ export function PlannedCountCard({
           testID="cup-lineup-planned-input"
         />
       </Field>
-      {preview !== null ? (
+      {preview !== null && view.sideAwardPoints !== null ? (
         <Text style={ui.muted} testID="cup-lineup-planned-target">
-          {formatMessage(LINEUP_TEXT.plannedTarget, { count: preview, points: cupPoints(derivePointsToWin(preview)) })}
+          {formatMessage(LINEUP_TEXT.plannedTarget, {
+            count: preview,
+            points: cupPoints(derivePointsToWin(preview, view.sideAwardPoints)),
+          })}
         </Text>
       ) : null}
       {view.pointsToWin !== null ? (

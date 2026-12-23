@@ -61,6 +61,7 @@ const view = (over: Partial<AppCupLineupView> = {}): AppCupLineupView => ({
   team2Name: 'Team Sør',
   bothCaptains: true,
   hasDefaultWeights: true,
+  sideAwardPoints: 0,
   plannedMatchCount: 4,
   pointsToWin: 2.5,
   matchCount: 0,
@@ -321,6 +322,13 @@ describe('arrangøren', () => {
     await renderScreen();
     await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '4');
     expect(screen.queryByTestId('cup-lineup-planned-target')).toBeNull();
+  });
+
+  it('planlagt antall: sidepoengene er med i målet (#3174)', async () => {
+    answer(organizer({ plannedMatchCount: null, pointsToWin: null, sessions: [], sideAwardPoints: 2 }));
+    await renderScreen();
+    await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '6');
+    expect(screen.getByTestId('cup-lineup-planned-target')).toHaveTextContent('6 kamper gir et poengmål på 4,5');
   });
 
   it('vektet cup: ingen spørsmål om antall, og økta kan åpnes', async () => {

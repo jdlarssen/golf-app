@@ -15,6 +15,7 @@ import {
   parseWinPoints,
   resolveCupMatchTotal,
   resolveMatchPoints,
+  sumSideAwardPoints,
 } from './pointsToWin';
 
 // Type A per docs/test-discipline.md — ren regel-logikk (#1142).
@@ -376,13 +377,19 @@ describe('derivePointsToWinForMatches (#3174)', () => {
   const own = (winPoints: number, tiePoints: number) => ({ winPoints, tiePoints });
   const target = (
     matches: { winPoints: number | null; tiePoints: number | null }[],
-    cup: { winPoints?: number; tiePoints?: number; plannedMatchCount?: number | null } = {},
+    cup: {
+      winPoints?: number;
+      tiePoints?: number;
+      plannedMatchCount?: number | null;
+      sideAwardPoints?: number | null;
+    } = {},
   ) =>
     derivePointsToWinForMatches({
       matches,
       plannedMatchCount: cup.plannedMatchCount ?? null,
       winPoints: cup.winPoints ?? 1,
       tiePoints: cup.tiePoints ?? 0.5,
+      sideAwardPoints: cup.sideAwardPoints === undefined ? 0 : cup.sideAwardPoints,
     });
 
   it('kamper uten egne poeng følger dagens regel', () => {
@@ -423,6 +430,52 @@ describe('derivePointsToWinForMatches (#3174)', () => {
     const matches = [own(2, 1), own(1, 0.5), own(1, 0.5), own(3, 1.5)];
     const pot = 7;
     expect(target(matches)).toBeGreaterThan(pot - (target(matches) as number));
+  });
+
+  describe('sidepoeng teller med i potten (eieren 23.12.2026)', () => {
+    const six = Array.from({ length: 6 }, () => NONE);
+
+    it('6 matcher à 1 og 2 sidepoeng à 1 gir først til 4,5', () => {
+      expect(target(six, { sideAwardPoints: 2 })).toBe(4.5);
+      // Uten sidepoeng er tallet uendret.
+      expect(target(six, { sideAwardPoints: 0 })).toBe(3.5);
+    });
+
+    it('sammen med planlagte kamper og kamper med egne poeng', () => {
+      expect(target([NONE, NONE], { plannedMatchCount: 28, sideAwardPoints: 4 })).toBe(16.5);
+      expect(target([own(2, 1), own(1, 0.5), own(1, 0.5)], { sideAwardPoints: 3 })).toBe(4);
+    });
+
+    it('intet mål når sidepoengene ikke har en fast sum', () => {
+      expect(target(six, { sideAwardPoints: null })).toBeNull();
+      expect(target([own(2, 1), own(2, 1)], { sideAwardPoints: null })).toBeNull();
+    });
+
+    it('en vektet cup får ikke et mål av å ha sidepoeng', () => {
+      expect(target(six, { winPoints: 5, tiePoints: 2, sideAwardPoints: 2 })).toBeNull();
+      expect(target(six, { winPoints: 2, tiePoints: 1, sideAwardPoints: 2 })).toBeNull();
+    });
+  });
+});
+
+describe('sumSideAwardPoints (#3174)', () => {
+  it('summerer én rad per vinnerplass', () => {
+    expect(
+      sumSideAwardPoints([
+        { kind: 'ctp', points: 1 },
+        { kind: 'ctp', points: 1 },
+        { kind: 'ld', points: 2 },
+      ]),
+    ).toBe(4);
+    expect(sumSideAwardPoints([])).toBe(0);
+  });
+
+  it.each([
+    ['greentreff: poengene følger antallet', [{ kind: 'ctp', points: 1 }, { kind: 'gir', points: 1 }]],
+    ['et sidepoeng som ikke er et helt tall', [{ kind: 'ctp', points: 1 }, { kind: 'ld', points: 0.5 }]],
+    ['to halve sidepoeng, selv om summen er hel', [{ kind: 'ctp', points: 0.5 }, { kind: 'ld', points: 0.5 }]],
+  ])('ingen fast sum: %s', (_label, awards) => {
+    expect(sumSideAwardPoints(awards)).toBeNull();
   });
 });
 

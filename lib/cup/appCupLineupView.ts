@@ -40,8 +40,10 @@ export type AppCupLineupView = {
   team1Name: string;
   team2Name: string;
   bothCaptains: boolean;
-  /** Vektede cuper har ikke noe «først til X», og får ikke spørsmålet om planlagt antall. */
+  /** `false`: cupen har ikke noe «først til X», og får ikke spørsmålet om planlagt antall. */
   hasDefaultWeights: boolean;
+  /** Cupens sidepoeng til sammen (#3174). `null` = ingen fast sum. */
+  sideAwardPoints: number | null;
   plannedMatchCount: number | null;
   pointsToWin: number | null;
   matchCount: number;

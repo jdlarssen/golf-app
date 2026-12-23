@@ -26,6 +26,7 @@ export function buildAppCupLineupView(board: CupLineupBoard): AppCupLineupView |
     team2Name: board.teamNames[2],
     bothCaptains: hasCaptain(1) && hasCaptain(2),
     hasDefaultWeights: board.hasDefaultWeights,
+    sideAwardPoints: board.sideAwardPoints,
     plannedMatchCount: board.plannedMatchCount,
     pointsToWin: board.pointsToWin,
     matchCount: board.matchCount,

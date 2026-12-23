@@ -270,6 +270,29 @@ describe('computeCupLeaderboard — sidepoeng (#1441, D9)', () => {
     expect(result.team2Points).toBe(0);
   });
 
+  it('6 matcher og 2 sidepoeng, først til 4,5: 3,5 poeng er ikke nok (#3174)', () => {
+    const matches = (['1', '1', '1', 'tied', '2', '2'] as const).map((side, i) =>
+      match({
+        gameId: `g${i}`,
+        result: { winnerSide: side === 'tied' ? 'tied' : side === '1' ? 1 : 2, formatted: '1up' },
+      }),
+    );
+    const award = (winnerTeam: 1 | 2 | null): CupSideAwardInput => ({
+      kind: 'ctp',
+      holeNumber: 4,
+      points: 1,
+      winnerTeam,
+    });
+    const standing = cup({ points_to_win: 4.5 });
+
+    // Et sidepoeng ingen vant, gir ingen poeng og flytter ikke målet.
+    const open = computeCupLeaderboard(standing, matches, [award(null), award(null)]);
+    expect(open).toMatchObject({ team1Points: 3.5, winner: null, pointsToWin: 4.5 });
+
+    const won = computeCupLeaderboard(standing, matches, [award(1), award(null)]);
+    expect(won).toMatchObject({ team1Points: 4.5, winner: 1 });
+  });
+
   it('ingen sidepoeng-argument (bakoverkompatibelt) → oppfører seg som tom liste', () => {
     const matches: CupMatchInput[] = [
       match({ gameId: 'g1', result: { winnerSide: 1, formatted: '3&2' } }),

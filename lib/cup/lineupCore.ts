@@ -12,6 +12,7 @@ import {
   hasDefaultCupWeights,
   parsePlannedMatchCount,
 } from './pointsToWin';
+import { readCupSideAwardPoints } from './cupMatchPoints';
 import { syncCupPointsToWin } from './pointsToWinSync';
 import { insertCupMatches, teeRatingsFrom } from './insertCupMatches';
 import { canWriteTeamLineup, type CupLineupAccess } from './lineupAccess';
@@ -326,13 +327,22 @@ export async function openCupLineupSessionCore(
   // den, men en POST utenom skjemaet skal treffe den samme veggen.
   //
   // Vektede cuper (#1441 D8) slipper spørsmålet: de har ikke noe «først til X»
-  // i det hele tatt, så et planlagt antall ville ikke endret noe.
+  // i det hele tatt, så et planlagt antall ville ikke endret noe. Det samme
+  // gjelder når sidepoengene ikke har en fast sum (#3174).
   const weightsAreDefault = hasDefaultCupWeights(
     (cup.win_points as number | null) ?? DEFAULT_WIN_POINTS,
     (cup.tie_points as number | null) ?? DEFAULT_TIE_POINTS,
   );
   if (weightsAreDefault && cup.planned_match_count === null) {
-    return { error: 'lineup_planned_total_missing' };
+    const { points, error: sideAwardsError } = await readCupSideAwardPoints(admin, tournamentId);
+    if (sideAwardsError) {
+      console.error('[cup] openCupLineupSession side award read failed', {
+        tournamentId,
+        error: sideAwardsError,
+      });
+      return { error: 'save_failed' };
+    }
+    if (points !== null) return { error: 'lineup_planned_total_missing' };
   }
 
   // Taket for økta: den minste stallen bestemmer, som i veiviseren.
