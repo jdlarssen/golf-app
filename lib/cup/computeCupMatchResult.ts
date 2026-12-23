@@ -27,10 +27,16 @@ type CupMatchplayMode =
   | 'chapman_matchplay'
   | 'gruesome_matchplay';
 
-type MatchplayResult = { result: { winner: 'side1' | 'side2' | 'tied'; formatted: string } | null };
+/** What the engines say about a match: the score so far, and the result once it is decided. */
+export type CupMatchplayRun = {
+  /** Holes side 1 is ahead; negative = side 2. */
+  holesUp: number;
+  holesPlayed: number;
+  result: { winner: 'side1' | 'side2' | 'tied'; marginUp: number; formatted: string } | null;
+};
 
 type MatchplayConfig = {
-  compute: (ctx: ScoringContext) => MatchplayResult;
+  compute: (ctx: ScoringContext) => CupMatchplayRun;
   /**
    * Lagstørrelsen modusen er bygget for — styrer `mode_config`-formen som
    * sendes til `compute()`: singles = 1, alle lag-format = 2.
@@ -155,6 +161,19 @@ export type CupMatchScoringInput = {
  * modusen, eller matchen ikke har et avgjort resultat ennå (ingen hull spilt).
  */
 export function computeCupMatchResult(input: CupMatchScoringInput): CupMatchInput['result'] {
+  const result = runCupMatchplay(input)?.result;
+  if (!result) return null;
+  const winnerSide: 1 | 2 | 'tied' =
+    result.winner === 'side1' ? 1 : result.winner === 'side2' ? 2 : 'tied';
+  return { winnerSide, formatted: result.formatted };
+}
+
+/**
+ * The engine's whole answer for one match, decided or not: what the standing
+ * while the round is played reads (#3174). `null` = the mode is not match
+ * play, or a side has the wrong number of players.
+ */
+export function runCupMatchplay(input: CupMatchScoringInput): CupMatchplayRun | null {
   const cfg = MATCHPLAY_CONFIG_BY_MODE.get(input.gameMode);
   if (!cfg) return null;
   if (
@@ -248,9 +267,5 @@ export function computeCupMatchResult(input: CupMatchScoringInput): CupMatchInpu
     })),
   };
 
-  const r = cfg.compute(ctx);
-  if (!r.result) return null;
-  const winnerSide: 1 | 2 | 'tied' =
-    r.result.winner === 'side1' ? 1 : r.result.winner === 'side2' ? 2 : 'tied';
-  return { winnerSide, formatted: r.result.formatted };
+  return cfg.compute(ctx);
 }
