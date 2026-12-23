@@ -1118,18 +1118,22 @@ export default async function GameHomePage({
         <GetTheApp testLinks={readTestLinks()} className="mx-4 mt-4" />
 
         {/* Spillform — gir spilleren en rask forklaring av modusen før start
-            (#299). Synlig uavhengig av om de kjenner formatet fra før. */}
-        <div className="mx-4 mt-4">
-          <Kicker tone="muted" className="mb-2 px-1">
-            {t('formatLabel')}
-          </Kicker>
-          <ModeGuideCard
-            label={modeLabel}
-            summary={mergedModeContent.summary}
-            points={mergedModeContent.points}
-            detailHref={modeDetailHref}
-          />
-        </div>
+            (#299). Synlig uavhengig av om de kjenner formatet fra før. Et
+            rundekort (#3174) er ingen spillform: matchene på det avgjør, og
+            «færrest slag vinner» ville vært feil. */}
+        {!game.is_round_card && (
+          <div className="mx-4 mt-4">
+            <Kicker tone="muted" className="mb-2 px-1">
+              {t('formatLabel')}
+            </Kicker>
+            <ModeGuideCard
+              label={modeLabel}
+              summary={mergedModeContent.summary}
+              points={mergedModeContent.points}
+              detailHref={modeDetailHref}
+            />
+          </div>
+        )}
 
         {/* Cup-stilling — synlig allerede i venterommet hvis match-en
             tilhører en cup (#347). */}
@@ -1569,17 +1573,19 @@ export default async function GameHomePage({
                 Kun draft/finished — aktiv-grenen dropper dette kortet (#1068):
                 for solo-formater dupliserte det modeLabel som DIN INFO-kortet
                 viste rett under. */}
-            <div>
-              <Kicker tone="muted" className="mb-2">
-                {t('formatLabel')}
-              </Kicker>
-              <ModeGuideCard
-                label={modeLabel}
-                summary={mergedModeContent.summary}
-                points={mergedModeContent.points}
-                detailHref={modeDetailHref}
-              />
-            </div>
+            {!game.is_round_card && (
+              <div>
+                <Kicker tone="muted" className="mb-2">
+                  {t('formatLabel')}
+                </Kicker>
+                <ModeGuideCard
+                  label={modeLabel}
+                  summary={mergedModeContent.summary}
+                  points={mergedModeContent.points}
+                  detailHref={modeDetailHref}
+                />
+              </div>
+            )}
 
             {isDraft && (
               <Card>
@@ -1627,7 +1633,7 @@ export default async function GameHomePage({
                 <Kicker tone="muted" className="mb-2">
                   {t('infoLabel')}
                 </Kicker>
-                {isSoloFormat(game.game_mode, modeTeamSize) ? (
+                {isSoloFormat(game.game_mode, modeTeamSize) && !game.is_round_card ? (
                   // Solo-modus har ingen lag- eller flight-tilordning, så den
                   // klassiske dl-listen leser tomt («Lag —, Flight —»). Vi
                   // erstatter med en kort modus-undertittel + CH-only-rad slik
