@@ -346,7 +346,7 @@ export type RootStackParamList = {
   /** #2752: arrangørens rom. `notice` er kvitteringen etter et trekk eller bytte. */
   CupManage: { cupId: string; notice?: CupManageNotice };
   /** #3174: føringslenkene, én per gruppe. */
-  CupScoringLinks: { cupId: string; cupName: string };
+  CupScoringLinks: { cupId: string; cupName: string; draft: boolean };
   /** #3174: scorekortet til én gruppe, med slagene fra lenken merket. */
   CupGroupCard: { cupId: string; cupName: string; gameId: string; group: string | null };
   /** #2752: trekk og angring. Uten `userId`: spilleren trekker seg selv. */
@@ -371,7 +371,8 @@ export type RootStackParamList = {
   /** #2752: kapteinuttaket, for arrangøren og kapteinene. */
   CupLineup: { cupId: string };
   /** #2752: spillerlista, med lenka å dele. `cup_signup` åpner den. */
-  CupParticipants: { cupId: string; notice?: 'participant_removed' };
+  /** Navnet står i toppen. Skjermen setter det selv når lista er hentet (et varsel har det ikke). */
+  CupParticipants: { cupId: string; cupName?: string; notice?: 'participant_removed' };
   /** #2752: bekreftelsen før en spiller fjernes. `returnTo` er skjermen du kom fra. */
   CupRemovePlayer: {
     cupId: string;
@@ -869,7 +870,7 @@ export function RootNavigator() {
           <Stack.Screen
             name="CupParticipants"
             component={CupParticipants}
-            options={kickerHeader(PLAYERS_TEXT.pageTitle, PLAYERS_TEXT.pageTitle)}
+            options={({ route }) => kickerHeader(route.params.cupName ?? PLAYERS_TEXT.pageTitle, PLAYERS_TEXT.pageTitle)}
           />
           <Stack.Screen
             name="CupRemovePlayer"

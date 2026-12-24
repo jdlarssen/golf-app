@@ -458,7 +458,7 @@ describe('dørene i et utkast (#2752)', () => {
     await fireEvent.press(screen.getByTestId('cup-open-setup'));
     expect(navigate).toHaveBeenCalledWith('CreateCup', { cupId: 'cup-1' });
     await fireEvent.press(screen.getByTestId('cup-open-players'));
-    expect(navigate).toHaveBeenCalledWith('CupParticipants', { cupId: 'cup-1' });
+    expect(navigate).toHaveBeenCalledWith('CupParticipants', { cupId: 'cup-1', cupName: liveCup().name });
   });
 
   it('uten kamper er det ingenting å styre ennå', async () => {
@@ -727,7 +727,7 @@ describe('Cup — en bygget runde mens den spilles', () => {
     answer({ ok: true, view: { ...round(2, 'draft'), canManage: true } });
     const { navigate } = await renderCup();
     await fireEvent.press(await screen.findByTestId('cup-open-links'));
-    expect(navigate).toHaveBeenCalledWith('CupScoringLinks', { cupId: 'cup-1', cupName: round(2).name });
+    expect(navigate).toHaveBeenCalledWith('CupScoringLinks', { cupId: 'cup-1', cupName: round(2).name, draft: true });
   });
 
   it.each([

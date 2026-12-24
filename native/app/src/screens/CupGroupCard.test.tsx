@@ -103,6 +103,12 @@ describe('CupGroupCard', () => {
     expect(screen.getByTestId('cup-group-cell-tuva-1')).toHaveTextContent('–');
   });
 
+  it('spillerne står etter lag, så navn', async () => {
+    mockBundle.players.unshift(player('even', 'Even Moe', 2), player('aksel', 'Aksel Berg', 1));
+    await renderCard();
+    expect(screen.getByTestId('cup-group-card-screen')).toHaveTextContent(/HullAkselSelmaEvenTuva/);
+  });
+
   it('et trykk retter tallet, som arrangøren, gjennom køen', async () => {
     await renderCard();
     await fireEvent.press(screen.getByTestId('cup-group-cell-tuva-11'));

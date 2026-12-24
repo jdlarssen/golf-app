@@ -38,7 +38,7 @@ function shareLink(url: string) {
 export function CupScoringLinks({ route, navigation }: ScreenProps<'CupScoringLinks'>) {
   const { colors, ui } = useTheme();
   const insets = useSafeAreaInsets();
-  const { cupId, cupName } = route.params;
+  const { cupId, cupName, draft } = route.params;
   const [groups, setGroups] = useState<ScoringLinkGroup[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [pulling, setPulling] = useState(false);
@@ -131,12 +131,15 @@ export function CupScoringLinks({ route, navigation }: ScreenProps<'CupScoringLi
         <Group
           key={group.gameId}
           group={group}
+          draft={draft}
           disabled={busy !== null || failure !== null}
           error={error?.gameId === group.gameId ? error.text : null}
           onMake={(replace) => void change(group.gameId, () => createScoringLink(cupId, group.gameId, replace))}
           onTurnOff={() => void change(group.gameId, () => turnOffScoringLink(cupId, group.gameId))}
           onScore={() =>
-            openOrReturn(navigation, 'Hole', { gameId: group.gameId, holeNumber: group.nextHole, scribe: { cupId, cupName, group: group.group } })
+            group.active
+              ? openOrReturn(navigation, 'Hole', { gameId: group.gameId, holeNumber: group.nextHole, scribe: { cupId, cupName, group: group.group } })
+              : openOrReturn(navigation, 'GameHome', { gameId: group.gameId })
           }
           onCard={() =>
             openOrReturn(navigation, 'CupGroupCard', { cupId, cupName, gameId: group.gameId, group: group.group })
@@ -149,6 +152,7 @@ export function CupScoringLinks({ route, navigation }: ScreenProps<'CupScoringLi
 
 function Group({
   group,
+  draft,
   disabled,
   error,
   onMake,
@@ -157,6 +161,8 @@ function Group({
   onCard,
 }: {
   group: ScoringLinkGroup;
+  /** Cupen er et utkast: da er det cupen som skal startes, ikke runden. */
+  draft: boolean;
   disabled: boolean;
   error: string | null;
   onMake: (replace: boolean) => void;
@@ -249,8 +255,10 @@ function Group({
       {link ? <Info text={LINKS_TEXT.before} small testID={`cup-link-before-${id}`} /> : null}
 
       <View style={styles.doors}>
-        {group.active ? (
-          <Door title={scoreForLine(group.group)} sub={LINKS_TEXT.scoreForSub} onPress={onScore} testID={`cup-link-score-${id}`} />
+        {/* Er runden ikke startet, går døra til siden der den startes: en arrangør
+            som ikke spiller, har ingen annen vei dit fra cupen. */}
+        {group.active || !(group.finished || draft) ? (
+          <Door title={scoreForLine(group.group)} sub={group.active ? LINKS_TEXT.scoreForSub : LINKS_TEXT.scoreForNotStarted} onPress={onScore} testID={`cup-link-score-${id}`} />
         ) : null}
         <Door
           title={cardTitle(group.group)}

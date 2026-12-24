@@ -4,10 +4,8 @@
 // `cup.sideAwards`, `cup.join` og `cup.create.errors` i messages/no.json), låst i
 // `cupSetupCopy.test.ts`. Det som er nytt i appen, står i `SETUP_APP_TEXT`.
 import type { CupJoinDecision } from '../../../../lib/cup/joinValidation';
-import type { AppCupEnrolled } from '../../../../lib/cup/appCupSetupView';
 import { formatMessage } from './kavalkadeCopy';
 import { formatHcpNb } from './profileCopy';
-import { ROLE_TEXT } from './cupLineupCopy';
 import { ownEntry } from './ownEntry';
 
 /** `cup.join`. */
@@ -194,22 +192,6 @@ export const GUEST_TEXT = {
   rowGroup: 'gruppe {group}',
 } as const;
 
-/** «HCP 10,9 · Furu · gruppe 1». Kapteinen står med. */
-export function playerLine(
-  player: Pick<AppCupEnrolled, 'hcpIndex' | 'isCaptain' | 'groupNumber'>,
-  teamName: string | null,
-  showGroup: boolean,
-): string {
-  return [
-    hcpLine(player.hcpIndex),
-    teamName,
-    player.isCaptain ? ROLE_TEXT.captainBadge.toLowerCase() : null,
-    showGroup && player.groupNumber !== null ? formatMessage(GUEST_TEXT.rowGroup, { group: player.groupNumber }) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
 export function guestAddedLine(name: string, team: string, group: number | null): string {
   return group === null
     ? formatMessage(GUEST_TEXT.addedNoGroup, { name, team })
@@ -271,7 +253,7 @@ export const SETUP_APP_TEXT = {
   saving: 'Lagrer …',
   done: 'Ferdig',
   retry: 'Prøv igjen',
-  share: 'Del lenka',
+  share: 'Del lenken',
   needsNet: 'Du trenger nett for å gjøre dette. Sjekk nettet og prøv igjen.',
   loading: 'Henter cupen …',
   loadFailed: 'Fikk ikke tak i cupen. Prøv igjen.',

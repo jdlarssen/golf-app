@@ -218,7 +218,7 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
           <Door
             text={SETUP_APP_TEXT.playersDoor}
             sub={playerCountLine(view.participantCount ?? 0, null)}
-            onPress={() => openOrReturn(navigation, 'CupParticipants', { cupId })}
+            onPress={() => openOrReturn(navigation, 'CupParticipants', { cupId, cupName: view.name })}
             testID="cup-open-players"
           />
           <Door
@@ -241,7 +241,7 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
         <Door
           text={LINKS_TEXT.title}
           sub={LINKS_TEXT.doorSub}
-          onPress={() => openOrReturn(navigation, 'CupScoringLinks', { cupId, cupName: view.name })}
+          onPress={() => openOrReturn(navigation, 'CupScoringLinks', { cupId, cupName: view.name, draft })}
           testID="cup-open-links"
         />
       ) : null}

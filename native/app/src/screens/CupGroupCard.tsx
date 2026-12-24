@@ -97,11 +97,13 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
     );
   }
 
-  const players = bundle.players
-    .filter((player) => player.withdrawnAt === null)
-    .sort((a, b) => (a.teamNumber ?? 0) - (b.teamNumber ?? 0));
-  const names = shortNamesByUserId(players);
+  const inPlay = bundle.players.filter((player) => player.withdrawnAt === null);
+  const names = shortNamesByUserId(inPlay);
   const nameOf = (id: string) => names.get(id) ?? '';
+  // Lag, så navn: samme rekkefølge som i lista over lenkene og på siden lenken åpner.
+  const players = inPlay.sort(
+    (a, b) => (a.teamNumber ?? 0) - (b.teamNumber ?? 0) || nameOf(a.userId).localeCompare(nameOf(b.userId), 'nb'),
+  );
   const holes = gameHoles(bundle);
   const byCell = new Map(scores.map((row) => [`${row.userId}#${row.holeNumber}`, row]));
   // Åpner på halvdelen gruppa sist førte på.

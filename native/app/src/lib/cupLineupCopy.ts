@@ -1,7 +1,9 @@
 // #2752: ordene i uttaket. De er nettets (`cup.lineup.*`, `cup.participants.*`,
 // `cup.public.*`), låst i `cupLineupCopy.test.ts`, og står her fordi appen ikke leser
 // nettets katalog.
-import { setupLoadFailureText } from './cupSetupCopy';
+import type { AppCupEnrolled } from '../../../../lib/cup/appCupSetupView';
+import { GUEST_TEXT, hcpLine, setupLoadFailureText } from './cupSetupCopy';
+import { formatMessage } from './kavalkadeCopy';
 import { ownEntry } from './ownEntry';
 
 export const LINEUP_TEXT = {
@@ -110,4 +112,20 @@ export function lineupFailureText(reason: string): string {
 /** Når tavla ikke kunne leses. */
 export function lineupLoadFailureText(reason: string): string {
   return reason === 'not_allowed' || reason === 'not_found' ? LINEUP_ERRORS[reason] : setupLoadFailureText(reason);
+}
+
+/** «HCP 10,9 · Furu · gruppe 1». Kapteinen står med. */
+export function playerLine(
+  player: Pick<AppCupEnrolled, 'hcpIndex' | 'isCaptain' | 'groupNumber'>,
+  teamName: string | null,
+  showGroup: boolean,
+): string {
+  return [
+    hcpLine(player.hcpIndex),
+    teamName,
+    player.isCaptain ? ROLE_TEXT.captainBadge.toLowerCase() : null,
+    showGroup && player.groupNumber !== null ? formatMessage(GUEST_TEXT.rowGroup, { group: player.groupNumber }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
