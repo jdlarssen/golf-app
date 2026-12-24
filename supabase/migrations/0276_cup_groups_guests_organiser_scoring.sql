@@ -14,6 +14,8 @@
 --   4. guest_usable_by: a guest signed up for a cup can be put in a round by
 --      whoever manages that cup. Without it a second club admin could not save
 --      a round with a guest the first one added.
+--   5. A stroke keeps its game, its player and its hole. The policies in 3 rest
+--      on it: they decide by the row's own game and player.
 --
 -- WHERE THE RULE LIVES (trap #3, #4): can_manage_tournament (0155) says who
 -- manages a cup. The two functions below only add what a round card is and
@@ -249,4 +251,46 @@ as $function$
            )
          )
     );
+$function$;
+
+-- ── 5. A stroke keeps its game, its player and its hole ─────────────────────
+-- 0109 plus the first check. A policy sees either the old row or the new one,
+-- and permissive WITH CHECKs are OR-ed, so the rule lives in the guard that
+-- already says what a signed-in client may change on a stroke. The service role
+-- and admins pass, as before. upsert_score_if_newer never sets the three columns.
+create or replace function public.guard_scores_self_update()
+  returns trigger
+  language plpgsql
+  security definer
+  set search_path to ''
+as $function$
+  declare
+    -- Clock skew and offline writes that waited in the queue.
+    v_clock_skew_tolerance interval := interval '5 minutes';
+  begin
+    if auth.uid() is null or public.is_admin() then
+      return new;
+    end if;
+
+    if (new.game_id, new.user_id, new.hole_number)
+       is distinct from (old.game_id, old.user_id, old.hole_number) then
+      raise exception
+        'a stroke keeps its game, player and hole (scores.game_id, user_id, hole_number)'
+        using errcode = 'insufficient_privilege';
+    end if;
+
+    if new.client_updated_at < old.client_updated_at then
+      raise exception
+        'client_updated_at may not move backward (scores LWW key is monotonic-only, scores.client_updated_at)'
+        using errcode = 'insufficient_privilege';
+    end if;
+
+    if new.client_updated_at > now() + v_clock_skew_tolerance then
+      raise exception
+        'client_updated_at too far in the future — possible LWW poisoning attempt (scores.client_updated_at)'
+        using errcode = 'insufficient_privilege';
+    end if;
+
+    return new;
+  end;
 $function$;
