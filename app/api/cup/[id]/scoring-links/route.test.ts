@@ -14,11 +14,12 @@ const GAME = '55555555-5555-4555-8555-555555555555';
 const OLD_KEY = 'O'.repeat(27);
 
 let manager = true;
+let caller = 'arrangør';
 vi.mock('@/lib/cup/cupRouteGate', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/cup/cupRouteGate')>()),
   requireCupManager: async () =>
     manager
-      ? { ok: true }
+      ? { ok: true, userId: caller }
       : { ok: false, response: NextResponse.json({ error: 'not_manager' }, { status: 403 }) },
 }));
 
@@ -56,6 +57,7 @@ const fake = createAdminClientMock({
         {
           id: GAME,
           status: 'active',
+          created_by: 'arrangør',
           tournament_match_label: 'Gruppe 1',
           game_players: [player('Tuva Lie', 2), player('Selma Haugen', 1), player('Aksel By', 1, 'x')],
           scoring_links: [
@@ -85,6 +87,7 @@ const request = (method: string, body?: unknown) =>
 
 beforeEach(() => {
   manager = true;
+  caller = 'arrangør';
   ownCard = true;
   created = {};
   fake.reset();
@@ -104,6 +107,12 @@ describe('/api/cup/[id]/scoring-links', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it('a manager who did not make the round cannot start it', async () => {
+    caller = 'klubbadmin';
+    const { groups } = await (await GET(request('GET'), ctx)).json();
+    expect(groups[0].canStart).toBe(false);
+  });
+
   it('lists the groups with the link that works', async () => {
     const answer = await GET(request('GET'), ctx);
     expect(answer.headers.get('cache-control')).toBe('no-store');
@@ -114,6 +123,7 @@ describe('/api/cup/[id]/scoring-links', () => {
           group: 'Gruppe 1',
           active: true,
           finished: false,
+          canStart: true,
           players: ['Selma', 'Tuva'],
           link: { url: `https://tornygolf.no/foring#${OLD_KEY}`, createdAt: 'c' },
           hadLink: true,

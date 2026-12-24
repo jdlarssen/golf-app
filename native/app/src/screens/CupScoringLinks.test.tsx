@@ -29,6 +29,7 @@ const group = (over: Partial<ScoringLinkGroup> = {}): ScoringLinkGroup => ({
   group: 'Gruppe 1',
   active: true,
   finished: false,
+  canStart: true,
   players: ['Selma', 'Aksel', 'Tuva', 'Even'],
   link: { url: URL, createdAt: '2026-06-01T10:00:00Z' },
   hadLink: true,
@@ -136,6 +137,23 @@ describe('CupScoringLinks', () => {
     expect(door).toHaveTextContent('Før slag for gruppe 1Start runden først');
     await fireEvent.press(door);
     expect(navigation.navigate).toHaveBeenCalledWith('GameHome', { gameId: 'g1' });
+  });
+
+  it('den som ikke kan starte runden, får en linje og ikke en dør', async () => {
+    answer(group({ active: false, canStart: false }));
+    const navigation = await renderLinks();
+    const line = screen.getByTestId('cup-link-score-g1');
+    expect(line).toHaveTextContent('Før slag for gruppe 1Runden er ikke startet ennå');
+    expect(screen.queryByRole('button', { name: /Før slag for gruppe 1/ })).toBeNull();
+    await fireEvent.press(line);
+    expect(navigation.navigate).not.toHaveBeenCalled();
+  });
+
+  it('runden er i gang: også den som ikke startet den, fører', async () => {
+    answer(group({ canStart: false }));
+    const navigation = await renderLinks();
+    await fireEvent.press(screen.getByTestId('cup-link-score-g1'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Hole', expect.objectContaining({ gameId: 'g1' }));
   });
 
   it('ingen føringsdør når runden er ferdig, eller cupen er et utkast', async () => {

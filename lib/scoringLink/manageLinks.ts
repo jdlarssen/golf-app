@@ -39,13 +39,13 @@ function nextHole(
   return LAST_HOLE;
 }
 
-/** Every group in the cup with the link that works, if there is one. */
-export async function listScoringLinks(tournamentId: string): Promise<ScoringLinkGroup[]> {
+/** Every group in the cup with the link that works, if there is one, as `userId` sees it. */
+export async function listScoringLinks(tournamentId: string, userId: string): Promise<ScoringLinkGroup[]> {
   const admin = getAdminClient();
   const { data, error } = await admin
     .from('games')
     .select(
-      `id, status, tournament_match_label,
+      `id, status, created_by, tournament_match_label,
        game_players(user_id, team_number, withdrawn_at, users!game_players_user_id_fkey(name, nickname)),
        scoring_links(link_key, created_at, revoked_at)`,
     )
@@ -77,6 +77,7 @@ export async function listScoringLinks(tournamentId: string): Promise<ScoringLin
       group: game.tournament_match_label,
       active: game.status === 'active',
       finished: game.status === 'finished',
+      canStart: game.created_by === userId,
       players: players
         .map((player) => ({
           team: player.team_number ?? 0,

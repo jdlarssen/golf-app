@@ -19,6 +19,8 @@ export type ScoringLinkGroup = {
   /** The round has started, so strokes can be entered. */
   active: boolean;
   finished: boolean;
+  /** The caller made the round, so its page has the start button. A club admin who did not, cannot start it. */
+  canStart: boolean;
   /** First names, in the card's order. */
   players: string[];
   /** Null when no link works: never made, or turned off. */

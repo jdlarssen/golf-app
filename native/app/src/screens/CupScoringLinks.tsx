@@ -258,9 +258,15 @@ function Group({
 
       <View style={styles.doors}>
         {/* Er runden ikke startet, går døra til siden der den startes: en arrangør
-            som ikke spiller, har ingen annen vei dit fra cupen. */}
+            som ikke spiller, har ingen annen vei dit fra cupen. Den som ikke kan starte
+            runden, har ingenting å gjøre der og får bare linja. */}
         {group.active || !(group.finished || draft) ? (
-          <Door title={scoreForLine(group.group)} sub={group.active ? LINKS_TEXT.scoreForSub : LINKS_TEXT.scoreForNotStarted} onPress={onScore} testID={`cup-link-score-${id}`} />
+          <Door
+            title={scoreForLine(group.group)}
+            sub={group.active ? LINKS_TEXT.scoreForSub : group.canStart ? LINKS_TEXT.scoreForNotStarted : LINKS_TEXT.notStarted}
+            onPress={group.active || group.canStart ? onScore : null}
+            testID={`cup-link-score-${id}`}
+          />
         ) : null}
         <Door
           title={cardTitle(group.group)}
@@ -273,15 +279,28 @@ function Group({
   );
 }
 
-function Door({ title, sub, onPress, testID }: { title: string; sub: string; onPress: () => void; testID: string }) {
+/** Uten `onPress` er det en linje å lese, ikke en dør. */
+function Door({ title, sub, onPress, testID }: { title: string; sub: string; onPress: (() => void) | null; testID: string }) {
   const { colors } = useTheme();
+  const words = (
+    <View style={styles.grow}>
+      <Text style={[styles.doorTitle, { color: colors.text }]}>{title}</Text>
+      <Text style={[text.p12, { color: colors.muted }]}>{sub}</Text>
+    </View>
+  );
+  if (!onPress) {
+    return (
+      <Card>
+        <View accessible style={styles.door} testID={testID}>
+          {words}
+        </View>
+      </Card>
+    );
+  }
   return (
     <Card>
       <Tap accessibilityRole="button" onPress={onPress} style={styles.door} testID={testID}>
-        <View style={styles.grow}>
-          <Text style={[styles.doorTitle, { color: colors.text }]}>{title}</Text>
-          <Text style={[text.p12, { color: colors.muted }]}>{sub}</Text>
-        </View>
+        {words}
         <ChevronIcon direction="right" color={colors.primary} size={16} strokeWidth={2} />
       </Tap>
     </Card>
