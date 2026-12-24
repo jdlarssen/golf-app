@@ -83,26 +83,27 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
   );
   useOnResume(loadMarks);
 
-  // Tallene er levende, merkene hentes. Kommer det et slag fra en annen, kan det være
-  // lenkens, så merkene hentes på nytt. Fire slag på samme hull gir én henting.
-  const others = useMemo(
+  // Tallene er levende, merkene hentes. Kommer det et slag som kan være lenkens, hentes
+  // merkene på nytt. Lenken lagrer i spillerens eget navn, så bare et slag arrangøren førte
+  // for en annen, er sikkert ikke lenkens. Fire slag på samme hull gir én henting.
+  const maybeLink = useMemo(
     () =>
       scores
-        .filter((row) => row.enteredBy !== userId)
+        .filter((row) => row.enteredBy !== userId || row.userId === userId)
         .map((row) => `${row.userId}#${row.holeNumber}@${row.clientUpdatedAt}`)
         .sort()
         .join(),
     [scores, userId],
   );
-  const seen = useRef(others);
+  const seen = useRef(maybeLink);
   useEffect(() => {
-    if (seen.current === others) return;
+    if (seen.current === maybeLink) return;
     const timer = setTimeout(() => {
-      seen.current = others;
+      seen.current = maybeLink;
       void loadMarks();
     }, MARKS_SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [others, loadMarks]);
+  }, [maybeLink, loadMarks]);
 
   const marked = useMemo(() => markedCells(strokes, scores), [strokes, scores]);
 
