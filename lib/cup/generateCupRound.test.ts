@@ -16,6 +16,7 @@ vi.mock('next/cache', () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn() }
 let cards: { id: string; status: string }[];
 let otherMatches: { id: string; source_game_id: string | null }[];
 let removed: QueryResponse;
+let signedUp: QueryResponse;
 
 const filterOf = (op: QueryOp, column: string) => op.filters.find((f) => f.column === column)?.value;
 
@@ -23,6 +24,7 @@ const admin = createAdminClientMock({
   respond: (op) => {
     if (op.table === 'games' && op.kind === 'delete') return removed;
     if (op.table === 'games') return { data: filterOf(op, 'is_round_card') ? cards : otherMatches };
+    if (op.table === 'tournament_participants') return signedUp;
     if (op.table === 'users') {
       return { data: (filterOf(op, 'id') as string[]).map((id) => ({ id, gender: 'mens', hcp_index: 10 })) };
     }
@@ -39,6 +41,7 @@ const GROUPS = [
 ];
 const SETUP = toRoundSetup(ROUND_TEMPLATES[0].games, GROUPS);
 const MATCHES = 12;
+const PARTICIPANTS = SETUP.groups.flatMap((g) => g.players.map((p) => ({ user_id: p.userId, team_number: p.team })));
 
 const rowsBack = (n: number): QueryResult => ({ data: Array.from({ length: n }, (_, i) => ({ id: `row-${i}` })), error: null });
 const OK: QueryResult = { data: null, error: null };
@@ -76,6 +79,7 @@ beforeEach(() => {
   cards = [];
   otherMatches = [];
   removed = { data: [] };
+  signedUp = { data: PARTICIPANTS };
   setCaller([rowsBack(2), rowsBack(MATCHES)]);
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -196,6 +200,16 @@ describe('a setup the round cannot hold', () => {
       error: 'invalid_round_setup',
       message: 'En match går mellom de to cuplagene. Velg spillere fra hvert sitt lag.',
     });
+    expect(written('games')).toEqual([]);
+  });
+
+  it.each([
+    ['has changed team', PARTICIPANTS.map((p) => (p.user_id === 'h' ? { ...p, team_number: 1 } : p)), 'not_members'],
+    ['has left the cup', PARTICIPANTS.filter((p) => p.user_id !== 'h'), 'not_members'],
+    ['cannot be looked up', null, 'insert_failed'],
+  ])('a player who %s since the screen opened: nothing is written', async (_what, data, error) => {
+    signedUp = data ? { data } : { data: null, error: { message: 'boom' } };
+    expect(await run()).toEqual({ error });
     expect(written('games')).toEqual([]);
   });
 
