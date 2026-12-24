@@ -118,6 +118,8 @@ export function CupPlayersBody({
 
   const stale = failure !== null;
   const open = view.status === 'draft' && !stale;
+  // Bare en runde kan lages på nytt. I andre cuper legger «Sett opp matchene» til flere.
+  const matchesMade = open && view.usesGroups && view.matchesMade;
   const url = cupJoinUrl(view.shortId);
   const addable = pickerRows(view.candidates, {
     query: search,
@@ -184,7 +186,7 @@ export function CupPlayersBody({
         </>
       ) : null}
       {view.status !== 'draft' ? <Note text={SETUP_APP_TEXT.listLocked} testID="cup-players-locked" /> : null}
-      {open && view.matchesMade ? <Note text={SETUP_APP_TEXT.matchesMade} testID="cup-players-matches-made" /> : null}
+      {matchesMade ? <Note text={SETUP_APP_TEXT.matchesMade} testID="cup-players-matches-made" /> : null}
       {receipt ? <Note text={receipt} testID="cup-players-notice" /> : null}
       {topError ? (
         <Text style={[styles.error, { color: colors.danger }]} testID="cup-players-error">
@@ -197,7 +199,7 @@ export function CupPlayersBody({
       ) : (
         <View testID="cup-players-count">
           {/* Taket står først når det er nådd. Tegningen har bare antallet. */}
-          <SectionLabel first={!receipt && !(open && view.matchesMade)}>
+          <SectionLabel first={!receipt && !matchesMade}>
             {playerCountLine(view.participants.length, view.cap !== null && view.participants.length >= view.cap ? view.cap : null)}
           </SectionLabel>
         </View>

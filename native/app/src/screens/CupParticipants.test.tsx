@@ -103,12 +103,14 @@ describe('CupParticipants', () => {
     expect(screen.getByTestId('cup-candidate-per')).toHaveTextContent(/Per Putter/);
   });
 
-  it('er matchene laget, sier lista at de ikke følger med, til cupen er startet', async () => {
+  it('er matchene i runden laget, sier lista at de ikke følger med', async () => {
     answer({ ok: true, view: room({ matchesMade: true }) });
     await renderList();
-    expect(screen.getByTestId('cup-players-matches-made')).toHaveTextContent(/lage matchene på nytt/);
-    await screen.unmount();
-    answer({ ok: true, view: room({ matchesMade: true, status: 'active' }) });
+    expect(screen.getByTestId('cup-players-matches-made')).toHaveTextContent(/lagre oppsettet på nytt/);
+  });
+
+  it.each([{ status: 'active' as const }, { usesGroups: false }])('ikke når rådet ikke gjelder: %o', async (over) => {
+    answer({ ok: true, view: room({ matchesMade: true, ...over }) });
     await renderList();
     expect(screen.queryByTestId('cup-players-matches-made')).toBeNull();
   });
