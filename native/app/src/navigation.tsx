@@ -380,6 +380,8 @@ export type RootStackParamList = {
     name: string;
     cupName: string;
     captain: boolean;
+    /** En gjest står ikke blant dem du kan legge til igjen. */
+    guest: boolean;
     returnTo: 'CreateCup' | 'CupParticipants';
   };
   /** #2752: bekreftelsen før et utkast slettes. */

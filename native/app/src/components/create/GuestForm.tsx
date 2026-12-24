@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { clampGenderToTee } from '../../../../../lib/games/clampGenderToTee';
 import type { GuestTee } from '../../../../../lib/games/guestProfile';
+import { PLAYER_NAME_MAX } from '../../../../../lib/moderation/textLimits';
 import { createGuest, type CreatedGuest } from '../../data/guests';
 import { describeCreateGuestFailure, GUEST_FORM } from '../../lib/guestCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
@@ -117,7 +118,7 @@ export function GuestForm({
             autoCapitalize="words"
             autoCorrect={false}
             editable={!blocked}
-            maxLength={80}
+            maxLength={PLAYER_NAME_MAX}
           />
         </View>
         <View style={styles.field}>

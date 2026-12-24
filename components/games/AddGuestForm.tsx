@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { SubmitButton } from '@/components/ui/SubmitButton';
+import { PLAYER_NAME_MAX } from '@/lib/moderation/textLimits';
 
 type Props = {
   /** `addGuestToGame` bundet med gameId — action-en redirecter selv. */
@@ -32,7 +33,7 @@ export function GuestFormFields({ disabled = false }: { disabled?: boolean }) {
           type="text"
           name="guest_name"
           required
-          maxLength={80}
+          maxLength={PLAYER_NAME_MAX}
           placeholder={t('namePlaceholder')}
           aria-label={t('nameLabel')}
           disabled={disabled}

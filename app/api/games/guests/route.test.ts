@@ -138,6 +138,15 @@ describe('POST /api/games/guests', () => {
     await expect(res.json()).resolves.toMatchObject({ tee: 'J', gender: null, level: 'junior' });
   });
 
+  it('a name the word filter refuses: 400 blocked_word', async () => {
+    createGuestUserMock.mockResolvedValue({ ok: false, error: 'blocked_word' });
+
+    const res = await POST(request({ token: `Bearer ${TOKEN}`, body: VALID }));
+
+    expect(res.status).toBe(400);
+    await expect(res.json()).resolves.toEqual({ error: 'blocked_word' });
+  });
+
   it('a failed auth user: 500 guest_auth_create_failed', async () => {
     createGuestUserMock.mockResolvedValue({ ok: false, error: 'guest_profile_update_failed' });
 

@@ -1,5 +1,6 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { textGuardError } from '@/lib/moderation/textGuardError';
 import {
   guestTeeToLevel,
   guestTeeToTeeGender,
@@ -65,6 +66,8 @@ export async function findGuestIds(userIds: string[]): Promise<Set<string>> {
 }
 
 export type GuestCreateError =
+  // The word filter (0259) refused the name.
+  | 'blocked_word'
   | 'guest_auth_create_failed'
   | 'guest_profile_update_failed'
   | 'guest_roster_insert_failed';
@@ -126,7 +129,8 @@ export async function createGuestUser(
   let updated = false;
   // The last attempt's error, so the log below tells a DB error from 0 rows.
   let lastUpdateError: unknown = null;
-  for (let attempt = 0; attempt < PROFILE_UPDATE_ATTEMPTS && !updated; attempt++) {
+  let blocked = false;
+  for (let attempt = 0; attempt < PROFILE_UPDATE_ATTEMPTS && !updated && !blocked; attempt++) {
     const { data: rows, error: updateError } = await admin
       .from('users')
       .update({
@@ -143,7 +147,9 @@ export async function createGuestUser(
       .select('id');
     lastUpdateError = updateError;
     updated = (rows ?? []).length > 0;
-    if (!updated && retryDelayMs > 0) {
+    // The answer is the same however many times the name is sent.
+    blocked = textGuardError(updateError) === 'blocked_word';
+    if (!updated && !blocked && retryDelayMs > 0) {
       await new Promise((r) => setTimeout(r, retryDelayMs));
     }
   }
@@ -162,7 +168,7 @@ export async function createGuestUser(
     } catch (err) {
       console.error('[createGuestUser] compensating deleteUser failed', err);
     }
-    return { ok: false, error: 'guest_profile_update_failed' };
+    return { ok: false, error: blocked ? 'blocked_word' : 'guest_profile_update_failed' };
   }
 
   return { ok: true, userId, placeholderEmail };

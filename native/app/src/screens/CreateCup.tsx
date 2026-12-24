@@ -570,6 +570,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
               name: player.name,
               cupName,
               captain: player.isCaptain,
+              guest: player.isGuest,
               returnTo: 'CreateCup',
             });
           }}

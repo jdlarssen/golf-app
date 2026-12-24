@@ -424,6 +424,7 @@ describe('POST participants/guest', () => {
   it.each([
     ['guest_invalid_name', 400],
     ['guest_invalid_hcp', 400],
+    ['blocked_word', 409],
     ['group_full', 409],
     ['invalid_group', 409],
     ['not_draft', 409],

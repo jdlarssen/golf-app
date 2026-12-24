@@ -49,6 +49,7 @@ describe('paritet med messages/no.json', () => {
     'guest_invalid_hcp',
     'guest_invalid_tee',
     'guest_auth_create_failed',
+    'blocked_word',
   ] as const)('%s er game.players.errorMessages, ordrett', (code) => {
     expect(describeCreateGuestFailure(code)).toBe(players.errorMessages[code]);
   });
@@ -72,6 +73,7 @@ describe('hver kode har en setning', () => {
     'guest_invalid_hcp',
     'guest_invalid_tee',
     'guest_auth_create_failed',
+    'blocked_word',
   ];
   const add: AddGuestRowsFailure[] = [
     'offline',

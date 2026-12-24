@@ -24,7 +24,8 @@ import {
 // WIRE (the app mirrors it, `native/app/src/data/guests.ts`):
 //   POST { name, hcp, tee: 'M' | 'D' | 'J' }
 //     200 { id, name, hcp_index, tee, gender, level }
-//     400 { error: 'guest_invalid_name' | 'guest_invalid_hcp' | 'guest_invalid_tee' }
+//     400 { error: 'guest_invalid_name' | 'guest_invalid_hcp' | 'guest_invalid_tee'
+//                  | 'blocked_word' }  (the word filter in 0259 refused the name)
 //     401 { error: 'unauthorized' }   429 { error: 'rate_limited' }
 //     500 { error: 'guest_auth_create_failed' }
 //
@@ -59,6 +60,9 @@ export async function POST(request: NextRequest) {
     const { profile } = parsed;
     const created = await createGuestUser(profile, { createdBy: userId });
     if (!created.ok) {
+      if (created.error === 'blocked_word') {
+        return NextResponse.json({ error: created.error }, { status: 400 });
+      }
       return NextResponse.json({ error: 'guest_auth_create_failed' }, { status: 500 });
     }
 

@@ -27,11 +27,12 @@ const PLAYER = '44444444-4444-4444-8444-444444444444';
 
 describe('CupRemoveConfirm (#2244)', () => {
   it.each([
-    ['admin', 'draft', `/admin/cup/${CUP}/spillere`, true],
-    ['club', 'active', `/klubber/g1/cup/${CUP}/spillere`, false],
+    ['admin', 'draft', `/admin/cup/${CUP}/spillere`, true, false],
+    ['admin', 'draft', `/admin/cup/${CUP}/spillere`, true, true],
+    ['club', 'active', `/klubber/g1/cup/${CUP}/spillere`, false, false],
   ] as const)(
-    'variant %s, cup %s: back → %s, form visible: %s',
-    async (variant, status, backHref, formVisible) => {
+    'variant %s, cup %s: back → %s, form visible: %s, guest: %s',
+    async (variant, status, backHref, formVisible, isGuest) => {
       adminMock = buildSupabaseMock([
         // tournaments.maybeSingle — a club cup
         { data: { id: CUP, name: 'Høstcupen', status, group_id: 'g1' } },
@@ -40,7 +41,7 @@ describe('CupRemoveConfirm (#2244)', () => {
           data: {
             user_id: PLAYER,
             is_captain: true,
-            users: { name: 'Kari Nordmann', nickname: null },
+            users: { name: 'Kari Nordmann', nickname: null, is_guest: isGuest },
           },
         },
         // groups.maybeSingle — club chrome only: the club name for the kicker
@@ -56,6 +57,9 @@ describe('CupRemoveConfirm (#2244)', () => {
       expect(screen.queryByText('Solnedgang GK') !== null).toBe(variant === 'club');
       if (formVisible) {
         expect(screen.getByTestId('cup-remove-confirm')).toBeTruthy();
+        // A guest cannot be picked again, so the page does not say so.
+        expect(screen.queryByTestId('cup-remove-guest-again') !== null).toBe(isGuest);
+        expect(screen.queryByTestId('cup-remove-again') !== null).toBe(!isGuest);
         expect(screen.queryByTestId('cup-remove-not-draft')).toBeNull();
         const hidden = Object.fromEntries(
           Array.from(container.querySelectorAll('form input[type="hidden"]')).map((el) => [

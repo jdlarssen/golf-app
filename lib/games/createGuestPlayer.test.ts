@@ -32,6 +32,7 @@ import {
 type FakeOpts = {
   createUserFails?: boolean;
   usersUpdateRows?: Array<{ id: string }>;
+  usersUpdateError?: { message: string };
   gamePlayersInsertError?: { message: string } | null;
 };
 
@@ -45,8 +46,8 @@ function fakeAdmin(opts: FakeOpts = {}) {
 
   const usersUpdatePayloads: Record<string, unknown>[] = [];
   const usersSelect = vi.fn(async () => ({
-    data: opts.usersUpdateRows ?? [{ id: 'guest-uuid-1' }],
-    error: null,
+    data: opts.usersUpdateError ? null : (opts.usersUpdateRows ?? [{ id: 'guest-uuid-1' }]),
+    error: opts.usersUpdateError ?? null,
   }));
   const usersEq = vi.fn(() => ({ select: usersSelect }));
   const usersUpdate = vi.fn((payload: Record<string, unknown>) => {
@@ -84,6 +85,10 @@ describe('parseGuestProfile', () => {
     });
   });
 
+  it('60 tegn i navnet går, som i databasen', () => {
+    expect(parseGuestProfile({ name: 'x'.repeat(60), hcp: '10', tee: 'M' }).ok).toBe(true);
+  });
+
   it('ledende «+» gir plusshandicap lagret negativt', () => {
     const res = parseGuestProfile({ name: 'Proff', hcp: '+2', tee: 'M' });
     expect(res).toEqual({ ok: true, profile: { name: 'Proff', hcpIndex: -2, tee: 'M' } });
@@ -91,7 +96,7 @@ describe('parseGuestProfile', () => {
 
   it.each([
     ['tomt navn', { name: '  ', hcp: '10', tee: 'M' }, 'guest_invalid_name'],
-    ['for langt navn', { name: 'x'.repeat(81), hcp: '10', tee: 'M' }, 'guest_invalid_name'],
+    ['for langt navn', { name: 'x'.repeat(61), hcp: '10', tee: 'M' }, 'guest_invalid_name'],
     ['tom hcp', { name: 'A', hcp: '', tee: 'M' }, 'guest_invalid_hcp'],
     ['ikke-numerisk hcp', { name: 'A', hcp: 'abc', tee: 'M' }, 'guest_invalid_hcp'],
     ['hcp over 54', { name: 'A', hcp: '54,1', tee: 'M' }, 'guest_invalid_hcp'],
@@ -202,6 +207,17 @@ describe('createGuestUser', () => {
     const res = await createGuestUser(PROFILE, CREATOR, { retryDelayMs: 0 });
 
     expect(res).toEqual({ ok: false, error: 'guest_profile_update_failed' });
+    expect(fake.deleteUser).toHaveBeenCalledWith('guest-uuid-1');
+  });
+
+  it('ordfilteret sier nei til navnet → blocked_word, ett forsøk, og gjesten slettes', async () => {
+    const fake = fakeAdmin({ usersUpdateError: { message: 'blocked_word' } });
+    getAdminClientMock.mockReturnValue(fake.client);
+
+    const res = await createGuestUser(PROFILE, CREATOR, { retryDelayMs: 0 });
+
+    expect(res).toEqual({ ok: false, error: 'blocked_word' });
+    expect(fake.usersUpdatePayloads).toHaveLength(1);
     expect(fake.deleteUser).toHaveBeenCalledWith('guest-uuid-1');
   });
 });

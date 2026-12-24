@@ -63,7 +63,9 @@ export function describeCreateGuestFailure(reason: CreateGuestFailure): string {
   switch (reason) {
     // Ordrett fra `game.players.errorMessages`.
     case 'guest_invalid_name':
-      return 'Gjesten trenger et navn (maks 80 tegn).';
+      return 'Gjesten trenger et navn (maks 60 tegn).';
+    case 'blocked_word':
+      return 'Navnet har et ord som ikke er lov i Tørny. Velg et annet.';
     case 'guest_invalid_hcp':
       return 'Handicapet må være et tall mellom 0 og 54. Plusshandicap tastes med + foran.';
     case 'guest_invalid_tee':

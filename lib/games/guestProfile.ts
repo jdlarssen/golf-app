@@ -1,4 +1,5 @@
 import { toSignedHcp } from '@/lib/handicap/sign';
+import { PLAYER_NAME_MAX } from '@/lib/moderation/textLimits';
 import { HCP_MAX, HCP_MIN, parseHcpMagnitude } from '@/lib/users/profileInput';
 import { teeChoiceToDb } from '@/lib/games/teeChoice';
 
@@ -29,8 +30,6 @@ export type ParseGuestProfileResult =
   | { ok: true; profile: GuestProfile }
   | { ok: false; error: GuestValidationError };
 
-const GUEST_NAME_MAX = 80;
-
 /**
  * Parse + valider rå skjemafelter for en gjest. Magnituden leses av
  * `parseHcpMagnitude`, med samme formatsjekk og grenser som profilen (#2048),
@@ -44,7 +43,7 @@ export function parseGuestProfile(raw: {
   tee: unknown;
 }): ParseGuestProfileResult {
   const name = String(raw.name ?? '').trim();
-  if (name.length === 0 || name.length > GUEST_NAME_MAX) {
+  if (name.length === 0 || name.length > PLAYER_NAME_MAX) {
     return { ok: false, error: 'guest_invalid_name' };
   }
 

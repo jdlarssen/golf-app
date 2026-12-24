@@ -10,7 +10,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 // WIRE: POST CupGuestBody { name, hcp, tee: 'M' | 'D' | 'J', teamNumber: 1 | 2, groupNumber: number | null }
 //   200 { ok: true, userId } · 400 invalid_request | guest_invalid_name | guest_invalid_hcp | guest_invalid_tee
 //   401 unauthorized · 403 not_manager · 404 not_found
-//   409 not_draft | too_many_players | invalid_group | group_full
+//   409 not_draft | too_many_players | invalid_group | group_full | blocked_word
 //   429 rate_limited · 500 guest_add_failed
 
 const BAD_INPUT = new Set<string>(['guest_invalid_name', 'guest_invalid_hcp', 'guest_invalid_tee']);
