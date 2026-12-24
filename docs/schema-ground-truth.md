@@ -227,6 +227,10 @@ Do **not** assume one shape across the three. `games.status` is a typed enum; th
   F18, NGF vedlegg C s. 75; 85 before). A cup keeps the share it was created with. The app code's
   mirror is `ALLOWANCE_DEFAULTS.fourball` in `lib/cup/allowance.ts`.
 
+## `tournament_participants`
+
+- **`group_number`** (0276, #3174): `smallint NULL`, `CHECK >= 1`, and only with a `team_number`. The group the organiser put the player in, before the round exists. Service role only: the role route writes one player, `save_cup_groups` a whole round (players left out get NULL). That a group takes two players per team is checked in `lib/cup/cupGroups.ts`, not in the database.
+
 ## `format_intent_mapping` — operational data, drift from the snapshot is expected
 
 The wizard format catalog is admin-curated at runtime; **prod is the source of truth** and
@@ -278,6 +282,14 @@ row — so concurrent registrations cannot overfill a game or share a team numbe
 `profileTeeGender` (`lib/games/teeChoice.ts`), the same rule every other insert path uses.
 
 **`scores`:** INSERT / UPDATE / SELECT by flight (public).
+
+**Round cards and the cup's organiser (0276, #3174):** whoever `can_manage_tournament` reads the round
+cards of the cup without playing: `games`, `game_players`, the players' `users` rows and `scores`
+(`manages_round_card`, `is_player_on_managed_round_card`). They write strokes on it in their own name
+while `can_keep_round_card` holds: the round is active, and the player has not delivered or withdrawn.
+The matches that read the card stay closed. The restrictive policy
+`scores insert own strokes only as a player` is needed because `scores insert by flight` lets a user
+write their own strokes in any active game they can read.
 
 ---
 
