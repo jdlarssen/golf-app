@@ -30,7 +30,13 @@ let detailError: { message: string } | null = null;
 /** Lesingen av navn og HCP, skilt fra portens deltakerrad på kolonnene. */
 const isDetailsRead = (op: QueryOp) => op.table === 'league_players' && (op.columns ?? '').includes('hcp_index');
 
+/** #3044: the questionnaire and the caller's receipt. */
+let surveyRow: { closes_at: string } | null = null;
+let surveyError: { message: string } | null = null;
+
 function respond(op: QueryOp): QueryResponse {
+  if (op.table === 'league_surveys') return { data: surveyRow, error: surveyError };
+  if (op.table === 'league_survey_receipts') return { data: null };
   if (op.table === 'leagues') return { data: leagueRow, error: leagueError };
   if (isDetailsRead(op)) return { data: detailRows, error: detailError };
   if (op.table === 'league_players') return { data: myRow };
@@ -139,6 +145,8 @@ beforeEach(() => {
     { user_id: OTHER, users: { name: 'Martin Lie', hcp_index: 9.4 } },
   ];
   detailError = null;
+  surveyRow = null;
+  surveyError = null;
   fake.reset();
   callerReads({ group_members: [{ data: null }], users: [{ data: { is_admin: false } }] });
 });
@@ -309,6 +317,27 @@ describe('GET /api/liga/[id]', () => {
       body: { error: 'not_found' },
       detailsRead: false,
     });
+  });
+
+  it('#3044: a participant gets the open questionnaire, and the league without it when none is sent', async () => {
+    myRow = { accepted_at: '2026-11-01T00:00:00Z' };
+    expect((await call('token-meg')).body.me).not.toHaveProperty('survey');
+    surveyRow = { closes_at: '2099-04-11T21:59:00+00:00' };
+    expect((await call('token-meg')).body.me.survey).toEqual({ state: 'open', closesAt: '2099-04-11T21:59:00+00:00' });
+  });
+
+  it('#3044: the league still opens when the questionnaire cannot be read', async () => {
+    myRow = { accepted_at: '2026-11-01T00:00:00Z' };
+    surveyError = { message: 'connection reset' };
+    const { status, body } = await call('token-meg');
+    expect({ status, survey: body.me.survey }).toEqual({ status: 200, survey: undefined });
+  });
+
+  it('#3044: someone in the club but not in the league is never asked about the questionnaire', async () => {
+    callerReads({ group_members: [{ data: { role: 'member' } }], users: [{ data: { is_admin: false } }] });
+    surveyRow = { closes_at: '2099-04-11T21:59:00+00:00' };
+    expect((await call('token-meg')).body.me).not.toHaveProperty('survey');
+    expect(fake.ops.map((op) => op.table)).not.toContain('league_surveys');
   });
 
   it('a failed read of the full names and HCP is 500 load_failed', async () => {

@@ -5,6 +5,7 @@ import { getLigaSnapshot } from '@/lib/league/getLigaSnapshot';
 import { canOpenLeagueCards, canViewLeague } from '@/lib/league/canViewLeague';
 import { maybeAutoConfirmLeagueParticipation } from '@/lib/league/confirmLeagueParticipation';
 import { buildAppLeagueView } from '@/lib/league/buildAppLeagueView';
+import { loadPlayerSurvey } from '@/lib/league/leagueSurveyStore';
 import type { AppLeagueParticipantDetails } from '@/lib/league/appLeagueView';
 import { isUuid } from '@/lib/url/isUuid';
 
@@ -81,7 +82,16 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     const snapshot = await getLigaSnapshot(id);
     if (!snapshot) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
-    const details = meRes.data ? await readParticipantDetails(admin, id) : null;
+    const [details, survey] = meRes.data
+      ? await Promise.all([
+          readParticipantDetails(admin, id),
+          // #3044: et kort øverst. Ligasiden skal ikke falle på det.
+          loadPlayerSurvey(admin, id, userId, Date.now()).catch((err: unknown) => {
+            console.error('[api/liga/[id]] survey read failed, the page goes without it', err);
+            return null;
+          }),
+        ])
+      : [null, null];
 
     if (meRes.data && meRes.data.accepted_at == null) {
       after(() => maybeAutoConfirmLeagueParticipation({ leagueId: id, userId }));
@@ -94,7 +104,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
       isParticipant: meRes.data !== null,
     });
     return NextResponse.json(
-      buildAppLeagueView(snapshot, userId, details, isClubMember, canOpenCards),
+      buildAppLeagueView(snapshot, userId, details, isClubMember, canOpenCards, survey),
     );
   } catch (err) {
     console.error('[api/liga/[id]] load failed', err);
