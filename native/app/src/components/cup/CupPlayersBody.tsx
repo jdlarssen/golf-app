@@ -2,18 +2,24 @@
 // lenka å dele og hvem du kan legge til. Samme liste i veiviseren og på skjermen
 // `cup_signup` åpner. Kandidatene er serverens (`getCupCandidatePlayers`), og det er
 // serveren som sjekker dem. En startet cup har en låst liste.
+//
+// #3174 (`11-gjester`): radene viser lag og gruppe, og et trykk åpner arket der begge
+// endres. Under står skjemaet for en gjest uten konto. Etter en ny gjest viser siden
+// kvitteringen, lista og «Legg til gjest», så neste gjest er ett trykk unna.
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
-import type { AppCupEnrolled, AppCupParticipantsView } from '../../../../../lib/cup/appCupSetupView';
+import type { AppCupEnrolled, AppCupParticipantsView, CupGuestBody } from '../../../../../lib/cup/appCupSetupView';
 import { PICKER_VISIBLE_ROWS, pickerRows } from '../../../../../lib/league/pickerRows';
-import { addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../../data/cupSetup';
-import { ROLE_TEXT } from '../../lib/cupLineupCopy';
+import { addCupGuest, addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../../data/cupSetup';
 import { useLatestLoad } from '../../lib/useLatestLoad';
 import {
+  GUEST_TEXT,
+  guestAddedLine,
   hcpLine,
   participantFailureText,
+  playerLine,
   PLAYERS_TEXT,
   playerCountLine,
   SETUP_APP_TEXT,
@@ -21,9 +27,12 @@ import {
 } from '../../lib/cupSetupCopy';
 import { cupJoinUrl } from '../../lib/cupJoinUrl';
 import { ROUND_START_TEXT, showAllLine } from '../../lib/leagueCopy';
-import { FONTS, fraunces, interLine, TAP, useTheme, withAlpha } from '../../theme';
+import { FONTS, interLine, TAP, useTheme } from '../../theme';
+import { ChevronIcon } from '../icons/Icons';
 import { PickerMore, PickerNoMatch, PickerSearchField } from '../PickerSearch';
-import { PlayerRoleControls } from './PlayerRoleControls';
+import { CupGuestForm } from './CupGuestForm';
+import { CupPlayerSheet, type PlayerPlace } from './CupPlayerSheet';
+import { OutlinedButton, SectionLabel, text } from './round/parts';
 
 /** Telefonens delingsark med lenka. Å lukke arket er ikke en feil. */
 function shareLink(url: string | null) {
@@ -48,7 +57,11 @@ export function CupPlayersBody({
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [roleError, setRoleError] = useState<{ userId: string; text: string } | null>(null);
+  // Arket for en spiller, og neiet det fikk. Neiet står i arket, der valget er.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [placeError, setPlaceError] = useState<string | null>(null);
+  // Etter en ny gjest er skjemaet foldet bort (`11-gjester`), til «Legg til gjest».
+  const [formOpen, setFormOpen] = useState(true);
   // Etter et eget trykk her gjelder det trykket, ikke kvitteringen du kom tilbake med.
   // `undefined`: ikke noe trykk ennå. `null`: trykket ga ingen kvittering.
   const [ownReceipt, setOwnReceipt] = useState<string | null | undefined>(undefined);
@@ -97,9 +110,6 @@ export function CupPlayersBody({
 
   const stale = failure !== null;
   const open = view.status === 'draft' && !stale;
-  // Et nei på lag og kaptein står ved spilleren. Uten valgene på raden, eller uten spilleren, står det øverst.
-  const roleErrorInRow = roleError !== null && open && view.participants.some((player) => player.userId === roleError.userId);
-  const topError = error ?? (roleError !== null && !roleErrorInRow ? roleError.text : null);
   const url = cupJoinUrl(view.shortId);
   const addable = pickerRows(view.candidates, {
     query: search,
@@ -107,11 +117,14 @@ export function CupPlayersBody({
     nameOf: (candidate) => candidate.name,
   });
   const receipt = ownReceipt === undefined ? notice : ownReceipt;
+  const teamName = (team: 1 | 2 | null) => (team === 1 ? view.team1Name : team === 2 ? view.team2Name : null);
+  const selected = open ? (view.participants.find((player) => player.userId === openId) ?? null) : null;
+  // Et nei på lag og gruppe står i arket. Er arket borte, fordi lista er låst eller spilleren er fjernet, står det øverst.
+  const topError = error ?? (selected ? null : placeError);
 
   const add = async (userId: string) => {
     setBusy(userId);
     setError(null);
-    setRoleError(null);
     setOwnReceipt(null);
     const result = await addCupParticipant(cupId, userId);
     if (result.ok) {
@@ -125,15 +138,31 @@ export function CupPlayersBody({
     setBusy(null);
   };
 
-  const saveRole = async (userId: string, teamNumber: 1 | 2 | null, isCaptain: boolean) => {
+  const savePlace = async (userId: string, place: PlayerPlace) => {
     setBusy(userId);
     setError(null);
-    setRoleError(null);
+    setPlaceError(null);
     setOwnReceipt(null);
-    const result = await setCupParticipantRole(cupId, userId, { teamNumber, isCaptain });
-    if (!result.ok) setRoleError({ userId, text: participantFailureText(result.reason, view.cap ?? 0) });
+    const result = await setCupParticipantRole(cupId, userId, place);
+    if (result.ok) setOpenId(null);
+    else setPlaceError(participantFailureText(result.reason, view.cap ?? 0));
     await load();
     setBusy(null);
+  };
+
+  const addGuest = async (guest: CupGuestBody): Promise<string | null> => {
+    setBusy(GUEST_BUSY);
+    setError(null);
+    setOwnReceipt(null);
+    const result = await addCupGuest(cupId, guest);
+    if (result.ok) {
+      setOwnReceipt(guestAddedLine(guest.name, teamName(guest.teamNumber) ?? '', guest.groupNumber));
+      setFormOpen(false);
+    }
+    // Også etter et nei: mistet telefonen svaret, står gjesten kanskje på lista.
+    await load();
+    setBusy(null);
+    return result.ok ? null : participantFailureText(result.reason, view.cap ?? 0);
   };
 
   return (
@@ -152,83 +181,65 @@ export function CupPlayersBody({
         </Text>
       ) : null}
 
-      <Text accessibilityRole="header" style={[styles.heading, { color: colors.muted }]} testID="cup-players-count">
-        {playerCountLine(view.participants.length, view.cap)}
-      </Text>
+      <View testID="cup-players-count">
+        <SectionLabel first>{playerCountLine(view.participants.length, view.cap)}</SectionLabel>
+      </View>
       {view.participants.length === 0 ? <Note text={PLAYERS_TEXT.empty} testID="cup-players-empty" /> : null}
-      {open && view.participants.length > 0 ? (
-        <Text style={ui.muted} testID="cup-players-role-helper">
-          {ROLE_TEXT.roleHelper}
-        </Text>
+      <View style={styles.list}>
+        {view.participants.map((player) => (
+          <PlayerRow
+            key={player.userId}
+            player={player}
+            teamName={teamName(player.teamNumber)}
+            showGroup={view.usesGroups === true}
+            onPress={
+              open && busy === null
+                ? () => {
+                    setPlaceError(null);
+                    setOpenId(player.userId);
+                  }
+                : undefined
+            }
+          />
+        ))}
+      </View>
+
+      {open && formOpen ? (
+        <CupGuestForm
+          members={view.participants}
+          team1Name={view.team1Name}
+          team2Name={view.team2Name}
+          usesGroups={view.usesGroups === true}
+          busy={busy !== null}
+          onAdd={addGuest}
+        />
       ) : null}
-      {view.participants.map((player) => (
-        <View
-          key={player.userId}
-          style={[styles.rowCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          testID={`cup-player-${player.userId}`}
-        >
-          <View style={styles.rowTop}>
-            <View style={styles.text}>
-              <Text style={[styles.name, { color: colors.text }]}>{player.name}</Text>
-              <Text style={[styles.small, { color: colors.muted }]}>
-                {player.isCaptain ? `${hcpLine(player.hcpIndex)} · ${ROLE_TEXT.captainBadge}` : hcpLine(player.hcpIndex)}
-              </Text>
-            </View>
-            {open ? (
-              <Tap
-                accessibilityRole="button"
-                accessibilityLabel={`${PLAYERS_TEXT.remove}: ${player.name}`}
-                disabled={busy !== null}
-                onPress={() => {
-                  // Kvitteringen gjelder det du gjorde sist, og det er snart fjerningen.
-                  setOwnReceipt(undefined);
-                  setError(null);
-                  setRoleError(null);
-                  onRemove(player, view.name);
-                }}
-                hitSlop={REMOVE_LINK_SLOP}
-                style={styles.link}
-                testID={`cup-player-remove-${player.userId}`}
-              >
-                <Text style={[styles.linkText, { color: colors.primary }]}>{PLAYERS_TEXT.remove}</Text>
-              </Tap>
-            ) : null}
-          </View>
-          {open ? (
-            <PlayerRoleControls
-              // Et lag lagret et annet sted skal ikke bli stående som det gamle i valgene.
-              key={`${player.teamNumber}-${player.isCaptain}`}
-              player={player}
-              team1Name={view.team1Name}
-              team2Name={view.team2Name}
-              busy={busy !== null}
-              error={roleError?.userId === player.userId ? roleError.text : null}
-              onSave={(teamNumber, isCaptain) => void saveRole(player.userId, teamNumber, isCaptain)}
-            />
-          ) : null}
-        </View>
-      ))}
+      {open && !formOpen ? (
+        <OutlinedButton
+          label={GUEST_TEXT.add}
+          disabled={busy !== null}
+          onPress={() => {
+            setOwnReceipt(null);
+            setFormOpen(true);
+          }}
+          style={styles.again}
+          testID="cup-guest-again"
+        />
+      ) : null}
 
       {open && url ? (
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="cup-share">
-          <Text style={[styles.cardTitle, { color: colors.text }]}>{PLAYERS_TEXT.shareHeading}</Text>
-          <Text style={[styles.body, { color: colors.muted }]}>{PLAYERS_TEXT.shareHelper}</Text>
-          <Tap
-            accessibilityRole="button"
-            style={ui.buttonSecondary}
-            onPress={() => shareLink(url)}
-            testID="cup-share-button"
-          >
-            <Text style={ui.buttonSecondaryText}>{SETUP_APP_TEXT.share}</Text>
-          </Tap>
+          <Text style={[text.t18, { color: colors.text }]} accessibilityRole="header">
+            {PLAYERS_TEXT.shareHeading}
+          </Text>
+          <Text style={[text.p13, styles.shareHelper, { color: colors.muted }]}>{PLAYERS_TEXT.shareHelper}</Text>
+          <OutlinedButton label={SETUP_APP_TEXT.share} onPress={() => shareLink(url)} testID="cup-share-button" />
         </View>
       ) : null}
 
       {open ? (
         <>
-          <Text accessibilityRole="header" style={[styles.heading, { color: colors.muted }]}>
-            {PLAYERS_TEXT.addHeading}
-          </Text>
+          <SectionLabel>{PLAYERS_TEXT.addHeading}</SectionLabel>
           {view.candidates.length === 0 ? (
             <Note
               text={view.participants.length > 0 ? PLAYERS_TEXT.allAdded : PLAYERS_TEXT.emptyCandidates}
@@ -247,12 +258,12 @@ export function CupPlayersBody({
           {addable.rows.map((candidate) => (
             <View
               key={candidate.userId}
-              style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              style={[styles.row, styles.candidate, { backgroundColor: colors.surface, borderColor: colors.border }]}
               testID={`cup-candidate-${candidate.userId}`}
             >
               <View style={styles.text}>
-                <Text style={[styles.name, { color: colors.text }]}>{candidate.name}</Text>
-                <Text style={[styles.small, { color: colors.muted }]}>
+                <Text style={[text.t15, { color: colors.text }]}>{candidate.name}</Text>
+                <Text style={[text.p12, { color: colors.muted }]}>
                   {candidate.pending ? PLAYERS_TEXT.pendingBadge : hcpLine(candidate.hcpIndex)}
                 </Text>
               </View>
@@ -283,7 +294,72 @@ export function CupPlayersBody({
           ) : null}
         </>
       ) : null}
+
+      {selected ? (
+        <CupPlayerSheet
+          // Lagret noen andre et nytt lag imens, skal ikke arket stå med det gamle.
+          key={`${selected.userId}-${selected.teamNumber}-${selected.groupNumber}-${selected.isCaptain}`}
+          player={selected}
+          others={view.participants.filter((player) => player.userId !== selected.userId)}
+          team1Name={view.team1Name}
+          team2Name={view.team2Name}
+          usesGroups={view.usesGroups === true}
+          busy={busy !== null}
+          error={placeError}
+          onSave={(place) => void savePlace(selected.userId, place)}
+          onRemove={() => {
+            setOpenId(null);
+            // Kvitteringen gjelder det du gjorde sist, og det er snart fjerningen.
+            setOwnReceipt(undefined);
+            setError(null);
+            onRemove(selected, view.name);
+          }}
+          onClose={() => {
+            setOpenId(null);
+            setPlaceError(null);
+          }}
+        />
+      ) : null}
     </View>
+  );
+}
+
+/** Navnet, «Gjest», og «HCP 10,9 · Furu · gruppe 1». Et trykk åpner arket mens lista er åpen. */
+function PlayerRow({
+  player,
+  teamName,
+  showGroup,
+  onPress,
+}: {
+  player: AppCupEnrolled;
+  teamName: string | null;
+  showGroup: boolean;
+  onPress?: () => void;
+}) {
+  const { colors } = useTheme();
+  const line = playerLine(player, teamName, showGroup);
+  return (
+    <Tap
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={[player.name, player.isGuest ? GUEST_TEXT.badge : null, line].filter(Boolean).join(', ')}
+      disabled={!onPress}
+      onPress={onPress}
+      style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      testID={`cup-player-${player.userId}`}
+    >
+      <View style={styles.text}>
+        <View style={styles.nameRow}>
+          <Text style={[text.t15, styles.shrink, { color: colors.text }]}>{player.name}</Text>
+          {player.isGuest ? (
+            <View style={[styles.tag, { borderColor: colors.border }]}>
+              <Text style={[styles.tagText, { color: colors.muted }]}>{GUEST_TEXT.badge}</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={[text.p12, { color: colors.muted }]}>{line}</Text>
+      </View>
+      {onPress ? <ChevronIcon direction="right" color={colors.primary} size={16} strokeWidth={2} /> : null}
+    </Tap>
   );
 }
 
@@ -301,51 +377,48 @@ function RetryButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-function Note({ text, testID }: { text: string; testID: string }) {
+function Note({ text: children, testID }: { text: string; testID: string }) {
   const { colors } = useTheme();
   return (
     <View
-      style={[
-        styles.note,
-        { backgroundColor: withAlpha(colors.accent, 0.14), borderColor: withAlpha(colors.accent, 0.5) },
-      ]}
+      style={[styles.note, { backgroundColor: colors.surface, borderColor: colors.border }]}
       testID={testID}
     >
-      <Text style={[styles.noteText, { color: colors.text }]}>{text}</Text>
+      <Text style={[text.p14, { color: colors.text }]}>{children}</Text>
     </View>
   );
 }
 
-// «Fjern» er smalere enn 44 pt, og teksten skal stå der den står.
-const REMOVE_LINK_SLOP = { left: 8, right: 8 };
+/** `busy` mens gjesten lagres. Ingen spiller har denne id-en. */
+const GUEST_BUSY = 'guest';
 
 const styles = StyleSheet.create({
-  rowCard: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 8, marginTop: 8 },
-  rowTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   center: { paddingVertical: 24, alignItems: 'center', gap: 10 },
-  heading: { fontSize: 12, fontFamily: FONTS.sansSemiBold, marginTop: 16, marginBottom: 6 },
-  note: { borderWidth: 1, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, marginTop: 4, marginBottom: 8 },
-  noteText: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },
+  // `11-gjester`: `.info`, 10 pt under det som står over.
+  note: { borderWidth: 1, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12, marginTop: 10 },
+  list: { gap: 8 },
   error: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans, paddingTop: 4 },
   row: {
-    minHeight: TAP,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 8,
+    paddingVertical: 9,
     paddingHorizontal: 12,
     borderRadius: 14,
     borderWidth: 1,
-    marginBottom: 8,
   },
-  text: { flex: 1, gap: 2 },
-  name: { ...fraunces(500, 15, 20, { multiline: true }) },
-  small: { ...interLine(12, 16), fontFamily: FONTS.sans },
-  body: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },
+  candidate: { marginBottom: 8 },
+  text: { flex: 1, minWidth: 0 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  shrink: { flexShrink: 1 },
+  tag: { borderWidth: 1, borderRadius: 99, paddingVertical: 1, paddingHorizontal: 8 },
+  tagText: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
+  again: { marginTop: 14 },
   link: { minHeight: TAP, justifyContent: 'center' },
   linkText: { fontSize: 13, fontFamily: FONTS.sansMedium, textDecorationLine: 'underline' },
-  card: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 8, marginTop: 8 },
-  cardTitle: { fontSize: 12, fontFamily: FONTS.sansSemiBold },
+  card: { borderWidth: 1, borderRadius: 16, padding: 14, marginTop: 16 },
+  shareHelper: { marginTop: 2, marginBottom: 12 },
   failure: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sans, textAlign: 'center' },
   retry: { minHeight: TAP, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, borderWidth: 1, borderRadius: 22 },
   retryText: { fontSize: 15, fontFamily: FONTS.sansSemiBold },

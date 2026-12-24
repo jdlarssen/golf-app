@@ -27,6 +27,8 @@ export type SpecificValueSheetProps = {
   onClose: () => void;
   /** «Stryk» i stableford-familien: verdien og etiketten. */
   strike?: { value: number; label: string };
+  /** Hvem og hvilket hull, der siden bak ikke sier det (#3174). */
+  title?: string;
 };
 
 const VALUES: number[] = Array.from({ length: MAX_STROKES }, (_, i) => i + 1);
@@ -38,6 +40,7 @@ export function SpecificValueSheet({
   onClear,
   onClose,
   strike,
+  title = 'Spesifikk score',
 }: SpecificValueSheetProps) {
   const { colors, hole, scheme, ui } = useTheme();
   // #1954 D3: en Modal i bunnen går under navigasjonslinja med kant til kant.
@@ -81,7 +84,7 @@ export function SpecificValueSheet({
         >
           <View style={[styles.handle, { backgroundColor: sheetGrabber(scheme) }]} />
           <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[ui.kicker, styles.kicker]} accessibilityRole="header">
-            Spesifikk score
+            {title}
           </Text>
           <View style={styles.grid}>
             {VALUES.map((v) => (

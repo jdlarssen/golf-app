@@ -81,6 +81,40 @@ export function findInRoster(
 }
 
 /**
+ * #3174: plassen til arrangøren som fører for en gruppe hen ikke spiller i. Den er
+ * ingen i rosteret, og står aldri på skjermen: hullsiden trenger en som ser på. Kortet er
+ * låst først når alle i gruppa har levert. Teen er den første spillerens (par på hullet).
+ */
+export function scribeEntry(roster: readonly RosterEntry[], userId: string): RosterEntry | undefined {
+  const playing = roster.filter((entry) => entry.withdrawn_at === null);
+  const [first] = playing;
+  if (!first) return undefined;
+  const open = playing.some((entry) => entry.submitted_at === null);
+  return {
+    ...first,
+    user_id: userId,
+    submitted_at: open ? null : first.submitted_at,
+    submitted_by_user_id: null,
+    marker_user_id: null,
+    approved_at: null,
+    player: { ...first.player, userId, teamNumber: null },
+  };
+}
+
+/** Hullene der alle i `userIds` har slag. */
+export function holesFilledForAll(
+  scores: readonly Pick<LocalScore, 'userId' | 'holeNumber' | 'strokes'>[],
+  userIds: readonly string[],
+): number[] {
+  const count = new Map<number, number>();
+  for (const row of scores) {
+    if (row.strokes === null || !userIds.includes(row.userId)) continue;
+    count.set(row.holeNumber, (count.get(row.holeNumber) ?? 0) + 1);
+  }
+  return [...count].filter(([, filled]) => userIds.length > 0 && filled === userIds.length).map(([hole]) => hole);
+}
+
+/**
  * Hvem som vises som kort på hull-siden. Regelen bor i den delte
  * `resolveFlight` (`lib/games/flightScope.ts`), samme som webbens hull-side
  * bruker (#2228): ≤4 aktive spillere eller wolf betyr én fysisk gruppe, og da

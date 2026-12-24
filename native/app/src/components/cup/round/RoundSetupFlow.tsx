@@ -8,6 +8,7 @@ import { usePreventRemove } from '@react-navigation/native';
 import { useMemo, useRef, useState, type RefObject } from 'react';
 import { ScrollView } from 'react-native';
 import type { AppCupGeneratePlan, AppCupGenerateView } from '../../../../../../lib/cup/appCupGenerateView';
+import { groupsFromNumbers, type NumberedPlayer } from '../../../../../../lib/cup/cupGroups';
 import { ROUND_TEMPLATES } from '../../../../../../lib/cup/cupTemplates';
 import {
   carrySwaps,
@@ -51,6 +52,30 @@ function seeded(seed: number): () => number {
   };
 }
 
+/**
+ * Gruppene etter numrene fra «Spillere». Har du byttet spillere her uten å lagre, gjelder
+ * byttene for alle som ikke har fått et nytt nummer siden forrige lesing.
+ */
+function groupsAfterNumbers(
+  groups: readonly DraftGroup[],
+  players: AppCupGenerateView['players'],
+  edited: AppCupGenerateView['players'] | null,
+  plan: AppCupGeneratePlan,
+  seed: number,
+): DraftGroup[] {
+  const before = new Map((edited ?? []).map((p) => [p.id, p.groupNumber ?? null]));
+  const seat = new Map(groups.flatMap((g, i) => [...g.team1, ...g.team2].map((id) => [id, i + 1] as const)));
+  const numbered = (team: 1 | 2): NumberedPlayer[] =>
+    players
+      .filter((p) => p.teamNumber === team)
+      .map((p) => {
+        const own = p.groupNumber ?? null;
+        const keepsEdit = edited !== null && before.get(p.id) === own;
+        return { id: p.id, hcpIndex: p.hcpIndex, groupNumber: keepsEdit ? (seat.get(p.id) ?? null) : own };
+      });
+  return groupsFromNumbers(groups, numbered(1), numbered(2), plan.strategy, seeded(seed));
+}
+
 const sameGame = (a: DraftGame, b: DraftGame) => JSON.stringify(a) === JSON.stringify(b);
 
 export function RoundSetupFlow({
@@ -79,10 +104,13 @@ export function RoundSetupFlow({
 
   // Runden cupen hadde da skjermen åpnet. En ny lesing skriver ikke over det du har valgt.
   const [saved] = useState(() => view.round);
+  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   const [start] = useState(() => {
-    if (!saved) return { games: [] as DraftGame[], groups: [] as DraftGroup[] };
     const hcp = new Map(view.players.map((p) => [p.id, p.hcpIndex]));
-    return draftFromSaved(saved, (id) => hcp.get(id) ?? Infinity);
+    const draft = saved
+      ? draftFromSaved(saved, (id) => hcp.get(id) ?? Infinity)
+      : { games: [] as DraftGame[], groups: [] as DraftGroup[] };
+    return { games: draft.games, groups: groupsAfterNumbers(draft.groups, view.players, null, plan, seed) };
   });
   const [page, setPage] = useState<Page>({ name: saved ? 'setup' : 'template' });
   const [template, setTemplate] = useState(plan.presetId);
@@ -97,9 +125,15 @@ export function RoundSetupFlow({
   const [asking, setAsking] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   const sending = useRef(false);
   const nextId = useRef(1);
+
+  // Tilbake fra «Spillere» kan noen ha fått et annet lag eller en annen gruppe.
+  const [readPlayers, setReadPlayers] = useState(view.players);
+  if (readPlayers !== view.players) {
+    setReadPlayers(view.players);
+    setOwnGroups(groupsAfterNumbers(ownGroups, view.players, touchedGroups ? readPlayers : null, plan, seed));
+  }
 
   const { groups, left, noTeam } = useMemo(() => {
     const team1 = view.players.filter((p) => p.teamNumber === 1);

@@ -39,10 +39,10 @@ export function Label({ children }: { children: string }) {
 }
 
 /** Overskriften over et kort. */
-export function SectionLabel({ children }: { children: string }) {
+export function SectionLabel({ children, first = false }: { children: string; first?: boolean }) {
   const { colors } = useTheme();
   return (
-    <Text style={[styles.section, { color: colors.muted }]} accessibilityRole="header">
+    <Text style={[styles.section, first && styles.sectionFirst, { color: colors.muted }]} accessibilityRole="header">
       {children}
     </Text>
   );
@@ -207,12 +207,17 @@ export function DoorRow({
 
 export function PrimaryButton({
   label,
+  icon,
+  accessibilityLabel,
   onPress,
   disabled = false,
   busy = false,
   testID,
 }: {
   label: string;
+  icon?: ReactNode;
+  /** Når flere like knapper står på siden. */
+  accessibilityLabel?: string;
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
@@ -222,13 +227,51 @@ export function PrimaryButton({
   return (
     <Tap
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={onPress}
       style={[styles.button, { backgroundColor: colors.primary }, (disabled || busy) && styles.dimmed]}
       testID={testID}
     >
-      <Text style={[styles.buttonText, { color: colors.onPrimary }]} maxFontSizeMultiplier={WORD_CAP}>
+      {icon}
+      <Text style={[styles.buttonText, icon ? styles.shrink : null, { color: colors.onPrimary }]} maxFontSizeMultiplier={WORD_CAP}>
+        {label}
+      </Text>
+    </Tap>
+  );
+}
+
+/** Knappen med bare kant (`.btn.sec`). `small`: to ved siden av hverandre, 15 pt. */
+export function OutlinedButton({
+  label,
+  accessibilityLabel,
+  onPress,
+  disabled = false,
+  small = false,
+  style,
+  testID,
+}: {
+  label: string;
+  accessibilityLabel?: string;
+  onPress: () => void;
+  disabled?: boolean;
+  small?: boolean;
+  style?: object;
+  testID: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Tap
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.button, styles.outlined, { borderColor: colors.primary }, disabled && styles.dimmed, style]}
+      testID={testID}
+    >
+      <Text style={[styles.buttonText, small && styles.buttonTextSmall, { color: colors.primary }]} maxFontSizeMultiplier={WORD_CAP}>
         {label}
       </Text>
     </Tap>
@@ -366,6 +409,8 @@ const styles = StyleSheet.create({
   sub: { marginTop: 4 },
   label: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sansSemiBold, marginTop: 16, marginBottom: 6 },
   section: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sansSemiBold, marginTop: 18, marginBottom: 6 },
+  // Øverst på siden, rett under tittelen.
+  sectionFirst: { marginTop: 12 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: {
     minHeight: TAP,
@@ -394,11 +439,15 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 16,
     paddingVertical: 8,
+    flexDirection: 'row',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  shrink: { flexShrink: 1 },
   outlined: { borderWidth: 1 },
   buttonText: { ...interLine(16, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold, textAlign: 'center' },
+  buttonTextSmall: interLine(15, 20, { multiline: true }),
   dimmed: { opacity: 0.45 },
   link: { minHeight: TAP, justifyContent: 'center' },
   linkCentered: { alignItems: 'center' },

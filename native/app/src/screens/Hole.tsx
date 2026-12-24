@@ -146,7 +146,14 @@ import { displayName, shortDisplayNames, shortNamesByUserId } from '../lib/displ
 import { TEE_STARTER_TEXT, teeHint } from '../lib/holesCopy';
 import { nameLookup } from '../lib/leaderboardModel';
 import { seatRoundStrokes, showsRoundStrokes } from '../lib/groupStrokes';
-import { findInRoster, resolveFlight, toRoster, type RosterEntry } from '../lib/roster';
+import {
+  findInRoster,
+  holesFilledForAll,
+  resolveFlight,
+  scribeEntry,
+  toRoster,
+  type RosterEntry,
+} from '../lib/roster';
 import { isGameOrganiser } from '../lib/gameOrganiser';
 import { reopenHint } from '../lib/rosterCopy';
 import { teeShotLabelOrder, teeShotMinimum, teeShotTeams } from '../lib/teeShotTeams';
@@ -391,7 +398,12 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
     );
   }
 
-  const me = findInRoster(toRoster(bundle.players), userId);
+  const roster = toRoster(bundle.players);
+  const own = findInRoster(roster, userId);
+  // #3174: arrangøren fører for en gruppe hen ikke spiller i. Retten er RLS (0276);
+  // parameteren sier bare hvordan siden tegnes.
+  const scribe = !own && bundle.game.isRoundCard ? route.params.scribe : undefined;
+  const me = own ?? (scribe ? scribeEntry(roster, userId) : undefined);
   const hole = bundle.holes.find((h) => h.holeNumber === holeNumber);
 
   if (!me || !hole) {
@@ -412,6 +424,7 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
       userId={userId}
       bundle={bundle}
       me={me}
+      scribe={scribe !== undefined}
       hole={hole}
       scores={scores}
       scoresLoaded={scoresLoaded}
@@ -428,7 +441,11 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
       goToHole={goToHole}
       stripMeasure={stripMeasure}
       onStripMeasure={rememberStrip}
-      onSubmit={() => openOrReturn(navigation, 'Scorecard', { gameId })}
+      onSubmit={() =>
+        scribe
+          ? openOrReturn(navigation, 'CupGroupCard', { ...scribe, gameId })
+          : openOrReturn(navigation, 'Scorecard', { gameId })
+      }
     />
   );
 }
@@ -490,6 +507,7 @@ function HoleView({
   userId,
   bundle,
   me,
+  scribe,
   hole,
   scores,
   scoresLoaded,
@@ -509,6 +527,8 @@ function HoleView({
   userId: string;
   bundle: GameBundle;
   me: RosterEntry;
+  /** #3174: arrangøren fører uten å spille. `me` er da ingen i gruppa. */
+  scribe: boolean;
   hole: BundleHole;
   scores: LocalScore[];
   /** SQLite er lest minst én gang (`useLocalScores`). */
@@ -591,6 +611,8 @@ function HoleView({
   // Delte hull er ikke det samme som felles levering: i Patsome deler laget hull
   // 7–18, men hver spiller leverer sitt eget kort (#2751).
   const teamDelivers = myCaptainId != null && deliveryCoversWholeTeam(mode);
+  // Arrangøren leverer ikke for gruppa. Siste hull fører til gruppas scorekort.
+  const deliverLabel = scribe ? 'Til scorekortet' : teamDelivers ? 'Lever lagets kort' : 'Lever scorekort';
   const nameOf = nameLookup(bundle.players);
   // #2580: lagene i flighten med utslagsvalg (scramble: ett per lagkort,
   // shamble: flightens lag), i samme rekkefølge som på nettet. Lagkortets
@@ -603,7 +625,10 @@ function HoleView({
   const myCard = findMyTeamCard(teamCards, userId);
   // Hull-stripen teller radene JEG fører i: lagets i de kollapsede modiene,
   // mine egne ellers. Den delte regelen svarer per hull.
-  const myFilled = filledHolesForOwner(scores, mode, userId, myCaptainId);
+  // Den som fører for en hel gruppe, er ferdig med hullet når alle fire har slag.
+  const myFilled = scribe
+    ? holesFilledForAll(scores, flight.map((entry) => entry.user_id))
+    : filledHolesForOwner(scores, mode, userId, myCaptainId);
   // #2752: hullene spillet eier, og hele runden spilleren blar i. For et vanlig
   // spill er de like. Siste hull i runden er også det «av N» står for.
   const ownHoles = gameHoleNumbers(bundle.game);
@@ -1122,6 +1147,8 @@ function HoleView({
           <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.muted} testID="hole-locked">
             {bundle.game.status !== 'active'
               ? 'Spillet er ikke aktivt. Føringen er låst.'
+              : scribe
+                ? 'Alle kortene i gruppa er levert. Føringen er låst.'
               : collapsed
                 ? `Lagkortet er levert. Føringen er låst. ${reopenHint(isGameOrganiser(bundle.game, userId))}`
                 : `Kortet ditt er levert. Føringen er låst. ${reopenHint(isGameOrganiser(bundle.game, userId))}`}
@@ -1143,16 +1170,18 @@ function HoleView({
 
         {/* #2283 (Sidekonk-hullet H1): sidekonkurransen på hullet, under Wolf
             og over flighthodet. Raden åpner arket der flighten melder inn. */}
-        <HoleSideContests
-          gameId={gameId}
-          holeNumber={holeNumber}
-          userId={userId}
-          bundle={bundle}
-          roster={roster}
-          flight={flight}
-          par={par}
-          online={online}
-        />
+        {scribe ? null : (
+          <HoleSideContests
+            gameId={gameId}
+            holeNumber={holeNumber}
+            userId={userId}
+            bundle={bundle}
+            roster={roster}
+            flight={flight}
+            par={par}
+            online={online}
+          />
+        )}
 
         </View>
 
@@ -1274,7 +1303,7 @@ function HoleView({
               {/* Begge veier går til Scorecard — kø-vakta og hull-dialogen har ett
                   hjem der (#1918). */}
               <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.buttonText}>
-                {teamDelivers ? 'Lever lagets kort' : 'Lever scorekort'}
+                {deliverLabel}
               </Text>
             </Tap>
           )
@@ -1339,9 +1368,7 @@ function HoleView({
                 ? 'Neste hull'
                 : bridge
                   ? bridgeLabel(bridge.holeNumber)
-                  : teamDelivers
-                    ? 'Lever lagets kort'
-                    : 'Lever scorekort'
+                  : deliverLabel
             }
             countdown={countdownOn ? { hole: holeNumber + 1, ms: AUTO_NEXT_MS } : null}
             onStay={() => setStayHere(true)}

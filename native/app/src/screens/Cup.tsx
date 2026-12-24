@@ -34,6 +34,7 @@ import {
   matchesSummary,
   pointsHeader,
 } from '../lib/cupCopy';
+import { LINKS_TEXT } from '../lib/cupLinksCopy';
 import { FINISH_TEXT, MANAGE_APP_TEXT } from '../lib/cupManageCopy';
 import { playerCountLine, SETUP_APP_TEXT } from '../lib/cupSetupCopy';
 import { DELETE_TEXT } from '../lib/cupDeleteCopy';
@@ -233,6 +234,15 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
           text={MANAGE_APP_TEXT.roomLink}
           onPress={() => openOrReturn(navigation, 'CupManage', { cupId })}
           testID="cup-open-manage"
+        />
+      ) : null}
+      {/* #3174: en runde bygget av matcher har én føringslenke per gruppe, også før start. */}
+      {view.canManage && !stale && !finished && (view.live?.groups.length ?? 0) > 0 ? (
+        <Door
+          text={LINKS_TEXT.title}
+          sub={LINKS_TEXT.doorSub}
+          onPress={() => openOrReturn(navigation, 'CupScoringLinks', { cupId, cupName: view.name })}
+          testID="cup-open-links"
         />
       ) : null}
       {draft && view.canManage && !stale ? (

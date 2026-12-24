@@ -15,6 +15,7 @@ import type {
   AppCupJoinView,
   AppCupParticipantsView,
   AppCupSetupView,
+  CupGuestBody,
   CupSetupCreateBody,
   CupSetupPlanBody,
 } from '../../../../lib/cup/appCupSetupView';
@@ -89,6 +90,11 @@ export function addCupParticipant(cupId: string, userId: string) {
   return send(`${base(cupId)}/participants`, 'POST', { userId });
 }
 
+/** Lager gjesten og setter den på lista, med lag og gruppe, i ett kall (#3174). */
+export function addCupGuest(cupId: string, guest: CupGuestBody) {
+  return send(`${base(cupId)}/participants/guest`, 'POST', guest);
+}
+
 export function removeCupParticipant(cupId: string, userId: string) {
   return send(`${base(cupId)}/participants/${encodeURIComponent(userId)}`, 'DELETE');
 }
@@ -154,7 +160,7 @@ export function startCup(cupId: string): Promise<CupSetupResult> {
 export function setCupParticipantRole(
   cupId: string,
   userId: string,
-  body: { teamNumber: 1 | 2 | null; isCaptain: boolean },
+  body: { teamNumber: 1 | 2 | null; isCaptain: boolean; groupNumber?: number | null },
 ): Promise<CupSetupResult> {
   return send(`${base(cupId)}/participants/${encodeURIComponent(userId)}/role`, 'POST', body);
 }

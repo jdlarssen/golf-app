@@ -67,6 +67,8 @@ export type AppCupParticipantsView = {
   /** `null`: a club cup or a global admin, with no cap. */
   cap: number | null;
   participants: AppCupEnrolled[];
+  /** #3174: the cup is a round of matches, so a player's group is a choice. */
+  usesGroups: boolean;
   /** Empty once the cup has started: the list is locked then. */
   candidates: AppCupCandidate[];
 };

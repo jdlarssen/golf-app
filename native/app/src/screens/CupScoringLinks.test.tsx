@@ -1,0 +1,145 @@
+// #3174: «Føringslenker» (Type C). Hvilke lenker som virker, avgjør serveren. Her låses hva
+// hver tilstand viser, hva knappene sender, og at lenken bare går til delingsarket.
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Share } from 'react-native';
+import type { ScoringLinkGroup } from '../../../../lib/scoringLink/linkGroup';
+import { createScoringLink, fetchScoringLinks, turnOffScoringLink } from '../data/scoringLinks';
+import type { ScreenProps } from '../navigation';
+import { CupScoringLinks } from './CupScoringLinks';
+
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('../data/scoringLinks', () => ({
+  fetchScoringLinks: jest.fn(),
+  createScoringLink: jest.fn(async () => ({ ok: true })),
+  turnOffScoringLink: jest.fn(async () => ({ ok: true })),
+}));
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+}));
+
+const URL = 'https://tornygolf.no/foring#nokkel';
+const group = (over: Partial<ScoringLinkGroup> = {}): ScoringLinkGroup => ({
+  gameId: 'g1',
+  group: 'Gruppe 1',
+  active: true,
+  finished: false,
+  players: ['Selma', 'Aksel', 'Tuva', 'Even'],
+  link: { url: URL, createdAt: '2026-06-01T10:00:00Z' },
+  hadLink: true,
+  linkStrokes: [],
+  nextHole: 11,
+  ...over,
+});
+const OFF = { link: null };
+
+const answer = (...groups: ScoringLinkGroup[]) =>
+  (fetchScoringLinks as jest.Mock).mockResolvedValue({ ok: true, groups });
+
+async function renderLinks() {
+  const navigation = {
+    navigate: jest.fn(),
+    popTo: jest.fn(),
+    setOptions: jest.fn(),
+    getState: () => ({ index: 1, routes: [{ name: 'Cup', params: { cupId: 'c1' } }, { name: 'CupScoringLinks', params: { cupId: 'c1' } }] }),
+  };
+  await render(
+    <CupScoringLinks
+      {...({ navigation, route: { key: 'l', name: 'CupScoringLinks', params: { cupId: 'c1', cupName: 'Vårcupen' } } } as unknown as ScreenProps<'CupScoringLinks'>)}
+    />,
+  );
+  return navigation;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('CupScoringLinks', () => {
+  it('en lenke som virker: del, slå av og lag ny', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    answer(group());
+    await renderLinks();
+    expect(screen.getByTestId('cup-link-state-g1')).toHaveTextContent('På');
+    expect(screen.getByTestId('cup-link-group-g1')).toHaveTextContent(/Selma, Aksel, Tuva og Even/);
+    expect(screen.getByTestId('cup-link-before-g1')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('cup-link-share-g1'));
+    expect(share).toHaveBeenCalledWith({ message: URL });
+    await fireEvent.press(screen.getByTestId('cup-link-replace-g1'));
+    expect(createScoringLink).toHaveBeenCalledWith('c1', 'g1', true);
+    await fireEvent.press(screen.getByTestId('cup-link-off-g1'));
+    expect(turnOffScoringLink).toHaveBeenCalledWith('c1', 'g1');
+    share.mockRestore();
+  });
+
+  it('nøkkelen står aldri på skjermen', async () => {
+    answer(group());
+    await renderLinks();
+    expect(screen.queryByText(/nokkel/)).toBeNull();
+    expect(screen.queryByLabelText(/nokkel/)).toBeNull();
+  });
+
+  it('avslått: det står hva som skjer med slagene, og en ny lenke erstatter ingen', async () => {
+    answer(group(OFF));
+    await renderLinks();
+    expect(screen.getByTestId('cup-link-state-g1')).toHaveTextContent('Av');
+    expect(screen.getByTestId('cup-link-group-g1')).toHaveTextContent(/Slagene som er ført, blir stående/);
+    expect(screen.queryByTestId('cup-link-before-g1')).toBeNull();
+    await fireEvent.press(screen.getByTestId('cup-link-make-g1'));
+    expect(createScoringLink).toHaveBeenCalledWith('c1', 'g1', false);
+  });
+
+  it('aldri laget og avsluttet har hver sin tekst', async () => {
+    answer(group({ ...OFF, hadLink: false }), group({ ...OFF, gameId: 'g2', group: 'Gruppe 2', active: false, finished: true }));
+    await renderLinks();
+    expect(screen.getByTestId('cup-link-make-g1')).toHaveTextContent('Lag lenke');
+    expect(screen.queryByTestId('cup-link-make-g2')).toBeNull();
+    expect(screen.queryByTestId('cup-link-score-g2')).toBeNull();
+    expect(screen.getByTestId('cup-link-card-g2')).toBeTruthy();
+  });
+
+  it('dørene: føring på neste hull, og scorekortet med antall slag fra lenken', async () => {
+    const stroke = { userId: 'u', hole: 11, clientUpdatedAt: 'x' };
+    answer(group({ linkStrokes: [stroke, { ...stroke, hole: 12 }] }));
+    const navigation = await renderLinks();
+    await fireEvent.press(screen.getByTestId('cup-link-score-g1'));
+    expect(navigation.navigate).toHaveBeenCalledWith('Hole', {
+      gameId: 'g1',
+      holeNumber: 11,
+      scribe: { cupId: 'c1', cupName: 'Vårcupen', group: 'Gruppe 1' },
+    });
+    expect(screen.getByTestId('cup-link-card-g1')).toHaveTextContent('Scorekortet til gruppe 12 slag er ført via lenken');
+    await fireEvent.press(screen.getByTestId('cup-link-card-g1'));
+    expect(navigation.navigate).toHaveBeenCalledWith('CupGroupCard', { cupId: 'c1', cupName: 'Vårcupen', gameId: 'g1', group: 'Gruppe 1' });
+  });
+
+  it('et nei står ved gruppa, og lenkene leses på nytt', async () => {
+    answer(group(), group({ gameId: 'g2' }));
+    (turnOffScoringLink as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
+    await renderLinks();
+    await fireEvent.press(screen.getByTestId('cup-link-off-g2'));
+    expect(screen.getByTestId('cup-link-error-g2')).toHaveTextContent(/Du trenger nett/);
+    expect(screen.queryByTestId('cup-link-error-g1')).toBeNull();
+    expect(fetchScoringLinks).toHaveBeenCalledTimes(2);
+  });
+
+  it('er lesingen etterpå borte, deles ikke lenken fra før', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    answer(group());
+    await renderLinks();
+    (fetchScoringLinks as jest.Mock).mockResolvedValue({ ok: false, reason: 'offline' });
+    await fireEvent.press(screen.getByTestId('cup-link-replace-g1'));
+    expect(screen.getByTestId('cup-links-stale')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('cup-link-share-g1'));
+    expect(share).not.toHaveBeenCalled();
+    share.mockRestore();
+  });
+
+  it('den som ikke styrer cupen: en setning, uten «Prøv igjen»', async () => {
+    (fetchScoringLinks as jest.Mock).mockResolvedValue({ ok: false, reason: 'not_manager' });
+    await renderLinks();
+    expect(screen.getByTestId('cup-links-failed')).toHaveTextContent('Det er arrangøren som deler lenkene.');
+    expect(screen.queryByTestId('cup-links-retry')).toBeNull();
+  });
+});

@@ -53,6 +53,7 @@ import { DELETE_TEXT } from './lib/cupDeleteCopy';
 import { LINEUP_TEXT } from './lib/cupLineupCopy';
 import { JOIN_TEXT, PLAYERS_TEXT, REMOVE_TEXT, SETUP_APP_TEXT } from './lib/cupSetupCopy';
 import { ROUND_TEXT } from './lib/roundSetupCopy';
+import { cardTitle, LINKS_TEXT } from './lib/cupLinksCopy';
 import { FINISH_TEXT, MANAGE_APP_TEXT, SIDE_AWARD_TEXT, SWAP_TEXT, WITHDRAW_TEXT, type CupManageNotice } from './lib/cupManageCopy';
 import { LEAGUE_CARD_TEXT, LEAGUE_JOIN_TEXT, LEAGUE_TEXT } from './lib/leagueCopy';
 import { APP_NAME_FALLBACK } from './lib/loginCopy';
@@ -102,6 +103,8 @@ import { CupDeleteSession } from './screens/CupDeleteSession';
 import { CupRemovePlayer } from './screens/CupRemovePlayer';
 import { CupSideAwards } from './screens/CupSideAwards';
 import { CupSwapPlayer } from './screens/CupSwapPlayer';
+import { CupGroupCard } from './screens/CupGroupCard';
+import { CupScoringLinks } from './screens/CupScoringLinks';
 import { CupWithdraw } from './screens/CupWithdraw';
 import { League } from './screens/League';
 import { LeagueJoin } from './screens/LeagueJoin';
@@ -158,7 +161,14 @@ export type RootStackParamList = {
    * skjermens feilgrense har avmontert siden. Uten dem (fra et varsel) står
    * midten tom.
    */
-  Hole: { gameId: string; holeNumber: number; gameName?: string; topLine?: string };
+  Hole: {
+    gameId: string;
+    holeNumber: number;
+    gameName?: string;
+    topLine?: string;
+    /** #3174: arrangøren fører for en gruppe hen ikke spiller i. Siste hull fører til gruppas scorekort. */
+    scribe?: { cupId: string; cupName: string; group: string | null };
+  };
   Scorecard: { gameId: string };
   /**
    * #3113: kortene etter runden, fra «Scorekort» på rundesiden og raden på
@@ -335,6 +345,10 @@ export type RootStackParamList = {
   };
   /** #2752: arrangørens rom. `notice` er kvitteringen etter et trekk eller bytte. */
   CupManage: { cupId: string; notice?: CupManageNotice };
+  /** #3174: føringslenkene, én per gruppe. */
+  CupScoringLinks: { cupId: string; cupName: string };
+  /** #3174: scorekortet til én gruppe, med slagene fra lenken merket. */
+  CupGroupCard: { cupId: string; cupName: string; gameId: string; group: string | null };
   /** #2752: trekk og angring. Uten `userId`: spilleren trekker seg selv. */
   CupWithdraw: { cupId: string; userId?: string };
   /** #2752: bytte av spiller i en kamp. */
@@ -798,6 +812,16 @@ export function RootNavigator() {
             name="CupManage"
             component={CupManage}
             options={kickerHeader(MANAGE_APP_TEXT.kicker, MANAGE_APP_TEXT.kicker)}
+          />
+          <Stack.Screen
+            name="CupScoringLinks"
+            component={CupScoringLinks}
+            options={({ route }) => kickerHeader(route.params.cupName, LINKS_TEXT.title)}
+          />
+          <Stack.Screen
+            name="CupGroupCard"
+            component={CupGroupCard}
+            options={({ route }) => kickerHeader(route.params.cupName, cardTitle(route.params.group))}
           />
           <Stack.Screen
             name="CupWithdraw"

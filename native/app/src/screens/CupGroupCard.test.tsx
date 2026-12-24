@@ -1,0 +1,152 @@
+// #3174: scorekortet til en gruppe (Type C, kriterium 14). Hvilke slag som kom via lenken,
+// sier serveren. Her låses at rammen følger slaget, og at en retting går gjennom køen.
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fetchScoringLinks } from '../data/scoringLinks';
+import { drainQueue } from '../data/syncWorker';
+import { writeScore } from '../data/writeScore';
+import type { ScreenProps } from '../navigation';
+import { CupGroupCard } from './CupGroupCard';
+
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('../session', () => ({ useSession: () => ({ userId: 'arr' }) }));
+jest.mock('../data/scoringLinks', () => ({ fetchScoringLinks: jest.fn() }));
+jest.mock('../data/syncWorker', () => ({ drainQueue: jest.fn(async () => ({})) }));
+jest.mock('../data/writeScore', () => ({ writeScore: jest.fn(async () => ({})) }));
+jest.mock('../lib/useScoreCatchUp', () => ({ useScoreCatchUp: () => ({ seedFailed: false }) }));
+jest.mock('../lib/useGameData', () => ({
+  useGameBundle: () => ({ bundle: mockBundle, loading: false, refresh: jest.fn() }),
+  useLocalScores: () => ({ scores: mockScores, reload: jest.fn(async () => {}), loaded: true }),
+}));
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+}));
+
+const player = (userId: string, name: string, teamNumber: number, over: Record<string, unknown> = {}) => ({
+  userId,
+  name,
+  nickname: null,
+  teamNumber,
+  teeGender: 'mens',
+  submittedAt: null,
+  withdrawnAt: null,
+  ...over,
+});
+const bundle = (status = 'active', over: Record<string, unknown> = {}) => ({
+  game: { id: 'g1', status, isRoundCard: true, holeRange: { from: 1, to: 18 }, sourceGameId: null },
+  players: [player('tuva', 'Tuva Lie', 2, over), player('selma', 'Selma Haugen', 1), player('per', 'Per Borte', 1, { withdrawnAt: 'x' })],
+  holes: Array.from({ length: 18 }, (_, i) => ({ holeNumber: i + 1, parMens: 4, parLadies: 5, parJuniors: 4, strokeIndex: i + 1 })),
+});
+const score = (userId: string, holeNumber: number, strokes: number | null, clientUpdatedAt: string) => ({
+  id: `g1#${userId}#${holeNumber}`,
+  gameId: 'g1',
+  userId,
+  holeNumber,
+  strokes,
+  putts: null,
+  enteredBy: 'x',
+  clientUpdatedAt,
+});
+let mockBundle: ReturnType<typeof bundle>;
+let mockScores: ReturnType<typeof score>[];
+
+async function renderCard() {
+  await render(
+    <CupGroupCard
+      {...({
+        navigation: { setOptions: jest.fn() },
+        route: { key: 'k', name: 'CupGroupCard', params: { cupId: 'c1', cupName: 'Vårcupen', gameId: 'g1', group: 'Gruppe 1' } },
+      } as unknown as ScreenProps<'CupGroupCard'>)}
+    />,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockBundle = bundle();
+  // Serveren og telefonen skriver samme øyeblikk på hver sin måte.
+  mockScores = [
+    score('tuva', 11, 5, '2026-06-01T10:00:00.000Z'),
+    score('selma', 11, 4, '2026-06-01T10:05:00.000Z'),
+    score('tuva', 12, null, '2026-06-01T10:06:00.000Z'),
+  ];
+  (fetchScoringLinks as jest.Mock).mockResolvedValue({
+    ok: true,
+    groups: [
+      {
+        gameId: 'g1',
+        linkStrokes: [
+          { userId: 'tuva', hole: 11, clientUpdatedAt: '2026-06-01T10:00:00+00:00' },
+          { userId: 'selma', hole: 11, clientUpdatedAt: '2026-06-01T10:00:00+00:00' },
+          { userId: 'tuva', hole: 12, clientUpdatedAt: '2026-06-01T10:06:00+00:00' },
+        ],
+      },
+    ],
+  });
+});
+
+describe('CupGroupCard', () => {
+  it('rammer inn slaget lenken førte, ikke det som er rettet eller fjernet etterpå', async () => {
+    await renderCard();
+    expect(screen.getByTestId('cup-group-link-tuva-11')).toHaveTextContent('5');
+    expect(screen.queryByTestId('cup-group-link-selma-11')).toBeNull();
+    expect(screen.queryByTestId('cup-group-link-tuva-12')).toBeNull();
+    expect(screen.getByTestId('cup-group-card-legend')).toHaveTextContent('Ført via lenken: 1 slag på hull 11');
+    expect(screen.getByTestId('cup-group-cell-tuva-11').props.accessibilityLabel).toBe('Tuva, hull 11: 5, ført via lenken');
+  });
+
+  it('åpner på halvdelen gruppa er på, uten den som har trukket seg', async () => {
+    await renderCard();
+    expect(screen.queryByTestId('cup-group-cell-tuva-1')).toBeNull();
+    expect(screen.queryByTestId('cup-group-cell-per-11')).toBeNull();
+    await fireEvent.press(screen.getByTestId('cup-group-card-front'));
+    expect(screen.getByTestId('cup-group-cell-tuva-1')).toHaveTextContent('–');
+  });
+
+  it('et trykk retter tallet, som arrangøren, gjennom køen', async () => {
+    await renderCard();
+    await fireEvent.press(screen.getByTestId('cup-group-cell-tuva-11'));
+    expect(screen.getByTestId('specific-value-sheet')).toHaveTextContent(/Tuva · hull 11/);
+    await fireEvent.press(screen.getByTestId('specific-value-6'));
+    expect(writeScore).toHaveBeenCalledWith({ gameId: 'g1', userId: 'tuva', holeNumber: 11, strokes: 6, enteredBy: 'arr' });
+    expect(drainQueue).toHaveBeenCalled();
+  });
+
+  it('feiler lagringen, står det', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    (writeScore as jest.Mock).mockRejectedValueOnce(new Error('full'));
+    await renderCard();
+    await fireEvent.press(screen.getByTestId('cup-group-cell-tuva-11'));
+    await fireEvent.press(screen.getByTestId('specific-value-6'));
+    expect(screen.getByTestId('cup-group-card-save-failed')).toBeTruthy();
+    expect(drainQueue).not.toHaveBeenCalled();
+  });
+
+  it('et levert kort er låst, de andre ikke', async () => {
+    mockBundle = bundle('active', { submittedAt: '2026-06-01T14:00:00Z' });
+    await renderCard();
+    expect(screen.getByTestId('cup-group-card-locked')).toHaveTextContent('Kortet til Tuva er levert og kan ikke rettes her.');
+    await fireEvent.press(screen.getByTestId('cup-group-cell-tuva-11'));
+    expect(screen.queryByTestId('specific-value-sheet')).toBeNull();
+    await fireEvent.press(screen.getByTestId('cup-group-cell-selma-11'));
+    expect(screen.getByTestId('specific-value-sheet')).toBeTruthy();
+  });
+
+  it.each([
+    ['scheduled', /når runden har startet/],
+    ['finished', /Runden er avsluttet/],
+  ])('%s: tallene står, og kan ikke rettes', async (status, line) => {
+    mockBundle = bundle(status);
+    await renderCard();
+    expect(screen.getByTestId('cup-group-card-locked')).toHaveTextContent(line);
+    await fireEvent.press(screen.getByTestId('cup-group-cell-tuva-11'));
+    expect(screen.queryByTestId('specific-value-sheet')).toBeNull();
+  });
+
+  it('uten svar om lenken står kortet, og det sies fra', async () => {
+    (fetchScoringLinks as jest.Mock).mockResolvedValue({ ok: false, reason: 'offline' });
+    await renderCard();
+    expect(screen.getByTestId('cup-group-cell-tuva-11')).toHaveTextContent('5');
+    expect(screen.getByTestId('cup-group-card-marks-failed')).toBeTruthy();
+  });
+});

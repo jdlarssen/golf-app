@@ -51,6 +51,7 @@ describe('buildAppCupParticipantsView', () => {
     const view = buildAppCupParticipantsView({
       cup: { ...CUP, short_id: 'abcd2345' },
       cap: 40,
+      presetId: 'fourball-singler',
       participants: [{ userId: 'a', name: 'A', hcpIndex: 1, teamNumber: null, isCaptain: false, groupNumber: null, isGuest: false }],
       candidates: [
         { userId: 'a', name: 'A', hcpIndex: 1, pending: false },
@@ -59,5 +60,12 @@ describe('buildAppCupParticipantsView', () => {
     });
     expect(view.candidates.map((c) => c.userId)).toEqual(['b']);
     expect(view).toMatchObject({ shortId: 'abcd2345', cap: 40, team1Name: 'Nord' });
+  });
+
+  it('gruppa er et valg bare når cupen er en runde av matcher', () => {
+    const usesGroups = (presetId: string | null) =>
+      buildAppCupParticipantsView({ cup: { ...CUP, short_id: 'x' }, cap: null, presetId, participants: [], candidates: [] })
+        .usesGroups;
+    expect(['fourball-singler', 'klassisk', null].map(usesGroups)).toEqual([true, false, false]);
   });
 });

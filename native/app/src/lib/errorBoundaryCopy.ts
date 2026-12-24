@@ -75,6 +75,8 @@ const VARIANT_BY_ROUTE = {
   Terminliste: 'default',
   Cup: 'default',
   CupManage: 'default',
+  CupScoringLinks: 'default',
+  CupGroupCard: 'default',
   CupWithdraw: 'default',
   CupSwapPlayer: 'default',
   CupSideAwards: 'default',

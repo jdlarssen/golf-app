@@ -88,6 +88,8 @@ const PARENT: Partial<Record<keyof RootStackParamList, keyof RootStackParamList>
   TeamSlotPicker: 'TeamPage',
   Cup: 'Home',
   CupManage: 'Cup',
+  CupScoringLinks: 'Cup',
+  CupGroupCard: 'CupScoringLinks',
   CupWithdraw: 'Cup',
   CupSwapPlayer: 'CupManage',
   CupSideAwards: 'CupManage',

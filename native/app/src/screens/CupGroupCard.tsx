@@ -1,0 +1,277 @@
+// #3174: scorekortet til én gruppe, for arrangøren (`10-arrangorens-lenker`). Hvert tall
+// som kom via føringslenken, har ramme, og et trykk på et tall retter det.
+//
+// Tallene er telefonens egne rader, som på hullsiden: seedet, fulgt i sanntid, og rettet
+// med `writeScore` og køen. Hvilke som kom via lenken, sier serveren, med slagets egen
+// klokke. Rammen står bare mens raden er det slaget, så en retting mister den med en gang,
+// også uten nett. Retten til å føre er RLS (0276), ikke denne skjermen.
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { LinkStroke } from '../../../../lib/scoringLink/linkGroup';
+import { Card, OutlinedButton, PageHead, Pills, text } from '../components/cup/round/parts';
+import { SpecificValueSheet } from '../components/hole/SpecificValueSheet';
+import { kickerHeader } from '../components/KickerHeader';
+import { Tap } from '../components/Tap';
+import type { LocalScore } from '../data/db';
+import { fetchScoringLinks } from '../data/scoringLinks';
+import { drainQueue } from '../data/syncWorker';
+import { writeScore } from '../data/writeScore';
+import { cardTitle, GROUP_CARD_TEXT, legendLine, LINKS_TEXT, submittedLine } from '../lib/cupLinksCopy';
+import { shortNamesByUserId } from '../lib/display';
+import { formatMessage } from '../lib/kavalkadeCopy';
+import { gameHoles } from '../lib/segmentRound';
+import { parForPlayer } from '../../../../lib/games/parDisplay';
+import type { ScoringGender } from '../../../../lib/scoring/modes/types';
+import { useGameBundle, useLocalScores } from '../lib/useGameData';
+import { useLatestLoad } from '../lib/useLatestLoad';
+import { useScoreCatchUp } from '../lib/useScoreCatchUp';
+import type { ScreenProps } from '../navigation';
+import { useSession } from '../session';
+import { FONTS, fraunces, interLine, useTheme } from '../theme';
+
+const POLL_MS = 4000;
+type Half = 'front' | 'back';
+
+/** Radene som fortsatt er slaget lenken førte. Øyeblikk sammenlignes, ikke strenger. */
+function markedCells(strokes: readonly LinkStroke[], scores: readonly LocalScore[]): Set<string> {
+  const key = (userId: string, hole: number) => `${userId}#${hole}`;
+  const at = new Map(strokes.map((stroke) => [key(stroke.userId, stroke.hole), Date.parse(stroke.clientUpdatedAt)]));
+  return new Set(
+    scores
+      .filter((row) => row.strokes !== null && at.get(key(row.userId, row.holeNumber)) === Date.parse(row.clientUpdatedAt))
+      .map((row) => key(row.userId, row.holeNumber)),
+  );
+}
+
+export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>) {
+  const { colors, ui } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { userId } = useSession();
+  const { cupId, cupName, gameId, group } = route.params;
+  const { bundle, loading, refresh } = useGameBundle(gameId);
+  const { scores, reload } = useLocalScores(gameId, POLL_MS);
+  useScoreCatchUp(gameId, reload, { live: true });
+  const [strokes, setStrokes] = useState<LinkStroke[]>([]);
+  const [marksFailed, setMarksFailed] = useState(false);
+  const [pulling, setPulling] = useState(false);
+  const [ownHalf, setOwnHalf] = useState<Half | null>(null);
+  const [cell, setCell] = useState<{ userId: string; hole: number } | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const title = cardTitle(group);
+
+  useLayoutEffect(() => {
+    navigation.setOptions(kickerHeader(cupName, title));
+  }, [navigation, cupName, title]);
+
+  const latest = useLatestLoad();
+  const loadMarks = useCallback(async () => {
+    const token = latest.begin();
+    const result = await fetchScoringLinks(cupId);
+    if (!latest.isCurrent(token)) return;
+    setMarksFailed(!result.ok);
+    if (result.ok) setStrokes(result.groups.find((entry) => entry.gameId === gameId)?.linkStrokes ?? []);
+    setPulling(false);
+  }, [cupId, gameId, latest]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadMarks();
+    }, [loadMarks]),
+  );
+
+  const marked = useMemo(() => markedCells(strokes, scores), [strokes, scores]);
+
+  if (!bundle) {
+    return (
+      <View style={ui.centered} testID="cup-group-card-loading">
+        {loading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <>
+            <Text style={[text.p14, { color: colors.danger }]}>{GROUP_CARD_TEXT.loadFailed}</Text>
+            <OutlinedButton label={LINKS_TEXT.retry} onPress={() => void refresh()} testID="cup-group-card-retry" />
+          </>
+        )}
+      </View>
+    );
+  }
+
+  const players = bundle.players
+    .filter((player) => player.withdrawnAt === null)
+    .sort((a, b) => (a.teamNumber ?? 0) - (b.teamNumber ?? 0));
+  const names = shortNamesByUserId(players);
+  const nameOf = (id: string) => names.get(id) ?? '';
+  const holes = gameHoles(bundle);
+  const byCell = new Map(scores.map((row) => [`${row.userId}#${row.holeNumber}`, row]));
+  // Åpner på halvdelen gruppa sist førte på.
+  const lastScored = Math.max(0, ...scores.filter((row) => row.strokes !== null).map((row) => row.holeNumber));
+  const half: Half = ownHalf ?? (lastScored > 9 ? 'back' : 'front');
+  const shown = holes.filter((hole) => (half === 'front' ? hole.holeNumber <= 9 : hole.holeNumber > 9));
+  const active = bundle.game.status === 'active';
+  const submitted = players.filter((player) => player.submittedAt !== null);
+  const legend = legendLine([...marked].map((key) => Number(key.slice(key.lastIndexOf('#') + 1))));
+  const lockLine = active
+    ? submittedLine(submitted.map((player) => nameOf(player.userId)))
+    : bundle.game.status === 'finished'
+      ? GROUP_CARD_TEXT.finished
+      : GROUP_CARD_TEXT.notStarted;
+
+  const parOf = (at: { userId: string; hole: number }) => {
+    const hole = holes.find((entry) => entry.holeNumber === at.hole)!;
+    const player = players.find((entry) => entry.userId === at.userId)!;
+    return parForPlayer({ mens: hole.parMens, ladies: hole.parLadies, juniors: hole.parJuniors }, player.teeGender as ScoringGender);
+  };
+  const canWrite = (id: string) => active && !submitted.some((player) => player.userId === id);
+
+  const save = async (at: { userId: string; hole: number }, value: number | null) => {
+    // Kortet kan være levert mens arket sto åpent.
+    if (!canWrite(at.userId)) return;
+    setSaveFailed(false);
+    try {
+      await writeScore({ gameId, userId: at.userId, holeNumber: at.hole, strokes: value, enteredBy: userId });
+    } catch (err: unknown) {
+      console.error('[CupGroupCard] lagring feilet', err);
+      setSaveFailed(true);
+      return;
+    }
+    await reload();
+    void drainQueue('retting');
+  };
+
+  return (
+    <ScrollView
+      contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: insets.bottom + 40 }]}
+      refreshControl={
+        <RefreshControl
+          refreshing={pulling}
+          onRefresh={() => {
+            setPulling(true);
+            void refresh();
+            void loadMarks();
+          }}
+          tintColor={colors.primary}
+        />
+      }
+      testID="cup-group-card-screen"
+    >
+      <PageHead title={title} />
+      {players.some((player) => canWrite(player.userId)) ? (
+        <Text style={[text.p14, styles.hint, { color: colors.muted }]}>{GROUP_CARD_TEXT.hint}</Text>
+      ) : null}
+      {lockLine ? (
+        <Text style={[text.p14, styles.hint, { color: colors.muted }]} testID="cup-group-card-locked">
+          {lockLine}
+        </Text>
+      ) : null}
+      {saveFailed ? (
+        <Text style={[text.p14, styles.hint, { color: colors.danger }]} accessibilityRole="alert" testID="cup-group-card-save-failed">
+          {GROUP_CARD_TEXT.saveFailed}
+        </Text>
+      ) : null}
+      <View style={styles.halves}>
+        <Pills
+          options={[
+            { value: 'front' as Half, label: GROUP_CARD_TEXT.front, testID: 'cup-group-card-front' },
+            { value: 'back' as Half, label: GROUP_CARD_TEXT.back, testID: 'cup-group-card-back' },
+          ]}
+          value={half}
+          onChange={setOwnHalf}
+        />
+      </View>
+      <Card>
+        <View style={styles.headRow}>
+          <Text style={[styles.holeCell, styles.headText, { color: colors.muted }]}>{GROUP_CARD_TEXT.hole}</Text>
+          {players.map((player) => (
+            <Text key={player.userId} numberOfLines={1} style={[styles.headText, styles.column, { color: colors.muted }]}>
+              {nameOf(player.userId)}
+            </Text>
+          ))}
+        </View>
+        {shown.map((hole) => (
+          <View key={hole.holeNumber} style={[styles.row, { borderTopColor: colors.divider }]}>
+            <Text style={[styles.holeCell, styles.holeText, { color: colors.muted }]}>{hole.holeNumber}</Text>
+            {players.map((player) => {
+              const at = { userId: player.userId, hole: hole.holeNumber };
+              const key = `${at.userId}#${at.hole}`;
+              const value = byCell.get(key)?.strokes ?? null;
+              const viaLink = marked.has(key);
+              return (
+                <Tap
+                  key={player.userId}
+                  accessibilityRole="button"
+                  accessibilityLabel={[
+                    formatMessage(GROUP_CARD_TEXT.cell, {
+                      name: nameOf(player.userId),
+                      hole: at.hole,
+                      value: value ?? GROUP_CARD_TEXT.noScore,
+                    }),
+                    viaLink ? GROUP_CARD_TEXT.viaLink : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                  disabled={!canWrite(player.userId)}
+                  onPress={() => setCell(at)}
+                  style={[styles.column, styles.cell]}
+                  testID={`cup-group-cell-${player.userId}-${hole.holeNumber}`}
+                >
+                  <View
+                    style={[styles.box, viaLink && { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}
+                    testID={viaLink ? `cup-group-link-${player.userId}-${hole.holeNumber}` : undefined}
+                  >
+                    <Text style={value === null ? [styles.none, { color: colors.muted }] : [styles.value, { color: colors.text }]}>
+                      {value ?? GROUP_CARD_TEXT.empty}
+                    </Text>
+                  </View>
+                </Tap>
+              );
+            })}
+          </View>
+        ))}
+      </Card>
+      {legend ? (
+        <View style={styles.legend} testID="cup-group-card-legend">
+          <View style={[styles.swatch, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]} />
+          <Text style={[text.p13, styles.grow, { color: colors.text }]}>{legend}</Text>
+        </View>
+      ) : null}
+      {marksFailed ? (
+        <Text style={[text.p13, styles.marksFailed, { color: colors.muted }]} testID="cup-group-card-marks-failed">
+          {GROUP_CARD_TEXT.marksFailed}
+        </Text>
+      ) : null}
+      <SpecificValueSheet
+        open={cell !== null && canWrite(cell.userId)}
+        title={cell ? `${nameOf(cell.userId)} · hull ${cell.hole}` : undefined}
+        par={cell ? parOf(cell) : 4}
+        onPick={(value) => {
+          if (cell) void save(cell, value);
+        }}
+        onClear={() => {
+          if (cell) void save(cell, null);
+        }}
+        onClose={() => setCell(null)}
+      />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { flexGrow: 1, paddingTop: 8, paddingHorizontal: 16 },
+  hint: { marginTop: 6 },
+  halves: { marginVertical: 12 },
+  headRow: { flexDirection: 'row', alignItems: 'center', minHeight: 36 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 44, borderTopWidth: 1 },
+  holeCell: { width: 58, paddingLeft: 12 },
+  headText: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
+  holeText: { ...interLine(13, 18), fontFamily: FONTS.sans, fontVariant: ['tabular-nums'] },
+  column: { flex: 1, textAlign: 'center' },
+  cell: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  box: { minWidth: 38, minHeight: 34, borderRadius: 9, borderWidth: 1.5, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  value: { ...fraunces(600, 18, 24), fontVariant: ['tabular-nums'] },
+  none: { ...interLine(15, 20), fontFamily: FONTS.sans },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  swatch: { width: 30, height: 26, borderRadius: 8, borderWidth: 1.5 },
+  grow: { flex: 1 },
+  marksFailed: { marginTop: 12 },
+});

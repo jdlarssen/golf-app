@@ -4,6 +4,7 @@ import { APP_BASE_URL } from '@/lib/mail/i18n';
 import { playerShortName } from '@/lib/names/playerName';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
+import type { ActiveLink, ScoringLinkGroup } from './linkGroup';
 import { LINK_KEY_BYTES, SCORING_LINK_PATH } from './linkKey';
 
 /**
@@ -11,29 +12,6 @@ import { LINK_KEY_BYTES, SCORING_LINK_PATH } from './linkKey';
  * cup. Every caller has asked `requireCupManager` first; these functions only
  * see to it that the card belongs to that cup.
  */
-
-/** A link that works. `url` holds the key: give it to the organiser only. */
-export type ActiveLink = { url: string; createdAt: string };
-
-/**
- * A hole whose number came through the link. `clientUpdatedAt` is the stroke's own
- * clock: the app marks its number only while it is that very stroke, so a
- * correction loses the mark at once, also without a network.
- */
-export type LinkStroke = { userId: string; hole: number; clientUpdatedAt: string };
-
-export type ScoringLinkGroup = {
-  gameId: string;
-  /** «Gruppe 1», or null. */
-  group: string | null;
-  finished: boolean;
-  /** First names, in the card's order. */
-  players: string[];
-  /** Null when no link works: never made, or turned off. */
-  link: ActiveLink | null;
-  /** Also after the link is turned off: the strokes stay. */
-  linkStrokes: LinkStroke[];
-};
 
 export type CreateLinkResult =
   | { ok: true; link: ActiveLink; isNew: boolean }
@@ -47,6 +25,20 @@ function linkUrl(key: string): string {
   return `${APP_BASE_URL}${SCORING_LINK_PATH}#${key}`;
 }
 
+/** A round card is the whole course. */
+const LAST_HOLE = 18;
+
+function nextHole(
+  userIds: readonly string[],
+  strokes: readonly { user_id: string; hole_number: number }[],
+): number {
+  const scored = new Set(strokes.map((stroke) => `${stroke.user_id}#${stroke.hole_number}`));
+  for (let hole = 1; hole < LAST_HOLE; hole++) {
+    if (userIds.some((id) => !scored.has(`${id}#${hole}`))) return hole;
+  }
+  return LAST_HOLE;
+}
+
 /** Every group in the cup with the link that works, if there is one. */
 export async function listScoringLinks(tournamentId: string): Promise<ScoringLinkGroup[]> {
   const admin = getAdminClient();
@@ -54,7 +46,7 @@ export async function listScoringLinks(tournamentId: string): Promise<ScoringLin
     .from('games')
     .select(
       `id, status, tournament_match_label,
-       game_players(team_number, withdrawn_at, users!game_players_user_id_fkey(name, nickname)),
+       game_players(user_id, team_number, withdrawn_at, users!game_players_user_id_fkey(name, nickname)),
        scoring_links(link_key, created_at, revoked_at)`,
     )
     .eq('tournament_id', tournamentId)
@@ -68,21 +60,22 @@ export async function listScoringLinks(tournamentId: string): Promise<ScoringLin
     (from, to) =>
       admin
         .from('scores')
-        .select('game_id, user_id, hole_number, client_updated_at')
+        .select('game_id, user_id, hole_number, client_updated_at, scoring_link_id')
         .in('game_id', data.map((game) => game.id))
-        .not('scoring_link_id', 'is', null)
         .not('strokes', 'is', null)
         .order('id')
         .range(from, to),
-    'scoring link strokes',
+    'round card strokes',
   );
 
   return data.map((game) => {
     const players = game.game_players.filter((player) => player.withdrawn_at === null);
-    const active = game.scoring_links.find((link) => link.revoked_at === null);
+    const working = game.scoring_links.find((link) => link.revoked_at === null);
+    const own = strokes.filter((stroke) => stroke.game_id === game.id);
     return {
       gameId: game.id,
       group: game.tournament_match_label,
+      active: game.status === 'active',
       finished: game.status === 'finished',
       players: players
         .map((player) => ({
@@ -95,14 +88,16 @@ export async function listScoringLinks(tournamentId: string): Promise<ScoringLin
         }))
         .sort((a, b) => a.team - b.team || a.name.localeCompare(b.name, 'nb'))
         .map((player) => player.name),
-      link: active ? { url: linkUrl(active.link_key), createdAt: active.created_at } : null,
-      linkStrokes: strokes
-        .filter((stroke) => stroke.game_id === game.id)
+      link: working ? { url: linkUrl(working.link_key), createdAt: working.created_at } : null,
+      hadLink: game.scoring_links.length > 0,
+      linkStrokes: own
+        .filter((stroke) => stroke.scoring_link_id !== null)
         .map((stroke) => ({
           userId: stroke.user_id,
           hole: stroke.hole_number,
           clientUpdatedAt: stroke.client_updated_at,
         })),
+      nextHole: nextHole(players.map((player) => player.user_id), own),
     };
   });
 }
