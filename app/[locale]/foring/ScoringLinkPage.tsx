@@ -105,7 +105,10 @@ function OpenCard({
 }) {
   const missing = missingHoles(stored);
   const [delivering, setDelivering] = useState(missing.length === 0);
-  const hole = stored.hole ?? missing[0] ?? 1;
+  // Fixed when the card opens: worked out again at every number, it would move
+  // on to the next hole in the middle of the taps that fill this one.
+  const [firstHole] = useState(missing[0] ?? 1);
+  const hole = stored.hole ?? firstHole;
   const lost = contact === 'lost';
 
   return (
