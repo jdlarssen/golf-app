@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { LinkCard, LinkState } from '@/lib/scoringLink/types';
+import type { LinkCard, LinkState, StrokeEntry } from '@/lib/scoringLink/types';
 import { ScoringLinkPage } from './ScoringLinkPage';
 
 /**
@@ -33,13 +33,17 @@ let answer: LinkState | 'offline';
 beforeEach(() => {
   window.localStorage.clear();
   window.location.hash = `#${'k'.repeat(27)}`;
-  vi.stubGlobal('fetch', () =>
-    answer === 'offline'
-      ? Promise.reject(new TypeError('Failed to fetch'))
-      : Promise.resolve(
-          new Response(JSON.stringify(answer), { status: answer.state === 'link_off' ? 404 : 200 }),
-        ),
-  );
+  vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
+    if (answer === 'offline') return Promise.reject(new TypeError('Failed to fetch'));
+    if (!path.endsWith('/slag')) {
+      return Promise.resolve(
+        new Response(JSON.stringify(answer), { status: answer.state === 'link_off' ? 404 : 200 }),
+      );
+    }
+    const { strokes } = JSON.parse(String(init.body)) as { strokes: StrokeEntry[] };
+    const outcomes = strokes.map(({ playerId, hole }) => ({ playerId, hole, outcome: 'not_started' }));
+    return Promise.resolve(new Response(JSON.stringify({ outcomes, link: answer })));
+  });
 });
 afterEach(() => {
   cleanup();
