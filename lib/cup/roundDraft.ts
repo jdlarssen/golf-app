@@ -373,9 +373,12 @@ function wholeGroups(saved: SavedRound): SavedRound['groups'] {
   const placed = new Set<string>();
   const kept = new Set<SavedRound['groups'][number]>();
   const newestFirst = [...whole].reverse();
+  // The matches are written before their players, so a match can stand without them.
+  const complete = (g: SavedRound['groups'][number]) =>
+    g.matches.length > 0 && g.matches.every((m) => m.side1.length > 0 && m.side2.length > 0);
   for (const group of [
-    ...newestFirst.filter((g) => g.matches.length > 0),
-    ...newestFirst.filter((g) => g.matches.length === 0),
+    ...newestFirst.filter(complete),
+    ...newestFirst.filter((g) => !complete(g)),
   ]) {
     const ids = [...group.team1, ...group.team2];
     if (ids.some((id) => placed.has(id))) continue;
