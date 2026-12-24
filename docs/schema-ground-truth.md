@@ -150,6 +150,15 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 
 ---
 
+## `league_surveys`, `league_survey_receipts`, `league_survey_answers` (0277, #3044)
+
+- The questionnaire to a league's players. `league_surveys` has one row per league that has been asked (`league_id` is the primary key, and so the lock against sending twice). RLS on, no policy, no grants to `anon`/`authenticated`.
+- **Who** answered is `league_survey_receipts` (`league_id`, `user_id`); a player reads their own row. **What** was answered is `league_survey_answers` (`id`, `league_id`, `answers jsonb`); only a global admin reads it. The two share the league and nothing else. Never add a user or time column: `league_surveys_rls_test.sql` goes red.
+- Only write path: `submit_league_survey` (service role), which writes both in one transaction and answers `saved`, `already_answered`, `closed` or `not_participant`.
+- `anonymize_user` deletes the receipts. The answers stay.
+
+---
+
 ## Status type mismatch across entities
 
 | Table | `status` type |

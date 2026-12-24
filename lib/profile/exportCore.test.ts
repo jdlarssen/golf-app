@@ -56,6 +56,8 @@ const NEW_READS = [
   // notification devices and the newsletter log.
   'game_registration_requests',
   'league_players',
+  // #3044: which league questionnaires the user has answered.
+  'league_survey_receipts',
   'tournament_participants',
   'cup_lineup_slots',
   'club_join_requests',
@@ -238,6 +240,7 @@ describe('teksten under «Last ned dataene dine»', () => {
     product_update_digest_recipients: 'varslene',
     game_registration_requests: 'påmeldingene',
     league_players: 'ligaene',
+    league_survey_receipts: 'ligaene',
     tournament_participants: 'cupene',
     cup_lineup_slots: 'cupene',
     // Requests to join a club stand with the clubs.
