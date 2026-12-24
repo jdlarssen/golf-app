@@ -9,7 +9,8 @@
 --      set. Service role only.
 --   3. Whoever manages a cup reads its round cards and keeps score on them, also
 --      when they do not play: SELECT on games, game_players, users and scores,
---      INSERT and UPDATE on scores.
+--      INSERT and UPDATE on scores. One restrictive policy closes what reading a
+--      card would otherwise have opened: strokes of their own on it.
 --   4. guest_usable_by: a guest signed up for a cup can be put in a round by
 --      whoever manages that cup. Without it a second club admin could not save
 --      a round with a guest the first one added.
@@ -190,6 +191,20 @@ create policy "scores update managed round card" on public.scores
   with check (
     entered_by = (select auth.uid())
     and public.can_keep_round_card(game_id, user_id)
+  );
+
+-- "scores insert by flight" (0092) lets a user write their own strokes in any
+-- active game they can READ. That held while only its players could read one.
+-- The organiser now reads the round card, so the list has to be asked: your own
+-- strokes need a place on it. Restrictive, so it narrows every insert policy and
+-- grants nothing. The admin branch in 0092 stays open.
+create policy "scores insert own strokes only as a player" on public.scores
+  as restrictive
+  for insert to authenticated
+  with check (
+    user_id <> (select auth.uid())
+    or public.is_in_game(game_id)
+    or public.is_admin()
   );
 
 -- ── 4. Guests in a cup with more than one organiser ─────────────────────────

@@ -67,7 +67,7 @@ select throws_ok(
             values (%L, %L, 3, 4, %L, now())$q$,
          torny_rls.game_id(), torny_rls.active_id(), torny_rls.active_id()),
   '42501', null, 'a stroke cannot be written in the player''s name');
-select ok(not torny_rls.try_insert_score(torny_rls.outsider_id(), 3), 'nor for someone who is not on the card');
+select ok(not torny_rls.try_insert_score(torny_rls.outsider_id(), 3), 'nor for themselves, when they are not on the card');
 
 -- ── What stays closed ───────────────────────────────────────────────────────
 select torny_rls.as_service();
