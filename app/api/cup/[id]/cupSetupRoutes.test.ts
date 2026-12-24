@@ -30,12 +30,14 @@ let cupRow: Record<string, unknown> | null = {
 let planRow: Record<string, unknown> | null = null;
 let awardRows: unknown[] = [];
 let participantRows: unknown[] = [];
+let gameCount = 0;
 
 function respond(op: QueryOp): QueryResponse {
   if (op.table === 'tournaments') return { data: cupRow, error: null };
   if (op.table === 'tournament_plans') return { data: planRow, error: null };
   if (op.table === 'tournament_side_awards') return { data: awardRows, error: null };
   if (op.table === 'tournament_participants') return { data: participantRows, error: null };
+  if (op.table === 'games') return { data: null, count: gameCount, error: null };
   throw new Error(`ruta leser ikke ${op.table} med admin-klienten`);
 }
 
@@ -345,6 +347,14 @@ describe('GET participants', () => {
       { userId: 'venter', name: 'Navn venter', hcpIndex: 12.4, pending: true },
     ]);
     expect(core.getCupCandidatePlayers.mock.calls[0][1]).toMatchObject({ userId: MANAGER, isAdmin: false, groupId: null });
+  });
+
+  it('sier fra når matchene er laget', async () => {
+    const made = async () => (await (await participants(request(token, 'GET'), cupParams)).json()).matchesMade;
+    expect(await made()).toBe(false);
+    gameCount = 7;
+    expect(await made()).toBe(true);
+    gameCount = 0;
   });
 
   it('global admin og klubb-cup har ikke tak', async () => {

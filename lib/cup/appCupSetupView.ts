@@ -69,6 +69,8 @@ export type AppCupParticipantsView = {
   participants: AppCupEnrolled[];
   /** #3174: the cup is a round of matches, so a player's group is a choice. */
   usesGroups: boolean;
+  /** The matches are made. They do not follow a later change to this list. */
+  matchesMade: boolean;
   /** Empty once the cup has started: the list is locked then. */
   candidates: AppCupCandidate[];
 };

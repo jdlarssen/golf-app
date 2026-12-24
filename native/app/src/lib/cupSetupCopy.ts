@@ -261,6 +261,7 @@ export const SETUP_APP_TEXT = {
   notManager: 'Det er arrangøren som setter opp cupen.',
   locked: 'Cupen er i gang, så oppsettet er låst.',
   listLocked: 'Cupen er startet, så spillerlista er låst.',
+  matchesMade: 'Matchene er laget. Endrer du spillerne, må du lage matchene på nytt under «Sett opp matchene».',
   removeRow: 'Fjern',
   hcp: 'HCP {hcp}',
   joinLoginTitle: 'Logg inn for å bli med i cupen',

@@ -48,6 +48,7 @@ const room = (over: Partial<AppCupParticipantsView> = {}): AppCupParticipantsVie
   shortId: 'abcd2345',
   cap: 40,
   usesGroups: true,
+  matchesMade: false,
   participants: [{ userId: 'ola', name: 'Ola Kompis', hcpIndex: 12.4, teamNumber: 1, isCaptain: true, groupNumber: 1, isGuest: false }],
   candidates: [
     { userId: 'per', name: 'Per Putter', hcpIndex: 20, pending: false },
@@ -100,6 +101,16 @@ describe('CupParticipants', () => {
     expect(screen.getByTestId('cup-players-count')).toHaveTextContent('1 påmeldt');
     expect(screen.getByTestId('cup-player-ola')).toHaveTextContent(/HCP 12,4/);
     expect(screen.getByTestId('cup-candidate-per')).toHaveTextContent(/Per Putter/);
+  });
+
+  it('er matchene laget, sier lista at de ikke følger med, til cupen er startet', async () => {
+    answer({ ok: true, view: room({ matchesMade: true }) });
+    await renderList();
+    expect(screen.getByTestId('cup-players-matches-made')).toHaveTextContent(/lage matchene på nytt/);
+    await screen.unmount();
+    answer({ ok: true, view: room({ matchesMade: true, status: 'active' }) });
+    await renderList();
+    expect(screen.queryByTestId('cup-players-matches-made')).toBeNull();
   });
 
   it('taket står når det er nådd', async () => {
@@ -398,6 +409,17 @@ describe('CupParticipants', () => {
       expect(screen.getByTestId('cup-guest-error')).toHaveTextContent('Laget har allerede to spillere i den gruppa. Velg en annen gruppe.');
       expect(screen.getByTestId('cup-guest-name').props.value).toBe('Even');
       expect((fetchCupParticipants as jest.Mock).mock.calls.length).toBe(reads + 1);
+    });
+
+    it('kom svaret aldri, ber skjemaet deg sjekke lista før du prøver igjen', async () => {
+      answer({ ok: true, view: room() });
+      (addCupGuest as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+      await renderList();
+      await fill();
+      await fireEvent.press(screen.getByTestId('cup-guest-submit'));
+      expect(screen.getByTestId('cup-guest-error')).toHaveTextContent(
+        'Fikk ikke svar på om gjesten ble lagt til. Sjekk lista før du prøver igjen.',
+      );
     });
 
     it('en cup uten grupper: gjesten får lag, uten gruppe', async () => {

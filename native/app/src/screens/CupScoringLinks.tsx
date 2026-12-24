@@ -25,6 +25,7 @@ import {
 } from '../lib/cupLinksCopy';
 import { formatNameList } from '../lib/display';
 import { useLatestLoad } from '../lib/useLatestLoad';
+import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, useTheme } from '../theme';
 
@@ -71,6 +72,7 @@ export function CupScoringLinks({ route, navigation }: ScreenProps<'CupScoringLi
       void load();
     }, [load]),
   );
+  useOnResume(load);
 
   const change = async (gameId: string, action: () => Promise<{ ok: true } | { ok: false; reason: string }>) => {
     if (sending.current) return;

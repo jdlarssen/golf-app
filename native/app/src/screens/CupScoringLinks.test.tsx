@@ -1,7 +1,7 @@
 // #3174: «Føringslenker» (Type C). Hvilke lenker som virker, avgjør serveren. Her låses hva
 // hver tilstand viser, hva knappene sender, og at lenken bare går til delingsarket.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Share } from 'react-native';
 import type { ScoringLinkGroup } from '../../../../lib/scoringLink/linkGroup';
 import { createScoringLink, fetchScoringLinks, turnOffScoringLink } from '../data/scoringLinks';
@@ -9,6 +9,11 @@ import type { ScreenProps } from '../navigation';
 import { CupScoringLinks } from './CupScoringLinks';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('../lib/useOnResume', () => ({
+  useOnResume: (callback: () => void) => {
+    mockResume = callback;
+  },
+}));
 jest.mock('../data/scoringLinks', () => ({
   fetchScoringLinks: jest.fn(),
   createScoringLink: jest.fn(async () => ({ ok: true })),
@@ -32,6 +37,7 @@ const group = (over: Partial<ScoringLinkGroup> = {}): ScoringLinkGroup => ({
   ...over,
 });
 const OFF = { link: null };
+let mockResume: () => void = () => {};
 
 const answer = (...groups: ScoringLinkGroup[]) =>
   (fetchScoringLinks as jest.Mock).mockResolvedValue({ ok: true, groups });
@@ -71,6 +77,15 @@ describe('CupScoringLinks', () => {
     await fireEvent.press(screen.getByTestId('cup-link-off-g1'));
     expect(turnOffScoringLink).toHaveBeenCalledWith('c1', 'g1');
     share.mockRestore();
+  });
+
+  it('lenkene og tallene leses på nytt når appen kommer fram igjen', async () => {
+    answer(group());
+    await renderLinks();
+    const stroke = { userId: 'u', hole: 11, clientUpdatedAt: 'x' };
+    answer(group({ linkStrokes: [stroke] }));
+    await act(async () => mockResume());
+    expect(screen.getByTestId('cup-link-card-g1')).toHaveTextContent('Scorekortet til gruppe 11 slag er ført via lenken');
   });
 
   it('nøkkelen står aldri på skjermen', async () => {

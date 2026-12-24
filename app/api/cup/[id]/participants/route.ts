@@ -29,7 +29,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     if (!gate.ok) return gate.response;
 
     const admin = getAdminClient();
-    const [cupRes, participantRes] = await Promise.all([
+    const [cupRes, participantRes, gamesRes] = await Promise.all([
       admin
         .from('tournaments')
         .select('id, name, status, team_1_name, team_2_name, short_id, tournament_plans(preset_id)')
@@ -40,9 +40,11 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
         .select('user_id, team_number, is_captain, group_number, users:users!tournament_participants_user_id_fkey(name, nickname, hcp_index, is_guest)')
         .eq('tournament_id', id)
         .order('created_at', { ascending: true }),
+      admin.from('games').select('id', { count: 'exact', head: true }).eq('tournament_id', id),
     ]);
     if (cupRes.error) throw cupRes.error;
     if (participantRes.error) throw participantRes.error;
+    if (gamesRes.error) throw gamesRes.error;
     if (!cupRes.data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
     // En startet cup har en låst liste, så det er ingen å legge til.
@@ -61,6 +63,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
         cup: cupRes.data,
         // #526: personlig cup hos en vanlig bruker har tak, admin og klubb har ikke.
         presetId: cupRes.data.tournament_plans?.preset_id ?? null,
+        matchesMade: (gamesRes.count ?? 0) > 0,
         cap: !gate.groupId && !gate.isAdmin ? MAX_PERSONAL_CUP_PLAYERS : null,
         participants: (participantRes.data ?? []).map((row) => {
           const user = row.users as UserRel;

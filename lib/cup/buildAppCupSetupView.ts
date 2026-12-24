@@ -62,10 +62,11 @@ export function buildAppCupParticipantsView(args: {
   cup: CupRow & { short_id: string };
   cap: number | null;
   presetId: string | null;
+  matchesMade: boolean;
   participants: readonly AppCupEnrolled[];
   candidates: readonly AppCupCandidate[];
 }): AppCupParticipantsView {
-  const { cup, cap, presetId, participants, candidates } = args;
+  const { cup, cap, presetId, matchesMade, participants, candidates } = args;
   const taken = new Set(participants.map((player) => player.userId));
   return {
     id: cup.id,
@@ -77,6 +78,7 @@ export function buildAppCupParticipantsView(args: {
     cap,
     participants: [...participants],
     usesGroups: presetId !== null && isRoundPreset(presetId),
+    matchesMade,
     candidates: candidates.filter((candidate) => !taken.has(candidate.userId)),
   };
 }
