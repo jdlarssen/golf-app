@@ -63,6 +63,10 @@ const BOUNDED: Record<string, { count: number; reason: string }> = {
     count: 1,
     reason: "layout.scoreUserIds: the viewer's own flight or team columns",
   },
+  'lib/scoringLink/readLink.ts': {
+    count: 1,
+    reason: "#3174: one round card, a group's rows (≤ 18 per player, at most four players)",
+  },
   'lib/notifications/organizerNotices.ts': {
     count: 1,
     reason: 'one row: the newest score of one game, order desc + limit(1) (#2203 stale sweep)',

@@ -1,0 +1,167 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createLinkClient } from './linkClient';
+import type { LinkState, StrokeEntry } from './types';
+
+/**
+ * Type A (#3174, criterion 13): the page's sync against a server that comes and
+ * goes. The server here answers as `save_scoring_link_strokes` does for an open
+ * round; the refusals are tested in `storedLink.test.ts` and in the database.
+ */
+
+const KEY = 'k'.repeat(27);
+const TEE_OFF = '2026-05-08T08:00:00.000Z';
+
+let online = true;
+let state: LinkState['state'] = 'active';
+let saved = new Map<string, StrokeEntry>();
+let calls: { path: string; authorization: string | null }[] = [];
+
+function link(): LinkState {
+  if (state === 'link_off' || state === 'finished') return { state };
+  const strokes = Object.fromEntries(
+    [...saved.values()].map((entry) => [entry.hole, { strokes: entry.strokes, at: entry.at }]),
+  );
+  return {
+    state,
+    card: {
+      id: 'card-1',
+      cupName: 'Vårcupen',
+      group: null,
+      teeOffAt: TEE_OFF,
+      timezone: 'Europe/Oslo',
+      strokeIndexes: Array(18).fill(1),
+      players: [
+        { id: 'even', name: 'Even', isGuest: true, delivered: false, pars: Array(18).fill(4), strokes },
+      ],
+    },
+  };
+}
+
+const json = (body: unknown, status = 200) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status }));
+
+const server = vi.fn((path: string, init: RequestInit) => {
+  calls.push({ path, authorization: new Headers(init.headers).get('authorization') });
+  if (!online) return Promise.reject(new TypeError('Failed to fetch'));
+  if (state === 'link_off') return json(link(), 404);
+  if (path === '/api/foring') return json(link());
+  const body = JSON.parse(String(init.body)) as { strokes?: StrokeEntry[]; playerIds?: string[] };
+  if (path === '/api/foring/lever') return json({ delivered: body.playerIds, link: link() });
+  const outcomes = body.strokes!.map((entry) => {
+    saved.set(`${entry.playerId}:${entry.hole}`, entry);
+    return { playerId: entry.playerId, hole: entry.hole, outcome: 'saved' };
+  });
+  return json({ outcomes, link: link() });
+});
+
+beforeEach(() => {
+  online = true;
+  state = 'active';
+  saved = new Map();
+  calls = [];
+  window.localStorage.clear();
+  vi.stubGlobal('fetch', server);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('the scoring link without network', () => {
+  it('strokes entered offline arrive after a reload, when the network is back', async () => {
+    const before = createLinkClient(KEY);
+    await before.sync();
+    online = false;
+    before.enter('even', 1, 5);
+    before.enter('even', 2, 4);
+    await before.sync();
+    expect(before.getSnapshot()).toMatchObject({ contact: 'lost', open: true });
+    expect(before.getSnapshot().stored!.waiting).toHaveLength(2);
+    expect(saved.size).toBe(0);
+
+    // The page is loaded again: nothing but localStorage is left.
+    online = true;
+    const after = createLinkClient(KEY);
+    expect(after.getSnapshot().stored!.waiting).toHaveLength(2);
+    await after.sync();
+
+    expect(after.getSnapshot().contact).toBe('ok');
+    expect(after.getSnapshot().stored!.waiting).toEqual([]);
+    expect([...saved.values()].map((entry) => entry.strokes)).toEqual([5, 4]);
+  });
+
+  it('opens by itself at tee-off without network, and waits for the server with network', async () => {
+    vi.useFakeTimers({ now: Date.parse(TEE_OFF) - 60_000 });
+    state = 'not_started';
+    const client = createLinkClient(KEY);
+    await client.sync();
+    online = false;
+    await client.sync();
+    expect(client.getSnapshot().open).toBe(false);
+
+    vi.setSystemTime(Date.parse(TEE_OFF) + 60_000);
+    await client.sync();
+    expect(client.getSnapshot().open).toBe(true);
+    client.enter('even', 1, 5);
+
+    online = true;
+    await client.sync();
+    expect(client.getSnapshot().open).toBe(false);
+    expect(client.getSnapshot().stored!.waiting).toHaveLength(1);
+
+    state = 'active';
+    await client.sync();
+    expect(client.getSnapshot().stored!.waiting).toEqual([]);
+    expect(saved.size).toBe(1);
+  });
+
+  it('works when the phone refuses localStorage', async () => {
+    const refuse = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    const client = createLinkClient(KEY);
+    await client.sync();
+    client.enter('even', 1, 5);
+    await client.sync();
+    expect(saved.size).toBe(1);
+    refuse.mockRestore();
+  });
+});
+
+describe('the end of a link', () => {
+  it('keeps the strokes that were not sent when the link is turned off', async () => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    client.enter('even', 1, 5);
+    state = 'link_off';
+    await client.sync();
+    expect(client.getSnapshot()).toMatchObject({
+      contact: 'ok',
+      open: false,
+      stored: { link: { state: 'link_off' } },
+    });
+    expect(client.getSnapshot().stored!.waiting).toHaveLength(1);
+  });
+
+  it('does not deliver while strokes wait', async () => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    online = false;
+    client.enter('even', 1, 5);
+    expect(await client.deliver(['even'])).toBe('failed');
+    expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
+
+    online = true;
+    expect(await client.deliver(['even'])).toBe('delivered');
+    expect(saved.size).toBe(1);
+  });
+});
+
+it('sends the key in the header and never in the address', async () => {
+  const client = createLinkClient(KEY);
+  await client.sync();
+  client.enter('even', 1, 5);
+  await client.deliver(['even']);
+  expect(new Set(calls.map((call) => call.authorization))).toEqual(new Set([`Bearer ${KEY}`]));
+  expect(calls.filter((call) => call.path.includes(KEY))).toEqual([]);
+});

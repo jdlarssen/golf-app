@@ -1,0 +1,147 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest, NextResponse } from 'next/server';
+import { createAdminClientMock, type QueryOp } from '@/lib/supabase/testing/adminClientMock';
+import { isLinkKey } from '@/lib/scoringLink/linkKey';
+
+/**
+ * Type A (#3174): the organiser's scoring links. Who runs the cup is
+ * `requireCupManager`'s rule and has its own tests; here it is a switch.
+ */
+
+const CUP = '44444444-4444-4444-8444-444444444444';
+const GAME = '55555555-5555-4555-8555-555555555555';
+const OLD_KEY = 'O'.repeat(27);
+
+let manager = true;
+vi.mock('@/lib/cup/cupRouteGate', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/cup/cupRouteGate')>()),
+  requireCupManager: async () =>
+    manager
+      ? { ok: true }
+      : { ok: false, response: NextResponse.json({ error: 'not_manager' }, { status: 403 }) },
+}));
+
+let ownCard = true;
+const fake = createAdminClientMock({
+  respond(op: QueryOp) {
+    if (op.table === 'scoring_links') return { data: [] };
+    if (op.single) return { data: ownCard ? { id: GAME } : null };
+    const player = (name: string, team_number: number, withdrawn_at: string | null = null) => ({
+      team_number,
+      withdrawn_at,
+      users: { name, nickname: null },
+    });
+    return {
+      data: [
+        {
+          id: GAME,
+          status: 'active',
+          tournament_match_label: 'Gruppe 1',
+          game_players: [player('Tuva Lie', 2), player('Selma Haugen', 1), player('Aksel By', 1, 'x')],
+          scoring_links: [
+            { link_key: 'R'.repeat(27), created_at: 'a', revoked_at: 'b' },
+            { link_key: OLD_KEY, created_at: 'c', revoked_at: null },
+          ],
+        },
+      ],
+    };
+  },
+});
+let created: Record<string, unknown>;
+const rpc = vi.fn(async (_name: string, args: Record<string, unknown>) => ({
+  data: [{ outcome: 'ok', active_key: args.p_link_key, active_since: 'now', is_new: true, ...created }],
+  error: null,
+}));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => ({ ...fake.client, rpc }) }));
+
+import { DELETE, GET, POST } from './route';
+
+const ctx = { params: Promise.resolve({ id: CUP }) };
+const request = (method: string, body?: unknown) =>
+  new NextRequest(`https://tornygolf.no/api/cup/${CUP}/scoring-links`, {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+beforeEach(() => {
+  manager = true;
+  ownCard = true;
+  created = {};
+  fake.reset();
+  rpc.mockClear();
+});
+
+describe('/api/cup/[id]/scoring-links', () => {
+  it('only the organiser gets in', async () => {
+    manager = false;
+    const answers = [
+      await GET(request('GET'), ctx),
+      await POST(request('POST', { gameId: GAME }), ctx),
+      await DELETE(request('DELETE', { gameId: GAME }), ctx),
+    ];
+    expect(answers.map((answer) => answer.status)).toEqual([403, 403, 403]);
+    expect(fake.ops).toEqual([]);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('lists the groups with the link that works', async () => {
+    const answer = await GET(request('GET'), ctx);
+    expect(answer.headers.get('cache-control')).toBe('no-store');
+    expect(await answer.json()).toEqual({
+      groups: [
+        {
+          gameId: GAME,
+          group: 'Gruppe 1',
+          finished: false,
+          players: ['Selma', 'Tuva'],
+          link: { url: `https://tornygolf.no/foring#${OLD_KEY}`, createdAt: 'c' },
+        },
+      ],
+    });
+  });
+
+  it('makes a link with a fresh random key, and says when it replaces the old one', async () => {
+    const first = await (await POST(request('POST', { gameId: GAME }), ctx)).json();
+    await POST(request('POST', { gameId: GAME, replace: true }), ctx);
+
+    const [one, two] = rpc.mock.calls.map(([, args]) => args);
+    expect(isLinkKey(one!.p_link_key)).toBe(true);
+    expect(one!.p_link_key).not.toBe(two!.p_link_key);
+    expect([one!.p_replace, two!.p_replace]).toEqual([false, true]);
+    expect(first.link.url).toBe(`https://tornygolf.no/foring#${one!.p_link_key}`);
+  });
+
+  it.each([
+    ['not_found', 404],
+    ['not_round_card', 409],
+    ['finished', 409],
+  ])('%s gives %i', async (outcome, status) => {
+    created = { outcome };
+    const answer = await POST(request('POST', { gameId: GAME }), ctx);
+    expect(answer.status).toBe(status);
+    expect(await answer.json()).toEqual({ error: outcome });
+  });
+
+  it('turns off only the link that works, on a card in this cup', async () => {
+    expect((await DELETE(request('DELETE', { gameId: GAME }), ctx)).status).toBe(200);
+    const write = fake.ops.find((op) => op.kind === 'update');
+    expect(write).toMatchObject({
+      table: 'scoring_links',
+      filters: [
+        { op: 'eq', column: 'game_id', value: GAME },
+        { op: 'is', column: 'revoked_at', value: null },
+      ],
+    });
+
+    fake.reset();
+    ownCard = false;
+    expect((await DELETE(request('DELETE', { gameId: GAME }), ctx)).status).toBe(404);
+    expect(fake.ops.some((op) => op.kind === 'update')).toBe(false);
+  });
+
+  it('needs a game id', async () => {
+    expect((await POST(request('POST', { gameId: 'x' }), ctx)).status).toBe(400);
+    expect((await DELETE(request('DELETE'), ctx)).status).toBe(400);
+  });
+});
