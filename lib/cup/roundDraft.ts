@@ -169,6 +169,22 @@ export function swapOpponents(group: DraftGroup, key: string): DraftGroup {
   return { ...group, swapped };
 }
 
+/**
+ * The groups after a game is changed. A swap is kept as «not the app's
+ * suggestion», so it means something else once the suggestion does. Another
+ * choice of opponents is for the whole round: every swap in the game goes. When
+ * a part only has a new number, a swapped part keeps the opponents it had.
+ */
+export function carrySwaps(groups: readonly DraftGroup[], before: DraftGame, after: DraftGame): DraftGroup[] {
+  const suggestions = (game: DraftGame) =>
+    new Map(game.parts.map((part, i) => [partKey(game, part), suggestsOther(game, i)]));
+  const old = suggestions(before);
+  const now = suggestions(after);
+  const stands = (key: string) =>
+    !old.has(key) || (before.opponents === after.opponents && old.get(key) === now.get(key));
+  return groups.map((group) => ({ ...group, swapped: group.swapped.filter(stands) }));
+}
+
 function matchType(game: DraftGame): RoundMatchType {
   if (game.kind === 'singles') return 'singles_matchplay';
   return game.scoring === 'holes' ? 'fourball_matchplay' : 'best_ball';
@@ -346,6 +362,30 @@ function savedPartsOf(saved: SavedRound, groups: readonly DraftGroup[]): SavedPa
 }
 
 /**
+ * The groups to open. A save that was cut off before the old round was deleted
+ * leaves two, and a player is in both. The newest one that has its matches is
+ * the round, so the next save, which replaces every scorecard, clears it up.
+ */
+function wholeGroups(saved: SavedRound): SavedRound['groups'] {
+  const whole = saved.groups.filter(
+    (g) => g.team1.length === PLAYERS_PER_TEAM_IN_GROUP && g.team2.length === PLAYERS_PER_TEAM_IN_GROUP,
+  );
+  const placed = new Set<string>();
+  const kept = new Set<SavedRound['groups'][number]>();
+  const newestFirst = [...whole].reverse();
+  for (const group of [
+    ...newestFirst.filter((g) => g.matches.length > 0),
+    ...newestFirst.filter((g) => g.matches.length === 0),
+  ]) {
+    const ids = [...group.team1, ...group.team2];
+    if (ids.some((id) => placed.has(id))) continue;
+    ids.forEach((id) => placed.add(id));
+    kept.add(group);
+  }
+  return whole.filter((g) => kept.has(g));
+}
+
+/**
  * A saved round as the games it is made of. Parts of the same kind that do not
  * overlap become one game, the longest first, as the organiser adds them.
  * `rank` orders the two players of a team, as `buildGroups` did.
@@ -358,9 +398,7 @@ export function draftFromSaved(
     const [a, b] = [...ids].sort((x, y) => rank(x) - rank(y) || x.localeCompare(y));
     return [a, b];
   };
-  const whole = saved.groups.filter(
-    (g) => g.team1.length === PLAYERS_PER_TEAM_IN_GROUP && g.team2.length === PLAYERS_PER_TEAM_IN_GROUP,
-  );
+  const whole = wholeGroups(saved);
   const groups: DraftGroup[] = whole.map((g) => ({ team1: ordered(g.team1), team2: ordered(g.team2), swapped: [] }));
 
   const parts = savedPartsOf({ ...saved, groups: whole }, groups).sort(
@@ -383,7 +421,11 @@ export function draftFromSaved(
   const games = layers.map((layer, i): DraftGame => {
     layer.sort((a, b) => a.holes.from - b.holes.from);
     const [{ kind, scoring, allowancePct }] = layer;
-    const same = kind === 'singles' && layer.length > 1 && layer.every((p) => p.other[0] === layer[0].other[0]);
+    // The choice is for the whole round, so one group alone does not make it.
+    const same =
+      kind === 'singles' &&
+      layer.length > 1 &&
+      layer.every((p) => p.other.every((other, group) => other === layer[0].other[group]));
     const game: DraftGame = {
       id: `saved-${i}`,
       kind,

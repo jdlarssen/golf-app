@@ -3,6 +3,7 @@ import { ROUND_TEMPLATES } from './cupTemplates';
 import { validateRoundSetup, type RoundSetup } from './roundBuild';
 import {
   buildGroups,
+  carrySwaps,
   draftFromSaved,
   draftTotals,
   everyNthHole,
@@ -113,6 +114,38 @@ describe('a game', () => {
   });
 });
 
+describe('a changed game and the swaps made on it', () => {
+  const nines = newGame('g', 'singles', 9);
+  const back9 = partKey(nines, nines.parts[1]);
+  const meets = (game: DraftGame, group: DraftGroup) =>
+    game.parts.map((_, i) => singlesOn(game, i, group)[0].player2);
+
+  it('another choice of opponents holds for every group, swapped or not', () => {
+    const groups = [swapOpponents(FOUR, back9), OTHER];
+    const same: DraftGame = { ...nines, opponents: 'same' };
+    const after = carrySwaps(groups, nines, same);
+    expect(after.map((g) => meets(same, g))).toEqual([['even', 'even'], ['per', 'per']]);
+    const again = carrySwaps([swapOpponents(FOUR, back9), OTHER], same, nines);
+    expect(again.map((g) => meets(nines, g))).toEqual([['even', 'tuva'], ['per', 'anne']]);
+  });
+
+  it('a swapped part keeps its opponents when a part before it goes', () => {
+    const threes = newGame('g', 'singles', 3);
+    const group = swapOpponents(FOUR, partKey(threes, threes.parts[2]));
+    expect(meets(threes, group)[2]).toBe('tuva');
+    const fewer = { ...threes, parts: threes.parts.slice(1) };
+    expect(meets(fewer, carrySwaps([group], threes, fewer)[0])[1]).toBe('tuva');
+  });
+
+  it('points and share leave the swaps, a part that is gone takes its swap, other games keep theirs', () => {
+    const group = { ...FOUR, swapped: [back9, 'other:1-9'] };
+    const richer = { ...nines, allowancePct: 80, parts: nines.parts.map((p) => withWinPoints(p, 3)) };
+    expect(carrySwaps([group], nines, richer)).toEqual([group]);
+    const short = { ...nines, parts: nines.parts.slice(0, 1) };
+    expect(carrySwaps([group], nines, short)[0].swapped).toEqual(['other:1-9']);
+  });
+});
+
 describe('the groups', () => {
   const one = players(['a', 20], ['b', 4], ['c', 11], ['d', 9], ['e', 36]);
   const two = players(['p', 18], ['q', 2], ['r', 30], ['s', 7]);
@@ -193,6 +226,27 @@ describe('a saved round opens as what it was made from', () => {
     const { setup, again } = roundTrip([first, second], [swapOpponents(FOUR, partKey(second, second.parts[0]))]);
     expect(setup.matches).toHaveLength(4);
     expect(meaning(again)).toEqual(meaning(setup));
+  });
+
+  it.each([0, 1])('the same opponents in group %i only is not the choice for the round', (index) => {
+    const game = newGame('g', 'singles', 9);
+    const groups = [FOUR, OTHER].map((g, i) => (i === index ? swapOpponents(g, partKey(game, game.parts[1])) : g));
+    const { setup, draft, again } = roundTrip([game], groups);
+    expect(draft.games[0].opponents).toBe('new');
+    expect(draft.groups.map((g) => g.swapped.length)).toEqual(index === 0 ? [1, 0] : [0, 1]);
+    expect(meaning(again)).toEqual(meaning(setup));
+  });
+
+  it('a save cut off before the old round went: every player is in one group, from the round that has matches', () => {
+    const round = saved(toRoundSetup(ROUND_TEMPLATES[0].games, [FOUR, OTHER]));
+    const newer = saved(toRoundSetup(ROUND_TEMPLATES[1].games, [FOUR, OTHER]));
+    const both = (second: SavedRound['groups']) =>
+      draftFromSaved({ ...round, groups: [...round.groups, ...second] }, rank);
+    expect(both(newer.groups).groups).toEqual([FOUR, OTHER]);
+    expect(draftTotals(both(newer.groups).games)).toEqual(draftTotals(ROUND_TEMPLATES[1].games));
+    const bare = both(newer.groups.map((g) => ({ ...g, matches: [] })));
+    expect(bare.groups).toEqual([FOUR, OTHER]);
+    expect(draftTotals(bare.games)).toEqual(draftTotals(ROUND_TEMPLATES[0].games));
   });
 
   it('a group that has lost a player is left out, and nothing hangs', () => {

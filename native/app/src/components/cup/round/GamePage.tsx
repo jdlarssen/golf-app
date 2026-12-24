@@ -47,12 +47,15 @@ export function GamePage({
   // Hullene du valgte selv, om du er innom et av de faste valgene.
   const [ownParts, setOwnParts] = useState<DraftPart[]>(() => (own ? game.parts : []));
   const [perPart, setPerPart] = useState(false);
+  /** Første hull i et strekk som ikke har fått siste hull ennå. */
+  const [first, setFirst] = useState<number | null>(null);
   const singles = game.kind === 'singles';
   const same = samePoints(game.parts);
   const split = game.parts.length > 0 && (perPart || same === null);
 
   const choose = (value: RoundInterval | typeof OWN) => {
     if (own) setOwnParts(game.parts);
+    setFirst(null);
     setOwn(value === OWN);
     if (value === OWN) {
       if (!own) onChange({ ...game, parts: ownParts });
@@ -91,7 +94,7 @@ export function GamePage({
         ]}
       />
       {own ? (
-        <OwnHoles game={game} onChange={onChange} />
+        <OwnHoles game={game} first={first} setFirst={setFirst} onChange={onChange} />
       ) : (
         <View style={styles.strip}>
           <PartStrip game={game} label={(i) => rangeText(game.parts[i].holes)} />
@@ -176,7 +179,7 @@ export function GamePage({
         <PrimaryButton
           label={isNew ? KIND_TEXT[game.kind].add : ROUND_TEXT.saveGame}
           onPress={onSave}
-          disabled={game.parts.length === 0}
+          disabled={game.parts.length === 0 || first !== null}
           testID="round-game-save"
         />
         {isNew ? null : (
@@ -352,9 +355,18 @@ function Scoring({ game, onChange }: { game: DraftGame; onChange: (scoring: Best
 const HOLE_ROWS = [0, 6, 12].map((start) => Array.from({ length: 6 }, (_, i) => start + i + 1));
 
 /** Første trykk er første hull, andre trykk er siste. To trykk på samme hull er ett hull. */
-function OwnHoles({ game, onChange }: { game: DraftGame; onChange: (game: DraftGame) => void }) {
+function OwnHoles({
+  game,
+  first,
+  setFirst,
+  onChange,
+}: {
+  game: DraftGame;
+  first: number | null;
+  setFirst: (hole: number | null) => void;
+  onChange: (game: DraftGame) => void;
+}) {
   const { colors } = useTheme();
-  const [first, setFirst] = useState<number | null>(null);
   const [taken, setTaken] = useState<number | null>(null);
 
   const press = (hole: number) => {

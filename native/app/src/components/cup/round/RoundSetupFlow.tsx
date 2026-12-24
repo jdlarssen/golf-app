@@ -10,6 +10,7 @@ import { ScrollView } from 'react-native';
 import type { AppCupGeneratePlan, AppCupGenerateView } from '../../../../../../lib/cup/appCupGenerateView';
 import { ROUND_TEMPLATES } from '../../../../../../lib/cup/cupTemplates';
 import {
+  carrySwaps,
   draftFromSaved,
   draftTotals,
   newGame,
@@ -164,6 +165,8 @@ export function RoundSetupFlow({
     if (template !== applied) {
       setGames([...(ROUND_TEMPLATES.find((t) => t.presetId === template)?.games ?? [])]);
       setApplied(template);
+      // Byttene hørte til spillene som nå er borte.
+      setOwnGroups(ownGroups.map((group) => ({ ...group, swapped: [] })));
       setFresh(null);
     }
     setPage({ name: 'setup' });
@@ -175,7 +178,8 @@ export function RoundSetupFlow({
     setPage({ name: 'game', game, before: game, isNew: true });
   };
 
-  const saveGame = (game: DraftGame, isNew: boolean) => {
+  const saveGame = (game: DraftGame, before: DraftGame, isNew: boolean) => {
+    setOwnGroups(carrySwaps(ownGroups, before, game));
     change(isNew ? [...games, game] : games.map((other) => (other.id === game.id ? game : other)));
     setFresh(game.id);
     setPage({ name: 'setup' });
@@ -244,7 +248,7 @@ export function RoundSetupFlow({
         game={page.game}
         isNew={page.isNew}
         onChange={(game) => setPage({ ...page, game })}
-        onSave={() => saveGame(page.game, page.isNew)}
+        onSave={() => saveGame(page.game, page.before, page.isNew)}
         onRemove={() => {
           change(games.filter((other) => other.id !== page.game.id));
           setPage({ name: 'setup' });
