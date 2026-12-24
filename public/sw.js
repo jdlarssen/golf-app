@@ -21,7 +21,9 @@
 // v4 (#1350): precached offline document + `/` removed from the allowlist.
 // v5 (audit 2026-11-20): static assets are pruned (see trimStaticAssets); the
 // bump clears the chunks every earlier build left behind.
-const CACHE_VERSION = 'v5';
+// v6 (#3174): the scoring link's page is on the allowlist, and an error page is
+// never kept as the offline copy.
+const CACHE_VERSION = 'v6';
 const RUNTIME_CACHE = `golf-app-runtime-${CACHE_VERSION}`;
 
 // Locale prefixes that next-intl injects (keep in sync with i18n config).
@@ -37,6 +39,11 @@ const PUBLIC_NAV_PREFIXES = [
   // Login page — no personal data, needed for offline UX shell.
   '/login',
   ...LOCALES.map((l) => `/${l}/login`),
+  // The scoring link's page (#3174): the same shell for everyone. The names and
+  // strokes come from /api/foring, and the key is after `#`, which never
+  // reaches this worker.
+  '/foring',
+  ...LOCALES.map((l) => `/${l}/foring`),
   // The offline fallback documents (#1350) — plain static files, no user data.
   // Precached on install; listed here so a direct online visit refreshes them.
   '/offline.html',
@@ -175,7 +182,8 @@ self.addEventListener('fetch', (event) => {
         try {
           const fresh = await fetch(request);
           // Only cache public shell routes — never cache authed/personal HTML.
-          if (cacheAllowed) {
+          // An error page would replace the copy that works offline.
+          if (cacheAllowed && !(fresh.status >= 400)) {
             const cache = await caches.open(RUNTIME_CACHE);
             cache.put(request, fresh.clone());
           }

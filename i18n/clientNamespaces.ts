@@ -70,6 +70,8 @@ export const SCOPED_NAMESPACES = [
   'liga',
   // #2840: the team form's and the team page's friend picker (≈3 kB).
   'friends',
+  // #3174: the scoring link's page, for people without an account.
+  'scoringLink',
 ] as const satisfies readonly Namespace[];
 
 export type ScopedNamespace = (typeof SCOPED_NAMESPACES)[number];

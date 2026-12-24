@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Analytics } from "@vercel/analytics/next";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
@@ -11,6 +10,7 @@ import { fraunces, inter, rootIcons, rootViewport } from "../rootShell";
 import { PwaBoot } from "@/components/PwaBoot";
 import { InstallPromptCapture } from "@/components/pwa/InstallPromptCapture";
 import { PerfHud } from "@/components/PerfHud";
+import { PageAnalytics } from "@/components/PageAnalytics";
 import { BottomNavGate } from "@/components/ui/BottomNavGate";
 import { GlobalSyncBannerGate } from "@/components/sync/GlobalSyncBannerGate";
 import { themeBootstrapScript } from "@/lib/theme/themePreference";
@@ -129,7 +129,7 @@ export default async function RootLayout({ children, params }: Props) {
               usePathname → samme Suspense-krav som PerfHud. No-op utenfor
               Vercel-deploy. */}
           <Suspense fallback={null}>
-            <Analytics />
+            <PageAnalytics />
           </Suspense>
         </NextIntlClientProvider>
       </body>
