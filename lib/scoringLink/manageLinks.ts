@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { APP_BASE_URL } from '@/lib/mail/i18n';
 import { playerShortName } from '@/lib/names/playerName';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import { LINK_KEY_BYTES, SCORING_LINK_PATH } from './linkKey';
 
 /**
@@ -14,6 +15,13 @@ import { LINK_KEY_BYTES, SCORING_LINK_PATH } from './linkKey';
 /** A link that works. `url` holds the key: give it to the organiser only. */
 export type ActiveLink = { url: string; createdAt: string };
 
+/**
+ * A hole whose number came through the link. `clientUpdatedAt` is the stroke's own
+ * clock: the app marks its number only while it is that very stroke, so a
+ * correction loses the mark at once, also without a network.
+ */
+export type LinkStroke = { userId: string; hole: number; clientUpdatedAt: string };
+
 export type ScoringLinkGroup = {
   gameId: string;
   /** «Gruppe 1», or null. */
@@ -23,6 +31,8 @@ export type ScoringLinkGroup = {
   players: string[];
   /** Null when no link works: never made, or turned off. */
   link: ActiveLink | null;
+  /** Also after the link is turned off: the strokes stay. */
+  linkStrokes: LinkStroke[];
 };
 
 export type CreateLinkResult =
@@ -39,7 +49,8 @@ function linkUrl(key: string): string {
 
 /** Every group in the cup with the link that works, if there is one. */
 export async function listScoringLinks(tournamentId: string): Promise<ScoringLinkGroup[]> {
-  const { data, error } = await getAdminClient()
+  const admin = getAdminClient();
+  const { data, error } = await admin
     .from('games')
     .select(
       `id, status, tournament_match_label,
@@ -51,6 +62,20 @@ export async function listScoringLinks(tournamentId: string): Promise<ScoringLin
     .order('created_at')
     .order('id');
   if (error) throw new Error(`scoring links: ${error.message}`);
+  if (data.length === 0) return [];
+
+  const strokes = await selectAllRows(
+    (from, to) =>
+      admin
+        .from('scores')
+        .select('game_id, user_id, hole_number, client_updated_at')
+        .in('game_id', data.map((game) => game.id))
+        .not('scoring_link_id', 'is', null)
+        .not('strokes', 'is', null)
+        .order('id')
+        .range(from, to),
+    'scoring link strokes',
+  );
 
   return data.map((game) => {
     const players = game.game_players.filter((player) => player.withdrawn_at === null);
@@ -71,6 +96,13 @@ export async function listScoringLinks(tournamentId: string): Promise<ScoringLin
         .sort((a, b) => a.team - b.team || a.name.localeCompare(b.name, 'nb'))
         .map((player) => player.name),
       link: active ? { url: linkUrl(active.link_key), createdAt: active.created_at } : null,
+      linkStrokes: strokes
+        .filter((stroke) => stroke.game_id === game.id)
+        .map((stroke) => ({
+          userId: stroke.user_id,
+          hole: stroke.hole_number,
+          clientUpdatedAt: stroke.client_updated_at,
+        })),
     };
   });
 }

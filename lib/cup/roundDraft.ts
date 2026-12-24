@@ -234,6 +234,23 @@ export function toRoundSetup(games: readonly DraftGame[], groups: readonly Draft
 
 export type GroupPlayer = { id: string; hcpIndex: number };
 
+/** The players of a team in the order they are put in groups. */
+export function orderPlayers(
+  players: readonly GroupPlayer[],
+  strategy: PairingStrategy,
+  random: () => number = Math.random,
+): string[] {
+  if (strategy === 'handicap') {
+    return [...players].sort((a, b) => a.hcpIndex - b.hcpIndex || a.id.localeCompare(b.id)).map((p) => p.id);
+  }
+  const ids = players.map((p) => p.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return ids;
+}
+
 /**
  * Two players from each team in every group. By handicap the best four play
  * together, and so on down. Whoever does not fill a group is in `left`.
@@ -244,19 +261,8 @@ export function buildGroups(
   strategy: PairingStrategy,
   random: () => number = Math.random,
 ): { groups: DraftGroup[]; left: string[] } {
-  const order = (players: readonly GroupPlayer[]) => {
-    if (strategy === 'handicap') {
-      return [...players].sort((a, b) => a.hcpIndex - b.hcpIndex || a.id.localeCompare(b.id)).map((p) => p.id);
-    }
-    const ids = players.map((p) => p.id);
-    for (let i = ids.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [ids[i], ids[j]] = [ids[j], ids[i]];
-    }
-    return ids;
-  };
-  const one = order(team1);
-  const two = order(team2);
+  const one = orderPlayers(team1, strategy, random);
+  const two = orderPlayers(team2, strategy, random);
   const count = Math.floor(Math.min(one.length, two.length) / PLAYERS_PER_TEAM_IN_GROUP);
   const pair = (ids: readonly string[], i: number): [string, string] => [ids[i * 2], ids[i * 2 + 1]];
   return {

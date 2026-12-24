@@ -2715,6 +2715,7 @@ export type Database = {
       tournament_participants: {
         Row: {
           created_at: string
+          group_number: number | null
           is_captain: boolean
           team_number: number | null
           tournament_id: string
@@ -2723,6 +2724,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          group_number?: number | null
           is_captain?: boolean
           team_number?: number | null
           tournament_id: string
@@ -2730,6 +2732,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          group_number?: number | null
           is_captain?: boolean
           team_number?: number | null
           tournament_id?: string
@@ -3449,6 +3452,14 @@ export type Database = {
       same_flight_or_solo: {
         Args: { p_game_id: string; p_other_user: string }
         Returns: boolean
+      }
+      save_cup_groups: {
+        Args: {
+          p_group_numbers: number[]
+          p_tournament_id: string
+          p_user_ids: string[]
+        }
+        Returns: number
       }
       save_scoring_link_strokes: {
         Args: { p_link_key: string; p_strokes: Json }

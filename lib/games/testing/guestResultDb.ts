@@ -36,7 +36,7 @@ export type RequestRow = {
 export type GuestUser = { name: string | null; email: string; deleted_at: string | null };
 
 export type GuestResultDb = {
-  game: { created_by: string; league_round_id: string | null; name: string; status: string } | null;
+  game: { created_by: string; league_round_id: string | null; name: string; status: string; source_game_id: string | null } | null;
   admins: string[];
   names: Record<string, string | null>;
   requests: RequestRow[];
@@ -60,7 +60,7 @@ const request = (row: Partial<RequestRow> & Pick<RequestRow, 'id' | 'user_id'>):
 /** A finished round with a host's guest, a captain's team guest and the organiser's guest. */
 export function freshDb(): GuestResultDb {
   return {
-    game: { created_by: ORGANISER, league_round_id: null, name: 'Julecupen', status: 'finished' },
+    game: { created_by: ORGANISER, league_round_id: null, name: 'Julecupen', status: 'finished', source_game_id: null },
     admins: [ADMIN],
     names: { [ORGANISER]: 'Olav Arrangør', [ADMIN]: null, [HOST]: 'Vera Vert', [CAPTAIN]: 'Kari Kaptein' },
     requests: [
@@ -98,7 +98,9 @@ export function respondFrom(db: GuestResultDb, op: QueryOp): QueryResponse {
     if (op.columns === 'created_by, league_round_id') {
       return { data: { created_by: db.game.created_by, league_round_id: db.game.league_round_id } };
     }
-    if (op.columns === 'name, status') return { data: { name: db.game.name, status: db.game.status } };
+    if (op.columns === 'name, status, source_game_id') {
+      return { data: { name: db.game.name, status: db.game.status, source_game_id: db.game.source_game_id } };
+    }
   }
 
   if (op.table === 'users') {

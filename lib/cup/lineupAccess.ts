@@ -91,7 +91,7 @@ export async function loadCupLineupAccessForUser(
       .maybeSingle(),
     admin
       .from('tournament_participants')
-      .select('user_id, team_number, is_captain')
+      .select('user_id, team_number, is_captain, group_number')
       .eq('tournament_id', tournamentId)
       .order('created_at', { ascending: true }),
   ]);
@@ -116,6 +116,7 @@ export async function loadCupLineupAccessForUser(
         | CupTeamNumber
         | null,
       isCaptain: row.is_captain === true,
+      groupNumber: row.group_number ?? null,
     }),
   );
 

@@ -128,7 +128,7 @@ export async function loadCupGenerateInput(
     admin
       .from('tournament_participants')
       .select(
-        'user_id, created_at, team_number, users:users!tournament_participants_user_id_fkey(id, name, nickname, hcp_index, gender)',
+        'user_id, created_at, team_number, group_number, users:users!tournament_participants_user_id_fkey(id, name, nickname, hcp_index, gender, level)',
       )
       .eq('tournament_id', tournamentId)
       .order('created_at', { ascending: true }),
@@ -146,8 +146,10 @@ export async function loadCupGenerateInput(
       displayName: displayNameOf(u, unknownLabel),
       hcpIndex: Number(u?.hcp_index ?? 0),
       gender: u?.gender ?? null,
+      level: u?.level ?? null,
       // #3042 K7-19: «Fordel & generer» starter fra lagene som er lagret her.
       teamNumber: row.team_number === 1 || row.team_number === 2 ? row.team_number : null,
+      groupNumber: row.group_number,
     };
   });
 

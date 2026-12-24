@@ -137,6 +137,17 @@ describe('POST /api/games/[id]/guest-result', () => {
     expect(claimGuestEmailMock).not.toHaveBeenCalled();
   });
 
+  // #3174: the matches of a cup round read the group's scorecard, with the same
+  // players. One mail per guest, from the scorecard.
+  it('a match that reads another round’s scorecard offers no guests and sends nothing', async () => {
+    db.game = { ...db.game!, source_game_id: 'rundekortet' };
+    expect(await guestIds('token-organiser')).toEqual([]);
+    const res = await post('token-organiser');
+    expect(res.status).toBe(404);
+    expect(claimGuestEmailMock).not.toHaveBeenCalled();
+    expect(mailMock).not.toHaveBeenCalled();
+  });
+
   it('409 guest_claim_not_finished on an active round', async () => {
     db.game = { ...db.game!, status: 'active' };
     const res = await post('token-organiser');

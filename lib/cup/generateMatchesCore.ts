@@ -3,6 +3,7 @@ import { isTeeOffInPast } from '@/lib/games/gamePayload';
 import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import type { Database } from '@/lib/database.types';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { signedUpGuests } from './cupGuests';
 import { ALLOWANCE_DEFAULTS } from './allowance';
 import type { CupAllowancePcts } from './cupMatchAllowance';
 import {
@@ -116,6 +117,21 @@ export async function generateCupRoundCore(
     return { error: 'round_changed' };
   }
   if (cards.some((c) => c.status !== 'scheduled')) return { error: 'round_started' };
+
+  // «Spillere» shows these numbers, and the setup starts from them next time.
+  // Before the games: the numbers say what the organiser wants, and stay right
+  // if the write below fails. The other way round, a failure here would leave
+  // the old numbers to split up the new groups.
+  const seats = setup.groups.flatMap((g, i) => g.players.map((p) => ({ userId: p.userId, group: i + 1 })));
+  const { data: placed, error: groupsError } = await admin.rpc('save_cup_groups', {
+    p_tournament_id: tournamentId,
+    p_user_ids: seats.map((s) => s.userId),
+    p_group_numbers: seats.map((s) => s.group),
+  });
+  if (groupsError || placed !== seats.length) {
+    console.error('[cup] generateCupRound groups not saved', { tournamentId, placed, error: groupsError });
+    return { error: 'insert_failed' };
+  }
 
   const outcome = await writeCupGames(caller, {
     ...who,
@@ -238,10 +254,13 @@ async function writeCupGames(
       .select('user_id')
       .eq('group_id', groupId);
     const memberIds = new Set((memberRows ?? []).map((m) => m.user_id));
-    const allInClub = matches.every((m) =>
-      [...m.side1, ...m.side2].every((uid) => memberIds.has(uid)),
+    const outsiders = [...new Set(matches.flatMap((m) => [...m.side1, ...m.side2]))].filter(
+      (uid) => !memberIds.has(uid),
     );
-    if (!allInClub) return { error: 'not_members' };
+    if (outsiders.length > 0) {
+      const guests = new Set((await signedUpGuests(getAdminClient(), tournamentId)).map((g) => g.id));
+      if (!outsiders.every((uid) => guests.has(uid))) return { error: 'not_members' };
+    }
   } else if (!isAdmin) {
     // Personlig cup, ikke-admin: håndhev taket (#526, hevet til Ryder
     // Cup-skala i #1883 — se lib/cup/limits.ts for verdiene og historikken).

@@ -34,8 +34,24 @@ export type AppCupSetupView = {
 
 export type AppCupParticipant = { userId: string; name: string; hcpIndex: number };
 
-/** On the list, with the team and captain the organiser has set. */
-export type AppCupEnrolled = AppCupParticipant & { teamNumber: 1 | 2 | null; isCaptain: boolean };
+/** On the list, with the team, captain and group the organiser has set. */
+export type AppCupEnrolled = AppCupParticipant & {
+  teamNumber: 1 | 2 | null;
+  isCaptain: boolean;
+  /** #3174: the group in the round, or `null` (`cupGroups.ts`). */
+  groupNumber: number | null;
+  /** #3174: a player without an account, added by the organiser. */
+  isGuest: boolean;
+};
+
+/** «Legg til gjest» (#3174). `hcp` and `tee` as `parseGuestProfile` reads them. */
+export type CupGuestBody = {
+  name: string;
+  hcp: string;
+  tee: 'M' | 'D' | 'J';
+  teamNumber: 1 | 2;
+  groupNumber: number | null;
+};
 
 /** `pending`: a friend without a finished profile, shown but not selectable. */
 export type AppCupCandidate = AppCupParticipant & { pending: boolean };

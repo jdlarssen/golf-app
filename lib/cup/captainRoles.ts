@@ -17,6 +17,8 @@
  * lesingen (lib/cup/lineupData) kaller.
  */
 
+import { groupPlacementError, type GroupPlacementError } from './cupGroups';
+
 /** Lagnummer slik cupen bruker det overalt ellers (game_players.team_number). */
 export type CupTeamNumber = 1 | 2;
 
@@ -26,9 +28,12 @@ export type CupParticipantRole = {
   /** Varig lagtilhørighet. `null` = utildelt (start-tilstanden for alle). */
   teamNumber: CupTeamNumber | null;
   isCaptain: boolean;
+  /** #3174: gruppa i runden, satt under «Spillere». Reglene bor i `cupGroups.ts`. */
+  groupNumber?: number | null;
 };
 
 export type CupRoleChangeError =
+  | GroupPlacementError
   /** Bruker-id-en står ikke på cupens deltakerliste. */
   | 'not_participant'
   /** Kaptein uten lag — DB-en har samme CHECK (0172). */
@@ -39,7 +44,7 @@ export type CupRoleChangeError =
   | 'invalid_team';
 
 export type CupRoleChangePlan =
-  | { ok: true; row: CupParticipantRole }
+  | { ok: true; row: Required<CupParticipantRole> }
   | { ok: false; error: CupRoleChangeError };
 
 function isTeamNumber(value: unknown): value is CupTeamNumber {
@@ -59,21 +64,24 @@ function isTeamNumber(value: unknown): value is CupTeamNumber {
  * Å tømme laget tømmer kapteinsflagget i samme operasjon — ellers ville
  * `captain_needs_team` blitt en blindgate der arrangøren måtte avsette
  * kapteinen først for å kunne flytte hen ut av laget.
+ *
+ * #3174: `groupNumber` utelatt betyr at kalleren ikke spør om gruppa. Den står når
+ * laget er det samme, og faller når laget byttes: plassen var på det gamle laget.
  */
 export function planCupRoleChange(input: {
   participants: CupParticipantRole[];
   userId: string;
   teamNumber: CupTeamNumber | null;
   isCaptain: boolean;
+  groupNumber?: number | null;
 }): CupRoleChangePlan {
   const { participants, userId, teamNumber, isCaptain } = input;
 
   if (teamNumber !== null && !isTeamNumber(teamNumber)) {
     return { ok: false, error: 'invalid_team' };
   }
-  if (!participants.some((p) => p.userId === userId)) {
-    return { ok: false, error: 'not_participant' };
-  }
+  const current = participants.find((p) => p.userId === userId);
+  if (!current) return { ok: false, error: 'not_participant' };
   if (isCaptain && teamNumber === null) {
     return { ok: false, error: 'captain_needs_team' };
   }
@@ -86,9 +94,21 @@ export function planCupRoleChange(input: {
     }
   }
 
+  const sameTeam = current.teamNumber === teamNumber;
+  const groupNumber =
+    input.groupNumber === undefined ? (sameTeam ? (current.groupNumber ?? null) : null) : input.groupNumber;
+  // Å stå der man står, er alltid lov, også i en gruppe som er blitt for full.
+  if (!sameTeam || groupNumber !== (current.groupNumber ?? null)) {
+    const others = participants
+      .filter((p) => p.userId !== userId)
+      .map((p) => ({ ...p, groupNumber: p.groupNumber ?? null }));
+    const refused = groupPlacementError(others, teamNumber, groupNumber);
+    if (refused) return { ok: false, error: refused };
+  }
+
   return {
     ok: true,
-    row: { userId, teamNumber, isCaptain: teamNumber === null ? false : isCaptain },
+    row: { userId, teamNumber, isCaptain: teamNumber === null ? false : isCaptain, groupNumber },
   };
 }
 

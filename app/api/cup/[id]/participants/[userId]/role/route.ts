@@ -5,11 +5,14 @@ import { setCupParticipantRoleCore } from '@/lib/cup/lineupCore';
 import { lineupAccessFor, lineupAnswer } from '@/lib/cup/lineupRoute';
 import { isUuid } from '@/lib/url/isUuid';
 
-// Arrangøren setter lag og kaptein på deltakerlista (#2752), med samme kjerne som nettet.
+// Arrangøren setter lag, kaptein og gruppe (#3174) på deltakerlista (#2752), med samme
+// kjerne som nettet.
 //
-// WIRE: POST { teamNumber: 1 | 2 | null, isCaptain: boolean }
+// WIRE: POST { teamNumber: 1 | 2 | null, isCaptain: boolean, groupNumber?: number | null }
+//   Uten groupNumber (eldre apper) står gruppa så lenge laget er det samme.
 //   200 { ok: true } · 401 unauthorized · 403 not_allowed · 404 not_found
 //   409 not_participant | captain_needs_team | team_taken | invalid_team
+//       | invalid_group | group_needs_team | group_full
 //   500 save_failed
 
 type RouteContext = { params: Promise<{ id: string; userId: string }> };
@@ -26,12 +29,17 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
     if (team !== 1 && team !== 2 && team !== null) {
       return lineupAnswer({ error: 'invalid_team' });
     }
+    const group = body.groupNumber;
+    if (group !== undefined && group !== null && typeof group !== 'number') {
+      return lineupAnswer({ error: 'invalid_group' });
+    }
     return lineupAnswer(
       await setCupParticipantRoleCore(lineupAccessFor(userId), {
         tournamentId: id,
         userId: target,
         teamNumber: team,
         isCaptain: body.isCaptain === true,
+        groupNumber: group,
       }),
     );
   } catch (err) {

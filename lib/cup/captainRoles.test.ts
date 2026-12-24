@@ -24,7 +24,7 @@ describe('planCupRoleChange', () => {
     });
     expect(out).toEqual({
       ok: true,
-      row: { userId: 'a', teamNumber: 1, isCaptain: false },
+      row: { userId: 'a', teamNumber: 1, isCaptain: false, groupNumber: null },
     });
   });
 
@@ -67,7 +67,7 @@ describe('planCupRoleChange', () => {
     });
     expect(out).toEqual({
       ok: true,
-      row: { userId: 'a', teamNumber: 1, isCaptain: true },
+      row: { userId: 'a', teamNumber: 1, isCaptain: true, groupNumber: null },
     });
   });
 
@@ -80,7 +80,7 @@ describe('planCupRoleChange', () => {
     });
     expect(out).toEqual({
       ok: true,
-      row: { userId: 'a', teamNumber: 2, isCaptain: true },
+      row: { userId: 'a', teamNumber: 2, isCaptain: true, groupNumber: null },
     });
   });
 
@@ -93,7 +93,7 @@ describe('planCupRoleChange', () => {
     });
     expect(out).toEqual({
       ok: true,
-      row: { userId: 'a', teamNumber: null, isCaptain: false },
+      row: { userId: 'a', teamNumber: null, isCaptain: false, groupNumber: null },
     });
   });
 
@@ -105,6 +105,34 @@ describe('planCupRoleChange', () => {
       isCaptain: false,
     });
     expect(out).toEqual({ ok: false, error: 'invalid_team' });
+  });
+
+  // #3174: the group follows the seat, and the seat is on a team.
+  describe('the group', () => {
+    const g = (userId: string, teamNumber: 1 | 2 | null, groupNumber: number | null) => ({
+      ...p(userId, teamNumber),
+      groupNumber,
+    });
+    const change = (over: { teamNumber: 1 | 2 | null; groupNumber?: number | null }, others = [g('b', 1, 1), g('c', 1, 1)]) =>
+      planCupRoleChange({ participants: [g('a', 2, 1), ...others], userId: 'a', isCaptain: false, ...over });
+    const group = (out: ReturnType<typeof change>) => (out.ok ? out.row.groupNumber : out.error);
+
+    it.each([
+      ['stands when the team does and nobody asks about it', { teamNumber: 2 as const }, 1],
+      ['goes when the team changes', { teamNumber: 1 as const }, null],
+      ['goes when the player leaves the team', { teamNumber: null }, null],
+      ['is set', { teamNumber: 2 as const, groupNumber: 2 }, 2],
+      ['is cleared', { teamNumber: 2 as const, groupNumber: null }, null],
+      ['is refused when the new team has two there', { teamNumber: 1 as const, groupNumber: 1 }, 'group_full'],
+      ['is refused without a team', { teamNumber: null, groupNumber: 1 }, 'group_needs_team'],
+      ['is refused past the next, empty group', { teamNumber: 2 as const, groupNumber: 3 }, 'invalid_group'],
+    ])('%s', (_what, over, expected) => {
+      expect(group(change(over))).toBe(expected);
+    });
+
+    it('a player in a group that is too full can still be saved where they are', () => {
+      expect(group(change({ teamNumber: 2 }, [g('b', 2, 1), g('c', 2, 1)]))).toBe(1);
+    });
   });
 });
 

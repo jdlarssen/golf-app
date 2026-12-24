@@ -4,7 +4,9 @@ import { buildAppCupSwapCandidates } from '@/lib/cup/buildAppCupManageView';
 import { APP_CUP_UNKNOWN_PLAYER } from '@/lib/cup/buildAppCupView';
 import { requireCupManager } from '@/lib/cup/cupRouteGate';
 import { getCupCandidatePlayers } from '@/lib/cup/getCupCandidatePlayers';
+import { signedUpGuests } from '@/lib/cup/cupGuests';
 import { getCupSnapshot } from '@/lib/cup/getCupSnapshot';
+import { getAdminClient } from '@/lib/supabase/admin';
 
 // Hvem som kan byttes i en kamp (#2752), det nettets `swapOptionsFor` lister.
 // Lista er hjelp. Vakta er `validateMatchSwap` i byttet selv.
@@ -24,12 +26,23 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     const snapshot = await getCupSnapshot(id, APP_CUP_UNKNOWN_PLAYER);
     if (!snapshot) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
-    const candidates = await getCupCandidatePlayers(gate.caller, {
-      groupId: gate.groupId,
-      userId: gate.userId,
-      isAdmin: gate.isAdmin,
-      unknownLabel: APP_CUP_UNKNOWN_PLAYER,
-    });
+    const [people, guests] = await Promise.all([
+      getCupCandidatePlayers(gate.caller, {
+        groupId: gate.groupId,
+        userId: gate.userId,
+        isAdmin: gate.isAdmin,
+        unknownLabel: APP_CUP_UNKNOWN_PLAYER,
+      }),
+      // #3174: en gjest på cupens liste er ingen venn og ikke medlem av klubben.
+      signedUpGuests(getAdminClient(), id),
+    ]);
+    const known = new Set(people.map((person) => person.id));
+    const candidates = [
+      ...people,
+      ...guests
+        .filter((guest) => !known.has(guest.id))
+        .map((guest) => ({ id: guest.id, displayName: guest.name ?? APP_CUP_UNKNOWN_PLAYER })),
+    ];
     const body: AppCupSwapCandidates | null = buildAppCupSwapCandidates(snapshot, {
       gameId,
       candidates,

@@ -17,6 +17,9 @@ let cards: { id: string; status: string }[];
 let otherMatches: { id: string; source_game_id: string | null }[];
 let removed: QueryResponse;
 let signedUp: QueryResponse;
+let members: string[];
+let saved: { p_tournament_id: string; p_user_ids: string[]; p_group_numbers: number[] }[];
+let placed: (sent: number) => QueryResponse;
 
 const filterOf = (op: QueryOp, column: string) => op.filters.find((f) => f.column === column)?.value;
 
@@ -25,13 +28,21 @@ const admin = createAdminClientMock({
     if (op.table === 'games' && op.kind === 'delete') return removed;
     if (op.table === 'games') return { data: filterOf(op, 'is_round_card') ? cards : otherMatches };
     if (op.table === 'tournament_participants') return signedUp;
+    if (op.table === 'group_members') return { data: members.map((user_id) => ({ user_id })) };
     if (op.table === 'users') {
       return { data: (filterOf(op, 'id') as string[]).map((id) => ({ id, gender: 'mens', hcp_index: 10 })) };
     }
     return { data: [] };
   },
 });
-vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => admin.client }));
+// #3174: the numbers under «Spillere» are saved in one call, before the games.
+const client = Object.assign(admin.client, {
+  rpc: async (_name: string, args: (typeof saved)[number]) => {
+    saved.push(args);
+    return { data: null, error: null, ...placed(args.p_user_ids.length) };
+  },
+});
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => client }));
 
 import { generateCupRoundCore } from './generateMatchesCore';
 
@@ -41,16 +52,16 @@ const GROUPS = [
 ];
 const SETUP = toRoundSetup(ROUND_TEMPLATES[0].games, GROUPS);
 const MATCHES = 12;
-const PARTICIPANTS = SETUP.groups.flatMap((g) => g.players.map((p) => ({ user_id: p.userId, team_number: p.team })));
+const PARTICIPANTS = SETUP.groups.flatMap((g) => g.players.map((p) => ({ user_id: p.userId, team_number: p.team, users: { is_guest: p.userId === 'h', deleted_at: null } })));
 
 const rowsBack = (n: number): QueryResult => ({ data: Array.from({ length: n }, (_, i) => ({ id: `row-${i}` })), error: null });
 const OK: QueryResult = { data: null, error: null };
 
 let caller: ReturnType<typeof buildSupabaseMock>;
-function setCaller(games: QueryResult[], players: QueryResult[] = [OK, OK]) {
+function setCaller(games: QueryResult[], players: QueryResult[] = [OK, OK], club: string | null = null) {
   caller = buildSupabaseMock([], {}, {
     byTable: {
-      tournaments: [{ data: { name: 'Klubbcupen', status: 'draft', group_id: null }, error: null }],
+      tournaments: [{ data: { name: 'Klubbcupen', status: 'draft', group_id: club }, error: null }],
       tournament_plans: [{ data: { course_id: 'course', tee_box_id: 'tee', scheduled_tee_off_at: null }, error: null }],
       tee_boxes: [{ data: { course_id: 'course', archived_at: null }, error: null }],
       games,
@@ -80,6 +91,9 @@ beforeEach(() => {
   otherMatches = [];
   removed = { data: [] };
   signedUp = { data: PARTICIPANTS };
+  members = [];
+  saved = [];
+  placed = (sent) => ({ data: sent });
   setCaller([rowsBack(2), rowsBack(MATCHES)]);
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -102,6 +116,41 @@ describe('the first round', () => {
     expect(written('game_players')).toHaveLength(8 + 2 * (2 * 4 + 4 * 2));
     expect(caller.__fromCalls.filter((c) => c.method === 'insert')).toHaveLength(4);
     expect(adminDeletes()).toEqual([]);
+  });
+});
+
+describe('the groups under «Spillere»', () => {
+  it('are the ones the round was built with', async () => {
+    await run();
+    expect(saved).toEqual([
+      { p_tournament_id: 'cup', p_user_ids: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], p_group_numbers: [1, 1, 1, 1, 2, 2, 2, 2] },
+    ]);
+  });
+
+  it.each([
+    ['cannot be saved', { data: null, error: { message: 'boom' } }],
+    ['miss a player who has just left', { data: 7 }],
+  ])('%s: no round is made', async (_what, answer) => {
+    placed = () => answer;
+    expect(await run()).toEqual({ error: 'insert_failed' });
+    expect(written('games')).toEqual([]);
+  });
+});
+
+describe('a club cup', () => {
+  const inClub = async (ids: string[]) => {
+    members = ids;
+    setCaller([rowsBack(2), rowsBack(MATCHES)], undefined, 'club');
+    return run();
+  };
+
+  it('takes a guest on its list, who is in no club', async () => {
+    expect(await inClub(['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toEqual({ ok: true, groupId: 'club' });
+  });
+
+  it('refuses anyone else who is not a member', async () => {
+    expect(await inClub(['a', 'b', 'c', 'd', 'e', 'f'])).toEqual({ error: 'not_members' });
+    expect(written('games')).toEqual([]);
   });
 });
 

@@ -30,6 +30,11 @@ import { getAdminClient } from '@/lib/supabase/admin';
  * Every read and write goes through the service role: the sender is a host or
  * an organiser, never the guest, and the guest's address is kept out of client
  * reads (#435). The gate above is therefore the whole authz for this path.
+ *
+ * #3174: a cup round gives each group one scorecard and many matches that read
+ * it, all with the same players. The result belongs to the scorecard, so a
+ * match with a `source_game_id` offers no guests and sends nothing. Otherwise a
+ * guest could get one mail per match.
  */
 
 export type SendGuestResultRefusal =
@@ -49,13 +54,15 @@ type Admin = ReturnType<typeof getAdminClient>;
 async function readFinishedGame(
   admin: Admin,
   gameId: string,
-): Promise<{ name: string; finished: boolean } | null> {
+): Promise<{ name: string; finished: boolean; derived: boolean } | null> {
   const { data } = await admin
     .from('games')
-    .select('name, status')
+    .select('name, status, source_game_id')
     .eq('id', gameId)
-    .maybeSingle<{ name: string; status: string }>();
-  return data ? { name: data.name, finished: data.status === 'finished' } : null;
+    .maybeSingle();
+  return data
+    ? { name: data.name, finished: data.status === 'finished', derived: data.source_game_id !== null }
+    : null;
 }
 
 export async function sendGuestResultCore(opts: {
@@ -76,7 +83,7 @@ export async function sendGuestResultCore(opts: {
   }
 
   const game = await readFinishedGame(admin, gameId);
-  if (!game) return { ok: false, reason: 'not_found' };
+  if (!game || game.derived) return { ok: false, reason: 'not_found' };
   if (!game.finished) return { ok: false, reason: 'guest_claim_not_finished' };
 
   const email = normalizeClaimEmail(opts.rawEmail);
@@ -173,7 +180,7 @@ export async function guestResultTargets(
   const admin = getAdminClient();
   const game = await readFinishedGame(admin, gameId);
   if (!game) return null;
-  if (!game.finished) return [];
+  if (!game.finished || game.derived) return [];
 
   const { data: rows, error: rowsError } = await admin
     .from('game_players')

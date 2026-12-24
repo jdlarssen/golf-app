@@ -8,7 +8,7 @@ import { cupMatchAllowance, sameAllowance, type CupAllowancePcts } from './cupMa
 import type { CupInsertMatch, RoundCardInsert, RoundMatchInsert } from './roundPlan';
 import { chunks } from '@/lib/stats/chunks';
 import { resolveScheduledTeeOffAt } from './splitDayLineup';
-import { teeGenderOf } from '@/lib/games/teeGender';
+import { cupTeeGender } from './cupTeeGender';
 import { getRatingForGender, type TeeBoxRatings } from '@/lib/games/teeRating';
 import { calculateCourseHandicap } from '@/lib/scoring/courseHandicap';
 import { greensomeTeamHandicap } from '@/lib/scoring/modes/greensomeMatchplay';
@@ -34,8 +34,8 @@ import { stampNewMatchConfig } from '@/lib/games/modeConfigEdit';
  * redirect ble værende hos kallerne, som eier sine egne regler.
  */
 
-/** Det veiviseren viser per spiller: kjønn (→ tee-sett) + rå HCP-indeks. */
-export type CupProfile = { gender: string | null; hcpIndex: number };
+/** Det veiviseren viser per spiller: kjønn og nivå (→ tee-sett) + rå HCP-indeks. */
+export type CupProfile = { gender: string | null; level?: string | null; hcpIndex: number };
 
 /**
  * Én match i batch-inputen: enten en av de tre eldre presetenes
@@ -96,7 +96,7 @@ function playingHandicapOf(
   tee: TeeBoxRatings,
 ): number {
   const hcpIndex = profile?.hcpIndex ?? 0;
-  const rating = getRatingForGender(tee, teeGenderOf(profile?.gender ?? null));
+  const rating = getRatingForGender(tee, cupTeeGender(profile, tee));
   if (!rating) return hcpIndex;
   return calculateCourseHandicap({
     hcpIndex,
@@ -394,7 +394,7 @@ export async function insertCupMatches(
   );
   const { data: roster, error: rosterError } = await getAdminClient()
     .from('users')
-    .select('id, gender, hcp_index')
+    .select('id, gender, level, hcp_index')
     .in('id', userIds);
   // #1718: en feilet lesing ga tidligere et tomt kart, og HELE batchen ble
   // generert med 'mens'-tee og hcpIndex 0 — stille feil slag for alle. Stopp
@@ -412,6 +412,7 @@ export async function insertCupMatches(
       u.id as string,
       {
         gender: (u.gender as string | null) ?? null,
+        level: u.level ?? null,
         // Supabase leverer numerics som string i noen oppsett — samme
         // koersjon som veiviserens `Number(u?.hcp_index ?? 0)`.
         hcpIndex: Number((u as { hcp_index?: number | string }).hcp_index ?? 0),
@@ -522,7 +523,7 @@ export async function insertCupMatches(
       // satt). game_players har INGEN status-kolonne — den lå her før og fikk
       // hele inserten avvist (#641), så cup-generering opprettet 0 spillere.
       flight_number: 1,
-      tee_gender: teeGenderOf(profileById.get(uid)?.gender ?? null),
+      tee_gender: cupTeeGender(profileById.get(uid), teeRatings),
       // Admin har bevisst satt opp matchene med valgte spillere → umiddelbart
       // aktive, ingen «Ikke bekreftet»-gate (eier-beslutning, jf. #641).
       accepted_at: acceptedAt,

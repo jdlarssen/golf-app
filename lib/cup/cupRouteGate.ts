@@ -136,6 +136,10 @@ const CONFLICT_CODES = new Set([
   'team_ball_not_ready',
   'round_changed',
   'round_started',
+  // #3174: the groups under «Spillere» (`cupGroups.ts`).
+  'invalid_group',
+  'group_needs_team',
+  'group_full',
 ]);
 
 /**

@@ -1,11 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Tables } from '@/lib/database.types';
 import { expireGameCache } from '@/lib/games/expireGameCache';
-import { teeGenderOf } from '@/lib/games/teeGender';
 import { notifyInvitedToGame } from '@/lib/notifications/notifyInvitedToGame';
 import { expectAffected } from '@/lib/supabase/affectedRows';
+import type { TeeGender } from '@/lib/games/teeRating';
 import { hasPersistentCupRole } from './captainRoles';
+import { cupTeeGender } from './cupTeeGender';
 import { getCupCandidatePlayers } from './getCupCandidatePlayers';
+import { teeRatingsFrom } from './insertCupMatches';
 import { validateMatchSwap } from './matchSwapValidation';
 import {
   planParticipantRosterSync,
@@ -35,7 +37,7 @@ type SwapPlan = {
    * i planfasen, så det bæres videre i stedet for å hentes på nytt.
    */
   allCupGameIds: string[];
-  teeGender: 'mens' | 'ladies';
+  teeGender: TeeGender;
 };
 
 /** A row's `team_number` as a side, `null` when the row or the team is missing. */
@@ -76,7 +78,7 @@ async function planCupMatchSwap(
   // kalleren tilfeldigvis styrer.
   const { data: tapped } = await admin
     .from('games')
-    .select('id, tournament_id, source_game_id')
+    .select('id, tournament_id, source_game_id, tee_boxes(*)')
     .eq('id', gameId)
     .maybeSingle();
   if (!tapped || tapped.tournament_id !== tournamentId) {
@@ -104,7 +106,7 @@ async function planCupMatchSwap(
   // deltakerlista, så profil-fullført er ikke lenger gitt).
   const { data: inProfile, error: profileError } = await admin
     .from('users')
-    .select('gender, profile_completed_at')
+    .select('gender, level, is_guest, profile_completed_at')
     .eq('id', inUserId)
     .maybeSingle();
   if (gamesError || membersError || profileError) {
@@ -180,6 +182,8 @@ async function planCupMatchSwap(
   }
 
   const outRow = (playerRows ?? []).find((p) => p.user_id === outUserId);
+  // #3174: en gjest på cupens liste kan byttes inn, også i en klubb-cup (`cupGuests.ts`).
+  const signedUpGuest = inProfile?.is_guest && inParticipant ? [inUserId] : [];
   const validation = validateMatchSwap({
     bundle: bundle.map((g) => ({
       gameId: g.id,
@@ -193,10 +197,10 @@ async function planCupMatchSwap(
     })),
     outUserId,
     inUserId,
-    candidateIds,
+    candidateIds: [...candidateIds, ...signedUpGuest],
     inProfileCompleted: Boolean(inProfile?.profile_completed_at),
     clubMemberIds: groupId
-      ? (memberRows ?? []).map((m) => m.user_id as string)
+      ? [...(memberRows ?? []).map((m) => m.user_id as string), ...signedUpGuest]
       : null,
     outTeam: teamOf(outRow),
     inPersistentTeam: teamOf(inParticipant),
@@ -221,7 +225,7 @@ async function planCupMatchSwap(
     bundleIds,
     gameIds: validation.gameIds,
     allCupGameIds,
-    teeGender: teeGenderOf((inProfile?.gender as string | null) ?? null),
+    teeGender: cupTeeGender(inProfile, tapped.tee_boxes ? teeRatingsFrom(tapped.tee_boxes) : null),
   };
 }
 
@@ -353,7 +357,7 @@ async function syncParticipantsAfterSwap(
     // samme klient gjorde rekkefølgen — og dermed feilsøkingen — uklar.
     const { data: outRoleRow, error: outRoleError } = await admin
       .from('tournament_participants')
-      .select('team_number, is_captain')
+      .select('team_number, is_captain, group_number')
       .eq('tournament_id', tournamentId)
       .eq('user_id', outUserId)
       .maybeSingle();
@@ -385,6 +389,28 @@ async function syncParticipantsAfterSwap(
           { onConflict: 'tournament_id,user_id', ignoreDuplicates: true },
         );
       if (error) logFailure(error);
+    }
+
+    // #3174: plassen i gruppa følger spilleren på kortet. Ellers setter
+    // rundeoppsettet ut-spilleren tilbake neste gang arrangøren åpner det.
+    const group = outRoleRow?.group_number ?? null;
+    if (group !== null) {
+      const cleared = await admin
+        .from('tournament_participants')
+        .update({ group_number: null })
+        .eq('tournament_id', tournamentId)
+        .eq('user_id', outUserId)
+        .select('user_id');
+      if (cleared.error) logFailure(cleared.error);
+      // 0 rader er ærlig: en reserve uten lag kan ikke ha noen gruppe (0276).
+      const taken = await admin
+        .from('tournament_participants')
+        .update({ group_number: group })
+        .eq('tournament_id', tournamentId)
+        .eq('user_id', inUserId)
+        .not('team_number', 'is', null)
+        .select('user_id');
+      if (taken.error) logFailure(taken.error);
     }
 
     if (plan.removeParticipantId) {
