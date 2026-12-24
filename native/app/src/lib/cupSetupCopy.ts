@@ -205,7 +205,7 @@ export const REMOVE_TEXT = {
   body: '{firstName} forsvinner fra deltakerlista i cupen.',
   captain: 'Laget står da uten kaptein.',
   canReAdd: 'Du kan legge til {firstName} igjen så lenge cupen ikke har startet.',
-  guestAgain: 'Vil du ha {firstName} med igjen, må du skrive inn gjesten på nytt.',
+  guestAgain: 'Vil du ha {firstName} med igjen, legger du til gjesten på nytt.',
   confirm: 'Ja, fjern {firstName}',
   pending: 'Fjerner …',
   cancel: 'Avbryt',

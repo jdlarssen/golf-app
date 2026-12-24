@@ -380,7 +380,7 @@ export type RootStackParamList = {
     name: string;
     cupName: string;
     captain: boolean;
-    /** En gjest står ikke blant dem du kan legge til igjen. */
+    /** Bare en admin finner en fjernet gjest blant dem som kan legges til. Gjesten har derfor sin egen setning. */
     guest: boolean;
     returnTo: 'CreateCup' | 'CupParticipants';
   };

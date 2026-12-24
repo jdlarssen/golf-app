@@ -145,7 +145,7 @@ export async function CupRemoveConfirm({
               className="mt-2 font-sans text-[13px] leading-relaxed text-muted"
               data-testid={isGuest ? 'cup-remove-guest-again' : 'cup-remove-again'}
             >
-              {/* A guest is not among the players to add: the app has the form for a new one. */}
+              {/* Only an admin finds a removed guest among the players to add. The app has the form for a new one. */}
               {t(isGuest ? 'participants.remove.guestAgain' : 'participants.remove.canReAdd', { firstName: first })}
             </p>
           </>
