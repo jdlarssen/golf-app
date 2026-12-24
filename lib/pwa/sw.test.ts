@@ -215,6 +215,15 @@ describe('sw.js — navigation routing', () => {
 
   // #3174: a group without accounts keeps its card here, also where there is no
   // network. The page is the same shell for everyone.
+  it('keeps the scoring link’s page without the key after #', async () => {
+    const sw = bootSw();
+    sw.online('foring-html');
+    await sw.navigate('/foring#secret-key');
+    expect([...sw.store.keys()]).toEqual([`${ORIGIN}/foring`]);
+    sw.offline();
+    expect((await sw.navigate('/foring#secret-key')).tag).toBe('foring-html');
+  });
+
   it.each(['/foring', '/en/foring'])('serves %s from the cache without network', async (path) => {
     const sw = bootSw();
     sw.online('foring-html');

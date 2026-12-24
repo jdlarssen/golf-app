@@ -40,8 +40,8 @@ const PUBLIC_NAV_PREFIXES = [
   '/login',
   ...LOCALES.map((l) => `/${l}/login`),
   // The scoring link's page (#3174): the same shell for everyone. The names and
-  // strokes come from /api/foring, and the key is after `#`, which never
-  // reaches this worker.
+  // strokes come from /api/foring. The key is after `#`; `request.url` may carry
+  // it into this worker, so the page is stored without it (see the handler).
   '/foring',
   ...LOCALES.map((l) => `/${l}/foring`),
   // The offline fallback documents (#1350) — plain static files, no user data.
@@ -177,6 +177,8 @@ self.addEventListener('fetch', (event) => {
   // Network-first for navigations so online users see fresh content.
   if (isNavigation) {
     const cacheAllowed = isPublicNavigation(url);
+    // Without the part after `#`: for a scoring link that is the secret key.
+    const cacheKey = url.origin + url.pathname + url.search;
     event.respondWith(
       (async () => {
         try {
@@ -185,14 +187,14 @@ self.addEventListener('fetch', (event) => {
           // An error page would replace the copy that works offline.
           if (cacheAllowed && !(fresh.status >= 400)) {
             const cache = await caches.open(RUNTIME_CACHE);
-            cache.put(request, fresh.clone());
+            cache.put(cacheKey, fresh.clone());
           }
           return fresh;
         } catch {
           const cache = await caches.open(RUNTIME_CACHE);
           // Offline: the exact public shell we hit, if we have it.
           if (cacheAllowed) {
-            const cached = await cache.match(request);
+            const cached = await cache.match(cacheKey);
             if (cached) return cached;
           }
           // Otherwise the neutral offline document. It holds no user data, so
