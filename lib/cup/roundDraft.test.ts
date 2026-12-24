@@ -244,9 +244,13 @@ describe('a saved round opens as what it was made from', () => {
       draftFromSaved({ ...round, groups: [...round.groups, ...second] }, rank);
     expect(both(newer.groups).groups).toEqual([FOUR, OTHER]);
     expect(draftTotals(both(newer.groups).games)).toEqual(draftTotals(ROUND_TEMPLATES[1].games));
-    const bare = both(newer.groups.map((g) => ({ ...g, matches: [] })));
-    expect(bare.groups).toEqual([FOUR, OTHER]);
-    expect(draftTotals(bare.games)).toEqual(draftTotals(ROUND_TEMPLATES[0].games));
+    // Cut off after the scorecards, or after the matches but before their players.
+    const noPlayers = (m: SavedRound['groups'][number]['matches'][number]) => ({ ...m, side1: [], side2: [] });
+    for (const matches of [() => [], (g: SavedRound['groups'][number]) => g.matches.map(noPlayers)]) {
+      const bare = both(newer.groups.map((g) => ({ ...g, matches: matches(g) })));
+      expect(bare.groups).toEqual([FOUR, OTHER]);
+      expect(draftTotals(bare.games)).toEqual(draftTotals(ROUND_TEMPLATES[0].games));
+    }
   });
 
   it('a group that has lost a player is left out, and nothing hangs', () => {
