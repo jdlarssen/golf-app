@@ -180,6 +180,8 @@ Helper functions er `SECURITY DEFINER` for å unngå rekursjons-feller.
 - `scores` har fortsatt ingen policy for `anon`. En gruppe uten konto skriver gjennom `/api/foring/*`, som kaller `save_scoring_link_strokes` med tjenesteklienten. Funksjonen sjekker nøkkel, runde, gruppe, hull og levert kort i samme transaksjon som den skriver.
 - `scoring_links.link_key` leses aldri av en klient, og logges aldri. Slå den opp med `find_scoring_link`: et filter i adressen havner i loggene. Bare arrangøren får den, bak `requireCupManager`.
 - Lenken leverer kortet bare for gjester (`mayDeliver`). En spiller med konto leverer selv.
+- Lenken virker bare så lenge runden er et rundekort (`games.is_round_card`). Slettes cupen, blir en runde med slag stående som vanlig aktivt spill, og ingen kan slå av lenken fra arrangørsiden.
+- Lås runden før lenken i hver funksjon som låser begge. Motsatt rekkefølge gir vranglås når en lenke byttes under en lagring.
 - Fasit: `supabase/tests/scoring_links_test.sql` og `app/api/foring/foringRoutes.test.ts`.
 
 ## Sletting av konto — navnet i andres rader (0253)
