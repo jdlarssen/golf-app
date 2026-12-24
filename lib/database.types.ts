@@ -2462,6 +2462,7 @@ export type Database = {
           hole_number: number
           id: string
           putts: number | null
+          scoring_link_id: string | null
           strokes: number | null
           updated_at: string
           user_id: string
@@ -2474,6 +2475,7 @@ export type Database = {
           hole_number: number
           id?: string
           putts?: number | null
+          scoring_link_id?: string | null
           strokes?: number | null
           updated_at?: string
           user_id: string
@@ -2485,6 +2487,7 @@ export type Database = {
           hole_number?: number
           id?: string
           putts?: number | null
+          scoring_link_id?: string | null
           strokes?: number | null
           updated_at?: string
           user_id?: string
@@ -2505,10 +2508,50 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "scores_scoring_link_id_fkey"
+            columns: ["scoring_link_id"]
+            isOneToOne: false
+            referencedRelation: "scoring_links"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "scores_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scoring_links: {
+        Row: {
+          created_at: string
+          game_id: string
+          id: string
+          link_key: string
+          revoked_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          game_id: string
+          id?: string
+          link_key: string
+          revoked_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          game_id?: string
+          id?: string
+          link_key?: string
+          revoked_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scoring_links_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
             referencedColumns: ["id"]
           },
         ]
@@ -3192,6 +3235,20 @@ export type Database = {
         }
         Returns: string
       }
+      create_scoring_link: {
+        Args: {
+          p_game_id: string
+          p_link_key: string
+          p_replace: boolean
+          p_tournament_id: string
+        }
+        Returns: {
+          active_key: string
+          active_since: string
+          is_new: boolean
+          outcome: string
+        }[]
+      }
       decide_join_request: {
         Args: { p_approve: boolean; p_request_id: string }
         Returns: string
@@ -3212,6 +3269,13 @@ export type Database = {
       }
       email_is_invited: { Args: { check_email: string }; Returns: boolean }
       email_is_registered: { Args: { p_email: string }; Returns: boolean }
+      find_scoring_link: {
+        Args: { p_link_key: string }
+        Returns: {
+          game_id: string
+          link_id: string
+        }[]
+      }
       fix_course: { Args: { p_course_id: string }; Returns: string }
       foreign_guest_ids: {
         Args: { p_actor: string; p_ids: string[] }
@@ -3385,6 +3449,14 @@ export type Database = {
       same_flight_or_solo: {
         Args: { p_game_id: string; p_other_user: string }
         Returns: boolean
+      }
+      save_scoring_link_strokes: {
+        Args: { p_link_key: string; p_strokes: Json }
+        Returns: {
+          hole: number
+          outcome: string
+          player_id: string
+        }[]
       }
       scrub_user_mentions: {
         Args: {
