@@ -1,5 +1,5 @@
 import type { LeagueSnapshot } from './getLigaSnapshot';
-import type { AppLeagueParticipantDetails, AppLeagueView } from './appLeagueView';
+import type { AppLeagueParticipantDetails, AppLeagueSurvey, AppLeagueView } from './appLeagueView';
 import { participantShareUrl } from './joinCode';
 import { leagueSelfServiceState } from './selfService';
 import { normalizeSimSettings } from './simSettings';
@@ -26,6 +26,8 @@ const STATUSES: readonly LeagueStatus[] = ['draft', 'active', 'finished'];
  * `canOpenCards` comes from `canOpenLeagueCards`. Without it a cell carries no
  * flight (`gameId: null`), so the app links no card the gate would refuse.
  * The wire is unchanged, so every app build follows it.
+ *
+ * `survey` (#3044) is read by the route, for a participant only.
  */
 export function buildAppLeagueView(
   snapshot: LeagueSnapshot,
@@ -33,6 +35,7 @@ export function buildAppLeagueView(
   details: ReadonlyMap<string, AppLeagueParticipantDetails> | null = null,
   isClubMember = false,
   canOpenCards = false,
+  survey: AppLeagueSurvey | null = null,
 ): AppLeagueView {
   const { league, rounds, participants, standings } = snapshot;
   const scoring = SCORINGS.find((s) => s === league.scoring) ?? 'net';
@@ -109,6 +112,7 @@ export function buildAppLeagueView(
       isOrganizer: league.created_by === userId,
       canJoin,
       canLeave,
+      ...(survey ? { survey } : {}),
     },
   };
 }
