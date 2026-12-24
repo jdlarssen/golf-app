@@ -84,3 +84,13 @@ it('enters par first, locks a delivered card, and delivers for the guest only', 
   expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Even');
   expect(screen.getAllByRole('button')[0]).toHaveTextContent('Even');
 });
+
+it('stays on the hole when its last player gets a number', async () => {
+  await open({ state: 'active', card });
+  const heading = screen.getByRole('heading').textContent;
+  for (const name of ['Selma', 'Even']) {
+    const row = screen.getAllByRole('listitem').find((item) => item.textContent!.includes(name))!;
+    fireEvent.click(within(row).getAllByRole('button')[1]!);
+  }
+  expect(screen.getByRole('heading')).toHaveTextContent(heading!);
+});
