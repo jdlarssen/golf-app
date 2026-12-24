@@ -1,6 +1,7 @@
 // #2752: spillerlista som egen skjerm, som nettets Spillere-rom. Døra står i cup-rommet
 // mens cupen er et utkast, og et trykk på `cup_signup` åpner den. Å åpne lista merker
 // varselet om påmeldingen som lest, som på nettet.
+import { useCallback } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CupPlayersBody } from '../components/cup/CupPlayersBody';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
@@ -15,6 +16,7 @@ export function CupParticipants({ route, navigation }: ScreenProps<'CupParticipa
   const bottomInset = useBottomInsetUnlessKeyboard();
   const { cupId, notice } = route.params;
   useMarkVisitRead('cupParticipants', cupId);
+  const showName = useCallback((cupName: string) => navigation.setParams({ cupName }), [navigation]);
 
   return (
     <ScrollView
@@ -30,6 +32,7 @@ export function CupParticipants({ route, navigation }: ScreenProps<'CupParticipa
       <CupPlayersBody
         cupId={cupId}
         notice={notice === 'participant_removed' ? PLAYERS_TEXT.removed : null}
+        onName={showName}
         onRemove={(player, cupName) => {
           // Angrer du, kommer du tilbake uten kvittering. Sveiper du tilbake, sendes ingen ny.
           navigation.setParams({ notice: undefined });
@@ -49,6 +52,6 @@ export function CupParticipants({ route, navigation }: ScreenProps<'CupParticipa
 
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingHorizontal: 16 },
-  head: { paddingTop: 10, paddingBottom: 8 },
+  head: { paddingTop: 10 },
   title: { ...fraunces(500, 26, 30) },
 });

@@ -7,7 +7,7 @@
 // endres. Under står skjemaet for en gjest uten konto. Etter en ny gjest viser siden
 // kvitteringen, lista og «Legg til gjest», så neste gjest er ett trykk unna.
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import type { AppCupEnrolled, AppCupParticipantsView, CupGuestBody } from '../../../../../lib/cup/appCupSetupView';
@@ -19,12 +19,12 @@ import {
   guestAddedLine,
   hcpLine,
   participantFailureText,
-  playerLine,
   PLAYERS_TEXT,
   playerCountLine,
   SETUP_APP_TEXT,
   setupLoadFailureText,
 } from '../../lib/cupSetupCopy';
+import { playerLine } from '../../lib/cupLineupCopy';
 import { cupJoinUrl } from '../../lib/cupJoinUrl';
 import { ROUND_START_TEXT, showAllLine } from '../../lib/leagueCopy';
 import { FONTS, interLine, TAP, useTheme } from '../../theme';
@@ -45,11 +45,14 @@ function shareLink(url: string | null) {
 export function CupPlayersBody({
   cupId,
   notice,
+  onName,
   onRemove,
 }: {
   cupId: string;
   /** Kvitteringen fra skjermen over, når en spiller nettopp er fjernet. */
   notice: string | null;
+  /** Navnet på cupen, når lista er hentet. */
+  onName?: (cupName: string) => void;
   onRemove: (player: AppCupEnrolled, cupName: string) => void;
 }) {
   const { colors, ui } = useTheme();
@@ -87,6 +90,11 @@ export function CupPlayersBody({
       void load();
     }, [load]),
   );
+
+  const name = view?.name;
+  useEffect(() => {
+    if (name) onName?.(name);
+  }, [name, onName]);
 
   if (view === null && failure === null) {
     return (
@@ -181,10 +189,16 @@ export function CupPlayersBody({
         </Text>
       ) : null}
 
-      <View testID="cup-players-count">
-        <SectionLabel first>{playerCountLine(view.participants.length, view.cap)}</SectionLabel>
-      </View>
-      {view.participants.length === 0 ? <Note text={PLAYERS_TEXT.empty} testID="cup-players-empty" /> : null}
+      {view.participants.length === 0 ? (
+        <Note text={PLAYERS_TEXT.empty} testID="cup-players-empty" />
+      ) : (
+        <View testID="cup-players-count">
+          {/* Taket står først når det er nådd. Tegningen har bare antallet. */}
+          <SectionLabel first={!receipt}>
+            {playerCountLine(view.participants.length, view.cap !== null && view.participants.length >= view.cap ? view.cap : null)}
+          </SectionLabel>
+        </View>
+      )}
       <View style={styles.list}>
         {view.participants.map((player) => (
           <PlayerRow

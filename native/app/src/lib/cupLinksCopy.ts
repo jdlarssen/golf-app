@@ -20,6 +20,7 @@ export const LINKS_TEXT = {
   finishedBody: 'Runden er avsluttet, så lenken virker ikke lenger.',
   scoreFor: 'Før slag for {group}',
   scoreForSub: 'Du kan føre selv om du ikke spiller',
+  scoreForNotStarted: 'Start runden først',
   card: 'Scorekortet til {group}',
   cardNone: 'Ingen slag er ført via lenken',
   cardOne: '1 slag er ført via lenken',

@@ -92,13 +92,20 @@ describe('CupParticipants', () => {
     expect(mockMarkRead).toHaveBeenCalledWith('cupParticipants', 'cup-1');
   });
 
-  it('viser påmeldte med tak og handicap, og hvem du kan legge til', async () => {
+  it('viser påmeldte med handicap, hvem du kan legge til, og cupens navn i toppen', async () => {
     answer({ ok: true, view: room() });
-    await renderList();
+    const navigation = await renderList();
 
-    expect(screen.getByTestId('cup-players-count')).toHaveTextContent('1 av 40 påmeldte');
+    expect(navigation.setParams).toHaveBeenCalledWith({ cupName: room().name });
+    expect(screen.getByTestId('cup-players-count')).toHaveTextContent('1 påmeldt');
     expect(screen.getByTestId('cup-player-ola')).toHaveTextContent(/HCP 12,4/);
     expect(screen.getByTestId('cup-candidate-per')).toHaveTextContent(/Per Putter/);
+  });
+
+  it('taket står når det er nådd', async () => {
+    answer({ ok: true, view: room({ cap: 1 }) });
+    await renderList();
+    expect(screen.getByTestId('cup-players-count')).toHaveTextContent('1 av 1 påmeldte');
   });
 
   it('«Legg til» sender spilleren, kvitterer og henter lista på nytt', async () => {
@@ -186,7 +193,7 @@ describe('CupParticipants', () => {
     expect(screen.getByTestId('cup-players-notice')).toHaveTextContent('Spilleren er fjernet.');
   });
 
-  it('«Del lenka» deler cup-lenka', async () => {
+  it('«Del lenken» deler cup-lenka', async () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
     answer({ ok: true, view: room() });
     await renderList();
@@ -424,10 +431,12 @@ describe('CupParticipants', () => {
     await act(async () => {
       mockFocus();
     });
-    expect(screen.getByTestId('cup-players-count')).toHaveTextContent('0 av 40 påmeldte');
+    expect(screen.getByTestId('cup-players-empty')).toBeTruthy();
+    expect(screen.queryByTestId('cup-players-count')).toBeNull();
     await act(async () => {
       releaseOld({ ok: true, view: room() });
     });
-    expect(screen.getByTestId('cup-players-count')).toHaveTextContent('0 av 40 påmeldte');
+    expect(screen.getByTestId('cup-players-empty')).toBeTruthy();
+    expect(screen.queryByTestId('cup-players-count')).toBeNull();
   });
 });

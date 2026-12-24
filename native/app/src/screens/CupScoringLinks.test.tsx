@@ -36,7 +36,7 @@ const OFF = { link: null };
 const answer = (...groups: ScoringLinkGroup[]) =>
   (fetchScoringLinks as jest.Mock).mockResolvedValue({ ok: true, groups });
 
-async function renderLinks() {
+async function renderLinks(draft = false) {
   const navigation = {
     navigate: jest.fn(),
     popTo: jest.fn(),
@@ -45,7 +45,7 @@ async function renderLinks() {
   };
   await render(
     <CupScoringLinks
-      {...({ navigation, route: { key: 'l', name: 'CupScoringLinks', params: { cupId: 'c1', cupName: 'Vårcupen' } } } as unknown as ScreenProps<'CupScoringLinks'>)}
+      {...({ navigation, route: { key: 'l', name: 'CupScoringLinks', params: { cupId: 'c1', cupName: 'Vårcupen', draft } } } as unknown as ScreenProps<'CupScoringLinks'>)}
     />,
   );
   return navigation;
@@ -112,6 +112,26 @@ describe('CupScoringLinks', () => {
     expect(screen.getByTestId('cup-link-card-g1')).toHaveTextContent('Scorekortet til gruppe 12 slag er ført via lenken');
     await fireEvent.press(screen.getByTestId('cup-link-card-g1'));
     expect(navigation.navigate).toHaveBeenCalledWith('CupGroupCard', { cupId: 'c1', cupName: 'Vårcupen', gameId: 'g1', group: 'Gruppe 1' });
+  });
+
+  it('runden er ikke startet: døra går til siden der den startes', async () => {
+    answer(group({ active: false }));
+    const navigation = await renderLinks();
+    const door = screen.getByTestId('cup-link-score-g1');
+    expect(door).toHaveTextContent('Før slag for gruppe 1Start runden først');
+    await fireEvent.press(door);
+    expect(navigation.navigate).toHaveBeenCalledWith('GameHome', { gameId: 'g1' });
+  });
+
+  it('ingen føringsdør når runden er ferdig, eller cupen er et utkast', async () => {
+    answer(group({ active: false, finished: true }));
+    await renderLinks();
+    expect(screen.queryByTestId('cup-link-score-g1')).toBeNull();
+    await screen.unmount();
+    answer(group({ active: false }));
+    await renderLinks(true);
+    expect(screen.getByTestId('cup-link-card-g1')).toBeTruthy();
+    expect(screen.queryByTestId('cup-link-score-g1')).toBeNull();
   });
 
   it('et nei står ved gruppa, og lenkene leses på nytt', async () => {
