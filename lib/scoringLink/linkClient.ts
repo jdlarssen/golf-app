@@ -56,6 +56,8 @@ export function createLinkClient(key: string): LinkClient {
   const listeners = new Set<() => void>();
   // The copy in memory carries the page when the phone refuses localStorage.
   let stored = load();
+  // True when the phone refused the last write: what it has is then older.
+  let onlyInMemory = false;
   let contact: LinkSnapshot['contact'] = 'unknown';
   let snapshot = makeSnapshot();
   let running: Promise<void> | null = null;
@@ -86,18 +88,22 @@ export function createLinkClient(key: string): LinkClient {
     listeners.forEach((listener) => listener());
   }
 
-  function save(next: StoredLink) {
+  /** False when the phone did not keep it. */
+  function save(next: StoredLink): boolean {
     stored = next;
     try {
       writeStoredLink(window.localStorage, key, next);
+      onlyInMemory = false;
     } catch {
       // Full or refused: the strokes stay in memory and are sent from there.
+      onlyInMemory = true;
     }
+    return !onlyInMemory;
   }
 
   /** Another tab on the same link may have written since. */
   function current(): StoredLink | null {
-    return load() ?? stored;
+    return onlyInMemory ? stored : (load() ?? stored);
   }
 
   function takeLink(link: LinkState) {

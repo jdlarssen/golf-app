@@ -94,3 +94,13 @@ it('stays on the hole when its last player gets a number', async () => {
   }
   expect(screen.getByRole('heading')).toHaveTextContent(heading!);
 });
+
+it('says that strokes wait when the round turns out not to have started', async () => {
+  await open({ state: 'active', card });
+  const row = screen.getAllByRole('listitem').find((item) => item.textContent!.includes('Even'))!;
+  fireEvent.click(within(row).getAllByRole('button')[1]!);
+  cleanup();
+  await open({ state: 'not_started', card });
+  const lines = screen.getByRole('heading').parentElement!.querySelectorAll('p');
+  expect([...lines].at(-1)).toHaveTextContent(/1/);
+});

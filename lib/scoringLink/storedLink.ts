@@ -145,7 +145,7 @@ export function takeOverFromOldLinks(
   storage: Storage,
   key: string,
   stored: StoredLink,
-  save: (next: StoredLink) => void,
+  save: (next: StoredLink) => boolean,
 ): StoredLink {
   if (!stored.cardId) return stored;
   const oldKeys: string[] = [];
@@ -159,7 +159,7 @@ export function takeOverFromOldLinks(
     next = withWaitingFrom(next, old.waiting);
   }
   if (oldKeys.length === 0) return stored;
-  save(next);
+  if (!save(next)) return next;
   oldKeys.forEach((name) => storage.removeItem(name));
   return next;
 }
