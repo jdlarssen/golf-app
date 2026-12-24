@@ -12,7 +12,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(42);
+select plan(46);
 
 \ir fixtures/rls_helpers.psql
 
@@ -189,6 +189,21 @@ select throws_ok(
   $$ select link_key from public.scoring_links $$, '42501', null, 'anon cannot read a key');
 reset role;
 select torny_rls.as_service();
+
+-- ── The link stops with the cup ─────────────────────────────────────────────
+-- Deleting a cup keeps a round that has strokes, as an ordinary round that is
+-- still active, and clears is_round_card (0274). Nobody can list or turn off
+-- its link after that, so the link must stop by itself.
+delete from public.tournaments where id = '00000000-0000-4000-a000-0000000000f0';
+select results_eq(
+  $$ select status::text, is_round_card from public.games where id = torny_rls.game_id() $$,
+  $$ values ('active', false) $$,
+  'the round outlives its cup, still active and no longer a round card');
+select is((select count(*)::int from public.find_scoring_link(torny_rls.key_b())), 0,
+  'the key finds nothing when the cup is gone');
+select is(torny_rls.save(torny_rls.key_b(), torny_rls.active_id(), 8, 4), 'link_off',
+  'and saves nothing');
+select is(torny_rls.strokes_of(torny_rls.active_id(), 8), null, 'no stroke was written');
 
 -- ── The link goes with the round ────────────────────────────────────────────
 delete from public.games where id = torny_rls.game_id();

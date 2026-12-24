@@ -24,6 +24,15 @@
 -- that is delivered at the same moment cannot be written to afterwards. The
 -- route only checks the form of the request.
 --
+-- A LINK LIVES AS LONG AS ITS CUP. Deleting a cup keeps a round that has
+-- strokes, still active, and clears is_round_card (0274). The organiser's page
+-- is gone then, so nobody could turn the link off. Both functions that take a
+-- key therefore ask for a round card. The links are not stamped as revoked: one
+-- rule, read where the key is used, cannot be missed by a new way to delete.
+--
+-- LOCK ORDER: the round first, then its links, in every function that takes
+-- both. Deleting a round locks in the same order.
+--
 -- THE KEY is a secret. It is never raised in an error and never logged. That is
 -- why a link is looked up with find_scoring_link: a filter on the table would
 -- put the key in the address of a PostgREST request, and addresses are logged.
@@ -168,7 +177,8 @@ revoke all on function public.create_scoring_link(uuid, uuid, text, boolean)
 grant execute on function public.create_scoring_link(uuid, uuid, text, boolean) to service_role;
 
 -- ── 4b. Find the round behind a key ─────────────────────────────────────────
--- No row for a wrong key, a link that is turned off and one that is replaced.
+-- No row for a wrong key, a link that is turned off or replaced, and a round
+-- that has lost its cup.
 create function public.find_scoring_link(p_link_key text)
 returns table(link_id uuid, game_id uuid)
 language sql
@@ -178,8 +188,10 @@ set search_path = ''
 as $function$
   select l.id, l.game_id
     from public.scoring_links l
+    join public.games g on g.id = l.game_id
    where l.link_key = p_link_key
-     and l.revoked_at is null;
+     and l.revoked_at is null
+     and g.is_round_card;
   $function$;
 
 revoke all on function public.find_scoring_link(text) from public, anon, authenticated;
@@ -191,7 +203,8 @@ grant execute on function public.find_scoring_link(text) to service_role;
 --   saved          written
 --   newer_exists   the row on the server is as new or newer (last write wins,
 --                  as upsert_score_if_newer)
---   link_off       no such link, or it is turned off or replaced
+--   link_off       no such link, it is turned off or replaced, or the cup is
+--                  deleted
 --   not_started    the round has not started
 --   finished       the round is finished
 --   not_in_group   the player is not on this scorecard
@@ -217,20 +230,31 @@ as $function$
     v_stroke record;
     v_locked boolean;
   begin
-    select l.id, l.game_id into v_link_id, v_game_id
+    -- Which round, without a lock; a link never moves to another round.
+    select l.game_id into v_game_id
       from public.scoring_links l
-     where l.link_key = p_link_key
-       and l.revoked_at is null
+     where l.link_key = p_link_key;
+    -- The round before the link, as create_scoring_link: the other way round
+    -- the two wait for each other when a link is replaced during a save.
+    select g.status into v_status
+      from public.games g
+     where g.id = v_game_id
+       and g.is_round_card
        for share;
-    if not found then
+    -- Read after the wait above, so a link replaced meanwhile is seen as off.
+    if found then
+      select l.id into v_link_id
+        from public.scoring_links l
+       where l.link_key = p_link_key
+         and l.revoked_at is null
+         for share;
+    end if;
+    if v_link_id is null then
       v_refusal := 'link_off';
-    else
-      select g.status into v_status from public.games g where g.id = v_game_id for share;
-      if v_status = 'finished' then
-        v_refusal := 'finished';
-      elsif v_status is distinct from 'active' then
-        v_refusal := 'not_started';
-      end if;
+    elsif v_status = 'finished' then
+      v_refusal := 'finished';
+    elsif v_status is distinct from 'active' then
+      v_refusal := 'not_started';
     end if;
 
     for v_stroke in
