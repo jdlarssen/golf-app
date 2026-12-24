@@ -88,6 +88,21 @@ export async function generateCupRoundCore(
   if (broken) return { error: 'invalid_round_setup', message: broken.message };
 
   const admin = getAdminClient();
+  // The teams in the setup are the ones the screen read. «Spillere» owns them,
+  // and a co-organiser can have changed it since.
+  const { data: signedUp, error: signedUpError } = await admin
+    .from('tournament_participants')
+    .select('user_id, team_number')
+    .eq('tournament_id', tournamentId);
+  if (signedUpError) {
+    console.error('[cup] generateCupRound players read failed', { tournamentId, error: signedUpError });
+    return { error: 'insert_failed' };
+  }
+  const teamOf = new Map(signedUp.map((p) => [p.user_id, p.team_number]));
+  if (setup.groups.some((g) => g.players.some((p) => teamOf.get(p.userId) !== p.team))) {
+    return { error: 'not_members' };
+  }
+
   const { data: cards, error: cardsError } = await admin
     .from('games')
     .select('id, status')
