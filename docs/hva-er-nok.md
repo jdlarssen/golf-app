@@ -66,6 +66,9 @@ spillere står fortsatt fryst og skjult i appen til etter lanseringen, så #2452
 spill) bygges ikke ennå. Å melde seg på og av en klubbliga var Bør, rett etter lanseringen,
 men eieren hentet det fram 2026-11-12 (#2839, se §4-noten «Hentet fram 2026-11-12»).
 
+**Unntak 2026-12-24 — #3044 (spørreskjema til ligaens deltakere):** en eksplisitt eier-bestilling. Ett fast
+skjema per liga, sendt av global admin. Ingen skjemabygger, og ingen skjema for cup eller enkeltrunder.
+
 ## 3. Tillatte baner nå (per juli 2026)
 
 | Bane | Hva | Issues |

@@ -133,6 +133,14 @@ export default async function PrivacyPage() {
           <p className="text-text">{t('greenPinBody')}</p>
         </section>
 
+        {/* Spørreskjemaet til en ligas deltakere (#3044): league_survey_receipts og league_survey_answers */}
+        <section>
+          <h2 className="font-serif text-xl font-medium text-text mb-3">
+            {t('leagueSurveyHeading')}
+          </h2>
+          <p className="text-text">{t('leagueSurveyBody')}</p>
+        </section>
+
         {/* Underleverandører (#2234) */}
         <section>
           <h2 className="font-serif text-xl font-medium text-text mb-3">
