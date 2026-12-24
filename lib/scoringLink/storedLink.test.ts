@@ -104,7 +104,10 @@ describe('the entry in localStorage', () => {
     if (otherCard.state === 'active') otherCard.card.id = 'card-2';
     writeStoredLink(window.localStorage, 'other', withStroke(withLink(null, otherCard), stroke(9), T0));
 
-    const save = (next: typeof old) => writeStoredLink(window.localStorage, 'new', next);
+    const save = (next: typeof old) => {
+      writeStoredLink(window.localStorage, 'new', next);
+      return true;
+    };
     const taken = takeOverFromOldLinks(window.localStorage, 'new', withLink(null, active()), save);
 
     expect(taken.waiting).toEqual(old.waiting);

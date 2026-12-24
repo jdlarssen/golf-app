@@ -128,6 +128,43 @@ describe('the scoring link without network', () => {
   });
 });
 
+describe('when the phone runs out of room during the round', () => {
+  const full = () =>
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+
+  it('keeps and sends the strokes that could not be stored', async () => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    const refuse = full();
+    client.enter('even', 1, 5);
+    client.enter('even', 2, 4);
+    client.showHole(3);
+    expect(client.getSnapshot().stored).toMatchObject({ hole: 3, waiting: [{ hole: 1 }, { hole: 2 }] });
+    await client.sync();
+    refuse.mockRestore();
+    expect([...saved.values()].map((entry) => entry.strokes)).toEqual([5, 4]);
+    expect(client.getSnapshot().stored!.waiting).toEqual([]);
+
+    // Room again: the phone's copy is the newest one from the next change on.
+    client.enter('even', 3, 6);
+    expect(createLinkClient(KEY).getSnapshot().stored!.waiting).toMatchObject([{ hole: 3 }]);
+  });
+
+  it('leaves the strokes under an old link until the new one has kept them', async () => {
+    const old = createLinkClient('o'.repeat(27));
+    await old.sync();
+    online = false;
+    old.enter('even', 1, 5);
+    online = true;
+    const refuse = full();
+    await createLinkClient(KEY).sync();
+    refuse.mockRestore();
+    expect(createLinkClient('o'.repeat(27)).getSnapshot().stored!.waiting).toHaveLength(1);
+  });
+});
+
 describe('the end of a link', () => {
   it('keeps the strokes that were not sent when the link is turned off', async () => {
     const client = createLinkClient(KEY);

@@ -85,6 +85,7 @@ function LinkedCard({ linkKey }: { linkKey: string }) {
         lines={[
           ...(start ? [t('notStartedWhen', { cup: link.card.cupName, ...start })] : []),
           t('notStartedReady'),
+          ...(waiting.length > 0 ? [t('unsentUntilStart', { count: waiting.length })] : []),
         ]}
       />
     );
