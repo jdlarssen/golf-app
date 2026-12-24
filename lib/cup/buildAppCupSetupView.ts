@@ -6,6 +6,7 @@ import type {
   AppCupSetupView,
 } from './appCupSetupView';
 import type { AppCupStatus } from './appCupView';
+import { isRoundPreset } from './cupTemplates';
 import { normalizeCustomSessions } from './planValidation';
 import { groupSideAwardRows, type GroupableSideAwardRow } from './sideAwardRows';
 
@@ -60,10 +61,11 @@ export function buildAppCupSetupView(
 export function buildAppCupParticipantsView(args: {
   cup: CupRow & { short_id: string };
   cap: number | null;
+  presetId: string | null;
   participants: readonly AppCupEnrolled[];
   candidates: readonly AppCupCandidate[];
 }): AppCupParticipantsView {
-  const { cup, cap, participants, candidates } = args;
+  const { cup, cap, presetId, participants, candidates } = args;
   const taken = new Set(participants.map((player) => player.userId));
   return {
     id: cup.id,
@@ -74,6 +76,7 @@ export function buildAppCupParticipantsView(args: {
     shortId: cup.short_id,
     cap,
     participants: [...participants],
+    usesGroups: presetId !== null && isRoundPreset(presetId),
     candidates: candidates.filter((candidate) => !taken.has(candidate.userId)),
   };
 }

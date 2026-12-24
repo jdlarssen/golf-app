@@ -191,6 +191,8 @@ const FIELD_COMPONENTS: Record<string, { host: string; scrollTestID: string } | 
   // Modal med KeyboardAvoidingView, som arkene på «Klar?».
   'components/create/AddTeeSheet.tsx': { host: 'screens/CreateGame.tsx', scrollTestID: 'create-screen' },
   // #2757: hullkortet og tee-tabellen på «Ny bane».
+  // #3174: gjesten i en cup, under «Spillere».
+  'components/cup/CupGuestForm.tsx': { host: 'screens/CupParticipants.tsx', scrollTestID: 'cup-participants-screen' },
   'components/cup/GeneratePreview.tsx': { host: 'screens/CupGenerate.tsx', scrollTestID: 'cup-generate-screen' },
   'components/cup/lineup/LineupForms.tsx': { host: 'screens/CupLineup.tsx', scrollTestID: 'cup-lineup-screen' },
   'components/course/HoleGrid.tsx': { host: 'screens/CreateCourse.tsx', scrollTestID: 'create-course-screen' },

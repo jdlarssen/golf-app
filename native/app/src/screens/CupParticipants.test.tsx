@@ -4,7 +4,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Share } from 'react-native';
 import type { AppCupParticipantsView } from '../../../../lib/cup/appCupSetupView';
-import { addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../data/cupSetup';
+import { addCupGuest, addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../data/cupSetup';
 import type { ScreenProps } from '../navigation';
 import { CupParticipants } from './CupParticipants';
 
@@ -18,6 +18,7 @@ jest.mock('../lib/webLink', () => ({
 jest.mock('../data/cupSetup', () => ({
   fetchCupParticipants: jest.fn(async () => mockResults.shift() ?? mockLast),
   addCupParticipant: jest.fn(async () => ({ ok: true })),
+  addCupGuest: jest.fn(async () => ({ ok: true })),
   setCupParticipantRole: jest.fn(async () => ({ ok: true })),
 }));
 jest.mock('@react-navigation/native', () => ({
@@ -46,7 +47,8 @@ const room = (over: Partial<AppCupParticipantsView> = {}): AppCupParticipantsVie
   team2Name: 'Team Sør',
   shortId: 'abcd2345',
   cap: 40,
-  participants: [{ userId: 'ola', name: 'Ola Kompis', hcpIndex: 12.4, teamNumber: 1, isCaptain: true }],
+  usesGroups: true,
+  participants: [{ userId: 'ola', name: 'Ola Kompis', hcpIndex: 12.4, teamNumber: 1, isCaptain: true, groupNumber: 1, isGuest: false }],
   candidates: [
     { userId: 'per', name: 'Per Putter', hcpIndex: 20, pending: false },
     { userId: 'tapp', name: 'Testspiller Tapp', hcpIndex: 0, pending: true },
@@ -79,6 +81,9 @@ async function renderList(params: Record<string, unknown> = {}) {
 beforeEach(() => {
   jest.clearAllMocks();
 });
+
+/** Raden åpner arket med lag, gruppe og «Fjern». */
+const openPlayer = (id = 'ola') => fireEvent.press(screen.getByTestId(`cup-player-${id}`));
 
 describe('CupParticipants', () => {
   it('å åpne lista merker varselet om påmeldingen som lest', async () => {
@@ -125,7 +130,8 @@ describe('CupParticipants', () => {
     await fireEvent.press(screen.getByTestId('cup-candidate-add-per'));
     expect(screen.getByTestId('cup-players-notice')).toHaveTextContent('Spilleren er lagt til.');
 
-    await fireEvent.press(screen.getByTestId('cup-player-remove-ola'));
+    await openPlayer();
+    await fireEvent.press(screen.getByTestId('cup-player-remove'));
 
     expect(screen.getByTestId('cup-players-notice')).toHaveTextContent('Spilleren er fjernet.');
   });
@@ -148,7 +154,8 @@ describe('CupParticipants', () => {
   it('«Fjern» åpner bekreftelsen med det den trenger', async () => {
     answer({ ok: true, view: room() });
     const navigation = await renderList();
-    await fireEvent.press(screen.getByTestId('cup-player-remove-ola'));
+    await openPlayer();
+    await fireEvent.press(screen.getByTestId('cup-player-remove'));
     expect(navigation.navigate).toHaveBeenCalledWith('CupRemovePlayer', {
       cupId: 'cup-1',
       userId: 'ola',
@@ -159,12 +166,6 @@ describe('CupParticipants', () => {
     });
     // Kvitteringen hører til forrige fjerning. Angrer du denne, skal den ikke stå der.
     expect(navigation.setParams).toHaveBeenCalledWith({ notice: undefined });
-  });
-
-  it('«Fjern» er smal, men trykkflaten er 44 pt', async () => {
-    answer({ ok: true, view: room() });
-    await renderList();
-    expect(screen.getByTestId('cup-player-remove-ola').props.hitSlop).toEqual({ left: 8, right: 8 });
   });
 
   it('et nei på «Legg til»: feilen står alene, uten kvitteringen du kom tilbake med', async () => {
@@ -220,7 +221,9 @@ describe('CupParticipants', () => {
     answer({ ok: true, view: room({ status: 'active', candidates: [] }) });
     await renderList();
     expect(screen.getByTestId('cup-players-locked')).toBeTruthy();
-    expect(screen.queryByTestId('cup-player-remove-ola')).toBeNull();
+    await openPlayer();
+    expect(screen.queryByTestId('cup-player-sheet')).toBeNull();
+    expect(screen.queryByTestId('cup-guest-form')).toBeNull();
     expect(screen.queryByTestId('cup-share')).toBeNull();
   });
 
@@ -232,7 +235,8 @@ describe('CupParticipants', () => {
     });
     expect(screen.getByTestId('cup-players-stale')).toBeTruthy();
     expect(screen.queryByTestId('cup-candidate-add-per')).toBeNull();
-    expect(screen.queryByTestId('cup-player-remove-ola')).toBeNull();
+    await openPlayer();
+    expect(screen.queryByTestId('cup-player-sheet')).toBeNull();
   });
 
   it('en feil hos serveren sier ikke at det er nettet ditt, og «Prøv igjen» henter lista', async () => {
@@ -250,35 +254,62 @@ describe('CupParticipants', () => {
     expect(screen.getByTestId('cup-candidate-add-per')).toBeTruthy();
   });
 
-  describe('lag og kaptein', () => {
-    it('«Lagre» kommer først når noe er endret, og sender lag og kaptein', async () => {
-      answer({ ok: true, view: room() });
-      await renderList();
-      const save = 'cup-player-save-role-ola';
-      expect(screen.queryByTestId(save)).toBeNull();
-      await fireEvent.press(screen.getByTestId('cup-player-team-ola-2'));
-      await fireEvent.press(screen.getByTestId(save));
-      expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: 2, isCaptain: true });
+  describe('arket for en spiller', () => {
+    const player = (userId: string, teamNumber: 1 | 2 | null, groupNumber: number | null) => ({
+      userId,
+      name: userId,
+      hcpIndex: 10,
+      teamNumber,
+      isCaptain: false,
+      groupNumber,
+      isGuest: false,
     });
 
-    it('uten lag kan ingen være kaptein: bryteren er borte, og flagget følger med', async () => {
+    it('«Lagre» er død til noe er endret, sender lag, kaptein og gruppe, og lukker arket', async () => {
       answer({ ok: true, view: room() });
       await renderList();
-      expect(screen.getByTestId('cup-player-captain-ola')).toBeTruthy();
-      await fireEvent.press(screen.getByTestId('cup-player-team-ola-0'));
-      expect(screen.queryByTestId('cup-player-captain-ola')).toBeNull();
-      await fireEvent.press(screen.getByTestId('cup-player-save-role-ola'));
-      expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: null, isCaptain: false });
+      await openPlayer();
+      expect(screen.getByTestId('cup-player-save').props.accessibilityState.disabled).toBe(true);
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await fireEvent.press(screen.getByTestId('cup-player-save'));
+      expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: 2, isCaptain: true, groupNumber: 1 });
+      expect(screen.queryByTestId('cup-player-sheet')).toBeNull();
     });
 
-    it('et nei står med nettets setning, og lista leses på nytt', async () => {
+    it('uten lag kan ingen være kaptein eller stå i en gruppe', async () => {
+      answer({ ok: true, view: room() });
+      await renderList();
+      await openPlayer();
+      expect(screen.getByTestId('cup-player-captain')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('cup-player-team-0'));
+      expect(screen.queryByTestId('cup-player-captain')).toBeNull();
+      expect(screen.queryByTestId('cup-player-group')).toBeNull();
+      await fireEvent.press(screen.getByTestId('cup-player-save'));
+      expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: null, isCaptain: false, groupNumber: null });
+    });
+
+    it('bytter du til et lag som fyller gruppa, faller gruppa', async () => {
+      const [ola] = room().participants;
+      answer({ ok: true, view: room({ participants: [ola!, player('b', 2, 1), player('c', 2, 1)] }) });
+      await renderList();
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      expect(screen.getByTestId('cup-player-group')).toHaveTextContent('Ingen gruppe ennå');
+      await fireEvent.press(screen.getByTestId('cup-player-group'));
+      expect(screen.queryByTestId('cup-player-group-1')).toBeNull();
+      await fireEvent.press(screen.getByTestId('cup-player-group-2'));
+      expect(screen.getByTestId('cup-player-group')).toHaveTextContent('Gruppe 2, 0 av 4 plasser tatt');
+    });
+
+    it('et nei står i arket, og lista leses på nytt', async () => {
       answer({ ok: true, view: room() });
       (setCupParticipantRole as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'team_taken' });
       await renderList();
-      await fireEvent.press(screen.getByTestId('cup-player-team-ola-2'));
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
       const reads = (fetchCupParticipants as jest.Mock).mock.calls.length;
-      await fireEvent.press(screen.getByTestId('cup-player-save-role-ola'));
-      expect(screen.getByTestId('cup-player-role-error-ola')).toHaveTextContent('Laget har allerede en kaptein.');
+      await fireEvent.press(screen.getByTestId('cup-player-save'));
+      expect(screen.getByTestId('cup-player-error')).toHaveTextContent('Laget har allerede en kaptein.');
       expect(screen.queryByTestId('cup-players-error')).toBeNull();
       expect((fetchCupParticipants as jest.Mock).mock.calls.length).toBe(reads + 1);
     });
@@ -286,60 +317,90 @@ describe('CupParticipants', () => {
     it.each([
       ['lesingen etterpå feiler', { ok: false, reason: 'offline' } as const],
       ['cupen er startet i mellomtiden', { ok: true, view: room({ status: 'active' }) } as const],
-    ])('%s: raden har ingen valg, så neiet står øverst', async (_when, next) => {
+      ['spilleren er borte', { ok: true, view: room({ participants: [] }) } as const],
+    ])('%s: arket er borte, så neiet står øverst', async (_when, next) => {
       answer({ ok: true, view: room() }, next);
       (setCupParticipantRole as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'team_taken' });
       await renderList();
-      await fireEvent.press(screen.getByTestId('cup-player-team-ola-2'));
-      await fireEvent.press(screen.getByTestId('cup-player-save-role-ola'));
+      await openPlayer();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await fireEvent.press(screen.getByTestId('cup-player-save'));
+      expect(screen.queryByTestId('cup-player-sheet')).toBeNull();
       expect(screen.getByTestId('cup-players-error')).toHaveTextContent('Laget har allerede en kaptein.');
     });
 
-    it('er spilleren borte etter lesingen, står neiet øverst', async () => {
-      answer({ ok: true, view: room() }, { ok: true, view: room({ participants: [] }) });
-      (setCupParticipantRole as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'not_participant' });
+    it('en cup uten grupper: verken raden eller arket nevner dem, og de sendes ikke', async () => {
+      answer({ ok: true, view: room({ usesGroups: false }) });
       await renderList();
-      await fireEvent.press(screen.getByTestId('cup-player-team-ola-2'));
-      await fireEvent.press(screen.getByTestId('cup-player-save-role-ola'));
-      expect(screen.getByTestId('cup-players-error')).toHaveTextContent('Spilleren står ikke på deltakerlista.');
+      expect(screen.getByTestId('cup-player-ola')).not.toHaveTextContent(/gruppe/);
+      await openPlayer();
+      expect(screen.queryByTestId('cup-player-group')).toBeNull();
+      await fireEvent.press(screen.getByTestId('cup-player-team-2'));
+      await fireEvent.press(screen.getByTestId('cup-player-save'));
+      expect(setCupParticipantRole).toHaveBeenCalledWith('cup-1', 'ola', { teamNumber: 2, isCaptain: true });
+    });
+  });
+
+  // #3174, `11-gjester`.
+  describe('gjest', () => {
+    const fill = async (name = 'Even', hcp = '10,9') => {
+      await fireEvent.changeText(screen.getByTestId('cup-guest-name'), name);
+      await fireEvent.changeText(screen.getByTestId('cup-guest-hcp'), hcp);
+    };
+
+    it('raden sier hvem som er gjest, og hvor spilleren står', async () => {
+      const guest = { userId: 'g', name: 'Even', hcpIndex: 10.9, teamNumber: 2 as const, isCaptain: false, groupNumber: 1, isGuest: true };
+      answer({ ok: true, view: room({ participants: [...room().participants, guest] }) });
+      await renderList();
+      expect(screen.getByTestId('cup-player-g')).toHaveTextContent('EvenGjestHCP 10,9 · Team Sør · gruppe 1');
+      expect(screen.getByTestId('cup-player-ola')).not.toHaveTextContent(/Gjest/);
     });
 
-    it('lagret står uten «Lagre», når lista har lest det nye', async () => {
-      const saved = room();
-      saved.participants = saved.participants.map((p) => (p.userId === 'ola' ? { ...p, teamNumber: 2 as const } : p));
-      answer({ ok: true, view: room() }, { ok: true, view: saved });
+    it('foreslår laget som mangler en spiller og gruppa med plass, og kvitterer', async () => {
+      answer({ ok: true, view: room() });
       await renderList();
-      await fireEvent.press(screen.getByTestId('cup-player-team-ola-2'));
-      await fireEvent.press(screen.getByTestId('cup-player-save-role-ola'));
-      expect(screen.queryByTestId('cup-player-save-role-ola')).toBeNull();
+      expect(screen.getByTestId('cup-guest-group')).toHaveTextContent('Gruppe 1, 1 av 4 plasser tatt');
+      await fill();
+      await fireEvent.press(screen.getByTestId('cup-guest-tee-J'));
+      await fireEvent.press(screen.getByTestId('cup-guest-submit'));
+
+      expect(addCupGuest).toHaveBeenCalledWith('cup-1', { name: 'Even', hcp: '10,9', tee: 'J', teamNumber: 2, groupNumber: 1 });
+      expect(screen.getByTestId('cup-players-notice')).toHaveTextContent('Even er lagt til på Team Sør, i gruppe 1.');
+      // Skjemaet er foldet bort til neste gjest, som da er tomt.
+      expect(screen.queryByTestId('cup-guest-form')).toBeNull();
+      await fireEvent.press(screen.getByTestId('cup-guest-again'));
+      expect(screen.getByTestId('cup-guest-name').props.value).toBe('');
     });
 
-    it('etter start: både lista og rollene er låst, som på nettet', async () => {
-      const started = room();
-      started.status = 'active';
-      answer({ ok: true, view: started });
+    it('et handicap som ikke er et tall, stoppes før serveren', async () => {
+      answer({ ok: true, view: room() });
       await renderList();
-      expect(screen.getByTestId('cup-players-locked')).toHaveTextContent('Cupen er startet, så spillerlista er låst.');
-      expect(screen.queryByTestId('cup-player-role-ola')).toBeNull();
-      expect(screen.queryByTestId('cup-player-remove-ola')).toBeNull();
+      await fill('Even', 'ti');
+      await fireEvent.press(screen.getByTestId('cup-guest-submit'));
+      expect(screen.getByTestId('cup-guest-error')).toHaveTextContent(/Skriv handicapet som et tall/);
+      expect(addCupGuest).not.toHaveBeenCalled();
     });
 
-    it('en ferdig cup: ingen valg', async () => {
-      const finished = room();
-      finished.status = 'finished';
-      answer({ ok: true, view: finished });
+    it('serverens nei står i skjemaet, det du skrev står, og lista leses på nytt', async () => {
+      answer({ ok: true, view: room() });
+      (addCupGuest as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'group_full' });
       await renderList();
-      expect(screen.getByTestId('cup-players-locked')).toHaveTextContent('Cupen er startet, så spillerlista er låst.');
-      expect(screen.queryByTestId('cup-player-role-ola')).toBeNull();
+      await fill();
+      const reads = (fetchCupParticipants as jest.Mock).mock.calls.length;
+      await fireEvent.press(screen.getByTestId('cup-guest-submit'));
+      expect(screen.getByTestId('cup-guest-error')).toHaveTextContent('Laget har allerede to spillere i den gruppa. Velg en annen gruppe.');
+      expect(screen.getByTestId('cup-guest-name').props.value).toBe('Even');
+      expect((fetchCupParticipants as jest.Mock).mock.calls.length).toBe(reads + 1);
     });
 
-    it('uten ferske tall: ingen valg', async () => {
-      answer({ ok: true, view: room() }, { ok: false, reason: 'offline' });
+    it('en cup uten grupper: gjesten får lag, uten gruppe', async () => {
+      answer({ ok: true, view: room({ usesGroups: false }) });
       await renderList();
-      await act(async () => {
-        mockFocus();
-      });
-      expect(screen.queryByTestId('cup-player-role-ola')).toBeNull();
+      expect(screen.queryByTestId('cup-guest-group')).toBeNull();
+      await fill();
+      await fireEvent.press(screen.getByTestId('cup-guest-submit'));
+      expect(addCupGuest).toHaveBeenCalledWith('cup-1', expect.objectContaining({ teamNumber: 2, groupNumber: null }));
+      expect(screen.getByTestId('cup-players-notice')).toHaveTextContent('Even er lagt til på Team Sør.');
     });
   });
 

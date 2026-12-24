@@ -1,0 +1,162 @@
+// #3174: «Legg til gjest» under «Spillere» i en cup (`11-gjester`). Gjesten får lag og
+// gruppe med en gang: appen foreslår laget som mangler en spiller og gruppa med ledig
+// plass, og arrangøren kan velge noe annet. Serveren lager gjesten og setter den på lista
+// i ett kall. Navn og handicap sjekkes på telefonen først, med den samme regelen.
+import { useRef, useState } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import type { CupGuestBody } from '../../../../../lib/cup/appCupSetupView';
+import {
+  groupPlacementError,
+  suggestGroup,
+  suggestTeam,
+  type CupTeam,
+  type GroupMember,
+} from '../../../../../lib/cup/cupGroups';
+import { parseGuestProfile, type GuestTee } from '../../../../../lib/games/guestProfile';
+import { GUEST_TEXT, participantFailureText } from '../../lib/cupSetupCopy';
+import { FONTS, interLine, useTheme } from '../../theme';
+import { GroupSelect } from './GroupSelect';
+import { Label, Pills, PrimaryButton, SectionLabel, text } from './round/parts';
+
+const TEES: readonly { value: GuestTee; label: string; testID: string }[] = [
+  { value: 'M', label: GUEST_TEXT.teeMens, testID: 'cup-guest-tee-M' },
+  { value: 'D', label: GUEST_TEXT.teeLadies, testID: 'cup-guest-tee-D' },
+  { value: 'J', label: GUEST_TEXT.teeJuniors, testID: 'cup-guest-tee-J' },
+];
+
+export function CupGuestForm({
+  members,
+  team1Name,
+  team2Name,
+  usesGroups,
+  busy,
+  onAdd,
+}: {
+  members: readonly GroupMember[];
+  team1Name: string;
+  team2Name: string;
+  /** Et oppsett uten grupper viser ikke valget. */
+  usesGroups: boolean;
+  busy: boolean;
+  /** Setningen når det ikke gikk, ellers `null`. Da er skjemaet borte. */
+  onAdd: (guest: CupGuestBody) => Promise<string | null>;
+}) {
+  const { colors } = useTheme();
+  const [name, setName] = useState('');
+  const [hcp, setHcp] = useState('');
+  const [tee, setTee] = useState<GuestTee>('M');
+  // `null` og `undefined`: ikke valgt, så forslaget gjelder og følger lista.
+  const [ownTeam, setOwnTeam] = useState<CupTeam | null>(null);
+  const [ownGroup, setOwnGroup] = useState<number | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const sending = useRef(false);
+
+  const team = ownTeam ?? suggestTeam(members);
+  const group = ownGroup === undefined ? suggestGroup(members, team) : ownGroup;
+
+  const pickTeam = (next: CupTeam) => {
+    setOwnTeam(next);
+    // En gruppe laget alt fyller, kan ikke bli stående. Da gjelder forslaget igjen.
+    if (ownGroup !== undefined && groupPlacementError(members, next, ownGroup)) setOwnGroup(undefined);
+  };
+
+  const submit = async () => {
+    if (sending.current) return;
+    const parsed = parseGuestProfile({ name, hcp, tee });
+    if (!parsed.ok) {
+      setError(participantFailureText(parsed.error, 0));
+      return;
+    }
+    sending.current = true;
+    setError(null);
+    try {
+      setError(await onAdd({ name: name.trim(), hcp: hcp.trim(), tee, teamNumber: team, groupNumber: usesGroups ? group : null }));
+    } finally {
+      sending.current = false;
+    }
+  };
+
+  const input = [styles.input, { backgroundColor: colors.surface, borderColor: colors.fieldBorder, color: colors.text }];
+
+  return (
+    <View testID="cup-guest-form">
+      <SectionLabel>{GUEST_TEXT.heading}</SectionLabel>
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Text style={[text.p13, { color: colors.muted }]}>{GUEST_TEXT.hint}</Text>
+        <View style={styles.two}>
+          <View style={styles.name}>
+            <Text style={[styles.label, { color: colors.text }]}>{GUEST_TEXT.name}</Text>
+            <TextInput
+              style={input}
+              value={name}
+              onChangeText={setName}
+              accessibilityLabel={GUEST_TEXT.name}
+              autoCapitalize="words"
+              autoCorrect={false}
+              editable={!busy}
+              maxLength={80}
+              testID="cup-guest-name"
+            />
+          </View>
+          <View style={styles.hcp}>
+            <Text style={[styles.label, { color: colors.text }]}>{GUEST_TEXT.hcp}</Text>
+            <TextInput
+              style={input}
+              value={hcp}
+              onChangeText={setHcp}
+              accessibilityLabel={GUEST_TEXT.hcp}
+              accessibilityHint={GUEST_TEXT.plusHint}
+              // «+» for plusshandicap: tallfeltet på iPhone har ikke pluss.
+              keyboardType="numbers-and-punctuation"
+              autoCorrect={false}
+              editable={!busy}
+              testID="cup-guest-hcp"
+            />
+          </View>
+        </View>
+        <Label>{GUEST_TEXT.tee}</Label>
+        <Pills options={TEES} value={tee} onChange={setTee} />
+        <Label>{GUEST_TEXT.team}</Label>
+        <Pills
+          options={[
+            { value: 1 as CupTeam, label: team1Name, testID: 'cup-guest-team-1' },
+            { value: 2 as CupTeam, label: team2Name, testID: 'cup-guest-team-2' },
+          ]}
+          value={team}
+          onChange={pickTeam}
+        />
+        {usesGroups ? (
+          <>
+            <Label>{GUEST_TEXT.group}</Label>
+            <GroupSelect others={members} team={team} value={group} onChange={setOwnGroup} testID="cup-guest-group" />
+          </>
+        ) : null}
+        {error ? (
+          <Text style={[text.p13, styles.error, { color: colors.danger }]} accessibilityRole="alert" testID="cup-guest-error">
+            {error}
+          </Text>
+        ) : null}
+        <View style={styles.submit}>
+          <PrimaryButton
+            label={busy ? GUEST_TEXT.adding : GUEST_TEXT.add}
+            onPress={() => void submit()}
+            disabled={name.trim() === '' || hcp.trim() === ''}
+            busy={busy}
+            testID="cup-guest-submit"
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: 16, padding: 14 },
+  two: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  name: { flex: 1.6, minWidth: 0 },
+  hcp: { flex: 1, minWidth: 0 },
+  label: { ...interLine(13, 16, { multiline: true }), fontFamily: FONTS.sansSemiBold, marginBottom: 6 },
+  input: { minHeight: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 16, fontFamily: FONTS.sans },
+  error: { marginTop: 12 },
+  submit: { marginTop: 16 },
+});

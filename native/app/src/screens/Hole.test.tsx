@@ -316,7 +316,7 @@ type HeaderOptions = NativeStackHeaderProps['options'];
  * pokalen). `setOptions` går fortsatt til testens mock, og toppen tegnes over
  * skjermen med navigatorens egne header-props, så testene kan trykke i den.
  */
-function HoleWithTop({ holeNumber, navigation }: { holeNumber: number; navigation: TestNavigation }) {
+function HoleWithTop({ holeNumber, navigation, params }: { holeNumber: number; navigation: TestNavigation; params?: object }) {
   const [top, setTop] = useState<ReactNode>(null);
   const nav = useMemo(
     () => ({
@@ -348,7 +348,7 @@ function HoleWithTop({ holeNumber, navigation }: { holeNumber: number; navigatio
       {top}
       <Hole
         {...({
-          route: { params: { gameId: GAME_ID, holeNumber } },
+          route: { params: { gameId: GAME_ID, holeNumber, ...params } },
           navigation: nav,
         } as unknown as ScreenProps<'Hole'>)}
       />
@@ -356,8 +356,8 @@ function HoleWithTop({ holeNumber, navigation }: { holeNumber: number; navigatio
   );
 }
 
-function holeElement(holeNumber: number, navigation: TestNavigation) {
-  return <HoleWithTop holeNumber={holeNumber} navigation={navigation} />;
+function holeElement(holeNumber: number, navigation: TestNavigation, params?: object) {
+  return <HoleWithTop holeNumber={holeNumber} navigation={navigation} params={params} />;
 }
 
 async function renderHole(holeNumber = 1) {
@@ -1887,5 +1887,59 @@ describe('hullsiden på et rundekort', () => {
     expect(screen.getByTestId('hole-matches-line')).toHaveTextContent(/3 matcher på hullet/);
     await fireEvent.press(screen.getByTestId('hole-matches-line'));
     expect(screen.getByTestId('match-sheet-row-singles_matchplay-1-6-mate')).toBeTruthy();
+  });
+});
+
+// #3174: arrangøren fører for en gruppe hen ikke spiller i. RLS avgjør om det går (0276).
+describe('hullsiden for arrangøren som ikke spiller', () => {
+  const SCRIBE = { cupId: 'cup-1', cupName: 'Vårcupen', group: 'Gruppe 1' };
+  const seat = (userId: string, name: string, teamNumber: number, over: object = {}) => ({
+    ...PLAYER_BASE,
+    userId,
+    name,
+    teamNumber,
+    flightNumber: 1,
+    courseHandicap: 0,
+    ...over,
+  });
+  const show = async (opts: { hole?: number; params?: object; submitted?: boolean; scores?: ReturnType<typeof localScore>[] } = {}) => {
+    const over = opts.submitted ? { submittedAt: '2026-06-01T14:00:00Z' } : {};
+    mockState.scores = opts.scores ?? [];
+    mockState.bundle = {
+      ...mockSoloBundle,
+      game: { ...mockSoloBundle.game, isRoundCard: true, tournamentId: 'cup-1' },
+      players: [seat('selma', 'Selma Haugen', 1, over), seat('tuva', 'Tuva Lie', 2, over)],
+      roundMatches: { cupName: 'Vårcupen', matches: [roundMatch('singles_matchplay', 1, 18, ['selma'], ['tuva'])] },
+    };
+    const navigation = { ...stackNavigation([{ name: 'CupScoringLinks', params: { cupId: 'cup-1' } }, { name: 'Hole', params: { gameId: GAME_ID } }]), setParams: jest.fn(), setOptions: jest.fn() };
+    await render(holeElement(opts.hole ?? 1, navigation, opts.params ?? { scribe: SCRIBE }));
+    return navigation;
+  };
+
+  it('ser hele gruppa, og slaget går på spilleren med arrangøren som fører', async () => {
+    await show();
+    await waitFor(() => expect(screen.getByTestId('flight-row-selma')).toBeTruthy());
+    expect(screen.getByTestId('flight-row-tuva')).toBeTruthy();
+    expect(screen.queryByTestId('flight-row-me')).toBeNull();
+    await fireEvent.press(screen.getByTestId('rail-option-4'));
+    expect(writeScore).toHaveBeenCalledWith(expect.objectContaining({ userId: 'selma', strokes: 4, enteredBy: 'me' }));
+  });
+
+  it('siste hull fører til scorekortet til gruppa, ikke til levering', async () => {
+    const navigation = await show({ hole: 18 });
+    await waitFor(() => expect(screen.getByTestId('hole-submit')).toHaveTextContent('Til scorekortet'));
+    await fireEvent.press(screen.getByTestId('hole-submit'));
+    expect(navigation.navigate).toHaveBeenCalledWith('CupGroupCard', { ...SCRIBE, gameId: GAME_ID });
+  });
+
+  it('er alle kortene levert, er føringen låst, uten at det står «ditt kort»', async () => {
+    await show({ submitted: true });
+    await waitFor(() => expect(screen.getByTestId('hole-locked')).toHaveTextContent('Alle kortene i gruppa er levert. Føringen er låst.'));
+    expect(screen.queryByTestId('rail-dock')).toBeNull();
+  });
+
+  it('uten å komme fra lenkeskjermen er du ikke spiller her', async () => {
+    await show({ params: {} });
+    await waitFor(() => expect(screen.getByTestId('hole-missing')).toHaveTextContent('Du er ikke spiller her.'));
   });
 });

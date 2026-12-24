@@ -722,4 +722,22 @@ describe('Cup — en bygget runde mens den spilles', () => {
     await fireEvent.press(screen.getByTestId('cup-my-card-card'));
     expect(navigate).toHaveBeenCalledWith('GameHome', { gameId: 'card' });
   });
+
+  it('den som styrer cupen, får føringslenkene til gruppene, også før start', async () => {
+    answer({ ok: true, view: { ...round(2, 'draft'), canManage: true } });
+    const { navigate } = await renderCup();
+    await fireEvent.press(await screen.findByTestId('cup-open-links'));
+    expect(navigate).toHaveBeenCalledWith('CupScoringLinks', { cupId: 'cup-1', cupName: round(2).name });
+  });
+
+  it.each([
+    ['en spiller', { ...round(2), canManage: false }],
+    ['en cup uten rundekort', liveCup({ canManage: true })],
+    ['en avsluttet cup', { ...round(2, 'finished'), canManage: true, results: RESULTS }],
+  ])('%s har ikke føringslenkene', async (_, view) => {
+    answer({ ok: true, view });
+    await renderCup();
+    await screen.findByTestId('cup-name');
+    expect(screen.queryByTestId('cup-open-links')).toBeNull();
+  });
 });

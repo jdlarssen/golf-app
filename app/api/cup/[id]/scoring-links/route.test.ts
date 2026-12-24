@@ -27,10 +27,26 @@ const fake = createAdminClientMock({
   respond(op: QueryOp) {
     if (op.table === 'scoring_links') return { data: [] };
     if (op.table === 'scores') {
-      return { data: [{ game_id: GAME, user_id: 'tuva', hole_number: 11, client_updated_at: 't1' }] };
+      const stroke = (user_id: string, hole_number: number, scoring_link_id: string | null) => ({
+        game_id: GAME,
+        user_id,
+        hole_number,
+        client_updated_at: 't1',
+        scoring_link_id,
+      });
+      return {
+        data: [
+          stroke('tuva', 11, 'link'),
+          stroke('tuva', 1, null),
+          stroke('selma', 1, null),
+          stroke('tuva', 2, null),
+          stroke('aksel', 2, null),
+        ],
+      };
     }
     if (op.single) return { data: ownCard ? { id: GAME } : null };
     const player = (name: string, team_number: number, withdrawn_at: string | null = null) => ({
+      user_id: name.split(' ')[0]!.toLowerCase(),
       team_number,
       withdrawn_at,
       users: { name, nickname: null },
@@ -96,22 +112,17 @@ describe('/api/cup/[id]/scoring-links', () => {
         {
           gameId: GAME,
           group: 'Gruppe 1',
+          active: true,
           finished: false,
           players: ['Selma', 'Tuva'],
           link: { url: `https://tornygolf.no/foring#${OLD_KEY}`, createdAt: 'c' },
+          hadLink: true,
           linkStrokes: [{ userId: 'tuva', hole: 11, clientUpdatedAt: 't1' }],
+          // Selma lacks hole 2. Aksel has withdrawn, so that stroke does not fill it.
+          nextHole: 2,
         },
       ],
     });
-  });
-
-  it('counts only numbers that came through a link', async () => {
-    await GET(request('GET'), ctx);
-    expect(fake.ops.find((op) => op.table === 'scores')?.filters).toEqual([
-      { op: 'in', column: 'game_id', value: [GAME] },
-      { op: 'not', column: 'scoring_link_id', value: null },
-      { op: 'not', column: 'strokes', value: null },
-    ]);
   });
 
   it('makes a link with a fresh random key, and says when it replaces the old one', async () => {

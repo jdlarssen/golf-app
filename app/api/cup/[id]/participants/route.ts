@@ -32,7 +32,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     const [cupRes, participantRes] = await Promise.all([
       admin
         .from('tournaments')
-        .select('id, name, status, team_1_name, team_2_name, short_id')
+        .select('id, name, status, team_1_name, team_2_name, short_id, tournament_plans(preset_id)')
         .eq('id', id)
         .maybeSingle(),
       admin
@@ -60,6 +60,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
       buildAppCupParticipantsView({
         cup: cupRes.data,
         // #526: personlig cup hos en vanlig bruker har tak, admin og klubb har ikke.
+        presetId: cupRes.data.tournament_plans?.preset_id ?? null,
         cap: !gate.groupId && !gate.isAdmin ? MAX_PERSONAL_CUP_PLAYERS : null,
         participants: (participantRes.data ?? []).map((row) => {
           const user = row.users as UserRel;

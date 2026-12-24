@@ -332,7 +332,9 @@ export const PROFILE_TEXT = {
  *   SELECT for `authenticated` og leses gjennom `game_players select shared
  *   game` (`is_in_game`) og `game_players creator select`. Vipps-nummeret er
  *   `games.payment_link`, vist på spillsiden og på den åpne påmeldingssiden
- *   (`app/[locale]/signup/[shortId]/PublicLandingView.tsx`).
+ *   (`app/[locale]/signup/[shortId]/PublicLandingView.tsx`). Den som styrer en
+ *   cup, leser og fører rundekortene i den uten å spille (`games`,
+ *   `game_players`, `users` og `scores`: «select managed round card», 0276).
  * - `rareShots` (#2894): `/api/aeresbrett` leser alle ferdige runder med service-rollen og sender
  *   navn, hull, bane og dato for alle i Tørny (`lib/stats/getSeasonStrokes.ts`). Bryteren er
  *   `notification_preferences.share_rare_shots` (0238), filteret `lib/stats/rareShotOptOuts.ts`.

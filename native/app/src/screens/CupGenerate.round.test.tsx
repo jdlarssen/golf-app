@@ -306,6 +306,16 @@ describe('hvem mot hvem', () => {
     expect(text('round-group-teams')).toHaveTextContent(/^Best ball: Ola \/ Aksel mot Even \/ Tuva/);
   });
 
+  it('gruppene fra «Spillere» gjelder når runden lages', async () => {
+    const numbers: Record<string, number> = { a: 1, o: 1, e: 1, n: 1, s: 2, k: 2, t: 2, p: 2 };
+    answer(view({ players: EIGHT.map((p) => ({ ...p, groupNumber: numbers[p.id] })) }));
+    await renderScreen();
+    await press('round-template-next');
+    await press('round-save');
+    const members = sent().setup.groups.map((g) => g.players.map((p) => p.userId).sort().join(''));
+    expect(members).toEqual(['aeno', 'kpst']);
+  });
+
   it('den som ikke får plass, og den som mangler lag, står med navn', async () => {
     answer(view({ players: [...FOUR, P('o', 'Ola', 18, 1), P('x', 'Kari', 9, null)] }));
     await renderScreen();

@@ -4,8 +4,10 @@
 // `cup.sideAwards`, `cup.join` og `cup.create.errors` i messages/no.json), låst i
 // `cupSetupCopy.test.ts`. Det som er nytt i appen, står i `SETUP_APP_TEXT`.
 import type { CupJoinDecision } from '../../../../lib/cup/joinValidation';
+import type { AppCupEnrolled } from '../../../../lib/cup/appCupSetupView';
 import { formatMessage } from './kavalkadeCopy';
 import { formatHcpNb } from './profileCopy';
+import { ROLE_TEXT } from './cupLineupCopy';
 import { ownEntry } from './ownEntry';
 
 /** `cup.join`. */
@@ -168,6 +170,52 @@ export const PLAYERS_TEXT = {
   removed: 'Spilleren er fjernet.',
 } as const;
 
+/** Gjest, lag og gruppe under «Spillere» (#3174, `11-gjester`). */
+export const GUEST_TEXT = {
+  badge: 'Gjest',
+  heading: 'Legg til gjest',
+  hint: 'Gjesten trenger ikke konto. Gruppa fører slagene i appen eller via føringslenken.',
+  name: 'Navn',
+  hcp: 'Handicap',
+  plusHint: 'Skriv +2 for plusshandicap',
+  tee: 'Tee',
+  teeMens: 'Herre',
+  teeLadies: 'Dame',
+  teeJuniors: 'Junior',
+  team: 'Lag',
+  noTeam: 'Ikke valgt',
+  group: 'Gruppe',
+  groupSeats: 'Gruppe {group}, {taken} av {seats} plasser tatt',
+  noGroup: 'Ingen gruppe ennå',
+  add: 'Legg til gjest',
+  adding: 'Legger til …',
+  added: '{name} er lagt til på {team}, i gruppe {group}.',
+  addedNoGroup: '{name} er lagt til på {team}.',
+  rowGroup: 'gruppe {group}',
+} as const;
+
+/** «HCP 10,9 · Furu · gruppe 1». Kapteinen står med. */
+export function playerLine(
+  player: Pick<AppCupEnrolled, 'hcpIndex' | 'isCaptain' | 'groupNumber'>,
+  teamName: string | null,
+  showGroup: boolean,
+): string {
+  return [
+    hcpLine(player.hcpIndex),
+    teamName,
+    player.isCaptain ? ROLE_TEXT.captainBadge.toLowerCase() : null,
+    showGroup && player.groupNumber !== null ? formatMessage(GUEST_TEXT.rowGroup, { group: player.groupNumber }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+export function guestAddedLine(name: string, team: string, group: number | null): string {
+  return group === null
+    ? formatMessage(GUEST_TEXT.addedNoGroup, { name, team })
+    : formatMessage(GUEST_TEXT.added, { name, team, group });
+}
+
 /** `cup.participants.remove`. */
 export const REMOVE_TEXT = {
   kicker: 'Bekreft fjerning',
@@ -194,6 +242,14 @@ const PARTICIPANT_ERRORS: Record<string, string> = {
   not_allowed: 'Bare arrangøren kan sette lag og kapteiner.',
   too_many_players: 'Cupen er full. Den tar {cap} spillere.',
   plan_save_failed: 'Klarte ikke å lagre. Prøv igjen.',
+  group_full: 'Laget har allerede to spillere i den gruppa. Velg en annen gruppe.',
+  group_needs_team: 'Velg lag før du velger gruppe.',
+  invalid_group: 'Den gruppa finnes ikke lenger. Velg en annen.',
+  guest_invalid_name: 'Skriv navnet på gjesten, høyst 80 tegn.',
+  guest_invalid_hcp: 'Skriv handicapet som et tall, for eksempel 18,4. Plusshandicap skrives +2.',
+  guest_invalid_tee: 'Velg tee for gjesten.',
+  rate_limited: 'Du har lagt til mange gjester på kort tid. Vent litt og prøv igjen.',
+  guest_add_failed: 'Fikk ikke svar på om gjesten ble lagt til. Sjekk lista før du prøver igjen.',
 };
 
 /** Det som er nytt i appen. */

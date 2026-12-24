@@ -99,6 +99,8 @@ export const SHOWS_TAB_BAR: Record<RouteName, boolean> = {
   LeagueLeave: true,
   Cup: true,
   CupManage: true,
+  CupScoringLinks: true,
+  CupGroupCard: true,
   CupWithdraw: true,
   CupSwapPlayer: true,
   CupSideAwards: true,
