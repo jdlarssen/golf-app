@@ -92,7 +92,7 @@ update public.games set status = 'active', ended_at = null where id = torny_rls.
 select torny_rls.as_user(torny_rls.active_id());
 select ok(torny_rls.try_update_score(torny_rls.active_id(), 1), 'a player corrects their own stroke');
 select is((select was_applied from public.upsert_score_if_newer(
-            torny_rls.game_id(), torny_rls.flightmate_id(), 3, 5, torny_rls.active_id(), now())), true,
+            torny_rls.game_id(), torny_rls.flightmate_id(), 3, 5, torny_rls.active_id(), now() + interval '1 second')), true,
   'the app''s own way of writing works');
 select lives_ok(
   format($q$insert into public.scores (game_id, user_id, hole_number, strokes, entered_by, client_updated_at)
