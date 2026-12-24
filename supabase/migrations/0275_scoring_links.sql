@@ -11,8 +11,8 @@
 --      player's own id there. This column is how the organiser sees it.
 --   3. A guard: a signed-in client never writes scoring_link_id. The marker
 --      goes when the number is changed by someone signed in.
---   4. create_scoring_link and save_scoring_link_strokes, for the service role
---      only.
+--   4. create_scoring_link, find_scoring_link and save_scoring_link_strokes, for
+--      the service role only.
 --
 -- WHO WRITES: the server's routes (app/api/foring, app/api/cup/[id]/
 -- scoring-links) with the service role. No policy on scores opens for anon, and
@@ -24,7 +24,9 @@
 -- that is delivered at the same moment cannot be written to afterwards. The
 -- route only checks the form of the request.
 --
--- THE KEY is a secret. It is never raised in an error and never logged.
+-- THE KEY is a secret. It is never raised in an error and never logged. That is
+-- why a link is looked up with find_scoring_link: a filter on the table would
+-- put the key in the address of a PostgREST request, and addresses are logged.
 --
 -- DIRECTION: additive. Apply BEFORE the code. Code from before this migration
 -- keeps working against it.
@@ -56,6 +58,7 @@ create index scoring_links_game_id_idx on public.scoring_links (game_id);
 alter table public.scoring_links enable row level security;
 -- The project's default privileges give new tables to anon and authenticated.
 revoke all on table public.scoring_links from public, anon, authenticated;
+grant select, insert, update, delete on table public.scoring_links to service_role;
 
 -- ── 2. The marker on a stroke ───────────────────────────────────────────────
 alter table public.scores
@@ -164,7 +167,25 @@ revoke all on function public.create_scoring_link(uuid, uuid, text, boolean)
   from public, anon, authenticated;
 grant execute on function public.create_scoring_link(uuid, uuid, text, boolean) to service_role;
 
--- ── 4b. Save strokes through a link ─────────────────────────────────────────
+-- ── 4b. Find the round behind a key ─────────────────────────────────────────
+-- No row for a wrong key, a link that is turned off and one that is replaced.
+create function public.find_scoring_link(p_link_key text)
+returns table(link_id uuid, game_id uuid)
+language sql
+stable
+security invoker
+set search_path = ''
+as $function$
+  select l.id, l.game_id
+    from public.scoring_links l
+   where l.link_key = p_link_key
+     and l.revoked_at is null;
+  $function$;
+
+revoke all on function public.find_scoring_link(text) from public, anon, authenticated;
+grant execute on function public.find_scoring_link(text) to service_role;
+
+-- ── 4c. Save strokes through a link ─────────────────────────────────────────
 -- p_strokes: [{ player_id, hole, strokes, client_updated_at }]. One answer per
 -- stroke, in the order they came:
 --   saved          written
