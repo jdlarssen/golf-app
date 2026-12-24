@@ -136,6 +136,16 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 - `hole_number` `CHECK 1..18`.
 - **`client_updated_at`** + **`updated_at`**: `NOT NULL`. Last-write-wins key = `client_updated_at`.
 - Real write path: `SECURITY INVOKER` RPC **`upsert_score_if_newer`**. The 0102 frozen-card guard is gone since 0123: RLS (`scores update by flight`) filters an UPDATE on a submitted/withdrawn card or an inactive round to 0 rows, and the RPC then answers an all-NULL row with no error. The client reads that as a refusal (`interpretUpsertReply` in `lib/sync/upsertReply.ts`, #2211); an INSERT on a locked card raises the RLS violation instead, and on a finished game the 0148 trigger raises «only putts may be changed».
+- **`scoring_link_id`** (0275, #3174): `uuid NULL`, `ON DELETE SET NULL`. The scoring link the stroke came through, NULL when a signed-in user kept it. `guard_scores_scoring_link` keeps a signed-in client from setting it, and clears it when they change the number.
+- **Second write path: `save_scoring_link_strokes`** (0275): service role only, one outcome per stroke. `entered_by` is the player's own id.
+
+---
+
+## `scoring_links` (0275, #3174)
+
+- One link per group's scorecard. `link_key` is the whole permission: `CHECK` 27 characters `[A-Za-z0-9_-]` (160 bits). RLS on, no policy, no grants to `anon`/`authenticated`.
+- At most one row per game with `revoked_at IS NULL` (`scoring_links_one_active_per_game`). The rows go with the game.
+- Look a key up with the RPC `find_scoring_link`, never `.eq('link_key', …)`: a filter puts the key in the request address, and those are logged.
 
 ---
 
