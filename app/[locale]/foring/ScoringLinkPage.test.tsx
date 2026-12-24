@@ -1,0 +1,86 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { LinkCard, LinkState } from '@/lib/scoringLink/types';
+import { ScoringLinkPage } from './ScoringLinkPage';
+
+/**
+ * Type C (#3174, artboard 09): which of the page's screens a state gives, and
+ * who can be entered and delivered for. Numbers, the queue and the texts for
+ * the dates have their own tests in lib/scoringLink.
+ */
+
+const pars = Array(18).fill(4);
+const player = (id: string, isGuest: boolean, delivered: boolean) => ({
+  id,
+  name: id,
+  isGuest,
+  delivered,
+  pars,
+  strokes: {},
+});
+const card: LinkCard = {
+  id: 'card',
+  cupName: 'Vårcupen',
+  group: 'Gruppe 1',
+  teeOffAt: null,
+  timezone: 'Europe/Oslo',
+  strokeIndexes: pars,
+  players: [player('Selma', false, false), player('Aksel', false, true), player('Even', true, false)],
+};
+
+let answer: LinkState | 'offline';
+
+beforeEach(() => {
+  window.localStorage.clear();
+  window.location.hash = `#${'k'.repeat(27)}`;
+  vi.stubGlobal('fetch', () =>
+    answer === 'offline'
+      ? Promise.reject(new TypeError('Failed to fetch'))
+      : Promise.resolve(
+          new Response(JSON.stringify(answer), { status: answer.state === 'link_off' ? 404 : 200 }),
+        ),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  window.location.hash = '';
+});
+
+async function open(state: LinkState | 'offline') {
+  answer = state;
+  await act(async () => {
+    render(<ScoringLinkPage />);
+  });
+}
+
+it.each<[string, LinkState | 'offline', number]>([
+  ['link off', { state: 'link_off' }, 0],
+  ['finished', { state: 'finished' }, 0],
+  ['not started', { state: 'not_started', card }, 0],
+  ['no contact and nothing on the phone', 'offline', 1],
+])('%s: a heading and no scoring', async (_, state, buttons) => {
+  await open(state);
+  expect(screen.getAllByRole('heading')).toHaveLength(1);
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+  expect(screen.queryAllByRole('button')).toHaveLength(buttons);
+});
+
+it('enters par first, locks a delivered card, and delivers for the guest only', async () => {
+  await open({ state: 'active', card });
+  const row = (name: string) =>
+    screen.getAllByRole('listitem').find((item) => item.textContent!.includes(name))!;
+
+  const [minus, plus] = within(row('Even')).getAllByRole('button');
+  fireEvent.click(plus!);
+  expect(within(row('Even')).getByText('4')).toBeInTheDocument();
+  fireEvent.click(minus!);
+  expect(within(row('Even')).getByText('3')).toBeInTheDocument();
+  within(row('Aksel')).getAllByRole('button').forEach((button) => expect(button).toBeDisabled());
+
+  // The last hole leads to the delivery, with one button for the guest.
+  const next = () => screen.getAllByRole('button').at(-1)!;
+  for (let hole = 1; hole <= 18; hole++) fireEvent.click(next());
+  expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Even');
+  expect(screen.getAllByRole('button')[0]).toHaveTextContent('Even');
+});

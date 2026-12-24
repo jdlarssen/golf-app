@@ -53,7 +53,12 @@ const nextConfig: NextConfig = {
     const frameAncestors = (value: string) => [
       { key: "Content-Security-Policy", value: `frame-ancestors ${value}` },
     ];
+    // #3174: the scoring link's page holds a key in its address. Nothing it
+    // loads or links to is told where the visitor came from.
+    const noReferrer = [{ key: "Referrer-Policy", value: "no-referrer" }];
     return [
+      { source: "/foring", headers: noReferrer },
+      { source: "/en/foring", headers: noReferrer },
       { source: "/:path*", headers: frameAncestors("'none'") },
       { source: "/embed/:path*", headers: frameAncestors("*") },
       { source: "/en/embed/:path*", headers: frameAncestors("*") },

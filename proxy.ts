@@ -29,8 +29,12 @@ const LOCALE_COOKIE = 'NEXT_LOCALE';
 // `review-login` (#1284) er passord-inngangen for App Store-reviewere — den
 // må være nåbar utlogget, som /login. Ruta er ulenket og env-gatet (404 uten
 // REVIEW_ACCOUNT_EMAIL), så den er inert til eieren skrur den på.
+// `foring` (#3174) is the scoring link's page: a group without accounts keeps its
+// card there. Exactly the one path, with nothing below it. The page shows
+// nothing by itself: the key after `#` opens the card, and the browser never
+// sends that part here.
 const PUBLIC_PATH_PATTERN =
-  /^\/(login|register|review-login)$|^\/(legal|signup|spectate|baner|embed|demo|opengraph-image|invitasjon|runde|pamelding)(\/|$)/;
+  /^\/(login|register|review-login|foring)$|^\/(legal|signup|spectate|baner|embed|demo|opengraph-image|invitasjon|runde|pamelding)(\/|$)/;
 
 // #1185: auth-optional routes. The proxy STILL resolves the user here (so a
 // logged-in visitor keeps their verified-user header — and thus their

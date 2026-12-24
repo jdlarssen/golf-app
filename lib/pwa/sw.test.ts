@@ -20,11 +20,12 @@ const ORIGIN = 'https://tornygolf.no';
 
 interface FakeResponse {
   tag: string;
+  status: number;
   clone(): FakeResponse;
 }
 
-function makeResponse(tag: string): FakeResponse {
-  return { tag, clone: () => makeResponse(tag) };
+function makeResponse(tag: string, status = 200): FakeResponse {
+  return { tag, status, clone: () => makeResponse(tag, status) };
 }
 
 /** The real Cache API keys on absolute URLs; normalize so '/' === ORIGIN + '/'. */
@@ -65,9 +66,10 @@ function bootSw() {
   };
 
   // Default: offline. Tests that need a live network swap this in.
-  let fetchImpl: () => Promise<FakeResponse> = async () => {
+  const noNetwork = async (): Promise<FakeResponse> => {
     throw new TypeError('Failed to fetch');
   };
+  let fetchImpl = noNetwork;
 
   const self = {
     addEventListener: (type: string, fn: (event: unknown) => unknown) => {
@@ -107,8 +109,11 @@ function bootSw() {
     seed(pathname: string, tag = pathname) {
       store.set(absolute(pathname), makeResponse(tag));
     },
-    online(tag = 'fresh') {
-      fetchImpl = async () => makeResponse(tag);
+    online(tag = 'fresh', status = 200) {
+      fetchImpl = async () => makeResponse(tag, status);
+    },
+    offline() {
+      fetchImpl = noNetwork;
     },
     async navigate(pathname: string): Promise<FakeResponse> {
       const request = {
@@ -206,6 +211,28 @@ describe('sw.js — navigation routing', () => {
     await sw.navigate('/legal/privacy');
 
     expect(sw.put).toHaveBeenCalledTimes(1);
+  });
+
+  // #3174: a group without accounts keeps its card here, also where there is no
+  // network. The page is the same shell for everyone.
+  it.each(['/foring', '/en/foring'])('serves %s from the cache without network', async (path) => {
+    const sw = bootSw();
+    sw.online('foring-html');
+    await sw.navigate(path);
+    sw.offline();
+
+    expect((await sw.navigate(path)).tag).toBe('foring-html');
+  });
+
+  it('an error page does not replace the copy that works offline (#3174)', async () => {
+    const sw = bootSw();
+    sw.online('foring-html');
+    await sw.navigate('/foring');
+    sw.online('server-error', 500);
+    await sw.navigate('/foring');
+    sw.offline();
+
+    expect((await sw.navigate('/foring')).tag).toBe('foring-html');
   });
 
   it('does not cache the root route — it renders the personalized home page (#1265)', async () => {

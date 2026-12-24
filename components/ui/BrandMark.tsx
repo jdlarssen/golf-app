@@ -13,6 +13,7 @@ import {
 const SIZES = {
   xs: { className: 'text-sm', px: 14 }, // spectate banner
   sm: { className: 'text-xl', px: 20 }, // top of a page
+  link: { className: 'text-[1.375rem]', px: 22 }, // the scoring link's page (#3174)
   md: { className: 'text-3xl', px: 30 }, // signup poster
   lg: { className: 'text-5xl', px: 48 }, // BrandHero
   hero: { className: 'text-2xl', px: 24 }, // the front page's green top (#2261)
@@ -24,6 +25,7 @@ const TONE_CLASSES = {
   default: 'font-medium tracking-tight leading-none text-text',
   current: 'font-medium tracking-tight leading-none',
   onStrong: 'font-semibold tracking-normal leading-[normal] text-on-strong',
+  forest: 'font-semibold tracking-normal leading-[normal] text-primary',
 } as const;
 
 /**
@@ -45,6 +47,9 @@ const TONE_CLASSES = {
  * `normal`, not Tailwind's 1.5), as the artboard draws them, and the gold ball
  * as in `default`. The row it sits in is tall enough for the ball, so no
  * clearance padding.
+ *
+ * `tone="forest"` is the same lettering in the primary green on the page's own
+ * background, as the scoring link's artboards draw it (#3174).
  */
 export function BrandMark({
   size = 'sm',
@@ -52,7 +57,7 @@ export function BrandMark({
   className = '',
 }: {
   size?: BrandMarkSize;
-  tone?: 'default' | 'current' | 'onStrong';
+  tone?: 'default' | 'current' | 'onStrong' | 'forest';
   className?: string;
 }) {
   const { className: sizeClass, px } = SIZES[size];
@@ -63,7 +68,7 @@ export function BrandMark({
     <span
       data-testid="brand-mark"
       className={`block font-serif ${toneClass} ${sizeClass} ${className}`}
-      style={tone === 'onStrong' ? undefined : { paddingTop: `${BALL_CLEARANCE_EM}em` }}
+      style={tone === 'onStrong' || tone === 'forest' ? undefined : { paddingTop: `${BALL_CLEARANCE_EM}em` }}
     >
       <span aria-hidden="true" className="relative inline-block h-0 w-0 align-baseline">
         <span
