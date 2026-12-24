@@ -57,7 +57,7 @@ describe('CupRemoveConfirm (#2244)', () => {
       expect(screen.queryByText('Solnedgang GK') !== null).toBe(variant === 'club');
       if (formVisible) {
         expect(screen.getByTestId('cup-remove-confirm')).toBeTruthy();
-        // A guest cannot be picked again, so the page does not say so.
+        // Most organisers cannot pick a guest again, so a guest has a sentence of its own.
         expect(screen.queryByTestId('cup-remove-guest-again') !== null).toBe(isGuest);
         expect(screen.queryByTestId('cup-remove-again') !== null).toBe(!isGuest);
         expect(screen.queryByTestId('cup-remove-not-draft')).toBeNull();

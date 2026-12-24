@@ -60,7 +60,7 @@ describe('CupRemovePlayer', () => {
     expect(screen.getByTestId('cup-remove-captain')).toHaveTextContent('Laget står da uten kaptein.');
   });
 
-  it('en gjest må skrives inn på nytt, en spiller kan legges til igjen', async () => {
+  it('en gjest legges til på nytt, en spiller kan legges til igjen', async () => {
     await renderRemove();
     expect(screen.getByTestId('cup-remove-again')).toHaveTextContent(
       'Du kan legge til Per igjen så lenge cupen ikke har startet.',
@@ -68,7 +68,7 @@ describe('CupRemovePlayer', () => {
     await screen.unmount();
     await renderRemove({ guest: true });
     expect(screen.getByTestId('cup-remove-again')).toHaveTextContent(
-      'Vil du ha Per med igjen, må du skrive inn gjesten på nytt.',
+      'Vil du ha Per med igjen, legger du til gjesten på nytt.',
     );
   });
 
