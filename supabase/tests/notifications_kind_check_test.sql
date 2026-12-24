@@ -20,7 +20,8 @@
 -- second row (23505), so two runs of the sweep never send twice.
 -- A gross hole-in-one or albatross told to everyone in Tørny writes
 -- 'rare_shot_shared' (0267, #2894). The players' reminder the evening before a
--- scheduled round writes 'player_evening_reminder' (0271, #2450).
+-- scheduled round writes 'player_evening_reminder' (0271, #2450). The
+-- questionnaire to a league's players writes 'league_survey' (0277, #3044).
 -- Before their
 -- migration the CHECK refused them, and `notify` only logged the failure: no
 -- inbox row, no push, no mail.
@@ -43,12 +44,13 @@
 --    15. kavalkade_open, another year      → lives
 --    16. kind = 'rare_shot_shared'         → lives
 --    17. kind = 'player_evening_reminder'  → lives
+--    18. kind = 'league_survey'            → lives
 --   FORBIDDEN:
---    18. kavalkade_open, same player and year again → 23505 (unique_violation)
---    19. kind = 'not_a_kind'               → 23514 (check_violation)
+--    19. kavalkade_open, same player and year again → 23505 (unique_violation)
+--    20. kind = 'not_a_kind'               → 23514 (check_violation)
 --   THE WHOLE LIST:
---    20. the CHECK holds exactly these 46 kinds, so a migration that re-adds
---        it can not drop an older kind on the way (0267, #2894; 0271, #2450)
+--    21. the CHECK holds exactly these 47 kinds, so a migration that re-adds
+--        it can not drop an older kind on the way (0267, #2894; 0271, #2450; 0277)
 --
 -- Inserts run as the service role, the only role that writes notifications
 -- (there is no insert policy). The insert and the check are separate
@@ -59,7 +61,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(21);
 
 \ir fixtures/rls_helpers.psql
 
@@ -203,6 +205,14 @@ select lives_ok(
   'a player_evening_reminder notification can be inserted'
 );
 
+select lives_ok(
+  $$ insert into public.notifications (user_id, kind, payload)
+     values (torny_rls.active_id(), 'league_survey',
+             jsonb_build_object('league_id', torny_rls.game_id(), 'league_name', 'Vinterligaen',
+                                'closes_at', '2027-04-11T21:59:00Z', 'reminder', false)) $$,
+  'a league_survey notification can be inserted'
+);
+
 select throws_ok(
   $$ insert into public.notifications (user_id, kind, payload)
      values (torny_rls.active_id(), 'kavalkade_open', jsonb_build_object('year', 2026)) $$,
@@ -270,7 +280,8 @@ select set_eq(
     'course_change_proposed',
     'course_change_decided',
     'rare_shot_shared',
-    'player_evening_reminder'
+    'player_evening_reminder',
+    'league_survey'
   ],
   'notifications_kind_check holds every kind, old and new'
 );
