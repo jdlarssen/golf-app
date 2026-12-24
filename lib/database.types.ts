@@ -3176,6 +3176,10 @@ export type Database = {
         Args: { p_course_id: string }
         Returns: boolean
       }
+      can_keep_round_card: {
+        Args: { p_game_id: string; p_player: string }
+        Returns: boolean
+      }
       can_manage_tournament: {
         Args: { p_tournament_id: string }
         Returns: boolean
@@ -3349,6 +3353,10 @@ export type Database = {
         Returns: boolean
       }
       is_player_in_own_game: { Args: { p_user_id: string }; Returns: boolean }
+      is_player_on_managed_round_card: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
       is_side_contest_hole: {
         Args: { p_category: string; p_game_id: string; p_hole_number: number }
         Returns: boolean
@@ -3362,6 +3370,7 @@ export type Database = {
       join_club_league: { Args: { p_league_id: string }; Returns: string }
       league_group_id: { Args: { p_league_id: string }; Returns: string }
       leave_club_league: { Args: { p_league_id: string }; Returns: string }
+      manages_round_card: { Args: { p_game_id: string }; Returns: boolean }
       mark_email_receipt_accepted: {
         Args: { p_recipient: string; p_sender: string }
         Returns: undefined
