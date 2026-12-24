@@ -6,7 +6,7 @@
 // klokke. Rammen står bare mens raden er det slaget, så en retting mister den med en gang,
 // også uten nett. Retten til å føre er RLS (0276), ikke denne skjermen.
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LinkStroke } from '../../../../lib/scoringLink/linkGroup';
@@ -26,12 +26,14 @@ import { parForPlayer } from '../../../../lib/games/parDisplay';
 import type { ScoringGender } from '../../../../lib/scoring/modes/types';
 import { useGameBundle, useLocalScores } from '../lib/useGameData';
 import { useLatestLoad } from '../lib/useLatestLoad';
+import { useOnResume } from '../lib/useOnResume';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, fraunces, interLine, useTheme } from '../theme';
 
 const POLL_MS = 4000;
+const MARKS_SETTLE_MS = 400;
 type Half = 'front' | 'back';
 
 /** Radene som fortsatt er slaget lenken førte. Øyeblikk sammenlignes, ikke strenger. */
@@ -79,6 +81,28 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
       void loadMarks();
     }, [loadMarks]),
   );
+  useOnResume(loadMarks);
+
+  // Tallene er levende, merkene hentes. Kommer det et slag fra en annen, kan det være
+  // lenkens, så merkene hentes på nytt. Fire slag på samme hull gir én henting.
+  const others = useMemo(
+    () =>
+      scores
+        .filter((row) => row.enteredBy !== userId)
+        .map((row) => `${row.userId}#${row.holeNumber}@${row.clientUpdatedAt}`)
+        .sort()
+        .join(),
+    [scores, userId],
+  );
+  const seen = useRef(others);
+  useEffect(() => {
+    if (seen.current === others) return;
+    const timer = setTimeout(() => {
+      seen.current = others;
+      void loadMarks();
+    }, MARKS_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [others, loadMarks]);
 
   const marked = useMemo(() => markedCells(strokes, scores), [strokes, scores]);
 

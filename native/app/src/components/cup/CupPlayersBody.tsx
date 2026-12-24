@@ -170,7 +170,9 @@ export function CupPlayersBody({
     // Også etter et nei: mistet telefonen svaret, står gjesten kanskje på lista.
     await load();
     setBusy(null);
-    return result.ok ? null : participantFailureText(result.reason, view.cap ?? 0);
+    if (result.ok) return null;
+    // `network`: svaret kom aldri, og gjesten kan være lagret.
+    return participantFailureText(result.reason === 'network' ? 'guest_add_failed' : result.reason, view.cap ?? 0);
   };
 
   return (
@@ -182,6 +184,7 @@ export function CupPlayersBody({
         </>
       ) : null}
       {view.status !== 'draft' ? <Note text={SETUP_APP_TEXT.listLocked} testID="cup-players-locked" /> : null}
+      {open && view.matchesMade ? <Note text={SETUP_APP_TEXT.matchesMade} testID="cup-players-matches-made" /> : null}
       {receipt ? <Note text={receipt} testID="cup-players-notice" /> : null}
       {topError ? (
         <Text style={[styles.error, { color: colors.danger }]} testID="cup-players-error">
@@ -194,7 +197,7 @@ export function CupPlayersBody({
       ) : (
         <View testID="cup-players-count">
           {/* Taket står først når det er nådd. Tegningen har bare antallet. */}
-          <SectionLabel first={!receipt}>
+          <SectionLabel first={!receipt && !(open && view.matchesMade)}>
             {playerCountLine(view.participants.length, view.cap !== null && view.participants.length >= view.cap ? view.cap : null)}
           </SectionLabel>
         </View>

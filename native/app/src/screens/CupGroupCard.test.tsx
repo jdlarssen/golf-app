@@ -1,7 +1,7 @@
 // #3174: scorekortet til en gruppe (Type C, kriterium 14). Hvilke slag som kom via lenken,
 // sier serveren. Her låses at rammen følger slaget, og at en retting går gjennom køen.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { fetchScoringLinks } from '../data/scoringLinks';
 import { drainQueue } from '../data/syncWorker';
 import { writeScore } from '../data/writeScore';
@@ -13,6 +13,11 @@ jest.mock('../session', () => ({ useSession: () => ({ userId: 'arr' }) }));
 jest.mock('../data/scoringLinks', () => ({ fetchScoringLinks: jest.fn() }));
 jest.mock('../data/syncWorker', () => ({ drainQueue: jest.fn(async () => ({})) }));
 jest.mock('../data/writeScore', () => ({ writeScore: jest.fn(async () => ({})) }));
+jest.mock('../lib/useOnResume', () => ({
+  useOnResume: (callback: () => void) => {
+    mockResume = callback;
+  },
+}));
 jest.mock('../lib/useScoreCatchUp', () => ({ useScoreCatchUp: () => ({ seedFailed: false }) }));
 jest.mock('../lib/useGameData', () => ({
   useGameBundle: () => ({ bundle: mockBundle, loading: false, refresh: jest.fn() }),
@@ -49,17 +54,26 @@ const score = (userId: string, holeNumber: number, strokes: number | null, clien
 });
 let mockBundle: ReturnType<typeof bundle>;
 let mockScores: ReturnType<typeof score>[];
+let mockResume: () => void = () => {};
 
-async function renderCard() {
-  await render(
+const card = () => (
     <CupGroupCard
       {...({
         navigation: { setOptions: jest.fn() },
         route: { key: 'k', name: 'CupGroupCard', params: { cupId: 'c1', cupName: 'Vårcupen', gameId: 'g1', group: 'Gruppe 1' } },
       } as unknown as ScreenProps<'CupGroupCard'>)}
-    />,
-  );
+    />
+);
+
+async function renderCard() {
+  return render(card());
 }
+
+const answerMarks = (...strokes: [userId: string, hole: number, clientUpdatedAt: string][]) =>
+  (fetchScoringLinks as jest.Mock).mockResolvedValue({
+    ok: true,
+    groups: [{ gameId: 'g1', linkStrokes: strokes.map(([userId, hole, clientUpdatedAt]) => ({ userId, hole, clientUpdatedAt })) }],
+  });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -101,6 +115,34 @@ describe('CupGroupCard', () => {
     expect(screen.queryByTestId('cup-group-cell-per-11')).toBeNull();
     await fireEvent.press(screen.getByTestId('cup-group-card-front'));
     expect(screen.getByTestId('cup-group-cell-tuva-1')).toHaveTextContent('–');
+  });
+
+  it('et slag som kommer mens kortet er åpent, får ramme uten at du gjør noe', async () => {
+    const view = await renderCard();
+    expect(screen.queryByTestId('cup-group-link-tuva-13')).toBeNull();
+    answerMarks(['tuva', 13, '2026-06-01T10:20:00+00:00']);
+    mockScores = [...mockScores, score('tuva', 13, 4, '2026-06-01T10:20:00.000Z')];
+    await view.rerender(card());
+    await waitFor(() => expect(screen.getByTestId('cup-group-link-tuva-13')).toHaveTextContent('4'));
+  });
+
+  it('endrer gruppa tallet via lenken, står rammen', async () => {
+    const view = await renderCard();
+    answerMarks(['tuva', 11, '2026-06-01T10:30:00+00:00']);
+    mockScores = mockScores.map((row) => (row.userId === 'tuva' && row.holeNumber === 11 ? score('tuva', 11, 6, '2026-06-01T10:30:00.000Z') : row));
+    await view.rerender(card());
+    await waitFor(() => expect(screen.getByTestId('cup-group-link-tuva-11')).toHaveTextContent('6'));
+  });
+
+  it('merkene leses på nytt når appen kommer fram igjen, men ikke for et slag du fører selv', async () => {
+    const view = await renderCard();
+    const reads = () => (fetchScoringLinks as jest.Mock).mock.calls.length;
+    const before = reads();
+    mockScores = [...mockScores, { ...score('selma', 14, 5, '2026-06-01T10:40:00.000Z'), enteredBy: 'arr' }];
+    await view.rerender(card());
+    expect(reads()).toBe(before);
+    await act(async () => mockResume());
+    expect(reads()).toBe(before + 1);
   });
 
   it('spillerne står etter lag, så navn', async () => {
