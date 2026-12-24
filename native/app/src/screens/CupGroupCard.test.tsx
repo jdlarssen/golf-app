@@ -134,15 +134,33 @@ describe('CupGroupCard', () => {
     await waitFor(() => expect(screen.getByTestId('cup-group-link-tuva-11')).toHaveTextContent('6'));
   });
 
-  it('merkene leses på nytt når appen kommer fram igjen, men ikke for et slag du fører selv', async () => {
+  it('spiller arrangøren selv, får også det egne slaget ramme når det kom via lenken', async () => {
+    mockBundle.players.push(player('arr', 'Kari Arrangør', 2));
+    const view = await renderCard();
+    // Lenken lagrer slaget i spillerens eget navn, så raden ligner en arrangøren førte.
+    answerMarks(['arr', 13, '2026-06-01T10:20:00+00:00']);
+    mockScores = [...mockScores, { ...score('arr', 13, 4, '2026-06-01T10:20:00.000Z'), enteredBy: 'arr' }];
+    await view.rerender(card());
+    await waitFor(() => expect(screen.getByTestId('cup-group-link-arr-13')).toHaveTextContent('4'));
+  });
+
+  it('merkene leses på nytt når appen kommer fram igjen', async () => {
+    await renderCard();
+    const reads = () => (fetchScoringLinks as jest.Mock).mock.calls.length;
+    const before = reads();
+    await act(async () => mockResume());
+    expect(reads()).toBe(before + 1);
+  });
+
+  it('et slag du fører for en annen, henter ikke merkene', async () => {
     const view = await renderCard();
     const reads = () => (fetchScoringLinks as jest.Mock).mock.calls.length;
     const before = reads();
     mockScores = [...mockScores, { ...score('selma', 14, 5, '2026-06-01T10:40:00.000Z'), enteredBy: 'arr' }];
     await view.rerender(card());
+    // Lenger enn ventetiden før en henting.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 700)));
     expect(reads()).toBe(before);
-    await act(async () => mockResume());
-    expect(reads()).toBe(before + 1);
   });
 
   it('spillerne står etter lag, så navn', async () => {
