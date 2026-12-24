@@ -5,6 +5,7 @@ import {
   withAnswer,
   withLink,
   withStroke,
+  withWaitingFrom,
   writeStoredLink,
   type StoredLink,
 } from './storedLink';
@@ -13,6 +14,7 @@ import {
   type DeliverAnswer,
   type LinkState,
   type SaveStrokesAnswer,
+  type StrokeEntry,
 } from './types';
 
 /**
@@ -58,6 +60,9 @@ export function createLinkClient(key: string): LinkClient {
   let stored = load();
   // True when the phone refused the last write: what it has is then older.
   let onlyInMemory = false;
+  // The stamp of the newest stroke the server has answered for, per player and
+  // hole. An older copy on the phone may still list it as waiting.
+  const answered = new Map<string, number>();
   let contact: LinkSnapshot['contact'] = 'unknown';
   let snapshot = makeSnapshot();
   let running: Promise<void> | null = null;
@@ -101,16 +106,28 @@ export function createLinkClient(key: string): LinkClient {
     return !onlyInMemory;
   }
 
-  /** Another tab on the same link may have written since. */
+  const slot = (entry: StrokeEntry) => `${entry.playerId}:${entry.hole}`;
+  const isAnswered = (entry: StrokeEntry) =>
+    Date.parse(entry.at) <= (answered.get(slot(entry)) ?? -Infinity);
+
+  /**
+   * Another tab on the same link may have written since. When this one could
+   * not write, both copies can hold strokes the other lacks.
+   */
   function current(): StoredLink | null {
-    return onlyInMemory ? stored : (load() ?? stored);
+    const onPhone = load();
+    if (!onlyInMemory || !stored) return onPhone ?? stored;
+    return withWaitingFrom(
+      stored,
+      (onPhone?.waiting ?? []).filter((entry) => !isAnswered(entry)),
+    );
   }
 
   function takeLink(link: LinkState) {
     const next = withLink(current(), link);
     save(next);
     try {
-      stored = takeOverFromOldLinks(window.localStorage, key, next, save);
+      stored = takeOverFromOldLinks(window.localStorage, key, next, save, isAnswered);
     } catch {
       // Without localStorage there is no old entry to take over.
     }
@@ -158,6 +175,9 @@ export function createLinkClient(key: string): LinkClient {
     const before = current();
     if (!before) return false;
     const next = withAnswer(before, waiting, (await response.json()) as SaveStrokesAnswer);
+    waiting
+      .filter((sent) => !next.waiting.some((left) => slot(left) === slot(sent) && left.at === sent.at))
+      .forEach((sent) => answered.set(slot(sent), Date.parse(sent.at)));
     save(next);
     return (
       next.link.state === 'active' &&

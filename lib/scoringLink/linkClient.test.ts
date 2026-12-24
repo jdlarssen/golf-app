@@ -14,7 +14,8 @@ const TEE_OFF = '2026-05-08T08:00:00.000Z';
 let online = true;
 let state: LinkState['state'] = 'active';
 let saved = new Map<string, StrokeEntry>();
-let calls: { path: string; authorization: string | null }[] = [];
+let locked = false;
+let calls: { path: string; authorization: string | null; ok: boolean }[] = [];
 
 function link(): LinkState {
   if (state === 'link_off' || state === 'finished') return { state };
@@ -41,13 +42,14 @@ const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
 
 const server = vi.fn((path: string, init: RequestInit) => {
-  calls.push({ path, authorization: new Headers(init.headers).get('authorization') });
+  calls.push({ path, authorization: new Headers(init.headers).get('authorization'), ok: online });
   if (!online) return Promise.reject(new TypeError('Failed to fetch'));
   if (state === 'link_off') return json(link(), 404);
   if (path === '/api/foring') return json(link());
   const body = JSON.parse(String(init.body)) as { strokes?: StrokeEntry[]; playerIds?: string[] };
   if (path === '/api/foring/lever') return json({ delivered: body.playerIds, link: link() });
   const outcomes = body.strokes!.map((entry) => {
+    if (locked) return { playerId: entry.playerId, hole: entry.hole, outcome: 'locked' };
     saved.set(`${entry.playerId}:${entry.hole}`, entry);
     return { playerId: entry.playerId, hole: entry.hole, outcome: 'saved' };
   });
@@ -56,6 +58,7 @@ const server = vi.fn((path: string, init: RequestInit) => {
 
 beforeEach(() => {
   online = true;
+  locked = false;
   state = 'active';
   saved = new Map();
   calls = [];
@@ -162,6 +165,61 @@ describe('when the phone runs out of room during the round', () => {
     await createLinkClient(KEY).sync();
     refuse.mockRestore();
     expect(createLinkClient('o'.repeat(27)).getSnapshot().stored!.waiting).toHaveLength(1);
+  });
+
+  it('keeps what another tab on the same link stored meanwhile', async () => {
+    const [one, two] = [createLinkClient(KEY), createLinkClient(KEY)];
+    await one.sync();
+    await two.sync();
+    online = false;
+    const refuse = full();
+    one.enter('even', 1, 5);
+    refuse.mockRestore();
+    two.enter('even', 2, 4);
+    one.enter('even', 3, 6);
+
+    online = true;
+    await two.sync();
+    await one.sync();
+    expect([...saved.keys()].sort()).toEqual(['even:1', 'even:2', 'even:3']);
+    // Room again: what one tab has sent, the other does not send once more.
+    expect(calls.filter((call) => call.path.endsWith('/slag') && call.ok)).toHaveLength(1);
+  });
+
+  it('does not bring back an old stroke that the server has answered', async () => {
+    const old = createLinkClient('o'.repeat(27));
+    await old.sync();
+    online = false;
+    old.enter('even', 1, 5);
+    online = true;
+    const refuse = full();
+    const client = createLinkClient(KEY);
+    await client.sync();
+    client.enter('even', 1, 6);
+    await client.sync();
+    const sends = calls.length;
+    await client.sync();
+    await client.sync();
+    refuse.mockRestore();
+
+    expect(client.getSnapshot().stored).toMatchObject({ waiting: [], notSaved: 0 });
+    expect(calls.slice(sends).map((call) => call.path)).toEqual(['/api/foring', '/api/foring']);
+    expect(saved.get('even:1')!.strokes).toBe(6);
+  });
+
+  it('counts a refused stroke once', async () => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    online = false;
+    client.enter('even', 1, 5);
+    online = true;
+    locked = true;
+    const refuse = full();
+    await client.sync();
+    await client.sync();
+    await client.sync();
+    refuse.mockRestore();
+    expect(client.getSnapshot().stored).toMatchObject({ waiting: [], notSaved: 1 });
   });
 });
 

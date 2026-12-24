@@ -7,6 +7,7 @@ import {
   withAnswer,
   withLink,
   withStroke,
+  withWaitingFrom,
   writeStoredLink,
 } from './storedLink';
 import type { LinkState, StrokeOutcome } from './types';
@@ -115,6 +116,13 @@ describe('the entry in localStorage', () => {
     expect(readStoredLink(window.localStorage, 'old')).toBeNull();
     expect(readStoredLink(window.localStorage, 'other')).not.toBeNull();
   });
+});
+
+it('takes no stroke over when the server has one as new', () => {
+  const own = withLink(null, active({ 4: { strokes: 6, at: iso(1000) } }));
+  const entry = (at: number) => [{ playerId: 'even', hole: 4, strokes: 5, at: iso(at) }];
+  expect(withWaitingFrom(own, entry(1000)).waiting).toEqual([]);
+  expect(withWaitingFrom(own, entry(1001)).waiting).toHaveLength(1);
 });
 
 describe('missingHoles and totalStrokes', () => {
