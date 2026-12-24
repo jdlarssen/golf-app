@@ -1,5 +1,7 @@
 import 'server-only';
 import { submitScorecardCore } from '@/lib/games/submitScorecardCore';
+import { deliveryCoversWholeTeam } from '@/lib/games/teamDelivery';
+import type { GameMode } from '@/lib/scoring/modes/types';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { LinkCard } from './types';
 
@@ -26,10 +28,19 @@ export async function deliverGuests(
   gameId: string,
   playerIds: readonly string[],
 ): Promise<DeliverGuestsResult> {
+  const admin = getAdminClient();
+  const { data: game, error } = await admin.from('games').select('game_mode').eq('id', gameId).single();
+  if (error) throw new Error(`games: ${error.message}`);
+  // One delivery covers the whole team there, also a teammate with an account,
+  // whom the link may not deliver for. No round card is such a round today.
+  if (deliveryCoversWholeTeam(game.game_mode as GameMode)) {
+    throw new Error('a team-ball round has no delivery by link');
+  }
+
   const delivered: string[] = [];
   // One at a time: «Alle har levert» goes out once, from the last card.
   for (const playerId of playerIds) {
-    const result = await submitScorecardCore(getAdminClient(), gameId, playerId);
+    const result = await submitScorecardCore(admin, gameId, playerId);
     if (!result.ok) {
       // Withdrawn since the page was read: nothing to deliver for that guest.
       if (result.reason === 'withdrawn' || result.reason === 'not_player') continue;

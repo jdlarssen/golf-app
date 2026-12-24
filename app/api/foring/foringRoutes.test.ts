@@ -20,6 +20,7 @@ const AT = '2027-05-08T10:00:00.000Z';
 
 let status: 'scheduled' | 'active' | 'finished' = 'active';
 let guestDeliveredAt: string | null = null;
+let gameMode = 'solo_strokeplay';
 let outcome = 'saved';
 let allowed: (bucket: string) => boolean = () => true;
 
@@ -32,6 +33,7 @@ const fake = createAdminClientMock({
             id: GAME,
             name: 'Vårcupen – Gruppe 1',
             status,
+            game_mode: gameMode,
             course_id: 'course',
             tournament_id: 'cup',
             tournament_match_label: 'Gruppe 1',
@@ -108,6 +110,7 @@ const logged = [vi.spyOn(console, 'error'), vi.spyOn(console, 'warn'), vi.spyOn(
 beforeEach(() => {
   status = 'active';
   guestDeliveredAt = null;
+  gameMode = 'solo_strokeplay';
   outcome = 'saved';
   allowed = () => true;
   fake.reset();
@@ -266,6 +269,26 @@ describe('POST /api/foring/lever', () => {
     ['nobody', []],
   ])('%s is refused, and nothing is delivered', async (_, playerIds) => {
     expect((await deliver(request({ playerIds }))).status).toBe(403);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('delivers a guest named twice once', async () => {
+    const answer = await deliver(request({ playerIds: [GUEST, GUEST] }));
+    expect(await answer.json()).toMatchObject({ delivered: [GUEST] });
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('a list longer than the card is a bad request, and nothing is delivered', async () => {
+    const answer = await deliver(request({ playerIds: Array(3).fill(GUEST) }));
+    expect(answer.status).toBe(400);
+    expect(await answer.json()).toEqual({ error: 'bad_request' });
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  // The core delivers the whole team there, also a teammate with an account.
+  it.each(['texas_scramble', 'foursomes_matchplay'])('a team-ball round (%s) is not delivered', async (mode) => {
+    gameMode = mode;
+    expect((await deliver(request({ playerIds: [GUEST] }))).status).toBe(500);
     expect(submit).not.toHaveBeenCalled();
   });
 
