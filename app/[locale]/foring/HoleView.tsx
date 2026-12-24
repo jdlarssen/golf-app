@@ -9,8 +9,9 @@ import type { LinkCard } from '@/lib/scoringLink/types';
 import { firstEntryStrokes, MAX_STROKES, MIN_STROKES, nextStrokes } from '@/lib/scorecard/strokeEntry';
 import { SyncStatus } from './SyncStatus';
 
+// 48 px whatever the text size: a bigger button would push the name out.
 const ROUND_BUTTON =
-  'flex size-12 shrink-0 items-center justify-center rounded-full border border-field-border bg-surface text-[1.375rem] leading-none text-primary transition-colors duration-100 hover:bg-primary-soft disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-surface';
+  'flex size-[48px] shrink-0 items-center justify-center rounded-full border border-field-border bg-surface text-[1.375rem] leading-none text-primary transition-colors duration-100 hover:bg-primary-soft disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-surface';
 
 /** One hole for the whole group: two big buttons per player (artboard 09). */
 export function HoleView({
@@ -79,9 +80,10 @@ export function HoleView({
           return (
             <li
               key={player.id}
-              className="flex min-h-17 items-center gap-2 border-t border-t-(--row-divider-warm)"
+              className="flex min-h-17 flex-wrap items-center gap-x-2 gap-y-1 border-t border-t-(--row-divider-warm) py-[9px]"
             >
-              <div className="min-w-0 flex-1 text-base font-medium text-text [overflow-wrap:anywhere]">
+              {/* With large text the buttons go below the name. */}
+              <div className="min-w-24 flex-1 text-base font-medium text-text [overflow-wrap:anywhere]">
                 {player.name}
                 {player.isGuest && <GuestBadge size="row" className="ml-1.5 align-[1px]" />}
                 {player.delivered && (
@@ -90,35 +92,37 @@ export function HoleView({
                   </span>
                 )}
               </div>
-              <button
-                type="button"
-                aria-label={t('minus', { name: player.name })}
-                disabled={player.delivered || current === MIN_STROKES}
-                onClick={() => press(-1)}
-                className={ROUND_BUTTON}
-              >
-                −
-              </button>
-              <span
-                aria-live="polite"
-                className={`min-w-10 text-center font-serif text-[1.75rem] font-semibold leading-[2.125rem] tabular-nums ${
-                  current === null ? 'text-(--score-unset-fg)' : 'text-text'
-                }`}
-              >
-                <span aria-hidden="true">{current ?? '–'}</span>
-                <span className="sr-only">
-                  {player.name}: {current === null ? t('noStrokes') : t('strokes', { count: current })}
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  aria-label={t('minus', { name: player.name })}
+                  disabled={player.delivered || current === MIN_STROKES}
+                  onClick={() => press(-1)}
+                  className={ROUND_BUTTON}
+                >
+                  −
+                </button>
+                <span
+                  aria-live="polite"
+                  className={`min-w-10 text-center font-serif text-[1.75rem] font-semibold leading-[2.125rem] tabular-nums ${
+                    current === null ? 'text-(--score-unset-fg)' : 'text-text'
+                  }`}
+                >
+                  <span aria-hidden="true">{current ?? '–'}</span>
+                  <span className="sr-only">
+                    {player.name}: {current === null ? t('noStrokes') : t('strokes', { count: current })}
+                  </span>
                 </span>
-              </span>
-              <button
-                type="button"
-                aria-label={t('plus', { name: player.name })}
-                disabled={player.delivered || (current !== null && current >= MAX_STROKES)}
-                onClick={() => press(1)}
-                className={ROUND_BUTTON}
-              >
-                +
-              </button>
+                <button
+                  type="button"
+                  aria-label={t('plus', { name: player.name })}
+                  disabled={player.delivered || (current !== null && current >= MAX_STROKES)}
+                  onClick={() => press(1)}
+                  className={ROUND_BUTTON}
+                >
+                  +
+                </button>
+              </div>
             </li>
           );
         })}
