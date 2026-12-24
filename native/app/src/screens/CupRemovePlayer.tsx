@@ -15,7 +15,7 @@ import { FONTS, fraunces, interLine, useTheme } from '../theme';
 export function CupRemovePlayer({ route, navigation }: ScreenProps<'CupRemovePlayer'>) {
   const { colors, ui } = useTheme();
   const insets = useSafeAreaInsets();
-  const { cupId, userId, name, cupName, captain, returnTo } = route.params;
+  const { cupId, userId, name, cupName, captain, guest, returnTo } = route.params;
   const [busy, setBusy] = useState(false);
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const sending = useRef(false);
@@ -70,7 +70,9 @@ export function CupRemovePlayer({ route, navigation }: ScreenProps<'CupRemovePla
               {REMOVE_TEXT.captain}
             </Text>
           ) : null}
-          <Text style={[styles.body, { color: colors.text }]}>{formatMessage(REMOVE_TEXT.canReAdd, { firstName })}</Text>
+          <Text style={[styles.body, { color: colors.text }]} testID="cup-remove-again">
+            {formatMessage(guest ? REMOVE_TEXT.guestAgain : REMOVE_TEXT.canReAdd, { firstName })}
+          </Text>
         </View>
       )}
 

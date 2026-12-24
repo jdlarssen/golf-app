@@ -1,6 +1,7 @@
 // #2752: ordlyden er nettets der de to sier det samme, og hver kode har en setning.
 import source from '../../../../messages/no.json';
 import { isRoundPreset } from '../../../../lib/cup/cupTemplates';
+import { PLAYER_NAME_MAX } from '../../../../lib/moderation/textLimits';
 import {
   AWARD_SETUP_TEXT,
   DETAILS_TEXT,
@@ -225,6 +226,9 @@ describe('setningene', () => {
 
   it('taket i «for mange spillere»', () => {
     expect(participantFailureText('too_many_players', 40)).toContain('40');
+    // Gjestenavnet: samme tak og samme ord som når gjesten legges til i en runde.
+    expect(participantFailureText('guest_invalid_name', 1)).toContain(`${PLAYER_NAME_MAX} tegn`);
+    expect(participantFailureText('blocked_word', 1)).toBe(source.game.players.errorMessages.blocked_word);
   });
 
   it.each([

@@ -13,6 +13,7 @@ import {
   type GroupMember,
 } from '../../../../../lib/cup/cupGroups';
 import { parseGuestProfile, type GuestTee } from '../../../../../lib/games/guestProfile';
+import { PLAYER_NAME_MAX } from '../../../../../lib/moderation/textLimits';
 import { GUEST_TEXT, participantFailureText } from '../../lib/cupSetupCopy';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { GroupSelect } from './GroupSelect';
@@ -94,7 +95,7 @@ export function CupGuestForm({
               autoCapitalize="words"
               autoCorrect={false}
               editable={!busy}
-              maxLength={80}
+              maxLength={PLAYER_NAME_MAX}
               testID="cup-guest-name"
             />
           </View>

@@ -42,6 +42,7 @@ export function CupParticipants({ route, navigation }: ScreenProps<'CupParticipa
             name: player.name,
             cupName,
             captain: player.isCaptain,
+            guest: player.isGuest,
             returnTo: 'CupParticipants',
           });
         }}

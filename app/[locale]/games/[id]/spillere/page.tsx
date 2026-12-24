@@ -95,6 +95,7 @@ const ERROR_KEYS = new Set([
   'guest_invalid_name',
   'guest_invalid_hcp',
   'guest_invalid_tee',
+  'blocked_word',
   'guest_auth_create_failed',
   'guest_profile_update_failed',
   'guest_roster_insert_failed',

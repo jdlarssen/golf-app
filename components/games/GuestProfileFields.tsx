@@ -19,6 +19,7 @@ import { FormSectionText } from '@/components/ui/FormSection';
 import { Input } from '@/components/ui/Input';
 import { SegmentedField } from '@/components/ui/SegmentedField';
 import type { TeeGenderAvailability } from '@/lib/games/clampGenderToTee';
+import { PLAYER_NAME_MAX } from '@/lib/moderation/textLimits';
 
 export type GuestTeeChoice = 'M' | 'D' | 'J';
 
@@ -60,7 +61,7 @@ export function GuestProfileFields({
         value={name}
         onChange={(e) => onNameChange(e.target.value)}
         onKeyDown={onEnter}
-        maxLength={80}
+        maxLength={PLAYER_NAME_MAX}
         placeholder={t('guestForm.namePlaceholder')}
         disabled={disabled}
         autoComplete="off"

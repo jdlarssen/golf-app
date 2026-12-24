@@ -93,7 +93,7 @@ export async function CupRemoveConfirm({
     admin
       .from('tournament_participants')
       .select(
-        'user_id, is_captain, users:users!tournament_participants_user_id_fkey(name, nickname)',
+        'user_id, is_captain, users:users!tournament_participants_user_id_fkey(name, nickname, is_guest)',
       )
       .eq('tournament_id', tournamentId)
       .eq('user_id', userId)
@@ -115,6 +115,7 @@ export async function CupRemoveConfirm({
     t('participants.remove.fallbackFirstName'),
   );
   const isCaptain = participantRes.data.is_captain === true;
+  const isGuest = participantRes.data.users.is_guest;
 
   const isDraft = cup.status === 'draft';
   const errorMessage = errorMessageFor(errorCode, isDraft, t);
@@ -140,8 +141,12 @@ export async function CupRemoveConfirm({
               {t('participants.remove.body', { firstName: first })}
               {isCaptain && <> {t('participants.remove.captain')}</>}
             </p>
-            <p className="mt-2 font-sans text-[13px] leading-relaxed text-muted">
-              {t('participants.remove.canReAdd', { firstName: first })}
+            <p
+              className="mt-2 font-sans text-[13px] leading-relaxed text-muted"
+              data-testid={isGuest ? 'cup-remove-guest-again' : 'cup-remove-again'}
+            >
+              {/* A guest is not among the players to add: the app has the form for a new one. */}
+              {t(isGuest ? 'participants.remove.guestAgain' : 'participants.remove.canReAdd', { firstName: first })}
             </p>
           </>
         )}

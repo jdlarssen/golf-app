@@ -67,6 +67,7 @@ describe('addCupGuest', () => {
 
   it.each([
     ['no name', { guest: { ...EVEN, name: ' ' } }, 'guest_invalid_name'],
+    ['a name over 60 characters', { guest: { ...EVEN, name: 'x'.repeat(61) } }, 'guest_invalid_name'],
     ['a team that is full in the group', { teamNumber: 1 as const }, 'group_full'],
     ['a group past the next, empty one', { groupNumber: 3 }, 'invalid_group'],
   ])('%s: refused, and no guest is made', async (_what, over, error) => {
@@ -89,6 +90,16 @@ describe('addCupGuest', () => {
     expect(await add()).toEqual({ ok: false, error: 'too_many_players' });
     expect((await add({ groupId: 'club' })).ok).toBe(true);
     expect((await add({ actor: { userId: 'arrangør', isAdmin: true } })).ok).toBe(true);
+  });
+
+  it.each([
+    ['blocked_word', 'blocked_word'],
+    ['guest_auth_create_failed', 'guest_add_failed'],
+    ['guest_profile_update_failed', 'guest_add_failed'],
+  ])('the guest is not made (%s): %s, and nothing on the list', async (reason, error) => {
+    createGuestUser.mockResolvedValue({ ok: false, error: reason });
+    expect(await add()).toEqual({ ok: false, error });
+    expect(inserts()).toEqual([]);
   });
 
   it('the list refuses the row: the guest is deleted again', async () => {

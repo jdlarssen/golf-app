@@ -16,6 +16,7 @@ async function renderRemove(over: Record<string, unknown> = {}) {
     name: 'Per Putter',
     cupName: 'Klubbmesterskapet',
     captain: false,
+    guest: false,
     returnTo: 'CupParticipants',
     ...over,
   };
@@ -57,6 +58,18 @@ describe('CupRemovePlayer', () => {
   it('en kaptein: sier at laget står uten', async () => {
     await renderRemove({ captain: true });
     expect(screen.getByTestId('cup-remove-captain')).toHaveTextContent('Laget står da uten kaptein.');
+  });
+
+  it('en gjest må skrives inn på nytt, en spiller kan legges til igjen', async () => {
+    await renderRemove();
+    expect(screen.getByTestId('cup-remove-again')).toHaveTextContent(
+      'Du kan legge til Per igjen så lenge cupen ikke har startet.',
+    );
+    await screen.unmount();
+    await renderRemove({ guest: true });
+    expect(screen.getByTestId('cup-remove-again')).toHaveTextContent(
+      'Vil du ha Per med igjen, må du skrive inn gjesten på nytt.',
+    );
   });
 
   it('fjerner, og går tilbake dit du kom fra med kvitteringen', async () => {

@@ -71,6 +71,7 @@ describe('createGuest', () => {
     [429, { error: 'rate_limited' }, 'rate_limited'],
     [401, { error: 'unauthorized' }, 'unauthorized'],
     [400, { error: 'guest_invalid_tee' }, 'guest_invalid_tee'],
+    [400, { error: 'blocked_word' }, 'blocked_word'],
     [400, { error: 'noe annet' }, 'guest_auth_create_failed'],
     [500, { error: 'guest_auth_create_failed' }, 'guest_auth_create_failed'],
   ])('%s %j → %s', async (status, body, reason) => {

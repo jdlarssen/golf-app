@@ -182,6 +182,7 @@ describe('CupParticipants', () => {
       name: 'Ola Kompis',
       cupName: 'Klubbmesterskapet',
       captain: true,
+      guest: false,
       returnTo: 'CupParticipants',
     });
     // Kvitteringen hører til forrige fjerning. Angrer du denne, skal den ikke stå der.

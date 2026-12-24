@@ -46,6 +46,7 @@ export type AddCupGuestError =
   | 'not_draft'
   | 'too_many_players'
   | 'rate_limited'
+  | 'blocked_word'
   | 'guest_add_failed';
 
 /**
@@ -102,7 +103,7 @@ export async function addCupGuest(
   if (!allowed) return refuse('rate_limited');
 
   const created = await createGuestUser(parsed.profile, { createdBy: actor.userId });
-  if (!created.ok) return refuse('guest_add_failed');
+  if (!created.ok) return refuse(created.error === 'blocked_word' ? 'blocked_word' : 'guest_add_failed');
 
   const { error: insertError } = await admin.from('tournament_participants').insert({
     tournament_id: tournamentId,

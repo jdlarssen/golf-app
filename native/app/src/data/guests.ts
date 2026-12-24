@@ -12,7 +12,7 @@
 // halvdelen; endres den ene, endres den andre i samme PR:
 //   POST /api/games/guests { name, hcp, tee }
 //     200 { id, name, hcp_index, tee, gender, level }
-//     400 guest_invalid_name | guest_invalid_hcp | guest_invalid_tee
+//     400 guest_invalid_name | guest_invalid_hcp | guest_invalid_tee | blocked_word
 //     401 unauthorized · 429 rate_limited · 500 guest_auth_create_failed
 //   POST /api/games/{id}/guest-players { players: [{ user_id, team_number, flight_number, tee }] }
 //     200 { added } · 400 invalid_body · 401 unauthorized
@@ -49,6 +49,7 @@ export type CreateGuestFailure =
   | 'guest_invalid_name'
   | 'guest_invalid_hcp'
   | 'guest_invalid_tee'
+  | 'blocked_word'
   | 'rate_limited'
   | 'guest_auth_create_failed';
 
@@ -56,7 +57,7 @@ export type CreateGuestResult =
   | { ok: true; guest: CreatedGuest }
   | { ok: false; reason: CreateGuestFailure };
 
-const VALIDATION_CODES = ['guest_invalid_name', 'guest_invalid_hcp', 'guest_invalid_tee'] as const;
+const VALIDATION_CODES = ['guest_invalid_name', 'guest_invalid_hcp', 'guest_invalid_tee', 'blocked_word'] as const;
 
 function isValidationCode(value: unknown): value is (typeof VALIDATION_CODES)[number] {
   return typeof value === 'string' && (VALIDATION_CODES as readonly string[]).includes(value);
