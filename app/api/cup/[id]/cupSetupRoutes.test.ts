@@ -54,6 +54,7 @@ vi.mock('@/lib/api/appAuth', async (importOriginal) => {
 const core = vi.hoisted(() => ({
   saveCupPlanCore: vi.fn(),
   addCupParticipantCore: vi.fn(),
+  addCupGuest: vi.fn(),
   removeCupParticipantCore: vi.fn(),
   revalidateCupSetup: vi.fn(),
   saveSideAwardConfigCore: vi.fn(),
@@ -66,6 +67,7 @@ vi.mock('@/lib/cup/setupCore', () => ({
   removeCupParticipantCore: core.removeCupParticipantCore,
   revalidateCupSetup: core.revalidateCupSetup,
 }));
+vi.mock('@/lib/cup/cupGuests', () => ({ addCupGuest: core.addCupGuest }));
 vi.mock('@/lib/cup/sideAwardCore', () => ({
   saveSideAwardConfigCore: core.saveSideAwardConfigCore,
   revalidateCupSideAwards: core.revalidateCupSideAwards,
@@ -77,6 +79,7 @@ import { GET as setup } from './setup/route';
 import { PUT as plan } from './plan/route';
 import { PUT as sideAwards } from './side-awards/route';
 import { GET as participants, POST as addPlayer } from './participants/route';
+import { POST as addGuest } from './participants/guest/route';
 import { DELETE as removePlayer } from './participants/[userId]/route';
 
 function request(token: string | undefined, method: string, body?: unknown) {
@@ -115,18 +118,23 @@ const callPlan = (body: unknown = PLAN_BODY) => plan(request(token, 'PUT', body)
 const callAwards = (body: unknown = { awards: [] }) => sideAwards(request(token, 'PUT', body), cupParams);
 const callAdd = (body: unknown = { userId: PLAYER }) => addPlayer(request(token, 'POST', body), cupParams);
 
+const GUEST_BODY = { name: 'Even', hcp: '18', tee: 'M', teamNumber: 2, groupNumber: 1 };
+const callGuest = (body: unknown = GUEST_BODY) => addGuest(request(token, 'POST', body), cupParams);
+
 const ROUTES = [
   ['GET setup', () => setup(request(token, 'GET'), cupParams)],
   ['PUT plan', () => callPlan()],
   ['PUT side-awards', () => callAwards()],
   ['GET participants', () => participants(request(token, 'GET'), cupParams)],
   ['POST participants', () => callAdd()],
+  ['POST participants/guest', () => callGuest()],
   ['DELETE participants', () => removePlayer(request(token, 'DELETE'), playerParams)],
 ] as const;
 
 beforeEach(() => {
   vi.clearAllMocks();
   fake.reset();
+  core.addCupGuest.mockResolvedValue({ ok: true, userId: 'gjest' });
   token = 'token-sjef';
   asManager();
   cupRow = {
@@ -324,14 +332,14 @@ describe('GET participants', () => {
 
   it('lista, lenka og taket, og de som alt er med, står ikke som kandidater', async () => {
     participantRows = [
-      { user_id: PLAYER, team_number: 2, is_captain: true, users: { name: 'Ola Kompis', nickname: 'Ola', hcp_index: '8.1' } },
+      { user_id: PLAYER, team_number: 2, is_captain: true, group_number: 1, users: { name: 'Ola Kompis', nickname: 'Ola', hcp_index: '8.1', is_guest: true } },
     ];
     core.getCupCandidatePlayers.mockResolvedValue([candidate(PLAYER), candidate('ny'), candidate('venter', true)]);
 
     const body = await (await participants(request(token, 'GET'), cupParams)).json();
 
     expect(body).toMatchObject({ shortId: 'abcd2345', cap: 40, status: 'draft' });
-    expect(body.participants).toEqual([{ userId: PLAYER, name: 'Ola Kompis', hcpIndex: 8.1, teamNumber: 2, isCaptain: true }]);
+    expect(body.participants).toEqual([{ userId: PLAYER, name: 'Ola Kompis', hcpIndex: 8.1, teamNumber: 2, isCaptain: true, groupNumber: 1, isGuest: true }]);
     expect(body.candidates).toEqual([
       { userId: 'ny', name: 'Navn ny', hcpIndex: 12.4, pending: false },
       { userId: 'venter', name: 'Navn venter', hcpIndex: 12.4, pending: true },
@@ -374,6 +382,49 @@ describe('POST participants', () => {
     core.addCupParticipantCore.mockResolvedValue({ ok: false, error });
     const res = await callAdd();
     expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error });
+    expect(core.revalidateCupSetup).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST participants/guest', () => {
+  it('skrives av arrangøren, med laget og gruppa', async () => {
+    const res = await callGuest();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, userId: 'gjest' });
+    expect(core.addCupGuest).toHaveBeenCalledWith(fake.client, {
+      tournamentId: CUP,
+      groupId: null,
+      actor: { userId: MANAGER, isAdmin: false },
+      guest: { name: 'Even', hcp: '18', tee: 'M' },
+      teamNumber: 2,
+      groupNumber: 1,
+    });
+    expect(core.revalidateCupSetup).toHaveBeenCalledWith(CUP, null);
+  });
+
+  it.each([{ ...GUEST_BODY, teamNumber: null }, { ...GUEST_BODY, teamNumber: 3 }, { ...GUEST_BODY, groupNumber: '1' }])(
+    'kroppen %j: 400',
+    async (body) => {
+      expect((await callGuest(body)).status).toBe(400);
+      expect(core.addCupGuest).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['guest_invalid_name', 400],
+    ['guest_invalid_hcp', 400],
+    ['group_full', 409],
+    ['invalid_group', 409],
+    ['not_draft', 409],
+    ['too_many_players', 409],
+    ['rate_limited', 429],
+    ['not_found', 404],
+    ['guest_add_failed', 500],
+  ])('%s: %i', async (error, status) => {
+    core.addCupGuest.mockResolvedValue({ ok: false, error });
+    const res = await callGuest();
+    expect(res.status).toBe(status);
     expect(await res.json()).toEqual({ error });
     expect(core.revalidateCupSetup).not.toHaveBeenCalled();
   });

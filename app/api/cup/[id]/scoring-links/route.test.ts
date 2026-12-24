@@ -26,6 +26,9 @@ let ownCard = true;
 const fake = createAdminClientMock({
   respond(op: QueryOp) {
     if (op.table === 'scoring_links') return { data: [] };
+    if (op.table === 'scores') {
+      return { data: [{ game_id: GAME, user_id: 'tuva', hole_number: 11, client_updated_at: 't1' }] };
+    }
     if (op.single) return { data: ownCard ? { id: GAME } : null };
     const player = (name: string, team_number: number, withdrawn_at: string | null = null) => ({
       team_number,
@@ -96,9 +99,19 @@ describe('/api/cup/[id]/scoring-links', () => {
           finished: false,
           players: ['Selma', 'Tuva'],
           link: { url: `https://tornygolf.no/foring#${OLD_KEY}`, createdAt: 'c' },
+          linkStrokes: [{ userId: 'tuva', hole: 11, clientUpdatedAt: 't1' }],
         },
       ],
     });
+  });
+
+  it('counts only numbers that came through a link', async () => {
+    await GET(request('GET'), ctx);
+    expect(fake.ops.find((op) => op.table === 'scores')?.filters).toEqual([
+      { op: 'in', column: 'game_id', value: [GAME] },
+      { op: 'not', column: 'scoring_link_id', value: null },
+      { op: 'not', column: 'strokes', value: null },
+    ]);
   });
 
   it('makes a link with a fresh random key, and says when it replaces the old one', async () => {

@@ -294,7 +294,9 @@ export default async function CreatorSpillerePage({
   // av getGameWithPlayers-payloaden, #435-disiplinen) — siden er gated bak
   // requireAdminOrCreator over.
   const isFinished = status === 'finished';
-  let guestPlayers = isFinished
+  // #3174: a match that reads another round's scorecard sends nothing
+  // (`sendGuestResult.ts`): the guest's result belongs to the scorecard.
+  let guestPlayers = isFinished && !modeRow?.source_game_id
     ? players.filter((p) => p.users?.is_guest)
     : [];
   let guestEmailById = new Map<string, string>();

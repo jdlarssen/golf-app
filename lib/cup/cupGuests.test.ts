@@ -1,0 +1,111 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAdminClientMock, type QueryResponse } from '@/lib/supabase/testing/adminClientMock';
+import { MAX_PERSONAL_CUP_PLAYERS } from './limits';
+
+/** Type A (#3174): who the list lets in, and that a failure leaves no guest behind. */
+
+let status: string | null;
+let list: { user_id: string; team_number: number | null; group_number: number | null }[];
+let inserted: QueryResponse;
+const fake = createAdminClientMock({
+  respond: (op) => {
+    if (op.table === 'tournaments') return { data: status && { status } };
+    return op.kind === 'insert' ? inserted : { data: list };
+  },
+});
+const deleteUser = vi.fn(async () => ({ error: null }));
+const admin = { from: fake.client.from, auth: { admin: { deleteUser } } } as never;
+
+const createGuestUser = vi.fn();
+vi.mock('@/lib/games/createGuestPlayer', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/games/createGuestPlayer')>()),
+  createGuestUser: (...args: unknown[]) => createGuestUser(...args),
+}));
+let allowed: boolean;
+vi.mock('@/lib/admin/rateLimit', () => ({
+  consumeAdminInviteRateLimit: async () => allowed,
+  getClientIp: async () => '203.0.113.7',
+}));
+
+import { addCupGuest, signedUpGuests } from './cupGuests';
+
+const EVEN = { name: 'Even', hcp: '18', tee: 'M' };
+const add = (over: Partial<Parameters<typeof addCupGuest>[1]> = {}) =>
+  addCupGuest(admin, {
+    tournamentId: 'cup',
+    groupId: null,
+    actor: { userId: 'arrangør', isAdmin: false },
+    guest: EVEN,
+    teamNumber: 2,
+    groupNumber: 1,
+    ...over,
+  });
+const inserts = () => fake.ops.filter((op) => op.kind === 'insert').map((op) => op.payload);
+
+beforeEach(() => {
+  fake.reset();
+  vi.clearAllMocks();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  status = 'draft';
+  list = [
+    { user_id: 'selma', team_number: 1, group_number: 1 },
+    { user_id: 'aksel', team_number: 1, group_number: 1 },
+    { user_id: 'tuva', team_number: 2, group_number: 1 },
+  ];
+  inserted = { data: null };
+  allowed = true;
+  createGuestUser.mockResolvedValue({ ok: true, userId: 'even' });
+});
+
+describe('addCupGuest', () => {
+  it('puts the guest on the list with the team and the group', async () => {
+    expect(await add()).toEqual({ ok: true, userId: 'even' });
+    expect(createGuestUser).toHaveBeenCalledWith({ name: 'Even', hcpIndex: 18, tee: 'M' }, { createdBy: 'arrangør' });
+    expect(inserts()).toEqual([{ tournament_id: 'cup', user_id: 'even', team_number: 2, group_number: 1 }]);
+  });
+
+  it.each([
+    ['no name', { guest: { ...EVEN, name: ' ' } }, 'guest_invalid_name'],
+    ['a team that is full in the group', { teamNumber: 1 as const }, 'group_full'],
+    ['a group past the next, empty one', { groupNumber: 3 }, 'invalid_group'],
+  ])('%s: refused, and no guest is made', async (_what, over, error) => {
+    expect(await add(over)).toEqual({ ok: false, error });
+    expect(createGuestUser).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a cup that has started', () => (status = 'active'), 'not_draft'],
+    ['no such cup', () => (status = null), 'not_found'],
+    ['too many in a short time', () => (allowed = false), 'rate_limited'],
+  ])('%s: refused, and no guest is made', async (_what, given, error) => {
+    given();
+    expect(await add()).toEqual({ ok: false, error });
+    expect(createGuestUser).not.toHaveBeenCalled();
+  });
+
+  it('a personal cup has a cap; a club cup and an admin do not', async () => {
+    list = Array.from({ length: MAX_PERSONAL_CUP_PLAYERS }, (_, i) => ({ user_id: `p${i}`, team_number: null, group_number: null }));
+    expect(await add()).toEqual({ ok: false, error: 'too_many_players' });
+    expect((await add({ groupId: 'club' })).ok).toBe(true);
+    expect((await add({ actor: { userId: 'arrangør', isAdmin: true } })).ok).toBe(true);
+  });
+
+  it('the list refuses the row: the guest is deleted again', async () => {
+    inserted = { data: null, error: { message: 'boom' } };
+    expect(await add()).toEqual({ ok: false, error: 'guest_add_failed' });
+    expect(deleteUser).toHaveBeenCalledWith('even');
+  });
+});
+
+describe('signedUpGuests', () => {
+  it('is the guests on the list, not the players and not a deleted guest', async () => {
+    const user = (is_guest: boolean, deleted_at: string | null = null) => ({ name: 'Even', nickname: null, hcp_index: '18.0', is_guest, deleted_at });
+    list = [
+      { user_id: 'even', users: user(true) },
+      { user_id: 'selma', users: user(false) },
+      { user_id: 'borte', users: user(true, '2026-12-01') },
+    ] as never;
+    expect(await signedUpGuests(admin, 'cup')).toEqual([{ id: 'even', name: 'Even', hcpIndex: 18 }]);
+  });
+});

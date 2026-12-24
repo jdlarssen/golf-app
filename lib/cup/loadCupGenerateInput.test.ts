@@ -38,9 +38,9 @@ const COURSE = { id: 'bane', name: 'Stiklestad', tee_boxes: [TEE] };
 const ok = (data: unknown): Answer => ({ data, error: null });
 const failed: Answer = { data: null, error: { message: 'nede' } };
 const PARTICIPANTS = [
-  { user_id: 'a', team_number: 1, users: { id: 'a', name: 'Ola Kompis', nickname: null, hcp_index: '12.4', gender: 'mens' } },
-  { user_id: 'b', team_number: 2, users: { id: 'b', name: 'Kari', nickname: ' Kaja ', hcp_index: -3, gender: 'ladies' } },
-  { user_id: 'c', team_number: null, users: null },
+  { user_id: 'a', team_number: 1, group_number: 2, users: { id: 'a', name: 'Ola Kompis', nickname: null, hcp_index: '12.4', gender: 'mens', level: 'normal' } },
+  { user_id: 'b', team_number: 2, group_number: null, users: { id: 'b', name: 'Kari', nickname: ' Kaja ', hcp_index: -3, gender: null, level: 'junior' } },
+  { user_id: 'c', team_number: null, group_number: null, users: null },
 ];
 
 const load = (
@@ -65,9 +65,9 @@ describe('loadCupGenerateInput', () => {
     expect(input.presetId).toBe('singler');
     expect(input.strategy).toBe('random');
     expect(input.participants).toEqual([
-      { id: 'a', displayName: 'Ola Kompis', hcpIndex: 12.4, gender: 'mens', teamNumber: 1 },
-      { id: 'b', displayName: 'Kari', hcpIndex: -3, gender: 'ladies', teamNumber: 2 },
-      { id: 'c', displayName: 'Ukjent spiller', hcpIndex: 0, gender: null, teamNumber: null },
+      { id: 'a', displayName: 'Ola Kompis', hcpIndex: 12.4, gender: 'mens', level: 'normal', teamNumber: 1, groupNumber: 2 },
+      { id: 'b', displayName: 'Kari', hcpIndex: -3, gender: null, level: 'junior', teamNumber: 2, groupNumber: null },
+      { id: 'c', displayName: 'Ukjent spiller', hcpIndex: 0, gender: null, level: null, teamNumber: null, groupNumber: null },
     ]);
   });
 

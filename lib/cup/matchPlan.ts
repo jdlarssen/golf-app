@@ -17,7 +17,7 @@ import {
 } from './cupPairing';
 import { splitDayTotalMatches } from './splitDayLineup';
 import { getRatingForGender, type TeeBoxRatings } from '../games/teeRating';
-import { teeGenderOf } from '../games/teeGender';
+import { cupTeeGender } from './cupTeeGender';
 import { calculateCourseHandicap } from '../scoring/courseHandicap';
 import { greensomeTeamHandicap } from '../scoring/modes/greensomeMatchplay';
 
@@ -34,6 +34,8 @@ export type WizardPlayer = {
   // #1441 (F3c) — optional: kun satt når kilde-queriet valgte kolonnen (alle
   // tre spiller-kilder gjør det nå).
   gender?: 'mens' | 'ladies' | null;
+  // #3174: en gjest på juniortee har ikke noe kjønn, bare dette (`cupTeeGender`).
+  level?: string | null;
   // #1441 (owner-QA, F3f): true for venner uten fullført profil
   // (`profile_completed_at IS NULL`) — rendres som en IKKE-valgbar rad, aldri
   // tildelbar til et lag (se `getFriendPlayerOptions`s `pending`-felt). Alltid
@@ -44,6 +46,8 @@ export type WizardPlayer = {
   // (`tournament_participants.team_number`). Bare satt for de påmeldte i
   // «Fordel & generer»; `null` = ikke plassert ennå.
   teamNumber?: 1 | 2 | null;
+  // #3174: gruppa spilleren er satt i under «Spillere» (`cupGroups.ts`).
+  groupNumber?: number | null;
 };
 
 /** En match slik den sendes inn: greensomen med `teamStrokesOverride` (D10). */
@@ -129,8 +133,8 @@ function teeRatingsOf(tee: WizardTeeBox): TeeBoxRatings {
  */
 export function computeSpillehandicap(player: WizardPlayer, tee: WizardTeeBox | undefined): number | null {
   if (!tee) return null;
-  const gender = teeGenderOf(player.gender ?? null);
-  const rating = getRatingForGender(teeRatingsOf(tee), gender);
+  const ratings = teeRatingsOf(tee);
+  const rating = getRatingForGender(ratings, cupTeeGender(player, ratings));
   if (!rating) return null;
   return calculateCourseHandicap({
     hcpIndex: player.hcpIndex,

@@ -86,9 +86,16 @@ function revalidateCup(id: string, groupId: string | null): void {
  */
 export async function setCupParticipantRoleCore(
   loadAccess: LoadCupLineupAccess,
-  input: { tournamentId: string; userId: string; teamNumber: CupTeamNumber | null; isCaptain: boolean },
+  input: {
+    tournamentId: string;
+    userId: string;
+    teamNumber: CupTeamNumber | null;
+    isCaptain: boolean;
+    /** #3174: utelatt fra nettet, som ikke har grupper. Se `planCupRoleChange`. */
+    groupNumber?: number | null;
+  },
 ): Promise<CupLineupActionError> {
-  const { tournamentId, userId, teamNumber, isCaptain } = input;
+  const { tournamentId, userId, teamNumber, isCaptain, groupNumber } = input;
   if (!tournamentId || !userId) return { error: 'not_found' };
 
   const access = await loadAccess(tournamentId);
@@ -101,6 +108,7 @@ export async function setCupParticipantRoleCore(
     userId,
     teamNumber,
     isCaptain,
+    groupNumber,
   });
   if (!plan.ok) return { error: plan.error };
 
@@ -134,6 +142,7 @@ export async function setCupParticipantRoleCore(
         .update({
           team_number: plan.row.teamNumber,
           is_captain: plan.row.isCaptain,
+          group_number: plan.row.groupNumber,
         })
         .eq('tournament_id', tournamentId)
         .eq('user_id', userId)

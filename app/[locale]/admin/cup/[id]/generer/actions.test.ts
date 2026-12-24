@@ -179,6 +179,10 @@ vi.mock('@/lib/supabase/admin', () => ({
           }),
         };
       }
+      // #3174: is the outsider a guest on the cup's list? Nobody is here.
+      if (table === 'tournament_participants') {
+        return { select: () => ({ eq: async () => ({ data: [], error: null }) }) };
+      }
       // tournaments group_id/created_by lookup (gate). #1441: the personal-
       // cup cap-check's `games`/`game_players` count queries used to land here
       // too; #1810 gave them dedicated branches above (rows + error channel).

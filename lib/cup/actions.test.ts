@@ -489,6 +489,43 @@ describe('swapCupMatchPlayer — klubb-tilhørigheten leses med admin-klienten (
   });
 });
 
+describe('swapCupMatchPlayer — en gjest på cupens liste (#3174)', () => {
+  const guest = { gender: null, level: 'junior', is_guest: true, profile_completed_at: '2026-07-01T09:00:00.000Z' };
+  const JUNIOR_TEE = { slope_juniors: 110, course_rating_juniors: 70, par_total_juniors: 72 };
+  const reads = (participant: unknown) => [
+    { data: { group_id: 'club-1' }, error: null },
+    { data: { id: 'g-derived', tournament_id: 'cup-1', source_game_id: 'g-host', tee_boxes: JUNIOR_TEE }, error: null },
+    { data: SPLIT_GAMES, error: null },
+    { data: [{ user_id: 'out' }], error: null }, // group_members: gjesten er ikke medlem
+    { data: guest, error: null },
+    { data: SPLIT_PLAYERS, error: null },
+    { data: participant, error: null },
+  ];
+
+  it('byttes inn i en klubb-cup, på sin egen tee', async () => {
+    candidateMock.mockResolvedValueOnce([]);
+    adminMock = buildSupabaseMock([...reads({ team_number: 1 }), ...successfulBundleWrites(), { data: ROSTER_AFTER_SWAP, error: null }]);
+    supabaseMock = buildSupabaseMock([cupAdminUser]);
+    setUser('admin-1');
+
+    const { swapCupMatchPlayer } = await import('./actions');
+    const err = await swapCupMatchPlayer(swapForm()).catch((e) => e);
+    expect(err, 'byttet gikk gjennom').toBeInstanceOf(RedirectError);
+    expect(gamePlayerCalls('insert').map((c) => (c.args[0] as { tee_gender: string }).tee_gender)).toEqual(['juniors', 'juniors']);
+  });
+
+  it('en gjest som ikke står på lista, slipper ikke inn', async () => {
+    candidateMock.mockResolvedValueOnce([]);
+    adminMock = buildSupabaseMock(reads(null));
+    supabaseMock = buildSupabaseMock([cupAdminUser]);
+    setUser('admin-1');
+
+    const { swapCupMatchPlayer } = await import('./actions');
+    expect(await swapCupMatchPlayer(swapForm())).toEqual({ error: 'not_candidate' });
+    expect(gamePlayerCalls('insert')).toHaveLength(0);
+  });
+});
+
 /**
  * #1735: byttet skrev kun `game_players`, mens Spillere-rommet og
  * generer-veiviseren leser `tournament_participants`. Uten synkingen står
@@ -586,6 +623,32 @@ describe('swapCupMatchPlayer — deltakerlista følger matchene (#1735)', () => 
 
     expect(participantCalls('upsert')).toHaveLength(1);
     expect(participantCalls('delete')).toHaveLength(0);
+  });
+
+  it('plassen i gruppa går over til den som kom inn (#3174)', async () => {
+    adminMock = buildSupabaseMock([
+      ...readsUpToRoster(),
+      ...successfulBundleWrites(),
+      { data: ROSTER_AFTER_SWAP, error: null },
+      { data: { team_number: 1, is_captain: false, group_number: 3 }, error: null },
+      { data: null, error: null }, // upsert
+      { data: [{ user_id: 'out' }], error: null }, // ut-spilleren mister plassen
+      { data: [{ user_id: 'reserve' }], error: null }, // inn-spilleren får den
+    ]);
+    supabaseMock = buildSupabaseMock([cupAdminUser]);
+    setUser('admin-1');
+
+    const { swapCupMatchPlayer } = await import('./actions');
+    const err = await swapCupMatchPlayer(swapForm()).catch((e) => e);
+    expect(err, 'byttet gikk gjennom').toBeInstanceOf(RedirectError);
+
+    expect(participantCalls('update').map((c) => c.args[0])).toEqual([{ group_number: null }, { group_number: 3 }]);
+    expect(participantCalls('eq').slice(-4).map((c) => c.args)).toEqual([
+      ['tournament_id', 'cup-1'],
+      ['user_id', 'out'],
+      ['tournament_id', 'cup-1'],
+      ['user_id', 'reserve'],
+    ]);
   });
 
   it('synkingen feiler: byttet står likevel, feilen logges', async () => {

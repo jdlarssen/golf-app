@@ -20,7 +20,7 @@ import { playerName } from '@/lib/names/playerName';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-type UserRel = { name: string | null; nickname: string | null; hcp_index: number | string | null } | null;
+type UserRel = { name: string | null; nickname: string | null; hcp_index: number | string | null; is_guest: boolean } | null;
 
 export async function GET(request: NextRequest, ctx: RouteContext) {
   try {
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
         .maybeSingle(),
       admin
         .from('tournament_participants')
-        .select('user_id, team_number, is_captain, users:users!tournament_participants_user_id_fkey(name, nickname, hcp_index)')
+        .select('user_id, team_number, is_captain, group_number, users:users!tournament_participants_user_id_fkey(name, nickname, hcp_index, is_guest)')
         .eq('tournament_id', id)
         .order('created_at', { ascending: true }),
     ]);
@@ -69,6 +69,8 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
             hcpIndex: Number(user?.hcp_index ?? 0),
             teamNumber: row.team_number === 1 || row.team_number === 2 ? row.team_number : null,
             isCaptain: row.is_captain === true,
+            groupNumber: row.group_number,
+            isGuest: user?.is_guest === true,
           };
         }),
         candidates: candidates.map((candidate) => ({

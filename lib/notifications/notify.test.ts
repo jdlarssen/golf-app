@@ -114,6 +114,28 @@ describe('notify (validation-rekkefølge)', () => {
     expect(result.shouldAlsoSendMail).toBe(false); // aktiv bruker
   });
 
+  // #1009/#3174: a guest has a placeholder address and has never been in the app,
+  // so they would look off-app for ever. The row stays: it is theirs after a claim.
+  it('en gjest får raden, men aldri e-post eller push', async () => {
+    const guest = { last_seen_at: null, locale: 'no', is_guest: true, deleted_at: null };
+    userSelectMock.mockResolvedValue({ data: guest });
+    const { notify } = await import('./notify');
+
+    const result = await notify({
+      userId: '00000000-0000-0000-0000-000000000001',
+      kind: 'invite',
+      payload: {
+        game_id: '00000000-0000-0000-0000-000000000002',
+        game_name: 'Vinter-cup',
+        invited_by_name: 'Selma',
+      },
+    });
+
+    expect(insertMock).toHaveBeenCalledTimes(1);
+    expect(result.shouldAlsoSendMail).toBe(false);
+    expect(sendPushMock).not.toHaveBeenCalled();
+  });
+
   it('malformed payload (manglende felt) → kaster FØR insert kalles', async () => {
     const { notify } = await import('./notify');
 
