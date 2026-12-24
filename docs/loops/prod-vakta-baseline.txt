@@ -29,6 +29,10 @@ rls_enabled_no_policy_public_product_update_digest_recipients
 #   invitation_receipts (0252) og product_update_digest_recipients (0246) har
 #   RLS på og alle grants tilbakekalt fra anon og authenticated - ingen rolle
 #   har tilgang en policy kunne styrt, bare service_role leser og skriver.
+#   #3190 (0275, #3174) - scoring_links: RLS på uten policyer, alle grants
+#   tilbakekalt fra public, anon og authenticated. Bare service_role leser og
+#   skriver (lenkenøkkelen er hemmelig).
+rls_enabled_no_policy_public_scoring_links
 #
 #   is_group_owner (0248), is_league_participant/can_view_league og
 #   is_tournament_participant/can_view_tournament (0250): search_path låst,
