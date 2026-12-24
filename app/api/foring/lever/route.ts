@@ -29,9 +29,11 @@ export async function POST(request: NextRequest) {
     const link = await readLinkState(gate.gameId);
     if (link.state === 'link_off') return linkOff();
     if (link.state !== 'active') return linkJson(link, 409);
+    // Each card is a delivery of its own, with notices: never more than the card has.
+    if (playerIds.length > link.card.players.length) return linkJson({ error: 'bad_request' }, 400);
     if (!mayDeliver(link.card, playerIds)) return linkJson({ error: 'not_guest' }, 403);
 
-    const result = await deliverGuests(gate.gameId, playerIds);
+    const result = await deliverGuests(gate.gameId, [...new Set(playerIds)]);
     if (!result.ok) {
       return result.reason === 'finished'
         ? linkJson({ state: 'finished' }, 409)
