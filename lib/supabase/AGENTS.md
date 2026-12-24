@@ -175,6 +175,13 @@ Helper functions er `SECURITY DEFINER` for å unngå rekursjons-feller.
 - `users.guest_created_by` er ikke lesbar for klienter (ingen kolonnerettighet, som `email`), og skrives bare av tjenesteklienten og global admin (`guard_users_guest_created_by`).
 - Fasit: `supabase/tests/round_and_own_row_rules_test.sql`.
 
+## Føringslenken — skriving uten innlogging (0275)
+
+- `scores` har fortsatt ingen policy for `anon`. En gruppe uten konto skriver gjennom `/api/foring/*`, som kaller `save_scoring_link_strokes` med tjenesteklienten. Funksjonen sjekker nøkkel, runde, gruppe, hull og levert kort i samme transaksjon som den skriver.
+- `scoring_links.link_key` leses aldri av en klient, og logges aldri. Slå den opp med `find_scoring_link`: et filter i adressen havner i loggene. Bare arrangøren får den, bak `requireCupManager`.
+- Lenken leverer kortet bare for gjester (`mayDeliver`). En spiller med konto leverer selv.
+- Fasit: `supabase/tests/scoring_links_test.sql` og `app/api/foring/foringRoutes.test.ts`.
+
 ## Sletting av konto — navnet i andres rader (0253)
 
 - `anonymize_user` vasker `users`-raden og sletter personens egne rader. Navnet står også som tekst i rader som tilhører andre: `notifications.payload` (navnenøklene, påmeldingsmeldingen, fornavnene i arrangørens kveldsstatus), `games.round_report`, `admin_audit_log.actor_name` og andres `kavalkades`. Dem tar `scrub_user_mentions`, som `anonymize_user` kaller før den endrer noe. En `BEFORE DELETE`-trigger på `users` kaller den samme funksjonen, så hard sletting (en konto som aldri har spilt, en gjest) rydder likt.
