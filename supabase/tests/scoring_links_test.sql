@@ -12,7 +12,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(40);
+select plan(42);
 
 \ir fixtures/rls_helpers.psql
 
@@ -133,6 +133,10 @@ select results_eq(
   'a new link is made');
 select is(torny_rls.save(torny_rls.key_a(), torny_rls.active_id(), 6, 4), 'link_off', 'the old key stops at once');
 select is(torny_rls.save(torny_rls.key_b(), torny_rls.active_id(), 6, 4), 'saved', 'the new key works');
+select is((select game_id from public.find_scoring_link(torny_rls.key_b())), torny_rls.game_id(),
+  'the new key finds the round');
+select is((select count(*)::int from public.find_scoring_link(torny_rls.key_a())), 0,
+  'the old key finds nothing');
 select ok(torny_rls.link_of(torny_rls.active_id(), 1) is not null, 'strokes from the old link stay marked');
 
 -- ── The marker belongs to the server ────────────────────────────────────────
@@ -165,8 +169,10 @@ select ok(
   not has_function_privilege('anon', 'public.save_scoring_link_strokes(text, jsonb)', 'execute')
   and not has_function_privilege('authenticated', 'public.save_scoring_link_strokes(text, jsonb)', 'execute')
   and not has_function_privilege('anon', 'public.create_scoring_link(uuid, uuid, text, boolean)', 'execute')
-  and not has_function_privilege('authenticated', 'public.create_scoring_link(uuid, uuid, text, boolean)', 'execute'),
-  'only the service role calls the two functions');
+  and not has_function_privilege('authenticated', 'public.create_scoring_link(uuid, uuid, text, boolean)', 'execute')
+  and not has_function_privilege('anon', 'public.find_scoring_link(text)', 'execute')
+  and not has_function_privilege('authenticated', 'public.find_scoring_link(text)', 'execute'),
+  'only the service role calls the three functions');
 select ok(
   has_function_privilege('service_role', 'public.save_scoring_link_strokes(text, jsonb)', 'execute')
   and has_function_privilege('service_role', 'public.create_scoring_link(uuid, uuid, text, boolean)', 'execute'),
