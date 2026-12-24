@@ -213,6 +213,8 @@ describe('bygg selv', () => {
     await press('round-hole-9');
     await press('round-hole-4');
     await press('round-hole-12');
+    // Hull 12 mangler siste hull, så ingenting kan lagres og bli borte.
+    expect(text('round-game-save')).toBeDisabled();
     await press('round-hole-12');
     expect(text('round-range-4')).toHaveTextContent('Hull 4–9');
     expect(text('round-range-12')).toHaveTextContent('Hull 12');
@@ -255,6 +257,40 @@ describe('hvem mot hvem', () => {
       { side1: ['s'], side2: ['e'] },
       { side1: ['o'], side2: ['n'] },
     ]);
+  });
+
+  it('«De samme hele runden» gjelder alle gruppene, også der du har byttet', async () => {
+    answer(view({ players: EIGHT }));
+    await renderScreen();
+    await press('round-template-next');
+    await press('round-open-pairing');
+    await press('round-pair-singler-10-swap');
+    await press('round-pairing-done');
+    await press('round-block-singler-1');
+    await press('round-opponents-same');
+    await press('round-game-save');
+    await press('round-save');
+    const { groups } = sent().setup;
+    expect(groups.map((g) => [g.sides['singler:1-9:1'].side2[0], g.sides['singler:10-18:1'].side2[0]])).toEqual([
+      ['e', 'e'],
+      ['p', 'p'],
+    ]);
+  });
+
+  it('en annen mal starter uten byttene fra den forrige', async () => {
+    await renderScreen();
+    await press('round-template-next');
+    await press('round-open-pairing');
+    await press('round-pair-singler-1-swap');
+    await press('round-pairing-done');
+    await back();
+    await press('round-template-singler');
+    await press('round-template-next');
+    await back();
+    await press('round-template-fourball-singler');
+    await press('round-template-next');
+    await press('round-save');
+    expect(sent().setup.groups[0].sides['singler:1-9:1']).toEqual({ side1: ['s'], side2: ['e'] });
   });
 
   it('to på samme lag kan bytte gruppe', async () => {
