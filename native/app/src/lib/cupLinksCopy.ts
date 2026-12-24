@@ -21,6 +21,7 @@ export const LINKS_TEXT = {
   scoreFor: 'Før slag for {group}',
   scoreForSub: 'Du kan føre selv om du ikke spiller',
   scoreForNotStarted: 'Start runden først',
+  notStarted: 'Runden er ikke startet ennå',
   card: 'Scorekortet til {group}',
   cardNone: 'Ingen slag er ført via lenken',
   cardOne: '1 slag er ført via lenken',

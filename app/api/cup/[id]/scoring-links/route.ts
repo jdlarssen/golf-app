@@ -34,7 +34,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     const { id } = await ctx.params;
     const gate = await requireCupManager(request, id);
     if (!gate.ok) return gate.response;
-    return NextResponse.json({ groups: await listScoringLinks(id) }, { headers: NO_STORE });
+    return NextResponse.json({ groups: await listScoringLinks(id, gate.userId) }, { headers: NO_STORE });
   } catch (err) {
     return failed('GET', err);
   }
