@@ -137,6 +137,7 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 - **`client_updated_at`** + **`updated_at`**: `NOT NULL`. Last-write-wins key = `client_updated_at`.
 - Real write path: `SECURITY INVOKER` RPC **`upsert_score_if_newer`**. The 0102 frozen-card guard is gone since 0123: RLS (`scores update by flight`) filters an UPDATE on a submitted/withdrawn card or an inactive round to 0 rows, and the RPC then answers an all-NULL row with no error. The client reads that as a refusal (`interpretUpsertReply` in `lib/sync/upsertReply.ts`, #2211); an INSERT on a locked card raises the RLS violation instead, and on a finished game the 0148 trigger raises «only putts may be changed».
 - **`scoring_link_id`** (0275, #3174): `uuid NULL`, `ON DELETE SET NULL`. The scoring link the stroke came through, NULL when a signed-in user kept it. `guard_scores_scoring_link` keeps a signed-in client from setting it, and clears it when they change the number.
+- **A stroke keeps its `game_id`, `user_id` and `hole_number`** (0276): `guard_scores_self_update` refuses a signed-in non-admin that changes one of them (42501). A policy cannot hold this rule, because it never sees the old and the new row together.
 - **Second write path: `save_scoring_link_strokes`** (0275): service role only, one outcome per stroke. `entered_by` is the player's own id.
 
 ---
