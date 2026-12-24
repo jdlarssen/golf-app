@@ -101,11 +101,14 @@ export function withAnswer(
   };
 }
 
-/** Joins two queues for the same card; the newest stamp wins each slot. */
+/**
+ * Joins two queues for the same card. The newest stamp wins each slot, also
+ * over what the server has: a stroke it already knows does not wait again.
+ */
 export function withWaitingFrom(stored: StoredLink, other: readonly StrokeEntry[]): StoredLink {
   const newer = other.filter((entry) => {
-    const own = stored.waiting.find((candidate) => sameSlot(candidate, entry));
-    return !own || own.at < entry.at;
+    const own = strokeOn(stored, entry.playerId, entry.hole);
+    return !own || Date.parse(own.at) < Date.parse(entry.at);
   });
   return {
     ...stored,
@@ -139,13 +142,15 @@ function parse(raw: string | null): StoredLink | null {
 /**
  * The organiser made a new link while strokes waited under the old one. Opened
  * on the same phone, the new link takes them over, so they are not lost. The
- * old entry goes once `save` has kept them.
+ * old entry goes once `save` has kept them; until then `isAnswered` keeps out
+ * the strokes this page has already had an answer for.
  */
 export function takeOverFromOldLinks(
   storage: Storage,
   key: string,
   stored: StoredLink,
   save: (next: StoredLink) => boolean,
+  isAnswered: (entry: StrokeEntry) => boolean = () => false,
 ): StoredLink {
   if (!stored.cardId) return stored;
   const oldKeys: string[] = [];
@@ -156,7 +161,7 @@ export function takeOverFromOldLinks(
     const old = parse(storage.getItem(name));
     if (old?.cardId !== stored.cardId) continue;
     oldKeys.push(name);
-    next = withWaitingFrom(next, old.waiting);
+    next = withWaitingFrom(next, old.waiting.filter((entry) => !isAnswered(entry)));
   }
   if (oldKeys.length === 0) return stored;
   if (!save(next)) return next;
