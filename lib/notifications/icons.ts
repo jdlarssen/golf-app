@@ -64,6 +64,8 @@ export const NOTIFICATION_ICON: Record<NotificationKind, NotificationIconName> =
   league_round_closing: 'kalender',
   // #2661: a card waits for you as its marker, like peer_approval_request.
   league_marker_request: 'scorekort',
+  // #3044: a letter with some questions.
+  league_survey: 'konvolutt',
   cup_finished: 'pokal',
   cup_started: 'flagg',
   cup_signup: 'konvolutt',

@@ -313,6 +313,19 @@ export function buildNotificationText(
         detail: t('kinds.leagueRoundClosing.detail'),
       };
     }
+    case 'league_survey': {
+      const p = payload as NotificationPayload<'league_survey'>;
+      const closesAt = Date.parse(p.closes_at);
+      return p.reminder
+        ? {
+            title: t('kinds.leagueSurveyReminder.title', { leagueName: p.league_name, closesAt }),
+            detail: t('kinds.leagueSurveyReminder.detail'),
+          }
+        : {
+            title: t('kinds.leagueSurvey.title', { leagueName: p.league_name }),
+            detail: t('kinds.leagueSurvey.detail', { closesAt }),
+          };
+    }
     case 'league_marker_request': {
       const p = payload as NotificationPayload<'league_marker_request'>;
       return {

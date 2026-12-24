@@ -293,6 +293,14 @@
         "title": "{roundLabel} in {leagueName} closes {closesAt, date, ::EEEEdMMM} at {closesAt, time, ::HHmm}",
         "detail": "You have not played it yet."
       },
+      "leagueSurvey": {
+        "title": "What did you think of {leagueName}?",
+        "detail": "Answer the questions by {closesAt, date, ::dMMMM}."
+      },
+      "leagueSurveyReminder": {
+        "title": "The {leagueName} questionnaire closes {closesAt, date, ::dMMMM}",
+        "detail": "You have not answered yet."
+      },
       "leagueMarkerRequest": {
         "title": "{playerName} picked you as their marker",
         "detail": "Check the round in {leagueName} and approve it."
@@ -7698,6 +7706,18 @@
       "moveDown": "▼{places}",
       "moveUpText": "up {places}",
       "moveDownText": "down {places}"
+    },
+    "leagueSurvey": {
+      "subject": "What did you think of {leagueName}?",
+      "subjectReminder": "The {leagueName} questionnaire closes {closesAt, date, ::dMMMM}",
+      "salutationNamed": "Hi {name}!",
+      "salutationGeneric": "Hi!",
+      "body": "We have some questions about the league and Tørny. You can answer until {closesAt, date, ::dMMMM}.",
+      "bodyReminder": "You have not answered yet. You can answer until {closesAt, date, ::dMMMM}.",
+      "privacy": "Your answers are stored without your name.",
+      "button": "Answer the questions",
+      "buttonText": "Answer the questions: {url}",
+      "footer": "You're receiving this email because you're in the league."
     },
     "missingScoreReminder": {
       "subject": "You have no score on {holeCount, plural, one {hole} other {holes}} {holes} in {gameName}",
