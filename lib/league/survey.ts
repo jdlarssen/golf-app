@@ -1,0 +1,119 @@
+/**
+ * The questionnaire to a league's players (#3044): the questions, what an
+ * answer may hold, and what a player meets. Pure and free of `@/` imports, so
+ * the native app reads the same file.
+ *
+ * The words live in `messages/*.json` under `leagueSurvey` (the app keeps a
+ * copy that a test holds equal). Here are only keys, scales and options.
+ *
+ * Change the questions under a new `id`: a stored answer is read with the set
+ * it was given to (`league_surveys.question_set`).
+ */
+
+export type SurveySection = 'league' | 'app' | 'next';
+
+type Base = { key: string; section: SurveySection; required?: true };
+export type SurveyScaleQuestion = Base & {
+  kind: 'scale';
+  min: number;
+  max: number;
+  /** An answer outside the scale: «Har ikke gjort det». */
+  optOut?: 'not_done';
+};
+export type SurveyChoiceQuestion = Base & { kind: 'choice'; options: readonly string[] };
+export type SurveyTextQuestion = Base & { kind: 'text' };
+export type SurveyQuestion = SurveyScaleQuestion | SurveyChoiceQuestion | SurveyTextQuestion;
+
+const YES_MAYBE_NO = ['yes', 'maybe', 'no'] as const;
+
+const QUESTIONS = [
+  { key: 'league_satisfaction', section: 'league', kind: 'scale', min: 1, max: 5, required: true },
+  { key: 'league_best', section: 'league', kind: 'text' },
+  { key: 'league_better', section: 'league', kind: 'text' },
+  { key: 'scoring_ease', section: 'app', kind: 'scale', min: 1, max: 5 },
+  { key: 'marker_ease', section: 'app', kind: 'scale', min: 1, max: 5, optOut: 'not_done' },
+  { key: 'table_value', section: 'app', kind: 'scale', min: 1, max: 5 },
+  { key: 'annoyances', section: 'app', kind: 'text' },
+  { key: 'use_outdoors', section: 'next', kind: 'choice', options: YES_MAYBE_NO },
+  { key: 'use_again', section: 'next', kind: 'text' },
+  { key: 'next_winter', section: 'next', kind: 'choice', options: YES_MAYBE_NO },
+  { key: 'recommend', section: 'next', kind: 'scale', min: 0, max: 10 },
+  { key: 'platform', section: 'next', kind: 'choice', options: ['ios', 'android', 'web'] },
+] as const satisfies readonly SurveyQuestion[];
+
+export type SurveyQuestionKey = (typeof QUESTIONS)[number]['key'];
+
+export const LEAGUE_SURVEY: {
+  id: string;
+  questions: ReadonlyArray<SurveyQuestion & { key: SurveyQuestionKey }>;
+} = { id: 'league-v1', questions: QUESTIONS };
+
+/** Longest free text, in characters as an input counts them. */
+export const SURVEY_TEXT_MAX = 1000;
+
+/** How long it stands open. It closes 23:59 in Oslo on the last day. */
+export const SURVEY_OPEN_DAYS = 14;
+
+export type SurveyAnswers = Partial<Record<SurveyQuestionKey, number | string>>;
+
+export type ParsedSurveyAnswers =
+  | { ok: true; answers: SurveyAnswers }
+  | { ok: false; error: 'invalid' | 'required_missing' };
+
+/** NUL and half a surrogate pair: Postgres refuses both in `jsonb`. */
+const UNSTORABLE = /[\u0000\ud800-\udfff]/gu;
+
+/** The stored value, `null` for an empty text, `undefined` for one that is not allowed. */
+function parseValue(question: SurveyQuestion, value: unknown): number | string | null | undefined {
+  switch (question.kind) {
+    case 'scale': {
+      if (question.optOut !== undefined && value === question.optOut) return value;
+      const inScale =
+        typeof value === 'number' && Number.isInteger(value) && value >= question.min && value <= question.max;
+      return inScale ? value : undefined;
+    }
+    case 'choice':
+      return typeof value === 'string' && question.options.includes(value) ? value : undefined;
+    case 'text': {
+      if (typeof value !== 'string') return undefined;
+      const text = value.replace(UNSTORABLE, '').trim();
+      if (text.length > SURVEY_TEXT_MAX) return undefined;
+      return text === '' ? null : text;
+    }
+  }
+}
+
+/**
+ * What a player sent, checked against the questions. An unknown key or a value
+ * outside its question refuses the whole form: only our own forms send it.
+ */
+export function parseSurveyAnswers(raw: unknown): ParsedSurveyAnswers {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { ok: false, error: 'invalid' };
+  const answers: SurveyAnswers = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (value === undefined) continue;
+    const question = LEAGUE_SURVEY.questions.find((q) => q.key === key);
+    const parsed = question && parseValue(question, value);
+    if (!question || parsed === undefined) return { ok: false, error: 'invalid' };
+    if (parsed !== null) answers[question.key] = parsed;
+  }
+  const missing = LEAGUE_SURVEY.questions.some((q) => q.required && answers[q.key] === undefined);
+  return missing ? { ok: false, error: 'required_missing' } : { ok: true, answers };
+}
+
+export type SurveyState = 'open' | 'answered' | 'closed';
+
+/**
+ * What a player in the league meets. `null`: nothing has been sent. Whoever has
+ * answered sees the receipt also after the deadline. `submit_league_survey`
+ * (0277) decides in the same order.
+ */
+export function surveyStateFor(
+  survey: { closes_at: string } | null,
+  answered: boolean,
+  now: number,
+): SurveyState | null {
+  if (!survey) return null;
+  if (answered) return 'answered';
+  return Date.parse(survey.closes_at) > now ? 'open' : 'closed';
+}
