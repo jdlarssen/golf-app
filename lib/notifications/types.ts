@@ -40,6 +40,7 @@ export type NotificationKind =
   | 'league_round_open'
   | 'league_round_closing'
   | 'league_marker_request'
+  | 'league_survey'
   | 'cup_finished'
   | 'cup_started'
   | 'cup_signup'
@@ -345,6 +346,18 @@ const leagueMarkerRequestSchema = z.object({
   game_id: uuid,
   player_id: uuid,
   player_name: z.string().min(1).nullable(),
+});
+
+// league_survey (#3044): the questionnaire to a league's players is open, or
+// closes soon and the player has not answered (`reminder`). Sent when the
+// global admin taps send, once each (`leagueSurveyNotices.ts`). Deeplinks to
+// /liga/[league_id]/sporreskjema. `closes_at` is the deadline as an instant;
+// the card formats it at render, like the league round's.
+const leagueSurveySchema = z.object({
+  league_id: uuid,
+  league_name: z.string().min(1),
+  closes_at: z.string().refine((v) => !Number.isNaN(Date.parse(v))),
+  reminder: z.boolean(),
 });
 
 // cup_finished: en cup (tournament av matcher) er avsluttet. Fyres til alle
@@ -760,6 +773,7 @@ const schemas = {
   league_round_open: leagueRoundNoticeSchema,
   league_round_closing: leagueRoundNoticeSchema,
   league_marker_request: leagueMarkerRequestSchema,
+  league_survey: leagueSurveySchema,
   cup_finished: cupFinishedSchema,
   cup_started: cupStartedSchema,
   cup_signup: cupSignupSchema,

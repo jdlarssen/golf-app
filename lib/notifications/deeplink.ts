@@ -182,6 +182,9 @@ export function notificationDestination(n: DeeplinkInput): string | null {
       const p = n.payload as NotificationPayload<'auto_start_blocked'>;
       return `/games/${p.game_id}`;
     }
+    case 'league_survey':
+      // #3044: straight into the questionnaire. A browser opens the web page.
+      return `/liga/${(n.payload as NotificationPayload<'league_survey'>).league_id}/sporreskjema`;
     case 'kavalkade_open':
       // #3043: rett inn i Kavalkaden for året, på nett og i appen.
       return `/kavalkade/${(n.payload as NotificationPayload<'kavalkade_open'>).year}`;

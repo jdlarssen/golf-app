@@ -222,6 +222,11 @@ const ALLOWED: Record<string, Allowed> = {
     reason:
       '(c) serverside utsending (#2974): rundevarselet på e-post til spillere uten enhet med push; adressen brukes bare som mottaker',
   },
+  'lib/notifications/leagueSurveyNotices.ts': {
+    receivers: ['admin'],
+    reason:
+      '(c) serverside utsending (#3044): spørreskjemaet til ligaens deltakere på e-post til dem som er borte; adressen brukes bare som mottaker',
+  },
   'lib/notifications/kavalkadeOpenNotice.ts': {
     receivers: ['admin'],
     reason:

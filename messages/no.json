@@ -293,6 +293,14 @@
         "title": "{roundLabel} i {leagueName} stenger {closesAt, date, ::EEEEdMMM} kl. {closesAt, time, ::HHmm}",
         "detail": "Du har ikke spilt den ennå."
       },
+      "leagueSurvey": {
+        "title": "Hva syntes du om {leagueName}?",
+        "detail": "Svar på skjemaet innen {closesAt, date, ::dMMMM}."
+      },
+      "leagueSurveyReminder": {
+        "title": "Skjemaet om {leagueName} stenger {closesAt, date, ::dMMMM}",
+        "detail": "Du har ikke svart ennå."
+      },
       "leagueMarkerRequest": {
         "title": "{playerName} har valgt deg som markør",
         "detail": "Se over runden i {leagueName} og godkjenn den."
@@ -7672,6 +7680,18 @@
       "moveDown": "▼{places}",
       "moveUpText": "opp {places}",
       "moveDownText": "ned {places}"
+    },
+    "leagueSurvey": {
+      "subject": "Hva syntes du om {leagueName}?",
+      "subjectReminder": "Skjemaet om {leagueName} stenger {closesAt, date, ::dMMMM}",
+      "salutationNamed": "Hei {name}!",
+      "salutationGeneric": "Hei!",
+      "body": "Vi har noen spørsmål om ligaen og Tørny. Du kan svare til {closesAt, date, ::dMMMM}.",
+      "bodyReminder": "Du har ikke svart ennå. Du kan svare til {closesAt, date, ::dMMMM}.",
+      "privacy": "Svarene lagres uten navnet ditt.",
+      "button": "Svar på skjemaet",
+      "buttonText": "Svar på skjemaet: {url}",
+      "footer": "Du får denne e-posten fordi du er med i ligaen."
     },
     "missingScoreReminder": {
       "subject": "Du mangler slag på hull {holes} i {gameName}",

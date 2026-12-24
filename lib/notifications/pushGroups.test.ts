@@ -32,6 +32,7 @@ const EXPECTED: Record<NotificationKind, PushGroupId> = {
   cup_lineup_revealed: 'rounds',
   league_round_open: 'rounds',
   league_round_closing: 'rounds',
+  league_survey: 'rounds',
   organizer_evening_status: 'rounds',
   player_evening_reminder: 'rounds',
   // #3043: one per player per year, like idea_built.
