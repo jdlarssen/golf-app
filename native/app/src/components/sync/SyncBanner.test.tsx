@@ -220,4 +220,18 @@ describe('SyncBanner', () => {
     expect(deleteConflict).toHaveBeenCalledWith({ txn: true }, 'k1');
     await waitFor(() => expect(screen.queryByTestId('sync-banner')).toBeNull());
   });
+
+  it('flere hull med samme grunn er én melding, og OK fjerner alle (#3174)', async () => {
+    const late = (holeNumber: number): ConflictRecord => ({
+      id: `k${holeNumber}`, gameId: GAME, userId: ME, holeNumber, localStrokes: 5, serverStrokes: null,
+      resolvedAt: '2026-12-25T10:00:00.000Z', forOwnScore: true, teamDelivered: true,
+    });
+    mockState.conflicts = [late(10), late(7)];
+
+    await render(<SyncBanner gameId={GAME} />);
+
+    await waitFor(() => expect(screen.getByText(/^Hull 7 og 10: Laget har levert/)).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('conflict-dismiss'));
+    expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k10', 'k7']);
+  });
 });

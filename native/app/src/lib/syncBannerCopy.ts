@@ -6,7 +6,7 @@
 // `syncBannerCopy.test.ts` låser det: et slag som ikke kom fram skal forklares
 // likt på begge flater. ICU-flertallet kan ikke leses i appen, så grenene står
 // hver for seg og testen sjekker at begge finnes i kilden.
-import type { ConflictRecord } from '../../../../lib/sync/db';
+import type { ConflictGroup, ConflictReason } from '../../../../lib/sync/conflictGroups';
 import { formatNameList } from './display';
 
 export const SYNC_BANNER_TEXT = {
@@ -28,11 +28,11 @@ export const SYNC_BANNER_TEXT = {
   retry: 'Prøv igjen',
   retrying: 'Sender…',
   conflictNotice:
-    'Hull {holeNumber} ble endret av en medspiller. Det nyeste tallet gjelder nå.',
+    'Hull {holes} ble endret av en medspiller. Det nyeste tallet gjelder nå.',
   conflictNoticeMarker:
-    'Hull {holeNumber}: tallet du førte for en medspiller ble endret. Det nyeste gjelder nå.',
+    'Hull {holes}: tallet du førte for en medspiller ble endret. Det nyeste gjelder nå.',
   conflictNoticeTeamDelivered:
-    'Hull {holeNumber}: Laget har levert, så slaget kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.',
+    'Hull {holes}: Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.',
   conflictDismiss: 'OK',
 } as const;
 
@@ -58,17 +58,12 @@ export function abandonedText(count: number): string {
   return SYNC_BANNER_TEXT.abandonedMessage.replace('{count}', String(count));
 }
 
-export function conflictText({
-  holeNumber,
-  forOwnScore,
-  teamDelivered,
-}: Pick<ConflictRecord, 'holeNumber' | 'forOwnScore' | 'teamDelivered'>): string {
-  // #1368: rader fra før feltet fantes har ingen `forOwnScore` — de var alltid
-  // konflikter på eget slag.
-  const template = teamDelivered
-    ? SYNC_BANNER_TEXT.conflictNoticeTeamDelivered
-    : forOwnScore === false
-      ? SYNC_BANNER_TEXT.conflictNoticeMarker
-      : SYNC_BANNER_TEXT.conflictNotice;
-  return template.replace('{holeNumber}', String(holeNumber));
+const CONFLICT_TEXT = {
+  'team-delivered': SYNC_BANNER_TEXT.conflictNoticeTeamDelivered,
+  marker: SYNC_BANNER_TEXT.conflictNoticeMarker,
+  own: SYNC_BANNER_TEXT.conflictNotice,
+} as const satisfies Record<ConflictReason, string>;
+
+export function conflictText({ reason, holes }: Pick<ConflictGroup, 'reason' | 'holes'>): string {
+  return CONFLICT_TEXT[reason].replace('{holes}', formatHoleList(holes));
 }

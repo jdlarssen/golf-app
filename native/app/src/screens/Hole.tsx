@@ -123,6 +123,7 @@ import { PokalHankerIcon } from '../components/icons/Icons';
 import { SyncBanner } from '../components/sync/SyncBanner';
 import type { LocalScore, LocalTeeShot } from '../data/db';
 import type { BundleGame, BundleHole, BundlePlayer, GameBundle } from '../data/gameBundle';
+import { onStrokeReplaced } from '../data/strokeReplaced';
 import { drainQueue } from '../data/syncWorker';
 import { writeScore } from '../data/writeScore';
 import { writeTeeShot } from '../data/writeTeeShot';
@@ -296,6 +297,8 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
     if (seenGivenUp.current !== undefined && givenUp > seenGivenUp.current) void refreshBundle();
     seenGivenUp.current = givenUp;
   }, [givenUp, refreshBundle]);
+  // #3174: det samme når køen byttet ut et slag: noen på laget kan ha levert.
+  useEffect(() => onStrokeReplaced(gameId, () => void refreshBundle()), [gameId, refreshBundle]);
 
   // #2219: «Neste» bytter bare parameteren og gir ikke nytt fokus. Status
   // leses likevel på nytt ved hvert hullbytte, som på nettsiden: er runden

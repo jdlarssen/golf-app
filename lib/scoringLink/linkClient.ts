@@ -36,7 +36,7 @@ export type LinkSnapshot = {
   open: boolean;
 };
 
-/** `refused`: strokes were dropped in the same tap, so nothing was delivered. */
+/** `refused`: strokes were refused or dropped in the same tap, so nothing was delivered. */
 export type DeliverOutcome = 'delivered' | 'refused' | 'failed';
 
 export type LinkClient = {
@@ -268,11 +268,11 @@ export function createLinkClient(key: string): LinkClient {
 
     async deliver(playerIds) {
       // The card is locked when it is delivered, so every stroke goes first.
-      const droppedBefore = stored?.dropped ?? 0;
+      const before = { refused: stored?.notSaved ?? 0, dropped: stored?.dropped ?? 0 };
       await sync();
       if (contact !== 'ok' || !stored || stored.waiting.length > 0) return 'failed';
-      // Strokes dropped just now changed the totals the player said yes to.
-      if ((stored.dropped ?? 0) > droppedBefore) return 'refused';
+      // Strokes refused or dropped just now changed the totals the player said yes to.
+      if (stored.notSaved > before.refused || (stored.dropped ?? 0) > before.dropped) return 'refused';
       try {
         const response = await call('/lever', { playerIds });
         if (response.ok) {

@@ -11,13 +11,17 @@ import type { ConflictRecord } from './db';
  * from another phone (0279), so this asks the database which it was. Every
  * failure is «no»: the stroke is settled either way, and the player then gets
  * the usual notice.
+ *
+ * A refusal is stamped 1 ms after the phone's own stamp. Any other stamp is a
+ * newer number, which the lock had no part in: a global admin passes the lock.
  */
 export async function noticeForReplacedStroke(
   client: SupabaseClient<Database>,
-  input: ConflictRecordInput,
+  { serverStamp, ...input }: ConflictRecordInput & { serverStamp: string },
 ): Promise<ConflictRecord | null> {
   const notice = conflictRecordFor(input);
   if (!notice) return null;
+  if (Date.parse(serverStamp) !== Date.parse(input.existing.clientUpdatedAt) + 1) return notice;
   try {
     const { data } = await client.rpc('team_has_delivered', {
       p_game_id: notice.gameId,

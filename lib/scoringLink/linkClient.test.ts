@@ -259,6 +259,18 @@ describe('the end of a link', () => {
     expect(saved.size).toBe(1);
   });
 
+  it('does not deliver in the tap where a stroke was refused, but in the next', async () => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    locked = true;
+    client.enter('even', 1, 5);
+    expect(await client.deliver(['even'])).toBe('refused');
+    expect(client.getSnapshot().stored).toMatchObject({ waiting: [], notSaved: 1 });
+    expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
+
+    expect(await client.deliver(['even'])).toBe('delivered');
+  });
+
   it('does not deliver when the same tap is the first to hear that the round was changed', async () => {
     // Opened the evening before. A round that has started cannot be saved again.
     state = 'not_started';
