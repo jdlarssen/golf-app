@@ -708,6 +708,12 @@ describe('acceptTeamInviteCore', () => {
     expect(calls('game_registration_requests', 'update')[0]?.args[0]).toMatchObject({ status: 'approved' });
   });
 
+  it.each(['withdrawn', 'rejected'])('#3192: a %s request is not answered again → not_pending, nothing written', async (status) => {
+    adminMock = buildSupabaseMock([PROFILE_OK, mateRequest({ status })]);
+    expect(await accept()).toEqual({ ok: false, error: 'not_pending' });
+    expect(anyWrites()).toEqual([]);
+  });
+
   it('#3192: only a waiting request is answered; decided in the meantime (0 rows) → not_pending, no seat', async () => {
     adminMock = buildSupabaseMock([
       PROFILE_OK,
@@ -835,9 +841,9 @@ describe('declineTeamInviteCore', () => {
     expect(calls('game_players', 'delete')).toEqual([]);
   });
 
-  it('p17: a withdrawn row cannot be declined again → not_found, nothing written, no second notice', async () => {
-    adminMock = buildSupabaseMock([PROFILE_OK, mateRequest({ status: 'withdrawn' })]);
-    expect(await decline()).toEqual({ ok: false, error: 'not_found' });
+  it.each(['withdrawn', 'rejected'])('p17: a %s row cannot be declined again → not_pending, nothing written, no second notice', async (status) => {
+    adminMock = buildSupabaseMock([PROFILE_OK, mateRequest({ status })]);
+    expect(await decline()).toEqual({ ok: false, error: 'not_pending' });
     expect(anyWrites()).toEqual([]);
     expect(notifyMock).not.toHaveBeenCalled();
   });
