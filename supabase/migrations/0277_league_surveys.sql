@@ -23,8 +23,9 @@
 --
 -- WHERE THE RULE LIVES (trap #4): submit_league_survey decides whether an
 -- answer is taken: a player in the league who is neither a guest nor a deleted
--- account, before the deadline, once. The shape of the answers is checked in lib/league/survey.ts; the CHECK here only holds
--- the size and that it is an object.
+-- account, before the deadline, once. The shape of the answers is checked in
+-- lib/league/survey.ts; the CHECK here only holds the size and that it is an
+-- object.
 --
 -- DIRECTION: additive. Apply BEFORE the code. Old code never reads the tables
 -- and never writes the kind.
