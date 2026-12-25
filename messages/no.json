@@ -2862,7 +2862,7 @@
       "noPending": "Ingen scorekort venter på godkjenning fra deg.",
       "brutto": "Brutto:",
       "playedHoles": "Spilte hull:",
-      "showCard": "18-hulls-kort",
+      "showCard": "{holes}-hulls-kort",
       "colHole": "#",
       "colPar": "Par",
       "colSi": "SI",

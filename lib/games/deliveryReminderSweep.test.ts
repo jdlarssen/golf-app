@@ -179,6 +179,28 @@ describe('deliveryReminderGroups', () => {
     ]);
   });
 
+  // #3198: an app build from before the change cannot deliver another player's
+  // card in a short round, so the owner of the card gets the reminder.
+  describe('a match of its own over nine holes', () => {
+    const match: DeliveryGame = { game_mode: 'singles_matchplay', mode_config: null, hole_from: 1, hole_to: 9, tournament_id: null, source_game_id: null };
+    const kari = player('kari', { team_number: 1 });
+    const nine = (id: string) => card(id, 'kari', { holes: 9 });
+
+    it('the opponent with an account gets their own reminder, not the scorekeeper', () => {
+      expect(groups([kari, player('ola', { team_number: 2 })], [...nine('kari'), ...nine('ola')], { game: match })).toEqual([
+        { recipientId: 'kari', cardUserIds: ['kari'], otherCardUserIds: [] },
+        { recipientId: 'ola', cardUserIds: ['ola'], otherCardUserIds: [] },
+      ]);
+    });
+
+    it('a guest has no account, so the scorekeeper gets the reminder for that card', () => {
+      const players = [kari, player('gjest', { team_number: 2, is_guest: true })];
+      expect(groups(players, [...nine('kari'), ...nine('gjest')], { game: match })).toEqual([
+        { recipientId: 'kari', cardUserIds: ['kari', 'gjest'], otherCardUserIds: ['gjest'] },
+      ]);
+    });
+  });
+
   it('ett-balls-lag: lagkameratens kort går til den som førte, og teller ikke som andres', () => {
     const scramble: DeliveryGame = { game_mode: 'texas_scramble', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null };
     // Kari is the captain (lex-min on team 1) and holds the team's rows.
