@@ -4,6 +4,7 @@ import {
   buildModeResultForGame,
   type GameForScoring,
 } from '@/lib/scoring/buildModeResultForGame';
+import { cardModeOf } from '@/lib/scoring/modes/types';
 import {
   computeResultSummaries,
   type ResultSummary,
@@ -38,7 +39,9 @@ export async function persistResultSummaries(
 ): Promise<number> {
   try {
     const admin = getAdminClient();
-    const result = game.is_round_card ? null : await buildModeResultForGame(admin, game);
+    // A card whose cup is deleted loses `is_round_card` and keeps its team-ball holes.
+    const teamBallCard = typeof cardModeOf(game.game_mode, game.mode_config) === 'object';
+    const result = game.is_round_card || teamBallCard ? null : await buildModeResultForGame(admin, game);
     const summaries =
       result === null
         ? new Map<string, ResultSummary>()

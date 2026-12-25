@@ -146,4 +146,18 @@ describe('persistResultSummaries — a cup group\'s scorecard (#3174)', () => {
     expect(written).toBe(0);
     expect(updateChains()).toEqual(cleanupChains());
   });
+
+  // Deleting the cup clears `is_round_card` (0274) and leaves the team-ball
+  // holes, where the captain's row holds the team's strokes.
+  it('ranks nobody on a card with team ball whose cup is deleted', async () => {
+    buildModeResultForGameMock.mockResolvedValue(soloStrokeplayResult(['u1', 'u2']));
+
+    const written = await persistResultSummaries({
+      ...GAME,
+      mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 6, format: 'foursomes_matchplay' }] },
+    });
+
+    expect(written).toBe(0);
+    expect(updateChains()).toEqual(cleanupChains());
+  });
 });
