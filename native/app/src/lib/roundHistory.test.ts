@@ -121,6 +121,11 @@ describe('buildHistoryRounds', () => {
     });
   });
 
+  it('gives a minicup its brutto and no netto: the strokes belong to the matches (#3199)', () => {
+    const [round] = buildHistoryRounds([game({ gameId: 'g1', gameMode: 'mini_cup' })], strokes('g1', EIGHTEEN));
+    expect(round).toMatchObject({ brutto: 76, netto: null, completeBrutto: 76 });
+  });
+
   it('counts a round with 17 strokes, but gives it no complete brutto', () => {
     const [round] = buildHistoryRounds([game({ gameId: 'g1' })], strokes('g1', EIGHTEEN.slice(1)));
     expect(round).toMatchObject({ holeCount: 17, brutto: 71, completeBrutto: null });
