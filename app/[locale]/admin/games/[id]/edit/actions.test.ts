@@ -1835,6 +1835,7 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
 
     it.each([
       ['the time', { scheduled_tee_off_at: new Date(Date.now() + 6 * 86_400_000).toISOString() }, BEST_BALL_IDS],
+      ['the first time', { scheduled_tee_off_at: null }, BEST_BALL_IDS],
       ['the course', { course_id: 'course-0' }, BEST_BALL_IDS],
       ['the tee', { tee_box_id: 'tee-0' }, BEST_BALL_IDS],
       ['a player', {}, BEST_BALL_IDS.slice(0, 7)],

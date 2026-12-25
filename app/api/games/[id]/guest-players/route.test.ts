@@ -28,6 +28,7 @@ const STRANGER_TOKEN = 'token-fremmed';
 let db: {
   gameExists: boolean;
   status: string;
+  links: { is_round_card?: boolean; source_game_id?: string };
   gameMode: string;
   teamSize: number | null;
   /** Ratings on the round's tee; `null` = the tee rates every category. */
@@ -55,6 +56,7 @@ function respond(op: QueryOp): QueryResponse {
       data: {
         id: GAME_ID,
         status: db.status,
+        ...db.links,
         game_mode: db.gameMode,
         mode_config: db.teamSize === null ? null : { team_size: db.teamSize },
         tee_boxes: db.tee,
@@ -131,6 +133,7 @@ beforeEach(() => {
   db = {
     gameExists: true,
     status: 'scheduled',
+    links: {},
     gameMode: 'stroke_play',
     teamSize: null,
     tee: null,
@@ -144,6 +147,17 @@ beforeEach(() => {
 });
 
 describe('the gate', () => {
+  it.each([{ is_round_card: true }, { source_game_id: 'card-1' }])(
+    'a cup group\'s scorecard or a match on it (%o) → 409 cup_roster_locked, nothing written (#3174)',
+    async (links) => {
+      db.links = links;
+      expect(await post()).toEqual({ status: 409, body: { error: 'cup_roster_locked' } });
+      expect(db.upserts).toHaveLength(0);
+      const read = fake.ops.find((op) => op.table === 'games' && op.columns?.includes('mode_config'));
+      expect(read?.columns).toMatch(/is_round_card.*source_game_id/);
+    },
+  );
+
   it('without a token: 401, and nothing is read', async () => {
     expect(await post({ token: null })).toEqual({ status: 401, body: { error: 'unauthorized' } });
     expect(fake.ops).toEqual([]);

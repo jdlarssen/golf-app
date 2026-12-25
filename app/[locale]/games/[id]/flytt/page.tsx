@@ -12,7 +12,7 @@ import { loadGameMovedRecipients, type GameMovedRecipient } from '@/lib/notifica
 import { intlLocaleTag } from '@/lib/i18n/format';
 import type { AppLocale } from '@/i18n/routing';
 import type { GameStatus } from '@/lib/games/status';
-import { cardTimeInSetup } from '@/lib/games/roundBundle';
+import { timeInCupSetup } from '@/lib/games/roundBundle';
 import { moveGameAction } from './actions';
 import { MoveGameForm } from './MoveGameForm';
 import { resolveTimeZone } from '@/lib/format/zoneTime';
@@ -86,7 +86,7 @@ export default async function MoveGamePage({
   if (!game) notFound();
   // #3174: as in `moveGameAction`.
   if (game.source_game_id) redirect({ href: `/games/${game.source_game_id}/flytt`, locale });
-  if (cardTimeInSetup(game)) {
+  if (await timeInCupSetup(supabase, id, game)) {
     const detail = ctx.isAdmin ? `/admin/games/${id}` : `/games/${id}`;
     redirect({ href: `${detail}?error=card_time_in_setup`, locale });
   }

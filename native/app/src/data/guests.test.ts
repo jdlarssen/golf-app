@@ -112,6 +112,7 @@ describe('addGuestRows', () => {
     [403, 'not_guest'],
     [409, 'game_full'],
     [409, 'game_locked'],
+    [409, 'cup_roster_locked'],
     [404, 'not_found'],
   ])('%s %s gir koden videre', async (status, code) => {
     respondWith(status, { error: code });

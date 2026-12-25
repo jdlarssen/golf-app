@@ -243,4 +243,18 @@ describe('moveGameAction', () => {
     );
     expect(updates()).toHaveLength(written);
   });
+
+  it.each([
+    ['another match reads it', [{ id: 'back-9' }], `/games/${GAME}?error=card_time_in_setup`, 0],
+    ['nothing reads it', [], `/games/${GAME}?status=moved`, 1],
+  ])('a round in a draft cup when %s (#3174)', async (_when, matches, landing, written) => {
+    const read = scheduledAt(soon);
+    const url = await move({ day: later, time: '10:00' }, [
+      { ...read, data: { ...read.data, is_round_card: false, tournaments: { status: 'draft' } } },
+      { data: matches, error: null },
+      { data: [{ id: GAME }], error: null },
+    ]);
+    expect(url).toBe(landing);
+    expect(updates()).toHaveLength(written);
+  });
 });

@@ -127,6 +127,7 @@ export type AddGuestRowsFailure =
   | 'foreign_guest'
   | 'not_found'
   | 'game_locked'
+  | 'cup_roster_locked'
   | 'game_full'
   | 'db_players';
 
@@ -140,6 +141,7 @@ const ROUTE_CODES: Record<Exclude<AddGuestRowsFailure, WebApiFailure>, true> = {
   foreign_guest: true,
   not_found: true,
   game_locked: true,
+  cup_roster_locked: true,
   game_full: true,
   db_players: true,
 };

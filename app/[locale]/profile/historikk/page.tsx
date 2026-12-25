@@ -85,6 +85,8 @@ type GameRow = {
   ended_at: string | null;
   game_mode: GameMode;
   mode_config: GameModeConfig;
+  // #3174 — scorekortet til en cupgruppe har ingen tavle.
+  is_round_card: boolean;
   // #940 — grupperingsnøkkel for per-bane-statistikk (banenavn kan kollidere).
   course_id: string | null;
   // #941 — tee for slope/CR-oppslag (live differensial-fallback).
@@ -147,7 +149,7 @@ export default async function HistorikkPage() {
   const { data: gamePlayers, error: gpError } = await supabase
     .from('game_players')
     .select(
-      'game_id, tee_gender, tee_box_id, course_handicap, full_course_handicap, result_summary, score_differential, games!inner(id, name, scheduled_tee_off_at, ended_at, game_mode, mode_config, course_id, tee_box_id, source_game_id, league_round_id, courses(name))',
+      'game_id, tee_gender, tee_box_id, course_handicap, full_course_handicap, result_summary, score_differential, games!inner(id, name, scheduled_tee_off_at, ended_at, game_mode, mode_config, course_id, tee_box_id, source_game_id, is_round_card, league_round_id, courses(name))',
     )
     .eq('user_id', userId)
     .eq('games.status', 'finished')
