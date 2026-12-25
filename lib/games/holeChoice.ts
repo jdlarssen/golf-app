@@ -18,6 +18,7 @@
 
 import {
   FULL_ROUND,
+  halfForRange,
   holeRangeForGame,
   isFullRound,
   rangeForSegment,
@@ -66,6 +67,12 @@ export function holeChoiceLabelKey(choice: HoleChoice, nineHoles: boolean): Hole
   if (choice === 'back9') return 'holesBack';
   if (choice === 'front9') return nineHoles ? 'holesNine' : 'holesFront';
   return nineHoles ? 'holesEighteen' : 'holesAll';
+}
+
+/** The words' key for a stored round over one of the nines, null for every other stretch. */
+export function roundHolesLabelKey(range: HoleRange, nineHoles: boolean): HoleChoiceLabelKey | null {
+  const half = halfForRange(range);
+  return half && holeChoiceLabelKey(half, nineHoles);
 }
 
 /**

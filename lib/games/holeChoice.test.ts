@@ -10,6 +10,7 @@ import {
   holeRangeUnder,
   modeHasHoleChoice,
   newRoundHoles,
+  roundHolesLabelKey,
   storedRoundHoles,
   type HoleRule,
 } from './holeChoice';
@@ -53,6 +54,18 @@ describe('what a course offers', () => {
       'holesBack',
     ]);
     expect(holeChoicesFor(true).map((c) => holeChoiceLabelKey(c, true))).toEqual(['holesNine', 'holesEighteen']);
+  });
+});
+
+describe('roundHolesLabelKey', () => {
+  it.each([
+    ['the front nine', FRONT, false, 'holesFront'],
+    ['the back nine', BACK, false, 'holesBack'],
+    ['the nine of a nine-hole course', FRONT, true, 'holesNine'],
+    ['all 18 have no name of their own', FULL_ROUND, false, null],
+    ['nor does a stretch that is not a half', { from: 4, to: 6 }, false, null],
+  ])('%s', (_label, range, nineHoles, expected) => {
+    expect(roundHolesLabelKey(range, nineHoles)).toBe(expected);
   });
 });
 

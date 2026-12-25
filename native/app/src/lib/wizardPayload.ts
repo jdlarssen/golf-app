@@ -698,8 +698,11 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
  * payloaden bærer spillerne og `mode_config`, mens tee-off, sideturnering og
  * premier leses videre fra form-dataen av de andre delte parserne. Tee-kjønn
  * hører ikke lenger til den lista (#2007) — det leses fra utkastet.
+ *
+ * `nineHoles` (#3198): banen har ni hull, lest fra databasen ved lagringen. Der er
+ * «Siste ni» alle 18, som på nettet.
  */
-export function buildDraftPayload(draft: GameDraft): {
+export function buildDraftPayload(draft: GameDraft, nineHoles = false): {
   form: WizardFormData;
   payload: ParsedPayload;
 } {
@@ -721,6 +724,7 @@ export function buildDraftPayload(draft: GameDraft): {
       teeIntervalAllowed: isStandaloneRound({ tournamentId: null }),
       // #3198: av samme grunn velger arrangøren alltid hullene selv.
       holeRule: newRoundHoles({ tournamentId: null }),
+      nineHoles,
     }),
   };
 }

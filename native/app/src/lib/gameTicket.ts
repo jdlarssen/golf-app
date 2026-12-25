@@ -54,9 +54,9 @@ import { seatRoundStrokes, type GroupStrokes } from './groupStrokes';
 import { ROUND_MATCH_TEXT } from './roundMatchesCopy';
 import { TICKET_TEXT, allowancePart, fieldA11y, flightOf, maxStrokesPart, teePart } from './ticketCopy';
 import { WHERE_WHEN_TEXT } from './whereWhenCopy';
-import { holeChoiceLabelKey } from '../../../../lib/games/holeChoice';
+import { roundHolesLabelKey } from '../../../../lib/games/holeChoice';
 import { holeCountForRange } from '../../../../lib/games/holeScope';
-import { halfForRange, isFullRound } from '../../../../lib/scoring/holeSegment';
+import { isFullRound } from '../../../../lib/scoring/holeSegment';
 import { strokesForHole } from '../../../../lib/scoring/strokeAllocation';
 
 const SEPARATOR = ' · ';
@@ -163,8 +163,8 @@ export function ticketHeaderLine(
 
 /** Hullene med veiviserens ord, når runden er en av niene. Ellers `null`. */
 function holesPart(bundle: Pick<GameBundle, 'game' | 'courseNineHoles'>): string | null {
-  const half = halfForRange(gameRange(bundle.game));
-  return half && WHERE_WHEN_TEXT[holeChoiceLabelKey(half, bundle.courseNineHoles === true)];
+  const key = roundHolesLabelKey(gameRange(bundle.game), bundle.courseNineHoles === true);
+  return key && WHERE_WHEN_TEXT[key];
 }
 
 function toTeeBoxRatings(tee: BundleTeeRatings) {

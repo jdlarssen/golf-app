@@ -205,6 +205,44 @@ describe('publishGame', () => {
       ],
     });
     const backNine = { hole_from: 10, hole_to: 18, hole_segment: 'back9' };
+    const EIGHTEEN = { data: { nine_holes: false }, error: null };
+
+    it('«Siste ni» på en bane med ni hull lagres som alle 18, som på nettet', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const insert = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })],
+        courses: [queryStub({ data: { nine_holes: true }, error: null })],
+        games: [insert],
+        game_players: [queryStub(PLAYER_ROWS)],
+      });
+      expect(await publish(match)).toEqual({ ok: true, gameId: GAME_ID });
+      expect(stepArgs(insert, 'insert')[0]![0]).toMatchObject({ hole_from: 1, hole_to: 18, hole_segment: 'full' });
+    });
+
+    it('svarer ikke banen, lagres ingen runde', async () => {
+      const { queryStub, routeFrom } = mocks();
+      const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+      routeFrom({ courses: [queryStub({ data: null, error: { message: 'timeout' } })] });
+      expect(await publish(match)).toMatchObject({ ok: false, error: 'db_game' });
+      expect(logged).toHaveBeenCalled();
+    });
+
+    it('sideturneringen lagres med kategoriene som trenger 18 hull, slått av', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const insert = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })],
+        courses: [queryStub(EIGHTEEN)],
+        games: [insert],
+        game_players: [queryStub(PLAYER_ROWS)],
+      });
+      await publish({ ...match, sideTournamentEnabled: true, sideLdCount: 1 });
+      const saved = stepArgs(insert, 'insert')[0]![0] as { side_disabled_categories: string[] };
+      expect(saved).toMatchObject({ side_tournament_enabled: true, side_ld_count: 1 });
+      expect(saved.side_disabled_categories).toContain('best_netto_18');
+      expect(saved.side_disabled_categories).not.toContain('longest_drive');
+    });
 
     it('alle tre kolonnene lagres, også når et nytt forsøk er en UPDATE (triggeren i 0274 hjelper bare INSERT)', async () => {
       const { queryStub, routeFrom, stepArgs } = mocks();
@@ -215,6 +253,7 @@ describe('publishGame', () => {
       const update = queryStub(GAME_ROW);
       routeFrom({
         formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })],
+        courses: [queryStub(EIGHTEEN)],
         games: [insert, update],
         game_players: [queryStub(PLAYER_ROWS), queryStub(PLAYER_ROWS)],
       });
@@ -225,7 +264,10 @@ describe('publishGame', () => {
 
     it('et sidehull runden ikke spiller, stopper publiseringen', async () => {
       const { queryStub, routeFrom } = mocks();
-      routeFrom({ formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })] });
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })],
+        courses: [queryStub(EIGHTEEN)],
+      });
       expect(
         await publish({ ...match, sideTournamentEnabled: true, sideLdCount: 1, sideLdHoles: [4] }),
       ).toEqual({ ok: false, error: 'bad_side_ld_holes' });
