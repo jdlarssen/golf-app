@@ -429,7 +429,7 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
         <div
           key={conflict.id}
           data-testid="conflict-notice"
-          data-conflict-variant={conflict.forOwnScore === false ? 'marker' : 'own'}
+          data-conflict-variant={conflict.teamDelivered ? 'team-delivered' : conflict.forOwnScore === false ? 'marker' : 'own'}
           className="pointer-events-auto flex items-center justify-between gap-2 rounded-xl border px-3 py-2 shadow-sm bg-warning/[0.10] border-warning/40 text-warning-text"
         >
           <div className="min-w-0 text-sm font-medium leading-tight">
@@ -437,9 +437,11 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
               {/* #1368: records written before the field shipped have no
                   forOwnScore — those were always own-score conflicts. */}
               {t(
-                conflict.forOwnScore === false
-                  ? 'conflictNoticeMarker'
-                  : 'conflictNotice',
+                conflict.teamDelivered
+                  ? 'conflictNoticeTeamDelivered'
+                  : conflict.forOwnScore === false
+                    ? 'conflictNoticeMarker'
+                    : 'conflictNotice',
                 { holeNumber: conflict.holeNumber },
               )}
             </div>

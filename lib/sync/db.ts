@@ -111,6 +111,11 @@ export interface ConflictRecord {
    * before #1368 and read as own score.
    */
   forOwnScore?: boolean;
+  /**
+   * #3174: the stroke came after a teammate had delivered on a hole where the
+   * team shares a ball, so the notice says that. Non-indexed, like the field above.
+   */
+  teamDelivered?: boolean;
 }
 
 class GolfDb extends Dexie {

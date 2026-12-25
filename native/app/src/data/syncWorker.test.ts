@@ -935,6 +935,78 @@ describe('drainQueue: et avvist førstegangsslag slettes bare ved bekreftet lås
   });
 });
 
+// #3174 (0279): makkeren har levert, og laget deler ball på hullet. Mitt eget kort
+// er åpent, så bare databasen kan si at slaget er låst. Det må ut av køen: et
+// usendt slag holder «Lever» låst.
+describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
+  useFreshModules();
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(FROZEN) });
+    mocks().currentDeviceUserId.mockResolvedValue(ME);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  /** Svaret 0279 gir: det serveren har, stemplet 1 ms etter telefonens. */
+  const LOCKED = { was_applied: false, strokes: 6 as number | null, putts: null, entered_by: MATE as string | null, updated_at: FROZEN };
+
+  async function drain(reply: typeof LOCKED, teamHasDelivered: unknown) {
+    const { supabase } = mocks();
+    await typeStroke(4);
+    supabase.rpc.mockImplementation(async (name: string, args: { p_client_updated_at: string }) =>
+      name === 'team_has_delivered'
+        ? teamHasDelivered
+        : {
+            data: [{ ...reply, client_updated_at: new Date(Date.parse(args.p_client_updated_at) + 1).toISOString() }],
+            error: null,
+          });
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    const result = await drainQueue('test');
+    const { getDb, getScore, listConflictsForGame, listQueue, scoreKey } = require('./db') as Db;
+    const db = await getDb();
+    return {
+      supabase,
+      result,
+      score: await getScore(db, scoreKey(GAME, ME, 1)),
+      queue: await listQueue(db),
+      conflicts: await listConflictsForGame(db, GAME),
+    };
+  }
+
+  it.each([
+    ['serveren har et tall', 6, MATE],
+    ['serveren har ingen rad', null, ME],
+  ])('%s: gjort opp ved første forsøk, og varselet sier hvorfor', async (_label, strokes, enteredBy) => {
+    const { supabase, result, score, queue, conflicts } = await drain(
+      { ...LOCKED, strokes, entered_by: enteredBy },
+      { data: true, error: null },
+    );
+
+    expect(supabase.rpc).toHaveBeenCalledWith('team_has_delivered', { p_game_id: GAME, p_player: ME, p_hole: 1 });
+    expect(score!.strokes).toBe(strokes);
+    expect(queue).toHaveLength(0);
+    expect(conflicts).toMatchObject([{ teamDelivered: true }]);
+    expect(result).toMatchObject({ abandoned: 0, errored: 0, rejected: 1 });
+  });
+
+  it('ingen makker har levert: et nyere tall fra en annen telefon gir det vanlige varselet', async () => {
+    const { queue, conflicts } = await drain(LOCKED, { data: false, error: null });
+
+    expect(queue).toHaveLength(0);
+    expect(conflicts).toMatchObject([{ serverStrokes: 6, teamDelivered: undefined }]);
+  });
+
+  it('et svar uten entered_by stopper ikke køen', async () => {
+    const { score, queue } = await drain({ ...LOCKED, entered_by: null }, { data: true, error: null });
+
+    expect(score).toMatchObject({ strokes: 6, enteredBy: ME });
+    expect(queue).toHaveLength(0);
+  });
+});
+
 // K11-1 (#3042): telefonklokka går mer enn 5 minutter for fort, og spilleren
 // retter et hull som har en score på serveren. 0109 avviser oppdateringen. Før
 // sto elementet i køen til ekte tid tok igjen klokka, og «Lever» var sperret.

@@ -262,7 +262,7 @@ export function SyncBanner({ gameId }: { gameId: string }) {
           testID="conflict-notice"
         >
           <Text style={[styles.message, styles.flex, { color: colors.text }]}>
-            {conflictText(conflict.holeNumber, conflict.forOwnScore)}
+            {conflictText(conflict)}
           </Text>
           <Tap
             accessibilityRole="button"

@@ -14,9 +14,9 @@ import {
   syncRetryDecision,
 } from '../../../../lib/sync/classifyError';
 import { SERVER_TEE_SHOT_COLUMNS } from '../../../../lib/sync/teeShotRow';
-import { conflictRecordFor } from '../../../../lib/sync/conflict';
 import { interpretUpsertReply } from '../../../../lib/sync/upsertReply';
 import { isConfirmedLock, LOCK_STATE_COLUMNS, type LockStateRow } from '../../../../lib/sync/lockedCard';
+import { noticeForReplacedStroke } from '../../../../lib/sync/teamDelivered';
 import { currentDeviceUserId, supabase } from '../supabase';
 import {
   deleteQueueItem,
@@ -212,6 +212,12 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         continue;
       }
 
+      // Før transaksjonen: spørsmålet kan trenge nettet.
+      const conflict =
+        reply === 'server-wins' && row
+          ? await noticeForReplacedStroke(supabase, { existing: score, incomingStrokes: row.strokes, currentUserId })
+          : null;
+
       // #1457: alt etter RPC-en skjer i én transaksjon MED ferskhets-sjekk.
       // Spilleren kan ha tastet videre på samme felt mens RPC-en var i lufta —
       // da har writeScore re-putt kø-elementet (samme id) for den NYERE
@@ -242,16 +248,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         // - 'server-wins': skriv server-raden over den lokale (ekte LWW).
         // - 'kept-local': samme øyeblikk — ekkoet av en skriving som alt er
         //   lagret, men der svaret gikk tapt. Behold lokal, ta den ut av køen.
-        //
-        // Når serveren faktisk vinner, avgjør `conflictRecordFor` om
-        // overskrivingen fortjener et varsel — samme regel som realtime-mergen
-        // bruker, én definisjon (#1611).
         if (reply === 'server-wins' && row) {
-          const conflict = conflictRecordFor({
-            existing: score,
-            incomingStrokes: row.strokes,
-            currentUserId,
-          });
           if (conflict) await putConflict(txn, conflict);
 
           await putScore(txn, {
@@ -260,7 +257,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
             // #939: hold putts i takt med den vinnende server-raden, ellers
             // ville en senere lokal endring merget et foreldet putte-tall.
             putts: row.putts ?? null,
-            enteredBy: row.entered_by,
+            enteredBy: row.entered_by ?? current.enteredBy,
             clientUpdatedAt: row.client_updated_at,
             serverUpdatedAt: row.updated_at,
           });

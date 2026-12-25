@@ -30,6 +30,7 @@ const TEXT_MAP = {
   retrying: 'retrying',
   conflictNotice: 'conflictNotice',
   conflictNoticeMarker: 'conflictNoticeMarker',
+  conflictNoticeTeamDelivered: 'conflictNoticeTeamDelivered',
   conflictDismiss: 'conflictDismiss',
 } as const satisfies Record<keyof typeof SYNC_BANNER_TEXT, WebKey>;
 
@@ -90,8 +91,14 @@ describe('utfylling', () => {
   });
 
   it('velger markør-varianten bare når konflikten gjaldt en medspillers slag', () => {
-    expect(conflictText(7, undefined)).toBe(WEB.conflictNotice.replace('{holeNumber}', '7'));
-    expect(conflictText(7, true)).toBe(WEB.conflictNotice.replace('{holeNumber}', '7'));
-    expect(conflictText(7, false)).toBe(WEB.conflictNoticeMarker.replace('{holeNumber}', '7'));
+    expect(conflictText({ holeNumber: 7 })).toBe(WEB.conflictNotice.replace('{holeNumber}', '7'));
+    expect(conflictText({ holeNumber: 7, forOwnScore: true })).toBe(WEB.conflictNotice.replace('{holeNumber}', '7'));
+    expect(conflictText({ holeNumber: 7, forOwnScore: false })).toBe(WEB.conflictNoticeMarker.replace('{holeNumber}', '7'));
+  });
+
+  it('sier at laget har levert, uansett hvem slaget gjaldt', () => {
+    const expected = WEB.conflictNoticeTeamDelivered.replace('{holeNumber}', '7');
+    expect(conflictText({ holeNumber: 7, forOwnScore: true, teamDelivered: true })).toBe(expected);
+    expect(conflictText({ holeNumber: 7, forOwnScore: false, teamDelivered: true })).toBe(expected);
   });
 });
