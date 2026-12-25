@@ -8,6 +8,7 @@ import {
   seatMiniCupPlayers,
   type MiniCupConfig,
 } from './miniCup';
+import { stampNewGameModeConfig } from './modeConfigEdit';
 
 /** A valid config as plain JSON, changed by `edit` before it is read back. */
 function edited(edit: (config: MiniCupConfig) => void): unknown {
@@ -80,6 +81,13 @@ describe('readMiniCupConfig', () => {
     expect(readMiniCupConfig(stamped)).toEqual(stamped);
   });
 
+  // Red the day a new stamp is added that the reader does not know: every new
+  // minicup would then be unreadable.
+  it('leser oppsettet et nytt spill faktisk får', () => {
+    const created = stampNewGameModeConfig(buildMiniCupConfig());
+    expect(readMiniCupConfig(created)).toEqual(created);
+  });
+
   it.each([
     ['null', null],
     ['en liste', []],
@@ -99,6 +107,14 @@ describe('readMiniCupConfig', () => {
     ['finalen med samme semifinale to ganger', edited((c) => { c.matches[2].sides = [{ winner_of: 'sf1' }, { winner_of: 'sf1' }]; })],
     ['matchene i feil rekkefølge', edited((c) => { c.matches.reverse(); })],
     ['feil antall spillere', { ...buildMiniCupConfig(), teams_count: 3 }],
+    // An app build in the shops must be able to tell when it meets a setup from
+    // after its time, instead of leaving out the part it does not know.
+    ['ukjent nøkkel på toppnivå', { ...buildMiniCupConfig(), advance: 'sudden_death' }],
+    ['ukjent nøkkel i en match', edited((c) => { Object.assign(c.matches[2], { points: 2 }); })],
+    ['en side med to nøkler', edited((c) => { Object.assign(c.matches[2].sides[0], { seat: 1 }); })],
+    ['en plass med to nøkler', edited((c) => { Object.assign(c.matches[0].sides[0], { team: 1 }); })],
+    ['ukjent verdi i slagstempelet', { ...buildMiniCupConfig(), match_strokes: 'full' }],
+    ['ukjent verdi i parstempelet', { ...buildMiniCupConfig(), par_strokes: 'none' }],
   ])('avviser: %s', (_name, raw) => {
     expect(readMiniCupConfig(raw)).toBeNull();
   });
