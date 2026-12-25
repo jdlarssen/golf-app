@@ -166,6 +166,8 @@ export type AppTeamPageMember = AppTeamPagePerson & {
    * otherwise.
    */
   seatOnly?: true;
+  /** #3192: in the round now. A new captain must be (0228). Absent otherwise. */
+  hasSeat?: true;
 };
 
 export type AppTeamPageGame = {
