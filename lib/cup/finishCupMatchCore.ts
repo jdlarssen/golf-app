@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { endGameCore } from '@/lib/games/endGameCore';
+import { openRoundOf } from '@/lib/games/roundBundle';
 
 export type FinishCupMatchError =
   | 'not_found'
@@ -10,6 +11,15 @@ export type FinishCupMatchError =
   | 'not_all_approved'
   | 'finish_failed';
 
+type TappedMatch = {
+  id: string;
+  tournament_id: string | null;
+  source_game_id: string | null;
+  status: Database['public']['Enums']['game_status'];
+  /** The round whose strokes the match reads. */
+  host: { tournament_id: string | null } | null;
+};
+
 /** `alreadyFinished`: a new try after a timeout, and nothing was written (#1954 D2). */
 export type FinishCupMatchResult =
   | { ok: true; alreadyFinished: boolean; gameIds: string[] }
@@ -17,8 +27,10 @@ export type FinishCupMatchResult =
 
 /**
  * Finishes one match in a cup (#2752), through the real pipeline, as the web's cup
- * finish does for each match. A derived match is finished through its host, and
- * `finishDerivedGames` in the pipeline takes the rest of the bundle along.
+ * finish does for each match. A match that reads a round under way is finished
+ * through the round, and `finishDerivedGames` in the pipeline takes the rest of
+ * the bundle along. Otherwise the match is finished on its own (`openRoundOf`,
+ * the same rule as on the web).
  *
  * Per-game notifications stay off: the cup's finish is its only reveal signal
  * (#1501). `allowMissing` never relaxes peer approval (#360). The caller has run
@@ -39,34 +51,20 @@ export async function finishCupMatchCore(
   // `gameId` comes from the client: the match must belong to this cup.
   const { data: tapped, error: tappedError } = await admin
     .from('games')
-    .select('id, tournament_id, source_game_id, status')
+    .select('id, tournament_id, source_game_id, status, host:source_game_id(tournament_id)')
     .eq('id', gameId)
-    .maybeSingle();
+    .maybeSingle<TappedMatch>();
   if (tappedError) {
     console.error('[cup] finishCupMatch read failed', { gameId, tappedError });
     return { ok: false, error: 'finish_failed' };
   }
   if (!tapped || tapped.tournament_id !== tournamentId) return { ok: false, error: 'not_found' };
 
-  let hostId = tapped.id;
-  let status = tapped.status;
-  if (tapped.source_game_id) {
-    const { data: host, error: hostError } = await admin
-      .from('games')
-      .select('id, tournament_id, status')
-      .eq('id', tapped.source_game_id)
-      .maybeSingle();
-    if (hostError) {
-      console.error('[cup] finishCupMatch host read failed', { gameId, hostError });
-      return { ok: false, error: 'finish_failed' };
-    }
-    if (!host || host.tournament_id !== tournamentId) return { ok: false, error: 'not_found' };
-    hostId = host.id;
-    status = host.status;
-  }
+  if (tapped.source_game_id && tapped.host?.tournament_id !== tournamentId) return { ok: false, error: 'not_found' };
 
-  if (status === 'finished') return { ok: true, alreadyFinished: true, gameIds: [hostId] };
-  if (status !== 'active') return { ok: false, error: 'not_active' };
+  if (tapped.status === 'finished') return { ok: true, alreadyFinished: true, gameIds: [tapped.id] };
+  if (tapped.status !== 'active') return { ok: false, error: 'not_active' };
+  const hostId = (await openRoundOf(admin, tapped)) ?? tapped.id;
 
   const result = await endGameCore(admin, hostId, actor, {
     allowMissing,

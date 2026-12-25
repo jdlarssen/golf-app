@@ -3,6 +3,7 @@ import type { Database } from '@/lib/database.types';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { isMatchplayMode } from '@/lib/games/matchplaySides';
+import { inBundle } from '@/lib/games/roundBundle';
 import { registrationSeatTeamSize } from '@/lib/games/teamFormatLimits';
 import { sendRegistrationApprovedMail } from '@/lib/mail/registrationApproved';
 import { notify } from '@/lib/notifications/notify';
@@ -51,6 +52,9 @@ type WaitlistGame = {
   game_mode: GameMode;
   mode_config: { team_size?: number } | null;
   registration_cap: number | null;
+  tournament_id: string | null;
+  is_round_card: boolean;
+  source_game_id: string | null;
 };
 
 async function promote(gameId: string): Promise<string[]> {
@@ -58,7 +62,7 @@ async function promote(gameId: string): Promise<string[]> {
   const { data: game, error: gameError } = await admin
     .from('games')
     .select(
-      'id, name, status, registration_mode, waitlist_enabled, signups_closed_at, game_mode, mode_config, registration_cap',
+      'id, name, status, registration_mode, waitlist_enabled, signups_closed_at, game_mode, mode_config, registration_cap, tournament_id, is_round_card, source_game_id',
     )
     .eq('id', gameId)
     .maybeSingle<WaitlistGame>();
@@ -78,6 +82,9 @@ async function promote(gameId: string): Promise<string[]> {
   ) {
     return [];
   }
+  // #3174: the signup of a cup round that matches read is closed, whatever is
+  // stored on it: a player moved up would be in none of the matches.
+  if (await inBundle(admin, gameId, game)) return [];
   const cap = effectiveRegistrationCap(game.game_mode, game.mode_config, game.registration_cap);
   const seatTeamSize = registrationSeatTeamSize(game.game_mode, game.mode_config?.team_size);
 

@@ -74,9 +74,9 @@ describe('getUpcomingClubGames', () => {
   });
 
   // #3174: a cup round that matches read is played by those in the matches.
-  it('leaves out a scorecard and a round that matches read, in the query itself', async () => {
+  it('openSignupsOnly leaves out a scorecard and a round that matches read, in the query itself', async () => {
     readBy = [{ source_game_id: 'host' }, { source_game_id: 'host' }];
-    await getUpcomingClubGames(['c1'], { excludeIds: ['mine'] });
+    await getUpcomingClubGames(['c1'], { excludeIds: ['mine'], openSignupsOnly: true });
     expect(calls()).toContainEqual(['eq', 'is_round_card', false]);
     expect(calls()).toContainEqual(['not', 'id', 'in', '(mine,host)']);
     const read = db.queries.find(isReadBy);
@@ -84,6 +84,25 @@ describe('getUpcomingClubGames', () => {
     // Only the hosts that could be listed, or the list outgrows the URL.
     expect(read).toContainEqual(['eq', 'host.status', 'scheduled']);
     expect(read).toContainEqual(['eq', 'host.is_round_card', false]);
+  });
+
+  it('without it they are in the list, with the signup closed', async () => {
+    readBy = [{ source_game_id: 'host' }];
+    rows = [
+      { id: 'host', is_round_card: false, signups_closed_at: null },
+      { id: 'card', is_round_card: true, signups_closed_at: null },
+      { id: 'by-hand', is_round_card: true, signups_closed_at: '2026-12-01T10:00:00Z' },
+      { id: 'other', is_round_card: false, signups_closed_at: null },
+    ];
+    const { data } = await getUpcomingClubGames(['c1']);
+    expect(data!.map((r) => [r.id, r.signups_closed_at])).toEqual([
+      ['host', expect.any(String)],
+      ['card', expect.any(String)],
+      ['by-hand', '2026-12-01T10:00:00Z'],
+      ['other', null],
+    ]);
+    expect(names()).not.toContain('not');
+    expect(calls()).not.toContainEqual(['eq', 'is_round_card', false]);
   });
 
   it('a failed read of the matches is a failed list, not a list with cup rounds in it', async () => {

@@ -11,7 +11,7 @@ import { notPastTerminDayFilter } from './terminliste';
  * (#2493).
  */
 export const UPCOMING_CLUB_GAME_SELECT =
-  'id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, created_by, group_id, game_mode, mode_config, hole_segment, hole_from, hole_to, start_type, timezone, courses(name), groups(name)';
+  'id, name, short_id, scheduled_tee_off_at, registration_mode, status, signups_closed_at, signup_deadline, created_by, group_id, game_mode, mode_config, hole_segment, hole_from, hole_to, start_type, timezone, is_round_card, courses(name), groups(name)';
 
 /** The Json/text columns the select narrows with `overrideTypes`. */
 export type UpcomingClubGameFormat = {
@@ -30,7 +30,9 @@ export type UpcomingClubGameFormat = {
  * hides a draft from everyone but its organiser.
  *
  * - `openSignupsOnly` filters closed signups IN the query, so the window isn't
- *   spent on rows the caller drops (#2276).
+ *   spent on rows the caller drops (#2276). A cup round that matches read is
+ *   closed too (#3174). Without the option it is in the list, with
+ *   `signups_closed_at` set.
  * - `excludeCreatedBy` / `excludeIds` leave out the viewer's own rounds and the
  *   ones they are already in or have asked to join.
  * - `teeOffFrom` keeps rounds whose tee-off is at or after that instant (and
@@ -58,8 +60,9 @@ export async function getUpcomingClubGames(
   } = {},
 ) {
   const admin = getAdminClient();
-  // #3174: the coming cup rounds that matches read, played by those in the
-  // matches. A scorecard is left out below, so it need not lengthen the list.
+  // #3174: a cup round that matches read is played by those in the matches, so
+  // its signup is closed (`getGameByShortId`). A scorecard says so itself, and
+  // need not lengthen this list.
   const readBy = await selectAllRowsResult(
     (from, to) =>
       admin
@@ -74,7 +77,8 @@ export async function getUpcomingClubGames(
     'getUpcomingClubGames',
   );
   if (readBy.error) return { data: null, error: readBy.error };
-  const excluded = [...(opts.excludeIds ?? []), ...new Set((readBy.data ?? []).map((row) => row.source_game_id))];
+  const hosts = new Set((readBy.data ?? []).map((row) => row.source_game_id));
+  const excluded = [...(opts.excludeIds ?? []), ...(opts.openSignupsOnly ? hosts : [])];
 
   let query = admin
     .from('games')
@@ -83,9 +87,8 @@ export async function getUpcomingClubGames(
     .eq('status', 'scheduled')
     // A match on another game's strokes is no round of its own (#1441). A built
     // cup round (#3174) has up to 27 per group; they would fill the window.
-    .is('source_game_id', null)
-    .eq('is_round_card', false);
-  if (opts.openSignupsOnly) query = query.is('signups_closed_at', null);
+    .is('source_game_id', null);
+  if (opts.openSignupsOnly) query = query.is('signups_closed_at', null).eq('is_round_card', false);
   if (opts.excludeCreatedBy) query = query.neq('created_by', opts.excludeCreatedBy);
   if (opts.teeOffFrom) query = query.gte('scheduled_tee_off_at', opts.teeOffFrom);
   if (opts.notPastDayAt) query = query.or(notPastTerminDayFilter(opts.notPastDayAt));
@@ -93,5 +96,13 @@ export async function getUpcomingClubGames(
     .order('scheduled_tee_off_at', { ascending: true, nullsFirst: false })
     .limit(opts.limit ?? 50);
   if (excluded.length > 0) limited = limited.not('id', 'in', `(${excluded.join(',')})`);
-  return limited.overrideTypes<Array<UpcomingClubGameFormat>>();
+  const rounds = await limited.overrideTypes<Array<UpcomingClubGameFormat>>();
+  if (rounds.error) return rounds;
+  const now = new Date().toISOString();
+  return {
+    ...rounds,
+    data: rounds.data.map((row) =>
+      row.is_round_card || hosts.has(row.id) ? { ...row, signups_closed_at: row.signups_closed_at ?? now } : row,
+    ),
+  };
 }
