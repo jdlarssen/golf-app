@@ -38,8 +38,9 @@
 --   withdrawn player who kept a seat number would be read next to the four.
 -- - A started minicup can be turned into another format, and its roster is then
 --   under that format's rules. Rule 1 asks again if it is turned back.
--- - A player who leaves a planned minicup while the organiser deletes it can
---   make one of the two fail (deadlock). Nothing wrong is stored.
+-- One case comes from ordinary screens: a player who leaves a planned minicup
+-- while the organiser deletes it can make one of the two fail (deadlock).
+-- Nothing wrong is stored.
 
 -- ── 1. The start ─────────────────────────────────────────────────────────────
 create function public.guard_mini_cup_start()
