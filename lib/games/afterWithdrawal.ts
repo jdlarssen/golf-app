@@ -40,7 +40,8 @@ export async function afterWithdrawal(
 
   try {
     const signupGame = await getGameByShortId(game.short_id);
-    if (!signupGame) return { requestStays, canSignUpAgain: false };
+    // The page has the game already, so no row here is a failed read (logged there).
+    if (!signupGame) return { requestStays, canSignUpAgain: null };
     const facts = await loadSignupFacts(signupGame, userId);
     // As the signup page reads once the player is off the list.
     const view = signupView({
