@@ -62,7 +62,7 @@ async function toTheLast() {
 beforeEach(() => {
   jest.clearAllMocks();
   fetchLeagueSurvey.mockResolvedValue(page('open'));
-  sendLeagueSurvey.mockResolvedValue({ ok: true, state: 'answered' });
+  sendLeagueSurvey.mockResolvedValue({ ok: true });
 });
 
 describe('skjemaet', () => {
@@ -192,19 +192,20 @@ describe('innsendingen', () => {
     expect(screen.getByTestId('survey-forward')).toHaveTextContent('Sender');
     await goBack();
     at(TOTAL);
-    await act(async () => finish({ ok: true, state: 'answered' }));
+    await act(async () => finish({ ok: true }));
     expect(screen.getByTestId('survey-receipt')).toBeTruthy();
   });
 
   it.each([
-    ['closed', 'survey-closed'],
-    ['not_found', 'league-not-found'],
-  ] as const)('serveren sier %s: skjermen sier det samme', async (state, id) => {
-    sendLeagueSurvey.mockResolvedValueOnce({ ok: true, state });
+    ['closed', 'Svarene ble ikke lagret, fordi skjemaet er stengt.'],
+    ['not_participant', 'Svarene ble ikke lagret, fordi du ikke kan svare på dette skjemaet lenger.'],
+  ] as const)('avvist (%s): skjermen sier at ingenting ble lagret, og skjemaet står', async (reason, text) => {
+    sendLeagueSurvey.mockResolvedValueOnce({ ok: false, reason });
     await open();
     await toTheLast();
     await press('survey-forward');
-    expect(screen.getByTestId(id)).toBeTruthy();
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.getByTestId('survey-form')).toBeTruthy();
   });
 });
 
