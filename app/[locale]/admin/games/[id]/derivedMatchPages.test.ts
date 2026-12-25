@@ -9,6 +9,11 @@ vi.mock('next/server', async (original) => ({ ...(await original<typeof import('
 const { client } = vi.hoisted(() => ({ client: { current: null as unknown } }));
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => client.current }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => client.current }));
+// Its own reads would take the answers meant for the page.
+vi.mock('@/lib/games/startScheduledGameCore', async (original) => ({
+  ...(await original<typeof import('@/lib/games/startScheduledGameCore')>()),
+  readStartBlock: async () => null,
+}));
 vi.mock('@/lib/admin/auth', () => ({
   requireAdmin: async () => ({ userId: 'admin' }),
   requireAdminOrCreator: async () => ({ userId: 'org', isAdmin: false }),
