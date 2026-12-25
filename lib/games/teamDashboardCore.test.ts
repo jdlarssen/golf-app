@@ -133,14 +133,14 @@ beforeEach(() => {
 
 describe('remove and resend follow the captaincy (#2358)', () => {
   const NEW_CAPTAIN_ID = '99999999-9999-4999-8999-999999999999';
-  const childRow = (): QueryResult => ({
+  const childRow = (status = 'approved'): QueryResult => ({
     data: {
       id: CHILD_REQUEST_ID,
       game_id: GAME_ID,
       user_id: MATE_ID,
       team_request_id: CAPTAIN_REQUEST_ID,
       team_name: 'Bjørka',
-      status: 'approved',
+      status,
     },
     error: null,
   });
@@ -159,13 +159,13 @@ describe('remove and resend follow the captaincy (#2358)', () => {
     expect(calls('game_registration_requests', 'delete')).toHaveLength(0);
   });
 
-  it('the current captain removes a teammate: roster row, then request, then a notice', async () => {
+  it('the current captain removes a teammate: request, then roster row, then a notice', async () => {
     adminMock = buildSupabaseMock([
       childRow(),
       captainRow(NEW_CAPTAIN_ID),
+      { data: [{ id: CHILD_REQUEST_ID }], error: null }, // request delete .select()
       { data: { team_number: 2 }, error: null }, // captain's roster row
       { data: null, error: null }, // game_players delete
-      { data: [{ id: CHILD_REQUEST_ID }], error: null }, // request delete .select('id')
     ]);
     expect(await removeTeamMemberCore(NEW_CAPTAIN_ID, input)).toEqual({ ok: true });
     expect(calls('game_players', 'delete')).toHaveLength(1);
@@ -213,9 +213,9 @@ describe('remove and resend follow the captaincy (#2358)', () => {
     adminMock = buildSupabaseMock([
       { data: { ...(childRow().data as object), status: 'rejected', decided_by_user_id: MATE_ID }, error: null },
       captainRow(CAPTAIN_ID),
+      { data: [{ id: CHILD_REQUEST_ID }], error: null },
       { data: { team_number: 2 }, error: null },
       { data: null, error: null }, // game_players delete (matches nothing on team 7)
-      { data: [{ id: CHILD_REQUEST_ID }], error: null },
     ]);
     expect(await removeTeamMemberCore(CAPTAIN_ID, input)).toEqual({ ok: true });
     expect(filtersAfter('game_players', 'delete')).toEqual([
@@ -235,23 +235,29 @@ describe('remove and resend follow the captaincy (#2358)', () => {
     adminMock = buildSupabaseMock([
       childRow(),
       captainRow(CAPTAIN_ID, 'pending'),
-      { data: null, error: null }, // no roster row for the captain
       { data: [{ id: CHILD_REQUEST_ID }], error: null },
+      { data: null, error: null }, // no roster row for the captain
     ]);
     expect(await removeTeamMemberCore(CAPTAIN_ID, input)).toEqual({ ok: true });
     expect(calls('game_players', 'delete')).toEqual([]);
   });
 
-  it('p17: the request delete matches 0 rows → db_error, no notice', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('#3192: the teammate answered in the meantime → team_changed, the seat stays, no notice', async () => {
     adminMock = buildSupabaseMock([
-      childRow(),
+      childRow('pending'),
       captainRow(CAPTAIN_ID),
-      { data: { team_number: 2 }, error: null },
-      { data: null, error: null },
-      { data: [], error: null },
+      { data: [], error: null }, // the request is not pending any more
     ]);
+    expect(await removeTeamMemberCore(CAPTAIN_ID, input)).toEqual({ ok: false, error: 'team_changed' });
+    expect(calls('game_players', 'delete')).toEqual([]);
+    expect(notifyMock).not.toHaveBeenCalled();
+  });
+
+  it('the request cannot be deleted → db_error, the seat stays', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    adminMock = buildSupabaseMock([childRow(), captainRow(CAPTAIN_ID), { data: null, error: DB_ERR }]);
     expect(await removeTeamMemberCore(CAPTAIN_ID, input)).toEqual({ ok: false, error: 'db_error' });
+    expect(calls('game_players', 'delete')).toEqual([]);
     expect(notifyMock).not.toHaveBeenCalled();
   });
 
@@ -277,25 +283,34 @@ describe('remove and resend follow the captaincy (#2358)', () => {
     expect(notifyInvitedToTeamMock).not.toHaveBeenCalled();
   });
 
-  it('#2223: the roster row cannot be deleted → db_error, the request untouched', async () => {
+  it('#2223: the roster row cannot be deleted → db_error, the request is put back as it was', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    const whole = { id: CHILD_REQUEST_ID, user_id: MATE_ID, status: 'approved', message: 'hei', created_at: '2026-12-01T10:00:00Z' };
     adminMock = buildSupabaseMock([
       childRow(),
       captainRow(CAPTAIN_ID),
+      { data: [whole], error: null }, // the request delete returns the whole row
       { data: { team_number: 2 }, error: null },
       { data: null, error: DB_ERR },
+      { data: [{ id: CHILD_REQUEST_ID }], error: null }, // put back
     ]);
     expect(await removeTeamMemberCore(CAPTAIN_ID, input)).toEqual({ ok: false, error: 'db_error' });
-    expect(calls('game_registration_requests', 'delete')).toEqual([]);
+    expect(calls('game_registration_requests', 'insert').map((c) => c.args[0])).toEqual([whole]);
     expect(notifyMock).not.toHaveBeenCalled();
   });
 
   it('resend: the captain nudges the teammate with the team name', async () => {
-    adminMock = buildSupabaseMock([childRow(), captainRow(CAPTAIN_ID), CAPTAIN_DISPLAY]);
+    adminMock = buildSupabaseMock([childRow('pending'), captainRow(CAPTAIN_ID), CAPTAIN_DISPLAY]);
     expect(await resendTeamInviteCore(CAPTAIN_ID, input)).toEqual({ ok: true });
     expect(notifyInvitedToTeamMock).toHaveBeenCalledWith(
       expect.objectContaining({ recipientUserId: MATE_ID, teamRequestId: CAPTAIN_REQUEST_ID, teamName: 'Bjørka' }),
     );
+  });
+
+  it.each(['approved', 'rejected', 'withdrawn'])('#3192: resend to a teammate who is %s → team_changed, nothing sent', async (status) => {
+    adminMock = buildSupabaseMock([childRow(status), captainRow(CAPTAIN_ID)]);
+    expect(await resendTeamInviteCore(CAPTAIN_ID, input)).toEqual({ ok: false, error: 'team_changed' });
+    expect(notifyInvitedToTeamMock).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -953,6 +968,26 @@ describe('loadTeamDashboard', () => {
     const view = await loadTeamDashboard(SHORT_ID, CAPTAIN_ID);
     if (view.kind !== 'captain') throw new Error(`expected captain, got ${view.kind}`);
     expect(view.members.map((m) => m.userId)).toEqual([MATE_ID]);
+  });
+
+  it('#3192: marks the teammate somebody else turned down, not the one who said no', async () => {
+    const row = { status: 'rejected', is_team_captain: false, team_name: 'Lag A', team_request_id: CAPTAIN_REQUEST_ID };
+    adminMock = buildSupabaseMock([
+      myRow({}),
+      {
+        data: [
+          { id: CAPTAIN_REQUEST_ID, user_id: CAPTAIN_ID, status: 'approved', is_team_captain: true, team_name: 'Lag A', team_request_id: null, decided_by_user_id: null },
+          { ...row, id: CHILD_REQUEST_ID, user_id: MATE_ID, decided_by_user_id: MATE_ID },
+          { ...row, id: OLD_REQUEST_ID, user_id: FRIEND_ID, decided_by_user_id: 'organiser' },
+        ],
+        error: null,
+      },
+      { data: [], error: null },
+      { data: [], error: null },
+    ]);
+    const view = await loadTeamDashboard(SHORT_ID, CAPTAIN_ID);
+    if (view.kind !== 'captain') throw new Error(`expected captain, got ${view.kind}`);
+    expect(view.members.map((m) => [m.userId, m.turnedDown])).toEqual([[MATE_ID, undefined], [FRIEND_ID, true]]);
   });
 
   it('audit 2026-11-20: a failed seat read throws instead of showing everyone', async () => {
