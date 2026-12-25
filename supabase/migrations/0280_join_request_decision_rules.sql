@@ -3,8 +3,10 @@
 -- #3192 - three rules for requests to join a club or a game.
 --
 --   1. A withdrawn or rejected request is closed: it does not change. A request
---      waits for an answer once, from when it is sent; whoever wants in after
---      that asks again, and the server opens the request then.
+--      waits for an answer once, from when it is sent. When the person may ask
+--      again, the server opens the request: in a club after a withdrawal or a
+--      rejection, in a game after the player's own withdrawal. A rejection in a
+--      game stands.
 --      (group_join_requests and game_registration_requests)
 --   2. A player who sends a request to join a game sets the game, themself and
 --      the message. Times, the decision, the team and the host are the server's.
@@ -17,7 +19,9 @@
 --
 -- WHERE THE RULES LIVE (trap #3, #4): 1 and 3 in the BEFORE UPDATE guards from
 -- 0278, one per table. 2 in a BEFORE INSERT guard, the way 0255 does it for
--- group_join_requests: the server's values are written over, not refused.
+-- group_join_requests: values that are the server's are written over. A host
+-- (brought_by_user_id) never gets that far for a player who is not a guest:
+-- guard_brought_guest (0230) runs first and refuses the row.
 --
 -- WHAT DOES NOT CHANGE: 0278's rule, withdrawing one's own waiting request,
 -- decide_join_request, the organiser's decision, closing an approved request,
