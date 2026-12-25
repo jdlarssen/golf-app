@@ -26,7 +26,9 @@ vi.mock('@/i18n/navigation', () => ({
   redirect: (arg: { href: string; locale?: string }) => redirectMock(arg),
 }));
 
+import { SENDING_LEASE_MS } from '@/lib/league/leagueSurveyStore';
 import { finishLeagueSurveySendAction, remindLeagueSurveyAction, sendLeagueSurveyAction } from './actions';
+import { maxDuration } from './page';
 
 const LEAGUE = '44444444-4444-4444-8444-444444444444';
 const PAGE = `/admin/liga/${LEAGUE}/sporreskjema`;
@@ -83,5 +85,11 @@ describe('the questionnaire, sent and reminded by the admin', () => {
   it('sends nothing for a broken league id', async () => {
     await expect(run(sendLeagueSurveyAction, 'nei')).resolves.toBe('/admin/liga');
     expect(open).not.toHaveBeenCalled();
+  });
+});
+
+describe('the lock on a send', () => {
+  it('outlives the longest the server may run, so a send still going is never taken up by another', () => {
+    expect(SENDING_LEASE_MS).toBeGreaterThan(maxDuration * 1000);
   });
 });

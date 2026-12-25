@@ -72,16 +72,29 @@ export const SURVEY_OPEN_DAYS = 14;
 /** The questionnaire is sent once the league is over. The page and the sender both ask here. */
 export const canSendSurvey = (leagueStatus: string): boolean => leagueStatus === 'finished';
 
-/** With fewer answers than this it is too easy to see who wrote what. Then none are shown. */
+/**
+ * With fewer answers than this it is too easy to see who wrote what. A global
+ * admin reads the answers, so their own never counts towards it.
+ */
 export const SURVEY_MIN_ANSWERS = 3;
 
+/** An answer sent right before the deadline is in the base by then, whichever clock closed it. */
+export const SURVEY_SETTLE_MS = 60 * 1000;
+
 /**
- * Why the admin does not get the answers yet, `null` when they are shown. The
- * players are promised this before they answer (`leagueSurvey.privacy`).
+ * Why the admin does not get the answers yet, `null` when they are shown.
+ * `answered` is without the global admins' own. The players are promised this
+ * before they answer (`leagueSurvey.privacy`).
  */
-export function surveyAnswersHeld(isOpen: boolean, answered: number): 'open' | 'few' | null {
-  if (isOpen) return 'open';
-  return answered < SURVEY_MIN_ANSWERS ? 'few' : null;
+export function surveyAnswersHeld(
+  closesAt: string,
+  answered: number,
+  now: number,
+): 'open' | 'soon' | 'few' | null {
+  const closedFor = now - Date.parse(closesAt);
+  if (closedFor < 0) return 'open';
+  if (answered < SURVEY_MIN_ANSWERS) return 'few';
+  return closedFor < SURVEY_SETTLE_MS ? 'soon' : null;
 }
 
 export type SurveyAnswers = Partial<Record<SurveyQuestionKey, number | string>>;

@@ -3,6 +3,7 @@ import type { getAdminClient } from '@/lib/supabase/admin';
 import { firstName } from '@/lib/firstName';
 import { formatOsloDateTimeLocal, parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
 import {
+  enoughSurveyPlayers,
   isSending,
   listSurveyNotices,
   listSurveyReceipts,
@@ -30,7 +31,8 @@ import type { NotificationPayload } from './types';
 //
 // Unlike the round's messages, the mail goes to everyone who is away, with a
 // push device or not: an older app has no screen for the questionnaire, and the
-// link in the mail opens the web page.
+// link in the mail opens the web page. It does not go to whoever has turned off
+// mail about Tørny (`product_updates_unsubscribed_at`): they get the varsel only.
 
 type AdminClient = ReturnType<typeof getAdminClient>;
 
@@ -47,7 +49,12 @@ export type SurveySendResult =
       ok: false;
       error:
         | 'not_finished'
+        /** Too few can answer for the answers ever to be shown. */
+        | 'too_few'
+        /** Everyone has answered, or has been told. */
         | 'no_recipients'
+        /** Someone has not got the first notice, and the reminder goes only once. */
+        | 'first_unsent'
         | 'already_sent'
         /** Another send is under way. */
         | 'sending'
@@ -68,8 +75,7 @@ export function surveyClosesAt(now: number): string {
 export async function openLeagueSurvey(admin: AdminClient, leagueId: string, now: number): Promise<SurveySendResult> {
   const league = await readLeague(admin, leagueId);
   if (!canSendSurvey(league.status)) return { ok: false, error: 'not_finished' };
-  const recipients = await listSurveyRecipients(admin, leagueId);
-  if (recipients.length === 0) return { ok: false, error: 'no_recipients' };
+  if (!enoughSurveyPlayers(await listSurveyRecipients(admin, leagueId))) return { ok: false, error: 'too_few' };
 
   const at = new Date(now).toISOString();
   const { data: survey, error } = await admin
@@ -91,14 +97,18 @@ export async function openLeagueSurvey(admin: AdminClient, leagueId: string, now
 /** Reminds, once, the players who have not answered. Throws on a failed read or write. */
 export async function remindLeagueSurvey(admin: AdminClient, leagueId: string, now: number): Promise<SurveySendResult> {
   const league = await readLeague(admin, leagueId);
-  const [players, receipts, current] = await Promise.all([
+  const [players, receipts, notices, current] = await Promise.all([
     listSurveyRecipients(admin, leagueId),
     listSurveyReceipts(admin, leagueId),
+    listSurveyNotices(admin, leagueId),
     readSurvey(admin, leagueId),
   ]);
   const refused = whyNotNow(current, now) ?? (current?.reminder_sent_at ? 'already_sent' : null);
   if (refused) return { ok: false, error: refused };
-  if (players.every((id) => receipts.has(id))) return { ok: false, error: 'no_recipients' };
+  if (players.ids.every((id) => receipts.ids.has(id))) return { ok: false, error: 'no_recipients' };
+  if (noticesDue(players.ids, receipts.ids, notices, null).invites.length > 0) {
+    return { ok: false, error: 'first_unsent' };
+  }
 
   const at = new Date(now).toISOString();
   const { data, error } = await admin
@@ -157,7 +167,7 @@ async function deliver(
       listSurveyReceipts(admin, leagueId),
       listSurveyNotices(admin, leagueId),
     ]);
-    const due = noticesDue(players, receipts, notices, survey.reminder_sent_at);
+    const due = noticesDue(players.ids, receipts.ids, notices, survey.reminder_sent_at);
     if (due.invites.length + due.reminders.length === 0) return { ok: false, error: 'no_recipients' };
 
     const payload = { league_id: leagueId, league_name: leagueName, closes_at: survey.closes_at };
@@ -236,7 +246,13 @@ async function tellPlayers(
   return { sent, mailed };
 }
 
-type MailUser = { id: string; email: string | null; name: string | null; locale: string | null };
+type MailUser = {
+  id: string;
+  email: string | null;
+  name: string | null;
+  locale: string | null;
+  product_updates_unsubscribed_at: string | null;
+};
 
 /** Returns how many mails went. Never throws: the varsler have landed whatever happens here. */
 async function mailAwayPlayers(
@@ -248,14 +264,16 @@ async function mailAwayPlayers(
   for (const ids of chunkIds(away)) {
     const { data, error } = await admin
       .from('users')
-      .select('id, email, name, locale')
+      .select('id, email, name, locale, product_updates_unsubscribed_at')
       .in('id', ids)
       .returns<MailUser[]>();
     if (error) {
       console.error(`[${LOG_PREFIX}] mail addresses failed`, error);
       continue;
     }
-    const toMail = (data ?? []).flatMap((user) => (user.email ? [{ ...user, email: user.email }] : []));
+    const toMail = (data ?? []).flatMap((user) => 
+      user.email && user.product_updates_unsubscribed_at === null ? [{ ...user, email: user.email }] : [],
+    );
     const results = await Promise.allSettled(
       toMail.map((user) =>
         sendLeagueSurveyNotification({

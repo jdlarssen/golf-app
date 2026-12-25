@@ -9029,7 +9029,7 @@
     "sendButton": "Send to {count, plural, one {# player} other {# players}}",
     "sending": "Sending",
     "notFinished": "You can send the questionnaire once the league is finished.",
-    "noRecipients": "No players have an account to answer from.",
+    "tooFew": "The league has too few players. At least {min} must be able to answer, not counting an administrator. Otherwise you will never see the answers.",
     "questionsHeading": "The questions",
     "kinds": {
       "text": "Text",
@@ -9040,7 +9040,8 @@
     "closedOn": "Closed {closesAt, date, ::dMMMM}",
     "held": {
       "open": "You see the answers when the questionnaire has closed. It closes {closesAt, date, ::dMMMM}, or when the last player answers.",
-      "few": "The answers are not shown when fewer than {min} have answered. It would be too easy to see who wrote what."
+      "soon": "The questionnaire closed just now. Reload the page in a minute to see the answers.",
+      "few": "The answers are not shown when fewer than {min} have answered, not counting an administrator. It would be too easy to see who wrote what."
     },
     "waiting": "{count, plural, one {# player has} other {# players have}} not got the notification.",
     "finishButton": "Send to the rest",
@@ -9056,7 +9057,9 @@
     },
     "errors": {
       "not_finished": "Finish the league before you send the questionnaire.",
+      "too_few": "The league has too few players for you to see the answers.",
       "no_recipients": "There is nobody to send to.",
+      "first_unsent": "Some players have not got the first notification. Tap “Send to the rest” before you send the reminder.",
       "already_sent": "This has already been sent.",
       "sending": "The questionnaire is being sent. Wait two minutes and look here again.",
       "not_open": "The questionnaire is not open.",

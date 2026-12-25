@@ -55,13 +55,13 @@ function BeforeSending({ leagueId, view, t, tSurvey }: {
   tSurvey: Awaited<ReturnType<typeof getTranslations<'leagueSurvey'>>>;
 }) {
   const count = view.recipients;
-  const blocked = !view.canSend ? 'notFinished' : count === 0 ? 'noRecipients' : null;
+  const blocked = !view.canSend ? 'notFinished' : !view.enoughPlayers ? 'tooFew' : null;
   return (
     <>
       <Card className="mb-7">
         {blocked ? (
           <p className="text-[15px] leading-normal text-muted" data-testid="survey-blocked">
-            {t(blocked)}
+            {t(blocked, { min: SURVEY_MIN_ANSWERS })}
           </p>
         ) : (
           <form action={sendLeagueSurveyAction}>
@@ -100,7 +100,8 @@ function AfterSending({ leagueId, view, survey, t }: {
   t: T;
 }) {
   const { closesAt, isOpen, remindedAt, waiting } = survey;
-  const canRemind = isOpen && remindedAt === null && view.answered < view.recipients;
+  // The reminder goes once, so the first notice has to have reached everyone.
+  const canRemind = isOpen && remindedAt === null && waiting === 0 && view.answered < view.recipients;
   return (
     <Card className="mb-7">
       <h2 className="font-serif text-2xl font-medium leading-[1.3] tracking-tight text-text" data-testid="survey-answered">

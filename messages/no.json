@@ -9030,7 +9030,7 @@
     "sendButton": "Send til {count, plural, one {# deltaker} other {# deltakere}}",
     "sending": "Sender",
     "notFinished": "Du kan sende skjemaet når ligaen er avsluttet.",
-    "noRecipients": "Ingen deltakere har en konto å svare fra.",
+    "tooFew": "Ligaen har for få deltakere. Minst {min} må kunne svare, uten å telle administrator. Ellers får du aldri se svarene.",
     "questionsHeading": "Spørsmålene",
     "kinds": {
       "text": "Tekst",
@@ -9041,7 +9041,8 @@
     "closedOn": "Stengte {closesAt, date, ::dMMMM}",
     "held": {
       "open": "Du ser svarene når skjemaet er stengt. Det stenger {closesAt, date, ::dMMMM}, eller når den siste deltakeren svarer.",
-      "few": "Svarene vises ikke når færre enn {min} har svart. Da er det for lett å se hvem som skrev hva."
+      "soon": "Skjemaet stengte nå nettopp. Last siden på nytt om ett minutt, så ser du svarene.",
+      "few": "Svarene vises ikke når færre enn {min} har svart, uten å telle administrator. Da er det for lett å se hvem som skrev hva."
     },
     "waiting": "{count, plural, one {# deltaker har} other {# deltakere har}} ikke fått varselet.",
     "finishButton": "Send til resten",
@@ -9057,7 +9058,9 @@
     },
     "errors": {
       "not_finished": "Avslutt ligaen før du sender skjemaet.",
+      "too_few": "Ligaen har for få deltakere til at du får se svarene.",
       "no_recipients": "Det er ingen å sende til.",
+      "first_unsent": "Noen har ikke fått det første varselet. Trykk «Send til resten» før du sender påminnelsen.",
       "already_sent": "Dette er alt sendt.",
       "sending": "Skjemaet sendes nå. Vent to minutter og se her igjen.",
       "not_open": "Skjemaet er ikke åpent.",

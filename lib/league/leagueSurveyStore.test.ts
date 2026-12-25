@@ -7,7 +7,11 @@ import { createAdminClientMock, type QueryOp, type QueryResponse } from '@/lib/s
 vi.mock('server-only', () => ({}));
 
 const LEAGUE = '44444444-4444-4444-8444-444444444444';
-const account = (id: string, extra = {}) => ({ user_id: id, users: { is_guest: false, deleted_at: null, ...extra } });
+const account = (id: string, extra = {}) => ({
+  user_id: id,
+  users: { is_guest: false, deleted_at: null, is_admin: false, ...extra },
+});
+const receipt = (id: string, is_admin = false) => ({ user_id: id, users: { is_admin } });
 
 const CLOSES_AT = '2027-04-11T21:59:00+00:00';
 const NOW = Date.parse('2027-04-01T10:00:00Z');
@@ -35,7 +39,7 @@ beforeEach(() => {
     league_players: {
       data: [account('a'), account('b'), account('gjest', { is_guest: true }), account('borte', { deleted_at: '2027-01-01' })],
     },
-    league_survey_receipts: { data: [{ user_id: 'a' }] },
+    league_survey_receipts: { data: [receipt('a')] },
     notifications: { data: [invited('a'), invited('b')] },
     league_survey_answers: answersInBase(1),
   };
@@ -46,6 +50,7 @@ describe('loadAdminSurvey', () => {
     await expect(load()).resolves.toEqual({
       leagueName: 'Vinterligaen',
       canSend: true,
+      enoughPlayers: false,
       survey: { closesAt: CLOSES_AT, isOpen: true, remindedAt: null, waiting: 0 },
       recipients: 2,
       answered: 1,
@@ -71,8 +76,40 @@ describe('loadAdminSurvey', () => {
     expect(answerReads()).toEqual(['id', 'id', 'answers']);
   });
 
+  it('the admin\'s own answer is not one of the three: with it, four are needed', async () => {
+    tables.league_surveys = closed;
+    tables.league_survey_receipts = { data: [receipt('admin', true), receipt('a'), receipt('b')] };
+    tables.league_survey_answers = answersInBase(3);
+    await expect(load()).resolves.toMatchObject({ answered: 3, held: 'few', answers: [] });
+    expect(answerReads()).toEqual(['id']);
+    tables.league_survey_receipts = { data: [receipt('admin', true), receipt('a'), receipt('b'), receipt('c')] };
+    tables.league_survey_answers = answersInBase(4);
+    await expect(load()).resolves.toMatchObject({ answered: 4, held: null });
+  });
+
+  it('waits a minute after it closed, so an answer on its way in has landed', async () => {
+    const closedFor = (ms: number) => ({
+      data: { closes_at: new Date(NOW - ms).toISOString(), reminder_sent_at: null, sending_since: null },
+    });
+    tables.league_survey_answers = answersInBase(3);
+    tables.league_surveys = closedFor(59_000);
+    await expect(load()).resolves.toMatchObject({ survey: { isOpen: false }, held: 'soon', answers: [] });
+    expect(answerReads()).toEqual(['id']);
+    tables.league_surveys = closedFor(60_000);
+    await expect(load()).resolves.toMatchObject({ held: null });
+  });
+
+  it.each([
+    ['3 players', [account('a'), account('b'), account('c')], true],
+    ['2 players and the admin', [account('a'), account('b'), account('admin', { is_admin: true })], false],
+    ['2 players and a guest', [account('a'), account('b'), account('gjest', { is_guest: true })], false],
+  ])('can the answers ever be shown: %s', async (_name, data, enoughPlayers) => {
+    tables.league_players = { data };
+    await expect(load()).resolves.toMatchObject({ enoughPlayers });
+  });
+
   it('an answer from a player who has left counts, so the number never falls below the answers', async () => {
-    tables.league_survey_receipts = { data: [{ user_id: 'fjernet' }] };
+    tables.league_survey_receipts = { data: [receipt('fjernet')] };
     await expect(load()).resolves.toMatchObject({ answered: 1, recipients: 3 });
     // A deleted account has no receipt left either.
     tables.league_survey_receipts = { data: [] };

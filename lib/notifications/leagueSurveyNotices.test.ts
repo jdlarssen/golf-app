@@ -16,7 +16,7 @@ const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
 
 type Survey = { opened_at: string; closes_at: string; question_set: string; reminder_sent_at: string | null; sending_since: string | null };
-type Player = { user_id: string; users: { is_guest: boolean; deleted_at: string | null } | null };
+type Player = { user_id: string; users: { is_guest: boolean; deleted_at: string | null; is_admin: boolean } | null };
 let db: {
   status: string;
   players: Player[];
@@ -25,11 +25,12 @@ let db: {
   inbox: { user_id: string; created_at: string; payload: { reminder: boolean } }[];
   readError: string | null;
   usersReadError: boolean;
+  unsubscribed: string[];
 };
 
 const player = (user_id: string, over: Partial<NonNullable<Player['users']>> = {}): Player => ({
   user_id,
-  users: { is_guest: false, deleted_at: null, ...over },
+  users: { is_guest: false, deleted_at: null, is_admin: false, ...over },
 });
 
 function respond(op: QueryOp): QueryResponse {
@@ -40,13 +41,21 @@ function respond(op: QueryOp): QueryResponse {
     case 'league_players':
       return { data: db.players };
     case 'league_survey_receipts':
-      return { data: db.receipts.map((user_id) => ({ user_id })) };
+      return { data: db.receipts.map((user_id) => ({ user_id, users: { is_admin: false } })) };
     case 'notifications':
       return { data: db.inbox };
     case 'users': {
       if (db.usersReadError) return { error: { message: 'connection reset' } };
       const ids = op.filters.find((f) => f.op === 'in')!.value as string[];
-      return { data: ids.map((id) => ({ id, email: `${id}@example.test`, name: `${id} Etternavn`, locale: null })) };
+      return {
+        data: ids.map((id) => ({
+          id,
+          email: `${id}@example.test`,
+          name: `${id} Etternavn`,
+          locale: null,
+          product_updates_unsubscribed_at: db.unsubscribed.includes(id) ? '2027-01-01T00:00:00+00:00' : null,
+        })),
+      };
     }
     case 'league_surveys':
       return respondSurvey(op);
@@ -120,6 +129,7 @@ beforeEach(() => {
     inbox: [],
     readError: null,
     usersReadError: false,
+    unsubscribed: [],
   };
 });
 afterEach(() => {
@@ -170,15 +180,16 @@ describe('openLeagueSurvey', () => {
   });
 
   it('a guest and a deleted account get nothing', async () => {
-    db.players = [player('kari'), player('gjest', { is_guest: true }), player('slettet', { deleted_at: '2027-01-01' })];
-    await expect(open()).resolves.toMatchObject({ sent: 1 });
-    expect(told()).toEqual(['kari']);
+    db.players.push(player('gjest', { is_guest: true }), player('slettet', { deleted_at: '2027-01-01' }));
+    await expect(open()).resolves.toMatchObject({ sent: 3 });
+    expect(told()).toEqual(['kari', 'per', 'ola']);
   });
 
   it.each([
     ['a draft', () => { db.status = 'draft'; }, 'not_finished'],
     ['a league that is still being played', () => { db.status = 'active'; }, 'not_finished'],
-    ['a league without players', () => { db.players = []; }, 'no_recipients'],
+    ['a league without players', () => { db.players = []; }, 'too_few'],
+    ['two players and the admin', () => { db.players[2] = player('admin', { is_admin: true }); }, 'too_few'],
   ])('%s: nothing is opened', async (_name, arrange, error) => {
     arrange();
     await expect(open()).resolves.toEqual({ ok: false, error });
@@ -209,6 +220,13 @@ describe('openLeagueSurvey', () => {
     expect(mailed()).toEqual(['kari@example.test', 'ola@example.test']);
     expect(mailMock.mock.calls[0]![0]).toMatchObject({ playerFirstName: 'kari', payload: { reminder: false } });
     expect(fake.ops.map((op) => op.table)).not.toContain('push_subscriptions');
+  });
+
+  it('no mail to a player who has turned such mail off, but the varsel comes', async () => {
+    notifyMock.mockResolvedValue({ inserted: true, shouldAlsoSendMail: true });
+    db.unsubscribed = ['per'];
+    await expect(open()).resolves.toEqual({ ok: true, sent: 3, mailed: 2 });
+    expect(mailed()).toEqual(['kari@example.test', 'ola@example.test']);
   });
 
   it.each([
@@ -308,6 +326,16 @@ describe('remindLeagueSurvey', () => {
     db.receipts = ['kari', 'per', 'ola'];
     await expect(remind()).resolves.toEqual({ ok: false, error: 'no_recipients' });
     expect(db.survey!.reminder_sent_at).toBeNull();
+  });
+
+  it('someone has not got the first notice: nothing is sent, and the reminder is not used up', async () => {
+    db.inbox = db.inbox.filter((row) => row.user_id !== 'ola');
+    await expect(remind()).resolves.toEqual({ ok: false, error: 'first_unsent' });
+    expect(told()).toEqual([]);
+    expect(db.survey!.reminder_sent_at).toBeNull();
+    // Whoever has answered needs no notice.
+    db.receipts = ['ola'];
+    await expect(remind()).resolves.toMatchObject({ ok: true, sent: 2 });
   });
 
   it('after the deadline: nothing is sent', async () => {
