@@ -111,9 +111,10 @@ export function teamMetaLine(team: AppTeamPageTeam): string {
   return [team.game.name, own].join(' · ');
 }
 
-/** Raden på runden og påmeldingen: «Laget ditt · 2 av 3 har svart ja». */
+/** Raden på runden og påmeldingen: «Laget ditt · 2 av 3 har svart ja». Et avslått lag har ingen tall (#3192). */
 export function teamLinkLine(team: Pick<AppTeamPageTeam, 'game' | 'captain' | 'members'>): string {
-  return `${TEAM_PAGE_TEXT.yourTeam} · ${teamProgressLine(team)}`;
+  const line = isClosedTeam(team) ? TEAM_PAGE_TEXT.metaCaptainOut : teamProgressLine(team);
+  return `${TEAM_PAGE_TEXT.yourTeam} · ${line}`;
 }
 
 /** Lagnavnet, eller rundens navn når laget ikke har noe. */
