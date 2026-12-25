@@ -451,6 +451,9 @@ describe('runFinishPipeline — the tail', () => {
       course_id: 'course-1',
       game_mode: 'best_ball',
       mode_config: { kind: 'best_ball', team_size: 2, teams_count: 4 },
+      hole_from: 1,
+      hole_to: 18,
+      source_game_id: 'round-card',
     });
     expect(persistResultSummariesMock).toHaveBeenCalledWith({
       id: GAME_ID,
@@ -643,6 +646,7 @@ describe('runFinishPipelineForGame', () => {
         mode_config: { kind: 'best_ball', team_size: 2, teams_count: 4 },
         hole_from: 1,
         hole_to: 18,
+        source_game_id: 'round-card',
         users: { name: 'Kari Nordmann' },
         ...overrides,
       },
@@ -659,6 +663,11 @@ describe('runFinishPipelineForGame', () => {
     const result = await runFinishPipelineForGame(client as never, GAME_ID);
 
     expect(result).toEqual({ ran: true });
+    // The mock answers whatever the select asks for, so the column is pinned here.
+    expect(client.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('source_game_id');
+    expect(persistResultSummariesMock).toHaveBeenCalledWith(
+      expect.objectContaining({ source_game_id: 'round-card' }),
+    );
     expect(finishDerivedGamesMock).toHaveBeenCalledWith(client, GAME_ID, ENDED_AT);
     expect(logAdminEventMock).toHaveBeenCalledWith(
       expect.objectContaining({ actorId: 'creator-1', actorName: 'Kari Nordmann' }),

@@ -14,6 +14,7 @@ import {
   type ScoreRow,
 } from '@/lib/supabase/queryFragments';
 import { computeLeaderboard } from '@/lib/scoring';
+import { buildModeResultFromData } from '@/lib/scoring/buildModeResultFromData';
 import { buildUniformContext } from '@/lib/scoring/context/buildUniformContext';
 import {
   isStablefordFamily,
@@ -215,6 +216,10 @@ export async function buildGameFinishedRecipients(
     league_round_id?: string | null;
     /** #3174: a cup group's scorecard. Nobody wins it, so the neutral line. */
     is_round_card?: boolean;
+    hole_from: number;
+    hole_to: number;
+    /** #3174: the card a match reads its strokes from; `null` = its own rows. */
+    source_game_id: string | null;
   },
 ): Promise<FinishedMailRecipient[]> {
   // Felles fetch: hent game_players med email + course_handicap + team_number.
@@ -475,25 +480,37 @@ async function buildMatchplayRecipients(
     course_id: string;
     game_mode: GameMode;
     mode_config: GameModeConfig;
-    league_round_id?: string | null;
+    hole_from: number;
+    hole_to: number;
+    source_game_id: string | null;
   },
   playerRows: RecipientPlayerRow[],
 ): Promise<FinishedMailRecipient[]> {
+  // #3174: a match can read its strokes from a round card, which holds all the
+  // holes. The builder behind `result_summary` counts only the match's own, so
+  // the mail and the saved result can not name different winners.
   const data = await fetchScoresAndHoles(
     supabase,
-    gameId,
+    game.source_game_id ?? gameId,
     game.course_id,
     'buildMatchplayRecipients',
   );
   if (!data) return [];
 
-  const result = computeLeaderboard(
-    rankedLeaderboardInput(gameId, 'singles_matchplay', game.mode_config, playerRows, data),
+  const result = buildModeResultFromData(
+    { ...game, id: gameId },
+    playerRows.map((row) => ({
+      ...row,
+      flight_number: null,
+      users: row.users ? { name: row.users.name, nickname: null } : null,
+    })),
+    data.holes,
+    data.scores,
   );
 
   // Defensive fallback: mode-router returnerte noe annet enn matchplay, eller
   // matchen er ikke avgjort. Send nøytral default copy uten mode-payload.
-  if (result.kind !== 'singles_matchplay' || result.result === null) {
+  if (result?.kind !== 'singles_matchplay' || result.result === null) {
     return neutralRecipients(playerRows);
   }
 

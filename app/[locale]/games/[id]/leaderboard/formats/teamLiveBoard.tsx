@@ -121,7 +121,7 @@ export async function renderTeamLiveBoard(opts: {
             gameId,
             gameMode: game.game_mode,
             modeConfig: game.mode_config,
-            sourceGameId: null,
+            sourceGameId: game.source_game_id,
             players: normalized,
             holesRows,
             scoresRows: scores,

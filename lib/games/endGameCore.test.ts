@@ -898,8 +898,13 @@ describe('endGameCore — post-flip tail', () => {
         course_id: 'course-1',
         game_mode: 'best_ball',
         mode_config: { kind: 'best_ball', team_size: 2, teams_count: 4 },
+        hole_from: 1,
+        hole_to: 18,
+        source_game_id: 'round-card',
       },
     );
+    // The mock answers whatever the select asks for, so the column is pinned here.
+    expect(client.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('source_game_id');
     expect(persistResultSummariesMock).toHaveBeenCalledWith({
       id: GAME_ID,
       game_mode: 'best_ball',
