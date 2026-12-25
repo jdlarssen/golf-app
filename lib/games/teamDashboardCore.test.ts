@@ -197,12 +197,12 @@ describe('remove and resend follow the captaincy (#2358)', () => {
   it.each([
     ['the organiser', '44444444-4444-4444-8444-444444444444'],
     ['nobody named (the round started)', null],
-  ])('a teammate turned down by %s cannot be removed → not_found, nothing written', async (_label, by) => {
+  ])('a teammate turned down by %s cannot be removed → team_changed, nothing written', async (_label, by) => {
     adminMock = buildSupabaseMock([
       { data: { ...(childRow().data as object), status: 'rejected', decided_by_user_id: by }, error: null },
       captainRow(CAPTAIN_ID),
     ]);
-    expect(await removeTeamMemberCore(CAPTAIN_ID, input)).toEqual({ ok: false, error: 'not_found' });
+    expect(await removeTeamMemberCore(CAPTAIN_ID, input)).toEqual({ ok: false, error: 'team_changed' });
     expect(anyWrites()).toEqual([]);
     expect(notifyMock).not.toHaveBeenCalled();
   });
@@ -296,6 +296,9 @@ describe('remove and resend follow the captaincy (#2358)', () => {
     ]);
     expect(await removeTeamMemberCore(CAPTAIN_ID, input)).toEqual({ ok: false, error: 'db_error' });
     expect(calls('game_registration_requests', 'insert').map((c) => c.args[0])).toEqual([whole]);
+    // Every column comes back from the delete, or the put-back would lose some.
+    const del = adminMock.__fromCalls.findIndex((c) => c.method === 'delete');
+    expect(adminMock.__fromCalls.slice(del).find((c) => c.method === 'select')?.args).toEqual(['*']);
     expect(notifyMock).not.toHaveBeenCalled();
   });
 
