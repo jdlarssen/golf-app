@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { GAME_HOME_SELECT } from './gameHomeSelect';
+import { GAME_HOME_JOINS_SELECT, GAME_HOME_SELECT } from './gameHomeSelect';
 
 /**
  * #2164: game-home refetches the game after a visit wins the auto-start flip
@@ -52,5 +54,21 @@ describe('GAME_HOME_SELECT', () => {
 
   it('keeps the tee ratings the course card reads', () => {
     expect(GAME_HOME_SELECT).toMatch(/tee_boxes\([^)]*par_total_ladies[^)]*\)/);
+  });
+});
+
+// #3198: without `nine_holes` a nine-hole course says «Første ni».
+describe('the course and tee joins', () => {
+  it.each([
+    ['the first read', GAME_HOME_JOINS_SELECT],
+    ['the refetch after the auto-start', GAME_HOME_SELECT],
+  ])('%s has the course size and the tee ratings', (_name, select) => {
+    expect(select).toMatch(/courses\([^)]*\bnine_holes\b[^)]*\)/);
+    expect(select).toMatch(/tee_boxes\([^)]*par_total_ladies[^)]*\)/);
+  });
+
+  it('the page reads through it', () => {
+    const page = readFileSync(join(__dirname, 'page.tsx'), 'utf8');
+    expect(page).toContain('.select(GAME_HOME_JOINS_SELECT)');
   });
 });

@@ -111,3 +111,10 @@ const GAME_ROW_COLUMNS: Record<keyof GameRow, string> = {
 };
 
 export const GAME_HOME_SELECT = Object.values(GAME_ROW_COLUMNS).join(', ');
+
+/** The page's first read: the joins above, and the columns `getGameWithPlayers` leaves out. */
+export const GAME_HOME_JOINS_SELECT = [
+  'spectate_token, hcp_allowance_pct, hcp_max_strokes, registration_mode, registration_type, signups_closed_at, signup_deadline',
+  GAME_ROW_COLUMNS.courses,
+  GAME_ROW_COLUMNS.tee_boxes,
+].join(', ');
