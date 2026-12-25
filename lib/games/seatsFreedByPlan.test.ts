@@ -12,22 +12,30 @@ const row = (user_id: string, team_number: number | null = null, withdrawn_at: s
 
 describe('seatsFreedByPlan', () => {
   it('no deletes → 0', () => {
-    expect(seatsFreedByPlan([row('a'), row('b')], [])).toBe(0);
+    expect(seatsFreedByPlan([row('a'), row('b')], [], 2)).toBe(0);
   });
 
   it('each active player outside a team gives back one seat', () => {
-    expect(seatsFreedByPlan([row('a'), row('b'), row('c')], ['a', 'c'])).toBe(2);
+    expect(seatsFreedByPlan([row('a'), row('b'), row('c')], ['a', 'c'], 2)).toBe(2);
   });
 
   it('a withdrawn row holds no seat, so it gives none back', () => {
-    expect(seatsFreedByPlan([row('a', null, '2026-10-01T10:00:00Z')], ['a'])).toBe(0);
+    expect(seatsFreedByPlan([row('a', null, '2026-10-01T10:00:00Z')], ['a'], 2)).toBe(0);
+    expect(seatsFreedByPlan([row('a', 1, '2026-10-01T10:00:00Z')], ['a'], 1)).toBe(0);
   });
 
   it('a removed teammate frees nothing: the team keeps its size', () => {
-    expect(seatsFreedByPlan([row('a', 1), row('b', 1)], ['a'])).toBe(0);
+    expect(seatsFreedByPlan([row('a', 1), row('b', 1)], ['a'], 2)).toBe(0);
+  });
+
+  it('where everyone plays alone the number is a seat, not a team, so a removed player gives one back (#3199)', () => {
+    // A minicup with a cap of 4: four drawn players and a fifth without a seat.
+    const five = [row('a', 1), row('b', 2), row('c', 3), row('d', 4), row('e')];
+    expect(seatsFreedByPlan(five, ['b'], 1)).toBe(1);
+    expect(seatsFreedByPlan(five, ['b', 'e'], 1)).toBe(2);
   });
 
   it('a delete that is not on the prior roster counts nothing', () => {
-    expect(seatsFreedByPlan([row('a')], ['x'])).toBe(0);
+    expect(seatsFreedByPlan([row('a')], ['x'], 1)).toBe(0);
   });
 });
