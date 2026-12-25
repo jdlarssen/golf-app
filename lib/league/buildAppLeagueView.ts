@@ -112,7 +112,7 @@ export function buildAppLeagueView(
       isOrganizer: league.created_by === userId,
       canJoin,
       canLeave,
-      ...(survey ? { survey } : {}),
+      ...(survey ? { survey: { state: survey.state, closesAt: survey.closesAt } } : {}),
     },
   };
 }

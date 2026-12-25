@@ -33,12 +33,15 @@ const isDetailsRead = (op: QueryOp) => op.table === 'league_players' && (op.colu
 /** #3044: the questionnaire and the caller's receipt. */
 let surveyRow: { closes_at: string } | null = null;
 let surveyError: { message: string } | null = null;
+let myAccount = { is_guest: false, deleted_at: null as string | null };
+const isSurveyRead = (op: QueryOp) => op.table === 'league_players' && (op.columns ?? '').includes('is_guest');
 
 function respond(op: QueryOp): QueryResponse {
   if (op.table === 'league_surveys') return { data: surveyRow, error: surveyError };
   if (op.table === 'league_survey_receipts') return { data: null };
   if (op.table === 'leagues') return { data: leagueRow, error: leagueError };
   if (isDetailsRead(op)) return { data: detailRows, error: detailError };
+  if (isSurveyRead(op)) return { data: { leagues: { name: 'Vinterligaen' }, users: myAccount } };
   if (op.table === 'league_players') return { data: myRow };
   throw new Error(`ruta leser ikke ${op.table} med admin-klienten`);
 }
@@ -147,6 +150,7 @@ beforeEach(() => {
   detailError = null;
   surveyRow = null;
   surveyError = null;
+  myAccount = { is_guest: false, deleted_at: null };
   fake.reset();
   callerReads({ group_members: [{ data: null }], users: [{ data: { is_admin: false } }] });
 });
@@ -324,6 +328,16 @@ describe('GET /api/liga/[id]', () => {
     expect((await call('token-meg')).body.me).not.toHaveProperty('survey');
     surveyRow = { closes_at: '2099-04-11T21:59:00+00:00' };
     expect((await call('token-meg')).body.me.survey).toEqual({ state: 'open', closesAt: '2099-04-11T21:59:00+00:00' });
+  });
+
+  it.each([
+    ['a deleted account', { is_guest: false, deleted_at: '2027-04-02T10:00:00Z' }],
+    ['a guest', { is_guest: true, deleted_at: null }],
+  ])('#3044: %s is not offered the questionnaire: the answer would be refused', async (_name, account) => {
+    myRow = { accepted_at: '2026-11-01T00:00:00Z' };
+    surveyRow = { closes_at: '2099-04-11T21:59:00+00:00' };
+    myAccount = account;
+    expect((await call('token-meg')).body.me).not.toHaveProperty('survey');
   });
 
   it('#3044: the league still opens when the questionnaire cannot be read', async () => {
