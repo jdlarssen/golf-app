@@ -10,6 +10,7 @@ import {
   declineTeamInviteCore,
   submitTeamRegistrationCore,
   type AcceptDeclineResult as CoreAcceptDeclineResult,
+  type TeamInviteAnswerResult as CoreTeamInviteAnswerResult,
   type TeamRegistrationError as CoreTeamRegistrationError,
   type TeamRegistrationResult as CoreTeamRegistrationResult,
   type TeamSlotFailReason as CoreTeamSlotFailReason,
@@ -43,6 +44,7 @@ export type TeamSlotResult = CoreTeamSlotResult;
 export type TeamRegistrationResult = CoreTeamRegistrationResult | CupRefusal;
 export type TeamRegistrationError = CoreTeamRegistrationError;
 export type AcceptDeclineResult = CoreAcceptDeclineResult | CupRefusal;
+export type TeamInviteAnswerResult = CoreTeamInviteAnswerResult | CupRefusal;
 export type AttachTeamResult = CoreAttachTeamResult | CupRefusal;
 export type TransferCaptaincyResult = CoreTransferCaptaincyResult | CupRefusal;
 export type AddTeamMemberResult = CoreAddTeamMemberResult | CupRefusal;
@@ -155,7 +157,7 @@ export async function submitTeamRegistration(
 export async function acceptTeamInvite(
   requestId: string,
   shortId: string,
-): Promise<AcceptDeclineResult> {
+): Promise<TeamInviteAnswerResult> {
   if (!SHORT_ID.test(shortId)) {
     return { ok: false, error: 'not_found' };
   }
@@ -169,7 +171,7 @@ export async function acceptTeamInvite(
 export async function declineTeamInvite(
   requestId: string,
   shortId: string,
-): Promise<AcceptDeclineResult> {
+): Promise<TeamInviteAnswerResult> {
   if (!SHORT_ID.test(shortId)) {
     return { ok: false, error: 'not_found' };
   }

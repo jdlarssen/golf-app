@@ -96,11 +96,17 @@ export type AcceptDeclineError =
   | 'not_found'
   | 'game_locked'
   | 'signup_closed'
-  /** #3192: somebody else decided the request first; nothing was written. */
-  | 'not_pending'
   | 'db_error';
 
 export type AcceptDeclineResult = { ok: true } | { ok: false; error: AcceptDeclineError };
+
+/**
+ * The answer to a team invitation. `not_pending` (#3192): the request was
+ * decided first, and nothing was written.
+ */
+export type TeamInviteAnswerError = AcceptDeclineError | 'not_pending';
+
+export type TeamInviteAnswerResult = { ok: true } | { ok: false; error: TeamInviteAnswerError };
 
 /**
  * UNIQUE violation (23505), or «duplicate» in the message (mocks, older
@@ -573,7 +579,7 @@ type OwnRequestRow = {
 export async function acceptTeamInviteCore(
   userId: string,
   input: { shortId: string; requestId: string },
-): Promise<AcceptDeclineResult> {
+): Promise<TeamInviteAnswerResult> {
   const { shortId, requestId } = input;
   if (!SHORT_ID_PATTERN.test(shortId)) {
     return { ok: false, error: 'not_found' };
@@ -767,7 +773,7 @@ export async function deleteTeamRosterRow(opts: {
 export async function declineTeamInviteCore(
   userId: string,
   input: { shortId: string; requestId: string },
-): Promise<AcceptDeclineResult> {
+): Promise<TeamInviteAnswerResult> {
   const { shortId, requestId } = input;
   if (!SHORT_ID_PATTERN.test(shortId)) {
     return { ok: false, error: 'not_found' };
