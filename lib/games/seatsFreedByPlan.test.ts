@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seatsFreedByPlan } from './rosterEdit';
+import { seatsAddedByPlan, seatsFreedByPlan } from './rosterEdit';
 
 // Type A (#2482, U12 F5): a save that removes players and lowers the cap in
 // one go is checked against the seats left after the removals.
@@ -37,5 +37,24 @@ describe('seatsFreedByPlan', () => {
 
   it('a delete that is not on the prior roster counts nothing', () => {
     expect(seatsFreedByPlan([row('a')], ['x'], 1)).toBe(0);
+  });
+});
+
+describe('seatsAddedByPlan', () => {
+  const added = (user_id: string, team_number: number | null = null) => ({ user_id, team_number });
+
+  it('each new player outside a team, or where everyone plays alone, takes one seat', () => {
+    expect(seatsAddedByPlan([row('a')], [added('b'), added('c')], 2)).toBe(2);
+    expect(seatsAddedByPlan([row('a', 1)], [added('b', 1), added('c', 2)], 1)).toBe(2);
+  });
+
+  it('a new team takes its full size once; a new teammate takes a seat the team already holds', () => {
+    expect(seatsAddedByPlan([row('a', 1)], [added('b', 2), added('c', 2)], 2)).toBe(2);
+    expect(seatsAddedByPlan([row('a', 1)], [added('b', 2)], 4)).toBe(4);
+    expect(seatsAddedByPlan([row('a', 1)], [added('b', 1)], 2)).toBe(0);
+  });
+
+  it('a team where everyone has withdrawn holds nothing, so a new player there takes the full size', () => {
+    expect(seatsAddedByPlan([row('a', 1, '2026-10-01T10:00:00Z')], [added('b', 1)], 2)).toBe(2);
   });
 });
