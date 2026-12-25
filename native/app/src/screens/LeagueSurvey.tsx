@@ -87,12 +87,7 @@ function SurveyRoom({ navigation, route }: ScreenProps<'LeagueSurvey'>) {
     return (
       <SurveyForm
         leagueId={leagueId}
-        onDone={(state) => {
-          if (state === 'not_found') {
-            setSurvey(null);
-            setFailure('not_found');
-          } else setSurvey({ ...survey, state });
-        }}
+        onSaved={() => setSurvey({ ...survey, state: 'answered' })}
       />
     );
   }
@@ -101,10 +96,10 @@ function SurveyRoom({ navigation, route }: ScreenProps<'LeagueSurvey'>) {
 
 function SurveyForm({
   leagueId,
-  onDone,
+  onSaved,
 }: {
   leagueId: string;
-  onDone: (state: 'answered' | 'closed' | 'not_found') => void;
+  onSaved: () => void;
 }) {
   const { colors, ui } = useTheme();
   const bottom = useBottomInsetUnlessKeyboard();
@@ -159,7 +154,8 @@ function SurveyForm({
     const result = await sendLeagueSurvey(leagueId, answers);
     inFlight.current = false;
     setSending(false);
-    if (result.ok) onDone(result.state);
+    // Ble svarene ikke lagret, står de igjen, og skjermen sier hvorfor.
+    if (result.ok) onSaved();
     else showError(describeSurveySendFailure(result.reason));
   };
 

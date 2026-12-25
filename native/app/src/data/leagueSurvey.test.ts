@@ -46,15 +46,15 @@ describe('sendLeagueSurvey', () => {
 
   it('sender bare svarene, aldri hvem du er', async () => {
     respondWith(200, { ok: true });
-    expect(await data().sendLeagueSurvey('l1', answers)).toEqual({ ok: true, state: 'answered' });
+    expect(await data().sendLeagueSurvey('l1', answers)).toEqual({ ok: true });
     expect(mockFetch).toHaveBeenCalledWith(URL, expect.objectContaining({ method: 'POST' }));
     expect(JSON.parse(requestInit().body as string)).toEqual({ answers });
   });
 
   it.each([
-    [409, 'already_answered', { ok: true, state: 'answered' }],
-    [409, 'closed', { ok: true, state: 'closed' }],
-    [404, 'not_found', { ok: true, state: 'not_found' }],
+    [409, 'already_answered', { ok: true }],
+    [409, 'closed', { ok: false, reason: 'closed' }],
+    [404, 'not_found', { ok: false, reason: 'not_participant' }],
     [409, 'noe_nytt', { ok: false, reason: 'save_failed' }],
     [400, 'invalid', { ok: false, reason: 'save_failed' }],
     [401, 'unauthorized', { ok: false, reason: 'unauthorized' }],
