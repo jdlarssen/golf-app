@@ -82,6 +82,11 @@ describe('afterWithdrawal', () => {
     expect(await ask(TURNED_DOWN)).toEqual({ requestStays: true, canSignUpAgain: null });
   });
 
+  it('the game cannot be read → says nothing about signing up', async () => {
+    getGameMock.mockResolvedValue(null);
+    expect(await ask(null)).toEqual({ requestStays: false, canSignUpAgain: null });
+  });
+
   it('a failed read of the request is logged, and answers neither', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await ask(null, { message: 'boom' })).toEqual({ requestStays: null, canSignUpAgain: null });
