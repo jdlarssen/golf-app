@@ -1,9 +1,10 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { GuestBadge } from '@/components/ui/GuestBadge';
 import type { LinkClient } from '@/lib/scoringLink/linkClient';
+import { gamesOn, rowsOn, sharesBallOn } from '@/lib/scoringLink/cardRows';
 import { strokeOn, type StoredLink } from '@/lib/scoringLink/storedLink';
 import type { LinkCard } from '@/lib/scoringLink/types';
 import { firstEntryStrokes, MAX_STROKES, MIN_STROKES, nextStrokes } from '@/lib/scorecard/strokeEntry';
@@ -32,7 +33,8 @@ export function HoleView({
   onDeliver: () => void;
 }) {
   const t = useTranslations('scoringLink');
-  const pars = [...new Set(card.players.map((player) => player.pars[hole - 1]))].sort();
+  const rows = rowsOn(card, hole);
+  const pars = [...new Set(rows.map((row) => row.par))].sort();
   const last = hole === 18;
 
   return (
@@ -66,27 +68,34 @@ export function HoleView({
         </button>
       </div>
 
+      <BallNote card={card} hole={hole} />
+
       <ul>
-        {card.players.map((player) => {
-          const par = player.pars[hole - 1]!;
-          const current = strokeOn(stored, player.id, hole)?.strokes ?? null;
+        {rows.map((row) => {
+          const { par } = row;
+          const current = strokeOn(stored, row.ownerId, hole)?.strokes ?? null;
           // From an empty hole both buttons put the player's par first.
           const press = (delta: 1 | -1) =>
             client.enter(
-              player.id,
+              row.ownerId,
               hole,
               current === null ? firstEntryStrokes(par) : nextStrokes({ current, par, delta }),
             );
           return (
             <li
-              key={player.id}
+              key={row.ownerId}
               className="flex min-h-17 flex-wrap items-center gap-x-2 gap-y-1 border-t border-t-(--row-divider-warm) py-[9px]"
             >
               {/* With large text the buttons go below the name. */}
               <div className="min-w-24 flex-1 text-base font-medium text-text [overflow-wrap:anywhere]">
-                {player.name}
-                {player.isGuest && <GuestBadge size="row" className="ml-1.5 align-[1px]" />}
-                {player.delivered && (
+                {row.name}
+                {row.isGuest && <GuestBadge size="row" className="ml-1.5 align-[1px]" />}
+                {row.teamName && (
+                  <span className="block text-[0.8125rem] font-normal leading-[1.125rem] text-muted">
+                    {row.teamName}
+                  </span>
+                )}
+                {row.delivered && (
                   <span className="block text-[0.8125rem] font-normal leading-[1.125rem] text-muted">
                     {t('delivered')}
                   </span>
@@ -95,8 +104,8 @@ export function HoleView({
               <div className="ml-auto flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  aria-label={t('minus', { name: player.name })}
-                  disabled={player.delivered || current === MIN_STROKES}
+                  aria-label={t('minus', { name: row.name })}
+                  disabled={row.delivered || current === MIN_STROKES}
                   onClick={() => press(-1)}
                   className={ROUND_BUTTON}
                 >
@@ -110,13 +119,13 @@ export function HoleView({
                 >
                   <span aria-hidden="true">{current ?? '–'}</span>
                   <span className="sr-only">
-                    {player.name}: {current === null ? t('noStrokes') : t('strokes', { count: current })}
+                    {row.name}: {current === null ? t('noStrokes') : t('strokes', { count: current })}
                   </span>
                 </span>
                 <button
                   type="button"
-                  aria-label={t('plus', { name: player.name })}
-                  disabled={player.delivered || (current !== null && current >= MAX_STROKES)}
+                  aria-label={t('plus', { name: row.name })}
+                  disabled={row.delivered || (current !== null && current >= MAX_STROKES)}
                   onClick={() => press(1)}
                   className={ROUND_BUTTON}
                 >
@@ -142,6 +151,23 @@ export function HoleView({
         </Button>
       </div>
     </>
+  );
+}
+
+/** Says it when the team shares a ball, and on the first hole where it no longer does. */
+function BallNote({ card, hole }: { card: LinkCard; hole: number }) {
+  const t = useTranslations('scoringLink');
+  const locale = useLocale();
+  const shared = sharesBallOn(card, hole);
+  if (!shared && !(hole > 1 && sharesBallOn(card, hole - 1))) return null;
+  const games = new Intl.ListFormat(locale === 'en' ? 'en' : 'nb', { type: 'conjunction' }).format(
+    gamesOn(card, hole).map((game) => t(`games.${game}`)),
+  );
+  return (
+    <p data-testid="foring-ball-note" className="mb-3 rounded-xl border border-border bg-surface px-3 py-[11px] text-sm text-text">
+      {games && <span className="font-semibold">{`${games.charAt(0).toUpperCase()}${games.slice(1)}.`}</span>}{' '}
+      {shared ? t('teamBall') : t('ownBall')}
+    </p>
   );
 }
 

@@ -1,5 +1,7 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
+import { completeHoles } from '@/lib/cup/matchStanding';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { APP_BASE_URL } from '@/lib/mail/i18n';
 import { playerShortName } from '@/lib/names/playerName';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -28,13 +30,10 @@ function linkUrl(key: string): string {
 /** A round card is the whole course. */
 const LAST_HOLE = 18;
 
-function nextHole(
-  userIds: readonly string[],
-  strokes: readonly { user_id: string; hole_number: number }[],
-): number {
-  const scored = new Set(strokes.map((stroke) => `${stroke.user_id}#${stroke.hole_number}`));
+/** The first hole somebody lacks strokes on, or the last one. */
+function nextHole(filled: ReadonlySet<number>): number {
   for (let hole = 1; hole < LAST_HOLE; hole++) {
-    if (userIds.some((id) => !scored.has(`${id}#${hole}`))) return hole;
+    if (!filled.has(hole)) return hole;
   }
   return LAST_HOLE;
 }
@@ -45,7 +44,7 @@ export async function listScoringLinks(tournamentId: string, userId: string): Pr
   const { data, error } = await admin
     .from('games')
     .select(
-      `id, status, created_by, tournament_match_label,
+      `id, status, created_by, tournament_match_label, game_mode, mode_config,
        game_players(user_id, team_number, withdrawn_at, users!game_players_user_id_fkey(name, nickname)),
        scoring_links(link_key, created_at, revoked_at)`,
     )
@@ -60,7 +59,7 @@ export async function listScoringLinks(tournamentId: string, userId: string): Pr
     (from, to) =>
       admin
         .from('scores')
-        .select('game_id, user_id, hole_number, client_updated_at, scoring_link_id')
+        .select('game_id, user_id, hole_number, strokes, client_updated_at, scoring_link_id')
         .in('game_id', data.map((game) => game.id))
         .not('strokes', 'is', null)
         .order('id')
@@ -98,7 +97,17 @@ export async function listScoringLinks(tournamentId: string, userId: string): Pr
           hole: stroke.hole_number,
           clientUpdatedAt: stroke.client_updated_at,
         })),
-      nextHole: nextHole(players.map((player) => player.user_id), own),
+      nextHole: nextHole(
+        completeHoles(
+          own.map((stroke) => ({ userId: stroke.user_id, holeNumber: stroke.hole_number, gross: stroke.strokes })),
+          game.game_players.map((player) => ({
+            userId: player.user_id,
+            team: player.team_number,
+            withdrawnAt: player.withdrawn_at,
+          })),
+          cardModeOf(game.game_mode as GameMode, game.mode_config),
+        ),
+      ),
     };
   });
 }

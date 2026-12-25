@@ -8023,6 +8023,14 @@
     "metaTitle": "Keep score for your group",
     "holeTitle": "Hole {hole}",
     "holeInfo": "Par {par} · index {index}",
+    "teamBall": "The team shares one ball, so enter one score per team.",
+    "ownBall": "Everyone now plays their own ball. Enter one score per player.",
+    "games": {
+      "foursomes": "foursomes",
+      "greensome": "greensome",
+      "bestBall": "best ball",
+      "singles": "singles"
+    },
     "previousHole": "Previous hole",
     "nextHole": "Next hole",
     "toDelivery": "To delivery",

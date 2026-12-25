@@ -451,3 +451,34 @@ describe('buildPlayersForClient — scramble-vekting som tavla (#3002, F23)', ()
     }
   });
 });
+
+// #3174 — Type A: rundekortet er et vanlig scorekort der laget deler ball på noen hull.
+describe('buildPlayersForClient: rundekort med lagball', () => {
+  const card = game('solo_strokeplay', {
+    kind: 'solo_strokeplay',
+    team_size: 1,
+    team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }],
+  });
+  const allPlayers = [player('selma', 1, 5), player('aksel', 1, 12), player('tuva', 2, 20), player('even', 2, 3)];
+  const at = (holeNumber: number) =>
+    buildPlayersForClient({
+      game: card,
+      holeNumber,
+      flight: allPlayers,
+      allPlayers,
+      strokeIndex: 1,
+      scoresByUser: {},
+      unknownPlayer: '?',
+    });
+
+  it('ett kort per lag på lagball-hullene, på lagets rad og uten slag', () => {
+    expect(at(9).map((p) => [p.userId, p.teamNumber, p.extraStrokes])).toEqual([
+      ['aksel', 1, 0],
+      ['even', 2, 0],
+    ]);
+  });
+
+  it('ett kort per spiller på de andre', () => {
+    expect(at(10).map((p) => p.userId)).toEqual(['selma', 'aksel', 'tuva', 'even']);
+  });
+});

@@ -24,6 +24,8 @@ vi.mock('@/lib/cup/cupRouteGate', async (importOriginal) => ({
 }));
 
 let ownCard = true;
+let modeConfig: object | null = null;
+let akselPlays = false;
 const fake = createAdminClientMock({
   respond(op: QueryOp) {
     if (op.table === 'scoring_links') return { data: [] };
@@ -32,6 +34,7 @@ const fake = createAdminClientMock({
         game_id: GAME,
         user_id,
         hole_number,
+        strokes: 4,
         client_updated_at: 't1',
         scoring_link_id,
       });
@@ -42,6 +45,7 @@ const fake = createAdminClientMock({
           stroke('selma', 1, null),
           stroke('tuva', 2, null),
           stroke('aksel', 2, null),
+          ...(akselPlays ? [stroke('aksel', 1, null)] : []),
         ],
       };
     }
@@ -58,8 +62,10 @@ const fake = createAdminClientMock({
           id: GAME,
           status: 'active',
           created_by: 'arrangør',
+          game_mode: 'solo_strokeplay',
+          mode_config: modeConfig,
           tournament_match_label: 'Gruppe 1',
-          game_players: [player('Tuva Lie', 2), player('Selma Haugen', 1), player('Aksel By', 1, 'x')],
+          game_players: [player('Tuva Lie', 2), player('Selma Haugen', 1), player('Aksel By', 1, akselPlays ? null : 'x')],
           scoring_links: [
             { link_key: 'R'.repeat(27), created_at: 'a', revoked_at: 'b' },
             { link_key: OLD_KEY, created_at: 'c', revoked_at: null },
@@ -89,6 +95,8 @@ beforeEach(() => {
   manager = true;
   caller = 'arrangør';
   ownCard = true;
+  modeConfig = null;
+  akselPlays = false;
   created = {};
   fake.reset();
   rpc.mockClear();
@@ -133,6 +141,15 @@ describe('/api/cup/[id]/scoring-links', () => {
         },
       ],
     });
+  });
+
+  it('needs one stroke per team on a team-ball hole', async () => {
+    akselPlays = true;
+    const nextHole = async () => (await (await GET(request('GET'), ctx)).json()).groups[0].nextHole;
+    // Selma lacks hole 2, but there the team's stroke is on Aksel's row.
+    expect(await nextHole()).toBe(2);
+    modeConfig = { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }] };
+    expect(await nextHole()).toBe(3);
   });
 
   it('makes a link with a fresh random key, and says when it replaces the old one', async () => {

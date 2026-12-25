@@ -42,9 +42,10 @@ import {
   foldTeamScoreRows,
   type FoldRosterRow,
 } from '@/lib/scoring/context/foldTeamRows';
+import { reviewScoreUserIds, reviewScoresByHolder } from '@/lib/games/scorecardReviewData';
 import { nameInitials } from '@/lib/names/initials';
 import { parForPlayer, type HoleParByGender } from '@/lib/games/parDisplay';
-import type { GameMode, ScoringGender } from '@/lib/scoring/modes/types';
+import { cardModeOf, type CardMode, type ScoringGender } from '@/lib/scoring/modes/types';
 import { holeRangeForGame, holesForRange, type HoleRange } from '@/lib/scoring/holeSegment';
 import { usesParDifference } from '@/lib/scoring/parDifference';
 import { toScoringHoles } from '@/lib/scoring/context/scoringHoles';
@@ -245,7 +246,7 @@ export default async function ScorecardPage({ params }: { params: Params }) {
             courseId={game.course_id}
             layout={layout}
             roster={players}
-            gameMode={game.game_mode}
+            cardMode={cardModeOf(game.game_mode, game.mode_config)}
             submittedAt={me.submitted_at}
             gameFinished={game.status === 'finished'}
             withdrawn={withdrawn}
@@ -265,7 +266,7 @@ async function ScorecardTable({
   courseId,
   layout,
   roster,
-  gameMode,
+  cardMode,
   submittedAt,
   gameFinished,
   withdrawn,
@@ -278,8 +279,8 @@ async function ScorecardTable({
   courseId: string;
   layout: ScorecardLayout;
   /** #2067: the full roster (withdrawn included) and mode, for the fold below. */
-  roster: readonly FoldRosterRow[];
-  gameMode: GameMode;
+  roster: readonly (FoldRosterRow & { submitted_at: string | null })[];
+  cardMode: CardMode;
   submittedAt: string | null;
   /** #1351: entry is closed once the game is finished — the «tilbake til hull N»
    *  CTA would bounce straight back here via the hole page's finished-redirect. */
@@ -294,8 +295,11 @@ async function ScorecardTable({
   holeRange: HoleRange;
 }) {
   const t = await getTranslations('scorecard');
-  const showHandicapTotal = state !== 'reveal-active';
-  const showNetto = !shouldHideNetto(state);
+  // #3174: a round card where the team shares a ball on some holes. It is one
+  // player's card with the team's strokes on those holes, and no net score: the
+  // strokes received belong to the matches.
+  const teamBallCard = typeof cardMode === 'object';
+  const showNetto = !shouldHideNetto(state) && !teamBallCard;
 
   // Course holes via cookie-client (RLS-fine, public read). Scores via
   // admin client when multiple user_ids are involved — RLS may block
@@ -316,7 +320,7 @@ async function ScorecardTable({
       .from('scores')
       .select(SCORES_SELECT)
       .eq('game_id', gameId)
-      .in('user_id', layout.scoreUserIds)
+      .in('user_id', teamBallCard ? reviewScoreUserIds(cardMode, roster, layout.scoreUserIds) : layout.scoreUserIds)
       .returns<ScoreRow[]>(),
   ]);
 
@@ -330,9 +334,16 @@ async function ScorecardTable({
   for (const s of foldTeamScoreRows({
     roster,
     rows: scoresRes.data ?? [],
-    mode: gameMode,
+    mode: cardMode,
   })) {
     scoresByUserHole.set(`${s.user_id}#${s.hole_number}`, s.strokes);
+  }
+  if (teamBallCard) {
+    const holderIds = [layout.primaryUserId];
+    const own = reviewScoresByHolder({ rows: scoresRes.data ?? [], mode: cardMode, roster, holderIds });
+    for (const [hole, strokes] of own.get(layout.primaryUserId) ?? []) {
+      scoresByUserHole.set(`${layout.primaryUserId}#${hole}`, strokes);
+    }
   }
 
   // #1441: front9/back9-spill viser/navigerer kun sitt segments hull —
@@ -359,7 +370,7 @@ async function ScorecardTable({
           primaryUserId={layout.primaryUserId}
           primaryHandicap={layout.primaryHandicap}
           showNetto={showNetto}
-          showHandicapTotal={showHandicapTotal}
+          showHandicapTotal={state !== 'reveal-active' && !teamBallCard}
           myTeeGender={myTeeGender}
         />
       ) : (

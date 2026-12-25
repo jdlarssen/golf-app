@@ -8023,6 +8023,14 @@
     "metaTitle": "Før slag for gruppa",
     "holeTitle": "Hull {hole}",
     "holeInfo": "Par {par} · indeks {index}",
+    "teamBall": "Laget deler én ball, så før én score per lag.",
+    "ownBall": "Nå slår alle sin egen ball. Før én score per spiller.",
+    "games": {
+      "foursomes": "foursomes",
+      "greensome": "greensome",
+      "bestBall": "best ball",
+      "singles": "singler"
+    },
     "previousHole": "Forrige hull",
     "nextHole": "Neste hull",
     "toDelivery": "Til levering",

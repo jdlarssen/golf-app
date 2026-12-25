@@ -108,3 +108,40 @@ it('says that strokes wait when the round turns out not to have started', async 
   const lines = screen.getByRole('heading').parentElement!.querySelectorAll('p');
   expect([...lines].at(-1)).toHaveTextContent(/1/);
 });
+
+it('one row per team where the team shares a ball, and says when it stops', async () => {
+  const shared: LinkCard = {
+    ...card,
+    players: [player('Selma', false, false), player('Aksel', false, false), player('Even', true, true), player('Tuva', false, false)],
+    teams: [
+      { name: 'Furu', ownerId: 'Aksel', playerIds: ['Selma', 'Aksel'] },
+      { name: 'Gran', ownerId: 'Even', playerIds: ['Even', 'Tuva'] },
+    ],
+    holeGames: Array.from({ length: 18 }, (_, i) => (i < 2 ? ['foursomes'] : ['bestBall'])),
+  };
+  await open({ state: 'active', card: shared });
+  const rows = () => screen.getAllByRole('listitem');
+  const note = () => screen.queryByTestId('foring-ball-note');
+  const next = () => fireEvent.click(screen.getAllByRole('button').at(-1)!);
+
+  expect(rows().map((row) => row.textContent)).toEqual([
+    expect.stringMatching(/^Selma \/ Aksel.*Furu/),
+    expect.stringMatching(/^Even \/ Tuva.*Gran/),
+  ]);
+  expect(note()).not.toBeNull();
+  // One on the team has delivered, so nobody can change the team's strokes.
+  within(rows()[1]!).getAllByRole('button').forEach((button) => expect(button).toBeDisabled());
+  fireEvent.click(within(rows()[0]!).getAllByRole('button')[1]!);
+  next();
+  expect(note()).not.toBeNull();
+  next();
+  expect(rows()).toHaveLength(4);
+  expect(note()).not.toBeNull();
+  next();
+  expect(note()).toBeNull();
+
+  // Both on the team have the team's strokes in their sum.
+  for (let hole = 4; hole <= 18; hole++) next();
+  const sum = (name: string) => rows().find((row) => row.textContent!.startsWith(name))!.lastElementChild!.textContent;
+  expect([sum('Selma'), sum('Aksel'), sum('Tuva')]).toEqual(['4', '4', '0']);
+});
