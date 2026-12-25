@@ -10,7 +10,7 @@ import { sendRegistrationApprovedMail } from '@/lib/mail/registrationApproved';
 import { sendRegistrationRejectedMail } from '@/lib/mail/registrationRejected';
 import { notify } from '@/lib/notifications/notify';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { expectAffected } from '@/lib/supabase/affectedRows';
+import { NoRowsAffectedError, expectAffected } from '@/lib/supabase/affectedRows';
 import { writeSignupTeamName } from '@/lib/games/signupTeamName';
 import type { getServerClient } from '@/lib/supabase/server';
 
@@ -225,6 +225,29 @@ async function revertDecision(
   }
 }
 
+/**
+ * The rows that are approved after the write (#3192): those it changed, and
+ * teammates who had said yes themselves. One that closed since the read is
+ * neither, and gets no seat. Null when the status cannot be read.
+ */
+async function approvedRows(
+  rows: CascadeRow[],
+  updatedIds: ReadonlySet<string>,
+): Promise<CascadeRow[] | null> {
+  if (rows.every((r) => updatedIds.has(r.id))) return rows;
+  const { data, error } = await getAdminClient()
+    .from('game_registration_requests')
+    .select('id')
+    .in('id', rows.map((r) => r.id))
+    .eq('status', 'approved');
+  if (error) {
+    console.error('[approveRequest] approved rows read failed', error);
+    return null;
+  }
+  const approvedIds = new Set((data ?? []).map((r) => r.id));
+  return rows.filter((r) => approvedIds.has(r.id));
+}
+
 function fail(reason: DecisionFailure, ctx: RegistrationDecisionContext): DecisionResult {
   return { ok: false, reason, gameId: ctx.game.id };
 }
@@ -299,9 +322,9 @@ export async function approveRegistrationCore(
   // were already decided (race between two admin tabs) — stop rather than
   // insert game_players + fire notifications for a write that never happened.
   // Only pending rows: a teammate who already accepted keeps their decision.
-  const idsToUpdate = pendingRows.map((r) => r.id);
+  let updatedIds: Set<string>;
   try {
-    expectAffected(
+    const updated = expectAffected(
       await admin
         .from('game_registration_requests')
         .update({
@@ -309,14 +332,28 @@ export async function approveRegistrationCore(
           decided_at: decidedAt,
           decided_by_user_id: actorId,
         })
-        .in('id', idsToUpdate)
+        .in('id', pendingRows.map((r) => r.id))
         .eq('status', 'pending')
         .select('id'),
       'approveRequest',
     );
+    updatedIds = new Set(updated.map((r) => r.id));
   } catch (err) {
+    if (err instanceof NoRowsAffectedError) return fail('not_pending', ctx);
     console.error('[approveRequest] status update failed', err);
     return fail('db_update', ctx);
+  }
+
+  // #3192: the answer applies to the rows it changed. Without the request
+  // itself there is nothing to approve, and a team has no captain.
+  if (!updatedIds.has(request.id)) {
+    await revertDecision([...updatedIds], 'approved', 'approveRequest');
+    return fail('not_pending', ctx);
+  }
+  const seatRows = await approvedRows(allRows, updatedIds);
+  if (seatRows === null) {
+    await revertDecision([...updatedIds], 'approved', 'approveRequest');
+    return fail('db_cascade', ctx);
   }
 
   // INSERT game_players rows for the whole team — captain, pending and early
@@ -326,9 +363,9 @@ export async function approveRegistrationCore(
   // #2209: each member's tee category from the profile, clamped to the tee.
   const teeGenders = await joinTeeGenders(
     game.id,
-    allRows.map((r) => r.user_id),
+    seatRows.map((r) => r.user_id),
   );
-  const playerRows = allRows.map((r) => ({
+  const playerRows = seatRows.map((r) => ({
     game_id: game.id,
     user_id: r.user_id,
     team_number: teamNumber,
@@ -351,7 +388,7 @@ export async function approveRegistrationCore(
     .returns<{ user_id: string }[]>();
   if (insertError) {
     console.error('[approveRequest] game_players insert failed', insertError);
-    await revertDecision(idsToUpdate, 'approved', 'approveRequest');
+    await revertDecision([...updatedIds], 'approved', 'approveRequest');
     return fail('db_players', ctx);
   }
   const insertedUserIds = (insertedPlayers ?? []).map((r) => r.user_id);
@@ -366,7 +403,7 @@ export async function approveRegistrationCore(
       .from('game_players')
       .update({ team_number: teamNumber, flight_number: teamNumber })
       .eq('game_id', game.id)
-      .in('user_id', allRows.map((r) => r.user_id))
+      .in('user_id', seatRows.map((r) => r.user_id))
       .is('team_number', null)
       .select('user_id')
       .returns<{ user_id: string }[]>();
@@ -389,7 +426,7 @@ export async function approveRegistrationCore(
           });
         }
       }
-      await revertDecision(idsToUpdate, 'approved', 'approveRequest');
+      await revertDecision([...updatedIds], 'approved', 'approveRequest');
       return fail('db_players', ctx);
     }
     for (const row of numberedPlayers ?? []) placedUserIds.add(row.user_id);
@@ -402,7 +439,7 @@ export async function approveRegistrationCore(
 
   // Notify those approved now, and early-accepted teammates who got onto the
   // roster in this operation. Each user once.
-  const notifyRows = allRows.filter(
+  const notifyRows = seatRows.filter(
     (r) => r.status === 'pending' || placedUserIds.has(r.user_id),
   );
 
@@ -484,9 +521,9 @@ export async function rejectRegistrationCore(
   // (race), 0 rows returns error==null — without this guard notifications
   // would fire for a write that never happened.
   const decidedAt = new Date().toISOString();
-  const rejectedIds = pendingRows.map((r) => r.id);
+  const rejectedIds = new Set<string>();
   try {
-    expectAffected(
+    const updated = expectAffected(
       await admin
         .from('game_registration_requests')
         .update({
@@ -495,14 +532,22 @@ export async function rejectRegistrationCore(
           decided_at: decidedAt,
           decided_by_user_id: actorId,
         })
-        .in('id', rejectedIds)
+        .in('id', pendingRows.map((r) => r.id))
         .eq('status', 'pending')
         .select('id'),
       'rejectRequest',
     );
+    for (const row of updated) rejectedIds.add(row.id);
   } catch (updateErr) {
+    if (updateErr instanceof NoRowsAffectedError) return fail('not_pending', ctx);
     console.error('[rejectRequest] status update failed', updateErr);
     return fail('db_update', ctx);
+  }
+
+  // #3192: as in approve, the answer applies to the rows it changed.
+  if (!rejectedIds.has(request.id)) {
+    await revertDecision([...rejectedIds], 'rejected', 'rejectRequest');
+    return fail('not_pending', ctx);
   }
 
   // #2061: teammates who accepted before the team was decided go down with it,
@@ -514,7 +559,7 @@ export async function rejectRegistrationCore(
   // read and now is caught too. Their accept wrote no game_players row, so
   // there is nothing to remove; 0 rows here is the normal case.
   if (cascadeRows.length > 0) {
-    const { error: acceptedError } = await admin
+    const { data: accepted, error: acceptedError } = await admin
       .from('game_registration_requests')
       .update({
         status: 'rejected',
@@ -527,13 +572,15 @@ export async function rejectRegistrationCore(
       .select('id');
     if (acceptedError) {
       console.error('[rejectRequest] accepted teammates update failed', acceptedError);
-      await revertDecision(rejectedIds, 'rejected', 'rejectRequest');
+      await revertDecision([...rejectedIds], 'rejected', 'rejectRequest');
       return fail('db_update', ctx);
     }
+    for (const row of accepted ?? []) rejectedIds.add(row.id);
   }
 
+  const notifyRows = allRows.filter((r) => rejectedIds.has(r.id));
   const notifyResults = await Promise.allSettled(
-    allRows.map((r) =>
+    notifyRows.map((r) =>
       notify({
         userId: r.user_id,
         kind: 'registration_rejected',
@@ -549,7 +596,7 @@ export async function rejectRegistrationCore(
   const userIdsForMail: string[] = [];
   notifyResults.forEach((res, idx) => {
     if (res.status === 'fulfilled' && res.value.shouldAlsoSendMail) {
-      const row = allRows[idx];
+      const row = notifyRows[idx];
       if (row) userIdsForMail.push(row.user_id);
     } else if (res.status === 'rejected') {
       console.error('[rejectRequest] notify failed', res.reason);
