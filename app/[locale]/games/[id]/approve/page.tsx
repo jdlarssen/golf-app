@@ -27,7 +27,7 @@ import {
 } from '@/lib/games/scorecardReviewData';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { isHoleInRange } from '@/lib/games/holeScope';
-import { cardModeOf } from '@/lib/scoring/modes/types';
+import { cardModeOf, sharesBallOnSomeHole } from '@/lib/scoring/modes/types';
 import { holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { playerNameWithNicknameAfter } from '@/lib/names/playerName';
@@ -300,6 +300,8 @@ async function PendingApprovals({
               <ReviewActions
                 playerUserId={p.user_id}
                 playerName={name}
+                teamCard={sharesBallOnSomeHole(cardMode)}
+                guest={p.users?.is_guest ?? false}
                 approveAction={approveAction}
                 rejectAction={rejectAction}
               />

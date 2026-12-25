@@ -8,6 +8,10 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 type Props = {
   playerUserId: string;
   playerName: string;
+  /** The team shares a card on some holes, so the server reopens all of them. */
+  teamCard: boolean;
+  /** A guest has no app session and gets no message. */
+  guest: boolean;
   approveAction: () => void | Promise<void>;
   rejectAction: (formData: FormData) => void | Promise<void>;
 };
@@ -19,6 +23,8 @@ type Props = {
 export function ReviewActions({
   playerUserId,
   playerName,
+  teamCard,
+  guest,
   approveAction,
   rejectAction,
 }: Props) {
@@ -68,6 +74,10 @@ export function ReviewActions({
           className="space-y-2"
         >
           <input type="hidden" name="player_user_id" value={playerUserId} />
+          <p className="text-sm text-text" data-testid="reject-consequence">
+            {t(teamCard ? 'rejectReopensTeam' : 'rejectReopens')}{' '}
+            {guest ? t('rejectNextGuest') : t('rejectNext', { name: playerName })}
+          </p>
           <label htmlFor={reasonId} className="block text-xs text-muted">
             {t('rejectReasonLabel')}
           </label>
