@@ -92,8 +92,8 @@ describe('teamScoreOwnerId (#1538)', () => {
 // leses. Eierskapet går til neste lex-min aktive medlem, så den SISTE eieren
 // blant de trukne er den lex-største: den kommer først.
 describe('formerTeamRowOwnerIds (#2067)', () => {
-  it('gir tom liste når ingen har trukket seg', () => {
-    expect(formerTeamRowOwnerIds([member('a'), member('b')])).toStrictEqual([]);
+  it('gir makkeren, også når ingen er trukket: et angret trekk flytter eierskapet tilbake (#3174)', () => {
+    expect(formerTeamRowOwnerIds([member('a'), member('b')])).toStrictEqual(['b']);
   });
 
   it('gir den trukne kapteinen', () => {
@@ -110,6 +110,10 @@ describe('formerTeamRowOwnerIds (#2067)', () => {
         member('b', '2026-09-17T11:00:00Z'),
       ]),
     ).toStrictEqual(['b', 'a']);
+  });
+
+  it('har aldri den nåværende eieren med', () => {
+    expect(formerTeamRowOwnerIds([member('b'), member('c'), member('a')])).toStrictEqual(['c', 'b']);
   });
 
   it('gir alle medlemmer når hele laget har trukket seg', () => {

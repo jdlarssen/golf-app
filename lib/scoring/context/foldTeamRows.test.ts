@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { cardModeOf } from '../modes/types';
 import {
   foldRowsOntoOwner,
   foldTeamRows,
@@ -264,6 +265,48 @@ describe('foldTeamRows — flere trukne på samme lag', () => {
         mode: 'texas_scramble',
       }),
     ).toStrictEqual(rows);
+  });
+});
+
+// #3174: `a` (lavest id) trekker seg før start, hull 1–4 føres på `b`, og arrangøren
+// angrer trekket. `a` eier raden igjen, og ingen er trukket.
+describe('foldTeamRows — angret trekk på et påbegynt rundekort', () => {
+  const mode = cardModeOf('solo_strokeplay', {
+    kind: 'solo_strokeplay',
+    team_size: 1,
+    team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }],
+  });
+  const back = [roster('a', 1), roster('b', 1), roster('c', 2), roster('d', 2)];
+
+  it('legger hullene makkeren førte, på eieren som er tilbake', () => {
+    const folded = foldTeamRows({ roster: back, rows: holes('b', 1, 4), mode });
+
+    expect(holeNumbersFor(folded, 'a')).toStrictEqual([1, 2, 3, 4]);
+    expect(holeNumbersFor(folded, 'b')).toStrictEqual([]);
+  });
+
+  it('lar en retting på eierens rad vinne, og nye hull stå ved siden av', () => {
+    const folded = foldTeamRows({ roster: back, rows: [...holes('b', 1, 4), row('a', 2, 7), row('a', 5, 3)], mode });
+
+    expect(folded.map((r) => [r.userId, r.holeNumber, r.strokes])).toStrictEqual([
+      ['a', 1, 4],
+      ['a', 2, 7],
+      ['a', 3, 4],
+      ['a', 4, 4],
+      ['a', 5, 3],
+    ]);
+  });
+
+  it('rører ikke hullene der alle slår sin egen ball', () => {
+    const rows = [row('a', 10, 5), row('b', 10, 4)];
+
+    expect(foldTeamRows({ roster: back, rows, mode })).toStrictEqual(rows);
+  });
+
+  it('gjelder også matchen som leser kortet, med lagets kaptein som mål', () => {
+    const folded = foldTeamRows({ roster: back, rows: holes('b', 1, 4), mode: 'greensome_matchplay', onto: 'teamCaptain' });
+
+    expect(holeNumbersFor(folded, 'a')).toStrictEqual([1, 2, 3, 4]);
   });
 });
 

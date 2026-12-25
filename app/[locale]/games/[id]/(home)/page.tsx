@@ -1468,7 +1468,7 @@ export default async function GameHomePage({
                         )
                   }
                   formerTeamRowOwnerIds={
-                    // #2067: withdrawn teammates may still hold entered holes.
+                    // #2067, #3174: a teammate may still hold entered holes.
                     me.team_number == null
                       ? []
                       : formerTeamRowOwnerIds(

@@ -75,9 +75,14 @@ export function teamScoreOwnerId(
 }
 
 /**
- * Lagmedlemmer som kan ha eid lagets rader før: de trukne (#2067). En
- * leseflate henter radene deres i tillegg til eierens, og `foldTeamRows`
- * legger dem på eieren.
+ * Lagmedlemmer som kan ha eid lagets rader før: alle unntatt den nåværende
+ * eieren. En leseflate henter radene deres i tillegg til eierens, og
+ * `foldTeamRows` legger dem på eieren.
+ *
+ *  - Den trukne: en kaptein som slettet kontoen midt i runden (#2067).
+ *  - Den aktive makkeren: kapteinen trakk seg før start, makkeren førte, og
+ *    arrangøren angret trekket (#3174). Da eier kapteinen raden igjen, og ingen
+ *    er trukket. Uten makkerens rader ble hullene tomme.
  *
  * Sortert lex-SYNKENDE, siste eier først. Eierskapet går alltid til det
  * lex-minste aktive medlemmet, så når en eier trekkes, er neste eier
@@ -87,8 +92,9 @@ export function teamScoreOwnerId(
 export function formerTeamRowOwnerIds(
   teamMembers: readonly TeamMemberRow[],
 ): string[] {
+  const ownerId = teamScoreOwnerId(teamMembers);
   return latestOwnerFirst(
-    teamMembers.filter((m) => m.withdrawn_at != null).map((m) => m.user_id),
+    teamMembers.map((m) => m.user_id).filter((id) => id !== ownerId),
   );
 }
 

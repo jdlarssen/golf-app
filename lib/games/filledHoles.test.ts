@@ -130,15 +130,16 @@ describe('filledHolesByPlayer — patsome (delt midtveis)', () => {
     expect(asObject(result)).toEqual({ a: 18, b: 3 + 12 });
   });
 
-  it('lagkameratens løse rader på hull 7–18 teller ikke', () => {
+  // #3174: hullet er lagets. Mangler eieren slag, er makkerens det laget har ført.
+  it('lagkameratens rader på hull 7–18 teller for laget når kapteinen ikke har noen', () => {
     const result = filledHolesByPlayer({
       mode: 'patsome',
       players: [member('a', 1), member('b', 1)],
-      // Kapteinen har bare 4BBB-halvdelen; b har data-rester på 7–18.
+      // Kapteinen har bare 4BBB-halvdelen; b har også 7–18.
       scores: [...rows('a', 1, 6), ...rows('b', 1, 18)],
     });
 
-    expect(asObject(result)).toEqual({ a: 6, b: 6 });
+    expect(asObject(result)).toEqual({ a: 18, b: 18 });
   });
 });
 
@@ -268,10 +269,11 @@ describe('a round card with team ball on some holes (#3174)', () => {
     expect(asObject(result)).toEqual({ anna: 8, bo: 7, dag: 5, eva: 5 });
   });
 
-  it('a row the partner has on a shared hole is not the team’s', () => {
+  it('the shared holes the partner entered while the captain was withdrawn count for both', () => {
+    // Anna's withdrawal is undone: she owns the row again, and hole 7 is Bo's own ball.
     const result = filledHolesByPlayer({ mode, players, scores: rows('bo', 1, 7) });
 
-    expect(asObject(result)).toEqual({ anna: 0, bo: 1, dag: 0, eva: 0 });
+    expect(asObject(result)).toEqual({ anna: 6, bo: 7, dag: 0, eva: 0 });
   });
 
   it('a captain who left mid-round: the shared holes follow the team, the own ones stay theirs', () => {

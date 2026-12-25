@@ -139,8 +139,8 @@ describe('resolveScorecardLayout', () => {
         fmt,
       );
       expect(layout.variant).toBe('a');
-      // alpha is lex-min, so captain
-      expect(layout.scoreUserIds).toEqual(['alpha']);
+      // alpha is lex-min, so captain. The partner's rows are fetched too (#3174).
+      expect(layout.scoreUserIds).toEqual(['alpha', 'zebra']);
       expect(layout.primaryUserId).toBe('alpha');
       // teamHandicap = round((18+22) * 25 / 100) = 10
       expect(layout.primaryHandicap).toBe(10);
@@ -166,7 +166,7 @@ describe('resolveScorecardLayout', () => {
         false,
         fmt,
       );
-      expect(layout.scoreUserIds).toEqual(['aaa-captain']);
+      expect(layout.scoreUserIds).toEqual(['aaa-captain', 'zzz-non-captain']);
       // Før fix: scoreUserIds ville vært ['zzz-non-captain'] → tomt scorekort.
     });
 
@@ -385,7 +385,7 @@ describe('resolveScorecardLayout', () => {
       // Høyside får 5 strokes (round(|30-20| × 50/100)).
       expect(layout.columns[1].courseHandicap).toBe(5);
 
-      expect(layout.scoreUserIds).toEqual(['me', 'opp1']);
+      expect(layout.scoreUserIds).toEqual(['me', 'opp1', 'partner', 'opp2']);
       expect(layout.primaryUserId).toBe('me');
       expect(layout.primaryHandicap).toBe(0);
       expect(layout.isMatchplay).toBe(true);
@@ -418,9 +418,9 @@ describe('resolveScorecardLayout', () => {
         false,
         fmt,
       );
-      // Kaptein = 'aaron' (lex-min), så scoreUserIds = ['aaron', 'opp1'].
+      // Kaptein = 'aaron' (lex-min). Makkernes rader hentes også (#3174).
       expect(layout.primaryUserId).toBe('aaron');
-      expect(layout.scoreUserIds).toEqual(['aaron', 'opp1']);
+      expect(layout.scoreUserIds).toEqual(['aaron', 'opp1', 'zoe', 'opp2']);
       // Men kolonne[0] er fortsatt isCurrentUser=true (representerer me's side).
       expect(layout.columns[0].isCurrentUser).toBe(true);
       expect(layout.columns[0].userId).toBe('aaron');
@@ -1122,11 +1122,11 @@ describe('resolveScorecardLayout — trukket kaptein (#2067)', () => {
     expect(layout.variant).toBe('b');
     expect(layout.primaryUserId).toBe('zoe');
     expect(layout.columns.map((c) => c.userId)).toEqual(['zoe', 'opp1']);
-    expect(layout.scoreUserIds).toEqual(['zoe', 'opp1', 'aaron']);
+    expect(layout.scoreUserIds).toEqual(['zoe', 'opp1', 'aaron', 'opp2']);
     expect(layout.primaryHandicap).toBe(5);
   });
 
-  it('henter bare eieren når ingen på laget er trukket', () => {
+  it('henter makkerens rader også når ingen er trukket: et angret trekk (#3174)', () => {
     const game: GameForHole = {
       ...baseGame,
       game_mode: 'texas_scramble',
@@ -1141,7 +1141,8 @@ describe('resolveScorecardLayout — trukket kaptein (#2067)', () => {
     const me = player('zzz-partner', 1);
     const layout = resolveScorecardLayout(game, [captain, me], me, false, fmt);
 
-    expect(layout.scoreUserIds).toEqual(['aaa-captain']);
+    expect(layout.primaryUserId).toBe('aaa-captain');
+    expect(layout.scoreUserIds).toEqual(['aaa-captain', 'zzz-partner']);
   });
 });
 
