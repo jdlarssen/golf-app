@@ -107,6 +107,7 @@ import {
 import { GroupStrokesSheet } from '../components/game/GroupStrokesSheet';
 import { groupStrokes, hasGroupToShow } from '../lib/groupStrokes';
 import { holeByHoleKind } from '../lib/holeByHole';
+import { isGroupCard } from '../lib/groupCard';
 import { roundCardAwaitsAdmin, roundCardFromTile } from '../lib/roundCardChoices';
 import { bridgeHole, gameHoleNumbers, isDerivedGame, scoresGameId } from '../lib/segmentRound';
 import { useSegmentSibling } from '../lib/useSegmentSibling';
@@ -416,6 +417,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     requirePeerApproval: game.requirePeerApproval,
     leagueFlight: game.leagueRoundId != null,
   });
+  const groupCard = isGroupCard(game);
   const inPlay = game.status === 'active' || game.status === 'finished';
   // Eierens svar på #2255: lista står bare før runden. Når den pågår eller er
   // avsluttet, er avatarraden i billetten eneste spillerliste.
@@ -674,7 +676,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         <OwnMatches overview={own} onOpen={(id) => openOrReturn(navigation, 'Leaderboard', { gameId: id })} />
       ) : null}
 
-      {inPlay && own === null ? (
+      {inPlay && !groupCard ? (
         <GameTiles
           supported={supported}
           scorecard={!derived}
@@ -700,7 +702,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       ) : null}
 
       {/* #3174: på et rundekort står matchene og «Se cupen» først, som på tegningen. */}
-      {inPlay && own ? (
+      {inPlay && groupCard ? (
         <CupGameLink label={TICKET_TEXT.tileScorecard} onPress={openScorecard} testID="open-scorecard" />
       ) : null}
 
@@ -737,7 +739,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
       ) : null}
 
       {/* #3174: rundekortet er lagret som slagspill, men reglene er matchenes. */}
-      {own ? null : (
+      {groupCard ? null : (
         <RulesSection
           gameMode={game.gameMode}
           modeConfig={game.modeConfig}

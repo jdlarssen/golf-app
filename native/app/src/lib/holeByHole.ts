@@ -69,6 +69,7 @@ import {
   type ScoringExtras,
 } from './scoringContext';
 import { choicesNotYetHere } from './choiceSource';
+import { isGroupCard } from './groupCard';
 
 export type HoleByHoleKind =
   | 'solo-stableford'
@@ -109,10 +110,11 @@ function isKnownMode(mode: string): mode is GameMode {
  * skal stå som «Tavla».
  */
 export function holeByHoleKind(
-  game: Pick<BundleGame, 'gameMode' | 'modeConfig'>,
+  game: Pick<BundleGame, 'gameMode' | 'modeConfig' | 'isRoundCard'>,
 ): HoleByHoleKind | null {
   const mode = game.gameMode;
-  if (!isKnownMode(mode)) return null;
+  // #3174: kortet til en gruppe rangerer ingen.
+  if (!isKnownMode(mode) || isGroupCard(game)) return null;
   const raw = typeof game.modeConfig === 'object' && game.modeConfig !== null ? game.modeConfig : {};
   if (!hasHoleByHoleView(mode, raw as GameModeConfig)) return null;
   if (mode === 'stableford' || mode === 'modified_stableford') return 'solo-stableford';
@@ -180,7 +182,7 @@ function bestBallLines(
  * `game_mode` visningen hører til.
  */
 export function waitsForChoices(
-  game: Pick<BundleGame, 'gameMode' | 'modeConfig'>,
+  game: Pick<BundleGame, 'gameMode' | 'modeConfig' | 'isRoundCard'>,
   extras: ScoringExtras,
 ): boolean {
   // Hvilke formater som trenger valg, vet bare `choiceSource.ts`.
