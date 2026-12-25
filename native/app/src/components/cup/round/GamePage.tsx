@@ -8,6 +8,7 @@ import {
   everyNthHole,
   holesOverlap,
   intervalOf,
+  isTeamBallKind,
   newPart,
   samePoints,
   withPart,
@@ -21,7 +22,7 @@ import {
 import { cupPoints } from '../../../lib/cupCopy';
 import { formatMessage } from '../../../lib/kavalkadeCopy';
 import { useStackedText } from '../../../lib/useStackedText';
-import { INTERVAL_TEXT, KIND_TEXT, ROUND_TEXT, gameCountLine, holesLabel, rangeText } from '../../../lib/roundSetupCopy';
+import { INTERVAL_TEXT, KIND_TEXT, ROUND_TEXT, gameCountLine, holesLabel, rangeText, teamBallClosesLine } from '../../../lib/roundSetupCopy';
 import { fraunces, TAP, useTheme } from '../../../theme';
 import { LukkIcon } from '../../icons/Icons';
 import { Tap } from '../../Tap';
@@ -43,6 +44,7 @@ export function GamePage({
   onSave: () => void;
   onRemove: () => void;
 }) {
+  const { colors } = useTheme();
   const [own, setOwn] = useState(() => intervalOf(game.parts) === null);
   // Hullene du valgte selv, om du er innom et av de faste valgene.
   const [ownParts, setOwnParts] = useState<DraftPart[]>(() => (own ? game.parts : []));
@@ -101,6 +103,11 @@ export function GamePage({
         </View>
       )}
       {singles && game.parts.length > 0 ? <CountLine game={game} /> : null}
+      {isTeamBallKind(game.kind) && game.parts.length > 0 ? (
+        <Text style={[text.p13, styles.countLine, { color: colors.muted }]} testID="round-team-ball-closes">
+          {teamBallClosesLine(game.parts.map((part) => part.holes))}
+        </Text>
+      ) : null}
 
       {singles && game.parts.length > 1 ? (
         <>
@@ -115,7 +122,7 @@ export function GamePage({
           />
         </>
       ) : null}
-      {singles ? null : <Scoring game={game} onChange={(scoring) => onChange(withScoring(game, scoring))} />}
+      {game.kind !== 'bestBall' ? null : <Scoring game={game} onChange={(scoring) => onChange(withScoring(game, scoring))} />}
 
       {split ? (
         <PointsPerPart

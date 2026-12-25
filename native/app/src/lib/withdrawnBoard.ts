@@ -12,6 +12,7 @@
 // profilen. En spiller uten lesbar profil (`users` er null) vises ikke, som på
 // webben (`p.users != null`).
 import {
+  cardModeOf,
   supportsWithdrawal,
   type GameMode,
 } from '../../../../lib/scoring/modes/types';
@@ -23,7 +24,7 @@ export interface WithdrawnOnBoard {
 }
 
 export function withdrawnOnBoard(
-  game: { gameMode: string; status: string },
+  game: { gameMode: string; modeConfig: unknown; status: string },
   players: readonly {
     userId: string;
     name: string | null;
@@ -32,7 +33,7 @@ export function withdrawnOnBoard(
     hasProfile?: boolean;
   }[],
 ): WithdrawnOnBoard[] {
-  if (!supportsWithdrawal(game.gameMode as GameMode)) return [];
+  if (!supportsWithdrawal(cardModeOf(game.gameMode as GameMode, game.modeConfig))) return [];
   if (game.gameMode === 'best_ball' && game.status !== 'finished') return [];
   return players
     .filter((p) => p.withdrawnAt != null && p.hasProfile !== false)

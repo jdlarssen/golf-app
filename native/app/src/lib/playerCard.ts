@@ -21,7 +21,7 @@ import {
   type ScorecardGrid,
 } from '../../../../lib/scorecard/scorecardGrid';
 import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
-import { modeCollapsesToTeamCard } from '../../../../lib/scoring/modes/types';
+import { sharesBallOnSomeHole } from '../../../../lib/scoring/modes/types';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
 import { nameLookup } from './leaderboardModel';
@@ -32,6 +32,7 @@ import { asModeConfig, matchCourseHandicaps } from './scoringContext';
 import { gameHoles } from './segmentRound';
 import {
   buildTeamCards,
+  cardModeFor,
   findMyTeamCard,
   myTeamCaptainId,
   teamExtraOutcome,
@@ -109,8 +110,11 @@ export function playerCardFor({
   // radene og motorkallet: hull 18 svarer på det, for patsome er det eneste
   // formatet der svaret varierer per hull, og foursomes-halvdelen der går til
   // 18. Selve rad-eierskapet spørres likevel per hull, inne i
-  // `buildScorecardRows`.
-  const sharedHoles = captainId != null && modeCollapsesToTeamCard(mode, 18);
+  // `buildScorecardRows`. Et rundekort (#3174) svarer ut fra strekkene sine.
+  const cardMode = cardModeFor(bundle.game);
+  const sharedHoles = captainId != null && sharesBallOnSomeHole(cardMode);
+  // Et rundekort har ingen egne lagslag: matchene har dem. Da finnes ingen netto.
+  const matchesOwnStrokes = typeof cardMode === 'object';
   // «Leverer laget samlet?» styrer alt som sier noe om leveringen, og handicapet
   // i toppen. I Patsome leverer hver spiller sitt eget kort.
   const teamMode = captainId != null && deliveryCoversWholeTeam(mode);
@@ -118,13 +122,13 @@ export function playerCardFor({
     ? findMyTeamCard(buildTeamCards(roster, nameLookup(bundle.players), undefined, teamNameOf(bundle.game)), ownerId)
     : null;
   // Motoren spørres bare når kortet faktisk har delte hull.
-  const leaderboard = sharedHoles ? teamExtraOutcome(bundle, scores) : null;
+  const leaderboard = sharedHoles && !matchesOwnStrokes ? teamExtraOutcome(bundle, scores) : null;
   const teamNumber = teamCard?.teamNumber ?? owner.player.teamNumber;
 
   const { rows, totals } = buildScorecardRows({
     holes: gameHoles(bundle),
     scores,
-    mode,
+    mode: cardMode,
     game: bundle.game,
     viewerId: ownerId,
     teamOwnerId: captainId,
@@ -150,7 +154,7 @@ export function playerCardFor({
     rows,
     totals,
     grid,
-    valueRows: revealActive ? [] : pointsFn ? ['points'] : ['net'],
+    valueRows: revealActive || matchesOwnStrokes ? [] : pointsFn ? ['points'] : ['net'],
     handicapPart: scorecardHandicapPart({
       game: bundle.game,
       courseHandicap: owner.player.courseHandicap,

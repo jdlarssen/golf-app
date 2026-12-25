@@ -14,10 +14,8 @@
 // levering og godkjenning, skrivingen avviser, og nettsidens kjerne og
 // avslutt-sider gjør det samme. Alle leser `lib/games/finishGate.ts` (#2222),
 // så de kan ikke bli uenige (AGENTS.md felle 4).
-import {
-  supportsWithdrawal,
-  type GameMode,
-} from '../../../../lib/scoring/modes/types';
+import { supportsWithdrawal, type GameMode } from '../../../../lib/scoring/modes/types';
+import { cardModeFor } from './teamPlay';
 import { splitFinishRoster } from '../../../../lib/games/finishGate';
 import { claimFlightKeys, holeForSlot } from '../../../../lib/games/sideContest';
 import {
@@ -161,7 +159,7 @@ export function buildFinishPlan(
   // #2752: i en cup er et frafall noe annet (halvert kamp eller walkover), og det
   // registreres i «Styr cupen». Avkryssingen her er bare «avslutt uten kortet».
   const withdrawalSupported =
-    game.tournamentId === null && supportsWithdrawal(game.gameMode as GameMode);
+    game.tournamentId === null && supportsWithdrawal(cardModeFor(game));
   const roster = splitFinishRoster(
     bundle.players,
     (player) => player,

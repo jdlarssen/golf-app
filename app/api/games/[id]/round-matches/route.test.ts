@@ -65,7 +65,7 @@ beforeEach(() => {
   asCaller.card = { tournament_id: 'cup', is_round_card: true };
   asAdmin.respond = (raw) => {
     const op = raw as QueryOp;
-    if (op.table === 'tournaments') return { data: { name: 'Vårcupen', win_points: 1, tie_points: 0.5 } };
+    if (op.table === 'tournaments') return { data: { name: 'Vårcupen', team_1_name: 'Furu', team_2_name: 'Gran', win_points: 1, tie_points: 0.5 } };
     if (op.table === 'games') {
       return { data: [match('m1'), match('m2', { cup_win_points: 2, cup_tie_points: 1 })] };
     }
@@ -83,6 +83,7 @@ describe('GET /api/games/[id]/round-matches', () => {
     const { status, body } = await call('token');
     expect(status).toBe(200);
     expect(body.cupName).toBe('Vårcupen');
+    expect(body.teamNames).toEqual({ 1: 'Furu', 2: 'Gran' });
     expect(body.matches).toHaveLength(2);
     expect(body.matches[0]).toMatchObject({ id: 'm1', holes: { from: 4, to: 6 }, winPoints: 1, tiePoints: 0.5 });
     expect(body.matches[1]).toMatchObject({ id: 'm2', winPoints: 2, tiePoints: 1 });

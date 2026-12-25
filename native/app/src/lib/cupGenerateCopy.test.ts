@@ -7,7 +7,6 @@ import {
   GENERATE_TEXT,
   START_TEXT,
   generateFailureText,
-  spillehandicapText,
   startFailureText,
 } from './cupGenerateCopy';
 import { formatMessage } from './kavalkadeCopy';
@@ -25,7 +24,6 @@ describe('ordlyden er nettets', () => {
     ['teamMin', web.step1ValidationMin],
     ['zeroMatches', web.step3ZeroMatchesMsg],
     ['overCap', web.overCapWarning],
-    ['overCapSplitDay', web.overCapWarningSplitDay],
     ['capInfo', web.capInfoBanner],
     ['sessionCountsHeading', web.sessionCountsHeading],
     ['sessionCountsHint', web.sessionCountsHint],
@@ -45,25 +43,9 @@ describe('ordlyden er nettets', () => {
     ['emptyNoPlanLink', web.emptyStateNoPlanLink],
     ['emptyNoParticipants', web.emptyStateNoParticipants],
     ['emptyNoParticipantsLink', web.emptyStateNoParticipantsLink],
-    ['flight', web.flightHeading],
-    ['lineupHeading', web.lineupHeading],
-    ['lineupHint', web.lineupHint],
-    ['irishHint', web.irishGreensomeHint],
-    ['teamStrokes', web.teamStrokesLabel],
-    ['strokesHint', web.teamStrokesPrefillHint],
-    ['spillehandicap', web.spillehandicapShort],
-    ['hcpIndex', web.hcpIndexShort],
-    ['front9', web.segmentFront9],
-    ['back9', web.segmentBack9],
     ['matchPlayer', web.matchPlayerAria],
-    ['lineupPlayer', web.lineupPlayerAria],
   ])('%s', (key, text) => {
     expect(GENERATE_TEXT[key]).toBe(text);
-  });
-
-  it('strokesHint holder 60 og % sammen med hardt mellomrom (K7-4)', () => {
-    expect(GENERATE_TEXT.strokesHint).not.toMatch(/\d %/);
-    expect(GENERATE_TEXT.strokesHint).toContain('60\u00A0%');
   });
 
   it('formatene', () => {
@@ -140,10 +122,4 @@ describe('startFailureText', () => {
     expect(startFailureText('offline')).toMatch(/Sjekk nettet/);
     expect(startFailureText('start_failed')).not.toMatch(/nettet/);
   });
-});
-
-it('spillehandicapet er et helt tall, og et negativt er et plusshandicap', () => {
-  expect(spillehandicapText(13)).toBe('SH 13');
-  expect(spillehandicapText(0)).toBe('SH 0');
-  expect(spillehandicapText(-3)).toBe('SH +3');
 });

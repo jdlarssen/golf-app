@@ -1,7 +1,14 @@
 import { holesForRange, type HoleRange } from '@/lib/scoring/holeSegment';
-import { matchStrokeField, matchStrokeHandicap } from '@/lib/scoring/allocatedStrokes';
+import { alternateShotSideExtras, matchStrokeField, matchStrokeHandicap } from '@/lib/scoring/allocatedStrokes';
 import { strokesForHole } from '@/lib/scoring/strokeAllocation';
-import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
+import {
+  isAlternateShotMatchplay,
+  type CardMode,
+  type GameMode,
+  type GameModeConfig,
+} from '@/lib/scoring/modes/types';
+import { foldTeamRows } from '@/lib/scoring/context/foldTeamRows';
+import { ownedScoresByPlayer } from '@/lib/games/filledHoles';
 import type { RoundCardWithdrawal } from './cupWithdrawalOutcome';
 import { runCupBestBall } from './computeCupBestBallAward';
 import { runCupMatchplay, type CupMatchScoringInput } from './computeCupMatchResult';
@@ -108,11 +115,19 @@ export function computeMatchStanding(
         rawCourseHandicap: p.rawCourseHandicap,
         teeGender: p.teeGender,
       }));
+  // In foursomes and greensome the engine reads the row of the captain. One who
+  // deleted the account mid-round has holes on two rows (#2067).
+  const teamRows = foldTeamRows({
+    roster: match.players.map((p) => ({ user_id: p.userId, team_number: p.team, withdrawn_at: p.withdrawnAt })),
+    rows: scores.filter((s) => s.holeNumber <= through).map((s) => ({ ...s, strokes: s.gross })),
+    mode: match.gameMode as GameMode,
+    onto: 'teamCaptain',
+  });
   const input = {
     side1: side(1),
     side2: side(2),
     holes: holesForRange(courseHoles, match.holes),
-    scores: scores.filter((s) => s.holeNumber <= through),
+    scores: teamRows.map(({ userId, holeNumber, gross }) => ({ userId, holeNumber, gross })),
   };
 
   if (match.gameMode === 'best_ball') {
@@ -153,7 +168,8 @@ export function computeMatchStanding(
 
 /**
  * The strokes a player gets on a hole in one match, or `null` when it cannot be
- * said: they are not in the match, or the handicaps are not set yet.
+ * said: they are not in the match, or the handicaps are not set yet. In
+ * foursomes and greensome it is the team's strokes, the same for both.
  */
 export function matchStrokesOnHole(
   match: RoundCardMatch,
@@ -166,6 +182,18 @@ export function matchStrokesOnHole(
   if (!player || strokeIndex === undefined) return null;
   if (match.players.some((p) => p.courseHandicap === null)) return null;
   const mode = match.gameMode as GameMode;
+  if (isAlternateShotMatchplay(mode)) {
+    const side = (team: 1 | 2) =>
+      match.players.filter((p) => p.team === team).map((p) => ({ ...p, courseHandicap: p.courseHandicap ?? 0 }));
+    const { side1Extra, side2Extra } = alternateShotSideExtras(
+      mode,
+      match.modeConfig as GameModeConfig,
+      side(1),
+      side(2),
+      holesForRange(courseHoles, match.holes),
+    );
+    return strokesForHole(player.team === 1 ? side1Extra : side2Extra, strokeIndex);
+  }
   const roster = match.players.map((p) => ({ ...p, teamNumber: p.team }));
   const field = matchStrokeField(mode, roster, holesForRange(courseHoles, match.holes));
   return strokesForHole(
@@ -205,20 +233,28 @@ export function seatStrokesOnHole(
   };
 }
 
-/** The holes every one of `userIds` has a score on. */
+/**
+ * The holes the whole group has a score on: one each with own ball, one per
+ * team where the round card shares a ball (`mode`). Withdrawn players are not
+ * waited for.
+ */
 export function completeHoles(
   scores: readonly StandingScore[],
-  userIds: readonly string[],
+  players: readonly { userId: string; team: number | null; withdrawnAt: string | null }[],
+  mode: CardMode,
 ): ReadonlySet<number> {
-  const byHole = new Map<number, Set<string>>();
-  for (const score of scores) {
-    if (score.gross === null) continue;
-    const have = byHole.get(score.holeNumber) ?? new Set<string>();
-    have.add(score.userId);
-    byHole.set(score.holeNumber, have);
-  }
-  const complete = [...byHole].filter(([, have]) => userIds.every((id) => have.has(id)));
-  return new Set(userIds.length === 0 ? [] : complete.map(([hole]) => hole));
+  const owned = ownedScoresByPlayer({
+    mode,
+    players: players.map((p) => ({ user_id: p.userId, team_number: p.team, withdrawn_at: p.withdrawnAt })),
+    scores: scores
+      .filter((s) => s.gross !== null)
+      .map((s) => ({ user_id: s.userId, hole_number: s.holeNumber })),
+  });
+  const perPlayer = players
+    .filter((p) => p.withdrawnAt === null)
+    .map((p) => new Set((owned.get(p.userId) ?? []).map((row) => row.hole_number)));
+  const [first, ...rest] = perPlayer;
+  return new Set([...(first ?? [])].filter((hole) => rest.every((holes) => holes.has(hole))));
 }
 
 /**

@@ -3,7 +3,7 @@
 // påmeldte utenom cup-kamper, under runden når formatet kjenner frafall.
 import { playerWithdrawKind } from './playerWithdraw';
 
-const base = { status: 'scheduled', gameMode: 'stableford', tournamentId: null } as const;
+const base = { status: 'scheduled', gameMode: 'stableford', modeConfig: null, tournamentId: null } as const;
 
 describe('playerWithdrawKind', () => {
   it('gir før-start-trekket i et planlagt eller utkast-spill', () => {
@@ -36,6 +36,15 @@ describe('playerWithdrawKind', () => {
     // Kampene står planlagt lenge før cupen er i gang: da er lenka en blindvei.
     expect(playerWithdrawKind({ ...running, cupRunning: false }, { withdrawnAt: null }, false)).toBeNull();
     expect(playerWithdrawKind({ ...base, tournamentId: 'cup-1' }, { withdrawnAt: null }, false)).toBeNull();
+  });
+
+  it('viser ingenting under en cuprunde der laget deler ball på noen hull (#3174)', () => {
+    const teamBall = [{ from: 1, to: 9, format: 'foursomes_matchplay' }];
+    const card = { ...base, status: 'active', gameMode: 'solo_strokeplay' };
+    expect(playerWithdrawKind(card, { withdrawnAt: null }, false)).toBe('active');
+    expect(
+      playerWithdrawKind({ ...card, modeConfig: { team_ball: teamBall } }, { withdrawnAt: null }, false),
+    ).toBeNull();
   });
 
   it('viser ingenting under runden i et format uten frafall', () => {

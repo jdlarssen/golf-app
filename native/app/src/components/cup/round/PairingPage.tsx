@@ -109,20 +109,28 @@ export function PairingPage({
   );
 }
 
-/** Lagene i gruppa. Best ball er gitt av dem, så den er én linje for alle hullene den går på. */
+/** Spillene der laget møter laget, i rekkefølgen på kortet. */
+const TEAM_KINDS = ['foursomes', 'greensome', 'bestBall'] as const;
+
+/** Lagene i gruppa. Lagmatchene er gitt av dem, så hvert spill er én linje for alle hullene det går på. */
 function TeamsCard({ games, group, nameOf }: { games: readonly DraftGame[]; group: DraftGroup; nameOf: NameOf }) {
   const { colors } = useTheme();
-  const bestBall = games.filter((game) => game.kind === 'bestBall').flatMap((game) => game.parts.map((part) => part.holes));
   const teams = `${group.team1.map(nameOf).join(' / ')} ${ROUND_TEXT.mot} ${group.team2.map(nameOf).join(' / ')}`;
-  const line = bestBall.length > 0 ? `${teams} ${coverageText(bestBall)}.` : `${teams}.`;
+  const played = TEAM_KINDS.map((kind) => ({
+    lead: KIND_TEXT[kind].name as string,
+    holes: games.filter((game) => game.kind === kind).flatMap((game) => game.parts.map((part) => part.holes)),
+  }))
+    .filter(({ holes }) => holes.length > 0)
+    .map(({ lead, holes }) => ({ lead, line: `${teams} ${coverageText(holes)}.` }));
+  const lines = played.length > 0 ? played : [{ lead: ROUND_TEXT.teamsInGroup as string, line: `${teams}.` }];
   return (
     <View style={[styles.info, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="round-group-teams">
-      <Text style={[text.p13, { color: colors.muted }]}>
-        <Text style={[styles.lead, { color: colors.text }]}>
-          {`${bestBall.length > 0 ? KIND_TEXT.bestBall.name : ROUND_TEXT.teamsInGroup}:`}
+      {lines.map(({ lead, line }) => (
+        <Text key={lead} style={[text.p13, { color: colors.muted }]}>
+          <Text style={[styles.lead, { color: colors.text }]}>{`${lead}:`}</Text>
+          {` ${line}`}
         </Text>
-        {` ${line}`}
-      </Text>
+      ))}
     </View>
   );
 }
@@ -227,7 +235,7 @@ function MoveSheet({
 const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   groups: { marginTop: 12 },
-  info: { marginTop: 12, borderWidth: 1, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12 },
+  info: { marginTop: 12, gap: 4, borderWidth: 1, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 12 },
   lead: { fontFamily: FONTS.sansSemiBold },
   pairRow: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12, paddingVertical: 5 },
   pairStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2, paddingRight: 12 },

@@ -10,6 +10,7 @@
 // `POST /api/games/[id]/withdraw-self` — ingenting av den speiles her.
 import { withdrawLockedByDelivery } from '../../../../lib/league/leagueMarker';
 import {
+  cardModeOf,
   supportsWithdrawal,
   type GameMode,
 } from '../../../../lib/scoring/modes/types';
@@ -19,6 +20,7 @@ export type PlayerWithdrawKind = 'pre-start' | 'active' | 'cup';
 interface WithdrawGame {
   status: string;
   gameMode: string;
+  modeConfig: unknown;
   tournamentId: string | null;
   /** Cupen er i gang. Kampene står planlagt lenge før den er det. */
   cupRunning?: boolean;
@@ -44,7 +46,7 @@ export function playerWithdrawKind(
     if (game.tournamentId == null) return 'pre-start';
     return game.cupRunning === true ? 'cup' : null;
   }
-  if (game.status === 'active' && !isOrganiser && supportsWithdrawal(game.gameMode as GameMode)) {
+  if (game.status === 'active' && !isOrganiser && supportsWithdrawal(cardModeOf(game.gameMode as GameMode, game.modeConfig))) {
     // #2712 (owner 31.10): one attempt per round in a simulator league, so no
     // withdrawal once the card is delivered (the server refuses it too).
     const simulatorFlight = game.leagueRoundId != null && game.requirePeerApproval === true;

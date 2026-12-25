@@ -6,13 +6,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { fetchCupMatchBoard, type CupBoardResult } from '../data/cupBoard';
 import { boardFailureText, FINISH_APP_TEXT, MANAGE_APP_TEXT } from '../lib/cupManageCopy';
 import { toRoster } from '../lib/roster';
 import { hasSoloBoard, soloBoardFor } from '../lib/soloBoard';
 import { hasTeamBoard, teamBoardFor } from '../lib/teamBoard';
-import { foldLocalScores } from '../lib/teamPlay';
+import { cardModeFor, foldLocalScores } from '../lib/teamPlay';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
@@ -47,7 +46,7 @@ export function CupMatchBoard({ route }: ScreenProps<'CupMatchBoard'>) {
   const board = useMemo(() => {
     if (!result?.ok) return null;
     const { bundle } = result;
-    const scores = foldLocalScores(result.scores, toRoster(bundle.players), bundle.game.gameMode as GameMode);
+    const scores = foldLocalScores(result.scores, toRoster(bundle.players), cardModeFor(bundle.game));
     return {
       bundle,
       scores,

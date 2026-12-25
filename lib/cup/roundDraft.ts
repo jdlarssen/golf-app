@@ -1,4 +1,5 @@
 import type { HoleRange } from '@/lib/scoring/holeSegment';
+import type { TeamBallFormat, TeamBallStretch } from '@/lib/scoring/modes/types';
 import { ALLOWANCE_DEFAULTS } from './allowance';
 import type { PairingStrategy } from './cupPairing';
 import { suggestMatchPoints, type RoundGroup, type RoundMatch, type RoundMatchType, type RoundSetup } from './roundBuild';
@@ -10,12 +11,17 @@ import { suggestMatchPoints, type RoundGroup, type RoundMatch, type RoundMatchTy
  * server thinks in matches with two sides each (`RoundSetup`). This turns one
  * into the other, both ways, so a saved round opens again as what it was made
  * from. The games are the same in every group. A group is two players from each
- * team, so its best ball is given, and its singles have only two set-ups.
+ * team, so its team matches are given, and its singles have only two set-ups.
  *
  * Pure: no reads, no writes. What a round may hold is `roundBuild`'s to say.
  */
 
-export type DraftKind = 'singles' | 'bestBall';
+/** Each player their own ball, or one ball per team (`foursomes`, `greensome`). */
+export type DraftKind = 'singles' | 'bestBall' | TeamBallKind;
+export type TeamBallKind = 'foursomes' | 'greensome';
+
+export const isTeamBallKind = (kind: DraftKind): kind is TeamBallKind =>
+  kind === 'foursomes' || kind === 'greensome';
 /** What decides a best ball match: the most holes won, or the fewest strokes. */
 export type BestBallScoring = 'holes' | 'strokes';
 
@@ -98,7 +104,7 @@ export function intervalOf(parts: readonly Pick<DraftPart, 'holes'>[]): RoundInt
 export const newPart = (holes: HoleRange): DraftPart => ({ holes, ...suggestMatchPoints(holes) });
 
 export function defaultAllowance(kind: DraftKind, scoring: BestBallScoring): number {
-  if (kind === 'singles') return ALLOWANCE_DEFAULTS.singles;
+  if (kind !== 'bestBall') return ALLOWANCE_DEFAULTS[kind];
   return scoring === 'holes' ? ALLOWANCE_DEFAULTS.fourball : ALLOWANCE_DEFAULTS.bestBall;
 }
 
@@ -121,6 +127,55 @@ export function withScoring(game: DraftGame, scoring: BestBallScoring): DraftGam
     scoring,
     allowancePct: untouched ? defaultAllowance(game.kind, scoring) : game.allowancePct,
   };
+}
+
+/** A game on one stretch of holes, as in a template. */
+export function gameOn(id: string, kind: DraftKind, holes: HoleRange): DraftGame {
+  return { ...newGame(id, kind, 18), parts: [newPart(holes)] };
+}
+
+/** Do the two kinds use the same ball? A hole has one type of ball for the whole round. */
+function sameBall(a: DraftKind, b: DraftKind): boolean {
+  return isTeamBallKind(a) || isTeamBallKind(b) ? a === b : true;
+}
+
+/** The matches of a game that another game's holes push out. */
+export type PushedOut = { game: DraftGame; parts: DraftPart[] };
+
+/**
+ * The matches that go when `next` is saved: those on its holes with another
+ * type of ball. A match goes as a whole, also when only some of its holes are
+ * taken. Empty = nothing is in the way.
+ */
+export function pushedOutBy(games: readonly DraftGame[], next: DraftGame): PushedOut[] {
+  return games.flatMap((game) => {
+    if (game.id === next.id || sameBall(game.kind, next.kind)) return [];
+    const parts = game.parts.filter((part) => next.parts.some((own) => holesOverlap(own.holes, part.holes)));
+    return parts.length > 0 ? [{ game, parts }] : [];
+  });
+}
+
+/**
+ * The round with `next` in it: added last, or in the place of the game with the
+ * same id. What it pushes out is gone, and so is a game with no matches left.
+ * The groups keep every swap that still means the same.
+ */
+export function withGame(
+  round: { games: readonly DraftGame[]; groups: readonly DraftGroup[] },
+  next: DraftGame,
+): { games: DraftGame[]; groups: DraftGroup[] } {
+  const gone = new Map(pushedOutBy(round.games, next).map(({ game, parts }) => [game.id, parts]));
+  let groups: DraftGroup[] = [...round.groups];
+  const games: DraftGame[] = [];
+  for (const game of round.games) {
+    const lost = gone.get(game.id) ?? [];
+    const after =
+      game.id === next.id ? next : { ...game, parts: game.parts.filter((part) => !lost.includes(part)) };
+    if (game.id === next.id || lost.length > 0) groups = carrySwaps(groups, game, after);
+    if (after.parts.length > 0) games.push(after);
+  }
+  if (!round.games.some((game) => game.id === next.id)) games.push(next);
+  return { games, groups };
 }
 
 /** What names a part in every group. A part keeps its swaps while its holes stand. */
@@ -185,9 +240,33 @@ export function carrySwaps(groups: readonly DraftGroup[], before: DraftGame, aft
   return groups.map((group) => ({ ...group, swapped: group.swapped.filter(stands) }));
 }
 
+const TEAM_BALL_FORMAT = {
+  foursomes: 'foursomes_matchplay',
+  greensome: 'greensome_matchplay',
+} as const satisfies Record<TeamBallKind, TeamBallFormat>;
+
 function matchType(game: DraftGame): RoundMatchType {
+  if (isTeamBallKind(game.kind)) return TEAM_BALL_FORMAT[game.kind];
   if (game.kind === 'singles') return 'singles_matchplay';
   return game.scoring === 'holes' ? 'fourball_matchplay' : 'best_ball';
+}
+
+/** The holes with team ball, in order. Matches next to each other are one stretch. */
+export function teamBallStretches(games: readonly DraftGame[]): TeamBallStretch[] {
+  const byHole = new Map<number, TeamBallFormat>();
+  for (const game of games) {
+    if (!isTeamBallKind(game.kind)) continue;
+    for (const { holes } of game.parts) {
+      for (let hole = holes.from; hole <= holes.to; hole += 1) byHole.set(hole, TEAM_BALL_FORMAT[game.kind]);
+    }
+  }
+  const stretches: TeamBallStretch[] = [];
+  for (const [hole, format] of [...byHole].sort(([a], [b]) => a - b)) {
+    const last = stretches.at(-1);
+    if (last && last.to === hole - 1 && last.format === format) stretches[stretches.length - 1] = { ...last, to: hole };
+    else stretches.push({ from: hole, to: hole, format });
+  }
+  return stretches;
 }
 
 /** The setup as the server takes it. */
@@ -204,7 +283,7 @@ export function toRoundSetup(games: readonly DraftGame[], groups: readonly Draft
         allowancePct: game.allowancePct,
       };
       const key = partKey(game, part);
-      if (game.kind === 'bestBall') {
+      if (game.kind !== 'singles') {
         matches.push({ id: key, ...base });
         sidesOf.set(key, (group) => ({ side1: group.team1, side2: group.team2 }));
         return;
@@ -220,7 +299,7 @@ export function toRoundSetup(games: readonly DraftGame[], groups: readonly Draft
     });
   }
   return {
-    teamBall: [],
+    teamBall: teamBallStretches(games),
     matches,
     groups: groups.map((group) => ({
       players: [
@@ -318,6 +397,19 @@ type SavedPart = DraftPart & {
   other: boolean[];
 };
 
+function kindOf(type: RoundMatchType): DraftKind {
+  switch (type) {
+    case 'singles_matchplay':
+      return 'singles';
+    case 'foursomes_matchplay':
+      return 'foursomes';
+    case 'greensome_matchplay':
+      return 'greensome';
+    default:
+      return 'bestBall';
+  }
+}
+
 function savedPartsOf(saved: SavedRound, groups: readonly DraftGroup[]): SavedPart[] {
   const parts: SavedPart[] = [];
   const sameKind = (m: SavedRoundMatch, n: SavedRoundMatch) =>
@@ -355,7 +447,7 @@ function savedPartsOf(saved: SavedRound, groups: readonly DraftGroup[]): SavedPa
     }
     const suggested = suggestMatchPoints(like.holes);
     parts.push({
-      kind: like.type === 'singles_matchplay' ? 'singles' : 'bestBall',
+      kind: kindOf(like.type),
       scoring: like.type === 'best_ball' ? 'strokes' : 'holes',
       holes: like.holes,
       winPoints: like.winPoints ?? suggested.winPoints,

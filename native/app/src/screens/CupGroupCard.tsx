@@ -18,13 +18,16 @@ import type { LocalScore } from '../data/db';
 import { fetchScoringLinks } from '../data/scoringLinks';
 import { drainQueue } from '../data/syncWorker';
 import { writeScore } from '../data/writeScore';
-import { cardTitle, GROUP_CARD_TEXT, legendLine, LINKS_TEXT, submittedLine } from '../lib/cupLinksCopy';
+import { cardTitle, GROUP_CARD_TEXT, legendLine, teamBallLegend, LINKS_TEXT, submittedLine } from '../lib/cupLinksCopy';
 import { shortNamesByUserId } from '../lib/display';
+import { toRoster } from '../lib/roster';
+import { roundTeams } from '../lib/roundMatches';
+import { cardModeFor } from '../lib/teamPlay';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { gameHoles } from '../lib/segmentRound';
 import { parForPlayer } from '../../../../lib/games/parDisplay';
-import type { ScoringGender } from '../../../../lib/scoring/modes/types';
-import { useGameBundle, useLocalScores } from '../lib/useGameData';
+import { teamBallOnHole, type ScoringGender } from '../../../../lib/scoring/modes/types';
+import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnResume } from '../lib/useOnResume';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
@@ -53,7 +56,9 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
   const { userId } = useSession();
   const { cupId, cupName, gameId, group } = route.params;
   const { bundle, loading, refresh } = useGameBundle(gameId);
-  const { scores, reload } = useLocalScores(gameId, POLL_MS);
+  const { scores: localScores, reload } = useLocalScores(gameId, POLL_MS);
+  // #2067: hullene en trukket kaptein førte, teller for laget.
+  const scores = useTeamScores(localScores, bundle);
   useScoreCatchUp(gameId, reload, { live: true });
   const [strokes, setStrokes] = useState<LinkStroke[]>([]);
   const [marksFailed, setMarksFailed] = useState(false);
@@ -130,6 +135,11 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
     (a, b) => (a.teamNumber ?? 0) - (b.teamNumber ?? 0) || nameOf(a.userId).localeCompare(nameOf(b.userId), 'nb'),
   );
   const holes = gameHoles(bundle);
+  // Der laget deler ball, står scoren i én rute over begge, og ligger på lagets rad.
+  const cardMode = cardModeFor(bundle.game);
+  const teams = roundTeams(bundle, toRoster(inPlay), userId).sort((a, b) => a.teamNumber - b.teamNumber);
+  const teamOf = (id: string) => teams.find((team) => team.memberIds.includes(id));
+  const sharedOn = (hole: number) => teamBallOnHole(cardMode, hole) !== null;
   const byCell = new Map(scores.map((row) => [`${row.userId}#${row.holeNumber}`, row]));
   // Åpner på halvdelen gruppa sist førte på.
   const lastScored = Math.max(0, ...scores.filter((row) => row.strokes !== null).map((row) => row.holeNumber));
@@ -138,6 +148,7 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
   const active = bundle.game.status === 'active';
   const submitted = players.filter((player) => player.submittedAt !== null);
   const legend = legendLine([...marked].map((key) => Number(key.slice(key.lastIndexOf('#') + 1))));
+  const sharedLegend = typeof cardMode === 'object' ? teamBallLegend(cardMode.teamBall) : null;
   const lockLine = active
     ? submittedLine(submitted.map((player) => nameOf(player.userId)))
     : bundle.game.status === 'finished'
@@ -149,11 +160,21 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
     const player = players.find((entry) => entry.userId === at.userId)!;
     return parForPlayer({ mens: hole.parMens, ladies: hole.parLadies, juniors: hole.parJuniors }, player.teeGender as ScoringGender);
   };
-  const canWrite = (id: string) => active && !submitted.some((player) => player.userId === id);
+  const canWrite = (at: { userId: string; hole: number }) => {
+    const owners = sharedOn(at.hole) ? (teamOf(at.userId)?.memberIds ?? [at.userId]) : [at.userId];
+    return active && !submitted.some((player) => owners.includes(player.userId));
+  };
+  const cellName = (at: { userId: string; hole: number }) =>
+    (sharedOn(at.hole) ? teamOf(at.userId)?.label : undefined) ?? nameOf(at.userId);
+  /** Rutene på et hull: én per lag der laget deler ball, ellers én per spiller. */
+  const cellsOn = (hole: number) =>
+    sharedOn(hole)
+      ? teams.map((team) => ({ userId: team.captainId, span: team.memberIds.length, shared: true }))
+      : players.map((player) => ({ userId: player.userId, span: 1, shared: false }));
 
   const save = async (at: { userId: string; hole: number }, value: number | null) => {
     // Kortet kan være levert mens arket sto åpent.
-    if (!canWrite(at.userId)) return;
+    if (!canWrite(at)) return;
     setSaveFailed(false);
     try {
       await writeScore({ gameId, userId: at.userId, holeNumber: at.hole, strokes: value, enteredBy: userId });
@@ -183,7 +204,7 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
       testID="cup-group-card-screen"
     >
       <PageHead title={title} />
-      {players.some((player) => canWrite(player.userId)) ? (
+      {shown.some(({ holeNumber: hole }) => cellsOn(hole).some(({ userId: id }) => canWrite({ userId: id, hole }))) ? (
         <Text style={[text.p14, styles.hint, { color: colors.muted }]}>{GROUP_CARD_TEXT.hint}</Text>
       ) : null}
       {lockLine ? (
@@ -218,18 +239,18 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
         {shown.map((hole) => (
           <View key={hole.holeNumber} style={[styles.row, { borderTopColor: colors.divider }]}>
             <Text style={[styles.holeCell, styles.holeText, { color: colors.muted }]}>{hole.holeNumber}</Text>
-            {players.map((player) => {
-              const at = { userId: player.userId, hole: hole.holeNumber };
+            {cellsOn(hole.holeNumber).map(({ userId: cellUserId, span, shared }) => {
+              const at = { userId: cellUserId, hole: hole.holeNumber };
               const key = `${at.userId}#${at.hole}`;
               const value = byCell.get(key)?.strokes ?? null;
               const viaLink = marked.has(key);
               return (
                 <Tap
-                  key={player.userId}
+                  key={cellUserId}
                   accessibilityRole="button"
                   accessibilityLabel={[
                     formatMessage(GROUP_CARD_TEXT.cell, {
-                      name: nameOf(player.userId),
+                      name: cellName(at),
                       hole: at.hole,
                       value: value ?? GROUP_CARD_TEXT.noScore,
                     }),
@@ -237,14 +258,18 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
                   ]
                     .filter(Boolean)
                     .join(', ')}
-                  disabled={!canWrite(player.userId)}
+                  disabled={!canWrite(at)}
                   onPress={() => setCell(at)}
-                  style={[styles.column, styles.cell]}
-                  testID={`cup-group-cell-${player.userId}-${hole.holeNumber}`}
+                  style={[styles.column, styles.cell, { flex: span }]}
+                  testID={`cup-group-cell-${cellUserId}-${hole.holeNumber}`}
                 >
                   <View
-                    style={[styles.box, viaLink && { backgroundColor: colors.primarySoft, borderColor: colors.primary }]}
-                    testID={viaLink ? `cup-group-link-${player.userId}-${hole.holeNumber}` : undefined}
+                    style={[
+                      styles.box,
+                      viaLink && { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+                      shared && [styles.teamBox, { borderColor: colors.accentText }],
+                    ]}
+                    testID={viaLink ? `cup-group-link-${cellUserId}-${hole.holeNumber}` : undefined}
                   >
                     <Text style={value === null ? [styles.none, { color: colors.muted }] : [styles.value, { color: colors.text }]}>
                       {value ?? GROUP_CARD_TEXT.empty}
@@ -256,6 +281,12 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
           </View>
         ))}
       </Card>
+      {sharedLegend ? (
+        <View style={styles.legend} testID="cup-group-card-team-legend">
+          <View style={[styles.swatch, { borderColor: colors.accentText }]} />
+          <Text style={[text.p13, styles.grow, { color: colors.text }]}>{sharedLegend}</Text>
+        </View>
+      ) : null}
       {legend ? (
         <View style={styles.legend} testID="cup-group-card-legend">
           <View style={[styles.swatch, { backgroundColor: colors.primarySoft, borderColor: colors.primary }]} />
@@ -268,8 +299,8 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
         </Text>
       ) : null}
       <SpecificValueSheet
-        open={cell !== null && canWrite(cell.userId)}
-        title={cell ? `${nameOf(cell.userId)} · hull ${cell.hole}` : undefined}
+        open={cell !== null && canWrite(cell)}
+        title={cell ? `${cellName(cell)} · hull ${cell.hole}` : undefined}
         par={cell ? parOf(cell) : 4}
         onPick={(value) => {
           if (cell) void save(cell, value);
@@ -295,6 +326,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, textAlign: 'center' },
   cell: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   box: { minWidth: 38, minHeight: 34, borderRadius: 9, borderWidth: 1.5, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  teamBox: { alignSelf: 'stretch', marginHorizontal: 5 },
   value: { ...fraunces(600, 18, 24), fontVariant: ['tabular-nums'] },
   none: { ...interLine(15, 20), fontFamily: FONTS.sans },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },

@@ -1,6 +1,8 @@
 import { holeRangeForGame, holesForRange } from '@/lib/scoring/holeSegment';
 import { PERSONALLY_SCORED_CUP_GAME_MODES, type CupPerformanceGame } from './computeCupAwards';
 import { computeCupMatchDisplayResult } from './cupMatchDisplayResult';
+import { foldTeamScoreRows } from '@/lib/scoring/context/foldTeamRows';
+import { cardModeOf, teamBallOnHole, type GameMode } from '@/lib/scoring/modes/types';
 import { toCupMatchGameMode } from './cupMatchGameMode';
 import { formatSideLabel, type CupNamedPlayerRow } from './cupRoster';
 import {
@@ -113,10 +115,15 @@ function buildPerformanceGame(
   const personal =
     game.is_round_card || (PERSONALLY_SCORED_CUP_GAME_MODES as readonly string[]).includes(game.game_mode);
   if (!personal) return null;
+  // #3174: lagball-hullene på et rundekort er lagets slag. Bare hullene med egen
+  // ball teller, både i slag og i par.
+  const mode = cardModeOf(game.game_mode as GameMode, game.mode_config);
+  const ownBall = (hole: number) => teamBallOnHole(mode, hole) === null;
+  const ownHoles = holes.filter((h) => ownBall(h.number));
 
   return {
     gameId: game.id,
-    holes: holes.map((h) => ({
+    holes: ownHoles.map((h) => ({
       number: h.number,
       par: h.par,
       strokeIndex: h.strokeIndex,
@@ -127,7 +134,7 @@ function buildPerformanceGame(
       courseHandicap: p.course_handicap ?? 0,
       teeGender: p.tee_gender ?? null,
     })),
-    scores: input.scores.map((s) => ({
+    scores: input.scores.filter((s) => ownBall(s.hole_number)).map((s) => ({
       userId: s.user_id,
       holeNumber: s.hole_number,
       strokes: s.strokes,
@@ -229,6 +236,14 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
         teeGender: p.tee_gender ?? null,
       }),
     );
+  // #2067: a captain who deleted the account mid-round has the team's holes on
+  // two rows. The engine reads the captain's, so they are folded onto it.
+  const teamRows = foldTeamScoreRows({
+    roster: players,
+    rows: scores,
+    mode: game.game_mode as GameMode,
+    onto: 'teamCaptain',
+  });
   const result = computeCupMatchDisplayResult({
     gameId: game.id,
     gameMode: game.game_mode,
@@ -238,7 +253,7 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
     side1: scoringSide(side1Players),
     side2: scoringSide(side2Players),
     holes,
-    scores: scores.map((s) => ({
+    scores: teamRows.map((s) => ({
       userId: s.user_id,
       holeNumber: s.hole_number,
       gross: s.strokes,

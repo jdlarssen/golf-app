@@ -11,7 +11,7 @@
  * er kun et genererings-tids-konsept og lagres ikke i databasen.
  */
 
-import { newGame, type DraftGame } from './roundDraft';
+import { gameOn, newGame, type DraftGame } from './roundDraft';
 
 export type CupSessionFormat =
   | 'foursomes_matchplay'
@@ -75,7 +75,7 @@ export const CUP_PRESETS: CupPreset[] = [
 
 export type RoundTemplate = {
   /** The preset it stands for in `tournament_plans.preset_id`. */
-  presetId: 'fourball-singler' | 'singler';
+  presetId: 'fourball-singler' | 'singler' | 'klassisk' | 'splittet-cup-dag';
   name: string;
   description: string;
   games: readonly DraftGame[];
@@ -83,9 +83,7 @@ export type RoundTemplate = {
 
 /**
  * The templates in the app (#3174): rounds the organiser can use as they are,
- * or change. The web keeps the presets above. The two with team ball («Klassisk
- * cup» and «Splittet cup-dag») are not here before the app can keep score for
- * team ball in a built round.
+ * or change. The web keeps the presets above, also for «Splittet cup-dag».
  */
 export const ROUND_TEMPLATES: readonly RoundTemplate[] = [
   {
@@ -99,6 +97,26 @@ export const ROUND_TEMPLATES: readonly RoundTemplate[] = [
     name: 'Bare singler',
     description: 'Alle møter én motstander over 18 hull.',
     games: [newGame('singler', 'singles', 18)],
+  },
+  {
+    presetId: 'klassisk',
+    name: 'Klassisk cup',
+    description: 'Foursomes, best ball og singler på seks hull hver.',
+    games: [
+      gameOn('foursomes', 'foursomes', { from: 1, to: 6 }),
+      gameOn('best-ball', 'bestBall', { from: 7, to: 12 }),
+      gameOn('singler', 'singles', { from: 13, to: 18 }),
+    ],
+  },
+  {
+    presetId: 'splittet-cup-dag',
+    name: 'Splittet cup-dag',
+    description: 'Greensome på første ni. Best ball og singler på siste ni.',
+    games: [
+      gameOn('greensome', 'greensome', { from: 1, to: 9 }),
+      gameOn('best-ball', 'bestBall', { from: 10, to: 18 }),
+      gameOn('singler', 'singles', { from: 10, to: 18 }),
+    ],
   },
 ];
 

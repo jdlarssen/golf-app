@@ -550,6 +550,22 @@ describe('buildCupMatchEntry — rundekortet (#3174)', () => {
     expect(derived.performance).toBeNull();
   });
 
+  it('lagball-hullene er lagets slag, og teller ikke for hver spiller', () => {
+    const base = entryInput();
+    const { performance } = buildCupMatchEntry({
+      ...base,
+      game: {
+        ...base.game,
+        id: 'card',
+        game_mode: 'solo_strokeplay',
+        is_round_card: true,
+        mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 6, format: 'foursomes_matchplay' }] },
+      },
+    });
+    expect(performance?.holes.map((h) => h.number)).toEqual([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    expect(performance?.scores).toHaveLength(48);
+  });
+
   it('et vanlig slagspill er fortsatt utenfor', () => {
     const base = entryInput();
     const { performance } = buildCupMatchEntry({

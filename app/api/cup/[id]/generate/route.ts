@@ -23,7 +23,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 //   POST 200 { ok: true } · 400 invalid_request · 401 unauthorized · 403 not_manager
 //        404 not_found
 //        409 invalid_round_setup { message } | round_changed | round_started
-//            | team_ball_not_ready | not_draft | no_matches | missing_plan | plan_tee
+//            | not_draft | no_matches | missing_plan | plan_tee
 //            | tee_off_in_past | not_members | too_many_matches | too_many_players
 //        500 insert_failed | profile_read_failed | rollback_failed
 

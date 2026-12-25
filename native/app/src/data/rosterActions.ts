@@ -56,6 +56,7 @@ import {
   modeRequiresTeamNumber,
 } from '../../../../lib/games/teamScope';
 import {
+  cardModeOf,
   supportsWithdrawal,
   type GameMode,
 } from '../../../../lib/scoring/modes/types';
@@ -813,7 +814,7 @@ async function refuseUnlessWithdrawable(
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
   if (game.row.status !== 'active') return failed('not-active');
-  if (!supportsWithdrawal(game.row.game_mode as GameMode)) {
+  if (!supportsWithdrawal(cardModeOf(game.row.game_mode as GameMode, game.row.mode_config))) {
     return failed('withdrawal-unsupported');
   }
   return null;

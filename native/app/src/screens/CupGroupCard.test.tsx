@@ -22,6 +22,7 @@ jest.mock('../lib/useScoreCatchUp', () => ({ useScoreCatchUp: () => ({ seedFaile
 jest.mock('../lib/useGameData', () => ({
   useGameBundle: () => ({ bundle: mockBundle, loading: false, refresh: jest.fn() }),
   useLocalScores: () => ({ scores: mockScores, reload: jest.fn(async () => {}), loaded: true }),
+  useTeamScores: (scores: unknown) => scores,
 }));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
@@ -38,7 +39,7 @@ const player = (userId: string, name: string, teamNumber: number, over: Record<s
   ...over,
 });
 const bundle = (status = 'active', over: Record<string, unknown> = {}) => ({
-  game: { id: 'g1', status, isRoundCard: true, holeRange: { from: 1, to: 18 }, sourceGameId: null },
+  game: { id: 'g1', status, gameMode: 'solo_strokeplay', modeConfig: null as Record<string, unknown> | null, isRoundCard: true, holeRange: { from: 1, to: 18 }, sourceGameId: null },
   players: [player('tuva', 'Tuva Lie', 2, over), player('selma', 'Selma Haugen', 1), player('per', 'Per Borte', 1, { withdrawnAt: 'x' })],
   holes: Array.from({ length: 18 }, (_, i) => ({ holeNumber: i + 1, parMens: 4, parLadies: 5, parJuniors: 4, strokeIndex: i + 1 })),
 });
@@ -214,5 +215,40 @@ describe('CupGroupCard', () => {
     await renderCard();
     expect(screen.getByTestId('cup-group-cell-tuva-11')).toHaveTextContent('5');
     expect(screen.getByTestId('cup-group-card-marks-failed')).toBeTruthy();
+  });
+
+  // Tegning runde 7: der laget deler ball, står scoren i én rute over begge spillerne.
+  describe('lagball på hull 1–9', () => {
+    beforeEach(() => {
+      mockBundle = bundle();
+      mockBundle.game.modeConfig = { kind: 'solo_strokeplay', team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }] };
+      mockBundle.players = [
+        player('tuva', 'Tuva Lie', 2),
+        player('even', 'Even Moe', 2),
+        player('selma', 'Selma Haugen', 1),
+        player('aksel', 'Aksel By', 1),
+      ];
+      mockScores = [score('aksel', 1, 5, '2026-06-01T10:00:00.000Z')];
+      answerMarks(['aksel', 1, '2026-06-01T10:00:00+00:00']);
+    });
+
+    it('én rute per lag på lagball-hullene, og én per spiller etterpå', async () => {
+      await renderCard();
+      expect(screen.getAllByTestId(/^cup-group-cell-.*-1$/)).toHaveLength(2);
+      expect(screen.getByTestId('cup-group-cell-aksel-1').props.accessibilityLabel).toBe('Aksel / Selma, hull 1: 5, ført via lenken');
+      expect(screen.getByTestId('cup-group-card-team-legend')).toHaveTextContent('Laget delte én ball, hull 1–9');
+      await fireEvent.press(screen.getByTestId('cup-group-card-back'));
+      expect(screen.getAllByTestId(/^cup-group-cell-.*-10$/)).toHaveLength(4);
+    });
+
+    it('har én på laget levert, er lagets rute låst', async () => {
+      mockBundle.players[2] = player('selma', 'Selma Haugen', 1, { submittedAt: 'x' });
+      await renderCard();
+      expect(screen.getByTestId('cup-group-cell-aksel-1')).toBeDisabled();
+      expect(screen.getByTestId('cup-group-cell-even-1')).toBeEnabled();
+      await fireEvent.press(screen.getByTestId('cup-group-card-back'));
+      expect(screen.getByTestId('cup-group-cell-aksel-10')).toBeEnabled();
+      expect(screen.getByTestId('cup-group-cell-selma-10')).toBeDisabled();
+    });
   });
 });

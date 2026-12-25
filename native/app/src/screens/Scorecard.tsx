@@ -805,7 +805,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
               totals={grid.totals}
               // Designet har BRUTTO · NETTO også i stableford; en blind runde
               // skjuler netto som før (#2219). Regelen deles med ligakortet (#2829).
-              showNet={showsNetTotal({ revealActive })}
+              showNet={showsNetTotal({ revealActive }) && valueRows.length > 0}
               showPoints={valueRows.includes('points')}
             />
           }

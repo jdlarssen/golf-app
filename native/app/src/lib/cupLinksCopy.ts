@@ -1,8 +1,10 @@
 // native/app/src/lib/cupLinksCopy.ts
 // #3174: teksten på «Føringslenker» og scorekortet til en gruppe (`10-arrangorens-lenker`).
+import type { HoleRange } from '../../../../lib/scoring/holeSegment';
 import { formatNameList } from './display';
 import { formatMessage } from './kavalkadeCopy';
 import { ownEntry } from './ownEntry';
+import { rangeText } from './roundSetupCopy';
 
 export const LINKS_TEXT = {
   title: 'Føringslenker',
@@ -77,6 +79,7 @@ export const GROUP_CARD_TEXT = {
   empty: '–',
   viaLink: 'ført via lenken',
   legend: 'Ført via lenken: {count} slag på hull {holes}',
+  teamBall: 'Laget delte én ball, hull {holes}',
   cell: '{name}, hull {hole}: {value}',
   noScore: 'ingen score',
   notStarted: 'Du kan føre slag når runden har startet.',
@@ -93,6 +96,12 @@ export function legendLine(holes: readonly number[]): string | null {
   if (holes.length === 0) return null;
   const distinct = [...new Set(holes)].sort((a, b) => a - b).map(String);
   return formatMessage(GROUP_CARD_TEXT.legend, { count: holes.length, holes: formatNameList(distinct) });
+}
+
+/** «Laget delte én ball, hull 1–6». */
+export function teamBallLegend(ranges: readonly HoleRange[]): string {
+  const sorted = [...ranges].sort((a, b) => a.from - b.from);
+  return formatMessage(GROUP_CARD_TEXT.teamBall, { holes: formatNameList(sorted.map(rangeText)) });
 }
 
 export function submittedLine(names: readonly string[]): string | null {

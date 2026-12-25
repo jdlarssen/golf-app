@@ -127,6 +127,7 @@ import {
 import { computeGameLeaderboard } from '../lib/scoringContext';
 import {
   buildTeamCards,
+  cardModeFor,
   filledHolesForOwner,
   findMyTeamCard,
   myTeamCaptainId,
@@ -336,7 +337,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   // #2752: hullene spillet eier, og mine slag på dem. En avledet kamp har ingen.
   const holes = gameHoleNumbers(game);
   const derived = isDerivedGame(game);
-  const filled = filledHolesForOwner(scores, mode, userId, myCaptainId).filter((hole) =>
+  const filled = filledHolesForOwner(scores, cardModeFor(game), userId, myCaptainId).filter((hole) =>
     holes.includes(hole),
   );
   // Godkjenn-lista er per SPILLER også i lag-formater: hvert medlem har sin
@@ -398,6 +399,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     ownTeeOff: game.status === 'scheduled' ? ownTeeOff(bundle, userId) : null,
     cupGame: game.tournamentId != null,
     gameMode: game.gameMode,
+    modeConfig: game.modeConfig,
     status: game.status,
     gate: gated,
     me: me?.player,

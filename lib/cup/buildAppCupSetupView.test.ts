@@ -66,6 +66,6 @@ describe('buildAppCupParticipantsView', () => {
     const usesGroups = (presetId: string | null) =>
       buildAppCupParticipantsView({ cup: { ...CUP, short_id: 'x' }, cap: null, matchesMade: false, presetId, participants: [], candidates: [] })
         .usesGroups;
-    expect(['fourball-singler', 'klassisk', null].map(usesGroups)).toEqual([true, false, false]);
+    expect(['fourball-singler', 'klassisk', 'tilpasset', null].map(usesGroups)).toEqual([true, true, false, false]);
   });
 });

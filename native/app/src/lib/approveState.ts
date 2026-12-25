@@ -17,7 +17,7 @@ import { scoreOwnerForHole } from '../../../../lib/games/scoreOwner';
 import { teamScoreOwnerId } from '../../../../lib/games/teamCaptain';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import { canApproveScorecardFor } from '../../../../lib/games/flightScope';
-import type { GameMode } from '../../../../lib/scoring/modes/types';
+import type { CardMode, GameMode } from '../../../../lib/scoring/modes/types';
 import type { LocalScore } from '../data/db';
 import type { BundleGame } from '../data/gameBundle';
 import { displayName, formatNameList, shortDisplayNames } from './display';
@@ -53,7 +53,7 @@ function teamDeliversOneCard(gameMode: string): boolean {
 export function cardScoresByHole(
   scores: readonly LocalScore[],
   roster: readonly RosterEntry[],
-  gameMode: GameMode,
+  mode: CardMode,
   ownerId: string,
 ): Map<number, LocalScore> {
   const teamNumber = findInRoster(roster, ownerId)?.player.teamNumber;
@@ -63,7 +63,7 @@ export function cardScoresByHole(
       : teamScoreOwnerId(roster.filter((entry) => entry.player.teamNumber === teamNumber));
   const byHole = new Map<number, LocalScore>();
   for (const row of scores) {
-    if (row.userId === scoreOwnerForHole(gameMode, row.holeNumber, ownerId, captainId)) {
+    if (row.userId === scoreOwnerForHole(mode, row.holeNumber, ownerId, captainId)) {
       byHole.set(row.holeNumber, row);
     }
   }

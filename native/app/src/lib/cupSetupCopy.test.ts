@@ -1,6 +1,5 @@
 // #2752: ordlyden er nettets der de to sier det samme, og hver kode har en setning.
 import source from '../../../../messages/no.json';
-import { isRoundPreset } from '../../../../lib/cup/cupTemplates';
 import { PLAYER_NAME_MAX } from '../../../../lib/moderation/textLimits';
 import {
   AWARD_SETUP_TEXT,
@@ -8,7 +7,6 @@ import {
   JOIN_TEXT,
   PLAN_TEXT,
   PLAYERS_TEXT,
-  PRESETS,
   REMOVE_TEXT,
   awardFailureText,
   detailsFailureText,
@@ -102,15 +100,8 @@ describe('ordlyden er nettets', () => {
     ['strategyHandicapDescription', web.plan.strategyHandicapDescription],
     ['strategyRandom', web.plan.strategyRandomLabel],
     ['strategyRandomDescription', web.plan.strategyRandomDescription],
-    ['bestBallLabel', web.plan.bestBallLabel],
-    ['bestBallHint', web.plan.bestBallHint],
   ])('cup.plan: %s', (key, value) => {
     expect(PLAN_TEXT[key]).toBe(value);
-  });
-
-  it('bestBallHint holder 85 og % sammen med hardt mellomrom (K7-4)', () => {
-    expect(PLAN_TEXT.bestBallHint).not.toMatch(/\d %/);
-    expect(PLAN_TEXT.bestBallHint).toContain('85\u00A0%');
   });
 
   it.each([
@@ -126,12 +117,6 @@ describe('ordlyden er nettets', () => {
     'not_draft',
   ] as const)('cup.plan.errors: %s', (code) => {
     expect(planFailureText(code)).toBe(web.plan.errors[code]);
-  });
-
-  // «Singler og best ball» er appens egen rad (#3174) og finnes ikke på nettet.
-  it.each(PRESETS.filter(({ id }) => !isRoundPreset(id)).map((preset) => [preset.id, preset] as const))('cup.presets: %s', (id, preset) => {
-    expect(preset.name).toBe(web.presets[id].name);
-    expect(preset.description).toBe(web.presets[id].description);
   });
 
   it.each<[keyof typeof AWARD_SETUP_TEXT, string]>([

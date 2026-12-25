@@ -30,7 +30,8 @@ import { parForPlayer } from '../../../../lib/games/parDisplay';
 import { buildScorecardGrid, type ScorecardGrid as Grid } from '../../../../lib/scorecard/scorecardGrid';
 import { resolveScorecardStamp } from '../../../../lib/scorecard/scorecardStamp';
 import {
-  modeCollapsesToTeamCard,
+  sharesBallOnSomeHole,
+  type CardMode,
   type GameMode,
   type ScoringGender,
 } from '../../../../lib/scoring/modes/types';
@@ -67,6 +68,7 @@ import { useTeamTeeShots } from '../lib/useTeamTeeShots';
 import { teeShotMinimum } from '../lib/teeShotTeams';
 import { TeeShotOrganizerNotice } from '../components/TeeShotOrganizerNotice';
 import { teamNameOf } from '../lib/teamDisplay';
+import { cardModeFor } from '../lib/teamPlay';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, fraunces, interLine, useTheme } from '../theme';
@@ -168,6 +170,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
 
   const roster = toRoster(bundle.players);
   const gameMode = bundle.game.gameMode as GameMode;
+  const cardMode = cardModeFor(bundle.game);
   const state = approveScreenState({ roster, game: bundle.game, userId });
   // Forsvinner kortet i arket fra lista mens arket er åpent (en annen godkjente
   // det, eller det ble åpnet igjen), lukkes arket, så det ikke dukker opp av seg
@@ -190,7 +193,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     });
   /** Brutto på kortet, eller `null` når enheten ikke ser noen slag (beslutning 3). */
   const strokesOf = (ownerId: string): number | null => {
-    const grid = gridFor(gameHoles(bundle), scores, roster, gameMode, findInRoster(roster, ownerId));
+    const grid = gridFor(gameHoles(bundle), scores, roster, cardMode, findInRoster(roster, ownerId));
     return grid.totals.played === 0 ? null : grid.totals.brutto;
   };
 
@@ -222,7 +225,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
     const { pending } = state;
     const open = pending.find((entry) => entry.user_id === selectedUserId) ?? pending[0]!;
     const others = pending.filter((entry) => entry !== open);
-    const grid = gridFor(gameHoles(bundle), scores, roster, gameMode, open);
+    const grid = gridFor(gameHoles(bundle), scores, roster, cardMode, open);
     const stamp = stampFor(open.user_id);
     const rejectEntry =
       rejectUserId == null ? undefined : pending.find((entry) => entry.user_id === rejectUserId);
@@ -375,7 +378,7 @@ export function Approve({ route, navigation }: ScreenProps<'Approve'>) {
             // Ikke leveringsregelen: serveren åpner hele laget igjen i alle format
             // med delte hull, også Patsome, der hver spiller leverer selv
             // (`sharedCardUserIds`). Teksten sier det serveren gjør.
-            teamCard={modeCollapsesToTeamCard(gameMode, 18)}
+            teamCard={sharesBallOnSomeHole(cardMode)}
             guest={rejectEntry.player.isGuest}
             busy={busy?.userId === rejectEntry.user_id && busy.action === 'reject'}
             initialReason={
@@ -578,10 +581,10 @@ function gridFor(
   holes: readonly BundleHole[],
   scores: readonly LocalScore[],
   roster: readonly RosterEntry[],
-  gameMode: GameMode,
+  cardMode: CardMode,
   owner: RosterEntry | undefined,
 ): Grid {
-  const byHole = owner ? cardScoresByHole(scores, roster, gameMode, owner.user_id) : new Map<number, LocalScore>();
+  const byHole = owner ? cardScoresByHole(scores, roster, cardMode, owner.user_id) : new Map<number, LocalScore>();
   const teeGender = (owner?.player.teeGender ?? 'mens') as ScoringGender;
   return buildScorecardGrid({
     rows: holes.map((hole) => ({

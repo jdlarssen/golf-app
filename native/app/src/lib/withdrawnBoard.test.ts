@@ -24,7 +24,7 @@ describe('withdrawnOnBoard', () => {
   it('stableford-familien og slagspill: lista på alle stier, også mens runden går', () => {
     for (const gameMode of ['stableford', 'modified_stableford', 'solo_strokeplay']) {
       for (const status of ['active', 'finished']) {
-        expect(withdrawnOnBoard({ gameMode, status }, players)).toEqual([
+        expect(withdrawnOnBoard({ modeConfig: null, gameMode, status }, players)).toEqual([
           { userId: 'b', name: 'Bo Berg' },
           { userId: 'c', name: '(ukjent)' },
         ]);
@@ -33,24 +33,24 @@ describe('withdrawnOnBoard', () => {
   });
 
   it('best ball: bare på den ferdige tavla, ikke på front 9 mens runden går', () => {
-    expect(withdrawnOnBoard({ gameMode: 'best_ball', status: 'active' }, players)).toEqual([]);
-    expect(withdrawnOnBoard({ gameMode: 'best_ball', status: 'finished' }, players)).toHaveLength(2);
+    expect(withdrawnOnBoard({ modeConfig: null, gameMode: 'best_ball', status: 'active' }, players)).toEqual([]);
+    expect(withdrawnOnBoard({ modeConfig: null, gameMode: 'best_ball', status: 'finished' }, players)).toHaveLength(2);
   });
 
   it('gir ingen liste i et format uten frafall', () => {
-    expect(withdrawnOnBoard({ gameMode: 'singles_matchplay', status: 'finished' }, players)).toEqual([]);
-    expect(withdrawnOnBoard({ gameMode: 'wolf', status: 'active' }, players)).toEqual([]);
+    expect(withdrawnOnBoard({ modeConfig: null, gameMode: 'singles_matchplay', status: 'finished' }, players)).toEqual([]);
+    expect(withdrawnOnBoard({ modeConfig: null, gameMode: 'wolf', status: 'active' }, players)).toEqual([]);
   });
 
   it('viser ikke en trukket spiller uten lesbar profil, som webben (users er null)', () => {
     const withGhost = [...players, player('d', null, '2026-10-18T12:00:00Z', false)];
-    expect(withdrawnOnBoard({ gameMode: 'stableford', status: 'active' }, withGhost).map((p) => p.userId)).toEqual([
+    expect(withdrawnOnBoard({ modeConfig: null, gameMode: 'stableford', status: 'active' }, withGhost).map((p) => p.userId)).toEqual([
       'b',
       'c',
     ]);
   });
 
   it('gir en tom liste når ingen er trukket', () => {
-    expect(withdrawnOnBoard({ gameMode: 'stableford', status: 'active' }, [player('a', 'Ada', null)])).toEqual([]);
+    expect(withdrawnOnBoard({ modeConfig: null, gameMode: 'stableford', status: 'active' }, [player('a', 'Ada', null)])).toEqual([]);
   });
 });

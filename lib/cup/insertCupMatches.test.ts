@@ -1,3 +1,4 @@
+import { cardModeOf } from '@/lib/scoring/modes/types';
 import { describe, it, expect } from 'vitest';
 import { cupMatchModeConfig, roundGameColumns } from './insertCupMatches';
 import type { RoundMatchInsert } from './roundPlan';
@@ -69,13 +70,21 @@ describe('roundGameColumns — a built round (#3174)', () => {
 
   it('the scorecard is stroke play on the full handicap, marked as a scorecard', () => {
     expect(
-      roundGameColumns({ kind: 'roundCard', id: 'c', label: 'Gruppe 1', side1: ['a'], side2: ['b'], flightIndex: 1 }),
+      roundGameColumns({ kind: 'roundCard', id: 'c', label: 'Gruppe 1', side1: ['a'], side2: ['b'], flightIndex: 1, teamBall: [] }),
     ).toEqual({
       game_mode: 'solo_strokeplay',
       mode_config: { kind: 'solo_strokeplay', team_size: 1 },
       hcp_allowance_pct: 100,
       is_round_card: true,
     });
+  });
+
+  it('the scorecard says on which holes the team shares a ball', () => {
+    const teamBall = [{ from: 1, to: 6, format: 'foursomes_matchplay' as const }];
+    const row = roundGameColumns({
+      kind: 'roundCard', id: 'c', label: 'Gruppe 1', side1: ['a'], side2: ['b'], flightIndex: 1, teamBall,
+    });
+    expect(cardModeOf('solo_strokeplay', row.mode_config)).toEqual({ mode: 'solo_strokeplay', teamBall });
   });
 
   // The share has one home per match type: taken twice, a player loses strokes.

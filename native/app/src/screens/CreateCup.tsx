@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import type { AppCupSetupView } from '../../../../lib/cup/appCupSetupView';
-import { isRoundPreset, type CupSessionFormat } from '../../../../lib/cup/cupTemplates';
+import type { CupSessionFormat } from '../../../../lib/cup/cupTemplates';
 import type { SideAwardConfigInput } from '../../../../lib/cup/sideAwardRows';
 import { CourseStep } from '../components/create/CourseStep';
 import { Chips, Field, SelectRow } from '../components/create/primitives';
@@ -27,7 +27,6 @@ import {
   DETAILS_TEXT,
   PLAN_TEXT,
   PLAYERS_TEXT,
-  PRESETS,
   SETUP_APP_TEXT,
   awardFailureText,
   detailsFailureText,
@@ -57,9 +56,8 @@ const STEP_TITLE: Record<Step, string> = {
 /** En rad i sidepoengene, som tekst til den sendes. `count` er vinnere, eller maks per lag for GIR. */
 type AwardRow = { key: string; kind: 'ctp' | 'ld' | 'gir'; hole: string; points: string; count: string };
 
-/** «Singler og best ball» er raden for alle formatene som settes opp av matcher. */
-const isChosen = (rowId: string, presetId: string) =>
-  rowId === presetId || (isRoundPreset(rowId) && isRoundPreset(presetId));
+/** Hva en ny cup starter med. Hva dere spiller, velges i `RoundSetupFlow` (#3174). */
+const ROUND_PRESET = 'fourball-singler';
 
 const asNumber = (text: string) => Number(text.trim().replace(',', '.'));
 const pointsText = (value: number) => String(value).replace('.', ',');
@@ -121,10 +119,11 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
   const [teeBoxId, setTeeBoxId] = useState<string | null>(null);
   const [teeOffEnabled, setTeeOffEnabled] = useState(false);
   const [teeOff, setTeeOff] = useState<Date>(defaultTeeOff);
-  const [presetId, setPresetId] = useState<string>(PRESETS[0].id);
+  const [presetId, setPresetId] = useState<string>(ROUND_PRESET);
   const [customSessions, setCustomSessions] = useState<CupSessionFormat[] | null>(null);
   const [strategy, setStrategy] = useState<'handicap' | 'random'>('handicap');
-  const [bestBall, setBestBall] = useState('85');
+  /** Bare nettets oppsett bruker den. Den sendes tilbake som den ble lest. */
+  const [bestBall, setBestBall] = useState<number | null>(null);
 
   const [awards, setAwards] = useState<AwardRow[]>([]);
   const nextKey = useRef(0);
@@ -203,7 +202,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       setPresetId(view.plan.presetId);
       setCustomSessions(view.plan.customSessions);
       setStrategy(view.plan.strategy);
-      setBestBall(String(view.plan.bestBallAllowancePct ?? 85));
+      setBestBall(view.plan.bestBallAllowancePct);
     }
     setAwards(view.sideAwards.map(toRow));
   }, [continuing]);
@@ -254,7 +253,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
         presetId,
         customSessions,
         strategy,
-        bestBallAllowancePct: presetId === 'splittet-cup-dag' && bestBall.trim() !== '' ? asNumber(bestBall) : null,
+        bestBallAllowancePct: presetId === 'splittet-cup-dag' ? bestBall : null,
       });
       if (result.ok) setStep('awards');
       else setError(planFailureText(result.reason));
@@ -425,41 +424,31 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
             }}
           />
           <Text style={ui.sectionTitle}>{PLAN_TEXT.formatHeading}</Text>
-          {PRESETS.map((preset) => (
-            <SelectRow
-              key={preset.id}
-              title={preset.name}
-              subtitle={preset.description}
-              selected={isChosen(preset.id, presetId)}
-              onPress={() => {
-                // En plan med «Bare singler» står på samme rad, og malvalget husker den.
-                if (!isChosen(preset.id, presetId)) setPresetId(preset.id);
-                setCustomSessions(null);
-              }}
-              testID={`create-cup-preset-${preset.id}`}
-            />
-          ))}
           {customSessions ? (
-            <SelectRow
-              title={PLAN_TEXT.customName}
-              subtitle={PLAN_TEXT.customDescription}
-              selected={presetId === 'tilpasset'}
-              onPress={() => setPresetId('tilpasset')}
-              testID="create-cup-preset-tilpasset"
-            />
-          ) : null}
-          {presetId === 'splittet-cup-dag' ? (
-            <Field label={PLAN_TEXT.bestBallLabel} hint={PLAN_TEXT.bestBallHint}>
-              <TextInput
-                style={ui.input}
-                value={bestBall}
-                onChangeText={(text) => setBestBall(text.replace(/\D/g, ''))}
-                keyboardType="number-pad"
-                maxLength={3}
-                testID="create-cup-best-ball"
+            <>
+              <SelectRow
+                title={PLAN_TEXT.roundName}
+                subtitle={PLAN_TEXT.roundDescription}
+                selected={presetId !== 'tilpasset'}
+                onPress={() => {
+                  setPresetId(ROUND_PRESET);
+                  setCustomSessions(null);
+                }}
+                testID="create-cup-preset-round"
               />
-            </Field>
-          ) : null}
+              <SelectRow
+                title={PLAN_TEXT.customName}
+                subtitle={PLAN_TEXT.customDescription}
+                selected={presetId === 'tilpasset'}
+                onPress={() => setPresetId('tilpasset')}
+                testID="create-cup-preset-tilpasset"
+              />
+            </>
+          ) : (
+            <Text style={ui.muted} testID="create-cup-format">
+              {PLAN_TEXT.roundDescription}
+            </Text>
+          )}
           <Text style={ui.sectionTitle}>{PLAN_TEXT.strategyHeading}</Text>
           <SelectRow
             title={PLAN_TEXT.strategyHandicap}

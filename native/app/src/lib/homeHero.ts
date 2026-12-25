@@ -48,6 +48,7 @@ import {
   buildTeamCards,
   filledHolesForOwner,
   findMyTeamCard,
+  cardModeFor,
   foldLocalScores,
   myTeamCaptainId,
 } from './teamPlay';
@@ -200,12 +201,13 @@ function heroProgress(opts: HeroInput) {
   const { bundle, userId } = opts;
   const { game } = bundle;
   const mode = game.gameMode as GameMode;
+  const cardMode = cardModeFor(game);
   const roster = toRoster(bundle.players);
   const me = findInRoster(roster, userId);
   const gate = gateReason(game);
 
   // Samme rekkefølge som spillets side: fold først, så les.
-  const scores = foldLocalScores(opts.scores, roster, mode);
+  const scores = foldLocalScores(opts.scores, roster, cardMode);
   const captainId = myTeamCaptainId(roster, userId);
   const holes = gameHoleNumbers(game);
   // Levert er lagets stempel bare der laget leverer samlet. I Patsome leverer
@@ -215,7 +217,7 @@ function heroProgress(opts: HeroInput) {
       ? findMyTeamCard(buildTeamCards(roster, nameLookup(bundle.players), undefined, teamNameOf(bundle.game)), userId)
       : null;
   const own = new Set(holes);
-  const filled = filledHolesForOwner(scores, mode, userId, captainId).filter((hole) => own.has(hole));
+  const filled = filledHolesForOwner(scores, cardMode, userId, captainId).filter((hole) => own.has(hole));
   const played = filled.length;
   const nextHole = nextUnfilledHole(filled, holes, game.startType);
 

@@ -57,6 +57,7 @@ import {
   type TeamPlayer,
 } from '../../../../../lib/games/teamScope';
 import {
+  cardModeOf,
   supportsWithdrawal,
   type GameMode,
 } from '../../../../../lib/scoring/modes/types';
@@ -441,7 +442,7 @@ export function OrganiserSection({
     activeCount,
     activeTeamPlayers.flatMap((p) => (p.flight_number == null ? [] : [p.flight_number])),
   );
-  const canWithdraw = active && supportsWithdrawal(mode);
+  const canWithdraw = active && supportsWithdrawal(cardModeOf(mode, game.modeConfig));
   // Cup-runder avsluttes fra nettsiden: cup-flyten eier de avledede kampene og
   // demper per-spill-varslene. `finishRound` avviser dem uansett — men en knapp
   // som garantert svarer «nei» er verre enn en setning som sier hvor det gjøres.

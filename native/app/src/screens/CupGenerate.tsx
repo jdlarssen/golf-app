@@ -22,18 +22,14 @@ import {
   changeMatchPlayer,
   generateMatchPlan,
   initialTeamAssignments,
-  isSplitDayPreset,
   plannedMatchTotal,
   rosterBlock,
   sessionCountRowsFor,
   type MatchPlanSetup,
   type PlanMatch,
   type TeamAssignment,
-  type TeamStrokesInputs,
 } from '../../../../lib/cup/matchPlan';
 import { isRoundPreset } from '../../../../lib/cup/cupTemplates';
-import { swapFlightPlayer, type FlightTeamSide } from '../../../../lib/cup/splitDayLineup';
-import type { PlannedBundleMatch } from '../../../../lib/cup/cupPairing';
 import { GeneratePreview, GenerateRecap } from '../components/cup/GeneratePreview';
 import { GenerateRoster, GenerateSessionCounts } from '../components/cup/GenerateRoster';
 import { RoundSetupFlow } from '../components/cup/round/RoundSetupFlow';
@@ -65,7 +61,6 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
   const [assignments, setAssignments] = useState<Record<string, TeamAssignment>>({});
   const [overrides, setOverrides] = useState<Record<number, number>>({});
   const [matches, setMatches] = useState<PlanMatch[]>([]);
-  const [strokes, setStrokes] = useState<TeamStrokesInputs>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -231,7 +226,6 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
     customSessions: plan.customSessions,
     strategy: plan.strategy,
   };
-  const splitDay = isSplitDayPreset(plan.presetId);
   const team1Players = view.players.filter((p) => assignments[p.id] === 'team1');
   const team2Players = view.players.filter((p) => assignments[p.id] === 'team2');
   const team1Count = team1Players.length;
@@ -240,7 +234,7 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
   const matchCap = view.matchCap ?? undefined;
   const overCap = matchCap !== undefined && plannedTotal > matchCap;
   const canAdvance = canAdvanceRoster(setup, team1Count, team2Count, plannedTotal, matchCap);
-  const sessionRows = splitDay ? [] : sessionCountRowsFor(setup, team1Count, team2Count, overrides);
+  const sessionRows = sessionCountRowsFor(setup, team1Count, team2Count, overrides);
 
   const block = rosterBlock(setup, team1Count, team2Count, plannedTotal);
   const blockText =
@@ -254,8 +248,6 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
         : null;
 
   const runGenerate = () => {
-    // Slag tastet mot forrige oppstilling stemmer ikke lenger.
-    setStrokes({});
     setMatches(generateMatchPlan({ setup, team1Players, team2Players, overrides }));
   };
 
@@ -265,7 +257,7 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
     team1Players,
     team2Players,
     selectedTee: plan.tee,
-    teamStrokesInputs: strokes,
+    teamStrokesInputs: {},
   });
 
   const submit = async () => {
@@ -307,7 +299,7 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
           {matchCap !== undefined ? (
             <Note testID={overCap ? 'cup-generate-over-cap' : 'cup-generate-cap'}>
               {overCap
-                ? formatMessage(splitDay ? GENERATE_TEXT.overCapSplitDay : GENERATE_TEXT.overCap, {
+                ? formatMessage(GENERATE_TEXT.overCap, {
                     totalMatches: plannedTotal,
                     matchCap,
                   })
@@ -362,25 +354,14 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
             <Text style={[styles.linkText, { color: colors.primary }]}>{GENERATE_TEXT.regenerate}</Text>
           </Tap>
           <GeneratePreview
-            presetId={plan.presetId}
             disabled={busy}
             matches={matches}
             team1Name={view.team1Name}
             team2Name={view.team2Name}
             team1Players={team1Players}
             team2Players={team2Players}
-            selectedTee={plan.tee}
-            teamStrokesInputs={strokes}
-            onTeamStrokesChange={(matchId, side, value) =>
-              setStrokes((prev) => ({ ...prev, [matchId]: { ...prev[matchId], [side]: value } }))
-            }
             onMatchChange={(matchId, side, idx, userId) =>
               setMatches((prev) => changeMatchPlayer(prev, matchId, side, idx, userId))
-            }
-            onSwapPlayer={(flightIndex: number, side: FlightTeamSide, slotIndex: 0 | 1, playerId: string) =>
-              setMatches((prev) =>
-                swapFlightPlayer(prev as PlannedBundleMatch[], flightIndex, side, slotIndex, playerId),
-              )
             }
           />
           <GenerateRecap matches={submission} courseName={plan.courseName} teeName={plan.teeName} />

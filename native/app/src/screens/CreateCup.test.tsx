@@ -260,20 +260,21 @@ describe('et utkast', () => {
     expect(createCup).not.toHaveBeenCalled();
   });
 
-  // #3174: singler og best ball er én rad. Hvilken mal det var, huskes til malvalget.
-  it('«Bare singler» står på raden for singler og best ball, og planen er den samme etterpå', async () => {
+  // #3174: hva dere spiller, velges i oppsettet av runden. Malen det var, huskes til da.
+  it('spør ikke om format, og planen er den samme etterpå', async () => {
     await renderWizard({ cupId: 'utkast' });
-    expect(screen.getByTestId('create-cup-preset-fourball-singler')).toBeSelected();
-    expect(screen.queryByTestId('create-cup-preset-singler')).toBeNull();
-    await fireEvent.press(screen.getByTestId('create-cup-preset-fourball-singler'));
+    expect(screen.getByTestId('create-cup-format')).toHaveTextContent('Hva dere spiller på hvilke hull, velger du når spillerne er på plass.');
     await next();
     expect((saveCupPlan as jest.Mock).mock.calls[0][1]).toMatchObject({ presetId: 'singler' });
   });
 
-  it('en cup uten plan foreslår singler og best ball', async () => {
+  it('en cup uten plan starter med best ball og singler', async () => {
     (fetchCupSetup as jest.Mock).mockResolvedValue({ ok: true, view: draft({ plan: null }) });
     await renderWizard({ cupId: 'utkast' });
-    expect(screen.getByTestId('create-cup-preset-fourball-singler')).toBeSelected();
+    await fireEvent.press(await screen.findByTestId('create-course-bane'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee'));
+    await next();
+    expect((saveCupPlan as jest.Mock).mock.calls[0][1]).toMatchObject({ presetId: 'fourball-singler', bestBallAllowancePct: null });
   });
 
   it('bare sidepoengene, åpnet fra oppsettet av runden: lagrer og går tilbake dit', async () => {
@@ -309,23 +310,24 @@ describe('et utkast', () => {
     });
   });
 
-  it('velger du et av de fire, forsvinner de egne øktene', async () => {
+  it('velger du hull for hull, forsvinner de egne øktene', async () => {
     (fetchCupSetup as jest.Mock).mockResolvedValue({
       ok: true,
       view: draft({ plan: { ...draft().plan!, presetId: 'tilpasset', customSessions: ['singles_matchplay'] } }),
     });
     await renderWizard({ cupId: 'utkast' });
-    await fireEvent.press(screen.getByTestId('create-cup-preset-klassisk'));
+    await fireEvent.press(screen.getByTestId('create-cup-preset-round'));
     expect(screen.queryByTestId('create-cup-preset-tilpasset')).toBeNull();
     await next();
-    expect((saveCupPlan as jest.Mock).mock.calls[0][1]).toMatchObject({ presetId: 'klassisk', customSessions: null });
+    expect((saveCupPlan as jest.Mock).mock.calls[0][1]).toMatchObject({ presetId: 'fourball-singler', customSessions: null });
   });
 
-  it('splittet dag spør om best ball, og bare den', async () => {
+  it('handicap-andelen fra nettets oppsett går tilbake som den ble lest', async () => {
+    (fetchCupSetup as jest.Mock).mockResolvedValue({
+      ok: true,
+      view: draft({ plan: { ...draft().plan!, presetId: 'splittet-cup-dag', bestBallAllowancePct: 90 } }),
+    });
     await renderWizard({ cupId: 'utkast' });
-    expect(screen.queryByTestId('create-cup-best-ball')).toBeNull();
-    await fireEvent.press(screen.getByTestId('create-cup-preset-splittet-cup-dag'));
-    await fireEvent.changeText(screen.getByTestId('create-cup-best-ball'), '90');
     await next();
     expect((saveCupPlan as jest.Mock).mock.calls[0][1]).toMatchObject({ presetId: 'splittet-cup-dag', bestBallAllowancePct: 90 });
   });

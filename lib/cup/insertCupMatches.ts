@@ -237,7 +237,8 @@ type CupGameColumns = Pick<
  * A built round (#3174): the group's scorecard, or a match that reads it.
  *
  * The scorecard is ordinary stroke play on the full handicap. It decides
- * nothing, so no share is taken from it; each match takes its own. Neither kind
+ * nothing, so no share is taken from it; each match takes its own. `team_ball`
+ * says on which holes the team shares a ball (`cardModeOf`). Neither kind
  * sets `score_visibility`: a new round shows its standing while it is played
  * (DB default 'live'), unlike the split day's bundle.
  */
@@ -245,7 +246,11 @@ export function roundGameColumns(match: RoundCardInsert | RoundMatchInsert): Cup
   if (match.kind === 'roundCard') {
     return {
       game_mode: 'solo_strokeplay',
-      mode_config: { kind: 'solo_strokeplay', team_size: 1 },
+      mode_config: {
+        kind: 'solo_strokeplay',
+        team_size: 1,
+        ...(match.teamBall.length > 0 ? { team_ball: match.teamBall.map((stretch) => ({ ...stretch })) } : {}),
+      },
       hcp_allowance_pct: 100,
       is_round_card: true,
     };

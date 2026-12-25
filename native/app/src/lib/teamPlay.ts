@@ -27,10 +27,10 @@
 import { scoredHoleNumbers } from '../../../../lib/games/scoreOwner';
 import { teamScoreOwnerId } from '../../../../lib/games/teamCaptain';
 import { foldTeamRows } from '../../../../lib/scoring/context/foldTeamRows';
-import type { GameMode, PatsomeSegment } from '../../../../lib/scoring/modes/types';
+import { cardModeOf, type CardMode, type GameMode, type PatsomeSegment } from '../../../../lib/scoring/modes/types';
 import { strokesForHole } from '../../../../lib/scoring/strokeAllocation';
 import type { LocalScore } from '../data/db';
-import type { GameBundle } from '../data/gameBundle';
+import type { BundleGame, GameBundle } from '../data/gameBundle';
 import { teamLabel } from './leaderboardModel';
 import type { RosterEntry } from './roster';
 import { computeGameLeaderboard, type LeaderboardOutcome } from './scoringContext';
@@ -131,6 +131,14 @@ export function buildTeamCards(
   return cards;
 }
 
+/**
+ * Det som avgjør hvem som eier raden på et hull: formatet, og på et rundekort (#3174)
+ * hullene der laget deler ball. Spør med denne, aldri med `gameMode` alene.
+ */
+export function cardModeFor(game: Pick<BundleGame, 'gameMode' | 'modeConfig'>): CardMode {
+  return cardModeOf(game.gameMode as GameMode, game.modeConfig);
+}
+
 /** Kortet jeg selv står på, eller `null`. */
 export function findMyTeamCard(
   cards: readonly TeamCard[],
@@ -177,7 +185,7 @@ export function myTeamCaptainId(
 export function foldLocalScores(
   scores: readonly LocalScore[],
   roster: readonly RosterEntry[],
-  mode: GameMode,
+  mode: CardMode,
 ): LocalScore[] {
   return foldTeamRows({
     roster: roster.map((entry) => ({
@@ -201,7 +209,7 @@ export function foldLocalScores(
  */
 export function filledHolesForOwner(
   scores: readonly LocalScore[],
-  mode: GameMode,
+  mode: CardMode,
   viewerId: string,
   teamOwnerId: string | null,
 ): number[] {
