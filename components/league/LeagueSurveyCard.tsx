@@ -22,7 +22,7 @@ export async function LeagueSurveyCard({ leagueId, playerId }: { leagueId: strin
   const t = await getTranslations('leagueSurvey');
   return (
     <section className="mb-8" data-testid="liga-survey-card">
-      <Card className="p-5 sm:p-5">
+      <Card className="px-5 py-5 sm:px-5 sm:py-5">
         <h2 className="font-serif text-xl font-medium leading-[1.3] tracking-tight text-text">{t('title')}</h2>
         <p className="mb-4 mt-1.5 text-sm text-muted">
           {t('card.body', {
