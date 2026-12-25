@@ -251,7 +251,7 @@ describe('matchStrokeHandicap — paritet mot motorene', () => {
 
     for (const c of compared) {
       const expected = strokesForHole(
-        matchStrokeHandicap(mode, config, byUser.get(c.userId)!, matchBases),
+        matchStrokeHandicap(mode, config, byUser.get(c.userId)!, matchBases)!,
         c.strokeIndex,
       );
       expect({ userId: c.userId, si: c.strokeIndex, strokes: c.gross! - c.effective! }).toEqual({
@@ -348,7 +348,7 @@ describe('matchStrokeHandicap — paritet mot motorene', () => {
   it('fourball 85 % gir banehandicap 20 → 17, altså ingen slag på SI 18', () => {
     const hcp = playerStrokeHandicap('fourball_matchplay', { ...FOURBALL, allowance_pct: 85 }, 20);
     expect(hcp).toBe(17);
-    expect(strokesForHole(hcp, 18)).toBe(0);
+    expect(strokesForHole(hcp!, 18)).toBe(0);
   });
 });
 
@@ -498,7 +498,7 @@ describe('ulik par: visningene gir de samme tilleggsslagene som motorene (#2941,
     expect(compared.length).toBeGreaterThan(0);
 
     for (const c of compared) {
-      const expected = strokesForHole(matchStrokeHandicap(mode, config, byUser.get(c.userId)!, field), c.strokeIndex);
+      const expected = strokesForHole(matchStrokeHandicap(mode, config, byUser.get(c.userId)!, field)!, c.strokeIndex);
       expect({ userId: c.userId, si: c.strokeIndex, strokes: c.gross! - c.effective! }).toEqual({
         userId: c.userId,
         si: c.strokeIndex,

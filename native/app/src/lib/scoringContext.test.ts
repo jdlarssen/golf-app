@@ -13,6 +13,7 @@ import {
   computeGameLeaderboard,
   matchCourseHandicaps,
   playerExtraForHole,
+  playerStrokeHandicapFor,
 } from './scoringContext';
 import { wolfRotationPlayers } from './wolfHole';
 

@@ -67,8 +67,8 @@ const CONFIG_KEYS: readonly string[] = [
   'par_strokes',
 ] satisfies (keyof MiniCupConfig)[];
 const MATCH_KEYS: readonly string[] = ['id', 'from', 'to', 'sides'] satisfies (keyof MiniCupMatch)[];
-/** A side has exactly one of these. */
-const SIDE_KEYS = ['seat', 'winner_of', 'loser_of'] as const;
+/** The keys each kind of side has. */
+const SIDE_KEYS = { seat: ['seat'], winner_of: ['winner_of'], loser_of: ['loser_of'] } as const;
 
 /** The three ways four seats can meet in two semifinals. The first is the default. */
 export const MINI_CUP_PAIRINGS = ['12-34', '13-24', '14-23'] as const;
@@ -172,11 +172,8 @@ export function readMiniCupConfig(raw: unknown): MiniCupConfig | null {
     }
     for (const [s, expectedSide] of expected.sides.entries()) {
       const side: unknown = match.sides[s];
-      if (!isRecord(side)) return null;
-      const key = SIDE_KEYS.find((k) => k in expectedSide);
-      if (!key || !hasOnlyKeys(side, [key])) return null;
+      if (!isRecord(side) || !hasSourceOf(side, expectedSide)) return null;
       if ('seat' in expectedSide) seats.push(side.seat);
-      else if (!sameSource(side, expectedSide)) return null;
     }
   }
   const everySeatOnce = [1, 2, 3, 4].every((seat) => seats.includes(seat));
@@ -187,8 +184,13 @@ function seatsOf(match: MiniCupMatch): number[] {
   return match.sides.flatMap((side) => ('seat' in side ? [side.seat] : []));
 }
 
-function sameSource(side: Record<string, unknown>, expected: MatchSideRef): boolean {
-  return Object.entries(expected).every(([key, id]) => side[key] === id);
+/** The same kind of source as `expected` and nothing else. A match it points back to is the same one; a seat is free. */
+function hasSourceOf(side: Record<string, unknown>, expected: MatchSideRef): boolean {
+  if ('seat' in expected) return hasOnlyKeys(side, SIDE_KEYS.seat);
+  if ('winner_of' in expected) {
+    return hasOnlyKeys(side, SIDE_KEYS.winner_of) && side.winner_of === expected.winner_of;
+  }
+  return hasOnlyKeys(side, SIDE_KEYS.loser_of) && side.loser_of === expected.loser_of;
 }
 
 function hasOnlyKeys(value: Record<string, unknown>, known: readonly string[]): boolean {
