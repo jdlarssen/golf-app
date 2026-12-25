@@ -368,6 +368,16 @@ describe('withdrawSelf', () => {
     const result = await withdrawSelf(GAME_ID, USER_ID);
 
     expect(result).toEqual({ ok: true, kept: false });
+    // #3192: oppryddingen lar en påmelding noen andre har avslått, stå.
+    const requestDelete = adminMock.__fromCalls.findIndex(
+      (c) => c.table === 'game_registration_requests' && c.method === 'delete',
+    );
+    expect(adminMock.__fromCalls.slice(requestDelete + 1, requestDelete + 5).map((c) => c.args)).toEqual([
+      ['game_id', GAME_ID],
+      ['user_id', USER_ID],
+      ['is_team_captain', false],
+      [`status.neq.rejected,decided_by_user_id.eq.${USER_ID}`],
+    ]);
     expect(revalidateTagMock).toHaveBeenCalledWith(`game-${GAME_ID}`, { expire: 0 });
     expect(notifyMock).toHaveBeenCalledWith(
       expect.objectContaining({
