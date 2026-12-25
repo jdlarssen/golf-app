@@ -2870,7 +2870,7 @@
       "noPending": "No scorecards are waiting for your approval.",
       "brutto": "Gross:",
       "playedHoles": "Holes played:",
-      "showCard": "18-hole card",
+      "showCard": "{holes}-hole card",
       "colHole": "#",
       "colPar": "Par",
       "colSi": "SI",
