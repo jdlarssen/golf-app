@@ -127,8 +127,8 @@ export async function readCaptainTeam(
  * Hva «Trekk meg» betyr for en kaptein før start — for bekreftelsessiden
  * (`/games/[id]/trekk-fra`), som skal si det samme som kjernen gjør.
  *
- * `null` = kalleren er ikke kaptein, eller lesingen feilet. Siden viser da det
- * vanlige skjemaet, og kjernen er vakta uansett. `marksRequest` = påmeldingen
+ * `null` = kalleren er ikke kaptein. `'unread'` = lesingen feilet (#3192): siden
+ * viser skjemaet, men lover ingenting. Kjernen er vakta uansett. `marksRequest` = påmeldingen
  * blir merket som trukket (den er ventende eller godkjent); en avvist påmelding
  * står som den er. `guestNames` = gjestene kapteinen meldte på, som trekkes
  * med (#2607).
@@ -142,20 +142,24 @@ export async function captainWithdrawalState(
   unanswered: number;
   marksRequest: boolean;
   guestNames: string[];
-} | null> {
+} | 'unread' | null> {
   const { data: own, error } = await admin
     .from('game_registration_requests')
     .select('id, status, is_team_captain')
     .eq('game_id', gameId)
     .eq('user_id', userId)
     .maybeSingle<{ id: string; status: string; is_team_captain: boolean }>();
-  if (error || !own?.is_team_captain) return null;
+  if (error) {
+    console.error('[captainWithdrawalState] own request lookup failed', { gameId, error });
+    return 'unread';
+  }
+  if (!own?.is_team_captain) return null;
 
   const [team, brought] = await Promise.all([
     readCaptainTeam(admin, gameId, own.id),
     readBroughtGuests(admin, gameId, userId),
   ]);
-  if (!team.ok || !brought.ok) return null;
+  if (!team.ok || !brought.ok) return 'unread';
   return {
     blocked: team.accepted.length > 0,
     unanswered: team.unanswered.length,
