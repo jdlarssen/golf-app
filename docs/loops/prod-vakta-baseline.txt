@@ -34,6 +34,13 @@ rls_enabled_no_policy_public_product_update_digest_recipients
 #   skriver (lenkenøkkelen er hemmelig).
 rls_enabled_no_policy_public_scoring_links
 #
+#   #3196 (0277, #3044) - spørreskjemaet: league_surveys og
+#   league_survey_answers har RLS på uten policyer, og alle grants er
+#   tilbakekalt fra public, anon og authenticated. Bare service_role leser og
+#   skriver. Svarene ligger uten navn, og ingen rolle skal lese dem direkte.
+rls_enabled_no_policy_public_league_surveys
+rls_enabled_no_policy_public_league_survey_answers
+#
 #   #3193 (0276, #3174) - arrangørens tilgang til rundekort: manages_round_card
 #   og is_player_on_managed_round_card brukes i SELECT-policyer,
 #   can_keep_round_card i INSERT/UPDATE-policyene på scores. search_path låst,
