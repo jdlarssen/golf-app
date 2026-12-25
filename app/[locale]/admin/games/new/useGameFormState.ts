@@ -1423,6 +1423,12 @@ export function useGameFormState({
     setSideEnabled(on);
     if (on) setSideLdCount(ldCountWhenSwitchedOn(sideSetup, holeRange));
   };
+  const chooseHoles = (next: HoleChoice) => {
+    setHoleChoice(next);
+    if (!sideEnabled) return;
+    const range = holeRangeUnder({ kind: 'choice', choice: next }, gameMode);
+    setSideLdCount(ldCountWhenSwitchedOn(sideSetup, range));
+  };
   // A side hole the round no longer plays goes back to «Velg hull senere».
   const ldHolesInRange = slotHolesWithin(sideLdHoles, holeRange);
   if (ldHolesInRange !== sideLdHoles) setSideLdHoles(ldHolesInRange);
@@ -2314,7 +2320,7 @@ export function useGameFormState({
     setStartType,
     // #3198
     holeChoice,
-    setHoleChoice,
+    setHoleChoice: chooseHoles,
     holeRule,
     holeRange,
     holeChoiceShown,

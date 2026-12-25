@@ -3,7 +3,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikken heises over importene og må bruke require */
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { emptyPrizeDraft } from '../../../../../lib/games/prizes';
 import type { AppGameMode } from '../../lib/appFormats';
 import type { ModeSetup } from '../../lib/wizardPayload';
@@ -310,33 +310,34 @@ describe('SetupStep — spillereglene som sammenfoldede linjer (#3097 tillegg 5)
 describe('SetupStep — sideturneringen over ni hull (#3198)', () => {
   async function renderSide(over: Partial<CommonSetup>, holeRange = { from: 10, to: 18 }) {
     const onCommon = jest.fn();
-    await render(
-      <SetupStep
-        sections={['side']}
-        mode="singles_matchplay"
-        common={{ ...COMMON, ...over }}
-        onCommon={onCommon}
-        setup={{}}
-        onSetup={() => {}}
-        text={{ allowance: '', krPerUnit: '' }}
-        onText={() => {}}
-        fee={{ entryFee: '', paymentLink: '', prizes: emptyPrizeDraft(), prizesOpen: false }}
-        onFee={() => {}}
-        holeRange={holeRange}
-      />,
-    );
-    return onCommon;
+    const view = await render(side(over, holeRange, onCommon));
+    return { onCommon, show: (next: Partial<CommonSetup>) => view.rerender(side(next, holeRange, onCommon)) };
   }
+  const side = (over: Partial<CommonSetup>, holeRange: { from: number; to: number }, onCommon: () => void) => (
+    <SetupStep
+      sections={['side']}
+      mode="singles_matchplay"
+      common={{ ...COMMON, ...over }}
+      onCommon={onCommon}
+      setup={{}}
+      onSetup={() => {}}
+      text={{ allowance: '', krPerUnit: '' }}
+      onText={() => {}}
+      fee={{ entryFee: '', paymentLink: '', prizes: emptyPrizeDraft(), prizesOpen: false }}
+      onFee={() => {}}
+      holeRange={holeRange}
+    />
+  );
   const switchOn = () => fireEvent.press(screen.getByTestId('create-side-toggle'));
 
   it('slått på står lengste drive på 1', async () => {
-    const onCommon = await renderSide({});
+    const { onCommon } = await renderSide({});
     await switchOn();
     expect(onCommon).toHaveBeenCalledWith({ sideTournamentEnabled: true, sideLdCount: 1 });
   });
 
   it('over 18 hull røres ikke antallet', async () => {
-    const onCommon = await renderSide({}, { from: 1, to: 18 });
+    const { onCommon } = await renderSide({}, { from: 1, to: 18 });
     await switchOn();
     expect(onCommon).toHaveBeenCalledWith({ sideTournamentEnabled: true, sideLdCount: 0 });
   });
@@ -344,6 +345,17 @@ describe('SetupStep — sideturneringen over ni hull (#3198)', () => {
   it('på med 0 og 0: linja sier at det ikke blir noen sideturnering', async () => {
     await renderSide({ sideTournamentEnabled: true });
     expect(screen.getByTestId('create-side-needs-contest')).toBeOnTheScreen();
+  });
+
+  // iPhone leser ikke `accessibilityLiveRegion`, så linja må leses opp av appen.
+  it('linja leses opp på iPhone når den dukker opp, ikke når den alt står der', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+    const { show } = await renderSide({ sideTournamentEnabled: true });
+    expect(announce).not.toHaveBeenCalled();
+    await show({ sideTournamentEnabled: true, sideLdCount: 1 });
+    await show({ sideTournamentEnabled: true });
+    expect(announce.mock.calls).toEqual([['Velg minst én av dem. Ellers blir det ingen sideturnering.']]);
+    announce.mockRestore();
   });
 
   it('med en hullkonkurranse, eller over 18 hull, står linja ikke der', async () => {

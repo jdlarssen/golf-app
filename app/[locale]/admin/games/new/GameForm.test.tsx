@@ -2537,6 +2537,26 @@ describe('GameForm — «Hull» (#3198)', () => {
     expect(screen.queryByText('Dere spiller banen to ganger.')).not.toBeInTheDocument();
   });
 
+  it('the course part posts the longest drive a round cut to nine gets, though the settings are hidden', () => {
+    const { container } = render(
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+        initialValues={{
+          game_mode: 'singles_matchplay',
+          course_id: COURSES[0]!.id,
+          side_tournament_enabled: true,
+        }}
+        view="bane"
+      />,
+    );
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'Hull' })).getByRole('radio', { name: 'Første ni' }),
+    );
+    expect(new FormData(container.querySelector('form')!).getAll('side_ld_count')).toEqual(['1']);
+  });
+
   it('a side tournament switched on for nine holes has a contest, and says so when it has none', () => {
     const { container } = render(
       <GameForm

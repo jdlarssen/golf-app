@@ -158,7 +158,7 @@ import {
   modeHasHoleChoice,
   type HoleChoice,
 } from '../../../../lib/games/holeChoice';
-import { hasSideTournament } from '../../../../lib/games/sideCategories';
+import { hasSideTournament, ldCountWhenSwitchedOn } from '../../../../lib/games/sideCategories';
 import { slotHolesWithin } from '../../../../lib/games/sideSlotHoles';
 import {
   defaultGameName,
@@ -849,6 +849,16 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   if (sideLdHoles !== common.sideLdHoles || sideCtpHoles !== common.sideCtpHoles) {
     setCommon((prev) => ({ ...prev, sideLdHoles, sideCtpHoles }));
   }
+  // Står sideturneringen på, har den en konkurranse også når runden kortes til ni hull.
+  const chooseHoles = (next: HoleChoice) => {
+    setHoleChoice(next);
+    const range = holeRangeUnder({ kind: 'choice', choice: next }, gameMode);
+    setCommon((prev) =>
+      prev.sideTournamentEnabled
+        ? { ...prev, sideLdCount: ldCountWhenSwitchedOn({ ldCount: prev.sideLdCount, ctpCount: prev.sideCtpCount }, range) }
+        : prev,
+    );
+  };
 
   const draft = useMemo<GameDraft | null>(() => {
     if (!gameMode) return null;
@@ -1282,7 +1292,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           teeOffNow={teeOffNowAllowed ? { value: teeOffNow, onChange: setTeeOffNowChoice } : undefined}
           shotgun={{ value: startType === 'shotgun', onChange: (on) => setStartType(on ? 'shotgun' : 'first_tee') }}
           holes={
-            gameMode && modeHasHoleChoice(gameMode) ? { value: holeChoice, onChange: setHoleChoice } : undefined
+            gameMode && modeHasHoleChoice(gameMode) ? { value: holeChoice, onChange: chooseHoles } : undefined
           }
           onAddTee={courseId ? (tee) => addTeeToCourse(courseId, tee) : undefined}
           loadPendingSince={courseId ? () => fetchPendingProposalSince(courseId, userId) : undefined}
