@@ -260,6 +260,19 @@ describe('ligavarslene', () => {
     });
   });
 
+  // #3044: varselet om spørreskjemaet, og påminnelsen, åpner skjemaet.
+  it.each([
+    [`/liga/${LEAGUE}/sporreskjema`],
+    [`/no/liga/${LEAGUE}/sporreskjema?varsel=${NOTE}`],
+    [`/liga/${LEAGUE}/sporreskjema/`],
+  ])('%s åpner spørreskjemaet', (url) => {
+    expect(pushTarget(url)).toEqual({ name: 'LeagueSurvey', params: { leagueId: LEAGUE } });
+  });
+
+  it('en sti som bare begynner likt, åpner ligaen', () => {
+    expect(pushTarget(`/liga/${LEAGUE}/sporreskjemaet`)).toEqual({ name: 'League', params: { leagueId: LEAGUE } });
+  });
+
   it('en ødelagt %-sekvens i runde-id-en åpner ligaen, ikke Hjem', () => {
     expect(pushTarget(`/liga/${LEAGUE}/runde/%E0%A4%A/spill`)).toEqual({
       name: 'League',
