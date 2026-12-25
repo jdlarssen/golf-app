@@ -97,7 +97,7 @@ export function SurveyForm({ leagueId }: { leagueId: string }) {
         <h1 className="sr-only">{t('title')}</h1>
       )}
 
-      <Card className="p-5 sm:p-5">
+      <Card className="px-5 py-5 sm:px-5 sm:py-5">
         <h2
           id={headingId}
           ref={headingRef}

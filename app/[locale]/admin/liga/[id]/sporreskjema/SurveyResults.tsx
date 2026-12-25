@@ -34,7 +34,7 @@ export function SurveyResults({
     );
   }
   return (
-    <Card className="p-5 sm:p-5">
+    <Card className="px-5 py-5 sm:px-5 sm:py-5">
       <ul className="space-y-8">
         {results.map((result) => (
           <li key={result.key} data-testid={`survey-result-${result.key}`}>
@@ -62,7 +62,7 @@ export function SurveyResults({
                 ))}
               </ul>
             ) : (
-              <dl className="grid grid-cols-[minmax(4.5rem,max-content)_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2 text-[13px] tabular-nums">
+              <dl className="grid grid-cols-[minmax(4.5rem,max-content)_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 text-[13px] tabular-nums">
                 {countRows(result).map(({ value, count }) => (
                   <div key={value} className="contents">
                     <dt className="text-muted">
