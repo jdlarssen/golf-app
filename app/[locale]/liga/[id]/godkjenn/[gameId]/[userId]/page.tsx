@@ -118,6 +118,8 @@ export default async function LeagueMarkerPage({
                 <ReviewActions
                   playerUserId={playerUserId}
                   playerName={name}
+                  teamCard={false}
+                  guest={false}
                   approveAction={approveAsMarker.bind(null, leagueId, gameId, playerUserId)}
                   rejectAction={rejectAsMarker.bind(null, leagueId, gameId)}
                 />
