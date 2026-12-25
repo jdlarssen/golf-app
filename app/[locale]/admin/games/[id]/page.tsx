@@ -1573,14 +1573,17 @@ async function PultBody({
         </SmartLink>
       </div>
       {/* #2275: live-follow, its links and «Vis på storskjerm» for an organiser
-          who does not play and so never sees the game's own page. */}
-      <LiveFollowControl
-        gameId={game.id}
-        spectateToken={game.spectate_token}
-        locale={locale}
-        gameName={gameName}
-        embed={embedSnippetHeight(game)}
-      />
+          who does not play and so never sees the game's own page. #3174: a cup
+          group's scorecard has no board to follow. */}
+      {!game.is_round_card && (
+        <LiveFollowControl
+          gameId={game.id}
+          spectateToken={game.spectate_token}
+          locale={locale}
+          gameName={gameName}
+          embed={embedSnippetHeight(game)}
+        />
+      )}
     </>
   );
 

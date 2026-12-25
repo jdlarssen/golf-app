@@ -103,6 +103,10 @@ export default async function LeaderboardHolesPage({
     if (door.kind === 'redirect') redirect({ href: door.href, locale });
     if (door.kind !== 'board') notFound();
   }
+  // #3174: a cup group's scorecard has no board of its own, as in `../page.tsx`.
+  if (game.is_round_card && game.tournament_id) {
+    redirect({ href: `/cup/${game.tournament_id}`, locale });
+  }
   // Realtime on `scores` follows RLS, so a non-playing organiser gets no
   // events; the drilldown refreshes on a timer for them (#2202).
   const organiserPolls =

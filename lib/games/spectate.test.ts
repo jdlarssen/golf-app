@@ -87,6 +87,13 @@ describe('getGameBySpectateToken', () => {
     expect(result).toEqual({ id: gameId });
   });
 
+  it('returns null for a cup group\'s scorecard: it has no board of its own (#3174)', async () => {
+    const client = buildSupabaseMock([{ data: { id: 'card-1', is_round_card: true }, error: null }]);
+    mockAdminClient.mockReturnValue(client as never);
+
+    expect(await getGameBySpectateToken('550e8400-e29b-41d4-a716-446655440000')).toBeNull();
+  });
+
   it('throws on a DB error: a blink is not a 404 (#2298)', async () => {
     // Null here meant notFound() on the live page, the TV and the embed: a
     // momentary DB error looked like a revoked link. Thrown, the route's
