@@ -24,6 +24,7 @@ describe('buildMiniCupConfig', () => {
       team_size: 1,
       teams_count: 4,
       tie: 'last_hole_won',
+      match_strokes: 'difference',
       matches: [
         { id: 'sf1', from: 1, to: 9, sides: [{ seat: 1 }, { seat: 2 }] },
         { id: 'sf2', from: 1, to: 9, sides: [{ seat: 3 }, { seat: 4 }] },
@@ -113,6 +114,7 @@ describe('readMiniCupConfig', () => {
     ['ukjent nøkkel i en match', edited((c) => { Object.assign(c.matches[2], { points: 2 }); })],
     ['en side med to nøkler', edited((c) => { Object.assign(c.matches[2].sides[0], { seat: 1 }); })],
     ['en plass med to nøkler', edited((c) => { Object.assign(c.matches[0].sides[0], { team: 1 }); })],
+    ['slagstempelet mangler', { ...buildMiniCupConfig(), match_strokes: undefined }],
     ['ukjent verdi i slagstempelet', { ...buildMiniCupConfig(), match_strokes: 'full' }],
     ['ukjent verdi i parstempelet', { ...buildMiniCupConfig(), par_strokes: 'none' }],
   ])('avviser: %s', (_name, raw) => {
