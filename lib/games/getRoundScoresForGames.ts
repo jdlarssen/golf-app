@@ -3,11 +3,10 @@ import type { Database } from '@/lib/database.types';
 import { holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
 import {
   cardModeOf,
-  sharesBallOnSomeHole,
   type CardMode,
   type GameMode,
 } from '@/lib/scoring/modes/types';
-import { isTeamBallRound } from '@/lib/stats/ownRoundScores';
+import { hasOwnRoundTotal, isTeamBallRound } from '@/lib/stats/ownRoundScores';
 import { isHoleInRange } from './holeScope';
 
 /**
@@ -128,7 +127,7 @@ export async function getRoundScoresForGames(
 }
 
 const sharesOnSomeHoles = (mode: CardMode | undefined) =>
-  typeof mode === 'object' && sharesBallOnSomeHole(mode);
+  typeof mode === 'object' && !hasOwnRoundTotal(mode);
 
 /**
  * #2273: sets `teamBall` on every entry. The mode that counts is the one of

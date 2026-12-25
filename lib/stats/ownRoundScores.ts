@@ -11,11 +11,17 @@
  * fra hull 7, så en hel patsome-runde er lagets.
  *
  * Et rundekort (#3174) kan ha lagball på noen hull og egen ball på resten. Der
- * er det bare lagball-hullene som ikke er spillerens: resten teller.
+ * er det bare lagball-hullene som ikke er spillerens: resten teller hull for hull,
+ * men gir ingen sum (`hasOwnRoundTotal`).
  *
  * Ren og I/O-fri (Type A). Ingen server-import, så appen kan bruke den.
  */
-import { modeCollapsesToTeamCard, teamBallOnHole, type CardMode } from '@/lib/scoring/modes/types';
+import {
+  modeCollapsesToTeamCard,
+  sharesBallOnSomeHole,
+  teamBallOnHole,
+  type CardMode,
+} from '@/lib/scoring/modes/types';
 
 /** Hullet som avgjør om runden er lagets ball. */
 const DECIDING_HOLE = 18;
@@ -28,6 +34,15 @@ export function isTeamBallRound(mode: CardMode): boolean {
     );
   }
   return modeCollapsesToTeamCard(mode, DECIDING_HOLE);
+}
+
+/**
+ * Har runden en egen brutto og netto? Ikke når laget delte ball på noen hull:
+ * summen av resten er en del av runden, og slagene spilleren får, gjelder alle
+ * hullene. Hjem, historikken og Rundedagboka spør alle her (#3174).
+ */
+export function hasOwnRoundTotal(mode: CardMode): boolean {
+  return !sharesBallOnSomeHole(mode);
 }
 
 /**

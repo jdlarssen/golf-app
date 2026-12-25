@@ -32,7 +32,7 @@ import {
   type SeasonRoundInput,
 } from '@/lib/stats/seasonStats';
 import { computeStreak } from '@/lib/stats/streak';
-import { isTeamBallRound, ownRoundScores } from '@/lib/stats/ownRoundScores';
+import { hasOwnRoundTotal, isTeamBallRound, ownRoundScores } from '@/lib/stats/ownRoundScores';
 import {
   computePlayerStats,
   type MyStats,
@@ -63,7 +63,6 @@ import { after } from 'next/server';
 import type { ResultSummary } from '@/lib/scoring/resultSummary';
 import {
   cardModeOf,
-  sharesBallOnSomeHole,
   type GameMode,
   type GameModeConfig,
   type ScoringGender,
@@ -318,10 +317,8 @@ export default async function HistorikkPage() {
     const gameScores = ownScoresByGame.get(game.id) ?? [];
     const holeCount = gameScores.length;
     const { brutto: bruttoSum, netto: nettoSum } = computeRoundScore(
-      gameScores.map((s) => s.strokes),
-      // #3174: slagene spilleren får gjelder 18 hull, så et rundekort med
-      // lagball på noen av dem har ingen egen netto.
-      sharesBallOnSomeHole(cardModeOf(game.game_mode, game.mode_config)) ? null : game.course_handicap,
+      hasOwnRoundTotal(cardModeOf(game.game_mode, game.mode_config)) ? gameScores.map((s) => s.strokes) : [],
+      game.course_handicap,
     );
     return { ...game, bruttoSum, nettoSum, holeCount };
   });

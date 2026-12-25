@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
-import { isTeamBallRound, ownRoundScores } from './ownRoundScores';
+import { hasOwnRoundTotal, isTeamBallRound, ownRoundScores } from './ownRoundScores';
 
 const rows = [
   { hole_number: 1, strokes: 4 },
@@ -19,6 +19,7 @@ describe('ownRoundScores', () => {
     'patsome',
   ])('gives no own strokes when the team shares one ball (%s)', (mode) => {
     expect(isTeamBallRound(mode)).toBe(true);
+    expect(hasOwnRoundTotal(mode)).toBe(false);
     expect(ownRoundScores(mode, rows, (r) => r.hole_number)).toEqual([]);
   });
 
@@ -32,6 +33,7 @@ describe('ownRoundScores', () => {
     'wolf',
   ])('keeps the rows when every player plays their own ball (%s)', (mode) => {
     expect(isTeamBallRound(mode)).toBe(false);
+    expect(hasOwnRoundTotal(mode)).toBe(true);
     expect(ownRoundScores(mode, rows, (r) => r.hole_number)).toBe(rows);
   });
 
@@ -42,6 +44,8 @@ describe('ownRoundScores', () => {
         team_size: 1,
         team_ball: [{ from, to, format: 'foursomes_matchplay' }],
       });
+    // One shared hole is enough: the sum of the rest is not a round score.
+    expect(hasOwnRoundTotal(card(1, 1))).toBe(false);
     expect(isTeamBallRound(card(1, 1))).toBe(false);
     expect(ownRoundScores(card(1, 1), rows, (r) => r.hole_number)).toEqual([rows[1]]);
     expect(isTeamBallRound(card(1, 18))).toBe(true);

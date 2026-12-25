@@ -139,6 +139,22 @@ describe('buildHistoryRounds', () => {
     expect(round).toMatchObject({ holeCount: 0, brutto: null, netto: null, completeBrutto: null });
   });
 
+  // #3174: Home shows no gross for this round either (`getRoundScoresForGames`).
+  it('gives a round card with team ball on holes 1-6 its own holes, but no brutto', () => {
+    const [round] = buildHistoryRounds(
+      [
+        game({
+          gameId: 'g1',
+          modeConfig: { kind: 'solo_strokeplay', team_ball: [{ from: 1, to: 6, format: 'foursomes_matchplay' }] },
+        }),
+      ],
+      strokes('g1', EIGHTEEN),
+      COURSES,
+    );
+    expect(round).toMatchObject({ teamBall: false, holeCount: 12, brutto: null, netto: null, completeBrutto: null });
+    expect(round.holes).toHaveLength(12);
+  });
+
   it('empties the team ball before brutto, holes, putts and the differential, even for the captain holding 18 strokes', () => {
     const [round] = buildHistoryRounds(
       [game({ gameId: 'g1', gameMode: 'texas_scramble', resultSummary: WON, scoreDifferential: 3.2 })],
