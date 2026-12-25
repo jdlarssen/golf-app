@@ -17,6 +17,8 @@ import {
   parsePrizesFromFormData,
 } from '@/lib/games/gamePayload';
 import { editedModeConfig } from '@/lib/games/modeConfigEdit';
+import { readMiniCupConfig } from '@/lib/games/miniCup';
+import { isValidActiveGameMode } from '@/lib/formats/validateGameMode';
 import {
   formOwnsFlight,
   parseLoadedRoster,
@@ -294,6 +296,27 @@ async function updateGameInternal(
     existing.game_mode !== payload.game_mode
   ) {
     redirect({ href: editHref({ error: 'mode_locked_after_publish' }), locale });
+  }
+
+  // #3199: a draft switches only to a format that is on, the same check as at
+  // create. A game that already has the format can still be saved after the
+  // format is turned off.
+  if (
+    existing.game_mode !== payload.game_mode &&
+    !(await isValidActiveGameMode(payload.game_mode))
+  ) {
+    redirect({ href: editHref({ error: 'invalid_game_mode' }), locale });
+  }
+
+  // #3199: the form builds the whole minicup setup from two choices. A stored
+  // setup this build cannot read (written by a newer one) would come back as
+  // the default draw, so the save stops instead.
+  if (
+    existing.game_mode === 'mini_cup' &&
+    payload.game_mode === 'mini_cup' &&
+    readMiniCupConfig(existing.mode_config) === null
+  ) {
+    redirect({ href: editHref({ error: 'mini_cup_setup_unreadable' }), locale });
   }
 
   // #2210: the roster is saved as a diff, not «delete everything, insert the
