@@ -24,15 +24,6 @@ export function SurveyResults({
   tSurvey: Translator<'leagueSurvey'>;
   locale: AppLocale;
 }) {
-  if (results.length === 0) {
-    return (
-      <Card>
-        <p className="text-sm text-muted" data-testid="survey-no-answers">
-          {t('noAnswers')}
-        </p>
-      </Card>
-    );
-  }
   return (
     <Card className="px-5 py-5 sm:px-5 sm:py-5">
       <ul className="space-y-8">

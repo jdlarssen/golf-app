@@ -13,6 +13,13 @@ const CLOSES_AT = '2027-04-11T21:59:00+00:00';
 const NOW = Date.parse('2027-04-01T10:00:00Z');
 const invited = (user_id: string) => ({ user_id, created_at: '2027-03-28T10:00:00+00:00', payload: { reminder: false } });
 
+const ANSWER = { answers: { league_satisfaction: 5 } };
+/** The count comes from a `head` request, the contents from a select. */
+const answersInBase = (n: number): QueryResponse => ({ count: n, data: Array.from({ length: n }, () => ANSWER) });
+const closed = { data: { closes_at: '2027-03-31T21:59:00+00:00', reminder_sent_at: null, sending_since: null } };
+/** The columns each request for the answers asked for. */
+const answerReads = () => fake.ops.filter((op) => op.table === 'league_survey_answers').map((op) => op.columns);
+
 let tables: Record<string, QueryResponse>;
 const fake = createAdminClientMock({ respond: (op: QueryOp) => tables[op.table] ?? { data: null } });
 
@@ -30,7 +37,7 @@ beforeEach(() => {
     },
     league_survey_receipts: { data: [{ user_id: 'a' }] },
     notifications: { data: [invited('a'), invited('b')] },
-    league_survey_answers: { data: [{ id: 'x', answers: { league_satisfaction: 5 } }] },
+    league_survey_answers: answersInBase(1),
   };
 });
 
@@ -42,8 +49,26 @@ describe('loadAdminSurvey', () => {
       survey: { closesAt: CLOSES_AT, isOpen: true, remindedAt: null, waiting: 0 },
       recipients: 2,
       answered: 1,
-      answers: [{ id: 'x', answers: { league_satisfaction: 5 } }],
+      held: 'open',
+      answers: [],
     });
+  });
+
+  it('never fetches what was answered while it is open, however many have answered', async () => {
+    tables.league_survey_answers = answersInBase(11);
+    await expect(load()).resolves.toMatchObject({ answered: 11, held: 'open', answers: [] });
+    expect(answerReads()).toEqual(['id']);
+  });
+
+  it('closed with 2 answers: held, and never fetched. With 3 they are shown', async () => {
+    tables.league_surveys = closed;
+    tables.league_survey_answers = answersInBase(2);
+    await expect(load()).resolves.toMatchObject({ answered: 2, held: 'few', answers: [] });
+    expect(answerReads()).toEqual(['id']);
+    tables.league_survey_answers = answersInBase(3);
+    await expect(load()).resolves.toMatchObject({ answered: 3, held: null, answers: [ANSWER, ANSWER, ANSWER] });
+    // No id comes along with an answer.
+    expect(answerReads()).toEqual(['id', 'id', 'answers']);
   });
 
   it('an answer from a player who has left counts, so the number never falls below the answers', async () => {

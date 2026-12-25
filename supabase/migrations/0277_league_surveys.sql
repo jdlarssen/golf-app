@@ -6,8 +6,9 @@
 --      The row is also the lock against sending twice.
 --   2. league_survey_receipts: who has answered. Nothing about what.
 --   3. league_survey_answers: what was answered. Nothing about who.
---   4. submit_league_survey: writes 2 and 3 in one transaction, for the service
---      role only.
+--   4. submit_league_survey: writes 2 and 3 in one transaction, mixes the
+--      league's answers, and closes the questionnaire when everyone has
+--      answered. For the service role only.
 --   5. anonymize_user: 0273's function with the receipts deleted.
 --   6. notifications_kind_check: the kind 'league_survey'.
 --
@@ -16,6 +17,8 @@
 -- Do not add a time column or a user column to league_survey_answers, or a time
 -- column to league_survey_receipts: either one would tie the two together.
 -- supabase/tests/league_surveys_rls_test.sql goes red if someone does.
+-- The answers are read once the questionnaire has closed, and only when three or
+-- more have answered: lib/league/survey.ts (surveyAnswersHeld).
 --
 -- WHERE THE RULE LIVES (trap #4): submit_league_survey decides whether an
 -- answer is taken: a player in the league, before the deadline, once. The shape
@@ -122,11 +125,11 @@ as $function$
       return 'already_answered';
     end if;
 
-    -- Holds the row, so a league that is deleted at the same moment waits for
-    -- this answer or refuses it.
+    -- Holds the row: one answer at a time in a league, and a league that is
+    -- deleted at the same moment waits for this answer or refuses it.
     perform 1 from public.league_surveys s
       where s.league_id = p_league_id and s.closes_at > now()
-        for share;
+        for update;
     if not found then
       return 'closed';
     end if;
@@ -142,12 +145,41 @@ as $function$
 
     insert into public.league_survey_answers (league_id, answers)
       values (p_league_id, p_answers);
+
+    -- Every row of the league is written again, with the answers mixed. The
+    -- rows then say nothing about the order the answers came in.
+    update public.league_survey_answers a
+       set answers = mixed.answers
+      from (select s.id, row_number() over (order by s.id) as place
+              from public.league_survey_answers s
+             where s.league_id = p_league_id) slot
+      join (select s.answers, row_number() over (order by random()) as place
+              from public.league_survey_answers s
+             where s.league_id = p_league_id) mixed on mixed.place = slot.place
+     where a.id = slot.id;
+
+    -- Everyone who can answer has answered. The same players as
+    -- listSurveyRecipients in lib/league/leagueSurveyStore.ts.
+    if not exists (
+      select 1
+        from public.league_players lp
+        join public.users u on u.id = lp.user_id
+       where lp.league_id = p_league_id
+         and not u.is_guest
+         and u.deleted_at is null
+         and not exists (
+           select 1 from public.league_survey_receipts r
+            where r.league_id = p_league_id and r.user_id = lp.user_id
+         )
+    ) then
+      update public.league_surveys set closes_at = now() where league_id = p_league_id;
+    end if;
     return 'saved';
   end;
 $function$;
 
 comment on function public.submit_league_survey(uuid, uuid, jsonb) is
-  '#3044 (0277): lagrer svaret og kvitteringen i samme transaksjon, uten kobling mellom dem. Bare tjenesterollen.';
+  '#3044 (0277): lagrer svaret og kvitteringen i samme transaksjon, uten kobling mellom dem, og stenger skjemaet når alle har svart. Bare tjenesterollen.';
 
 revoke all on function public.submit_league_survey(uuid, uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.submit_league_survey(uuid, uuid, jsonb) to service_role;

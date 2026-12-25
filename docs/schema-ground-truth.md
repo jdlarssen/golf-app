@@ -154,7 +154,8 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 
 - The questionnaire to a league's players. `league_surveys` has one row per league that has been asked (`league_id` is the primary key, and so the lock against sending twice). `sending_since` is set while notices go out, and is free again after two minutes. Who has been told is read from `notifications`, never stored here. The row is never deleted on its own: someone may have answered. RLS on, no policy, no grants to `anon`/`authenticated`.
 - **Who** answered is `league_survey_receipts` (`league_id`, `user_id`); a player reads their own row. **What** was answered is `league_survey_answers` (`id`, `league_id`, `answers jsonb`); no policy and no grant, so only the service role reads it. The two share the league and nothing else. Never add a user or time column: `league_surveys_rls_test.sql` goes red.
-- Only write path: `submit_league_survey` (service role), which writes both in one transaction and answers `saved`, `already_answered`, `closed` or `not_participant`.
+- Only write path: `submit_league_survey` (service role), which writes both in one transaction and answers `saved`, `already_answered`, `closed` or `not_participant`. Each time it also writes the league's answers again in a random order, and sets `closes_at` to now when every player with an account has answered.
+- The admin's page fetches the answers only when the questionnaire has closed and at least three have answered (`surveyAnswersHeld` in `lib/league/survey.ts`). The players are promised this before they answer.
 - `anonymize_user` deletes the receipts. The answers stay.
 
 ---

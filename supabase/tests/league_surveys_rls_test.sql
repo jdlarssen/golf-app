@@ -47,6 +47,12 @@
 --   37  M's other answer lands between the check and the receipt → already_answered
 --   38  …and leaves one receipt and one answer
 --   39  M is removed from the league and answers         → not_participant
+-- The last answer (P has deleted the account, and a guest is in the league):
+--   40  before it, the questionnaire is open
+--   41  M answers                                        → saved
+--   42  …the questionnaire is closed
+--   43  …both answers are there, as they were written
+--   44  …and both rows were written at the same time
 --
 -- Every probe and its check are separate statements (#1910).
 -- Run via: supabase test db (see supabase/tests/README.md)
@@ -56,7 +62,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(39);
+select plan(44);
 
 \ir fixtures/rls_helpers.psql
 
@@ -260,6 +266,30 @@ delete from public.league_players
 select is(
   public.submit_league_survey(torny_rls.ls_open(), torny_rls.flightmate_id(), '{"league_satisfaction": 5}'),
   'not_participant', 'case 39: someone removed from the league is refused');
+
+-- ═════════════════════════════════════════════════════════════════════════════
+-- The last answer
+-- ═════════════════════════════════════════════════════════════════════════════
+insert into public.league_players (league_id, user_id) values
+  (torny_rls.ls_open(), torny_rls.flightmate_id()),
+  (torny_rls.ls_open(), torny_rls.outsider_id());
+update public.users set is_guest = true where id = torny_rls.outsider_id();
+select is((select closes_at > now() from public.league_surveys where league_id = torny_rls.ls_open()),
+  true, 'case 40: open while someone has not answered');
+select is(
+  public.submit_league_survey(torny_rls.ls_open(), torny_rls.flightmate_id(), '{"league_satisfaction": 2}'),
+  'saved', 'case 41: the last player answers');
+select is((select closes_at > now() from public.league_surveys where league_id = torny_rls.ls_open()),
+  false, 'case 42: closed when everyone with an account has answered');
+select results_eq(
+  $$ select answers->>'league_satisfaction' from public.league_survey_answers
+      where league_id = torny_rls.ls_open() order by 1 $$,
+  $$ values ('2'), ('5') $$,
+  'case 43: every answer is kept as it was written');
+select is(
+  (select count(distinct (xmin::text, cmin::text))::int from public.league_survey_answers
+    where league_id = torny_rls.ls_open()),
+  1, 'case 44: the rows do not say which answer came last');
 
 select * from finish();
 
