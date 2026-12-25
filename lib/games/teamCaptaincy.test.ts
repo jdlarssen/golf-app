@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
-import { hasAcceptedTeamInvite, readCaptainTeam, type TeamChild } from './teamCaptaincy';
+import { captainWithdrawalState, hasAcceptedTeamInvite, readCaptainTeam, type TeamChild } from './teamCaptaincy';
 
 /**
  * Type A (#2358): who has said yes to a team invitation.
@@ -142,5 +142,28 @@ describe('readCaptainTeam', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     expect(await readCaptainTeam(admin as never, 'game', 'captain-req')).toEqual({ ok: false });
+  });
+});
+
+// #3192: «not a captain» and «could not be read» are two answers. The page
+// promises an ordinary player things a captain does not get.
+describe('captainWithdrawalState', () => {
+  const OWN = { data: { id: 'captain-req', status: 'approved', is_team_captain: true }, error: null };
+  const FAILED = { data: null, error: { message: 'boom' } };
+  const NONE = { data: [], error: null };
+
+  it.each([
+    ['no request', { requests: [{ data: null, error: null }], roster: [] }, null],
+    ['not a captain', { requests: [{ data: { ...OWN.data, is_team_captain: false }, error: null }], roster: [] }, null],
+    ['the own request is unread', { requests: [FAILED], roster: [] }, 'unread'],
+    ['the team is unread', { requests: [OWN, FAILED, NONE], roster: [] }, 'unread'],
+    ['the guests are unread', { requests: [OWN, NONE, FAILED], roster: [] }, 'unread'],
+    ['a captain alone', { requests: [OWN, NONE, NONE], roster: [] }, { blocked: false, unanswered: 0, marksRequest: true, guestNames: [] }],
+  ])('%s', async (_label, { requests, roster }, expected) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const admin = buildSupabaseMock([], {}, {
+      byTable: { game_registration_requests: requests, game_players: roster },
+    });
+    expect(await captainWithdrawalState(admin as never, 'game', CAPTAIN)).toEqual(expected);
   });
 });
