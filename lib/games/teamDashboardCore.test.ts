@@ -1047,6 +1047,8 @@ describe('loadTeamDashboard', () => {
     const view = await loadTeamDashboard(SHORT_ID, CAPTAIN_ID);
     if (view.kind !== 'captain') throw new Error(`expected captain, got ${view.kind}`);
     expect(view.members.map((m) => [m.userId, m.turnedDown])).toEqual([[MATE_ID, undefined], [FRIEND_ID, true]]);
+    // Nobody is on the roster in this round.
+    expect(view.members.map((m) => m.hasSeat)).toEqual([undefined, undefined]);
   });
 
   it('#3192: a player seated on the team counts as on it, with a closed request or with none', async () => {
@@ -1079,6 +1081,7 @@ describe('loadTeamDashboard', () => {
       [FRIEND_ID, 'approved', true, undefined],
     ]);
     expect(view.members[1]?.displayName).toBe('Frida Venn');
+    expect(view.members.map((m) => m.hasSeat)).toEqual([true, true]);
   });
 
   it('#3192: a teammate who was turned down still finds their own row', async () => {

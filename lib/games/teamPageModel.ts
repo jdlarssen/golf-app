@@ -19,8 +19,8 @@ import type {
  *  - «2 av 3 har svart ja»: of those on the team now (the captain and everyone
  *    who has not said no), how many said yes. The captain counts as a yes.
  *  - «•••» is for a teammate who said yes or has not answered: «Send på nytt»
- *    only before an answer, «Gi kapteinsrollen» only after a yes and never for
- *    a guest (0228), «Fjern fra laget» for both. Someone the organiser gave a
+ *    only before an answer, «Gi kapteinsrollen» only for one who said yes and
+ *    has a seat in the round, never for a guest (0228), «Fjern fra laget» for both. Someone the organiser gave a
  *    seat on the team has none (`seatOnly`): the captain has no request to change.
  */
 
@@ -72,14 +72,14 @@ export type MenuAction = 'resend' | 'transfer' | 'remove';
 
 /** What «•••» holds for this teammate. Empty: no «•••». */
 export function menuActions(
-  member: Pick<AppTeamPageMember, 'status' | 'isGuest' | 'seatOnly'>,
+  member: Pick<AppTeamPageMember, 'status' | 'isGuest' | 'seatOnly' | 'hasSeat'>,
 ): MenuAction[] {
   if (member.seatOnly) return [];
   switch (memberState(member.status)) {
     case 'pending':
       return ['resend', 'remove'];
     case 'approved':
-      return member.isGuest ? ['remove'] : ['transfer', 'remove'];
+      return member.isGuest || !member.hasSeat ? ['remove'] : ['transfer', 'remove'];
     case 'declined':
       return [];
   }
