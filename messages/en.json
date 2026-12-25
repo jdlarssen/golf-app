@@ -9028,7 +9028,7 @@
   },
   "adminLeagueSurvey": {
     "pageTitle": "Questionnaire",
-    "sendBody": "{count, plural, one {The player gets a notification} other {All # players get a notification}}. Those who are not in Tørny right now get an email too. Those who have turned the email off get the notification only. The questionnaire is open for {days} days.",
+    "sendBody": "{count, plural, one {The player gets a notification} other {All # players get a notification}}. Those who are not in Tørny right now get an email too. Those who have turned off “Monthly digest and questionnaires” get the notification only. The questionnaire is open for {days} days.",
     "sendButton": "Send to {count, plural, one {# player} other {# players}}",
     "sending": "Sending",
     "notFinished": "You can send the questionnaire once the league is finished.",

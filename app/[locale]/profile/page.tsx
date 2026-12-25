@@ -139,11 +139,11 @@ export default async function ProfilePage({
               <ThemeSwitcher />
             </div>
             <InstallButton />
-            {/* #2263, eiersvar 16: månedsbrevet står her, rett over push-varslene. */}
+            {/* #2263, eiersvar 16: «Månedsbrev og spørreskjema» står her, rett over push-varslene. */}
             <Suspense fallback={null}>
               <MonthlyDigestSetting />
             </Suspense>
-            {/* #2561: AI-tekstene, ved siden av månedsbrevet. */}
+            {/* #2561: AI-tekstene, under «Månedsbrev og spørreskjema». */}
             <Suspense fallback={null}>
               <AiConsentSetting />
             </Suspense>

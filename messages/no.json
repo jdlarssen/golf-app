@@ -9029,7 +9029,7 @@
   },
   "adminLeagueSurvey": {
     "pageTitle": "Spørreskjema",
-    "sendBody": "{count, plural, one {Deltakeren får et varsel} other {Alle # deltakerne får et varsel}}. De som ikke er inne i Tørny akkurat nå, får e-post også. De som har skrudd av e-posten, får bare varselet. Skjemaet er åpent i {days} dager.",
+    "sendBody": "{count, plural, one {Deltakeren får et varsel} other {Alle # deltakerne får et varsel}}. De som ikke er inne i Tørny akkurat nå, får e-post også. De som har skrudd av «Månedsbrev og spørreskjema», får bare varselet. Skjemaet er åpent i {days} dager.",
     "sendButton": "Send til {count, plural, one {# deltaker} other {# deltakere}}",
     "sending": "Sender",
     "notFinished": "Du kan sende skjemaet når ligaen er avsluttet.",

@@ -2,7 +2,8 @@ import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 /**
- * Signerte unsub-tokens for månedlig mail-digest (issue #202).
+ * Signerte unsub-tokens for månedsbrevet (#202) og spørreskjemaet om en liga
+ * (#3044).
  *
  * Format: base64url(`${userId}.${expMs}.${sig}`) der sig =
  * HMAC-SHA256(`${userId}.${expMs}`, secret). expMs er ms-since-epoch

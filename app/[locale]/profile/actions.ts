@@ -53,7 +53,7 @@ export async function updateProfile(
   }
   const { name, nickname, hcpIndex: hcpParsed, gender, level } = parsed.value;
 
-  // Månedsbrev-opt-in (#202) har sin egen bryter (toggleProductUpdates under,
+  // «Månedsbrev og spørreskjema» (#202, #3044) har sin egen bryter (toggleProductUpdates under,
   // raden i «App»), ikke dette skjemaet — så updateProfile rører ikke
   // product_updates_unsubscribed_at.
   const supabase = await getServerClient();
