@@ -775,6 +775,17 @@ describe('OrganiserSection — «Endre tee»', () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it('en match på en cuprunde: teen settes på runden, ikke her (#3174)', async () => {
+    const base = bundle('scheduled');
+    const match: GameBundle = { ...base, teeRatings: ratings, game: { ...base.game, sourceGameId: 'card-1' } };
+    await render(
+      <OrganiserSection bundle={match} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,
+    );
+    await openLine(MATE);
+    expect(screen.queryByTestId(`organiser-tee-${MATE}`)).toBeNull();
+    expect(screen.queryByTestId(`organiser-tee-chip-${MATE}`)).toBeNull();
+  });
+
   it('startet: valget finnes ikke', async () => {
     await render(
       <OrganiserSection bundle={bundle('active')} userId={ME} onChanged={jest.fn()} onFinish={jest.fn()} onOpenPayments={jest.fn()} />,

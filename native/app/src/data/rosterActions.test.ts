@@ -72,6 +72,7 @@ function gameRow(
       game_mode: gameMode,
       mode_config: modeConfig,
       tee_box_id: teeBoxId,
+      source_game_id: null as string | null,
     },
     error: null,
   };
@@ -1304,7 +1305,7 @@ describe('setPlayerTeeGender', () => {
 
     expect(await actions().setPlayerTeeGender(GAME, MATE, 'D', ALL)).toEqual({ ok: true, alreadyDone: false });
     expect(patchOf(update, 'update')).toEqual({ tee_gender: 'ladies' });
-    expect(filtersOf(update)).toEqual([`eq(game_id,${GAME})`, `eq(user_id,${MATE})`]);
+    expect(filtersOf(update)).toEqual([`in(game_id,${GAME})`, `eq(user_id,${MATE})`]);
     expect(refreshCalls()).toHaveLength(1);
   });
 
@@ -1371,8 +1372,46 @@ describe('setPlayerTee', () => {
 
     expect(await actions().setPlayerTee(GAME, MATE, 'tee-red')).toEqual({ ok: true, alreadyDone: false });
     expect(patchOf(update, 'update')).toEqual({ tee_box_id: 'tee-red' });
-    expect(filtersOf(update)).toEqual([`eq(game_id,${GAME})`, `eq(user_id,${MATE})`]);
+    expect(filtersOf(update)).toEqual([`in(game_id,${GAME})`, `eq(user_id,${MATE})`]);
     expect(refreshCalls()).toHaveLength(1);
+  });
+
+  // #3174: hver match fryser handicap fra sine egne rader ved start.
+  it('et rundekort: matchene som leser slagene, får teen og kategorien i samme skriving', async () => {
+    const { routeFrom } = mocks();
+    const card = () => queryStubOf(gameRow('scheduled', 'solo_strokeplay', null, 'cup-1', ROUND_TEE));
+    const matches = () => queryStubOf({ data: [{ id: 'match-1' }, { id: 'match-2' }], error: null });
+    const found = [matches(), matches()];
+    const tee = queryStubOf(ONE_ROW);
+    const category = queryStubOf(ONE_ROW);
+    routeFrom({
+      games: [card(), found[0]!, card(), found[1]!],
+      game_players: [
+        queryStubOf(row(null)),
+        tee,
+        queryStubOf({ data: { user_id: MATE, team_number: null, flight_number: null, tee_gender: 'mens' }, error: null }),
+        category,
+      ],
+    });
+
+    expect(await actions().setPlayerTee(GAME, MATE, 'tee-red')).toEqual({ ok: true, alreadyDone: false });
+    expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([GAME, 'match-1', 'match-2'].map((id) => `${BASE_URL}/api/games/${id}/refresh`));
+    expect(await actions().setPlayerTeeGender(GAME, MATE, 'D', { M: true, D: true, J: true })).toEqual({ ok: true, alreadyDone: false });
+    for (const write of [tee, category]) {
+      expect(filtersOf(write)).toEqual([`in(game_id,${GAME},match-1,match-2)`, `eq(user_id,${MATE})`]);
+    }
+    for (const read of found) expect(filtersOf(read)).toEqual(expect.arrayContaining([`eq(source_game_id,${GAME})`, 'eq(status,scheduled)']));
+  });
+
+  it('en match som leser et rundekort, får ikke egen tee', async () => {
+    const { routeFrom, supabase } = mocks();
+    const game = gameRow('scheduled', 'singles_matchplay', null, 'cup-1', ROUND_TEE);
+    const match = () => queryStubOf({ ...game, data: { ...game.data, source_game_id: 'card-1' } });
+    routeFrom({ games: [match(), match()] });
+
+    expect(await actions().setPlayerTee(GAME, MATE, 'tee-red')).toEqual({ ok: false, reason: 'cup-roster-locked' });
+    expect(await actions().setPlayerTeeGender(GAME, MATE, 'D', { M: true, D: true, J: true })).toEqual({ ok: false, reason: 'cup-roster-locked' });
+    expect(supabase.from).toHaveBeenCalledTimes(2);
   });
 
   it('rundens egen tee lagres som null: den er ikke et unntak', async () => {

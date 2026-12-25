@@ -617,7 +617,8 @@ export function OrganiserSection({
 
               {open ? (
                 <View style={styles.detail} testID={`organiser-detail-${player.userId}`}>
-                  {scheduled ? (
+                  {/* #3174: en match på en cuprunde får teen fra runden. */}
+                  {scheduled && !game.sourceGameId ? (
                     <View style={styles.teeRow}>
                       <PlayerTeeSigns
                         teeTestID={`organiser-tee-chip-${player.userId}`}
