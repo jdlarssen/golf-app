@@ -21,9 +21,9 @@
 //     duplisert inline-kopi av 60/40- og prosent-formlene; et TREDJE hjem for
 //     dem er nøyaktig fella AGENTS.md kaller trap 4. Kan ikke motoren svare,
 //     viser vi ingen badge — vi finner ikke på et tall.
-//  3. **Utslags-rotasjonen** i foursomes og Patsomes foursomes-del — odde hull
-//     til den som ble valgt, like hull til makkeren. Kopiert regel for regel
-//     fra webbens `FoursomesTeeHint` og `PatsomeTeeHint`.
+//  3. **Utslags-rotasjonen** i foursomes og Patsomes foursomes-del: annethvert
+//     hull til den som ble valgt, talt fra matchens første hull. Regelen deles
+//     med nettet (`lib/games/foursomesTeeOrder.ts`).
 import { asksForTeeStarter, isTeeStartersHole } from '../../../../lib/games/foursomesTeeOrder';
 import { scoredHoleNumbers } from '../../../../lib/games/scoreOwner';
 import { teamScoreOwnerId } from '../../../../lib/games/teamCaptain';
