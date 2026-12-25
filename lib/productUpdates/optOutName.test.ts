@@ -7,13 +7,13 @@ import no from '@/messages/no.json';
 // Wherever someone meets the choice, it has the switch's name. The page behind
 // the unsubscribe link has its own test (`app/api/unsubscribe/product-update`).
 describe.each([
-  ['no', no, [/månedsbrev/i, /spørreskjema/i]],
-  ['en', en, [/monthly digest/i, /questionnaire/i]],
-])('the mail opt-out has one name (%s)', (_locale, messages, mails) => {
+  ['no', no, [/månedsbrev/i, /spørreskjema/i, /på e-post/i]],
+  ['en', en, [/monthly digest/i, /questionnaire/i, /by email/i]],
+])('the mail opt-out has one name (%s)', (_locale, messages, parts) => {
   const name = messages.profile.monthlyDigestTitle;
 
-  it('the name says both mails', () => {
-    for (const mail of mails) expect(name).toMatch(mail);
+  it('the name says both mails, and that it is only the mail', () => {
+    for (const part of parts) expect(name).toMatch(part);
   });
 
   it.each([
@@ -27,5 +27,15 @@ describe.each([
     ['the page about deleting the account', messages.legal.deleteAccount.keptItem5],
   ])('%s', (_place, text) => {
     expect(text.toLowerCase()).toContain(name.toLowerCase());
+  });
+
+  // The owner, 25.12.2026: nobody can turn the questionnaire itself off.
+  it.each([
+    ['the monthly digest', messages.mail.productUpdate.footerHtml],
+    ['the monthly digest as text', messages.mail.productUpdate.footerText4],
+    ['the questionnaire mail', messages.mail.leagueSurvey.footerHtml],
+    ['the questionnaire mail as text', messages.mail.leagueSurvey.footerText4],
+  ])('%s says, like the switch, that the questionnaire still comes in Tørny', (_place, text) => {
+    expect(text).toContain(messages.profile.monthlyDigestSubtitle);
   });
 });

@@ -94,22 +94,22 @@ type Page = UnsubscribeResult | 'confirm';
 function buildHtml(page: Page, token?: string): string {
   const title =
     page === 'confirm'
-      ? 'Vil du melde deg av månedsbrev og spørreskjema?'
+      ? 'Vil du melde deg av månedsbrev og spørreskjema på e-post?'
       : page === 'ok'
-        ? 'Du er meldt av månedsbrev og spørreskjema'
+        ? 'Du er meldt av månedsbrev og spørreskjema på e-post'
         : page === 'not_found'
           ? 'Vi finner ikke kontoen din'
           : 'Lenken er ugyldig';
   const action = `/api/unsubscribe/product-update?token=${encodeURIComponent(token ?? '')}`;
   const body =
     page === 'confirm'
-      ? `<p>Trykk på knappen, så sender vi deg verken månedsbrevet eller spørreskjemaer om ligaer på e-post.</p>
+      ? `<p>Trykk på knappen, så slutter vi å sende deg disse e-postene. Spørreskjemaer om ligaer får du alltid i Tørny.</p>
        <form method="post" action="${escapeHtml(action)}">
          <input type="hidden" name="page" value="1">
          <button type="submit" style="margin-top:8px;min-height:44px;padding:12px 24px;border:0;border-radius:999px;background:#1B4332;color:#ffffff;font-size:16px;font-weight:600;cursor:pointer;">Meld meg av</button>
        </form>`
       : page === 'ok'
-        ? `<p>Vi sender deg verken månedsbrevet eller spørreskjemaer om ligaer på e-post.</p>
+        ? `<p>Vi sender deg ikke disse e-postene lenger. Spørreskjemaer om ligaer får du alltid i Tørny.</p>
        <p>Vil du melde deg på igjen senere? Du kan styre det fra
        <a href="https://tornygolf.no/profile">profilen din</a>.</p>`
         : page === 'not_found'

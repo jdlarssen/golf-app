@@ -279,7 +279,7 @@ describe('sendDigestForPeriod', () => {
     expect(read.filters).toContainEqual({ op: 'lte', column: 'created_at', value: DIGEST.sent_at });
   });
 
-  it('no mail to someone who has turned «Månedsbrev og spørreskjema» off', async () => {
+  it('no mail to someone who has turned «Månedsbrev og spørreskjema på e-post» off', async () => {
     db.users = [user('ada'), { ...user('bo'), product_updates_unsubscribed_at: '2026-10-05T10:00:00Z' }];
     await expect(run()).resolves.toMatchObject({ kind: 'sent', recipientCount: 1 });
     expect(mailMock.mock.calls.map((c) => c[0].to)).toEqual(['ada@example.test']);

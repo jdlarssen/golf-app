@@ -208,7 +208,7 @@ describe('updateProfile — #1064 empty gender preserves the existing value', ()
   });
 });
 
-describe('toggleProductUpdates — the switch «Månedsbrev og spørreskjema» (#3044)', () => {
+describe('toggleProductUpdates — the switch «Månedsbrev og spørreskjema på e-post» (#3044)', () => {
   const toggle = async (optIn: boolean, rows: { id: string }[] = [{ id: 'user-1' }]) => {
     supabaseMock = buildSupabaseMock([{ data: rows, error: null }]);
     const { toggleProductUpdates } = await import('./actions');

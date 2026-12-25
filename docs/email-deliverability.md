@@ -167,15 +167,20 @@ i koden** — ingen ny header skal legges til.
   (RFC 8058 ett-klikks-avmelding). To e-poster bruker dem: månedsbrevet
   (`lib/mail/productUpdateDigest.ts`) og spørreskjemaet om en liga
   (`lib/mail/leagueSurveyNotification.ts`, #3044). Begge styres av bryteren
-  «Månedsbrev og spørreskjema» på Profil. Begge lenkene signeres med
+  «Månedsbrev og spørreskjema på e-post» på Profil. Bryteren stopper bare
+  e-postene: selve spørreskjemaet kommer alltid i Tørny. Begge lenkene signeres med
   `PRODUCT_UPDATE_UNSUB_SECRET`. Mangler den, går ingen av de to e-postene ut.
 - **Lås:** Testen `lib/mail/productUpdateDigest.test.ts` (blokka «inkluderer
   List-Unsubscribe + List-Unsubscribe-Post headere (RFC 8058)») verifiserer at
   begge headerne er tilstede med riktige verdier, og en egen test låser
   URL-encoding av tokenet. `lib/mail/leagueSurveyNotification.test.ts` låser det
   samme for spørreskjemaet. Fjernes headerne, blir testene røde.
-- **Hvorfor bare de to:** de er de eneste e-postene brukeren kan skru av, og
-  begge går til mange på en gang. Transaksjonsmail (invitasjon + innloggingskode) får **ikke**
+- **Hvorfor bare de to:** de er de eneste e-postene med en egen bryter, og
+  begge går til mange på en gang. Beskjeden om at Kavalkaden er klar
+  (`lib/mail/kavalkadeOpenNotification.ts`, #3043) er heller ikke
+  transaksjonsmail, men har ikke ett-klikks-avmelding. Den går én gang i året, og
+  bare til spillere uten push. Slår de på varsler på Profil, kommer den som varsel
+  i stedet, og det står nederst i e-posten. Transaksjonsmail (invitasjon + innloggingskode) får **ikke**
   List-Unsubscribe med vilje: det finnes ingen avmeldings-infrastruktur for
   konto-løse invitéer, og en engangs-invitasjon kan man ikke melde seg av. Å
   sette headeren uten et fungerende avmeldings-endepunkt er verre enn å la være.
