@@ -95,14 +95,31 @@ describe('while notices are going out', () => {
     );
   });
 
-  it.each(['nothing_landed', 'first_unsent', 'not_finished', 'too_few', 'not_open'])(
-    'an old «%s» does not come back once it is no longer true',
-    async (error) => {
-      load.mockResolvedValue(view({}));
-      await show({ error });
-      expect(about()).toEqual([]);
-    },
-  );
+  const lacksFirst = view({ waiting: { invites: 1, reminders: 0 } });
+  const canRemind = view({ canRemind: true });
+  it.each([
+    ['nothing_landed', lacksFirst, canRemind],
+    ['first_unsent', lacksFirst, canRemind],
+    ['no_recipients', view({}), canRemind],
+    ['already_sent', view({}), lacksFirst],
+    ['not_open', view({ isOpen: false }), canRemind],
+    ['not_finished', { ...canRemind, canSend: false }, canRemind],
+    ['too_few', { ...canRemind, enoughPlayers: false }, canRemind],
+  ])('«%s» shows while it is true, and does not come back afterwards', async (error, whileTrue, after) => {
+    load.mockResolvedValue(whileTrue);
+    await show({ error });
+    expect(about()).toContain('survey-outcome');
+    cleanup();
+    load.mockResolvedValue(after);
+    await show({ error });
+    expect(about()).not.toContain('survey-outcome');
+  });
+
+  it('the rest of a reminder: says that notices were sent, not the questionnaire', async () => {
+    load.mockResolvedValue(view({ remindedAt: '2027-04-05T10:00:00+00:00' }));
+    await show({ notice: 'finished', count: '2', mails: '1' });
+    expect(screen.getByTestId('survey-outcome')).toHaveTextContent('Varsler er sendt til 2 deltakere. E-post gikk til 1 av dem.');
+  });
 
   it('afterwards the message is gone, and the rest is back', async () => {
     load.mockResolvedValue(view({ remindedAt: '2027-04-05T10:00:00+00:00' }));

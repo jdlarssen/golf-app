@@ -131,6 +131,12 @@ describe('loadAdminSurvey', () => {
     await expect(load()).resolves.toMatchObject({ survey: { isSending: true, canRemind: false } });
   });
 
+  it('a reminder nobody got is not «sent», also when everyone has answered since', async () => {
+    tables.league_surveys = { data: { closes_at: CLOSES_AT, reminder_sent_at: '2027-04-01T09:00:00Z', sending_since: null } };
+    tables.league_survey_receipts = { data: [receipt('a'), receipt('b')] };
+    await expect(load()).resolves.toMatchObject({ survey: { remindedAt: null } });
+  });
+
   it('a reminder is «sent» only once everyone it was for has it', async () => {
     const remindedAt = '2027-04-01T09:00:00Z';
     tables.league_surveys = { data: { closes_at: CLOSES_AT, reminder_sent_at: remindedAt, sending_since: null } };

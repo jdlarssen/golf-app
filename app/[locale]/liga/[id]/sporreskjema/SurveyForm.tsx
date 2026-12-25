@@ -35,8 +35,9 @@ export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId:
 
   const question = questions[index]!;
   const answer = answers[question.key];
-  // A message belongs to the question it came on, whichever way the player leaves it.
-  const error = failure?.index === index ? failure.kind : null;
+  // «Velg et svar» belongs to its question. That nothing was saved stands on
+  // every question, also when the player has swiped back while it was sending.
+  const error = failure && (failure.kind !== 'required' || failure.index === index) ? failure.kind : null;
   const isLast = index === questions.length - 1;
   const headingId = `survey-question-${question.key}`;
 

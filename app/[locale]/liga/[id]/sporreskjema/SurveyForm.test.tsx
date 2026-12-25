@@ -164,6 +164,9 @@ describe('SurveyForm', () => {
     expect(await screen.findByTestId('survey-error')).toHaveTextContent(message);
     expect(status()[0]).toBe('Spørsmål 12 av 12');
     expect(window.sessionStorage).toHaveLength(1);
+    // Also for a player who swiped back while it was sending.
+    await back();
+    expect(screen.getByTestId('survey-error')).toHaveTextContent(message);
   });
 
   it.each([

@@ -9065,6 +9065,7 @@
     "noAnswers": "Ingen svar",
     "notices": {
       "sent": "Skjemaet er sendt til {count, plural, one {# deltaker} other {# deltakere}}. {mails, plural, =0 {Ingen e-post ble sendt} other {E-post gikk til # av dem}}.",
+      "finished": "Varsler er sendt til {count, plural, one {# deltaker} other {# deltakere}}. {mails, plural, =0 {Ingen e-post ble sendt} other {E-post gikk til # av dem}}.",
       "reminded": "Påminnelsen er sendt til {count, plural, one {# deltaker} other {# deltakere}}. {mails, plural, =0 {Ingen e-post ble sendt} other {E-post gikk til # av dem}}."
     },
     "errors": {

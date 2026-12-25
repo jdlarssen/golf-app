@@ -9064,6 +9064,7 @@
     "noAnswers": "No answers",
     "notices": {
       "sent": "The questionnaire has been sent to {count, plural, one {# player} other {# players}}. {mails, plural, =0 {No emails were sent} other {Emails went to # of them}}.",
+      "finished": "Notifications have been sent to {count, plural, one {# player} other {# players}}. {mails, plural, =0 {No emails were sent} other {Emails went to # of them}}.",
       "reminded": "The reminder has been sent to {count, plural, one {# player} other {# players}}. {mails, plural, =0 {No emails were sent} other {Emails went to # of them}}."
     },
     "errors": {
