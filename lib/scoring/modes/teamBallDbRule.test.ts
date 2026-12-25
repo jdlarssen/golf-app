@@ -19,6 +19,22 @@ const body = lastMigrationMatch(/function public\.team_shares_ball_on_hole\([\s\
   .match[1];
 
 describe('shared-ball holes: the database and modeCollapsesToTeamCard agree', () => {
+  // The tests below read one branch each, so a branch they do not know fails here.
+  it('the database has these branches and no others', () => {
+    const sql = body.replace(/--.*$/gm, '').replace(/\s+/g, ' ');
+    const conditions = [...sql.matchAll(/\bwhen (.*?) then\b/g)].map((m) => m[1]!.replace(/ in \([^)]*\)/g, ' in (…)'));
+
+    expect(conditions).toEqual([
+      'p_mode in (…)',
+      "p_mode = 'patsome'",
+      "p_mode = 'solo_strokeplay'",
+      "jsonb_typeof(p_mode_config -> 'team_ball') = 'array'",
+      "jsonb_typeof(s.stretch -> 'from') = 'number' and jsonb_typeof(s.stretch -> 'to') = 'number' and s.stretch ->> 'format' in (…)",
+    ]);
+    expect([...sql.matchAll(/\belse (\S+)/g)].map((m) => m[1])).toEqual(["'[]'::jsonb", 'false', 'false']);
+    expect(sql.match(/p_mode\b/g)).toHaveLength(3);
+  });
+
   it('on the formats that share every hole', () => {
     const inSql = slugs(body.match(/when p_mode in \(([\s\S]*?)\) then true/)?.[1] ?? '');
     const inTs = GAME_MODES.filter((mode) => HOLES.every((hole) => modeCollapsesToTeamCard(mode, hole)));
