@@ -51,10 +51,9 @@ beforeEach(() => {
  * #1055: når denne calleren vinner flippen (started: true), avslår
  * startScheduledGame automatisk alle fortsatt-pending
  * game_registration_requests for spillet og fyrer ett
- * registration_expired-varsel per søker. Alle eksisterende
- * `{ok: true, started: true}`-tester under må derfor ha to ekstra
- * kø-innslag på slutten: (a) SELECT av pending-requests → tom liste (ingen
- * ventende forespørsler i disse fixturene), og notify() kalles aldri.
+ * registration_expired-varsel per søker. #3192: ingen lesing først. En
+ * `{ok: true, started: true}`-test kan ha ett kø-innslag på slutten, UPDATE-en
+ * av de ventende (tom kø = ingen rader), og ett til når en kaptein utløper.
  */
 
 // Gyldige tee-box-rader (alle tre ratingssett). Brukes i success-path der
@@ -571,7 +570,10 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
     );
     // #3192: ingen har avgjort en forespørsel som utløper, heller ikke søkeren.
     expect(rejectUpdate?.args[0]).toMatchObject({ status: 'rejected', decided_by_user_id: null });
-    expect(rejectFilters(fromCalls)).toEqual([[['game_id', 'game-id'], ['status', 'pending']]]);
+    // A player who already has a seat keeps their request, and is not told.
+    expect(rejectFilters(fromCalls)).toEqual([
+      [['game_id', 'game-id'], ['status', 'pending'], ['user_id', 'in', '(user-1)']],
+    ]);
 
     expect(notifyMock).toHaveBeenCalledTimes(2);
     expect(notifyMock).toHaveBeenCalledWith({
@@ -681,8 +683,9 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
     // here. So a yes given a moment ago goes with the team, a team the organiser
     // approved is left alone, and a teammate on the roster keeps their place.
     expect(rejectFilters(fromCalls)).toEqual([
-      [['game_id', 'game-id'], ['status', 'pending']],
+      [['game_id', 'game-id'], ['status', 'pending'], ['user_id', 'in', '(user-1)']],
       [
+        ['game_id', 'game-id'],
         ['team_request_id', ['cap-req']],
         ['status', ['pending', 'approved']],
         ['user_id', 'in', '(user-1)'],
