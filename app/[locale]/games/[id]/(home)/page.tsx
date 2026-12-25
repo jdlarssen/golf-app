@@ -116,7 +116,7 @@ import {
 } from '@/lib/games/hcpAllowance';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { START_REFUSAL_CODES, startErrorMessageArgs } from '@/lib/games/startErrorMessage';
-import { ROUND_BUNDLE_CODES } from '@/lib/games/roundBundle';
+import { ROUND_BUNDLE_CODES, scheduledDoors } from '@/lib/games/roundBundle';
 import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { ChevronRightIcon } from '@/components/icons';
 import { playerName } from '@/lib/names/playerName';
@@ -352,6 +352,11 @@ export default async function GameHomePage({
     gwp.game.league_round_id && (await readSimulatorLeagueFlight(id)),
   );
   const isCreator = gwp.game.created_by === userId && !simulatorFlight;
+  // #3174: a cup game may wait for its round, or have its time set in the cup.
+  const doors =
+    isCreator && gwp.game.status === 'scheduled' && gwp.game.tournament_id
+      ? await scheduledDoors(getAdminClient(), id)
+      : { start: true, time: true };
   // #2712, #2850: the prize-giving crowns a winner, so a league flight has
   // none; owner 22.11 («Skjul den»): nor a game nobody won. Only the
   // organiser sees the entry (the creator on the page, or the organiser view
@@ -388,6 +393,7 @@ export default async function GameHomePage({
       <OrganiserGameView
         id={id}
         game={game}
+        doors={doors}
         locale={locale}
         ceremonyOpen={ceremonyOpen}
         spectateToken={spectateToken}
@@ -1266,7 +1272,7 @@ export default async function GameHomePage({
         {/* #428: rediger/slett for oppretter, også i venterommet (scheduled). */}
         {isCreator && (
           <div className="mx-4 mt-4">
-            <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} />
+            <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} doors={doors} />
           </div>
         )}
 
@@ -1787,7 +1793,7 @@ export default async function GameHomePage({
 
         {/* #428: rediger/slett for oppretter — vises kun ved draft/scheduled
             (CreatorControls self-gater på status). */}
-        {isCreator && <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} />}
+        {isCreator && <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} doors={doors} />}
 
         {/* Cup-stilling — for spill som tilhører en cup (#347). Self-gated:
             renderer null for ikke-cup-spill. */}

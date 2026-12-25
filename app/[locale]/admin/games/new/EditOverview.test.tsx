@@ -48,6 +48,7 @@ const INITIAL: InitialValues = {
 };
 
 const NAV: EditNav = {
+  playersLocked: false,
   baseHref: '/games/game-1/rediger',
   deleteHref: '/games/game-1/slett',
   startlistHref: '/admin/games/game-1/startlista',
@@ -96,6 +97,13 @@ describe('EditOverview (#2322)', () => {
     );
     // No start action, no start button.
     expect(screen.queryByTestId('start-scheduled-game')).toBeNull();
+  });
+
+  // #3174: the save refuses other players than the matches have.
+  it('a round that cup matches read has no «Spillere» to change', () => {
+    renderOverview({ ...NAV, playersLocked: true });
+    expect(screen.queryByTestId('edit-row-spillere')).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
   });
 
   it('#3099: a round in another zone says its clock and «lokal tid» in the autostart line', () => {

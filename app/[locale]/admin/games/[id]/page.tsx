@@ -61,7 +61,7 @@ import { remindMissingScore } from './pultActions';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { InviteToGameSection } from './InviteToGameSection';
 import { ScheduledEditActions } from './ScheduledEditActions';
-import { inBundle, openRoundOf, waitsForItsRound } from '@/lib/games/roundBundle';
+import { inBundle, openRoundOf, scheduledDoors } from '@/lib/games/roundBundle';
 import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { UnconfirmedBadge } from '@/components/ui/UnconfirmedBadge';
 import { PlayerTeeBadge } from '@/components/ui/PlayerTeeBadge';
@@ -1267,10 +1267,10 @@ async function buildSections({
       : undefined;
 
   // #3174: the start of a match is refused until its round has started.
-  const waits = game.status === 'scheduled' && (await waitsForItsRound(getAdminClient(), gameId));
-  const scheduledCta = game.status === 'scheduled' && (
+  const doors = game.status === 'scheduled' && (await scheduledDoors(getAdminClient(), gameId));
+  const scheduledCta = doors && (
     <>
-      {!waits && <SectionCard ribbon={tSections('startRound')}>
+      {doors.start && <SectionCard ribbon={tSections('startRound')}>
         <div className="px-3.5 pb-3.5 pt-3">
           {startBlockedMessage ? (
             <div className="mb-3">
@@ -1300,6 +1300,7 @@ async function buildSections({
             game={game}
             startsByItself={teeOffLabel != null && !startBlock}
             errorCode={errorCode}
+            canSetTime={doors.time}
           />
         </div>
       </SectionCard>

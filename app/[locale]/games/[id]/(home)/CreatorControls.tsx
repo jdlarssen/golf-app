@@ -6,7 +6,7 @@ import { type GameStatus } from '@/lib/games/status';
 import { startScheduledGameAction } from '@/app/[locale]/admin/games/[id]/actions';
 import { StartScheduledGameButton } from '@/app/[locale]/admin/games/[id]/StartScheduledGameButton';
 import { arrangedRoundHref } from '@/lib/games/arrangedGames';
-import { bundleLock, type BundleLinks } from '@/lib/games/roundBundle';
+import { bundleLock, type BundleLinks, type ScheduledDoors } from '@/lib/games/roundBundle';
 import { ChevronRightIcon } from '@/components/icons';
 
 /**
@@ -18,7 +18,7 @@ import { ChevronRightIcon } from '@/components/icons';
  * kalleren) i venterommet, hovedvisningen og arrangørvisningen.
  *
  * #2202: «Start runden nå» for scheduled. Utkast får ingen start (#1062), og en
- * match som leser en annen runde, starter med den (#3174).
+ * match som venter på runden den leser, starter med den (#3174, `doors`).
  * Tekstene til knappen løses her på serveren: spillsiden har ikke
  * `admin`-namespacet på klienten (#2227).
  */
@@ -27,6 +27,7 @@ export function CreatorControls({
   status,
   hasTeeOff,
   game,
+  doors,
 }: {
   gameId: string;
   status: GameStatus;
@@ -34,6 +35,8 @@ export function CreatorControls({
   hasTeeOff: boolean;
   /** #3174: a round card and its matches are set up from the cup, so no «Rediger». */
   game: BundleLinks;
+  /** #3174: what the server lets through while the game is scheduled. */
+  doors: ScheduledDoors;
 }) {
   const t = useTranslations('game.home');
   const tButtons = useTranslations('admin.game.buttons');
@@ -60,14 +63,14 @@ export function CreatorControls({
             </Card>
           </SmartLink>
         )}
-        {status === 'scheduled' && lock !== 'derived_match_locked' && (
+        {status === 'scheduled' && doors.start && (
           <StartScheduledGameButton
             startAction={startScheduledGameAction.bind(null, gameId, 'game')}
             label={tButtons('startRoundNow')}
             confirmText={tButtons('startRoundConfirm')}
           />
         )}
-        {status === 'scheduled' && (
+        {status === 'scheduled' && doors.time && (
           // #2480: a new day or time, and the group told. A draft has nobody
           // to tell yet, so it moves in «Rediger».
           <SmartLink href={`/games/${gameId}/flytt`} data-testid="creator-move-link" className="block">

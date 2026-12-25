@@ -33,8 +33,7 @@ import {
   updateScheduledAction,
 } from './actions';
 import { startScheduledGameAction } from '../actions';
-import { buildEditNav } from './editNav';
-import { isEditSection } from '@/lib/games/editSections';
+import { buildEditNav, editViewOf } from './editNav';
 import {
   buildEditFormInitialValues,
   buildEditInitialValues,
@@ -229,8 +228,7 @@ export default async function EditGamePage({
   // overview draws its own title, so the ribbon and h1 are only there for an
   // open part.
   if (game.status === 'scheduled') {
-    const del = first(sp.del);
-    const view: GameFormView = isEditSection(del) ? del : 'overview';
+    const view: GameFormView = await editViewOf(id, first(sp.del));
     const tOverview = await getTranslations('wizard.form.overview');
     const tBanners = await getTranslations('admin.game.banners');
     const saved = first(sp.status) === 'updated';

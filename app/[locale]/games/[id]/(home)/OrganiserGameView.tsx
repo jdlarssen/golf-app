@@ -13,6 +13,7 @@ import { Card } from '@/components/ui/Card';
 import { Kicker } from '@/components/ui/Kicker';
 import { SmartLink } from '@/components/ui/SmartLink';
 import type { GameRow } from './gameHomeSelect';
+import type { ScheduledDoors } from '@/lib/games/roundBundle';
 import { CreatorControls } from './CreatorControls';
 import { FinishGameCard } from './FinishGameCard';
 import { LiveFollowControl } from './LiveFollowControl';
@@ -38,6 +39,7 @@ import { ChevronRightIcon } from '@/components/icons';
 export async function OrganiserGameView({
   id,
   game,
+  doors,
   locale,
   spectateToken,
   embed,
@@ -49,6 +51,8 @@ export async function OrganiserGameView({
 }: {
   id: string;
   game: GameRow;
+  /** #3174: what the organiser can do with a scheduled game now. */
+  doors: ScheduledDoors;
   locale: AppLocale;
   spectateToken: string | null;
   /** #2330: the embed frame for «Kopier koden til nettsiden» (`embedSnippetHeight`). */
@@ -165,7 +169,7 @@ export async function OrganiserGameView({
           {/* Self-gates on status: draft and scheduled get edit/delete,
               scheduled and active «Styr spillere», scheduled the start. */}
           {startBlockNotice}
-          <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} />
+          <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} doors={doors} />
 
           <Suspense fallback={null}>
             <CupStandingsLink tournamentId={game.tournament_id} />

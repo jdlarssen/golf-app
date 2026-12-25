@@ -6,6 +6,18 @@ import { activePlayers, unassignedActivePlayers, type FlightPlayer } from '@/lib
 import type { StructuralBlockReason } from '@/lib/games/startBlockReasons';
 import type { EditGamePlayerRow } from '@/lib/games/editGameInitialValues';
 import type { EditNav } from '@/app/[locale]/admin/games/new/EditOverview';
+import { isEditSection, type EditSection } from '@/lib/games/editSections';
+import { hasMatchesOnIt } from '@/lib/games/roundBundle';
+import { getAdminClient } from '@/lib/supabase/admin';
+
+/**
+ * Which part of the form `?del=` opens. A round that cup matches read keeps
+ * their players (#3174), so its «Spillere» is not a part.
+ */
+export async function editViewOf(gameId: string, del: string | undefined): Promise<EditSection | 'overview'> {
+  if (!isEditSection(del)) return 'overview';
+  return del === 'spillere' && (await hasMatchesOnIt(getAdminClient(), gameId)) ? 'overview' : del;
+}
 
 /**
  * #2322: the overview's links, its start block and its server-side texts, for
@@ -28,7 +40,8 @@ export async function buildEditNav({
   startlistHref: string;
   startAction: () => void | Promise<void>;
 }): Promise<EditNav> {
-  const [block, tErrors, tStatus, tButtons] = await Promise.all([
+  const [playersLocked, block, tErrors, tStatus, tButtons] = await Promise.all([
+    hasMatchesOnIt(getAdminClient(), gameId),
     readCreatorStartBlock(gameId),
     getTranslations('admin.game.errors'),
     getTranslations('gameStatus'),
@@ -42,6 +55,7 @@ export async function buildEditNav({
   }));
   return {
     ...hrefs,
+    playersLocked,
     flightCount: new Set(
       activePlayers(roster).flatMap((p) => (p.flight_number == null ? [] : [p.flight_number])),
     ).size,

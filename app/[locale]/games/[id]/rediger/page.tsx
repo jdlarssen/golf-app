@@ -21,8 +21,7 @@ import {
   updateScheduledAction,
 } from '@/app/[locale]/admin/games/[id]/edit/actions';
 import { startScheduledGameAction } from '@/app/[locale]/admin/games/[id]/actions';
-import { buildEditNav } from '@/app/[locale]/admin/games/[id]/edit/editNav';
-import { isEditSection } from '@/lib/games/editSections';
+import { buildEditNav, editViewOf } from '@/app/[locale]/admin/games/[id]/edit/editNav';
 import { getNewGameFormData } from '@/lib/games/newGameFormData';
 import { withRosterPlayerOptions } from '@/lib/games/getRosterPlayerOptions';
 import { localizeGameName } from '@/lib/games/autoGameName';
@@ -192,8 +191,7 @@ export default async function CreatorEditGamePage({
   // `?del=` opens one of them. The overview draws its own title, so the page
   // header is only there for an open part.
   if (game.status === 'scheduled') {
-    const del = first(sp.del);
-    const view: GameFormView = isEditSection(del) ? del : 'overview';
+    const view: GameFormView = await editViewOf(id, first(sp.del));
     const tOverview = await getTranslations('wizard.form.overview');
     const tBanners = await getTranslations('admin.game.banners');
     const saved = first(sp.status) === 'updated';

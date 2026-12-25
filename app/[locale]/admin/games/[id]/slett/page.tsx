@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { getTranslations, getLocale } from 'next-intl/server';
 import { redirect } from '@/i18n/navigation';
 import { getServerClient } from '@/lib/supabase/server';
+import { getAdminClient } from '@/lib/supabase/admin';
+import { matchIdsOn } from '@/lib/games/roundBundle';
 import { requireAdmin } from '@/lib/admin/auth';
 import { AdminShell } from '@/components/ui/AdminShell';
 import { TopBar } from '@/components/ui/TopBar';
@@ -79,7 +81,9 @@ export default async function DeleteGamePage({
   if (game.source_game_id) redirect({ href: `/admin/games/${id}?error=derived_match_locked`, locale });
 
   const gameName = localizeGameName(game.name, game.courses?.name ?? null, locale as AppLocale);
-  const cancelView = await adminCancelView(game, gameName, ctx.userId, errorCode, tNav('klubbhus'));
+  // #3174: the matches that read this round are deleted with it.
+  const matchCount = (await matchIdsOn(getAdminClient(), id)).length;
+  const cancelView = await adminCancelView(game, matchCount, gameName, ctx.userId, errorCode, tNav('klubbhus'));
   if (cancelView) return cancelView;
 
   // Count child rows so the confirmation copy is accurate.
@@ -179,6 +183,9 @@ export default async function DeleteGamePage({
           {scoreCount > 0 && (
             <li>{t('scoreRows', { count: scoreCount })}</li>
           )}
+          {matchCount > 0 && (
+            <li>{t('matches', { count: matchCount })}</li>
+          )}
           {invitationCount > 0 && (
             <li>{t('invitations', { count: invitationCount })}</li>
           )}
@@ -218,6 +225,7 @@ export default async function DeleteGamePage({
  */
 async function adminCancelView(
   game: GameRow,
+  matchCount: number,
   gameName: string,
   actorId: string,
   errorCode: string | undefined,
@@ -242,6 +250,7 @@ async function adminCancelView(
         courseName={game.courses?.name ?? null}
         recipientNames={recipients.map((r) => r.name)}
         errorCode={errorCode}
+        matchCount={matchCount}
         keepHref={`/admin/games/${game.id}`}
         trayClassName="bg-admin-bg"
       />

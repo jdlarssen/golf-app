@@ -136,6 +136,24 @@ describe('the pages of a match that reads another round', () => {
     expect(elements(body).some((el) => el.type === StartScheduledGameButton)).toBe(starts);
   });
 
+  // The row of every match goes with the round, so the page says how many.
+  it.each([
+    ['the Sekretariat', DeletePage],
+    ['the organiser', OrganiserDeletePage],
+  ])('the delete page of %s counts the matches on a round', async (_who, page) => {
+    client.current = buildSupabaseMock([], {}, {
+      byTable: {
+        games: [
+          { data: { id: 'card-1', name: 'Gruppe 1', status: 'draft', created_at: '2026-12-25T10:00:00Z', source_game_id: null, tournament_id: 'cup-1', courses: null }, error: null },
+          { data: [{ id: 'm1' }, { id: 'm2' }], error: null },
+        ],
+      },
+    });
+    const tree = await (page as Page)({ params: Promise.resolve({ id: 'card-1' }), searchParams: Promise.resolve({}) });
+    const lines = elements(tree).filter((el) => el.type === 'li').map((el) => String((el.props as { children: unknown }).children));
+    expect(lines).toContain('2 matcher som bruker slagene fra runden');
+  });
+
   it('a refusal on the desk of a match follows to the desk of the round', async () => {
     client.current = buildSupabaseMock([
       { data: { id: 'match-1', name: 'Singel 1', status: 'active', created_at: '2026-12-25T10:00:00Z', source_game_id: 'card-1', courses: null }, error: null },
