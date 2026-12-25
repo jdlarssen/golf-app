@@ -95,11 +95,8 @@ describe('svaret på invitasjonen', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['borte', 'not_found'],
-    ['alt avgjort', 'not_pending'],
-  ] as const)('en forespørsel som er %s, gir ny lasting', async (_label, reason) => {
-    mockAnswer = { ok: false, reason };
+  it('en forespørsel som er borte, gir ny lasting', async () => {
+    mockAnswer = { ok: false, reason: 'not_found' };
     await render(<TeamInviteAnswer shortId="k3x9pq" round={ROUND} invited={INVITED} onDone={onDone} />);
     await fireEvent.press(screen.getByTestId('team-invite-decline'));
     expect(onDone).toHaveBeenCalledTimes(1);

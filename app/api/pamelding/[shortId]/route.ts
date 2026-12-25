@@ -88,11 +88,11 @@ import { isUuid } from '@/lib/url/isUuid';
 //            | blocked_word (#3019: ordfilteret i 0259 sa nei til lagnavnet)
 //        401 unauthorized                                     — not_authed
 //        403 teammate_not_friend                              — en du ikke er venn med
-//        404 game_not_found (runden) | not_found (forespørselen er ikke din / borte)
+//        404 game_not_found (runden) | not_found (forespørselen er ikke din, borte
+//            eller alt avgjort: appen henter visningen på nytt)
 //        409 game_locked | signup_closed | game_full | already_registered
 //            | wrong_type | wrong_mode | mode_does_not_support_teams
 //            | profile_incomplete                             — runden eller du står i veien
-//            | not_pending (svaret på laget: forespørselen er alt avgjort)
 //        429 rate_limited                                     500 db_error
 
 type RouteContext = { params: Promise<{ shortId: string }> };
@@ -290,7 +290,9 @@ function teamFailure(error: TeamRegistrationError | TeamInviteAnswerError) {
     case 'game_not_found':
       return NextResponse.json(NOT_FOUND, { status: 404 });
     case 'not_found':
-      return NextResponse.json({ error }, { status: 404 });
+    // #3192: decided already. The app fetches the view again on not_found.
+    case 'not_pending':
+      return NextResponse.json({ error: 'not_found' }, { status: 404 });
     case 'game_locked':
     case 'signup_closed':
     case 'game_full':
@@ -299,7 +301,6 @@ function teamFailure(error: TeamRegistrationError | TeamInviteAnswerError) {
     case 'wrong_mode':
     case 'mode_does_not_support_teams':
     case 'profile_incomplete':
-    case 'not_pending':
       return conflict(error);
     case 'rate_limited':
       return NextResponse.json({ error }, { status: 429 });
