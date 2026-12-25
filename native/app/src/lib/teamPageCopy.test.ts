@@ -1,5 +1,6 @@
 // #2840 del 3: tekstene på lagsiden (Type A). Tegningen v3.1, «3. Lagsiden», står ordrett.
 import type { AppTeamPageMember, AppTeamPageTeam } from '../../../../lib/games/appRoundInviteView';
+import source from '../../../../messages/no.json';
 import { ROUND_INVITE_TEXT } from './roundInviteCopy';
 import {
   TEAM_PAGE_TEXT,
@@ -72,6 +73,16 @@ describe('tegningens ord', () => {
   it('kapteinen som venter på arrangøren, og to ledige plasser', () => {
     const value = team({ myStatus: 'pending', members: [member('Ola Kompis', 'approved')] });
     expect(teamMetaLine(value)).toBe('Onsdagsgolfen · venter på arrangøren · 2 plasser ledig');
+  });
+
+  it.each(['rejected', 'withdrawn'] as const)('#3192: kapteinens forespørsel er %s: nettets setning, uten plasser', (status) => {
+    const captain = { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status };
+    expect(teamMetaLine(team({ myStatus: status, captain, members: [] }))).toBe('Onsdagsgolfen · laget er ikke påmeldt');
+    expect(TEAM_PAGE_TEXT.metaCaptainOut).toBe(source.signup.teamPage.captainOut.toLowerCase());
+  });
+
+  it('#3192: serverens nei til en ny kaptein er nettets setning', () => {
+    expect(describeTeamPageFailure('not_approved')).toBe(source.signup.errors.teamDashNotApproved);
   });
 
   it.each([
