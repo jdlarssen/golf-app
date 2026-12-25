@@ -7954,7 +7954,7 @@
   "SyncBanner": {
     "conflictNotice": "Hole {holeNumber} was changed by another player. The most recent value now applies.",
     "conflictNoticeMarker": "Hole {holeNumber}: the score you kept for another player was changed. The most recent value applies.",
-    "conflictNoticeTeamDelivered": "Hole {holeNumber} is locked because the team has submitted, so the stroke was not saved. If you have not submitted your own card, you still need to.",
+    "conflictNoticeTeamDelivered": "Hole {holeNumber}: the team has submitted, so the stroke was not saved. If you have a card of your own that is not submitted, you still need to submit it.",
     "conflictDismiss": "OK",
     "errorNetwork": "Lost the network connection",
     "errorAuth": "Your session has expired — log in again",
