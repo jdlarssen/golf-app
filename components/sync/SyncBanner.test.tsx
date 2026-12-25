@@ -13,7 +13,7 @@ vi.mock('@/lib/sync/db', () => ({
     },
     teeShotQueue: { bulkDelete: vi.fn(), update: vi.fn(), get: vi.fn() },
     transaction: vi.fn(async (...args: unknown[]) => (args.at(-1) as () => Promise<unknown>)()),
-    conflicts: { delete: vi.fn().mockResolvedValue(undefined) },
+    conflicts: { bulkDelete: vi.fn().mockResolvedValue(undefined) },
   },
 }));
 vi.mock('@/lib/sync/syncWorker', () => ({
@@ -270,13 +270,19 @@ describe('SyncBanner — konflikt-varsel', () => {
     ).toBeInTheDocument();
   });
 
-  it('et slag som kom etter at laget leverte, sier det (#3174)', () => {
-    mockDexieData([], [{
-      id: 'g1:u1:7', gameId: 'g1', userId: 'u1', holeNumber: 7, localStrokes: 5, serverStrokes: null,
+  it('flere hull med samme grunn er én melding, og OK fjerner alle (#3174)', () => {
+    const late = (holeNumber: number, userId = 'u1'): ConflictRecord => ({
+      id: `g1:${userId}:${holeNumber}`, gameId: 'g1', userId, holeNumber, localStrokes: 5, serverStrokes: null,
       resolvedAt: '2026-12-25T10:00:00.000Z', forOwnScore: true, teamDelivered: true,
-    }]);
+    });
+    mockDexieData([], [late(10), late(7), late(7, 'mate'), { ...late(3), teamDelivered: undefined }]);
     render(<SyncBanner gameId="g1" />);
 
-    expect(screen.getByText(/^Hull 7: Laget har levert, så slaget kom ikke med\./)).toBeInTheDocument();
+    expect(screen.getAllByTestId('conflict-notice')).toHaveLength(2);
+    expect(screen.getByText(/^Hull 7 og 10: Laget har levert, så endringen kom ikke med\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Hull 3 ble endret av en medspiller\./)).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'OK' })[0]!);
+    expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:u1:10', 'g1:u1:7', 'g1:mate:7']);
   });
 });

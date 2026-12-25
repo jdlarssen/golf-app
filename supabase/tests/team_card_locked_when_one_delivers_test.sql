@@ -11,7 +11,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(44);
+select plan(56);
 
 \ir fixtures/rls_helpers.psql
 
@@ -115,12 +115,34 @@ select results_eq(
   $q$values (null::int, null::boolean)$q$,
   'and a correction gets the empty answer');
 
+-- The row holds what the organiser entered, and the player asks: the answer names
+-- the one who entered the number it shows.
+select torny_rls.as_service();
+update public.scores set entered_by = torny_rls.outsider_id()
+ where game_id = torny_rls.game_id() and user_id = torny_rls.active_id() and hole_number = 1;
+select torny_rls.as_user(torny_rls.active_id());
+select is(
+  (select entered_by from public.upsert_score_if_newer(
+     torny_rls.game_id(), torny_rls.active_id(), 1, 5, torny_rls.active_id(), now() + interval '1 second')),
+  torny_rls.outsider_id(), 'the answer says who entered the number on the server, not who asked');
+select torny_rls.as_user(torny_rls.outsider_id());
+select results_eq(
+  format($q$select strokes, client_updated_at > now() + interval '1 second', was_applied
+              from public.upsert_score_if_newer(%L, %L, 1, 5, %L, now() + interval '1 second')$q$,
+         torny_rls.game_id(), torny_rls.active_id(), torny_rls.outsider_id()),
+  $q$values (3, true, false)$q$,
+  'the organiser''s correction gets the same answer as a player''s');
+
 select torny_rls.as_user(torny_rls.flightmate_id());
 select ok(torny_rls.try_insert_score(torny_rls.flightmate_id(), 2), 'the other team keeps its shared hole open');
 
 select torny_rls.as_user(torny_rls.admin_id());
 select ok(torny_rls.try_insert_score(torny_rls.active_id(), 5), 'a global admin passes, as on a delivered card');
 select ok(torny_rls.try_update_score(torny_rls.active_id(), 5), 'also for a correction');
+select is(
+  (select was_applied from public.upsert_score_if_newer(
+     torny_rls.game_id(), torny_rls.active_id(), 5, 6, torny_rls.admin_id(), now() + interval '1 minute')),
+  true, 'and through the app''s own way of writing');
 
 -- ── The player's own card is delivered too ──────────────────────────────────
 select torny_rls.as_service();
@@ -141,6 +163,21 @@ update public.game_players set submitted_at = null
 -- ── The scoring link ────────────────────────────────────────────────────────
 select torny_rls.as_service();
 select is(torny_rls.link_outcome(torny_rls.active_id(), 6), 'locked', 'the link answers locked on a shared hole');
+create or replace function torny_rls.link_resend(p_strokes int, p_later interval) returns text language sql as $$
+  select outcome from public.save_scoring_link_strokes(repeat('a', 27), (
+    select jsonb_build_array(jsonb_build_object('player_id', s.user_id, 'hole', s.hole_number,
+             'strokes', p_strokes, 'client_updated_at', s.client_updated_at + p_later))
+      from public.scores s
+     where s.game_id = torny_rls.game_id() and s.user_id = torny_rls.active_id() and s.hole_number = 1));
+$$;
+select is(torny_rls.link_resend(3, '0'), 'newer_exists', 'a stroke the server has is no refusal when it is sent again');
+select is(torny_rls.link_resend(7, '-1 minute'), 'newer_exists', 'nor is one older than the server''s');
+select is(torny_rls.link_resend(3, '1 minute'), 'newer_exists', 'nor the same number with a later stamp');
+select is(torny_rls.link_resend(7, '1 minute'), 'locked', 'a later stroke with another number is');
+select is(
+  (select strokes from public.scores
+    where game_id = torny_rls.game_id() and user_id = torny_rls.active_id() and hole_number = 1),
+  3, 'and the row is as it was');
 select is(torny_rls.link_outcome(torny_rls.active_id(), 13), 'saved', 'and saves an own-ball hole');
 select is(torny_rls.link_outcome(torny_rls.flightmate_id(), 6), 'saved', 'and the other team''s shared hole');
 select is(torny_rls.link_outcome(torny_rls.outsider_id(), 6), 'not_in_group', 'a player who is not on the card is still that');
@@ -172,6 +209,37 @@ update public.game_players set withdrawn_at = null, submitted_at = null
  where game_id = torny_rls.game_id() and user_id = torny_rls.submitted_id();
 select torny_rls.as_user(torny_rls.active_id());
 select ok(torny_rls.try_insert_score(torny_rls.active_id(), 16), 'a reopened card opens the team''s holes');
+
+-- ── Who opens it again ──────────────────────────────────────────────────────
+create or replace function torny_rls.try_reopen(p_players uuid[]) returns boolean language plpgsql as $$
+  declare v_rows int;
+  begin
+    update public.game_players
+       set submitted_at = null, approved_at = null, approved_by_user_id = null
+     where game_id = torny_rls.game_id() and user_id = any (p_players);
+    get diagnostics v_rows = row_count;
+    return v_rows = cardinality(p_players);
+  exception when insufficient_privilege then return false;
+  end;
+$$;
+select torny_rls.as_service();
+update public.games set created_by = torny_rls.outsider_id() where id = torny_rls.game_id();
+update public.game_players set submitted_at = now()
+ where game_id = torny_rls.game_id() and user_id in (torny_rls.submitted_id(), torny_rls.active_id());
+select torny_rls.as_user(torny_rls.submitted_id());
+select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'a player does not open a shared card');
+select torny_rls.as_user(torny_rls.outsider_id());
+select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'the organiser does not open half a team');
+select ok(torny_rls.try_reopen(array[torny_rls.submitted_id(), torny_rls.active_id()]), 'and opens the whole team');
+select torny_rls.as_service();
+select torny_rls.set_mode('best_ball');
+update public.game_players set submitted_at = now()
+ where game_id = torny_rls.game_id() and user_id = torny_rls.submitted_id();
+select torny_rls.as_user(torny_rls.outsider_id());
+select ok(torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'without a shared ball a card is opened alone, as before');
+select torny_rls.as_service();
+select torny_rls.set_mode('greensome_matchplay');
+update public.games set created_by = torny_rls.admin_id() where id = torny_rls.game_id();
 
 -- ── A finished round is decided by 0148, not here ───────────────────────────
 select torny_rls.as_service();

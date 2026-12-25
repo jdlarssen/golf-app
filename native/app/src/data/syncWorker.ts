@@ -48,6 +48,7 @@ import {
   type TeeShotQueueItem,
 } from './db';
 import { isOwnerWipeBlocked } from './ownerWipeBlock';
+import { announceStrokeReplaced } from './strokeReplaced';
 import { isNetworkFailureMessage } from './timedFetch';
 
 export interface DrainResult {
@@ -215,7 +216,12 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
       // Før transaksjonen: spørsmålet kan trenge nettet.
       const conflict =
         reply === 'server-wins' && row
-          ? await noticeForReplacedStroke(supabase, { existing: score, incomingStrokes: row.strokes, currentUserId })
+          ? await noticeForReplacedStroke(supabase, {
+              existing: score,
+              incomingStrokes: row.strokes,
+              serverStamp: row.client_updated_at,
+              currentUserId,
+            })
           : null;
 
       // #1457: alt etter RPC-en skjer i én transaksjon MED ferskhets-sjekk.
@@ -272,7 +278,10 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
 
       if (outcome === 'edited-mid-flight') continue;
       if (outcome === 'applied') pushed++;
-      else if (outcome === 'server-wins') rejected++;
+      else if (outcome === 'server-wins') {
+        rejected++;
+        announceStrokeReplaced(score.gameId);
+      }
     }
 
     const tee = networkDown ? EMPTY_TEE : await drainTeeShots(teeShotQueue, currentUserId);
@@ -476,7 +485,7 @@ async function settleLockedRefusal(
     }
   }
 
-  return withTxn(async (txn) => {
+  const settled = await withTxn(async (txn) => {
     const current = await getScore(txn, item.scoreId);
     if (!current || current.clientUpdatedAt !== score.clientUpdatedAt) {
       return 'edited-mid-flight' as const;
@@ -500,6 +509,8 @@ async function settleLockedRefusal(
     });
     return 'abandoned' as const;
   });
+  if (settled === 'abandoned') announceStrokeReplaced(score.gameId);
+  return settled;
 }
 
 /**
