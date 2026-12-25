@@ -184,6 +184,7 @@ function gameRow(overrides: Record<string, unknown> = {}) {
       mode_config: { kind: 'best_ball', team_size: 2, teams_count: 4 },
       hole_from: 1,
       hole_to: 18,
+      source_game_id: 'round-card',
       ...overrides,
     },
     error: null,
@@ -906,7 +907,7 @@ describe('endGameCore — post-flip tail', () => {
       course_id: 'course-1',
       hole_from: 1,
       hole_to: 18,
-      source_game_id: null,
+      source_game_id: 'round-card',
     });
     expect(persistScoreDifferentialsMock).toHaveBeenCalledWith(GAME_ID);
     expect(notifyAchievementUnlocksMock).toHaveBeenCalledWith(GAME_ID);
