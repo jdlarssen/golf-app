@@ -195,7 +195,7 @@ export async function cancelGameInvitation(
 
   const invitationId = String(formData.get('invitation_id') ?? '').trim();
   if (!invitationId) {
-    redirect({ href: `${detailPath}?error=cancel_missing_invitation`, locale });
+    redirect({ href: rosterErrorHref(detailPath, 'cancel_failed'), locale });
   }
 
   // Audit 2026-11-20 (AGENTS.md trap 2): a delete RLS refuses, or one that
@@ -216,7 +216,7 @@ export async function cancelGameInvitation(
   } catch (err) {
     console.error('[cancelGameInvitation] delete failed', err);
   }
-  if (!cancelled) redirect({ href: `${detailPath}?error=cancel_failed`, locale });
+  if (!cancelled) redirect({ href: rosterErrorHref(detailPath, 'cancel_failed'), locale });
 
   expireGameCache(gameId);
   redirect({ href: `${detailPath}?status=invite_cancelled`, locale });

@@ -3176,6 +3176,7 @@
         "mail_failed": "Invitasjonen ble lagret, men e-posten kom ikke fram.",
         "cancel_failed": "Kunne ikke trekke invitasjonen.",
         "not_found": "Fant ikke spillet.",
+        "not_active": "Spillet er ikke i gang. Da kan du ikke gjøre dette.",
         "guest_invalid_name": "Gjesten trenger et navn (maks 60 tegn).",
         "blocked_word": "Navnet har et ord som ikke er lov i Tørny. Velg et annet.",
         "guest_invalid_hcp": "Handicapet må være et tall mellom 0 og 54. Plusshandicap tastes med + foran.",

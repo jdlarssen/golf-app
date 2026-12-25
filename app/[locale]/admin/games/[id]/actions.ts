@@ -21,6 +21,7 @@ import {
   type GameMode,
 } from '@/lib/scoring/modes/types';
 import { reopenScorecardCore } from '@/lib/games/reviewScorecardCore';
+import { rosterErrorHref } from '@/lib/games/rosterErrorCodes';
 import { notify } from '@/lib/notifications/notify';
 import { notifyOrganizerIfAllDelivered } from '@/lib/notifications/organizerNotices';
 import { expectAffected, NoRowsAffectedError } from '@/lib/supabase/affectedRows';
@@ -183,7 +184,7 @@ export async function adminApproveScorecard(
   const simulator = await readSimulatorLeagueFlight(gameId);
   if (simulator) {
     const review = isAdmin ? await markerReviewAccess(user.id, gameId, playerUserId) : null;
-    if (!review?.ok) redirect({ href: `${detailPath}?error=db_players`, locale });
+    if (!review?.ok) redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
   }
 
   const { data: game } = await supabase
@@ -191,9 +192,9 @@ export async function adminApproveScorecard(
     .select('status')
     .eq('id', gameId)
     .single<{ status: 'draft' | 'scheduled' | 'active' | 'finished' }>();
-  if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
+  if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
   if (game.status !== 'active') {
-    redirect({ href: `${detailPath}?error=not_active`, locale });
+    redirect({ href: rosterErrorHref(detailPath, 'not_active'), locale });
   }
 
   // #712: expectAffected turns a silent 0-row UPDATE into an explicit failure.
@@ -223,7 +224,7 @@ export async function adminApproveScorecard(
     const isNoRows = err instanceof NoRowsAffectedError;
     if (!isNoRows) {
       console.error('[adminApproveScorecard] approve update failed', err);
-      redirect({ href: `${detailPath}?error=db_players`, locale });
+      redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
     }
 
     // #1595: "0 rows" has two opposite meanings and the mutation itself cannot
@@ -250,7 +251,7 @@ export async function adminApproveScorecard(
         '[adminApproveScorecard] approve matched 0 rows and the scorecard is still pending',
         { gameId, playerUserId, readError },
       );
-      redirect({ href: `${detailPath}?error=db_players`, locale });
+      redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
     }
 
     // Idempotent: scorecard already approved (or the row is gone) → treat as
@@ -399,9 +400,9 @@ export async function reopenScorecard(gameId: string, playerUserId: string) {
     .select('name, status, game_mode, mode_config')
     .eq('id', gameId)
     .single<{ name: string; status: GameStatus; game_mode: GameMode; mode_config: unknown }>();
-  if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
+  if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
   if (game.status !== 'active') {
-    redirect({ href: `${detailPath}?error=not_active`, locale });
+    redirect({ href: rosterErrorHref(detailPath, 'not_active'), locale });
   }
 
   // #1598: `name` is the raw profile name for the varsel payload; `actorName`
@@ -415,7 +416,7 @@ export async function reopenScorecard(gameId: string, playerUserId: string) {
     playerUserId,
   });
   if (!result.ok) {
-    redirect({ href: `${detailPath}?error=db_players`, locale });
+    redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
   } else if (!result.alreadyDone) {
     // #1363: 0 rows (never submitted, or already reopened) is an idempotent
     // success too — but WITHOUT the audit log for a write that never happened,
@@ -453,8 +454,8 @@ export async function adminWithdrawPlayer(gameId: string, userId: string) {
     .select('id, name, status, game_mode, mode_config')
     .eq('id', gameId)
     .single<{ id: string; name: string; status: GameStatus; game_mode: GameMode; mode_config: unknown }>();
-  if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
-  if (game.status !== 'active') redirect({ href: `${detailPath}?error=not_active`, locale });
+  if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
+  if (game.status !== 'active') redirect({ href: rosterErrorHref(detailPath, 'not_active'), locale });
   if (!supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config))) redirect({ href: detailPath, locale });
 
   // #2030: the write only matches a player who is still in, and 0 rows (stale
@@ -478,12 +479,12 @@ export async function adminWithdrawPlayer(gameId: string, userId: string) {
   } catch (err) {
     if (!(err instanceof NoRowsAffectedError)) {
       console.error('[adminWithdrawPlayer] withdraw update failed', err);
-      redirect({ href: `${detailPath}?error=db_players`, locale });
+      redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
     }
     // Older app builds write withdrawn_at without revalidating the web cache;
     // refresh it so the roster stops offering the same button.
     expireGameCache(gameId);
-    redirect({ href: `${detailPath}?error=withdraw_stale`, locale });
+    redirect({ href: rosterErrorHref(detailPath, 'withdraw_stale'), locale });
   }
 
   await logAdminEvent({
@@ -525,8 +526,8 @@ export async function adminUndoWithdraw(gameId: string, userId: string) {
     .select('id, name, status, game_mode, mode_config')
     .eq('id', gameId)
     .single<{ id: string; name: string; status: GameStatus; game_mode: GameMode; mode_config: unknown }>();
-  if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
-  if (game.status !== 'active') redirect({ href: `${detailPath}?error=not_active`, locale });
+  if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
+  if (game.status !== 'active') redirect({ href: rosterErrorHref(detailPath, 'not_active'), locale });
   if (!supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config))) redirect({ href: detailPath, locale });
 
   // #2030: mirror of adminWithdrawPlayer. 0 rows means the player is already
@@ -548,10 +549,10 @@ export async function adminUndoWithdraw(gameId: string, userId: string) {
   } catch (err) {
     if (!(err instanceof NoRowsAffectedError)) {
       console.error('[adminUndoWithdraw] undo-withdraw update failed', err);
-      redirect({ href: `${detailPath}?error=db_players`, locale });
+      redirect({ href: rosterErrorHref(detailPath, 'db_players'), locale });
     }
     expireGameCache(gameId);
-    redirect({ href: `${detailPath}?error=reinstate_stale`, locale });
+    redirect({ href: rosterErrorHref(detailPath, 'reinstate_stale'), locale });
   }
 
   await logAdminEvent({
