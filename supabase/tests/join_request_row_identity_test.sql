@@ -20,7 +20,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(55);
+select plan(61);
 
 \ir fixtures/rls_helpers.psql
 
@@ -34,11 +34,13 @@ select torny_rls.seed_group_join();
 --   so that the policy lets the write reach the guard.
 -- Game: flightmate organises it and one more, and has asked to play in it.
 --   outsider asks to join, active and withdrawn are signed up, and active has
---   brought the guest.
+--   brought the guest. active is signed up for the other game too, and there is
+--   one more guest, so that guard_brought_guest lets those writes on.
 create or replace function torny_rls.other_group_id() returns uuid language sql immutable as $$ select '00000000-0000-4000-a000-0000000000e1'::uuid $$;
 create or replace function torny_rls.open_game_id()   returns uuid language sql immutable as $$ select '00000000-0000-4000-a000-0000000000a1'::uuid $$;
 create or replace function torny_rls.other_game_id()  returns uuid language sql immutable as $$ select '00000000-0000-4000-a000-0000000000a2'::uuid $$;
 create or replace function torny_rls.guest_id()       returns uuid language sql immutable as $$ select '00000000-0000-4000-a000-0000000000d6'::uuid $$;
+create or replace function torny_rls.other_guest_id() returns uuid language sql immutable as $$ select '00000000-0000-4000-a000-0000000000d7'::uuid $$;
 create or replace function torny_rls.club_req()       returns uuid language sql immutable as $$ select '00000000-0000-4000-a000-0000000000b0'::uuid $$;
 create or replace function torny_rls.game_req()       returns uuid language sql immutable as $$ select '00000000-0000-4000-a000-0000000000b1'::uuid $$;
 create or replace function torny_rls.guest_req()      returns uuid language sql immutable as $$ select '00000000-0000-4000-a000-0000000000b2'::uuid $$;
@@ -54,11 +56,14 @@ insert into public.group_members (group_id, user_id, role) values
   (torny_rls.other_group_id(), torny_rls.flightmate_id(), 'owner'),
   (torny_rls.other_group_id(), torny_rls.active_id(),     'admin');
 
-insert into auth.users (id, instance_id, aud, role, email)
-  values (torny_rls.guest_id(), '00000000-0000-0000-0000-000000000000'::uuid,
-          'authenticated', 'authenticated', 'rls-guest@example.test');
-insert into public.users (id, email, name, is_guest)
-  values (torny_rls.guest_id(), 'rls-guest@example.test', 'RLS Guest', true)
+insert into auth.users (id, instance_id, aud, role, email) values
+  (torny_rls.guest_id(), '00000000-0000-0000-0000-000000000000'::uuid,
+   'authenticated', 'authenticated', 'rls-guest@example.test'),
+  (torny_rls.other_guest_id(), '00000000-0000-0000-0000-000000000000'::uuid,
+   'authenticated', 'authenticated', 'rls-other-guest@example.test');
+insert into public.users (id, email, name, is_guest) values
+  (torny_rls.guest_id(),       'rls-guest@example.test',       'RLS Guest',       true),
+  (torny_rls.other_guest_id(), 'rls-other-guest@example.test', 'RLS Other Guest', true)
   on conflict (id) do update set name = excluded.name, is_guest = excluded.is_guest;
 
 insert into public.games (id, name, game_mode, mode_config, status, registration_mode, registration_type, created_by)
@@ -67,7 +72,8 @@ values
   (torny_rls.other_game_id(), 'RLS Other Game', 'stableford', '{}'::jsonb, 'scheduled', 'manual_approval', 'solo', torny_rls.flightmate_id());
 insert into public.game_players (game_id, user_id, team_number, flight_number, accepted_at) values
   (torny_rls.open_game_id(), torny_rls.active_id(),    1, 1, now()),
-  (torny_rls.open_game_id(), torny_rls.withdrawn_id(), 1, 1, now());
+  (torny_rls.open_game_id(), torny_rls.withdrawn_id(), 1, 1, now()),
+  (torny_rls.other_game_id(), torny_rls.active_id(),   1, 1, now());
 insert into public.game_registration_requests (id, game_id, user_id, status)
   values (torny_rls.game_req(), torny_rls.open_game_id(), torny_rls.outsider_id(), 'pending');
 insert into public.game_registration_requests (game_id, user_id, status)
@@ -76,6 +82,14 @@ insert into public.game_registration_requests (id, game_id, user_id, status, bro
   values (torny_rls.guest_req(), torny_rls.open_game_id(), torny_rls.guest_id(), 'approved', torny_rls.active_id());
 insert into public.game_players (game_id, user_id, team_number, flight_number, accepted_at)
   values (torny_rls.open_game_id(), torny_rls.guest_id(), 1, 1, now());
+
+-- The role the server's key gives: service_role, and a token without a person.
+create or replace function torny_rls.as_service_role() returns void language plpgsql as $$
+  begin
+    perform set_config('role', 'service_role', true);
+    perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  end;
+$$;
 
 -- ── Probes ──────────────────────────────────────────────────────────────────
 create or replace function torny_rls.would(p_sql text) returns text
@@ -152,7 +166,11 @@ select is(torny_rls.set_club_req($$id = torny_rls.new_id(), user_id = torny_rls.
   'club: a global admin is not stopped');
 select torny_rls.as_service();
 select is(torny_rls.set_club_req($$id = torny_rls.new_id(), group_id = torny_rls.other_group_id(), user_id = torny_rls.submitted_id()$$), 'ok',
+  'club: nor is the database owner without a user');
+select torny_rls.as_service_role();
+select is(torny_rls.set_club_req($$id = torny_rls.new_id(), group_id = torny_rls.other_group_id(), user_id = torny_rls.submitted_id()$$), 'ok',
   'club: nor is the service role');
+select torny_rls.as_service();
 
 -- ── The two ways a request is closed, for real ──────────────────────────────
 select torny_rls.as_user(torny_rls.outsider_id());
@@ -225,6 +243,12 @@ select is(torny_rls.set_guest_req($$brought_by_user_id = torny_rls.withdrawn_id(
   'game: a guest stays with the player who brought them');
 select is(torny_rls.set_guest_req($$brought_by_user_id = null$$), torny_rls.game_keeps(),
   'game: and does not lose that player');
+select is(torny_rls.set_guest_req($$game_id = torny_rls.other_game_id()$$), torny_rls.game_keeps(),
+  'game: a guest''s request keeps its game');
+select is(torny_rls.set_guest_req($$user_id = torny_rls.other_guest_id()$$), torny_rls.game_keeps(),
+  'game: a guest''s request keeps its person');
+select is(torny_rls.set_guest_req($$id = torny_rls.new_id()$$), torny_rls.game_keeps(),
+  'game: a guest''s request keeps its id');
 select torny_rls.as_service();
 update public.game_registration_requests set brought_by_user_id = null where id = torny_rls.guest_req();
 select torny_rls.as_user(torny_rls.flightmate_id());
@@ -240,8 +264,16 @@ select is(torny_rls.set_game_req($$game_id = torny_rls.other_game_id(), user_id 
 select is(torny_rls.set_guest_req($$brought_by_user_id = null$$), 'ok', 'game: nor with the host of a guest');
 select torny_rls.as_service();
 select is(torny_rls.set_game_req($$game_id = torny_rls.other_game_id(), user_id = torny_rls.submitted_id(), id = torny_rls.new_id(), message = 'hei'$$), 'ok',
+  'game: nor is the database owner without a user');
+select is(torny_rls.set_guest_req($$brought_by_user_id = null$$), 'ok', 'game: nor with the host of a guest, as the database owner');
+select torny_rls.as_service_role();
+select is(torny_rls.set_game_req($$game_id = torny_rls.other_game_id(), user_id = torny_rls.submitted_id(), id = torny_rls.new_id(), message = 'hei'$$), 'ok',
   'game: nor is the service role');
-select is(torny_rls.set_guest_req($$brought_by_user_id = null$$), 'ok', 'game: nor with the host of a guest, as the service role');
+
+-- ── The player who brought the guest ────────────────────────────────────────
+select torny_rls.as_user(torny_rls.active_id());
+select is(torny_rls.set_guest_req($$status = 'withdrawn'$$), 'no row',
+  'guest: the player who brought them does not write the guest''s request');
 
 -- ── A player leaves before the start, and the guest follows ─────────────────
 select torny_rls.as_user(torny_rls.active_id());
