@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
 import { getTranslations, getLocale } from 'next-intl/server';
 import { getServerClient } from '@/lib/supabase/server';
+import { getAdminClient } from '@/lib/supabase/admin';
+import { countSurveyAnswers } from '@/lib/league/leagueSurveyStore';
 import { AdminShell } from '@/components/ui/AdminShell';
 import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
@@ -22,7 +24,7 @@ import { handleDeleteLeague } from '@/lib/league/actions';
  * `deleteLeague` already redirects a club-league deletion to `/klubber/[groupId]`,
  * so on success both variants land correctly. The variant only switches the
  * shell + the back/cancel hrefs; the warning, the deletion summary (round /
- * participant / flight counts), and the destructive button are identical.
+ * participant / answer / flight counts), and the destructive button are identical.
  */
 
 export type LigaDeleteVariant = 'admin' | 'club';
@@ -68,8 +70,9 @@ export async function LigaDeleteConfirm({
   // global admin håndskriver URL-en).
   if (variant === 'club' && !league.group_id) notFound();
 
-  // Count rounds, participants, and linked flights for the deletion summary.
-  const [{ count: roundCount }, { count: playerCount }] = await Promise.all([
+  // Count rounds, participants, answers to the questionnaire (#3044, readable by
+  // the service role only) and linked flights for the deletion summary.
+  const [{ count: roundCount }, { count: playerCount }, surveyAnswerCount] = await Promise.all([
     supabase
       .from('league_rounds')
       .select('id', { head: true, count: 'exact' })
@@ -78,6 +81,7 @@ export async function LigaDeleteConfirm({
       .from('league_players')
       .select('user_id', { head: true, count: 'exact' })
       .eq('league_id', leagueId),
+    countSurveyAnswers(getAdminClient(), leagueId),
   ]);
 
   // Flights: count games linked to rounds of this league.
@@ -150,6 +154,7 @@ export async function LigaDeleteConfirm({
               {t('playerCount', { count: playerCount ?? 0 })}
             </li>
           )}
+          {surveyAnswerCount > 0 && <li>{t('surveyAnswerCount', { count: surveyAnswerCount })}</li>}
         </ul>
         {(flightCount ?? 0) > 0 && (
           <p className="mt-3 font-sans text-[12px] leading-relaxed text-muted">
