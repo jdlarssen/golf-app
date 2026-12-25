@@ -1501,7 +1501,10 @@ async function PultBody({
     user_id: p.user_id,
     is_guest: p.users?.is_guest ?? false,
   }));
-  const gaps: NeedsYouGap[] = findScoreGaps(deskInput).map((gap) => {
+  // #3174: a match that reads another round is delivered there. Its own players
+  // carry no delivery stamp, so a delivered card would still look like a gap.
+  const scoreGaps = game.source_game_id ? [] : findScoreGaps(deskInput);
+  const gaps: NeedsYouGap[] = scoreGaps.map((gap) => {
     const { label, hole } = gapLocation(gap, groups);
     // Who «Påminn» would reach: the same rule the server applies when pressed.
     const remindable = missingScoreTargets([gap], guestFlags, gap.userIds)?.userIds ?? [];

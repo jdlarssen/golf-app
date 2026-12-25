@@ -1,6 +1,7 @@
 import { first } from '@/lib/url/searchParams';
 import { notFound } from 'next/navigation';
 import { getTranslations, getLocale } from 'next-intl/server';
+import { redirect } from '@/i18n/navigation';
 import { getServerClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/admin/auth';
 import { AdminShell } from '@/components/ui/AdminShell';
@@ -106,6 +107,8 @@ export default async function GameStatusPage({
     throw gameError;
   }
   if (!game) notFound();
+  // #3174: a match that reads another round is delivered there, strokes and all.
+  if (game.source_game_id) redirect({ href: `/admin/games/${game.source_game_id}/status`, locale });
 
   // #1441: front9/back9-spill er «ferdig» ved 9 hull, ikke 18.
   const expectedHoles = holeCountForRange(holeRangeForGame(game));
@@ -123,8 +126,7 @@ export default async function GameStatusPage({
         supabase
           .from('scores')
           .select('user_id, hole_number, updated_at')
-          // #3174: a match that reads another round has no strokes of its own.
-          .eq('game_id', game.source_game_id ?? id)
+          .eq('game_id', id)
           .not('strokes', 'is', null)
           .order('id')
           .range(from, to)
