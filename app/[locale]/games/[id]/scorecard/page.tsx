@@ -299,7 +299,9 @@ async function ScorecardTable({
   // player's card with the team's strokes on those holes, and no net score: the
   // strokes received belong to the matches.
   const teamBallCard = typeof cardMode === 'object';
-  const showNetto = !shouldHideNetto(state) && !teamBallCard;
+  // #3199: nor has a minicup, where the strokes belong to each match.
+  const strokesInMatches = teamBallCard || layout.primaryHandicap === null;
+  const showNetto = !shouldHideNetto(state) && !strokesInMatches;
 
   // Course holes via cookie-client (RLS-fine, public read). Scores via
   // admin client when multiple user_ids are involved — RLS may block
@@ -368,9 +370,9 @@ async function ScorecardTable({
           holes={holes}
           scoresByUserHole={scoresByUserHole}
           primaryUserId={layout.primaryUserId}
-          primaryHandicap={layout.primaryHandicap}
+          primaryHandicap={layout.primaryHandicap ?? 0}
           showNetto={showNetto}
-          showHandicapTotal={state !== 'reveal-active' && !teamBallCard}
+          showHandicapTotal={state !== 'reveal-active' && !strokesInMatches}
           myTeeGender={myTeeGender}
         />
       ) : (

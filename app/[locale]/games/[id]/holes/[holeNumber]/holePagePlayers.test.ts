@@ -3,6 +3,7 @@ import type { GameForHole, PlayerForHole } from '@/lib/games/getGameWithPlayers'
 import { MIXED_PAR_18 } from '@/lib/scoring/__fixtures__/mixedPar';
 import { compute as computeTexas } from '@/lib/scoring/modes/texasScramble';
 import { strokesForHole } from '@/lib/scoring/strokeAllocation';
+import { buildMiniCupConfig } from '@/lib/games/miniCup';
 import { buildPlayersForClient, resolveFlight } from './holePagePlayers';
 
 // #2067 — Type A: lagkortets slag-prikker på hull-siden skal regnes av samme
@@ -205,6 +206,11 @@ describe('buildPlayersForClient — per-spiller-slag som motoren (#2218)', () =>
     const players = [player('a', 1, 20), player('b', 2, 5)];
     expect(perPlayerStrokes({ game: SINGLES, allPlayers: players, strokeIndex: 15 })).toEqual({ a: 1, b: 0 });
     expect(perPlayerStrokes({ game: SINGLES, allPlayers: players, strokeIndex: 16 })).toEqual({ a: 0, b: 0 });
+  });
+
+  it('minicup: ingen prikker, aldri etter fullt handicap (#3199)', () => {
+    const players = [player('a', 1, 20), player('b', 2, 10), player('c', 3, 4), player('d', 4, 8)];
+    expect(perPlayerStrokes({ game: game('mini_cup', buildMiniCupConfig()), allPlayers: players, strokeIndex: 1 })).toEqual({ a: 0, b: 0, c: 0, d: 0 });
   });
 
   it('ny four-ball-match ved 90 %: 10, 18, 27 og 39 gir 0, 7, 15 og 26 slag, som motoren (#2997, F15)', () => {

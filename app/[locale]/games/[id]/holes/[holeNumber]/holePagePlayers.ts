@@ -161,7 +161,8 @@ export function buildPlayersForClient(args: {
         userId: p.user_id,
         name,
         initial: nameInitials(name),
-        extraStrokes: strokesForHole(ch, strokeIndex),
+        // #3199: no number (a minicup) gives no dots, never the full handicap.
+        extraStrokes: ch === null ? 0 : strokesForHole(ch, strokeIndex),
         initialStrokes: scoreRow?.strokes ?? null,
         initialPutts: scoreRow?.putts ?? null,
         initialClientUpdatedAt: scoreRow?.client_updated_at ?? null,
