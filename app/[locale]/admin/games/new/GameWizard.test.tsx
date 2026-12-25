@@ -1548,6 +1548,26 @@ describe('GameWizard — #2283 hullene overlever utkastet', () => {
     expect(fd.getAll('side_ctp_hole_2')).toEqual(['5']);
   });
 
+  it('#3198: «Siste ni» i utkastet står på «Klar?» og går med i skjemaet', () => {
+    seed({
+      game_mode: 'singles_matchplay',
+      hole_rule: { kind: 'choice', choice: 'back9' },
+      side_tournament_enabled: false,
+      players: [
+        { user_id: 'u0', team_number: 1, flight_number: 1 },
+        { user_id: 'u1', team_number: 2, flight_number: 1 },
+      ],
+    });
+    const { container } = renderWizard({ currentUserId: USER_ID, players: EIGHT_PLAYERS.slice(0, 2) });
+    for (let i = 0; i < 3; i++) clickNext();
+    // A match has its own screen for the sides before «Klar?».
+    fireEvent.click(screen.getByRole('button', { name: 'Neste: sidene' }));
+    clickNext();
+    expectStep(5);
+    expect(screen.getByTestId('ready-row-course')).toHaveTextContent('Siste ni');
+    expect(new FormData(container.querySelector('form')!).getAll('hole_choice')).toEqual(['back9']);
+  });
+
   it('et utkast fra før hullene fantes gir plasser uten hull', () => {
     seed({ side_ld_count: 1, side_ctp_count: 0 });
     const { container } = renderWizard({ currentUserId: USER_ID, players: EIGHT_PLAYERS.slice(0, 2) });

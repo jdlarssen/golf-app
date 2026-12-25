@@ -28,7 +28,7 @@ import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain';
 import { ownedScoreRows, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import { getRatingForGender, playerTee, type TeeBoxRatings } from '@/lib/games/teeRating';
-import { parForPlayer, type HoleParByGender } from '@/lib/games/parDisplay';
+import { parForPlayer, teeFigureForRound, type HoleParByGender } from '@/lib/games/parDisplay';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { isHoleInRange, firstHoleForRange } from '@/lib/games/holeScope';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
@@ -44,7 +44,7 @@ import {
   type GameMode,
   type ScoringGender,
 } from '@/lib/scoring/modes/types';
-import { halfForRange, holeRangeForGame, isFullRound, type HoleRange } from '@/lib/scoring/holeSegment';
+import { halfForRange, holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
 import type { AppLocale } from '@/i18n/routing';
 import { readMinTeeShots, teeShotDeliveryAdvice } from '@/lib/games/teeShots';
 import { readTeamTeeShotStatuses } from '@/lib/games/teeShotRead';
@@ -224,8 +224,7 @@ export default async function SubmitPage({
   // #3105: the tee this player plays from: their own, else the game's.
   const myTee = playerTee(me.tee_box, courseTee.tee_boxes);
   const playerRating = myTee ? getRatingForGender(myTee, me.tee_gender) : null;
-  // #3198: the tee's par is for 18 holes, so a round over nine does not show it.
-  const fullRound = isFullRound(holeRangeForGame(game));
+  const teePar = teeFigureForRound(playerRating?.par, holeRangeForGame(game));
 
   const submitAction = submitScorecard.bind(null, id);
 
@@ -268,7 +267,7 @@ export default async function SubmitPage({
           <p className="text-xs text-muted mt-1.5" data-testid="submit-course-tee">
             {courseTee.courses?.name ?? t('unknownCourse')}
             {myTee
-              ? ` · ${t('teePrefix')}${myTee.name}${playerRating && fullRound ? `${t('parPrefix')}${playerRating.par}` : ''}`
+              ? ` · ${t('teePrefix')}${myTee.name}${teePar !== null ? `${t('parPrefix')}${teePar}` : ''}`
               : ''}
           </p>
           {isStableford ? (
