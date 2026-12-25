@@ -1,6 +1,7 @@
 import { first } from '@/lib/url/searchParams';
 import { notFound } from 'next/navigation';
 import { getTranslations, getLocale } from 'next-intl/server';
+import { redirect } from '@/i18n/navigation';
 import { getServerClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/admin/auth';
 import { AdminShell } from '@/components/ui/AdminShell';
@@ -32,6 +33,7 @@ type GameRow = {
   created_at: string;
   tournament_id: string | null;
   league_round_id: string | null;
+  source_game_id: string | null;
   courses: { name: string } | null;
 };
 
@@ -67,12 +69,14 @@ export default async function DeleteGamePage({
   const { data: game } = await supabase
     .from('games')
     .select(
-      'id, name, status, scheduled_tee_off_at, timezone, started_at, ended_at, created_at, tournament_id, league_round_id, courses(name)',
+      'id, name, status, scheduled_tee_off_at, timezone, started_at, ended_at, created_at, tournament_id, league_round_id, source_game_id, courses(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
 
   if (!game) notFound();
+  // #3174: as in `deleteGame`.
+  if (game.source_game_id) redirect({ href: `/admin/games/${id}?error=derived_match_locked`, locale });
 
   const gameName = localizeGameName(game.name, game.courses?.name ?? null, locale as AppLocale);
   const cancelView = await adminCancelView(game, gameName, ctx.userId, errorCode, tNav('klubbhus'));

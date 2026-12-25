@@ -96,6 +96,12 @@ vi.mock('@/lib/admin/auditLog', () => ({
   logAdminEvent: (...args: unknown[]) => logAdminEventMock(...args),
 }));
 
+// #3174: the round a match ends with. `null`: finished on its own.
+const openRoundOfMock = vi.fn<(...a: unknown[]) => Promise<string | null>>(async () => null);
+vi.mock('@/lib/games/roundBundle', () => ({
+  openRoundOf: (...args: unknown[]) => openRoundOfMock(...args),
+}));
+
 // ─── Reveal signals (the two things `suppressPerGameNotifications` gates) ───
 
 const notifyPlayersGameFinishedMock =
@@ -465,6 +471,19 @@ const SIDE_WINNERS: EndGameSideWinner[] = [
   // «Ingen kvalifiserte» — persisted as an explicit null, never as an omitted row.
   { category: 'closest_to_pin', position: 2, winner_user_id: null },
 ];
+
+// #3174: a match that reads another round ends with it (`finishDerivedGames`).
+describe('endGameCore — a match on another round', () => {
+  it('its round is still open → derived_match_locked, also with allowMissing, and nothing is written', async () => {
+    openRoundOfMock.mockResolvedValueOnce('card-1');
+    const client = buildSupabaseMock([gameRow({ source_game_id: 'card-1' })]);
+    const result = await endGameCore(client as never, GAME_ID, ACTOR, { allowMissing: true });
+    expect(result).toEqual({ ok: false, reason: 'derived_match_locked' });
+    expect(openRoundOfMock).toHaveBeenCalledWith(client, expect.objectContaining({ source_game_id: 'card-1' }));
+    expect(client.__fromCalls.some((c) => c.table === 'game_players')).toBe(false);
+    expect(client.__fromCalls.filter((c) => ['update', 'upsert'].includes(c.method))).toEqual([]);
+  });
+});
 
 describe('endGameCore — write order', () => {
   it('upserts side winners BEFORE the status flip, with the (game_id, category, position) conflict key', async () => {

@@ -13,6 +13,7 @@ import { formatWholeHcpDisplay } from '@/lib/handicap/signFormat';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { notFound } from 'next/navigation';
 import { after } from 'next/server';
+import { redirect } from '@/i18n/navigation';
 import { getServerClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/admin/auth';
 import { pendingPlayerList } from '@/lib/admin/pendingPlayerEmails';
@@ -60,7 +61,7 @@ import { remindMissingScore } from './pultActions';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { InviteToGameSection } from './InviteToGameSection';
 import { ScheduledEditActions } from './ScheduledEditActions';
-import { bundleLock } from '@/lib/games/roundBundle';
+import { inBundle, openRoundOf } from '@/lib/games/roundBundle';
 import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { UnconfirmedBadge } from '@/components/ui/UnconfirmedBadge';
 import { PlayerTeeBadge } from '@/components/ui/PlayerTeeBadge';
@@ -330,6 +331,10 @@ export default async function GameDetailPage({
   if (!game) {
     notFound();
   }
+
+  // #3174: a match on a round that is being played is followed and finished there.
+  const round = game.status === 'active' ? await openRoundOf(supabase, game) : null;
+  if (round) redirect({ href: `/admin/games/${round}`, locale: await getLocale() });
 
   // #2204: the start card already gives the reason a scheduled round would not
   // start; a refused «Start runden nå» with the same reason would say it twice.
@@ -1128,9 +1133,9 @@ async function buildSections({
     </SectionCard>
   );
 
-  const lock = bundleLock(game);
   // #3174: a player is added to a cup round from the cup, for all its matches.
-  const invite = (game.status === 'draft' || game.status === 'scheduled') && !lock && (
+  const open = game.status === 'draft' || game.status === 'scheduled';
+  const invite = open && !(await inBundle(getAdminClient(), gameId, game)) && (
     <InviteToGameSection
       gameId={gameId}
       status={game.status}

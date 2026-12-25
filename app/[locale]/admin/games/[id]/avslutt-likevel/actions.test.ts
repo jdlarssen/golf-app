@@ -87,6 +87,30 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+// #3174: the round decides who plays; a match on it is never closed alone.
+it.each([
+  ['active', `/admin/games/${GAME_ID}?error=derived_match_locked`],
+  ['finished', null],
+])('a match whose round is %s: withdrawals are written only when the round is over', async (status, landing) => {
+  const run = await asAdmin(
+    [
+      { data: { status }, error: null },
+      { data: [unsubmitted('u1')], error: null },
+      { data: [{ user_id: 'u1' }], error: null },
+    ],
+    { ...ACTIVE_GAME, source_game_id: 'card-1' },
+  );
+  if (landing) {
+    await expect(run(GAME_ID, tickedForm('u1'))).rejects.toMatchObject({ url: landing });
+    expect(rosterWrites()).toEqual([]);
+    expect(endGameMock).not.toHaveBeenCalled();
+  } else {
+    await run(GAME_ID, tickedForm('u1'));
+    expect(rosterWrites()).toHaveLength(1);
+    expect(endGameMock).toHaveBeenCalled();
+  }
+});
+
 /**
  * Queue an admin caller, then import the action. Dynamic import is the repo
  * convention for server actions (tests/serverActionMocks.ts) so the `vi.mock`
@@ -94,7 +118,7 @@ beforeEach(() => {
  */
 async function asAdmin(
   queue: Array<{ data?: unknown; error?: unknown }>,
-  game: { game_mode: string; status: string } = ACTIVE_GAME,
+  game: { game_mode: string; status: string; source_game_id?: string } = ACTIVE_GAME,
 ) {
   supabaseMock = buildSupabaseMock([
     ADMIN_ROW,

@@ -8,6 +8,7 @@ import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { safeParsePrizes } from '@/lib/games/prizes';
 import { removeUnusedSponsorLogos } from '@/lib/games/sponsorLogoCleanup';
 import type { GameStatus } from '@/lib/games/status';
+import { matchIdsOn } from '@/lib/games/roundBundle';
 import { canCancelWithNotice } from '@/lib/games/gameCancellation';
 import { normalizeCancelMessage } from '@/lib/games/cancelMessage';
 import {
@@ -98,6 +99,9 @@ export async function deleteGame(formData: FormData) {
     }
   }
 
+  // #3174: the matches on a cup round go with it, and their pages are cached too.
+  const matchIds = game.tournament_id ? await matchIdsOn(supabase, gameId) : [];
+
   // Delete the game row. FK ON DELETE CASCADE handles game_players, scores and
   // invitations (0001). Cascade actions bypass child-table RLS, so a creator's
   // delete (allowed by the 0071 creator-delete policy on games) removes the
@@ -138,7 +142,7 @@ export async function deleteGame(formData: FormData) {
     });
   }
 
-  expireGameCache(gameId);
+  for (const id of [gameId, ...matchIds]) expireGameCache(id);
 
   // #2481: after «Avlys og si fra» the banner says the round is cancelled and
   // how many were told. Any other delete keeps «er slettet», also a scheduled
