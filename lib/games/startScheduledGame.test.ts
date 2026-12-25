@@ -660,7 +660,7 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
       [['game_id', 'game-id'], ['status', 'pending']],
       [
         ['team_request_id', ['cap-req']],
-        ['status', 'approved'],
+        ['status', ['pending', 'approved']],
         ['user_id', 'in', '(user-1)'],
       ],
     ]);
