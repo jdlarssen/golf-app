@@ -39,7 +39,8 @@ import { PreStartWithdrawItems } from './PreStartWithdrawItems';
  *   - Bruker må være påmeldt (game_players-rad finnes).
  *   - Spillet må være pre-active (draft / scheduled).
  *   - #2358: en kaptein med lagkamerater som har takket ja får ingen
- *     trekk-knapp, men en lenke til lagsida for å gi kapteinsbindet videre.
+ *     trekk-knapp, men en lenke til lagsida, eller beskjed om at arrangøren må
+ *     hjelpe når laget ikke kan endres (#3192).
  *
  * Hvis noen av disse failer, redirecter vi tilbake til `/games/[id]` med
  * en error-param — fronten viser ikke en stillstands-side fordi
