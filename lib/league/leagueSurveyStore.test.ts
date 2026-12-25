@@ -51,7 +51,7 @@ describe('loadAdminSurvey', () => {
       leagueName: 'Vinterligaen',
       canSend: true,
       enoughPlayers: false,
-      survey: { closesAt: CLOSES_AT, isOpen: true, remindedAt: null, waiting: 0 },
+      survey: { closesAt: CLOSES_AT, isOpen: true, remindedAt: null, isSending: false, waiting: 0 },
       recipients: 2,
       answered: 1,
       held: 'open',
@@ -91,10 +91,13 @@ describe('loadAdminSurvey', () => {
     const closedFor = (ms: number) => ({
       data: { closes_at: new Date(NOW - ms).toISOString(), reminder_sent_at: null, sending_since: null },
     });
-    tables.league_survey_answers = answersInBase(3);
     tables.league_surveys = closedFor(59_000);
-    await expect(load()).resolves.toMatchObject({ survey: { isOpen: false }, held: 'soon', answers: [] });
-    expect(answerReads()).toEqual(['id']);
+    // Also with too few: a late answer may still make it enough.
+    for (const n of [2, 3]) {
+      tables.league_survey_answers = answersInBase(n);
+      await expect(load()).resolves.toMatchObject({ survey: { isOpen: false }, held: 'soon', answers: [] });
+    }
+    expect(answerReads()).toEqual(['id', 'id']);
     tables.league_surveys = closedFor(60_000);
     await expect(load()).resolves.toMatchObject({ held: null });
   });
@@ -118,11 +121,11 @@ describe('loadAdminSurvey', () => {
 
   it('counts those a stopped send has not reached, but not while a send is under way', async () => {
     tables.notifications = { data: [] };
-    await expect(load()).resolves.toMatchObject({ survey: { waiting: 1 } });
+    await expect(load()).resolves.toMatchObject({ survey: { isSending: false, waiting: 1 } });
     tables.league_surveys = {
       data: { closes_at: CLOSES_AT, reminder_sent_at: null, sending_since: '2027-04-01T09:59:30Z' },
     };
-    await expect(load()).resolves.toMatchObject({ survey: { waiting: 0 } });
+    await expect(load()).resolves.toMatchObject({ survey: { isSending: true, waiting: 0 } });
   });
 
   it('a league that is still being played cannot be asked', async () => {

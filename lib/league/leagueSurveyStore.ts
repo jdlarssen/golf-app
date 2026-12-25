@@ -74,6 +74,8 @@ export type AdminSurvey = {
     closesAt: string;
     isOpen: boolean;
     remindedAt: string | null;
+    /** Notices are going out right now. The server refuses another send meanwhile. */
+    isSending: boolean;
     /** Players a send that stopped halfway has not reached. 0 while one is under way. */
     waiting: number;
   } | null;
@@ -108,6 +110,7 @@ export async function loadAdminSurvey(
   // The answers are fetched only after the row above has said that it is closed.
   const held = survey.data && surveyAnswersHeld(survey.data.closes_at, answered - receipts.admins, now);
   const answers = survey.data && held === null ? await listSurveyAnswers(admin, leagueId) : [];
+  const sending = isSending(survey.data?.sending_since ?? null, now);
   const due = noticesDue(players.ids, receipts.ids, notices, survey.data?.reminder_sent_at ?? null);
   return {
     leagueName: league.data.name,
@@ -117,8 +120,8 @@ export async function loadAdminSurvey(
       closesAt: survey.data.closes_at,
       isOpen,
       remindedAt: survey.data.reminder_sent_at,
-      waiting:
-        isOpen && !isSending(survey.data.sending_since, now) ? due.invites.length + due.reminders.length : 0,
+      isSending: sending,
+      waiting: isOpen && !sending ? due.invites.length + due.reminders.length : 0,
     },
     // Counted from the answers: a player who has left, or deleted the account,
     // must never make the number smaller than the answers under it.

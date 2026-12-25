@@ -99,9 +99,10 @@ function AfterSending({ leagueId, view, survey, t }: {
   survey: NonNullable<AdminSurvey['survey']>;
   t: T;
 }) {
-  const { closesAt, isOpen, remindedAt, waiting } = survey;
+  const { closesAt, isOpen, remindedAt, isSending, waiting } = survey;
   // The reminder goes once, so the first notice has to have reached everyone.
-  const canRemind = isOpen && remindedAt === null && waiting === 0 && view.answered < view.recipients;
+  const canRemind =
+    isOpen && !isSending && remindedAt === null && waiting === 0 && view.answered < view.recipients;
   return (
     <Card className="mb-7">
       <h2 className="font-serif text-2xl font-medium leading-[1.3] tracking-tight text-text" data-testid="survey-answered">
@@ -145,8 +146,9 @@ function AfterSending({ leagueId, view, survey, t }: {
 /**
  * /admin/liga/[id]/sporreskjema (#3044): the global admin sends the
  * questionnaire to a league's players, reminds once, and reads the answers per
- * question once it has closed and at least three have answered. Never who
- * answered what: no answer is stored with a player.
+ * question a minute after it closed, when at least three others than a global
+ * admin have answered. Never who answered what: no answer is stored with a
+ * player.
  */
 export default async function AdminLeagueSurveyPage({
   params,

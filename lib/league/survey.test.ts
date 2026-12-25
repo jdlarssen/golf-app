@@ -3,6 +3,7 @@ import en from '@/messages/en.json';
 import no from '@/messages/no.json';
 import {
   LEAGUE_SURVEY,
+  SURVEY_MIN_ANSWERS,
   SURVEY_MINUTES,
   SURVEY_TEXT_MAX,
   parseSurveyAnswers,
@@ -134,5 +135,16 @@ describe('surveyStateFor', () => {
     ['answered, after the deadline', past, true, 'answered'],
   ] as const)('%s', (_name, survey, answered, expected) => {
     expect(surveyStateFor(survey, answered, NOW)).toBe(expected);
+  });
+});
+
+describe('what the players are promised', () => {
+  it.each([
+    ['no', no, `minst ${SURVEY_MIN_ANSWERS} har svart`],
+    ['en', en, `at least ${SURVEY_MIN_ANSWERS} have answered`],
+  ])('%s: the form, the mail and the privacy page name the limit the code uses', (_locale, messages, limit) => {
+    expect(messages.leagueSurvey.privacy).toContain(limit);
+    expect(messages.mail.leagueSurvey.privacy).toContain(limit);
+    expect(messages.legal.privacy.leagueSurveyBody).toContain(limit);
   });
 });
