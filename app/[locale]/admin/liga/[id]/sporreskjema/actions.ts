@@ -5,14 +5,19 @@ import { redirect } from '@/i18n/navigation';
 import { requireAdmin } from '@/lib/admin/auth';
 import { logAdminEvent, type AdminAuditEventType } from '@/lib/admin/auditLog';
 import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
-import { openLeagueSurvey, remindLeagueSurvey, type SurveySendResult } from '@/lib/notifications/leagueSurveyNotices';
+import {
+  finishLeagueSurveySend,
+  openLeagueSurvey,
+  remindLeagueSurvey,
+  type SurveySendResult,
+} from '@/lib/notifications/leagueSurveyNotices';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { getServerClient } from '@/lib/supabase/server';
 import { isUuid } from '@/lib/url/isUuid';
 
 /**
- * #3044: the global admin sends the questionnaire, and reminds once. The locks
- * against sending twice are in `leagueSurveyNotices`; here is who may, the audit
+ * #3044: the global admin sends the questionnaire, reminds once, and finishes a
+ * send that stopped halfway. The locks against sending twice are in `leagueSurveyNotices`; here is who may, the audit
  * row, and the way back to the page with what happened.
  */
 
@@ -54,6 +59,10 @@ async function sendAndReturn(
 
 export async function sendLeagueSurveyAction(formData: FormData) {
   await sendAndReturn(formData, openLeagueSurvey, 'sent', 'league.survey_sent');
+}
+
+export async function finishLeagueSurveySendAction(formData: FormData) {
+  await sendAndReturn(formData, finishLeagueSurveySend, 'sent', 'league.survey_sent');
 }
 
 export async function remindLeagueSurveyAction(formData: FormData) {

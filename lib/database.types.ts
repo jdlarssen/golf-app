@@ -2086,6 +2086,7 @@ export type Database = {
           opened_at: string
           question_set: string
           reminder_sent_at: string | null
+          sending_since: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2094,6 +2095,7 @@ export type Database = {
           opened_at?: string
           question_set: string
           reminder_sent_at?: string | null
+          sending_since?: string | null
         }
         Update: {
           closes_at?: string
@@ -2101,6 +2103,7 @@ export type Database = {
           opened_at?: string
           question_set?: string
           reminder_sent_at?: string | null
+          sending_since?: string | null
         }
         Relationships: [
           {

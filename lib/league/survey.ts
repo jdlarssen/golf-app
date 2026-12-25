@@ -6,8 +6,9 @@
  * The words live in `messages/*.json` under `leagueSurvey` (the app keeps a
  * copy that a test holds equal). Here are only keys, scales and options.
  *
- * Change the questions under a new `id`: a stored answer is read with the set
- * it was given to (`league_surveys.question_set`).
+ * There is one set, and the answers are read with it. `league_surveys.question_set`
+ * keeps which set a league was asked. Before the questions change: give the new
+ * set its own `id`, and make `buildSurveyResults` read with the league's set.
  */
 
 type Base = { key: string; required?: true };
@@ -67,6 +68,9 @@ export const SURVEY_TEXT_MAX = 1000;
 
 /** How long it stands open. It closes 23:59 in Oslo on the last day. */
 export const SURVEY_OPEN_DAYS = 14;
+
+/** The questionnaire is sent once the league is over. The page and the sender both ask here. */
+export const canSendSurvey = (leagueStatus: string): boolean => leagueStatus === 'finished';
 
 export type SurveyAnswers = Partial<Record<SurveyQuestionKey, number | string>>;
 

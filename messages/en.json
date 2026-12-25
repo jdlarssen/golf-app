@@ -6214,6 +6214,7 @@
       "confirmTitle": "Delete “{name}”?",
       "roundCount": "{count, plural, one {# round} other {# rounds}} and their play windows",
       "playerCount": "{count, plural, one {# participant} other {# participants}}",
+      "surveyAnswerCount": "{count, plural, one {# answer} other {# answers}} to the questionnaire",
       "flightNote": "{count, plural, one {# flight} other {# flights}} will remain as standalone games (the league link is removed).",
       "cannotUndo": "This action cannot be undone.",
       "deleteButton": "Delete league permanently",
@@ -8985,14 +8986,17 @@
     "progress": "Question {current} of {total}",
     "minutesLeft": "{minutes, plural, =0 {Under 1 min left} other {About # min left}}",
     "required": "Must be answered",
+    "clear": "Remove answer",
     "back": "Back",
     "next": "Next",
     "submit": "Send answers",
     "submitting": "Sending",
+    "signIn": "Sign in",
     "finalNote": "You cannot change your answers after you have sent them.",
     "errors": {
       "required": "Choose an answer before you go on.",
-      "failed": "Your answers were not saved. Try again."
+      "failed": "Your answers were not saved. Try again.",
+      "signed_out": "You are signed out, and your answers have not been sent. Sign in and they will still be here."
     },
     "receipt": {
       "title": "Thanks for your answers!",
@@ -9058,7 +9062,7 @@
     "sendBody": "{count, plural, one {The player gets a notification} other {All # players get a notification}}. Those who are not in Tørny right now get an email too. The questionnaire is open for {days} days.",
     "sendButton": "Send to {count, plural, one {# player} other {# players}}",
     "sending": "Sending",
-    "notStarted": "You can send the questionnaire once the league has started.",
+    "notFinished": "You can send the questionnaire once the league is finished.",
     "noRecipients": "No players have an account to answer from.",
     "questionsHeading": "The questions",
     "kinds": {
@@ -9068,6 +9072,8 @@
     "answered": "{answered} of {total} have answered",
     "openUntil": "Open until {closesAt, date, ::dMMMM}",
     "closedOn": "The deadline was {closesAt, date, ::dMMMM}",
+    "waiting": "{count, plural, one {# player has} other {# players have}} not got the notification.",
+    "finishButton": "Send to the rest",
     "remindButton": "Send reminder",
     "remindHelp": "Goes only to those who have not answered. You can send it once.",
     "remindedOn": "Reminder sent {sentAt, date, ::dMMMM}",
@@ -9079,11 +9085,12 @@
       "reminded": "The reminder has been sent to {count, plural, one {# player} other {# players}}."
     },
     "errors": {
-      "not_started": "The league must start before you can send the questionnaire.",
+      "not_finished": "Finish the league before you send the questionnaire.",
       "no_recipients": "There is nobody to send to.",
       "already_sent": "This has already been sent.",
+      "sending": "The questionnaire is being sent. Wait two minutes and look here again.",
       "not_open": "The questionnaire is not open.",
-      "nothing_landed": "No notifications got through. Try again.",
+      "nothing_landed": "No notifications got through. Tap “Send to the rest” to try again.",
       "failed": "Something went wrong. Check whether it says sent before you try again."
     }
   }

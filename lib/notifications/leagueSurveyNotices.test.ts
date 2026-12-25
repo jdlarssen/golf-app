@@ -4,22 +4,25 @@ import { createAdminClientMock, type QueryOp, type QueryResponse } from '@/lib/s
 
 /**
  * Type A (#3044): who gets the questionnaire and the reminder, that a second
- * tap sends nothing, that the lock is given back when nothing landed, and that
- * a failed mail costs nobody the varsel. The double keeps one `league_surveys`
- * row, so a second call meets what the first one wrote.
+ * tap sends nothing, that a send which stopped halfway is finished without
+ * telling anyone twice, and that a failed mail costs nobody the varsel. The
+ * double keeps the `league_surveys` row and the inbox rows, so a second call
+ * meets what the first one wrote.
  */
 
 const LEAGUE_ID = 'liga-1';
 const NOW = Date.parse('2027-03-28T10:00:00.000Z');
-const DAY = 24 * 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * MINUTE;
 
-type Survey = { opened_at: string; closes_at: string; question_set: string; reminder_sent_at: string | null };
+type Survey = { opened_at: string; closes_at: string; question_set: string; reminder_sent_at: string | null; sending_since: string | null };
 type Player = { user_id: string; users: { is_guest: boolean; deleted_at: string | null } | null };
 let db: {
   status: string;
   players: Player[];
   receipts: string[];
   survey: Survey | null;
+  inbox: { user_id: string; created_at: string; payload: { reminder: boolean } }[];
   readError: string | null;
   usersReadError: boolean;
 };
@@ -38,6 +41,8 @@ function respond(op: QueryOp): QueryResponse {
       return { data: db.players };
     case 'league_survey_receipts':
       return { data: db.receipts.map((user_id) => ({ user_id })) };
+    case 'notifications':
+      return { data: db.inbox };
     case 'users': {
       if (db.usersReadError) return { error: { message: 'connection reset' } };
       const ids = op.filters.find((f) => f.op === 'in')!.value as string[];
@@ -57,22 +62,24 @@ function respondSurvey(op: QueryOp): QueryResponse {
       return { error: duplicate };
     }
     db.survey = { reminder_sent_at: null, ...(op.payload as Omit<Survey, 'reminder_sent_at'>) };
-    return { data: { league_id: LEAGUE_ID } };
-  }
-  if (op.kind === 'delete') {
-    db.survey = null;
-    return { data: [{ league_id: LEAGUE_ID }] };
+    return { data: { ...db.survey } };
   }
   if (op.kind === 'update') {
-    const claims = op.filters.some((f) => f.op === 'is' && f.column === 'reminder_sent_at');
+    const claimsReminder = op.filters.some((f) => f.op === 'is' && f.column === 'reminder_sent_at');
     const after = op.filters.find((f) => f.op === 'gt' && f.column === 'closes_at')?.value as string | undefined;
-    const free = !claims || db.survey?.reminder_sent_at === null;
-    const open = after === undefined || (db.survey !== null && Date.parse(db.survey.closes_at) > Date.parse(after));
-    if (!db.survey || !free || !open) return { data: [] };
-    Object.assign(db.survey, op.payload);
-    return { data: [{ league_id: LEAGUE_ID, closes_at: db.survey.closes_at }] };
+    const lease = op.filters.find((f) => f.op === 'or')?.value as string | undefined;
+    const stale = lease && Date.parse(lease.slice(lease.lastIndexOf('lte.') + 4));
+    const matches =
+      db.survey !== null &&
+      (!claimsReminder || db.survey.reminder_sent_at === null) &&
+      (after === undefined || Date.parse(db.survey.closes_at) > Date.parse(after)) &&
+      (!stale || db.survey.sending_since === null || Date.parse(db.survey.sending_since) <= stale);
+    if (!matches) return { data: [] };
+    Object.assign(db.survey!, op.payload);
+    return { data: [{ league_id: LEAGUE_ID, ...db.survey }] };
   }
-  return { data: db.survey };
+  if (op.kind === 'delete') throw new Error('skjemaraden skal aldri slettes: noen kan ha svart');
+  return { data: db.survey && { ...db.survey } };
 }
 
 const fake = createAdminClientMock({ respond });
@@ -81,7 +88,7 @@ vi.mock('@/lib/mail/leagueSurveyNotification', () => ({ sendLeagueSurveyNotifica
 
 import { sendLeagueSurveyNotification } from '@/lib/mail/leagueSurveyNotification';
 import { notify } from './notify';
-import { openLeagueSurvey, remindLeagueSurvey, surveyClosesAt } from './leagueSurveyNotices';
+import { finishLeagueSurveySend, openLeagueSurvey, remindLeagueSurvey, surveyClosesAt } from './leagueSurveyNotices';
 
 const notifyMock = vi.mocked(notify);
 const mailMock = vi.mocked(sendLeagueSurveyNotification);
@@ -89,20 +96,28 @@ const errorLog = vi.spyOn(console, 'error');
 const admin = fake.client as unknown as Parameters<typeof openLeagueSurvey>[0];
 const open = (now = NOW) => openLeagueSurvey(admin, LEAGUE_ID, now);
 const remind = (now = NOW + 7 * DAY) => remindLeagueSurvey(admin, LEAGUE_ID, now);
+const finish = (now = NOW + MINUTE * 5) => finishLeagueSurveySend(admin, LEAGUE_ID, now);
 const told = () => notifyMock.mock.calls.map((c) => c[0].userId);
+/** The inbox row `notify` writes. */
+const lands: typeof notify = async ({ userId, payload }) => {
+  const { reminder } = payload as { reminder: boolean };
+  db.inbox.push({ user_id: userId, created_at: new Date(reminder ? NOW + 7 * DAY : NOW).toISOString(), payload: { reminder } });
+  return { inserted: true, shouldAlsoSendMail: false };
+};
 const mailed = () => mailMock.mock.calls.map((c) => c[0].to);
 
 beforeEach(() => {
   vi.clearAllMocks();
   errorLog.mockImplementation(() => {});
   fake.reset();
-  notifyMock.mockResolvedValue({ inserted: true, shouldAlsoSendMail: false });
+  notifyMock.mockReset().mockImplementation(lands);
   mailMock.mockResolvedValue(undefined);
   db = {
     status: 'finished',
     players: [player('kari'), player('per'), player('ola')],
     receipts: [],
     survey: null,
+    inbox: [],
     readError: null,
     usersReadError: false,
   };
@@ -135,7 +150,11 @@ describe('openLeagueSurvey', () => {
         reminder: false,
       },
     });
-    expect(db.survey).toMatchObject({ question_set: 'league-v1', closes_at: surveyClosesAt(NOW) });
+    expect(db.survey).toMatchObject({
+      question_set: 'league-v1',
+      closes_at: surveyClosesAt(NOW),
+      sending_since: null,
+    });
   });
 
   it('a second tap sends nothing', async () => {
@@ -157,7 +176,8 @@ describe('openLeagueSurvey', () => {
   });
 
   it.each([
-    ['a draft', () => { db.status = 'draft'; }, 'not_started'],
+    ['a draft', () => { db.status = 'draft'; }, 'not_finished'],
+    ['a league that is still being played', () => { db.status = 'active'; }, 'not_finished'],
     ['a league without players', () => { db.players = []; }, 'no_recipients'],
   ])('%s: nothing is opened', async (_name, arrange, error) => {
     arrange();
@@ -165,12 +185,16 @@ describe('openLeagueSurvey', () => {
     expect(db.survey).toBeNull();
   });
 
-  it('nothing landed: the lock is given back, and a new tap works', async () => {
-    notifyMock.mockResolvedValue({ inserted: false, shouldAlsoSendMail: false });
+  it('nothing landed: an answer that came in meanwhile stands, and the rest can be told', async () => {
+    notifyMock.mockImplementation(async () => {
+      db.receipts = ['per'];
+      return { inserted: false, shouldAlsoSendMail: false };
+    });
     await expect(open()).resolves.toEqual({ ok: false, error: 'nothing_landed' });
-    expect(db.survey).toBeNull();
-    notifyMock.mockResolvedValue({ inserted: true, shouldAlsoSendMail: false });
-    await expect(open()).resolves.toMatchObject({ ok: true, sent: 3 });
+    expect(db.survey).toMatchObject({ closes_at: surveyClosesAt(NOW), sending_since: null });
+    notifyMock.mockClear().mockImplementation(lands);
+    await expect(finish()).resolves.toMatchObject({ ok: true, sent: 2 });
+    expect(told()).toEqual(['kari', 'ola']);
   });
 
   it('one failed varsel does not stop the others, and the lock stands', async () => {
@@ -201,6 +225,63 @@ describe('openLeagueSurvey', () => {
     db.readError = 'league_players';
     await expect(open()).rejects.toThrow('league survey players');
     expect(db.survey).toBeNull();
+  });
+});
+
+describe('finishLeagueSurveySend', () => {
+  /** The server stopped: the row stands, the lease was never given back. */
+  const stopped = (inbox: string[], over: Partial<Survey> = {}) => {
+    db.survey = {
+      question_set: 'league-v1',
+      opened_at: new Date(NOW).toISOString(),
+      closes_at: surveyClosesAt(NOW),
+      reminder_sent_at: null,
+      sending_since: new Date(NOW).toISOString(),
+      ...over,
+    };
+    db.inbox = inbox.map((user_id) => ({
+      user_id,
+      created_at: new Date(NOW).toISOString(),
+      payload: { reminder: false },
+    }));
+  };
+
+  it('tells only those the stopped send did not reach', async () => {
+    stopped(['kari']);
+    await expect(finish()).resolves.toEqual({ ok: true, sent: 2, mailed: 0 });
+    expect(told()).toEqual(['per', 'ola']);
+    await expect(finish()).resolves.toEqual({ ok: false, error: 'no_recipients' });
+    expect(told()).toHaveLength(2);
+  });
+
+  it('waits while a send may still be running, and two taps send one varsel each', async () => {
+    stopped(['kari']);
+    await expect(finish(NOW + MINUTE)).resolves.toEqual({ ok: false, error: 'sending' });
+    expect(told()).toEqual([]);
+    const results = await Promise.all([finish(), finish()]);
+    expect(results).toContainEqual({ ok: false, error: 'sending' });
+    expect(told()).toEqual(['per', 'ola']);
+  });
+
+  it('finishes a reminder that stopped, and gives a new player the first notice', async () => {
+    const reminded = NOW + 7 * DAY;
+    const at = new Date(reminded).toISOString();
+    stopped(['kari', 'per', 'ola'], { reminder_sent_at: at, sending_since: at });
+    db.inbox.push({ user_id: 'kari', created_at: at, payload: { reminder: true } });
+    db.players.push(player('ny'));
+    await expect(finish(reminded + 5 * MINUTE)).resolves.toMatchObject({ ok: true, sent: 3 });
+    expect(notifyMock.mock.calls.map(([c]) => [c.userId, (c.payload as { reminder: boolean }).reminder])).toEqual([
+      ['ny', false],
+      ['per', true],
+      ['ola', true],
+    ]);
+  });
+
+  it('after the deadline, or never sent: nothing goes', async () => {
+    await expect(finish()).resolves.toEqual({ ok: false, error: 'not_open' });
+    stopped([]);
+    await expect(finish(NOW + 20 * DAY)).resolves.toEqual({ ok: false, error: 'not_open' });
+    expect(told()).toEqual([]);
   });
 });
 
@@ -239,10 +320,12 @@ describe('remindLeagueSurvey', () => {
     await expect(remind()).resolves.toEqual({ ok: false, error: 'not_open' });
   });
 
-  it('nothing landed: the reminder can be sent again', async () => {
+  it('nothing landed: the rest can be reminded', async () => {
     notifyMock.mockResolvedValue({ inserted: false, shouldAlsoSendMail: false });
     await expect(remind()).resolves.toEqual({ ok: false, error: 'nothing_landed' });
-    expect(db.survey!.reminder_sent_at).toBeNull();
+    notifyMock.mockClear().mockImplementation(lands);
+    await expect(finish(NOW + 7 * DAY + MINUTE)).resolves.toMatchObject({ ok: true, sent: 3 });
+    expect(notifyMock.mock.calls[0]![0].payload).toMatchObject({ reminder: true });
   });
 
   it('who has answered cannot be read: nobody is told, and the reminder is not used up', async () => {
