@@ -179,14 +179,19 @@ export function planRosterEdit(input: RosterEditInput): RosterEditPlan {
   return { updates, inserts, deletes };
 }
 
-/** The patch that takes `patch` back: the same columns, as they stood in `prior`. */
-export function undoRosterPatch(patch: RosterPatch, prior: PriorRosterRow): RosterPatch {
-  const back: RosterPatch = {};
-  if ('team_number' in patch) back.team_number = prior.team_number;
-  if ('flight_number' in patch) back.flight_number = prior.flight_number;
-  if ('tee_gender' in patch) back.tee_gender = prior.tee_gender;
-  if ('tee_box_id' in patch) back.tee_box_id = prior.tee_box_id ?? null;
-  return back;
+/**
+ * The patches that take `patch` back: the same columns, as they stood in `prior`.
+ * The seat and the tee go apart, so one that the database refuses (0266 for the
+ * tee) does not keep the other from going back (#3199).
+ */
+export function undoRosterPatches(patch: RosterPatch, prior: PriorRosterRow): RosterPatch[] {
+  const seat: RosterPatch = {};
+  if ('team_number' in patch) seat.team_number = prior.team_number;
+  if ('flight_number' in patch) seat.flight_number = prior.flight_number;
+  const tee: RosterPatch = {};
+  if ('tee_gender' in patch) tee.tee_gender = prior.tee_gender;
+  if ('tee_box_id' in patch) tee.tee_box_id = prior.tee_box_id ?? null;
+  return [seat, tee].filter((back) => Object.keys(back).length > 0);
 }
 
 /**

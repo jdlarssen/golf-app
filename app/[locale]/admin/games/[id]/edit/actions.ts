@@ -24,7 +24,7 @@ import {
   seatsFreedByPlan,
   plannedInsertIds,
   touchesCupRoster,
-  undoRosterPatch,
+  undoRosterPatches,
   type DesiredRosterRow,
   type RosterEditPlan,
 } from '@/lib/games/rosterEdit';
@@ -836,16 +836,14 @@ async function writeRosterPlan(
   } catch (err) {
     console.error('[updateGameInternal] roster write failed', err);
     const admin = getAdminClient();
-    const undo: PromiseLike<{ error: { message: string } | null }>[] = plan.updates.map(
+    const undo: PromiseLike<{ error: { message: string } | null }>[] = plan.updates.flatMap(
       ({ user_id, patch }) =>
         // The columns of the patch and no others: a start that landed in between
         // has worked out the handicaps. It read the roster at its top, so before
         // the patch, and the tee that goes back is the one it counted from.
-        admin
-          .from('game_players')
-          .update(undoRosterPatch(patch, priorById.get(user_id)!))
-          .eq('game_id', gameId)
-          .eq('user_id', user_id),
+        undoRosterPatches(patch, priorById.get(user_id)!).map((back) =>
+          admin.from('game_players').update(back).eq('game_id', gameId).eq('user_id', user_id),
+        ),
     );
     if (insertsTried && plan.inserts.length > 0) {
       undo.push(
