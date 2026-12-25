@@ -135,6 +135,8 @@ export function TeamDashboardClient(props: Props) {
         const res = await action();
         if (!res.ok) {
           setError(mapError(res.error));
+          // #3192: somebody decided first. Fetch the team, so the page shows it.
+          if (res.error === 'not_pending') router.refresh();
         } else {
           setSuccess(successMessage);
           onDone?.();
@@ -158,6 +160,8 @@ export function TeamDashboardClient(props: Props) {
         return t('errors.teamDashGameLocked');
       case 'signup_closed':
         return t('errors.teamDashSignupClosed');
+      case 'not_pending':
+        return t('errors.teamDashNotPending');
       // #1343: attach-action-en stoppet fordi den ikke fant laget.
       case 'team_unknown':
         return t('errors.teamDashTeamUnknown');
