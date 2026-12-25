@@ -2969,10 +2969,11 @@
       "heading": "Trekk deg fra «{name}»?",
       "errors": {
         "withdraw_failed": "Klarte ikke å trekke deg fra spillet. Prøv igjen, eller si fra til arrangøren.",
-        "captain_has_team": "Du er kaptein, og noen på laget har takket ja. Gi kapteinsbindet til en lagkamerat før du trekker deg.",
+        "captain_has_team": "Du er kaptein, og noen på laget har takket ja. Derfor kan du ikke trekke deg ennå.",
         "card_delivered": "Kortet ditt er levert. Da kan du ikke trekke deg fra runden."
       },
-      "captainHasTeamBody": "Du er kaptein, og noen på laget har takket ja. Gi kapteinsbindet til en av dem på lagsiden først. Da kan du trekke deg.",
+      "captainHasTeamBody": "Du er kaptein, og noen på laget har takket ja. På lagsiden kan du gi kapteinsrollen til en av dem som har plass i runden, eller fjerne dem fra laget. Da kan du trekke deg.",
+      "captainHasTeamClosedBody": "Du er kaptein, og noen på laget har takket ja. Laget kan ikke endres nå, så arrangøren må ta deg ut av runden.",
       "captainHasTeamLink": "Til lagsiden",
       "warningActive": "Du trekker deg fra et pågående spill. Scorene dine teller ikke i resultatet, og scorekortet ditt låses. Du kan angre så lenge spillet pågår.",
       "warningPreStart": "Du forsvinner fra påmeldingslista og scorekortet åpner ikke for deg ved tee-off. Arrangøren får automatisk beskjed hvis du var på lag.",

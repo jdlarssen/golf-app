@@ -2969,10 +2969,11 @@
       "heading": "Withdraw from “{name}”?",
       "errors": {
         "withdraw_failed": "Could not withdraw you from the game. Please try again or contact the organiser.",
-        "captain_has_team": "You're the captain, and teammates have said yes. Hand the captaincy to a teammate before you withdraw.",
+        "captain_has_team": "You're the captain, and teammates have said yes. That is why you can't withdraw yet.",
         "card_delivered": "Your card is in, so you can no longer withdraw from this round."
       },
-      "captainHasTeamBody": "You're the captain, and teammates have said yes. Hand the captaincy to one of them on the team page first. Then you can withdraw.",
+      "captainHasTeamBody": "You're the captain, and teammates have said yes. On the team page you can hand the captaincy to one of them who has a place in the round, or remove them from the team. Then you can withdraw.",
+      "captainHasTeamClosedBody": "You're the captain, and teammates have said yes. The team can't be changed now, so the organiser has to take you out of the round.",
       "captainHasTeamLink": "Go to the team page",
       "warningActive": "You are withdrawing from an active game. Your scores won't count in the results and your scorecard will be locked. You can undo this while the game is active.",
       "warningPreStart": "You will be removed from the sign-up list and your scorecard won't open at tee-off. The organiser will be notified automatically if you were on a team.",
