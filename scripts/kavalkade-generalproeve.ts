@@ -297,6 +297,7 @@ async function main() {
       course_id: course.id,
       hole_from: 1,
       hole_to: 18,
+      source_game_id: null,
       is_round_card: false,
     });
 

@@ -5,14 +5,14 @@
 // en grunn. Hver kamptype en cup har, med ekte motor og ekte tegning.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { cleanup, render, screen } from '@testing-library/react-native';
-import { cupBoardRows, type GameRow, type PlayerRow } from '../../../../lib/games/gameBundleRows';
+import { cupBoardRows, cupBoardScores, type GameRow, type PlayerRow } from '../../../../lib/games/gameBundleRows';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { toBundle } from '../data/gameBundle';
 import { toRoster } from '../lib/roster';
 import { computeGameLeaderboard } from '../lib/scoringContext';
 import { hasSoloBoard, soloBoardFor } from '../lib/soloBoard';
 import { hasTeamBoard, teamBoardFor } from '../lib/teamBoard';
-import { foldLocalScores } from '../lib/teamPlay';
+import { foldLocalScores, rowModeFor } from '../lib/teamPlay';
 import { LeaderboardBody } from './Leaderboard';
 import { rangeForSegment, type NamedSegment } from '../../../../lib/scoring/holeSegment';
 
@@ -126,20 +126,25 @@ function board(c: Case, stripped: boolean) {
   const { game, players } = stripped ? cupBoardRows(rows.game, rows.players) : rows;
   const bundle = toBundle(game, players, { segmentSibling: null, sourceGameName: null });
   const [from, to] = c.holes ?? [1, 18];
-  const raw = c.scored.flatMap((i) =>
+  const played = c.scored.flatMap((i) =>
     Array.from({ length: to - from + 1 }, (_, n) => ({
-      id: `kamp:${U[i]}:${from + n}`,
-      gameId: 'kamp',
-      userId: U[i],
-      holeNumber: from + n,
+      user_id: U[i],
+      hole_number: from + n,
       strokes: 4 + ((i + from + n) % 3),
-      putts: null,
-      enteredBy: U[i],
-      clientUpdatedAt: '',
-      serverUpdatedAt: null,
     })),
   );
-  const scores = foldLocalScores(raw, toRoster(bundle.players), bundle.game.gameMode as GameMode);
+  const raw = (stripped ? cupBoardScores(rows.game, rows.players, played) : played).map((row) => ({
+    id: `kamp:${row.user_id}:${row.hole_number}`,
+    gameId: 'kamp',
+    userId: row.user_id,
+    holeNumber: row.hole_number,
+    strokes: row.strokes,
+    putts: null,
+    enteredBy: row.user_id,
+    clientUpdatedAt: '',
+    serverUpdatedAt: null,
+  }));
+  const scores = foldLocalScores(raw, toRoster(bundle.players), rowModeFor(bundle.game));
   return {
     bundle,
     scores,
@@ -173,6 +178,8 @@ const CASES: [string, Case][] = [
   ['fourball, en har trukket seg', { mode: 'fourball_matchplay', config: { ...TEAM, allowance_pct: 85 }, players: PAIRS, scored: [0, 2, 3], withdrawn: 1 }],
   ['fourball, et kort mangler', { mode: 'fourball_matchplay', config: { ...TEAM, allowance_pct: 85 }, players: PAIRS, scored: [0, 1, 2, 3], missingCard: 3 }],
   ['avledet single, hull 10–18', { mode: 'singles_matchplay', config: { team_size: 1 }, players: [[0, 1], [2, 2]], scored: [0, 2], holes: [10, 18], segment: 'back9', source: 'verten' }],
+  // #3174: kapteinen på lag 1 er tilbake etter et angret trekk, og makkeren har slagene.
+  ['foursomes på et rundekort, makkeren førte', { mode: 'foursomes_matchplay', config: TEAM, players: PAIRS, scored: [1, 2], source: 'rundekortet' }],
 ];
 
 describe('tavla er den samme uten feltene ruta fjerner', () => {

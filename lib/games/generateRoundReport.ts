@@ -113,6 +113,7 @@ export async function generateAndPersistRoundReport(
       course_id: game.course_id,
       hole_from: game.hole_from,
       hole_to: game.hole_to,
+      source_game_id: game.source_game_id,
     });
     if (result === null) return { status: 'skipped', report: null };
 

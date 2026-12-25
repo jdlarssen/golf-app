@@ -11,6 +11,7 @@ import {
   calculateSideTournament,
   type SideTournamentInput,
 } from '@/lib/scoring/sideTournament';
+import { rowModeOf } from '@/lib/scoring/modes/types';
 import { buildCourseArrays, mapSideWinners, playerParsByHole } from '@/lib/scoring/sideTournamentInput';
 import type { GameForHole } from '@/lib/games/getGameWithPlayers';
 import { teamBuckets } from '@/lib/games/teamScope';
@@ -78,12 +79,13 @@ export async function computeSideTournament(opts: {
   // query i samme render-tre (#416). Samme tabell, samme game_id-filter.
   // #2067: in the one-ball formats a captain who deleted their account
   // mid-round is withdrawn but still holds the team's entered holes — fold
-  // them onto the team's row owner, who is still eligible.
+  // them onto the team's row owner, who is still eligible. #3174: a match on a
+  // round card reads the card's rows, so it follows the card's rule.
   const scoresByPlayer = new Map<string, Map<number, number>>();
   for (const s of foldTeamScoreRows({
     roster: gwp.players.map((p) => ({ ...p, withdrawn_at: p.withdrawn_at ?? null })),
     rows: rawScoresRows,
-    mode: game.game_mode,
+    mode: rowModeOf(game.game_mode, game.source_game_id !== null),
   })) {
     if (s.strokes == null) continue;
     let inner = scoresByPlayer.get(s.user_id);

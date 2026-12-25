@@ -44,13 +44,14 @@ const scoreRow = (userId: string, holeNumber: number, strokes: number): ScoreRow
   strokes,
 });
 
-const baseGame: Omit<GameForScoring, 'source_game_id'> = {
+const baseGame: GameForScoring = {
   id: 'game-1',
   game_mode: 'best_ball',
   mode_config: { team_size: 2 } as unknown as GameForScoring['mode_config'],
   course_id: 'course-1',
   hole_from: 1,
   hole_to: 18,
+  source_game_id: null,
 };
 
 describe('buildModeResultFromData — #1441 hole_from, hole_to scoping', () => {
@@ -199,5 +200,32 @@ describe('buildModeResultFromData — withdrawn captain in a one-ball format (#2
     const team1 = result.teams.find((t) => t.teamNumber === 1)!;
     expect(team1.missingHoles).toStrictEqual([13, 14, 15, 16, 17, 18]);
     expect(result).toStrictEqual(board);
+  });
+});
+
+// #3174: the captain `a` is back after an undone withdrawal, and `b` entered the holes.
+describe('buildModeResultFromData — a match that reads a round card', () => {
+  const sideOneGross = (sourceGameId: string | null) => {
+    const result = buildModeResultFromData(
+      {
+        ...baseGame,
+        game_mode: 'foursomes_matchplay',
+        mode_config: { kind: 'foursomes_matchplay', team_size: 2, teams_count: 2, allowance_pct: 50 },
+        source_game_id: sourceGameId,
+      },
+      [player('a', 1), player('b', 1), player('c', 2), player('d', 2)],
+      HOLES_18,
+      [scoreRow('b', 1, 4), scoreRow('c', 1, 5)],
+    );
+    if (result?.kind !== 'foursomes_matchplay') throw new Error('expected a foursomes result');
+    return result.holes[0].side1Gross;
+  };
+
+  it('counts the teammate’s strokes as the side’s', () => {
+    expect(sideOneGross('card')).toBe(4);
+  });
+
+  it('an ordinary match reads the captain’s row only', () => {
+    expect(sideOneGross(null)).toBeNull();
   });
 });

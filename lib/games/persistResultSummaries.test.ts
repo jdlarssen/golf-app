@@ -26,6 +26,7 @@ const GAME: GameForScoring & { is_round_card: boolean } = {
   course_id: 'course-1',
   hole_from: 1,
   hole_to: 18,
+  source_game_id: null,
   is_round_card: false,
 };
 
