@@ -187,7 +187,9 @@ export async function removeTeamMemberCore(
     return { ok: false, error: 'not_found' };
   }
   const { child } = own;
-  if (wasTurnedDown(child)) {
+  // #3192: a closed request holds nothing to remove. A seat its player has on
+  // the team is the organiser's (`seatOnly`).
+  if (child.status !== 'pending' && child.status !== 'approved') {
     return { ok: false, error: 'team_changed' };
   }
 
