@@ -1,0 +1,29 @@
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import type { GameMode } from '@/lib/scoring/modes/types';
+import { SubmitInfoLine } from './SubmitInfoLine';
+
+/** Type C (#3199): the line shows a team only to a player who has one. */
+describe('SubmitInfoLine', () => {
+  it.each<[string, GameMode, { team_size?: number; card?: boolean }, number | null, number | null, string]>([
+    ['a minicup, where the number is a seat', 'mini_cup', { team_size: 1 }, 3, 1, 'Flight 1 · CH 18'],
+    ['Wolf, where it is a slot', 'wolf', {}, 2, null, 'CH 18'],
+    ['stroke play in two flights', 'solo_strokeplay', {}, null, 2, 'Flight 2 · CH 18'],
+    ['a round card in a cup', 'solo_strokeplay', { card: true }, 1, 1, 'Lag 1 · Flight 1 · CH 18'],
+    ['singles matchplay, one on each side', 'singles_matchplay', { team_size: 1 }, 2, 2, 'Flight 2 · CH 18'],
+    ['fourball matchplay', 'fourball_matchplay', { team_size: 2 }, 2, 2, 'Lag 2 · Flight 2 · CH 18'],
+    ['a team format', 'best_ball', { team_size: 2 }, 3, 2, 'Lag 3 · Flight 2 · CH 18'],
+    ['stableford alone', 'stableford', { team_size: 1 }, null, null, 'Individuell stableford · CH 18'],
+    ['stableford in pairs', 'stableford', { team_size: 2 }, 1, 1, 'Lag 1 · Flight 1 · CH 18'],
+  ])('%s', (_label, game_mode, { card, ...mode_config }, team, flight, line) => {
+    render(
+      <SubmitInfoLine
+        game={{ game_mode, mode_config, is_round_card: card }}
+        teamNumber={team}
+        flightNumber={flight}
+        handicap="18"
+      />,
+    );
+    expect(screen.getByTestId('submit-info-line').textContent).toBe(line);
+  });
+});
