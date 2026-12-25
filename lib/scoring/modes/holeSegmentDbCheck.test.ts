@@ -8,10 +8,9 @@
  *  - `games_hole_segment_matches_range`: which holes each name means ↔
  *    `segmentForRange` / `rangeForSegment`.
  *
- * The mode universe is extracted from the games_game_mode_check constraint in
- * 0111 (same technique as lib/formats/gameModeDbCheck.test.ts), so a future
- * format that lands in 0111 without a decision on hole-range support fails
- * here and forces all layers to agree in the same commit.
+ * The mode universe is the newest games_game_mode_check (`gameModeCheckSlugs`),
+ * so a future format that lands there without a decision on hole-range support
+ * fails here and forces all layers to agree in the same commit.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -20,6 +19,7 @@ import path from 'path';
 import { segmentForRange } from '../holeSegment';
 import { supportsHoleSegment } from './types';
 import type { GameMode } from './types';
+import { gameModeCheckSlugs } from '@/lib/formats/__fixtures__/gameModeCheck';
 
 const MIGRATIONS_DIR = path.resolve(__dirname, '../../../supabase/migrations');
 const HOLES_MIGRATION = '0274_games_hole_range_round_card_match_points.sql';
@@ -43,15 +43,6 @@ function extractCheck(file: string, name: string): string {
   return block[1];
 }
 
-/** All valid game_mode slugs, from games_game_mode_check in 0111. */
-function extractModeUniverse(): Set<string> {
-  const block = read('0111_games_game_mode_validity.sql').match(
-    /add constraint games_game_mode_check check \(\s*game_mode in \(([\s\S]*?)\)\s*\)/i,
-  );
-  if (!block) throw new Error('Could not find games_game_mode_check constraint in 0111');
-  return extractQuotedValues(block[1]);
-}
-
 /** Modes allowed on fewer than 18 holes, from games_hole_range_modes. */
 function extractRangeModes(): Set<string> {
   const inList = extractCheck(HOLES_MIGRATION, 'games_hole_range_modes').match(
@@ -73,10 +64,10 @@ function extractSegmentCase(): (from: number, to: number) => string {
 }
 
 describe('games_hole_range_modes ↔ supportsHoleSegment (trap #4)', () => {
-  const universe = [...extractModeUniverse()] as GameMode[];
+  const universe = [...gameModeCheckSlugs().slugs] as GameMode[];
   const rangeModes = extractRangeModes();
 
-  it('sanity: mode universe from 0111 is complete enough to exercise the boundary', () => {
+  it('sanity: mode universe is complete enough to exercise the boundary', () => {
     expect(universe.length).toBeGreaterThanOrEqual(20);
     expect(universe).toContain('singles_matchplay');
     expect(universe).toContain('stableford');
@@ -90,7 +81,7 @@ describe('games_hole_range_modes ↔ supportsHoleSegment (trap #4)', () => {
     ).toBe(supportsHoleSegment(mode));
   });
 
-  it('every mode in the CHECK is a valid game_mode per 0111 (no phantom slugs)', () => {
+  it('every mode in the CHECK is a valid game_mode (no phantom slugs)', () => {
     const phantom = [...rangeModes].filter((m) => !universe.includes(m as GameMode));
     expect(phantom).toEqual([]);
   });
