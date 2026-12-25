@@ -43,6 +43,8 @@ type MemberDisplay = {
   status: Status;
   /** #2607: a guest has no login and can never take the captaincy. */
   isGuest: boolean;
+  /** #3192: somebody else turned them down. No swap, and no seat held. */
+  turnedDown?: true;
 };
 
 type PersonDisplay = {
@@ -139,6 +141,10 @@ export function TeamDashboardClient(props: Props) {
           setError(mapError(res.error));
           // #3192: somebody decided first. Fetch the team, so the page shows it.
           if (res.error === 'not_pending') router.refresh();
+          if (res.error === 'team_changed') {
+            onDone?.();
+            router.refresh();
+          }
         } else {
           setSuccess(successMessage);
           onDone?.();
@@ -166,6 +172,8 @@ export function TeamDashboardClient(props: Props) {
         return t('errors.cup_round');
       case 'not_pending':
         return t('errors.teamDashNotPending');
+      case 'team_changed':
+        return t('errors.teamDashChanged');
       // #1343: attach-action-en stoppet fordi den ikke fant laget.
       case 'team_unknown':
         return t('errors.teamDashTeamUnknown');
@@ -300,7 +308,8 @@ function TeamView({
   const isCaptain = props.mode === 'captain';
   const canEdit = isCaptain && !props.signupsClosed;
   const members = orderedMembers(props.members);
-  const free = freeSlotCount(props.teamSize, props.members.length);
+  const seated = members.filter((m) => !m.turnedDown);
+  const free = freeSlotCount(props.teamSize, seated.length);
   const go = (next: Screen) => {
     clearMessages();
     setMenuFor(null);
@@ -385,7 +394,7 @@ function TeamView({
     ...(props.captain
       ? [{ key: props.captain.requestId, person: props.captain, captain: true, faded: false }]
       : []),
-    ...members.map((m) => ({ key: m.requestId, person: m, captain: false, faded: m.status !== 'approved' })),
+    ...seated.map((m) => ({ key: m.requestId, person: m, captain: false, faded: m.status !== 'approved' })),
   ];
   const isMe = (requestId: string) =>
     requestId === props.myRowId || (isCaptain && requestId === props.captain?.requestId);
@@ -491,7 +500,7 @@ function TeamView({
                   {t(`memberStatus.${state === 'declined' ? 'rejected' : state}` as Parameters<typeof t>[0])}
                 </span>
               </span>
-              {canEdit && state === 'declined' && props.picker && (
+              {canEdit && state === 'declined' && !m.turnedDown && props.picker && (
                 <Button
                   type="button"
                   variant="outline"

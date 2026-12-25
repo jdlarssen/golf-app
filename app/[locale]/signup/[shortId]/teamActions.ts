@@ -24,6 +24,7 @@ import {
   transferCaptaincyCore,
   type AddTeamMemberResult as CoreAddTeamMemberResult,
   type AttachTeamResult as CoreAttachTeamResult,
+  type ManageTeammateResult as CoreManageTeammateResult,
   type TransferCaptaincyResult as CoreTransferCaptaincyResult,
 } from '@/lib/games/teamDashboardCore';
 import { formAnswer, type CupRefusal } from './formAnswer';
@@ -46,6 +47,7 @@ export type TeamRegistrationError = CoreTeamRegistrationError;
 export type AcceptDeclineResult = CoreAcceptDeclineResult | CupRefusal;
 export type TeamInviteAnswerResult = CoreTeamInviteAnswerResult | CupRefusal;
 export type AttachTeamResult = CoreAttachTeamResult | CupRefusal;
+export type ManageTeammateResult = CoreManageTeammateResult | CupRefusal;
 export type TransferCaptaincyResult = CoreTransferCaptaincyResult | CupRefusal;
 export type AddTeamMemberResult = CoreAddTeamMemberResult | CupRefusal;
 
@@ -185,7 +187,7 @@ export async function declineTeamInvite(
 export async function removeTeamMember(
   childRequestId: string,
   shortId: string,
-): Promise<AcceptDeclineResult> {
+): Promise<ManageTeammateResult> {
   if (!SHORT_ID.test(shortId)) {
     return { ok: false, error: 'not_found' };
   }
@@ -217,7 +219,7 @@ export async function attachToCaptainTeam(
 export async function resendTeamInvite(
   childRequestId: string,
   shortId: string,
-): Promise<AcceptDeclineResult> {
+): Promise<ManageTeammateResult> {
   if (!SHORT_ID.test(shortId)) {
     return { ok: false, error: 'not_found' };
   }
