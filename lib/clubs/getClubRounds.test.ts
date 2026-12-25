@@ -30,9 +30,10 @@ const ROUND = {
 let roundsResult: { data: unknown; error: unknown } = { data: [], error: null };
 let mineResult: { data: unknown; error: unknown } = { data: [], error: null };
 
-// #3174: the list also reads which cup rounds matches read. None here.
+// #3174: the list also reads which cup rounds matches read.
 const readsMatches = (q: QueryCall[]) => q.some((c) => c[0] === 'range');
-const admin = recordingClient((q) => (readsMatches(q) ? { data: [], error: null } : roundsResult));
+let readBy: { source_game_id: string }[] = [];
+const admin = recordingClient((q) => (readsMatches(q) ? { data: readBy, error: null } : roundsResult));
 const request = recordingClient(() => mineResult);
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => admin.client }));
 vi.mock('@/lib/games/getGameSocialProof', () => ({
@@ -53,6 +54,7 @@ const call = (calls: QueryCall[], method: string, column: string) =>
 beforeEach(() => {
   roundsResult = { data: [ROUND], error: null };
   mineResult = { data: [], error: null };
+  readBy = [];
   admin.reset();
   request.reset();
 });
@@ -78,6 +80,19 @@ describe('getClubRounds', () => {
     expect(call(mine, 'eq', 'user_id')).toBe('me');
     expect(call(mine, 'is', 'withdrawn_at')).toBeNull();
     expect(call(mine, 'in', 'game_id')).toEqual(['g1']);
+  });
+
+  // #3174: the club has nothing else coming than a cup round that matches read.
+  it.each([
+    ['a player in it', [{ game_id: 'g1' }], 'someone', [['g1', 'joined']]],
+    ['its organiser', [], 'me', [['g1', 'organizer']]],
+    ['another member: closed, as any closed round', [], 'someone', []],
+  ])('a cup round is still there for %s', async (_who, mine, createdBy, expected) => {
+    readBy = [{ source_game_id: 'g1' }];
+    roundsResult = { data: [{ ...ROUND, created_by: createdBy }], error: null };
+    mineResult = { data: mine, error: null };
+    const res = await read();
+    expect(res.ok && res.entries.map((e) => [e.id, e.mine])).toEqual(expected);
   });
 
   it('gives ok: false when the rounds read fails', async () => {

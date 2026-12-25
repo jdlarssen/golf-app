@@ -56,6 +56,7 @@ describe('RemovePlayerConfirm (audit 2026-11-20)', () => {
 
     expect(screen.getByTestId(guestLine)).toBeTruthy();
     expect(screen.getByTestId('remove-player-confirm')).toBeTruthy();
+    expect(screen.getByTestId('remove-player-can-re-add')).toBeTruthy();
     expect(screen.getByTestId('remove-player-cancel').getAttribute('href')).toBe(
       `/games/${GAME}/spillere`,
     );
@@ -63,6 +64,21 @@ describe('RemovePlayerConfirm (audit 2026-11-20)', () => {
       (el) => [(el as HTMLInputElement).name, (el as HTMLInputElement).value],
     );
     expect(hidden).toEqual([['user_id', PLAYER]]);
+  });
+
+  // #3174: a signup that stands in none of the matches. Nobody is added to such a round.
+  it('a round that matches read does not promise that the player can come back', async () => {
+    adminMock = buildSupabaseMock([
+      { data: { id: GAME, status: 'scheduled', tournament_id: 'cup-1', is_round_card: true, source_game_id: null } },
+      { data: { user_id: PLAYER, users: { name: 'Kari Nordmann', nickname: null } } },
+      { data: [{ user_id: PLAYER, team_number: null }], error: null },
+      { data: [], error: null },
+    ]);
+    readBroughtGuests.mockResolvedValue({ ok: true, guests: [] });
+    render(await RemovePlayerConfirm({ gameId: GAME, userId: PLAYER, isAdmin: false }));
+
+    expect(screen.getByTestId('remove-player-confirm')).toBeTruthy();
+    expect(screen.queryByTestId('remove-player-can-re-add')).toBeNull();
   });
 
   // #3174: also an admin. The matches that read this round keep their rows.

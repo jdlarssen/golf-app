@@ -114,6 +114,7 @@ describe('what a game is to its round', () => {
   describe('who can be taken off a cup game before the start', () => {
     const KARI = { game_id: 'round', user_id: 'kari', team_number: null };
     const PER = { game_id: 'round', user_id: 'per', team_number: 1 };
+    const OLA = { game_id: 'round', user_id: 'ola', team_number: 3 };
     const PER_IN_MATCH = { game_id: 'match', user_id: 'per', team_number: 1 };
     type PlayerRow = typeof KARI | typeof PER;
     async function locked(game: object, matches: string[], players: PlayerRow[], userId: string, isAdmin: boolean) {
@@ -132,11 +133,13 @@ describe('what a game is to its round', () => {
     it.each([
       ['the host, no side', {}, 'kari', false],
       ['the host, on a side', {}, 'per', true],
+      // «Fordel på lag» offers a third team, and a match has two sides.
+      ['the host, on team 3', {}, 'ola', false],
       ['a scorecard, in no match', { is_round_card: true }, 'kari', false],
       ['a scorecard, in a match', { is_round_card: true }, 'per', true],
     ])('on %s, locked: also for an admin', async (_what, game, userId, expected) => {
       for (const isAdmin of [false, true]) {
-        expect(await locked(game, ['match'], [KARI, PER, PER_IN_MATCH], userId, isAdmin)).toBe(expected);
+        expect(await locked(game, ['match'], [KARI, PER, OLA, PER_IN_MATCH], userId, isAdmin)).toBe(expected);
       }
     });
 
@@ -144,9 +147,14 @@ describe('what a game is to its round', () => {
       expect(await locked({ is_round_card: true }, ['match'], [PER], 'per', false)).toBe(false);
     });
 
-    it('a match on another round: only a row without a side', async () => {
+    it('a match on another round: only a row without a side in it', async () => {
+      expect(await locked({ source_game_id: 'card' }, [], [OLA, PER], 'ola', false)).toBe(false);
       expect(await locked({ source_game_id: 'card' }, [], [KARI, PER], 'kari', false)).toBe(false);
       expect(await locked({ source_game_id: 'card' }, [], [KARI, PER], 'per', true)).toBe(true);
+    });
+
+    it('on team 3 of the round, but on a match that reads it: in a match', async () => {
+      expect(await locked({}, ['match'], [OLA, { ...PER_IN_MATCH, user_id: 'ola' }], 'ola', false)).toBe(true);
     });
 
     it('a cup match nobody reads: an admin only, and outside a cup everybody', async () => {

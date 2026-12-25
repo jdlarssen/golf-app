@@ -19,7 +19,8 @@ let readError: { message: string } | null = null;
 function respond(op: QueryOp): QueryResponse {
   if (op.table !== 'games') throw new Error(`kjernen leser ikke ${op.table}`);
   const id = op.filters.find((f) => f.column === 'id')?.value as string;
-  return { data: games[id] ?? null, error: readError };
+  const row = games[id];
+  return { data: row ? { ...row, host: games[row.source_game_id as string] ?? null } : null, error: readError };
 }
 const fake = createAdminClientMock({ tokens: {}, respond });
 
@@ -98,12 +99,24 @@ describe('finishCupMatchCore', () => {
     expect(endGameCore).not.toHaveBeenCalled();
   });
 
-  it('en avledet kamp med ferdig vert er også suksess', async () => {
+  // #3174: som på nettet (`openRoundOf`).
+  it.each(['draft', 'scheduled', 'finished'])('runden er %s: matchen avsluttes alene', async (round) => {
     games = {
       avledet: game('active', { id: 'avledet', source_game_id: 'vert' }),
-      vert: game('finished', { id: 'vert' }),
+      vert: game(round, { id: 'vert' }),
     };
-    await expect(finish('avledet')).resolves.toEqual({ ok: true, alreadyFinished: true, gameIds: ['vert'] });
+    await expect(finish('avledet')).resolves.toEqual({ ok: true, alreadyFinished: false, gameIds: ['avledet'] });
+    expect(endGameCore).toHaveBeenCalledTimes(1);
+    expect(endGameCore.mock.calls[0][1]).toBe('avledet');
+  });
+
+  it('en ferdig match på en runde i gang avslutter ikke runden', async () => {
+    games = {
+      avledet: game('finished', { id: 'avledet', source_game_id: 'vert' }),
+      vert: game('active', { id: 'vert' }),
+    };
+    await expect(finish('avledet')).resolves.toEqual({ ok: true, alreadyFinished: true, gameIds: ['avledet'] });
+    expect(endGameCore).not.toHaveBeenCalled();
   });
 
   it('en kamp som ikke har startet: not_active', async () => {

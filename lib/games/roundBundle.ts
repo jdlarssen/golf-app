@@ -69,7 +69,11 @@ export async function removalLocked(
   return !(await playersOutsideMatches(admin, gameId, game)).has(userId);
 }
 
-/** The players on a game in a bundle who are in no match: no side here, and not on a match that reads it. */
+/**
+ * The players on a game in a bundle who are in no match: not on side 1 or 2 here,
+ * and not on a match that reads it. A match has two sides, so a player the
+ * organiser put on team 3 is in none (as in `cupWithdrawalContext`).
+ */
 export async function playersOutsideMatches(
   admin: SupabaseClient<Database>,
   gameId: string,
@@ -87,7 +91,7 @@ export async function playersOutsideMatches(
   return new Set(
     (roster.data ?? [])
       // The scorecard is not a match, so a side on it says nothing.
-      .filter((row) => (game.is_round_card || row.team_number == null) && !inMatch.has(row.user_id))
+      .filter((row) => (game.is_round_card || (row.team_number !== 1 && row.team_number !== 2)) && !inMatch.has(row.user_id))
       .map((row) => row.user_id),
   );
 }

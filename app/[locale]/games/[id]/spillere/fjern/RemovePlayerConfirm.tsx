@@ -11,7 +11,7 @@ import { participantNames } from '@/lib/format/participantNames';
 import { formatListLocale } from '@/lib/i18n/format';
 import { isUuid } from '@/lib/url/isUuid';
 import { guestNamesOf, readBroughtGuests } from '@/lib/games/broughtGuests';
-import { removalLocked } from '@/lib/games/roundBundle';
+import { inBundle, removalLocked } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import type { AppLocale } from '@/i18n/routing';
 import { removePlayerFromGame } from '../actions';
@@ -79,6 +79,9 @@ export async function RemovePlayerConfirm({
     redirect({ href: `${backHref}?error=roster_locked`, locale });
   }
 
+  // #3174: nobody is added to a round that cup matches read.
+  const canReAdd = !(await inBundle(admin, gameId, game));
+
   const { name, firstName } = participantNames(
     playerRes.data.users,
     t('pendingPlayerName'),
@@ -121,9 +124,11 @@ export async function RemovePlayerConfirm({
             })}
           </p>
         ) : null}
-        <p className="mt-2 font-sans text-[13px] leading-relaxed text-muted">
-          {t('remove.canReAdd', { firstName })}
-        </p>
+        {canReAdd && (
+          <p className="mt-2 font-sans text-[13px] leading-relaxed text-muted" data-testid="remove-player-can-re-add">
+            {t('remove.canReAdd', { firstName })}
+          </p>
+        )}
       </div>
 
       <div className="mt-6 flex flex-col gap-2.5">

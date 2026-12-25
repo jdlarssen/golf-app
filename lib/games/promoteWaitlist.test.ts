@@ -17,9 +17,14 @@ type Game = {
   game_mode: string;
   mode_config: { team_size?: number } | null;
   registration_cap: number | null;
+  tournament_id: string | null;
+  is_round_card: boolean;
+  source_game_id: string | null;
 };
 
 let game: Game | null;
+/** #3174: the matches that read this game's strokes. */
+let matches: { id: string }[];
 let held: number;
 let queue: { request_id: string; user_id: string; place: number }[];
 const promoteAnswers: unknown[] = [];
@@ -52,6 +57,8 @@ vi.mock('@/lib/supabase/admin', () => ({
         select: () => b,
         eq: () => b,
         in: () => b,
+        // The list of matches is awaited without a closing call.
+        then: (done: (r: unknown) => void) => done({ data: matches, error: null }),
         maybeSingle: () => Promise.resolve({ data: table === 'games' ? game : null, error: null }),
         returns: () =>
           Promise.resolve({
@@ -83,6 +90,9 @@ const openGame = (over: Partial<Game> = {}): Game => ({
   game_mode: 'solo_strokeplay',
   mode_config: null,
   registration_cap: 3,
+  tournament_id: null,
+  is_round_card: false,
+  source_game_id: null,
   ...over,
 });
 
@@ -90,6 +100,7 @@ const q = (...users: string[]) => users.map((u, i) => ({ request_id: `r-${u}`, u
 
 beforeEach(() => {
   game = openGame();
+  matches = [];
   held = 2;
   queue = q('u1', 'u2');
   promoteAnswers.length = 0;
@@ -108,6 +119,18 @@ async function run() {
 const promoteCalls = () => rpc.mock.calls.filter(([fn]) => fn === 'promote_waitlist_seat');
 
 describe('promoteWaitlist', () => {
+  // #3174: a cup round that matches read has its signup closed, also when nothing is stored on it.
+  it.each([
+    ['a round matches read', {}, [{ id: 'match' }], []],
+    ['a group\'s scorecard', { is_round_card: true }, [], []],
+    ['a cup round nobody reads', {}, [], ['u1']],
+  ])('%s in a cup: who moves up', async (_what, over, readBy, expected) => {
+    game = openGame({ tournament_id: 'cup', ...over });
+    matches = readBy;
+    expect(await run()).toEqual(expected);
+    expect(promoteCalls()).toHaveLength(expected.length);
+  });
+
   it('one free seat: the head gets it, with its tee category and the cap, and a varsel', async () => {
     expect(await run()).toEqual(['u1']);
     expect(promoteCalls()).toEqual([

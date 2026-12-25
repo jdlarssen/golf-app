@@ -9,20 +9,22 @@ import { recordingClient, type QueryCall } from '@/tests/queryBuilderMock';
 type Row = { id: string; group_id: string; status: string; scheduled_tee_off_at: string | null };
 let ROWS: Row[] = [];
 let failFor: string | null = null;
+let readBy: { source_game_id: string }[] = [];
 
 const arg = (calls: QueryCall[], method: string, column: string) =>
   calls.find((c) => c[0] === method && c[1] === column)?.[2];
 
 function answer(calls: QueryCall[]) {
-  // #3174: no match reads a round in these clubs.
-  if (calls.some((c) => c[0] === 'range')) return { data: [], error: null };
+  // #3174: the cup rounds that matches read.
+  if (calls.some((c) => c[0] === 'range')) return { data: readBy, error: null };
   const clubIds = arg(calls, 'in', 'group_id') as string[];
   if (failFor && clubIds.includes(failFor)) return { data: null, error: { message: 'boom' } };
   const status = arg(calls, 'eq', 'status');
   const from = arg(calls, 'gte', 'scheduled_tee_off_at') as string | undefined;
   const limit = (calls.find((c) => c[0] === 'limit')?.[1] as number | undefined) ?? Infinity;
   const tee = (r: Row) => r.scheduled_tee_off_at;
-  const data = ROWS.filter((r) => clubIds.includes(r.group_id) && r.status === status)
+  const left = calls.find((c) => c[0] === 'not' && c[1] === 'id')?.[3] as string | undefined;
+  const data = ROWS.filter((r) => clubIds.includes(r.group_id) && r.status === status && !left?.includes(r.id))
     .filter((r) => from === undefined || (tee(r) !== null && tee(r)! >= from))
     // ascending, rows without a tee-off last (nullsFirst: false)
     .sort((a, b) => (tee(a) === tee(b) ? 0 : tee(a) === null ? 1 : tee(b) === null ? -1 : tee(a)! < tee(b)! ? -1 : 1))
@@ -46,6 +48,7 @@ const round = (id: string, club: string, tee: string | null, status = 'scheduled
 beforeEach(() => {
   ROWS = [];
   failFor = null;
+  readBy = [];
   db.reset();
 });
 
@@ -110,6 +113,15 @@ describe('getNextClubRounds', () => {
     ROWS = [round('x', 'a', '2026-10-06T10:00:00.000Z')];
     failFor = 'b';
     await expect(getNextClubRounds(['a', 'b'], NOW)).resolves.toEqual({ ok: false });
+  });
+
+  it('a cup round that matches read is the club\'s next round like any other (#3174)', async () => {
+    ROWS = [round('cup-round', 'a', '2026-10-06T10:00:00.000Z')];
+    readBy = [{ source_game_id: 'cup-round' }];
+    await expect(getNextClubRounds(['a'], NOW)).resolves.toEqual({
+      ok: true,
+      next: new Map([['a', '2026-10-06T10:00:00.000Z']]),
+    });
   });
 
   it('no clubs, no reads', async () => {
