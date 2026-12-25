@@ -59,6 +59,7 @@ export function MatchStandings({ holeNumber, matches }: { holeNumber: number; ma
           accessibilityLabel={`${row.label}: ${standingText(row.standing, row.side)}`}
           style={[
             styles.cell,
+            stacked && styles.cellStacked,
             i > 0 &&
               (stacked
                 ? { borderTopWidth: hole.borderW, borderTopColor: colors.border }
@@ -93,6 +94,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 6,
   },
+  // Under hverandre følger høyden teksten, så et langt lagnavn får to linjer.
+  cellStacked: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   label: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sans, flexShrink: 1 },
   result: { ...fraunces(500, 18, 24) },
   line: {
