@@ -81,6 +81,7 @@ export function TeamInviteAnswer({
       }
       switch (result.reason) {
         case 'not_found':
+        case 'not_pending':
         case 'game_full':
         case 'game_locked':
         case 'signup_closed':

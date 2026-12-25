@@ -19,7 +19,7 @@ import { maxTeamsForSize } from '@/lib/games/teamFormatLimits';
 import { flightForTeam, type TeamPlayer } from '@/lib/games/teamScope';
 import { notify } from '@/lib/notifications/notify';
 import { notifyInvitedToTeam } from '@/lib/notifications/notifyInvitedToTeam';
-import { expectAffected } from '@/lib/supabase/affectedRows';
+import { NoRowsAffectedError, expectAffected } from '@/lib/supabase/affectedRows';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { effectiveRegistrationCap } from '@/lib/wizard/fitsPlayerCount';
 import { textGuardError } from '@/lib/moderation/textGuardError';
@@ -96,6 +96,8 @@ export type AcceptDeclineError =
   | 'not_found'
   | 'game_locked'
   | 'signup_closed'
+  /** #3192: somebody else decided the request first; nothing was written. */
+  | 'not_pending'
   | 'db_error';
 
 export type AcceptDeclineResult = { ok: true } | { ok: false; error: AcceptDeclineError };
@@ -662,18 +664,20 @@ export async function acceptTeamInviteCore(
 
   const decidedAt = new Date().toISOString();
   if (req.status === 'pending') {
-    // 0 rows = failure (trap 2): when the captain has no team yet this is the
-    // only write, so a silent no-op would answer ok for nothing.
+    // #3192: only a request that still waits is answered. 0 rows = decided in
+    // the meantime, and then there is no seat either.
     try {
       expectAffected(
         await admin
           .from('game_registration_requests')
           .update({ status: 'approved', decided_at: decidedAt, decided_by_user_id: userId })
           .eq('id', req.id)
+          .eq('status', 'pending')
           .select('id'),
         'acceptTeamInvite',
       );
     } catch (updateErr) {
+      if (updateErr instanceof NoRowsAffectedError) return { ok: false, error: 'not_pending' };
       console.error('[acceptTeamInvite] update failed', updateErr);
       return { ok: false, error: 'db_error' };
     }
@@ -839,9 +843,9 @@ export async function declineTeamInviteCore(
     if (removed !== 'ok') return { ok: false, error: 'db_error' };
   }
 
-  // #712: 0 rows means the request was already decided (the captain removed
-  // the member at the same time) → db_error rather than telling the captain of
-  // a withdrawal that was never recorded.
+  // #712, #3192: a closed request is not decided again. 0 rows means it closed
+  // in the meantime (the captain removed the member, say) → not_pending, and
+  // the captain is not told of a no that was never recorded.
   try {
     expectAffected(
       await admin
@@ -852,10 +856,12 @@ export async function declineTeamInviteCore(
           decided_by_user_id: userId,
         })
         .eq('id', req.id)
+        .in('status', ['pending', 'approved'])
         .select('id'),
       'declineTeamInvite',
     );
   } catch (updateErr) {
+    if (updateErr instanceof NoRowsAffectedError) return { ok: false, error: 'not_pending' };
     console.error('[declineTeamInvite] update failed', updateErr);
     return { ok: false, error: 'db_error' };
   }
