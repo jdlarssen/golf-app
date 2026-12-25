@@ -195,11 +195,13 @@ export default async function TrekkFraPage({
             <PreStartWithdrawItems
               captain={captain}
               guestNames={guestNames}
-              requestStays={after?.requestStays ?? false}
+              requestStays={after?.requestStays ?? null}
             />
-            <p className="mt-3 font-sans text-[12px] leading-relaxed text-muted">
-              {after?.canSignUpAgain ? t('preStartNote') : t('captainPreStartNote')}
-            </p>
+            {(captain !== null || after?.canSignUpAgain != null) && (
+              <p className="mt-3 font-sans text-[12px] leading-relaxed text-muted">
+                {after?.canSignUpAgain ? t('preStartNote') : t('captainPreStartNote')}
+              </p>
+            )}
           </>
         )}
       </div>
