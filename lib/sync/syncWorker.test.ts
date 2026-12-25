@@ -852,6 +852,62 @@ describe('drainQueue — a refusal overwrites the stroke only on a confirmed loc
   });
 });
 
+// #3174 (0279): a teammate has delivered, and the team shares a ball on the hole.
+// The player's own card is open, so the stroke has to leave the queue: an unsent
+// stroke holds back the delivery.
+describe('drainQueue — a stroke refused because a teammate has delivered (#3174)', () => {
+  /** 0279's answer: what the server has, stamped 1 ms after the phone's. */
+  const LOCKED = {
+    was_applied: false, strokes: 5 as number | null, putts: null, entered_by: 'mate' as string | null,
+    client_updated_at: '2026-12-25T10:00:00.001+00:00', updated_at: '2026-12-25T10:00:00.4+00:00',
+  };
+
+  async function drain(reply: typeof LOCKED, teamHasDelivered: () => unknown) {
+    getSessionMock.mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
+    seedScore(4, '2026-12-25T10:00:00.000Z');
+    rpcMock.mockImplementation(async (name) =>
+      name === 'team_has_delivered' ? teamHasDelivered() : { data: [reply], error: null });
+    const { drainQueue } = await import('./syncWorker');
+    return drainQueue();
+  }
+
+  afterEach(() => {
+    rpcMock.mockReset();
+  });
+
+  it.each([
+    ['the server has a number', 5, 'mate'],
+    ['the server has no row', null, 'u1'],
+  ])('%s: settled on the first try, and the notice says why', async (_label, strokes, enteredBy) => {
+    const res = await drain({ ...LOCKED, strokes, entered_by: enteredBy }, () => ({ data: true, error: null }));
+
+    expect(rpcMock).toHaveBeenCalledWith('team_has_delivered', { p_game_id: 'g1', p_player: 'u1', p_hole: 5 });
+    expect(fake.scores.get(ID)!.strokes).toBe(strokes);
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ teamDelivered: true });
+    expect(res).toMatchObject({ abandoned: 0, errored: 0, rejected: 1 });
+  });
+
+  it.each([
+    ['no teammate has delivered', () => ({ data: false, error: null })],
+    ['a database without the function', () => ({ data: null, error: { message: 'Could not find the function' } })],
+    ['no network', () => { throw new TypeError('Failed to fetch'); }],
+  ])('%s: the usual notice', async (_label, answer) => {
+    await drain(LOCKED, answer);
+
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ serverStrokes: 5 });
+    expect(fake.conflicts.get(ID)).not.toHaveProperty('teamDelivered');
+  });
+
+  it('an answer without entered_by keeps the name on the phone', async () => {
+    await drain({ ...LOCKED, entered_by: null }, () => ({ data: true, error: null }));
+
+    expect(fake.scores.get(ID)).toMatchObject({ strokes: 5, enteredBy: 'u1' });
+    expect(fake.syncQueue.has(ID)).toBe(false);
+  });
+});
+
 // K11-1 (#3042): a phone whose clock runs more than 5 minutes fast corrects a
 // hole that already has a score on the server. 0109 refuses the update, and the
 // refusal is not permanent, so the item used to retry until real time caught up

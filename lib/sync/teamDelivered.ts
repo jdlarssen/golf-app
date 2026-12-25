@@ -1,0 +1,31 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/lib/database.types';
+import { conflictRecordFor, type ConflictRecordInput } from './conflict';
+import type { ConflictRecord } from './db';
+
+/**
+ * The notice when the server kept another number than the one a queue sent
+ * (`conflictRecordFor` says when there is one). Shared by the web and app queues.
+ *
+ * #3174: the answer to a stroke the team lock refused looks like a newer number
+ * from another phone (0279), so this asks the database which it was. Every
+ * failure is «no»: the stroke is settled either way, and the player then gets
+ * the usual notice.
+ */
+export async function noticeForReplacedStroke(
+  client: SupabaseClient<Database>,
+  input: ConflictRecordInput,
+): Promise<ConflictRecord | null> {
+  const notice = conflictRecordFor(input);
+  if (!notice) return null;
+  try {
+    const { data } = await client.rpc('team_has_delivered', {
+      p_game_id: notice.gameId,
+      p_player: notice.userId,
+      p_hole: notice.holeNumber,
+    });
+    return data === true ? { ...notice, teamDelivered: true } : notice;
+  } catch {
+    return notice;
+  }
+}
