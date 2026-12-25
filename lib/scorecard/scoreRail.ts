@@ -85,6 +85,7 @@ export function formatUsesScoreRail(mode: GameMode): boolean {
     case 'acey_deucey':
     case 'shamble':
     case 'patsome':
+    case 'mini_cup':
       return true;
     case 'bingo_bango_bongo':
       return false;

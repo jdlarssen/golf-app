@@ -91,6 +91,34 @@ export function miniCupPairingOf(config: MiniCupConfig): MiniCupPairing {
 }
 
 /**
+ * Seats the players for a minicup. A player who has a seat keeps it; the others
+ * get the free ones in the order of the list, so a list nobody has touched is
+ * seats 1–4 from the top. A player past the fourth gets none.
+ *
+ * All four are one group on the course, so the flight is always 1. The two
+ * columns are set together or not at all (`game_players_team_flight_consistency`).
+ */
+export function seatMiniCupPlayers<T extends { team_number: number | null }>(
+  players: readonly T[],
+): (T & { team_number: number | null; flight_number: number | null })[] {
+  const taken = new Set<number>();
+  const kept = players.map(({ team_number: seat }) => {
+    if (seat === null || !isMiniCupSeat(seat) || taken.has(seat)) return null;
+    taken.add(seat);
+    return seat;
+  });
+  const free = [1, 2, 3, 4].filter((seat) => !taken.has(seat));
+  return players.map((player, i) => {
+    const seat = kept[i] ?? free.shift() ?? null;
+    return { ...player, team_number: seat, flight_number: seat === null ? null : 1 };
+  });
+}
+
+export function isMiniCupSeat(seat: number): boolean {
+  return Number.isInteger(seat) && seat >= 1 && seat <= MINI_CUP_PLAYERS;
+}
+
+/**
  * The setup from raw JSON, or `null` when it is not one the engine can play.
  *
  * The first version takes one shape only: the four matches above, on holes

@@ -75,6 +75,7 @@ describe('modeRequiresTeamNumber', () => {
     ['nines', 1, false],
     ['round_robin', 1, false],
     ['acey_deucey', 1, false],
+    ['mini_cup', 1, false],
     // Matchplay-familien — egen incomplete_sides-vakt eier team_number
     ['singles_matchplay', 1, false],
     ['fourball_matchplay', 2, false],

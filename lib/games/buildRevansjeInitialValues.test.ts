@@ -4,6 +4,7 @@ import {
   type RevansjeGameRow,
   type RevansjePlayerRow,
 } from './buildRevansjeInitialValues';
+import { buildMiniCupConfig } from './miniCup';
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
 
 // #1007 — prefill for revansje-flyten. Gjenbruker buildEditInitialValues
@@ -219,5 +220,27 @@ describe('buildRevansjeInitialValues — hull (#3198)', () => {
   it('et strekk som ikke kan velges, følger ikke med', () => {
     const result = buildRevansjeInitialValues(baseGame({ hole_from: 10, hole_to: 18 }), [player()]);
     expect(result.hole_rule).toBeUndefined();
+  });
+});
+
+// #3199: the seats are the organiser's draw, not rotation slots, so a rematch
+// has the same semifinals.
+describe('buildRevansjeInitialValues — mini_cup', () => {
+  it('oppsettet, regelen og plassene 1–4 følger med', () => {
+    const seats = [3, 1, 4, 2];
+    const result = buildRevansjeInitialValues(
+      baseGame({
+        game_mode: 'mini_cup',
+        mode_config: buildMiniCupConfig({ pairing: '14-23', tie: 'fewest_strokes' }),
+      }),
+      seats.map((team_number, i) => player({ user_id: `u${i}`, team_number })),
+    );
+
+    expect(result).toMatchObject({
+      game_mode: 'mini_cup',
+      mini_cup_pairing: '14-23',
+      mini_cup_tie: 'fewest_strokes',
+    });
+    expect(result.players?.map((p) => p.team_number)).toEqual(seats);
   });
 });
