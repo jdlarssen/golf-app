@@ -22,7 +22,7 @@
 --   12  the receipt is unique per player and league (what two sends at once
 --       meet: the second waits on this key and then finds it taken)
 -- A direct request as a signed-in player:
---   13  P reads the answers                              → 0 rows
+--   13  P reads the answers                              → 42501
 --   14  P reads the questionnaire row                    → 42501
 --   15  P reads receipts                                 → only their own
 --   16  M reads receipts                                 → 0 rows (P's is hidden)
@@ -33,7 +33,7 @@
 --   27  anon reads the answers                           → 42501
 --   28  anon runs submit_league_survey                   → 42501
 -- The global admin:
---   29  A reads the answers                              → 1 row
+--   29  A reads the answers                              → 42501
 --   30  A changes an answer                              → 42501
 -- Without a name:
 --   31  league_survey_answers has exactly the columns id, league_id, answers
@@ -43,6 +43,10 @@
 -- Account deletion:
 --   35  P's account is deleted: the receipt goes
 --   36  …the answer stays
+-- The two ways past the first check:
+--   37  M's other answer lands between the check and the receipt → already_answered
+--   38  …and leaves one receipt and one answer
+--   39  M is removed from the league and answers         → not_participant
 --
 -- Every probe and its check are separate statements (#1910).
 -- Run via: supabase test db (see supabase/tests/README.md)
@@ -52,7 +56,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(39);
 
 \ir fixtures/rls_helpers.psql
 
@@ -136,8 +140,8 @@ select col_is_pk('public', 'league_survey_receipts', array['league_id', 'user_id
 -- ═════════════════════════════════════════════════════════════════════════════
 select torny_rls.as_user(torny_rls.active_id());
 
-select is((select count(*)::int from public.league_survey_answers), 0,
-  'case 13: a player reads no answers, not even their own');
+select throws_ok($$ select * from public.league_survey_answers $$, '42501', null,
+  'case 13: a player CANNOT read answers, not even their own');
 select throws_ok($$ select * from public.league_surveys $$, '42501', null,
   'case 14: a player CANNOT read the questionnaire row');
 select results_eq(
@@ -193,7 +197,8 @@ select throws_ok(
 -- ═════════════════════════════════════════════════════════════════════════════
 select torny_rls.as_service();
 select torny_rls.as_user(torny_rls.admin_id());
-select is((select count(*)::int from public.league_survey_answers), 1, 'case 29: the admin reads the answers');
+select throws_ok($$ select * from public.league_survey_answers $$, '42501', null,
+  'case 29: the admin CANNOT read whole answers past the page');
 select throws_ok($$ update public.league_survey_answers set answers = '{}' $$, '42501', null,
   'case 30: the admin CANNOT change an answer');
 
@@ -211,7 +216,7 @@ select results_eq(
 select columns_are('public', 'league_survey_receipts', array['league_id', 'user_id'],
   'case 33: a receipt holds no time and no answer');
 select columns_are('public', 'league_surveys',
-  array['league_id', 'question_set', 'opened_at', 'closes_at', 'reminder_sent_at'],
+  array['league_id', 'question_set', 'opened_at', 'closes_at', 'reminder_sent_at', 'sending_since'],
   'case 34: the questionnaire row points at no user');
 
 -- ═════════════════════════════════════════════════════════════════════════════
@@ -224,6 +229,37 @@ select is(
 select is(
   (select count(*)::int from public.league_survey_answers where league_id = torny_rls.ls_open()),
   1, 'case 36: the answer stays');
+
+-- ═════════════════════════════════════════════════════════════════════════════
+-- The two ways past the first check
+-- ═════════════════════════════════════════════════════════════════════════════
+-- Two sends at once cannot be run in one session. The trigger puts the other
+-- send's receipt in after the check and before the insert, which is what the
+-- slower of the two meets.
+savepoint race;
+create function torny_rls.ls_other_send() returns trigger language plpgsql as $$
+  begin
+    if pg_trigger_depth() = 1 then
+      insert into public.league_survey_receipts values (new.league_id, new.user_id);
+      insert into public.league_survey_answers (league_id, answers) values (new.league_id, '{"league_satisfaction": 2}');
+    end if;
+    return new;
+  end $$;
+create trigger ls_other_send before insert on public.league_survey_receipts
+  for each row execute function torny_rls.ls_other_send();
+delete from public.league_survey_answers where league_id = torny_rls.ls_open();
+select is(
+  public.submit_league_survey(torny_rls.ls_open(), torny_rls.flightmate_id(), '{"league_satisfaction": 5}'),
+  'already_answered', 'case 37: the slower of two sends at once is refused');
+select is(torny_rls.ls_counts(torny_rls.ls_open()), '1/1',
+  'case 38: the slower send left neither a receipt nor an answer');
+rollback to savepoint race;
+
+delete from public.league_players
+ where league_id = torny_rls.ls_open() and user_id = torny_rls.flightmate_id();
+select is(
+  public.submit_league_survey(torny_rls.ls_open(), torny_rls.flightmate_id(), '{"league_satisfaction": 5}'),
+  'not_participant', 'case 39: someone removed from the league is refused');
 
 select * from finish();
 

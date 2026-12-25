@@ -34,6 +34,9 @@ create table public.league_surveys (
   opened_at        timestamptz not null default now(),
   closes_at        timestamptz not null,
   reminder_sent_at timestamptz null,
+  -- Set while notices go out, so two taps never send at the same time. Older
+  -- than two minutes means the server stopped (lib/notifications/leagueSurveyNotices.ts).
+  sending_since    timestamptz null,
   constraint league_surveys_window check (closes_at > opened_at)
 );
 
@@ -78,18 +81,16 @@ create table public.league_survey_answers (
 );
 
 comment on table public.league_survey_answers is
-  '#3044 (0277): svarene, uten navn. Ingen brukerkolonne og ingen tidskolonne med vilje. Skrives bare av submit_league_survey; bare global admin leser.';
+  '#3044 (0277): svarene, uten navn. Ingen brukerkolonne og ingen tidskolonne med vilje. Skrives bare av submit_league_survey; bare tjenesterollen leser.';
 
 create index league_survey_answers_league_id_idx on public.league_survey_answers (league_id);
 
 alter table public.league_survey_answers enable row level security;
 
-create policy "league survey answers read admin"
-  on public.league_survey_answers for select to authenticated
-  using ((select public.is_admin()));
-
+-- No policy and no grant: nobody signed in reads a row, the global admin
+-- included. The admin's page reads through the service role and shows the
+-- answers per question.
 revoke all on table public.league_survey_answers from public, anon, authenticated;
-grant select on table public.league_survey_answers to authenticated;
 grant select, insert, update, delete on table public.league_survey_answers to service_role;
 
 -- ── 4. Answer ───────────────────────────────────────────────────────────────
@@ -121,8 +122,8 @@ as $function$
       return 'already_answered';
     end if;
 
-    -- Holds the row, so a questionnaire that is taken back at the same moment
-    -- (a send where nothing landed) waits for this answer or refuses it.
+    -- Holds the row, so a league that is deleted at the same moment waits for
+    -- this answer or refuses it.
     perform 1 from public.league_surveys s
       where s.league_id = p_league_id and s.closes_at > now()
         for share;

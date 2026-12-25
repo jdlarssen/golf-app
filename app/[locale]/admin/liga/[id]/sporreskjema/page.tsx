@@ -15,8 +15,11 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { getServerClient } from '@/lib/supabase/server';
 import { first } from '@/lib/url/searchParams';
 import { isUuid } from '@/lib/url/isUuid';
-import { remindLeagueSurveyAction, sendLeagueSurveyAction } from './actions';
+import { finishLeagueSurveySendAction, remindLeagueSurveyAction, sendLeagueSurveyAction } from './actions';
 import { SurveyResults } from './SurveyResults';
+
+/** The actions here tell every player in the league. `SENDING_LEASE_MS` must stay longer. */
+export const maxDuration = 60;
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<Record<'notice' | 'count' | 'error', string | string[] | undefined>>;
@@ -51,7 +54,7 @@ function BeforeSending({ leagueId, view, t, tSurvey }: {
   tSurvey: Awaited<ReturnType<typeof getTranslations<'leagueSurvey'>>>;
 }) {
   const count = view.recipients;
-  const blocked = view.leagueStatus === 'draft' ? 'notStarted' : count === 0 ? 'noRecipients' : null;
+  const blocked = !view.canSend ? 'notFinished' : count === 0 ? 'noRecipients' : null;
   return (
     <>
       <Card className="mb-7">
@@ -88,14 +91,14 @@ function BeforeSending({ leagueId, view, t, tSurvey }: {
   );
 }
 
-/** After: how many have answered, the deadline, and the one reminder. */
+/** After: how many have answered, the deadline, the rest of a send that stopped, and the one reminder. */
 function AfterSending({ leagueId, view, survey, t }: {
   leagueId: string;
   view: AdminSurvey;
   survey: NonNullable<AdminSurvey['survey']>;
   t: T;
 }) {
-  const { closesAt, isOpen, remindedAt } = survey;
+  const { closesAt, isOpen, remindedAt, waiting } = survey;
   const canRemind = isOpen && remindedAt === null && view.answered < view.recipients;
   return (
     <Card className="mb-7">
@@ -105,6 +108,15 @@ function AfterSending({ leagueId, view, survey, t }: {
       <p className="mt-1 text-sm text-muted">
         {t(isOpen ? 'openUntil' : 'closedOn', { closesAt: Date.parse(closesAt) })}
       </p>
+      {waiting > 0 && (
+        <form action={finishLeagueSurveySendAction} className="mt-4" data-testid="survey-waiting">
+          <input type="hidden" name="league_id" value={leagueId} />
+          <p className="mb-3 text-sm leading-normal text-text">{t('waiting', { count: waiting })}</p>
+          <SubmitButton className="w-full" pendingLabel={t('sending')} data-testid="survey-finish">
+            {t('finishButton')}
+          </SubmitButton>
+        </form>
+      )}
       {canRemind && (
         <form action={remindLeagueSurveyAction} className="mt-4">
           <input type="hidden" name="league_id" value={leagueId} />

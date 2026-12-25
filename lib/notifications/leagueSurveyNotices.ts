@@ -2,8 +2,15 @@ import 'server-only';
 import type { getAdminClient } from '@/lib/supabase/admin';
 import { firstName } from '@/lib/firstName';
 import { formatOsloDateTimeLocal, parseOsloDateTimeLocal } from '@/lib/games/gamePayload';
-import { listSurveyReceipts, listSurveyRecipients } from '@/lib/league/leagueSurveyStore';
-import { LEAGUE_SURVEY, SURVEY_OPEN_DAYS } from '@/lib/league/survey';
+import {
+  isSending,
+  listSurveyNotices,
+  listSurveyReceipts,
+  listSurveyRecipients,
+  noticesDue,
+  SENDING_LEASE_MS,
+} from '@/lib/league/leagueSurveyStore';
+import { canSendSurvey, LEAGUE_SURVEY, SURVEY_OPEN_DAYS } from '@/lib/league/survey';
 import { sendLeagueSurveyNotification } from '@/lib/mail/leagueSurveyNotification';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { chunkIds } from './inboxReads';
@@ -15,8 +22,11 @@ import type { NotificationPayload } from './types';
 // someone taps.
 //
 // The row in `league_surveys` is the lock against sending twice (its primary
-// key is the league), and `reminder_sent_at` is the lock for the reminder. Both
-// are taken before anything is sent, and given back when nothing landed.
+// key is the league), and `reminder_sent_at` is the lock for the reminder.
+// Neither is ever given back: a player may have answered in the meantime.
+// Who has been told is read from the inbox rows, so a send that stopped halfway
+// is finished by `finishLeagueSurveySend`. `sending_since` keeps two sends from
+// running at the same time.
 //
 // Unlike the round's messages, the mail goes to everyone who is away, with a
 // push device or not: an older app has no screen for the questionnaire, and the
@@ -36,12 +46,14 @@ export type SurveySendResult =
   | {
       ok: false;
       error:
-        | 'not_started'
+        | 'not_finished'
         | 'no_recipients'
         | 'already_sent'
-        /** The reminder: nothing has been sent, or the deadline has passed. */
+        /** Another send is under way. */
+        | 'sending'
+        /** Nothing has been sent, or the deadline has passed. */
         | 'not_open'
-        /** The lock was taken, no varsel landed, and the lock was given back. */
+        /** No varsel landed. The rest can be sent again. */
         | 'nothing_landed';
     };
 
@@ -55,74 +67,108 @@ export function surveyClosesAt(now: number): string {
 /** Opens the questionnaire and tells every player. Throws on a failed read or write. */
 export async function openLeagueSurvey(admin: AdminClient, leagueId: string, now: number): Promise<SurveySendResult> {
   const league = await readLeague(admin, leagueId);
-  if (league.status === 'draft') return { ok: false, error: 'not_started' };
+  if (!canSendSurvey(league.status)) return { ok: false, error: 'not_finished' };
   const recipients = await listSurveyRecipients(admin, leagueId);
   if (recipients.length === 0) return { ok: false, error: 'no_recipients' };
 
-  const closesAt = surveyClosesAt(now);
-  const { error } = await admin
+  const at = new Date(now).toISOString();
+  const { data: survey, error } = await admin
     .from('league_surveys')
     .insert({
       league_id: leagueId,
       question_set: LEAGUE_SURVEY.id,
-      opened_at: new Date(now).toISOString(),
-      closes_at: closesAt,
+      opened_at: at,
+      closes_at: surveyClosesAt(now),
+      sending_since: at,
     })
-    .select('league_id')
+    .select('closes_at, reminder_sent_at')
     .single();
   if (error?.code === UNIQUE_VIOLATION) return { ok: false, error: 'already_sent' };
   if (error) throw new Error(`${LOG_PREFIX} open: ${error.message}`);
-
-  const result = await tellPlayers(admin, recipients, {
-    league_id: leagueId,
-    league_name: league.name,
-    closes_at: closesAt,
-    reminder: false,
-  });
-  if (result.sent > 0) return { ok: true, ...result };
-
-  expectAffected(
-    await admin.from('league_surveys').delete().eq('league_id', leagueId).select('league_id'),
-    `${LOG_PREFIX} release`,
-  );
-  return { ok: false, error: 'nothing_landed' };
+  return deliver(admin, leagueId, league.name, survey);
 }
 
 /** Reminds, once, the players who have not answered. Throws on a failed read or write. */
 export async function remindLeagueSurvey(admin: AdminClient, leagueId: string, now: number): Promise<SurveySendResult> {
   const league = await readLeague(admin, leagueId);
+  const [players, receipts, current] = await Promise.all([
+    listSurveyRecipients(admin, leagueId),
+    listSurveyReceipts(admin, leagueId),
+    readSurvey(admin, leagueId),
+  ]);
+  const refused = whyNotNow(current, now) ?? (current?.reminder_sent_at ? 'already_sent' : null);
+  if (refused) return { ok: false, error: refused };
+  if (players.every((id) => receipts.has(id))) return { ok: false, error: 'no_recipients' };
+
   const at = new Date(now).toISOString();
-  const { data: claimed, error } = await admin
+  const { data, error } = await admin
     .from('league_surveys')
-    .update({ reminder_sent_at: at })
+    .update({ reminder_sent_at: at, sending_since: at })
     .eq('league_id', leagueId)
     .is('reminder_sent_at', null)
     .gt('closes_at', at)
-    .select('closes_at');
+    .or(leaseIsFree(now))
+    .select('closes_at, reminder_sent_at');
   if (error) throw new Error(`${LOG_PREFIX} claim reminder: ${error.message}`);
-  const survey = claimed?.[0];
-  if (!survey) return { ok: false, error: await whyNoReminder(admin, leagueId) };
+  const survey = data[0];
+  // Someone else took it between the read and the write.
+  if (!survey) return { ok: false, error: 'sending' };
+  return deliver(admin, leagueId, league.name, survey);
+}
 
-  let result = { sent: 0, mailed: 0 };
-  let recipients: string[] = [];
+/** Goes on with a send that stopped halfway: only those who have not been told. Throws on a failed read or write. */
+export async function finishLeagueSurveySend(
+  admin: AdminClient,
+  leagueId: string,
+  now: number,
+): Promise<SurveySendResult> {
+  const league = await readLeague(admin, leagueId);
+  const refused = whyNotNow(await readSurvey(admin, leagueId), now);
+  if (refused) return { ok: false, error: refused };
+
+  const at = new Date(now).toISOString();
+  const { data, error } = await admin
+    .from('league_surveys')
+    .update({ sending_since: at })
+    .eq('league_id', leagueId)
+    .gt('closes_at', at)
+    .or(leaseIsFree(now))
+    .select('closes_at, reminder_sent_at');
+  if (error) throw new Error(`${LOG_PREFIX} claim rest: ${error.message}`);
+  const survey = data[0];
+  if (!survey) return { ok: false, error: 'sending' };
+  return deliver(admin, leagueId, league.name, survey);
+}
+
+const leaseIsFree = (now: number) =>
+  `sending_since.is.null,sending_since.lte.${new Date(now - SENDING_LEASE_MS).toISOString()}`;
+
+/** Tells everyone who still has a notice coming. The caller has taken `sending_since`; it is given back here. */
+async function deliver(
+  admin: AdminClient,
+  leagueId: string,
+  leagueName: string,
+  survey: { closes_at: string; reminder_sent_at: string | null },
+): Promise<SurveySendResult> {
   try {
     // Read after the claim, so a player who has just answered is left alone.
-    const [players, receipts] = await Promise.all([
+    const [players, receipts, notices] = await Promise.all([
       listSurveyRecipients(admin, leagueId),
       listSurveyReceipts(admin, leagueId),
+      listSurveyNotices(admin, leagueId),
     ]);
-    recipients = players.filter((id) => !receipts.has(id));
-    result = await tellPlayers(admin, recipients, {
-      league_id: leagueId,
-      league_name: league.name,
-      closes_at: survey.closes_at,
-      reminder: true,
-    });
+    const due = noticesDue(players, receipts, notices, survey.reminder_sent_at);
+    if (due.invites.length + due.reminders.length === 0) return { ok: false, error: 'no_recipients' };
+
+    const payload = { league_id: leagueId, league_name: leagueName, closes_at: survey.closes_at };
+    const invites = await tellPlayers(admin, due.invites, { ...payload, reminder: false });
+    const reminders = await tellPlayers(admin, due.reminders, { ...payload, reminder: true });
+    const sent = invites.sent + reminders.sent;
+    if (sent === 0) return { ok: false, error: 'nothing_landed' };
+    return { ok: true, sent, mailed: invites.mailed + reminders.mailed };
   } finally {
-    if (result.sent === 0) await releaseReminder(admin, leagueId);
+    await releaseLease(admin, leagueId);
   }
-  if (result.sent > 0) return { ok: true, ...result };
-  return { ok: false, error: recipients.length === 0 ? 'no_recipients' : 'nothing_landed' };
 }
 
 async function readLeague(admin: AdminClient, leagueId: string): Promise<{ name: string; status: string }> {
@@ -131,44 +177,52 @@ async function readLeague(admin: AdminClient, leagueId: string): Promise<{ name:
   return data;
 }
 
-async function whyNoReminder(admin: AdminClient, leagueId: string): Promise<'already_sent' | 'not_open'> {
+type SurveyRow = { closes_at: string; reminder_sent_at: string | null; sending_since: string | null };
+
+async function readSurvey(admin: AdminClient, leagueId: string): Promise<SurveyRow | null> {
   const { data, error } = await admin
     .from('league_surveys')
-    .select('reminder_sent_at')
+    .select('closes_at, reminder_sent_at, sending_since')
     .eq('league_id', leagueId)
     .maybeSingle();
   if (error) throw new Error(`${LOG_PREFIX} read: ${error.message}`);
-  return data?.reminder_sent_at ? 'already_sent' : 'not_open';
+  return data;
 }
 
-/** Never throws: it runs while another error may be on its way out. */
-async function releaseReminder(admin: AdminClient, leagueId: string): Promise<void> {
+function whyNotNow(survey: SurveyRow | null, now: number): 'not_open' | 'sending' | null {
+  if (!survey || Date.parse(survey.closes_at) <= now) return 'not_open';
+  return isSending(survey.sending_since, now) ? 'sending' : null;
+}
+
+/** Never throws: another error may be on its way out. A lease that is left behind runs out by itself. */
+async function releaseLease(admin: AdminClient, leagueId: string): Promise<void> {
   try {
     expectAffected(
-      await admin
-        .from('league_surveys')
-        .update({ reminder_sent_at: null })
-        .eq('league_id', leagueId)
-        .select('league_id'),
-      `${LOG_PREFIX} release reminder`,
+      await admin.from('league_surveys').update({ sending_since: null }).eq('league_id', leagueId).select('league_id'),
+      `${LOG_PREFIX} release`,
     );
   } catch (err) {
-    console.error(`[${LOG_PREFIX}] reminder release failed`, { leagueId, err });
+    console.error(`[${LOG_PREFIX}] release failed`, { leagueId, err });
   }
 }
 
-/** The varsel to each player, then the mail to those who are away. One failure never stops the others. */
+/**
+ * The varsel to each player, and the mail to those who are away, a batch at a
+ * time: a send that stops loses at most one batch of mails. One failure never
+ * stops the others.
+ */
 async function tellPlayers(
   admin: AdminClient,
   recipients: readonly string[],
   payload: NotificationPayload<'league_survey'>,
 ): Promise<{ sent: number; mailed: number }> {
   let sent = 0;
-  const away: string[] = [];
+  let mailed = 0;
   for (const batch of chunkIds(recipients, SEND_BATCH)) {
     const results = await Promise.allSettled(
       batch.map((userId) => notify({ userId, kind: 'league_survey', payload })),
     );
+    const away: string[] = [];
     results.forEach((r, i) => {
       if (r.status === 'rejected' || r.value.inserted === false) {
         console.error(`[${LOG_PREFIX}] varsel to ${batch[i]} did not land`, r.status === 'rejected' ? r.reason : '');
@@ -177,8 +231,9 @@ async function tellPlayers(
       sent += 1;
       if (r.value.shouldAlsoSendMail) away.push(batch[i]!);
     });
+    mailed += await mailAwayPlayers(admin, away, payload);
   }
-  return { sent, mailed: await mailAwayPlayers(admin, away, payload) };
+  return { sent, mailed };
 }
 
 type MailUser = { id: string; email: string | null; name: string | null; locale: string | null };

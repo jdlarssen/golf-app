@@ -6188,6 +6188,7 @@
       "confirmTitle": "Slett «{name}»?",
       "roundCount": "{count, plural, one {# runde} other {# runder}} og tilhørende vinduer",
       "playerCount": "{count, plural, one {# deltaker} other {# deltakere}}",
+      "surveyAnswerCount": "{count, plural, one {# svar} other {# svar}} på spørreskjemaet",
       "flightNote": "{count, plural, one {# flight} other {# flights}} forblir som frittstående spill (liga-koblingen fjernes).",
       "cannotUndo": "Handlingen kan ikke angres.",
       "deleteButton": "Slett ligaen for alltid",
@@ -8952,14 +8953,17 @@
     "progress": "Spørsmål {current} av {total}",
     "minutesLeft": "{minutes, plural, =0 {Under 1 min igjen} other {Omtrent # min igjen}}",
     "required": "Må besvares",
+    "clear": "Fjern svaret",
     "back": "Tilbake",
     "next": "Neste",
     "submit": "Send svarene",
     "submitting": "Sender",
+    "signIn": "Logg inn",
     "finalNote": "Du kan ikke endre svarene etter at du har sendt dem.",
     "errors": {
       "required": "Velg et svar før du går videre.",
-      "failed": "Svarene ble ikke lagret. Prøv igjen."
+      "failed": "Svarene ble ikke lagret. Prøv igjen.",
+      "signed_out": "Du er logget ut, og svarene er ikke sendt. Logg inn, så ligger de her fortsatt."
     },
     "receipt": {
       "title": "Takk for svarene!",
@@ -9025,7 +9029,7 @@
     "sendBody": "{count, plural, one {Deltakeren får et varsel} other {Alle # deltakerne får et varsel}}. De som ikke er inne i Tørny akkurat nå, får e-post også. Skjemaet er åpent i {days} dager.",
     "sendButton": "Send til {count, plural, one {# deltaker} other {# deltakere}}",
     "sending": "Sender",
-    "notStarted": "Du kan sende skjemaet når ligaen har startet.",
+    "notFinished": "Du kan sende skjemaet når ligaen er avsluttet.",
     "noRecipients": "Ingen deltakere har en konto å svare fra.",
     "questionsHeading": "Spørsmålene",
     "kinds": {
@@ -9035,6 +9039,8 @@
     "answered": "{answered} av {total} har svart",
     "openUntil": "Åpent til {closesAt, date, ::dMMMM}",
     "closedOn": "Fristen gikk ut {closesAt, date, ::dMMMM}",
+    "waiting": "{count, plural, one {# deltaker har} other {# deltakere har}} ikke fått varselet.",
+    "finishButton": "Send til resten",
     "remindButton": "Send påminnelse",
     "remindHelp": "Går bare til dem som ikke har svart. Du kan sende den én gang.",
     "remindedOn": "Påminnelse sendt {sentAt, date, ::dMMMM}",
@@ -9046,11 +9052,12 @@
       "reminded": "Påminnelsen er sendt til {count, plural, one {# deltaker} other {# deltakere}}."
     },
     "errors": {
-      "not_started": "Ligaen må starte før du kan sende skjemaet.",
+      "not_finished": "Avslutt ligaen før du sender skjemaet.",
       "no_recipients": "Det er ingen å sende til.",
       "already_sent": "Dette er alt sendt.",
+      "sending": "Skjemaet sendes nå. Vent to minutter og se her igjen.",
       "not_open": "Skjemaet er ikke åpent.",
-      "nothing_landed": "Ingen varsler kom fram. Prøv igjen.",
+      "nothing_landed": "Ingen varsler kom fram. Trykk «Send til resten» for å prøve igjen.",
       "failed": "Noe gikk galt. Se om det står som sendt før du prøver igjen."
     }
   }
