@@ -101,6 +101,21 @@ describe('moveGameAction', () => {
     expect(revalidateTagMock).toHaveBeenCalledWith(`game-${GAME}`, { expire: 0 });
   });
 
+  // #3174: the matches on a cup card keep a start time of their own, and the
+  // cron starts what is due. Left behind, they would start before the card.
+  it('moves the matches that read the card with it, in the same write', async () => {
+    await move({ day: later, time: '10:00' }, [
+      scheduledAt(soon),
+      { data: [{ id: 'match-1' }, { id: GAME }, { id: 'match-2' }], error: null },
+    ]);
+
+    expect(updates()).toHaveLength(1);
+    expect(supabaseMock.__fromCalls.filter((c) => c.method === 'or').map((c) => c.args)).toEqual([
+      [`id.eq.${GAME},source_game_id.eq.${GAME}`],
+    ]);
+    expect(revalidateTagMock.mock.calls.map(([tag]) => tag).sort()).toEqual(['game-g1', 'game-match-1', 'game-match-2']);
+  });
+
   it('with the switch off it moves the round and tells nobody; an admin lands on the desk', async () => {
     isAdmin = true;
     const url = await move({ day: later, time: '10:00' }, [
@@ -177,9 +192,12 @@ describe('moveGameAction', () => {
     expect(updates()).toHaveLength(0);
 
     // … or between the read and the write: the lock matches no row.
-    expect(
-      await move({ day: later, time: '10:00', notify: '1' }, [scheduledAt(soon), { data: [], error: null }]),
-    ).toBe(`/games/${GAME}?error=not_editable`);
+    // A match on the card that has not started yet does not hide it.
+    for (const data of [[], [{ id: 'match-1' }]]) {
+      expect(
+        await move({ day: later, time: '10:00', notify: '1' }, [scheduledAt(soon), { data, error: null }]),
+      ).toBe(`/games/${GAME}?error=not_editable`);
+    }
     expect(notifyGameMovedMock).not.toHaveBeenCalled();
     expect(revalidateTagMock).not.toHaveBeenCalled();
   });
