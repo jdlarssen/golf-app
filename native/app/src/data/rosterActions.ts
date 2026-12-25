@@ -159,6 +159,8 @@ interface GameGateRow {
   mode_config: { team_size?: number } | null;
   /** #3105: rundens tee. `setPlayerTee` lagrer den som `null` (ikke et unntak). */
   tee_box_id: string | null;
+  /** #3174: matchen leser slagene fra denne runden. */
+  source_game_id: string | null;
 }
 
 /**
@@ -181,7 +183,7 @@ async function loadGame(
 ): Promise<{ row: GameGateRow } | { error: RosterActionResult }> {
   const { data, error } = await supabase
     .from('games')
-    .select('status, tournament_id, game_mode, mode_config, tee_box_id')
+    .select('status, tournament_id, game_mode, mode_config, tee_box_id, source_game_id')
     // #1954 D2: bak en knapp; ett tidstak, ikke fire (postgrest prøver en GET
     // med nettfeil på nytt etter 1 + 2 + 4 s).
     .retry(false)
@@ -455,6 +457,7 @@ function addFailureFor(
   if (status === 404) return 'not-found';
   if (status === 409) {
     if (body.error === 'game_locked') return 'roster-locked';
+    if (body.error === 'cup_roster_locked') return 'cup-roster-locked';
     if (body.error === 'game_full') return 'roster-full';
     // Venne-/klubbporten. Samme setning som når RLS nekter: du har ikke lov.
     if (body.error === 'invite_not_allowed') return 'rls-denied';
@@ -603,6 +606,33 @@ export async function setPlayerTeam(
 }
 
 /**
+ * #3174: hvor teen til en spiller skrives. Matchene som leser slagene fra
+ * runden, fryser handicap fra sine egne rader, så de får den i samme skriving.
+ * En slik match endres aldri alene.
+ */
+async function teeTargets(
+  gameId: string,
+  game: GameGateRow,
+): Promise<{ ids: string[] } | { error: RosterActionResult }> {
+  if (game.source_game_id) return { error: failed('cup-roster-locked') };
+  if (game.tournament_id === null) return { ids: [gameId] };
+  const { data, error } = await supabase
+    .from('games')
+    .select('id')
+    .retry(false)
+    .eq('source_game_id', gameId)
+    .eq('status', 'scheduled');
+  if (error) return { error: failed('db', error.message) };
+  return { ids: [gameId, ...data.map((match) => match.id)] };
+}
+
+/** `afterWrite` for hele bunten. */
+async function afterTeeWrite(ids: readonly string[]): Promise<RosterActionResult> {
+  await Promise.all(ids.map((id) => refreshWebCache(id)));
+  return done(false);
+}
+
+/**
  * #3097 tillegg 2: «Endre tee» for én spiller under «Styr spillere», bare på en
  * planlagt runde (handicapene fryses ved start). Kategorien klemmes til det
  * rundens tee rater (`clampGenderToTee`, #2437), og om noe skal skrives avgjør
@@ -623,6 +653,8 @@ export async function setPlayerTeeGender(
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
   if (game.row.status !== 'scheduled') return failed('roster-locked');
+  const targets = await teeTargets(gameId, game.row);
+  if ('error' in targets) return targets.error;
 
   const { data: row, error } = await supabase
     .from('game_players')
@@ -653,12 +685,12 @@ export async function setPlayerTeeGender(
     await supabase
       .from('game_players')
       .update({ tee_gender: patch.tee_gender })
-      .eq('game_id', gameId)
+      .in('game_id', targets.ids)
       .eq('user_id', playerUserId)
       .select('user_id'),
     'setPlayerTeeGender',
   );
-  if (updated.ok) return afterWrite(gameId, done(false));
+  if (updated.ok) return afterTeeWrite(targets.ids);
   if (updated.error !== 'no-rows') return failed(updated.error, updated.message);
   // 0 rader: står raden alt i målet, er det gjort, og cachen tømmes. Ellers er
   // det et avslag, og det finnes ingenting å tømme.
@@ -692,6 +724,8 @@ export async function setPlayerTee(
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
   if (game.row.status !== 'scheduled') return failed('roster-locked');
+  const targets = await teeTargets(gameId, game.row);
+  if ('error' in targets) return targets.error;
 
   const wanted = teeBoxId === game.row.tee_box_id ? null : teeBoxId;
 
@@ -710,12 +744,12 @@ export async function setPlayerTee(
     await supabase
       .from('game_players')
       .update({ tee_box_id: wanted })
-      .eq('game_id', gameId)
+      .in('game_id', targets.ids)
       .eq('user_id', playerUserId)
       .select('user_id'),
     'setPlayerTee',
   );
-  if (updated.ok) return afterWrite(gameId, done(false));
+  if (updated.ok) return afterTeeWrite(targets.ids);
   if (updated.error !== 'no-rows') return failed(updated.error, updated.message);
   // 0 rader: står raden alt i målet, er det gjort, og cachen tømmes. Ellers er
   // det et avslag, og det finnes ingenting å tømme.
