@@ -22,7 +22,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(52);
+select plan(53);
 
 \ir fixtures/rls_helpers.psql
 
@@ -122,6 +122,9 @@ select is(torny_rls.set_club_req($$status = 'pending'$$), torny_rls.club_closed(
 select is(torny_rls.set_club_req($$status = 'approved'$$), torny_rls.club_closed(), 'club: nor is it approved');
 select throws_ok($$select public.decide_join_request(torny_rls.club_req(), true)$$, 'P0001', 'already_decided',
   'club: decide_join_request answers that it is decided');
+-- Two sessions do not fit in one test file, so this holds on to the lock itself.
+select matches(pg_get_functiondef('public.decide_join_request(uuid, boolean)'::regprocedure),
+  'where id = p_request_id\s+(--[^\n]*\s+)?for update;', 'club: decide_join_request locks the request while it decides');
 
 -- ── Club, withdrawn ─────────────────────────────────────────────────────────
 select torny_rls.as_service();
