@@ -12,6 +12,7 @@ import {
   transferCaptaincyCore,
   type AddTeamMemberError,
   type AttachTeamResult,
+  type ManageTeammateError,
   type TransferCaptaincyResult,
 } from '@/lib/games/teamDashboardCore';
 import { isUuid } from '@/lib/url/isUuid';
@@ -44,7 +45,8 @@ import { isUuid } from '@/lib/url/isUuid';
 //        400 bad_request                 — kroppen
 //        401 unauthorized                — ingen gyldig token, eller not_authed
 //        403 teammate_not_friend         — `add` med en du ikke er venn med
-//        404 not_found                   — ikke ditt lag, din forespørsel eller runden
+//        404 not_found                   — ikke ditt lag, din forespørsel eller runden,
+//                                          eller raden er endret (`team_changed`)
 //        409 game_locked | signup_closed | profile_incomplete | not_approved
 //            | captain_is_guest | team_unknown | team_full | already_registered
 //        500 db_error
@@ -58,6 +60,7 @@ type PostBody =
 
 type TeamPageError =
   | AddTeamMemberError
+  | ManageTeammateError
   | Extract<AttachTeamResult, { ok: false }>['error']
   | Extract<TransferCaptaincyResult, { ok: false }>['error'];
 
@@ -191,7 +194,9 @@ function failure(error: TeamPageError) {
     case 'teammate_not_friend':
       return NextResponse.json({ error }, { status: 403 });
     case 'not_found':
-      return NextResponse.json({ error }, { status: 404 });
+    // #3192: installed apps read 404 as «Laget har endret seg», which is this.
+    case 'team_changed':
+      return NextResponse.json({ error: 'not_found' }, { status: 404 });
     case 'game_locked':
     case 'signup_closed':
     case 'profile_incomplete':

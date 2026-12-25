@@ -28,13 +28,15 @@ import {
   readProfileGate,
   resolveTeamSize,
   SHORT_ID_PATTERN,
+  type AcceptDeclineError,
   type AcceptDeclineResult,
 } from '@/lib/games/teamRegistrationCore';
 import { flightForTeam, type TeamPlayer } from '@/lib/games/teamScope';
+import { wasTurnedDown } from '@/lib/games/turnedDown';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { notify } from '@/lib/notifications/notify';
 import { notifyInvitedToTeam } from '@/lib/notifications/notifyInvitedToTeam';
-import { expectAffected } from '@/lib/supabase/affectedRows';
+import { expectAffected, NoRowsAffectedError } from '@/lib/supabase/affectedRows';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
 import { displayNameForOthers } from '@/lib/users/displayName';
@@ -55,6 +57,14 @@ type RequestStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
  * belongs to (#1343).
  */
 export type AttachTeamResult = AcceptDeclineResult | { ok: false; error: 'team_unknown' };
+
+/**
+ * What the captain's «Fjern fra laget» and «Send på nytt» can answer. #3192:
+ * `team_changed` — the teammate's row is not what the captain saw, and nothing
+ * was done.
+ */
+export type ManageTeammateError = AcceptDeclineError | 'team_changed';
+export type ManageTeammateResult = { ok: true } | { ok: false; error: ManageTeammateError };
 
 /**
  * #2358: the captain hands the captaincy to a teammate.
@@ -157,26 +167,13 @@ async function loadOwnTeamChild(
 }
 
 /**
- * #3192: turned down by somebody else than the teammate. A rejection in a game
- * stands, and the row is what says so: the captain never deletes it. A no from
- * the teammate is theirs, and that row makes room for another friend.
- */
-function wasTurnedDown(row: {
-  user_id: string;
-  status: RequestStatus;
-  decided_by_user_id: string | null;
-}): boolean {
-  return row.status === 'rejected' && row.decided_by_user_id !== row.user_id;
-}
-
-/**
- * The captain removes a teammate before the start: the roster row and the
- * child request go, and the teammate is told.
+ * The captain removes a teammate before the start: the child request and the
+ * roster row go, and the teammate is told. Whole or not at all (#3192).
  */
 export async function removeTeamMemberCore(
   userId: string,
   input: { shortId: string; requestId: string },
-): Promise<AcceptDeclineResult> {
+): Promise<ManageTeammateResult> {
   if (!SHORT_ID_PATTERN.test(input.shortId)) {
     return { ok: false, error: 'not_found' };
   }
@@ -209,9 +206,29 @@ export async function removeTeamMemberCore(
   }
 
   const admin = getAdminClient();
-  // #2223: the roster row goes first. A failed delete answers db_error with
-  // the request still in place, so the captain can try again. Only the row on
-  // the captain's team: a teammate who said no may have a seat of their own.
+  // #3192: the request goes first, and only as it was read. 0 rows means the
+  // teammate answered or the organiser decided in the meantime: the seat stays.
+  let whole;
+  try {
+    [whole] = expectAffected(
+      await admin
+        .from('game_registration_requests')
+        .delete()
+        .eq('id', child.id)
+        .eq('team_request_id', child.team_request_id)
+        .eq('status', child.status)
+        .select('*'),
+      'removeTeamMember',
+    );
+  } catch (deleteReqError) {
+    if (deleteReqError instanceof NoRowsAffectedError) {
+      return { ok: false, error: 'team_changed' };
+    }
+    console.error('[removeTeamMember] request delete failed', deleteReqError);
+    return { ok: false, error: 'db_error' };
+  }
+  // Only the row on the captain's team: a teammate who said no may have a seat
+  // of their own.
   const removed = await deleteTeamRosterRow({
     gameId: game.id,
     captainUserId: userId,
@@ -219,22 +236,18 @@ export async function removeTeamMemberCore(
     context: 'removeTeamMember',
   });
   if (removed !== 'ok') {
-    return { ok: false, error: 'db_error' };
-  }
-  try {
-    expectAffected(
-      await admin
-        .from('game_registration_requests')
-        .delete()
-        .eq('id', child.id)
-        .eq('team_request_id', child.team_request_id)
-        // #3192: as it was read, so a rejection in the meantime stays.
-        .eq('status', child.status)
-        .select('id'),
-      'removeTeamMember',
-    );
-  } catch (deleteReqError) {
-    console.error('[removeTeamMember] request delete failed', deleteReqError);
+    // #2223: put the request back, so the captain can try again.
+    try {
+      expectAffected(
+        await admin.from('game_registration_requests').insert(whole!).select('id'),
+        'removeTeamMember/restore',
+      );
+    } catch (restoreError) {
+      console.error('[removeTeamMember] request not put back', {
+        requestId: child.id,
+        restoreError,
+      });
+    }
     return { ok: false, error: 'db_error' };
   }
 
@@ -259,7 +272,7 @@ export async function removeTeamMemberCore(
 export async function resendTeamInviteCore(
   userId: string,
   input: { shortId: string; requestId: string },
-): Promise<AcceptDeclineResult> {
+): Promise<ManageTeammateResult> {
   if (!SHORT_ID_PATTERN.test(input.shortId)) {
     return { ok: false, error: 'not_found' };
   }
@@ -286,6 +299,11 @@ export async function resendTeamInviteCore(
   }
   if (isSignupClosed(game)) {
     return { ok: false, error: 'signup_closed' };
+  }
+
+  // #3192: only an invitation that still waits is sent again.
+  if (child.status !== 'pending') {
+    return { ok: false, error: 'team_changed' };
   }
 
   const captainName = await getCaptainDisplayName(userId);
@@ -836,6 +854,7 @@ type TeamMemberRow = {
   is_team_captain: boolean;
   team_name: string | null;
   team_request_id: string | null;
+  decided_by_user_id: string | null;
 };
 
 type CaptainRequestRow = {
@@ -924,7 +943,7 @@ export async function loadTeamDashboard(
   // The caller's own row decides the role.
   const { data: myRow, error: myRowError } = await admin
     .from('game_registration_requests')
-    .select('id, user_id, status, is_team_captain, team_name, team_request_id')
+    .select('id, user_id, status, is_team_captain, team_name, team_request_id, decided_by_user_id')
     .eq('game_id', game.id)
     .eq('user_id', userId)
     .maybeSingle<TeamMemberRow>();
@@ -1000,7 +1019,7 @@ export async function loadTeamDashboard(
 
   const { data: allRows, error: allRowsError } = await admin
     .from('game_registration_requests')
-    .select('id, user_id, status, is_team_captain, team_name, team_request_id')
+    .select('id, user_id, status, is_team_captain, team_name, team_request_id, decided_by_user_id')
     .or(`id.eq.${captainRequestId},team_request_id.eq.${captainRequestId}`)
     .returns<TeamMemberRow[]>();
   if (allRowsError) throwRead('team rows', allRowsError);
@@ -1060,6 +1079,7 @@ export async function loadTeamDashboard(
       displayName: usersById.get(r.user_id)?.name ?? null,
       status: r.status,
       isGuest: usersById.get(r.user_id)?.isGuest ?? true,
+      ...(wasTurnedDown(r) ? { turnedDown: true as const } : {}),
     })),
   };
 }

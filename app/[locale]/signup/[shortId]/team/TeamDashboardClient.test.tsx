@@ -7,7 +7,7 @@ import type { TeamPickerFriend } from '@/lib/games/teamFriendPicker';
 // into jsdom.
 const ok = async () => ({ ok: true as const });
 const transferCaptaincyMock = vi.fn(ok);
-const removeTeamMemberMock = vi.fn(ok);
+const removeTeamMemberMock = vi.fn<() => Promise<{ ok: boolean; error?: string }>>(ok);
 const resendTeamInviteMock = vi.fn(ok);
 const addTeamMemberMock = vi.fn(ok);
 const acceptTeamInviteMock = vi.fn();
@@ -42,6 +42,7 @@ function renderTeam(
   myRowId = 'cap-1',
   signupsClosed = false,
   started = false,
+  perTurnedDown = false,
 ) {
   return render(
     <TeamDashboardClient
@@ -60,7 +61,7 @@ function renderTeam(
       members={[
         { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false },
         { requestId: 'req-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'pending', isGuest: false },
-        { requestId: 'req-per', userId: 'u-per', displayName: 'Per Hansen', status: 'rejected', isGuest: false },
+        { requestId: 'req-per', userId: 'u-per', displayName: 'Per Hansen', status: 'rejected', isGuest: false, turnedDown: perTurnedDown || undefined },
         // #2607: a guest can never be captain.
         { requestId: 'req-gjest', userId: 'u-gjest', displayName: 'Gunn Gjest', status: 'approved', isGuest: true },
       ]}
@@ -94,6 +95,26 @@ describe('TeamDashboardClient — the captain (#2840 del 5)', () => {
     expect(per.getByText('Takket nei')).toBeInTheDocument();
     expect(per.queryByTestId('team-row-menu')).toBeNull();
     expect(per.getByTestId('team-swap')).toHaveTextContent('Bytt med en venn');
+  });
+
+  it('#3192: a teammate the organiser turned down has no swap, and holds no seat', () => {
+    renderTeam('captain', 'cap-1', false, false, true);
+    expect(within(screen.getByTestId('team-row-req-per')).queryByTestId('team-swap')).toBeNull();
+    // Team of 5: the captain, Ola, Kari and Gunn. One seat is free, as on the server.
+    expect(screen.getAllByTestId('team-pick-friend')).toHaveLength(1);
+    const lineup = screen.getByRole('list', { name: 'Laget' });
+    expect(within(lineup).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(lineup).queryByText('Per')).toBeNull();
+  });
+
+  it('#3192: the team changed while the captain had the page open → says so, back to the fresh team', async () => {
+    removeTeamMemberMock.mockResolvedValueOnce({ ok: false, error: 'team_changed' });
+    renderTeam('captain');
+    fireEvent.click(openMenu('req-kari').getByText('Fjern fra laget'));
+    fireEvent.click(screen.getByTestId('team-confirm-button'));
+    expect(await screen.findByText('Laget har endret seg. Siden viser hvordan det står nå.')).toBeInTheDocument();
+    expect(screen.getByTestId('team-rows')).toBeInTheDocument();
+    expect(refreshMock).toHaveBeenCalledTimes(1);
   });
 
   it('«Fjern fra laget» asks first, then removes that teammate', async () => {

@@ -154,6 +154,11 @@ export type AppTeamPagePerson = {
 export type AppTeamPageMember = AppTeamPagePerson & {
   /** #2607: no captaincy for a guest; an unknown user reads as a guest. */
   isGuest: boolean;
+  /**
+   * #3192: somebody else turned this teammate down (`wasTurnedDown`). The row
+   * stays: no «Bytt med en venn», and it holds no seat. Absent otherwise.
+   */
+  turnedDown?: true;
 };
 
 export type AppTeamPageGame = {
