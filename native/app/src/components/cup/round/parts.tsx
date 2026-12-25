@@ -302,42 +302,49 @@ export function LinkButton({
   );
 }
 
-/** Delene av runden på en stripe. Kortene i malvalget (`template`) har ett navn på hver del. */
+/** Runden på en stripe, med spill som ikke deler hull. Kortene i malvalget (`template`) har ett navn på hver del. */
 export function PartStrip({
-  game,
+  games,
   label,
   template = false,
 }: {
-  game: DraftGame;
-  label: (partIndex: number) => string;
+  games: readonly DraftGame[];
+  label: (game: DraftGame, partIndex: number) => string;
   template?: boolean;
 }) {
   const { colors } = useTheme();
   // Lagball skiller seg ut: lys flate i malvalget, gullkant på siden til spillet.
-  const tone = !isTeamBallKind(game.kind)
-    ? { backgroundColor: colors.chosenFill }
-    : template
-      ? { backgroundColor: colors.trackBg, borderWidth: 1, borderColor: colors.fieldBorder }
-      : { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.accentText };
+  const teamTone = template
+    ? { backgroundColor: colors.trackBg, borderWidth: 1, borderColor: colors.fieldBorder }
+    : { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.accentText };
+  const parts = games
+    .flatMap((game) => game.parts.map(({ holes }, i) => ({ game, holes, i })))
+    .sort((a, b) => a.holes.from - b.holes.from);
   let hole = 1;
   const cells: ReactNode[] = [];
-  game.parts.forEach(({ holes }, i) => {
+  parts.forEach(({ game, holes, i }) => {
     if (holes.from > hole) cells.push(<View key={`gap-${hole}`} style={{ flex: holes.from - hole }} />);
     cells.push(
-      <View
-        key={holes.from}
-        style={[styles.bar, { flex: holes.to - holes.from + 1, minHeight: template ? 22 : 26 }, tone]}
-      >
-        <Text style={[styles.barText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.4}>
-          {label(i)}
-        </Text>
+      // Bredden står på ytterste flate: luft og kant på samme flate gjør den bredere enn hullene.
+      <View key={holes.from} style={{ flex: holes.to - holes.from + 1 }}>
+        <View
+          style={[
+            styles.bar,
+            { minHeight: template ? 22 : 26 },
+            isTeamBallKind(game.kind) ? teamTone : { backgroundColor: colors.chosenFill },
+          ]}
+        >
+          <Text style={[styles.barText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.4}>
+            {label(game, i)}
+          </Text>
+        </View>
       </View>,
     );
     hole = holes.to + 1;
   });
   if (hole <= 18) cells.push(<View key="rest" style={{ flex: 19 - hole }} />);
   return (
-    <View style={styles.strip} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+    <View testID="round-strip" style={styles.strip} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       {cells}
     </View>
   );
@@ -461,7 +468,7 @@ const styles = StyleSheet.create({
   linkCentered: { alignItems: 'center' },
   linkText: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sansMedium, textDecorationLine: 'underline' },
   strip: { flexDirection: 'row', gap: 2 },
-  bar: { borderRadius: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, minWidth: 0 },
+  bar: { flexGrow: 1, borderRadius: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, minWidth: 0 },
   barText: { ...interLine(12, 16), fontFamily: FONTS.sansMedium },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
   sheet: { maxHeight: '90%', borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingTop: 10, paddingHorizontal: 16 },

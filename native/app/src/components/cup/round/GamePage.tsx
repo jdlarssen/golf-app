@@ -99,7 +99,7 @@ export function GamePage({
         <OwnHoles game={game} first={first} setFirst={setFirst} onChange={onChange} />
       ) : (
         <View style={styles.strip}>
-          <PartStrip game={game} label={(i) => rangeText(game.parts[i].holes)} />
+          <PartStrip games={[game]} label={(own, i) => rangeText(own.parts[i].holes)} />
         </View>
       )}
       {singles && game.parts.length > 0 ? <CountLine game={game} /> : null}

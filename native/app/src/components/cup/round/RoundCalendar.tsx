@@ -22,11 +22,11 @@ const TALL = 70;
 /** Ett hull er 48 høyt, så blokka blir 44 med luft over og under. Hvert hull til gir 5. */
 const rowHeight = (holes: number) => 48 + (holes - 1) * 5;
 
-/** Lagball har hvit flate og gullkant, så den skiller seg fra egen ball (tegningen). */
-function useBlockTone(kind: DraftKind) {
+/** Lagball har hvit flate og gullkant, så den skiller seg fra egen ball (tegningen). Kanten er grønn mens spillet er nytt. */
+function useBlockTone(kind: DraftKind, fresh: boolean) {
   const { colors } = useTheme();
   return isTeamBallKind(kind)
-    ? { backgroundColor: colors.surface, borderColor: colors.accentText, borderWidth: 1.5 }
+    ? { backgroundColor: colors.surface, borderColor: fresh ? colors.primary : colors.accentText, borderWidth: 1.5 }
     : { backgroundColor: colors.chosenFill };
 }
 
@@ -81,7 +81,7 @@ function FreshRing() {
 
 function Banner({ game, fresh, onPress }: { game: DraftGame; fresh: boolean; onPress: () => void }) {
   const { colors } = useTheme();
-  const tone = useBlockTone(game.kind);
+  const tone = useBlockTone(game.kind, fresh);
   const [part] = game.parts;
   return (
     <Tap
@@ -91,7 +91,7 @@ function Banner({ game, fresh, onPress }: { game: DraftGame; fresh: boolean; onP
       style={[styles.banner, tone]}
       testID={`round-banner-${game.id}`}
     >
-      {fresh ? <FreshRing /> : null}
+      {fresh && !isTeamBallKind(game.kind) ? <FreshRing /> : null}
       <BlockName kind={game.kind} style={styles.grow} />
       <Text style={[text.p12, { color: colors.text }]}>{ROUND_TEXT.wholeRound}</Text>
       <Text style={[text.p12, { color: colors.text }]}>{partLines(game.kind, part.winPoints).points}</Text>
@@ -171,7 +171,7 @@ function Block({
   height: number;
   onPress: () => void;
 }) {
-  const tone = useBlockTone(game.kind);
+  const tone = useBlockTone(game.kind, fresh);
   return (
     <Tap
       accessibilityRole="button"
@@ -180,7 +180,7 @@ function Block({
       style={[styles.block, tone, narrow && styles.blockNarrow, height >= TALL ? styles.blockTall : null]}
       testID={`round-block-${game.id}-${part.holes.from}`}
     >
-      {fresh ? <FreshRing /> : null}
+      {fresh && !isTeamBallKind(game.kind) ? <FreshRing /> : null}
       <BlockText game={game} part={part} narrow={narrow} height={height} />
     </Tap>
   );

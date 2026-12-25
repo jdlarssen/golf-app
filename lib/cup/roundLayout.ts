@@ -26,6 +26,19 @@ export type RoundLayout = {
 
 type Laid = Pick<DraftGame, 'id' | 'parts'>;
 
+/** Games that never share a hole stand together; each game takes the first place with room. */
+export function gamesByColumn<G extends Laid>(games: readonly G[]): G[][] {
+  const columns: G[][] = [];
+  for (const game of games) {
+    const free = columns.find((column) =>
+      column.every((other) => other.parts.every((a) => game.parts.every((b) => !holesOverlap(a.holes, b.holes)))),
+    );
+    if (free) free.push(game);
+    else columns.push([game]);
+  }
+  return columns;
+}
+
 const isWholeRound = (game: Laid) => game.parts.length === 1 && isFullRound(game.parts[0].holes);
 
 export function layoutRound(games: readonly Laid[]): RoundLayout {
@@ -34,18 +47,8 @@ export function layoutRound(games: readonly Laid[]): RoundLayout {
   const laid = split ? games.filter((game) => !isWholeRound(game)) : games;
   if (laid.length === 0) return { banners, columns: 0, rows: [], blocks: [] };
 
-  // A game keeps one column all the way down, the first where it has room.
-  const columns: Laid[][] = [];
-  const columnOf = (game: Laid): number => {
-    const free = columns.findIndex((column) =>
-      column.every((other) => other.parts.every((a) => game.parts.every((b) => !holesOverlap(a.holes, b.holes)))),
-    );
-    if (free >= 0) {
-      columns[free].push(game);
-      return free;
-    }
-    return columns.push([game]) - 1;
-  };
+  // A game keeps one column all the way down.
+  const columns = gamesByColumn(laid);
 
   const starts = new Set([1]);
   for (const { holes } of laid.flatMap((game) => game.parts)) {
@@ -56,7 +59,7 @@ export function layoutRound(games: readonly Laid[]): RoundLayout {
   const rows = from.map((start, i): HoleRange => ({ from: start, to: (from[i + 1] ?? 19) - 1 }));
 
   const blocks = laid.flatMap((game) => {
-    const column = columnOf(game);
+    const column = columns.findIndex((own) => own.includes(game));
     return game.parts.map(({ holes }, partIndex): LayoutBlock => {
       const row = rows.findIndex((r) => r.from === holes.from);
       const last = rows.findIndex((r) => r.to === holes.to);
