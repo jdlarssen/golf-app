@@ -10,16 +10,19 @@ const transferCaptaincyMock = vi.fn(ok);
 const removeTeamMemberMock = vi.fn(ok);
 const resendTeamInviteMock = vi.fn(ok);
 const addTeamMemberMock = vi.fn(ok);
+const acceptTeamInviteMock = vi.fn();
+const declineTeamInviteMock = vi.fn();
+const refreshMock = vi.fn();
 vi.mock('../teamActions', () => ({
-  acceptTeamInvite: vi.fn(),
-  declineTeamInvite: vi.fn(),
+  acceptTeamInvite: (...args: unknown[]) => acceptTeamInviteMock(...args),
+  declineTeamInvite: (...args: unknown[]) => declineTeamInviteMock(...args),
   removeTeamMember: (...args: unknown[]) => removeTeamMemberMock(...(args as [])),
   resendTeamInvite: (...args: unknown[]) => resendTeamInviteMock(...(args as [])),
   attachToCaptainTeam: vi.fn(),
   transferCaptaincy: (...args: unknown[]) => transferCaptaincyMock(...(args as [])),
   addTeamMember: (...args: unknown[]) => addTeamMemberMock(...(args as [])),
 }));
-vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ refresh: refreshMock }) }));
 
 const SHORT_ID = 'abc12345';
 
@@ -185,6 +188,18 @@ describe('TeamDashboardClient — the teammate', () => {
     expect(screen.getByText('Martin vil ha deg med på laget')).toBeInTheDocument();
     expect(screen.getByText(/Sier du ja.*godkjenne laget/i)).toBeInTheDocument();
     expect(screen.getByTestId('team-accept')).toHaveTextContent('Bli med på laget');
+  });
+
+  it.each([
+    ['yes', 'Bli med på laget', acceptTeamInviteMock],
+    ['no', 'Nei takk', declineTeamInviteMock],
+  ])('#3192: %s to a request that is decided already says so, and fetches the team again', async (_label, button, action) => {
+    action.mockResolvedValue({ ok: false, error: 'not_pending' });
+    renderTeam('member', 'req-kari');
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    expect(await screen.findByText('Invitasjonen er alt avgjort. Siden viser hvordan det står nå.')).toBeInTheDocument();
+    expect(action).toHaveBeenCalledWith('req-kari', SHORT_ID);
+    expect(refreshMock).toHaveBeenCalledTimes(1);
   });
 
   it.each([
