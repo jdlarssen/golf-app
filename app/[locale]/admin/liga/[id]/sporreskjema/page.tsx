@@ -34,7 +34,8 @@ function Outcome({ params, t }: { params: Awaited<SearchParams>; t: T }) {
   const text =
     (notice === 'sent' || notice === 'reminded') && Number.isInteger(count) && Number.isInteger(mails)
       ? t(`notices.${notice}`, { count, mails })
-      : error && t.has(`errors.${error}` as Parameters<T>[0])
+      : // The card says that a send is under way, for as long as it is true.
+        error && error !== 'sending' && t.has(`errors.${error}` as Parameters<T>[0])
         ? t(`errors.${error}` as Parameters<T>[0])
         : null;
   if (text === null) return null;
@@ -175,8 +176,7 @@ export default async function AdminLeagueSurveyPage({
     <AdminShell>
       <TopBar backHref={`/admin/liga/${leagueId}`} kicker={view.leagueName} kickerOneLine />
       <PageHeader title={t('pageTitle')} />
-      {/* The card says it too while it lasts. */}
-      {!(view.survey?.isSending && first(outcome.error) === 'sending') && <Outcome params={outcome} t={t} />}
+      <Outcome params={outcome} t={t} />
       {view.survey ? (
         <>
           <AfterSending leagueId={leagueId} view={view} survey={view.survey} t={t} />
