@@ -126,6 +126,7 @@ type Nine = (number | null)[];
 
 function play(options: {
   tie?: MiniCupConfig['tie'];
+  pairing?: '12-34' | '13-24' | '14-23';
   handicaps?: [number, number, number, number];
   front: [Nine, Nine, Nine, Nine];
   back?: [Nine, Nine, Nine, Nine];
@@ -135,7 +136,7 @@ function play(options: {
   const cards = Object.fromEntries(
     ids.map((id, i) => [id, [...options.front[i], ...(options.back?.[i] ?? [])]]),
   );
-  return computeMiniCup(config({ tie: options.tie }), {
+  return computeMiniCup(config({ tie: options.tie, pairing: options.pairing }), {
     players: ids.map((id, i) => player(id, i + 1, handicaps[i])),
     holes: FLAT,
     scores: scoresOf(cards),
@@ -198,10 +199,30 @@ describe('når en match ender likt', () => {
     },
   );
 
-  it('alt likt: den som står først i oppsettet, går videre', () => {
+  it('alt likt: den som står først i matchen, går videre', () => {
     const sf1 = matchOf(play({ handicaps: [10, 10, 0, 0], front: [FOURS, FOURS, FOURS, FIVES] }), 'sf1');
     expect(sf1.winnerUserId).toBe('a');
     expect(sf1.decision).toEqual({ by: 'setup_order' });
+  });
+
+  // The first in the match, not the lowest seat: seat 3 and seat 2 meet, and
+  // the one from the first semifinal is listed first.
+  describe('alt likt i en finale med trekningen 13–24', () => {
+    const back: [Nine, Nine, Nine, Nine] = [FOURS, FOURS, FOURS, FOURS];
+
+    it('finalen: vinneren av første semifinale vinner', () => {
+      const final = matchOf(play({ pairing: '13-24', front: [FIVES, FOURS, FOURS, FIVES], back }), 'final');
+      expect(final.sides).toEqual(['c', 'b']);
+      expect(final.winnerUserId).toBe('c');
+      expect(final.decision).toEqual({ by: 'setup_order' });
+    });
+
+    it('bronsefinalen: taperen av første semifinale vinner', () => {
+      const bronze = matchOf(play({ pairing: '13-24', front: [FOURS, FIVES, FIVES, FOURS], back }), 'bronze');
+      expect(bronze.sides).toEqual(['c', 'b']);
+      expect(bronze.winnerUserId).toBe('c');
+      expect(bronze.decision).toEqual({ by: 'setup_order' });
+    });
   });
 
   it('en finale som er lik etter hull 18, får også en vinner', () => {
