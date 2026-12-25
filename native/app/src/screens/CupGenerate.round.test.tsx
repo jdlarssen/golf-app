@@ -2,7 +2,7 @@
 // og regnestykket er delt (`roundDraft.test.ts`, `roundLayout.test.ts`). Her låses hva skjermen
 // sender, hva tilbake gjør, og at et tapt svar aldri gir to runder.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { AppCupGenerateView, CupRoundBody } from '../../../../lib/cup/appCupGenerateView';
 import { validateRoundSetup } from '../../../../lib/cup/roundBuild';
 import type { SavedRound } from '../../../../lib/cup/roundDraft';
@@ -114,6 +114,23 @@ describe('malvalget', () => {
       'splittet-cup-dag',
       'bygg-selv',
     ]);
+  });
+
+  it.each([
+    ['fourball-singler', ['Best ball|Best ball', 'Singler|Singler']],
+    ['klassisk', ['Foursomes|Best ball|Singler']],
+    ['splittet-cup-dag', ['Greensome|Best ball', 'Singler']],
+  ])('%s viser spill som ikke deler hull, på samme linje', async (presetId, lines) => {
+    await renderScreen();
+    const strips = within(text(`round-template-${presetId}`)).getAllByTestId('round-strip', { includeHiddenElements: true });
+    expect(
+      strips.map((strip) =>
+        within(strip)
+          .getAllByText(/./, { includeHiddenElements: true })
+          .map((bar) => bar.props.children)
+          .join('|'),
+      ),
+    ).toEqual(lines);
   });
 
   it.each([

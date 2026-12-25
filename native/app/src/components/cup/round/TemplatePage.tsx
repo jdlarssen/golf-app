@@ -3,6 +3,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { ROUND_TEMPLATES } from '../../../../../../lib/cup/cupTemplates';
 import { draftTotals, type DraftGame } from '../../../../../../lib/cup/roundDraft';
+import { gamesByColumn } from '../../../../../../lib/cup/roundLayout';
 import { formatMessage } from '../../../lib/kavalkadeCopy';
 import { KIND_TEXT, ROUND_TEXT, matchCount, pointCount } from '../../../lib/roundSetupCopy';
 import { useTheme } from '../../../theme';
@@ -85,8 +86,8 @@ function TemplateCard({
       {games.length > 0 ? (
         <>
           <View style={styles.strips}>
-            {games.map((game) => (
-              <PartStrip key={game.id} game={game} label={() => KIND_TEXT[game.kind].name} template />
+            {gamesByColumn(games).map((line) => (
+              <PartStrip key={line[0].id} games={line} label={(game) => KIND_TEXT[game.kind].name} template />
             ))}
           </View>
           <Text style={[text.p12, styles.totals, { color: colors.muted }]}>
