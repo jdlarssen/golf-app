@@ -190,6 +190,15 @@ describe('startBlockReason — the start order', () => {
       'rotation_player_count',
     ],
     [
+      'the same in Round Robin, the other format for exactly four',
+      input({
+        gameMode: 'round_robin',
+        modeConfig: { kind: 'round_robin', team_size: 1 },
+        roster: ['u1', 'u2', 'u3', 'u4', 'u5'].map((id) => row(id)),
+      }),
+      'rotation_player_count',
+    ],
+    [
       'rotation_player_count beats pending_players',
       input({
         gameMode: 'wolf',
