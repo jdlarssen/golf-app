@@ -61,7 +61,11 @@ export function SurveyForm({ leagueId }: { leagueId: string }) {
     startTransition(async () => {
       // A dropped connection rejects the call; the answers stay in the form.
       const result = await submitLeagueSurveyAction(leagueId, answers).catch(() => 'failed' as const);
-      if (result === 'failed' || result === 'invalid' || result === 'required_missing') setError('failed');
+      if (result === 'failed' || result === 'invalid' || result === 'required_missing') {
+        // After an await an update falls outside the transition. Back inside it,
+        // the message and the open button arrive together.
+        startTransition(() => setError('failed'));
+      }
     });
   }
 
