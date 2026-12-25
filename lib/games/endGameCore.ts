@@ -169,7 +169,7 @@ export async function endGameCore(
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, require_peer_approval, course_id, game_mode, mode_config, hole_from, hole_to, league_round_id, is_round_card',
+      'id, name, status, require_peer_approval, course_id, game_mode, mode_config, hole_from, hole_to, league_round_id, is_round_card, source_game_id',
     )
     .eq('id', gameId)
     .single<{
@@ -184,6 +184,7 @@ export async function endGameCore(
       hole_to: number;
       league_round_id: string | null;
       is_round_card: boolean;
+      source_game_id: string | null;
     }>();
   // Audit 2026-11-20: error ≠ absence (#1445). A failed read is not «the game
   // is not active»; db_finish says «Prøv igjen».
@@ -325,6 +326,7 @@ export async function endGameCore(
         hole_to: game.hole_to,
         league_round_id: game.league_round_id,
         is_round_card: game.is_round_card,
+        source_game_id: game.source_game_id,
       },
       // Unfiltered on purpose: withdrawn players still get the round-over varsel.
       players: roster,

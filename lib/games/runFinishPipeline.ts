@@ -97,6 +97,8 @@ export type FinishPipelineGame = {
   league_round_id: string | null;
   /** #3174: a cup group's scorecard; nobody wins it, the matches on it are won. */
   is_round_card: boolean;
+  /** The card a match reads its strokes from: the organiser can end one match from its own page. */
+  source_game_id: string | null;
 };
 
 export type RunFinishPipelineInput = {
@@ -239,8 +241,7 @@ export async function runFinishPipeline(
     course_id: game.course_id,
     hole_from: game.hole_from,
     hole_to: game.hole_to,
-    // The tail runs for the host only; `finishDerivedGames` above has the matches.
-    source_game_id: null,
+    source_game_id: game.source_game_id,
     is_round_card: game.is_round_card,
   });
 
@@ -406,7 +407,7 @@ export async function runFinishPipelineForGame(
   const { data: game, error: gameErr } = await supabase
     .from('games')
     .select(
-      'id, name, status, ended_at, created_by, course_id, game_mode, mode_config, hole_from, hole_to, league_round_id, is_round_card, users!games_created_by_fkey(name)',
+      'id, name, status, ended_at, created_by, course_id, game_mode, mode_config, hole_from, hole_to, league_round_id, is_round_card, source_game_id, users!games_created_by_fkey(name)',
     )
     .eq('id', gameId)
     .maybeSingle<{
@@ -422,6 +423,7 @@ export async function runFinishPipelineForGame(
       hole_to: number;
       league_round_id: string | null;
       is_round_card: boolean;
+      source_game_id: string | null;
       users: { name: string | null } | null;
     }>();
 
@@ -461,6 +463,7 @@ export async function runFinishPipelineForGame(
       hole_to: game.hole_to,
       league_round_id: game.league_round_id,
       is_round_card: game.is_round_card,
+      source_game_id: game.source_game_id,
     },
     players: players ?? [],
     // A finished game without `ended_at` is possible on old/service-role-written
