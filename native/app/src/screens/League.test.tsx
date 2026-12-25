@@ -110,6 +110,23 @@ describe('tegning 2: øvre del', () => {
     expect(useMarkVisitRead).toHaveBeenCalledWith('league', 'liga-vinter');
   });
 
+  it('#3044: kortet om spørreskjemaet står bare mens det er åpent for deg, og åpner det', async () => {
+    const closesAt = '2027-04-11T21:59:59.000Z';
+    answer({ ok: true, view: leagueView({ me: { survey: { state: 'open', closesAt } } }) });
+    const { navigate } = await renderLeague();
+    expect(screen.getByTestId('league-survey-card')).toHaveTextContent(/Du kan svare til 11\. april\./);
+    await fireEvent.press(screen.getByTestId('league-survey-open'));
+    expect(navigate).toHaveBeenCalledWith('LeagueSurvey', { leagueId: 'liga-vinter' });
+  });
+
+  it.each([[undefined], ['answered'], ['closed']] as const)('#3044: ikke noe kort når skjemaet er %s', async (state) => {
+    const survey = state && { state, closesAt: '2027-04-11T21:59:59.000Z' };
+    answer({ ok: true, view: leagueView({ me: { survey } }) });
+    await renderLeague();
+    expect(screen.getByTestId('league-name')).toBeTruthy();
+    expect(screen.queryByTestId('league-survey-card')).toBeNull();
+  });
+
   it('en vanlig liga har ikke innstillingskortet', async () => {
     answer({ ok: true, view: leagueView({ league: { isSimulator: false } }) });
     await renderLeague();
