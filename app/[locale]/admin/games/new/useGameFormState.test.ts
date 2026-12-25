@@ -3399,9 +3399,29 @@ describe('useGameFormState — «Hull» (#3198)', () => {
     const state = setup({ side_tournament_enabled: true });
     expect(state.current.sideTournamentCounts).toBe(true);
     act(() => state.current.setHoleChoice('front9'));
+    act(() => state.current.setSideLdCount(0));
     expect(state.current.sideTournamentCounts).toBe(false);
     act(() => state.current.setSideLdCount(1));
     expect(state.current.sideTournamentCounts).toBe(true);
+  });
+
+  it('18 holes cut to nine gives a side tournament that is on a longest drive', () => {
+    const on = setup({ side_tournament_enabled: true });
+    act(() => on.current.setHoleChoice('back9'));
+    expect(on.current.sideLdCount).toBe(1);
+    // Closest to the pin is a contest too, and one that is off stays without.
+    const pin = setup({ side_tournament_enabled: true, side_ctp_count: 1 });
+    act(() => pin.current.setHoleChoice('back9'));
+    expect(pin.current.sideLdCount).toBe(0);
+    const off = setup();
+    act(() => off.current.setHoleChoice('back9'));
+    expect(off.current.sideLdCount).toBe(0);
+  });
+
+  it('a stored nine with the switch on and no contest is left as it is', () => {
+    const state = setup({ side_tournament_enabled: true, hole_rule: { kind: 'choice', choice: 'front9' } });
+    expect(state.current.sideLdCount).toBe(0);
+    expect(state.current.sideNeedsContest).toBe(true);
   });
 
   it('a match on a chosen course has the choice, and starts on all 18', () => {

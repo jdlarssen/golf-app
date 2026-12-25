@@ -38,7 +38,10 @@ export function sideTournamentNeedsContest(
   return side.enabled && !hasSideTournament(side, range);
 }
 
-/** The longest drive count when the organiser switches it on: 1 where nothing would count otherwise. */
+/**
+ * The longest drive count when the organiser switches it on, or picks nine holes
+ * while it is on: 1 where nothing would count otherwise.
+ */
 export function ldCountWhenSwitchedOn<Count extends number>(
   side: { ldCount: Count; ctpCount: number },
   range: HoleRange,

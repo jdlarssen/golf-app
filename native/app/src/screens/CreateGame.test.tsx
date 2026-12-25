@@ -1870,6 +1870,29 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
       expect(selected('front9')).toBe(true);
     });
 
+    it('18 hull gjort om til ni gir sideturneringen lengste drive, og arket kjenner hullene', async () => {
+      await toCourseStep();
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(await screen.findByTestId('create-player-p2'));
+      await assignTeam('me', 1);
+      await assignTeam('p2', 2);
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await openAdvanced();
+      await fireEvent.press(screen.getByTestId('create-side-toggle'));
+      await fireEvent.press(screen.getByTestId('ready-row-course'));
+      await fireEvent.press(screen.getByTestId('create-holes-front9'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await openAdvanced();
+      expect(screen.getByTestId('create-side-ld-1').props.accessibilityState).toMatchObject({ selected: true });
+      // Uten hullene i arket ville 0 og 0 vært lov, som over 18.
+      await fireEvent.press(screen.getByTestId('create-side-ld-0'));
+      expect(screen.getByTestId('create-side-needs-contest')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByTestId('create-side-ld-1'));
+      expect(screen.queryByTestId('create-side-needs-contest')).toBeNull();
+    });
+
     it('et sidehull runden ikke spiller lenger, går ikke med til publiseringen', async () => {
       publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
       await toCourseStep();

@@ -21,8 +21,8 @@
 import { isStablefordFamily } from '../../../../../lib/scoring/modes/types';
 import { settlementUnitKeyFor } from '../../../../../lib/scoring/settlement';
 import { SHOW_SETTLEMENT_IN_APP } from '../../../../../lib/launchRules';
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   ALLOWANCE_TEXT,
   BRUTTO_HELPER,
@@ -233,6 +233,15 @@ export function SetupStep({
   const [lastNet, setLastNet] = useState<{ rule: ModeSetup['teamHandicapRule']; allowance: string } | null>(null);
   const shambleNet = (setup.shambleScoring ?? 'net') === 'net';
   const show = (section: SetupSection) => sections.includes(section);
+  const needsContest = show('side') && sideTournamentNeedsContest(sideSetup, holeRange);
+  // iPhone leser ikke live-region. Står linja der når arket åpnes, leses den med arket.
+  const hadLine = useRef(needsContest);
+  useEffect(() => {
+    if (needsContest && !hadLine.current && Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(SHEET_FIELDS.sideNeedsContest);
+    }
+    hadLine.current = needsContest;
+  }, [needsContest]);
   const only = sections.length === 1 ? sections[0] : null;
   // I et kort på «Klar?» (#3097 tillegg 5) har første felt ingen luft over seg.
   const lead = (section: SetupSection) => sections[0] === section;
@@ -773,7 +782,7 @@ export function SetupStep({
             />
             {holeRows('closest_to_pin', common.sideCtpCount, common.sideCtpHoles)}
             {common.sideCtpCount > 0 ? sideHoleNote : null}
-            {sideTournamentNeedsContest(sideSetup, holeRange) ? (
+            {needsContest ? (
               <Text
                 style={[styles.sideHoleNote, { color: colors.muted }]}
                 testID="create-side-needs-contest"
