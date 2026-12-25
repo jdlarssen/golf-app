@@ -5,6 +5,7 @@ import { canViewCupPageAs } from '@/lib/cup/cupPageAccess';
 import { getCupSnapshot } from '@/lib/cup/getCupSnapshot';
 import {
   cupBoardRows,
+  cupBoardScores,
   GAME_SELECT,
   PLAYER_SELECT,
   type CupMatchBoardResponse,
@@ -87,11 +88,9 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     if (scoresRes.error) throw scoresRes.error;
 
     const players = playersRes.data ?? [];
-    const own = new Set(players.map((player) => player.user_id));
-    const scores = scoresRes.data ?? [];
     const body: CupMatchBoardResponse = {
       ...cupBoardRows(game, players),
-      scores: game.source_game_id ? scores.filter((row) => own.has(row.user_id)) : scores,
+      scores: cupBoardScores(game, players, scoresRes.data ?? []),
     };
     return NextResponse.json(body);
   } catch (err) {

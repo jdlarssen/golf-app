@@ -239,6 +239,8 @@ export async function runFinishPipeline(
     course_id: game.course_id,
     hole_from: game.hole_from,
     hole_to: game.hole_to,
+    // The tail runs for the host only; `finishDerivedGames` above has the matches.
+    source_game_id: null,
     is_round_card: game.is_round_card,
   });
 

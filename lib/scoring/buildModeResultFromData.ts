@@ -41,10 +41,11 @@ export interface GameForScoring {
   hole_to: number;
   /**
    * #1441: non-null when this game is DERIVED from another game (no own
-   * scores — every score read redirects to the host). Optional — omitting
-   * it defaults to null (no redirect), byte-identical to pre-#1441 callers.
+   * scores — every score read redirects to the host). Required: a match on a
+   * round card also counts the teammate's strokes (#3174, `rowModeOf`), and a
+   * caller that forgot the column would lose them.
    */
-  source_game_id?: string | null;
+  source_game_id: string | null;
 }
 
 export interface GamePlayerRow {
@@ -124,7 +125,7 @@ export function buildModeResultFromData(
     gameId: game.id,
     gameMode: game.game_mode,
     modeConfig: game.mode_config,
-    sourceGameId: game.source_game_id ?? null,
+    sourceGameId: game.source_game_id,
     players,
     holesRows: scopedHolesRows,
     scoresRows: scopedScoresRows,

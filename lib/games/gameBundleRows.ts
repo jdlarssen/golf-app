@@ -1,3 +1,5 @@
+import { foldTeamScoreRows } from '../scoring/context/foldTeamRows';
+import { rowModeOf, type GameMode } from '../scoring/modes/types';
 import type { ResultSummary } from '../scoring/resultSummary';
 
 /**
@@ -161,6 +163,25 @@ export type CupMatchBoardResponse = {
   /** Spillernes slag, lest fra verten når kampen er avledet. */
   scores: { user_id: string; hole_number: number; strokes: number | null }[];
 };
+
+/**
+ * Slagene tavla får: bare kampens egne spillere når den leser en vert, og lagets
+ * slag på den som eier raden. Foldingen skjer her fordi `cupBoardRows` fjerner
+ * `source_game_id`: appen kan ikke se at kampen leser et rundekort (#3174), og
+ * ville talt bare kapteinens egne slag.
+ */
+export function cupBoardScores(
+  game: GameRow,
+  players: readonly PlayerRow[],
+  scores: CupMatchBoardResponse['scores'],
+): CupMatchBoardResponse['scores'] {
+  const own = new Set(players.map((player) => player.user_id));
+  return foldTeamScoreRows({
+    roster: players,
+    rows: game.source_game_id ? scores.filter((row) => own.has(row.user_id)) : scores,
+    mode: rowModeOf(game.game_mode as GameMode, game.source_game_id !== null),
+  });
+}
 
 /** Tavla ser bare om noen har trukket seg, aldri når. Tidspunktet blir hos serveren. */
 const WITHDRAWN_MARK = '1970-01-01T00:00:00.000Z';

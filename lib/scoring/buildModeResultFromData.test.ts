@@ -104,6 +104,7 @@ describe('buildModeResultFromData', () => {
       course_id: 'course-1',
       hole_from: 10,
       hole_to: 18,
+      source_game_id: null,
     };
     const scores: ScoreRow[] = [
       ...[1, 2, 3].map((h) => scoreRow('p1', h, 9)),
@@ -135,6 +136,7 @@ describe('buildModeResultFromData', () => {
     course_id: 'course-1',
     hole_from: 1,
     hole_to: 18,
+    source_game_id: null,
   };
   const solo = { ...player('p1', 1), team_number: null, flight_number: null };
 
@@ -156,6 +158,7 @@ describe('buildModeResultFromData', () => {
       course_id: 'course-1',
       hole_from: 1,
       hole_to: 18,
+      source_game_id: null,
     };
     const result = buildModeResultFromData(
       game,

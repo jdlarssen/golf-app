@@ -525,6 +525,7 @@ describe('en halvdel av en delt cup-dag', () => {
         course_id: 'c',
         hole_from: 10,
         hole_to: 18,
+        source_game_id: null,
       },
       roster.map((p) => ({
         user_id: p.userId,

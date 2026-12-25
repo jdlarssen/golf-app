@@ -85,9 +85,10 @@ export function teamScoreOwnerId(
  *    arrangøren angre et trekk etter start: kapteinen eier raden igjen, og
  *    hullene makkeren førte imens, ligger på makkeren.
  *
- * I et vanlig spill kan ikke et trekk angres etter start (`supportsWithdrawal`).
- * Har en aktiv makker egne slag på et delt hull der, er de fra et annet lag
- * (arrangøren kan flytte spillere mellom lag), og de teller ikke.
+ * Bare `undoCupWithdrawalCore` angrer et trekk etter start når laget deler ball,
+ * og bare på rundekortet. Har en aktiv makker i et vanlig spill slag på et delt
+ * hull, er de fra et annet lag (arrangøren kan flytte spillere mellom lag), og de
+ * teller ikke.
  *
  * `mode` er kortet radene ligger på: `cardModeOf`, og `rowModeOf` for et spill
  * som kan lese et annet.

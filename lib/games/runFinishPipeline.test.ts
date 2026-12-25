@@ -458,6 +458,7 @@ describe('runFinishPipeline — the tail', () => {
       course_id: 'course-1',
       hole_from: 1,
       hole_to: 18,
+      source_game_id: null,
     });
     expect(persistScoreDifferentialsMock).toHaveBeenCalledWith(GAME_ID);
     expect(notifyAchievementUnlocksMock).toHaveBeenCalledWith(GAME_ID);
