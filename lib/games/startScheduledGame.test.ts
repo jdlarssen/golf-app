@@ -570,10 +570,7 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
     );
     // #3192: ingen har avgjort en forespørsel som utløper, heller ikke søkeren.
     expect(rejectUpdate?.args[0]).toMatchObject({ status: 'rejected', decided_by_user_id: null });
-    // A player who already has a seat keeps their request, and is not told.
-    expect(rejectFilters(fromCalls)).toEqual([
-      [['game_id', 'game-id'], ['status', 'pending'], ['user_id', 'in', '(user-1)']],
-    ]);
+    expect(rejectFilters(fromCalls)).toEqual([[['game_id', 'game-id'], ['status', 'pending']]]);
 
     expect(notifyMock).toHaveBeenCalledTimes(2);
     expect(notifyMock).toHaveBeenCalledWith({
@@ -610,6 +607,25 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
 
     expect(most).toBe(20);
     expect(notifyMock).toHaveBeenCalledTimes(150);
+  });
+
+  // The organiser put the captain on the roster by hand, and nobody answered the
+  // request. It closes with the start, the teammate without a seat hears about
+  // it, and the captain is in the round and hears nothing.
+  it('#3192: a waiting player with a seat is not told, but their team without seats is', async () => {
+    const supabase = buildSupabaseMock([
+      { data: SOLO_GAME, error: null },
+      { data: SOLO_ROSTER, error: null },
+      WROTE_ROW,
+      { data: [{ id: 'game-id' }], error: null },
+      { data: [{ id: 'cap-req', user_id: 'user-1', is_team_captain: true }], error: null },
+      { data: [{ id: 'mate-req', user_id: 'mate-1' }], error: null },
+    ]);
+    expect(await startScheduledGame(supabase as never, 'game-id')).toEqual({ ok: true, started: true });
+    expect(notifyMock).toHaveBeenCalledTimes(1);
+    expect(notifyMock).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'mate-1', kind: 'registration_expired' }),
+    );
   });
 
   // #1867/#3192: null rader er et lovlig svar. Ingen ventet, eller arrangøren
@@ -683,7 +699,7 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
     // here. So a yes given a moment ago goes with the team, a team the organiser
     // approved is left alone, and a teammate on the roster keeps their place.
     expect(rejectFilters(fromCalls)).toEqual([
-      [['game_id', 'game-id'], ['status', 'pending'], ['user_id', 'in', '(user-1)']],
+      [['game_id', 'game-id'], ['status', 'pending']],
       [
         ['game_id', 'game-id'],
         ['team_request_id', ['cap-req']],
