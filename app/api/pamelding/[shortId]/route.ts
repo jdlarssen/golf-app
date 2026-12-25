@@ -21,7 +21,7 @@ import {
   acceptTeamInviteCore,
   declineTeamInviteCore,
   submitTeamRegistrationCore,
-  type AcceptDeclineError,
+  type TeamInviteAnswerError,
   type TeamRegistrationError,
 } from '@/lib/games/teamRegistrationCore';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -275,7 +275,7 @@ async function answerTeamInvite(
 }
 
 /** #2840: the team cores' codes, unchanged, with the status the table above gives. */
-function teamFailure(error: TeamRegistrationError | AcceptDeclineError) {
+function teamFailure(error: TeamRegistrationError | TeamInviteAnswerError) {
   switch (error) {
     case 'team_name_invalid':
     case 'slots_count_wrong':
