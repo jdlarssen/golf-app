@@ -73,6 +73,19 @@ describe('while notices are going out', () => {
     expect(screen.getByTestId('survey-sending')).toHaveTextContent(SENDING);
   });
 
+  it('the last answer comes in meanwhile: still only one word on when to reload', async () => {
+    load.mockResolvedValue({ ...view({ isOpen: false, isSending: true }), held: 'soon' });
+    await show({});
+    expect(about()).toEqual(['survey-sending']);
+    expect(screen.queryByTestId('survey-held')).toBeNull();
+  });
+
+  it('a send that stopped: the card offers the rest, and no old «already sent» contradicts it', async () => {
+    load.mockResolvedValue(view({ waiting: 3 }));
+    await show({ error: 'already_sent' });
+    expect(about()).toEqual(['survey-waiting']);
+  });
+
   it('afterwards the message is gone, and the rest is back', async () => {
     load.mockResolvedValue(view({ remindedAt: '2027-04-05T10:00:00+00:00' }));
     await show({ error: 'already_sent' });
