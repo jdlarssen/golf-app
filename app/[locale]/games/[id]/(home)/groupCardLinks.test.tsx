@@ -62,7 +62,7 @@ describe('the links to a ranking on the game page', () => {
   ])('an organiser who does not play, on %s being played', async (_what, over, hrefs, live) => {
     const { container, queryByTestId } = render(
       await OrganiserGameView({
-        id: 'g1', game: game('active', over) as never, locale: 'no', spectateToken: null, embed: { compact: false, height: 400 },
+        id: 'g1', game: game('active', over) as never, locale: 'no', spectateToken: null, embed: { compact: false, height: 400 }, doors: { start: true, time: true },
         ceremonyOpen: false, errorBanner: null, statusBanner: null,
       }),
     );

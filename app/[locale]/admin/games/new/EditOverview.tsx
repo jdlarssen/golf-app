@@ -40,6 +40,8 @@ export type EditNav = {
   deleteHref: string;
   startlistHref: string;
   startBlock: OverviewStartBlock | null;
+  /** #3174: cup matches read this round, so its players are not changed here. */
+  playersLocked: boolean;
   /**
    * Flights among the active players, as stored. Read from the roster, not the
    * form: a solo format's form posts no flights (the Startlista sets them).
@@ -203,7 +205,10 @@ export function EditOverview({
     innstillinger: t('rows.settings'),
   };
 
-  const rows: Row[] = (Object.keys(titles) as EditSection[]).map((section) => ({
+  const sections = (Object.keys(titles) as EditSection[]).filter(
+    (section) => section !== 'spillere' || !editNav.playersLocked,
+  );
+  const rows: Row[] = sections.map((section) => ({
     section,
     title: titles[section],
     value: values[section],

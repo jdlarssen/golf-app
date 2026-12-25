@@ -6,13 +6,14 @@ import { ScheduledEditActions } from './ScheduledEditActions';
 const { errors, cta } = no.admin.game;
 const TEE_OFF = '2027-01-04T08:00:00.000Z';
 
-async function show(links: { is_round_card?: boolean; source_game_id?: string | null; scheduled_tee_off_at?: null }, errorCode?: string) {
+async function show(links: { is_round_card?: boolean; source_game_id?: string | null; scheduled_tee_off_at?: null }, errorCode?: string, canSetTime = true) {
   render(
     await ScheduledEditActions({
       gameId: 'g1',
       game: { scheduled_tee_off_at: TEE_OFF, ...links },
       startsByItself: true,
       errorCode,
+      canSetTime,
     }),
   );
 }
@@ -39,6 +40,12 @@ describe('the edit card of a scheduled game', () => {
     await show({ is_round_card: true, scheduled_tee_off_at: null });
     expect(screen.getByTestId('admin-move-link')).toHaveAttribute('href', '/games/g1/flytt');
     expect(screen.getByTestId('admin-move-link')).toHaveTextContent('Sett starttid');
+  });
+
+  it('no link to the start time where the move page refuses', async () => {
+    await show({ is_round_card: true, scheduled_tee_off_at: null }, undefined, false);
+    expect(screen.queryByTestId('admin-move-link')).toBeNull();
+    expect(screen.getByText(errors.round_card_locked)).toBeInTheDocument();
   });
 
   it('the banner on top has just said it: not said again', async () => {

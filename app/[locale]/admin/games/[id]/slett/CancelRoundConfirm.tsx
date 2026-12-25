@@ -25,8 +25,9 @@ type ErrorCode = (typeof ERROR_CODES)[number];
  * one form posting to `deleteGame`, which reads the recipients again itself.
  * Still a page of its own, never a popup (destructive-flow rule).
  *
- * «Flytt runden» goes to #2480's move page, which needs a tee-off to move, so
- * a round without one has no link.
+ * «Flytt runden» goes to #2480's move page, which also sets the first start time
+ * of a round without one (#3174). A round in a cup never comes here, so no cup
+ * holds its time.
  */
 export async function CancelRoundConfirm({
   header,
@@ -37,6 +38,7 @@ export async function CancelRoundConfirm({
   recipientNames,
   errorCode,
   keepHref,
+  matchCount,
   trayClassName = 'bg-bg',
 }: {
   /** The route's top bar, inside the full-height column. */
@@ -51,13 +53,12 @@ export async function CancelRoundConfirm({
   errorCode: string | undefined;
   /** «Behold runden»: back to where the page was opened from. */
   keepHref: string;
+  /** The matches that read this round and are deleted with it (#3174). */
+  matchCount: number;
   /** The tray's fill: the shell's own background. */
   trayClassName?: string;
 }) {
   const t = await getTranslations('game.cancel');
-  // The move page (#2480) moves a scheduled round with a tee-off; it is shared
-  // by the organiser and admin.
-  const moveHref = teeOffAt ? `/games/${gameId}/flytt` : null;
   const locale = (await getLocale()) as AppLocale;
 
   const when = invitationWhen(teeOffAt, locale, teeOffZone);
@@ -131,20 +132,16 @@ export async function CancelRoundConfirm({
       </div>
 
       <p className="mt-3 text-[13px] leading-[1.45] text-muted">
-        {t('permanentNote')}
-        {moveHref && (
-          <>
-            {' '}
-            {t('moveQuestion')}{' '}
-            <SmartLink
-              href={moveHref}
-              data-testid="cancel-round-move"
-              className="inline-flex min-h-11 items-center font-semibold text-primary underline"
-            >
-              {t('moveLink')}
-            </SmartLink>
-          </>
-        )}
+        {t('permanentNote')}{' '}
+        {matchCount > 0 && <span data-testid="cancel-round-matches">{t('matchesToo', { count: matchCount })} </span>}
+        {t(teeOffAt ? 'moveQuestion' : 'setTimeQuestion')}{' '}
+        <SmartLink
+          href={`/games/${gameId}/flytt`}
+          data-testid="cancel-round-move"
+          className="inline-flex min-h-11 items-center font-semibold text-primary underline"
+        >
+          {t(teeOffAt ? 'moveLink' : 'setTimeLink')}
+        </SmartLink>
       </p>
 
       {/* The tray follows the foot of the screen: `-mx-5` reaches the screen

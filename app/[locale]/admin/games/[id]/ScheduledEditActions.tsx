@@ -8,6 +8,7 @@ export async function ScheduledEditActions({
   game,
   startsByItself,
   errorCode,
+  canSetTime,
 }: {
   gameId: string;
   game: BundleLinks & { scheduled_tee_off_at: string | null };
@@ -15,6 +16,8 @@ export async function ScheduledEditActions({
   startsByItself: boolean;
   /** The refusal the banner on top explains, if any. */
   errorCode: string | undefined;
+  /** The move page lets the start time through (`cupTimeLock`). */
+  canSetTime: boolean;
 }) {
   const tCta = await getTranslations('admin.game.cta');
   const tErrors = await getTranslations('admin.game.errors');
@@ -38,13 +41,15 @@ export async function ScheduledEditActions({
       )}
       {/* #2480: the organiser's page, also for an admin (one door). A round
           without a tee-off gets its first one there (#3174). */}
-      <SmartLink
-        href={`/games/${gameId}/flytt`}
-        data-testid="admin-move-link"
-        className="mt-2 block min-h-[44px] rounded-full border border-border bg-surface px-4 py-3 text-center font-medium text-text transition-colors hover:bg-primary-soft"
-      >
-        {tCta(game.scheduled_tee_off_at ? 'scheduledMoveButton' : 'setTeeOffButton')}
-      </SmartLink>
+      {canSetTime && (
+        <SmartLink
+          href={`/games/${gameId}/flytt`}
+          data-testid="admin-move-link"
+          className="mt-2 block min-h-[44px] rounded-full border border-border bg-surface px-4 py-3 text-center font-medium text-text transition-colors hover:bg-primary-soft"
+        >
+          {tCta(game.scheduled_tee_off_at ? 'scheduledMoveButton' : 'setTeeOffButton')}
+        </SmartLink>
+      )}
     </>
   );
 }

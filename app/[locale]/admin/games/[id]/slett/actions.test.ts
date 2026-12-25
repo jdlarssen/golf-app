@@ -54,8 +54,11 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 
 const storageRemoveMock = vi.fn();
+let matchRows: { id: string }[] = [];
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => ({
+    // Only the matches that read the round (#3174) are read with it.
+    from: () => ({ select: () => ({ eq: async () => ({ data: matchRows, error: null }) }) }),
     storage: { from: () => ({ remove: storageRemoveMock }) },
   }),
 }));
@@ -129,6 +132,7 @@ beforeEach(() => {
   mailMock.mockResolvedValue(undefined);
   privateFieldsMock.mockResolvedValue(new Map());
   loadRecipientsMock.mockResolvedValue([]);
+  matchRows = [];
 });
 
 describe('deleteGame — a match that reads another round (#3174)', () => {
@@ -154,11 +158,14 @@ describe('deleteGame — a match that reads another round (#3174)', () => {
 });
 
 describe('deleteGame — a round other matches read (#3174)', () => {
-  it('takes the matches with it, so their pages are read again too', async () => {
+  it.each([
+    ['in its cup', 'cup-1'],
+    ['after the cup was deleted', null],
+  ])('%s: takes the matches with it, so their pages are read again too', async (_what, cup) => {
+    matchRows = [{ id: 'single-1' }, { id: 'single-2' }];
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true }, error: null },
-      { data: { id: 'game-1', name: 'Gruppe 1', status: 'draft', tournament_id: 'cup-1', source_game_id: null }, error: null },
-      { data: [{ id: 'single-1' }, { id: 'single-2' }], error: null },
+      { data: { id: 'game-1', name: 'Gruppe 1', status: 'draft', tournament_id: cup, source_game_id: null }, error: null },
       DELETED,
     ]);
     signIn('user-1');
@@ -536,7 +543,6 @@ describe('deleteGame — «Avlys og si fra» (#2481)', () => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true }, error: null }, // loadRole
       { data: game, error: null }, // games.select
-      ...('tournament_id' in game && game.tournament_id ? [{ data: [], error: null }] : []), // no match reads it (#3174)
       DELETED, // games.delete
     ]);
     signIn('admin-1');

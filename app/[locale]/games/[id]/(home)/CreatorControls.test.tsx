@@ -13,6 +13,7 @@ vi.mock('@/app/[locale]/admin/games/[id]/actions', () => ({
 import { CreatorControls } from './CreatorControls';
 
 const ALONE = { is_round_card: false, source_game_id: null };
+const OPEN = { start: true, time: true };
 
 describe('CreatorControls', () => {
   it.each([
@@ -23,7 +24,7 @@ describe('CreatorControls', () => {
   ] as const)(
     'status=%s → start button shown: %s, edit link %s, move link %s',
     (status, shown, editHref, moveHref) => {
-      render(<CreatorControls gameId="g1" status={status} hasTeeOff game={ALONE} />);
+      render(<CreatorControls gameId="g1" status={status} hasTeeOff game={ALONE} doors={OPEN} />);
 
       expect(screen.queryByTestId('start-scheduled-game') !== null).toBe(shown);
       expect(screen.queryByTestId('creator-edit-link')?.getAttribute('href') ?? null).toBe(editHref);
@@ -35,13 +36,13 @@ describe('CreatorControls', () => {
     [true, 'Flytt runden'],
     [false, 'Sett starttid'],
   ])('#3174: with a tee-off (%s) the same door is called «%s»', (hasTeeOff, label) => {
-    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff={hasTeeOff} game={{ is_round_card: true, source_game_id: null }} />);
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff={hasTeeOff} game={{ is_round_card: true, source_game_id: null }} doors={OPEN} />);
     expect(screen.getByTestId('creator-move-link')).toHaveAttribute('href', '/games/g1/flytt');
     expect(screen.getByTestId('creator-move-link')).toHaveTextContent(label);
   });
 
   it('#3174: a match that reads another round is not started, changed or cancelled on its own', () => {
-    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: false, source_game_id: 'card-1' }} />);
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: false, source_game_id: 'card-1' }} doors={{ start: false, time: true }} />);
     expect(screen.queryByTestId('creator-edit-link')).toBeNull();
     expect(screen.queryByTestId('creator-delete-link')).toBeNull();
     expect(screen.queryByTestId('start-scheduled-game')).toBeNull();
@@ -49,8 +50,20 @@ describe('CreatorControls', () => {
   });
 
   it('#3174: a cup group\'s scorecard is moved here, but set up from the cup', () => {
-    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: true, source_game_id: null }} />);
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: true, source_game_id: null }} doors={OPEN} />);
     expect(screen.queryByTestId('creator-edit-link')).toBeNull();
     expect(screen.getByTestId('creator-move-link')).toBeInTheDocument();
+  });
+
+  it('#3174: a match the start of its round did not reach is started here', () => {
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: false, source_game_id: 'card-1' }} doors={OPEN} />);
+    expect(screen.getByTestId('start-scheduled-game')).toBeInTheDocument();
+    expect(screen.queryByTestId('creator-delete-link')).toBeNull();
+  });
+
+  it('#3174: no link to the start time where the move page refuses', () => {
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff={false} game={{ is_round_card: true, source_game_id: null }} doors={{ start: true, time: false }} />);
+    expect(screen.queryByTestId('creator-move-link')).toBeNull();
+    expect(screen.getByTestId('start-scheduled-game')).toBeInTheDocument();
   });
 });

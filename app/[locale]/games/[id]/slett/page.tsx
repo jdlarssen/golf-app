@@ -3,6 +3,8 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { redirect } from '@/i18n/navigation';
 import { getServerClient } from '@/lib/supabase/server';
+import { getAdminClient } from '@/lib/supabase/admin';
+import { matchIdsOn } from '@/lib/games/roundBundle';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
@@ -94,6 +96,8 @@ export default async function CreatorDeleteGamePage({
 
   const gameName = localizeGameName(game.name, game.courses?.name ?? null, locale);
   const withNotice = canCancelWithNotice(game);
+  // #3174: the matches that read this round are deleted with it.
+  const matchCount = (await matchIdsOn(getAdminClient(), id)).length;
 
   // #2481: «Avlys runden?» when someone is there to tell. With only the
   // organiser on the list, the plain page below (no warning: no one to tell).
@@ -113,6 +117,7 @@ export default async function CreatorDeleteGamePage({
             courseName={game.courses?.name ?? null}
             recipientNames={recipients.map((r) => r.name)}
             errorCode={errorCode}
+            matchCount={matchCount}
             keepHref={`/games/${id}`}
           />
         </AppShell>
@@ -189,6 +194,9 @@ export default async function CreatorDeleteGamePage({
           )}
           {scoreCount > 0 && (
             <li>{t('scoreCount', { count: scoreCount })}</li>
+          )}
+          {matchCount > 0 && (
+            <li>{t('matchCount', { count: matchCount })}</li>
           )}
         </ul>
         <p className="mt-3 font-sans text-[12px] leading-relaxed text-muted">

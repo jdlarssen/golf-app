@@ -4,6 +4,7 @@ import { redirect } from '@/i18n/navigation';
 import { getLocale } from 'next-intl/server';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { getServerClient } from '@/lib/supabase/server';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { safeParsePrizes } from '@/lib/games/prizes';
 import { removeUnusedSponsorLogos } from '@/lib/games/sponsorLogoCleanup';
@@ -100,7 +101,8 @@ export async function deleteGame(formData: FormData) {
   }
 
   // #3174: the matches on a cup round go with it, and their pages are cached too.
-  const matchIds = game.tournament_id ? await matchIdsOn(supabase, gameId) : [];
+  // Also when the cup is gone. Service role: a match may be somebody else's.
+  const matchIds = await matchIdsOn(getAdminClient(), gameId);
 
   // Delete the game row. FK ON DELETE CASCADE handles game_players, scores and
   // invitations (0001). Cascade actions bypass child-table RLS, so a creator's
