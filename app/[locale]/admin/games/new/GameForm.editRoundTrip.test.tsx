@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import { GameForm, type CourseOption, type PlayerOption } from './GameForm';
+import { useGameFormState } from './useGameFormState';
 import {
   buildEditFormInitialValues,
   type EditGamePlayerRow,
@@ -303,6 +304,30 @@ describe('«Rediger spill» keeps a scheduled game as it is (audit 20.11, p11)',
   it('mini_cup: the seats come back as they were, so the semifinals stand (#3199)', () => {
     const f = FIXTURES.find(({ mode }) => mode === 'mini_cup')!;
     expect(saveAsItStands(f).payload.players.map((p) => p.team_number)).toEqual(f.teams);
+  });
+
+  it('mini_cup: a player taken off the list and put back keeps the seat (#3199)', () => {
+    const f = FIXTURES.find(({ mode }) => mode === 'mini_cup')!;
+    const { result } = renderHook(() =>
+      useGameFormState({
+        courses: COURSES,
+        players: PLAYERS,
+        initialValues: buildEditFormInitialValues(storedRow(f), storedRoster(f)),
+      }),
+    );
+    const seats = () => new Map(result.current.orderedPayload.map((p) => [p.user_id, p.team_number]));
+    const before = seats();
+    const [first, second] = [...before.keys()];
+    act(() => {
+      result.current.togglePlayer(first);
+      result.current.togglePlayer(second);
+    });
+    expect([...seats().values()]).toEqual([4, 2]);
+    act(() => {
+      result.current.togglePlayer(second);
+      result.current.togglePlayer(first);
+    });
+    expect(Object.fromEntries(seats())).toEqual(Object.fromEntries(before));
   });
 });
 
