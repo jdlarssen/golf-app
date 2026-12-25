@@ -44,7 +44,12 @@ function respond(op: QueryOp): QueryResponse {
   if (op.table === 'product_update_digests' && op.kind === 'update') return { data: null };
   if (op.table === 'users') {
     if (db.usersError) return { error: { message: 'boom' } };
-    return { data: op.range?.[0] === 0 ? db.users : [] };
+    // The double reads the filter: without it the switch on Profil stops nothing.
+    const optedInOnly = op.filters.some(
+      (f) => f.op === 'is' && f.column === 'product_updates_unsubscribed_at' && f.value === null,
+    );
+    const users = optedInOnly ? db.users.filter((u) => u.product_updates_unsubscribed_at === null) : db.users;
+    return { data: op.range?.[0] === 0 ? users : [] };
   }
   if (op.table === 'product_update_digest_recipients') {
     const userId = op.payload?.user_id as string | undefined;
@@ -78,7 +83,7 @@ import { osloMonthStartIso, previousMonthPeriod, sendDigestForPeriod } from './d
 
 const mailMock = vi.mocked(sendProductUpdateDigest);
 const NOV_1 = Date.UTC(2026, 10, 1, 8);
-const user = (id: string) => ({ id, name: `${id} Nordmann`, email: `${id}@example.test`, locale: 'no' });
+const user = (id: string) => ({ id, name: `${id} Nordmann`, email: `${id}@example.test`, locale: 'no', product_updates_unsubscribed_at: null as string | null });
 const run = () => sendDigestForPeriod({ sentByUserId: null, nowMs: NOV_1 });
 const writes = (table: string, kind: QueryOp['kind']) =>
   fake.ops.filter((op) => op.table === table && op.kind === kind);
@@ -272,6 +277,12 @@ describe('sendDigestForPeriod', () => {
     await run();
     const read = fake.ops.find((op) => op.table === 'users')!;
     expect(read.filters).toContainEqual({ op: 'lte', column: 'created_at', value: DIGEST.sent_at });
+  });
+
+  it('no mail to someone who has turned «Månedsbrev og spørreskjema» off', async () => {
+    db.users = [user('ada'), { ...user('bo'), product_updates_unsubscribed_at: '2026-10-05T10:00:00Z' }];
+    await expect(run()).resolves.toMatchObject({ kind: 'sent', recipientCount: 1 });
+    expect(mailMock.mock.calls.map((c) => c[0].to)).toEqual(['ada@example.test']);
   });
 
   it('no updates in the month: nothing is claimed or sent', async () => {
