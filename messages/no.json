@@ -7897,6 +7897,7 @@
   "SyncBanner": {
     "conflictNotice": "Hull {holeNumber} ble endret av en medspiller. Det nyeste tallet gjelder nå.",
     "conflictNoticeMarker": "Hull {holeNumber}: tallet du førte for en medspiller ble endret. Det nyeste gjelder nå.",
+    "conflictNoticeTeamDelivered": "Hull {holeNumber} er låst fordi laget har levert, så slaget kom ikke med. Har du ikke levert kortet ditt, må du fortsatt gjøre det.",
     "conflictDismiss": "OK",
     "errorNetwork": "Mistet nettforbindelsen",
     "errorAuth": "Innloggingen er utløpt — logg inn på nytt",

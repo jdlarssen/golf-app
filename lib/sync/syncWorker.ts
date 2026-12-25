@@ -14,11 +14,11 @@ import {
   syncRetryDecision,
 } from './classifyError';
 import { SERVER_TEE_SHOT_COLUMNS } from './writeTeeShot';
-import { conflictRecordFor } from './conflict';
 import { currentDeviceUserId } from './currentUser';
 import { isOwnerWipeBlocked } from './ownerWipeBlock';
 import { interpretUpsertReply } from './upsertReply';
 import { isConfirmedLock, LOCK_STATE_COLUMNS, type LockStateRow } from './lockedCard';
+import { noticeForReplacedStroke } from './teamDelivered';
 
 let inFlight = false;
 // #2211: a call that lands while a drain is running used to return empty and
@@ -184,6 +184,12 @@ async function drainOnce(): Promise<DrainCounts> {
       continue;
     }
 
+    // Asked before the transaction: it may need the network.
+    const conflict =
+      reply === 'server-wins'
+        ? await noticeForReplacedStroke(supabase, { existing: score, incomingStrokes: row.strokes, currentUserId })
+        : null;
+
     // #1457: alt etter RPC-en skjer i én transaksjon MED ferskhets-sjekk.
     // Spilleren kan ha tastet videre på samme felt mens RPC-en var i lufta —
     // da har writeScore re-putt kø-elementet (samme id) for den NYERE
@@ -224,15 +230,6 @@ async function drainOnce(): Promise<DrainCounts> {
         // device AND strokes actually differ, write a ConflictRecord so
         // SyncBanner can surface the silent overwrite (#688 Part 2).
         if (reply === 'server-wins') {
-          // Surface the overwrite as a ConflictRecord when the rule says so.
-          // The rule itself lives in `conflictRecordFor` (#1611) because the
-          // realtime/catch-up merge needs the very same test; `score` is the
-          // local row read above — no extra DB call needed.
-          const conflict = conflictRecordFor({
-            existing: score,
-            incomingStrokes: row.strokes,
-            currentUserId,
-          });
           if (conflict) await localDb.conflicts.put(conflict);
 
           await localDb.scores.update(item.scoreId, {
@@ -240,7 +237,7 @@ async function drainOnce(): Promise<DrainCounts> {
             // #939: keep putts in sync with the server-wins row so a later
             // local edit merges the authoritative putt count, not a stale one.
             putts: row.putts ?? null,
-            enteredBy: row.entered_by,
+            enteredBy: row.entered_by ?? current.enteredBy,
             clientUpdatedAt: row.client_updated_at,
             serverUpdatedAt: row.updated_at,
           });
