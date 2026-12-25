@@ -15,6 +15,7 @@ import {
   teeOffZoneFromForm,
 } from '@/lib/games/gamePayload';
 import type { GameValidationErrorCode } from '@/lib/games/gamePayload';
+import { holeColumns, newRoundHoles } from '@/lib/games/holeChoice';
 import { parseSideTournamentFromFormData } from '@/lib/games/sideTournamentPayload';
 import { isMatchplayFamily } from '@/lib/scoring/modes/types';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
@@ -133,6 +134,9 @@ async function createGameInternal(
     clubScoped,
     repeatAllowed,
     teeIntervalAllowed,
+    // #3198: the organiser chooses the holes of a round of its own; a cup match
+    // made here is all 18.
+    holeRule: newRoundHoles({ tournamentId: rawTournamentId }),
   });
 
   if (payload.errorCode) {
@@ -207,7 +211,7 @@ async function createGameInternal(
 
   // Side-tournament config. Master toggle gates the LD/CTP counts; when off,
   // both counts persist as 0 (matches the DB CHECK in 0024_side_tournament).
-  const sideResult = parseSideTournamentFromFormData(formData);
+  const sideResult = parseSideTournamentFromFormData(formData, payload.hole_range);
   if (!sideResult.ok) {
     return { error: sideResult.errorCode };
   }
@@ -326,6 +330,8 @@ async function createGameInternal(
       timezone,
       // #2258: «Shotgun-start» by the tee-off time; first_tee otherwise.
       start_type: payload.start_type,
+      // #3198: «Hull», all three columns.
+      ...holeColumns(payload.hole_range),
       // #2460: false unless the round may repeat (repeatAllowed above).
       repeat_weekly: payload.repeat_weekly,
       // #2450: «Minn gjengen på runden», on unless the organiser turned it off.

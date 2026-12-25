@@ -42,6 +42,16 @@ describe('paritet med messages/no.json', () => {
     expect(WHERE_WHEN_TEXT.courseCreateLink).toBe(basics.courseCreateLink);
   });
 
+  it('hullene (#3198)', () => {
+    expect(WHERE_WHEN_TEXT.holesLabel).toBe(basics.holesLabel);
+    expect(WHERE_WHEN_TEXT.holesAll).toBe(basics.holesAll);
+    expect(WHERE_WHEN_TEXT.holesFront).toBe(basics.holesFront);
+    expect(WHERE_WHEN_TEXT.holesBack).toBe(basics.holesBack);
+    expect(WHERE_WHEN_TEXT.holesNine).toBe(basics.holesNine);
+    expect(WHERE_WHEN_TEXT.holesEighteen).toBe(basics.holesEighteen);
+    expect(WHERE_WHEN_TEXT.holesTwiceHint).toBe(basics.holesTwiceHint);
+  });
+
   it('teen', () => {
     expect(WHERE_WHEN_TEXT.teeLabel).toBe(basics.teeLabel);
     expect(WHERE_WHEN_TEXT.teeRatingMens).toBe(basics.teeRatingMens);

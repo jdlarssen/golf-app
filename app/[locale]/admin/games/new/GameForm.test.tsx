@@ -2514,3 +2514,26 @@ describe('GameForm — «Jevne lag» i «Rediger spill» (#2478)', () => {
     );
   });
 });
+
+describe('GameForm — «Hull» (#3198)', () => {
+  // Type C: the pills have no name; the always-mounted mirror is what the save reads.
+  it('the chosen pill is what the form posts, and a nine-hole course says it is played twice', () => {
+    const nine = [{ ...COURSES[0]!, nineHoles: true }];
+    const { container } = render(
+      <GameForm
+        courses={nine}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        mode={{ kind: 'create', createDraftAction: NO_OP, createAndPublishAction: NO_OP }}
+        initialValues={{ game_mode: 'singles_matchplay', course_id: nine[0]!.id }}
+      />,
+    );
+    const posted = () => new FormData(container.querySelector('form')!).getAll('hole_choice');
+    const group = within(screen.getByRole('radiogroup', { name: 'Hull' }));
+    expect(group.getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual(['9 hull', '18 hull']);
+    expect(posted()).toEqual(['full']);
+    expect(screen.getByText('Dere spiller banen to ganger.')).toBeInTheDocument();
+    fireEvent.click(group.getByRole('radio', { name: '9 hull' }));
+    expect(posted()).toEqual(['front9']);
+    expect(screen.queryByText('Dere spiller banen to ganger.')).not.toBeInTheDocument();
+  });
+});

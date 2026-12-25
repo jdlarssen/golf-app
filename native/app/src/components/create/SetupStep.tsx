@@ -57,6 +57,7 @@ import { FORMAT_LINE_TEXT } from '../../lib/formatStepCopy';
 import { FoldLine } from './FoldLine';
 import { ChoiceCards, Chips, Field, ToggleRow } from './primitives';
 import { SegmentedControl } from './SegmentedControl';
+import { FULL_ROUND, type HoleRange } from '../../../../../lib/scoring/holeSegment';
 import { SideHoleRow, SideHoleSheet, type SideHoleSlot } from './SideHolePicker';
 import { SIDE_HOLE_TEXT, type SideHoleCategory } from '../../lib/createGameCopy';
 import { SHEET_FIELDS } from '../../lib/readyCopy';
@@ -137,7 +138,10 @@ export function SetupStep({
   onFee,
   sections = ['format'],
   playerCount = null,
+  holeRange = FULL_ROUND,
 }: {
+  /** #3198: hullene runden spiller; sideturneringen kan bare stå på dem. Utelatt = alle 18. */
+  holeRange?: HoleRange;
   /**
    * #3097: kompis-antallet fra steg 2. Satt → lagstørrelsene som ikke går opp,
    * står grå med grunnen («trenger 6»), som nettets `TeamSizeSelector`.
@@ -761,6 +765,7 @@ export function SetupStep({
           </Field>
           <SideHoleSheet
             slot={holeSlot}
+            range={holeRange}
             value={holeSlot ? (holesOf(holeSlot.category)[holeSlot.position - 1] ?? null) : null}
             onPick={(hole) => holeSlot && pickHole(holeSlot, hole)}
             onClose={() => setHoleSlot(null)}

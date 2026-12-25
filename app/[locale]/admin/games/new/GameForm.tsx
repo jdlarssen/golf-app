@@ -50,6 +50,7 @@ import { ShambleSetup } from './sections/ShambleSetup';
 import { PatsomeSetup } from './sections/PatsomeSetup';
 import { TeeShotSection } from './sections/TeeShotSection';
 import type { StartType } from '@/lib/games/startType';
+import { HOLE_CHOICE_FIELD, type HoleRule } from '@/lib/games/holeChoice';
 import type { EditSection } from '@/lib/games/editSections';
 import { EditOverview, type EditNav } from './EditOverview';
 import { useCourseFromUrl } from './useCourseFromUrl';
@@ -151,6 +152,11 @@ export type InitialValues = {
   team_names?: Record<number, string>;
   /** #2258: «Shotgun-start». Omitted = first tee. */
   start_type?: StartType;
+  /**
+   * #3198: the holes as stored, and whether the organiser may change them
+   * (`storedRoundHoles`). Omitted = a new round (`newRoundHoles`).
+   */
+  hole_rule?: HoleRule;
   hcp_allowance_pct?: string;
   require_peer_approval?: boolean;
   /** 'live' (default) shows netto immediately; 'reveal' hides it until the game finishes. */
@@ -800,6 +806,8 @@ export function GameForm({
       {/* #2258: the checkbox in BasicsSection has no name; this mirror is the
           one field FormData reads, so a closed panel never loses it. */}
       <input type="hidden" name="start_type" value={state.startType} />
+      {/* #3198: «Hull», always mounted for the same reason. */}
+      <input type="hidden" name={HOLE_CHOICE_FIELD} value={state.holeChoice} />
       {/* #2282: the entry fee and the Vipps field have no name either (the
           wizard mirrors them in FormDataInputs). Without these two, saving a
           scheduled game wrote 0 kr and an empty link over the organiser's. */}

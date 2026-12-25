@@ -37,6 +37,12 @@ import {
   type TeeInterval,
 } from '../../../../lib/games/flightTeeTimes';
 import { canRepeatWeekly } from '../../../../lib/games/weeklyRepeatRule';
+import {
+  DEFAULT_HOLE_CHOICE,
+  HOLE_CHOICE_FIELD,
+  newRoundHoles,
+  type HoleChoice,
+} from '../../../../lib/games/holeChoice';
 import type { StartType } from '../../../../lib/games/startType';
 import { isStablefordFamily } from '../../../../lib/scoring/modes/types';
 import {
@@ -184,6 +190,11 @@ export interface GameDraft {
   teeOffNow?: boolean;
   /** #3097 PR 4: «Shotgun-start» (#2258). Utelatt = fra første tee. */
   startType?: StartType;
+  /**
+   * #3198: «Hull». Utelatt = alle 18. Den delte byggeren leser valget bare for
+   * matchplay, så et annet format alltid får 18 (`holeRangeForSave`).
+   */
+  holeChoice?: HoleChoice;
   /**
    * #3097 PR 5: «Tid mellom flightene» (#2451), 8, 10 eller 12. Utelatt = 10, som
    * nettets veiviser starter på. Den delte byggeren lagrer `null` for et format som
@@ -535,6 +546,8 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
   form.set('timezone', draft.timezone ?? '');
   // #2258: «Shotgun-start», som nettets skjulte `start_type`.
   form.set('start_type', draft.startType ?? 'first_tee');
+  // #3198: «Hull», som nettets skjulte felt.
+  form.set(HOLE_CHOICE_FIELD, draft.holeChoice ?? DEFAULT_HOLE_CHOICE);
   // #3097 PR 5: «Tid mellom flightene», som nettets skjulte felt. Nettet starter
   // en ny runde på 10 og sender valget for hver frittstående runde
   // (`teeIntervalForSave`); byggeren gir `null` der formatet går ut samlet.
@@ -706,6 +719,8 @@ export function buildDraftPayload(draft: GameDraft): {
       // #3097 PR 5: appen lager bare frittstående runder (ingen cup, liga eller
       // avledet spill), som nettets `isStandaloneRound` i `actions.ts`.
       teeIntervalAllowed: isStandaloneRound({ tournamentId: null }),
+      // #3198: av samme grunn velger arrangøren alltid hullene selv.
+      holeRule: newRoundHoles({ tournamentId: null }),
     }),
   };
 }

@@ -30,6 +30,7 @@ import {
 } from '@/lib/games/rosterEdit';
 import { expectAffected, expectOne } from '@/lib/supabase/affectedRows';
 import { resolveTimeZone } from '@/lib/format/zoneTime';
+import { holeColumns, storedRoundHoles } from '@/lib/games/holeChoice';
 import { parseSideTournamentFromFormData } from '@/lib/games/sideTournamentPayload';
 import { isMatchplayFamily, type GameMode } from '@/lib/scoring/modes/types';
 import { registrationSeatTeamSize } from '@/lib/games/teamFormatLimits';
@@ -137,7 +138,7 @@ async function updateGameInternal(
   const { data: existing, error: existingError } = await supabase
     .from('games')
     .select(
-      'status, game_mode, mode_config, is_round_card, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by, tournaments(status)',
+      'status, game_mode, mode_config, is_round_card, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by, hole_from, hole_to, tournaments(status)',
     )
     .eq('id', gameId)
     .maybeSingle();
@@ -198,15 +199,18 @@ async function updateGameInternal(
   // #2451: start times per flight only for a standalone round, judged from
   // the stored links like repeatAllowed: a cup match, a league round and a
   // derived game keep null.
-  const teeIntervalAllowed = isStandaloneRound({
+  const links = {
     tournamentId: existing.tournament_id,
     leagueRoundId: existing.league_round_id,
     sourceGameId: existing.source_game_id,
-  });
+  };
+  const teeIntervalAllowed = isStandaloneRound(links);
   const payload = buildGameInsertPayload(formData, payloadMode, {
     clubScoped,
     repeatAllowed,
     teeIntervalAllowed,
+    // #3198: a cup day's own stretch is kept, whatever the form posted.
+    holeRule: storedRoundHoles(existing, existing.game_mode as GameMode, links),
   });
 
   if (payload.errorCode) {
@@ -256,7 +260,7 @@ async function updateGameInternal(
   }
   // Side-tournament config (parsed up front; persisted below only if the row
   // is still in an editable state).
-  const sideResult = parseSideTournamentFromFormData(formData);
+  const sideResult = parseSideTournamentFromFormData(formData, payload.hole_range);
   if (!sideResult.ok) {
     redirect({ href: editHref({ error: sideResult.errorCode }), locale });
   }
@@ -447,6 +451,8 @@ async function updateGameInternal(
         : {}),
       // #2258: same draft/scheduled gating as the tee-off (status filter below).
       start_type: payload.start_type,
+      // #3198: «Hull». All three columns: no trigger helps an UPDATE (0274).
+      ...holeColumns(payload.hole_range),
       hcp_allowance_pct: payload.hcp_allowance_pct,
       require_peer_approval: payload.require_peer_approval,
       // game_mode + mode_config skrives med samme optimistic-lock-mønster

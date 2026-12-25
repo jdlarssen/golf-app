@@ -685,7 +685,7 @@ describe('updateScheduledAction — hull for sideturneringen (#2283)', () => {
   function queueUpdate() {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true }, error: null }, // loadRole
-      { data: { status: 'scheduled', game_mode: 'best_ball' }, error: null }, // games.select
+      { data: { status: 'scheduled', game_mode: 'best_ball', hole_from: 1, hole_to: 18 }, error: null }, // games.select
       { data: [], error: null }, // game_players.select (prior roster)
       { data: { id: 'game-1' }, error: null }, // games.update
       { data: Array.from({ length: 8 }, (_, i) => ({ user_id: `u${i}` })), error: null }, // game_players.insert
@@ -2641,5 +2641,40 @@ describe('bare gjester når et utkast publiseres (#2570)', () => {
     expect(
       supabaseMock.__fromCalls.some((c) => c.table === 'games' && c.method === 'update'),
     ).toBe(false);
+  });
+});
+
+describe('updateScheduledAction — holes (#3198)', () => {
+  // An UPDATE gets no help from the trigger in 0274, so all three columns are
+  // written. The stored links decide, never the form.
+  it.each([
+    ['a match of its own takes the posted choice', null, 'front9', { hole_from: 1, hole_to: 9, hole_segment: 'front9' }],
+    ['a cup match keeps its stretch', 'cup-1', 'full', { hole_from: 10, hole_to: 18, hole_segment: 'back9' }],
+  ] as const)('%s', async (_name, tournamentId, posted, expected) => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      {
+        data: {
+          status: 'scheduled',
+          game_mode: 'greensome_matchplay',
+          tournament_id: tournamentId,
+          hole_from: 10,
+          hole_to: 18,
+        },
+        error: null,
+      }, // games.select
+      { data: [], error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: Array.from({ length: 4 }, (_, i) => ({ user_id: `u${i}` })), error: null }, // insert
+    ]);
+    signIn('admin-1');
+    const form = fullGreensomeFormData();
+    form.set('hole_choice', posted);
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(RedirectError);
+
+    const gameUpdate = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update');
+    expect(gameUpdate?.args[0]).toMatchObject(expected);
   });
 });

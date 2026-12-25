@@ -1462,3 +1462,42 @@ describe('bare gjester ved publisering (#2570)', () => {
     expect((insertedGame()!.args[0] as { status: string }).status).toBe('draft');
   });
 });
+
+describe('createGameDraft — holes (#3198)', () => {
+  function queueDraft() {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: false }, error: null }, // gate: not admin
+      { data: { id: 'nine-game-1' }, error: null }, // games.insert
+      { data: null, error: null }, // game_players.insert
+    ]);
+    signIn('reg-1', 'random@example.com');
+  }
+
+  it('writes the chosen nine, all three columns', async () => {
+    queueDraft();
+    const { createGameDraft } = await import('./actions');
+    await expect(
+      createGameDraft(fd({ name: 'Matchen', game_mode: 'singles_matchplay', hole_choice: 'back9' })),
+    ).rejects.toBeInstanceOf(RedirectError);
+    const insert = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'insert');
+    expect(insert!.args[0]).toMatchObject({ hole_from: 10, hole_to: 18, hole_segment: 'back9' });
+  });
+
+  it('refuses a side hole the match does not play', async () => {
+    queueDraft();
+    const { createGameDraft } = await import('./actions');
+    await expect(
+      createGameDraft(
+        fd({
+          name: 'Matchen',
+          game_mode: 'singles_matchplay',
+          hole_choice: 'front9',
+          side_tournament_enabled: 'true',
+          side_ld_count: '1',
+          side_ld_hole_1: '14',
+          side_ctp_count: '0',
+        }),
+      ),
+    ).resolves.toEqual({ error: 'bad_side_ld_holes' });
+  });
+});

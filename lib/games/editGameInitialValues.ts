@@ -12,6 +12,7 @@ import { readMinTeeShots } from '@/lib/games/teeShots';
 import { isClubTournament } from './registration';
 import { canRepeatWeekly } from './weeklyRepeat';
 import { isStandaloneRound } from './flightTeeTimes';
+import { storedRoundHoles, type HoleRule } from './holeChoice';
 import type { StartType } from './startType';
 import { OSLO_ZONE, formatDateTimeLocalInZone, resolveTimeZone } from '@/lib/format/zoneTime';
 
@@ -32,7 +33,7 @@ import { OSLO_ZONE, formatDateTimeLocalInZone, resolveTimeZone } from '@/lib/for
  * `editGameInitialValues.test.ts` checks it against the update's columns.
  */
 export const EDIT_FORM_COLUMNS =
-  'id, name, status, course_id, courses(name), tee_box_id, scheduled_tee_off_at, start_type, hcp_allowance_pct, require_peer_approval, score_visibility, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, side_disabled_categories, game_mode, mode_config, registration_mode, registration_type, let_friends_skip_gate, entry_fee_kr, payment_link, prizes, repeat_weekly, evening_reminder, tee_interval_minutes, registration_cap, signup_deadline, waitlist_enabled, timezone, team_names';
+  'id, name, status, course_id, courses(name), tee_box_id, scheduled_tee_off_at, start_type, hcp_allowance_pct, require_peer_approval, score_visibility, side_tournament_enabled, side_ld_count, side_ctp_count, side_ld_holes, side_ctp_holes, side_disabled_categories, game_mode, mode_config, registration_mode, registration_type, let_friends_skip_gate, entry_fee_kr, payment_link, prizes, repeat_weekly, evening_reminder, tee_interval_minutes, registration_cap, signup_deadline, waitlist_enabled, timezone, team_names, hole_from, hole_to';
 
 /**
  * What both edit pages select: the form's columns plus the club, cup and league
@@ -130,6 +131,10 @@ export type EditGameRow = {
   group_id?: string | null;
   tournament_id?: string | null;
   league_round_id?: string | null;
+  // #3198 — the holes the round counts. Optional: a row without them (a test
+  // literal) is all 18.
+  hole_from?: number;
+  hole_to?: number;
   // #2451: a derived game has no start times of its own (`isStandaloneRound`).
   source_game_id?: string | null;
 };
@@ -239,6 +244,19 @@ function teeIntervalValues(
 }
 
 /**
+ * #3198: the holes as stored, and whether the organiser may change them here.
+ * The save judges the same row by the same rule (`updateGameInternal`).
+ */
+function holeRuleOf(game: EditGameRow): HoleRule | undefined {
+  if (game.hole_from === undefined || game.hole_to === undefined) return undefined;
+  return storedRoundHoles({ hole_from: game.hole_from, hole_to: game.hole_to }, game.game_mode, {
+    tournamentId: game.tournament_id,
+    leagueRoundId: game.league_round_id,
+    sourceGameId: game.source_game_id,
+  });
+}
+
+/**
  * #2450: «Minn gjengen på runden» as stored, and whether the round may have it
  * at all. A row without the column leaves the value out, so the form starts on
  * (the default). A cup match, league round or derived game never gets the
@@ -296,6 +314,7 @@ export function buildEditInitialValues(
     ...repeatWeeklyValues(game),
     ...eveningReminderValues(game),
     ...teeIntervalValues(game),
+    hole_rule: holeRuleOf(game),
     ...(game.team_names !== undefined ? { team_names: parseTeamNames(game.team_names) } : {}),
     hcp_allowance_pct: String(game.hcp_allowance_pct),
     require_peer_approval: game.require_peer_approval,

@@ -535,3 +535,16 @@ describe('buildWeeklyRepeatInsert — «Plasser og frist» (#2482)', () => {
     expect(game.signup_deadline).toBe('2026-10-30T17:00:00.000Z');
   });
 });
+
+describe('buildWeeklyRepeatInsert — holes (#3198)', () => {
+  it('a match over the back nine repeats over the back nine', () => {
+    const { game } = buildWeeklyRepeatInsert(
+      source({ game_mode: 'singles_matchplay', hole_segment: 'back9', hole_from: 10, hole_to: 18 }),
+      [],
+      NEXT,
+      'Bogstad',
+      { newGameId: 'g-2', guestIds: new Set(), nowIso: NOW },
+    );
+    expect(game).toMatchObject({ hole_segment: 'back9', hole_from: 10, hole_to: 18 });
+  });
+});

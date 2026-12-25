@@ -195,6 +195,43 @@ describe('publishGame', () => {
     });
   });
 
+  describe('«Hull» (#3198)', () => {
+    const match = draft({
+      gameMode: 'singles_matchplay',
+      holeChoice: 'back9',
+      players: [
+        { userId: ME, teeGender: 'M', teamNumber: 1 },
+        { userId: MATE, teeGender: 'D', teamNumber: 2 },
+      ],
+    });
+    const backNine = { hole_from: 10, hole_to: 18, hole_segment: 'back9' };
+
+    it('alle tre kolonnene lagres, også når et nytt forsøk er en UPDATE (triggeren i 0274 hjelper bare INSERT)', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const insert = queryStub({
+        data: null,
+        error: { message: 'duplicate key value violates unique constraint "games_pkey"', code: '23505' },
+      });
+      const update = queryStub(GAME_ROW);
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })],
+        games: [insert, update],
+        game_players: [queryStub(PLAYER_ROWS), queryStub(PLAYER_ROWS)],
+      });
+      await createGame().publishGame(match, GAME_ID);
+      expect(stepArgs(insert, 'insert')[0]![0]).toMatchObject(backNine);
+      expect(stepArgs(update, 'update')[0]![0]).toMatchObject(backNine);
+    });
+
+    it('et sidehull runden ikke spiller, stopper publiseringen', async () => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({ formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })] });
+      expect(
+        await publish({ ...match, sideTournamentEnabled: true, sideLdCount: 1, sideLdHoles: [4] }),
+      ).toEqual({ ok: false, error: 'bad_side_ld_holes' });
+    });
+  });
+
   describe('«Nå» og «Shotgun-start» (#3097 PR 4)', () => {
     const START_URL = `${BASE_URL}/api/games/${GAME_ID}/start`;
 

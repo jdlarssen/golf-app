@@ -3,6 +3,8 @@
 // result so each caller can redirect to its own URL with the matching error code.
 
 import { type SideCategoryId } from '@/lib/scoring/sideTournamentConfig';
+import type { HoleRange } from '@/lib/scoring/holeSegment';
+import { isHoleInRange } from './holeChoice';
 import { parseSideContestHole } from './sideContest';
 
 /**
@@ -41,14 +43,15 @@ export type SideTournamentParseResult =
 /**
  * #2283: `side_ld_hole_N`/`side_ctp_hole_N` for slot 1…count. A field that is
  * missing or blank is a slot without a hole; a slot past the count is never
- * read. Fails on a value outside 1–18 and on two slots of one category on the
- * same hole: the flights report per category and hole, so the two slots would
+ * read. Fails on a hole the round does not play (#3198: a nine-hole match has
+ * only its nine) and on two slots of one category on the same hole: the flights report per category and hole, so the two slots would
  * share one report.
  */
 function parseSlotHoles(
   formData: FormData,
   prefix: 'side_ld_hole_' | 'side_ctp_hole_',
   count: number,
+  range: HoleRange,
 ): { ok: true; holes: SideSlotHoles } | { ok: false } {
   const holes: (number | null)[] = [];
   for (let slot = 1; slot <= count; slot++) {
@@ -59,7 +62,7 @@ function parseSlotHoles(
       continue;
     }
     const hole = parseSideContestHole(text);
-    if (hole === null) return { ok: false };
+    if (hole === null || !isHoleInRange(hole, range)) return { ok: false };
     holes.push(hole);
   }
   const chosen = holes.filter((hole) => hole !== null);
@@ -67,8 +70,10 @@ function parseSlotHoles(
   return { ok: true, holes: chosen.length === 0 ? null : holes };
 }
 
+/** `range` is the holes the round plays (`payload.hole_range`). */
 export function parseSideTournamentFromFormData(
   formData: FormData,
+  range: HoleRange,
 ): SideTournamentParseResult {
   const enabledRaw = formData.get('side_tournament_enabled');
   const enabled = enabledRaw === 'true';
@@ -96,11 +101,11 @@ export function parseSideTournamentFromFormData(
     return { ok: false, errorCode: 'bad_side_ctp_count' };
   }
 
-  const ldHoles = parseSlotHoles(formData, 'side_ld_hole_', ld);
+  const ldHoles = parseSlotHoles(formData, 'side_ld_hole_', ld, range);
   if (!ldHoles.ok) {
     return { ok: false, errorCode: 'bad_side_ld_holes' };
   }
-  const ctpHoles = parseSlotHoles(formData, 'side_ctp_hole_', ctp);
+  const ctpHoles = parseSlotHoles(formData, 'side_ctp_hole_', ctp, range);
   if (!ctpHoles.ok) {
     return { ok: false, errorCode: 'bad_side_ctp_holes' };
   }
