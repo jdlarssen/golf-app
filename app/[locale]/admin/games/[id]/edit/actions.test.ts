@@ -1665,6 +1665,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
   it('starten lander midt i lagringen: banehandicapene står, og ingen rad skrives hel (#3199)', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const prior = Array.from({ length: 8 }, (_, i) => storedBestBallRow(i, i === 0 ? { user_id: 'u9' } : {}));
+    prior[1]!.team_number = 2; // the form moves u1 to lag 1 and to another tee
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: false }, error: null }, // loadRole
       { data: { created_by: 'creator-1' }, error: null }, // gate owner-check ✓
@@ -1675,10 +1676,11 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
       { data: prior, error: null }, // prior roster
       COURSE_TEES,
       { data: { id: 'game-1' }, error: null }, // games.update
-      { data: [{ user_id: 'u1' }], error: null }, // the tee
+      { data: [{ user_id: 'u1' }], error: null }, // u1's seat and tee
       { data: [{ user_id: 'u0' }], error: null }, // u0 in
       { data: [], error: null }, // u9 out: RLS lets no organiser remove a player now
-      { data: null, error: null }, // compensation: u1
+      { data: null, error: null }, // compensation: u1's seat
+      { data: null, error: null }, // compensation: u1's tee
       { data: null, error: null }, // compensation: u0
       { data: null, error: null }, // compensation: u9
     ]);
@@ -1695,6 +1697,8 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     expect(lastRedirect()).toBe('/games/game-1/rediger?error=db_players');
     const [, , , ...undo] = rosterCalls();
     expect(undo).toEqual([
+      // The seat and the tee go back apart: one refused does not hold the other.
+      { method: 'update', args: [{ team_number: 2 }], filters: [['game_id', 'game-1'], ['user_id', 'u1']] },
       {
         method: 'update',
         args: [{ tee_box_id: null }],
