@@ -69,8 +69,8 @@ export async function readCaptainTeam(
   gameId: string,
   captainRequestId: string,
 ): Promise<CaptainTeam> {
-  // #2440: only rows in this game — `team_request_id` is not bound to the
-  // captain's game in the database.
+  // #2440: only rows in this game. The database holds a team link to one game
+  // for signed-in users (0280); the service role passes that guard.
   const { data: children, error: childrenError } = await admin
     .from('game_registration_requests')
     .select(`id, user_id, status, decided_by_user_id, ${REQUEST_USER_EMBED}`)

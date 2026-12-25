@@ -624,8 +624,8 @@ export async function acceptTeamInviteCore(
   // The captain's team number. No row or no number (manual approval, the
   // captain waits for the organiser) → the teammate waits too: approveRequest
   // puts the whole team on one team (#2061).
-  // #2440: the captain's row must be in this game — `team_request_id` is not
-  // bound to the same game in the database.
+  // #2440: the captain's row must be in this game. The database holds a team link to
+  // one game for signed-in users (0280); the service role passes that guard.
   const { data: captainReqRow, error: captainReqError } = await admin
     .from('game_registration_requests')
     .select('user_id')
