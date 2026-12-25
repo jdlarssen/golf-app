@@ -34,8 +34,7 @@ function Outcome({ params, t }: { params: Awaited<SearchParams>; t: T }) {
   const text =
     (notice === 'sent' || notice === 'reminded') && Number.isInteger(count) && Number.isInteger(mails)
       ? t(`notices.${notice}`, { count, mails })
-      : // The card says that a send is under way, for as long as it is true.
-        error && error !== 'sending' && t.has(`errors.${error}` as Parameters<T>[0])
+      : error && t.has(`errors.${error}` as Parameters<T>[0])
         ? t(`errors.${error}` as Parameters<T>[0])
         : null;
   if (text === null) return null;
@@ -116,7 +115,7 @@ function AfterSending({ leagueId, view, survey, t }: {
       )}
       {isSending && (
         <p className="mt-3 text-sm leading-normal text-text" data-testid="survey-sending">
-          {t('errors.sending')}
+          {t('sendingNow')}
         </p>
       )}
       {waiting > 0 && (
@@ -137,7 +136,7 @@ function AfterSending({ leagueId, view, survey, t }: {
           <p className="mt-2.5 text-[13px] leading-normal text-muted">{t('remindHelp')}</p>
         </form>
       )}
-      {remindedAt !== null && (
+      {remindedAt !== null && !isSending && (
         <p className="mt-1 text-sm text-muted" data-testid="survey-reminded">
           {t('remindedOn', { sentAt: Date.parse(remindedAt) })}
         </p>
@@ -176,7 +175,8 @@ export default async function AdminLeagueSurveyPage({
     <AdminShell>
       <TopBar backHref={`/admin/liga/${leagueId}`} kicker={view.leagueName} kickerOneLine />
       <PageHeader title={t('pageTitle')} />
-      <Outcome params={outcome} t={t} />
+      {/* While a send is under way the card says so, and nothing else speaks about sending. */}
+      {!view.survey?.isSending && <Outcome params={outcome} t={t} />}
       {view.survey ? (
         <>
           <AfterSending leagueId={leagueId} view={view} survey={view.survey} t={t} />

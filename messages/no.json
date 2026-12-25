@@ -9066,6 +9066,7 @@
     "sendBody": "{count, plural, one {Deltakeren får et varsel} other {Alle # deltakerne får et varsel}}. De som ikke er inne i Tørny akkurat nå, får e-post også. De som har skrudd av «Månedsbrev og spørreskjema», får bare varselet. Skjemaet er åpent i {days} dager.",
     "sendButton": "Send til {count, plural, one {# deltaker} other {# deltakere}}",
     "sending": "Sender",
+    "sendingNow": "Varslene sendes nå. Last siden på nytt om to minutter.",
     "notFinished": "Du kan sende skjemaet når ligaen er avsluttet.",
     "tooFew": "Minst {min} spillere med konto må være med i ligaen, utenom administratorer. Ellers får du aldri se svarene.",
     "questionsHeading": "Spørsmålene",
@@ -9099,7 +9100,6 @@
       "no_recipients": "Det er ingen å sende til.",
       "first_unsent": "Noen har ikke fått det første varselet. Trykk «Send til resten» før du sender påminnelsen.",
       "already_sent": "Dette er alt sendt.",
-      "sending": "Skjemaet sendes nå. Vent to minutter og se her igjen.",
       "not_open": "Skjemaet er ikke åpent.",
       "nothing_landed": "Ingen varsler kom fram. Trykk «Send til resten» for å prøve igjen.",
       "failed": "Noe gikk galt. Se om det står som sendt før du prøver igjen."

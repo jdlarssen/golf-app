@@ -9065,6 +9065,7 @@
     "sendBody": "{count, plural, one {The player gets a notification} other {All # players get a notification}}. Those who are not in Tørny right now get an email too. Those who have turned off “Monthly digest and questionnaires” get the notification only. The questionnaire is open for {days} days.",
     "sendButton": "Send to {count, plural, one {# player} other {# players}}",
     "sending": "Sending",
+    "sendingNow": "The notifications are being sent now. Reload the page in two minutes.",
     "notFinished": "You can send the questionnaire once the league is finished.",
     "tooFew": "At least {min} players with an account must be in the league, not counting administrators. Otherwise you will never see the answers.",
     "questionsHeading": "The questions",
@@ -9098,7 +9099,6 @@
       "no_recipients": "There is nobody to send to.",
       "first_unsent": "Some players have not got the first notification. Tap “Send to the rest” before you send the reminder.",
       "already_sent": "This has already been sent.",
-      "sending": "The questionnaire is being sent. Wait two minutes and look here again.",
       "not_open": "The questionnaire is not open.",
       "nothing_landed": "No notifications got through. Tap “Send to the rest” to try again.",
       "failed": "Something went wrong. Check whether it says sent before you try again."
