@@ -132,12 +132,13 @@ describe('removePlayerFromGame', () => {
   // #3174: the row would stay on the card or on its matches, and the round
   // could not start. A withdrawal in the cup covers them all.
   it.each([
-    ['the card', { is_round_card: true }, [{ id: 'single-1' }]],
-    ['a match on it', { source_game_id: 'card-1' }, []],
-    ['the round others read', {}, [{ id: 'back-9' }]],
-  ])('global admin on %s alone → cup_roster_locked uten DELETE', async (_what, links, matches) => {
+    ['the card', { is_round_card: true }, [{ id: 'single-1' }], 1],
+    ['a match on it', { source_game_id: 'card-1' }, [], 1],
+    ['a match on it, moved to team 3 in the app,', { source_game_id: 'card-1' }, [], 3],
+    ['the round others read', {}, [{ id: 'back-9' }], 1],
+  ])('global admin on %s alone → cup_roster_locked uten DELETE', async (_what, links, matches, team) => {
     isAdmin = true;
-    bundle(links, matches, { team_number: 1 });
+    bundle(links, matches, { team_number: team });
 
     expect(await runRemove()).toBe(`/admin/games/${GAME_ID}?error=cup_roster_locked`);
     expect(deleteCalls()).toHaveLength(0);
