@@ -208,10 +208,10 @@ describe('remove and resend follow the captaincy (#2358)', () => {
   });
 
   it('p17: removing a teammate deletes only the roster row on the captain\'s team number', async () => {
-    // The teammate said no, and the organiser has since given them a seat of
-    // their own on team 7. The captain's team is 2: that seat stays.
+    // The teammate has not answered, and the organiser has since given them a
+    // seat of their own on team 7. The captain's team is 2: that seat stays.
     adminMock = buildSupabaseMock([
-      { data: { ...(childRow().data as object), status: 'rejected', decided_by_user_id: MATE_ID }, error: null },
+      childRow('pending'),
       captainRow(CAPTAIN_ID),
       { data: [{ id: CHILD_REQUEST_ID }], error: null },
       { data: { team_number: 2 }, error: null },
@@ -227,8 +227,18 @@ describe('remove and resend follow the captaincy (#2358)', () => {
       ['id', CHILD_REQUEST_ID],
       ['team_request_id', CAPTAIN_REQUEST_ID],
       // #3192: as it was read, so a rejection in the meantime stays.
-      ['status', 'rejected'],
+      ['status', 'pending'],
     ]);
+  });
+
+  it('#3192: a teammate who said no and was seated by the organiser → team_changed, nothing removed', async () => {
+    adminMock = buildSupabaseMock([
+      { data: { ...(childRow().data as object), status: 'rejected', decided_by_user_id: MATE_ID }, error: null },
+      captainRow(CAPTAIN_ID),
+    ]);
+    expect(await removeTeamMemberCore(CAPTAIN_ID, input)).toEqual({ ok: false, error: 'team_changed' });
+    expect(calls('game_registration_requests', 'delete')).toEqual([]);
+    expect(calls('game_players', 'delete')).toEqual([]);
   });
 
   it('p17: a captain without a team number (manual approval) touches no roster row', async () => {
@@ -1055,6 +1065,8 @@ describe('loadTeamDashboard', () => {
           { user_id: MATE_ID, team_number: 1, withdrawn_at: null },
           { user_id: FRIEND_ID, team_number: 1, withdrawn_at: null },
           { user_id: ORGANISER_ID, team_number: 2, withdrawn_at: null },
+          // Left the round after the start: no seat any more.
+          { user_id: SECOND_FRIEND_SEAT_ID, team_number: 1, withdrawn_at: '2026-06-12T10:00:00Z' },
         ],
         error: null,
       },
