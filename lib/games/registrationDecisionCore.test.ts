@@ -314,14 +314,148 @@ describe('approveRegistrationCore', () => {
     expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: false, reason: 'not_pending' });
   });
 
-  it('#712: 0-row status update → db_update, no varsel', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('#712, #3192: the request was decided in the meantime (0 rows) → not_pending, no seat, no varsel', async () => {
     adminMock = buildSupabaseMock([soloRequest(), game(), { data: [], error: null }]);
     const loaded = await load();
     if (!loaded.ok) throw new Error('load failed');
     const { approveRegistrationCore } = await import('./registrationDecisionCore');
-    expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: false, reason: 'db_update' });
+    expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: false, reason: 'not_pending' });
+    expect(adminMock.__fromCalls.some((c) => c.method === 'upsert')).toBe(false);
     expect(notifyMock).not.toHaveBeenCalled();
+  });
+
+  it('the status update fails → db_update, no seat, no varsel', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    adminMock = buildSupabaseMock([soloRequest(), game(), { data: null, error: { message: 'AbortError' } }]);
+    const loaded = await load();
+    if (!loaded.ok) throw new Error('load failed');
+    const { approveRegistrationCore } = await import('./registrationDecisionCore');
+    expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: false, reason: 'db_update' });
+    expect(adminMock.__fromCalls.some((c) => c.method === 'upsert')).toBe(false);
+    expect(notifyMock).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * #3192: the answer applies to the requests it changed, not to the ones read
+ * before it. A request closed between the read and the write gets no seat.
+ */
+describe('a team where a request closes between the read and the write', () => {
+  const LATE_USER = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+  const LATE_REQ = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+  const team = (mateStatus = 'pending') => ({
+    data: [
+      { id: MATE_REQ, user_id: MATE_USER, status: mateStatus },
+      { id: LATE_REQ, user_id: LATE_USER, status: 'pending' },
+    ],
+    error: null,
+  });
+  const ids = (...list: string[]) => ({ data: list.map((id) => ({ id })), error: null });
+  const players = (...list: string[]) => ({ data: list.map((user_id) => ({ user_id })), error: null });
+
+  async function decide(kind: 'approve' | 'reject') {
+    const core = await import('./registrationDecisionCore');
+    const loaded = await core.loadRegistrationDecision(server(true), CAPTAIN_REQ);
+    if (!loaded.ok) throw new Error('load failed');
+    return kind === 'approve'
+      ? core.approveRegistrationCore(loaded.ctx)
+      : core.rejectRegistrationCore(loaded.ctx, '');
+  }
+  const seated = () =>
+    adminMock.__fromCalls
+      .filter((c) => c.method === 'upsert')
+      .flatMap((c) => (c.args[0] as { user_id: string }[]).map((r) => r.user_id));
+  const notified = () => notifyMock.mock.calls.map((c) => (c[0] as { userId: string }).userId);
+
+  it('approve: the closed teammate gets no seat and no varsel; the rest of the team goes in', async () => {
+    adminMock = buildSupabaseMock([
+      captainRequest,
+      game(),
+      team(),
+      { data: [], error: null }, // taken team numbers
+      ids(CAPTAIN_REQ, MATE_REQ), // the update: LATE_REQ was closed
+      ids(CAPTAIN_REQ, MATE_REQ), // approved now
+      players(CAPTAIN_USER, MATE_USER),
+      { data: [], error: null },
+    ]);
+    expect(await decide('approve')).toMatchObject({ ok: true, outcome: 'approved' });
+    expect(seated()).toEqual([CAPTAIN_USER, MATE_USER]);
+    expect(notified()).toEqual([CAPTAIN_USER, MATE_USER]);
+    const numbered = adminMock.__fromCalls.filter((c) => c.method === 'in' && c.args[0] === 'user_id');
+    expect(numbered.map((c) => c.args[1])).toEqual([[CAPTAIN_USER, MATE_USER]]);
+  });
+
+  it('approve: a teammate who said yes keeps their seat, also when the yes came after the read', async () => {
+    adminMock = buildSupabaseMock([
+      captainRequest,
+      game(),
+      team('approved'),
+      { data: [], error: null },
+      ids(CAPTAIN_REQ), // LATE_REQ said yes on their own just now
+      ids(CAPTAIN_REQ, MATE_REQ, LATE_REQ),
+      players(CAPTAIN_USER, MATE_USER, LATE_USER),
+      { data: [], error: null },
+    ]);
+    expect(await decide('approve')).toMatchObject({ ok: true, outcome: 'approved' });
+    expect(seated()).toEqual([CAPTAIN_USER, MATE_USER, LATE_USER]);
+  });
+
+  it("approve: the captain's own request closed → not_pending, teammates back to pending, nobody seated", async () => {
+    adminMock = buildSupabaseMock([
+      captainRequest,
+      game(),
+      team(),
+      { data: [], error: null },
+      ids(MATE_REQ, LATE_REQ),
+      ids(MATE_REQ, LATE_REQ), // the compensation
+    ]);
+    expect(await decide('approve')).toMatchObject({ ok: false, reason: 'not_pending' });
+    expect(seated()).toEqual([]);
+    expect(notified()).toEqual([]);
+    const updates = adminMock.__fromCalls.filter((c) => c.method === 'update');
+    expect(updates.at(-1)!.args[0]).toEqual({ status: 'pending', decided_at: null, decided_by_user_id: null });
+    expect(adminMock.__fromCalls.filter((c) => c.method === 'in').at(-1)!.args).toEqual(['id', [MATE_REQ, LATE_REQ]]);
+  });
+
+  it('approve: who is approved cannot be read → db_cascade, back to pending, nobody seated', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    adminMock = buildSupabaseMock([
+      captainRequest,
+      game(),
+      team(),
+      { data: [], error: null },
+      ids(CAPTAIN_REQ, MATE_REQ),
+      { data: null, error: { message: 'AbortError' } },
+      ids(CAPTAIN_REQ, MATE_REQ),
+    ]);
+    expect(await decide('approve')).toMatchObject({ ok: false, reason: 'db_cascade' });
+    expect(seated()).toEqual([]);
+    expect(adminMock.__fromCalls.filter((c) => c.method === 'update').at(-1)!.args[0]).toMatchObject({ status: 'pending' });
+  });
+
+  it('reject: only the requests that were turned down get the varsel', async () => {
+    adminMock = buildSupabaseMock([
+      captainRequest,
+      game(),
+      team('approved'),
+      ids(CAPTAIN_REQ), // LATE_REQ was closed
+      ids(MATE_REQ), // the teammate who had said yes
+    ]);
+    expect(await decide('reject')).toMatchObject({ ok: true, outcome: 'rejected' });
+    expect(notified()).toEqual([CAPTAIN_USER, MATE_USER]);
+  });
+
+  it("reject: the captain's own request closed → not_pending, teammates back to pending, no varsel", async () => {
+    adminMock = buildSupabaseMock([
+      captainRequest,
+      game(),
+      team(),
+      ids(MATE_REQ, LATE_REQ),
+      ids(MATE_REQ, LATE_REQ),
+    ]);
+    expect(await decide('reject')).toMatchObject({ ok: false, reason: 'not_pending' });
+    expect(notified()).toEqual([]);
+    expect(adminMock.__fromCalls.filter((c) => c.method === 'update').at(-1)!.args[0]).toMatchObject({ status: 'pending' });
   });
 });
 
