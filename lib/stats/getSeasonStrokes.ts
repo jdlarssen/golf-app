@@ -6,7 +6,7 @@ import { chunks } from '@/lib/stats/chunks';
 import { BOARD_USER_COLUMNS, leftOffTheBoards, type BoardUser } from '@/lib/stats/boardPlayers';
 import { osloYearWindow } from '@/lib/format/osloCalendar';
 import { COURSE_HOLES_SELECT, type CourseHoleRow } from '@/lib/supabase/queryFragments';
-import type { GameMode, ScoringGender } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode, type ScoringGender } from '@/lib/scoring/modes/types';
 import { playedOnKey, tallyRareMoments, type MomentGame, type RareMoment } from '@/lib/stats/rareMoments';
 import {
   countsForBirdies,
@@ -18,6 +18,7 @@ import {
 type GameRow = {
   id: string;
   game_mode: GameMode;
+  mode_config: unknown;
   course_id: string | null;
   source_game_id: string | null;
   scheduled_tee_off_at: string | null;
@@ -63,7 +64,7 @@ export const getSeasonStrokes = unstable_cache(
       (from, to) =>
         supabase
           .from('games')
-          .select('id, game_mode, course_id, source_game_id, scheduled_tee_off_at, ended_at, courses(name)')
+          .select('id, game_mode, mode_config, course_id, source_game_id, scheduled_tee_off_at, ended_at, courses(name)')
           .eq('status', 'finished')
           .gte('ended_at', season.startIso)
           .lt('ended_at', season.endIso)
@@ -74,7 +75,7 @@ export const getSeasonStrokes = unstable_cache(
     );
     const games: MomentGame[] = gameRows.map((g) => ({
       id: g.id,
-      gameMode: g.game_mode,
+      gameMode: cardModeOf(g.game_mode, g.mode_config),
       courseId: g.course_id,
       derived: g.source_game_id != null,
       courseName: g.courses?.name ?? null,

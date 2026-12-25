@@ -1,6 +1,7 @@
 import { computeScoreDifferential } from '@/lib/scoring/scoreDifferential';
 import {
-  modeCollapsesToTeamCard,
+  cardModeOf,
+  sharesBallOnSomeHole,
   type GameMode,
   type ScoringGender,
 } from '@/lib/scoring/modes/types';
@@ -16,6 +17,8 @@ export type DifferentialGame = {
   id: string;
   /** Spillemodus — avgjør om laget delte én ball (#2273). */
   game_mode: GameMode;
+  /** Lagball-hullene på et rundekort (#3174): da mangler runden 18 egne hull. */
+  mode_config: unknown;
   course_id: string | null;
   tee_box_id: string | null;
   /** Strokes received — spillehandicapet i spillet (etter andel og tak). */
@@ -51,7 +54,7 @@ export type DifferentialDeps = {
  * ett sted). Runder uten 18 hull, slope/CR eller fullt banehandicap hoppes over.
  * `toFreeze` lister live-beregnede runder som bør lazy-fryses.
  *
- * #2273: runder der laget delte én ball (`modeCollapsesToTeamCard` på hull 18)
+ * #2273: runder der laget delte én ball (`sharesBallOnSomeHole`)
  * hoppes over FØR den frosne verdien leses. Slagene ligger på kapteinen, men er
  * lagets ball, så runden gir ingen personlig differensial — heller ikke en som
  * ble frosset før regelen kom. Samme regel som Kavalkaden.
@@ -67,7 +70,7 @@ export function computeDifferentials(
   const toFreeze: { gameId: string; differential: number }[] = [];
   for (const game of games) {
     if (game.holeCount !== COMPLETE_ROUND_HOLES) continue;
-    if (modeCollapsesToTeamCard(game.game_mode, 18)) continue;
+    if (sharesBallOnSomeHole(cardModeOf(game.game_mode, game.mode_config))) continue;
     if (game.score_differential != null) {
       byGame.set(game.id, game.score_differential);
       continue;

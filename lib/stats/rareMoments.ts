@@ -18,6 +18,7 @@ import {
   type BirdiePlayer,
   type BirdieScore,
 } from '@/lib/stats/seasonBirdies';
+import { ownRoundScores } from '@/lib/stats/ownRoundScores';
 import type { RareMomentKind } from '@/lib/stats/achievementMarks';
 
 export type MomentGame = BirdieGame & {
@@ -68,7 +69,7 @@ export function tallyRareMoments(input: {
     const scores = scoresByPlayer.get(`${player.gameId}:${player.userId}`);
     if (!scores) continue;
     const courseHoles = game.courseId ? input.courseHolesByCourse.get(game.courseId) : undefined;
-    for (const hole of toHoleScores(scores, courseHoles, player.teeGender)) {
+    for (const hole of toHoleScores(ownRoundScores(game.gameMode, scores, (s) => s.hole_number), courseHoles, player.teeGender)) {
       if (hole.strokes === null) continue;
       const kind = underParMoment(hole.strokes, hole.par);
       if (kind !== null && RARE.has(kind)) {

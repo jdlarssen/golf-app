@@ -1,7 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
-import { modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
+import {
+  cardModeOf,
+  sharesBallOnSomeHole,
+  type CardMode,
+  type GameMode,
+} from '@/lib/scoring/modes/types';
+import { isTeamBallRound } from '@/lib/stats/ownRoundScores';
 import { isHoleInRange } from './holeScope';
 
 /**
@@ -44,7 +50,9 @@ export type RoundScoreInputs = {
  * #2273: a game where the team shares one ball gets `teamBall: true` and no
  * strokes, for every player on the team (the rule is the format, not who owns
  * the rows). A derived game follows its host's mode, since the host's rows are
- * the ones it reads.
+ * the ones it reads. A round card (#3174) can share a ball on some holes only.
+ * Then there is no brutto or netto for the round either, so the entry is empty:
+ * the player's own strokes cover a part of the holes, the handicap all 18.
  */
 export async function getRoundScoresForGames(
   supabase: SupabaseClient<Database>,
@@ -59,7 +67,7 @@ export async function getRoundScoresForGames(
 
   const { data: gamesRows, error: gamesError } = await supabase
     .from('games')
-    .select('id, source_game_id, game_mode, hole_from, hole_to')
+    .select('id, source_game_id, game_mode, mode_config, hole_from, hole_to')
     .in('id', gameIds);
   if (gamesError) throw gamesError;
 
@@ -73,7 +81,7 @@ export async function getRoundScoresForGames(
   }
   const scoresGameIds = [...new Set(scoresGameIdFor.values())];
 
-  const [scoresRes, playersRes] = await Promise.all([
+  const [scoresRes, playersRes, modeFor] = await Promise.all([
     supabase
       .from('scores')
       .select('game_id, hole_number, strokes')
@@ -93,7 +101,8 @@ export async function getRoundScoresForGames(
 
   for (const p of playersRes.data ?? []) {
     const entry = result.get(p.game_id);
-    if (entry) entry.courseHandicap = p.course_handicap;
+    if (!entry || sharesOnSomeHoles(modeFor.get(p.game_id))) continue;
+    entry.courseHandicap = p.course_handicap;
   }
 
   // Fan each fetched score row back out to every requested id whose
@@ -104,32 +113,38 @@ export async function getRoundScoresForGames(
     arr.push(requestedId);
     requestersByScoresGameId.set(redirectId, arr);
   }
+  const countsFor = (requestedId: string, hole: number) => {
+    const range = rangeFor.get(requestedId);
+    return (!range || isHoleInRange(hole, range)) && !sharesOnSomeHoles(modeFor.get(requestedId));
+  };
   for (const s of scoresRes.data ?? []) {
     for (const requestedId of requestersByScoresGameId.get(s.game_id) ?? []) {
       const entry = result.get(requestedId);
       if (!entry || entry.teamBall) continue;
-      const range = rangeFor.get(requestedId);
-      if (range && !isHoleInRange(s.hole_number, range)) continue;
-      entry.strokes.push(s.strokes);
+      if (countsFor(requestedId, s.hole_number)) entry.strokes.push(s.strokes);
     }
   }
   return result;
 }
 
+const sharesOnSomeHoles = (mode: CardMode | undefined) =>
+  typeof mode === 'object' && sharesBallOnSomeHole(mode);
+
 /**
  * #2273: sets `teamBall` on every entry. The mode that counts is the one of
  * the game whose rows hold the strokes: the host for a derived game, else the
  * game itself. Hosts that weren't requested are looked up here; a host the
- * viewer can't read falls back to the game's own mode.
+ * viewer can't read falls back to the game's own mode. Returns that mode per
+ * entry, for the holes a round card shares.
  */
 async function markTeamBallRounds(
   supabase: SupabaseClient<Database>,
   result: Map<string, RoundScoreInputs>,
-  gamesRows: { id: string; source_game_id: string | null; game_mode: string }[],
+  gamesRows: { id: string; source_game_id: string | null; game_mode: string; mode_config: unknown }[],
   scoresGameIdFor: Map<string, string>,
-): Promise<void> {
-  const modeById = new Map<string, GameMode>(
-    gamesRows.map((g) => [g.id, g.game_mode as GameMode]),
+): Promise<Map<string, CardMode>> {
+  const modeById = new Map<string, CardMode>(
+    gamesRows.map((g) => [g.id, cardModeOf(g.game_mode as GameMode, g.mode_config)]),
   );
   const hostIds = [...new Set(scoresGameIdFor.values())].filter(
     (id) => !modeById.has(id),
@@ -137,15 +152,19 @@ async function markTeamBallRounds(
   if (hostIds.length > 0) {
     const { data, error } = await supabase
       .from('games')
-      .select('id, game_mode')
+      .select('id, game_mode, mode_config')
       .in('id', hostIds);
     if (error) throw error;
-    for (const h of data ?? []) modeById.set(h.id, h.game_mode as GameMode);
+    for (const h of data ?? []) modeById.set(h.id, cardModeOf(h.game_mode as GameMode, h.mode_config));
   }
+  const modeFor = new Map<string, CardMode>();
   for (const [requestedId, entry] of result) {
     const mode =
       modeById.get(scoresGameIdFor.get(requestedId) ?? requestedId) ??
       modeById.get(requestedId);
-    entry.teamBall = mode != null && modeCollapsesToTeamCard(mode, 18);
+    if (mode == null) continue;
+    modeFor.set(requestedId, mode);
+    entry.teamBall = isTeamBallRound(mode);
   }
+  return modeFor;
 }

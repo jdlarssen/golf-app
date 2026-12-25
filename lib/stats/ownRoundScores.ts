@@ -10,22 +10,36 @@
  * Hull 18 avgjør, som i `computeDifferentials` (#2273): patsome deler ballen
  * fra hull 7, så en hel patsome-runde er lagets.
  *
+ * Et rundekort (#3174) kan ha lagball på noen hull og egen ball på resten. Der
+ * er det bare lagball-hullene som ikke er spillerens: resten teller.
+ *
  * Ren og I/O-fri (Type A). Ingen server-import, så appen kan bruke den.
  */
-import { modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
+import { modeCollapsesToTeamCard, teamBallOnHole, type CardMode } from '@/lib/scoring/modes/types';
 
 /** Hullet som avgjør om runden er lagets ball. */
 const DECIDING_HOLE = 18;
 
 /** Delte laget én ball hele runden? Da står raden som «Lagrunde». */
-export function isTeamBallRound(gameMode: GameMode): boolean {
-  return modeCollapsesToTeamCard(gameMode, DECIDING_HOLE);
+export function isTeamBallRound(mode: CardMode): boolean {
+  if (typeof mode === 'object') {
+    return Array.from({ length: DECIDING_HOLE }, (_, i) => i + 1).every(
+      (hole) => teamBallOnHole(mode, hole) !== null,
+    );
+  }
+  return modeCollapsesToTeamCard(mode, DECIDING_HOLE);
 }
 
 /**
- * Spillerens egne slag i runden: `[]` når laget delte én ball, ellers radene
- * uendret.
+ * Spillerens egne slag i runden: `[]` når laget delte én ball hele runden, uten
+ * lagball-hullene på et rundekort, ellers radene uendret.
  */
-export function ownRoundScores<T>(gameMode: GameMode, rows: readonly T[]): readonly T[] {
-  return isTeamBallRound(gameMode) ? [] : rows;
+export function ownRoundScores<T>(
+  mode: CardMode,
+  rows: readonly T[],
+  holeOf: (row: T) => number,
+): readonly T[] {
+  if (isTeamBallRound(mode)) return [];
+  if (typeof mode !== 'object') return rows;
+  return rows.filter((row) => teamBallOnHole(mode, holeOf(row)) === null);
 }

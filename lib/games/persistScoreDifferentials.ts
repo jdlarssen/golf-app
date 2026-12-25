@@ -6,7 +6,7 @@ import {
 } from '@/lib/scoring/scoreDifferential';
 import { getRatingForGender, playerTee, type TeeGender } from '@/lib/games/teeRating';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
-import { modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, sharesBallOnSomeHole, type GameMode } from '@/lib/scoring/modes/types';
 import {
   indexCandidates,
   planFullCourseHandicap,
@@ -53,7 +53,7 @@ export async function persistScoreDifferentials(gameId: string): Promise<number>
       admin
         .from('games')
         .select(
-          'course_id, tee_box_id, game_mode, hcp_allowance_pct, hcp_max_strokes, started_at, scheduled_tee_off_at, created_at',
+          'course_id, tee_box_id, game_mode, mode_config, hcp_allowance_pct, hcp_max_strokes, started_at, scheduled_tee_off_at, created_at',
         )
         .eq('id', gameId)
         .single(),
@@ -86,7 +86,8 @@ export async function persistScoreDifferentials(gameId: string): Promise<number>
 
     const game = gameRes.data;
     // #2273: the team's ball is not anyone's own round — nothing to freeze.
-    if (modeCollapsesToTeamCard(game.game_mode as GameMode, 18)) return 0;
+    // A round card with team ball on some holes (#3174) has no 18 own ones.
+    if (sharesBallOnSomeHole(cardModeOf(game.game_mode as GameMode, game.mode_config))) return 0;
 
     if (!game.course_id || !game.tee_box_id) {
       console.error('[persistScoreDifferentials] missing course_id or tee_box_id', {
