@@ -2,4 +2,4 @@
 type: fix
 issue: 3198
 ---
-I en match over ni hull gir sideturneringen poeng for lengste drive og nærmest pinnen. Resten av poengene krever 18 hull, så de er ikke med.
+I en match over ni hull teller bare lengste drive og nærmest pinnen i sideturneringen. Velger du ingen av dem, blir det ingen sideturnering.

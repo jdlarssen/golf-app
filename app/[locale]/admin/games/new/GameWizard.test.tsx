@@ -1565,7 +1565,22 @@ describe('GameWizard — #2283 hullene overlever utkastet', () => {
     clickNext();
     expectStep(5);
     expect(screen.getByTestId('ready-row-course')).toHaveTextContent('Siste ni');
-    expect(new FormData(container.querySelector('form')!).getAll('hole_choice')).toEqual(['back9']);
+    const posted = (name: string) => new FormData(container.querySelector('form')!).getAll(name);
+    expect(posted('hole_choice')).toEqual(['back9']);
+
+    // The side tournament: switched on it has a contest, and without one the row
+    // says «Av», as the save does, and the sheet says why.
+    const row = () => screen.getByTestId('ready-setting-sideAndPrizes').textContent;
+    openSetting(/sideturnering og premier/i);
+    fireEvent.click(screen.getByRole('switch', { name: /legg til sideturnering/i }));
+    expect(posted('side_ld_count')).toEqual(['1']);
+    expect(row()).toMatch(/På/);
+    expect(screen.queryByTestId('side-needs-contest')).toBeNull();
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: /lengste drive/i })).getByRole('radio', { name: '0' }),
+    );
+    expect(screen.getByTestId('side-needs-contest')).toBeInTheDocument();
+    expect(row()).toMatch(/Av/);
   });
 
   it('et utkast fra før hullene fantes gir plasser uten hull', () => {

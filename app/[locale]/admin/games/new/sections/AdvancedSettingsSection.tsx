@@ -94,7 +94,8 @@ export function AdvancedSettingsSection({
     setScoreVisibility,
     lockScoreVisibility,
     sideEnabled,
-    setSideEnabled,
+    switchSideTournament,
+    sideNeedsContest,
     sideLdCount,
     setSideLdCount,
     sideCtpCount,
@@ -186,7 +187,7 @@ export function AdvancedSettingsSection({
                 name={ownName('side_tournament_enabled')}
                 value={serializedExternally ? undefined : 'true'}
                 checked={sideEnabled}
-                onChange={(e) => setSideEnabled(e.target.checked)}
+                onChange={(e) => switchSideTournament(e.target.checked)}
                 disabled={lockSideTournament}
                 title={tBasics('sideTournamentTitle')}
                 description={tBasics('sideTournamentDesc')}
@@ -228,6 +229,15 @@ export function AdvancedSettingsSection({
                     onChange={setSideCtpHole}
                     disabled={lockSideTournament}
                   />
+                  {sideNeedsContest && !lockSideTournament && (
+                    <p
+                      role="status"
+                      className="font-sans text-xs leading-4 text-muted"
+                      data-testid="side-needs-contest"
+                    >
+                      {tBasics('sideNeedsContest')}
+                    </p>
+                  )}
                   {sideLdCount + sideCtpCount > 0 && (
                     <p className="font-sans text-xs leading-4 text-muted">
                       {tBasics('sideHoleNote')}

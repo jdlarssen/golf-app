@@ -15,7 +15,11 @@ import { isStablefordFamily, type GameMode } from '@/lib/scoring/modes/types';
 import { settlementUnitKeyFor } from '@/lib/scoring/settlement';
 import { hcpAllowanceInPlay } from '@/lib/games/hcpAllowance';
 import { guestOnlyRoster } from '@/lib/games/guestOnlyRoster';
-import { hasSideTournament } from '@/lib/games/sideCategories';
+import {
+  hasSideTournament,
+  ldCountWhenSwitchedOn,
+  sideTournamentNeedsContest,
+} from '@/lib/games/sideCategories';
 import { normalizeSlotHoles, slotHolesWithin, withSlotHole } from '@/lib/games/sideSlotHoles';
 import { clampMinTeeShots, type MinTeeShots } from '@/lib/games/teeShots';
 import { ambroseDefaultPct, defaultFloridaHandicapPct } from '@/lib/scoring';
@@ -1412,10 +1416,13 @@ export function useGameFormState({
     holeChoiceShown && !isFullRound(holeRange) ? holeChoiceLabelKey(holeChoice, nineHoles) : null;
   // Whether the summaries may say the side tournament is on. Nine holes without a
   // hole contest have none, and are saved without one (`parseSideTournamentFromFormData`).
-  const sideTournamentCounts = hasSideTournament(
-    { enabled: sideEnabled, ldCount: sideLdCount, ctpCount: sideCtpCount },
-    holeRange,
-  );
+  const sideSetup = { enabled: sideEnabled, ldCount: sideLdCount, ctpCount: sideCtpCount };
+  const sideTournamentCounts = hasSideTournament(sideSetup, holeRange);
+  const sideNeedsContest = sideTournamentNeedsContest(sideSetup, holeRange);
+  const switchSideTournament = (on: boolean) => {
+    setSideEnabled(on);
+    if (on) setSideLdCount(ldCountWhenSwitchedOn(sideSetup, holeRange));
+  };
   // A side hole the round no longer plays goes back to «Velg hull senere».
   const ldHolesInRange = slotHolesWithin(sideLdHoles, holeRange);
   if (ldHolesInRange !== sideLdHoles) setSideLdHoles(ldHolesInRange);
@@ -2406,8 +2413,9 @@ export function useGameFormState({
     setEveningReminder,
     eveningReminderAllowed,
     sideEnabled,
-    setSideEnabled,
+    switchSideTournament,
     sideTournamentCounts,
+    sideNeedsContest,
     sideLdCount,
     setSideLdCount,
     sideCtpCount,

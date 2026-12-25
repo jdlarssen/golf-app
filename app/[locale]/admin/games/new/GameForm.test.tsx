@@ -2536,4 +2536,28 @@ describe('GameForm — «Hull» (#3198)', () => {
     expect(posted()).toEqual(['front9']);
     expect(screen.queryByText('Dere spiller banen to ganger.')).not.toBeInTheDocument();
   });
+
+  it('a side tournament switched on for nine holes has a contest, and says so when it has none', () => {
+    const { container } = render(
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS.slice(0, 2)}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+        initialValues={{
+          game_mode: 'singles_matchplay',
+          course_id: COURSES[0]!.id,
+          hole_rule: { kind: 'choice', choice: 'front9' },
+        }}
+      />,
+    );
+    const posted = () => new FormData(container.querySelector('form')!).getAll('side_ld_count');
+    fireEvent.click(screen.getByRole('switch', { name: /legg til sideturnering/i }));
+    expect(posted()).toEqual(['1']);
+    expect(screen.queryByTestId('side-needs-contest')).toBeNull();
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: /lengste drive/i })).getByRole('radio', { name: '0' }),
+    );
+    expect(posted()).toEqual(['0']);
+    expect(screen.getByTestId('side-needs-contest')).toBeInTheDocument();
+  });
 });

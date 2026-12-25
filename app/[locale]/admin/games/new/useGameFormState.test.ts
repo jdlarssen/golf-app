@@ -906,7 +906,7 @@ describe('sideturnering-gating (#585 — på for alle formater)', () => {
     );
 
     act(() => {
-      result.current.setSideEnabled(true);
+      result.current.switchSideTournament(true);
     });
     expect(result.current.sideTournamentSupported).toBe(true);
     expect(result.current.sideEnabled).toBe(true);

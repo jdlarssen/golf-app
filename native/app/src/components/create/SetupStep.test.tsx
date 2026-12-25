@@ -1,5 +1,6 @@
 // #2942: plassholderen i HCP-andel-feltet viser tallet et tomt felt sender
 // (Type C). Hva som lagres, er Type A i `wizardPayload.test.ts`.
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikken heises over importene og må bruke require */
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
@@ -7,6 +8,8 @@ import { emptyPrizeDraft } from '../../../../../lib/games/prizes';
 import type { AppGameMode } from '../../lib/appFormats';
 import type { ModeSetup } from '../../lib/wizardPayload';
 import { SetupStep, type CommonSetup, type SetupText } from './SetupStep';
+
+jest.mock('react-native-safe-area-context', () => require('../../test/safeAreaMock').safeAreaMock());
 
 const COMMON: CommonSetup = {
   name: '',
@@ -300,5 +303,53 @@ describe('SetupStep — spillereglene som sammenfoldede linjer (#3097 tillegg 5)
   it('et format uten egne valg har ikke noe kort', async () => {
     await renderFormat('best_ball');
     expect(screen.queryByTestId('create-setup-format-card')).toBeNull();
+  });
+});
+
+// #3198: over ni hull teller bare hullkonkurransene, så «på» uten en av dem lagres som av.
+describe('SetupStep — sideturneringen over ni hull (#3198)', () => {
+  async function renderSide(over: Partial<CommonSetup>, holeRange = { from: 10, to: 18 }) {
+    const onCommon = jest.fn();
+    await render(
+      <SetupStep
+        sections={['side']}
+        mode="singles_matchplay"
+        common={{ ...COMMON, ...over }}
+        onCommon={onCommon}
+        setup={{}}
+        onSetup={() => {}}
+        text={{ allowance: '', krPerUnit: '' }}
+        onText={() => {}}
+        fee={{ entryFee: '', paymentLink: '', prizes: emptyPrizeDraft(), prizesOpen: false }}
+        onFee={() => {}}
+        holeRange={holeRange}
+      />,
+    );
+    return onCommon;
+  }
+  const switchOn = () => fireEvent.press(screen.getByTestId('create-side-toggle'));
+
+  it('slått på står lengste drive på 1', async () => {
+    const onCommon = await renderSide({});
+    await switchOn();
+    expect(onCommon).toHaveBeenCalledWith({ sideTournamentEnabled: true, sideLdCount: 1 });
+  });
+
+  it('over 18 hull røres ikke antallet', async () => {
+    const onCommon = await renderSide({}, { from: 1, to: 18 });
+    await switchOn();
+    expect(onCommon).toHaveBeenCalledWith({ sideTournamentEnabled: true, sideLdCount: 0 });
+  });
+
+  it('på med 0 og 0: linja sier at det ikke blir noen sideturnering', async () => {
+    await renderSide({ sideTournamentEnabled: true });
+    expect(screen.getByTestId('create-side-needs-contest')).toBeOnTheScreen();
+  });
+
+  it('med en hullkonkurranse, eller over 18 hull, står linja ikke der', async () => {
+    await renderSide({ sideTournamentEnabled: true, sideCtpCount: 1 });
+    expect(screen.queryByTestId('create-side-needs-contest')).toBeNull();
+    await renderSide({ sideTournamentEnabled: true }, { from: 1, to: 18 });
+    expect(screen.queryByTestId('create-side-needs-contest')).toBeNull();
   });
 });

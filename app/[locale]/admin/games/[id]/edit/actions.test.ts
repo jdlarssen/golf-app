@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { sideCategoriesOff } from '@/lib/games/sideCategories';
 import {
   buildSupabaseMock,
   makeRedirectMock,
@@ -2427,6 +2428,31 @@ describe('updateScheduledAction — holes (#3198)', () => {
 
     const gameUpdate = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update');
     expect(gameUpdate?.args[0]).toMatchObject(expected);
+  });
+
+  it('18 holes cut to nine stores the side categories that do not count as off', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      {
+        data: { status: 'scheduled', game_mode: 'greensome_matchplay', tournament_id: null, hole_from: 1, hole_to: 18 },
+        error: null,
+      }, // games.select
+      { data: [], error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: Array.from({ length: 4 }, (_, i) => ({ user_id: `u${i}` })), error: null }, // insert
+    ]);
+    signIn('admin-1');
+    const form = fullGreensomeFormData({ side_tournament_enabled: 'true', side_ld_count: '1', side_ctp_count: '0' });
+    form.set('hole_choice', 'front9');
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(RedirectError);
+
+    const saved = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update')
+      ?.args[0] as { side_disabled_categories: string[] };
+    expect(saved).toMatchObject({ hole_from: 1, hole_to: 9, side_tournament_enabled: true, side_ld_count: 1 });
+    expect(saved.side_disabled_categories).toEqual(sideCategoriesOff([], { from: 1, to: 9 }));
+    expect(saved.side_disabled_categories).toContain('best_netto_18');
   });
 
   it('a match over the back nine moved to a nine-hole course is all 18', async () => {
