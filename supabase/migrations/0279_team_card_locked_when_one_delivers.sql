@@ -1,0 +1,323 @@
+-- 0279_team_card_locked_when_one_delivers.sql
+-- A team's strokes are locked once one of the team has delivered (#3174).
+--
+-- On a hole where the team shares a ball, one row holds the team's strokes. The
+-- screens lock it when any active player on the team has delivered
+-- (`anyTeamMemberSubmitted`). This puts the same rule in the database, for every
+-- way a stroke is written.
+--
+-- Which holes are shared has two homes: `modeCollapsesToTeamCard` in
+-- lib/scoring/modes/types.ts and team_shares_ball_on_hole here.
+-- lib/scoring/modes/teamBallDbRule.test.ts holds them alike.
+--
+-- Own-ball holes are as before: a player's own card locks them. So are finished
+-- rounds (0148 decides there) and global admins.
+--
+-- Safe before or after the code deploy: the clients already read the answers
+-- «refused» and `locked`.
+
+-- ── 1. Does the team share a ball on this hole? ─────────────────────────────
+create function public.team_shares_ball_on_hole(p_mode text, p_mode_config jsonb, p_hole integer)
+ returns boolean
+ language sql
+ immutable
+ set search_path to ''
+as $function$
+  select case
+    when p_mode in ('texas_scramble', 'ambrose', 'florida_scramble',
+                    'foursomes_matchplay', 'greensome_matchplay',
+                    'chapman_matchplay', 'gruesome_matchplay') then true
+    when p_mode = 'patsome' then p_hole >= 7
+    -- A round card: the stretches in team_ball. A stretch that cannot be read
+    -- counts as own ball, as in readTeamBallStretch.
+    when p_mode = 'solo_strokeplay' then exists (
+      select 1
+        from jsonb_array_elements(
+          case when jsonb_typeof(p_mode_config -> 'team_ball') = 'array'
+               then p_mode_config -> 'team_ball' else '[]'::jsonb end
+        ) as s(stretch)
+       where case
+         when jsonb_typeof(s.stretch -> 'from') = 'number'
+          and jsonb_typeof(s.stretch -> 'to') = 'number'
+          and s.stretch ->> 'format' in ('greensome_matchplay', 'foursomes_matchplay')
+         then p_hole between (s.stretch ->> 'from')::numeric and (s.stretch ->> 'to')::numeric
+         else false
+       end
+    )
+    else false
+  end;
+$function$;
+
+comment on function public.team_shares_ball_on_hole(text, jsonb, integer) is
+  '#3174 (0279): the team shares one ball on this hole. Mirrors modeCollapsesToTeamCard.';
+
+-- ── 2. Has a teammate delivered? ────────────────────────────────────────────
+create function public.team_has_delivered(p_game_id uuid, p_player uuid, p_hole integer)
+ returns boolean
+ language sql
+ stable security definer
+ set search_path to ''
+as $function$
+  select exists (
+    select 1
+      from public.games g
+      join public.game_players me on me.game_id = g.id
+      join public.game_players mate
+        on mate.game_id = g.id
+       and mate.team_number = me.team_number
+       and mate.user_id <> me.user_id
+     where g.id = p_game_id
+       and g.status = 'active'
+       and me.user_id = p_player
+       and mate.submitted_at is not null
+       and mate.withdrawn_at is null
+       and public.team_shares_ball_on_hole(g.game_mode, g.mode_config, p_hole)
+  );
+$function$;
+
+comment on function public.team_has_delivered(uuid, uuid, integer) is
+  '#3174 (0279): the team shares a ball on this hole, and an active teammate has delivered.';
+
+revoke all on function public.team_shares_ball_on_hole(text, jsonb, integer) from public, anon, authenticated;
+revoke all on function public.team_has_delivered(uuid, uuid, integer) from public, anon;
+grant execute on function public.team_shares_ball_on_hole(text, jsonb, integer) to service_role;
+grant execute on function public.team_has_delivered(uuid, uuid, integer) to authenticated, service_role;
+
+-- ── 3. A signed-in client ───────────────────────────────────────────────────
+-- Restrictive: both narrow every policy on scores and grant nothing.
+create policy "scores insert not after the team delivered" on public.scores
+  as restrictive
+  for insert to authenticated
+  with check (
+    not public.team_has_delivered(game_id, user_id, hole_number)
+    or public.is_admin()
+  );
+
+create policy "scores update not after the team delivered" on public.scores
+  as restrictive
+  for update to authenticated
+  using (
+    not public.team_has_delivered(game_id, user_id, hole_number)
+    or public.is_admin()
+  );
+
+-- ── 4. The app's own way of writing ─────────────────────────────────────────
+-- 0245 plus one line: a first stroke refused by the rule above gets the same
+-- answer as one on a delivered card, so the phone stops sending it.
+create or replace function public.upsert_score_if_newer(
+  p_game_id uuid,
+  p_user_id uuid,
+  p_hole_number int,
+  p_strokes int,
+  p_entered_by uuid,
+  p_client_updated_at timestamptz,
+  p_putts int default null
+) returns table(
+  game_id uuid,
+  user_id uuid,
+  hole_number int,
+  strokes int,
+  putts int,
+  entered_by uuid,
+  client_updated_at timestamptz,
+  updated_at timestamptz,
+  was_applied boolean
+)
+language plpgsql
+security invoker  -- still gated by RLS on the underlying scores table
+set search_path = ''
+as $$
+declare
+  v_existing public.scores%rowtype;
+begin
+  select * into v_existing
+    from public.scores
+   where scores.game_id = p_game_id
+     and scores.user_id = p_user_id
+     and scores.hole_number = p_hole_number;
+
+  if not found then
+    begin
+      insert into public.scores(
+        game_id, user_id, hole_number, strokes, putts, entered_by, client_updated_at
+      ) values (
+        p_game_id, p_user_id, p_hole_number, p_strokes, p_putts, p_entered_by, p_client_updated_at
+      )
+      returning scores.game_id, scores.user_id, scores.hole_number, scores.strokes, scores.putts,
+                scores.entered_by, scores.client_updated_at, scores.updated_at, true
+      into game_id, user_id, hole_number, strokes, putts, entered_by,
+           client_updated_at, updated_at, was_applied;
+    exception when insufficient_privilege then
+      -- Answer like the UPDATE path only for a locked card. Read as the
+      -- caller (security invoker): a row the caller may not see does not
+      -- count as locked.
+      if not (
+        exists (
+          select 1 from public.game_players gp
+           where gp.game_id = p_game_id
+             and gp.user_id = p_user_id
+             and (gp.submitted_at is not null or gp.withdrawn_at is not null)
+        )
+        or public.team_has_delivered(p_game_id, p_user_id, p_hole_number)
+        or exists (
+          select 1 from public.games g
+           where g.id = p_game_id
+             and g.status <> 'active'
+        )
+      ) then
+        raise;
+      end if;
+      game_id := null;
+      user_id := null;
+      hole_number := null;
+      strokes := null;
+      putts := null;
+      entered_by := null;
+      client_updated_at := null;
+      updated_at := null;
+      was_applied := null;
+    end;
+    return next;
+    return;
+  end if;
+
+  if p_client_updated_at > v_existing.client_updated_at then
+    update public.scores
+       set strokes = p_strokes,
+           putts = p_putts,
+           entered_by = p_entered_by,
+           client_updated_at = p_client_updated_at,
+           updated_at = now()
+     where scores.game_id = p_game_id
+       and scores.user_id = p_user_id
+       and scores.hole_number = p_hole_number
+    returning scores.game_id, scores.user_id, scores.hole_number, scores.strokes, scores.putts,
+              scores.entered_by, scores.client_updated_at, scores.updated_at, true
+    into game_id, user_id, hole_number, strokes, putts, entered_by,
+         client_updated_at, updated_at, was_applied;
+    return next;
+    return;
+  end if;
+
+  -- Existing row is newer or equal — return it untouched.
+  game_id := v_existing.game_id;
+  user_id := v_existing.user_id;
+  hole_number := v_existing.hole_number;
+  strokes := v_existing.strokes;
+  putts := v_existing.putts;
+  entered_by := v_existing.entered_by;
+  client_updated_at := v_existing.client_updated_at;
+  updated_at := v_existing.updated_at;
+  was_applied := false;
+  return next;
+end;
+$$;
+
+-- ── 5. The scoring link ─────────────────────────────────────────────────────
+-- 0275 plus the rule. The service role passes the policies, so it is asked here.
+create or replace function public.save_scoring_link_strokes(
+  p_link_key text,
+  p_strokes jsonb
+) returns table(player_id uuid, hole integer, outcome text)
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+  declare
+    -- The same tolerance as guard_scores_insert_timestamp (0251), which lets
+    -- the service role through.
+    v_clock_skew_tolerance constant interval := interval '5 minutes';
+    v_link_id uuid;
+    v_game_id uuid;
+    v_status public.game_status;
+    v_refusal text;
+    v_stroke record;
+    v_locked boolean;
+  begin
+    -- Which round, without a lock; a link never moves to another round.
+    select l.game_id into v_game_id
+      from public.scoring_links l
+     where l.link_key = p_link_key;
+    -- The round before the link, as create_scoring_link: the other way round
+    -- the two wait for each other when a link is replaced during a save.
+    select g.status into v_status
+      from public.games g
+     where g.id = v_game_id
+       and g.is_round_card
+       for share;
+    -- Read after the wait above, so a link replaced meanwhile is seen as off.
+    if found then
+      select l.id into v_link_id
+        from public.scoring_links l
+       where l.link_key = p_link_key
+         and l.revoked_at is null
+         for share;
+    end if;
+    if v_link_id is null then
+      v_refusal := 'link_off';
+    elsif v_status = 'finished' then
+      v_refusal := 'finished';
+    elsif v_status is distinct from 'active' then
+      v_refusal := 'not_started';
+    end if;
+
+    for v_stroke in
+      select x.player_id, x.hole, x.strokes, x.client_updated_at
+        from rows from (
+          jsonb_to_recordset(p_strokes)
+            as (player_id uuid, hole integer, strokes integer, client_updated_at timestamptz)
+        ) with ordinality as x(player_id, hole, strokes, client_updated_at, position)
+       order by x.position
+    loop
+      player_id := v_stroke.player_id;
+      hole := v_stroke.hole;
+      if v_refusal is not null then
+        outcome := v_refusal;
+      elsif v_stroke.hole is null or v_stroke.hole not between 1 and 18 then
+        outcome := 'bad_hole';
+      elsif v_stroke.strokes is null or v_stroke.strokes not between 1 and 20 then
+        outcome := 'bad_strokes';
+      else
+        -- The whole team, so a delivery that is being written is waited for.
+        perform 1
+          from public.game_players gp
+         where gp.game_id = v_game_id
+           and (gp.user_id = v_stroke.player_id
+                or gp.team_number = (select me.team_number from public.game_players me
+                                      where me.game_id = v_game_id
+                                        and me.user_id = v_stroke.player_id))
+         order by gp.user_id
+           for share;
+        select gp.submitted_at is not null or gp.withdrawn_at is not null into v_locked
+          from public.game_players gp
+         where gp.game_id = v_game_id
+           and gp.user_id = v_stroke.player_id;
+        if not found then
+          outcome := 'not_in_group';
+        elsif v_locked or public.team_has_delivered(v_game_id, v_stroke.player_id, v_stroke.hole) then
+          outcome := 'locked';
+        else
+          insert into public.scores as s (
+            game_id, user_id, hole_number, strokes, entered_by, client_updated_at, scoring_link_id
+          ) values (
+            v_game_id, v_stroke.player_id, v_stroke.hole, v_stroke.strokes, v_stroke.player_id,
+            case
+              when v_stroke.client_updated_at > now() + v_clock_skew_tolerance then now()
+              else coalesce(v_stroke.client_updated_at, now())
+            end,
+            v_link_id
+          )
+          on conflict (game_id, user_id, hole_number) do update
+            set strokes = excluded.strokes,
+                entered_by = excluded.entered_by,
+                client_updated_at = excluded.client_updated_at,
+                updated_at = now(),
+                scoring_link_id = excluded.scoring_link_id
+            where s.client_updated_at < excluded.client_updated_at;
+          outcome := case when found then 'saved' else 'newer_exists' end;
+        end if;
+      end if;
+      return next;
+    end loop;
+  end;
+  $function$;

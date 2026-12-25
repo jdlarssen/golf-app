@@ -3558,6 +3558,14 @@ export type Database = {
         }[]
       }
       slugify_course_name: { Args: { input: string }; Returns: string }
+      team_has_delivered: {
+        Args: { p_game_id: string; p_hole: number; p_player: string }
+        Returns: boolean
+      }
+      team_shares_ball_on_hole: {
+        Args: { p_hole: number; p_mode: string; p_mode_config: Json }
+        Returns: boolean
+      }
       team_tee_shot_shortfall: {
         Args: {
           p_extra_member?: string
