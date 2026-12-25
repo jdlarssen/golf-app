@@ -14,6 +14,7 @@ import type { GameStatus } from '@/lib/games/status';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { supportsWithdrawal } from '@/lib/scoring';
+import { cardModeOf } from '@/lib/scoring/modes/types';
 import { formatTeeOffDateLocale } from '@/lib/i18n/format';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { captainWithdrawalState } from '@/lib/games/teamCaptaincy';
@@ -52,6 +53,7 @@ type GameRow = {
   short_id: string;
   status: GameStatus;
   game_mode: GameMode;
+  mode_config: unknown;
   scheduled_tee_off_at: string | null;
   /** #1814: en ikke-startet cup-kamp trekker man seg fra på cup-nivå. */
   tournament_id: string | null;
@@ -81,7 +83,7 @@ export default async function TrekkFraPage({
 
   const { data: game } = await supabase
     .from('games')
-    .select('id, name, short_id, status, game_mode, scheduled_tee_off_at, tournament_id, source_game_id, courses(name)')
+    .select('id, name, short_id, status, game_mode, mode_config, scheduled_tee_off_at, tournament_id, source_game_id, courses(name)')
     .eq('id', id)
     .maybeSingle<GameRow>();
 
@@ -115,7 +117,7 @@ export default async function TrekkFraPage({
 
   const isPreStart = game.status === 'draft' || game.status === 'scheduled';
   const isActiveWithdrawable =
-    game.status === 'active' && supportsWithdrawal(game.game_mode);
+    game.status === 'active' && supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
 
   if (!isPreStart && !isActiveWithdrawable) {
     redirect({ href: `/games/${id}`, locale });

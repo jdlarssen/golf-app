@@ -14,6 +14,7 @@ import type { HoleContest } from '@/lib/games/sideContest';
 import { FULL_ROUND, type HoleRange } from '@/lib/scoring/holeSegment';
 import type { RoundRobinConstellationPlayer } from '@/lib/scoring/modes/roundRobin';
 import type {
+  CardMode,
   GameMode,
   ScoringGender,
   WolfHoleChoice,
@@ -165,6 +166,8 @@ export interface HoleClientProps {
    * de oppdateres.
    */
   gameMode?: GameMode;
+  /** `cardModeOf` of the game: a round card (#3174) shares a ball on some holes. Left out = `gameMode`. */
+  cardMode?: CardMode;
   /**
    * #1441 (splittet cup-dag): hullene spillet teller (#3174: et hvilket
    * som helst strekk), eller hele runden når feltet utelates. Styrer
@@ -335,6 +338,7 @@ export type ResolvedHoleClientProps = HoleClientProps &
     Pick<
       HoleClientProps,
       | 'gameMode'
+      | 'cardMode'
       | 'holeRange'
       | 'withdrawn'
       | 'selfWithdrawn'
@@ -359,6 +363,7 @@ export function resolveHoleClientProps(
 ): ResolvedHoleClientProps {
   const {
     gameMode = 'best_ball',
+    cardMode = gameMode,
     holeRange = FULL_ROUND,
     withdrawn = false,
     selfWithdrawn = false,
@@ -378,6 +383,7 @@ export function resolveHoleClientProps(
   return {
     ...props,
     gameMode,
+    cardMode,
     holeRange,
     withdrawn,
     selfWithdrawn,

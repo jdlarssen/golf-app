@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
 import { COURSE_HOLES_SELECT } from '@/lib/supabase/queryFragments';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
-import { modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
+import { sharesBallOnSomeHole, type CardMode } from '@/lib/scoring/modes/types';
 import {
   ownedScoresByPlayer,
   type FilledRosterRow,
@@ -32,17 +32,16 @@ export type ScorecardHole = {
  * that (#2067), and `reviewScoresByHolder` folds them in.
  *
  * Wider than any single card needs, like `scoreOwnerUserIds`: the id list is
- * the fetch, `reviewScoresByHolder` is the rule. Hole 18 answers «does this
- * mode ever collapse» (patsome's shared half runs 7-18). A holder without a
- * team gets only themselves. Deduplicated, holders first.
+ * the fetch, `reviewScoresByHolder` is the rule. A holder without a team gets
+ * only themselves. Deduplicated, holders first.
  */
 export function reviewScoreUserIds(
-  mode: GameMode,
+  mode: CardMode,
   roster: readonly FilledRosterRow[],
   holderIds: readonly string[],
 ): string[] {
   const ids = new Set(holderIds);
-  if (!modeCollapsesToTeamCard(mode, 18)) return [...ids];
+  if (!sharesBallOnSomeHole(mode)) return [...ids];
   const teams = new Set(
     roster
       .filter((p) => ids.has(p.user_id) && p.team_number != null)
@@ -79,7 +78,7 @@ export function reviewScoresByHolder<
   T extends FilledScoreRow & { strokes: number | null },
 >(opts: {
   rows: readonly T[];
-  mode: GameMode;
+  mode: CardMode;
   roster: readonly FilledRosterRow[];
   holderIds: readonly string[];
 }): Map<string, Map<number, number | null>> {
@@ -123,7 +122,7 @@ export async function fetchScorecardReviewData(
   gameId: string,
   courseId: string | null,
   cards: {
-    mode: GameMode;
+    mode: CardMode;
     roster: readonly FilledRosterRow[];
     holderIds: readonly string[];
   },

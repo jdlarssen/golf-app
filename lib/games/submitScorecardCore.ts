@@ -187,6 +187,7 @@ export async function submitScorecardCore(
   // #2200: the flightmates' cards to deliver too — `alsoFor ∩ candidates`.
   const mates = await flightMatesToDeliver(gameId, userId, opts.alsoFor, {
     game_mode: mode,
+    mode_config: game.mode_config,
     hole_from: game.hole_from,
     hole_to: game.hole_to,
     source_game_id: game.source_game_id,

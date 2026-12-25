@@ -10,7 +10,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { QueueGatedSubmitButton } from '@/components/sync/QueueGatedSubmitButton';
 import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import type { GameStatus } from '@/lib/games/status';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { supportsWithdrawal } from '@/lib/scoring';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { adminWithdrawPlayer } from '../../actions';
@@ -43,13 +43,14 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
 
   const { data: game } = await supabase
     .from('games')
-    .select('id, name, status, game_mode, source_game_id, courses(name)')
+    .select('id, name, status, game_mode, mode_config, source_game_id, courses(name)')
     .eq('id', gameId)
     .single<{
       id: string;
       name: string;
       status: GameStatus;
       game_mode: GameMode;
+      mode_config: unknown;
       // K11-2b (#3042): a derived cup match keeps its strokes under the host.
       source_game_id: string | null;
       courses: { name: string } | null;
@@ -61,7 +62,7 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
     redirect({ href: `${detailPath}?error=not_active`, locale });
   }
 
-  if (!supportsWithdrawal(game.game_mode)) {
+  if (!supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config))) {
     redirect({ href: detailPath, locale });
   }
 

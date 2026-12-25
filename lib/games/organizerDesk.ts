@@ -1,4 +1,5 @@
 import type { GameMode, HoleRange } from '@/lib/scoring';
+import type { CardMode } from '@/lib/scoring/modes/types';
 import { splitFinishRoster, stampsFromRow } from './finishGate';
 import { ownedScoresByPlayer, type FilledScoreRow } from './filledHoles';
 import { flightBuckets } from './flightScope';
@@ -95,7 +96,8 @@ type DeskInput = {
   players: readonly DeskPlayer[];
   /** Progress rows, already filtered to entered strokes (`FilledScoreRow`). */
   scores: readonly FilledScoreRow[];
-  mode: GameMode;
+  /** `cardModeOf` of the game: a round card can share a ball on some holes (#3174). */
+  mode: CardMode;
   holeRange: HoleRange;
   startType: StartType;
 };

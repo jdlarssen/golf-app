@@ -305,7 +305,7 @@ describe('holesFilledByGame', () => {
 
   it('patsome: makkeren med 1–6 og kapteinens 7–18 er ferdig, og spillet flagges når kapteinen har levert', () => {
     const holes = holesFilledByGame({
-      games: [{ id: 'g1', game_mode: 'patsome' }],
+      games: [{ id: 'g1', game_mode: 'patsome', mode_config: null }],
       players: [member('g1', 'a', 1), member('g1', 'b', 1)],
       scores: [...rows('g1', 'a', 1, 18), ...rows('g1', 'b', 1, 6)],
     });
@@ -324,7 +324,7 @@ describe('holesFilledByGame', () => {
 
   it('patsome: makkerens løse rader på 7–18 og kapteinens rader på 1–6 teller ikke for makkeren', () => {
     const holes = holesFilledByGame({
-      games: [{ id: 'g1', game_mode: 'patsome' }],
+      games: [{ id: 'g1', game_mode: 'patsome', mode_config: null }],
       players: [member('g1', 'a', 1), member('g1', 'b', 1)],
       // Kapteinen har bare 4BBB-halvdelen; b har egne 1–5 og data-rester på 7–18.
       scores: [...rows('g1', 'a', 1, 6), ...rows('g1', 'b', 1, 5), ...rows('g1', 'b', 7, 18)],
@@ -335,7 +335,7 @@ describe('holesFilledByGame', () => {
 
   it('patsome: makker med 5 egne rader og ferdig lagkort er fortsatt midt i runden', () => {
     const holes = holesFilledByGame({
-      games: [{ id: 'g1', game_mode: 'patsome' }],
+      games: [{ id: 'g1', game_mode: 'patsome', mode_config: null }],
       players: [member('g1', 'a', 1), member('g1', 'b', 1)],
       scores: [...rows('g1', 'a', 1, 18), ...rows('g1', 'b', 1, 5)],
     });
@@ -353,7 +353,7 @@ describe('holesFilledByGame', () => {
 
   it('scramble: lagkameraten uten egne rader får kapteinens 18', () => {
     const holes = holesFilledByGame({
-      games: [{ id: 'g1', game_mode: 'texas_scramble' }],
+      games: [{ id: 'g1', game_mode: 'texas_scramble', mode_config: null }],
       players: [member('g1', 'a', 1), member('g1', 'b', 1)],
       scores: rows('g1', 'a', 1, 18),
     });
@@ -365,7 +365,7 @@ describe('holesFilledByGame', () => {
   // ligger på den trukne kapteinen, 10–18 på makkeren som nå eier kortet.
   it('scramble med trukket kaptein: makkeren står på 18/18', () => {
     const holes = holesFilledByGame({
-      games: [{ id: 'g1', game_mode: 'texas_scramble' }],
+      games: [{ id: 'g1', game_mode: 'texas_scramble', mode_config: null }],
       players: [member('g1', 'a', 1, '2026-09-17T10:00:00Z'), member('g1', 'b', 1)],
       scores: [...rows('g1', 'a', 1, 9), ...rows('g1', 'b', 10, 18)],
     });
@@ -376,8 +376,8 @@ describe('holesFilledByGame', () => {
   it('flere spill med ulike modi telles hver for seg, uten lekkasje mellom spill', () => {
     const holes = holesFilledByGame({
       games: [
-        { id: 'g1', game_mode: 'solo_strokeplay' },
-        { id: 'g2', game_mode: 'patsome' },
+        { id: 'g1', game_mode: 'solo_strokeplay', mode_config: null },
+        { id: 'g2', game_mode: 'patsome', mode_config: null },
       ],
       players: [
         // Samme brukere i begge spill, og i g1 har de team_number satt.
@@ -406,7 +406,7 @@ describe('holesFilledByGame', () => {
 
   it('trukket kaptein: eierskapet går videre, og den trukne havner aldri i unsubmitted', () => {
     const holes = holesFilledByGame({
-      games: [{ id: 'g1', game_mode: 'texas_scramble' }],
+      games: [{ id: 'g1', game_mode: 'texas_scramble', mode_config: null }],
       players: [
         member('g1', 'a', 1, '2026-09-17T09:00:00Z'),
         member('g1', 'b', 1),

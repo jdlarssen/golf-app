@@ -7,7 +7,7 @@ import {
   canApproveScorecardFor,
   type FlightPlayer,
 } from '@/lib/games/flightScope';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type CardMode, type GameMode } from '@/lib/scoring/modes/types';
 import { readSimulatorLeagueFlight } from '@/lib/league/leagueFlight';
 import { markerReviewAccess } from '@/lib/league/markerReviewAccess';
 
@@ -174,7 +174,7 @@ export type ScorecardReviewAccess =
   | {
       ok: true;
       role: 'peer' | 'organizer';
-      gameMode: GameMode;
+      gameMode: CardMode;
       gameName: string;
       /**
        * #2661: set when the caller is the named marker on a simulator-league
@@ -230,9 +230,9 @@ export async function scorecardReviewAccess(
 
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select('name, status, game_mode')
+    .select('name, status, game_mode, mode_config')
     .eq('id', gameId)
-    .maybeSingle<{ name: string; status: string; game_mode: GameMode }>();
+    .maybeSingle<{ name: string; status: string; game_mode: GameMode; mode_config: unknown }>();
   if (gameError) throw new Error(`scorecardReviewAccess: ${gameError.message}`);
   if (!game) return { ok: false, reason: 'game_not_found' };
   if (game.status !== 'active') return { ok: false, reason: 'not_active' };
@@ -240,7 +240,7 @@ export async function scorecardReviewAccess(
   const granted = (role: 'peer' | 'organizer', markerUserId?: string): ScorecardReviewAccess => ({
     ok: true,
     role,
-    gameMode: game.game_mode,
+    gameMode: cardModeOf(game.game_mode, game.mode_config),
     gameName: game.name,
     ...(markerUserId ? { markerUserId } : {}),
   });

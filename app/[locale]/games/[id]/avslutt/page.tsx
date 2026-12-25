@@ -26,7 +26,7 @@ import {
   type OrganizerApprovalRow,
 } from '@/lib/games/flightScope';
 import type { GameStatus } from '@/lib/games/status';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { splitFinishRoster, stampsFromRow } from '@/lib/games/finishGate';
 import { loadSideSlotViews } from '@/lib/games/finishSideSlots';
@@ -329,7 +329,7 @@ export default async function CreatorAvsluttPage({
       </div>
     );
   } else if (missing.length > 0) {
-    const allowWd = supportsWithdrawal(game.game_mode);
+    const allowWd = supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
     const endAnywayAction = endGameMarkingWithdrawals.bind(null, gameId);
     body = (
       <div className="space-y-4 px-1">

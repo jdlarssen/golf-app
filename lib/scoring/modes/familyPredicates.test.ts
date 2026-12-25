@@ -6,8 +6,11 @@ import {
   isMatchplayFamily,
   supportsHoleSegment,
   modeCollapsesToTeamCard,
+  cardModeOf,
+  sharesBallOnSomeHole,
+  teamBallOnHole,
 } from './types';
-import type { GameMode } from './types';
+import type { GameMode, GameModeConfig } from './types';
 
 /**
  * Type-A: familiepredikat-dekning. Disse fire funksjonene er single source of
@@ -265,5 +268,68 @@ describe('modeCollapsesToTeamCard', () => {
     for (const mode of ALL_MODES) {
       expect(typeof modeCollapsesToTeamCard(mode, 18)).toBe('boolean');
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The round card with team ball on some holes (#3174)
+// ---------------------------------------------------------------------------
+
+describe('a round card with team ball on some holes', () => {
+  const config: GameModeConfig = {
+    kind: 'solo_strokeplay',
+    team_size: 1,
+    team_ball: [
+      { from: 1, to: 6, format: 'foursomes_matchplay' },
+      { from: 13, to: 13, format: 'greensome_matchplay' },
+    ],
+  };
+  const card = cardModeOf('solo_strokeplay', config);
+  const holes = Array.from({ length: 18 }, (_, i) => i + 1);
+
+  it('shares the row on exactly the holes in the stretches', () => {
+    expect(holes.filter((h) => modeCollapsesToTeamCard(card, h))).toEqual([1, 2, 3, 4, 5, 6, 13]);
+  });
+
+  it('is own ball when nobody says which hole, as patsome is', () => {
+    expect(modeCollapsesToTeamCard(card)).toBe(false);
+  });
+
+  it('says which format the hole is played in', () => {
+    expect(teamBallOnHole(card, 6)).toBe('foursomes_matchplay');
+    expect(teamBallOnHole(card, 13)).toBe('greensome_matchplay');
+    expect(teamBallOnHole(card, 7)).toBeNull();
+    expect(teamBallOnHole('foursomes_matchplay', 6)).toBeNull();
+  });
+
+  it('shares a ball on some hole even when hole 18 is own ball', () => {
+    expect(sharesBallOnSomeHole(card)).toBe(true);
+    expect(modeCollapsesToTeamCard(card, 18)).toBe(false);
+  });
+
+  it('is the bare game mode without stretches, so every other game reads as before', () => {
+    expect(cardModeOf('solo_strokeplay', { kind: 'solo_strokeplay', team_size: 1 })).toBe('solo_strokeplay');
+    expect(cardModeOf('solo_strokeplay', { kind: 'solo_strokeplay', team_size: 1, team_ball: [] })).toBe(
+      'solo_strokeplay',
+    );
+    expect(cardModeOf('patsome', null)).toBe('patsome');
+    expect(cardModeOf('stableford', undefined)).toBe('stableford');
+  });
+
+  it('reads stretches only off stroke play, the mode a round card has', () => {
+    expect(cardModeOf('stableford', config)).toBe('stableford');
+  });
+
+  it('skips a stretch it cannot read, and keeps the others', () => {
+    const odd = {
+      kind: 'solo_strokeplay',
+      team_ball: [null, { from: 'x', to: 3, format: 'greensome_matchplay' }, { from: 1, to: 2, format: 'wolf' }, { from: 4, to: 5, format: 'greensome_matchplay' }],
+    };
+    const read = cardModeOf('solo_strokeplay', odd);
+    expect(holes.filter((h) => modeCollapsesToTeamCard(read, h))).toEqual([4, 5]);
+  });
+
+  it.each(ALL_MODES)('sharesBallOnSomeHole answers for %s as its last hole does', (mode) => {
+    expect(sharesBallOnSomeHole(mode)).toBe(modeCollapsesToTeamCard(mode, 18));
   });
 });

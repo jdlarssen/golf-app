@@ -3,7 +3,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 import { sendMissingScoreReminder } from '@/lib/notifications/missingScoreReminder';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { parseStartType } from './startType';
 import { findScoreGaps, missingScoreTargets } from './organizerDesk';
 
@@ -27,6 +27,7 @@ type GameRow = {
   name: string;
   status: string;
   game_mode: GameMode;
+  mode_config: unknown;
   hole_from: number;
   hole_to: number;
   start_type: string;
@@ -68,7 +69,7 @@ export async function sendMissingScoreReminders(
   const admin = getAdminClient();
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select('id, name, status, game_mode, hole_from, hole_to, start_type')
+    .select('id, name, status, game_mode, mode_config, hole_from, hole_to, start_type')
     .eq('id', gameId)
     .maybeSingle<GameRow>();
   if (gameError) throw gameError;
@@ -103,7 +104,7 @@ export async function sendMissingScoreReminders(
   const gaps = findScoreGaps({
     players,
     scores: scoresRes.data ?? [],
-    mode: game.game_mode,
+    mode: cardModeOf(game.game_mode, game.mode_config),
     holeRange: holeRangeForGame(game),
     startType: parseStartType(game.start_type),
   });

@@ -48,6 +48,7 @@ function range(from: number, to: number): number[] {
 
 const stableford: DeliveryGame = {
   game_mode: 'stableford',
+  mode_config: null,
   hole_from: 1,
   hole_to: 18,
   source_game_id: null,
@@ -228,7 +229,7 @@ describe('flightDeliveryCandidates', () => {
       flightDeliveryCandidates('kari', {
         players,
         scores,
-        game: { game_mode: 'wolf', hole_from: 1, hole_to: 18, source_game_id: null },
+        game: { game_mode: 'wolf', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null },
       }),
     ).toEqual(['a', 'b']);
   });
@@ -250,7 +251,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode, hole_from: 1, hole_to: 18, source_game_id: null },
+          game: { game_mode, mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null },
         }),
       ).toEqual([]);
     });
@@ -260,7 +261,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode: 'best_ball', hole_from: 10, hole_to: 18, source_game_id: null },
+          game: { game_mode: 'best_ball', mode_config: null, hole_from: 10, hole_to: 18, source_game_id: null },
         }),
       ).toEqual([]);
     });
@@ -270,7 +271,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode: 'singles_matchplay', hole_from: 1, hole_to: 18, source_game_id: 'host' },
+          game: { game_mode: 'singles_matchplay', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: 'host' },
         }),
       ).toEqual([]);
     });
@@ -280,7 +281,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode: 'best_ball', hole_from: 1, hole_to: 18, source_game_id: null },
+          game: { game_mode: 'best_ball', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null },
         }),
       ).toEqual(['ola', 'per']);
     });
@@ -302,8 +303,46 @@ describe('flightDeliveryPool', () => {
     expect(
       flightDeliveryPool('kari', {
         players: [player('kari', { team_number: 1 }), player('ola', { team_number: 1 })],
-        game: { game_mode: 'ambrose', hole_from: 1, hole_to: 18, source_game_id: null },
+        game: { game_mode: 'ambrose', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null },
       }),
     ).toEqual([]);
+  });
+});
+
+// #3174: each player delivers their own card on a round card, also when the
+// team shares a ball on some of the holes.
+describe('a round card with team ball on some holes', () => {
+  const game: DeliveryGame = {
+    game_mode: 'solo_strokeplay',
+    mode_config: {
+      kind: 'solo_strokeplay',
+      team_size: 1,
+      team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }],
+    },
+    hole_from: 1,
+    hole_to: 18,
+    source_game_id: null,
+  };
+  const players = [
+    player('anna', { team_number: 1 }),
+    player('bo', { team_number: 1 }),
+    player('eva', { team_number: 2 }),
+  ];
+  const entered = (user_id: string, from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({
+      user_id,
+      hole_number: from + i,
+      strokes: 4,
+      entered_by: 'eva',
+    }));
+
+  it('the partner’s card is full when the captain has the shared holes', () => {
+    const scores = [...entered('anna', 1, 18), ...entered('bo', 10, 18)];
+    expect(flightDeliveryCandidates('eva', { players, scores, game })).toEqual(['anna', 'bo']);
+  });
+
+  it('the partner’s card is not full while a shared hole is missing', () => {
+    const scores = [...entered('anna', 1, 8), ...entered('anna', 10, 18), ...entered('bo', 10, 18)];
+    expect(flightDeliveryCandidates('eva', { players, scores, game })).toEqual([]);
   });
 });

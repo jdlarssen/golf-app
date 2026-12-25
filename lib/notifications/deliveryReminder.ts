@@ -92,6 +92,7 @@ export type SweepGame = {
   id: string;
   name: string;
   game_mode: GameMode;
+  mode_config: unknown;
   hole_from: number;
   hole_to: number;
   source_game_id: string | null;
@@ -173,6 +174,7 @@ export async function runDeliveryReminderSweepForGame(
     scores,
     game: {
       game_mode: game.game_mode,
+      mode_config: game.mode_config,
       hole_from: game.hole_from,
       hole_to: game.hole_to,
       source_game_id: game.source_game_id,

@@ -1,4 +1,4 @@
-import type { GameMode } from '@/lib/scoring/modes/types';
+import type { CardMode } from '@/lib/scoring/modes/types';
 import { foldTeamScoreRows } from '@/lib/scoring/context/foldTeamRows';
 import { teamScoreOwnerId } from './teamCaptain';
 import { scoreOwnerForHole } from './scoreOwner';
@@ -53,7 +53,7 @@ export type FilledScoreRow = { user_id: string; hole_number: number };
 export function ownedScoresByPlayer<T extends FilledScoreRow>(opts: {
   players: readonly FilledRosterRow[];
   scores: readonly T[];
-  mode: GameMode;
+  mode: CardMode;
 }): Map<string, T[]> {
   const { players, mode } = opts;
   const scores = foldTeamScoreRows({ roster: players, rows: opts.scores, mode });
@@ -95,7 +95,7 @@ export function ownedScoresByPlayer<T extends FilledScoreRow>(opts: {
 export function filledHolesByPlayer(opts: {
   players: readonly FilledRosterRow[];
   scores: readonly FilledScoreRow[];
-  mode: GameMode;
+  mode: CardMode;
 }): Map<string, number> {
   const filled = new Map<string, number>();
   for (const [userId, rows] of ownedScoresByPlayer(opts)) {

@@ -38,7 +38,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Kicker } from '@/components/ui/Kicker';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { NO_REJECTION_REASON } from '@/lib/games/rejectionReason';
-import { isSoloFormat, supportsWithdrawal } from '@/lib/scoring/modes/types';
+import { cardModeOf, isSoloFormat, supportsWithdrawal } from '@/lib/scoring/modes/types';
 import { hasHoleByHoleView } from '@/lib/leaderboard/holeByHoleView';
 import { MailEnvelope } from '@/components/icons/MailEnvelope';
 import { FlammeIcon } from '@/components/icons/Icons';
@@ -1440,7 +1440,7 @@ export default async function GameHomePage({
               <WithdrawnBanner
                 gameId={id}
                 selfWithdrawn={me.withdrawn_by_user_id === userId}
-                canUndo={softWithdrawOpen({ status: game.status, gameMode: game.game_mode })}
+                canUndo={softWithdrawOpen({ status: game.status, mode: cardModeOf(game.game_mode, game.mode_config) })}
               />
             ) : (
               <Suspense fallback={<PrimaryCtaSkeleton />}>
@@ -1455,6 +1455,7 @@ export default async function GameHomePage({
                   startType={gwp.game.start_type ?? 'first_tee'}
                   tournamentId={game.tournament_id}
                   gameMode={game.game_mode}
+                  modeConfig={game.mode_config}
                   teamScoreOwnerId={
                     // #1624: row ownership is a property of the team (#1538) —
                     // resolved from the already-loaded roster, null = own rows.
@@ -1805,7 +1806,7 @@ export default async function GameHomePage({
             kall-til-handling. */}
         {isActive &&
           !me.withdrawn_at &&
-          supportsWithdrawal(game.game_mode) &&
+          supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config)) &&
           // #2712 (owner 31.10): one attempt per round in a simulator league,
           // so no withdrawal once the card is delivered.
           !withdrawLockedByDelivery({ simulatorFlight, submittedAt: me.submitted_at }) && (

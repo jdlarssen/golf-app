@@ -207,7 +207,7 @@ const activeGamesQuery = (
       // render as cards); `tournament_id`/`created_at` + the cup name embed let
       // us pair the two host halves of a split cup day into one merged card.
       // #2214: the cup's status drops matches in a finished cup (see below).
-      'game_id, team_number, flight_number, submitted_at, withdrawn_at, approved_at, games!inner(id, name, status, ended_at, scheduled_tee_off_at, timezone, created_at, tournament_id, require_peer_approval, game_mode, hole_from, hole_to, start_type, courses(name), tournament:tournaments(name, status))',
+      'game_id, team_number, flight_number, submitted_at, withdrawn_at, approved_at, games!inner(id, name, status, ended_at, scheduled_tee_off_at, timezone, created_at, tournament_id, require_peer_approval, game_mode, mode_config, hole_from, hole_to, start_type, courses(name), tournament:tournaments(name, status))',
     )
     .eq('user_id', userId)
     .in('games.status', ['draft', 'scheduled', 'active'])
@@ -476,6 +476,7 @@ async function HomeBody() {
           inProgressHostGames.map((g) => ({
             id: g.id,
             game_mode: g.game_mode,
+            mode_config: g.mode_config,
             require_peer_approval: g.require_peer_approval,
             submitted_at: g.submitted_at,
             withdrawn_at: g.withdrawn_at,

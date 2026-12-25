@@ -2,6 +2,7 @@
 // (lib/scoring/modes/*). Discriminated union på `kind` matcher
 // games.game_mode-discriminator i DB.
 
+import type { HoleRange } from '../holeSegment';
 import type { TieDecider } from '../tiebreaker';
 
 export type GameMode =
@@ -182,14 +183,70 @@ export function supportsHoleSegment(mode: GameMode): boolean {
  * best_ball, fourball og shamble, der hver spiller fører sin egen ball.
  */
 export function modeCollapsesToTeamCard(
-  mode: GameMode,
+  mode: CardMode,
   holeNumber?: number,
 ): boolean {
+  if (typeof mode === 'object') {
+    return holeNumber !== undefined && teamBallOnHole(mode, holeNumber) !== null;
+  }
   return (
     isScrambleFamily(mode) ||
     isAlternateShotMatchplay(mode) ||
     (mode === 'patsome' && (holeNumber ?? 0) >= 7)
   );
+}
+
+/** The formats a built cup round (#3174) can play with one ball per team. */
+export type TeamBallFormat = 'greensome_matchplay' | 'foursomes_matchplay';
+
+/** Holes of a round card where each team plays one ball, and how. */
+export type TeamBallStretch = HoleRange & { readonly format: TeamBallFormat };
+
+/**
+ * What decides who owns the row on a hole: the game mode, and on a round card
+ * (#3174) with team ball the stretches too. Everything that asks
+ * {@link modeCollapsesToTeamCard} takes this, and {@link cardModeOf} makes it
+ * from a game row. A bare `GameMode` is right only where the game can not be a
+ * round card: there the stretches are lost and every hole reads as own ball.
+ */
+export type CardMode =
+  | GameMode
+  | { readonly mode: 'solo_strokeplay'; readonly teamBall: readonly TeamBallStretch[] };
+
+function readTeamBallStretch(raw: unknown): TeamBallStretch[] {
+  if (typeof raw !== 'object' || raw === null) return [];
+  const { from, to, format } = raw as { from?: unknown; to?: unknown; format?: unknown };
+  if (typeof from !== 'number' || typeof to !== 'number') return [];
+  if (format !== 'greensome_matchplay' && format !== 'foursomes_matchplay') return [];
+  return [{ from, to, format }];
+}
+
+/**
+ * The {@link CardMode} of a game row. `modeConfig` is the raw column, so the
+ * app can ask from its stored bundle. Only a round card has `team_ball`; every
+ * other game comes back as its bare mode.
+ */
+export function cardModeOf(mode: GameMode, modeConfig: unknown): CardMode {
+  if (mode !== 'solo_strokeplay' || typeof modeConfig !== 'object' || modeConfig === null) return mode;
+  const raw = (modeConfig as { team_ball?: unknown }).team_ball;
+  const teamBall = Array.isArray(raw) ? raw.flatMap(readTeamBallStretch) : [];
+  return teamBall.length > 0 ? { mode, teamBall } : mode;
+}
+
+/** How the teams share a ball on this hole of a round card, or `null`. Other games answer `null`. */
+export function teamBallOnHole(mode: CardMode, holeNumber: number): TeamBallFormat | null {
+  if (typeof mode !== 'object') return null;
+  return mode.teamBall.find((s) => holeNumber >= s.from && holeNumber <= s.to)?.format ?? null;
+}
+
+/**
+ * Does the team share a row on any hole? The question a query or a cascade
+ * asks once per game. Patsome is the only mode that changes on the way, and its
+ * shared part runs to 18, so hole 18 answers for every bare mode. A round card
+ * can share holes 1-9 and end on own ball.
+ */
+export function sharesBallOnSomeHole(mode: CardMode): boolean {
+  return typeof mode === 'object' ? mode.teamBall.length > 0 : modeCollapsesToTeamCard(mode, 18);
 }
 
 /**
@@ -338,7 +395,9 @@ export const PLAY_STYLE_LABELS: Record<PlayStyle, string> = {
  *
  * Eksplisitt switch med `never`-uttømming: en ny GameMode MÅ klassifiseres her.
  */
-export function supportsWithdrawal(mode: GameMode): boolean {
+export function supportsWithdrawal(mode: CardMode): boolean {
+  // #3174: a round card with team ball is a shared card on those holes.
+  if (typeof mode === 'object') return false;
   switch (mode) {
     case 'best_ball':
     case 'stableford':
@@ -532,6 +591,13 @@ export type GameModeConfig =
       ranking?: 'net_to_par';
       /** #2940: see `CountbackStamp`. */
       countback?: CountbackStamp;
+      /**
+       * #3174: only on a built cup round's scorecard (`games.is_round_card`).
+       * On these holes each team keeps one score, on its captain's row; on the
+       * others each player keeps their own. Read it with `cardModeOf`. Absent =
+       * own ball on every hole.
+       */
+      team_ball?: TeamBallStretch[];
     }
   | {
       kind: 'texas_scramble';

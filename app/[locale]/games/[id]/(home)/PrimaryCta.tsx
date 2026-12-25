@@ -8,7 +8,7 @@ import { findSegmentSibling } from '@/lib/games/segmentSibling';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import { loadFlightDeliveryCards } from '@/lib/games/loadFlightDelivery';
 import { computePrimaryCtaState, type PrimaryCtaState } from '@/lib/games/primaryCtaState';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode, type GameModeConfig } from '@/lib/scoring/modes/types';
 import { halfForRange, rangeForSegment, type HoleRange } from '@/lib/scoring/holeSegment';
 import { getGameContext } from './gameContext';
 
@@ -22,6 +22,7 @@ export async function PrimaryCtaSection({
   startType,
   tournamentId,
   gameMode,
+  modeConfig,
   teamScoreOwnerId,
   formerTeamRowOwnerIds,
   leagueFlight,
@@ -52,6 +53,8 @@ export async function PrimaryCtaSection({
   tournamentId: string | null;
   /** #1624: needed to resolve whose scores rows complete the round. */
   gameMode: GameMode;
+  /** A round card (#3174) says here which holes the team shares. */
+  modeConfig: GameModeConfig;
   /**
    * #1624: the captain owning the team's shared rows (lex-min, #1538), null
    * when the viewer has no team or the mode never collapses. Computed by the
@@ -66,6 +69,7 @@ export async function PrimaryCtaSection({
   formerTeamRowOwnerIds: readonly string[];
 }) {
   const { supabase } = await getGameContext();
+  const cardMode = cardModeOf(gameMode, modeConfig);
 
   // #1624: in the team-collapsed modes (scramble family, alternate-shot
   // matchplay, patsome from hole 7) the captain owns the team's scores rows —
@@ -80,7 +84,7 @@ export async function PrimaryCtaSection({
     .eq('game_id', gameId)
     .in(
       'user_id',
-      scoreOwnerUserIds(gameMode, currentUserId, teamScoreOwnerId, formerTeamRowOwnerIds),
+      scoreOwnerUserIds(cardMode, currentUserId, teamScoreOwnerId, formerTeamRowOwnerIds),
     )
     .not('strokes', 'is', null);
   const filledHoles = scoredHoleNumbers(
@@ -88,7 +92,7 @@ export async function PrimaryCtaSection({
       holeNumber: r.hole_number,
       userId: r.user_id,
     })),
-    gameMode,
+    cardMode,
     currentUserId,
     teamScoreOwnerId,
     formerTeamRowOwnerIds,
@@ -150,7 +154,7 @@ export async function PrimaryCtaSection({
   // so the read only runs once I have delivered.
   const flightCardCount =
     state === 'submitted_pending_approval' || state === 'submitted_approved'
-      ? await countFlightCards(gameId, currentUserId, gameMode, holeRange)
+      ? await countFlightCards(gameId, currentUserId, gameMode, modeConfig, holeRange)
       : 0;
 
   return (
@@ -176,11 +180,13 @@ async function countFlightCards(
   gameId: string,
   userId: string,
   gameMode: GameMode,
+  modeConfig: GameModeConfig,
   holeRange: HoleRange,
 ): Promise<number> {
   try {
     const cards = await loadFlightDeliveryCards(gameId, userId, {
       game_mode: gameMode,
+      mode_config: modeConfig,
       hole_from: holeRange.from,
       hole_to: holeRange.to,
       // Derived games never render this section (see the prop doc above).

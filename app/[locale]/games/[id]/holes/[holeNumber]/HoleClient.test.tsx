@@ -655,7 +655,7 @@ describe('HoleClient — deliver CTA for a non-captain (#1577)', () => {
     expect(vi.mocked(useMyScoredHoles)).toHaveBeenCalledWith(
       expect.objectContaining({
         gameId: 'g1',
-        gameMode: 'texas_scramble',
+        cardMode: 'texas_scramble',
         myUserId: 'u-viewer',
         myTeamScoreOwnerId: 'a-captain',
         myFormerTeamRowOwnerIds: ['u-withdrawn'],

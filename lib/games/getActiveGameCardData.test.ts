@@ -66,6 +66,7 @@ function baseGame(overrides: Partial<ActiveGameForCard> = {}): ActiveGameForCard
   return {
     id: 'g1',
     game_mode: 'best_ball',
+    mode_config: null,
     require_peer_approval: false,
     submitted_at: null,
     withdrawn_at: null,

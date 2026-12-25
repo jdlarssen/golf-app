@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { cardModeOf } from '@/lib/scoring/modes/types';
 import { getTranslations, getLocale } from 'next-intl/server';
 import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
@@ -278,7 +279,7 @@ export default async function CreatorSpillerePage({
   const isCupRosterLocked = game.tournament_id !== null && !role.isAdmin;
   const canRemove = isPreStart && !isCupRosterLocked;
   const isActive = status === 'active';
-  const canWithdraw = supportsWithdrawal(game.game_mode);
+  const canWithdraw = supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
   // Same cap as the signup link and the add actions, over active players (#2059).
   const playerCap = organizerPlayerCap(game.game_mode, game.mode_config);
   const isFull = isRosterFull(playerCap, players.filter((p) => !p.withdrawn_at).length);

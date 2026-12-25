@@ -1,5 +1,5 @@
-import type { GameMode } from '@/lib/scoring/modes/types';
-import { modeCollapsesToTeamCard } from '@/lib/scoring/modes/types';
+import type { CardMode } from '@/lib/scoring/modes/types';
+import { modeCollapsesToTeamCard, sharesBallOnSomeHole } from '@/lib/scoring/modes/types';
 import { foldRowsOntoOwner } from '@/lib/scoring/context/foldTeamRows';
 
 /**
@@ -21,7 +21,7 @@ import { foldRowsOntoOwner } from '@/lib/scoring/context/foldTeamRows';
  * here: fall back to the viewer's own rows, exactly as before #1577.
  */
 export function scoreOwnerForHole(
-  mode: GameMode,
+  mode: CardMode,
   holeNumber: number,
   viewerId: string,
   teamOwnerId: string | null,
@@ -43,16 +43,16 @@ export function scoreOwnerForHole(
  * individual hole has exactly one owner. Callers narrow the result per row
  * with `scoreOwnerForHole` — the id list is the fetch, that call is the rule.
  *
- * Hole 18 answers «does this mode ever collapse»: patsome is the only mode
- * whose answer varies by hole, and its foursomes half runs 7-18.
+ * `sharesBallOnSomeHole` answers «does this round ever collapse»: patsome and a
+ * round card with team ball (#3174) are the two whose answer varies by hole.
  */
 export function scoreOwnerUserIds(
-  mode: GameMode,
+  mode: CardMode,
   viewerId: string,
   teamOwnerId: string | null,
   formerOwnerIds: readonly string[] = [],
 ): string[] {
-  if (teamOwnerId == null || !modeCollapsesToTeamCard(mode, 18)) return [viewerId];
+  if (teamOwnerId == null || !sharesBallOnSomeHole(mode)) return [viewerId];
   return [...new Set([viewerId, teamOwnerId, ...formerOwnerIds])];
 }
 
@@ -84,7 +84,7 @@ export type ScoredHoleRow = {
  */
 export function scoredHoleNumbers(
   rows: readonly (ScoredHoleRow | null | undefined)[] | null | undefined,
-  mode: GameMode,
+  mode: CardMode,
   viewerId: string,
   teamOwnerId: string | null,
   formerOwnerIds: readonly string[] = [],
@@ -107,7 +107,7 @@ export function scoredHoleNumbers(
  */
 export function ownedScoreRows<T extends ScoredHoleRow>(
   rows: readonly (T | null | undefined)[] | null | undefined,
-  mode: GameMode,
+  mode: CardMode,
   viewerId: string,
   teamOwnerId: string | null,
   formerOwnerIds: readonly string[] = [],
@@ -134,23 +134,24 @@ export type SharedCardRosterRow = {
  * the scores write policies refuse a row whose owner is submitted. Reopening
  * only the one card would leave the team unable to correct anything.
  *
- * `[userId]` unless the round ever collapses onto the captain's row (hole 18,
- * as in `scoreOwnerUserIds`) and the player has a team; then every ACTIVE
+ * `[userId]` unless the round ever collapses onto the captain's row (as in
+ * `scoreOwnerUserIds`) and the player has a team; then every ACTIVE
  * member of that team, plus `userId` itself (the card asked for is always
  * reopened, as before #2213). Withdrawn teammates stay out: their rows are
  * frozen and nobody writes to them again.
  *
  * Deliberately wider than the delivery set. `submitScorecardCore` cascades a
  * delivery only for `isScrambleFamily || isAlternateShotMatchplay`, because a
- * patsome player delivers their own card. But patsome holes 7–18 live on the
- * captain's row, so correcting one of them needs the captain's card open too.
+ * patsome player delivers their own card, and so does a player on a round card
+ * with team ball (#3174). But the shared holes live on the captain's row, so
+ * correcting one of them needs the captain's card open too.
  */
 export function sharedCardUserIds(
-  mode: GameMode,
+  mode: CardMode,
   roster: readonly SharedCardRosterRow[],
   userId: string,
 ): string[] {
-  if (!modeCollapsesToTeamCard(mode, 18)) return [userId];
+  if (!sharesBallOnSomeHole(mode)) return [userId];
   const team = roster.find((p) => p.user_id === userId)?.team_number;
   if (team == null) return [userId];
   return roster

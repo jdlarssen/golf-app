@@ -15,7 +15,8 @@ import { logAdminEvent } from '@/lib/admin/auditLog';
 import type { GameStatus } from '@/lib/games/status';
 import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 import {
-  modeCollapsesToTeamCard,
+  cardModeOf,
+  sharesBallOnSomeHole,
   type GameMode,
 } from '@/lib/scoring/modes/types';
 import { reopenScorecardCore } from '@/lib/games/reviewScorecardCore';
@@ -390,9 +391,9 @@ export async function reopenScorecard(gameId: string, playerUserId: string) {
 
   const { data: game } = await supabase
     .from('games')
-    .select('name, status, game_mode')
+    .select('name, status, game_mode, mode_config')
     .eq('id', gameId)
-    .single<{ name: string; status: GameStatus; game_mode: GameMode }>();
+    .single<{ name: string; status: GameStatus; game_mode: GameMode; mode_config: unknown }>();
   if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
   if (game.status !== 'active') {
     redirect({ href: `${detailPath}?error=not_active`, locale });
@@ -403,7 +404,7 @@ export async function reopenScorecard(gameId: string, playerUserId: string) {
   const result = await reopenScorecardCore({
     client: supabase,
     gameId,
-    gameMode: game.game_mode,
+    gameMode: cardModeOf(game.game_mode, game.mode_config),
     gameName: game.name,
     actorName: name,
     playerUserId,
@@ -420,7 +421,7 @@ export async function reopenScorecard(gameId: string, playerUserId: string) {
       eventType: 'scorecard.reopened',
       targetType: 'scorecard',
       targetId: gameId,
-      payload: modeCollapsesToTeamCard(game.game_mode, 18)
+      payload: sharesBallOnSomeHole(cardModeOf(game.game_mode, game.mode_config))
         ? { gameId, playerUserId, reopenedUserIds: result.reopenedUserIds }
         : { gameId, playerUserId },
     });
@@ -444,12 +445,12 @@ export async function adminWithdrawPlayer(gameId: string, userId: string) {
 
   const { data: game } = await supabase
     .from('games')
-    .select('id, name, status, game_mode')
+    .select('id, name, status, game_mode, mode_config')
     .eq('id', gameId)
-    .single<{ id: string; name: string; status: GameStatus; game_mode: GameMode }>();
+    .single<{ id: string; name: string; status: GameStatus; game_mode: GameMode; mode_config: unknown }>();
   if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
   if (game.status !== 'active') redirect({ href: `${detailPath}?error=not_active`, locale });
-  if (!supportsWithdrawal(game.game_mode)) redirect({ href: detailPath, locale });
+  if (!supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config))) redirect({ href: detailPath, locale });
 
   // #2030: the write only matches a player who is still in, and 0 rows (stale
   // tab, double click, withdrawn from the app, player gone) is its own error,
@@ -516,12 +517,12 @@ export async function adminUndoWithdraw(gameId: string, userId: string) {
 
   const { data: game } = await supabase
     .from('games')
-    .select('id, name, status, game_mode')
+    .select('id, name, status, game_mode, mode_config')
     .eq('id', gameId)
-    .single<{ id: string; name: string; status: GameStatus; game_mode: GameMode }>();
+    .single<{ id: string; name: string; status: GameStatus; game_mode: GameMode; mode_config: unknown }>();
   if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
   if (game.status !== 'active') redirect({ href: `${detailPath}?error=not_active`, locale });
-  if (!supportsWithdrawal(game.game_mode)) redirect({ href: detailPath, locale });
+  if (!supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config))) redirect({ href: detailPath, locale });
 
   // #2030: mirror of adminWithdrawPlayer. 0 rows means the player is already
   // back in (or gone), which is the opposite state, so it gets its own code.

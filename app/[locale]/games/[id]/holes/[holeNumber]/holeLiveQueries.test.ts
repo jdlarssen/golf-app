@@ -69,7 +69,7 @@ describe('useMyScoredHoles', () => {
     const { result } = renderHook(() =>
       useMyScoredHoles({
         ...base,
-        gameMode: 'solo_strokeplay',
+        cardMode: 'solo_strokeplay',
         myTeamScoreOwnerId: null,
         myScoredHoles: [1, 2],
       }),
@@ -83,7 +83,7 @@ describe('useMyScoredHoles', () => {
     const { result } = renderHook(() =>
       useMyScoredHoles({
         ...base,
-        gameMode: 'texas_scramble',
+        cardMode: 'texas_scramble',
         myTeamScoreOwnerId: 'a-captain',
         myScoredHoles: [],
       }),
@@ -99,7 +99,7 @@ describe('useMyScoredHoles', () => {
     const { result } = renderHook(() =>
       useMyScoredHoles({
         ...base,
-        gameMode: 'patsome',
+        cardMode: 'patsome',
         myTeamScoreOwnerId: 'a-captain',
         myScoredHoles: [],
       }),
@@ -117,7 +117,7 @@ describe('useMyScoredHoles', () => {
     const { result } = renderHook(() =>
       useMyScoredHoles({
         ...base,
-        gameMode: 'patsome',
+        cardMode: 'patsome',
         myTeamScoreOwnerId: 'a-captain',
         myScoredHoles: [],
       }),

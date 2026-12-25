@@ -4,7 +4,11 @@ import {
   pickTeamCaptain,
   teamScoreOwnerId,
 } from '@/lib/games/teamCaptain';
-import { modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
+import {
+  modeCollapsesToTeamCard,
+  sharesBallOnSomeHole,
+  type CardMode,
+} from '@/lib/scoring/modes/types';
 
 /** Minste form en roster-rad må ha for at vi kan finne lagets rad-eier. */
 export type FoldRosterRow = {
@@ -74,7 +78,7 @@ export type FoldTarget = 'rowOwner' | 'teamCaptain';
  *
  * Ingen endring: formater som aldri deler rad, lag uten trukne, helt trukne
  * lag (ingen eier å legge radene på), hull der laget spiller egen ball
- * (patsome 1–6), spillere uten lag. Aktive medlemmer som ikke eier raden,
+ * (patsome 1–6, rundekortet utenom lagball-hullene), spillere uten lag. Aktive medlemmer som ikke eier raden,
  * røres ikke. Urørte rader kommer tilbake som de samme objektene.
  *
  * Rekkefølgen beholdes; den foldede raden står der lagets første rad for
@@ -88,11 +92,11 @@ export type FoldTarget = 'rowOwner' | 'teamCaptain';
 export function foldTeamRows<T extends FoldScoreRow>(opts: {
   roster: readonly FoldRosterRow[];
   rows: readonly T[];
-  mode: GameMode;
+  mode: CardMode;
   onto?: FoldTarget;
 }): T[] {
   const { roster, rows, mode, onto = 'rowOwner' } = opts;
-  if (!modeCollapsesToTeamCard(mode, 18)) return [...rows];
+  if (!sharesBallOnSomeHole(mode)) return [...rows];
   return foldWithPlans(rows, mode, teamFoldPlans(roster, onto));
 }
 
@@ -103,7 +107,7 @@ export function foldTeamRows<T extends FoldScoreRow>(opts: {
 export function foldTeamScoreRows<T extends FoldSnakeScoreRow>(opts: {
   roster: readonly FoldRosterRow[];
   rows: readonly T[];
-  mode: GameMode;
+  mode: CardMode;
   onto?: FoldTarget;
 }): T[] {
   const wrapped = opts.rows.map((row) => ({
@@ -132,12 +136,12 @@ export function foldTeamScoreRows<T extends FoldSnakeScoreRow>(opts: {
  */
 export function foldRowsOntoOwner<T extends FoldScoreRow>(
   rows: readonly T[],
-  mode: GameMode,
+  mode: CardMode,
   ownerId: string | null,
   formerOwnerIds: readonly string[],
 ): T[] {
   if (ownerId == null || formerOwnerIds.length === 0) return [...rows];
-  if (!modeCollapsesToTeamCard(mode, 18)) return [...rows];
+  if (!sharesBallOnSomeHole(mode)) return [...rows];
   return foldWithPlans(rows, mode, [
     planFor(0, ownerId, latestOwnerFirst(formerOwnerIds), ownerId),
   ]);
@@ -194,7 +198,7 @@ function teamFoldPlans(
 
 function foldWithPlans<T extends FoldScoreRow>(
   rows: readonly T[],
-  mode: GameMode,
+  mode: CardMode,
   plans: readonly TeamFoldPlan[],
 ): T[] {
   if (plans.length === 0) return [...rows];

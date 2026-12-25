@@ -10,7 +10,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { localDb, scoreKey, type LocalScore, type LocalTeeShot } from '@/lib/sync/db';
 import { belongsToGame, isActiveForGame } from '@/lib/sync/queueScope';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import type { CardMode } from '@/lib/scoring/modes/types';
 import type { ClientPlayer, HoleStripSibling } from './holeClientProps';
 
 /** Et spillerkort med den live Dexie-verdien for gjeldende hull lagt på. */
@@ -66,7 +66,7 @@ export function useHoleCards(
  */
 export function useMyScoredHoles(args: {
   gameId: string;
-  gameMode: GameMode;
+  cardMode: CardMode;
   myUserId: string;
   myTeamScoreOwnerId: string | null;
   /** #2067: withdrawn teammates whose entered rows fold onto the owner. */
@@ -75,7 +75,7 @@ export function useMyScoredHoles(args: {
 }): Set<number> {
   const {
     gameId,
-    gameMode,
+    cardMode,
     myUserId,
     myTeamScoreOwnerId,
     myFormerTeamRowOwnerIds,
@@ -85,12 +85,12 @@ export function useMyScoredHoles(args: {
   const scoredHoleOwnerIds = useMemo(
     () =>
       scoreOwnerUserIds(
-        gameMode,
+        cardMode,
         myUserId,
         myTeamScoreOwnerId,
         formerOwnerKey === '' ? [] : formerOwnerKey.split('|'),
       ),
-    [gameMode, myUserId, myTeamScoreOwnerId, formerOwnerKey],
+    [cardMode, myUserId, myTeamScoreOwnerId, formerOwnerKey],
   );
   const scoredHoleOwnerKey = scoredHoleOwnerIds.join('|');
   const localScoredRows = useLiveQuery(
@@ -110,7 +110,7 @@ export function useMyScoredHoles(args: {
     ...myScoredHoles,
     ...scoredHoleNumbers(
       localScoredRows,
-      gameMode,
+      cardMode,
       myUserId,
       myTeamScoreOwnerId,
       myFormerTeamRowOwnerIds,

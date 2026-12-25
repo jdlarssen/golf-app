@@ -19,7 +19,7 @@ import { ownedScoresByPlayer } from '@/lib/games/filledHoles';
 import { holeCountForRange } from '@/lib/games/holeScope';
 import { previewReminder } from '@/lib/games/remindUnsubmitted';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { remindUnsubmittedPlayers, remindUnconfirmedPlayers } from './actions';
 import { RemindButton } from './RemindButton';
 import { UnconfirmedBadge } from '@/components/ui/UnconfirmedBadge';
@@ -154,7 +154,7 @@ export default async function GameStatusPage({
   const ownedByUser = ownedScoresByPlayer({
     players,
     scores,
-    mode: game.game_mode,
+    mode: cardModeOf(game.game_mode, game.mode_config),
   });
 
   const rows = players
