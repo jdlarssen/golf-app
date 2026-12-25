@@ -181,6 +181,15 @@ describe('startBlockReason — the start order', () => {
       'unassigned_teams',
     ],
     [
+      'rotation_player_count beats unassigned_flights: five in a minicup must be four, not split',
+      input({
+        gameMode: 'mini_cup',
+        modeConfig: { kind: 'mini_cup', team_size: 1 },
+        roster: ['u1', 'u2', 'u3', 'u4', 'u5'].map((id) => row(id)),
+      }),
+      'rotation_player_count',
+    ],
+    [
       'rotation_player_count beats pending_players',
       input({
         gameMode: 'wolf',
