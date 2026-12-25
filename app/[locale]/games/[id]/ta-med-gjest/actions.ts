@@ -5,6 +5,7 @@ import { redirect } from '@/i18n/navigation';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { expectAffected } from '@/lib/supabase/affectedRows';
+import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
 import { bringGuestBlock, type BringGuestBlock } from '@/lib/games/bringGuest';
@@ -415,7 +416,9 @@ export async function removeBroughtGuest(gameId: string, formData: FormData): Pr
       .eq('status', 'withdrawn')
       .select('id');
     if (revertError) console.error('[removeBroughtGuest] revert failed', revertError);
-    redirect({ href: `${page}?error=db_error`, locale });
+    // #3199: the minicup started after the status was read above.
+    const code = isMiniCupRosterLocked(seatError) ? 'game_locked' : 'db_error';
+    redirect({ href: `${page}?error=${code}`, locale });
   }
 
   expireGameCache(gameId);
