@@ -157,15 +157,19 @@ Jørgen — tornygolf.no
 Akseptansekriterium #3 i issuet (List-Unsubscribe-header) er **allerede oppfylt
 i koden** — ingen ny header skal legges til.
 
-- **Hvor:** `lib/mail/productUpdateDigest.ts` setter både
+- **Hvor:** `lib/mail/unsubscribe.ts` lager både
   `List-Unsubscribe: <…>` og `List-Unsubscribe-Post: List-Unsubscribe=One-Click`
-  (RFC 8058 ett-klikks-avmelding) på produkt-oppdaterings-digesten.
+  (RFC 8058 ett-klikks-avmelding). To e-poster bruker dem: månedsbrevet
+  (`lib/mail/productUpdateDigest.ts`) og spørreskjemaet om en liga
+  (`lib/mail/leagueSurveyNotification.ts`, #3044). Begge styres av bryteren
+  «Månedsbrev og spørreskjema» på Profil.
 - **Lås:** Testen `lib/mail/productUpdateDigest.test.ts` (blokka «inkluderer
   List-Unsubscribe + List-Unsubscribe-Post headere (RFC 8058)») verifiserer at
   begge headerne er tilstede med riktige verdier, og en egen test låser
-  URL-encoding av tokenet. Fjernes headerne, blir testen rød.
-- **Hvorfor bare digesten:** `productUpdateDigest.ts` er den eneste ekte
-  bulk-mailen. Transaksjonsmail (invitasjon + innloggingskode) får **ikke**
+  URL-encoding av tokenet. `lib/mail/leagueSurveyNotification.test.ts` låser det
+  samme for spørreskjemaet. Fjernes headerne, blir testene røde.
+- **Hvorfor bare de to:** de er de eneste e-postene brukeren kan skru av, og
+  begge går til mange på en gang. Transaksjonsmail (invitasjon + innloggingskode) får **ikke**
   List-Unsubscribe med vilje: det finnes ingen avmeldings-infrastruktur for
   konto-løse invitéer, og en engangs-invitasjon kan man ikke melde seg av. Å
   sette headeren uten et fungerende avmeldings-endepunkt er verre enn å la være.

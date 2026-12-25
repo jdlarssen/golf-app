@@ -40,6 +40,7 @@ const baseParams = {
   to: 'spiller@example.com',
   playerFirstName: 'Kari',
   payload,
+  unsubToken: 'token+with/chars=',
   locale: 'no',
 } satisfies LeagueSurveyNotificationParams;
 
@@ -59,6 +60,8 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
       Svar på skjemaet: https://tornygolf.no/liga/11111111-1111-1111-1111-111111111111/sporreskjema
 
       Du får denne e-posten fordi du er med i ligaen.
+      Meld deg av månedsbrev og spørreskjema: https://tornygolf.no/api/unsubscribe/product-update?token=token%2Bwith%2Fchars%3D
+      Eller styr det fra profilen din: https://tornygolf.no/profile
 
       Tørny — fyr opp golfturneringen på et par minutter.
       "
@@ -80,6 +83,8 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
       Svar på skjemaet: https://tornygolf.no/liga/11111111-1111-1111-1111-111111111111/sporreskjema
 
       Du får denne e-posten fordi du er med i ligaen.
+      Meld deg av månedsbrev og spørreskjema: https://tornygolf.no/api/unsubscribe/product-update?token=token%2Bwith%2Fchars%3D
+      Eller styr det fra profilen din: https://tornygolf.no/profile
 
       Tørny — fyr opp golfturneringen på et par minutter.
       "
@@ -101,10 +106,23 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
       Answer the questions: https://tornygolf.no/en/liga/11111111-1111-1111-1111-111111111111/sporreskjema
 
       You're receiving this email because you're in the league.
+      Unsubscribe from the monthly digest and questionnaires: https://tornygolf.no/api/unsubscribe/product-update?token=token%2Bwith%2Fchars%3D
+      Or manage it from your profile: https://tornygolf.no/en/profile
 
       Tørny — fire up your golf tournament in a couple of minutes.
       "
     `);
+  });
+
+  it('the way out: one-click headers, and the same link in the HTML and the text', async () => {
+    const mail = await send(baseParams);
+    const url = 'https://tornygolf.no/api/unsubscribe/product-update?token=token%2Bwith%2Fchars%3D';
+    expect(mail.headers).toEqual({
+      'List-Unsubscribe': `<${url}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    });
+    expect(mail.html).toContain(`<a href="${url}"`);
+    expect(mail.text).toContain(url);
   });
 
   it('a league name with markup is escaped in the HTML', async () => {
@@ -153,7 +171,7 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
                     </a>
                   </div>
                   <p style="font-size:13px;color:#4A3F30;line-height:1.5;margin:32px 0 0;border-top:1px solid #E5E0D3;padding-top:24px;">
-                    Du får denne e-posten fordi du er med i ligaen.
+                    Du får denne e-posten fordi du er med i ligaen. <a href="https://tornygolf.no/api/unsubscribe/product-update?token=token%2Bwith%2Fchars%3D" style="color:#1B4332;text-decoration:underline;">Meld deg av månedsbrev og spørreskjema</a>, eller styr det fra <a href="https://tornygolf.no/profile" style="color:#1B4332;text-decoration:underline;">profilen din</a>.
                   </p>
                 </td></tr>
               </table>

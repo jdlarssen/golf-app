@@ -93,13 +93,16 @@ function respondSurvey(op: QueryOp): QueryResponse {
 
 const fake = createAdminClientMock({ respond });
 vi.mock('./notify', () => ({ notify: vi.fn() }));
+vi.mock('@/lib/productUpdates/unsubscribeToken', () => ({ signUnsubToken: vi.fn((userId: string) => `token-${userId}`) }));
 vi.mock('@/lib/mail/leagueSurveyNotification', () => ({ sendLeagueSurveyNotification: vi.fn() }));
 
 import { sendLeagueSurveyNotification } from '@/lib/mail/leagueSurveyNotification';
+import { signUnsubToken } from '@/lib/productUpdates/unsubscribeToken';
 import { notify } from './notify';
 import { finishLeagueSurveySend, openLeagueSurvey, remindLeagueSurvey, surveyClosesAt } from './leagueSurveyNotices';
 
 const notifyMock = vi.mocked(notify);
+const signMock = vi.mocked(signUnsubToken);
 const mailMock = vi.mocked(sendLeagueSurveyNotification);
 const errorLog = vi.spyOn(console, 'error');
 const admin = fake.client as unknown as Parameters<typeof openLeagueSurvey>[0];
@@ -218,7 +221,11 @@ describe('openLeagueSurvey', () => {
     notifyMock.mockImplementation(async ({ userId }) => ({ inserted: true, shouldAlsoSendMail: userId !== 'per' }));
     await expect(open()).resolves.toEqual({ ok: true, sent: 3, mailed: 2 });
     expect(mailed()).toEqual(['kari@example.test', 'ola@example.test']);
-    expect(mailMock.mock.calls[0]![0]).toMatchObject({ playerFirstName: 'kari', payload: { reminder: false } });
+    expect(mailMock.mock.calls[0]![0]).toMatchObject({
+      playerFirstName: 'kari',
+      payload: { reminder: false },
+      unsubToken: 'token-kari',
+    });
     expect(fake.ops.map((op) => op.table)).not.toContain('push_subscriptions');
   });
 
@@ -231,6 +238,7 @@ describe('openLeagueSurvey', () => {
 
   it.each([
     ['one mail fails', () => mailMock.mockRejectedValueOnce(new Error('resend down')), 2],
+    ['one token cannot be signed', () => signMock.mockImplementationOnce(() => { throw new Error('no secret'); }), 2],
     ['the addresses cannot be read', () => { db.usersReadError = true; }, 0],
   ])('%s: the varsler stand', async (_name, arrange, mails) => {
     notifyMock.mockResolvedValue({ inserted: true, shouldAlsoSendMail: true });

@@ -667,9 +667,9 @@
         "dark": "Mørk"
       }
     },
-    "monthlyDigestTitle": "Månedsbrev",
-    "monthlyDigestSubtitle": "Nytt i Tørny på e-post",
-    "monthlyDigestAriaLabel": "Månedsbrev på e-post",
+    "monthlyDigestTitle": "Månedsbrev og spørreskjema",
+    "monthlyDigestSubtitle": "E-post om nytt i Tørny, og spørsmål når en liga er ferdig",
+    "monthlyDigestAriaLabel": "Månedsbrev og spørreskjema på e-post",
     "monthlyDigestFailed": "Fikk ikke lagret — prøv igjen.",
     "data": {
       "title": "Dine data",
@@ -7498,7 +7498,7 @@
       "legalBasisAccount": "<term>Konto, spill, slag, resultater og punkter du lagrer ved greenen.</term> Vi trenger opplysningene for å gi deg tjenesten du har bedt om. Grunnlaget er avtalen med deg (personvernforordningen artikkel 6 nr. 1 bokstav b).",
       "legalBasisNotifications": "<term>Varsler på e-post, i nettleseren og på telefonen.</term> De hører til den samme tjenesten, så grunnlaget er også avtalen (artikkel 6 nr. 1 bokstav b). Varsler i nettleseren og på telefonen kan du slå av i profilen.",
       "legalBasisPayment": "<term>Startkontingent.</term> Arrangøren setter beløpet, legger inn Vipps-nummeret eller betalingslenken og krysser av for hvem som har betalt. Betalingen skjer utenfor Tørny, rett til arrangøren. Tørny tar ikke imot penger og ser ikke betalingen. Vi trenger opplysningene for å gi deg tjenesten du har bedt om, så grunnlaget er avtalen (artikkel 6 nr. 1 bokstav b). Det samme gjelder Vipps-nummeret du legger inn som arrangør.",
-      "legalBasisDigest": "<term>Månedsbrevet.</term> Nytt i Tørny på e-post. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å fortelle deg hva som er nytt, og du kan si nei når som helst under «Månedsbrev» i profilen på nettsiden, eller med avmeldingslenka i hvert månedsbrev.",
+      "legalBasisDigest": "<term>Månedsbrev og spørreskjema på e-post.</term> Nytt i Tørny, og spørsmål når en liga du er med i, er ferdig. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å fortelle deg hva som er nytt og høre hva vi kan gjøre bedre, og du kan si nei når som helst under «Månedsbrev og spørreskjema» i profilen på nettsiden, eller med avmeldingslenka i e-posten.",
       "legalBasisAi": "<term>Rundereferater og Kavalkaden.</term> Navnet og kallenavnet ditt går bare til språkmodellen hvis du har sagt ja, og da sammen med resultatene dine. Grunnlaget for det er samtykket ditt (artikkel 6 nr. 1 bokstav a), og du kan trekke det tilbake når som helst under «Personvern og konto» i appen eller «AI-tekster om meg» i profilen på nettsiden. En gjestespiller har ingen konto og kan ikke svare. Navnet og resultatene til gjesten går derfor til språkmodellen uten samtykke. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i at historien om runden kan nevne alle som spilte. Gjesten eller arrangøren kan protestere ved å skrive til oss. Da står gjesten ikke med navn i nye tekster. Får gjesten en vanlig konto, gjelder svaret gjesten selv gir. Tall uten navn kan likevel gå til språkmodellen når du ikke har sagt ja: plasseringene i et spill du var med i, resultatet til et lag du var med på, og tall fra runder du har spilt med en som har sagt ja, når den spilleren får Kavalkaden sin. Grunnlaget for tallene er berettiget interesse (artikkel 6 nr. 1 bokstav f) i at referatet og Kavalkaden blir riktige for de andre spillerne. Du kan protestere mot det ved å skrive til oss. Tekster som alt er skrevet, blir stående.",
       "legalBasisInvitations": "<term>Invitasjoner.</term> Når noen inviterer deg til et spill eller en klubb, lagrer vi e-postadressen invitasjonen går til. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å samle spillerne. Invitasjonen ligger til spillet eller klubben slettes, til den blir trukket tilbake, til du sletter kontoen din, eller til du ber oss slette den.",
       "legalBasisGuests": "<term>Gjestespillere.</term> En arrangør kan legge inn en spiller uten konto, med navn, handicap og hvilken tee spilleren slår ut fra. Kjønn og spillerklasse leses av teen. Sender arrangøren resultatet til gjesten, lagrer vi e-postadressen det går til, på gjesteprofilen. Grunnlaget er berettiget interesse (artikkel 6 nr. 1 bokstav f) i å kunne spille med folk som ikke har konto. Opplysningene, også e-postadressen, står til administratoren sletter gjestespilleren, til gjesten logger inn og profilen blir en vanlig konto, eller til gjesten eller arrangøren ber oss slette dem. Navnet og resultatene kan også stå i rundereferatet og Kavalkaden, se «Rundereferater og Kavalkaden» over.",
@@ -7543,7 +7543,7 @@
       "keptItem3": "Baner, spill, cuper, ligaer og klubber du har satt opp. De står igjen uten navnet ditt så lenge de finnes i Tørny.",
       "keptItem4": "Navnet ditt i varsler til andre spillere, i rundereferater, i Kavalkaden til andre og i loggen over det du har gjort som arrangør, blir byttet ut med «Slettet bruker». Noen ganger fjerner vi i stedet hele teksten. Vi finner navnet ved søk, så en tekst som staver navnet annerledes enn profilen din, kan stå igjen.",
       "keptItem6": "Ideene du har sendt inn, ligger også som åpne innlegg på GitHub, uten navnet ditt. Kopiene der blir stående når kontoen er slettet.",
-      "keptItem5": "Har du spilt, eller har du laget noe andre fortsatt bruker, står noen tidspunkter igjen uten tidsgrense og uten navnet ditt: når kontoen ble laget, når profilen ble fylt ut, når handicapet sist ble oppdatert, når du meldte deg av månedsbrevet (hadde du ikke gjort det, står slettetidspunktet der) og når kontoen ble slettet.",
+      "keptItem5": "Har du spilt, eller har du laget noe andre fortsatt bruker, står noen tidspunkter igjen uten tidsgrense og uten navnet ditt: når kontoen ble laget, når profilen ble fylt ut, når handicapet sist ble oppdatert, når du meldte deg av månedsbrev og spørreskjema (hadde du ikke gjort det, står slettetidspunktet der) og når kontoen ble slettet.",
       "blockedHeading": "Når kontoen ikke kan slettes ennå",
       "blockedIntro": "Tørny stopper slettingen i disse tilfellene:",
       "blockedItem1": "Du arrangerer et spill som er i gang eller planlagt, eller en cup eller liga som ikke er avsluttet. Avslutt det først. Et planlagt spill kan du fjerne med «Slett spill».",
@@ -7695,7 +7695,10 @@
       "privacy": "Svarene lagres uten navnet ditt. Vi leser dem når skjemaet er stengt, og bare hvis minst 3 har svart.",
       "button": "Svar på skjemaet",
       "buttonText": "Svar på skjemaet: {url}",
-      "footer": "Du får denne e-posten fordi du er med i ligaen."
+      "footerHtml": "Du får denne e-posten fordi du er med i ligaen. <link>Meld deg av månedsbrev og spørreskjema</link>, eller styr det fra <profile>profilen din</profile>.",
+      "footerText1": "Du får denne e-posten fordi du er med i ligaen.",
+      "footerText2": "Meld deg av månedsbrev og spørreskjema: {url}",
+      "footerText3": "Eller styr det fra profilen din: {profileUrl}"
     },
     "missingScoreReminder": {
       "subject": "Du mangler slag på hull {holes} i {gameName}",
@@ -7813,9 +7816,9 @@
       "salutationNamed": "Hei {name}!",
       "salutationGeneric": "Hei!",
       "intro": "Dette var nytt i Tørny i {periodLabel}:",
-      "footerHtml": "Du får denne e-posten fordi du er på Tørny. <link>Meld deg av månedsbrevet</link>, eller styr det fra <profile>profilen din</profile>.",
+      "footerHtml": "Du får denne e-posten fordi du er på Tørny. <link>Meld deg av månedsbrev og spørreskjema</link>, eller styr det fra <profile>profilen din</profile>.",
       "footerText1": "Du får denne e-posten fordi du er på Tørny.",
-      "footerText2": "Meld deg av månedsbrevet: {url}",
+      "footerText2": "Meld deg av månedsbrev og spørreskjema: {url}",
       "footerText3": "Eller styr det fra profilen din: {profileUrl}"
     },
     "gameFinished": {
@@ -9026,7 +9029,7 @@
   },
   "adminLeagueSurvey": {
     "pageTitle": "Spørreskjema",
-    "sendBody": "{count, plural, one {Deltakeren får et varsel} other {Alle # deltakerne får et varsel}}. De som ikke er inne i Tørny akkurat nå, får e-post også. Skjemaet er åpent i {days} dager.",
+    "sendBody": "{count, plural, one {Deltakeren får et varsel} other {Alle # deltakerne får et varsel}}. De som ikke er inne i Tørny akkurat nå, får e-post også. De som har skrudd av e-posten, får bare varselet. Skjemaet er åpent i {days} dager.",
     "sendButton": "Send til {count, plural, one {# deltaker} other {# deltakere}}",
     "sending": "Sender",
     "notFinished": "Du kan sende skjemaet når ligaen er avsluttet.",

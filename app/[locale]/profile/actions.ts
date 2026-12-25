@@ -132,7 +132,8 @@ export async function updateProfile(
 }
 
 /**
- * Skru månedsbrevet (product-updates, #202) på eller av. Bryteren står på
+ * Skru «Månedsbrev og spørreskjema» på eller av: e-postene fra #202 og #3044,
+ * som begge leser denne kolonnen. Bryteren står på
  * Profil under «App», ved siden av push-varslene (#2263, eiersvar 16); før det
  * sto den nederst i Innboks (#401, #1799). Den hører ikke til profil-skjemaet,
  * så `updateProfile` rører fortsatt ikke kolonnen. `null` = på (default),

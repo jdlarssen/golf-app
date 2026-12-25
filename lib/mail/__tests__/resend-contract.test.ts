@@ -185,6 +185,7 @@ const senders = [
           closes_at: '2027-04-11T21:59:00.000Z',
           reminder: false,
         },
+        unsubToken: 'tok',
       });
     },
   },

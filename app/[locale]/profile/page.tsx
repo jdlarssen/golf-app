@@ -383,7 +383,7 @@ async function VennerCard() {
 }
 
 /**
- * The monthly digest row in «App» (#2263). Reads the opt-in from the same
+ * The «Månedsbrev og spørreskjema» row in «App» (#2263, #3044). Reads the opt-in from the same
  * cached profile row as the form. A failed read goes to the error boundary
  * (#1392): a switch shown in the wrong state would misreport consent.
  */
