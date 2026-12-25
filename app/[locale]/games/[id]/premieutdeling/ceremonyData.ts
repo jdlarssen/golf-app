@@ -1,5 +1,6 @@
 import { parseTeamNames, type TeamNames } from '@/lib/games/teamNames';
 import 'server-only';
+import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import type { GameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { buildModeResultForGame } from '@/lib/scoring/buildModeResultForGame';
@@ -118,7 +119,7 @@ type CeremonyGame = Pick<
  */
 export async function ceremonyOpenFor(game: CeremonyGame): Promise<boolean> {
   // #3174: nobody wins a cup group's scorecard.
-  if (game.is_round_card) return false;
+  if (isGroupScorecard(game)) return false;
   const leagueFlight = game.league_round_id != null;
   if (!ceremonyAvailable(game.game_mode, leagueFlight)) return false;
   if (game.status !== 'finished') return true;

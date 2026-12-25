@@ -92,7 +92,12 @@ describe('share-image route gate (#2312)', () => {
   it('#3174: answers 404 for a cup group\'s scorecard, which has no board', async () => {
     vi.mocked(getProxyVerifiedUserId).mockResolvedValue('user-a');
     mockGame({ is_round_card: true });
-
+    expect((await callRoute()).status).toBe(404);
+    // The cup is deleted: the flag is cleared, the team-ball holes stay.
+    mockGame({
+      game_mode: 'solo_strokeplay',
+      mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 6, format: 'foursomes_matchplay' }] },
+    });
     expect((await callRoute()).status).toBe(404);
     expect(buildModeResultForGame).not.toHaveBeenCalled();
   });

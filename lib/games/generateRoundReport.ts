@@ -15,6 +15,7 @@ import { readAiAllowedUserIds } from '@/lib/ai/consent';
 import { getLigaSnapshot } from '@/lib/league/getLigaSnapshot';
 import { buildFlightLeagueFacts, type FlightLeagueFacts } from '@/lib/league/flightLeagueFacts';
 import { getGameWithPlayers } from './getGameWithPlayers';
+import { isGroupScorecard } from './groupScorecard';
 import { buildRoundReportFacts, factsShowAnyPlayer, reportName } from './roundReportFacts';
 import { gameNameMentions } from '@/lib/ai/gameNameGuard';
 import { buildRoundReportPrompt, checkRoundReport } from './roundReportPrompt';
@@ -100,7 +101,7 @@ export async function generateAndPersistRoundReport(
     // passes a derived game's id directly.
     // #3174: nor is a cup group's scorecard. It is no contest, so a report on
     // it would crown the lowest score while the matches say something else.
-    if (game.source_game_id || game.is_round_card) {
+    if (game.source_game_id || isGroupScorecard(game)) {
       return { status: 'skipped', report: null };
     }
 

@@ -57,11 +57,15 @@ describe('getFinishedGameWins', () => {
     expect(read?.columns).toContain('is_guest, deleted_at');
   });
 
-  it('counts a cup group\'s scorecard once and its matches never (#3174)', async () => {
+  it.each([
+    ['', { is_round_card: true }],
+    // Deleting the cup clears the flag; the team-ball holes stay on the card.
+    [', also when its cup is deleted', { mode_config: { kind: 'solo_strokeplay', team_ball: [{ from: 1, to: 6, format: 'foursomes_matchplay' }] } }],
+  ])('counts a cup group\'s scorecard once and its matches never (#3174)%s', async (_name, card) => {
     const match = (id: string) => ({ ...game(id), game_mode: 'singles_matchplay', source_game_id: 'card' });
     const won = { kind: 'matchplay', outcome: 'win', margin: '3&2' };
     tables = {
-      games: [{ ...game('card'), game_mode: 'solo_strokeplay', is_round_card: true }, match('m-1'), match('m-2')],
+      games: [{ ...game('card'), game_mode: 'solo_strokeplay', ...card }, match('m-1'), match('m-2')],
       game_players: ['card', 'm-1', 'm-2'].map((id) => ({
         ...player(id, 'u-anne', 1, live('Anne Berg')),
         result_summary: id === 'card' ? null : won,
@@ -71,6 +75,8 @@ describe('getFinishedGameWins', () => {
 
     expect(result.participationCounts).toEqual([['u-anne', 1]]);
     expect(result.winnerCounts).toEqual([]);
+    // Nobody wins the card, so nothing is computed for it either.
+    expect(fake.ops.map((op) => op.table)).not.toContain('scores');
     const read = fake.ops.find((op) => op.table === 'game_players');
     expect(JSON.stringify(read)).not.toContain('m-1');
   });

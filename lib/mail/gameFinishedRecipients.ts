@@ -13,6 +13,7 @@ import {
   type CourseHoleRow,
   type ScoreRow,
 } from '@/lib/supabase/queryFragments';
+import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { computeLeaderboard } from '@/lib/scoring';
 import { buildModeResultFromData } from '@/lib/scoring/buildModeResultFromData';
 import { buildUniformContext } from '@/lib/scoring/context/buildUniformContext';
@@ -106,8 +107,8 @@ async function fetchScoresAndHoles(
 }
 
 /**
- * Mode-router-input for grenene som rangerer selv (stableford, singles
- * matchplay, solo slagspill), med trukne spillere og slagene deres luket ut
+ * Mode-router-input for grenene som rangerer selv (stableford og solo
+ * slagspill), med trukne spillere og slagene deres luket ut
  * (#2057). `teamNumber` følger med fordi team-stableford grupperer på den;
  * solo-grenene ignorerer den. #240: hvert hull har hele per-kjønn-par-
  * tabellen, så scoring-modulen velger par per spiller eller side (parFor())
@@ -292,15 +293,15 @@ export async function buildGameFinishedRecipients(
       ? recipients
       : recipients.filter((r) => !guestUserIds.has(r.userId));
 
-  if (game.is_round_card) return withoutGuests(neutralRecipients(playerRows));
+  if (isGroupScorecard(game)) return withoutGuests(neutralRecipients(playerRows));
 
   // Singles matchplay (epic #45): bygg per-spiller payload med motspillerens
   // navn + match-resultat sett FRA mottakerens perspektiv. Speilet pattern
   // som team-stableford-grenen, men forenklet siden det alltid er to spillere
   // med team_number 1 og 2 (validatoren håndhever 1+1).
   //
-  // Vi kjører `computeLeaderboard` (mode-router) for å få
-  // `SinglesMatchplayResult.result` — den inneholder `winner` ('side1' |
+  // Resultatet kommer fra samme regnevei som `result_summary` og tavla
+  // (`buildModeResultFromData`). `SinglesMatchplayResult.result` har `winner` ('side1' |
   // 'side2' | 'tied') og `formatted`-strengen ('3&2' / '1up' / 'AS'). Hver
   // spillers `team_number` mapper til sideNumber (1 eller 2), så vi vet
   // hvem som vant fra spillerens synspunkt.

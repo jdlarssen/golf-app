@@ -63,6 +63,9 @@ describe('ceremonyOpenFor', () => {
   it('builds no result for a format or flight without one, or a game still running', async () => {
     expect(await ceremonyOpenFor(game({ game_mode: 'singles_matchplay' }))).toBe(false);
     expect(await ceremonyOpenFor(game({ league_round_id: 'r1' }))).toBe(false);
+    // #3174: a team-ball card whose cup is deleted has no winner.
+    const teamBall = { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 6, format: 'foursomes_matchplay' }] };
+    expect(await ceremonyOpenFor(game({ game_mode: 'solo_strokeplay', mode_config: teamBall }))).toBe(false);
     expect(await ceremonyOpenFor(game({ status: 'active' }))).toBe(true);
     expect(buildModeResultForGame).not.toHaveBeenCalled();
   });

@@ -1831,6 +1831,21 @@ describe('buildGameFinishedRecipients', () => {
     );
     expect(card.map((r) => r.mode)).toEqual([undefined, undefined]);
 
+    // Its cup is deleted: the flag is cleared, the team-ball holes stay.
+    const orphan = await buildGameFinishedRecipients(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      rosterClient(fixture()) as any,
+      'game-1',
+      {
+        course_id: 'c1',
+        ...FULL_ROUND,
+        game_mode: 'solo_strokeplay',
+        mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 6, format: 'foursomes_matchplay' }] },
+        is_round_card: false,
+      },
+    );
+    expect(orphan.map((r) => r.mode)).toEqual([undefined, undefined]);
+
     // Two outside a league keep their placement.
     const plain = await buildGameFinishedRecipients(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
