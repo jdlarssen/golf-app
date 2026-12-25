@@ -50,6 +50,7 @@ import {
   MAX_FLIGHT_SIZE,
   flightIsFreeGrouping,
 } from '../../../../lib/games/flightScope';
+import { isMiniCupRosterLocked } from '../../../../lib/games/miniCupGuard';
 import {
   expectedTeamSize,
   flightForTeam,
@@ -207,11 +208,16 @@ function readWriteResult<T>(
   context: string,
 ):
   | { ok: true; rows: T[] }
-  | { ok: false; error: 'rls-denied' | 'no-rows' | 'db'; message?: string } {
+  | { ok: false; error: 'rls-denied' | 'roster-locked' | 'no-rows' | 'db'; message?: string } {
   if (result.error) {
     return {
       ok: false,
-      error: result.error.code === RLS_DENIED_CODE ? 'rls-denied' : 'db',
+      error:
+        result.error.code === RLS_DENIED_CODE
+          ? 'rls-denied'
+          : isMiniCupRosterLocked(result.error)
+            ? 'roster-locked'
+            : 'db',
       message: result.error.message,
     };
   }

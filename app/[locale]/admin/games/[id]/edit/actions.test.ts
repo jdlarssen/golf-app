@@ -1812,6 +1812,27 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     }),
   ];
 
+  it('en minicup som startet i mellomtiden → not_editable på spillsiden (0282)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      { data: { status: 'scheduled', game_mode: 'best_ball' }, error: null }, // existing
+      { data: priorRows, error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: [{ user_id: 'u1' }], error: null }, // update u1 (ok)
+      { data: null, error: { code: 'P0001', message: 'mini_cup_roster_locked' } }, // insert refused
+      { data: null, error: null }, // compensation: delete
+      { data: null, error: null }, // compensation: upsert
+    ]);
+    signIn('admin-1');
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(
+      updateScheduledAction('game-1', fullBestBallFormData()),
+    ).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe('/admin/games/game-1?error=not_editable');
+  });
+
   it('en feilet spillerskriving gir før-tilstanden tilbake og redirect db_players', async () => {
     supabaseMock = buildSupabaseMock(
       [

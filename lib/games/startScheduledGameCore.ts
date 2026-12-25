@@ -7,6 +7,7 @@ import {
 } from '@/lib/scoring/courseHandicap';
 import { expectAffected, expectOne } from '@/lib/supabase/affectedRows';
 import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
+import { isMiniCupNeedsFourSeats } from './miniCupGuard';
 import type { GameStatus } from './status';
 import {
   getRatingForGender,
@@ -557,6 +558,12 @@ export async function startScheduledGameCore(
     .select('id');
   if (flipError) {
     console.error('[startScheduledGame] status flip failed', { gameId, error: flipError });
+    // #3199: someone left or changed seat after the roster was read above. Say
+    // what is wrong with it now; when nothing is, a new try starts the round.
+    if (isMiniCupNeedsFourSeats(flipError)) {
+      const now = await readStartBlock(supabase, gameId);
+      if (now) return { ok: false, ...now };
+    }
     return { ok: false, reason: 'db_game' };
   }
 

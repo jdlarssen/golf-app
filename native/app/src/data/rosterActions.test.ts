@@ -449,6 +449,23 @@ describe('rosterActions', () => {
       expect(stepArgs(del, 'select')).toEqual([['user_id']]);
     });
 
+    it('sier at runden er i gang når en minicup startet i mellomtiden (0282)', async () => {
+      const { queryStub, routeFrom } = mocks();
+      const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+      routeFrom({
+        games: [queryStub(gameRow('scheduled'))],
+        game_players: [
+          queryStub({ data: null, error: { code: 'P0001', message: 'mini_cup_roster_locked' } }),
+        ],
+      });
+
+      expect(await actions().removePlayerFromGame(GAME, MATE)).toMatchObject({
+        ok: false,
+        reason: 'roster-locked',
+      });
+      logged.mockRestore();
+    });
+
     it('leser 0 rader som suksess når raden ER borte', async () => {
       const { queryStub, routeFrom } = mocks();
       routeFrom({

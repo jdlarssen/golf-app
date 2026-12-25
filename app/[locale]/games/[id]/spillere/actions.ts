@@ -3,6 +3,7 @@
 import { getLocale } from 'next-intl/server';
 import { redirect } from '@/i18n/navigation';
 import { expireGameCache } from '@/lib/games/expireGameCache';
+import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
 import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
@@ -101,7 +102,7 @@ export async function removePlayerFromGame(
   // let through goes with the service role.
   const client = game.tournament_id !== null && !ctx.isAdmin ? getAdminClient() : supabase;
   let removedTeam: number | null = null;
-  let removed = true;
+  let refusal: 'db_players' | 'roster_locked' | null = null;
   try {
     const [row] = expectAffected(
       await client
@@ -115,10 +116,10 @@ export async function removePlayerFromGame(
     removedTeam = row?.team_number ?? null;
   } catch (err) {
     console.error('[removePlayerFromGame] delete failed', err);
-    removed = false;
+    refusal = isMiniCupRosterLocked(err) ? 'roster_locked' : 'db_players';
   }
-  if (!removed) {
-    redirect({ href: `${detailPath}?error=db_players`, locale });
+  if (refusal) {
+    redirect({ href: `${detailPath}?error=${refusal}`, locale });
   }
 
   expireGameCache(gameId);
