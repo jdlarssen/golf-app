@@ -39,6 +39,7 @@ import {
 import { formatWholeHcpDisplay } from '@/lib/handicap/signFormat';
 import {
   cardModeOf,
+  isSoloFormat,
   isStablefordFamily,
   type GameMode,
   type ScoringGender,
@@ -271,6 +272,13 @@ export default async function SubmitPage({
           {isStableford ? (
             <p className="text-xs text-muted mt-1">
               {t('soloInfo')}
+              <span className="score-num">{courseHandicapText}</span>
+            </p>
+          ) : isSoloFormat(game.game_mode, 1) ? (
+            // #3199: no team, though Wolf, Round Robin and a minicup keep a
+            // slot or a seat in `team_number`.
+            <p className="text-xs text-muted mt-1">
+              {t('chOnly')}
               <span className="score-num">{courseHandicapText}</span>
             </p>
           ) : (
