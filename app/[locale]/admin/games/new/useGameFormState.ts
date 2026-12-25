@@ -1425,7 +1425,8 @@ export function useGameFormState({
   };
   const chooseHoles = (next: HoleChoice) => {
     setHoleChoice(next);
-    if (!sideEnabled) return;
+    // Only when the round becomes a nine: a 0 set on nine holes is the organiser's own.
+    if (!sideEnabled || !isFullRound(holeRange)) return;
     const range = holeRangeUnder({ kind: 'choice', choice: next }, gameMode);
     setSideLdCount(ldCountWhenSwitchedOn(sideSetup, range));
   };

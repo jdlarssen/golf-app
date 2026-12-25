@@ -1889,6 +1889,14 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
       // Uten hullene i arket ville 0 og 0 vært lov, som over 18.
       await fireEvent.press(screen.getByTestId('create-side-ld-0'));
       expect(screen.getByTestId('create-side-needs-contest')).toBeOnTheScreen();
+      // Et trykk på valget som alt står, rører ikke tellerne.
+      await fireEvent.press(screen.getByTestId('ready-row-holes'));
+      await fireEvent.press(screen.getByTestId('create-holes-front9'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await openAdvanced();
+      expect(screen.getByTestId('create-side-needs-contest')).toBeOnTheScreen();
       await fireEvent.press(screen.getByTestId('create-side-ld-1'));
       expect(screen.queryByTestId('create-side-needs-contest')).toBeNull();
     });
