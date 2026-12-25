@@ -60,7 +60,8 @@ describe('fitHoleChoice', () => {
   it.each([
     ['a format without the choice is all 18', 'front9', 'stableford', false, 'full'],
     ['so is best ball, which only the cup plays over nine', 'back9', 'best_ball', false, 'full'],
-    ['no format yet is all 18', 'front9', null, false, 'full'],
+    ['no format yet keeps it, so a new player count does not lose it', 'front9', null, false, 'front9'],
+    ['no format on a nine-hole course still has no back nine', 'back9', null, true, 'full'],
     ['another match play format keeps it', 'back9', 'greensome_matchplay', false, 'back9'],
     ['the back nine is all 18 on a nine-hole course', 'back9', 'singles_matchplay', true, 'full'],
     ['the front nine is kept on a nine-hole course', 'front9', 'singles_matchplay', true, 'front9'],
@@ -83,6 +84,13 @@ describe('holeRangeForSave', () => {
   it('a form without the field keeps what the round has', () => {
     expect(holeRangeForSave(null, 'singles_matchplay', { kind: 'choice', choice: 'back9' })).toEqual(BACK);
     expect(holeRangeForSave(null, 'singles_matchplay', CHOICE)).toEqual(FULL_ROUND);
+  });
+
+  it('the back nine posted for a nine-hole course is all 18; the front nine and a kept stretch stand', () => {
+    expect(holeRangeForSave('back9', 'singles_matchplay', CHOICE, true)).toEqual(FULL_ROUND);
+    expect(holeRangeForSave(null, 'singles_matchplay', { kind: 'choice', choice: 'back9' }, true)).toEqual(FULL_ROUND);
+    expect(holeRangeForSave('front9', 'singles_matchplay', CHOICE, true)).toEqual(FRONT);
+    expect(holeRangeForSave('back9', 'singles_matchplay', { kind: 'fixed', range: BACK }, true)).toEqual(BACK);
   });
 
   it('a posted choice for another format is all 18', () => {

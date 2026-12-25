@@ -4,7 +4,7 @@
 
 import { type SideCategoryId } from '@/lib/scoring/sideTournamentConfig';
 import type { HoleRange } from '@/lib/scoring/holeSegment';
-import { isHoleInRange } from './holeChoice';
+import { isHoleInRange } from './holeScope';
 import { parseSideContestHole } from './sideContest';
 
 /**

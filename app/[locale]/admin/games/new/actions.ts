@@ -16,6 +16,7 @@ import {
 } from '@/lib/games/gamePayload';
 import type { GameValidationErrorCode } from '@/lib/games/gamePayload';
 import { holeColumns, newRoundHoles } from '@/lib/games/holeChoice';
+import { postedNineHoles } from '@/lib/games/postedNineHoles';
 import { parseSideTournamentFromFormData } from '@/lib/games/sideTournamentPayload';
 import { isMatchplayFamily } from '@/lib/scoring/modes/types';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
@@ -130,13 +131,22 @@ async function createGameInternal(
   // #2451: start times per flight for a standalone round, never a cup match.
   // The raw cup id again: it can only make the server stricter.
   const teeIntervalAllowed = isStandaloneRound({ tournamentId: rawTournamentId });
+  // #3198: the organiser chooses the holes of a round of its own; a cup match
+  // made here is all 18.
+  const holeRule = newRoundHoles({ tournamentId: rawTournamentId });
+  let nineHoles: boolean;
+  try {
+    nineHoles = await postedNineHoles(supabase, formData, holeRule);
+  } catch (courseError) {
+    console.error('[createGameInternal] course read failed', courseError);
+    return { error: 'db_game' };
+  }
   const payload = buildGameInsertPayload(formData, mode, {
     clubScoped,
     repeatAllowed,
     teeIntervalAllowed,
-    // #3198: the organiser chooses the holes of a round of its own; a cup match
-    // made here is all 18.
-    holeRule: newRoundHoles({ tournamentId: rawTournamentId }),
+    holeRule,
+    nineHoles,
   });
 
   if (payload.errorCode) {

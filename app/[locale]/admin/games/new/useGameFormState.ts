@@ -1394,7 +1394,8 @@ export function useGameFormState({
   // Set while rendering, so no step and no save sees the old one; it is only
   // done when the value changes, so it settles in one extra pass.
   const nineHoles = selectedCourse?.nineHoles ?? false;
-  const holeChoice = fitHoleChoice(holeChoiceState, { mode: gameMode, nineHoles });
+  // `gameMode` is only a placeholder until a format is chosen, so it does not count.
+  const holeChoice = fitHoleChoice(holeChoiceState, { mode: formatChosen ? gameMode : null, nineHoles });
   if (holeChoice !== holeChoiceState) setHoleChoice(holeChoice);
   // A cup match made here is all 18, and a stored cup day keeps its stretch:
   // no choice is shown for either. The server judges the same (`holeRule`).

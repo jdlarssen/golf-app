@@ -1483,6 +1483,39 @@ describe('createGameDraft — holes (#3198)', () => {
     expect(insert!.args[0]).toMatchObject({ hole_from: 10, hole_to: 18, hole_segment: 'back9' });
   });
 
+  it('the back nine posted for a nine-hole course is stored as all 18', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: false }, error: null }, // gate: not admin
+      { data: { nine_holes: true }, error: null }, // courses.select
+      { data: { id: 'nine-game-1' }, error: null }, // games.insert
+      { data: null, error: null }, // game_players.insert
+    ]);
+    signIn('reg-1', 'random@example.com');
+    const { createGameDraft } = await import('./actions');
+    await expect(
+      createGameDraft(
+        fd({ name: 'Matchen', game_mode: 'singles_matchplay', course_id: 'course-nine', hole_choice: 'back9' }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+    const insert = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'insert');
+    expect(insert!.args[0]).toMatchObject({ hole_from: 1, hole_to: 18, hole_segment: 'full' });
+  });
+
+  it('a failed course read refuses instead of guessing', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: false }, error: null }, // gate: not admin
+      { data: null, error: { message: 'timeout' } }, // courses.select
+    ]);
+    signIn('reg-1', 'random@example.com');
+    const { createGameDraft } = await import('./actions');
+    await expect(
+      createGameDraft(
+        fd({ name: 'Matchen', game_mode: 'singles_matchplay', course_id: 'course-nine', hole_choice: 'back9' }),
+      ),
+    ).resolves.toEqual({ error: 'db_game' });
+    expect(supabaseMock.__fromCalls.some((c) => c.table === 'games')).toBe(false);
+  });
+
   it('refuses a side hole the match does not play', async () => {
     queueDraft();
     const { createGameDraft } = await import('./actions');
