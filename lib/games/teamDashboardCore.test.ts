@@ -185,19 +185,33 @@ describe('remove and resend follow the captaincy (#2358)', () => {
     expect(notifyInvitedToTeamMock).not.toHaveBeenCalled();
   });
 
-  it('a captain who has withdrawn manages nothing → not_found', async () => {
-    adminMock = buildSupabaseMock([childRow(), captainRow(CAPTAIN_ID, 'withdrawn')]);
+  it.each(['withdrawn', 'rejected'])('a captain whose request is %s manages nothing → not_found', async (status) => {
+    adminMock = buildSupabaseMock([childRow(), captainRow(CAPTAIN_ID, status)]);
     expect(await removeTeamMemberCore(CAPTAIN_ID, input)).toEqual({ ok: false, error: 'not_found' });
-    adminMock = buildSupabaseMock([childRow(), captainRow(CAPTAIN_ID, 'withdrawn')]);
+    adminMock = buildSupabaseMock([childRow(), captainRow(CAPTAIN_ID, status)]);
     expect(await resendTeamInviteCore(CAPTAIN_ID, input)).toEqual({ ok: false, error: 'not_found' });
     expect(anyWrites()).toEqual([]);
+  });
+
+  // #3192: a rejection in a game stands, so the row that says so stays.
+  it.each([
+    ['the organiser', '44444444-4444-4444-8444-444444444444'],
+    ['nobody named (the round started)', null],
+  ])('a teammate turned down by %s cannot be removed → not_found, nothing written', async (_label, by) => {
+    adminMock = buildSupabaseMock([
+      { data: { ...(childRow().data as object), status: 'rejected', decided_by_user_id: by }, error: null },
+      captainRow(CAPTAIN_ID),
+    ]);
+    expect(await removeTeamMemberCore(CAPTAIN_ID, input)).toEqual({ ok: false, error: 'not_found' });
+    expect(anyWrites()).toEqual([]);
+    expect(notifyMock).not.toHaveBeenCalled();
   });
 
   it('p17: removing a teammate deletes only the roster row on the captain\'s team number', async () => {
     // The teammate said no, and the organiser has since given them a seat of
     // their own on team 7. The captain's team is 2: that seat stays.
     adminMock = buildSupabaseMock([
-      { data: { ...(childRow().data as object), status: 'rejected' }, error: null },
+      { data: { ...(childRow().data as object), status: 'rejected', decided_by_user_id: MATE_ID }, error: null },
       captainRow(CAPTAIN_ID),
       { data: { team_number: 2 }, error: null },
       { data: null, error: null }, // game_players delete (matches nothing on team 7)
@@ -212,6 +226,8 @@ describe('remove and resend follow the captaincy (#2358)', () => {
     expect(filtersAfter('game_registration_requests', 'delete')).toEqual([
       ['id', CHILD_REQUEST_ID],
       ['team_request_id', CAPTAIN_REQUEST_ID],
+      // #3192: as it was read, so a rejection in the meantime stays.
+      ['status', 'rejected'],
     ]);
   });
 
@@ -760,7 +776,7 @@ describe('#2840: addTeamMemberCore — fill a free seat with a friend', () => {
       // Team of 3: one approved, one rejected. The rejected row holds no seat.
       team(
         { id: CHILD_REQUEST_ID, user_id: MATE_ID, status: 'approved' },
-        { id: OLD_REQUEST_ID, user_id: 'gone', status: 'rejected' },
+        { id: OLD_REQUEST_ID, user_id: 'gone', status: 'rejected', decided_by_user_id: 'gone' },
       ),
       noSeats,
       liveFriend,
@@ -785,6 +801,24 @@ describe('#2840: addTeamMemberCore — fill a free seat with a friend', () => {
       ['id', OLD_REQUEST_ID],
       ['team_request_id', CAPTAIN_REQUEST_ID],
     ]);
+  });
+
+  it('#3192: replacing a teammate the organiser turned down adds the friend and keeps the rejection', async () => {
+    adminMock = buildSupabaseMock([
+      activeCaptain(),
+      team({ id: OLD_REQUEST_ID, user_id: 'gone', status: 'rejected', decided_by_user_id: 'organiser' }),
+      noSeats,
+      liveFriend,
+      ...notInRound,
+      { data: { team_number: 4, flight_number: 4, withdrawn_at: null }, error: null },
+      CAPTAIN_DISPLAY,
+      notOnRoster,
+      { data: null, error: null }, // child insert
+      { data: [{ user_id: FRIEND_ID }], error: null }, // upsert
+    ]);
+    expect(await add({ replaceRequestId: OLD_REQUEST_ID })).toEqual({ ok: true, replaced: false });
+    expect(calls('game_registration_requests', 'insert')).toHaveLength(1);
+    expect(calls('game_registration_requests', 'delete')).toEqual([]);
   });
 
   it('replace: the old row delete matches 0 rows → ok, replaced false (said out loud)', async () => {
