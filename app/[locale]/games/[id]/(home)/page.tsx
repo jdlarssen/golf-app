@@ -91,7 +91,7 @@ import {
 } from '@/lib/games/flightScope';
 import { playerTeeOff } from '@/lib/games/flightTeeTimes';
 import { offeredFlightNumbers } from '@/lib/games/startlist';
-import { expectedTeamSize, unassignedTeamPlayers } from '@/lib/games/teamScope';
+import { expectedTeamSize, playsWithoutTeam, unassignedTeamPlayers } from '@/lib/games/teamScope';
 import type { FlightOption } from '../ScheduledWaitingRoom';
 import { getGameContext } from './gameContext';
 import { FlightRoster, FlightRosterSkeleton } from './FlightRoster';
@@ -1634,7 +1634,7 @@ export default async function GameHomePage({
                 <Kicker tone="muted" className="mb-2">
                   {t('infoLabel')}
                 </Kicker>
-                {isSoloFormat(game.game_mode, modeTeamSize) && !groupCard ? (
+                {playsWithoutTeam(game) && !groupCard ? (
                   // Solo-modus har ingen lag- eller flight-tilordning, så den
                   // klassiske dl-listen leser tomt («Lag —, Flight —»). Vi
                   // erstatter med en kort modus-undertittel + CH-only-rad slik

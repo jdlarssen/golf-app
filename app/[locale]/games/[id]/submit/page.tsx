@@ -18,6 +18,8 @@ import { Kicker } from '@/components/ui/Kicker';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { submitScorecard } from './actions';
 import { SubmitForm } from './SubmitForm';
+import { SubmitInfoLine } from './SubmitInfoLine';
+import { playsWithoutTeam } from '@/lib/games/teamScope';
 import { markerNote } from './markerNote';
 import { ParAsideInline } from '../_components/ParAsideInline';
 import { ScoreShape } from '@/components/scoring/ScoreShape';
@@ -40,7 +42,6 @@ import type { DeliveryGame } from '@/lib/games/flightDelivery';
 import { formatWholeHcpDisplay } from '@/lib/handicap/signFormat';
 import {
   cardModeOf,
-  isSoloFormat,
   isStablefordFamily,
   type GameMode,
   type ScoringGender,
@@ -246,11 +247,9 @@ export default async function SubmitPage({
   const teamIds = myTeam.map((p) => p.user_id);
   const deliveredUserIds = deliveredCardIds(userId, game, teamIds, null, flightCards);
 
-  // Solo-modus (stableford) har null team/flight, og kopien skifter fra
-  // lag-rettet til personlig: «Lever ditt scorekort» i topp-baren og en
-  // CH-only-info-linje i stedet for «Lag X · Flight Y».
-  const isStableford = isStablefordFamily(game.game_mode);
-  const kicker = isStableford ? t('kickerSolo') : t('kicker');
+  // Individual stableford: «Lever ditt scorekort» in the top bar.
+  const kicker =
+    isStablefordFamily(game.game_mode) && playsWithoutTeam(game) ? t('kickerSolo') : t('kicker');
 
   return (
     <AppShell showVersion={false}>
@@ -273,25 +272,12 @@ export default async function SubmitPage({
               ? ` · ${t('teePrefix')}${myTee.name}${teePar !== null ? `${t('parPrefix')}${teePar}` : ''}`
               : ''}
           </p>
-          {isStableford ? (
-            <p className="text-xs text-muted mt-1">
-              {t('soloInfo')}
-              <span className="score-num">{courseHandicapText}</span>
-            </p>
-          ) : isSoloFormat(game.game_mode, 1) ? (
-            // #3199: no team, though Wolf, Round Robin and a minicup keep a
-            // slot or a seat in `team_number`.
-            <p className="text-xs text-muted mt-1">
-              {t('chOnly')}
-              <span className="score-num">{courseHandicapText}</span>
-            </p>
-          ) : (
-            <p className="text-xs text-muted mt-1">
-              {t('teamInfo')}<span className="score-num">{me.team_number}</span>{t('flightInfo')}
-              <span className="score-num">{me.flight_number}</span>{t('chInfo')}
-              <span className="score-num">{courseHandicapText}</span>
-            </p>
-          )}
+          <SubmitInfoLine
+            game={game}
+            teamNumber={me.team_number}
+            flightNumber={me.flight_number}
+            handicap={courseHandicapText}
+          />
         </Card>
 
         {me.submitted_at ? (

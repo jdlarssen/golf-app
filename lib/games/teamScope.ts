@@ -90,6 +90,21 @@ export function expectedTeamSize(
 }
 
 /**
+ * Whether the player plays alone in this round, so a screen shows no team (#3199).
+ * `team_number` does not say it: Wolf, Round Robin and a minicup keep a slot or a
+ * seat there. A cup's round card is stroke play on paper, but its players stand
+ * on their cup team (`lib/cup/insertCupMatches.ts`).
+ */
+export function playsWithoutTeam(game: {
+  game_mode: GameMode;
+  mode_config: unknown;
+  is_round_card?: boolean;
+}): boolean {
+  const teamSize = expectedTeamSize(game.mode_config as { team_size?: number } | null);
+  return !game.is_round_card && isSoloFormat(game.game_mode, teamSize);
+}
+
+/**
  * Returnerer aktive spillere uten `team_number`. Brukes av start-vakta og
  * Lag-seksjonen for å vise hvem som mangler lag.
  */
