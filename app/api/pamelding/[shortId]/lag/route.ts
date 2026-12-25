@@ -194,7 +194,7 @@ function failure(error: TeamPageError) {
     case 'teammate_not_friend':
       return NextResponse.json({ error }, { status: 403 });
     case 'not_found':
-    // #3192: on 404 the app goes back to the team and loads it again, without a
+    // #3192: on 404 for a teammate's row the app loads the team again, without a
     // message. Only the website says that the team has changed.
     case 'team_changed':
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
