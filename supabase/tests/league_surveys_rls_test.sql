@@ -53,6 +53,7 @@
 --   42  …the questionnaire is closed
 --   43  …both answers are there, as they were written
 --   44  …and both rows were written at the same time
+--   45  with 20 answers more, the next one leaves them in another order
 --
 -- Every probe and its check are separate statements (#1910).
 -- Run via: supabase test db (see supabase/tests/README.md)
@@ -62,7 +63,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(44);
+select plan(45);
 
 \ir fixtures/rls_helpers.psql
 
@@ -290,6 +291,24 @@ select is(
   (select count(distinct (xmin::text, cmin::text))::int from public.league_survey_answers
     where league_id = torny_rls.ls_open()),
   1, 'case 44: the rows do not say which answer came last');
+
+-- Twenty answers in the order of their ids, and nothing else. The chance that
+-- they are mixed back into that very order is 1 in 21!.
+delete from public.league_survey_answers where league_id = torny_rls.ls_open();
+insert into public.league_survey_answers (id, league_id, answers)
+  select ('00000000-0000-4000-a000-3044000001' || lpad(i::text, 2, '0'))::uuid,
+         torny_rls.ls_open(), jsonb_build_object('n', i)
+    from generate_series(1, 20) i;
+update public.league_surveys set closes_at = now() + interval '1 day' where league_id = torny_rls.ls_open();
+update public.users set is_guest = false where id = torny_rls.outsider_id();
+do $$ begin
+  perform public.submit_league_survey(torny_rls.ls_open(), torny_rls.outsider_id(), '{"league_satisfaction": 4}');
+end $$;
+select isnt(
+  (select string_agg(coalesce(answers->>'n', 'new'), ',' order by id) from public.league_survey_answers
+    where league_id = torny_rls.ls_open() and id::text like '00000000-0000-4000-a000-3044000001%'),
+  (select string_agg(i::text, ',' order by i) from generate_series(1, 20) i),
+  'case 45: the answers are mixed when a new one comes');
 
 select * from finish();
 
