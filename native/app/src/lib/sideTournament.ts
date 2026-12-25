@@ -41,6 +41,7 @@
 //     nåværende eieren (`foldLocalScores`) før brutto og netto bygges, slik
 //     webbens `computeSideTournament` gjør. Rader som alt er foldet, endres
 //     ikke av en ny folding.
+import { sideCategoriesOff } from '../../../../lib/games/sideCategories';
 import { playerFirstName } from '../../../../lib/names/playerName';
 import { formatRevealName } from '../../../../lib/names/formatRevealName';
 import {
@@ -69,6 +70,7 @@ import type { LocalScore } from '../data/db';
 import type { BundlePlayer, GameBundle } from '../data/gameBundle';
 import type { SideWinnerRow } from '../data/sideWinners';
 import { toRoster } from './roster';
+import { gameRange } from './segmentRound';
 import { teamNameOf } from './teamDisplay';
 import { foldLocalScores, rowModeFor } from './teamPlay';
 
@@ -380,8 +382,10 @@ export function buildSideTournament(opts: {
 
   const ldCount = asSlotCount(bundle.game.sideLdCount);
   const ctpCount = asSlotCount(bundle.game.sideCtpCount);
-  const disabledCategories = asDisabledCategories(
-    bundle.game.sideDisabledCategories,
+  // #3198: en runde som ikke er 18 hull, har bare hullkonkurransene.
+  const disabledCategories = sideCategoriesOff(
+    asDisabledCategories(bundle.game.sideDisabledCategories),
+    gameRange(bundle.game),
   );
 
   const input: SideTournamentInput = {

@@ -15,6 +15,8 @@ import { rowModeOf } from '@/lib/scoring/modes/types';
 import { buildCourseArrays, mapSideWinners, playerParsByHole } from '@/lib/scoring/sideTournamentInput';
 import type { GameForHole } from '@/lib/games/getGameWithPlayers';
 import { teamBuckets } from '@/lib/games/teamScope';
+import { hasSideTournament, sideCategoriesOff } from '@/lib/games/sideCategories';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { LeaderboardTabs } from './LeaderboardTabs';
 import {
   SideTournamentView,
@@ -184,13 +186,14 @@ export async function computeSideTournament(opts: {
 
   const ldCount = game.side_ld_count as 0 | 1 | 2;
   const ctpCount = game.side_ctp_count as 0 | 1 | 2;
+  const disabledCategories = sideCategoriesOff(game.side_disabled_categories ?? [], holeRangeForGame(game));
 
   const sideInput: SideTournamentInput = {
     config: {
       enabled: true,
       ldCount,
       ctpCount,
-      disabledCategories: game.side_disabled_categories ?? [],
+      disabledCategories,
     },
     teams: teamGroups.map((tg) => ({ teamId: tg.teamId, userIds: tg.userIds })),
     coursePars,
@@ -228,7 +231,7 @@ export async function computeSideTournament(opts: {
       winnerUserId: w.winner_user_id,
     })),
     coursePars,
-    disabledCategories: game.side_disabled_categories ?? [],
+    disabledCategories,
   };
 }
 
@@ -270,7 +273,7 @@ export async function renderSideTournamentTabs(opts: {
  * under duell-resultatet (#585). De to duell-sidene er lag 1/2
  * (`teamGrouping: 'byTeamNumber'` — validatoren håndhever `team_number ∈ {1,2}`).
  * Returnerer `undefined` når spillet ikke er `finished`, ikke har sideturnering
- * på, eller ingen kvalifiserte lag finnes (f.eks. begge sider trukket) — da er
+ * på (`hasSideTournament`), eller ingen kvalifiserte lag finnes (f.eks. begge sider trukket) — da er
  * matchplay-view-en byte-identisk med før.
  */
 export async function renderMatchplaySideSection(opts: {
@@ -281,7 +284,12 @@ export async function renderMatchplaySideSection(opts: {
   rawScoresRows: { user_id: string; hole_number: number; strokes: number | null }[];
 }): Promise<ReactNode> {
   const { game } = opts;
-  if (game.status !== 'finished' || !game.side_tournament_enabled) return undefined;
+  const side = {
+    enabled: game.side_tournament_enabled,
+    ldCount: game.side_ld_count,
+    ctpCount: game.side_ctp_count,
+  };
+  if (game.status !== 'finished' || !hasSideTournament(side, holeRangeForGame(game))) return undefined;
   const data = await computeSideTournament({ ...opts, teamGrouping: 'byTeamNumber' });
   if (data.teams.length === 0) return undefined;
   return <MatchplaySideTournamentSection {...data} />;

@@ -74,6 +74,7 @@ function bundle(overrides: {
   sideCtpCount?: number;
   sideDisabledCategories?: string[];
   sideTournamentEnabled?: boolean;
+  holeRange?: { from: number; to: number };
 }): GameBundle {
   return {
     game: {
@@ -86,7 +87,7 @@ function bundle(overrides: {
       teeBoxId: 'tee-1',
       requirePeerApproval: false,
       scheduledTeeOffAt: null,
-      holeRange: { from: 1, to: 18 },
+      holeRange: overrides.holeRange ?? { from: 1, to: 18 },
       sourceGameId: null,
       createdBy: 'user-a',
       scoreVisibility: 'live',
@@ -609,6 +610,29 @@ describe('engine parity', () => {
 // ---------------------------------------------------------------------------
 // 7. Konfig-feltene ut igjen
 // ---------------------------------------------------------------------------
+
+describe('en match som ikke er 18 hull (#3198)', () => {
+  it('deler bare ut hullkonkurransene, og sier fra hvilke kategorier som er av', () => {
+    const data = buildSideTournament({
+      bundle: bundle({
+        gameMode: 'singles_matchplay',
+        holeRange: { from: 10, to: 18 },
+        sideLdCount: 1,
+        players: [player({ teamNumber: 1 }), player({ userId: 'user-b', teamNumber: 2 })],
+      }),
+      scores: [
+        ...scoresFor('user-a', { 10: 3, 11: 3, 12: 3 }),
+        ...scoresFor('user-b', { 10: 4, 11: 4, 12: 4 }),
+      ],
+      sideWinnerRows: [ldWinner(1, 'user-b')],
+      result: BEST_BALL,
+    });
+    const awards = data.result.teamStandings.flatMap((team) => team.awards.map((award) => award.category));
+    expect(awards).toEqual(['longest_drive']);
+    expect(data.disabledCategories).toContain('best_netto_18');
+    expect(data.disabledCategories).not.toContain('longest_drive');
+  });
+});
 
 describe('config passthrough', () => {
   it('narrows the slot counts to 0 | 1 | 2 and drops unknown categories', () => {

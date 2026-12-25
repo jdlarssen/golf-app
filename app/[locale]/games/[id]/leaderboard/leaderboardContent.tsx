@@ -38,6 +38,7 @@ import {
   type GameForHole,
 } from '@/lib/games/getGameWithPlayers';
 import { localizeGameName } from '@/lib/games/autoGameName';
+import { hasSideTournament, sideCategoriesOff } from '@/lib/games/sideCategories';
 import type { AppLocale } from '@/i18n/routing';
 import { isStablefordFamily, isScrambleFamily, isAlternateShotMatchplay } from '@/lib/scoring';
 import { MODE_LABELS } from '@/lib/scoring/modes/types';
@@ -590,7 +591,11 @@ export async function renderLeaderboardContent({
   const coursePar = holes.reduce((sum, h) => sum + h.par, 0);
   const holesPlayed = new Set(scores.map((s) => s.holeNumber)).size;
 
-  const showSideTournament = game.side_tournament_enabled;
+  const range = holeRangeForGame(game);
+  const showSideTournament = hasSideTournament(
+    { enabled: game.side_tournament_enabled, ldCount: game.side_ld_count, ctpCount: game.side_ctp_count },
+    range,
+  );
 
   // #1008: AI-rundereferat, komponert FØR WithdrawnPlayersSection i footerSlot-
   // kjeden. This fallthrough (view 'full' or 'reveal-finished') is only ever
@@ -647,6 +652,7 @@ export async function renderLeaderboardContent({
     })),
   }));
 
+  const disabledCategories = sideCategoriesOff(game.side_disabled_categories ?? [], range);
   const sideInput: SideTournamentInput = buildSideTournamentInput({
     nettoLines,
     holes: holes.map((h) => ({
@@ -656,7 +662,7 @@ export async function renderLeaderboardContent({
     })),
     ldCount: game.side_ld_count as 0 | 1 | 2,
     ctpCount: game.side_ctp_count as 0 | 1 | 2,
-    disabledCategories: game.side_disabled_categories ?? [],
+    disabledCategories,
     sideWinnerRows,
   });
 
@@ -695,7 +701,7 @@ export async function renderLeaderboardContent({
             ctpCount={sideInput.config.ctpCount}
             sideWinners={sideInput.sideWinners}
             coursePars={sideInput.coursePars}
-            disabledCategories={game.side_disabled_categories ?? []}
+            disabledCategories={disabledCategories}
           />
         }
       />
