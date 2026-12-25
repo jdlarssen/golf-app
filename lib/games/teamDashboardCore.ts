@@ -110,7 +110,7 @@ async function loadOwnTeamChild(
     user_id: string;
     team_request_id: string;
     team_name: string | null;
-    status: string;
+    status: RequestStatus;
     decided_by_user_id: string | null;
   };
   captainReq: { user_id: string; team_name: string | null; status: string };
@@ -163,7 +163,7 @@ async function loadOwnTeamChild(
  */
 function wasTurnedDown(row: {
   user_id: string;
-  status: string;
+  status: RequestStatus;
   decided_by_user_id: string | null;
 }): boolean {
   return row.status === 'rejected' && row.decided_by_user_id !== row.user_id;
