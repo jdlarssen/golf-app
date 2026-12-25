@@ -17,6 +17,7 @@ vi.mock('@/lib/admin/auth', () => ({
 import DeskPage from './page';
 import { InviteToGameSection } from './InviteToGameSection';
 import { NeedsYouList } from './_pult/NeedsYouList';
+import { StartScheduledGameButton } from './StartScheduledGameButton';
 import FinishPage from './avslutt/page';
 import FinishAnywayPage from './avslutt-likevel/page';
 import DeletePage from './slett/page';
@@ -105,6 +106,29 @@ describe('the pages of a match that reads another round', () => {
     const sections = elements(page).find((el) => typeof el.type === 'function' && el.type.name === 'PlayersSections');
     const body = await (sections?.type as (props: unknown) => Promise<ReactNode>)(sections?.props);
     expect(elements(body).some((el) => el.type === InviteToGameSection)).toBe(invites);
+  });
+
+  // As the server (`waitsForItsRound`): a match the start of the round did not
+  // reach can still be started by hand.
+  it.each([
+    ['waits with its round', false, 'scheduled'],
+    ['was left behind when the round started', true, 'active'],
+  ])('a match that %s: «Start runden nå» %s', async (_what, starts, round) => {
+    const game = {
+      id: 'match-1', name: 'Singel 1', status: 'scheduled', created_at: '2026-12-25T10:00:00Z', source_game_id: 'host-1', is_round_card: false,
+      tournament_id: 'cup-1', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 },
+      registration_mode: 'invite_only', hole_from: 10, hole_to: 18, course_id: 'c1', courses: null, tee_boxes: null, prizes: [],
+    };
+    client.current = buildSupabaseMock([], {}, {
+      byTable: {
+        games: [{ data: game, error: null }, { data: { source_game_id: 'host-1' }, error: null }, { data: { status: round }, error: null }],
+        game_players: [{ data: [], error: null }],
+      },
+    });
+    const page = await DeskPage({ params: Promise.resolve({ id: 'match-1' }), searchParams: Promise.resolve({}) } as never);
+    const sections = elements(page).find((el) => typeof el.type === 'function' && el.type.name === 'PlayersSections');
+    const body = await (sections?.type as (props: unknown) => Promise<ReactNode>)(sections?.props);
+    expect(elements(body).some((el) => el.type === StartScheduledGameButton)).toBe(starts);
   });
 
   it('a refusal on the desk of a match follows to the desk of the round', async () => {
