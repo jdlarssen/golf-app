@@ -1,23 +1,16 @@
 import 'server-only';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { loadSignupFacts } from '@/lib/games/loadSignupFacts';
-import { isDirectJoinView, signupView, type SignupView } from '@/lib/games/signupOffer';
+import { hasWayIn, isDirectJoinView, signupView } from '@/lib/games/signupOffer';
 import { wasTurnedDown } from '@/lib/games/turnedDown';
 import type { getAdminClient } from '@/lib/supabase/admin';
 
+/** `null`: could not be read, so the page says nothing about it. */
 export type AfterWithdrawal = {
   /** Somebody turned the player's request down, so it is not deleted. */
-  requestStays: boolean;
-  canSignUpAgain: boolean;
+  requestStays: boolean | null;
+  canSignUpAgain: boolean | null;
 };
-
-/** The signup page has no form of the player's own here, so the organiser must act. */
-const NO_WAY_IN: ReadonlySet<SignupView> = new Set([
-  'locked',
-  'closed',
-  'invite_team_only',
-  'team_unsupported_mode',
-]);
 
 /**
  * #3192: what «Trekk meg» before the start means for a player who is not a
@@ -25,8 +18,8 @@ const NO_WAY_IN: ReadonlySet<SignupView> = new Set([
  * (`wasTurnedDown`), so asking again is refused; only a form that signs the
  * player up directly is still a way back in.
  *
- * What cannot be read is not promised. The page only explains, `withdrawSelf`
- * decides, so a failed read is logged and never stops it.
+ * The page only explains, `withdrawSelf` decides, so a failed read is logged
+ * and never stops it.
  */
 export async function afterWithdrawal(
   admin: ReturnType<typeof getAdminClient>,
@@ -41,7 +34,7 @@ export async function afterWithdrawal(
     .maybeSingle<Parameters<typeof wasTurnedDown>[0]>();
   if (error) {
     console.error('[afterWithdrawal] own request read failed', { gameId: game.id, error });
-    return { requestStays: false, canSignUpAgain: false };
+    return { requestStays: null, canSignUpAgain: null };
   }
   const requestStays = own !== null && wasTurnedDown(own);
 
@@ -57,9 +50,12 @@ export async function afterWithdrawal(
       requestView: 'none',
       isFull: false,
     });
-    return { requestStays, canSignUpAgain: requestStays ? isDirectJoinView(view) : !NO_WAY_IN.has(view) };
+    return {
+      requestStays,
+      canSignUpAgain: requestStays ? isDirectJoinView(view) : hasWayIn(view, signupGame),
+    };
   } catch (err) {
     console.error('[afterWithdrawal] reading the signup facts failed', { gameId: game.id, err });
-    return { requestStays, canSignUpAgain: false };
+    return { requestStays, canSignUpAgain: null };
   }
 }

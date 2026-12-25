@@ -11,7 +11,7 @@ import { PreStartWithdrawItems } from './PreStartWithdrawItems';
 async function items(
   captain: Parameters<typeof PreStartWithdrawItems>[0]['captain'],
   guestNames: string[] = [],
-  requestStays = false,
+  requestStays: boolean | null = false,
 ) {
   render(await PreStartWithdrawItems({ captain, guestNames, requestStays }));
   return Array.from(
@@ -57,8 +57,11 @@ describe('PreStartWithdrawItems', () => {
     `);
   });
 
-  it('#3192: a player somebody turned down: no line that says the request is deleted', async () => {
-    expect(await items(null, [], true)).toEqual([
+  it.each([
+    ['somebody turned the player down', true],
+    ['the request could not be read', null],
+  ])('#3192: %s: no line that says the request is deleted', async (_label, requestStays) => {
+    expect(await items(null, [], requestStays)).toEqual([
       'Påmeldingen din slettes',
       'Lag-medlemmer og kaptein får varsel hvis du var på lag',
     ]);
