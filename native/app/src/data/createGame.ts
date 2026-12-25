@@ -474,6 +474,8 @@ async function courseIsNineHoles(
   const { data, error } = await supabase
     .from('courses')
     .select('nine_holes')
+    // #1954 D2: bak en knapp; ett tidstak, ikke fire.
+    .retry(false)
     .eq('id', draft.courseId)
     .maybeSingle();
   if (error) {
@@ -584,7 +586,7 @@ export async function publishGame(
   if (!isAppSupportedMode(draft.gameMode)) return failed('unsupported_mode');
 
   const nineHoles = await courseIsNineHoles(draft);
-  if (nineHoles.error) return failed('db_game', nineHoles.error);
+  if (nineHoles.error !== undefined) return failed('db_game', nineHoles.error);
   const { form, payload } = buildDraftPayload(draft, nineHoles.value);
   if (payload.errorCode) return failed(payload.errorCode);
 

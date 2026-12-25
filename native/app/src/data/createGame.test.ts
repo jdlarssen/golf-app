@@ -220,11 +220,17 @@ describe('publishGame', () => {
       expect(stepArgs(insert, 'insert')[0]![0]).toMatchObject({ hole_from: 1, hole_to: 18, hole_segment: 'full' });
     });
 
-    it('svarer ikke banen, lagres ingen runde', async () => {
-      const { queryStub, routeFrom } = mocks();
+    it.each([
+      ['en feil fra databasen', 'permission denied', 'db_game'],
+      ['en feil uten tekst', '', 'db_game'],
+      ['uten nett', 'TypeError: Network request failed', 'offline'],
+    ])('svarer ikke banen, lagres ingen runde: %s', async (_label, message, expected) => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
       const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
-      routeFrom({ courses: [queryStub({ data: null, error: { message: 'timeout' } })] });
-      expect(await publish(match)).toMatchObject({ ok: false, error: 'db_game' });
+      const lookup = queryStub({ data: null, error: { message } });
+      routeFrom({ courses: [lookup] });
+      expect(await publish(match)).toMatchObject({ ok: false, error: expected });
+      expect(stepArgs(lookup, 'retry')).toEqual([[false]]);
       expect(logged).toHaveBeenCalled();
     });
 
