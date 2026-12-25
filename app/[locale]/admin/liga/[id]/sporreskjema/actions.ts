@@ -24,7 +24,7 @@ import { isUuid } from '@/lib/url/isUuid';
 async function sendAndReturn(
   formData: FormData,
   send: typeof openLeagueSurvey,
-  notice: 'sent' | 'reminded',
+  notice: 'sent' | 'finished' | 'reminded',
   eventType: AdminAuditEventType,
 ): Promise<never> {
   const admin = await requireAdmin(await getServerClient());
@@ -62,7 +62,7 @@ export async function sendLeagueSurveyAction(formData: FormData) {
 }
 
 export async function finishLeagueSurveySendAction(formData: FormData) {
-  await sendAndReturn(formData, finishLeagueSurveySend, 'sent', 'league.survey_sent');
+  await sendAndReturn(formData, finishLeagueSurveySend, 'finished', 'league.survey_sent');
 }
 
 export async function remindLeagueSurveyAction(formData: FormData) {

@@ -36,6 +36,7 @@ const STILL_TRUE: Record<string, (view: AdminSurvey) => boolean> = {
   not_open: ({ survey }) => !survey?.isOpen,
   already_sent: ({ survey }) => survey !== null && !isWaiting(survey),
   first_unsent: ({ survey }) => survey !== null && survey.waiting.invites > 0,
+  no_recipients: ({ survey }) => survey !== null && !isWaiting(survey) && !survey.canRemind,
   nothing_landed: ({ survey }) => survey !== null && isWaiting(survey),
 };
 const isWaiting = ({ waiting }: NonNullable<AdminSurvey['survey']>) => waiting.invites + waiting.reminders > 0;
@@ -47,7 +48,7 @@ function Outcome({ params, t }: { params: Awaited<SearchParams>; t: T }) {
   const count = Number(first(params.count));
   const mails = Number(first(params.mails));
   const text =
-    (notice === 'sent' || notice === 'reminded') && Number.isInteger(count) && Number.isInteger(mails)
+    (notice === 'sent' || notice === 'finished' || notice === 'reminded') && Number.isInteger(count) && Number.isInteger(mails)
       ? t(`notices.${notice}`, { count, mails })
       : error && t.has(`errors.${error}` as Parameters<T>[0])
         ? t(`errors.${error}` as Parameters<T>[0])
