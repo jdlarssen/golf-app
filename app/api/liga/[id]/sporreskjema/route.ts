@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId } from '@/lib/api/appAuth';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { AppLeagueSurvey } from '@/lib/league/appLeagueView';
-import { loadSurveyPage } from '@/lib/league/leagueSurveyStore';
+import { loadPlayerSurvey } from '@/lib/league/leagueSurveyStore';
 import { submitLeagueSurvey, type SubmitSurveyResult } from '@/lib/league/submitSurveyCore';
 import { isUuid } from '@/lib/url/isUuid';
 
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     if (!userId) return fail('unauthorized', 401);
     if (!isUuid(id)) return fail('not_found', 404);
 
-    const survey = await loadSurveyPage(getAdminClient(), id, userId);
+    const survey = await loadPlayerSurvey(getAdminClient(), id, userId);
     if (!survey) return fail('not_found', 404);
     const body: AppLeagueSurvey & { leagueName: string } = survey;
     return NextResponse.json(body);

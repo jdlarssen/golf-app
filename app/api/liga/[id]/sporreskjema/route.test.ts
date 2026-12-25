@@ -15,6 +15,7 @@ const LEAGUE_ID = '44444444-4444-4444-8444-444444444444';
 
 let survey: { closes_at: string } | null;
 let answered: boolean;
+let account: { is_guest: boolean; deleted_at: string | null };
 let failing: string | null;
 
 const valueOf = (op: QueryOp, column: string) => op.filters.find((f) => f.column === column)?.value;
@@ -22,7 +23,7 @@ const valueOf = (op: QueryOp, column: string) => op.filters.find((f) => f.column
 function respond(op: QueryOp): QueryResponse {
   if (failing === op.table) return { error: { message: 'connection reset' } };
   const mine = valueOf(op, 'league_id') === LEAGUE_ID && valueOf(op, 'user_id') === ME;
-  if (op.table === 'league_players') return { data: mine ? { leagues: { name: 'Vinterligaen' } } : null };
+  if (op.table === 'league_players') return { data: mine ? { leagues: { name: 'Vinterligaen' }, users: account } : null };
   if (op.table === 'league_surveys') return { data: survey };
   if (op.table === 'league_survey_receipts') return { data: mine && answered ? { user_id: ME } : null };
   throw new Error(`ruta leser ikke ${op.table}`);
@@ -55,6 +56,7 @@ beforeEach(() => {
   fake.reset();
   survey = { closes_at: OPEN };
   answered = false;
+  account = { is_guest: false, deleted_at: null };
   failing = null;
   rpc.mockResolvedValue({ data: 'saved', error: null });
 });
@@ -77,6 +79,14 @@ describe('GET /api/liga/[id]/sporreskjema', () => {
   it('someone outside the league gets 404, and the questionnaire is never read', async () => {
     expect(await call('GET', 'token-fremmed')).toEqual(NOT_FOUND);
     expect(fake.ops.map((op) => op.table)).toEqual(['league_players']);
+  });
+
+  it.each([
+    ['a deleted account', { is_guest: false, deleted_at: '2027-04-02T10:00:00Z' }],
+    ['a guest', { is_guest: true, deleted_at: null }],
+  ])('%s gets 404, like the answer they would send', async (_name, who) => {
+    account = who;
+    expect(await call('GET', 'token-meg')).toEqual(NOT_FOUND);
   });
 
   it('404 before it has been sent, and for an id that is no uuid; 401 without a token', async () => {

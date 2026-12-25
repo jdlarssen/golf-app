@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { TopBar } from '@/components/ui/TopBar';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
-import { loadSurveyPage } from '@/lib/league/leagueSurveyStore';
+import { loadPlayerSurvey } from '@/lib/league/leagueSurveyStore';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { getServerClient } from '@/lib/supabase/server';
@@ -28,8 +28,8 @@ async function viewerId(): Promise<string | null> {
 /**
  * /liga/[id]/sporreskjema — the questionnaire to a league's players (#3044):
  * the form while it is open, the receipt once answered, and a word when it has
- * closed. «Not found» for everyone who is not in the league, and for a league
- * nothing has been sent to.
+ * closed. «Not found» for everyone who cannot answer, and for a league nothing
+ * has been sent to.
  */
 export default async function LeagueSurveyPage({ params }: { params: Params }) {
   const { id: leagueId } = await params;
@@ -38,7 +38,7 @@ export default async function LeagueSurveyPage({ params }: { params: Params }) {
   if (!userId) notFound();
   after(() => markReadOnVisit({ userId, surface: 'leagueSurvey', entityId: leagueId }));
 
-  const survey = await loadSurveyPage(getAdminClient(), leagueId, userId);
+  const survey = await loadPlayerSurvey(getAdminClient(), leagueId, userId);
   if (!survey) notFound();
   if (survey.state === 'open') {
     return (

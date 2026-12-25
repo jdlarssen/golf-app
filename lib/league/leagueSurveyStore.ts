@@ -18,16 +18,33 @@ import {
 type AdminClient = ReturnType<typeof getAdminClient>;
 
 /**
- * What a player in the league meets, and the deadline. `null`: nothing sent.
- * The caller has checked that `userId` is in the league. Throws on a failed
- * read.
+ * Who can answer: a player with an account of their own. A deleted account
+ * keeps its row in a finished league. `submit_league_survey` (0277) has the same
+ * rule in SQL.
+ */
+const canAnswer = (user: { is_guest: boolean; deleted_at: string | null } | null): boolean =>
+  user !== null && !user.is_guest && user.deleted_at === null;
+
+/**
+ * What a player meets on the league page, on `/liga/[id]/sporreskjema` and in
+ * the app. `null`: they are not in the league or cannot answer, there is no such
+ * league, or nothing has been sent. Throws on a failed read.
  */
 export async function loadPlayerSurvey(
   admin: AdminClient,
   leagueId: string,
   userId: string,
   now: number = Date.now(),
-): Promise<{ state: SurveyState; closesAt: string } | null> {
+): Promise<{ leagueName: string; state: SurveyState; closesAt: string } | null> {
+  const { data: member, error: memberError } = await admin
+    .from('league_players')
+    .select('leagues!inner(name), users!league_players_user_id_fkey(is_guest, deleted_at)')
+    .eq('league_id', leagueId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (memberError) throw new Error(`league survey member: ${memberError.message}`);
+  if (!member || !canAnswer(member.users)) return null;
+
   const [survey, receipt] = await Promise.all([
     admin.from('league_surveys').select('closes_at').eq('league_id', leagueId).maybeSingle(),
     admin
@@ -40,27 +57,7 @@ export async function loadPlayerSurvey(
   const error = survey.error ?? receipt.error;
   if (error) throw new Error(`league survey: ${error.message}`);
   const state = surveyStateFor(survey.data, receipt.data !== null, now);
-  return state && survey.data ? { state, closesAt: survey.data.closes_at } : null;
-}
-
-/**
- * What `/liga/[id]/sporreskjema` and the app's screen show. `null`: the player
- * is not in the league, there is no such league, or nothing has been sent.
- */
-export async function loadSurveyPage(
-  admin: AdminClient,
-  leagueId: string,
-  userId: string,
-): Promise<{ leagueName: string; state: SurveyState; closesAt: string } | null> {
-  const { data: member, error } = await admin
-    .from('league_players')
-    .select('leagues!inner(name)')
-    .eq('league_id', leagueId)
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (error) throw new Error(`league survey member: ${error.message}`);
-  const survey = member && (await loadPlayerSurvey(admin, leagueId, userId));
-  return member && survey ? { leagueName: member.leagues.name, ...survey } : null;
+  return state && survey.data ? { leagueName: member.leagues.name, state, closesAt: survey.data.closes_at } : null;
 }
 
 export type AdminSurvey = {
@@ -228,8 +225,7 @@ export const enoughSurveyPlayers = ({ ids, admins }: SurveyRecipients): boolean 
   ids.length - admins >= SURVEY_MIN_ANSWERS;
 
 /**
- * The players the questionnaire goes to: everyone in the league with an account
- * they can answer from. A deleted account keeps its row in a finished league.
+ * The players the questionnaire goes to: everyone in the league who can answer.
  */
 export async function listSurveyRecipients(admin: AdminClient, leagueId: string): Promise<SurveyRecipients> {
   const rows = await selectAllRows(
@@ -243,7 +239,7 @@ export async function listSurveyRecipients(admin: AdminClient, leagueId: string)
         .returns<PlayerRow[]>(),
     'league survey players',
   );
-  const players = rows.filter((r) => r.users && !r.users.is_guest && r.users.deleted_at === null);
+  const players = rows.filter((r) => canAnswer(r.users));
   return { ids: players.map((r) => r.user_id), admins: players.filter((r) => r.users?.is_admin).length };
 }
 
