@@ -51,6 +51,7 @@ describe('afterWithdrawal', () => {
 
   it.each([
     ['only teams with an invitation get in', { registration_mode: 'invite_only', registration_type: 'team' }],
+    ['the form for a player alone is refused', { registration_mode: 'invite_only', registration_type: 'both', game_mode: 'best_ball' }],
     ['the signup is closed', { signups_closed_at: '2026-01-01T00:00:00Z' }],
   ])('no request, but %s → the organiser must add them', async (_label, over) => {
     getGameMock.mockResolvedValue({ ...(await getGameMock()), ...over });
@@ -75,15 +76,15 @@ describe('afterWithdrawal', () => {
     expect(await ask(TURNED_DOWN)).toEqual({ requestStays: true, canSignUpAgain: false });
   });
 
-  it('turned down, and the facts cannot be read → promises nothing', async () => {
+  it('turned down, and the facts cannot be read → stays, says nothing about signing up', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     factsMock.mockRejectedValue(new Error('boom'));
-    expect(await ask(TURNED_DOWN)).toEqual({ requestStays: true, canSignUpAgain: false });
+    expect(await ask(TURNED_DOWN)).toEqual({ requestStays: true, canSignUpAgain: null });
   });
 
-  it('a failed read of the request is logged, and promises nothing', async () => {
+  it('a failed read of the request is logged, and answers neither', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await ask(null, { message: 'boom' })).toEqual({ requestStays: false, canSignUpAgain: false });
+    expect(await ask(null, { message: 'boom' })).toEqual({ requestStays: null, canSignUpAgain: null });
     expect(errorSpy).toHaveBeenCalled();
   });
 });

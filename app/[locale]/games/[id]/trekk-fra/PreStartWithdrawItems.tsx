@@ -11,8 +11,8 @@ import type { AppLocale } from '@/i18n/routing';
  * melder seg ikke på igjen selv (eierens svar 2). #2607: gjestene spilleren
  * meldte på trekkes med og navngis, både kapteinens og gjesten en spiller tok
  * med alene (`guestNames`); linja om ubesvarte invitasjoner gjelder bare
- * lagkamerater med konto. #3192: `requestStays` når noen har avslått
- * forespørselen (`afterWithdrawal`): da slettes den ikke.
+ * lagkamerater med konto. #3192: `requestStays` fra
+ * `afterWithdrawal`: linja om forespørselen står bare når vi vet at den slettes.
  */
 export async function PreStartWithdrawItems({
   captain,
@@ -21,7 +21,7 @@ export async function PreStartWithdrawItems({
 }: {
   captain: { marksRequest: boolean; unanswered: number } | null;
   guestNames: string[];
-  requestStays: boolean;
+  requestStays: boolean | null;
 }) {
   const t = await getTranslations('game.withdraw');
   const locale = (await getLocale()) as AppLocale;
@@ -29,7 +29,7 @@ export async function PreStartWithdrawItems({
     <ul className="space-y-1 font-sans text-[13px] text-text" data-testid="withdraw-pre-start-items">
       <li>{t('preStartItems.registrationDeleted')}</li>
       {!captain ? (
-        requestStays ? null : <li>{t('preStartItems.requestDeleted')}</li>
+        requestStays === false && <li>{t('preStartItems.requestDeleted')}</li>
       ) : captain.marksRequest ? (
         <li>{t('preStartItems.captainRequestWithdrawn')}</li>
       ) : null}

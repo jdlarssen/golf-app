@@ -127,6 +127,36 @@ export function isDirectJoinView(view: SignupView): boolean {
   return view === 'club_member_form' || view === 'friend_form' || view === 'solo_open_form';
 }
 
+/**
+ * #3192: the page has a way in from here for the player: a form of their own, or
+ * a yes to give. The rest needs the organiser, or the player is already in or
+ * asked. No `default`, so a new view does not compile before it has a place.
+ */
+export function hasWayIn(view: SignupView, game: Parameters<typeof offerForView>[1]): boolean {
+  switch (view) {
+    case 'club_member_form':
+    case 'friend_form':
+    case 'solo_open_form':
+    case 'solo_open_full':
+    case 'solo_manual_form':
+    case 'team_form':
+    case 'captain_invited':
+    case 'invite_has_invitation':
+      return true;
+    // The form the solo gate refuses is no way in (see `offerForView`).
+    case 'invite_request_form':
+      return offerForView(view, game) === 'request';
+    case 'already_registered':
+    case 'self_request':
+    case 'team_awaiting_approval':
+    case 'locked':
+    case 'closed':
+    case 'invite_team_only':
+    case 'team_unsupported_mode':
+      return false;
+  }
+}
+
 export function offerForView(
   view: SignupView,
   game: Pick<SignupFacts['game'], 'game_mode' | 'registration_type'>,
