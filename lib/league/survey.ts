@@ -93,8 +93,8 @@ export function surveyAnswersHeld(
 ): 'open' | 'soon' | 'few' | null {
   const closedFor = now - Date.parse(closesAt);
   if (closedFor < 0) return 'open';
-  if (answered < SURVEY_MIN_ANSWERS) return 'few';
-  return closedFor < SURVEY_SETTLE_MS ? 'soon' : null;
+  if (closedFor < SURVEY_SETTLE_MS) return 'soon';
+  return answered < SURVEY_MIN_ANSWERS ? 'few' : null;
 }
 
 export type SurveyAnswers = Partial<Record<SurveyQuestionKey, number | string>>;
