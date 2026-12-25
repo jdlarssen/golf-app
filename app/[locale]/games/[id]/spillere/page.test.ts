@@ -13,12 +13,21 @@ vi.mock('@/lib/supabase/server', () => ({
     buildSupabaseMock([], {}, {
       byTable: {
         courses: [{ data: { name: 'Bogstad' }, error: null }],
-        games: [{ data: null, error: null }, { data: matches.rows, error: null }],
+        games: [{ data: null, error: null }],
         game_registration_requests: [{ data: null, error: null }],
       },
     }),
 }));
-vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => buildSupabaseMock([]) }));
+// The matches may be somebody else's, so they are read with the service role.
+vi.mock('@/lib/supabase/admin', () => ({
+  getAdminClient: () =>
+    buildSupabaseMock([], {}, {
+      byTable: {
+        games: [{ data: matches.rows, error: null }],
+        game_players: [{ data: [{ user_id: 'u-1', team_number: 1 }, { user_id: 'u-out', team_number: null }], error: null }],
+      },
+    }),
+}));
 vi.mock('@/lib/admin/auth', () => ({
   requireAdminOrCreator: async () => ({ userId: 'kari', isAdmin: role.isAdmin, isCreator: true }),
 }));
@@ -82,11 +91,13 @@ describe('«Styr spillere» for an admin, on a cup game before the start', () =>
         source_game_id: null, require_peer_approval: false, game_mode: 'best_ball',
         mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 }, hole_from: 10, hole_to: 18,
       },
-      players: [card('u-1', false)],
+      players: [card('u-1', false), card('u-out', false)],
     } as never);
     const page = await CreatorSpillerePage({ params: Promise.resolve({ id: 'host-1' }), searchParams: Promise.resolve({}) });
     const html = JSON.stringify(page, (key, value) => (key === '_owner' ? undefined : value));
     expect(html.split('/spillere/fjern/u-1').length - 1).toBe(times);
     expect(html.split('"candidates"').length - 1).toBe(times);
+    // Signed up on the round without a side: can always be taken off here.
+    expect(html.split('/spillere/fjern/u-out').length - 1).toBe(1);
   });
 });

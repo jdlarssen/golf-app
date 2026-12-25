@@ -14,6 +14,8 @@ const arg = (calls: QueryCall[], method: string, column: string) =>
   calls.find((c) => c[0] === method && c[1] === column)?.[2];
 
 function answer(calls: QueryCall[]) {
+  // #3174: no match reads a round in these clubs.
+  if (calls.some((c) => c[0] === 'range')) return { data: [], error: null };
   const clubIds = arg(calls, 'in', 'group_id') as string[];
   if (failFor && clubIds.includes(failFor)) return { data: null, error: { message: 'boom' } };
   const status = arg(calls, 'eq', 'status');
@@ -64,9 +66,10 @@ describe('getNextClubRounds', () => {
         ['quiet', '2026-10-24T08:00:00.000Z'],
       ]),
     });
-    // One query per club, each one row from now on.
+    // One query per club, each one row from now on. (The other reads which cup
+    // rounds matches read, #3174.)
     expect(
-      db.queries.map((q) => [arg(q, 'in', 'group_id'), arg(q, 'gte', 'scheduled_tee_off_at'), q.find((c) => c[0] === 'limit')?.[1]]),
+      db.queries.filter((q) => q.some((c) => c[0] === 'limit')).map((q) => [arg(q, 'in', 'group_id'), arg(q, 'gte', 'scheduled_tee_off_at'), q.find((c) => c[0] === 'limit')?.[1]]),
     ).toEqual([
       [['busy'], NOW.toISOString(), 1],
       [['quiet'], NOW.toISOString(), 1],

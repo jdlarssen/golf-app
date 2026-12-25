@@ -72,6 +72,8 @@ vi.mock('@/lib/supabase/admin', () => ({
         },
         order: () => b,
         limit: () => b,
+        // #3174: which cup rounds matches read: none in these clubs.
+        range: () => Promise.resolve({ data: [], error: null }),
         overrideTypes: () => b,
         not: (...args: unknown[]) => {
           notInArg(...args);

@@ -45,7 +45,7 @@ import { CreatorRosterClient } from './CreatorRosterClient';
 import type { PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { AppLocale } from '@/i18n/routing';
 import { localizeGameName } from '@/lib/games/autoGameName';
-import { inBundle } from '@/lib/games/roundBundle';
+import { inBundle, playersOutsideMatches } from '@/lib/games/roundBundle';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 type Params = Promise<{ id: string }>;
@@ -278,9 +278,11 @@ export default async function CreatorSpillerePage({
   // #1937: a cup match's roster is changed by swapping players on the cup,
   // never by removing a row here (RLS 0178 refuses it for non-admins).
   // #3174: a round and its matches keep the same players, also for an admin.
-  const bundled = isPreStart && (await inBundle(supabase, gameId, game));
+  const bundled = isPreStart && (await inBundle(getAdminClient(), gameId, game));
   const isCupRosterLocked = bundled || (game.tournament_id !== null && !role.isAdmin);
-  const canRemove = isPreStart && !isCupRosterLocked;
+  // #3174: but one who is in none of its matches can only leave from here.
+  const outside = bundled ? await playersOutsideMatches(getAdminClient(), gameId, game) : new Set<string>();
+  const canRemove = (id: string) => isPreStart && (!isCupRosterLocked || outside.has(id));
   const isActive = status === 'active';
   const canWithdraw = supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
   // Same cap as the signup link and the add actions, over active players (#2059).
@@ -347,7 +349,7 @@ export default async function CreatorSpillerePage({
   // shows no line, and «Fjern» still takes the guests with it.
   let guestNamesByHost = new Map<string, string[]>();
   const readGuestNames = async (): Promise<Map<string, string[]>> => {
-    if (!canRemove) return new Map();
+    if (!players.some((p) => canRemove(p.user_id))) return new Map();
     const read = await readBroughtGuestsInGame(getAdminClient(), gameId);
     if (!read.ok) return new Map();
     return new Map(
@@ -603,7 +605,7 @@ export default async function CreatorSpillerePage({
                       {/* Destructive: «Fjern» opens its own confirm page,
                           which names the guests that leave too (audit
                           2026-11-20). */}
-                      {canRemove && (
+                      {canRemove(p.user_id) && (
                         <SmartLink
                           href={`/games/${gameId}/spillere/fjern/${p.user_id}`}
                           data-testid="remove-player-button"

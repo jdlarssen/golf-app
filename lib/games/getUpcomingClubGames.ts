@@ -1,5 +1,6 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 import type { StartType } from './startType';
 import { notPastTerminDayFilter } from './terminliste';
@@ -56,14 +57,32 @@ export async function getUpcomingClubGames(
     limit?: number;
   } = {},
 ) {
-  let query = getAdminClient()
+  const admin = getAdminClient();
+  // #3174: the cup rounds that matches read, played by those in the matches.
+  const readBy = await selectAllRowsResult(
+    (from, to) =>
+      admin
+        .from('games')
+        .select('id, source_game_id')
+        .in('group_id', clubIds)
+        .neq('status', 'finished')
+        .not('source_game_id', 'is', null)
+        .order('id')
+        .range(from, to),
+    'getUpcomingClubGames',
+  );
+  if (readBy.error) return { data: null, error: readBy.error };
+  const excluded = [...(opts.excludeIds ?? []), ...new Set((readBy.data ?? []).map((row) => row.source_game_id))];
+
+  let query = admin
     .from('games')
     .select(UPCOMING_CLUB_GAME_SELECT)
     .in('group_id', clubIds)
     .eq('status', 'scheduled')
     // A match on another game's strokes is no round of its own (#1441). A built
     // cup round (#3174) has up to 27 per group; they would fill the window.
-    .is('source_game_id', null);
+    .is('source_game_id', null)
+    .eq('is_round_card', false);
   if (opts.openSignupsOnly) query = query.is('signups_closed_at', null);
   if (opts.excludeCreatedBy) query = query.neq('created_by', opts.excludeCreatedBy);
   if (opts.teeOffFrom) query = query.gte('scheduled_tee_off_at', opts.teeOffFrom);
@@ -71,8 +90,6 @@ export async function getUpcomingClubGames(
   let limited = query
     .order('scheduled_tee_off_at', { ascending: true, nullsFirst: false })
     .limit(opts.limit ?? 50);
-  if (opts.excludeIds && opts.excludeIds.length > 0) {
-    limited = limited.not('id', 'in', `(${opts.excludeIds.join(',')})`);
-  }
+  if (excluded.length > 0) limited = limited.not('id', 'in', `(${excluded.join(',')})`);
   return limited.overrideTypes<Array<UpcomingClubGameFormat>>();
 }
