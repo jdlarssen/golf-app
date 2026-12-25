@@ -69,6 +69,23 @@ function parseDraft(raw: string): SurveyAnswers {
 
 const nothing = () => '';
 
+/**
+ * How many questions lie behind this one in the browser's history. Counted, not
+ * taken from the question's number: a player sent by way of the sign-in comes
+ * back to question 12 with none behind it.
+ */
+const stepsBehind = (): number => {
+  const state: unknown = window.history.state;
+  const steps = typeof state === 'object' && state !== null && 'surveySteps' in state ? state.surveySteps : 0;
+  return typeof steps === 'number' ? steps : 0;
+};
+
+function urlOf(number: number): URL {
+  const url = new URL(window.location.href);
+  url.searchParams.set(PARAM, String(number));
+  return url;
+}
+
 export function useSurveyDraft(leagueId: string, playerId: string) {
   const key = `torny:league-survey:${leagueId}:${playerId}`;
   const raw = useSyncExternalStore(subscribe, () => read(key), nothing);
@@ -91,19 +108,23 @@ export function useSurveyDraft(leagueId: string, playerId: string) {
       emit();
     },
     forward() {
-      const url = new URL(window.location.href);
-      url.searchParams.set(PARAM, String(index + 2));
-      window.history.pushState(null, '', url);
+      window.history.pushState({ surveySteps: stepsBehind() + 1 }, '', urlOf(index + 2));
       emit();
     },
     back() {
-      window.history.back();
+      if (stepsBehind() > 0) {
+        window.history.back();
+        return;
+      }
+      window.history.replaceState(null, '', urlOf(index));
+      emit();
     },
-    /** The answers are in. Leaves the league page one step behind the receipt. */
+    /** The answers are in. The receipt comes where the form was opened, one step from the page before it. */
     finish() {
       setSent({ index, answers });
       remove(key);
-      if (index > 0) window.history.go(-index);
+      const steps = stepsBehind();
+      if (steps > 0) window.history.go(-steps);
     },
   };
 }

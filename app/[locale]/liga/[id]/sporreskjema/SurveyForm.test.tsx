@@ -108,6 +108,15 @@ describe('SurveyForm', () => {
     expect(screen.getByRole('textbox')).toHaveValue('Tabellen');
   });
 
+  it('back from the sign-in, with no question behind it, «Tilbake» still finds the one before', async () => {
+    window.sessionStorage.setItem(`torny:league-survey:${LEAGUE}:${PLAYER}`, '{"league_satisfaction":4}');
+    window.history.replaceState(null, '', '?sporsmal=12');
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    expect(status()[0]).toBe('Spørsmål 12 av 12');
+    await back();
+    expect(status()[0]).toBe('Spørsmål 11 av 12');
+  });
+
   it('an optional answer can be taken away, and the required one cannot', async () => {
     render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
     pick('4');

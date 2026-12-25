@@ -58,14 +58,14 @@ export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId:
     startTransition(async () => {
       // A dropped connection rejects the call; the answers stay in the form.
       const result = await submitLeagueSurveyAction(leagueId, answers).catch(() => 'failed' as const);
-      // After an await an update falls outside the transition. Back inside it,
-      // the message and the open button arrive together.
-      startTransition(() => {
-        if (result === 'signed_out') setFailure({ index, kind: 'signed_out' });
-        else if (result === 'failed' || result === 'invalid' || result === 'required_missing') {
-          setFailure({ index, kind: 'failed' });
-        } else draft.finish();
-      });
+      if (result === 'signed_out' || result === 'failed' || result === 'invalid' || result === 'required_missing') {
+        // After an await an update falls outside the transition. Back inside it,
+        // the message and the open button arrive together.
+        startTransition(() => setFailure({ index, kind: result === 'signed_out' ? result : 'failed' }));
+      } else {
+        // Not in the transition: the form must stand still before the history moves.
+        draft.finish();
+      }
     });
   }
 
