@@ -183,6 +183,7 @@ describe('buildModeResultFromData', () => {
       course_id: 'course-1',
       hole_from: 1,
       hole_to: 18,
+      source_game_id: null,
     };
     const seated = (id: string, seat: number) => ({ ...player(id, seat), flight_number: 1 });
     // Seat 1 beats 2 and 3 beats 4 on the front nine; 3 beats 1 and 2 beats 4 on the back.
