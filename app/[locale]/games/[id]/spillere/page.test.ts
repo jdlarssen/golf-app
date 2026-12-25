@@ -7,19 +7,20 @@ vi.mock('next-intl/server', () => ({
   getLocale: async () => 'no',
   getTranslations: async () => Object.assign((key: string) => key, { rich: (key: string) => key, has: () => true }),
 }));
+const { role, matches } = vi.hoisted(() => ({ role: { isAdmin: false }, matches: { rows: null as { id: string }[] | null } }));
 vi.mock('@/lib/supabase/server', () => ({
   getServerClient: async () =>
     buildSupabaseMock([], {}, {
       byTable: {
         courses: [{ data: { name: 'Bogstad' }, error: null }],
-        games: [{ data: null, error: null }],
+        games: [{ data: null, error: null }, { data: matches.rows, error: null }],
         game_registration_requests: [{ data: null, error: null }],
       },
     }),
 }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => buildSupabaseMock([]) }));
 vi.mock('@/lib/admin/auth', () => ({
-  requireAdminOrCreator: async () => ({ userId: 'kari', isAdmin: false, isCreator: true }),
+  requireAdminOrCreator: async () => ({ userId: 'kari', isAdmin: role.isAdmin, isCreator: true }),
 }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({ getGameWithPlayers: vi.fn() }));
 vi.mock('@/lib/games/broughtGuests', () => ({ readBroughtGuestsInGame: async () => [] }));
@@ -64,5 +65,28 @@ describe('the organiser\'s approval list on a round card with team ball (#3174)'
       mode: { teamBall: TEAM_BALL },
       holderIds: ['u-mate'],
     });
+  });
+});
+
+// #3174: the host of a split cup day is an ordinary cup game that others read.
+describe('«Styr spillere» for an admin, on a cup game before the start', () => {
+  it.each([
+    ['two matches read it: nobody is added or removed', [{ id: 'm1' }, { id: 'm2' }], 0],
+    ['nobody reads it: both, as before', [], 1],
+  ])('%s', async (_what, rows, times) => {
+    role.isAdmin = true;
+    matches.rows = rows;
+    vi.mocked(getGameWithPlayers).mockResolvedValue({
+      game: {
+        id: 'host-1', name: 'Best ball', status: 'scheduled', course_id: 'course-1', tournament_id: 'cup-1', is_round_card: false,
+        source_game_id: null, require_peer_approval: false, game_mode: 'best_ball',
+        mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 }, hole_from: 10, hole_to: 18,
+      },
+      players: [card('u-1', false)],
+    } as never);
+    const page = await CreatorSpillerePage({ params: Promise.resolve({ id: 'host-1' }), searchParams: Promise.resolve({}) });
+    const html = JSON.stringify(page, (key, value) => (key === '_owner' ? undefined : value));
+    expect(html.split('/spillere/fjern/u-1').length - 1).toBe(times);
+    expect(html.split('"candidates"').length - 1).toBe(times);
   });
 });

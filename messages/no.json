@@ -4715,7 +4715,7 @@
         "not_active": "Spillet er ikke aktivt og kan ikke avsluttes.",
         "not_editable": "Spillet kan ikke redigeres lenger fordi det allerede er startet eller avsluttet.",
         "round_card_locked": "Dette er scorekortet til en gruppe i cupen, så du kan ikke redigere det her. Før cupen starter, endrer du runden i cupoppsettet i appen. Etterpå endrer du starttiden med «Flytt runden», og tee for en spiller i appen.",
-        "derived_match_locked": "Denne matchen hører til en cuprunde, og den starter og avsluttes sammen med runden. Derfor kan du ikke endre eller slette matchen alene. Før cupen starter, gjør du endringer i cupoppsettet. Bruker matchen scorekortet til en gruppe, finner du cupoppsettet i appen. Etterpå setter du ny starttid med «Flytt runden».",
+        "derived_match_locked": "Denne matchen hører til en cuprunde, og den starter og avsluttes sammen med runden. Derfor kan du ikke endre eller slette matchen alene. Før cupen starter, gjør du endringer i cupoppsettet. Når cupen er i gang, setter du ny starttid med «Flytt runden». Bruker matchen scorekortet til en gruppe, finner du cupoppsettet i appen.",
         "bundle_host_locked": "Andre matcher i cupen bruker slagene fra denne runden. Derfor kan du ikke endre tid, bane, tee eller spillere bare her. Før cupen starter, endrer du tid, bane og tee i cupoppsettet. Etterpå gir «Flytt runden» alle matchene ny tid.",
         "card_time_in_setup": "Cupen har ikke startet ennå. Starttiden til runden endrer du i cupoppsettet.",
         "finished_cup_time": "Cupen er ferdig, så starttiden til runden kan ikke endres.",

@@ -128,6 +128,7 @@ type GameRow = {
   game_mode: GameMode;
   /** #2712: a league flight has no prize-giving. */
   league_round_id: string | null;
+  tournament_id: string | null;
   // Epic #43 — diskriminator for stableford-varianter (solo vs par/4BBB).
   // Lar Spillform-cardet skille «Stableford» fra «Par-stableford» og lar
   // lag/flight-flatene tilpasse seg for par-stableford (flight = team mekanisk).
@@ -316,7 +317,7 @@ export default async function GameDetailPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, league_round_id, source_game_id, is_round_card, mode_config, hcp_allowance_pct, require_peer_approval, course_id, tee_box_id, hole_from, hole_to, start_type, started_at, ended_at, scheduled_tee_off_at, timezone, created_at, side_tournament_enabled, side_ld_count, side_ctp_count, registration_mode, registration_type, short_id, signups_closed_at, signup_deadline, entry_fee_kr, spectate_token, prizes, created_by, courses(name), tee_boxes(name)',
+      'id, name, status, game_mode, league_round_id, tournament_id, source_game_id, is_round_card, mode_config, hcp_allowance_pct, require_peer_approval, course_id, tee_box_id, hole_from, hole_to, start_type, started_at, ended_at, scheduled_tee_off_at, timezone, created_at, side_tournament_enabled, side_ld_count, side_ctp_count, registration_mode, registration_type, short_id, signups_closed_at, signup_deadline, entry_fee_kr, spectate_token, prizes, created_by, courses(name), tee_boxes(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -334,7 +335,7 @@ export default async function GameDetailPage({
 
   // #3174: a match on a round that is being played is followed and finished there.
   const round = game.status === 'active' ? await openRoundOf(supabase, game) : null;
-  if (round) redirect({ href: `/admin/games/${round}`, locale: await getLocale() });
+  if (round) redirect({ href: `/admin/games/${round}${errorCode ? `?error=${encodeURIComponent(errorCode)}` : ''}`, locale: await getLocale() });
 
   // #2204: the start card already gives the reason a scheduled round would not
   // start; a refused «Start runden nå» with the same reason would say it twice.
