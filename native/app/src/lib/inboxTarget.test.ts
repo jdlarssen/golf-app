@@ -18,6 +18,7 @@ describe('inboxTarget', () => {
     ['/liga/l1', { name: 'League', params: { leagueId: 'l1' } }],
     ['/liga/l1/runde/r1/spill', { name: 'LeagueRoundStart', params: { leagueId: 'l1', roundId: 'r1' } }],
     ['/liga/l1/godkjenn/g1/u1', { name: 'MarkerApprove', params: { leagueId: 'l1', gameId: 'g1', userId: 'u1' } }],
+    ['/liga/l1/sporreskjema', { name: 'LeagueSurvey', params: { leagueId: 'l1' } }],
     ['/cup/c1', { name: 'Cup', params: { cupId: 'c1' } }],
     ['/cup/c1/resultater', { name: 'Cup', params: { cupId: 'c1' } }],
     ['/admin/cup/c1/spillere', { name: 'CupParticipants', params: { cupId: 'c1' } }],

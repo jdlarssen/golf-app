@@ -1,0 +1,249 @@
+// native/app/src/screens/LeagueSurvey.test.tsx
+// #3044: spørreskjemaet i en ekte navigator (Type C): `usePreventRemove`, ruteren
+// og native-stack er ekte, så tilbake er det pila (`pop`) og Androids knapp
+// (`goBack`) sender. Sveipet på iPhone kan ikke kjøres i jest.
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
+import { NavigationContainer, StackActions, createNavigationContainerRef } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { View } from 'react-native';
+import { LEAGUE_SURVEY } from '../../../../lib/league/survey';
+import type { LeagueSurveyResult, LeagueSurveySendResult } from '../data/leagueSurvey';
+import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import type { RootStackParamList } from '../navigation';
+import { LeagueSurvey } from './LeagueSurvey';
+
+jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
+jest.mock('../lib/useMarkVisitRead');
+jest.mock('../data/leagueSurvey', () => ({ fetchLeagueSurvey: jest.fn(), sendLeagueSurvey: jest.fn() }));
+
+const { fetchLeagueSurvey, sendLeagueSurvey } = jest.requireMock('../data/leagueSurvey') as {
+  fetchLeagueSurvey: jest.Mock<Promise<LeagueSurveyResult>>;
+  sendLeagueSurvey: jest.Mock<Promise<LeagueSurveySendResult>>;
+};
+
+const TOTAL = LEAGUE_SURVEY.questions.length;
+const page = (state: 'open' | 'answered' | 'closed'): LeagueSurveyResult => ({
+  ok: true,
+  survey: { leagueName: 'Vinterligaen', state, closesAt: '2027-04-11T21:59:59.000Z' },
+});
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const ref = createNavigationContainerRef<RootStackParamList>();
+const Stub = () => <View />;
+const stack = () => ref.getRootState()?.routes.map((r) => r.name);
+
+async function open() {
+  await render(
+    <NavigationContainer ref={ref}>
+      <Stack.Navigator>
+        <Stack.Screen name="Home" component={Stub} />
+        <Stack.Screen name="League" component={Stub} />
+        <Stack.Screen name="LeagueSurvey" component={LeagueSurvey} />
+      </Stack.Navigator>
+    </NavigationContainer>,
+  );
+  await act(async () => ref.navigate('League', { leagueId: 'l1' }));
+  await act(async () => ref.navigate('LeagueSurvey', { leagueId: 'l1' }));
+}
+
+const press = (id: string) => fireEvent.press(screen.getByTestId(id));
+const at = (n: number) => expect(screen.getByTestId('survey-progress')).toHaveTextContent(`Spørsmål ${n} av ${TOTAL}`);
+const goBack = () => act(async () => ref.goBack());
+
+/** Svarer 4 på det første og går til det siste. */
+async function toTheLast() {
+  await press('survey-option-4');
+  for (let n = 2; n <= TOTAL; n += 1) await press('survey-forward');
+  at(TOTAL);
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  fetchLeagueSurvey.mockResolvedValue(page('open'));
+  sendLeagueSurvey.mockResolvedValue({ ok: true, state: 'answered' });
+});
+
+describe('skjemaet', () => {
+  it('det første spørsmålet har tittelen, anslaget og løftet, og må besvares', async () => {
+    await open();
+    at(1);
+    expect(useMarkVisitRead).toHaveBeenCalledWith('leagueSurvey', 'l1');
+    expect(screen.getByText('Vinterligaen')).toBeTruthy();
+    expect(screen.getByText('Det tar omtrent 3 minutter.')).toBeTruthy();
+    expect(screen.getByTestId('survey-privacy')).toBeTruthy();
+    expect(screen.queryByTestId('survey-back')).toBeNull();
+
+    await press('survey-forward');
+    at(1);
+    expect(screen.getByTestId('survey-error')).toHaveTextContent('Velg et svar før du går videre.');
+
+    await press('survey-option-4');
+    expect(screen.queryByTestId('survey-error')).toBeNull();
+    expect(screen.getByTestId('survey-option-4')).toBeChecked();
+    // Et svar som må være der, kan byttes, men ikke fjernes.
+    expect(screen.queryByTestId('survey-clear')).toBeNull();
+    await press('survey-forward');
+    at(2);
+    expect(screen.queryByTestId('survey-privacy')).toBeNull();
+  });
+
+  it('alle svarene sendes samlet, og kvitteringen tar skjemaets plass', async () => {
+    await open();
+    await press('survey-option-4');
+    await press('survey-forward');
+    await fireEvent.changeText(screen.getByTestId('survey-text'), 'Gjengen');
+    await press('survey-forward');
+    // Feltet er nytt for hvert spørsmål.
+    expect(screen.getByTestId('survey-text').props.value).toBe('');
+    await press('survey-forward');
+    await press('survey-option-2');
+    await press('survey-forward');
+    await press('survey-option-not_done');
+    for (let n = 6; n <= TOTAL; n += 1) await press('survey-forward');
+    at(TOTAL);
+    expect(screen.getByText('Under 1 min igjen')).toBeTruthy();
+    expect(screen.getByText('Du kan ikke endre svarene etter at du har sendt dem.')).toBeTruthy();
+    await press('survey-option-ios');
+    expect(screen.getByTestId('survey-forward')).toHaveTextContent('Send svarene');
+    await press('survey-forward');
+
+    expect(sendLeagueSurvey).toHaveBeenCalledTimes(1);
+    expect(sendLeagueSurvey).toHaveBeenCalledWith('l1', {
+      league_satisfaction: 4,
+      league_best: 'Gjengen',
+      scoring_ease: 2,
+      marker_ease: 'not_done',
+      platform: 'ios',
+    });
+    expect(screen.getByTestId('survey-receipt')).toBeTruthy();
+    expect(screen.getByText('Takk for svarene!')).toBeTruthy();
+    await press('survey-to-league');
+    expect(stack()).toEqual(['Home', 'League']);
+  });
+
+  it('et valgfritt svar kan fjernes, og er da ikke med', async () => {
+    await open();
+    await toTheLast();
+    await press('survey-option-web');
+    await press('survey-clear');
+    expect(screen.getByTestId('survey-option-web')).not.toBeChecked();
+    expect(screen.queryByTestId('survey-clear')).toBeNull();
+    await press('survey-forward');
+    expect(JSON.parse(JSON.stringify(sendLeagueSurvey.mock.calls[0]))).toEqual(['l1', { league_satisfaction: 4 }]);
+  });
+});
+
+describe('tilbake', () => {
+  it('går ett spørsmål om gangen med svarene på plass, og ut av skjemaet fra det første', async () => {
+    await open();
+    await press('survey-option-4');
+    await press('survey-forward');
+    await fireEvent.changeText(screen.getByTestId('survey-text'), 'Gjengen');
+    await press('survey-forward');
+    at(3);
+    await goBack();
+    at(2);
+    expect(screen.getByTestId('survey-text').props.value).toBe('Gjengen');
+    await act(async () => ref.dispatch(StackActions.pop()));
+    at(1);
+    expect(screen.getByTestId('survey-option-4')).toBeChecked();
+    expect(stack()).toEqual(['Home', 'League', 'LeagueSurvey']);
+    await goBack();
+    expect(stack()).toEqual(['Home', 'League']);
+  });
+
+  it('fra kvitteringen er ett steg tilbake ligaen', async () => {
+    await open();
+    await toTheLast();
+    await press('survey-forward');
+    expect(screen.getByTestId('survey-receipt')).toBeTruthy();
+    await goBack();
+    expect(stack()).toEqual(['Home', 'League']);
+  });
+});
+
+describe('innsendingen', () => {
+  it('uten nett står svarene, og et nytt trykk sender dem', async () => {
+    sendLeagueSurvey.mockResolvedValueOnce({ ok: false, reason: 'offline' });
+    await open();
+    await toTheLast();
+    await press('survey-option-web');
+    await press('survey-forward');
+    expect(screen.getByTestId('survey-error')).toHaveTextContent('Svarene ble ikke lagret. Prøv igjen.');
+    expect(screen.getByTestId('survey-option-web')).toBeChecked();
+
+    await press('survey-forward');
+    expect(sendLeagueSurvey.mock.calls[1]).toEqual(sendLeagueSurvey.mock.calls[0]);
+    expect(screen.getByTestId('survey-receipt')).toBeTruthy();
+  });
+
+  it('to raske trykk er én innsending, og skjemaet står stille mens den går', async () => {
+    let finish: (result: LeagueSurveySendResult) => void = () => {};
+    sendLeagueSurvey.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await open();
+    await toTheLast();
+    const button = screen.getByTestId('survey-forward');
+    await fireEvent.press(button);
+    await fireEvent.press(button);
+    expect(sendLeagueSurvey).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('survey-forward')).toBeDisabled();
+    expect(screen.getByTestId('survey-forward')).toHaveTextContent('Sender');
+    await goBack();
+    at(TOTAL);
+    await act(async () => finish({ ok: true, state: 'answered' }));
+    expect(screen.getByTestId('survey-receipt')).toBeTruthy();
+  });
+
+  it.each([
+    ['closed', 'survey-closed'],
+    ['not_found', 'league-not-found'],
+  ] as const)('serveren sier %s: skjermen sier det samme', async (state, id) => {
+    sendLeagueSurvey.mockResolvedValueOnce({ ok: true, state });
+    await open();
+    await toTheLast();
+    await press('survey-forward');
+    expect(screen.getByTestId(id)).toBeTruthy();
+  });
+});
+
+describe('uten et åpent skjema', () => {
+  it('har du svart, står kvitteringen', async () => {
+    fetchLeagueSurvey.mockResolvedValue(page('answered'));
+    await open();
+    expect(screen.getByTestId('survey-receipt')).toBeTruthy();
+    expect(screen.queryByTestId('survey-form')).toBeNull();
+  });
+
+  it('er fristen ute, står datoen', async () => {
+    fetchLeagueSurvey.mockResolvedValue(page('closed'));
+    await open();
+    expect(screen.getByText('Skjemaet er stengt')).toBeTruthy();
+    expect(screen.getByText('Fristen gikk ut 11. april.')).toBeTruthy();
+  });
+
+  it('er du ikke med i ligaen, finnes den ikke', async () => {
+    fetchLeagueSurvey.mockResolvedValue({ ok: false, reason: 'not_found' });
+    await open();
+    expect(screen.getByTestId('league-not-found')).toBeTruthy();
+  });
+
+  it('feiler hentingen, henter «Prøv igjen» på nytt', async () => {
+    fetchLeagueSurvey.mockResolvedValueOnce({ ok: false, reason: 'offline' });
+    await open();
+    await press('league-retry');
+    at(1);
+  });
+});
+
+it('en ny henting som feiler, tar ikke skjemaet og svarene', async () => {
+  await open();
+  await press('survey-option-4');
+  await press('survey-forward');
+  fetchLeagueSurvey.mockResolvedValue({ ok: false, reason: 'offline' });
+  await act(async () => ref.dispatch(StackActions.push('Home')));
+  await act(async () => ref.goBack());
+  expect(fetchLeagueSurvey).toHaveBeenCalledTimes(2);
+  at(2);
+});
