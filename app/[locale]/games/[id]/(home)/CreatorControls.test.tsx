@@ -31,15 +31,20 @@ describe('CreatorControls', () => {
     },
   );
 
-  it('#2480: a scheduled game without a tee-off has nothing to move, so no move link', () => {
-    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff={false} game={ALONE} />);
-    expect(screen.queryByTestId('creator-move-link')).toBeNull();
+  it.each([
+    [true, 'Flytt runden'],
+    [false, 'Sett starttid'],
+  ])('#3174: with a tee-off (%s) the same door is called «%s»', (hasTeeOff, label) => {
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff={hasTeeOff} game={{ is_round_card: true, source_game_id: null }} />);
+    expect(screen.getByTestId('creator-move-link')).toHaveAttribute('href', '/games/g1/flytt');
+    expect(screen.getByTestId('creator-move-link')).toHaveTextContent(label);
   });
 
-  it('#3174: a match that reads another round is not changed or cancelled on its own', () => {
+  it('#3174: a match that reads another round is not started, changed or cancelled on its own', () => {
     render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: false, source_game_id: 'card-1' }} />);
     expect(screen.queryByTestId('creator-edit-link')).toBeNull();
     expect(screen.queryByTestId('creator-delete-link')).toBeNull();
+    expect(screen.queryByTestId('start-scheduled-game')).toBeNull();
     expect(screen.getByTestId('creator-move-link')).toBeInTheDocument();
   });
 

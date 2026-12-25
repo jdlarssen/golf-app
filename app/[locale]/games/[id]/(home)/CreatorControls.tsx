@@ -17,7 +17,8 @@ import { ChevronRightIcon } from '@/components/icons';
  * null for finished, så den kan rendres ubetinget (gated på isCreator av
  * kalleren) i venterommet, hovedvisningen og arrangørvisningen.
  *
- * #2202: «Start runden nå» for scheduled. Utkast får ingen start (#1062).
+ * #2202: «Start runden nå» for scheduled. Utkast får ingen start (#1062), og en
+ * match som leser en annen runde, starter med den (#3174).
  * Tekstene til knappen løses her på serveren: spillsiden har ikke
  * `admin`-namespacet på klienten (#2227).
  */
@@ -29,7 +30,7 @@ export function CreatorControls({
 }: {
   gameId: string;
   status: GameStatus;
-  /** #2480: a round without a stored tee-off has nothing to move. */
+  /** #3174: without a stored tee-off the move page sets the first one. */
   hasTeeOff: boolean;
   /** #3174: a round card and its matches are set up from the cup, so no «Rediger». */
   game: BundleLinks;
@@ -59,21 +60,20 @@ export function CreatorControls({
             </Card>
           </SmartLink>
         )}
-        {status === 'scheduled' && (
+        {status === 'scheduled' && lock !== 'derived_match_locked' && (
           <StartScheduledGameButton
             startAction={startScheduledGameAction.bind(null, gameId, 'game')}
             label={tButtons('startRoundNow')}
             confirmText={tButtons('startRoundConfirm')}
           />
         )}
-        {status === 'scheduled' && hasTeeOff && (
+        {status === 'scheduled' && (
           // #2480: a new day or time, and the group told. A draft has nobody
-          // to tell yet, so it moves in «Rediger»; a cup match made without a
-          // tee-off gets its first one there too.
+          // to tell yet, so it moves in «Rediger».
           <SmartLink href={`/games/${gameId}/flytt`} data-testid="creator-move-link" className="block">
             <Card className="min-h-[44px] flex items-center justify-between transition-colors hover:border-primary/30">
               <span className="text-base font-medium text-text">
-                {t('moveGameLink')}
+                {t(hasTeeOff ? 'moveGameLink' : 'setTeeOffLink')}
               </span>
               <ChevronRightIcon className="shrink-0 text-muted" />
             </Card>

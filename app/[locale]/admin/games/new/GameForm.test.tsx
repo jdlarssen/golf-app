@@ -1796,6 +1796,32 @@ describe('GameForm — #1379 mangel-tekst på edit-scheduled', () => {
   // er en tom tee.
   const NO_OP_UPDATE = async () => {};
 
+  // #3174: a cup match can be made without a start time. Its name is saved
+  // here as it stands; a stored time can still not be cleared.
+  it.each([
+    ['', false],
+    [FUTURE_TEE_OFF, true],
+  ])('a scheduled round stored with tee-off «%s»: with the field empty the save is off: %s', (stored, off) => {
+    render(
+      <GameForm
+        courses={COURSES}
+        players={[makePlayer('u-first', 'Første Spiller')]}
+        initialValues={{
+          name: 'Torsdagsrunden',
+          course_id: 'course-1',
+          tee_box_id: 'tee-1',
+          scheduled_tee_off_at: stored,
+          game_mode: 'stableford',
+          team_size: 1,
+          players: [{ user_id: 'u-first', team_number: null, flight_number: null }],
+        }}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: NO_OP_UPDATE }}
+      />,
+    );
+    if (stored) fireEvent.change(screen.getByTestId('tee-off-time'), { target: { value: '' } });
+    expect((screen.getByRole('button', { name: /lagre endringer/i }) as HTMLButtonElement).disabled).toBe(off);
+  });
+
   it('lenker den deaktiverte lagre-knappen til mangel-teksten', () => {
     const firstPlayer = makePlayer('u-first', 'Første Spiller');
 

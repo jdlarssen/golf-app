@@ -7,7 +7,7 @@ import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { isTeeOffInPast } from '@/lib/games/gamePayload';
 import { isTeeOffMove, movedTeeOffIso } from '@/lib/games/moveGameChoices';
-import { timeInCupSetup } from '@/lib/games/roundBundle';
+import { cupTimeLock } from '@/lib/games/roundBundle';
 import { expectAffected, NoRowsAffectedError } from '@/lib/supabase/affectedRows';
 import { notifyGameMoved } from '@/lib/notifications/notifyGameMoved';
 import { resolveTimeZone } from '@/lib/format/zoneTime';
@@ -27,9 +27,10 @@ import { resolveTimeZone } from '@/lib/format/zoneTime';
  * and lands on «kan ikke redigeres» (trap 2: 0 rows is a refusal, not a
  * success). The matches that read the round move in the same write, and are put
  * back when the round itself had started (#3174): a refusal changes nothing. A
- * match is never moved alone, and a round with matches on it in a draft cup is moved in the cup's
- * setup (`timeInCupSetup`). The same time as before, or a round with no tee-off
- * to move, writes nothing and tells nobody (`isTeeOffMove`).
+ * match is never moved alone, and a round in a cup that is a draft or finished
+ * is not moved here (`cupTimeLock`). The same time as before writes nothing. A round
+ * without a time gets its first one here; that is no move, so nobody is told
+ * (`isTeeOffMove`).
  */
 export async function moveGameAction(gameId: string, formData: FormData) {
   const locale = await getLocale();
@@ -40,13 +41,12 @@ export async function moveGameAction(gameId: string, formData: FormData) {
 
   const { data: current, error: readError } = await supabase
     .from('games')
-    .select('status, scheduled_tee_off_at, timezone, is_round_card, source_game_id, tournaments(status)')
+    .select('status, scheduled_tee_off_at, timezone, source_game_id, tournaments(status)')
     .eq('id', gameId)
     .maybeSingle<{
       status: string;
       scheduled_tee_off_at: string | null;
       timezone: string;
-      is_round_card: boolean;
       source_game_id: string | null;
       tournaments: { status: string } | null;
     }>();
@@ -55,7 +55,8 @@ export async function moveGameAction(gameId: string, formData: FormData) {
   if (!current || current.status !== 'scheduled') {
     redirect({ href: `${detailBase}?error=not_editable`, locale });
   }
-  if (await timeInCupSetup(supabase, gameId, current)) redirect({ href: `${detailBase}?error=card_time_in_setup`, locale });
+  const timeLock = cupTimeLock(current);
+  if (timeLock) redirect({ href: `${detailBase}?error=${timeLock}`, locale });
 
   // #3099: the day and time are on the round's clock, not the browser's.
   const teeOffAt = movedTeeOffIso(
@@ -66,12 +67,8 @@ export async function moveGameAction(gameId: string, formData: FormData) {
   if (!teeOffAt) redirect({ href: `${movePath}?error=invalid`, locale });
   // The shared guard of create and edit (#902), so the three agree.
   if (isTeeOffInPast(teeOffAt)) redirect({ href: `${movePath}?error=in_past`, locale });
-  // The same time, or a round without a tee-off (nothing to move; it gets
-  // its first one in «Rediger», a round card in the cup's setup): no write,
-  // nobody told.
-  if (!isTeeOffMove(current.scheduled_tee_off_at, teeOffAt)) {
-    redirect({ href: detailBase, locale });
-  }
+  const moves = isTeeOffMove(current.scheduled_tee_off_at, teeOffAt);
+  if (current.scheduled_tee_off_at && !moves) redirect({ href: detailBase, locale });
 
   let movedIds: string[];
   try {
@@ -114,6 +111,7 @@ export async function moveGameAction(gameId: string, formData: FormData) {
     redirect({ href: `${detailBase}?error=not_editable`, locale });
   }
 
+  if (!moves) redirect({ href: `${detailBase}?status=tee_off_set`, locale });
   let told = false;
   if (formData.get('notify') === '1') {
     const { notified } = await notifyGameMoved({

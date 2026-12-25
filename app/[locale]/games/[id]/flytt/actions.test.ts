@@ -145,13 +145,29 @@ describe('moveGameAction', () => {
     expect(notifyGameMovedMock).not.toHaveBeenCalled();
   });
 
-  it('a scheduled game without a tee-off has nothing to move: no write, nobody told', async () => {
+  // #3174: a round with matches on it gets its first time here too. It is no
+  // move (`isTeeOffMove`): nobody had an old time, so nobody is told.
+  it('a round without a time gets its first one, with the matches on it; nobody is told', async () => {
     const url = await move({ day: later, time: '10:00', notify: '1' }, [
-      { data: { status: 'scheduled', scheduled_tee_off_at: null }, error: null },
+      { data: { status: 'scheduled', scheduled_tee_off_at: null, tournaments: { status: 'active' } }, error: null },
+      { data: [{ id: GAME }, { id: 'single-1' }, { id: 'single-2' }], error: null },
     ]);
-    expect(url).toBe(`/games/${GAME}`);
-    expect(updates()).toHaveLength(0);
+    expect(url).toBe(`/games/${GAME}?status=tee_off_set`);
+    expect(updates()).toHaveLength(1);
+    expect(supabaseMock.__fromCalls.filter((c) => c.method === 'or').map((c) => c.args)).toEqual([
+      [`id.eq.${GAME},source_game_id.eq.${GAME}`],
+    ]);
     expect(notifyGameMovedMock).not.toHaveBeenCalled();
+  });
+
+  it('a first time refused because the round has started is taken off its matches again', async () => {
+    const url = await move({ day: later, time: '10:00' }, [
+      { data: { status: 'scheduled', scheduled_tee_off_at: null }, error: null },
+      { data: [{ id: 'single-1' }], error: null },
+      { data: [{ id: 'single-1' }], error: null },
+    ]);
+    expect(url).toBe(`/games/${GAME}?error=not_editable`);
+    expect(updates()[1].args[0]).toEqual({ scheduled_tee_off_at: null });
   });
 
   it('refuses a time in the past and a day that is not one, writing nothing', async () => {
@@ -231,6 +247,7 @@ describe('moveGameAction', () => {
   it.each([
     ['draft', `/games/${GAME}?error=card_time_in_setup`, 0],
     ['active', `/games/${GAME}?status=moved`, 1],
+    ['finished', `/games/${GAME}?error=finished_cup_time`, 0],
   ])('a card in a cup that is %s lands on %s (#3174)', async (cupStatus, landing, written) => {
     const read = scheduledAt(soon);
     const url = await move({ day: later, time: '10:00' }, [
@@ -238,23 +255,21 @@ describe('moveGameAction', () => {
       { data: [{ id: GAME }], error: null },
     ]);
     expect(url).toBe(landing);
-    expect(supabaseMock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toEqual(
-      expect.stringMatching(/is_round_card.*tournaments\(status\)/),
-    );
+    expect(supabaseMock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('tournaments(status)');
     expect(updates()).toHaveLength(written);
   });
 
+  // The setup writes every scheduled match of a draft cup, and a finished cup
+  // has its result: a new time would judge a withdrawal over again.
   it.each([
-    ['another match reads it', [{ id: 'back-9' }], `/games/${GAME}?error=card_time_in_setup`, 0],
-    ['nothing reads it', [], `/games/${GAME}?status=moved`, 1],
-  ])('a round in a draft cup when %s (#3174)', async (_when, matches, landing, written) => {
+    ['draft', 'card_time_in_setup'],
+    ['finished', 'finished_cup_time'],
+  ])('an ordinary match in a cup that is %s stays where it is: %s (#3174)', async (cupStatus, code) => {
     const read = scheduledAt(soon);
     const url = await move({ day: later, time: '10:00' }, [
-      { ...read, data: { ...read.data, is_round_card: false, tournaments: { status: 'draft' } } },
-      { data: matches, error: null },
-      { data: [{ id: GAME }], error: null },
+      { ...read, data: { ...read.data, is_round_card: false, tournaments: { status: cupStatus } } },
     ]);
-    expect(url).toBe(landing);
-    expect(updates()).toHaveLength(written);
+    expect(url).toBe(`/games/${GAME}?error=${code}`);
+    expect(updates()).toHaveLength(0);
   });
 });

@@ -1358,6 +1358,9 @@ export function useGameFormState({
   // below combines this with the rest of the validity gates.
   // #2463: «Nå» is a tee-off too, set when the server publishes.
   const hasTeeOff = scheduledTeeOffAt !== '' || teeOffNow;
+  // #3174: a scheduled cup match stored without a tee-off can be saved as it is
+  // (`updateGameInternal` agrees); a stored one can not be cleared.
+  const teeOffMissing = !hasTeeOff && (publishes || !!initialValues?.scheduled_tee_off_at);
   // Client-side inline guard (#928): true only after hydration (hasMounted) so
   // SSR/client HTML agree on the `disabled` prop. False during SSR → no mismatch.
   // «Nå» can never be in the past (#2463).
@@ -2145,7 +2148,7 @@ export function useGameFormState({
     (isRoundRobin
       ? roundRobinAllowancePctValid
       : !hcpAllowanceInPlay(gameMode, shambleScoring) || allowanceValid) &&
-    hasTeeOff &&
+    !teeOffMissing &&
     !teeOffInPast &&
     playersWithUnratedCategory.length === 0 &&
     guestOnly !== 'block';
@@ -2170,7 +2173,7 @@ export function useGameFormState({
   if (!clubChoiceValid) pushMissing('club', tMissing('club'));
   if (courseId === '') pushMissing('course', tMissing('course'));
   if (teeBoxId === '') pushMissing('tee_box', tMissing('teeBox'));
-  if (!hasTeeOff) pushMissing('tee_off', tMissing('teeOffTime'));
+  if (teeOffMissing) pushMissing('tee_off', tMissing('teeOffTime'));
   // A past tee-off is invalid, not "missing", so it does NOT go in missingForPublish
   // (would read "Mangler: tee-off-tid i fortiden"). canPublish already excludes it via
   // `!teeOffInPast`, and BasicsSection shows the inline error at the field (#928).
