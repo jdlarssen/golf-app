@@ -19,7 +19,7 @@
 // teller som runde, men gir ingen egne tall.
 //
 // Ren og I/O-fri (Type A). Mappingen fra snake_case bor i `data/roundHistory.ts`.
-import { computeRoundScore } from '../../../../lib/games/roundScore';
+import { computeRoundScore, strokesBelongToMatches } from '../../../../lib/games/roundScore';
 import type { TeeBoxRatings } from '../../../../lib/games/teeRating';
 import type { HoleRange } from '../../../../lib/scoring/holeSegment';
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
@@ -176,7 +176,7 @@ export function buildHistoryRounds(
     const own = ownRoundScores(mode, scoresByGame.get(game.gameId) ?? [], (s) => s.holeNumber);
     const { brutto, netto } = computeRoundScore(
       hasOwnRoundTotal(mode) ? own.map((s) => s.strokes) : [],
-      game.courseHandicap,
+      strokesBelongToMatches(mode) ? null : game.courseHandicap,
     );
     const perHole = game.courseId ? courses.holesByCourse.get(game.courseId) : undefined;
     return {

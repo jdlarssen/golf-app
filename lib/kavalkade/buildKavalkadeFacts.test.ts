@@ -699,6 +699,28 @@ describe('formtoppen', () => {
     });
   });
 
+  it('takes no netto from a minicup: the strokes belong to the matches (#3199)', () => {
+    const rounds = [
+      game({
+        playedAt: new Date('2026-04-01T08:00:00Z'),
+        players: [player(ME, { holes: flatRound(5), courseHandicap: 10 })], // 90 / 80
+      }),
+      game({
+        gameMode: 'mini_cup',
+        playedAt: new Date('2026-05-01T08:00:00Z'),
+        players: [player(ME, { holes: flatRound(4), courseHandicap: 10 })], // 72, no netto
+      }),
+      game({
+        playedAt: new Date('2026-06-01T08:00:00Z'),
+        players: [player(ME, { holes: flatRound(6), courseHandicap: 10 })], // 108 / 98
+      }),
+    ];
+    expect(build(rounds).personal?.formPeak.season).toEqual({
+      brutto: { start: 90, now: 108, best: 72 },
+      netto: { start: 80, now: 98, best: 80 },
+    });
+  });
+
   it('keeps the earliest window when two stretches are equally good', () => {
     const rounds = ['04', '05', '06', '07'].map((month) =>
       game({
