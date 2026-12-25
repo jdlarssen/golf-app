@@ -8,7 +8,7 @@ import {
 } from '@/lib/stats/achievements';
 import { notify } from '@/lib/notifications/notify';
 import type { CourseHoleRow } from '@/lib/supabase/queryFragments';
-import type { GameMode, ScoringGender } from '@/lib/scoring/modes/types';
+import { cardModeOf, teamBallOnHole, type GameMode, type ScoringGender } from '@/lib/scoring/modes/types';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 
 /**
@@ -90,7 +90,8 @@ export type BragRound = {
  * player's own), `notifyFriendsOfAchievements` (#2800, friends or league) and
  * `notifyEveryoneOfRareShots` (#2894, everyone).
  * Withdrawn players (WD) are left out of `players`: their round is often
- * incomplete and they are out of the ranking. A hole without a course row gets
+ * incomplete and they are out of the ranking. A round card's team-ball holes
+ * (#3174) are nobody's own and are left out of `holes`. A hole without a course row gets
  * par 0, which counts nothing.
  *
  * `null` when a read fails; the failure is logged under `logPrefix`, since
@@ -102,12 +103,13 @@ export async function readBragRound(gameId: string, logPrefix: string): Promise<
   const [gameRes, playersRes, scoresRes] = await Promise.all([
     admin
       .from('games')
-      .select('name, course_id, game_mode, league_round_id, source_game_id')
+      .select('name, course_id, game_mode, mode_config, league_round_id, source_game_id')
       .eq('id', gameId)
       .single<{
         name: string;
         course_id: string | null;
         game_mode: GameMode;
+        mode_config: unknown;
         league_round_id: string | null;
         source_game_id: string | null;
       }>(),
@@ -175,14 +177,18 @@ export async function readBragRound(gameId: string, logPrefix: string): Promise<
   }
 
   const roster = playersRes.data ?? [];
+  const mode = cardModeOf(game.game_mode, game.mode_config);
+  const { name, course_id, game_mode, league_round_id, source_game_id } = game;
   return {
-    game: { ...game, course_id: game.course_id },
+    game: { name, course_id, game_mode, league_round_id, source_game_id },
     rosterIds: roster.map((p) => p.user_id),
     players: roster
       .filter((p) => !p.withdrawn_at)
       .map((player) => ({
         userId: player.user_id,
-        holes: (scoresByUser.get(player.user_id) ?? []).map((s) => {
+        holes: (scoresByUser.get(player.user_id) ?? [])
+          .filter((s) => teamBallOnHole(mode, s.hole_number) === null)
+          .map((s) => {
           const holeRow = holeByNumber.get(s.hole_number);
           return {
             holeNumber: s.hole_number,

@@ -33,7 +33,7 @@ import {
 } from '@/lib/supabase/queryFragments';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import type { ResultSummary } from '@/lib/scoring/resultSummary';
-import type { GameMode, ScoringGender } from '@/lib/scoring/modes/types';
+import { cardModeOf, teamBallOnHole, type GameMode, type ScoringGender } from '@/lib/scoring/modes/types';
 import { toHoleScores } from '@/lib/stats/achievements';
 import { effectiveDate, effectiveYear } from '@/lib/stats/effectiveDate';
 import type {
@@ -56,6 +56,7 @@ type GameRow = {
   id: string;
   name: string;
   game_mode: GameMode;
+  mode_config: unknown;
   scheduled_tee_off_at: string | null;
   ended_at: string | null;
   course_id: string | null;
@@ -115,7 +116,7 @@ export async function loadKavalkadeInput(
       supabase
         .from('game_players')
         .select(
-          'game_id, games!inner(id, name, game_mode, scheduled_tee_off_at, ended_at, course_id, league_round_id, courses(name))',
+          'game_id, games!inner(id, name, game_mode, mode_config, scheduled_tee_off_at, ended_at, course_id, league_round_id, courses(name))',
         )
         .eq('user_id', viewerUserId)
         .is('withdrawn_at', null)
@@ -216,6 +217,7 @@ export async function loadKavalkadeInput(
     const courseHoles = game.course_id
       ? holesByCourse.get(game.course_id)
       : undefined;
+    const cardMode = cardModeOf(game.game_mode, game.mode_config);
 
     const players: KavalkadePlayerRound[] = (
       playersByGame.get(game.id) ?? []
@@ -228,7 +230,10 @@ export async function loadKavalkadeInput(
       courseHandicap: row.course_handicap,
       teamNumber: row.team_number,
       holes: toHoleScores(
-        scoresByGameAndPlayer.get(`${game.id}:${row.user_id}`) ?? [],
+        // #3174: a round card's team-ball holes are nobody's own.
+        (scoresByGameAndPlayer.get(`${game.id}:${row.user_id}`) ?? []).filter(
+          (s) => teamBallOnHole(cardMode, s.hole_number) === null,
+        ),
         courseHoles,
         row.tee_gender,
       ),
@@ -240,6 +245,7 @@ export async function loadKavalkadeInput(
       courseId: game.course_id,
       courseName: game.courses?.name ?? null,
       gameMode: game.game_mode,
+      cardMode,
       year: effectiveYear(game),
       endedAt: game.ended_at ? new Date(game.ended_at) : null,
       playedAt: effectiveDate(game),

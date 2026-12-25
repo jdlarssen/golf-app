@@ -6,12 +6,14 @@
  * (`countRoundAchievements`, the same rule as «Mine tall» and the Kavalkade).
  */
 import type { CourseHoleRow } from '@/lib/supabase/queryFragments';
-import { modeCollapsesToTeamCard, type GameMode, type ScoringGender } from '@/lib/scoring/modes/types';
+import type { CardMode, ScoringGender } from '@/lib/scoring/modes/types';
 import { countRoundAchievements, toHoleScores } from '@/lib/stats/achievements';
+import { isTeamBallRound, ownRoundScores } from '@/lib/stats/ownRoundScores';
 
 export type BirdieGame = {
   id: string;
-  gameMode: GameMode;
+  /** `cardModeOf` of the game: a round card can share a ball on some holes. */
+  gameMode: CardMode;
   courseId: string | null;
   /** A derived game owns no scores; they live on the host game. */
   derived: boolean;
@@ -34,10 +36,10 @@ export type BirdieScore = {
 
 /**
  * Whether a game's rounds count for birdies. A team ball belongs to the team, not the
- * captain who typed it (`modeCollapsesToTeamCard`), and a derived game owns no scores.
+ * captain who typed it (`isTeamBallRound`), and a derived game owns no scores.
  */
 export function countsForBirdies(game: BirdieGame): boolean {
-  return !game.derived && !modeCollapsesToTeamCard(game.gameMode, 18);
+  return !game.derived && !isTeamBallRound(game.gameMode);
 }
 
 /**
@@ -69,7 +71,9 @@ export function tallySeasonBirdies(input: {
     const scores = scoresByPlayer.get(`${player.gameId}:${player.userId}`);
     if (!scores) continue;
     const courseHoles = game.courseId ? input.courseHolesByCourse.get(game.courseId) : undefined;
-    const { birdie } = countRoundAchievements(toHoleScores(scores, courseHoles, player.teeGender));
+    const { birdie } = countRoundAchievements(
+      toHoleScores(ownRoundScores(game.gameMode, scores, (s) => s.hole_number), courseHoles, player.teeGender),
+    );
     if (birdie > 0) birdies.set(player.userId, (birdies.get(player.userId) ?? 0) + birdie);
   }
   return Array.from(birdies.entries());

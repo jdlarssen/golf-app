@@ -34,7 +34,8 @@
 import { computeRoundScore } from '@/lib/games/roundScore';
 import { playerFirstName } from '@/lib/names/playerName';
 import type { ResultSummary } from '@/lib/scoring/resultSummary';
-import { modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
+import type { CardMode, GameMode } from '@/lib/scoring/modes/types';
+import { isTeamBallRound as isTeamCardRound } from '@/lib/stats/ownRoundScores';
 import { countRoundAchievements, type HoleScore } from '@/lib/stats/achievements';
 import { isWinningSummary } from '@/lib/stats/clubStats';
 import {
@@ -98,6 +99,8 @@ export type KavalkadeGame = {
   courseName: string | null;
   /** Spillemodus — avgjør om laget delte én ball (`modeCollapsesToTeamCard`). */
   gameMode: GameMode;
+  /** `cardModeOf` av spillet (#3174); utelatt = `gameMode`. Lagball-hullene er alt ute av `holes`. */
+  cardMode?: CardMode;
   /** Oslo-kalenderåret runden hører til (`effectiveYear`). */
   year: number | null;
   /** `ended_at`. `null` ⇒ frysegrensen kan ikke etterprøves, runden utelates. */
@@ -378,13 +381,13 @@ function withCardNames(game: KavalkadeGame): KavalkadeGame {
 /**
  * Delte hele laget én ball denne runden?
  *
- * Spør repoets egen regel (`modeCollapsesToTeamCard`) i stedet for å føre en
+ * Spør repoets egen regel (`lib/stats/ownRoundScores.ts`) i stedet for å føre en
  * egen liste over formater — den samme regelen hull-siden og `foldTeamRows`
  * bruker for «hvem eier scores-radene her». Hull 18 er spørsmålet: patsome
  * bytter form midtveis, og en runde som ender som foursomes er en lagrunde.
  */
 function isTeamBallRound(game: KavalkadeGame): boolean {
-  return modeCollapsesToTeamCard(game.gameMode, 18);
+  return isTeamCardRound(game.cardMode ?? game.gameMode);
 }
 
 /** Rett år, avsluttet, og avsluttet strengt før frysegrensen. */

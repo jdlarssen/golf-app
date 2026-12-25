@@ -93,6 +93,17 @@ describe('tallySeasonBirdies', () => {
     ).toEqual({});
   });
 
+  it('counts only the own-ball holes on a round card', () => {
+    const teamBall = [{ from: 1, to: 1, format: 'foursomes_matchplay' as const }];
+    expect(
+      tally({
+        games: [game('kort', { gameMode: { mode: 'solo_strokeplay', teamBall } })],
+        players: [player('kort', 'anne')],
+        scores: [score('kort', 'anne', 1, 3), score('kort', 'anne', 2, 2)],
+      }),
+    ).toEqual({ anne: 1 });
+  });
+
   it('does not count a derived game', () => {
     expect(
       tally({

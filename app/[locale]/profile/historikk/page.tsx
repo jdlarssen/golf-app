@@ -61,10 +61,12 @@ import { SmartLink } from '@/components/ui/SmartLink';
 import { KAVALKADE_YEAR, isKavalkadeOpen } from '@/lib/kavalkade/release';
 import { after } from 'next/server';
 import type { ResultSummary } from '@/lib/scoring/resultSummary';
-import type {
-  GameMode,
-  GameModeConfig,
-  ScoringGender,
+import {
+  cardModeOf,
+  sharesBallOnSomeHole,
+  type GameMode,
+  type GameModeConfig,
+  type ScoringGender,
 } from '@/lib/scoring/modes/types';
 import type { AppLocale } from '@/i18n/routing';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
@@ -303,7 +305,11 @@ export default async function HistorikkPage() {
   const ownScoresByGame = new Map<string, readonly ScoreRow[]>(
     sortedGames.map((game) => [
       game.id,
-      ownRoundScores(game.game_mode, scoresByGame.get(game.id) ?? []),
+      ownRoundScores(
+        cardModeOf(game.game_mode, game.mode_config),
+        scoresByGame.get(game.id) ?? [],
+        (s) => s.hole_number,
+      ),
     ]),
   );
 
@@ -313,7 +319,9 @@ export default async function HistorikkPage() {
     const holeCount = gameScores.length;
     const { brutto: bruttoSum, netto: nettoSum } = computeRoundScore(
       gameScores.map((s) => s.strokes),
-      game.course_handicap,
+      // #3174: slagene spilleren får gjelder 18 hull, så et rundekort med
+      // lagball på noen av dem har ingen egen netto.
+      sharesBallOnSomeHole(cardModeOf(game.game_mode, game.mode_config)) ? null : game.course_handicap,
     );
     return { ...game, bruttoSum, nettoSum, holeCount };
   });
@@ -546,7 +554,7 @@ export default async function HistorikkPage() {
                   : null
               }
               teamRoundLabel={
-                isTeamBallRound(game.game_mode) ? tHome('roundTeamBall') : null
+                isTeamBallRound(cardModeOf(game.game_mode, game.mode_config)) ? tHome('roundTeamBall') : null
               }
             />
           );

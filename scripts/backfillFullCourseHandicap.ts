@@ -62,7 +62,7 @@ import {
   roundStart,
 } from '@/lib/games/fullCourseHandicapBackfill';
 import { computePlayerDifferential } from '@/lib/games/persistScoreDifferentials';
-import { modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, sharesBallOnSomeHole, type GameMode } from '@/lib/scoring/modes/types';
 
 const PROD_FLAG = '--prod';
 const WRITE_FLAG = '--write';
@@ -71,6 +71,7 @@ type GameRow = {
   id: string;
   status: string;
   game_mode: string;
+  mode_config: unknown;
   hcp_allowance_pct: number;
   hcp_max_strokes: number | null;
   tee_box_id: string | null;
@@ -142,7 +143,7 @@ async function main() {
       admin
         .from('games')
         .select(
-          'id, status, game_mode, hcp_allowance_pct, hcp_max_strokes, tee_box_id, course_id, started_at, scheduled_tee_off_at, created_at',
+          'id, status, game_mode, mode_config, hcp_allowance_pct, hcp_max_strokes, tee_box_id, course_id, started_at, scheduled_tee_off_at, created_at',
         )
         .in('status', ['active', 'finished'])
         .order('id')
@@ -243,7 +244,7 @@ async function main() {
 
   // ── Step 2: differentials in finished own-ball rounds ───────────────────
   const finishedOwnBall = games.filter(
-    (g) => g.status === 'finished' && !modeCollapsesToTeamCard(g.game_mode as GameMode, 18),
+    (g) => g.status === 'finished' && !sharesBallOnSomeHole(cardModeOf(g.game_mode as GameMode, g.mode_config)),
   );
   const playersByGame = new Map<string, PlayerRow[]>();
   for (const p of players) {

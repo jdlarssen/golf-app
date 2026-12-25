@@ -39,6 +39,7 @@ function game(
   return {
     id,
     game_mode: gameMode,
+    mode_config: null,
     course_id: 'course-1',
     tee_box_id: 'tee-1',
     course_handicap: 18,

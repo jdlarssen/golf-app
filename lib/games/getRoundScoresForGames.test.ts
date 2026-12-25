@@ -17,6 +17,7 @@ function makeSupabase(data: {
     id: string;
     source_game_id: string | null;
     game_mode: GameMode;
+    mode_config?: object;
     hole_from?: number;
     hole_to?: number;
   }[];
@@ -267,5 +268,30 @@ describe('getRoundScoresForGames — team-ball rounds (#2273)', () => {
 
     expect(result.get('solo')).toEqual({ strokes: [5], courseHandicap: null, teamBall: false });
     expect(result.get('scramble')).toEqual({ strokes: [], courseHandicap: null, teamBall: true });
+  });
+
+  it('a round card with team ball on some holes has no brutto or netto', async () => {
+    const strokes = Array.from({ length: 18 }, () => ({ game_id: 'kort', strokes: 5 }));
+    const entry = async (team_ball: { from: number; to: number; format: string }[]) =>
+      (
+        await getRoundScoresForGames(
+          makeSupabase({
+            games: [
+              { id: 'kort', source_game_id: null, game_mode: 'solo_strokeplay', mode_config: { kind: 'solo_strokeplay', team_ball } },
+            ],
+            scores: strokes,
+            game_players: [{ game_id: 'kort', course_handicap: 12 }],
+          }),
+          USER,
+          ['kort'],
+        )
+      ).get('kort');
+    expect(await entry([{ from: 1, to: 9, format: 'greensome_matchplay' }])).toEqual({
+      strokes: [],
+      courseHandicap: null,
+      teamBall: false,
+    });
+    expect((await entry([{ from: 1, to: 18, format: 'greensome_matchplay' }]))?.teamBall).toBe(true);
+    expect((await entry([]))?.strokes).toHaveLength(18);
   });
 });
