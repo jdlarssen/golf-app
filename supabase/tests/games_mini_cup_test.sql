@@ -7,8 +7,9 @@
 -- game_players.team_number. The rules are older than 0281; this file holds
 -- them for the format that leans on them.
 --
--- Fixtures: the rig's active game, turned into a minicup with active_id in
--- seat 1 and flightmate_id in seat 2. admin_id created it.
+-- Fixtures: the rig's game, turned into a planned minicup with active_id in
+-- seat 1 and flightmate_id in seat 2. admin_id created it. Planned, since 0282
+-- locks every seat once a minicup has started.
 --
 -- Every probe and its check are separate statements (#1910).
 -- Depends on 0281. Run via: supabase test db (see supabase/tests/README.md)
@@ -29,7 +30,8 @@ select torny_rls.seed_active_game();
 
 select lives_ok(
   $$ update public.games
-        set game_mode = 'mini_cup', mode_config = '{"kind":"mini_cup","tie":"last_hole_won"}'
+        set game_mode = 'mini_cup', mode_config = '{"kind":"mini_cup","tie":"last_hole_won"}',
+            status = 'scheduled', started_at = null
       where id = torny_rls.game_id() $$,
   'mini_cup is a valid game mode'
 );
