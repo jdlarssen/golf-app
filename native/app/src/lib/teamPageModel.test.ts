@@ -16,6 +16,7 @@ const member = (id: string, status: AppTeamPageMember['status'], isGuest = false
   displayName: id,
   status,
   isGuest,
+  ...(status === 'approved' ? { hasSeat: true as const } : {}),
 });
 
 /** Tegningens lag: du er kaptein, Ola har sagt ja, Kari venter, Per takket nei. */
@@ -89,6 +90,8 @@ describe('«•••»', () => {
     ['venter på svar', member('Kari', 'pending'), ['resend', 'remove']],
     ['med på laget', member('Ola', 'approved'), ['transfer', 'remove']],
     ['en gjest kan ikke bli kaptein (0228)', member('Gjest', 'approved', true), ['remove']],
+    ['sagt ja, men venter på arrangøren og har ikke plass', { ...member('Ola', 'approved'), hasSeat: undefined }, ['remove']],
+    ['satt på laget av arrangøren: ingen meny', { ...member('Ola', 'approved'), seatOnly: true as const }, []],
     ['takket nei: ingen meny, «Bytt med en venn» i stedet', member('Per', 'rejected'), []],
     ['trakk seg', member('Per', 'withdrawn'), []],
   ])('%s', (_label, value, actions) => {

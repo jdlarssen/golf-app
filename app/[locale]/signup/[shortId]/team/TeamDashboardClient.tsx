@@ -47,6 +47,8 @@ type MemberDisplay = {
   turnedDown?: true;
   /** #3192: the organiser gave them the seat; the captain cannot change them. */
   seatOnly?: true;
+  /** #3192: in the round now; only then can they take the captaincy. */
+  hasSeat?: true;
 };
 
 type PersonDisplay = {
