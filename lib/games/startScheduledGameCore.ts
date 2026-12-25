@@ -291,14 +291,15 @@ export async function readStartBlock(
 
 /**
  * The seats a minicup is missing at start (#3199). The organiser's draw stands;
- * a player who joined later gets a free seat, in the order they signed up, and
- * one who withdrew gives theirs up, since a seat two rows claim belongs to nobody in the engine. Only the
- * rows that change, so a retry after a crash goes on where it stopped.
+ * a player without a seat gets a free one, in the order they confirmed, and one
+ * who withdrew gives theirs up, since a seat two rows claim belongs to nobody in
+ * the engine. Only the rows that change, so a retry after a crash goes on where
+ * it stopped.
  */
 function miniCupSeatWrites(roster: readonly StartRosterRow[]) {
   const seated = [
     ...seatMiniCupPlayers(
-      roster.filter((r) => r.withdrawn_at == null).sort(bySignupOrder),
+      roster.filter((r) => r.withdrawn_at == null).sort(byConfirmedOrder),
     ),
     ...roster
       .filter((r) => r.withdrawn_at != null)
@@ -314,10 +315,12 @@ function miniCupSeatWrites(roster: readonly StartRosterRow[]) {
 }
 
 /**
- * The order the players signed up in: `accepted_at`, the unconfirmed last, then
+ * The order the players confirmed in: `accepted_at`, the unconfirmed last, then
  * `user_id`. The same order the flights are suggested in (`FLIGHT_PLAYER_ORDER`).
+ * It is not when they signed up: a player let in from a request has confirmed
+ * only when they open the round (`confirmParticipation`).
  */
-function bySignupOrder(a: StartRosterRow, b: StartRosterRow): number {
+function byConfirmedOrder(a: StartRosterRow, b: StartRosterRow): number {
   const when = (r: StartRosterRow) => (r.accepted_at ? Date.parse(r.accepted_at) : Infinity);
   const [first, second] = [when(a), when(b)];
   if (first !== second) return first - second;

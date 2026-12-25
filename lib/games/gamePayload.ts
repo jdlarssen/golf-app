@@ -2450,7 +2450,8 @@ function validatePatsome(
  *  - `mini_cup_tie`: what decides a match that ends all square
  *  - `player_${i}_team`: the seat, 1–4
  * A choice that is not sent gets the default; one we do not know is refused.
- * Seats that are not sent are filled in the order of the list.
+ * Seats that are not sent are filled in the order of the list, which at create
+ * is the organiser's. An edit leaves them free (`sentMiniCupSeats`).
  *
  * Unlike Wolf and Round Robin the seats are the organiser's, so they are saved
  * here and not drawn at start. A publish with an optional roster runs as
@@ -2472,16 +2473,10 @@ function validateMiniCup(
   const playersResult = parseSoloPlayers(formData, FIXED_COUNT_SLOTS);
   if (!playersResult.ok) return playersResult;
 
-  const seatByUser = new Map<string, number>();
-  for (let i = 0; i < FIXED_COUNT_SLOTS; i++) {
-    const userId = String(formData.get(`player_${i}_id`) ?? '').trim();
-    const raw = String(formData.get(`player_${i}_team`) ?? '').trim();
-    if (!userId || raw === '') continue;
-    const seat = Number(raw);
-    if (!isMiniCupSeat(seat) || [...seatByUser.values()].includes(seat)) {
-      return { ok: false, errorCode: 'bad_team' };
-    }
-    seatByUser.set(userId, seat);
+  const seatByUser = sentMiniCupSeats(formData);
+  const seats = [...seatByUser.values()];
+  if (!seats.every(isMiniCupSeat) || new Set(seats).size !== seats.length) {
+    return { ok: false, errorCode: 'bad_team' };
   }
 
   if (mode === 'publish') {
@@ -2496,6 +2491,21 @@ function validateMiniCup(
     ),
     mode_config: buildMiniCupConfig({ pairing, tie }),
   };
+}
+
+/**
+ * The seats the form sends, by player: the organiser's own draw. An edit saves
+ * these only and leaves the free seats to the start, which gives them out in one
+ * order (`miniCupSeatWrites`).
+ */
+export function sentMiniCupSeats(formData: FormData): Map<string, number> {
+  const seats = new Map<string, number>();
+  for (let i = 0; i < FIXED_COUNT_SLOTS; i++) {
+    const userId = String(formData.get(`player_${i}_id`) ?? '').trim();
+    const seat = String(formData.get(`player_${i}_team`) ?? '').trim();
+    if (userId && seat !== '') seats.set(userId, Number(seat));
+  }
+  return seats;
 }
 
 /** A choice from a closed list: the default when it is not sent, `null` when it is unknown. */

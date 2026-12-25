@@ -1466,6 +1466,47 @@ describe('a format that is off (#3199)', () => {
     expect(writes()).toHaveLength(1);
   });
 
+  it('an edit saves the seats that were drawn, and leaves the free ones for the start', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      { data: { status: 'scheduled', game_mode: 'mini_cup', mode_config: MINI_CUP }, error: null }, // games.select
+      { data: [], error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: ['ola', 'kari', 'nora', 'jon'].map((user_id) => ({ user_id })), error: null }, // insert
+    ]);
+    signIn('admin-1');
+    const { updateScheduledAction } = await import('./actions');
+    const roster = [['ola', ''], ['kari', '3'], ['nora', ''], ['jon', '1']].flatMap(([id, seat], i) => [
+      [`player_${i}_id`, id],
+      [`player_${i}_team`, seat],
+    ]);
+    await expect(
+      updateScheduledAction(
+        'game-1',
+        fd({
+          name: 'Minicupen',
+          course_id: 'c1',
+          tee_box_id: 't1',
+          scheduled_tee_off_at: '2099-06-01T10:00',
+          side_tournament_enabled: 'false',
+          game_mode: 'mini_cup',
+          ...Object.fromEntries(roster),
+        }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+
+    expect(lastRedirect()).toContain('status=updated');
+    const inserted = supabaseMock.__fromCalls
+      .filter((c) => c.table === 'game_players' && c.method === 'insert')
+      .flatMap((c) => c.args[0] as { user_id: string; team_number: number | null; flight_number: number | null }[]);
+    expect(inserted.map((r) => [r.user_id, r.team_number, r.flight_number])).toEqual([
+      ['ola', null, null],
+      ['kari', 3, 1],
+      ['nora', null, null],
+      ['jon', 1, 1],
+    ]);
+  });
+
   it('a stored setup this build cannot read is never saved over', async () => {
     await saveMiniCup({ game_mode: 'mini_cup', mode_config: { ...MINI_CUP, advance: 'sudden_death' } });
     expect(lastRedirect()).toContain('error=mini_cup_setup_unreadable');

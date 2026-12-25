@@ -1278,8 +1278,10 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
 
   // #3199: the seats are the organiser's draw, so a start keeps them and only
   // seats the players who have none (they signed up themselves).
+  const fromCalls = (supabase: unknown) =>
+    (supabase as { __fromCalls: Array<{ method: string; args: unknown[] }> }).__fromCalls;
   const seatWrites = (supabase: unknown) =>
-    (supabase as { __fromCalls: Array<{ method: string; args: unknown[] }> }).__fromCalls
+    fromCalls(supabase)
       .filter(
         (c) =>
           c.method === 'update' &&
@@ -1331,15 +1333,15 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
     ]);
   });
 
-  it('mini_cup: ledige plasser deles ut i den rekkefølgen spillerne meldte seg på', async () => {
-    const signedUp = (userId: string, accepted_at: string | null) => ({ ...rot(userId), accepted_at });
+  it('mini_cup: ledige plasser deles ut etter når spillerne bekreftet, de ubekreftede sist', async () => {
+    const confirmed = (userId: string, accepted_at: string | null) => ({ ...rot(userId), accepted_at });
     // The database gives the rows in any order. Ola and Kari never confirmed,
     // so they come last, by user id.
     const roster = [
-      signedUp('ola', null),
-      signedUp('kari', null),
-      signedUp('per', '2026-12-20T18:00:00.5+00:00'),
-      signedUp('siri', '2026-12-20T18:00:00+00:00'),
+      confirmed('ola', null),
+      confirmed('kari', null),
+      confirmed('per', '2026-12-20T18:00:00.5+00:00'),
+      confirmed('siri', '2026-12-20T18:00:00+00:00'),
     ];
     const supabase = buildSupabaseMock([
       { data: makeRotationGameRow('mini_cup'), error: null },
@@ -1351,7 +1353,7 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
     const result = await startScheduledGame(supabase as never, 'game-id');
     expect(result).toEqual({ ok: true, started: true });
 
-    const calls = (supabase as unknown as { __fromCalls: { method: string; args: unknown[] }[] }).__fromCalls;
+    const calls = fromCalls(supabase);
     const seatOf = new Map<unknown, unknown>();
     calls.forEach((c, i) => {
       if (c.method !== 'update' || !(c.args[0] as object) || !('team_number' in (c.args[0] as object))) return;
