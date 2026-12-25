@@ -572,7 +572,7 @@ describe('#2840: addTeamMemberCore — fill a free seat with a friend', () => {
     data: { id: CAPTAIN_REQUEST_ID, status, team_name: 'Lag A' },
     error: null,
   });
-  const team = (...rows: Array<{ id: string; user_id: string; status: string }>): QueryResult => ({
+  const team = (...rows: Array<{ id: string; user_id: string; status: string; decided_by_user_id?: string }>): QueryResult => ({
     data: rows,
     error: null,
   });
