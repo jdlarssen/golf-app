@@ -93,6 +93,11 @@ function strokeRuleFor(mode: GameMode): StrokeRule {
     case 'greensome_matchplay':
     case 'chapman_matchplay':
     case 'gruesome_matchplay':
+    // Minicup: the strokes follow the match a hole belongs to, so no single
+    // number holds for 18 holes. This is the header's playing handicap; per hole,
+    // read `miniCupStrokesOnHole` (`modes/miniCup.ts`), which gives null on the
+    // finals until both semifinals are decided (#3199).
+    case 'mini_cup':
       return { kind: 'raw' };
     default: {
       // At runtime an unknown mode (older app binary, seed before deploy)

@@ -38,6 +38,8 @@ const EXPECTED: Record<GameMode, boolean> = {
   nines: false,
   round_robin: false,
   acey_deucey: false,
+  // The semifinals and the finals follow singles match play (#3199).
+  mini_cup: true,
   // #2570: shamble and champagne scramble (a shamble variant) take the
   // general percentage too.
   shamble: true,

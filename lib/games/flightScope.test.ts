@@ -716,6 +716,7 @@ describe('flightIsFreeGrouping', () => {
     nines: [1, true],
     round_robin: [1, true],
     acey_deucey: [1, true],
+    mini_cup: [1, true],
     wolf: [1, false],
     best_ball: [2, false],
     texas_scramble: [4, false],

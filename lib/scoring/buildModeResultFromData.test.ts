@@ -6,6 +6,8 @@ import {
 } from './buildModeResultFromData';
 import { buildUniformContext } from './context/buildUniformContext';
 import type { CourseHoleRow, ScoreRow } from '@/lib/supabase/queryFragments';
+import { buildMiniCupConfig } from '@/lib/games/miniCup';
+import type { MiniCupResult } from './modes/miniCup';
 import type { BestBallResult, GameModeConfig } from './modes/types';
 
 // #2228: the format switch has one home outside `server-only`, so the native
@@ -171,5 +173,36 @@ describe('buildModeResultFromData', () => {
       [],
     ) as BestBallResult;
     expect(result.teams.find((t) => t.teamNumber === 1)?.playerIds).toEqual(['p1']);
+  });
+
+  it('finds the minicup finals from the rows of one game (#3199)', () => {
+    const game: GameForScoring = {
+      id: 'game-1',
+      game_mode: 'mini_cup',
+      mode_config: buildMiniCupConfig(),
+      course_id: 'course-1',
+      hole_from: 1,
+      hole_to: 18,
+    };
+    const seated = (id: string, seat: number) => ({ ...player(id, seat), flight_number: 1 });
+    // Seat 1 beats 2 and 3 beats 4 on the front nine; 3 beats 1 and 2 beats 4 on the back.
+    const card = (id: string, front: number, back: number) =>
+      HOLES_18.map((h) => scoreRow(id, h.hole_number, h.hole_number <= 9 ? front : back));
+    const result = buildModeResultFromData(
+      game,
+      // p4's account is deleted midway: the row stays, so the matches keep both sides.
+      [seated('p1', 1), seated('p2', 2), seated('p3', 3), { ...seated('p4', 4), withdrawn_at: '2026-12-25T10:00:00Z' }],
+      HOLES_18,
+      [...card('p1', 4, 5), ...card('p2', 5, 4), ...card('p3', 4, 4), ...card('p4', 5, 5)],
+    ) as MiniCupResult;
+
+    expect(result.kind).toBe('mini_cup');
+    expect(result.matches.map((m) => [m.id, m.winnerUserId])).toEqual([
+      ['sf1', 'p1'],
+      ['sf2', 'p3'],
+      ['final', 'p3'],
+      ['bronze', 'p2'],
+    ]);
+    expect(result.players.map((p) => p.userId)).toEqual(['p3', 'p1', 'p2', 'p4']);
   });
 });

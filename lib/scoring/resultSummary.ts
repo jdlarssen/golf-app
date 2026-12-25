@@ -57,6 +57,15 @@ export function computeResultSummaries(
       break;
     }
 
+    // --- Minicup (#3199): bare plassene som er avgjort ------------------------
+    case 'mini_cup': {
+      const fieldSize = result.players.length;
+      for (const { userId, rank } of result.players) {
+        if (rank !== null) map.set(userId, { kind: 'placement', rank, fieldSize, isTeam: false });
+      }
+      break;
+    }
+
     // --- Lag-strokeplay → placement, isTeam=true ------------------------------
     case 'best_ball': {
       emitTeamPlacements(
