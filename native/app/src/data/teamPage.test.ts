@@ -113,6 +113,16 @@ describe('fetchTeamPage', () => {
     ]);
   });
 
+  it('#3192: en spiller med plass, og en arrangøren har satt på laget, beholder merkene sine', async () => {
+    const ola = { requestId: 'r3', userId: 'u3', displayName: 'Ola', status: 'approved', isGuest: false };
+    respondWith(200, { ...CAPTAIN, members: [{ ...ola, hasSeat: true, seatOnly: true }, { ...ola, hasSeat: 'ja', seatOnly: 1 }] });
+    const result = await teamPage().fetchTeamPage(SHORT_ID);
+    expect(result.ok && result.view.kind === 'captain' && result.view.members).toEqual([
+      { ...ola, hasSeat: true, seatOnly: true },
+      ola,
+    ]);
+  });
+
   it.each([
     [401, {}, 'unauthorized'],
     [404, { error: 'game_not_found' }, 'not_found'],
