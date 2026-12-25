@@ -26,6 +26,7 @@
 //     fra webbens `FoursomesTeeHint` og `PatsomeTeeHint`.
 import { scoredHoleNumbers } from '../../../../lib/games/scoreOwner';
 import { teamScoreOwnerId } from '../../../../lib/games/teamCaptain';
+import { teamDeliveredAt } from '../../../../lib/games/teamDelivered';
 import { foldTeamRows } from '../../../../lib/scoring/context/foldTeamRows';
 import { cardModeOf, rowModeOf, type CardMode, type GameMode, type PatsomeSegment } from '../../../../lib/scoring/modes/types';
 import { strokesForHole } from '../../../../lib/scoring/strokeAllocation';
@@ -57,18 +58,6 @@ export interface TeamCard {
   label: string;
   submittedAt: string | null;
   approvedAt: string | null;
-}
-
-/** Første satte tidsstempel blant medlemmene, eller `null`. */
-function firstStamp(
-  members: readonly RosterEntry[],
-  pick: (entry: RosterEntry) => string | null,
-): string | null {
-  for (const member of members) {
-    const stamp = pick(member);
-    if (stamp != null) return stamp;
-  }
-  return null;
 }
 
 /**
@@ -124,8 +113,8 @@ export function buildTeamCards(
         (id) => nameOf(id).split(' ')[0] ?? '',
         teamName,
       ),
-      submittedAt: firstStamp(members, (entry) => entry.submitted_at),
-      approvedAt: firstStamp(members, (entry) => entry.approved_at),
+      submittedAt: teamDeliveredAt(members),
+      approvedAt: members.find((entry) => entry.approved_at != null)?.approved_at ?? null,
     });
   }
   return cards;

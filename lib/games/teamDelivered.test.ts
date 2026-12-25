@@ -24,7 +24,7 @@ describe('a team is locked when an active player on it has delivered (#3174)', (
 
     const active = team.filter((member) => member.withdrawn_at === null);
     const card: LinkCard = {
-      id: 'g', cupName: 'Cup', group: null, teeOffAt: null, timezone: null, strokeIndexes: [],
+      id: 'g', cupName: 'Cup', group: null, teeOffAt: AT, timezone: 'Europe/Oslo', strokeIndexes: [],
       players: active.map((member, i) => ({
         id: `p${i}`, name: `P${i}`, isGuest: false, delivered: member.submitted_at !== null, pars: Array(18).fill(4), strokes: {},
       })),

@@ -3,7 +3,7 @@
 --
 -- On a hole where the team shares a ball, one row holds the team's strokes. The
 -- screens lock it when any active player on the team has delivered
--- (`teamHasDelivered` in lib/games/teamDelivered.ts). This puts the same rule in the
+-- (`teamDeliveredAt` in lib/games/teamDelivered.ts). This puts the same rule in the
 -- database, for a signed-in client and for the scoring link. A signed-in stroke
 -- does not wait for a delivery that is being written in the same moment, as on a
 -- player's own card; the link does.
@@ -94,7 +94,11 @@ grant execute on function public.team_shares_ball_on_hole(text, jsonb, integer) 
 grant execute on function public.team_has_delivered(uuid, uuid, integer) to authenticated, service_role;
 
 -- ── 3. A signed-in client ───────────────────────────────────────────────────
--- Restrictive: both narrow every policy on scores and grant nothing.
+-- Restrictive: both narrow every policy on scores and grant nothing. The update
+-- rule is a WITH CHECK and not a USING, so Postgres asks in this order: may the
+-- caller write this row, is the phone's clock right (guard_scores_self_update),
+-- and only then has a teammate delivered. A USING would hide the row and skip
+-- the clock. Section 4 reads the policies' names from the error.
 create policy "scores insert not after the team delivered" on public.scores
   as restrictive
   for insert to authenticated
@@ -106,7 +110,8 @@ create policy "scores insert not after the team delivered" on public.scores
 create policy "scores update not after the team delivered" on public.scores
   as restrictive
   for update to authenticated
-  using (
+  using (true)
+  with check (
     not public.team_has_delivered(game_id, user_id, hole_number)
     or public.is_admin()
   );
@@ -114,12 +119,13 @@ create policy "scores update not after the team delivered" on public.scores
 -- ── 4. The app's own way of writing ─────────────────────────────────────────
 -- 0245 plus the answer to a stroke the rule above refuses. The phone cannot read
 -- that lock from the player's own card, which is still open. The all-NULL answer
--- therefore meant «try again» without end, and an unsent stroke holds back the
+-- would mean «try again» without end, and an unsent stroke holds back the
 -- delivery. So this refusal is answered as a stroke that lost to a newer one:
 -- `was_applied` false, what the server has (no strokes when it has no row), and a
 -- stamp 1 ms after the phone's. Every client drops the stroke from its queue and
 -- shows the server's number. The stamp has to be newer than the phone's: with the
--- row's own, older stamp the clients read a refusal and try again.
+-- row's own, older stamp the clients read a refusal and try again. Nothing is
+-- written. Every other refusal gets 0245's answer.
 create or replace function public.upsert_score_if_newer(
   p_game_id uuid,
   p_user_id uuid,
@@ -145,7 +151,6 @@ set search_path = ''
 as $$
 declare
   v_existing public.scores%rowtype;
-  v_own_lock boolean;
   v_team_lock boolean := false;
 begin
   select * into v_existing
@@ -166,10 +171,13 @@ begin
       into game_id, user_id, hole_number, strokes, putts, entered_by,
            client_updated_at, updated_at, was_applied;
     exception when insufficient_privilege then
+      if sqlerrm like '%"scores insert not after the team delivered"%' then
+        v_team_lock := true;
       -- Answer like the UPDATE path only for a locked card. Read as the
       -- caller (security invoker): a row the caller may not see does not
       -- count as locked.
-      v_own_lock := exists (
+      elsif not (
+        exists (
           select 1 from public.game_players gp
            where gp.game_id = p_game_id
              and gp.user_id = p_user_id
@@ -179,14 +187,8 @@ begin
           select 1 from public.games g
            where g.id = p_game_id
              and g.status <> 'active'
-        );
-      -- A statement of its own: a phone whose session has run out comes here as
-      -- anon, which may not call the function. It keeps the policy's own error,
-      -- the one the clients keep a stroke on.
-      if not v_own_lock and auth.uid() is not null then
-        v_team_lock := public.team_has_delivered(p_game_id, p_user_id, p_hole_number);
-      end if;
-      if not (v_own_lock or v_team_lock) then
+        )
+      ) then
         raise;
       end if;
       game_id := null;
@@ -200,29 +202,26 @@ begin
       was_applied := null;
     end;
   elsif p_client_updated_at > v_existing.client_updated_at then
-    update public.scores
-       set strokes = p_strokes,
-           putts = p_putts,
-           entered_by = p_entered_by,
-           client_updated_at = p_client_updated_at,
-           updated_at = now()
-     where scores.game_id = p_game_id
-       and scores.user_id = p_user_id
-       and scores.hole_number = p_hole_number
-    returning scores.game_id, scores.user_id, scores.hole_number, scores.strokes, scores.putts,
-              scores.entered_by, scores.client_updated_at, scores.updated_at, true
-    into game_id, user_id, hole_number, strokes, putts, entered_by,
-         client_updated_at, updated_at, was_applied;
-    -- No row: the policies refused it. The player's own card is asked first; when
-    -- that is the lock, the all-NULL answer stands, as before.
-    v_team_lock := not found
-      and public.team_has_delivered(p_game_id, p_user_id, p_hole_number)
-      and not exists (
-        select 1 from public.game_players gp
-         where gp.game_id = p_game_id
-           and gp.user_id = p_user_id
-           and (gp.submitted_at is not null or gp.withdrawn_at is not null)
-      );
+    begin
+      update public.scores
+         set strokes = p_strokes,
+             putts = p_putts,
+             entered_by = p_entered_by,
+             client_updated_at = p_client_updated_at,
+             updated_at = now()
+       where scores.game_id = p_game_id
+         and scores.user_id = p_user_id
+         and scores.hole_number = p_hole_number
+      returning scores.game_id, scores.user_id, scores.hole_number, scores.strokes, scores.putts,
+                scores.entered_by, scores.client_updated_at, scores.updated_at, true
+      into game_id, user_id, hole_number, strokes, putts, entered_by,
+           client_updated_at, updated_at, was_applied;
+    exception when insufficient_privilege then
+      if sqlerrm not like '%"scores update not after the team delivered"%' then
+        raise;
+      end if;
+      v_team_lock := true;
+    end;
   else
     -- Existing row is newer or equal — return it untouched.
     game_id := v_existing.game_id;

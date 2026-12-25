@@ -853,56 +853,58 @@ describe('drainQueue — a refusal overwrites the stroke only on a confirmed loc
 });
 
 // #3174 (0279): a teammate has delivered, and the team shares a ball on the hole.
-// The player's own card is open, so only the database can say that the stroke is
-// locked. It must leave the queue: an unsent stroke holds back the delivery.
+// The player's own card is open, so the stroke has to leave the queue: an unsent
+// stroke holds back the delivery.
 describe('drainQueue — a stroke refused because a teammate has delivered (#3174)', () => {
-  const OPEN_CARD = { submitted_at: null, withdrawn_at: null, games: { status: 'active' } };
-  /** 0279's answer: the server's strokes, stamped 1 ms after the phone's. */
-  const LOST_TO_LOCK = [
-    { was_applied: false, strokes: 5, putts: 2, entered_by: 'mate', client_updated_at: '2026-12-25T10:00:00.001+00:00', updated_at: '2026-12-25T09:59:00+00:00' },
-  ];
+  /** 0279's answer: what the server has, stamped 1 ms after the phone's. */
+  const LOCKED = {
+    was_applied: false, strokes: 5 as number | null, putts: null, entered_by: 'mate' as string | null,
+    client_updated_at: '2026-12-25T10:00:00.001+00:00', updated_at: '2026-12-25T10:00:00.4+00:00',
+  };
 
-  function database(reply: unknown, teamHasDelivered: unknown) {
-    rpcMock.mockImplementation(async (name) =>
-      name === 'team_has_delivered' ? teamHasDelivered : { data: reply, error: null });
-  }
-
-  beforeEach(() => {
+  async function drain(reply: typeof LOCKED, teamHasDelivered: () => unknown) {
     getSessionMock.mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
     seedScore(4, '2026-12-25T10:00:00.000Z');
+    rpcMock.mockImplementation(async (name) =>
+      name === 'team_has_delivered' ? teamHasDelivered() : { data: [reply], error: null });
+    const { drainQueue } = await import('./syncWorker');
+    return drainQueue();
+  }
+
+  afterEach(() => {
+    rpcMock.mockReset();
   });
 
   it.each([
-    ['the answer 0279 gives', LOST_TO_LOCK],
-    ['a plain refusal', REFUSED_REPLY_FIXTURE],
-  ])('%s: the server\'s number is back, and the banner explains the lock', async (_label, reply) => {
-    database(reply, { data: true, error: null });
-    maybeSingleMock.mockResolvedValueOnce({ data: SERVER_ROW, error: null });
-    maybeSingleMock.mockResolvedValueOnce({ data: OPEN_CARD, error: null });
-
-    const { drainQueue } = await import('./syncWorker');
-    const res = await drainQueue();
+    ['the server has a number', 5, 'mate'],
+    ['the server has no row', null, 'u1'],
+  ])('%s: settled on the first try, and the notice says why', async (_label, strokes, enteredBy) => {
+    const res = await drain({ ...LOCKED, strokes, entered_by: enteredBy }, () => ({ data: true, error: null }));
 
     expect(rpcMock).toHaveBeenCalledWith('team_has_delivered', { p_game_id: 'g1', p_player: 'u1', p_hole: 5 });
-    expect(fake.scores.get(ID)).toMatchObject({ strokes: 5, clientUpdatedAt: SERVER_ROW.client_updated_at });
-    expect(fake.syncQueue.get(ID)).toMatchObject({ lastError: REFUSED_WRITE_ERROR, abandonedAt: expect.any(String) });
-    expect(fake.conflicts.size).toBe(0);
-    expect(res).toMatchObject({ abandoned: 1, errored: 0, rejected: 0 });
+    expect(fake.scores.get(ID)!.strokes).toBe(strokes);
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ teamDelivered: true });
+    expect(res).toMatchObject({ abandoned: 0, errored: 0, rejected: 1 });
   });
 
   it.each([
-    ['no teammate has delivered', { data: false, error: null }],
-    ['the question gets no answer', { data: null, error: { message: 'Failed to fetch' } }],
-  ])('%s: a newer number from another phone wins as before', async (_label, answer) => {
-    database(LOST_TO_LOCK, answer);
+    ['no teammate has delivered', () => ({ data: false, error: null })],
+    ['a database without the function', () => ({ data: null, error: { message: 'Could not find the function' } })],
+    ['no network', () => { throw new TypeError('Failed to fetch'); }],
+  ])('%s: the usual notice', async (_label, answer) => {
+    await drain(LOCKED, answer);
 
-    const { drainQueue } = await import('./syncWorker');
-    const res = await drainQueue();
-
-    expect(fake.scores.get(ID)!.strokes).toBe(5);
     expect(fake.syncQueue.has(ID)).toBe(false);
-    expect(fake.conflicts.size).toBe(1);
-    expect(res).toMatchObject({ abandoned: 0, rejected: 1 });
+    expect(fake.conflicts.get(ID)).toMatchObject({ serverStrokes: 5 });
+    expect(fake.conflicts.get(ID)).not.toHaveProperty('teamDelivered');
+  });
+
+  it('an answer without entered_by keeps the name on the phone', async () => {
+    await drain({ ...LOCKED, entered_by: null }, () => ({ data: true, error: null }));
+
+    expect(fake.scores.get(ID)).toMatchObject({ strokes: 5, enteredBy: 'u1' });
+    expect(fake.syncQueue.has(ID)).toBe(false);
   });
 });
 

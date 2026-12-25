@@ -11,7 +11,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(39);
+select plan(44);
 
 \ir fixtures/rls_helpers.psql
 
@@ -75,6 +75,19 @@ select is(
   (select strokes from public.scores
     where game_id = torny_rls.game_id() and user_id = torny_rls.active_id() and hole_number = 1),
   3, 'the row on the server is as it was');
+-- A reply without entered_by stops the whole queue on the phone.
+select results_eq(
+  format($q$select a.entered_by, b.entered_by is not null
+              from public.upsert_score_if_newer(%1$L, %2$L, 3, 5, %2$L, now()) a,
+                   public.upsert_score_if_newer(%1$L, %2$L, 1, 5, %2$L, now() + interval '1 second') b$q$,
+         torny_rls.game_id(), torny_rls.active_id()),
+  format($q$values (%L::uuid, true)$q$, torny_rls.active_id()),
+  'the answer says who entered the stroke, also when the server has no row');
+select throws_ok(
+  format($q$select * from public.upsert_score_if_newer(%1$L, %2$L, 1, 5, %2$L, now() + interval '1 hour')$q$,
+         torny_rls.game_id(), torny_rls.active_id()),
+  '42501', 'client_updated_at too far in the future — possible LWW poisoning attempt (scores.client_updated_at)',
+  'a phone with a wrong clock is told so before the team is asked');
 select is(
   (select was_applied from public.upsert_score_if_newer(
      torny_rls.game_id(), torny_rls.active_id(), 11, 6, torny_rls.active_id(), now() + interval '1 second')),
@@ -89,12 +102,41 @@ select ok(not torny_rls.try_insert_score(torny_rls.active_id(), 4), 'the organis
 select ok(not torny_rls.try_update_score(torny_rls.active_id(), 1), 'also for a correction');
 select ok(torny_rls.try_insert_score(torny_rls.active_id(), 12), 'and writes on an own-ball hole');
 
+-- May read the round, but not write in it: the answers from before the rule.
+select torny_rls.as_user(torny_rls.withdrawn_id());
+select throws_ok(
+  format($q$select * from public.upsert_score_if_newer(%L, %L, 8, 5, %L, now())$q$,
+         torny_rls.game_id(), torny_rls.active_id(), torny_rls.withdrawn_id()),
+  '42501', 'new row violates row-level security policy for table "scores"',
+  'without the right to write, a first stroke gets the policy''s own error');
+select results_eq(
+  format($q$select strokes, was_applied from public.upsert_score_if_newer(%L, %L, 1, 5, %L, now() + interval '1 second')$q$,
+         torny_rls.game_id(), torny_rls.active_id(), torny_rls.withdrawn_id()),
+  $q$values (null::int, null::boolean)$q$,
+  'and a correction gets the empty answer');
+
 select torny_rls.as_user(torny_rls.flightmate_id());
 select ok(torny_rls.try_insert_score(torny_rls.flightmate_id(), 2), 'the other team keeps its shared hole open');
 
 select torny_rls.as_user(torny_rls.admin_id());
 select ok(torny_rls.try_insert_score(torny_rls.active_id(), 5), 'a global admin passes, as on a delivered card');
 select ok(torny_rls.try_update_score(torny_rls.active_id(), 5), 'also for a correction');
+
+-- ── The player's own card is delivered too ──────────────────────────────────
+select torny_rls.as_service();
+update public.game_players set submitted_at = now()
+ where game_id = torny_rls.game_id() and user_id = torny_rls.active_id();
+select torny_rls.as_user(torny_rls.active_id());
+select results_eq(
+  format($q$select a.was_applied, b.was_applied
+              from public.upsert_score_if_newer(%1$L, %2$L, 3, 5, %2$L, now()) a,
+                   public.upsert_score_if_newer(%1$L, %2$L, 1, 5, %2$L, now() + interval '1 second') b$q$,
+         torny_rls.game_id(), torny_rls.active_id()),
+  $q$values (null::boolean, null::boolean)$q$,
+  'the empty answer, as on any delivered card');
+select torny_rls.as_service();
+update public.game_players set submitted_at = null
+ where game_id = torny_rls.game_id() and user_id = torny_rls.active_id();
 
 -- ── The scoring link ────────────────────────────────────────────────────────
 select torny_rls.as_service();

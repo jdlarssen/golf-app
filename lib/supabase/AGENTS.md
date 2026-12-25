@@ -179,7 +179,9 @@ Helper functions er `SECURITY DEFINER` for å unngå rekursjons-feller.
 ## Lagets slag låses når én på laget har levert (0279)
 
 - På et hull der laget deler én ball, tar databasen ikke imot slag for laget når en aktiv makker har levert. Det gjelder vanlig føring, arrangøren og føringslenken. Global admin slipper gjennom, som på et levert kort.
-- Regelen er `team_has_delivered`. To restriktive policyer på `scores` og `save_scoring_link_strokes` spør den.
+- Regelen er `team_has_delivered`. To restriktive policyer på `scores` og `save_scoring_link_strokes` spør den. Den svarer nei til en som ikke får lese runden.
+- `upsert_score_if_newer` kjenner avslaget på policynavnet i feilen, og svarer som om et nyere tall vant. Endrer du navnet på en av de to policyene, må funksjonen endres i samme migrasjon.
+- Oppdateringsregelen er en `WITH CHECK`, ikke en `USING`: da sier `guard_scores_self_update` fra om feil klokke først.
 - Hvilke hull som deles, har to hjem som endres sammen: `team_shares_ball_on_hole` i databasen og `modeCollapsesToTeamCard` i `lib/scoring/modes/types.ts`. `lib/scoring/modes/teamBallDbRule.test.ts` holder dem like.
 - Fasit: `supabase/tests/team_card_locked_when_one_delivers_test.sql`.
 

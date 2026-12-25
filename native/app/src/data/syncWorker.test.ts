@@ -950,52 +950,60 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
     jest.useRealTimers();
   });
 
-  const SERVER_ROW = {
-    strokes: 6, putts: null, entered_by: MATE,
-    client_updated_at: '2026-08-30T09:59:00+00:00', updated_at: '2026-08-30T09:59:01+00:00',
-  };
+  /** Svaret 0279 gir: det serveren har, stemplet 1 ms etter telefonens. */
+  const LOCKED = { was_applied: false, strokes: 6 as number | null, putts: null, entered_by: MATE as string | null, updated_at: FROZEN };
 
-  async function drain(reply: (sentAt: string) => unknown, teamHasDelivered: unknown) {
-    const { supabase, queryStub, routeFrom } = mocks();
+  async function drain(reply: typeof LOCKED, teamHasDelivered: unknown) {
+    const { supabase } = mocks();
     await typeStroke(4);
     supabase.rpc.mockImplementation(async (name: string, args: { p_client_updated_at: string }) =>
       name === 'team_has_delivered'
         ? teamHasDelivered
-        : { data: reply(args.p_client_updated_at), error: null });
-    routeFrom({
-      scores: [queryStub({ data: SERVER_ROW, error: null })],
-      game_players: [queryStub({ data: { submitted_at: null, withdrawn_at: null, games: { status: 'active' } }, error: null })],
-    });
+        : {
+            data: [{ ...reply, client_updated_at: new Date(Date.parse(args.p_client_updated_at) + 1).toISOString() }],
+            error: null,
+          });
     const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
     const result = await drainQueue('test');
-    const { getDb, getScore, listQueue, scoreKey } = require('./db') as Db;
+    const { getDb, getScore, listConflictsForGame, listQueue, scoreKey } = require('./db') as Db;
     const db = await getDb();
-    return { supabase, result, score: await getScore(db, scoreKey(GAME, ME, 1)), queue: await listQueue(db) };
+    return {
+      supabase,
+      result,
+      score: await getScore(db, scoreKey(GAME, ME, 1)),
+      queue: await listQueue(db),
+      conflicts: await listConflictsForGame(db, GAME),
+    };
   }
 
-  /** Svaret 0279 gir: serverens tall, stemplet 1 ms etter telefonens. */
-  const lostToLock = (sentAt: string) => [
-    { ...SERVER_ROW, client_updated_at: new Date(Date.parse(sentAt) + 1).toISOString(), was_applied: false },
-  ];
-
   it.each([
-    ['svaret fra 0279', lostToLock],
-    ['et rent avslag', () => REFUSED_REPLY_FIXTURE],
-  ])('%s: serverens tall er tilbake, og banneret forklarer låsen', async (_label, reply) => {
-    const { supabase, result, score, queue } = await drain(reply, { data: true, error: null });
+    ['serveren har et tall', 6, MATE],
+    ['serveren har ingen rad', null, ME],
+  ])('%s: gjort opp ved første forsøk, og varselet sier hvorfor', async (_label, strokes, enteredBy) => {
+    const { supabase, result, score, queue, conflicts } = await drain(
+      { ...LOCKED, strokes, entered_by: enteredBy },
+      { data: true, error: null },
+    );
 
     expect(supabase.rpc).toHaveBeenCalledWith('team_has_delivered', { p_game_id: GAME, p_player: ME, p_hole: 1 });
-    expect(score).toMatchObject({ strokes: 6, clientUpdatedAt: SERVER_ROW.client_updated_at });
-    expect(queue[0]).toMatchObject({ lastError: REFUSED_WRITE_ERROR, abandonedAt: expect.any(String) });
-    expect(result).toMatchObject({ abandoned: 1, errored: 0, rejected: 0 });
+    expect(score!.strokes).toBe(strokes);
+    expect(queue).toHaveLength(0);
+    expect(conflicts).toMatchObject([{ teamDelivered: true }]);
+    expect(result).toMatchObject({ abandoned: 0, errored: 0, rejected: 1 });
   });
 
-  it('ingen makker har levert: et nyere tall fra en annen telefon vinner som før', async () => {
-    const { result, score, queue } = await drain(lostToLock, { data: false, error: null });
+  it('ingen makker har levert: et nyere tall fra en annen telefon gir det vanlige varselet', async () => {
+    const { queue, conflicts } = await drain(LOCKED, { data: false, error: null });
 
-    expect(score).toMatchObject({ strokes: 6 });
     expect(queue).toHaveLength(0);
-    expect(result).toMatchObject({ abandoned: 0, rejected: 1 });
+    expect(conflicts).toMatchObject([{ serverStrokes: 6, teamDelivered: undefined }]);
+  });
+
+  it('et svar uten entered_by stopper ikke køen', async () => {
+    const { score, queue } = await drain({ ...LOCKED, entered_by: null }, { data: true, error: null });
+
+    expect(score).toMatchObject({ strokes: 6, enteredBy: ME });
+    expect(queue).toHaveLength(0);
   });
 });
 
