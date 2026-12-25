@@ -1,0 +1,171 @@
+import { getLocale, getTranslations } from 'next-intl/server';
+import { notFound } from 'next/navigation';
+import type { AppLocale } from '@/i18n/routing';
+import { AdminShell } from '@/components/ui/AdminShell';
+import { Banner } from '@/components/ui/Banner';
+import { Card } from '@/components/ui/Card';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { SubmitButton } from '@/components/ui/SubmitButton';
+import { TopBar } from '@/components/ui/TopBar';
+import { requireAdmin } from '@/lib/admin/auth';
+import { loadAdminSurvey, type AdminSurvey } from '@/lib/league/leagueSurveyStore';
+import { LEAGUE_SURVEY, SURVEY_OPEN_DAYS } from '@/lib/league/survey';
+import { buildSurveyResults } from '@/lib/league/surveyResults';
+import { getAdminClient } from '@/lib/supabase/admin';
+import { getServerClient } from '@/lib/supabase/server';
+import { first } from '@/lib/url/searchParams';
+import { isUuid } from '@/lib/url/isUuid';
+import { remindLeagueSurveyAction, sendLeagueSurveyAction } from './actions';
+import { SurveyResults } from './SurveyResults';
+
+type Params = Promise<{ id: string }>;
+type SearchParams = Promise<Record<'notice' | 'count' | 'error', string | string[] | undefined>>;
+type T = Awaited<ReturnType<typeof getTranslations<'adminLeagueSurvey'>>>;
+
+/** What the last tap did, from the codes `actions.ts` puts in the URL. */
+function Outcome({ params, t }: { params: Awaited<SearchParams>; t: T }) {
+  const notice = first(params.notice);
+  const error = first(params.error);
+  const count = Number(first(params.count));
+  const text =
+    (notice === 'sent' || notice === 'reminded') && Number.isInteger(count)
+      ? t(`notices.${notice}`, { count })
+      : error && t.has(`errors.${error}` as Parameters<T>[0])
+        ? t(`errors.${error}` as Parameters<T>[0])
+        : null;
+  if (text === null) return null;
+  return (
+    <div className="mb-4">
+      <Banner tone={notice ? 'success' : 'error'} testId="survey-outcome">
+        {text}
+      </Banner>
+    </div>
+  );
+}
+
+/** Before it is sent: who gets it, the button, and the questions. */
+function BeforeSending({ leagueId, view, t, tSurvey }: {
+  leagueId: string;
+  view: AdminSurvey;
+  t: T;
+  tSurvey: Awaited<ReturnType<typeof getTranslations<'leagueSurvey'>>>;
+}) {
+  const count = view.recipients;
+  const blocked = view.leagueStatus === 'draft' ? 'notStarted' : count === 0 ? 'noRecipients' : null;
+  return (
+    <>
+      <Card className="mb-7">
+        {blocked ? (
+          <p className="text-[15px] leading-normal text-muted" data-testid="survey-blocked">
+            {t(blocked)}
+          </p>
+        ) : (
+          <form action={sendLeagueSurveyAction}>
+            <input type="hidden" name="league_id" value={leagueId} />
+            <p className="mb-4 text-[15px] leading-normal text-text">
+              {t('sendBody', { count, days: SURVEY_OPEN_DAYS })}
+            </p>
+            <SubmitButton className="w-full" pendingLabel={t('sending')} data-testid="survey-send">
+              {t('sendButton', { count })}
+            </SubmitButton>
+          </form>
+        )}
+      </Card>
+      <h2 className="mb-3 font-sans text-xs font-semibold text-muted">{t('questionsHeading')}</h2>
+      <Card className="px-5 py-2 sm:px-5 sm:py-2">
+        <ol className="divide-y divide-border">
+          {LEAGUE_SURVEY.questions.map((q) => (
+            <li key={q.key} className="flex gap-3 py-3 text-sm text-text">
+              <span className="flex-1">{tSurvey(`questions.${q.key}`)}</span>
+              <span className="whitespace-nowrap text-[13px] leading-5 text-muted">
+                {q.kind === 'scale' ? `${q.min}–${q.max}` : t(`kinds.${q.kind}`)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </Card>
+    </>
+  );
+}
+
+/** After: how many have answered, the deadline, and the one reminder. */
+function AfterSending({ leagueId, view, survey, t }: {
+  leagueId: string;
+  view: AdminSurvey;
+  survey: NonNullable<AdminSurvey['survey']>;
+  t: T;
+}) {
+  const { closesAt, isOpen, remindedAt } = survey;
+  const canRemind = isOpen && remindedAt === null && view.answered < view.recipients;
+  return (
+    <Card className="mb-7">
+      <h2 className="font-serif text-2xl font-medium leading-[1.3] tracking-tight text-text" data-testid="survey-answered">
+        {t('answered', { answered: view.answered, total: view.recipients })}
+      </h2>
+      <p className="mt-1 text-sm text-muted">
+        {t(isOpen ? 'openUntil' : 'closedOn', { closesAt: Date.parse(closesAt) })}
+      </p>
+      {canRemind && (
+        <form action={remindLeagueSurveyAction} className="mt-4">
+          <input type="hidden" name="league_id" value={leagueId} />
+          <SubmitButton variant="secondary" className="w-full" pendingLabel={t('sending')} data-testid="survey-remind">
+            {t('remindButton')}
+          </SubmitButton>
+          <p className="mt-2.5 text-[13px] leading-normal text-muted">{t('remindHelp')}</p>
+        </form>
+      )}
+      {remindedAt !== null && (
+        <p className="mt-1 text-sm text-muted" data-testid="survey-reminded">
+          {t('remindedOn', { sentAt: Date.parse(remindedAt) })}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * /admin/liga/[id]/sporreskjema (#3044): the global admin sends the
+ * questionnaire to a league's players, reminds once, and reads the answers per
+ * question. Never who answered what: the database does not know.
+ */
+export default async function AdminLeagueSurveyPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
+  const { id: leagueId } = await params;
+  await requireAdmin(await getServerClient());
+  if (!isUuid(leagueId)) notFound();
+  const view = await loadAdminSurvey(getAdminClient(), leagueId);
+  if (!view) notFound();
+  const [t, tSurvey, locale, outcome] = await Promise.all([
+    getTranslations('adminLeagueSurvey'),
+    getTranslations('leagueSurvey'),
+    getLocale() as Promise<AppLocale>,
+    searchParams,
+  ]);
+
+  return (
+    <AdminShell>
+      <TopBar backHref={`/admin/liga/${leagueId}`} kicker={view.leagueName} kickerOneLine />
+      <PageHeader title={t('pageTitle')} />
+      <Outcome params={outcome} t={t} />
+      {view.survey ? (
+        <>
+          <AfterSending leagueId={leagueId} view={view} survey={view.survey} t={t} />
+          <h2 className="mb-3 font-sans text-xs font-semibold text-muted">{t('answersHeading')}</h2>
+          <SurveyResults
+            results={view.answers.length === 0 ? [] : buildSurveyResults(view.answers)}
+            t={t}
+            tSurvey={tSurvey}
+            locale={locale}
+          />
+        </>
+      ) : (
+        <BeforeSending leagueId={leagueId} view={view} t={t} tSurvey={tSurvey} />
+      )}
+    </AdminShell>
+  );
+}
