@@ -38,6 +38,7 @@ let db: {
   after: QueryResponse;
 };
 let notificationReads = 0;
+let scoresGame = GAME_ID;
 
 function player(user_id: string, overrides: Partial<Omit<PlayerRow, 'user_id'>> = {}): PlayerRow {
   return {
@@ -60,6 +61,7 @@ function respond(op: QueryOp): QueryResponse {
   }
   if (op.table === 'game_players' && op.kind === 'select') return { data: db.players };
   if (op.table === 'scores') {
+    if (op.filters.find((f) => f.column === 'game_id')?.value !== scoresGame) return { data: [] };
     const [from, to] = op.range ?? [0, db.scores.length];
     return { data: db.scores.slice(from, to + 1) };
   }
@@ -90,6 +92,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   fake.reset();
   notificationReads = 0;
+  scoresGame = GAME_ID;
   db = {
     game: {
       id: GAME_ID,
@@ -109,6 +112,13 @@ beforeEach(() => {
 });
 
 describe('sendMissingScoreReminders', () => {
+  it('a match on a cup round: the gap and the reminder are on the round, where the strokes are (#3174)', async () => {
+    db.game = { ...db.game, source_game_id: 'card-1' };
+    scoresGame = 'card-1';
+    expect(await sendMissingScoreReminders(GAME_ID, ['tore'])).toEqual({ ok: true, reminded: 1 });
+    expect(senderMock.mock.calls[0][0]).toMatchObject({ game: { id: 'card-1' }, holes: [10] });
+  });
+
   it.each([
     ['the game is gone', () => { db.game = null; }, 'not_found'],
     ['the game is not active', () => { db.game = { ...db.game!, status: 'finished' }; }, 'not_active'],
