@@ -234,7 +234,19 @@ describe('publishGame', () => {
       expect(logged).toHaveBeenCalled();
     });
 
-    it('sideturneringen lagres med kategoriene som trenger 18 hull, slått av', async () => {
+    it('står ikke banen der lenger, svarer lagringen med feil', async () => {
+      const { queryStub, routeFrom, stepArgs } = mocks();
+      const insert = queryStub({ data: null, error: { code: '23503', message: 'violates foreign key constraint' } });
+      routeFrom({
+        formats: [queryStub({ data: { slug: 'singles_matchplay' }, error: null })],
+        courses: [queryStub({ data: null, error: null })],
+        games: [insert],
+      });
+      expect(await publish(match)).toMatchObject({ ok: false, error: 'db_game' });
+      expect(stepArgs(insert, 'insert')[0]![0]).toMatchObject(backNine);
+    });
+
+    it('sideturneringen lagres med kategoriene som ikke teller over ni hull, slått av', async () => {
       const { queryStub, routeFrom, stepArgs } = mocks();
       const insert = queryStub(GAME_ROW);
       routeFrom({

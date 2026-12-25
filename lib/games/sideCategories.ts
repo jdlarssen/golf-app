@@ -1,11 +1,11 @@
 /**
  * What the side tournament counts in a round that is not 18 holes (#3198): only
- * the hole contests, longest drive and closest to the pin. The other categories
- * are defined over fixed holes («best netto 18», the back nine, the par kings),
- * so a match over nine holes would list points nobody can win. One rule for the
- * save (`sideTournamentPayload.ts`), the result, the rules panel, the web and the
- * app. The result reads through it too, for rounds that were not saved by it: a
- * cup's halves and the ones from before.
+ * the hole contests, longest drive and closest to the pin. That is a choice, for
+ * a side tournament that is easy to explain. Some of the others have no meaning
+ * over nine holes («best netto 18»), and some would work (hole winner, most
+ * birdies). One rule for the save (`sideTournamentPayload.ts`), the result, the
+ * rules panel, the web and the app. The result reads through it too, for rounds
+ * that were not saved by it: a cup's halves and the ones from before.
  */
 
 import { isFullRound, type HoleRange } from '../scoring/holeSegment';
@@ -28,4 +28,20 @@ export function hasSideTournament(
   range: HoleRange,
 ): boolean {
   return side.enabled && (isFullRound(range) || side.ldCount + side.ctpCount > 0);
+}
+
+/** Switched on, but nothing counts: the round is saved without a side tournament, so the form says so. */
+export function sideTournamentNeedsContest(
+  side: { enabled: boolean; ldCount: number; ctpCount: number },
+  range: HoleRange,
+): boolean {
+  return side.enabled && !hasSideTournament(side, range);
+}
+
+/** The longest drive count when the organiser switches it on: 1 where nothing would count otherwise. */
+export function ldCountWhenSwitchedOn<Count extends number>(
+  side: { ldCount: Count; ctpCount: number },
+  range: HoleRange,
+): Count | 1 {
+  return sideTournamentNeedsContest({ ...side, enabled: true }, range) ? 1 : side.ldCount;
 }

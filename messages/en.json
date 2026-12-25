@@ -1290,6 +1290,7 @@
         "sideCtpHoleLabelNumbered": "Hole for closest to the pin {position}",
         "sideHoleLater": "Choose hole later",
         "sideHoleOption": "Hole {hole}",
+        "sideNeedsContest": "Choose at least one of them. Otherwise there is no side tournament.",
         "sideHoleNote": "If you choose a hole, the flight reports in on it. Without one, you pick the winner when the round is finished."
       },
       "registration": {

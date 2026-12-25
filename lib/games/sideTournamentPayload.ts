@@ -24,7 +24,7 @@ export type SideTournamentPayload = {
   /**
    * Skrives til `games.side_disabled_categories`. Arrangøren velger ikke
    * kategorier (#1139), så lista er tom for en hel runde (Full pakke). En kortere
-   * runde får kategoriene som trenger 18 hull (#3198): app-bygg som alt er
+   * runde får kategoriene som ikke teller der (#3198): app-bygg som alt er
    * installert, leser kolonnen og kjenner ikke regelen. Lista regnes på nytt ved
    * hver lagring, så en runde som går tilbake til 18 hull, får den tom igjen.
    */

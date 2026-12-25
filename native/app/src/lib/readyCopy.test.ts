@@ -102,6 +102,7 @@ describe('paritet med messages/no.json', () => {
     expect(SHEET_FIELDS.sideTournamentDesc).toBe(basics.sideTournamentDesc);
     expect(SHEET_FIELDS.sideLdLegend).toBe(basics.sideLdLegend);
     expect(SHEET_FIELDS.sideCtpLegend).toBe(basics.sideCtpLegend);
+    expect(SHEET_FIELDS.sideNeedsContest).toBe(basics.sideNeedsContest);
   });
 
   it('«Plasser og frist»', () => {

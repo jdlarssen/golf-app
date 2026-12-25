@@ -58,6 +58,7 @@ import { FoldLine } from './FoldLine';
 import { ChoiceCards, Chips, Field, ToggleRow } from './primitives';
 import { SegmentedControl } from './SegmentedControl';
 import { FULL_ROUND, type HoleRange } from '../../../../../lib/scoring/holeSegment';
+import { ldCountWhenSwitchedOn, sideTournamentNeedsContest } from '../../../../../lib/games/sideCategories';
 import { SideHoleRow, SideHoleSheet, type SideHoleSlot } from './SideHolePicker';
 import { SIDE_HOLE_TEXT, type SideHoleCategory } from '../../lib/createGameCopy';
 import { SHEET_FIELDS } from '../../lib/readyCopy';
@@ -189,6 +190,11 @@ export function SetupStep({
         ))}
       </View>
     ) : null;
+  const sideSetup = {
+    enabled: common.sideTournamentEnabled,
+    ldCount: common.sideLdCount,
+    ctpCount: common.sideCtpCount,
+  };
   const sideHoleNote = (
     <Text style={[styles.sideHoleNote, { color: colors.muted }]} testID="create-side-hole-note">
       {SIDE_HOLE_TEXT.note}
@@ -739,7 +745,12 @@ export function SetupStep({
           label={SHEET_FIELDS.sideTournamentTitle}
           hint={SHEET_FIELDS.sideTournamentDesc}
           value={common.sideTournamentEnabled}
-          onChange={(sideTournamentEnabled) => onCommon({ sideTournamentEnabled })}
+          onChange={(sideTournamentEnabled) =>
+            onCommon({
+              sideTournamentEnabled,
+              ...(sideTournamentEnabled && { sideLdCount: ldCountWhenSwitchedOn(sideSetup, holeRange) }),
+            })
+          }
         />
       ) : null}
 
@@ -762,6 +773,15 @@ export function SetupStep({
             />
             {holeRows('closest_to_pin', common.sideCtpCount, common.sideCtpHoles)}
             {common.sideCtpCount > 0 ? sideHoleNote : null}
+            {sideTournamentNeedsContest(sideSetup, holeRange) ? (
+              <Text
+                style={[styles.sideHoleNote, { color: colors.muted }]}
+                testID="create-side-needs-contest"
+                accessibilityLiveRegion="polite"
+              >
+                {SHEET_FIELDS.sideNeedsContest}
+              </Text>
+            ) : null}
           </Field>
           <SideHoleSheet
             slot={holeSlot}

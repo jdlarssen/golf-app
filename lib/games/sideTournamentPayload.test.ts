@@ -185,7 +185,7 @@ describe('parseSideTournamentFromFormData — a match over nine holes (#3198)', 
 
   // The installed app builds read the stored list and know nothing of the short
   // round, so the list has to say which categories do not count.
-  it('stores the categories that need 18 holes as off, and none when the round is 18 again', () => {
+  it('stores the categories a short round does not count as off, and none when the round is 18 again', () => {
     const short = parse(on({}), back);
     expect(short.ok && short.payload.disabledCategories).toEqual(sideCategoriesOff([], back));
     expect(short.ok && short.payload.disabledCategories).toContain('best_netto_18');

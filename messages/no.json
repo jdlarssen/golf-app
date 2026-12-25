@@ -1290,6 +1290,7 @@
         "sideCtpHoleLabelNumbered": "Hull for nærmest pinnen {position}",
         "sideHoleLater": "Velg hull senere",
         "sideHoleOption": "Hull {hole}",
+        "sideNeedsContest": "Velg minst én av dem. Ellers blir det ingen sideturnering.",
         "sideHoleNote": "Velger du hull, melder flighten inn på hullet. Uten hull kårer du vinneren når runden er ferdig."
       },
       "registration": {

@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { calculateSideTournament } from '../scoring/sideTournament';
 import { ALL_CATEGORY_IDS, type SideCategoryId } from '../scoring/sideTournamentConfig';
 import type { HoleRange } from '../scoring/holeSegment';
-import { hasSideTournament, sideCategoriesOff } from './sideCategories';
+import {
+  hasSideTournament,
+  ldCountWhenSwitchedOn,
+  sideCategoriesOff,
+  sideTournamentNeedsContest,
+} from './sideCategories';
 
 const FULL = { from: 1, to: 18 };
 const FRONT = { from: 1, to: 9 };
@@ -73,5 +78,25 @@ describe('hasSideTournament', () => {
     ['switched off', { enabled: false, ldCount: 1, ctpCount: 1 }, FULL, false],
   ])('%s', (_label, given, range, expected) => {
     expect(hasSideTournament(given, range)).toBe(expected);
+  });
+});
+
+describe('the switch on the organiser\'s form (#3198)', () => {
+  it.each([
+    ['nine holes, nothing chosen', FRONT, 0, 0, 1],
+    ['the back nine, nothing chosen', BACK, 0, 0, 1],
+    ['nine holes, closest to the pin is chosen', FRONT, 0, 1, 0],
+    ['nine holes, two longest drives', FRONT, 2, 0, 2],
+    ['18 holes, nothing chosen', FULL, 0, 0, 0],
+  ])('longest drive when it is switched on: %s', (_name, range, ldCount, ctpCount, expected) => {
+    expect(ldCountWhenSwitchedOn({ ldCount, ctpCount }, range)).toBe(expected);
+  });
+
+  it('asks for a contest only when it is on and nothing counts', () => {
+    const none = { ldCount: 0, ctpCount: 0 };
+    expect(sideTournamentNeedsContest({ enabled: true, ...none }, BACK)).toBe(true);
+    expect(sideTournamentNeedsContest({ enabled: false, ...none }, BACK)).toBe(false);
+    expect(sideTournamentNeedsContest({ enabled: true, ldCount: 0, ctpCount: 1 }, BACK)).toBe(false);
+    expect(sideTournamentNeedsContest({ enabled: true, ...none }, FULL)).toBe(false);
   });
 });
