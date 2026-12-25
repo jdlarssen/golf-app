@@ -30,7 +30,9 @@ const ROUND = {
 let roundsResult: { data: unknown; error: unknown } = { data: [], error: null };
 let mineResult: { data: unknown; error: unknown } = { data: [], error: null };
 
-const admin = recordingClient(() => roundsResult);
+// #3174: the list also reads which cup rounds matches read. None here.
+const readsMatches = (q: QueryCall[]) => q.some((c) => c[0] === 'range');
+const admin = recordingClient((q) => (readsMatches(q) ? { data: [], error: null } : roundsResult));
 const request = recordingClient(() => mineResult);
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => admin.client }));
 vi.mock('@/lib/games/getGameSocialProof', () => ({
@@ -67,7 +69,7 @@ describe('getClubRounds', () => {
     expect(res.entries.map((e) => [e.id, e.mine])).toEqual([['g1', 'joined']]);
     expect(res.socialProof.g1).toEqual({ joinedCount: 3, knownFriendNames: [], knownFriendOverflow: 0 });
 
-    const [rounds] = admin.queries;
+    const [rounds] = admin.queries.filter((q) => !readsMatches(q));
     expect(call(rounds, 'in', 'group_id')).toEqual(['club-1']);
     expect(call(rounds, 'eq', 'status')).toBe('scheduled');
 
