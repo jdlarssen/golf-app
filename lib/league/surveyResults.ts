@@ -2,8 +2,8 @@ import { LEAGUE_SURVEY, type SurveyQuestionKey } from './survey';
 
 /**
  * The answers as the admin reads them (#3044): per question, never per player.
- * No id and no row leaves this function, so two answers from the same player
- * are never seen as a pair.
+ * No id and no row leaves this function, and every question sorts its own texts,
+ * so two answers from the same player are never seen as a pair.
  */
 
 type Count<V> = { value: V; count: number };
@@ -22,14 +22,11 @@ export type SurveyQuestionResult =
   | { key: SurveyQuestionKey; kind: 'text'; answered: number; texts: string[] };
 
 export function buildSurveyResults(
-  rows: ReadonlyArray<{ id: string; answers: Readonly<Record<string, unknown>> }>,
+  rows: ReadonlyArray<{ answers: Readonly<Record<string, unknown>> }>,
 ): SurveyQuestionResult[] {
-  // By the random id: the order they were written in follows who answered when.
-  const sorted = [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
-
   return LEAGUE_SURVEY.questions.map((question): SurveyQuestionResult => {
     const { key } = question;
-    const values = sorted.map((row) => row.answers[key]);
+    const values = rows.map((row) => row.answers[key]);
     const countOf = <V>(value: V): Count<V> => ({ value, count: values.filter((v) => v === value).length });
     const total = (counts: Count<unknown>[]) => counts.reduce((sum, c) => sum + c.count, 0);
 
@@ -54,7 +51,11 @@ export function buildSurveyResults(
         return { key, kind: 'choice', answered: total(counts), counts };
       }
       case 'text': {
-        const texts = values.filter((v): v is string => typeof v === 'string');
+        // Alphabetical, per question. Any order shared by the questions would put a
+        // player's texts on the same place in every list.
+        const texts = values
+          .filter((v): v is string => typeof v === 'string')
+          .sort((a, b) => a.localeCompare(b, 'nb'));
         return { key, kind: 'text', answered: texts.length, texts };
       }
     }

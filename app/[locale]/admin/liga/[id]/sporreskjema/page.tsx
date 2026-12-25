@@ -126,7 +126,7 @@ function AfterSending({ leagueId, view, survey, t }: {
 /**
  * /admin/liga/[id]/sporreskjema (#3044): the global admin sends the
  * questionnaire to a league's players, reminds once, and reads the answers per
- * question. Never who answered what: the database does not know.
+ * question. Never who answered what: no answer is stored with a player.
  */
 export default async function AdminLeagueSurveyPage({
   params,
