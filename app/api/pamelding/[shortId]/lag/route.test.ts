@@ -250,6 +250,9 @@ describe('POST /api/pamelding/[shortId]/lag', () => {
     ['removeTeamMemberCore', 'remove', 'not_found', 404, { error: 'not_found' }],
     ['removeTeamMemberCore', 'remove', 'game_locked', 409, { error: 'game_locked' }],
     ['removeTeamMemberCore', 'remove', 'db_error', 500, { error: 'db_error' }],
+    // #3192: the installed apps read 404 as «Laget har endret seg».
+    ['removeTeamMemberCore', 'remove', 'team_changed', 404, { error: 'not_found' }],
+    ['resendTeamInviteCore', 'resend', 'team_changed', 404, { error: 'not_found' }],
     ['resendTeamInviteCore', 'resend', 'not_found', 404, { error: 'not_found' }],
     ['transferCaptaincyCore', 'transfer', 'not_found', 404, { error: 'not_found' }],
     ['transferCaptaincyCore', 'transfer', 'not_approved', 409, { error: 'not_approved' }],
