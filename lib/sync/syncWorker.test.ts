@@ -852,6 +852,60 @@ describe('drainQueue — a refusal overwrites the stroke only on a confirmed loc
   });
 });
 
+// #3174 (0279): a teammate has delivered, and the team shares a ball on the hole.
+// The player's own card is open, so only the database can say that the stroke is
+// locked. It must leave the queue: an unsent stroke holds back the delivery.
+describe('drainQueue — a stroke refused because a teammate has delivered (#3174)', () => {
+  const OPEN_CARD = { submitted_at: null, withdrawn_at: null, games: { status: 'active' } };
+  /** 0279's answer: the server's strokes, stamped 1 ms after the phone's. */
+  const LOST_TO_LOCK = [
+    { was_applied: false, strokes: 5, putts: 2, entered_by: 'mate', client_updated_at: '2026-12-25T10:00:00.001+00:00', updated_at: '2026-12-25T09:59:00+00:00' },
+  ];
+
+  function database(reply: unknown, teamHasDelivered: unknown) {
+    rpcMock.mockImplementation(async (name) =>
+      name === 'team_has_delivered' ? teamHasDelivered : { data: reply, error: null });
+  }
+
+  beforeEach(() => {
+    getSessionMock.mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
+    seedScore(4, '2026-12-25T10:00:00.000Z');
+  });
+
+  it.each([
+    ['the answer 0279 gives', LOST_TO_LOCK],
+    ['a plain refusal', REFUSED_REPLY_FIXTURE],
+  ])('%s: the server\'s number is back, and the banner explains the lock', async (_label, reply) => {
+    database(reply, { data: true, error: null });
+    maybeSingleMock.mockResolvedValueOnce({ data: SERVER_ROW, error: null });
+    maybeSingleMock.mockResolvedValueOnce({ data: OPEN_CARD, error: null });
+
+    const { drainQueue } = await import('./syncWorker');
+    const res = await drainQueue();
+
+    expect(rpcMock).toHaveBeenCalledWith('team_has_delivered', { p_game_id: 'g1', p_player: 'u1', p_hole: 5 });
+    expect(fake.scores.get(ID)).toMatchObject({ strokes: 5, clientUpdatedAt: SERVER_ROW.client_updated_at });
+    expect(fake.syncQueue.get(ID)).toMatchObject({ lastError: REFUSED_WRITE_ERROR, abandonedAt: expect.any(String) });
+    expect(fake.conflicts.size).toBe(0);
+    expect(res).toMatchObject({ abandoned: 1, errored: 0, rejected: 0 });
+  });
+
+  it.each([
+    ['no teammate has delivered', { data: false, error: null }],
+    ['the question gets no answer', { data: null, error: { message: 'Failed to fetch' } }],
+  ])('%s: a newer number from another phone wins as before', async (_label, answer) => {
+    database(LOST_TO_LOCK, answer);
+
+    const { drainQueue } = await import('./syncWorker');
+    const res = await drainQueue();
+
+    expect(fake.scores.get(ID)!.strokes).toBe(5);
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.size).toBe(1);
+    expect(res).toMatchObject({ abandoned: 0, rejected: 1 });
+  });
+});
+
 // K11-1 (#3042): a phone whose clock runs more than 5 minutes fast corrects a
 // hole that already has a score on the server. 0109 refuses the update, and the
 // refusal is not permanent, so the item used to retry until real time caught up

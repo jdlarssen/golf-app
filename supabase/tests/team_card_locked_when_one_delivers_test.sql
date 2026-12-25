@@ -11,7 +11,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(30);
+select plan(39);
 
 \ir fixtures/rls_helpers.psql
 
@@ -56,11 +56,29 @@ select lives_ok(
 select is(
   (select was_applied from public.upsert_score_if_newer(
      torny_rls.game_id(), torny_rls.active_id(), 3, 5, torny_rls.active_id(), now())),
-  null, 'with the same answer as on a delivered card');
+  false, 'as a stroke that lost to a newer one');
+-- The clients drop a stroke from their queue only when the stamp in the answer is
+-- newer than their own (interpretUpsertReply in lib/sync/upsertReply.ts).
+select results_eq(
+  format($q$select strokes, putts, client_updated_at > '2026-05-01 10:00:00.123+00', was_applied
+              from public.upsert_score_if_newer(%L, %L, 3, 5, %L, '2026-05-01 10:00:00.123+00')$q$,
+         torny_rls.game_id(), torny_rls.active_id(), torny_rls.active_id()),
+  $q$values (null::int, null::int, true, false)$q$,
+  'a first stroke: the server has none, and the stamp is newer than the phone''s');
+select results_eq(
+  format($q$select a.strokes, a.client_updated_at > now() + interval '1 second', a.was_applied
+              from public.upsert_score_if_newer(%L, %L, 1, 5, %L, now() + interval '1 second') a$q$,
+         torny_rls.game_id(), torny_rls.active_id(), torny_rls.active_id()),
+  $q$values (3, true, false)$q$,
+  'a correction: the server''s number, and a stamp newer than the phone''s');
+select is(
+  (select strokes from public.scores
+    where game_id = torny_rls.game_id() and user_id = torny_rls.active_id() and hole_number = 1),
+  3, 'the row on the server is as it was');
 select is(
   (select was_applied from public.upsert_score_if_newer(
-     torny_rls.game_id(), torny_rls.active_id(), 1, 5, torny_rls.active_id(), now() + interval '1 second')),
-  null, 'and so is a correction');
+     torny_rls.game_id(), torny_rls.active_id(), 11, 6, torny_rls.active_id(), now() + interval '1 second')),
+  true, 'an own-ball hole is saved as before');
 select is(
   (select count(*)::int from public.scores
     where game_id = torny_rls.game_id() and user_id = torny_rls.active_id() and hole_number in (2, 3)),
@@ -68,6 +86,7 @@ select is(
 
 select torny_rls.as_user(torny_rls.outsider_id());
 select ok(not torny_rls.try_insert_score(torny_rls.active_id(), 4), 'the organiser is refused on a shared hole');
+select ok(not torny_rls.try_update_score(torny_rls.active_id(), 1), 'also for a correction');
 select ok(torny_rls.try_insert_score(torny_rls.active_id(), 12), 'and writes on an own-ball hole');
 
 select torny_rls.as_user(torny_rls.flightmate_id());
@@ -75,6 +94,7 @@ select ok(torny_rls.try_insert_score(torny_rls.flightmate_id(), 2), 'the other t
 
 select torny_rls.as_user(torny_rls.admin_id());
 select ok(torny_rls.try_insert_score(torny_rls.active_id(), 5), 'a global admin passes, as on a delivered card');
+select ok(torny_rls.try_update_score(torny_rls.active_id(), 5), 'also for a correction');
 
 -- ── The scoring link ────────────────────────────────────────────────────────
 select torny_rls.as_service();
@@ -132,6 +152,28 @@ select ok(
   'the last hole of a stretch is in it, the next is not');
 
 -- ── Who may ask ─────────────────────────────────────────────────────────────
+select torny_rls.as_service();
+update public.games set status = 'active', ended_at = null where id = torny_rls.game_id();
+update public.game_players set submitted_at = null
+ where game_id = torny_rls.game_id() and user_id = torny_rls.active_id();
+update public.tournaments set created_by = torny_rls.admin_id() where id = torny_rls.cup_id();
+select torny_rls.as_user(torny_rls.active_id());
+select ok(public.team_has_delivered(torny_rls.game_id(), torny_rls.active_id(), 1), 'a player on the card is answered');
+select torny_rls.as_user(torny_rls.outsider_id());
+select ok(not public.team_has_delivered(torny_rls.game_id(), torny_rls.active_id(), 1),
+  'somebody who cannot read the round is told no');
+select throws_ok(
+  format($q$select * from public.upsert_score_if_newer(%L, %L, 8, 5, %L, now())$q$,
+         torny_rls.game_id(), torny_rls.active_id(), torny_rls.outsider_id()),
+  '42501', null, 'and their stroke is refused with an error, as before');
+-- An expired session: the policy's own error, not one about the function.
+select set_config('role', 'anon', true), set_config('request.jwt.claims', '{"role":"anon"}', true);
+select throws_ok(
+  format($q$select * from public.upsert_score_if_newer(%L, %L, 8, 5, %L, now())$q$,
+         torny_rls.game_id(), torny_rls.active_id(), torny_rls.active_id()),
+  '42501', 'new row violates row-level security policy for table "scores"',
+  'a phone whose session has run out keeps its stroke');
+select torny_rls.as_service();
 select ok(not has_function_privilege('anon', 'public.team_has_delivered(uuid, uuid, integer)', 'execute')
       and not has_function_privilege('anon', 'public.team_shares_ball_on_hole(text, jsonb, integer)', 'execute')
       and not has_function_privilege('authenticated', 'public.team_shares_ball_on_hole(text, jsonb, integer)', 'execute'),
