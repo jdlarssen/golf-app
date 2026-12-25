@@ -223,7 +223,9 @@ function readTeamBallStretch(raw: unknown): TeamBallStretch[] {
 
 /**
  * The {@link CardMode} of a game row. `modeConfig` is the raw column, so the
- * app can ask from its stored bundle. Only a round card has `team_ball`; every
+ * app can ask from its stored bundle. `team_ball` is set on round cards only, but
+ * it outlives `is_round_card`: deleting the cup clears the flag (0274) and leaves
+ * the stretches, so an object here does not prove the game is a card today. Every
  * other game comes back as its bare mode.
  */
 export function cardModeOf(mode: GameMode, modeConfig: unknown): CardMode {
