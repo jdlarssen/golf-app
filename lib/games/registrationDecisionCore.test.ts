@@ -428,8 +428,8 @@ describe('the organiser (not admin) answers on their own game', () => {
 
 /**
  * #2440: a captain's decision takes only the team rows in the captain's own
- * game. The link to the captain (`team_request_id`) is not bound to the same
- * game in the database, so the cascade read carries the game filter itself.
+ * game. The database guard on `team_request_id` (0280) lets the service role
+ * pass, so the cascade read carries the game filter itself.
  */
 describe('the team cascade stays inside the captain\'s game', () => {
   /** The filters on the cascade read (the select that filters on team_request_id). */

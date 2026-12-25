@@ -62,8 +62,8 @@ describe('hasAcceptedTeamInvite', () => {
 
 /**
  * #2440: the teammates under a captain are read inside the captain's game.
- * `team_request_id` is not bound to the same game in the database, so a row
- * from another game must not count as a teammate (or be marked with the team).
+ * The database guard on `team_request_id` (0280) lets the service role pass, so
+ * the read itself keeps a row from another game off the team.
  */
 describe('readCaptainTeam', () => {
   it('reads only the rows in the captain\'s game', async () => {
