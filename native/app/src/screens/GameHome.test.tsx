@@ -2149,6 +2149,28 @@ describe('GameHome på et rundekort', () => {
     expect(screen.getByTestId('primary-cta')).toHaveTextContent('Fortsett på hull 11');
   });
 
+  it('cupen er slettet: kortet står igjen med scorekortet, uten tavle, plassering og slagspillregler', async () => {
+    mockState.bundle = homeBundle({
+      game: {
+        id: 'game-1',
+        name: 'Gruppe 1',
+        status: 'finished',
+        gameMode: 'solo_strokeplay',
+        tournamentId: null,
+        isRoundCard: false,
+        modeConfig: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] },
+      },
+      players: [homePlayer({ userId: 'me', name: 'Meg', teamNumber: 1 }), homePlayer({ userId: 'tuva', name: 'Tuva', teamNumber: 2 })],
+    });
+    mockState.scores = holeScores('game-1', 'me', 18, 4);
+    const navigation = { ...stackNavigation([{ name: 'GameHome', params: { gameId: 'game-1' } }]), setOptions: jest.fn() };
+    await render(
+      <GameHome {...({ route: { params: { gameId: 'game-1' } }, navigation } as unknown as ScreenProps<'GameHome'>)} />,
+    );
+    await waitFor(() => expect(screen.getByTestId('open-scorecard')).toBeTruthy());
+    for (const id of ['open-hole-by-hole', 'open-leaderboard', 'open-rules', 'rules-section']) expect(screen.queryByTestId(id)).toBeNull();
+  });
+
   it('mange matcher: et enkelt kort, og de ferdige er foldet til de åpnes', async () => {
     await mount([...Array.from({ length: 8 }, (_, i) => single(i + 1, i + 1)), single(10, 18), single(16, 18)]);
     expect(screen.getByTestId('round-card-summary')).toHaveTextContent(/10 av 18 hull spilt.*40 slag/);

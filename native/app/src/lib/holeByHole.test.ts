@@ -36,7 +36,16 @@ describe('holeByHoleKind', () => {
     ['stableford', { kind: 'solo_strokeplay' }, null],
     ['ukjent', {}, null],
   ])('%s %j → %s', (gameMode, modeConfig, expected) => {
-    expect(holeByHoleKind({ gameMode, modeConfig })).toBe(expected);
+    expect(holeByHoleKind({ gameMode, modeConfig, isRoundCard: false })).toBe(expected);
+  });
+
+  // #3174: kortet til en gruppe rangerer ingen, heller ikke når cupen er
+  // slettet og bare lagballen er igjen (som `hasHoleByHoleView`-lenka på nettet).
+  it.each([
+    [true, { kind: 'solo_strokeplay', team_size: 1 }],
+    [false, { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] }],
+  ])('et gruppekort (rundekort %s) → null', (isRoundCard, modeConfig) => {
+    expect(holeByHoleKind({ gameMode: 'solo_strokeplay', modeConfig, isRoundCard })).toBeNull();
   });
 });
 
