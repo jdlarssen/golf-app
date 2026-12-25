@@ -48,6 +48,7 @@ const NEW_TABLES = [
   // Audit 20.11: sign-ups, league and cup rows, devices and the newsletter log.
   'game_registration_requests',
   'league_players',
+  'league_survey_receipts',
   'tournament_participants',
   'cup_lineup_slots',
   'push_subscriptions',
@@ -160,6 +161,7 @@ describe('GET /profile/export', () => {
     'group_join_requests',
     'notifications',
     'league_players',
+    'league_survey_receipts',
     'push_subscriptions',
   ])('lesefeil på %s → 500 og ingen fil', async (read) => {
     state.failing = read;
