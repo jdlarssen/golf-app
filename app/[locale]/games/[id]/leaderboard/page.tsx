@@ -17,6 +17,7 @@ import {
   getLeaderboardContext,
 } from './leaderboardContext';
 import { renderLeaderboardContent } from './leaderboardContent';
+import { LeaderboardRealtime } from './LeaderboardRealtime';
 import { RevansjeCtaProvider } from './RevansjeCta';
 import { MyScorecardCtaProvider } from './MyScorecardCta';
 import { SponsorStrip } from '@/components/SponsorStrip';
@@ -194,6 +195,11 @@ export default async function LeaderboardPage({
   const withSponsors = (
     <>
       {organiserPolls && <SpectatePoller live />}
+      {/* #3174: a derived match has no strokes of its own. The board's own
+          listeners follow this game; this one hears the strokes on the card. */}
+      {game.source_game_id !== null && (
+        <LeaderboardRealtime gameId={game.source_game_id} active={game.status === 'active'} />
+      )}
       <SponsorStrip prizes={safeParsePrizes(game.prizes)} />
       {content}
     </>
