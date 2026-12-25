@@ -8,7 +8,7 @@ import { parseSurveyAnswers } from './survey';
  * from the request.
  *
  * `submit_league_survey` (0277) decides whether the answer is taken: a player
- * in the league, before the deadline, once. It writes the receipt and the
+ * in the league with an account of their own, before the deadline, once. It writes the receipt and the
  * answer in one transaction with nothing between them. Never log the answers
  * beside the user id: that would tie them together.
  */

@@ -17,12 +17,13 @@
 -- Do not add a time column or a user column to league_survey_answers, or a time
 -- column to league_survey_receipts: either one would tie the two together.
 -- supabase/tests/league_surveys_rls_test.sql goes red if someone does.
--- The answers are read once the questionnaire has closed, and only when three or
--- more have answered: lib/league/survey.ts (surveyAnswersHeld).
+-- The answers are read 60 seconds after the questionnaire has closed, and only
+-- when three or more others than a global admin have answered:
+-- lib/league/survey.ts (surveyAnswersHeld).
 --
 -- WHERE THE RULE LIVES (trap #4): submit_league_survey decides whether an
--- answer is taken: a player in the league, before the deadline, once. The shape
--- of the answers is checked in lib/league/survey.ts; the CHECK here only holds
+-- answer is taken: a player in the league who is neither a guest nor a deleted
+-- account, before the deadline, once. The shape of the answers is checked in lib/league/survey.ts; the CHECK here only holds
 -- the size and that it is an object.
 --
 -- DIRECTION: additive. Apply BEFORE the code. Old code never reads the tables
@@ -109,10 +110,24 @@ security definer
 set search_path = ''
 as $function$
   begin
-    if not exists (
-      select 1 from public.league_players lp
-       where lp.league_id = p_league_id and lp.user_id = p_user_id
-    ) then
+    -- Who can answer: the same players as the count at the end. The player's own
+    -- row is held until the answer is in:
+    --   * A second send from the same player waits here, and then finds the
+    --     receipt below.
+    --   * anonymize_user takes the same row before anything else (for update). It
+    --     comes first, and the answer is refused; or it comes after, and deletes
+    --     the receipt.
+    -- Lock order: the player's row, then the questionnaire's. anonymize_user never
+    -- locks a questionnaire, so the two cannot wait for each other.
+    perform 1
+       from public.league_players lp
+       join public.users u on u.id = lp.user_id
+      where lp.league_id = p_league_id
+        and lp.user_id = p_user_id
+        and not u.is_guest
+        and u.deleted_at is null
+        for no key update of u;
+    if not found then
       return 'not_participant';
     end if;
 
@@ -134,8 +149,8 @@ as $function$
       return 'closed';
     end if;
 
-    -- Two sends at once: the second waits here on the primary key, and then
-    -- finds the receipt taken.
+    -- The primary key is the last guard: a receipt that is there is never
+    -- answered over.
     insert into public.league_survey_receipts (league_id, user_id)
       values (p_league_id, p_user_id)
       on conflict do nothing;
