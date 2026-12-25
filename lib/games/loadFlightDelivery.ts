@@ -1,6 +1,7 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
+import { cardModeOf } from '@/lib/scoring/modes/types';
 import {
   flightDeliveryCandidates,
   flightDeliveryPool,
@@ -8,6 +9,7 @@ import {
   type DeliveryPlayer,
   type DeliveryScore,
 } from './flightDelivery';
+import { reviewScoreUserIds } from './scorecardReviewData';
 
 // Serverens lesing til leveringsregelen (#2200). Leverings-kjernen, lever-siden
 // og spillsiden trenger de samme radene for å spørre `flightDeliveryCandidates`,
@@ -38,7 +40,7 @@ type RosterRow = {
 /**
  * Kortene `actorId` kan levere i tillegg til sitt eget i `gameId`, i
  * roster-rekkefølge. Leser slag bare for spillerne som kan komme på tale
- * (`flightDeliveryPool`), så et spill uten kandidater koster én roster-lesing.
+ * (`flightDeliveryPool`), og laget deres der de deler ball, så et spill uten kandidater koster én roster-lesing.
  *
  * #2814: et kort som alt har en markør, er ikke med (leveringsregelen leser
  * `marker_user_id`). Det skjer bare i en simulatorliga, der føreren har
@@ -79,13 +81,16 @@ export async function loadFlightDeliveryCards(
   const pool = flightDeliveryPool(actorId, { players, game });
   if (pool.length === 0) return [];
 
+  // #3174: der laget deler ball, står slagene på kapteinens rad, og kapteinen kan
+  // være aktøren selv eller en som alt har levert.
+  const scoreUserIds = reviewScoreUserIds(cardModeOf(game.game_mode, game.mode_config), players, pool);
   const scores = await selectAllRows(
     (from, to) =>
       admin
         .from('scores')
         .select('user_id, hole_number, strokes, entered_by')
         .eq('game_id', gameId)
-        .in('user_id', pool)
+        .in('user_id', scoreUserIds)
         .order('id')
         .range(from, to)
         .returns<DeliveryScore[]>(),
