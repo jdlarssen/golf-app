@@ -7431,6 +7431,7 @@
       "teamDashGameLocked": "The game has started — no further changes are allowed.",
       "teamDashSignupClosed": "Sign-up is closed. The organiser is making final adjustments.",
       "teamDashNotPending": "This invitation is already decided. The page shows where it stands now.",
+      "teamDashChanged": "The team has changed. The page shows where it stands now.",
       "teamDashTeamUnknown": "We couldn't find your team — ask the captain for a team invitation, or register a team of your own.",
       "teamDashDbError": "Couldn't complete the action. Please try again in a moment.",
       "teamDashNotApproved": "Only a teammate who is on the player list can become captain.",

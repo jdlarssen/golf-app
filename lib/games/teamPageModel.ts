@@ -13,7 +13,9 @@ import type {
  * the two that take the whole team:
  *  - A free seat is a seat no row holds. A teammate who said no holds no seat
  *    in `addTeamMemberCore`, but keeps a row with «Bytt med en venn», so the
- *    free seats are `teamSize − 1 − rows`.
+ *    free seats are `teamSize − 1 − rows`. #3192: a teammate somebody else
+ *    turned down has no swap and holds no seat (`turnedDown`), so the web
+ *    leaves that row out of the count.
  *  - «2 av 3 har svart ja»: of those on the team now (the captain and everyone
  *    who has not said no), how many said yes. The captain counts as a yes.
  *  - «•••» is for a teammate who said yes or has not answered: «Send på nytt»
