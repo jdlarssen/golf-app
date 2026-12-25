@@ -708,9 +708,31 @@ describe('acceptTeamInviteCore', () => {
     expect(calls('game_registration_requests', 'update')[0]?.args[0]).toMatchObject({ status: 'approved' });
   });
 
-  it('#2061: the status update matches 0 rows → db_error', async () => {
+  it('#3192: only a waiting request is answered; decided in the meantime (0 rows) → not_pending, no seat', async () => {
+    adminMock = buildSupabaseMock([
+      PROFILE_OK,
+      mateRequest(),
+      captainRequest,
+      { data: { team_number: 2 }, error: null },
+      { data: [], error: null },
+    ]);
+    expect(await accept()).toEqual({ ok: false, error: 'not_pending' });
+    expect(filtersAfter('game_registration_requests', 'update')).toEqual([
+      ['id', MATE_REQUEST_ID],
+      ['status', 'pending'],
+    ]);
+    expect(playerWrites()).toEqual([]);
+  });
+
+  it('the status update fails → db_error, no seat', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    adminMock = buildSupabaseMock([PROFILE_OK, mateRequest(), captainRequest, { data: null, error: null }, { data: [], error: null }]);
+    adminMock = buildSupabaseMock([
+      PROFILE_OK,
+      mateRequest(),
+      captainRequest,
+      { data: { team_number: 2 }, error: null },
+      { data: null, error: DB_ERR },
+    ]);
     expect(await accept()).toEqual({ ok: false, error: 'db_error' });
     expect(playerWrites()).toEqual([]);
   });
@@ -817,6 +839,34 @@ describe('declineTeamInviteCore', () => {
     adminMock = buildSupabaseMock([PROFILE_OK, mateRequest({ status: 'withdrawn' })]);
     expect(await decline()).toEqual({ ok: false, error: 'not_found' });
     expect(anyWrites()).toEqual([]);
+    expect(notifyMock).not.toHaveBeenCalled();
+  });
+
+  it('#3192: a request closed in the meantime (0 rows) → not_pending, and the captain is not told', async () => {
+    adminMock = buildSupabaseMock([
+      PROFILE_OK,
+      mateRequest(),
+      { data: { user_id: CAPTAIN_ID, team_name: 'Lag A' }, error: null },
+      { data: null, error: null }, // captain has no roster row
+      { data: [], error: null }, // update
+    ]);
+    expect(await decline()).toEqual({ ok: false, error: 'not_pending' });
+    expect(calls('game_registration_requests', 'in').map((c) => c.args)).toEqual([
+      ['status', ['pending', 'approved']],
+    ]);
+    expect(notifyMock).not.toHaveBeenCalled();
+  });
+
+  it('the status update fails → db_error, and the captain is not told', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    adminMock = buildSupabaseMock([
+      PROFILE_OK,
+      mateRequest(),
+      { data: { user_id: CAPTAIN_ID, team_name: 'Lag A' }, error: null },
+      { data: null, error: null },
+      { data: null, error: DB_ERR },
+    ]);
+    expect(await decline()).toEqual({ ok: false, error: 'db_error' });
     expect(notifyMock).not.toHaveBeenCalled();
   });
 

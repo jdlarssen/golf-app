@@ -304,6 +304,7 @@ export function TeamSignupForm({
       case 'game_locked':
       case 'signup_closed':
       case 'not_found':
+      case 'not_pending':
         onStale(false);
         return;
       default:
