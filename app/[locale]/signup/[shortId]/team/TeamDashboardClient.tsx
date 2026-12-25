@@ -12,6 +12,7 @@ import type { TeamFriendPickerData, TeamPickerFriend } from '@/lib/games/teamFri
 import {
   answeredYes,
   freeSlotCount,
+  isTeamClosed,
   memberState,
   menuActions,
   orderedMembers,
@@ -318,8 +319,7 @@ function TeamView({
 
   const isCaptain = props.mode === 'captain';
   // #3192: a captain whose request is closed has no seats to fill.
-  const teamClosed =
-    memberState(isCaptain ? props.myStatus : (props.captain?.status ?? 'approved')) === 'declined';
+  const teamClosed = isTeamClosed(isCaptain ? { status: props.myStatus } : props.captain);
   const canEdit = isCaptain && !props.signupsClosed && !teamClosed;
   const members = orderedMembers(props.members);
   const seated = members.filter((m) => !m.turnedDown);

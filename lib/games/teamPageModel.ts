@@ -20,8 +20,11 @@ import type {
  *    who has not said no), how many said yes. The captain counts as a yes.
  *  - «•••» is for a teammate who said yes or has not answered: «Send på nytt»
  *    only before an answer, «Gi kapteinsrollen» only for one who said yes and
- *    has a seat in the round, never for a guest (0228), «Fjern fra laget» for both. Someone the organiser gave a
- *    seat on the team has none (`seatOnly`): the captain has no request to change.
+ *    has a seat in the round, never for a guest (0228), «Fjern fra laget» for
+ *    both. Someone the organiser gave a seat on the team has none (`seatOnly`):
+ *    the captain has no request to change.
+ *  - #3192: a team whose captain's request is closed is not signed up: no free
+ *    seats and nothing to change (`isTeamClosed`).
  */
 
 export type MemberState = 'approved' | 'pending' | 'declined';
@@ -66,6 +69,11 @@ export function answeredYes(
     yes: captainIn + active.filter((m) => m.status === 'approved').length,
     of: captainIn + active.length,
   };
+}
+
+/** The captain's request is closed. `captain` is null when the row is unknown. */
+export function isTeamClosed(captain: { status: TeamRequestStatus } | null): boolean {
+  return captain !== null && memberState(captain.status) === 'declined';
 }
 
 export type MenuAction = 'resend' | 'transfer' | 'remove';

@@ -1001,6 +1001,8 @@ describe('loadTeamDashboard', () => {
       expect.objectContaining({ userId: MATE_ID, status: 'pending', isGuest: false }),
       expect.objectContaining({ userId: FRIEND_ID, displayName: null, isGuest: true }),
     ]);
+    // #3192: an approved teammate on the roster has a seat; the waiting one has not.
+    expect(view.members.map((m) => m.hasSeat)).toEqual([undefined, true]);
     // #2207: never the full address.
     expect(view.members[0]?.displayName).not.toContain('mate@example.com');
     expect(view.members[0]?.displayName).toBeTruthy();
