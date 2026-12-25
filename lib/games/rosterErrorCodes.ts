@@ -1,0 +1,49 @@
+/**
+ * The `?error=` codes the roster actions send to `/games/[id]/spillere` and, for
+ * a global admin, to `/admin/games/[id]`. Each has a sentence in
+ * `game.players.errorMessages` (locked by `rosterErrorCodes.test.ts`), which
+ * both pages read.
+ */
+export const ROSTER_ERROR_CODES = [
+  'disposable_email',
+  'invite_invalid_email',
+  'invite_missing_user',
+  'invite_not_allowed',
+  'remove_missing_user',
+  'game_locked',
+  'roster_locked',
+  'cup_roster_locked',
+  'game_full',
+  'db_players',
+  'withdraw_stale',
+  'reinstate_stale',
+  'invite_failed',
+  'mail_failed',
+  'cancel_failed',
+  'not_found',
+  'guest_invalid_name',
+  'guest_invalid_hcp',
+  'guest_invalid_tee',
+  'blocked_word',
+  'guest_auth_create_failed',
+  'guest_profile_update_failed',
+  'guest_roster_insert_failed',
+  'guest_claim_not_finished',
+  'guest_claim_invalid_email',
+  'guest_claim_not_guest',
+  'guest_email_taken',
+  'guest_claim_failed',
+  'guest_claim_mail_failed',
+  // #3138: «Send resultatet» has a cap per sender, shared with invitations.
+  'rate_limited',
+  // #2321: the game was published, but an e-mail invitation from the wizard
+  // did not go out.
+  'invites_failed',
+] as const;
+
+export type RosterErrorCode = (typeof ROSTER_ERROR_CODES)[number];
+
+/** The page with the error on it. A code without a sentence fails `tsc`. */
+export function rosterErrorHref(page: string, code: RosterErrorCode): string {
+  return `${page}?error=${code}`;
+}

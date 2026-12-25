@@ -11,6 +11,7 @@ import {
   type InviteOutcome,
   type InviteRefusal,
 } from '@/lib/games/inviteToGame';
+import { rosterErrorHref, type RosterErrorCode } from '@/lib/games/rosterErrorCodes';
 
 /**
  * Picker-add: legg en eksisterende registrert spiller til et game-roster.
@@ -39,7 +40,7 @@ export async function addExistingPlayerToGame(
 
   const recipientUserId = String(formData.get('recipient_user_id') ?? '').trim();
   if (!recipientUserId) {
-    redirect({ href: `${detailPath}?error=invite_missing_user`, locale });
+    redirect({ href: rosterErrorHref(detailPath, 'invite_missing_user'), locale });
   }
 
   const result = await addExistingPlayerToGameCore({
@@ -54,7 +55,7 @@ export async function addExistingPlayerToGame(
     // Samme query-kart som e-post-døra under: kjernens koder er et delsett av
     // dens, og verdiene står tegn-for-tegn som før flyttingen.
     redirect({
-      href: `${detailPath}?error=${REFUSAL_ERROR[result.reason]}`,
+      href: rosterErrorHref(detailPath, REFUSAL_ERROR[result.reason]),
       locale,
     });
   }
@@ -78,7 +79,7 @@ export async function addExistingPlayerToGame(
  * tegn-for-tegn slik de sto før flyttingen. Merk prefikset: kjernens
  * `invalid_email` er webbens `invite_invalid_email`.
  */
-const REFUSAL_ERROR: Record<InviteRefusal, string> = {
+const REFUSAL_ERROR: Record<InviteRefusal, RosterErrorCode> = {
   invalid_email: 'invite_invalid_email',
   disposable_email: 'disposable_email',
   not_found: 'not_found',
@@ -126,11 +127,12 @@ export async function inviteEmailToGame(
     // `mail_failed` bærer adressen videre: banneret sier hvem mailen ikke nådde,
     // så arrangøren kan prøve den samme adressen på nytt. Resten er tilstander
     // ved runden, ikke ved adressen.
-    const query =
+    const href = rosterErrorHref(detailPath, REFUSAL_ERROR[result.reason]);
+    const email =
       result.reason === 'mail_failed'
-        ? `error=mail_failed&email=${encodeURIComponent(normalizeInviteEmail(rawEmail))}`
-        : `error=${REFUSAL_ERROR[result.reason]}`;
-    redirect({ href: `${detailPath}?${query}`, locale });
+        ? `&email=${encodeURIComponent(normalizeInviteEmail(rawEmail))}`
+        : '';
+    redirect({ href: `${href}${email}`, locale });
   }
 
   redirect({

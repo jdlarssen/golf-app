@@ -14,6 +14,7 @@ import {
   guestTeeToLevel,
   type GuestTee,
 } from '@/lib/games/createGuestPlayer';
+import { rosterErrorHref } from '@/lib/games/rosterErrorCodes';
 import { sendGuestResultCore } from '@/lib/games/sendGuestResult';
 import { isRosterFull, organizerPlayerCap } from '@/lib/games/teamFormatLimits';
 import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
@@ -58,11 +59,11 @@ export async function addGuestToGame(
       tee_boxes: TeeBoxRatings | null;
     }>();
   if (!game) {
-    redirect({ href: `${detailPath}?error=not_found`, locale });
+    redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
   }
 
   if (game.status === 'active' || game.status === 'finished') {
-    redirect({ href: `${detailPath}?error=game_locked`, locale });
+    redirect({ href: rosterErrorHref(detailPath, 'game_locked'), locale });
   }
   // #3174: as in `addExistingPlayerToGameCore`.
   if (await inBundle(supabase, gameId, game)) redirect({ href: `${detailPath}?error=cup_roster_locked`, locale });
@@ -77,7 +78,7 @@ export async function addGuestToGame(
       .eq('game_id', gameId)
       .is('withdrawn_at', null);
     if (isRosterFull(cap, count ?? 0)) {
-      redirect({ href: `${detailPath}?error=game_full`, locale });
+      redirect({ href: rosterErrorHref(detailPath, 'game_full'), locale });
     }
   }
 
@@ -87,7 +88,7 @@ export async function addGuestToGame(
     tee: formData.get('guest_tee'),
   });
   if (!parsed.ok) {
-    redirect({ href: `${detailPath}?error=${parsed.error}`, locale });
+    redirect({ href: rosterErrorHref(detailPath, parsed.error), locale });
   }
 
   // #2437: clamp the guest's category to the game's tee — the same rule as
@@ -105,7 +106,7 @@ export async function addGuestToGame(
     { createdBy: ctx.userId },
   );
   if (!created.ok) {
-    redirect({ href: `${detailPath}?error=${created.error}`, locale });
+    redirect({ href: rosterErrorHref(detailPath, created.error), locale });
   }
 
   expireGameCache(gameId);
@@ -209,14 +210,14 @@ export async function sendGuestResult(
   if (!result.ok) {
     // The same place `requireAdminOrCreator` sent a stranger to.
     if (result.reason === 'forbidden') redirect({ href: '/', locale });
-    redirect({ href: `${detailPath}?error=${result.reason}`, locale });
+    redirect({ href: rosterErrorHref(detailPath, result.reason), locale });
   }
   const sent = result;
   const email = encodeURIComponent(sent.sentTo);
   redirect({
     href:
       sent.mail === 'failed'
-        ? `${detailPath}?error=guest_claim_mail_failed&email=${email}`
+        ? `${rosterErrorHref(detailPath, 'guest_claim_mail_failed')}&email=${email}`
         : `${detailPath}?status=guest_claim_sent&email=${email}`,
     locale,
   });

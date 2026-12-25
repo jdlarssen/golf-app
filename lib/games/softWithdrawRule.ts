@@ -11,3 +11,12 @@ import { supportsWithdrawal, type CardMode } from '../scoring/modes/types';
 export function softWithdrawOpen(game: { status: string; mode: CardMode }): boolean {
   return game.status === 'active' && supportsWithdrawal(game.mode);
 }
+
+/**
+ * Why a player cannot be removed once the round has started (#3199). Both codes
+ * have a sentence: `roster_locked` tells the organiser to withdraw the player
+ * instead, so a format without withdrawals gets `game_locked`.
+ */
+export function removalLockedCode(mode: CardMode): 'roster_locked' | 'game_locked' {
+  return supportsWithdrawal(mode) ? 'roster_locked' : 'game_locked';
+}

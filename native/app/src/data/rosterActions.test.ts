@@ -483,10 +483,28 @@ describe('rosterActions', () => {
       });
     });
 
+    // #3199: arrangøren får 0 rader når runden startet i mellomtiden (0251), og i
+    // et format uten frafall rådes hen ikke til å trekke spilleren.
+    it.each([
+      ['best_ball', 'roster-locked'],
+      ['mini_cup', 'game-locked'],
+    ])('0 rader fordi runden startet i mellomtiden (%s) → %s', async (mode, reason) => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({
+        games: [queryStub(gameRow('scheduled', mode)), queryStub(gameRow('active', mode))],
+        game_players: [
+          queryStub(ZERO_ROWS),
+          queryStub({ data: { user_id: MATE }, error: null }),
+        ],
+      });
+
+      expect(await actions().removePlayerFromGame(GAME, MATE)).toEqual({ ok: false, reason });
+    });
+
     it('leser 0 rader som FEIL når raden fortsatt står der', async () => {
       const { queryStub, routeFrom } = mocks();
       routeFrom({
-        games: [queryStub(gameRow('draft'))],
+        games: [queryStub(gameRow('draft')), queryStub(gameRow('draft'))],
         game_players: [
           queryStub(ZERO_ROWS),
           queryStub({ data: { user_id: MATE }, error: null }),
