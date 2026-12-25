@@ -646,14 +646,7 @@ async function autoRejectPendingSignups(
     const pendingIds = new Set(
       rows.filter((r) => r.status === 'pending').map((r) => r.id),
     );
-    const pending = rows.filter(
-      (r) =>
-        r.status === 'pending' ||
-        (r.team_request_id != null &&
-          pendingIds.has(r.team_request_id) &&
-          !rosterUserIds.has(r.user_id)),
-    );
-    if (pending.length === 0) return [];
+    if (pendingIds.size === 0) return [];
 
     const decidedAt = new Date().toISOString();
     // #1867: trap 2 (`docs/bug-prevention.md`) in its plain form — PostgREST
@@ -669,21 +662,46 @@ async function autoRejectPendingSignups(
     // through on both `using` and `with check`. It is hardening, because the
     // core stopped having exactly three callers with guaranteed write access
     // when it became shared code (#1855).
+    //
+    // #3192: only a request that still waits expires. One the organiser
+    // approved since the read stands.
     const rejected = expectAffected(
       await supabase
         .from('game_registration_requests')
         .update({ status: 'rejected', decided_at: decidedAt })
-        .in(
-          'id',
-          pending.map((r) => r.id),
-        )
-        .in('status', ['pending', 'approved'])
+        .in('id', [...pendingIds])
+        .eq('status', 'pending')
         .select('id'),
       'autoRejectPendingSignups',
     );
     const rejectedIds = new Set(rejected.map((r) => r.id));
 
-    return pending
+    // #2061: a teammate who said yes goes down with a captain who expired here,
+    // unless they already sit on the roster.
+    const mates = rows.filter(
+      (r) =>
+        r.status === 'approved' &&
+        r.team_request_id != null &&
+        rejectedIds.has(r.team_request_id) &&
+        !rosterUserIds.has(r.user_id),
+    );
+    if (mates.length > 0) {
+      const { data: rejectedMates, error: matesError } = await supabase
+        .from('game_registration_requests')
+        .update({ status: 'rejected', decided_at: decidedAt })
+        .in('id', mates.map((r) => r.id))
+        .eq('status', 'approved')
+        .select('id');
+      if (matesError) {
+        console.error('[startScheduledGame] teammates of an expired team not updated', {
+          gameId,
+          error: matesError,
+        });
+      }
+      for (const row of rejectedMates ?? []) rejectedIds.add(row.id);
+    }
+
+    return rows
       .filter((r) => rejectedIds.has(r.id))
       .map((r) => ({ requestId: r.id, userId: r.user_id }));
   } catch (err) {

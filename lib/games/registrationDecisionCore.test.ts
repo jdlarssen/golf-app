@@ -383,6 +383,12 @@ describe('a team where a request closes between the read and the write', () => {
     expect(notified()).toEqual([CAPTAIN_USER, MATE_USER]);
     const numbered = adminMock.__fromCalls.filter((c) => c.method === 'in' && c.args[0] === 'user_id');
     expect(numbered.map((c) => c.args[1])).toEqual([[CAPTAIN_USER, MATE_USER]]);
+    // Only waiting requests are written, and only approved ones are seated.
+    const team3 = ['id', [CAPTAIN_REQ, MATE_REQ, LATE_REQ]];
+    const update = adminMock.__fromCalls.findIndex((c) => c.method === 'update');
+    expect(adminMock.__fromCalls.slice(update + 1, update + 3).map((c) => c.args)).toEqual([team3, ['status', 'pending']]);
+    const read = adminMock.__fromCalls.findIndex((c, i) => i > update + 3 && c.method === 'select');
+    expect(adminMock.__fromCalls.slice(read, read + 3).map((c) => c.args)).toEqual([['id'], team3, ['status', 'approved']]);
   });
 
   it('approve: a teammate who said yes keeps their seat, also when the yes came after the read', async () => {
@@ -443,6 +449,9 @@ describe('a team where a request closes between the read and the write', () => {
     ]);
     expect(await decide('reject')).toMatchObject({ ok: true, outcome: 'rejected' });
     expect(notified()).toEqual([CAPTAIN_USER, MATE_USER]);
+    expect(
+      adminMock.__fromCalls.flatMap((c, i, all) => (c.method === 'update' ? [all[i + 2]!.args] : [])),
+    ).toEqual([['status', 'pending'], ['status', 'approved']]);
   });
 
   it("reject: the captain's own request closed → not_pending, teammates back to pending, no varsel", async () => {

@@ -97,8 +97,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 /**
  * The child request and its captain row, when `userId` is that team's current
  * captain. After a captaincy transfer (#2358) `team_request_id` points at the
- * new captain, so the old one no longer manages the team; a captain who has
- * withdrawn does not either.
+ * new captain, so the old one no longer manages the team; a captain whose own
+ * request is closed does not either.
  */
 async function loadOwnTeamChild(
   userId: string,
@@ -111,13 +111,14 @@ async function loadOwnTeamChild(
     team_request_id: string;
     team_name: string | null;
     status: string;
+    decided_by_user_id: string | null;
   };
   captainReq: { user_id: string; team_name: string | null; status: string };
 } | null | 'db_error'> {
   const admin = getAdminClient();
   const { data: child, error: childError } = await admin
     .from('game_registration_requests')
-    .select('id, game_id, user_id, team_request_id, team_name, status')
+    .select('id, game_id, user_id, team_request_id, team_name, status, decided_by_user_id')
     .eq('id', childRequestId)
     .maybeSingle<{
       id: string;
@@ -125,7 +126,8 @@ async function loadOwnTeamChild(
       user_id: string;
       team_request_id: string | null;
       team_name: string | null;
-      status: string;
+      status: RequestStatus;
+      decided_by_user_id: string | null;
     }>();
   // #2840: a failed read is not «not your team» (I3).
   if (childError) {
@@ -143,10 +145,28 @@ async function loadOwnTeamChild(
     console.error('[loadOwnTeamChild] captain read failed', { childRequestId, captainError });
     return 'db_error';
   }
-  if (!captainReq || captainReq.user_id !== userId || captainReq.status === 'withdrawn') {
+  if (
+    !captainReq ||
+    captainReq.user_id !== userId ||
+    captainReq.status === 'withdrawn' ||
+    captainReq.status === 'rejected'
+  ) {
     return null;
   }
   return { child: { ...child, team_request_id: child.team_request_id }, captainReq };
+}
+
+/**
+ * #3192: turned down by somebody else than the teammate. A rejection in a game
+ * stands, and the row is what says so: the captain never deletes it. A no from
+ * the teammate is theirs, and that row makes room for another friend.
+ */
+function wasTurnedDown(row: {
+  user_id: string;
+  status: string;
+  decided_by_user_id: string | null;
+}): boolean {
+  return row.status === 'rejected' && row.decided_by_user_id !== row.user_id;
 }
 
 /**
@@ -168,6 +188,9 @@ export async function removeTeamMemberCore(
     return { ok: false, error: 'not_found' };
   }
   const { child } = own;
+  if (wasTurnedDown(child)) {
+    return { ok: false, error: 'not_found' };
+  }
 
   const game = await getGameByShortId(input.shortId);
   if (!game || game.id !== child.game_id) {
@@ -205,6 +228,8 @@ export async function removeTeamMemberCore(
         .delete()
         .eq('id', child.id)
         .eq('team_request_id', child.team_request_id)
+        // #3192: as it was read, so a rejection in the meantime stays.
+        .eq('status', child.status)
         .select('id'),
       'removeTeamMember',
     );
@@ -646,22 +671,19 @@ export async function addTeamMemberCore(
 
   const { data: children, error: childrenError } = await admin
     .from('game_registration_requests')
-    .select('id, user_id, status')
+    .select('id, user_id, status, decided_by_user_id')
     .eq('game_id', game.id)
     .eq('team_request_id', captainReq.id)
-    .returns<{ id: string; user_id: string; status: RequestStatus }[]>();
+    .returns<
+      { id: string; user_id: string; status: RequestStatus; decided_by_user_id: string | null }[]
+    >();
   if (childrenError) {
     console.error('[addTeamMember] team lookup failed', { gameId: game.id, error: childrenError });
     return { ok: false, error: 'db_error' };
   }
   const team = children ?? [];
-  if (
-    replaceRequestId !== null &&
-    !team.some(
-      (c) =>
-        c.id === replaceRequestId && (c.status === 'rejected' || c.status === 'withdrawn'),
-    )
-  ) {
+  const oldRow = replaceRequestId === null ? null : team.find((c) => c.id === replaceRequestId);
+  if (oldRow === undefined || oldRow?.status === 'pending' || oldRow?.status === 'approved') {
     return { ok: false, error: 'not_found' };
   }
   // A row being replaced is rejected or withdrawn, so it never holds a seat;
@@ -763,13 +785,16 @@ export async function addTeamMemberCore(
   }
 
   let replaced: boolean | undefined;
-  if (replaceRequestId !== null) {
+  if (oldRow !== null && wasTurnedDown(oldRow)) {
+    // The friend is in, and the organiser's no stays.
+    replaced = false;
+  } else if (oldRow !== null) {
     try {
       expectAffected(
         await admin
           .from('game_registration_requests')
           .delete()
-          .eq('id', replaceRequestId)
+          .eq('id', oldRow.id)
           .eq('team_request_id', captainReq.id)
           .select('id'),
         'addTeamMember',

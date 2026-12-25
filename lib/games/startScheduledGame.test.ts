@@ -510,6 +510,16 @@ describe('startScheduledGame — started-flagg', () => {
 // ─── auto-reject pending signup requests (#1055) ─────────────────────────────
 
 describe('startScheduledGame — auto-reject pending signup requests (#1055)', () => {
+  /** The filters of each update of the requests, in order. */
+  function rejectFilters(all: Array<{ table: string; method: string; args: unknown[] }>) {
+    return all.flatMap((c, i) => {
+      if (c.table !== 'game_registration_requests' || c.method !== 'update') return [];
+      const rest = all.slice(i + 1);
+      const end = rest.findIndex((f) => f.method !== 'in' && f.method !== 'eq');
+      return [rest.slice(0, end).map((f) => f.args)];
+    });
+  }
+
   const SOLO_GAME = {
     id: 'game-id',
     name: 'Lørdagsrunden',
@@ -680,7 +690,8 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
       WROTE_ROW,
       { data: [{ id: 'game-id' }], error: null },
       { data: openRequests, error: null },
-      { data: [{ id: 'cap-req' }, { id: 'mate-req' }], error: null },
+      { data: [{ id: 'cap-req' }], error: null },
+      { data: [{ id: 'mate-req' }], error: null },
     ]);
 
     const result = await startScheduledGame(supabase as never, 'game-id');
@@ -691,17 +702,11 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
         __fromCalls: Array<{ table: string; method: string; args: unknown[] }>;
       }
     ).__fromCalls;
-    const updateIdx = fromCalls.findIndex(
-      (c) => c.table === 'game_registration_requests' && c.method === 'update',
-    );
-    const chain = fromCalls.slice(updateIdx + 1, updateIdx + 4);
-    expect(chain.find((c) => c.method === 'in' && c.args[0] === 'id')?.args[1]).toEqual([
-      'cap-req',
-      'mate-req',
+    // #3192: each row is written only in the status it was read in.
+    expect(rejectFilters(fromCalls)).toEqual([
+      [['id', ['cap-req']], ['status', 'pending']],
+      [['id', ['mate-req']], ['status', 'approved']],
     ]);
-    expect(chain).toContainEqual(
-      expect.objectContaining({ method: 'in', args: ['status', ['pending', 'approved']] }),
-    );
 
     expect(notifyMock).toHaveBeenCalledTimes(2);
     expect(notifyMock).toHaveBeenCalledWith(
@@ -710,6 +715,53 @@ describe('startScheduledGame — auto-reject pending signup requests (#1055)', (
     expect(notifyMock).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'captain-1', kind: 'registration_expired' }),
     );
+  });
+
+  // #3192: the organiser approves a team between the read and the write.
+  it('et lag arrangøren rakk å godkjenne, avslås ikke, og medspilleren blir med', async () => {
+    const supabase = buildSupabaseMock([
+      { data: SOLO_GAME, error: null },
+      { data: SOLO_ROSTER, error: null },
+      WROTE_ROW,
+      { data: [{ id: 'game-id' }], error: null },
+      {
+        data: [
+          { id: 'cap-req', user_id: 'captain-1', status: 'pending', team_request_id: null },
+          { id: 'mate-req', user_id: 'mate-1', status: 'approved', team_request_id: 'cap-req' },
+          { id: 'solo-req', user_id: 'solo-1', status: 'pending', team_request_id: null },
+        ],
+        error: null,
+      },
+      { data: [{ id: 'solo-req' }], error: null }, // cap-req was approved just now
+    ]);
+
+    expect(await startScheduledGame(supabase as never, 'game-id')).toEqual({ ok: true, started: true });
+    const { __fromCalls } = supabase as unknown as {
+      __fromCalls: Array<{ table: string; method: string; args: unknown[] }>;
+    };
+    expect(rejectFilters(__fromCalls)).toEqual([[['id', ['cap-req', 'solo-req']], ['status', 'pending']]]);
+    expect(notifyMock.mock.calls.map((c) => (c[0] as { userId: string }).userId)).toEqual(['solo-1']);
+  });
+
+  it('medspillerne kan ikke skrives → de som ble avslått, varsles likevel', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const supabase = buildSupabaseMock([
+      { data: SOLO_GAME, error: null },
+      { data: SOLO_ROSTER, error: null },
+      WROTE_ROW,
+      { data: [{ id: 'game-id' }], error: null },
+      {
+        data: [
+          { id: 'cap-req', user_id: 'captain-1', status: 'pending', team_request_id: null },
+          { id: 'mate-req', user_id: 'mate-1', status: 'approved', team_request_id: 'cap-req' },
+        ],
+        error: null,
+      },
+      { data: [{ id: 'cap-req' }], error: null },
+      { data: null, error: { message: 'AbortError' } },
+    ]);
+    expect(await startScheduledGame(supabase as never, 'game-id')).toEqual({ ok: true, started: true });
+    expect(notifyMock.mock.calls.map((c) => (c[0] as { userId: string }).userId)).toEqual(['captain-1']);
   });
 
   it('ingen ventende forespørsler → ingen UPDATE, ingen notify', async () => {
