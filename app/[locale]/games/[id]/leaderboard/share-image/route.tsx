@@ -13,6 +13,7 @@ import {
 import { formatPublicName } from '@/lib/names/formatPublicName';
 import { formatDisplayLabelKey } from '@/lib/games/formatLabel';
 import { localizeGameName } from '@/lib/games/autoGameName';
+import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { isHoleInRange } from '@/lib/games/holeScope';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { routing, type AppLocale } from '@/i18n/routing';
@@ -201,7 +202,7 @@ export async function GET(
   const gwp = await getGameWithPlayers(id);
   if (!gwp || gwp.game.status !== 'finished') return notFound();
   // #3174: a cup group's scorecard has no board, so there is no result to share.
-  if (gwp.game.is_round_card) return notFound();
+  if (isGroupScorecard(gwp.game)) return notFound();
 
   const { game, players } = gwp;
   const admin = getAdminClient();

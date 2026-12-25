@@ -267,6 +267,20 @@ describe('generateAndPersistRoundReport', () => {
     expect(messagesCreateMock).not.toHaveBeenCalled();
   });
 
+  it('#3174: skips a team-ball card whose cup is deleted, before any AI call', async () => {
+    getGameWithPlayersMock.mockResolvedValue({
+      game: {
+        ...GAME_ROW.game,
+        game_mode: 'solo_strokeplay',
+        mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 6, format: 'foursomes_matchplay' }] },
+      },
+      players: GAME_ROW.players,
+    });
+
+    expect(await generateAndPersistRoundReport(GAME_ID)).toEqual({ status: 'skipped', report: null });
+    expect(buildModeResultForGameMock).not.toHaveBeenCalled();
+  });
+
   it('#1441: threads hole_from, hole_to through to buildModeResultForGame', async () => {
     getGameWithPlayersMock.mockResolvedValue({
       game: { ...GAME_ROW.game, hole_from: 10, hole_to: 18 },

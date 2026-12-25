@@ -4,6 +4,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
 import { osloYearWindow } from '@/lib/format/osloCalendar';
 import { osloParts } from '@/lib/format/teeOff';
+import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { chunks } from '@/lib/stats/chunks';
 import { BOARD_USER_COLUMNS, leftOffTheBoards, type BoardUser } from '@/lib/stats/boardPlayers';
 import { buildModeResultForGame } from '@/lib/scoring/buildModeResultForGame';
@@ -43,7 +44,7 @@ type GameRow = {
  * with them, so it is always in the same list.
  */
 function withoutRoundMatches(games: GameRow[]): GameRow[] {
-  const cards = new Set(games.filter((g) => g.is_round_card).map((g) => g.id));
+  const cards = new Set(games.filter(isGroupScorecard).map((g) => g.id));
   return games.filter((g) => g.source_game_id === null || !cards.has(g.source_game_id));
 }
 
@@ -241,7 +242,7 @@ export const getFinishedGameWins = unstable_cache(
     // recompute the real per-mode result via the same engine that wrote the
     // summaries. The engine excludes withdrawn players, so winners are WD-clean.
     // A round card never has one, and nobody wins it.
-    const roundCards = new Set(games.filter((g) => g.is_round_card).map((g) => g.id));
+    const roundCards = new Set(games.filter(isGroupScorecard).map((g) => g.id));
     const fallbackGameIds = tallyGames
       .filter((g) => !roundCards.has(g.id) && aggregateFinishedGame(g.players).needsFallback)
       .map((g) => g.id);
