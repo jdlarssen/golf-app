@@ -53,7 +53,7 @@ async function sendAndReturn(
   const path = `/admin/liga/${leagueId}/sporreskjema`;
   revalidatePath(path);
   // Outside the try: redirect() throws NEXT_REDIRECT.
-  const query = result.ok ? `notice=${notice}&count=${result.sent}` : `error=${result.error}`;
+  const query = result.ok ? `notice=${notice}&count=${result.sent}&mails=${result.mailed}` : `error=${result.error}`;
   return redirect({ href: `${path}?${query}`, locale });
 }
 
