@@ -5427,6 +5427,20 @@ describe('buildGameInsertPayload — mini_cup (#3199)', () => {
     );
   });
 
+  it.each([
+    [3, 'min_players_for_mode'],
+    [5, 'too_many_players_for_mode'],
+  ])('publisering med %i spillere → %s', (n, code) => {
+    expect(buildGameInsertPayload(miniCupFd(n), 'publish').errorCode).toBe(code);
+  });
+
+  it.each(['draft', 'publish'] as const)('skjult stilling blir avvist (%s)', (mode) => {
+    const hidden = miniCupFd(4, { score_visibility: 'reveal' });
+    expect(buildGameInsertPayload(hidden, mode).errorCode).toBe('mini_cup_hidden_standings');
+    const open = buildGameInsertPayload(miniCupFd(4, { score_visibility: 'live' }), mode);
+    expect(open.errorCode).toBeUndefined();
+  });
+
   it('et utkast med to spillere går, og de får plass 1 og 2', () => {
     const result = buildGameInsertPayload(miniCupFd(2), 'draft');
     expect(result.errorCode).toBeUndefined();

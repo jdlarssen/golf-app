@@ -78,8 +78,12 @@ function headlineNode(
       return t('tied');
     case 'approved':
       return t('approved');
-    case 'matchWon':
-      return t.rich('winnerWon', { name: list.format(spec.names), margin: spec.margin, gold });
+    case 'matchWon': {
+      const name = list.format(spec.names);
+      return spec.margin === null
+        ? t('winnerWonOnTie', { name })
+        : t.rich('winnerWon', { name, margin: spec.margin, gold });
+    }
     case 'won':
     case 'shared':
     case 'sharedMany': {

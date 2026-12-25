@@ -1936,6 +1936,8 @@
       "too_many_players_for_mode": "Du har valgt flere spillere enn formatet tar. Ta bort noen før du publiserer.",
       "mode_locked_after_publish": "Spillformen kan ikke endres etter at spillet er publisert. Slett spillet og opprett et nytt hvis du vil bytte spillform.",
       "invalid_game_mode": "Den valgte spillformen er ikke tilgjengelig. Velg en annen spillform og prøv igjen.",
+      "mini_cup_setup_unreadable": "Nettsiden kjenner ikke oppsettet på denne minicupen, så endringene ble ikke lagret.",
+      "mini_cup_hidden_standings": "Minicup kan ikke spilles med «Avslør på slutten». Velg «Vis alt under runden» og prøv igjen.",
       "bad_registration_mode": "Valget for hvem som kan melde seg på er ugyldig. Sett det på nytt under «Hvem kan melde seg på?».",
       "bad_registration_type": "Typen påmelding er ugyldig. Velg «Individuelt» eller «Lag».",
       "team_registration_unsupported_mode": "Lagpåmelding funker ikke med dette formatet. Velg «Individuelt», eller bytt til et format som spilles i lag.",
@@ -2530,9 +2532,10 @@
         "points": [
           "Hver match spilles hull for hull. Færrest slag vinner hullet, og slagene du får på handicap er med.",
           "Står det likt etter ni hull, vinner den som vant et hull sist. Arrangøren kan la færrest slag avgjøre i stedet.",
+          "Er det fortsatt likt, vinner den med lavest spillehandicap. Har begge samme handicap, vinner den som står først i oppsettet.",
           "Dere bruker ett scorekort hele runden. Finalen er klar så snart begge semifinalene er avgjort."
         ],
-        "long": "Fire spillere møtes to og to i semifinaler på hull 1–9. Vinnerne spiller finale på hull 10–18, og de to andre spiller bronsefinale på de samme hullene. Hver match er matchplay over ni hull: den som har færrest nettoslag på et hull, vinner hullet. I hver match får den med høyest handicap slag for forskjellen, så du kan få slag i semifinalen og ingen i finalen. Står det likt etter ni hull, vinner den som vant et hull sist, eller den med færrest nettoslag hvis arrangøren har valgt det. Etter runden har alle en plass fra 1 til 4.",
+        "long": "Fire spillere møtes to og to i semifinaler på hull 1–9. Vinnerne spiller finale på hull 10–18, og de to andre spiller bronsefinale på de samme hullene. Hver match er matchplay over ni hull: den som har færrest nettoslag på et hull, vinner hullet. I hver match får den med høyest handicap slag for forskjellen, så du kan få slag i semifinalen og ingen i finalen. Står det likt etter ni hull, vinner den som vant et hull sist, eller den med færrest nettoslag hvis arrangøren har valgt det. Er det fortsatt likt, gjelder den andre av de to reglene. Hjelper ikke det heller, vinner den med lavest spillehandicap. Har begge samme handicap, vinner den som står først i oppsettet. Etter runden har alle en plass fra 1 til 4.",
         "example": "Hull 1–9: A møter B, og C møter D. A leder med to hull når det er ett igjen, og vinner 2&1. C og D står likt etter hull 9. C vant hull 8, og hull 9 ble delt, så C går videre. Hull 10–18: A og C spiller finale, og B og D spiller bronsefinale."
       },
       "acey_deucey": {
@@ -3590,6 +3593,7 @@
       "finalResult": "Sluttresultat",
       "gameFinished": "Spillet er ferdig",
       "winnerWon": "{name} vant <gold>{margin}</gold>",
+      "winnerWonOnTie": "{name} vant",
       "tied": "Uavgjort",
       "approved": "Godkjent",
       "headlineWon": "{names} vant med <gold>{result}</gold>",
@@ -3635,6 +3639,7 @@
       "unknownPlayer": "(ukjent)",
       "teamLabel": "Lag {number}",
       "noPlayers": "(uten spillere)",
+      "unknownFormat": "Nettsiden kan ikke vise stillingen i dette formatet ennå.",
       "netto": "Netto",
       "brutto": "Brutto",
       "modeToggleAriaLabel": "Modus",

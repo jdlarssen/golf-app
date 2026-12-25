@@ -13,7 +13,7 @@
 
 import type { TeamNames } from '@/lib/games/teamNames';
 import { miniCupFinal } from '@/lib/scoring/modes/miniCup';
-import type { ModeResult, ShambleHoleRow, SoloStrokeplayHoleRow } from '@/lib/scoring/modes/types';
+import type { MatchplayMatchResult, ModeResult, ShambleHoleRow, SoloStrokeplayHoleRow } from '@/lib/scoring/modes/types';
 import { vsParOverPlayed } from '@/lib/leaderboard/vsPar';
 
 // ---------------------------------------------------------------------------
@@ -61,15 +61,19 @@ export type ShareCardRow = {
 
 export type ShareCardSide = { label: string; winnerName: string; isSharer: boolean };
 
-/** The sharer's own matchplay outcome. `margin` is locale-neutral ("3&2", "2up", "AS"). */
+/**
+ * The sharer's own matchplay outcome. `margin` is locale-neutral ("3&2", "2up"),
+ * and `null` when the match was all square and the minicup's tie rule found the
+ * winner (#3199): nobody wins «AS».
+ */
 export type ShareCardMatchOutcome =
-  | { kind: 'won'; margin: string }
-  | { kind: 'lost'; margin: string }
+  | { kind: 'won'; margin: string | null }
+  | { kind: 'lost'; margin: string | null }
   | { kind: 'tied' };
 
-/** The neutral matchplay headline. `undecided` when the match has no result yet. */
+/** The neutral matchplay headline. `undecided` when the match has no result yet; `margin` as above. */
 export type ShareCardMatchHeadline =
-  | { kind: 'winner'; winnerName: string; margin: string }
+  | { kind: 'winner'; winnerName: string; margin: string | null }
   | { kind: 'tied' }
   | { kind: 'undecided' };
 
@@ -561,12 +565,22 @@ function vsParLabel(diff: number | null): string {
 }
 
 /**
+ * How much the winner won by, or `null` when the match ended all square and a
+ * tie rule found the winner (the minicup's final, `miniCupFinal`, #3199).
+ */
+export function winningMargin(
+  result: Pick<MatchplayMatchResult, 'winner' | 'marginUp' | 'formatted'>,
+): string | null {
+  return result.winner !== 'tied' && result.marginUp === 0 ? null : result.formatted;
+}
+
+/**
  * Builds the matchplay match block as structured outcome/headline values, which
  * the route words via next-intl. Returns a non-null match even when the result
  * is null (unresolved match) so the card can show a neutral 'undecided' headline.
  */
 function buildMatchplayMatch(
-  matchResult: { winner: 'side1' | 'side2' | 'tied'; formatted: string } | null,
+  matchResult: Pick<MatchplayMatchResult, 'winner' | 'marginUp' | 'formatted'> | null,
   side1UserIds: ReadonlyArray<string>,
   side2UserIds: ReadonlyArray<string>,
   sharerId: string | null,
@@ -594,7 +608,8 @@ function buildMatchplayMatch(
     };
   }
 
-  const { winner, formatted } = matchResult;
+  const { winner } = matchResult;
+  const margin = winningMargin(matchResult);
 
   // Determine which side the sharer is on (if any)
   const sharerOnSide1 = sharerId !== null && side1UserIds.includes(sharerId);
@@ -610,9 +625,9 @@ function buildMatchplayMatch(
       (winner === 'side1' && sharerOnSide1) ||
       (winner === 'side2' && sharerOnSide2)
     ) {
-      sharerOutcome = { kind: 'won', margin: formatted };
+      sharerOutcome = { kind: 'won', margin };
     } else {
-      sharerOutcome = { kind: 'lost', margin: formatted };
+      sharerOutcome = { kind: 'lost', margin };
     }
   }
 
@@ -623,7 +638,7 @@ function buildMatchplayMatch(
   } else {
     const winnerIds = winner === 'side1' ? side1UserIds : side2UserIds;
     const winnerName = resolveTeamName([...winnerIds], nameByUserId, playerFallback);
-    headline = { kind: 'winner', winnerName, margin: formatted };
+    headline = { kind: 'winner', winnerName, margin };
   }
 
   return {

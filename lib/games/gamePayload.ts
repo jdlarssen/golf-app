@@ -259,7 +259,10 @@ export type GameValidationErrorCode =
   | 'registration_cap_below_held'
   // #2479: a team's name on a team card outside 3-40 characters.
   | 'team_name_too_short'
-  | 'team_name_too_long';
+  | 'team_name_too_long'
+  // #3199: a minicup sent with hidden standings. The players need to know who
+  // plays the final when they stand on hole 10.
+  | 'mini_cup_hidden_standings';
 
 export type ParsedPayload = {
   name: string;
@@ -2461,6 +2464,9 @@ function validateMiniCup(
   const tie = parseChoice(formData, 'mini_cup_tie', MINI_CUP_TIE_RULES, MINI_CUP_DEFAULT_TIE);
   if (pairing === null || tie === null) {
     return { ok: false, errorCode: 'unsupported_mode_size_combo' };
+  }
+  if (String(formData.get('score_visibility') ?? '').trim() === 'reveal') {
+    return { ok: false, errorCode: 'mini_cup_hidden_standings' };
   }
 
   const playersResult = parseSoloPlayers(formData, FIXED_COUNT_SLOTS);
