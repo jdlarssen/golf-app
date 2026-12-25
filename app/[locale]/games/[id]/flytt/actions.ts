@@ -7,7 +7,7 @@ import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { isTeeOffInPast } from '@/lib/games/gamePayload';
 import { isTeeOffMove, movedTeeOffIso } from '@/lib/games/moveGameChoices';
-import { expectOne, NoRowsAffectedError } from '@/lib/supabase/affectedRows';
+import { expectAffected, NoRowsAffectedError } from '@/lib/supabase/affectedRows';
 import { notifyGameMoved } from '@/lib/notifications/notifyGameMoved';
 import { resolveTimeZone } from '@/lib/format/zoneTime';
 
@@ -59,8 +59,9 @@ export async function moveGameAction(gameId: string, formData: FormData) {
     redirect({ href: detailBase, locale });
   }
 
+  let movedIds: string[];
   try {
-    expectOne(
+    movedIds = expectAffected(
       await supabase
         .from('games')
         // #2483, #2450: the evening varsler come again the evening before the new day.
@@ -69,18 +70,21 @@ export async function moveGameAction(gameId: string, formData: FormData) {
           organizer_evening_notice_sent_at: null,
           player_evening_reminder_sent_at: null,
         })
-        .eq('id', gameId)
+        // #3174: the matches that read this game's strokes start with it. The
+        // cron starts what is due, so one left behind would start before it.
+        .or(`id.eq.${gameId},source_game_id.eq.${gameId}`)
         .eq('status', 'scheduled')
         .select('id'),
       'moveGameAction',
-    );
+    ).map((row) => row.id);
+    if (!movedIds.includes(gameId)) throw new NoRowsAffectedError('moveGameAction');
   } catch (err) {
     if (err instanceof NoRowsAffectedError) {
       redirect({ href: `${detailBase}?error=not_editable`, locale });
     }
     throw err;
   }
-  expireGameCache(gameId);
+  for (const id of movedIds) expireGameCache(id);
 
   let told = false;
   if (formData.get('notify') === '1') {

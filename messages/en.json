@@ -4705,7 +4705,7 @@
         "not_scheduled": "The game cannot be started (it is not scheduled).",
         "not_active": "The game is not active and cannot be ended.",
         "not_editable": "The game can no longer be edited because it has already been started or ended.",
-        "round_card_locked": "This is the scorecard of a group in the cup. Change the setup from the cup, and the start time with “Move the round”.",
+        "round_card_locked": "This is the scorecard of a group in the cup, so you can't edit it here. Change the setup from the cup before it starts. If the round has a start time, you can change it with “Move the round”.",
         "not_deletable": "The game cannot be deleted because it has already been started or ended.",
         "unknown": "Something went wrong. Try again, or reload the page.",
         "no_players": "No players on this game.",
