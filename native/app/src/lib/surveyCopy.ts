@@ -16,7 +16,7 @@ export const SURVEY_TEXT = {
   title: 'Hva syntes du om ligaen?',
   estimate: 'Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}.',
   privacy:
-    'Svarene lagres uten navnet ditt. Vi ser hvem som har svart, men ikke hva du svarte. Ikke skriv navn i tekstfeltene.',
+    'Svarene lagres uten navnet ditt. Vi ser hvem som har svart, men ikke hva du svarte. Vi leser svarene når skjemaet er stengt, og bare hvis minst 3 har svart. Ikke skriv navn i tekstfeltene.',
   progress: 'Spørsmål {current} av {total}',
   minutesLeft: '{minutes, plural, =0 {Under 1 min igjen} other {Omtrent # min igjen}}',
   required: 'Må besvares',
@@ -31,7 +31,7 @@ export const SURVEY_TEXT = {
     failed: 'Svarene ble ikke lagret. Prøv igjen.',
   },
   receipt: { title: 'Takk for svarene!', body: 'De er lagret uten navnet ditt.' },
-  closed: { title: 'Skjemaet er stengt', body: 'Fristen gikk ut {closesAt}.' },
+  closed: { title: 'Skjemaet er stengt', body: 'Det stengte {closesAt}.' },
   toLeague: 'Til ligaen',
   card: {
     body: '{count} spørsmål om ligaen og Tørny. Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}. Du kan svare til {closesAt}.',
