@@ -1,7 +1,8 @@
 /**
  * Trap #4 agreement test (AGENTS.md): validator ↔ DB CHECK must stay in sync.
  *
- * games.game_mode is constrained by CHECK in 0111_games_game_mode_validity.sql.
+ * games.game_mode is constrained by games_game_mode_check. The newest migration
+ * that defines it is the one that counts (`gameModeCheckSlugs`).
  * The same set of valid slugs lives in the validator isValidActiveGameMode
  * (lib/formats/validateGameMode.ts), which queries formats.slug dynamically.
  *
@@ -12,16 +13,19 @@
  *
  * Note: isValidActiveGameMode queries the DB at runtime — this test does NOT
  * mock the DB. Instead it verifies structural agreement between:
- *   (a) the slug list in migration 0111 (the DB CHECK)
- *   (b) all slugs seeded via INSERT INTO public.formats in migrations 0047–0065
+ *   (a) the slug list in the newest games_game_mode_check
+ *   (b) all slugs seeded via INSERT INTO public.formats in the migrations
+ *   (c) `GameMode`, through the exhaustive `MODE_LABELS`
  *
- * Both lists are extracted from the SQL files on disk so the test stays in sync
+ * The first two are extracted from the SQL files on disk so the test stays in sync
  * automatically when new format migrations add slugs to both places.
  */
 
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { MODE_LABELS } from '@/lib/scoring/modes/types';
+import { gameModeCheckSlugs } from './__fixtures__/gameModeCheck';
 
 const MIGRATIONS_DIR = path.resolve(__dirname, '../../supabase/migrations');
 
@@ -61,33 +65,16 @@ function extractSeededSlugs(): Set<string> {
   return slugs;
 }
 
-/** Extract the slug list from the games_game_mode_check constraint in 0111. */
-function extractCheckSlugs(): Set<string> {
-  const constraintFile = path.join(MIGRATIONS_DIR, '0111_games_game_mode_validity.sql');
-  const content = fs.readFileSync(constraintFile, 'utf-8');
-
-  // Find the CHECK ( game_mode in ( … ) ) block and extract all 'slug' values.
-  const blockMatch = content.match(/add constraint games_game_mode_check check \(\s*game_mode in \(([\s\S]*?)\)\s*\)/i);
-  if (!blockMatch) throw new Error('Could not find games_game_mode_check constraint in 0111');
-
-  const slugs = new Set<string>();
-  const slugMatches = blockMatch[1].matchAll(/'([a-z_]+)'/g);
-  for (const m of slugMatches) {
-    slugs.add(m[1]);
-  }
-  return slugs;
-}
-
 describe('games_game_mode_check DB ↔ formats seed agreement (trap #4)', () => {
   it('DB CHECK slug list includes every slug seeded in public.formats migrations', () => {
     const seeded = extractSeededSlugs();
-    const inCheck = extractCheckSlugs();
+    const inCheck = gameModeCheckSlugs().slugs;
 
     const missingFromCheck = [...seeded].filter((s) => !inCheck.has(s));
 
     expect(missingFromCheck, [
       'The following slugs are seeded into public.formats but missing from the',
-      'games_game_mode_check constraint in 0111_games_game_mode_validity.sql.',
+      `games_game_mode_check constraint in ${gameModeCheckSlugs().file}.`,
       'Add them to the CHECK list so the DB validates game_mode correctly.',
       `Missing: ${missingFromCheck.join(', ')}`,
     ].join('\n')).toEqual([]);
@@ -95,7 +82,7 @@ describe('games_game_mode_check DB ↔ formats seed agreement (trap #4)', () => 
 
   it('every slug in DB CHECK is seeded into public.formats (no phantom slugs)', () => {
     const seeded = extractSeededSlugs();
-    const inCheck = extractCheckSlugs();
+    const inCheck = gameModeCheckSlugs().slugs;
 
     const phantomInCheck = [...inCheck].filter((s) => !seeded.has(s));
 
@@ -107,8 +94,12 @@ describe('games_game_mode_check DB ↔ formats seed agreement (trap #4)', () => 
     ].join('\n')).toEqual([]);
   });
 
+  it('DB CHECK and GameMode hold the same modes', () => {
+    expect([...gameModeCheckSlugs().slugs].sort()).toEqual(Object.keys(MODE_LABELS).sort());
+  });
+
   it('CHECK list is non-empty and contains the known baseline formats', () => {
-    const inCheck = extractCheckSlugs();
+    const inCheck = gameModeCheckSlugs().slugs;
     const baseline = [
       'stableford', 'best_ball', 'texas_scramble', 'solo_strokeplay',
       'singles_matchplay', 'fourball_matchplay',
@@ -116,7 +107,7 @@ describe('games_game_mode_check DB ↔ formats seed agreement (trap #4)', () => 
     for (const slug of baseline) {
       expect(inCheck.has(slug), `Expected '${slug}' in games_game_mode_check`).toBe(true);
     }
-    // Sanity: at least 20 slugs (22 as of 0111)
+    // Sanity: at least 20 slugs (23 as of 0281)
     expect(inCheck.size).toBeGreaterThanOrEqual(20);
   });
 });
