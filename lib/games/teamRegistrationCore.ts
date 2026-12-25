@@ -102,7 +102,7 @@ export type AcceptDeclineResult = { ok: true } | { ok: false; error: AcceptDecli
 
 /**
  * The answer to a team invitation. `not_pending` (#3192): the request was
- * decided first, and nothing was written.
+ * decided already, and nothing was written.
  */
 export type TeamInviteAnswerError = AcceptDeclineError | 'not_pending';
 
@@ -610,7 +610,7 @@ export async function acceptTeamInviteCore(
     return { ok: false, error: 'not_found' };
   }
   if (req.status === 'rejected' || req.status === 'withdrawn') {
-    return { ok: false, error: 'not_found' };
+    return { ok: false, error: 'not_pending' };
   }
 
   const game = await getGameByShortId(shortId);
@@ -796,17 +796,18 @@ export async function declineTeamInviteCore(
   // #2358: only an invitation can be declined. A rejected captain row would
   // leave the teammates under a rejected captain; the captain withdraws with
   // «Trekk meg», or hands the captaincy on first.
-  // A withdrawn row has left already: answering «Nei» again would tell the
-  // captain a second time.
   if (
     !req ||
     req.user_id !== userId ||
-    req.status === 'rejected' ||
-    req.status === 'withdrawn' ||
     req.is_team_captain ||
     !req.team_request_id
   ) {
     return { ok: false, error: 'not_found' };
+  }
+  // A closed row has its answer already: a second «Nei» would tell the captain
+  // a second time.
+  if (req.status === 'rejected' || req.status === 'withdrawn') {
+    return { ok: false, error: 'not_pending' };
   }
 
   const game = await getGameByShortId(shortId);
