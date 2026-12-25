@@ -168,19 +168,13 @@ export function startBlockReason(input: StartBlockInput): StartBlock | null {
     return { reason: 'uneven_teams' };
   }
 
-  // Store solo-formater (>4 aktive, ikke wolf) må ha alle spillere fordelt i
-  // flighter før start. Matchplay og lag-formater er aldri rammet (≤4 aktive,
-  // eller flight = side/lag satt av validatorene).
-  if (needsFlightAssignment(gameMode, rows)) {
-    return { reason: 'unassigned_flights' };
-  }
-
   // #969 / #2071: the active (non-withdrawn) roster size for every fixed-count
   // format, with the limits from `START_COUNT_RANGES` (#2222: publishing, the
   // wizard and the signup cap read the same numbers). A game with an optional
   // roster at publish (open signup, or a club tournament, #2433) is validated
   // as a draft and the signup cap only prevents "too many", so this really
-  // catches "too few". Before the profile check: fail fast.
+  // catches "too few". Before the flights (#3199): a round with the wrong number of
+  // players is not helped by splitting them. Before the profile check: fail fast.
   const countRange = startPlayerCountRange(input.gameMode);
   if (countRange) {
     const n = roster.filter((r) => r.withdrawnAt == null).length;
@@ -191,6 +185,13 @@ export function startBlockReason(input: StartBlockInput): StartBlock | null {
         rotationActiveCount: n,
       };
     }
+  }
+
+  // Store solo-formater (>4 aktive, ikke wolf) må ha alle spillere fordelt i
+  // flighter før start. Matchplay og lag-formater er aldri rammet (≤4 aktive,
+  // eller flight = side/lag satt av validatorene).
+  if (needsFlightAssignment(gameMode, rows)) {
+    return { reason: 'unassigned_flights' };
   }
 
   // #2441: an active player with an unfinished profile holds the round; the
