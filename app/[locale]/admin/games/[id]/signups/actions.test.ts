@@ -430,7 +430,7 @@ describe('approveRequest', () => {
   it('#712: 0-row UPDATE (alle requests allerede behandlet) → error redirect, ingen notify', async () => {
     // Race: to admin-faner forsøker å godkjenne samme forespørsel. Andre tab
     // vinner — vår UPDATE matcher 0 pending-rader. expectAffected kaster
-    // NoRowsAffectedError, vi redirecter til ?error=db_update uten notify.
+    // NoRowsAffectedError, vi redirecter til ?error=not_pending uten notify.
     serverMock = buildSupabaseMock([
       {
         data: { is_admin: true, email: 'admin@tornygolf.no', name: 'Jørgen' },
@@ -470,7 +470,7 @@ describe('approveRequest', () => {
     );
 
     expect(lastRedirect()).toBe(
-      `/admin/games/${GAME_ID}/signups?error=db_update`,
+      `/admin/games/${GAME_ID}/signups?error=not_pending`,
     );
     // Critical: no notification sent when write was a no-op
     expect(notifyMock).not.toHaveBeenCalled();
@@ -892,6 +892,10 @@ describe('#2061: hele laget på samme lag', () => {
       },
       { data: [{ team_number: 1 }], error: null }, // taken team numbers → 2
       { data: [{ id: CAPTAIN_REQUEST_ID }, { id: MATE_REQUEST_ID }], error: null }, // status update
+      {
+        data: [{ id: CAPTAIN_REQUEST_ID }, { id: MATE_REQUEST_ID }, { id: EARLY_MATE_REQUEST_ID }],
+        error: null,
+      }, // #3192: approved now, the early yes included
       {
         data: [
           { user_id: CAPTAIN_USER_ID },
