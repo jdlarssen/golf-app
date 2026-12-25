@@ -148,7 +148,7 @@ export type GameForHole = {
   mode_config: GameModeConfig;
   /**
    * Foursomes matchplay (#218): hvem på side 1 teer ut på odd-hull. NULL =
-   * ikke valgt ennå (banner vises på hull 1). Setter via
+   * ikke valgt ennå (banner vises på matchens første hull). Setter via
    * `setFoursomesTeeStarter` server-action. Bare meningsfull for
    * `game_mode === 'foursomes_matchplay'`.
    */
