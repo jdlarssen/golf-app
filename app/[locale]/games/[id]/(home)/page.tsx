@@ -116,6 +116,8 @@ import {
 } from '@/lib/games/hcpAllowance';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { START_REFUSAL_CODES, startErrorMessageArgs } from '@/lib/games/startErrorMessage';
+import { ROUND_BUNDLE_CODES } from '@/lib/games/roundBundle';
+import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { ChevronRightIcon } from '@/components/icons';
 import { playerName } from '@/lib/names/playerName';
 import { embedSnippetHeight } from '@/lib/embed/embedHeight';
@@ -175,7 +177,7 @@ const ERROR_BANNER_CODES = new Set<string>([
   'db_players',
   'not_deletable',
   'not_editable',
-  'round_card_locked',
+  ...ROUND_BUNDLE_CODES,
   'not_found',
   'unknown',
   ...START_REFUSAL_CODES,
@@ -673,6 +675,8 @@ export default async function GameHomePage({
   // branch — #1068 dropped the active-branch card, see the isActive ? … split
   // further down). modeLabel is also used directly by the active branch's
   // merged course card.
+  // #3174: nobody wins a cup group's scorecard, also after the cup is deleted.
+  const groupCard = isGroupScorecard(game);
   const modeTeamSize =
     (gwp.game.mode_config as { team_size?: number } | null)?.team_size ?? 1;
   const tFormatContent = await getTranslations('formatGuide');
@@ -1123,7 +1127,7 @@ export default async function GameHomePage({
             (#299). Synlig uavhengig av om de kjenner formatet fra før. Et
             rundekort (#3174) er ingen spillform: matchene på det avgjør, og
             «færrest slag vinner» ville vært feil. */}
-        {!game.is_round_card && (
+        {!groupCard && (
           <div className="mx-4 mt-4">
             <Kicker tone="muted" className="mb-2 px-1">
               {t('formatLabel')}
@@ -1262,7 +1266,7 @@ export default async function GameHomePage({
         {/* #428: rediger/slett for oppretter, også i venterommet (scheduled). */}
         {isCreator && (
           <div className="mx-4 mt-4">
-            <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} isRoundCard={game.is_round_card} />
+            <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} />
           </div>
         )}
 
@@ -1577,7 +1581,7 @@ export default async function GameHomePage({
                 Kun draft/finished — aktiv-grenen dropper dette kortet (#1068):
                 for solo-formater dupliserte det modeLabel som DIN INFO-kortet
                 viste rett under. */}
-            {!game.is_round_card && (
+            {!groupCard && (
               <div>
                 <Kicker tone="muted" className="mb-2">
                   {t('formatLabel')}
@@ -1637,7 +1641,7 @@ export default async function GameHomePage({
                 <Kicker tone="muted" className="mb-2">
                   {t('infoLabel')}
                 </Kicker>
-                {isSoloFormat(game.game_mode, modeTeamSize) && !game.is_round_card ? (
+                {isSoloFormat(game.game_mode, modeTeamSize) && !groupCard ? (
                   // Solo-modus har ingen lag- eller flight-tilordning, så den
                   // klassiske dl-listen leser tomt («Lag —, Flight —»). Vi
                   // erstatter med en kort modus-undertittel + CH-only-rad slik
@@ -1688,7 +1692,7 @@ export default async function GameHomePage({
               </Card>
             )}
 
-            {isFinished && game.is_round_card ? null : isFinished ? (
+            {isFinished && groupCard ? null : isFinished ? (
               <LinkButton href={`/games/${id}/leaderboard`} full>
                 {t('leaderboardButton')}
               </LinkButton>
@@ -1712,7 +1716,7 @@ export default async function GameHomePage({
             liga-runder (`tournament_id`/`league_round_id`) — de eies av
             cupen/ligaen sin egen rematch-mekanikk, ikke en frittstående
             knapp her. Rent navigasjons-lenke; ingenting skrives til DB. */}
-        {isFinished && !game.tournament_id && !game.league_round_id && (
+        {isFinished && !game.tournament_id && !game.league_round_id && !groupCard && (
           <LinkButton
             href={`/opprett-spill?fra=${id}`}
             variant="secondary"
@@ -1753,7 +1757,7 @@ export default async function GameHomePage({
         )}
 
         {/* #3174: et rundekort har ingen tavle; «Se cupen» under viser matchene. */}
-        {isActive && !game.is_round_card && (
+        {isActive && !groupCard && (
           <SmartLink href={`/games/${id}/leaderboard`} className="block">
             <Card className="min-h-[44px] flex items-center justify-between transition-colors hover:border-primary/30">
               <span className="text-base font-medium text-text">
@@ -1771,7 +1775,7 @@ export default async function GameHomePage({
 
         {/* #938: live-følg — kun for oppretter på aktive spill. Lar oppretteren
             dele en offentlig live-lenke uten at tilskuere trenger konto. */}
-        {isActive && isCreator && !game.is_round_card && (
+        {isActive && isCreator && !groupCard && (
           <LiveFollowControl
             gameId={id}
             spectateToken={spectateToken}
@@ -1783,7 +1787,7 @@ export default async function GameHomePage({
 
         {/* #428: rediger/slett for oppretter — vises kun ved draft/scheduled
             (CreatorControls self-gater på status). */}
-        {isCreator && <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} isRoundCard={game.is_round_card} />}
+        {isCreator && <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} />}
 
         {/* Cup-stilling — for spill som tilhører en cup (#347). Self-gated:
             renderer null for ikke-cup-spill. */}

@@ -104,6 +104,8 @@ const START_REASON_MAP = {
   start_failed: null,
   not_found: 'not_found',
   not_scheduled: 'not_scheduled',
+  // #3174: nettets setning peker på «Flytt runden», som appen ikke har.
+  derived_match_locked: null,
   tee_missing: 'tee_missing',
   tee_missing_rating: 'tee_missing_rating',
   no_players: 'no_players',

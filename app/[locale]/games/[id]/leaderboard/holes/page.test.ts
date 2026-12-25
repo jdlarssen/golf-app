@@ -40,6 +40,7 @@ describe('hole-by-hole for an active game', () => {
         created_by: 'kari',
       },
       players: [{ user_id: 'selma' }],
+      // The page reads only these fields of the full cached game.
     } as never);
 
     const page = await LeaderboardHolesPage({ params: Promise.resolve({ id: 'match-1' }), searchParams: Promise.resolve({}) });
@@ -49,24 +50,27 @@ describe('hole-by-hole for an active game', () => {
 });
 
 describe('hole-by-hole for a cup group\'s scorecard (#3174)', () => {
-  it('goes to the cup, like the board: the card has no standing of its own', async () => {
+  it.each([
+    ['to the cup, like the board: the card has no standing of its own', { is_round_card: true, tournament_id: 'cup-1' }, '/cup/cup-1'],
+    ['to the board, which says so, when the cup is deleted', { is_round_card: false, tournament_id: null }, '/games/card-1/leaderboard'],
+  ])('goes %s', async (_name, links, href) => {
     vi.mocked(getGameWithPlayers).mockResolvedValue({
       game: {
         id: 'card-1',
         status: 'active',
         game_mode: 'solo_strokeplay',
-        mode_config: { kind: 'solo_strokeplay', team_size: 1 },
-        is_round_card: true,
-        tournament_id: 'cup-1',
+        mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }] },
+        ...links,
         score_visibility: 'live',
         created_by: 'kari',
       },
       players: [{ user_id: 'selma' }],
+      // The page reads only these fields of the full cached game.
     } as never);
 
     await expect(
       LeaderboardHolesPage({ params: Promise.resolve({ id: 'card-1' }), searchParams: Promise.resolve({}) }),
     ).rejects.toBeInstanceOf(RedirectError);
-    expect(redirectMock).toHaveBeenCalledWith(expect.objectContaining({ href: '/cup/cup-1' }));
+    expect(redirectMock).toHaveBeenCalledWith(expect.objectContaining({ href }));
   });
 });

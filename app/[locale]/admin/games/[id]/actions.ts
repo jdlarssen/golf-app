@@ -7,6 +7,7 @@ import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { requireAdmin, requireAdminOrCreator } from '@/lib/admin/auth';
+import { waitsForItsRound } from '@/lib/games/roundBundle';
 import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import { endGameCore } from '@/lib/games/endGameCore';
 import { syncDerivedGamesStatus } from '@/lib/games/syncDerivedGamesStatus';
@@ -113,6 +114,10 @@ export async function startScheduledGameAction(gameId: string, returnTo?: 'game'
   const detailPath = toSekretariat ? `/admin/games/${gameId}` : `/games/${gameId}`;
   const admin = getAdminClient();
 
+  // #3174: a match that reads another round starts with it, never before.
+  if (await waitsForItsRound(admin, gameId)) {
+    redirect({ href: `${detailPath}?error=derived_match_locked`, locale });
+  }
   const result = await startScheduledGame(admin, gameId);
   if (!result.ok) {
     if (result.reason === 'pending_players' && result.pendingUserIds && toSekretariat) {

@@ -39,7 +39,7 @@ export async function deleteGame(formData: FormData) {
   // #2481: tee-off, course and cup/league ties for the cancellation notice.
   const { data: game } = await supabase
     .from('games')
-    .select('id, name, status, prizes, created_by, scheduled_tee_off_at, timezone, tournament_id, league_round_id, courses(name)')
+    .select('id, name, status, prizes, created_by, scheduled_tee_off_at, timezone, tournament_id, league_round_id, source_game_id, courses(name)')
     .eq('id', gameId)
     .maybeSingle<{
       id: string;
@@ -51,6 +51,7 @@ export async function deleteGame(formData: FormData) {
       timezone: string;
       tournament_id: string | null;
       league_round_id: string | null;
+      source_game_id: string | null;
       courses: { name: string } | null;
     }>();
 
@@ -65,6 +66,13 @@ export async function deleteGame(formData: FormData) {
   // self-gates too against a direct POST.
   if (!ctx.isAdmin && game.status !== 'draft' && game.status !== 'scheduled') {
     redirect({ href: `/games/${gameId}?error=not_deletable`, locale });
+  }
+
+  // #3174: one match is not taken out of its round; the round is built again from
+  // the cup. Deleting the round takes its matches with it (FK cascade, 0151).
+  if (game.source_game_id) {
+    const detail = ctx.isAdmin ? `/admin/games/${gameId}` : `/games/${gameId}`;
+    redirect({ href: `${detail}?error=derived_match_locked`, locale });
   }
 
   const slettHref = ctx.isAdmin ? `/admin/games/${gameId}/slett` : `/games/${gameId}/slett`;

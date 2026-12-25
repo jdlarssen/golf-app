@@ -207,3 +207,10 @@ export const ROUND_REPORT_APP_TEXT = {
   quoteLink: 'Les hele historien fra pressetribunen',
   aiNote: 'Skrevet av AI ut fra slagene dere førte.',
 } as const;
+
+/** #3174: scorekortet til en gruppe når cupen er slettet. Som `leaderboard.groupCard` på nettet. */
+export const GROUP_CARD_TEXT = {
+  finished: (game: string) => `Runden i ${game} er ferdig, og alle scorekort er levert og godkjent.`,
+  noPlacing:
+    'Cupen som runden hørte til, er slettet, så runden har ingen plassering. Slagene finner du i scorekortet.',
+};

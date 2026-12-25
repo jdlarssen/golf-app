@@ -45,6 +45,7 @@ import { CreatorRosterClient } from './CreatorRosterClient';
 import type { PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { AppLocale } from '@/i18n/routing';
 import { localizeGameName } from '@/lib/games/autoGameName';
+import { bundleLock } from '@/lib/games/roundBundle';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 type Params = Promise<{ id: string }>;
@@ -805,7 +806,7 @@ export default async function CreatorSpillerePage({
         )}
 
         {/* ── Add players (pre-start) ──────────────────────────────── */}
-        {isPreStart && (
+        {isPreStart && !bundleLock(game) && (
           <section>
             <MiniRibbon>{t('addPlayersSection')}</MiniRibbon>
             <div className="rounded-xl border border-border bg-surface px-3.5 py-4">

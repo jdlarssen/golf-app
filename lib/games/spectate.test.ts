@@ -88,10 +88,17 @@ describe('getGameBySpectateToken', () => {
   });
 
   it('returns null for a cup group\'s scorecard: it has no board of its own (#3174)', async () => {
-    const client = buildSupabaseMock([{ data: { id: 'card-1', is_round_card: true }, error: null }]);
-    mockAdminClient.mockReturnValue(client as never);
+    // The second one's cup is deleted: the flag is gone, the team ball is not.
+    for (const card of [
+      { is_round_card: true, mode_config: null },
+      { is_round_card: false, mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }] } },
+    ]) {
+      const client = buildSupabaseMock([{ data: { id: 'card-1', game_mode: 'solo_strokeplay', ...card }, error: null }]);
+      mockAdminClient.mockReturnValue(client as never);
 
-    expect(await getGameBySpectateToken('550e8400-e29b-41d4-a716-446655440000')).toBeNull();
+      expect(await getGameBySpectateToken('550e8400-e29b-41d4-a716-446655440000')).toBeNull();
+      expect(client.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('mode_config');
+    }
   });
 
   it('throws on a DB error: a blink is not a 404 (#2298)', async () => {

@@ -152,6 +152,11 @@ describe('groupStrokes — tekstene rundt tallet', () => {
   });
 });
 
+const ORPHAN_CARD: Partial<BundleGame> = {
+  gameMode: 'solo_strokeplay',
+  modeConfig: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }] },
+};
+
 describe('groupStrokes — når ingen sum vises', () => {
   const players = [player('a', 12), player('b', 24)];
   it.each([
@@ -159,6 +164,7 @@ describe('groupStrokes — når ingen sum vises', () => {
     ['blind runde som pågår', { scoreVisibility: 'reveal' }],
     ['patsome', { gameMode: 'patsome' }],
     ['rundekort', { isRoundCard: true }],
+    ['rundekort med lagball i en slettet cup (#3174)', ORPHAN_CARD],
   ] as [string, Partial<BundleGame>][])('%s', (_name, game) => {
     expect(groupStrokes(bundle(game, players), [], 'a')).toBeUndefined();
   });

@@ -20,6 +20,7 @@ import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
 import { TEE_EMBED } from '@/lib/games/joinTeeGenders';
 import { teeAvailabilityOf } from '@/lib/games/teeChoice';
 import type { TeeBoxRatings } from '@/lib/games/teeRating';
+import { bundleLock } from '@/lib/games/roundBundle';
 
 /**
  * «Legg til gjest» på roster-cockpitene (#1009): creator-flaten
@@ -44,13 +45,15 @@ export async function addGuestToGame(
 
   const { data: game } = await supabase
     .from('games')
-    .select(`id, status, game_mode, mode_config, ${TEE_EMBED}`)
+    .select(`id, status, game_mode, mode_config, is_round_card, source_game_id, ${TEE_EMBED}`)
     .eq('id', gameId)
     .single<{
       id: string;
       status: string;
       game_mode: string;
       mode_config: { team_size?: number } | null;
+      is_round_card: boolean;
+      source_game_id: string | null;
       tee_boxes: TeeBoxRatings | null;
     }>();
   if (!game) {
@@ -60,6 +63,8 @@ export async function addGuestToGame(
   if (game.status === 'active' || game.status === 'finished') {
     redirect({ href: `${detailPath}?error=game_locked`, locale });
   }
+  // #3174: as in `addExistingPlayerToGameCore`.
+  if (bundleLock(game)) redirect({ href: `${detailPath}?error=cup_roster_locked`, locale });
 
   // Gjester teller som vanlige spillere mot format-capene (kontrakt-beslutning
   // 2) — samme tak og samme aktiv-telling som addExistingPlayerToGame (#2059).

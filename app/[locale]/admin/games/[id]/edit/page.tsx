@@ -42,6 +42,7 @@ import {
   type EditGameRow,
   type EditGamePlayerRow,
 } from '@/lib/games/editGameInitialValues';
+import { bundleLock } from '@/lib/games/roundBundle';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { isStablefordFamily, type GameMode } from '@/lib/scoring/modes/types';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -153,10 +154,10 @@ export default async function EditGamePage({
   if (game.status !== 'draft' && game.status !== 'scheduled') {
     redirect({ href: `/admin/games/${id}?error=not_editable`, locale });
   }
-  // #3174: a cup group's scorecard is set up from the cup, also for an admin.
-  if (game.is_round_card) {
-    redirect({ href: `/admin/games/${id}?error=round_card_locked`, locale });
-  }
+  // #3174: a cup group's scorecard and its matches are set up from the cup, also
+  // for an admin.
+  const lock = bundleLock(game);
+  if (lock) redirect({ href: `/admin/games/${id}?error=${lock}`, locale });
 
   // #2260: the wizard owns its chrome (the top from the format-card artboard,
   // linen background, no bottom nav), so the choice between wizard and

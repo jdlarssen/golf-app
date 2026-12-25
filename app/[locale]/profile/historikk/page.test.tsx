@@ -1,0 +1,74 @@
+import { isValidElement, type ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { GameHistoryRow } from '@/components/stats/GameHistoryRow';
+import { buildSupabaseMock } from '@/tests/serverActionMocks';
+
+const { client } = vi.hoisted(() => ({ client: { current: null as unknown } }));
+vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => client.current }));
+vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: async () => 'selma' }));
+vi.mock('@/lib/notifications/markRead', () => ({ markReadOnVisit: vi.fn() }));
+vi.mock('next/server', () => ({ after: vi.fn() }));
+
+import HistorikkPage from './page';
+
+/** Every history row in the page, also the ones handed to the tabs as a prop. */
+function rowsIn(node: ReactNode): Parameters<typeof GameHistoryRow>[0][] {
+  if (Array.isArray(node)) return node.flatMap(rowsIn);
+  if (!isValidElement<Record<string, ReactNode>>(node)) return [];
+  if (node.type === GameHistoryRow) return [node.props as Parameters<typeof GameHistoryRow>[0]];
+  return Object.values(node.props).flatMap(rowsIn);
+}
+
+const round = (id: string, day: number, mode_config: Record<string, unknown>) => ({
+  game_id: id,
+  tee_gender: 'mens',
+  tee_box_id: null,
+  course_handicap: 10,
+  full_course_handicap: 10,
+  result_summary: null,
+  score_differential: null,
+  games: {
+    id,
+    name: id,
+    scheduled_tee_off_at: `2026-12-0${day}T09:00:00.000Z`,
+    ended_at: null,
+    game_mode: 'solo_strokeplay',
+    mode_config: { kind: 'solo_strokeplay', team_size: 1, ...mode_config },
+    course_id: null,
+    tee_box_id: null,
+    source_game_id: null,
+    league_round_id: null,
+    courses: null,
+  },
+});
+
+// #3174: on the holes where the team shared a ball, the strokes are the team's.
+// The rest is a part of a round, so the row has no total. The scorecard has no
+// board either, also after the cup is deleted (the flag is gone by then).
+describe('a round on a cup group\'s scorecard in the history', () => {
+  it('has no total and no board, while an ordinary round has both', async () => {
+    const strokes = ['card', 'own'].flatMap((game_id) =>
+      Array.from({ length: 18 }, (_, i) => ({ game_id, hole_number: i + 1, strokes: 5, putts: null })),
+    );
+    client.current = buildSupabaseMock([], {}, {
+      byTable: {
+        game_players: [
+          {
+            data: [
+              round('card', 2, { team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }] }),
+              round('own', 1, {}),
+            ],
+            error: null,
+          },
+        ],
+        scores: [{ data: strokes, error: null }],
+      },
+    });
+
+    const rows = rowsIn(await HistorikkPage());
+    expect(rows.map(({ href, brutto, nettoLabel }) => ({ href, brutto, netto: nettoLabel !== null }))).toEqual([
+      { href: '/games/card', brutto: null, netto: false },
+      { href: '/games/own/leaderboard?from=/profile/historikk', brutto: 90, netto: true },
+    ]);
+  });
+});

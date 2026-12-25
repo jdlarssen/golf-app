@@ -62,6 +62,17 @@ describe('buildHeroModel', () => {
     ...holeScores('g-live', 'third', 7, 5),
   ];
 
+  it('scorekortet til en gruppe i en slettet cup har ingen plass på tavla (#3174)', () => {
+    const card = (modeConfig: Record<string, unknown>) =>
+      buildHeroModel({
+        bundle: homeBundle({ game: { gameMode: 'solo_strokeplay', modeConfig: { kind: 'solo_strokeplay', team_size: 1, ...modeConfig } }, players: trio }),
+        scores: liveScores,
+        userId: ME,
+      });
+    expect(card({ team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }] })).toMatchObject({ standing: null });
+    expect(card({})?.standing).not.toBeNull();
+  });
+
   it('midt i en live stableford-runde: neste hull, spilte hull og plassen fra tavla', () => {
     const model = buildHeroModel({
       bundle: homeBundle({ players: trio }),

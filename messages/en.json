@@ -3521,6 +3521,11 @@
     }
   },
   "leaderboard": {
+    "groupCard": {
+      "finished": "The round in {game} is over, and every scorecard is submitted and approved.",
+      "noPlacing": "The cup this round belonged to has been deleted, so the round has no placing. The strokes are in the scorecard.",
+      "scorecardLink": "See the scorecard"
+    },
     "puttsBackfill": {
       "waiting": "Putt stats are waiting on {count, plural, one {# hole} other {# holes}}.",
       "cta": "Add putts"
@@ -4705,7 +4710,11 @@
         "not_scheduled": "The game cannot be started (it is not scheduled).",
         "not_active": "The game is not active and cannot be ended.",
         "not_editable": "The game can no longer be edited because it has already been started or ended.",
-        "round_card_locked": "This is the scorecard of a group in the cup, so you can't edit it here. Change the setup from the cup before it starts. If the round has a start time, you can change it with “Move the round”.",
+        "round_card_locked": "This is the scorecard of a group in the cup, so you can't edit it here. Until the cup starts, change the round in the cup setup in the app. After that you can only change the start time, with “Move the round”.",
+        "derived_match_locked": "This match belongs to a cup round and starts with it, so you can't start, change or delete the match on its own. Set a new start time with “Move the round”. Make other changes from the cup before it starts.",
+        "bundle_host_locked": "Other matches in the cup use the strokes from this round, so you can't change the time, course, tee or players here alone. “Move the round” gives all the matches a new time. Change the course and tee in the cup setup before the cup starts.",
+        "card_time_in_setup": "The cup hasn't started yet. Change the start time of the round in the cup setup.",
+        "cup_roster_locked": "This is a cup match. Swap the player on the cup page instead.",
         "not_deletable": "The game cannot be deleted because it has already been started or ended.",
         "unknown": "Something went wrong. Try again, or reload the page.",
         "no_players": "No players on this game.",

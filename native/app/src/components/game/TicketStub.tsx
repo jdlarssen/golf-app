@@ -35,6 +35,7 @@ import { holesPlayedLine } from '../../lib/roundMatchesCopy';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { WebLinkButton } from '../WebLinkButton';
 import { WaitingRoom } from './WaitingRoom';
+import { isGroupCard } from '../../lib/groupCard';
 
 type Navigate = ScreenProps<'GameHome'>['navigation']['navigate'];
 
@@ -162,7 +163,7 @@ export function TicketStub({
             <Text style={[styles.text, { color: colors.muted }]}>{TICKET_TEXT.finishedNoResult}</Text>
           )}
           {/* #3174: rundekortet har ingen tavle. Matchene og «Se cupen» står under. */}
-          {bundle?.game.isRoundCard ? null : (
+          {bundle && isGroupCard(bundle.game) ? null : (
             <Tap
               accessibilityRole="button"
               style={[ui.button, styles.cta]}

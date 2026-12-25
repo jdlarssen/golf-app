@@ -52,6 +52,7 @@ import {
 import { osloParts } from '@/lib/format/teeOff';
 import { effectiveDate, effectiveYear } from '@/lib/stats/effectiveDate';
 import { playerTee, type TeeBoxRatings } from '@/lib/games/teeRating';
+import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import {
   computeDifferentials,
   type DifferentialDeps,
@@ -538,7 +539,11 @@ export default async function HistorikkPage() {
           return (
             <GameHistoryRow
               key={game.id}
-              href={`/games/${game.id}/leaderboard?from=/profile/historikk`}
+              // #3174: a cup group's scorecard has no board; its page has the
+              // scorecard, and the cup when there still is one.
+              href={
+                isGroupScorecard(game) ? `/games/${game.id}` : `/games/${game.id}/leaderboard?from=/profile/historikk`
+              }
               dateLabel={dateObj ? formatShortDayMonthLocale(dateObj, locale) : null}
               courseName={game.courses?.name ?? null}
               formatLabel={formatLabel}

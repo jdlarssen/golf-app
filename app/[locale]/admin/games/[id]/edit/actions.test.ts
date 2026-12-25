@@ -1240,6 +1240,7 @@ describe('invite-notify når et utkast publiseres (#2445)', () => {
       { data: { is_admin: true }, error: null }, // loadRole
       { data: { status: 'draft', game_mode: 'best_ball', tournament_id: 'cup-1' }, error: null },
       { data: [0, 1, 2, 3].map((i) => storedBestBallRow(i)), error: null }, // prior roster
+      { data: [], error: null }, // no match reads this one (#3174)
       { data: { id: 'game-1' }, error: null }, // games.update
       insertU4toU7,
     ]);
@@ -1675,6 +1676,8 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
  */
 describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () => {
   const BEST_BALL_IDS = Array.from({ length: 8 }, (_, i) => `u${i}`);
+  const writes = () =>
+    supabaseMock.__fromCalls.filter((c) => ['update', 'insert', 'delete', 'upsert'].includes(c.method));
 
   function rosterWrites() {
     return supabaseMock.__fromCalls.filter(
@@ -1785,19 +1788,69 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
       [{ data: { is_admin: false }, error: null }, { data: { created_by: 'creator-1' }, error: null }],
       '/games/game-1',
     ],
-  ] as const)('#3174: refuses to save a round card, also for %s', async (_name, user, gate, detail) => {
-    supabaseMock = buildSupabaseMock([
-      ...gate,
-      { data: { status: 'scheduled', game_mode: 'solo_strokeplay', tournament_id: 'cup-1', is_round_card: true }, error: null },
-    ]);
-    signIn(user);
+  ] as const)('#3174: refuses to save a round card and a match on it, also for %s', async (_name, user, gate, detail) => {
+    for (const [links, code] of [
+      [{ is_round_card: true }, 'round_card_locked'],
+      [{ is_round_card: false, source_game_id: 'card-1' }, 'derived_match_locked'],
+    ] as const) {
+      supabaseMock = buildSupabaseMock([
+        ...gate,
+        { data: { status: 'scheduled', game_mode: 'solo_strokeplay', tournament_id: 'cup-1', ...links }, error: null },
+      ]);
+      signIn(user);
 
-    const { updateScheduledAction } = await import('./actions');
-    await expect(updateScheduledAction('game-1', fullBestBallFormData())).rejects.toBeInstanceOf(RedirectError);
+      const { updateScheduledAction } = await import('./actions');
+      await expect(updateScheduledAction('game-1', fullBestBallFormData())).rejects.toBeInstanceOf(RedirectError);
 
-    expect(lastRedirect()).toBe(`${detail}?error=round_card_locked`);
-    expect(supabaseMock.__fromCalls.find((c) => c.table === 'games' && String(c.args[0]).includes('mode_config'))?.args[0]).toContain('is_round_card');
-    expect(supabaseMock.__fromCalls.filter((c) => ['update', 'insert', 'delete', 'upsert'].includes(c.method))).toEqual([]);
+      expect(lastRedirect()).toBe(`${detail}?error=${code}`);
+      const read = supabaseMock.__fromCalls.find((c) => c.table === 'games' && String(c.args[0]).includes('mode_config'))?.args[0];
+      expect(read).toContain('is_round_card');
+      expect(read).toContain('source_game_id');
+      expect(writes()).toEqual([]);
+    }
+  });
+
+  // «Splittet cup-dag»: the back nine reads the strokes of the front nine. A
+  // new time, course, tee or player on the front nine alone splits the two.
+  describe('#3174: a round other matches read', () => {
+    async function save(stored: Record<string, unknown>, matches: { id: string }[], form: Record<string, string> = {}, roster = BEST_BALL_IDS) {
+      const { parseOsloDateTimeLocal } = await import('@/lib/games/gamePayload');
+      supabaseMock = buildSupabaseMock([
+        { data: { is_admin: true }, error: null }, // loadRole
+        {
+          data: {
+            status: 'scheduled', game_mode: 'best_ball', tournament_id: 'cup-1', is_round_card: false, source_game_id: null,
+            course_id: 'course-1', tee_box_id: 'tee-1', scheduled_tee_off_at: parseOsloDateTimeLocal(FUTURE_TEE_OFF), ...stored,
+          },
+          error: null,
+        },
+        { data: roster.map((_, i) => storedBestBallRow(i)), error: null },
+        ...(matches.length > 0 || 'expectRead' in stored ? [{ data: matches, error: null }] : []),
+        { data: { id: 'game-1' }, error: null },
+      ]);
+      signIn('admin-1');
+      const { updateScheduledAction } = await import('./actions');
+      await expect(updateScheduledAction('game-1', fullBestBallFormData(form))).rejects.toBeInstanceOf(RedirectError);
+    }
+
+    it.each([
+      ['the time', { scheduled_tee_off_at: new Date(Date.now() + 6 * 86_400_000).toISOString() }, BEST_BALL_IDS],
+      ['the course', { course_id: 'course-0' }, BEST_BALL_IDS],
+      ['the tee', { tee_box_id: 'tee-0' }, BEST_BALL_IDS],
+      ['a player', {}, BEST_BALL_IDS.slice(0, 7)],
+    ])('refuses to change %s for that round alone', async (_what, stored, roster) => {
+      await save(stored, [{ id: 'back-9' }], {}, roster);
+      expect(lastRedirect()).toBe('/admin/games/game-1?error=bundle_host_locked');
+      expect(supabaseMock.__fromCalls.filter((c) => c.method === 'eq').map((c) => c.args)).toContainEqual(['source_game_id', 'game-1']);
+      expect(writes()).toEqual([]);
+    });
+
+    it('saves a new name, and a new time when no match reads the round', async () => {
+      await save({}, []);
+      expect(lastRedirect()).toBe('/admin/games/game-1?status=updated');
+      await save({ scheduled_tee_off_at: new Date(Date.now() + 6 * 86_400_000).toISOString(), expectRead: true }, []);
+      expect(lastRedirect()).toBe('/admin/games/game-1?status=updated');
+    });
   });
 
   it('arrangør (ikke admin) som fjerner en spiller i en cupkamp får cup_roster_locked før games.update', async () => {
@@ -1892,6 +1945,7 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
           error: null,
         }, // existing
         { data: priorRows, error: null }, // prior roster
+        { data: [], error: null }, // no match reads this one (#3174)
         { data: { id: 'game-1' }, error: null }, // games.update
       ],
     );

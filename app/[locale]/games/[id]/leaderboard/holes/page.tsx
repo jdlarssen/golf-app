@@ -13,6 +13,7 @@ import { hasHoleByHoleView } from '@/lib/leaderboard/holeByHoleView';
 import { revealState, shouldHideNetto } from '@/lib/games/visibility';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { nonPlayerGameDoor, organiserFollowsLiveBoard } from '@/lib/games/nonPlayerGameDoor';
+import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { SpectatePoller } from '@/app/[locale]/spectate/[token]/SpectatePoller';
 import { LeaderboardRealtime } from '../LeaderboardRealtime';
 import { RevealHiddenView } from '../RevealHiddenView';
@@ -104,8 +105,8 @@ export default async function LeaderboardHolesPage({
     if (door.kind !== 'board') notFound();
   }
   // #3174: a cup group's scorecard has no board of its own, as in `../page.tsx`.
-  if (game.is_round_card && game.tournament_id) {
-    redirect({ href: `/cup/${game.tournament_id}`, locale });
+  if (isGroupScorecard(game)) {
+    redirect({ href: game.tournament_id ? `/cup/${game.tournament_id}` : `/games/${id}/leaderboard`, locale });
   }
   // Realtime on `scores` follows RLS, so a non-playing organiser gets no
   // events; the drilldown refreshes on a timer for them (#2202).

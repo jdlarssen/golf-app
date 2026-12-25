@@ -53,6 +53,7 @@ import {
   myTeamCaptainId,
 } from './teamPlay';
 import { teamNameOf } from './teamDisplay';
+import { isGroupCard } from './groupCard';
 
 /**
  * Tidspunktet «nyest» måles på: tee-off når den er satt, ellers opprettet.
@@ -138,7 +139,7 @@ export function liveBoardFor(bundle: GameBundle, scores: readonly LocalScore[]):
   if (bundle.holes.length === 0) return null;
   // #3174: et rundekort er gruppas scorekort. Der er det matchene som teller,
   // ikke plassen i gruppa.
-  if (bundle.game.isRoundCard) return null;
+  if (isGroupCard(bundle.game)) return null;
   const mode = bundle.game.gameMode as GameMode;
   const modeConfig = asModeConfig(mode, bundle.game.modeConfig);
   if (modeConfig === null) return null;

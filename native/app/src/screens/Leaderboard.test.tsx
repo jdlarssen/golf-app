@@ -209,6 +209,39 @@ describe('Leaderboard', () => {
     jest.clearAllMocks();
   });
 
+  // #3174: slettes cupen, mister kortet flagget, men beholder lagballen.
+  describe('scorekortet til en gruppe i en cup', () => {
+    const card = (tournamentId: string | null) => ({
+      ...mockBundle,
+      game: {
+        ...bundleGame,
+        name: 'Gruppe 2',
+        status: 'finished',
+        gameMode: 'solo_strokeplay',
+        modeConfig: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }] },
+        tournamentId,
+      },
+    });
+    afterEach(() => {
+      mockBundleOverride.current = null;
+    });
+
+    it('uten cup: ingen plassering, bare hvor slagene står', async () => {
+      mockBundleOverride.current = card(null);
+      await renderLeaderboard();
+      await waitFor(() => expect(screen.getByTestId('group-card-without-cup')).toBeTruthy());
+      expect(screen.getByText(/Gruppe 2 er ferdig/)).toBeTruthy();
+      expect(screen.queryByTestId('leaderboard-table')).toBeNull();
+      expect(screen.queryByTestId('leaderboard-screen')).toBeNull();
+    });
+
+    it('med cup: videre til cupen', async () => {
+      mockBundleOverride.current = card('cup-1');
+      const nav = await renderLeaderboard();
+      await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('Cup', { cupId: 'cup-1' }));
+    });
+  });
+
   it('regner ut poengtabellen fra de lokale slagene og tegner motorens rekkefølge', async () => {
     await renderLeaderboard();
 

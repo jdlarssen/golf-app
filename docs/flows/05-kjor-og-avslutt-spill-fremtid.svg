@@ -19,6 +19,7 @@
   <text x="782" y="150" font-size="14.5" font-weight="600" fill="#7A5E13">NY: «Flytt runden»</text>
   <text x="782" y="172" font-size="12.5" fill="#6B5526">ny dag og tid · «Si fra til gjengen» står på</text>
   <text x="782" y="192" font-size="12.5" fill="#6B5526">alle på lista får varsel (også fra «Rediger»)</text>
+  <text x="782" y="206" font-size="10.5" fill="#6B5526">cuprunde: scorekort og matcher flyttes sammen (#3174)</text>
 
   <!-- 0c the evening before: the organiser's status (NY #2483) -->
   <rect x="120" y="222" width="560" height="64" rx="14" fill="#FBF6EA" stroke="#C9A961" stroke-width="1.8"/>

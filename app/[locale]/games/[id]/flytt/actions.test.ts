@@ -192,13 +192,55 @@ describe('moveGameAction', () => {
     expect(updates()).toHaveLength(0);
 
     // … or between the read and the write: the lock matches no row.
-    // A match on the card that has not started yet does not hide it.
-    for (const data of [[], [{ id: 'match-1' }]]) {
-      expect(
-        await move({ day: later, time: '10:00', notify: '1' }, [scheduledAt(soon), { data, error: null }]),
-      ).toBe(`/games/${GAME}?error=not_editable`);
-    }
+    expect(
+      await move({ day: later, time: '10:00', notify: '1' }, [scheduledAt(soon), { data: [], error: null }]),
+    ).toBe(`/games/${GAME}?error=not_editable`);
     expect(notifyGameMovedMock).not.toHaveBeenCalled();
     expect(revalidateTagMock).not.toHaveBeenCalled();
+  });
+
+  // #3174: the write hits the matches of the card that have not started yet.
+  // A refusal means nothing changed, so they get their time back.
+  it('a card that started meanwhile: its matches are put back, and the pages see it', async () => {
+    const url = await move({ day: later, time: '10:00', notify: '1' }, [
+      scheduledAt(soon),
+      { data: [{ id: 'match-1' }, { id: 'match-2' }], error: null },
+      { data: [{ id: 'match-1' }, { id: 'match-2' }], error: null },
+    ]);
+
+    expect(url).toBe(`/games/${GAME}?error=not_editable`);
+    expect(updates()).toHaveLength(2);
+    expect(updates()[1].args[0]).toEqual({ scheduled_tee_off_at: `${soon}T07:00:00.000Z` });
+    expect(supabaseMock.__fromCalls.filter((c) => c.method === 'in').map((c) => c.args)).toEqual([['id', ['match-1', 'match-2']]]);
+    expect(revalidateTagMock.mock.calls.map(([tag]) => tag)).toEqual(expect.arrayContaining(['game-match-1', 'game-match-2']));
+    expect(notifyGameMovedMock).not.toHaveBeenCalled();
+  });
+
+  it('a match that reads a card is never moved alone: on to the card\'s page, nothing written (#3174)', async () => {
+    const read = scheduledAt(soon);
+    const url = await move({ day: later, time: '10:00', notify: '1' }, [
+      { ...read, data: { ...read.data, source_game_id: 'card-1' } },
+    ]);
+    expect(url).toBe('/games/card-1/flytt');
+    expect(supabaseMock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('source_game_id');
+    expect(updates()).toHaveLength(0);
+  });
+
+  // The setup of a draft cup writes its own start time on every card, so a
+  // move made here would be undone by the next save there.
+  it.each([
+    ['draft', `/games/${GAME}?error=card_time_in_setup`, 0],
+    ['active', `/games/${GAME}?status=moved`, 1],
+  ])('a card in a cup that is %s lands on %s (#3174)', async (cupStatus, landing, written) => {
+    const read = scheduledAt(soon);
+    const url = await move({ day: later, time: '10:00' }, [
+      { ...read, data: { ...read.data, is_round_card: true, tournaments: { status: cupStatus } } },
+      { data: [{ id: GAME }], error: null },
+    ]);
+    expect(url).toBe(landing);
+    expect(supabaseMock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toEqual(
+      expect.stringMatching(/is_round_card.*tournaments\(status\)/),
+    );
+    expect(updates()).toHaveLength(written);
   });
 });

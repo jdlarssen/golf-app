@@ -83,6 +83,7 @@ const REFUSAL_ERROR: Record<InviteRefusal, string> = {
   disposable_email: 'disposable_email',
   not_found: 'not_found',
   game_locked: 'game_locked',
+  cup_roster_locked: 'cup_roster_locked',
   game_full: 'game_full',
   invite_not_allowed: 'invite_not_allowed',
   db_players: 'db_players',

@@ -56,7 +56,8 @@ import { WebLinkButton } from '../components/WebLinkButton';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
 import { openOrReturn } from '../lib/backTo';
-import { BOARD_TEAM_TEXT, BOARD_TEXT } from '../lib/boardCopy';
+import { BOARD_TEAM_TEXT, BOARD_TEXT, GROUP_CARD_TEXT } from '../lib/boardCopy';
+import { isGroupCard } from '../lib/groupCard';
 import {
   GATE_LINK_LABEL,
   gameWebPath,
@@ -287,8 +288,10 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   // og den blinde bruttotabellen hullene en trukket kaptein førte.
   const scores = useTeamScores(localScores, bundle);
   // #3174: et rundekort har ingen tavle. Et varsel eller en gammel lenke hit
-  // går til cupen, der resultatene er.
-  const roundCardCup = bundle?.game.isRoundCard ? bundle.game.tournamentId : null;
+  // går til cupen, der resultatene er. Er cupen slettet, sier skjermen at
+  // runden ikke har noen plassering.
+  const groupCard = bundle != null && isGroupCard(bundle.game);
+  const roundCardCup = groupCard ? bundle.game.tournamentId : null;
   useEffect(() => {
     if (roundCardCup) navigation.replace('Cup', { cupId: roundCardCup });
   }, [navigation, roundCardCup]);
@@ -325,7 +328,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
 
   // #2579: tavla (solo) eller lagtavla, når formatet har den og skjermen
   // tegner den. Den samme modellen gir pillen i båndet og stripa nederst.
-  const soloFormat = bundle != null && hasSoloBoard(bundle.game);
+  const soloFormat = bundle != null && !groupCard && hasSoloBoard(bundle.game);
   const lineupFormat = bundle != null && hasTeamBoard(bundle.game);
   // #2751: Patsome har sin egen tavle, med lagtavlas bånd, stripe og marger.
   const patsomeFormat = bundle != null && hasPatsomeBoard(bundle.game);
@@ -351,10 +354,10 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   // #2756: et avsluttet spill som kommer gjennom alle portene, får resultatets
   // topp. Da er navigatorens topp bare pila og pillen, og resten ruller.
   const heroModel = useMemo(() => {
-    if (!bundle || bundle.game.status !== 'finished') return null;
+    if (!bundle || groupCard || bundle.game.status !== 'finished') return null;
     const view = boardView(bundle, scores, extras);
     return view.kind === 'table' ? resultHeroFor({ bundle, result: view.result, userId }) : null;
-  }, [bundle, scores, extras, userId]);
+  }, [bundle, groupCard, scores, extras, userId]);
   const hasHero = heroModel !== null;
   const pill = (soloBoard ?? teamBoard ?? patsomeBoard)?.pill ?? null;
   const pillText = pill?.text ?? (hasHero ? RESULT_CARD_TEXT.finalResult : null);
@@ -460,6 +463,17 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
         ) : (
           <GameLoadFailed notFound={notFound} onRetry={() => void refresh()} />
         )}
+      </View>
+    );
+  }
+
+  if (groupCard) {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.bg, padding: 20, gap: 12 }]} testID="group-card-without-cup">
+        {bundle.game.status === 'finished' ? (
+          <Text style={ui.body}>{GROUP_CARD_TEXT.finished(bundle.game.name)}</Text>
+        ) : null}
+        <Text style={ui.muted}>{GROUP_CARD_TEXT.noPlacing}</Text>
       </View>
     );
   }

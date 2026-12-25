@@ -32,6 +32,7 @@ import {
   teamExtraOutcome,
 } from './teamPlay';
 import { nameLookup } from './leaderboardModel';
+import { isGroupCard } from './groupCard';
 
 /** Slagene på ett hull, med hullets indeks: det arkets linje leses av. */
 export interface HoleExtra {
@@ -70,7 +71,7 @@ export function showsRoundStrokes(
 ): boolean {
   if (game.status !== 'active' && game.status !== 'finished') return false;
   if (gateReason(game) !== null) return false;
-  if (game.gameMode === 'patsome' || game.isRoundCard) return false;
+  if (game.gameMode === 'patsome' || isGroupCard(game)) return false;
   return !shouldHideNetto(
     revealState(game.scoreVisibility as ScoreVisibility, game.status as GameStatus),
   );

@@ -59,6 +59,9 @@ import { remindUnsubmittedPlayers } from './status/actions';
 import { remindMissingScore } from './pultActions';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { InviteToGameSection } from './InviteToGameSection';
+import { ScheduledEditActions } from './ScheduledEditActions';
+import { bundleLock } from '@/lib/games/roundBundle';
+import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { UnconfirmedBadge } from '@/components/ui/UnconfirmedBadge';
 import { PlayerTeeBadge } from '@/components/ui/PlayerTeeBadge';
 import { FlighterSeksjon } from './FlighterSeksjon';
@@ -415,12 +418,13 @@ export default async function GameDetailPage({
       />
 
       <Suspense fallback={<PlayersSectionsSkeleton />}>
-        <PlayersSections gameId={id} game={game} locale={locale} />
+        <PlayersSections gameId={id} game={game} locale={locale} errorCode={errorCode} />
       </Suspense>
 
       <CreatedAtLine createdAt={game.created_at} />
 
-      <DangerZone gameId={id} status={game.status} />
+      {/* #3174: one match is not taken out of its round. */}
+      {!game.source_game_id && <DangerZone gameId={id} status={game.status} />}
     </AdminShell>
   );
 }
@@ -617,12 +621,15 @@ async function buildSections({
   locale,
   players,
   review,
+  errorCode,
 }: {
   gameId: string;
   game: GameRow;
   locale: string;
   players: GamePlayerRow[];
   review?: ReviewData;
+  /** The banner on top already explains this refusal. */
+  errorCode?: string;
 }) {
   const tDetail = await getTranslations('admin.game.detail');
   const tSections = await getTranslations('admin.game.sections');
@@ -1121,7 +1128,9 @@ async function buildSections({
     </SectionCard>
   );
 
-  const invite = (game.status === 'draft' || game.status === 'scheduled') && (
+  const lock = bundleLock(game);
+  // #3174: a player is added to a cup round from the cup, for all its matches.
+  const invite = (game.status === 'draft' || game.status === 'scheduled') && !lock && (
     <InviteToGameSection
       gameId={gameId}
       status={game.status}
@@ -1278,33 +1287,12 @@ async function buildSections({
 
       <SectionCard ribbon={tSections('editGame')}>
         <div className="px-3.5 pb-3.5 pt-3">
-          <p className="mb-3 text-sm text-muted">
-            {game.is_round_card
-              ? tErrors('round_card_locked')
-              : teeOffLabel && !startBlock
-                ? tCta('scheduledEditBodyAutoStart')
-                : tCta('scheduledEditBody')}
-          </p>
-          {/* #3174: a cup group's scorecard is set up from the cup. */}
-          {!game.is_round_card && (
-            <SmartLink
-              href={`/admin/games/${gameId}/edit`}
-              className="block min-h-[44px] rounded-full bg-primary px-4 py-3 text-center font-medium text-white transition-colors hover:bg-primary-hover dark:text-bg"
-            >
-              {tCta('scheduledEditButton')}
-            </SmartLink>
-          )}
-          {/* #2480: the organiser's page, also for an admin (one door). A
-              round without a tee-off has nothing to move. */}
-          {game.scheduled_tee_off_at && (
-            <SmartLink
-              href={`/games/${gameId}/flytt`}
-              data-testid="admin-move-link"
-              className="mt-2 block min-h-[44px] rounded-full border border-border bg-surface px-4 py-3 text-center font-medium text-text transition-colors hover:bg-primary-soft"
-            >
-              {tCta('scheduledMoveButton')}
-            </SmartLink>
-          )}
+          <ScheduledEditActions
+            gameId={gameId}
+            game={game}
+            startsByItself={teeOffLabel != null && !startBlock}
+            errorCode={errorCode}
+          />
         </div>
       </SectionCard>
     </>
@@ -1361,10 +1349,12 @@ async function PlayersSections({
   gameId,
   game,
   locale,
+  errorCode,
 }: {
   gameId: string;
   game: GameRow;
   locale: string;
+  errorCode: string | undefined;
 }) {
   const playersRes = await fetchRoster(gameId);
   if (playersRes.error) throw playersRes.error;
@@ -1373,6 +1363,7 @@ async function PlayersSections({
     game,
     locale,
     players: playersRes.data ?? [],
+    errorCode,
   });
 
   return (
@@ -1425,6 +1416,8 @@ async function PultBody({
   statusCode: string;
 }) {
   const { supabase } = await getAdminGameContext();
+  // #3174: a match that reads another round has no strokes of its own.
+  const scoresId = game.source_game_id ?? game.id;
   const rosterP = fetchRoster(game.id);
   // #1586: leverte kort skal kunne åpnes og leses før godkjenning/gjenåpning.
   // The review fetch needs the roster, so it chains on the roster's promise
@@ -1437,7 +1430,7 @@ async function PultBody({
   const reviewP = rosterP.then((res) =>
     res.error
       ? null
-      : fetchScorecardReviewData(supabase, supabase, game.id, game.course_id, {
+      : fetchScorecardReviewData(supabase, supabase, scoresId, game.course_id, {
           mode: cardModeOf(game.game_mode, game.mode_config),
           roster: res.data ?? [],
           holderIds: (res.data ?? [])
@@ -1447,7 +1440,7 @@ async function PultBody({
   );
   const [playersRes, progressRes, preview, reviewData] = await Promise.all([
     rosterP,
-    fetchProgress(game.id),
+    fetchProgress(scoresId),
     // The reminder row is a convenience: if its read fails, the desk (and
     // «Avslutt spillet») still renders, just without «Påminn».
     previewReminder(game.id).catch((e: unknown) => {
@@ -1580,7 +1573,7 @@ async function PultBody({
       {/* #2275: live-follow, its links and «Vis på storskjerm» for an organiser
           who does not play and so never sees the game's own page. #3174: a cup
           group's scorecard has no board to follow. */}
-      {!game.is_round_card && (
+      {!isGroupScorecard(game) && (
         <LiveFollowControl
           gameId={game.id}
           spectateToken={game.spectate_token}
@@ -1613,7 +1606,7 @@ async function PultBody({
       {s.lagSeksjon}
       {s.flighterSeksjon}
       <CreatedAtLine createdAt={game.created_at} />
-      <DangerZone gameId={game.id} status={game.status} />
+      {!game.source_game_id && <DangerZone gameId={game.id} status={game.status} />}
     </>
   );
 

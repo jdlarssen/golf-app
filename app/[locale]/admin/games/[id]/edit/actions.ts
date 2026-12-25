@@ -41,6 +41,7 @@ import {
   readTeeTimeSnapshot,
 } from '@/lib/notifications/notifyTeeTimeChanged';
 import { isTeeOffMove } from '@/lib/games/moveGameChoices';
+import { bundleLock, hasMatchesOnIt } from '@/lib/games/roundBundle';
 import { isClubTournament } from '@/lib/games/registration';
 import { canRepeatWeekly } from '@/lib/games/weeklyRepeat';
 import { isStandaloneRound } from '@/lib/games/flightTeeTimes';
@@ -152,11 +153,10 @@ async function updateGameInternal(
   if (!existing) {
     redirect({ href: `${detailBase}?error=not_editable`, locale });
   }
-  // #3174: a cup group's scorecard is set up from the cup. This form writes the
-  // card alone, clears its teams and leaves its matches as they were.
-  if (existing.is_round_card) {
-    redirect({ href: `${detailBase}?error=round_card_locked`, locale });
-  }
+  // #3174: a cup group's scorecard and its matches are set up from the cup. This
+  // form writes one game, clears the card's teams and knows nothing of the rest.
+  const lock = bundleLock(existing);
+  if (lock) redirect({ href: `${detailBase}?error=${lock}`, locale });
   // The club this save writes to games.group_id (#2433, søsken-funn fra
   // #2439). Only the wizard's FormDataInputs renders <input name="group_id">,
   // always (also empty), so the field's presence is the signal — never mode,
@@ -375,6 +375,18 @@ async function updateGameInternal(
   // means «not a cup».
   if (existing.tournament_id != null && !ctx.isAdmin && touchesCupRoster(plan)) {
     redirect({ href: editHref({ error: 'cup_roster_locked' }), locale });
+  }
+
+  // #3174: other matches read this round's strokes («Splittet cup-dag»). This
+  // save writes one row, so what they share with the round is not changed here.
+  const changesShared =
+    isTeeOffMove(existing.scheduled_tee_off_at, scheduledTeeOffAt) ||
+    courseChanged ||
+    existing.tee_box_id !== payload.tee_box_id ||
+    touchesCupRoster(plan) ||
+    plan.updates.some((u) => 'tee_gender' in u.patch || 'tee_box_id' in u.patch);
+  if (existing.tournament_id != null && changesShared && (await hasMatchesOnIt(supabase, gameId))) {
+    redirect({ href: `${detailBase}?error=bundle_host_locked`, locale });
   }
 
   // #2482 (U12): a cap below the seats taken is refused; nobody is put off
