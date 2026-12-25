@@ -18,6 +18,7 @@ import {
   type GameBundle,
 } from '../data/gameBundle';
 import { GameNotFoundError } from '../data/gameNotFound';
+import { onStrokeReplaced } from '../data/strokeReplaced';
 import { toRoster } from './roster';
 import { foldLocalScores, rowModeFor } from './teamPlay';
 import { useOnResume } from './useOnResume';
@@ -273,6 +274,9 @@ export function useLocalScores(
       cancelled = true;
     };
   }, [gameId]);
+
+  // #3174: køen byttet ut et slag. Uten dette sto et avvist slag på skjermen.
+  useEffect(() => onStrokeReplaced(gameId, () => void reload()), [gameId, reload]);
 
   useEffect(() => {
     if (!pollMs) return;

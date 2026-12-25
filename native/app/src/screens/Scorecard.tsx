@@ -271,6 +271,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // Når skjermen sist fikk fokus. `null` før første fokus, og da teller alt.
   const focusedAt = useRef<number | null>(null);
 
+  // Slagene som ventet sist køen ble lest. `null` til første lesing.
+  const waitingStrokes = useRef<number | null>(null);
+
   // En feil lar `queued` stå: står den på `null`, er knappen fortsatt sperret,
   // og intervallet prøver igjen.
   const refreshQueue = useCallback(async () => {
@@ -284,14 +287,16 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         delivered != null && drainedSince(focusedAt.current)
           ? isBlockingDelivery(item, blocking, delivered)
           : isBlockingItem(item, blocking);
-      setQueueCounts({
-        strokes: items.filter(blocks).length,
-        teeShots: teeShotItems.filter(blocks).length,
-      });
+      const strokes = items.filter(blocks).length;
+      // #3174: svaret kan ha byttet ut slag. Les dem før «Lever» åpner, ellers
+      // spør leveringen ikke om hullene som ble tomme.
+      if (waitingStrokes.current == null || strokes < waitingStrokes.current) await reload();
+      waitingStrokes.current = strokes;
+      setQueueCounts({ strokes, teeShots: teeShotItems.filter(blocks).length });
     } catch (err: unknown) {
       console.error('[Scorecard] listQueue', err);
     }
-  }, []);
+  }, [reload]);
 
   // Svaret på hvilke spill og kort som teller, er nytt: les køen med en gang.
   useEffect(() => {

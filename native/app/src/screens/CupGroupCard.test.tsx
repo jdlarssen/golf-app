@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { fetchScoringLinks } from '../data/scoringLinks';
+import { announceStrokeReplaced } from '../data/strokeReplaced';
 import { drainQueue } from '../data/syncWorker';
 import { writeScore } from '../data/writeScore';
 import type { ScreenProps } from '../navigation';
@@ -13,6 +14,13 @@ jest.mock('../session', () => ({ useSession: () => ({ userId: 'arr' }) }));
 jest.mock('../data/scoringLinks', () => ({ fetchScoringLinks: jest.fn() }));
 jest.mock('../data/syncWorker', () => ({ drainQueue: jest.fn(async () => ({})) }));
 jest.mock('../data/writeScore', () => ({ writeScore: jest.fn(async () => ({})) }));
+// Banneret har sin egen test. Her er spørsmålet om det står på skjermen.
+jest.mock('../components/sync/SyncBanner', () => ({
+  SyncBanner: ({ gameId }: { gameId: string }) => {
+    const { Text } = require('react-native');
+    return <Text testID="sync-banner">{gameId}</Text>;
+  },
+}));
 jest.mock('../lib/useOnResume', () => ({
   useOnResume: (callback: () => void) => {
     mockResume = callback;
@@ -20,7 +28,7 @@ jest.mock('../lib/useOnResume', () => ({
 }));
 jest.mock('../lib/useScoreCatchUp', () => ({ useScoreCatchUp: () => ({ seedFailed: false }) }));
 jest.mock('../lib/useGameData', () => ({
-  useGameBundle: () => ({ bundle: mockBundle, loading: false, refresh: jest.fn() }),
+  useGameBundle: () => ({ bundle: mockBundle, loading: false, refresh: mockRefresh }),
   useLocalScores: () => ({ scores: mockScores, reload: jest.fn(async () => {}), loaded: true }),
   // Den ekte foldingen, så skjermen prøves med slag som ligger på makkerens rad.
   useTeamScores: (scores: never, bundle: import('../data/gameBundle').GameBundle) => {
@@ -61,6 +69,7 @@ const score = (userId: string, holeNumber: number, strokes: number | null, clien
 let mockBundle: ReturnType<typeof bundle>;
 let mockScores: ReturnType<typeof score>[];
 let mockResume: () => void = () => {};
+const mockRefresh = jest.fn(async () => {});
 
 const card = () => (
     <CupGroupCard
@@ -207,6 +216,15 @@ describe('CupGroupCard', () => {
     await fireEvent.press(screen.getByTestId('specific-value-6'));
     expect(screen.getByTestId('cup-group-card-save-failed')).toBeTruthy();
     expect(drainQueue).not.toHaveBeenCalled();
+  });
+
+  // #3174: noen leverte etter at kortet ble åpnet. Databasen avviser rettelsen.
+  it('blir en rettelse avvist, står varselet på kortet, og låsen leses på nytt', async () => {
+    await renderCard();
+    expect(screen.getByTestId('sync-banner')).toHaveTextContent('g1');
+    expect(mockRefresh).not.toHaveBeenCalled();
+    await act(async () => announceStrokeReplaced('g1'));
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
   });
 
   it('et levert kort er låst, de andre ikke', async () => {

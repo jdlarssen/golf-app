@@ -250,6 +250,18 @@ describe('the end of a link', () => {
     expect(await client.deliver(['even'])).toBe('delivered');
     expect(saved.size).toBe(1);
   });
+
+  it('does not deliver in the tap where a stroke was refused, but in the next', async () => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    locked = true;
+    client.enter('even', 1, 5);
+    expect(await client.deliver(['even'])).toBe('refused');
+    expect(client.getSnapshot().stored).toMatchObject({ waiting: [], notSaved: 1 });
+    expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
+
+    expect(await client.deliver(['even'])).toBe('delivered');
+  });
 });
 
 it('sends the key in the header and never in the address', async () => {

@@ -18,6 +18,7 @@ import {
 } from '@/lib/sync/quarantineSummary';
 import { isActiveForGame } from '@/lib/sync/queueScope';
 import { isLockedCardError } from '@/lib/sync/classifyError';
+import { groupConflicts, type ConflictReason } from '@/lib/sync/conflictGroups';
 import { Disclosure } from '@/components/ui/Disclosure';
 
 /**
@@ -30,6 +31,12 @@ type BannerQueueItem = SyncQueueItem | TeeShotQueueItem;
 function isTeeShotItem(item: BannerQueueItem): item is TeeShotQueueItem {
   return 'teeShotId' in item;
 }
+
+const CONFLICT_KEYS = {
+  'team-delivered': 'conflictNoticeTeamDelivered',
+  marker: 'conflictNoticeMarker',
+  own: 'conflictNotice',
+} as const satisfies Record<ConflictReason, string>;
 
 const STUCK_THRESHOLD_MS = 30_000;
 const RETRY_MIN_FEEDBACK_MS = 500;
@@ -167,8 +174,8 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
 
   const hasConflicts = (conflicts?.length ?? 0) > 0;
 
-  const handleDismissConflict = async (conflictId: string) => {
-    await localDb.conflicts.delete(conflictId);
+  const handleDismissConflicts = async (conflictIds: string[]) => {
+    await localDb.conflicts.bulkDelete(conflictIds);
   };
 
   // Render the queue-related banner.
@@ -425,30 +432,21 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
       style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))' }}
     >
       {queueBanner}
-      {conflicts?.map((conflict) => (
+      {groupConflicts(conflicts ?? []).map(({ reason, holes, ids }) => (
         <div
-          key={conflict.id}
+          key={reason}
           data-testid="conflict-notice"
-          data-conflict-variant={conflict.teamDelivered ? 'team-delivered' : conflict.forOwnScore === false ? 'marker' : 'own'}
+          data-conflict-variant={reason}
           className="pointer-events-auto flex items-center justify-between gap-2 rounded-xl border px-3 py-2 shadow-sm bg-warning/[0.10] border-warning/40 text-warning-text"
         >
           <div className="min-w-0 text-sm font-medium leading-tight">
             <div className="break-words">
-              {/* #1368: records written before the field shipped have no
-                  forOwnScore — those were always own-score conflicts. */}
-              {t(
-                conflict.teamDelivered
-                  ? 'conflictNoticeTeamDelivered'
-                  : conflict.forOwnScore === false
-                    ? 'conflictNoticeMarker'
-                    : 'conflictNotice',
-                { holeNumber: conflict.holeNumber },
-              )}
+              {t(CONFLICT_KEYS[reason], { count: holes.length, holes: formatHoleList(holes, locale) })}
             </div>
           </div>
           <button
             type="button"
-            onClick={() => void handleDismissConflict(conflict.id)}
+            onClick={() => void handleDismissConflicts(ids)}
             className="tap-extend shrink-0 rounded-full border border-current px-2.5 py-1 text-sm font-medium [--tap-extend:-10px_0]"
           >
             {t('conflictDismiss')}

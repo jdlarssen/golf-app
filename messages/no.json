@@ -7895,9 +7895,9 @@
     }
   },
   "SyncBanner": {
-    "conflictNotice": "Hull {holeNumber} ble endret av en medspiller. Det nyeste tallet gjelder nå.",
-    "conflictNoticeMarker": "Hull {holeNumber}: tallet du førte for en medspiller ble endret. Det nyeste gjelder nå.",
-    "conflictNoticeTeamDelivered": "Hull {holeNumber}: Laget har levert, så slaget kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.",
+    "conflictNotice": "Hull {holes} ble endret av en medspiller. Det nyeste tallet gjelder nå.",
+    "conflictNoticeMarker": "Hull {holes}: tallet du førte for en medspiller ble endret. Det nyeste gjelder nå.",
+    "conflictNoticeTeamDelivered": "Hull {holes}: Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.",
     "conflictDismiss": "OK",
     "errorNetwork": "Mistet nettforbindelsen",
     "errorAuth": "Innloggingen er utløpt — logg inn på nytt",
@@ -8084,6 +8084,7 @@
     "deliverMany": "Lever kortene til gjestene",
     "delivering": "Leverer …",
     "deliverFailed": "Kortet ble ikke levert. Sjekk nettet og prøv igjen.",
+    "deliverRefused": "Kortet er ikke levert ennå, fordi tallene over er endret. Se over dem og lever på nytt.",
     "backToHoles": "Se hullene igjen",
     "notStartedTitle": "Runden har ikke startet",
     "notStartedWhen": "{cup} starter {day} kl. {time}.",

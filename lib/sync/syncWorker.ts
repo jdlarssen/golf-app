@@ -187,7 +187,12 @@ async function drainOnce(): Promise<DrainCounts> {
     // Asked before the transaction: it may need the network.
     const conflict =
       reply === 'server-wins'
-        ? await noticeForReplacedStroke(supabase, { existing: score, incomingStrokes: row.strokes, currentUserId })
+        ? await noticeForReplacedStroke(supabase, {
+            existing: score,
+            incomingStrokes: row.strokes,
+            serverStamp: row.client_updated_at,
+            currentUserId,
+          })
         : null;
 
     // #1457: alt etter RPC-en skjer i én transaksjon MED ferskhets-sjekk.

@@ -90,15 +90,11 @@ describe('utfylling', () => {
     expect(quarantineOtherGameText(3)).toBe('3 slag fra en annen runde ble ikke lagret.');
   });
 
-  it('velger markør-varianten bare når konflikten gjaldt en medspillers slag', () => {
-    expect(conflictText({ holeNumber: 7 })).toBe(WEB.conflictNotice.replace('{holeNumber}', '7'));
-    expect(conflictText({ holeNumber: 7, forOwnScore: true })).toBe(WEB.conflictNotice.replace('{holeNumber}', '7'));
-    expect(conflictText({ holeNumber: 7, forOwnScore: false })).toBe(WEB.conflictNoticeMarker.replace('{holeNumber}', '7'));
-  });
-
-  it('sier at laget har levert, uansett hvem slaget gjaldt', () => {
-    const expected = WEB.conflictNoticeTeamDelivered.replace('{holeNumber}', '7');
-    expect(conflictText({ holeNumber: 7, forOwnScore: true, teamDelivered: true })).toBe(expected);
-    expect(conflictText({ holeNumber: 7, forOwnScore: false, teamDelivered: true })).toBe(expected);
+  it('fyller hullene inn i meldingen for hver grunn', () => {
+    expect(conflictText({ reason: 'own', holes: [7] })).toBe(WEB.conflictNotice.replace('{holes}', '7'));
+    expect(conflictText({ reason: 'marker', holes: [7] })).toBe(WEB.conflictNoticeMarker.replace('{holes}', '7'));
+    expect(conflictText({ reason: 'team-delivered', holes: [3, 7] })).toBe(
+      WEB.conflictNoticeTeamDelivered.replace('{holes}', '3 og 7'),
+    );
   });
 });

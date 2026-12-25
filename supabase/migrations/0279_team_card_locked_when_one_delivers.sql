@@ -339,7 +339,15 @@ as $function$
         if not found then
           outcome := 'not_in_group';
         elsif v_locked or public.team_has_delivered(v_game_id, v_stroke.player_id, v_stroke.hole) then
-          outcome := 'locked';
+          -- A stroke the server already has is no refusal: the phone sends it
+          -- again when the answer to the first call was lost.
+          outcome := case when exists (
+            select 1 from public.scores s
+             where s.game_id = v_game_id
+               and s.user_id = v_stroke.player_id
+               and s.hole_number = v_stroke.hole
+               and (s.strokes = v_stroke.strokes or s.client_updated_at >= v_stroke.client_updated_at)
+          ) then 'newer_exists' else 'locked' end;
         else
           insert into public.scores as s (
             game_id, user_id, hole_number, strokes, entered_by, client_updated_at, scoring_link_id
@@ -365,3 +373,49 @@ as $function$
     end loop;
   end;
   $function$;
+
+-- ── 6. Who opens a delivered card again ─────────────────────────────────────
+-- The lock is as firm as the delivery. On a team that shares a ball, a delivered
+-- card is opened by the round's organiser, a global admin or the server (a
+-- rejection), and for the whole team at once. That is how the app does it
+-- (sharedCardUserIds in lib/games/scoreOwner.ts). An AFTER trigger sees every row
+-- the statement changed, so opening the team in one UPDATE passes.
+create function public.guard_shared_card_reopen()
+ returns trigger
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+  begin
+    if auth.uid() is null or public.is_admin() then
+      return null;
+    end if;
+    if exists (
+      select 1
+        from public.games g
+        join generate_series(1, 18) as h(hole)
+          on public.team_shares_ball_on_hole(g.game_mode, g.mode_config, h.hole)
+       where g.id = new.game_id
+         and (g.created_by is distinct from auth.uid()
+              or exists (
+                select 1 from public.game_players mate
+                 where mate.game_id = new.game_id
+                   and mate.team_number = new.team_number
+                   and mate.submitted_at is not null
+                   and mate.withdrawn_at is null))
+    ) then
+      raise exception
+        'A shared team card is opened by the organiser, for the whole team (game_players.submitted_at)'
+        using errcode = 'insufficient_privilege';
+    end if;
+    return null;
+  end;
+$function$;
+
+revoke all on function public.guard_shared_card_reopen() from public, anon, authenticated;
+
+create trigger guard_shared_card_reopen
+  after update of submitted_at on public.game_players
+  for each row
+  when (old.submitted_at is not null and new.submitted_at is null and new.team_number is not null)
+  execute function public.guard_shared_card_reopen();
