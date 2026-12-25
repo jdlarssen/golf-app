@@ -42,7 +42,9 @@ import { GET } from './route';
 
 const GAME_ID = 'game-1';
 
-function mockGame(overrides: Record<string, unknown> = {}) {
+const ANNA_AND_BJORN = [['user-a', 'Anna Lie'], ['user-b', 'Bjørn Aas']];
+
+function mockGame(overrides: Record<string, unknown> = {}, players = ANNA_AND_BJORN) {
   vi.mocked(getGameWithPlayers).mockResolvedValue({
     game: {
       id: GAME_ID,
@@ -57,10 +59,11 @@ function mockGame(overrides: Record<string, unknown> = {}) {
       side_tournament_enabled: false,
       ...overrides,
     },
-    players: [
-      { user_id: 'user-a', withdrawn_at: null, users: { name: 'Anna Lie', nickname: null, is_guest: false } },
-      { user_id: 'user-b', withdrawn_at: null, users: { name: 'Bjørn Aas', nickname: null, is_guest: false } },
-    ],
+    players: players.map(([user_id, name]) => ({
+      user_id,
+      withdrawn_at: null,
+      users: { name, nickname: null, is_guest: false },
+    })),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any);
 }
@@ -216,15 +219,12 @@ describe('share-image route gate (#2312)', () => {
     };
     const headlineOf = async (finalHole10?: number) => {
       vi.mocked(getProxyVerifiedUserId).mockResolvedValue('user-a');
-      vi.mocked(getGameWithPlayers).mockResolvedValue({
-        game: { id: GAME_ID, name: 'Minicupen', status: 'finished', course_id: 'course-1', game_mode: 'mini_cup', mode_config: {}, hole_from: 1, hole_to: 18, source_game_id: null, side_tournament_enabled: false },
-        players: [['a', 'Anna Lie'], ['b', 'Bjørn Aas'], ['c', 'Cato Moe'], ['d', 'Dina Vik']].map(([user_id, name]) => ({
-          user_id,
-          withdrawn_at: null,
-          users: { name, nickname: null, is_guest: false },
-        })),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      } as any);
+      mockGame({ name: 'Minicupen', game_mode: 'mini_cup' }, [
+        ['a', 'Anna Lie'],
+        ['b', 'Bjørn Aas'],
+        ['c', 'Cato Moe'],
+        ['d', 'Dina Vik'],
+      ]);
       vi.mocked(buildModeResultForGame).mockResolvedValue(miniCupRound({ finalHole10 }));
       await callRoute();
       return words(rendered.element);

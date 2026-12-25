@@ -18,7 +18,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(11);
+select plan(12);
 
 \ir fixtures/rls_helpers.psql
 
@@ -32,6 +32,14 @@ select lives_ok(
         set game_mode = 'mini_cup', mode_config = '{"kind":"mini_cup","tie":"last_hole_won"}'
       where id = torny_rls.game_id() $$,
   'mini_cup is a valid game mode'
+);
+
+-- 0281 writes the whole list of formats again, so the list must still refuse.
+select throws_ok(
+  $$ update public.games set game_mode = 'not_a_format' where id = torny_rls.game_id() $$,
+  '23514',
+  'new row for relation "games" violates check constraint "games_game_mode_check"',
+  'a format that is not on the list is refused'
 );
 
 select throws_ok(
