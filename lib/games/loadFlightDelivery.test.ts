@@ -83,6 +83,34 @@ describe('loadFlightDeliveryCards', () => {
     expect(scoresIn?.args).toEqual(['user_id', ['ola', 'gjest']]);
   });
 
+  // #3174: on team-ball holes the strokes sit on the captain's row. When the
+  // captain is the one delivering, that row is not in the pool, and the partner's
+  // card looked nine holes short.
+  it('a round card with team ball: reads the captain’s row too, so the partner’s card is full', async () => {
+    const row = (user_id: string, from: number, to: number) =>
+      fullCard(user_id, 'kari').filter((s) => s.hole_number >= from && s.hole_number <= to);
+    adminMock = buildSupabaseMock([
+      {
+        data: [
+          rosterRow('kari', { team_number: 1 }),
+          rosterRow('ola', { team_number: 1, users: { name: 'Ola', is_guest: true } }),
+        ],
+        error: null,
+      },
+      { data: [...row('kari', 1, 18), ...row('ola', 10, 18)], error: null },
+    ]);
+
+    await expect(
+      loadFlightDeliveryCards(GAME_ID, 'kari', {
+        ...stableford,
+        game_mode: 'solo_strokeplay',
+        mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] },
+      }),
+    ).resolves.toEqual([{ userId: 'ola', name: 'Ola', isGuest: true }]);
+    const scoresIn = adminMock.__fromCalls.find((c) => c.table === 'scores' && c.method === 'in');
+    expect(scoresIn?.args).toEqual(['user_id', ['ola', 'kari']]);
+  });
+
   it('throws when the roster read fails', async () => {
     adminMock = buildSupabaseMock([{ data: null, error: { message: 'nede' } }]);
 
