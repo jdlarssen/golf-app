@@ -25,6 +25,7 @@ function game(partial: Partial<HistoryGameInput> & { gameId: string }): HistoryG
     scheduledTeeOffAt: '2026-06-01T08:00:00.000Z',
     endedAt: '2026-06-01T13:00:00.000Z',
     gameMode: 'solo_strokeplay',
+    modeConfig: null,
     holeRange: { from: 1, to: 18 },
     courseId: 'c1',
     courseName: 'Byneset North',

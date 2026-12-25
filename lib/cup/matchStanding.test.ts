@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { cardModeOf } from '@/lib/scoring/modes/types';
 import {
   completeHoles,
   computeMatchStanding,
@@ -254,11 +255,27 @@ describe('for one side', () => {
 describe('which hole the standing is after', () => {
   const holes = (...from: number[]) => new Set(from);
 
+  const seats = (...of: [string, number][]) => of.map(([userId, team]) => ({ userId, team, withdrawnAt: null }));
+
   it('counts a hole when everyone in the group has scored it', () => {
     const card = scores({ selma: [4, 4, 4], even: [5, 5] });
-    expect(completeHoles(card, ['selma', 'even'])).toEqual(holes(1, 2));
-    expect(completeHoles([...card, { userId: 'even', holeNumber: 3, gross: null }], ['selma', 'even'])).toEqual(holes(1, 2));
-    expect(completeHoles(card, [])).toEqual(holes());
+    const two = seats(['selma', 1], ['even', 2]);
+    expect(completeHoles(card, two, 'solo_strokeplay')).toEqual(holes(1, 2));
+    expect(completeHoles([...card, { userId: 'even', holeNumber: 3, gross: null }], two, 'solo_strokeplay')).toEqual(holes(1, 2));
+    expect(completeHoles(card, [], 'solo_strokeplay')).toEqual(holes());
+  });
+
+  it('needs one score per team where the teams share a ball, and one each after that', () => {
+    const mode = cardModeOf('solo_strokeplay', {
+      kind: 'solo_strokeplay',
+      team_size: 1,
+      team_ball: [{ from: 1, to: 2, format: 'foursomes_matchplay' }],
+    });
+    const four = seats(['selma', 1], ['aksel', 1], ['tuva', 2], ['even', 2]);
+    // The captains (aksel, even) have holes 1-3; the partners nothing.
+    const card = scores({ aksel: [4, 4, 4], even: [5, 5, 5] });
+    expect(completeHoles(card, four, mode)).toEqual(holes(1, 2));
+    expect(completeHoles(card, four, 'solo_strokeplay')).toEqual(holes());
   });
 
   it('follows the group round the turn after a shotgun start', () => {
@@ -276,5 +293,46 @@ describe('which hole the standing is after', () => {
     // Started on hole 10, or a hole is missing: «etter hull N» would be wrong.
     expect(standingThrough(11, holes(10))).toBeNull();
     expect(standingThrough(4, holes(1, 3))).toBeNull();
+  });
+});
+
+describe('foursomes and greensome on the scorecard', () => {
+  const HCP = { aksel: 4, selma: 16, even: 6, tuva: 26 };
+  const foursomes = match('foursomes_matchplay', 1, 6, ['aksel', 'selma'], ['even', 'tuva'], {
+    handicaps: HCP,
+    modeConfig: { kind: 'foursomes_matchplay', team_size: 2, teams_count: 2, allowance_pct: 50 },
+  });
+
+  it('gives both on a team the team’s strokes: half of the difference', () => {
+    // 32 against 20: 6 strokes, on index 1-6.
+    for (const id of ['even', 'tuva']) expect(matchStrokesOnHole(foursomes, id, HOLES, 6)).toBe(1);
+    for (const id of ['aksel', 'selma']) expect(matchStrokesOnHole(foursomes, id, HOLES, 6)).toBe(0);
+  });
+
+  it('greensome counts 60 per cent of the lowest and 40 of the highest', () => {
+    const greensome = match('greensome_matchplay', 1, 9, ['aksel', 'selma'], ['even', 'tuva'], {
+      handicaps: HCP,
+      modeConfig: { kind: 'greensome_matchplay', team_size: 2, teams_count: 2, allowance_pct: 100 },
+    });
+    // 8.8 against 14: the difference of 5.2 gives 5 strokes.
+    expect(matchStrokesOnHole(greensome, 'tuva', HOLES, 5)).toBe(1);
+    expect(matchStrokesOnHole(greensome, 'tuva', HOLES, 6)).toBe(0);
+  });
+
+  it('stands on the captain’s row, also for the partner', () => {
+    expect(standing(foursomes, { aksel: [4, 4], even: [4, 6] })).toEqual({ state: 'ongoing', unit: 'holes', lead: 0 });
+    expect(standing(foursomes, { selma: [4, 4], tuva: [4, 6] })).toEqual({ state: 'not_started' });
+  });
+
+  it('a captain who deleted the account has the holes from before that', () => {
+    const left = {
+      ...foursomes,
+      players: foursomes.players.map((p) => (p.userId === 'aksel' ? { ...p, withdrawnAt: '2026-12-01T10:00:00Z' } : p)),
+    };
+    const card = [
+      ...scores({ aksel: [3], even: [5, 5] }),
+      { userId: 'selma', holeNumber: 2, gross: 3 },
+    ];
+    expect(computeMatchStanding(left, HOLES, card)).toEqual({ state: 'ongoing', unit: 'holes', lead: 2 });
   });
 });

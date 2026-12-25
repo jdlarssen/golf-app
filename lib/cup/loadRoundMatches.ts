@@ -16,11 +16,11 @@ import type { RoundCardMatch } from './matchStanding';
 export async function loadRoundMatches(
   admin: SupabaseClient<Database>,
   card: { gameId: string; tournamentId: string },
-): Promise<{ cupName: string; matches: RoundCardMatch[] }> {
+): Promise<{ cupName: string; teamNames: { 1: string; 2: string }; matches: RoundCardMatch[] }> {
   const [cupRes, gamesRes] = await Promise.all([
     admin
       .from('tournaments')
-      .select('name, win_points, tie_points')
+      .select('name, team_1_name, team_2_name, win_points, tie_points')
       .eq('id', card.tournamentId)
       .single(),
     admin
@@ -73,6 +73,7 @@ export async function loadRoundMatches(
 
   return {
     cupName: cupRes.data.name,
+    teamNames: { 1: cupRes.data.team_1_name, 2: cupRes.data.team_2_name },
     matches: games.map((g) => ({
       id: g.id,
       gameMode: g.game_mode,

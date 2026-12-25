@@ -101,19 +101,6 @@ export function scribeEntry(roster: readonly RosterEntry[], userId: string): Ros
   };
 }
 
-/** Hullene der alle i `userIds` har slag. */
-export function holesFilledForAll(
-  scores: readonly Pick<LocalScore, 'userId' | 'holeNumber' | 'strokes'>[],
-  userIds: readonly string[],
-): number[] {
-  const count = new Map<number, number>();
-  for (const row of scores) {
-    if (row.strokes === null || !userIds.includes(row.userId)) continue;
-    count.set(row.holeNumber, (count.get(row.holeNumber) ?? 0) + 1);
-  }
-  return [...count].filter(([, filled]) => userIds.length > 0 && filled === userIds.length).map(([hole]) => hole);
-}
-
 /**
  * Hvem som vises som kort på hull-siden. Regelen bor i den delte
  * `resolveFlight` (`lib/games/flightScope.ts`), samme som webbens hull-side
@@ -211,7 +198,7 @@ export function canApproveOnBehalf(
  */
 export function flightDeliveryFor(
   bundle: {
-    game: Pick<BundleGame, 'gameMode' | 'holeRange' | 'sourceGameId'>;
+    game: Pick<BundleGame, 'gameMode' | 'modeConfig' | 'holeRange' | 'sourceGameId'>;
     players: readonly BundlePlayer[];
   },
   scores: readonly LocalScore[],
@@ -239,6 +226,7 @@ export function flightDeliveryFor(
       })),
       game: {
         game_mode: bundle.game.gameMode as GameMode,
+        mode_config: bundle.game.modeConfig,
         hole_from: bundle.game.holeRange.from,
         hole_to: bundle.game.holeRange.to,
         source_game_id: bundle.game.sourceGameId,

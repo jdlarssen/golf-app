@@ -11,7 +11,7 @@
 // tildelinger er et tall ingen kan bruke til noe.
 import { scoreOwnerForHole } from '../../../../lib/games/scoreOwner';
 import { parForPlayer } from '../../../../lib/games/parDisplay';
-import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
+import type { CardMode, ScoringGender } from '../../../../lib/scoring/modes/types';
 import { modeCollapsesToTeamCard } from '../../../../lib/scoring/modes/types';
 import type { MatchStrokeInput } from '../../../../lib/scoring/allocatedStrokes';
 import type { LocalScore } from '../data/db';
@@ -54,7 +54,7 @@ export interface ScorecardTotals {
 export function buildScorecardRows(opts: {
   holes: readonly BundleHole[];
   scores: readonly LocalScore[];
-  mode: GameMode;
+  mode: CardMode;
   /** Formatet og configen — tildelingen på et vanlig kort følger motoren (#2218). */
   game: Pick<BundleGame, 'gameMode' | 'modeConfig'>;
   viewerId: string;

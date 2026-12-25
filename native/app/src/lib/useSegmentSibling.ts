@@ -11,13 +11,12 @@ import { loadCardBundle, refreshCardBundle } from '../data/homeHero';
 import type { GameBundle } from '../data/gameBundle';
 import { toRoster } from './roster';
 import type { CardBundle } from '../data/homeHero';
-import type { GameMode } from '../../../../lib/scoring/modes/types';
-import { filledHolesForOwner, foldLocalScores, myTeamCaptainId } from './teamPlay';
+import { cardModeFor, filledHolesForOwner, foldLocalScores, myTeamCaptainId } from './teamPlay';
 
 /** Hullene med slag på kortet mitt i spillet, lest på samme måte som hullsiden. */
 function myFilledHoles(card: CardBundle, userId: string): number[] {
   const roster = toRoster(card.bundle.players);
-  const mode = card.bundle.game.gameMode as GameMode;
+  const mode = cardModeFor(card.bundle.game);
   const scores = foldLocalScores(card.scores, roster, mode);
   return filledHolesForOwner(scores, mode, userId, myTeamCaptainId(roster, userId));
 }

@@ -133,7 +133,6 @@ const CONFLICT_CODES = new Set([
   'too_few_matches',
   // #3174: a round built from matches.
   'invalid_round_setup',
-  'team_ball_not_ready',
   'round_changed',
   'round_started',
   // #3174: the groups under «Spillere» (`cupGroups.ts`).

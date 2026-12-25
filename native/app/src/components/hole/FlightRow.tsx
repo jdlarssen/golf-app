@@ -77,6 +77,8 @@ export type FlightRowProps = {
   submitted: boolean;
   /** En linje under navnet, som «Anna slår ut» i foursomes. */
   note?: string | null;
+  /** #3174: raden er et lag som deler ball på et rundekort. */
+  teamScore?: boolean;
   /** Hull-sollys-artboardets rad. */
   sunlight?: boolean;
   onSelect: (seatId: string) => void;
@@ -84,6 +86,7 @@ export type FlightRowProps = {
 
 /** Statuslinja på raden skinna taster for, og på en som ikke har tastet. */
 const ACTIVE_STATUS = 'Tast scoren nedenfor';
+const ACTIVE_TEAM_STATUS = 'Tast lagets score nedenfor';
 const WAITING_STATUS = 'venter';
 /** Tegnet for en score som ikke er tastet: en kort tankestrek. */
 const NO_SCORE = '–';
@@ -193,6 +196,7 @@ export function FlightRow({
   locked,
   submitted,
   note,
+  teamScore = false,
   sunlight = false,
   onSelect,
 }: FlightRowProps) {
@@ -202,7 +206,7 @@ export function FlightRow({
   // Raden som er på tur sier bare hva den venter på.
   const status = score != null ? null : WAITING_STATUS;
   const subLine = active
-    ? [note, ACTIVE_STATUS].filter(Boolean).join(' · ')
+    ? [note, teamScore ? ACTIVE_TEAM_STATUS : ACTIVE_STATUS].filter(Boolean).join(' · ')
     : matchStrokes !== undefined
       ? // Slagene alene, som på tegningen; «Venter» bare når linja ellers er tom.
         (matchStrokes ?? (score == null ? ROUND_MATCH_TEXT.waiting : null))

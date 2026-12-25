@@ -51,6 +51,7 @@ interface HistoryRow {
     scheduled_tee_off_at: string | null;
     ended_at: string | null;
     game_mode: string;
+    mode_config: unknown;
     hole_from: number;
     hole_to: number;
     course_id: string | null;
@@ -61,7 +62,7 @@ interface HistoryRow {
 }
 
 const HISTORY_SELECT =
-  'game_id, tee_box_id, tee_gender, course_handicap, full_course_handicap, result_summary, score_differential, games!inner(id, name, scheduled_tee_off_at, ended_at, game_mode, hole_from, hole_to, course_id, tee_box_id, league_round_id, courses(name))';
+  'game_id, tee_box_id, tee_gender, course_handicap, full_course_handicap, result_summary, score_differential, games!inner(id, name, scheduled_tee_off_at, ended_at, game_mode, mode_config, hole_from, hole_to, course_id, tee_box_id, league_round_id, courses(name))';
 
 /** Webbens utvalg av tee-ratinger (slope, CR og par per kjønn). */
 const TEE_SELECT =
@@ -165,6 +166,7 @@ export async function fetchRoundHistory(
     endedAt: row.games.ended_at,
     // Enumen i basen er `GameMode`-unionen; PostgREST gir den som streng.
     gameMode: row.games.game_mode as GameMode,
+    modeConfig: row.games.mode_config,
     holeRange: holeRangeForGame(row.games),
     courseId: row.games.course_id,
     courseName: row.games.courses?.name ?? null,

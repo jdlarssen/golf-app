@@ -4,11 +4,10 @@
 // ganger.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { isRoundPreset } from '../../../../lib/cup/cupTemplates';
+import { CUP_PRESETS } from '../../../../lib/cup/cupTemplates';
 import type { AppCupGenerateView } from '../../../../lib/cup/appCupGenerateView';
 import {
   PARITY_PLAYERS,
-  PARITY_PRESET_IDS,
   PARITY_TEAM_1,
   PARITY_TEAM_2,
   PARITY_TEE,
@@ -40,6 +39,8 @@ jest.mock('@react-navigation/native', () => ({
     mockPrevent.callback = callback;
   },
 }));
+
+const SESSIONS = Object.fromEntries(CUP_PRESETS.map((preset) => [preset.id, preset.sessions]));
 
 const P = (id: string, displayName: string, hcpIndex: number) => ({ id, displayName, hcpIndex, gender: 'mens' as const });
 const PLAYERS = [P('a', 'Ola', 12.4), P('b', 'Kari', 18), P('c', 'Per', 9.6), P('d', 'Tapp', 24.1)];
@@ -157,17 +158,17 @@ describe('før skjemaet', () => {
 
 describe('steg 1', () => {
   it('teller lagene, og «Neste» slipper først når begge har nok', async () => {
-    answer(view({ plan: { ...view().plan!, presetId: 'klassisk' } }));
+    answer(view({ plan: { ...view().plan!, customSessions: SESSIONS.klassisk } }));
     await renderScreen();
     expect(screen.getByTestId('cup-generate-progress')).toHaveTextContent('Steg 1 av 2 · Fordel spillere på lag');
     expect(screen.getByTestId('cup-generate-cap')).toHaveTextContent(/maks 300 matcher/);
-    expect(screen.getByTestId('cup-generate-block')).toHaveTextContent('Team Nord trenger minst 2 spillere.');
+    expect(screen.getByTestId('cup-generate-block')).toHaveTextContent('Team Nord trenger minst 1 spiller.');
     expect(screen.getByTestId('cup-generate-next')).toBeDisabled();
 
     await assign('a', 'team1');
     await assign('b', 'team1');
     expect(screen.getByTestId('cup-generate-count-team1')).toHaveTextContent('2');
-    expect(screen.getByTestId('cup-generate-block')).toHaveTextContent('Team Sør trenger minst 2 spillere.');
+    expect(screen.getByTestId('cup-generate-block')).toHaveTextContent('Team Sør trenger minst 1 spiller.');
 
     await assign('c', 'team2');
     await assign('d', 'team2');
@@ -178,7 +179,7 @@ describe('steg 1', () => {
   // #3042 K7-19: the teams saved under «Spillere» are already in place.
   it('starter fra lagene som er lagret under «Spillere»', async () => {
     const saved = PLAYERS.map((p, i) => ({ ...p, teamNumber: i < 2 ? (1 as const) : (2 as const) }));
-    answer(view({ players: saved, plan: { ...view().plan!, presetId: 'klassisk' } }));
+    answer(view({ players: saved, plan: { ...view().plan!, customSessions: SESSIONS.klassisk } }));
     await renderScreen();
     expect(screen.getByTestId('cup-generate-count-team1')).toHaveTextContent('2');
     expect(screen.queryByTestId('cup-generate-block')).toBeNull();
@@ -223,13 +224,6 @@ describe('steg 1', () => {
     expect(screen.getByTestId('cup-generate-session-minus-0')).toBeDisabled();
     await fireEvent.press(screen.getByTestId('cup-generate-session-plus-0'));
     expect(screen.getByTestId('cup-generate-session-count-0')).toHaveTextContent('2 av 2');
-  });
-
-  it('en delt dag har ingen økter å skru på', async () => {
-    answer(view({ plan: { ...view().plan!, presetId: 'splittet-cup-dag' } }));
-    await renderScreen();
-    await twoAgainstTwo();
-    expect(screen.queryByTestId('cup-generate-sessions')).toBeNull();
   });
 
   it('en ny lesing som feiler, sier hva, og lagene dine står', async () => {
@@ -461,57 +455,12 @@ describe('steg 2', () => {
   });
 });
 
-describe('delt dag', () => {
-  async function toBundle() {
-    answer(view({ players: PARITY_PLAYERS, plan: { ...view().plan!, presetId: 'splittet-cup-dag', tee: PARITY_TEE } }));
-    await renderScreen();
-    for (const p of PARITY_TEAM_1) await assign(p.id, 'team1');
-    for (const p of PARITY_TEAM_2) await assign(p.id, 'team2');
-    await next();
-  }
-  const firstGreensome = expected['splittet-cup-dag'][0];
-
-  it('slagene er ferdig utfylt med regnehjelpen under', async () => {
-    await toBundle();
-    expect(screen.getByTestId('cup-generate-irish')).toBeTruthy();
-    expect(screen.getByTestId(`cup-generate-strokes-${firstGreensome.id}-team1`).props.value).toBe('15');
-    expect(screen.getByTestId(`cup-generate-strokes-${firstGreensome.id}-team2`).props.value).toBe('17');
-    expect(screen.getByTestId(`cup-generate-helper-${firstGreensome.id}-team1`)).toHaveTextContent(/Anna: SH \d+ · Dag: SH \d+/);
-  });
-
-  it('et tall du skriver over med, er det som sendes', async () => {
-    await toBundle();
-    await fireEvent.changeText(screen.getByTestId(`cup-generate-strokes-${firstGreensome.id}-team1`), '9');
-    await submit();
-    const sent = (createCupMatches as jest.Mock).mock.calls[0][1].matches[0];
-    expect(sent.teamStrokesOverride).toEqual({ team1: 9, team2: 17 });
-  });
-
-  it('«Generer på nytt» tar bort tall skrevet for forrige oppstilling', async () => {
-    await toBundle();
-    const field = `cup-generate-strokes-${firstGreensome.id}-team1`;
-    await fireEvent.changeText(screen.getByTestId(field), '9');
-    await fireEvent.press(screen.getByTestId('cup-generate-regenerate'));
-    expect(screen.getByTestId(field).props.value).toBe('15');
-  });
-
-  it('et bytte i oppstillingen følger hele bunten, og forslaget følger spillerne', async () => {
-    await toBundle();
-    await fireEvent.press(screen.getByTestId('cup-generate-lineup-1:side1:0'));
-    await fireEvent.press(screen.getByTestId('cup-generate-picker-1-nord-2'));
-    expect(screen.getByTestId('cup-generate-lineup-1:side1:0')).toHaveTextContent('Bjørn');
-    expect(screen.getByTestId(`cup-generate-strokes-${firstGreensome.id}-team1`).props.value).not.toBe('15');
-    await submit();
-    const sent = (createCupMatches as jest.Mock).mock.calls[0][1].matches as { flightIndex: number; side1: string[] }[];
-    for (const match of sent.filter((m) => m.flightIndex === 1)) expect(match.side1).not.toContain('nord-1');
-  });
-});
-
 // Kriterium 18: nettets `GenerateMatchesWizard.test.tsx` trykker seg til den samme fila.
 describe('samme kamper som nettet', () => {
-  // Singler og best ball settes opp i `RoundSetupFlow` i appen (#3174), så de er ikke med her.
-  it.each(PARITY_PRESET_IDS.filter((id) => !isRoundPreset(id)))('%s', async (presetId) => {
-    answer(view({ players: PARITY_PLAYERS, plan: { ...view().plan!, presetId, tee: PARITY_TEE } }));
+  // Oppsettene selv går til `RoundSetupFlow` (#3174). Med de samme øktene som egen plan
+  // skal veiviseren fortsatt gi nettets kamper.
+  it.each(['klassisk', 'fourball-singler', 'singler'] as const)('øktene i %s', async (presetId) => {
+    answer(view({ players: PARITY_PLAYERS, plan: { ...view().plan!, customSessions: SESSIONS[presetId], tee: PARITY_TEE } }));
     await renderScreen();
     for (const p of PARITY_TEAM_1) await assign(p.id, 'team1');
     for (const p of PARITY_TEAM_2) await assign(p.id, 'team2');

@@ -1938,6 +1938,48 @@ describe('hullsiden for arrangøren som ikke spiller', () => {
     expect(screen.queryByTestId('rail-dock')).toBeNull();
   });
 
+  // Tegning 8: på et lagball-hull er det én rad per lag, på samme rad i databasen som matchene leser.
+  describe('lagball på hull 1–9', () => {
+    const team = () => {
+      mockState.scores = [];
+      mockState.bundle = {
+        ...mockSoloBundle,
+        game: {
+          ...mockSoloBundle.game,
+          isRoundCard: true,
+          tournamentId: 'cup-1',
+          modeConfig: { kind: 'solo_strokeplay', team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] },
+        },
+        players: [seat('selma', 'Selma Haugen', 1), seat('aksel', 'Aksel By', 1), seat('tuva', 'Tuva Lie', 2), seat('even', 'Even Moe', 2)],
+        roundMatches: {
+          cupName: 'Vårcupen',
+          teamNames: { 1: 'Furu', 2: 'Gran' },
+          matches: [roundMatch('greensome_matchplay', 1, 9, ['aksel', 'selma'], ['even', 'tuva'])],
+        },
+      };
+    };
+    const at = async (hole: number) => {
+      team();
+      const navigation = { ...stackNavigation([{ name: 'CupScoringLinks', params: { cupId: 'cup-1' } }, { name: 'Hole', params: { gameId: GAME_ID } }]), setParams: jest.fn(), setOptions: jest.fn() };
+      await render(holeElement(hole, navigation, { scribe: SCRIBE }));
+      await waitFor(() => expect(screen.getByTestId('flight-row-aksel')).toBeTruthy());
+    };
+
+    it('to rader, og slaget går på lagets rad', async () => {
+      await at(4);
+      expect(screen.getAllByTestId(/^flight-row-(aksel|selma|tuva|even)$/)).toHaveLength(2);
+      expect(screen.getByText('Lagene på hull 4')).toBeTruthy();
+      expect(screen.getByTestId('flight-row-aksel')).toHaveTextContent(/Aksel \/ Selma.*Tast lagets score nedenfor/);
+      await fireEvent.press(screen.getByTestId('rail-option-4'));
+      expect(writeScore).toHaveBeenCalledWith(expect.objectContaining({ userId: 'aksel', strokes: 4, enteredBy: 'me' }));
+    });
+
+    it('fire rader når alle slår sin egen ball igjen', async () => {
+      await at(10);
+      expect(screen.getAllByTestId(/^flight-row-(aksel|selma|tuva|even)$/)).toHaveLength(4);
+    });
+  });
+
   it('uten å komme fra lenkeskjermen er du ikke spiller her', async () => {
     await show({ params: {} });
     await waitFor(() => expect(screen.getByTestId('hole-missing')).toHaveTextContent('Du er ikke spiller her.'));

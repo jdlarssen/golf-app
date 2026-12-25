@@ -7,16 +7,20 @@ import {
   draftFromSaved,
   draftTotals,
   everyNthHole,
+  gameOn,
   intervalOf,
   newGame,
   newPart,
   partKey,
+  pushedOutBy,
   regroup,
   samePoints,
   singlesOn,
   swapOpponents,
+  teamBallStretches,
   toRoundSetup,
   tradePlayers,
+  withGame,
   withPart,
   withScoring,
   withWinPoints,
@@ -53,6 +57,8 @@ describe('the templates', () => {
   it.each([
     ['Best ball + singler', { matches: 6, points: 6 }],
     ['Bare singler', { matches: 2, points: 4 }],
+    ['Klassisk cup', { matches: 4, points: 4 }],
+    ['Splittet cup-dag', { matches: 4, points: 4 }],
   ])('%s gives a group %o', (name, totals) => {
     const template = ROUND_TEMPLATES.find((t) => t.name === name);
     expect(draftTotals(template!.games)).toEqual(totals);
@@ -143,6 +149,61 @@ describe('a changed game and the swaps made on it', () => {
     expect(carrySwaps([group], nines, richer)).toEqual([group]);
     const short = { ...nines, parts: nines.parts.slice(0, 1) };
     expect(carrySwaps([group], nines, short)[0].swapped).toEqual(['other:1-9']);
+  });
+});
+
+describe('team ball and own ball on the same holes (#3174, criterion 9)', () => {
+  const nines = newGame('s', 'singles', 9);
+  const bestBall = newGame('b', 'bestBall', 9);
+  const foursomes = gameOn('f', 'foursomes', { from: 1, to: 9 });
+  const holesOf = (games: readonly DraftGame[]) =>
+    games.map((g) => [g.id, ...g.parts.map((p) => `${p.holes.from}-${p.holes.to}`)]);
+
+  it('foursomes on 1-9 takes the singles and best ball there, and leaves 10-18', () => {
+    const pushed = pushedOutBy([bestBall, nines], foursomes);
+    expect(holesOf(pushed.map(({ game, parts }) => ({ ...game, parts })))).toEqual([['b', '1-9'], ['s', '1-9']]);
+    const after = withGame({ games: [bestBall, nines], groups: [FOUR] }, foursomes);
+    expect(holesOf(after.games)).toEqual([['b', '10-18'], ['s', '10-18'], ['f', '1-9']]);
+    expect(validateRoundSetup(toRoundSetup(after.games, after.groups))).toEqual([]);
+  });
+
+  it('a match that only shares some of the holes goes as a whole, and its game with it', () => {
+    const whole = newGame('w', 'singles', 18);
+    expect(withGame({ games: [whole], groups: [] }, foursomes).games.map((g) => g.id)).toEqual(['f']);
+  });
+
+  it('the other way too: singles on 1-9 take the foursomes there', () => {
+    const pushed = pushedOutBy([foursomes], nines);
+    expect(pushed.map(({ game }) => game.id)).toEqual(['f']);
+  });
+
+  it('greensome and foursomes never share a hole, own ball and own ball do', () => {
+    expect(pushedOutBy([foursomes], gameOn('g', 'greensome', { from: 9, to: 12 }))).toHaveLength(1);
+    expect(pushedOutBy([foursomes], gameOn('g', 'greensome', { from: 10, to: 18 }))).toEqual([]);
+    expect(pushedOutBy([bestBall], nines)).toEqual([]);
+    expect(pushedOutBy([foursomes], foursomes)).toEqual([]);
+  });
+
+  it('an edited game keeps its place, and a match that stays keeps its opponents', () => {
+    const group = swapOpponents(FOUR, partKey(nines, nines.parts[1]));
+    const before = singlesOn(nines, 1, group);
+    const after = withGame({ games: [nines, bestBall], groups: [group] }, foursomes);
+    expect(singlesOn(after.games[0], 0, after.groups[0])).toEqual(before);
+    const richer = { ...nines, allowancePct: 80 };
+    expect(withGame({ games: [nines, bestBall], groups: [FOUR] }, richer).games).toEqual([richer, bestBall]);
+  });
+
+  it('matches next to each other are one stretch, another format is not', () => {
+    const threes = { ...newGame('t', 'foursomes', 3), parts: newGame('t', 'foursomes', 3).parts.slice(0, 2) };
+    expect(teamBallStretches([threes, gameOn('g', 'greensome', { from: 7, to: 9 }), nines])).toEqual([
+      { from: 1, to: 6, format: 'foursomes_matchplay' },
+      { from: 7, to: 9, format: 'greensome_matchplay' },
+    ]);
+  });
+
+  it('starts on the usual share of the handicap', () => {
+    expect(foursomes.allowancePct).toBe(50);
+    expect(newGame('g', 'greensome', 9).allowancePct).toBe(100);
   });
 });
 

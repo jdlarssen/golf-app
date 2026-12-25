@@ -3,7 +3,7 @@
 import type { HoleRange } from '../../../../lib/scoring/holeSegment';
 import { isFullRound } from '../../../../lib/scoring/holeSegment';
 import type { DraftGame, DraftKind, RoundInterval } from '../../../../lib/cup/roundDraft';
-import { matchesPerPart } from '../../../../lib/cup/roundDraft';
+import { isTeamBallKind, matchesPerPart, singlesOn, type DraftGroup, type PushedOut } from '../../../../lib/cup/roundDraft';
 import { generateFailureText } from './cupGenerateCopy';
 import { cupPoints } from './cupCopy';
 import { SETUP_APP_TEXT } from './cupSetupCopy';
@@ -44,7 +44,20 @@ export const ROUND_TEXT = {
 
   ownBall: 'Egen ball',
   teamBall: 'Lagball',
-  teamBallLater: 'Foursomes og greensome kan ikke settes opp her ennå.',
+  teamBallTag: '· lagball',
+  teamBallHint: 'Laget deler én ball. Da kan dere ikke spille singler eller best ball på de samme hullene.',
+  teamBallCloses:
+    'Dere fører én score per lag {holes}. Der kan dere ikke spille singler eller best ball, og slagene teller ikke i statistikken til hver spiller.',
+
+  swapTitle: '{game} {holes} fjerner disse matchene',
+  swapTeamBall: 'I {game} deler laget én ball. Da kan dere ikke spille singler eller best ball på de samme hullene.',
+  swapOwnBall: 'I {game} slår alle sin egen ball. Da kan ikke laget dele ball på de samme hullene.',
+  swapOtherTeamBall: 'Et hull kan ikke være både foursomes og greensome.',
+  swapStays: 'Matchene {holes} blir stående.',
+  swapStats: 'Slagene {holes} teller ikke i statistikken til hver spiller.',
+  swapPerGroup: '{matches} i hver gruppe',
+  swapKeep: 'Behold matchene',
+  swapConfirm: 'Bytt til {game}',
 
   whenNew: 'Når starter en ny match?',
   ownHoles: 'Velg hull selv',
@@ -112,12 +125,19 @@ export const KIND_TEXT: Record<DraftKind, { name: string; short: string; long: s
     long: 'To mot to, beste score på laget teller',
     add: 'Legg til best ball',
   },
+  foursomes: {
+    name: 'Foursomes',
+    short: 'To deler én ball og slår annethvert slag',
+    long: 'To mot to. Laget deler én ball og slår annethvert slag.',
+    add: 'Legg til foursomes',
+  },
+  greensome: {
+    name: 'Greensome',
+    short: 'Begge slår ut, laget velger den beste ballen',
+    long: 'To mot to. Begge slår ut, og laget spiller videre med den beste ballen.',
+    add: 'Legg til greensome',
+  },
 };
-
-export const TEAM_BALL_KINDS = [
-  { id: 'foursomes', name: 'Foursomes', short: 'To deler én ball og slår annethvert slag' },
-  { id: 'greensome', name: 'Greensome', short: 'Begge slår ut, laget velger den beste ballen' },
-] as const;
 
 export const INTERVAL_TEXT: Record<RoundInterval, string> = {
   18: ROUND_TEXT.wholeRound,
@@ -171,6 +191,79 @@ export function coverageText(ranges: readonly HoleRange[]): string {
   return `på hull ${formatNameList(merged.map(rangeText))}`;
 }
 
+/** Hva lagball på disse hullene stenger, til siden der spillet settes opp. */
+export const teamBallClosesLine = (ranges: readonly HoleRange[]) =>
+  formatMessage(ROUND_TEXT.teamBallCloses, { holes: coverageText(ranges) });
+
+export type SwapRow = { id: string; head: string; players: { side1: string; side2: string }[]; count: string; points: string };
+
+export type SwapQuestion = { title: string; body: string; rows: SwapRow[]; after: string; confirm: string };
+
+/**
+ * Spørsmålet før et spill tar hullene til andre matcher. Med én gruppe står hver match med
+ * navn. Med flere er matchene de samme i alle gruppene, så da står antallet.
+ */
+export function swapQuestion(
+  next: DraftGame,
+  pushed: readonly PushedOut[],
+  games: readonly DraftGame[],
+  groups: readonly DraftGroup[],
+  nameOf: (id: string) => string,
+): SwapQuestion {
+  const name = KIND_TEXT[next.kind].name;
+  const game = name.toLowerCase();
+  const ranges = next.parts.map((part) => part.holes);
+  const teamBall = isTeamBallKind(next.kind);
+  const onlyTeamBall = teamBall && pushed.every((row) => isTeamBallKind(row.game.kind));
+  const body = onlyTeamBall
+    ? ROUND_TEXT.swapOtherTeamBall
+    : formatMessage(teamBall ? ROUND_TEXT.swapTeamBall : ROUND_TEXT.swapOwnBall, { game });
+
+  const [group] = groups;
+  const rows = pushed.flatMap(({ game: gone, parts }) =>
+    parts.flatMap((part): SwapRow[] => {
+      const id = `${gone.id}-${part.holes.from}`;
+      const holes = `hull ${rangeText(part.holes)}`;
+      const row = {
+        head: `${KIND_TEXT[gone.kind].name} · ${holes}`,
+        players: [],
+        count: formatMessage(ROUND_TEXT.swapPerGroup, { matches: matchCount(matchesPerPart(gone.kind)) }),
+        points: partLines(gone.kind, part.winPoints).points,
+      };
+      if (groups.length !== 1) return [{ id, ...row }];
+      const points = pointCount(part.winPoints);
+      if (gone.kind !== 'singles') {
+        const side = (ids: readonly string[]) => ids.map(nameOf).join(' / ');
+        return [{ ...row, id, count: '', points, players: [{ side1: side(group.team1), side2: side(group.team2) }] }];
+      }
+      return singlesOn(gone, gone.parts.indexOf(part), group).map((pair, i) => ({
+        ...row,
+        id: `${id}-${i}`,
+        head: `Singel · ${holes}`,
+        count: '',
+        points,
+        players: [{ side1: nameOf(pair.player1), side2: nameOf(pair.player2) }],
+      }));
+    }),
+  );
+
+  const goneParts = new Set(pushed.flatMap((row) => row.parts));
+  const stays = games
+    .filter((other) => other.id !== next.id)
+    .flatMap((other) => other.parts.filter((part) => !goneParts.has(part)).map((part) => part.holes));
+  const after = [
+    stays.length > 0 ? formatMessage(ROUND_TEXT.swapStays, { holes: coverageText(stays) }) : null,
+    teamBall ? formatMessage(ROUND_TEXT.swapStats, { holes: coverageText(ranges) }) : null,
+  ].filter((line) => line !== null);
+  return {
+    title: formatMessage(ROUND_TEXT.swapTitle, { game: name, holes: coverageText(ranges) }),
+    body,
+    rows,
+    after: after.join(' '),
+    confirm: formatMessage(ROUND_TEXT.swapConfirm, { game }),
+  };
+}
+
 const WEEKDAYS = ['Søndag', 'Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag'] as const;
 const MONTHS = [
   'januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember',
@@ -189,7 +282,6 @@ export function roundSubtitle(teeOffAt: string | null, courseName: string, group
 const ROUND_FAILURES: Record<string, string> = {
   round_started: ROUND_TEXT.started,
   not_members: 'Spillerne i cupen er endret. Se gjennom gruppene, og prøv igjen.',
-  team_ball_not_ready: ROUND_TEXT.teamBallLater,
   offline: SETUP_APP_TEXT.needsNet,
   network: 'Nettet forsvant før vi fikk svar. Prøv igjen, du får ikke to runder av det.',
 };

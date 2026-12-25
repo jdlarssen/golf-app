@@ -130,7 +130,7 @@ import { LOCAL_SAVE_FAILED, type LocalSaveAction } from '../lib/actionFeedback';
 import { landingTap } from '../lib/haptics';
 import { backTo, openOrReturn } from '../lib/backTo';
 import { bundleHoleHeader, holeTopLine } from '../lib/holeHeader';
-import { holeMatches, ownSideFirst, seatStrokes } from '../lib/roundMatches';
+import { filledByGroup, holeMatches, ownSideFirst, roundTeams, seatStrokes } from '../lib/roundMatches';
 import { seatStrokesText } from '../lib/roundMatchesCopy';
 import {
   boundaryLink,
@@ -148,7 +148,6 @@ import { nameLookup } from '../lib/leaderboardModel';
 import { seatRoundStrokes, showsRoundStrokes } from '../lib/groupStrokes';
 import {
   findInRoster,
-  holesFilledForAll,
   resolveFlight,
   scribeEntry,
   toRoster,
@@ -164,6 +163,7 @@ import {
 } from '../lib/scoringContext';
 import {
   buildTeamCards,
+  cardModeFor,
   filledHolesForOwner,
   findMyTeamCard,
   myTeamCaptainId,
@@ -575,6 +575,7 @@ function HoleView({
 
   const roster = toRoster(bundle.players);
   const mode = bundle.game.gameMode as GameMode;
+  const cardMode = cardModeFor(bundle.game);
   // #2751: utslagsvalget, slik telefonen kjenner det. Bundelens valg går foran
   // (`effectiveTeeStarter`). Et valg makkeren gjorde, kommer med bundelen, som
   // hentes på nytt ved hvert hullbytte.
@@ -605,9 +606,11 @@ function HoleView({
     me.player.teeGender as ScoringGender,
   );
   // Kollapser dette hullet til ett lagkort? Spørsmålet er per HULL (patsome
-  // bytter halvveis), og laget mitt må faktisk ha en aktiv kaptein.
+  // bytter halvveis, og et rundekort har egne strekk), og laget mitt må faktisk ha
+  // en aktiv kaptein. Arrangøren som fører, har ikke noe lag og ser begge.
   const myCaptainId = myTeamCaptainId(roster, userId);
-  const collapsed = myCaptainId != null && modeCollapsesToTeamCard(mode, holeNumber);
+  const collapsed = (scribe || myCaptainId != null) && modeCollapsesToTeamCard(cardMode, holeNumber);
+  const roundTeamBall = collapsed && bundle.game.isRoundCard === true;
   // Delte hull er ikke det samme som felles levering: i Patsome deler laget hull
   // 7–18, men hver spiller leverer sitt eget kort (#2751).
   const teamDelivers = myCaptainId != null && deliveryCoversWholeTeam(mode);
@@ -621,14 +624,19 @@ function HoleView({
     ? teeShotTeams(bundle.players, flight.map((entry) => entry.player.teamNumber))
     : [];
   const labelOrder = teeShots ? teeShotLabelOrder(teeShotTeamsHere) : undefined;
-  const teamCards = collapsed ? buildTeamCards(flight, nameOf, labelOrder, teamNameOf(bundle.game)) : [];
+  const teamsHere = roundTeamBall ? roundTeams(bundle, flight, userId) : [];
+  const teamCards = roundTeamBall
+    ? teamsHere
+    : collapsed
+      ? buildTeamCards(flight, nameOf, labelOrder, teamNameOf(bundle.game))
+      : [];
   const myCard = findMyTeamCard(teamCards, userId);
   // Hull-stripen teller radene JEG fører i: lagets i de kollapsede modiene,
   // mine egne ellers. Den delte regelen svarer per hull.
   // Den som fører for en hel gruppe, er ferdig med hullet når alle fire har slag.
   const myFilled = scribe
-    ? holesFilledForAll(scores, flight.map((entry) => entry.user_id))
-    : filledHolesForOwner(scores, mode, userId, myCaptainId);
+    ? [...filledByGroup(bundle, scores)]
+    : filledHolesForOwner(scores, cardMode, userId, myCaptainId);
   // #2752: hullene spillet eier, og hele runden spilleren blar i. For et vanlig
   // spill er de like. Siste hull i runden er også det «av N» står for.
   const ownHoles = gameHoleNumbers(bundle.game);
@@ -647,13 +655,14 @@ function HoleView({
   // aktivt skal ikke kunne tastes på. RLS stopper det uansett — dette er bare
   // for at knappene ikke skal love noe de ikke kan holde. På et lagkort er det
   // lagets stempel som gjelder: leverer én makker, er kortet frosset for alle.
-  const mySubmittedAt = collapsed ? (myCard?.submittedAt ?? null) : me.submitted_at;
+  const mySubmittedAt = collapsed && !scribe ? (myCard?.submittedAt ?? null) : me.submitted_at;
   const locked = bundle.game.status !== 'active' || mySubmittedAt != null;
   // Badgen hentes fra motoren, og bare når vi faktisk skal tegne lagrader.
   // Wolf og BBB kollapser aldri (`modeCollapsesToTeamCard` dekker
   // scramble-familien, alternate shot og patsome fra hull 7), så dette
   // kallstedet trenger ingen valg — wolf-grenen under har sitt eget.
-  const leaderboard = collapsed ? teamExtraOutcome(bundle, scores) : null;
+  // Et rundekort har ingen egne slag: matchene har dem (#3174).
+  const leaderboard = collapsed && !roundTeamBall ? teamExtraOutcome(bundle, scores) : null;
 
   const isWolf = mode === 'wolf';
   const isBingoBangoBongo = mode === 'bingo_bango_bongo';
@@ -737,19 +746,20 @@ function HoleView({
           name: card.label,
           shortName: card.label,
           a11yName: isMine ? `${card.label} (ditt lag)` : card.label,
-          initial: String(card.teamNumber),
+          initial: teamsHere.find((team) => team.teamNumber === card.teamNumber)?.initial ?? String(card.teamNumber),
           extraStrokes: leaderboard
             ? teamExtraForHole(leaderboard, card.teamNumber, holeNumber, hole.strokeIndex)
             : null,
           scratchRound: leaderboard
             ? noStrokesOnRound((n, si) => teamExtraForHole(leaderboard, card.teamNumber, n, si))
             : false,
+          matchStrokes: roundTeamBall ? seatStrokesText(seatStrokes(bundle, card.captainId, holeNumber)) : undefined,
           roundStrokes: leaderboard
             ? roundSum((n, si) => teamExtraForHole(leaderboard, card.teamNumber, n, si))
             : null,
           submitted: card.submittedAt != null,
           note: teeStarter ? teeHint(teeStarter) : null,
-          owner: scoreOwnerForHole(mode, holeNumber, userId, card.captainId),
+          owner: scoreOwnerForHole(cardMode, holeNumber, userId, card.captainId),
         };
       })
     : flight.map((entry) => {
@@ -1190,7 +1200,7 @@ function HoleView({
         {sunlight ? null : (
           <View style={styles.flightHead}>
             <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.flightKicker, { color: colors.muted }]} accessibilityRole="header">
-              {`Flighten på hull ${holeNumber}`}
+              {`${roundTeamBall ? 'Lagene' : 'Flighten'} på hull ${holeNumber}`}
             </Text>
             <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.flightCount, { color: colors.muted }]} testID="flight-count">
               {`${enteredCount} av ${rowCount} tastet`}
@@ -1218,6 +1228,7 @@ function HoleView({
                 locked={seat.locked}
                 submitted={seat.submitted}
                 note={seat.note}
+                teamScore={roundTeamBall}
                 onSelect={(seatId) => {
                   // Et trykk på et navn mens varselet står, virker som «Bli her»:
                   // rettingen lander på hullet du ser, og siden hopper ikke etterpå.

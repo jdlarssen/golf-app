@@ -1,6 +1,6 @@
 import { holeNumbersForRange, holeCountForRange } from '@/lib/games/holeScope';
 import type { HoleRange } from '@/lib/scoring/holeSegment';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import type { GameMode, TeamBallFormat, TeamBallStretch } from '@/lib/scoring/modes/types';
 import { isValidTiePoints, isValidWinPoints } from './pointsToWin';
 
 /**
@@ -15,9 +15,6 @@ import { isValidTiePoints, isValidWinPoints } from './pointsToWin';
  * Pure: no reads, no writes. The route that saves a setup asks here, and the
  * screen shows the message it gets back.
  */
-
-/** Team ball: one ball per side, one stroke count per side. */
-type TeamBallFormat = 'greensome_matchplay' | 'foursomes_matchplay';
 
 /**
  * The match types a round can hold. Best ball has two: `fourball_matchplay`
@@ -57,7 +54,7 @@ export type RoundGroup = {
 
 export type RoundSetup = {
   /** The holes played as team ball. Every other hole is own ball. */
-  teamBall: readonly (HoleRange & { format: TeamBallFormat })[];
+  teamBall: readonly TeamBallStretch[];
   matches: readonly RoundMatch[];
   groups: readonly RoundGroup[];
 };
@@ -102,7 +99,7 @@ const PLAYERS_PER_SIDE: Record<RoundMatchType, 1 | 2> = {
   foursomes_matchplay: 2,
 };
 
-function isTeamBallType(type: RoundMatchType): type is TeamBallFormat {
+export function isTeamBallType(type: RoundMatchType): type is TeamBallFormat {
   return type === 'greensome_matchplay' || type === 'foursomes_matchplay';
 }
 

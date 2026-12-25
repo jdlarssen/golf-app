@@ -142,7 +142,7 @@ export function RoundCard({ route, navigation }: ScreenProps<'RoundCard'>) {
           resultLine={roundCardResultLine({ totals: card.grid.totals, points, handicapPart: card.handicapPart })}
           grid={net?.grid ?? card.grid}
           rows={['strokes', ...card.valueRows]}
-          showNet={showsNetTotal({ revealActive: card.revealActive })}
+          showNet={showsNetTotal({ revealActive: card.revealActive }) && card.valueRows.length > 0}
           showPoints={points}
           showVsPar
           strokeDots

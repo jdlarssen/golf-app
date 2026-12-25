@@ -86,7 +86,7 @@ function TemplateCard({
         <>
           <View style={styles.strips}>
             {games.map((game) => (
-              <PartStrip key={game.id} game={game} label={() => KIND_TEXT[game.kind].name} height={22} />
+              <PartStrip key={game.id} game={game} label={() => KIND_TEXT[game.kind].name} template />
             ))}
           </View>
           <Text style={[text.p12, styles.totals, { color: colors.muted }]}>

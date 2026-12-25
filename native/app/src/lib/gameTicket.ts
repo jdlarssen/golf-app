@@ -32,7 +32,7 @@ import { getRatingForGender, type Rating, type TeeGender } from '../../../../lib
 import { revealState, shouldHideNetto, type ScoreVisibility } from '../../../../lib/games/visibility';
 import { fromSignedHcp } from '../../../../lib/handicap/sign';
 import { playingHandicap } from '../../../../lib/scoring/courseHandicap';
-import { isMatchplayFamily, MODE_LABELS, type GameMode } from '../../../../lib/scoring/modes/types';
+import { cardModeOf, isMatchplayFamily, MODE_LABELS, type GameMode } from '../../../../lib/scoring/modes/types';
 import type { BundlePlayer, BundleTeeRatings, GameBundle } from '../data/gameBundle';
 import { effectiveTee } from './effectiveTee';
 import { MAX_AVATARS } from './flightRoster';
@@ -454,6 +454,8 @@ export function ticketStub(opts: {
   cupGame?: boolean;
   /** #2752: formatet, som avgjør om et trekk kan angres. */
   gameMode?: string;
+  /** #3174: et rundekort med lagball lar ingen trekke seg underveis. */
+  modeConfig?: unknown;
 }): TicketStub {
   const { me, status } = opts;
   if (opts.gate !== null) return { kind: 'gated', reason: opts.gate };
@@ -473,7 +475,7 @@ export function ticketStub(opts: {
     return {
       kind: 'withdrawn',
       bySelf,
-      canUndo: bySelf && softWithdrawOpen({ status, gameMode: opts.gameMode ?? '' }),
+      canUndo: bySelf && softWithdrawOpen({ status, mode: cardModeOf((opts.gameMode ?? '') as GameMode, opts.modeConfig) }),
     };
   }
   if (status === 'draft') return { kind: 'draft' };

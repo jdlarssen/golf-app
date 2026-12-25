@@ -67,9 +67,6 @@ export type CupRoundError = CupBatchError & { message?: string };
  * the organiser saw, nothing is written: a second tap, a lost answer or a
  * co-organiser got there first. Two requests at the same time both pass that
  * check, and the ids stop the second one (`roundGameId`).
- *
- * Team ball comes later in the case, so a setup with it is refused here rather
- * than written as something the hole page cannot keep score for.
  */
 export async function generateCupRoundCore(
   caller: SupabaseClient<Database>,
@@ -83,7 +80,6 @@ export async function generateCupRoundCore(
 ): Promise<{ ok: true; groupId: string | null } | CupRoundError> {
   const { setup, replaces, ...who } = input;
   const { tournamentId } = who;
-  if (setup.teamBall.length > 0) return { error: 'team_ball_not_ready' };
   if (setup.groups.length === 0) return { error: 'no_matches' };
   const [broken] = validateRoundSetup(setup);
   if (broken) return { error: 'invalid_round_setup', message: broken.message };

@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId, callerScopedClient } from '@/lib/api/appAuth';
 import { loadRoundMatches } from '@/lib/cup/loadRoundMatches';
-import type { RoundCardMatch } from '@/lib/cup/matchStanding';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { isUuid } from '@/lib/url/isUuid';
 
@@ -18,7 +17,7 @@ import { isUuid } from '@/lib/url/isUuid';
 // WIRE (the app mirrors it in `native/app/src/data/roundMatches.ts`):
 //   GET 200 RoundMatchesResponse · 401 unauthorized · 404 not_found · 500 load_failed
 
-export type RoundMatchesResponse = { cupName: string; matches: RoundCardMatch[] };
+export type RoundMatchesResponse = Awaited<ReturnType<typeof loadRoundMatches>>;
 
 type RouteContext = { params: Promise<{ id: string }> };
 

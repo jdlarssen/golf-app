@@ -1,29 +1,13 @@
 // #2752: steg 2 i «Fordel & generer»: forslaget, med bytte av spillere. Nettets
-// `Step2Preview`, `Step2BundlePreview`, `GreensomeCard` og `Step2Confirm`. På nettet er
-// plassene `<select>`. Her åpner et trykk lista under kortet, og valget lukker den.
+// `Step2Preview` og `Step2Confirm`. Bare for en plan med egne økter fra nettet: alt annet
+// settes opp i `RoundSetupFlow` (#3174). På nettet er plassene `<select>`. Her åpner et trykk lista under kortet, og valget lukker den.
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
-import {
-  computeSpillehandicap,
-  greensomeDefaultOrFallback,
-  isSplitDayPreset,
-  playerLookup,
-  type CupBatchMatch,
-  type PlanMatch,
-  type TeamStrokesInputs,
-  type WizardPlayer,
-  type WizardTeeBox,
-} from '../../../../../lib/cup/matchPlan';
-import {
-  getFlightMatchupRows,
-  groupBundleMatchesByFlight,
-  type FlightTeamSide,
-} from '../../../../../lib/cup/splitDayLineup';
-import type { CupBundleFormat, PlannedBundleMatch } from '../../../../../lib/cup/cupPairing';
+import { StyleSheet, Text, View } from 'react-native';
+import { playerLookup, type CupBatchMatch, type PlanMatch, type WizardPlayer } from '../../../../../lib/cup/matchPlan';
+import type { CupBundleFormat } from '../../../../../lib/cup/cupPairing';
 import { PlayerPicker, PlayerSlot } from './PlayerPicker';
-import { FORMAT_LABELS, GENERATE_TEXT, spillehandicapText } from '../../lib/cupGenerateCopy';
+import { FORMAT_LABELS, GENERATE_TEXT } from '../../lib/cupGenerateCopy';
 import { formatMessage } from '../../lib/kavalkadeCopy';
-import { formatHcpNb } from '../../lib/profileCopy';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 
 type SharedProps = {
@@ -35,37 +19,17 @@ type SharedProps = {
 };
 
 export function GeneratePreview({
-  presetId,
   disabled,
-  selectedTee,
-  teamStrokesInputs,
-  onTeamStrokesChange,
   onMatchChange,
-  onSwapPlayer,
   ...shared
 }: SharedProps & {
-  presetId: string;
   /** Under innsendingen: det som er sendt, skal ikke kunne endres på skjermen. */
   disabled: boolean;
-  selectedTee: WizardTeeBox;
-  teamStrokesInputs: TeamStrokesInputs;
-  onTeamStrokesChange: (matchId: string, side: 'team1' | 'team2', value: string) => void;
   onMatchChange: (matchId: string, side: 'side1' | 'side2', idx: number, userId: string) => void;
-  onSwapPlayer: (flightIndex: number, side: FlightTeamSide, slotIndex: 0 | 1, playerId: string) => void;
 }) {
   return (
     <View pointerEvents={disabled ? 'none' : 'auto'} testID="cup-generate-proposal">
-      {isSplitDayPreset(presetId) ? (
-        <BundlePreview
-          {...shared}
-          selectedTee={selectedTee}
-          teamStrokesInputs={teamStrokesInputs}
-          onTeamStrokesChange={onTeamStrokesChange}
-          onSwapPlayer={onSwapPlayer}
-        />
-      ) : (
-        <PlainPreview {...shared} onMatchChange={onMatchChange} />
-      )}
+      <PlainPreview {...shared} onMatchChange={onMatchChange} />
     </View>
   );
 }
@@ -153,189 +117,6 @@ function PlainPreview({
   );
 }
 
-function BundlePreview({
-  matches,
-  team1Name,
-  team2Name,
-  team1Players,
-  team2Players,
-  selectedTee,
-  teamStrokesInputs,
-  onTeamStrokesChange,
-  onSwapPlayer,
-}: SharedProps & {
-  selectedTee: WizardTeeBox;
-  teamStrokesInputs: TeamStrokesInputs;
-  onTeamStrokesChange: (matchId: string, side: 'team1' | 'team2', value: string) => void;
-  onSwapPlayer: (flightIndex: number, side: FlightTeamSide, slotIndex: 0 | 1, playerId: string) => void;
-}) {
-  const { colors, ui } = useTheme();
-  const [open, setOpen] = useState<string | null>(null);
-  const name = nameLookup(team1Players, team2Players);
-  const pair = (ids: readonly string[]) => ids.map(name).join(' / ');
-  const flights = groupBundleMatchesByFlight(matches as PlannedBundleMatch[]);
-
-  return (
-    <View testID="cup-generate-bundle">
-      <Text style={[ui.muted, styles.irish]} testID="cup-generate-irish">
-        {GENERATE_TEXT.irishHint}
-      </Text>
-      {flights.map((flight) => {
-        const rows = getFlightMatchupRows(flight);
-        const slotKey = (side: FlightTeamSide, slot: number) => `${flight.flightIndex}:${side}:${slot}`;
-        const opened = open?.split(':');
-        const openSide = opened && Number(opened[0]) === flight.flightIndex ? (opened[1] as FlightTeamSide) : null;
-        const openSlot = (opened ? Number(opened[2]) : 0) as 0 | 1;
-        const openRow = rows.find((row) => row.slotIndex === openSlot);
-
-        const slot = (side: FlightTeamSide, slotIndex: 0 | 1, playerId: string | undefined) => {
-          const key = slotKey(side, slotIndex);
-          return (
-            <PlayerSlot
-              name={playerId ? name(playerId) : ''}
-              open={open === key}
-              label={formatMessage(GENERATE_TEXT.lineupPlayer, {
-                flight: flight.flightIndex,
-                team: side === 'side1' ? team1Name : team2Name,
-                n: slotIndex + 1,
-              })}
-              onPress={() => setOpen(open === key ? null : key)}
-              testID={`cup-generate-lineup-${key}`}
-            />
-          );
-        };
-
-        const current = openSide === 'side1' ? openRow?.side1PlayerId : openRow?.side2PlayerId;
-        return (
-          <View key={flight.flightIndex}>
-            <Text style={[ui.sectionTitle, styles.heading]}>
-              {formatMessage(GENERATE_TEXT.flight, { n: flight.flightIndex })}
-            </Text>
-            <Card testID={`cup-generate-lineup-${flight.flightIndex}`}>
-              <Text style={[styles.label, { color: colors.muted }]}>{GENERATE_TEXT.lineupHeading}</Text>
-              <View style={styles.versus}>
-                <Text style={[styles.label, styles.side, { color: colors.muted }]}>{team1Name}</Text>
-                <View style={styles.motSpace} />
-                <Text style={[styles.label, styles.side, { color: colors.muted }]}>{team2Name}</Text>
-              </View>
-              {rows.map((row) => (
-                <View key={row.slotIndex} style={styles.versus}>
-                  <View style={styles.side}>{slot('side1', row.slotIndex, row.side1PlayerId)}</View>
-                  <Text style={[styles.mot, { color: colors.muted }]}>{GENERATE_TEXT.mot}</Text>
-                  <View style={styles.side}>{slot('side2', row.slotIndex, row.side2PlayerId)}</View>
-                </View>
-              ))}
-              {openSide ? (
-                <PlayerPicker
-                  players={pickerRows(openSide === 'side1' ? team1Players : team2Players)}
-                  isDisabled={() => false}
-                  current={current ?? null}
-                  onChoose={(id) => {
-                    setOpen(null);
-                    if (id !== current) onSwapPlayer(flight.flightIndex, openSide, openSlot, id);
-                  }}
-                  testID={`cup-generate-picker-${flight.flightIndex}`}
-                />
-              ) : null}
-              <Text style={[ui.muted, styles.hint]}>{GENERATE_TEXT.lineupHint}</Text>
-            </Card>
-
-            <GreensomeCard
-              match={flight.greensome}
-              team1Name={team1Name}
-              team2Name={team2Name}
-              team1Players={team1Players}
-              team2Players={team2Players}
-              selectedTee={selectedTee}
-              teamStrokesInputs={teamStrokesInputs}
-              onTeamStrokesChange={onTeamStrokesChange}
-            />
-
-            <Card testID={`cup-generate-bestball-${flight.flightIndex}`}>
-              <Text style={[styles.label, { color: colors.muted }]}>
-                {`${FORMAT_LABELS.best_ball} · ${GENERATE_TEXT.back9}`}
-              </Text>
-              <Text style={[styles.names, { color: colors.text }]}>
-                {`${pair(flight.bestBall.side1)} ${GENERATE_TEXT.mot} ${pair(flight.bestBall.side2)}`}
-              </Text>
-            </Card>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-function GreensomeCard({
-  match,
-  team1Name,
-  team2Name,
-  team1Players,
-  team2Players,
-  selectedTee,
-  teamStrokesInputs,
-  onTeamStrokesChange,
-}: {
-  match: PlannedBundleMatch;
-  team1Name: string;
-  team2Name: string;
-  team1Players: WizardPlayer[];
-  team2Players: WizardPlayer[];
-  selectedTee: WizardTeeBox;
-  teamStrokesInputs: TeamStrokesInputs;
-  onTeamStrokesChange: (matchId: string, side: 'team1' | 'team2', value: string) => void;
-}) {
-  const { colors, ui } = useTheme();
-  const lookup = playerLookup(team1Players, team2Players);
-  const side1 = match.side1.map(lookup).filter((p): p is WizardPlayer => Boolean(p));
-  const side2 = match.side2.map(lookup).filter((p): p is WizardPlayer => Boolean(p));
-  const raw = teamStrokesInputs[match.id];
-  const helper = (players: WizardPlayer[]) =>
-    players.map((p) => `${p.displayName}: ${regnehjelpText(p, selectedTee)}`).join(' · ');
-
-  const field = (side: 'team1' | 'team2', team: string, players: WizardPlayer[]) => (
-    <View style={styles.side}>
-      <Text style={[styles.label, { color: colors.muted }]}>
-        {formatMessage(GENERATE_TEXT.teamStrokes, { team })}
-      </Text>
-      <TextInput
-        style={ui.input}
-        value={raw?.[side] ?? String(greensomeDefaultOrFallback(players, selectedTee))}
-        onChangeText={(value) => onTeamStrokesChange(match.id, side, value)}
-        keyboardType="number-pad"
-        testID={`cup-generate-strokes-${match.id}-${side}`}
-      />
-      <Text style={[styles.helper, { color: colors.muted }]} testID={`cup-generate-helper-${match.id}-${side}`}>
-        {helper(players)}
-      </Text>
-    </View>
-  );
-
-  return (
-    <Card testID={`cup-generate-greensome-${match.id}`}>
-      <Text style={[styles.label, { color: colors.muted }]}>
-        {`${FORMAT_LABELS.greensome_matchplay} · ${GENERATE_TEXT.front9}`}
-      </Text>
-      <Text style={[styles.names, { color: colors.text }]}>
-        {`${side1.map((p) => p.displayName).join(' / ')} ${GENERATE_TEXT.mot} ${side2.map((p) => p.displayName).join(' / ')}`}
-      </Text>
-      <View style={styles.fields}>
-        {field('team1', team1Name, side1)}
-        {field('team2', team2Name, side2)}
-      </View>
-      <Text style={[ui.muted, styles.hint]}>{GENERATE_TEXT.strokesHint}</Text>
-    </Card>
-  );
-}
-
-/** Spillehandicap når teen har ratingsett for spillerens kjønn, ellers rå indeks. */
-function regnehjelpText(player: WizardPlayer, tee: WizardTeeBox): string {
-  const value = computeSpillehandicap(player, tee);
-  return value !== null
-    ? spillehandicapText(value)
-    : formatMessage(GENERATE_TEXT.hcpIndex, { n: formatHcpNb(player.hcpIndex) });
-}
-
 export function GenerateRecap({
   matches,
   courseName,
@@ -386,18 +167,12 @@ function Card({ children, testID }: { children: ReactNode; testID?: string }) {
 
 const styles = StyleSheet.create({
   heading: { marginTop: 16 },
-  irish: { marginTop: 4 },
   card: { borderWidth: 1, borderRadius: 14, padding: 12, gap: 6, marginTop: 8 },
   label: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
   versus: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   side: { flex: 1, minWidth: 0, gap: 6 },
   mot: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold, paddingTop: 14, minWidth: 24, textAlign: 'center' },
-  motSpace: { minWidth: 24 },
   value: { ...interLine(14, 19), fontFamily: FONTS.sans },
-  names: { ...fraunces(500, 14, 19) },
-  fields: { flexDirection: 'row', gap: 10 },
-  helper: { ...interLine(11, 15, { multiline: true }), fontFamily: FONTS.sans },
-  hint: { marginTop: 2 },
   recapLabel: { marginTop: 6 },
   total: { ...fraunces(500, 15, 20), marginTop: 2 },
 });

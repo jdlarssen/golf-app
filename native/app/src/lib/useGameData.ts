@@ -10,7 +10,6 @@
 // «appen kom tilbake» bor i `useOnResume` (#2228).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { getDb, listScoresForGame, type LocalScore } from '../data/db';
 import {
   loadGameBundle,
@@ -20,7 +19,7 @@ import {
 } from '../data/gameBundle';
 import { GameNotFoundError } from '../data/gameNotFound';
 import { toRoster } from './roster';
-import { foldLocalScores } from './teamPlay';
+import { cardModeFor, foldLocalScores } from './teamPlay';
 import { useOnResume } from './useOnResume';
 
 function messageOf(err: unknown): string {
@@ -307,7 +306,7 @@ export function useTeamScores(
         ? foldLocalScores(
             scores,
             toRoster(bundle.players),
-            bundle.game.gameMode as GameMode,
+            cardModeFor(bundle.game),
           )
         : scores,
     [scores, bundle],

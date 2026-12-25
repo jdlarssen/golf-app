@@ -293,7 +293,6 @@ describe('POST generate (#3174)', () => {
   it.each([
     ['round_changed', 409],
     ['round_started', 409],
-    ['team_ball_not_ready', 409],
     ['too_many_matches', 409],
     ['insert_failed', 500],
   ] as const)('%s gives %s', async (code, status) => {

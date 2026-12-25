@@ -80,6 +80,8 @@ export const PLAN_TEXT = {
   teeOffHint:
     'Første flight starter på valgt tidspunkt, de neste forskyves ti minutter hver. La stå tom for å starte rundene manuelt selv.',
   formatHeading: 'Format',
+  roundName: 'Hull for hull',
+  roundDescription: 'Hva dere spiller på hvilke hull, velger du når spillerne er på plass.',
   customName: 'Tilpasset',
   customDescription: 'Sett sammen øktene selv.',
   strategyHeading: 'Paringsstrategi',
@@ -87,8 +89,6 @@ export const PLAN_TEXT = {
   strategyHandicapDescription: 'Sterk møter sterk, svak møter svak — jevnere kamper.',
   strategyRandom: 'Tilfeldig',
   strategyRandomDescription: 'Trekning av lag og motstandere.',
-  bestBallLabel: 'Handicap-andel best ball (%)',
-  bestBallHint: 'Andelen av spillehandicapet som gjelder på best ball-hullene (10–18). Standard er 85\u00A0%.',
 } as const;
 
 const PLAN_ERRORS: Record<string, string> = {
@@ -103,28 +103,6 @@ const PLAN_ERRORS: Record<string, string> = {
   not_found: 'Fant ikke cupen.',
   not_draft: 'Cupen er allerede startet, så oppsettet er låst.',
 };
-
-/**
- * Formatene i appen. De to med lagball er nettets `cup.presets`. Singler og best ball er
- * én rad (#3174): hva dere spiller på hvilke hull, velges i `RoundSetupFlow`.
- */
-export const PRESETS = [
-  {
-    id: 'fourball-singler',
-    name: 'Singler og best ball',
-    description: 'Alle spiller egen ball. Hull, matcher og poeng velger du når spillerne er på plass.',
-  },
-  {
-    id: 'klassisk',
-    name: 'Klassisk cup',
-    description: 'Foursomes, four-ball og singler — som en ekte Ryder Cup. Alle spiller flere matcher.',
-  },
-  {
-    id: 'splittet-cup-dag',
-    name: 'Splittet cup-dag (9 + 9)',
-    description: 'Én runde, fire konkurranser: greensome ute, best ball og to singler inne. Samme fire spillere i hver flight hele runden.',
-  },
-] as const;
 
 /** `cup.sideAwards`: oppsettet. */
 export const AWARD_SETUP_TEXT = {

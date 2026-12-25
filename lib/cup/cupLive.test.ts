@@ -36,9 +36,10 @@ const strokes = (to: number) =>
 const round = (matches: RoundCardMatch[], played: number): CupRound => ({
   gameId: 'card-1',
   label: 'Gruppe 1',
+  mode: 'solo_strokeplay',
   players: [
-    { userId: 'selma', name: 'Selma Lund', nickname: null, withdrawnAt: null },
-    { userId: 'tuva', name: 'Tuva Berg', nickname: null, withdrawnAt: null },
+    { userId: 'selma', team: 1, name: 'Selma Lund', nickname: null, withdrawnAt: null },
+    { userId: 'tuva', team: 2, name: 'Tuva Berg', nickname: null, withdrawnAt: null },
   ],
   holes: HOLES,
   scores: strokes(played),

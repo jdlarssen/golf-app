@@ -99,14 +99,34 @@ beforeEach(() => {
 });
 
 describe('malvalget', () => {
-  it('formatet fra oppsettet er valgt, og de to lagball-malene er ikke med ennå', async () => {
+  it('formatet fra oppsettet er valgt, og alle fem malene står, i rekkefølge', async () => {
     await renderScreen();
     expect(text('round-title')).toHaveTextContent('Hva skal dere spille?');
     expect(text('round-template-fourball-singler')).toBeSelected();
     expect(text('round-template-fourball-singler')).toHaveTextContent(/6 matcher · 6 poeng per gruppe/);
     expect(text('round-template-singler')).toHaveTextContent(/2 matcher · 4 poeng per gruppe/);
-    expect(screen.queryByText('Klassisk cup')).toBeNull();
-    expect(screen.queryByText(/Splittet cup-dag/)).toBeNull();
+    expect(text('round-template-klassisk')).toHaveTextContent(/4 matcher · 4 poeng per gruppe/);
+    expect(text('round-template-splittet-cup-dag')).toHaveTextContent(/4 matcher · 4 poeng per gruppe/);
+    expect(screen.getAllByTestId(/^round-template-(?!next)/).map((row) => row.props.testID.replace('round-template-', ''))).toEqual([
+      'fourball-singler',
+      'singler',
+      'klassisk',
+      'splittet-cup-dag',
+      'bygg-selv',
+    ]);
+  });
+
+  it.each([
+    ['klassisk', ['foursomes_matchplay 1-6', 'fourball_matchplay 7-12', 'singles_matchplay 13-18', 'singles_matchplay 13-18']],
+    ['splittet-cup-dag', ['greensome_matchplay 1-9', 'fourball_matchplay 10-18', 'singles_matchplay 10-18', 'singles_matchplay 10-18']],
+  ])('%s er en gyldig runde slik den står', async (presetId, matches) => {
+    answer(view({ plan: { ...view().plan!, presetId } }));
+    await renderScreen();
+    expect(text(`round-template-${presetId}`)).toBeSelected();
+    await press('round-template-next');
+    await press('round-save');
+    expect(sent().setup.matches.map((m) => `${m.type} ${m.holes.from}-${m.holes.to}`)).toEqual(matches);
+    expect(validateRoundSetup(sent().setup)).toEqual([]);
   });
 
   it('en mal kan brukes som den er: seks matcher som følger reglene', async () => {
@@ -159,12 +179,20 @@ describe('bygg selv', () => {
     expect(text('round-save')).toBeDisabled();
   });
 
-  it('lagball står dempet med en forklaring', async () => {
+  it('lagball sier hva det stenger, og blir én match for laget', async () => {
     await own();
     await press('round-add-game');
-    expect(text('round-add-foursomes')).toBeDisabled();
-    expect(text('round-add-greensome')).toBeDisabled();
-    expect(screen.getByText('Foursomes og greensome kan ikke settes opp her ennå.')).toBeTruthy();
+    expect(screen.getByText('Laget deler én ball. Da kan dere ikke spille singler eller best ball på de samme hullene.')).toBeTruthy();
+    await press('round-add-foursomes');
+    expect(text('round-allowance')).toHaveTextContent('50\u00A0%');
+    expect(text('round-team-ball-closes')).toHaveTextContent(/statistikken/);
+    // Laget er det samme hele strekket, så det er ingen motstandere å velge.
+    expect(screen.queryByTestId('round-opponents-new')).toBeNull();
+    await press('round-game-save');
+    expect(screen.queryByTestId('round-swap-sheet')).toBeNull();
+    expect(text('round-block-spill-1-1')).toHaveTextContent(/lagball/);
+    await press('round-save');
+    expect(summary(sent())).toEqual(['foursomes_matchplay 1-9 1/0.5 50', 'foursomes_matchplay 10-18 1/0.5 50']);
   });
 
   it('singler hvert 6. hull med tre poeng og de samme motstanderne', async () => {
@@ -235,6 +263,71 @@ describe('bygg selv', () => {
     }
     expect(text('round-list')).toBeTruthy();
     expect(screen.queryByTestId('round-calendar')).toBeNull();
+  });
+});
+
+describe('et bytte som fjerner matcher', () => {
+  // Malen har best ball og singler på begge nierne. Greensome tar bare den første.
+  const greensomeOnFront = async () => {
+    await renderScreen();
+    await press('round-template-next');
+    await press('round-add-game');
+    await press('round-add-greensome');
+    await press('round-interval-own');
+    await press('round-hole-1');
+    await press('round-hole-9');
+    await press('round-game-save');
+  };
+
+  it('spør først, og viser matchene som forsvinner med navn', async () => {
+    await greensomeOnFront();
+    expect(text('round-swap-sheet')).toHaveTextContent(/^Greensome på hull 1–9 fjerner disse matchene/);
+    expect(screen.getAllByTestId(/^round-swap-(best-ball|singler)/)).toHaveLength(3);
+    expect(text('round-swap-best-ball-1')).toHaveTextContent(/Best ball · hull 1–9.*Selma \/ Aksel mot Even \/ Tuva/);
+    expect(text('round-swap-singler-1-0')).toHaveTextContent(/Singel · hull 1–9Selma mot Even/);
+    expect(text('round-swap-after')).toHaveTextContent('Matchene på hull 10–18 blir stående. Slagene på hull 1–9 teller ikke i statistikken til hver spiller.');
+    expect(text('round-swap-keep')).toHaveTextContent('Behold matchene');
+  });
+
+  it('«Behold matchene» endrer ingenting', async () => {
+    await greensomeOnFront();
+    await press('round-swap-keep');
+    expect(text('round-totals')).toHaveTextContent('6 matcher og 6 poeng for hver gruppe.');
+    await press('round-save');
+    expect(summary(sent()).some((line) => line.startsWith('greensome'))).toBe(false);
+  });
+
+  it('«Bytt» tar bare matchene på de hullene', async () => {
+    await greensomeOnFront();
+    await press('round-swap-confirm');
+    await press('round-save');
+    expect(summary(sent()).sort()).toEqual([
+      'fourball_matchplay 10-18 1/0.5 90',
+      'greensome_matchplay 1-9 1/0.5 100',
+      'singles_matchplay 10-18 1/0.5 100',
+      'singles_matchplay 10-18 1/0.5 100',
+    ]);
+    expect(validateRoundSetup(sent().setup)).toEqual([]);
+  });
+
+  it('gjelder begge veier: singler på hull der laget deler ball', async () => {
+    answer(view({ plan: { ...view().plan!, presetId: 'splittet-cup-dag' } }));
+    await renderScreen();
+    await press('round-template-next');
+    await press('round-add-game');
+    await press('round-add-singles');
+    await press('round-game-save');
+    expect(text('round-swap-sheet')).toHaveTextContent(/Greensome · hull 1–9/);
+    await press('round-swap-confirm');
+    await press('round-save');
+    expect(summary(sent()).some((line) => line.startsWith('greensome'))).toBe(false);
+  });
+
+  it('med flere grupper står antallet, ikke navnene', async () => {
+    answer(view({ players: EIGHT }));
+    await greensomeOnFront();
+    expect(text('round-swap-singler-1')).toHaveTextContent(/2 matcher i hver gruppe/);
+    expect(text('round-swap-sheet')).not.toHaveTextContent(/Selma/);
   });
 });
 

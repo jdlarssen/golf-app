@@ -1,4 +1,5 @@
 import { playerShortName } from '@/lib/names/playerName';
+import type { CardMode } from '@/lib/scoring/modes/types';
 import type { AppCupLive, AppCupLiveGroup, AppCupLiveMatch } from './appCupView';
 import { cupMatchDecision, type CupMatchSummary } from './computeCupLeaderboard';
 import type { CupSnapshot } from './getCupSnapshot';
@@ -30,7 +31,9 @@ import { holesText, roundMatchTypeLabel } from './roundMatchText';
 export type CupRound = {
   gameId: string;
   label: string | null;
-  players: { userId: string; name: string | null; nickname: string | null; withdrawnAt: string | null }[];
+  /** Who owns the scores: the team on the holes with team ball. */
+  mode: CardMode;
+  players: { userId: string; team: number | null; name: string | null; nickname: string | null; withdrawnAt: string | null }[];
   holes: StandingHole[];
   scores: StandingScore[];
   matches: RoundCardMatch[];
@@ -84,10 +87,7 @@ export function buildCupLive(
     const nameOf = new Map(round.players.map((player, i) => [player.userId, names[i]!]));
     const seat = (userId: string) => round.players.findIndex((player) => player.userId === userId);
     const through = latestCompleteHole(
-      completeHoles(
-        round.scores,
-        round.players.filter((p) => p.withdrawnAt === null).map((p) => p.userId),
-      ),
+      completeHoles(round.scores, round.players, round.mode),
     );
     const total = { team1: 0, team2: 0 };
     for (const match of round.matches) {

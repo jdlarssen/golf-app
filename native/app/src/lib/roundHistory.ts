@@ -23,7 +23,12 @@ import { computeRoundScore } from '../../../../lib/games/roundScore';
 import type { TeeBoxRatings } from '../../../../lib/games/teeRating';
 import type { HoleRange } from '../../../../lib/scoring/holeSegment';
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
-import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
+import {
+  cardModeOf,
+  sharesBallOnSomeHole,
+  type GameMode,
+  type ScoringGender,
+} from '../../../../lib/scoring/modes/types';
 import {
   EMPTY_ACHIEVEMENTS,
   countRoundAchievements,
@@ -60,6 +65,8 @@ export interface HistoryGameInput {
   scheduledTeeOffAt: string | null;
   endedAt: string | null;
   gameMode: GameMode;
+  /** `games.mode_config`: hvilke hull laget delte ball på et rundekort (#3174). */
+  modeConfig: unknown;
   /** Hele runden, eller en av nierne (#1441). */
   holeRange: HoleRange;
   courseId: string | null;
@@ -166,10 +173,13 @@ export function buildHistoryRounds(
 
   const built = games.map((game) => {
     const date = roundDate(game);
-    const own = ownRoundScores(game.gameMode, scoresByGame.get(game.gameId) ?? []);
+    const mode = cardModeOf(game.gameMode, game.modeConfig);
+    const own = ownRoundScores(mode, scoresByGame.get(game.gameId) ?? [], (s) => s.holeNumber);
     const { brutto, netto } = computeRoundScore(
       own.map((s) => s.strokes),
-      game.courseHandicap,
+      // Slagene spilleren fikk gjelder 18 hull, så en runde med lagball på noen
+      // av dem har ingen egen netto.
+      sharesBallOnSomeHole(mode) ? null : game.courseHandicap,
     );
     const perHole = game.courseId ? courses.holesByCourse.get(game.courseId) : undefined;
     return {
@@ -185,7 +195,7 @@ export function buildHistoryRounds(
         holeRange: game.holeRange,
         date: roundIso(game),
         year: date?.getFullYear() ?? null,
-        teamBall: isTeamBallRound(game.gameMode),
+        teamBall: isTeamBallRound(mode),
         holeCount: own.length,
         brutto,
         netto,
@@ -213,6 +223,7 @@ export function buildHistoryRounds(
     built.map(({ game, own }) => ({
       id: game.gameId,
       game_mode: game.gameMode,
+      mode_config: game.modeConfig,
       course_id: game.courseId,
       tee_box_id: game.teeBoxId,
       course_handicap: game.courseHandicap,

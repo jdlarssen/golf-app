@@ -17,8 +17,6 @@ export const GENERATE_TEXT = {
   zeroMatches: 'Valgt format krever minst 2 spillere per lag.',
   overCap:
     'Oppsettet gir {totalMatches} matcher. En personlig cup tar maks {matchCap}. Skru ned antall matcher per økt lenger ned, velg færre økter eller lag en klubb-cup for flere.',
-  overCapSplitDay:
-    'Oppsettet gir {totalMatches} matcher. En personlig cup tar maks {matchCap}. Velg færre økter, eller lag en klubb-cup for flere.',
   capInfo: 'Personlig cup: maks {matchCap} matcher. Trenger dere flere, er det en klubb-cup som gjelder.',
   sessionCountsHeading: 'Matcher per økt',
   sessionCountsHint: 'Ikke alle trenger å spille hver økt. Skru ned antallet, så står resten over.',
@@ -38,19 +36,7 @@ export const GENERATE_TEXT = {
   emptyNoPlanLink: 'Åpne oppsettet',
   emptyNoParticipants: 'Ingen spillere er meldt på cupen ennå. Legg dem til, så fordeler du dem på lag her.',
   emptyNoParticipantsLink: 'Legg til spillere',
-  flight: 'Flight {n}',
-  lineupHeading: 'Oppstilling',
-  lineupHint: 'Velg en annen spiller for å bytte plass — på tvers av flighter, eller med lagkameraten i denne.',
-  irishHint:
-    'Vil dere spille greensomen som irish? Begge slår ut, dere bytter ball på andreslaget, velger så én ball og spiller annenhver gang derfra. Appen fører bare lagballen, så scoringen er den samme som i vanlig greensome.',
-  teamStrokes: 'Slag til lag {team}',
-  strokesHint: 'Forslag: 60/40-fordeling av spillehandicap (60\u00A0% til laveste). Skriv over hvis dere bruker en annen fordeling.',
-  spillehandicap: 'SH {n}',
-  hcpIndex: 'HCP {n}',
-  front9: 'Hull 1–9',
-  back9: 'Hull 10–18',
   matchPlayer: '{match}, {team}, spiller {n}',
-  lineupPlayer: 'Flight {flight}, {team}, plass {n}',
   /** Bare appen: antallet stemmer ikke med det skjermen så, og ingenting er skrevet nå. */
   matchesChanged: 'Antallet matcher i cupen er endret. Se gjennom listen under før du lager flere.',
 } as const;
@@ -114,9 +100,4 @@ export function startFailureText(reason: string): string {
   if (known) return known;
   const app = setupLoadFailureText(reason);
   return app === setupLoadFailureText('load_failed') ? START_FAILURES.start_failed : app;
-}
-
-/** Spillehandicapet er et helt tall, og et negativt er et plusshandicap: «+3». */
-export function spillehandicapText(value: number): string {
-  return formatMessage(GENERATE_TEXT.spillehandicap, { n: value < 0 ? `+${-value}` : String(value) });
 }

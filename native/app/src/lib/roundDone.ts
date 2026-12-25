@@ -29,6 +29,7 @@ import { formatNameList, shortDisplayName, shortDisplayNames } from './display';
 import { liveStanding } from './homeHero';
 import { findInRoster, resolveFlight, toRoster } from './roster';
 import type { ScorecardRow } from './scorecardRows';
+import { cardModeFor } from './teamPlay';
 import { gameHoleNumbers, gameLastHole } from './segmentRound';
 import { SHORT_LABELS, termText } from './strokeTermText';
 
@@ -177,7 +178,7 @@ function flightRows(opts: {
       hole_number: score.holeNumber,
       strokes: score.strokes,
     })),
-    mode,
+    mode: cardModeFor(bundle.game),
     holeNumbers: gameHoleNumbers(bundle.game),
   });
   // Kortnavnet, eller hele navnet når to i flighten har samme fornavn: to

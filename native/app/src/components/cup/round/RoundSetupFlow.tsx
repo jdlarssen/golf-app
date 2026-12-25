@@ -11,14 +11,15 @@ import type { AppCupGeneratePlan, AppCupGenerateView } from '../../../../../../l
 import { groupsFromNumbers, type NumberedPlayer } from '../../../../../../lib/cup/cupGroups';
 import { ROUND_TEMPLATES } from '../../../../../../lib/cup/cupTemplates';
 import {
-  carrySwaps,
   draftFromSaved,
   draftTotals,
   newGame,
+  pushedOutBy,
   regroup,
   swapOpponents,
   toRoundSetup,
   tradePlayers,
+  withGame,
   type DraftGame,
   type DraftGroup,
   type DraftKind,
@@ -26,13 +27,14 @@ import {
 import { saveCupRound } from '../../../data/cupSetup';
 import { formatNameList, shortNamesByUserId } from '../../../lib/display';
 import { formatMessage } from '../../../lib/kavalkadeCopy';
-import { ROUND_TEXT, groupCount, groupsReadyLine, roundFailureText, roundSubtitle } from '../../../lib/roundSetupCopy';
+import { ROUND_TEXT, groupCount, groupsReadyLine, roundFailureText, roundSubtitle, swapQuestion } from '../../../lib/roundSetupCopy';
 import { useTheme } from '../../../theme';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../../KeyboardInset';
 import { GamePage } from './GamePage';
 import { PairingPage } from './PairingPage';
 import { DiscardSheet, LinkButton, PageHead } from './parts';
 import { AddGameSheet, SetupPage } from './SetupPage';
+import { SwapSheet } from './SwapSheet';
 import { TemplatePage } from './TemplatePage';
 
 type Page =
@@ -123,6 +125,8 @@ export function RoundSetupFlow({
   const [fresh, setFresh] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState<Pending | null>(null);
+  /** Spillet som venter på svar: det tar hullene til andre matcher. */
+  const [swapping, setSwapping] = useState<DraftGame | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
@@ -212,11 +216,17 @@ export function RoundSetupFlow({
     setPage({ name: 'game', game, before: game, isNew: true });
   };
 
-  const saveGame = (game: DraftGame, before: DraftGame, isNew: boolean) => {
-    setOwnGroups(carrySwaps(ownGroups, before, game));
-    change(isNew ? [...games, game] : games.map((other) => (other.id === game.id ? game : other)));
+  const putGame = (game: DraftGame) => {
+    const next = withGame({ games, groups: ownGroups }, game);
+    setOwnGroups(next.groups);
+    change(next.games);
     setFresh(game.id);
+  };
+
+  const saveGame = (game: DraftGame) => {
     setPage({ name: 'setup' });
+    if (pushedOutBy(games, game).length > 0) setSwapping(game);
+    else putGame(game);
   };
 
   const submit = async () => {
@@ -282,7 +292,7 @@ export function RoundSetupFlow({
         game={page.game}
         isNew={page.isNew}
         onChange={(game) => setPage({ ...page, game })}
-        onSave={() => saveGame(page.game, page.before, page.isNew)}
+        onSave={() => saveGame(page.game)}
         onRemove={() => {
           change(games.filter((other) => other.id !== page.game.id));
           setPage({ name: 'setup' });
@@ -346,6 +356,16 @@ export function RoundSetupFlow({
         {body}
       </ScrollView>
       {adding ? <AddGameSheet onPick={addGame} onClose={() => setAdding(false)} /> : null}
+      {swapping ? (
+        <SwapSheet
+          question={swapQuestion(swapping, pushedOutBy(games, swapping), games, groups, nameOf)}
+          onKeep={() => setSwapping(null)}
+          onConfirm={() => {
+            setSwapping(null);
+            putGame(swapping);
+          }}
+        />
+      ) : null}
       {asking ? (
         <DiscardSheet
           onKeep={() => setAsking(null)}

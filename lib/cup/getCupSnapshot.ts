@@ -25,6 +25,7 @@ import {
 } from './computeCupLeaderboard';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { chunks } from '@/lib/stats/chunks';
 import { resolveMatchPoints } from './pointsToWin';
 
@@ -349,6 +350,7 @@ export async function getCupSnapshot(
     .map((card): CupRound => ({
       gameId: card.id,
       label: card.tournament_match_label,
+      mode: cardModeOf(card.game_mode as GameMode, card.mode_config),
       // The rows come sorted by user id: team 1 first, then by name.
       players: [...(playersByGame.get(card.id) ?? [])]
         .sort(
@@ -358,6 +360,7 @@ export async function getCupSnapshot(
         )
         .map((p) => ({
         userId: p.user_id,
+        team: p.team_number,
         name: p.users?.name ?? null,
         nickname: p.users?.nickname ?? null,
         withdrawnAt: p.withdrawn_at,

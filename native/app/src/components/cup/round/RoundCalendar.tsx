@@ -5,7 +5,7 @@
 // Med stor tekst, eller flere enn fire spill på samme hull, er kolonnene for smale. Da
 // står det samme som en liste, én rad for hvert strekk.
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import type { DraftGame, DraftPart } from '../../../../../../lib/cup/roundDraft';
+import { isTeamBallKind, type DraftGame, type DraftKind, type DraftPart } from '../../../../../../lib/cup/roundDraft';
 import { layoutRound } from '../../../../../../lib/cup/roundLayout';
 import { useStackedText } from '../../../lib/useStackedText';
 import { KIND_TEXT, ROUND_TEXT, holesLabel, partLines, pointCount, rangeText } from '../../../lib/roundSetupCopy';
@@ -22,9 +22,31 @@ const TALL = 70;
 /** Ett hull er 48 høyt, så blokka blir 44 med luft over og under. Hvert hull til gir 5. */
 const rowHeight = (holes: number) => 48 + (holes - 1) * 5;
 
+/** Lagball har hvit flate og gullkant, så den skiller seg fra egen ball (tegningen). */
+function useBlockTone(kind: DraftKind) {
+  const { colors } = useTheme();
+  return isTeamBallKind(kind)
+    ? { backgroundColor: colors.surface, borderColor: colors.accentText, borderWidth: 1.5 }
+    : { backgroundColor: colors.chosenFill };
+}
+
+/** Navnet på spillet, med «· lagball» der det er plass. */
+function BlockName({ kind, style }: { kind: DraftKind; style?: object }) {
+  const { colors } = useTheme();
+  return (
+    <Text style={[styles.name, style, { color: colors.text }]} numberOfLines={1}>
+      {KIND_TEXT[kind].name}
+      {isTeamBallKind(kind) ? <Text style={styles.tag}>{` ${ROUND_TEXT.teamBallTag}`}</Text> : null}
+    </Text>
+  );
+}
+
 const blockLabel = (game: DraftGame, part: DraftPart) => {
   const lines = partLines(game.kind, part.winPoints);
-  return `${KIND_TEXT[game.kind].name}, ${holesLabel(part.holes)}, ${lines.matches}, ${lines.points}`;
+  const name = isTeamBallKind(game.kind)
+    ? `${KIND_TEXT[game.kind].name}, ${ROUND_TEXT.teamBall.toLowerCase()}`
+    : KIND_TEXT[game.kind].name;
+  return `${name}, ${holesLabel(part.holes)}, ${lines.matches}, ${lines.points}`;
 };
 
 export function RoundCalendar({
@@ -59,17 +81,18 @@ function FreshRing() {
 
 function Banner({ game, fresh, onPress }: { game: DraftGame; fresh: boolean; onPress: () => void }) {
   const { colors } = useTheme();
+  const tone = useBlockTone(game.kind);
   const [part] = game.parts;
   return (
     <Tap
       accessibilityRole="button"
       accessibilityLabel={blockLabel(game, part)}
       onPress={onPress}
-      style={[styles.banner, { backgroundColor: colors.chosenFill }]}
+      style={[styles.banner, tone]}
       testID={`round-banner-${game.id}`}
     >
       {fresh ? <FreshRing /> : null}
-      <Text style={[styles.name, styles.grow, { color: colors.text }]}>{KIND_TEXT[game.kind].name}</Text>
+      <BlockName kind={game.kind} style={styles.grow} />
       <Text style={[text.p12, { color: colors.text }]}>{ROUND_TEXT.wholeRound}</Text>
       <Text style={[text.p12, { color: colors.text }]}>{partLines(game.kind, part.winPoints).points}</Text>
     </Tap>
@@ -117,26 +140,49 @@ function Grid({
               key={`${block.gameId}-${part.holes.from}`}
               style={[styles.cell, { left: `${block.column * width}%`, width: `${width}%`, top: tops[block.row], height }]}
             >
-              <Tap
-                accessibilityRole="button"
-                accessibilityLabel={blockLabel(game, part)}
+              <Block
+                game={game}
+                part={part}
+                fresh={fresh === game.id}
+                narrow={narrow}
+                height={height / scale}
                 onPress={() => onOpen(game.id)}
-                style={[
-                  styles.block,
-                  { backgroundColor: colors.chosenFill },
-                  narrow && styles.blockNarrow,
-                  height >= TALL * scale ? styles.blockTall : null,
-                ]}
-                testID={`round-block-${game.id}-${part.holes.from}`}
-              >
-                {fresh === game.id ? <FreshRing /> : null}
-                <BlockText game={game} part={part} narrow={narrow} height={height / scale} />
-              </Tap>
+              />
             </View>
           );
         })}
       </View>
     </View>
+  );
+}
+
+function Block({
+  game,
+  part,
+  fresh,
+  narrow,
+  height,
+  onPress,
+}: {
+  game: DraftGame;
+  part: DraftPart;
+  fresh: boolean;
+  narrow: boolean;
+  height: number;
+  onPress: () => void;
+}) {
+  const tone = useBlockTone(game.kind);
+  return (
+    <Tap
+      accessibilityRole="button"
+      accessibilityLabel={blockLabel(game, part)}
+      onPress={onPress}
+      style={[styles.block, tone, narrow && styles.blockNarrow, height >= TALL ? styles.blockTall : null]}
+      testID={`round-block-${game.id}-${part.holes.from}`}
+    >
+      {fresh ? <FreshRing /> : null}
+      <BlockText game={game} part={part} narrow={narrow} height={height} />
+    </Tap>
   );
 }
 
@@ -164,9 +210,7 @@ function BlockText({ game, part, narrow, height }: { game: DraftGame; part: Draf
   }
   return (
     <>
-      <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-        {name}
-      </Text>
+      <BlockName kind={game.kind} />
       {height < TALL ? (
         <Text style={small} numberOfLines={1}>{`${matches}, ${points}`}</Text>
       ) : (
@@ -191,7 +235,7 @@ function RoundList({ games, onOpen }: { games: readonly DraftGame[]; onOpen: (ga
           return (
             <DoorRow
               key={`${game.id}-${part.holes.from}`}
-              title={`${holesLabel(part.holes)} · ${KIND_TEXT[game.kind].name}`}
+              title={[holesLabel(part.holes), KIND_TEXT[game.kind].name, isTeamBallKind(game.kind) ? ROUND_TEXT.teamBall.toLowerCase() : null].filter(Boolean).join(' · ')}
               sub={`${matches}, ${points}`}
               ruled={i > 0}
               onPress={() => onOpen(game.id)}
@@ -233,5 +277,6 @@ const styles = StyleSheet.create({
   blockNarrow: { paddingLeft: 7, paddingRight: 2 },
   ring: { ...StyleSheet.absoluteFill, borderWidth: 2, borderRadius: 10 },
   name: { ...interLine(14, 18), fontFamily: FONTS.sansSemiBold },
+  tag: { ...interLine(12, 18), fontFamily: FONTS.sans },
   nameNarrow: { ...interLine(13, 17), fontFamily: FONTS.sansSemiBold },
 });

@@ -2,7 +2,7 @@
 // (forslag E): piller på 44, stegvelger på 50, kort med hjørne 14, ark med hjørne 22.
 import type { ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { DraftGame } from '../../../../../../lib/cup/roundDraft';
+import { isTeamBallKind, type DraftGame } from '../../../../../../lib/cup/roundDraft';
 import { useReduceMotion } from '../../../lib/useReduceMotion';
 import { ROUND_TEXT } from '../../../lib/roundSetupCopy';
 import { FONTS, fraunces, interLine, sheetGrabber, sheetScrim, TAP, useTheme } from '../../../theme';
@@ -249,6 +249,7 @@ export function OutlinedButton({
   onPress,
   disabled = false,
   small = false,
+  danger = false,
   style,
   testID,
 }: {
@@ -257,10 +258,12 @@ export function OutlinedButton({
   onPress: () => void;
   disabled?: boolean;
   small?: boolean;
+  danger?: boolean;
   style?: object;
   testID: string;
 }) {
   const { colors } = useTheme();
+  const color = danger ? colors.danger : colors.primary;
   return (
     <Tap
       accessibilityRole="button"
@@ -268,10 +271,10 @@ export function OutlinedButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.button, styles.outlined, { borderColor: colors.primary }, disabled && styles.dimmed, style]}
+      style={[styles.button, styles.outlined, { borderColor: color }, disabled && styles.dimmed, style]}
       testID={testID}
     >
-      <Text style={[styles.buttonText, small && styles.buttonTextSmall, { color: colors.primary }]} maxFontSizeMultiplier={WORD_CAP}>
+      <Text style={[styles.buttonText, small && styles.buttonTextSmall, { color }]} maxFontSizeMultiplier={WORD_CAP}>
         {label}
       </Text>
     </Tap>
@@ -299,9 +302,23 @@ export function LinkButton({
   );
 }
 
-/** Delene av runden på en stripe. Kortene i malvalget har ett navn på hver del. */
-export function PartStrip({ game, label, height = 26 }: { game: DraftGame; label: (partIndex: number) => string; height?: number }) {
+/** Delene av runden på en stripe. Kortene i malvalget (`template`) har ett navn på hver del. */
+export function PartStrip({
+  game,
+  label,
+  template = false,
+}: {
+  game: DraftGame;
+  label: (partIndex: number) => string;
+  template?: boolean;
+}) {
   const { colors } = useTheme();
+  // Lagball skiller seg ut: lys flate i malvalget, gullkant på siden til spillet.
+  const tone = !isTeamBallKind(game.kind)
+    ? { backgroundColor: colors.chosenFill }
+    : template
+      ? { backgroundColor: colors.trackBg, borderWidth: 1, borderColor: colors.fieldBorder }
+      : { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.accentText };
   let hole = 1;
   const cells: ReactNode[] = [];
   game.parts.forEach(({ holes }, i) => {
@@ -309,7 +326,7 @@ export function PartStrip({ game, label, height = 26 }: { game: DraftGame; label
     cells.push(
       <View
         key={holes.from}
-        style={[styles.bar, { flex: holes.to - holes.from + 1, minHeight: height, backgroundColor: colors.chosenFill }]}
+        style={[styles.bar, { flex: holes.to - holes.from + 1, minHeight: template ? 22 : 26 }, tone]}
       >
         <Text style={[styles.barText, { color: colors.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.4}>
           {label(i)}
@@ -378,16 +395,7 @@ export function DiscardSheet({ onKeep, onDiscard }: { onKeep: () => void; onDisc
       <Text style={[text.p14, styles.sub, { color: colors.muted }]}>{ROUND_TEXT.discardBody}</Text>
       <View style={styles.sheetActions}>
         <PrimaryButton label={ROUND_TEXT.keepEditing} onPress={onKeep} testID="round-discard-keep" />
-        <Tap
-          accessibilityRole="button"
-          onPress={onDiscard}
-          style={[styles.button, styles.outlined, { borderColor: colors.danger }]}
-          testID="round-discard-confirm"
-        >
-          <Text style={[styles.buttonText, { color: colors.danger }]} maxFontSizeMultiplier={WORD_CAP}>
-            {ROUND_TEXT.discard}
-          </Text>
-        </Tap>
+        <OutlinedButton label={ROUND_TEXT.discard} onPress={onDiscard} danger testID="round-discard-confirm" />
       </View>
     </BottomSheet>
   );

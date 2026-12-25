@@ -1,8 +1,9 @@
 // #3174 (skjerm 2, forslag E): oppsettet for runden, og arket «Legg til spill».
+import { Fragment } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { draftTotals, type DraftGame, type DraftKind } from '../../../../../../lib/cup/roundDraft';
 import { formatMessage } from '../../../lib/kavalkadeCopy';
-import { KIND_TEXT, ROUND_TEXT, TEAM_BALL_KINDS, matchCount, pointCount } from '../../../lib/roundSetupCopy';
+import { KIND_TEXT, ROUND_TEXT, matchCount, pointCount } from '../../../lib/roundSetupCopy';
 import { FONTS, interLine, useTheme } from '../../../theme';
 import { PlussIcon } from '../../icons/Icons';
 import { Tap } from '../../Tap';
@@ -97,41 +98,34 @@ export function SetupPage({
   );
 }
 
-const KINDS: readonly DraftKind[] = ['singles', 'bestBall'];
+const SECTIONS: readonly { label: string; kinds: readonly DraftKind[]; hint?: string }[] = [
+  { label: ROUND_TEXT.ownBall, kinds: ['singles', 'bestBall'] },
+  { label: ROUND_TEXT.teamBall, kinds: ['foursomes', 'greensome'], hint: ROUND_TEXT.teamBallHint },
+];
 
 export function AddGameSheet({ onPick, onClose }: { onPick: (kind: DraftKind) => void; onClose: () => void }) {
   const { colors } = useTheme();
   return (
     <BottomSheet title={ROUND_TEXT.templateTitle} onClose={onClose} testID="round-add-sheet">
-      <SectionLabel>{ROUND_TEXT.ownBall}</SectionLabel>
-      <Card>
-        {KINDS.map((kind, i) => (
-          <DoorRow
-            key={kind}
-            serif
-            title={KIND_TEXT[kind].name}
-            sub={KIND_TEXT[kind].short}
-            ruled={i > 0}
-            onPress={() => onPick(kind)}
-            testID={`round-add-${kind}`}
-          />
-        ))}
-      </Card>
-      <SectionLabel>{ROUND_TEXT.teamBall}</SectionLabel>
-      <Card>
-        {TEAM_BALL_KINDS.map((kind, i) => (
-          <DoorRow
-            key={kind.id}
-            serif
-            disabled
-            title={kind.name}
-            sub={kind.short}
-            ruled={i > 0}
-            testID={`round-add-${kind.id}`}
-          />
-        ))}
-      </Card>
-      <Text style={[text.p13, styles.later, { color: colors.muted }]}>{ROUND_TEXT.teamBallLater}</Text>
+      {SECTIONS.map(({ label, kinds, hint }) => (
+        <Fragment key={label}>
+          <SectionLabel>{label}</SectionLabel>
+          <Card>
+            {kinds.map((kind, i) => (
+              <DoorRow
+                key={kind}
+                serif
+                title={KIND_TEXT[kind].name}
+                sub={KIND_TEXT[kind].short}
+                ruled={i > 0}
+                onPress={() => onPick(kind)}
+                testID={`round-add-${kind}`}
+              />
+            ))}
+          </Card>
+          {hint ? <Text style={[text.p13, styles.hint, { color: colors.muted }]}>{hint}</Text> : null}
+        </Fragment>
+      ))}
     </BottomSheet>
   );
 }
@@ -155,5 +149,5 @@ const styles = StyleSheet.create({
   push: { marginTop: 'auto', paddingTop: 16 },
   error: { marginBottom: 10 },
   totals: { textAlign: 'center', marginBottom: 10 },
-  later: { marginTop: 10 },
+  hint: { marginTop: 10 },
 });

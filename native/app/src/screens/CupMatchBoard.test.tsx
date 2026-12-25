@@ -13,7 +13,7 @@ jest.mock('../session', () => ({ useSession: () => ({ userId: 'meg' }) }));
 jest.mock('../lib/soloBoard', () => ({ hasSoloBoard: () => false, soloBoardFor: () => null }));
 jest.mock('../lib/teamBoard', () => ({ hasTeamBoard: () => false, teamBoardFor: () => null }));
 jest.mock('../lib/roster', () => ({ toRoster: () => [] }));
-jest.mock('../lib/teamPlay', () => ({ foldLocalScores: (scores: unknown) => scores }));
+jest.mock('../lib/teamPlay', () => ({ foldLocalScores: (scores: unknown) => scores, cardModeFor: (game: { gameMode: string }) => game.gameMode }));
 const mockBody = jest.fn();
 jest.mock('./Leaderboard', () => ({
   LeaderboardBody: (props: { scores: unknown[] }) => {

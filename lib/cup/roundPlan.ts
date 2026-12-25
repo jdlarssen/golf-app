@@ -1,4 +1,5 @@
 import type { HoleRange } from '@/lib/scoring/holeSegment';
+import type { TeamBallStretch } from '@/lib/scoring/modes/types';
 import type { CupBatchMatch } from './matchPlan';
 import type { RoundMatchType, RoundSetup } from './roundBuild';
 import { roundMatchLabel } from './roundMatchText';
@@ -20,7 +21,11 @@ type RoundInsertBase = {
 };
 
 /** The one scorecard a group keeps. Never a cup match itself. */
-export type RoundCardInsert = RoundInsertBase & { kind: 'roundCard' };
+export type RoundCardInsert = RoundInsertBase & {
+  kind: 'roundCard';
+  /** The holes where each team plays one ball. The same for every group. */
+  teamBall: readonly TeamBallStretch[];
+};
 
 export type RoundMatchInsert = RoundInsertBase & {
   kind: 'roundMatch';
@@ -55,6 +60,7 @@ export function buildRoundInserts(setup: RoundSetup): (RoundCardInsert | RoundMa
       side1: team(1),
       side2: team(2),
       flightIndex: groupIndex + 1,
+      teamBall: setup.teamBall,
     };
   });
   const matches = setup.groups.flatMap((group, groupIndex) =>
