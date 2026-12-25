@@ -97,6 +97,7 @@ export const SHOWS_TAB_BAR: Record<RouteName, boolean> = {
   League: true,
   LeagueJoin: true,
   LeagueLeave: true,
+  LeagueSurvey: false,
   Cup: true,
   CupManage: true,
   CupScoringLinks: true,
@@ -135,6 +136,7 @@ export const BLOCKS_TAB_RESET: ReadonlySet<RouteName> = new Set<RouteName>([
   'CreateCup',
   'CupGenerate',
   'EndGame',
+  'LeagueSurvey',
 ]);
 
 /**

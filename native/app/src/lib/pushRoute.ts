@@ -16,7 +16,8 @@
 // og åpner startsiden for runden (`LeagueRoundStart`) med ligaen under.
 // Markørens varsel (#2661)
 // peker på `/liga/{id}/godkjenn/{gameId}/{userId}` og åpner markørens skjerm
-// (`MarkerApprove`) med ligaen under. Cupvarslene (#2752: cupen har startet, kampene
+// (`MarkerApprove`) med ligaen under. Spørreskjemaet om ligaen (#3044) peker på
+// `/liga/{id}/sporreskjema` og åpner `LeagueSurvey` med ligaen under. Cupvarslene (#2752: cupen har startet, kampene
 // er avdekket, resultatet er klart) peker på `/cup/{id}` og `/cup/{id}/resultater`
 // og åpner cup-rommet (`Cup`), som har begge deler. Cup-lenka `/cup/bli-med/{kode}`
 // er ingen cup-id, og går til Hjem. Noen har meldt seg på eller av cupen din
@@ -66,6 +67,7 @@ export type PushTarget =
   | { name: 'CupParticipants'; params: { cupId: string } }
   | { name: 'LeagueRoundStart'; params: { leagueId: string; roundId: string } }
   | { name: 'MarkerApprove'; params: { leagueId: string; gameId: string; userId: string } }
+  | { name: 'LeagueSurvey'; params: { leagueId: string } }
   | { name: 'RoundInvite'; params: { shortId: string; src: null } }
   | { name: 'TeamPage'; params: { shortId: string } }
   | { name: 'Aeresliste'; params: { from: 'notification' } }
@@ -91,6 +93,7 @@ const KAVALKADE_PATH = new RegExp(`^/(?:[a-z]{2}/)?kavalkade/${KAVALKADE_YEAR}(?
 const LEAGUE_PATH = /^\/(?:[a-z]{2}\/)?liga\/([^/?#]+)/;
 const ROUND_START_SUFFIX = /^\/runde\/([^/?#]+)\/spill(?:[/?#]|$)/;
 const MARKER_SUFFIX = /^\/godkjenn\/([^/?#]+)\/([^/?#]+)(?:[/?#]|$)/;
+const SURVEY_SUFFIX = /^\/sporreskjema(?:[/?#]|$)/;
 const CUP_PATH = /^\/(?:[a-z]{2}\/)?cup\/([^/?#]+)/;
 const SIGNUP_PATH = /^\/(?:[a-z]{2}\/)?signup\/([^/?#]+)(\/team)?\/?(?:[?#]|$)/;
 const CUP_PLAYERS_PATH =
@@ -145,6 +148,7 @@ export function pushTarget(url: string | null): PushTarget {
     const start = ROUND_START_SUFFIX.exec(url!.slice(league![0].length));
     const roundId = start ? decodedOrNull(start[1]) : null;
     if (roundId) return { name: 'LeagueRoundStart', params: { leagueId, roundId } };
+    if (SURVEY_SUFFIX.test(url!.slice(league![0].length))) return { name: 'LeagueSurvey', params: { leagueId } };
     return { name: 'League', params: { leagueId } };
   }
   const cupPlayers = url ? CUP_PLAYERS_PATH.exec(url) : null;

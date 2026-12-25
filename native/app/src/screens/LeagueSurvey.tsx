@@ -1,0 +1,381 @@
+// native/app/src/screens/LeagueSurvey.tsx
+// #3044: spørreskjemaet til ligaens deltakere, det nettets
+// `/liga/[id]/sporreskjema` viser: ett spørsmål om gangen med fremdrift og
+// anslag (eierens valg 25.12), kvitteringen når du har svart, og beskjed når
+// skjemaet er stengt. Spørsmålene og anslaget er den delte `lib/league/survey.ts`,
+// og serveren sier hvilken av de tre du møter (`data/leagueSurvey.ts`).
+//
+// Tilbake (`docs/user-flows.md` §Tilbake, regel 6): pila, sveipet og
+// Android-tilbake går ett spørsmål tilbake, som «Tilbake» i skjemaet. På det
+// første forlater du det. Kvitteringen bytter ut skjemaet på samme skjerm, så
+// tilbake derfra er ligaen.
+//
+// Svarene ligger bare på skjermen til de er sendt. Ingenting lagres på
+// telefonen (kontrakten). Uten nett står de der, og «Send svarene» prøver igjen.
+import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { LEAGUE_SURVEY, SURVEY_TEXT_MAX, type SurveyAnswers } from '../../../../lib/league/survey';
+import { kickerHeader } from '../components/KickerHeader';
+import { KEYBOARD_SCROLL_PROPS, KEYBOARD_TAP_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
+import { LeagueLoadFailed, LeagueLoading } from '../components/league/LeagueStates';
+import { SurveyTiles } from '../components/league/SurveyTiles';
+import { Tap } from '../components/Tap';
+import type { LeagueLoadFailure } from '../data/league';
+import { fetchLeagueSurvey, sendLeagueSurvey, type LeagueSurveyPage } from '../data/leagueSurvey';
+import { backTo } from '../lib/backTo';
+import { LEAGUE_TEXT } from '../lib/leagueCopy';
+import {
+  SURVEY_TEXT,
+  describeSurveySendFailure,
+  surveyClosedBody,
+  surveyEstimate,
+  surveyProgress,
+  surveyTimeLeft,
+} from '../lib/surveyCopy';
+import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import type { ScreenProps } from '../navigation';
+import { FONTS, fraunces, interLine, useTheme } from '../theme';
+
+const { questions } = LEAGUE_SURVEY;
+
+export function LeagueSurvey(props: ScreenProps<'LeagueSurvey'>) {
+  // Et varsel om en annen liga bytter bare parameteren på den åpne skjermen, som på ligasiden.
+  return <SurveyRoom key={props.route.params.leagueId} {...props} />;
+}
+
+function SurveyRoom({ navigation, route }: ScreenProps<'LeagueSurvey'>) {
+  const { leagueId } = route.params;
+  useMarkVisitRead('leagueSurvey', leagueId);
+  const [survey, setSurvey] = useState<LeagueSurveyPage | null>(null);
+  const [failure, setFailure] = useState<LeagueLoadFailure | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const result = await fetchLeagueSurvey(leagueId);
+    setLoading(false);
+    if (!result.ok) {
+      setFailure(result.reason);
+      return;
+    }
+    setFailure(null);
+    // Et svar som ble spurt om før innsendingen, åpner ikke skjemaet igjen.
+    setSurvey((shown) => (shown?.state === 'answered' ? shown : result.survey));
+  }, [leagueId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const kicker = survey?.state === 'open' ? survey.leagueName : LEAGUE_TEXT.kicker;
+  useLayoutEffect(() => {
+    navigation.setOptions(kickerHeader(kicker, SURVEY_TEXT.title));
+  }, [navigation, kicker]);
+
+  // Skjemaet står selv om en ny henting feiler: svarene ligger bare her.
+  if (survey === null) {
+    return failure === null ? (
+      <LeagueLoading />
+    ) : (
+      <LeagueLoadFailed reason={failure} retrying={loading} onRetry={() => void load()} />
+    );
+  }
+  if (survey.state === 'open') {
+    return (
+      <SurveyForm
+        leagueId={leagueId}
+        onDone={(state) => {
+          if (state === 'not_found') {
+            setSurvey(null);
+            setFailure('not_found');
+          } else setSurvey({ ...survey, state });
+        }}
+      />
+    );
+  }
+  return <SurveyDone survey={survey} onLeague={() => backTo(navigation, 'League', { leagueId })} />;
+}
+
+function SurveyForm({
+  leagueId,
+  onDone,
+}: {
+  leagueId: string;
+  onDone: (state: 'answered' | 'closed' | 'not_found') => void;
+}) {
+  const { colors, ui } = useTheme();
+  const bottom = useBottomInsetUnlessKeyboard();
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<SurveyAnswers>({});
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  // Knappen er deaktivert først når `sending` er tegnet. Refen stopper trykk nummer to før det.
+  const inFlight = useRef(false);
+
+  const question = questions[index]!;
+  const answer = answers[question.key];
+  const isLast = index === questions.length - 1;
+  const heading = SURVEY_TEXT.questions[question.key];
+
+  const back = () => {
+    if (inFlight.current) return;
+    setError(null);
+    setIndex(index - 1);
+  };
+  usePreventRemove(index > 0, back);
+
+  // Et nytt spørsmål bytter ut det gamle på samme sted: start øverst, og la
+  // skjermleseren lese det. Ikke på det første, som ingen har bedt om å flytte til.
+  const scroll = useRef<ScrollView>(null);
+  const headingRef = useRef<Text>(null);
+  const shownIndex = useRef(index);
+  useEffect(() => {
+    if (shownIndex.current === index) return;
+    shownIndex.current = index;
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    if (headingRef.current) AccessibilityInfo.sendAccessibilityEvent(headingRef.current, 'focus');
+  }, [index]);
+
+  const showError = (text: string) => {
+    setError(text);
+    // Android leser den av `accessibilityLiveRegion`.
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
+  };
+
+  const setAnswer = (value: number | string | undefined) => {
+    if (inFlight.current) return;
+    setAnswers({ ...answers, [question.key]: value });
+    setError(null);
+  };
+
+  const send = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSending(true);
+    setError(null);
+    const result = await sendLeagueSurvey(leagueId, answers);
+    inFlight.current = false;
+    setSending(false);
+    if (result.ok) onDone(result.state);
+    else showError(describeSurveySendFailure(result.reason));
+  };
+
+  const forward = () => {
+    if (question.required && answer === undefined) showError(SURVEY_TEXT.errors.required);
+    else if (isLast) void send();
+    else {
+      setError(null);
+      setIndex(index + 1);
+    }
+  };
+
+  return (
+    <ScrollView
+      ref={scroll}
+      {...KEYBOARD_SCROLL_PROPS}
+      {...KEYBOARD_TAP_PROPS}
+      contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: bottom + 24 }]}
+      testID="survey-form"
+    >
+      <View style={styles.progress}>
+        <Text style={[styles.progressText, { color: colors.muted }]} testID="survey-progress">
+          {surveyProgress(index, questions.length)}
+        </Text>
+        <Text style={[styles.progressText, { color: colors.text }]} testID="survey-minutes-left">
+          {surveyTimeLeft(index)}
+        </Text>
+      </View>
+      <View style={[styles.track, { backgroundColor: colors.border }]}>
+        <View
+          style={[
+            styles.bar,
+            { backgroundColor: colors.primary, width: `${((index + 1) / questions.length) * 100}%` },
+          ]}
+        />
+      </View>
+
+      {index === 0 ? (
+        <>
+          <Heading title={SURVEY_TEXT.title} subtitle={surveyEstimate()} />
+          <View style={[styles.privacy, { backgroundColor: colors.primarySoft, borderColor: colors.youBorder }]}>
+            <Text style={[styles.privacyText, { color: colors.successText }]} testID="survey-privacy">
+              {SURVEY_TEXT.privacy}
+            </Text>
+          </View>
+        </>
+      ) : null}
+
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Text
+          ref={headingRef}
+          style={[styles.question, { color: colors.text }]}
+          accessibilityRole="header"
+          testID="survey-question"
+        >
+          {heading}
+        </Text>
+        {question.required ? (
+          <Text style={[styles.required, { color: colors.muted }]}>{SURVEY_TEXT.required}</Text>
+        ) : null}
+        <View style={styles.answer}>
+          {question.kind === 'text' ? (
+            <TextInput
+              key={question.key}
+              value={typeof answer === 'string' ? answer : ''}
+              onChangeText={setAnswer}
+              editable={!sending}
+              multiline
+              maxLength={SURVEY_TEXT_MAX}
+              textAlignVertical="top"
+              accessibilityLabel={heading}
+              style={[
+                styles.input,
+                { backgroundColor: colors.bg, borderColor: colors.border, color: colors.text },
+              ]}
+              testID="survey-text"
+            />
+          ) : (
+            <>
+              <SurveyTiles key={question.key} question={question} label={heading} value={answer} onChange={setAnswer} />
+              {!question.required && answer !== undefined ? (
+                <Tap
+                  accessibilityRole="button"
+                  onPress={() => setAnswer(undefined)}
+                  style={styles.clear}
+                  testID="survey-clear"
+                >
+                  <Text style={ui.linkText}>{SURVEY_TEXT.clear}</Text>
+                </Tap>
+              ) : null}
+            </>
+          )}
+        </View>
+      </View>
+
+      {error ? (
+        <View
+          style={[styles.error, { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder }]}
+          accessibilityLiveRegion="polite"
+        >
+          <Text style={[styles.errorText, { color: colors.danger }]} testID="survey-error">
+            {error}
+          </Text>
+        </View>
+      ) : null}
+      {isLast ? <Text style={[styles.note, { color: colors.muted }]}>{SURVEY_TEXT.finalNote}</Text> : null}
+
+      <View style={styles.actions}>
+        {index > 0 ? (
+          <Tap
+            accessibilityRole="button"
+            accessibilityState={{ disabled: sending }}
+            disabled={sending}
+            onPress={back}
+            style={[ui.buttonSecondary, styles.action, { borderColor: colors.border }]}
+            testID="survey-back"
+          >
+            <Text style={[ui.buttonSecondaryText, { color: colors.text }]}>{SURVEY_TEXT.back}</Text>
+          </Tap>
+        ) : null}
+        <Tap
+          accessibilityRole="button"
+          accessibilityState={{ disabled: sending, busy: sending }}
+          disabled={sending}
+          onPress={forward}
+          style={[ui.button, styles.action, sending ? styles.dimmed : null]}
+          testID="survey-forward"
+        >
+          <Text style={ui.buttonText}>
+            {!isLast ? SURVEY_TEXT.next : sending ? SURVEY_TEXT.submitting : SURVEY_TEXT.submit}
+          </Text>
+        </Tap>
+      </View>
+    </ScrollView>
+  );
+}
+
+/** Kvitteringen, eller beskjeden om at fristen er ute. */
+function SurveyDone({ survey, onLeague }: { survey: LeagueSurveyPage; onLeague: () => void }) {
+  const { colors, ui } = useTheme();
+  const bottom = useBottomInsetUnlessKeyboard();
+  const answered = survey.state === 'answered';
+  return (
+    <ScrollView
+      contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: bottom + 24 }]}
+      testID={answered ? 'survey-receipt' : 'survey-closed'}
+    >
+      <Heading title={SURVEY_TEXT.title} subtitle={survey.leagueName} />
+      <View style={[styles.doneCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Text style={[styles.doneTitle, { color: colors.text }]} accessibilityRole="header">
+          {answered ? SURVEY_TEXT.receipt.title : SURVEY_TEXT.closed.title}
+        </Text>
+        <Text style={[styles.doneBody, { color: colors.muted }]}>
+          {answered ? SURVEY_TEXT.receipt.body : surveyClosedBody(survey.closesAt)}
+        </Text>
+        <Tap accessibilityRole="button" onPress={onLeague} style={[ui.button, styles.toLeague]} testID="survey-to-league">
+          <Text style={ui.buttonText}>{SURVEY_TEXT.toLeague}</Text>
+        </Tap>
+      </View>
+    </ScrollView>
+  );
+}
+
+function Heading({ title, subtitle }: { title: string; subtitle: string }) {
+  const { colors } = useTheme();
+  return (
+    <View>
+      <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+        {title}
+      </Text>
+      <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text>
+    </View>
+  );
+}
+
+// Linjeboksen har egne marger (`theme.ts`); tegningens luft legges oppå.
+const SUBTITLE = interLine(14, 20, { multiline: true });
+const REQUIRED = interLine(13, 19.5);
+const NOTE = interLine(14, 20, { multiline: true });
+const DONE_BODY = interLine(15, 22.5, { multiline: true });
+
+const styles = StyleSheet.create({
+  scroll: { flexGrow: 1, paddingTop: 8, paddingHorizontal: 20 },
+  progress: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginBottom: 8 },
+  progressText: { ...interLine(13, 19.5), fontFamily: FONTS.sansMedium, fontVariant: ['tabular-nums'] },
+  track: { height: 4, borderRadius: 4, marginBottom: 24 },
+  bar: { height: 4, borderRadius: 4 },
+  title: { ...fraunces(500, 30, 37.5, { multiline: true }) },
+  subtitle: { ...SUBTITLE, fontFamily: FONTS.sans, marginTop: 6 + SUBTITLE.marginTop },
+  privacy: { borderRadius: 12, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 16, marginVertical: 20 },
+  privacyText: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sansMedium },
+  card: { borderRadius: 16, borderWidth: 1, padding: 20 },
+  question: { ...interLine(15, 21, { multiline: true }), fontFamily: FONTS.sansSemiBold },
+  required: { ...REQUIRED, fontFamily: FONTS.sans, marginTop: 2 + REQUIRED.marginTop },
+  answer: { marginTop: 12 },
+  input: {
+    minHeight: 98,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 12,
+    fontSize: 16,
+    lineHeight: 24,
+    fontFamily: FONTS.sans,
+  },
+  // 44 pt høy, med 12 av kortets luft under seg, som på nettet.
+  clear: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginTop: 4, marginBottom: -12 },
+  error: { borderRadius: 12, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 16, marginTop: 16 },
+  errorText: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sansMedium },
+  note: { ...NOTE, fontFamily: FONTS.sans, marginTop: 20 + NOTE.marginTop },
+  actions: { flexDirection: 'row', gap: 12, marginTop: 20 },
+  action: { flex: 1, marginTop: 0 },
+  dimmed: { opacity: 0.5 },
+  doneCard: { borderRadius: 16, borderWidth: 1, padding: 24, marginTop: 24 },
+  doneTitle: { ...fraunces(500, 24, 31.2, { multiline: true }) },
+  doneBody: { ...DONE_BODY, fontFamily: FONTS.sans, marginTop: 8 + DONE_BODY.marginTop },
+  toLeague: { marginTop: 20 },
+});
