@@ -3418,6 +3418,16 @@ describe('useGameFormState — «Hull» (#3198)', () => {
     expect(off.current.sideLdCount).toBe(0);
   });
 
+  it('a 0 the organiser set on nine holes stands when the round is already nine', () => {
+    const state = setup({ side_tournament_enabled: true });
+    act(() => state.current.setHoleChoice('front9'));
+    act(() => state.current.setSideLdCount(0));
+    act(() => state.current.setHoleChoice('front9'));
+    expect(state.current.sideLdCount).toBe(0);
+    act(() => state.current.setHoleChoice('back9'));
+    expect(state.current.sideLdCount).toBe(0);
+  });
+
   it('a stored nine with the switch on and no contest is left as it is', () => {
     const state = setup({ side_tournament_enabled: true, hole_rule: { kind: 'choice', choice: 'front9' } });
     expect(state.current.sideLdCount).toBe(0);

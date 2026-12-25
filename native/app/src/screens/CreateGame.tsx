@@ -160,6 +160,7 @@ import {
 } from '../../../../lib/games/holeChoice';
 import { hasSideTournament, ldCountWhenSwitchedOn } from '../../../../lib/games/sideCategories';
 import { slotHolesWithin } from '../../../../lib/games/sideSlotHoles';
+import { isFullRound } from '../../../../lib/scoring/holeSegment';
 import {
   defaultGameName,
   draftNeedsTeamAssignment,
@@ -852,6 +853,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // Står sideturneringen på, har den en konkurranse også når runden kortes til ni hull.
   const chooseHoles = (next: HoleChoice) => {
     setHoleChoice(next);
+    // Bare når runden blir ni hull: en 0 satt på ni hull er arrangørens egen.
+    if (!isFullRound(holeRange)) return;
     const range = holeRangeUnder({ kind: 'choice', choice: next }, gameMode);
     setCommon((prev) =>
       prev.sideTournamentEnabled
