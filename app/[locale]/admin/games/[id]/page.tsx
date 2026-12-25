@@ -26,6 +26,7 @@ import { MiniRibbon } from '@/components/ui/MiniRibbon';
 import { ModeChip } from '@/components/ui/ModeChip';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusChip } from '@/components/ui/StatusChip';
+import { ROSTER_ERROR_CODES } from '@/lib/games/rosterErrorCodes';
 import type { GameStatus } from '@/lib/games/status';
 import { paymentCounts } from '@/lib/games/paymentRules';
 import {
@@ -291,7 +292,12 @@ export default async function GameDetailPage({
       count: first(sp.count),
     });
     const key = args.key as Parameters<typeof tErrors>[0];
-    if (!tErrors.has(key)) return undefined;
+    if (!tErrors.has(key)) {
+      // The roster actions' codes have their sentences with the roster page.
+      const tRoster = await getTranslations('game.players.errorMessages');
+      const rosterCode = ROSTER_ERROR_CODES.find((c) => c === errorCode);
+      return rosterCode && tRoster(rosterCode, { email: '', max: '' });
+    }
     const list =
       errorCode === 'pending_players' ? await pendingPlayerList(first(sp.pending)) : '';
     return tErrors(key, { ...args.values, list });
