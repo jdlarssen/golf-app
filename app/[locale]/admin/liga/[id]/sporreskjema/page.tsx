@@ -99,7 +99,7 @@ function AfterSending({ leagueId, view, survey, t }: {
   survey: NonNullable<AdminSurvey['survey']>;
   t: T;
 }) {
-  const { closesAt, isOpen, remindedAt, canRemind, waiting } = survey;
+  const { closesAt, isOpen, remindedAt, isSending, canRemind, waiting } = survey;
   return (
     <Card className="mb-7">
       <h2 className="font-serif text-2xl font-medium leading-[1.3] tracking-tight text-text" data-testid="survey-answered">
@@ -111,6 +111,11 @@ function AfterSending({ leagueId, view, survey, t }: {
       {view.held && (
         <p className="mt-3 text-sm leading-normal text-text" data-testid="survey-held">
           {t(`held.${view.held}`, { closesAt: Date.parse(closesAt), min: SURVEY_MIN_ANSWERS })}
+        </p>
+      )}
+      {isSending && (
+        <p className="mt-3 text-sm leading-normal text-text" data-testid="survey-sending">
+          {t('errors.sending')}
         </p>
       )}
       {waiting > 0 && (
@@ -170,7 +175,8 @@ export default async function AdminLeagueSurveyPage({
     <AdminShell>
       <TopBar backHref={`/admin/liga/${leagueId}`} kicker={view.leagueName} kickerOneLine />
       <PageHeader title={t('pageTitle')} />
-      <Outcome params={outcome} t={t} />
+      {/* The card says it too while it lasts. */}
+      {!(view.survey?.isSending && first(outcome.error) === 'sending') && <Outcome params={outcome} t={t} />}
       {view.survey ? (
         <>
           <AfterSending leagueId={leagueId} view={view} survey={view.survey} t={t} />

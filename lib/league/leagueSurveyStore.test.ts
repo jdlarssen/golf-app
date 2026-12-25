@@ -51,7 +51,7 @@ describe('loadAdminSurvey', () => {
       leagueName: 'Vinterligaen',
       canSend: true,
       enoughPlayers: false,
-      survey: { closesAt: CLOSES_AT, isOpen: true, remindedAt: null, canRemind: true, waiting: 0 },
+      survey: { closesAt: CLOSES_AT, isOpen: true, remindedAt: null, isSending: false, canRemind: true, waiting: 0 },
       recipients: 2,
       answered: 1,
       held: 'open',
@@ -121,15 +121,17 @@ describe('loadAdminSurvey', () => {
 
   it('counts those a stopped send has not reached, but not while a send is under way', async () => {
     tables.notifications = { data: [] };
-    await expect(load()).resolves.toMatchObject({ survey: { canRemind: false, waiting: 1 } });
+    await expect(load()).resolves.toMatchObject({ survey: { isSending: false, canRemind: false, waiting: 1 } });
     tables.league_surveys = {
       data: { closes_at: CLOSES_AT, reminder_sent_at: null, sending_since: '2027-04-01T09:59:30Z' },
     };
-    await expect(load()).resolves.toMatchObject({ survey: { canRemind: false, waiting: 0 } });
+    await expect(load()).resolves.toMatchObject({ survey: { isSending: true, waiting: 0 } });
+    // Everyone has been told, so only the send itself holds the reminder back.
+    tables.notifications = { data: [invited('a'), invited('b')] };
+    await expect(load()).resolves.toMatchObject({ survey: { isSending: true, canRemind: false } });
   });
 
   it.each([
-    ['notices are going out', { sending_since: '2027-04-01T09:59:30Z' }],
     ['it has been sent', { reminder_sent_at: '2027-03-30T10:00:00Z' }],
     ['it has closed', { closes_at: '2027-03-31T21:59:00+00:00' }],
   ])('the reminder is not offered when %s', async (_name, row) => {
