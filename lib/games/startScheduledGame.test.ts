@@ -1333,18 +1333,19 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
 
   it('mini_cup: ledige plasser deles ut i den rekkefølgen spillerne meldte seg på', async () => {
     const signedUp = (userId: string, accepted_at: string | null) => ({ ...rot(userId), accepted_at });
-    // The database gives the rows in any order. Ola never confirmed, so he is last.
+    // The database gives the rows in any order. Ola and Kari never confirmed,
+    // so they come last, by user id.
     const roster = [
       signedUp('ola', null),
-      signedUp('kari', '2026-12-20T18:00:00.5+00:00'),
-      { ...signedUp('siri', '2026-12-24T09:00:00+00:00'), team_number: 2, flight_number: 1 },
-      signedUp('per', '2026-12-20T18:00:00+00:00'),
+      signedUp('kari', null),
+      signedUp('per', '2026-12-20T18:00:00.5+00:00'),
+      signedUp('siri', '2026-12-20T18:00:00+00:00'),
     ];
     const supabase = buildSupabaseMock([
       { data: makeRotationGameRow('mini_cup'), error: null },
       { data: roster, error: null },
-      // 3 seat updates + 4 course_handicap updates
-      ...Array.from({ length: 7 }, () => WROTE_ROW),
+      // 4 seat updates + 4 course_handicap updates
+      ...Array.from({ length: 8 }, () => WROTE_ROW),
       { data: [{ id: 'game-id' }], error: null },
     ]);
     const result = await startScheduledGame(supabase as never, 'game-id');
@@ -1357,7 +1358,7 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
       const who = calls.slice(i).find((n) => n.method === 'eq' && n.args[0] === 'user_id');
       seatOf.set(who?.args[1], (c.args[0] as { team_number: number }).team_number);
     });
-    expect([...seatOf]).toEqual([['per', 1], ['kari', 3], ['ola', 4]]);
+    expect([...seatOf]).toEqual([['siri', 1], ['per', 2], ['kari', 3], ['ola', 4]]);
     // The order is read from the row, so the read has to ask for the column.
     const columns = calls.filter((c) => c.method === 'select').map((c) => String(c.args[0]));
     expect(columns.some((s) => s.includes('hcp_index') && s.includes('accepted_at'))).toBe(true);
