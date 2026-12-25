@@ -108,7 +108,8 @@ function AfterSending({ leagueId, view, survey, t }: {
       <p className="mt-1 text-sm text-muted">
         {t(isOpen ? 'openUntil' : 'closedOn', { closesAt: Date.parse(closesAt) })}
       </p>
-      {view.held && (
+      {/* «soon» has its own word on when to reload; one at a time. */}
+      {view.held && !(isSending && view.held === 'soon') && (
         <p className="mt-3 text-sm leading-normal text-text" data-testid="survey-held">
           {t(`held.${view.held}`, { closesAt: Date.parse(closesAt), min: SURVEY_MIN_ANSWERS })}
         </p>
@@ -171,12 +172,16 @@ export default async function AdminLeagueSurveyPage({
     searchParams,
   ]);
 
+  // While a send is under way the card says so, and nothing else speaks about
+  // sending. After one that stopped, «already sent» would contradict the card.
+  const showOutcome =
+    !view.survey?.isSending && !(first(outcome.error) === 'already_sent' && (view.survey?.waiting ?? 0) > 0);
+
   return (
     <AdminShell>
       <TopBar backHref={`/admin/liga/${leagueId}`} kicker={view.leagueName} kickerOneLine />
       <PageHeader title={t('pageTitle')} />
-      {/* While a send is under way the card says so, and nothing else speaks about sending. */}
-      {!view.survey?.isSending && <Outcome params={outcome} t={t} />}
+      {showOutcome && <Outcome params={outcome} t={t} />}
       {view.survey ? (
         <>
           <AfterSending leagueId={leagueId} view={view} survey={view.survey} t={t} />

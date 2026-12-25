@@ -10,8 +10,8 @@ import { isUuid } from '@/lib/url/isUuid';
 // (`/liga/[id]/sporreskjema`) leser og sender inn med de samme kjernene.
 //
 // AUTH: `authenticatedUserId`. Id-en kommer bare fra det validerte tokenet,
-// aldri fra kroppen. En som ikke er deltaker i ligaen, får 404, også når ligaen
-// finnes. En liga uten skjema svarer også 404.
+// aldri fra kroppen. En som ikke kan svare (ikke deltaker, gjest, slettet
+// konto), får 404, også når ligaen finnes. En liga uten skjema svarer også 404.
 //
 // Spørsmålene følger ikke med: appen har dem i `lib/league/survey.ts`.
 //
