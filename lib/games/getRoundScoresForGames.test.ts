@@ -94,6 +94,19 @@ describe('getRoundScoresForGames', () => {
     });
   });
 
+  it('a minicup keeps the strokes and has no handicap to take off: they belong to the matches (#3199)', async () => {
+    const supabase = makeSupabase({
+      games: [{ id: 'g1', source_game_id: null, game_mode: 'mini_cup' }],
+      scores: Array.from({ length: 18 }, () => ({ game_id: 'g1', strokes: 5 })),
+      game_players: [{ game_id: 'g1', course_handicap: 18 }],
+    });
+
+    const entry = (await getRoundScoresForGames(supabase, USER, ['g1'])).get('g1');
+
+    expect(entry).toMatchObject({ courseHandicap: null, teamBall: false });
+    expect(entry?.strokes).toHaveLength(18);
+  });
+
   it('a derived game reads the host’s scores but keeps its OWN course_handicap', async () => {
     const supabase = makeSupabase({
       games: [

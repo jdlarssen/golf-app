@@ -1,4 +1,5 @@
 import { COMPLETE_ROUND_HOLES } from '@/lib/stats/playerStats';
+import { sharesBallOnSomeHole, type CardMode } from '@/lib/scoring/modes/types';
 
 /**
  * Brutto + netto for one finished round, computed from the player's own stroke
@@ -28,4 +29,13 @@ export function computeRoundScore(
       ? brutto - courseHandicap
       : null;
   return { brutto, netto };
+}
+
+/**
+ * Is the player's course handicap no number for the round as a whole? Then the
+ * round has a brutto and no netto. A minicup (#3199) gives strokes per match,
+ * and a round card with team ball on some holes (#3174) has them in its matches.
+ */
+export function strokesBelongToMatches(mode: CardMode): boolean {
+  return mode === 'mini_cup' || (typeof mode === 'object' && sharesBallOnSomeHole(mode));
 }
