@@ -11,7 +11,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(56);
+select plan(59);
 
 \ir fixtures/rls_helpers.psql
 
@@ -211,6 +211,7 @@ select torny_rls.as_user(torny_rls.active_id());
 select ok(torny_rls.try_insert_score(torny_rls.active_id(), 16), 'a reopened card opens the team''s holes');
 
 -- ── Who opens it again ──────────────────────────────────────────────────────
+select torny_rls.as_service();
 create or replace function torny_rls.try_reopen(p_players uuid[]) returns boolean language plpgsql as $$
   declare v_rows int;
   begin
@@ -222,17 +223,29 @@ create or replace function torny_rls.try_reopen(p_players uuid[]) returns boolea
   exception when insufficient_privilege then return false;
   end;
 $$;
-select torny_rls.as_service();
 update public.games set created_by = torny_rls.outsider_id() where id = torny_rls.game_id();
 update public.game_players set submitted_at = now()
  where game_id = torny_rls.game_id() and user_id in (torny_rls.submitted_id(), torny_rls.active_id());
 select torny_rls.as_user(torny_rls.submitted_id());
 select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'a player does not open a shared card');
+-- flightmate_id may write these columns on the row (0106); see best ball below.
+select torny_rls.as_user(torny_rls.flightmate_id());
+select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'and nobody else in the flight does');
 select torny_rls.as_user(torny_rls.outsider_id());
 select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'the organiser does not open half a team');
 select ok(torny_rls.try_reopen(array[torny_rls.submitted_id(), torny_rls.active_id()]), 'and opens the whole team');
 select torny_rls.as_service();
+update public.game_players set submitted_at = now()
+ where game_id = torny_rls.game_id() and user_id in (torny_rls.submitted_id(), torny_rls.active_id());
+select torny_rls.as_user(torny_rls.admin_id());
+select ok(torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'a global admin opens one card alone');
+select torny_rls.as_service();
 select torny_rls.set_mode('best_ball');
+update public.game_players set submitted_at = now()
+ where game_id = torny_rls.game_id() and user_id = torny_rls.submitted_id();
+select torny_rls.as_user(torny_rls.flightmate_id());
+select ok(torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'without a shared ball the flight still sends a card back');
+select torny_rls.as_service();
 update public.game_players set submitted_at = now()
  where game_id = torny_rls.game_id() and user_id = torny_rls.submitted_id();
 select torny_rls.as_user(torny_rls.outsider_id());
