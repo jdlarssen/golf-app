@@ -216,11 +216,11 @@ describe('uten et åpent skjema', () => {
     expect(screen.queryByTestId('survey-form')).toBeNull();
   });
 
-  it('er fristen ute, står datoen', async () => {
+  it('er skjemaet stengt, står datoen', async () => {
     fetchLeagueSurvey.mockResolvedValue(page('closed'));
     await open();
     expect(screen.getByText('Skjemaet er stengt')).toBeTruthy();
-    expect(screen.getByText('Fristen gikk ut 11. april.')).toBeTruthy();
+    expect(screen.getByText('Det stengte 11. april.')).toBeTruthy();
   });
 
   it('er du ikke med i ligaen, finnes den ikke', async () => {
