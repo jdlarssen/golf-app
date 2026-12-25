@@ -19,7 +19,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists pgrowlocks with schema extensions;
 
-select plan(24);
+select plan(25);
 
 \ir fixtures/rls_helpers.psql
 
@@ -228,6 +228,17 @@ select is(
     where game_id = torny_rls.mc_other() and user_id = torny_rls.flightmate_id()),
   null,
   '24: the other player is still unconfirmed'
+);
+
+select torny_rls.as_user(torny_rls.flightmate_id());
+update public.game_players set accepted_at = '2099-01-01'
+ where game_id = torny_rls.mc_other() and user_id = torny_rls.flightmate_id();
+select torny_rls.as_service();
+select is(
+  (select accepted_at from public.game_players
+    where game_id = torny_rls.mc_other() and user_id = torny_rls.flightmate_id()),
+  now(),
+  '25: a phone whose clock is ahead gets the server''s time too'
 );
 
 select * from finish();
