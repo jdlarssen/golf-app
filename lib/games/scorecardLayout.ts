@@ -25,6 +25,7 @@ import type { GameMode, ScoringHole } from '@/lib/scoring/modes/types';
 import type { GameForHole, PlayerForHole } from './getGameWithPlayers';
 import { parForPlayer, type HoleParByGender } from './parDisplay';
 import type { TeeGender } from './teeRating';
+import { shouldHideNetto, type RevealState } from './visibility';
 
 /**
  * Player som vises i en kolonne på Layout B. `displayName` brukes til
@@ -127,6 +128,25 @@ export interface ScorecardLayout {
    * lag) fra side 2 (motstander-laget) i match-status-beregningen.
    */
   meTeamNumber: number | null;
+}
+
+/**
+ * What Layout A shows of the strokes received. A card whose strokes belong to
+ * the matches has no net and no strokes given: a round card with a team ball
+ * (#3174), and a minicup, where the layout has no number (#3199). Nor has a
+ * hidden round under way.
+ */
+export function scorecardStrokeView({
+  primaryHandicap,
+  teamBallCard,
+  state,
+}: {
+  primaryHandicap: ScorecardLayout['primaryHandicap'];
+  teamBallCard: boolean;
+  state: RevealState;
+}): { handicap: number; showNetto: boolean; showStrokesGiven: boolean } {
+  const shown = primaryHandicap !== null && !teamBallCard && !shouldHideNetto(state);
+  return { handicap: primaryHandicap ?? 0, showNetto: shown, showStrokesGiven: shown };
 }
 
 /**

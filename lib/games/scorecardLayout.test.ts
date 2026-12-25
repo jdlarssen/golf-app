@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   resolveScorecardLayout,
   computeLayoutBTotals,
+  scorecardStrokeView,
   type LayoutBHoleInput,
   type ScorecardColumnPlayer,
 } from './scorecardLayout';
@@ -90,6 +91,27 @@ function player(
     ...opts,
   };
 }
+
+describe('scorecardStrokeView', () => {
+  const own = { primaryHandicap: 10, teamBallCard: false, state: 'live-always' } as const;
+
+  it('a card with a number shows the net and the strokes given', () => {
+    expect(scorecardStrokeView(own)).toEqual({ handicap: 10, showNetto: true, showStrokesGiven: true });
+    expect(scorecardStrokeView({ ...own, state: 'reveal-finished' }).showNetto).toBe(true);
+  });
+
+  it('a handicap of 0 is a number, so the net stands', () => {
+    expect(scorecardStrokeView({ ...own, primaryHandicap: 0 }).showNetto).toBe(true);
+  });
+
+  it.each([
+    ['a minicup, where the strokes belong to each match (#3199)', { ...own, primaryHandicap: null }],
+    ['a round card with a team ball (#3174)', { ...own, teamBallCard: true }],
+    ['a hidden round under way', { ...own, state: 'reveal-active' }],
+  ] as const)('%s shows neither', (_, input) => {
+    expect(scorecardStrokeView(input)).toMatchObject({ showNetto: false, showStrokesGiven: false });
+  });
+});
 
 describe('resolveScorecardLayout', () => {
   describe('Layout A (single-player)', () => {

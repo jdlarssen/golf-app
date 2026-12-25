@@ -9,6 +9,7 @@
 // Par 4 og indeks lik hullnummeret overalt (`homeBundle`).
 import type { GameStatus } from '../../../../lib/games/status';
 import { revealState, shouldHideNetto, type ScoreVisibility } from '../../../../lib/games/visibility';
+import { buildMiniCupConfig } from '../../../../lib/games/miniCup';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import { buildScorecardGrid, stablefordPointsFnFor } from '../../../../lib/scorecard/scorecardGrid';
 import { matchStrokeHandicap, playerStrokeHandicap } from '../../../../lib/scoring/allocatedStrokes';
@@ -298,6 +299,18 @@ describe('playerCardFor', () => {
     expect(card.revealActive).toBe(true);
     expect(card.valueRows).toEqual([]);
     expect(card.handicapPart).toBeNull();
+  });
+
+  it('en minicup har ingen nettorad: slagene hører til hver match (#3199)', () => {
+    const bundle = homeBundle({
+      game: { ...finished, gameMode: 'mini_cup', modeConfig: buildMiniCupConfig() },
+      players: ['me', 'kari', 'nora', 'jon'].map((userId, i) =>
+        homePlayer({ userId, teamNumber: i + 1, flightNumber: 1, courseHandicap: 18 }),
+      ),
+    });
+    const card = playerCardFor({ bundle, scores: holeScores('g-live', 'kari', 18, 5), ownerId: 'kari' })!;
+    expect(card.valueRows).toEqual([]);
+    expect(card.totals.totalGross).toBe(90);
   });
 
   it('gir null for en som ikke står i spillet', () => {
