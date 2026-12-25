@@ -2494,7 +2494,8 @@ function validatorMode(
  *
  * `opts.holeRule` (#3198): who decides the holes (`newRoundHoles`,
  * `storedRoundHoles`), judged from the round's links and never from the form.
- * Without it the round is all 18, whatever the form posted.
+ * Without it the round is all 18, whatever the form posted. `opts.nineHoles` is
+ * the course's `nine_holes` from the database: «Siste ni» there is all 18.
  *
  * `opts.clubScoped` (#2433): the caller's verdict that the game is a club
  * tournament (`isClubTournament`), from DB-checked data, never raw form input.
@@ -2514,6 +2515,7 @@ export function buildGameInsertPayload(
     repeatAllowed?: boolean;
     teeIntervalAllowed?: boolean;
     holeRule?: HoleRule;
+    nineHoles?: boolean;
   } = {},
 ): ParsedPayload {
   const base = parseBase(formData);
@@ -2672,7 +2674,7 @@ export function buildGameInsertPayload(
     // number never stays on a gross round.
     hcp_allowance_pct: allowanceInPlay ? base.hcp_allowance_pct : 100,
     hole_range: opts.holeRule
-      ? holeRangeForSave(formData.get(HOLE_CHOICE_FIELD), gameMode, opts.holeRule)
+      ? holeRangeForSave(formData.get(HOLE_CHOICE_FIELD), gameMode, opts.holeRule, opts.nineHoles)
       : FULL_ROUND,
     players,
     game_mode: gameMode,

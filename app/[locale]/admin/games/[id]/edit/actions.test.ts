@@ -2428,4 +2428,27 @@ describe('updateScheduledAction — holes (#3198)', () => {
     const gameUpdate = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update');
     expect(gameUpdate?.args[0]).toMatchObject(expected);
   });
+
+  it('a match over the back nine moved to a nine-hole course is all 18', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      {
+        data: { status: 'scheduled', game_mode: 'greensome_matchplay', tournament_id: null, hole_from: 10, hole_to: 18 },
+        error: null,
+      }, // games.select
+      { data: { nine_holes: true }, error: null }, // courses.select
+      { data: [], error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: Array.from({ length: 4 }, (_, i) => ({ user_id: `u${i}` })), error: null }, // insert
+    ]);
+    signIn('admin-1');
+    const form = fullGreensomeFormData();
+    form.set('hole_choice', 'back9');
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(RedirectError);
+
+    const gameUpdate = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update');
+    expect(gameUpdate?.args[0]).toMatchObject({ hole_from: 1, hole_to: 18, hole_segment: 'full' });
+  });
 });

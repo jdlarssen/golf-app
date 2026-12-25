@@ -35,7 +35,7 @@ import type { Intent } from '@/lib/wizard/intent';
 import { safeInternalPath } from '@/lib/url/safeInternalPath';
 import { WIZARD_DRAFT_KEY_PREFIX, clearAllWizardDrafts } from '@/lib/wizard/draftKeys';
 import { prizeListFromDraft } from '@/lib/games/prizes';
-import { DEFAULT_HOLE_CHOICE } from '@/lib/games/holeChoice';
+import { asChosenHoles } from '@/lib/games/holeChoice';
 import { asMinTeeShots } from '@/lib/games/teeShots';
 import type { CourseOption, InitialValues, PlayerOption } from './GameForm';
 import type { GameFormState } from './useGameFormState';
@@ -264,13 +264,11 @@ export function wizardDraftFromState({
       // WIZARD_DRAFT_VERSION stays.
       evening_reminder: state.eveningReminder ? undefined : false,
       start_type: state.startType,
-      // #3198: optional, so an older draft without it is all 18, and
-      // WIZARD_DRAFT_VERSION stays. A kept stretch is the stored row's, never
-      // the draft's.
-      hole_rule:
-        state.holeRule.kind === 'choice' && state.holeRule.choice !== DEFAULT_HOLE_CHOICE
-          ? state.holeRule
-          : undefined,
+      // #3198: optional, so an older draft without it keeps the page's own, and
+      // WIZARD_DRAFT_VERSION stays. «Alle 18» is kept too: «Revansje» and «Som
+      // sist» may have filled in a nine. A kept stretch is the stored row's,
+      // never the draft's.
+      hole_rule: state.holeRule.kind === 'choice' ? state.holeRule : undefined,
       // #2451: optional, so an older draft without it starts on the default
       // (10), and WIZARD_DRAFT_VERSION stays.
       tee_interval_minutes: state.teeIntervalMinutes,
@@ -413,6 +411,12 @@ export function reconcileWizardDraft(
   if (values.min_tee_shots !== undefined) {
     values.min_tee_shots = asMinTeeShots(values.min_tee_shots);
   }
+
+  // #3198: the same for the holes. Removed, not set to undefined: the draft is
+  // spread over the page's own values.
+  const holeRule = asChosenHoles(values.hole_rule);
+  if (holeRule) values.hole_rule = holeRule;
+  else delete values.hole_rule;
 
   return { ...draft, values };
 }

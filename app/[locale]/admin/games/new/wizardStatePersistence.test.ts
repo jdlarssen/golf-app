@@ -226,6 +226,20 @@ describe('wizardStatePersistence — gjenoppretting er best-effort', () => {
     expect(out.values.game_mode).toBe('stableford');
   });
 
+  it('#3198: keeps a hole choice of the right shape and drops anything else', () => {
+    const reconcile = (hole_rule: unknown) =>
+      reconcileWizardDraft(
+        makeDraft({ values: { ...makeDraft().values, hole_rule } as WizardDraft['values'] }),
+        { courses: COURSES, players },
+      ).values;
+
+    expect(reconcile({ kind: 'choice', choice: 'back9' }).hole_rule).toEqual({ kind: 'choice', choice: 'back9' });
+    for (const bad of [null, 'back9', { kind: 'choice', choice: 'range' }, { kind: 'fixed', range: { from: 1, to: 3 } }]) {
+      // Gone, not undefined: an undefined key would hide the page's own value.
+      expect(reconcile(bad)).not.toHaveProperty('hole_rule');
+    }
+  });
+
   it('dropper tee-en når den ikke hører til banen lenger', () => {
     const draft = makeDraft({
       values: { ...makeDraft().values, tee_box_id: 'tee-fra-en-annen-bane' },

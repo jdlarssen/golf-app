@@ -10,7 +10,7 @@
  */
 
 import type { HoleRange } from '../scoring/holeSegment';
-import { isHoleInRange } from './holeChoice';
+import { isHoleInRange } from './holeScope';
 import { SIDE_CONTEST_HOLE_MAX, SIDE_CONTEST_HOLE_MIN, SIDE_CONTEST_SLOT_MAX } from './sideContest';
 
 /** One entry per slot (null = «Velg hull senere»). May be shorter than the count. */

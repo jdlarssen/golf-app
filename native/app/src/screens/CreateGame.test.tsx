@@ -1825,6 +1825,77 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
     expect(screen.getByTestId('create-course-value')).toHaveTextContent('Losby Golfklubb');
   });
 
+  // #3198: reglene er testet i `lib/games/holeChoice.test.ts`. Her er det koblingen
+  // skjermen gjør selv: banen, antallet og sidehullene.
+  describe('«Hull» følger banen og antallet (#3198)', () => {
+    async function toCourseStep() {
+      (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+        entry('stableford', 'Stableford', true),
+        entry('singles_matchplay', 'Matchplay'),
+      ]);
+      const tees = [{ id: 'tee-1', name: 'Gul', hasMens: true, hasLadies: true, hasJuniors: true }];
+      (fetchCourses as jest.Mock).mockResolvedValueOnce([
+        { id: 'course-1', name: 'Losby Golfklubb', tees },
+        { id: 'course-nine', name: 'Nihullsbanen', nineHoles: true, tees: [{ ...tees[0], id: 'tee-nine' }] },
+      ]);
+      await renderWizard();
+      await screen.findByTestId('create-format-stableford');
+      await setCount(2);
+      await fireEvent.press(screen.getByTestId('create-format-singles_matchplay'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    }
+    const selected = (choice: string) =>
+      screen.getByTestId(`create-holes-${choice}`).props.accessibilityState?.selected;
+
+    it('en bane med 9 hull har ikke «Siste ni», og valget går til «18 hull»', async () => {
+      await toCourseStep();
+      await fireEvent.press(screen.getByTestId('create-holes-back9'));
+      await fireEvent.press(screen.getByTestId('create-course-line'));
+      await fireEvent(screen.getByTestId('create-course-search'), 'focus');
+      await fireEvent.press(screen.getByTestId('create-course-course-nine'));
+      expect(screen.queryByTestId('create-holes-back9')).toBeNull();
+      expect(selected('full')).toBe(true);
+      expect(screen.getByTestId('create-holes-twice')).toBeTruthy();
+    });
+
+    it('et antall formatet ikke går opp med, tar formatet, men ikke hullene', async () => {
+      await toCourseStep();
+      await fireEvent.press(screen.getByTestId('create-holes-front9'));
+      await pressBack();
+      await setCount(3);
+      await setCount(2);
+      await fireEvent.press(screen.getByTestId('create-format-singles_matchplay'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      expect(selected('front9')).toBe(true);
+    });
+
+    it('et sidehull runden ikke spiller lenger, går ikke med til publiseringen', async () => {
+      publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
+      await toCourseStep();
+      await fireEvent.press(screen.getByTestId('create-holes-back9'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(await screen.findByTestId('create-player-p2'));
+      await assignTeam('me', 1);
+      await assignTeam('p2', 2);
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await openAdvanced();
+      await fireEvent.press(screen.getByTestId('create-side-toggle'));
+      await fireEvent.press(screen.getByTestId('create-side-ld-1'));
+      await fireEvent.press(screen.getByTestId('create-side-ld-hole-1'));
+      await fireEvent.press(screen.getByTestId('create-side-ld-hole-1-pick-14'));
+      await fireEvent.press(screen.getByTestId('ready-row-holes'));
+      await fireEvent.press(screen.getByTestId('create-holes-front9'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-publish'));
+      await waitFor(() => expect(publishGameMock).toHaveBeenCalled());
+      expect(publishGameMock.mock.calls.at(-1)![0]).toMatchObject({ holeChoice: 'front9', sideLdHoles: [null] });
+      publishGameMock.mockClear();
+    });
+  });
+
   it('«Shotgun-start» og «Nå» havner i utkastet, og «Klar?» sier «Nå, når du publiserer»', async () => {
     publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
     await renderWizard();

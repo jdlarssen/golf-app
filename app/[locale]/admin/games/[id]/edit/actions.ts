@@ -30,6 +30,7 @@ import {
 import { expectAffected, expectOne } from '@/lib/supabase/affectedRows';
 import { resolveTimeZone } from '@/lib/format/zoneTime';
 import { holeColumns, storedRoundHoles } from '@/lib/games/holeChoice';
+import { postedNineHoles } from '@/lib/games/postedNineHoles';
 import { parseSideTournamentFromFormData } from '@/lib/games/sideTournamentPayload';
 import { isMatchplayFamily, type GameMode } from '@/lib/scoring/modes/types';
 import { registrationSeatTeamSize } from '@/lib/games/teamFormatLimits';
@@ -204,12 +205,14 @@ async function updateGameInternal(
     sourceGameId: existing.source_game_id,
   };
   const teeIntervalAllowed = isStandaloneRound(links);
+  // #3198: a cup day's own stretch is kept, whatever the form posted.
+  const holeRule = storedRoundHoles(existing, existing.game_mode as GameMode, links);
   const payload = buildGameInsertPayload(formData, payloadMode, {
     clubScoped,
     repeatAllowed,
     teeIntervalAllowed,
-    // #3198: a cup day's own stretch is kept, whatever the form posted.
-    holeRule: storedRoundHoles(existing, existing.game_mode as GameMode, links),
+    holeRule,
+    nineHoles: await postedNineHoles(supabase, formData, holeRule),
   });
 
   if (payload.errorCode) {

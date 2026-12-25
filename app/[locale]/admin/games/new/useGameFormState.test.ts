@@ -3456,4 +3456,24 @@ describe('useGameFormState — «Hull» (#3198)', () => {
     const draft = wizardDraftFromState({ state: state.current, nameTouched: false });
     expect(setup(draft.values).current.holeChoice).toBe('back9');
   });
+
+  it('«Alle 18» in the draft wins over a nine the page filled in («Revansje», «Som sist»)', () => {
+    const prefill = { hole_rule: { kind: 'choice', choice: 'front9' } } as const;
+    const state = setup(prefill);
+    act(() => state.current.setHoleChoice('full'));
+    const draft = wizardDraftFromState({ state: state.current, nameTouched: false });
+    // As GameWizard seeds it: the draft over the page's own values, read back from storage.
+    const restored = JSON.parse(JSON.stringify(draft.values)) as typeof draft.values;
+    expect(setup({ ...prefill, ...restored }).current.holeChoice).toBe('full');
+  });
+
+  it('a player count the format does not fit empties the format, not the holes', () => {
+    const state = setup();
+    act(() => state.current.setHoleChoice('front9'));
+    act(() => state.current.setExpectedPlayerCount(3));
+    expect(state.current.formatChosen).toBe(false);
+    act(() => state.current.setExpectedPlayerCount(2));
+    act(() => state.current.handleModeChange('singles_matchplay'));
+    expect(state.current.holeChoice).toBe('front9');
+  });
 });

@@ -71,19 +71,25 @@ export function holeChoiceLabelKey(choice: HoleChoice, nineHoles: boolean): Hole
 /**
  * The choice that stands after a change of format or course: all 18 for a
  * format without the choice, and all 18 when the course does not offer it
- * («Siste ni» on a nine-hole course). «Første ni» is kept across courses.
+ * («Siste ni» on a nine-hole course). «Første ni» is kept across courses. While
+ * no format is chosen (`mode` null) the choice waits: a new player count can
+ * empty the format for a moment.
  */
 export function fitHoleChoice(
   choice: HoleChoice,
   { mode, nineHoles }: { mode: GameMode | null; nineHoles: boolean },
 ): HoleChoice {
-  if (mode === null || !modeHasHoleChoice(mode)) return DEFAULT_HOLE_CHOICE;
+  if (mode !== null && !modeHasHoleChoice(mode)) return DEFAULT_HOLE_CHOICE;
   return holeChoicesFor(nineHoles).includes(choice) ? choice : DEFAULT_HOLE_CHOICE;
 }
 
 /** The posted field → a choice. Anything unknown is all 18, so a bad field never fails the CHECK. */
 function parseHoleChoice(raw: unknown): HoleChoice {
-  return raw === 'front9' || raw === 'back9' ? raw : DEFAULT_HOLE_CHOICE;
+  return isHoleChoice(raw) ? raw : DEFAULT_HOLE_CHOICE;
+}
+
+function isHoleChoice(raw: unknown): raw is HoleChoice {
+  return raw === 'full' || raw === 'front9' || raw === 'back9';
 }
 
 /**
@@ -93,6 +99,12 @@ function parseHoleChoice(raw: unknown): HoleChoice {
 export type HoleRule =
   | { kind: 'choice'; choice: HoleChoice }
   | { kind: 'fixed'; range: HoleRange };
+
+/** A choice read back from a saved wizard draft. Storage is not trusted: null when the shape is wrong. */
+export function asChosenHoles(raw: unknown): HoleRule | null {
+  if (typeof raw !== 'object' || raw === null || !('kind' in raw) || !('choice' in raw)) return null;
+  return raw.kind === 'choice' && isHoleChoice(raw.choice) ? { kind: 'choice', choice: raw.choice } : null;
+}
 
 /** The rule for a round being made: its own round chooses, a cup match plays all 18. */
 export function newRoundHoles(links: RoundLinks): HoleRule {
@@ -132,11 +144,17 @@ export function holeRangeUnder(rule: HoleRule, mode: GameMode | null): HoleRange
 /**
  * The stretch a save stores, from the posted `hole_choice`. The field is only
  * read where the organiser decides; a form without it keeps the rule's choice.
+ * `nineHoles` is the course, from the database (`postedNineHoles`).
  */
-export function holeRangeForSave(raw: unknown, mode: GameMode, rule: HoleRule): HoleRange {
-  const posted: HoleRule =
-    rule.kind === 'choice' && raw != null ? { kind: 'choice', choice: parseHoleChoice(raw) } : rule;
-  return holeRangeUnder(posted, mode);
+export function holeRangeForSave(
+  raw: unknown,
+  mode: GameMode,
+  rule: HoleRule,
+  nineHoles = false,
+): HoleRange {
+  if (rule.kind !== 'choice') return holeRangeUnder(rule, mode);
+  const choice = raw != null ? parseHoleChoice(raw) : rule.choice;
+  return holeRangeUnder({ kind: 'choice', choice: fitHoleChoice(choice, { mode, nineHoles }) }, mode);
 }
 
 /**
@@ -150,9 +168,4 @@ export function holeColumns(range: HoleRange): {
   hole_segment: NamedSegment | 'range';
 } {
   return { hole_from: range.from, hole_to: range.to, hole_segment: segmentForRange(range) };
-}
-
-/** Whether a hole is one the round plays. */
-export function isHoleInRange(hole: number, range: HoleRange): boolean {
-  return hole >= range.from && hole <= range.to;
 }
