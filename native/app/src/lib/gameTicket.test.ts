@@ -149,6 +149,20 @@ describe('ticketHeaderLine', () => {
     expect(ticketHeaderLine(bundle)).toBe(expected);
   });
 
+  it.each([
+    ['første ni', { from: 1, to: 9 }, false, 'Gul tee · Matchplay · Første ni'],
+    ['siste ni', { from: 10, to: 18 }, false, 'Gul tee · Matchplay · Siste ni'],
+    ['de ni på en ni-hulls bane', { from: 1, to: 9 }, true, 'Gul tee · Matchplay · 9 hull'],
+    ['hele runden sier ingenting', { from: 1, to: 18 }, true, 'Gul tee · Matchplay'],
+  ])('#3198: hullene matchen går over, %s', (_case, holeRange, courseNineHoles, expected) => {
+    const bundle = bundleWith(
+      { gameMode: 'singles_matchplay', status: 'scheduled', holeRange },
+      [homePlayer({ userId: 'me' })],
+      { courseNineHoles },
+    );
+    expect(ticketHeaderLine(bundle)).toBe(expected);
+  });
+
   it('uten tee og ukjent format står det som finnes', () => {
     const bundle = { ...bundleWith({ gameMode: 'ukjent' }, []), teeBoxName: null };
     expect(ticketHeaderLine(bundle)).toBe('');
@@ -211,6 +225,27 @@ describe('ticketStrokes — DINE SLAG', () => {
     expect(
       ticketStrokes({ bundle, me: bundle.players[0], profileHcpIndex: 54, teamMode: false, teamHandicap: null }),
     ).toBe('32');
+  });
+
+  // #3198: 12,4 × 125/113 + (71,5 − 72) = 13,22 → 13 slag, ett på indeks 1–13.
+  // Indeksen er hullnummeret, så første ni har ni av dem og siste ni fire.
+  it.each([
+    ['første ni', { from: 1, to: 9 }, '9'],
+    ['siste ni', { from: 10, to: 18 }, '4'],
+    ['alle 18', { from: 1, to: 18 }, '13'],
+  ])('før start: slagene på hullene i matchen, %s', (_case, holeRange, expected) => {
+    const bundle = bundleWith(
+      {
+        gameMode: 'singles_matchplay',
+        modeConfig: { kind: 'singles_matchplay', team_size: 1, teams_count: 2 },
+        status: 'scheduled',
+        holeRange,
+      },
+      [homePlayer({ userId: 'me', courseHandicap: null, teamNumber: 1 })],
+    );
+    expect(
+      ticketStrokes({ bundle, me: bundle.players[0], profileHcpIndex: 12.4, teamMode: false, teamHandicap: null }),
+    ).toBe(expected);
   });
 
   it('lagkort i scramble før start: «—», ikke 0 — lagshandicapen finnes først når handicapene er frosset', () => {
