@@ -1,10 +1,12 @@
 // The questionnaire to a league's players as mail (#3044): «Hva syntes du om
 // Vinterligaen?», and the one reminder.
 //
-// It goes to every player who is away from Tørny, with a push device or not
+// It goes to the players who are away from Tørny, with a push device or not
 // (`lib/notifications/leagueSurveyNotices.ts`): an older app has no screen for
-// the questionnaire, and the button opens the web page. Best-effort there: a
-// failed mail is logged and never undoes the varsel.
+// the questionnaire, and the button opens the web page. It does not go to those
+// who have turned off «Månedsbrev og spørreskjema», and the footer and the
+// headers show the way out. Best-effort there: a failed mail is logged and
+// never undoes the varsel.
 //
 // Locale-aware (#594): the text comes from the `mail` catalog for the
 // recipient's locale, the deadline in Oslo time.
@@ -16,6 +18,7 @@ import { getMailTranslator, mailUrl, resolveMailLocale } from './i18n';
 import { sendMail } from './send';
 import { mailWordmarkHtml } from './wordmark';
 import { escapeHtml } from './escapeHtml';
+import { unsubscribeLink } from './unsubscribe';
 
 export type LeagueSurveyNotificationParams = {
   to: string;
@@ -23,12 +26,14 @@ export type LeagueSurveyNotificationParams = {
   playerFirstName: string | null;
   /** The varsel's own payload, so the mail and the inbox card never drift apart. */
   payload: NotificationPayload<'league_survey'>;
+  /** Signed for the recipient, for the link in the footer and the one-click headers. */
+  unsubToken: string;
   /** The recipient's locale. Defaults to Norwegian. */
   locale?: string | null;
 };
 
 export async function sendLeagueSurveyNotification(params: LeagueSurveyNotificationParams): Promise<void> {
-  const { to, playerFirstName, payload, locale } = params;
+  const { to, playerFirstName, payload, unsubToken, locale } = params;
   const loc = resolveMailLocale(locale);
   const t = await getMailTranslator(locale);
 
@@ -46,6 +51,12 @@ export async function sendLeagueSurveyNotification(params: LeagueSurveyNotificat
   // The same page the varsel opens.
   const path = notificationDestination({ kind: 'league_survey', payload }) ?? `/liga/${payload.league_id}`;
   const buttonUrl = mailUrl(locale, path);
+  const { url: unsubUrl, headers } = unsubscribeLink(unsubToken);
+  const profileUrl = mailUrl(locale, '/profile');
+  const footerHtml = t.markup('leagueSurvey.footerHtml', {
+    link: (c) => `<a href="${unsubUrl}" style="color:#1B4332;text-decoration:underline;">${c}</a>`,
+    profile: (c) => `<a href="${profileUrl}" style="color:#1B4332;text-decoration:underline;">${c}</a>`,
+  });
 
   const html = `<!DOCTYPE html><html lang="${loc}">
 <head>
@@ -83,7 +94,7 @@ export async function sendLeagueSurveyNotification(params: LeagueSurveyNotificat
               </a>
             </div>
             <p style="font-size:13px;color:#4A3F30;line-height:1.5;margin:32px 0 0;border-top:1px solid #E5E0D3;padding-top:24px;">
-              ${t('leagueSurvey.footer')}
+              ${footerHtml}
             </p>
           </td></tr>
         </table>
@@ -99,8 +110,10 @@ export async function sendLeagueSurveyNotification(params: LeagueSurveyNotificat
     `${body}\n\n` +
     `${t('leagueSurvey.privacy')}\n\n` +
     `${t('leagueSurvey.buttonText', { url: buttonUrl })}\n\n` +
-    `${t('leagueSurvey.footer')}\n\n` +
+    `${t('leagueSurvey.footerText1')}\n` +
+    `${t('leagueSurvey.footerText2', { url: unsubUrl })}\n` +
+    `${t('leagueSurvey.footerText3', { profileUrl })}\n\n` +
     `${t('common.footerTagline')}\n`;
 
-  await sendMail({ to, subject, html, text });
+  await sendMail({ to, subject, html, text, headers });
 }

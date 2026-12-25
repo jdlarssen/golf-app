@@ -13,6 +13,7 @@ import {
 } from '@/lib/league/leagueSurveyStore';
 import { canSendSurvey, LEAGUE_SURVEY, SURVEY_OPEN_DAYS } from '@/lib/league/survey';
 import { sendLeagueSurveyNotification } from '@/lib/mail/leagueSurveyNotification';
+import { signUnsubToken } from '@/lib/productUpdates/unsubscribeToken';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { chunkIds } from './inboxReads';
 import { notify } from './notify';
@@ -32,7 +33,8 @@ import type { NotificationPayload } from './types';
 // Unlike the round's messages, the mail goes to everyone who is away, with a
 // push device or not: an older app has no screen for the questionnaire, and the
 // link in the mail opens the web page. It does not go to whoever has turned off
-// mail about Tørny (`product_updates_unsubscribed_at`): they get the varsel only.
+// «Månedsbrev og spørreskjema» (`product_updates_unsubscribed_at`): they get the
+// varsel only.
 
 type AdminClient = ReturnType<typeof getAdminClient>;
 
@@ -275,11 +277,13 @@ async function mailAwayPlayers(
       user.email && user.product_updates_unsubscribed_at === null ? [{ ...user, email: user.email }] : [],
     );
     const results = await Promise.allSettled(
-      toMail.map((user) =>
+      // Async, so a token that cannot be signed stops that one mail only.
+      toMail.map(async (user) =>
         sendLeagueSurveyNotification({
           to: user.email,
           playerFirstName: firstName(user.name),
           payload,
+          unsubToken: signUnsubToken(user.id),
           locale: user.locale,
         }),
       ),
