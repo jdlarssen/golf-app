@@ -18,7 +18,7 @@
 //   POST { email } 200 { status: 'added' | 'sent' }
 //   400 invalid_email | disposable_email
 //   401 unauthorized · 403 forbidden · 404 not_found
-//   409 game_locked | game_full | invite_not_allowed
+//   409 game_locked | cup_roster_locked | game_full | invite_not_allowed
 //   429 rate_limited · 500 invite_failed
 //
 // **Her MÅ kroppen leses.** `remind.ts` og `withdrawSelf.ts` slipper unna fordi
@@ -47,6 +47,7 @@ export type InviteFailure =
   | 'invalid_email'
   | 'disposable_email'
   | 'game_locked'
+  | 'cup_roster_locked'
   | 'game_full'
   | 'invite_not_allowed'
   | 'rate_limited'
@@ -83,6 +84,7 @@ type BodyCode =
   | 'invalid_email'
   | 'disposable_email'
   | 'game_locked'
+  | 'cup_roster_locked'
   | 'game_full'
   | 'invite_not_allowed';
 
@@ -90,6 +92,7 @@ const BODY_CODES: Record<BodyCode, true> = {
   invalid_email: true,
   disposable_email: true,
   game_locked: true,
+  cup_roster_locked: true,
   game_full: true,
   invite_not_allowed: true,
 };

@@ -304,6 +304,8 @@ export function describeInviteFailure(reason: InviteFailure): string {
     // før start, så dette er et kappløp, ikke en vanlig vei.
     case 'game_locked':
       return 'Runden er i gang. Nå kan du ikke invitere flere.';
+    case 'cup_roster_locked':
+      return describeRosterFailure('cup-roster-locked');
     case 'game_full':
       return 'Formatet har ikke plass til flere spillere.';
     case 'invite_not_allowed':

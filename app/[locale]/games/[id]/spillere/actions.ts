@@ -8,6 +8,7 @@ import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import type { GameStatus } from '@/lib/games/status';
+import { inBundle } from '@/lib/games/roundBundle';
 import {
   expectedTeamSize,
   modeRequiresTeamNumber,
@@ -41,7 +42,8 @@ function detailPathFor(isAdmin: boolean, gameId: string): string {
  * Cup matches (tournament_id set) are refused for non-admins (#1937): a deleted
  * row leaves the side short and blocks auto-start (#1814). The organizer swaps
  * players on the cup instead. RLS enforces the same rule (0178) — the guard here
- * gives a predictable message instead of a silent 0-row delete.
+ * gives a predictable message instead of a silent 0-row delete. An admin is
+ * refused too when the match shares its round with others (#3174, `inBundle`).
  *
  * #2569: in a team format the team is read again after the delete, and the
  * status says what the withdrawal did (`teamSizeStatus`): the team now plays
@@ -72,16 +74,18 @@ export async function removePlayerFromGame(
 
   const { data: game } = await supabase
     .from('games')
-    .select('status, tournament_id, game_mode, mode_config')
+    .select('status, tournament_id, is_round_card, source_game_id, game_mode, mode_config')
     .eq('id', gameId)
     .single<{
       status: GameStatus;
       tournament_id: string | null;
+      is_round_card: boolean;
+      source_game_id: string | null;
       game_mode: GameMode;
       mode_config: unknown;
     }>();
   if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
-  if (game.tournament_id !== null && !ctx.isAdmin) {
+  if (game.tournament_id !== null && (!ctx.isAdmin || (await inBundle(supabase, gameId, game)))) {
     redirect({ href: `${detailPath}?error=cup_roster_locked`, locale });
   }
   if (game.status !== 'draft' && game.status !== 'scheduled') {

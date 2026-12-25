@@ -28,7 +28,9 @@ const STRANGER_TOKEN = 'token-fremmed';
 let db: {
   gameExists: boolean;
   status: string;
-  links: { is_round_card?: boolean; source_game_id?: string };
+  links: { is_round_card?: boolean; source_game_id?: string; tournament_id?: string };
+  /** The games that read this round's strokes. */
+  readers: { id: string }[];
   gameMode: string;
   teamSize: number | null;
   /** Ratings on the round's tee; `null` = the tee rates every category. */
@@ -48,6 +50,7 @@ function respond(op: QueryOp): QueryResponse {
   const value = (column: string) => op.filters.find((f) => f.column === column)?.value;
 
   if (op.table === 'games') {
+    if (value('source_game_id') === GAME_ID) return { data: db.readers };
     if (!db.gameExists || value('id') !== GAME_ID) return { data: null };
     if (op.columns === 'created_by, league_round_id') {
       return { data: { created_by: ORGANISER, league_round_id: null } };
@@ -142,15 +145,21 @@ beforeEach(() => {
     foreignThrows: false,
     active: [ORGANISER],
     writeShort: false,
+    readers: [],
     upserts: [],
   };
 });
 
 describe('the gate', () => {
-  it.each([{ is_round_card: true }, { source_game_id: 'card-1' }])(
-    'a cup group\'s scorecard or a match on it (%o) → 409 cup_roster_locked, nothing written (#3174)',
-    async (links) => {
+  it.each([
+    [{ is_round_card: true }, []],
+    [{ source_game_id: 'card-1' }, []],
+    [{ tournament_id: 'cup-1' }, [{ id: 'back-9' }]],
+  ])(
+    'a cup group\'s scorecard, a match on it or a round others read (%o, %o) → 409 cup_roster_locked, nothing written (#3174)',
+    async (links, readers) => {
       db.links = links;
+      db.readers = readers;
       expect(await post()).toEqual({ status: 409, body: { error: 'cup_roster_locked' } });
       expect(db.upserts).toHaveLength(0);
       const read = fake.ops.find((op) => op.table === 'games' && op.columns?.includes('mode_config'));

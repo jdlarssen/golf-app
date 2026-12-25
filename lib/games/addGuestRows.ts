@@ -1,5 +1,5 @@
 import 'server-only';
-import { bundleLock } from '@/lib/games/roundBundle';
+import { inBundle } from '@/lib/games/roundBundle';
 import { gameOrganiserAccess } from '@/lib/api/appAuth';
 import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
 import { expireGameCache } from '@/lib/games/expireGameCache';
@@ -110,7 +110,7 @@ export async function addGuestRowsCore({
   const admin = getAdminClient();
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select(`id, status, game_mode, mode_config, is_round_card, source_game_id, ${TEE_EMBED}`)
+    .select(`id, status, game_mode, mode_config, is_round_card, source_game_id, tournament_id, ${TEE_EMBED}`)
     .eq('id', gameId)
     .maybeSingle<{
       id: string;
@@ -119,6 +119,7 @@ export async function addGuestRowsCore({
       mode_config: { team_size?: number } | null;
       is_round_card: boolean;
       source_game_id: string | null;
+      tournament_id: string | null;
       tee_boxes: TeeBoxRatings | null;
     }>();
   if (gameError) {
@@ -127,7 +128,7 @@ export async function addGuestRowsCore({
   }
   if (!game) return { ok: false, reason: 'not_found' };
   if (game.status !== 'scheduled') return { ok: false, reason: 'game_locked' };
-  if (bundleLock(game)) return { ok: false, reason: 'cup_roster_locked' };
+  if (await inBundle(admin, gameId, game)) return { ok: false, reason: 'cup_roster_locked' };
 
   const ids = players.map((p) => p.user_id);
   const guestIds = await findGuestIds(ids);
