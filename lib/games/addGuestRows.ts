@@ -1,6 +1,7 @@
 import 'server-only';
 import { inBundle } from '@/lib/games/roundBundle';
 import { gameOrganiserAccess } from '@/lib/api/appAuth';
+import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { findGuestIds, type GuestTee } from '@/lib/games/createGuestPlayer';
@@ -184,7 +185,8 @@ export async function addGuestRowsCore({
       written: (written ?? []).length,
       error: writeError,
     });
-    return { ok: false, reason: 'db_players' };
+    // #3199: the minicup started after the status was read above.
+    return { ok: false, reason: isMiniCupRosterLocked(writeError) ? 'game_locked' : 'db_players' };
   }
 
   expireGameCache(gameId);

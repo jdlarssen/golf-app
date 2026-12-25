@@ -242,13 +242,16 @@ describe('createGuestPlayer', () => {
     expect(fake.gpInsertPayloads[0]!.accepted_at).toBeTruthy();
   });
 
-  it('roster-insert-feil → kompenserende deleteUser (cascade rydder users-raden)', async () => {
-    const fake = fakeAdmin({ gamePlayersInsertError: { message: 'rls says no' } });
+  it.each([
+    ['rls says no', 'guest_roster_insert_failed'],
+    ['mini_cup_roster_locked', 'game_locked'], // the minicup started meanwhile (0282)
+  ])('roster-insert-feil «%s» → %s og kompenserende deleteUser (cascade rydder users-raden)', async (message, error) => {
+    const fake = fakeAdmin({ gamePlayersInsertError: { message } });
     getAdminClientMock.mockReturnValue(fake.client);
 
     const res = await createGuestPlayer('game-1', PROFILE, CREATOR, { retryDelayMs: 0 });
 
-    expect(res).toEqual({ ok: false, error: 'guest_roster_insert_failed' });
+    expect(res).toEqual({ ok: false, error });
     expect(fake.deleteUser).toHaveBeenCalledWith('guest-uuid-1');
   });
 

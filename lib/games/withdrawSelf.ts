@@ -3,6 +3,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { notify } from '@/lib/notifications/notify';
 import { notifyOrganizerIfAllDelivered } from '@/lib/notifications/organizerNotices';
 import { displayNameForOthers } from '@/lib/users/displayName';
+import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { softWithdrawOpen } from '@/lib/games/softWithdrawRule';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { expireGameCache } from '@/lib/games/expireGameCache';
@@ -332,7 +333,8 @@ export async function withdrawSelf(
 
   if (deleteError) {
     console.error('[withdrawSelf] delete failed', deleteError);
-    return { ok: false, error: 'db_error' };
+    // #3199: the minicup started after the status was read above.
+    return { ok: false, error: isMiniCupRosterLocked(deleteError) ? 'game_locked' : 'db_error' };
   }
 
   // Slett også egen påmelding (cleanup), så gjenpåmelding er åpen. Best-effort:

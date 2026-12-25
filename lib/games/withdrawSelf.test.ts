@@ -384,7 +384,10 @@ describe('withdrawSelf', () => {
     );
   });
 
-  it('DB-feil ved DELETE → db_error', async () => {
+  it.each([
+    ['DB-feil ved DELETE', { code: '12345', message: 'sql crashed' }, 'db_error'],
+    ['minicupen startet i mellomtiden (0282)', { code: 'P0001', message: 'mini_cup_roster_locked' }, 'game_locked'],
+  ])('%s', async (_label, error, answer) => {
     adminMock = buildSupabaseMock([
       // 1) games
       {
@@ -402,12 +405,12 @@ describe('withdrawSelf', () => {
       // 3) egen påmeldingsrad — ingen
       { data: null, error: null },
       // 4) DELETE feiler
-      { data: null, error: { code: '12345', message: 'sql crashed' } },
+      { data: null, error },
     ]);
     const { withdrawSelf } = await import('./withdrawSelf');
 
     const result = await withdrawSelf(GAME_ID, USER_ID);
-    expect(result).toEqual({ ok: false, error: 'db_error' });
+    expect(result).toEqual({ ok: false, error: answer });
     expect(notifyMock).not.toHaveBeenCalled();
   });
 

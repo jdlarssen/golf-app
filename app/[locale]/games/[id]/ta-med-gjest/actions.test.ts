@@ -303,7 +303,7 @@ describe('bringGuest — the writes', () => {
 });
 
 describe('removeBroughtGuest', () => {
-  function setupRemove(row: Record<string, unknown> | null) {
+  function setupRemove(row: Record<string, unknown> | null, seatError: { message: string } | null = null) {
     serverMock = buildSupabaseMock([]);
     (serverMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: { id: HOST } } });
     const mock = buildSupabaseMock([], {}, {
@@ -312,7 +312,7 @@ describe('removeBroughtGuest', () => {
           { data: row, error: null },
           { data: [{ id: REQ }], error: null },
         ],
-        game_players: [{ data: [{ user_id: GUEST }], error: null }],
+        game_players: [seatError ? { data: null, error: seatError } : { data: [{ user_id: GUEST }], error: null }],
       },
     });
     adminMock = Object.assign(mock, {
@@ -354,6 +354,20 @@ describe('removeBroughtGuest', () => {
     setupRemove(r);
     expect(await remove()).toBe(`/games/${GAME}/ta-med-gjest?error=not_your_guest`);
     expect(writes()).toEqual([]);
+  });
+
+  it.each([
+    ['sql crashed', 'db_error'],
+    ['mini_cup_roster_locked', 'game_locked'], // the minicup started meanwhile (0282)
+  ])('a seat delete that fails with «%s» → %s, and the request is put back', async (message, code) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    setupRemove(row(), { message });
+    expect(await remove()).toBe(`/games/${GAME}/ta-med-gjest?error=${code}`);
+    expect(writes().map((c) => [c.table, c.method])).toEqual([
+      ['game_registration_requests', 'update'],
+      ['game_players', 'delete'],
+      ['game_registration_requests', 'update'],
+    ]);
   });
 
   it('the host\'s own guest: the request is withdrawn by the host, then the seat goes', async () => {
