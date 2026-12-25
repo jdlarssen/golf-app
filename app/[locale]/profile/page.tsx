@@ -139,11 +139,11 @@ export default async function ProfilePage({
               <ThemeSwitcher />
             </div>
             <InstallButton />
-            {/* #2263, eiersvar 16: «Månedsbrev og spørreskjema» står her, rett over push-varslene. */}
+            {/* #2263, eiersvar 16: «Månedsbrev og spørreskjema på e-post» står her, rett over push-varslene. */}
             <Suspense fallback={null}>
               <MonthlyDigestSetting />
             </Suspense>
-            {/* #2561: AI-tekstene, under «Månedsbrev og spørreskjema». */}
+            {/* #2561: AI-tekstene, under «Månedsbrev og spørreskjema på e-post». */}
             <Suspense fallback={null}>
               <AiConsentSetting />
             </Suspense>
@@ -383,7 +383,7 @@ async function VennerCard() {
 }
 
 /**
- * The «Månedsbrev og spørreskjema» row in «App» (#2263, #3044). Reads the opt-in from the same
+ * The «Månedsbrev og spørreskjema på e-post» row in «App» (#2263, #3044). Reads the opt-in from the same
  * cached profile row as the form. A failed read goes to the error boundary
  * (#1392): a switch shown in the wrong state would misreport consent.
  */

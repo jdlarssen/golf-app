@@ -667,8 +667,8 @@
         "dark": "Dark"
       }
     },
-    "monthlyDigestTitle": "Monthly digest and questionnaires",
-    "monthlyDigestSubtitle": "Emails about what's new in Tørny, and questions when a league is over",
+    "monthlyDigestTitle": "Monthly digest and questionnaires by email",
+    "monthlyDigestSubtitle": "You always get questionnaires about leagues in Tørny.",
     "monthlyDigestAriaLabel": "Monthly digest and questionnaires by email",
     "monthlyDigestFailed": "Couldn't save — try again.",
     "data": {
@@ -7498,7 +7498,7 @@
       "legalBasisAccount": "<term>Account, games, strokes, results and spots you save at the green.</term> We need the data to provide the service you have asked for. The basis is our agreement with you (GDPR Article 6(1)(b)).",
       "legalBasisNotifications": "<term>Notifications by email, in the browser and on the phone.</term> They are part of the same service, so the basis is also the agreement (Article 6(1)(b)). You can turn off notifications in the browser and on the phone in your profile.",
       "legalBasisPayment": "<term>Entry fee.</term> The organiser sets the amount, enters the Vipps number or payment link and ticks who has paid. The payment happens outside Tørny, straight to the organiser. Tørny does not receive money and does not see the payment. We need the information to give you the service you asked for, so the basis is the agreement (Article 6(1)(b)). The same goes for the Vipps number you enter as an organiser.",
-      "legalBasisDigest": "<term>Monthly digest and questionnaires by email.</term> News about Tørny, and questions when a league you are in is over. The basis is legitimate interest (Article 6(1)(f)) in telling you what is new and hearing what we can do better, and you can say no at any time under \"Monthly digest and questionnaires\" in your profile on the website, or with the unsubscribe link in the email.",
+      "legalBasisDigest": "<term>Monthly digest and questionnaires by email.</term> News about Tørny, and questions when a league you are in is over. The basis is legitimate interest (Article 6(1)(f)) in telling you what is new and hearing what we can do better, and you can say no at any time under \"Monthly digest and questionnaires by email\" in your profile on the website, or with the unsubscribe link in the email.",
       "legalBasisAi": "<term>Round reports and the cavalcade.</term> Your name and nickname only go to the language model if you have said yes, and then together with your results. The basis for that is your consent (Article 6(1)(a)), and you can withdraw it at any time under \"Personvern og konto\" in the app or \"AI texts about me\" in your profile on the website. A guest player has no account and cannot answer. The guest's name and results therefore go to the language model without consent. The basis is legitimate interest (Article 6(1)(f)) in the story of the round being able to mention everyone who played. The guest or the organiser can object by writing to us. The guest is then not named in new texts. If the guest gets a regular account, the guest's own answer applies. Numbers without a name can still go to the language model when you have not said yes: the placings in a game you played in, the result of a team you played on, and numbers from rounds you played with someone who has said yes, when that player gets their cavalcade. The basis for the numbers is legitimate interest (Article 6(1)(f)) in the report and the cavalcade being right for the other players. You can object to it by writing to us. Texts that have already been written stay as they are.",
       "legalBasisInvitations": "<term>Invitations.</term> When someone invites you to a game or a club, we store the email address the invitation goes to. The basis is legitimate interest (Article 6(1)(f)) in bringing the players together. The invitation stays until the game or club is deleted, until it is withdrawn, until you delete your account, or until you ask us to delete it.",
       "legalBasisGuests": "<term>Guest players.</term> An organiser can add a player without an account, with name, handicap and the tee the player plays from. Gender and player category are read from the tee. If the organiser sends the result to the guest, we store the email address it goes to on the guest profile. The basis is legitimate interest (Article 6(1)(f)) in being able to play with people who have no account. The data, including the email address, stays until the administrator deletes the guest player, until the guest signs in and the profile becomes a regular account, or until the guest or the organiser asks us to delete it. The name and results can also appear in the round report and the cavalcade, see \"Round reports and the cavalcade\" above.",
@@ -7543,7 +7543,7 @@
       "keptItem3": "Courses, games, cups, leagues and clubs you have set up. They stay without your name for as long as they exist in Tørny.",
       "keptItem4": "Your name in notifications to other players, in round reports, in other players' cavalcades and in the log of what you have done as an organiser is replaced with \"Slettet bruker\". Sometimes we remove the whole text instead. We find the name by search, so a text that spells the name differently from your profile can remain.",
       "keptItem6": "The ideas you have sent in are also open posts on GitHub, without your name. The copies there stay after the account is deleted.",
-      "keptItem5": "If you have played, or made something others still use, some times stay with no time limit and without your name: when the account was created, when the profile was completed, when your handicap was last updated, when you unsubscribed from the monthly digest and questionnaires (if you had not, the deletion time is stored there) and when the account was deleted.",
+      "keptItem5": "If you have played, or made something others still use, some times stay with no time limit and without your name: when the account was created, when the profile was completed, when your handicap was last updated, when you unsubscribed from the monthly digest and questionnaires by email (if you had not, the deletion time is stored there) and when the account was deleted.",
       "blockedHeading": "When the account cannot be deleted yet",
       "blockedIntro": "Tørny stops the deletion in these cases:",
       "blockedItem1": "You are organising a game that is in progress or scheduled, or a cup or league that has not finished. Finish it first. A scheduled game can be removed with \"Delete game\".",
@@ -7695,10 +7695,11 @@
       "privacy": "Your answers are stored without your name. We read them when the questionnaire has closed, and only if at least 3 have answered.",
       "button": "Answer the questions",
       "buttonText": "Answer the questions: {url}",
-      "footerHtml": "You're receiving this email because you're in the league. <link>Unsubscribe from the monthly digest and questionnaires</link>, or manage it from your <profile>profile</profile>.",
+      "footerHtml": "You're receiving this email because you're in the league. <link>Unsubscribe from the monthly digest and questionnaires by email</link>, or manage it from your <profile>profile</profile>. You always get questionnaires about leagues in Tørny.",
       "footerText1": "You're receiving this email because you're in the league.",
-      "footerText2": "Unsubscribe from the monthly digest and questionnaires: {url}",
-      "footerText3": "Or manage it from your profile: {profileUrl}"
+      "footerText2": "Unsubscribe from the monthly digest and questionnaires by email: {url}",
+      "footerText3": "Or manage it from your profile: {profileUrl}",
+      "footerText4": "You always get questionnaires about leagues in Tørny."
     },
     "missingScoreReminder": {
       "subject": "You have no score on {holeCount, plural, one {hole} other {holes}} {holes} in {gameName}",
@@ -7816,10 +7817,11 @@
       "salutationNamed": "Hi {name}!",
       "salutationGeneric": "Hi!",
       "intro": "Here's what was new in Tørny in {periodLabel}:",
-      "footerHtml": "You're receiving this because you're on Tørny. <link>Unsubscribe from the monthly digest and questionnaires</link>, or manage it from your <profile>profile</profile>.",
+      "footerHtml": "You're receiving this because you're on Tørny. <link>Unsubscribe from the monthly digest and questionnaires by email</link>, or manage it from your <profile>profile</profile>. You always get questionnaires about leagues in Tørny.",
       "footerText1": "You're receiving this because you're on Tørny.",
-      "footerText2": "Unsubscribe from the monthly digest and questionnaires: {url}",
-      "footerText3": "Or manage it from your profile: {profileUrl}"
+      "footerText2": "Unsubscribe from the monthly digest and questionnaires by email: {url}",
+      "footerText3": "Or manage it from your profile: {profileUrl}",
+      "footerText4": "You always get questionnaires about leagues in Tørny."
     },
     "gameFinished": {
       "subject": "The results are in — {gameName}",
@@ -9028,7 +9030,7 @@
   },
   "adminLeagueSurvey": {
     "pageTitle": "Questionnaire",
-    "sendBody": "{count, plural, one {The player gets a notification} other {All # players get a notification}}. Those who are not in Tørny right now get an email too. Those who have turned off “Monthly digest and questionnaires” get the notification only. The questionnaire is open for {days} days.",
+    "sendBody": "{count, plural, one {The player gets a notification} other {All # players get a notification}}. Those who are not in Tørny right now get an email too. Those who have turned off “Monthly digest and questionnaires by email” get the notification only. The questionnaire is open for {days} days.",
     "sendButton": "Send to {count, plural, one {# player} other {# players}}",
     "sending": "Sending",
     "sendingNow": "The notifications are being sent now. Reload the page in two minutes.",

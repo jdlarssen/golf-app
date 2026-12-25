@@ -33,7 +33,7 @@ import type { NotificationPayload } from './types';
 // Unlike the round's messages, the mail goes to everyone who is away, with a
 // push device or not: an older app has no screen for the questionnaire, and the
 // link in the mail opens the web page. It does not go to whoever has turned off
-// «Månedsbrev og spørreskjema» (`product_updates_unsubscribed_at`): they get the
+// «Månedsbrev og spørreskjema på e-post» (`product_updates_unsubscribed_at`): they get the
 // varsel only.
 
 type AdminClient = ReturnType<typeof getAdminClient>;

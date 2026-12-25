@@ -147,7 +147,8 @@ export async function sendProductUpdateDigest(
     `---\n` +
     `${t('productUpdate.footerText1')}\n` +
     `${t('productUpdate.footerText2', { url: unsubUrl })}\n` +
-    `${t('productUpdate.footerText3', { profileUrl })}\n`;
+    `${t('productUpdate.footerText3', { profileUrl })}\n` +
+    `${t('productUpdate.footerText4')}\n`;
 
   await sendMail({
     to,

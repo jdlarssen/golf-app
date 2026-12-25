@@ -30,6 +30,8 @@ import { GET, POST } from './route';
 
 /** The switch on Profil (#3044): the page calls the choice by the same name. */
 const CHOICE = no.profile.monthlyDigestTitle.toLowerCase();
+/** …and says that the questionnaire itself still comes. */
+const STILL = no.profile.monthlyDigestSubtitle;
 
 const USER_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -71,6 +73,7 @@ describe('product-update unsubscribe — a GET never writes (audit 20.11)', () =
     expect(html).toContain('<form method="post" action="/api/unsubscribe/product-update?token=tok">');
     expect(html).toContain('<input type="hidden" name="page" value="1">');
     expect(html).toContain(`Vil du melde deg av ${CHOICE}?`);
+    expect(html).toContain(STILL);
     expect(html).not.toContain('Du er meldt av');
     expect(adminMock.from).not.toHaveBeenCalled();
   });
@@ -97,7 +100,9 @@ describe('product-update unsubscribe — the users write must hit the row (#2054
     adminMock = buildSupabaseMock([{ data: [{ id: USER_ID }], error: null }]);
     const res = await POST(buttonPost());
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain(`Du er meldt av ${CHOICE}`);
+    const html = await res.text();
+    expect(html).toContain(`Du er meldt av ${CHOICE}`);
+    expect(html).toContain(STILL);
     expect(adminMock.__fromCalls.map((c) => c.method)).toEqual(['update', 'eq', 'select']);
   });
 

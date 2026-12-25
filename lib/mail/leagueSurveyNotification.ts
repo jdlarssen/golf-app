@@ -4,7 +4,7 @@
 // It goes to the players who are away from Tørny, with a push device or not
 // (`lib/notifications/leagueSurveyNotices.ts`): an older app has no screen for
 // the questionnaire, and the button opens the web page. It does not go to those
-// who have turned off «Månedsbrev og spørreskjema», and the footer and the
+// who have turned off «Månedsbrev og spørreskjema på e-post», and the footer and the
 // headers show the way out. Best-effort there: a failed mail is logged and
 // never undoes the varsel.
 //
@@ -112,7 +112,8 @@ export async function sendLeagueSurveyNotification(params: LeagueSurveyNotificat
     `${t('leagueSurvey.buttonText', { url: buttonUrl })}\n\n` +
     `${t('leagueSurvey.footerText1')}\n` +
     `${t('leagueSurvey.footerText2', { url: unsubUrl })}\n` +
-    `${t('leagueSurvey.footerText3', { profileUrl })}\n\n` +
+    `${t('leagueSurvey.footerText3', { profileUrl })}\n` +
+    `${t('leagueSurvey.footerText4')}\n\n` +
     `${t('common.footerTagline')}\n`;
 
   await sendMail({ to, subject, html, text, headers });
