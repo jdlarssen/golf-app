@@ -19,8 +19,7 @@
 --    9  P has answered, and L closes                     → already_answered
 --   10  answers that are not an object                   → 23514, and
 --   11  …no receipt is left behind (one transaction)
---   12  the receipt is unique per player and league (what two sends at once
---       meet: the second waits on this key and then finds it taken)
+--   12  the receipt is unique per player and league
 -- A direct request as a signed-in player:
 --   13  P reads the answers                              → 42501
 --   14  P reads the questionnaire row                    → 42501
@@ -44,7 +43,7 @@
 --   35  P's account is deleted: the receipt goes
 --   36  …the answer stays
 -- The two ways past the first check:
---   37  M's other answer lands between the check and the receipt → already_answered
+--   37  a receipt lands between the check and the insert → already_answered
 --   38  …and leaves one receipt and one answer
 --   39  M is removed from the league and answers         → not_participant
 -- The last answer (P has deleted the account, and a guest is in the league):
@@ -54,6 +53,22 @@
 --   43  …both answers are there, as they were written
 --   44  …and both rows were written at the same time
 --   45  with 20 answers more, the next one leaves them in another order
+-- Who can answer is who is counted, in a questionnaire that is open:
+--   46  P's account is deleted, the row in the league is not → not_participant
+--   47  a guest in the league answers                    → not_participant
+--   48  …46-47 wrote nothing
+-- The rights themselves (as_service() is postgres, so the cases above say
+-- nothing about service_role):
+--   49  service_role reads and writes the three tables
+--   50  anon and authenticated have one right: authenticated reads receipts
+--   51  only service_role runs submit_league_survey
+-- Deletion:
+--   52  a player is deleted for good: the receipt goes, the answers stay
+--   53  the league is deleted: the questionnaire, receipts and answers go
+--
+-- VERIFICATION GAP: what needs two sessions is not run here. A second send that
+-- waits for the first (already_answered, never closed), and an answer that waits
+-- for anonymize_user (not_participant), both rest on the lock on the player's row.
 --
 -- Every probe and its check are separate statements (#1910).
 -- Run via: supabase test db (see supabase/tests/README.md)
@@ -63,7 +78,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(45);
+select plan(53);
 
 \ir fixtures/rls_helpers.psql
 
@@ -240,9 +255,9 @@ select is(
 -- ═════════════════════════════════════════════════════════════════════════════
 -- The two ways past the first check
 -- ═════════════════════════════════════════════════════════════════════════════
--- Two sends at once cannot be run in one session. The trigger puts the other
--- send's receipt in after the check and before the insert, which is what the
--- slower of the two meets.
+-- The lock on the player's row keeps two sends apart. The trigger puts a receipt
+-- in after the check and before the insert all the same, to show that the
+-- primary key holds without the lock.
 savepoint race;
 create function torny_rls.ls_other_send() returns trigger language plpgsql as $$
   begin
@@ -257,9 +272,9 @@ create trigger ls_other_send before insert on public.league_survey_receipts
 delete from public.league_survey_answers where league_id = torny_rls.ls_open();
 select is(
   public.submit_league_survey(torny_rls.ls_open(), torny_rls.flightmate_id(), '{"league_satisfaction": 5}'),
-  'already_answered', 'case 37: the slower of two sends at once is refused');
+  'already_answered', 'case 37: a receipt that is there already is never answered over');
 select is(torny_rls.ls_counts(torny_rls.ls_open()), '1/1',
-  'case 38: the slower send left neither a receipt nor an answer');
+  'case 38: …and the refused send left neither a receipt nor an answer');
 rollback to savepoint race;
 
 delete from public.league_players
@@ -309,6 +324,59 @@ select isnt(
     where league_id = torny_rls.ls_open() and id::text like '00000000-0000-4000-a000-3044000001%'),
   (select string_agg(i::text, ',' order by i) from generate_series(1, 20) i),
   'case 45: the answers are mixed when a new one comes');
+
+-- ═════════════════════════════════════════════════════════════════════════════
+-- Who can answer is who is counted
+-- ═════════════════════════════════════════════════════════════════════════════
+-- P's account was deleted before case 35. The league is finished, so the row in
+-- league_players is still there. Open again: closed is not why they are refused.
+insert into public.league_players (league_id, user_id) values (torny_rls.ls_open(), torny_rls.withdrawn_id());
+update public.users set is_guest = true where id = torny_rls.withdrawn_id();
+update public.league_surveys set closes_at = now() + interval '1 day' where league_id = torny_rls.ls_open();
+select is(
+  public.submit_league_survey(torny_rls.ls_open(), torny_rls.active_id(), '{"league_satisfaction": 5}'),
+  'not_participant', 'case 46: a deleted account CANNOT answer, though the league keeps its row');
+select is(
+  public.submit_league_survey(torny_rls.ls_open(), torny_rls.withdrawn_id(), '{"league_satisfaction": 5}'),
+  'not_participant', 'case 47: a guest CANNOT answer');
+select is(torny_rls.ls_counts(torny_rls.ls_open()), '2/21', 'case 48: the refused answers wrote nothing');
+
+-- ═════════════════════════════════════════════════════════════════════════════
+-- The rights themselves
+-- ═════════════════════════════════════════════════════════════════════════════
+create function torny_rls.ls_rights(p_roles text[], p_rights text[]) returns text
+  language sql as $$
+    select string_agg(r || ' ' || t || ' ' || p, ', ' order by r, t, p)
+      from unnest(p_roles) r,
+           unnest(array['league_surveys', 'league_survey_receipts', 'league_survey_answers']) t,
+           unnest(p_rights) p
+     where has_table_privilege(r, 'public.' || t, p)
+  $$;
+select is(
+  array_length(string_to_array(
+    torny_rls.ls_rights(array['service_role'], array['SELECT', 'INSERT', 'UPDATE', 'DELETE']), ', '), 1),
+  12, 'case 49: service_role reads and writes the three tables');
+select is(
+  torny_rls.ls_rights(array['anon', 'authenticated'],
+    array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']),
+  'authenticated league_survey_receipts SELECT',
+  'case 50: a signed-in player may read receipts, and that is all anyone else may');
+select is(
+  (select string_agg(r, ', ' order by r) from unnest(array['anon', 'authenticated', 'service_role']) r
+    where has_function_privilege(r, 'public.submit_league_survey(uuid, uuid, jsonb)', 'EXECUTE')),
+  'service_role', 'case 51: only service_role runs submit_league_survey');
+
+-- ═════════════════════════════════════════════════════════════════════════════
+-- Deletion
+-- ═════════════════════════════════════════════════════════════════════════════
+delete from auth.users where id = torny_rls.outsider_id();
+select is(torny_rls.ls_counts(torny_rls.ls_open()), '1/21',
+  'case 52: a deleted player takes the receipt along, and leaves the answers');
+delete from public.leagues where id = torny_rls.ls_open();
+select is(
+  torny_rls.ls_counts(torny_rls.ls_open()) || ' '
+    || (select count(*) from public.league_surveys where league_id = torny_rls.ls_open())::text,
+  '0/0 0', 'case 53: a deleted league takes the questionnaire, the receipts and the answers along');
 
 select * from finish();
 
