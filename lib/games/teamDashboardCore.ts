@@ -880,6 +880,7 @@ type CaptainRequestRow = {
  *    The organiser placed them, and an old invitation holds no seat here.
  *  - `onTeam`: everyone else with the captain's team number (#3192). They hold
  *    a seat, whatever their request says, and also without one.
+ *  - `seated`: everyone on the roster, whatever the team.
  */
 async function readTeamSeats(
   admin: ReturnType<typeof getAdminClient>,
@@ -887,7 +888,7 @@ async function readTeamSeats(
   captainUserId: string | null,
   memberUserIds: string[],
 ): Promise<
-  | { ok: true; elsewhere: Set<string>; onTeam: string[] }
+  | { ok: true; elsewhere: Set<string>; onTeam: string[]; seated: Set<string> }
   | { ok: false; error: { message?: string } }
 > {
   const { data, error } = await admin
@@ -911,7 +912,7 @@ async function readTeamSeats(
       : (data ?? [])
           .filter((p) => p.team_number === teamNumber && p.withdrawn_at === null && p.user_id !== captainUserId)
           .map((p) => p.user_id);
-  return { ok: true, elsewhere, onTeam };
+  return { ok: true, elsewhere, onTeam, seated: new Set(seatByUser.keys()) };
 }
 
 /**
@@ -1112,6 +1113,7 @@ export async function loadTeamDashboard(
       isGuest: usersById.get(r.user_id)?.isGuest ?? true,
       ...(wasTurnedDown(r) ? { turnedDown: true as const } : {}),
       ...(seatOnly.has(r.user_id) ? { seatOnly: true as const } : {}),
+      ...(seats.seated.has(r.user_id) ? { hasSeat: true as const } : {}),
     })),
   };
 }

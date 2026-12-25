@@ -59,11 +59,11 @@ function renderTeam(
       picker={mode === 'captain' ? { friends: [INGRID], friendLinkPath: null } : null}
       captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved' }}
       members={[
-        { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false },
+        { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false, hasSeat: true },
         { requestId: 'req-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'pending', isGuest: false },
         { requestId: 'req-per', userId: 'u-per', displayName: 'Per Hansen', status: 'rejected', isGuest: false, ...over.per },
         // #2607: a guest can never be captain.
-        { requestId: 'req-gjest', userId: 'u-gjest', displayName: 'Gunn Gjest', status: 'approved', isGuest: true },
+        { requestId: 'req-gjest', userId: 'u-gjest', displayName: 'Gunn Gjest', status: 'approved', isGuest: true, hasSeat: true },
       ]}
     />,
   );

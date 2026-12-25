@@ -51,8 +51,11 @@ describe('teamPageModel', () => {
 
   it.each([
     [{ status: 'pending', isGuest: false }, ['resend', 'remove']],
-    [{ status: 'approved', isGuest: false }, ['transfer', 'remove']],
-    [{ status: 'approved', isGuest: true }, ['remove']],
+    [{ status: 'approved', isGuest: false, hasSeat: true }, ['transfer', 'remove']],
+    // #3192: said yes, but waits off the list for the organiser (0228 refuses).
+    [{ status: 'approved', isGuest: false }, ['remove']],
+    [{ status: 'approved', isGuest: true, hasSeat: true }, ['remove']],
+    [{ status: 'approved', isGuest: false, hasSeat: true, seatOnly: true }, []],
     [{ status: 'rejected', isGuest: false }, []],
     [{ status: 'withdrawn', isGuest: false }, []],
   ] as const)('menu for %j is %j', (member, actions) => {
