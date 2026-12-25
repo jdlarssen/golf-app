@@ -5,6 +5,8 @@ import type { Mock } from 'vitest';
 // IMPORTANT: mocks must be declared before importing the component under test.
 // Dexie and the sync worker are system boundaries; `isBlockingItem` is our own
 // logic and stays REAL so the render test proves the wiring, not a stub.
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: vi.fn() }));
 vi.mock('@/lib/sync/db', () => ({
   localDb: { syncQueue: { filter: vi.fn() }, teeShotQueue: { filter: vi.fn() } },
@@ -14,7 +16,7 @@ vi.mock('@/lib/sync/syncWorker', () => ({
   getLastDrainAt: vi.fn(() => null),
 }));
 
-import { act } from 'react';
+import { act, Suspense, use, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { REFUSED_WRITE_ERROR } from '@/lib/sync/classifyError';
 import { localDb, type SyncQueueItem, type TeeShotQueueItem } from '@/lib/sync/db';
@@ -31,8 +33,7 @@ import { SubmitForm } from './SubmitForm';
  * #2661: og av en markør som ikke er valgt i en simulatorliga. #2814: og
  * markørlinja står bare der siden sender den.
  *
- * `@/i18n/navigation` og `next-intl` er globalt mocket i `vitest.setup.ts`
- * (ekte no.json), så verken router-stub eller provider gjentas her.
+ * `next-intl` er globalt mocket i `vitest.setup.ts` (ekte no.json).
  */
 
 const useLiveQueryMock = useLiveQuery as unknown as Mock;
@@ -197,6 +198,35 @@ describe('SubmitForm', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // #3174: the queue settles a refused stroke too, and then the page still shows
+  // the number that did not count.
+  it('når køen er avgjort, åpner «Lever» først når siden er lest på nytt', async () => {
+    let arrive = () => {};
+    const reread = new Promise<string>((resolve) => { arrive = () => resolve('nytt kort'); });
+    function Page() {
+      const [card, setCard] = useState<Promise<string> | null>(null);
+      refresh.mockImplementation(() => setCard(reread));
+      return (
+        <Suspense>
+          <SubmitForm submitAction={vi.fn()} missingHoles={0} blockingGameIds={['g1']} />
+          {card && use(card)}
+        </Suspense>
+      );
+    }
+    setQueue([qItem('g1:u1:7')]);
+    const { rerender } = render(<Page />);
+    expect(refresh).not.toHaveBeenCalled();
+
+    setQueue([]);
+    await act(async () => rerender(<Page />));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('submit-scorecard')).toBeDisabled();
+
+    await act(async () => { arrive(); await reread; });
+    expect(screen.getByText('nytt kort')).toBeInTheDocument();
+    expect(screen.getByTestId('submit-scorecard')).toBeEnabled();
   });
 
   // #2666: the marker list is the whole league. Six rows, a search over

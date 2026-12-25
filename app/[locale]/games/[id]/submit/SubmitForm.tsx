@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRouter } from '@/i18n/navigation';
@@ -142,7 +142,10 @@ export function SubmitForm({
       ? undefined
       : pendingStrokes + pendingTeeShots;
   const syncing = pendingCount !== undefined && pendingCount > 0;
-  const blocked = pendingCount === undefined || syncing;
+  // The refresh below reads the card again after the queue has settled, so
+  // «Lever» waits for the numbers it is about.
+  const [refreshing, startRefresh] = useTransition();
+  const blocked = pendingCount === undefined || syncing || refreshing;
 
   // Kick a drain as soon as the review screen mounts so any strokes entered
   // offline reach the server before the card can be frozen by submit. Still
@@ -170,7 +173,7 @@ export function SubmitForm({
       wasPending.current = true;
     } else if (wasPending.current) {
       wasPending.current = false;
-      router.refresh();
+      startRefresh(() => router.refresh());
     }
   }, [syncing, router]);
 
