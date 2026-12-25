@@ -7307,6 +7307,7 @@
       "teamDashNotFound": "Fant ikke laget eller medspilleren.",
       "teamDashGameLocked": "Spillet er startet — endringer er ikke tillatt lenger.",
       "teamDashSignupClosed": "Påmeldingen er stengt. Arrangøren gjør de siste justeringene.",
+      "teamDashNotPending": "Invitasjonen er alt avgjort. Siden viser hvordan det står nå.",
       "teamDashTeamUnknown": "Vi fant ikke laget ditt — spør kapteinen om en laginvitasjon, eller registrer eget lag.",
       "teamDashDbError": "Klarte ikke å fullføre handlingen. Prøv igjen om litt.",
       "teamDashNotApproved": "Bare en lagkamerat som står på spillerlisten, kan bli kaptein.",

@@ -190,13 +190,13 @@ export function slotResultLabel(result: AppTeamSlotResult): string {
 }
 
 /**
- * Feilene skjemaet og svaret viser. `game_locked`, `signup_closed` og `not_found` viser
+ * Feilene skjemaet og svaret viser. `game_locked`, `signup_closed`, `not_found` og `not_pending` viser
  * de ikke: der spør skjermen på nytt og viser det som gjelder nå. `game_full` står
  * (#2840): står skjemaet også etter ny henting, skal trykket ikke ende i ingenting.
  */
 export type TeamSignupFailureWithText = Exclude<
   TeamSignupFailure,
-  'game_locked' | 'signup_closed' | 'not_found'
+  'game_locked' | 'signup_closed' | 'not_found' | 'not_pending'
 >;
 
 /** Koden går uttømmende: en ny kode faller på `tsc`. */
