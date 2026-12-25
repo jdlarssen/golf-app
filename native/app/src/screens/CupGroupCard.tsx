@@ -13,9 +13,11 @@ import type { LinkStroke } from '../../../../lib/scoringLink/linkGroup';
 import { Card, OutlinedButton, PageHead, Pills, text } from '../components/cup/round/parts';
 import { SpecificValueSheet } from '../components/hole/SpecificValueSheet';
 import { kickerHeader } from '../components/KickerHeader';
+import { SyncBanner } from '../components/sync/SyncBanner';
 import { Tap } from '../components/Tap';
 import type { LocalScore } from '../data/db';
 import { fetchScoringLinks } from '../data/scoringLinks';
+import { onStrokeReplaced } from '../data/strokeReplaced';
 import { drainQueue } from '../data/syncWorker';
 import { writeScore } from '../data/writeScore';
 import { cardTitle, GROUP_CARD_TEXT, legendLine, teamBallLegend, LINKS_TEXT, submittedLine } from '../lib/cupLinksCopy';
@@ -87,6 +89,8 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
     }, [loadMarks]),
   );
   useOnResume(loadMarks);
+  // Et slag ble avvist: noen kan ha levert siden sist, så låsen leses på nytt.
+  useEffect(() => onStrokeReplaced(gameId, () => void refresh()), [gameId, refresh]);
 
   // Tallene er levende, merkene hentes. Kommer det et slag som kan være lenkens, hentes
   // merkene på nytt. Lenken lagrer i spillerens eget navn, så bare et slag arrangøren førte
@@ -161,8 +165,9 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
     return parForPlayer({ mens: hole.parMens, ladies: hole.parLadies, juniors: hole.parJuniors }, player.teeGender as ScoringGender);
   };
   const canWrite = (at: { userId: string; hole: number }) => {
-    const owners = sharedOn(at.hole) ? (teamOf(at.userId)?.memberIds ?? [at.userId]) : [at.userId];
-    return active && !submitted.some((player) => owners.includes(player.userId));
+    // Lagets lås er `teamDeliveredAt`, som på hullsiden og i databasen (0279).
+    const team = sharedOn(at.hole) ? teamOf(at.userId) : undefined;
+    return active && (team ? team.submittedAt === null : !submitted.some((player) => player.userId === at.userId));
   };
   const cellName = (at: { userId: string; hole: number }) =>
     (sharedOn(at.hole) ? teamOf(at.userId)?.label : undefined) ?? nameOf(at.userId);
@@ -203,6 +208,8 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
       }
       testID="cup-group-card-screen"
     >
+      {/* Et avvist slag forsvinner fra ruta. Her står hvorfor. */}
+      <SyncBanner gameId={gameId} />
       <PageHead title={title} />
       {shown.some(({ holeNumber: hole }) => cellsOn(hole).some(({ userId: id }) => canWrite({ userId: id, hole }))) ? (
         <Text style={[text.p14, styles.hint, { color: colors.muted }]}>{GROUP_CARD_TEXT.hint}</Text>

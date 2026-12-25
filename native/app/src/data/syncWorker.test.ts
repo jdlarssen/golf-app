@@ -47,11 +47,11 @@ function appliedRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-async function typeStroke(strokes: number, holeNumber = 1): Promise<void> {
+async function typeStroke(strokes: number, holeNumber = 1, userId = ME): Promise<void> {
   const { writeScore } = require('./writeScore') as typeof import('./writeScore');
   await writeScore({
     gameId: GAME,
-    userId: ME,
+    userId,
     holeNumber,
     strokes,
     enteredBy: ME,
@@ -953,14 +953,17 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
   /** Svaret 0279 gir: det serveren har, stemplet 1 ms etter telefonens. */
   const LOCKED = { was_applied: false, strokes: 6 as number | null, putts: null, entered_by: MATE as string | null, updated_at: FROZEN };
 
-  async function drain(reply: typeof LOCKED, teamHasDelivered: unknown) {
+  async function drain(reply: typeof LOCKED, teamHasDelivered: () => unknown, owner = ME, laterMs = 1) {
     const { supabase } = mocks();
-    await typeStroke(4);
+    const { onStrokeReplaced } = require('./strokeReplaced') as typeof import('./strokeReplaced');
+    const told = jest.fn();
+    onStrokeReplaced(GAME, told);
+    await typeStroke(4, 1, owner);
     supabase.rpc.mockImplementation(async (name: string, args: { p_client_updated_at: string }) =>
       name === 'team_has_delivered'
-        ? teamHasDelivered
+        ? teamHasDelivered()
         : {
-            data: [{ ...reply, client_updated_at: new Date(Date.parse(args.p_client_updated_at) + 1).toISOString() }],
+            data: [{ ...reply, client_updated_at: new Date(Date.parse(args.p_client_updated_at) + laterMs).toISOString() }],
             error: null,
           });
     const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
@@ -969,8 +972,9 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
     const db = await getDb();
     return {
       supabase,
+      told,
       result,
-      score: await getScore(db, scoreKey(GAME, ME, 1)),
+      score: await getScore(db, scoreKey(GAME, owner, 1)),
       queue: await listQueue(db),
       conflicts: await listConflictsForGame(db, GAME),
     };
@@ -980,11 +984,13 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
     ['serveren har et tall', 6, MATE],
     ['serveren har ingen rad', null, ME],
   ])('%s: gjort opp ved første forsøk, og varselet sier hvorfor', async (_label, strokes, enteredBy) => {
-    const { supabase, result, score, queue, conflicts } = await drain(
+    const { supabase, told, result, score, queue, conflicts } = await drain(
       { ...LOCKED, strokes, entered_by: enteredBy },
-      { data: true, error: null },
+      () => ({ data: true, error: null }),
     );
 
+    // Skjermene leser slagene på nytt når de får vite det.
+    expect(told).toHaveBeenCalledTimes(1);
     expect(supabase.rpc).toHaveBeenCalledWith('team_has_delivered', { p_game_id: GAME, p_player: ME, p_hole: 1 });
     expect(score!.strokes).toBe(strokes);
     expect(queue).toHaveLength(0);
@@ -992,15 +998,36 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
     expect(result).toMatchObject({ abandoned: 0, errored: 0, rejected: 1 });
   });
 
-  it('ingen makker har levert: et nyere tall fra en annen telefon gir det vanlige varselet', async () => {
-    const { queue, conflicts } = await drain(LOCKED, { data: false, error: null });
+  it('lagets slag ligger på makkerens rad: spørsmålet gjelder den raden', async () => {
+    const { supabase, score, queue, conflicts } = await drain(LOCKED, () => ({ data: true, error: null }), MATE);
+
+    expect(supabase.rpc).toHaveBeenCalledWith('team_has_delivered', { p_game_id: GAME, p_player: MATE, p_hole: 1 });
+    expect(score).toMatchObject({ userId: MATE, strokes: 6 });
+    expect(queue).toHaveLength(0);
+    expect(conflicts).toMatchObject([{ teamDelivered: true, forOwnScore: false }]);
+  });
+
+  it.each([
+    ['ingen makker har levert', () => ({ data: false, error: null })],
+    ['databasen har ikke funksjonen', () => ({ data: null, error: { message: 'Could not find the function' } })],
+    ['uten nett', () => { throw new TypeError('Network request failed'); }],
+  ])('%s: slaget er gjort opp, med det vanlige varselet', async (_label, answer) => {
+    const { queue, conflicts } = await drain(LOCKED, answer);
+
+    expect(queue).toHaveLength(0);
+    expect(conflicts).toMatchObject([{ serverStrokes: 6, teamDelivered: undefined }]);
+  });
+
+  // Låsen gjelder ikke global admin, så et lag som har levert, er ikke grunnen.
+  it('et nyere tall er et nyere tall, også når laget har levert', async () => {
+    const { queue, conflicts } = await drain(LOCKED, () => ({ data: true, error: null }), ME, 9000);
 
     expect(queue).toHaveLength(0);
     expect(conflicts).toMatchObject([{ serverStrokes: 6, teamDelivered: undefined }]);
   });
 
   it('et svar uten entered_by stopper ikke køen', async () => {
-    const { score, queue } = await drain({ ...LOCKED, entered_by: null }, { data: true, error: null });
+    const { score, queue } = await drain({ ...LOCKED, entered_by: null }, () => ({ data: true, error: null }));
 
     expect(score).toMatchObject({ strokes: 6, enteredBy: ME });
     expect(queue).toHaveLength(0);

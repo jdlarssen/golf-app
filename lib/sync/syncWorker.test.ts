@@ -862,9 +862,9 @@ describe('drainQueue — a stroke refused because a teammate has delivered (#317
     client_updated_at: '2026-12-25T10:00:00.001+00:00', updated_at: '2026-12-25T10:00:00.4+00:00',
   };
 
-  async function drain(reply: typeof LOCKED, teamHasDelivered: () => unknown) {
+  async function drain(reply: typeof LOCKED, teamHasDelivered: () => unknown, owner = 'u1') {
     getSessionMock.mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
-    seedScore(4, '2026-12-25T10:00:00.000Z');
+    seedScore(4, '2026-12-25T10:00:00.000Z', { userId: owner, enteredBy: 'u1' });
     rpcMock.mockImplementation(async (name) =>
       name === 'team_has_delivered' ? teamHasDelivered() : { data: [reply], error: null });
     const { drainQueue } = await import('./syncWorker');
@@ -894,6 +894,23 @@ describe('drainQueue — a stroke refused because a teammate has delivered (#317
     ['no network', () => { throw new TypeError('Failed to fetch'); }],
   ])('%s: the usual notice', async (_label, answer) => {
     await drain(LOCKED, answer);
+
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ serverStrokes: 5 });
+    expect(fake.conflicts.get(ID)).not.toHaveProperty('teamDelivered');
+  });
+
+  it('a stroke on the teammate\'s row asks about that row', async () => {
+    await drain(LOCKED, () => ({ data: true, error: null }), 'mate');
+
+    expect(rpcMock).toHaveBeenCalledWith('team_has_delivered', { p_game_id: 'g1', p_player: 'mate', p_hole: 5 });
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ teamDelivered: true, forOwnScore: false });
+  });
+
+  // A global admin passes the lock, so a team that has delivered is not why.
+  it('a newer number is a newer number, also when the team has delivered', async () => {
+    await drain({ ...LOCKED, client_updated_at: '2026-12-25T10:00:09+00:00' }, () => ({ data: true, error: null }));
 
     expect(fake.syncQueue.has(ID)).toBe(false);
     expect(fake.conflicts.get(ID)).toMatchObject({ serverStrokes: 5 });

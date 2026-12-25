@@ -842,6 +842,58 @@ describe('Scorecard', () => {
     });
   });
 
+  // #3174: makkeren leverte mens telefonen var uten nett. Databasen avviser slagene i
+  // køen, og hullene blir tomme. Leveringen må se det før den åpner.
+  describe('køen byttet ut slag på kortet', () => {
+    // Lagets slag ligger på kapteinens rad, og kapteinen er makkeren.
+    const strokes = (holes: number) =>
+      Array.from({ length: holes }, (_, i) => ({
+        id: `${GAME_ID}:makker:${i + 1}`, gameId: GAME_ID, userId: 'makker', holeNumber: i + 1, strokes: 4, putts: null,
+        enteredBy: 'me', clientUpdatedAt: '2026-09-01T10:00:00.000Z', serverUpdatedAt: null,
+      }));
+    const waiting = { id: `${GAME_ID}:makker:14`, scoreId: `${GAME_ID}:makker:14`, attemptCount: 0, lastError: null, createdAt: '2026-09-01T10:00:00.000Z', abandonedAt: null };
+
+    it('leveringen åpner først når kortet er lest på nytt, og spør om hullene uten slag', async () => {
+      const { Alert } = require('react-native');
+      const { listScoresForGame } = require('../data/db') as { listScoresForGame: jest.Mock };
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      mockState.scores = strokes(18);
+      mockState.queue = Promise.resolve([waiting]);
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('queue-guard')).toBeTruthy());
+
+      // Køen er tom, men kortet er ikke lest på nytt ennå.
+      let read!: (rows: unknown[]) => void;
+      listScoresForGame.mockImplementation(() => new Promise((resolve) => (read = resolve)));
+      const before = listScoresForGame.mock.calls.length;
+      mockState.queue = Promise.resolve([]);
+      await waitFor(() => expect(listScoresForGame.mock.calls.length).toBeGreaterThan(before), { timeout: 4000 });
+      expect(screen.getByTestId('submit-team-card')).toBeDisabled();
+
+      listScoresForGame.mockImplementation(async () => mockState.scores);
+      mockState.scores = strokes(13);
+      await act(async () => read(mockState.scores));
+      await waitFor(() => expect(screen.getByTestId('submit-team-card')).toBeEnabled(), { timeout: 4000 });
+      await fireEvent.press(screen.getByTestId('submit-team-card'));
+      expect(alert.mock.calls[0]![1]).toContain('5 hull står uten slag');
+      alert.mockRestore();
+    });
+
+    it('beskjeden fra køen gir ny lesing med en gang', async () => {
+      const { announceStrokeReplaced } = require('../data/strokeReplaced') as typeof import('../data/strokeReplaced');
+      const { listScoresForGame } = require('../data/db') as { listScoresForGame: jest.Mock };
+      mockState.scores = strokes(18);
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('submit-team-card')).toBeEnabled());
+      const reads = () => listScoresForGame.mock.calls.length;
+      const before = reads();
+      await act(async () => announceStrokeReplaced('et-annet-spill'));
+      expect(reads()).toBe(before);
+      await act(async () => announceStrokeReplaced(GAME_ID));
+      expect(reads()).toBe(before + 1);
+    });
+  });
+
   // Gjennomgangen av #2622: «Lever for <makker>» etter at mitt kort alt er
   // levert. Serveren svarer `alreadySubmitted` (mitt kort sto som levert) og 0
   // makkerkort. Det er IKKE et nytt forsøk etter tidsavbrudd, så #2200-beskjeden

@@ -17,6 +17,7 @@ import { Tap } from '../Tap';
 import { isActiveForGame } from '../../../../../lib/sync/queueScope';
 import { summarizeQuarantine } from '../../../../../lib/sync/quarantineSummary';
 import { isLockedCardError } from '../../../../../lib/sync/classifyError';
+import { groupConflicts } from '../../../../../lib/sync/conflictGroups';
 import {
   deleteConflict,
   deleteQueueItem,
@@ -175,9 +176,11 @@ export function SyncBanner({ gameId }: { gameId: string }) {
     ]);
   };
 
-  const dismissConflict = async (id: string) => {
+  const dismissConflicts = async (ids: string[]) => {
     try {
-      await withTxn((txn) => deleteConflict(txn, id));
+      await withTxn(async (txn) => {
+        for (const id of ids) await deleteConflict(txn, id);
+      });
     } catch {
       // Som over: varselet blir stående.
     }
@@ -255,18 +258,18 @@ export function SyncBanner({ gameId }: { gameId: string }) {
           </View>
         </View>
       )}
-      {conflicts.map((conflict) => (
+      {groupConflicts(conflicts).map((group) => (
         <View
-          key={conflict.id}
+          key={group.reason}
           style={[styles.box, styles.row, edge, { borderColor: colors.border, backgroundColor: colors.surface }]}
           testID="conflict-notice"
         >
           <Text style={[styles.message, styles.flex, { color: colors.text }]}>
-            {conflictText(conflict)}
+            {conflictText(group)}
           </Text>
           <Tap
             accessibilityRole="button"
-            onPress={() => void dismissConflict(conflict.id)}
+            onPress={() => void dismissConflicts(group.ids)}
             style={[styles.action, edge, { borderColor: colors.text }]}
             testID="conflict-dismiss"
           >
