@@ -12,6 +12,7 @@ import { findForeignGuestIds } from '@/lib/games/guestOwnership';
 import { asTeeChoice, formPlayerTeeBox, teeChoiceToDb } from '@/lib/games/teeChoice';
 import {
   buildGameInsertPayload,
+  sentMiniCupSeats,
   signupDeadlineAfterTeeOff,
   resolveTeeOffForSave,
   parsePrizesFromFormData,
@@ -363,10 +364,14 @@ async function updateGameInternal(
     courseTeeIds = new Set((tees ?? []).map((t) => t.id));
   }
 
+  // #3199: the form lists the players in no fixed order, so a free seat in a
+  // minicup stays free here. The start gives them out, in one order.
+  const drawnSeats = payload.game_mode === 'mini_cup' ? sentMiniCupSeats(formData) : null;
+  const isFreeSeat = (id: string) => drawnSeats !== null && !drawnSeats.has(id);
   const desiredRoster: DesiredRosterRow[] = payload.players.map((p) => ({
     user_id: p.user_id,
-    team_number: p.team_number,
-    flight_number: p.flight_number,
+    team_number: isFreeSeat(p.user_id) ? null : p.team_number,
+    flight_number: isFreeSeat(p.user_id) ? null : p.flight_number,
     tee_gender: formTeeGender(formData, p.user_id),
     tee_box_id: formPlayerTeeBox(formData, p.user_id, payload.tee_box_id, courseTeeIds),
   }));
