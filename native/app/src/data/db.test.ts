@@ -48,7 +48,7 @@ describe('lokalt skjema', () => {
 
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 7 });
+    ).toEqual({ user_version: 8 });
     expect(await tableNames(db)).not.toContain('device_settings');
     expect(await tableNames(db)).toEqual(expect.arrayContaining(['tee_shots', 'tee_shot_queue', 'tee_starters']));
 
@@ -91,7 +91,7 @@ describe('lokalt skjema', () => {
 
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 7 });
+    ).toEqual({ user_version: 8 });
 
     // Slaget står, uendret.
     expect(await listScoresForGame(db, GAME)).toEqual([
@@ -140,7 +140,7 @@ describe('lokalt skjema', () => {
 
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 7 });
+    ).toEqual({ user_version: 8 });
     expect(await getCacheEntry(db, 'home')).toMatchObject({ payload: '{"cards":[]}' });
     expect(await tableNames(db)).not.toContain('device_settings');
     expect(takeLegacyDeviceSetting('theme')).toBeUndefined();
@@ -178,7 +178,7 @@ describe('lokalt skjema', () => {
 
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 7 });
+    ).toEqual({ user_version: 8 });
     expect(await tableNames(db)).not.toContain('device_settings');
     expect(await countRows(db, ['scores', 'sync_queue', 'cache_entries'])).toEqual({
       scores: 1,
@@ -226,7 +226,7 @@ describe('lokalt skjema', () => {
 
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 7 });
+    ).toEqual({ user_version: 8 });
     expect(await countRows(db, ['scores', 'sync_queue', 'conflicts', 'cache_entries', 'tee_shots', 'tee_shot_queue'])).toEqual({
       scores: 1,
       sync_queue: 1,
@@ -287,7 +287,7 @@ describe('lokalt skjema', () => {
 
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 7 });
+    ).toEqual({ user_version: 8 });
     expect(
       await countRows(db, ['scores', 'sync_queue', 'conflicts', 'cache_entries', 'tee_shots', 'tee_shot_queue', 'tee_starters']),
     ).toEqual({
@@ -301,6 +301,26 @@ describe('lokalt skjema', () => {
     });
     expect(await getScore(db, `${GAME}:${ME}:5`)).toMatchObject({ strokes: 3, putts: 1 });
     expect(await getTeeShot(db, `${GAME}:1:7`)).toMatchObject({ teeShotBy: ME });
+  });
+
+  // #3174: konfliktvarselet får en kolonne. v8 beholder varselet som alt ligger der.
+  it('løfter en v7-base til v8 og beholder konfliktene', async () => {
+    const { DATABASE_NAME, MIGRATION_V1, MIGRATION_V2, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7 } = require('./db') as Db;
+    const { openDatabaseAsync } = require('../test/sqliteMock') as SqliteMock;
+    const existing = await openDatabaseAsync(DATABASE_NAME);
+    for (const step of [MIGRATION_V1, MIGRATION_V2, MIGRATION_V5, MIGRATION_V6, MIGRATION_V7]) await existing.execAsync(step);
+    await existing.execAsync('PRAGMA user_version = 7;');
+    await existing.runAsync(
+      `INSERT INTO conflicts (id, game_id, user_id, hole_number, local_strokes, server_strokes, resolved_at, for_own_score)
+       VALUES ('${GAME}:${ME}:5', '${GAME}', '${ME}', 5, 4, 5, '2026-12-25T09:00:00.000Z', 1);`,
+    );
+
+    const { getDb, listConflictsForGame, putConflict } = require('./db') as Db;
+    const db = await getDb();
+    const [old] = await listConflictsForGame(db, GAME);
+    expect(old).toMatchObject({ holeNumber: 5, forOwnScore: true, teamDelivered: undefined });
+    await putConflict(db, { ...old!, teamDelivered: true });
+    expect(await listConflictsForGame(db, GAME)).toMatchObject([{ teamDelivered: true }]);
   });
 
   // Revisjonen 20.11 (p18): «Fjern varselet» merker et usendt slag i stedet for
@@ -336,7 +356,7 @@ describe('lokalt skjema', () => {
     } = require('./db') as Db;
     const db = await getDb();
 
-    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;')).toEqual({ user_version: 7 });
+    expect(await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;')).toEqual({ user_version: 8 });
     expect(await listQueue(db)).toEqual([expect.objectContaining({ id: `${GAME}:${ME}:5`, dismissedAt: null })]);
 
     await markQueueDismissed(db, `${GAME}:${ME}:5`, '2026-11-20T10:00:00.000Z');
@@ -594,7 +614,7 @@ describe('wipeLocalData', () => {
     // Ingen ny migrasjonsrunde, ingen død forbindelse: samme `getDb()` svarer.
     expect(
       await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version;'),
-    ).toEqual({ user_version: 7 });
+    ).toEqual({ user_version: 8 });
     expect(await getCacheEntry(db, 'home')).toBeUndefined();
 
     await putCacheEntry(db, {

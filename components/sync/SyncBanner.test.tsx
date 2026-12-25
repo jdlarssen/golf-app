@@ -269,4 +269,14 @@ describe('SyncBanner — konflikt-varsel', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it('et slag som kom etter at laget leverte, sier det (#3174)', () => {
+    mockDexieData([], [{
+      id: 'g1:u1:7', gameId: 'g1', userId: 'u1', holeNumber: 7, localStrokes: 5, serverStrokes: null,
+      resolvedAt: '2026-12-25T10:00:00.000Z', forOwnScore: true, teamDelivered: true,
+    }]);
+    render(<SyncBanner gameId="g1" />);
+
+    expect(screen.getByText(/^Hull 7 er låst fordi laget har levert, så slaget kom ikke med\./)).toBeInTheDocument();
+  });
 });
