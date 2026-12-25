@@ -544,6 +544,13 @@ describe('playerExtraForHole', () => {
     expect(playerExtraForHole(fourball(null), ch(null), 1, [])).toBe(0);
   });
 
+  // #3199: slagene hører til matchen hullet er i, så ett tall finnes ikke.
+  it('minicup: ukjent, aldri fullt handicap', () => {
+    const game = { gameMode: 'mini_cup', modeConfig: { kind: 'mini_cup' } };
+    expect(playerExtraForHole(game, ch(20), 1, [])).toBeNull();
+    expect(playerStrokeHandicapFor(game, 20)).toBeNull();
+  });
+
   // Revisjonen 20.11: en ny singel-match gir forskjellen til motstanderen.
   it('singel med forskjellen: 20 mot 5 gir 20-spilleren slag på SI 15, ikke SI 16', () => {
     const game = {

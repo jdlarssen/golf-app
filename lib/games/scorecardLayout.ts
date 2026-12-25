@@ -88,8 +88,11 @@ export interface ScorecardLayout {
    * lag-handicap (sum av medlemmer × pct), ikke individuell. I en ny
    * singel-match er det forskjellen (0 for laveste handicap, revisjonen
    * 20.11). Bare til `strokesForHole` — vises aldri som «handicap».
+   *
+   * `null` in a minicup (#3199): the strokes belong to each match, so the card
+   * shows no net and no strokes given.
    */
-  primaryHandicap: number;
+  primaryHandicap: number | null;
   /** True for par-stableford (Layout B viser poeng istedenfor netto). */
   isStableford: boolean;
   /** True for matchplay (footer viser match-status istedenfor lag-total). */
@@ -397,7 +400,7 @@ export function resolveScorecardLayout(
     })),
     scopeHoles,
   );
-  const strokeHandicap = (p: PlayerForHole): number =>
+  const strokeHandicap = (p: PlayerForHole): number | null =>
     matchStrokeHandicap(
       mode,
       cfg,
@@ -467,7 +470,8 @@ export function resolveScorecardLayout(
     userId: me.user_id,
     initial: fmt.initials(me),
     displayName: fmt.displayName(me, 'Du'),
-    courseHandicap: strokeHandicap(me),
+    // Layout B is for formats that have a number.
+    courseHandicap: strokeHandicap(me) ?? 0,
     isCurrentUser: true,
     teamNumber: me.team_number ?? null,
     teeGender: me.tee_gender,
@@ -484,7 +488,7 @@ export function resolveScorecardLayout(
       userId: p.user_id,
       initial: fmt.initials(p),
       displayName: fmt.displayName(p, fallback),
-      courseHandicap: strokeHandicap(p),
+      courseHandicap: strokeHandicap(p) ?? 0,
       isCurrentUser: false,
       teamNumber: p.team_number ?? null,
       teeGender: p.tee_gender,
