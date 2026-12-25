@@ -143,5 +143,7 @@ export type ScheduledDoors = { start: boolean; time: boolean };
 export async function scheduledDoors(admin: SupabaseClient<Database>, gameId: string): Promise<ScheduledDoors> {
   const { data, error } = await admin.from('games').select('source_game_id, tournaments(status)').eq('id', gameId).maybeSingle();
   if (error) throw error;
-  return { start: !(await roundIsPlanned(admin, data?.source_game_id)), time: cupTimeLock(data ?? {}) === null };
+  const waits = await roundIsPlanned(admin, data?.source_game_id);
+  // A match left behind by its round has no time of its own to set.
+  return { start: !waits, time: cupTimeLock(data ?? {}) === null && (waits || !data?.source_game_id) };
 }

@@ -6,17 +6,17 @@ import { activePlayers, unassignedActivePlayers, type FlightPlayer } from '@/lib
 import type { StructuralBlockReason } from '@/lib/games/startBlockReasons';
 import type { EditGamePlayerRow } from '@/lib/games/editGameInitialValues';
 import type { EditNav } from '@/app/[locale]/admin/games/new/EditOverview';
-import { isEditSection, type EditSection } from '@/lib/games/editSections';
+import { isEditSection, ROSTER_SECTIONS, type EditSection } from '@/lib/games/editSections';
 import { hasMatchesOnIt } from '@/lib/games/roundBundle';
 import { getAdminClient } from '@/lib/supabase/admin';
 
 /**
  * Which part of the form `?del=` opens. A round that cup matches read keeps
- * their players (#3174), so its «Spillere» is not a part.
+ * their players (#3174), so «Spillere» and «Påmelding» are not parts of it.
  */
 export async function editViewOf(gameId: string, del: string | undefined): Promise<EditSection | 'overview'> {
   if (!isEditSection(del)) return 'overview';
-  return del === 'spillere' && (await hasMatchesOnIt(getAdminClient(), gameId)) ? 'overview' : del;
+  return ROSTER_SECTIONS.includes(del) && (await hasMatchesOnIt(getAdminClient(), gameId)) ? 'overview' : del;
 }
 
 /**

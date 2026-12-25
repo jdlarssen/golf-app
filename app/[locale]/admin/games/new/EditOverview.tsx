@@ -10,7 +10,7 @@ import { formatTeeOffClockLocale, formatTeeOffParts } from '@/lib/i18n/format';
 import { invitationWhen } from '@/lib/games/invitationCard';
 import { hcpAllowanceInPlay } from '@/lib/games/hcpAllowance';
 import { countPrizesInPlay, prizeShapeFor } from '@/lib/games/prizes';
-import type { EditSection } from '@/lib/games/editSections';
+import { ROSTER_SECTIONS, type EditSection } from '@/lib/games/editSections';
 import type { StructuralBlockReason } from '@/lib/games/startBlockReasons';
 import type { GameFormState } from './useGameFormState';
 import {
@@ -206,7 +206,7 @@ export function EditOverview({
   };
 
   const sections = (Object.keys(titles) as EditSection[]).filter(
-    (section) => section !== 'spillere' || !editNav.playersLocked,
+    (section) => !editNav.playersLocked || !ROSTER_SECTIONS.includes(section),
   );
   const rows: Row[] = sections.map((section) => ({
     section,
@@ -263,6 +263,13 @@ export function EditOverview({
         </ul>
       </section>
 
+      {/* #3174: the row that says why the round cannot start may be hidden. */}
+      {startBlock && !rows.some((row) => row.block) && (
+        <div data-testid="edit-overview-block" className="mt-3">
+          <BlockLine block={startBlock} startlistHref={editNav.startlistHref} />
+        </div>
+      )}
+
       <p className="mx-[-4px] mt-3 font-sans text-xs leading-[normal] text-muted">{t('footnote')}</p>
 
       <div className="-mx-1 mt-[18px] flex flex-col gap-1 border-t border-border pt-3.5">
@@ -286,6 +293,31 @@ export function EditOverview({
   );
 }
 
+/** Why the round cannot start, with the way out when there is one. */
+function BlockLine({ block, startlistHref }: { block: OverviewStartBlock; startlistHref: string }) {
+  const t = useTranslations('wizard.form.overview');
+  return block.reason === 'unassigned_flights' ? (
+    <>
+      <p className="font-sans text-xs leading-[normal] font-semibold text-warning-text">
+        {t('unassignedFlights', { count: block.unassignedCount })}
+      </p>
+      <SmartLink
+        href={startlistHref}
+        data-testid="edit-overview-startlist-link"
+        className="tap-extend relative z-10 font-sans text-xs leading-[normal] font-semibold text-primary underline underline-offset-2 [--tap-extend:-15px_-4px]"
+      >
+        {t('startlistLink')}
+      </SmartLink>
+    </>
+  ) : (
+    block.message && (
+      <p className="font-sans text-xs leading-[normal] font-semibold text-warning-text">
+        {block.message}
+      </p>
+    )
+  );
+}
+
 function OverviewRow({
   row,
   last,
@@ -299,7 +331,6 @@ function OverviewRow({
 }) {
   const t = useTranslations('wizard.form.overview');
   const tReady = useTranslations('wizard.ready');
-  const { block } = row;
   return (
     <li
       data-testid={`edit-row-${row.section}`}
@@ -322,26 +353,7 @@ function OverviewRow({
         {row.problem && (
           <p className="font-sans text-xs leading-[normal] font-semibold text-danger">{row.problem}</p>
         )}
-        {block?.reason === 'unassigned_flights' ? (
-          <>
-            <p className="font-sans text-xs leading-[normal] font-semibold text-warning-text">
-              {t('unassignedFlights', { count: block.unassignedCount })}
-            </p>
-            <SmartLink
-              href={startlistHref}
-              data-testid="edit-overview-startlist-link"
-              className="tap-extend relative z-10 font-sans text-xs leading-[normal] font-semibold text-primary underline underline-offset-2 [--tap-extend:-15px_-4px]"
-            >
-              {t('startlistLink')}
-            </SmartLink>
-          </>
-        ) : (
-          block?.message && (
-            <p className="font-sans text-xs leading-[normal] font-semibold text-warning-text">
-              {block.message}
-            </p>
-          )
-        )}
+        {row.block && <BlockLine block={row.block} startlistHref={startlistHref} />}
       </div>
       {/* The whole row is the target, as on the artboard: the link's ::after
           covers the row (at least 60 px), and the Startlista link above sits

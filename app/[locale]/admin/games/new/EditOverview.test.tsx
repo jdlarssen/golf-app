@@ -100,10 +100,17 @@ describe('EditOverview (#2322)', () => {
   });
 
   // #3174: the save refuses other players than the matches have.
-  it('a round that cup matches read has no «Spillere» to change', () => {
-    renderOverview({ ...NAV, playersLocked: true });
+  it('a round that cup matches read has no «Spillere» or «Påmelding» to change', () => {
+    renderOverview({
+      ...NAV,
+      playersLocked: true,
+      startBlock: { reason: 'unassigned_teams', message: 'Kari mangler lag.', unassignedCount: 0 },
+    });
+    // The reason had its row; now it stands under the list.
+    expect(screen.getByTestId('edit-overview-block')).toHaveTextContent('Kari mangler lag.');
+    expect(screen.queryByTestId('edit-row-pamelding')).toBeNull();
     expect(screen.queryByTestId('edit-row-spillere')).toBeNull();
-    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
   });
 
   it('#3099: a round in another zone says its clock and «lokal tid» in the autostart line', () => {

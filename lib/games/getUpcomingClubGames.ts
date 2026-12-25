@@ -58,15 +58,17 @@ export async function getUpcomingClubGames(
   } = {},
 ) {
   const admin = getAdminClient();
-  // #3174: the cup rounds that matches read, played by those in the matches.
+  // #3174: the coming cup rounds that matches read, played by those in the
+  // matches. A scorecard is left out below, so it need not lengthen the list.
   const readBy = await selectAllRowsResult(
     (from, to) =>
       admin
         .from('games')
-        .select('id, source_game_id')
+        .select('id, source_game_id, host:source_game_id!inner(status, is_round_card)')
         .in('group_id', clubIds)
-        .neq('status', 'finished')
         .not('source_game_id', 'is', null)
+        .eq('host.status', 'scheduled')
+        .eq('host.is_round_card', false)
         .order('id')
         .range(from, to),
     'getUpcomingClubGames',
