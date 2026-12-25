@@ -177,7 +177,8 @@ export default async function HolePage({ params }: { params: Params }) {
           allPlayers.filter((p) => p.team_number === me.team_number),
         );
   // #2067: a captain who deleted their account mid-round is withdrawn (0174) —
-  // out of the flight, but still holding the holes entered before that. Mine
+  // out of the flight, but still holding the holes entered before that. #3174: so
+  // is a teammate after the captain's withdrawal was undone, though active. Mine
   // feed the completion set; the flight's feed the current hole's cards.
   const myFormerTeamRowOwnerIds =
     me.team_number == null
@@ -190,7 +191,6 @@ export default async function HolePage({ params }: { params: Params }) {
     ? allPlayers
         .filter(
           (p) =>
-            p.withdrawn_at != null &&
             p.team_number != null &&
             flightTeamNumbers.has(p.team_number),
         )

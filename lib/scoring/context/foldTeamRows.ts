@@ -63,23 +63,26 @@ export type FoldTarget = 'rowOwner' | 'teamCaptain';
  * ikke skrives til (`upsert_score_if_newer` og RLS), så skrivingen fortsetter
  * på den nye eieren, og lesingen folder de to sammen her.
  *
- * Regelen, per lag med minst ett trukket OG minst ett aktivt medlem, på hvert
- * hull der laget deler rad (`modeCollapsesToTeamCard(mode, hull)`):
+ * Det samme gjelder et angret trekk på et påbegynt rundekort (#3174): kapteinen
+ * eier raden igjen, og hullene makkeren førte imens, ligger på makkeren.
+ *
+ * Regelen, per lag med minst ett aktivt medlem, på hvert hull der laget deler
+ * rad (`modeCollapsesToTeamCard(mode, hull)`):
  *
  *  1. Har den nåværende eieren slag på hullet, vinner raden dens. En retting
  *     makkeren gjør etter slettingen, slår altså den gamle verdien.
- *  2. Ellers vinner raden til den siste trukne eieren med slag
+ *  2. Ellers vinner raden til den siste tidligere eieren med slag
  *     (`formerTeamRowOwnerIds`: lex-synkende).
  *  3. Har ingen slag, står eierens rad (om den finnes) som den er.
  *
  * Vinneren legges på målet (`onto`) med alle feltene sine, og de andre radene
- * til eieren og de trukne på det hullet faller bort. Har eieren en rad med
+ * til laget på det hullet faller bort. Har eieren en rad med
  * putter, men uten slag, beholdes eierens putter.
  *
- * Ingen endring: formater som aldri deler rad, lag uten trukne, helt trukne
- * lag (ingen eier å legge radene på), hull der laget spiller egen ball
- * (patsome 1–6, rundekortet utenom lagball-hullene), spillere uten lag. Aktive medlemmer som ikke eier raden,
- * røres ikke. Urørte rader kommer tilbake som de samme objektene.
+ * Ingen endring: formater som aldri deler rad, helt trukne lag (ingen eier å
+ * legge radene på), hull der laget spiller egen ball (patsome 1–6, rundekortet
+ * utenom lagball-hullene), spillere uten lag. Urørte rader kommer tilbake som
+ * de samme objektene.
  *
  * Rekkefølgen beholdes; den foldede raden står der lagets første rad for
  * hullet stod.

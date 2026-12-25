@@ -321,7 +321,12 @@ describe('foursomes and greensome on the scorecard', () => {
 
   it('stands on the captain’s row, also for the partner', () => {
     expect(standing(foursomes, { aksel: [4, 4], even: [4, 6] })).toEqual({ state: 'ongoing', unit: 'holes', lead: 0 });
-    expect(standing(foursomes, { selma: [4, 4], tuva: [4, 6] })).toEqual({ state: 'not_started' });
+  });
+
+  it('reads the partner’s row where the captain has none: the captain’s withdrawal was undone', () => {
+    expect(standing(foursomes, { selma: [4, 4], tuva: [4, 6] })).toEqual({ state: 'ongoing', unit: 'holes', lead: 0 });
+    // The captain's own 3 wins over the partner's 6: hole 1 is halved (3 against 4, less one stroke).
+    expect(standing(foursomes, { aksel: [3], selma: [6, 4], tuva: [4, 6] })).toEqual({ state: 'ongoing', unit: 'holes', lead: 1 });
   });
 
   it('a captain who deleted the account has the holes from before that', () => {

@@ -22,7 +22,12 @@ jest.mock('../lib/useScoreCatchUp', () => ({ useScoreCatchUp: () => ({ seedFaile
 jest.mock('../lib/useGameData', () => ({
   useGameBundle: () => ({ bundle: mockBundle, loading: false, refresh: jest.fn() }),
   useLocalScores: () => ({ scores: mockScores, reload: jest.fn(async () => {}), loaded: true }),
-  useTeamScores: (scores: unknown) => scores,
+  // Den ekte foldingen, så skjermen prøves med slag som ligger på makkerens rad.
+  useTeamScores: (scores: never, bundle: import('../data/gameBundle').GameBundle) => {
+    const { cardModeFor, foldLocalScores } = require('../lib/teamPlay');
+    const { toRoster } = require('../lib/roster');
+    return foldLocalScores(scores, toRoster(bundle.players), cardModeFor(bundle.game));
+  },
 }));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
@@ -116,6 +121,21 @@ describe('CupGroupCard', () => {
     expect(screen.queryByTestId('cup-group-cell-per-11')).toBeNull();
     await fireEvent.press(screen.getByTestId('cup-group-card-front'));
     expect(screen.getByTestId('cup-group-cell-tuva-1')).toHaveTextContent('–');
+  });
+
+  it.each([
+    ['kapteinen har trukket seg: slagene hans står på makkeren', 'x', 'per', 'selma'],
+    ['trekket er angret: slagene makkeren førte, står på kapteinen', null, 'selma', 'per'],
+  ])('lagball: %s', async (_name, withdrawnAt, rowOn, shownOn) => {
+    mockBundle.game.modeConfig = {
+      kind: 'solo_strokeplay',
+      team_size: 1,
+      team_ball: [{ from: 10, to: 18, format: 'greensome_matchplay' }],
+    };
+    mockBundle.players = [player('tuva', 'Tuva Lie', 2), player('selma', 'Selma Haugen', 1), player('per', 'Per Borte', 1, { withdrawnAt })];
+    mockScores = [score(rowOn, 11, 4, '2026-06-01T10:00:00.000Z')];
+    await renderCard();
+    expect(screen.getByTestId(`cup-group-cell-${shownOn}-11`)).toHaveTextContent('4');
   });
 
   it('et slag som kommer mens kortet er åpent, får ramme uten at du gjør noe', async () => {
