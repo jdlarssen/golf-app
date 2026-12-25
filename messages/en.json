@@ -295,11 +295,11 @@
       },
       "leagueSurvey": {
         "title": "What did you think of {leagueName}?",
-        "detail": "Answer the questions by {closesAt, date, ::dMMMM}."
+        "detail": "It takes about {minutes, plural, one {# minute} other {# minutes}}. Answer by {closesAt, date, ::dMMMM}."
       },
       "leagueSurveyReminder": {
         "title": "The {leagueName} questionnaire closes {closesAt, date, ::dMMMM}",
-        "detail": "You have not answered yet."
+        "detail": "You have not answered yet. It takes about {minutes, plural, one {# minute} other {# minutes}}."
       },
       "leagueMarkerRequest": {
         "title": "{playerName} picked you as their marker",
@@ -6102,6 +6102,7 @@
       "infoRounds": "Rounds",
       "infoParticipants": "Participants",
       "standingsLink": "View season standings",
+      "surveyLink": "Questionnaire",
       "roundsHeading": "Rounds",
       "noRoundsYet": "No rounds generated. The league was created with a custom frequency, or the frequency produced no play windows within the season range.",
       "participantsHeading": "Participants",
@@ -7714,8 +7715,8 @@
       "subjectReminder": "The {leagueName} questionnaire closes {closesAt, date, ::dMMMM}",
       "salutationNamed": "Hi {name}!",
       "salutationGeneric": "Hi!",
-      "body": "We have some questions about the league and Tørny. You can answer until {closesAt, date, ::dMMMM}.",
-      "bodyReminder": "You have not answered yet. You can answer until {closesAt, date, ::dMMMM}.",
+      "body": "We have {count} questions about the league and Tørny. It takes about {minutes, plural, one {# minute} other {# minutes}} to answer. You can answer until {closesAt, date, ::dMMMM}.",
+      "bodyReminder": "You have not answered yet. It takes about {minutes, plural, one {# minute} other {# minutes}}. You can answer until {closesAt, date, ::dMMMM}.",
       "privacy": "Your answers are stored without your name.",
       "button": "Answer the questions",
       "buttonText": "Answer the questions: {url}",
@@ -8975,6 +8976,115 @@
       "hiddenBodyMany": "The organiser reveals them on the phone",
       "hiddenBody": "The organiser reveals it on the phone",
       "hiddenSr": "{place}, not shown yet"
+    }
+  },
+  "leagueSurvey": {
+    "title": "What did you think of the league?",
+    "estimate": "It takes about {minutes, plural, one {# minute} other {# minutes}}.",
+    "privacy": "Your answers are stored without your name. We see who has answered, but not what you answered. Do not write names in the text fields.",
+    "progress": "Question {current} of {total}",
+    "minutesLeft": "{minutes, plural, =0 {Under 1 min left} other {About # min left}}",
+    "required": "Must be answered",
+    "back": "Back",
+    "next": "Next",
+    "submit": "Send answers",
+    "submitting": "Sending",
+    "finalNote": "You cannot change your answers after you have sent them.",
+    "errors": {
+      "required": "Choose an answer before you go on.",
+      "failed": "Your answers were not saved. Try again."
+    },
+    "receipt": {
+      "title": "Thanks for your answers!",
+      "body": "They are stored without your name."
+    },
+    "closed": {
+      "title": "The questionnaire is closed",
+      "body": "The deadline was {closesAt, date, ::dMMMM}."
+    },
+    "toLeague": "To the league",
+    "card": {
+      "body": "{count} questions about the league and Tørny. It takes about {minutes, plural, one {# minute} other {# minutes}}. You can answer until {closesAt, date, ::dMMMM}.",
+      "button": "Answer the questions"
+    },
+    "questions": {
+      "league_satisfaction": "How happy are you with the league?",
+      "league_best": "What was the best thing about the league?",
+      "league_better": "What could have been better?",
+      "scoring_ease": "How easy was it to enter your strokes in Tørny?",
+      "marker_ease": "How easy was it to approve a card as a marker?",
+      "table_value": "How useful were the table and the summary after each round?",
+      "annoyances": "Did anything not work, or annoy you?",
+      "use_outdoors": "Will you use Tørny when you play outdoors on the course?",
+      "use_again": "What would it take for you to use Tørny again, also outdoors on the course?",
+      "next_winter": "Would you like to join a new league next winter?",
+      "recommend": "How likely are you to recommend Tørny to a golfing friend?",
+      "platform": "What did you use the most?"
+    },
+    "ends": {
+      "league_satisfaction": {
+        "low": "Not very happy",
+        "high": "Very happy"
+      },
+      "scoring_ease": {
+        "low": "Very hard",
+        "high": "Very easy"
+      },
+      "marker_ease": {
+        "low": "Very hard",
+        "high": "Very easy"
+      },
+      "table_value": {
+        "low": "Not very useful",
+        "high": "Very useful"
+      },
+      "recommend": {
+        "low": "Not very likely",
+        "high": "Very likely"
+      }
+    },
+    "options": {
+      "not_done": "Have not done it",
+      "yes": "Yes",
+      "maybe": "Maybe",
+      "no": "No",
+      "ios": "The iPhone app",
+      "android": "The Android app",
+      "web": "The website"
+    }
+  },
+  "adminLeagueSurvey": {
+    "pageTitle": "Questionnaire",
+    "sendBody": "{count, plural, one {The player gets a notification} other {All # players get a notification}}. Those who are not in Tørny right now get an email too. The questionnaire is open for {days} days.",
+    "sendButton": "Send to {count, plural, one {# player} other {# players}}",
+    "sending": "Sending",
+    "notStarted": "You can send the questionnaire once the league has started.",
+    "noRecipients": "No players have an account to answer from.",
+    "questionsHeading": "The questions",
+    "kinds": {
+      "text": "Text",
+      "choice": "Choice"
+    },
+    "answered": "{answered} of {total} have answered",
+    "openUntil": "Open until {closesAt, date, ::dMMMM}",
+    "closedOn": "The deadline was {closesAt, date, ::dMMMM}",
+    "remindButton": "Send reminder",
+    "remindHelp": "Goes only to those who have not answered. You can send it once.",
+    "remindedOn": "Reminder sent {sentAt, date, ::dMMMM}",
+    "answersHeading": "The answers",
+    "average": "Average",
+    "noAnswers": "No answers yet",
+    "notices": {
+      "sent": "The questionnaire has been sent to {count, plural, one {# player} other {# players}}.",
+      "reminded": "The reminder has been sent to {count, plural, one {# player} other {# players}}."
+    },
+    "errors": {
+      "not_started": "The league must start before you can send the questionnaire.",
+      "no_recipients": "There is nobody to send to.",
+      "already_sent": "This has already been sent.",
+      "not_open": "The questionnaire is not open.",
+      "nothing_landed": "No notifications got through. Try again.",
+      "failed": "Something went wrong. Check whether it says sent before you try again."
     }
   }
 }

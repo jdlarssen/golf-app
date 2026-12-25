@@ -52,7 +52,7 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
 
       Hei Kari!
 
-      Vi har noen spørsmål om ligaen og Tørny. Du kan svare til 11. april.
+      Vi har 12 spørsmål om ligaen og Tørny. Det tar omtrent 3 minutter å svare. Du kan svare til 11. april.
 
       Svarene lagres uten navnet ditt.
 
@@ -73,7 +73,7 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
 
       Hei!
 
-      Du har ikke svart ennå. Du kan svare til 11. april.
+      Du har ikke svart ennå. Det tar omtrent 3 minutter. Du kan svare til 11. april.
 
       Svarene lagres uten navnet ditt.
 
@@ -94,7 +94,7 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
 
       Hi Kari!
 
-      We have some questions about the league and Tørny. You can answer until April 11.
+      We have 12 questions about the league and Tørny. It takes about 3 minutes to answer. You can answer until April 11.
 
       Your answers are stored without your name.
 
@@ -142,7 +142,7 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
                     Hei Kari!
                   </p>
                   <p style="font-size:16px;line-height:1.5;margin:0 0 16px;">
-                    Vi har noen spørsmål om ligaen og Tørny. Du kan svare til 11. april.
+                    Vi har 12 spørsmål om ligaen og Tørny. Det tar omtrent 3 minutter å svare. Du kan svare til 11. april.
                   </p>
                   <p style="font-size:16px;line-height:1.5;margin:0 0 24px;">
                     Svarene lagres uten navnet ditt.

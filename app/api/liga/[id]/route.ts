@@ -86,7 +86,7 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
       ? await Promise.all([
           readParticipantDetails(admin, id),
           // #3044: et kort øverst. Ligasiden skal ikke falle på det.
-          loadPlayerSurvey(admin, id, userId, Date.now()).catch((err: unknown) => {
+          loadPlayerSurvey(admin, id, userId).catch((err: unknown) => {
             console.error('[api/liga/[id]] survey read failed, the page goes without it', err);
             return null;
           }),

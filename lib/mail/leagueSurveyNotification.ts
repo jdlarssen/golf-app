@@ -9,6 +9,7 @@
 // Locale-aware (#594): the text comes from the `mail` catalog for the
 // recipient's locale, the deadline in Oslo time.
 
+import { LEAGUE_SURVEY, SURVEY_MINUTES } from '@/lib/league/survey';
 import { notificationDestination } from '@/lib/notifications/deeplink';
 import type { NotificationPayload } from '@/lib/notifications/types';
 import { getMailTranslator, mailUrl, resolveMailLocale } from './i18n';
@@ -37,8 +38,8 @@ export async function sendLeagueSurveyNotification(params: LeagueSurveyNotificat
     ? t('leagueSurvey.subjectReminder', { leagueName, closesAt })
     : t('leagueSurvey.subject', { leagueName });
   const body = payload.reminder
-    ? t('leagueSurvey.bodyReminder', { closesAt })
-    : t('leagueSurvey.body', { closesAt });
+    ? t('leagueSurvey.bodyReminder', { closesAt, minutes: SURVEY_MINUTES })
+    : t('leagueSurvey.body', { closesAt, minutes: SURVEY_MINUTES, count: LEAGUE_SURVEY.questions.length });
   const salutation = playerFirstName
     ? t('leagueSurvey.salutationNamed', { name: playerFirstName })
     : t('leagueSurvey.salutationGeneric');
