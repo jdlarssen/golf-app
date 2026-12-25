@@ -3656,6 +3656,14 @@ export type Database = {
         Args: { p_answers: Json; p_league_id: string; p_user_id: string }
         Returns: string
       }
+      team_has_delivered: {
+        Args: { p_game_id: string; p_hole: number; p_player: string }
+        Returns: boolean
+      }
+      team_shares_ball_on_hole: {
+        Args: { p_hole: number; p_mode: string; p_mode_config: Json }
+        Returns: boolean
+      }
       team_tee_shot_shortfall: {
         Args: {
           p_extra_member?: string

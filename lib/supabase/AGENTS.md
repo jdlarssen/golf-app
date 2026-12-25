@@ -177,6 +177,13 @@ Helper functions er `SECURITY DEFINER` for å unngå rekursjons-feller.
 - `users.guest_created_by` er ikke lesbar for klienter (ingen kolonnerettighet, som `email`), og skrives bare av tjenesteklienten og global admin (`guard_users_guest_created_by`).
 - Fasit: `supabase/tests/round_and_own_row_rules_test.sql`.
 
+## Lagets slag låses når én på laget har levert (0279)
+
+- På et hull der laget deler én ball, tar databasen ikke imot slag for laget når en aktiv makker har levert. Det gjelder vanlig føring, arrangøren og føringslenken. Global admin slipper gjennom, som på et levert kort.
+- Regelen er `team_has_delivered`. To restriktive policyer på `scores` og `save_scoring_link_strokes` spør den.
+- Hvilke hull som deles, har to hjem som endres sammen: `team_shares_ball_on_hole` i databasen og `modeCollapsesToTeamCard` i `lib/scoring/modes/types.ts`. `lib/scoring/modes/teamBallDbRule.test.ts` holder dem like.
+- Fasit: `supabase/tests/team_card_locked_when_one_delivers_test.sql`.
+
 ## Føringslenken — skriving uten innlogging (0275)
 
 - `scores` har fortsatt ingen policy for `anon`. En gruppe uten konto skriver gjennom `/api/foring/*`, som kaller `save_scoring_link_strokes` med tjenesteklienten. Funksjonen sjekker nøkkel, runde, gruppe, hull og levert kort i samme transaksjon som den skriver.
