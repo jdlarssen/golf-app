@@ -70,9 +70,11 @@ export async function removalLocked(
 }
 
 /**
- * The players on a game in a bundle who are in no match: not on side 1 or 2 here,
- * and not on a match that reads it. A match has two sides, so a player the
- * organiser put on team 3 is in none (as in `cupWithdrawalContext`).
+ * The players on a game in a bundle who are in no match. On a round that matches
+ * read, the players are those on side 1 or 2 (as in `cupWithdrawalContext`) and
+ * those on a match that reads it. On a match that reads another round, everybody
+ * with a team is: one the organiser moved to team 3 must be moved back, for
+ * without that player the match can not start.
  */
 export async function playersOutsideMatches(
   admin: SupabaseClient<Database>,
@@ -88,10 +90,12 @@ export async function playersOutsideMatches(
       : { data: [], error: null };
   if (played.error) throw played.error;
   const inMatch = new Set((played.data ?? []).map((row) => row.user_id));
+  // The scorecard is not a match, so a side on it says nothing.
+  const playsHere = (team: number | null) =>
+    !game.is_round_card && team !== null && (!!game.source_game_id || team <= 2);
   return new Set(
     (roster.data ?? [])
-      // The scorecard is not a match, so a side on it says nothing.
-      .filter((row) => (game.is_round_card || (row.team_number !== 1 && row.team_number !== 2)) && !inMatch.has(row.user_id))
+      .filter((row) => !playsHere(row.team_number) && !inMatch.has(row.user_id))
       .map((row) => row.user_id),
   );
 }

@@ -2,4 +2,4 @@
 type: fix
 issue: 3174
 ---
-En match som bruker slagene fra en cuprunde, avsluttes nå sammen med runden og ikke for seg.
+Mens en cuprunde spilles, avsluttes matchene som bruker slagene fra den, sammen med runden. Det gjelder på nettet og i appen.

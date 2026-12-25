@@ -148,9 +148,15 @@ describe('what a game is to its round', () => {
     });
 
     it('a match on another round: only a row without a side in it', async () => {
-      expect(await locked({ source_game_id: 'card' }, [], [OLA, PER], 'ola', false)).toBe(false);
       expect(await locked({ source_game_id: 'card' }, [], [KARI, PER], 'kari', false)).toBe(false);
       expect(await locked({ source_game_id: 'card' }, [], [KARI, PER], 'per', true)).toBe(true);
+    });
+
+    // Moved there in the app: removed, the match could never start.
+    it('a match on another round, on team 3: in the match, also for an admin', async () => {
+      for (const isAdmin of [false, true]) {
+        expect(await locked({ source_game_id: 'card' }, [], [OLA, PER], 'ola', isAdmin)).toBe(true);
+      }
     });
 
     it('on team 3 of the round, but on a match that reads it: in a match', async () => {
