@@ -25,6 +25,21 @@ type Params = Promise<{ id: string }>;
 type SearchParams = Promise<Record<'notice' | 'count' | 'mails' | 'error', string | string[] | undefined>>;
 type T = Awaited<ReturnType<typeof getTranslations<'adminLeagueSurvey'>>>;
 
+/**
+ * Refusals that may no longer be true when the page is read again. Each shows
+ * for as long as the stored state still says so; the others only tell what the
+ * tap did.
+ */
+const STILL_TRUE: Record<string, (view: AdminSurvey) => boolean> = {
+  not_finished: ({ canSend }) => !canSend,
+  too_few: ({ enoughPlayers }) => !enoughPlayers,
+  not_open: ({ survey }) => !survey?.isOpen,
+  already_sent: ({ survey }) => survey !== null && !isWaiting(survey),
+  first_unsent: ({ survey }) => survey !== null && survey.waiting.invites > 0,
+  nothing_landed: ({ survey }) => survey !== null && isWaiting(survey),
+};
+const isWaiting = ({ waiting }: NonNullable<AdminSurvey['survey']>) => waiting.invites + waiting.reminders > 0;
+
 /** What the last tap did, from the codes `actions.ts` puts in the URL. */
 function Outcome({ params, t }: { params: Awaited<SearchParams>; t: T }) {
   const notice = first(params.notice);
@@ -119,10 +134,17 @@ function AfterSending({ leagueId, view, survey, t }: {
           {t('sendingNow')}
         </p>
       )}
-      {waiting > 0 && (
+      {isWaiting(survey) && (
         <form action={finishLeagueSurveySendAction} className="mt-4" data-testid="survey-waiting">
           <input type="hidden" name="league_id" value={leagueId} />
-          <p className="mb-3 text-sm leading-normal text-text">{t('waiting', { count: waiting })}</p>
+          {(['invites', 'reminders'] as const).map(
+            (lacks) =>
+              waiting[lacks] > 0 && (
+                <p key={lacks} className="mb-3 text-sm leading-normal text-text">
+                  {t(`waiting.${lacks}`, { count: waiting[lacks] })}
+                </p>
+              ),
+          )}
           <SubmitButton className="w-full" pendingLabel={t('sending')} data-testid="survey-finish">
             {t('finishButton')}
           </SubmitButton>
@@ -172,10 +194,8 @@ export default async function AdminLeagueSurveyPage({
     searchParams,
   ]);
 
-  // While a send is under way the card says so, and nothing else speaks about
-  // sending. After one that stopped, «already sent» would contradict the card.
-  const showOutcome =
-    !view.survey?.isSending && !(first(outcome.error) === 'already_sent' && (view.survey?.waiting ?? 0) > 0);
+  // While a send is under way the card says so, and nothing else speaks about sending.
+  const showOutcome = !view.survey?.isSending && (STILL_TRUE[first(outcome.error) ?? '']?.(view) ?? true);
 
   return (
     <AdminShell>

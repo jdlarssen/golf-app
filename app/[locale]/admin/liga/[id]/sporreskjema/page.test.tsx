@@ -31,7 +31,7 @@ function view(survey: Partial<NonNullable<AdminSurvey['survey']>>): AdminSurvey 
       remindedAt: null,
       isSending: false,
       canRemind: false,
-      waiting: 0,
+      waiting: { invites: 0, reminders: 0 },
       ...survey,
     },
     recipients: 5,
@@ -81,10 +81,28 @@ describe('while notices are going out', () => {
   });
 
   it('a send that stopped: the card offers the rest, and no old «already sent» contradicts it', async () => {
-    load.mockResolvedValue(view({ waiting: 3 }));
+    load.mockResolvedValue(view({ waiting: { invites: 3, reminders: 0 } }));
     await show({ error: 'already_sent' });
     expect(about()).toEqual(['survey-waiting']);
   });
+
+  it('a reminder that stopped halfway: says who lacks what, and not that it was sent', async () => {
+    load.mockResolvedValue(view({ waiting: { invites: 1, reminders: 2 } }));
+    await show({ error: 'nothing_landed' });
+    expect(about()).toEqual(['survey-outcome', 'survey-waiting']);
+    expect(screen.getByTestId('survey-waiting')).toHaveTextContent(
+      '1 deltaker har ikke fått varselet.2 deltakere har ikke fått påminnelsen.',
+    );
+  });
+
+  it.each(['nothing_landed', 'first_unsent', 'not_finished', 'too_few', 'not_open'])(
+    'an old «%s» does not come back once it is no longer true',
+    async (error) => {
+      load.mockResolvedValue(view({}));
+      await show({ error });
+      expect(about()).toEqual([]);
+    },
+  );
 
   it('afterwards the message is gone, and the rest is back', async () => {
     load.mockResolvedValue(view({ remindedAt: '2027-04-05T10:00:00+00:00' }));

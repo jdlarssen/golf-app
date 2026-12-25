@@ -27,7 +27,10 @@ const { questions } = LEAGUE_SURVEY;
 export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId: string }) {
   const t = useTranslations('leagueSurvey');
   const { index, answers, ...draft } = useSurveyDraft(leagueId, playerId);
-  const [failure, setFailure] = useState<{ index: number; kind: 'required' | 'failed' | 'signed_out' } | null>(null);
+  const [failure, setFailure] = useState<{
+    index: number;
+    kind: 'required' | 'failed' | 'signed_out' | 'closed' | 'not_participant';
+  } | null>(null);
   const [pending, startTransition] = useTransition();
 
   const question = questions[index]!;
@@ -58,14 +61,16 @@ export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId:
     startTransition(async () => {
       // A dropped connection rejects the call; the answers stay in the form.
       const result = await submitLeagueSurveyAction(leagueId, answers).catch(() => 'failed' as const);
-      if (result === 'signed_out' || result === 'failed' || result === 'invalid' || result === 'required_missing') {
-        // After an await an update falls outside the transition. Back inside it,
-        // the message and the open button arrive together.
-        startTransition(() => setFailure({ index, kind: result === 'signed_out' ? result : 'failed' }));
-      } else {
+      if (result === 'saved' || result === 'already_answered') {
         // Not in the transition: the form must stand still before the history moves.
         draft.finish();
+        return;
       }
+      // Not saved: the answers stay, and the player is told why.
+      const kind = result === 'invalid' || result === 'required_missing' ? 'failed' : result;
+      // After an await an update falls outside the transition. Back inside it,
+      // the message and the open button arrive together.
+      startTransition(() => setFailure({ index, kind }));
     });
   }
 

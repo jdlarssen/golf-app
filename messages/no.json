@@ -9002,7 +9002,9 @@
     "errors": {
       "required": "Velg et svar før du går videre.",
       "failed": "Svarene ble ikke lagret. Prøv igjen.",
-      "signed_out": "Du er logget ut, og svarene er ikke sendt. Logg inn, så ligger de her fortsatt."
+      "signed_out": "Du er logget ut, og svarene er ikke sendt. Logg inn, så ligger de her fortsatt.",
+      "closed": "Svarene ble ikke lagret, fordi skjemaet er stengt.",
+      "not_participant": "Svarene ble ikke lagret, fordi du ikke kan svare på dette skjemaet lenger."
     },
     "receipt": {
       "title": "Takk for svarene!",
@@ -9084,7 +9086,10 @@
       "soon": "Skjemaet stengte nå nettopp. Last siden på nytt om ett minutt. Da ser du om nok har svart.",
       "few": "Svarene vises ikke når færre enn {min} andre enn administratorer har svart. Da er det for lett å se hvem som skrev hva."
     },
-    "waiting": "{count, plural, one {# deltaker har} other {# deltakere har}} ikke fått varselet.",
+    "waiting": {
+      "invites": "{count, plural, one {# deltaker har} other {# deltakere har}} ikke fått varselet.",
+      "reminders": "{count, plural, one {# deltaker har} other {# deltakere har}} ikke fått påminnelsen."
+    },
     "finishButton": "Send til resten",
     "remindButton": "Send påminnelse",
     "remindHelp": "Går bare til dem som ikke har svart. Du kan sende den én gang.",

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // #3044 (Type C): the player comes from the session, and the page is read again
-// for every outcome but a failure.
+// only when an answer is in.
 const { getUser, submit, revalidatePath } = vi.hoisted(() => ({
   getUser: vi.fn(),
   submit: vi.fn(),
@@ -29,15 +29,15 @@ describe('submitLeagueSurveyAction', () => {
     expect(revalidatePath.mock.calls).toEqual([[`/liga/${LEAGUE}/sporreskjema`], [`/liga/${LEAGUE}`]]);
   });
 
-  it.each(['already_answered', 'closed', 'not_participant'])('%s: the page is read again', async (outcome) => {
-    submit.mockResolvedValue(outcome);
-    await expect(submitLeagueSurveyAction(LEAGUE, ANSWERS)).resolves.toBe(outcome);
+  it('already answered: the page is read again, and shows the receipt', async () => {
+    submit.mockResolvedValue('already_answered');
+    await expect(submitLeagueSurveyAction(LEAGUE, ANSWERS)).resolves.toBe('already_answered');
     expect(revalidatePath).toHaveBeenCalled();
   });
 
-  it('a failure leaves the page alone, so the form keeps the answers', async () => {
-    submit.mockResolvedValue('failed');
-    await expect(submitLeagueSurveyAction(LEAGUE, ANSWERS)).resolves.toBe('failed');
+  it.each(['failed', 'closed', 'not_participant'])('%s leaves the page alone, so the form keeps the answers', async (outcome) => {
+    submit.mockResolvedValue(outcome);
+    await expect(submitLeagueSurveyAction(LEAGUE, ANSWERS)).resolves.toBe(outcome);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
