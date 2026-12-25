@@ -139,7 +139,7 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 - **`scoring_link_id`** (0275, #3174): `uuid NULL`, `ON DELETE SET NULL`. The scoring link the stroke came through, NULL when a signed-in user kept it. `guard_scores_scoring_link` keeps a signed-in client from setting it, and clears it when they change the number.
 - **A stroke keeps its `game_id`, `user_id` and `hole_number`** (0276): `guard_scores_self_update` refuses a signed-in non-admin that changes one of them (42501). A policy cannot hold this rule, because it never sees the old and the new row together.
 - **Second write path: `save_scoring_link_strokes`** (0275): service role only, one outcome per stroke. `entered_by` is the player's own id.
-- **A team's strokes are locked once one of the team has delivered** (0279, #3174), on the holes where the team shares a ball. `team_has_delivered(game, player, hole)` is asked by two restrictive policies (INSERT and UPDATE, global admins pass) and by `save_scoring_link_strokes`, which answers `locked`. `upsert_score_if_newer` answers this one refusal as a stroke that lost to a newer one (`was_applied` false, the stored strokes, a stamp 1 ms after the phone's), so every queue settles it. The policies decide the right to write first: without it the answer is the one above. Which holes are shared is `team_shares_ball_on_hole`, the mirror of `modeCollapsesToTeamCard`; `lib/scoring/modes/teamBallDbRule.test.ts` holds the two alike.
+- **A team's strokes are locked once one of the team has delivered** (0279, #3174), on the holes where the team shares a ball. `team_has_delivered(game, player, hole)` is asked by two restrictive policies (INSERT and UPDATE, global admins pass) and by `save_scoring_link_strokes`, which answers `locked`. `upsert_score_if_newer` answers this one refusal as a stroke that lost to a newer one (`was_applied` false, the stored strokes, a stamp 1 ms after the phone's), so every queue settles it. The policies decide the right to write first: without it the answer is the one above. The link answers `locked` only for a stroke that would have changed the row. A delivered card on such a team is opened by the round's creator, a global admin or the server, and by the creator only for the whole active team in one statement (trigger `guard_shared_card_reopen`). Which holes are shared is `team_shares_ball_on_hole`, the mirror of `modeCollapsesToTeamCard`; `lib/scoring/modes/teamBallDbRule.test.ts` holds the two alike.
 
 ---
 
@@ -289,6 +289,7 @@ row — so concurrent registrations cannot overfill a game or share a team numbe
 cards of the cup without playing: `games`, `game_players`, the players' `users` rows and `scores`
 (`manages_round_card`, `is_player_on_managed_round_card`). They write strokes on it in their own name
 while `can_keep_round_card` holds: the round is active, and the player has not delivered or withdrawn.
+On a hole where the team shares a ball, that ends when one of the team has delivered (0279).
 The matches that read the card stay closed. The restrictive policy
 `scores insert own strokes only as a player` is needed because `scores insert by flight` lets a user
 write their own strokes in any active game they can read.

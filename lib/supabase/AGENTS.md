@@ -161,7 +161,7 @@ Helper functions er `SECURITY DEFINER` for å unngå rekursjons-feller.
 - **En ny kolonne på `leagues` trenger sin egen `grant select (kolonne) on public.leagues to anon, authenticated`**, ellers ser ikke appen den. `supabase/tests/league_cup_read_rules_test.sql` blir rød for en kolonne som verken er gitt eller er en av de to.
 - En liga (`leagues`) leses av dem som er med i den: deltakerne, den som opprettet den, ligaens klubb og global admin. `league_players` og `league_rounds` følger ligaen (`can_view_league`). Ligasiden (`/liga/[id]`), bli-med-lenken og tavla til klubbsiden leser med tjenesteklienten bak sin egen port, som før.
 - En cup (`tournaments`) leses av dem som er med i den: deltakerne, spillerne i en startet kamp, arrangøren, cupens klubb og global admin. `tournament_participants`, `tournament_plans` og `tournament_side_awards` følger cupen (`can_view_tournament`). De lenke-delte sidene (`/cup/[id]`, `/cup/bli-med/[shortId]`) leser med tjenesteklienten bak sin egen port, som før.
-- Den som styrer cupen (`can_manage_tournament`), leser rundekortene, spillerne på dem og slagene deres, og fører slag for alle gruppene uten å spille selv (0276). Det gjelder bare rundekort (`is_round_card`), bare spillere som ikke har levert eller trukket seg, og `entered_by` er alltid den som fører. Reglene bor i `manages_round_card` og `can_keep_round_card`. Fasit: `supabase/tests/cup_organiser_round_card_test.sql`.
+- Den som styrer cupen (`can_manage_tournament`), leser rundekortene, spillerne på dem og slagene deres, og fører slag for alle gruppene uten å spille selv (0276). Det gjelder bare rundekort (`is_round_card`), bare spillere som ikke har levert eller trukket seg, og `entered_by` er alltid den som fører. På et hull der laget deler én ball, stopper det når én på laget har levert (0279). Reglene bor i `manages_round_card` og `can_keep_round_card`. Fasit: `supabase/tests/cup_organiser_round_card_test.sql`.
 - Kortet bak en celle i ligatabellen åpnes av deltakerne og dem som styrer ligaen (`canOpenLeagueCards` i `lib/league/canViewLeague.ts`). Porten, lenkene på nettsiden og appens liga-rute leser den ene regelen.
 - Fasit: `supabase/tests/league_cup_read_rules_test.sql`.
 
@@ -183,6 +183,7 @@ Helper functions er `SECURITY DEFINER` for å unngå rekursjons-feller.
 - Regelen er `team_has_delivered`. To restriktive policyer på `scores` og `save_scoring_link_strokes` spør den. Den svarer nei til en som ikke får lese runden.
 - `upsert_score_if_newer` kjenner avslaget på policynavnet i feilen, og svarer som om et nyere tall vant. Endrer du navnet på en av de to policyene, må funksjonen endres i samme migrasjon.
 - Oppdateringsregelen er en `WITH CHECK`, ikke en `USING`: da sier `guard_scores_self_update` fra om feil klokke først.
+- Et levert kort på et lag som deler ball, åpnes av arrangøren, global admin eller serveren (avvisning). Arrangøren må åpne hele det aktive laget i én `UPDATE` (`sharedCardUserIds`), ellers sier triggeren `guard_shared_card_reopen` nei.
 - Hvilke hull som deles, har to hjem som endres sammen: `team_shares_ball_on_hole` i databasen og `modeCollapsesToTeamCard` i `lib/scoring/modes/types.ts`. `lib/scoring/modes/teamBallDbRule.test.ts` holder dem like.
 - Fasit: `supabase/tests/team_card_locked_when_one_delivers_test.sql`.
 

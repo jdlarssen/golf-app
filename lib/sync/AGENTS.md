@@ -10,7 +10,7 @@ Låste avslag (#2211): et levert/trukket kort eller en runde som ikke er aktiv g
 
 Feilgrenen (p18, revisjonen 20.11): et mislykket forsøk — og særlig karantenen — skrives på kø-elementet bare når raden fortsatt er den som ble sendt (samme ferskhets-sjekk som suksessgrenen, #1457). Ellers stempler en foreldet feil en nyere tasting, og den sendes aldri. «Fjern varselet» sletter et låst avslag, men et slag som aldri kom fram, får bare `dismissedAt`: varselet skjules, hullet sier fortsatt «ikke lagret», og et nytt trykk sender det igjen. `drainQueue` kaster aldri (nett og app): en uventet feil logges og gir null-svar, så `void drainQueue()` er trygt. Et avslag uten server-rad sletter det lokale slaget bare når låsen er bekreftet (`isConfirmedLock` i `lockedCard.ts`: levert, trukket eller runden ikke aktiv); ellers står slaget som «ikke sendt». `dismissedAt` settes bare på et element som fortsatt står i karantene, og hver ny karantene nullstiller det.
 
-Lagets slag låses når en makker har levert (0279, #3174). Svaret ser ut som et nyere tall fra en annen telefon, så slaget går ut av køen på alle appbygg. `noticeForReplacedStroke` (`lib/sync/teamDelivered.ts`) spør databasen om grunnen, og konfliktvarselet får sin egen setning.
+Lagets slag låses når en makker har levert (0279, #3174). Svaret ser ut som et nyere tall fra en annen telefon, så slaget går ut av køen på alle appbygg. `noticeForReplacedStroke` (`lib/sync/teamDelivered.ts`) spør databasen om grunnen når stempelet er 1 ms etter telefonens eget, og konfliktvarselet får sin egen setning. Appens skjermer med lokale slag leser dem på nytt etter `onStrokeReplaced` (`native/app/src/data/strokeReplaced.ts`).
 
 ## Realtime
 
