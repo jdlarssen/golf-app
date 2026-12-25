@@ -1,7 +1,13 @@
 import 'server-only';
 import type { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
-import { canSendSurvey, surveyAnswersHeld, surveyStateFor, type SurveyState } from './survey';
+import {
+  canSendSurvey,
+  SURVEY_MIN_ANSWERS,
+  surveyAnswersHeld,
+  surveyStateFor,
+  type SurveyState,
+} from './survey';
 
 /**
  * The reads around the questionnaire (#3044), for the web, the app's API and
@@ -61,6 +67,8 @@ export type AdminSurvey = {
   leagueName: string;
   /** The league is over, so the questionnaire can be sent. */
   canSend: boolean;
+  /** Enough can answer for the answers ever to be shown. */
+  enoughPlayers: boolean;
   /** `null`: not sent yet. */
   survey: {
     closesAt: string;
@@ -74,7 +82,7 @@ export type AdminSurvey = {
   /** One for each answer, also from a player who has since left the league. */
   answered: number;
   /** Why the answers are not shown, or `null` when they are here. */
-  held: 'open' | 'few' | null;
+  held: ReturnType<typeof surveyAnswersHeld>;
   /** Empty, and never fetched, as long as they are held. */
   answers: { answers: Record<string, unknown> }[];
 };
@@ -97,13 +105,14 @@ export async function loadAdminSurvey(
   if (error) throw new Error(`league survey admin: ${error.message}`);
   if (!league.data) return null;
   const isOpen = survey.data !== null && Date.parse(survey.data.closes_at) > now;
-  // Only after the row above has said that it is closed: no answer can come then.
-  const held = surveyAnswersHeld(isOpen, answered);
+  // The answers are fetched only after the row above has said that it is closed.
+  const held = survey.data && surveyAnswersHeld(survey.data.closes_at, answered - receipts.admins, now);
   const answers = survey.data && held === null ? await listSurveyAnswers(admin, leagueId) : [];
-  const due = noticesDue(players, receipts, notices, survey.data?.reminder_sent_at ?? null);
+  const due = noticesDue(players.ids, receipts.ids, notices, survey.data?.reminder_sent_at ?? null);
   return {
     leagueName: league.data.name,
     canSend: canSendSurvey(league.data.status),
+    enoughPlayers: enoughSurveyPlayers(players),
     survey: survey.data && {
       closesAt: survey.data.closes_at,
       isOpen,
@@ -113,7 +122,7 @@ export async function loadAdminSurvey(
     },
     // Counted from the answers: a player who has left, or deleted the account,
     // must never make the number smaller than the answers under it.
-    recipients: answered + players.filter((id) => !receipts.has(id)).length,
+    recipients: answered + players.ids.filter((id) => !receipts.ids.has(id)).length,
     answered,
     held,
     answers,
@@ -195,38 +204,49 @@ export function noticesDue(
   };
 }
 
-type PlayerRow = { user_id: string; users: { is_guest: boolean; deleted_at: string | null } | null };
+type PlayerRow = {
+  user_id: string;
+  users: { is_guest: boolean; deleted_at: string | null; is_admin: boolean } | null;
+};
+
+/** `admins`: how many of them are global admins, whose answers do not count towards the three. */
+export type SurveyRecipients = { ids: string[]; admins: number };
+
+/** Can the answers ever be shown? The page and the sender both ask here. */
+export const enoughSurveyPlayers = ({ ids, admins }: SurveyRecipients): boolean =>
+  ids.length - admins >= SURVEY_MIN_ANSWERS;
 
 /**
  * The players the questionnaire goes to: everyone in the league with an account
  * they can answer from. A deleted account keeps its row in a finished league.
  */
-export async function listSurveyRecipients(admin: AdminClient, leagueId: string): Promise<string[]> {
+export async function listSurveyRecipients(admin: AdminClient, leagueId: string): Promise<SurveyRecipients> {
   const rows = await selectAllRows(
     (from, to) =>
       admin
         .from('league_players')
-        .select('user_id, users!league_players_user_id_fkey(is_guest, deleted_at)')
+        .select('user_id, users!league_players_user_id_fkey(is_guest, deleted_at, is_admin)')
         .eq('league_id', leagueId)
         .order('user_id')
         .range(from, to)
         .returns<PlayerRow[]>(),
     'league survey players',
   );
-  return rows.filter((r) => r.users && !r.users.is_guest && r.users.deleted_at === null).map((r) => r.user_id);
+  const players = rows.filter((r) => r.users && !r.users.is_guest && r.users.deleted_at === null);
+  return { ids: players.map((r) => r.user_id), admins: players.filter((r) => r.users?.is_admin).length };
 }
 
 /** Who has answered. Says nothing about what. */
-export async function listSurveyReceipts(admin: AdminClient, leagueId: string): Promise<Set<string>> {
+export async function listSurveyReceipts(admin: AdminClient, leagueId: string): Promise<{ ids: Set<string>; admins: number }> {
   const rows = await selectAllRows(
     (from, to) =>
       admin
         .from('league_survey_receipts')
-        .select('user_id')
+        .select('user_id, users!league_survey_receipts_user_id_fkey(is_admin)')
         .eq('league_id', leagueId)
         .order('user_id')
         .range(from, to),
     'league survey receipts',
   );
-  return new Set(rows.map((r) => r.user_id));
+  return { ids: new Set(rows.map((r) => r.user_id)), admins: rows.filter((r) => r.users.is_admin).length };
 }
