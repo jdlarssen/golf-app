@@ -154,6 +154,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     gameName,
     gameStatus,
     gameMode,
+    cardMode,
     holeRange,
     withdrawn,
     selfWithdrawn,
@@ -209,7 +210,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   // matchplay-familien, og Patsome fra og med foursomes-segmentet på hull 7.
   // "Mitt kort" kan da ikke slås opp via `userId === myUserId` (jeg er ikke
   // nødvendigvis lag-kapteinen) — se `myCard`/`findMySeat` i holeCards.ts.
-  const isTeamCollapsedMode = modeCollapsesToTeamCard(gameMode, currentHole);
+  const isTeamCollapsedMode = modeCollapsesToTeamCard(cardMode, currentHole);
   // Putt-registrering (#939): regelen styrer opt-in-bryteren og putte-chipene
   // i skinna. Siden #3042 funn 1 svarer den nei for alle format, så ingen av
   // dem vises.
@@ -263,7 +264,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   const cards = useHoleCards(gameId, currentHole, players);
   const scoredHoles = useMyScoredHoles({
     gameId,
-    gameMode,
+    cardMode,
     myUserId,
     myTeamScoreOwnerId,
     myFormerTeamRowOwnerIds,
@@ -545,7 +546,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
       <WithdrawnBanner
         withdrawn={withdrawn}
         selfWithdrawn={selfWithdrawn}
-        canUndo={softWithdrawOpen({ status: gameStatus, gameMode })}
+        canUndo={softWithdrawOpen({ status: gameStatus, mode: cardMode })}
         gameId={gameId}
       />
 

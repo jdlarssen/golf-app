@@ -1,4 +1,5 @@
 import { ownedScoresByPlayer } from './filledHoles';
+import { cardModeOf } from '@/lib/scoring/modes/types';
 import {
   flightDeliveryCandidates,
   type DeliveryGame,
@@ -80,7 +81,7 @@ export function deliveryReminderGroups(input: {
   const owned = ownedScoresByPlayer({
     players,
     scores: scores.filter((s) => s.strokes != null),
-    mode,
+    mode: cardModeOf(mode, game.mode_config),
   });
   const byId = new Map(players.map((p) => [p.user_id, p]));
 

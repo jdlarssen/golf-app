@@ -1,23 +1,34 @@
 import { describe, it, expect } from 'vitest';
+import { cardModeOf } from '@/lib/scoring/modes/types';
 import { softWithdrawOpen } from './softWithdrawRule';
 
 /** Type A (#2752): when a withdrawal can be undone. The server and both buttons read this. */
 describe('softWithdrawOpen', () => {
-  it.each(['best_ball', 'stableford', 'modified_stableford', 'solo_strokeplay'])(
+  it.each(['best_ball', 'stableford', 'modified_stableford', 'solo_strokeplay'] as const)(
     'et aktivt spill i %s: ja',
-    (gameMode) => {
-      expect(softWithdrawOpen({ status: 'active', gameMode })).toBe(true);
+    (mode) => {
+      expect(softWithdrawOpen({ status: 'active', mode })).toBe(true);
     },
   );
 
-  it.each(['singles_matchplay', 'fourball_matchplay', 'foursomes_matchplay', 'wolf'])(
+  it.each(['singles_matchplay', 'fourball_matchplay', 'foursomes_matchplay', 'wolf'] as const)(
     'et aktivt spill i %s, som ikke kjenner frafall: nei',
-    (gameMode) => {
-      expect(softWithdrawOpen({ status: 'active', gameMode })).toBe(false);
+    (mode) => {
+      expect(softWithdrawOpen({ status: 'active', mode })).toBe(false);
     },
   );
+
+  // #3174: the captain's row holds the team's strokes, so nobody leaves midway.
+  it('et rundekort med lagball på noen hull: nei', () => {
+    const mode = cardModeOf('solo_strokeplay', {
+      kind: 'solo_strokeplay',
+      team_size: 1,
+      team_ball: [{ from: 1, to: 6, format: 'foursomes_matchplay' }],
+    });
+    expect(softWithdrawOpen({ status: 'active', mode })).toBe(false);
+  });
 
   it.each(['draft', 'scheduled', 'finished'])('et spill som er %s: nei', (status) => {
-    expect(softWithdrawOpen({ status, gameMode: 'best_ball' })).toBe(false);
+    expect(softWithdrawOpen({ status, mode: 'best_ball' })).toBe(false);
   });
 });

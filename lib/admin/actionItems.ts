@@ -7,7 +7,7 @@ import {
 } from '@/lib/games/filledHoles';
 import { holeCountForRange } from '@/lib/games/holeScope';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 
 // ─── Types ────────────────────────────────────────────────────────────────
@@ -182,7 +182,7 @@ export type HolesScoreRow = FilledScoreRow & { game_id: string };
  * team to skip them. Scores must already be filtered to entered strokes.
  */
 export function holesFilledByGame(opts: {
-  games: readonly { id: string; game_mode: GameMode }[];
+  games: readonly { id: string; game_mode: GameMode; mode_config: unknown }[];
   players: readonly HolesRosterRow[];
   scores: readonly HolesScoreRow[];
 }): Map<string, number> {
@@ -202,7 +202,7 @@ export function holesFilledByGame(opts: {
     const filled = filledHolesByPlayer({
       players: playersByGame.get(game.id) ?? [],
       scores: scoresByGame.get(game.id) ?? [],
-      mode: game.game_mode,
+      mode: cardModeOf(game.game_mode, game.mode_config),
     });
     for (const [userId, count] of filled) {
       holes.set(`${game.id}:${userId}`, count);
@@ -235,7 +235,7 @@ export const getActiveRoundsDelivery = cache(
     // 1. Fetch all active games, the earliest started first.
     const { data: gamesData, error: gamesError } = await supabase
       .from('games')
-      .select('id, name, require_peer_approval, hole_from, hole_to, game_mode, started_at')
+      .select('id, name, require_peer_approval, hole_from, hole_to, game_mode, mode_config, started_at')
       .eq('status', 'active')
       // A match on another game's strokes has none of its own (#1441, #3174):
       // it would stand at 0 holes all day. Its host is the round.
@@ -298,6 +298,7 @@ export const getActiveRoundsDelivery = cache(
         id: g.id,
         // DB type is `string`; games_game_mode_check (0111) constrains it to GameMode.
         game_mode: g.game_mode as GameMode,
+        mode_config: g.mode_config,
       })),
       players: playerRows,
       scores: scoresRes.data,

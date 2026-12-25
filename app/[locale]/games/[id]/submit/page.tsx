@@ -38,6 +38,7 @@ import {
 } from '@/lib/games/loadFlightDelivery';
 import { formatWholeHcpDisplay } from '@/lib/handicap/signFormat';
 import {
+  cardModeOf,
   isStablefordFamily,
   type GameMode,
   type ScoringGender,
@@ -300,6 +301,7 @@ export default async function SubmitPage({
             courseId={game.course_id}
             currentUserId={userId}
             gameMode={game.game_mode}
+            modeConfig={game.mode_config}
             teamScoreOwner={teamScoreOwnerId(myTeam)}
             // #2067: withdrawn teammates may still hold holes entered before
             // their account was deleted.
@@ -326,6 +328,7 @@ async function ReviewBody({
   courseId,
   currentUserId,
   gameMode,
+  modeConfig,
   teamScoreOwner,
   formerTeamRowOwnerIds,
   meTeeGender,
@@ -342,6 +345,8 @@ async function ReviewBody({
   courseId: string;
   currentUserId: string;
   gameMode: GameMode;
+  /** A round card (#3174) says here which holes the team shares. */
+  modeConfig: unknown;
   /** #1577: who owns the shared team rows, or null when I own my own. */
   teamScoreOwner: string | null;
   /** #2067: withdrawn teammates whose rows are folded onto `teamScoreOwner`. */
@@ -365,6 +370,7 @@ async function ReviewBody({
 }) {
   const t = await getTranslations('game.submit');
   const { supabase } = await getSubmitContext();
+  const cardMode = cardModeOf(gameMode, modeConfig);
 
   // #1466: on a back9 split-cup host, this one delivery marks the whole round —
   // both halves. Surface that when the front9 sibling is still undelivered.
@@ -403,7 +409,7 @@ async function ReviewBody({
       .eq('game_id', gameId)
       .in(
         'user_id',
-        scoreOwnerUserIds(gameMode, currentUserId, teamScoreOwner, formerTeamRowOwnerIds),
+        scoreOwnerUserIds(cardMode, currentUserId, teamScoreOwner, formerTeamRowOwnerIds),
       )
       .returns<ScoreRow[]>(),
   ]);
@@ -428,7 +434,7 @@ async function ReviewBody({
       holeNumber: s.hole_number,
       userId: s.user_id,
     })),
-    gameMode,
+    cardMode,
     currentUserId,
     teamScoreOwner,
     formerTeamRowOwnerIds,
@@ -635,11 +641,12 @@ async function ReviewBody({
 async function flightCardsFor(
   gameId: string,
   userId: string,
-  game: { game_mode: GameMode; hole_from: number; hole_to: number; source_game_id: string | null },
+  game: { game_mode: GameMode; mode_config: unknown; hole_from: number; hole_to: number; source_game_id: string | null },
 ): Promise<FlightDeliveryCard[]> {
   try {
     return await loadFlightDeliveryCards(gameId, userId, {
       game_mode: game.game_mode,
+      mode_config: game.mode_config,
       hole_from: game.hole_from,
       hole_to: game.hole_to,
       source_game_id: game.source_game_id,

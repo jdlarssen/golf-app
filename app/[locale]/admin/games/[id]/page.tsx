@@ -42,7 +42,7 @@ import { ReopenScorecardButton } from './ReopenScorecardButton';
 import { ScorecardTable } from '@/app/[locale]/games/[id]/_components/ScorecardTable';
 import { LiveFollowControl } from '@/app/[locale]/games/[id]/(home)/LiveFollowControl';
 import { fetchScorecardReviewData } from '@/lib/games/scorecardReviewData';
-import type { ScoringGender } from '@/lib/scoring/modes/types';
+import { cardModeOf, type ScoringGender } from '@/lib/scoring/modes/types';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { ReopenGameButton } from './ReopenGameButton';
 import { RegistrationOverviewSection } from './RegistrationOverviewSection';
@@ -1046,7 +1046,7 @@ async function buildSections({
               // Per-player trekk/angre for active in-scope games.
               const showWdActions =
                 game.status === 'active' &&
-                supportsWithdrawal(game.game_mode);
+                supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
               const undoWithdrawAction = showWdActions && p.withdrawn_at
                 ? adminUndoWithdraw.bind(null, gameId, p.user_id)
                 : null;
@@ -1433,7 +1433,7 @@ async function PultBody({
     res.error
       ? null
       : fetchScorecardReviewData(supabase, supabase, game.id, game.course_id, {
-          mode: game.game_mode,
+          mode: cardModeOf(game.game_mode, game.mode_config),
           roster: res.data ?? [],
           holderIds: (res.data ?? [])
             .filter((p) => p.submitted_at != null)
@@ -1466,7 +1466,7 @@ async function PultBody({
   const deskInput = {
     players,
     scores: progress,
-    mode: game.game_mode,
+    mode: cardModeOf(game.game_mode, game.mode_config),
     holeRange: holeRangeForGame(game),
     startType: game.start_type,
   };

@@ -10,10 +10,7 @@ import { notifyOrganizerIfAllDelivered } from '@/lib/notifications/organizerNoti
 import { finishSimulatorFlightIfApproved } from '@/lib/league/finishSimulatorFlight';
 import { NO_REJECTION_REASON } from './rejectionReason';
 import { sharedCardUserIds, type SharedCardRosterRow } from './scoreOwner';
-import {
-  modeCollapsesToTeamCard,
-  type GameMode,
-} from '@/lib/scoring/modes/types';
+import { sharesBallOnSomeHole, type CardMode, type GameMode } from '@/lib/scoring/modes/types';
 
 // Kjernen for «godkjenn», «avvis» og «åpne igjen» på et levert scorekort
 // (#2215). Reglene bodde i webbens server-actions (`approve/actions.ts` og
@@ -230,7 +227,7 @@ export async function approveScorecardCore(opts: {
 export async function rejectScorecardCore(opts: {
   client: CoreClient;
   gameId: string;
-  gameMode: GameMode;
+  gameMode: CardMode;
   rejecterUserId: string;
   playerUserId: string;
   /** Teksten slik attestanten skrev den; trimmes og kuttes her. */
@@ -250,7 +247,7 @@ export async function rejectScorecardCore(opts: {
     approved_by_user_id: null,
     rejection_reason: reason,
   };
-  const sharedCard = modeCollapsesToTeamCard(gameMode, 18);
+  const sharedCard = sharesBallOnSomeHole(gameMode);
   // #2200: who delivered the card, read before the reject clears it (the 0191
   // trigger nulls submitted_by_user_id together with submitted_at). A shared
   // team card notifies the whole team anyway.
@@ -403,7 +400,7 @@ async function cardDeliverer(
 
 /**
  * #2213: rejecting a shared team card. In the one-ball formats
- * (`modeCollapsesToTeamCard`) every card on the team reads the captain's rows.
+ * (`sharesBallOnSomeHole`) every card on the team reads the captain's rows.
  * Clearing only the rejected card left the captain's row submitted, so the hole
  * page kept the team card locked (`anyTeamMemberSubmitted`) and RLS refused the
  * correction. The whole active team (`sharedCardUserIds`) reopens instead, in
@@ -424,7 +421,7 @@ async function cardDeliverer(
  */
 async function rejectSharedCard(
   gameId: string,
-  mode: GameMode,
+  mode: CardMode,
   playerUserId: string,
   patch: {
     submitted_at: null;
@@ -471,7 +468,7 @@ async function rejectSharedCard(
 export async function reopenScorecardCore(opts: {
   client: CoreClient;
   gameId: string;
-  gameMode: GameMode;
+  gameMode: CardMode;
   gameName: string;
   /** Rått profilnavn eller null — aldri audit-strengen med «Admin»-fallback (#1598). */
   actorName: string | null;
@@ -490,7 +487,7 @@ export async function reopenScorecardCore(opts: {
     approved_by_user_id: null,
     rejection_reason: null,
   };
-  const sharedCard = modeCollapsesToTeamCard(gameMode, 18);
+  const sharedCard = sharesBallOnSomeHole(gameMode);
   let reopened: { user_id: string }[];
   try {
     reopened = expectAffected(
@@ -558,7 +555,7 @@ export async function reopenScorecardCore(opts: {
 
 /**
  * #2213: reopening a shared team card. In the one-ball formats
- * (`modeCollapsesToTeamCard`) every card on the team reads the captain's rows,
+ * (`sharesBallOnSomeHole`) every card on the team reads the captain's rows,
  * and the organizer cannot see who the captain is. Reopening only the tapped
  * card left the captain's row submitted, so the hole page kept the team card
  * locked (`anyTeamMemberSubmitted`) and RLS refused the correction. The whole
@@ -573,7 +570,7 @@ export async function reopenScorecardCore(opts: {
 async function reopenSharedCard(
   client: CoreClient,
   gameId: string,
-  mode: GameMode,
+  mode: CardMode,
   playerUserId: string,
   patch: {
     submitted_at: null;

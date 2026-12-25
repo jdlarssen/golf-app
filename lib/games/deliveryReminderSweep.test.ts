@@ -17,6 +17,7 @@ const OLD = new Date(NOW - REMINDER_QUIET_MS - 60_000).toISOString();
 
 const stableford: DeliveryGame = {
   game_mode: 'stableford',
+  mode_config: null,
   hole_from: 1,
   hole_to: 18,
   source_game_id: null,
@@ -168,7 +169,7 @@ describe('deliveryReminderGroups', () => {
   });
 
   it('split-cup: en front9-spiller med ulevert back9-søsken purres ikke her', () => {
-    const front9: DeliveryGame = { game_mode: 'stableford', hole_from: 1, hole_to: 9, source_game_id: null };
+    const front9: DeliveryGame = { game_mode: 'stableford', mode_config: null, hole_from: 1, hole_to: 9, source_game_id: null };
     const scores = card('kari', 'kari', { holes: 9 });
 
     expect(groups([player('kari')], scores, { game: front9, siblings: new Set(['kari']) })).toEqual([]);
@@ -178,7 +179,7 @@ describe('deliveryReminderGroups', () => {
   });
 
   it('ett-balls-lag: lagkameratens kort går til den som førte, og teller ikke som andres', () => {
-    const scramble: DeliveryGame = { game_mode: 'texas_scramble', hole_from: 1, hole_to: 18, source_game_id: null };
+    const scramble: DeliveryGame = { game_mode: 'texas_scramble', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null };
     // Kari is the captain (lex-min on team 1) and holds the team's rows.
     const players = [player('kari', { team_number: 1 }), player('ola', { team_number: 1 })];
     const scores = card('kari', 'kari');
@@ -203,7 +204,7 @@ describe('deliveryReminderGroups', () => {
     // Makker has 6 own rows and 12 on the captain's shared ball. Patsome has
     // no team cascade and no flight delivery: the captain cannot deliver the
     // makker's card, so the makker gets their own reminder.
-    const game: DeliveryGame = { game_mode: 'patsome', hole_from: 1, hole_to: 18, source_game_id: null };
+    const game: DeliveryGame = { game_mode: 'patsome', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null };
     const players = [player('kaptein', { team_number: 1 }), player('makker', { team_number: 1 })];
     const scores = [...rows('kaptein', 1, 18), ...rows('makker', 1, 6)];
 
@@ -214,7 +215,7 @@ describe('deliveryReminderGroups', () => {
   });
 
   it('best ball: makkeren uten egne rader er ikke ferdig, selv om kapteinen har 18', () => {
-    const game: DeliveryGame = { game_mode: 'best_ball', hole_from: 1, hole_to: 18, source_game_id: null };
+    const game: DeliveryGame = { game_mode: 'best_ball', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null };
     const players = [player('kaptein', { team_number: 1 }), player('makker', { team_number: 1 })];
 
     expect(groups(players, rows('kaptein', 1, 18), { game })).toEqual([
@@ -223,7 +224,7 @@ describe('deliveryReminderGroups', () => {
   });
 
   it('texas scramble med trukket kaptein: makkeren med 9 hull på kapteinen og 9 egne purres (#2067)', () => {
-    const game: DeliveryGame = { game_mode: 'texas_scramble', hole_from: 1, hole_to: 18, source_game_id: null };
+    const game: DeliveryGame = { game_mode: 'texas_scramble', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null };
     const players = [
       player('kaptein', { team_number: 1, withdrawn_at: '2026-09-29T09:00:00.000Z' }),
       player('makker', { team_number: 1 }),
@@ -239,7 +240,7 @@ describe('deliveryReminderGroups', () => {
     // Evaluator F3: four players are one flight, so Per (team 2) could key
     // team 1's shared ball. Per cannot deliver it, but anyone on team 1 can,
     // with one delivery. One reminder goes to the team's row owner (Kari).
-    const game: DeliveryGame = { game_mode: 'texas_scramble', hole_from: 1, hole_to: 18, source_game_id: null };
+    const game: DeliveryGame = { game_mode: 'texas_scramble', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null };
     const players = [
       player('kari', { team_number: 1 }),
       player('ola', { team_number: 1 }),
@@ -255,7 +256,7 @@ describe('deliveryReminderGroups', () => {
   it('er lagets radeier en gjest, går lagets ene påminnelse til første medlem som kan få den', () => {
     // Round 2 residual: 'agjest' is lex-min, so the captain, but a guest can
     // never be reminded. The team still gets one reminder, not one each.
-    const game: DeliveryGame = { game_mode: 'texas_scramble', hole_from: 1, hole_to: 18, source_game_id: null };
+    const game: DeliveryGame = { game_mode: 'texas_scramble', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null };
     const players = [
       player('agjest', { team_number: 1, is_guest: true }),
       player('bo', { team_number: 1 }),

@@ -10,7 +10,7 @@ import {
   approveScorecardCore,
   rejectScorecardCore,
 } from '@/lib/games/reviewScorecardCore';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 
 type AuthorizationResult = {
   ok: boolean;
@@ -37,9 +37,9 @@ async function loadAndAuthorize(gameId: string, playerUserId: string) {
   // Refuse to act on finished games.
   const { data: game } = await supabase
     .from('games')
-    .select('status, game_mode')
+    .select('status, game_mode, mode_config')
     .eq('id', gameId)
-    .single<{ status: 'draft' | 'scheduled' | 'active' | 'finished'; game_mode: string }>();
+    .single<{ status: 'draft' | 'scheduled' | 'active' | 'finished'; game_mode: string; mode_config: unknown }>();
   if (!game || game.status !== 'active') {
     redirect({ href: `/games/${gameId}/approve?error=not_active`, locale });
   }

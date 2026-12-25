@@ -6,7 +6,7 @@ import { getServerClient } from '@/lib/supabase/server';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { isProfileIncomplete } from '@/lib/auth/profileGate';
-import { modeCollapsesToTeamCard } from '@/lib/scoring/modes/types';
+import { cardModeOf, sharesBallOnSomeHole } from '@/lib/scoring/modes/types';
 import { foldTeamScoreRows } from '@/lib/scoring/context/foldTeamRows';
 import { parFor } from '@/lib/scoring/modes/parResolver';
 import { revealState, shouldHideNetto } from '@/lib/games/visibility';
@@ -160,6 +160,7 @@ export default async function HolePage({ params }: { params: Params }) {
     siblingMatch,
   });
 
+  const cardMode = cardModeOf(game.game_mode, game.mode_config);
   const flight = resolveFlight({ game, allPlayers, me });
   const playerIds = flight.map((p) => p.user_id);
 
@@ -185,7 +186,7 @@ export default async function HolePage({ params }: { params: Params }) {
           allPlayers.filter((p) => p.team_number === me.team_number),
         );
   const flightTeamNumbers = new Set(flight.map((p) => p.team_number));
-  const flightFormerRowOwnerIds = modeCollapsesToTeamCard(game.game_mode, 18)
+  const flightFormerRowOwnerIds = sharesBallOnSomeHole(cardMode)
     ? allPlayers
         .filter(
           (p) =>
@@ -238,12 +239,12 @@ export default async function HolePage({ params }: { params: Params }) {
     foldTeamScoreRows({
       roster: allPlayers,
       rows: (data.scoresRes.data ?? []).map((r) => ({ ...r, hole_number: holeNumber })),
-      mode: game.game_mode,
+      mode: cardMode,
     }),
   );
   const myScoredHoles = resolveMyScoredHoles({
     rows: data.myScoredHolesRes.data,
-    gameMode: game.game_mode,
+    cardMode,
     userId,
     myTeamScoreOwnerId,
     myFormerTeamRowOwnerIds,
@@ -347,6 +348,7 @@ export default async function HolePage({ params }: { params: Params }) {
         gameName={localizeGameName(game.name, data.courseName, locale)}
         gameStatus={game.status}
         gameMode={game.game_mode}
+        cardMode={cardMode}
         holeRange={holeRangeForGame(game)}
         withdrawn={me.withdrawn_at != null}
         selfWithdrawn={me.withdrawn_by_user_id === userId}

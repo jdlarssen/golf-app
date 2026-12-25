@@ -10,7 +10,7 @@ import { holeCountForRange } from '@/lib/games/holeScope';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
 import { filledHolesByPlayer } from '@/lib/games/filledHoles';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 
 // Purre-kjernen (#376 → #1891): ett hjem for «hvem er ferdig uten å ha levert,
@@ -43,6 +43,7 @@ type GameRow = {
   status: string;
   // DB type is `string`; games_game_mode_check (0111) constrains it to GameMode.
   game_mode: GameMode;
+  mode_config: unknown;
   hole_from: number;
   hole_to: number;
   tournament_id: string | null;
@@ -140,7 +141,7 @@ async function loadReminderContext(
   const { data: game, error: gameError } = await admin
     .from('games')
     .select(
-      'id, name, status, game_mode, hole_from, hole_to, tournament_id, scheduled_tee_off_at, created_at',
+      'id, name, status, game_mode, mode_config, hole_from, hole_to, tournament_id, scheduled_tee_off_at, created_at',
     )
     .eq('id', gameId)
     .maybeSingle<GameRow>();
@@ -191,7 +192,7 @@ async function loadReminderContext(
   const filledByUser = filledHolesByPlayer({
     players,
     scores: scoresRes.data ?? [],
-    mode: game.game_mode,
+    mode: cardModeOf(game.game_mode, game.mode_config),
   });
 
   // #1466: on a split-cup front9 host, a player whose back9 sibling is still

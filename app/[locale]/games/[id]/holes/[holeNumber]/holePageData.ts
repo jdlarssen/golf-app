@@ -19,7 +19,7 @@ import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain
 import { computeGreenCenter } from '@/lib/geo/greenCenter';
 import { PIN_GATE_MAX_PINS, PIN_GATE_WINDOW_DAYS } from '@/lib/geo/pinRules';
 import type { LatLng } from '@/lib/geo/distance';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type CardMode, type GameMode } from '@/lib/scoring/modes/types';
 import { usesParDifference } from '@/lib/scoring/parDifference';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 import { readHoleClaims, type HoleClaimsNeed } from '@/lib/games/sideClaims';
@@ -227,7 +227,7 @@ export async function fetchHolePageData(args: {
         .in(
           'user_id',
           scoreOwnerUserIds(
-            game.game_mode,
+            cardModeOf(game.game_mode, game.mode_config),
             userId,
             myTeamScoreOwnerId,
             myFormerTeamRowOwnerIds,
@@ -390,7 +390,7 @@ export function indexScoresByUser(
  */
 export function resolveMyScoredHoles(args: {
   rows: { hole_number: number; user_id: string }[] | null;
-  gameMode: GameMode;
+  cardMode: CardMode;
   userId: string;
   myTeamScoreOwnerId: string | null;
   /** #2067: folded onto the owner — a withdrawn captain's entered holes count. */
@@ -401,7 +401,7 @@ export function resolveMyScoredHoles(args: {
       holeNumber: r.hole_number,
       userId: r.user_id,
     })),
-    args.gameMode,
+    args.cardMode,
     args.userId,
     args.myTeamScoreOwnerId,
     args.myFormerTeamRowOwnerIds,
@@ -506,7 +506,7 @@ export async function resolveSiblingScoreData(args: {
     formerTeamRowOwnerIds: formerOwnerIds,
     scoredHoles: resolveMyScoredHoles({
       rows: siblingScoresRes.data,
-      gameMode: siblingMatch.gameMode,
+      cardMode: siblingMatch.gameMode,
       userId,
       myTeamScoreOwnerId: teamOwnerId,
       myFormerTeamRowOwnerIds: formerOwnerIds,

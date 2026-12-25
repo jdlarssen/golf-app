@@ -13,6 +13,7 @@ import {
   type FilledRosterRow,
   type FilledScoreRow,
 } from '../games/filledHoles';
+import type { CardMode } from '@/lib/scoring/modes/types';
 import { isStablefordFamily, type GameMode } from '../scoring/modes/types';
 import type { HoleScore } from '../stats/achievements';
 import { strokeTerm, type StrokeTerm } from './scoreRail';
@@ -81,7 +82,7 @@ export function flightRoundStatus(opts: {
   players: readonly RoundRosterRow[];
   mateIds: readonly string[];
   scores: readonly RoundScoreRow[];
-  mode: GameMode;
+  mode: CardMode;
   holeNumbers: readonly number[];
 }): {
   submitted: string[];

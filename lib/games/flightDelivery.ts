@@ -1,4 +1,4 @@
-import { modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
 import { holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
 import { canApproveScorecardFor, type FlightPlayer } from './flightScope';
 import { ownedScoresByPlayer } from './filledHoles';
@@ -37,6 +37,8 @@ export type DeliveryScore = {
 
 export type DeliveryGame = {
   game_mode: GameMode;
+  /** `games.mode_config`: a round card (#3174) says there which holes the team shares. */
+  mode_config: unknown;
   hole_from: number;
   hole_to: number;
   source_game_id: string | null;
@@ -104,7 +106,7 @@ export function flightDeliveryCandidates(
   const owned = ownedScoresByPlayer({
     players,
     scores: input.scores.filter((s) => s.strokes != null),
-    mode: game.game_mode,
+    mode: cardModeOf(game.game_mode, game.mode_config),
   });
 
   return players

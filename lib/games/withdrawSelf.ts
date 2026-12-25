@@ -8,7 +8,7 @@ import { expectAffected } from '@/lib/supabase/affectedRows';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
 import { readCaptainTeam, type TeamChild } from '@/lib/games/teamCaptaincy';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { readSimulatorLeagueFlight } from '@/lib/league/leagueFlight';
 import { withdrawLockedByDelivery } from '@/lib/league/leagueMarker';
 
@@ -97,6 +97,7 @@ type GameSnapshot = {
   short_id: string;
   status: 'draft' | 'scheduled' | 'active' | 'finished';
   game_mode: GameMode;
+  mode_config: unknown;
   /**
    * #1814: en cup-kamp har en helt annen trekk-semantikk (Ryder Cup-modellen —
    * kampen halveres eller går som walkover). Sletting av raden her ville knekt
@@ -163,7 +164,7 @@ export async function withdrawSelf(
   const [gameRes, playerRes] = await Promise.all([
     admin
       .from('games')
-      .select('id, name, short_id, status, game_mode, tournament_id, created_by, league_round_id')
+      .select('id, name, short_id, status, game_mode, mode_config, tournament_id, created_by, league_round_id')
       .eq('id', gameId)
       .maybeSingle<GameSnapshot>(),
     admin
@@ -204,7 +205,7 @@ export async function withdrawSelf(
 
   // Active + in-scope mode → soft WD (set withdrawn_at). Pre-start → DELETE.
   // Any other combination (finished, active+unsupported) → locked.
-  if (softWithdrawOpen({ status: game.status, gameMode: game.game_mode })) {
+  if (softWithdrawOpen({ status: game.status, mode: cardModeOf(game.game_mode, game.mode_config) })) {
     if (!playerRes.data) {
       return { ok: false, error: 'not_registered' };
     }
@@ -572,9 +573,9 @@ export async function undoSelfWithdraw(
   const [gameRes, playerRes] = await Promise.all([
     admin
       .from('games')
-      .select('id, status, game_mode')
+      .select('id, status, game_mode, mode_config')
       .eq('id', gameId)
-      .maybeSingle<Pick<GameSnapshot, 'id' | 'status' | 'game_mode'>>(),
+      .maybeSingle<Pick<GameSnapshot, 'id' | 'status' | 'game_mode' | 'mode_config'>>(),
     admin
       .from('game_players')
       .select('user_id, withdrawn_at, withdrawn_by_user_id')
@@ -592,7 +593,7 @@ export async function undoSelfWithdraw(
   }
   const game = gameRes.data;
 
-  if (!softWithdrawOpen({ status: game.status, gameMode: game.game_mode })) {
+  if (!softWithdrawOpen({ status: game.status, mode: cardModeOf(game.game_mode, game.mode_config) })) {
     return { ok: false, error: 'game_locked' };
   }
 

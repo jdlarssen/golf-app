@@ -1,7 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
-import type { GameMode } from '@/lib/scoring/modes/types';
-import { modeCollapsesToTeamCard } from '@/lib/scoring/modes/types';
+import {
+  cardModeOf,
+  sharesBallOnSomeHole,
+  type CardMode,
+  type GameMode,
+} from '@/lib/scoring/modes/types';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { lastHoleForRange } from './holeScope';
 import { nextUnfilledHole } from './nextHole';
@@ -15,6 +19,8 @@ import { resolveActiveCardState, type ActiveCardState } from './activeCardState'
 export type ActiveGameForCard = {
   id: string;
   game_mode: GameMode;
+  /** `games.mode_config`: a round card (#3174) says there which holes the team shares. */
+  mode_config: unknown;
   require_peer_approval: boolean;
   submitted_at: string | null;
   withdrawn_at: string | null;
@@ -102,7 +108,7 @@ function rowOwnersForViewer(
  */
 function filledHolesByGame(
   rows: readonly { game_id: string; hole_number: number; user_id: string }[],
-  modeByGame: ReadonlyMap<string, GameMode>,
+  modeByGame: ReadonlyMap<string, CardMode>,
   ownersByGame: ReadonlyMap<string, RowOwners>,
   userId: string,
 ): Map<string, Set<number>> {
@@ -170,11 +176,12 @@ export async function getActiveGameCardData(
   const continueIds = continueGames.map((g) => g.id);
   const approvalGames = games.filter((g) => g.require_peer_approval);
 
-  // Patsome only collapses from hole 7, so the question here is «does this
-  // round collapse at any point» — ask at its last hole.
-  const collapsedGames = continueGames.filter((g) =>
-    modeCollapsesToTeamCard(g.game_mode, lastHoleForRange(holeRangeForGame(g))),
+  // Patsome shares from hole 7 and a round card on the holes it says (#3174), so
+  // the question here is «does this round collapse at any point».
+  const modeByGame = new Map(
+    continueGames.map((g) => [g.id, cardModeOf(g.game_mode, g.mode_config)]),
   );
+  const collapsedGames = continueGames.filter((g) => sharesBallOnSomeHole(modeByGame.get(g.id)!));
 
   const rosterIds = [
     ...new Set([...approvalGames, ...collapsedGames].map((g) => g.id)),
@@ -216,8 +223,6 @@ export async function getActiveGameCardData(
       : Promise.resolve({ data: [], error: null }),
     matesPromise,
   ]);
-
-  const modeByGame = new Map(continueGames.map((g) => [g.id, g.game_mode]));
 
   const filledByGame = filledHolesByGame(
     scoresRes.data ?? [],

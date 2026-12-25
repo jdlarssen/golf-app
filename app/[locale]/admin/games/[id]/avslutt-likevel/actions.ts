@@ -10,7 +10,7 @@ import {
   NoRowsAffectedError,
 } from '@/lib/supabase/affectedRows';
 import { supportsWithdrawal } from '@/lib/scoring';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import type { GameStatus } from '@/lib/games/status';
 import { endGame } from '../actions';
 
@@ -62,9 +62,9 @@ export async function endGameMarkingWithdrawals(
   // mirroring the page, which hides the checkboxes for these modes).
   const { data: game, error: gameError } = await supabase
     .from('games')
-    .select('game_mode, status')
+    .select('game_mode, mode_config, status')
     .eq('id', gameId)
-    .single<{ game_mode: GameMode; status: GameStatus }>();
+    .single<{ game_mode: GameMode; mode_config: unknown; status: GameStatus }>();
   // Fail closed: a failed read would otherwise drop every tick (allowWd false)
   // and still finish the game with those players counted as active.
   if (gameError) {
@@ -77,7 +77,7 @@ export async function endGameMarkingWithdrawals(
   if (!game || game.status !== 'active') {
     redirect({ href: `${detailPath}?error=not_active`, locale });
   }
-  const allowWd = game ? supportsWithdrawal(game.game_mode) : false;
+  const allowWd = game ? supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config)) : false;
 
   // Collect all withdraw_<userId> keys that are checked. Deduped so a repeated
   // key can never make the row count below disagree with the ids asked for.

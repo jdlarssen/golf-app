@@ -16,7 +16,7 @@ import {
   MissingPlayersWithdrawList,
 } from '@/components/games/MissingPlayersWithdrawList';
 import type { GameStatus } from '@/lib/games/status';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { supportsWithdrawal } from '@/lib/scoring';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { splitFinishRoster, stampsFromRow } from '@/lib/games/finishGate';
@@ -150,7 +150,7 @@ export default async function AvsluttLikevelPage({
 
   // WD tilbys kun for in-scope-modi. For andre format (matchplay/pott) vises
   // ingen «trukket»-hake — de manglende telles som «ikke levert» (som #375).
-  const allowWd = supportsWithdrawal(game.game_mode);
+  const allowWd = supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
 
   const endAnywayAction = endGameMarkingWithdrawals.bind(null, gameId);
 

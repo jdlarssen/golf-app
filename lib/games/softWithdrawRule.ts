@@ -1,4 +1,4 @@
-import { supportsWithdrawal, type GameMode } from '../scoring/modes/types';
+import { supportsWithdrawal, type CardMode } from '../scoring/modes/types';
 
 /**
  * When a player's withdrawal from a game is the soft kind, which they can also
@@ -8,6 +8,6 @@ import { supportsWithdrawal, type GameMode } from '../scoring/modes/types';
  *
  * Pure, and imported by the native app by relative path.
  */
-export function softWithdrawOpen(game: { status: string; gameMode: string }): boolean {
-  return game.status === 'active' && supportsWithdrawal(game.gameMode as GameMode);
+export function softWithdrawOpen(game: { status: string; mode: CardMode }): boolean {
+  return game.status === 'active' && supportsWithdrawal(game.mode);
 }

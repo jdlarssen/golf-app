@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { cardModeOf } from '@/lib/scoring/modes/types';
 import {
   filledHolesByPlayer,
   ownedScoresByPlayer,
@@ -245,5 +246,41 @@ describe('filledHolesByPlayer — trukket kaptein (#2067)', () => {
         .sort((x, y) => x - y),
     ).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(result.get('b')!.every((r) => r.user_id === 'b')).toBe(true);
+  });
+});
+
+describe('a round card with team ball on some holes (#3174)', () => {
+  // Foursomes on 1-6, own ball on 7-18. «anna» is the captain of team 1.
+  const mode = cardModeOf('solo_strokeplay', {
+    kind: 'solo_strokeplay',
+    team_size: 1,
+    team_ball: [{ from: 1, to: 6, format: 'foursomes_matchplay' }],
+  });
+  const players = [member('anna', 1), member('bo', 1), member('dag', 2), member('eva', 2)];
+
+  it('a shared hole counts for both on the team, an own-ball hole for the one who played it', () => {
+    const result = filledHolesByPlayer({
+      mode,
+      players,
+      scores: [...rows('anna', 1, 8), ...rows('bo', 7, 7), ...rows('dag', 1, 5)],
+    });
+
+    expect(asObject(result)).toEqual({ anna: 8, bo: 7, dag: 5, eva: 5 });
+  });
+
+  it('a row the partner has on a shared hole is not the team’s', () => {
+    const result = filledHolesByPlayer({ mode, players, scores: rows('bo', 1, 7) });
+
+    expect(asObject(result)).toEqual({ anna: 0, bo: 1, dag: 0, eva: 0 });
+  });
+
+  it('a captain who left mid-round: the shared holes follow the team, the own ones stay theirs', () => {
+    const owned = ownedScoresByPlayer({
+      mode,
+      players: [member('anna', 1, '2026-12-01T10:00:00Z'), member('bo', 1)],
+      scores: [...rows('anna', 1, 8), ...rows('bo', 9, 9)],
+    });
+
+    expect(owned.get('bo')!.map((r) => r.hole_number)).toEqual([1, 2, 3, 4, 5, 6, 9]);
   });
 });

@@ -20,6 +20,7 @@ const GAME = {
   id: 'spill-1',
   name: 'Tirsdagsrunden',
   game_mode: 'stableford' as const,
+  mode_config: null,
   hole_from: 1,
   hole_to: 18,
   source_game_id: null,
