@@ -1466,13 +1466,14 @@ describe('a format that is off (#3199)', () => {
     expect(writes()).toHaveLength(1);
   });
 
-  it('an edit saves the seats that were drawn, and leaves the free ones for the start', async () => {
+  /** Saves a scheduled minicup where Kari has seat 3, Jon seat 1, and the other two none. */
+  const saveRoster = async (prior: ReturnType<typeof storedBestBallRow>[], ...after: { data: unknown; error: null }[]) => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true }, error: null }, // loadRole
       { data: { status: 'scheduled', game_mode: 'mini_cup', mode_config: MINI_CUP }, error: null }, // games.select
-      { data: [], error: null }, // prior roster
+      { data: prior, error: null }, // prior roster
       { data: { id: 'game-1' }, error: null }, // games.update
-      { data: ['ola', 'kari', 'nora', 'jon'].map((user_id) => ({ user_id })), error: null }, // insert
+      ...after,
     ]);
     signIn('admin-1');
     const { updateScheduledAction } = await import('./actions');
@@ -1496,6 +1497,10 @@ describe('a format that is off (#3199)', () => {
     ).rejects.toBeInstanceOf(RedirectError);
 
     expect(lastRedirect()).toContain('status=updated');
+  };
+
+  it('an edit saves the seats that were drawn, and leaves the free ones for the start', async () => {
+    await saveRoster([], { data: ['ola', 'kari', 'nora', 'jon'].map((user_id) => ({ user_id })), error: null });
     const inserted = supabaseMock.__fromCalls
       .filter((c) => c.table === 'game_players' && c.method === 'insert')
       .flatMap((c) => c.args[0] as { user_id: string; team_number: number | null; flight_number: number | null }[]);
@@ -1505,6 +1510,13 @@ describe('a format that is off (#3199)', () => {
       ['nora', null, null],
       ['jon', 1, 1],
     ]);
+  });
+
+  it('players already in the round keep the seat they have, and those without one still have none', async () => {
+    const stored = (user_id: string, seat: number | null) =>
+      storedBestBallRow(0, { user_id, team_number: seat, flight_number: seat === null ? null : 1 });
+    await saveRoster([stored('nora', null), stored('jon', 1), stored('ola', null), stored('kari', 3)]);
+    expect(writes().filter((c) => c.table === 'game_players')).toEqual([]);
   });
 
   it('a stored setup this build cannot read is never saved over', async () => {

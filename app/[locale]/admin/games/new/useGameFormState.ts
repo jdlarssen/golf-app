@@ -1899,7 +1899,7 @@ export function useGameFormState({
     }
     if (gameMode === 'mini_cup') {
       // #3199: plassene settes i appen. En redigering her sender dem tilbake som
-      // de er; en ny spiller får den ledige (`seatMiniCupPlayers`).
+      // de er. En spiller uten plass lagres uten, og starten deler ut de ledige.
       return selectedPlayerIds.map((pid) => ({
         user_id: pid,
         team_number: teamByPlayer[pid] ?? null,
