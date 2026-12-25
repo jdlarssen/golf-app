@@ -22,9 +22,11 @@ import { resolveTimeZone } from '@/lib/format/zoneTime';
  * `scheduled_tee_off_at` changes, and only while the game is still scheduled
  * (with it, the evening varsel's stamp is cleared, #2483, so the organiser
  * hears the status again the evening before the new day):
- * a round that started while the page was open matches no row, writes
- * nothing and lands on «kan ikke redigeres» (trap 2: 0 rows is a refusal, not
- * a success). The same time as before, or a round with no tee-off to move,
+ * a round that started while the page was open is not among the written rows
+ * and lands on «kan ikke redigeres» (trap 2: 0 rows is a refusal, not a
+ * success). The matches that read the round move in the same write (#3174); one
+ * still scheduled when the round has just started gets the new time too, and
+ * starts with the round anyway. The same time as before, or a round with no tee-off to move,
  * writes nothing and tells nobody (`isTeeOffMove`).
  */
 export async function moveGameAction(gameId: string, formData: FormData) {
