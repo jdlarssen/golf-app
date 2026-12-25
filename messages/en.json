@@ -2831,6 +2831,7 @@
       "teePrefix": "Tee: ",
       "parPrefix": " · Par ",
       "soloInfo": "Individual stableford · CH ",
+      "chOnly": "CH ",
       "teamInfo": "Team ",
       "flightInfo": " · Flight ",
       "chInfo": " · CH ",
