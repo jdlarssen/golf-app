@@ -279,6 +279,11 @@ describe('buildScoringContext', () => {
       'unknown-mode',
     ],
     [
+      'minicup — motoren kan den, men appen har ingen tavle ennå (#3199)',
+      { game: { ...bundle().game, gameMode: 'mini_cup' } },
+      'unknown-mode',
+    ],
+    [
       'mode_config peker på et annet format enn game_mode',
       { game: { ...bundle().game, modeConfig: { kind: 'skins', team_size: 1, skins_scoring: 'net' } } },
       'missing-config',
