@@ -20,7 +20,7 @@ export async function loadPlayerSurvey(
   admin: AdminClient,
   leagueId: string,
   userId: string,
-  now: number,
+  now: number = Date.now(),
 ): Promise<{ state: SurveyState; closesAt: string } | null> {
   const [survey, receipt] = await Promise.all([
     admin.from('league_surveys').select('closes_at').eq('league_id', leagueId).maybeSingle(),
@@ -35,6 +35,74 @@ export async function loadPlayerSurvey(
   if (error) throw new Error(`league survey: ${error.message}`);
   const state = surveyStateFor(survey.data, receipt.data !== null, now);
   return state && survey.data ? { state, closesAt: survey.data.closes_at } : null;
+}
+
+/**
+ * What `/liga/[id]/sporreskjema` and the app's screen show. `null`: the player
+ * is not in the league, there is no such league, or nothing has been sent.
+ */
+export async function loadSurveyPage(
+  admin: AdminClient,
+  leagueId: string,
+  userId: string,
+): Promise<{ leagueName: string; state: SurveyState; closesAt: string } | null> {
+  const { data: member, error } = await admin
+    .from('league_players')
+    .select('leagues!inner(name)')
+    .eq('league_id', leagueId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw new Error(`league survey member: ${error.message}`);
+  const survey = member && (await loadPlayerSurvey(admin, leagueId, userId));
+  return member && survey ? { leagueName: member.leagues.name, ...survey } : null;
+}
+
+export type AdminSurvey = {
+  leagueName: string;
+  leagueStatus: string;
+  /** `null`: not sent yet. */
+  survey: { closesAt: string; isOpen: boolean; remindedAt: string | null } | null;
+  /** How many it goes to, or went to. */
+  recipients: number;
+  /** How many of them have answered. */
+  answered: number;
+  answers: { id: string; answers: Record<string, unknown> }[];
+};
+
+/** The admin's page. `null`: no such league. Throws on a failed read. */
+export async function loadAdminSurvey(admin: AdminClient, leagueId: string): Promise<AdminSurvey | null> {
+  const [league, survey, players, receipts, answers] = await Promise.all([
+    admin.from('leagues').select('name, status').eq('id', leagueId).maybeSingle(),
+    admin.from('league_surveys').select('closes_at, reminder_sent_at').eq('league_id', leagueId).maybeSingle(),
+    listSurveyRecipients(admin, leagueId),
+    listSurveyReceipts(admin, leagueId),
+    selectAllRows(
+      (from, to) =>
+        admin
+          .from('league_survey_answers')
+          .select('id, answers')
+          .eq('league_id', leagueId)
+          .order('id')
+          .range(from, to)
+          .overrideTypes<{ id: string; answers: Record<string, unknown> }[], { merge: false }>(),
+      'league survey answers',
+    ),
+  ]);
+  const error = league.error ?? survey.error;
+  if (error) throw new Error(`league survey admin: ${error.message}`);
+  if (!league.data) return null;
+  return {
+    leagueName: league.data.name,
+    leagueStatus: league.data.status,
+    survey: survey.data && {
+      closesAt: survey.data.closes_at,
+      isOpen: Date.parse(survey.data.closes_at) > Date.now(),
+      remindedAt: survey.data.reminder_sent_at,
+    },
+    recipients: players.length,
+    answered: players.filter((id) => receipts.has(id)).length,
+    answers,
+  };
 }
 
 type PlayerRow = { user_id: string; users: { is_guest: boolean; deleted_at: string | null } | null };

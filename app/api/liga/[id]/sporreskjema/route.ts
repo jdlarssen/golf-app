@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId } from '@/lib/api/appAuth';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { AppLeagueSurvey } from '@/lib/league/appLeagueView';
-import { loadPlayerSurvey } from '@/lib/league/leagueSurveyStore';
+import { loadSurveyPage } from '@/lib/league/leagueSurveyStore';
 import { submitLeagueSurvey, type SubmitSurveyResult } from '@/lib/league/submitSurveyCore';
 import { isUuid } from '@/lib/url/isUuid';
 
@@ -37,17 +37,9 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
     if (!userId) return fail('unauthorized', 401);
     if (!isUuid(id)) return fail('not_found', 404);
 
-    const admin = getAdminClient();
-    const { data: member, error } = await admin
-      .from('league_players')
-      .select('leagues!inner(name)')
-      .eq('league_id', id)
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (error) throw new Error(`member: ${error.message}`);
-    const survey = member && (await loadPlayerSurvey(admin, id, userId, Date.now()));
-    if (!member || !survey) return fail('not_found', 404);
-    const body: AppLeagueSurvey & { leagueName: string } = { leagueName: member.leagues.name, ...survey };
+    const survey = await loadSurveyPage(getAdminClient(), id, userId);
+    if (!survey) return fail('not_found', 404);
+    const body: AppLeagueSurvey & { leagueName: string } = survey;
     return NextResponse.json(body);
   } catch (err) {
     console.error('[api/liga/[id]/sporreskjema] load failed', err);

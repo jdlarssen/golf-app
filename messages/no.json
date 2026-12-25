@@ -295,11 +295,11 @@
       },
       "leagueSurvey": {
         "title": "Hva syntes du om {leagueName}?",
-        "detail": "Svar på skjemaet innen {closesAt, date, ::dMMMM}."
+        "detail": "Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}. Svar innen {closesAt, date, ::dMMMM}."
       },
       "leagueSurveyReminder": {
         "title": "Skjemaet om {leagueName} stenger {closesAt, date, ::dMMMM}",
-        "detail": "Du har ikke svart ennå."
+        "detail": "Du har ikke svart ennå. Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}."
       },
       "leagueMarkerRequest": {
         "title": "{playerName} har valgt deg som markør",
@@ -6076,6 +6076,7 @@
       "infoRounds": "Runder",
       "infoParticipants": "Deltakere",
       "standingsLink": "Se sesongtabellen",
+      "surveyLink": "Spørreskjema",
       "roundsHeading": "Runder",
       "noRoundsYet": "Ingen runder generert. Ligaen ble opprettet med egendefinert frekvens, eller frekvensen ga ingen vinduer i sesong-spennet.",
       "participantsHeading": "Deltakere",
@@ -7688,8 +7689,8 @@
       "subjectReminder": "Skjemaet om {leagueName} stenger {closesAt, date, ::dMMMM}",
       "salutationNamed": "Hei {name}!",
       "salutationGeneric": "Hei!",
-      "body": "Vi har noen spørsmål om ligaen og Tørny. Du kan svare til {closesAt, date, ::dMMMM}.",
-      "bodyReminder": "Du har ikke svart ennå. Du kan svare til {closesAt, date, ::dMMMM}.",
+      "body": "Vi har {count} spørsmål om ligaen og Tørny. Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}} å svare. Du kan svare til {closesAt, date, ::dMMMM}.",
+      "bodyReminder": "Du har ikke svart ennå. Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}. Du kan svare til {closesAt, date, ::dMMMM}.",
       "privacy": "Svarene lagres uten navnet ditt.",
       "button": "Svar på skjemaet",
       "buttonText": "Svar på skjemaet: {url}",
@@ -8942,6 +8943,115 @@
       "hiddenBodyMany": "Arrangøren avslører dem på mobilen",
       "hiddenBody": "Arrangøren avslører den på mobilen",
       "hiddenSr": "{place}, ikke vist ennå"
+    }
+  },
+  "leagueSurvey": {
+    "title": "Hva syntes du om ligaen?",
+    "estimate": "Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}.",
+    "privacy": "Svarene lagres uten navnet ditt. Vi ser hvem som har svart, men ikke hva du svarte. Ikke skriv navn i tekstfeltene.",
+    "progress": "Spørsmål {current} av {total}",
+    "minutesLeft": "{minutes, plural, =0 {Under 1 min igjen} other {Omtrent # min igjen}}",
+    "required": "Må besvares",
+    "back": "Tilbake",
+    "next": "Neste",
+    "submit": "Send svarene",
+    "submitting": "Sender",
+    "finalNote": "Du kan ikke endre svarene etter at du har sendt dem.",
+    "errors": {
+      "required": "Velg et svar før du går videre.",
+      "failed": "Svarene ble ikke lagret. Prøv igjen."
+    },
+    "receipt": {
+      "title": "Takk for svarene!",
+      "body": "De er lagret uten navnet ditt."
+    },
+    "closed": {
+      "title": "Skjemaet er stengt",
+      "body": "Fristen gikk ut {closesAt, date, ::dMMMM}."
+    },
+    "toLeague": "Til ligaen",
+    "card": {
+      "body": "{count} spørsmål om ligaen og Tørny. Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}. Du kan svare til {closesAt, date, ::dMMMM}.",
+      "button": "Svar på skjemaet"
+    },
+    "questions": {
+      "league_satisfaction": "Hvor fornøyd er du med ligaen?",
+      "league_best": "Hva var det beste med ligaen?",
+      "league_better": "Hva kunne vært bedre?",
+      "scoring_ease": "Hvor lett var det å føre slagene i Tørny?",
+      "marker_ease": "Hvor lett var det å godkjenne et kort som markør?",
+      "table_value": "Hvor nyttig var tabellen og oppsummeringen etter hver runde?",
+      "annoyances": "Var det noe som ikke virket, eller som irriterte deg?",
+      "use_outdoors": "Vil du bruke Tørny når du spiller ute på banen?",
+      "use_again": "Hva skal til for at du bruker Tørny igjen, også ute på banen?",
+      "next_winter": "Vil du være med på en ny liga neste vinter?",
+      "recommend": "Hvor sannsynlig er det at du anbefaler Tørny til en golfvenn?",
+      "platform": "Hva brukte du mest?"
+    },
+    "ends": {
+      "league_satisfaction": {
+        "low": "Lite fornøyd",
+        "high": "Svært fornøyd"
+      },
+      "scoring_ease": {
+        "low": "Veldig vanskelig",
+        "high": "Veldig lett"
+      },
+      "marker_ease": {
+        "low": "Veldig vanskelig",
+        "high": "Veldig lett"
+      },
+      "table_value": {
+        "low": "Lite nyttig",
+        "high": "Svært nyttig"
+      },
+      "recommend": {
+        "low": "Lite sannsynlig",
+        "high": "Svært sannsynlig"
+      }
+    },
+    "options": {
+      "not_done": "Har ikke gjort det",
+      "yes": "Ja",
+      "maybe": "Kanskje",
+      "no": "Nei",
+      "ios": "iPhone-appen",
+      "android": "Android-appen",
+      "web": "Nettsiden"
+    }
+  },
+  "adminLeagueSurvey": {
+    "pageTitle": "Spørreskjema",
+    "sendBody": "{count, plural, one {Deltakeren får et varsel} other {Alle # deltakerne får et varsel}}. De som ikke er inne i Tørny akkurat nå, får e-post også. Skjemaet er åpent i {days} dager.",
+    "sendButton": "Send til {count, plural, one {# deltaker} other {# deltakere}}",
+    "sending": "Sender",
+    "notStarted": "Du kan sende skjemaet når ligaen har startet.",
+    "noRecipients": "Ingen deltakere har en konto å svare fra.",
+    "questionsHeading": "Spørsmålene",
+    "kinds": {
+      "text": "Tekst",
+      "choice": "Valg"
+    },
+    "answered": "{answered} av {total} har svart",
+    "openUntil": "Åpent til {closesAt, date, ::dMMMM}",
+    "closedOn": "Fristen gikk ut {closesAt, date, ::dMMMM}",
+    "remindButton": "Send påminnelse",
+    "remindHelp": "Går bare til dem som ikke har svart. Du kan sende den én gang.",
+    "remindedOn": "Påminnelse sendt {sentAt, date, ::dMMMM}",
+    "answersHeading": "Svarene",
+    "average": "Snitt",
+    "noAnswers": "Ingen svar ennå",
+    "notices": {
+      "sent": "Skjemaet er sendt til {count, plural, one {# deltaker} other {# deltakere}}.",
+      "reminded": "Påminnelsen er sendt til {count, plural, one {# deltaker} other {# deltakere}}."
+    },
+    "errors": {
+      "not_started": "Ligaen må starte før du kan sende skjemaet.",
+      "no_recipients": "Det er ingen å sende til.",
+      "already_sent": "Dette er alt sendt.",
+      "not_open": "Skjemaet er ikke åpent.",
+      "nothing_landed": "Ingen varsler kom fram. Prøv igjen.",
+      "failed": "Noe gikk galt. Se om det står som sendt før du prøver igjen."
     }
   }
 }

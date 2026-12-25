@@ -7,6 +7,7 @@ import {
   STRUCTURAL_BLOCK_REASONS,
   type StructuralBlockReason,
 } from '@/lib/games/startBlockReasons';
+import { SURVEY_MINUTES } from '@/lib/league/survey';
 
 /**
  * Minimal translator shape shared by client `useTranslations('inbox')` and the
@@ -319,11 +320,11 @@ export function buildNotificationText(
       return p.reminder
         ? {
             title: t('kinds.leagueSurveyReminder.title', { leagueName: p.league_name, closesAt }),
-            detail: t('kinds.leagueSurveyReminder.detail'),
+            detail: t('kinds.leagueSurveyReminder.detail', { minutes: SURVEY_MINUTES }),
           }
         : {
             title: t('kinds.leagueSurvey.title', { leagueName: p.league_name }),
-            detail: t('kinds.leagueSurvey.detail', { closesAt }),
+            detail: t('kinds.leagueSurvey.detail', { closesAt, minutes: SURVEY_MINUTES }),
           };
     }
     case 'league_marker_request': {

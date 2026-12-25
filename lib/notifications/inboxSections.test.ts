@@ -931,14 +931,14 @@ describe('buildInboxEntryView', () => {
     it('asks in the title and gives the deadline under it', () => {
       const v = view([row('league_survey', payload, at)], 'today');
       expect(v.title).toBe('Hva syntes du om Vinterligaen?');
-      expect(v.subtitle).toBe('Svar på skjemaet innen 11. april. · for 2 min siden');
+      expect(v.subtitle).toBe('Det tar omtrent 3 minutter. Svar innen 11. april. · for 2 min siden');
       expect(v.destination).toBe(`/liga/${GAME}/sporreskjema`);
     });
 
     it('the reminder names the deadline in the title', () => {
       const v = view([row('league_survey', { ...payload, reminder: true }, at)], 'today');
       expect(v.title).toBe('Skjemaet om Vinterligaen stenger 11. april');
-      expect(v.subtitle).toBe('Du har ikke svart ennå. · for 2 min siden');
+      expect(v.subtitle).toBe('Du har ikke svart ennå. Det tar omtrent 3 minutter. · for 2 min siden');
     });
   });
 });

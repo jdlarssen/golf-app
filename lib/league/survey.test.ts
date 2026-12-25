@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { LEAGUE_SURVEY, SURVEY_TEXT_MAX, parseSurveyAnswers, surveyStateFor } from './survey';
+import en from '@/messages/en.json';
+import no from '@/messages/no.json';
+import {
+  LEAGUE_SURVEY,
+  SURVEY_MINUTES,
+  SURVEY_TEXT_MAX,
+  parseSurveyAnswers,
+  surveyMinutesLeft,
+  surveyStateFor,
+} from './survey';
 
 // Type A (#3044): what an answer may hold, and what a player meets.
 
@@ -27,6 +36,30 @@ describe('LEAGUE_SURVEY', () => {
   it('asks for both numbers or choices and free text (the owner, 24.12)', () => {
     const texts = LEAGUE_SURVEY.questions.filter((q) => q.kind === 'text').length;
     expect({ texts, measured: LEAGUE_SURVEY.questions.length - texts }).toEqual({ texts: 4, measured: 8 });
+  });
+});
+
+describe('surveyMinutesLeft', () => {
+  it('starts at the estimate, never rises, and ends under a minute', () => {
+    const left = LEAGUE_SURVEY.questions.map((_, i) => surveyMinutesLeft(i));
+    expect(left).toEqual([3, 3, 2, 2, 2, 2, 2, 1, 1, 1, 0, 0]);
+    expect(SURVEY_MINUTES).toBe(3);
+  });
+});
+
+// The texts are looked up by key at runtime, so a missing one would only show on the screen.
+describe.each([
+  ['no', no.leagueSurvey],
+  ['en', en.leagueSurvey],
+])('the texts in %s', (_locale, texts) => {
+  it('has every question, every end of a scale and every option, and nothing else', () => {
+    const { questions } = LEAGUE_SURVEY;
+    const options = questions.flatMap((q) =>
+      q.kind === 'choice' ? q.options : q.kind === 'scale' && q.optOut ? [q.optOut] : [],
+    );
+    expect(Object.keys(texts.questions)).toEqual(questions.map((q) => q.key));
+    expect(Object.keys(texts.ends)).toEqual(questions.filter((q) => q.kind === 'scale').map((q) => q.key));
+    expect(Object.keys(texts.options).sort()).toEqual([...new Set(options)].sort());
   });
 });
 

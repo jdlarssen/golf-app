@@ -10,9 +10,7 @@
  * it was given to (`league_surveys.question_set`).
  */
 
-export type SurveySection = 'league' | 'app' | 'next';
-
-type Base = { key: string; section: SurveySection; required?: true };
+type Base = { key: string; required?: true };
 export type SurveyScaleQuestion = Base & {
   kind: 'scale';
   min: number;
@@ -27,18 +25,18 @@ export type SurveyQuestion = SurveyScaleQuestion | SurveyChoiceQuestion | Survey
 const YES_MAYBE_NO = ['yes', 'maybe', 'no'] as const;
 
 const QUESTIONS = [
-  { key: 'league_satisfaction', section: 'league', kind: 'scale', min: 1, max: 5, required: true },
-  { key: 'league_best', section: 'league', kind: 'text' },
-  { key: 'league_better', section: 'league', kind: 'text' },
-  { key: 'scoring_ease', section: 'app', kind: 'scale', min: 1, max: 5 },
-  { key: 'marker_ease', section: 'app', kind: 'scale', min: 1, max: 5, optOut: 'not_done' },
-  { key: 'table_value', section: 'app', kind: 'scale', min: 1, max: 5 },
-  { key: 'annoyances', section: 'app', kind: 'text' },
-  { key: 'use_outdoors', section: 'next', kind: 'choice', options: YES_MAYBE_NO },
-  { key: 'use_again', section: 'next', kind: 'text' },
-  { key: 'next_winter', section: 'next', kind: 'choice', options: YES_MAYBE_NO },
-  { key: 'recommend', section: 'next', kind: 'scale', min: 0, max: 10 },
-  { key: 'platform', section: 'next', kind: 'choice', options: ['ios', 'android', 'web'] },
+  { key: 'league_satisfaction', kind: 'scale', min: 1, max: 5, required: true },
+  { key: 'league_best', kind: 'text' },
+  { key: 'league_better', kind: 'text' },
+  { key: 'scoring_ease', kind: 'scale', min: 1, max: 5 },
+  { key: 'marker_ease', kind: 'scale', min: 1, max: 5, optOut: 'not_done' },
+  { key: 'table_value', kind: 'scale', min: 1, max: 5 },
+  { key: 'annoyances', kind: 'text' },
+  { key: 'use_outdoors', kind: 'choice', options: YES_MAYBE_NO },
+  { key: 'use_again', kind: 'text' },
+  { key: 'next_winter', kind: 'choice', options: YES_MAYBE_NO },
+  { key: 'recommend', kind: 'scale', min: 0, max: 10 },
+  { key: 'platform', kind: 'choice', options: ['ios', 'android', 'web'] },
 ] as const satisfies readonly SurveyQuestion[];
 
 export type SurveyQuestionKey = (typeof QUESTIONS)[number]['key'];
@@ -47,6 +45,22 @@ export const LEAGUE_SURVEY: {
   id: string;
   questions: ReadonlyArray<SurveyQuestion & { key: SurveyQuestionKey }>;
 } = { id: 'league-v1', questions: QUESTIONS };
+
+/** What one answer is reckoned to take: a tap, or a line of text. An estimate, not a measurement. */
+const SECONDS_PER_ANSWER = { scale: 10, choice: 10, text: 25 } as const satisfies Record<SurveyQuestion['kind'], number>;
+
+/**
+ * Whole minutes left when question `index` (from 0) comes up; 0 is «under a
+ * minute». It follows the question, never a clock: someone who takes their
+ * time over a text is never told that time is up (the owner's choice 25.12).
+ */
+export function surveyMinutesLeft(index: number): number {
+  const seconds = QUESTIONS.slice(index).reduce((sum, q) => sum + SECONDS_PER_ANSWER[q.kind], 0);
+  return Math.round(seconds / 60);
+}
+
+/** «Det tar omtrent 3 minutter»: on the card, in the notice, in the mail and over question 1. */
+export const SURVEY_MINUTES = surveyMinutesLeft(0);
 
 /** Longest free text, in characters as an input counts them. */
 export const SURVEY_TEXT_MAX = 1000;
