@@ -92,6 +92,7 @@ import { isUuid } from '@/lib/url/isUuid';
 //        409 game_locked | signup_closed | game_full | already_registered
 //            | wrong_type | wrong_mode | mode_does_not_support_teams
 //            | profile_incomplete                             — runden eller du står i veien
+//            | not_pending (svaret på laget: forespørselen er alt avgjort)
 //        429 rate_limited                                     500 db_error
 
 type RouteContext = { params: Promise<{ shortId: string }> };
@@ -298,6 +299,7 @@ function teamFailure(error: TeamRegistrationError | AcceptDeclineError) {
     case 'wrong_mode':
     case 'mode_does_not_support_teams':
     case 'profile_incomplete':
+    case 'not_pending':
       return conflict(error);
     case 'rate_limited':
       return NextResponse.json({ error }, { status: 429 });
