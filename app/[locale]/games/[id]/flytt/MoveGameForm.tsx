@@ -23,17 +23,22 @@ const OTHER = 'other';
  *
  * «Si fra til gjengen» starts on. Without anyone to tell (`namesLine` null:
  * only you, or only guests) the switch is not drawn and nobody is told.
+ *
+ * `first`: the round has no time yet (#3174), so `teeOffIso` is a suggestion,
+ * and it can be saved as it stands.
  */
 export function MoveGameForm({
   action,
   gameName,
   teeOffIso,
+  first = false,
   zone,
   namesLine,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   gameName: string;
   teeOffIso: string;
+  first?: boolean;
   /** #3099: the round's zone; the day and time are on its clock. */
   zone: string;
   namesLine: string | null;
@@ -52,7 +57,7 @@ export function MoveGameForm({
   const telling = canNotify && notify;
   const chosenIso = movedTeeOffIso(day, time, zone);
   const inPast = chosenIso != null && isTeeOffInPast(chosenIso);
-  const changed = day !== choices.currentDay || time !== choices.currentTime;
+  const changed = first || day !== choices.currentDay || time !== choices.currentTime;
   const today = moveGameChoices(new Date().toISOString(), zone).currentDay;
 
   const fieldClass =
@@ -65,7 +70,7 @@ export function MoveGameForm({
       {telling && <input type="hidden" name="notify" value="1" />}
 
       <div className="-mx-1">
-        <FormSection legend={t('dayLegend')} variant="bare">
+        <FormSection legend={t(first ? 'firstDayLegend' : 'dayLegend')} variant="bare">
           <div className="flex flex-wrap gap-2">
             {choices.days.map((d) => (
               <PillRadio
@@ -187,9 +192,9 @@ export function MoveGameForm({
             className="w-full"
             data-testid="move-submit"
             disabled={!changed || !chosenIso || inPast}
-            pendingLabel={t('pending')}
+            pendingLabel={t(first ? 'firstPending' : 'pending')}
           >
-            {telling ? t('submitNotify') : t('submit')}
+            {t(first ? 'firstHeading' : telling ? 'submitNotify' : 'submit')}
           </SubmitButton>
         </div>
       </div>

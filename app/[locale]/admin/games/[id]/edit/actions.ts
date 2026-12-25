@@ -41,7 +41,7 @@ import {
   readTeeTimeSnapshot,
 } from '@/lib/notifications/notifyTeeTimeChanged';
 import { isTeeOffMove } from '@/lib/games/moveGameChoices';
-import { bundleLock, hasMatchesOnIt } from '@/lib/games/roundBundle';
+import { bundleLock, cupTimeLock, hasMatchesOnIt } from '@/lib/games/roundBundle';
 import { isClubTournament } from '@/lib/games/registration';
 import { canRepeatWeekly } from '@/lib/games/weeklyRepeat';
 import { isStandaloneRound } from '@/lib/games/flightTeeTimes';
@@ -136,7 +136,7 @@ async function updateGameInternal(
   const { data: existing, error: existingError } = await supabase
     .from('games')
     .select(
-      'status, game_mode, mode_config, is_round_card, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by',
+      'status, game_mode, mode_config, is_round_card, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by, tournaments(status)',
     )
     .eq('id', gameId)
     .maybeSingle();
@@ -234,10 +234,14 @@ async function updateGameInternal(
   // offers it, so a posted `tee_off_now` there is refused.
   // #3099: the clock is the round's own zone; the form's `timezone` (the
   // device's) is for a new round only.
+  const rawTeeOff = String(formData.get('scheduled_tee_off_at') ?? '').trim();
+  // #3174: a cup match made without a time is saved without one. A round with
+  // matches on it gets its first time from «Flytt runden», not from here.
+  const staysWithoutTime = mode === 'update_scheduled' && existing.scheduled_tee_off_at == null && rawTeeOff === '';
   const teeOff = resolveTeeOffForSave({
-    raw: String(formData.get('scheduled_tee_off_at') ?? ''),
+    raw: rawTeeOff,
     now: formData.get('tee_off_now') === '1',
-    mode: mode === 'save_draft' ? 'draft' : mode,
+    mode: mode === 'save_draft' || staysWithoutTime ? 'draft' : mode,
     zone: resolveTimeZone(existing.timezone),
   });
   if (!teeOff.ok) {
@@ -380,9 +384,15 @@ async function updateGameInternal(
   // #3174: other matches read this round's strokes («Splittet cup-dag»). This
   // save writes one row, so what they share with the round is not changed here.
   // `isTeeOffMove` leaves out a first time, which would split them too.
-  const changesShared =
+  const changesTime =
     (existing.scheduled_tee_off_at == null) !== (scheduledTeeOffAt == null) ||
-    isTeeOffMove(existing.scheduled_tee_off_at, scheduledTeeOffAt) ||
+    isTeeOffMove(existing.scheduled_tee_off_at, scheduledTeeOffAt);
+  // Only the finished cup: a draft cup's ordinary match still gets its time here.
+  if (changesTime && cupTimeLock(existing) === 'finished_cup_time') {
+    redirect({ href: `${detailBase}?error=finished_cup_time`, locale });
+  }
+  const changesShared =
+    changesTime ||
     courseChanged ||
     existing.tee_box_id !== payload.tee_box_id ||
     touchesCupRoster(plan) ||

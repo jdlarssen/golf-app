@@ -158,8 +158,8 @@ const STATUS_BANNER_KEYS: Record<string, string> = {
 // ?status=started / ?status=finished. The receipt is the Sekretariat's own
 // sentence in admin.game.banners: one string, one home, as with the error
 // banner below. #2480: «Flytt runden» lands here with ?status=moved or
-// ?status=moved_told (the group was told).
-const SHARED_STATUS_BANNER_CODES = new Set(['started', 'finished', 'moved', 'moved_told']);
+// ?status=moved_told (the group was told), or ?status=tee_off_set (#3174).
+const SHARED_STATUS_BANNER_CODES = new Set(['started', 'finished', 'moved', 'moved_told', 'tee_off_set']);
 
 // #1361: every ?error code a creator-facing redirect lands on /games/[id]
 // with (the endGame family, delete, edit, and /avslutt's not_active bounce),
@@ -1730,7 +1730,7 @@ export default async function GameHomePage({
         {/* #2217: bare formatene med sin egen hullvisning — resten viste
             best ball-tall. Hullene deres står på tavla eller i scorekortet
             under. */}
-        {game.status === 'finished' && hasHoleByHoleView(game.game_mode, game.mode_config) && (
+        {game.status === 'finished' && !groupCard && hasHoleByHoleView(game.game_mode, game.mode_config) && (
           <SmartLink
             href={`/games/${id}/leaderboard/holes`}
             className="block"

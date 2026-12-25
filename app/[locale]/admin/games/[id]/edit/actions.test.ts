@@ -655,6 +655,7 @@ describe('updateScheduledAction — «Gjenta hver uke» (#2460)', () => {
         { data: { is_admin: true }, error: null }, // loadRole
         { data: { status: 'scheduled', game_mode: 'best_ball', ...links }, error: null }, // games.select
         { data: [], error: null }, // game_players.select (prior roster)
+        ...('tournament_id' in links ? [{ data: [], error: null }] : []), // no match reads this one (#3174)
         { data: { id: 'game-1' }, error: null }, // games.update
         { data: Array.from({ length: 8 }, (_, i) => ({ user_id: `u${i}` })), error: null }, // game_players.insert
       ],
@@ -1813,7 +1814,7 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
   // «Splittet cup-dag»: the back nine reads the strokes of the front nine. A
   // new time, course, tee or player on the front nine alone splits the two.
   describe('#3174: a round other matches read', () => {
-    async function save(stored: Record<string, unknown>, matches: { id: string }[], form: Record<string, string> = {}, roster = BEST_BALL_IDS) {
+    async function save({ rows = {}, ...stored }: { rows?: Record<number, object> } & Record<string, unknown>, matches: { id: string }[], form: Record<string, string> = {}, roster = BEST_BALL_IDS) {
       const { parseOsloDateTimeLocal } = await import('@/lib/games/gamePayload');
       supabaseMock = buildSupabaseMock([
         { data: { is_admin: true }, error: null }, // loadRole
@@ -1824,7 +1825,7 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
           },
           error: null,
         },
-        { data: roster.map((_, i) => storedBestBallRow(i)), error: null },
+        { data: roster.map((_, i) => ({ ...storedBestBallRow(i), ...rows[i] })), error: null },
         ...(matches.length > 0 || 'expectRead' in stored ? [{ data: matches, error: null }] : []),
         { data: { id: 'game-1' }, error: null },
       ]);
@@ -1839,11 +1840,34 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
       ['the course', { course_id: 'course-0' }, BEST_BALL_IDS],
       ['the tee', { tee_box_id: 'tee-0' }, BEST_BALL_IDS],
       ['a player', {}, BEST_BALL_IDS.slice(0, 7)],
-    ])('refuses to change %s for that round alone', async (_what, stored, roster) => {
-      await save(stored, [{ id: 'back-9' }], {}, roster);
+      ["a player's tee category", {}, BEST_BALL_IDS, { player_u0_gender: 'D' }],
+      ["a player's tee", { rows: { 0: { tee_box_id: 'tee-red' } } }, BEST_BALL_IDS, { player_u0_tee_box: '' }],
+    ] as [string, Parameters<typeof save>[0], string[], Record<string, string>?][])('refuses to change %s for that round alone', async (_what, stored, roster, form) => {
+      await save(stored, [{ id: 'back-9' }], form, roster);
       expect(lastRedirect()).toBe('/admin/games/game-1?error=bundle_host_locked');
       expect(supabaseMock.__fromCalls.filter((c) => c.method === 'eq').map((c) => c.args)).toContainEqual(['source_game_id', 'game-1']);
       expect(writes()).toEqual([]);
+    });
+
+    // A bundle without a time gets it from «Flytt runden», never from here.
+    it('without a stored time: saves the name when the field is empty, and never clears a stored time', async () => {
+      await save({ scheduled_tee_off_at: null }, [], { scheduled_tee_off_at: '' });
+      expect(lastRedirect()).toBe('/admin/games/game-1?status=updated');
+      const update = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update');
+      expect(update?.args[0]).toMatchObject({ scheduled_tee_off_at: null });
+
+      await save({}, [], { scheduled_tee_off_at: '' });
+      expect(lastRedirect()).toBe('/admin/games/game-1/edit?error=tee_off_required');
+      expect(writes()).toEqual([]);
+    });
+
+    it('in a finished cup the time stays, also for a match nobody else reads; the name can change', async () => {
+      const cup = { tournaments: { status: 'finished' } };
+      await save({ ...cup, scheduled_tee_off_at: new Date(Date.now() + 6 * 86_400_000).toISOString() }, []);
+      expect(lastRedirect()).toBe('/admin/games/game-1?error=finished_cup_time');
+      expect(writes()).toEqual([]);
+      await save(cup, []);
+      expect(lastRedirect()).toBe('/admin/games/game-1?status=updated');
     });
 
     it('saves a new name, and a new time when no match reads the round', async () => {

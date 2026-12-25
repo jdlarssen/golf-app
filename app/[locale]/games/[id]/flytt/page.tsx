@@ -1,4 +1,4 @@
-import { first } from '@/lib/url/searchParams';
+import { first as firstParam } from '@/lib/url/searchParams';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { redirect } from '@/i18n/navigation';
@@ -12,17 +12,20 @@ import { loadGameMovedRecipients, type GameMovedRecipient } from '@/lib/notifica
 import { intlLocaleTag } from '@/lib/i18n/format';
 import type { AppLocale } from '@/i18n/routing';
 import type { GameStatus } from '@/lib/games/status';
-import { timeInCupSetup } from '@/lib/games/roundBundle';
+import { cupTimeLock } from '@/lib/games/roundBundle';
 import { moveGameAction } from './actions';
 import { MoveGameForm } from './MoveGameForm';
-import { resolveTimeZone } from '@/lib/format/zoneTime';
+import { parseDateTimeLocalInZone, resolveTimeZone } from '@/lib/format/zoneTime';
+import { defaultTeeOffAt } from '@/lib/games/defaultTeeOff';
 
 /**
  * «Flytt runden» (#2480): a scheduled round gets a new day and time, and the
  * group can be told in the same tap. Gated on `requireAdminOrCreator`, so the
  * organiser and an admin use the same page (one door per room); the
  * Sekretariat links here too. A round that is not scheduled has nothing to
- * move, and the page sends you back to it.
+ * move, and the page sends you back to it. A round without a time gets its
+ * first one here (#3174), as «Sett starttid»: nobody had an old time, so nobody
+ * is told.
  *
  * The names under «Si fra til gjengen» come from the same rule the send uses
  * (`loadGameMovedRecipients`), so the page never promises anyone else. The
@@ -41,7 +44,6 @@ type GameRow = {
   status: GameStatus;
   scheduled_tee_off_at: string | null;
   timezone: string;
-  is_round_card: boolean;
   source_game_id: string | null;
   courses: { name: string } | null;
   tournaments: { status: string } | null;
@@ -79,7 +81,7 @@ export default async function MoveGamePage({
 
   const { data: game, error } = await supabase
     .from('games')
-    .select('id, name, status, scheduled_tee_off_at, timezone, is_round_card, source_game_id, courses(name), tournaments(status)')
+    .select('id, name, status, scheduled_tee_off_at, timezone, source_game_id, courses(name), tournaments(status)')
     .eq('id', id)
     .maybeSingle<GameRow>();
   if (error) throw error;
@@ -87,18 +89,18 @@ export default async function MoveGamePage({
   // #3174: as in `moveGameAction`.
   if (game.source_game_id) redirect({ href: `/games/${game.source_game_id}/flytt`, locale });
   if (game.status !== 'scheduled') redirect({ href: `/games/${id}`, locale });
-  if (await timeInCupSetup(supabase, id, game)) {
-    const detail = ctx.isAdmin ? `/admin/games/${id}` : `/games/${id}`;
-    redirect({ href: `${detail}?error=card_time_in_setup`, locale });
-  }
-  if (!game.scheduled_tee_off_at) redirect({ href: `/games/${id}`, locale });
-  const teeOffIso = game.scheduled_tee_off_at!;
+  const timeLock = cupTimeLock(game);
+  if (timeLock) redirect({ href: `${ctx.isAdmin ? '/admin' : ''}/games/${id}?error=${timeLock}`, locale });
+  const zone = resolveTimeZone(game.timezone);
+  const first = game.scheduled_tee_off_at === null;
+  // The wizard's suggested time, on the round's clock.
+  const teeOffIso = game.scheduled_tee_off_at ?? parseDateTimeLocalInZone(defaultTeeOffAt(new Date()), zone);
 
-  const loaded = await loadGameMovedRecipients({ gameId: id, actorUserId: ctx.userId });
+  const loaded = first ? null : await loadGameMovedRecipients({ gameId: id, actorUserId: ctx.userId });
   const recipients = loaded?.recipients ?? [];
   const title = localizeGameName(game.name, game.courses?.name ?? null, locale);
 
-  const errorCode = first(sp.error);
+  const errorCode = firstParam(sp.error);
   const errorMessage =
     errorCode && ERROR_CODES.has(errorCode)
       ? t(`errors.${errorCode}` as Parameters<typeof t>[0])
@@ -112,7 +114,7 @@ export default async function MoveGamePage({
           kicker={t('kicker', { name: title, status: tStatus('scheduled') })}
         />
         <h1 className="-mt-2.5 font-serif text-[26px] font-medium leading-[1.15] text-text">
-          {t('heading')}
+          {t(first ? 'firstHeading' : 'heading')}
         </h1>
         {errorMessage && (
           <div className="mt-4">
@@ -125,7 +127,8 @@ export default async function MoveGamePage({
           action={moveGameAction.bind(null, id)}
           gameName={title}
           teeOffIso={teeOffIso}
-          zone={resolveTimeZone(game.timezone)}
+          first={first}
+          zone={zone}
           namesLine={
             recipients.length > 0
               ? t('notifyNames', {

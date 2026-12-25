@@ -138,4 +138,15 @@ describe('MoveGameForm', () => {
       'Lørdagsrunden er flyttet til søndag 4. okt. kl. 11:00 lokal tid. Samme bane og tee.',
     );
   });
+
+  // #3174: a round without a stored time. The suggestion is a real choice, so
+  // the button is on from the start, and there is no old time to tell about.
+  it('the first time: the suggested one can be saved as it stands', () => {
+    render(<MoveGameForm action={vi.fn()} gameName="Gruppe 1" teeOffIso={TEE_OFF} first zone="Europe/Oslo" namesLine={null} />);
+    const button = screen.getByTestId('move-submit') as HTMLButtonElement;
+    expect([button.textContent, button.disabled]).toEqual(['Sett starttid', false]);
+    expect(screen.getByText('Dag')).toBeTruthy();
+    expect(screen.queryByText('Ny dag')).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
 });
