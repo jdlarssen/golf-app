@@ -36,6 +36,8 @@ const finishedGame = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 let game: Record<string, unknown> | null = finishedGame();
+let players: Record<string, unknown>[] | null = null;
+let scores: Record<string, unknown>[] = SCORES;
 const queries: QueryOp[] = [];
 
 function respond(op: QueryOp): QueryResponse {
@@ -46,6 +48,7 @@ function respond(op: QueryOp): QueryResponse {
     return { data: game && id === game.id && cup === game.tournament_id ? game : null, error: null };
   }
   if (op.table === 'game_players') {
+    if (players) return { data: players, error: null };
     return {
       data: [
         {
@@ -68,7 +71,7 @@ function respond(op: QueryOp): QueryResponse {
       error: null,
     };
   }
-  if (op.table === 'scores') return { data: SCORES, error: null };
+  if (op.table === 'scores') return { data: scores, error: null };
   throw new Error(`ruta leser ikke ${op.table}`);
 }
 const fake = createAdminClientMock({ tokens: { 'token-meg': ME }, respond });
@@ -99,6 +102,8 @@ beforeEach(() => {
   fake.reset();
   queries.length = 0;
   game = finishedGame();
+  players = null;
+  scores = SCORES;
   getCupSnapshot.mockResolvedValue({ tournament: { group_id: null }, roster: { team1: [], team2: [] } });
   canViewCupPageAs.mockResolvedValue(true);
 });
@@ -199,6 +204,32 @@ describe('GET /api/cup/[id]/matches/[gameId]/board', () => {
     expect(scores?.filters).toContainEqual({ op: 'eq', column: 'game_id', value: HOST });
     const players = queries.find((q) => q.table === 'game_players');
     expect(players?.filters).toContainEqual({ op: 'eq', column: 'game_id', value: GAME });
+  });
+
+  // #3174: svaret sier ikke at kampen leser et rundekort, så ruta legger lagets
+  // slag på raden appen leser.
+  it.each([
+    ['på et rundekort teller makkerens slag der kapteinen ikke har noen', HOST, [
+      { user_id: 'a', hole_number: 1, strokes: 4 },
+      { user_id: 'a', hole_number: 2, strokes: 5 },
+    ]],
+    ['i et vanlig spill teller bare kapteinens slag', null, [{ user_id: 'a', hole_number: 1, strokes: 4 }]],
+  ])('foursomes: %s', async (_name, source_game_id, expected) => {
+    game = finishedGame({ game_mode: 'foursomes_matchplay', source_game_id });
+    const row = (user_id: string, team_number: number) => ({ user_id, team_number, withdrawn_at: null, users: { name: user_id } });
+    players = [row('a', 1), row('b', 1), row('c', 2), row('d', 2)];
+    scores = [
+      { user_id: 'a', hole_number: 1, strokes: 4 },
+      { user_id: 'b', hole_number: 1, strokes: 9 },
+      { user_id: 'b', hole_number: 2, strokes: 5 },
+    ];
+
+    const body = await (await call('token-meg')).json();
+
+    const team1 = (body.scores as { user_id: string; hole_number: number; strokes: number }[])
+      .filter((s) => s.user_id === 'a')
+      .sort((x, y) => x.hole_number - y.hole_number);
+    expect(team1).toEqual(expected);
   });
 
   it('en lesefeil er 500, ikke et nei', async () => {

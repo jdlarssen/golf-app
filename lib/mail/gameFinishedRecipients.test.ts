@@ -53,6 +53,8 @@ const STABLEFORD_CONFIG: GameModeConfig = {
   points_table: 'standard',
 };
 
+const FULL_ROUND = { hole_from: 1, hole_to: 18, source_game_id: null };
+
 describe('buildGameFinishedRecipients', () => {
   it('reads no e-post on the caller\'s client, and looks up only the rows it returned (#2207)', async () => {
     const supabase = rosterClient([
@@ -69,7 +71,7 @@ describe('buildGameFinishedRecipients', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase as any,
       'game-1',
-      { course_id: 'c1', game_mode: 'best_ball', mode_config: BEST_BALL_CONFIG },
+      { course_id: 'c1', ...FULL_ROUND, game_mode: 'best_ball', mode_config: BEST_BALL_CONFIG },
     );
 
     const select = supabase.__fromCalls.find((c) => c.table === 'game_players' && c.method === 'select');
@@ -106,6 +108,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'best_ball',
         mode_config: BEST_BALL_CONFIG,
       },
@@ -160,6 +163,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'best_ball',
         mode_config: BEST_BALL_CONFIG,
       },
@@ -218,6 +222,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'stableford',
         mode_config: STABLEFORD_CONFIG,
       },
@@ -271,7 +276,7 @@ describe('buildGameFinishedRecipients', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase as any,
       'game-1',
-      { course_id: 'c1', game_mode: 'modified_stableford', mode_config: config },
+      { course_id: 'c1', ...FULL_ROUND, game_mode: 'modified_stableford', mode_config: config },
     );
 
     // The results page runs the same mode router with the game's own mode.
@@ -335,6 +340,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'stableford',
         mode_config: STABLEFORD_CONFIG,
       },
@@ -417,6 +423,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'stableford',
         mode_config: TEAM_STABLEFORD_CONFIG,
       },
@@ -497,6 +504,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'stableford',
         mode_config: TEAM_STABLEFORD_CONFIG,
       },
@@ -565,6 +573,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'stableford',
         mode_config: TEAM_STABLEFORD_CONFIG,
       },
@@ -648,6 +657,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-mp1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'singles_matchplay',
         mode_config: MATCHPLAY_CONFIG,
       },
@@ -728,6 +738,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-mp2',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'singles_matchplay',
         mode_config: MATCHPLAY_CONFIG,
       },
@@ -750,6 +761,42 @@ describe('buildGameFinishedRecipients', () => {
       opponentName: 'Alice',
       selfSide: 2,
     });
+  });
+
+  // #3174: the organiser can end one match from its own page. Its strokes are on
+  // the round card, which holds all 18 holes and the whole group.
+  it('matchplay on a round card: reads the card, and only the holes of the match', async () => {
+    const both = (strokes1: number, strokes2: number, from: number) =>
+      Array.from({ length: 9 }, (_, i) => [
+        { user_id: 'u1', hole_number: from + i, strokes: strokes1 },
+        { user_id: 'u2', hole_number: from + i, strokes: strokes2 },
+      ]).flat();
+    const supabase = rosterClient([
+      {
+        data: [
+          { user_id: 'u1', team_number: 1, course_handicap: 0, withdrawn_at: null, users: { email: 'a@example.com', name: 'Ada' } },
+          { user_id: 'u2', team_number: 2, course_handicap: 0, withdrawn_at: null, users: { email: 'b@example.com', name: 'Bjørn' } },
+        ],
+        error: null,
+      },
+      // Side 2 wins every hole on the front nine, side 1 every hole of the match.
+      { data: [...both(5, 4, 1), ...both(4, 5, 10), { user_id: 'u3', hole_number: 10, strokes: 2 }], error: null },
+      {
+        data: Array.from({ length: 18 }, (_, i) => ({ hole_number: i + 1, par_mens: 4, par_ladies: 4, par_juniors: 4, stroke_index: i + 1 })),
+        error: null,
+      },
+    ]);
+
+    const recipients = await buildGameFinishedRecipients(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      supabase as any,
+      'match-1',
+      { course_id: 'c1', game_mode: 'singles_matchplay', mode_config: MATCHPLAY_CONFIG, hole_from: 10, hole_to: 18, source_game_id: 'round-card' },
+    );
+
+    expect(recipients.find((r) => r.userId === 'u1')?.mode).toMatchObject({ matchResult: 'won', formattedResult: '5&4' });
+    expect(recipients.find((r) => r.userId === 'u2')?.mode).toMatchObject({ matchResult: 'lost' });
+    expect(supabase.__fromCalls.find((c) => c.table === 'scores' && c.method === 'eq')?.args).toEqual(['game_id', 'round-card']);
   });
 
   it('matchplay: tied etter 18 hull (AS) — begge får tied', async () => {
@@ -797,6 +844,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-mp3',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'singles_matchplay',
         mode_config: MATCHPLAY_CONFIG,
       },
@@ -864,6 +912,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-mp4',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'singles_matchplay',
         mode_config: MATCHPLAY_CONFIG,
       },
@@ -923,6 +972,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-mp5',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'singles_matchplay',
         mode_config: MATCHPLAY_CONFIG,
       },
@@ -980,6 +1030,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-mp6',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'singles_matchplay',
         mode_config: MATCHPLAY_CONFIG,
       },
@@ -1050,6 +1101,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-sp1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'solo_strokeplay',
         mode_config: SOLO_STROKEPLAY_CONFIG,
       },
@@ -1119,6 +1171,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-sp2',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'solo_strokeplay',
         mode_config: SOLO_STROKEPLAY_CONFIG,
       },
@@ -1166,6 +1219,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-sp3',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'solo_strokeplay',
         mode_config: SOLO_STROKEPLAY_CONFIG,
       },
@@ -1222,6 +1276,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'stableford',
         mode_config: TEAM_STABLEFORD_CONFIG,
       },
@@ -1303,6 +1358,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'texas_scramble',
         mode_config: { ...TEXAS_2_CONFIG, team_handicap_pct: 0 },
       },
@@ -1384,6 +1440,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'texas_scramble',
         mode_config: {
           kind: 'texas_scramble',
@@ -1443,6 +1500,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'texas_scramble',
         mode_config: { ...TEXAS_2_CONFIG, team_handicap_pct: 0 },
       },
@@ -1496,6 +1554,7 @@ describe('buildGameFinishedRecipients', () => {
       'game-1',
       {
         course_id: 'c1',
+        ...FULL_ROUND,
         game_mode: 'texas_scramble',
         mode_config: { ...TEXAS_2_CONFIG, team_handicap_pct: 0 },
       },
@@ -1554,7 +1613,7 @@ describe('buildGameFinishedRecipients', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase as any,
       'game-1',
-      { course_id: 'c1', game_mode: 'stableford', mode_config: STABLEFORD_CONFIG },
+      { course_id: 'c1', ...FULL_ROUND, game_mode: 'stableford', mode_config: STABLEFORD_CONFIG },
     );
 
     expect(recipients).toHaveLength(3);
@@ -1607,7 +1666,7 @@ describe('buildGameFinishedRecipients', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase as any,
       'game-1',
-      { course_id: 'c1', game_mode: 'stableford', mode_config: TEAM_STABLEFORD_CONFIG },
+      { course_id: 'c1', ...FULL_ROUND, game_mode: 'stableford', mode_config: TEAM_STABLEFORD_CONFIG },
     );
 
     expect(recipients).toHaveLength(4);
@@ -1659,7 +1718,7 @@ describe('buildGameFinishedRecipients', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase as any,
       'game-sp1',
-      { course_id: 'c1', game_mode: 'solo_strokeplay', mode_config: SOLO_STROKEPLAY_CONFIG },
+      { course_id: 'c1', ...FULL_ROUND, game_mode: 'solo_strokeplay', mode_config: SOLO_STROKEPLAY_CONFIG },
     );
 
     expect(recipients).toHaveLength(3);
@@ -1706,7 +1765,7 @@ describe('buildGameFinishedRecipients', () => {
       rosterClient(fixture()) as any,
       'game-1',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      { course_id: 'c1', game_mode, mode_config: mode_config as any, league_round_id: 'runde-1' },
+      { course_id: 'c1', ...FULL_ROUND, game_mode, mode_config: mode_config as any, league_round_id: 'runde-1' },
     );
     expect(league).toHaveLength(1);
     expect(league[0].mode).toBeUndefined();
@@ -1717,7 +1776,7 @@ describe('buildGameFinishedRecipients', () => {
       rosterClient(fixture()) as any,
       'game-1',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      { course_id: 'c1', game_mode, mode_config: mode_config as any, league_round_id: null },
+      { course_id: 'c1', ...FULL_ROUND, game_mode, mode_config: mode_config as any, league_round_id: null },
     );
     expect(plain[0].mode).toMatchObject({ rank: 1, totalPlayers: 1 });
   });
@@ -1757,7 +1816,7 @@ describe('buildGameFinishedRecipients', () => {
       rosterClient(fixture()) as any,
       'game-1',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      { course_id: 'c1', game_mode, mode_config: mode_config as any, league_round_id: 'runde-1' },
+      { course_id: 'c1', ...FULL_ROUND, game_mode, mode_config: mode_config as any, league_round_id: 'runde-1' },
     );
     expect(league).toHaveLength(2);
     expect(league.map((r) => r.mode)).toEqual([undefined, undefined]);
@@ -1768,7 +1827,7 @@ describe('buildGameFinishedRecipients', () => {
       rosterClient(fixture()) as any,
       'game-1',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      { course_id: 'c1', game_mode, mode_config: mode_config as any, is_round_card: true },
+      { course_id: 'c1', ...FULL_ROUND, game_mode, mode_config: mode_config as any, is_round_card: true },
     );
     expect(card.map((r) => r.mode)).toEqual([undefined, undefined]);
 
@@ -1778,7 +1837,7 @@ describe('buildGameFinishedRecipients', () => {
       rosterClient(fixture()) as any,
       'game-1',
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      { course_id: 'c1', game_mode, mode_config: mode_config as any, league_round_id: null },
+      { course_id: 'c1', ...FULL_ROUND, game_mode, mode_config: mode_config as any, league_round_id: null },
     );
     expect(plain.map((r) => (r.mode as { rank: number }).rank)).toEqual([1, 2]);
   });

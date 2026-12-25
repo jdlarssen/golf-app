@@ -330,6 +330,9 @@ async function runSlowTail(input: RunFinishPipelineInput): Promise<void> {
       mode_config: game.mode_config,
       league_round_id: game.league_round_id,
       is_round_card: game.is_round_card,
+      hole_from: game.hole_from,
+      hole_to: game.hole_to,
+      source_game_id: game.source_game_id,
     });
     const mailRecipients = recipients.filter(
       (r) => sendMailByUserId.get(r.userId) === true,
