@@ -3465,7 +3465,7 @@
       "teeHint": "{name} slår ut"
     },
     "foursomes": {
-      "teeStarterQuestion": "Hvem teer ut på hull 1 for dere?",
+      "teeStarterQuestion": "Hvem teer ut på hull {hole} for dere?",
       "teeStarterSelectPending": "Velger …",
       "teeStarterErrors": {
         "unauthenticated": "Du må være innlogget.",

@@ -3465,7 +3465,7 @@
       "teeHint": "{name} tees off"
     },
     "foursomes": {
-      "teeStarterQuestion": "Who tees off on hole 1 for your side?",
+      "teeStarterQuestion": "Who tees off on hole {hole} for your side?",
       "teeStarterSelectPending": "Selecting …",
       "teeStarterErrors": {
         "unauthenticated": "You must be logged in.",
