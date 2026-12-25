@@ -731,6 +731,33 @@ describe('finishRound', () => {
       expect(tablesTouched()).toEqual(['games']);
     });
 
+    it('avviser frafall på et rundekort med lagball (#3174)', async () => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({
+        games: [
+          queryStub(
+            gameRow({
+              game_mode: 'solo_strokeplay',
+              mode_config: {
+                kind: 'solo_strokeplay',
+                team_size: 1,
+                team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }],
+              },
+            }),
+          ),
+        ],
+      });
+
+      expect(
+        await endGame().finishRound(GAME, { withdrawUserIds: [MATE] }),
+      ).toEqual({
+        ok: false,
+        reason: 'withdrawal-unsupported',
+        blockedUserIds: [MATE],
+      });
+      expect(tablesTouched()).toEqual(['games']);
+    });
+
     it('trekker INGEN når en avkrysset spiller rakk å levere i mellomtiden', async () => {
       // Kappløpet eieren fant på tapp-testen: arrangøren ser «ikke levert»,
       // huker av, og spilleren leverer på sin egen telefon før avslutt-trykket.
