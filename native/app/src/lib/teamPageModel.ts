@@ -11,8 +11,9 @@
 //    takket nei), og av dem de som har sagt ja. Kapteinen har meldt på laget og teller
 //    som et ja.
 //  - «•••» står for den som har sagt ja eller ikke har svart. «Send på nytt» bare for
-//    den som ikke har svart, «Gi kapteinsrollen» bare for den som har sagt ja og ikke er
-//    gjest (0228), og «Fjern fra laget» for begge.
+//    den som ikke har svart, «Gi kapteinsrollen» bare for den som har sagt ja, har
+//    plass i runden og ikke er gjest (0228), og «Fjern fra laget» for begge. En spiller
+//    arrangøren har satt på laget (`seatOnly`), har ingen meny (#3192).
 import type { AppTeamPageTeam } from '../../../../lib/games/appRoundInviteView';
 import {
   answeredYes as answeredYesOf,
