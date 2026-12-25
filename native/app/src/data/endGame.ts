@@ -43,6 +43,7 @@
 // oppfølgings-SELECT, som resten av datalaget gjør.
 import { finishCupMatch } from './cupManage';
 import {
+  cardModeOf,
   supportsWithdrawal,
   type GameMode,
 } from '../../../../lib/scoring/modes/types';
@@ -198,6 +199,7 @@ const failed = (
 interface FinishGateRow {
   status: string;
   game_mode: string;
+  mode_config: unknown;
   require_peer_approval: boolean;
   tournament_id: string | null;
 }
@@ -226,7 +228,7 @@ async function loadFinishGate(
 ): Promise<{ row: FinishGateRow } | { error: EndRoundResult }> {
   const { data, error } = await supabase
     .from('games')
-    .select('status, game_mode, require_peer_approval, tournament_id')
+    .select('status, game_mode, mode_config, require_peer_approval, tournament_id')
     // #1954 D2: bak en knapp; ett tidstak, ikke fire (postgrest prøver en GET
     // med nettfeil på nytt etter 1 + 2 + 4 s).
     .retry(false)
@@ -377,11 +379,11 @@ function lateSubmitters(
  */
 async function markWithdrawals(
   gameId: string,
-  gameMode: string,
+  game: Pick<FinishGateRow, 'game_mode' | 'mode_config'>,
   userIds: string[],
 ): Promise<EndRoundResult | null> {
   if (userIds.length === 0) return null;
-  if (!supportsWithdrawal(gameMode as GameMode)) {
+  if (!supportsWithdrawal(cardModeOf(game.game_mode as GameMode, game.mode_config))) {
     return failed('withdrawal-unsupported', undefined, userIds);
   }
 
@@ -546,7 +548,7 @@ export async function finishRound(
 
   const withdrawn = await markWithdrawals(
     gameId,
-    game.row.game_mode,
+    game.row,
     withdrawUserIds,
   );
   if (withdrawn) return withdrawn;
