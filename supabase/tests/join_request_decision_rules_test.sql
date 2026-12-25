@@ -22,7 +22,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(53);
+select plan(56);
 
 \ir fixtures/rls_helpers.psql
 
@@ -221,6 +221,15 @@ create or replace function torny_rls.as_written(p_status text) returns text lang
 $$;
 
 select torny_rls.as_user(torny_rls.submitted_id());
+-- The status is not the player's, and no guard sets it: the insert policies ask for 'pending'.
+select is(torny_rls.would($$insert into public.game_registration_requests (game_id, user_id, status) values (torny_rls.other_game_id(), torny_rls.submitted_id(), 'approved')$$),
+  '42501 new row violates row-level security policy for table "game_registration_requests"',
+  'send: a request to join a game is sent as pending');
+select is(torny_rls.would($$insert into public.group_join_requests (group_id, user_id, status) values (torny_rls.group_id(), torny_rls.submitted_id(), 'approved')$$),
+  '42501 new row violates row-level security policy for table "group_join_requests"',
+  'send: and so is a request to join a club');
+select is(torny_rls.would($$insert into public.group_join_requests (group_id, user_id, status) values (torny_rls.group_id(), torny_rls.submitted_id(), 'pending')$$),
+  'ok', 'send: which the same person may send');
 select lives_ok($$select torny_rls.send_request(torny_rls.submitted_id(), torny_rls.other_game_id())$$, 'send: a player sends a request');
 select is(torny_rls.sent(torny_rls.submitted_id(), torny_rls.other_game_id()), torny_rls.server_set(),
   'send: the message is the player''s, the rest is the server''s');
@@ -252,12 +261,12 @@ select lives_ok($$select torny_rls.send_request(torny_rls.outsider_id(), torny_r
 select is(torny_rls.sent(torny_rls.outsider_id(), torny_rls.other_game_id()), torny_rls.as_written('approved'), 'send: and that row is as written');
 select torny_rls.as_service();
 
--- A new column must be placed on one side of the rule: the player's or the server's.
+-- A new column must be placed: the player's, the guard's, or (as status) the insert policy's.
 select columns_are('public', 'game_registration_requests', array[
   'id', 'game_id', 'user_id', 'status', 'message',
   'created_at', 'decided_at', 'decided_by_user_id', 'rejection_reason',
   'is_team_captain', 'team_name', 'team_request_id', 'brought_by_user_id'
-], 'send: every column is either the player''s or set in guard_game_registration_requests_self_insert');
+], 'send: every column is the player''s, set in guard_game_registration_requests_self_insert, or held by the insert policy (status)');
 
 -- ═════════════════════════════════════════════════════════════════════════════
 -- 3. A team link stays in the game
