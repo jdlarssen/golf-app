@@ -144,6 +144,14 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 
 ---
 
+## Requests to join: `group_join_requests` and `game_registration_requests` (0278, 0280, #3192)
+
+- A request keeps what it is for and whom it is for (0278). A withdrawn or rejected request does not change, and none goes back to `pending` (0280). `team_request_id` points at a request in the same game. Triggers: `guard_group_join_requests_self_update` and `guard_game_registration_requests_self_update`.
+- A player who asks to join a game sets the game, themself and the message; `guard_game_registration_requests_self_insert` (0280) writes over the rest. The club twin is `guard_group_join_requests_self_insert` (0255).
+- `decide_join_request` locks the request while it decides (0280). The service role and global admins pass the guards, so server code filters on status in the write itself.
+
+---
+
 ## `scoring_links` (0275, #3174)
 
 - One link per group's scorecard. `link_key` is the whole permission: `CHECK` 27 characters `[A-Za-z0-9_-]` (160 bits). RLS on, no policy, no grants to `anon`/`authenticated`.
