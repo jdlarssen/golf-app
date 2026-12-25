@@ -102,6 +102,20 @@ describe('loadCupSideReports', () => {
     expect(fake.ops).toEqual([]);
   });
 
+  // #3174: which holes the team shares a ball on stands in `mode_config`.
+  it('counts one GIR per team on a team-ball hole of a round card', async () => {
+    tables.games = [
+      { id: 'g1', status: 'active', game_mode: 'solo_strokeplay', mode_config: { team_ball: [{ from: 1, to: 6, format: 'greensome_matchplay' }] }, tournament_match_label: 'Gruppe 1', hole_from: 1, hole_to: 18, source_game_id: null },
+    ];
+    tables.game_players = [player('g1', 'jonas', 'Jonas Berg', 1), player('g1', 'marte', 'Marte Lie', 1)];
+    tables.game_gir_claims = ['jonas', 'marte'].map((user_id) => ({ game_id: 'g1', hole_number: 5, user_id, hit: true }));
+
+    const result = await loadCupSideReports({ tournamentId: 'c1', status: 'active', awards: [girAward(5)] });
+
+    expect(fake.ops.find((op) => op.table === 'games')?.columns).toContain('mode_config');
+    expect(result).toMatchObject({ gir: [{ team1: { count: 1, names: ['Jonas/Marte'] } }] });
+  });
+
   it("reads the cup's matches, players and both claim tables once, scoped to the cup's games", async () => {
     const result = await loadCupSideReports({ tournamentId: 'c1', status: 'active', awards: [ctp(3), girAward(5)] });
 

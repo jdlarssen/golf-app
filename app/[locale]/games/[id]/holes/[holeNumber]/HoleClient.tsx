@@ -558,7 +558,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
           <HoleSideContests
             gameId={gameId}
             holeNumber={currentHole}
-            gameMode={gameMode}
+            cardMode={cardMode}
             par={par}
             myUserId={myUserId}
             sideContest={sideContest}
