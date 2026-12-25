@@ -21,6 +21,7 @@ export const ROSTER_ERROR_CODES = [
   'mail_failed',
   'cancel_failed',
   'not_found',
+  'not_active',
   'guest_invalid_name',
   'guest_invalid_hcp',
   'guest_invalid_tee',
