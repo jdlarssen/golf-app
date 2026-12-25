@@ -7495,7 +7495,7 @@
       "greenPinHeading": "Posisjon ved greenen",
       "greenPinBody": "På hullsiden på nettsiden kan du lagre et punkt når du står ved greenen. Da lagrer vi GPS-posisjonen din, hvor nøyaktig den er, tidspunktet, bane og hull, og at det var du som lagret punktet. Punktene fra alle spillerne brukes til å regne ut hvor midten av greenen er. Alle som er logget inn, kan lese punktene, men ikke hvem som lagret dem. Har du trykket på «Vis avstand» eller lagret et punkt, bruker nettsiden posisjonen din på hullsiden til å vise hvor langt det er til greenen. Den avstanden regnes ut i nettleseren din, og posisjonen sendes ikke til oss. Spør appen «Står du på banen?» i en runde, og du trykker ja, leser den omtrentlig posisjon én gang for den banen. Vi lagrer posisjonen avrundet til rundt 100 meter, banen, tidspunktet og at det var deg. Andre spillere ser den ikke. Den slettes når du sletter kontoen.",
       "leagueSurveyHeading": "Spørreskjema om en liga",
-      "leagueSurveyBody": "Når en liga er ferdig, kan vi spørre deltakerne hva de syntes om ligaen og Tørny. Du velger selv om du vil svare. Svarene lagres uten navnet ditt. Vi lagrer at du har svart, men ikke hvilket svar som er ditt. Derfor kan du ikke endre svaret etterpå, og det er ikke med når du laster ned dataene dine. Bare administrator leser svarene. Sletter du kontoen, sletter vi at du har svart, men svaret blir stående. Grunnlaget er berettiget interesse (personvernforordningen artikkel 6 nr. 1 bokstav f) i å vite hva vi kan gjøre bedre.",
+      "leagueSurveyBody": "Når en liga er ferdig, kan vi spørre deltakerne hva de syntes om ligaen og Tørny. Du velger selv om du vil svare. Svarene lagres uten navnet ditt. Vi lagrer at du har svart, men ikke hvilket svar som er ditt. Derfor kan du ikke endre svaret etterpå, og det er ikke med når du laster ned dataene dine. Bare administrator leser svarene, først når skjemaet er stengt, og bare hvis minst 3 har svart. Sletter du kontoen, sletter vi at du har svart, men svaret blir stående. Grunnlaget er berettiget interesse (personvernforordningen artikkel 6 nr. 1 bokstav f) i å vite hva vi kan gjøre bedre.",
       "processorsHeading": "Tjenester vi bruker",
       "processorsIntro": "Disse tjenestene behandler opplysninger for Tørny:",
       "processorSupabase": "<term>Supabase</term> lagrer dataene og tar seg av innloggingen. Serverne står i Stockholm.",
@@ -7718,7 +7718,7 @@
       "salutationGeneric": "Hei!",
       "body": "Vi har {count} spørsmål om ligaen og Tørny. Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}} å svare. Du kan svare til {closesAt, date, ::dMMMM}.",
       "bodyReminder": "Du har ikke svart ennå. Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}. Du kan svare til {closesAt, date, ::dMMMM}.",
-      "privacy": "Svarene lagres uten navnet ditt.",
+      "privacy": "Svarene lagres uten navnet ditt. Vi leser dem når skjemaet er stengt, og bare hvis minst 3 har svart.",
       "button": "Svar på skjemaet",
       "buttonText": "Svar på skjemaet: {url}",
       "footer": "Du får denne e-posten fordi du er med i ligaen."
@@ -8983,7 +8983,7 @@
   "leagueSurvey": {
     "title": "Hva syntes du om ligaen?",
     "estimate": "Det tar omtrent {minutes, plural, one {# minutt} other {# minutter}}.",
-    "privacy": "Svarene lagres uten navnet ditt. Vi ser hvem som har svart, men ikke hva du svarte. Ikke skriv navn i tekstfeltene.",
+    "privacy": "Svarene lagres uten navnet ditt. Vi ser hvem som har svart, men ikke hva du svarte. Vi leser svarene når skjemaet er stengt, og bare hvis minst 3 har svart. Ikke skriv navn i tekstfeltene.",
     "progress": "Spørsmål {current} av {total}",
     "minutesLeft": "{minutes, plural, =0 {Under 1 min igjen} other {Omtrent # min igjen}}",
     "required": "Må besvares",
@@ -9005,7 +9005,7 @@
     },
     "closed": {
       "title": "Skjemaet er stengt",
-      "body": "Fristen gikk ut {closesAt, date, ::dMMMM}."
+      "body": "Det stengte {closesAt, date, ::dMMMM}."
     },
     "toLeague": "Til ligaen",
     "card": {
@@ -9072,7 +9072,11 @@
     },
     "answered": "{answered} av {total} har svart",
     "openUntil": "Åpent til {closesAt, date, ::dMMMM}",
-    "closedOn": "Fristen gikk ut {closesAt, date, ::dMMMM}",
+    "closedOn": "Stengte {closesAt, date, ::dMMMM}",
+    "held": {
+      "open": "Du ser svarene når skjemaet er stengt. Det stenger {closesAt, date, ::dMMMM}, eller når alle har svart.",
+      "few": "Svarene vises ikke når færre enn {min} har svart. Da er det for lett å se hvem som skrev hva."
+    },
     "waiting": "{count, plural, one {# deltaker har} other {# deltakere har}} ikke fått varselet.",
     "finishButton": "Send til resten",
     "remindButton": "Send påminnelse",
@@ -9080,7 +9084,7 @@
     "remindedOn": "Påminnelse sendt {sentAt, date, ::dMMMM}",
     "answersHeading": "Svarene",
     "average": "Snitt",
-    "noAnswers": "Ingen svar ennå",
+    "noAnswers": "Ingen svar",
     "notices": {
       "sent": "Skjemaet er sendt til {count, plural, one {# deltaker} other {# deltakere}}.",
       "reminded": "Påminnelsen er sendt til {count, plural, one {# deltaker} other {# deltakere}}."

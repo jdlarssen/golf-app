@@ -72,6 +72,18 @@ export const SURVEY_OPEN_DAYS = 14;
 /** The questionnaire is sent once the league is over. The page and the sender both ask here. */
 export const canSendSurvey = (leagueStatus: string): boolean => leagueStatus === 'finished';
 
+/** With fewer answers than this it is too easy to see who wrote what. Then none are shown. */
+export const SURVEY_MIN_ANSWERS = 3;
+
+/**
+ * Why the admin does not get the answers yet, `null` when they are shown. The
+ * players are promised this before they answer (`leagueSurvey.privacy`).
+ */
+export function surveyAnswersHeld(isOpen: boolean, answered: number): 'open' | 'few' | null {
+  if (isOpen) return 'open';
+  return answered < SURVEY_MIN_ANSWERS ? 'few' : null;
+}
+
 export type SurveyAnswers = Partial<Record<SurveyQuestionKey, number | string>>;
 
 export type ParsedSurveyAnswers =

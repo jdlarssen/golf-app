@@ -1,7 +1,7 @@
 import 'server-only';
 import type { getAdminClient } from '@/lib/supabase/admin';
 import { selectAllRows } from '@/lib/supabase/selectAllRows';
-import { canSendSurvey, surveyStateFor, type SurveyState } from './survey';
+import { canSendSurvey, surveyAnswersHeld, surveyStateFor, type SurveyState } from './survey';
 
 /**
  * The reads around the questionnaire (#3044), for the web, the app's API and
@@ -73,7 +73,10 @@ export type AdminSurvey = {
   recipients: number;
   /** One for each answer, also from a player who has since left the league. */
   answered: number;
-  answers: { id: string; answers: Record<string, unknown> }[];
+  /** Why the answers are not shown, or `null` when they are here. */
+  held: 'open' | 'few' | null;
+  /** Empty, and never fetched, as long as they are held. */
+  answers: { answers: Record<string, unknown> }[];
 };
 
 /** The admin's page. `null`: no such league. Throws on a failed read. */
@@ -82,28 +85,21 @@ export async function loadAdminSurvey(
   leagueId: string,
   now: number = Date.now(),
 ): Promise<AdminSurvey | null> {
-  const [league, survey, players, receipts, notices, answers] = await Promise.all([
+  const [league, survey, players, receipts, notices, answered] = await Promise.all([
     admin.from('leagues').select('name, status').eq('id', leagueId).maybeSingle(),
     admin.from('league_surveys').select('closes_at, reminder_sent_at, sending_since').eq('league_id', leagueId).maybeSingle(),
     listSurveyRecipients(admin, leagueId),
     listSurveyReceipts(admin, leagueId),
     listSurveyNotices(admin, leagueId),
-    selectAllRows(
-      (from, to) =>
-        admin
-          .from('league_survey_answers')
-          .select('id, answers')
-          .eq('league_id', leagueId)
-          .order('id')
-          .range(from, to)
-          .overrideTypes<{ id: string; answers: Record<string, unknown> }[], { merge: false }>(),
-      'league survey answers',
-    ),
+    countSurveyAnswers(admin, leagueId),
   ]);
   const error = league.error ?? survey.error;
   if (error) throw new Error(`league survey admin: ${error.message}`);
   if (!league.data) return null;
   const isOpen = survey.data !== null && Date.parse(survey.data.closes_at) > now;
+  // Only after the row above has said that it is closed: no answer can come then.
+  const held = surveyAnswersHeld(isOpen, answered);
+  const answers = survey.data && held === null ? await listSurveyAnswers(admin, leagueId) : [];
   const due = noticesDue(players, receipts, notices, survey.data?.reminder_sent_at ?? null);
   return {
     leagueName: league.data.name,
@@ -117,13 +113,29 @@ export async function loadAdminSurvey(
     },
     // Counted from the answers: a player who has left, or deleted the account,
     // must never make the number smaller than the answers under it.
-    recipients: answers.length + players.filter((id) => !receipts.has(id)).length,
-    answered: answers.length,
+    recipients: answered + players.filter((id) => !receipts.has(id)).length,
+    answered,
+    held,
     answers,
   };
 }
 
-/** How many answers go with the league when it is deleted. Throws on a failed read. */
+/** What was answered, for a questionnaire that has closed. */
+function listSurveyAnswers(admin: AdminClient, leagueId: string): Promise<AdminSurvey['answers']> {
+  return selectAllRows(
+    (from, to) =>
+      admin
+        .from('league_survey_answers')
+        .select('answers')
+        .eq('league_id', leagueId)
+        .order('id')
+        .range(from, to)
+        .overrideTypes<AdminSurvey['answers'], { merge: false }>(),
+    'league survey answers',
+  );
+}
+
+/** How many have answered, and how many answers go with a league that is deleted. Throws on a failed read. */
 export async function countSurveyAnswers(admin: AdminClient, leagueId: string): Promise<number> {
   const { count, error } = await admin
     .from('league_survey_answers')

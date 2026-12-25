@@ -54,7 +54,7 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
 
       Vi har 12 spørsmål om ligaen og Tørny. Det tar omtrent 3 minutter å svare. Du kan svare til 11. april.
 
-      Svarene lagres uten navnet ditt.
+      Svarene lagres uten navnet ditt. Vi leser dem når skjemaet er stengt, og bare hvis minst 3 har svart.
 
       Svar på skjemaet: https://tornygolf.no/liga/11111111-1111-1111-1111-111111111111/sporreskjema
 
@@ -75,7 +75,7 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
 
       Du har ikke svart ennå. Det tar omtrent 3 minutter. Du kan svare til 11. april.
 
-      Svarene lagres uten navnet ditt.
+      Svarene lagres uten navnet ditt. Vi leser dem når skjemaet er stengt, og bare hvis minst 3 har svart.
 
       Svar på skjemaet: https://tornygolf.no/liga/11111111-1111-1111-1111-111111111111/sporreskjema
 
@@ -96,7 +96,7 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
 
       We have 12 questions about the league and Tørny. It takes about 3 minutes to answer. You can answer until April 11.
 
-      Your answers are stored without your name.
+      Your answers are stored without your name. We read them when the questionnaire has closed, and only if at least 3 have answered.
 
       Answer the questions: https://tornygolf.no/en/liga/11111111-1111-1111-1111-111111111111/sporreskjema
 
@@ -145,7 +145,7 @@ describe('sendLeagueSurveyNotification (#3044)', () => {
                     Vi har 12 spørsmål om ligaen og Tørny. Det tar omtrent 3 minutter å svare. Du kan svare til 11. april.
                   </p>
                   <p style="font-size:16px;line-height:1.5;margin:0 0 24px;">
-                    Svarene lagres uten navnet ditt.
+                    Svarene lagres uten navnet ditt. Vi leser dem når skjemaet er stengt, og bare hvis minst 3 har svart.
                   </p>
                   <div style="margin:32px 0;">
                     <a href="https://tornygolf.no/liga/11111111-1111-1111-1111-111111111111/sporreskjema" style="display:inline-block;background:#1B4332;color:#F8F6F0;text-decoration:none;padding:14px 24px;border-radius:9999px;font-weight:600;font-size:15px;">

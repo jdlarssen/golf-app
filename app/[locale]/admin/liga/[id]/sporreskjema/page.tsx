@@ -9,7 +9,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { TopBar } from '@/components/ui/TopBar';
 import { requireAdmin } from '@/lib/admin/auth';
 import { loadAdminSurvey, type AdminSurvey } from '@/lib/league/leagueSurveyStore';
-import { LEAGUE_SURVEY, SURVEY_OPEN_DAYS } from '@/lib/league/survey';
+import { LEAGUE_SURVEY, SURVEY_MIN_ANSWERS, SURVEY_OPEN_DAYS } from '@/lib/league/survey';
 import { buildSurveyResults } from '@/lib/league/surveyResults';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { getServerClient } from '@/lib/supabase/server';
@@ -108,6 +108,11 @@ function AfterSending({ leagueId, view, survey, t }: {
       <p className="mt-1 text-sm text-muted">
         {t(isOpen ? 'openUntil' : 'closedOn', { closesAt: Date.parse(closesAt) })}
       </p>
+      {view.held && (
+        <p className="mt-3 text-sm leading-normal text-text" data-testid="survey-held">
+          {t(`held.${view.held}`, { closesAt: Date.parse(closesAt), min: SURVEY_MIN_ANSWERS })}
+        </p>
+      )}
       {waiting > 0 && (
         <form action={finishLeagueSurveySendAction} className="mt-4" data-testid="survey-waiting">
           <input type="hidden" name="league_id" value={leagueId} />
@@ -138,7 +143,8 @@ function AfterSending({ leagueId, view, survey, t }: {
 /**
  * /admin/liga/[id]/sporreskjema (#3044): the global admin sends the
  * questionnaire to a league's players, reminds once, and reads the answers per
- * question. Never who answered what: no answer is stored with a player.
+ * question once it has closed and at least three have answered. Never who
+ * answered what: no answer is stored with a player.
  */
 export default async function AdminLeagueSurveyPage({
   params,
@@ -167,13 +173,12 @@ export default async function AdminLeagueSurveyPage({
       {view.survey ? (
         <>
           <AfterSending leagueId={leagueId} view={view} survey={view.survey} t={t} />
-          <h2 className="mb-3 font-sans text-xs font-semibold text-muted">{t('answersHeading')}</h2>
-          <SurveyResults
-            results={view.answers.length === 0 ? [] : buildSurveyResults(view.answers)}
-            t={t}
-            tSurvey={tSurvey}
-            locale={locale}
-          />
+          {view.held === null && (
+            <>
+              <h2 className="mb-3 font-sans text-xs font-semibold text-muted">{t('answersHeading')}</h2>
+              <SurveyResults results={buildSurveyResults(view.answers)} t={t} tSurvey={tSurvey} locale={locale} />
+            </>
+          )}
         </>
       ) : (
         <BeforeSending leagueId={leagueId} view={view} t={t} tSurvey={tSurvey} />
