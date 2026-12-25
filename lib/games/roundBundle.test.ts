@@ -104,6 +104,11 @@ describe('what a game is to its round', () => {
     expect(await scheduledDoors(games([{ ...HOST, ...inCup }, { ...BACK, ...inCup }]).client, id)).toEqual(doors);
   });
 
+  it('a match left behind by a round under way can be started, and has no time to set', async () => {
+    const db = games([{ ...HOST, status: 'active' }, { ...BACK, status: 'scheduled', tournaments: { status: 'active' } }]);
+    expect(await scheduledDoors(db.client, 'back-9')).toEqual({ start: true, time: false });
+  });
+
   // Kari signed up on a cup round and is in none of its matches. The round can
   // not start with Kari on it, and a withdrawal in the cup does not reach the row.
   describe('who can be taken off a cup game before the start', () => {

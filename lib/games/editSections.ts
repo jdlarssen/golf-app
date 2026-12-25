@@ -18,6 +18,9 @@ export const EDIT_SECTIONS = [
 
 export type EditSection = (typeof EDIT_SECTIONS)[number];
 
+/** Who plays: decided by the matches when cup matches read the round (#3174). */
+export const ROSTER_SECTIONS: readonly EditSection[] = ['spillere', 'pamelding'];
+
 const SECTION_SET: ReadonlySet<string> = new Set(EDIT_SECTIONS);
 
 export function isEditSection(value: unknown): value is EditSection {

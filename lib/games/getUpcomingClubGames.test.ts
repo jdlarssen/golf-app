@@ -79,7 +79,11 @@ describe('getUpcomingClubGames', () => {
     await getUpcomingClubGames(['c1'], { excludeIds: ['mine'] });
     expect(calls()).toContainEqual(['eq', 'is_round_card', false]);
     expect(calls()).toContainEqual(['not', 'id', 'in', '(mine,host)']);
-    expect(db.queries.find(isReadBy)).toContainEqual(['in', 'group_id', ['c1']]);
+    const read = db.queries.find(isReadBy);
+    expect(read).toContainEqual(['in', 'group_id', ['c1']]);
+    // Only the hosts that could be listed, or the list outgrows the URL.
+    expect(read).toContainEqual(['eq', 'host.status', 'scheduled']);
+    expect(read).toContainEqual(['eq', 'host.is_round_card', false]);
   });
 
   it('a failed read of the matches is a failed list, not a list with cup rounds in it', async () => {
