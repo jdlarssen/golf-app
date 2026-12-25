@@ -49,6 +49,7 @@ type GameRow = {
   game_mode: GameMode;
   // #2580: for the tee-shot notice.
   mode_config: unknown;
+  source_game_id: string | null;
 };
 
 type PlayerRow = {
@@ -95,7 +96,7 @@ export default async function GameStatusPage({
 
   const { data: game, error: gameError } = await supabase
     .from('games')
-    .select('id, name, status, require_peer_approval, courses(name), hole_from, hole_to, game_mode, mode_config')
+    .select('id, name, status, require_peer_approval, courses(name), hole_from, hole_to, game_mode, mode_config, source_game_id')
     .eq('id', id)
     .maybeSingle<GameRow>();
   // Error ≠ absence (#1445): a transient query failure must reach the error
@@ -122,7 +123,8 @@ export default async function GameStatusPage({
         supabase
           .from('scores')
           .select('user_id, hole_number, updated_at')
-          .eq('game_id', id)
+          // #3174: a match that reads another round has no strokes of its own.
+          .eq('game_id', game.source_game_id ?? id)
           .not('strokes', 'is', null)
           .order('id')
           .range(from, to)

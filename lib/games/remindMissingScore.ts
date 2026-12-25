@@ -26,6 +26,7 @@ type GameRow = {
   id: string;
   name: string;
   status: string;
+  source_game_id: string | null;
   game_mode: GameMode;
   mode_config: unknown;
   hole_from: number;
@@ -69,12 +70,15 @@ export async function sendMissingScoreReminders(
   const admin = getAdminClient();
   const { data: game, error: gameError } = await admin
     .from('games')
-    .select('id, name, status, game_mode, mode_config, hole_from, hole_to, start_type')
+    .select('id, name, status, source_game_id, game_mode, mode_config, hole_from, hole_to, start_type')
     .eq('id', gameId)
     .maybeSingle<GameRow>();
   if (gameError) throw gameError;
   if (!game) return { ok: false, reason: 'not_found' };
   if (game.status !== 'active') return { ok: false, reason: 'not_active' };
+  // #3174: a match that reads another round has its strokes there, and that is
+  // where the player enters the missing one.
+  const scoresId = game.source_game_id ?? game.id;
 
   const [playersRes, scoresRes] = await Promise.all([
     admin
@@ -89,7 +93,7 @@ export async function sendMissingScoreReminders(
         admin
           .from('scores')
           .select('user_id, hole_number')
-          .eq('game_id', gameId)
+          .eq('game_id', scoresId)
           .not('strokes', 'is', null)
           .order('id')
           .range(from, to)
@@ -126,7 +130,7 @@ export async function sendMissingScoreReminders(
       .from('notifications')
       .select('id, user_id')
       .eq('kind', 'missing_score_reminder')
-      .eq('payload->>game_id', game.id)
+      .eq('payload->>game_id', scoresId)
       .in('user_id', target.userIds)
       .returns<{ id: string; user_id: string }[]>();
   const before = await reminderRows();
@@ -146,7 +150,7 @@ export async function sendMissingScoreReminders(
           name: p?.users?.name ?? null,
           locale: p?.users?.locale ?? null,
         },
-        game: { id: game.id, name: game.name },
+        game: { id: scoresId, name: game.name },
         holes: target.holes,
         logPrefix: LOG_PREFIX,
       });
