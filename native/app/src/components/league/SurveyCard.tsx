@@ -30,7 +30,7 @@ const BODY = interLine(14, 21, { multiline: true });
 
 const styles = StyleSheet.create({
   card: { borderRadius: 16, borderWidth: 1, padding: 20, marginTop: 16, marginHorizontal: 16 },
-  title: { ...fraunces(500, 20, 26, { multiline: true }) },
+  title: { ...fraunces(500, 20, 26, { multiline: true }), letterSpacing: -0.4 },
   body: { ...BODY, fontFamily: FONTS.sans, marginTop: 6 + BODY.marginTop },
   button: { marginTop: 16 },
 });
