@@ -87,6 +87,7 @@ describe('inviteToGame', () => {
     [400, 'invalid_email'],
     [400, 'disposable_email'],
     [409, 'game_locked'],
+    [409, 'cup_roster_locked'],
     [409, 'game_full'],
     [409, 'invite_not_allowed'],
   ])('%s leser koden %s fra kroppen', async (status, code) => {

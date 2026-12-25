@@ -9,7 +9,8 @@ import {
  * Unit-tester for removePlayerFromGame (#1937).
  *
  *   - Cup-kamp + arrangør (ikke admin) → cup_roster_locked, ingen DELETE
- *   - Cup-kamp + global admin → DELETE kjøres
+ *   - Cup-kamp + global admin → DELETE kjøres, men ikke når kampen deler
+ *     runde med andre (#3174)
  *   - Vanlig spill før start → DELETE + player_removed
  *   - Aktivt spill → roster_locked, ingen DELETE
  *   - DELETE som treffer 0 rader (RLS nektet) → db_players, ikke player_removed
@@ -87,6 +88,7 @@ describe('removePlayerFromGame', () => {
     isAdmin = true;
     serverMock = buildSupabaseMock([
       { data: { status: 'scheduled', tournament_id: TOURNAMENT_ID }, error: null },
+      { data: [], error: null }, // no match reads this one
       { data: [{ user_id: PLAYER_ID }], error: null },
     ]);
 
@@ -94,6 +96,24 @@ describe('removePlayerFromGame', () => {
 
     expect(url).toBe(`/admin/games/${GAME_ID}?status=player_removed`);
     expect(deleteCalls()).toHaveLength(1);
+  });
+
+  // #3174: the row would stay on the card or on its matches, and the round
+  // could not start. A withdrawal in the cup covers them all.
+  it.each([
+    ['the card', { is_round_card: true }, []],
+    ['a match on it', { source_game_id: 'card-1' }, []],
+    ['the round others read', {}, [{ id: 'back-9' }]],
+  ])('global admin on %s alone → cup_roster_locked uten DELETE', async (_what, links, matches) => {
+    isAdmin = true;
+    serverMock = buildSupabaseMock([
+      { data: { status: 'scheduled', tournament_id: TOURNAMENT_ID, ...links }, error: null },
+      { data: matches, error: null },
+    ]);
+
+    expect(await runRemove()).toBe(`/admin/games/${GAME_ID}?error=cup_roster_locked`);
+    expect(deleteCalls()).toHaveLength(0);
+    expect(serverMock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toMatch(/is_round_card.*source_game_id/);
   });
 
   it('vanlig spill før start → DELETE + player_removed', async () => {

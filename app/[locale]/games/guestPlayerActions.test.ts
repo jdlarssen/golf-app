@@ -109,9 +109,13 @@ beforeEach(() => {
 });
 
 describe('addGuestToGame — a cup group\'s scorecard and its matches (#3174)', () => {
-  it.each([{ is_round_card: true }, { source_game_id: 'card-1' }])('%o takes no guest on its own', async (links) => {
+  it.each([
+    [{ is_round_card: true }, []],
+    [{ source_game_id: 'card-1' }, []],
+    [{ tournament_id: 'cup-1' }, [{ id: 'back-9' }]],
+  ])('%o, read by %o, takes no guest on its own', async (links, matches) => {
     const row = gameRow('solo_strokeplay', {});
-    supabaseMock = buildSupabaseMock([ADMIN_ROLE_READ, { ...row, data: { ...row.data, ...links } }]);
+    supabaseMock = buildSupabaseMock([ADMIN_ROLE_READ, { ...row, data: { ...row.data, ...links } }, { data: matches, error: null }]);
     authedAsAdmin();
 
     const { addGuestToGame } = await import('./guestPlayerActions');

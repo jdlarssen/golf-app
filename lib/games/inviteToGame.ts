@@ -19,7 +19,7 @@ import { expireGameCache } from '@/lib/games/expireGameCache';
 import { isRosterLocked } from '@/lib/games/status';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
 import { isPlausibleInviteEmail, normalizeInviteEmail } from '@/lib/games/inviteEmail';
-import { bundleLock, type BundleLinks } from '@/lib/games/roundBundle';
+import { inBundle, type BundleLinks } from '@/lib/games/roundBundle';
 import { getBlockedPairIds } from '@/lib/moderation/blockedPairs';
 import { getCoPlayerIds } from '@/lib/users/getCoPlayerIds';
 
@@ -121,6 +121,7 @@ type GameSnapshot = {
   game_mode: string;
   group_id: string | null;
   mode_config: { team_size?: number } | null;
+  tournament_id: string | null;
 } & BundleLinks;
 
 // #2321: the address rule moved to `lib/games/inviteEmail.ts` so the wizard
@@ -177,7 +178,7 @@ export async function inviteEmailToGameCore(params: {
     return { ok: false, reason: 'game_locked' };
   }
   // #3174: a player on the card alone is in none of its matches.
-  if (bundleLock(game)) return { ok: false, reason: 'cup_roster_locked' };
+  if (await inBundle(client, gameId, game)) return { ok: false, reason: 'cup_roster_locked' };
 
   if (await isFull(client, game)) {
     return { ok: false, reason: 'game_full' };
@@ -279,7 +280,7 @@ export async function addExistingPlayerToGameCore(params: {
     return { ok: false, reason: 'game_locked' };
   }
   // #3174: a player on the card alone is in none of its matches.
-  if (bundleLock(game)) return { ok: false, reason: 'cup_roster_locked' };
+  if (await inBundle(client, gameId, game)) return { ok: false, reason: 'cup_roster_locked' };
 
   const allowed = await mayAddExistingUser({
     inviterUserId,
@@ -596,7 +597,7 @@ async function loadGameForInvite(
 ): Promise<GameSnapshot | null> {
   const { data, error } = await client
     .from('games')
-    .select('id, name, status, game_mode, group_id, mode_config, is_round_card, source_game_id')
+    .select('id, name, status, game_mode, group_id, mode_config, is_round_card, source_game_id, tournament_id')
     .eq('id', gameId)
     .maybeSingle<GameSnapshot>();
 

@@ -45,7 +45,7 @@ import { CreatorRosterClient } from './CreatorRosterClient';
 import type { PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { AppLocale } from '@/i18n/routing';
 import { localizeGameName } from '@/lib/games/autoGameName';
-import { bundleLock } from '@/lib/games/roundBundle';
+import { inBundle } from '@/lib/games/roundBundle';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 type Params = Promise<{ id: string }>;
@@ -277,7 +277,9 @@ export default async function CreatorSpillerePage({
   const isPreStart = status === 'draft' || status === 'scheduled';
   // #1937: a cup match's roster is changed by swapping players on the cup,
   // never by removing a row here (RLS 0178 refuses it for non-admins).
-  const isCupRosterLocked = game.tournament_id !== null && !role.isAdmin;
+  // #3174: a round and its matches keep the same players, also for an admin.
+  const bundled = isPreStart && (await inBundle(supabase, gameId, game));
+  const isCupRosterLocked = bundled || (game.tournament_id !== null && !role.isAdmin);
   const canRemove = isPreStart && !isCupRosterLocked;
   const isActive = status === 'active';
   const canWithdraw = supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
@@ -806,7 +808,7 @@ export default async function CreatorSpillerePage({
         )}
 
         {/* ── Add players (pre-start) ──────────────────────────────── */}
-        {isPreStart && !bundleLock(game) && (
+        {isPreStart && !bundled && (
           <section>
             <MiniRibbon>{t('addPlayersSection')}</MiniRibbon>
             <div className="rounded-xl border border-border bg-surface px-3.5 py-4">

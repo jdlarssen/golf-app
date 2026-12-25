@@ -156,6 +156,7 @@ const INVITE_REASON_MAP = {
   invalid_email: true,
   disposable_email: true,
   game_locked: true,
+  cup_roster_locked: true,
   game_full: true,
   invite_not_allowed: true,
   rate_limited: true,
@@ -180,6 +181,7 @@ describe('describeRosterFailure', () => {
     expect(describeRosterFailure('cup-roster-locked')).toBe(
       source.game.players.errorMessages.cup_roster_locked,
     );
+    expect(describeInviteFailure('cup_roster_locked')).toBe(describeRosterFailure('cup-roster-locked'));
   });
 
   it('viser aldri serverens tekst ved en rå DB-feil (#2228)', () => {

@@ -196,6 +196,23 @@ describe('avvisninger før noe skrives', () => {
     expect(read).toContain('source_game_id');
   });
 
+  it('the round other matches in the cup read → cup_roster_locked, by e-mail and from the list (#3174)', async () => {
+    const queue = () => [gameRow({ tournament_id: 'cup-1' }), { data: [{ id: 'back-9' }], error: null }];
+    const { result, client } = await invite(queue());
+    expect(result).toEqual({ ok: false, reason: 'cup_roster_locked' });
+    expect(client.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('tournament_id');
+    expect(client.__fromCalls.filter((c) => c.method === 'eq').map((c) => c.args)).toContainEqual(['source_game_id', GAME_ID]);
+
+    const added = await addExistingPlayerToGameCore({
+      client: buildSupabaseMock(queue()) as unknown as SupabaseClient<Database>,
+      gameId: GAME_ID,
+      inviterUserId: INVITER_ID,
+      isAdmin: true,
+      recipientUserId: RECIPIENT_ID,
+    });
+    expect(added).toEqual({ ok: false, reason: 'cup_roster_locked' });
+  });
+
   it.each(['active', 'finished'])('status %s → game_locked', async (status) => {
     const { result } = await invite([gameRow({ status })]);
 
