@@ -304,6 +304,7 @@ function SurveyDone({ survey, onLeague }: { survey: LeagueSurveyPage; onLeague: 
   const answered = survey.state === 'answered';
   return (
     <ScrollView
+      {...KEYBOARD_SCROLL_PROPS}
       contentContainerStyle={[styles.scroll, { backgroundColor: colors.bg, paddingBottom: bottom + 24 }]}
       testID={answered ? 'survey-receipt' : 'survey-closed'}
     >
@@ -347,7 +348,8 @@ const styles = StyleSheet.create({
   progressText: { ...interLine(13, 19.5), fontFamily: FONTS.sansMedium, fontVariant: ['tabular-nums'] },
   track: { height: 4, borderRadius: 4, marginBottom: 24 },
   bar: { height: 4, borderRadius: 4 },
-  title: { ...fraunces(500, 30, 37.5, { multiline: true }) },
+  // -.02em i tegningen: med den står tittelen på én linje.
+  title: { ...fraunces(500, 30, 37.5, { multiline: true }), letterSpacing: -0.6 },
   subtitle: { ...SUBTITLE, fontFamily: FONTS.sans, marginTop: 6 + SUBTITLE.marginTop },
   privacy: { borderRadius: 12, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 16, marginVertical: 20 },
   privacyText: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sansMedium },
@@ -375,7 +377,7 @@ const styles = StyleSheet.create({
   action: { flex: 1, marginTop: 0 },
   dimmed: { opacity: 0.5 },
   doneCard: { borderRadius: 16, borderWidth: 1, padding: 24, marginTop: 24 },
-  doneTitle: { ...fraunces(500, 24, 31.2, { multiline: true }) },
+  doneTitle: { ...fraunces(500, 24, 31.2, { multiline: true }), letterSpacing: -0.48 },
   doneBody: { ...DONE_BODY, fontFamily: FONTS.sans, marginTop: 8 + DONE_BODY.marginTop },
   toLeague: { marginTop: 20 },
 });
