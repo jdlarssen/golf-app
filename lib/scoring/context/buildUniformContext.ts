@@ -1,5 +1,6 @@
 import {
   modeCollapsesToTeamCard,
+  rowModeOf,
   type ScoringContext,
   type GameMode,
   type GameModeConfig,
@@ -81,11 +82,17 @@ export function buildUniformContext(opts: {
   gameId: string;
   gameMode: GameMode;
   modeConfig: GameModeConfig;
+  /**
+   * `source_game_id`: the round card the rows come from, or `null`. Required, so
+   * a caller can not forget it: a match on a round card counts the teammate's
+   * strokes where the captain has none (`rowModeOf`).
+   */
+  sourceGameId: string | null;
   players: UniformContextPlayerRow[];
   holesRows: UniformContextHoleRow[];
   scoresRows: UniformContextScoreRow[];
 }): ScoringContext {
-  const { gameId, gameMode, modeConfig, players, holesRows, scoresRows } = opts;
+  const { gameId, gameMode, modeConfig, sourceGameId, players, holesRows, scoresRows } = opts;
 
   const withdrawnIds = new Set(
     players.filter((p) => p.withdrawn_at != null).map((p) => p.user_id),
@@ -114,7 +121,7 @@ export function buildUniformContext(opts: {
       holeNumber: s.hole_number,
       strokes: s.strokes,
     })),
-    mode: gameMode,
+    mode: rowModeOf(gameMode, sourceGameId !== null),
     onto: 'teamCaptain',
   });
 

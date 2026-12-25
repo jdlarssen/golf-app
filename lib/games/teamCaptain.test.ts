@@ -92,13 +92,13 @@ describe('teamScoreOwnerId (#1538)', () => {
 // leses. Eierskapet går til neste lex-min aktive medlem, så den SISTE eieren
 // blant de trukne er den lex-største: den kommer først.
 describe('formerTeamRowOwnerIds (#2067)', () => {
-  it('gir makkeren, også når ingen er trukket: et angret trekk flytter eierskapet tilbake (#3174)', () => {
-    expect(formerTeamRowOwnerIds([member('a'), member('b')])).toStrictEqual(['b']);
+  it('gir tom liste når ingen har trukket seg', () => {
+    expect(formerTeamRowOwnerIds([member('a'), member('b')], 'texas_scramble')).toStrictEqual([]);
   });
 
   it('gir den trukne kapteinen', () => {
     expect(
-      formerTeamRowOwnerIds([member('b'), member('a', '2026-09-17T10:00:00Z')]),
+      formerTeamRowOwnerIds([member('b'), member('a', '2026-09-17T10:00:00Z')], 'texas_scramble'),
     ).toStrictEqual(['a']);
   });
 
@@ -108,12 +108,8 @@ describe('formerTeamRowOwnerIds (#2067)', () => {
         member('a', '2026-09-17T10:00:00Z'),
         member('c'),
         member('b', '2026-09-17T11:00:00Z'),
-      ]),
+      ], 'texas_scramble'),
     ).toStrictEqual(['b', 'a']);
-  });
-
-  it('har aldri den nåværende eieren med', () => {
-    expect(formerTeamRowOwnerIds([member('b'), member('c'), member('a')])).toStrictEqual(['c', 'b']);
   });
 
   it('gir alle medlemmer når hele laget har trukket seg', () => {
@@ -121,12 +117,25 @@ describe('formerTeamRowOwnerIds (#2067)', () => {
       formerTeamRowOwnerIds([
         member('a', '2026-09-17T10:00:00Z'),
         member('b', '2026-09-17T11:00:00Z'),
-      ]),
+      ], 'texas_scramble'),
     ).toStrictEqual(['b', 'a']);
   });
 
   it('gir tom liste for et tomt lag', () => {
-    expect(formerTeamRowOwnerIds([])).toStrictEqual([]);
+    expect(formerTeamRowOwnerIds([], 'texas_scramble')).toStrictEqual([]);
+  });
+
+  // #3174: bare rundekortet har en vei der eierskapet går tilbake til en aktiv spiller.
+  describe('på et rundekort med lagball', () => {
+    const card = { mode: 'solo_strokeplay', teamBall: [{ from: 1, to: 9, format: 'greensome_matchplay' }] } as const;
+
+    it('gir makkeren, også når ingen er trukket: et angret trekk flytter eierskapet tilbake', () => {
+      expect(formerTeamRowOwnerIds([member('a'), member('b')], card)).toStrictEqual(['b']);
+    });
+
+    it('har aldri den nåværende eieren med', () => {
+      expect(formerTeamRowOwnerIds([member('b'), member('c'), member('a')], card)).toStrictEqual(['c', 'b']);
+    });
   });
 });
 

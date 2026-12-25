@@ -188,6 +188,7 @@ describe('buildModeResultFromData — withdrawn captain in a one-ball format (#2
       buildUniformContext({
         gameId: game.id,
         gameMode: 'texas_scramble',
+        sourceGameId: null,
         modeConfig: game.mode_config,
         players,
         holesRows: HOLES_18,

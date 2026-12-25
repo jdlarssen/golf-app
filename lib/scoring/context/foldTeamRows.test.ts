@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cardModeOf } from '../modes/types';
+import { cardModeOf, rowModeOf } from '../modes/types';
 import {
   foldRowsOntoOwner,
   foldTeamRows,
@@ -304,10 +304,29 @@ describe('foldTeamRows — angret trekk på et påbegynt rundekort', () => {
   });
 
   it('gjelder også matchen som leser kortet, med lagets kaptein som mål', () => {
-    const folded = foldTeamRows({ roster: back, rows: holes('b', 1, 4), mode: 'greensome_matchplay', onto: 'teamCaptain' });
+    const folded = foldTeamRows({
+      roster: back,
+      rows: holes('b', 1, 4),
+      mode: rowModeOf('greensome_matchplay', true),
+      onto: 'teamCaptain',
+    });
 
     expect(holeNumbersFor(folded, 'a')).toStrictEqual([1, 2, 3, 4]);
   });
+
+  // I et vanlig spill kan ikke et trekk angres etter start. En aktiv spiller med
+  // egne slag på et delt hull er da flyttet hit fra et annet lag, og slagene er
+  // det gamle lagets.
+  it.each(['texas_scramble', 'patsome', 'greensome_matchplay'] as const)(
+    'gjelder ikke et vanlig spill (%s): slagene til en spiller som byttet lag, er ikke lagets',
+    (gameMode) => {
+      const rows = [row('a', 8, 4), row('b', 9, 3)];
+      const mode = rowModeOf(gameMode, false);
+
+      expect(mode).toBe(gameMode);
+      expect(foldTeamRows({ roster: back, rows, mode })).toStrictEqual(rows);
+    },
+  );
 });
 
 describe('foldTeamRows — onto: teamCaptain', () => {

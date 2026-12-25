@@ -62,9 +62,10 @@ export async function PrimaryCtaSection({
    */
   teamScoreOwnerId: string | null;
   /**
-   * #2067: the team's withdrawn members (`formerTeamRowOwnerIds`). A captain
-   * who deleted their account mid-round still holds the holes entered before
-   * that; they are fetched and folded onto `teamScoreOwnerId`.
+   * Teammates who may hold holes from when they owned the team's row
+   * (`formerTeamRowOwnerIds`): a captain who deleted the account mid-round
+   * (#2067), and on a round card the teammate after an undone withdrawal
+   * (#3174). They are fetched and folded onto `teamScoreOwnerId`.
    */
   formerTeamRowOwnerIds: readonly string[];
 }) {

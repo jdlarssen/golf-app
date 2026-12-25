@@ -3,6 +3,7 @@ import { alternateShotSideExtras, matchStrokeField, matchStrokeHandicap } from '
 import { strokesForHole } from '@/lib/scoring/strokeAllocation';
 import {
   isAlternateShotMatchplay,
+  rowModeOf,
   type CardMode,
   type GameMode,
   type GameModeConfig,
@@ -116,11 +117,12 @@ export function computeMatchStanding(
         teeGender: p.teeGender,
       }));
   // In foursomes and greensome the engine reads the row of the captain. One who
-  // deleted the account mid-round has holes on two rows (#2067).
+  // deleted the account mid-round has holes on two rows (#2067), and so has one
+  // whose withdrawal was undone: the match reads a round card.
   const teamRows = foldTeamRows({
     roster: match.players.map((p) => ({ user_id: p.userId, team_number: p.team, withdrawn_at: p.withdrawnAt })),
     rows: scores.filter((s) => s.holeNumber <= through).map((s) => ({ ...s, strokes: s.gross })),
-    mode: match.gameMode as GameMode,
+    mode: rowModeOf(match.gameMode as GameMode, true),
     onto: 'teamCaptain',
   });
   const input = {

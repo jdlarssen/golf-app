@@ -27,7 +27,7 @@
 import { scoredHoleNumbers } from '../../../../lib/games/scoreOwner';
 import { teamScoreOwnerId } from '../../../../lib/games/teamCaptain';
 import { foldTeamRows } from '../../../../lib/scoring/context/foldTeamRows';
-import { cardModeOf, type CardMode, type GameMode, type PatsomeSegment } from '../../../../lib/scoring/modes/types';
+import { cardModeOf, rowModeOf, type CardMode, type GameMode, type PatsomeSegment } from '../../../../lib/scoring/modes/types';
 import { strokesForHole } from '../../../../lib/scoring/strokeAllocation';
 import type { LocalScore } from '../data/db';
 import type { BundleGame, GameBundle } from '../data/gameBundle';
@@ -139,6 +139,16 @@ export function cardModeFor(game: Pick<BundleGame, 'gameMode' | 'modeConfig'>): 
   return cardModeOf(game.gameMode as GameMode, game.modeConfig);
 }
 
+/**
+ * Kortet spillet LESER, til `foldLocalScores`: en match på et rundekort har ingen
+ * egne slag og følger kortets regel (`rowModeOf`, #3174). Ellers {@link cardModeFor}.
+ */
+export function rowModeFor(
+  game: Pick<BundleGame, 'gameMode' | 'modeConfig' | 'sourceGameId'>,
+): CardMode {
+  return rowModeOf(cardModeFor(game), game.sourceGameId != null);
+}
+
 /** Kortet jeg selv står på, eller `null`. */
 export function findMyTeamCard(
   cards: readonly TeamCard[],
@@ -170,8 +180,9 @@ export function myTeamCaptainId(
  *
  * Tynn adapter: rosteret oversettes til rad-formen den delte `foldTeamRows`
  * leser, og regelen svarer. Rader et trukket medlem førte på lagets delte
- * hull, legges på den nåværende eieren (`TeamCard.captainId`). Eierens egen
- * rad vinner når den har slag, så en retting etter slettingen står seg.
+ * hull, legges på den nåværende eieren (`TeamCard.captainId`), og på et rundekort
+ * også makkerens (#3174). Eierens egen rad vinner når den har slag, så en
+ * retting etterpå står seg.
  * Formater som aldri deler rad, og patsome hull 1–6, røres ikke.
  *
  * Rosteret må være HELT, med de trukne: uten dem vet regelen ikke hvem som

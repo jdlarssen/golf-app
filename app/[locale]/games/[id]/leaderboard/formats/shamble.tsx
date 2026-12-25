@@ -66,6 +66,7 @@ export async function renderShamble(opts: {
     gameId,
     gameMode: 'shamble',
     modeConfig: game.mode_config,
+    sourceGameId: game.source_game_id,
     // Shamble-validatoren håndhever team_number ≥ 1 (speiler Texas-
     // validatoren). Defensive fallback til 0 (som scoring-laget filtrerer
     // bort) hvis kolonnen mot formodning er null (#844).

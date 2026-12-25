@@ -716,6 +716,7 @@ describe('compute — trukket kaptein (#2067)', () => {
       buildUniformContext({
         gameId: 'g-foursomes',
         gameMode: 'foursomes_matchplay',
+        sourceGameId: null,
         modeConfig: {
           kind: 'foursomes_matchplay',
           team_size: 2,

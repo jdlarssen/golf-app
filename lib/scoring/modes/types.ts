@@ -233,6 +233,21 @@ export function cardModeOf(mode: GameMode, modeConfig: unknown): CardMode {
   return teamBall.length > 0 ? { mode, teamBall } : mode;
 }
 
+/**
+ * Whose rows a game READS. A match on a round card (#3174) has no strokes of its
+ * own: it reads the card's, and a match that shares the ball reads the stretch
+ * where the card does too. So it follows the card's rule for who owned the row
+ * before (`formerTeamRowOwnerIds`). Every other game reads its own rows.
+ *
+ * `derived`: the game has a `source_game_id`. Only a round card has matches in
+ * these two formats; the older split cup day has singles on a best ball.
+ */
+export function rowModeOf(mode: CardMode, derived: boolean): CardMode {
+  if (!derived) return mode;
+  if (mode !== 'greensome_matchplay' && mode !== 'foursomes_matchplay') return mode;
+  return { mode: 'solo_strokeplay', teamBall: [{ from: 1, to: 18, format: mode }] };
+}
+
 /** How the teams share a ball on this hole of a round card, or `null`. Other games answer `null`. */
 export function teamBallOnHole(mode: CardMode, holeNumber: number): TeamBallFormat | null {
   if (typeof mode !== 'object') return null;

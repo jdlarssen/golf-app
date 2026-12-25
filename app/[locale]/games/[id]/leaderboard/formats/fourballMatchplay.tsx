@@ -64,6 +64,7 @@ export async function renderFourballMatchplay(opts: {
     gameId,
     gameMode: 'fourball_matchplay',
     modeConfig: game.mode_config,
+    sourceGameId: game.source_game_id,
     // Fourball-validatoren håndhever team_number ∈ {1, 2} med 2+2-fordeling.
     // #844: the column is still nullable in prod, so null collapses to 0 here.
     players: gwp.players.map((p) => ({ ...p, team_number: p.team_number ?? 0 })),

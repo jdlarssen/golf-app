@@ -39,6 +39,7 @@ describe('buildContextForMode', () => {
     const ctx = buildContextForMode({
       gameId: 'game-1',
       gameMode: 'wolf',
+      sourceGameId: null,
       modeConfig: { kind: 'wolf', wolf_scoring: 'net' } as GameModeConfig,
       players: [player('a', 1), player('b', 2), player('c', 3)],
       holesRows: HOLES_18,
@@ -72,6 +73,7 @@ describe('buildContextForMode', () => {
     const ctx = buildContextForMode({
       gameId: 'game-1',
       gameMode: 'texas_scramble',
+      sourceGameId: null,
       modeConfig,
       players,
       holesRows: HOLES_18,
@@ -83,6 +85,7 @@ describe('buildContextForMode', () => {
       buildUniformContext({
         gameId: 'game-1',
         gameMode: 'texas_scramble',
+        sourceGameId: null,
         modeConfig,
         players,
         holesRows: HOLES_18,

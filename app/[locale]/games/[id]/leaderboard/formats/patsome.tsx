@@ -41,6 +41,7 @@ export async function renderPatsome(opts: {
     gameId,
     gameMode: 'patsome',
     modeConfig: game.mode_config,
+    sourceGameId: game.source_game_id,
     // #844: team_number is nullable in prod even though the type says number.
     // Collapse a stray null to 0 at this boundary, as the other team routes do.
     players: gwp.players.map((p) => ({ ...p, team_number: p.team_number ?? 0 })),

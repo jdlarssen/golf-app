@@ -177,24 +177,26 @@ export default async function HolePage({ params }: { params: Params }) {
           allPlayers.filter((p) => p.team_number === me.team_number),
         );
   // #2067: a captain who deleted their account mid-round is withdrawn (0174) —
-  // out of the flight, but still holding the holes entered before that. #3174: so
-  // is a teammate after the captain's withdrawal was undone, though active. Mine
+  // out of the flight, but still holding the holes entered before that. #3174: on
+  // a round card so is a teammate after the captain's withdrawal was undone. Mine
   // feed the completion set; the flight's feed the current hole's cards.
   const myFormerTeamRowOwnerIds =
     me.team_number == null
       ? []
       : formerTeamRowOwnerIds(
           allPlayers.filter((p) => p.team_number === me.team_number),
+          cardMode,
         );
   const flightTeamNumbers = new Set(flight.map((p) => p.team_number));
   const flightFormerRowOwnerIds = sharesBallOnSomeHole(cardMode)
-    ? allPlayers
-        .filter(
-          (p) =>
-            p.team_number != null &&
-            flightTeamNumbers.has(p.team_number),
-        )
-        .map((p) => p.user_id)
+    ? [...flightTeamNumbers].flatMap((team) =>
+        team == null
+          ? []
+          : formerTeamRowOwnerIds(
+              allPlayers.filter((p) => p.team_number === team),
+              cardMode,
+            ),
+      )
     : [];
 
   const isWolf = game.game_mode === 'wolf';
@@ -232,9 +234,9 @@ export default async function HolePage({ params }: { params: Params }) {
     holeNumber,
   });
 
-  // #2067: the withdrawn captain's row for this hole is laid on the team's
-  // owner, so the card shows the stroke entered before the account was deleted
-  // and a correction writes to the owner's row. The owner's own row wins.
+  // #2067, #3174: a former owner's row for this hole is laid on the team's owner,
+  // so the card shows the stroke entered before the ownership moved and a
+  // correction writes to the owner's row. The owner's own row wins.
   const scoresByUser = indexScoresByUser(
     foldTeamScoreRows({
       roster: allPlayers,

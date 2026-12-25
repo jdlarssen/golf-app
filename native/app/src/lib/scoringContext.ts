@@ -428,6 +428,7 @@ export function buildScoringContext(
     gameId: bundle.game.id,
     gameMode: mode,
     modeConfig,
+    sourceGameId: bundle.game.sourceGameId ?? null,
     players,
     holesRows,
     scoresRows,

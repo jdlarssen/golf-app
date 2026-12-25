@@ -186,6 +186,7 @@ export async function renderTexasScramble(opts: {
     gameId,
     gameMode: game.game_mode,
     modeConfig: game.mode_config,
+    sourceGameId: game.source_game_id,
     // Texas-validatoren håndhever team_number ≥ 1. Defensive fallback til
     // 0 (som scoring-laget filtrerer bort) hvis kolonnen mot formodning er
     // null (#844) — bedre å hoppe over enn å kaste her.

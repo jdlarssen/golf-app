@@ -479,7 +479,7 @@ export async function resolveSiblingScoreData(args: {
     : null;
   // #2067: a captain who deleted their account holds the holes entered before.
   const formerOwnerIds = siblingTeamRes.data
-    ? formerTeamRowOwnerIds(siblingTeamRes.data)
+    ? formerTeamRowOwnerIds(siblingTeamRes.data, siblingMatch.gameMode)
     : [];
   // Admin client for the same reason as the roster read above: the shared
   // row lives under the captain's id, which RLS does not hand a non-captain

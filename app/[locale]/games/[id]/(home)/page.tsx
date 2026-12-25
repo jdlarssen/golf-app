@@ -1475,6 +1475,7 @@ export default async function GameHomePage({
                           gwp.players.filter(
                             (p) => p.team_number === me.team_number,
                           ),
+                          cardModeOf(game.game_mode, game.mode_config),
                         )
                   }
                 />

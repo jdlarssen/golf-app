@@ -66,8 +66,8 @@ type MateRow = {
 
 /**
  * Who owns the shared scores row in each of `gameIds`, from the viewer's seat
- * (#1538), plus the team's withdrawn members who may still hold entered holes
- * (#2067). A game is absent from the result when the viewer already owns the
+ * (#1538), plus the teammates who may still hold holes from when they owned it
+ * (#2067, #3174). A game is absent from the result when the viewer already owns the
  * card themselves, when they have no team number, or when the roster came back
  * empty — RLS grants the roster per flight, and a team split across flights
  * reads as nothing. Every one of those means the same thing to the caller:
@@ -77,19 +77,17 @@ type RowOwners = { ownerId: string; formerOwnerIds: string[] };
 
 function rowOwnersForViewer(
   roster: MateRow[],
-  gameIds: string[],
+  modeByGame: ReadonlyMap<string, CardMode>,
   userId: string,
 ): Map<string, RowOwners> {
   const ownersByGame = new Map<string, RowOwners>();
-  for (const gameId of gameIds) {
+  for (const [gameId, mode] of modeByGame) {
     const gameRoster = roster.filter((r) => r.game_id === gameId);
     const meRow = gameRoster.find((r) => r.user_id === userId);
     if (!meRow || meRow.team_number == null) continue;
     const team = gameRoster.filter((r) => r.team_number === meRow.team_number);
     const ownerId = teamScoreOwnerId(team);
-    // #2067: a captain who deleted their account mid-round is withdrawn but
-    // still holds the holes entered before that.
-    const formerOwnerIds = formerTeamRowOwnerIds(team);
+    const formerOwnerIds = formerTeamRowOwnerIds(team, mode);
     if (ownerId && (ownerId !== userId || formerOwnerIds.length > 0)) {
       ownersByGame.set(gameId, { ownerId, formerOwnerIds });
     }
@@ -181,10 +179,10 @@ export async function getActiveGameCardData(
   const modeByGame = new Map(
     continueGames.map((g) => [g.id, cardModeOf(g.game_mode, g.mode_config)]),
   );
-  const collapsedGames = continueGames.filter((g) => sharesBallOnSomeHole(modeByGame.get(g.id)!));
+  const collapsedModes = new Map([...modeByGame].filter(([, mode]) => sharesBallOnSomeHole(mode)));
 
   const rosterIds = [
-    ...new Set([...approvalGames, ...collapsedGames].map((g) => g.id)),
+    ...new Set([...approvalGames.map((g) => g.id), ...collapsedModes.keys()]),
   ];
 
   const matesPromise: Promise<{ data: MateRow[] | null }> = rosterIds.length
@@ -197,10 +195,10 @@ export async function getActiveGameCardData(
           .in('game_id', rosterIds)) as { data: MateRow[] | null })()
     : Promise.resolve({ data: [] });
 
-  const ownersByGame = collapsedGames.length
+  const ownersByGame = collapsedModes.size
     ? rowOwnersForViewer(
         (await matesPromise).data ?? [],
-        collapsedGames.map((g) => g.id),
+        collapsedModes,
         userId,
       )
     : new Map<string, RowOwners>();

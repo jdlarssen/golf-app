@@ -66,6 +66,7 @@ export async function renderFoursomesMatchplay(opts: {
     // returnerer kind:'foursomes_matchplay', men config-oppsett kan avvike.
     gameMode: game.game_mode,
     modeConfig: game.mode_config,
+    sourceGameId: game.source_game_id,
     // #844: team_number is nullable in prod even though the type says number.
     players: gwp.players.map((p) => ({ ...p, team_number: p.team_number ?? 0 })),
     holesRows: rawHolesRows,

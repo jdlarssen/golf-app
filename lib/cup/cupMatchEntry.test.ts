@@ -566,6 +566,37 @@ describe('buildCupMatchEntry — rundekortet (#3174)', () => {
     expect(performance?.scores).toHaveLength(48);
   });
 
+  // Kapteinen `a` trakk seg, makkeren `b` førte, og trekket er angret: ingen er trukket.
+  it.each([
+    ['en match som leser kortet, regner makkerens slag som lagets', 'card', { winnerSide: 1, formatted: '10&8' }],
+    ['en vanlig foursomes gjør det ikke', null, null],
+  ])('%s', (_name, sourceGameId, expected) => {
+    const side = (user_id: string, team_number: number) => ({
+      user_id,
+      team_number,
+      course_handicap: 0,
+      users: { name: user_id, nickname: null },
+      withdrawn_at: null,
+    });
+    const { match } = buildCupMatchEntry(
+      entryInput({
+        game: {
+          ...entryInput().game,
+          status: 'finished',
+          game_mode: 'foursomes_matchplay',
+          mode_config: { kind: 'foursomes_matchplay', team_size: 2, teams_count: 2, allowance_pct: 50 },
+          source_game_id: sourceGameId,
+        },
+        players: [side('a', 1), side('b', 1), side('c', 2), side('d', 2)],
+        scores: Array.from({ length: 18 }, (_, i) => i + 1).flatMap((hole) => [
+          { user_id: 'b', hole_number: hole, strokes: 4 },
+          { user_id: 'c', hole_number: hole, strokes: 5 },
+        ]),
+      }),
+    );
+    expect(match.result).toEqual(expected);
+  });
+
   it('et vanlig slagspill er fortsatt utenfor', () => {
     const base = entryInput();
     const { performance } = buildCupMatchEntry({

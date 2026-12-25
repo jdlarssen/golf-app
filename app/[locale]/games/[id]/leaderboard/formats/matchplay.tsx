@@ -63,6 +63,7 @@ export async function renderMatchplay(opts: {
     gameId,
     gameMode: 'singles_matchplay',
     modeConfig: game.mode_config,
+    sourceGameId: game.source_game_id,
     // Matchplay-validatoren håndhever team_number ∈ {1, 2} — vi videresender
     // som-er. Defensive fallback til 0 (som scoring-laget ignorerer som
     // ugyldig side) hvis kolonnen mot formodning er null (#844).

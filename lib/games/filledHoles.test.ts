@@ -130,16 +130,15 @@ describe('filledHolesByPlayer — patsome (delt midtveis)', () => {
     expect(asObject(result)).toEqual({ a: 18, b: 3 + 12 });
   });
 
-  // #3174: hullet er lagets. Mangler eieren slag, er makkerens det laget har ført.
-  it('lagkameratens rader på hull 7–18 teller for laget når kapteinen ikke har noen', () => {
+  it('lagkameratens løse rader på hull 7–18 teller ikke', () => {
     const result = filledHolesByPlayer({
       mode: 'patsome',
       players: [member('a', 1), member('b', 1)],
-      // Kapteinen har bare 4BBB-halvdelen; b har også 7–18.
+      // Kapteinen har bare 4BBB-halvdelen; b har data-rester på 7–18.
       scores: [...rows('a', 1, 6), ...rows('b', 1, 18)],
     });
 
-    expect(asObject(result)).toEqual({ a: 18, b: 18 });
+    expect(asObject(result)).toEqual({ a: 6, b: 6 });
   });
 });
 
