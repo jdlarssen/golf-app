@@ -135,6 +135,8 @@ type StartRosterRow = {
   team_number: number | null;
   flight_number: number | null;
   withdrawn_at: string | null;
+  /** When the player signed up or said yes; null = added by the organiser, not confirmed. */
+  accepted_at: string | null;
   users: { hcp_index: number | string } | null;
   /** #3105: the player's own tee; null = the game's. */
   tee_box_id: string | null;
@@ -205,7 +207,7 @@ export async function readStartInputs(
   const { data: rosterData, error: rosterError } = await supabase
     .from('game_players')
     .select(
-      'user_id, tee_gender, team_number, flight_number, withdrawn_at, users!game_players_user_id_fkey(hcp_index), tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)',
+      'user_id, tee_gender, team_number, flight_number, withdrawn_at, accepted_at, users!game_players_user_id_fkey(hcp_index), tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)',
     )
     .eq('game_id', gameId)
     .returns<StartRosterRow[]>();
@@ -289,13 +291,15 @@ export async function readStartBlock(
 
 /**
  * The seats a minicup is missing at start (#3199). The organiser's draw stands;
- * a player who joined later gets a free seat, and one who withdrew gives theirs
- * up, since a seat two rows claim belongs to nobody in the engine. Only the
+ * a player who joined later gets a free seat, in the order they signed up, and
+ * one who withdrew gives theirs up, since a seat two rows claim belongs to nobody in the engine. Only the
  * rows that change, so a retry after a crash goes on where it stopped.
  */
 function miniCupSeatWrites(roster: readonly StartRosterRow[]) {
   const seated = [
-    ...seatMiniCupPlayers(roster.filter((r) => r.withdrawn_at == null)),
+    ...seatMiniCupPlayers(
+      roster.filter((r) => r.withdrawn_at == null).sort(bySignupOrder),
+    ),
     ...roster
       .filter((r) => r.withdrawn_at != null)
       .map((r) => ({ ...r, team_number: null, flight_number: null })),
@@ -307,6 +311,17 @@ function miniCupSeatWrites(roster: readonly StartRosterRow[]) {
       return row?.team_number !== r.team_number || row?.flight_number !== r.flight_number;
     })
     .map(({ user_id, team_number, flight_number }) => ({ user_id, team_number, flight_number }));
+}
+
+/**
+ * The order the players signed up in: `accepted_at`, the unconfirmed last, then
+ * `user_id`. The same order the flights are suggested in (`FLIGHT_PLAYER_ORDER`).
+ */
+function bySignupOrder(a: StartRosterRow, b: StartRosterRow): number {
+  const when = (r: StartRosterRow) => (r.accepted_at ? Date.parse(r.accepted_at) : Infinity);
+  const [first, second] = [when(a), when(b)];
+  if (first !== second) return first - second;
+  return a.user_id < b.user_id ? -1 : 1;
 }
 
 /**
