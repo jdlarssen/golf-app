@@ -3176,6 +3176,7 @@
         "mail_failed": "The invitation was saved but the email didn't go through.",
         "cancel_failed": "Could not cancel the invitation.",
         "not_found": "Game not found.",
+        "not_active": "The game is not in progress, so you can't do this.",
         "guest_invalid_name": "The guest needs a name (max 60 characters).",
         "blocked_word": "The name has a word that is not allowed in Tørny. Pick another.",
         "guest_invalid_hcp": "The handicap must be a number between 0 and 54. Enter plus handicaps with a leading +.",
