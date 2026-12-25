@@ -16,6 +16,7 @@ import type { GameMode } from '@/lib/scoring/modes/types';
 import { supportsWithdrawal } from '@/lib/scoring';
 import { formatTeeOffDateLocale } from '@/lib/i18n/format';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { afterWithdrawal } from '@/lib/games/afterWithdrawal';
 import { captainWithdrawalState } from '@/lib/games/teamCaptaincy';
 import { guestNamesOf, readBroughtGuests } from '@/lib/games/broughtGuests';
 import { submitWithdraw } from './actions';
@@ -135,6 +136,10 @@ export default async function TrekkFraPage({
   const guestNames =
     captain?.guestNames ?? (soloGuests?.ok ? guestNamesOf(soloGuests.guests) : []);
 
+  // #3192: a request somebody turned down stays, so the page must not promise
+  // a new signup it would refuse.
+  const after = isPreStart && !captain ? await afterWithdrawal(getAdminClient(), game, userId) : null;
+
   const teeOffDate = game.scheduled_tee_off_at
     ? formatTeeOffDateLocale(new Date(game.scheduled_tee_off_at), locale)
     : null;
@@ -185,9 +190,13 @@ export default async function TrekkFraPage({
           </>
         ) : (
           <>
-            <PreStartWithdrawItems captain={captain} guestNames={guestNames} />
+            <PreStartWithdrawItems
+              captain={captain}
+              guestNames={guestNames}
+              requestStays={after?.requestStays ?? false}
+            />
             <p className="mt-3 font-sans text-[12px] leading-relaxed text-muted">
-              {captain ? t('captainPreStartNote') : t('preStartNote')}
+              {after?.canSignUpAgain ? t('preStartNote') : t('captainPreStartNote')}
             </p>
           </>
         )}
