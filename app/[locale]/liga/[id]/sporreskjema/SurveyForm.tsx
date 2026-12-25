@@ -3,35 +3,37 @@
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { Banner } from '@/components/ui/Banner';
-import { Button } from '@/components/ui/Button';
+import { Button, LinkButton } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import {
   LEAGUE_SURVEY,
   SURVEY_MINUTES,
   SURVEY_TEXT_MAX,
   surveyMinutesLeft,
-  type SurveyAnswers,
 } from '@/lib/league/survey';
 import { submitLeagueSurveyAction } from './actions';
 import { SurveyTiles } from './SurveyTiles';
+import { useSurveyDraft } from './useSurveyDraft';
 
 const { questions } = LEAGUE_SURVEY;
 
 /**
  * #3044: the questionnaire, one question at a time (the owner's choice 25.12),
- * with how many questions and about how many minutes are left. The answers live
- * here until they are sent, so «Tilbake» and a failed send keep them. When they
- * are saved, the page itself is read again and shows the receipt.
+ * with how many questions and about how many minutes are left. `useSurveyDraft`
+ * keeps the answers until they are sent, through «Tilbake», a reload and a
+ * failed send. When they are saved, the page itself is read again and shows the
+ * receipt.
  */
-export function SurveyForm({ leagueId }: { leagueId: string }) {
+export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId: string }) {
   const t = useTranslations('leagueSurvey');
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<SurveyAnswers>({});
-  const [error, setError] = useState<'required' | 'failed' | null>(null);
+  const { index, answers, ...draft } = useSurveyDraft(leagueId, playerId);
+  const [failure, setFailure] = useState<{ index: number; kind: 'required' | 'failed' | 'signed_out' } | null>(null);
   const [pending, startTransition] = useTransition();
 
   const question = questions[index]!;
   const answer = answers[question.key];
+  // A message belongs to the question it came on, whichever way the player leaves it.
+  const error = failure?.index === index ? failure.kind : null;
   const isLast = index === questions.length - 1;
   const headingId = `survey-question-${question.key}`;
 
@@ -46,33 +48,34 @@ export function SurveyForm({ leagueId }: { leagueId: string }) {
     headingRef.current?.focus({ preventScroll: true });
   }, [index]);
 
-  function setAnswer(value: number | string) {
-    setAnswers((prev) => ({ ...prev, [question.key]: value }));
-    setError(null);
-  }
-
-  function goTo(next: number) {
-    setError(null);
-    setIndex(next);
+  function setAnswer(value: number | string | undefined) {
+    draft.save({ ...answers, [question.key]: value });
+    setFailure(null);
   }
 
   function send() {
-    setError(null);
+    setFailure(null);
     startTransition(async () => {
       // A dropped connection rejects the call; the answers stay in the form.
       const result = await submitLeagueSurveyAction(leagueId, answers).catch(() => 'failed' as const);
-      if (result === 'failed' || result === 'invalid' || result === 'required_missing') {
-        // After an await an update falls outside the transition. Back inside it,
-        // the message and the open button arrive together.
-        startTransition(() => setError('failed'));
-      }
+      // After an await an update falls outside the transition. Back inside it,
+      // the message and the open button arrive together.
+      startTransition(() => {
+        if (result === 'signed_out') setFailure({ index, kind: 'signed_out' });
+        else if (result === 'failed' || result === 'invalid' || result === 'required_missing') {
+          setFailure({ index, kind: 'failed' });
+        } else draft.finish();
+      });
     });
   }
 
   function forward() {
-    if (question.required && answer === undefined) setError('required');
+    if (question.required && answer === undefined) setFailure({ index, kind: 'required' });
     else if (isLast) send();
-    else goTo(index + 1);
+    else {
+      setFailure(null);
+      draft.forward();
+    }
   }
 
   return (
@@ -124,13 +127,28 @@ export function SurveyForm({ leagueId }: { leagueId: string }) {
               className="block w-full resize-y rounded-xl border border-border bg-bg px-4 py-3 font-sans text-base leading-normal text-text focus:ring-2 focus:ring-primary/30"
             />
           ) : (
-            <SurveyTiles
-              key={question.key}
-              question={question}
-              labelledBy={headingId}
-              value={answer}
-              onChange={setAnswer}
-            />
+            <>
+              <SurveyTiles
+                key={question.key}
+                question={question}
+                labelledBy={headingId}
+                value={answer}
+                onChange={setAnswer}
+              />
+              {!question.required && answer !== undefined && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAnswer(undefined);
+                    // The button goes away with the answer.
+                    headingRef.current?.focus({ preventScroll: true });
+                  }}
+                  className="-mb-3 mt-1 min-h-[44px] text-sm font-medium text-primary underline underline-offset-4"
+                >
+                  {t('clear')}
+                </button>
+              )}
+            </>
           )}
         </div>
       </Card>
@@ -140,6 +158,11 @@ export function SurveyForm({ leagueId }: { leagueId: string }) {
           <Banner tone="error" testId="survey-error">
             {t(`errors.${error}`)}
           </Banner>
+          {error === 'signed_out' && (
+            <LinkButton href={`/login?next=/liga/${leagueId}/sporreskjema`} variant="secondary" className="mt-3 w-full">
+              {t('signIn')}
+            </LinkButton>
+          )}
         </div>
       )}
       {isLast && <p className="mt-5 text-sm text-muted">{t('finalNote')}</p>}
@@ -151,7 +174,7 @@ export function SurveyForm({ leagueId }: { leagueId: string }) {
             variant="secondary"
             className="flex-1"
             disabled={pending}
-            onClick={() => goTo(index - 1)}
+            onClick={draft.back}
           >
             {t('back')}
           </Button>
