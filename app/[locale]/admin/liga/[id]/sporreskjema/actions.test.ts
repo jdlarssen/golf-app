@@ -54,9 +54,9 @@ beforeEach(() => {
 
 describe('the questionnaire, sent and reminded by the admin', () => {
   it('goes back with how many got it, and logs who sent it', async () => {
-    await expect(run(sendLeagueSurveyAction)).resolves.toBe(`${PAGE}?notice=sent&count=11`);
-    await expect(run(remindLeagueSurveyAction)).resolves.toBe(`${PAGE}?notice=reminded&count=4`);
-    await expect(run(finishLeagueSurveySendAction)).resolves.toBe(`${PAGE}?notice=sent&count=3`);
+    await expect(run(sendLeagueSurveyAction)).resolves.toBe(`${PAGE}?notice=sent&count=11&mails=6`);
+    await expect(run(remindLeagueSurveyAction)).resolves.toBe(`${PAGE}?notice=reminded&count=4&mails=2`);
+    await expect(run(finishLeagueSurveySendAction)).resolves.toBe(`${PAGE}?notice=sent&count=3&mails=0`);
     expect(audit.mock.calls.map(([e]) => [e.eventType, e.actorId, e.targetId, e.payload])).toEqual([
       ['league.survey_sent', 'admin-1', LEAGUE, { sent: 11, mailed: 6 }],
       ['league.survey_reminded', 'admin-1', LEAGUE, { sent: 4, mailed: 2 }],

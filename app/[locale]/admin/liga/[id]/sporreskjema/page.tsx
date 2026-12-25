@@ -22,7 +22,7 @@ import { SurveyResults } from './SurveyResults';
 export const maxDuration = 60;
 
 type Params = Promise<{ id: string }>;
-type SearchParams = Promise<Record<'notice' | 'count' | 'error', string | string[] | undefined>>;
+type SearchParams = Promise<Record<'notice' | 'count' | 'mails' | 'error', string | string[] | undefined>>;
 type T = Awaited<ReturnType<typeof getTranslations<'adminLeagueSurvey'>>>;
 
 /** What the last tap did, from the codes `actions.ts` puts in the URL. */
@@ -30,9 +30,10 @@ function Outcome({ params, t }: { params: Awaited<SearchParams>; t: T }) {
   const notice = first(params.notice);
   const error = first(params.error);
   const count = Number(first(params.count));
+  const mails = Number(first(params.mails));
   const text =
-    (notice === 'sent' || notice === 'reminded') && Number.isInteger(count)
-      ? t(`notices.${notice}`, { count })
+    (notice === 'sent' || notice === 'reminded') && Number.isInteger(count) && Number.isInteger(mails)
+      ? t(`notices.${notice}`, { count, mails })
       : error && t.has(`errors.${error}` as Parameters<T>[0])
         ? t(`errors.${error}` as Parameters<T>[0])
         : null;

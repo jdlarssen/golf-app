@@ -9039,7 +9039,7 @@
     "openUntil": "Open until {closesAt, date, ::dMMMM}",
     "closedOn": "Closed {closesAt, date, ::dMMMM}",
     "held": {
-      "open": "You see the answers when the questionnaire has closed. It closes {closesAt, date, ::dMMMM}, or when everyone has answered.",
+      "open": "You see the answers when the questionnaire has closed. It closes {closesAt, date, ::dMMMM}, or when the last player answers.",
       "few": "The answers are not shown when fewer than {min} have answered. It would be too easy to see who wrote what."
     },
     "waiting": "{count, plural, one {# player has} other {# players have}} not got the notification.",
@@ -9051,8 +9051,8 @@
     "average": "Average",
     "noAnswers": "No answers",
     "notices": {
-      "sent": "The questionnaire has been sent to {count, plural, one {# player} other {# players}}.",
-      "reminded": "The reminder has been sent to {count, plural, one {# player} other {# players}}."
+      "sent": "The questionnaire has been sent to {count, plural, one {# player} other {# players}}. {mails, plural, =0 {No emails were sent} other {Emails went to # of them}}.",
+      "reminded": "The reminder has been sent to {count, plural, one {# player} other {# players}}. {mails, plural, =0 {No emails were sent} other {Emails went to # of them}}."
     },
     "errors": {
       "not_finished": "Finish the league before you send the questionnaire.",

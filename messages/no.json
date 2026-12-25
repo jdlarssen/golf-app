@@ -9040,7 +9040,7 @@
     "openUntil": "Åpent til {closesAt, date, ::dMMMM}",
     "closedOn": "Stengte {closesAt, date, ::dMMMM}",
     "held": {
-      "open": "Du ser svarene når skjemaet er stengt. Det stenger {closesAt, date, ::dMMMM}, eller når alle har svart.",
+      "open": "Du ser svarene når skjemaet er stengt. Det stenger {closesAt, date, ::dMMMM}, eller når den siste deltakeren svarer.",
       "few": "Svarene vises ikke når færre enn {min} har svart. Da er det for lett å se hvem som skrev hva."
     },
     "waiting": "{count, plural, one {# deltaker har} other {# deltakere har}} ikke fått varselet.",
@@ -9052,8 +9052,8 @@
     "average": "Snitt",
     "noAnswers": "Ingen svar",
     "notices": {
-      "sent": "Skjemaet er sendt til {count, plural, one {# deltaker} other {# deltakere}}.",
-      "reminded": "Påminnelsen er sendt til {count, plural, one {# deltaker} other {# deltakere}}."
+      "sent": "Skjemaet er sendt til {count, plural, one {# deltaker} other {# deltakere}}. {mails, plural, =0 {Ingen e-post ble sendt} other {E-post gikk til # av dem}}.",
+      "reminded": "Påminnelsen er sendt til {count, plural, one {# deltaker} other {# deltakere}}. {mails, plural, =0 {Ingen e-post ble sendt} other {E-post gikk til # av dem}}."
     },
     "errors": {
       "not_finished": "Avslutt ligaen før du sender skjemaet.",
