@@ -6,8 +6,10 @@
 -- The app withdraws through the service role (`withdrawRequestCore`), behind its
 -- own filter. A direct PostgREST PATCH meets the "game_reg_requests admin update"
 -- policy from 0042 instead: the player's own row, only while it is `pending`
--- (USING), and only to `withdrawn` (WITH CHECK). This file proves that policy is
--- all a hostile client gets.
+-- (USING), and only to `withdrawn` (WITH CHECK). This file tests that policy:
+-- whose row, and which status. The trigger
+-- guard_game_registration_requests_self_update (0278) says which columns may
+-- change, and is tested in join_request_row_identity_test.sql.
 --
 --   FORBIDDEN (outsider_id, via a direct PATCH):
 --     1. withdraw another player's request       → REJECTED (USING: not your row)
