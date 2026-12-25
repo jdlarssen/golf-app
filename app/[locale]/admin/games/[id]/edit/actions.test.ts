@@ -1426,6 +1426,79 @@ describe('saveDraftAction — mode-lock', () => {
   });
 });
 
+describe('the cap against the players in the round (#2482 U12, #3199)', () => {
+  /** Four confirmed players in two pairs; the seats are one per player. */
+  const PAIRS = ['ola', 'kari', 'nora', 'jon'].map((user_id, i) =>
+    storedBestBallRow(0, { user_id, team_number: Math.floor(i / 2) + 1, flight_number: Math.floor(i / 2) + 1 }),
+  );
+  /** Saves pair stableford with these players, opened with the four in PAIRS. */
+  const saveCap = async (storedCap: number | null, cap: number, players: [id: string, team: number][]) => {
+    supabaseMock = buildSupabaseMock(
+      [
+        { data: { is_admin: true }, error: null }, // loadRole
+        {
+          data: { status: 'scheduled', game_mode: 'stableford', mode_config: null, registration_cap: storedCap },
+          error: null,
+        }, // games.select
+        { data: PAIRS, error: null }, // prior roster
+        { data: { id: 'game-1' }, error: null }, // games.update
+      ],
+      { registration_seats_held: [{ game_id: 'game-1', seats: PAIRS.length }] },
+    );
+    signIn('admin-1');
+    const { updateScheduledAction } = await import('./actions');
+    const roster = players.flatMap(([id, team], i) => [
+      [`player_${i}_id`, id],
+      [`player_${i}_team`, String(team)],
+      [`player_${i}_flight`, String(team)],
+    ]);
+    await expect(
+      updateScheduledAction(
+        'game-1',
+        fd({
+          name: 'Parrunden',
+          course_id: 'c1',
+          tee_box_id: 't1',
+          scheduled_tee_off_at: '2099-06-01T10:00',
+          side_tournament_enabled: 'false',
+          game_mode: 'stableford',
+          stableford_team_size: '2',
+          registration_mode: 'open',
+          registration_cap: String(cap),
+          roster_loaded_ids: 'ola,kari,nora,jon',
+          ...Object.fromEntries(roster),
+        }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+    const capSaved = supabaseMock.__fromCalls.some((c) => c.table === 'games' && c.method === 'update');
+    return { redirect: lastRedirect(), capSaved };
+  };
+  const REFUSED = { redirect: expect.stringContaining('error=registration_cap_below_held&held=4'), capSaved: false };
+
+  it('a removed partner gives the seat back, so the cap can follow down', async () => {
+    const saved = await saveCap(4, 3, [['ola', 1], ['kari', 1], ['nora', 2]]);
+    expect(saved.redirect).not.toContain('registration_cap_below_held');
+    expect(saved.capSaved).toBe(true);
+    expect(supabaseMock.__rpcCalls.find((c) => c.name === 'registration_seats_held')?.params).toEqual({
+      p_game_ids: ['game-1'],
+      p_seat_team_sizes: [1],
+    });
+  });
+
+  it.each([
+    ['lowered', 4],
+    ['set for the first time', null],
+  ])('a cap %s in the same save counts the player who comes in for the one removed', async (_label, storedCap) => {
+    expect(await saveCap(storedCap, 3, [['ola', 1], ['kari', 1], ['nora', 2], ['ida', 2]])).toEqual(REFUSED);
+  });
+
+  it('a cap left as it is does not stop the organiser from adding players past it (U3)', async () => {
+    const saved = await saveCap(4, 4, [['ola', 1], ['kari', 1], ['nora', 2], ['jon', 2], ['ida', 3], ['per', 3]]);
+    expect(saved.redirect).not.toContain('registration_cap_below_held');
+    expect(saved.capSaved).toBe(true);
+  });
+});
+
 describe('a format that is off (#3199)', () => {
   const MINI_CUP = stampNewGameModeConfig(buildMiniCupConfig({ pairing: '13-24' }));
   const saveMiniCup = async (existing: Record<string, unknown>, fields: Record<string, string> = {}) => {

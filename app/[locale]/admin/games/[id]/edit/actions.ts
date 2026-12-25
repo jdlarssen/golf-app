@@ -24,6 +24,7 @@ import {
   formOwnsFlight,
   parseLoadedRoster,
   planRosterEdit,
+  seatsAddedByPlan,
   seatsFreedByPlan,
   plannedInsertIds,
   touchesCupRoster,
@@ -143,7 +144,7 @@ async function updateGameInternal(
   const { data: existing, error: existingError } = await supabase
     .from('games')
     .select(
-      'status, game_mode, mode_config, is_round_card, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by, hole_from, hole_to, tournaments(status)',
+      'status, game_mode, mode_config, is_round_card, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by, hole_from, hole_to, registration_cap, tournaments(status)',
     )
     .eq('id', gameId)
     .maybeSingle();
@@ -441,12 +442,18 @@ async function updateGameInternal(
 
   // #2482 (U12): a cap below the seats taken is refused; nobody is put off
   // the list. Only a scheduled round has signups to count. The players this
-  // same save removes give their seats back first (`seatsFreedByPlan`).
+  // same save removes give their seats back first (`seatsFreedByPlan`). A cap
+  // this save sets or lowers must also hold the players it adds; one left as it
+  // is does not stop the organiser from adding past it (U3).
   if (payload.registration_cap != null && existing.status === 'scheduled') {
     const { team_size } = payload.mode_config as { team_size?: number };
     const seatTeamSize = registrationSeatTeamSize(payload.game_mode, team_size);
     const held = await seatsHeld(gameId, seatTeamSize);
-    const heldAfter = held - seatsFreedByPlan(priorRosterRows, plan.deletes, seatTeamSize);
+    const lowersCap = payload.registration_cap < (existing.registration_cap ?? Infinity);
+    const heldAfter =
+      held -
+      seatsFreedByPlan(priorRosterRows, plan.deletes, seatTeamSize) +
+      (lowersCap ? seatsAddedByPlan(priorRosterRows, plan.inserts, seatTeamSize) : 0);
     if (heldAfter > payload.registration_cap) {
       redirect({
         href: editHref({ error: 'registration_cap_below_held', held: String(heldAfter) }),

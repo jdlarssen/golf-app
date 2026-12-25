@@ -265,3 +265,20 @@ export function seatsFreedByPlan(
       (r.team_number == null || seatTeamSize === 1),
   ).length;
 }
+
+/**
+ * #3199: the seats a roster plan takes, by the same count: one for each player
+ * outside a team or where everyone plays alone, the full size for a team that
+ * is new, nothing for a player who joins a team that already holds its seats.
+ */
+export function seatsAddedByPlan(
+  prior: readonly { team_number: number | null; withdrawn_at: string | null }[],
+  inserts: readonly { team_number: number | null }[],
+  seatTeamSize: number,
+): number {
+  if (seatTeamSize === 1) return inserts.length;
+  const held = new Set(prior.filter((r) => r.withdrawn_at == null).map((r) => r.team_number));
+  const teams = inserts.map((r) => r.team_number).filter((team) => team != null);
+  const newTeams = new Set(teams.filter((team) => !held.has(team)));
+  return inserts.length - teams.length + newTeams.size * seatTeamSize;
+}
