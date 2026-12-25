@@ -18,7 +18,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(9);
+select plan(11);
 
 \ir fixtures/rls_helpers.psql
 
@@ -58,6 +58,8 @@ update public.games
    set mode_config = '{"kind":"mini_cup","tie":"fewest_strokes"}'
  where id = torny_rls.game_id();
 
+update public.formats set is_active = true where slug = 'mini_cup';
+
 select ok(
   not torny_rls.try_set_team_flight(torny_rls.active_id(), 4, 1),
   'a player cannot move to another seat'
@@ -70,6 +72,11 @@ select ok(
 
 select torny_rls.as_service();
 
+select is(
+  (select is_active from public.formats where slug = 'mini_cup'),
+  false,
+  'a player cannot turn the format on'
+);
 select is(
   (select mode_config ->> 'tie' from public.games where id = torny_rls.game_id()),
   'last_hole_won',
@@ -101,6 +108,19 @@ select is(
   (select mode_config ->> 'tie' from public.games where id = torny_rls.game_id()),
   'fewest_strokes',
   'the organiser''s write goes through, so the refusal above is about who writes'
+);
+
+-- ── The admin turns the format on ────────────────────────────────────────────
+select torny_rls.as_user(torny_rls.admin_id());
+
+update public.formats set is_active = true where slug = 'mini_cup';
+
+select torny_rls.as_service();
+
+select is(
+  (select is_active from public.formats where slug = 'mini_cup'),
+  true,
+  'an admin can turn the format on'
 );
 
 select * from finish();
