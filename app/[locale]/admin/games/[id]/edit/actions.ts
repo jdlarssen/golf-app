@@ -135,7 +135,7 @@ async function updateGameInternal(
   const { data: existing, error: existingError } = await supabase
     .from('games')
     .select(
-      'status, game_mode, mode_config, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by',
+      'status, game_mode, mode_config, is_round_card, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by',
     )
     .eq('id', gameId)
     .maybeSingle();
@@ -151,6 +151,11 @@ async function updateGameInternal(
   }
   if (!existing) {
     redirect({ href: `${detailBase}?error=not_editable`, locale });
+  }
+  // #3174: a cup group's scorecard is set up from the cup. This form writes the
+  // card alone, clears its teams and leaves its matches as they were.
+  if (existing.is_round_card) {
+    redirect({ href: `${detailBase}?error=round_card_locked`, locale });
   }
   // The club this save writes to games.group_id (#2433, søsken-funn fra
   // #2439). Only the wizard's FormDataInputs renders <input name="group_id">,

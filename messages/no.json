@@ -4705,6 +4705,7 @@
         "not_scheduled": "Spillet kan ikke startes (det er ikke planlagt).",
         "not_active": "Spillet er ikke aktivt og kan ikke avsluttes.",
         "not_editable": "Spillet kan ikke redigeres lenger fordi det allerede er startet eller avsluttet.",
+        "round_card_locked": "Dette er scorekortet til en gruppe i cupen. Du endrer oppsettet fra cupen, og flytter starttiden med «Flytt runden».",
         "not_deletable": "Spillet kan ikke slettes fordi det allerede er startet eller avsluttet.",
         "unknown": "Noe gikk galt. Prøv igjen, eller last siden på nytt.",
         "no_players": "Ingen spillere på dette spillet.",

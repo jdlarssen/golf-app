@@ -24,11 +24,14 @@ export function CreatorControls({
   gameId,
   status,
   hasTeeOff,
+  isRoundCard,
 }: {
   gameId: string;
   status: GameStatus;
   /** #2480: a round without a stored tee-off has nothing to move. */
   hasTeeOff: boolean;
+  /** #3174: a cup group's scorecard is set up from the cup, so no «Rediger». */
+  isRoundCard: boolean | undefined;
 }) {
   const t = useTranslations('game.home');
   const tButtons = useTranslations('admin.game.buttons');
@@ -74,7 +77,7 @@ export function CreatorControls({
             </Card>
           </SmartLink>
         )}
-        {preStart && (
+        {preStart && !isRoundCard && (
           // #2269: a draft resumes the wizard; `?step=5` lands on «Klar?»
           // instead of step 1 with choices already made, as admin's draft
           // button does (#1385). A scheduled game opens the form, no steps.

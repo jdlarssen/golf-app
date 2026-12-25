@@ -117,6 +117,10 @@ export default async function CreatorEditGamePage({
   if (game.status !== 'draft' && game.status !== 'scheduled') {
     redirect({ href: `/games/${id}?error=not_editable`, locale });
   }
+  // #3174: a cup group's scorecard is set up from the cup, also for an admin.
+  if (game.is_round_card) {
+    redirect({ href: `/games/${id}?error=round_card_locked`, locale });
+  }
 
   // #2269 (eierens svar 05.10, PR #2537): an organiser's draft resumes in the
   // wizard like admin's does, so «fortsett der du slapp» lands on «Klar?».
