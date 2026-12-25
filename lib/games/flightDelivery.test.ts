@@ -51,7 +51,7 @@ const stableford: DeliveryGame = {
   mode_config: null,
   hole_from: 1,
   hole_to: 18,
-  source_game_id: null,
+  tournament_id: null, source_game_id: null,
 };
 
 describe('flightDeliveryCandidates', () => {
@@ -229,7 +229,7 @@ describe('flightDeliveryCandidates', () => {
       flightDeliveryCandidates('kari', {
         players,
         scores,
-        game: { game_mode: 'wolf', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null },
+        game: { game_mode: 'wolf', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null },
       }),
     ).toEqual(['a', 'b']);
   });
@@ -251,8 +251,38 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode, mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null },
+          game: { game_mode, mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null },
         }),
+      ).toEqual([]);
+    });
+
+    it.each([
+      ['the front nine', 1, 9],
+      ['the back nine', 10, 18],
+    ])('a match of its own over %s → the flightmate and the guest (#3198)', (_name, from, to) => {
+      const holes = range(from, to);
+      const match: DeliveryGame = {
+        game_mode: 'fourball_matchplay',
+        mode_config: null,
+        hole_from: from,
+        hole_to: to,
+        tournament_id: null,
+        source_game_id: null,
+      };
+      const roster = [player('kari'), player('ola'), player('gjest', { is_guest: true })];
+      const scores = [...card('kari', 'kari', holes), ...card('ola', 'kari', holes), ...card('gjest', 'ola', holes)];
+      expect(flightDeliveryCandidates('kari', { players: roster, scores, game: match })).toEqual(['ola', 'gjest']);
+      // One hole short is not a full card.
+      expect(
+        flightDeliveryCandidates('kari', {
+          players: roster,
+          scores: scores.filter((s) => !(s.user_id === 'gjest' && s.hole_number === to)),
+          game: match,
+        }),
+      ).toEqual(['ola']);
+      // The same holes in a cup are half of a split round: delivered through its sibling.
+      expect(
+        flightDeliveryCandidates('kari', { players: roster, scores, game: { ...match, tournament_id: 'cup' } }),
       ).toEqual([]);
     });
 
@@ -261,7 +291,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode: 'best_ball', mode_config: null, hole_from: 10, hole_to: 18, source_game_id: null },
+          game: { game_mode: 'best_ball', mode_config: null, hole_from: 10, hole_to: 18, tournament_id: 'cup', source_game_id: null },
         }),
       ).toEqual([]);
     });
@@ -271,7 +301,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode: 'singles_matchplay', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: 'host' },
+          game: { game_mode: 'singles_matchplay', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: 'host' },
         }),
       ).toEqual([]);
     });
@@ -281,7 +311,7 @@ describe('flightDeliveryCandidates', () => {
         flightDeliveryCandidates('kari', {
           players,
           scores,
-          game: { game_mode: 'best_ball', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null },
+          game: { game_mode: 'best_ball', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null },
         }),
       ).toEqual(['ola', 'per']);
     });
@@ -303,7 +333,7 @@ describe('flightDeliveryPool', () => {
     expect(
       flightDeliveryPool('kari', {
         players: [player('kari', { team_number: 1 }), player('ola', { team_number: 1 })],
-        game: { game_mode: 'ambrose', mode_config: null, hole_from: 1, hole_to: 18, source_game_id: null },
+        game: { game_mode: 'ambrose', mode_config: null, hole_from: 1, hole_to: 18, tournament_id: null, source_game_id: null },
       }),
     ).toEqual([]);
   });
@@ -321,7 +351,7 @@ describe('a round card with team ball on some holes', () => {
     },
     hole_from: 1,
     hole_to: 18,
-    source_game_id: null,
+    tournament_id: null, source_game_id: null,
   };
   const players = [
     player('anna', { team_number: 1 }),
