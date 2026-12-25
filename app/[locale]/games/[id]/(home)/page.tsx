@@ -114,6 +114,7 @@ import {
   effectiveHcpMaxStrokes,
   frozenIsPlayingHandicap,
 } from '@/lib/games/hcpAllowance';
+import { teeFigureForRound } from '@/lib/games/parDisplay';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { START_REFUSAL_CODES, startErrorMessageArgs } from '@/lib/games/startErrorMessage';
 import { ROUND_BUNDLE_CODES, scheduledDoors } from '@/lib/games/roundBundle';
@@ -121,7 +122,7 @@ import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { ChevronRightIcon } from '@/components/icons';
 import { playerName } from '@/lib/names/playerName';
 import { embedSnippetHeight } from '@/lib/embed/embedHeight';
-import { holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
+import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 /**
  * Audit 2026-11-20: the page's one uncached games read (see the Promise.all
@@ -610,7 +611,7 @@ export default async function GameHomePage({
   // Resolve this player's rating-set from that tee. Drives Par/Slope/CR
   // surfacing in both the scheduled-state hero and the active-state info-card.
   const playerRating = myTee ? getRatingForGender(myTee, me.tee_gender) : null;
-  const fullRound = isFullRound(holeRangeForGame(game));
+  const teePar = teeFigureForRound(playerRating?.par, holeRangeForGame(game));
 
   // #640 item 1: DIN INFO showed «Banehandicap —» for a beat right after an
   // auto-start — startScheduledGame had frozen course_handicap, but the cache
@@ -736,6 +737,7 @@ export default async function GameHomePage({
   // roster query streams in behind Suspense.
   if (game.status === 'scheduled') {
     const teeBox = myTee;
+    const teeLength = teeFigureForRound(teeBox?.length_meters, holeRangeForGame(game));
     const teeOffDate = game.scheduled_tee_off_at
       ? new Date(game.scheduled_tee_off_at)
       : null;
@@ -1018,10 +1020,9 @@ export default async function GameHomePage({
               {teeBox && (
                 <p className="mt-1 text-xs text-muted">
                   {t('holeCount', { count: holeCountForRange(holeRangeForGame(game)) })}
-                  {/* #3198: the tee's par and length are for 18 holes. */}
-                  {fullRound && playerRating ? ` · Par ${playerRating.par}` : ''}
-                  {fullRound && teeBox.length_meters
-                    ? ` · ${formatLengthMeters(teeBox.length_meters, locale)} m`
+                  {teePar !== null ? ` · Par ${teePar}` : ''}
+                  {teeLength
+                    ? ` · ${formatLengthMeters(teeLength, locale)} m`
                     : ''}
                 </p>
               )}
@@ -1532,7 +1533,7 @@ export default async function GameHomePage({
                   <p className="text-xs text-muted mt-1.5 tabular-nums" data-testid="game-home-tee">
                     {t('teeInfo', { teeName: myTee.name })}
                     {playerRating
-                      ? ` · Slope ${playerRating.slope} · CR ${formatCourseRating(playerRating.courseRating, locale)} · Par ${playerRating.par}`
+                      ? ` · Slope ${playerRating.slope} · CR ${formatCourseRating(playerRating.courseRating, locale)}${teePar !== null ? ` · Par ${teePar}` : ''}`
                       : ''}
                     {` · ${handicapLabel} `}
                     <span data-testid="game-home-handicap-value">{courseHandicapText}</span>
@@ -1578,7 +1579,7 @@ export default async function GameHomePage({
                   <p className="text-xs text-muted mt-1.5 tabular-nums" data-testid="game-home-tee">
                     {t('teeInfo', { teeName: myTee.name })}
                     {playerRating
-                      ? ` · Slope ${playerRating.slope} · CR ${formatCourseRating(playerRating.courseRating, locale)} · Par ${playerRating.par}`
+                      ? ` · Slope ${playerRating.slope} · CR ${formatCourseRating(playerRating.courseRating, locale)}${teePar !== null ? ` · Par ${teePar}` : ''}`
                       : ''}
                   </p>
                 )}
