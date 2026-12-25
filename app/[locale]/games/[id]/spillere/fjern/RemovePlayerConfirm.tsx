@@ -11,8 +11,11 @@ import { participantNames } from '@/lib/format/participantNames';
 import { formatListLocale } from '@/lib/i18n/format';
 import { isUuid } from '@/lib/url/isUuid';
 import { guestNamesOf, readBroughtGuests } from '@/lib/games/broughtGuests';
+import { rosterErrorHref } from '@/lib/games/rosterErrorCodes';
+import { removalLockedCode } from '@/lib/games/softWithdrawRule';
 import { inBundle, removalLocked } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import type { AppLocale } from '@/i18n/routing';
 import { removePlayerFromGame } from '../actions';
 
@@ -51,9 +54,17 @@ export async function RemovePlayerConfirm({
   const [gameRes, playerRes] = await Promise.all([
     admin
       .from('games')
-      .select('id, status, tournament_id, is_round_card, source_game_id')
+      .select('id, status, tournament_id, is_round_card, source_game_id, game_mode, mode_config')
       .eq('id', gameId)
-      .maybeSingle<{ id: string; status: GameStatus; tournament_id: string | null; is_round_card: boolean; source_game_id: string | null }>(),
+      .maybeSingle<{
+        id: string;
+        status: GameStatus;
+        tournament_id: string | null;
+        is_round_card: boolean;
+        source_game_id: string | null;
+        game_mode: GameMode;
+        mode_config: unknown;
+      }>(),
     admin
       .from('game_players')
       .select('user_id, users!game_players_user_id_fkey(name, nickname)')
@@ -73,10 +84,11 @@ export async function RemovePlayerConfirm({
   if (!playerRes.data) notFound();
 
   if (await removalLocked(admin, gameId, game, userId, isAdmin)) {
-    redirect({ href: `${backHref}?error=cup_roster_locked`, locale });
+    redirect({ href: rosterErrorHref(backHref, 'cup_roster_locked'), locale });
   }
   if (game.status !== 'draft' && game.status !== 'scheduled') {
-    redirect({ href: `${backHref}?error=roster_locked`, locale });
+    const code = removalLockedCode(cardModeOf(game.game_mode, game.mode_config));
+    redirect({ href: rosterErrorHref(backHref, code), locale });
   }
 
   // #3174: nobody is added to a round that cup matches read.

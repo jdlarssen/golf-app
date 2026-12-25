@@ -1821,8 +1821,6 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
       { data: { id: 'game-1' }, error: null }, // games.update
       { data: [{ user_id: 'u1' }], error: null }, // update u1 (ok)
       { data: null, error: { code: 'P0001', message: 'mini_cup_roster_locked' } }, // insert refused
-      { data: null, error: null }, // compensation: delete
-      { data: null, error: null }, // compensation: upsert
     ]);
     signIn('admin-1');
 
@@ -1907,6 +1905,61 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     });
   };
 
+  it('minicup: starten lander mellom Ninas nye tee og plass og Jon inn for Kari → teen går tilbake, banehandicapet røres ikke (#3199)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const MINI_CUP = stampNewGameModeConfig(buildMiniCupConfig({ pairing: '13-24' }));
+    const seated = ['per', 'kari', 'ola', 'nina'].map((user_id, i) =>
+      storedBestBallRow(0, { user_id, team_number: i + 1, flight_number: 1 }),
+    );
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      {
+        data: { status: 'scheduled', game_mode: 'mini_cup', mode_config: MINI_CUP, course_id: 'course-1', tee_box_id: 'tee-1' },
+        error: null,
+      }, // existing
+      { data: seated, error: null }, // prior roster
+      COURSE_TEES,
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: [{ user_id: 'nina' }], error: null }, // Nina's tee and seat, before the start
+      { data: [{ user_id: 'ola' }], error: null }, // Ola's seat
+      { data: null, error: { code: 'P0001', message: 'mini_cup_roster_locked' } }, // Jon is refused
+    ]);
+    signIn('admin-1');
+
+    const { updateScheduledAction } = await import('./actions');
+    const roster = [['per', '1'], ['jon', '2'], ['nina', '3'], ['ola', '4']].flatMap(([id, seat], i) => [
+      [`player_${i}_id`, id],
+      [`player_${i}_team`, seat],
+    ]);
+    await expect(
+      updateScheduledAction(
+        'game-1',
+        fd({
+          name: 'Minicupen',
+          course_id: 'course-1',
+          tee_box_id: 'tee-1',
+          scheduled_tee_off_at: FUTURE_TEE_OFF,
+          side_tournament_enabled: 'false',
+          game_mode: 'mini_cup',
+          roster_loaded_ids: 'per,kari,nina,ola',
+          player_nina_tee_box: 'tee-red',
+          ...Object.fromEntries(roster),
+        }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+
+    expect(lastRedirect()).toBe('/admin/games/game-1?error=not_editable');
+    const [, , , ...undo] = rosterCalls();
+    expect(undo).toEqual([
+      // The seat alone: 0282 refuses it now, and takes nothing else down with it.
+      { method: 'update', args: [{ team_number: 4 }], filters: [['game_id', 'game-1'], ['user_id', 'nina']] },
+      // The tee the start counted from, and not the handicap it worked out.
+      { method: 'update', args: [{ tee_box_id: null }], filters: [['game_id', 'game-1'], ['user_id', 'nina']] },
+      { method: 'update', args: [{ team_number: 3 }], filters: [['game_id', 'game-1'], ['user_id', 'ola']] },
+      // Jon was refused, so there is nobody to take out again.
+    ]);
+  });
+
   it('starten lander midt i lagringen: banehandicapene står, og ingen rad skrives hel (#3199)', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const prior = Array.from({ length: 8 }, (_, i) => storedBestBallRow(i, i === 0 ? { user_id: 'u9' } : {}));
@@ -1927,6 +1980,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
       { data: null, error: null }, // compensation: u1's seat
       { data: null, error: null }, // compensation: u1's tee
       { data: null, error: null }, // compensation: u0
+      { data: { status: 'active' }, error: null }, // the status, read again
     ]);
     signIn('creator-1');
 
@@ -1938,7 +1992,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
       ),
     ).rejects.toBeInstanceOf(RedirectError);
 
-    expect(lastRedirect()).toBe('/games/game-1/rediger?error=db_players');
+    expect(lastRedirect()).toBe('/games/game-1?error=not_editable');
     const [, , , ...undo] = rosterCalls();
     expect(undo).toEqual([
       // The seat and the tee go back apart: one refused does not hold the other.
@@ -1981,10 +2035,10 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
   });
 
   it.each([
-    ['u9 trakk seg selv imens: bare u8 kommer tilbake', false, 'course-1', 'tee-red', {}],
-    ['og runden startet: u8 kommer tilbake med banehandicapet starten ga', true, 'course-1', 'tee-red', { course_handicap: 14 }],
-    ['og banen byttes: u8 kommer tilbake uten teen fra den gamle banen (0266)', false, 'course-old', null, {}],
-  ])('to fjernes, én rad slettes. %s (#3199)', async (_label, isAdmin, storedCourse, teeBack, sinceRead) => {
+    ['u9 trakk seg selv imens: bare u8 kommer tilbake', false, 'course-1', 'tee-red', {}, 'scheduled'],
+    ['og runden startet: u8 kommer tilbake med banehandicapet starten ga', true, 'course-1', 'tee-red', { course_handicap: 14 }, 'active'],
+    ['og banen byttes: u8 kommer tilbake uten teen fra den gamle banen (0266)', false, 'course-old', null, {}, 'scheduled'],
+  ])('to fjernes, én rad slettes. %s (#3199)', async (_label, isAdmin, storedCourse, teeBack, sinceRead, status) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const staying = Array.from({ length: 8 }, (_, i) => storedBestBallRow(i));
     const u8 = storedBestBallRow(8, { team_number: 5, flight_number: 3, tee_box_id: 'tee-red' });
@@ -1997,6 +2051,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
       { data: { id: 'game-1' }, error: null }, // games.update
       { data: [{ ...u8, ...sinceRead }], error: null }, // u8 out; u9 was gone already
       { data: null, error: null }, // compensation: u8
+      { data: { status }, error: null }, // the status, read again
     ], {}, { byTable: { tee_boxes: OLD_TEES() } });
     signIn('creator-1');
 

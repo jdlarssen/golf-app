@@ -3,6 +3,7 @@
 import { redirect } from '@/i18n/navigation';
 import { getLocale } from 'next-intl/server';
 import { expireGameCache } from '@/lib/games/expireGameCache';
+import { gameHasStarted } from '@/lib/games/gameHasStarted';
 import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
 import { getServerClient } from '@/lib/supabase/server';
@@ -949,7 +950,10 @@ async function writeRosterPlan(
     for (const { error } of results) {
       if (error) console.error('[updateGameInternal] roster rollback failed', error);
     }
-    // #3199: a minicup that started while this save ran keeps its players.
-    return { ok: false, started: isMiniCupRosterLocked(err) };
+    // #3199: the round may have started while this save ran.
+    return {
+      ok: false,
+      started: isMiniCupRosterLocked(err) || (await gameHasStarted(supabase, gameId)),
+    };
   }
 }

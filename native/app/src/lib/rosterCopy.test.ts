@@ -67,6 +67,7 @@ const ROSTER_REASON_MAP = {
   'no-web-base-url': null,
   'not-found': null,
   'roster-locked': null,
+  'game-locked': null,
   // Webbens ordlyd bor i `game.players.errorMessages`, ikke i
   // `admin.game.errors` — egen særtest under (#1937).
   'cup-roster-locked': null,
