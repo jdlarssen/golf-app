@@ -20,7 +20,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(53);
+select plan(55);
 
 \ir fixtures/rls_helpers.psql
 
@@ -122,6 +122,9 @@ select is(torny_rls.set_club_req($$status = 'withdrawn', user_id = torny_rls.sub
   'club: the requester''s request keeps its person');
 select is(torny_rls.set_club_req($$status = 'withdrawn', id = torny_rls.new_id()$$), torny_rls.club_keeps(),
   'club: the requester''s request keeps its id');
+select is(torny_rls.set_club_req($$status = 'withdrawn', message = 'hei'$$),
+  '42501 Only your request status may change on self-withdraw (public.group_join_requests)',
+  'club: the requester leaves the message alone');
 select is(torny_rls.set_club_req($$status = 'withdrawn', id = id, group_id = group_id, user_id = user_id$$), 'ok',
   'club: writing the same three values works for the requester');
 
@@ -222,6 +225,13 @@ select is(torny_rls.set_guest_req($$brought_by_user_id = torny_rls.withdrawn_id(
   'game: a guest stays with the player who brought them');
 select is(torny_rls.set_guest_req($$brought_by_user_id = null$$), torny_rls.game_keeps(),
   'game: and does not lose that player');
+select torny_rls.as_service();
+update public.game_registration_requests set brought_by_user_id = null where id = torny_rls.guest_req();
+select torny_rls.as_user(torny_rls.flightmate_id());
+select is(torny_rls.set_guest_req($$brought_by_user_id = torny_rls.active_id()$$), torny_rls.game_keeps(),
+  'game: a guest nobody brought does not get a player');
+select torny_rls.as_service();
+update public.game_registration_requests set brought_by_user_id = torny_rls.active_id() where id = torny_rls.guest_req();
 
 -- ── A global admin and the service role ─────────────────────────────────────
 select torny_rls.as_user(torny_rls.admin_id());
