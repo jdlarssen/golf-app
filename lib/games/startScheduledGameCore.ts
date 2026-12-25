@@ -538,29 +538,30 @@ export async function startScheduledGameCore(
 }
 
 /**
- * Best-effort: flip every still-`pending` game_registration_requests row for
- * `gameId` to `rejected` — plus, since #2061, every teammate who said yes to a
- * team whose captain is still pending: their row is `approved` but they wait
- * off the roster for the team, so the team's expiry is theirs too. A teammate
- * already on the roster (`rosterUserIds`) is left alone. Returns the affected
- * applicants so the caller can
- * fire one `registration_expired` notification each (#1055). Called once, only
- * by the caller that won the scheduled→active flip (mirrors the `game_started`
- * fan-out contract).
+ * Best-effort: turn down every still-`pending` game_registration_requests row
+ * for `gameId` (#1055) — plus, since #2061, every teammate who said yes to a
+ * team whose captain expires here: their row is `approved` but they wait off
+ * the roster for the team, so the team's expiry is theirs too. A teammate
+ * already on the roster (`rosterUserIds`) is left alone. Returns the rows that
+ * changed, so the caller can fire one `registration_expired` notification
+ * each. Called once, only by the caller that won the scheduled→active flip
+ * (mirrors the `game_started` fan-out contract).
  *
- * The status UPDATE itself is not best-effort — a DB error is logged loudly
- * so it surfaces in Vercel logs — but it never throws: the round has already
- * started at this point, and rolling back the start over a notification
- * side-effect would be worse than leaving a few requests pending for a retry.
- * Same reasoning as `notifyAchievementUnlocks` (best-effort, wrapped, never
- * throws) and the Resend mail helpers. Every failure path therefore returns an
- * empty list — nothing to notify, start unharmed.
+ * #3192: there is no read first. Each write picks its rows itself, by status
+ * and by the captains the first write turned down, so an answer given a moment
+ * ago counts: a team the organiser approved stands, and a teammate who said yes
+ * goes with an expired captain. `decided_by_user_id` is null, because nobody
+ * decided: a teammate's own yes must not read as their own no
+ * (`wasTurnedDown`).
  *
- * «Affected» is literal since #1867: the UPDATE chains `.select('id')` and the
- * returned rows are the ones that actually flipped, so an applicant whose row a
- * policy filtered away is never told their request expired.
+ * It never throws, and it runs only here: the round has already started, and
+ * rolling the start back over these requests would be worse. Nothing runs it
+ * again. If the first write fails, no request changes, and the result is empty.
+ * If the second fails, the approved teammates of an expired captain stay
+ * approved without a notice, and those already turned down are still returned.
+ * Both failures are logged.
  *
- * RLS: the write is legal for the organiser too, not just service-role — the
+ * RLS: the writes are legal for the organiser too, not just service-role — the
  * `game_reg_requests admin update` policy (0092) allows
  * `is_game_creator_or_admin(game_id)` — so an app build from before #2215 can
  * run this same step with its user-scoped client (#1855).
@@ -571,88 +572,47 @@ async function autoRejectPendingSignups(
   rosterUserIds: Set<string>,
 ): Promise<ExpiredSignup[]> {
   try {
-    const { data: open, error: pendingError } = await supabase
+    const expiry = {
+      status: 'rejected' as const,
+      decided_at: new Date().toISOString(),
+      decided_by_user_id: null,
+    };
+    // 0 rows is a legal answer, so no `expectAffected`: nobody waited, or the
+    // organiser decided the last one just now. `.select()` names the rows that
+    // changed, and only those are notified (#1867).
+    const { data: expired, error } = await supabase
       .from('game_registration_requests')
-      .select('id, user_id, status, team_request_id')
+      .update(expiry)
       .eq('game_id', gameId)
-      .in('status', ['pending', 'approved'])
-      .returns<
-        {
-          id: string;
-          user_id: string;
-          status: 'pending' | 'approved';
-          team_request_id: string | null;
-        }[]
-      >();
-    if (pendingError) {
-      console.error(
-        '[startScheduledGame] pending signup-requests fetch failed',
-        { gameId, error: pendingError },
-      );
+      .eq('status', 'pending')
+      .select('id, user_id, is_team_captain');
+    if (error) {
+      console.error('[startScheduledGame] pending signup requests not updated', { gameId, error });
       return [];
     }
-    const rows = open ?? [];
-    const pendingIds = new Set(
-      rows.filter((r) => r.status === 'pending').map((r) => r.id),
-    );
-    if (pendingIds.size === 0) return [];
+    const changed: { id: string; user_id: string }[] = [...(expired ?? [])];
 
-    const decidedAt = new Date().toISOString();
-    // #1867: trap 2 (`docs/bug-prevention.md`) in its plain form — PostgREST
-    // answers `error == null` for an UPDATE that RLS filtered down to zero
-    // rows. Without `.select()` this step reported every applicant as expired
-    // and the wrapper fired `registration_expired` for requests still sitting
-    // `pending` in the database. `.select('id')` names the rows that actually
-    // flipped: only those are notified, and a 0-row result throws into the
-    // catch below (logged, empty list, start unharmed).
-    //
-    // Not a live bug today — every current caller is service-role or the
-    // organiser, and `game_reg_requests admin update` (0092) lets the organiser
-    // through on both `using` and `with check`. It is hardening, because the
-    // core stopped having exactly three callers with guaranteed write access
-    // when it became shared code (#1855).
-    //
-    // #3192: only a request that still waits expires. One the organiser
-    // approved since the read stands.
-    const rejected = expectAffected(
-      await supabase
+    const captainIds = (expired ?? []).filter((r) => r.is_team_captain).map((r) => r.id);
+    if (captainIds.length > 0) {
+      let mates = supabase
         .from('game_registration_requests')
-        .update({ status: 'rejected', decided_at: decidedAt })
-        .in('id', [...pendingIds])
-        .eq('status', 'pending')
-        .select('id'),
-      'autoRejectPendingSignups',
-    );
-    const rejectedIds = new Set(rejected.map((r) => r.id));
-
-    // #2061: a teammate who said yes goes down with a captain who expired here,
-    // unless they already sit on the roster.
-    const mates = rows.filter(
-      (r) =>
-        r.status === 'approved' &&
-        r.team_request_id != null &&
-        rejectedIds.has(r.team_request_id) &&
-        !rosterUserIds.has(r.user_id),
-    );
-    if (mates.length > 0) {
-      const { data: rejectedMates, error: matesError } = await supabase
-        .from('game_registration_requests')
-        .update({ status: 'rejected', decided_at: decidedAt })
-        .in('id', mates.map((r) => r.id))
-        .eq('status', 'approved')
-        .select('id');
+        .update(expiry)
+        .in('team_request_id', captainIds)
+        .eq('status', 'approved');
+      if (rosterUserIds.size > 0) {
+        mates = mates.not('user_id', 'in', `(${[...rosterUserIds].join(',')})`);
+      }
+      const { data: expiredMates, error: matesError } = await mates.select('id, user_id');
       if (matesError) {
         console.error('[startScheduledGame] teammates of an expired team not updated', {
           gameId,
           error: matesError,
         });
       }
-      for (const row of rejectedMates ?? []) rejectedIds.add(row.id);
+      changed.push(...(expiredMates ?? []));
     }
 
-    return rows
-      .filter((r) => rejectedIds.has(r.id))
-      .map((r) => ({ requestId: r.id, userId: r.user_id }));
+    return changed.map((r) => ({ requestId: r.id, userId: r.user_id }));
   } catch (err) {
     console.error('[startScheduledGame] autoRejectPendingSignups failed', {
       gameId,
