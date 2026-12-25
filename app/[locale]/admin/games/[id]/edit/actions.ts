@@ -24,7 +24,6 @@ import {
   formOwnsFlight,
   parseLoadedRoster,
   planRosterEdit,
-  seatsAddedByPlan,
   seatsFreedByPlan,
   plannedInsertIds,
   touchesCupRoster,
@@ -443,8 +442,9 @@ async function updateGameInternal(
   // #2482 (U12): a cap below the seats taken is refused; nobody is put off
   // the list. Only a scheduled round has signups to count. The players this
   // same save removes give their seats back first (`seatsFreedByPlan`). A cap
-  // this save sets or lowers must also hold the players it adds; one left as it
-  // is does not stop the organiser from adding past it (U3).
+  // this save sets or lowers must also hold the players it adds, where everyone
+  // plays alone; one left as it is does not stop the organiser from adding past
+  // it (U3).
   if (payload.registration_cap != null && existing.status === 'scheduled') {
     const { team_size } = payload.mode_config as { team_size?: number };
     const seatTeamSize = registrationSeatTeamSize(payload.game_mode, team_size);
@@ -453,7 +453,7 @@ async function updateGameInternal(
     const heldAfter =
       held -
       seatsFreedByPlan(priorRosterRows, plan.deletes, seatTeamSize) +
-      (lowersCap ? seatsAddedByPlan(priorRosterRows, plan.inserts, seatTeamSize) : 0);
+      (lowersCap && seatTeamSize === 1 ? plan.inserts.length : 0);
     if (heldAfter > payload.registration_cap) {
       redirect({
         href: editHref({ error: 'registration_cap_below_held', held: String(heldAfter) }),
