@@ -60,8 +60,8 @@ export type AttachTeamResult = AcceptDeclineResult | { ok: false; error: 'team_u
 
 /**
  * What the captain's «Fjern fra laget» and «Send på nytt» can answer. #3192:
- * `team_changed` — the teammate's row is not what the captain saw, and nothing
- * was done.
+ * `team_changed` — the teammate's row changed while the server worked, or does
+ * not wait for an answer any more. Nothing was done.
  */
 export type ManageTeammateError = AcceptDeclineError | 'team_changed';
 export type ManageTeammateResult = { ok: true } | { ok: false; error: ManageTeammateError };
