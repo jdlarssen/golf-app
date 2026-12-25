@@ -1,0 +1,99 @@
+import type { ReactElement, ReactNode } from 'react';
+import { isValidElement } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildSupabaseMock, makeRedirectMock, RedirectError } from '@/tests/serverActionMocks';
+
+const redirectMock = makeRedirectMock();
+vi.mock('@/i18n/navigation', () => ({ redirect: (arg: { href: string }) => redirectMock(arg.href) }));
+vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: vi.fn() }));
+const { client } = vi.hoisted(() => ({ client: { current: null as unknown } }));
+vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => client.current }));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => client.current }));
+vi.mock('@/lib/admin/auth', () => ({
+  requireAdmin: async () => ({ userId: 'admin' }),
+  requireAdminOrCreator: async () => ({ userId: 'org', isAdmin: false }),
+}));
+
+import DeskPage from './page';
+import { NeedsYouList } from './_pult/NeedsYouList';
+import FinishPage from './avslutt/page';
+import FinishAnywayPage from './avslutt-likevel/page';
+import DeletePage from './slett/page';
+import OrganiserFinishPage from '@/app/[locale]/games/[id]/avslutt/page';
+import OrganiserDeletePage from '@/app/[locale]/games/[id]/slett/page';
+
+type Page = (props: { params: Promise<{ id: string }>; searchParams: Promise<object> }) => Promise<unknown>;
+
+// #3174: a match that reads another round is played, finished and deleted with
+// it. Under the match's own id nobody has delivered, and nothing can be done.
+describe('the pages of a match that reads another round', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  async function landing(page: unknown, status: string) {
+    const mock = buildSupabaseMock([
+      { data: { id: 'match-1', name: 'Singel 1', status, created_at: '2026-12-25T10:00:00Z', source_game_id: 'card-1', courses: null }, error: null },
+      { data: { status: 'active' }, error: null },
+    ]);
+    client.current = mock;
+    const run = (page as Page)({ params: Promise.resolve({ id: 'match-1' }), searchParams: Promise.resolve({}) });
+    await expect(run).rejects.toBeInstanceOf(RedirectError);
+    expect(mock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('source_game_id');
+    return redirectMock.mock.calls.at(-1)?.[0];
+  }
+
+  it.each([
+    ['the desk', DeskPage, '/admin/games/card-1'],
+    ['«Avslutt» with side winners', FinishPage, '/admin/games/card-1/avslutt'],
+    ['«Avslutt likevel»', FinishAnywayPage, '/admin/games/card-1/avslutt-likevel'],
+    ["the organiser's «Avslutt»", OrganiserFinishPage, '/games/card-1/avslutt'],
+  ])('%s, while the round is being played → %s', async (_what, page, href) => {
+    expect(await landing(page, 'active')).toBe(href);
+  });
+
+  // The round is finished and the match was left behind: the desk opens, reads
+  // the strokes of the round, and does not call them missing on the match.
+  it.each([
+    ['a match left behind', 'card-1', 'card-1', 0],
+    ['an ordinary game', null, 'match-1', 1],
+  ])('the desk of %s', async (_what, source, scoresFrom, gaps) => {
+    const player = {
+      user_id: 'u1', team_number: 1, flight_number: 1, submitted_at: null, approved_at: null, withdrawn_at: null,
+      users: { name: 'Kari Prøve', is_guest: false },
+    };
+    const game = {
+      id: 'match-1', name: 'Singel 1', status: 'active', created_at: '2026-12-25T10:00:00Z', source_game_id: source,
+      game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1, teams_count: 2 },
+      hole_from: 1, hole_to: 18, course_id: 'c1', courses: null, tee_boxes: null, prizes: [],
+    };
+    const mock = buildSupabaseMock([], {}, {
+      byTable: {
+        games: [{ data: game, error: null }, ...(source ? [{ data: { status: 'finished' }, error: null }] : [])],
+        game_players: [{ data: [player], error: null }],
+        // Hole 2 is skipped, which on an ordinary game is a gap to chase.
+        scores: [{ data: [1, 3, 4, 5].map((hole_number) => ({ user_id: 'u1', hole_number, strokes: 4 })), error: null }],
+      },
+    });
+    client.current = mock;
+    const page = await DeskPage({ params: Promise.resolve({ id: 'match-1' }), searchParams: Promise.resolve({}) } as never);
+    const body = elements(page).find((el) => typeof el.type === 'function' && el.type.name === 'PultBody');
+    const desk = await (body?.type as (props: unknown) => Promise<ReactNode>)(body?.props);
+
+    const list = elements(desk).find((el) => el.type === NeedsYouList);
+    expect((list?.props as { gaps: unknown[] }).gaps).toHaveLength(gaps);
+    expect(mock.__fromCalls.filter((c) => c.table === 'scores' && c.method === 'eq')[0].args).toEqual(['game_id', scoresFrom]);
+  });
+
+  it.each([
+    ['the Sekretariat', DeletePage, '/admin/games/match-1'],
+    ['the organiser', OrganiserDeletePage, '/games/match-1'],
+  ])('the delete page of %s never asks about a match that can not be deleted', async (_who, page, detail) => {
+    expect(await landing(page, 'scheduled')).toBe(`${detail}?error=derived_match_locked`);
+  });
+});
+
+/** Every element in a tree of server output, also those handed over as props. */
+function elements(node: unknown): ReactElement[] {
+  if (Array.isArray(node)) return node.flatMap(elements);
+  if (!isValidElement(node)) return [];
+  return [node, ...Object.values(node.props as object).flatMap(elements)];
+}

@@ -8,6 +8,7 @@ import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { RemindMissing } from '@/components/games/RemindMissing';
 import { formatRevealName } from '@/lib/names/formatRevealName';
+import { openRoundOf } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { localizeGameName } from '@/lib/games/autoGameName';
@@ -88,6 +89,9 @@ export default async function AvsluttPage({
   if (game.status !== 'active') {
     redirect({ href: `/admin/games/${gameId}?error=not_active`, locale });
   }
+  // #3174: a match on another round is finished with it.
+  const round = await openRoundOf(supabase, game);
+  if (round) redirect({ href: `/admin/games/${round}/avslutt`, locale });
   if (
     !game.side_tournament_enabled ||
     game.side_ld_count + game.side_ctp_count === 0

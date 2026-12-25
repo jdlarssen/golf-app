@@ -15,6 +15,7 @@ import {
   END_ANYWAY_FORM_ID,
   MissingPlayersWithdrawList,
 } from '@/components/games/MissingPlayersWithdrawList';
+import { openRoundOf } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { supportsWithdrawal } from '@/lib/scoring';
@@ -100,6 +101,9 @@ export default async function AvsluttLikevelPage({
   if (game.status !== 'active') {
     redirect({ href: `${detailPath}?error=not_active`, locale });
   }
+  // #3174: a match on another round is finished with it.
+  const round = await openRoundOf(supabase, game);
+  if (round) redirect({ href: `/admin/games/${round}/avslutt-likevel`, locale });
   // Sideturneringsspill må innom vinnervalg-wizarden, som selv håndterer
   // manglende leveringer. Send dem dit i stedet for å duplisere flyten.
   if (game.side_tournament_enabled && game.side_ld_count + game.side_ctp_count > 0) {

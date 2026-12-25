@@ -12,6 +12,7 @@ import {
 import { supportsWithdrawal } from '@/lib/scoring';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import type { GameStatus } from '@/lib/games/status';
+import { openRoundOf } from '@/lib/games/roundBundle';
 import { endGame } from '../actions';
 
 /**
@@ -62,9 +63,9 @@ export async function endGameMarkingWithdrawals(
   // mirroring the page, which hides the checkboxes for these modes).
   const { data: game, error: gameError } = await supabase
     .from('games')
-    .select('game_mode, mode_config, status')
+    .select('game_mode, mode_config, status, source_game_id')
     .eq('id', gameId)
-    .single<{ game_mode: GameMode; mode_config: unknown; status: GameStatus }>();
+    .single<{ game_mode: GameMode; mode_config: unknown; status: GameStatus; source_game_id: string | null }>();
   // Fail closed: a failed read would otherwise drop every tick (allowWd false)
   // and still finish the game with those players counted as active.
   if (gameError) {
@@ -77,6 +78,8 @@ export async function endGameMarkingWithdrawals(
   if (!game || game.status !== 'active') {
     redirect({ href: `${detailPath}?error=not_active`, locale });
   }
+  // #3174: as endGame, but before the withdrawals are written.
+  if (await openRoundOf(supabase, game)) redirect({ href: `${detailPath}?error=derived_match_locked`, locale });
   const allowWd = game ? supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config)) : false;
 
   // Collect all withdraw_<userId> keys that are checked. Deduped so a repeated

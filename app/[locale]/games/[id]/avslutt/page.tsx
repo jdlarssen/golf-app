@@ -25,6 +25,7 @@ import {
   type FlightPlayer,
   type OrganizerApprovalRow,
 } from '@/lib/games/flightScope';
+import { openRoundOf } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { localizeGameName } from '@/lib/games/autoGameName';
@@ -149,6 +150,9 @@ export default async function CreatorAvsluttPage({
   if (game.status !== 'active') {
     redirect({ href: `${detailPath}?error=not_active`, locale });
   }
+  // #3174: a match on another round is finished with it.
+  const round = await openRoundOf(supabase, game);
+  if (round) redirect({ href: `/games/${round}/avslutt`, locale });
   // K11-2b (#3042): the queued strokes finishing would lock.
   const lockGameIds = lockScopeGameIds(game);
 

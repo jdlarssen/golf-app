@@ -51,6 +51,7 @@ type GameRow = {
   created_at: string;
   tournament_id: string | null;
   league_round_id: string | null;
+  source_game_id: string | null;
   courses: { name: string } | null;
 };
 
@@ -75,7 +76,7 @@ export default async function CreatorDeleteGamePage({
   const { data: game } = await supabase
     .from('games')
     .select(
-      'id, name, status, scheduled_tee_off_at, timezone, created_at, tournament_id, league_round_id, courses(name)',
+      'id, name, status, scheduled_tee_off_at, timezone, created_at, tournament_id, league_round_id, source_game_id, courses(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -88,6 +89,8 @@ export default async function CreatorDeleteGamePage({
   if (game.status !== 'draft' && game.status !== 'scheduled') {
     redirect({ href: `/games/${id}`, locale });
   }
+  // #3174: as in `deleteGame`.
+  if (game.source_game_id) redirect({ href: `/games/${id}?error=derived_match_locked`, locale });
 
   const gameName = localizeGameName(game.name, game.courses?.name ?? null, locale);
   const withNotice = canCancelWithNotice(game);
