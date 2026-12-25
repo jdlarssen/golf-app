@@ -66,6 +66,7 @@ const READERS: Record<string, { kind: 'gate' | 'manual'; reason: string }> = {
     reason: '«Steng påmeldingen» / «Åpne påmeldingen igjen» writes the column',
   },
   'app/[locale]/games/[id]/(home)/page.tsx': { kind: 'gate', reason: 'the «Ta med en gjest» row' },
+  'app/[locale]/games/[id]/(home)/gameHomeSelect.ts': { kind: 'gate', reason: 'selects both for the page above' },
   'app/[locale]/games/[id]/ta-med-gjest/page.tsx': { kind: 'gate', reason: '«Ta med en gjest»' },
   'app/[locale]/games/[id]/ta-med-gjest/actions.ts': { kind: 'gate', reason: '«Ta med en gjest»' },
   'app/[locale]/games/[id]/klar/page.tsx': { kind: 'gate', reason: 'the share link: isPubliclyViewable' },

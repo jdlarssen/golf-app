@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
+import { isTeeStartersHole } from '@/lib/games/foursomesTeeOrder';
 import { setPatsomeTeeStarter } from '../../patsomeActions';
 
 /**
@@ -72,7 +73,7 @@ export function PatsomeTeeStarterBanner({
 
 /**
  * Hint-chip per hull i foursomes-segmentet (13–18) etter at tee-starter er valgt.
- * Paritetssregelen er den samme som i foursomes matchplay:
+ * Regelen er den samme som i foursomes matchplay (`isTeeStartersHole`):
  *  - Oddetallshull (13, 15, 17) → valgt tee-starter slår ut.
  *  - Partallshull (14, 16, 18) → makkeren slår ut.
  */
@@ -86,8 +87,7 @@ export function PatsomeTeeHint({
   partners: { userId: string; displayName: string }[];
 }) {
   const t = useTranslations('holes.patsome');
-  const isOdd = holeNumber % 2 === 1;
-  const targetId = isOdd
+  const targetId = isTeeStartersHole(holeNumber)
     ? teeStarterUserId
     : (partners.find((p) => p.userId !== teeStarterUserId)?.userId ??
       teeStarterUserId);

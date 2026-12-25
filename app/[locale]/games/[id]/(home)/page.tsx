@@ -57,8 +57,6 @@ import {
   resolveFormatContentKey,
 } from '@/lib/games/formatLabel';
 import { getRatingForGender, playerTee } from '@/lib/games/teeRating';
-import { roundHolesLabelKey } from '@/lib/games/holeChoice';
-import { holeCountForRange } from '@/lib/games/holeScope';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain';
 import { playingHandicap } from '@/lib/scoring/courseHandicap';
 import { markReadOnVisit, settleOnVisit } from '@/lib/notifications/markRead';
@@ -71,7 +69,7 @@ import { ScheduledWaitingRoom } from '../ScheduledWaitingRoom';
 import { GetTheApp } from '@/components/app/GetTheApp';
 import { readTestLinks } from '@/lib/app/testLinks';
 import { GameStartListener } from '../GameStartListener';
-import { GAME_HOME_SELECT, type GameRow } from './gameHomeSelect';
+import { GAME_HOME_JOINS_SELECT, GAME_HOME_SELECT, type GameRow } from './gameHomeSelect';
 import { softWithdrawOpen } from '@/lib/games/softWithdrawRule';
 import { WithdrawnBanner } from './WithdrawnBanner';
 import { ScheduledActionsCard } from './ScheduledActionsCard';
@@ -104,6 +102,7 @@ import { CupStandingsLink } from './CupStandingsLink';
 import { ProfileGateStripe } from './ProfileGateStripe';
 import { CreatorControls } from './CreatorControls';
 import { OrganiserGameView } from './OrganiserGameView';
+import { CourseHead } from './CourseHead';
 import { CreatorStartBlockNotice } from './CreatorStartBlockNotice';
 import { FinishGameCard } from './FinishGameCard';
 import { LiveFollowControl } from './LiveFollowControl';
@@ -231,7 +230,6 @@ export default async function GameHomePage({
   );
   const t = await getTranslations('game.home');
   const tModes = await getTranslations('modes');
-  const tHoles = await getTranslations('wizard.sections.basics');
   const tScorecard = await getTranslations('scorecard');
   const tCeremony = await getTranslations('ceremony');
   // #1361: cross-namespace read from a server component — same precedent as
@@ -309,9 +307,7 @@ export default async function GameHomePage({
     getGameWithPlayers(id),
     supabase
       .from('games')
-      .select(
-        'spectate_token, hcp_allowance_pct, hcp_max_strokes, registration_mode, registration_type, signups_closed_at, signup_deadline, courses(name, nine_holes), tee_boxes(name, length_meters, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)',
-      )
+      .select(GAME_HOME_JOINS_SELECT)
       .eq('id', id)
       .maybeSingle<GameHomeJoins>(),
     // #1176: slim egen-profil-sjekk for den myke profil-stripa. Ligger utenfor
@@ -613,8 +609,6 @@ export default async function GameHomePage({
   // Resolve this player's rating-set from that tee. Drives Par/Slope/CR
   // surfacing in both the scheduled-state hero and the active-state info-card.
   const playerRating = myTee ? getRatingForGender(myTee, me.tee_gender) : null;
-  // #3198: «Første ni», «Siste ni» or «9 hull», the words of the app's ticket.
-  const holesLabelKey = roundHolesLabelKey(holeRangeForGame(game), game.courses?.nine_holes === true);
   const teePar = teeFigureForRound(playerRating?.par, holeRangeForGame(game));
 
   // #640 item 1: DIN INFO showed «Banehandicap —» for a beat right after an
@@ -1017,21 +1011,15 @@ export default async function GameHomePage({
         <Card className="mx-4 p-[18px]">
           <div className="flex justify-between items-baseline gap-4">
             <div className="min-w-0">
-              <Kicker tone="muted">{t('courseLabel')}</Kicker>
-              <p className="mt-1 font-serif text-[19px] font-medium tracking-[-0.01em] text-text truncate">
-                {game.courses?.name ?? t('unknownCourse')}
-              </p>
-              {teeBox && (
-                <p className="mt-1 text-xs text-muted">
-                  {holesLabelKey
-                    ? tHoles(holesLabelKey)
-                    : t('holeCount', { count: holeCountForRange(holeRangeForGame(game)) })}
-                  {teePar !== null ? ` · Par ${teePar}` : ''}
-                  {teeLength
-                    ? ` · ${formatLengthMeters(teeLength, locale)} m`
-                    : ''}
-                </p>
-              )}
+              <CourseHead
+                game={game}
+                beside
+                figures={
+                  teeBox
+                    ? `${teePar !== null ? ` · Par ${teePar}` : ''}${teeLength ? ` · ${formatLengthMeters(teeLength, locale)} m` : ''}`
+                    : null
+                }
+              />
             </div>
             <div className="text-right shrink-0">
               <Kicker tone="muted">{t('teeOffLabel')}</Kicker>
@@ -1529,12 +1517,7 @@ export default async function GameHomePage({
                 (ikke bare CH). CH-gating uendret: krever courses + tee_boxes. */}
             {game.courses?.name && (
               <Card>
-                <Kicker tone="muted" className="mb-2">
-                  {t('courseLabel')}
-                </Kicker>
-                <p className="font-serif text-[19px] font-medium tracking-[-0.01em] text-text">
-                  {game.courses.name}
-                </p>
+                <CourseHead game={game} />
                 {myTee && (
                   <p className="text-xs text-muted mt-1.5 tabular-nums" data-testid="game-home-tee">
                     {t('teeInfo', { teeName: myTee.name })}
@@ -1575,12 +1558,7 @@ export default async function GameHomePage({
           <>
             {game.courses?.name && (
               <Card>
-                <Kicker tone="muted" className="mb-2">
-                  {t('courseLabel')}
-                </Kicker>
-                <p className="font-serif text-[19px] font-medium tracking-[-0.01em] text-text">
-                  {game.courses.name}
-                </p>
+                <CourseHead game={game} />
                 {myTee && (
                   <p className="text-xs text-muted mt-1.5 tabular-nums" data-testid="game-home-tee">
                     {t('teeInfo', { teeName: myTee.name })}
