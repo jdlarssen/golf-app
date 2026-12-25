@@ -439,7 +439,7 @@ export default async function CreatorSpillerePage({
       gameId,
       game.course_id,
       {
-        mode: game.game_mode,
+        mode: cardModeOf(game.game_mode, game.mode_config),
         roster: players,
         holderIds: awaitingApproval.map((p) => p.user_id),
       },

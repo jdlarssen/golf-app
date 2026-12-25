@@ -648,4 +648,50 @@ describe('rejectScorecard', () => {
     );
     expect(revalidateTagMock).toHaveBeenCalledWith('game-game-1', { expire: 0 });
   });
+
+  it('#3174: a round card with team ball reopens both teammates', async () => {
+    // The team's strokes sit on the captain's row, so a reject of the teammate
+    // alone would leave the captain's row locked.
+    supabaseMock = buildSupabaseMock([
+      {
+        data: {
+          status: 'active',
+          game_mode: 'solo_strokeplay',
+          mode_config: {
+            kind: 'solo_strokeplay',
+            team_size: 1,
+            team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }],
+          },
+        },
+        error: null,
+      }, // games (loadAndAuthorize)
+      { data: { is_admin: true }, error: null }, // users.is_admin
+      { data: { name: 'Gruppe 1' }, error: null }, // games.name (notify block)
+      { data: { name: 'Kari' }, error: null }, // users.name (the rejecter)
+    ]);
+    adminSupabaseMock = buildSupabaseMock([
+      {
+        data: [
+          { user_id: 'a-captain', team_number: 1, withdrawn_at: null },
+          { user_id: 'u-mate', team_number: 1, withdrawn_at: null },
+          { user_id: 'c-other', team_number: 2, withdrawn_at: null },
+        ],
+        error: null,
+      }, // admin roster
+      { data: [{ user_id: 'a-captain' }, { user_id: 'u-mate' }], error: null }, // admin update
+    ]);
+    (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { user: { id: 'z-admin' } },
+    });
+
+    const { rejectScorecard } = await import('./actions');
+
+    await expect(rejectScorecard('game-1', makeFormData('u-mate'))).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe('/games/game-1/approve?status=rejected');
+    expect(adminSupabaseMock.__fromCalls).toContainEqual({
+      table: 'game_players',
+      method: 'in',
+      args: ['user_id', ['a-captain', 'u-mate']],
+    });
+  });
 });

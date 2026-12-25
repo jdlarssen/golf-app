@@ -44,6 +44,8 @@ async function loadAndAuthorize(gameId: string, playerUserId: string) {
     redirect({ href: `/games/${gameId}/approve?error=not_active`, locale });
   }
   const gameMode = game.game_mode as GameMode;
+  // #3174: a round card with team ball shares the captain's row, so a reject reopens the team.
+  const cardMode = cardModeOf(gameMode, game.mode_config);
 
   const { data: profile } = await supabase
     .from('users')
@@ -63,7 +65,7 @@ async function loadAndAuthorize(gameId: string, playerUserId: string) {
       supabase,
       user,
       locale,
-      gameMode,
+      cardMode,
       authz: { ok: review?.ok === true, isAdmin } satisfies AuthorizationResult,
     };
   }
@@ -73,7 +75,7 @@ async function loadAndAuthorize(gameId: string, playerUserId: string) {
       supabase,
       user,
       locale,
-      gameMode,
+      cardMode,
       authz: { ok: true, isAdmin } satisfies AuthorizationResult,
     };
   }
@@ -107,7 +109,7 @@ async function loadAndAuthorize(gameId: string, playerUserId: string) {
     supabase,
     user,
     locale,
-    gameMode,
+    cardMode,
     authz: { ok: canApprove, isAdmin } satisfies AuthorizationResult,
   };
 }
@@ -179,7 +181,7 @@ export async function rejectScorecard(gameId: string, formData: FormData) {
     redirect({ href: `/games/${gameId}/approve?error=bad_request`, locale });
   }
 
-  const { supabase, user, authz, gameMode } = await loadAndAuthorize(
+  const { supabase, user, authz, cardMode } = await loadAndAuthorize(
     gameId,
     playerUserId,
   );
@@ -188,7 +190,7 @@ export async function rejectScorecard(gameId: string, formData: FormData) {
   const result = await rejectScorecardCore({
     client: supabase,
     gameId,
-    gameMode,
+    gameMode: cardMode,
     rejecterUserId: user.id,
     playerUserId,
     rawReason: String(formData.get('reason') ?? ''),
