@@ -110,6 +110,7 @@ const PARENT: Partial<Record<keyof RootStackParamList, keyof RootStackParamList>
   KnockoutDecide: 'Knockout',
   KnockoutRound2: 'Knockout',
   LeagueLeave: 'League',
+  LeagueSurvey: 'League',
   Profile: 'Home',
   EditProfile: 'Profile',
   Inbox: 'Home',

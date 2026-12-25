@@ -27,6 +27,7 @@ import { StandingsTable } from '../components/league/StandingsTable';
 import { LeagueLoadFailed, LeagueLoading } from '../components/league/LeagueStates';
 import { MarkerQueueCard } from '../components/league/MarkerQueueCard';
 import { StatusPill } from '../components/league/LeaguePills';
+import { SurveyCard } from '../components/league/SurveyCard';
 import { fetchLeague, joinClubLeague, type LeagueLoadFailure } from '../data/league';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
@@ -201,6 +202,14 @@ function LeagueRoom({ navigation, route }: ScreenProps<'League'>) {
         <Text style={[styles.selfError, { color: colors.danger }]} testID="league-self-error">
           {selfError}
         </Text>
+      ) : null}
+
+      {/* #3044: skjemaet er åpent, og du har ikke svart. Serveren sier det. */}
+      {me.survey?.state === 'open' ? (
+        <SurveyCard
+          closesAt={me.survey.closesAt}
+          onOpen={() => openOrReturn(navigation, 'LeagueSurvey', { leagueId })}
+        />
       ) : null}
 
       {me.canJoin ? (
