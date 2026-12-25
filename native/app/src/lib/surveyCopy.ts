@@ -29,6 +29,8 @@ export const SURVEY_TEXT = {
   errors: {
     required: 'Velg et svar før du går videre.',
     failed: 'Svarene ble ikke lagret. Prøv igjen.',
+    closed: 'Svarene ble ikke lagret, fordi skjemaet er stengt.',
+    not_participant: 'Svarene ble ikke lagret, fordi du ikke kan svare på dette skjemaet lenger.',
   },
   receipt: { title: 'Takk for svarene!', body: 'De er lagret uten navnet ditt.' },
   closed: { title: 'Skjemaet er stengt', body: 'Det stengte {closesAt}.' },
@@ -109,6 +111,9 @@ export function describeSurveySendFailure(reason: LeagueSurveySendFailure): stri
       return SURVEY_SIGNED_OUT;
     case 'no-web-base-url':
       return WEB_LINK_TEXT.missingBaseUrl;
+    case 'closed':
+    case 'not_participant':
+      return SURVEY_TEXT.errors[reason];
     case 'offline':
     case 'network':
     case 'save_failed':
