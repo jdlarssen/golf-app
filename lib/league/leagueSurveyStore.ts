@@ -74,9 +74,11 @@ export type AdminSurvey = {
     closesAt: string;
     isOpen: boolean;
     remindedAt: string | null;
+    /** Notices are going out right now. The server refuses another send meanwhile. */
+    isSending: boolean;
     /**
-     * The one reminder can go: someone has not answered, everyone has got the
-     * first notice, and no send is under way.
+     * The one reminder can go: someone has not answered, all of those have got
+     * the first notice, and no send is under way.
      */
     canRemind: boolean;
     /** Players a send that stopped halfway has not reached. 0 while one is under way. */
@@ -124,6 +126,7 @@ export async function loadAdminSurvey(
       closesAt: survey.data.closes_at,
       isOpen,
       remindedAt: survey.data.reminder_sent_at,
+      isSending: sending,
       canRemind:
         isOpen && !sending && survey.data.reminder_sent_at === null && due.invites.length === 0 && unanswered > 0,
       waiting: isOpen && !sending ? due.invites.length + due.reminders.length : 0,
