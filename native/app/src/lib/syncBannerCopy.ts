@@ -32,7 +32,7 @@ export const SYNC_BANNER_TEXT = {
   conflictNoticeMarker:
     'Hull {holeNumber}: tallet du førte for en medspiller ble endret. Det nyeste gjelder nå.',
   conflictNoticeTeamDelivered:
-    'Hull {holeNumber} er låst fordi laget har levert, så slaget kom ikke med. Har du ikke levert kortet ditt, må du fortsatt gjøre det.',
+    'Hull {holeNumber}: Laget har levert, så slaget kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.',
   conflictDismiss: 'OK',
 } as const;
 
