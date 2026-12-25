@@ -529,6 +529,19 @@ describe('Leaderboard — historien fra pressetribunen (#2632)', () => {
     ]);
   });
 
+  it('#3198: en runde over ni hull uten hullkonkurranser har ingen sideturnering', async () => {
+    mockBundleOverride.current = finished({
+      sideTournamentEnabled: true,
+      sideLdCount: 0,
+      sideCtpCount: 0,
+      sideDisabledCategories: [],
+      holeRange: { from: 1, to: 9 },
+    });
+    await renderLeaderboard();
+    await waitFor(() => expect(screen.getByTestId('round-report')).toBeTruthy());
+    expect(screen.queryByTestId('side-tournament-section')).toBeNull();
+  });
+
   it('lenka under sitatet ruller til kortet', async () => {
     const ScrollView = require('react-native').ScrollView as { prototype: { scrollTo?: unknown } };
     const scrollTo = jest.fn();
