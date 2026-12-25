@@ -194,7 +194,8 @@ function failure(error: TeamPageError) {
     case 'teammate_not_friend':
       return NextResponse.json({ error }, { status: 403 });
     case 'not_found':
-    // #3192: installed apps read 404 as «Laget har endret seg», which is this.
+    // #3192: on 404 the app goes back to the team and loads it again, without a
+    // message. Only the website says that the team has changed.
     case 'team_changed':
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     case 'game_locked':

@@ -159,6 +159,13 @@ export type AppTeamPageMember = AppTeamPagePerson & {
    * stays: no «Bytt med en venn», and it holds no seat. Absent otherwise.
    */
   turnedDown?: true;
+  /**
+   * #3192: on the team by the seat the organiser gave them, not by an open
+   * request to it. `status` is then `approved`, and the captain cannot change
+   * them. Without any request to the team, `requestId` is the user's id. Absent
+   * otherwise.
+   */
+  seatOnly?: true;
 };
 
 export type AppTeamPageGame = {
