@@ -2023,18 +2023,18 @@ export type Database = {
       }
       league_survey_answers: {
         Row: {
-          answers: Json
+          answers: NonNullable<Json>
           id: string
           league_id: string
         }
         ComputedFields: never
         Insert: {
-          answers: Json
+          answers: NonNullable<Json>
           id?: string
           league_id: string
         }
         Update: {
-          answers?: Json
+          answers?: NonNullable<Json>
           id?: string
           league_id?: string
         }
