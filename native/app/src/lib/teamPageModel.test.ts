@@ -128,11 +128,23 @@ describe('oppstillingen', () => {
   });
 });
 
+const turnedDownTeam = team({
+  myStatus: 'rejected',
+  captain: { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status: 'rejected' },
+  members: [],
+});
+
+it('#3192: et lag arrangøren har avslått, har ingen ledige plasser', () => {
+  expect(freeSlotCount(turnedDownTeam)).toBe(0);
+  expect(teamLineup(turnedDownTeam).map((e) => e.kind)).toEqual(['person']);
+});
+
 describe('hvem kan endre laget', () => {
   it.each([
     ['kapteinen', team(), true],
     ['kapteinen etter at påmeldingen er stengt', team({ game: { ...team().game, signupsClosed: true } }), false],
     ['medspilleren', team({ kind: 'member' }), false],
+    ['kapteinen arrangøren har avslått (#3192)', turnedDownTeam, false],
   ])('%s', (_label, value, can) => {
     expect(canEditTeam(value)).toBe(can);
   });
