@@ -97,6 +97,11 @@ describe('tegningens ord', () => {
     expect(teamLinkLine(team())).toBe('Laget ditt · 2 av 3 har svart ja');
   });
 
+  it('#3192: raden for et lag arrangøren har avslått, sier det i stedet for «0 av 0»', () => {
+    const captain = { requestId: 'r-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'rejected' as const };
+    expect(teamLinkLine(team({ myStatus: 'rejected', captain, members: [] }))).toBe('Laget ditt · laget er ikke påmeldt');
+  });
+
   it('velgeren: «Birdie-jegerne · 1 plass ledig» og «Legg Ingrid til på laget»', () => {
     expect(pickerMeta('Birdie-jegerne', 1)).toBe('Birdie-jegerne · 1 plass ledig');
     expect(addFriendLabel('Ingrid Næss')).toBe('Legg Ingrid til på laget');
