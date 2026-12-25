@@ -28,7 +28,7 @@ import { runningMatchStatus } from '@/lib/scoring/modes/matchplayRunningStatus';
 import { formatPublicName } from '@/lib/names/formatPublicName';
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import type { FlightLeagueFacts } from '@/lib/league/flightLeagueFacts';
-import { buildShareCardData, type ShareCardBand, type ShareCardRow, type ShareCardScore } from './buildShareCardData';
+import { buildShareCardData, winningMargin, type ShareCardBand, type ShareCardRow, type ShareCardScore } from './buildShareCardData';
 import { isUnplacedLeagueCard } from './finishedResultBadge';
 
 // ---------------------------------------------------------------------------
@@ -61,8 +61,11 @@ export type RoundReportMatchplayFacts =
   | {
       undecided: false;
       winnerName: string;
-      /** Golf-notation margin, e.g. '3&2', '2up', 'AS' — verbatim from ModeResult. */
-      margin: string;
+      /**
+       * Golf-notation margin, e.g. '3&2', '2up', 'AS' — verbatim from ModeResult.
+       * `null` when a tie rule found the winner (`winningMargin`, #3199).
+       */
+      margin: string | null;
       /** Only present when the match was decided before hole 18 (mat-em). */
       decidedAtHole: number | null;
       /** Number of times the lead changed sides across the played holes. */
@@ -500,7 +503,7 @@ function buildMatchplayFacts(
   return {
     undecided: false,
     winnerName,
-    margin: result.result.formatted,
+    margin: winningMargin(result.result),
     decidedAtHole:
       result.result.decidedAtHole < totalHoles ? firstHole + result.result.decidedAtHole - 1 : null,
     leadChanges,

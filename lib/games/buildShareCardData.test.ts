@@ -1244,8 +1244,12 @@ describe('mini_cup — the final is the match on the card (#3199)', () => {
     expect(match?.sharerOutcome).toEqual({ kind: 'lost', margin: '1up' });
   });
 
-  it('an all square final names the one who won on the rule', () => {
-    expect(card(miniCupRound()).match?.sides.map((s) => s.won)).toEqual([true, false]);
+  it('an all square final names the one who won on the rule, and no margin', () => {
+    const won = card(miniCupRound(), 'a').match;
+    expect(won?.sides.map((s) => s.won)).toEqual([true, false]);
+    expect(won?.headline).toEqual({ kind: 'winner', winnerName: 'Alice', margin: null });
+    expect(won?.sharerOutcome).toEqual({ kind: 'won', margin: null });
+    expect(card(miniCupRound(), 'c').match?.sharerOutcome).toEqual({ kind: 'lost', margin: null });
   });
 
   it('no match while the finalists are unknown', () => {

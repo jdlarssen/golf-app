@@ -103,7 +103,7 @@ function cardWords(spec: HeadlineSpec): Word[] {
     case 'approved':
       return templateWords(t.approved);
     case 'matchWon':
-      return templateWords(t.winnerWon, { name: formatNameList(spec.names), margin: spec.margin });
+      return matchWonWords(spec);
     case 'won':
     case 'shared':
     case 'sharedMany': {
@@ -112,6 +112,14 @@ function cardWords(spec: HeadlineSpec): Word[] {
       return templateWords(templateFor(spec.kind, at), { names, result: text });
     }
   }
+}
+
+/** «Marte vant 3&2», eller bare «Marte vant» når regelen ved likt avgjorde (#3199). */
+function matchWonWords({ names, margin }: Extract<HeadlineSpec, { kind: 'matchWon' }>): Word[] {
+  const name = formatNameList(names);
+  return margin === null
+    ? templateWords(RESULT_CARD_TEXT.winnerWonOnTie, { name })
+    : templateWords(RESULT_CARD_TEXT.winnerWon, { name, margin });
 }
 
 function templateFor(kind: 'won' | 'shared' | 'sharedMany', at: boolean): string {
@@ -219,12 +227,7 @@ function sentenceFor(
     case 'matchWon':
       return {
         lines: [
-          keepGoldTogether(
-            templateWords(RESULT_CARD_TEXT.winnerWon, {
-              name: formatNameList(spec.names),
-              margin: spec.margin,
-            }),
-          ),
+          keepGoldTogether(matchWonWords(spec)),
         ],
         goldItalic: false,
         celebrates: true,

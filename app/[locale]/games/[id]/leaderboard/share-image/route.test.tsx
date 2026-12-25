@@ -16,6 +16,7 @@ import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { buildModeResultForGame } from '@/lib/scoring/buildModeResultForGame';
 import type { SoloStrokeplayResult } from '@/lib/scoring/modes/types';
+import { miniCupRound } from '@/lib/games/__fixtures__/miniCupRound';
 
 vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: vi.fn() }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({ getGameWithPlayers: vi.fn() }));
@@ -198,6 +199,45 @@ describe('share-image route gate (#2312)', () => {
 
       expect(card()).toContain('vant');
       expect(card()).toContain('"winner":true');
+    });
+  });
+
+  // #3199: an all square final has a winner, but nobody wins «AS».
+  describe('a minicup', () => {
+    /** The headline's words: the text of every leaf in the rendered card. */
+    const words = (node: unknown): string[] => {
+      if (typeof node === 'string') return [node];
+      if (Array.isArray(node)) return node.flatMap(words);
+      if (node === null || typeof node !== 'object') return [];
+      const { props } = node as { props?: Record<string, unknown> };
+      if (!props) return [];
+      const lines = props.lines as { text: string }[][] | undefined;
+      return [...(lines ?? []).map((line) => line.map((w) => w.text).join(' ')), ...words(props.children)];
+    };
+    const headlineOf = async (finalHole10?: number) => {
+      vi.mocked(getProxyVerifiedUserId).mockResolvedValue('user-a');
+      vi.mocked(getGameWithPlayers).mockResolvedValue({
+        game: { id: GAME_ID, name: 'Minicupen', status: 'finished', course_id: 'course-1', game_mode: 'mini_cup', mode_config: {}, hole_from: 1, hole_to: 18, source_game_id: null, side_tournament_enabled: false },
+        players: [['a', 'Anna Lie'], ['b', 'Bjørn Aas'], ['c', 'Cato Moe'], ['d', 'Dina Vik']].map(([user_id, name]) => ({
+          user_id,
+          withdrawn_at: null,
+          users: { name, nickname: null, is_guest: false },
+        })),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any);
+      vi.mocked(buildModeResultForGame).mockResolvedValue(miniCupRound({ finalHole10 }));
+      await callRoute();
+      return words(rendered.element);
+    };
+
+    it('a final won on the course says by how much', async () => {
+      expect(await headlineOf(5)).toContain('Anna vant 1up');
+    });
+
+    it('a final the tie rule decided says who won, and never «AS»', async () => {
+      const text = await headlineOf();
+      expect(text).toContain('Anna vant');
+      expect(text.join(' ')).not.toMatch(/\bAS\b/);
     });
   });
 
