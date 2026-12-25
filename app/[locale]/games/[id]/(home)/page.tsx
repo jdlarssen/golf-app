@@ -57,6 +57,7 @@ import {
   resolveFormatContentKey,
 } from '@/lib/games/formatLabel';
 import { getRatingForGender, playerTee } from '@/lib/games/teeRating';
+import { roundHolesLabelKey } from '@/lib/games/holeChoice';
 import { holeCountForRange } from '@/lib/games/holeScope';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain';
 import { playingHandicap } from '@/lib/scoring/courseHandicap';
@@ -230,6 +231,7 @@ export default async function GameHomePage({
   );
   const t = await getTranslations('game.home');
   const tModes = await getTranslations('modes');
+  const tHoles = await getTranslations('wizard.sections.basics');
   const tScorecard = await getTranslations('scorecard');
   const tCeremony = await getTranslations('ceremony');
   // #1361: cross-namespace read from a server component — same precedent as
@@ -308,7 +310,7 @@ export default async function GameHomePage({
     supabase
       .from('games')
       .select(
-        'spectate_token, hcp_allowance_pct, hcp_max_strokes, registration_mode, registration_type, signups_closed_at, signup_deadline, courses(name), tee_boxes(name, length_meters, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)',
+        'spectate_token, hcp_allowance_pct, hcp_max_strokes, registration_mode, registration_type, signups_closed_at, signup_deadline, courses(name, nine_holes), tee_boxes(name, length_meters, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)',
       )
       .eq('id', id)
       .maybeSingle<GameHomeJoins>(),
@@ -611,6 +613,8 @@ export default async function GameHomePage({
   // Resolve this player's rating-set from that tee. Drives Par/Slope/CR
   // surfacing in both the scheduled-state hero and the active-state info-card.
   const playerRating = myTee ? getRatingForGender(myTee, me.tee_gender) : null;
+  // #3198: «Første ni», «Siste ni» or «9 hull», the words of the app's ticket.
+  const holesLabelKey = roundHolesLabelKey(holeRangeForGame(game), game.courses?.nine_holes === true);
   const teePar = teeFigureForRound(playerRating?.par, holeRangeForGame(game));
 
   // #640 item 1: DIN INFO showed «Banehandicap —» for a beat right after an
@@ -1019,7 +1023,9 @@ export default async function GameHomePage({
               </p>
               {teeBox && (
                 <p className="mt-1 text-xs text-muted">
-                  {t('holeCount', { count: holeCountForRange(holeRangeForGame(game)) })}
+                  {holesLabelKey
+                    ? tHoles(holesLabelKey)
+                    : t('holeCount', { count: holeCountForRange(holeRangeForGame(game)) })}
                   {teePar !== null ? ` · Par ${teePar}` : ''}
                   {teeLength
                     ? ` · ${formatLengthMeters(teeLength, locale)} m`

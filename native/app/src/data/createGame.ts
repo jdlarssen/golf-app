@@ -462,6 +462,27 @@ async function refuseUnlessModeIsActive(
   return data ? null : 'invalid_game_mode';
 }
 
+/**
+ * #3198: har banen ni hull? «Siste ni» finnes ikke der, og det avgjøres mot databasen,
+ * som nettets `postedNineHoles`: utkastet alene skal ikke kunne lagre de samme ni en gang til.
+ * Bare «Siste ni» trenger svaret, så alle andre runder koster ingen lesing.
+ */
+async function courseIsNineHoles(
+  draft: GameDraft,
+): Promise<{ value: boolean; error?: undefined } | { value?: undefined; error: string }> {
+  if (draft.holeChoice !== 'back9' || !draft.courseId) return { value: false };
+  const { data, error } = await supabase
+    .from('courses')
+    .select('nine_holes')
+    .eq('id', draft.courseId)
+    .maybeSingle();
+  if (error) {
+    console.error('[publishGame] banen lot seg ikke lese', error);
+    return { error: error.message };
+  }
+  return { value: data?.nine_holes === true };
+}
+
 /** Står egen runde med denne id-en, men ikke lenger som planlagt? Lesefeil = nei. */
 async function ownRoundHasMovedOn(gameId: string): Promise<boolean> {
   const { data, error } = await supabase
@@ -562,7 +583,9 @@ export async function publishGame(
   // savnet en lagtildeling veiviseren aldri viste.
   if (!isAppSupportedMode(draft.gameMode)) return failed('unsupported_mode');
 
-  const { form, payload } = buildDraftPayload(draft);
+  const nineHoles = await courseIsNineHoles(draft);
+  if (nineHoles.error) return failed('db_game', nineHoles.error);
+  const { form, payload } = buildDraftPayload(draft, nineHoles.value);
   if (payload.errorCode) return failed(payload.errorCode);
 
   // #3097: gjestene i utkastet, og e-postene som sendes. Samme sperre som nettets
