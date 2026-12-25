@@ -379,7 +379,9 @@ async function updateGameInternal(
 
   // #3174: other matches read this round's strokes («Splittet cup-dag»). This
   // save writes one row, so what they share with the round is not changed here.
+  // `isTeeOffMove` leaves out a first time, which would split them too.
   const changesShared =
+    (existing.scheduled_tee_off_at == null) !== (scheduledTeeOffAt == null) ||
     isTeeOffMove(existing.scheduled_tee_off_at, scheduledTeeOffAt) ||
     courseChanged ||
     existing.tee_box_id !== payload.tee_box_id ||

@@ -21,7 +21,7 @@ import {
 //     400 { error: 'invalid_body' }   401 { error: 'unauthorized' }
 //     403 { error: 'forbidden' | 'not_guest' | 'foreign_guest' }
 //     404 { error: 'not_found' }
-//     409 { error: 'game_locked' | 'game_full' }
+//     409 { error: 'game_locked' | 'cup_roster_locked' | 'game_full' }
 //     500 { error: 'db_players' }
 
 /** The core's refusals as HTTP. Exhaustive: a new code fails tsc here. */
@@ -32,6 +32,7 @@ const REFUSAL_STATUS: Record<AddGuestRowsRefusal, number> = {
   foreign_guest: 403,
   not_found: 404,
   game_locked: 409,
+  cup_roster_locked: 409,
   game_full: 409,
   db_players: 500,
 };

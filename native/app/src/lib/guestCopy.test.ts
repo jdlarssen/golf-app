@@ -59,6 +59,7 @@ describe('paritet med messages/no.json', () => {
       players.errorMessages.guest_roster_insert_failed,
     );
     expect(describeAddGuestRowsFailure('game_locked')).toBe(players.errorMessages.game_locked);
+    expect(describeAddGuestRowsFailure('cup_roster_locked')).toBe(players.errorMessages.cup_roster_locked);
   });
 });
 
@@ -86,6 +87,7 @@ describe('hver kode har en setning', () => {
     'foreign_guest',
     'not_found',
     'game_locked',
+    'cup_roster_locked',
     'game_full',
     'db_players',
   ];

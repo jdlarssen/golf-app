@@ -7,7 +7,7 @@ import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { isTeeOffInPast } from '@/lib/games/gamePayload';
 import { isTeeOffMove, movedTeeOffIso } from '@/lib/games/moveGameChoices';
-import { cardTimeInSetup } from '@/lib/games/roundBundle';
+import { timeInCupSetup } from '@/lib/games/roundBundle';
 import { expectAffected, NoRowsAffectedError } from '@/lib/supabase/affectedRows';
 import { notifyGameMoved } from '@/lib/notifications/notifyGameMoved';
 import { resolveTimeZone } from '@/lib/format/zoneTime';
@@ -27,8 +27,8 @@ import { resolveTimeZone } from '@/lib/format/zoneTime';
  * and lands on «kan ikke redigeres» (trap 2: 0 rows is a refusal, not a
  * success). The matches that read the round move in the same write, and are put
  * back when the round itself had started (#3174): a refusal changes nothing. A
- * match is never moved alone, and a card in a draft cup is moved in the cup's
- * setup (`cardTimeInSetup`). The same time as before, or a round with no tee-off
+ * match is never moved alone, and a round with matches on it in a draft cup is moved in the cup's
+ * setup (`timeInCupSetup`). The same time as before, or a round with no tee-off
  * to move, writes nothing and tells nobody (`isTeeOffMove`).
  */
 export async function moveGameAction(gameId: string, formData: FormData) {
@@ -55,7 +55,7 @@ export async function moveGameAction(gameId: string, formData: FormData) {
   if (!current || current.status !== 'scheduled') {
     redirect({ href: `${detailBase}?error=not_editable`, locale });
   }
-  if (cardTimeInSetup(current)) redirect({ href: `${detailBase}?error=card_time_in_setup`, locale });
+  if (await timeInCupSetup(supabase, gameId, current)) redirect({ href: `${detailBase}?error=card_time_in_setup`, locale });
 
   // #3099: the day and time are on the round's clock, not the browser's.
   const teeOffAt = movedTeeOffIso(

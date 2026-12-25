@@ -23,19 +23,25 @@ export function bundleLock(game: BundleLinks): 'round_card_locked' | 'derived_ma
   return game.source_game_id ? 'derived_match_locked' : null;
 }
 
-/**
- * The start time of a card has one home at a time: the cup's setup writes it on
- * every card while the cup is a draft (`saveCupPlanCore`), «Flytt runden» after.
- */
-export function cardTimeInSetup(game: BundleLinks & { tournaments?: { status: string } | null }): boolean {
-  return game.is_round_card === true && game.tournaments?.status === 'draft';
-}
-
 /** Does another game read this game's strokes? */
 export async function hasMatchesOnIt(client: SupabaseClient<Database>, gameId: string): Promise<boolean> {
   const { data, error } = await client.from('games').select('id').eq('source_game_id', gameId).limit(1);
   if (error) throw error;
   return (data ?? []).length > 0;
+}
+
+/**
+ * The start time of a bundle has one home at a time: the cup's setup writes it
+ * on every scheduled game while the cup is a draft (`saveCupPlanCore`), «Flytt
+ * runden» after.
+ */
+export async function timeInCupSetup(
+  client: SupabaseClient<Database>,
+  gameId: string,
+  game: BundleLinks & { tournaments?: { status: string } | null },
+): Promise<boolean> {
+  if (game.tournaments?.status !== 'draft') return false;
+  return game.is_round_card === true || (await hasMatchesOnIt(client, gameId));
 }
 
 /**

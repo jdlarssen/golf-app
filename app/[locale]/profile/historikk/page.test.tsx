@@ -19,7 +19,7 @@ function rowsIn(node: ReactNode): Parameters<typeof GameHistoryRow>[0][] {
   return Object.values(node.props).flatMap(rowsIn);
 }
 
-const round = (id: string, day: number, mode_config: Record<string, unknown>) => ({
+const round = (id: string, day: number, mode_config: Record<string, unknown>, is_round_card = false) => ({
   game_id: id,
   tee_gender: 'mens',
   tee_box_id: null,
@@ -37,6 +37,7 @@ const round = (id: string, day: number, mode_config: Record<string, unknown>) =>
     course_id: null,
     tee_box_id: null,
     source_game_id: null,
+    is_round_card,
     league_round_id: null,
     courses: null,
   },
@@ -47,16 +48,17 @@ const round = (id: string, day: number, mode_config: Record<string, unknown>) =>
 // board either, also after the cup is deleted (the flag is gone by then).
 describe('a round on a cup group\'s scorecard in the history', () => {
   it('has no total and no board, while an ordinary round has both', async () => {
-    const strokes = ['card', 'own'].flatMap((game_id) =>
+    const strokes = ['card', 'own', 'own-ball-card'].flatMap((game_id) =>
       Array.from({ length: 18 }, (_, i) => ({ game_id, hole_number: i + 1, strokes: 5, putts: null })),
     );
-    client.current = buildSupabaseMock([], {}, {
+    const mock = buildSupabaseMock([], {}, {
       byTable: {
         game_players: [
           {
             data: [
               round('card', 2, { team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }] }),
               round('own', 1, {}),
+              round('own-ball-card', 3, {}, true),
             ],
             error: null,
           },
@@ -65,8 +67,11 @@ describe('a round on a cup group\'s scorecard in the history', () => {
       },
     });
 
+    client.current = mock;
     const rows = rowsIn(await HistorikkPage());
+    expect(JSON.stringify(mock.__fromCalls)).toContain('is_round_card');
     expect(rows.map(({ href, brutto, nettoLabel }) => ({ href, brutto, netto: nettoLabel !== null }))).toEqual([
+      { href: '/games/own-ball-card', brutto: 90, netto: true },
       { href: '/games/card', brutto: null, netto: false },
       { href: '/games/own/leaderboard?from=/profile/historikk', brutto: 90, netto: true },
     ]);
