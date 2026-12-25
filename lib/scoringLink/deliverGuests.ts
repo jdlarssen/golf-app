@@ -31,8 +31,9 @@ export async function deliverGuests(
   const admin = getAdminClient();
   const { data: game, error } = await admin.from('games').select('game_mode').eq('id', gameId).single();
   if (error) throw new Error(`games: ${error.message}`);
-  // One delivery covers the whole team there, also a teammate with an account,
-  // whom the link may not deliver for. No round card is such a round today.
+  // One delivery covers the whole team in these formats, also a teammate with an
+  // account, whom the link may not deliver for. A round card is not one of them:
+  // there each player delivers their own card, also with team ball on some holes.
   if (deliveryCoversWholeTeam(game.game_mode as GameMode)) {
     throw new Error('a team-ball round has no delivery by link');
   }

@@ -21,6 +21,8 @@ const AT = '2027-05-08T10:00:00.000Z';
 let status: 'scheduled' | 'active' | 'finished' = 'active';
 let guestDeliveredAt: string | null = null;
 let gameMode = 'solo_strokeplay';
+let modeConfig: object | null = null;
+let matches: { game_mode: string; hole_from: number; hole_to: number }[] = [];
 let outcome = 'saved';
 let allowed: (bucket: string) => boolean = () => true;
 
@@ -28,12 +30,14 @@ const fake = createAdminClientMock({
   respond(op: QueryOp) {
     switch (op.table) {
       case 'games':
+        if (!op.single) return { data: matches };
         return {
           data: {
             id: GAME,
             name: 'Vårcupen – Gruppe 1',
             status,
             game_mode: gameMode,
+            mode_config: modeConfig,
             course_id: 'course',
             tournament_id: 'cup',
             tournament_match_label: 'Gruppe 1',
@@ -42,7 +46,7 @@ const fake = createAdminClientMock({
           },
         };
       case 'tournaments':
-        return { data: { name: 'Vårcupen' } };
+        return { data: { name: 'Vårcupen', team_1_name: 'Furu', team_2_name: 'Gran' } };
       case 'course_holes':
         return {
           data: Array.from({ length: 18 }, (_, i) => ({
@@ -69,7 +73,7 @@ const fake = createAdminClientMock({
 });
 
 function row(user_id: string, team_number: number, tee_gender: string, users: object, submitted_at: string | null) {
-  return { user_id, team_number, tee_gender, users, submitted_at };
+  return { user_id, team_number, tee_gender, users, submitted_at, withdrawn_at: null };
 }
 
 const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
@@ -111,6 +115,8 @@ beforeEach(() => {
   status = 'active';
   guestDeliveredAt = null;
   gameMode = 'solo_strokeplay';
+  modeConfig = null;
+  matches = [];
   outcome = 'saved';
   allowed = () => true;
   fake.reset();
@@ -142,6 +148,22 @@ describe('GET /api/foring', () => {
       },
       { id: MEMBER, name: 'Selma', isGuest: false, delivered: false, pars: Array(18).fill(4), strokes: {} },
     ]);
+  });
+
+  it('says who shares a ball on which holes, and what the group plays on the others', async () => {
+    modeConfig = { kind: 'solo_strokeplay', team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }] };
+    matches = [
+      { game_mode: 'foursomes_matchplay', hole_from: 1, hole_to: 9 },
+      { game_mode: 'singles_matchplay', hole_from: 10, hole_to: 18 },
+      { game_mode: 'singles_matchplay', hole_from: 10, hole_to: 18 },
+      { game_mode: 'fourball_matchplay', hole_from: 10, hole_to: 18 },
+    ];
+    const { card } = await (await read(request())).json();
+    expect(card.teams).toEqual([
+      { name: 'Furu', ownerId: GUEST, playerIds: [GUEST] },
+      { name: 'Gran', ownerId: MEMBER, playerIds: [MEMBER] },
+    ]);
+    expect(card.holeGames).toEqual([...Array(9).fill(['foursomes']), ...Array(9).fill(['bestBall', 'singles'])]);
   });
 
   it('shows only that the round is finished after the end', async () => {

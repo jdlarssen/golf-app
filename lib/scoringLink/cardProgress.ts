@@ -1,13 +1,22 @@
+import { rowOwner, rowsOn } from './cardRows';
 import { cardOf, strokeOn, type StoredLink } from './storedLink';
 
 const HOLES = Array.from({ length: 18 }, (_, index) => index + 1);
 
 /** The holes where someone who has not delivered lacks strokes, in order. */
 export function missingHoles(stored: StoredLink): number[] {
-  const open = cardOf(stored.link)?.players.filter((player) => !player.delivered) ?? [];
-  return HOLES.filter((hole) => open.some((player) => !strokeOn(stored, player.id, hole)));
+  const card = cardOf(stored.link);
+  if (!card) return [];
+  return HOLES.filter((hole) =>
+    rowsOn(card, hole).some((row) => !row.delivered && !strokeOn(stored, row.ownerId, hole)),
+  );
 }
 
+/** The sum on a player's card, with the team's strokes where the team shares a ball. */
 export function totalStrokes(stored: StoredLink, playerId: string): number {
-  return HOLES.reduce((sum, hole) => sum + (strokeOn(stored, playerId, hole)?.strokes ?? 0), 0);
+  const card = cardOf(stored.link);
+  return HOLES.reduce(
+    (sum, hole) => sum + (strokeOn(stored, card ? rowOwner(card, playerId, hole) : playerId, hole)?.strokes ?? 0),
+    0,
+  );
 }

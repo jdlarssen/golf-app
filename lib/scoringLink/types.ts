@@ -21,6 +21,17 @@ export type LinkPlayer = {
   strokes: Record<number, LinkStroke>;
 };
 
+/** What the group plays on a hole. The first two share a ball within the team. */
+export type LinkGame = 'foursomes' | 'greensome' | 'bestBall' | 'singles';
+
+export type LinkTeam = {
+  /** The cup team, «Furu». */
+  name: string;
+  /** The player whose row has the team's strokes where the team shares a ball. */
+  ownerId: string;
+  playerIds: string[];
+};
+
 export type LinkCard = {
   /** The round card's game id: the same card behind an old and a new link. */
   id: string;
@@ -33,6 +44,10 @@ export type LinkCard = {
   /** Stroke index per hole; index 0 is hole 1. */
   strokeIndexes: number[];
   players: LinkPlayer[];
+  /** Missing, like `holeGames`, on a card a phone kept from before there was team ball. */
+  teams?: LinkTeam[];
+  /** The games on each hole; index 0 is hole 1. */
+  holeGames?: LinkGame[][];
 };
 
 export type LinkState =

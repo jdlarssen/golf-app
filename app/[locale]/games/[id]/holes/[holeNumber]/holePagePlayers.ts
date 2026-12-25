@@ -6,7 +6,7 @@
 import { strokesForHole } from '@/lib/scoring/strokeAllocation';
 import { scrambleHandicapConfig, scrambleTeamHandicapFor } from '@/lib/scoring/teamHandicap';
 import { patsomeTeamHandicaps } from '@/lib/scoring/modes/patsome';
-import { modeCollapsesToTeamCard } from '@/lib/scoring/modes/types';
+import { cardModeOf, modeCollapsesToTeamCard } from '@/lib/scoring/modes/types';
 import {
   alternateShotSideExtras,
   matchStrokeField,
@@ -133,7 +133,8 @@ export function buildPlayersForClient(args: {
   const isGruesome = game.game_mode === 'gruesome_matchplay';
   const isPatsome = game.game_mode === 'patsome';
 
-  if (!modeCollapsesToTeamCard(game.game_mode, holeNumber)) {
+  const cardMode = cardModeOf(game.game_mode, game.mode_config);
+  if (!modeCollapsesToTeamCard(cardMode, holeNumber)) {
     // #2218: the strokes the engine counts — fourball/round robin allowance,
     // 0 for the gross options (patsome holes 1–6 included). The raw frozen
     // CH made the card give strokes the leaderboard never did. A new singles,
@@ -194,6 +195,8 @@ export function buildPlayersForClient(args: {
   };
 
   function teamHandicapFor(teamNum: number): number {
+    // #3174: on a round card the strokes belong to the match, not to the card.
+    if (typeof cardMode === 'object') return 0;
     const activeTeamPlayers = flight.filter((p) => p.team_number === teamNum);
     const teamPlayers = [
       ...activeTeamPlayers,

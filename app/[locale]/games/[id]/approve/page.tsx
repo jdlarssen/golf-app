@@ -27,6 +27,7 @@ import {
 } from '@/lib/games/scorecardReviewData';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { isHoleInRange } from '@/lib/games/holeScope';
+import { cardModeOf } from '@/lib/scoring/modes/types';
 import { holeRangeForGame, type HoleRange } from '@/lib/scoring/holeSegment';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { playerNameWithNicknameAfter } from '@/lib/names/playerName';
@@ -197,8 +198,9 @@ async function PendingApprovals({
   // card is built from the row owner's rows per hole (`reviewScoresByHolder`).
   // At most 3 approvable cards plus their teams, 18 rows each: tiny.
   const pendingIds = pending.map((p) => p.user_id);
+  const cardMode = cardModeOf(gwp.game.game_mode, gwp.game.mode_config);
   const scoreUserIds = reviewScoreUserIds(
-    gwp.game.game_mode,
+    cardMode,
     gwp.players,
     pendingIds,
   );
@@ -220,7 +222,7 @@ async function PendingApprovals({
   );
   const scoresByHolder = reviewScoresByHolder({
     rows: scoresData ?? [],
-    mode: gwp.game.game_mode,
+    mode: cardMode,
     roster: gwp.players,
     holderIds: pendingIds,
   });
