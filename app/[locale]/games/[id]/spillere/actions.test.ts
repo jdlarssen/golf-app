@@ -194,6 +194,15 @@ describe('removePlayerFromGame', () => {
     expect(url).toBe(`/games/${GAME_ID}/spillere?error=db_players`);
     expect(revalidateTagMock).not.toHaveBeenCalled();
   });
+
+  it('en minicup som startet i mellomtiden → roster_locked (0282)', async () => {
+    serverMock = buildSupabaseMock([
+      { data: { status: 'scheduled', tournament_id: null }, error: null },
+      { data: null, error: { code: 'P0001', message: 'mini_cup_roster_locked' } },
+    ]);
+
+    expect(await runRemove()).toBe(`/games/${GAME_ID}/spillere?error=roster_locked`);
+  });
 });
 
 // #2569 — forfall før start i et lag-format. Etter fjerningen leses laget på
