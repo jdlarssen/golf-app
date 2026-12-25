@@ -1377,6 +1377,32 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
     expect(statusFlipWrites(supabase)).toHaveLength(0);
   });
 
+  // 0282: databasen teller plassene i selve starten. Noen kan ha gått ut etter
+  // at spillerlista ble lest, og da skal svaret si hvor mange som er igjen.
+  it('mini_cup: databasen nekter starten → svaret kommer fra spillerlista slik den er nå', async () => {
+    const start = (rosterNow: unknown[]) =>
+      startScheduledGame(
+        buildSupabaseMock([
+          { data: makeRotationGameRow('mini_cup'), error: null },
+          { data: [seated('u1', 1), seated('u2', 2), seated('u3', 3), seated('u4', 4)], error: null },
+          ...Array.from({ length: 4 }, () => WROTE_ROW),
+          { data: null, error: { code: 'P0001', message: 'mini_cup_needs_four_seats' } },
+          { data: makeRotationGameRow('mini_cup'), error: null },
+          { data: rosterNow, error: null },
+        ]) as never,
+        'game-id',
+      );
+    const three = [seated('u1', 1), seated('u2', 2), seated('u3', 3)];
+    expect(await start(three)).toEqual({
+      ok: false,
+      reason: 'rotation_player_count',
+      rotationMode: 'mini_cup',
+      rotationActiveCount: 3,
+    });
+    // Fire igjen (et bytte rakk å bli ferdig): ingenting er galt lenger.
+    expect(await start([...three, seated('u5', 4)])).toEqual({ ok: false, reason: 'db_game' });
+  });
+
   // #1871: samme felle på rotasjons-slotene. Null rader tilbake betyr at
   // ingen slot ble skrevet, og en wolf-runde uten rotasjon skal ikke starte.
   it('0 rader fra en rotasjons-slot → db_players, ingen flip', async () => {

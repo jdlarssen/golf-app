@@ -3,6 +3,7 @@
 import { redirect } from '@/i18n/navigation';
 import { getLocale } from 'next-intl/server';
 import { expireGameCache } from '@/lib/games/expireGameCache';
+import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -689,6 +690,9 @@ async function updateGameInternal(
     // format), so the cached game must go here too, or the pages keep showing
     // the game as it was before this save.
     expireGameCache(gameId);
+    if (rosterWrite.started) {
+      redirect({ href: `${detailBase}?error=not_editable`, locale });
+    }
     redirect({ href: editHref({ error: 'db_players' }), locale });
   }
 
@@ -828,7 +832,7 @@ async function writeRosterPlan(
   priorRows: Tables<'game_players'>[],
   /** The course the round left in this save, or null when it stayed. */
   leftCourseId: string | null,
-): Promise<{ ok: boolean }> {
+): Promise<{ ok: true } | { ok: false; started: boolean }> {
   // #3105: the course is already saved, so a restore puts nobody back on a tee
   // from the old course. 0266 refuses that row, and the others with it.
   const onSavedCourse = (r: Tables<'game_players'>) =>
@@ -945,6 +949,7 @@ async function writeRosterPlan(
     for (const { error } of results) {
       if (error) console.error('[updateGameInternal] roster rollback failed', error);
     }
-    return { ok: false };
+    // #3199: a minicup that started while this save ran keeps its players.
+    return { ok: false, started: isMiniCupRosterLocked(err) };
   }
 }
