@@ -1431,19 +1431,26 @@ describe('the cap against the players in the round (#2482 U12, #3199)', () => {
   const PAIRS = ['ola', 'kari', 'nora', 'jon'].map((user_id, i) =>
     storedBestBallRow(0, { user_id, team_number: Math.floor(i / 2) + 1, flight_number: Math.floor(i / 2) + 1 }),
   );
-  /** Saves pair stableford with these players, opened with the four in PAIRS. */
-  const saveCap = async (storedCap: number | null, cap: number, players: [id: string, team: number][]) => {
+  /** Saves pair stableford with these players, opened with the four in PAIRS unless `over` says otherwise. */
+  const saveCap = async (
+    storedCap: number | null,
+    cap: number,
+    players: [id: string, team: number][],
+    over: { prior?: ReturnType<typeof storedBestBallRow>[]; held?: number; fields?: Record<string, string> } = {},
+  ) => {
+    const prior = over.prior ?? PAIRS;
+    const game_mode = over.fields?.game_mode ?? 'stableford';
     supabaseMock = buildSupabaseMock(
       [
         { data: { is_admin: true }, error: null }, // loadRole
         {
-          data: { status: 'scheduled', game_mode: 'stableford', mode_config: null, registration_cap: storedCap },
+          data: { status: 'scheduled', game_mode, mode_config: null, registration_cap: storedCap },
           error: null,
         }, // games.select
-        { data: PAIRS, error: null }, // prior roster
+        { data: prior, error: null }, // prior roster
         { data: { id: 'game-1' }, error: null }, // games.update
       ],
-      { registration_seats_held: [{ game_id: 'game-1', seats: PAIRS.length }] },
+      { registration_seats_held: [{ game_id: 'game-1', seats: over.held ?? prior.length }] },
     );
     signIn('admin-1');
     const { updateScheduledAction } = await import('./actions');
@@ -1465,8 +1472,9 @@ describe('the cap against the players in the round (#2482 U12, #3199)', () => {
           stableford_team_size: '2',
           registration_mode: 'open',
           registration_cap: String(cap),
-          roster_loaded_ids: 'ola,kari,nora,jon',
+          roster_loaded_ids: prior.map((r) => r.user_id).join(','),
           ...Object.fromEntries(roster),
+          ...over.fields,
         }),
       ),
     ).rejects.toBeInstanceOf(RedirectError);
@@ -1490,6 +1498,26 @@ describe('the cap against the players in the round (#2482 U12, #3199)', () => {
     ['set for the first time', null],
   ])('a cap %s in the same save counts the player who comes in for the one removed', async (_label, storedCap) => {
     expect(await saveCap(storedCap, 3, [['ola', 1], ['kari', 1], ['nora', 2], ['ida', 2]])).toEqual(REFUSED);
+  });
+
+  // The teams hold 4 either way: the new player fills the seat beside Nora.
+  it.each([
+    ['joins a team that holds the seat', [1, 1, 2], 4],
+    ['comes in as solo signups are put in teams', [null, null, null], 3],
+  ])('a team format counts no added player: one who %s', async (_label, teams, held) => {
+    const signups = ['ola', 'kari', 'nora'].map((user_id, i) =>
+      storedBestBallRow(0, { user_id, team_number: teams[i], flight_number: teams[i] }),
+    );
+    const saved = await saveCap(null, 4, [['ola', 1], ['kari', 1], ['nora', 2], ['ida', 2]], {
+      prior: signups,
+      held,
+      fields: { game_mode: 'best_ball' },
+    });
+    expect(saved.redirect).not.toContain('registration_cap_below_held');
+    expect(saved.capSaved).toBe(true);
+    expect(supabaseMock.__rpcCalls.find((c) => c.name === 'registration_seats_held')?.params).toMatchObject({
+      p_seat_team_sizes: [2],
+    });
   });
 
   it('a cap left as it is does not stop the organiser from adding players past it (U3)', async () => {
