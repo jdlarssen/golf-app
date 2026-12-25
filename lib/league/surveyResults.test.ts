@@ -56,11 +56,21 @@ describe('buildSurveyResults', () => {
     });
   });
 
-  // The rows come in the order they were written, and that order follows who
-  // answered when. The random id breaks it.
-  it('texts come in the order of the random id, not the order they were written', () => {
-    const rows = [row('c', { league_best: 'først' }), row('a', { league_best: 'så' }), row('b', { league_better: 'x' })];
-    expect(of(rows, 'league_best')).toEqual({ key: 'league_best', kind: 'text', answered: 2, texts: ['så', 'først'] });
+  // One order for the whole form, whichever it is, puts a player's texts on the
+  // same place under every question: know one, and you can read the rest.
+  it('each question sorts its own texts, so a place in one list says nothing about the next', () => {
+    const rows = [
+      row('a', { league_best: 'Tabellen', league_better: 'Alt var bra', annoyances: 'Nei' }),
+      row('b', { league_best: 'Å spille', league_better: 'Kortere runder', annoyances: 'Batteriet' }),
+      row('c', { league_best: 'Gjengen', league_better: 'Flere baner', annoyances: 'Åpningstida' }),
+    ];
+    const texts = (key: string, from = rows) => (of(from, key) as { texts: string[] }).texts;
+    expect(texts('league_best')).toEqual(['Gjengen', 'Tabellen', 'Å spille']);
+    expect(texts('league_better')).toEqual(['Alt var bra', 'Flere baner', 'Kortere runder']);
+    expect(texts('annoyances')).toEqual(['Batteriet', 'Nei', 'Åpningstida']);
+    // Nor does the order the rows come in show.
+    const other = [rows[2]!, rows[0]!, rows[1]!];
+    expect(buildSurveyResults(other)).toEqual(buildSurveyResults(rows));
   });
 
   it('a stored value the question no longer takes is left out', () => {
@@ -70,7 +80,7 @@ describe('buildSurveyResults', () => {
     expect(of(rows, 'league_best')).toMatchObject({ answered: 0, texts: [] });
   });
 
-  it('nothing in a result ties two answers together', () => {
+  it('no row id leaves the function', () => {
     const results = buildSurveyResults([row('svar-1', { league_satisfaction: 5, league_best: 'Alt' })]);
     expect(JSON.stringify(results)).not.toContain('svar-1');
   });

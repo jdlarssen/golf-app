@@ -203,7 +203,7 @@ export async function buildUserExport(userId: string, rlsClient: Client): Promis
       await rlsClient.from('league_players').select('*').eq('user_id', userId),
     );
     // #3044: that the user answered a league's questionnaire. The answer itself
-    // is stored without a name, so nobody can tell which one is theirs.
+    // is stored without a name, so there is none to put in the file.
     const leagueSurveyReceipts = rowsOf(
       'league_survey_receipts',
       await rlsClient.from('league_survey_receipts').select('*').eq('user_id', userId),
