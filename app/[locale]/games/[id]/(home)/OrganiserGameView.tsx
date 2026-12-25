@@ -147,13 +147,15 @@ export async function OrganiserGameView({
           {game.status === 'active' && (
             <>
               <FinishGameCard gameId={id} />
-              <LiveFollowControl
-                gameId={id}
-                spectateToken={spectateToken}
-                locale={locale}
-                gameName={gameName}
-                embed={embed}
-              />
+              {!game.is_round_card && (
+                <LiveFollowControl
+                  gameId={id}
+                  spectateToken={spectateToken}
+                  locale={locale}
+                  gameName={gameName}
+                  embed={embed}
+                />
+              )}
             </>
           )}
 

@@ -200,6 +200,8 @@ export async function GET(
 
   const gwp = await getGameWithPlayers(id);
   if (!gwp || gwp.game.status !== 'finished') return notFound();
+  // #3174: a cup group's scorecard has no board, so there is no result to share.
+  if (gwp.game.is_round_card) return notFound();
 
   const { game, players } = gwp;
   const admin = getAdminClient();

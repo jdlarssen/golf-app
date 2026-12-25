@@ -19,7 +19,8 @@ const UUID_RE =
  *
  * Returns `{ id }` when found, or `null` when the token is invalid, not a
  * valid UUID shape, or points to a game where live-follow is disabled (token
- * revoked). Callers should `notFound()` on null.
+ * revoked). Callers should `notFound()` on null. A cup group's scorecard
+ * (#3174) answers null too: it decides nothing, so it has no board to show.
  *
  * A DB error throws (#2298): returned as null it became a 404, so a blink
  * looked like a revoked link on the live page, the TV and the embed. Thrown,
@@ -34,7 +35,7 @@ export async function getGameBySpectateToken(
   const admin = getAdminClient();
   const { data, error } = await admin
     .from('games')
-    .select('id')
+    .select('id, is_round_card')
     .eq('spectate_token', token)
     .maybeSingle();
 
@@ -42,7 +43,7 @@ export async function getGameBySpectateToken(
     console.error('[getGameBySpectateToken] lookup failed', error);
     throw new Error(`getGameBySpectateToken: ${error.message}`);
   }
-  return data;
+  return data && !data.is_round_card ? { id: data.id } : null;
 }
 
 /**

@@ -89,6 +89,14 @@ describe('share-image route gate (#2312)', () => {
     expect(getGameWithPlayers).not.toHaveBeenCalled();
   });
 
+  it('#3174: answers 404 for a cup group\'s scorecard, which has no board', async () => {
+    vi.mocked(getProxyVerifiedUserId).mockResolvedValue('user-a');
+    mockGame({ is_round_card: true });
+
+    expect((await callRoute()).status).toBe(404);
+    expect(buildModeResultForGame).not.toHaveBeenCalled();
+  });
+
   it('renders the same card for every signed-in user, ignoring ?p=', async () => {
     mockGame();
     vi.mocked(buildModeResultForGame).mockResolvedValue({
