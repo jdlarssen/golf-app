@@ -44,7 +44,7 @@ describe('submitLeagueSurveyAction', () => {
   it('sends nothing without a session or with a broken league id', async () => {
     await expect(submitLeagueSurveyAction('nei', ANSWERS)).resolves.toBe('not_participant');
     getUser.mockResolvedValue({ data: { user: null } });
-    await expect(submitLeagueSurveyAction(LEAGUE, ANSWERS)).resolves.toBe('failed');
+    await expect(submitLeagueSurveyAction(LEAGUE, ANSWERS)).resolves.toBe('signed_out');
     expect(submit).not.toHaveBeenCalled();
   });
 });

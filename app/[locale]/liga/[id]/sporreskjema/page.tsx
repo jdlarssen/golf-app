@@ -44,7 +44,7 @@ export default async function LeagueSurveyPage({ params }: { params: Params }) {
     return (
       <AppShell>
         <TopBar backHref={`/liga/${leagueId}`} kicker={survey.leagueName} kickerOneLine />
-        <SurveyForm leagueId={leagueId} />
+        <SurveyForm leagueId={leagueId} playerId={userId} />
       </AppShell>
     );
   }
