@@ -1775,6 +1775,31 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
     expect(rosterWrites().map((c) => c.args[0])).toEqual([{ tee_box_id: null }]);
   });
 
+  // The form clears the teams and knows nothing of the matches that read the
+  // card. The save refuses on its own: the pages can be passed by.
+  it.each([
+    ['a global admin', 'admin-1', [{ data: { is_admin: true }, error: null }], '/admin/games/game-1'],
+    [
+      'the organiser',
+      'creator-1',
+      [{ data: { is_admin: false }, error: null }, { data: { created_by: 'creator-1' }, error: null }],
+      '/games/game-1',
+    ],
+  ] as const)('#3174: refuses to save a round card, also for %s', async (_name, user, gate, detail) => {
+    supabaseMock = buildSupabaseMock([
+      ...gate,
+      { data: { status: 'scheduled', game_mode: 'solo_strokeplay', tournament_id: 'cup-1', is_round_card: true }, error: null },
+    ]);
+    signIn(user);
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(updateScheduledAction('game-1', fullBestBallFormData())).rejects.toBeInstanceOf(RedirectError);
+
+    expect(lastRedirect()).toBe(`${detail}?error=round_card_locked`);
+    expect(supabaseMock.__fromCalls.find((c) => c.table === 'games' && String(c.args[0]).includes('mode_config'))?.args[0]).toContain('is_round_card');
+    expect(supabaseMock.__fromCalls.filter((c) => ['update', 'insert', 'delete', 'upsert'].includes(c.method))).toEqual([]);
+  });
+
   it('arrangør (ikke admin) som fjerner en spiller i en cupkamp får cup_roster_locked før games.update', async () => {
     supabaseMock = buildSupabaseMock(
       [

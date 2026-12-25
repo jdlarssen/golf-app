@@ -41,7 +41,7 @@ export const EDIT_FORM_COLUMNS =
  * three: a missing `league_round_id` would open a league-linked draft in the
  * wizard. One home for both routes.
  */
-export const EDIT_GAME_SELECT = `${EDIT_FORM_COLUMNS}, group_id, tournament_id, league_round_id, source_game_id`;
+export const EDIT_GAME_SELECT = `${EDIT_FORM_COLUMNS}, group_id, tournament_id, league_round_id, source_game_id, is_round_card`;
 
 export type EditGameRow = {
   id: string;
@@ -50,6 +50,8 @@ export type EditGameRow = {
   // Ikke brukt av buildEditInitialValues; kun for sidetittelen i edit-flatene.
   courses: { name: string } | null;
   status: 'draft' | 'scheduled' | 'active' | 'finished';
+  /** #3174: a cup group's scorecard, which both edit pages refuse. */
+  is_round_card?: boolean;
   // Nullable since migration 0011 — drafts may not have a course or tee
   // assigned yet.
   course_id: string | null;

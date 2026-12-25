@@ -153,6 +153,10 @@ export default async function EditGamePage({
   if (game.status !== 'draft' && game.status !== 'scheduled') {
     redirect({ href: `/admin/games/${id}?error=not_editable`, locale });
   }
+  // #3174: a cup group's scorecard is set up from the cup, also for an admin.
+  if (game.is_round_card) {
+    redirect({ href: `/admin/games/${id}?error=round_card_locked`, locale });
+  }
 
   // #2260: the wizard owns its chrome (the top from the format-card artboard,
   // linen background, no bottom nav), so the choice between wizard and

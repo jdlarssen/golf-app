@@ -162,7 +162,7 @@ export async function OrganiserGameView({
           {/* Self-gates on status: draft and scheduled get edit/delete,
               scheduled and active «Styr spillere», scheduled the start. */}
           {startBlockNotice}
-          <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} />
+          <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} isRoundCard={game.is_round_card} />
 
           <Suspense fallback={null}>
             <CupStandingsLink tournamentId={game.tournament_id} />

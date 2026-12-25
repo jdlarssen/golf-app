@@ -175,6 +175,7 @@ const ERROR_BANNER_CODES = new Set<string>([
   'db_players',
   'not_deletable',
   'not_editable',
+  'round_card_locked',
   'not_found',
   'unknown',
   ...START_REFUSAL_CODES,
@@ -1261,7 +1262,7 @@ export default async function GameHomePage({
         {/* #428: rediger/slett for oppretter, også i venterommet (scheduled). */}
         {isCreator && (
           <div className="mx-4 mt-4">
-            <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} />
+            <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} isRoundCard={game.is_round_card} />
           </div>
         )}
 
@@ -1782,7 +1783,7 @@ export default async function GameHomePage({
 
         {/* #428: rediger/slett for oppretter — vises kun ved draft/scheduled
             (CreatorControls self-gater på status). */}
-        {isCreator && <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} />}
+        {isCreator && <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} isRoundCard={game.is_round_card} />}
 
         {/* Cup-stilling — for spill som tilhører en cup (#347). Self-gated:
             renderer null for ikke-cup-spill. */}

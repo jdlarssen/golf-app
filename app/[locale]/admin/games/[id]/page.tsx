@@ -1279,16 +1279,21 @@ async function buildSections({
       <SectionCard ribbon={tSections('editGame')}>
         <div className="px-3.5 pb-3.5 pt-3">
           <p className="mb-3 text-sm text-muted">
-            {teeOffLabel && !startBlock
-              ? tCta('scheduledEditBodyAutoStart')
-              : tCta('scheduledEditBody')}
+            {game.is_round_card
+              ? tErrors('round_card_locked')
+              : teeOffLabel && !startBlock
+                ? tCta('scheduledEditBodyAutoStart')
+                : tCta('scheduledEditBody')}
           </p>
-          <SmartLink
-            href={`/admin/games/${gameId}/edit`}
-            className="block min-h-[44px] rounded-full bg-primary px-4 py-3 text-center font-medium text-white transition-colors hover:bg-primary-hover dark:text-bg"
-          >
-            {tCta('scheduledEditButton')}
-          </SmartLink>
+          {/* #3174: a cup group's scorecard is set up from the cup. */}
+          {!game.is_round_card && (
+            <SmartLink
+              href={`/admin/games/${gameId}/edit`}
+              className="block min-h-[44px] rounded-full bg-primary px-4 py-3 text-center font-medium text-white transition-colors hover:bg-primary-hover dark:text-bg"
+            >
+              {tCta('scheduledEditButton')}
+            </SmartLink>
+          )}
           {/* #2480: the organiser's page, also for an admin (one door). A
               round without a tee-off has nothing to move. */}
           {game.scheduled_tee_off_at && (
