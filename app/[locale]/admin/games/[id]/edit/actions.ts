@@ -441,11 +441,12 @@ async function updateGameInternal(
 
   // #2482 (U12): a cap below the seats taken is refused; nobody is put off
   // the list. Only a scheduled round has signups to count. The players this
-  // same save removes give their seats back first: one seat each for a row
-  // outside a team (a team keeps its full size, registration_seats_held).
+  // same save removes give their seats back first (`seatsFreedByPlan`).
   if (payload.registration_cap != null && existing.status === 'scheduled') {
-    const held = await seatsHeld(gameId, payload.game_mode, payload.mode_config as { team_size?: number });
-    const heldAfter = held - seatsFreedByPlan(priorRosterRows, plan.deletes);
+    const { team_size } = payload.mode_config as { team_size?: number };
+    const seatTeamSize = registrationSeatTeamSize(payload.game_mode, team_size);
+    const held = await seatsHeld(gameId, seatTeamSize);
+    const heldAfter = held - seatsFreedByPlan(priorRosterRows, plan.deletes, seatTeamSize);
     if (heldAfter > payload.registration_cap) {
       redirect({
         href: editHref({ error: 'registration_cap_below_held', held: String(heldAfter) }),
@@ -760,14 +761,10 @@ type RequestClient = Awaited<ReturnType<typeof getServerClient>>;
  * uses (`registration_seats_held`, service role only). A failed count throws
  * to the route's error boundary rather than letting a cap through unchecked.
  */
-async function seatsHeld(
-  gameId: string,
-  gameMode: GameMode,
-  modeConfig: { team_size?: number } | null,
-): Promise<number> {
+async function seatsHeld(gameId: string, seatTeamSize: number): Promise<number> {
   const { data, error } = await getAdminClient().rpc('registration_seats_held', {
     p_game_ids: [gameId],
-    p_seat_team_sizes: [registrationSeatTeamSize(gameMode, modeConfig?.team_size)],
+    p_seat_team_sizes: [seatTeamSize],
   });
   if (error) {
     console.error('[updateGame] seat count failed', { gameId, error });
