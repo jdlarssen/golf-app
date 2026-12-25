@@ -19,6 +19,9 @@ import {
  * godkjenner. Etter godkjenning skal raden flytte seg til Godkjent-fanen og
  * spilleren skal være i `game_players`.
  *
+ * Den andre testen: en spiller som har trukket forespørselen sin, ber på nytt,
+ * og den samme raden venter på svar igjen (#3192).
+ *
  * Vi bruker to browser-contexts (admin + invitee) — samme pattern som
  * `invitation-flow.spec.ts`. Ingen state lekker mellom dem.
  */
@@ -135,5 +138,52 @@ test.describe('Påmelding · manual_approval-modus (full flow) @gate', () => {
 
     await playerContext.close();
     await adminContext.close();
+  });
+
+  test('spiller som har trukket forespørselen, kan be på nytt', async ({ page }) => {
+    // Eget spill: testen over har alt gitt spilleren plass i sitt.
+    const again = await createTestGame({
+      registrationMode: 'manual_approval',
+      registrationType: 'solo',
+      nameSuffix: 'ask-again',
+    });
+    try {
+      const admin = adminClient();
+      const { data: player, error: playerError } = await admin
+        .from('users')
+        .select('id')
+        .eq('email', PLAYER_EMAIL!)
+        .single<{ id: string }>();
+      if (playerError) throw new Error(`oppslag av spilleren feilet: ${playerError.message}`);
+      const { data: withdrawn, error: seedError } = await admin
+        .from('game_registration_requests')
+        .insert({
+          game_id: again.id,
+          user_id: player.id,
+          status: 'withdrawn',
+          decided_at: new Date().toISOString(),
+          decided_by_user_id: player.id,
+        })
+        .select('id')
+        .single<{ id: string }>();
+      if (seedError) throw new Error(`trukket forespørsel feilet: ${seedError.message}`);
+
+      await page.goto(`/login?next=${encodeURIComponent(`/signup/${again.shortId}`)}`);
+      await signInViaOtp(page, PLAYER_EMAIL!);
+      await expect(page).toHaveURL(new RegExp(`/signup/${again.shortId}`), { timeout: 15_000 });
+      await page.getByRole('button', { name: 'Send forespørsel' }).click();
+      await expect(page.getByTestId('request-sent-banner')).toBeVisible({ timeout: 15_000 });
+
+      // Samme rad venter på svar igjen, uten den gamle avgjørelsen.
+      const { data: row } = await admin
+        .from('game_registration_requests')
+        .select('id, status, decided_at')
+        .eq('game_id', again.id)
+        .eq('user_id', player.id)
+        .single<{ id: string; status: string; decided_at: string | null }>();
+      expect(row).toEqual({ id: withdrawn.id, status: 'pending', decided_at: null });
+    } finally {
+      await cleanupTestGame(again.id);
+    }
   });
 });
