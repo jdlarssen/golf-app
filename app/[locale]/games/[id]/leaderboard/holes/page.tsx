@@ -119,7 +119,8 @@ export default async function LeaderboardHolesPage({
   // format-gren så alle per-hull-visningene arver den.
   const withRealtime = (body: ReactNode) => (
     <>
-      <LeaderboardRealtime gameId={id} active={isActive} />
+      {/* #3174: a match on a round card has its strokes on the card. */}
+      <LeaderboardRealtime gameId={game.source_game_id ?? id} active={isActive} />
       {organiserPolls && <SpectatePoller live />}
       {body}
     </>
