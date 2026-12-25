@@ -6,6 +6,7 @@ import { type GameStatus } from '@/lib/games/status';
 import { startScheduledGameAction } from '@/app/[locale]/admin/games/[id]/actions';
 import { StartScheduledGameButton } from '@/app/[locale]/admin/games/[id]/StartScheduledGameButton';
 import { arrangedRoundHref } from '@/lib/games/arrangedGames';
+import { bundleLock, type BundleLinks } from '@/lib/games/roundBundle';
 import { ChevronRightIcon } from '@/components/icons';
 
 /**
@@ -24,14 +25,14 @@ export function CreatorControls({
   gameId,
   status,
   hasTeeOff,
-  isRoundCard,
+  game,
 }: {
   gameId: string;
   status: GameStatus;
   /** #2480: a round without a stored tee-off has nothing to move. */
   hasTeeOff: boolean;
-  /** #3174: a cup group's scorecard is set up from the cup, so no «Rediger». */
-  isRoundCard: boolean | undefined;
+  /** #3174: a round card and its matches are set up from the cup, so no «Rediger». */
+  game: BundleLinks;
 }) {
   const t = useTranslations('game.home');
   const tButtons = useTranslations('admin.game.buttons');
@@ -39,6 +40,7 @@ export function CreatorControls({
   // opens once registration is live and stays available through active play
   // (where it becomes withdraw + approval-override). Finished → nothing.
   const preStart = status === 'draft' || status === 'scheduled';
+  const lock = bundleLock(game);
   const showRoster = status === 'scheduled' || status === 'active';
   if (!preStart && !showRoster) return null;
   return (
@@ -77,7 +79,7 @@ export function CreatorControls({
             </Card>
           </SmartLink>
         )}
-        {preStart && !isRoundCard && (
+        {preStart && !lock && (
           // #2269: a draft resumes the wizard; `?step=5` lands on «Klar?»
           // instead of step 1 with choices already made, as admin's draft
           // button does (#1385). A scheduled game opens the form, no steps.
@@ -98,8 +100,8 @@ export function CreatorControls({
             </Card>
           </SmartLink>
         )}
-        {preStart && (
-          <SmartLink href={`/games/${gameId}/slett`} className="block">
+        {preStart && lock !== 'derived_match_locked' && (
+          <SmartLink href={`/games/${gameId}/slett`} data-testid="creator-delete-link" className="block">
             <Card className="min-h-[44px] flex items-center justify-between transition-colors hover:border-danger/40">
               {/* #2481 (the owner, 29.10): a scheduled round is cancelled,
                   a draft is deleted. */}

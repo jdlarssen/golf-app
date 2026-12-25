@@ -188,6 +188,14 @@ describe('avvisninger før noe skrives', () => {
     ).rejects.toThrow('connection reset');
   });
 
+  it.each([{ is_round_card: true }, { source_game_id: 'card-1' }])('a cup group\'s scorecard or a match on it (%o) → cup_roster_locked (#3174)', async (links) => {
+    const { result, client } = await invite([gameRow(links)]);
+    expect(result).toEqual({ ok: false, reason: 'cup_roster_locked' });
+    const read = client.__fromCalls.find((c) => c.method === 'select')?.args[0];
+    expect(read).toContain('is_round_card');
+    expect(read).toContain('source_game_id');
+  });
+
   it.each(['active', 'finished'])('status %s → game_locked', async (status) => {
     const { result } = await invite([gameRow({ status })]);
 
@@ -667,6 +675,12 @@ describe('addExistingPlayerToGameCore', () => {
     });
 
     expect(result).toEqual({ ok: false, reason: 'not_found' });
+    expect(inserts(client)).toEqual([]);
+  });
+
+  it.each([{ is_round_card: true }, { source_game_id: 'card-1' }])('a cup group\'s scorecard or a match on it (%o) → cup_roster_locked, nothing written (#3174)', async (links) => {
+    const { result, client } = await add([gameRow(links)]);
+    expect(result).toEqual({ ok: false, reason: 'cup_roster_locked' });
     expect(inserts(client)).toEqual([]);
   });
 

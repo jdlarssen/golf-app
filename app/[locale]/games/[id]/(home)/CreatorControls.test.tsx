@@ -12,6 +12,8 @@ vi.mock('@/app/[locale]/admin/games/[id]/actions', () => ({
 
 import { CreatorControls } from './CreatorControls';
 
+const ALONE = { is_round_card: false, source_game_id: null };
+
 describe('CreatorControls', () => {
   it.each([
     ['scheduled', true, '/games/g1/rediger', '/games/g1/flytt'],
@@ -21,7 +23,7 @@ describe('CreatorControls', () => {
   ] as const)(
     'status=%s → start button shown: %s, edit link %s, move link %s',
     (status, shown, editHref, moveHref) => {
-      render(<CreatorControls gameId="g1" status={status} hasTeeOff isRoundCard={false} />);
+      render(<CreatorControls gameId="g1" status={status} hasTeeOff game={ALONE} />);
 
       expect(screen.queryByTestId('start-scheduled-game') !== null).toBe(shown);
       expect(screen.queryByTestId('creator-edit-link')?.getAttribute('href') ?? null).toBe(editHref);
@@ -30,12 +32,19 @@ describe('CreatorControls', () => {
   );
 
   it('#2480: a scheduled game without a tee-off has nothing to move, so no move link', () => {
-    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff={false} isRoundCard={false} />);
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff={false} game={ALONE} />);
     expect(screen.queryByTestId('creator-move-link')).toBeNull();
   });
 
+  it('#3174: a match that reads another round is not changed or cancelled on its own', () => {
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: false, source_game_id: 'card-1' }} />);
+    expect(screen.queryByTestId('creator-edit-link')).toBeNull();
+    expect(screen.queryByTestId('creator-delete-link')).toBeNull();
+    expect(screen.getByTestId('creator-move-link')).toBeInTheDocument();
+  });
+
   it('#3174: a cup group\'s scorecard is moved here, but set up from the cup', () => {
-    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff isRoundCard />);
+    render(<CreatorControls gameId="g1" status="scheduled" hasTeeOff game={{ is_round_card: true, source_game_id: null }} />);
     expect(screen.queryByTestId('creator-edit-link')).toBeNull();
     expect(screen.getByTestId('creator-move-link')).toBeInTheDocument();
   });

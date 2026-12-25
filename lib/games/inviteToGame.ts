@@ -19,6 +19,7 @@ import { expireGameCache } from '@/lib/games/expireGameCache';
 import { isRosterLocked } from '@/lib/games/status';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
 import { isPlausibleInviteEmail, normalizeInviteEmail } from '@/lib/games/inviteEmail';
+import { bundleLock, type BundleLinks } from '@/lib/games/roundBundle';
 import { getBlockedPairIds } from '@/lib/moderation/blockedPairs';
 import { getCoPlayerIds } from '@/lib/users/getCoPlayerIds';
 
@@ -78,6 +79,7 @@ export type InviteRefusal =
   | 'disposable_email'
   | 'not_found'
   | 'game_locked'
+  | 'cup_roster_locked'
   | 'game_full'
   | 'invite_not_allowed'
   | 'db_players'
@@ -104,7 +106,7 @@ export type InviteOutcome =
  */
 export type AddExistingPlayerRefusal = Extract<
   InviteRefusal,
-  'not_found' | 'game_locked' | 'invite_not_allowed' | 'game_full' | 'db_players'
+  'not_found' | 'game_locked' | 'cup_roster_locked' | 'invite_not_allowed' | 'game_full' | 'db_players'
 >;
 
 /** `alreadyOnRoster` = raden fantes fra før (23505), og ingen ny notify gikk ut. */
@@ -119,7 +121,7 @@ type GameSnapshot = {
   game_mode: string;
   group_id: string | null;
   mode_config: { team_size?: number } | null;
-};
+} & BundleLinks;
 
 // #2321: the address rule moved to `lib/games/inviteEmail.ts` so the wizard
 // reads the same one. Re-exported for the web action's redirect URL.
@@ -174,6 +176,8 @@ export async function inviteEmailToGameCore(params: {
   if (isRosterLocked(game.status)) {
     return { ok: false, reason: 'game_locked' };
   }
+  // #3174: a player on the card alone is in none of its matches.
+  if (bundleLock(game)) return { ok: false, reason: 'cup_roster_locked' };
 
   if (await isFull(client, game)) {
     return { ok: false, reason: 'game_full' };
@@ -274,6 +278,8 @@ export async function addExistingPlayerToGameCore(params: {
   if (isRosterLocked(game.status)) {
     return { ok: false, reason: 'game_locked' };
   }
+  // #3174: a player on the card alone is in none of its matches.
+  if (bundleLock(game)) return { ok: false, reason: 'cup_roster_locked' };
 
   const allowed = await mayAddExistingUser({
     inviterUserId,
@@ -590,7 +596,7 @@ async function loadGameForInvite(
 ): Promise<GameSnapshot | null> {
   const { data, error } = await client
     .from('games')
-    .select('id, name, status, game_mode, group_id, mode_config')
+    .select('id, name, status, game_mode, group_id, mode_config, is_round_card, source_game_id')
     .eq('id', gameId)
     .maybeSingle<GameSnapshot>();
 

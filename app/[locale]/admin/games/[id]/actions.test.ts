@@ -1374,6 +1374,31 @@ describe('startScheduledGameAction (#2207)', () => {
     expect(lastRedirect()).not.toMatch(/@|emails=/);
   });
 
+  // #3174: the match is a part of the round and starts with it.
+  it.each([
+    ['scheduled', '/games/game-1?error=derived_match_locked', 0],
+    ['active', '/games/game-1?status=started', 1],
+  ])('a match that reads a %s round lands on %s', async (roundStatus, url, starts) => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true, name: 'Jørgen' }, error: null }, // requireAdminOrCreator
+    ]);
+    (supabaseMock.auth.getUser as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { user: { id: 'admin-1' } },
+    });
+    adminSupabaseMock = buildSupabaseMock([
+      { data: { source_game_id: 'card-1' }, error: null },
+      { data: { status: roundStatus }, error: null },
+    ]);
+    startScheduledGameMock.mockResolvedValue({ ok: true, started: true });
+
+    const { startScheduledGameAction } = await import('./actions');
+    await expect(startScheduledGameAction('game-1', 'game')).rejects.toBeInstanceOf(RedirectError);
+
+    expect(lastRedirect()).toBe(url);
+    expect(startScheduledGameMock).toHaveBeenCalledTimes(starts);
+    expect(adminSupabaseMock.__fromCalls.filter((c) => c.method === 'eq').map((c) => c.args)).toEqual([['id', 'game-1'], ['id', 'card-1']]);
+  });
+
   it('admin starts the round and lands in the Sekretariat (#2202: service role)', async () => {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true, name: 'Jørgen' }, error: null }, // requireAdminOrCreator

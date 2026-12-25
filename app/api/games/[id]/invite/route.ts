@@ -42,7 +42,7 @@ import {
 //     400 { error: 'invalid_email' | 'disposable_email' }
 //     401 { error: 'unauthorized' }   403 { error: 'forbidden' }
 //     404 { error: 'not_found' }
-//     409 { error: 'game_locked' | 'game_full' | 'invite_not_allowed' }
+//     409 { error: 'game_locked' | 'cup_roster_locked' | 'game_full' | 'invite_not_allowed' }
 //     429 { error: 'rate_limited' }   500 { error: 'invite_failed' }
 //
 // `held: true` (#2445): spillet er et utkast. Raden er lagret, men e-posten går
@@ -73,6 +73,7 @@ const REFUSAL_STATUS: Record<InviteRefusal, number> = {
   disposable_email: 400,
   not_found: 404,
   game_locked: 409,
+  cup_roster_locked: 409,
   game_full: 409,
   invite_not_allowed: 409,
   db_players: 500,
@@ -86,6 +87,7 @@ const REFUSAL_CODE: Record<InviteRefusal, string> = {
   disposable_email: 'disposable_email',
   not_found: 'not_found',
   game_locked: 'game_locked',
+  cup_roster_locked: 'cup_roster_locked',
   game_full: 'game_full',
   invite_not_allowed: 'invite_not_allowed',
   db_players: 'invite_failed',

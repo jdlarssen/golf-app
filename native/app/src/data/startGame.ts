@@ -27,14 +27,17 @@
 //   POST /api/games/{id}/start (ingen kropp)
 //     200 { alreadyRunning: boolean }
 //     401 · 403 · 404
-//     409 { error: <kjernens grunn>, rotationMode?, rotationActiveCount? }
+//     409 { error: <kjernens grunn> | 'derived_match_locked', rotationMode?, rotationActiveCount? }
 //     500 start_failed
 import { isStartCountMode, type StartCountMode } from '../../../../lib/games/startPlayerCount';
 import type { StartScheduledGameFailure } from '../../../../lib/games/startScheduledGameCore';
 import { callWebRoute, type WebApiFailure } from './webApi';
 
-/** Kjernens avslag, slik ruta sender dem videre i en 409. */
-type CoreReason = StartScheduledGameFailure['reason'];
+/**
+ * Kjernens avslag, slik ruta sender dem videre i en 409, og rutas eget for en
+ * match som starter sammen med runden sin (#3174).
+ */
+type CoreReason = StartScheduledGameFailure['reason'] | 'derived_match_locked';
 
 /**
  * Hvorfor starten ikke gikk gjennom.
@@ -79,6 +82,7 @@ export type StartRoundResult =
 const CORE_REASONS: Record<CoreReason, true> = {
   not_found: true,
   not_scheduled: true,
+  derived_match_locked: true,
   tee_missing: true,
   tee_missing_rating: true,
   no_players: true,

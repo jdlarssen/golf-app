@@ -108,6 +108,20 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+describe('addGuestToGame — a cup group\'s scorecard and its matches (#3174)', () => {
+  it.each([{ is_round_card: true }, { source_game_id: 'card-1' }])('%o takes no guest on its own', async (links) => {
+    const row = gameRow('solo_strokeplay', {});
+    supabaseMock = buildSupabaseMock([ADMIN_ROLE_READ, { ...row, data: { ...row.data, ...links } }]);
+    authedAsAdmin();
+
+    const { addGuestToGame } = await import('./guestPlayerActions');
+    await expect(addGuestToGame(GAME_ID, guestForm())).rejects.toBeInstanceOf(RedirectError);
+
+    expect(lastRedirect()).toBe(`/admin/games/${GAME_ID}?error=cup_roster_locked`);
+    expect(createGuestPlayerMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('addGuestToGame — format-taket (#2059)', () => {
   it('patsome med 40 aktive → game_full, ingen gjest opprettes', async () => {
     supabaseMock = buildSupabaseMock([

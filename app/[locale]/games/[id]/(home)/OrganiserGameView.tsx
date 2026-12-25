@@ -20,6 +20,7 @@ import { CeremonyEntry } from './CeremonyEntry';
 import { CupStandingsLink } from './CupStandingsLink';
 import { GameStartListener } from '../GameStartListener';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
+import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { ChevronRightIcon } from '@/components/icons';
 
 /**
@@ -68,6 +69,8 @@ export async function OrganiserGameView({
   // runs (#2202, owner's choice C) and after it. «Følg live» stays for sharing
   // the round with others.
   const boardOpen =
+    // #3174: a cup group's scorecard has no board; the cup link below has the matches.
+    !isGroupScorecard(game) &&
     nonPlayerGameDoor({ gameId: id, isAdmin: false, isCreator: true, surface: 'board', status: game.status })
       .kind === 'board';
   const teeOffDate =
@@ -147,7 +150,7 @@ export async function OrganiserGameView({
           {game.status === 'active' && (
             <>
               <FinishGameCard gameId={id} />
-              {!game.is_round_card && (
+              {!isGroupScorecard(game) && (
                 <LiveFollowControl
                   gameId={id}
                   spectateToken={spectateToken}
@@ -162,7 +165,7 @@ export async function OrganiserGameView({
           {/* Self-gates on status: draft and scheduled get edit/delete,
               scheduled and active «Styr spillere», scheduled the start. */}
           {startBlockNotice}
-          <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} isRoundCard={game.is_round_card} />
+          <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} />
 
           <Suspense fallback={null}>
             <CupStandingsLink tournamentId={game.tournament_id} />

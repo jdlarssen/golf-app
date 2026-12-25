@@ -33,6 +33,7 @@ import {
   type EditGameRow,
   type EditGamePlayerRow,
 } from '@/lib/games/editGameInitialValues';
+import { bundleLock } from '@/lib/games/roundBundle';
 
 /**
  * Creator-facing «Rediger spill»-flate (#428) — the non-admin mirror of the
@@ -117,10 +118,10 @@ export default async function CreatorEditGamePage({
   if (game.status !== 'draft' && game.status !== 'scheduled') {
     redirect({ href: `/games/${id}?error=not_editable`, locale });
   }
-  // #3174: a cup group's scorecard is set up from the cup, also for an admin.
-  if (game.is_round_card) {
-    redirect({ href: `/games/${id}?error=round_card_locked`, locale });
-  }
+  // #3174: a cup group's scorecard and its matches are set up from the cup, also
+  // for an admin.
+  const lock = bundleLock(game);
+  if (lock) redirect({ href: `/games/${id}?error=${lock}`, locale });
 
   // #2269 (eierens svar 05.10, PR #2537): an organiser's draft resumes in the
   // wizard like admin's does, so «fortsett der du slapp» lands on «Klar?».

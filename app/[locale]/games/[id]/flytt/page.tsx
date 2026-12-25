@@ -12,6 +12,7 @@ import { loadGameMovedRecipients, type GameMovedRecipient } from '@/lib/notifica
 import { intlLocaleTag } from '@/lib/i18n/format';
 import type { AppLocale } from '@/i18n/routing';
 import type { GameStatus } from '@/lib/games/status';
+import { cardTimeInSetup } from '@/lib/games/roundBundle';
 import { moveGameAction } from './actions';
 import { MoveGameForm } from './MoveGameForm';
 import { resolveTimeZone } from '@/lib/format/zoneTime';
@@ -40,7 +41,10 @@ type GameRow = {
   status: GameStatus;
   scheduled_tee_off_at: string | null;
   timezone: string;
+  is_round_card: boolean;
+  source_game_id: string | null;
   courses: { name: string } | null;
+  tournaments: { status: string } | null;
 };
 
 /** «Marte, Jonas og Anders», or «Marte, Jonas og 4 til» past three. */
@@ -75,11 +79,17 @@ export default async function MoveGamePage({
 
   const { data: game, error } = await supabase
     .from('games')
-    .select('id, name, status, scheduled_tee_off_at, timezone, courses(name)')
+    .select('id, name, status, scheduled_tee_off_at, timezone, is_round_card, source_game_id, courses(name), tournaments(status)')
     .eq('id', id)
     .maybeSingle<GameRow>();
   if (error) throw error;
   if (!game) notFound();
+  // #3174: as in `moveGameAction`.
+  if (game.source_game_id) redirect({ href: `/games/${game.source_game_id}/flytt`, locale });
+  if (cardTimeInSetup(game)) {
+    const detail = ctx.isAdmin ? `/admin/games/${id}` : `/games/${id}`;
+    redirect({ href: `${detail}?error=card_time_in_setup`, locale });
+  }
   if (game.status !== 'scheduled' || !game.scheduled_tee_off_at) {
     redirect({ href: `/games/${id}`, locale });
   }

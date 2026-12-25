@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { authenticatedUserId, gameOrganiserAccess } from '@/lib/api/appAuth';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { waitsForItsRound } from '@/lib/games/roundBundle';
 import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import type { StartScheduledGameFailure } from '@/lib/games/startScheduledGameCore';
 import { announceStartedGame } from '@/lib/games/announceStartedGame';
@@ -27,7 +28,7 @@ import { expireGameCache } from '@/lib/games/expireGameCache';
 //     200 { alreadyRunning: boolean }
 //     401 { error: 'unauthorized' }   403 { error: 'forbidden' }
 //     404 { error: 'not_found' }
-//     409 { error: <kjernens grunn>, rotationMode?, rotationActiveCount? }
+//     409 { error: <kjernens grunn> | 'derived_match_locked', rotationMode?, rotationActiveCount? }
 //     500 { error: 'start_failed' }
 //
 // `alreadyRunning` = noen andre (cron, E1, et annet trykk) vant flippen. Det er
@@ -106,6 +107,10 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
     }
 
     const admin = getAdminClient();
+    // #3174: samme svar som webbens knapp: matchen starter med runden sin.
+    if (await waitsForItsRound(admin, gameId)) {
+      return NextResponse.json({ error: 'derived_match_locked' }, { status: 409 });
+    }
     const result = await startScheduledGame(admin, gameId);
     if (!result.ok) {
       const status = REFUSAL_STATUS[result.reason];

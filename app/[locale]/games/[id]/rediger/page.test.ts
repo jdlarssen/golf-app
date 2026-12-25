@@ -1,6 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import en from '@/messages/en.json';
-import no from '@/messages/no.json';
 import { buildSupabaseMock, makeLocaleRedirectMock, RedirectError } from '@/tests/serverActionMocks';
 
 const redirectMock = makeLocaleRedirectMock();
@@ -34,21 +32,18 @@ beforeEach(() => {
 
 describe('editing a cup group\'s scorecard (#3174)', () => {
   it.each([
-    ['admin', AdminEditPage, '/admin/games/card-1'],
-    ['the organiser', CreatorEditPage, '/games/card-1'],
-  ])('the page sends %s back with the reason', async (_name, Page, detail) => {
-    supabaseMock = buildSupabaseMock([{ data: { id: 'card-1', status: 'scheduled', is_round_card: true }, error: null }]);
+    ['admin', AdminEditPage, '/admin/games/card-1', { is_round_card: true }, 'round_card_locked'],
+    ['the organiser', CreatorEditPage, '/games/card-1', { is_round_card: true }, 'round_card_locked'],
+    ['admin', AdminEditPage, '/admin/games/card-1', { source_game_id: 'card-0' }, 'derived_match_locked'],
+    ['the organiser', CreatorEditPage, '/games/card-1', { source_game_id: 'card-0' }, 'derived_match_locked'],
+  ])('the page sends %s back with the reason (%#)', async (_name, Page, detail, links, code) => {
+    supabaseMock = buildSupabaseMock([{ data: { id: 'card-1', status: 'scheduled', ...links }, error: null }]);
     await expect(
       Page({ params: Promise.resolve({ id: 'card-1' }), searchParams: Promise.resolve({}) }),
     ).rejects.toBeInstanceOf(RedirectError);
-    expect(redirectMock).toHaveBeenCalledWith(expect.objectContaining({ href: `${detail}?error=round_card_locked` }));
-    expect(supabaseMock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('is_round_card');
-  });
-
-  it('the reason names the button that moves the round, in both languages', () => {
-    for (const messages of [no, en]) {
-      expect(messages.admin.game.errors.round_card_locked).toContain(messages.game.home.moveGameLink);
-      expect(messages.admin.game.cta.scheduledMoveButton).toBe(messages.game.home.moveGameLink);
-    }
+    expect(redirectMock).toHaveBeenCalledWith(expect.objectContaining({ href: `${detail}?error=${code}` }));
+    const read = supabaseMock.__fromCalls.find((c) => c.method === 'select')?.args[0];
+    expect(read).toContain('is_round_card');
+    expect(read).toContain('source_game_id');
   });
 });

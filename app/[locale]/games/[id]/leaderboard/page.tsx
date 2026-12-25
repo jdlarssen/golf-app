@@ -21,6 +21,10 @@ import { LeaderboardRealtime } from './LeaderboardRealtime';
 import { RevansjeCtaProvider } from './RevansjeCta';
 import { MyScorecardCtaProvider } from './MyScorecardCta';
 import { SponsorStrip } from '@/components/SponsorStrip';
+import { isGroupScorecard } from '@/lib/games/groupScorecard';
+import { localizeGameName } from '@/lib/games/autoGameName';
+import type { AppLocale } from '@/i18n/routing';
+import { GroupCardWithoutCup } from './GroupCardWithoutCup';
 import { safeParsePrizes } from '@/lib/games/prizes';
 
 type Params = Promise<{ id: string }>;
@@ -132,8 +136,16 @@ export default async function LeaderboardPage({
   // #3174: a cup group's scorecard decides nothing, so it has no board of its
   // own: as stroke play it would crown the lowest score. The matches do, and
   // they stand on the cup page. The app does the same (`Leaderboard.tsx`).
-  if (game.is_round_card && game.tournament_id) {
-    redirect({ href: `/cup/${game.tournament_id}`, locale });
+  if (isGroupScorecard(game)) {
+    if (game.tournament_id) redirect({ href: `/cup/${game.tournament_id}`, locale });
+    return (
+      <GroupCardWithoutCup
+        gameName={localizeGameName(game.name, null, locale as AppLocale)}
+        finished={game.status === 'finished'}
+        backHref={navContext.from ?? (isParticipant || isAdmin || isCreator ? defaultBackHref : '/')}
+        scorecardHref={isParticipant ? `/games/${id}/scorecard` : null}
+      />
+    );
   }
   // Realtime on `scores` follows RLS, so a non-playing organiser gets no
   // events; the board refreshes on a timer for them, like an embed (#2202).

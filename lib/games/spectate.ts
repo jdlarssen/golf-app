@@ -2,6 +2,8 @@
 
 import 'server-only';
 import { expireGameCache } from './expireGameCache';
+import { isGroupScorecard } from './groupScorecard';
+import type { GameMode } from '@/lib/scoring/modes/types';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { getServerClient } from '@/lib/supabase/server';
 import { expectAffected } from '@/lib/supabase/affectedRows';
@@ -35,15 +37,15 @@ export async function getGameBySpectateToken(
   const admin = getAdminClient();
   const { data, error } = await admin
     .from('games')
-    .select('id, is_round_card')
+    .select('id, is_round_card, game_mode, mode_config')
     .eq('spectate_token', token)
-    .maybeSingle();
+    .maybeSingle<{ id: string; is_round_card: boolean; game_mode: GameMode; mode_config: unknown }>();
 
   if (error) {
     console.error('[getGameBySpectateToken] lookup failed', error);
     throw new Error(`getGameBySpectateToken: ${error.message}`);
   }
-  return data && !data.is_round_card ? { id: data.id } : null;
+  return data && !isGroupScorecard(data) ? { id: data.id } : null;
 }
 
 /**

@@ -131,6 +131,28 @@ beforeEach(() => {
   loadRecipientsMock.mockResolvedValue([]);
 });
 
+describe('deleteGame — a match that reads another round (#3174)', () => {
+  it.each([
+    ['admin', [{ data: { is_admin: true }, error: null }], '/admin/games/game-1'],
+    ['the organiser', [{ data: { is_admin: false }, error: null }, { data: { created_by: 'user-1' }, error: null }], '/games/game-1'],
+  ])('is refused for %s: the round is built again from the cup', async (_who, gate, detail) => {
+    supabaseMock = buildSupabaseMock([
+      ...gate,
+      { data: { id: 'game-1', name: 'Singel 1', status: 'scheduled', tournament_id: 'cup-1', source_game_id: 'card-1' }, error: null },
+      DELETED,
+    ]);
+    signIn('user-1');
+
+    const { deleteGame } = await import('./actions');
+    await expect(deleteGame(fd('game-1'))).rejects.toBeInstanceOf(RedirectError);
+
+    expect(lastRedirect()).toBe(`${detail}?error=derived_match_locked`);
+    expect(supabaseMock.__fromCalls.find((c) => String(c.args[0]).includes('prizes'))?.args[0]).toContain('source_game_id');
+    expect(deleteCalls()).toEqual([]);
+    expect(archiveForGameMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('deleteGame — admin', () => {
   it('sletter et avsluttet spill og lander i Sekretariatet med deleted-banner', async () => {
     supabaseMock = buildSupabaseMock([

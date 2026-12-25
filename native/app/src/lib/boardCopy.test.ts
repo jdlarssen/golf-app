@@ -9,6 +9,7 @@ import {
   BOARD_PATSOME_TEXT,
   BOARD_TEAM_TEXT,
   BOARD_TEXT,
+  GROUP_CARD_TEXT,
   ROUND_REPORT_APP_TEXT,
   ROUND_REPORT_TEXT,
   SIDE_PANEL_TEXT,
@@ -54,6 +55,12 @@ describe('paritet med messages/no.json', () => {
 
   it('overskriften over historien er leaderboard.roundReport.heading (#2632)', () => {
     expect(ROUND_REPORT_TEXT).toStrictEqual({ heading: source.leaderboard.roundReport.heading });
+  });
+
+  it('scorekortet uten cup har nettets setninger (#3174)', () => {
+    const { finished, noPlacing } = source.leaderboard.groupCard;
+    expect(GROUP_CARD_TEXT.finished('Gruppe 2')).toBe(finished.replace('{game}', 'Gruppe 2'));
+    expect(GROUP_CARD_TEXT.noPlacing).toBe(noPlacing);
   });
 
   it('sideturneringens etiketter er panelets', () => {

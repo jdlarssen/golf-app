@@ -7,6 +7,7 @@ import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { isTeeOffInPast } from '@/lib/games/gamePayload';
 import { isTeeOffMove, movedTeeOffIso } from '@/lib/games/moveGameChoices';
+import { cardTimeInSetup } from '@/lib/games/roundBundle';
 import { expectAffected, NoRowsAffectedError } from '@/lib/supabase/affectedRows';
 import { notifyGameMoved } from '@/lib/notifications/notifyGameMoved';
 import { resolveTimeZone } from '@/lib/format/zoneTime';
@@ -24,10 +25,11 @@ import { resolveTimeZone } from '@/lib/format/zoneTime';
  * hears the status again the evening before the new day):
  * a round that started while the page was open is not among the written rows
  * and lands on «kan ikke redigeres» (trap 2: 0 rows is a refusal, not a
- * success). The matches that read the round move in the same write (#3174); one
- * still scheduled when the round has just started gets the new time too, and
- * starts with the round anyway. The same time as before, or a round with no tee-off to move,
- * writes nothing and tells nobody (`isTeeOffMove`).
+ * success). The matches that read the round move in the same write, and are put
+ * back when the round itself had started (#3174): a refusal changes nothing. A
+ * match is never moved alone, and a card in a draft cup is moved in the cup's
+ * setup (`cardTimeInSetup`). The same time as before, or a round with no tee-off
+ * to move, writes nothing and tells nobody (`isTeeOffMove`).
  */
 export async function moveGameAction(gameId: string, formData: FormData) {
   const locale = await getLocale();
@@ -38,13 +40,22 @@ export async function moveGameAction(gameId: string, formData: FormData) {
 
   const { data: current, error: readError } = await supabase
     .from('games')
-    .select('status, scheduled_tee_off_at, timezone')
+    .select('status, scheduled_tee_off_at, timezone, is_round_card, source_game_id, tournaments(status)')
     .eq('id', gameId)
-    .maybeSingle<{ status: string; scheduled_tee_off_at: string | null; timezone: string }>();
+    .maybeSingle<{
+      status: string;
+      scheduled_tee_off_at: string | null;
+      timezone: string;
+      is_round_card: boolean;
+      source_game_id: string | null;
+      tournaments: { status: string } | null;
+    }>();
   if (readError) throw readError;
+  if (current?.source_game_id) redirect({ href: `/games/${current.source_game_id}/flytt`, locale });
   if (!current || current.status !== 'scheduled') {
     redirect({ href: `${detailBase}?error=not_editable`, locale });
   }
+  if (cardTimeInSetup(current)) redirect({ href: `${detailBase}?error=card_time_in_setup`, locale });
 
   // #3099: the day and time are on the round's clock, not the browser's.
   const teeOffAt = movedTeeOffIso(
@@ -56,7 +67,8 @@ export async function moveGameAction(gameId: string, formData: FormData) {
   // The shared guard of create and edit (#902), so the three agree.
   if (isTeeOffInPast(teeOffAt)) redirect({ href: `${movePath}?error=in_past`, locale });
   // The same time, or a round without a tee-off (nothing to move; it gets
-  // its first one in «Rediger»): no write, nobody told.
+  // its first one in «Rediger», a round card in the cup's setup): no write,
+  // nobody told.
   if (!isTeeOffMove(current.scheduled_tee_off_at, teeOffAt)) {
     redirect({ href: detailBase, locale });
   }
@@ -79,7 +91,6 @@ export async function moveGameAction(gameId: string, formData: FormData) {
         .select('id'),
       'moveGameAction',
     ).map((row) => row.id);
-    if (!movedIds.includes(gameId)) throw new NoRowsAffectedError('moveGameAction');
   } catch (err) {
     if (err instanceof NoRowsAffectedError) {
       redirect({ href: `${detailBase}?error=not_editable`, locale });
@@ -87,6 +98,21 @@ export async function moveGameAction(gameId: string, formData: FormData) {
     throw err;
   }
   for (const id of movedIds) expireGameCache(id);
+  // #3174: the round started after it was read, so only its matches were hit.
+  // A match has the time of its round (`buildFlightIndex`, cupPlanPropagation),
+  // and no evening varsel of its own, so the time is all there is to put back.
+  if (!movedIds.includes(gameId)) {
+    expectAffected(
+      await supabase
+        .from('games')
+        .update({ scheduled_tee_off_at: current.scheduled_tee_off_at })
+        .in('id', movedIds)
+        .select('id'),
+      'moveGameAction.undo',
+    );
+    for (const id of movedIds) expireGameCache(id);
+    redirect({ href: `${detailBase}?error=not_editable`, locale });
+  }
 
   let told = false;
   if (formData.get('notify') === '1') {

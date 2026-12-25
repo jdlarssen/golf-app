@@ -1782,7 +1782,7 @@ describe('buildGameFinishedRecipients', () => {
   });
 
   // #2850 (owner 12.11): a league flight of several has no placement either.
-  it.each([
+  it.each<{ game_mode: 'stableford' | 'solo_strokeplay'; mode_config: GameModeConfig }>([
     { game_mode: 'stableford' as const, mode_config: STABLEFORD_CONFIG },
     { game_mode: 'solo_strokeplay' as const, mode_config: { kind: 'solo_strokeplay', team_size: 1 } },
   ])('ligaflight på to ($game_mode): ingen plassering i mailen', async ({ game_mode, mode_config }) => {
@@ -1823,18 +1823,17 @@ describe('buildGameFinishedRecipients', () => {
 
     // #3174: nobody wins a cup group's scorecard either.
     const card = await buildGameFinishedRecipients(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      rosterClient(fixture()) as any,
+      // The double answers only the reads this function makes.
+      rosterClient(fixture()) as never,
       'game-1',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      { course_id: 'c1', ...FULL_ROUND, game_mode, mode_config: mode_config as any, is_round_card: true },
+      { course_id: 'c1', ...FULL_ROUND, game_mode, mode_config, is_round_card: true },
     );
     expect(card.map((r) => r.mode)).toEqual([undefined, undefined]);
 
     // Its cup is deleted: the flag is cleared, the team-ball holes stay.
     const orphan = await buildGameFinishedRecipients(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      rosterClient(fixture()) as any,
+      // The double answers only the reads this function makes.
+      rosterClient(fixture()) as never,
       'game-1',
       {
         course_id: 'c1',

@@ -398,6 +398,8 @@ export function describeStartRefusal(refusal: StartRoundRefusal): string {
       return 'Spillet ble ikke funnet.';
     case 'not_scheduled':
       return 'Spillet kan ikke startes (det er ikke planlagt).';
+    case 'derived_match_locked':
+      return 'Denne matchen hører til en cuprunde og starter sammen med den.';
     case 'tee_missing':
       return 'Teen mangler. Velg tee og prøv igjen.';
     case 'tee_missing_rating':

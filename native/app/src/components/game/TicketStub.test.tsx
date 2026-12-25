@@ -9,6 +9,7 @@ import { Linking } from 'react-native';
 import type { TicketStub as TicketStubModel } from '../../lib/gameTicket';
 import { PALETTES } from '../../theme';
 import { TicketStub } from './TicketStub';
+import { homeBundle } from '../../test/homeFixtures';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
 // Venterommet lytter på spillets status; ingen kanal i en render-test.
@@ -125,6 +126,28 @@ it.each<[string, TicketStubModel, string, object]>([
   const button = screen.queryByTestId('primary-cta') ?? screen.getByTestId('ticket-board');
   await fireEvent.press(button);
   expect(onNavigate).toHaveBeenCalledWith(route, params);
+});
+
+it.each([
+  ['scorekortet til en gruppe i en slettet cup: ingen dør til tavla (#3174)', { team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }] }, false],
+  ['en vanlig runde: døra står', {}, true],
+])('%s', async (_case, config, shown) => {
+  const bundle = homeBundle({ game: { gameMode: 'solo_strokeplay', modeConfig: { kind: 'solo_strokeplay', team_size: 1, ...config } }, players: [] });
+  await render(
+    <TicketStub
+      stub={{ kind: 'finished', result: null }}
+      gameId="g1"
+      courseName="Losby Golf"
+      teeOffAt={null}
+      calendarEvent={null}
+      runningTotal={null}
+      flightCta={null}
+      bundle={bundle}
+      onChanged={jest.fn()}
+      onNavigate={jest.fn()}
+    />,
+  );
+  expect(screen.queryByTestId('ticket-board') !== null).toBe(shown);
 });
 
 it('fremdriftslinja er skjult for skjermleseren; teksten over sier det samme', async () => {
