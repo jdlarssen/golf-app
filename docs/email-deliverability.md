@@ -142,8 +142,8 @@ folder for Outlook.com/Hotmail recipients (Gmail is not affected). We believe
 this is a sender-reputation issue for a young, low-volume domain rather than a
 configuration problem.
 
-Every recipient has an account with us, requested a login code, or was
-personally invited by another user. Some of our mail to account holders is not
+Every recipient has an account with us, requested a login code, was personally
+invited by another user, or wrote to us first. Some of our mail to account holders is not
 transactional: a monthly digest, a short questionnaire when a league has ended,
 and a yearly round-up notice. The digest and the questionnaire carry one-click
 unsubscribe (RFC 8058).
