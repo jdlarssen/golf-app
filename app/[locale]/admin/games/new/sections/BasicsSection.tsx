@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/Input';
 import { CARD_FIELD_ERROR, CARD_FIELD_HINT, CARD_FIELD_LABEL } from '@/components/ui/CardField';
 import type { RecentCourse } from '@/lib/wizard/recentCourseCards';
 import { RecentCoursePicker } from './RecentCoursePicker';
+import { HoleChoiceField } from './HoleChoiceField';
 import { TeeButtons } from './TeeButtons';
 import { TeeOffQuickPicks } from './TeeOffQuickPicks';
 import { TeeOffWeather } from './TeeOffWeather';
@@ -142,6 +143,13 @@ export function BasicsSection({
           onSelect={setCourseId}
           today={teeOffNow.slice(0, 10)}
         />
+        {state.holeChoiceShown && (
+          <HoleChoiceField
+            value={state.holeChoice}
+            nineHoles={state.nineHoles}
+            onChange={state.setHoleChoice}
+          />
+        )}
         <TeeButtons
           tees={availableTees}
           hasCourse={selectedCourse != null}

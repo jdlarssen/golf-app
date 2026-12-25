@@ -161,11 +161,15 @@ export function EditOverview({
   }
 
   const teeBox = state.availableTees.find((tee) => tee.id === state.teeBoxId) ?? null;
-  const courseValue = state.selectedCourse
+  const courseAndTee = state.selectedCourse
     ? teeBox
       ? t('courseValue', { course: state.selectedCourse.name, tee: teeBox.name })
       : state.selectedCourse.name
     : t('notSet');
+  // #3198: the holes are said only when the round is not all 18.
+  const courseValue = state.holesLabelKey
+    ? `${courseAndTee} · ${tBasics(state.holesLabelKey)}`
+    : courseAndTee;
 
   const allowance = hcpAllowanceInPlay(gameMode, state.shambleScoring)
     ? state.hcpAllowance === 0

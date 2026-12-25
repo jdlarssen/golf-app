@@ -9,6 +9,8 @@
  * storage and the tests all read one copy of the rule.
  */
 
+import type { HoleRange } from '../scoring/holeSegment';
+import { isHoleInRange } from './holeChoice';
 import { SIDE_CONTEST_HOLE_MAX, SIDE_CONTEST_HOLE_MIN, SIDE_CONTEST_SLOT_MAX } from './sideContest';
 
 /** One entry per slot (null = «Velg hull senere»). May be shorter than the count. */
@@ -53,4 +55,14 @@ export function withSlotHole(
   for (let i = 0; i < next.length; i += 1) if (hole !== null && next[i] === hole) next[i] = null;
   next[position - 1] = hole;
   return next;
+}
+
+/**
+ * The slots after the round's holes changed (#3198): a hole the round no longer
+ * plays goes back to «Velg hull senere». The same array when nothing changed.
+ */
+export function slotHolesWithin(holes: (number | null)[], range: HoleRange): (number | null)[] {
+  return holes.some((hole) => hole !== null && !isHoleInRange(hole, range))
+    ? holes.map((hole) => (hole !== null && isHoleInRange(hole, range) ? hole : null))
+    : holes;
 }

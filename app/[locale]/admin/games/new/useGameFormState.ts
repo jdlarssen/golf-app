@@ -15,7 +15,7 @@ import { isStablefordFamily, type GameMode } from '@/lib/scoring/modes/types';
 import { settlementUnitKeyFor } from '@/lib/scoring/settlement';
 import { hcpAllowanceInPlay } from '@/lib/games/hcpAllowance';
 import { guestOnlyRoster } from '@/lib/games/guestOnlyRoster';
-import { normalizeSlotHoles, withSlotHole } from '@/lib/games/sideSlotHoles';
+import { normalizeSlotHoles, slotHolesWithin, withSlotHole } from '@/lib/games/sideSlotHoles';
 import { clampMinTeeShots, type MinTeeShots } from '@/lib/games/teeShots';
 import { ambroseDefaultPct, defaultFloridaHandicapPct } from '@/lib/scoring';
 import type { TeamSize } from './TeamSizeSelector';
@@ -226,6 +226,17 @@ export function cryptoShuffle<T>(input: T[]): T[] {
 import type { Intent } from '@/lib/wizard/intent';
 import { isValidClubChoice, startClubId } from '@/lib/wizard/clubChoice';
 import type { StartType } from '@/lib/games/startType';
+import {
+  DEFAULT_HOLE_CHOICE,
+  fitHoleChoice,
+  holeChoiceLabelKey,
+  holeRangeUnder,
+  modeHasHoleChoice,
+  newRoundHoles,
+  type HoleChoice,
+  type HoleRule,
+} from '@/lib/games/holeChoice';
+import { isFullRound } from '@/lib/scoring/holeSegment';
 import { fitsPlayerCount as fitsPlayerCountFn, organizerCapBounds } from '@/lib/wizard/fitsPlayerCount';
 import { isPlausibleInviteEmail, normalizeInviteEmail } from '@/lib/games/inviteEmail';
 
@@ -459,6 +470,10 @@ export function useGameFormState({
   // #2258: «Shotgun-start» by the tee-off. Persisted as games.start_type.
   const [startType, setStartType] = useState<StartType>(
     initialValues?.start_type ?? 'first_tee',
+  );
+  // #3198: «Hull». Persisted as games.hole_from/hole_to/hole_segment.
+  const [holeChoiceState, setHoleChoice] = useState<HoleChoice>(
+    initialValues?.hole_rule?.kind === 'choice' ? initialValues.hole_rule.choice : DEFAULT_HOLE_CHOICE,
   );
   // Hydration-safe mount flag (#928). `canPublish` is SSR-rendered into `disabled`
   // on buttons; calling Date.now() during render would cause a hydration mismatch on
@@ -1373,6 +1388,32 @@ export function useGameFormState({
     [courses, courseId],
   );
 
+  // #3198: the choice follows the format and the course, whichever way they
+  // changed (a tap, the player count, a restored draft, `?bane=`): a format
+  // without the choice is all 18, and so is «Siste ni» on a nine-hole course.
+  // Set while rendering, so no step and no save sees the old one; it is only
+  // done when the value changes, so it settles in one extra pass.
+  const nineHoles = selectedCourse?.nineHoles ?? false;
+  const holeChoice = fitHoleChoice(holeChoiceState, { mode: gameMode, nineHoles });
+  if (holeChoice !== holeChoiceState) setHoleChoice(holeChoice);
+  // A cup match made here is all 18, and a stored cup day keeps its stretch:
+  // no choice is shown for either. The server judges the same (`holeRule`).
+  const holeRuleSource =
+    initialValues?.hole_rule ?? newRoundHoles({ tournamentId: initialValues?.tournament_id });
+  const holeRule: HoleRule =
+    holeRuleSource.kind === 'choice' ? { kind: 'choice', choice: holeChoice } : holeRuleSource;
+  const holeRange = holeRangeUnder(holeRule, gameMode);
+  const holeChoiceShown =
+    holeRule.kind === 'choice' && modeHasHoleChoice(gameMode) && selectedCourse !== null;
+  // «Første ni» for the summaries, null when the round is all 18.
+  const holesLabelKey =
+    holeChoiceShown && !isFullRound(holeRange) ? holeChoiceLabelKey(holeChoice, nineHoles) : null;
+  // A side hole the round no longer plays goes back to «Velg hull senere».
+  const ldHolesInRange = slotHolesWithin(sideLdHoles, holeRange);
+  if (ldHolesInRange !== sideLdHoles) setSideLdHoles(ldHolesInRange);
+  const ctpHolesInRange = slotHolesWithin(sideCtpHoles, holeRange);
+  if (ctpHolesInRange !== sideCtpHoles) setSideCtpHoles(ctpHolesInRange);
+
   // Filtrert spiller-liste — case-insensitive substring-match på
   // navn/nickname/email. Vi ekskluderer ALLEREDE-valgte fra listen siden
   // de står som chips ovenfor. Tom query = alle ikke-valgte. `useMemo`
@@ -2256,6 +2297,14 @@ export function useGameFormState({
     startGroups,
     startType,
     setStartType,
+    // #3198
+    holeChoice,
+    setHoleChoice,
+    holeRule,
+    holeRange,
+    holeChoiceShown,
+    holesLabelKey,
+    nineHoles,
     playerSearch,
     setPlayerSearch,
     inviteEmails,

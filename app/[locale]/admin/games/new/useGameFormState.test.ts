@@ -3380,3 +3380,80 @@ describe('the tee-off clock\'s zone (#3099)', () => {
     }
   });
 });
+
+describe('useGameFormState — «Hull» (#3198)', () => {
+  const WITH_NINE: CourseOption[] = [
+    ...COURSES,
+    { ...COURSES[0]!, id: 'course-nine', name: 'Ni', nineHoles: true },
+  ];
+  const setup = (initialValues: Parameters<typeof useGameFormState>[0]['initialValues'] = {}) =>
+    renderHook(() =>
+      useGameFormState({
+        players: PLAYERS,
+        courses: WITH_NINE,
+        initialValues: { game_mode: 'singles_matchplay', course_id: 'course-a', ...initialValues },
+      }),
+    ).result;
+
+  it('a match on a chosen course has the choice, and starts on all 18', () => {
+    const state = setup();
+    expect(state.current.holeChoiceShown).toBe(true);
+    expect(state.current.holeChoice).toBe('full');
+    expect(state.current.holesLabelKey).toBeNull();
+  });
+
+  it('is not shown before a course is chosen, for another format, or for a cup match', () => {
+    expect(setup({ course_id: undefined }).current.holeChoiceShown).toBe(false);
+    expect(setup({ game_mode: 'best_ball' }).current.holeChoiceShown).toBe(false);
+    expect(setup({ tournament_id: 'cup-1' }).current.holeChoiceShown).toBe(false);
+  });
+
+  it('a switch to stableford is all 18, and stays so when the match comes back', () => {
+    const state = setup();
+    act(() => state.current.setHoleChoice('front9'));
+    expect(state.current.holesLabelKey).toBe('holesFront');
+    act(() => state.current.handleModeChange('stableford'));
+    expect(state.current.holeRange).toEqual({ from: 1, to: 18 });
+    act(() => state.current.handleModeChange('singles_matchplay'));
+    expect(state.current.holeChoice).toBe('full');
+  });
+
+  it('a nine-hole course takes «Siste ni» back to all 18 and keeps «Første ni»', () => {
+    const state = setup();
+    act(() => state.current.setHoleChoice('back9'));
+    act(() => state.current.setCourseId('course-nine'));
+    expect(state.current.holeChoice).toBe('full');
+    act(() => state.current.setHoleChoice('front9'));
+    expect(state.current.holesLabelKey).toBe('holesNine');
+    act(() => state.current.setCourseId('course-a'));
+    expect(state.current.holeChoice).toBe('front9');
+  });
+
+  it('a side hole outside the choice is taken away, the others stand', () => {
+    const state = setup({ side_tournament_enabled: true, side_ld_count: 1, side_ctp_count: 1 });
+    act(() => {
+      state.current.setSideLdHole(1, 14);
+      state.current.setSideCtpHole(1, 7);
+    });
+    act(() => state.current.setHoleChoice('front9'));
+    expect(state.current.sideLdHoles).toEqual([null]);
+    expect(state.current.sideCtpHoles).toEqual([7]);
+  });
+
+  it('a stored cup day keeps its stretch and its side holes', () => {
+    const state = setup({
+      hole_rule: { kind: 'fixed', range: { from: 10, to: 18 } },
+      side_ld_holes: [12],
+    });
+    expect(state.current.holeChoiceShown).toBe(false);
+    expect(state.current.holeRange).toEqual({ from: 10, to: 18 });
+    expect(state.current.sideLdHoles).toEqual([12]);
+  });
+
+  it('the choice is in the wizard draft and comes back from it', () => {
+    const state = setup();
+    act(() => state.current.setHoleChoice('back9'));
+    const draft = wizardDraftFromState({ state: state.current, nameTouched: false });
+    expect(setup(draft.values).current.holeChoice).toBe('back9');
+  });
+});

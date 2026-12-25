@@ -35,6 +35,7 @@ import type { Intent } from '@/lib/wizard/intent';
 import { safeInternalPath } from '@/lib/url/safeInternalPath';
 import { WIZARD_DRAFT_KEY_PREFIX, clearAllWizardDrafts } from '@/lib/wizard/draftKeys';
 import { prizeListFromDraft } from '@/lib/games/prizes';
+import { DEFAULT_HOLE_CHOICE } from '@/lib/games/holeChoice';
 import { asMinTeeShots } from '@/lib/games/teeShots';
 import type { CourseOption, InitialValues, PlayerOption } from './GameForm';
 import type { GameFormState } from './useGameFormState';
@@ -68,6 +69,7 @@ export type PersistedInitialValues = Pick<
   | 'repeat_weekly'
   | 'evening_reminder'
   | 'start_type'
+  | 'hole_rule'
   | 'tee_interval_minutes'
   | 'team_names'
   | 'hcp_allowance_pct'
@@ -262,6 +264,13 @@ export function wizardDraftFromState({
       // WIZARD_DRAFT_VERSION stays.
       evening_reminder: state.eveningReminder ? undefined : false,
       start_type: state.startType,
+      // #3198: optional, so an older draft without it is all 18, and
+      // WIZARD_DRAFT_VERSION stays. A kept stretch is the stored row's, never
+      // the draft's.
+      hole_rule:
+        state.holeRule.kind === 'choice' && state.holeRule.choice !== DEFAULT_HOLE_CHOICE
+          ? state.holeRule
+          : undefined,
       // #2451: optional, so an older draft without it starts on the default
       // (10), and WIZARD_DRAFT_VERSION stays.
       tee_interval_minutes: state.teeIntervalMinutes,

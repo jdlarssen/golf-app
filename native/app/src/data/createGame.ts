@@ -56,6 +56,7 @@ import {
   teeOffZoneFromForm,
   type GameValidationErrorCode,
 } from '../../../../lib/games/gamePayload';
+import { holeColumns } from '../../../../lib/games/holeChoice';
 import { parseSideTournamentFromFormData } from '../../../../lib/games/sideTournamentPayload';
 import { stampNewGameModeConfig } from '../../../../lib/games/modeConfigEdit';
 import { isMatchplayFamily } from '../../../../lib/scoring/modes/types';
@@ -620,7 +621,7 @@ export async function publishGame(
     return failed('signup_deadline_after_tee_off');
   }
 
-  const sideResult = parseSideTournamentFromFormData(asSharedFormData(form));
+  const sideResult = parseSideTournamentFromFormData(asSharedFormData(form), payload.hole_range);
   if (!sideResult.ok) return failed(sideResult.errorCode);
   const side = sideResult.payload;
 
@@ -659,6 +660,9 @@ export async function publishGame(
     evening_reminder: payload.evening_reminder,
     // #3097 PR 4: «Shotgun-start» (#2258), fra den delte byggeren.
     start_type: payload.start_type,
+    // #3198: «Hull». Alle tre kolonnene: et nytt forsøk er en UPDATE, og den får
+    // ingen hjelp av triggeren i 0274.
+    ...holeColumns(payload.hole_range),
     // #3097 PR 5: minuttene mellom flightene (#2451). `null` for et format som
     // går ut samlet, fra den delte byggeren som nettets `actions.ts`.
     tee_interval_minutes: payload.tee_interval_minutes,

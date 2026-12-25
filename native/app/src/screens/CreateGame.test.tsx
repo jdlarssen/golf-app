@@ -1789,6 +1789,42 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
     expect(screen.getByTestId('create-tee-tee-1').props.accessibilityState).toMatchObject({ selected: true });
   });
 
+  it('«Hull» i en match: valget står på «Klar?» og i utkastet, og et annet format har det ikke (#3198)', async () => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      entry('stableford', 'Stableford', true),
+      entry('singles_matchplay', 'Matchplay'),
+    ]);
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
+    await renderWizard();
+    await screen.findByTestId('create-format-stableford');
+    await setCount(2);
+    await fireEvent.press(screen.getByTestId('create-format-singles_matchplay'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    // Uten bane er det ingenting å velge.
+    expect(screen.queryByTestId('create-holes')).toBeNull();
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-holes-back9'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-player-p2'));
+    await assignTeam('me', 1);
+    await assignTeam('p2', 2);
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.getByTestId('ready-row-holes')).toHaveTextContent(rowPart('Hull', 'Siste ni'));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    await waitFor(() => expect(publishGameMock).toHaveBeenCalled());
+    expect(publishGameMock.mock.calls.at(-1)![0]).toMatchObject({ holeChoice: 'back9' });
+    publishGameMock.mockClear();
+
+    // Et format uten valget viser det ikke, selv om banen står valgt.
+    await fireEvent.press(screen.getByTestId('ready-row-format'));
+    await fireEvent.press(screen.getByTestId('create-format-change'));
+    await fireEvent.press(screen.getByTestId('create-format-stableford'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.queryByTestId('create-holes')).toBeNull();
+    expect(screen.getByTestId('create-course-value')).toHaveTextContent('Losby Golfklubb');
+  });
+
   it('«Shotgun-start» og «Nå» havner i utkastet, og «Klar?» sier «Nå, når du publiserer»', async () => {
     publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
     await renderWizard();

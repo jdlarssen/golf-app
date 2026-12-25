@@ -204,3 +204,20 @@ describe('buildRevansjeInitialValues — likt oppsett som forrige gang (#3002)',
     expect(buildRevansjeInitialValues(patsome({ fourball_allowance_pct: 85 }), [player()]).patsome_fourball_allowance_pct).toBe(85);
   });
 });
+
+describe('buildRevansjeInitialValues — hull (#3198)', () => {
+  const match = {
+    game_mode: 'singles_matchplay',
+    mode_config: { kind: 'singles_matchplay', team_size: 1, teams_count: 2 } as GameModeConfig,
+  } as const;
+
+  it('en match over siste ni gir en revansje over siste ni', () => {
+    const result = buildRevansjeInitialValues(baseGame({ ...match, hole_from: 10, hole_to: 18 }), [player()]);
+    expect(result.hole_rule).toEqual({ kind: 'choice', choice: 'back9' });
+  });
+
+  it('et strekk som ikke kan velges, følger ikke med', () => {
+    const result = buildRevansjeInitialValues(baseGame({ hole_from: 10, hole_to: 18 }), [player()]);
+    expect(result.hole_rule).toBeUndefined();
+  });
+});
