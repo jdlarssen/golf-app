@@ -130,6 +130,21 @@ describe('kapteinen', () => {
     expect(screen.queryByTestId('team-page-row-r-Ola-swap')).toBeNull();
   });
 
+  it('#3192: et lag arrangøren har avslått, kan ikke endres, og siden sier det', async () => {
+    show(
+      captainView({
+        myStatus: 'rejected',
+        captain: { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status: 'rejected' },
+        members: [member('Per', 'rejected')],
+      }),
+    );
+    await renderPage();
+    expect(screen.getByTestId('team-page-meta')).toHaveTextContent('Onsdagsgolfen · laget er ikke påmeldt');
+    expect(screen.queryByTestId('team-page-row-r-Per-swap')).toBeNull();
+    expect(screen.queryByTestId('team-page-free-0-pick')).toBeNull();
+    expect(screen.queryByTestId('team-page-note')).toBeNull();
+  });
+
   it('en gjest kan ikke få kapteinsrollen', async () => {
     show(captainView({ members: [member('Gjest', 'approved', true)] }));
     await renderPage();
