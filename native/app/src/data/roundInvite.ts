@@ -253,6 +253,8 @@ export type TeamSignupRefusal =
   | 'mode_does_not_support_teams'
   | 'profile_incomplete'
   | 'rate_limited'
+  /** #3192: svaret på laget kom for sent; forespørselen er alt avgjort. */
+  | 'not_pending'
   /** #3019: ordfilteret i 0259 sa nei til lagnavnet. */
   | 'blocked_word';
 
@@ -278,6 +280,7 @@ const TEAM_REFUSALS: Record<TeamSignupRefusal, true> = {
   mode_does_not_support_teams: true,
   profile_incomplete: true,
   rate_limited: true,
+  not_pending: true,
   blocked_word: true,
 };
 
