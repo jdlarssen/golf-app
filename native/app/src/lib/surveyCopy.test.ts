@@ -57,7 +57,7 @@ it('fristen er dagen i Norge, uansett telefonens klokke', () => {
   expect(surveyCardBody(12, closesAt)).toBe(
     '12 spørsmål om ligaen og Tørny. Det tar omtrent 3 minutter. Du kan svare til 11. april.',
   );
-  expect(surveyClosedBody(closesAt)).toBe('Fristen gikk ut 11. april.');
+  expect(surveyClosedBody(closesAt)).toBe('Det stengte 11. april.');
 });
 
 it('et mislykket forsøk sier at svarene ikke er lagret', () => {
