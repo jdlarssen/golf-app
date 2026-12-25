@@ -51,6 +51,22 @@ export type MiniCupConfig = {
   par_strokes?: 'difference';
 };
 
+/**
+ * The keys the reader knows, at each level. A setup with any other key is from
+ * after this build's time, so `readMiniCupConfig` refuses it whole. A new key or
+ * stamp goes in here in the same change that starts writing it.
+ */
+const CONFIG_KEYS: readonly string[] = [
+  'kind',
+  'team_size',
+  'teams_count',
+  'tie',
+  'matches',
+  'match_strokes',
+  'par_strokes',
+] satisfies (keyof MiniCupConfig)[];
+const MATCH_KEYS: readonly string[] = ['id', 'from', 'to', 'sides'] satisfies (keyof MiniCupMatch)[];
+
 /** The three ways four seats can meet in two semifinals. The first is the default. */
 export const MINI_CUP_PAIRINGS = ['12-34', '13-24', '14-23'] as const;
 export type MiniCupPairing = (typeof MINI_CUP_PAIRINGS)[number];
@@ -123,15 +139,18 @@ export function isMiniCupSeat(seat: number): boolean {
  *
  * The first version takes one shape only: the four matches above, on holes
  * 1–9 and 10–18, where the semifinals seat 1–4 once each. Which seats meet,
- * and on which side, is free. The object comes back as it was given, with the
- * stamps a new game carries.
+ * and on which side, is free. A key, a rule or a stamp it does not know is
+ * refused too, so an older app build says that it does not know the setup
+ * instead of showing a wrong result. The object comes back as it was given,
+ * with the stamps a new game carries.
  */
 export function readMiniCupConfig(raw: unknown): MiniCupConfig | null {
-  if (!isRecord(raw)) return null;
+  if (!isRecord(raw) || !hasOnlyKeys(raw, CONFIG_KEYS)) return null;
   if (raw.kind !== 'mini_cup' || raw.team_size !== 1 || raw.teams_count !== MINI_CUP_PLAYERS) {
     return null;
   }
   if (!(MINI_CUP_TIE_RULES as readonly unknown[]).includes(raw.tie)) return null;
+  if (!isKnownStamp(raw.match_strokes) || !isKnownStamp(raw.par_strokes)) return null;
 
   const matches = raw.matches;
   const shape = buildMiniCupConfig().matches;
@@ -140,13 +159,14 @@ export function readMiniCupConfig(raw: unknown): MiniCupConfig | null {
   const seats: unknown[] = [];
   for (const [i, expected] of shape.entries()) {
     const match: unknown = matches[i];
-    if (!isRecord(match) || !Array.isArray(match.sides) || match.sides.length !== 2) return null;
+    if (!isRecord(match) || !hasOnlyKeys(match, MATCH_KEYS)) return null;
+    if (!Array.isArray(match.sides) || match.sides.length !== 2) return null;
     if (match.id !== expected.id || match.from !== expected.from || match.to !== expected.to) {
       return null;
     }
     for (const [s, expectedSide] of expected.sides.entries()) {
       const side: unknown = match.sides[s];
-      if (!isRecord(side)) return null;
+      if (!isRecord(side) || !hasOnlyKeys(side, Object.keys(expectedSide))) return null;
       if ('seat' in expectedSide) seats.push(side.seat);
       else if (!sameSource(side, expectedSide)) return null;
     }
@@ -161,6 +181,15 @@ function seatsOf(match: MiniCupMatch): number[] {
 
 function sameSource(side: Record<string, unknown>, expected: MatchSideRef): boolean {
   return Object.entries(expected).every(([key, id]) => side[key] === id);
+}
+
+function hasOnlyKeys(value: Record<string, unknown>, known: readonly string[]): boolean {
+  return Object.keys(value).every((key) => known.includes(key));
+}
+
+/** A stamp is left out on an old game, and has one value on a new one. */
+function isKnownStamp(value: unknown): boolean {
+  return value === undefined || value === 'difference';
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
