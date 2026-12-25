@@ -121,7 +121,7 @@ import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { ChevronRightIcon } from '@/components/icons';
 import { playerName } from '@/lib/names/playerName';
 import { embedSnippetHeight } from '@/lib/embed/embedHeight';
-import { holeRangeForGame } from '@/lib/scoring/holeSegment';
+import { holeRangeForGame, isFullRound } from '@/lib/scoring/holeSegment';
 
 /**
  * Audit 2026-11-20: the page's one uncached games read (see the Promise.all
@@ -610,6 +610,7 @@ export default async function GameHomePage({
   // Resolve this player's rating-set from that tee. Drives Par/Slope/CR
   // surfacing in both the scheduled-state hero and the active-state info-card.
   const playerRating = myTee ? getRatingForGender(myTee, me.tee_gender) : null;
+  const fullRound = isFullRound(holeRangeForGame(game));
 
   // #640 item 1: DIN INFO showed «Banehandicap —» for a beat right after an
   // auto-start — startScheduledGame had frozen course_handicap, but the cache
@@ -1017,8 +1018,9 @@ export default async function GameHomePage({
               {teeBox && (
                 <p className="mt-1 text-xs text-muted">
                   {t('holeCount', { count: holeCountForRange(holeRangeForGame(game)) })}
-                  {playerRating ? ` · Par ${playerRating.par}` : ''}
-                  {teeBox.length_meters
+                  {/* #3198: the tee's par and length are for 18 holes. */}
+                  {fullRound && playerRating ? ` · Par ${playerRating.par}` : ''}
+                  {fullRound && teeBox.length_meters
                     ? ` · ${formatLengthMeters(teeBox.length_meters, locale)} m`
                     : ''}
                 </p>

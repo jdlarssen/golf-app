@@ -518,6 +518,24 @@ describe('rival-regnskapet', () => {
     });
   });
 
+  it('counts a match over nine holes as a win, never as the best round (#3198)', () => {
+    const nine = holes().slice(9);
+    const won: ResultSummary = { kind: 'matchplay', outcome: 'win', margin: '3&2' };
+    const match = () =>
+      game({
+        gameMode: 'singles_matchplay',
+        players: [
+          player(ME, { holes: nine, resultSummary: won }),
+          player('user-rival', { holes: nine, resultSummary: { kind: 'matchplay', outcome: 'loss', margin: '3&2' } }),
+        ],
+      });
+    const facts = build([...threeRounds(), match(), match(), match()]);
+    expect(facts.rounds).toBe(6);
+    // 36 strokes over nine holes would beat 72 if it counted as a round.
+    expect(facts.personal?.bestRound?.brutto).toBe(72);
+    expect(facts.personal?.rival).toMatchObject({ decided: 3, wins: 3, losses: 0 });
+  });
+
   it('never measures a placement against a matchplay outcome', () => {
     const rounds = [
       game({

@@ -155,7 +155,7 @@ export async function PrimaryCtaSection({
   // so the read only runs once I have delivered.
   const flightCardCount =
     state === 'submitted_pending_approval' || state === 'submitted_approved'
-      ? await countFlightCards(gameId, currentUserId, gameMode, modeConfig, holeRange)
+      ? await countFlightCards(gameId, currentUserId, gameMode, modeConfig, holeRange, tournamentId)
       : 0;
 
   return (
@@ -183,6 +183,7 @@ async function countFlightCards(
   gameMode: GameMode,
   modeConfig: GameModeConfig,
   holeRange: HoleRange,
+  tournamentId: string | null,
 ): Promise<number> {
   try {
     const cards = await loadFlightDeliveryCards(gameId, userId, {
@@ -190,6 +191,7 @@ async function countFlightCards(
       mode_config: modeConfig,
       hole_from: holeRange.from,
       hole_to: holeRange.to,
+      tournament_id: tournamentId,
       // Derived games never render this section (see the prop doc above).
       source_game_id: null,
     });

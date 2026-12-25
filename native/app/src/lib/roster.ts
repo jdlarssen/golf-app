@@ -198,7 +198,7 @@ export function canApproveOnBehalf(
  */
 export function flightDeliveryFor(
   bundle: {
-    game: Pick<BundleGame, 'gameMode' | 'modeConfig' | 'holeRange' | 'sourceGameId'>;
+    game: Pick<BundleGame, 'gameMode' | 'modeConfig' | 'holeRange' | 'tournamentId' | 'sourceGameId'>;
     players: readonly BundlePlayer[];
   },
   scores: readonly LocalScore[],
@@ -229,6 +229,7 @@ export function flightDeliveryFor(
         mode_config: bundle.game.modeConfig,
         hole_from: bundle.game.holeRange.from,
         hole_to: bundle.game.holeRange.to,
+        tournament_id: bundle.game.tournamentId,
         source_game_id: bundle.game.sourceGameId,
       },
     }),
