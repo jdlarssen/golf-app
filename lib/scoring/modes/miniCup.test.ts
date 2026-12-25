@@ -265,10 +265,13 @@ describe('slagene følger matchen hullet hører til', () => {
   });
 
   it('forskjellen i par følger de ni hullene matchen går over', () => {
-    // Two women's par strokes on the front nine, none on the back.
+    // The women's par is one higher on holes 10 and 11 only, so the semifinal
+    // gives nothing. Odd stroke indexes on the front nine and even on the back:
+    // two strokes counted over all 18 holes would show on hole 1.
     const holes = FLAT.map((h) => ({
       ...h,
-      parByGender: { mens: 4, ladies: h.number <= 2 ? 5 : 4, juniors: 4 },
+      strokeIndex: h.number <= 9 ? h.number * 2 - 1 : (h.number - 9) * 2,
+      parByGender: { mens: 4, ladies: h.number === 10 || h.number === 11 ? 5 : 4, juniors: 4 },
     }));
     const result = computeMiniCup(config(), {
       players: [
@@ -280,9 +283,51 @@ describe('slagene følger matchen hullet hører til', () => {
       holes,
       scores: scoresOf({ a: FOURS, b: FIVES, c: FOURS, d: FIVES }),
     });
-    expect(miniCupStrokesOnHole(result, 'a', 2)).toBe(1);
-    expect(miniCupStrokesOnHole(result, 'a', 3)).toBe(0);
-    expect(miniCupStrokesOnHole(result, 'a', 10)).toBe(0);
+    expect(miniCupStrokesOnHole(result, 'a', 1)).toBe(0);
+    expect(miniCupStrokesOnHole(result, 'a', 2)).toBe(0);
+    // Two strokes in the final, on index 1 and 2: hole 1 is not in the match.
+    expect(matchOf(result, 'final').sides[0]).toBe('a');
+    expect(miniCupStrokesOnHole(result, 'a', 10)).toBe(1);
+    expect(miniCupStrokesOnHole(result, 'a', 11)).toBe(0);
+  });
+});
+
+describe('en match som mangler hull', () => {
+  const finished = scoresOf({
+    a: [...FOURS, ...FOURS],
+    b: [...FIVES, ...FIVES],
+    c: [...FOURS, ...FIVES],
+    d: [...FIVES, ...FOURS],
+  });
+  const on = (holes: ScoringHole[]) =>
+    computeMiniCup(config(), {
+      players: ['a', 'b', 'c', 'd'].map((id, i) => player(id, i + 1, i)),
+      holes,
+      scores: finished,
+    });
+  const undecided = { status: 'playing', winnerUserId: null, loserUserId: null, decision: null };
+
+  it('uten hull i det hele tatt: ingen vinner', () => {
+    const result = on([]);
+    expect(matchOf(result, 'sf1')).toMatchObject({ ...undecided, match: { result: null } });
+    expect(matchOf(result, 'final').status).toBe('waiting');
+    expect(ranks(result)).toEqual({ a: null, b: null, c: null, d: null });
+  });
+
+  it('ett hull for lite på siste ni: semifinalene gjelder, finalene får ikke noe resultat', () => {
+    const result = on(FLAT.slice(0, 17));
+    expect(matchOf(result, 'sf1')).toMatchObject({ status: 'decided', winnerUserId: 'a' });
+    expect(matchOf(result, 'final')).toMatchObject({ ...undecided, match: { result: null } });
+    expect(matchOf(result, 'bronze')).toMatchObject(undecided);
+  });
+});
+
+describe('et oppsett uten slagstempelet', () => {
+  it('gir ingen matcher, aldri fullt handicap', () => {
+    const unstamped: Record<string, unknown> = { ...config() };
+    delete unstamped.match_strokes;
+    const result = computeMiniCup(unstamped, { players: FRIENDS, holes: HOLES, scores: scoresOf(CARDS) });
+    expect(result.matches).toEqual([]);
   });
 });
 
