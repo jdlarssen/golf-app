@@ -23,12 +23,13 @@ export default async function LigaDetailPage({
   const { id } = await params;
   const sp = await searchParams;
   const supabase = await getServerClient();
-  const { userId } = await requireAdminOrClubAdminOfLeague(supabase, id);
+  const { userId, isAdmin } = await requireAdminOrClubAdminOfLeague(supabase, id);
   return (
     <LigaManagement
       leagueId={id}
       userId={userId}
       variant="admin"
+      withSurvey={isAdmin}
       statusCode={first(sp.status)}
     />
   );

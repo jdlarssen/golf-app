@@ -222,11 +222,14 @@ export async function LigaManagement({
   leagueId,
   userId,
   variant,
+  withSurvey = false,
   statusCode,
 }: {
   leagueId: string;
   userId: string;
   variant: LigaManagementVariant;
+  /** #3044: link to the questionnaire. Only the global admin gets in there, and club admins may use this door too. */
+  withSurvey?: boolean;
   /** `?status=` from the route — the receipt after a confirmed removal (#2244). */
   statusCode?: string;
 }) {
@@ -361,7 +364,7 @@ export async function LigaManagement({
             <dd className="tabular-nums text-text font-medium">{participants.length}</dd>
           </div>
         </dl>
-        <LeagueLinks leagueId={leagueId} withSurvey={variant === 'admin' && status !== 'draft'} t={t} />
+        <LeagueLinks leagueId={leagueId} withSurvey={withSurvey && status !== 'draft'} t={t} />
       </Card>
 
       {/* Status-handlinger */}
