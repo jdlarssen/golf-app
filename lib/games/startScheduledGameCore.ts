@@ -556,10 +556,11 @@ export async function startScheduledGameCore(
  *
  * It never throws, and it runs only here: the round has already started, and
  * rolling the start back over these requests would be worse. Nothing runs it
- * again. If the first write fails, no request changes, and the result is empty.
- * If the second fails, the approved teammates of an expired captain stay
- * approved without a notice, and those already turned down are still returned.
- * Both failures are logged.
+ * again. If the first write is refused, no request changes, and the result is
+ * empty. If the second is refused, the teammates of an expired captain stay
+ * open without a notice, and those already turned down are still returned. If
+ * an answer is lost on the way, the requests may be closed without a notice.
+ * Every failure is logged.
  *
  * RLS: the writes are legal for the organiser too, not just service-role — the
  * `game_reg_requests admin update` policy (0092) allows
@@ -598,7 +599,8 @@ async function autoRejectPendingSignups(
         .from('game_registration_requests')
         .update(expiry)
         .in('team_request_id', captainIds)
-        .eq('status', 'approved');
+        // `pending` too: a teammate added after the first write.
+        .in('status', ['pending', 'approved']);
       if (rosterUserIds.size > 0) {
         mates = mates.not('user_id', 'in', `(${[...rosterUserIds].join(',')})`);
       }
