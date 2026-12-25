@@ -192,14 +192,20 @@ function matchLine(
   return { ...line, status: 'decided', match, winnerUserId, loserUserId, decision };
 }
 
-/** The match as the singles engine scores it, with the same stamps as a singles game. */
+/**
+ * The match as the singles engine scores it, with the same stamps as a singles
+ * game. A match that does not have all its holes gets no result: the singles
+ * engine calls a match with no holes left all square, and the tie rule would
+ * then name a winner nobody played for.
+ */
 function playSingles(
   config: MiniCupConfig,
   setup: MiniCupMatch,
   sides: [string, string],
   input: MiniCupInput,
 ): SinglesMatchplayResult {
-  return computeSingles({
+  const holes = holesForRange(input.holes, setup);
+  const match = computeSingles({
     game: {
       id: setup.id,
       game_mode: 'singles_matchplay',
@@ -207,16 +213,17 @@ function playSingles(
         kind: 'singles_matchplay',
         team_size: 1,
         teams_count: 2,
-        ...(config.match_strokes ? { match_strokes: config.match_strokes } : {}),
+        match_strokes: config.match_strokes,
         ...(config.par_strokes ? { par_strokes: config.par_strokes } : {}),
       },
     },
     players: input.players
       .filter((p) => sides.includes(p.userId))
       .map((p) => ({ ...p, teamNumber: sides.indexOf(p.userId) + 1 })),
-    holes: holesForRange(input.holes, setup),
+    holes,
     scores: input.scores,
   });
+  return holes.length < setup.to - setup.from + 1 ? { ...match, result: null } : match;
 }
 
 interface TieBreak {

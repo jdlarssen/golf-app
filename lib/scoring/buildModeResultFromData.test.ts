@@ -185,7 +185,13 @@ describe('buildModeResultFromData', () => {
       hole_to: 18,
       source_game_id: null,
     };
-    const seated = (id: string, seat: number) => ({ ...player(id, seat), flight_number: 1 });
+    // The finalists are 9 apart, which gives no stroke on holes 10–18. On the
+    // full handicap p1 would get one on every hole there, and halve the final.
+    const seated = (id: string, seat: number) => ({
+      ...player(id, seat),
+      flight_number: 1,
+      course_handicap: seat <= 2 ? 18 : 9,
+    });
     // Seat 1 beats 2 and 3 beats 4 on the front nine; 3 beats 1 and 2 beats 4 on the back.
     const card = (id: string, front: number, back: number) =>
       HOLES_18.map((h) => scoreRow(id, h.hole_number, h.hole_number <= 9 ? front : back));
@@ -204,6 +210,7 @@ describe('buildModeResultFromData', () => {
       ['final', 'p3'],
       ['bronze', 'p2'],
     ]);
+    expect(result.matches[2].match?.result?.formatted).toBe('5&4');
     expect(result.players.map((p) => p.userId)).toEqual(['p3', 'p1', 'p2', 'p4']);
   });
 });
