@@ -277,6 +277,6 @@ describe('SyncBanner — konflikt-varsel', () => {
     }]);
     render(<SyncBanner gameId="g1" />);
 
-    expect(screen.getByText(/^Hull 7 er låst fordi laget har levert, så slaget kom ikke med\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Hull 7: Laget har levert, så slaget kom ikke med\./)).toBeInTheDocument();
   });
 });
