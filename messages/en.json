@@ -8967,7 +8967,9 @@
     "errors": {
       "required": "Choose an answer before you go on.",
       "failed": "Your answers were not saved. Try again.",
-      "signed_out": "You are signed out, and your answers have not been sent. Sign in and they will still be here."
+      "signed_out": "You are signed out, and your answers have not been sent. Sign in and they will still be here.",
+      "closed": "Your answers were not saved, because the questionnaire is closed.",
+      "not_participant": "Your answers were not saved, because you can no longer answer this questionnaire."
     },
     "receipt": {
       "title": "Thanks for your answers!",
@@ -9049,7 +9051,10 @@
       "soon": "The questionnaire closed just now. Reload the page in a minute to see whether enough have answered.",
       "few": "The answers are not shown when fewer than {min} others than administrators have answered. It would be too easy to see who wrote what."
     },
-    "waiting": "{count, plural, one {# player has} other {# players have}} not got the notification.",
+    "waiting": {
+      "invites": "{count, plural, one {# player has} other {# players have}} not got the notification.",
+      "reminders": "{count, plural, one {# player has} other {# players have}} not got the reminder."
+    },
     "finishButton": "Send to the rest",
     "remindButton": "Send reminder",
     "remindHelp": "Goes only to those who have not answered. You can send it once.",

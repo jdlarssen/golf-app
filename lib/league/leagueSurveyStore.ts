@@ -70,6 +70,7 @@ export type AdminSurvey = {
   survey: {
     closesAt: string;
     isOpen: boolean;
+    /** When the reminder went out. `null` until it has reached everyone it was for. */
     remindedAt: string | null;
     /** Notices are going out right now. The server refuses another send meanwhile. */
     isSending: boolean;
@@ -78,8 +79,8 @@ export type AdminSurvey = {
      * the first notice, and no send is under way.
      */
     canRemind: boolean;
-    /** Players a send that stopped halfway has not reached. 0 while one is under way. */
-    waiting: number;
+    /** Players a send that stopped halfway has not reached, by what they lack. 0 while one is under way. */
+    waiting: { invites: number; reminders: number };
   } | null;
   /** How many it goes to. Once sent: those who have answered and those who still can. */
   recipients: number;
@@ -122,11 +123,14 @@ export async function loadAdminSurvey(
     survey: survey.data && {
       closesAt: survey.data.closes_at,
       isOpen,
-      remindedAt: survey.data.reminder_sent_at,
+      remindedAt: due.reminders.length === 0 && notices.reminded.size > 0 ? survey.data.reminder_sent_at : null,
       isSending: sending,
       canRemind:
         isOpen && !sending && survey.data.reminder_sent_at === null && due.invites.length === 0 && unanswered > 0,
-      waiting: isOpen && !sending ? due.invites.length + due.reminders.length : 0,
+      waiting:
+        isOpen && !sending
+          ? { invites: due.invites.length, reminders: due.reminders.length }
+          : { invites: 0, reminders: 0 },
     },
     // Counted from the answers: a player who has left, or deleted the account,
     // must never make the number smaller than the answers under it.

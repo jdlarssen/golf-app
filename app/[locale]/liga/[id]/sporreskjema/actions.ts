@@ -7,10 +7,9 @@ import { isUuid } from '@/lib/url/isUuid';
 
 /**
  * #3044: sends in the questionnaire. The player comes from the session; the
- * rest is decided by `submitLeagueSurvey` and the database. Whatever the answer
- * was, the page is read again: it shows the receipt, or that the form has
- * closed. Only a failure keeps the form, with the answers in it. Without a
- * session the player is told so: trying again would never help.
+ * rest is decided by `submitLeagueSurvey` and the database. Once an answer is
+ * in, the page is read again and shows the receipt. Every other outcome leaves
+ * the page alone: the form keeps the answers and says why they were not saved.
  */
 export async function submitLeagueSurveyAction(
   leagueId: string,
@@ -24,7 +23,7 @@ export async function submitLeagueSurveyAction(
   if (!isUuid(leagueId)) return 'not_participant';
 
   const result = await submitLeagueSurvey(leagueId, user.id, answers);
-  if (result !== 'failed') {
+  if (result === 'saved' || result === 'already_answered') {
     revalidatePath(`/liga/${leagueId}/sporreskjema`);
     revalidatePath(`/liga/${leagueId}`);
   }

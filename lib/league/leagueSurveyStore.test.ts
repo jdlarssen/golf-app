@@ -51,7 +51,7 @@ describe('loadAdminSurvey', () => {
       leagueName: 'Vinterligaen',
       canSend: true,
       enoughPlayers: false,
-      survey: { closesAt: CLOSES_AT, isOpen: true, remindedAt: null, isSending: false, canRemind: true, waiting: 0 },
+      survey: { closesAt: CLOSES_AT, isOpen: true, remindedAt: null, isSending: false, canRemind: true, waiting: { invites: 0, reminders: 0 } },
       recipients: 2,
       answered: 1,
       held: 'open',
@@ -121,14 +121,22 @@ describe('loadAdminSurvey', () => {
 
   it('counts those a stopped send has not reached, but not while a send is under way', async () => {
     tables.notifications = { data: [] };
-    await expect(load()).resolves.toMatchObject({ survey: { isSending: false, canRemind: false, waiting: 1 } });
+    await expect(load()).resolves.toMatchObject({ survey: { isSending: false, canRemind: false, waiting: { invites: 1, reminders: 0 } } });
     tables.league_surveys = {
       data: { closes_at: CLOSES_AT, reminder_sent_at: null, sending_since: '2027-04-01T09:59:30Z' },
     };
-    await expect(load()).resolves.toMatchObject({ survey: { isSending: true, waiting: 0 } });
+    await expect(load()).resolves.toMatchObject({ survey: { isSending: true, waiting: { invites: 0, reminders: 0 } } });
     // Everyone has been told, so only the send itself holds the reminder back.
     tables.notifications = { data: [invited('a'), invited('b')] };
     await expect(load()).resolves.toMatchObject({ survey: { isSending: true, canRemind: false } });
+  });
+
+  it('a reminder is «sent» only once everyone it was for has it', async () => {
+    const remindedAt = '2027-04-01T09:00:00Z';
+    tables.league_surveys = { data: { closes_at: CLOSES_AT, reminder_sent_at: remindedAt, sending_since: null } };
+    await expect(load()).resolves.toMatchObject({ survey: { remindedAt: null, waiting: { invites: 0, reminders: 1 } } });
+    tables.notifications = { data: [invited('a'), invited('b'), { ...invited('b'), payload: { reminder: true } }] };
+    await expect(load()).resolves.toMatchObject({ survey: { remindedAt, waiting: { invites: 0, reminders: 0 } } });
   });
 
   it.each([

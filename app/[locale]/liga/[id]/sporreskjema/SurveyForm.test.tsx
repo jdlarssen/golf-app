@@ -154,6 +154,19 @@ describe('SurveyForm', () => {
   });
 
   it.each([
+    ['closed', 'Svarene ble ikke lagret, fordi skjemaet er stengt.'],
+    ['not_participant', 'Svarene ble ikke lagret, fordi du ikke kan svare på dette skjemaet lenger.'],
+  ])('refused (%s): says that nothing was saved, and keeps the answers', async (outcome, message) => {
+    action.mockResolvedValueOnce(outcome);
+    render(<SurveyForm leagueId={LEAGUE} playerId={PLAYER} />);
+    goToQuestion(LAST);
+    forward();
+    expect(await screen.findByTestId('survey-error')).toHaveTextContent(message);
+    expect(status()[0]).toBe('Spørsmål 12 av 12');
+    expect(window.sessionStorage).toHaveLength(1);
+  });
+
+  it.each([
     ['the server could not save', () => action.mockResolvedValueOnce('failed')],
     ['the connection dropped', () => action.mockRejectedValueOnce(new TypeError('Load failed'))],
   ])('keeps the answers when %s, and sends the same ones again', async (_name, fail) => {
