@@ -1321,8 +1321,12 @@ describe('mini_cup — the report is about the final (#3199)', () => {
     expect(decidedFinal.decidedByTiebreak).toBeUndefined();
   });
 
-  it('an all square final has a winner, and says the rule decided it', () => {
-    expect(facts(miniCupRound())).toMatchObject({ winnerName: 'Alice', decidedByTiebreak: true });
+  it('an all square final has a winner, says the rule decided it, and has no margin', () => {
+    expect(facts(miniCupRound())).toMatchObject({
+      winnerName: 'Alice',
+      decidedByTiebreak: true,
+      matchplay: { undecided: false, winnerName: 'Alice', margin: null },
+    });
   });
 
   it('a finalist without «ja» keeps the final out, a semifinalist does not', () => {

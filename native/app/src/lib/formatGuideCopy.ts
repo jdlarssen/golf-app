@@ -207,6 +207,7 @@ export const FORMAT_GUIDE: Readonly<Record<string, FormatGuide>> = {
     points: [
       'Hver match spilles hull for hull. Færrest slag vinner hullet, og slagene du får på handicap er med.',
       'Står det likt etter ni hull, vinner den som vant et hull sist. Arrangøren kan la færrest slag avgjøre i stedet.',
+      'Er det fortsatt likt, vinner den med lavest spillehandicap. Har begge samme handicap, vinner den som står først i oppsettet.',
       'Dere bruker ett scorekort hele runden. Finalen er klar så snart begge semifinalene er avgjort.',
     ],
   },

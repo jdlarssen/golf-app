@@ -26,10 +26,11 @@ import type { GameMode } from '@/lib/scoring/modes/types';
  * mens runden pågår.
  *
  * I dag ett format. Best ball er den eneste grenen som når
- * state3/state3.5/full-fallthrough i `leaderboardContent.tsx`; de 21 andre
- * medlemmene av `GameMode` returnerer tidligere med sin egen reveal-håndtering
- * (matchplay-familien har ingen tabell å klippe, stableford/skins/scramble
- * viser hele runden live).
+ * state3/state3.5/full-fallthrough i `leaderboardContent.tsx` (listen
+ * `BOARD_BY_MODE` der). De andre medlemmene av `GameMode` returnerer tidligere
+ * med sin egen reveal-håndtering (matchplay-familien har ingen tabell å klippe,
+ * stableford/skins/scramble viser hele runden live), og minicupen har ingen
+ * tavle på nettsiden ennå (#3199).
  *
  * ⚠️ Dette er tabellens domene, ikke hele appens. **Hull-for-hull-siden klipper
  * bredere:** `app/[locale]/games/[id]/leaderboard/holes/formats/drilldown.tsx`
@@ -101,7 +102,8 @@ export type RevealActiveTable = 'gross' | 'hidden';
  *    matchplay-familien (`formats/matchplay.tsx`, `fourballMatchplay.tsx`,
  *    `foursomesMatchplay.tsx`) → `RevealHiddenView` (#1441 D12); wolf, nassau,
  *    skins, BBB, nines, round robin, acey-deucey, shamble og patsome →
- *    venterommet bak `isRevealHidden` i hver sin `*View.tsx`.
+ *    venterommet bak `isRevealHidden` i hver sin `*View.tsx`. Minicup kan ikke
+ *    lages med skjult stilling, og har ingen tavle på nettsiden (#3199).
  *
  * (Stiene over er relative til `app/[locale]/games/[id]/leaderboard/`.)
  *

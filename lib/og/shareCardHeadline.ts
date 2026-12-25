@@ -13,7 +13,8 @@ export type HeadlineSpec =
   | { kind: 'shared'; names: string[]; result: ShareCardScore }
   /** A shared win with too many names for the headline: «Delt seier med …». */
   | { kind: 'sharedMany'; result: ShareCardScore }
-  | { kind: 'matchWon'; names: string[]; margin: string }
+  /** `margin` is `null` when a tie rule found the winner (#3199): the headline names no margin. */
+  | { kind: 'matchWon'; names: string[]; margin: string | null }
   | { kind: 'tied' }
   | { kind: 'finished' }
   /** #2712: a league flight has no place and no win. */

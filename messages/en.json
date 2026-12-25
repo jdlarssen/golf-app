@@ -1936,6 +1936,8 @@
       "too_many_players_for_mode": "You have picked more players than the format takes. Remove some before you publish.",
       "mode_locked_after_publish": "The game mode cannot be changed after the game is published. Delete the game and create a new one if you want to switch modes.",
       "invalid_game_mode": "The selected game mode is not available. Choose another mode and try again.",
+      "mini_cup_setup_unreadable": "The website does not know the setup of this minicup, so your changes were not saved.",
+      "mini_cup_hidden_standings": "A minicup cannot be played with \"Reveal at the end\". Choose \"Show everything during the round\" and try again.",
       "bad_registration_mode": "The sign-up setting is invalid. Set it again under \"Who can sign up?\".",
       "bad_registration_type": "The sign-up type is invalid. Choose \"Individual\" or \"Team\".",
       "team_registration_unsupported_mode": "Team sign-up doesn't work with this format. Choose \"Individual\", or pick a format played in teams.",
@@ -2530,9 +2532,10 @@
         "points": [
           "Each match is played hole by hole. The fewest strokes wins the hole, with your handicap strokes included.",
           "If it is all square after nine holes, whoever won a hole last wins. The organiser can let the fewest strokes decide instead.",
+          "If it is still level, the lower playing handicap wins. If both have the same handicap, the one listed first in the setup wins.",
           "You use one scorecard for the whole round. The final is set as soon as both semifinals are decided."
         ],
-        "long": "Four players pair off in semifinals on holes 1–9. The winners play the final on holes 10–18, and the other two play a bronze final on the same holes. Each match is match play over nine holes: the fewest net strokes on a hole wins it. In each match the player with the higher handicap gets strokes for the difference, so you can get strokes in the semifinal and none in the final. If it is all square after nine holes, whoever won a hole last wins, or whoever has the fewest net strokes if the organiser chose that. After the round everyone has a place from 1 to 4.",
+        "long": "Four players pair off in semifinals on holes 1–9. The winners play the final on holes 10–18, and the other two play a bronze final on the same holes. Each match is match play over nine holes: the fewest net strokes on a hole wins it. In each match the player with the higher handicap gets strokes for the difference, so you can get strokes in the semifinal and none in the final. If it is all square after nine holes, whoever won a hole last wins, or whoever has the fewest net strokes if the organiser chose that. If it is still level, the other of the two rules applies. If that does not settle it, the lower playing handicap wins. If both have the same handicap, the one listed first in the setup wins. After the round everyone has a place from 1 to 4.",
         "example": "Holes 1–9: A plays B, and C plays D. A leads by two holes with one to play and wins 2&1. C and D are all square after hole 9. C won hole 8 and hole 9 was halved, so C goes through. Holes 10–18: A and C play the final, and B and D play the bronze final."
       },
       "acey_deucey": {
@@ -3590,6 +3593,7 @@
       "finalResult": "Final result",
       "gameFinished": "Game finished",
       "winnerWon": "{name} won <gold>{margin}</gold>",
+      "winnerWonOnTie": "{name} won",
       "tied": "Halved",
       "approved": "Approved",
       "headlineWon": "{names} won with <gold>{result}</gold>",
@@ -3635,6 +3639,7 @@
       "unknownPlayer": "(unknown)",
       "teamLabel": "Team {number}",
       "noPlayers": "(no players)",
+      "unknownFormat": "The website can't show the standings for this format yet.",
       "netto": "Net",
       "brutto": "Gross",
       "modeToggleAriaLabel": "Mode",

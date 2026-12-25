@@ -18,6 +18,7 @@ import { holeNumbersForRange, firstHalfHoleNumbersForRange } from '@/lib/games/h
 import { computeLeaderboard, type LeaderboardMode } from '@/lib/leaderboard';
 import { State4View } from './State4View';
 import { RevealHiddenView } from './RevealHiddenView';
+import { UnknownFormatView } from './UnknownFormatView';
 import { LeaderboardTabs } from './LeaderboardTabs';
 import {
   SideTournamentView,
@@ -40,7 +41,7 @@ import {
 import { localizeGameName } from '@/lib/games/autoGameName';
 import type { AppLocale } from '@/i18n/routing';
 import { isStablefordFamily, isScrambleFamily, isAlternateShotMatchplay } from '@/lib/scoring';
-import { MODE_LABELS } from '@/lib/scoring/modes/types';
+import { MODE_LABELS, type GameMode } from '@/lib/scoring/modes/types';
 import {
   fetchSideWinners,
   buildPrizeAwards,
@@ -74,6 +75,38 @@ import type {
 } from './leaderboardTypes';
 import { selectAllRowsResult } from '@/lib/supabase/selectAllRows';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
+
+/**
+ * Which board a format gets below: its own branch, the best-ball board after
+ * all the branches, or none on the website yet. A new format does not compile
+ * until somebody has decided, so none ends up on the best-ball board by default
+ * (#3199).
+ */
+const BOARD_BY_MODE: Record<GameMode, 'own' | 'best_ball' | 'none'> = {
+  best_ball: 'best_ball',
+  stableford: 'own',
+  modified_stableford: 'own',
+  singles_matchplay: 'own',
+  solo_strokeplay: 'own',
+  texas_scramble: 'own',
+  ambrose: 'own',
+  florida_scramble: 'own',
+  fourball_matchplay: 'own',
+  foursomes_matchplay: 'own',
+  greensome_matchplay: 'own',
+  chapman_matchplay: 'own',
+  gruesome_matchplay: 'own',
+  wolf: 'own',
+  nassau: 'own',
+  skins: 'own',
+  bingo_bango_bongo: 'own',
+  nines: 'own',
+  round_robin: 'own',
+  acey_deucey: 'own',
+  shamble: 'own',
+  patsome: 'own',
+  mini_cup: 'none',
+};
 
 export type LeaderboardContentOpts = {
   gameId: string;
@@ -474,6 +507,12 @@ export async function renderLeaderboardContent({
       backHref,
       prizeAwardsNode,
     });
+  }
+
+  // #3199: what is left is best ball. A format without a board says so, and so
+  // does one this build does not know (written by a newer one).
+  if (BOARD_BY_MODE[game.game_mode] !== 'best_ball') {
+    return <UnknownFormatView gameName={game.name} backHref={backHref} />;
   }
 
   // WD (#386): withdrawn players and their strokes stay out of the board and

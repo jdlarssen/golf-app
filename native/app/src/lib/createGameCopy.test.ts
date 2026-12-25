@@ -72,6 +72,7 @@ const FAILURE_MAP = {
   // #2479: lagnavnet på lagkortet.
   team_name_too_short: 'team_name_too_short',
   team_name_too_long: 'team_name_too_long',
+  mini_cup_hidden_standings: 'mini_cup_hidden_standings',
   // #1858 og #1882: webbens tekster for disse fem navnga ett format under en
   // kode som fyrer for mange — nå er de format-agnostiske, og appen speiler
   // dem igjen.
@@ -108,6 +109,7 @@ const WEB_ONLY: Partial<Record<WizardErrorKey, string>> = {
   not_editable: 'redigerings-flyten på web; appen oppretter bare',
   cup_roster_locked: 'cup-låsen i redigerings-flyten på web (#2210); appen oppretter bare',
   unexpected: 'webbens fallback med rå kode for ukjente koder; appen har en setning per kode',
+  mini_cup_setup_unreadable: 'redigerings-flyten på web (#3199); appen oppretter bare',
   registration_cap_below_held: '#2482: rediger-eneste (U12, `edit/actions.ts`); appen har ingen rediger-flyt og når aldri dette steget, og webbens tekst har et spillertall-plural appen ikke kan fylle ut',
 };
 
