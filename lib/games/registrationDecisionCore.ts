@@ -169,8 +169,8 @@ export async function loadRegistrationDecision(
 
 /**
  * The team rows under a captain's request. Only rows in the captain's own game
- * (#2440): the database does not bind `team_request_id` to the same game, so a
- * row elsewhere must never be decided, or put on this roster, with the team.
+ * (#2440). The database holds a team link to one game for signed-in users
+ * (0280); the service role passes that guard, so the filter stays here.
  */
 async function loadCascade(
   request: RequestSnapshot,
