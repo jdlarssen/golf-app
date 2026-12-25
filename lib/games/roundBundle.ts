@@ -50,6 +50,49 @@ export async function inBundle(
 }
 
 /**
+ * Is this player kept on the game until it starts? The organiser swaps the
+ * players of a cup match on the cup. An admin may also remove one, but not from
+ * a bundle. The exception is a player who stands on the round and is in none of
+ * its matches (a signup, #3174): no withdrawal in the cup reaches that row, and
+ * the round can not start with it. `admin` is the service-role client: the
+ * matches may belong to somebody else.
+ */
+export async function removalLocked(
+  admin: SupabaseClient<Database>,
+  gameId: string,
+  game: BundleLinks & { tournament_id: string | null },
+  userId: string,
+  isAdmin: boolean,
+): Promise<boolean> {
+  if (game.tournament_id == null) return false;
+  if (!(await inBundle(admin, gameId, game))) return !isAdmin;
+  return !(await playersOutsideMatches(admin, gameId, game)).has(userId);
+}
+
+/** The players on a game in a bundle who are in no match: no side here, and not on a match that reads it. */
+export async function playersOutsideMatches(
+  admin: SupabaseClient<Database>,
+  gameId: string,
+  game: BundleLinks,
+): Promise<Set<string>> {
+  const roster = await admin.from('game_players').select('user_id, team_number').eq('game_id', gameId);
+  if (roster.error) throw roster.error;
+  const matchIds = await matchIdsOn(admin, gameId);
+  const played =
+    matchIds.length > 0
+      ? await admin.from('game_players').select('user_id').in('game_id', matchIds)
+      : { data: [], error: null };
+  if (played.error) throw played.error;
+  const inMatch = new Set((played.data ?? []).map((row) => row.user_id));
+  return new Set(
+    (roster.data ?? [])
+      // The scorecard is not a match, so a side on it says nothing.
+      .filter((row) => (game.is_round_card || row.team_number == null) && !inMatch.has(row.user_id))
+      .map((row) => row.user_id),
+  );
+}
+
+/**
  * Why the start time of a cup round can not be changed on the round, or `null`.
  * While the cup is a draft its setup writes the time on every scheduled match
  * (`saveCupPlanCore`). In a finished cup the time stays: a withdrawal is judged
@@ -64,7 +107,8 @@ export function cupTimeLock(game: {
 
 /**
  * The round a match is played and finished with, or `null` for a game that is
- * finished on its own. A match left behind by a finished round is one of those.
+ * finished on its own: also a match whose round is finished, or never started
+ * (a withdrawal had decided it).
  */
 export async function openRoundOf(
   client: SupabaseClient<Database>,
@@ -73,7 +117,14 @@ export async function openRoundOf(
   if (!game.source_game_id) return null;
   const { data, error } = await client.from('games').select('status').eq('id', game.source_game_id).maybeSingle();
   if (error) throw error;
-  return data && data.status !== 'finished' ? game.source_game_id : null;
+  return data?.status === 'active' ? game.source_game_id : null;
+}
+
+async function roundIsPlanned(admin: SupabaseClient<Database>, roundId: string | null | undefined): Promise<boolean> {
+  if (!roundId) return false;
+  const { data, error } = await admin.from('games').select('status').eq('id', roundId).maybeSingle();
+  if (error) throw error;
+  return data?.status === 'draft' || data?.status === 'scheduled';
 }
 
 /**
@@ -81,10 +132,16 @@ export async function openRoundOf(
  * buttons ask; the cron and the round's own start (`startDerivedGames`) do not.
  */
 export async function waitsForItsRound(admin: SupabaseClient<Database>, gameId: string): Promise<boolean> {
-  const match = await admin.from('games').select('source_game_id').eq('id', gameId).maybeSingle();
-  if (match.error) throw match.error;
-  if (!match.data?.source_game_id) return false;
-  const round = await admin.from('games').select('status').eq('id', match.data.source_game_id).maybeSingle();
-  if (round.error) throw round.error;
-  return round.data?.status === 'draft' || round.data?.status === 'scheduled';
+  const { data, error } = await admin.from('games').select('source_game_id').eq('id', gameId).maybeSingle();
+  if (error) throw error;
+  return roundIsPlanned(admin, data?.source_game_id);
+}
+
+/** What can be done with a scheduled game now: start it by hand, and set its start time. */
+export type ScheduledDoors = { start: boolean; time: boolean };
+
+export async function scheduledDoors(admin: SupabaseClient<Database>, gameId: string): Promise<ScheduledDoors> {
+  const { data, error } = await admin.from('games').select('source_game_id, tournaments(status)').eq('id', gameId).maybeSingle();
+  if (error) throw error;
+  return { start: !(await roundIsPlanned(admin, data?.source_game_id)), time: cupTimeLock(data ?? {}) === null };
 }

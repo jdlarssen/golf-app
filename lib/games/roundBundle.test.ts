@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createAdminClientMock, type QueryOp } from '@/lib/supabase/testing/adminClientMock';
 import en from '@/messages/en.json';
 import no from '@/messages/no.json';
-import { ROUND_BUNDLE_CODES, bundleLock, cupTimeLock, inBundle, matchIdsOn, openRoundOf, waitsForItsRound } from './roundBundle';
+import { ROUND_BUNDLE_CODES, bundleLock, cupTimeLock, inBundle, matchIdsOn, openRoundOf, removalLocked, scheduledDoors, waitsForItsRound } from './roundBundle';
 
 // #3174: a cup group's scorecard and the matches that read its strokes change
 // together. Every refusal says where the change is made instead.
@@ -25,20 +25,21 @@ describe('a round and the matches that read it', () => {
     expect(en.admin.game.errors.derived_match_locked).toMatch(/scorecard of a group.*the app/);
   });
 
-  it('the sentences name the button that moves the round', () => {
+  // The link is called «Sett starttid» until the round has a time, and it is
+  // not there at all while the cup is a draft.
+  it('no sentence names the link that moves the round', () => {
     for (const messages of [no, en]) {
-      const { errors, cta } = messages.admin.game;
-      const button = messages.game.home.moveGameLink;
-      expect(errors.round_card_locked).toContain(button);
-      expect(errors.derived_match_locked).toContain(button);
-      expect(errors.bundle_host_locked).toContain(button);
-      expect(cta.scheduledMoveButton).toBe(button);
+      const { moveGameLink, setTeeOffLink } = messages.game.home;
+      for (const code of ROUND_BUNDLE_CODES) {
+        expect(messages.admin.game.errors[code]).not.toContain(moveGameLink);
+        expect(messages.admin.game.errors[code]).not.toContain(setTeeOffLink);
+      }
     }
   });
 });
 
 describe('what a game is to its round', () => {
-  type Row = { id: string; status?: string; source_game_id?: string | null };
+  type Row = { id: string; status?: string; source_game_id?: string | null; tournaments?: { status: string } };
   /** Answers as the table would: by id, or the games that read `source_game_id`. */
   function games(rows: Row[], error: { message: string } | null = null) {
     const fake = createAdminClientMock({
@@ -81,8 +82,8 @@ describe('what a game is to its round', () => {
   });
 
   it.each([
-    ['draft', true, true],
-    ['scheduled', true, true],
+    ['draft', true, false],
+    ['scheduled', true, false],
     ['active', false, true],
     ['finished', false, false],
   ])('a match whose round is %s: waits to start %s, ends with it %s', async (status, waits, ends) => {
@@ -91,6 +92,63 @@ describe('what a game is to its round', () => {
     expect(await waitsForItsRound(db.client, 'front-9')).toBe(false);
     expect(await openRoundOf(db.client, { source_game_id: 'front-9' })).toBe(ends ? 'front-9' : null);
     expect(await openRoundOf(db.client, { source_game_id: null })).toBeNull();
+  });
+
+  it.each([
+    ['a round in a cup under way', 'front-9', 'active', { start: true, time: true }],
+    ['a round in a cup that is a draft', 'front-9', 'draft', { start: true, time: false }],
+    ['a round in a finished cup', 'front-9', 'finished', { start: true, time: false }],
+    ['a match that waits for its round', 'back-9', 'active', { start: false, time: true }],
+  ])('%s: what the organiser can do with it now', async (_what, id, cup, doors) => {
+    const inCup = { status: 'scheduled', tournaments: { status: cup } };
+    expect(await scheduledDoors(games([{ ...HOST, ...inCup }, { ...BACK, ...inCup }]).client, id)).toEqual(doors);
+  });
+
+  // Kari signed up on a cup round and is in none of its matches. The round can
+  // not start with Kari on it, and a withdrawal in the cup does not reach the row.
+  describe('who can be taken off a cup game before the start', () => {
+    const KARI = { game_id: 'round', user_id: 'kari', team_number: null };
+    const PER = { game_id: 'round', user_id: 'per', team_number: 1 };
+    const PER_IN_MATCH = { game_id: 'match', user_id: 'per', team_number: 1 };
+    type PlayerRow = typeof KARI | typeof PER;
+    async function locked(game: object, matches: string[], players: PlayerRow[], userId: string, isAdmin: boolean) {
+      const fake = createAdminClientMock({
+        tokens: {},
+        respond: (op: QueryOp) => {
+          const [{ value }] = op.filters;
+          if (op.table === 'games') return { data: matches.map((id) => ({ id })), error: null };
+          const ids = Array.isArray(value) ? value : [value];
+          return { data: players.filter((p) => ids.includes(p.game_id)), error: null };
+        },
+      });
+      return removalLocked(fake.client as never, 'round', { tournament_id: 'cup', ...game }, userId, isAdmin);
+    }
+
+    it.each([
+      ['the host, no side', {}, 'kari', false],
+      ['the host, on a side', {}, 'per', true],
+      ['a scorecard, in no match', { is_round_card: true }, 'kari', false],
+      ['a scorecard, in a match', { is_round_card: true }, 'per', true],
+    ])('on %s, locked: also for an admin', async (_what, game, userId, expected) => {
+      for (const isAdmin of [false, true]) {
+        expect(await locked(game, ['match'], [KARI, PER, PER_IN_MATCH], userId, isAdmin)).toBe(expected);
+      }
+    });
+
+    it('a side on the scorecard alone does not put a player in a match', async () => {
+      expect(await locked({ is_round_card: true }, ['match'], [PER], 'per', false)).toBe(false);
+    });
+
+    it('a match on another round: only a row without a side', async () => {
+      expect(await locked({ source_game_id: 'card' }, [], [KARI, PER], 'kari', false)).toBe(false);
+      expect(await locked({ source_game_id: 'card' }, [], [KARI, PER], 'per', true)).toBe(true);
+    });
+
+    it('a cup match nobody reads: an admin only, and outside a cup everybody', async () => {
+      expect(await locked({}, [], [KARI, PER], 'kari', false)).toBe(true);
+      expect(await locked({}, [], [KARI, PER], 'per', true)).toBe(false);
+      expect(await locked({ tournament_id: null }, [], [PER], 'per', false)).toBe(false);
+    });
   });
 
   it('a failed read of the round is an error, not «no round»', async () => {

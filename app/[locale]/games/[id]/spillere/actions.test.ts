@@ -35,6 +35,11 @@ vi.mock('@/lib/supabase/server', () => ({
   getServerClient: async () => serverMock,
 }));
 
+// The bundle is read, and a player outside its matches removed, with the
+// service role (#3174). One queue of answers covers both clients.
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => serverMock }));
+vi.mock('@/lib/games/promoteWaitlist', () => ({ promoteWaitlist: async () => [] }));
+
 let isAdmin = false;
 vi.mock('@/lib/admin/auth', () => ({
   requireAdminOrCreator: async () => ({ userId: CREATOR_ID, isAdmin }),
@@ -64,6 +69,25 @@ function deleteCalls() {
   return serverMock.__fromCalls.filter(
     (c) => c.table === 'game_players' && c.method === 'delete',
   );
+}
+
+/** A cup round before the start, the games that read it, and who plays them. */
+function bundle(links: object, matches: { id: string }[], me: { team_number: number | null }, inMatches = [{ user_id: PLAYER_ID }], deleted: object[] = []) {
+  return buildSupabaseMock([], {}, {
+    byTable: {
+      games: [
+        { data: { status: 'scheduled', tournament_id: TOURNAMENT_ID, ...links }, error: null },
+        // Asked for once or twice: to know the bundle, and to find the matches.
+        ...(Object.keys(links).length > 0 ? [] : [{ data: matches, error: null }]),
+        { data: matches, error: null },
+      ],
+      game_players: [
+        { data: [{ user_id: PLAYER_ID, ...me }], error: null },
+        ...(matches.length > 0 ? [{ data: inMatches, error: null }] : []),
+        { data: deleted, error: null },
+      ],
+    },
+  });
 }
 
 beforeEach(() => {
@@ -101,19 +125,29 @@ describe('removePlayerFromGame', () => {
   // #3174: the row would stay on the card or on its matches, and the round
   // could not start. A withdrawal in the cup covers them all.
   it.each([
-    ['the card', { is_round_card: true }, []],
+    ['the card', { is_round_card: true }, [{ id: 'single-1' }]],
     ['a match on it', { source_game_id: 'card-1' }, []],
     ['the round others read', {}, [{ id: 'back-9' }]],
   ])('global admin on %s alone → cup_roster_locked uten DELETE', async (_what, links, matches) => {
     isAdmin = true;
-    serverMock = buildSupabaseMock([
-      { data: { status: 'scheduled', tournament_id: TOURNAMENT_ID, ...links }, error: null },
-      { data: matches, error: null },
-    ]);
+    serverMock = bundle(links, matches, { team_number: 1 });
 
     expect(await runRemove()).toBe(`/admin/games/${GAME_ID}?error=cup_roster_locked`);
     expect(deleteCalls()).toHaveLength(0);
     expect(serverMock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toMatch(/is_round_card.*source_game_id/);
+  });
+
+  // A club member signed up on the round: no side, and in none of its matches.
+  it.each([
+    [false, 'the host', {}, [{ id: 'back-9' }]],
+    [true, 'the host', {}, [{ id: 'back-9' }]],
+    [false, 'the card', { is_round_card: true }, [{ id: 'single-1' }]],
+  ])('a player outside the matches leaves (global admin: %s) %s', async (admin, _what, links, matches) => {
+    isAdmin = admin;
+    serverMock = bundle(links, matches, { team_number: null }, [{ user_id: 'somebody-else' }], [{ user_id: PLAYER_ID }]);
+
+    expect(await runRemove()).toBe(`${admin ? '/admin/games/' + GAME_ID : '/games/' + GAME_ID + '/spillere'}?status=player_removed`);
+    expect(deleteCalls()).toHaveLength(1);
   });
 
   it('vanlig spill før start → DELETE + player_removed', async () => {

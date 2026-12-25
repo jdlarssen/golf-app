@@ -11,7 +11,7 @@ import { participantNames } from '@/lib/format/participantNames';
 import { formatListLocale } from '@/lib/i18n/format';
 import { isUuid } from '@/lib/url/isUuid';
 import { guestNamesOf, readBroughtGuests } from '@/lib/games/broughtGuests';
-import { inBundle } from '@/lib/games/roundBundle';
+import { removalLocked } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import type { AppLocale } from '@/i18n/routing';
 import { removePlayerFromGame } from '../actions';
@@ -72,7 +72,7 @@ export async function RemovePlayerConfirm({
   // Not (or no longer) on the roster: nothing to confirm.
   if (!playerRes.data) notFound();
 
-  if (game.tournament_id !== null && (!isAdmin || (await inBundle(admin, gameId, game)))) {
+  if (await removalLocked(admin, gameId, game, userId, isAdmin)) {
     redirect({ href: `${backHref}?error=cup_roster_locked`, locale });
   }
   if (game.status !== 'draft' && game.status !== 'scheduled') {

@@ -8,7 +8,8 @@ import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import type { GameStatus } from '@/lib/games/status';
-import { inBundle } from '@/lib/games/roundBundle';
+import { removalLocked } from '@/lib/games/roundBundle';
+import { getAdminClient } from '@/lib/supabase/admin';
 import {
   expectedTeamSize,
   modeRequiresTeamNumber,
@@ -43,7 +44,8 @@ function detailPathFor(isAdmin: boolean, gameId: string): string {
  * row leaves the side short and blocks auto-start (#1814). The organizer swaps
  * players on the cup instead. RLS enforces the same rule (0178) — the guard here
  * gives a predictable message instead of a silent 0-row delete. An admin is
- * refused too when the match shares its round with others (#3174, `inBundle`).
+ * refused too when the match shares its round with others, and both may remove a
+ * player who is in none of the matches (#3174, `removalLocked`).
  *
  * #2569: in a team format the team is read again after the delete, and the
  * status says what the withdrawal did (`teamSizeStatus`): the team now plays
@@ -85,7 +87,7 @@ export async function removePlayerFromGame(
       mode_config: unknown;
     }>();
   if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
-  if (game.tournament_id !== null && (!ctx.isAdmin || (await inBundle(supabase, gameId, game)))) {
+  if (await removalLocked(getAdminClient(), gameId, game, playerUserId, ctx.isAdmin)) {
     redirect({ href: `${detailPath}?error=cup_roster_locked`, locale });
   }
   if (game.status !== 'draft' && game.status !== 'scheduled') {
@@ -95,11 +97,14 @@ export async function removePlayerFromGame(
 
   // A delete RLS refuses matches 0 rows with error == null (trap 2), so the
   // affected rows are asserted rather than trusting the missing error.
+  // #3174: 0178 lets no organiser delete a cup row, so the one `removalLocked`
+  // let through goes with the service role.
+  const client = game.tournament_id !== null && !ctx.isAdmin ? getAdminClient() : supabase;
   let removedTeam: number | null = null;
   let removed = true;
   try {
     const [row] = expectAffected(
-      await supabase
+      await client
         .from('game_players')
         .delete()
         .eq('game_id', gameId)

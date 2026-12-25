@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { RegistrationMode, RegistrationType } from './registration';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
+import { inBundle } from './roundBundle';
 
 /**
  * Public-landing-side henter `games`-rad via 8-char short_id. Bruker
@@ -56,6 +57,10 @@ export type ShortIdGame = {
   // konsumenten kaller safeParsePrizes. Trygt å eksponere uten autentisering.
   // Valgfri så literal-konstruktører/tester ikke må sette den (safeParse → []).
   prizes?: unknown;
+  // #3174: a cup round and the matches that read it take no signups.
+  tournament_id?: string | null;
+  is_round_card?: boolean;
+  source_game_id?: string | null;
 };
 
 // React.cache: generateMetadata + page (#1022) slår begge opp samme shortId i
@@ -74,7 +79,7 @@ export const getGameByShortId = cache(async function getGameByShortId(
   const { data, error } = await admin
     .from('games')
     .select(
-      'id, name, short_id, status, registration_mode, registration_type, game_mode, mode_config, course_id, courses(name), tee_box:tee_boxes!games_tee_box_id_fkey(name), scheduled_tee_off_at, timezone, created_by, group_id, let_friends_skip_gate, signups_closed_at, signup_deadline, registration_cap, waitlist_enabled, entry_fee_kr, payment_link, prizes',
+      'id, name, short_id, status, registration_mode, registration_type, game_mode, mode_config, course_id, courses(name), tee_box:tee_boxes!games_tee_box_id_fkey(name), scheduled_tee_off_at, timezone, created_by, group_id, let_friends_skip_gate, signups_closed_at, signup_deadline, registration_cap, waitlist_enabled, entry_fee_kr, payment_link, prizes, tournament_id, is_round_card, source_game_id',
     )
     .eq('short_id', shortId)
     .maybeSingle<ShortIdGame>();
@@ -83,5 +88,15 @@ export const getGameByShortId = cache(async function getGameByShortId(
     console.error('[getGameByShortId] lookup failed', error);
     return null;
   }
-  return data;
+  if (!data?.tournament_id) return data;
+  // #3174: whoever signs up on a cup round that matches read is in no match, and
+  // the round can not start. So its signup is closed, for the page, the app and
+  // every write.
+  try {
+    const bundled = await inBundle(admin, data.id, { ...data, tournament_id: data.tournament_id });
+    return bundled ? { ...data, signups_closed_at: data.signups_closed_at ?? new Date().toISOString() } : data;
+  } catch (err) {
+    console.error('[getGameByShortId] bundle lookup failed', err);
+    return null;
+  }
 });

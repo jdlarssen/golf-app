@@ -1,22 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { recordingClient } from '@/tests/queryBuilderMock';
+import { recordingClient, type QueryCall } from '@/tests/queryBuilderMock';
 
 // The service-role client is the system boundary, recorded by the shared
 // `recordingClient`: the unit here IS the query shape (which filters, which
 // window), so the tests check which calls are there, never their order.
 let rows: unknown[] = [];
-const db = recordingClient(() => ({ data: rows, error: null }));
+let readBy: { source_game_id: string }[] = [];
+let readByError: { message: string } | null = null;
+const isReadBy = (query: QueryCall[]) => query.some((c) => c[0] === 'not' && c[1] === 'source_game_id');
+const db = recordingClient((query) =>
+  isReadBy(query) ? { data: readBy, error: readByError } : { data: rows, error: null });
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => db.client }));
 
 const { getUpcomingClubGames } = await import('./getUpcomingClubGames');
 
-const calls = () => db.calls();
+/** The calls of the query for the rounds themselves. */
+const calls = () => db.queries.filter((q) => !isReadBy(q)).flat();
 const names = () => calls().map((c) => c[0]);
 
 beforeEach(() => {
   db.reset();
   rows = [{ id: 'g1' }];
+  readBy = [];
+  readByError = null;
 });
 
 describe('getUpcomingClubGames', () => {
@@ -64,6 +71,20 @@ describe('getUpcomingClubGames', () => {
       'scheduled_tee_off_at.is.null,scheduled_tee_off_at.gte.2026-12-18T23:00:00.000Z',
     ]);
     expect(names()).not.toContain('gte');
+  });
+
+  // #3174: a cup round that matches read is played by those in the matches.
+  it('leaves out a scorecard and a round that matches read, in the query itself', async () => {
+    readBy = [{ source_game_id: 'host' }, { source_game_id: 'host' }];
+    await getUpcomingClubGames(['c1'], { excludeIds: ['mine'] });
+    expect(calls()).toContainEqual(['eq', 'is_round_card', false]);
+    expect(calls()).toContainEqual(['not', 'id', 'in', '(mine,host)']);
+    expect(db.queries.find(isReadBy)).toContainEqual(['in', 'group_id', ['c1']]);
+  });
+
+  it('a failed read of the matches is a failed list, not a list with cup rounds in it', async () => {
+    readByError = { message: 'timeout' };
+    expect(await getUpcomingClubGames(['c1'])).toMatchObject({ data: null, error: { message: expect.stringContaining('timeout') } });
   });
 
   it('limit replaces the 50-row window', async () => {
