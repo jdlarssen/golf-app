@@ -45,6 +45,7 @@ import {
 import { Tap } from '../components/Tap';
 import { NO_REJECTION_REASON } from '../../../../lib/games/rejectionReason';
 import { STATUS_LABELS, type GameStatus } from '../../../../lib/games/status';
+import { scoreOwnerForHole } from '../../../../lib/games/scoreOwner';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import {
@@ -518,8 +519,13 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   // #3174: et rundekort i gang viser slagene mine og matchene mine. Alt annet på
   // billetten (felt, avatarrad, plass på tavla) hører til en vanlig runde.
   const roundCardActive = own !== null && stub.kind === 'active';
+  // Lagets slag står på kapteinens rad på et lagball-hull, så eieren spørres per hull.
+  const cardMode = cardModeFor(game);
   const strokesSoFar = scores.reduce(
-    (sum, row) => (row.userId === userId && holes.includes(row.holeNumber) ? sum + (row.strokes ?? 0) : sum),
+    (sum, row) =>
+      row.userId === scoreOwnerForHole(cardMode, row.holeNumber, userId, myCaptainId) && holes.includes(row.holeNumber)
+        ? sum + (row.strokes ?? 0)
+        : sum,
     0,
   );
   const ticketStubView = (

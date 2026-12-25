@@ -2122,6 +2122,33 @@ describe('GameHome på et rundekort', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('Leaderboard', { gameId: 'singles_matchplay-10-18-tuva' });
   });
 
+  it('lagball: makkeren til kapteinen ser lagets slag i sin egen sum', async () => {
+    const base = homeBundle({
+      game: {
+        id: 'game-1',
+        name: 'Gruppe 1',
+        gameMode: 'solo_strokeplay',
+        tournamentId: 'cup-1',
+        isRoundCard: true,
+        modeConfig: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] },
+      },
+      players: [homePlayer({ userId: 'a-makker', teamNumber: 1 }), homePlayer({ userId: 'me', teamNumber: 1 })],
+    });
+    mockState.bundle = { ...base, roundMatches: { cupName: 'Vårcupen', matches: [single(10, 18)] } };
+    // Kapteinen (lavest id) eier lagets rad på 1–9. Hull 10 har begge spilt med egen ball.
+    mockState.scores = [
+      ...holeScores('game-1', 'a-makker', 10, 4),
+      ...holeScores('game-1', 'me', 10, 5).filter((score) => score.holeNumber === 10),
+    ];
+    const navigation = { ...stackNavigation([{ name: 'GameHome', params: { gameId: 'game-1' } }]), setOptions: jest.fn() };
+    await render(
+      <GameHome {...({ route: { params: { gameId: 'game-1' } }, navigation } as unknown as ScreenProps<'GameHome'>)} />,
+    );
+    await waitFor(() => expect(screen.getByTestId('own-matches')).toBeTruthy());
+    expect(screen.getByTestId('ticket-total')).toHaveTextContent('41 slag');
+    expect(screen.getByTestId('primary-cta')).toHaveTextContent('Fortsett på hull 11');
+  });
+
   it('mange matcher: et enkelt kort, og de ferdige er foldet til de åpnes', async () => {
     await mount([...Array.from({ length: 8 }, (_, i) => single(i + 1, i + 1)), single(10, 18), single(16, 18)]);
     expect(screen.getByTestId('round-card-summary')).toHaveTextContent(/10 av 18 hull spilt.*40 slag/);
