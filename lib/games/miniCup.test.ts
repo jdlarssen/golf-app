@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MINI_CUP_DEFAULT_TIE,
+  MINI_CUP_PAIRINGS,
+  buildMiniCupConfig,
+  miniCupPairingOf,
+  readMiniCupConfig,
+  type MiniCupConfig,
+} from './miniCup';
+
+/** A valid config as plain JSON, changed by `edit` before it is read back. */
+function edited(edit: (config: MiniCupConfig) => void): unknown {
+  const config = structuredClone(buildMiniCupConfig());
+  edit(config);
+  return config;
+}
+
+describe('buildMiniCupConfig', () => {
+  it('uten valg: 1 mot 2, 3 mot 4 og sist vunnet hull', () => {
+    expect(buildMiniCupConfig()).toEqual({
+      kind: 'mini_cup',
+      team_size: 1,
+      teams_count: 4,
+      tie: 'last_hole_won',
+      matches: [
+        { id: 'sf1', from: 1, to: 9, sides: [{ seat: 1 }, { seat: 2 }] },
+        { id: 'sf2', from: 1, to: 9, sides: [{ seat: 3 }, { seat: 4 }] },
+        { id: 'final', from: 10, to: 18, sides: [{ winner_of: 'sf1' }, { winner_of: 'sf2' }] },
+        { id: 'bronze', from: 10, to: 18, sides: [{ loser_of: 'sf1' }, { loser_of: 'sf2' }] },
+      ],
+    });
+    expect(MINI_CUP_DEFAULT_TIE).toBe('last_hole_won');
+  });
+
+  it.each([
+    ['12-34', [1, 2], [3, 4]],
+    ['13-24', [1, 3], [2, 4]],
+    ['14-23', [1, 4], [2, 3]],
+  ] as const)('oppsettet %s', (pairing, first, second) => {
+    const config = buildMiniCupConfig({ pairing });
+    expect(config.matches[0].sides).toEqual(first.map((seat) => ({ seat })));
+    expect(config.matches[1].sides).toEqual(second.map((seat) => ({ seat })));
+    expect(miniCupPairingOf(config)).toBe(pairing);
+  });
+
+  it('gir alle de tre måtene fire spillere kan møtes på', () => {
+    expect(MINI_CUP_PAIRINGS).toEqual(['12-34', '13-24', '14-23']);
+  });
+
+  it('gir et nytt objekt hver gang', () => {
+    buildMiniCupConfig().matches[0].sides = [{ seat: 4 }, { seat: 4 }];
+    expect(readMiniCupConfig(buildMiniCupConfig())).not.toBeNull();
+  });
+});
+
+describe('miniCupPairingOf', () => {
+  it('kjenner oppsettet igjen når sidene eller semifinalene er byttet om', () => {
+    const swapped = buildMiniCupConfig();
+    swapped.matches[0].sides = [{ seat: 4 }, { seat: 2 }];
+    swapped.matches[1].sides = [{ seat: 3 }, { seat: 1 }];
+    expect(miniCupPairingOf(swapped)).toBe('13-24');
+  });
+});
+
+describe('readMiniCupConfig', () => {
+  it.each(MINI_CUP_PAIRINGS)('godtar oppsettet %s med begge reglene', (pairing) => {
+    for (const tie of ['last_hole_won', 'fewest_strokes'] as const) {
+      const config = buildMiniCupConfig({ pairing, tie });
+      expect(readMiniCupConfig(JSON.parse(JSON.stringify(config)))).toEqual(config);
+    }
+  });
+
+  it('beholder stemplene for nye matcher', () => {
+    const stamped = {
+      ...buildMiniCupConfig(),
+      match_strokes: 'difference',
+      par_strokes: 'difference',
+    };
+    expect(readMiniCupConfig(stamped)).toEqual(stamped);
+  });
+
+  it.each([
+    ['null', null],
+    ['en liste', []],
+    ['et annet format', { kind: 'round_robin', team_size: 1, teams_count: 4 }],
+    ['uten matcher', { ...buildMiniCupConfig(), matches: undefined }],
+    ['en plass står to ganger', edited((c) => { c.matches[1].sides = [{ seat: 1 }, { seat: 4 }]; })],
+    ['en plass utenfor 1–4', edited((c) => { c.matches[1].sides = [{ seat: 3 }, { seat: 5 as 4 }]; })],
+    ['en semifinale med én side', edited((c) => { c.matches[0].sides = [{ seat: 1 }] as never; })],
+    ['semifinalen går til hull 10', edited((c) => { c.matches[0].to = 10; })],
+    ['finalen starter på hull 9', edited((c) => { c.matches[2].from = 9; })],
+    ['bronsefinalen stopper på hull 17', edited((c) => { c.matches[3].to = 17; })],
+    ['ukjent regel ved likt', edited((c) => { c.tie = 'coin_toss' as never; })],
+    ['regelen ved likt mangler', { ...buildMiniCupConfig(), tie: undefined }],
+    ['tre matcher', edited((c) => { c.matches.pop(); })],
+    ['fem matcher', edited((c) => { c.matches.push(structuredClone(c.matches[3])); })],
+    ['finalen mellom to tapere', edited((c) => { c.matches[2].sides = [{ loser_of: 'sf1' }, { loser_of: 'sf2' }]; })],
+    ['finalen med samme semifinale to ganger', edited((c) => { c.matches[2].sides = [{ winner_of: 'sf1' }, { winner_of: 'sf1' }]; })],
+    ['matchene i feil rekkefølge', edited((c) => { c.matches.reverse(); })],
+    ['feil antall spillere', { ...buildMiniCupConfig(), teams_count: 3 }],
+  ])('avviser: %s', (_name, raw) => {
+    expect(readMiniCupConfig(raw)).toBeNull();
+  });
+});
