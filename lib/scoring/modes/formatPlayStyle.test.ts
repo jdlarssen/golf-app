@@ -26,6 +26,7 @@ describe('formatPlayStyle', () => {
     ['nines', 'individual'],
     ['round_robin', 'individual'],
     ['acey_deucey', 'individual'],
+    ['mini_cup', 'individual'],
     // Lag — dere er gruppert på lag/side.
     ['best_ball', 'team'],
     ['texas_scramble', 'team'],

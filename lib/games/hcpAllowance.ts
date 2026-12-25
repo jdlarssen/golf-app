@@ -37,6 +37,8 @@ const USES_GAME_HCP_ALLOWANCE: Record<GameMode, boolean> = {
   nines: false,
   round_robin: false,
   acey_deucey: false,
+  // The matches are singles match play, so the share is the same one (#3199).
+  mini_cup: true,
   // #2570: covers champagne scramble too (a `shamble_variant`). Its field sits
   // under shamble's own «Tellemåte»; see `showsGeneralAllowanceField`.
   shamble: true,

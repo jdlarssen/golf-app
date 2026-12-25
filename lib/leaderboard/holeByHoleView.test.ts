@@ -16,6 +16,7 @@ const EXPECTED: Record<NonStablefordMode, boolean> = {
   nines: true,
   round_robin: true,
   acey_deucey: true,
+  mini_cup: false,
   bingo_bango_bongo: true,
   nassau: true,
   solo_strokeplay: true,

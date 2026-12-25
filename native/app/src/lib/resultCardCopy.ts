@@ -62,6 +62,7 @@ export const RESULT_MODE_TEXT = {
   shamble: 'Shamble / Champagne Scramble',
   patsome: 'Patsome',
   gruesome_matchplay: 'Gruesome',
+  mini_cup: 'Minicup',
   modeVariants: {
     stableford_team: '4BBB Stableford',
     modified_stableford_team: '4BBB Modifisert Stableford',

@@ -137,4 +137,18 @@ describe('getFormatsForIntent', () => {
       'Failed to fetch formats for intent kompis',
     );
   });
+
+  // #3199: the web wizard has no controls for the draw and the tie rule.
+  it('leaves out the minicup, also when it is on in the catalogue', async () => {
+    const row = (slug: string) => ({
+      format_slug: slug,
+      is_primary: false,
+      sort_order: 100,
+      formats: { slug, icon_key: slug, is_active: true },
+    });
+    fromMock.mockImplementation(() =>
+      buildIntentChain({ data: [row('mini_cup'), row('round_robin')], error: null }),
+    );
+    expect((await getFormatsForIntent('kompis')).map((f) => f.slug)).toEqual(['round_robin']);
+  });
 });

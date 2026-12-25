@@ -290,4 +290,21 @@ describe('computeResultSummaries', () => {
       isTeam: false,
     });
   });
+
+  it('minicup → placement for de avgjorte plassene, ingenting for de åpne (#3199)', () => {
+    const summaries = computeResultSummaries({
+      kind: 'mini_cup',
+      tie: 'last_hole_won',
+      matches: [],
+      players: [
+        { userId: 'a', seat: 1, rank: 1 },
+        { userId: 'b', seat: 3, rank: 2 },
+        { userId: 'c', seat: 2, rank: null },
+        { userId: 'd', seat: 4, rank: null },
+      ],
+    });
+    expect(summaries.get('b')).toEqual({ kind: 'placement', rank: 2, fieldSize: 4, isTeam: false });
+    expect(summaries.has('c')).toBe(false);
+    expect(summaries.size).toBe(2);
+  });
 });

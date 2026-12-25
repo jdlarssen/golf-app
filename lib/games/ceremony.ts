@@ -44,6 +44,7 @@ export function ceremonySupported(mode: GameMode): boolean {
     case 'nines':
     case 'round_robin':
     case 'acey_deucey':
+    case 'mini_cup':
       return false;
     default: {
       const unplaced: never = mode;

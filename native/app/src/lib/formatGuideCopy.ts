@@ -201,6 +201,15 @@ export const FORMAT_GUIDE: Readonly<Record<string, FormatGuide>> = {
       'Flest vunne hull etter 18 vinner.',
     ],
   },
+  mini_cup: {
+    summary:
+      'Fire spillere spiller to semifinaler på de første ni hullene. På de siste ni møtes vinnerne i finalen, og de to andre spiller bronsefinale.',
+    points: [
+      'Hver match spilles hull for hull. Færrest slag vinner hullet, og slagene du får på handicap er med.',
+      'Står det likt etter ni hull, vinner den som vant et hull sist. Arrangøren kan la færrest slag avgjøre i stedet.',
+      'Dere bruker ett scorekort hele runden. Finalen er klar så snart begge semifinalene er avgjort.',
+    ],
+  },
   acey_deucey: {
     summary:
       'Fire spillere. På hvert hull tar den med lavest score tre poeng, ett fra hver av de andre. Den med høyest gir tre poeng fra seg.',

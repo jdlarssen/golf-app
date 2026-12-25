@@ -1,6 +1,7 @@
 import 'server-only';
 import { getTranslations } from 'next-intl/server';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
+import { PUBLIC_FORMAT_SLUGS } from './formatVisibility';
 import { formatDisplayLabelKey } from '@/lib/games/formatLabel';
 import type { FormatGuideEntry } from '@/components/FormatGuideList';
 
@@ -57,6 +58,7 @@ const CATALOG: CatalogEntry[] = [
   { key: 'greensome_matchplay', mode: 'greensome_matchplay' },
   { key: 'chapman_matchplay', mode: 'chapman_matchplay' },
   { key: 'gruesome_matchplay', mode: 'gruesome_matchplay' },
+  { key: 'mini_cup', mode: 'mini_cup' },
   { key: 'nassau', mode: 'nassau', sectionKey: 'sectionVeddemaal' },
   { key: 'skins', mode: 'skins' },
   { key: 'wolf', mode: 'wolf' },
@@ -66,11 +68,14 @@ const CATALOG: CatalogEntry[] = [
   { key: 'acey_deucey', mode: 'acey_deucey' },
 ];
 
+/** The rows the guide shows: a format nobody can play yet waits (`formatVisibility.ts`). */
+const SHOWN = CATALOG.filter((entry) => PUBLIC_FORMAT_SLUGS.includes(entry.mode));
+
 export async function getFormatGuideEntries(): Promise<FormatGuideEntry[]> {
   const tModes = await getTranslations('modes');
   const tContent = await getTranslations('formatGuide');
 
-  return CATALOG.map((entry) => {
+  return SHOWN.map((entry) => {
     const teamSize =
       entry.modeConfig && 'team_size' in entry.modeConfig
         ? entry.modeConfig.team_size

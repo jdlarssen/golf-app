@@ -1013,6 +1013,11 @@
         "pitch": "Four players switch partners every six holes, so you play both with and against everyone else.",
         "choose": "Choose round robin"
       },
+      "mini_cup": {
+        "line": "Two semifinals, then a final and a bronze final",
+        "pitch": "Four players pair off over the first nine holes. The winners play the final on the last nine, and the other two play for bronze.",
+        "choose": "Choose minicup"
+      },
       "acey_deucey": {
         "line": "The lowest score takes points from the rest",
         "pitch": "The lowest score on the hole takes three points, one from each of the others. The highest gives three away. For exactly four players.",
@@ -1605,6 +1610,7 @@
         "bingo_bango_bongo": "Bingo Bango Bongo",
         "nines": "Nines / Split Sixes",
         "round_robin": "Round Robin",
+        "mini_cup": "Minicup",
         "acey_deucey": "Acey Deucey",
         "shamble": "Shamble / Champagne Scramble",
         "patsome": "Patsome"
@@ -1732,6 +1738,7 @@
         "rrTooMany": "too many players — Round Robin requires exactly 4",
         "rrHandicap": "valid handicap percentage (0–100)",
         "aceyTooMany": "too many players — Acey Deucey requires exactly 4",
+        "miniCupTooMany": "too many players — Minicup requires exactly 4",
         "patsomeUnderMin": "{remaining, plural, one {at least 1 more player} other {at least {remaining} more players}}",
         "patsomeOdd": "even number of players (teams of 2)",
         "patsomeAssign": "team assignment (teams of 2)",
@@ -2518,6 +2525,16 @@
         "long": "Four players, and the partners change every sixth hole. That way you play with and against everyone else over the round. Holes 1–6 are segment 1, holes 7–12 segment 2, holes 13–18 segment 3 — the line-ups are fixed and deterministic. Each hole is played as best-ball match play: the team's best net counts, and the team with the lowest best net wins the hole and gets one point each. A halved hole gives no points to anyone.",
         "example": "Segment 1 (holes 1–6): A and B against C and D. Hole 3: A net 4, B net 5 → team A's best is 4. C net 3, D net 5 → team C's best is 3. The C side wins → C and D get 1 point each. Hole 6 halved → no points. Segment 2 (holes 7–12): A and C against B and D. A is now partnered with C, who was their opponent in segment 1."
       },
+      "mini_cup": {
+        "summary": "Four players play two semifinals over the first nine holes. On the last nine the winners meet in the final, and the other two play a bronze final.",
+        "points": [
+          "Each match is played hole by hole. The fewest strokes wins the hole, with your handicap strokes included.",
+          "If it is all square after nine holes, whoever won a hole last wins. The organiser can let the fewest strokes decide instead.",
+          "You use one scorecard for the whole round. The final is set as soon as both semifinals are decided."
+        ],
+        "long": "Four players pair off in semifinals on holes 1–9. The winners play the final on holes 10–18, and the other two play a bronze final on the same holes. Each match is match play over nine holes: the fewest net strokes on a hole wins it. In each match the player with the higher handicap gets strokes for the difference, so you can get strokes in the semifinal and none in the final. If it is all square after nine holes, whoever won a hole last wins, or whoever has the fewest net strokes if the organiser chose that. After the round everyone has a place from 1 to 4.",
+        "example": "Holes 1–9: A plays B, and C plays D. A leads by two holes with one to play and wins 2&1. C and D are all square after hole 9. C won hole 8 and hole 9 was halved, so C goes through. Holes 10–18: A and C play the final, and B and D play the bronze final."
+      },
       "acey_deucey": {
         "summary": "Four players. On each hole the lowest score takes three points, one from each of the others. The highest gives three points away.",
         "points": [
@@ -2580,6 +2597,7 @@
       "bingo_bango_bongo": "No handicap — Bingo Bango Bongo points count regardless of strokes.",
       "nines": "No handicap — lowest gross score per hole earns the most points.",
       "round_robin": "No handicap — best-ball match play uses gross scores per hole.",
+      "mini_cup": "No handicap. Each match is played on gross scores.",
       "acey_deucey": "No handicap — per-hole points use gross scores.",
       "shamble": "No handicap — the lowest gross scores per hole count for the team.",
       "patsome": "No handicap — Stableford points are calculated on gross score across all three segments."
@@ -2614,6 +2632,7 @@
     "shamble": "Shamble / Champagne Scramble",
     "patsome": "Patsome",
     "gruesome_matchplay": "Gruesome",
+    "mini_cup": "Minicup",
     "modeVariants": {
       "stableford_team": "4BBB Stableford",
       "modified_stableford_team": "4BBB Modified Stableford",
@@ -4783,6 +4802,7 @@
         "bad_team": "Invalid team number. Choose a team from the list.",
         "rotation_player_count_wolf": "Wolf needs 3–5 players to start. {count} signed up so far.",
         "rotation_player_count_round_robin": "Round Robin needs exactly 4 players to start. {count} signed up so far.",
+        "rotation_player_count_mini_cup": "Minicup needs exactly 4 players to start. {count} signed up so far.",
         "rotation_player_count_acey_deucey": "Acey Deucey needs exactly 4 players to start. {count} signed up so far.",
         "rotation_player_count_nines": "Nines needs exactly 3 players to start. {count} signed up so far.",
         "rotation_player_count_nassau": "Nassau needs 2–16 players to start. {count} signed up so far.",

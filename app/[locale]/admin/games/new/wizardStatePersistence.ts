@@ -102,6 +102,8 @@ export type PersistedInitialValues = Pick<
   | 'skins_scoring'
   | 'nines_variant'
   | 'nines_scoring'
+  | 'mini_cup_pairing'
+  | 'mini_cup_tie'
   | 'acey_deucey_scoring'
   | 'shamble_variant'
   | 'shamble_count'
@@ -321,6 +323,8 @@ export function wizardDraftFromState({
       skins_scoring: state.skinsScoring,
       nines_variant: state.ninesVariant,
       nines_scoring: state.ninesScoring,
+      mini_cup_pairing: state.miniCupPairing,
+      mini_cup_tie: state.miniCupTie,
       acey_deucey_scoring: state.aceyDeuceyScoring,
       shamble_variant: state.shambleVariant,
       shamble_count: state.shambleCount,

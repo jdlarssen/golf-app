@@ -10,6 +10,7 @@
 // adds who meets whom, who goes on from an all square match, and the places.
 
 import {
+  MINI_CUP_DEFAULT_TIE,
   readMiniCupConfig,
   type MatchSideRef,
   type MiniCupConfig,
@@ -89,21 +90,38 @@ export function resolveMatchSide<Id extends string>(
 
 type MiniCupInput = Pick<ScoringContext, 'players' | 'holes' | 'scores'>;
 
-export function computeMiniCup(rawConfig: MiniCupConfig, input: MiniCupInput): MiniCupResult {
-  const config = readMiniCupConfig(rawConfig);
-  const playerBySeat = seatedPlayers(input);
-  const outcomes = new Map<MiniCupMatchId, MatchOutcome>();
+export function compute(ctx: ScoringContext): MiniCupResult {
+  return computeMiniCup(ctx.game.mode_config, ctx);
+}
 
-  const matches = (config?.matches ?? []).map((setup): MiniCupMatchLine => {
+/** `rawConfig` is `games.mode_config` as it is stored; a setup the engine can not play gives no matches. */
+export function computeMiniCup(rawConfig: unknown, input: MiniCupInput): MiniCupResult {
+  const config = readMiniCupConfig(rawConfig);
+  const outcomes = new Map<MiniCupMatchId, MatchOutcome>();
+  const matches = config ? playMatches(config, input, outcomes) : [];
+  return {
+    kind: 'mini_cup',
+    tie: config?.tie ?? MINI_CUP_DEFAULT_TIE,
+    matches,
+    players: placedPlayers(input, outcomes),
+  };
+}
+
+/** The matches in the order they are set up. Each decided one is added to `outcomes`, for the matches after it. */
+function playMatches(
+  config: MiniCupConfig,
+  input: MiniCupInput,
+  outcomes: Map<MiniCupMatchId, MatchOutcome>,
+): MiniCupMatchLine[] {
+  const playerBySeat = seatedPlayers(input);
+  return config.matches.map((setup) => {
     const [side1, side2] = setup.sides.map((ref) => resolveMatchSide(ref, playerBySeat, outcomes));
-    const line = matchLine(rawConfig, setup, [side1, side2], input);
+    const line = matchLine(config, setup, [side1, side2], input);
     if (line.winnerUserId !== null && line.loserUserId !== null) {
       outcomes.set(setup.id, { winnerUserId: line.winnerUserId, loserUserId: line.loserUserId });
     }
     return line;
   });
-
-  return { kind: 'mini_cup', tie: rawConfig.tie, matches, players: placedPlayers(input, outcomes) };
 }
 
 /**
@@ -123,6 +141,21 @@ export function miniCupStrokesOnHole(
     if (sides[1] === userId) return row.side2Extra;
   }
   return null;
+}
+
+/**
+ * The final as a singles match, or `null` before both finalists are known. A
+ * final the tie rule decided has that winner, while `formatted` still says it
+ * ended all square. For the surfaces that show one match for the round: the
+ * share card and the round report.
+ */
+export function miniCupFinal({ matches }: MiniCupResult): SinglesMatchplayResult | null {
+  const final = matches.find((m) => m.id === 'final');
+  if (!final?.match) return null;
+  const { match, winnerUserId } = final;
+  if (match.result?.winner !== 'tied' || winnerUserId === null) return match;
+  const winner = match.sides[0].userId === winnerUserId ? 'side1' : 'side2';
+  return { ...match, result: { ...match.result, winner } };
 }
 
 /** Seat to player. A seat two players claim belongs to nobody, so its match waits. */

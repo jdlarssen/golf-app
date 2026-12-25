@@ -156,6 +156,8 @@ interface ContextScoreRow {
   strokes: number | null;
 }
 
+// `mini_cup` mangler med vilje (#3199): uten tavle og hullside i appen skal
+// runden si at appen ikke kjenner formatet, ikke vise halve svar.
 const KNOWN_MODES: readonly GameMode[] = [
   'best_ball',
   'stableford',

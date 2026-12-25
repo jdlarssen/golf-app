@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildMiniCupConfig, type MiniCupConfig, type MiniCupMatchId } from '@/lib/games/miniCup';
 import {
   computeMiniCup,
+  miniCupFinal,
   miniCupStrokesOnHole,
   resolveMatchSide,
   type MiniCupMatchLine,
@@ -390,5 +391,36 @@ describe('resolveMatchSide', () => {
     [{ winner_of: 'kvart2' }, null],
   ])('%o gir %s', (ref, expected) => {
     expect(resolveMatchSide(ref, seats, outcomes)).toBe(expected);
+  });
+});
+
+describe('miniCupFinal', () => {
+  const at = (through: number, tie?: MiniCupConfig['tie']) =>
+    miniCupFinal(
+      computeMiniCup(config({ tie }), {
+        players: FRIENDS,
+        holes: HOLES,
+        scores: scoresOf(CARDS, through),
+      }),
+    );
+
+  it('finnes ikke før begge semifinalene er avgjort', () => {
+    expect(at(8)).toBeNull();
+  });
+
+  it('underveis: matchen mellom finalistene, uten vinner', () => {
+    expect(at(13)).toMatchObject({ kind: 'singles_matchplay', holesPlayed: 4, result: null });
+  });
+
+  it('avgjort på banen: matchen slik matchplay for to regner den', () => {
+    const final = at(18);
+    expect(final?.sides.map((s) => s.userId)).toEqual(['selma', 'tuva']);
+    expect(final?.result).toMatchObject({ winner: 'side1', formatted: '1up' });
+  });
+
+  it('lik etter hull 18: regelens vinner, og stillingen sier fortsatt at den endte likt', () => {
+    const result = play({ front: [FOURS, FIVES, FOURS, FIVES], back: [FOURS, FOURS, FOURS, FOURS] });
+    expect(matchOf(result, 'final').match?.result?.winner).toBe('tied');
+    expect(miniCupFinal(result)?.result).toMatchObject({ winner: 'side1', formatted: 'AS' });
   });
 });

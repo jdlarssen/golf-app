@@ -140,6 +140,10 @@ function linesOf(result: ModeResult): Line[] | null {
     case 'nassau':
       return result.players.map((p) => player(p.userId, p.rank, p.units, 'points'));
 
+    // Places without a total: the board of the bracket shows them (#3199).
+    case 'mini_cup':
+      return null;
+
     default: {
       const _exhaustive: never = result;
       throw new Error(`Unhandled ModeResult kind: ${JSON.stringify(_exhaustive)}`);

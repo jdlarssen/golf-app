@@ -81,6 +81,7 @@ describe('format guide player counts follow START_COUNT_RANGES (#2274)', () => {
     ['nines', 'summary', 'span'],
     ['round_robin', 'summary', 'span'],
     ['acey_deucey', 'summary', 'span'],
+    ['mini_cup', 'summary', 'span'],
   ];
   const cases = locales.flatMap((locale) =>
     rows.map(([mode, path, kind]) => [locale, mode, path, kind] as const),

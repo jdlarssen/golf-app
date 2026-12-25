@@ -6,7 +6,8 @@ import { AppCtaButton } from '@/components/app/AppCtaButton';
 import { BackLink } from '@/components/ui/BackLink';
 import { Kicker } from '@/components/ui/Kicker';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { MODE_LABELS, type GameMode } from '@/lib/scoring/modes/types';
+import { PUBLIC_FORMAT_SLUGS } from '@/lib/formats/formatVisibility';
+import type { GameMode } from '@/lib/scoring/modes/types';
 import { routing, type AppLocale } from '@/i18n/routing';
 import { canonicalPath } from '@/lib/seo/canonical';
 import { appLaunchFlag, appLaunchKey } from '@/lib/app/appLaunch';
@@ -18,10 +19,10 @@ type ContentSection = { heading: string; body: string };
 /** One FAQ pair. Same shape as `landing.faq` (AnonLanding), deliberately. */
 type FaqEntry = { q: string; a: string };
 
-// Gyldige slugs = alle GameMode-verdier, avledet fra MODE_LABELS-nøklene.
+// Gyldige slugs = formatene man kan spille, avledet fra MODE_LABELS-nøklene.
 // Avledet (ikke hardkodet liste) så en ny modus automatisk får detaljside —
 // unngår «glemte å legge til modus»-driften.
-const VALID_MODES = new Set<string>(Object.keys(MODE_LABELS));
+const VALID_MODES = new Set<string>(PUBLIC_FORMAT_SLUGS);
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug, locale: rawLocale } = await params;

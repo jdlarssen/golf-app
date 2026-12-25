@@ -12,6 +12,7 @@
  */
 
 import type { TeamNames } from '@/lib/games/teamNames';
+import { miniCupFinal } from '@/lib/scoring/modes/miniCup';
 import type { ModeResult, ShambleHoleRow, SoloStrokeplayHoleRow } from '@/lib/scoring/modes/types';
 import { vsParOverPlayed } from '@/lib/leaderboard/vsPar';
 
@@ -372,6 +373,15 @@ export function buildShareCardData(opts: {
         score: { kind: 'points', value: p.total },
       }));
       return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
+    }
+
+    // -----------------------------------------------------------------------
+    // Minicup (#3199) → the final, as the singles match it is
+    // -----------------------------------------------------------------------
+    case 'mini_cup': {
+      const final = miniCupFinal(result);
+      if (final) return buildShareCardData({ ...opts, result: final });
+      return { band: 'matchplay', podium: [], winners: [], sharerStrip: null, match: null, sideTournaments };
     }
 
     default: {

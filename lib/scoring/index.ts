@@ -39,6 +39,7 @@ import * as roundRobin from './modes/roundRobin';
 import * as aceyDeucey from './modes/aceyDeucey';
 import * as shamble from './modes/shamble';
 import * as patsome from './modes/patsome';
+import * as miniCup from './modes/miniCup';
 import type { ScoringContext, ModeResult } from './modes/types';
 
 export function computeLeaderboard(ctx: ScoringContext): ModeResult {
@@ -87,6 +88,8 @@ export function computeLeaderboard(ctx: ScoringContext): ModeResult {
       return shamble.compute(ctx);
     case 'patsome':
       return patsome.compute(ctx);
+    case 'mini_cup':
+      return miniCup.compute(ctx);
   }
 }
 

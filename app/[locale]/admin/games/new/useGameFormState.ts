@@ -1897,6 +1897,15 @@ export function useGameFormState({
         flight_number: null as number | null,
       }));
     }
+    if (gameMode === 'mini_cup') {
+      // #3199: plassene settes i appen. En redigering her sender dem tilbake som
+      // de er; en ny spiller får den ledige (`seatMiniCupPlayers`).
+      return selectedPlayerIds.map((pid) => ({
+        user_id: pid,
+        team_number: teamByPlayer[pid] ?? null,
+        flight_number: null as number | null,
+      }));
+    }
     if (isMatchplay) {
       const rows: {
         user_id: string;
@@ -1949,7 +1958,7 @@ export function useGameFormState({
       }
     }
     return rows;
-  }, [isMatchplay, isWolf, isRoundRobin, requiresTeams, selectedPlayerIds, playersByTeam, teamByPlayer, flightByPlayer, isParStableford, isTexas, isAmbrose, isShamble, isPatsome, isTeamMatchplay]);
+  }, [gameMode, isMatchplay, isWolf, isRoundRobin, requiresTeams, selectedPlayerIds, playersByTeam, teamByPlayer, flightByPlayer, isParStableford, isTexas, isAmbrose, isShamble, isPatsome, isTeamMatchplay]);
 
   // #2210: selected players the payload leaves out — no team in a team
   // format, no side in matchplay (in practice; wolf, round robin and the solo
@@ -2416,6 +2425,9 @@ export function useGameFormState({
     setSkinsScoring,
     ninesVariant,
     setNinesVariant,
+    // #3199: no control on the web, so the game's own values or nothing.
+    miniCupPairing: initialValues?.mini_cup_pairing,
+    miniCupTie: initialValues?.mini_cup_tie,
     ninesScoring,
     setNinesScoring,
     aceyDeuceyScoring,

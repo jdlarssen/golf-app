@@ -19,6 +19,7 @@ import {
   type GreensomeStartPlayer,
 } from './greensomeOverridePlan';
 import { assignRotationSlots, rotationSlotRange } from './assignRotationSlots';
+import { seatMiniCupPlayers } from './miniCup';
 import type { StartCountMode } from './startPlayerCount';
 import { effectiveHcpAllowancePct, effectiveHcpMaxStrokes } from './hcpAllowance';
 import {
@@ -287,6 +288,28 @@ export async function readStartBlock(
 }
 
 /**
+ * The seats a minicup is missing at start (#3199). The organiser's draw stands;
+ * a player who joined later gets a free seat, and one who withdrew gives theirs
+ * up, since a seat two rows claim belongs to nobody in the engine. Only the
+ * rows that change, so a retry after a crash goes on where it stopped.
+ */
+function miniCupSeatWrites(roster: readonly StartRosterRow[]) {
+  const seated = [
+    ...seatMiniCupPlayers(roster.filter((r) => r.withdrawn_at == null)),
+    ...roster
+      .filter((r) => r.withdrawn_at != null)
+      .map((r) => ({ ...r, team_number: null, flight_number: null })),
+  ];
+  const before = new Map(roster.map((r) => [r.user_id, r]));
+  return seated
+    .filter((r) => {
+      const row = before.get(r.user_id);
+      return row?.team_number !== r.team_number || row?.flight_number !== r.flight_number;
+    })
+    .map(({ user_id, team_number, flight_number }) => ({ user_id, team_number, flight_number }));
+}
+
+/**
  * Idempotent, retry-safe start: freezes course_handicap per player, then
  * flips status to 'active' with an optimistic-lock guard. If status is
  * already 'active' or 'finished' (e.g. a concurrent admin clicked
@@ -358,29 +381,32 @@ export async function startScheduledGameCore(
   // refusal this function already returns instead of a quiet no-op. That is a
   // behaviour change on web too, and the intended one: a path that used to
   // no-op now answers `db_players` / `db_game`.
-  if (rotationRange) {
-    for (const slot of assignRotationSlots(activeIds)) {
-      try {
-        expectOne(
-          await supabase
-            .from('game_players')
-            .update({
-              team_number: slot.team_number,
-              flight_number: slot.flight_number,
-            })
-            .eq('game_id', gameId)
-            .eq('user_id', slot.user_id)
-            .select('user_id'),
-          'startScheduledGameCore/rotationSlot',
-        );
-      } catch (err) {
-        console.error('[startScheduledGame] rotation slot write failed', {
-          gameId,
-          userId: slot.user_id,
-          err,
-        });
-        return { ok: false, reason: 'db_players' };
-      }
+  const slots = rotationRange
+    ? assignRotationSlots(activeIds)
+    : game.game_mode === 'mini_cup'
+      ? miniCupSeatWrites(roster)
+      : [];
+  for (const slot of slots) {
+    try {
+      expectOne(
+        await supabase
+          .from('game_players')
+          .update({
+            team_number: slot.team_number,
+            flight_number: slot.flight_number,
+          })
+          .eq('game_id', gameId)
+          .eq('user_id', slot.user_id)
+          .select('user_id'),
+        'startScheduledGameCore/rotationSlot',
+      );
+    } catch (err) {
+      console.error('[startScheduledGame] rotation slot write failed', {
+        gameId,
+        userId: slot.user_id,
+        err,
+      });
+      return { ok: false, reason: 'db_players' };
     }
   }
 

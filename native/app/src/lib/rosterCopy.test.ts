@@ -223,6 +223,7 @@ describe('describeStartRefusal', () => {
     ['wolf', 2, 'rotation_player_count_wolf'],
     ['round_robin', 3, 'rotation_player_count_round_robin'],
     ['acey_deucey', 3, 'rotation_player_count_acey_deucey'],
+    ['mini_cup', 3, 'rotation_player_count_mini_cup'],
     ['nines', 2, 'rotation_player_count_nines'],
     ['nassau', 1, 'rotation_player_count_nassau'],
     ['skins', 1, 'rotation_player_count_skins'],

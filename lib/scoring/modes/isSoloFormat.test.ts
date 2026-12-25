@@ -36,6 +36,7 @@ const ALL_MODES: GameMode[] = [
   'shamble',
   'patsome',
   'gruesome_matchplay',
+  'mini_cup',
 ];
 
 // Pott-/individuell-formater: alltid solo uansett team_size (alle er team_size 1).
@@ -48,6 +49,8 @@ const ALWAYS_SOLO: GameMode[] = [
   'nines',
   'round_robin',
   'acey_deucey',
+  // `team_number` is a seat in the setup, not a team (#3199).
+  'mini_cup',
 ];
 
 // Lag-/side-formater: aldri solo.

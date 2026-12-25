@@ -15,6 +15,7 @@
  * GameForm module.
  */
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
+import { miniCupPairingOf, readMiniCupConfig, type MiniCupPairing, type MiniCupTieRule } from './miniCup';
 
 export type SetupStepInitialValues = {
   wolf_scoring?: 'gross' | 'net';
@@ -37,6 +38,9 @@ export type SetupStepInitialValues = {
    * before #3002): the form shows the full handicap and posts no share.
    */
   patsome_fourball_allowance_pct?: number | null;
+  /** #3199: set in the app. The web form shows neither and only sends them on. */
+  mini_cup_pairing?: MiniCupPairing;
+  mini_cup_tie?: MiniCupTieRule;
 };
 
 /**
@@ -103,6 +107,11 @@ export function buildSetupStepInitialValues(
         shamble_count: modeConfig.shamble_count,
         shamble_scoring: modeConfig.shamble_scoring,
       };
+
+    case 'mini_cup': {
+      const setup = readMiniCupConfig(modeConfig);
+      return setup ? { mini_cup_pairing: miniCupPairingOf(setup), mini_cup_tie: setup.tie } : {};
+    }
 
     default:
       return {};

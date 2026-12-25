@@ -134,6 +134,7 @@ export const REVEAL_ACTIVE_TABLE: Record<GameMode, RevealActiveTable> = {
   shamble: 'hidden',
   patsome: 'hidden',
   gruesome_matchplay: 'hidden',
+  mini_cup: 'hidden',
 };
 
 /**

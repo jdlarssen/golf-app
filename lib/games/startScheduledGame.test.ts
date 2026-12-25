@@ -1216,6 +1216,7 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
   // #2071: formater med fast spillertall uten rotasjon får samme vakt.
   it.each([
     ['acey_deucey', 3],
+    ['mini_cup', 3],
     ['nines', 2],
     ['skins', 1],
     ['nassau', 1],
@@ -1274,6 +1275,72 @@ describe('startScheduledGame — rotation slot at start (#969)', () => {
       expect(teamNumberWrites(supabase)).toHaveLength(0);
     },
   );
+
+  // #3199: the seats are the organiser's draw, so a start keeps them and only
+  // seats the players who have none (they signed up themselves).
+  const seatWrites = (supabase: unknown) =>
+    (supabase as { __fromCalls: Array<{ method: string; args: unknown[] }> }).__fromCalls
+      .filter(
+        (c) =>
+          c.method === 'update' &&
+          typeof c.args[0] === 'object' &&
+          c.args[0] !== null &&
+          'team_number' in c.args[0],
+      )
+      .map((c) => c.args[0]);
+  const seated = (userId: string, seat: number) => ({
+    ...rot(userId),
+    team_number: seat,
+    flight_number: 1,
+  });
+
+  it('mini_cup med alle fire plassene satt → starter uten å røre dem', async () => {
+    const roster = [seated('u1', 3), seated('u2', 1), seated('u3', 4), seated('u4', 2)];
+    const supabase = buildSupabaseMock([
+      { data: makeRotationGameRow('mini_cup'), error: null },
+      { data: roster, error: null },
+      ...roster.map(() => WROTE_ROW),
+      { data: [{ id: 'game-id' }], error: null },
+    ]);
+    const result = await startScheduledGame(supabase as never, 'game-id');
+    expect(result).toEqual({ ok: true, started: true });
+    expect(seatWrites(supabase)).toEqual([]);
+  });
+
+  it('mini_cup: spillere uten plass får de ledige, og en trukket spiller gir fra seg sin', async () => {
+    const roster = [
+      seated('u1', 2),
+      rot('u2'),
+      { ...seated('gone', 3), withdrawn_at: '2026-01-01T00:00:00Z' },
+      rot('u3'),
+      seated('u4', 1),
+    ];
+    const supabase = buildSupabaseMock([
+      { data: makeRotationGameRow('mini_cup'), error: null },
+      { data: roster, error: null },
+      // 3 seat updates + 5 course_handicap updates
+      ...Array.from({ length: 8 }, () => WROTE_ROW),
+      { data: [{ id: 'game-id' }], error: null },
+    ]);
+    const result = await startScheduledGame(supabase as never, 'game-id');
+    expect(result).toEqual({ ok: true, started: true });
+    expect(seatWrites(supabase)).toEqual([
+      { team_number: 3, flight_number: 1 },
+      { team_number: 4, flight_number: 1 },
+      { team_number: null, flight_number: null },
+    ]);
+  });
+
+  it('mini_cup: 0 rader fra en plass → db_players, ingen flip', async () => {
+    const supabase = buildSupabaseMock([
+      { data: makeRotationGameRow('mini_cup'), error: null },
+      { data: [rot('u1'), rot('u2'), rot('u3'), rot('u4')], error: null },
+      { data: [], error: null },
+    ]);
+    const result = await startScheduledGame(supabase as never, 'game-id');
+    expect(result).toEqual({ ok: false, reason: 'db_players' });
+    expect(statusFlipWrites(supabase)).toHaveLength(0);
+  });
 
   // #1871: samme felle på rotasjons-slotene. Null rader tilbake betyr at
   // ingen slot ble skrevet, og en wolf-runde uten rotasjon skal ikke starte.

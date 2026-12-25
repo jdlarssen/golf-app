@@ -56,6 +56,8 @@ export function defaultTeamSizeForMode(mode: GameMode): FormatTeamSize {
   if (mode === 'round_robin') return 1;
   // Acey Deucey: individuelt format, eksakt 4 spillere, team_size=1.
   if (mode === 'acey_deucey') return 1;
+  // Minicup (#3199): four players, team_number 1-4 = seat in the semifinals.
+  if (mode === 'mini_cup') return 1;
   // Shamble / Champagne Scramble: lag-format, default 4-mannslag (klassisk
   // shamble-størrelse). Admin kan endre til 3 via ShambleSetup.
   if (mode === 'shamble') return 4;

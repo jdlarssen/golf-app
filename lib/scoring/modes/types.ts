@@ -2,8 +2,10 @@
 // (lib/scoring/modes/*). Discriminated union på `kind` matcher
 // games.game_mode-discriminator i DB.
 
+import type { MiniCupConfig } from '@/lib/games/miniCup';
 import type { HoleRange } from '../holeSegment';
 import type { TieDecider } from '../tiebreaker';
+import type { MiniCupResult } from './miniCup';
 
 export type GameMode =
   | 'best_ball'
@@ -27,7 +29,8 @@ export type GameMode =
   | 'acey_deucey'
   | 'shamble'
   | 'patsome'
-  | 'gruesome_matchplay';
+  | 'gruesome_matchplay'
+  | 'mini_cup';
 
 /**
  * Norske visnings-labels for hver spillmodus. Brukes av ModeChip i admin-
@@ -58,6 +61,7 @@ export const MODE_LABELS: Record<GameMode, string> = {
   shamble: 'Shamble / Champagne Scramble',
   patsome: 'Patsome',
   gruesome_matchplay: 'Gruesome',
+  mini_cup: 'Minicup',
 };
 
 /**
@@ -274,8 +278,9 @@ export function sharesBallOnSomeHole(mode: CardMode): boolean {
  *
  * Dekker pott-/individuell-formatene (solo slagspill, Wolf, Nassau, Skins,
  * Bingo Bango Bongo, Nines, Round Robin, Acey Deucey) pluss stableford-familien
- * på `team_size === 1`. Wolf/Round Robin har `team_number` som rotasjons-slot
- * (ikke et lag), så de regnes også som solo her.
+ * på `team_size === 1`. Wolf/Round Robin har `team_number` som rotasjons-slot,
+ * og minicupen som plass i oppsettet (ikke et lag), så de regnes også som solo
+ * her.
  *
  * IKKE solo: best ball, scramble-familien, shamble, patsome (delt lag-ball),
  * matchplay-familien (sider/flight, 1v1 eller 2v2), og par-stableford
@@ -295,6 +300,7 @@ export function isSoloFormat(mode: GameMode, teamSize: number): boolean {
     case 'nines':
     case 'round_robin':
     case 'acey_deucey':
+    case 'mini_cup':
       return true;
     case 'stableford':
     case 'modified_stableford':
@@ -354,6 +360,7 @@ export function formatPlayStyle(mode: GameMode): PlayStyle | 'unknown' {
     case 'nines':
     case 'round_robin':
     case 'acey_deucey':
+    case 'mini_cup':
       return 'individual';
     case 'best_ball':
     case 'texas_scramble':
@@ -406,7 +413,7 @@ export const PLAY_STYLE_LABELS: Record<PlayStyle, string> = {
  *    spilleren likevel (0174). I én-ball-formatene blir den trukne da stående
  *    på laget i regnestykket, og hullene laget alt har ført, følger laget
  *    (`foldTeamRows`, #2067).
- *  - matchplay-familien: et frafall er en walkover, egen semantikk
+ *  - matchplay-familien og minicupen: et frafall er en walkover, egen semantikk
  *  - pott-format (wolf/nassau/skins/nines/bbb/acey-deucey/round-robin):
  *    carryover/hode-mot-hode-oppgjør, egen semantikk
  *
@@ -439,6 +446,7 @@ export function supportsWithdrawal(mode: CardMode): boolean {
     case 'nines':
     case 'round_robin':
     case 'acey_deucey':
+    case 'mini_cup':
       return false;
     default: {
       // `never` keeps a new GameMode a compile error. At runtime an unknown
@@ -488,6 +496,7 @@ export function formatCapturesPutts(mode: GameMode): boolean {
     case 'nines':
     case 'round_robin':
     case 'acey_deucey':
+    case 'mini_cup':
       return false;
     default: {
       // `never` keeps a new GameMode a compile error. At runtime an unknown
@@ -545,6 +554,8 @@ export type CountbackStamp = 'rulebook';
  *    lag) eier scores-radene; andre lag-medlemmer har null på sine egne rader.
  */
 export type GameModeConfig =
+  /** Minicup: shape, limits and default live in `lib/games/miniCup.ts` (#3199). */
+  | MiniCupConfig
   | {
       kind: 'best_ball';
       team_size: 2;
@@ -2793,6 +2804,9 @@ export interface PatsomeResult {
  *
  * For round_robin narrower man på `kind` og leser `holes`/`players` direkte.
  * `players` er sortert etter rangering (totalHoleWins DESC).
+ *
+ * For mini_cup narrower man på `kind` og leser `matches`/`players`. En `rank`
+ * er `null` til matchen som gir plassen, er avgjort (#3199).
  */
 export type ModeResult =
   | BestBallResult
@@ -2810,4 +2824,5 @@ export type ModeResult =
   | RoundRobinResult
   | AceyDeuceyResult
   | ShambleResult
-  | PatsomeResult;
+  | PatsomeResult
+  | MiniCupResult;

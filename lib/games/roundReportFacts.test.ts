@@ -15,6 +15,7 @@ import type {
   BestBallResult,
   BingoBangoBongoResult,
   FourballMatchplayResult,
+  ModeResult,
   NassauResult,
   NinesResult,
   RoundRobinResult,
@@ -28,6 +29,7 @@ import type {
 } from '@/lib/scoring/modes/types';
 
 import { FLAGGED_POINTS } from './__fixtures__/flaggedPointsGames';
+import { miniCupRound } from './__fixtures__/miniCupRound';
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import type { FlightLeagueFacts } from '@/lib/league/flightLeagueFacts';
 import {
@@ -1300,3 +1302,42 @@ describe('#2983: a league flight knows the league, and no report gets a date', (
   });
 });
 
+
+describe('mini_cup — the report is about the final (#3199)', () => {
+  const nameByUserId = names(['a', 'Alice'], ['b', 'Bob'], ['c', 'Charlie'], ['d', 'Dave']);
+  const facts = (result: ModeResult, aiAllowedUserIds?: ReadonlySet<string>) =>
+    buildRoundReportFacts({ result, nameByUserId, gameMode: 'mini_cup', ...BASE, aiAllowedUserIds });
+
+  it('winner, margin and holes of a final won on the course', () => {
+    const decidedFinal = facts(miniCupRound({ finalHole10: 5 }));
+    expect(decidedFinal).toMatchObject({
+      formatLabel: 'Minicup',
+      band: 'matchplay',
+      winnerName: 'Alice',
+      scoredHoles: 18,
+      // Nine holes, so a win on the last one went the distance.
+      matchplay: { undecided: false, winnerName: 'Alice', margin: '1up', decidedAtHole: null },
+    });
+    expect(decidedFinal.decidedByTiebreak).toBeUndefined();
+  });
+
+  it('an all square final has a winner, and says the rule decided it', () => {
+    expect(facts(miniCupRound())).toMatchObject({ winnerName: 'Alice', decidedByTiebreak: true });
+  });
+
+  it('a finalist without «ja» keeps the final out, a semifinalist does not', () => {
+    const hidden = facts(miniCupRound(), new Set(['a', 'b', 'd']));
+    expect(hidden.winnerName).toBeNull();
+    expect(hidden.matchplay).toBeUndefined();
+    expect(hidden.decidedByTiebreak).toBeUndefined();
+    expect(facts(miniCupRound(), new Set(['a', 'c'])).winnerName).toBe('Alice');
+  });
+
+  it('a round that stopped in the semifinals has no final', () => {
+    expect(facts(miniCupRound({ through: 3 }))).toMatchObject({
+      winnerName: null,
+      scoredHoles: 3,
+      matchplay: { undecided: true },
+    });
+  });
+});

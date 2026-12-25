@@ -1,6 +1,7 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { APP_SETUP_ONLY_FORMATS } from './formatVisibility';
 
 export type Intent = 'kompis' | 'klubb' | 'solo';
 
@@ -15,6 +16,9 @@ export type FormatForIntent = {
 // Returnerer alle synlige (is_visible) formats for intent-en, sortert på
 // (is_primary desc, sort_order asc). UI partisjonerer selv på is_primary
 // for å rendre 4 primary-kort + sekundære.
+//
+// A format with its setup only in the app is left out, also when it is active
+// (`APP_SETUP_ONLY_FORMATS`, #3199).
 //
 // Tag: `format-mapping`. Mutations call `expireFormatMappingCache()` from
 // `lib/formats/expireFormatMappingCache.ts`, which expires it at once (#2336).
@@ -48,7 +52,7 @@ export const getFormatsForIntent = unstable_cache(
       throw new Error(`Failed to fetch formats for intent ${intent}`);
     }
 
-    return (data ?? []).map((row) => {
+    return (data ?? []).filter((row) => !APP_SETUP_ONLY_FORMATS.has(row.format_slug)).map((row) => {
       // `formats!inner` is a many-to-one embed, so PostgREST returns an object.
       const format = row.formats;
       return {

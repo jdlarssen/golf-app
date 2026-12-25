@@ -43,6 +43,7 @@ const ALL_MODES: Record<GameMode, boolean> = {
   nines: false,
   round_robin: false,
   acey_deucey: false,
+  mini_cup: false,
 };
 
 /** The result shapes, cut down to the fields `ceremonyLines` reads. */

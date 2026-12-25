@@ -1013,6 +1013,11 @@
         "pitch": "Fire spillere bytter partner hvert sjette hull, så du spiller både med og mot alle de andre.",
         "choose": "Velg round robin"
       },
+      "mini_cup": {
+        "line": "To semifinaler, så finale og bronsefinale",
+        "pitch": "Fire spillere møtes to og to på de første ni hullene. Vinnerne spiller finale på de siste ni, og de to andre spiller om bronse.",
+        "choose": "Velg minicup"
+      },
       "acey_deucey": {
         "line": "Lavest score tar poeng fra de andre",
         "pitch": "Den med lavest score på hullet tar tre poeng, ett fra hver av de andre. Den med høyest gir fra seg tre. For akkurat fire spillere.",
@@ -1605,6 +1610,7 @@
         "bingo_bango_bongo": "Bingo Bango Bongo",
         "nines": "Nines / Split Sixes",
         "round_robin": "Round Robin",
+        "mini_cup": "Minicup",
         "acey_deucey": "Acey Deucey",
         "shamble": "Shamble / Champagne Scramble",
         "patsome": "Patsome"
@@ -1732,6 +1738,7 @@
         "rrTooMany": "for mange spillere — Round Robin krever nøyaktig 4",
         "rrHandicap": "gyldig handicap-prosent (0-100)",
         "aceyTooMany": "for mange spillere — Acey Deucey krever nøyaktig 4",
+        "miniCupTooMany": "for mange spillere — Minicup krever nøyaktig 4",
         "patsomeUnderMin": "{remaining, plural, one {minst 1 spiller til} other {minst {remaining} spillere til}}",
         "patsomeOdd": "partall antall spillere (lag à 2)",
         "patsomeAssign": "lagfordeling (lag à 2)",
@@ -2518,6 +2525,16 @@
         "long": "Fire spillere, og partnerne skifter hvert sjette hull. Slik spiller du med og mot alle de andre i løpet av runden. Hull 1–6 er segment 1, hull 7–12 segment 2, hull 13–18 segment 3 — konstellasjonene er fastlagte og deterministiske. Hvert hull spilles som best ball matchplay: lagets beste netto teller, og det laget med lavest beste netto vinner hullet og får ett poeng hver. Delt hull gir ingen poeng til noen.",
         "example": "Segment 1 (hull 1–6): A og B mot C og D. Hull 3: A netto 4, B netto 5 → lag A best er 4. C netto 3, D netto 5 → lag C best er 3. C-siden vinner → C og D får 1 poeng hver. Hull 6 delt → ingen poeng. Segment 2 (hull 7–12): A og C mot B og D. A er nå på lag med C som var motspilleren hans i segment 1."
       },
+      "mini_cup": {
+        "summary": "Fire spillere spiller to semifinaler på de første ni hullene. På de siste ni møtes vinnerne i finalen, og de to andre spiller bronsefinale.",
+        "points": [
+          "Hver match spilles hull for hull. Færrest slag vinner hullet, og slagene du får på handicap er med.",
+          "Står det likt etter ni hull, vinner den som vant et hull sist. Arrangøren kan la færrest slag avgjøre i stedet.",
+          "Dere bruker ett scorekort hele runden. Finalen er klar så snart begge semifinalene er avgjort."
+        ],
+        "long": "Fire spillere møtes to og to i semifinaler på hull 1–9. Vinnerne spiller finale på hull 10–18, og de to andre spiller bronsefinale på de samme hullene. Hver match er matchplay over ni hull: den som har færrest nettoslag på et hull, vinner hullet. I hver match får den med høyest handicap slag for forskjellen, så du kan få slag i semifinalen og ingen i finalen. Står det likt etter ni hull, vinner den som vant et hull sist, eller den med færrest nettoslag hvis arrangøren har valgt det. Etter runden har alle en plass fra 1 til 4.",
+        "example": "Hull 1–9: A møter B, og C møter D. A leder med to hull når det er ett igjen, og vinner 2&1. C og D står likt etter hull 9. C vant hull 8, og hull 9 ble delt, så C går videre. Hull 10–18: A og C spiller finale, og B og D spiller bronsefinale."
+      },
       "acey_deucey": {
         "summary": "Fire spillere. På hvert hull tar den med lavest score tre poeng, ett fra hver av de andre. Den med høyest gir tre poeng fra seg.",
         "points": [
@@ -2580,6 +2597,7 @@
       "bingo_bango_bongo": "Ingen handicap — Bingo Bango Bongo-poeng teller uavhengig av slag.",
       "nines": "Ingen handicap — lavest bruttoscore per hull gir flest poeng.",
       "round_robin": "Ingen handicap — besteball matchplay bruker bruttoscore per hull.",
+      "mini_cup": "Ingen handicap. Hver match spilles på bruttoscore.",
       "acey_deucey": "Ingen handicap — per-hull-poeng bruker bruttoscore.",
       "shamble": "Ingen handicap — de laveste bruttoscorene per hull teller for laget.",
       "patsome": "Ingen handicap — stableford-poeng regnes på bruttoscore i alle tre segmentene."
@@ -2614,6 +2632,7 @@
     "shamble": "Shamble / Champagne Scramble",
     "patsome": "Patsome",
     "gruesome_matchplay": "Gruesome",
+    "mini_cup": "Minicup",
     "modeVariants": {
       "stableford_team": "4BBB Stableford",
       "modified_stableford_team": "4BBB Modifisert Stableford",
@@ -4783,6 +4802,7 @@
         "bad_team": "Ugyldig lagnummer. Velg et lag fra listen.",
         "rotation_player_count_wolf": "Wolf trenger 3–5 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_round_robin": "Round Robin trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
+        "rotation_player_count_mini_cup": "Minicup trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_acey_deucey": "Acey Deucey trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_nines": "Nines trenger nøyaktig 3 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_nassau": "Nassau trenger 2–16 spillere for å starte. Nå er {count} påmeldt.",

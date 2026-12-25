@@ -9,6 +9,7 @@ import {
   TEE_OFF_PAST_GRACE_MS,
 } from './gamePayload';
 import { offersNgfWeighting } from './formatSetupDefaults';
+import { buildMiniCupConfig } from './miniCup';
 
 function fd(entries: Record<string, string>): FormData {
   const data = new FormData();
@@ -5366,5 +5367,73 @@ describe('buildGameInsertPayload — hole_range (#3198)', () => {
       ).hole_range,
     ).toEqual(full);
     expect(buildGameInsertPayload(fd({ ...match, hole_choice: 'front9' }), 'draft').hole_range).toEqual(full);
+  });
+});
+
+describe('buildGameInsertPayload — mini_cup (#3199)', () => {
+  function miniCupFd(n: number, extra: Record<string, string> = {}): FormData {
+    const data = new FormData();
+    data.set('name', 'Minicupen');
+    data.set('course_id', 'c1');
+    data.set('tee_box_id', 't1');
+    data.set('game_mode', 'mini_cup');
+    data.set('registration_mode', 'invite_only');
+    for (let i = 0; i < n; i++) data.set(`player_${i}_id`, `player-${i}`);
+    for (const [key, value] of Object.entries(extra)) data.set(key, value);
+    return data;
+  }
+  const seatsOf = (fd: FormData) =>
+    buildGameInsertPayload(fd, 'publish').players.map((p) => [p.user_id, p.team_number, p.flight_number]);
+
+  it('urørt: 1 mot 2, 3 mot 4 og sist vunnet hull, i den rekkefølgen spillerne står', () => {
+    const result = buildGameInsertPayload(miniCupFd(4), 'publish');
+    expect(result.errorCode).toBeUndefined();
+    expect(result.mode_config).toEqual(buildMiniCupConfig());
+    expect(seatsOf(miniCupFd(4))).toEqual([
+      ['player-0', 1, 1],
+      ['player-1', 2, 1],
+      ['player-2', 3, 1],
+      ['player-3', 4, 1],
+    ]);
+  });
+
+  it('arrangørens oppsett og regel blir lagret', () => {
+    const result = buildGameInsertPayload(
+      miniCupFd(4, { mini_cup_pairing: '13-24', mini_cup_tie: 'fewest_strokes' }),
+      'publish',
+    );
+    expect(result.mode_config).toEqual(buildMiniCupConfig({ pairing: '13-24', tie: 'fewest_strokes' }));
+  });
+
+  it('plassene som er sendt, står, og en spiller uten plass får den ledige', () => {
+    const fd = miniCupFd(4, { player_0_team: '4', player_1_team: '2', player_3_team: '1' });
+    expect(seatsOf(fd).map(([, seat]) => seat)).toEqual([4, 2, 3, 1]);
+  });
+
+  it.each([
+    ['samme plass to ganger', { player_0_team: '2', player_1_team: '2' }],
+    ['en plass som ikke finnes', { player_0_team: '5' }],
+    ['noe som ikke er et tall', { player_0_team: 'a' }],
+  ])('%s → bad_team', (_label, extra) => {
+    expect(buildGameInsertPayload(miniCupFd(4, extra), 'publish').errorCode).toBe('bad_team');
+  });
+
+  it.each([
+    ['mini_cup_pairing', '12-43'],
+    ['mini_cup_tie', 'extra_holes'],
+  ])('en ukjent verdi i %s blir avvist, ikke byttet ut', (field, value) => {
+    expect(buildGameInsertPayload(miniCupFd(4, { [field]: value }), 'publish').errorCode).toBe(
+      'unsupported_mode_size_combo',
+    );
+  });
+
+  it('et utkast med to spillere går, og de får plass 1 og 2', () => {
+    const result = buildGameInsertPayload(miniCupFd(2), 'draft');
+    expect(result.errorCode).toBeUndefined();
+    expect(result.players.map((p) => p.team_number)).toEqual([1, 2]);
+  });
+
+  it('andelen av handicapet lagres på spillet, som i matchplay for to', () => {
+    expect(buildGameInsertPayload(miniCupFd(4, { hcp_allowance_pct: '85' }), 'publish').hcp_allowance_pct).toBe(85);
   });
 });

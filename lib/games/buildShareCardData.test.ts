@@ -25,6 +25,7 @@ import type {
 } from '@/lib/scoring/modes/types';
 
 import { FLAGGED_POINTS } from './__fixtures__/flaggedPointsGames';
+import { miniCupRound } from './__fixtures__/miniCupRound';
 import { buildShareCardData } from './buildShareCardData';
 
 // ---------------------------------------------------------------------------
@@ -1227,5 +1228,27 @@ describe('solo_strokeplay — a league flight of four (#2850)', () => {
     const card = build(false);
     expect(card.podium.map((r) => r.name)).toEqual(['Alice', 'Bob', 'Charlie']);
     expect(card.sharerStrip?.name).toBe('Dave');
+  });
+});
+
+describe('mini_cup — the final is the match on the card (#3199)', () => {
+  const nameByUserId = names(['a', 'Alice'], ['b', 'Bob'], ['c', 'Charlie'], ['d', 'Dave']);
+  const card = (result: ModeResult, sharerId: string | null = null) =>
+    // Seats are not teams: a stray team name must not name a finalist.
+    buildShareCardData({ result, nameByUserId, sharerId, parByHole: PAR_72, sideWinners: [], teamNames: { 1: 'Lag 1' } });
+
+  it('the finalists, the winner and the margin', () => {
+    const { band, match } = card(miniCupRound({ finalHole10: 5 }), 'c');
+    expect(band).toBe('matchplay');
+    expect(match?.sides.map((s) => [s.name, s.won])).toEqual([['Alice', true], ['Charlie', false]]);
+    expect(match?.sharerOutcome).toEqual({ kind: 'lost', margin: '1up' });
+  });
+
+  it('an all square final names the one who won on the rule', () => {
+    expect(card(miniCupRound()).match?.sides.map((s) => s.won)).toEqual([true, false]);
+  });
+
+  it('no match while the finalists are unknown', () => {
+    expect(card(miniCupRound({ through: 3 }))).toMatchObject({ band: 'matchplay', podium: [], match: null });
   });
 });

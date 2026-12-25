@@ -8,6 +8,7 @@ import {
 } from '@/lib/games/editGameInitialValues';
 import { buildGameInsertPayload } from '@/lib/games/gamePayload';
 import { editedModeConfig } from '@/lib/games/modeConfigEdit';
+import { buildMiniCupConfig } from '@/lib/games/miniCup';
 import { MODE_LABELS, type GameMode, type GameModeConfig } from '@/lib/scoring/modes/types';
 
 // Audit 20.11 (p11): «Rediger spill» on a scheduled game locks the format, and
@@ -175,6 +176,17 @@ const FIXTURES: Fixture[] = [
     teams: solo(4),
   },
   {
+    // The draw and the tie rule are set in the app; this form shows neither.
+    mode: 'mini_cup',
+    config: {
+      ...buildMiniCupConfig({ pairing: '14-23', tie: 'fewest_strokes' }),
+      match_strokes: 'difference',
+      par_strokes: 'difference',
+    },
+    hcp: 85,
+    teams: [3, 1, 4, 2],
+  },
+  {
     mode: 'acey_deucey',
     config: { kind: 'acey_deucey', team_size: 1, acey_deucey_scoring: 'gross', kr_per_unit: 10 },
     hcp: 100,
@@ -287,6 +299,11 @@ describe('«Rediger spill» keeps a scheduled game as it is (audit 20.11, p11)',
       expect(payload.hcp_allowance_pct).toBe(row.hcp_allowance_pct);
     },
   );
+
+  it('mini_cup: the seats come back as they were, so the semifinals stand (#3199)', () => {
+    const f = FIXTURES.find(({ mode }) => mode === 'mini_cup')!;
+    expect(saveAsItStands(f).payload.players.map((p) => p.team_number)).toEqual(f.teams);
+  });
 });
 
 // #3002: a stored rule and share come back from the form itself, not only

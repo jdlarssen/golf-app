@@ -22,6 +22,7 @@ describe('startPlayerCountRange (#2071)', () => {
     ['nassau', 2, 16],
     ['skins', 2, 16],
     ['bingo_bango_bongo', 2, 4],
+    ['mini_cup', 4, 4],
   ] as const)('%s → %i–%i', (mode, min, max) => {
     expect(startPlayerCountRange(mode)).toEqual({ min, max });
   });
@@ -33,11 +34,12 @@ describe('startPlayerCountRange (#2071)', () => {
     },
   );
 
-  it('lista over formater har samme sju som hjelperen gir område for', () => {
+  it('lista over formater har samme åtte som hjelperen gir område for', () => {
     expect([...START_COUNT_MODES].sort()).toEqual(
       [
         'acey_deucey',
         'bingo_bango_bongo',
+        'mini_cup',
         'nassau',
         'nines',
         'round_robin',
@@ -72,6 +74,8 @@ describe('startPlayerCountRange samsvarer med fitsPlayerCount og soloPlayerCap',
     );
     expect(rotationSlotRange('acey_deucey')).toBeNull();
     expect(rotationSlotRange('nines')).toBeNull();
+    // The seats are the organiser's choice, never drawn (#3199).
+    expect(rotationSlotRange('mini_cup')).toBeNull();
   });
 });
 
@@ -126,6 +130,7 @@ const TOO_MANY_KEY: Record<StartCountMode, string> = {
   nines: 'ninesTooMany',
   round_robin: 'rrTooMany',
   acey_deucey: 'aceyTooMany',
+  mini_cup: 'miniCupTooMany',
 };
 
 describe('tallene i copyen følger START_COUNT_RANGES (#2222)', () => {

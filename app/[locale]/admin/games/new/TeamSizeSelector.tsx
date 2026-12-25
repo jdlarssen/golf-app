@@ -118,6 +118,8 @@ const ENABLED_COMBOS: Record<Exclude<GameMode, FamilyMode>, ReadonlySet<TeamSize
   // dedikert setup-steg tar over (speiler Wolf/Skins/Nassau), så
   // TeamSizeSelector vises ikke i veiviseren; GameForm viser linja «Solo».
   acey_deucey: new Set<TeamSize>([1]),
+  // Minicup (#3199): four players on their own, team_number = seat 1-4.
+  mini_cup: new Set<TeamSize>([1]),
   // Patsome er alltid lag à 2. PatsomeSetup vises i step 2.
   patsome: new Set<TeamSize>([2]),
 };

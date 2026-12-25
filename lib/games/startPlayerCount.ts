@@ -1,3 +1,5 @@
+import { MINI_CUP_PLAYERS } from './miniCup';
+
 /**
  * Player-count limits for the formats with a fixed roster size (#969, #2071,
  * #2222). This is the single home for those limits (AGENTS.md trap 4); every
@@ -29,6 +31,7 @@ export const START_COUNT_MODES = [
   'nassau',
   'skins',
   'bingo_bango_bongo',
+  'mini_cup',
 ] as const;
 
 export type StartCountMode = (typeof START_COUNT_MODES)[number];
@@ -43,6 +46,7 @@ export const START_COUNT_RANGES = {
   nassau: { min: 2, max: 16 },
   skins: { min: 2, max: 16 },
   bingo_bango_bongo: { min: 2, max: 4 },
+  mini_cup: { min: MINI_CUP_PLAYERS, max: MINI_CUP_PLAYERS },
 } as const satisfies Record<StartCountMode, { min: number; max: number }>;
 
 export function isStartCountMode(gameMode: string): gameMode is StartCountMode {

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildSetupStepInitialValues } from './setupStepInitialValues';
+import { buildMiniCupConfig } from './miniCup';
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
 
 describe('buildSetupStepInitialValues', () => {
@@ -140,6 +141,12 @@ describe('buildSetupStepInitialValues', () => {
     } satisfies GameModeConfig;
 
     expect(buildSetupStepInitialValues(config)).toEqual({ kr_per_unit: 100 });
+  });
+
+  it('mini_cup: oppsettet og regelen følger med (#3199)', () => {
+    expect(
+      buildSetupStepInitialValues(buildMiniCupConfig({ pairing: '13-24', tie: 'fewest_strokes' })),
+    ).toEqual({ mini_cup_pairing: '13-24', mini_cup_tie: 'fewest_strokes' });
   });
 
   it('acey_deucey: restaurerer scoring og kr_per_unit (audit 20.11, p11)', () => {
