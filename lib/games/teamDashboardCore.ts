@@ -60,8 +60,8 @@ export type AttachTeamResult = AcceptDeclineResult | { ok: false; error: 'team_u
 
 /**
  * What the captain's «Fjern fra laget» and «Send på nytt» can answer. #3192:
- * `team_changed` — the teammate's row changed while the server worked, or does
- * not wait for an answer any more. Nothing was done.
+ * `team_changed` — the row changed while the server worked, was turned down, or
+ * (to send again) does not wait any more. Nothing was done.
  */
 export type ManageTeammateError = AcceptDeclineError | 'team_changed';
 export type ManageTeammateResult = { ok: true } | { ok: false; error: ManageTeammateError };
@@ -168,7 +168,9 @@ async function loadOwnTeamChild(
 
 /**
  * The captain removes a teammate before the start: the child request and the
- * roster row go, and the teammate is told. Whole or not at all (#3192).
+ * roster row go, and the teammate is told. #3192: a request that changed since
+ * it was read removes nothing, and a seat that cannot be removed puts the
+ * request back.
  */
 export async function removeTeamMemberCore(
   userId: string,
@@ -186,7 +188,7 @@ export async function removeTeamMemberCore(
   }
   const { child } = own;
   if (wasTurnedDown(child)) {
-    return { ok: false, error: 'not_found' };
+    return { ok: false, error: 'team_changed' };
   }
 
   const game = await getGameByShortId(input.shortId);
