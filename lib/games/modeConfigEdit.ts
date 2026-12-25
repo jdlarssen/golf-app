@@ -38,6 +38,10 @@ import { supportsNetToParRanking, supportsRulebookCountback } from '@/lib/scorin
  * (`stampNewMatchConfig`), carried through an edit, never added to a match
  * created before.
  *
+ * `team_ball` (#3174) is written by the cup's round setup: the holes a round
+ * card shares a ball on. The matches on the card read the same holes, so a save
+ * that dropped it would score them from one partner's own ball.
+ *
  * `team_handicap_rule` (scramble) and `fourball_allowance_pct` (patsome,
  * #3002) are written by the create and edit forms, never stamped. They are
  * here for a client without the field (an app build from before #3002): its
@@ -55,6 +59,7 @@ export const PRESERVED_MODE_CONFIG_KEYS = [
   'par_strokes',
   'team_handicap_rule',
   'fourball_allowance_pct',
+  'team_ball',
 ] as const;
 
 /**

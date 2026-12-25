@@ -80,6 +80,13 @@ describe('carryPreservedModeConfigKeys', () => {
     expect(result.withdrawal_play_on).toBe(true);
   });
 
+  it('keeps the team-ball holes of a round card (#3174)', () => {
+    const card = (extra: object) =>
+      ({ kind: 'solo_strokeplay', team_size: 1, ...extra }) as GameModeConfig;
+    const team_ball = [{ from: 1, to: 9, format: 'greensome_matchplay' }];
+    expect(editedModeConfig(card({ team_ball }), card({}))).toEqual(card({ team_ball }));
+  });
+
   it('bærer ikke over nøkler utenfor lista (skjemaet eier resten)', () => {
     const existing = greensome({
       allowance_pct: 60,
