@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { buildSupabaseMock } from '@/tests/serverActionMocks';
+import { buildSupabaseMock, makeRedirectMock, RedirectError } from '@/tests/serverActionMocks';
 
 /**
  * Type C render test (docs/test-discipline.md) — ONE test, structure only: the
@@ -23,6 +23,13 @@ vi.mock('@/lib/games/broughtGuests', () => ({
   readBroughtGuests: (...args: unknown[]) => readBroughtGuests(...args),
   guestNamesOf: (guests: { name: string | null }[]) =>
     guests.flatMap((g) => (g.name ? [g.name] : [])),
+}));
+
+const redirectMock = makeRedirectMock();
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children, ...rest }: React.ComponentProps<'a'>) => <a href={href} {...rest}>{children}</a>,
+  useRouter: () => ({ prefetch: () => {} }),
+  redirect: (arg: { href: string }) => redirectMock(arg.href),
 }));
 
 import { RemovePlayerConfirm } from './RemovePlayerConfirm';
@@ -56,5 +63,16 @@ describe('RemovePlayerConfirm (audit 2026-11-20)', () => {
       (el) => [(el as HTMLInputElement).name, (el as HTMLInputElement).value],
     );
     expect(hidden).toEqual([['user_id', PLAYER]]);
+  });
+
+  // #3174: also an admin. The matches that read this round keep their rows.
+  it('a player on the host of a split cup day is not removed there', async () => {
+    adminMock = buildSupabaseMock([
+      { data: { id: GAME, status: 'scheduled', tournament_id: 'cup-1', is_round_card: false, source_game_id: null } },
+      { data: { user_id: PLAYER, users: { name: 'Kari Nordmann', nickname: null } } },
+      { data: [{ id: 'match-1' }], error: null },
+    ]);
+    await expect(RemovePlayerConfirm({ gameId: GAME, userId: PLAYER, isAdmin: true })).rejects.toBeInstanceOf(RedirectError);
+    expect(redirectMock).toHaveBeenLastCalledWith(expect.stringContaining('cup_roster_locked'));
   });
 });

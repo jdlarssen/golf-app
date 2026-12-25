@@ -15,6 +15,7 @@ vi.mock('@/lib/admin/auth', () => ({
 }));
 
 import DeskPage from './page';
+import { InviteToGameSection } from './InviteToGameSection';
 import { NeedsYouList } from './_pult/NeedsYouList';
 import FinishPage from './avslutt/page';
 import FinishAnywayPage from './avslutt-likevel/page';
@@ -81,6 +82,39 @@ describe('the pages of a match that reads another round', () => {
     const list = elements(desk).find((el) => el.type === NeedsYouList);
     expect((list?.props as { gaps: unknown[] }).gaps).toHaveLength(gaps);
     expect(mock.__fromCalls.filter((c) => c.table === 'scores' && c.method === 'eq')[0].args).toEqual(['game_id', scoresFrom]);
+  });
+
+  // A split cup day's host is an ordinary cup game, so only the matches that
+  // read it say that nobody is added to it alone.
+  it.each([
+    ['the host two matches read', false, [{ id: 'm1' }, { id: 'm2' }]],
+    ['a cup match nobody reads', true, []],
+  ])('the desk of %s, before the start: «Inviter spillere» %s', async (_what, invites, matches) => {
+    const game = {
+      id: 'host-1', name: 'Best ball', status: 'scheduled', created_at: '2026-12-25T10:00:00Z', source_game_id: null, is_round_card: false,
+      tournament_id: 'cup-1', game_mode: 'best_ball', mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 },
+      registration_mode: 'invite_only', hole_from: 10, hole_to: 18, course_id: 'c1', courses: null, tee_boxes: null, prizes: [],
+    };
+    const mock = buildSupabaseMock([], {}, {
+      byTable: { games: [{ data: game, error: null }, { data: matches, error: null }], game_players: [{ data: [], error: null }] },
+    });
+    client.current = mock;
+    const page = await DeskPage({ params: Promise.resolve({ id: 'host-1' }), searchParams: Promise.resolve({}) } as never);
+    // The mock answers whatever the select asks for, so the column is pinned here.
+    expect(mock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('tournament_id');
+    const sections = elements(page).find((el) => typeof el.type === 'function' && el.type.name === 'PlayersSections');
+    const body = await (sections?.type as (props: unknown) => Promise<ReactNode>)(sections?.props);
+    expect(elements(body).some((el) => el.type === InviteToGameSection)).toBe(invites);
+  });
+
+  it('a refusal on the desk of a match follows to the desk of the round', async () => {
+    client.current = buildSupabaseMock([
+      { data: { id: 'match-1', name: 'Singel 1', status: 'active', created_at: '2026-12-25T10:00:00Z', source_game_id: 'card-1', courses: null }, error: null },
+      { data: { status: 'active' }, error: null },
+    ]);
+    const run = DeskPage({ params: Promise.resolve({ id: 'match-1' }), searchParams: Promise.resolve({ error: 'derived_match_locked' }) } as never);
+    await expect(run).rejects.toBeInstanceOf(RedirectError);
+    expect(redirectMock).toHaveBeenLastCalledWith('/admin/games/card-1?error=derived_match_locked');
   });
 
   it.each([

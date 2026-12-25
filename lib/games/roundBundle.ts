@@ -44,7 +44,7 @@ export async function hasMatchesOnIt(client: SupabaseClient<Database>, gameId: s
 export async function inBundle(
   client: SupabaseClient<Database>,
   gameId: string,
-  game: BundleLinks & { tournament_id?: string | null },
+  game: BundleLinks & { tournament_id: string | null },
 ): Promise<boolean> {
   return bundleLock(game) !== null || (game.tournament_id != null && (await hasMatchesOnIt(client, gameId)));
 }
