@@ -158,6 +158,7 @@ import {
   modeHasHoleChoice,
   type HoleChoice,
 } from '../../../../lib/games/holeChoice';
+import { hasSideTournament } from '../../../../lib/games/sideCategories';
 import { slotHolesWithin } from '../../../../lib/games/sideSlotHoles';
 import {
   defaultGameName,
@@ -1847,7 +1848,15 @@ export function readySettings({
     entryFeeKr: String(draft.entryFeeKr ?? 0),
     scoreVisibility: draft.scoreVisibility ?? 'live',
     requirePeerApproval: draft.requirePeerApproval === true,
-    sideEnabled: draft.sideTournamentEnabled === true,
+    // #3198: ni hull uten hullkonkurranse har ingen sideturnering, og lagres uten.
+    sideEnabled: hasSideTournament(
+      {
+        enabled: draft.sideTournamentEnabled === true,
+        ldCount: draft.sideLdCount ?? 0,
+        ctpCount: draft.sideCtpCount ?? 0,
+      },
+      holeRangeUnder({ kind: 'choice', choice: draft.holeChoice ?? DEFAULT_HOLE_CHOICE }, mode),
+    ),
     prizeCount,
   });
   const appHasHandicapField =

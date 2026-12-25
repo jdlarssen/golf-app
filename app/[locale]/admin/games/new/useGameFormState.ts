@@ -15,6 +15,7 @@ import { isStablefordFamily, type GameMode } from '@/lib/scoring/modes/types';
 import { settlementUnitKeyFor } from '@/lib/scoring/settlement';
 import { hcpAllowanceInPlay } from '@/lib/games/hcpAllowance';
 import { guestOnlyRoster } from '@/lib/games/guestOnlyRoster';
+import { hasSideTournament } from '@/lib/games/sideCategories';
 import { normalizeSlotHoles, slotHolesWithin, withSlotHole } from '@/lib/games/sideSlotHoles';
 import { clampMinTeeShots, type MinTeeShots } from '@/lib/games/teeShots';
 import { ambroseDefaultPct, defaultFloridaHandicapPct } from '@/lib/scoring';
@@ -1409,6 +1410,12 @@ export function useGameFormState({
   // «Første ni» for the summaries, null when the round is all 18.
   const holesLabelKey =
     holeChoiceShown && !isFullRound(holeRange) ? holeChoiceLabelKey(holeChoice, nineHoles) : null;
+  // Whether the summaries may say the side tournament is on. Nine holes without a
+  // hole contest have none, and are saved without one (`parseSideTournamentFromFormData`).
+  const sideTournamentCounts = hasSideTournament(
+    { enabled: sideEnabled, ldCount: sideLdCount, ctpCount: sideCtpCount },
+    holeRange,
+  );
   // A side hole the round no longer plays goes back to «Velg hull senere».
   const ldHolesInRange = slotHolesWithin(sideLdHoles, holeRange);
   if (ldHolesInRange !== sideLdHoles) setSideLdHoles(ldHolesInRange);
@@ -2400,6 +2407,7 @@ export function useGameFormState({
     eveningReminderAllowed,
     sideEnabled,
     setSideEnabled,
+    sideTournamentCounts,
     sideLdCount,
     setSideLdCount,
     sideCtpCount,

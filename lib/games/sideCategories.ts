@@ -2,8 +2,10 @@
  * What the side tournament counts in a round that is not 18 holes (#3198): only
  * the hole contests, longest drive and closest to the pin. The other categories
  * are defined over fixed holes («best netto 18», the back nine, the par kings),
- * so a match over nine holes would list prizes nobody can win. One rule for the
- * result, the rules panel, the web and the app.
+ * so a match over nine holes would list points nobody can win. One rule for the
+ * save (`sideTournamentPayload.ts`), the result, the rules panel, the web and the
+ * app. The result reads through it too, for rounds that were not saved by it: a
+ * cup's halves and the ones from before.
  */
 
 import { isFullRound, type HoleRange } from '../scoring/holeSegment';

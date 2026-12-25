@@ -36,7 +36,7 @@ function match(slots: { ld: number; ctp: number }) {
       side_ctp_count: slots.ctp,
       side_disabled_categories: [],
       team_names: null,
-    } as unknown as GameForHole,
+    } as Partial<GameForHole> as GameForHole,
     gwp: { players: [player('anna', 1), player('bo', 2)] },
     rawHolesRows: holes.map((hole) => ({
       hole_number: hole,
