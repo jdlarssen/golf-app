@@ -25,7 +25,6 @@ import type { HoleRange } from '../../../../lib/scoring/holeSegment';
 import type { ResultSummary } from '../../../../lib/scoring/resultSummary';
 import {
   cardModeOf,
-  sharesBallOnSomeHole,
   type GameMode,
   type ScoringGender,
 } from '../../../../lib/scoring/modes/types';
@@ -37,7 +36,7 @@ import {
   type HoleScore,
 } from '../../../../lib/stats/achievements';
 import { computeCourseStats, type CourseStat } from '../../../../lib/stats/courseStats';
-import { isTeamBallRound, ownRoundScores } from '../../../../lib/stats/ownRoundScores';
+import { hasOwnRoundTotal, isTeamBallRound, ownRoundScores } from '../../../../lib/stats/ownRoundScores';
 import {
   COMPLETE_ROUND_HOLES,
   computePlayerStats,
@@ -119,7 +118,7 @@ export interface HistoryRound {
   teamBall: boolean;
   /** Antall hull med eget slag (0 for en lagball-runde). */
   holeCount: number;
-  /** Summen av egne slag, eller `null` uten slag. */
+  /** Summen av egne slag; `null` uten slag, og når laget delte ball på noen hull. */
   brutto: number | null;
   /** Brutto minus slagene spilleren fikk, eller `null`. */
   netto: number | null;
@@ -176,10 +175,8 @@ export function buildHistoryRounds(
     const mode = cardModeOf(game.gameMode, game.modeConfig);
     const own = ownRoundScores(mode, scoresByGame.get(game.gameId) ?? [], (s) => s.holeNumber);
     const { brutto, netto } = computeRoundScore(
-      own.map((s) => s.strokes),
-      // Slagene spilleren fikk gjelder 18 hull, så en runde med lagball på noen
-      // av dem har ingen egen netto.
-      sharesBallOnSomeHole(mode) ? null : game.courseHandicap,
+      hasOwnRoundTotal(mode) ? own.map((s) => s.strokes) : [],
+      game.courseHandicap,
     );
     const perHole = game.courseId ? courses.holesByCourse.get(game.courseId) : undefined;
     return {
