@@ -74,8 +74,11 @@ export type AdminSurvey = {
     closesAt: string;
     isOpen: boolean;
     remindedAt: string | null;
-    /** Notices are going out right now. The server refuses another send meanwhile. */
-    isSending: boolean;
+    /**
+     * The one reminder can go: someone has not answered, everyone has got the
+     * first notice, and no send is under way.
+     */
+    canRemind: boolean;
     /** Players a send that stopped halfway has not reached. 0 while one is under way. */
     waiting: number;
   } | null;
@@ -111,6 +114,7 @@ export async function loadAdminSurvey(
   const held = survey.data && surveyAnswersHeld(survey.data.closes_at, answered - receipts.admins, now);
   const answers = survey.data && held === null ? await listSurveyAnswers(admin, leagueId) : [];
   const sending = isSending(survey.data?.sending_since ?? null, now);
+  const unanswered = players.ids.filter((id) => !receipts.ids.has(id)).length;
   const due = noticesDue(players.ids, receipts.ids, notices, survey.data?.reminder_sent_at ?? null);
   return {
     leagueName: league.data.name,
@@ -120,12 +124,13 @@ export async function loadAdminSurvey(
       closesAt: survey.data.closes_at,
       isOpen,
       remindedAt: survey.data.reminder_sent_at,
-      isSending: sending,
+      canRemind:
+        isOpen && !sending && survey.data.reminder_sent_at === null && due.invites.length === 0 && unanswered > 0,
       waiting: isOpen && !sending ? due.invites.length + due.reminders.length : 0,
     },
     // Counted from the answers: a player who has left, or deleted the account,
     // must never make the number smaller than the answers under it.
-    recipients: answered + players.ids.filter((id) => !receipts.ids.has(id)).length,
+    recipients: answered + unanswered,
     answered,
     held,
     answers,

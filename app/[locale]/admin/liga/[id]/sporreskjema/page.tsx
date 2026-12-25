@@ -99,10 +99,7 @@ function AfterSending({ leagueId, view, survey, t }: {
   survey: NonNullable<AdminSurvey['survey']>;
   t: T;
 }) {
-  const { closesAt, isOpen, remindedAt, isSending, waiting } = survey;
-  // The reminder goes once, so the first notice has to have reached everyone.
-  const canRemind =
-    isOpen && !isSending && remindedAt === null && waiting === 0 && view.answered < view.recipients;
+  const { closesAt, isOpen, remindedAt, canRemind, waiting } = survey;
   return (
     <Card className="mb-7">
       <h2 className="font-serif text-2xl font-medium leading-[1.3] tracking-tight text-text" data-testid="survey-answered">
