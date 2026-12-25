@@ -1,10 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { sideCategoriesOff } from '@/lib/games/sideCategories';
 import {
   buildSupabaseMock,
   makeRedirectMock,
   RedirectError,
 } from '@/tests/serverActionMocks';
+import { buildMiniCupConfig } from '@/lib/games/miniCup';
+import { stampNewGameModeConfig } from '@/lib/games/modeConfigEdit';
 
 /**
  * Unit tests for the edit-game server actions.
@@ -156,6 +158,13 @@ vi.mock('@/lib/games/sendHeldGameInvites', () => ({
 const removeReplacedSponsorLogosMock = vi.fn(async (..._args: unknown[]) => undefined);
 vi.mock('@/lib/games/sponsorLogoCleanup', () => ({
   removeReplacedSponsorLogos: (...args: unknown[]) => removeReplacedSponsorLogosMock(...args),
+}));
+
+// #3199: which formats are on. The lookup has its own suite; here every format
+// is on unless the test says otherwise.
+const isValidActiveGameModeMock = vi.fn(async (_slug: string) => true);
+vi.mock('@/lib/formats/validateGameMode', () => ({
+  isValidActiveGameMode: (slug: string) => isValidActiveGameModeMock(slug),
 }));
 
 function lastRedirect(): string | undefined {
@@ -1413,6 +1422,61 @@ describe('saveDraftAction — mode-lock', () => {
       ),
     ).rejects.toBeInstanceOf(RedirectError);
 
+    expect(lastRedirect()).toBe('/admin/games/draft-1?status=updated');
+  });
+});
+
+describe('a format that is off (#3199)', () => {
+  const MINI_CUP = stampNewGameModeConfig(buildMiniCupConfig({ pairing: '13-24' }));
+  const saveMiniCup = async (existing: Record<string, unknown>, fields: Record<string, string> = {}) => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      { data: { status: 'draft', ...existing }, error: null }, // games.select
+      { data: [], error: null }, // game_players.select (prior roster)
+      { data: { id: 'draft-1' }, error: null }, // games.update
+    ]);
+    signIn('admin-1');
+    const { saveDraftAction } = await import('./actions');
+    await expect(
+      saveDraftAction(
+        'draft-1',
+        fd({ name: 'Minicupen', side_tournament_enabled: 'false', game_mode: 'mini_cup', ...fields }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+  };
+  const writes = () =>
+    supabaseMock.__fromCalls.filter((c) => ['update', 'insert', 'delete'].includes(c.method));
+
+  beforeEach(() => {
+    isValidActiveGameModeMock.mockReset().mockImplementation(async (slug) => slug !== 'mini_cup');
+  });
+  afterEach(() => {
+    isValidActiveGameModeMock.mockReset().mockResolvedValue(true);
+  });
+
+  it('a draft cannot be switched to it, and nothing is written', async () => {
+    await saveMiniCup({ game_mode: 'best_ball' });
+    expect(lastRedirect()).toContain('error=invalid_game_mode');
+    expect(writes()).toEqual([]);
+  });
+
+  it('a game that already has it can still be saved', async () => {
+    await saveMiniCup({ game_mode: 'mini_cup', mode_config: MINI_CUP });
+    expect(lastRedirect()).toBe('/admin/games/draft-1?status=updated');
+    expect(writes()).toHaveLength(1);
+  });
+
+  it('a stored setup this build cannot read is never saved over', async () => {
+    await saveMiniCup({ game_mode: 'mini_cup', mode_config: { ...MINI_CUP, advance: 'sudden_death' } });
+    expect(lastRedirect()).toContain('error=mini_cup_setup_unreadable');
+    expect(writes()).toEqual([]);
+  });
+
+  it('an unreadable minicup can still be switched to another format', async () => {
+    await saveMiniCup(
+      { game_mode: 'mini_cup', mode_config: { kind: 'mini_cup' } },
+      { game_mode: 'stableford' },
+    );
     expect(lastRedirect()).toBe('/admin/games/draft-1?status=updated');
   });
 });
