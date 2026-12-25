@@ -1585,6 +1585,9 @@ export function useGameFormState({
         // henger igjen som «zombie»-data om admin senere re-velger spilleren.
         // Færre valgte kan krympe rutenettet, så resten tilpasses det (#2079).
         const remaining = prev.filter((id) => id !== playerId);
+        // #3199: i en minicup er tallet plassen arrangøren trakk, ikke et lag.
+        // Den settes ikke her, så en spiller som hukes av igjen, får den tilbake.
+        if (gameMode === 'mini_cup') return remaining;
         setTeamByPlayer((tp) => {
           const without = { ...tp };
           delete without[playerId];
