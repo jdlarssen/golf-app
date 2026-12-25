@@ -17,6 +17,7 @@ import type {
   ScoringHoleScore,
 } from '@/lib/scoring/modes/types';
 import type { GameForHole, PlayerForHole } from './getGameWithPlayers';
+import { buildMiniCupConfig } from './miniCup';
 import { MIXED_PAR_18 } from '@/lib/scoring/__fixtures__/mixedPar';
 
 const baseGame: Omit<GameForHole, 'game_mode' | 'mode_config'> = {
@@ -116,6 +117,15 @@ describe('resolveScorecardLayout', () => {
       const layout = resolveScorecardLayout(game, [me], me, false, fmt);
       expect(layout.variant).toBe('a');
       expect(layout.scoreUserIds).toEqual(['me']);
+    });
+
+    it('minicup → Layout A uten handicap: slagene hører til matchen, ikke til kortet (#3199)', () => {
+      const game: GameForHole = { ...baseGame, game_mode: 'mini_cup', mode_config: buildMiniCupConfig() };
+      const players = [player('me', 1, { course_handicap: 20 }), player('b', 2), player('c', 3), player('d', 4)];
+      const layout = resolveScorecardLayout(game, players, players[0], false, fmt);
+      expect(layout.variant).toBe('a');
+      expect(layout.scoreUserIds).toEqual(['me']);
+      expect(layout.primaryHandicap).toBeNull();
     });
 
     it('texas scramble → Layout A med captain (lex-min)', () => {
