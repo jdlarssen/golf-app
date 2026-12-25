@@ -46,24 +46,27 @@ export function SurveyTiles({
     const end = option === values[0] ? ends?.low : option === values.at(-1) ? ends?.high : undefined;
     const text = surveyOptionLabel(option);
     return (
-      <Tap
-        key={option}
-        accessibilityRole="radio"
-        accessibilityState={{ selected: chosen, checked: chosen }}
-        accessibilityLabel={end ? `${text}, ${end}` : text}
-        onPress={() => onChange(option)}
-        style={[
-          styles.tile,
-          chosen
-            ? { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.primarySoft }
-            : { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-        ]}
-        testID={`survey-option-${option}`}
-      >
-        <Text style={[styles.text, chosen ? styles.chosen : null, { color: chosen ? colors.text : colors.muted }]}>
-          {text}
-        </Text>
-      </Tap>
+      // Bredden ligger på cella: rutas luft og kant ville ellers telt med, og
+      // naboene flyttet seg når kanten på den valgte ble tykkere.
+      <View key={option} style={styles.cell}>
+        <Tap
+          accessibilityRole="radio"
+          accessibilityState={{ selected: chosen, checked: chosen }}
+          accessibilityLabel={end ? `${text}, ${end}` : text}
+          onPress={() => onChange(option)}
+          style={[
+            styles.tile,
+            chosen
+              ? { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.primarySoft }
+              : { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+          ]}
+          testID={`survey-option-${option}`}
+        >
+          <Text style={[styles.text, chosen ? styles.chosen : null, { color: chosen ? colors.text : colors.muted }]}>
+            {text}
+          </Text>
+        </Tap>
+      </View>
     );
   };
 
@@ -75,7 +78,7 @@ export function SurveyTiles({
             {row.map(tile)}
             {/* Den siste raden fylles ut, så rutene er like brede som over. */}
             {Array.from({ length: width - row.length }, (_, j) => (
-              <View key={`empty-${j}`} style={styles.fill} />
+              <View key={`empty-${j}`} style={styles.cell} />
             ))}
           </View>
         ))}
@@ -94,9 +97,9 @@ export function SurveyTiles({
 const styles = StyleSheet.create({
   rows: { gap: 8 },
   row: { flexDirection: 'row', gap: 8 },
-  fill: { flex: 1 },
+  cell: { flex: 1 },
   tile: {
-    flex: 1,
+    flexGrow: 1,
     minHeight: TAP,
     borderRadius: 12,
     paddingHorizontal: 4,

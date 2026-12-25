@@ -94,6 +94,7 @@ const CALLERS: Record<string, { surface: VisitSurface; entity: string | null }> 
   // #2638: ligasiden, webbens /liga/[id]: varslene om at en runde er åpen
   // eller stenger snart.
   'League.tsx': { surface: 'league', entity: 'leagueId' },
+  'LeagueSurvey.tsx': { surface: 'leagueSurvey', entity: 'leagueId' },
   // #2661: markørens kort, webbens /liga/[id]/godkjenn/…: markørens varsel.
   'MarkerApprove.tsx': { surface: 'leagueMarker', entity: 'gameId' },
   // #3043: Kavalkaden, webbens /kavalkade/[year]: «Kavalkaden er klar».
