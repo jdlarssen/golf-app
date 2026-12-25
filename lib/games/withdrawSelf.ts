@@ -9,6 +9,7 @@ import { expectAffected } from '@/lib/supabase/affectedRows';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
 import { readCaptainTeam, type TeamChild } from '@/lib/games/teamCaptaincy';
+import { notTurnedDownFilter } from '@/lib/games/turnedDown';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { readSimulatorLeagueFlight } from '@/lib/league/leagueFlight';
 import { withdrawLockedByDelivery } from '@/lib/league/leagueMarker';
@@ -340,13 +341,15 @@ export async function withdrawSelf(
   // Slett også egen påmelding (cleanup), så gjenpåmelding er åpen. Best-effort:
   // 0 rows is normal, an error is logged. #2358: `is_team_captain = false` i
   // filteret — en kapteinsrad slettes aldri her. Den har barn, og kaskaden i
-  // 0042 ville tatt lagkameratenes påmeldinger med seg.
+  // 0042 ville tatt lagkameratenes påmeldinger med seg. #3192: en påmelding
+  // noen andre har avslått, blir stående (`wasTurnedDown`).
   const { error: requestDeleteError } = await admin
     .from('game_registration_requests')
     .delete()
     .eq('game_id', gameId)
     .eq('user_id', userId)
-    .eq('is_team_captain', false);
+    .eq('is_team_captain', false)
+    .or(notTurnedDownFilter(userId));
   if (requestDeleteError) {
     console.error('[withdrawSelf] request cleanup failed', {
       gameId,
