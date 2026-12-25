@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { GameForHole, PlayerForHole } from '@/lib/games/getGameWithPlayers';
+import { setFoursomesTeeStarter } from '../../foursomesActions';
 import { HoleTopBanners } from './HoleTopBanners';
 
-vi.mock('../../foursomesActions', () => ({ setFoursomesTeeStarter: vi.fn() }));
+vi.mock('../../foursomesActions', () => ({ setFoursomesTeeStarter: vi.fn(async () => ({ ok: true })) }));
 vi.mock('../../patsomeActions', () => ({ setPatsomeTeeStarter: vi.fn() }));
 
 const player = (userId: string, name: string) =>
@@ -42,12 +43,19 @@ describe('HoleTopBanners, foursomes over the back nine', () => {
     expect(screen.queryByTestId('foursomes-tee-starter-banner')).toBeNull();
   });
 
+  // The stored player has the odd holes, so an answer for hole 10 stores the partner.
+  it('stores the partner when Anna is chosen for hole 10', async () => {
+    renderHole(10, null);
+    fireEvent.click(screen.getByRole('button', { name: 'Anna' }));
+    await waitFor(() => expect(setFoursomesTeeStarter).toHaveBeenCalledWith('g1', 1, 'bo'));
+  });
+
   it.each([
     [10, 'Anna'],
     [11, 'Bo'],
     [18, 'Anna'],
-  ])('hole %i: %s tees off when Anna was chosen for hole 10', (holeNumber, name) => {
-    renderHole(holeNumber, 'anna');
+  ])('hole %i: %s tees off when Bo is stored for the odd holes', (holeNumber, name) => {
+    renderHole(holeNumber, 'bo');
     expect(screen.getByTestId('foursomes-tee-hint')).toHaveTextContent(name);
   });
 });

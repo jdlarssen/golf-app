@@ -87,7 +87,7 @@ import {
 } from '../../../../lib/scorecard/strokeEntry';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
-import type { HoleRange } from '../../../../lib/scoring/holeSegment';
+import { teeStarterToStore } from '../../../../lib/games/foursomesTeeOrder';
 import type { MatchStrokeField } from '../../../../lib/scoring/allocatedStrokes';
 import {
   formatCapturesPutts,
@@ -738,7 +738,6 @@ function HoleView({
           gameMode: mode,
           chosen: effectiveTeeStarter(bundle.game, teeStarters.rows, card.teamNumber),
           holeNumber,
-          range: gameRange(bundle.game),
           nameOf,
         });
         return {
@@ -821,8 +820,14 @@ function HoleView({
       locked,
       range: gameRange(bundle.game),
     });
-  const pickTeeStarter = async (teeStarterId: string) => {
+  // Lagret verdi er den som har oddetallshullene. I foursomes gjelder svaret hullet
+  // spørsmålet nevner, så et svar på hull 10 lagrer makkeren (#3198).
+  const pickTeeStarter = async (chosenId: string) => {
     if (myTeamNumber == null) return;
+    const teeStarterId =
+      mode === 'patsome'
+        ? chosenId
+        : teeStarterToStore(chosenId, holeNumber, myTeamEntries.map((entry) => entry.user_id));
     try {
       await writeTeeStarter({ gameId, teamNumber: myTeamNumber, teeStarterId });
     } catch (err: unknown) {
@@ -1146,7 +1151,7 @@ function HoleView({
                   name,
                 }))}
                 saveFailed={teeStarterFailed}
-                onPick={(teeStarterId) => void pickTeeStarter(teeStarterId)}
+                onPick={(chosenId) => void pickTeeStarter(chosenId)}
               />
             ) : null}
           </View>
@@ -1500,7 +1505,6 @@ function teeStarterNameFor(opts: {
   gameMode: GameMode;
   chosen: string | null;
   holeNumber: number;
-  range: HoleRange;
   nameOf: (userId: string) => string;
 }): string | null {
   const starterId = teeStarterIdFor({
@@ -1508,7 +1512,6 @@ function teeStarterNameFor(opts: {
     chosen: opts.chosen,
     holeNumber: opts.holeNumber,
     memberIds: opts.card.memberIds,
-    range: opts.range,
   });
   // Fornavnet, som på nettet og i lagkortets navnelinje.
   return starterId ? (opts.nameOf(starterId).split(' ')[0] ?? '') : null;

@@ -1633,7 +1633,7 @@ describe('Hole', () => {
     });
   });
 
-  it('#3198: foursomes over siste ni spør på hull 10, og den valgte slår ut der', async () => {
+  it('#3198: foursomes over siste ni spør på hull 10, og den valgte slår ut der (makkeren lagres på oddetallshullene)', async () => {
     const back = {
       ...mockFoursomesBundle,
       game: { ...mockFoursomesBundle.game, holeRange: { from: 10, to: 18 } },
@@ -1645,7 +1645,12 @@ describe('Hole', () => {
       expect(screen.getByText('Hvem teer ut på hull 10 for dere?')).toBeTruthy();
     });
 
-    mockState.bundle = { ...back, game: { ...back.game, foursomesSide1TeeStarterUserId: 'me' } };
+    await fireEvent.press(screen.getByTestId('tee-starter-me'));
+    await waitFor(() => {
+      expect(writeTeeStarter).toHaveBeenLastCalledWith({ gameId: GAME_ID, teamNumber: 1, teeStarterId: 'makker' });
+    });
+
+    mockState.bundle = { ...back, game: { ...back.game, foursomesSide1TeeStarterUserId: 'makker' } };
     await rerender(holeElement(12, navigation));
     await waitFor(() => {
       expect(screen.getByText(/Meg slår ut/)).toBeTruthy();

@@ -22,8 +22,8 @@
 //     dem er nøyaktig fella AGENTS.md kaller trap 4. Kan ikke motoren svare,
 //     viser vi ingen badge — vi finner ikke på et tall.
 //  3. **Utslags-rotasjonen** i foursomes og Patsomes foursomes-del: annethvert
-//     hull til den som ble valgt, talt fra matchens første hull. Regelen deles
-//     med nettet (`lib/games/foursomesTeeOrder.ts`).
+//     hull til hver av de to. Den lagrede spilleren har oddetallshullene.
+//     Regelen deles med nettet (`lib/games/foursomesTeeOrder.ts`).
 import { asksForTeeStarter, isTeeStartersHole } from '../../../../lib/games/foursomesTeeOrder';
 import { scoredHoleNumbers } from '../../../../lib/games/scoreOwner';
 import { teamScoreOwnerId } from '../../../../lib/games/teamCaptain';
@@ -341,31 +341,29 @@ export function teamHandicapFor(
  * Hvem som slår ut for laget på dette hullet.
  *
  * Foursomes har valget på alle hull, Patsome bare i foursomes-delen (hull
- * 13–18). Annethvert hull til den laget valgte, talt fra matchens første hull
- * (`isTeeStartersHole`, som på nettet). Greensome,
- * chapman og gruesome deler resultatform med foursomes, men ikke rotasjonen.
+ * 13–18). Oddetallshullene til den lagrede spilleren, de andre til makkeren
+ * (`isTeeStartersHole`, som på nettet). Greensome, chapman og gruesome deler
+ * resultatform med foursomes, men ikke rotasjonen.
  *
  * `null` når valget ikke er tatt, når laget ikke er et par, eller når den
- * valgte ikke lenger står på laget — ingen av delene er en feil, bare
+ * lagrede ikke lenger står på laget — ingen av delene er en feil, bare
  * ingenting å si.
  */
 export function teeStarterIdFor(opts: {
   gameMode: GameMode;
-  /** Valget som gjelder (`effectiveTeeStarter`). */
+  /** Den lagrede spilleren (`effectiveTeeStarter`). */
   chosen: string | null;
   holeNumber: number;
   memberIds: readonly string[];
-  /** Hullene i spillet. */
-  range: HoleRange;
 }): string | null {
-  const { gameMode, chosen, holeNumber, memberIds, range } = opts;
+  const { gameMode, chosen, holeNumber, memberIds } = opts;
   const onHole =
     gameMode === 'patsome'
       ? patsomeSegmentFor(holeNumber) === 'foursomes'
       : gameMode === 'foursomes_matchplay';
   if (!onHole || chosen == null) return null;
   if (memberIds.length !== 2 || !memberIds.includes(chosen)) return null;
-  return isTeeStartersHole(holeNumber, range)
+  return isTeeStartersHole(holeNumber)
     ? chosen
     : (memberIds.find((id) => id !== chosen) ?? chosen);
 }

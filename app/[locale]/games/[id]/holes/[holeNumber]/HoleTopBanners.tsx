@@ -16,7 +16,7 @@ import {
 } from './PatsomeTeeStarterBanner';
 import { ChapmanPhaseReminder } from './ChapmanPhaseReminder';
 import { playerFirstName } from '@/lib/names/playerName';
-import { asksForTeeStarter, isTeeStartersHole } from '@/lib/games/foursomesTeeOrder';
+import { asksForTeeStarter } from '@/lib/games/foursomesTeeOrder';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 type PartnerOption = { userId: string; displayName: string };
@@ -48,7 +48,6 @@ function foursomesTeeSlot(args: {
     return null;
   }
   const sideNumber = me.team_number as 1 | 2;
-  const range = holeRangeForGame(game);
   const teeStarterCol =
     sideNumber === 1
       ? game.foursomes_side1_tee_starter_user_id
@@ -59,7 +58,7 @@ function foursomesTeeSlot(args: {
   const partners = toPartnerOptions(myTeamPlayers, playerFallback);
   if (partners.length !== 2) return null;
   if (teeStarterCol == null) {
-    return asksForTeeStarter(holeNumber, range) ? (
+    return asksForTeeStarter(holeNumber, holeRangeForGame(game)) ? (
       <FoursomesTeeStarterBanner
         gameId={gameId}
         sideNumber={sideNumber}
@@ -70,7 +69,7 @@ function foursomesTeeSlot(args: {
   }
   return (
     <FoursomesTeeHint
-      startersHole={isTeeStartersHole(holeNumber, range)}
+      holeNumber={holeNumber}
       teeStarterUserId={teeStarterCol}
       partners={partners}
     />

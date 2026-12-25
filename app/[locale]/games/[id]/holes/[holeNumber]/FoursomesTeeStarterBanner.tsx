@@ -3,13 +3,14 @@
 import { useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
+import { isTeeStartersHole, teeStarterToStore } from '@/lib/games/foursomesTeeOrder';
 import { setFoursomesTeeStarter } from '../../foursomesActions';
 
 /**
  * Banner som vises på matchens første hull i en foursomes-match når sidens tee-starter
  * ikke er valgt ennå. Flighten klikker på navnet til den som teer ut først,
- * verdien persisterer for resten av runden (driver hint-chip per hull
- * deretter).
+ * og svaret driver hint-chipen på hvert hull deretter. Det som lagres, er hvem
+ * som har oddetallshullene (`teeStarterToStore`).
  *
  * Authz og lagring i `setFoursomesTeeStarter`-server-actionen.
  */
@@ -24,8 +25,7 @@ export function FoursomesTeeStarterBanner({
   /** Matchens første hull, som spørsmålet nevner. */
   holeNumber: number;
   /**
-   * Begge partnere på siden. Etiketten viser fornavn — server-action setter
-   * den valgte `userId` på riktig kolonne.
+   * Begge partnere på siden. Etiketten viser fornavn.
    */
   options: { userId: string; displayName: string }[];
 }) {
@@ -39,7 +39,11 @@ export function FoursomesTeeStarterBanner({
     setPendingUserId(userId);
     startTransition(async () => {
       try {
-        const res = await setFoursomesTeeStarter(gameId, sideNumber, userId);
+        const res = await setFoursomesTeeStarter(
+          gameId,
+          sideNumber,
+          teeStarterToStore(userId, holeNumber, options.map((o) => o.userId)),
+        );
         if (!res.ok) {
           const errKey = (res.error === 'unauthenticated' || res.error === 'wrong_side')
             ? res.error
@@ -82,24 +86,24 @@ export function FoursomesTeeStarterBanner({
 
 /**
  * Hint-chip som vises per hull etter at tee-starter er valgt. Viser hvilken
- * partner som teer på det gjeldende hullet: den siden valgte, eller makkeren.
+ * partner som teer på det gjeldende hullet: den lagrede på oddetallshullene,
+ * makkeren på de andre.
  *
  * Foursomes-tradisjon: tee-rotasjonen er fast hele runden, så valget på det
- * første hullet driver hintet på alle hull (`lib/games/foursomesTeeOrder.ts`). Hintet er ren UI — Tørny validerer ikke
- * faktiske slag.
+ * første hullet driver hintet på alle hull (`lib/games/foursomesTeeOrder.ts`).
+ * Hintet er ren UI — Tørny validerer ikke faktiske slag.
  */
 export function FoursomesTeeHint({
-  startersHole,
+  holeNumber,
   teeStarterUserId,
   partners,
 }: {
-  /** Hullet er den valgtes (`isTeeStartersHole`). */
-  startersHole: boolean;
+  holeNumber: number;
   teeStarterUserId: string;
   partners: { userId: string; displayName: string }[];
 }) {
   const t = useTranslations('holes.foursomes');
-  const targetId = startersHole
+  const targetId = isTeeStartersHole(holeNumber)
     ? teeStarterUserId
     : partners.find((p) => p.userId !== teeStarterUserId)?.userId ??
       teeStarterUserId;

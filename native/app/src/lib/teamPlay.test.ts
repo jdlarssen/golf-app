@@ -645,7 +645,6 @@ describe('teeStarterIdFor', () => {
     gameMode: FOURSOMES,
     chosen: 'anna',
     memberIds: ['anna', 'bjorn'],
-    range: { from: 1, to: 18 },
   };
 
   it('odde hull: den laget valgte', () => {
@@ -654,14 +653,6 @@ describe('teeStarterIdFor', () => {
 
   it('like hull: makkeren', () => {
     expect(teeStarterIdFor({ ...base, holeNumber: 8 })).toBe('bjorn');
-  });
-
-  it('#3198: over siste ni telles det fra hull 10, som er den valgtes', () => {
-    const back = { ...base, range: { from: 10, to: 18 } };
-    const holes = [10, 11, 12, 13, 14, 15, 16, 17, 18];
-    expect(holes.filter((holeNumber) => teeStarterIdFor({ ...back, holeNumber }) === 'anna')).toEqual([
-      10, 12, 14, 16, 18,
-    ]);
   });
 
   it('uten valg: ingen hint', () => {
