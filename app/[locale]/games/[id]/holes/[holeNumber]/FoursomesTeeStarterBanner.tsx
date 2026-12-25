@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { setFoursomesTeeStarter } from '../../foursomesActions';
 
 /**
- * Banner som vises på hull 1 i en foursomes-match når sidens tee-starter
+ * Banner som vises på matchens første hull i en foursomes-match når sidens tee-starter
  * ikke er valgt ennå. Flighten klikker på navnet til den som teer ut først,
  * verdien persisterer for resten av runden (driver hint-chip per hull
  * deretter).
@@ -16,10 +16,13 @@ import { setFoursomesTeeStarter } from '../../foursomesActions';
 export function FoursomesTeeStarterBanner({
   gameId,
   sideNumber,
+  holeNumber,
   options,
 }: {
   gameId: string;
   sideNumber: 1 | 2;
+  /** Matchens første hull, som spørsmålet nevner. */
+  holeNumber: number;
   /**
    * Begge partnere på siden. Etiketten viser fornavn — server-action setter
    * den valgte `userId` på riktig kolonne.
@@ -55,7 +58,7 @@ export function FoursomesTeeStarterBanner({
       className="mb-3 rounded-xl border border-border bg-bg/60 px-4 py-3"
     >
       <p className="mb-2 font-serif text-sm text-text">
-        {t('teeStarterQuestion')}
+        {t('teeStarterQuestion', { hole: holeNumber })}
       </p>
       <div className="grid grid-cols-2 gap-2">
         {options.map((o) => (
@@ -79,26 +82,24 @@ export function FoursomesTeeStarterBanner({
 
 /**
  * Hint-chip som vises per hull etter at tee-starter er valgt. Viser hvilken
- * partner som teer på det gjeldende hullet:
- *  - Odd-hull (1, 3, 5, ...) → tee-starter
- *  - Even-hull (2, 4, 6, ...) → den andre partneren
+ * partner som teer på det gjeldende hullet: den siden valgte, eller makkeren.
  *
- * Foursomes-tradisjon: tee-rotasjonen er fast hele runden, så valget på hull
- * 1 driver hintet på alle hull. Hintet er ren UI — Tørny validerer ikke
+ * Foursomes-tradisjon: tee-rotasjonen er fast hele runden, så valget på det
+ * første hullet driver hintet på alle hull (`lib/games/foursomesTeeOrder.ts`). Hintet er ren UI — Tørny validerer ikke
  * faktiske slag.
  */
 export function FoursomesTeeHint({
-  holeNumber,
+  startersHole,
   teeStarterUserId,
   partners,
 }: {
-  holeNumber: number;
+  /** Hullet er den valgtes (`isTeeStartersHole`). */
+  startersHole: boolean;
   teeStarterUserId: string;
   partners: { userId: string; displayName: string }[];
 }) {
   const t = useTranslations('holes.foursomes');
-  const isOdd = holeNumber % 2 === 1;
-  const targetId = isOdd
+  const targetId = startersHole
     ? teeStarterUserId
     : partners.find((p) => p.userId !== teeStarterUserId)?.userId ??
       teeStarterUserId;

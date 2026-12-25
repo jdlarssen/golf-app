@@ -24,8 +24,10 @@
 //  3. **Utslags-rotasjonen** i foursomes og Patsomes foursomes-del — odde hull
 //     til den som ble valgt, like hull til makkeren. Kopiert regel for regel
 //     fra webbens `FoursomesTeeHint` og `PatsomeTeeHint`.
+import { asksForTeeStarter, isTeeStartersHole } from '../../../../lib/games/foursomesTeeOrder';
 import { scoredHoleNumbers } from '../../../../lib/games/scoreOwner';
 import { teamScoreOwnerId } from '../../../../lib/games/teamCaptain';
+import type { HoleRange } from '../../../../lib/scoring/holeSegment';
 import { foldTeamRows } from '../../../../lib/scoring/context/foldTeamRows';
 import { cardModeOf, rowModeOf, type CardMode, type GameMode, type PatsomeSegment } from '../../../../lib/scoring/modes/types';
 import { strokesForHole } from '../../../../lib/scoring/strokeAllocation';
@@ -339,8 +341,8 @@ export function teamHandicapFor(
  * Hvem som slår ut for laget på dette hullet.
  *
  * Foursomes har valget på alle hull, Patsome bare i foursomes-delen (hull
- * 13–18). Regelen er webbens `FoursomesTeeHint` og `PatsomeTeeHint`, tegn for
- * tegn: odde hull til den laget valgte, like hull til makkeren. Greensome,
+ * 13–18). Annethvert hull til den laget valgte, talt fra matchens første hull
+ * (`isTeeStartersHole`, som på nettet). Greensome,
  * chapman og gruesome deler resultatform med foursomes, men ikke rotasjonen.
  *
  * `null` når valget ikke er tatt, når laget ikke er et par, eller når den
@@ -353,22 +355,24 @@ export function teeStarterIdFor(opts: {
   chosen: string | null;
   holeNumber: number;
   memberIds: readonly string[];
+  /** Hullene i spillet. */
+  range: HoleRange;
 }): string | null {
-  const { gameMode, chosen, holeNumber, memberIds } = opts;
+  const { gameMode, chosen, holeNumber, memberIds, range } = opts;
   const onHole =
     gameMode === 'patsome'
       ? patsomeSegmentFor(holeNumber) === 'foursomes'
       : gameMode === 'foursomes_matchplay';
   if (!onHole || chosen == null) return null;
   if (memberIds.length !== 2 || !memberIds.includes(chosen)) return null;
-  return holeNumber % 2 === 1
+  return isTeeStartersHole(holeNumber, range)
     ? chosen
     : (memberIds.find((id) => id !== chosen) ?? chosen);
 }
 
 /**
  * Skal laget mitt få spørsmålet på dette hullet? Som på nettet: foursomes på
- * hull 1, Patsome på alle hullene i foursomes-delen til laget har valgt. Bare
+ * matchens første hull, Patsome på alle hullene i foursomes-delen til laget har valgt. Bare
  * for et lag på to aktive der jeg selv er med, og bare mens kortet er åpent.
  */
 export function showsTeeStarterPicker(opts: {
@@ -379,10 +383,12 @@ export function showsTeeStarterPicker(opts: {
   memberIds: readonly string[];
   userId: string;
   locked: boolean;
+  /** Hullene i spillet. */
+  range: HoleRange;
 }): boolean {
-  const { gameMode, chosen, holeNumber, memberIds, userId, locked } = opts;
+  const { gameMode, chosen, holeNumber, memberIds, userId, locked, range } = opts;
   if (locked || chosen != null) return false;
   if (memberIds.length !== 2 || !memberIds.includes(userId)) return false;
   if (gameMode === 'patsome') return patsomeSegmentFor(holeNumber) === 'foursomes';
-  return gameMode === 'foursomes_matchplay' && holeNumber === 1;
+  return gameMode === 'foursomes_matchplay' && asksForTeeStarter(holeNumber, range);
 }

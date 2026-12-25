@@ -1633,6 +1633,25 @@ describe('Hole', () => {
     });
   });
 
+  it('#3198: foursomes over siste ni spør på hull 10, og den valgte slår ut der', async () => {
+    const back = {
+      ...mockFoursomesBundle,
+      game: { ...mockFoursomesBundle.game, holeRange: { from: 10, to: 18 } },
+    };
+    mockState.bundle = back;
+    const navigation = { setParams: jest.fn(), navigate: jest.fn(), setOptions: jest.fn() };
+    const { rerender } = await render(holeElement(10, navigation));
+    await waitFor(() => {
+      expect(screen.getByText('Hvem teer ut på hull 10 for dere?')).toBeTruthy();
+    });
+
+    mockState.bundle = { ...back, game: { ...back.game, foursomesSide1TeeStarterUserId: 'me' } };
+    await rerender(holeElement(12, navigation));
+    await waitFor(() => {
+      expect(screen.getByText(/Meg slår ut/)).toBeTruthy();
+    });
+  });
+
   // Som webben: øker antallet utslag som er gitt opp i køen, uansett hvilken
   // drain som fant det, hentes spillet på nytt så leveringslåsen stemmer.
   it('«Hvem sitt utslag»: et utslag som blir gitt opp i køen, henter spillet på nytt', async () => {

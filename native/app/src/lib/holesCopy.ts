@@ -61,9 +61,13 @@ export const PATSOME_HOLE_TEXT = {
 
 export const TEE_STARTER_TEXT = {
   patsomeQuestion: 'Hvem slår ut i foursomes for dere?',
-  foursomesQuestion: 'Hvem teer ut på hull 1 for dere?',
   saveFailed: 'Noe gikk galt. Prøv igjen.',
 } as const;
+
+/** Spørsmålet i foursomes, på matchens første hull. */
+export function foursomesQuestion(holeNumber: number): string {
+  return `Hvem teer ut på hull ${holeNumber} for dere?`;
+}
 
 /** «Anna slår ut». */
 export function teeHint(name: string): string {

@@ -87,6 +87,7 @@ import {
 } from '../../../../lib/scorecard/strokeEntry';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
+import type { HoleRange } from '../../../../lib/scoring/holeSegment';
 import type { MatchStrokeField } from '../../../../lib/scoring/allocatedStrokes';
 import {
   formatCapturesPutts,
@@ -136,6 +137,7 @@ import {
   boundaryLink,
   bridgeHole,
   gameHoleNumbers,
+  gameRange,
   isDerivedGame,
   roundHole,
   roundHoleNumbers,
@@ -143,7 +145,7 @@ import {
 import { useSegmentSibling } from '../lib/useSegmentSibling';
 import { bridgeLabel } from '../lib/ticketCopy';
 import { displayName, shortDisplayNames, shortNamesByUserId } from '../lib/display';
-import { TEE_STARTER_TEXT, teeHint } from '../lib/holesCopy';
+import { TEE_STARTER_TEXT, foursomesQuestion, teeHint } from '../lib/holesCopy';
 import { nameLookup } from '../lib/leaderboardModel';
 import { seatRoundStrokes, showsRoundStrokes } from '../lib/groupStrokes';
 import {
@@ -736,6 +738,7 @@ function HoleView({
           gameMode: mode,
           chosen: effectiveTeeStarter(bundle.game, teeStarters.rows, card.teamNumber),
           holeNumber,
+          range: gameRange(bundle.game),
           nameOf,
         });
         return {
@@ -816,6 +819,7 @@ function HoleView({
       memberIds: myTeamEntries.map((entry) => entry.user_id),
       userId,
       locked,
+      range: gameRange(bundle.game),
     });
   const pickTeeStarter = async (teeStarterId: string) => {
     if (myTeamNumber == null) return;
@@ -1135,7 +1139,7 @@ function HoleView({
                 question={
                   mode === 'patsome'
                     ? TEE_STARTER_TEXT.patsomeQuestion
-                    : TEE_STARTER_TEXT.foursomesQuestion
+                    : foursomesQuestion(holeNumber)
                 }
                 options={myTeamShortNames.map((name, i) => ({
                   userId: myTeamEntries[i]!.user_id,
@@ -1496,6 +1500,7 @@ function teeStarterNameFor(opts: {
   gameMode: GameMode;
   chosen: string | null;
   holeNumber: number;
+  range: HoleRange;
   nameOf: (userId: string) => string;
 }): string | null {
   const starterId = teeStarterIdFor({
@@ -1503,6 +1508,7 @@ function teeStarterNameFor(opts: {
     chosen: opts.chosen,
     holeNumber: opts.holeNumber,
     memberIds: opts.card.memberIds,
+    range: opts.range,
   });
   // Fornavnet, som på nettet og i lagkortets navnelinje.
   return starterId ? (opts.nameOf(starterId).split(' ')[0] ?? '') : null;
