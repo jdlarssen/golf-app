@@ -19,6 +19,7 @@ describe('«Flytt runden»: who gets the form', () => {
   it.each([
     ['a match that reads another round', { source_game_id: 'card-1' }, [], '/games/card-1/flytt'],
     ['a card in a draft cup', { is_round_card: true, tournaments: { status: 'draft' } }, [], '/games/g1?error=card_time_in_setup'],
+    ['a started card in a draft cup', { status: 'active', is_round_card: true, tournaments: { status: 'draft' } }, [], '/games/g1'],
     ['a round others read, in a draft cup', { tournaments: { status: 'draft' } }, [{ id: 'back-9' }], '/games/g1?error=card_time_in_setup'],
   ])('%s', async (_what, row, matches, landing) => {
     client.current = buildSupabaseMock([

@@ -86,13 +86,12 @@ export default async function MoveGamePage({
   if (!game) notFound();
   // #3174: as in `moveGameAction`.
   if (game.source_game_id) redirect({ href: `/games/${game.source_game_id}/flytt`, locale });
+  if (game.status !== 'scheduled') redirect({ href: `/games/${id}`, locale });
   if (await timeInCupSetup(supabase, id, game)) {
     const detail = ctx.isAdmin ? `/admin/games/${id}` : `/games/${id}`;
     redirect({ href: `${detail}?error=card_time_in_setup`, locale });
   }
-  if (game.status !== 'scheduled' || !game.scheduled_tee_off_at) {
-    redirect({ href: `/games/${id}`, locale });
-  }
+  if (!game.scheduled_tee_off_at) redirect({ href: `/games/${id}`, locale });
   const teeOffIso = game.scheduled_tee_off_at!;
 
   const loaded = await loadGameMovedRecipients({ gameId: id, actorUserId: ctx.userId });
