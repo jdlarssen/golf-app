@@ -5,7 +5,7 @@
 --
 -- Rules 1 and 2 are probed as the service role, since the start and the guest
 -- rows are its writes and it passes every older rule. Rule 3 is probed as a
--- signed-in non-admin.
+-- signed-in player and as an admin.
 --
 -- Two connections at once cannot be tested here. Case 6 holds the half that
 -- can: a roster write before the start locks the game row.
@@ -19,7 +19,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists pgrowlocks with schema extensions;
 
-select plan(25);
+select plan(35);
 
 \ir fixtures/rls_helpers.psql
 
@@ -239,6 +239,93 @@ select is(
     where game_id = torny_rls.mc_other() and user_id = torny_rls.flightmate_id()),
   now(),
   '25: a phone whose clock is ahead gets the server''s time too'
+);
+
+-- An admin confirms for themself, and writes another player's row.
+update public.game_players set accepted_at = null
+ where game_id = torny_rls.mc_other() and user_id = torny_rls.flightmate_id();
+insert into public.game_players (game_id, user_id) values (torny_rls.mc_other(), torny_rls.admin_id());
+select torny_rls.as_user(torny_rls.admin_id());
+update public.game_players set accepted_at = '2020-01-01'
+ where game_id = torny_rls.mc_other() and user_id in (torny_rls.admin_id(), torny_rls.flightmate_id());
+select torny_rls.as_service();
+select is(
+  (select accepted_at from public.game_players
+    where game_id = torny_rls.mc_other() and user_id = torny_rls.admin_id()),
+  now(),
+  '26: an admin who confirms their own seat gets the server''s time'
+);
+select is(
+  (select accepted_at from public.game_players
+    where game_id = torny_rls.mc_other() and user_id = torny_rls.flightmate_id()),
+  '2020-01-01'::timestamptz,
+  '27: the time an admin writes for another player is kept'
+);
+
+-- ── 1 and 2 again: the other ways to a started minicup ──────────────────────
+select throws_ok(
+  $$ insert into public.games (id, name, course_id, tee_box_id, status, game_mode, mode_config, created_by)
+     values ('00000000-0000-4000-a000-0000000028a3', 'MC straight in', torny_rls.course_id(),
+             torny_rls.tee_box_id(), 'active', 'mini_cup',
+             '{"kind":"mini_cup","tie":"last_hole_won"}', torny_rls.active_id()) $$,
+  'P0001', 'mini_cup_needs_four_seats',
+  '28: a minicup is not added as a round in progress'
+);
+
+update public.games set status = 'active' where id = torny_rls.mc_other();
+select throws_ok(
+  $$ update public.games set game_mode = 'mini_cup', mode_config = '{"kind":"mini_cup","tie":"last_hole_won"}'
+      where id = torny_rls.mc_other() $$,
+  'P0001', 'mini_cup_needs_four_seats',
+  '29: a round in progress without four seats does not become a minicup'
+);
+update public.games set status = 'finished' where id = torny_rls.mc_other();
+select throws_ok(
+  $$ update public.games set game_mode = 'mini_cup', mode_config = '{"kind":"mini_cup","tie":"last_hole_won"}'
+      where id = torny_rls.mc_other() $$,
+  'P0001', 'mini_cup_needs_four_seats',
+  '30: nor does a finished one, which could then be reopened'
+);
+
+insert into public.games (id, name, course_id, tee_box_id, status, game_mode, mode_config, created_by) values
+  (torny_rls.mc_cup(), 'MC minicup', torny_rls.course_id(), torny_rls.tee_box_id(), 'scheduled', 'mini_cup',
+   '{"kind":"mini_cup","tie":"last_hole_won"}', torny_rls.active_id());
+insert into public.game_players (game_id, user_id, team_number, flight_number) values
+  (torny_rls.mc_cup(), torny_rls.withdrawn_id(),  1, 1),
+  (torny_rls.mc_cup(), torny_rls.flightmate_id(), 2, 1),
+  (torny_rls.mc_cup(), torny_rls.submitted_id(),  3, 1),
+  (torny_rls.mc_cup(), torny_rls.outsider_id(),   4, 1);
+update public.games set status = 'active' where id = torny_rls.mc_cup();
+select throws_ok(
+  $$ update public.game_players set game_id = torny_rls.mc_other()
+      where game_id = torny_rls.mc_cup() and user_id = torny_rls.outsider_id() $$,
+  'P0001', 'mini_cup_roster_locked',
+  '31: a player is not moved out of a started minicup to another round'
+);
+select throws_ok(
+  $$ update public.game_players set game_id = torny_rls.mc_cup()
+      where game_id = torny_rls.mc_other() and user_id = torny_rls.admin_id() $$,
+  'P0001', 'mini_cup_roster_locked',
+  '32: nor into it'
+);
+
+update public.game_players set withdrawn_at = now()
+ where game_id = torny_rls.mc_cup() and user_id = torny_rls.outsider_id();
+update public.games set status = 'finished' where id = torny_rls.mc_cup();
+select is(
+  (select status::text from public.games where id = torny_rls.mc_cup()),
+  'finished',
+  '33: a minicup a player withdrew from can be finished'
+);
+select throws_ok(
+  $$ delete from public.game_players
+      where game_id = torny_rls.mc_cup() and user_id = torny_rls.flightmate_id() $$,
+  'P0001', 'mini_cup_roster_locked',
+  '34: a player is not removed from a finished minicup'
+);
+select lives_ok(
+  $$ update public.games set status = 'active' where id = torny_rls.mc_cup() $$,
+  '35: and it can be reopened with three players left in it'
 );
 
 select * from finish();
