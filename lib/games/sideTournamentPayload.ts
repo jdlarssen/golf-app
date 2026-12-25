@@ -5,6 +5,7 @@
 import { type SideCategoryId } from '@/lib/scoring/sideTournamentConfig';
 import type { HoleRange } from '@/lib/scoring/holeSegment';
 import { isHoleInRange } from './holeScope';
+import { hasSideTournament, sideCategoriesOff } from './sideCategories';
 import { parseSideContestHole } from './sideContest';
 
 /**
@@ -21,12 +22,22 @@ export type SideTournamentPayload = {
   ldHoles: SideSlotHoles;
   ctpHoles: SideSlotHoles;
   /**
-   * Alltid tom — kategori-config er fjernet (#1139); alle kategorier er alltid
-   * aktive for nye spill (Full pakke). Feltet beholdes fordi det skrives til
-   * `games.side_disabled_categories`, og lese-siden fortsatt leser kolonnen for
-   * eldre spill.
+   * Skrives til `games.side_disabled_categories`. Arrangøren velger ikke
+   * kategorier (#1139), så lista er tom for en hel runde (Full pakke). En kortere
+   * runde får kategoriene som trenger 18 hull (#3198): app-bygg som alt er
+   * installert, leser kolonnen og kjenner ikke regelen. Lista regnes på nytt ved
+   * hver lagring, så en runde som går tilbake til 18 hull, får den tom igjen.
    */
   disabledCategories: SideCategoryId[];
+};
+
+const SIDE_TOURNAMENT_OFF: SideTournamentPayload = {
+  enabled: false,
+  ldCount: 0,
+  ctpCount: 0,
+  ldHoles: null,
+  ctpHoles: null,
+  disabledCategories: [],
 };
 
 export type SideTournamentParseResult =
@@ -78,19 +89,7 @@ export function parseSideTournamentFromFormData(
   const enabledRaw = formData.get('side_tournament_enabled');
   const enabled = enabledRaw === 'true';
 
-  if (!enabled) {
-    return {
-      ok: true,
-      payload: {
-        enabled: false,
-        ldCount: 0,
-        ctpCount: 0,
-        ldHoles: null,
-        ctpHoles: null,
-        disabledCategories: [],
-      },
-    };
-  }
+  if (!enabled) return { ok: true, payload: SIDE_TOURNAMENT_OFF };
 
   const ld = Number(formData.get('side_ld_count'));
   if (!Number.isInteger(ld) || ld < 0 || ld > 2) {
@@ -99,6 +98,12 @@ export function parseSideTournamentFromFormData(
   const ctp = Number(formData.get('side_ctp_count'));
   if (!Number.isInteger(ctp) || ctp < 0 || ctp > 2) {
     return { ok: false, errorCode: 'bad_side_ctp_count' };
+  }
+
+  // #3198: a short round without a hole contest has nothing to win, so it is
+  // stored as off and every surface agrees with «Klar?».
+  if (!hasSideTournament({ enabled, ldCount: ld, ctpCount: ctp }, range)) {
+    return { ok: true, payload: SIDE_TOURNAMENT_OFF };
   }
 
   const ldHoles = parseSlotHoles(formData, 'side_ld_hole_', ld, range);
@@ -110,9 +115,9 @@ export function parseSideTournamentFromFormData(
     return { ok: false, errorCode: 'bad_side_ctp_holes' };
   }
 
-  // Kategori-config er fjernet (#1139): alle kategorier er alltid aktive for nye
-  // spill. Vi ignorerer bevisst enhver `side_disabled_categories` i FormData, så
-  // en håndlaget POST ikke kan slå av kategorier (T3-kompensasjon).
+  // Kategori-config er fjernet (#1139). Vi ignorerer bevisst enhver
+  // `side_disabled_categories` i FormData, så en håndlaget POST ikke kan slå av
+  // kategorier (T3-kompensasjon). Bare hullene avgjør lista.
   return {
     ok: true,
     payload: {
@@ -121,7 +126,7 @@ export function parseSideTournamentFromFormData(
       ctpCount: ctp as 0 | 1 | 2,
       ldHoles: ldHoles.holes,
       ctpHoles: ctpHoles.holes,
-      disabledCategories: [],
+      disabledCategories: sideCategoriesOff([], range),
     },
   };
 }

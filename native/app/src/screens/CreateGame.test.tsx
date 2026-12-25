@@ -2266,7 +2266,7 @@ describe('readySettings — INNSTILLINGER på «Klar?» (#3097 PR 2)', () => {
     sideLdCount: 1 as const,
     sideCtpCount: 0 as const,
   };
-  const rows = (over: object, mode: 'stableford' | 'wolf' = 'stableford') =>
+  const rows = (over: object, mode: 'stableford' | 'wolf' | 'singles_matchplay' = 'stableford') =>
     readySettings({
       draft: { ...base, gameMode: mode, ...over },
       mode,
@@ -2284,6 +2284,13 @@ describe('readySettings — INNSTILLINGER på «Klar?» (#3097 PR 2)', () => {
       // ld_2 lagres ikke med ett LD-hull, så den telles ikke.
       ['sideAndPrizes', 'På · 2 premier'],
     ]);
+  });
+
+  it('#3198: en match over ni hull uten hullkonkurranse har sideturneringen «Av»', () => {
+    const side = (over: object) => rows({ holeChoice: 'front9', ...over }, 'singles_matchplay').find((r) => r.key === 'sideAndPrizes')?.value;
+    expect(side({ sideLdCount: 0 })).toBe('Av');
+    expect(side({ sideLdCount: 1 })).toBe('På');
+    expect(side({ sideLdCount: 0, holeChoice: 'full' })).toBe('På');
   });
 
   it('uten kontingent: «Ingen»; avslør og godkjenning står på samme rad', () => {

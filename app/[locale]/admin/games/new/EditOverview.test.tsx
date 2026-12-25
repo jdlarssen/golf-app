@@ -123,6 +123,7 @@ describe('EditOverview (#2322)', () => {
           game_mode: 'singles_matchplay',
           players: PLAYERS.slice(0, 2).map((p, i) => ({ user_id: p.id, team_number: i + 1, flight_number: 1 })),
           hole_rule: { kind: 'choice', choice: 'back9' },
+          side_tournament_enabled: true,
         }}
         mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
         view="overview"
@@ -130,6 +131,8 @@ describe('EditOverview (#2322)', () => {
       />,
     );
     expect(screen.getByTestId('edit-row-bane')).toHaveTextContent('Byneset North · Tee: Gul · Siste ni');
+    // Switched on, but without a hole contest there is nothing to win over nine holes.
+    expect(screen.getByTestId('edit-row-innstillinger')).toHaveTextContent('Sideturnering av');
   });
 
   it('#3099: a round in another zone says its clock and «lokal tid» in the autostart line', () => {

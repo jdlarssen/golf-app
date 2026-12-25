@@ -704,7 +704,7 @@ export function GameForm({
           ? 'modeApprovalTitle'
           : 'modeOpenTitle',
   );
-  const settingsSummary = t(state.sideEnabled ? 'panelSideOn' : 'panelSideOff');
+  const settingsSummary = t(state.sideTournamentCounts ? 'panelSideOn' : 'panelSideOff');
 
   if (view === 'overview' && editNav) {
     return (

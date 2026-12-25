@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseSideTournamentFromFormData } from './sideTournamentPayload';
 import { FULL_ROUND, type HoleRange } from '@/lib/scoring/holeSegment';
+import { sideCategoriesOff } from './sideCategories';
 import { ALL_CATEGORY_IDS } from '@/lib/scoring/sideTournamentConfig';
 
 /**
@@ -21,7 +22,7 @@ function fd(
 /** A whole round, unless the test is about a shorter one (#3198). */
 const parse = (form: FormData, range: HoleRange = FULL_ROUND) => parseSideTournamentFromFormData(form, range);
 
-describe('parseSideTournamentFromFormData — disabledCategories alltid tom (#1139)', () => {
+describe('parseSideTournamentFromFormData — disabledCategories tom for en hel runde (#1139)', () => {
   it('returns empty disabledCategories when sideturneringen is off', () => {
     const result = parse(
       fd({ side_tournament_enabled: 'false' }),
@@ -180,5 +181,24 @@ describe('parseSideTournamentFromFormData — a match over nine holes (#3198)', 
       ok: false,
       errorCode: 'bad_side_ctp_holes',
     });
+  });
+
+  // The installed app builds read the stored list and know nothing of the short
+  // round, so the list has to say which categories do not count.
+  it('stores the categories that need 18 holes as off, and none when the round is 18 again', () => {
+    const short = parse(on({}), back);
+    expect(short.ok && short.payload.disabledCategories).toEqual(sideCategoriesOff([], back));
+    expect(short.ok && short.payload.disabledCategories).toContain('best_netto_18');
+    expect(short.ok && short.payload.disabledCategories).not.toContain('longest_drive');
+
+    const full = parse(on({}));
+    expect(full.ok && full.payload.disabledCategories).toEqual([]);
+  });
+
+  it('is stored as off without a hole contest, while 18 holes keep it on', () => {
+    const none = on({ side_ld_count: '0', side_ctp_count: '0' });
+    expect(parse(none, back)).toEqual(parse(fd({ side_tournament_enabled: 'false' })));
+    const full = parse(none);
+    expect(full.ok && full.payload.enabled).toBe(true);
   });
 });

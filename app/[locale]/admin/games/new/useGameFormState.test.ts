@@ -3395,6 +3395,15 @@ describe('useGameFormState — «Hull» (#3198)', () => {
       }),
     ).result;
 
+  it('a side tournament without a hole contest counts on 18 holes, and not on nine', () => {
+    const state = setup({ side_tournament_enabled: true });
+    expect(state.current.sideTournamentCounts).toBe(true);
+    act(() => state.current.setHoleChoice('front9'));
+    expect(state.current.sideTournamentCounts).toBe(false);
+    act(() => state.current.setSideLdCount(1));
+    expect(state.current.sideTournamentCounts).toBe(true);
+  });
+
   it('a match on a chosen course has the choice, and starts on all 18', () => {
     const state = setup();
     expect(state.current.holeChoiceShown).toBe(true);
