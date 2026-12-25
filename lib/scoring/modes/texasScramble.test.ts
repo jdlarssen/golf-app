@@ -771,6 +771,7 @@ describe('texasScramble.compute — trukket kaptein (#2067)', () => {
       buildUniformContext({
         gameId: 'g1',
         gameMode: 'texas_scramble',
+        sourceGameId: null,
         modeConfig: {
           kind: 'texas_scramble',
           team_size: 2,
@@ -925,6 +926,7 @@ describe('texasScramble.compute — ujevne lag (#2569)', () => {
       buildUniformContext({
         gameId: 'g1',
         gameMode: 'texas_scramble',
+        sourceGameId: null,
         modeConfig: {
           kind: 'texas_scramble',
           team_size: 2,

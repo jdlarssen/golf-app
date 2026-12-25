@@ -69,7 +69,7 @@ export function useMyScoredHoles(args: {
   cardMode: CardMode;
   myUserId: string;
   myTeamScoreOwnerId: string | null;
-  /** #2067: withdrawn teammates whose entered rows fold onto the owner. */
+  /** #2067, #3174: teammates whose rows fold onto the owner (`formerTeamRowOwnerIds`). */
   myFormerTeamRowOwnerIds: readonly string[];
   myScoredHoles: number[];
 }): Set<number> {

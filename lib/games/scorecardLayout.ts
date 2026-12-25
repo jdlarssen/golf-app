@@ -21,7 +21,7 @@ import {
   isScrambleFamily,
   isAlternateShotMatchplay,
 } from '@/lib/scoring/modes/types';
-import type { ScoringHole } from '@/lib/scoring/modes/types';
+import type { GameMode, ScoringHole } from '@/lib/scoring/modes/types';
 import type { GameForHole, PlayerForHole } from './getGameWithPlayers';
 import { parForPlayer, type HoleParByGender } from './parDisplay';
 import type { TeeGender } from './teeRating';
@@ -129,10 +129,13 @@ export interface ScorecardLayout {
 /**
  * Hvem eier lagets delte rader (#2067): det lex-minste AKTIVE medlemmet,
  * `teamScoreOwnerId`, som hull-siden skriver til. Et helt trukket lag faller
- * tilbake på lex-min av alle, som før. `formerOwnerIds` er de trukne, som kan
- * holde hull ført før de ble trukket.
+ * tilbake på lex-min av alle, som før. `formerOwnerIds` er `formerTeamRowOwnerIds`,
+ * som i disse formatene er de trukne: de kan holde hull ført før de ble trukket.
  */
-function teamRowOwners(teamMembers: readonly PlayerForHole[]): {
+function teamRowOwners(
+  teamMembers: readonly PlayerForHole[],
+  mode: GameMode,
+): {
   ownerId: string;
   formerOwnerIds: string[];
 } {
@@ -140,7 +143,7 @@ function teamRowOwners(teamMembers: readonly PlayerForHole[]): {
     ownerId:
       teamScoreOwnerId(teamMembers) ??
       pickTeamCaptain(teamMembers.map((m) => m.user_id)),
-    formerOwnerIds: formerTeamRowOwnerIds(teamMembers),
+    formerOwnerIds: formerTeamRowOwnerIds(teamMembers, mode),
   };
 }
 
@@ -199,7 +202,7 @@ export function resolveScorecardLayout(
     const teamMembers = players.filter((p) => p.team_number === me.team_number);
     const { ownerId: captainId, formerOwnerIds } =
       teamMembers.length > 0
-        ? teamRowOwners(teamMembers)
+        ? teamRowOwners(teamMembers, mode)
         : { ownerId: me.user_id, formerOwnerIds: [] };
     // #2997 (F25): the unrounded course handicaps when the start froze them.
     // #3002 (F23): the game's rule, from the engine's home.
@@ -230,7 +233,7 @@ export function resolveScorecardLayout(
     const teamMembers = players.filter((p) => p.team_number === me.team_number);
     const { ownerId: captainId, formerOwnerIds } =
       teamMembers.length > 0
-        ? teamRowOwners(teamMembers)
+        ? teamRowOwners(teamMembers, mode)
         : { ownerId: me.user_id, formerOwnerIds: [] };
     return {
       variant: 'a',
@@ -280,8 +283,8 @@ export function resolveScorecardLayout(
     // Rad-eieren per side (#2067): lex-min aktive, som hull-siden skriver
     // til. Sidene teller fortsatt et trukket medlem (2-2-sjekken over og
     // side-handicapet under), som scoring-motoren.
-    const mySideOwners = teamRowOwners(mySidePlayers);
-    const oppSideOwners = teamRowOwners(oppSidePlayers);
+    const mySideOwners = teamRowOwners(mySidePlayers, mode);
+    const oppSideOwners = teamRowOwners(oppSidePlayers, mode);
     const mySideCaptainId = mySideOwners.ownerId;
     const oppSideCaptainId = oppSideOwners.ownerId;
 

@@ -64,10 +64,13 @@ export type FoldTarget = 'rowOwner' | 'teamCaptain';
  * på den nye eieren, og lesingen folder de to sammen her.
  *
  * Det samme gjelder et angret trekk på et påbegynt rundekort (#3174): kapteinen
- * eier raden igjen, og hullene makkeren førte imens, ligger på makkeren.
+ * eier raden igjen, og hullene makkeren førte imens, ligger på makkeren. Bare
+ * der regnes en aktiv makker som tidligere eier (`formerTeamRowOwnerIds`), så
+ * `mode` må være kortet radene ligger på: `rowModeOf` for et spill som kan lese
+ * et annet.
  *
- * Regelen, per lag med minst ett aktivt medlem, på hvert hull der laget deler
- * rad (`modeCollapsesToTeamCard(mode, hull)`):
+ * Regelen, per lag med minst ett aktivt medlem og en tidligere eier, på hvert
+ * hull der laget deler rad (`modeCollapsesToTeamCard(mode, hull)`):
  *
  *  1. Har den nåværende eieren slag på hullet, vinner raden dens. En retting
  *     makkeren gjør etter slettingen, slår altså den gamle verdien.
@@ -76,13 +79,14 @@ export type FoldTarget = 'rowOwner' | 'teamCaptain';
  *  3. Har ingen slag, står eierens rad (om den finnes) som den er.
  *
  * Vinneren legges på målet (`onto`) med alle feltene sine, og de andre radene
- * til laget på det hullet faller bort. Har eieren en rad med
- * putter, men uten slag, beholdes eierens putter.
+ * til eieren og de tidligere eierne på det hullet faller bort. Har eieren en rad
+ * med putter, men uten slag, beholdes eierens putter.
  *
- * Ingen endring: formater som aldri deler rad, helt trukne lag (ingen eier å
- * legge radene på), hull der laget spiller egen ball (patsome 1–6, rundekortet
- * utenom lagball-hullene), spillere uten lag. Urørte rader kommer tilbake som
- * de samme objektene.
+ * Ingen endring: formater som aldri deler rad, lag uten tidligere eier, helt
+ * trukne lag (ingen eier å legge radene på), hull der laget spiller egen ball
+ * (patsome 1–6, rundekortet utenom lagball-hullene), spillere uten lag. I et
+ * vanlig spill røres ikke aktive medlemmer som ikke eier raden. Urørte rader
+ * kommer tilbake som de samme objektene.
  *
  * Rekkefølgen beholdes; den foldede raden står der lagets første rad for
  * hullet stod.
@@ -100,7 +104,7 @@ export function foldTeamRows<T extends FoldScoreRow>(opts: {
 }): T[] {
   const { roster, rows, mode, onto = 'rowOwner' } = opts;
   if (!sharesBallOnSomeHole(mode)) return [...rows];
-  return foldWithPlans(rows, mode, teamFoldPlans(roster, onto));
+  return foldWithPlans(rows, mode, teamFoldPlans(roster, onto, mode));
 }
 
 /**
@@ -176,6 +180,7 @@ function planFor(
 function teamFoldPlans(
   roster: readonly FoldRosterRow[],
   onto: FoldTarget,
+  mode: CardMode,
 ): TeamFoldPlan[] {
   const teams = new Map<number, FoldRosterRow[]>();
   for (const p of roster) {
@@ -187,7 +192,7 @@ function teamFoldPlans(
 
   const plans: TeamFoldPlan[] = [];
   for (const [teamNumber, members] of teams) {
-    const former = formerTeamRowOwnerIds(members);
+    const former = formerTeamRowOwnerIds(members, mode);
     const ownerId = teamScoreOwnerId(members);
     if (former.length === 0 || ownerId == null) continue;
     const targetId =

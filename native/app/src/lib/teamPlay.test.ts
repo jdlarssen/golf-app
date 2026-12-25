@@ -26,6 +26,7 @@ import {
   foldLocalScores,
   myTeamCaptainId,
   patsomeSegmentFor,
+  rowModeFor,
   showsTeeStarterPicker,
   teamExtraForHole,
   teamExtraOutcome,
@@ -509,6 +510,28 @@ describe('teamExtraForHole', () => {
     // …og de tallene er ulike, så testen kan ikke passere på en tilfeldighet.
     expect(teamExtraForHole(outcome, 1, 1, 1)).toBe(1);
     expect(teamExtraForHole(outcome, 1, 12, 12)).toBe(0);
+  });
+
+  // #3174: kapteinen anna er tilbake etter et angret trekk, og bjorn førte hull 1.
+  it.each([
+    ['en match som leser et rundekort: makkerens slag er lagets', 'rundekortet', 5],
+    ['en vanlig foursomes: bare kapteinens rad gjelder', null, null],
+  ])('%s', (_name, sourceGameId, gross) => {
+    const match = { ...foursomesBundle, game: { ...foursomesBundle.game, sourceGameId } };
+    const raw = [
+      score({ userId: 'bjorn', holeNumber: 1, strokes: 5 }),
+      score({ userId: 'cato', holeNumber: 1, strokes: 4 }),
+    ];
+    const folded = foldLocalScores(raw, toRoster(match.players), rowModeFor(match.game));
+
+    expect(folded.find((row) => row.holeNumber === 1 && row.strokes === 5)?.userId).toBe(
+      sourceGameId ? 'anna' : 'bjorn',
+    );
+    for (const scores of [raw, folded]) {
+      const outcome = computeGameLeaderboard(match, scores);
+      if (!outcome.ok || outcome.result.kind !== 'foursomes_matchplay') throw new Error('forventet et foursomes-resultat');
+      expect(outcome.result.holes[0].side1Gross).toBe(gross);
+    }
   });
 
   it('alternate shot: hullets per-side-extra, høysiden får slagene', () => {

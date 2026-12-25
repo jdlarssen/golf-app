@@ -686,6 +686,8 @@ async function buildTexasScrambleRecipients(
       gameId,
       gameMode: game.game_mode,
       modeConfig: game.mode_config,
+      // Scramble is never a match on a round card.
+      sourceGameId: null,
       players: playerRows.map((row) => ({
         user_id: row.user_id,
         team_number: row.team_number ?? 0,

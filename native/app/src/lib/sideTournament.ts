@@ -70,7 +70,7 @@ import type { BundlePlayer, GameBundle } from '../data/gameBundle';
 import type { SideWinnerRow } from '../data/sideWinners';
 import { toRoster } from './roster';
 import { teamNameOf } from './teamDisplay';
-import { cardModeFor, foldLocalScores } from './teamPlay';
+import { foldLocalScores, rowModeFor } from './teamPlay';
 
 /**
  * Hvordan spillerne samles til «lag» i sideturneringen.
@@ -323,7 +323,7 @@ export function buildSideTournament(opts: {
   // foldes ikke.
   const mode = asGameMode(bundle.game.gameMode);
   const teamScores =
-    mode === null ? scores : foldLocalScores(scores, toRoster(bundle.players), cardModeFor(bundle.game));
+    mode === null ? scores : foldLocalScores(scores, toRoster(bundle.players), rowModeFor(bundle.game));
   const scoresByPlayer = new Map<string, Map<number, number>>();
   for (const score of teamScores) {
     if (score.strokes == null) continue;

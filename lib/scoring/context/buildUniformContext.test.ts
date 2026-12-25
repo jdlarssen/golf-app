@@ -55,11 +55,13 @@ function build(opts: {
   holesRows?: UniformContextHoleRow[];
   gameMode?: GameMode;
   modeConfig?: GameModeConfig;
+  sourceGameId?: string;
 }) {
   return buildUniformContext({
     gameId: 'game-1',
     gameMode: opts.gameMode ?? 'best_ball',
     modeConfig: opts.modeConfig ?? BEST_BALL_CONFIG,
+    sourceGameId: opts.sourceGameId ?? null,
     players: opts.players,
     holesRows: opts.holesRows ?? HOLES,
     scoresRows: opts.scoresRows ?? [],
@@ -468,5 +470,25 @@ describe('buildUniformContext — trukket medlem i én-ball-format (#2067)', () 
 
     expect(ctx.players.map((p) => p.userId)).toStrictEqual(['b']);
     expect(ctx.scores).toStrictEqual([{ userId: 'b', holeNumber: 1, gross: 5 }]);
+  });
+});
+
+// #3174: `a` eier lagets rad igjen etter et angret trekk, og hull 1 ligger på makkeren.
+describe('buildUniformContext — makkerens slag på et delt hull', () => {
+  const foursomes = (sourceGameId?: string) =>
+    build({
+      gameMode: 'foursomes_matchplay',
+      modeConfig: { kind: 'foursomes_matchplay', team_size: 2, teams_count: 2, allowance_pct: 50 },
+      sourceGameId,
+      players: [player({ user_id: 'a' }), player({ user_id: 'b' })],
+      scoresRows: [{ user_id: 'b', hole_number: 1, strokes: 4 }],
+    }).scores;
+
+  it('står på kapteinen i en match som leser et rundekort', () => {
+    expect(foursomes('the-round-card')).toStrictEqual([{ userId: 'a', holeNumber: 1, gross: 4 }]);
+  });
+
+  it('blir stående på makkeren i en vanlig match', () => {
+    expect(foursomes()).toStrictEqual([{ userId: 'b', holeNumber: 1, gross: 4 }]);
   });
 });

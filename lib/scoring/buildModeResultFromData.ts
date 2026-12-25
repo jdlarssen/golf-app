@@ -124,6 +124,7 @@ export function buildModeResultFromData(
     gameId: game.id,
     gameMode: game.game_mode,
     modeConfig: game.mode_config,
+    sourceGameId: game.source_game_id ?? null,
     players,
     holesRows: scopedHolesRows,
     scoresRows: scopedScoresRows,
@@ -145,12 +146,14 @@ export function buildContextForMode(args: {
   gameId: string;
   gameMode: GameMode;
   modeConfig: GameModeConfig;
+  /** The round card the rows come from, or `null` (`buildUniformContext`). */
+  sourceGameId: string | null;
   players: ModeContextPlayerRow[];
   holesRows: CourseHoleRow[];
   scoresRows: ScoreRow[];
   extras: ModeResultExtras;
 }): ScoringContext {
-  const { gameId, gameMode: mode, modeConfig, players, holesRows, scoresRows, extras } =
+  const { gameId, gameMode: mode, modeConfig, sourceGameId, players, holesRows, scoresRows, extras } =
     args;
 
   switch (mode) {
@@ -212,6 +215,7 @@ export function buildContextForMode(args: {
         gameId,
         gameMode: mode,
         modeConfig,
+        sourceGameId,
         players,
         holesRows,
         scoresRows,

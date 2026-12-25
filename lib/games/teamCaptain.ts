@@ -1,3 +1,5 @@
+import type { CardMode } from '@/lib/scoring/modes/types';
+
 /**
  * Velger lag-kaptein deterministisk: lexicographically minste userId.
  *
@@ -75,14 +77,20 @@ export function teamScoreOwnerId(
 }
 
 /**
- * Lagmedlemmer som kan ha eid lagets rader før: alle unntatt den nåværende
- * eieren. En leseflate henter radene deres i tillegg til eierens, og
- * `foldTeamRows` legger dem på eieren.
+ * Lagmedlemmer som kan ha eid lagets rader før. En leseflate henter radene
+ * deres i tillegg til eierens, og `foldTeamRows` legger dem på eieren.
  *
  *  - Den trukne: en kaptein som slettet kontoen midt i runden (#2067).
- *  - Den aktive makkeren: kapteinen trakk seg før start, makkeren førte, og
- *    arrangøren angret trekket (#3174). Da eier kapteinen raden igjen, og ingen
- *    er trukket. Uten makkerens rader ble hullene tomme.
+ *  - På et rundekort med lagball også den aktive makkeren (#3174). Der kan
+ *    arrangøren angre et trekk etter start: kapteinen eier raden igjen, og
+ *    hullene makkeren førte imens, ligger på makkeren.
+ *
+ * I et vanlig spill kan ikke et trekk angres etter start (`supportsWithdrawal`).
+ * Har en aktiv makker egne slag på et delt hull der, er de fra et annet lag
+ * (arrangøren kan flytte spillere mellom lag), og de teller ikke.
+ *
+ * `mode` er kortet radene ligger på: `cardModeOf`, og `rowModeOf` for et spill
+ * som kan lese et annet.
  *
  * Sortert lex-SYNKENDE, siste eier først. Eierskapet går alltid til det
  * lex-minste aktive medlemmet, så når en eier trekkes, er neste eier
@@ -91,10 +99,14 @@ export function teamScoreOwnerId(
  */
 export function formerTeamRowOwnerIds(
   teamMembers: readonly TeamMemberRow[],
+  mode: CardMode,
 ): string[] {
+  const onRoundCard = typeof mode === 'object';
   const ownerId = teamScoreOwnerId(teamMembers);
   return latestOwnerFirst(
-    teamMembers.map((m) => m.user_id).filter((id) => id !== ownerId),
+    teamMembers
+      .filter((m) => (onRoundCard ? m.user_id !== ownerId : m.withdrawn_at != null))
+      .map((m) => m.user_id),
   );
 }
 

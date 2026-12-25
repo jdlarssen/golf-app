@@ -2,7 +2,7 @@ import { holeRangeForGame, holesForRange } from '@/lib/scoring/holeSegment';
 import { PERSONALLY_SCORED_CUP_GAME_MODES, type CupPerformanceGame } from './computeCupAwards';
 import { computeCupMatchDisplayResult } from './cupMatchDisplayResult';
 import { foldTeamScoreRows } from '@/lib/scoring/context/foldTeamRows';
-import { cardModeOf, teamBallOnHole, type GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, rowModeOf, teamBallOnHole, type GameMode } from '@/lib/scoring/modes/types';
 import { toCupMatchGameMode } from './cupMatchGameMode';
 import { formatSideLabel, type CupNamedPlayerRow } from './cupRoster';
 import {
@@ -237,11 +237,12 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
       }),
     );
   // #2067: a captain who deleted the account mid-round has the team's holes on
-  // two rows. The engine reads the captain's, so they are folded onto it.
+  // two rows, and on a round card so has one whose withdrawal was undone (#3174).
+  // The engine reads the captain's, so they are folded onto it.
   const teamRows = foldTeamScoreRows({
     roster: players,
     rows: scores,
-    mode: game.game_mode as GameMode,
+    mode: rowModeOf(game.game_mode as GameMode, game.source_game_id !== null),
     onto: 'teamCaptain',
   });
   const result = computeCupMatchDisplayResult({

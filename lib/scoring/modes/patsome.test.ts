@@ -828,6 +828,7 @@ describe('patsome.compute — trukket kaptein (#2067)', () => {
       buildUniformContext({
         gameId: 'g1',
         gameMode: 'patsome',
+        sourceGameId: null,
         modeConfig: {
           kind: 'patsome',
           team_size: 2,

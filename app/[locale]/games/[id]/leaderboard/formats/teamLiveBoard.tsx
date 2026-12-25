@@ -121,6 +121,7 @@ export async function renderTeamLiveBoard(opts: {
             gameId,
             gameMode: game.game_mode,
             modeConfig: game.mode_config,
+            sourceGameId: null,
             players: normalized,
             holesRows,
             scoresRows: scores,
@@ -226,7 +227,7 @@ export async function renderTeamLiveBoard(opts: {
         game.game_mode,
         viewerUserId,
         teamScoreOwnerId(roster),
-        formerTeamRowOwnerIds(roster),
+        formerTeamRowOwnerIds(roster, game.game_mode),
       ),
     });
     if (standing && action) {

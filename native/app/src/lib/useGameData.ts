@@ -19,7 +19,7 @@ import {
 } from '../data/gameBundle';
 import { GameNotFoundError } from '../data/gameNotFound';
 import { toRoster } from './roster';
-import { cardModeFor, foldLocalScores } from './teamPlay';
+import { foldLocalScores, rowModeFor } from './teamPlay';
 import { useOnResume } from './useOnResume';
 
 function messageOf(err: unknown): string {
@@ -306,7 +306,7 @@ export function useTeamScores(
         ? foldLocalScores(
             scores,
             toRoster(bundle.players),
-            cardModeFor(bundle.game),
+            rowModeFor(bundle.game),
           )
         : scores,
     [scores, bundle],

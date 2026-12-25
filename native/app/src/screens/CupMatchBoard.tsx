@@ -11,7 +11,7 @@ import { boardFailureText, FINISH_APP_TEXT, MANAGE_APP_TEXT } from '../lib/cupMa
 import { toRoster } from '../lib/roster';
 import { hasSoloBoard, soloBoardFor } from '../lib/soloBoard';
 import { hasTeamBoard, teamBoardFor } from '../lib/teamBoard';
-import { cardModeFor, foldLocalScores } from '../lib/teamPlay';
+import { foldLocalScores, rowModeFor } from '../lib/teamPlay';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
@@ -46,7 +46,7 @@ export function CupMatchBoard({ route }: ScreenProps<'CupMatchBoard'>) {
   const board = useMemo(() => {
     if (!result?.ok) return null;
     const { bundle } = result;
-    const scores = foldLocalScores(result.scores, toRoster(bundle.players), cardModeFor(bundle.game));
+    const scores = foldLocalScores(result.scores, toRoster(bundle.players), rowModeFor(bundle.game));
     return {
       bundle,
       scores,

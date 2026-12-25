@@ -322,16 +322,15 @@ describe('holesFilledByGame', () => {
     expect(needs.map((r) => [r.gameId, r.notDelivered])).toEqual([['g1', 1]]);
   });
 
-  // #3174: hullene 7–18 er lagets. Mangler kapteinen slag der, gjelder makkerens.
-  it('patsome: makkerens rader på 7–18 teller for laget, kapteinens rader på 1–6 bare for kapteinen', () => {
+  it('patsome: makkerens løse rader på 7–18 og kapteinens rader på 1–6 teller ikke for makkeren', () => {
     const holes = holesFilledByGame({
       games: [{ id: 'g1', game_mode: 'patsome', mode_config: null }],
       players: [member('g1', 'a', 1), member('g1', 'b', 1)],
-      // Kapteinen har bare 4BBB-halvdelen; b har egne 1–5 og lagets 7–18.
+      // Kapteinen har bare 4BBB-halvdelen; b har egne 1–5 og data-rester på 7–18.
       scores: [...rows('g1', 'a', 1, 6), ...rows('g1', 'b', 1, 5), ...rows('g1', 'b', 7, 18)],
     });
 
-    expect(asObject(holes)).toEqual({ 'g1:a': 18, 'g1:b': 17 });
+    expect(asObject(holes)).toEqual({ 'g1:a': 6, 'g1:b': 5 });
   });
 
   it('patsome: makker med 5 egne rader og ferdig lagkort er fortsatt midt i runden', () => {

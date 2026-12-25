@@ -303,9 +303,12 @@ export default async function SubmitPage({
             gameMode={game.game_mode}
             modeConfig={game.mode_config}
             teamScoreOwner={teamScoreOwnerId(myTeam)}
-            // #2067: withdrawn teammates may still hold holes entered before
-            // their account was deleted.
-            formerTeamRowOwnerIds={formerTeamRowOwnerIds(myTeam)}
+            // #2067, #3174: a teammate may still hold holes from when they owned
+            // the team's row.
+            formerTeamRowOwnerIds={formerTeamRowOwnerIds(
+              myTeam,
+              cardModeOf(game.game_mode, game.mode_config),
+            )}
             meTeeGender={me.tee_gender}
             holeRange={holeRangeForGame(game)}
             tournamentId={game.tournament_id}
