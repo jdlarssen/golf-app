@@ -96,16 +96,18 @@ export function bestBallBoardInput(opts: {
       name: p.users!.name ?? unknownPlayer,
       nickname: p.users!.nickname,
       teamNumber: p.team_number,
-      courseHandicap: matchStrokeHandicap(
-        gameMode,
-        modeConfig,
-        {
-          courseHandicap: p.course_handicap,
-          rawCourseHandicap: p.raw_course_handicap ?? null,
-          teeGender: p.tee_gender,
-        },
-        matchField,
-      ),
+      // Null only in a minicup, which has no board here (#3199).
+      courseHandicap:
+        matchStrokeHandicap(
+          gameMode,
+          modeConfig,
+          {
+            courseHandicap: p.course_handicap,
+            rawCourseHandicap: p.raw_course_handicap ?? null,
+            teeGender: p.tee_gender,
+          },
+          matchField,
+        ) ?? 0,
       teeGender: p.tee_gender,
     }));
 
