@@ -161,6 +161,12 @@ describe('summarizeTrendRounds (#949)', () => {
     expect(s.netto).toEqual({ start: 83, now: 74, best: 70 });
   });
 
+  it('takes netto start and now from the first and last round that has it (#3199, a minicup has none)', () => {
+    const s = summarizeTrendRounds([r(95, null), r(99, 83), r(86, 70), r(90, 74), r(88, null)]);
+    expect(s.netto).toEqual({ start: 83, now: 74, best: 70 });
+    expect(s.brutto).toEqual({ start: 95, now: 88, best: 86 });
+  });
+
   it('returns null netto fields when no round carries netto', () => {
     const s = summarizeTrendRounds([r(99), r(86)]);
     expect(s.netto).toEqual({ start: null, now: null, best: null });

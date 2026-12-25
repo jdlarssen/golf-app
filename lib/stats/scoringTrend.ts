@@ -232,8 +232,9 @@ export function buildScoringTrend(
 
 /**
  * Start/nå/beste for brutto + netto over vinduet (#949). Ren, I/O-fri.
- * `start` = første runde, `now` = siste, `best` = laveste. Netto-felt er `null`
- * når ingen runde i vinduet har netto (alle `best`/`start`/`now` følger med).
+ * `start` = første runde, `now` = siste, `best` = laveste. Netto leser bare
+ * rundene som har netto (#3199: en minicup har det ikke), og feltene er `null`
+ * når ingen runde i vinduet har det.
  * Kallstedet garanterer minst én runde (geometrien er allerede `null`-gatet).
  */
 export function summarizeTrendRounds(rounds: TrendRound[]): TrendSummary {
@@ -252,8 +253,8 @@ export function summarizeTrendRounds(rounds: TrendRound[]): TrendSummary {
       best: Math.min(...rounds.map((r) => r.brutto)),
     },
     netto: {
-      start: first.netto,
-      now: last.netto,
+      start: nettos[0] ?? null,
+      now: nettos[nettos.length - 1] ?? null,
       best: bestNetto,
     },
   };
