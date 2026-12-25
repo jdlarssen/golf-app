@@ -17,16 +17,16 @@ export type LeagueSurveyPage = AppLeagueSurvey & { leagueName: string };
 
 export type LeagueSurveyResult = { ok: true; survey: LeagueSurveyPage } | { ok: false; reason: LeagueLoadFailure };
 
-/** Hvorfor svarene ikke ble lagret, når et nytt forsøk kan hjelpe. */
-export type LeagueSurveySendFailure = WebApiFailure | 'save_failed';
+/** Hvorfor svarene ikke ble lagret. Etter `closed` og `not_participant` hjelper ikke et nytt forsøk. */
+export type LeagueSurveySendFailure = WebApiFailure | 'save_failed' | 'closed' | 'not_participant';
 
 /**
- * Hva som skjedde med svarene. `answered` er både «lagret nå» og «du har alt
+ * Hva som skjedde med svarene. `ok` er både «lagret nå» og «du har alt
  * svart»: det siste er svaret når et forsøk nådde fram, men svaret tilbake ble
  * borte på veien.
  */
 export type LeagueSurveySendResult =
-  | { ok: true; state: 'answered' | 'closed' | 'not_found' }
+  | { ok: true }
   | { ok: false; reason: LeagueSurveySendFailure };
 
 const STATES: Record<AppLeagueSurvey['state'], true> = { open: true, answered: true, closed: true };
@@ -52,9 +52,9 @@ export async function sendLeagueSurvey(leagueId: string, answers: SurveyAnswers)
   const call = await callWebRoute(route(leagueId), 'POST', { answers });
   if (!call.ok) return call;
   if (call.status === 200 || (call.status === 409 && call.body.error === 'already_answered')) {
-    return { ok: true, state: 'answered' };
+    return { ok: true };
   }
-  if (call.status === 409 && call.body.error === 'closed') return { ok: true, state: 'closed' };
-  if (call.status === 404) return { ok: true, state: 'not_found' };
+  if (call.status === 409 && call.body.error === 'closed') return { ok: false, reason: 'closed' };
+  if (call.status === 404) return { ok: false, reason: 'not_participant' };
   return { ok: false, reason: call.status === 401 ? 'unauthorized' : 'save_failed' };
 }
