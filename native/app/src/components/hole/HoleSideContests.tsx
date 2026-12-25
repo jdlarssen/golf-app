@@ -14,15 +14,17 @@ import { StyleSheet, View } from 'react-native';
 import {
   contestsForHole,
   girBallsForGame,
+  oneBallPerSide,
   sideClaimFlightKey,
   type HoleContest,
   type SideContestCategory,
 } from '../../../../../lib/games/sideContest';
 import { nameInitials } from '../../../../../lib/names/initials';
-import { isAlternateShotMatchplay, type GameMode } from '../../../../../lib/scoring/modes/types';
+import type { GameMode } from '../../../../../lib/scoring/modes/types';
 import type { GameBundle } from '../../data/gameBundle';
 import { displayName, formatNameList, shortNamesByUserId } from '../../lib/display';
 import type { RosterEntry } from '../../lib/roster';
+import { cardModeFor } from '../../lib/teamPlay';
 import { SIDE_CONTEST_TEXT } from '../../lib/sideContestCopy';
 import { useSideClaims } from '../../lib/useSideClaims';
 import { GirContestCard, type GirBallLine } from './GirContestCard';
@@ -49,6 +51,7 @@ export function HoleSideContests({
   online: boolean;
 }) {
   const mode = bundle.game.gameMode as GameMode;
+  const cardMode = cardModeFor(bundle.game);
   const flightKey = sideClaimFlightKey(mode, roster, userId);
   const contests =
     bundle.game.status === 'active' && flightKey != null
@@ -87,8 +90,9 @@ export function HoleSideContests({
     };
   });
   const balls: GirBallLine[] = girBallsForGame(
-    mode,
+    cardMode,
     flight.map((entry) => ({ userId: entry.user_id, teamNumber: entry.player.teamNumber })),
+    holeNumber,
   ).flatMap((ball) => {
     const members = players.filter((p) => ball.userIds.includes(p.userId));
     if (members.length === 0) return [];
@@ -112,7 +116,7 @@ export function HoleSideContests({
             par={par}
             contest={contest}
             balls={balls}
-            oneBallPerSide={isAlternateShotMatchplay(mode)}
+            oneBallPerSide={oneBallPerSide(cardMode, holeNumber)}
             meId={userId}
             claims={claims.gir}
             failed={claims.failed}

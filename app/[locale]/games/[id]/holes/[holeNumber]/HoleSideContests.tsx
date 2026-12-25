@@ -13,8 +13,8 @@
 // flight in a game of more than four, gets no row.
 import { useOnline } from '@/hooks/useOnline';
 import { claimsNeeded } from '@/lib/games/sideClaims';
-import { girBallsForGame, type HoleContest, type SideContestCategory } from '@/lib/games/sideContest';
-import { isAlternateShotMatchplay, type GameMode } from '@/lib/scoring/modes/types';
+import { girBallsForGame, oneBallPerSide, type HoleContest, type SideContestCategory } from '@/lib/games/sideContest';
+import type { CardMode } from '@/lib/scoring/modes/types';
 import type { HoleSideContestProps } from './holeClientProps';
 import { GirContestEntry, type GirBallLine } from './GirContestEntry';
 import { SideContestEntry, type ContestPlayer } from './SideContestEntry';
@@ -24,14 +24,14 @@ import { useSideContestText } from './sideContestText';
 export function HoleSideContests({
   gameId,
   holeNumber,
-  gameMode,
+  cardMode,
   par,
   myUserId,
   sideContest,
 }: {
   gameId: string;
   holeNumber: number;
-  gameMode: GameMode;
+  cardMode: CardMode;
   par: number;
   myUserId: string;
   sideContest: HoleSideContestProps;
@@ -61,8 +61,9 @@ export function HoleSideContests({
       };
     });
   const balls: GirBallLine[] = girBallsForGame(
-    gameMode,
+    cardMode,
     flight.filter((p) => !p.withdrawn).map((p) => ({ userId: p.userId, teamNumber: p.teamNumber })),
+    holeNumber,
   ).flatMap((ball) => {
     const members = players.filter((p) => ball.userIds.includes(p.userId));
     if (members.length === 0) return [];
@@ -86,7 +87,7 @@ export function HoleSideContests({
             par={par}
             contest={contest}
             balls={balls}
-            oneBallPerSide={isAlternateShotMatchplay(gameMode)}
+            oneBallPerSide={oneBallPerSide(cardMode, holeNumber)}
             meId={myUserId}
             claims={claims.gir}
             failed={claims.failed}

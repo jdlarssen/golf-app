@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fake, resetServer, server } from '@/tests/sideClaimsServer';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import type { CardMode } from '@/lib/scoring/modes/types';
 import type { SideClaim } from '@/lib/games/sideClaims';
 import type { HoleContest } from '@/lib/games/sideContest';
 
@@ -47,12 +47,12 @@ function sideContest(overrides: Partial<HoleSideContestProps> = {}): HoleSideCon
   };
 }
 
-function renderRows(props: { gameMode?: GameMode; par?: number; sideContest?: HoleSideContestProps } = {}) {
+function renderRows(props: { cardMode?: CardMode; par?: number; sideContest?: HoleSideContestProps } = {}) {
   return render(
     <HoleSideContests
       gameId="game-1"
       holeNumber={5}
-      gameMode={props.gameMode ?? 'best_ball'}
+      cardMode={props.cardMode ?? 'best_ball'}
       par={props.par ?? 4}
       myUserId="me"
       sideContest={props.sideContest ?? sideContest()}
@@ -192,7 +192,7 @@ describe('HoleSideContests', () => {
   });
 
   it('GIR in the foursomes family: one line per side, with the sides’ short names', () => {
-    renderRows({ gameMode: 'foursomes_matchplay', sideContest: sideContest({ contests: [GIR] }) });
+    renderRows({ cardMode: 'foursomes_matchplay', sideContest: sideContest({ contests: [GIR] }) });
     fireEvent.click(screen.getByTestId('side-contest-gir'));
     const section = screen.getByRole('region', { name: /Hvem var på greenen/ });
     expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual([
@@ -204,6 +204,21 @@ describe('HoleSideContests', () => {
     expect(screen.getByTestId('side-contest-gir-sheet-status')).toHaveTextContent(
       'Svaret deles med kampen. Laget spiller én ball, så det teller én gang.',
     );
+  });
+
+  // #3174: hole 5 is a team-ball hole on the first card and an own-ball hole on the second.
+  it.each([
+    ['one line per side where the team shares a ball', { from: 1, to: 6 }, 2],
+    ['one line per player on the other holes', { from: 7, to: 12 }, 4],
+  ])('GIR on a round card: %s', (_name, stretch, lines) => {
+    const cardMode: CardMode = { mode: 'solo_strokeplay', teamBall: [{ ...stretch, format: 'greensome_matchplay' }] };
+    renderRows({ cardMode, sideContest: sideContest({ contests: [GIR] }) });
+    fireEvent.click(screen.getByTestId('side-contest-gir'));
+    const section = screen.getByRole('region', { name: /Hvem var på greenen/ });
+    expect(within(section).getAllByRole('button')).toHaveLength(lines + 1); // and «Ingen traff greenen»
+    const status = expect(screen.getByTestId('side-contest-gir-sheet-status'));
+    if (lines === 2) status.toHaveTextContent('Laget spiller én ball');
+    else status.not.toHaveTextContent('Laget spiller én ball');
   });
 
   it('the cup sheet carries the points in the kicker', () => {

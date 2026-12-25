@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CupNamedPlayerRow } from '../cup/cupRoster';
+import { cardModeOf } from '../scoring/modes/types';
 import {
   categoryForCupKind,
   claimFlightKeys,
@@ -8,6 +9,7 @@ import {
   girBallsForGame,
   girQuestionForPar,
   holeForSlot,
+  oneBallPerSide,
   parseClaimDistance,
   parseSideContestHole,
   sideClaimFlightKey,
@@ -295,6 +297,9 @@ describe('stepDistance', () => {
   });
 });
 
+/** A cup round with foursomes on holes 1-6 and own ball after (#3174). */
+const TEAM_BALL_1_TO_6 = { kind: 'solo_strokeplay', team_ball: [{ from: 1, to: 6, format: 'foursomes_matchplay' }] };
+
 describe('girBallsForGame', () => {
   const four = [
     { userId: 'ole', teamNumber: 1 },
@@ -304,14 +309,14 @@ describe('girBallsForGame', () => {
   ];
 
   it('singles: one ball per player', () => {
-    expect(girBallsForGame('singles_matchplay', four.slice(0, 1).concat(four[2]))).toEqual([
+    expect(girBallsForGame('singles_matchplay', four.slice(0, 1).concat(four[2]), 5)).toEqual([
       { key: 'ole', userIds: ['ole'] },
       { key: 'per', userIds: ['per'] },
     ]);
   });
 
   it('fourball: one ball per player, sides or not', () => {
-    expect(girBallsForGame('fourball_matchplay', four).map((b) => b.userIds)).toEqual([
+    expect(girBallsForGame('fourball_matchplay', four, 5).map((b) => b.userIds)).toEqual([
       ['ole'],
       ['kari'],
       ['per'],
@@ -321,7 +326,7 @@ describe('girBallsForGame', () => {
 
   it('foursomes and the rest of the family: one ball per side', () => {
     for (const mode of ['foursomes_matchplay', 'greensome_matchplay', 'chapman_matchplay', 'gruesome_matchplay'] as const) {
-      expect(girBallsForGame(mode, four)).toEqual([
+      expect(girBallsForGame(mode, four, 5)).toEqual([
         { key: 'side-1', userIds: ['ole', 'kari'] },
         { key: 'side-2', userIds: ['per', 'liv'] },
       ]);
@@ -329,9 +334,16 @@ describe('girBallsForGame', () => {
   });
 
   it('a player without a side in foursomes still gets a ball', () => {
-    expect(girBallsForGame('foursomes_matchplay', [{ userId: 'ole', teamNumber: null }])).toEqual([
+    expect(girBallsForGame('foursomes_matchplay', [{ userId: 'ole', teamNumber: null }], 5)).toEqual([
       { key: 'ole', userIds: ['ole'] },
     ]);
+  });
+
+  it('a round card (#3174): one ball per side on the holes the team shares, one per player on the rest', () => {
+    const card = cardModeOf('solo_strokeplay', TEAM_BALL_1_TO_6);
+    expect(girBallsForGame(card, four, 6).map((b) => b.userIds)).toEqual([['ole', 'kari'], ['per', 'liv']]);
+    expect(girBallsForGame(card, four, 7)).toHaveLength(4);
+    expect([oneBallPerSide(card, 6), oneBallPerSide(card, 7)]).toEqual([true, false]);
   });
 });
 
@@ -347,6 +359,7 @@ describe('sumGirClaimsByTeam', () => {
     id: 'm1',
     status: 'active',
     gameMode: 'fourball_matchplay',
+    modeConfig: null,
     holeRange: { from: 1, to: 18 },
     sourceGameId: null,
     players: [row('ole', 1), row('kari', 1), row('per', 2), row('liv', 2)],
@@ -355,6 +368,7 @@ describe('sumGirClaimsByTeam', () => {
     id: 'm2',
     status: 'active',
     gameMode: 'foursomes_matchplay',
+    modeConfig: null,
     holeRange: { from: 1, to: 18 },
     sourceGameId: null,
     players: [row('ola', 1), row('kim', 1), row('pia', 2), row('tor', 2)],
@@ -363,6 +377,7 @@ describe('sumGirClaimsByTeam', () => {
     id: 'm3',
     status: 'active',
     gameMode: 'singles_matchplay',
+    modeConfig: null,
     holeRange: { from: 1, to: 18 },
     sourceGameId: null,
     players: [row('ane', 1), row('bo', 2)],
@@ -395,6 +410,13 @@ describe('sumGirClaimsByTeam', () => {
     expect(sum.team2.balls.map((ball) => ball.map((p) => p.userId))).toEqual([['liv']]);
     expect(sum.reportedGameIds).toEqual(['m1', 'm2']);
     expect(sum.missingGameIds).toEqual(['m3']);
+  });
+
+  it('a round card counts the shared ball once on a team-ball hole, and each ball after it (#3174)', () => {
+    const card: GirSumGame = { ...fourball, gameMode: 'solo_strokeplay', modeConfig: TEAM_BALL_1_TO_6 };
+    const both = (hole: number) => [claim('m1', 'ole', true, hole), claim('m1', 'kari', true, hole)];
+    expect(sumGirClaimsByTeam(5, both(5), [card]).team1.count).toBe(1);
+    expect(sumGirClaimsByTeam(7, both(7), [card]).team1.count).toBe(2);
   });
 
   it('nobody reported: zero per team and every match missing', () => {

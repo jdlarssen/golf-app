@@ -15,7 +15,13 @@
 import { buildCupRoster, type CupRosterGame, type CupRosterPlayer } from '../cup/cupRoster';
 import { holesForRange, type HoleRange } from '../scoring/holeSegment';
 import { isSingleFlightGame, type FlightPlayer } from './flightScope';
-import { isAlternateShotMatchplay, type GameMode } from '../scoring/modes/types';
+import {
+  cardModeOf,
+  isAlternateShotMatchplay,
+  teamBallOnHole,
+  type CardMode,
+  type GameMode,
+} from '../scoring/modes/types';
 
 /** The holes a contest can be on. `games_side_holes_valid` and the claim tables hold the same. */
 export const SIDE_CONTEST_HOLE_MIN = 1;
@@ -296,16 +302,28 @@ export type GirBallPlayer = { userId: string; teamNumber: number | null };
 export type GirBall = { key: string; userIds: string[] };
 
 /**
- * The balls GIR is reported for: one per player, or one per side in the
- * foursomes family (`isAlternateShotMatchplay`), where the side plays one
- * ball. Pass the flight's active players (`resolveFlight`). A player without a
+ * Does each side play one ball on this hole? The foursomes family
+ * (`isAlternateShotMatchplay`) does on every hole, a round card (#3174) on its
+ * team-ball holes.
+ */
+export function oneBallPerSide(mode: CardMode, holeNumber: number): boolean {
+  return typeof mode === 'object' ? teamBallOnHole(mode, holeNumber) !== null : isAlternateShotMatchplay(mode);
+}
+
+/**
+ * The balls GIR is reported for on this hole: one per player, or one per side
+ * where the side plays one ball ({@link oneBallPerSide}). Pass the flight's active players (`resolveFlight`). A player without a
  * side in an alternate-shot game still gets a ball of their own.
  *
  * ASSUMPTION (contract): a foursomes side's GIR counts once. Counting per
  * player there too is a change to this function only.
  */
-export function girBallsForGame(mode: GameMode, players: readonly GirBallPlayer[]): GirBall[] {
-  if (!isAlternateShotMatchplay(mode)) {
+export function girBallsForGame(
+  mode: CardMode,
+  players: readonly GirBallPlayer[],
+  holeNumber: number,
+): GirBall[] {
+  if (!oneBallPerSide(mode, holeNumber)) {
     return players.map((p) => ({ key: p.userId, userIds: [p.userId] }));
   }
   const balls: GirBall[] = [];
@@ -334,6 +352,8 @@ export type GirClaimInput = { gameId: string; holeNumber: number; userId: string
 export type GirSumGame = CupRosterGame & {
   id: string;
   gameMode: GameMode;
+  /** `games.mode_config`: the holes a round card shares a ball on (#3174). */
+  modeConfig: unknown;
   holeRange: HoleRange;
   /** A derived game (0151) reports nothing; its host does. */
   sourceGameId: string | null;
@@ -409,8 +429,9 @@ export function sumGirClaimsByTeam(
     sum.reportedGameIds.push(game.id);
 
     const balls = girBallsForGame(
-      game.gameMode,
+      cardModeOf(game.gameMode, game.modeConfig),
       game.players.map((p) => ({ userId: p.user_id, teamNumber: p.team_number })),
+      holeNumber,
     );
     for (const ball of balls) {
       if (!ball.userIds.some((userId) => hits.get(userId) === true)) continue;

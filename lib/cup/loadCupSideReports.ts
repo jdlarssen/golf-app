@@ -33,6 +33,7 @@ type GameRow = {
   id: string;
   status: CupReportGame['status'];
   game_mode: GameMode;
+  mode_config: unknown;
   tournament_match_label: string | null;
   hole_from: number;
   hole_to: number;
@@ -48,7 +49,7 @@ type PlayerRow = {
   users: { name: string | null; nickname: string | null } | null;
 };
 
-const GAME_COLUMNS = 'id, status, game_mode, tournament_match_label, hole_from, hole_to, source_game_id';
+const GAME_COLUMNS = 'id, status, game_mode, mode_config, tournament_match_label, hole_from, hole_to, source_game_id';
 const PLAYER_COLUMNS =
   'game_id, user_id, team_number, withdrawn_at, users!game_players_user_id_fkey(name, nickname)';
 // Not `users`: both claim tables have two foreign keys to it (`embedAmbiguity.ts`).
@@ -159,6 +160,7 @@ export async function loadCupSideReports(args: {
           id: game.id,
           status: game.status,
           gameMode: game.game_mode,
+          modeConfig: game.mode_config,
           holeRange: holeRangeForGame(game),
           sourceGameId: game.source_game_id,
           matchLabel: game.tournament_match_label,
