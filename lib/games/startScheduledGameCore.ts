@@ -528,15 +528,16 @@ export async function startScheduledGameCore(
  * Best-effort: turn down every still-`pending` game_registration_requests row
  * for `gameId` (#1055) — plus, since #2061, every teammate who said yes to a
  * team whose captain expires here: their row is `approved` but they wait off
- * the roster for the team, so the team's expiry is theirs too. A player
- * already on the roster (`rosterUserIds`) is in the round: both writes leave
- * their request alone, and they are not told that they did not get in. Returns the rows that
- * changed, so the caller can fire one `registration_expired` notification
- * each. Called once, only by the caller that won the scheduled→active flip
+ * the roster for the team, so the team's expiry is theirs too. A teammate
+ * already on the roster (`rosterUserIds`) is left alone. Returns the rows that
+ * changed, without the players on the roster, so the caller can fire one
+ * `registration_expired` notification each: someone in the round is not told
+ * that they did not get in. Their waiting request still closes, because nobody
+ * can answer it once the round runs. Called once, only by the caller that won the scheduled→active flip
  * (mirrors the `game_started` fan-out contract).
  *
- * #3192: there is no read first. Each write picks its rows itself, in this game, by status
- * and by the captains the first write turned down, so an answer given a moment
+ * #3192: there is no read first. Each write picks its rows itself, in this
+ * game, by status and by the captains the first write turned down, so an answer given a moment
  * ago counts: a team the organiser approved stands, and a teammate who said yes
  * goes with an expired captain. `decided_by_user_id` is null, because nobody
  * decided: a teammate's own yes must not read as their own no
@@ -566,17 +567,15 @@ async function autoRejectPendingSignups(
       decided_at: new Date().toISOString(),
       decided_by_user_id: null,
     };
-    const seated = rosterUserIds.size > 0 ? `(${[...rosterUserIds].join(',')})` : null;
     // 0 rows is a legal answer, so no `expectAffected`: nobody waited, or the
     // organiser decided the last one just now. `.select()` names the rows that
     // changed, and only those are notified (#1867).
-    let waiting = supabase
+    const { data: expired, error } = await supabase
       .from('game_registration_requests')
       .update(expiry)
       .eq('game_id', gameId)
-      .eq('status', 'pending');
-    if (seated) waiting = waiting.not('user_id', 'in', seated);
-    const { data: expired, error } = await waiting.select('id, user_id, is_team_captain');
+      .eq('status', 'pending')
+      .select('id, user_id, is_team_captain');
     if (error) {
       console.error('[startScheduledGame] pending signup requests not updated', { gameId, error });
       return [];
@@ -592,7 +591,9 @@ async function autoRejectPendingSignups(
         .in('team_request_id', captainIds)
         // `pending` too: a teammate added after the first write.
         .in('status', ['pending', 'approved']);
-      if (seated) mates = mates.not('user_id', 'in', seated);
+      if (rosterUserIds.size > 0) {
+        mates = mates.not('user_id', 'in', `(${[...rosterUserIds].join(',')})`);
+      }
       const { data: expiredMates, error: matesError } = await mates.select('id, user_id');
       if (matesError) {
         console.error('[startScheduledGame] teammates of an expired team not updated', {
@@ -603,7 +604,9 @@ async function autoRejectPendingSignups(
       changed.push(...(expiredMates ?? []));
     }
 
-    return changed.map((r) => ({ requestId: r.id, userId: r.user_id }));
+    return changed
+      .filter((r) => !rosterUserIds.has(r.user_id))
+      .map((r) => ({ requestId: r.id, userId: r.user_id }));
   } catch (err) {
     console.error('[startScheduledGame] autoRejectPendingSignups failed', {
       gameId,
