@@ -183,6 +183,19 @@ function Ring({
 function Standing({ model }: { model: HeroModel }) {
   const { colors } = useTheme();
   const ink = { color: colors.onStrong };
+  if (model.match) {
+    // #3199: i en minicup er det matchen din som teller, ikke en plass.
+    return (
+      <>
+        <Text style={[styles.match, ink]} testID="home-hero-match">
+          {model.match.title}
+        </Text>
+        <Text style={[styles.detail, ink]} testID="home-hero-match-detail">
+          {model.match.sub}
+        </Text>
+      </>
+    );
+  }
   if (!model.standing || !model.unit) {
     // Uten neste hull sier ringens etikett alt det samme, så linja skjules for
     // skjermleseren i stedet for å bli lest to ganger.
@@ -326,6 +339,8 @@ const styles = StyleSheet.create({
   place: {
     ...fraunces(500, 26, 28.6),
   },
+  // Matchen er en setning og kan gå over to linjer, så den er mindre enn plassen.
+  match: { ...fraunces(500, 20, 25, { multiline: true }) },
   // To linjer Inter 13 med nettleserens `normal` (16) mellom dem, som i designet.
   detail: {
     ...interLine(13, 16, { multiline: true }),

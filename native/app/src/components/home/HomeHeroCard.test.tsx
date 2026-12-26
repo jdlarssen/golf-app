@@ -28,6 +28,7 @@ const LIVE: HeroModel = {
     gap: 3,
   },
   unit: 'points',
+  match: null,
   approvals: 0,
   leagueFlight: false,
   leagueMarkerLabel: false,
@@ -187,4 +188,26 @@ it('ligaflight på flere: poengene uten plass, med den vanlige etiketten', async
   expect(screen.queryByTestId('home-hero-gold', HIDDEN)).toBeNull();
   expect(screen.getByTestId('home-hero-detail')).toHaveTextContent('35 poeng etter 18 hull');
   expect(screen.getByTestId('home-hero-state')).toHaveTextContent('Til godkjenning');
+});
+
+it('minicup: matchen min i stedet for en plass (#3199)', async () => {
+  await render(
+    <HomeHeroCard
+      card={CARD}
+      model={{
+        ...LIVE,
+        standing: null,
+        unit: null,
+        match: { title: 'Finale mot Tuva', sub: '1 opp etter hull 13' },
+      }}
+      onOpenGame={jest.fn()}
+      onHole={jest.fn()}
+      onSubmit={jest.fn()}
+      onApprove={jest.fn()}
+    />,
+  );
+  expect(screen.getByTestId('home-hero-match')).toHaveTextContent('Finale mot Tuva');
+  expect(screen.getByTestId('home-hero-match-detail')).toHaveTextContent('1 opp etter hull 13');
+  expect(screen.queryByTestId('home-hero-played')).toBeNull();
+  expect(screen.getByTestId('home-hero-cta')).toBeTruthy();
 });
