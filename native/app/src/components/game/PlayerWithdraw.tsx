@@ -42,7 +42,7 @@ export function PlayerWithdraw({
   /** Spillet slagene lagres under: vertsspillet for en avledet cup-kamp. */
   scoresGameId?: string;
   gameName: string;
-  /** `null`: nothing to withdraw from here. Only the answer to a refused try still stands (#3199). */
+  /** `null`: nothing to withdraw from here. Only «too late» still stands (#3199). */
   kind: PlayerWithdrawKind | null;
   onChanged: () => Promise<void>;
   onLeft: () => void;
@@ -103,7 +103,9 @@ export function PlayerWithdraw({
       {notice}
     </Text>
   ) : null;
-  if (kind === null) return noticeLine && <View style={styles.wrap}>{noticeLine}</View>;
+  if (kind === null) {
+    return notice === PLAYER_WITHDRAW.locked ? <View style={styles.wrap}>{noticeLine}</View> : null;
+  }
 
   return (
     <View style={styles.wrap}>
