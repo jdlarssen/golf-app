@@ -25,6 +25,7 @@ import {
   type AttachTeamResult as CoreAttachTeamResult,
   type TransferCaptaincyResult as CoreTransferCaptaincyResult,
 } from '@/lib/games/teamDashboardCore';
+import { formAnswer, type CupRefusal } from './formAnswer';
 
 /**
  * Team actions for self-registration (#199 chunks 8+9). The gates and the
@@ -39,12 +40,12 @@ import {
 // page crashes with «X is not defined».
 export type TeamSlotFailReason = CoreTeamSlotFailReason;
 export type TeamSlotResult = CoreTeamSlotResult;
-export type TeamRegistrationResult = CoreTeamRegistrationResult;
+export type TeamRegistrationResult = CoreTeamRegistrationResult | CupRefusal;
 export type TeamRegistrationError = CoreTeamRegistrationError;
-export type AcceptDeclineResult = CoreAcceptDeclineResult;
-export type AttachTeamResult = CoreAttachTeamResult;
-export type TransferCaptaincyResult = CoreTransferCaptaincyResult;
-export type AddTeamMemberResult = CoreAddTeamMemberResult;
+export type AcceptDeclineResult = CoreAcceptDeclineResult | CupRefusal;
+export type AttachTeamResult = CoreAttachTeamResult | CupRefusal;
+export type TransferCaptaincyResult = CoreTransferCaptaincyResult | CupRefusal;
+export type AddTeamMemberResult = CoreAddTeamMemberResult | CupRefusal;
 
 export type TeamRegistrationInput = {
   shortId: string;
@@ -142,14 +143,9 @@ export async function submitTeamRegistration(
 
   const captain = await requireAuthedUser(shortId);
   const ip = await getClientIp();
-  const result = await submitTeamRegistrationCore(
-    captain.id,
-    {
-      shortId,
-      teamName,
-      memberIds: Array.isArray(input.memberIds) ? input.memberIds : [],
-    },
-    { ip },
+  const memberIds = Array.isArray(input.memberIds) ? input.memberIds : [];
+  const result = await formAnswer(shortId, () =>
+    submitTeamRegistrationCore(captain.id, { shortId, teamName, memberIds }, { ip }),
   );
   await redirectOnProfileIncomplete(result, `/signup/${shortId}`);
   return result;
@@ -164,7 +160,7 @@ export async function acceptTeamInvite(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
-  const result = await acceptTeamInviteCore(user.id, { shortId, requestId });
+  const result = await formAnswer(shortId, () => acceptTeamInviteCore(user.id, { shortId, requestId }));
   await redirectOnProfileIncomplete(result, teamPagePath(shortId));
   return result;
 }
@@ -178,7 +174,7 @@ export async function declineTeamInvite(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
-  const result = await declineTeamInviteCore(user.id, { shortId, requestId });
+  const result = await formAnswer(shortId, () => declineTeamInviteCore(user.id, { shortId, requestId }));
   await redirectOnProfileIncomplete(result, teamPagePath(shortId));
   return result;
 }
@@ -192,7 +188,7 @@ export async function removeTeamMember(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
-  return removeTeamMemberCore(user.id, { shortId, requestId: childRequestId });
+  return formAnswer(shortId, () => removeTeamMemberCore(user.id, { shortId, requestId: childRequestId }));
 }
 
 /**
@@ -207,10 +203,9 @@ export async function attachToCaptainTeam(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
-  const result = await attachToCaptainTeamCore(
-    user.id,
-    { shortId, invitationId },
-    { userClient: await getServerClient() },
+  const userClient = await getServerClient();
+  const result = await formAnswer(shortId, () =>
+    attachToCaptainTeamCore(user.id, { shortId, invitationId }, { userClient }),
   );
   await redirectOnProfileIncomplete(result, teamPagePath(shortId));
   return result;
@@ -225,7 +220,7 @@ export async function resendTeamInvite(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
-  return resendTeamInviteCore(user.id, { shortId, requestId: childRequestId });
+  return formAnswer(shortId, () => resendTeamInviteCore(user.id, { shortId, requestId: childRequestId }));
 }
 
 /** #2358: the captain hands the captaincy to a teammate. */
@@ -237,7 +232,7 @@ export async function transferCaptaincy(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
-  return transferCaptaincyCore(user.id, { shortId, requestId });
+  return formAnswer(shortId, () => transferCaptaincyCore(user.id, { shortId, requestId }));
 }
 
 /**
@@ -254,5 +249,5 @@ export async function addTeamMember(
     return { ok: false, error: 'not_found' };
   }
   const user = await requireAuthedUser(shortId, { next: teamPagePath(shortId) });
-  return addTeamMemberCore(user.id, { shortId, friendId, replaceRequestId });
+  return formAnswer(shortId, () => addTeamMemberCore(user.id, { shortId, friendId, replaceRequestId }));
 }
