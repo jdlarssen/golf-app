@@ -1,4 +1,4 @@
 ---
 type: fix
 ---
-Åpner du «Revansje» eller «Som sist» fra en annen runde enn utkastet ditt, starter veiviseren på den nye runden. Før kom det gamle utkastet opp når formatet var det samme.
+Åpner du «Revansje» eller «Som sist», får du ikke lenger opp et utkast fra en annen runde eller fra den andre av de to knappene. Før kom det gamle utkastet opp når formatet var det samme.
