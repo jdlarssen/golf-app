@@ -23,6 +23,7 @@ describe('canRepeatWeekly', () => {
     groupId: null,
     teeOffNow: false,
     isKnockoutBall: false,
+    gameMode: 'stableford',
   };
 
   it('allows a standalone round (Kompis and Solo)', () => {
@@ -37,6 +38,8 @@ describe('canRepeatWeekly', () => {
     ['a club cup match', { groupId: 'club-1', tournamentId: 'cup-1' }],
     ['a round with tee-off «Nå»', { teeOffNow: true }],
     ['a ball in a knockout for eight or sixteen', { isKnockoutBall: true }],
+    // #3209: exactly four; a withdrawn or blocked player is left out of the next round.
+    ['a round of byttelag', { gameMode: 'mixed_round' }],
   ])('refuses %s', (_label, overrides) => {
     expect(canRepeatWeekly({ ...standalone, ...overrides })).toBe(false);
   });
@@ -87,6 +90,7 @@ describe('canRepeatWeekly agrees with games_repeat_weekly_standalone', () => {
         groupId: null,
         teeOffNow: false,
         isKnockoutBall: false,
+        gameMode: 'stableford',
       };
       for (const c of set) input[toInput[c]] = 'x' as never;
 

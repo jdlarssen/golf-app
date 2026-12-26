@@ -785,6 +785,7 @@ export function buildDraftPayload(draft: GameDraft, nineHoles = false): {
         groupId: draft.groupId,
         teeOffNow: draft.teeOffNow === true,
         isKnockoutBall: false,
+        gameMode: draft.gameMode,
       }),
       // #3097 PR 5: appen lager bare frittstående runder (ingen cup, liga eller
       // avledet spill), som nettets `isStandaloneRound` i `actions.ts`.
