@@ -8161,6 +8161,7 @@
     "strokes": "{count, plural, one {# stroke} other {# strokes}}",
     "noStrokes": "No strokes yet",
     "allSent": "All strokes are sent.",
+    "replaced": "Hole {holes}: Someone else in the group entered a newer score. That one counts.",
     "sending": "Sending strokes …",
     "waitingTitle": "{count, plural, one {# stroke is waiting for a connection} other {# strokes are waiting for a connection}}",
     "waitingBody": "You can keep scoring. Keep this page open when you're back online, and the strokes will be sent.",

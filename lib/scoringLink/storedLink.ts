@@ -27,11 +27,13 @@ export type StoredLink = {
   redo?: number[];
   /** Grows each time a stroke is dropped, so a tap on deliver can tell. */
   dropped?: number;
+  /** The phone's strokes that lost to a newer, different one from somebody else. */
+  replaced?: { playerId: string; hole: number }[];
   /** The hole the page showed last. */
   hole: number | null;
 };
 
-const sameSlot = (a: StrokeEntry, b: { playerId: string; hole: number }) =>
+const sameSlot = (a: { playerId: string; hole: number }, b: { playerId: string; hole: number }) =>
   a.playerId === b.playerId && a.hole === b.hole;
 
 export function cardOf(link: LinkState): LinkCard | null {
@@ -66,6 +68,7 @@ export function withLink(stored: StoredLink | null, link: LinkState): StoredLink
     redo: union(stored?.redo, dropped),
     dropped: (stored?.dropped ?? 0) + dropped.length,
     notSaved: stored?.notSaved ?? 0,
+    ...(stored?.replaced && { replaced: stored.replaced }),
     hole: stored?.hole ?? null,
   };
 }
@@ -97,6 +100,7 @@ export function withStroke(
       { ...entry, at: new Date(Math.max(nowMs, after)).toISOString() },
     ],
     notSaved: 0,
+    ...(stored.replaced && { replaced: stored.replaced.filter((slot) => !sameSlot(slot, entry)) }),
   };
 }
 
@@ -118,6 +122,9 @@ export function withAnswer(
     return found && !KEEP_WAITING.includes(found.outcome) ? [{ entry, outcome: found.outcome }] : [];
   });
   const next = withLink(stored, answer.link);
+  const waiting = next.waiting.filter(
+    (entry) => !decided.some(({ entry: done }) => sameSlot(entry, done) && entry.at === done.at),
+  );
   // Refused because the player is off the card: nothing is locked, and the hole
   // is to be entered again.
   const players = cardOf(answer.link)?.players;
@@ -125,11 +132,17 @@ export function withAnswer(
   const gone = refused.filter(
     ({ entry, outcome }) => outcome === 'not_in_group' || players?.every((player) => player.id !== entry.playerId),
   );
+  const lost = decided.flatMap(({ entry: { playerId, hole, strokes }, outcome }) => {
+    // Changed again while the call was out: that number is still on its way.
+    if (outcome !== 'newer_exists' || waiting.some((entry) => sameSlot(entry, { playerId, hole }))) return [];
+    const theirs = players?.find((player) => player.id === playerId)?.strokes[hole]?.strokes;
+    return theirs !== undefined && theirs !== strokes ? [{ playerId, hole }] : [];
+  });
+  const replaced = [...(stored.replaced ?? []).filter((slot) => !lost.some((other) => sameSlot(slot, other))), ...lost];
   return {
     ...next,
-    waiting: next.waiting.filter(
-      (entry) => !decided.some(({ entry: done }) => sameSlot(entry, done) && entry.at === done.at),
-    ),
+    ...(replaced.length > 0 && { replaced }),
+    waiting,
     redo: union(next.redo, gone.map(({ entry }) => entry.hole)),
     dropped: (next.dropped ?? 0) + gone.length,
     notSaved: stored.notSaved + refused.length - gone.length,
