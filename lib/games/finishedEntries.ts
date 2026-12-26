@@ -4,6 +4,7 @@ import {
   splitDayAnchor,
   type PairableGame,
 } from './splitDayPairing';
+import { leftRoundOf } from '@/lib/cup/cupWithdrawalOutcome';
 import { halfForRange, holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 /**
@@ -117,7 +118,10 @@ export function toFinishedEntries(games: FinishedGame[]): FinishedEntry[] {
     // finished host in this set (sibling still active → lives in the active
     // list). If a finished opposite host exists yet didn't pair (belt), show the
     // single card instead of hiding the day.
-    if (isSplitHost && !finishedOppositeHostExists(game)) continue;
+    // #3174: a match that started without its round is played on its own, and the
+    // other half may never start.
+    const onItsOwn = leftRoundOf(game.mode_config) != null;
+    if (isSplitHost && !onItsOwn && !finishedOppositeHostExists(game)) continue;
     entries.push({ kind: 'game', ended_at: game.ended_at, game });
   }
   return entries;
