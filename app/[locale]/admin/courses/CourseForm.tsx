@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useMemo, useRef, useState } from 'react';
+import { startTransition, useActionState, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Input } from '@/components/ui/Input';
 import { SubmitButton } from '@/components/ui/SubmitButton';
@@ -342,15 +342,20 @@ export function CourseForm({
   return (
     <form
       action={formAction}
+      // Sent by hand (#1475): after an `action` submit React resets the form, and
+      // the radios fall back while the hidden input still sends the choice.
       onSubmit={(event) => {
+        event.preventDefault();
         if (
           usedInGamesCount > 0 &&
           (hasHoleChanges(initialData?.holes, holes) ||
             hasRatingChanges(initialData?.teeBoxes, tees.rows))
         ) {
           const ok = window.confirm(t('confirmUsedChanges', { count: usedInGamesCount }));
-          if (!ok) event.preventDefault();
+          if (!ok) return;
         }
+        const formData = new FormData(event.currentTarget);
+        startTransition(() => formAction(formData));
       }}
     >
       {successRedirect !== undefined && (
