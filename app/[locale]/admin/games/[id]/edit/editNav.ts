@@ -8,7 +8,7 @@ import type { EditGamePlayerRow } from '@/lib/games/editGameInitialValues';
 import type { EditNav } from '@/app/[locale]/admin/games/new/EditOverview';
 import { isEditSection, ROSTER_SECTIONS, type EditSection } from '@/lib/games/editSections';
 import { isKnockoutBall } from '@/lib/games/miniCup';
-import { hasMatchesOnIt } from '@/lib/games/roundBundle';
+import { hasMatchesOnIt, scheduledDoors } from '@/lib/games/roundBundle';
 import { getAdminClient } from '@/lib/supabase/admin';
 
 /**
@@ -47,12 +47,14 @@ export async function buildEditNav({
   startlistHref: string;
   startAction: () => void | Promise<void>;
 }): Promise<EditNav> {
-  const [playersLocked, block, tErrors, tStatus, tButtons] = await Promise.all([
+  const [playersLocked, doors, block, tErrors, tStatus, tButtons, tHome] = await Promise.all([
     hasMatchesOnIt(getAdminClient(), gameId),
+    scheduledDoors(getAdminClient(), gameId),
     readCreatorStartBlock(gameId),
     getTranslations('admin.game.errors'),
     getTranslations('gameStatus'),
     getTranslations('admin.game.buttons'),
+    getTranslations('game.home'),
   ]);
   const { startAction, ...hrefs } = links;
   const roster: FlightPlayer[] = playerRows.map((r) => ({
@@ -77,10 +79,11 @@ export async function buildEditNav({
           : (startBlockMessage(block, '', tErrors) ?? null),
       unassignedCount: unassignedActivePlayers(roster).length,
     },
-    start: {
+    startClosed: doors.cupFinished ? tHome('startBlockedCupFinished') : undefined,
+    start: doors.start ? {
       action: startAction,
       label: tButtons('startRoundNow'),
       confirmText: tButtons('startRoundConfirm'),
-    },
+    } : undefined,
   };
 }

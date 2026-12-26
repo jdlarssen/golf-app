@@ -194,8 +194,8 @@ export async function waitsForItsRound(admin: SupabaseClient<Database>, gameId: 
   return roundIsPlanned(admin, data?.source_game_id);
 }
 
-/** What can be done with a scheduled game now: start it by hand, and set its start time. */
-export type ScheduledDoors = { start: boolean; time: boolean };
+/** What can be done with a scheduled game now: start it by hand, and set its start time. `cupFinished`: it is never started. */
+export type ScheduledDoors = { start: boolean; time: boolean; cupFinished: boolean };
 
 export async function scheduledDoors(admin: SupabaseClient<Database>, gameId: string): Promise<ScheduledDoors> {
   const { data, error } = await admin.from('games').select('source_game_id, tournaments(status)').eq('id', gameId).maybeSingle();
@@ -203,6 +203,7 @@ export async function scheduledDoors(admin: SupabaseClient<Database>, gameId: st
   const waits = await roundIsPlanned(admin, data?.source_game_id);
   // A game in a finished cup is not started (#2214). A match left behind by its
   // round has no time of its own to set.
-  const start = !waits && !finishedCupBlocksPlay(data?.tournaments?.status);
-  return { start, time: cupTimeLock(data ?? {}) === null && (waits || !data?.source_game_id) };
+  const cupFinished = finishedCupBlocksPlay(data?.tournaments?.status);
+  const time = cupTimeLock(data ?? {}) === null && (waits || !data?.source_game_id);
+  return { start: !waits && !cupFinished, time, cupFinished };
 }

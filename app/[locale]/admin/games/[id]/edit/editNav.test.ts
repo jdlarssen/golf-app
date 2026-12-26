@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 let read = false;
-vi.mock('@/lib/games/roundBundle', () => ({ hasMatchesOnIt: async () => read }));
+let doors = { start: true, time: true, cupFinished: false };
+vi.mock('@/lib/games/roundBundle', () => ({ hasMatchesOnIt: async () => read, scheduledDoors: async () => doors }));
+vi.mock('@/lib/games/readCreatorStartBlock', () => ({ readCreatorStartBlock: async () => null }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => ({}) }));
 
-const { editViewOf } = await import('./editNav');
+const { buildEditNav, editViewOf } = await import('./editNav');
 
 describe('editViewOf', () => {
   // #3174: a direct link to a part the overview does not show.
@@ -27,4 +29,17 @@ describe('editViewOf', () => {
     expect(await editViewOf('g1', 'pamelding', ball)).toBe('overview');
     expect(await editViewOf('g1', 'spillere', ball)).toBe('spillere');
   });
+});
+
+// #3174: both edit routes build the overview here, so it offers the start the server allows.
+it.each([
+  ['a planned game', { start: true, time: true, cupFinished: false }, 'Start runden nå', undefined],
+  ['a match in a finished cup', { start: false, time: false, cupFinished: true }, undefined, 'Cupen ble avsluttet før kampen var spilt.'],
+])('%s: the start, or the reason there is none', async (_what, now, label, reason) => {
+  doors = now;
+  const nav = await buildEditNav({
+    gameId: 'g1', playerRows: [], title: 'Kari mot Ola', baseHref: '/b', deleteHref: '/d', startlistHref: '/s', startAction: async () => {},
+  });
+  expect(nav.start?.label).toBe(label);
+  expect(nav.startClosed).toBe(reason);
 });
