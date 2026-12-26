@@ -95,9 +95,9 @@ export function describeAddGuestRowsFailure(reason: AddGuestRowsFailure): string
       return WEB_LINK_TEXT.missingBaseUrl;
     case 'unauthorized':
       return 'Logg inn på nytt og prøv igjen.';
-    // Ordrett fra `game.players.errorMessages.game_locked`.
+    // Ruta svarer det samme i en ferdig runde, så setningen er sann for begge.
     case 'game_locked':
-      return 'Spillet er i gang. Du kan ikke endre spillerne nå.';
+      return 'Spillet er i gang eller ferdig. Du kan ikke endre spillerne nå.';
     // Ordrett fra `game.players.errorMessages.cup_roster_locked`.
     case 'cup_roster_locked':
       return 'Dette er en cupkamp. Bytt spilleren på cupsiden i stedet.';

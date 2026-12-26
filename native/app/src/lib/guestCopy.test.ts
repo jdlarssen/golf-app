@@ -58,7 +58,10 @@ describe('paritet med messages/no.json', () => {
     expect(describeAddGuestRowsFailure('db_players')).toBe(
       players.errorMessages.guest_roster_insert_failed,
     );
-    expect(describeAddGuestRowsFailure('game_locked')).toBe(players.errorMessages.game_locked);
+    // #3199: appens egen, for ruta skiller ikke en ferdig runde fra en i gang.
+    expect(describeAddGuestRowsFailure('game_locked')).toBe(
+      'Spillet er i gang eller ferdig. Du kan ikke endre spillerne nå.',
+    );
     expect(describeAddGuestRowsFailure('cup_roster_locked')).toBe(players.errorMessages.cup_roster_locked);
   });
 });
