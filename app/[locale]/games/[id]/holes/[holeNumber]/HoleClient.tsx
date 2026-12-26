@@ -313,6 +313,8 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     wolfCatchUp: wolf.catchUp,
     wolfCatchUpLine: wolf.catchUpLine,
     wolfFlowLine: wolf.flowLine,
+    onWolfChange: wolf.onChange,
+    wolfUnsaved: wolf.unsaved,
     isSkins,
     skinsAtStake,
     skinsCarriedIn,
@@ -671,6 +673,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
       {wolf.modal && (
         <WolfChoiceModal
           isOpen={wolf.modal.isOpen}
+          current={wolf.modal.current}
           gameId={gameId}
           holeNumber={currentHole}
           wolfUserId={wolf.modal.wolfUserId}

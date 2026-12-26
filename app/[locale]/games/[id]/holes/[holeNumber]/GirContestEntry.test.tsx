@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useEffect, type ComponentProps } from 'react';
+import { Activity, useEffect, type ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearUnsavedChoices } from '@/lib/choices/unsavedChoices';
 import { fake, resetServer, server, writeGirAs } from '@/tests/sideClaimsServer';
 
 // #2283 (part D3) — Type B/C: the GIR row and sheet in a cup. Each ball is a
@@ -87,6 +88,7 @@ async function renderLoaded(props: HarnessProps = {}) {
 
 beforeEach(() => {
   resetServer();
+  clearUnsavedChoices();
 });
 
 describe('GirContestEntry', () => {
@@ -194,6 +196,9 @@ describe('GirContestEntry', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Fikk ikke lagret. Sjekk nettet og prøv igjen.');
     await click(`${ID}-line-marte`);
     expect(pressed('marte')).toBe('true');
+    // Kari's ball is still not saved: the error stands until it is.
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await click(`${ID}-line-kari`);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -315,5 +320,121 @@ describe('GirContestEntry', () => {
     await renderLoaded();
     expect(subtitle()).toHaveTextContent('Fikk ikke hentet. Prøver igjen.');
     expect(screen.getByTestId(ID)).toBeDisabled();
+  });
+
+  it('«Ingen traff greenen» is sent again after a failed save, also when it already stands', async () => {
+    writeGirAs('jonas', { holeNumber: 5, userIds: ['me', 'marte', 'tore', 'kari'], hit: false });
+    await renderLoaded();
+    await click(ID);
+    await click(`${ID}-line-none`);
+    expect(hits()).toEqual([]);
+    server.rejectWrites = 1;
+    await click(`${ID}-line-kari`);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await click(`${ID}-line-none`);
+    expect(hits()).toEqual([true, false]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a save that fails after the sheet is closed: «Ikke lagret» on the row, and the error stands when the sheet opens again', async () => {
+    server.holdWrites = true;
+    await renderLoaded();
+    await click(ID);
+    await click(`${ID}-line-marte`);
+    fireEvent.click(screen.getByRole('button', { name: 'Ferdig' }));
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+
+    expect(subtitle()).toHaveTextContent('Ikke lagret');
+    expect(screen.getByText('Meld inn')).toBeInTheDocument();
+    await click(ID);
+    expect(screen.getByRole('alert')).toHaveTextContent('Fikk ikke lagret. Sjekk nettet og prøv igjen.');
+
+    await click(`${ID}-line-marte`);
+    await act(async () => server.heldWrites[1].release());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(subtitle()).not.toHaveTextContent('Ikke lagret');
+  });
+
+  it('a save that fails after the hole is left stands when the player comes back', async () => {
+    server.holdWrites = true;
+    const { unmount } = await renderLoaded();
+    await click(ID);
+    await click(`${ID}-line-marte`);
+    unmount();
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+    await renderLoaded();
+    expect(subtitle()).toHaveTextContent('Ikke lagret');
+  });
+
+  /** The hole as Next keeps it after the player has gone on: hidden, state alive, effects cleaned up. */
+  const hole = (mode: 'visible' | 'hidden') => (
+    <Activity mode={mode}>
+      <Harness />
+    </Activity>
+  );
+
+  it('a save that fails while the hole is hidden: the ball has snapped back, and the next tap says «hit» again', async () => {
+    server.holdWrites = true;
+    const { rerender } = render(hole('visible'));
+    await act(async () => undefined);
+    await click(ID);
+    await click(`${ID}-line-marte`);
+    rerender(hole('hidden'));
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+    rerender(hole('visible'));
+    await act(async () => undefined);
+    expect(subtitle().textContent).toBe('Ikke lagret');
+    expect(pressed('marte')).toBe('false');
+    await click(`${ID}-line-marte`);
+    expect(hits()).toEqual([true, true]);
+  });
+
+  it('a tap that failed as «hit» is sent as «hit» again, also when a flight-mate has set it in the meantime', async () => {
+    await renderLoaded();
+    await click(ID);
+    server.rejectWrites = 1;
+    await click(`${ID}-line-marte`);
+    writeGirAs('tore', { holeNumber: 5, userIds: ['marte'], hit: true });
+    await act(async () => harness.poll());
+    expect(pressed('marte')).toBe('true');
+    await click(`${ID}-line-marte`);
+    expect(hits()).toEqual([true, true]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([
+    ['', false],
+    [', also when a flight-mate has taken it away in the meantime', true],
+  ])('a tap that failed to take the hit away is sent as «missed» again%s', async (_, mateToo) => {
+    writeGirAs('tore', { holeNumber: 5, userIds: ['marte'], hit: true });
+    await renderLoaded();
+    await click(ID);
+    server.rejectWrites = 1;
+    await click(`${ID}-line-marte`);
+    if (mateToo) {
+      writeGirAs('tore', { holeNumber: 5, userIds: ['marte'], hit: false });
+      await act(async () => harness.poll());
+    }
+    await click(`${ID}-line-marte`);
+    expect(hits()).toEqual([false, false]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('after «Ingen traff greenen» failed, a tap on a name still means «hit»', async () => {
+    await renderLoaded();
+    await click(ID);
+    server.rejectWrites = 1;
+    await click(`${ID}-line-none`);
+    await click(`${ID}-line-marte`);
+    expect(hits()).toEqual([false, true]);
+  });
+
+  it('offline the row keeps the reason it is locked after «Ikke lagret»', async () => {
+    server.rejectWrites = 1;
+    const { rerender } = await renderLoaded();
+    await click(ID);
+    await click(`${ID}-line-marte`);
+    rerender(<Harness online={false} />);
+    expect(subtitle().textContent).toBe('Ikke lagret. Uten nett. Meld inn senere.');
   });
 });

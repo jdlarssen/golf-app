@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { clearUnsavedChoices, getUnsavedChoices } from '@/lib/choices/unsavedChoices';
 import { wolfPayout } from '@/lib/wolf/wolfPayout';
 import { WolfChoiceModal } from './WolfChoiceModal';
 
@@ -34,6 +35,7 @@ function defaultProps(overrides: Partial<Parameters<typeof WolfChoiceModal>[0]> 
 
 describe('WolfChoiceModal', () => {
   beforeEach(() => {
+    clearUnsavedChoices();
     setWolfChoiceMock.mockReset();
     setWolfChoiceMock.mockResolvedValue({ ok: true });
   });
@@ -186,5 +188,46 @@ describe('WolfChoiceModal', () => {
     await waitFor(() => {
       expect(screen.getByTestId('wolf-modal-error').textContent).toContain('Noe gikk galt');
     });
+  });
+
+  it('changing a saved choice: the same buttons, the current one marked, and no steps', () => {
+    render(<WolfChoiceModal {...defaultProps({ current: { choice: 'partner', partnerUserId: 'u3' } })} />);
+    expect(screen.getByTestId('wolf-partner-button-u3')).toHaveTextContent('Valgt nå');
+    expect(screen.getByTestId('wolf-partner-button-u3')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('wolf-partner-button-u2')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('wolf-lone-button')).not.toHaveTextContent('Valgt nå');
+    expect(screen.queryByTestId('wolf-flow-steps')).toBeNull();
+  });
+
+  it('a failed choice is on the list after «Lukk», so the next hole can tell it, and it stands when the window opens again', async () => {
+    setWolfChoiceMock.mockResolvedValueOnce({ ok: false, error: 'save_failed' });
+    const { rerender } = render(<WolfChoiceModal {...defaultProps()} />);
+    fireEvent.click(screen.getByTestId('wolf-lone-button'));
+    const error = (await screen.findByTestId('wolf-modal-error')).textContent;
+    fireEvent.click(screen.getByTestId('wolf-modal-close'));
+    expect(getUnsavedChoices()).toEqual([
+      expect.objectContaining({ gameId: 'game-1', holeNumber: 3, key: 'wolf', what: 'Wolf-valget', error }),
+    ]);
+    rerender(<WolfChoiceModal {...defaultProps({ isOpen: false })} />);
+    rerender(<WolfChoiceModal {...defaultProps()} />);
+    expect(screen.getByTestId('wolf-modal-error')).toHaveTextContent(error!);
+    fireEvent.click(screen.getByTestId('wolf-lone-button'));
+    await waitFor(() => expect(getUnsavedChoices()).toEqual([]));
+  });
+
+  it.each([
+    ['«Lukk»', () => fireEvent.click(screen.getByTestId('wolf-modal-close'))],
+    ['Escape', () => fireEvent.keyDown(window, { key: 'Escape' })],
+    ['a tap outside', () => fireEvent.click(screen.getByTestId('wolf-choice-modal'))],
+  ])('%s after a failed change settles for the saved choice: no old error', async (_, close) => {
+    setWolfChoiceMock.mockResolvedValueOnce({ ok: false, error: 'save_failed' });
+    const onClose = vi.fn();
+    render(<WolfChoiceModal {...defaultProps({ onClose, current: { choice: 'blind', partnerUserId: null } })} />);
+    fireEvent.click(screen.getByTestId('wolf-lone-button'));
+    await screen.findByTestId('wolf-modal-error');
+    close();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(getUnsavedChoices()).toEqual([]);
+    expect(screen.queryByTestId('wolf-modal-error')).toBeNull();
   });
 });

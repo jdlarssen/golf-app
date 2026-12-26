@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { Activity } from 'react';
+import { clearUnsavedChoices } from '@/lib/choices/unsavedChoices';
 import { BingoBangoBongoEntry } from './BingoBangoBongoEntry';
 
 // Mock server-action — vi tester at komponenten kaller den med riktige args og
@@ -34,6 +36,7 @@ function defaultProps(
 
 describe('BingoBangoBongoEntry', () => {
   beforeEach(() => {
+    clearUnsavedChoices();
     setBingoBangoBongoHoleMock.mockReset();
     setBingoBangoBongoHoleMock.mockResolvedValue({ ok: true });
   });
@@ -208,5 +211,62 @@ describe('BingoBangoBongoEntry', () => {
     buttons.forEach((btn) => {
       expect((btn as HTMLButtonElement).disabled).toBe(true);
     });
+  });
+
+  // One tap too many on the chosen name used to empty the category without a word.
+  it('a tap on the name that is already chosen does not empty it', () => {
+    const onRefresh = vi.fn();
+    render(
+      <BingoBangoBongoEntry
+        {...defaultProps({
+          onRefresh,
+          savedHole: { holeNumber: 5, bingoUserId: 'u1', bangoUserId: null, bongoUserId: null },
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('bbb-chip-bingoUserId-u1'));
+    expect(setBingoBangoBongoHoleMock).not.toHaveBeenCalled();
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Ingen» on an empty row clears the error and sends nothing', async () => {
+    setBingoBangoBongoHoleMock.mockResolvedValueOnce({ ok: false, error: 'rls_denied' });
+    render(<BingoBangoBongoEntry {...defaultProps()} />);
+    fireEvent.click(screen.getByTestId('bbb-chip-bangoUserId-u2'));
+    await screen.findByTestId('bbb-error');
+    fireEvent.click(screen.getByTestId('bbb-chip-bangoUserId-ingen'));
+    expect(screen.queryByTestId('bbb-error')).toBeNull();
+    expect(setBingoBangoBongoHoleMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('the error stands on its own row after the hole is left and opened again, until the choice is saved', async () => {
+    setBingoBangoBongoHoleMock.mockResolvedValueOnce({ ok: false, error: 'rls_denied' });
+    const { unmount } = render(<BingoBangoBongoEntry {...defaultProps()} />);
+    fireEvent.click(screen.getByTestId('bbb-chip-bangoUserId-u2'));
+    unmount();
+    render(<BingoBangoBongoEntry {...defaultProps()} />);
+    await waitFor(() =>
+      expect(within(screen.getByTestId('bbb-row-bangoUserId')).getByTestId('bbb-error')).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByTestId('bbb-chip-bangoUserId-u2'));
+    await waitFor(() => expect(screen.queryByTestId('bbb-error')).toBeNull());
+  });
+
+  it('a save that fails while the hole is hidden: the chip has snapped back when the player returns', async () => {
+    let answer!: (a: unknown) => void;
+    setBingoBangoBongoHoleMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const hole = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <BingoBangoBongoEntry {...defaultProps()} />
+      </Activity>
+    );
+    const { rerender } = render(hole('visible'));
+    fireEvent.click(screen.getByTestId('bbb-chip-bangoUserId-u2'));
+    rerender(hole('hidden'));
+    await act(async () => answer({ ok: false, error: 'rls_denied' }));
+    rerender(hole('visible'));
+    expect(screen.getByTestId('bbb-chip-bangoUserId-u2')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('bbb-chip-bangoUserId-u2')).toBeEnabled();
+    expect(screen.getByTestId('bbb-error')).toBeInTheDocument();
   });
 });

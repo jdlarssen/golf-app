@@ -11,6 +11,7 @@
 // Arrangøren taster fortsatt cupens GIR-tellere selv; innmeldingene står bare
 // ved siden av (del E).
 import { useEffect, useRef, useState } from 'react';
+import { failedHit, startChoiceSave, unsavedError } from '../../../../../lib/choices/unsavedChoices';
 import type { HoleContest } from '../../../../../lib/games/sideContest';
 import { recordGirClaims, type GirClaim } from '../../data/sideClaims';
 import {
@@ -25,6 +26,7 @@ import {
   SIDE_CONTEST_TEXT,
   type SavedBy,
 } from '../../lib/sideContestCopy';
+import { useUnsavedChoices } from '../../lib/useUnsavedChoices';
 import { GirIcon } from '../icons/Icons';
 import {
   ContestLine,
@@ -53,6 +55,9 @@ export interface GirBallLine {
  * trykk på en annen ball til å gjelde igjen.
  */
 type Pending = { hit: boolean; save: number; holdUntil: number | null };
+
+/** Én rad per ball i lista over valg som ikke ble lagret. */
+const girKeys = (userIds: readonly string[]) => userIds.map((userId) => `gir:${userId}`);
 
 export function GirContestCard({
   gameId,
@@ -91,7 +96,9 @@ export function GirContestCard({
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<ReadonlyMap<string, Pending>>(new Map());
-  const [error, setError] = useState<string | null>(null);
+  // Feilen bor utenfor kortet, så den står når arket er lukket eller hullet er forlatt.
+  const unsavedChoices = useUnsavedChoices();
+  const error = unsavedError(unsavedChoices, gameId, holeNumber, (key) => key.startsWith('gir:'));
 
   const alive = useRef(true);
   useEffect(() => {
@@ -154,16 +161,19 @@ export function GirContestCard({
     subtitle = contestPointsLine(contest);
   }
 
-  const save = (userIds: readonly string[], hit: boolean) => {
+  /** `retryAs`: hva neste trykk på ballen skal si om dette feiler. Bare for ett trykk på én ball. */
+  const save = (userIds: readonly string[], hit: boolean, retryAs?: boolean) => {
     const mySave = ++latest.current;
     setPending((prev) => {
       const next = new Map(prev);
       for (const userId of userIds) next.set(userId, { hit, save: mySave, holdUntil: null });
       return next;
     });
-    setError(null);
+    const unsaved = startChoiceSave({ gameId, holeNumber, keys: girKeys(userIds), what: contestTitle('gir'), hit: retryAs });
     chain.current = chain.current.then(async () => {
       const result = await recordGirClaims({ gameId, holeNumber, userIds, hit });
+      if (result.ok) unsaved.saved();
+      else unsaved.failed(describeSideClaimFailure(result.error, contest));
       if (!alive.current) return;
       if (result.ok) {
         // Lagret: trykkene står til en henting som starter nå eller senere har svart.
@@ -176,12 +186,9 @@ export function GirContestCard({
           }
           return next;
         });
-        // Siste trykk er lagret: en feil fra et tidligere trykk gjelder ikke lenger.
-        if (mySave === latest.current) setError(null);
         await refresh();
         return;
       }
-      setError(describeSideClaimFailure(result.error, contest));
       // Ballen hopper tilbake til det serveren har, om ingen har trykket på den siden.
       setPending((prev) => {
         const next = new Map(prev);
@@ -193,11 +200,13 @@ export function GirContestCard({
 
   const toggle = (ball: GirBallLine) => {
     if (!online || !loaded) return;
-    save(ball.userIds, !ballHit(ball));
+    // Et trykk som feilet, sier det samme på nytt, uansett hva skjermen viser nå.
+    const hit = failedHit(unsavedChoices, gameId, holeNumber, girKeys(ball.userIds)) ?? !ballHit(ball);
+    save(ball.userIds, hit, hit);
   };
 
   const noneHit = () => {
-    if (!online || !loaded || allMissed) return;
+    if (!online || !loaded || (allMissed && error === null)) return;
     save(
       balls.flatMap((ball) => ball.userIds),
       false,
@@ -205,7 +214,6 @@ export function GirContestCard({
   };
 
   const openSheet = () => {
-    setError(null);
     setOpen(true);
     void refresh();
   };
@@ -219,6 +227,7 @@ export function GirContestCard({
         title={contestTitle('gir')}
         subtitle={subtitle}
         state={rowState}
+        unsaved={error !== null}
         onPress={openSheet}
         testID="side-contest-gir"
       />

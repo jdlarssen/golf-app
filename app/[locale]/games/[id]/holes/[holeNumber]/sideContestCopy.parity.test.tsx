@@ -5,6 +5,7 @@ import { SideWinnersForm } from '@/app/[locale]/admin/games/[id]/avslutt/SideWin
 import type { SideSlotView } from '@/lib/games/finishSideSlots';
 import type { SideClaimFailure } from '@/lib/games/sideClaims';
 import {
+  ANSWER_STANDS_CASE,
   DISTANCE_CASES,
   FAILURE_CASES,
   FIXED_STRINGS,
@@ -64,6 +65,7 @@ describe('the hole page’s side-contest wording is the fixture’s', () => {
       cupKicker: t('kickerCup', { hole: 1, points: 'x' }).split(' · ')[0],
       rowOffline: text.rowOffline,
       rowFetchFailed: text.rowFetchFailed,
+      rowNotSaved: text.rowNotSaved,
       sheetOffline: text.sheetOffline,
       distanceLabel: t('distanceLabel'),
       metre: t('metre'),
@@ -76,6 +78,10 @@ describe('the hole page’s side-contest wording is the fixture’s', () => {
       oneBall: g('oneBall'),
     };
     expect(web).toEqual(FIXED_STRINGS);
+  });
+
+  it('the answer that stands after a failed save', () => {
+    expect(text.answerStands(ANSWER_STANDS_CASE.answer)).toBe(ANSWER_STANDS_CASE.text);
   });
 
   it('titles and the «none» answers, per category', () => {
