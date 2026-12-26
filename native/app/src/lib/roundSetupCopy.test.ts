@@ -1,5 +1,6 @@
 // #3174: setningene i oppsettet av en cuprunde som regnes ut av tallene.
 import { newGame } from '../../../../lib/cup/roundDraft';
+import { generateFailureText } from './cupGenerateCopy';
 import { coverageText, gameCountLine, groupsReadyLine, partLines, roundFailureText, roundSubtitle } from './roundSetupCopy';
 
 it.each([
@@ -38,4 +39,9 @@ it('serverens setning går foran, og en ukjent kode har også en setning', () =>
   expect(roundFailureText('invalid_round_setup', 'Fordi.')).toBe('Fordi.');
   expect(roundFailureText('too_many_matches')).toMatch(/maks 300 matcher/);
   expect(roundFailureText('insert_failed')).toBe('Klarte ikke å opprette matchene. Prøv igjen.');
+});
+
+it('en spiller som bare har byttet lag, er fortsatt med i cupen', () => {
+  expect(roundFailureText('not_members')).toMatch(/byttet lag/);
+  expect(roundFailureText('not_members')).not.toBe(generateFailureText('not_members'));
 });
