@@ -3,10 +3,12 @@ import type { AppCupFinishMatch, AppCupManageMatch, AppCupManageView, AppCupSwap
 import { cupMatchStatusKey, cupMatchStatusValues } from './cupMatchStatusLabel';
 import { remainingPartnerName } from './cupSoloPartner';
 import { cupProgress } from './cupRoomRows';
+import { withOtherGroup } from './otherGroups';
 import { isNotStartedCupMatch, isOpenForWithdrawal, losesItsPointsAtFinish } from './cupWithdrawalOutcome';
 import { activeCupHosts, matchBlocksOneTapFinish } from './matchSubmissionStatus';
 import { unregisteredSideAwards } from './sideAwardsRegistered';
 import type { CupSideReportsResult } from './cupSideReports';
+import type { CupSwapCandidate } from './cupSwapCandidates';
 import type { CupSnapshot } from './getCupSnapshot';
 
 type Match = CupSnapshot['leaderboard']['matches'][number];
@@ -180,7 +182,7 @@ export function buildAppCupSwapCandidates(
   snapshot: CupSnapshot,
   args: {
     gameId: string;
-    candidates: readonly { id: string; displayName: string; pending?: boolean }[];
+    candidates: readonly CupSwapCandidate[];
     unknownLabel: string;
   },
 ): AppCupSwapCandidates | null {
@@ -207,10 +209,14 @@ export function buildAppCupSwapCandidates(
       userId,
       name: nameOf(userId),
       teamName: team1.has(userId) ? tournament.team_1_name : tournament.team_2_name,
+      team: team1.has(userId) ? 1 : 2,
     })),
-    in: args.candidates
-      .filter((candidate) => !candidate.pending && !inBundle.includes(candidate.id))
-      .map((candidate) => ({ userId: candidate.id, name: candidate.displayName }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'no')),
+    in: withOtherGroup(
+      snapshot,
+      match.sourceGameId ?? match.gameId,
+      args.candidates
+        .filter((candidate) => !candidate.pending && !inBundle.includes(candidate.id))
+        .map(({ id, displayName, team }) => ({ userId: id, name: displayName, ...(team && { team }) })),
+    ),
   };
 }

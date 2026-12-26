@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { redoHoles } from './cardProgress';
 import { createLinkClient } from './linkClient';
+import { writeStoredLink } from './storedLink';
 import type { LinkState, StrokeEntry } from './types';
 
 /**
@@ -15,6 +17,8 @@ let online = true;
 let state: LinkState['state'] = 'active';
 let saved = new Map<string, StrokeEntry>();
 let locked = false;
+/** The round the organiser saved last. With `teamBall`, hole 1 is one ball for Even and Selma. */
+let round = { id: 'card-1', teamBall: false };
 let calls: { path: string; authorization: string | null; ok: boolean }[] = [];
 
 function link(): LinkState {
@@ -25,7 +29,7 @@ function link(): LinkState {
   return {
     state,
     card: {
-      id: 'card-1',
+      id: round.id,
       cupName: 'Vårcupen',
       group: null,
       teeOffAt: TEE_OFF,
@@ -33,7 +37,10 @@ function link(): LinkState {
       strokeIndexes: Array(18).fill(1),
       players: [
         { id: 'even', name: 'Even', isGuest: true, delivered: false, pars: Array(18).fill(4), strokes },
+        { id: 'selma', name: 'Selma', isGuest: false, delivered: true, pars: Array(18).fill(4), strokes: {} },
       ],
+      teams: [{ name: 'Furu', ownerId: 'even', playerIds: ['even', 'selma'] }],
+      holeGames: Array.from({ length: 18 }, (_, i) => [round.teamBall && i === 0 ? 'foursomes' : 'singles']),
     },
   };
 }
@@ -59,6 +66,7 @@ const server = vi.fn((path: string, init: RequestInit) => {
 beforeEach(() => {
   online = true;
   locked = false;
+  round = { id: 'card-1', teamBall: false };
   state = 'active';
   saved = new Map();
   calls = [];
@@ -261,6 +269,48 @@ describe('the end of a link', () => {
     expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
 
     expect(await client.deliver(['even'])).toBe('delivered');
+  });
+
+  it('does not deliver when the same tap is the first to hear that the round was changed', async () => {
+    // Opened the evening before. A round that has started cannot be saved again.
+    state = 'not_started';
+    round = { id: 'card-1', teamBall: true };
+    const client = createLinkClient(KEY);
+    await client.sync();
+    online = false;
+    client.enter('even', 1, 5);
+    client.enter('even', 2, 4);
+    await client.sync();
+
+    // Saved again while the phone was away: everyone plays their own ball on hole 1.
+    online = true;
+    state = 'active';
+    round = { id: 'card-2', teamBall: false };
+    expect(await client.deliver(['even'])).toBe('refused');
+    expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
+    expect([...saved.values()].map((entry) => entry.hole)).toEqual([2]);
+    expect(redoHoles(client.getSnapshot().stored!)).toEqual([1]);
+
+    // The page has said it. The next tap is a yes to the card as it stands.
+    expect(await client.deliver(['even'])).toBe('delivered');
+  });
+
+  it('does not deliver either when the hole was one to enter again from before', async () => {
+    state = 'not_started';
+    const client = createLinkClient(KEY);
+    await client.sync();
+    online = false;
+    client.enter('even', 1, 5);
+    client.enter('even', 2, 4);
+    // Selma lacks a number on hole 1 after an earlier change, so the page names it already.
+    writeStoredLink(window.localStorage, KEY, { ...client.getSnapshot().stored!, redo: [1] });
+    await client.sync();
+
+    online = true;
+    state = 'active';
+    round = { id: 'card-2', teamBall: true };
+    expect(await client.deliver(['even'])).toBe('refused');
+    expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
   });
 });
 

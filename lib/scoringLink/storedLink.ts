@@ -1,3 +1,4 @@
+import { rowOwner } from './cardRows';
 import type { LinkCard, LinkState, LinkStroke, SaveStrokesAnswer, StrokeEntry, StrokeOutcome } from './types';
 
 /**
@@ -20,8 +21,12 @@ export type StoredLink = {
   link: LinkState;
   /** At most one per player and hole. */
   waiting: StrokeEntry[];
-  /** Strokes the server refused because the card was delivered by then. */
+  /** Strokes the server refused, nearly always because the card was delivered by then. */
   notSaved: number;
+  /** Holes whose strokes were dropped after a change of the round. `redoHoles` has those that still lack a number. */
+  redo?: number[];
+  /** Grows each time a stroke is dropped, so a tap on deliver can tell. */
+  dropped?: number;
   /** The hole the page showed last. */
   hole: number | null;
 };
@@ -33,13 +38,33 @@ export function cardOf(link: LinkState): LinkCard | null {
   return 'card' in link ? link.card : null;
 }
 
-/** The card as the server gave it. What waits on the phone stays. */
+/** Whose row has each player's strokes on a hole. */
+const ballsOn = (card: LinkCard, hole: number) =>
+  card.players.map(({ id }) => `${id}:${rowOwner(card, id, hole)}`).sort().join();
+
+const union = (a: readonly number[] = [], b: readonly number[]) => [...new Set([...a, ...b])].sort((x, y) => x - y);
+
+/**
+ * The card as the server gave it. What waits on the phone stays, unless a new
+ * card has other balls on the hole: the number would be saved for someone else.
+ * A swap keeps the card's id, and there only the one who went out is dropped.
+ */
 export function withLink(stored: StoredLink | null, link: LinkState): StoredLink {
+  const card = cardOf(link);
+  const before = stored && cardOf(stored.link);
+  const stands = ({ playerId, hole }: StrokeEntry) => {
+    if (!card) return true;
+    if (card.id === stored?.cardId) return card.players.some((player) => player.id === playerId);
+    return before !== null && ballsOn(before, hole) === ballsOn(card, hole);
+  };
+  const dropped = (stored?.waiting ?? []).filter((entry) => !stands(entry)).map((entry) => entry.hole);
   return {
     version: 1,
-    cardId: cardOf(link)?.id ?? stored?.cardId ?? null,
+    cardId: card?.id ?? stored?.cardId ?? null,
     link,
-    waiting: stored?.waiting ?? [],
+    waiting: (stored?.waiting ?? []).filter(stands),
+    redo: union(stored?.redo, dropped),
+    dropped: (stored?.dropped ?? 0) + dropped.length,
     notSaved: stored?.notSaved ?? 0,
     hole: stored?.hole ?? null,
   };
@@ -92,12 +117,22 @@ export function withAnswer(
     const found = answer.outcomes.find((outcome) => sameSlot(entry, outcome));
     return found && !KEEP_WAITING.includes(found.outcome) ? [{ entry, outcome: found.outcome }] : [];
   });
+  const next = withLink(stored, answer.link);
+  // Refused because the player is off the card: nothing is locked, and the hole
+  // is to be entered again.
+  const players = cardOf(answer.link)?.players;
+  const refused = decided.filter(({ outcome }) => !TAKEN.includes(outcome));
+  const gone = refused.filter(
+    ({ entry, outcome }) => outcome === 'not_in_group' || players?.every((player) => player.id !== entry.playerId),
+  );
   return {
-    ...withLink(stored, answer.link),
-    waiting: stored.waiting.filter(
+    ...next,
+    waiting: next.waiting.filter(
       (entry) => !decided.some(({ entry: done }) => sameSlot(entry, done) && entry.at === done.at),
     ),
-    notSaved: stored.notSaved + decided.filter(({ outcome }) => !TAKEN.includes(outcome)).length,
+    redo: union(next.redo, gone.map(({ entry }) => entry.hole)),
+    dropped: (next.dropped ?? 0) + gone.length,
+    notSaved: stored.notSaved + refused.length - gone.length,
   };
 }
 

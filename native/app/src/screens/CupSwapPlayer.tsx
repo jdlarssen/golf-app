@@ -7,6 +7,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
 import type { AppCupSwapCandidates } from '../../../../lib/cup/appCupManageView';
+import { pickSwapIn } from '../../../../lib/cup/swapPick';
 import { PICKER_VISIBLE_ROWS, pickerRows } from '../../../../lib/league/pickerRows';
 import { CupOption } from '../components/cup/CupOption';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
@@ -20,6 +21,8 @@ import {
   MANAGE_APP_TEXT,
   SWAP_TEXT,
   manageLoadFailureText,
+  otherGroupLine,
+  reserveDetail,
   swapFailureText,
 } from '../lib/cupManageCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
@@ -34,7 +37,8 @@ export function CupSwapPlayer({ route, navigation }: ScreenProps<'CupSwapPlayer'
   const [view, setView] = useState<AppCupSwapCandidates | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [outId, setOutId] = useState<string | null>(null);
-  const [inId, setInId] = useState<string | null>(null);
+  /** Den arrangøren selv har valgt inn. Ellers velger `pickSwapIn`. */
+  const [chosenIn, setChosenIn] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const sending = useRef(false);
@@ -51,16 +55,11 @@ export function CupSwapPlayer({ route, navigation }: ScreenProps<'CupSwapPlayer'
     if (result.ok) {
       setView(result.view);
       setFailure(null);
-      // Som nettets nedtrekk: den første står valgt, og et valg som er borte faller ut.
+      // Som nettets nedtrekk: den første går ut, og et valg som er borte faller ut.
       setOutId((current) =>
         result.view.out.some((option) => option.userId === current)
           ? current
           : (result.view.out[0]?.userId ?? null),
-      );
-      setInId((current) =>
-        result.view.in.some((option) => option.userId === current)
-          ? current
-          : (result.view.in[0]?.userId ?? null),
       );
     } else {
       setFailure(result.reason);
@@ -98,7 +97,8 @@ export function CupSwapPlayer({ route, navigation }: ScreenProps<'CupSwapPlayer'
   }
 
   const outPlayer = view.out.find((option) => option.userId === outId);
-  const inPlayer = view.in.find((option) => option.userId === inId);
+  const inPlayer = pickSwapIn(view.in, chosenIn, outPlayer?.team);
+  const inId = inPlayer?.userId ?? null;
   const ready = view.blocked === null && outPlayer !== undefined && inPlayer !== undefined;
   // En global admin kan velge blant alle, så lista er den samme velgeren som
   // medspillere og markør: noen rader, «Vis alle» og søk. Den valgte står i lista.
@@ -121,7 +121,8 @@ export function CupSwapPlayer({ route, navigation }: ScreenProps<'CupSwapPlayer'
       sending.current = false;
     }
     if (result.ok) {
-      leaveWhenFocused(() => backTo(navigation, 'CupManage', { cupId, notice: 'player_swapped' }));
+      const notice = result.linksOff ? 'player_swapped_links_off' : 'player_swapped';
+      leaveWhenFocused(() => backTo(navigation, 'CupManage', { cupId, notice }));
       return;
     }
     setError(swapFailureText(result.reason));
@@ -190,9 +191,10 @@ export function CupSwapPlayer({ route, navigation }: ScreenProps<'CupSwapPlayer'
             <CupOption
               key={option.userId}
               label={option.name}
+              detail={reserveDetail(option)}
               selected={option.userId === inId}
               disabled={busy}
-              onPress={() => setInId(option.userId)}
+              onPress={() => setChosenIn(option.userId)}
               testID={`cup-swap-in-${option.userId}`}
             />
           ))}
@@ -212,6 +214,7 @@ export function CupSwapPlayer({ route, navigation }: ScreenProps<'CupSwapPlayer'
               <Text style={[styles.noteText, { color: colors.muted }]}>
                 {formatMessage(MANAGE_APP_TEXT.swapSummary, { in: inPlayer.name, out: outPlayer.name })}
                 {view.bundled ? ` ${MANAGE_APP_TEXT.swapBundled}` : ''}
+                {inPlayer.otherGroup ? ` ${otherGroupLine(inPlayer, inPlayer.otherGroup)}` : ''}
               </Text>
             </View>
           ) : null}

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { GuestBadge } from '@/components/ui/GuestBadge';
-import { totalStrokes } from '@/lib/scoringLink/cardProgress';
+import { redoHoles, totalStrokes } from '@/lib/scoringLink/cardProgress';
 import type { DeliverOutcome, LinkClient } from '@/lib/scoringLink/linkClient';
 import type { StoredLink } from '@/lib/scoringLink/storedLink';
 import type { LinkCard, LinkPlayer } from '@/lib/scoringLink/types';
@@ -93,7 +93,7 @@ export function DeliveryView({
         ))}
       </ul>
 
-      {(stored.waiting.length > 0 || stored.notSaved > 0) && (
+      {(stored.waiting.length > 0 || stored.notSaved > 0 || redoHoles(stored).length > 0) && (
         <div className="pt-3.5">
           <SyncStatus stored={stored} lost={lost} />
         </div>

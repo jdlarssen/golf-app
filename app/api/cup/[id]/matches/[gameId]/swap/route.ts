@@ -9,7 +9,7 @@ import { isUuid } from '@/lib/url/isUuid';
 // delt dag byttes hele bunten, og en feil midt i byttet ruller alt tilbake.
 //
 // WIRE:
-//   POST { outUserId, inUserId } 200 { ok: true } · 400 invalid_request
+//   POST { outUserId, inUserId } 200 { ok: true, linksOff? } · 400 invalid_request
 //     401 unauthorized · 403 not_manager · 404 not_found · 409 regelens kode
 //     500 swap_failed
 
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
 
     expireCupSwapCaches(id, result.gameIds);
     revalidateCup(id, gate.groupId, result.gameIds);
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, linksOff: result.linksOff });
   } catch (err) {
     console.error('[api/cup/[id]/matches/[gameId]/swap] threw', err);
     return NextResponse.json({ error: 'swap_failed' }, { status: 500 });

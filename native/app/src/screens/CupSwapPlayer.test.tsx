@@ -17,7 +17,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 let mockView: { ok: true; view: AppCupSwapCandidates } | { ok: false; reason: string };
-let mockAction: { ok: boolean; reason?: string } = { ok: true };
+let mockAction: { ok: boolean; reason?: string; linksOff?: number } = { ok: true };
 
 const swap = () => (jest.requireMock('../data/cupManage') as { swapCupPlayer: jest.Mock }).swapCupPlayer;
 
@@ -96,12 +96,70 @@ describe('valgene', () => {
     expect(navigation.popTo).toHaveBeenCalledWith('CupManage', { cupId: 'cup-1', notice: 'player_swapped' });
   });
 
+  it('byttet slo av en føringslenke: kvitteringen sier det (#3174)', async () => {
+    mockView = { ok: true, view: view() };
+    mockAction = { ok: true, linksOff: 1 };
+    const navigation = await renderSwap();
+    await fireEvent.press(await screen.findByTestId('cup-swap-submit'));
+    expect(navigation.popTo).toHaveBeenCalledWith('CupManage', { cupId: 'cup-1', notice: 'player_swapped_links_off' });
+  });
+
   it('en delt dag: linja sier at byttet gjelder hele dagen', async () => {
     mockView = { ok: true, view: view({ bundled: true }) };
     await renderSwap();
     expect(await screen.findByTestId('cup-swap-summary')).toHaveTextContent(
       'Berit Bagtag går inn for Ola Kompis. Byttet gjelder alle kampene på denne dagen.',
     );
+  });
+});
+
+describe('den som spiller i en annen gruppe (#3174)', () => {
+  const inOptions = [
+    { userId: 'berit', name: 'Berit Bagtag' },
+    { userId: 'per', name: 'Per', otherGroup: 2 },
+  ];
+
+  it('gruppa står på raden, og linja sier at hen må byttes ut der også', async () => {
+    mockView = { ok: true, view: view({ bundled: true, in: inOptions }) };
+    await renderSwap();
+    expect(await screen.findByTestId('cup-swap-in-per')).toHaveTextContent(/Gruppe 2/);
+    expect(screen.getByTestId('cup-swap-in-berit')).not.toHaveTextContent(/Gruppe/);
+    expect(screen.getByTestId('cup-swap-in-berit').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByTestId('cup-swap-summary')).not.toHaveTextContent(/spiller også/);
+
+    await fireEvent.press(screen.getByTestId('cup-swap-in-per'));
+    expect(screen.getByTestId('cup-swap-summary')).toHaveTextContent(
+      'Per går inn for Ola Kompis. Byttet gjelder alle kampene på denne dagen. Per spiller også i gruppe 2. Bytt hen ut der også.',
+    );
+  });
+});
+
+describe('den som ikke kan byttes ut et annet sted, eller er på det andre laget (#3174)', () => {
+  it.each([
+    [{ otherGroup: 1, otherGroupBlocked: 'already_started' as const }, /Gruppe 1/, 'Ola spiller i gruppe 1, som har startet.'],
+    [{ otherGroup: 1, otherGroupBlocked: 'match_has_withdrawal' as const }, /Gruppe 1/, 'Ola spiller i gruppe 1, der noen har trukket seg.'],
+    [{ withdrawn: true }, /Trukket/, ''],
+  ])('%o: skjermen ber ikke om et bytte som ikke går', async (over, detail, line) => {
+    mockView = { ok: true, view: view({ in: [{ userId: 'x', name: 'Ola', ...over }] }) };
+    await renderSwap();
+    expect(await screen.findByTestId('cup-swap-in-x')).toHaveTextContent(detail);
+    expect(screen.getByTestId('cup-swap-summary')).toHaveTextContent(`Ola går inn for Ola Kompis. ${line}`.trim());
+  });
+
+  it('den som står valgt inn, følger laget til den som går ut', async () => {
+    mockView = {
+      ok: true,
+      view: view({
+        out: [{ userId: 'ola', name: 'Ola', team: 1 }, { userId: 'kari', name: 'Kari', team: 2 }],
+        in: [{ userId: 'even', name: 'Even', team: 2 }, { userId: 'selma', name: 'Selma', team: 1 }],
+      }),
+    };
+    await renderSwap();
+    expect(await screen.findByTestId('cup-swap-summary')).toHaveTextContent('Selma går inn for Ola.');
+    await fireEvent.press(screen.getByTestId('cup-swap-out-kari'));
+    expect(screen.getByTestId('cup-swap-summary')).toHaveTextContent('Even går inn for Kari.');
+    await fireEvent.press(screen.getByTestId('cup-swap-submit'));
+    expect(swap()).toHaveBeenCalledWith('cup-1', 'g', 'kari', 'even');
   });
 });
 

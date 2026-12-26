@@ -4,6 +4,7 @@
 import type {
   AppCupManageMatch,
   AppCupSideAward,
+  AppCupSwapReserve,
   AppCupWithdrawalMatch,
 } from '../../../../lib/cup/appCupManageView';
 import {
@@ -18,6 +19,7 @@ import { formatMessage } from './kavalkadeCopy';
 import { CUP_TEXT, matchStatusLabel } from './cupCopy';
 import { reportedDistance } from './endGameCopy';
 import { ownEntry } from './ownEntry';
+import { ROUND_TEXT } from './roundSetupCopy';
 
 export const WITHDRAW_TEXT = {
   kicker: 'Trekk fra cupen',
@@ -72,7 +74,27 @@ export const SWAP_TEXT = {
   submitPending: 'Bytter …',
   cancelButton: 'Avbryt',
   noReserves: 'Alle du kan bytte inn står allerede i kampen.',
+  otherGroup: 'Gruppe {n}',
+  alsoPlays: '{name} spiller også i gruppe {n}. Bytt hen ut der også.',
+  otherStarted: '{name} spiller i gruppe {n}, som har startet.',
+  otherWithdrawal: '{name} spiller i gruppe {n}, der noen har trukket seg.',
 } as const;
+
+/** Under navnet til en som kan gå inn (#3174). */
+export function reserveDetail(player: AppCupSwapReserve): string | undefined {
+  if (player.withdrawn) return MANAGE_TEXT.withdrawnChip;
+  return player.otherGroup ? formatMessage(SWAP_TEXT.otherGroup, { n: player.otherGroup }) : undefined;
+}
+
+/** Ber bare om et bytte til når den andre gruppa kan byttes i. */
+export function otherGroupLine({ name, otherGroupBlocked }: AppCupSwapReserve, n: number): string {
+  const text = otherGroupBlocked === 'already_started'
+    ? SWAP_TEXT.otherStarted
+    : otherGroupBlocked
+      ? SWAP_TEXT.otherWithdrawal
+      : SWAP_TEXT.alsoPlays;
+  return formatMessage(text, { name, n });
+}
 
 const SWAP_ERRORS: Record<string, string> = {
   not_found: 'Fant ikke kampen.',
@@ -239,7 +261,8 @@ export type CupManageNotice =
   | 'withdrawal_undone'
   | 'withdrawal_undone_partial'
   | 'play_on_saved'
-  | 'player_swapped';
+  | 'player_swapped'
+  | 'player_swapped_links_off';
 
 const NOTICES: Record<CupManageNotice, string> = {
   player_withdrawn: MANAGE_TEXT.playerWithdrawn,
@@ -248,6 +271,7 @@ const NOTICES: Record<CupManageNotice, string> = {
   withdrawal_undone_partial: MANAGE_TEXT.withdrawalUndonePartial,
   play_on_saved: MANAGE_TEXT.playOnSaved,
   player_swapped: MANAGE_TEXT.playerSwapped,
+  player_swapped_links_off: `${MANAGE_TEXT.playerSwapped} ${ROUND_TEXT.linksOff}`,
 };
 
 export function manageNoticeText(notice: CupManageNotice): string {

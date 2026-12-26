@@ -5,10 +5,15 @@ import { useTranslations } from 'next-intl';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
 import { swapCupMatchPlayer, type CupActionError } from '@/lib/cup/actions';
+import type { AppCupSwapReserve } from '@/lib/cup/appCupManageView';
 import { MAX_PERSONAL_CUP_PLAYERS } from '@/lib/cup/limits';
+import { pickSwapIn } from '@/lib/cup/swapPick';
 
 /** Én valgbar spiller i byttet — `label` er ferdig formatert av serveren. */
-export type SwapPlayerOption = { userId: string; label: string };
+export type SwapPlayerOption = { label: string } & Omit<AppCupSwapReserve, 'name' | 'teamName'>;
+
+/** Setningen om den andre gruppa. Bare den første ber om et bytte til. */
+const OTHER_GROUP_TEXT = { already_started: 'otherStarted', match_has_withdrawal: 'otherWithdrawal' } as const;
 
 type Props = {
   tournamentId: string;
@@ -16,7 +21,7 @@ type Props = {
   gameId: string;
   /** Spillerne i bunten — den som melder forfall velges her. */
   outOptions: SwapPlayerOption[];
-  /** Påmeldte som IKKE er i bunten fra før — reserven som går inn. */
+  /** De som kan gå inn og IKKE er i bunten fra før. `pickSwapIn` velger på forhånd. */
   inOptions: SwapPlayerOption[];
 };
 
@@ -43,7 +48,12 @@ export function SwapMatchPlayer({
   inOptions,
 }: Props) {
   const t = useTranslations('cup.swap');
+  const tManage = useTranslations('cup.manage');
   const [open, setOpen] = useState(false);
+  const [outUserId, setOutUserId] = useState<string | null>(null);
+  const [inUserId, setInUserId] = useState<string | null>(null);
+  const outPlayer = outOptions.find((o) => o.userId === outUserId) ?? outOptions[0];
+  const inPlayer = pickSwapIn(inOptions, inUserId, outPlayer?.team);
 
   const [state, dispatch, isPending] = useActionState(
     async (_prev: CupActionError, formData: FormData) =>
@@ -95,7 +105,7 @@ export function SwapMatchPlayer({
         </Banner>
       )}
 
-      {inOptions.length === 0 ? (
+      {!inPlayer ? (
         <>
           <p className="text-sm text-muted">{t('noReserves')}</p>
           <Button
@@ -118,7 +128,8 @@ export function SwapMatchPlayer({
             </span>
             <select
               name="out_user_id"
-              defaultValue={outOptions[0].userId}
+              value={outPlayer.userId}
+              onChange={(e) => setOutUserId(e.target.value)}
               data-testid={`cup-swap-out-${gameId}`}
               className={`mt-1 ${SELECT_CLASSES}`}
             >
@@ -136,17 +147,28 @@ export function SwapMatchPlayer({
             </span>
             <select
               name="in_user_id"
-              defaultValue={inOptions[0].userId}
+              value={inPlayer.userId}
+              onChange={(e) => setInUserId(e.target.value)}
               data-testid={`cup-swap-in-${gameId}`}
               className={`mt-1 ${SELECT_CLASSES}`}
             >
               {inOptions.map((o) => (
                 <option key={o.userId} value={o.userId}>
-                  {o.label}
+                  {o.withdrawn
+                    ? `${o.label} (${tManage('withdrawnChip')})`
+                    : o.otherGroup
+                      ? `${o.label} (${t('otherGroup', { n: o.otherGroup })})`
+                      : o.label}
                 </option>
               ))}
             </select>
           </label>
+
+          {inPlayer.otherGroup ? (
+            <p className="text-sm text-muted" role="status" data-testid={`cup-swap-other-group-${gameId}`}>
+              {t(inPlayer.otherGroupBlocked ? OTHER_GROUP_TEXT[inPlayer.otherGroupBlocked] : 'alsoPlays', { name: inPlayer.label, n: inPlayer.otherGroup })}
+            </p>
+          ) : null}
 
           <div className="flex gap-2">
             <Button

@@ -16,6 +16,11 @@ export function missingHoles(stored: StoredLink): number[] {
   );
 }
 
+/** The holes to enter again after a change of the round, until nobody lacks a number there. */
+export function redoHoles(stored: StoredLink): number[] {
+  return missingHoles(stored).filter((hole) => stored.redo?.includes(hole));
+}
+
 /** The sum on a player's card, with the team's strokes where the team shares a ball. */
 export function totalStrokes(stored: StoredLink, playerId: string): number {
   const card = cardOf(stored.link);

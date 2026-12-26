@@ -2,11 +2,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Tables } from '@/lib/database.types';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { notifyInvitedToGame } from '@/lib/notifications/notifyInvitedToGame';
+import { turnOffLinksAfterSwap } from '@/lib/scoringLink/carryLinks';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import type { TeeGender } from '@/lib/games/teeRating';
 import { hasPersistentCupRole } from './captainRoles';
 import { cupTeeGender } from './cupTeeGender';
-import { getCupCandidatePlayers } from './getCupCandidatePlayers';
+import { getCupSwapCandidates } from './cupSwapCandidates';
 import { teeRatingsFrom } from './insertCupMatches';
 import { validateMatchSwap } from './matchSwapValidation';
 import {
@@ -15,6 +16,7 @@ import {
 } from './participantRosterSync';
 import { neverPlayedMatches } from './cupWithdrawalOutcome';
 import { readRowsInCup } from './readRowsInCup';
+import { roundGroupNumber } from './roundPlan';
 
 /**
  * Spillerbyttet i en cup-kamp (#1473), delt av nettets `swapCupMatchPlayer` og
@@ -32,6 +34,8 @@ type SwapPlan = {
   bundleIds: string[];
   /** Matchene der ut-spilleren faktisk står — de eneste som skrives. */
   gameIds: string[];
+  /** Rundekortet blant dem. Ingen når matchen står ved siden av runden. */
+  cardIds: string[];
   /**
    * ALLE cupens matcher, ikke bare bunten (#1735). Deltaker-synkingen etterpå
    * må vite om ut-spilleren fortsatt står i en annen bunt. Settet leses uansett
@@ -39,7 +43,15 @@ type SwapPlan = {
    */
   allCupGameIds: string[];
   teeGender: TeeGender;
+  numbering: Numbering | null;
 };
+
+/**
+ * #3174: det synken trenger for å skrive gruppene på deltakerlista. `null` = de
+ * skal stå. `cards` er rundekortene med gruppenummer, tom i en cup uten runde, og
+ * `group` er gruppa på kortet det byttes i.
+ */
+type Numbering = { cards: ReadonlyMap<string, number | null>; group: number | null };
 
 /** A row's `team_number` as a side, `null` when the row or the team is missing. */
 function teamOf(row: { team_number: number | null } | null | undefined): 1 | 2 | null {
@@ -79,7 +91,7 @@ async function planCupMatchSwap(
   // kalleren tilfeldigvis styrer.
   const { data: tapped } = await admin
     .from('games')
-    .select('id, tournament_id, source_game_id, tee_boxes(*)')
+    .select('id, tournament_id, source_game_id, tee_boxes(*), tournaments(status)')
     .eq('id', gameId)
     .maybeSingle();
   if (!tapped || tapped.tournament_id !== tournamentId) {
@@ -92,7 +104,7 @@ async function planCupMatchSwap(
   // rekkefølgen videre til varselet.
   const { data: cupGames, error: gamesError } = await admin
     .from('games')
-    .select('id, status, source_game_id, mode_config')
+    .select('id, status, source_game_id, mode_config, is_round_card, tournament_match_label')
     .eq('tournament_id', tournamentId);
   // Klubb-cup: kun klubbmedlemmer i matchene (speiler generatorens
   // `not_members`-guard). Medlemskap kan trekkes når som helst, så det leses
@@ -121,13 +133,13 @@ async function planCupMatchSwap(
     return { error: 'swap_failed' };
   }
 
-  // Reserven hentes fra cupens KANDIDATLISTE — venner / klubbmedlemmer / alle
-  // profil-fullførte for global admin — via samme helper som Spillere-rommet
-  // og generer-veiviseren bruker. Én kilde, samme rolle-semantikk: er en
-  // spiller valgbar der, er hun valgbar her. Helperen kaster på lese-feil.
+  // Reserven hentes fra samme liste som skjermene viser (`getCupSwapCandidates`):
+  // cupens KANDIDATLISTE pluss dem som alt står på deltakerlista. Er en spiller
+  // valgbar der, er hun valgbar her. Helperen kaster på lese-feil.
   let candidateIds: string[];
   try {
-    const candidates = await getCupCandidatePlayers(caller, {
+    const candidates = await getCupSwapCandidates(caller, admin, {
+      tournamentId,
       groupId,
       userId: actorUserId,
       isAdmin: actorIsAdmin,
@@ -183,7 +195,7 @@ async function planCupMatchSwap(
   }
 
   const outRow = (playerRows ?? []).find((p) => p.user_id === outUserId);
-  // #3174: en gjest på cupens liste kan byttes inn, også i en klubb-cup (`cupGuests.ts`).
+  // #3174: en gjest på cupens liste er ikke medlem av klubben (`cupGuests.ts`).
   const signedUpGuest = inProfile?.is_guest && inParticipant ? [inUserId] : [];
   const neverPlayed = neverPlayedMatches(cupGames ?? []);
   const validation = validateMatchSwap({
@@ -200,7 +212,7 @@ async function planCupMatchSwap(
     })),
     outUserId,
     inUserId,
-    candidateIds: [...candidateIds, ...signedUpGuest],
+    candidateIds,
     inProfileCompleted: Boolean(inProfile?.profile_completed_at),
     clubMemberIds: groupId
       ? [...(memberRows ?? []).map((m) => m.user_id as string), ...signedUpGuest]
@@ -211,6 +223,9 @@ async function planCupMatchSwap(
   if (!validation.ok) return { error: validation.error };
 
   const allCupGameIds = (cupGames ?? []).map((g) => g.id);
+  const cards = new Map(
+    (cupGames ?? []).filter((g) => g.is_round_card).map((g) => [g.id, roundGroupNumber(g.tournament_match_label)]),
+  );
 
   const capError = await checkSwapParticipantCap(admin, {
     tournamentId,
@@ -227,7 +242,15 @@ async function planCupMatchSwap(
   return {
     bundleIds,
     gameIds: validation.gameIds,
+    cardIds: validation.gameIds.filter((id) => cards.has(id)),
     allCupGameIds,
+    // #3174: rundeoppsettet leser laget og gruppa på lista, og det kan bare lagres i
+    // utkast. Etter start skrives de ikke: laget ville bundet en reserve som går ut
+    // igjen. En match ved siden av runden er ingen gruppe.
+    numbering:
+      tapped.tournaments?.status === 'draft' && (cards.size === 0 || cards.has(root))
+        ? { cards, group: cards.get(root) ?? null }
+        : null,
     teeGender: cupTeeGender(inProfile, tapped.tee_boxes ? teeRatingsFrom(tapped.tee_boxes) : null),
   };
 }
@@ -325,9 +348,12 @@ async function syncParticipantsAfterSwap(
     allCupGameIds: string[];
     outUserId: string;
     inUserId: string;
+    /** Laget til den som gikk ut. */
+    team: number | null;
+    numbering: Numbering | null;
   },
 ): Promise<void> {
-  const { tournamentId, gameId, allCupGameIds, outUserId, inUserId } = args;
+  const { tournamentId, gameId, allCupGameIds, outUserId, inUserId, team, numbering } = args;
   const logFailure = (error: unknown) =>
     console.error('[cup] swapCupMatchPlayer participant sync failed', {
       tournamentId,
@@ -345,7 +371,7 @@ async function syncParticipantsAfterSwap(
     const { data: rosterRows, error: rosterError } = await readRowsInCup(allCupGameIds, (ids) =>
       admin
         .from('game_players')
-        .select('user_id')
+        .select('game_id, user_id')
         .in('game_id', ids)
         .in('user_id', [outUserId, inUserId]),
     );
@@ -394,26 +420,42 @@ async function syncParticipantsAfterSwap(
       if (error) logFailure(error);
     }
 
-    // #3174: plassen i gruppa følger spilleren på kortet. Ellers setter
-    // rundeoppsettet ut-spilleren tilbake neste gang arrangøren åpner det.
-    const group = outRoleRow?.group_number ?? null;
-    if (group !== null) {
-      const cleared = await admin
-        .from('tournament_participants')
-        .update({ group_number: null })
-        .eq('tournament_id', tournamentId)
-        .eq('user_id', outUserId)
-        .select('user_id');
-      if (cleared.error) logFailure(cleared.error);
-      // 0 rader er ærlig: en reserve uten lag kan ikke ha noen gruppe (0276).
-      const taken = await admin
-        .from('tournament_participants')
-        .update({ group_number: group })
-        .eq('tournament_id', tournamentId)
-        .eq('user_id', inUserId)
-        .not('team_number', 'is', null)
-        .select('user_id');
-      if (taken.error) logFailure(taken.error);
+    // #3174: laget og plassen i gruppa følger spilleren på kortet. Ellers setter
+    // rundeoppsettet ut-spilleren tilbake neste gang arrangøren åpner det. Laget
+    // først: uten lag kan ingen ha en gruppe (0276). Et lag hun har, står.
+    if (numbering) {
+      const { cards } = numbering;
+      const list = () => admin.from('tournament_participants');
+      if (cards.size > 0) {
+        const { error } = await list()
+          .update({ team_number: team })
+          .eq('tournament_id', tournamentId)
+          .eq('user_id', inUserId)
+          .is('team_number', null);
+        if (error) logFailure(error);
+      }
+      const group = numbering.group ?? outRoleRow?.group_number ?? null;
+      if (group !== null) {
+        // Ut-spilleren kan fortsatt stå på et annet rundekort, og da er det gruppa
+        // hens. Vet vi ikke det, tas bare plassen på dette kortet.
+        const onCard = outRoleRow?.team_number
+          ? rosterRows?.find((r) => r.user_id === outUserId && cards.get(r.game_id))
+          : undefined;
+        const leave = list()
+          .update({ group_number: (onCard && cards.get(onCard.game_id)) ?? null })
+          .eq('tournament_id', tournamentId)
+          .eq('user_id', outUserId);
+        const left = await (rosterRows ? leave : leave.eq('group_number', group)).select('user_id');
+        if (left.error) logFailure(left.error);
+        // 0 rader er ærlig: en reserve uten lag kan ikke ha noen gruppe (0276).
+        const taken = await list()
+          .update({ group_number: group })
+          .eq('tournament_id', tournamentId)
+          .eq('user_id', inUserId)
+          .not('team_number', 'is', null)
+          .select('user_id');
+        if (taken.error) logFailure(taken.error);
+      }
     }
 
     if (plan.removeParticipantId) {
@@ -444,7 +486,7 @@ export async function swapCupMatchPlayerCore(
     outUserId: string;
     inUserId: string;
   },
-): Promise<{ error: string } | { gameIds: string[] }> {
+): Promise<{ error: string } | { gameIds: string[]; linksOff?: number }> {
   const { tournamentId, gameId, groupId, actorUserId, actorIsAdmin, outUserId, inUserId } = args;
 
   const plan = await planCupMatchSwap(admin, caller, {
@@ -457,7 +499,7 @@ export async function swapCupMatchPlayerCore(
     inUserId,
   });
   if ('error' in plan) return { error: plan.error };
-  const { bundleIds, gameIds, allCupGameIds, teeGender } = plan;
+  const { bundleIds, gameIds, cardIds, allCupGameIds, teeGender, numbering } = plan;
 
   const acceptedAt = new Date().toISOString();
   const removedRows: Tables<'game_players'>[] = [];
@@ -547,6 +589,8 @@ export async function swapCupMatchPlayerCore(
     return { error: 'swap_failed' };
   }
 
+  const linksOff = await turnOffLinksAfterSwap(admin, cardIds);
+
   // Deltakerlista følger matchene (#1735) — best-effort, se helperen.
   await syncParticipantsAfterSwap(admin, {
     tournamentId,
@@ -554,6 +598,8 @@ export async function swapCupMatchPlayerCore(
     allCupGameIds,
     outUserId,
     inUserId,
+    team: removedRows[0].team_number,
+    numbering,
   });
 
   // Best-effort invite-varsel til den som kom inn (samme kind og samme
@@ -566,7 +612,7 @@ export async function swapCupMatchPlayerCore(
     }),
   ]);
 
-  return { gameIds };
+  return { gameIds, ...(linksOff > 0 && { linksOff }) };
 }
 
 /** Buster cachene et bytte kan ha endret. Stiene bor hos kalleren. */

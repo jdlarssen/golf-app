@@ -541,6 +541,24 @@ describe('en runde som er laget før', () => {
     ]);
   });
 
+  it('en lenke som er slått av, står i kvitteringen (#3174)', async () => {
+    answer(view({ round: round() }));
+    (saveCupRound as jest.Mock).mockResolvedValueOnce({ ok: true, linksOff: 1 });
+    const navigation = await renderScreen();
+    await press('round-save');
+    expect(navigation.popTo).toHaveBeenCalledWith('Cup', { cupId: 'cup-1', notice: 'links_off' });
+  });
+
+  it.each([
+    [3, null],
+    [4, /^Cupen har også 1 match utenom denne runden\. Lagrer du her, kommer runden i tillegg\.$/],
+  ])('runden har 3 matcher og cupen %i: sier fra bare om dem utenom (#3174)', async (existingMatchCount, line) => {
+    answer(view({ round: round(), existingMatchCount }));
+    await renderScreen();
+    if (line) expect(text('round-note-beside')).toHaveTextContent(line);
+    else expect(screen.queryByTestId('round-note-beside')).toBeNull();
+  });
+
   it('en runde som har startet, er låst', async () => {
     answer(view({ round: round({ started: true }) }));
     await renderScreen();

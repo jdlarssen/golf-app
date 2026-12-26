@@ -1,31 +1,80 @@
-import { render, screen } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CupRound } from '@/lib/cup/cupLive';
 import type { CupMatchSummary } from '@/lib/cup/computeCupLeaderboard';
-import type { SwapPlayerOption } from './SwapMatchPlayer';
+import { createAdminClientMock } from '@/lib/supabase/testing/adminClientMock';
 
+/**
+ * Type C (#3174): the web's swap list has the same people as the app's: a guest
+ * on the cup's list, and a signed-up player who is not the organiser's friend.
+ * Who that is has its own suite (`cupSwapCandidates.test.ts`).
+ */
+
+const signedUp = (user_id: string, name: string, is_guest: boolean) => ({
+  user_id,
+  team_number: null,
+  users: { name, nickname: null, is_guest, deleted_at: null, profile_completed_at: '2026-12-01' },
+});
+const admin = createAdminClientMock({
+  respond: (op) =>
+    op.table === 'tournament_participants'
+      ? { data: [signedUp('selma', 'Selma', false), signedUp('jon', 'Jon', true), signedUp('ola', 'Ola', false)] }
+      : { data: [] },
+});
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => admin.client }));
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => ({}) }));
-vi.mock('@/lib/admin/auth', () => ({ getRoleContext: async () => ({ userId: 'per', isAdmin: true }) }));
-vi.mock('@/lib/cup/getCupCandidatePlayers', () => ({ getCupCandidatePlayers: async () => [{ id: 'anne', displayName: 'Anne' }] }));
-vi.mock('./SwapMatchPlayer', () => ({
-  SwapMatchPlayer: ({ gameId, outOptions }: { gameId: string; outOptions: SwapPlayerOption[] }) => (
-    <p data-testid={`swap-${gameId}`}>{outOptions.map((o) => o.userId).join(' ')}</p>
-  ),
+vi.mock('@/lib/admin/auth', () => ({ getRoleContext: async () => ({ userId: 'kari', isAdmin: false }) }));
+vi.mock('@/lib/cup/actions', () => ({ swapCupMatchPlayer: vi.fn(), setFourballWithdrawalChoice: vi.fn() }));
+vi.mock('@/lib/cup/getCupCandidatePlayers', () => ({
+  getCupCandidatePlayers: async () => [{ id: 'ola', displayName: 'Ola', hcpIndex: 10, gender: 'mens' }],
 }));
 
 import { CupMatchList } from './CupMatchList';
 
-const match = (gameId: string, team1UserIds: string[], team2UserIds: string[], over: Partial<CupMatchSummary>): CupMatchSummary =>
-  ({ gameId, matchLabel: gameId, gameMode: 'singles_matchplay', status: 'scheduled', result: null, team1PlayerName: '', team2PlayerName: '', team1UserIds, team2UserIds, ...over }) as CupMatchSummary;
+const match = {
+  gameId: 'match-1',
+  sourceGameId: 'card-1',
+  matchLabel: 'Singel 1',
+  gameMode: 'singles_matchplay',
+  status: 'scheduled',
+  team1PlayerName: 'Aksel',
+  team2PlayerName: 'Kari',
+  team1UserIds: ['aksel'],
+  team2UserIds: ['kari'],
+} as unknown as CupMatchSummary;
 
-/** #3174: Nina is back, but the best ball is decided. She can be swapped in her singles match. */
-it('a match that is never played has no swap, and offers nobody in the one that is', async () => {
-  const matches = [
-    match('best', ['kari', 'ola'], ['per', 'nina'], { neverPlayed: true }),
-    match('singel', ['ola'], ['nina'], { sourceGameId: 'best' }),
-  ];
+const card = (n: number, userIds: string[]) =>
+  ({
+    gameId: `card-${n}`,
+    label: `Gruppe ${n}`,
+    players: userIds.map((userId) => ({ userId, team: 1, name: userId, nickname: null, withdrawnAt: null })),
+    matches: [],
+  }) as unknown as CupRound;
+
+async function openSwap() {
   render(
-    await CupMatchList({ tournamentId: 'cup', isClub: true, groupId: null, matches, roster: { team1: [], team2: [] }, team1Name: 'A', team2Name: 'B', cupActive: true }),
+    await CupMatchList({
+      tournamentId: 'cup',
+      isClub: false,
+      groupId: null,
+      matches: [match],
+      rounds: [card(1, ['aksel', 'kari']), card(2, ['ola'])],
+      roster: { team1: [], team2: [] },
+      team1Name: 'Nord',
+      team2Name: 'Sør',
+      cupActive: true,
+    }),
   );
-  expect(screen.queryByTestId('swap-best')).toBeNull();
-  expect(screen.getByTestId('swap-singel')).toHaveTextContent('ola nina');
+  fireEvent.click(screen.getByTestId('cup-swap-open-match-1'));
+  return screen.getByTestId('cup-swap-in-match-1') as HTMLSelectElement;
+}
+
+beforeEach(() => admin.reset());
+
+describe('CupMatchList', () => {
+  it('everyone on the cup’s list can be picked, the free ones first, and the one in another group says so', async () => {
+    const select = await openSwap();
+    expect([...select.options].map((option) => option.text)).toEqual(['Jon', 'Selma', 'Ola (Gruppe 2)']);
+    expect(select.value).toBe('jon');
+  });
 });

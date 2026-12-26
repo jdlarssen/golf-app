@@ -1,9 +1,11 @@
 import { getTranslations } from 'next-intl/server';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { getServerClient } from '@/lib/supabase/server';
 import { Card } from '@/components/ui/Card';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { getRoleContext } from '@/lib/admin/auth';
-import { getCupCandidatePlayers } from '@/lib/cup/getCupCandidatePlayers';
+import { getCupSwapCandidates } from '@/lib/cup/cupSwapCandidates';
+import type { CupRound } from '@/lib/cup/cupLive';
 import type { CupRoster, CupRosterPlayer } from '@/lib/cup/getCupSnapshot';
 import type { CupMatchSummary } from '@/lib/cup/computeCupLeaderboard';
 import {
@@ -12,6 +14,7 @@ import {
   CUP_MATCH_STATUS_MESSAGE_KEY,
 } from '@/lib/cup/cupMatchStatusLabel';
 import { remainingPartnerName } from '@/lib/cup/cupSoloPartner';
+import { withOtherGroup } from '@/lib/cup/otherGroups';
 import { isOpenForWithdrawal } from '@/lib/cup/cupWithdrawalOutcome';
 import { adminCupMatchHref } from '@/lib/games/nonPlayerGameDoor';
 import { SwapMatchPlayer, type SwapPlayerOption } from './SwapMatchPlayer';
@@ -21,23 +24,23 @@ import { playerName } from '@/lib/names/playerName';
 /**
  * Reservene arrangøren kan bytte inn i en ikke-startet match (#1473).
  *
- * Kilden er cupens KANDIDATLISTE, ikke deltakerlista: den som stiller opp
- * kvelden før rakk sjelden å melde seg på. Samme helper — og dermed samme
- * rolle-semantikk — som Spillere-rommet og generer-veiviseren bruker:
- * klubb-cup → klubbens medlemmer, personlig cup → arrangørens venner (alle
- * profil-fullførte for en global admin).
+ * Kilden er cupens KANDIDATLISTE pluss dem som alt står på deltakerlista
+ * (#3174), samme liste som appen og selve byttet bruker: se
+ * `getCupSwapCandidates`.
  *
  * Pending kandidater (venn uten fullført profil) filtreres bort her, akkurat
  * som de er ikke-valgbare i veiviseren. Serveren avviser dem uansett
  * (`profile_incomplete`) — lista er UX, guarden er håndhevelsen.
  */
 async function fetchCupSwapCandidateOptions(
+  tournamentId: string,
   groupId: string | null,
   unknownLabel: string,
-): Promise<SwapPlayerOption[]> {
+): Promise<{ userId: string; name: string; team?: 1 | 2 }[]> {
   const supabase = await getServerClient();
   const { userId, isAdmin } = await getRoleContext(supabase);
-  const candidates = await getCupCandidatePlayers(supabase, {
+  const candidates = await getCupSwapCandidates(supabase, getAdminClient(), {
+    tournamentId,
     groupId,
     userId,
     isAdmin,
@@ -46,8 +49,7 @@ async function fetchCupSwapCandidateOptions(
 
   return candidates
     .filter((c) => !c.pending)
-    .map((c) => ({ userId: c.id, label: c.displayName }))
-    .sort((a, b) => a.label.localeCompare(b.label, 'no'));
+    .map((c) => ({ userId: c.id, name: c.displayName, team: c.team }));
 }
 
 /**
@@ -65,6 +67,7 @@ export async function CupMatchList({
   isClub,
   groupId,
   matches,
+  rounds,
   roster,
   team1Name,
   team2Name,
@@ -75,6 +78,7 @@ export async function CupMatchList({
   isClub: boolean;
   groupId: string | null;
   matches: CupMatchSummary[];
+  rounds: CupRound[];
   roster: CupRoster;
   team1Name: string;
   team2Name: string;
@@ -103,7 +107,7 @@ export async function CupMatchList({
   // kandidatlista hentes bare når det faktisk står en slik match på lista.
   const hasScheduledMatch = matches.some((m) => m.status === 'scheduled');
   const swapCandidates = hasScheduledMatch
-    ? await fetchCupSwapCandidateOptions(groupId, unknownLabel)
+    ? await fetchCupSwapCandidateOptions(tournamentId, groupId, unknownLabel)
     : [];
 
   // Navn på alle som allerede står i en match — rosteret dekker dem, også
@@ -137,8 +141,13 @@ export async function CupMatchList({
         label: `${matchPlayerNames.get(uid) ?? unknownLabel} (${
           team1Ids.has(uid) ? team1Name : team2Name
         })`,
+        team: team1Ids.has(uid) ? 1 : 2,
       })),
-      inOptions: swapCandidates.filter((c) => !bundleIds.includes(c.userId)),
+      inOptions: withOtherGroup(
+        { rounds, roster },
+        root,
+        swapCandidates.filter((c) => !bundleIds.includes(c.userId)),
+      ).map(({ name, ...person }) => ({ ...person, label: name })),
     };
   }
 

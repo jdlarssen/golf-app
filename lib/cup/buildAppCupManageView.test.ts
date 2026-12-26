@@ -23,6 +23,7 @@ const snapshot = (
   withdrawn: string[] = [],
   sideAwards: unknown[] = [],
   roundCards: unknown[] = [],
+  rounds: unknown[] = [],
 ) =>
   ({
     tournament: {
@@ -34,6 +35,7 @@ const snapshot = (
     },
     leaderboard: { matches },
     roundCards,
+    rounds,
     roster: {
       team1: [
         { userId: 'ola', name: 'Ola Kompis', nickname: null, withdrawn: withdrawn.includes('ola') },
@@ -288,6 +290,12 @@ describe('makkervalget', () => {
 });
 
 describe('kandidatene til et bytte', () => {
+  const card = (gameId: string, label: string, userIds: string[], over: Record<string, unknown> = {}) => ({
+    gameId,
+    label,
+    players: userIds.map((userId) => ({ userId, withdrawnAt: null })),
+    matches: [{ status: 'scheduled', withdrawal: null, ...over }],
+  });
   const candidates = [
     { id: 'berit', displayName: 'Berit' },
     { id: 'ola', displayName: 'Ola Kompis' },
@@ -355,6 +363,56 @@ describe('kandidatene til et bytte', () => {
       ['best', false],
       ['singel', true],
     ]);
+  });
+
+  it('den som står på et annet rundekort, har gruppa med seg og kommer etter de ledige (#3174)', () => {
+    const rounds = [card('kort-1', 'Gruppe 1', ['ola', 'kari']), card('kort-2', 'Gruppe 2', ['anne'])];
+    const onCard = snapshot('active', [match('a', { sourceGameId: 'kort-1' })], [], [], [], rounds);
+    expect(swap(onCard, 'a')?.in).toEqual([
+      { userId: 'berit', name: 'Berit' },
+      { userId: 'anne', name: 'Anne', otherGroup: 2 },
+    ]);
+    // A match beside the round is no group, so nobody has to leave one to play it.
+    const beside = snapshot('active', [match('a')], [], [], [], rounds);
+    expect(swap(beside, 'a')?.in.map((person) => person.otherGroup)).toEqual([undefined, undefined]);
+  });
+
+  it.each([
+    ['har startet', { status: 'active' }, 'already_started'],
+    ['har et trekk', { withdrawal: { outcome: 'halved' } }, 'match_has_withdrawal'],
+  ])('den andre gruppa %s: svaret sier at et bytte der ikke går (#3174)', (_hva, over, code) => {
+    const rounds = [card('kort-1', 'Gruppe 1', ['ola', 'kari']), card('kort-2', 'Gruppe 2', ['anne'], over)];
+    const snap = snapshot('active', [match('a', { sourceGameId: 'kort-1' })], [], [], [], rounds);
+    expect(swap(snap, 'a')?.in[1]).toEqual({ userId: 'anne', name: 'Anne', otherGroup: 2, otherGroupBlocked: code });
+  });
+
+  it.each([
+    ['før start', 'scheduled', 'match_has_withdrawal'],
+    ['etter start', 'active', 'already_started'],
+  ])('makkeren spiller alene %s: matchen har ikke noe trekk, men rundekortet har (#3174)', (_hva, status, code) => {
+    const other = card('kort-2', 'Gruppe 2', ['anne'], { status });
+    other.players.push({ userId: 'berit', withdrawnAt: '2026-05-08T10:00:00Z' } as never);
+    const rounds = [card('kort-1', 'Gruppe 1', ['ola', 'kari']), other];
+    expect(swap(snapshot('active', [match('a', { sourceGameId: 'kort-1' })], [], [], [], rounds), 'a')?.in).toEqual([
+      { userId: 'anne', name: 'Anne', otherGroup: 2, otherGroupBlocked: code },
+      { userId: 'berit', name: 'Berit', withdrawn: true },
+    ]);
+  });
+
+  it('en som har trukket seg, er merket og står etter de ledige (#3174)', () => {
+    const snap = snapshot('active', [match('a', { team1UserIds: ['tapp'] })], ['ola']);
+    const people = [{ id: 'ola', displayName: 'Alf' }, { id: 'selma', displayName: 'Selma' }];
+    expect(buildAppCupSwapCandidates(snap, { gameId: 'a', candidates: people, unknownLabel: '' })?.in).toEqual([
+      { userId: 'selma', name: 'Selma' },
+      { userId: 'ola', name: 'Alf', withdrawn: true },
+    ]);
+  });
+
+  it('laget følger med, på dem som er i kampen og dem som har et lag på lista (#3174)', () => {
+    const people = [{ id: 'even', displayName: 'Even', team: 2 as const }, { id: 'selma', displayName: 'Selma' }];
+    const body = buildAppCupSwapCandidates(snapshot('active', [match('a')]), { gameId: 'a', candidates: people, unknownLabel: '' });
+    expect(body?.out.map((person) => person.team)).toEqual([1, 2]);
+    expect(body?.in).toEqual([{ userId: 'even', name: 'Even', team: 2 }, { userId: 'selma', name: 'Selma' }]);
   });
 
   it('en kamp i en annen cup: null', () => {

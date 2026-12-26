@@ -20,7 +20,8 @@ import { getAdminClient } from '@/lib/supabase/admin';
 // POST lager runden arrangøren har satt opp (#3174), i stedet for den cupen har. Kroppen
 // er `CupRoundBody`. Reglene står i `lib/cup/roundBuild.ts`, og `message` er regelens egen
 // setning, som skjermen viser. Et nytt forsøk etter et tapt svar gir `round_changed`.
-//   POST 200 { ok: true } · 400 invalid_request · 401 unauthorized · 403 not_manager
+// `linksOff` er antallet delte føringslenker som ikke virker lenger, når det er noen.
+//   POST 200 { ok: true, linksOff? } · 400 invalid_request · 401 unauthorized · 403 not_manager
 //        404 not_found
 //        409 invalid_round_setup { message } | round_changed | round_started
 //            | not_draft | no_matches | missing_plan | plan_tee
@@ -115,7 +116,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
     if ('error' in outcome) return cupActionFailure(outcome.error, 'insert_failed', outcome.message);
 
     revalidateCupGenerated(id, outcome.groupId);
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, linksOff: outcome.linksOff });
   } catch (err) {
     console.error('[api/cup/generate] POST threw', err);
     return NextResponse.json({ error: 'insert_failed' }, { status: 500 });

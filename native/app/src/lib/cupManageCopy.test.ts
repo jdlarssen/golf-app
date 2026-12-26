@@ -81,6 +81,10 @@ describe('ordlyden er nettets', () => {
     ['submitPending', web.swap.submitPending],
     ['cancelButton', web.swap.cancelButton],
     ['noReserves', web.swap.noReserves],
+    ['otherGroup', web.swap.otherGroup],
+    ['otherStarted', web.swap.otherStarted],
+    ['otherWithdrawal', web.swap.otherWithdrawal],
+    ['alsoPlays', web.swap.alsoPlays],
   ])('bytte: %s', (key, text) => {
     expect(SWAP_TEXT[key]).toBe(text);
   });
@@ -172,6 +176,10 @@ describe('linjene', () => {
 
   it('kvitteringene', () => {
     expect(manageNoticeText('player_swapped')).toBe(web.manage.statusMessages.player_swapped);
+    // Nettet har ikke «Føringslenker», så der står det «i appen».
+    expect(manageNoticeText('player_swapped_links_off')).toBe(
+      web.manage.statusMessages.player_swapped_links_off.replace(' i appen', ''),
+    );
     expect(manageNoticeText('player_withdrawn_partial')).toBe(web.manage.statusMessages.player_withdrawn_partial);
   });
 });

@@ -58,8 +58,8 @@ vi.mock('@/lib/notifications/notifyInvitedToGame', () => ({
 // swap's eligibility source. Which players it returns per role is its own
 // suite's business; here it only has to be the list the guard is fed.
 const candidateMock = vi.fn();
-vi.mock('./getCupCandidatePlayers', () => ({
-  getCupCandidatePlayers: (...args: unknown[]) => candidateMock(...args),
+vi.mock('./cupSwapCandidates', () => ({
+  getCupSwapCandidates: (...args: unknown[]) => candidateMock(...args),
 }));
 
 // Boundary mock for deleteTournament (#2214): the plan opens its own admin
@@ -275,7 +275,7 @@ function swapForm(overrides: Record<string, string> = {}): FormData {
 function readsUpToRoster(overrides: { games?: unknown[]; profile?: unknown } = {}) {
   return [
     gateGroupIdNull, // 1. gaten (#1749: cupRedirectBase gjenbruker verdien)
-    { data: { id: 'g-derived', tournament_id: 'cup-1', source_game_id: 'g-host' }, error: null },
+    { data: { id: 'g-derived', tournament_id: 'cup-1', source_game_id: 'g-host', tournaments: { status: 'draft' } }, error: null },
     { data: overrides.games ?? SPLIT_GAMES, error: null },
     // users: inn-spillerens tee-kjønn + profil-status i én runde-tur.
     {
@@ -334,6 +334,22 @@ function successfulBundleWrites() {
 }
 
 describe('swapCupMatchPlayer — happy path (#1473)', () => {
+  it('byttet er på et rundekort med føringslenke: kvitteringen sier at lenken er slått av (#3174)', async () => {
+    const onCard = SPLIT_GAMES.map((game, i) => ({ ...game, is_round_card: i === 0, tournament_match_label: 'Gruppe 1' }));
+    adminMock = buildSupabaseMock([
+      ...readsUpToRoster({ games: onCard }),
+      ...successfulBundleWrites(),
+      { data: [{ id: 'link' }], error: null }, // scoring_links
+      { data: ROSTER_AFTER_SWAP, error: null },
+    ]);
+    supabaseMock = buildSupabaseMock([cupAdminUser]);
+    setUser('admin-1');
+
+    const { swapCupMatchPlayer } = await import('./actions');
+    const err = await swapCupMatchPlayer(swapForm()).catch((e) => e);
+    expect((err as RedirectError).url).toBe('/admin/cup/cup-1?status=player_swapped_links_off');
+  });
+
   it('bytter spilleren i HELE bunten, med eksplisitte kolonner på inn-raden', async () => {
     adminMock = buildSupabaseMock([
       ...readsUpToRoster(),
@@ -408,7 +424,7 @@ describe('swapCupMatchPlayer — happy path (#1473)', () => {
     // kandidatlista, og den slås opp med KALLERENS rolle (kandidatsettet er
     // rollestyrt: venner / klubbmedlemmer / alle for global admin).
     expect(candidateMock).toHaveBeenCalledTimes(1);
-    expect(candidateMock.mock.calls[0][1]).toMatchObject({
+    expect(candidateMock.mock.calls[0][2]).toMatchObject({
       groupId: null,
       userId: 'admin-1',
       isAdmin: true,
@@ -499,7 +515,7 @@ describe('swapCupMatchPlayer — klubb-tilhørigheten leses med admin-klienten (
     expect((err as RedirectError).url).toBe(
       '/klubber/club-1/cup/cup-1?status=player_swapped',
     );
-    expect(candidateMock.mock.calls[0][1]).toMatchObject({ groupId: 'club-1' });
+    expect(candidateMock.mock.calls[0][2]).toMatchObject({ groupId: 'club-1' });
 
     // Tournaments-oppslaget (gaten — cupRedirectBase gjenbruker verdien,
     // #1749) er admin-klientens, og det finnes bare ETT.
@@ -529,7 +545,7 @@ describe('swapCupMatchPlayer — en gjest på cupens liste (#3174)', () => {
   ];
 
   it('byttes inn i en klubb-cup, på sin egen tee', async () => {
-    candidateMock.mockResolvedValueOnce([]);
+    candidateMock.mockResolvedValueOnce([{ id: 'reserve', displayName: 'Jon' }]);
     adminMock = buildSupabaseMock([...reads({ team_number: 1 }), ...successfulBundleWrites(), { data: ROSTER_AFTER_SWAP, error: null }]);
     supabaseMock = buildSupabaseMock([cupAdminUser]);
     setUser('admin-1');
@@ -651,11 +667,16 @@ describe('swapCupMatchPlayer — deltakerlista følger matchene (#1735)', () => 
     expect(participantCalls('delete')).toHaveLength(0);
   });
 
-  it('plassen i gruppa går over til den som kom inn (#3174)', async () => {
+  it.each([
+    ['går over til den som kom inn', { data: ROSTER_AFTER_SWAP, error: null }, []],
+    // Vet vi ikke hvilke kort ut-spilleren står på, tas bare plassen hen hadde her.
+    ['går over også når matchene hens ikke kan leses', { data: null, error: { message: 'boom' } }, [['group_number', 3]]],
+  ])('plassen i gruppa %s (#3174)', async (_hva, roster, onlyThis) => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     adminMock = buildSupabaseMock([
       ...readsUpToRoster(),
       ...successfulBundleWrites(),
-      { data: ROSTER_AFTER_SWAP, error: null },
+      roster,
       { data: { team_number: 1, is_captain: false, group_number: 3 }, error: null },
       { data: null, error: null }, // upsert
       { data: [{ user_id: 'out' }], error: null }, // ut-spilleren mister plassen
@@ -669,12 +690,14 @@ describe('swapCupMatchPlayer — deltakerlista følger matchene (#1735)', () => 
     expect(err, 'byttet gikk gjennom').toBeInstanceOf(RedirectError);
 
     expect(participantCalls('update').map((c) => c.args[0])).toEqual([{ group_number: null }, { group_number: 3 }]);
-    expect(participantCalls('eq').slice(-4).map((c) => c.args)).toEqual([
+    expect(participantCalls('eq').slice(-4 - onlyThis.length).map((c) => c.args)).toEqual([
       ['tournament_id', 'cup-1'],
       ['user_id', 'out'],
+      ...onlyThis,
       ['tournament_id', 'cup-1'],
       ['user_id', 'reserve'],
     ]);
+    errSpy.mockRestore();
   });
 
   it('synkingen feiler: byttet står likevel, feilen logges', async () => {
@@ -740,7 +763,7 @@ describe('swapCupMatchPlayer — guards som bor i action-en (#1473)', () => {
     expect(gamePlayerCalls('delete')).toHaveLength(0);
     expect(redirectMock).not.toHaveBeenCalled();
     // Klubb-cupens kandidatliste slås opp mot klubben, ikke mot vennelista.
-    expect(candidateMock.mock.calls[0][1]).toMatchObject({ groupId: 'club-1' });
+    expect(candidateMock.mock.calls[0][2]).toMatchObject({ groupId: 'club-1' });
   });
 
   it('reserven er fast på motstanderlaget → wrong_team, ingen skriving (audit 2026-11-20)', async () => {
