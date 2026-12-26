@@ -70,4 +70,9 @@ describe('MiniCupResultView', () => {
     expect(screen.queryByTestId('mini-cup-final-line')).toBeNull();
     expect(within(screen.getByTestId('mini-cup-place-a')).getByText('Ikke avgjort')).toBeInTheDocument();
   });
+
+  it('says who led when the final was never finished', () => {
+    showResult(miniCupRound({ through: 12, finalHole10: 5 }));
+    expect(screen.getByTestId('mini-cup-match-final')).toHaveTextContent('Finale. Selma 1 opp · Ikke avgjort');
+  });
 });
