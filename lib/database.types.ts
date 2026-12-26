@@ -3539,6 +3539,17 @@ export type Database = {
         Args: { p_proposal_id: string }
         Returns: string
       }
+      reject_shared_card: {
+        Args: {
+          p_game_id: string
+          p_player_id: string
+          p_reason: string
+          p_user_ids: string[]
+        }
+        Returns: {
+          user_id: string
+        }[]
+      }
       remove_friend: { Args: { p_other: string }; Returns: string }
       respond_friend_request: {
         Args: { p_accept: boolean; p_request_id: string }

@@ -114,6 +114,11 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
 - `guard_game_players_approved_card` (BEFORE UPDATE, 0287): on an approved card, only the round's
   creator, a global admin and the service role change `submitted_at`, `approved_at` or
   `rejection_reason`. A card that waits is still sent back by a peer.
+- `reject_shared_card(game, player, users[], reason)` (0287, service role only): the server's
+  rejection of a card the team shares. One transaction locks the round and the cards, and opens
+  every card in `users`. It gives back the cards it opened, never an empty answer: when the round
+  is not active, or the card is open, approved or missing, it raises P0001 with
+  `game_not_active`, `card_open`, `card_approved` or `card_not_found`.
 - `guard_game_players_insert` (BEFORE INSERT, 0191): a signed-in non-admin cannot insert a row
   that is already approved.
   - The game **creator** is explicitly exempted so roster editing still works.
