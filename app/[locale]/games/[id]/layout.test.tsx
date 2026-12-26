@@ -39,6 +39,15 @@ it('a round of its own: its own id and players', async () => {
   expect(await open('card')).toEqual({ gameId: 'card', people: ['jon', 'kari', 'nina', 'ola'] });
 });
 
+it('reading the card fails: the match still opens', async () => {
+  const read = getGameWithPlayers.getMockImplementation()!;
+  getGameWithPlayers.mockImplementation(async (id: string) => {
+    if (id === 'card') throw new Error('no database');
+    return read(id);
+  });
+  expect(await open('match')).toEqual({ gameId: 'card', people: ['kari', 'ola'] });
+});
+
 it('the card can not be read: the players of the match', async () => {
   expect(await open('lone')).toEqual({ gameId: 'gone', people: ['kari', 'ola'] });
 });
