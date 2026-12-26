@@ -157,7 +157,7 @@ interface Round {
   /** Who the hole is played between. Nobody when a withdrawal takes the points off it. */
   playersIn: (holeNumber: number) => ReadonlySet<string>;
   /**
-   * Whether the player shares in a hole the side won: always, until they
+   * Whether the player shares in the points of a hole: always, until they
    * withdrew. A partner who had picked up keeps the points when they withdraw
    * later.
    */
@@ -195,7 +195,7 @@ function playRound(
     !withdrawn.includes(userId) || holeNumber <= lastScoredHole(userId);
 
   const round: Round = { config, players, holes, grossOf, playersIn, sharesIn };
-  const played = config.parts.map((part, i) => playPart(round, part, i, withdrawn));
+  const played = config.parts.map((part, i) => playPart(round, part, i));
   return { holes: played.flatMap((p) => p.holes), parts: played.map((p) => p.line) };
 }
 
@@ -209,7 +209,6 @@ function playPart(
   round: Round,
   part: MixedRoundPart,
   partIndex: number,
-  withdrawn: readonly string[],
 ): { holes: MixedRoundHoleLine[]; line: MixedRoundPartLine } {
   const matches: Match[] = matchupsForPart(part).map((seats) => {
     const sides = seats.map((side) =>
@@ -261,8 +260,8 @@ function playPart(
       const level = openHoles === 0 && leaders.length > 1;
       const sum = decided ? part.points : level && tieRuleOf(part) === 'half' ? part.points / 2 : 0;
       for (const { userId } of leaders.flatMap((side) => matches[m].sides[side])) {
-        // A withdrawn player shares only in what they were in on winning.
-        if (!withdrawn.includes(userId) || holesWon[userId] > 0) points[userId] += sum;
+        // A withdrawn player shares in a part they won a hole in, or played to the end.
+        if (holesWon[userId] > 0 || round.sharesIn(userId, part.to)) points[userId] += sum;
       }
     });
   }
