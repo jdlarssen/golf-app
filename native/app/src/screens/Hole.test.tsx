@@ -1622,6 +1622,24 @@ describe('Hole', () => {
       expect(screen.queryByTestId('hole-submit') !== null).toBe(canDeliver);
     });
 
+    // Lagkortet er de aktives. En trukket spiller har ikke noe lagkort, og lagets
+    // levering ber derfor ikke den spilleren om å levere sitt eget (#3174).
+    it('jeg er trukket, og makkeren har levert: ingen beskjed om å levere mitt eget kort', async () => {
+      mockState.bundle = {
+        ...mockPatsomeBundle,
+        players: mockPatsomeBundle.players.map((p) =>
+          p.userId === 'makker'
+            ? { ...p, submittedAt: '2026-08-30T12:00:00.000Z' }
+            : p.userId === 'me'
+              ? { ...p, withdrawnAt: '2026-08-30T10:00:00.000Z' }
+              : p,
+        ),
+      };
+      await renderHole(14);
+      expect(await screen.findByTestId('hole-screen')).toBeTruthy();
+      expect(screen.queryByText(/Du må fortsatt levere ditt eget kort/)).toBeNull();
+    });
+
     // Hull 7–18 ble levert av makkeren, også de tomme. Bare hull 1–6 er mine å føre.
     it.each([
       ['alle hullene mine er ført', [1, 2, 3, 4, 5, 6], 'hole-submit', 'hole-next'],
