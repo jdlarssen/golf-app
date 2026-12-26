@@ -18,6 +18,7 @@ import {
   holesTitle,
   MIXED_SETUP_TEXT as TEXT,
   pointsLine,
+  progressText,
   SETUP_NAME,
   stretchText,
   whoText,
@@ -50,6 +51,8 @@ export function MixedRoundStep({
   const empty = emptyStretches(draft);
   const ready = empty.length === 0;
   const name = draftName(draft);
+  const own = draft.template === 'own';
+  const fill = own ? TEXT.addPart : TEXT.pickGame;
   const fact = draftFact(draft);
   const rows = [
     ...draft.parts.map((part) => ({ part, stretch: part as HoleStretch })),
@@ -74,7 +77,7 @@ export function MixedRoundStep({
     >
       <View style={[styles.under, hasTeams && styles.underLink, stacked && styles.underStacked]}>
         <Text style={[text.p14, !stacked && styles.grow, muted]} testID="mixed-setup-name">
-          {SETUP_NAME[name]}
+          {own && !ready ? progressText(draft.parts) : SETUP_NAME[name]}
         </Text>
         {hasTeams ? (
           <LinkButton
@@ -105,13 +108,13 @@ export function MixedRoundStep({
               ) : (
                 <Tap
                   accessibilityRole="button"
-                  accessibilityLabel={`${holesTitle(stretch)}. ${TEXT.pickGame}`}
+                  accessibilityLabel={`${holesTitle(stretch)}. ${fill}`}
                   onPress={() => onEmpty(stretch)}
                   style={[styles.block, styles.empty, { minHeight: heightFor(stretch), borderColor: colors.fieldBorder }]}
                   testID={`mixed-empty-${stretch.from}`}
                 >
                   <PlussIcon color={colors.primary} size={18} strokeWidth={2} />
-                  <Text style={[styles.name, styles.shrink, { color: colors.primary }]}>{TEXT.pickGame}</Text>
+                  <Text style={[styles.name, styles.shrink, { color: colors.primary }]}>{fill}</Text>
                 </Tap>
               )}
             </View>

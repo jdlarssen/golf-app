@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import {
   draftForTemplate,
   emptyStretches,
+  MIXED_ROUND_TEMPLATES,
   type HoleStretch,
   type MixedRoundTemplate,
 } from '../../../../../lib/games/mixedRoundDraft';
@@ -13,8 +14,6 @@ import { FONTS, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
 import { PrimaryButton, RadioMark, text } from '../cup/round/parts';
 import { MixedRoundPage } from './MixedRoundParts';
-
-const CARDS = ['nine_nine', 'six_six_six', 'three_by_six'] as const satisfies readonly MixedRoundTemplate[];
 
 export function MixedRoundTemplates({
   chosen,
@@ -33,7 +32,7 @@ export function MixedRoundTemplates({
       footer={<PrimaryButton label={WIZARD_TEXT.next} onPress={onNext} testID="mixed-next" />}
     >
       <View accessibilityRole="radiogroup" accessibilityLabel={TEXT.templatesTitle}>
-        {CARDS.map((template) => {
+        {MIXED_ROUND_TEMPLATES.map((template) => {
           const on = template === chosen;
           return (
             <Tap
@@ -57,7 +56,7 @@ export function MixedRoundTemplates({
                 </View>
                 <RadioMark on={on} />
               </View>
-              <Strip template={template} on={on} />
+              {template === 'own' ? null : <Strip template={template} on={on} />}
             </Tap>
           );
         })}

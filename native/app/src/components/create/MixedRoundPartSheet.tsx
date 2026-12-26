@@ -9,6 +9,7 @@ import {
   holesTitle,
   MIXED_SETUP_TEXT as TEXT,
   pointsLabel,
+  stretchText,
   tieText,
   wholePartText,
   whoText,
@@ -25,6 +26,7 @@ export function MixedRoundPartSheet({
   scoring,
   onChange,
   onGame,
+  onHoles,
   onSave,
 }: {
   part: MixedRoundPart;
@@ -33,6 +35,7 @@ export function MixedRoundPartSheet({
   scoring: MixedRoundScoring;
   onChange: (change: MixedRoundPartChange) => void;
   onGame: () => void;
+  onHoles: () => void;
   onSave: () => void;
 }) {
   const { colors } = useTheme();
@@ -45,6 +48,9 @@ export function MixedRoundPartSheet({
     >
       <Card style={styles.rows}>
         <ValueRow label={TEXT.game} value={MIXED_ROUND_TEXT.game[part.game]} onPress={onGame} testID="mixed-row-game" />
+        <View style={[styles.ruled, { borderTopColor: colors.divider }]}>
+          <ValueRow label={TEXT.holes} value={stretchText(part)} onPress={onHoles} testID="mixed-row-holes" />
+        </View>
       </Card>
 
       {'pairing' in part ? (
@@ -121,6 +127,7 @@ function ValueRow({ label, value, onPress, testID }: { label: string; value: str
 const styles = StyleSheet.create({
   rows: { marginTop: 10 },
   row: { minHeight: 48, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  ruled: { borderTopWidth: 1 },
   grow: { flexGrow: 1 },
   value: { flexShrink: 1, textAlign: 'right' },
   icon: { marginLeft: 8 },

@@ -7,11 +7,14 @@ import {
   draftForTemplate,
   newPart,
   putPart,
+  type HoleMark,
   type HoleStretch,
   type MixedRoundDraft,
+  type MixedRoundTemplate,
 } from '../../../../../lib/games/mixedRoundDraft';
 import { DiscardSheet } from '../cup/round/parts';
 import { MixedRoundGamePicker } from './MixedRoundGamePicker';
+import { MixedRoundHolesPage } from './MixedRoundHolesPage';
 import { MixedRoundPartSheet } from './MixedRoundPartSheet';
 import { MixedRoundStep } from './MixedRoundStep';
 import { MixedRoundTemplates } from './MixedRoundTemplates';
@@ -25,6 +28,8 @@ interface PartEdit {
 export type MixedRoundPage =
   | { at: 'templates' }
   | { at: 'setup' }
+  /** `edit`: åpnet fra raden «Hull» på arket, ellers fra «Legg til del». */
+  | { at: 'holes'; mark: HoleMark | null; edit: PartEdit | null }
   /** `edit`: åpnet fra raden «Spill» på arket, ellers fra et tomt felt. */
   | { at: 'game'; stretch: HoleStretch; edit: PartEdit | null }
   /** `asking`: «Vil du forkaste endringene?» står oppe. */
@@ -34,14 +39,17 @@ const isChanged = ({ part, saved }: PartEdit) =>
   saved !== null && JSON.stringify(changePart(part, {}, [])) !== JSON.stringify(changePart(saved, {}, []));
 
 /** Ett steg tilbake. `null` er spillerlista. */
-export function mixedRoundBack(page: MixedRoundPage): MixedRoundPage | null {
+export function mixedRoundBack(page: MixedRoundPage, template: MixedRoundTemplate): MixedRoundPage | null {
   switch (page.at) {
     case 'templates':
       return null;
     case 'setup':
       return { at: 'templates' };
-    case 'game':
+    case 'holes':
       return page.edit ? { at: 'part', edit: page.edit } : { at: 'setup' };
+    case 'game':
+      if (page.edit) return { at: 'part', edit: page.edit };
+      return template === 'own' ? { at: 'holes', mark: page.stretch, edit: null } : { at: 'setup' };
     case 'part': {
       const { part, saved } = page.edit;
       if (saved === null) return { at: 'game', stretch: { from: part.from, to: part.to }, edit: null };
@@ -85,10 +93,30 @@ export function MixedRoundFlow({
           names={names}
           onParts={(parts) => onDraft({ ...draft, parts })}
           onPart={(part) => onPage({ at: 'part', edit: { part, saved: part } })}
-          onEmpty={(stretch) => onPage({ at: 'game', stretch, edit: null })}
+          onEmpty={(stretch) =>
+            onPage(
+              draft.template === 'own' ? { at: 'holes', mark: null, edit: null } : { at: 'game', stretch, edit: null },
+            )
+          }
           onNext={onDone}
         />
       );
+    case 'holes': {
+      const { mark, edit } = page;
+      return (
+        <MixedRoundHolesPage
+          mark={mark}
+          onMark={(next) => onPage({ ...page, mark: next })}
+          onNext={() => {
+            if (!mark) return;
+            const stretch = { from: mark.from, to: mark.to };
+            // Parene står når bare hullene endres, så de andre delene trengs ikke til et forslag.
+            if (edit) onPage({ at: 'part', edit: { ...edit, part: changePart(edit.part, stretch, []) } });
+            else onPage({ at: 'game', stretch, edit: null });
+          }}
+        />
+      );
+    }
     case 'game': {
       const { stretch, edit } = page;
       return (
@@ -114,6 +142,7 @@ export function MixedRoundFlow({
             scoring={scoring}
             onChange={(change) => onPage({ at: 'part', edit: { ...edit, part: changePart(edit.part, change, others) } })}
             onGame={() => onPage({ at: 'game', stretch: edit.part, edit })}
+            onHoles={() => onPage({ at: 'holes', mark: { from: edit.part.from, to: edit.part.to }, edit })}
             onSave={() => {
               onPage({ at: 'setup' }, { ...draft, parts: putPart(draft.parts, edit.part) });
             }}
