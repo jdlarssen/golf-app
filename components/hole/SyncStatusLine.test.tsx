@@ -25,7 +25,7 @@ describe('SyncStatusLine', () => {
   it('pendingCount>0 with syncing=false renders waiting-for-network state with warning dot', () => {
     render(<SyncStatusLine syncing={false} savedAt="" pendingCount={2} />);
     expect(
-      screen.getByText('Åpne runden igjen når du har nett, så sendes slagene.'),
+      screen.getByText('Lagret på telefonen. Ha runden åpen når du har nett, så sendes slagene.'),
     ).toBeInTheDocument();
     const dot = screen.getByTestId('sync-dot');
     expect(dot.style.background).toBe('var(--warning)');

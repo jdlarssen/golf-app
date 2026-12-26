@@ -13,12 +13,15 @@ const containerStyle: CSSProperties = {
   fontSize: 11.5,
   color: 'var(--text-muted)',
   display: 'flex',
-  alignItems: 'center',
+  alignItems: 'flex-start',
   gap: 6,
   padding: '4px 4px 0',
 };
 
 const dotBaseStyle: CSSProperties = {
+  // Beside the first line, and round, when the text takes two lines.
+  flexShrink: 0,
+  marginTop: '0.5em',
   width: 6,
   height: 6,
   borderRadius: '50%',
