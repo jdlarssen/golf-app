@@ -19,6 +19,10 @@ const handleI18nRouting = createIntlMiddleware(routing);
 
 const LOCALE_COOKIE = 'NEXT_LOCALE';
 
+const SEEN_COOKIE = 'torny_seen';
+/** Half a minute before `notify.ts` counts the player as away and sends mail. */
+const SEEN_COOKIE_SECONDS = OFF_APP_THRESHOLD_MS / 1000 - 30;
+
 // Pages reachable while logged out. Checked against the locale-stripped
 // pathname (so /en/login is public too). These USED to be matcher
 // exclusions; they moved into code when the matcher had to start matching
@@ -359,26 +363,22 @@ export async function proxy(request: NextRequest) {
   // Set directly on the request so the i18n rewrite response forwards it.
   setVerifiedUser(request.headers, user.id);
 
-  // Best-effort last_seen_at update — one round-trip, debounced via the
-  // WHERE clause så Postgres no-ops når last_seen_at er ferskere enn
-  // OFF_APP_THRESHOLD_MS. Holder skriv-frekvensen lav (én UPDATE per
-  // bruker per terskel-vindu) samtidig som mail-gating-en i notify.ts
-  // bruker SAMME terskel — uten match kan en aktiv bruker få mail fordi
-  // siste last_seen_at-skriving er eldre enn off-app-vinduet.
-  // Fire-and-forget så det aldri blokkerer responsen.
-  void (async () => {
+  // The time of the last visit, once per window and device. The cookie says that
+  // this player's visit was written, so the call waits for that one write. No
+  // filter on the old value: 0 rows would set the cookie without a write.
+  // Prefetches cannot be told apart here: Next strips those headers (proxy.md).
+  let seenWritten = false;
+  if (request.cookies.get(SEEN_COOKIE)?.value !== user.id) {
     try {
-      await supabase
+      const { error } = await supabase
         .from('users')
         .update({ last_seen_at: new Date().toISOString() })
-        .eq('id', user.id)
-        .or(
-          `last_seen_at.is.null,last_seen_at.lt.${new Date(Date.now() - OFF_APP_THRESHOLD_MS).toISOString()}`,
-        );
+        .eq('id', user.id);
+      seenWritten = !error;
     } catch {
-      // Intentionally swallowed — never block the request.
+      // Best-effort: the next call tries again.
     }
-  })();
+  }
 
   // Locale routing LAST so the rewrite carries the mutated request
   // (verified-user headers + refreshed session cookies) downstream.
@@ -388,6 +388,15 @@ export async function proxy(request: NextRequest) {
   // browser actually receives.
   for (const cookie of response().cookies.getAll()) {
     intlResponse.cookies.set(cookie);
+  }
+  if (seenWritten) {
+    intlResponse.cookies.set(SEEN_COOKIE, user.id, {
+      path: '/',
+      maxAge: SEEN_COOKIE_SECONDS,
+      httpOnly: true,
+      secure: request.nextUrl.protocol === 'https:',
+      sameSite: 'lax',
+    });
   }
   // Persist first-visit negotiation so the DB lookup doesn't repeat.
   if (resolvedLocale && !intlResponse.cookies.get(LOCALE_COOKIE)) {
