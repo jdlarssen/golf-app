@@ -11,7 +11,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(67);
+select plan(68);
 
 \ir fixtures/rls_helpers.psql
 
@@ -283,6 +283,16 @@ select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id(), torny_rls.act
 select torny_rls.as_user(torny_rls.outsider_id());
 select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'round card with team ball: the organiser does not open half a team');
 select ok(torny_rls.try_reopen(array[torny_rls.submitted_id(), torny_rls.active_id()]), 'round card with team ball: and opens the whole team');
+select torny_rls.as_service();
+update public.game_players set submitted_at = now()
+ where game_id = torny_rls.game_id()
+   and user_id in (torny_rls.submitted_id(), torny_rls.active_id(), torny_rls.flightmate_id());
+select torny_rls.as_user(torny_rls.outsider_id());
+select ok(torny_rls.try_reopen(array[torny_rls.submitted_id(), torny_rls.active_id()]),
+  'the organiser opens the whole team while the other team''s card is delivered');
+select torny_rls.as_service();
+update public.game_players set submitted_at = null
+ where game_id = torny_rls.game_id() and user_id = torny_rls.flightmate_id();
 
 select torny_rls.as_service();
 select torny_rls.set_mode('greensome_matchplay');
