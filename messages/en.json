@@ -2903,6 +2903,7 @@
       "kicker": "Approval",
       "errors": {
         "db": "Could not save the change. Please try again.",
+        "already_approved": "The card is already approved. The organiser has to open it for editing before it can change.",
         "not_active": "The game is not active — approval is not required right now.",
         "bad_request": "Invalid request."
       },

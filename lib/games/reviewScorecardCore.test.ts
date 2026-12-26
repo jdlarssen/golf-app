@@ -62,7 +62,13 @@ let db: {
   /** Oppfølgings-lesingen etter 0 rader; `null` = raden er usynlig/borte. */
   existing: Record<string, unknown> | null;
   /** Rosteret lagkort-kaskaden leser. */
-  roster: { user_id: string; team_number: number | null; withdrawn_at: string | null }[];
+  roster: {
+    user_id: string;
+    team_number: number | null;
+    withdrawn_at: string | null;
+    submitted_at?: string | null;
+    approved_at?: string | null;
+  }[];
   reviewerName: string | null;
   /** Who delivered the card (#2200), read before a reject. */
   deliverer: string | null;
@@ -74,7 +80,7 @@ function respond(op: QueryOp): QueryResponse {
       ? { error: { message: 'connection reset' } }
       : { data: db.updated };
   }
-  if (op.table === 'game_players' && op.columns === 'user_id, team_number, withdrawn_at') {
+  if (op.table === 'game_players' && op.columns?.startsWith('user_id, team_number, withdrawn_at')) {
     return { data: db.roster };
   }
   if (op.table === 'game_players' && op.columns === 'submitted_by_user_id') {
@@ -317,6 +323,7 @@ describe('rejectScorecardCore', () => {
       { op: 'eq', column: 'game_id', value: GAME_ID },
       { op: 'eq', column: 'user_id', value: PLAYER },
       { op: 'not', column: 'submitted_at', value: null },
+      { op: 'is', column: 'approved_at', value: null },
     ]);
     expect(notified()).toEqual([
       {
@@ -410,6 +417,56 @@ describe('rejectScorecardCore', () => {
     await expect(reject('Feil sum')).resolves.toEqual({ ok: false, reason: 'not_pending' });
     expect(notifyMock).not.toHaveBeenCalled();
     expect(revalidateTagMock).not.toHaveBeenCalled();
+  });
+
+  it('kortet er alt godkjent: skrivingen krever et ugodkjent kort, svaret er not_pending, og ingen varsles', async () => {
+    db.updated = [];
+    db.existing = { submitted_at: '2026-12-26T10:00:00Z', approved_at: '2026-12-26T10:05:00Z' };
+
+    await expect(reject('Feil sum')).resolves.toEqual({
+      ok: false,
+      reason: 'not_pending',
+      alreadyApproved: true,
+    });
+
+    expect(updates(caller)[0].filters).toContainEqual({ op: 'is', column: 'approved_at', value: null });
+    expect(notifyMock).not.toHaveBeenCalled();
+    // The list on screen is old, so the pages read the card again.
+    expectCacheExpired();
+  });
+
+  describe('delt lagkort: bare kortet det trykkes på, avgjør', () => {
+    const row = (user_id: string, approved_at: string | null) => ({
+      user_id,
+      team_number: 1,
+      withdrawn_at: null,
+      submitted_at: '2026-12-26T10:00:00Z',
+      approved_at,
+    });
+
+    it('kortet er godkjent: ingenting skrives', async () => {
+      db.roster = [row(PLAYER, '2026-12-26T10:05:00Z'), row('lagkamerat', null)];
+      db.existing = { submitted_at: '2026-12-26T10:00:00Z', approved_at: '2026-12-26T10:05:00Z' };
+
+      await expect(reject('Feil sum', 'texas_scramble')).resolves.toEqual({
+        ok: false,
+        reason: 'not_pending',
+        alreadyApproved: true,
+      });
+      expect([updates(caller), updates(admin)]).toEqual([[], []]);
+      expect(notifyMock).not.toHaveBeenCalled();
+    });
+
+    it('lagkameraten er godkjent, kortet er ikke: hele laget åpnes som før', async () => {
+      db.roster = [row(PLAYER, null), row('lagkamerat', '2026-12-26T10:05:00Z')];
+      db.updated = [{ user_id: PLAYER }, { user_id: 'lagkamerat' }];
+
+      await expect(reject('Feil sum', 'texas_scramble')).resolves.toEqual({ ok: true, alreadyDone: false });
+
+      const [write] = updates(admin);
+      expect(write.filters).toContainEqual({ op: 'in', column: 'user_id', value: [PLAYER, 'lagkamerat'] });
+      expect(write.filters.map((f) => f.column)).not.toContain('approved_at');
+    });
   });
 
   it('DB-feil: db og ingen varsel', async () => {

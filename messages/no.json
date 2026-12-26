@@ -2903,6 +2903,7 @@
       "kicker": "Godkjenning",
       "errors": {
         "db": "Klarte ikke å lagre endringen. Prøv igjen.",
+        "already_approved": "Kortet er alt godkjent. Skal det endres, må arrangøren åpne det for redigering.",
         "not_active": "Spillet er ikke aktivt — godkjenning kreves ikke nå.",
         "bad_request": "Ugyldig forespørsel."
       },

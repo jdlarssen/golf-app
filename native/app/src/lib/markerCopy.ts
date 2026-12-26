@@ -21,6 +21,8 @@ export const MARKER_TEXT = {
   loadFailed: 'Fikk ikke hentet kortet.',
   /** Bare i appen: spilleren rettet kortet mens det sto åpent. */
   changed: 'Kortet er endret. Se gjennom det, og trykk «Godkjenn» igjen.',
+  /** Bare i appen: det samme, da markøren ville sende kortet tilbake. */
+  changedBeforeSendBack: 'Kortet er endret. Se gjennom det før du sender det tilbake.',
   retry: 'Prøv igjen',
   intro: 'Se over slagene. Godkjenner du kortet, teller runden i tabellen. Stemmer noe ikke, sender du det tilbake med en kort grunn.',
   organizerNoMarker: 'Du godkjenner som arrangør.',

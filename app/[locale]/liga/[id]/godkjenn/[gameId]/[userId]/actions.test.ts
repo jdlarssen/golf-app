@@ -123,6 +123,15 @@ describe('rejectAsMarker', () => {
     });
   });
 
+  it('a card approved between the gate and the write says it no longer waits', async () => {
+    markerReviewAccess.mockResolvedValue(review());
+    rejectScorecardCore.mockResolvedValue({ ok: false, reason: 'not_pending', alreadyApproved: true });
+    const form = new FormData();
+    form.set('player_user_id', 'anders');
+    await expect(rejectAsMarker('l1', 'g1', form)).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe(`${PAGE}?error=not_pending`);
+  });
+
   it('sends the card back with the reason', async () => {
     markerReviewAccess.mockResolvedValue(review());
     const form = new FormData();
