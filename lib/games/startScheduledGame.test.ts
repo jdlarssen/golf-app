@@ -1640,6 +1640,18 @@ describe('startScheduledGame — a player in no match of the round', () => {
     expect(supabase.__fromCalls.filter((c) => c.method === 'eq' && c.args[0] === 'source_game_id').length > 0).toBe(reads.length > 0);
   });
 
+  // An ordinary cup match has its sides on the page, so the message is about them.
+  it('without a side in an ordinary cup match: the message is about the sides', async () => {
+    const single = card({ is_round_card: false, game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 } });
+    const supabase = buildSupabaseMock([], {}, {
+      byTable: {
+        games: [single, { data: [], error: null }, { data: [], error: null }],
+        game_players: [{ data: [PLAYER('kari', 1), PLAYER('jon', null)], error: null }],
+      },
+    });
+    expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: false, reason: 'incomplete_sides' });
+  });
+
   // The start time of the match has passed, whoever asks: the cron, the button
   // or a visit to the page.
   const match = card({ is_round_card: false, source_game_id: 'round', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 } });

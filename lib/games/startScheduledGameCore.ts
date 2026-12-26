@@ -27,7 +27,7 @@ import {
   type StartBlockInput,
 } from './startBlockReason';
 import type { StartBlockReason } from './startBlockReasons';
-import { playersOutsideMatches, roundIsPlanned } from './roundBundle';
+import { inBundle, playersOutsideMatches, roundIsPlanned } from './roundBundle';
 import { isCupRound } from './signupClosed';
 
 /**
@@ -222,7 +222,9 @@ export async function readStartInputs(
   if (isCupRound(game)) {
     try {
       const active = roster.filter((r) => r.withdrawn_at == null);
-      playerOutsideMatches = (await playersOutsideMatches(supabase, gameId, game, active)).size > 0;
+      // An ordinary match has its sides on the page, and its own message about them.
+      playerOutsideMatches =
+        (await playersOutsideMatches(supabase, gameId, game, active)).size > 0 && (await inBundle(supabase, gameId, game));
       // A match starts with the round it reads. A round decided by a withdrawal
       // never starts, so its matches do not wait for it.
       waitsForRound =
