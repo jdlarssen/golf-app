@@ -38,6 +38,7 @@ import {
 import { openWeb } from '../lib/webLink';
 import type { ScreenProps } from '../navigation';
 import { queryStub, routeFrom } from '../test/supabaseMock';
+import { fireForeground } from '../test/syncTriggersMock';
 import { DeleteAccount } from './DeleteAccount';
 import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
 
@@ -56,6 +57,9 @@ jest.mock('../data/account', () => ({
   deleteAccount: jest.fn(),
 }));
 jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+}));
 jest.mock('../data/logout', () => ({ unsentAfterDrain: jest.fn() }));
 // Bare `openWeb` byttes ut, så knappen ikke prøver å åpne en nettleser.
 jest.mock('../lib/webLink', () => ({
@@ -259,6 +263,49 @@ describe('DeleteAccount', () => {
     expect(screen.getByTestId('delete-account-notice')).toHaveTextContent(describeDeleteFailure('offline'));
     expect(unsentAfterDrain).not.toHaveBeenCalled();
     expect(alert).not.toHaveBeenCalled();
+  });
+
+  describe('appen våkner', () => {
+    const wake = () => act(async () => fireForeground());
+
+    it('avslaget er ordnet på nettsiden: slette-knappen kommer, og avslaget står til svaret er her', async () => {
+      (fetchDeleteStatus as jest.Mock).mockResolvedValueOnce({ ok: true, blocked: 'sole_club_owner' });
+      await renderScreen();
+      let answer: (status: unknown) => void = () => {};
+      (fetchDeleteStatus as jest.Mock).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      await wake();
+      expect(screen.getByTestId('delete-account-banner')).toBeTruthy();
+      await act(async () => answer({ ok: true, blocked: null }));
+      expect(screen.getByTestId('delete-account-submit')).toBeTruthy();
+      expect(screen.queryByTestId('delete-account-banner')).toBeNull();
+    });
+
+    it('uten nett: avslaget står', async () => {
+      (fetchDeleteStatus as jest.Mock).mockResolvedValueOnce({ ok: true, blocked: 'sole_club_owner' });
+      await renderScreen();
+      (fetchDeleteStatus as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
+      await wake();
+      expect(screen.getByTestId('delete-account-banner')).toHaveTextContent(describeDeleteBlock('sole_club_owner'));
+    });
+
+    it('avslaget kom på selve slettingen: setningen er borte når det er ordnet', async () => {
+      (deleteAccount as jest.Mock).mockResolvedValue({ ok: false, reason: 'sole_club_owner' });
+      await renderScreen();
+      await fireEvent.press(screen.getByTestId('delete-account-submit'));
+      expect(await screen.findByTestId('delete-account-notice')).toBeTruthy();
+      await wake();
+      expect(fetchDeleteStatus).toHaveBeenCalledTimes(2);
+      expect(screen.queryByTestId('delete-account-notice')).toBeNull();
+    });
+
+    it('ingen avslag på skjermen, eller en sletting i gang: spør ikke på nytt', async () => {
+      await renderScreen();
+      await wake();
+      (deleteAccount as jest.Mock).mockReturnValue(new Promise(() => {}));
+      await fireEvent.press(screen.getByTestId('delete-account-submit'));
+      await wake();
+      expect(fetchDeleteStatus).toHaveBeenCalledTimes(1);
+    });
   });
 
   it.each([0, null])('ingenting å sende, eller en base som ikke svarer (%s): sletter uten å spørre', async (unsent) => {
