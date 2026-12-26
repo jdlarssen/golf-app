@@ -108,8 +108,9 @@ export function playsWithoutTeam(game: {
 type CupMark = { tournament_id?: string | null; is_round_card?: boolean };
 
 /**
- * Whether every player of a cup round is stored in flight 1, whatever group they
- * play in (`insertCupMatches`), so no screen shows the flight (#3199).
+ * Whether the round belongs to a cup, so no screen shows its flight (#3199). The
+ * cup stores every player in flight 1, whatever group they play in
+ * (`insertCupMatches`). A singles match made by hand has the side there instead.
  */
 export function cupStoresOneFlight(game: CupMark): boolean {
   return game.tournament_id != null || game.is_round_card === true;
