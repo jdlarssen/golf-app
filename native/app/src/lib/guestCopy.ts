@@ -99,7 +99,7 @@ export function describeAddGuestRowsFailure(reason: AddGuestRowsFailure): string
       return GAME_LOCKED;
     // Ordrett fra `game.players.errorMessages.cup_roster_locked`.
     case 'cup_roster_locked':
-      return 'Dette er en cupkamp. Bytt spilleren på cupsiden før runden starter.';
+      return 'Runden hører til en cup. Spillere bytter du der du styrer cupen, før runden starter.';
     // Samme setning som «Legg til spiller» gir når formatet er fullt.
     case 'game_full':
       return 'Formatet har ikke plass til flere spillere.';
