@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { HoleMatches } from '../../lib/roundMatches';
+import { useReportSheet } from '../../lib/useReportSheet';
 import { useStackedText } from '../../lib/useStackedText';
 import { matchesOnHole, standingsLine, standingText } from '../../lib/roundMatchesCopy';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
@@ -12,11 +13,21 @@ import { Tap } from '../Tap';
 import { HOLE_TEXT_CAP } from './holeTextCap';
 import { MatchSheet } from './MatchSheet';
 
-export function MatchStandings({ holeNumber, matches }: { holeNumber: number; matches: HoleMatches }) {
+export function MatchStandings({
+  holeNumber,
+  matches,
+  onSheet,
+}: {
+  holeNumber: number;
+  matches: HoleMatches;
+  /** Sier fra når arket åpnes og lukkes. */
+  onSheet?: (open: boolean) => void;
+}) {
   const { colors, hole } = useTheme();
   // Med stor tekst står rutene under hverandre.
   const stacked = useStackedText();
   const [open, setOpen] = useState(false);
+  useReportSheet(open, onSheet);
   const rule = { borderBottomWidth: hole.borderW, borderBottomColor: colors.border };
 
   if (matches.compact) {

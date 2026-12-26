@@ -29,6 +29,7 @@ import {
   SIDE_CONTEST_TEXT,
   type SavedBy,
 } from '../../lib/sideContestCopy';
+import { useReportSheet } from '../../lib/useReportSheet';
 import { useUnsavedChoices } from '../../lib/useUnsavedChoices';
 import { DriveIcon, PinnenIcon } from '../icons/Icons';
 import {
@@ -73,6 +74,7 @@ export function SideContestCard({
   refresh,
   snapshotSeq,
   startedSeq,
+  onSheet,
 }: {
   gameId: string;
   holeNumber: number;
@@ -91,8 +93,11 @@ export function SideContestCard({
   snapshotSeq: number;
   /** Løpenummeret til den siste hentingen som har gått ut. */
   startedSeq: () => number;
+  /** Sier fra når arket åpnes og lukkes. */
+  onSheet?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
+  useReportSheet(open, onSheet);
   const [pending, setPending] = useState<Pending | null>(null);
 
   const alive = useRef(true);

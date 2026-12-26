@@ -594,6 +594,9 @@ function HoleView({
   // hullskjermen (`sync`), så det står gjennom et hullbytte.
   const online = useDeviceOnline();
   const [syncSheetOpen, setSyncSheetOpen] = useState(false);
+  // Et ark en av radene eier (matchene, sidekonkurransen), er åpent.
+  const [rowSheetOpen, setRowSheetOpen] = useState(false);
+  const focused = useIsFocused();
 
   const roster = toRoster(bundle.players);
   const mode = bundle.game.gameMode as GameMode;
@@ -1044,6 +1047,8 @@ function HoleView({
   // ikke ble lagret (rullet tilbake) stopper hoppet, så en retting aldri
   // lander på neste hull. «Bli her» stopper det for resten av besøket.
   // Skjermleseren hopper ikke: to sekunder rekker ikke å nå en knapp med den.
+  // Står et ark åpent, eller ligger en annen skjerm øverst, venter hoppet. De to
+  // sekundene begynner på nytt når hullsiden er framme igjen.
   const everyoneScored = usesRail && seats.length > 0 && seats.every((seat) => seat.score != null);
   const [scoredBefore, setScoredBefore] = useState<boolean | null>(
     scoresLoaded ? everyoneScored : null,
@@ -1075,6 +1080,10 @@ function HoleView({
     jumpArmed &&
     rail.activeSeatId == null &&
     !stayHere &&
+    focused &&
+    !syncSheetOpen &&
+    !rowSheetOpen &&
+    sheetSeatId == null &&
     hasNext &&
     screenReader === false;
   useEffect(() => {
@@ -1172,7 +1181,7 @@ function HoleView({
             sunlight={sunlight}
           />
         </HoleSwipe>
-        {matchesHere ? <MatchStandings holeNumber={holeNumber} matches={matchesHere} /> : null}
+        {matchesHere ? <MatchStandings holeNumber={holeNumber} matches={matchesHere} onSheet={setRowSheetOpen} /> : null}
         {cup?.line ? <MiniCupLine line={cup.line} /> : null}
         {/* #2228 (designlerretet): telefonen fikk ikke lagret et trykk. Rett
             under hull-hodet, over flighten. */}
@@ -1247,6 +1256,7 @@ function HoleView({
             flight={flight}
             par={par}
             online={online}
+            onSheet={setRowSheetOpen}
           />
         )}
 
