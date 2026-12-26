@@ -51,6 +51,20 @@ export async function generateCupMatchesCore(
     }
   }
 
+  // The wizard can be drawn from an older list than the cup has now.
+  const { data: signedUp, error: signedUpError } = await getAdminClient()
+    .from('tournament_participants')
+    .select('user_id')
+    .eq('tournament_id', tournamentId);
+  if (signedUpError) {
+    console.error('[cup] generateMatches players read failed', { tournamentId, error: signedUpError });
+    return { error: 'insert_failed' };
+  }
+  const onList = new Set(signedUp.map((p) => p.user_id));
+  if (matches.some((m) => [...m.side1, ...m.side2].some((id) => !onList.has(id)))) {
+    return { error: 'not_members' };
+  }
+
   const outcome = await writeCupGames(caller, { tournamentId, userId, isAdmin, matches });
   return 'error' in outcome ? outcome : { ok: true, groupId: outcome.groupId };
 }
