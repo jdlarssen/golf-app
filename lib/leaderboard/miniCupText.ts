@@ -103,12 +103,15 @@ export interface MiniCupHoleLine {
  * The line under the hole number: who the player meets on this hole, and how the
  * match stands. `null` when there is nothing to say: the player is not in the
  * cup, or the setup could not be read.
+ *
+ * `finished`: the round is over, so no line promises a final that will not come.
+ * Before the start and during the round it still will.
  */
 export function miniCupHoleLine(
   result: MiniCupResult,
-  opts: MiniCupTextOptions & { userId: string; holeNumber: number },
+  opts: MiniCupTextOptions & { userId: string; holeNumber: number; finished?: boolean },
 ): MiniCupHoleLine | null {
-  const { userId, holeNumber } = opts;
+  const { userId, holeNumber, finished = false } = opts;
   const semifinal = result.matches.find((m) => isSemifinal(m.id) && m.sides.includes(userId));
   if (!isKnown(semifinal)) return null;
   if (covers(semifinal, holeNumber)) return semifinalLine(result, semifinal, opts);
@@ -119,7 +122,7 @@ export function miniCupHoleLine(
     const other = here.find((m) => m !== mine);
     return finalLine(result, mine, isKnown(other) ? other : null, opts);
   }
-  return here.length > 0 ? waitingLine(result, semifinal, opts) : null;
+  return here.length > 0 && !finished ? waitingLine(result, semifinal, opts) : null;
 }
 
 function standingLine(line: KnownMatch, userId: string, { t, nameOf }: MiniCupTextOptions): string {
@@ -134,20 +137,20 @@ function standingLine(line: KnownMatch, userId: string, { t, nameOf }: MiniCupTe
 function semifinalLine(
   result: MiniCupResult,
   line: KnownMatch,
-  opts: MiniCupTextOptions & { userId: string },
+  opts: MiniCupTextOptions & { userId: string; finished?: boolean },
 ): MiniCupHoleLine {
-  const { t, nameOf, userId } = opts;
+  const { t, nameOf, userId, finished = false } = opts;
   const from = line.to + 1;
   if (line.status !== 'decided') {
     return {
       title: t('against', { match: 'semifinal', name: nameOf(opponentOf(line, userId)) }),
-      sub: standingLine(line, userId, opts),
-      side: [t('holeLabel', { hole: from }), t('next.finals')],
+      sub: finished && throughHole(line) === null ? t('notDecided') : standingLine(line, userId, opts),
+      side: finished ? null : [t('holeLabel', { hole: from }), t('next.finals')],
     };
   }
-  // Their final is over too, so there is nothing to look forward to.
+  // Their final or the round is over too, so there is nothing to look forward to.
   const next = result.matches.find((m) => !isSemifinal(m.id) && m.sides.includes(userId));
-  if (next?.status === 'decided') return { ...decidedLine(line, opts), side: null };
+  if (finished || next?.status === 'decided') return { ...decidedLine(line, opts), side: null };
   const won = line.winnerUserId === userId;
   return {
     title: t(won ? 'inFinal' : 'inBronze'),
