@@ -207,6 +207,23 @@ describe('useScoreRail when the active seat gets a score from outside', () => {
     expect(result.current.activeSeatId).toBe('nina');
   });
 
+  // «Neste: Nina» har sin egen rad under tallknappene. Forsvinner den, synker
+  // knappene, og et trykk på 6 treffer 3.
+  it('keeps «Neste» as it was meanwhile, also when that seat gets its score', async () => {
+    const before = [seat('ola'), seat('nina'), seat('kari', { score: 4 })];
+    const { result, rerender } = await setup({ seats: before, mySeatId: 'ola' });
+    expect(result.current.skipToSeatId).toBe('nina');
+    await rerender({
+      seats: [seat('ola', { score: 5 }), seat('nina', { score: 6 }), before[2]!],
+      mySeatId: 'ola',
+    });
+    expect(result.current.activeSeatId).toBe('ola');
+    expect(result.current.skipToSeatId).toBe('nina');
+    await wait(RAIL_HOLD_MS);
+    expect(result.current.activeSeatId).toBeNull();
+    expect(result.current.skipToSeatId).toBeNull();
+  });
+
   it('closes after the same second when it was the last score', async () => {
     const before = [seat('ola'), seat('nina', { score: 4 })];
     const { result, rerender } = await setup({ seats: before, mySeatId: 'ola' });
