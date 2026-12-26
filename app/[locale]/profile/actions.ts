@@ -128,6 +128,8 @@ export async function updateProfile(
     console.error('[updateProfile] course-handicap recompute threw', err);
   }
 
+  // Empties what the browser's «back» reads, so the form gets the new values.
+  revalidatePath('/profile');
   redirect({ href: nextSafe ?? '/profile?profile=updated', locale });
 }
 
@@ -171,6 +173,7 @@ export async function toggleProductUpdates(
     console.error('[profile] toggleProductUpdates failed', err);
     return { ok: false };
   }
+  revalidatePath('/profile');
   return { ok: true };
 }
 

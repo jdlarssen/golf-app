@@ -459,3 +459,13 @@ export function buildEditFormInitialValues(
   }
   return values;
 }
+
+/** What the edit form was drawn from, for `StoredRound`: the round, and each player by id. */
+export function storedRound(game: EditGameRow, playerRows: EditGamePlayerRow[]) {
+  return {
+    game: JSON.stringify(buildEditFormInitialValues(game, [])),
+    players: Object.fromEntries(
+      playerRows.map((p) => [p.user_id, `${p.team_number} ${p.flight_number} ${p.tee_gender} ${p.tee_box_id}`]),
+    ),
+  };
+}
