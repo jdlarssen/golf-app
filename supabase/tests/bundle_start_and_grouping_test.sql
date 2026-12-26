@@ -13,7 +13,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(64);
+select plan(66);
 
 \ir fixtures/rls_helpers.psql
 
@@ -162,6 +162,8 @@ select lives_ok($$ update public.game_players set withdrawn_at = now() where gam
   'the organiser withdraws a player from a started cup round');
 select ok((select withdrawn_at is not null from public.game_players
             where game_id = torny_rls.bs_card() and user_id = torny_rls.flightmate_id()), 'and the player is withdrawn');
+select lives_ok($$ update public.games set status = 'active' where id = torny_rls.bs_card() $$,
+  'the organiser writes active again on a round under way');
 select lives_ok($$ update public.games set name = 'BS new name' where id = torny_rls.bs_card() $$,
   'the organiser gives the round a new name');
 select is((select name from public.games where id = torny_rls.bs_card()), 'BS new name', 'and it has the name');
@@ -176,6 +178,7 @@ select lives_ok(
   $$ insert into public.games (id, name, course_id, tee_box_id, status, game_mode, created_by, tournament_id, is_round_card)
      values (torny_rls.bs_new(), 'BS new card', torny_rls.course_id(), torny_rls.tee_box_id(), 'scheduled', 'solo_strokeplay', torny_rls.active_id(), torny_rls.bs_cup(), true) $$,
   'the organiser makes a round card');
+select ok(torny_rls.bs_in_bundle(torny_rls.bs_new()), 'which is in a bundle before it has a match');
 select lives_ok(
   $$ insert into public.games (id, name, course_id, tee_box_id, status, game_mode, created_by, tournament_id, source_game_id)
      values (torny_rls.bs_new_match(), 'BS new match', torny_rls.course_id(), torny_rls.tee_box_id(), 'scheduled', 'singles_matchplay', torny_rls.active_id(), torny_rls.bs_cup(), torny_rls.bs_new()) $$,

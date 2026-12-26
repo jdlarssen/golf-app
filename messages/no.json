@@ -2874,7 +2874,7 @@
       "rejectReasonPlaceholder": "F.eks. «Hull 7 var 5 slag, ikke 4.»",
       "cancelButton": "Avbryt",
       "sendRejection": "Send avvisning",
-      "rejectPending": "Avslår …",
+      "rejectPending": "Avviser …",
       "rejectWithoutReasonConfirm": "Avvise {name} uten begrunnelse? Skriv gjerne en kort grunn først.",
       "unknownPlayer": "(ukjent spiller)"
     },
@@ -4745,7 +4745,7 @@
         "withdraw_stale": "Spilleren er allerede trukket eller står ikke lenger på lista.",
         "reinstate_stale": "Spilleren er allerede med igjen eller står ikke lenger på lista.",
         "db_game": "Klarte ikke å oppdatere spillet. Prøv igjen.",
-        "matches_not_reopened": "Runden er gjenåpnet, men matchene på den er fortsatt avsluttet. Åpne hver match og gjenåpne den der.",
+        "matches_not_reopened": "Runden er gjenåpnet. Bruker noen matcher slagene fra den, kan de fortsatt være avsluttet. Åpne hver match og gjenåpne den der.",
         "not_finished": "Spillet er ikke avsluttet og kan ikke gjenåpnes.",
         "pending_players": "Disse spillerne har ikke fullført registreringen ennå{list}. De må logge inn og fylle inn navn + HCP før spillet kan startes.",
         "incomplete_sides": "En eller begge sider mangler spillere. Alle spillere må ha en side og begge sider må være fulltallige før spillet kan startes.",
@@ -5771,7 +5771,7 @@
       "approveButton": "Godkjenn",
       "approvePending": "Godkjenner …",
       "rejectButton": "Avslå",
-      "rejectPending": "Avviser …",
+      "rejectPending": "Avslår …",
       "errors": {
         "not_found": "Fant ingen Tørny-bruker med e-posten {email}. Be dem opprette konto først.",
         "not_found_generic": "Fant ingen Tørny-bruker med den e-posten. Be dem opprette konto først.",

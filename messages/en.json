@@ -4745,7 +4745,7 @@
         "withdraw_stale": "The player is already withdrawn or no longer on the list.",
         "reinstate_stale": "The player is already back in the game or no longer on the list.",
         "db_game": "Could not update the game. Please try again.",
-        "matches_not_reopened": "The round is open again, but the matches on it are still finished. Open each match and reopen it there.",
+        "matches_not_reopened": "The round is open again. If any matches use its scores, they may still be finished. Open each match and reopen it there.",
         "not_finished": "The game is not ended and cannot be reopened.",
         "pending_players": "These players have not completed their registration yet{list}. They must log in and fill in their name and handicap index before the game can be started.",
         "incomplete_sides": "One or both sides are missing players. All players must have a side and both sides must be complete before the game can be started.",
