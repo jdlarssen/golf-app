@@ -498,6 +498,16 @@ describe('et utkast', () => {
     expect(screen.queryByTestId('create-cup-next')).toBeNull();
   });
 
+  it('startet av en annen mens du står på et senere steg: tilbake går rett ut', async () => {
+    await renderWizard({ cupId: 'utkast' });
+    await next();
+    expect(mockPrevent.enabled).toBe(true);
+    (fetchCupSetup as jest.Mock).mockResolvedValue({ ok: true, view: draft({ status: 'active' }) });
+    await act(async () => fireForeground());
+    expect(screen.getByTestId('create-cup-locked')).toBeTruthy();
+    expect(mockPrevent.enabled).toBe(false);
+  });
+
   it('den som ikke styrer cupen: en setning, uten «Prøv igjen»', async () => {
     (fetchCupSetup as jest.Mock).mockResolvedValue({ ok: false, reason: 'not_manager' });
     await renderWizard({ cupId: 'utkast' });
