@@ -62,9 +62,11 @@ it('fristen er dagen i Norge, uansett telefonens klokke', () => {
   expect(surveyNotNowHint(closesAt)).toBe('Du kan svare til 11. april. Du finner skjemaet i innboksen i Tørny.');
 });
 
-it('et mislykket forsøk sier at svarene ikke er lagret', () => {
+it('uten et svar fra serveren påstår ikke teksten at ingenting ble lagret', () => {
   for (const reason of ['offline', 'network', 'save_failed'] as const) {
-    expect(describeSurveySendFailure(reason)).toBe('Svarene ble ikke lagret. Prøv igjen.');
+    expect(describeSurveySendFailure(reason)).toBe('Vi fikk ikke bekreftet at svarene ble lagret. Prøv igjen.');
   }
-  expect(describeSurveySendFailure('unauthorized')).toBe('Svarene ble ikke lagret. Logg inn på nytt og prøv igjen.');
+  expect(describeSurveySendFailure('unauthorized')).toBe(
+    'Svarene ble ikke lagret. Prøv igjen. Hjelper det ikke, må du logge inn og svare på nytt.',
+  );
 });
