@@ -459,3 +459,13 @@ export function buildEditFormInitialValues(
   }
   return values;
 }
+
+/**
+ * The `key` of the edit form. Next keeps the page alive while it is hidden, with
+ * what the form held, so a round that was changed meanwhile starts the form over
+ * instead of being saved over. The rows come in any order, so they are sorted.
+ */
+export function editFormKey(game: EditGameRow, playerRows: EditGamePlayerRow[]): string {
+  const sorted = [...playerRows].sort((a, b) => a.user_id.localeCompare(b.user_id));
+  return JSON.stringify(buildEditFormInitialValues(game, sorted));
+}
