@@ -54,42 +54,39 @@ function strictlyIncreasingTimestamp(
 export async function writeScore(args: WriteScoreArgs): Promise<LocalScore> {
   const id = scoreKey(args.gameId, args.userId, args.holeNumber);
   const nowIso = new Date().toISOString();
-  const existing = await localDb.scores.get(id);
-  const clientUpdatedAt = strictlyIncreasingTimestamp(existing, nowIso);
 
-  const row: LocalScore = {
-    id,
-    gameId: args.gameId,
-    userId: args.userId,
-    holeNumber: args.holeNumber,
-    // Merge: an omitted field keeps the existing value; explicit null clears it.
-    strokes:
-      args.strokes !== undefined
-        ? args.strokes
-        : existing
-          ? (existing.strokes ?? null)
-          : (args.fallbackStrokes ?? null),
-    putts: args.putts !== undefined ? args.putts : (existing?.putts ?? null),
-    enteredBy: args.enteredBy,
-    clientUpdatedAt,
-    serverUpdatedAt: null,
-  };
+  // Read and written in one transaction, as `mergeServerScores`: a server row
+  // merged in between would otherwise be put back to the number from before.
+  return localDb.transaction('rw', localDb.scores, localDb.syncQueue, async () => {
+    const existing = await localDb.scores.get(id);
+    const clientUpdatedAt = strictlyIncreasingTimestamp(existing, nowIso);
 
-  await localDb.transaction(
-    'rw',
-    localDb.scores,
-    localDb.syncQueue,
-    async () => {
-      await localDb.scores.put(row);
-      await localDb.syncQueue.put({
-        id,
-        scoreId: id,
-        attemptCount: 0,
-        lastError: null,
-        createdAt: clientUpdatedAt,
-      });
-    },
-  );
+    const row: LocalScore = {
+      id,
+      gameId: args.gameId,
+      userId: args.userId,
+      holeNumber: args.holeNumber,
+      // Merge: an omitted field keeps the existing value; explicit null clears it.
+      strokes:
+        args.strokes !== undefined
+          ? args.strokes
+          : existing
+            ? (existing.strokes ?? null)
+            : (args.fallbackStrokes ?? null),
+      putts: args.putts !== undefined ? args.putts : (existing?.putts ?? null),
+      enteredBy: args.enteredBy,
+      clientUpdatedAt,
+      serverUpdatedAt: null,
+    };
 
-  return row;
+    await localDb.scores.put(row);
+    await localDb.syncQueue.put({
+      id,
+      scoreId: id,
+      attemptCount: 0,
+      lastError: null,
+      createdAt: clientUpdatedAt,
+    });
+    return row;
+  });
 }

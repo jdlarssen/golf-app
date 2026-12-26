@@ -223,6 +223,80 @@ describe('when the phone runs out of room during the round', () => {
   });
 });
 
+describe('when the answer takes time to come down', () => {
+  /** Answers at once, but the body of the first `/slag` answer waits for `arrive`. */
+  function holdBody() {
+    let arrive = () => {};
+    let held = false;
+    server.mockImplementationOnce((path, init) => {
+      const { strokes } = JSON.parse(String(init.body)) as { strokes: StrokeEntry[] };
+      strokes.forEach((entry) => saved.set(`${entry.playerId}:${entry.hole}`, entry));
+      const outcomes = strokes.map(({ playerId, hole }) => ({ playerId, hole, outcome: 'saved' }));
+      const text = JSON.stringify({ outcomes, link: link() });
+      calls.push({ path, authorization: null, ok: true });
+      // As a real answer: the call's signal also ends a body on its way down.
+      const body = new ReadableStream<Uint8Array>({
+        start(stream) {
+          arrive = () => {
+            stream.enqueue(new TextEncoder().encode(text));
+            stream.close();
+          };
+          init.signal?.addEventListener('abort', () => stream.error(new DOMException('Aborted', 'AbortError')));
+        },
+        pull() {
+          held = true;
+        },
+      });
+      return Promise.resolve(new Response(body, { status: 200 }));
+    });
+    return { arrive: () => arrive(), isHeld: () => held };
+  }
+
+  it('keeps a stroke and a hole change made while the answer is on its way', async () => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    client.enter('even', 6, 5);
+    const answer = holdBody();
+    const sent = client.sync();
+    await vi.waitFor(() => expect(answer.isHeld()).toBe(true));
+
+    // The next number, entered before the first one is confirmed.
+    online = false;
+    client.enter('even', 7, 4);
+    client.showHole(8);
+    answer.arrive();
+    await sent;
+
+    expect(client.getSnapshot().stored).toMatchObject({
+      hole: 8,
+      waiting: [{ playerId: 'even', hole: 7, strokes: 4 }],
+    });
+
+    online = true;
+    await client.sync();
+    expect([...saved.values()].map((entry) => [entry.hole, entry.strokes])).toEqual([[6, 5], [7, 4]]);
+  });
+
+  it('gives up on an answer that stops halfway, and sends the strokes next time', async () => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    client.enter('even', 6, 5);
+    holdBody();
+    const sent = client.sync();
+    await vi.advanceTimersByTimeAsync(15_000);
+    await sent;
+    expect(client.getSnapshot().contact).toBe('lost');
+    expect(client.getSnapshot().stored!.waiting).toHaveLength(1);
+
+    saved.clear();
+    await client.sync();
+    expect(client.getSnapshot().contact).toBe('ok');
+    expect(client.getSnapshot().stored!.waiting).toEqual([]);
+    expect(saved.size).toBe(1);
+  });
+});
+
 describe('the end of a link', () => {
   it('keeps the strokes that were not sent when the link is turned off', async () => {
     const client = createLinkClient(KEY);

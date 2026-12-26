@@ -133,11 +133,15 @@ export function createLinkClient(key: string): LinkClient {
     }
   }
 
-  async function call(path: string, body?: unknown): Promise<Response> {
+  /**
+   * One call, with its answer read to the end. The time limit covers the body
+   * too: a network that dies halfway would otherwise hold the queue for good.
+   */
+  async function call(path: string, body?: unknown): Promise<{ status: number; ok: boolean; answer: () => unknown }> {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), CALL_TIMEOUT_MS);
     try {
-      return await fetch(`/api/foring${path}`, {
+      const response = await fetch(`/api/foring${path}`, {
         method: body === undefined ? 'GET' : 'POST',
         headers: {
           authorization: `Bearer ${key}`,
@@ -147,6 +151,8 @@ export function createLinkClient(key: string): LinkClient {
         cache: 'no-store',
         signal: abort.signal,
       });
+      const text = await response.text();
+      return { status: response.status, ok: response.ok, answer: () => JSON.parse(text) as unknown };
     } finally {
       clearTimeout(timer);
     }
@@ -159,8 +165,10 @@ export function createLinkClient(key: string): LinkClient {
     const sending = waiting.length > 0 && stored?.link.state === 'active';
     const response = sending ? await call('/slag', { strokes: waiting }) : await call('');
 
+    // Strokes can be entered while the answer is on its way. From here to the
+    // save nothing waits, so the card read by `current()` is the newest.
     if (response.status === 404) {
-      const body = (await response.json()) as LinkState;
+      const body = response.answer() as LinkState;
       if (body.state !== 'link_off') throw new Error('404');
       takeLink(body);
       return false;
@@ -168,13 +176,13 @@ export function createLinkClient(key: string): LinkClient {
     if (!response.ok) throw new Error(String(response.status));
 
     if (!sending) {
-      takeLink((await response.json()) as LinkState);
+      takeLink(response.answer() as LinkState);
       // The round is open and strokes wait: send them now.
       return stored?.link.state === 'active' && stored.waiting.length > 0;
     }
     const before = current();
     if (!before) return false;
-    const next = withAnswer(before, waiting, (await response.json()) as SaveStrokesAnswer);
+    const next = withAnswer(before, waiting, response.answer() as SaveStrokesAnswer);
     waiting
       .filter((sent) => !next.waiting.some((left) => slot(left) === slot(sent) && left.at === sent.at))
       .forEach((sent) => answered.set(slot(sent), Date.parse(sent.at)));
@@ -272,12 +280,12 @@ export function createLinkClient(key: string): LinkClient {
       try {
         const response = await call('/lever', { playerIds });
         if (response.ok) {
-          takeLink(((await response.json()) as DeliverAnswer).link);
+          takeLink((response.answer() as DeliverAnswer).link);
           publish();
           return 'delivered';
         }
         if (response.status === 404 || response.status === 409) {
-          takeLink((await response.json()) as LinkState);
+          takeLink(response.answer() as LinkState);
           publish();
         }
         return 'failed';

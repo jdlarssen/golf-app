@@ -22,21 +22,23 @@ interface WriteTeeShotArgs {
  */
 export async function writeTeeShot(args: WriteTeeShotArgs): Promise<LocalTeeShot> {
   const id = teeShotKey(args.gameId, args.teamNumber, args.holeNumber);
-  const existing = await localDb.teeShots.get(id);
-  const clientUpdatedAt = nextTeeShotStamp(existing?.clientUpdatedAt, new Date().toISOString());
 
-  const row: LocalTeeShot = {
-    id,
-    gameId: args.gameId,
-    teamNumber: args.teamNumber,
-    holeNumber: args.holeNumber,
-    teeShotBy: args.teeShotBy,
-    enteredBy: args.enteredBy,
-    clientUpdatedAt,
-    serverUpdatedAt: null,
-  };
+  // Read and written in one transaction, as `writeScore`.
+  return localDb.transaction('rw', localDb.teeShots, localDb.teeShotQueue, async () => {
+    const existing = await localDb.teeShots.get(id);
+    const clientUpdatedAt = nextTeeShotStamp(existing?.clientUpdatedAt, new Date().toISOString());
 
-  await localDb.transaction('rw', localDb.teeShots, localDb.teeShotQueue, async () => {
+    const row: LocalTeeShot = {
+      id,
+      gameId: args.gameId,
+      teamNumber: args.teamNumber,
+      holeNumber: args.holeNumber,
+      teeShotBy: args.teeShotBy,
+      enteredBy: args.enteredBy,
+      clientUpdatedAt,
+      serverUpdatedAt: null,
+    };
+
     await localDb.teeShots.put(row);
     await localDb.teeShotQueue.put({
       id,
@@ -45,9 +47,8 @@ export async function writeTeeShot(args: WriteTeeShotArgs): Promise<LocalTeeShot
       lastError: null,
       createdAt: clientUpdatedAt,
     });
+    return row;
   });
-
-  return row;
 }
 
 /**
