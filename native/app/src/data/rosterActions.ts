@@ -93,9 +93,12 @@ export type RosterActionFailure =
   | 'not-found'
   /** En fjerning når runden er i gang og formatet kjenner frafall: trekk spilleren i stedet. */
   | 'roster-locked'
-  /** Runden er i gang: en annen endring enn en fjerning, eller et format uten frafall (#3199). */
+  /**
+   * Runden er i gang (#3199): en ny spiller, en ny tee eller kategori, eller en
+   * fjerning i et format uten frafall. Et lag- eller flightbytte går fortsatt.
+   */
   | 'game-locked'
-  /** Det samme som de to over når runden er ferdig. Et trekk får `not-active`. */
+  /** Det samme som de to over når runden er ferdig. Et trekk, et lagbytte og et flightbytte får `not-active`. */
   | 'game-finished'
   /** Cupkamper byttes på cupsiden, aldri ved å fjerne en rad (#1937). */
   | 'cup-roster-locked'
