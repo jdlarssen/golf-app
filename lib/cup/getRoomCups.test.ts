@@ -57,6 +57,23 @@ describe('getRoomCups', () => {
     });
   });
 
+  it('the app’s Home builds no snapshot for a draft; the web’s room still does', async () => {
+    ids = { ok: true, ids: ['a1', 'd1'], playing: ['a1', 'd1'] };
+    tournaments = { data: [cup('d1', 'draft'), cup('a1', 'active')], error: null };
+    getCupSnapshot.mockResolvedValue(snapshot(3, 5));
+
+    const res = await getRoomCups(ids, 'Ukjent', { skipDrafts: true });
+    expect(getCupSnapshot.mock.calls).toEqual([['a1', 'Ukjent']]);
+    expect(res.ok && res.live.map((c) => [c.id, c.progress])).toEqual([
+      ['d1', null],
+      ['a1', { played: 3, total: 8 }],
+    ]);
+
+    getCupSnapshot.mockClear();
+    await getRoomCups(ids, 'Ukjent');
+    expect(getCupSnapshot).toHaveBeenCalledTimes(2);
+  });
+
   it('a snapshot that fails marks that cup alone; the others keep their numbers (#2490)', async () => {
     ids = { ok: true, ids: ['a1', 'a2'], playing: ['a1', 'a2'] };
     tournaments = { data: [cup('a1', 'active'), cup('a2', 'draft')], error: null };
