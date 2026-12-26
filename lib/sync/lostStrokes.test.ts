@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb } from './testing/fakeDb';
 import { REFUSED_REPLY_FIXTURE } from './testing/refusedReplyFixture';
 import { REFUSED_WRITE_ERROR } from './classifyError';
@@ -124,6 +124,19 @@ describe('«Logg ut» while the player has not seen the notice', () => {
     expect(await logOut()).toBe('kept');
     expect(fake.syncQueue.size).toBe(0);
     expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 6 });
+  });
+});
+
+describe('«Logg ut» when another phone has a newer number', () => {
+  beforeEach(() => vi.useFakeTimers({ now: Date.parse('2026-12-26T12:00:00.000Z'), toFake: ['Date'] }));
+  afterEach(() => vi.useRealTimers());
+
+  it('the drain on the way out makes the notice: the phone keeps it', async () => {
+    typed(6);
+    rpc.mockResolvedValue({ data: [{ was_applied: false, ...CARD, client_updated_at: '2026-12-26T11:00:00+00:00' }], error: null });
+    expect(await (await import('./localDataCleanup')).prepareLogoutBrowser()).toBe('kept');
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 6, serverStrokes: 4 });
   });
 });
 

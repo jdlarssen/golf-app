@@ -67,7 +67,7 @@ export type LogoutResult =
  * kom fram, og det teller like mye som et som fortsatt prøver. `listQueue`
  * leser hele tabellen, og det er med vilje. #2580: utslagskøen teller likt.
  *
- * Et slag et låst kort ikke tok, er ute av køen, men tallet står bare i varselet
+ * Et tastet tall som ikke står på kortet, er ute av køen, men står bare i varselet
  * på denne telefonen. Det teller til spilleren har fjernet varselet.
  */
 async function pendingCount(): Promise<number> {
