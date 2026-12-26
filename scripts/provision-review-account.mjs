@@ -697,7 +697,7 @@ async function main() {
     organizerId: organizer.id,
     demoNames: [store.demoGameName, store.scrambleGameName, store.leagueName],
   });
-  if (!reviewUserId) console.log('0. Kontoen finnes ikke ennå.');
+  if (!reviewUserId) console.log('0. Kontoen finnes ikke. Den er ny, eller den er slettet.');
   for (const line of cleanupLines(cleanup)) console.log(`0. ${line}`);
   if (showOnly) return;
   if (cleanup.plan.stops.length) throw new Error('Stoppet før noe ble skrevet. Se «Står det STOPP?» i docs/native/app-store-review-konto.md.');
