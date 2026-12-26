@@ -572,6 +572,7 @@ export function GameForm({
     players,
     courses,
     publishes: mode.kind !== 'edit-scheduled',
+    playersLocked: editNav?.playersLocked,
   });
   // #2485: back from «Opprett ny bane» with the course chosen.
   useCourseFromUrl({

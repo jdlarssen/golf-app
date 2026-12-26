@@ -24,6 +24,11 @@ export function bundleLock(game: BundleLinks): 'round_card_locked' | 'derived_ma
   return game.source_game_id ? 'derived_match_locked' : null;
 }
 
+/** For `.catch`: a read that failed is no answer. The caller says so and writes nothing. */
+export function readFailed(err: unknown): undefined {
+  console.error('[roundBundle] read failed', err);
+}
+
 /** The games that read this game's strokes. */
 export async function matchIdsOn(client: SupabaseClient<Database>, gameId: string): Promise<string[]> {
   const { data, error } = await client.from('games').select('id').eq('source_game_id', gameId);
