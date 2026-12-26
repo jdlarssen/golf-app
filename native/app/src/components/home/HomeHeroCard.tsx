@@ -187,12 +187,14 @@ function Standing({ model }: { model: HeroModel }) {
     // #3199: i en minicup er det matchen din som teller, ikke en plass.
     return (
       <>
-        <Text style={[styles.match, ink]} testID="home-hero-match">
+        <Text maxFontSizeMultiplier={MATCH_TEXT_CAP} style={[styles.match, ink]} testID="home-hero-match">
           {model.match.title}
         </Text>
-        <Text style={[styles.detail, ink]} testID="home-hero-match-detail">
-          {model.match.sub}
-        </Text>
+        {model.match.sub ? (
+          <Text style={[styles.detail, ink]} testID="home-hero-match-detail">
+            {model.match.sub}
+          </Text>
+        ) : null}
       </>
     );
   }
@@ -305,6 +307,9 @@ const RING_BOX = 104;
 
 /** Toppraden er rundt 15 pt høy; 15 pt over og under gir 44 pt å treffe på. */
 const HEAD_SLOP = { top: 15, bottom: 15 };
+
+/** Setningen om matchen er stor fra før; over dette fyller den kortet. */
+const MATCH_TEXT_CAP = 1.5;
 
 const styles = StyleSheet.create({
   card: { borderRadius: 22, padding: 18, gap: 14, marginTop: 8 },

@@ -151,12 +151,6 @@ describe('headlineSpec — matchplay', () => {
     ).toEqual({ kind: 'matchWon', names: ['Marte', 'Jonas'], margin: '3&2' });
   });
 
-  it('a match the tie rule decided has a winner and no margin (#3199)', () => {
-    expect(
-      headlineSpec(match({ kind: 'winner', winnerName: 'x', margin: null }, [false, true])),
-    ).toEqual({ kind: 'matchWon', names: ['Ola'], margin: null });
-  });
-
   it('side 2 can win', () => {
     expect(
       headlineSpec(match({ kind: 'winner', winnerName: 'x', margin: '2up' }, [false, true])),
@@ -262,5 +256,30 @@ describe('the headline of a points game with the #2625 flag (#2738)', () => {
     if (headline.kind !== 'won') throw new Error(`expected a winner, got ${headline.kind}`);
     expect(headline.names).toEqual(names);
     expect(resultWords(headline.result, t)).toEqual({ text: words, at: false });
+  });
+});
+
+describe('headlineSpec — a minicup (#3199)', () => {
+  const cup = (names: string[], ranks: (number | null)[] = [1, 2, 3, 4]): ShareCardModel => ({
+    ...placement([]),
+    band: 'matchplay',
+    cupPlaces: names.map((name, i) => ({ rank: ranks[i], name, memberNames: [name] })),
+  });
+
+  it('names the winner by first name', () => {
+    expect(headlineSpec(cup(['Selma L.', 'Tuva M.', 'Even A.', 'Aksel B.']))).toEqual({ kind: 'cupWon', name: 'Selma' });
+  });
+
+  it('says which one when two of the four share a first name', () => {
+    expect(headlineSpec(cup(['Selma L.', 'Tuva M.', 'Selma B.', 'Aksel B.']))).toEqual({
+      kind: 'cupWon',
+      name: 'Selma L.',
+    });
+  });
+
+  it('an open final has no winner to name', () => {
+    expect(headlineSpec(cup(['Selma L.', 'Tuva M.', 'Even A.', 'Aksel B.'], [null, null, 3, 4]))).toEqual({
+      kind: 'finished',
+    });
   });
 });

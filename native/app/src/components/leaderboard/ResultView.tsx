@@ -62,6 +62,7 @@ export function ResultView({
   patsomeBoard = null,
   resultInSentence = false,
   viewerUserId = null,
+  anyStrokes = false,
   shortNameOf,
   onOpenCard,
   cardOwnerOf = firstOf,
@@ -92,6 +93,8 @@ export function ResultView({
   resultInSentence?: boolean;
   /** Seeren: egen rad i Skins-stillingen heter «Deg» (#2317), og Nassau-kortene sier «Deg» (#2755). */
   viewerUserId?: string | null;
+  /** #3199: om noen har ført et slag. Bare minicupen spør. */
+  anyStrokes?: boolean;
   /** Fornavnet på Nassau-kortene (#2813). Uten den står fullt navn. */
   shortNameOf?: (userId: string) => string;
   /** #3113: raden på tavla og lagtavla åpner kortet til spilleren (avsluttet runde, deltaker). */
@@ -526,7 +529,7 @@ export function ResultView({
       return status === 'finished' ? (
         <MiniCupFinished result={result} text={text} viewerUserId={viewerUserId} onOpenCard={onOpenCard} />
       ) : (
-        <MiniCupLive result={result} text={text} />
+        <MiniCupLive result={result} text={text} anyStrokes={anyStrokes} />
       );
     }
 
