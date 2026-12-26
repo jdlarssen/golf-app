@@ -3363,7 +3363,7 @@
       "sending": "Sending…",
       "savedAt": "Saved · {time}",
       "savedRecently": "Saved recently",
-      "waitingForNetwork": "Open the round again when you're back online, and the strokes will be sent."
+      "waitingForNetwork": "Saved on your phone. Keep the round open when you're back online, and the strokes will be sent."
     },
     "distance": {
       "line": "~{m} m to the green",

@@ -3363,7 +3363,7 @@
       "sending": "Sender…",
       "savedAt": "Lagret · {time}",
       "savedRecently": "Lagret nylig",
-      "waitingForNetwork": "Åpne runden igjen når du har nett, så sendes slagene."
+      "waitingForNetwork": "Lagret på telefonen. Ha runden åpen når du har nett, så sendes slagene."
     },
     "distance": {
       "line": "~{m} m til green",
