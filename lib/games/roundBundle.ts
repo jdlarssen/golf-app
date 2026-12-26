@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
+import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 
 /**
  * #3174: a round and the matches that read its strokes (`games.source_game_id`)
@@ -139,10 +140,17 @@ export async function openRoundOf(client: SupabaseClient<Database>, game: Bundle
 }
 
 /**
- * The players of a game with the deliveries that count for them. A match is
+ * A row on a match with what the round says about the player: the match is
  * delivered on the round it reads, and its own rows never carry a delivery.
+ * Withdrawn on either is out of the match. One rule for the finish and for the
+ * cup's own check (`computeSubmissionStatusByGame`).
  */
-export async function withRoundDeliveries<T extends { user_id: string }>(
+export function rowOnRound<T extends { withdrawn_at: string | null }>(row: T, onRound?: Partial<T>): T {
+  return { ...row, ...onRound, withdrawn_at: row.withdrawn_at ?? onRound?.withdrawn_at ?? null };
+}
+
+/** The players of a game with the deliveries that count for them. */
+export async function withRoundDeliveries<T extends { user_id: string; withdrawn_at: string | null }>(
   client: SupabaseClient<Database>,
   game: BundleLinks,
   players: readonly T[],
@@ -150,16 +158,24 @@ export async function withRoundDeliveries<T extends { user_id: string }>(
   if (!game.source_game_id) return [...players];
   const { data, error } = await client
     .from('game_players')
-    .select('user_id, submitted_at, submitted_by_user_id, marker_user_id, approved_at')
+    .select('user_id, submitted_at, submitted_by_user_id, marker_user_id, approved_at, withdrawn_at')
     .eq('game_id', game.source_game_id);
   if (error) throw error;
   const delivered = new Map((data ?? []).map((row) => [row.user_id, row]));
-  return players.map((row) => ({ ...row, ...delivered.get(row.user_id) }));
+  return players.map((row) => rowOnRound<T>(row, delivered.get(row.user_id) as Partial<T> | undefined));
 }
 
-/** A finished match is opened again with its round, when the round is finished too. */
-export async function reopensWithItsRound(client: SupabaseClient<Database>, game: BundleLinks): Promise<boolean> {
-  return (await roundStatus(client, game.source_game_id)) === 'finished';
+/**
+ * Why a finished game is not opened again on its own, or `null`: a finished cup
+ * stands (#2214), and a match is opened with its round, when that is finished.
+ * The cup comes first, because the round is not opened in it either.
+ */
+export async function reopenBlock(
+  client: SupabaseClient<Database>,
+  game: BundleLinks & { tournament?: { status: string } | null },
+): Promise<'cup_finished' | 'reopen_round' | null> {
+  if (finishedCupBlocksPlay(game.tournament?.status)) return 'cup_finished';
+  return (await roundStatus(client, game.source_game_id)) === 'finished' ? 'reopen_round' : null;
 }
 
 export async function roundIsPlanned(admin: SupabaseClient<Database>, roundId: string | null | undefined): Promise<boolean> {
