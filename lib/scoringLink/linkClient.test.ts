@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { redoHoles } from './cardProgress';
 import { createLinkClient } from './linkClient';
-import { writeStoredLink } from './storedLink';
+import { strokeOn, writeStoredLink } from './storedLink';
 import type { LinkState, StrokeEntry } from './types';
 
 /**
@@ -152,7 +152,7 @@ describe('when the phone runs out of room during the round', () => {
     client.enter('even', 1, 5);
     client.enter('even', 2, 4);
     client.showHole(3);
-    expect(client.getSnapshot().stored).toMatchObject({ hole: 3, waiting: [{ hole: 1 }, { hole: 2 }] });
+    expect(client.getSnapshot()).toMatchObject({ onlyInMemory: true, stored: { hole: 3, waiting: [{ hole: 1 }, { hole: 2 }] } });
     await client.sync();
     refuse.mockRestore();
     expect([...saved.values()].map((entry) => entry.strokes)).toEqual([5, 4]);
@@ -160,6 +160,7 @@ describe('when the phone runs out of room during the round', () => {
 
     // Room again: the phone's copy is the newest one from the next change on.
     client.enter('even', 3, 6);
+    expect(client.getSnapshot().onlyInMemory).toBe(false);
     expect(createLinkClient(KEY).getSnapshot().stored!.waiting).toMatchObject([{ hole: 3 }]);
   });
 
@@ -341,7 +342,19 @@ describe('the end of a link', () => {
     expect(await client.deliver(['even'])).toBe('refused');
     expect(client.getSnapshot().stored).toMatchObject({ waiting: [], notSaved: 1 });
     expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
+    expect(await client.deliver(['even'])).toBe('delivered');
+  });
 
+  it('does not deliver when somebody else changed a number after it was shown, and delivers on the next tap', async () => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    client.enter('even', 6, 5);
+    await client.sync();
+    saved.set('even:6', { playerId: 'even', hole: 6, strokes: 6, at: new Date(Date.now() + 1000).toISOString() });
+
+    expect(await client.deliver(['even'])).toBe('refused');
+    expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
+    expect(strokeOn(client.getSnapshot().stored!, 'even', 6)!.strokes).toBe(6);
     expect(await client.deliver(['even'])).toBe('delivered');
   });
 
