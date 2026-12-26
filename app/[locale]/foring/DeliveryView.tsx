@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/Button';
 import { GuestBadge } from '@/components/ui/GuestBadge';
 import { totalStrokes } from '@/lib/scoringLink/cardProgress';
-import type { LinkClient } from '@/lib/scoringLink/linkClient';
+import type { DeliverOutcome, LinkClient } from '@/lib/scoringLink/linkClient';
 import type { StoredLink } from '@/lib/scoringLink/storedLink';
 import type { LinkCard, LinkPlayer } from '@/lib/scoringLink/types';
 import { Note, SyncStatus } from './SyncStatus';
@@ -32,7 +32,7 @@ export function DeliveryView({
   const t = useTranslations('scoringLink');
   const locale = useLocale();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState<Exclude<DeliverOutcome, 'delivered'> | null>(null);
 
   const guests = card.players.filter((player) => player.isGuest);
   const toDeliver = guests.filter((player) => !player.delivered);
@@ -49,10 +49,10 @@ export function DeliveryView({
 
   async function deliver() {
     setBusy(true);
-    setFailed(false);
+    setProblem(null);
     const outcome = await client.deliver(toDeliver.map((player) => player.id));
     setBusy(false);
-    setFailed(outcome === 'failed');
+    setProblem(outcome === 'delivered' ? null : outcome);
   }
 
   return (
@@ -62,7 +62,8 @@ export function DeliveryView({
       </h1>
       {missing.length > 0 && (
         <p className="mb-1 text-sm text-text">
-          {t('missingBody', {
+          {/* Without a card to deliver here, only which holes. */}
+          {t(toDeliver.length > 0 ? 'missingBody' : 'missingHoles', {
             count: missing.length,
             holes: new Intl.ListFormat(locale === 'en' ? 'en' : 'nb', { type: 'conjunction' }).format(
               missing.map(String),
@@ -99,7 +100,7 @@ export function DeliveryView({
       )}
 
       <div className="mt-auto pt-[18px]">
-        <div role="alert">{failed && <Note body={t('deliverFailed')} />}</div>
+        <div role="alert">{problem && toDeliver.length > 0 && <Note body={t(problem === 'refused' ? 'deliverRefused' : 'deliverFailed')} />}</div>
         {toDeliver.length > 0 && (
           <Button
             size="large"

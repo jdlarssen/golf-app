@@ -82,6 +82,7 @@ import {
   refreshFinishedRound,
   type CardBundle,
 } from '../data/homeHero';
+import { onStrokeReplaced } from '../data/strokeReplaced';
 import {
   loadHomeCards,
   refreshHomeCards,
@@ -292,6 +293,13 @@ export function Home({ navigation, route }: ScreenProps<'Home'>) {
       cancelled = true;
     };
   }, [heroId, heroPairId, ticketId, lastId, deviceTick]);
+  // #3174: køen byttet ut et slag i runden eller i den andre halvdelen.
+  useEffect(() => {
+    const stops = [heroId, heroPairId]
+      .filter((id) => id !== null)
+      .map((id) => onStrokeReplaced(id, () => setDeviceTick((tick) => tick + 1)));
+    return () => stops.forEach((stop) => stop());
+  }, [heroId, heroPairId]);
 
   if (list === null && errorText === null) {
     return (

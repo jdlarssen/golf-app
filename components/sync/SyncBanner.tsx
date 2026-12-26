@@ -18,6 +18,7 @@ import {
 } from '@/lib/sync/quarantineSummary';
 import { isActiveForGame } from '@/lib/sync/queueScope';
 import { isLockedCardError } from '@/lib/sync/classifyError';
+import { groupConflicts, type ConflictReason } from '@/lib/sync/conflictGroups';
 import { Disclosure } from '@/components/ui/Disclosure';
 
 /**
@@ -30,6 +31,12 @@ type BannerQueueItem = SyncQueueItem | TeeShotQueueItem;
 function isTeeShotItem(item: BannerQueueItem): item is TeeShotQueueItem {
   return 'teeShotId' in item;
 }
+
+const CONFLICT_KEYS = {
+  'team-delivered': 'conflictNoticeTeamDelivered',
+  marker: 'conflictNoticeMarker',
+  own: 'conflictNotice',
+} as const satisfies Record<ConflictReason, string>;
 
 const STUCK_THRESHOLD_MS = 30_000;
 const RETRY_MIN_FEEDBACK_MS = 500;
@@ -118,6 +125,23 @@ function QuarantineHint({ lockedOnly }: { lockedOnly: boolean }) {
   );
 }
 
+/** «… fra en annen runde» needs a round to be "other" than, so the global banner says it plainly (#1391). */
+function OtherGameLine({ gameId, count, scoped }: { gameId: string; count: number; scoped: boolean }) {
+  const t = useTranslations('SyncBanner');
+  return (
+    <p className="break-words">
+      {t(scoped ? 'quarantineOtherGame' : 'quarantineGlobalGame', { count })}{' '}
+      <Link
+        data-testid="quarantine-open-game"
+        href={`/games/${gameId}`}
+        className="underline underline-offset-2"
+      >
+        {t('quarantineOpenGame')}
+      </Link>
+    </p>
+  );
+}
+
 /**
  * Sync status for the player. Mounted twice with different jobs:
  *
@@ -126,9 +150,9 @@ function QuarantineHint({ lockedOnly }: { lockedOnly: boolean }) {
  *  - **Global** (no `gameId`) from the root layout via `GlobalSyncBannerGate`
  *    (#1391) — counts every still-retrying and quarantined stroke so stranded
  *    strokes are visible on Hjem, Innboks, Klubbhuset and Profil too. Conflict
- *    notices stay out of this mode: they are scoped to a round on purpose
- *    (#1370) and their copy («Hull 7 ble endret …») names no round, so it reads
- *    as nonsense away from one.
+ *    notices stay out of this mode (#1370): their copy («Hull 7 ble endret …»)
+ *    names no round. The exception is a stroke that came after the team
+ *    delivered, which gets the quarantine's line with a link to its round.
  */
 export function SyncBanner({ gameId }: { gameId?: string }) {
   const t = useTranslations('SyncBanner');
@@ -142,19 +166,10 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
     return [...strokes, ...teeShots];
   }, []);
   // Conflicts (#688 Part 2): records written by syncWorker when server silently
-  // overwrites a score the current user had entered. One notice per record,
-  // dismissed individually. Scoped to the round on screen (#1370) — a conflict
-  // from another round can't be acted on from here. `conflicts` is indexed on
-  // gameId (db.ts), so the filter runs in Dexie rather than in JS. The global
-  // instance (#1391) skips the query entirely rather than showing round-less
-  // notices.
-  const conflicts = useLiveQuery<ConflictRecord[] | undefined>(
-    () =>
-      gameId != null
-        ? localDb.conflicts.where('gameId').equals(gameId).toArray()
-        : [],
-    [gameId],
-  );
+  // overwrites a score the current user had entered. One notice per reason, and
+  // its OK removes the whole group. `groupConflicts` picks the ones this instance shows.
+  const conflicts = useLiveQuery<ConflictRecord[] | undefined>(() => localDb.conflicts.toArray(), []);
+  const conflictGroups = groupConflicts(conflicts ?? [], gameId ?? null);
   // Tick `now` once per second so the "is older than 30s" check re-evaluates
   // without depending on Dexie writes (queue can sit unchanged for minutes).
   const [now, setNow] = useState(() => Date.now());
@@ -165,10 +180,8 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
     return () => clearInterval(id);
   }, []);
 
-  const hasConflicts = (conflicts?.length ?? 0) > 0;
-
-  const handleDismissConflict = async (conflictId: string) => {
-    await localDb.conflicts.delete(conflictId);
+  const handleDismissConflicts = async (conflictIds: string[]) => {
+    await localDb.conflicts.bulkDelete(conflictIds);
   };
 
   // Render the queue-related banner.
@@ -280,24 +293,7 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
               </p>
             )}
             {otherGames.map((game) => (
-              <p key={game.gameId} className="break-words">
-                {/* «… fra en annen runde» needs a round to be "other" than —
-                    true in the scoped instance, anchorless in the global one
-                    (#1391), which says it plainly instead. */}
-                {t(
-                  gameId != null
-                    ? 'quarantineOtherGame'
-                    : 'quarantineGlobalGame',
-                  { count: game.count },
-                )}{' '}
-                <Link
-                  data-testid="quarantine-open-game"
-                  href={`/games/${game.gameId}`}
-                  className="underline underline-offset-2"
-                >
-                  {t('quarantineOpenGame')}
-                </Link>
-              </p>
+              <OtherGameLine key={game.gameId} gameId={game.gameId} count={game.count} scoped={gameId != null} />
             ))}
             {!currentGame && otherGames.length === 0 && (
               // Every scoreId failed to parse (never expected) — degrade to the
@@ -415,7 +411,7 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
     );
   })();
 
-  if (!queueBanner && !hasConflicts) return null;
+  if (!queueBanner && conflictGroups.length === 0) return null;
 
   return (
     <div
@@ -425,28 +421,28 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
       style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))' }}
     >
       {queueBanner}
-      {conflicts?.map((conflict) => (
+      {conflictGroups.map(({ gameId: from, reason, holes, ids }) => (
         <div
-          key={conflict.id}
+          key={`${from}:${reason}`}
           data-testid="conflict-notice"
-          data-conflict-variant={conflict.forOwnScore === false ? 'marker' : 'own'}
+          data-conflict-variant={reason}
           className="pointer-events-auto flex items-center justify-between gap-2 rounded-xl border px-3 py-2 shadow-sm bg-warning/[0.10] border-warning/40 text-warning-text"
         >
           <div className="min-w-0 text-sm font-medium leading-tight">
-            <div className="break-words">
-              {/* #1368: records written before the field shipped have no
-                  forOwnScore — those were always own-score conflicts. */}
-              {t(
-                conflict.forOwnScore === false
-                  ? 'conflictNoticeMarker'
-                  : 'conflictNotice',
-                { holeNumber: conflict.holeNumber },
-              )}
-            </div>
+            {from === gameId ? (
+              <div className="break-words">
+                {t(CONFLICT_KEYS[reason], { count: holes.length, holes: formatHoleList(holes, locale) })}
+              </div>
+            ) : (
+              <>
+                <OtherGameLine gameId={from} count={ids.length} scoped={gameId != null} />
+                <p className="mt-1 text-xs font-normal opacity-80">{t('conflictTeamDeliveredHint')}</p>
+              </>
+            )}
           </div>
           <button
             type="button"
-            onClick={() => void handleDismissConflict(conflict.id)}
+            onClick={() => void handleDismissConflicts(ids)}
             className="tap-extend shrink-0 rounded-full border border-current px-2.5 py-1 text-sm font-medium [--tap-extend:-10px_0]"
           >
             {t('conflictDismiss')}

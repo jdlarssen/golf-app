@@ -73,7 +73,8 @@ import { halfForRange } from '../../../../lib/scoring/holeSegment';
 import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
 import { resolveScorecardStamp } from '../../../../lib/scorecard/scorecardStamp';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
-import type { QueueItemBase } from '../../../../lib/sync/db';
+import type { ConflictRecord, QueueItemBase } from '../../../../lib/sync/db';
+import { groupConflicts } from '../../../../lib/sync/conflictGroups';
 import { isBlockingDelivery, isBlockingItem } from '../../../../lib/sync/queueScope';
 import {
   ScorecardGrid,
@@ -98,7 +99,10 @@ import {
   ScorecardStatusList,
 } from '../components/scorecard/ScorecardStamp';
 import { ScorecardTotals } from '../components/scorecard/ScorecardTotals';
-import { getDb, listQueue, listTeeShotQueue } from '../data/db';
+import { SyncBanner } from '../components/sync/SyncBanner';
+import { getDb, listConflictsForGame, listQueue, listTeeShotQueue } from '../data/db';
+import { onStrokeReplaced } from '../data/strokeReplaced';
+import { conflictText } from '../lib/syncBannerCopy';
 import { refreshGameBundle } from '../data/gameBundle';
 import { submitCard } from '../data/submitCard';
 import { fetchMarkerOptions } from '../data/marker';
@@ -182,7 +186,13 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // `null` til køen er lest første gang (#2219). Da er lever-knappen sperret.
   // #2580: utslag som venter, sperrer som slagene; serveren teller bare det
   // som er framme.
-  const [queueCounts, setQueueCounts] = useState<{ strokes: number; teeShots: number } | null>(null);
+  // `refused` (#3174): slagene som gikk tapt fordi laget hadde levert. Spørsmålet
+  // under «Lever» sier det; da er varselet øverst ute av syne.
+  const [queueCounts, setQueueCounts] = useState<{
+    strokes: number;
+    teeShots: number;
+    refused: readonly ConflictRecord[];
+  } | null>(null);
   const queued = queueCounts ? queueCounts.strokes + queueCounts.teeShots : null;
   // #2580: «Hvem sitt utslag». Før bundelen har landet, spørres det ikke.
   const minTeeShots = bundle ? teeShotMinimum(bundle.game) : null;
@@ -248,19 +258,22 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   }, [bundleKnown, gameId, frozenSibling]);
 
   // K11-3 (#3042): kortene leveringen låser, mitt og makkerkortene i `alsoFor`
-  // (samme utregning som `sendCard` sender). Et avslag på et annet kort når
+  // (samme utregning som `sendCard` sender), og hullene laget deler, på raden til
+  // en lagkamerat (`spiller:hull`, #3174). Et avslag på et annet kort når
   // aldri serveren ved å vente, og sperrer bare til en tømming er ferdig etter
   // fokus (`drainedSince`): da har det som regel fått ett forsøk til. Låser leveringen et
   // helt lagkort, her eller i første halvdel av en delt cup-dag, teller alt som
   // før (`null`). Regelen er `queueGateCards`, den samme som nettets.
+  const myTeam = bundle?.players.find((player) => player.userId === userId)?.teamNumber ?? null;
   const deliveredKey =
     bundle == null
       ? null
       : (queueGateCards({
           userId,
           gameMode: bundle.game.gameMode as GameMode,
+          modeConfig: bundle.game.modeConfig,
           holeRange: bundle.game.holeRange,
-          myTeamNumber: bundle.players.find((player) => player.userId === userId)?.teamNumber ?? null,
+          teamIds: bundle.players.filter((p) => myTeam != null && p.teamNumber === myTeam).map((p) => p.userId),
           sibling: bundle.segmentSibling ?? null,
           mateIds: flightDeliveryFor(bundle, localScores, userId).map((player) => player.userId),
         })?.join(',') ?? null);
@@ -270,6 +283,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   }, [deliveredKey]);
   // Når skjermen sist fikk fokus. `null` før første fokus, og da teller alt.
   const focusedAt = useRef<number | null>(null);
+
+  // Slagene som ventet sist køen ble lest. `null` til første lesing.
+  const waitingStrokes = useRef<number | null>(null);
 
   // En feil lar `queued` stå: står den på `null`, er knappen fortsatt sperret,
   // og intervallet prøver igjen.
@@ -284,14 +300,22 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         delivered != null && drainedSince(focusedAt.current)
           ? isBlockingDelivery(item, blocking, delivered)
           : isBlockingItem(item, blocking);
-      setQueueCounts({
-        strokes: items.filter(blocks).length,
-        teeShots: teeShotItems.filter(blocks).length,
-      });
+      const strokes = items.filter(blocks).length;
+      // #3174: svaret kan ha byttet ut slag. Les dem før «Lever» åpner, ellers
+      // spør leveringen ikke om hullene som ble tomme.
+      // Feilet lesingen, står tallet, og neste runde prøver igjen.
+      const settled = waitingStrokes.current == null || strokes < waitingStrokes.current;
+      if (settled && !(await reload())) return;
+      const conflicts = await listConflictsForGame(db, gameId);
+      waitingStrokes.current = strokes;
+      setQueueCounts({ strokes, teeShots: teeShotItems.filter(blocks).length, refused: conflicts.filter((c) => c.gameId === gameId && c.teamDelivered) });
     } catch (err: unknown) {
       console.error('[Scorecard] listQueue', err);
     }
-  }, []);
+  }, [reload, gameId]);
+
+  // #3174: køen byttet ut et slag: noen på laget kan ha levert. Som på hullsiden.
+  useEffect(() => onStrokeReplaced(gameId, () => void refresh()), [gameId, refresh]);
 
   // Svaret på hvilke spill og kort som teller, er nytt: les køen med en gang.
   useEffect(() => {
@@ -691,6 +715,17 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       void doSubmit();
       return;
     }
+    // Er laget åpnet igjen, gjelder ikke grunnen lenger. Et avslag som er nyere enn
+    // bundelen, vet mer enn den.
+    const teamLocked = bundle?.players.some(
+      (p) => myTeam != null && p.teamNumber === myTeam && p.submittedAt != null && p.withdrawnAt == null,
+    );
+    const refused = (queueCounts?.refused ?? []).filter(
+      (c) => teamLocked || (bundle != null && Date.parse(c.resolvedAt) > Date.parse(bundle.fetchedAt)),
+    );
+    const lostHoles = (groupConflicts(refused, gameId)[0]?.holes ?? [])
+      .filter((hole) => rows.some((row) => row.holeNumber === hole && row.strokes == null));
+    const why = lostHoles.length > 0 ? `${conflictText({ reason: 'team-delivered', holes: lostHoles })}\n\n` : '';
     // A second fast tap would open a second dialog.
     confirming.current = true;
     const closed = () => {
@@ -701,8 +736,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     Alert.alert(
       teamMode ? 'Lever lagets kort?' : 'Lever scorekortet?',
       teamMode
-        ? `${missing} hull står uten slag. De blir stående som ikke spilt for hele laget. Dette kan bare angres av arrangøren.`
-        : `${missing} hull står uten slag. De blir stående som ikke spilt. Dette kan bare angres av arrangøren.`,
+        ? `${why}${missing} hull står uten slag. De blir stående som ikke spilt for hele laget. Dette kan bare angres av arrangøren.`
+        : `${why}${missing} hull står uten slag. De blir stående som ikke spilt. Dette kan bare angres av arrangøren.`,
       [
         { text: 'Avbryt', style: 'cancel', onPress: closed },
         {
@@ -779,6 +814,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
         onLayout={onScrollLayout}
         testID="scorecard-screen"
       >
+        {/* Et avvist slag forsvinner fra kortet. Her står hvorfor (#3174). */}
+        <SyncBanner gameId={gameId} />
         {teamMode ? (
           <HeaderKicker navigation={navigation} kicker={teamScorecardKicker(myTeamCard?.label)} />
         ) : null}

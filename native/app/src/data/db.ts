@@ -38,7 +38,7 @@ export interface LocalTeeStarter {
 export const DATABASE_NAME = 'torny.db';
 
 /** Bumpes når skjemaet endres; styrer `PRAGMA user_version`-migrasjonen. */
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 /**
  * Nøkkelen for én score-rad. Speiler `scoreKey` i `lib/sync/db.ts` — den kan
@@ -196,6 +196,14 @@ ALTER TABLE sync_queue ADD COLUMN dismissed_at TEXT;
 ALTER TABLE tee_shot_queue ADD COLUMN dismissed_at TEXT;
 `;
 
+/**
+ * #3174: konfliktvarselet vet om slaget tapte fordi en makker har levert. Rent
+ * additivt: en nullbar kolonne, hver rad står.
+ */
+export const MIGRATION_V8 = `
+ALTER TABLE conflicts ADD COLUMN team_delivered INTEGER;
+`;
+
 /** Verdiene `device_settings` hadde da v4 fjernet den, til noen tar dem. */
 const legacyDeviceSettings = new Map<string, string>();
 
@@ -224,10 +232,10 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
     'PRAGMA user_version;',
   );
   const current = versionRow?.user_version ?? 0;
-  // Sekvensielt, ett steg om gangen: en fersk installasjon går 0 → 1 → … → 7,
-  // en enhet som alt kjørte N2 går 1 → 2 → … → 7 og beholder radene sine.
+  // Sekvensielt, ett steg om gangen: en fersk installasjon går 0 → 1 → … → 8,
+  // en enhet som alt kjørte N2 går 1 → 2 → … → 8 og beholder radene sine.
   // Skrittene rører aldri spillernes data: 1–3, 5 og 6 legger til tabeller, 7
-  // legger til en kolonne, og 4 fjerner bare `device_settings`, etter at
+  // og 8 legger til en kolonne, og 4 fjerner bare `device_settings`, etter at
   // verdiene i den er lest.
   if (current < 1) await db.execAsync(MIGRATION_V1);
   if (current < 2) await db.execAsync(MIGRATION_V2);
@@ -239,6 +247,7 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
   if (current < 5) await db.execAsync(MIGRATION_V5);
   if (current < 6) await db.execAsync(MIGRATION_V6);
   if (current < 7) await db.execAsync(MIGRATION_V7);
+  if (current < 8) await db.execAsync(MIGRATION_V8);
   if (current < SCHEMA_VERSION) {
     // PRAGMA tar ikke bind-parametre; SCHEMA_VERSION er en tallkonstant i denne
     // fila, aldri brukerdata.
@@ -415,6 +424,7 @@ interface ConflictRow {
   server_strokes: number | null;
   resolved_at: string;
   for_own_score: number | null;
+  team_delivered: number | null;
 }
 
 function toLocalScore(row: ScoreRow): LocalScore {
@@ -498,6 +508,7 @@ function toConflictRecord(row: ConflictRow): ConflictRecord {
     // SQLite har ingen boolean-type: 0/1, og NULL for rader skrevet før feltet
     // fantes (samme «undefined»-semantikk som webbens Dexie-rader).
     forOwnScore: row.for_own_score == null ? undefined : row.for_own_score === 1,
+    teamDelivered: row.team_delivered == null ? undefined : row.team_delivered === 1,
   };
 }
 
@@ -669,9 +680,9 @@ export async function putConflict(
 ): Promise<void> {
   await db.runAsync(
     `INSERT OR REPLACE INTO conflicts
-       (id, game_id, user_id, hole_number, local_strokes, server_strokes, resolved_at, for_own_score)
+       (id, game_id, user_id, hole_number, local_strokes, server_strokes, resolved_at, for_own_score, team_delivered)
      VALUES
-       ($id, $game_id, $user_id, $hole_number, $local_strokes, $server_strokes, $resolved_at, $for_own_score);`,
+       ($id, $game_id, $user_id, $hole_number, $local_strokes, $server_strokes, $resolved_at, $for_own_score, $team_delivered);`,
     {
       $id: record.id,
       $game_id: record.gameId,
@@ -682,6 +693,7 @@ export async function putConflict(
       $resolved_at: record.resolvedAt,
       $for_own_score:
         record.forOwnScore == null ? null : record.forOwnScore ? 1 : 0,
+      $team_delivered: record.teamDelivered ? 1 : null,
     },
   );
 }
@@ -724,12 +736,13 @@ export async function deleteCacheEntry(
   await db.runAsync('DELETE FROM cache_entries WHERE key = $key;', { $key: key });
 }
 
+/** Konfliktene i runden, og slag fra andre runder som kom etter at laget hadde levert. */
 export async function listConflictsForGame(
   db: SQLite.SQLiteDatabase,
   gameId: string,
 ): Promise<ConflictRecord[]> {
   const rows = await db.getAllAsync<ConflictRow>(
-    'SELECT * FROM conflicts WHERE game_id = $game_id ORDER BY resolved_at DESC;',
+    'SELECT * FROM conflicts WHERE game_id = $game_id OR team_delivered = 1 ORDER BY resolved_at DESC;',
     { $game_id: gameId },
   );
   return rows.map(toConflictRecord);

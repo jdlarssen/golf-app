@@ -128,6 +128,9 @@ function buildLocalDb(
       bulkPut: vi.fn(async (rows: ConflictRecord[]) => {
         for (const row of rows) conflicts.set(row.id, row);
       }),
+      delete: vi.fn(async (id: string) => {
+        conflicts.delete(id);
+      }),
       bulkDelete: vi.fn(async (ids: string[]) => {
         for (const id of ids) conflicts.delete(id);
       }),

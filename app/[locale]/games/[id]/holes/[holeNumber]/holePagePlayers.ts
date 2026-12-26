@@ -16,6 +16,7 @@ import type { ScoringHole } from '@/lib/scoring/modes/types';
 import { nameInitials } from '@/lib/names/initials';
 import { resolveFlight as resolveFlightFor } from '@/lib/games/flightScope';
 import { teamScoreOwnerId } from '@/lib/games/teamCaptain';
+import { teamDeliveredAt } from '@/lib/games/teamDelivered';
 import type { RoundRobinConstellationPlayer } from '@/lib/scoring/modes/roundRobin';
 import type { GameForHole, PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { ClientPlayer } from './holeClientProps';
@@ -266,9 +267,6 @@ export function buildPlayersForClient(args: {
       .map((p) => playerFirstName(p.users))
       .filter((n): n is string => n !== null)
       .join(', ');
-    const anyTeamMemberSubmitted = teamPlayers.some(
-      (p) => p.submitted_at != null,
-    );
     return {
       userId: captainId,
       name: teamName(teamNum, memberNames),
@@ -278,7 +276,7 @@ export function buildPlayersForClient(args: {
       initialPutts: captainScoreRow?.putts ?? null,
       initialClientUpdatedAt: captainScoreRow?.client_updated_at ?? null,
       initialServerUpdatedAt: captainScoreRow?.updated_at ?? null,
-      submitted: anyTeamMemberSubmitted,
+      submitted: teamDeliveredAt(teamPlayers) != null,
       // #1058: lar HoleClient finne "mitt kort" via me.team_number når jeg
       // ikke er lag-kapteinen (userId over er captain.user_id, ikke meg).
       teamNumber: teamNum,

@@ -26,6 +26,8 @@ const getSessionMock = vi.fn<() => Promise<unknown>>();
 // `from('scores').select(…).eq(…).eq(…).eq(…).maybeSingle()`.
 const maybeSingleMock = vi.fn<() => Promise<unknown>>();
 const eqMock = vi.fn();
+// #3174: the two players' teams, `from('game_players').select('team_number').eq(…).in(…)`.
+const teamsMock = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const fromMock = vi.fn((table: string) => {
   void table;
   const chain = {
@@ -35,6 +37,7 @@ const fromMock = vi.fn((table: string) => {
       return chain;
     },
     maybeSingle: maybeSingleMock,
+    in: teamsMock,
   };
   return chain;
 });
@@ -849,6 +852,213 @@ describe('drainQueue — a refusal overwrites the stroke only on a confirmed loc
     expect(fake.syncQueue.get(ID)).toMatchObject({ attemptCount: 1, lastError: REFUSED_WRITE_ERROR });
     expect(fake.syncQueue.get(ID)?.abandonedAt).toBeUndefined();
     expect(res).toMatchObject({ errored: 1, abandoned: 0 });
+  });
+});
+
+// #3174 (0279): a teammate has delivered, and the team shares a ball on the hole.
+// The player's own card is open, so the stroke has to leave the queue: an unsent
+// stroke holds back the delivery.
+describe('drainQueue — a stroke refused because a teammate has delivered (#3174)', () => {
+  /** 0279's answer: what the server has, stamped 1 ms after the phone's. */
+  const LOCKED = {
+    was_applied: false, strokes: 5 as number | null, putts: null, entered_by: 'mate' as string | null,
+    client_updated_at: '2026-12-25T10:00:00.001+00:00', updated_at: '2026-12-25T10:00:00.4+00:00',
+  };
+
+  async function drain(reply: typeof LOCKED, teamHasDelivered: () => unknown, owner = 'u1') {
+    getSessionMock.mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
+    seedScore(4, '2026-12-25T10:00:00.000Z', { userId: owner, enteredBy: 'u1' });
+    rpcMock.mockImplementation(async (name) =>
+      name === 'team_has_delivered' ? teamHasDelivered() : { data: [reply], error: null });
+    const { drainQueue } = await import('./syncWorker');
+    return drainQueue();
+  }
+
+  afterEach(() => {
+    rpcMock.mockReset();
+  });
+  beforeEach(() => {
+    teamsMock.mockResolvedValue({ data: [{ team_number: 1 }, { team_number: 1 }], error: null });
+  });
+
+  const OTHER_TEAM: [string, () => Promise<unknown>][] = [
+    ['another team', async () => ({ data: [{ team_number: 1 }, { team_number: 2 }], error: null })],
+    ['a team that cannot be read', async () => { throw new TypeError('Failed to fetch'); }],
+  ];
+
+  // «Laget har levert» is about the reader's own team.
+  it.each(OTHER_TEAM)('a stroke kept for %s: the server\'s number, and the notice about a delivered card', async (_label, teams) => {
+    teamsMock.mockImplementation(teams);
+    const res = await drain(LOCKED, () => ({ data: true, error: null }), 'rival');
+
+    expect(teamsMock).toHaveBeenCalledWith('user_id', ['rival', 'u1']);
+    expect(fake.conflicts.size).toBe(0);
+    expect(fake.scores.get(ID)!.strokes).toBe(5);
+    expect(fake.syncQueue.get(ID)).toMatchObject({ lastError: REFUSED_WRITE_ERROR, abandonedAt: expect.any(String) });
+    expect(res).toMatchObject({ abandoned: 1, errored: 0, rejected: 0 });
+  });
+
+  it.each([
+    ['the server has a number', 5, 'mate'],
+    ['the server has no row', null, 'u1'],
+  ])('%s: settled on the first try, and the notice says why', async (_label, strokes, enteredBy) => {
+    const res = await drain({ ...LOCKED, strokes, entered_by: enteredBy }, () => ({ data: true, error: null }));
+
+    expect(rpcMock).toHaveBeenCalledWith('team_has_delivered', { p_game_id: 'g1', p_player: 'u1', p_hole: 5 });
+    expect(fake.scores.get(ID)!.strokes).toBe(strokes);
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ teamDelivered: true });
+    expect(res).toMatchObject({ abandoned: 0, errored: 0, rejected: 1 });
+  });
+
+  it.each([
+    ['no teammate has delivered', () => ({ data: false, error: null })],
+  ])('%s: the usual notice', async (_label, answer) => {
+    await drain(LOCKED, answer);
+
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ serverStrokes: 5 });
+    expect(fake.conflicts.get(ID)).not.toHaveProperty('teamDelivered');
+  });
+
+  it.each([
+    ['the question fails', () => ({ data: null, error: { message: 'Could not find the function' } })],
+    ['no network', () => { throw new TypeError('Failed to fetch'); }],
+  ])('%s: the stamp says the team has delivered', async (_label, answer) => {
+    await drain(LOCKED, answer);
+
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ serverStrokes: 5, teamDelivered: true });
+  });
+
+  // The teammate who holds the row has delivered, so their own card refuses it.
+  it.each([
+    ['the server has a number', SERVER_ROW, 5],
+    ['the server has no row', null, undefined],
+  ])('refused by the delivered card of the row\'s player, %s: the same notice', async (_label, serverRow, strokes) => {
+    getSessionMock.mockResolvedValue({ data: { session: { user: { id: 'u1' } } }, error: null });
+    seedScore(4, '2026-12-25T10:00:00.000Z', { userId: 'mate', enteredBy: 'u1' });
+    rpcMock.mockResolvedValueOnce({ data: REFUSED_REPLY_FIXTURE, error: null });
+    maybeSingleMock.mockResolvedValueOnce({ data: serverRow, error: null });
+    maybeSingleMock.mockResolvedValueOnce({
+      data: {
+        submitted_at: '2026-12-25T09:59:00+00:00', withdrawn_at: null, team_number: 1,
+        games: { status: 'active', game_mode: 'greensome_matchplay', mode_config: {} },
+      },
+      error: null,
+    });
+    const { drainQueue } = await import('./syncWorker');
+    const res = await drainQueue();
+
+    expect(fake.scores.get(ID)?.strokes).toBe(strokes);
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ teamDelivered: true, forOwnScore: false });
+    expect(res).toMatchObject({ abandoned: 0, errored: 0, rejected: 1 });
+  });
+
+  it.each(OTHER_TEAM)('refused by a delivered card on %s: the notice about a delivered card', async (_label, teams) => {
+    teamsMock.mockImplementation(teams);
+    seedScore(4, '2026-12-25T10:00:00.000Z', { userId: 'rival', enteredBy: 'u1' });
+    rpcMock.mockResolvedValueOnce({ data: REFUSED_REPLY_FIXTURE, error: null });
+    maybeSingleMock.mockResolvedValueOnce({ data: SERVER_ROW, error: null });
+    maybeSingleMock.mockResolvedValueOnce({
+      data: {
+        submitted_at: '2026-12-25T09:59:00+00:00', withdrawn_at: null, team_number: 2,
+        games: { status: 'active', game_mode: 'greensome_matchplay', mode_config: {} },
+      },
+      error: null,
+    });
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+
+    expect(fake.conflicts.size).toBe(0);
+    expect(fake.syncQueue.get(ID)).toMatchObject({ abandonedAt: expect.any(String) });
+  });
+
+  // The card is opened again, and the hole is typed once more.
+  it.each([
+    ['a new stroke that is saved', { data: [{ was_applied: true, updated_at: '2026-12-25T10:01:00+00:00' }], error: null }, 0],
+    ['a new stroke that is refused', { data: [LOCKED], error: null }, 1],
+  ])('%s decides if the old notice stays', async (_label, reply, notices) => {
+    await drain(LOCKED, () => ({ data: true, error: null }));
+    expect(fake.conflicts.size).toBe(1);
+
+    seedScore(6, LOCKED.client_updated_at.replace('.001+00:00', '.000Z'));
+    rpcMock.mockImplementation(async (name) => (name === 'team_has_delivered' ? { data: true, error: null } : reply));
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.conflicts.size).toBe(notices);
+  });
+
+  // The answer to the first try was lost: the server has the stroke, with the same stamp.
+  it('a new stroke that was saved, though the answer was lost: the old notice goes', async () => {
+    await drain(LOCKED, () => ({ data: true, error: null }));
+    seedScore(6, '2026-12-25T10:05:00.000Z');
+    rpcMock.mockResolvedValue({
+      data: [{ ...LOCKED, strokes: 6, client_updated_at: '2026-12-25T10:05:00+00:00' }],
+      error: null,
+    });
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.conflicts.size).toBe(0);
+  });
+
+  // The queue has read its list, so it sends the number the catch-up brought in.
+  it('a teammate\'s newer number came in while an earlier stroke was sent: the notice stays', async () => {
+    const hole = (n: number, strokes: number) => {
+      const id = `g1:u1:${n}`;
+      const at = `2026-12-25T10:00:0${n}.000Z`;
+      fake.scores.set(id, {
+        id, gameId: 'g1', userId: 'u1', holeNumber: n, strokes, putts: null, enteredBy: 'u1', clientUpdatedAt: at, serverUpdatedAt: null,
+      });
+      fake.syncQueue.set(id, { id, scoreId: id, attemptCount: 0, lastError: null, createdAt: at });
+    };
+    hole(1, 4);
+    hole(7, 5);
+    const { mergeServerScore } = await import('./mergeServerScore');
+    const theirs = '2026-12-25T10:30:00+00:00';
+    rpcMock.mockImplementation(async (_name, args) => {
+      if ((args as { p_hole_number: number }).p_hole_number === 7) {
+        return { data: [{ ...LOCKED, strokes: 6, client_updated_at: theirs }], error: null };
+      }
+      await mergeServerScore(
+        { gameId: 'g1', userId: 'u1', holeNumber: 7, strokes: 6, putts: null, enteredBy: 'mate', clientUpdatedAt: theirs, serverUpdatedAt: theirs },
+        'u1',
+      );
+      return { data: [{ was_applied: true, updated_at: theirs }], error: null };
+    });
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+
+    expect(rpcMock).toHaveBeenCalledTimes(2);
+    expect(fake.scores.get('g1:u1:7')).toMatchObject({ strokes: 6, enteredBy: 'mate' });
+    expect([...fake.conflicts.keys()]).toEqual(['g1:u1:7']);
+  });
+
+  it('a stroke on the teammate\'s row asks about that row', async () => {
+    await drain(LOCKED, () => ({ data: true, error: null }), 'mate');
+
+    expect(rpcMock).toHaveBeenCalledWith('team_has_delivered', { p_game_id: 'g1', p_player: 'mate', p_hole: 5 });
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ teamDelivered: true, forOwnScore: false });
+  });
+
+  // A global admin passes the lock, so a team that has delivered is not why.
+  it('a newer number is a newer number, also when the team has delivered', async () => {
+    await drain({ ...LOCKED, client_updated_at: '2026-12-25T10:00:09+00:00' }, () => ({ data: true, error: null }));
+
+    expect(fake.syncQueue.has(ID)).toBe(false);
+    expect(fake.conflicts.get(ID)).toMatchObject({ serverStrokes: 5 });
+    expect(fake.conflicts.get(ID)).not.toHaveProperty('teamDelivered');
+  });
+
+  it('an answer without entered_by keeps the name on the phone', async () => {
+    await drain({ ...LOCKED, entered_by: null }, () => ({ data: true, error: null }));
+
+    expect(fake.scores.get(ID)).toMatchObject({ strokes: 5, enteredBy: 'u1' });
+    expect(fake.syncQueue.has(ID)).toBe(false);
   });
 });
 

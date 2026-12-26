@@ -5,6 +5,14 @@ import { renderHook } from '@testing-library/react';
 // useLiveQuery exactly once, so a plain mockReturnValue stands in for the
 // Dexie read — no call counter. HoleClient.test.tsx mocks these hooks by name
 // and only tests how the page reacts to what they return.
+const { equals, notices, queue } = vi.hoisted(() => {
+  const notices = vi.fn();
+  return { notices, queue: vi.fn(), equals: vi.fn(() => ({ toArray: notices })) };
+});
+vi.mock('@/lib/sync/db', async (original) => ({
+  ...(await original<typeof import('@/lib/sync/db')>()),
+  localDb: { conflicts: { where: () => ({ equals }) }, syncQueue: { toArray: queue } },
+}));
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
 }));
@@ -12,10 +20,12 @@ vi.mock('dexie-react-hooks', () => ({
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   useHoleCards,
+  useLastDeliveredRefusal,
   useMyScoredHoles,
   usePendingSyncCount,
   useSiblingScoredHoles,
 } from './holeLiveQueries';
+import { REFUSED_WRITE_ERROR } from '@/lib/sync/classifyError';
 import type { ClientPlayer } from './holeClientProps';
 
 const liveQuery = vi.mocked(useLiveQuery);
@@ -152,5 +162,26 @@ describe('usePendingSyncCount', () => {
     liveQuery.mockReturnValue([item('g2:u1:5'), item('g1:u1:3')]);
     const { result } = renderHook(() => usePendingSyncCount('g1'));
     expect(result.current).toBe(1);
+  });
+});
+
+describe('useLastDeliveredRefusal', () => {
+  const at = (minute: number) => `2026-12-25T10:0${minute}:00.000Z`;
+  const notice = (minute: number, teamDelivered?: boolean) => ({ resolvedAt: at(minute), teamDelivered });
+  const item = (minute: number | null, scoreId = 'g1:rival:14', lastError = REFUSED_WRITE_ERROR) => ({
+    scoreId, lastError, abandonedAt: minute == null ? null : at(minute),
+  });
+  it.each([
+    ['only a newer number from another phone', [notice(0)], [], ''],
+    ['the latest one because the team has delivered', [notice(1, true), notice(2, true), notice(3)], [], at(2)],
+    ['a stroke kept for another team that has delivered', [notice(1, true)], [item(2)], at(2)],
+    ['a refusal that is not settled yet', [], [item(null)], ''],
+    ['another round, and a stroke given up for another reason', [], [item(2, 'g2:rival:14'), item(2, undefined, 'violates check constraint')], ''],
+  ])('%s', async (_label, conflicts, items, expected) => {
+    notices.mockResolvedValue(conflicts);
+    queue.mockResolvedValue(items);
+    renderHook(() => useLastDeliveredRefusal('g1'));
+    await expect(liveQuery.mock.calls[0]![0]()).resolves.toBe(expected);
+    expect(equals).toHaveBeenCalledWith('g1');
   });
 });

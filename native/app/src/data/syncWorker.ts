@@ -14,11 +14,12 @@ import {
   syncRetryDecision,
 } from '../../../../lib/sync/classifyError';
 import { SERVER_TEE_SHOT_COLUMNS } from '../../../../lib/sync/teeShotRow';
-import { conflictRecordFor } from '../../../../lib/sync/conflict';
 import { interpretUpsertReply } from '../../../../lib/sync/upsertReply';
-import { isConfirmedLock, LOCK_STATE_COLUMNS, type LockStateRow } from '../../../../lib/sync/lockedCard';
+import { isConfirmedLock, isTeamDelivery, LOCK_STATE_COLUMNS, type LockStateRow } from '../../../../lib/sync/lockedCard';
+import { isOwnTeam, noticeForReplacedStroke, noticeForTeamDelivery } from '../../../../lib/sync/teamDelivered';
 import { currentDeviceUserId, supabase } from '../supabase';
 import {
+  deleteConflict,
   deleteQueueItem,
   deleteScore,
   deleteTeeShot,
@@ -48,6 +49,7 @@ import {
   type TeeShotQueueItem,
 } from './db';
 import { isOwnerWipeBlocked } from './ownerWipeBlock';
+import { announceStrokeReplaced } from './strokeReplaced';
 import { isNetworkFailureMessage } from './timedFetch';
 
 export interface DrainResult {
@@ -170,6 +172,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
             currentUserId,
           );
           if (settled === 'abandoned') abandoned++;
+          else if (settled === 'server-wins') rejected++;
           else if (settled === 'errored') errored++;
           continue;
         }
@@ -208,9 +211,21 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
           currentUserId,
         );
         if (settled === 'abandoned') abandoned++;
+        else if (settled === 'server-wins') rejected++;
         else if (settled === 'errored') errored++;
         continue;
       }
+
+      // Før transaksjonen: spørsmålet kan trenge nettet.
+      const conflict =
+        reply === 'server-wins' && row
+          ? await noticeForReplacedStroke(supabase, {
+              existing: score,
+              incomingStrokes: row.strokes,
+              serverStamp: row.client_updated_at,
+              currentUserId,
+            })
+          : null;
 
       // #1457: alt etter RPC-en skjer i én transaksjon MED ferskhets-sjekk.
       // Spilleren kan ha tastet videre på samme felt mens RPC-en var i lufta —
@@ -222,6 +237,13 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         const current = await getScore(txn, item.scoreId);
         if (!current || current.clientUpdatedAt !== score.clientUpdatedAt) {
           return 'edited-mid-flight' as const;
+        }
+
+        // #3174: et slag ført på denne telefonen er lagret, så et eldre varsel om
+        // hullet er over. Er elementet borte fra køen, la hentingen inn tallet fra en
+        // annen telefon imens, og varselet om det er ikke lest.
+        if (reply !== 'server-wins' && (await listQueue(txn)).some((queued) => queued.id === item.id)) {
+          await deleteConflict(txn, item.scoreId);
         }
 
         if (reply === 'applied' && row) {
@@ -242,17 +264,8 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         // - 'server-wins': skriv server-raden over den lokale (ekte LWW).
         // - 'kept-local': samme øyeblikk — ekkoet av en skriving som alt er
         //   lagret, men der svaret gikk tapt. Behold lokal, ta den ut av køen.
-        //
-        // Når serveren faktisk vinner, avgjør `conflictRecordFor` om
-        // overskrivingen fortjener et varsel — samme regel som realtime-mergen
-        // bruker, én definisjon (#1611).
         if (reply === 'server-wins' && row) {
-          const conflict = conflictRecordFor({
-            existing: score,
-            incomingStrokes: row.strokes,
-            currentUserId,
-          });
-          if (conflict) await putConflict(txn, conflict);
+          if (conflict && conflict !== 'other-team') await putConflict(txn, conflict);
 
           await putScore(txn, {
             ...current,
@@ -260,10 +273,14 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
             // #939: hold putts i takt med den vinnende server-raden, ellers
             // ville en senere lokal endring merget et foreldet putte-tall.
             putts: row.putts ?? null,
-            enteredBy: row.entered_by,
+            enteredBy: row.entered_by ?? current.enteredBy,
             clientUpdatedAt: row.client_updated_at,
             serverUpdatedAt: row.updated_at,
           });
+          if (conflict === 'other-team') {
+            await markQueueAbandoned(txn, item.id, quarantined(item, REFUSED_WRITE_ERROR));
+            return 'abandoned' as const;
+          }
           await deleteQueueItem(txn, item.id);
           return 'server-wins' as const;
         }
@@ -276,6 +293,8 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
       if (outcome === 'edited-mid-flight') continue;
       if (outcome === 'applied') pushed++;
       else if (outcome === 'server-wins') rejected++;
+      else if (outcome === 'abandoned') abandoned++;
+      if (outcome === 'server-wins' || outcome === 'abandoned') announceStrokeReplaced(score.gameId);
     }
 
     const tee = networkDown ? EMPTY_TEE : await drainTeeShots(teeShotQueue, currentUserId);
@@ -439,13 +458,15 @@ async function markTeeShotItemIfUnchanged(
  * - Ellers: lokal rad ← serverens rad (eller slettet når serveren ikke har
  *   noen), og elementet settes i karantene med `lastError`. Ingen konfliktpost;
  *   karantenebanneret er varselet.
+ * - #3174: låst fordi leserens eget lag har levert (`isTeamDelivery`, `isOwnTeam`):
+ *   elementet går ut av køen, og varselet er en konfliktpost som sier det.
  */
 async function settleLockedRefusal(
   item: SyncQueueItem,
   score: LocalScore,
   lastError: string,
   currentUserId: string | null,
-): Promise<'abandoned' | 'errored' | 'edited-mid-flight'> {
+): Promise<'abandoned' | 'server-wins' | 'errored' | 'edited-mid-flight'> {
   const keepForRetry = async () => {
     const marked = await markScoreItemIfUnchanged(item, score, {
       attemptCount: item.attemptCount + 1,
@@ -465,21 +486,26 @@ async function settleLockedRefusal(
   // bekreftet (`isConfirmedLock`); et avslag som ikke er en lås (enheten fører
   // kanskje ikke lenger for en makker), lar det usendte slaget stå, «ikke
   // sendt», og prøver igjen.
-  {
-    try {
-      const { data, error } = await supabase
-        .from('game_players')
-        .select(LOCK_STATE_COLUMNS)
-        .eq('game_id', score.gameId)
-        .eq('user_id', score.userId)
-        .maybeSingle();
-      if (error || !isConfirmedLock(data as LockStateRow | null)) return keepForRetry();
-    } catch {
-      return keepForRetry();
-    }
+  let teamDelivered: boolean;
+  try {
+    const { data, error } = await supabase
+      .from('game_players')
+      .select(LOCK_STATE_COLUMNS)
+      .eq('game_id', score.gameId)
+      .eq('user_id', score.userId)
+      .maybeSingle();
+    const lock = data as LockStateRow | null;
+    if (error || !isConfirmedLock(lock)) return keepForRetry();
+    teamDelivered = isTeamDelivery(lock, score.holeNumber) && (await isOwnTeam(supabase, score, currentUserId));
+  } catch {
+    return keepForRetry();
   }
+  // #3174: gjøres opp som et slag laglåsen avviste (0279).
+  const teamNotice = teamDelivered
+    ? noticeForTeamDelivery({ existing: score, incomingStrokes: serverRow?.strokes ?? null, currentUserId })
+    : null;
 
-  return withTxn(async (txn) => {
+  const settled = await withTxn(async (txn) => {
     const current = await getScore(txn, item.scoreId);
     if (!current || current.clientUpdatedAt !== score.clientUpdatedAt) {
       return 'edited-mid-flight' as const;
@@ -496,13 +522,21 @@ async function settleLockedRefusal(
     } else {
       await deleteScore(txn, item.scoreId);
     }
-    await markQueueAbandoned(txn, item.id, {
-      attemptCount: item.attemptCount + 1,
-      lastError,
-      abandonedAt: new Date().toISOString(),
-    });
+    if (teamDelivered) {
+      if (teamNotice) await putConflict(txn, teamNotice);
+      await deleteQueueItem(txn, item.id);
+      return 'server-wins' as const;
+    }
+    await markQueueAbandoned(txn, item.id, quarantined(item, lastError));
     return 'abandoned' as const;
   });
+  if (settled !== 'edited-mid-flight') announceStrokeReplaced(score.gameId);
+  return settled;
+}
+
+/** Køelementet etter et avslag som er gjort opp: det står bare for varselet. */
+function quarantined(item: SyncQueueItem, lastError: string) {
+  return { attemptCount: item.attemptCount + 1, lastError, abandonedAt: new Date().toISOString() };
 }
 
 /**

@@ -1,3 +1,6 @@
+import { teamDeliveredAt } from '@/lib/games/teamDelivered';
+import { cardModeOf, modeCollapsesToTeamCard, type GameMode } from '@/lib/scoring/modes/types';
+
 /**
  * Opus review of p18 (audit 20.11): is a refused write POSITIVELY the locked
  * case? Shared by the web drain (`lib/sync/syncWorker.ts`) and the app drain
@@ -14,16 +17,32 @@
  */
 
 /** The `game_players` select the drain reads to confirm a lock. */
-export const LOCK_STATE_COLUMNS = 'submitted_at, withdrawn_at, games(status)';
+export const LOCK_STATE_COLUMNS =
+  'submitted_at, withdrawn_at, team_number, games(status, game_mode, mode_config)';
 
 export interface LockStateRow {
   submitted_at: string | null;
   withdrawn_at: string | null;
-  games: { status: string } | null;
+  team_number: number | null;
+  games: { status: string; game_mode: GameMode; mode_config: unknown } | null;
 }
 
-export function isConfirmedLock(row: LockStateRow | null | undefined): boolean {
+export function isConfirmedLock(row: LockStateRow | null | undefined): row is LockStateRow {
   if (!row) return false;
   if (row.submitted_at != null || row.withdrawn_at != null) return true;
   return row.games != null && row.games.status !== 'active';
+}
+
+/**
+ * #3174: did a delivery lock the team's strokes? On a hole with a shared ball they
+ * are on one player's row, and that player's own card refuses before 0279 does.
+ * Whose team it is, is `isOwnTeam`'s question.
+ */
+export function isTeamDelivery(row: LockStateRow, holeNumber: number): boolean {
+  return (
+    row.games?.status === 'active' &&
+    row.team_number != null &&
+    teamDeliveredAt([row]) != null &&
+    modeCollapsesToTeamCard(cardModeOf(row.games.game_mode, row.games.mode_config), holeNumber)
+  );
 }

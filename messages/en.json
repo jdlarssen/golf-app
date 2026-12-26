@@ -7936,8 +7936,10 @@
     }
   },
   "SyncBanner": {
-    "conflictNotice": "Hole {holeNumber} was changed by another player. The most recent value now applies.",
-    "conflictNoticeMarker": "Hole {holeNumber}: the score you kept for another player was changed. The most recent value applies.",
+    "conflictNotice": "{count, plural, one {Hole {holes} was} other {Holes {holes} were}} changed by another player. The most recent value now applies.",
+    "conflictNoticeMarker": "{count, plural, one {Hole} other {Holes}} {holes}: the score you kept for another player was changed. The most recent value applies.",
+    "conflictNoticeTeamDelivered": "{count, plural, one {Hole} other {Holes}} {holes}: the team has submitted, so the change was not saved. If you have a card of your own that is not submitted, you still need to submit it.",
+    "conflictTeamDeliveredHint": "The team has submitted, so the change was not saved. If you have a card of your own that is not submitted, you still need to submit it.",
     "conflictDismiss": "OK",
     "errorNetwork": "Lost the network connection",
     "errorAuth": "Your session has expired — log in again",
@@ -8113,6 +8115,7 @@
     "notSavedBody": "The card is locked.",
     "allHolesTitle": "All 18 holes are scored",
     "missingTitle": "{count, plural, one {# hole is not scored} other {# holes are not scored}}",
+    "missingHoles": "{count, plural, one {Hole {holes} has strokes missing.} other {Holes {holes} have strokes missing.}}",
     "missingBody": "{count, plural, one {Hole {holes} has strokes missing. If you deliver now, it counts as not played.} other {Holes {holes} have strokes missing. If you deliver now, they count as not played.}}",
     "checkBody": "Check the strokes before you deliver. A delivered card is locked.",
     "ownDeliveryBody": "Each player delivers their own card in the app.",
@@ -8124,6 +8127,7 @@
     "deliverMany": "Deliver the guests’ cards",
     "delivering": "Delivering …",
     "deliverFailed": "The card was not delivered. Check your connection and try again.",
+    "deliverRefused": "The card is not delivered yet, because the numbers above have changed. Check them and deliver again.",
     "backToHoles": "Look through the holes again",
     "notStartedTitle": "The round has not started",
     "notStartedWhen": "{cup} starts {day} at {time}.",

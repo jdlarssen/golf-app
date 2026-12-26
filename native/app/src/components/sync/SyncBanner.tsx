@@ -5,9 +5,11 @@
 // men den eneste flaten som leste dem var Sync-laben, som bare finnes i
 // staging-bygget. Et slag som aldri kom fram var dermed usynlig for spilleren.
 // Dette er speilet av webbens `components/sync/SyncBanner.tsx` i den scopede
-// formen (ett spill): hullene navngis, feilteksten vises, «Prøv igjen» drainer,
-// og «Fjern varselet» spør først. Er all karantene låste avslag (#2211), sier
-// varselet hvorfor og fjernes uten å spørre. Konfliktvarslene avvises ett og ett.
+// formen: hullene i runden på skjermen navngis, feilteksten vises, «Prøv igjen»
+// drainer, og «Fjern varselet» spør først. Er all karantene låste avslag (#2211),
+// sier varselet hvorfor og fjernes uten å spørre. Konfliktvarslene samles per runde
+// og grunn, og OK fjerner hele gruppa. Fra andre runder tas av konfliktvarslene bare
+// med slag som kom etter at laget hadde levert, som et antall med samme grunn (#3174).
 //
 // Oppsummeringen er webbens egen (`lib/sync/quarantineSummary.ts`) — én regel
 // for hvilke hull som står fast, ett hjem. Aldri gatet på `isStagingBuild()`.
@@ -17,6 +19,7 @@ import { Tap } from '../Tap';
 import { isActiveForGame } from '../../../../../lib/sync/queueScope';
 import { summarizeQuarantine } from '../../../../../lib/sync/quarantineSummary';
 import { isLockedCardError } from '../../../../../lib/sync/classifyError';
+import { groupConflicts } from '../../../../../lib/sync/conflictGroups';
 import {
   deleteConflict,
   deleteQueueItem,
@@ -115,7 +118,9 @@ export function SyncBanner({ gameId }: { gameId: string }) {
   const abandoned = shown.filter((i) => i.abandonedAt != null);
   const active = queue.filter((i) => isActiveForGame(i, gameId));
 
-  if (abandoned.length === 0 && conflicts.length === 0) return null;
+  const conflictGroups = groupConflicts(conflicts, gameId);
+
+  if (abandoned.length === 0 && conflictGroups.length === 0) return null;
 
   const retry = async () => {
     if (retrying) return;
@@ -175,9 +180,11 @@ export function SyncBanner({ gameId }: { gameId: string }) {
     ]);
   };
 
-  const dismissConflict = async (id: string) => {
+  const dismissConflicts = async (ids: string[]) => {
     try {
-      await withTxn((txn) => deleteConflict(txn, id));
+      await withTxn(async (txn) => {
+        for (const id of ids) await deleteConflict(txn, id);
+      });
     } catch {
       // Som over: varselet blir stående.
     }
@@ -255,18 +262,20 @@ export function SyncBanner({ gameId }: { gameId: string }) {
           </View>
         </View>
       )}
-      {conflicts.map((conflict) => (
+      {conflictGroups.map((group) => (
         <View
-          key={conflict.id}
+          key={`${group.gameId}:${group.reason}`}
           style={[styles.box, styles.row, edge, { borderColor: colors.border, backgroundColor: colors.surface }]}
           testID="conflict-notice"
         >
           <Text style={[styles.message, styles.flex, { color: colors.text }]}>
-            {conflictText(conflict.holeNumber, conflict.forOwnScore)}
+            {group.gameId === gameId
+              ? conflictText(group)
+              : `${quarantineOtherGameText(group.ids.length)} ${SYNC_BANNER_TEXT.conflictTeamDeliveredHint}`}
           </Text>
           <Tap
             accessibilityRole="button"
-            onPress={() => void dismissConflict(conflict.id)}
+            onPress={() => void dismissConflicts(group.ids)}
             style={[styles.action, edge, { borderColor: colors.text }]}
             testID="conflict-dismiss"
           >

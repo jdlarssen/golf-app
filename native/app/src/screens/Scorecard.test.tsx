@@ -166,6 +166,7 @@ const mockState: {
   queue: Promise<unknown[]>;
   scores: unknown[];
   teeShots: unknown[];
+  conflicts: unknown[];
   teeShotQueue: unknown[];
   /** K11-3: siste tømming som ble ferdig, slik `getLastDrain` svarer. */
   lastDrain: { at: string } | null;
@@ -174,6 +175,7 @@ const mockState: {
   queue: Promise.resolve([]),
   scores: [],
   teeShots: [],
+  conflicts: [],
   teeShotQueue: [],
   lastDrain: null,
 };
@@ -214,6 +216,7 @@ jest.mock('../data/db', () => ({
   // #2580: utslagskøen leses ved siden av slagkøen.
   listTeeShotQueue: jest.fn(async () => mockState.teeShotQueue),
   listTeeShotsForGame: jest.fn(async () => mockState.teeShots),
+  listConflictsForGame: jest.fn(async () => mockState.conflicts),
   // #2751: et utslagsvalg i køen. Kortet skal ikke lese det.
   listPendingTeeStarters: jest.fn(async () => [
     { gameId: 'game-1', teamNumber: 1, teeStarterId: 'me', pending: true, attemptCount: 0 },
@@ -451,6 +454,7 @@ describe('Scorecard', () => {
     mockState.queue = Promise.resolve([]);
     mockState.scores = [];
     mockState.teeShots = [];
+    mockState.conflicts = [];
     mockState.teeShotQueue = [];
     mockState.lastDrain = null;
   });
@@ -839,6 +843,217 @@ describe('Scorecard', () => {
 
       expect(screen.getByTestId('queue-guard')).toBeTruthy();
       expect(screen.getByTestId('submit-team-card')).toBeDisabled();
+    });
+  });
+
+  // #3174: makkeren leverte mens telefonen var uten nett. Databasen avviser slagene i
+  // køen, og hullene blir tomme. Leveringen må se det før den åpner.
+  describe('køen byttet ut slag på kortet', () => {
+    // Lagets slag ligger på kapteinens rad, og kapteinen er makkeren.
+    const strokes = (holes: number) =>
+      Array.from({ length: holes }, (_, i) => ({
+        id: `${GAME_ID}:makker:${i + 1}`, gameId: GAME_ID, userId: 'makker', holeNumber: i + 1, strokes: 4, putts: null,
+        enteredBy: 'me', clientUpdatedAt: '2026-09-01T10:00:00.000Z', serverUpdatedAt: null,
+      }));
+    const waiting = { id: `${GAME_ID}:makker:14`, scoreId: `${GAME_ID}:makker:14`, attemptCount: 0, lastError: null, createdAt: '2026-09-01T10:00:00.000Z', abandonedAt: null };
+
+    it('leveringen åpner først når kortet er lest på nytt, og spør om hullene uten slag', async () => {
+      const { Alert } = require('react-native');
+      const { listScoresForGame } = require('../data/db') as { listScoresForGame: jest.Mock };
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      mockState.scores = strokes(18);
+      mockState.queue = Promise.resolve([waiting]);
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('queue-guard')).toBeTruthy());
+
+      // Køen er tom, men kortet er ikke lest på nytt ennå.
+      let read!: (rows: unknown[]) => void;
+      listScoresForGame.mockImplementation(() => new Promise((resolve) => (read = resolve)));
+      const before = listScoresForGame.mock.calls.length;
+      mockState.queue = Promise.resolve([]);
+      await waitFor(() => expect(listScoresForGame.mock.calls.length).toBeGreaterThan(before), { timeout: 4000 });
+      expect(screen.getByTestId('submit-team-card')).toBeDisabled();
+
+      listScoresForGame.mockImplementation(async () => mockState.scores);
+      mockState.scores = strokes(13);
+      await act(async () => read(mockState.scores));
+      await waitFor(() => expect(screen.getByTestId('submit-team-card')).toBeEnabled(), { timeout: 4000 });
+      await fireEvent.press(screen.getByTestId('submit-team-card'));
+      expect(alert.mock.calls[0]![1]).toContain('5 hull står uten slag');
+      alert.mockRestore();
+    });
+
+    it('beskjeden fra køen gir ny lesing med en gang', async () => {
+      const { announceStrokeReplaced } = require('../data/strokeReplaced') as typeof import('../data/strokeReplaced');
+      const { listScoresForGame } = require('../data/db') as { listScoresForGame: jest.Mock };
+      mockState.scores = strokes(18);
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('submit-team-card')).toBeEnabled());
+      const reads = () => listScoresForGame.mock.calls.length;
+      const before = reads();
+      await act(async () => announceStrokeReplaced('et-annet-spill'));
+      expect(reads()).toBe(before);
+      await act(async () => announceStrokeReplaced(GAME_ID));
+      expect(reads()).toBe(before + 1);
+    });
+
+    // Som på hullsiden: ellers viser kortet seg som åpent når makkeren har levert.
+    it('beskjeden fra køen henter også hvem som har levert', async () => {
+      const { announceStrokeReplaced } = require('../data/strokeReplaced') as typeof import('../data/strokeReplaced');
+      mockState.scores = strokes(18);
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('submit-team-card')).toBeEnabled());
+      mockState.bundle = {
+        ...mockBundle,
+        players: mockBundle.players.map((player) => ({ ...player, submittedAt: '2026-09-01T12:32:00.000Z' })),
+      };
+      await act(async () => announceStrokeReplaced('et-annet-spill'));
+      expect(screen.getByTestId('submit-team-card')).toBeTruthy();
+      await act(async () => announceStrokeReplaced(GAME_ID));
+      await waitFor(() => expect(screen.queryByTestId('submit-team-card')).toBeNull());
+    });
+
+    // Varselet står øverst på kortet, og knappen nederst. Bundelen er hentet kl. 10.00.
+    const LOCKED_TEXT = /^Hull 14 og 15: Laget har levert, så endringen kom ikke med\..*\n\n5 hull står uten slag/s;
+    const PLAIN_TEXT = /^5 hull står uten slag/;
+    it.each([
+      ['hullene som ble tomme etter at bundelen ble hentet', [14, 15], '10:05', false, LOCKED_TEXT],
+      ['makkeren er fortsatt levert, og mitt eget kort er åpent', [14, 15], '09:55', true, LOCKED_TEXT],
+      ['ikke etter at lagets kort er åpnet igjen', [14, 15], '09:55', false, PLAIN_TEXT],
+      ['ikke et hull som har et tall', [3], '10:05', false, PLAIN_TEXT],
+    ])('spørsmålet under «Lever» sier hvorfor: %s', async (_label, holes, at, mateDelivered, text) => {
+      const { Alert } = require('react-native');
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      if (mateDelivered) {
+        mockState.bundle = {
+          ...mockBundle,
+          game: {
+            ...mockBundle.game,
+            gameMode: 'patsome',
+            modeConfig: { kind: 'patsome', team_size: 2, teams_count: 2, patsome_scoring: 'net' },
+          },
+          players: mockBundle.players.map((player) =>
+            player.userId === 'makker' ? { ...player, submittedAt: '2026-09-01T09:50:00.000Z' } : player,
+          ),
+        };
+      }
+      mockState.scores = strokes(13).map((row) =>
+        mateDelivered && row.holeNumber < 7 ? { ...row, id: `${GAME_ID}:me:${row.holeNumber}`, userId: 'me' } : row,
+      );
+      mockState.conflicts = holes.map((holeNumber) => ({
+        id: `c${holeNumber}`, gameId: GAME_ID, userId: 'makker', holeNumber, teamDelivered: true, forOwnScore: false,
+        resolvedAt: `2026-09-01T${at}:00.000Z`,
+      }));
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      const button = () => screen.getByTestId(mateDelivered ? 'submit-scorecard' : 'submit-team-card');
+      // Straks knappen åpner, uten å vente på varselet.
+      await waitFor(() => expect(button()).toBeEnabled());
+      await fireEvent.press(button());
+      expect(alert.mock.calls[0]![1]).toMatch(text);
+      alert.mockRestore();
+    });
+
+    // Rundekortet sier i `modeConfig` hvilke hull laget deler.
+    it.each([
+      ['på et hull laget deler: fortsatt sperret', 17, false],
+      ['på makkerens egen ball: knappen åpner', 3, true],
+    ])('rundekort, et avslag på makkerens rad %s', async (_label, hole, opens) => {
+      (drainQueue as jest.Mock).mockImplementation(async () => {
+        mockState.lastDrain = { at: new Date().toISOString() };
+      });
+      mockState.bundle = {
+        ...mockBundle,
+        game: {
+          ...mockBundle.game,
+          gameMode: 'solo_strokeplay',
+          modeConfig: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 17, to: 18, format: 'foursomes_matchplay' }] },
+        },
+      };
+      mockState.scores = strokes(18).map((row) => ({ ...row, id: `${GAME_ID}:me:${row.holeNumber}`, userId: 'me' }));
+      mockState.queue = Promise.resolve([
+        { ...waiting, id: `${GAME_ID}:makker:${hole}`, scoreId: `${GAME_ID}:makker:${hole}`, attemptCount: 1, lastError: REFUSED_WRITE_ERROR },
+      ]);
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(mockState.lastDrain).not.toBeNull());
+      if (opens) {
+        await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled(), { timeout: 4000 });
+      } else {
+        await act(async () => {});
+        await act(async () => {});
+        expect(screen.getByTestId('submit-scorecard')).toBeDisabled();
+      }
+      (drainQueue as jest.Mock).mockImplementation(async () => undefined);
+    });
+
+    it('feiler lesingen, er leveringen stengt til en ny lesing lykkes', async () => {
+      const { listScoresForGame } = require('../data/db') as { listScoresForGame: jest.Mock };
+      const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      mockState.scores = strokes(18);
+      mockState.queue = Promise.resolve([waiting]);
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('queue-guard')).toBeTruthy());
+
+      listScoresForGame.mockImplementation(async () => {
+        throw new Error('database is locked');
+      });
+      const failed = () => logged.mock.calls.filter(([text]) => String(text).includes('useLocalScores')).length;
+      mockState.queue = Promise.resolve([]);
+      await waitFor(() => expect(failed()).toBeGreaterThan(0), { timeout: 4000 });
+      await act(async () => {});
+      expect(screen.getByTestId('submit-team-card')).toBeDisabled();
+
+      listScoresForGame.mockImplementation(async () => mockState.scores);
+      await waitFor(() => expect(screen.getByTestId('submit-team-card')).toBeEnabled(), { timeout: 4000 });
+      logged.mockRestore();
+    });
+
+    // I patsome leverer hver spiller sitt eget kort. Makkeren har levert og eier lagets
+    // rad, så låsen avviste slaget, men det er ikke gjort opp ennå.
+    it('patsome: mitt åpne kort venter på lagets avviste slag, og spør så om hullene som ble tomme', async () => {
+      const { Alert } = require('react-native');
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      (drainQueue as jest.Mock).mockImplementation(async () => {
+        mockState.lastDrain = { at: new Date().toISOString() };
+      });
+      mockState.bundle = {
+        ...mockBundle,
+        game: {
+          ...mockBundle.game,
+          gameMode: 'patsome',
+          modeConfig: { kind: 'patsome', team_size: 2, teams_count: 2, patsome_scoring: 'net' },
+        },
+        players: mockBundle.players.map((player) =>
+          player.userId === 'makker' ? { ...player, submittedAt: '2026-09-01T12:32:00.000Z' } : player,
+        ),
+      };
+      const rows = (holes: number) =>
+        strokes(holes).map((row) => (row.holeNumber < 7 ? { ...row, id: `${GAME_ID}:me:${row.holeNumber}`, userId: 'me' } : row));
+      mockState.scores = rows(18);
+      mockState.queue = Promise.resolve([{ ...waiting, attemptCount: 1, lastError: REFUSED_WRITE_ERROR }]);
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(mockState.lastDrain).not.toBeNull());
+      await act(async () => {});
+      await act(async () => {});
+      expect(screen.getByTestId('queue-guard')).toBeTruthy();
+      expect(screen.getByTestId('submit-scorecard')).toBeDisabled();
+
+      mockState.scores = rows(13);
+      mockState.queue = Promise.resolve([]);
+      await waitFor(() => expect(screen.getByTestId('submit-scorecard')).toBeEnabled(), { timeout: 4000 });
+      await fireEvent.press(screen.getByTestId('submit-scorecard'));
+      expect(alert.mock.calls[0]![1]).toContain('5 hull står uten slag');
+      alert.mockRestore();
+      (drainQueue as jest.Mock).mockImplementation(async () => undefined);
+    });
+
+    it.each([
+      ['lagkort', mockBundle],
+      ['eget kort', mockRevealBundle],
+    ])('varselet om hvorfor slagene er borte, står på kortet: %s', async (_label, bundle) => {
+      mockState.bundle = bundle;
+      mockState.conflicts = [{ id: 'c', gameId: bundle.game.id, userId: 'makker', holeNumber: 14, teamDelivered: true, forOwnScore: false }];
+      await render(scorecardElement(bundle.game.id, jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('conflict-notice')).toBeTruthy());
     });
   });
 

@@ -29,12 +29,15 @@ const card: LinkCard = {
 };
 
 let answer: LinkState | 'offline';
+/** What the server says when the guest's card is sent in. */
+let onDeliver: () => Response;
 
 beforeEach(() => {
   window.localStorage.clear();
   window.location.hash = `#${'k'.repeat(27)}`;
   vi.stubGlobal('fetch', (path: string, init: RequestInit) => {
     if (answer === 'offline') return Promise.reject(new TypeError('Failed to fetch'));
+    if (path.endsWith('/lever')) return Promise.resolve(onDeliver());
     if (!path.endsWith('/slag')) {
       return Promise.resolve(
         new Response(JSON.stringify(answer), { status: answer.state === 'link_off' ? 404 : 200 }),
@@ -87,6 +90,17 @@ it('enters par first, locks a delivered card, and delivers for the guest only', 
   for (let hole = 1; hole <= 18; hole++) fireEvent.click(next());
   expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Even');
   expect(screen.getAllByRole('button')[0]).toHaveTextContent('Even');
+});
+
+it.each([
+  ['a guest can deliver', false, 2],
+  ['the guest has delivered, and a player with an account has holes left', true, 1],
+])('%s: what a delivery does is said only while there is a card to deliver', async (_, delivered, sentences) => {
+  await open({ state: 'active', card: { ...card, players: [player('Selma', false, false), player('Even', true, delivered)] } });
+  for (let hole = 1; hole <= 18; hole++) fireEvent.click(screen.getAllByRole('button').at(-1)!);
+  const missing = screen.getByRole('heading').nextElementSibling!.textContent!;
+  expect(missing).toMatch(/^Hull 1, 2,.* og 18 mangler slag\./);
+  expect(missing.match(/\./g)).toHaveLength(sentences);
 });
 
 it('stays on the hole when its last player gets a number', async () => {
@@ -144,4 +158,26 @@ it('one row per team where the team shares a ball, and says when it stops', asyn
   for (let hole = 4; hole <= 18; hole++) next();
   const sum = (name: string) => rows().find((row) => row.textContent!.startsWith(name))!.lastElementChild!.textContent;
   expect([sum('Selma'), sum('Aksel'), sum('Tuva')]).toEqual(['4', '4', '0']);
+});
+
+it.each([
+  ['nobody has delivered: says the card is not in', false],
+  ['another phone just delivered it: says nothing', true],
+])('a delivery that did not go through, %s', async (_label, deliveredElsewhere) => {
+  const strokes = Object.fromEntries(
+    pars.map((par: number, i) => [i + 1, { strokes: par, at: '2027-05-08T10:00:00.000Z' }]),
+  );
+  const full = (delivered: boolean): LinkCard => ({ ...card, players: [{ ...player('Even', true, delivered), strokes }] });
+  onDeliver = () => {
+    answer = { state: 'active', card: full(deliveredElsewhere) };
+    return new Response(JSON.stringify(answer), { status: 409 });
+  };
+  await open({ state: 'active', card: full(false) });
+  const alert = screen.getByRole('alert');
+  expect(alert).toBeEmptyDOMElement();
+  await act(async () => {
+    fireEvent.click(screen.getAllByRole('button')[0]!);
+  });
+  if (deliveredElsewhere) expect(alert).toBeEmptyDOMElement();
+  else expect(alert).not.toBeEmptyDOMElement();
 });

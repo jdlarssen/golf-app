@@ -13,11 +13,15 @@ vi.mock('./holeLiveQueries', () => ({
   useMyScoredHoles: vi.fn(),
   useSiblingScoredHoles: vi.fn(),
   usePendingSyncCount: vi.fn(),
+  useLastDeliveredRefusal: vi.fn(() => ''),
   // #2580: the tee-shot picker's rows (empty: nobody picked yet) and the
   // choices the sync gave up (none).
   useTeamTeeShots: vi.fn(() => []),
   useGivenUpTeeShotCount: vi.fn(() => 0),
 }));
+
+// When it refreshes is tested in TeeShotPicker.test.tsx.
+vi.mock('./useRefreshOnRise', () => ({ useRefreshOnRise: vi.fn() }));
 
 // #1611: the hole seed now goes through the shared server->local merge, which
 // runs inside a real Dexie transaction. Mocked at the module boundary like
@@ -94,10 +98,12 @@ import { drainQueue } from '@/lib/sync/syncWorker';
 import { HoleClient, type HoleClientProps, ONBOARDING_KEY } from './HoleClient';
 import {
   useHoleCards,
+  useLastDeliveredRefusal,
   useMyScoredHoles,
   usePendingSyncCount,
   useSiblingScoredHoles,
 } from './holeLiveQueries';
+import { useRefreshOnRise } from './useRefreshOnRise';
 
 const writeScoreMock = writeScore as unknown as Mock;
 const drainQueueMock = drainQueue as unknown as Mock;
@@ -1177,4 +1183,13 @@ describe('HoleClient — side contest rows (#2283)', () => {
       'side-contest-longest_drive',
     ]);
   });
+});
+
+// #3174: the server rendered which cards are in. A stroke refused because the
+// team has delivered means the page is behind, and its buttons still look open.
+it('reads the page again when the queue replaced a stroke because the team delivered', () => {
+  const notice = vi.mocked(useLastDeliveredRefusal).mockReturnValue('2026-12-25T10:00:00.000Z');
+  render(<HoleClient {...baseProps()} />);
+  expect(useRefreshOnRise).toHaveBeenCalledWith('2026-12-25T10:00:00.000Z');
+  notice.mockReturnValue('');
 });
