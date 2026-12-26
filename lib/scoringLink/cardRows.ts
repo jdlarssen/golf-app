@@ -14,6 +14,8 @@ export type CardRow = {
   isGuest: boolean;
   /** Locked: the player, or somebody on the team, has delivered. */
   delivered: boolean;
+  /** The player, or everybody on the team, has delivered: nobody is asked for a stroke. */
+  finished: boolean;
   par: number;
 };
 
@@ -36,6 +38,7 @@ export function rowsOn(card: LinkCard, hole: number): CardRow[] {
       teamName: null,
       isGuest: player.isGuest,
       delivered: player.delivered,
+      finished: player.delivered,
       par: player.pars[hole - 1]!,
     }));
   }
@@ -49,6 +52,7 @@ export function rowsOn(card: LinkCard, hole: number): CardRow[] {
       teamName: team.name,
       isGuest: false,
       delivered: members.some((player) => player.delivered),
+      finished: members.every((player) => player.delivered),
       par: owner.pars[hole - 1]!,
     };
   });
