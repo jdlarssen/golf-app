@@ -215,6 +215,9 @@ export function wizardDraftStorageKey(userId: string, pathname: string): string 
  * modus og bane, en klubb-dyplenke (`?klubb=…`) scoper spillet. Uten denne
  * sjekken ville et utkast fra et vanlig besøk overstyre nettopp det låste
  * formatet cup-lenken kom for å sette.
+ *
+ * `prefillSource` skiller to lenker med samme format, som revansje på to runder. Den
+ * legges bare til når den finnes, så utkast fra andre besøk gjelder fortsatt.
  */
 export function wizardDraftContext(input: {
   initialIntent?: Intent;
@@ -223,6 +226,7 @@ export function wizardDraftContext(input: {
     'tournament_id' | 'game_mode' | 'lock_game_mode' | 'group_id'
   >;
   defaultGroupId?: string;
+  prefillSource?: string;
 }): string {
   const iv = input.initialValues;
   return [
@@ -231,6 +235,7 @@ export function wizardDraftContext(input: {
     iv?.game_mode ?? '',
     iv?.lock_game_mode ? '1' : '',
     iv?.group_id ?? input.defaultGroupId ?? '',
+    ...(input.prefillSource ? [input.prefillSource] : []),
   ].join('|');
 }
 

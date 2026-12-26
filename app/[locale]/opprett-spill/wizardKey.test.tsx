@@ -18,6 +18,7 @@ vi.mock('@/lib/games/getGameWithPlayers', () => ({
 vi.mock('next-intl/server', () => ({ getLocale: async () => 'no', getTranslations: async () => (key: string) => key }));
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => state.client }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => state.client }));
+vi.mock('@/lib/formats/getFormatsForIntent', () => ({ getFormatsForIntent: async () => [{ slug: 'wolf' }] }));
 vi.mock('@/lib/admin/auth', () => ({ getRoleContext: async () => ({ isAdmin: true }) }));
 vi.mock('@/lib/wizard/getWizardMountData', () => ({
   getOrganiserWizardMountData: async () => ({}),
@@ -78,4 +79,19 @@ it.each(['fra', 'sist'])('?%s=: a lookup that fails on the way does not start th
   const second = await open();
   expect(second.props.initialIntent).toBeUndefined();
   expect(second.key).toBe(first.key);
+});
+
+it('the wizard is told which round or suggestion filled it in', async () => {
+  const other = COURSE.replaceAll('1', '2');
+  const sourceOf = async (search: Record<string, string>) =>
+    (await findMount(await OpprettSpillPage({ searchParams: Promise.resolve(search) }), GameWizard, 'GameFormBody'))!.props.prefillSource;
+  expect(await sourceOf({ fra: COURSE })).toBe(COURSE);
+  expect(await sourceOf({ sist: other })).toBe(other);
+  // The same round by the other door is the same draft.
+  expect(await sourceOf({ sist: COURSE })).toBe(COURSE);
+  expect(await sourceOf({ step: '3' })).toBeUndefined();
+  expect(await sourceOf({ fra: 'abc' })).toBeUndefined();
+  const three = await sourceOf({ format: 'wolf', antall: '3' });
+  expect(three).toBeDefined();
+  expect(await sourceOf({ format: 'wolf', antall: '4' })).not.toBe(three);
 });
