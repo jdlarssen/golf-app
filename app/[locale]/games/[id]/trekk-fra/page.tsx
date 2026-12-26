@@ -74,7 +74,11 @@ export default async function TrekkFraPage({
   const t = await getTranslations('game.withdraw');
   const locale = await getLocale();
   const errorCode = first(sp.error);
-  const errorMessage = errorCode ? t(`errors.${errorCode}` as Parameters<typeof t>[0]) : undefined;
+  // `game_locked` is said below, and only while the player cannot withdraw (#3199).
+  const errorMessage =
+    errorCode && errorCode !== 'game_locked'
+      ? t(`errors.${errorCode}` as Parameters<typeof t>[0])
+      : undefined;
 
   const userId = await getProxyVerifiedUserId();
   if (!userId) redirect({ href: '/login', locale });
@@ -126,7 +130,7 @@ export default async function TrekkFraPage({
       <AppShell>
         <TopBar backHref={`/games/${id}`} backLabel={t('backToGame')} kicker={t('kicker')} />
         <Banner tone="error" testId="withdraw-locked">
-          {errorMessage}
+          {t('errors.game_locked')}
         </Banner>
       </AppShell>
     );
