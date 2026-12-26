@@ -104,6 +104,7 @@ import {
   useSiblingScoredHoles,
 } from './holeLiveQueries';
 import { useRefreshOnRise } from './useRefreshOnRise';
+import { cardModeOf } from '@/lib/scoring/modes/types';
 
 const writeScoreMock = writeScore as unknown as Mock;
 const drainQueueMock = drainQueue as unknown as Mock;
@@ -691,6 +692,54 @@ describe('HoleClient — deliver CTA for a non-captain (#1577)', () => {
     );
     const link = screen.getByRole('link', { name: 'Lever scorekort' });
     expect(link.getAttribute('href')).toBe('/games/g1/submit');
+  });
+
+  // #3174: a teammate has delivered, which locks the strokes the team shares.
+  // The player's own card is still open, and it is that card they deliver.
+  describe('a teammate has delivered, and I have not', () => {
+    const lockedCard = [{ ...teamCard[0], submitted: true }];
+    const atHole = (currentHole: number, overrides: Partial<HoleClientProps> = {}) =>
+      render(
+        <HoleClient
+          {...baseProps({
+            gameMode: 'patsome',
+            currentHole,
+            players: lockedCard,
+            myUserId: 'u-viewer',
+            myTeamNumber: 1,
+            myTeamScoreOwnerId: 'a-captain',
+            ...overrides,
+          })}
+        />,
+      );
+
+    it('patsome, hole 12 without a score: on to the next hole, with the strokes locked', () => {
+      atHole(12);
+      expect(screen.getByRole('link', { name: /Neste hull/ }).getAttribute('href')).toBe('/games/g1/holes/13');
+      expect(screen.getByTestId('flight-row')).toBeDisabled();
+    });
+
+    it('patsome, hole 18 without a score: deliver', () => {
+      atHole(18);
+      expect(screen.getByRole('link', { name: 'Lever scorekort' }).getAttribute('href')).toBe('/games/g1/submit');
+      expect(screen.getByTestId('flight-row')).toBeDisabled();
+    });
+
+    it('a round card with team ball follows the same rule', () => {
+      atHole(3, {
+        gameMode: 'solo_strokeplay',
+        cardMode: cardModeOf('solo_strokeplay', { team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] }),
+      });
+      expect(screen.getByRole('link', { name: /Neste hull/ })).toBeInTheDocument();
+    });
+
+    it.each<[string, Partial<HoleClientProps>]>([
+      ['the round is finished', { gameStatus: 'finished' }],
+      ['texas_scramble, where one delivers for the team', { gameMode: 'texas_scramble' }],
+    ])('stays closed when %s', (_name, overrides) => {
+      atHole(18, overrides);
+      expect(screen.queryByRole('link', { name: /Lever/ })).not.toBeInTheDocument();
+    });
   });
 });
 
