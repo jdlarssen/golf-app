@@ -65,6 +65,8 @@ describe('ordlyden er nettets', () => {
       button: manage.startButton,
       pending: manage.startPending,
       hint: manage.startHint,
+      // Bare i appen: en bygget runde settes opp og endres der (#3174).
+      locks: START_TEXT.locks,
       started: manage.statusMessages.started,
       matchesGenerated: manage.statusMessages.matches_generated,
     });
