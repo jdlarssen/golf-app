@@ -960,8 +960,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
 
   const publish = useCallback(async () => {
     // Dobbelttrykk-låsen står FØRST: to gjennomkjøringer samtidig ville kjempet
-    // om den samme raden.
-    if (busy || publishing.current || !draft) return;
+    // om den samme raden. Et dobbelttrykk på «Neste» i oppsettet av Byttelag treffer også hit.
+    if (busy || publishing.current || !draft || mixedLock.isNew()) return;
     // #3019: ordfilteret før skrivingen, med feltets navn (tegning 14). Linja står
     // der publiseringens andre feil står.
     const blocked = blockedWordInDraft(draft);
@@ -1007,7 +1007,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     // Bevisst utenfor `finally`: på suksess er skjermen borte, og knappen skal
     // ikke låses opp igjen på vei ut.
     setBusy(false);
-  }, [busy, draft, gameId, navigation, leaveWhenFocused]);
+  }, [busy, draft, gameId, mixedLock, navigation, leaveWhenFocused]);
 
   const stepIndex = STEPS.indexOf(step);
 
@@ -1554,7 +1554,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             eveningReminderAllowed
               ? {
                   value: eveningReminder,
-                  onChange: setEveningReminder,
+                  onChange: (on: boolean) => {
+                    if (!mixedLock.isNew()) setEveningReminder(on);
+                  },
                   preview: eveningReminderPreview(draft),
                 }
               : null

@@ -2909,6 +2909,33 @@ describe('CreateGame: Byttelag (#3209)', () => {
     expect(title()).toBe('Hull 10–18');
   });
 
+  it('et dobbelttrykk fram til eller tilbake fra «Klar?» publiserer ikke og endrer ingenting', async () => {
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
+    const again = (id: string) => fireEvent.press(screen.getByTestId(id));
+    const firstPart = () => screen.getByTestId('mixed-part-1');
+    await toPlayers(['p2', 'p3', 'p4']);
+    await press('create-next');
+    await press('mixed-template-six_six_six');
+    await press('mixed-next');
+    await press('mixed-part-1');
+    await press('mixed-save');
+    await again('mixed-shuffle');
+    expect(firstPart()).toHaveTextContent(/Jørgen og Ada mot Ola og Nina/);
+
+    await press('mixed-next');
+    await again('create-evening-reminder');
+    await again('create-publish');
+    expect(screen.getByTestId('create-evening-reminder').props.accessibilityState).toMatchObject({ checked: true });
+    expect(publishGameMock).not.toHaveBeenCalled();
+
+    await press('ready-row-setup');
+    await again('mixed-shuffle');
+    expect(firstPart()).toHaveTextContent(/Jørgen og Ada mot Ola og Nina/);
+    await press('mixed-next');
+    await press('create-publish');
+    expect(publishGameMock).toHaveBeenCalledTimes(1);
+  });
+
   it('tilbake går ett steg om gangen, og radene på «Klar?» går til oppsettet og spillerlista', async () => {
     await toPlayers(['p2', 'p3', 'p4']);
     await press('create-next');
