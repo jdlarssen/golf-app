@@ -77,6 +77,7 @@ import { TeamLink } from '../components/signup/TeamLink';
 import { TicketStub } from '../components/game/TicketStub';
 import { fetchCupIsRunning } from '../data/cupManage';
 import { backTo, openOrReturn } from '../lib/backTo';
+import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { isGameOrganiser } from '../lib/gameOrganiser';
 import { DelIcon, HakeIcon } from '../components/icons/Icons';
 import { SyncBanner } from '../components/sync/SyncBanner';
@@ -278,6 +279,9 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   useEffect(() => {
     if (!sheet.open && Platform.OS !== 'ios') moveFocusAfterSheet();
   }, [sheet.open, moveFocusAfterSheet]);
+
+  // Svaret på «Trekk meg» kan komme etter at du åpnet en annen skjerm.
+  const leaveWhenFocused = useLeaveWhenFocused(navigation);
 
   // «Regler»-flisa hopper ned til forklaringen og gir den fokus for
   // skjermleseren. Uten animasjon: det er et hopp, ikke en reise.
@@ -827,7 +831,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         gameName={game.name}
         kind={withdrawKind}
         onChanged={refresh}
-        onLeft={() => backTo(navigation, 'Home')}
+        onLeft={() => leaveWhenFocused(() => backTo(navigation, 'Home'))}
         onCup={() =>
           game.tournamentId
             ? openOrReturn(navigation, 'CupWithdraw', { cupId: game.tournamentId })

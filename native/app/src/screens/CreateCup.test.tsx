@@ -31,9 +31,17 @@ jest.mock('../components/cup/CupPlayersBody', () => ({
     return <Text testID="players-body">{`${props.cupId} ${props.notice ?? ''}`}</Text>;
   },
 }));
+const mockFocusEffects = new Set<() => void>();
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => {
-    require('react').useEffect(callback, [callback]);
+    require('react').useEffect(() => {
+      mockFocusEffects.add(callback);
+      const stop = callback() as (() => void) | undefined;
+      return () => {
+        mockFocusEffects.delete(callback);
+        stop?.();
+      };
+    }, [callback]);
   },
   usePreventRemove: (enabled: boolean, callback: (event: { data: { action: { type: string } } }) => void) => {
     mockPrevent.enabled = enabled;
@@ -72,6 +80,7 @@ async function renderWizard(params?: Record<string, unknown>) {
     replace: jest.fn(),
     dispatch: jest.fn(),
     setParams: jest.fn(),
+    isFocused: jest.fn(() => true),
     getState: () => ({
       index: 2,
       routes: [{ name: 'Home' }, { name: 'Cup', params: { cupId: 'utkast' } }, { name: 'CreateCup', params }],
@@ -299,6 +308,20 @@ describe('et utkast', () => {
     expect(saveCupSideAwards).toHaveBeenCalledWith('utkast', [{ kind: 'ctp', holeNumber: 9, points: 1, winnerCount: 2 }]);
     expect(saveCupPlan).not.toHaveBeenCalled();
     expect(navigation.replace).toHaveBeenCalledWith('CupGenerate', { cupId: 'utkast' });
+  });
+
+  it('sidepoengene lagres mens en annen skjerm ligger øverst: den blir stående, og oppsettet kommer når du er tilbake', async () => {
+    const navigation = await renderWizard({ cupId: 'utkast', only: 'awards' });
+    await touchAwards();
+    navigation.isFocused.mockReturnValue(false);
+    await next();
+    expect(saveCupSideAwards).toHaveBeenCalledTimes(1);
+    expect(navigation.replace).not.toHaveBeenCalled();
+
+    navigation.isFocused.mockReturnValue(true);
+    await act(async () => mockFocusEffects.forEach((run) => run()));
+    expect(navigation.replace).toHaveBeenCalledWith('CupGenerate', { cupId: 'utkast' });
+    expect(saveCupSideAwards).toHaveBeenCalledTimes(1);
   });
 
   it('starttiden er valgfri: slått på sendes den som UTC', async () => {
