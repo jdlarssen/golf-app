@@ -49,6 +49,17 @@ export function toTeeBoxRatings(tee: BundleTeeRatings | null | undefined): TeeBo
   };
 }
 
+/**
+ * #3174: står det en spiller på rundekortet som ikke er med i noen match? Som
+ * `playersOutsideMatches` på serveren: bare de som ikke er trukket fra runden, og
+ * en som er trukket fra matchen, er fortsatt med i den. Ikke lest: `undefined`.
+ */
+function outsideMatches({ game, players, roundMatches }: GameBundle): boolean | undefined {
+  if (!game.isRoundCard || !roundMatches) return undefined;
+  const inMatch = new Set(roundMatches.matches.flatMap((match) => match.players.map((p) => p.userId)));
+  return players.some((p) => p.withdrawnAt == null && !inMatch.has(p.userId));
+}
+
 /** Bundelen som `startBlockReason`-input. Ren, så testen kan låse den. */
 export function startBlockInput(bundle: GameBundle, pendingUserIds: string[]): StartBlockInput {
   const { game } = bundle;
@@ -61,6 +72,7 @@ export function startBlockInput(bundle: GameBundle, pendingUserIds: string[]): S
     tournamentId: game.tournamentId,
     tournamentStatus: null,
     scheduledTeeOffAt: game.scheduledTeeOffAt,
+    playerOutsideMatches: outsideMatches(bundle),
     roster: bundle.players.map((p) => ({
       userId: p.userId,
       teeGender: p.teeGender as TeeGender,
