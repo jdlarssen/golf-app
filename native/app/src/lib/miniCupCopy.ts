@@ -87,7 +87,7 @@ export const MINI_CUP_TEXT = {
     setup_order:
       '{name} {match, select, semifinal {gikk videre} other {vant}}. Alt var likt, og {name} står først i oppsettet.',
   },
-  wonCup: '{name} vant <gold>minicupen</gold>',
+  wonCup: '{name} vant <gold>sluttspillet</gold>',
   finalSummary: 'Finalen: {margin} mot {name}',
   finalSummaryLevel: 'Finalen: likt mot {name}',
   place: 'Plass',

@@ -1311,7 +1311,7 @@ describe('mini_cup — the report is about the final (#3199)', () => {
   it('winner, margin and holes of a final won on the course', () => {
     const decidedFinal = facts(miniCupRound({ finalHole10: 5 }));
     expect(decidedFinal).toMatchObject({
-      formatLabel: 'Minicup',
+      formatLabel: 'Sluttspill',
       band: 'matchplay',
       winnerName: 'Alice',
       scoredHoles: 18,
