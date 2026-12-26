@@ -26,6 +26,7 @@ import {
   type FlightPlayer,
   type OrganizerApprovalRow,
 } from '@/lib/games/flightScope';
+import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
 import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
@@ -417,6 +418,8 @@ export default async function CreatorAvsluttPage({
     );
   }
 
+  const matchesNote = await matchesFinishNote(gameId);
+
   return (
     <AppShell>
       <TopBar backHref={detailPath} kicker={t('kicker')} />
@@ -444,6 +447,7 @@ export default async function CreatorAvsluttPage({
         <TeeShotOrganizerNotice gameId={gameId} gameMode={game.game_mode} modeConfig={game.mode_config} />
         <MissingChoicesNote gameId={gameId} gameMode={game.game_mode} />
       </div>
+      {matchesNote && <p data-testid="matches-finish-note" className="mb-4 px-1 text-sm text-muted">{matchesNote}</p>}
       {body}
     </AppShell>
   );
