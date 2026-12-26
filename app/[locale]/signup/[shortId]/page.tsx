@@ -609,6 +609,7 @@ function renderBody({
         <RequestSentView
           shortId={game.short_id}
           withTeam={ownTeam != null}
+          testId="request-pending"
           waitlist={hasWaitlist && ownTeam == null}
           testLinks={testLinks}
         />

@@ -2,9 +2,11 @@
 
 > Flyttet ordrett fra CLAUDE.md (#2100). Leses før en staging-klikkrunde og før du tester noe som skriver data (`docs/agent-discipline/bindings.md` §T5/§T7).
 
-**Tørny er i ekte bruk i prod (fra 2026-06-20). Test ALDRI ved å skrive til prod.** All testing — automatisk og manuell klikk-gjennom — skjer mot `torny-staging` (Supabase-ref `snwmueecmfqqdurxedxv`). Den gamle «production-only testing»-konvensjonen er opphevet.
+**Tørny er i ekte bruk i prod (fra 2026-06-20). Test ALDRI ved å skrive til prod.** All testing som trenger en delt base, skjer mot `torny-staging` (Supabase-ref `snwmueecmfqqdurxedxv`). Testene i CI starter sin egen lokale base. Den gamle «production-only testing»-konvensjonen er opphevet.
 
-**Bruker-synlige fikser MÅ verifiseres på staging før merge** (erstatter den manuelle prod-QA-en). De automatiske portene — `tsc` + `lint` + `vitest` (pre-push + CI) pluss e2e-`@gate`-en mot staging — fanger type-/skjema-drift, testet logikk og de tre kjerne-flytene (slag→lever→godkjenn, cup-smoke, liga-smoke), men IKKE at den spesifikke fiksen oppfører seg riktig ende-til-ende. Den siste milen er en staging-klikkrunde av den berørte flyten.
+**Bruker-synlige fikser MÅ verifiseres på staging før merge** (erstatter den manuelle prod-QA-en). De automatiske portene — `tsc` + `lint` + `vitest` (pre-push + CI) pluss e2e-`@gate`-en i CI — fanger type-/skjema-drift, testet logikk og de tre kjerne-flytene (slag→lever→godkjenn, cup-smoke, liga-smoke), men IKKE at den spesifikke fiksen oppfører seg riktig ende-til-ende. Den siste milen er en staging-klikkrunde av den berørte flyten.
+
+**e2e i CI er ikke staging-bevis.** Jobben `e2e` starter sin egen lokale base med PR-ens migrasjoner og testdata fra `.github/scripts/seed-e2e.mjs`. Den er grønn selv om staging mangler migrasjonen. Kjør derfor de samme testene mot staging etter at en migrasjon er påført der, og før appen sendes til butikken: `gh workflow run ci.yml --ref <gren> -f target=staging`.
 
 **Kjør appen mot staging (oppsett ligger klart i repoet):**
 

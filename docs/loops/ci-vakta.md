@@ -65,7 +65,7 @@ så en stablet PR med konflikt mot basen sin er `CONFLICTING`, og konfliktveien
 | `baseRefName` er ikke `main` | Ikke dispatch. Stablet PR er med vilje ikke gatet før base er `main`. Gjelder også når den har konflikt mot basen sin. |
 | `mergeable` = `CONFLICTING` eller `mergeStateStatus` = `DIRTY` | Ikke dispatch. Konfliktveien (under). |
 | `mergeable` = `UNKNOWN` | Ikke dispatch. GitHub regner fortsatt. Sjekk igjen neste runde. |
-| `MERGEABLE`, base `main`, ingen kjøring for `headRefOid` | Dispatch `ci.yml` og `secret-scan.yml` (og `migrations-gate.yml` hvis PR-en rører `supabase/migrations/**`, `supabase/tests/**`, `supabase/config.toml` eller `.github/workflows/migrations-gate.yml`) med `gh workflow run <fil> --ref <headRefName>`. Med REST: `POST /repos/{owner}/{repo}/actions/workflows/<fil>/dispatches` med body `{"ref": "<headRefName>"}`, svar 204. |
+| `MERGEABLE`, base `main`, ingen kjøring for `headRefOid` | Dispatch `ci.yml` og `secret-scan.yml` (og `migrations-gate.yml` hvis PR-en rører `supabase/migrations/**`, `supabase/tests/**`, `supabase/config.toml`, `.github/actions/local-supabase/**` eller `.github/workflows/migrations-gate.yml`) med `gh workflow run <fil> --ref <headRefName>`. Med REST: `POST /repos/{owner}/{repo}/actions/workflows/<fil>/dispatches` med body `{"ref": "<headRefName>"}`, svar 204. |
 
 - Etter et base-bytte (stablet PR får base `main`) leser vakta `mergeable` på
   nytt. Base-byttet er aktiviteten `edited`, og den starter ingen kjøring av
@@ -75,16 +75,14 @@ så en stablet PR med konflikt mot basen sin er `CONFLICTING`, og konfliktveien
 - `gh workflow run --ref <gren>` kjører på grenens tips i det øyeblikket, ikke
   på `headRefOid`. Har grenen fått nye pushes siden steg 1 (#2320 fikk pushes
   mens vakta så på den), dispatcher ikke vakta. Den sjekker igjen neste runde.
-- Hver dispatch av `ci.yml` koster mer enn en vanlig PR-kjøring:
-  lifecycle-steget i `e2e`-jobben (`npm run e2e:lifecycle`) kjører bare ved
-  `workflow_dispatch` (`if: ${{ github.event_name == 'workflow_dispatch' }}`,
-  `continue-on-error: true`) og holder `e2e-staging`-køen lenger. Verste målte
-  kjøring er 6m51s, mot PR-p95 5m18s (kommentaren over `timeout-minutes` i
-  `e2e`-jobben i `ci.yml`). Andre PR-er venter i køen så lenge.
+- En dispatch av `ci.yml` uten inndata er som en PR-kjøring: `e2e` starter sin
+  egen lokale base, og ingen andre PR-er venter. Vakta sender aldri
+  `target=staging`. Den kjøringen går mot den delte testbasen, tar med
+  lifecycle-steget og holder `e2e-staging`-køen. En gren fra før #3223
+  kjører sin egen gamle `ci.yml`, og den går mot testbasen uansett.
 - Ren dokument-PR: `ci-docs-noop.yml` har ingen `workflow_dispatch`. Eneste CI
-  vakta kan dispatche er da hele `ci.yml`, med full verify, e2e mot delt
-  staging og lifecycle-steget over. Det gir riktige sjekker, men koster
-  minutter og holder køen for andre PR-er.
+  vakta kan dispatche er da hele `ci.yml`, med full verify og e2e. Det gir
+  riktige sjekker, men koster minutter.
 - En dispatchet `secret-scan.yml` skanner hele historikken, og feiler den,
   åpner den issuet «CI-vakt: secret-scan rød» (det skjer på alle kjøringer som
   ikke er `pull_request`). En rød dispatchet skanning kan være en
