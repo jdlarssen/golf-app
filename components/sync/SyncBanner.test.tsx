@@ -16,6 +16,11 @@ vi.mock('@/lib/sync/db', () => ({
     conflicts: { bulkDelete: vi.fn().mockResolvedValue(undefined) },
   },
 }));
+// The reader's own id: a refusal is only «you can no longer score» on another player's card.
+const viewer = vi.hoisted(() => ({ id: 'me' as string | null }));
+vi.mock('@/lib/sync/currentUser', () => ({
+  currentDeviceUserId: vi.fn(async () => viewer.id),
+}));
 vi.mock('@/lib/sync/syncWorker', () => ({
   drainQueue: vi
     .fn()
@@ -27,6 +32,7 @@ import {
   localDb,
   type SyncQueueItem,
   type ConflictRecord,
+  type LocalScore,
 } from '@/lib/sync/db';
 import { REFUSED_WRITE_ERROR } from '@/lib/sync/classifyError';
 import { SyncBanner } from './SyncBanner';
@@ -53,18 +59,91 @@ function qItem(
 
 // SyncBanner calls useLiveQuery twice per render, queue first, conflicts
 // second — a call-counter modulo keeps the pair stable across re-renders.
+// The strokes behind refused items are read with the item ids as deps.
 function mockDexieData(
   queue: SyncQueueItem[],
   conflicts: ConflictRecord[] = [],
+  scores: LocalScore[] = [],
 ) {
   let call = 0;
-  vi.mocked(useLiveQuery).mockImplementation(() =>
-    call++ % 2 === 0 ? queue : conflicts,
+  vi.mocked(useLiveQuery).mockImplementation((_query, deps) =>
+    deps && deps.length > 0 ? scores : call++ % 2 === 0 ? queue : conflicts,
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  viewer.id = 'me';
+});
+
+const RLS = 'new row violates row-level security policy for table "scores"';
+const PEOPLE = [
+  { userId: 'me', name: 'Per', locked: false },
+  { userId: 'ola', name: 'Ola', locked: false },
+  { userId: 'kari', name: 'Kari', locked: true },
+];
+function refused(userId: string, hole: number, over: Partial<SyncQueueItem> = {}) {
+  return qItem({ scoreId: `g1:${userId}:${hole}`, attemptCount: 2, lastError: RLS, abandonedAt: null, ...over });
+}
+function stroke(userId: string, hole: number, strokes: number | null, putts: number | null = null): LocalScore {
+  return {
+    id: `g1:${userId}:${hole}`, gameId: 'g1', userId, holeNumber: hole, strokes, putts,
+    enteredBy: 'me', clientUpdatedAt: '2026-12-26T10:00:00.000Z', serverUpdatedAt: null,
+  };
+}
+
+describe('SyncBanner: strokes the server refuses for another player', () => {
+  it('names the player, the holes and the numbers, and does not say «Du mangler tilgang»', async () => {
+    mockDexieData(
+      [refused('ola', 4), refused('ola', 5), refused('ola', 6, { lastError: null, attemptCount: 0 }), refused('ola', 7)],
+      [],
+      [stroke('ola', 4, 5), stroke('ola', 5, 4), stroke('ola', 6, 6), stroke('ola', 7, null)],
+    );
+    render(<SyncBanner gameId="g1" people={PEOPLE} />);
+
+    expect(
+      await screen.findByText('Du kan ikke lenger føre for Ola. Ikke sendt: 5 på hull 4, 4 på hull 5, 6 på hull 6 og tomt på hull 7.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Gi tallene til den som fører for Ola nå.')).toBeInTheDocument();
+    expect(screen.queryByText(/Du mangler tilgang/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Prøv igjen' })).toBeInTheDocument();
+    // Nothing to dismiss: the numbers are the only copy.
+    expect(screen.queryByRole('button', { name: 'Fjern varselet' })).toBeNull();
+    expect(localDb.syncQueue.bulkDelete).not.toHaveBeenCalled();
+  });
+
+  it('stands beside «ikke lagret» for another hole, and the rest of the queue keeps its own line', async () => {
+    mockDexieData(
+      [refused('ola', 4), qItem({ scoreId: 'g1:me:9', lastError: 'permission denied' }), refused('me', 3, { lastError: 'Load failed' })],
+      [],
+      [stroke('ola', 4, 5)],
+    );
+    render(<SyncBanner gameId="g1" people={PEOPLE} />);
+    expect(await screen.findByTestId('refused-strokes')).toHaveTextContent('Ikke sendt: 5 på hull 4.');
+    expect(screen.getByText('Hull 9 ble ikke lagret.')).toBeInTheDocument();
+  });
+
+  it('my own card, a delivered card and a signed-out phone keep the ordinary line', async () => {
+    mockDexieData([refused('me', 3), refused('kari', 4)], [], [stroke('me', 3, 4), stroke('kari', 4, 4)]);
+    const { unmount } = render(<SyncBanner gameId="g1" people={PEOPLE} />);
+    expect(await screen.findByText('Du mangler tilgang. 2 slag venter.')).toBeInTheDocument();
+    expect(screen.queryByTestId('refused-strokes')).toBeNull();
+    unmount();
+
+    viewer.id = null;
+    mockDexieData([refused('ola', 4)], [], [stroke('ola', 4, 5)]);
+    render(<SyncBanner gameId="g1" people={PEOPLE} />);
+    expect(await screen.findByText('Du mangler tilgang. 1 slag venter.')).toBeInTheDocument();
+  });
+
+  it('outside a round it says how many and links to the round, where the numbers are', async () => {
+    mockDexieData([refused('ola', 4), refused('ola', 5)], [], []);
+    render(<SyncBanner />);
+    expect(await screen.findByTestId('refused-strokes')).toHaveTextContent(
+      '2 slag er ikke sendt, for du kan ikke lenger føre for spilleren.',
+    );
+    expect(screen.getByRole('link', { name: 'Åpne runden' })).toHaveAttribute('href', '/games/g1');
+  });
 });
 
 describe('SyncBanner — karantene-varianten', () => {

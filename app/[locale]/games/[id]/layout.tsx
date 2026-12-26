@@ -3,6 +3,7 @@ import { SyncBanner } from '@/components/sync/SyncBanner';
 import { SyncBoot } from '@/components/sync/SyncBoot';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { readMinTeeShots } from '@/lib/games/teeShots';
+import { syncPeople } from '@/lib/sync/refusedStrokes';
 
 type Params = Promise<{ id: string }>;
 
@@ -38,7 +39,10 @@ export default async function GameLayout({
         />
       )}
       <SyncBoot />
-      <SyncBanner gameId={id} />
+      <SyncBanner
+        gameId={id}
+        people={gwp ? syncPeople(gwp.players.map((p) => ({ ...p, name: p.users?.name, nickname: p.users?.nickname })), gwp.game.status) : undefined}
+      />
       {children}
     </>
   );
