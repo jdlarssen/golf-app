@@ -141,6 +141,7 @@ import { backTo, openOrReturn } from '../lib/backTo';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
 import { useOnResume } from '../lib/useOnResume';
 import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
+import { usePageLock } from '../lib/pageLock';
 import {
   createFailureBelongsOnWeb,
   describeCreateGameFailure,
@@ -1004,12 +1005,13 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const leavingRef = useRef(false);
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const publishing = useRef(false);
+  const pageLock = usePageLock();
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
 
   const publish = useCallback(async () => {
     // Dobbelttrykk-låsen står FØRST: to gjennomkjøringer samtidig ville kjempet
-    // om den samme raden.
-    if (busy || publishing.current || !draft) return;
+    // om den samme raden. Et dobbelttrykk på «Neste: Klar?» treffer også hit.
+    if (busy || publishing.current || !draft || pageLock.isNew()) return;
     // #3019: ordfilteret før skrivingen, med feltets navn (tegning 14). Linja står
     // der publiseringens andre feil står.
     const isKnockout = knockoutSize !== null;
@@ -1092,7 +1094,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     // Bevisst utenfor `finally`: på suksess er skjermen borte, og knappen skal
     // ikke låses opp igjen på vei ut.
     setBusy(false);
-  }, [busy, draft, draw, eveningReminder, gameId, knockoutSize, knownPlayers, navigation, leaveWhenFocused, round2For, teeInterval]);
+  }, [busy, draft, draw, eveningReminder, gameId, knockoutSize, knownPlayers, navigation, leaveWhenFocused, pageLock, round2For, teeInterval]);
 
   const stepIndex = STEPS.indexOf(step);
 
@@ -1267,7 +1269,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const [trayHeight, setTrayHeight] = useState(0);
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [step, secondScreen]);
+    pageLock.opened();
+  }, [step, secondScreen, pageLock]);
   const clubChosen = isValidClubChoice({
     intent: intent === 'klubb' ? 'klubb' : 'kompis',
     groupId: clubId,
@@ -1627,7 +1630,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             pendingProfiles:
               (selfPending && draft.players.some((p) => p.userId === userId) ? 1 : 0) +
               othersPendingCount(draft, rosterSource, userId),
-            goTo: (target) => setStep(target),
+            goTo: (target) => {
+              if (!pageLock.isNew()) setStep(target);
+            },
             knockout:
               draw && draft.teeOffAt && knockoutSize !== null
                 ? {
@@ -1676,7 +1681,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             repeatWeeklyAllowed
               ? {
                   value: repeatWeekly,
-                  onChange: setRepeatWeekly,
+                  onChange: (on: boolean) => {
+                    if (!pageLock.isNew()) setRepeatWeekly(on);
+                  },
                   nextText: repeatWeeklyNextText(draft.teeOffAt),
                 }
               : null
@@ -1685,7 +1692,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             eveningReminderAllowed
               ? {
                   value: eveningReminder,
-                  onChange: setEveningReminder,
+                  onChange: (on: boolean) => {
+                    if (!pageLock.isNew()) setEveningReminder(on);
+                  },
                   preview: eveningReminderPreview(draw ? ballADraft(draft, draw) : draft),
                 }
               : null
