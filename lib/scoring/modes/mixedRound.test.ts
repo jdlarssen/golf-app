@@ -359,11 +359,25 @@ describe('strokes', () => {
     expect(strokesOf(result)).toStrictEqual([0, 6, 10, 15]);
   });
 
+  it('the difference in par is over the whole course, also in a part without it', () => {
+    // Hole 1 has the higher par. Aksel gets the stroke on index 1: hole 2, in the next part.
+    const players = PLAYERS.map((p, i) => ({ ...p, ...(i === 1 ? LADIES : MENS) }));
+    const holes = PAR_5_FOR_LADIES.map((h) => ({ ...h, strokeIndex: h.number === 1 ? 2 : h.number === 2 ? 1 : h.number }));
+    const result = play([bestBall(1, 1), bestBall(2, 18)], {}, { players, holes });
+    expect(mixedRoundStrokesOnHole(result, 'aksel', 2)).toBe(1);
+  });
+
   it('in singles the difference in par is between the two in the match', () => {
     // Selma and Tuva have the same par. Aksel has 1 higher than Even.
     const players = withHandicaps([LADIES, LADIES, LADIES, MENS]);
     const result = play([singles(1, 18, { pairing: '13-24' })], {}, { players, holes: PAR_5_FOR_LADIES });
     expect(strokesOf(result)).toStrictEqual([0, 0, 13, 8]);
+  });
+
+  it('the result says what the round is scored on', () => {
+    const parts = [bestBall(1, 18)];
+    expect(play(parts, {}).scoring).toBe('net');
+    expect(play(parts, {}, { config: { scoring: 'gross' } }).scoring).toBe('gross');
   });
 
   it('a round without the unrounded handicap uses the whole one', () => {
@@ -407,6 +421,20 @@ describe('when a player withdraws', () => {
     const result = play(NINE_NINE, card, { ...rule, ...EVEN });
     expect(pointsOf(result)).toStrictEqual(points);
     expect(result.holesCounted).toBe(points[1] === 5 ? 10 : 9);
+  });
+
+  it.each<[string, object, 'hole' | 'part']>([
+    ['play on, every hole', PLAY_ON, 'hole'],
+    ['play on, one sum', PLAY_ON, 'part'],
+    ['no points, every hole', STOP, 'hole'],
+    ['no points, one sum', STOP, 'part'],
+  ])('keeps what the team won on a hole where they had picked up (%s)', (_name, rule, per) => {
+    // Tuva wins hole 1 for the two of them. Even has a score on every hole after it.
+    const parts = around(bestBall(1, 9, { per }));
+    const card: Card = { 1: [4, 4, 3, null] };
+    for (let hole = 2; hole <= 9; hole++) card[hole] = LEVEL;
+    expect(pointsOf(play(parts, card, { ...rule, withdrawn: [] }))).toStrictEqual([0, 0, 1, 1]);
+    expect(pointsOf(play(parts, card, { ...rule, ...EVEN }))).toStrictEqual([0, 0, 1, 1]);
   });
 
   it('has no place, stands last, and does not take a place from the others', () => {
