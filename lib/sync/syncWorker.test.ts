@@ -1021,7 +1021,7 @@ describe('drainQueue — a stroke refused because a teammate has delivered (#317
     expect(fake.conflicts.size).toBe(0);
   });
 
-  // The queue has read its list, so it sends the number the catch-up brought in.
+  // The queue has read its list, but the catch-up took the hole out: nothing to send.
   it('a teammate\'s newer number came in while an earlier stroke was sent: the notice stays', async () => {
     const hole = (n: number, strokes: number) => {
       const id = `g1:u1:${n}`;
@@ -1048,7 +1048,7 @@ describe('drainQueue — a stroke refused because a teammate has delivered (#317
     const { drainQueue } = await import('./syncWorker');
     await drainQueue();
 
-    expect(rpcMock).toHaveBeenCalledTimes(2);
+    expect(rpcMock).toHaveBeenCalledTimes(1);
     expect(fake.scores.get('g1:u1:7')).toMatchObject({ strokes: 6, enteredBy: 'mate' });
     expect([...fake.conflicts.keys()]).toEqual(['g1:u1:7']);
   });
