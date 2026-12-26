@@ -97,7 +97,7 @@ describe('what a game is to its round', () => {
   it.each([
     ['a round in a cup under way', 'front-9', 'active', { start: true, time: true }],
     ['a round in a cup that is a draft', 'front-9', 'draft', { start: true, time: false }],
-    ['a round in a finished cup', 'front-9', 'finished', { start: true, time: false }],
+    ['a round in a finished cup', 'front-9', 'finished', { start: false, time: false }],
     ['a match that waits for its round', 'back-9', 'active', { start: false, time: true }],
   ])('%s: what the organiser can do with it now', async (_what, id, cup, doors) => {
     const inCup = { status: 'scheduled', tournaments: { status: cup } };
