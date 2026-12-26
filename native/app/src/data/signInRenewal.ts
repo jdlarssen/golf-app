@@ -10,7 +10,7 @@ let notRenewed = false;
 let pending: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
-/** Appen åpnet fra den lagrede innloggingen, eller et databasekall ble stoppet. */
+/** Appen åpnet fra den lagrede innloggingen, et kall ble stoppet, eller ingen spiller ble funnet. */
 export function markSignInNotRenewed(): void {
   notRenewed = true;
 }

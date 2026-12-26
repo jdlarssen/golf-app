@@ -21,12 +21,17 @@ if (!url || !anonKey) {
   );
 }
 
+const notRenewed = () => new TypeError('Network request failed (sign-in not renewed)');
+
 /**
  * #3044: a database request always carries the player's own sign-in. Without a
  * renewed sign-in the library sends the public key instead, and the answer to
  * that is not an answer about the player. Such a request is refused here, in the
  * one place every PostgREST and RPC call goes through, and reads as a request
  * that never reached the server: the queue waits, and what is stored stays.
+ *
+ * A renewal the server asks us to wait with (429) reads the same way: the library
+ * tries again and keeps the sign-in on the phone.
  */
 const playerFetch: typeof fetch = (input, init) => {
   const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -34,10 +39,15 @@ const playerFetch: typeof fetch = (input, init) => {
     const bearer = new Headers(init?.headers).get('Authorization');
     if (!bearer || bearer === `Bearer ${anonKey}`) {
       markSignInNotRenewed();
-      return Promise.reject(new TypeError('Network request failed (sign-in not renewed)'));
+      return Promise.reject(notRenewed());
     }
   }
-  return timedFetch(input, init);
+  const answer = timedFetch(input, init);
+  if (!target.includes('/auth/v1/token?grant_type=refresh_token')) return answer;
+  return answer.then((response) => {
+    if (response.status === 429) throw notRenewed();
+    return response;
+  });
 };
 
 export const supabase = createClient<Database>(url, anonKey, {
@@ -63,10 +73,13 @@ export const supabase = createClient<Database>(url, anonKey, {
 export async function currentDeviceUserId(): Promise<string | null> {
   try {
     const { data } = await supabase.auth.getSession();
-    return data.session?.user.id ?? null;
+    if (data.session) return data.session.user.id;
   } catch {
-    return null;
+    // Reads as no player, below.
   }
+  // A screen that got no player reads again when the sign-in is renewed (#3044).
+  markSignInNotRenewed();
+  return null;
 }
 
 AppState.addEventListener('change', (state) => {
