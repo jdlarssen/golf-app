@@ -4,9 +4,9 @@
  * idle/swap-mellom-apper-bruk uten å gi unødvendig mail-spam.
  *
  * Brukes både av `lib/notifications/notify.ts` (gating for shouldAlsoSendMail)
- * og av `proxy.ts` (Postgres-side WHERE-clause-debounce på `users.last_seen_at`
- * skriv-frekvens). Konstantene MÅ matche, ellers kan en aktiv bruker få mail
- * fordi siste last_seen_at-skriving var > 5 min siden men < proxy-debouncen.
+ * og av `proxy.ts` (hvor ofte `users.last_seen_at` skrives: kapselen varer litt
+ * kortere enn terskelen). Varte den lenger, kunne en aktiv bruker få mail fordi
+ * siste skriving var eldre enn terskelen.
  *
  * Refleksjonen er beskrevet nærmere i design-doc-en til issue #25.
  *
