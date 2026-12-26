@@ -44,7 +44,7 @@ export type LeagueLoadFailure = WebApiFailure | 'not_found' | 'load_failed';
 export type MyLeaguesResult =
   // `joinable` (#2839): draft-klubbligaer du kan melde deg på. Tom fra en server uten feltet.
   // `surveyToOpen` (#3044): ligaen der spørreskjemaet skal åpne seg selv, eller `null`.
-  | { ok: true; leagues: AppLeagueSummary[]; joinable: AppLeagueSummary[]; surveyToOpen: string | null }
+  | { ok: true; leagues: AppLeagueSummary[]; joinable: AppLeagueSummary[]; surveyToOpen?: string | null }
   | { ok: false; reason: LeagueLoadFailure };
 
 export type LeagueResult =
