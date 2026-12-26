@@ -225,10 +225,11 @@ export async function finishDerivedGames(
  * Since F3d (#1441 owner-QA), a cup with a start time gives EVERY generated
  * match a `scheduled_tee_off_at` — both passes, hosts and derived alike (see
  * `resolveScheduledTeeOffAt` and its call site in the cup match generator).
- * A derived game can therefore also be picked up on its own by the cron
- * sweep or the E1 page-visit fallback; this fan-out just normally gets there
- * first, since the host and its derived games share the same tee-off minute.
- * Whoever wins, the flip is idempotent and optimistic-locked.
+ * The cron sweep and the E1 page-visit fallback therefore also try a derived
+ * game on its own, but the start answers `waits_for_round` until the round has
+ * started (#3174). The exception is a round decided by a withdrawal: it never
+ * starts, so its matches do not wait for it. The flip is idempotent and
+ * optimistic-locked.
  *
  * Derived games started here deliberately fan out NO `game_started` varsel
  * (#1450): the host owns the cup-start notification, and a derived match's

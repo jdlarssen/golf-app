@@ -44,6 +44,7 @@ describe('the edit card of a scheduled game', () => {
   // not come.
   it.each([
     ['a match its round started without', { source_game_id: 'card-1' }, { leftBehind: true }, 'match_left_behind'],
+    ['the same match, short of a player', { source_game_id: 'card-1' }, { leftBehind: true, blockReason: 'incomplete_sides' }, 'match_left_behind_blocked'],
     ['the same match, decided by a withdrawal', { source_game_id: 'card-1' }, { leftBehind: true, blockReason: 'decided_by_withdrawal' }, 'decided_by_withdrawal'],
     ['the same match, in a finished cup', { source_game_id: 'card-1' }, { leftBehind: true, blockReason: 'cup_finished' }, 'finished_cup_time'],
     ['a match that waits for its round', { source_game_id: 'card-1' }, { blockReason: 'waits_for_round' }, 'derived_match_locked'],

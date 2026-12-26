@@ -320,7 +320,7 @@ describe('approveRegistrationCore', () => {
     const loaded = await load();
     if (!loaded.ok) throw new Error('load failed');
     const { approveRegistrationCore } = await import('./registrationDecisionCore');
-    expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: false, reason: 'db_cascade' });
+    expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: false, reason: 'db_update' });
     expect(adminMock.__fromCalls.some((c) => c.method === 'update' || c.method === 'insert')).toBe(false);
   });
 

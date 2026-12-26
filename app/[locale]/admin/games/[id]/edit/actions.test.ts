@@ -2472,9 +2472,10 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
 
     // u7's partner is gone, so the format's own player rule says no.
     it.each([
-      ['a round that matches read', { tournament_id: 'cup-1' }, [{ id: 'back-9' }], '/admin/games/game-1?status=updated'],
-      ['an ordinary game', { tournament_id: null }, [], null],
-    ])('with a player short, %s: the name is judged without the players only when they are locked', async (_what, stored, matches, savedAt) => {
+      ['a round that matches read', { tournament_id: 'cup-1' }, [{ id: 'back-9' }], null],
+      ['an ordinary game', { tournament_id: null }, [], 'team_balance'],
+      ['a round whose matches can not be read', { tournament_id: 'cup-1' }, null, 'db_game'],
+    ])('with a player short, %s: the name is judged without the players only when they are locked', async (_what, stored, matches, error) => {
       const { parseOsloDateTimeLocal } = await import('@/lib/games/gamePayload');
       supabaseMock = buildSupabaseMock([
         { data: { is_admin: true }, error: null },
@@ -2485,7 +2486,7 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
           },
           error: null,
         },
-        { data: matches, error: null },
+        { data: matches, error: matches ? null : { message: 'timeout' } },
         { data: BEST_BALL_IDS.slice(0, 7).map((_, i) => storedBestBallRow(i)), error: null },
         { data: { id: 'game-1' }, error: null },
       ]);
@@ -2493,10 +2494,11 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
       const { updateScheduledAction } = await import('./actions');
       const form = fullBestBallFormData({ name: 'Nytt navn', player_7_id: '' });
       const saved = updateScheduledAction('game-1', form);
-      if (savedAt) {
+      if (error) await expect(saved).resolves.toEqual({ error });
+      else {
         await expect(saved).rejects.toBeInstanceOf(RedirectError);
-        expect(lastRedirect()).toBe(savedAt);
-      } else await expect(saved).resolves.toEqual({ error: 'team_balance' });
+        expect(lastRedirect()).toBe('/admin/games/game-1?status=updated');
+      }
       expect(supabaseMock.__fromCalls.filter((c) => c.table === 'game_players' && c.method !== 'select' && ['update', 'insert', 'delete'].includes(c.method))).toEqual([]);
     });
 
