@@ -64,6 +64,7 @@ import type { ActiveCardState } from '@/lib/games/activeCardState';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import type { GameStatus } from '@/lib/games/status';
+import { leftRoundOf } from '@/lib/cup/cupWithdrawalOutcome';
 import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 import { routing, type AppLocale } from '@/i18n/routing';
 import { appLaunchFlag, appLaunchKey } from '@/lib/app/appLaunch';
@@ -358,6 +359,7 @@ async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
           ? new Date(g.created_at)
           : null,
       pairEligible: g.withdrawn_at == null,
+      leftRoundId: leftRoundOf(g.mode_config),
       data: g,
     })),
   );

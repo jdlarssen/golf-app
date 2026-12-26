@@ -35,6 +35,11 @@ export type PairableGame<T> = {
    * `true`.
    */
   pairEligible?: boolean;
+  /**
+   * The half this game started without (`leftRoundOf`, #3174). That half is decided
+   * and will not be played, so this game takes its place in the pair.
+   */
+  leftRoundId?: string | null;
   data: T;
 };
 
@@ -121,8 +126,9 @@ export function pairSplitDayGames<T>(
 ): SplitDayEntry<T>[] {
   // Bucket the pair-eligible halves by (tournament, Oslo day).
   const buckets = new Map<string, PairableGame<T>[]>();
+  const left = new Set(games.map((game) => game.leftRoundId));
   for (const game of games) {
-    if (game.pairEligible === false) continue;
+    if (game.pairEligible === false || left.has(game.gameId)) continue;
     if (game.tournamentId == null || game.dayAnchor == null) continue;
     if (halfForRange(game.holeRange) == null) continue;
     const key = `${game.tournamentId}${BUCKET_KEY_SEP}${dayKeyOf(game.dayAnchor)}`;
