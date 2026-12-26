@@ -222,3 +222,14 @@ export function useGivenUpTeeShotCount(gameId: string): number | undefined {
   if (items === undefined) return undefined;
   return items.filter((item) => item.abandonedAt != null && belongsToGame(item.teeShotId, gameId)).length;
 }
+
+/**
+ * #3174: when the queue last replaced a stroke in this round because the team
+ * has delivered (ISO, '' for never). `undefined` until Dexie has answered.
+ */
+export function useLastTeamDeliveryNotice(gameId: string): string | undefined {
+  return useLiveQuery(async () => {
+    const notices = await localDb.conflicts.where('gameId').equals(gameId).sortBy('resolvedAt');
+    return notices.findLast((notice) => notice.teamDelivered)?.resolvedAt ?? '';
+  }, [gameId]);
+}
