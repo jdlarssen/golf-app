@@ -3291,7 +3291,7 @@
   },
   "holes": {
     "entry": {
-      "backToGame": "Tilbake til turneringen",
+      "backToGame": "Tilbake til spillet",
       "viewLeaderboard": "Vis leaderboard",
       "hullKicker": "Hull",
       "hullAriaLabel": "Hull {n}",
@@ -3301,7 +3301,6 @@
       "hullPar": "Par {par}",
       "hullTotalSuffix": "av {total}",
       "hullSegmentPosition": "{position}. hull av {total}",
-      "backToGame": "Tilbake til spillet",
       "enterYourScore": "Tast inn scoren din",
       "nextHole": "Neste hull · {next}",
       "continueToSibling": "Videre til hull {hole} · {format}",
