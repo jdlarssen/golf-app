@@ -14,7 +14,7 @@ import { readLeagueFlight } from '@/lib/league/leagueFlight';
 async function holeCounts(gameId: string): Promise<HoleCounts | null> {
   try {
     const preview = await previewReminder(gameId);
-    return preview.ok ? (preview.holes ?? null) : null;
+    return preview.ok ? preview.holes : null;
   } catch (err) {
     console.error('[FinishGaps] hole counts failed', err);
     return null;

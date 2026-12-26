@@ -327,11 +327,12 @@ describe('previewReminder: holes', () => {
     expect((await holesOf())?.byUser.even).toBe(13);
   });
 
-  it('has no numbers for a cup match that reads another round\'s strokes, never «0 of 18»', async () => {
-    db.game = { ...db.game!, source_game_id: 'vertsrunden' };
+  it('gives a cup match the numbers of the round it reads, and none when that is finished', async () => {
     db.players = [player('even')];
-    db.scores = [];
-    expect(await holesOf()).toBeUndefined();
+    db.scores = holes('even', 13);
+    expect(await previewReminder(MATCH.id)).toMatchObject({ ok: true, holes: { total: 18, byUser: { even: 13 } } });
+    db.game = { ...db.game!, status: 'finished' };
+    expect(await previewReminder(MATCH.id)).toEqual({ ok: false, reason: 'not_active' });
   });
 });
 
