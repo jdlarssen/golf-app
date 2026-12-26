@@ -296,6 +296,8 @@ async function GameFormBody({
 
   return (
     <GameWizard
+      // The wizard reads the link only at mount, and Next keeps one page for every link here.
+      key={[cupContext?.id, cupContext?.gameMode, initialIntent, defaultGroupId].join('|')}
       courses={courses}
       players={players}
       mode={{
