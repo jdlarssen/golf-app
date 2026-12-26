@@ -61,7 +61,7 @@ import { remindMissingScore } from './pultActions';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { InviteToGameSection } from './InviteToGameSection';
 import { ScheduledEditActions } from './ScheduledEditActions';
-import { inBundle, openRoundOf, reopensWithItsRound, scheduledDoors } from '@/lib/games/roundBundle';
+import { inBundle, openRoundOf, reopensWithItsRound, scheduledDoors, withRoundDeliveries } from '@/lib/games/roundBundle';
 import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { UnconfirmedBadge } from '@/components/ui/UnconfirmedBadge';
 import { PlayerTeeBadge } from '@/components/ui/PlayerTeeBadge';
@@ -580,14 +580,16 @@ async function CreatedAtFooter({ createdAt }: { createdAt: string }) {
 
 // game_players has two FKs to users (user_id and approved_by_user_id), so
 // we must disambiguate via the named constraint.
-function fetchRoster(gameId: string) {
-  return getAdminClient()
+async function fetchRoster(game: GameRow) {
+  const res = await getAdminClient()
     .from('game_players')
     .select(
       'user_id, team_number, flight_number, course_handicap, submitted_at, approved_at, withdrawn_at, accepted_at, paid_at, tee_gender, users!game_players_user_id_fkey(name, nickname, hcp_index, email, is_guest), tee_box_id, tee_box:tee_boxes!game_players_tee_box_id_fkey(name)',
     )
-    .eq('game_id', gameId)
+    .eq('game_id', game.id)
     .returns<GamePlayerRow[]>();
+  // #3174: a match is delivered on the round it reads.
+  return res.error ? res : { ...res, data: await withRoundDeliveries(getAdminClient(), game, res.data) };
 }
 
 // Live progress: hole_number and user_id only (NO strokes — avoid spoilers).
@@ -1153,7 +1155,8 @@ async function buildSections({
     />
   );
 
-  const submittedCard = game.status === 'active' && review && (() => {
+  // #3174: the card of a match is approved and opened on the round it reads.
+  const submittedCard = game.status === 'active' && !game.source_game_id && review && (() => {
     const submitted = players.filter((p) => p.submitted_at != null);
     if (submitted.length === 0) return null;
     return (
@@ -1384,7 +1387,7 @@ async function PlayersSections({
   locale: string;
   errorCode: string | undefined;
 }) {
-  const playersRes = await fetchRoster(gameId);
+  const playersRes = await fetchRoster(game);
   if (playersRes.error) throw playersRes.error;
   const s = await buildSections({
     gameId,
@@ -1446,7 +1449,7 @@ async function PultBody({
   const { supabase } = await getAdminGameContext();
   // #3174: a match that reads another round has no strokes of its own.
   const scoresId = game.source_game_id ?? game.id;
-  const rosterP = fetchRoster(game.id);
+  const rosterP = fetchRoster(game);
   // #1586: leverte kort skal kunne åpnes og leses før godkjenning/gjenåpning.
   // The review fetch needs the roster, so it chains on the roster's promise
   // and runs alongside the progress and reminder reads instead of after all

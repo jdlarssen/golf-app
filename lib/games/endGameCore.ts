@@ -8,7 +8,7 @@ import { runFinishPipeline } from '@/lib/games/runFinishPipeline';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import { isSideWinnerNotActive } from '@/lib/games/sideWinnerGuard';
 import { finishGate, stampsFromRow } from '@/lib/games/finishGate';
-import { openRoundOf } from '@/lib/games/roundBundle';
+import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 
@@ -229,7 +229,11 @@ export async function endGameCore(
     console.error(`[${logContext}] roster read failed`, playersError);
     return { ok: false, reason: 'db_finish' };
   }
-  const roster = players ?? [];
+  const roster = await withRoundDeliveries(supabase, game, players ?? []).catch((err: unknown) => {
+    console.error(`[${logContext}] deliveries of the round failed`, err);
+    return null;
+  });
+  if (!roster) return { ok: false, reason: 'db_finish' };
   const gate = finishGate(roster, stampsFromRow, {
     requirePeerApproval: game.require_peer_approval,
     allowMissing,

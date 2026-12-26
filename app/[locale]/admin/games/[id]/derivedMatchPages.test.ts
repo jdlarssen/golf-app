@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildSupabaseMock, makeRedirectMock, RedirectError } from '@/tests/serverActionMocks';
 
 const redirectMock = makeRedirectMock();
-vi.mock('@/i18n/navigation', () => ({ redirect: (arg: { href: string }) => redirectMock(arg.href) }));
+vi.mock('@/i18n/navigation', () => ({ Link: 'a', redirect: (arg: { href: string }) => redirectMock(arg.href) }));
 vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: vi.fn() }));
 const { client } = vi.hoisted(() => ({ client: { current: null as unknown } }));
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => client.current }));
@@ -22,6 +22,9 @@ vi.mock('@/lib/admin/auth', () => ({
 import DeskPage from './page';
 import { InviteToGameSection } from './InviteToGameSection';
 import { LagSeksjon } from './LagSeksjon';
+import { PultHeader } from './_pult/PultHeader';
+import { MissingPlayersWithdrawList } from '@/components/games/MissingPlayersWithdrawList';
+import { RemindMissing } from '@/components/games/RemindMissing';
 import { NeedsYouList } from './_pult/NeedsYouList';
 import { ReopenGameButton } from './ReopenGameButton';
 import { StartScheduledGameButton } from './StartScheduledGameButton';
@@ -90,6 +93,47 @@ describe('the pages of a match that reads another round', () => {
     const list = elements(desk).find((el) => el.type === NeedsYouList);
     expect((list?.props as { gaps: unknown[] }).gaps).toHaveLength(gaps);
     expect(mock.__fromCalls.filter((c) => c.table === 'scores' && c.method === 'eq')[0].args).toEqual(['game_id', scoresFrom]);
+  });
+
+  // Kari and Ola delivered on the round, Nina did not. Left open when the round
+  // was finished, the match has rows of its own without a single delivery.
+  it.each([
+    ['the desk', DeskPage, []],
+    ['«Avslutt» with side winners', FinishPage, ['Nina Mangler']],
+    ['«Avslutt likevel»', FinishAnywayPage, ['Nina Mangler']],
+    ["the organiser's «Avslutt»", OrganiserFinishPage, ['Nina Mangler']],
+  ])('%s of a match reads the deliveries of the round', async (what, page, names) => {
+    const game = {
+      id: 'match-1', name: 'Singel 1', status: 'active', created_at: '2026-12-25T10:00:00Z', source_game_id: 'round-1', require_peer_approval: false,
+      game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 }, prizes: [], hole_from: 1, hole_to: 18, course_id: 'c1',
+      side_tournament_enabled: page === FinishPage, side_ld_count: page === FinishPage ? 1 : 0, side_ctp_count: 0, courses: null, tee_boxes: null,
+    };
+    const people = [['kari', 'Kari Levert'], ['ola', 'Ola Levert'], ['nina', 'Nina Mangler']];
+    const rows = people.map(([user_id, name], i) => ({
+      user_id, team_number: i + 1, flight_number: 1, submitted_at: null, approved_at: null, withdrawn_at: null, users: { name, nickname: null, email: null, is_guest: false },
+    }));
+    const onRound = people.map(([user_id]) => ({ user_id, submitted_at: user_id === 'nina' ? null : '2026-12-25T14:00:00Z', approved_at: null }));
+    const mock = buildSupabaseMock([], {}, {
+      byTable: {
+        games: [{ data: game, error: null }, { data: { status: 'finished' }, error: null }],
+        game_players: [{ data: rows, error: null }, { data: onRound, error: null }],
+      },
+    });
+    client.current = mock;
+    const tree = await (page as Page)({ params: Promise.resolve({ id: 'match-1' }), searchParams: Promise.resolve({}) });
+    if (what === 'the desk') {
+      const body = elements(tree).find((el) => typeof el.type === 'function' && el.type.name === 'PultBody');
+      const desk = await (body?.type as (props: unknown) => Promise<ReactNode>)(body?.props);
+      expect(elements(desk).find((el) => el.type === PultHeader)?.props).toMatchObject({ counts: { notSubmitted: 1 } });
+      // The cards are approved and opened on the round, not here.
+      expect(elements(desk).some((el) => (el.props as { id?: string }).id === 'leverte-scorekort')).toBe(false);
+      return;
+    }
+    const list = elements(tree).find((el) => el.type === MissingPlayersWithdrawList)?.props as { players: { displayName: string }[] } | undefined;
+    const lines = elements(tree).filter((el) => String((el.props as Record<string, unknown>)['data-testid']).startsWith('finish-missing-'));
+    expect(list?.players.map((p) => p.displayName) ?? lines.map((el) => (el.props as { children: unknown }).children)).toEqual(names);
+    // Nobody can deliver on a finished round, so nobody is reminded.
+    if (page !== FinishPage) expect(elements(tree).some((el) => el.type === RemindMissing)).toBe(false);
   });
 
   // A split cup day's host is an ordinary cup game, so only the matches that
