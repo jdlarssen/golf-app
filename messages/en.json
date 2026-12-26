@@ -3327,7 +3327,7 @@
   },
   "holes": {
     "entry": {
-      "backToGame": "Back to tournament",
+      "backToGame": "Back to the game",
       "viewLeaderboard": "View leaderboard",
       "hullKicker": "Hole",
       "hullAriaLabel": "Hole {n}",
@@ -3337,7 +3337,6 @@
       "hullPar": "Par {par}",
       "hullTotalSuffix": "of {total}",
       "hullSegmentPosition": "hole {position} of {total}",
-      "backToGame": "Back to the game",
       "enterYourScore": "Enter your score",
       "nextHole": "Next hole · {next}",
       "continueToSibling": "Continue to hole {hole} · {format}",
