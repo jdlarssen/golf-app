@@ -50,6 +50,20 @@ export function missingChoices(
   return null;
 }
 
+/**
+ * The hole «Gå til hull N» opens. Only the wolf can make the choice, so it is the
+ * first hole where `userId` is the wolf, else the first that lacks one. An earlier
+ * hole without strokes comes before both.
+ */
+export function firstHoleToFix(
+  missing: MissingChoices,
+  userId: string,
+  holesWithoutStrokes: readonly number[],
+): number {
+  const mine = missing.kind === 'wolf' ? missing.holes.find((h) => h.wolfUserId === userId) : undefined;
+  return Math.min((mine ?? missing.holes[0]!).holeNumber, ...holesWithoutStrokes);
+}
+
 /** `game.missingChoices.*` in messages, and `MISSING_CHOICES_TEXT` in the app. */
 export type MissingChoicesMessage =
   | { key: 'wolfNamed'; values: { holes: string; name: string } }

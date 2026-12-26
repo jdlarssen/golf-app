@@ -13,6 +13,12 @@ export const MISSING_CHOICES_TEXT = {
   deliverAnyway: 'Lever likevel',
 } as const;
 
+/** Bare i appen: på nettet er valgene lest før knappen kan trykkes. */
+export const CHOICES_CHECK_TEXT = {
+  checking: 'Sjekker valgene …',
+  stopped: 'Kortet er ikke levert. Trykk «Lever» igjen.',
+} as const;
+
 /** «Hull 5 mangler Wolf-valget til Kari. Hullet gir ingen poeng.» */
 export function missingChoicesLine(
   missing: MissingChoices,

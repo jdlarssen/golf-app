@@ -72,7 +72,7 @@ import { deliveryCoversWholeTeam, queueGateCards } from '../../../../lib/games/t
 import { halfForRange } from '../../../../lib/scoring/holeSegment';
 import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
 import { resolveScorecardStamp } from '../../../../lib/scorecard/scorecardStamp';
-import type { MissingChoices } from '../../../../lib/games/missingChoices';
+import { firstHoleToFix, type MissingChoices } from '../../../../lib/games/missingChoices';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { ConflictRecord, QueueItemBase } from '../../../../lib/sync/db';
 import { groupConflicts } from '../../../../lib/sync/conflictGroups';
@@ -152,7 +152,7 @@ import {
   teeShotTeam,
   teamTeeShotState,
 } from '../lib/teeShotTeams';
-import { goToHoleLabel, MISSING_CHOICES_TEXT, missingChoicesLine } from '../lib/missingChoicesCopy';
+import { CHOICES_CHECK_TEXT, goToHoleLabel, MISSING_CHOICES_TEXT, missingChoicesLine } from '../lib/missingChoicesCopy';
 import { queueGuardText, queueSyncingLabel, teeShotBoxText, teeShotCountText } from '../lib/teeShotsCopy';
 import { GAME_BUNDLE_TIMEOUT_MS, useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { drainedSince } from '../lib/useQueueGate';
@@ -207,6 +207,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   const [busy, setBusy] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [noticeText, setNoticeText] = useState<string | null>(null);
+  // Valgene hentes før leveringen (`onSubmitPress`). Ingenting er sendt ennå.
+  const [checking, setChecking] = useState(false);
   // #2299: «Se over og lever scorekortet» ruller hit, til toppen av scorekortet.
   const scrollRef = useRef<ScrollView>(null);
   // A card on its way to the server: a second tap (or a second «Lever likevel»
@@ -728,6 +730,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     void (async () => {
       confirming.current = true;
       setBusy(true);
+      setChecking(true);
+      setNoticeText(null);
+      const focus = focusedAt.current;
       let choices: MissingChoices | null;
       let waiting: number | null;
       try {
@@ -736,10 +741,14 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       } finally {
         confirming.current = false;
         setBusy(false);
+        setChecking(false);
       }
-      // Har spilleren gått videre, er trykket gammelt. Et slag rettet imens står
-      // i køen, og et levert kort ville avvist det.
-      if (!navigation.isFocused() || waiting !== 0) return;
+      // Har spilleren gått videre, også om hen er tilbake, er trykket gammelt. Et
+      // slag rettet imens står i køen, og et levert kort ville avvist det.
+      if (!navigation.isFocused() || focusedAt.current !== focus || waiting !== 0) {
+        setNoticeText(CHOICES_CHECK_TEXT.stopped);
+        return;
+      }
       askOrSubmit(choices);
     })();
   };
@@ -766,8 +775,8 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       confirming.current = false;
     };
     if (choices !== null) {
-      const firstWithoutStrokes = rows.find((row) => row.strokes == null)?.holeNumber ?? Infinity;
-      const firstHole = Math.min(choices.holes[0]!.holeNumber, firstWithoutStrokes);
+      const withoutStrokes = rows.filter((row) => row.strokes == null).map((row) => row.holeNumber);
+      const firstHole = firstHoleToFix(choices, userId, withoutStrokes);
       Alert.alert(
         'Lever scorekortet?',
         [
@@ -963,7 +972,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
             >
               <Text style={ui.buttonText}>
                 {busy
-                  ? 'Leverer …'
+                  ? checking ? CHOICES_CHECK_TEXT.checking : 'Leverer …'
                   : syncing
                     ? syncingLabel
                     : submitLabel}
