@@ -163,7 +163,7 @@ type Props = {
   // #442: forhåndsvalgt klubb-id (fra ?klubb= search-param). Sendes videre
   // til useGameFormState som defaultGroupId.
   defaultGroupId?: string;
-  /** What filled the wizard in: the round's id, or the suggestion link's key. A draft belongs to it. */
+  /** What filled the wizard in: the link's round, or the suggestion link's key. A draft belongs to it. */
   prefillSource?: string;
   /**
    * #464: ids til spillere som er venner av arrangøren. Picker-kilden for
