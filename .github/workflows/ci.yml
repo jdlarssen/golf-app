@@ -4,7 +4,7 @@
 #
 # Two jobs share the checks so they run side by side: `verify` runs vitest,
 # `verify-rest` runs everything else (typecheck, lint, the script tests and the
-# native app's own port). Every step is BLOCKING and stands in exactly one of
+# native app's own port). Every check is BLOCKING and stands in exactly one of
 # them. lint fails on errors only; warnings don't block (#692). main-verify.yml
 # runs the same steps in one job after merge — prCard.test.ts goes red if a step
 # is missing in either file.
@@ -14,11 +14,11 @@
 # the green twin in ci-docs-noop.yml would be the only `verify` until then.
 #
 # Enforcement is two-layered (#1477): the local pre-push hook
-# (.githooks/pre-push) runs the same three checks BEFORE a push leaves the
+# (.githooks/pre-push) runs typecheck, lint and vitest BEFORE a push leaves the
 # machine, and branch protection on main requires `verify` + `verify-rest` +
 # `e2e` + `scan` to be green before ANY merge (enabled 2026-08-07 — the repo
-# going public in July made protection free). Docs-only PRs skip this workflow via the
-# paths-ignore below; ci-docs-noop.yml reports same-named no-op checks on
+# going public in July made protection free). Docs-only PRs skip this workflow
+# via the paths-ignore below; ci-docs-noop.yml reports same-named no-op checks on
 # exactly those paths so they aren't stuck on "Expected — waiting".
 name: CI
 

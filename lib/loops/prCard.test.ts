@@ -252,18 +252,27 @@ describe('lockstep mot .github/workflows', () => {
     expect([...jobsIn('ci-docs-noop.yml').keys()].sort()).toEqual(names.sort());
   });
 
+  // Sjekken heter det samme som jobben bare når jobben ikke har eget `name`. En jobb
+  // som hoppes over (`if`), teller som bestått hos GitHub, og `needs` gjør at den
+  // ikke finnes før de andre er ferdige. I så fall stopper den påkrevde sjekken ingenting.
+  it.each(['verify', 'verify-rest'])('%s har ikke name, if, needs eller continue-on-error', (job) => {
+    expect(jobsIn('ci.yml').get(job)).not.toMatch(/^ {4}(name|if|needs|continue-on-error):/m);
+  });
+
   // ci.yml deler prøvene på to jobber, main-verify.yml kjører dem i én. Et steg som
-  // mangler ett av stedene, er en prøve som stille har sluttet å kjøre der.
+  // mangler eller er endret ett av stedene, er en prøve som stille ikke lenger er lik.
   it('verify og verify-rest har til sammen stegene i main-verify.yml, hvert steg én gang', () => {
-    const steps = (job: string | undefined) =>
-      [...(job ?? '').matchAll(/^ {6}- name: (.+)$/gm)].map((m) => m[1]);
-    const ci = jobsIn('ci.yml');
-    const install = 'Install dependencies';
-    const split = [...steps(ci.get('verify')), ...steps(ci.get('verify-rest'))];
-    const main = steps(jobsIn('main-verify.yml').get('verify')).filter((s) => s !== 'Open alert issue on failure');
-    expect(steps(ci.get('verify'))).toEqual([install, 'Test (blocking)']);
-    expect(split.filter((s) => s === install)).toHaveLength(2);
-    expect(split.filter((s) => s !== install).sort()).toEqual(main.filter((s) => s !== install).sort());
+    const steps = (file: string, job: string) =>
+      (jobsIn(file).get(job) ?? '')
+        .replace(/^\s*#.*\n/gm, '')
+        .replace(/^\s*\n/gm, '')
+        .split(/^ {6}- /m)
+        .slice(1)
+        .map((step) => step.trimEnd())
+        .filter((step) => !/^(uses: actions\/(checkout|setup-node)|name: (Install dependencies|Open alert issue))/.test(step));
+    const vitestOnly = steps('ci.yml', 'verify');
+    expect(vitestOnly).toEqual(['name: Test (blocking)\n        run: npm test']);
+    expect([...vitestOnly, ...steps('ci.yml', 'verify-rest')].sort()).toEqual(steps('main-verify.yml', 'verify').sort());
   });
 
   it('CI_DOCS_WORKFLOW_FILE er navnet på tvilling-fila', () => {
