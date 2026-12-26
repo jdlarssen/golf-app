@@ -8,6 +8,7 @@ import {
   type LeaderboardMode,
 } from '@/lib/leaderboard';
 import { parseLeaderboardNavContext } from '@/lib/leaderboard/navContext';
+import { offersRematch } from '@/lib/games/rematch';
 import {
   getGameWithPlayers,
 } from '@/lib/games/getGameWithPlayers';
@@ -195,10 +196,7 @@ export default async function LeaderboardPage({
   // spectate route renders the same content without this provider, so the
   // CTA cannot leak there.
   const showRevansje =
-    game.status === 'finished' &&
-    !game.tournament_id &&
-    !game.league_round_id &&
-    gwp.players.some((p) => p.user_id === userId);
+    offersRematch(game) && gwp.players.some((p) => p.user_id === userId);
 
   // #1289: «Mitt scorekort» — every finished-game entry point (Hjem,
   // Spill-arkiv, Historikk) lands on this leaderboard, so it must offer the

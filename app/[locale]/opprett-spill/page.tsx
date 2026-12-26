@@ -13,6 +13,8 @@ import {
   createGameDraft,
   createAndPublishGame,
 } from '@/app/[locale]/admin/games/new/actions';
+import { APP_SETUP_ONLY_FORMATS } from '@/lib/formats/formatVisibility';
+import { offersRematch } from '@/lib/games/rematch';
 import { findForeignGuestIds } from '@/lib/games/guestOwnership';
 import { getCreateGamePlayerRoster } from '@/lib/games/getCreateGamePlayerRoster';
 import { getServerClient } from '@/lib/supabase/server';
@@ -100,9 +102,9 @@ type RevansjeContext = {
  * #1007 — laster prefill-context for «Revansje?»-knappen. Returnerer `null`
  * (stille ignorert, vanlig tom veiviser) med mindre ALLE gates passerer:
  * spillet finnes, brukeren er en av deltakerne, status er 'finished', og
- * spillet er hverken en cup-match (`tournament_id`) eller en liga-runde
- * (`league_round_id`). Ingenting bygges før authz-sjekken (ingen data-lekkasje
- * for en gjettet id). En id uten UUID-form (`?fra=abc`, `?sist=abc`) er også
+ * spillet er hverken en cup-match (`tournament_id`), en liga-runde
+ * (`league_round_id`) eller et format som bare settes opp i appen. Ingenting
+ * bygges før authz-sjekken (ingen data-lekkasje for en gjettet id). En id uten UUID-form (`?fra=abc`, `?sist=abc`) er også
  * en ugyldig kilde: oppslaget ville kastet Postgres `22P02` og veltet hele
  * opprett-døra til feilsiden (#2446, samme vakt som #2244).
  */
@@ -118,8 +120,7 @@ async function loadRevansjeContext(
   if (!isParticipant) return null;
 
   const { game } = gwp;
-  if (game.status !== 'finished') return null;
-  if (game.tournament_id !== null || game.league_round_id !== null) return null;
+  if (!offersRematch(game)) return null;
 
   // Slim direct-fetch (à la loadCupContext/admin/games/new/page.tsx) for the
   // few EditGameRow fields NOT carried by the game-${id} cache (hcp_allowance_pct,
@@ -307,7 +308,9 @@ async function loadLastRound(
         .from('games')
         .select('id, game_players!inner(user_id)')
         .eq('game_players.user_id', currentUserId)
-        .eq('status', 'finished'),
+        .eq('status', 'finished')
+        // #3199: a format the web cannot set up must not hide the round before it.
+        .not('game_mode', 'in', `(${[...APP_SETUP_ONLY_FORMATS].join(',')})`),
     )
       // NULLS LAST: Postgres puts NULL first in DESC (#2269).
       .order('ended_at', { ascending: false, nullsFirst: false })
