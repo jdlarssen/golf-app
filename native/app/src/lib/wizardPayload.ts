@@ -36,7 +36,7 @@ import {
   isStandaloneRound,
   type TeeInterval,
 } from '../../../../lib/games/flightTeeTimes';
-import type { FourSeatPairing } from '../../../../lib/games/fourSeats';
+import { isFourSeat, type FourSeatPairing } from '../../../../lib/games/fourSeats';
 import type { MiniCupTieRule } from '../../../../lib/games/miniCup';
 import { canRepeatWeekly } from '../../../../lib/games/weeklyRepeatRule';
 import {
@@ -45,6 +45,8 @@ import {
   newRoundHoles,
   type HoleChoice,
 } from '../../../../lib/games/holeChoice';
+import { buildMixedRoundConfig } from '../../../../lib/games/mixedRound';
+import { draftForTemplate, isDraftReady, type MixedRoundDraft } from '../../../../lib/games/mixedRoundDraft';
 import type { StartType } from '../../../../lib/games/startType';
 import { isStablefordFamily } from '../../../../lib/scoring/modes/types';
 import {
@@ -146,23 +148,51 @@ export interface ModeSetup {
   /** Minicup (#3199): hvem som møtes i semifinalene, og regelen når en match ender likt. */
   miniCupPairing?: FourSeatPairing;
   miniCupTie?: MiniCupTieRule;
+  /** mixed_round (#3209): oppsettet av runden. Utelatt = «9 + 9» uten spill (`mixedRoundDraftOf`). */
+  mixedRound?: MixedRoundDraft;
 }
 
 /**
- * Fire spillere i én gruppe, med stillingen synlig hele veien (#3199). Shotgun og
- * skjult stilling finnes ikke her: semifinalene er hull 1–9, og finalene bygger på
- * dem. Skjermen skjuler valgene.
+ * Fire spillere i én gruppe, fra hull 1 (#3199, #3209). Shotgun finnes ikke her:
+ * hullene hører til hver sin del av runden. Skjermen skjuler valget.
  */
 export function isFixedGroupOfFour(mode: AppGameMode): boolean {
+  return mode === 'mini_cup' || mode === 'mixed_round';
+}
+
+/** Skjult stilling finnes ikke i minicupen (#3199): finalene bygger på semifinalene. */
+export function alwaysShowsStandings(mode: AppGameMode): boolean {
   return mode === 'mini_cup';
 }
 
+/**
+ * #3209: i Byttelag har hver spiller sin plass i oppsettet før runden publiseres, så
+ * åpen påmelding, e-postadresser i lista og «Gjenta hver uke» finnes ikke.
+ */
+export const hasSeatsInSetup = (mode: AppGameMode | null): boolean => mode === 'mixed_round';
+
 /** Utkastet uten valgene formatet ikke har, så et valg fra et annet format ikke følger med. */
 export function withoutUnusedChoices(draft: GameDraft): GameDraft {
-  return isFixedGroupOfFour(draft.gameMode)
-    ? { ...draft, scoreVisibility: 'live', startType: 'first_tee' }
-    : draft;
+  const mode = draft.gameMode;
+  return {
+    ...draft,
+    ...(isFixedGroupOfFour(mode) ? { startType: 'first_tee' } : null),
+    ...(alwaysShowsStandings(mode) ? { scoreVisibility: 'live' } : null),
+    ...(hasSeatsInSetup(mode) ? { repeatWeekly: false } : null),
+  };
 }
+
+const EMPTY_MIXED_ROUND = draftForTemplate('nine_nine');
+
+/** #3209: oppsettet av Byttelag slik det står nå. */
+export const mixedRoundDraftOf = (setup: ModeSetup | undefined): MixedRoundDraft =>
+  setup?.mixedRound ?? EMPTY_MIXED_ROUND;
+
+/** #3209: fire spillere på hver sin plass, og et spill på alle 18 hull. */
+export const mixedRoundReady = (draft: GameDraft): boolean =>
+  isDraftReady(mixedRoundDraftOf(draft.setup)) &&
+  draft.players.length === 4 &&
+  new Set(draft.players.map((p) => p.teamNumber).filter(isFourSeat)).size === 4;
 
 /** Feltprefikset den delte byggeren leser for scramble-familien. */
 const SCRAMBLE_PREFIX = {
@@ -335,7 +365,7 @@ export function resolveRegistration({
   letFriendsSkipGate?: boolean;
   teeOffNow?: boolean;
 }): ResolvedRegistration {
-  if (clubScoped) return { mode: 'invite_only', type: 'solo', letFriendsSkipGate: false };
+  if (clubScoped || hasSeatsInSetup(gameMode)) return { mode: 'invite_only', type: 'solo', letFriendsSkipGate: false };
   if (teeOffNow) mode = 'invite_only';
   return {
     mode,
@@ -434,13 +464,14 @@ export function isParStableford(
  * på lista med tomt lag når lista er valgfri, og svarer `bad_team` når den er
  * påkrevd; steg 4 stopper før det (`stepFourPlayers`).
  *
- * Solo-modi og wolf: alle spillere, lag og flight `null`.
+ * Solo-modi og wolf: alle spillere, lag og flight `null`. Byttelag (#3209) sender
+ * plassen 1–4 som lag: uten den ville byggeren gitt plassene i listerekkefølge.
  */
 function orderedSlots(draft: GameDraft): PlayerSlot[] {
   if (!draftNeedsTeamAssignment(draft)) {
     return draft.players.map((p) => ({
       userId: p.userId,
-      team: null,
+      team: draft.gameMode === 'mixed_round' ? p.teamNumber : null,
       flight: null,
     }));
   }
@@ -667,6 +698,12 @@ export function draftToFormData(input: GameDraft): WizardFormData {
   if (draft.gameMode === 'mini_cup') {
     form.set('mini_cup_pairing', setup.miniCupPairing ?? null);
     form.set('mini_cup_tie', setup.miniCupTie ?? null);
+  }
+
+  // #3209: hele oppsettet som JSON, og bare når det er ferdig.
+  const mixed = mixedRoundDraftOf(setup);
+  if (draft.gameMode === 'mixed_round' && isDraftReady(mixed)) {
+    form.set('mixed_round_setup', JSON.stringify(buildMixedRoundConfig(mixed)));
   }
 
   form.set('entry_fee_kr', draft.entryFeeKr ?? 0);

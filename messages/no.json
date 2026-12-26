@@ -1030,7 +1030,7 @@
         "choose": "Velg sluttspill"
       },
       "mixed_round": {
-        "line": "Nye lag underveis, og hver spiller samler poeng",
+        "line": "Dere bytter lag, poengene er dine egne",
         "pitch": "Fire spillere bytter lag og spill i løpet av runden. Dere spiller sammen på noen hull og mot hverandre på andre, og hver spiller samler egne poeng.",
         "choose": "Velg byttelag"
       },

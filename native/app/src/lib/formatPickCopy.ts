@@ -199,6 +199,12 @@ export const FORMAT_CARD_TEXT: Record<AppGameMode, { line: string; pitch: string
       'Fire spillere møtes to og to på de første ni hullene. Vinnerne spiller finale på de siste ni, og de to andre spiller om bronse.',
     choose: 'Velg sluttspill',
   },
+  mixed_round: {
+    line: 'Dere bytter lag, poengene er dine egne',
+    pitch:
+      'Fire spillere bytter lag og spill i løpet av runden. Dere spiller sammen på noen hull og mot hverandre på andre, og hver spiller samler egne poeng.',
+    choose: 'Velg byttelag',
+  },
 };
 
 /** De to spørsmålene (`formatGuide.helper`), de samme som på /spillformater. */

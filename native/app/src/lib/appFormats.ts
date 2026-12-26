@@ -43,6 +43,8 @@ export const APP_SUPPORTED_MODES = [
   'shamble',
   // #3199: fire spillere, to semifinaler og to finaler på ett kort.
   'mini_cup',
+  // #3209: Byttelag. Katalogen slår det på.
+  'mixed_round',
 ] as const satisfies readonly GameMode[];
 
 export type AppGameMode = (typeof APP_SUPPORTED_MODES)[number];
@@ -65,6 +67,7 @@ export const APP_MODE_LABELS: Record<AppGameMode, string> = {
   florida_scramble: 'Florida Scramble',
   shamble: 'Shamble / Champagne Scramble',
   mini_cup: 'Sluttspill',
+  mixed_round: 'Byttelag',
 };
 
 const SUPPORTED = new Set<string>(APP_SUPPORTED_MODES);
