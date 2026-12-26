@@ -450,13 +450,6 @@ describe('swapCupMatchPlayer — happy path (#1473)', () => {
   });
 });
 
-/**
- * #1718: `cupRedirectBase` leste `group_id` med request-klienten, og
- * `swapCupMatchPlayer` mater den verdien inn som klubb-medlemskaps-guarden i
- * `planCupMatchSwap`. Ble cupen usynlig for kalleren under RLS, leste den som
- * `null` — og guarden slo seg stille AV (feilet ÅPENT) i stedet for å avvise.
- * Lesingen går nå via admin-klienten, som gaten alltid har gjort.
- */
 // #3174: best ballen er avgjort av et trekk som er angret. Singelen står igjen.
 it('swapCupMatchPlayer skriver bare singelen når best ballen aldri blir spilt', async () => {
   const played = readsUpToRoster({
@@ -479,6 +472,13 @@ it('swapCupMatchPlayer skriver bare singelen når best ballen aldri blir spilt',
   expect(gamePlayerCalls('insert').map((c) => (c.args[0] as { game_id: string }).game_id)).toEqual(['g-derived']);
 });
 
+/**
+ * #1718: `cupRedirectBase` leste `group_id` med request-klienten, og
+ * `swapCupMatchPlayer` mater den verdien inn som klubb-medlemskaps-guarden i
+ * `planCupMatchSwap`. Ble cupen usynlig for kalleren under RLS, leste den som
+ * `null` — og guarden slo seg stille AV (feilet ÅPENT) i stedet for å avvise.
+ * Lesingen går nå via admin-klienten, som gaten alltid har gjort.
+ */
 describe('swapCupMatchPlayer — klubb-tilhørigheten leses med admin-klienten (#1718)', () => {
   it('klubb-cup: group_id kommer fra admin-klienten, request-klienten rører aldri tournaments', async () => {
     adminMock = buildSupabaseMock([
