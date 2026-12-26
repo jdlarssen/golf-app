@@ -524,7 +524,7 @@ describe('HoleClient — sync status line (#744)', () => {
     // in holeLiveQueries.test.ts.
     vi.mocked(usePendingSyncCount).mockReturnValue({ waiting: 1, refused: 0 });
     render(<HoleClient {...baseProps({ gameId: 'g1' })} />);
-    expect(vi.mocked(usePendingSyncCount)).toHaveBeenCalledWith('g1');
+    expect(vi.mocked(usePendingSyncCount)).toHaveBeenCalledWith('g1', expect.any(String));
     expect(screen.getByTestId('sync-dot')).toBeInTheDocument();
   });
 
