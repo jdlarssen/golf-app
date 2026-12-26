@@ -338,7 +338,7 @@ export function describeRosterFailure(reason: RosterActionFailure): string {
     case 'roster-locked':
       return 'Runden er i gang. Nå trekker du spillere i stedet for å fjerne dem.';
     case 'cup-roster-locked':
-      return 'Dette er en cupkamp. Bytt spilleren på cupsiden i stedet.';
+      return 'Dette er en cupkamp. Bytt spilleren på cupsiden før runden starter.';
     case 'roster-full':
       return 'Formatet har ikke plass til flere spillere.';
     case 'not-active':
