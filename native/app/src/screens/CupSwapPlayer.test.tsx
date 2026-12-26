@@ -129,15 +129,15 @@ describe('den som spiller i en annen gruppe (#3174)', () => {
 
     await fireEvent.press(screen.getByTestId('cup-swap-in-per'));
     expect(screen.getByTestId('cup-swap-summary')).toHaveTextContent(
-      'Per går inn for Ola Kompis. Byttet gjelder alle kampene på denne dagen. Per spiller også i gruppe 2. Bytt hen ut der også.',
+      'Per går inn for Ola Kompis. Byttet gjelder alle kampene på denne dagen. Per spiller også i gruppe 2. Husk å bytte hen ut der etterpå.',
     );
   });
 });
 
 describe('den som ikke kan byttes ut et annet sted, eller er på det andre laget (#3174)', () => {
   it.each([
-    [{ otherGroup: 1, otherGroupBlocked: 'already_started' as const }, /Gruppe 1/, 'Ola spiller i gruppe 1, som har startet.'],
-    [{ otherGroup: 1, otherGroupBlocked: 'match_has_withdrawal' as const }, /Gruppe 1/, 'Ola spiller i gruppe 1, der noen har trukket seg.'],
+    [{ otherGroup: 1, otherGroupBlocked: 'already_started' as const }, /Gruppe 1/, 'Ola spiller i gruppe 1, som har startet. Der kan du ikke bytte hen ut.'],
+    [{ otherGroup: 1, otherGroupBlocked: 'match_has_withdrawal' as const }, /Gruppe 1/, 'Ola spiller i gruppe 1, der noen har trukket seg. Der kan du ikke bytte hen ut.'],
     [{ withdrawn: true }, /Trukket/, ''],
   ])('%o: skjermen ber ikke om et bytte som ikke går', async (over, detail, line) => {
     mockView = { ok: true, view: view({ in: [{ userId: 'x', name: 'Ola', ...over }] }) };

@@ -56,13 +56,13 @@ describe('SwapMatchPlayer', () => {
 
     fireEvent.change(inSelect, { target: { value: 'ola' } });
     expect(screen.getByTestId('cup-swap-other-group-g-1')).toHaveTextContent(
-      'Ola spiller også i gruppe 2. Bytt hen ut der også.',
+      'Ola spiller også i gruppe 2. Husk å bytte hen ut der etterpå.',
     );
   });
 
   it.each([
-    [{ otherGroup: 1, otherGroupBlocked: 'already_started' as const }, 'Ola (Gruppe 1)', 'Ola spiller i gruppe 1, som har startet.'],
-    [{ otherGroup: 1, otherGroupBlocked: 'match_has_withdrawal' as const }, 'Ola (Gruppe 1)', 'Ola spiller i gruppe 1, der noen har trukket seg.'],
+    [{ otherGroup: 1, otherGroupBlocked: 'already_started' as const }, 'Ola (Gruppe 1)', 'Ola spiller i gruppe 1, som har startet. Der kan du ikke bytte hen ut.'],
+    [{ otherGroup: 1, otherGroupBlocked: 'match_has_withdrawal' as const }, 'Ola (Gruppe 1)', 'Ola spiller i gruppe 1, der noen har trukket seg. Der kan du ikke bytte hen ut.'],
     [{ withdrawn: true }, 'Ola (Trukket)', null],
   ])('ber ikke om et bytte som ikke går an: %o (#3174)', (over, option, line) => {
     render(<SwapMatchPlayer tournamentId="cup-1" gameId="g-1" outOptions={OUT_OPTIONS} inOptions={[{ userId: 'ola', label: 'Ola', ...over }]} />);
