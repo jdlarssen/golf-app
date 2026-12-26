@@ -75,7 +75,7 @@ insert into public.game_players (game_id, user_id, team_number, flight_number) v
 -- ── 2. Who decides the setup ─────────────────────────────────────────────────
 select torny_rls.as_user(torny_rls.flightmate_id());
 update public.games
-   set mode_config = '{"kind":"mixed_round","withdrawal":"no_points"}'
+   set mode_config = '{"kind":"mixed_round","withdrawal":"stop"}'
  where id = torny_rls.mr_round();
 update public.formats set is_active = true where slug = 'mixed_round';
 select torny_rls.as_service();
@@ -92,12 +92,12 @@ select is(
 
 select torny_rls.as_user(torny_rls.active_id());
 update public.games
-   set mode_config = '{"kind":"mixed_round","withdrawal":"no_points"}'
+   set mode_config = '{"kind":"mixed_round","withdrawal":"stop"}'
  where id = torny_rls.mr_round();
 select torny_rls.as_service();
 select is(
   (select mode_config ->> 'withdrawal' from public.games where id = torny_rls.mr_round()),
-  'no_points',
+  'stop',
   '8: the organiser''s write goes through, so the refusal above is about who writes'
 );
 
