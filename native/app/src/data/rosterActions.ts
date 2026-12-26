@@ -95,7 +95,7 @@ export type RosterActionFailure =
   | 'cup-roster-locked'
   /** Formatet tar ikke flere spillere (`maxPlayersForMode`, eller rutas `game_full`). */
   | 'roster-full'
-  /** Lag/flight krever `scheduled`/`active`; WD krever `active`. */
+  /** Lag krever `scheduled`; flight krever `scheduled`/`active`; WD krever `active`. */
   | 'not-active'
   /** Formatet har ingen lag å tildele (solo, matchplay, wolf-rotasjon). */
   | 'no-team-mode'
@@ -559,9 +559,9 @@ export async function setPlayerTeam(
 
   const game = await loadGame(gameId);
   if ('error' in game) return game.error;
-  if (game.row.status !== 'scheduled' && game.row.status !== 'active') {
-    return failed('not-active');
-  }
+  // Bare før start. I en runde i gang kan slagene til et lag som deler ball stå på
+  // spilleren, og da havner de hos feil lag. Sperren for det bor på nettet.
+  if (game.row.status !== 'scheduled') return failed('not-active');
   const teamSize = expectedTeamSize(game.row.mode_config);
   if (!modeRequiresTeamNumber(game.row.game_mode as GameMode, teamSize)) {
     return failed('no-team-mode');

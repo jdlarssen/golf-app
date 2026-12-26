@@ -670,7 +670,9 @@ describe('rosterActions', () => {
       },
     );
 
-    it.each([['draft'], ['finished']])(
+    // `active`: står slagene til et lag som deler ball på spilleren, havner de
+    // hos feil lag. Nettet har sperren for det; appen flytter bare før start.
+    it.each([['draft'], ['active'], ['finished']])(
       'nekter lag-endring i et %s spill',
       async (status: string) => {
         const { queryStub, routeFrom } = mocks();
