@@ -47,9 +47,11 @@ import {
   reminderNote,
   unremindableNotes,
 } from '../lib/endGameCopy';
+import { HOLES_LEFT_NOTE } from '../lib/finishGapsCopy';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
 import { withdrawSelf } from '../data/withdrawSelf';
+import { fireForeground } from '../test/syncTriggersMock';
 import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
 import { EndGame } from './EndGame';
 
@@ -59,6 +61,7 @@ import { EndGame } from './EndGame';
 const mockMe = 'user-me';
 const MATE = 'user-mate';
 const GAME_ID = 'game-1';
+const AT = '2026-12-26T12:00:00.000Z';
 
 function player(
   overrides: Partial<BundlePlayer> & { userId: string },
@@ -152,6 +155,7 @@ jest.mock('../data/remind', () => ({
   })),
   sendReminder: jest.fn(async () => ({ ok: true, reminded: 1 })),
 }));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../data/playerActions', () => ({
   approveScorecard: jest.fn(async () => ({ ok: true, alreadyDone: false })),
 }));
@@ -743,6 +747,163 @@ describe('EndGame', () => {
     // dobbeltpurring (eieren valgte bort en sperre), og en linje som ikke
     // oppdaterte seg ville vært verre enn ingen linje.
     expect(fetchReminderPreview).toHaveBeenCalledTimes(2);
+  });
+
+  it('sier hvor mange hull som er ført, og at slag kan ligge på telefonen', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
+    const answer = { ok: true, targets: 0, unremindable: null, lastRemindedAt: null };
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({
+      ...answer,
+      holes: { total: 18, byUser: { [MATE]: 13 } },
+    });
+    await renderScreen();
+    await waitFor(() => expect(screen.getByText(/^13 av 18 hull ført · /)).toBeTruthy());
+    expect(screen.getByTestId('end-game-holes-left')).toHaveTextContent(HOLES_LEFT_NOTE);
+  });
+
+  it('sier ikke «har ikke ført alle hullene» når hulltallene står på radene', async () => {
+    setMissing(2);
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({
+      ok: true,
+      targets: 0,
+      unremindable: { unfinished: 1, guests: 1, splitDay: 0 },
+      lastRemindedAt: null,
+      holes: { total: 18, byUser: { [MATE]: 13 } },
+    });
+    await renderScreen();
+    await waitFor(() =>
+      expect(screen.getByTestId('end-game-reminder-note')).toHaveTextContent(
+        unremindableNotes({ unfinished: 0, guests: 1, splitDay: 0 }).join(' '),
+      ),
+    );
+  });
+
+  it('henter hulltallene på nytt når appen kommer tilbake', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
+    const answer = (filled: number) => ({
+      ok: true,
+      targets: 0,
+      unremindable: null,
+      lastRemindedAt: null,
+      holes: { total: 18, byUser: { [MATE]: filled } },
+    });
+    (fetchReminderPreview as jest.Mock).mockResolvedValue(answer(13));
+    await renderScreen();
+    await waitFor(() => expect(screen.getByText(/^13 av 18 hull ført · /)).toBeTruthy());
+
+    (fetchReminderPreview as jest.Mock).mockResolvedValue(answer(18));
+    await act(async () => fireForeground());
+    await waitFor(() => expect(screen.getByText(/^18 av 18 hull ført · /)).toBeTruthy());
+    expect(screen.queryByTestId('end-game-holes-left')).toBeNull();
+  });
+
+  it('bruker bare det siste svaret når to hentinger er ute samtidig', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
+    const answer = (filled: number) => ({
+      ok: true,
+      targets: 0,
+      unremindable: null,
+      lastRemindedAt: null,
+      holes: { total: 18, byUser: { [MATE]: filled } },
+    });
+    let answerFirst: (value: unknown) => void = () => {};
+    (fetchReminderPreview as jest.Mock)
+      .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
+      .mockResolvedValue(answer(18));
+    await renderScreen();
+    await act(async () => fireForeground());
+    await waitFor(() => expect(screen.getByText(/^18 av 18 hull ført · /)).toBeTruthy());
+
+    await act(async () => answerFirst(answer(13)));
+    expect(screen.getByText(/^18 av 18 hull ført · /)).toBeTruthy();
+  });
+
+  it('en ny henting visker ikke ut at purringen feilet', async () => {
+    setMissing(1);
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({
+      ok: true,
+      targets: 1,
+      unremindable: null,
+      lastRemindedAt: null,
+    });
+    (sendReminder as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'network' });
+    await renderScreen();
+    await waitFor(() => expect(screen.getByTestId('end-game-remind')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('end-game-remind'));
+    await waitFor(() => expect(screen.getByTestId('end-game-reminder-error')).toBeTruthy());
+
+    await act(async () => fireForeground());
+    expect(screen.getByTestId('end-game-reminder-error')).toHaveTextContent(
+      describeReminderFailure('network'),
+    );
+  });
+
+  it('viser ingen tall når lesingen feilet', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({ ok: false, reason: 'remind_failed' });
+    await renderScreen();
+    await waitFor(() => expect(screen.getByTestId('end-game-reminder-error')).toBeTruthy());
+    expect(screen.queryByText(/hull ført/)).toBeNull();
+    expect(screen.queryByTestId('end-game-holes-left')).toBeNull();
+  });
+
+  it('en ligarunde lover ikke at slagene teller, men sier hvem den ikke teller for', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })], {
+      leagueRoundId: 'round-1',
+    });
+    await renderScreen();
+    await waitFor(() =>
+      expect(screen.getByTestId('end-game-league-note')).toHaveTextContent(
+        /så runden teller ikke for Makker Makkersen i ligaen\. Den teller heller ikke for Meg Selv,/,
+      ),
+    );
+    expect(screen.queryByText(/teller fortsatt/)).toBeNull();
+  });
+
+  it('alle har levert, men et kort i ligarunden mangler hull: det står der alt er inne', async () => {
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({
+      ok: true,
+      targets: 0,
+      unremindable: null,
+      lastRemindedAt: null,
+      holes: { total: 18, byUser: {}, shortCards: [MATE] },
+    });
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE, submittedAt: AT })], {
+      leagueRoundId: 'round-1',
+    });
+    await renderScreen();
+    await waitFor(() =>
+      expect(screen.getByTestId('end-game-league-note')).toHaveTextContent(/^Kortet til Makker Makkersen mangler hull,/),
+    );
+    expect(screen.getByTestId('end-game-all-ready')).toBeTruthy();
+    expect(screen.queryByTestId('end-game-reminder')).toBeNull();
+  });
+
+  it('utenfor en liga spørres ikke ruta når alle har levert', async () => {
+    (fetchReminderPreview as jest.Mock).mockClear();
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE, submittedAt: AT })]);
+    await renderScreen();
+    expect(screen.getByTestId('end-game-all-ready')).toBeTruthy();
+    expect(fetchReminderPreview).not.toHaveBeenCalled();
+  });
+
+  it('tallene og rådet står når en ny henting feiler', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({
+      ok: true,
+      targets: 0,
+      unremindable: null,
+      lastRemindedAt: null,
+      holes: { total: 18, byUser: { [MATE]: 13 } },
+    });
+    await renderScreen();
+    await waitFor(() => expect(screen.getByText(/^13 av 18 hull ført · /)).toBeTruthy());
+
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({ ok: false, reason: 'network' });
+    await act(async () => fireForeground());
+    await waitFor(() => expect(screen.getByTestId('end-game-reminder-error')).toBeTruthy());
+    expect(screen.getByText(/^13 av 18 hull ført · /)).toBeTruthy();
+    expect(screen.getByTestId('end-game-holes-left')).toBeTruthy();
   });
 
   it('viser bare setningen når ingen av dem kan purres ennå', async () => {

@@ -35,7 +35,7 @@
 // eneste alternativ. Purringen krever Node (`notify()`, Resend, push), så den
 // bor på serveren; skjermen spør `/api/games/{id}/remind` via `data/remind.ts`
 // og viser svaret. Regelen om HVEM som purres speiles aldri her.
-import { usePreventRemove } from '@react-navigation/native';
+import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
 import {
   useCallback,
   useEffect,
@@ -54,6 +54,7 @@ import {
 } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { anyHolesLeft, type HoleCounts } from '../../../../lib/games/finishGaps';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { WinnerSheet } from '../components/endGame/WinnerSheet';
 import { GameLoadFailed } from '../components/GameLoadFailed';
@@ -74,6 +75,7 @@ import {
 import { withdrawSelf } from '../data/withdrawSelf';
 import { describeFailure } from '../lib/actionFeedback';
 import { displayName, formatClock, formatNameList } from '../lib/display';
+import { HOLES_LEFT_NOTE, leagueFinishLines, withHoles } from '../lib/finishGapsCopy';
 import {
   allDeliveredLine,
   approveConfirmBody,
@@ -138,6 +140,7 @@ import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
 import { scoresGameId } from '../lib/segmentRound';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
@@ -166,6 +169,8 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; at: NoticeAt } | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // Førte hull, og leverte kort som mangler hull, fra purrerutas svar. Null = vi vet det ikke.
+  const [holes, setHoles] = useState<HoleCounts | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [sheetSlot, setSheetSlot] = useState<FinishSlot | null>(null);
   // #2283: plassen boksen gjelder. Den står igjen når arket lukkes, så boksen
@@ -553,6 +558,8 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
   // #2580: «Per har 2 av 4 utslag», bare med innstillingen på.
   const minTeeShots = teeShotMinimum(bundle.game);
   const anyWithdrawable = plan.missing.some((entry) => entry.withdrawable);
+  // I en ligarunde teller bare leverte kort, så «Slagene teller fortsatt» gjelder ikke der.
+  const leagueLines = leagueFinishLines(bundle.players, game, holes?.shortCards);
   const ownMissing = plan.missing.some((entry) => entry.player.userId === userId);
   const ownUnapproved = plan.unapproved.some((player) => player.userId === userId);
 
@@ -643,6 +650,12 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
             <Text style={[styles.strongBody, { color: colors.onStrong }]}>
               {END_GAME_TEXT.allReady}
             </Text>
+            {game.leagueRoundId !== null ? <CardHoles gameId={gameId} onHoles={setHoles} /> : null}
+            {leagueLines ? (
+              <Text style={[styles.strongBody, { color: colors.onStrong }]} testID="end-game-league-note">
+                {leagueLines}
+              </Text>
+            ) : null}
             {toggleDeliveries(colors.onStrong, colors.onStrong)}
             {deliveries}
           </View>
@@ -793,11 +806,11 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                 <View key={entry.player.userId}>
                   <CheckRow
                     label={displayName(entry.player)}
-                    action={
-                      entry.withdrawable
-                        ? END_GAME_TEXT.withdrawLabel
-                        : END_GAME_TEXT.noCardLabel
-                    }
+                    action={withHoles(
+                      entry.withdrawable ? END_GAME_TEXT.withdrawLabel : END_GAME_TEXT.noCardLabel,
+                      holes,
+                      entry.player.userId,
+                    )}
                     checked={acknowledged.has(entry.player.userId)}
                     disabled={busy}
                     testID={`end-game-check-${entry.player.userId}`}
@@ -813,11 +826,20 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                 </View>
               ))}
             </View>
-            <View style={styles.hintBox}>
-              <Text style={[styles.hint12, { color: colors.muted }]}>
-                {anyWithdrawable ? END_GAME_TEXT.withdrawHint : END_GAME_TEXT.noCardHint}
-              </Text>
-            </View>
+            {anyWithdrawable || !leagueLines ? (
+              <View style={styles.hintBox}>
+                <Text style={[styles.hint12, { color: colors.muted }]}>
+                  {anyWithdrawable ? END_GAME_TEXT.withdrawHint : END_GAME_TEXT.noCardHint}
+                </Text>
+              </View>
+            ) : null}
+            {leagueLines ? (
+              <View style={styles.noteBox}>
+                <Text style={[styles.note13, { color: colors.text }]} testID="end-game-league-note">
+                  {leagueLines}
+                </Text>
+              </View>
+            ) : null}
             {plan.withdrawalSupported && ownMissing ? (
               // Egen rad står i lista med `ownRowHint`, og knappen finnes BARE i
               // formatene som har frafall (#1934). Knappen står under lista og
@@ -849,7 +871,14 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                 {noticeFor('withdraw-self')}
               </View>
             ) : null}
-            <ReminderPanel gameId={gameId} />
+            <ReminderPanel gameId={gameId} onHoles={setHoles} />
+            {anyHolesLeft(holes, plan.missing.map((entry) => entry.player.userId)) ? (
+              <View style={styles.noteBox}>
+                <Text style={[styles.note13, { color: colors.text }]} testID="end-game-holes-left">
+                  {HOLES_LEFT_NOTE}
+                </Text>
+              </View>
+            ) : null}
           </>
         ) : null}
 
@@ -1226,6 +1255,44 @@ function ConfirmStep({
   );
 }
 
+/** Spør purreruta. Svaret går til `onAnswer`, og `ask` spør en gang til. */
+function useReminderPreview(gameId: string, onAnswer: (result: ReminderPreview) => void): () => Promise<void> {
+  // Bare det siste svaret gjelder: en henting kan starte mens en annen er ute.
+  const asked = useRef(0);
+
+  // `.catch` fanger det datalaget ikke forutså: en skjerm som bare ble stående
+  // tom ville vært den stille feilen guardrailen finnes for.
+  const ask = useCallback(async () => {
+    const mine = ++asked.current;
+    const result = await fetchReminderPreview(gameId).catch(
+      (): ReminderPreview => ({ ok: false, reason: 'remind_failed' }),
+    );
+    if (mine === asked.current) onAnswer(result);
+  }, [onAnswer, gameId]);
+
+  // Ved hvert fokus, og når appen eller nettet kommer tilbake: arrangøren ber
+  // noen åpne Tørny, og da skal tallet følge med. Ved blur forkastes svaret.
+  useFocusEffect(
+    useCallback(() => {
+      void ask();
+      return () => {
+        asked.current += 1;
+      };
+    }, [ask]),
+  );
+  useOnResume(ask);
+  return ask;
+}
+
+/** Hulltallene når alle har levert, og purrefeltet ikke står. Feiler lesingen, sies ingenting nytt. */
+function CardHoles({ gameId, onHoles }: { gameId: string; onHoles: (holes: HoleCounts | null) => void }) {
+  useReminderPreview(
+    gameId,
+    useCallback((result) => result.ok && onHoles(result.holes ?? null), [onHoles]),
+  );
+  return null;
+}
+
 /**
  * Purreknappen og alt som hører til den (#1889).
  *
@@ -1240,7 +1307,14 @@ function ConfirmStep({
  * purres, teller serveren også, per grunn (#1933). Skjermen regnet før
  * differansen selv og kalte alle «ikke ferdig», også en gjest som var det.
  */
-function ReminderPanel({ gameId }: { gameId: string }) {
+function ReminderPanel({
+  gameId,
+  onHoles,
+}: {
+  gameId: string;
+  /** Hulltallene fra samme svar, til radene over. Kalles ikke når spørringen feiler, så de siste står. */
+  onHoles: (holes: HoleCounts | null) => void;
+}) {
   const { colors } = useTheme();
   const [preview, setPreview] = useState<{
     targets: number;
@@ -1250,7 +1324,10 @@ function ReminderPanel({ gameId }: { gameId: string }) {
   const [busy, setBusy] = useState(false);
   const reminding = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // Hver sin: en ny henting skal ikke viske ut at purringen feilet.
+  const [askProblem, setAskProblem] = useState<string | null>(null);
+  const [sendProblem, setSendProblem] = useState<string | null>(null);
+  const problem = sendProblem ?? askProblem;
 
   /**
    * Ta imot et GET-svar.
@@ -1261,35 +1338,24 @@ function ReminderPanel({ gameId }: { gameId: string }) {
    */
   const applyPreview = useCallback((result: ReminderPreview) => {
     if (result.ok) {
+      onHoles(result.holes ?? null);
       setPreview({
         targets: result.targets,
-        unremindable: result.unremindable,
+        // Står hulltallene på radene, sier de det «har ikke ført alle hullene» sa.
+        unremindable:
+          result.holes && result.unremindable
+            ? { ...result.unremindable, unfinished: 0 }
+            : result.unremindable,
         lastRemindedAt: result.lastRemindedAt,
       });
-      setProblem(null);
+      setAskProblem(null);
       return;
     }
     setPreview(null);
-    setProblem(describeReminderPreviewFailure(result.reason));
-  }, []);
+    setAskProblem(describeReminderPreviewFailure(result.reason));
+  }, [onHoles]);
 
-  // Samme form som `DeleteAccount`s status-henting: `cancelled`-flagget hindrer
-  // en setState etter at arrangøren har forlatt flaten, og `.catch` fanger det
-  // datalaget ikke forutså — en skjerm som bare ble stående tom ville vært den
-  // stille feilen guardrailen finnes for.
-  useEffect(() => {
-    let cancelled = false;
-    fetchReminderPreview(gameId)
-      .then((result) => {
-        if (!cancelled) applyPreview(result);
-      })
-      .catch(() => {
-        if (!cancelled) applyPreview({ ok: false, reason: 'remind_failed' });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [applyPreview, gameId]);
+  const ask = useReminderPreview(gameId, applyPreview);
 
   /**
    * Purr, og hent antallet på nytt etterpå.
@@ -1304,22 +1370,22 @@ function ReminderPanel({ gameId }: { gameId: string }) {
     reminding.current = true;
     setBusy(true);
     setNotice(null);
-    setProblem(null);
+    setSendProblem(null);
     try {
       const result = await sendReminder(gameId);
       if (result.ok) {
         setNotice(REMIND_DONE_NOTE);
-        applyPreview(await fetchReminderPreview(gameId));
+        await ask();
         return;
       }
-      setProblem(describeReminderFailure(result.reason));
+      setSendProblem(describeReminderFailure(result.reason));
     } catch {
-      setProblem(describeReminderFailure('network'));
+      setSendProblem(describeReminderFailure('network'));
     } finally {
       reminding.current = false;
       setBusy(false);
     }
-  }, [applyPreview, gameId]);
+  }, [ask, gameId]);
 
   // Uten grunn-tallene (`null`) står ingen setning: å gjette en grunn var
   // nettopp feilen (#1933).
