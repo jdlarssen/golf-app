@@ -77,6 +77,7 @@ const ERROR_CODES = [
   'db_game',
   'not_found',
   'player_missing',
+  'cup_roster_locked',
 ] as const;
 
 const HEADING_ID = 'startlista-heading';
