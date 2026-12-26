@@ -250,12 +250,18 @@ describe('half the points on a level hole or part', () => {
     expect(pointsOf(play(parts, { 1: won(1, 2), 2: won(3, 4), 3: LEVEL }))).toStrictEqual([0, 0, 0, 0]);
   });
 
-  it('a withdrawn player gets half of a part only with a hole won in it', () => {
-    const level = { 1: LEVEL, 2: LEVEL, 3: LEVEL };
-    expect(pointsOf(play(SUM, level, { withdrawn: ['even'] }))).toStrictEqual([1.5, 1.5, 1.5, 0]);
+  describe('a withdrawn player and half of a level part', () => {
+    const three = around(all(1, 3, { per: 'part', tie: 'half', points: 3 }));
+    const withoutEven: Line = [4, 4, 4, null];
 
-    const oneEach = { 1: won(3), 2: won(4), 3: LEVEL };
-    expect(pointsOf(play(SUM, oneEach, { withdrawn: ['even'] }))).toStrictEqual([1.5, 1.5, 1.5, 1.5]);
+    it.each<[string, MixedRoundPart[], Card, number[]]>([
+      ['the part was played out: a score on its last hole', SUM, { 1: LEVEL, 2: LEVEL, 3: LEVEL }, [1.5, 1.5, 1.5, 1.5]],
+      ['no score on the last hole or later, and no hole won', three, { 1: LEVEL, 2: LEVEL, 3: withoutEven }, [1.5, 1.5, 1.5, 0]],
+      ['a score on a later hole', three, { 1: LEVEL, 2: LEVEL, 3: withoutEven, 4: LEVEL }, [1.5, 1.5, 1.5, 1.5]],
+      ['a hole won in the part', three, { 1: won(4), 2: [4, 4, 3, null], 3: withoutEven }, [0, 0, 1.5, 1.5]],
+    ])('%s', (_name, parts, card, points) => {
+      expect(pointsOf(play(parts, card, { ...PLAY_ON, withdrawn: ['even'] }))).toStrictEqual(points);
+    });
   });
 });
 
@@ -583,7 +589,7 @@ describe('when a player withdraws', () => {
       }
     });
 
-    describe('a withdrawn player gets the points only with a won hole in the part they were in on', () => {
+    describe('a withdrawn player and the points of the part', () => {
       // Even is with Tuva in best ball. «play on»: the partner plays alone.
       const team = around(bestBall(4, 6, { per: 'part', points: 3 }));
       const outBefore = { 4: evenOut(won(3)), 5: evenOut(won(3)) };
@@ -672,7 +678,6 @@ describe('points that are won stand when players withdraw', () => {
   }
 
   it.each([['play on', PLAY_ON], ['no points', STOP]])('over 1500 rounds, with «%s»', (_name, { config }) => {
-    let exceptions = 0;
     for (let seed = 1; seed <= 1500; seed++) {
       const { parts, card, withdrawn, players } = randomRound(seed);
       const before = play(parts, card, { config, players });
@@ -685,29 +690,10 @@ describe('points that are won stand when players withdraw', () => {
           .map((hole) => ({ seed, name, hole: hole.holeNumber })),
         ...before.parts
           .filter((line, i) => after.parts[i].points[name] < line.points[name])
-          .filter(({ part, points }) => {
-            // The one exception, from the contract: half the points of a level part
-            // are not kept by a withdrawn player who has not won a hole in it.
-            const wonAHole = before.holes.some(
-              (hole) =>
-                hole.partIndex === parts.indexOf(part) &&
-                hole.matches.some(
-                  ({ sides, contest }) => contest.status === 'won' && sides[contest.side].includes(name),
-                ),
-            );
-            const isException =
-              part.per === 'part' &&
-              points[name] === part.points / 2 &&
-              withdrawn.includes(name) &&
-              !wonAHole;
-            if (isException) exceptions += 1;
-            return !isException;
-          })
           .map((line) => ({ seed, name, part: line.part.from })),
       ]);
       expect(lost).toStrictEqual([]);
     }
-    expect(exceptions).toBeGreaterThan(0);
   });
 });
 
