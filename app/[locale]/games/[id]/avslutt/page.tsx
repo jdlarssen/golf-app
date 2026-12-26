@@ -44,6 +44,7 @@ import { endGameMarkingWithdrawals } from '@/app/[locale]/admin/games/[id]/avslu
 import { remindMissingPlayers } from './actions';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { OpenMatchesNote } from '@/components/games/OpenMatchesNote';
+import { missingScoresNotes } from '@/lib/games/missingScoresNotes';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 
 type Params = Promise<{ id: string }>;
@@ -223,6 +224,18 @@ export default async function CreatorAvsluttPage({
     display_name: displayName(gp),
   }));
 
+  // #3209: in Byttelag a hole without a score can take points from the others.
+  const missingScores = (
+    game.game_mode === 'mixed_round'
+      ? await missingScoresNotes(
+          gameId,
+          missing.map((gp) => ({ userId: gp.user_id, name: gp.user_id === role.userId ? null : displayName(gp) })),
+        )
+      : []
+  ).map((note) => (
+    <p key={note} data-testid="missing-scores" className="text-sm text-muted">{note}</p>
+  ));
+
   const missingList = missing.length > 0 && (
     <div
       data-testid="finish-missing"
@@ -333,6 +346,7 @@ export default async function CreatorAvsluttPage({
     body = (
       <div className="space-y-4 px-1">
         {missingList}
+        {missingScores}
         {remindBlock}
         <HolesLeftNote gameId={gameId} />
         <SideWinnersForm
@@ -375,11 +389,12 @@ export default async function CreatorAvsluttPage({
         <LeagueFinishNote gameId={gameId} players={gamePlayers} nameOf={displayName} allowWd={allowWd}>
           <p className="text-sm text-muted">
             {game.game_mode === 'mixed_round'
-            ? tMixed('withdraw.finishing', { ending: tMixed('withdraw.ending') })
-            : allowWd ? t('explanationAllowWd', { result }) : t('explanationNoWd', { result, inCup: String(game.tournament_id !== null) })}
+              ? tMixed('withdraw.finishing', { ending: tMixed('withdraw.ending') })
+              : allowWd ? t('explanationAllowWd', { result }) : t('explanationNoWd', { result, inCup: String(game.tournament_id !== null) })}
           </p>
         </LeagueFinishNote>
         <HolesLeftNote gameId={gameId} />
+        {missingScores}
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}
           <QueueGatedSubmitButton

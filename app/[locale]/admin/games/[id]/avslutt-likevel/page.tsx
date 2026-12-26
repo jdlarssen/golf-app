@@ -31,6 +31,7 @@ import { remindMissingPlayers } from '../avslutt/actions';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { OpenMatchesNote } from '@/components/games/OpenMatchesNote';
+import { missingScoresNotes } from '@/lib/games/missingScoresNotes';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 import { playerNameWithNicknameAfter } from '@/lib/names/playerName';
 
@@ -165,6 +166,12 @@ export default async function AvsluttLikevelPage({
   // ingen «trukket»-hake — de manglende telles som «ikke levert» (som #375).
   const allowWd = finishWithdrawalOffered({ tournamentId: game.tournament_id, mode: cardModeOf(game.game_mode, game.mode_config) });
 
+  // #3209: in Byttelag a hole without a score can take points from the others.
+  const missingScores =
+    game.game_mode === 'mixed_round'
+      ? await missingScoresNotes(gameId, missing.map(({ userId, displayName }) => ({ userId, name: displayName })))
+      : [];
+
   const endAnywayAction = endGameMarkingWithdrawals.bind(null, gameId);
 
   const matchesNote = await matchesFinishNote(gameId);
@@ -237,6 +244,9 @@ export default async function AvsluttLikevelPage({
         <HolesLeftNote gameId={gameId} />
 
         {matchesNote && <p data-testid="matches-finish-note" className="whitespace-pre-line text-sm text-muted">{matchesNote}</p>}
+        {missingScores.map((note) => (
+          <p key={note} data-testid="missing-scores" className="text-sm text-muted">{note}</p>
+        ))}
 
         <form id={END_ANYWAY_FORM_ID} action={endAnywayAction}>
           {/* K11-2b (#3042): finishing locks every card in the game. */}
