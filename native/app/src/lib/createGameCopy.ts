@@ -90,6 +90,8 @@ export function describeCreateGameFailure(error: CreateGameFailure): string {
     // #3199: finalen må være kjent på hull 10, så stillingen kan ikke skjules.
     case 'mini_cup_hidden_standings':
       return 'Minicup kan ikke spilles med «Avslør på slutten». Velg «Vis alt under runden» og prøv igjen.';
+    case 'mini_cup_shotgun':
+      return 'Minicup må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.';
     case 'text_too_long':
       return 'Rundenavnet er for langt. Bruk høyst 120 tegn.';
 
