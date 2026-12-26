@@ -561,11 +561,8 @@ async function updateGameInternal(
     gameId,
     plan,
     guestIds,
-    // #3105: the course is already saved, so a restore puts nobody back on a
-    // tee from the old course.
-    courseChanged
-      ? priorRosterRows.map((r) => (r.tee_box_id ? { ...r, tee_box_id: null } : r))
-      : priorRosterRows,
+    priorRosterRows,
+    courseChanged,
   );
   // #2445: a draft notified nobody, so publishing sends the roster its
   // `invite` notice, the draft's players included. Who gets one lives in
@@ -761,8 +758,13 @@ async function writeRosterPlan(
   plan: RosterEditPlan,
   guestIds: ReadonlySet<string>,
   priorRows: Tables<'game_players'>[],
+  courseChanged: boolean,
 ): Promise<{ ok: boolean }> {
-  const priorById = new Map(priorRows.map((r) => [r.user_id, r]));
+  // #3105: the course is already saved, so a restore puts nobody back on a tee
+  // from the old course. 0266 refuses that row, and the others with it.
+  const onSavedCourse = (r: Tables<'game_players'>) =>
+    courseChanged ? { ...r, tee_box_id: null } : r;
+  const priorById = new Map(priorRows.map((r) => [r.user_id, onSavedCourse(r)]));
   // What the database says this save wrote. The rollback touches nothing else: a
   // player may have signed up or withdrawn since the roster was read.
   const patched = new Set<string>();
@@ -865,7 +867,7 @@ async function writeRosterPlan(
       undo.push(
         admin
           .from('game_players')
-          .upsert(removed, { onConflict: 'game_id,user_id', ignoreDuplicates: true }),
+          .upsert(removed.map(onSavedCourse), { onConflict: 'game_id,user_id', ignoreDuplicates: true }),
       );
     }
     for (const { error } of await Promise.all(undo)) {
