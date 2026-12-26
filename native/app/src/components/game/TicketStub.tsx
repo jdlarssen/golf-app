@@ -116,7 +116,7 @@ export function TicketStub({
         </View>
       );
     case 'withdrawn':
-      return <WithdrawnStub gameId={gameId} bySelf={stub.bySelf} canUndo={stub.canUndo} onChanged={onChanged} />;
+      return <WithdrawnStub gameId={gameId} stub={stub} onChanged={onChanged} onNavigate={onNavigate} />;
     case 'cupWithdrawn':
       return (
         <View style={styles.block} testID="cup-withdrawn-banner">
@@ -411,14 +411,14 @@ function ScheduledActions({
  */
 function WithdrawnStub({
   gameId,
-  bySelf,
-  canUndo,
+  stub: { bySelf, canUndo, mateHole },
   onChanged,
+  onNavigate,
 }: {
   gameId: string;
-  bySelf: boolean;
-  canUndo: boolean;
+  stub: Extract<TicketStubModel, { kind: 'withdrawn' }>;
   onChanged: () => void | Promise<void>;
+  onNavigate: Navigate;
 }) {
   const { colors, ui } = useTheme();
   const [busy, setBusy] = useState(false);
@@ -443,6 +443,16 @@ function WithdrawnStub({
       <Text style={[styles.text, { color: colors.muted }]}>
         {bySelf ? WITHDRAW_SELF.withdrawnBySelf : WITHDRAW_SELF.withdrawnByOrganiser}
       </Text>
+      {mateHole !== undefined ? (
+        <Tap
+          style={[ui.button, styles.cta]}
+          accessibilityRole="button"
+          testID="withdrawn-score-mates"
+          onPress={() => onNavigate('Hole', { gameId, holeNumber: mateHole })}
+        >
+          <Text style={ui.buttonText}>{WITHDRAW_SELF.scoreMates}</Text>
+        </Tap>
+      ) : null}
       {canUndo ? (
         <Tap
           style={ui.buttonSecondary}

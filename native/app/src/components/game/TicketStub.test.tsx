@@ -59,6 +59,13 @@ it('trukket av seg selv der spillet ikke lar det angres: ingen knapp som alltid 
   expect(screen.queryByTestId('withdrawn-undo')).toBeNull();
 });
 
+it('trukket mens gruppa spiller videre: «Før for de andre» åpner hullet, og angring står under', async () => {
+  const { onNavigate } = await renderStub({ kind: 'withdrawn', bySelf: true, canUndo: true, mateHole: 4 });
+  await fireEvent.press(screen.getByRole('button', { name: 'Før for de andre' }));
+  expect(onNavigate).toHaveBeenCalledWith('Hole', { gameId: 'g1', holeNumber: 4 });
+  expect(screen.getByTestId('withdrawn-undo')).toBeTruthy();
+});
+
 it('trukket fra en cup-kamp før start: sier hvem som kan angre, og tilbyr ingen angring (#2752)', async () => {
   await renderStub({ kind: 'cupWithdrawn', bySelf: true });
   expect(screen.getByTestId('cup-withdrawn-banner')).toHaveTextContent(/må arrangøren angre trekket/);

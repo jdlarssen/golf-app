@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { LinkButton } from '@/components/ui/Button';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { submitUndoWithdraw } from '../trekk-fra/actions';
 
@@ -14,17 +15,23 @@ import { submitUndoWithdraw } from '../trekk-fra/actions';
  * #2752: samme blindvei i et format uten frafall, som en match-play-cupkamp der
  * makkeren spiller alene: kjernen svarer `game_locked`, så `canUndo` følger samme
  * regel (`softWithdrawOpen`).
+ *
+ * `mateHole`: den som er trukket, kan fortsatt føre for resten av gruppa. Knappen
+ * vises når noen der har et åpent kort (`loadMateScoringHole`).
  */
 export async function WithdrawnBanner({
   gameId,
   selfWithdrawn,
   canUndo,
+  mateHole,
 }: {
   gameId: string;
   /** `game_players.withdrawn_by_user_id` er spilleren selv. */
   selfWithdrawn: boolean;
   /** `softWithdrawOpen`: spillet lar et trekk angres nå. */
   canUndo: boolean;
+  /** Hullet «Før for de andre» åpner, eller null når ingen har et åpent kort. */
+  mateHole: number | null;
 }) {
   const t = await getTranslations('game.home');
   const offerUndo = selfWithdrawn && canUndo;
@@ -37,7 +44,7 @@ export async function WithdrawnBanner({
         {selfWithdrawn ? t('withdrawnHeading') : t('withdrawnByOrganiserHeading')}
       </p>
       <p
-        className={`font-sans text-[12px] leading-relaxed text-muted ${offerUndo ? 'mb-4' : ''}`}
+        className={`font-sans text-[12px] leading-relaxed text-muted ${offerUndo || mateHole != null ? 'mb-4' : ''}`}
       >
         {offerUndo
           ? t('withdrawnBody')
@@ -45,10 +52,21 @@ export async function WithdrawnBanner({
             ? t('withdrawnBodyNoUndo')
             : t('withdrawnByOrganiserBody')}
       </p>
+      {mateHole != null && (
+        <LinkButton
+          href={`/games/${gameId}/holes/${mateHole}`}
+          full
+          className={offerUndo ? 'mb-3' : ''}
+          data-testid="withdrawn-score-mates"
+        >
+          {t('withdrawnScoreMates')}
+        </LinkButton>
+      )}
       {offerUndo && (
         <form action={submitUndoWithdraw}>
           <input type="hidden" name="gameId" value={gameId} />
           <SubmitButton
+            variant={mateHole != null ? 'secondary' : 'primary'}
             className="w-full"
             data-testid="undo-withdraw-submit"
             pendingLabel={t('undoWithdrawPending')}

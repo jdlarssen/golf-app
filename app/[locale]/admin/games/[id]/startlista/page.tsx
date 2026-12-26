@@ -180,7 +180,13 @@ export default async function StartlistaPage({
 
       {(statusBanner || errorMessage) && (
         <div className="mt-4 space-y-2">
-          {statusBanner && <Banner tone="success">{statusBanner}</Banner>}
+          {statusBanner && (
+            <Banner tone="success">
+              {statusBanner}
+              {/* A move also moves who may score: `can_score_for` follows the flight. */}
+              {statusCode === 'flight_updated' && game.status === 'active' && ` ${t('movedMidRound')}`}
+            </Banner>
+          )}
           {errorMessage && <Banner tone="error">{errorMessage}</Banner>}
         </div>
       )}
