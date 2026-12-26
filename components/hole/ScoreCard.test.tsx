@@ -14,6 +14,12 @@ const baseProps: ScoreCardProps = {
   onClear: vi.fn(),
 };
 
+/** The seat and the number the tap gives when the phone has no row of its own. */
+function stepped(onSetScore: ReturnType<typeof vi.fn>) {
+  const [playerId, entry] = onSetScore.mock.calls[0];
+  return [playerId, entry(null)];
+}
+
 function setup(overrides: Partial<ScoreCardProps> = {}) {
   const onSetScore = vi.fn();
   const onLongPress = vi.fn();
@@ -175,31 +181,31 @@ describe('ScoreCard — interaction', () => {
   it('+ button on unset score calls onSetScore with par+1', () => {
     const { onSetScore } = setup({ score: null, par: 4 });
     fireEvent.click(screen.getByLabelText('+1 for Alice Andersen'));
-    expect(onSetScore).toHaveBeenCalledWith('p1', 5);
+    expect(stepped(onSetScore)).toEqual(['p1', 5]);
   });
 
   it('− button on unset score calls onSetScore with par-1', () => {
     const { onSetScore } = setup({ score: null, par: 4 });
     fireEvent.click(screen.getByLabelText('-1 for Alice Andersen'));
-    expect(onSetScore).toHaveBeenCalledWith('p1', 3);
+    expect(stepped(onSetScore)).toEqual(['p1', 3]);
   });
 
   it('+ button from existing score calls onSetScore with score+1', () => {
     const { onSetScore } = setup({ score: 5, par: 4 });
     fireEvent.click(screen.getByLabelText('+1 for Alice Andersen'));
-    expect(onSetScore).toHaveBeenCalledWith('p1', 6);
+    expect(stepped(onSetScore)).toEqual(['p1', 6]);
   });
 
   it('+ button clamps at 15', () => {
     const { onSetScore } = setup({ score: 15, par: 4 });
     fireEvent.click(screen.getByLabelText('+1 for Alice Andersen'));
-    expect(onSetScore).toHaveBeenCalledWith('p1', 15);
+    expect(stepped(onSetScore)).toEqual(['p1', 15]);
   });
 
   it('− button clamps at 1', () => {
     const { onSetScore } = setup({ score: 1, par: 4 });
     fireEvent.click(screen.getByLabelText('-1 for Alice Andersen'));
-    expect(onSetScore).toHaveBeenCalledWith('p1', 1);
+    expect(stepped(onSetScore)).toEqual(['p1', 1]);
   });
 
   it('⋯ button calls onLongPress and does not also fire card tap', () => {

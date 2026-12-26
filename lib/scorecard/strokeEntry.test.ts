@@ -4,6 +4,7 @@ import {
   MIN_STROKES,
   firstEntryStrokes,
   nextStrokes,
+  stepFrom,
 } from './strokeEntry';
 
 describe('nextStrokes', () => {
@@ -63,5 +64,13 @@ describe('firstEntryStrokes', () => {
 describe('grensene', () => {
   it('er webbens: 1 til 15', () => {
     expect([MIN_STROKES, MAX_STROKES]).toEqual([1, 15]);
+  });
+});
+
+describe('stepFrom', () => {
+  it('steps from the stored strokes, and from the number on the screen when the row is missing', () => {
+    const plus = stepFrom({ shown: 6, par: 4, delta: 1 });
+    expect([plus(8), plus(null)]).toEqual([9, 7]);
+    expect(stepFrom({ shown: null, par: 4, delta: -1 })(null)).toBe(3);
   });
 });

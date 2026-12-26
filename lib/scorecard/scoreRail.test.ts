@@ -4,6 +4,7 @@ import { MAX_STROKES, MIN_STROKES } from './strokeEntry';
 import {
   formatUsesScoreRail,
   nextRailSeat,
+  railSeatHeld,
   railStrokes,
   signedStrokes,
   strikeStrokes,
@@ -142,5 +143,18 @@ describe('signedStrokes', () => {
     [-3, '\u22123'],
   ] as const)('%s → %s', (extra, text) => {
     expect(signedStrokes(extra)).toBe(text);
+  });
+});
+
+describe('railSeatHeld', () => {
+  const seatIds = ['ola', 'nina'];
+  it.each([
+    ['the rail would move by itself', 'ola', 'nina', true],
+    ['the rail would close', 'ola', null, true],
+    ['nothing changed', 'ola', 'ola', false],
+    ['the rail was closed', null, 'nina', false],
+    ['the seat is no longer on the hole', 'gone', 'nina', false],
+  ])('%s', (_name, standing, next, held) => {
+    expect(railSeatHeld({ standing, next, seatIds })).toBe(held);
   });
 });

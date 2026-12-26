@@ -8,12 +8,20 @@
 // dette setet», mens `pinned` (brukeren trykket på raden) og `awaitingPutts`
 // (putter er på og mangler) holder setet fast. Aktiv spiller regnes ut av
 // kortene ved hver render. Da flytter en score som kommer inn via realtime
-// skinna videre av seg selv i `auto`, uten effekter, og en rad brukeren valgte
-// blir stående.
+// skinna videre av seg selv i `auto`, og en rad brukeren valgte blir stående.
+//
+// Skinna flytter seg ikke i samme øyeblikk som noe utenfra endrer seg: den står
+// stille i ett sekund (`standing`), så et trykk som alt er på vei, treffer den
+// spilleren brukeren så. Brukerens egne trykk flytter den med en gang.
 
-import { useState } from 'react';
-import { nextRailSeat, type RailSeat } from '@/lib/scorecard/scoreRail';
-import { nextStrokes } from '@/lib/scorecard/strokeEntry';
+import { useEffect, useState } from 'react';
+import {
+  nextRailSeat,
+  RAIL_HOLD_MS,
+  railSeatHeld,
+  type RailSeat,
+} from '@/lib/scorecard/scoreRail';
+import { stepFrom, type StrokeEntry } from '@/lib/scorecard/strokeEntry';
 import { findMySeat, type MySeatLookup } from './holeCards';
 import type { HoleCard } from './holeLiveQueries';
 
@@ -57,9 +65,10 @@ export function useScoreRail({
   isLocked: (seatId: string) => boolean;
   /** Formatet fanger putter og brukeren har slått dem på. */
   puttsTracking: boolean;
-  onSetScore: (seatId: string, strokes: number) => Promise<void>;
-  onSetPutts: (seatId: string, putts: number | null) => Promise<void>;
-  clearScoreFor: (seatId: string) => Promise<void>;
+  /** Skrivingene svarer `false` når nettleseren ikke fikk lagret, se {@link rollBack}. */
+  onSetScore: (seatId: string, strokes: StrokeEntry) => Promise<boolean>;
+  onSetPutts: (seatId: string, putts: number | null) => Promise<boolean>;
+  clearScoreFor: (seatId: string) => Promise<boolean>;
 }): ScoreRailState {
   const [sel, setSel] = useState<RailSelection>(null);
   // Våre egne skrivinger regnes som ført med en gang, så skinna ikke hopper
@@ -90,13 +99,39 @@ export function useScoreRail({
   const myIndex = indexOf(findMySeat(cards, lookup)?.userId);
   const selIndex = indexOf(sel?.seatId);
 
-  let activeIndex: number | null;
+  let nextActive: number | null;
   if (sel != null && sel.mode !== 'auto' && selIndex >= 0 && !seats[selIndex].locked) {
-    activeIndex = selIndex;
+    nextActive = selIndex;
   } else {
     const start = selIndex >= 0 ? selIndex : Math.max(myIndex, 0);
-    activeIndex = nextRailSeat({ seats, startIndex: start });
+    nextActive = nextRailSeat({ seats, startIndex: start });
   }
+
+  // Hvert trykk setter en ny `sel`. Er `sel` den samme, var det noe utenfra som
+  // flyttet skinna, og da blir den stående til sekundet er gått.
+  const [standing, setStanding] = useState<{ sel: RailSelection; seatId: string | null } | null>(
+    null,
+  );
+  const held =
+    standing != null &&
+    standing.sel === sel &&
+    railSeatHeld({
+      standing: standing.seatId,
+      next: seatAt(nextActive),
+      seatIds: cards.map((c) => c.userId),
+    });
+  // Før scorene er lest, er det ingen å bli stående på.
+  const standsAt = cards.every((c) => c.loaded !== false) ? seatAt(nextActive) : null;
+  if (!held && (standing?.sel !== sel || standing.seatId !== standsAt)) {
+    setStanding({ sel, seatId: standsAt });
+  }
+  useEffect(() => {
+    if (!held) return;
+    const timer = setTimeout(() => setStanding(null), RAIL_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [held]);
+
+  const activeIndex = held ? indexOf(standing.seatId) : nextActive;
   const activeSeatId = seatAt(activeIndex);
 
   const nextIndex =
@@ -104,7 +139,30 @@ export function useScoreRail({
   const skipToSeatId = nextIndex == null || nextIndex === activeIndex ? null : seatAt(nextIndex);
 
   const activeCard = activeIndex == null ? undefined : cards[activeIndex];
-  const activeScore = activeCard ? scoreOf(activeCard) : null;
+  const storedScore = activeCard ? scoreOf(activeCard) : null;
+  // Mens skinna står stille, ser den ut som før tallet kom: «−», «+» og «Angre»
+  // ville skjøvet tallknappene oppover under fingeren.
+  const activeScore = held && (sel?.mode ?? 'auto') === 'auto' ? null : storedScore;
+
+  /**
+   * Nettleseren fikk ikke lagret: tallet vi regnet som ført, faller bort, og
+   * skinna står fast på setet, så neste trykk på tallet treffer samme spiller.
+   * Svaret kan komme etter at skinna gikk videre, så setet hentes tilbake.
+   */
+  function rollBack(seatId: string) {
+    setWritten((prev) => {
+      const rest = { ...prev };
+      delete rest[seatId];
+      return rest;
+    });
+    setSel({ seatId, mode: 'pinned' });
+  }
+
+  function rollBackIfUnsaved(seatId: string, saved: Promise<boolean>) {
+    void saved.then((ok) => {
+      if (!ok) rollBack(seatId);
+    });
+  }
 
   /** Skinna går videre: søk fra setet etter `seatId`. */
   function moveOnFrom(seatId: string) {
@@ -115,7 +173,7 @@ export function useScoreRail({
 
   function pickFor(seatId: string, strokes: number) {
     if (isLocked(seatId)) return;
-    void onSetScore(seatId, strokes);
+    rollBackIfUnsaved(seatId, onSetScore(seatId, strokes));
     setWritten((prev) => ({ ...prev, [seatId]: strokes }));
     const card = cards.find((c) => c.userId === seatId);
     if (puttsTracking && card?.putts == null) {
@@ -130,15 +188,15 @@ export function useScoreRail({
   }
 
   function step(delta: 1 | -1) {
-    if (activeSeatId == null) return;
-    const strokes = nextStrokes({ current: activeScore, par, delta });
-    void onSetScore(activeSeatId, strokes);
-    setWritten((prev) => ({ ...prev, [activeSeatId]: strokes }));
+    if (activeSeatId == null || isLocked(activeSeatId)) return;
+    const strokes = stepFrom({ shown: storedScore, par, delta });
+    rollBackIfUnsaved(activeSeatId, onSetScore(activeSeatId, strokes));
+    setWritten((prev) => ({ ...prev, [activeSeatId]: strokes(prev[activeSeatId] ?? null) }));
     setSel({ seatId: activeSeatId, mode: sel?.mode === 'awaitingPutts' ? 'awaitingPutts' : 'pinned' });
   }
 
   function undo() {
-    if (activeSeatId == null) return;
+    if (activeSeatId == null || isLocked(activeSeatId)) return;
     void clearScoreFor(activeSeatId);
     setWritten((prev) => {
       const rest = { ...prev };
@@ -158,9 +216,9 @@ export function useScoreRail({
   }
 
   function pickPutts(putts: number) {
-    if (activeSeatId == null) return;
-    void onSetPutts(activeSeatId, putts);
-    if (putts <= MAX_CHIP_PUTTS && activeScore != null) {
+    if (activeSeatId == null || isLocked(activeSeatId)) return;
+    rollBackIfUnsaved(activeSeatId, onSetPutts(activeSeatId, putts));
+    if (putts <= MAX_CHIP_PUTTS && storedScore != null) {
       moveOnFrom(activeSeatId);
     } else {
       setSel({ seatId: activeSeatId, mode: 'pinned' });
