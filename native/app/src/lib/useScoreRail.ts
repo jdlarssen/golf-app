@@ -118,11 +118,18 @@ export function useScoreRail({
     nextActive = nextRailSeat({ seats: railSeats, startIndex: start });
   }
 
+  const nextIndex =
+    nextActive == null ? null : nextRailSeat({ seats: railSeats, startIndex: nextActive + 1 });
+  const nextSkip = nextIndex == null || nextIndex === nextActive ? null : seatAt(nextIndex);
+
   // Hvert trykk setter en ny `sel`. Er `sel` den samme, var det noe utenfra som
-  // flyttet skinna, og da blir den stående til sekundet er gått.
-  const [standing, setStanding] = useState<{ sel: RailSelection; seatId: string | null } | null>(
-    null,
-  );
+  // flyttet skinna, og da blir den stående til sekundet er gått. «Neste» står
+  // også: i appen har den en egen rad under tallknappene.
+  const [standing, setStanding] = useState<{
+    sel: RailSelection;
+    seatId: string | null;
+    skipTo: string | null;
+  } | null>(null);
   const held =
     standing != null &&
     standing.sel === sel &&
@@ -133,8 +140,11 @@ export function useScoreRail({
     });
   // Før scorene er lest, er det ingen å bli stående på.
   const standsAt = loaded ? seatAt(nextActive) : null;
-  if (!held && (standing?.sel !== sel || standing.seatId !== standsAt)) {
-    setStanding({ sel, seatId: standsAt });
+  if (
+    !held &&
+    (standing?.sel !== sel || standing.seatId !== standsAt || standing.skipTo !== nextSkip)
+  ) {
+    setStanding({ sel, seatId: standsAt, skipTo: nextSkip });
   }
   useEffect(() => {
     if (!held) return;
@@ -144,11 +154,7 @@ export function useScoreRail({
 
   const activeIndex = held ? indexOf(standing.seatId) : nextActive;
   const activeSeatId = seatAt(activeIndex);
-
-  const nextIndex =
-    activeIndex == null ? null : nextRailSeat({ seats: railSeats, startIndex: activeIndex + 1 });
-  const skipToSeatId =
-    nextIndex == null || nextIndex === activeIndex ? null : seatAt(nextIndex);
+  const skipToSeatId = held ? standing.skipTo : nextSkip;
 
   const activeSeat = activeIndex == null ? undefined : seats[activeIndex];
   const storedScore = activeSeat ? scoreOf(activeSeat) : null;

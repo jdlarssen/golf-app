@@ -1080,6 +1080,17 @@ describe('HoleClient — a tap never lands on another player', () => {
     expect(activeRowId()).toBe('u2');
   });
 
+  it('keeps «Neste» as it was meanwhile, also when that player gets a score', async () => {
+    const { holder, props, rerender } = open();
+    const next = screen.getByTestId('score-rail-skip').textContent;
+    holder.rows = [{ strokes: 5 }, { strokes: 6 }, undefined, undefined];
+    rerender(<HoleClient {...props} />);
+    expect(screen.getByTestId('score-rail-skip').textContent).toBe(next);
+    await waitHold();
+    expect(activeRowId()).toBe('u3');
+    expect(screen.getByTestId('score-rail-skip').textContent).not.toBe(next);
+  });
+
   it('writes nothing when the active card is locked in the same moment', async () => {
     const { holder, props, rerender } = open();
     holder.rows = olaIn();
