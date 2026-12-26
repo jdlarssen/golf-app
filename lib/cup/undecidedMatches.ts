@@ -1,5 +1,6 @@
 import { runCupBestBall } from './computeCupBestBallAward';
 import { runCupMatchplay } from './computeCupMatchResult';
+import { matchTitle } from './cupRoster';
 import { computeCupMatchDisplayResult, type CupMatchDisplayResultInput } from './cupMatchDisplayResult';
 import { matchBlocksOneTapFinish } from './matchSubmissionStatus';
 import type { UndecidedMatch } from './undecidedNote';
@@ -30,6 +31,7 @@ export function undecidedHoles(
 /** What the rule reads from a match in the snapshot. */
 type Match = {
   matchLabel: string | null;
+  sides?: [string, string] | null;
   status: string;
   undecidedHoles?: number[] | null;
   allScorecardsSubmitted?: boolean;
@@ -41,11 +43,11 @@ type Match = {
  * played is left out: everyone knows it has no result yet. A finished one always
  * counts, since «Avslutt likevel» can have stopped it.
  */
-export function undecidedMatches(matches: readonly Match[], { all }: { all: boolean }): UndecidedMatch[] {
+export function undecidedMatches(matches: readonly Match[], { all, versus }: { all: boolean; versus: string }): UndecidedMatch[] {
   return matches.flatMap((match) => {
     const finished = match.status === 'finished';
     if (match.undecidedHoles == null || !(finished || match.status === 'active')) return [];
     if (!all && !finished && matchBlocksOneTapFinish(match)) return [];
-    return [{ label: match.matchLabel, holes: match.undecidedHoles, finished }];
+    return [{ label: matchTitle(match.matchLabel, match.sides, versus), holes: match.undecidedHoles, finished }];
   });
 }

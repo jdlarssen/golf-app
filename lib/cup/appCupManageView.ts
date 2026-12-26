@@ -100,7 +100,7 @@ export type AppCupManageView = {
     progress: { played: number; total: number };
     missingAwards: { kind: 'ctp' | 'ld' | 'gir'; holeNumber: number }[];
     activeMatches: AppCupFinishMatch[];
-    /** #3174: the labels of the matches that give no points if the cup is finished now. */
+    /** #3174: the names (`matchTitle`) of the matches that give no points if the cup is finished now. */
     unstarted?: (string | null)[];
     /** #3174: every started match without a result. Absent on an older server. */
     undecided?: UndecidedMatch[];

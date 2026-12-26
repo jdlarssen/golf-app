@@ -387,7 +387,7 @@ describe('EndGame', () => {
     const DELIVERED = '2026-09-01T09:00:00.000Z';
     const on = (id: string, over: object) => ({ id, label: id, status: 'active', withdrawal: null, players: [], ...over }) as unknown as RoundCardMatch;
     const confirm = async (matches: RoundCardMatch[] | null) => {
-      setBundle([player({ userId: mockMe, submittedAt: DELIVERED })], { isRoundCard: true, tournamentId: 'cup-1' });
+      setBundle([player({ userId: mockMe, submittedAt: DELIVERED }), player({ userId: MATE, name: 'Nina Moen', submittedAt: DELIVERED })], { isRoundCard: true, tournamentId: 'cup-1' });
       mockBundle.roundMatches = matches && { cupName: 'Vårcupen', matches };
       await renderScreen();
       await fireEvent.press(screen.getByTestId('end-game-submit'));
@@ -406,6 +406,12 @@ describe('EndGame', () => {
     ).toEqual([
       'De 3 matchene på runden avsluttes samtidig.',
       'Denne matchen startet aldri og gir ingen poeng: Singel 4. Skal den telle, må du starte den først.',
+    ]);
+    // To med samme navn: spillerne sier hvem. En som ikke er i runden, har ikke navn her.
+    const singel = (id: string, other: string) =>
+      on(id, { label: 'Singel', status: 'scheduled', players: [{ userId: mockMe, team: 1 }, { userId: other, team: 2 }] });
+    expect(await confirm([singel('a', MATE), singel('b', 'ukjent')])).toEqual([
+      'Disse matchene startet aldri og gir ingen poeng: Meg Selv mot Nina Moen · Singel, Singel. Skal de telle, må du starte dem først.',
     ]);
     // En eldre server sender ingen navn, og et vanlig spill har ingen matcher.
     expect(await confirm([on('Singel 4', { status: 'scheduled', label: undefined })])).toEqual([]);
