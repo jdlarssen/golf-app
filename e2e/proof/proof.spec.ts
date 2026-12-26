@@ -10,8 +10,9 @@ import { expect, test } from '@playwright/test';
  */
 const PROOFS: readonly { name: string; about: string; minutes: number; noWorker?: true }[] = [
   { name: 'gv', about: 'gamle verdier PR 1: profilen og tilbake-knappen', minutes: 4 },
-  { name: 'gv2', about: 'gamle verdier PR 1: banen og et lagret utkast', minutes: 4 },
+  { name: 'gv2', about: 'gamle verdier PR 1: skjemaene viser det som er lagret', minutes: 7 },
   { name: 'gv3', about: 'gamle verdier PR 2 og nedtellingen: åtte forløp', minutes: 10 },
+  { name: 'gv4', about: 'gamle verdier PR 3: to arrangører i samme cup', minutes: 8 },
   { name: 'rail', about: 'tallrekka med to faner', minutes: 5 },
   { name: 'avslutt', about: 'avslutt-sidene, adminsiden og ligarunden (bilder til #3220)', minutes: 4 },
   { name: 'slag-avslag', about: 'slag serveren avviser, og en spiller som trekker seg', minutes: 8, noWorker: true },

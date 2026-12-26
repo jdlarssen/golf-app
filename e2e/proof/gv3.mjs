@@ -91,6 +91,10 @@ await walk(3, 'Revansje og «Som sist»', async () => {
     for (let i = 0; i < 3 && step(page) < 5; i++) await next(page);
     say(`?${param}= banen du byttet til, på steg ${step(page)}`, await field(page, 'course_id'), chosen);
     await go(page, '/'); await back(page); say(`?${param}= banen etter Hjem og «tilbake»`, await field(page, 'course_id'), chosen); await shot(page, `3-${param}`);
+    if (param === 'fra') {
+      await go(page, '/'); await go(page, `/opprett-spill?sist=${old.id}`); await page.waitForTimeout(2000);
+      await go(page, '/'); await go(page, `/opprett-spill?fra=${old.id}`); say('en titt på «Som sist» lar utkastet fra «Revansje» stå', await field(page, 'course_id'), chosen);
+    }
   }
   await page.context().close();
 });
