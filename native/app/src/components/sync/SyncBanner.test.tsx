@@ -235,16 +235,22 @@ describe('SyncBanner', () => {
     expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k10', 'k7']);
   });
 
-  it('et slag fra en annen runde som kom etter at laget leverte, varsles også her (#3174)', async () => {
+  it.each([true, false])('et slag fra en annen runde som kom etter at laget leverte, varsles også her (#3174), egen rad: %s', async (forOwnScore) => {
     const late: ConflictRecord = {
       id: 'k7', gameId: OTHER, userId: ME, holeNumber: 7, localStrokes: 5, serverStrokes: 4,
-      resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: true, teamDelivered: true,
+      resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore, teamDelivered: true,
     };
     mockState.conflicts = [late];
 
     await render(<SyncBanner gameId={GAME} />);
 
-    await waitFor(() => expect(screen.getByText(/^Ett slag fra en annen runde ble ikke lagret\. Kortet er levert/)).toBeTruthy());
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          'Ett slag fra en annen runde ble ikke lagret. Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.',
+        ),
+      ).toBeTruthy(),
+    );
     await fireEvent.press(screen.getByTestId('conflict-dismiss'));
     expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k7']);
   });

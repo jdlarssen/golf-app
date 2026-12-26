@@ -12,11 +12,14 @@ import type { ConflictRecord } from './db';
  * this asks the database when the stamp fits, and only a clear no gives the usual
  * notice. Any other stamp is a newer number, which the lock had no part in: a
  * global admin passes the lock.
+ *
+ * `'other-team'`: the lock refused a stroke kept for another team. The queue puts
+ * the item in quarantine, where the notice says that the card is delivered.
  */
 export async function noticeForReplacedStroke(
   client: SupabaseClient<Database>,
   { serverStamp, ...input }: ConflictRecordInput & { serverStamp: string },
-): Promise<ConflictRecord | null> {
+): Promise<ConflictRecord | 'other-team' | null> {
   const notice = conflictRecordFor(input);
   if (!notice) return null;
   if (Date.parse(serverStamp) !== Date.parse(input.existing.clientUpdatedAt) + 1) return notice;
@@ -30,6 +33,7 @@ export async function noticeForReplacedStroke(
   } catch {
     // No answer: the stamp has said it.
   }
+  if (!(await isOwnTeam(client, notice, input.currentUserId))) return 'other-team';
   return { ...notice, teamDelivered: true };
 }
 
@@ -37,4 +41,27 @@ export async function noticeForReplacedStroke(
 export function noticeForTeamDelivery(input: ConflictRecordInput): ConflictRecord | null {
   const notice = conflictRecordFor(input);
   return notice && { ...notice, teamDelivered: true };
+}
+
+/**
+ * Is the row on the team of the one holding this phone? «Laget har levert» is about
+ * the reader's own team, so no answer means no. Without a session a notice is only
+ * ever about the reader's own row (`conflictRecordFor`).
+ */
+export async function isOwnTeam(
+  client: SupabaseClient<Database>,
+  { gameId, userId }: { gameId: string; userId: string },
+  currentUserId: string | null,
+): Promise<boolean> {
+  if (currentUserId == null || userId === currentUserId) return true;
+  try {
+    const { data } = await client
+      .from('game_players')
+      .select('team_number')
+      .eq('game_id', gameId)
+      .in('user_id', [userId, currentUserId]);
+    return data?.length === 2 && data[0]!.team_number != null && data[0]!.team_number === data[1]!.team_number;
+  } catch {
+    return false;
+  }
 }

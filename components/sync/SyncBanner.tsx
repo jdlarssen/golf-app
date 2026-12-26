@@ -436,7 +436,7 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
             ) : (
               <>
                 <OtherGameLine gameId={from} count={ids.length} scoped={gameId != null} />
-                <QuarantineHint lockedOnly />
+                <p className="mt-1 text-xs font-normal opacity-80">{t('conflictTeamDeliveredHint')}</p>
               </>
             )}
           </div>
