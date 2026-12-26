@@ -40,6 +40,7 @@ import { endGameWithSideWinners } from '@/app/[locale]/admin/games/[id]/avslutt/
 import { endGame } from '@/app/[locale]/admin/games/[id]/actions';
 import { endGameMarkingWithdrawals } from '@/app/[locale]/admin/games/[id]/avslutt-likevel/actions';
 import { remindMissingPlayers } from './actions';
+import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 
 type Params = Promise<{ id: string }>;
@@ -437,6 +438,7 @@ export default async function CreatorAvsluttPage({
       {/* #2580: who lacks tee shots; «Avslutt likevel» still ends the game. */}
       <div className="px-1">
         <TeeShotOrganizerNotice gameId={gameId} gameMode={game.game_mode} modeConfig={game.mode_config} />
+        <MissingChoicesNote gameId={gameId} gameMode={game.game_mode} />
       </div>
       {body}
     </AppShell>
