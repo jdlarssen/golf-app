@@ -249,6 +249,7 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
       {draft && view.canManage && !stale ? (
         <StartCup
           canStart={view.matches.length >= 2}
+          built={(view.live?.groups.length ?? 0) > 0}
           starting={starting}
           error={startError}
           onStart={() => void start()}
@@ -393,11 +394,14 @@ function Note({ text, testID }: { text: string; testID: string }) {
 
 function StartCup({
   canStart,
+  built,
   starting,
   error,
   onStart,
 }: {
   canStart: boolean;
+  /** En runde bygget av matcher. En vanlig match kan fortsatt endres på nettet. */
+  built: boolean;
   starting: boolean;
   error: string | null;
   onStart: () => void;
@@ -416,9 +420,9 @@ function StartCup({
       >
         <Text style={ui.buttonText}>{starting ? START_TEXT.pending : START_TEXT.button}</Text>
       </Tap>
-      {canStart ? null : (
-        <Text style={ui.muted} testID="cup-start-hint">
-          {START_TEXT.hint}
+      {canStart && !built ? null : (
+        <Text style={ui.muted} testID={canStart ? 'cup-start-locks' : 'cup-start-hint'}>
+          {canStart ? START_TEXT.locks : START_TEXT.hint}
         </Text>
       )}
       {error ? (
