@@ -234,7 +234,7 @@ it('minicup: matchen min i stedet for en plass (#3199)', async () => {
 });
 
 // Plassen i Byttelag er like stor som i de andre formatene. En setning er mindre.
-it.each([
+it.each<[string, HeroModel['match'], number]>([
   ['plassen i Byttelag', { title: 'Delt 3. plass', sub: null, place: true }, 26],
   ['matchen i en minicup', { title: 'Finale mot Tuva', sub: null }, 20],
   ['et ukjent oppsett', { title: 'Appen kjenner ikke dette oppsettet ennå', sub: null }, 20],

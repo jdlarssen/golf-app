@@ -81,6 +81,7 @@ const ROSTER_REASON_MAP = {
   'not-active': null,
   'no-team-mode': null,
   'withdrawal-unsupported': null,
+  'no-seat': null,
   'bad-team': 'bad_team',
   'bad-flight': 'bad_flight',
   'team-full': 'team_full',
