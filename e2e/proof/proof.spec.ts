@@ -17,6 +17,10 @@ const PROOFS: readonly { name: string; about: string; minutes: number }[] = [
   { name: 'slag-avslag', about: 'slag serveren avviser, og en spiller som trekker seg', minutes: 8 },
   { name: 'slag-varsler', about: 'varslene om slag som ikke kom med på kortet', minutes: 8 },
   { name: 'slag-cupmatch', about: 'en cupmatch som leser et rundekort', minutes: 8 },
+  { name: 'tavle', about: 'to åpne tavler mens slag kommer inn', minutes: 8 },
+  { name: 'to-varsler', about: 'to varsler samtidig på den minste telefonen', minutes: 8 },
+  { name: 'minicup-nett', about: 'minicupen på nettet: hull, scorekort, stilling og resultat', minutes: 8 },
+  { name: 'resultat-topp', about: 'toppen på resultatsiden i tre formater', minutes: 8 },
 ];
 
 async function node(script: string, out: string, minutes: number): Promise<{ code: number | null; log: string }> {
