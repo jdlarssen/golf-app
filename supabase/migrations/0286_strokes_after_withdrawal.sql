@@ -28,6 +28,11 @@
 -- a signed-out phone gets today keeps the stroke in the queue. Without a policy
 -- for `anon` it keeps getting that answer.
 
+-- `alter policy` takes ACCESS EXCLUSIVE on scores. If an open transaction holds the
+-- table, the apply is aborted instead of making every read and write of scores wait.
+-- Holds only when the whole file runs as one transaction, as in 0279.
+set local lock_timeout = '3s';
+
 create or replace function public.can_enter_strokes_for(p_game_id uuid, p_other_user uuid)
   returns boolean
   language sql security definer stable
