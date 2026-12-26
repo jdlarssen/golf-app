@@ -103,6 +103,21 @@ describe('signupView', () => {
 const HOUR_AGO = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 const IN_AN_HOUR = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
+// #3174: `hasPendingInvitation` is false on a cup round with matches.
+describe('a game in a cup', () => {
+  it.each([
+    ['an open invitation that gives a place', true, 'invite_has_invitation', 'web'],
+    ['no invitation', false, 'closed', 'closed'],
+  ])('%s', (_what, hasPendingInvitation, view, offer) => {
+    const facts = row({ hasPendingInvitation, game: { tournament_id: 'cup', registration_mode: 'invite_only' } });
+    expect([signupView(facts), signupOffer(facts)]).toEqual([view, offer]);
+  });
+
+  it('closed by hand is closed also with an invitation', () => {
+    expect(signupView(row({ hasPendingInvitation: true, game: { signups_closed_at: '2026-12-01T00:00:00Z' } }))).toBe('closed');
+  });
+});
+
 describe('signupOffer', () => {
   it.each<[string, RowOverrides, SignupOffer]>([
     ['on the list', { isAlreadyRegistered: true }, 'in_game'],

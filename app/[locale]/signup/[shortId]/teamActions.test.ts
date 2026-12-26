@@ -28,6 +28,9 @@ vi.mock('@/lib/admin/rateLimit', () => ({
   getClientIp: async () => '203.0.113.7',
 }));
 
+const gameMock = vi.fn();
+vi.mock('@/lib/games/getGameByShortId', () => ({ getGameByShortId: (id: string) => gameMock(id) }));
+
 const core = {
   submitTeamRegistrationCore: vi.fn(),
   acceptTeamInviteCore: vi.fn(),
@@ -224,5 +227,33 @@ describe('each action hands its core the session user', () => {
       friendId: FRIEND_ID,
       replaceRequestId: REQUEST_ID,
     });
+  });
+});
+
+describe('what the form is told when the answer is not about the player (#3174)', () => {
+  const actions: [keyof typeof core, () => Promise<unknown>][] = [
+    ['submitTeamRegistrationCore', () => submitTeamRegistration(submitInput)],
+    ['acceptTeamInviteCore', () => acceptTeamInvite(REQUEST_ID, SHORT_ID)],
+    ['declineTeamInviteCore', () => declineTeamInvite(REQUEST_ID, SHORT_ID)],
+    ['removeTeamMemberCore', () => removeTeamMember(REQUEST_ID, SHORT_ID)],
+    ['resendTeamInviteCore', () => resendTeamInvite(REQUEST_ID, SHORT_ID)],
+    ['transferCaptaincyCore', () => transferCaptaincy(REQUEST_ID, SHORT_ID)],
+    ['attachToCaptainTeamCore', () => attachToCaptainTeam(REQUEST_ID, SHORT_ID)],
+    ['addTeamMemberCore', () => addTeamMember(SHORT_ID, FRIEND_ID)],
+  ];
+
+  it.each(actions)('%s: a read that fails is an answer in the form', async (name, run) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    core[name].mockRejectedValue(new Error('timeout'));
+    expect(await run()).toEqual({ ok: false, error: 'db_error' });
+  });
+
+  it.each(actions)('%s: closed because of the cup, or by hand', async (name, run) => {
+    core[name].mockResolvedValue({ ok: false, error: 'signup_closed' });
+    gameMock.mockResolvedValue({ is_round_card: true });
+    expect(await run()).toEqual({ ok: false, error: 'cup_round' });
+    signedIn();
+    gameMock.mockResolvedValue({ signups_closed_at: '2026-12-01T00:00:00Z' });
+    expect(await run()).toEqual({ ok: false, error: 'signup_closed' });
   });
 });

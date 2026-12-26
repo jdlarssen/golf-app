@@ -177,6 +177,8 @@ export function TeamDashboardClient(props: Props) {
         return t('errors.teamDashNotPending');
       case 'team_changed':
         return t('errors.teamDashChanged');
+      case 'cup_round':
+        return t('errors.cup_round');
       // #1343: attach-action-en stoppet fordi den ikke fant laget.
       case 'team_unknown':
         return t('errors.teamDashTeamUnknown');
