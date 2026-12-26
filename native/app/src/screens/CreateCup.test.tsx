@@ -6,9 +6,11 @@ import type { AppCupSetupView } from '../../../../lib/cup/appCupSetupView';
 import { createCup, fetchCupSetup, saveCupPlan, saveCupSideAwards } from '../data/cupSetup';
 import { blockedWordLine } from '../lib/moderationCopy';
 import type { ScreenProps } from '../navigation';
+import { fireForeground } from '../test/syncTriggersMock';
 import { CreateCup } from './CreateCup';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../session', () => ({ useSession: () => ({ userId: 'meg' }) }));
 jest.mock('../data/profile', () => ({ fetchOwnProfile: jest.fn(async () => ({ isAdmin: false })) }));
@@ -82,6 +84,10 @@ async function renderWizard(params?: Record<string, unknown>) {
 }
 
 const next = () => fireEvent.press(screen.getByTestId('create-cup-next'));
+const wake = () => act(async () => fireForeground());
+/** Endrer ett felt i steget: et urørt steg sendes ikke. */
+const touchPlan = () => fireEvent(screen.getByTestId('create-teeoff-toggle'), 'valueChange', true);
+const touchAwards = (hole = '9') => fireEvent.changeText(screen.getByTestId('create-cup-award-hole-lagret-0'), hole);
 const backGesture = { type: 'GO_BACK' };
 const back = () => act(async () => mockPrevent.callback?.({ data: { action: backGesture } }));
 
@@ -91,6 +97,10 @@ beforeEach(() => {
 });
 
 describe('en ny cup', () => {
+  beforeEach(() => {
+    (fetchCupSetup as jest.Mock).mockResolvedValue({ ok: true, view: draft({ id: 'ny', plan: null, sideAwards: [] }) });
+  });
+
   it('sender navn, lag og poeng, med punktum, og går videre', async () => {
     const navigation = await renderWizard();
     expect(screen.getByTestId('create-cup-progress')).toHaveTextContent('Steg 1 av 4 · Navn og lag');
@@ -246,12 +256,13 @@ describe('et utkast', () => {
     expect(screen.getByTestId('create-cup-name')).toHaveTextContent('Klubbmesterskapet');
     expect(screen.getByTestId('create-cup-progress')).toHaveTextContent('Steg 1 av 3 · Bane og oppsett');
 
+    await touchPlan();
     await next();
 
     expect(saveCupPlan).toHaveBeenCalledWith('utkast', {
       courseId: 'bane',
       teeBoxId: 'tee',
-      teeOffAt: null,
+      teeOffAt: expect.any(String),
       presetId: 'singler',
       customSessions: null,
       strategy: 'random',
@@ -264,6 +275,7 @@ describe('et utkast', () => {
   it('spør ikke om format, og planen er den samme etterpå', async () => {
     await renderWizard({ cupId: 'utkast' });
     expect(screen.getByTestId('create-cup-format')).toHaveTextContent('Hva dere spiller på hvilke hull, velger du når spillerne er på plass.');
+    await touchPlan();
     await next();
     expect((saveCupPlan as jest.Mock).mock.calls[0][1]).toMatchObject({ presetId: 'singler' });
   });
@@ -282,8 +294,9 @@ describe('et utkast', () => {
     expect(screen.getByTestId('create-cup-progress')).toHaveTextContent('Sidepoeng');
     expect(screen.getByTestId('create-cup-next')).toHaveTextContent('Lagre');
     expect(mockPrevent.enabled).toBe(false);
+    await touchAwards();
     await next();
-    expect(saveCupSideAwards).toHaveBeenCalledWith('utkast', [{ kind: 'ctp', holeNumber: 7, points: 1, winnerCount: 2 }]);
+    expect(saveCupSideAwards).toHaveBeenCalledWith('utkast', [{ kind: 'ctp', holeNumber: 9, points: 1, winnerCount: 2 }]);
     expect(saveCupPlan).not.toHaveBeenCalled();
     expect(navigation.replace).toHaveBeenCalledWith('CupGenerate', { cupId: 'utkast' });
   });
@@ -303,6 +316,7 @@ describe('et utkast', () => {
     });
     await renderWizard({ cupId: 'utkast' });
     expect(screen.getByTestId('create-cup-preset-tilpasset')).toBeTruthy();
+    await touchPlan();
     await next();
     expect((saveCupPlan as jest.Mock).mock.calls[0][1]).toMatchObject({
       presetId: 'tilpasset',
@@ -328,6 +342,7 @@ describe('et utkast', () => {
       view: draft({ plan: { ...draft().plan!, presetId: 'splittet-cup-dag', bestBallAllowancePct: 90 } }),
     });
     await renderWizard({ cupId: 'utkast' });
+    await touchPlan();
     await next();
     expect((saveCupPlan as jest.Mock).mock.calls[0][1]).toMatchObject({ presetId: 'splittet-cup-dag', bestBallAllowancePct: 90 });
   });
@@ -335,6 +350,7 @@ describe('et utkast', () => {
   it('serverens nei på planen stopper steget', async () => {
     (saveCupPlan as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'plan_tee' });
     await renderWizard({ cupId: 'utkast' });
+    await touchPlan();
     await next();
     expect(screen.getByTestId('create-cup-error')).toHaveTextContent('Velg en tee som hører til banen.');
     expect(screen.getByTestId('create-cup-plan')).toBeTruthy();
@@ -373,6 +389,7 @@ describe('et utkast', () => {
     (saveCupSideAwards as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'duplicate_side_award' });
     await renderWizard({ cupId: 'utkast' });
     await next();
+    await touchAwards();
     await next();
     expect(screen.getByTestId('create-cup-error')).toHaveTextContent(/Én rad per type og hull/);
     expect(screen.getByTestId('create-cup-awards')).toBeTruthy();
@@ -411,11 +428,42 @@ describe('et utkast', () => {
     );
     await renderWizard({ cupId: 'utkast' });
     await next();
+    await touchAwards();
     await next();
     await back();
     expect(screen.getByTestId('create-cup-progress')).toHaveTextContent('Steg 2 av 3 · Sidepoeng');
     await act(async () => answer({ ok: true }));
     expect(screen.getByTestId('create-cup-progress')).toHaveTextContent('Steg 3 av 3 · Spillere');
+  });
+
+  it('mens et steg lagres, kan ingenting i det endres: det ville ikke blitt med', async () => {
+    (saveCupPlan as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+    await renderWizard({ cupId: 'utkast' });
+    await touchPlan();
+    await next();
+    await fireEvent.press(screen.getByTestId('create-cup-strategy-handicap'));
+    expect(screen.getByTestId('create-cup-strategy-handicap')).not.toBeSelected();
+  });
+
+  it('mens sidepoengene lagres: hullet og radene står fast', async () => {
+    (saveCupSideAwards as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+    await renderWizard({ cupId: 'utkast' });
+    await next();
+    await touchAwards('9');
+    await next();
+    await touchAwards('11');
+    expect(screen.getByTestId('create-cup-award-hole-lagret-0').props.value).toBe('9');
+    await fireEvent.press(screen.getByTestId('create-cup-award-remove-lagret-0'));
+    expect(screen.getByTestId('create-cup-award-lagret-0')).toBeTruthy();
+  });
+
+  it('mens cupen lages, står navnet fast', async () => {
+    (createCup as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+    await renderWizard();
+    await fireEvent.changeText(screen.getByTestId('create-cup-name-input'), 'Høstcup');
+    await next();
+    await fireEvent.changeText(screen.getByTestId('create-cup-name-input'), 'Vårcup');
+    expect(screen.getByTestId('create-cup-name-input').props.value).toBe('Høstcup');
   });
 
   it('«Ferdig» går til cupen', async () => {
@@ -461,5 +509,189 @@ describe('et utkast', () => {
     (fetchCupSetup as jest.Mock).mockResolvedValue({ ok: false, reason: 'offline' });
     await renderWizard({ cupId: 'utkast' });
     expect(screen.getByTestId('create-cup-retry')).toBeTruthy();
+  });
+});
+
+// Serveren skriver hele planen og hele lista med sidepoeng, og veiviseren ligger levende
+// i lomma mens en annen arrangør retter på nettet.
+describe('oppsettet er endret av en annen imens', () => {
+  const CHANGED = 'Oppsettet er endret av en annen. Se gjennom det, og trykk «Neste» igjen.';
+  const theirs = (over: Partial<AppCupSetupView>) => (fetchCupSetup as jest.Mock).mockResolvedValue({ ok: true, view: draft(over) });
+  const newTime = { plan: { ...draft().plan!, teeOffAt: '2030-06-15T12:00:00+00:00' } };
+  const twoAwards: AppCupSetupView['sideAwards'] = [...draft().sideAwards, { kind: 'ld', holeNumber: 3, points: 1, winnerCount: 1 }];
+  // Linja for tid finnes bare når starttiden er på.
+  const teeOffOn = () => screen.queryByTestId('create-teeoff-line') !== null;
+  const hole = (row: number) => screen.getByTestId(`create-cup-award-hole-lagret-${row}`).props.value as string;
+
+  it('et urørt steg sendes ikke, heller ikke etter «tilbake»', async () => {
+    await renderWizard({ cupId: 'utkast' });
+    await next();
+    await next();
+    expect(screen.getByTestId('players-body')).toBeTruthy();
+    await back();
+    await next();
+    expect(saveCupPlan).not.toHaveBeenCalled();
+    expect(saveCupSideAwards).not.toHaveBeenCalled();
+  });
+
+  it('banen er slettet etter at planen ble lagret: steget sendes, og serveren sier hva som mangler', async () => {
+    const { plan } = draft();
+    (fetchCupSetup as jest.Mock).mockResolvedValue({ ok: true, view: draft({ plan: { ...plan!, courseId: null, teeBoxId: null } }) });
+    await renderWizard({ cupId: 'utkast' });
+    await next();
+    expect(saveCupPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it('appen våkner: urørte steg får det nye, og et felt du har endret, står', async () => {
+    await renderWizard({ cupId: 'utkast' });
+    expect(teeOffOn()).toBe(false);
+    theirs(newTime);
+    await wake();
+    expect(teeOffOn()).toBe(true);
+
+    await next();
+    await touchAwards();
+    theirs({ ...newTime, sideAwards: twoAwards });
+    await wake();
+    expect(hole(0)).toBe('9');
+    expect(screen.queryByTestId('create-cup-award-hole-lagret-1')).toBeNull();
+  });
+
+  it('planen: endret begge steder lagres ikke. Feltene fylles på nytt, og det står hvorfor', async () => {
+    await renderWizard({ cupId: 'utkast' });
+    await touchPlan();
+    theirs({ plan: { ...draft().plan!, presetId: 'tilpasset', customSessions: ['singles_matchplay'] } });
+    await next();
+    expect(saveCupPlan).not.toHaveBeenCalled();
+    expect(screen.getByTestId('create-cup-error')).toHaveTextContent(CHANGED);
+    expect(screen.getByTestId('create-cup-preset-tilpasset')).toBeTruthy();
+    expect(teeOffOn()).toBe(false);
+    await next();
+    expect(screen.getByTestId('create-cup-awards')).toBeTruthy();
+  });
+
+  it('sidepoengene: det samme', async () => {
+    await renderWizard({ cupId: 'utkast' });
+    await next();
+    await touchAwards();
+    theirs({ sideAwards: twoAwards });
+    await next();
+    expect(saveCupSideAwards).not.toHaveBeenCalled();
+    expect(screen.getByTestId('create-cup-error')).toHaveTextContent(CHANGED);
+    expect([hole(0), hole(1)]).toEqual(['7', '3']);
+  });
+
+  it('din egen lagring er ikke en annens endring', async () => {
+    await renderWizard({ cupId: 'utkast' });
+    await next();
+    await touchAwards('9');
+    await next();
+    theirs({ sideAwards: [{ kind: 'ctp', holeNumber: 9, points: 1, winnerCount: 2 }] });
+    await back();
+    await touchAwards('11');
+    await next();
+    expect(saveCupSideAwards).toHaveBeenCalledTimes(2);
+    expect(saveCupSideAwards).toHaveBeenLastCalledWith('utkast', [expect.objectContaining({ holeNumber: 11 })]);
+  });
+
+  describe('lagret, men svaret kom ikke fram', () => {
+    const noAnswer = { ok: false, reason: 'network' };
+    const planWithTime = () => (saveCupPlan as jest.Mock).mock.lastCall![1] as NonNullable<AppCupSetupView['plan']>;
+    const toggle = (on: boolean) => fireEvent(screen.getByTestId('create-teeoff-toggle'), 'valueChange', on);
+    const awardsOn = (holeNumber: number): Partial<AppCupSetupView> => ({ sideAwards: [{ kind: 'ctp', holeNumber, points: 1, winnerCount: 2 }] });
+
+    it('planen satt tilbake til det den var: den sendes likevel', async () => {
+      await renderWizard({ cupId: 'utkast' });
+      await touchPlan();
+      (saveCupPlan as jest.Mock).mockResolvedValueOnce(noAnswer);
+      await next();
+      theirs({ plan: planWithTime() });
+      await toggle(false);
+      await next();
+      expect(saveCupPlan).toHaveBeenCalledTimes(2);
+      expect(planWithTime().teeOffAt).toBeNull();
+      expect(screen.getByTestId('create-cup-awards')).toBeTruthy();
+    });
+
+    it('appen våkner etterpå: valget ditt byttes ikke', async () => {
+      await renderWizard({ cupId: 'utkast' });
+      await touchPlan();
+      (saveCupPlan as jest.Mock).mockResolvedValueOnce(noAnswer);
+      await next();
+      theirs({ plan: planWithTime() });
+      await toggle(false);
+      await wake();
+      expect(teeOffOn()).toBe(false);
+    });
+
+    it('sidepoengene: det serveren har, er ditt eget, også etter to forsøk uten svar', async () => {
+      await renderWizard({ cupId: 'utkast' });
+      await next();
+      (saveCupSideAwards as jest.Mock).mockResolvedValueOnce(noAnswer).mockResolvedValueOnce(noAnswer);
+      await touchAwards('9');
+      await next();
+      theirs(awardsOn(9));
+      await touchAwards('10');
+      await next();
+      await touchAwards('11');
+      await next();
+      expect(saveCupSideAwards).toHaveBeenLastCalledWith('utkast', [expect.objectContaining({ holeNumber: 11 })]);
+      expect(screen.queryByTestId('create-cup-error')).toBeNull();
+    });
+
+    it('serveren sa nei: det er ikke lagret, og steget satt tilbake går videre', async () => {
+      await renderWizard({ cupId: 'utkast' });
+      await touchPlan();
+      (saveCupPlan as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'plan_tee_off_past' });
+      await next();
+      await toggle(false);
+      await next();
+      expect(saveCupPlan).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('create-cup-awards')).toBeTruthy();
+    });
+
+    it('hjulet stoppet mens planen ble lagret: du blir stående, og neste trykk sender den nye tiden', async () => {
+      await renderWizard({ cupId: 'utkast' });
+      await touchPlan();
+      await fireEvent.press(screen.getByTestId('create-teeoff-line'));
+      await fireEvent.press(screen.getByTestId('create-teeoff-time'));
+      let answer = (_: { ok: true }) => {};
+      (saveCupPlan as jest.Mock).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      await next();
+      const at = new Date(2030, 0, 1, 14, 35);
+      await fireEvent(screen.getByTestId('create-teeoff-wheel'), 'valueChange', {}, at);
+      const sent = planWithTime();
+      await act(async () => answer({ ok: true }));
+      expect(screen.getByTestId('create-cup-plan')).toBeTruthy();
+      expect(screen.queryByTestId('create-cup-error')).toBeNull();
+      theirs({ plan: sent });
+      await next();
+      expect(saveCupPlan).toHaveBeenCalledTimes(2);
+      expect(new Date(planWithTime().teeOffAt!).getHours()).toBe(14);
+      expect(screen.getByTestId('create-cup-awards')).toBeTruthy();
+    });
+
+    it('en annens endring etterpå stopper fortsatt', async () => {
+      await renderWizard({ cupId: 'utkast' });
+      await next();
+      (saveCupSideAwards as jest.Mock).mockResolvedValueOnce(noAnswer);
+      await touchAwards('9');
+      await next();
+      theirs(awardsOn(3));
+      await next();
+      expect(saveCupSideAwards).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('create-cup-error')).toHaveTextContent(CHANGED);
+      expect(hole(0)).toBe('3');
+    });
+  });
+
+  it('feiler lesingen rett før lagring, lagres ingenting', async () => {
+    await renderWizard({ cupId: 'utkast' });
+    await touchPlan();
+    (fetchCupSetup as jest.Mock).mockResolvedValue({ ok: false, reason: 'offline' });
+    await next();
+    expect(saveCupPlan).not.toHaveBeenCalled();
+    expect(screen.getByTestId('create-cup-error')).toHaveTextContent(/trenger nett/);
+    expect(teeOffOn()).toBe(true);
   });
 });

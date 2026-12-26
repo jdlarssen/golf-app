@@ -64,7 +64,8 @@ export function HandicapSheet({
   stored: number;
   /** `users.handicap_updated_at`. */
   updatedAt: string;
-  onSave: (signed: number) => Promise<ProfileSaveResult>;
+  /** `null`: ingenting er lagret. Tallet er endret et annet sted, og `stored` er det nye. */
+  onSave: (signed: number) => Promise<ProfileSaveResult | null>;
   /** Lagringen gikk gjennom. Kalleren lukker arket. */
   onSaved: (signed: number) => void;
   /** Lukket uten å lagre. */
@@ -77,9 +78,12 @@ export function HandicapSheet({
   const keyboardShown = useKeyboardShown();
   const online = useDeviceOnline();
   const min = rulerMin(stored);
-  const [value, setValue] = useState(stored);
+  // Bare det spilleren har valgt selv. Ellers følger arket det lagrede tallet.
+  const [chosen, setChosen] = useState<number | null>(null);
+  const value = chosen ?? stored;
   const [typing, setTyping] = useState(false);
-  const [text, setText] = useState('');
+  const [written, setWritten] = useState<string | null>(null);
+  const text = written ?? formatHcpNb(value);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drag] = useState(() => new Animated.Value(0));
@@ -89,7 +93,7 @@ export function HandicapSheet({
   const typed = typing ? parseRulerField(text, min) : null;
   // Mens feltet er oppe, er det feltet som gjelder. Et tomt felt er ikke en
   // feil ennå, men det er heller ikke et tall å lagre.
-  const candidate = typing ? typed : value;
+  const candidate = typing && written !== null ? typed : value;
   const invalid = typing && text.trim() !== '' && typed === null;
   const change = hcpChange(stored, candidate ?? value);
   // Et tomt eller ugyldig felt har ikke noe tall å måle fra.
@@ -106,33 +110,34 @@ export function HandicapSheet({
     setError(null);
     const result = await onSave(candidate);
     setPending(false);
+    if (result === null) return;
     if (result.ok) onSaved(candidate);
     else setError(describeHandicapSaveFailure(result.reason));
   };
 
   const startTyping = () => {
-    setText(formatHcpNb(value));
+    setWritten(null);
     setTyping(true);
   };
 
   const stopTyping = () => {
     // Linjalen kommer tilbake på det skrevne tallet når det kan leses, ellers
     // på det siste gyldige.
-    if (typed !== null) setValue(typed);
+    if (written !== null && typed !== null) setChosen(typed);
     setTyping(false);
-    setText('');
+    setWritten(null);
   };
 
   // Tastaturet gikk ned mens feltet var oppe: tilbake til linjalen.
   useEffect(() => {
     if (!typing) return undefined;
     const sub = Keyboard.addListener('keyboardDidHide', () => {
-      if (typed !== null) setValue(typed);
+      if (written !== null && typed !== null) setChosen(typed);
       setTyping(false);
-      setText('');
+      setWritten(null);
     });
     return () => sub.remove();
-  }, [typing, typed]);
+  }, [typing, typed, written]);
 
   // Dra ned fra toppen av arket. Rå berøringer, ikke en responder: ✕ i samme
   // rad skal fortsatt få trykket sitt. `pageY` er skjermens, så arket som
@@ -235,8 +240,9 @@ export function HandicapSheet({
                 <View style={styles.fieldBlock}>
                   <TextInput
                     value={text}
-                    onChangeText={setText}
+                    onChangeText={setWritten}
                     onBlur={stopTyping}
+                    editable={!pending}
                     autoFocus
                     keyboardType="decimal-pad"
                     autoComplete="off"
@@ -268,16 +274,19 @@ export function HandicapSheet({
                     <FromLast change={change.direction} line={fromLast} />
                   </View>
                   <HcpRuler
+                    // Linjalen leser bare startverdien.
+                    key={stored}
                     value={value}
                     min={min}
                     stored={stored}
-                    onChange={setValue}
+                    onChange={setChosen}
                     // Tallet som lagres står fast til svaret kommer.
                     disabled={pending}
                     accessibilityValueText={rulerA11yValue(value, change)}
                   />
                   <Tap
                     onPress={startTyping}
+                    disabled={pending}
                     style={styles.typeButton}
                     accessibilityRole="button"
                     testID="hcp-sheet-type"

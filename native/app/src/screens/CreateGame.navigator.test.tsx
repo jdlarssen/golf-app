@@ -44,9 +44,8 @@ jest.mock('../data/formatCatalog', () => ({
     { slug: 'stableford', label: 'Stableford', iconKey: 'flag', isPrimary: true, sortOrder: 1 },
   ]),
 }));
-jest.mock('../data/profile', () => ({
-  saveProfile: jest.fn(),
-  fetchOwnProfile: jest.fn(async () => ({
+jest.mock('../data/profile', () => {
+  const profile = {
     name: 'Jørgen Arrangør',
     nickname: null,
     hcpIndex: 12.4,
@@ -56,8 +55,13 @@ jest.mock('../data/profile', () => ({
     isAdmin: false,
     profileCompletedAt: '2026-01-01T10:00:00.000Z',
     createdAt: '2026-01-01T09:00:00.000Z',
-  })),
-}));
+  };
+  return {
+    saveProfile: jest.fn(),
+    fetchOwnProfile: jest.fn(async () => profile),
+    readBeforeSave: jest.fn(async () => ({ ok: true, profile })),
+  };
+});
 jest.mock('../data/createGame', () => ({
   fetchCourses: jest.fn(async () => [
     {

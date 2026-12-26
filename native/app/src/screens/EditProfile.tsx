@@ -37,7 +37,7 @@
 // skjemaet kan ikke åpnes med et halvgammelt eller manglende øyeblikksbilde.
 // Raden MÅ være lastet før feltene tegnes — «er noe endret?» finnes ikke uten
 // et utgangspunkt, og uten det spørsmålet er «Lagre» bare en knapp som gjetter.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -49,9 +49,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Tap } from '../components/Tap';
-import { fetchOwnProfile, saveProfile } from '../data/profile';
+import { fetchOwnProfile, readBeforeSave, saveProfile, type ProfileSaveResult } from '../data/profile';
 import { backTo } from '../lib/backTo';
+import { useLatestLoad } from '../lib/useLatestLoad';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
+import { useOnReturn } from '../lib/useOnReturn';
 import { FILTER_FIELDS, firstBlockedWordLine } from '../lib/moderationCopy';
 import { PROFILE_TEXT, describeProfileSaveFailure } from '../lib/profileCopy';
 import type { ScreenProps } from '../navigation';
@@ -103,11 +105,7 @@ export function asLevel(value: string | null): Level {
 }
 
 /**
- * Feltene slik de så ut da skjemaet åpnet.
- *
- * Sammenligningsgrunnlaget for «Lagre», og ingenting annet: den lagrede raden
- * i seg selv er uinteressant her, det er avstanden fra den som avgjør om
- * knappen skal være trykkbar.
+ * Feltene i skjemaet: det serveren sist svarte, med det spilleren har rørt oppå.
  */
 interface FormValues {
   name: string;
@@ -156,45 +154,49 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
   const { colors, ui } = useTheme();
   const bottomInset = useBottomInsetUnlessKeyboard();
 
-  const [initial, setInitial] = useState<FormValues | null>(null);
+  const [stored, setStored] = useState<FormValues | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [values, setValues] = useState<FormValues | null>(null);
+  // Bare feltene spilleren har rørt. Resten følger serveren, så skjemaet aldri
+  // lagrer et gammelt handicap fordi kallenavnet ble endret.
+  const [touched, setTouched] = useState<Partial<FormValues>>({});
+  const values = stored && { ...stored, ...touched };
   const [pending, setPending] = useState(false);
   // `pending` is drawn one render late; the ref stops a second tap before that.
   const saving = useRef(false);
   const leaveWhenFocused = useLeaveWhenFocused(navigation);
   const [error, setError] = useState<string | null>(null);
-  // `attempt` teller «Prøv igjen»: hvert trykk henter profilen på nytt.
-  const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchOwnProfile(userId)
-      .then((row) => {
-        if (cancelled) return;
-        const start = valuesFrom(row);
-        setInitial(start);
-        setValues(start);
-      })
-      .catch((err: unknown) => {
-        console.error('[EditProfile] profiloppslag feilet', err);
-        if (!cancelled) setLoadFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, attempt]);
+  const latest = useLatestLoad();
+  const load = useCallback(async () => {
+    const token = latest.begin();
+    try {
+      const row = await fetchOwnProfile(userId);
+      if (!latest.isCurrent(token)) return;
+      setStored(valuesFrom(row));
+      setLoadFailed(false);
+    } catch (err: unknown) {
+      console.error('[EditProfile] profiloppslag feilet', err);
+      if (latest.isCurrent(token)) setLoadFailed(true);
+    }
+  }, [latest, userId]);
+  useOnReturn(load);
 
-  /** Ett felt om gangen, uten å miste de andre. */
-  const setField = useCallback(<K extends keyof FormValues>(key: K, value: FormValues[K]) => {
-    setValues((current) => (current ? { ...current, [key]: value } : current));
+  /** Handicaptallet og plusstegnet er ett felt, så de røres sammen. */
+  const touch = (patch: Partial<FormValues>) => {
+    const keys = Object.keys(patch) as (keyof FormValues)[];
+    setTouched((current) => {
+      const next = { ...current, ...patch };
+      // Satt tilbake til det som er lagret: feltet følger serveren igjen.
+      if (stored && keys.every((key) => patch[key] === stored[key])) for (const key of keys) delete next[key];
+      return next;
+    });
     // Feilen gjaldt verdiene som ble sendt. Retter spilleren feltet, er den
     // ikke sann lenger — og en rød linje som blir stående mens tallet er riktig
     // leser som at appen ikke fikk det med seg. (Sett i staging-runden: «99»
     // ga «må være et tall mellom 0 og 54», og teksten ble stående etter at
     // feltet var rettet til «4».) Webben slipper unna fordi den redirecter.
     setError(null);
-  }, []);
+  };
 
   /**
    * Trykket på «Lagre».
@@ -203,15 +205,15 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
    * fortsatt montert i det øyeblikket, og en knapp som blir stående på
    * «Lagrer …» leser som at appen hang hvis navigeringen skulle utebli.
    */
-  const onSave = useCallback(() => {
-    if (!values || !initial || saving.current) return;
+  const onSave = () => {
+    if (!values || !stored || saving.current) return;
     // #3019: ordfilteret før lagringen, med feltets navn (tegning 14). Bare felt
     // spilleren har endret, som databasen: et navn som alt står, sier den ikke
     // nei til.
     const changed = (now: string, before: string) => (now.trim() !== before.trim() ? now : null);
     const blocked = firstBlockedWordLine([
-      { field: FILTER_FIELDS.name, value: changed(values.name, initial.name) },
-      { field: FILTER_FIELDS.nickname, value: changed(values.nickname, initial.nickname) },
+      { field: FILTER_FIELDS.name, value: changed(values.name, stored.name) },
+      { field: FILTER_FIELDS.nickname, value: changed(values.nickname, stored.nickname) },
     ]);
     if (blocked) {
       setError(blocked);
@@ -220,17 +222,26 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
     saving.current = true;
     setPending(true);
     setError(null);
-    void saveProfile({
-      // RÅ input: parseren på serveren trimmer, tolker komma og avgjør. Appen
-      // speiler ingen av de reglene.
-      name: values.name,
-      // Tomt kallenavn er `null`, ikke en tom streng — kolonnen er nullbar.
-      nickname: values.nickname.trim() === '' ? null : values.nickname,
-      hcpIndex: values.magnitude,
-      hcpPlus: values.isPlus,
-      gender: values.gender,
-      level: values.level,
-    })
+    // Ruta skriver hele raden. Les den rett før, og legg bare de rørte feltene oppå.
+    latest.begin();
+    void readBeforeSave(userId)
+      .then((read): ProfileSaveResult | Promise<ProfileSaveResult> => {
+        if (!read.ok) return read;
+        const fresh = valuesFrom(read.profile);
+        setStored(fresh);
+        const send = { ...fresh, ...touched };
+        return saveProfile({
+          // RÅ input: parseren på serveren trimmer, tolker komma og avgjør. Appen
+          // speiler ingen av de reglene.
+          name: send.name,
+          // Tomt kallenavn er `null`, ikke en tom streng — kolonnen er nullbar.
+          nickname: send.nickname.trim() === '' ? null : send.nickname,
+          hcpIndex: send.magnitude,
+          hcpPlus: send.isPlus,
+          gender: send.gender,
+          level: send.level,
+        });
+      })
       .then((result) => {
         saving.current = false;
         setPending(false);
@@ -258,9 +269,9 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
         setPending(false);
         setError(describeProfileSaveFailure('update_failed'));
       });
-  }, [initial, navigation, returnTo, values, leaveWhenFocused]);
+  };
 
-  if (loadFailed) {
+  if (loadFailed && !stored) {
     return (
       <ScrollView
         {...KEYBOARD_SCROLL_PROPS}
@@ -275,7 +286,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
           style={ui.buttonSecondary}
           onPress={() => {
             setLoadFailed(false);
-            setAttempt((n) => n + 1);
+            void load();
           }}
           accessibilityRole="button"
           testID="edit-profile-retry"
@@ -286,7 +297,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
     );
   }
 
-  if (!values || !initial) {
+  if (!values || !stored) {
     return (
       <View style={ui.centered} testID="edit-profile-loading">
         <ActivityIndicator color={colors.primary} />
@@ -297,12 +308,12 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
   // Webbens `dirty`, felt for felt. Trimmet på tekstfeltene: et mellomrom på
   // slutten er ikke en endring parseren ville lagret uansett.
   const dirty =
-    values.name.trim() !== initial.name.trim() ||
-    values.nickname.trim() !== initial.nickname.trim() ||
-    values.magnitude.trim() !== initial.magnitude.trim() ||
-    values.isPlus !== initial.isPlus ||
-    values.gender !== initial.gender ||
-    values.level !== initial.level;
+    values.name.trim() !== stored.name.trim() ||
+    values.nickname.trim() !== stored.nickname.trim() ||
+    values.magnitude.trim() !== stored.magnitude.trim() ||
+    values.isPlus !== stored.isPlus ||
+    values.gender !== stored.gender ||
+    values.level !== stored.level;
 
   // Ekkoet under handicap-feltet — sikkerhetsnettet mot et stille feil-oppsett.
   // Det speiler det spilleren nettopp tastet (med norsk komma), i stedet for å
@@ -333,7 +344,8 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
       <TextInput
         style={ui.input}
         value={values.name}
-        onChangeText={(text) => setField('name', text)}
+        editable={!pending}
+        onChangeText={(text) => touch({ name: text })}
         autoCapitalize="words"
         autoComplete="name"
         placeholderTextColor={colors.muted}
@@ -344,7 +356,8 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
       <TextInput
         style={ui.input}
         value={values.nickname}
-        onChangeText={(text) => setField('nickname', text)}
+        editable={!pending}
+        onChangeText={(text) => touch({ nickname: text })}
         placeholder={PROFILE_TEXT.nicknamePlaceholder}
         placeholderTextColor={colors.muted}
         testID="edit-profile-nickname"
@@ -360,14 +373,16 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
           label="+"
           accessibilityLabel={PROFILE_TEXT.plusHandicapLabel}
           selected={values.isPlus}
-          onPress={() => setField('isPlus', !values.isPlus)}
+          disabled={pending}
+          onPress={() => touch({ isPlus: !values.isPlus, magnitude: values.magnitude })}
           style={styles.plusChip}
           testID="edit-profile-hcp-plus"
         />
         <TextInput
           style={[ui.input, ui.num, styles.hcpInput]}
           value={values.magnitude}
-          onChangeText={(text) => setField('magnitude', text)}
+          editable={!pending}
+          onChangeText={(text) => touch({ magnitude: text, isPlus: values.isPlus })}
           keyboardType="decimal-pad"
           placeholderTextColor={colors.muted}
           testID="edit-profile-hcp"
@@ -388,7 +403,8 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
             key={option.value}
             label={option.label}
             selected={values.gender === option.value}
-            onPress={() => setField('gender', option.value)}
+            disabled={pending}
+            onPress={() => touch({ gender: option.value })}
             testID={`edit-profile-gender-${option.value}`}
           />
         ))}
@@ -402,7 +418,8 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
             key={option.value}
             label={option.label}
             selected={values.level === option.value}
-            onPress={() => setField('level', option.value)}
+            disabled={pending}
+            onPress={() => touch({ level: option.value })}
             testID={`edit-profile-level-${option.value}`}
           />
         ))}
@@ -455,6 +472,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
 function Chip({
   label,
   selected,
+  disabled,
   onPress,
   style,
   testID,
@@ -462,6 +480,8 @@ function Chip({
 }: {
   label: string;
   selected: boolean;
+  /** Mens det lagres: en endring ville ikke blitt med. */
+  disabled: boolean;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -476,7 +496,8 @@ function Chip({
   return (
     <Tap
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      disabled={disabled}
+      accessibilityState={{ selected, disabled }}
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       testID={testID}

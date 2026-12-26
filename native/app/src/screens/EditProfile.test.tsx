@@ -23,11 +23,12 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Keyboard } from 'react-native';
-import { fetchOwnProfile, saveProfile } from '../data/profile';
+import { fetchOwnProfile, readBeforeSave, saveProfile } from '../data/profile';
 import { blockedWordLine } from '../lib/moderationCopy';
 import { PROFILE_TEXT, describeProfileSaveFailure } from '../lib/profileCopy';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
+import { fireForeground } from '../test/syncTriggersMock';
 import { EditProfile, asGender, asLevel } from './EditProfile';
 import { setBottomInset, bottomPadding } from '../test/safeAreaMock';
 
@@ -39,17 +40,26 @@ const mockEmail = 'spiller@example.com';
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
 }));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../session', () => ({
   useSession: () => ({ userId: mockMe, email: mockEmail }),
 }));
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
 jest.mock('../data/profile', () => ({
   fetchOwnProfile: jest.fn(),
+  readBeforeSave: jest.fn(),
   saveProfile: jest.fn(),
 }));
 
 const fetchOwnProfileMock = fetchOwnProfile as jest.Mock;
+const readBeforeSaveMock = readBeforeSave as jest.Mock;
 const saveProfileMock = saveProfile as jest.Mock;
+
+// Lesingen før lagring gir samme rad som skjermen, til en test sier noe annet.
+beforeEach(() => {
+  readBeforeSaveMock.mockReset();
+  readBeforeSaveMock.mockImplementation(async (userId: string) => ({ ok: true, profile: await fetchOwnProfile(userId) }));
+});
 
 const goBack = jest.fn();
 // #2746: rommet ligger under skjemaet, så Lagre går tilbake dit.
@@ -257,6 +267,96 @@ describe('EditProfile', () => {
 
     await fireEvent.changeText(screen.getByTestId('edit-profile-hcp'), '4');
     expect(screen.queryByTestId('edit-profile-error')).toBeNull();
+  });
+});
+
+// Skjemaet ligger levende under et varsel eller i lomma. Ruta skriver hele raden, så
+// et felt spilleren ikke har rørt, skal alltid være det som står i basen nå.
+describe('EditProfile: profilen er endret et annet sted', () => {
+  const row = (hcpIndex: number) => ({
+    name: MY_NAME, nickname: null, hcpIndex, handicapUpdatedAt: new Date().toISOString(), gender: 'mens', level: 'normal',
+  });
+  const field = (id: string) => screen.getByTestId(id).props.value as string;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    fetchOwnProfileMock.mockReset();
+    fetchOwnProfileMock.mockResolvedValue(row(18.4));
+    saveProfileMock.mockReset();
+    saveProfileMock.mockResolvedValue({ ok: true });
+  });
+
+  it('lagrer det nye handicapet når bare kallenavnet er endret, også uten at appen har sovet', async () => {
+    await renderScreen();
+    fetchOwnProfileMock.mockResolvedValue(row(-1.5));
+    await fireEvent.changeText(screen.getByTestId('edit-profile-nickname'), 'Kari');
+    await fireEvent.press(screen.getByTestId('edit-profile-save'));
+    await waitFor(() => expect(saveProfileMock).toHaveBeenCalledTimes(1));
+    expect(saveProfileMock).toHaveBeenCalledWith(expect.objectContaining({ hcpIndex: '1,5', hcpPlus: true, nickname: 'Kari' }));
+  });
+
+  it('henter på nytt når appen våkner, og lar det som er skrevet, stå', async () => {
+    await renderScreen();
+    await fireEvent.changeText(screen.getByTestId('edit-profile-nickname'), 'Kari');
+    fetchOwnProfileMock.mockResolvedValue(row(14.2));
+    await act(async () => fireForeground());
+    expect(field('edit-profile-hcp')).toBe('14,2');
+    expect(field('edit-profile-nickname')).toBe('Kari');
+  });
+
+  it('tallet og plusstegnet er ett felt: et tall som er skrevet, får ikke fortegnet fra basen', async () => {
+    await renderScreen();
+    await fireEvent.changeText(screen.getByTestId('edit-profile-hcp'), '2');
+    fetchOwnProfileMock.mockResolvedValue(row(-1.5));
+    await fireEvent.press(screen.getByTestId('edit-profile-save'));
+    await waitFor(() => expect(saveProfileMock).toHaveBeenCalledWith(expect.objectContaining({ hcpIndex: '2', hcpPlus: false })));
+  });
+
+  it.each(['offline', 'network'] as const)('feiler lesingen rett før lagring (%s), lagres ingenting, og knappen kan trykkes igjen', async (reason) => {
+    await renderScreen();
+    await fireEvent.changeText(screen.getByTestId('edit-profile-nickname'), 'Kari');
+    readBeforeSaveMock.mockResolvedValue({ ok: false, reason });
+    await fireEvent.press(screen.getByTestId('edit-profile-save'));
+    await waitFor(() => expect(screen.getByTestId('edit-profile-error')).toHaveTextContent(describeProfileSaveFailure(reason)));
+    expect(saveProfileMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('edit-profile-save')).toBeEnabled();
+  });
+
+  it('mens det lagres, kan ingenting endres: det ville ikke blitt med', async () => {
+    await renderScreen();
+    await fireEvent.changeText(screen.getByTestId('edit-profile-nickname'), 'Kari');
+    readBeforeSaveMock.mockReturnValue(new Promise(() => {}));
+    await fireEvent.press(screen.getByTestId('edit-profile-save'));
+    for (const id of ['edit-profile-name', 'edit-profile-nickname', 'edit-profile-hcp']) {
+      await fireEvent.changeText(screen.getByTestId(id), '11,5');
+      expect(field(id)).not.toBe('11,5');
+    }
+    for (const id of ['edit-profile-gender-ladies', 'edit-profile-level-senior', 'edit-profile-hcp-plus']) {
+      await fireEvent.press(screen.getByTestId(id));
+      expect(screen.getByTestId(id)).not.toBeSelected();
+    }
+  });
+
+  it('en eldre henting som svarer sent, legger ikke det gamle tallet tilbake', async () => {
+    await renderScreen();
+    await fireEvent.changeText(screen.getByTestId('edit-profile-nickname'), 'Kari');
+    let late = (_: unknown) => {};
+    fetchOwnProfileMock.mockReturnValueOnce(new Promise((resolve) => (late = resolve)));
+    await act(async () => fireForeground());
+    readBeforeSaveMock.mockResolvedValue({ ok: true, profile: row(11.1) });
+    saveProfileMock.mockResolvedValue({ ok: false, reason: 'network' });
+    await fireEvent.press(screen.getByTestId('edit-profile-save'));
+    await act(async () => late(row(18.4)));
+    expect(field('edit-profile-hcp')).toBe('11,1');
+  });
+
+  it('feiler en ny henting, står skjemaet', async () => {
+    const quiet = jest.spyOn(console, 'error').mockImplementation(() => {});
+    await renderScreen();
+    fetchOwnProfileMock.mockRejectedValue(new Error('nett'));
+    await act(async () => fireForeground());
+    expect(field('edit-profile-hcp')).toBe('18,4');
+    quiet.mockRestore();
   });
 });
 

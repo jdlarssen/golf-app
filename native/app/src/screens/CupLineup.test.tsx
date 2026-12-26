@@ -13,9 +13,11 @@ import {
   unlockCupLineup,
 } from '../data/cupSetup';
 import type { ScreenProps } from '../navigation';
+import { fireForeground, foregroundListenerCount } from '../test/syncTriggersMock';
 import { CupLineup } from './CupLineup';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../data/cupSetup', () => ({
   fetchCupLineup: jest.fn(),
@@ -25,16 +27,22 @@ jest.mock('../data/cupSetup', () => ({
   unlockCupLineup: jest.fn(async () => ({ ok: true })),
   retryCupLineupReveal: jest.fn(async () => ({ ok: true })),
 }));
-// `run` er å forlate skjermen og komme tilbake: oppryddingen først, så lesingen.
-const mockFocus: { run: (() => void) | null; cleanup: (() => void) | void } = { run: null, cleanup: undefined };
+// Skjermen får fokus igjen: hver effekt rydder og kjører på nytt, som i den ekte.
+const mockEffects = new Set<() => void>();
+const mockFocus = { run: () => mockEffects.forEach((again) => again()) };
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => (() => void) | void) => {
-    mockFocus.run = () => {
-      mockFocus.cleanup?.();
-      mockFocus.cleanup = callback();
-    };
     require('react').useEffect(() => {
-      mockFocus.cleanup = callback();
+      let cleanup = callback();
+      const again = () => {
+        cleanup?.();
+        cleanup = callback();
+      };
+      mockEffects.add(again);
+      return () => {
+        mockEffects.delete(again);
+        cleanup?.();
+      };
     }, [callback]);
   },
 }));
@@ -116,11 +124,19 @@ describe('før tavla', () => {
     expect(screen.getByTestId('cup-lineup-screen')).toBeTruthy();
   });
 
+  it('appen våkner: uttaket hentes på nytt', async () => {
+    await renderScreen();
+    expect(foregroundListenerCount()).toBe(1);
+    answer(view({ cupName: 'Høstcupen' }));
+    await act(async () => fireForeground());
+    expect(fetchCupLineup).toHaveBeenCalledTimes(2);
+  });
+
   it('en ny lesing som feiler, sier hva, og det du har valgt står', async () => {
     await renderScreen();
     await pick('0-1', 0, 0, 'ola');
     (fetchCupLineup as jest.Mock).mockResolvedValue({ ok: false, reason: 'offline' });
-    await act(async () => mockFocus.run?.());
+    await act(async () => mockFocus.run());
     expect(screen.getByTestId('cup-lineup-stale')).toHaveTextContent(/Sjekk nettet/);
     expect(screen.getByTestId('cup-lineup-pick-0-1-0-0')).toHaveTextContent('Ola');
   });
@@ -303,7 +319,7 @@ describe('arrangøren', () => {
     await renderScreen();
     await fireEvent.press(screen.getByTestId('cup-lineup-open'));
     expect(screen.getByTestId('cup-lineup-open-error')).toBeTruthy();
-    await act(async () => mockFocus.run?.());
+    await act(async () => mockFocus.run());
     expect(screen.queryByTestId('cup-lineup-open-error')).toBeNull();
   });
 
