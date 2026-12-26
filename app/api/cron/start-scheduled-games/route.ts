@@ -98,6 +98,7 @@ export async function POST(request: NextRequest) {
   const blocked: Array<{ id: string; reason: string }> = [];
   // Fase 1 samler opp; fase 2 (etter løkka) varsler én gang per spiller.
   const startedGames: DueGame[] = [];
+  const stoppedGames: StoppedGame[] = [];
 
   // Sequential on purpose: due games are few (the gate fires the sweep the
   // minute they become due), and serial DB writes keep load predictable.
@@ -144,13 +145,9 @@ export async function POST(request: NextRequest) {
         // retries every minute and starts the game the moment it resolves.
         // info-level so a permanently waiting game doesn't spam error logs.
         console.log(`[${LOG_PREFIX}] game ${game.id} blocked: ${result.reason}`);
-        await maybeNotifyAutoStartBlocked({
-          gameId: game.id,
-          gameName: game.name,
-          createdBy: game.created_by,
-          reason: result.reason,
-          logPrefix: LOG_PREFIX,
-        });
+        // The varsel waits for the post-loop pass: a match on a round's card may
+        // come before the round here.
+        stoppedGames.push({ game, reason: result.reason });
       } else {
         // Transient (db_*) or unexpected — error-level for the Vercel log trail.
         console.error(
@@ -159,6 +156,7 @@ export async function POST(request: NextRequest) {
       }
     }
   } finally {
+    await notifyStoppedGames(stoppedGames);
     await notifyStartedGames(admin, startedGames);
   }
 
@@ -168,6 +166,30 @@ export async function POST(request: NextRequest) {
     started,
     blocked,
   });
+}
+
+type StoppedGame = { game: DueGame; reason: string };
+
+/**
+ * «Auto-start blokkert» til arrangøren: ett per runde. En match på et rundekort
+ * (`source_game_id`) starter sammen med runden, så stopper samme grunn begge,
+ * holder varselet om runden. En match med en egen grunn får sitt eget, og det
+ * gjør også en match som fortsatt står når runden har startet.
+ *
+ * Kaster aldri: `maybeNotifyAutoStartBlocked` svelger sine egne feil.
+ */
+async function notifyStoppedGames(stopped: StoppedGame[]): Promise<void> {
+  const reasonById = new Map(stopped.map((s) => [s.game.id, s.reason]));
+  for (const { game, reason } of stopped) {
+    if (game.source_game_id && reasonById.get(game.source_game_id) === reason) continue;
+    await maybeNotifyAutoStartBlocked({
+      gameId: game.id,
+      gameName: game.name,
+      createdBy: game.created_by,
+      reason,
+      logPrefix: LOG_PREFIX,
+    });
+  }
 }
 
 /**
