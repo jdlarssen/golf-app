@@ -2527,6 +2527,8 @@ describe('GameForm — «Hull» (#3198)', () => {
         initialValues={{ game_mode: 'singles_matchplay', course_id: nine[0]!.id }}
       />,
     );
+    fireEvent.focus(screen.getByTestId('course-search'));
+    expect(screen.getByTestId('course-search-option').textContent).toBe(`${nine[0]!.name} · 9 hull`);
     const posted = () => new FormData(container.querySelector('form')!).getAll('hole_choice');
     const group = within(screen.getByRole('radiogroup', { name: 'Hull' }));
     expect(group.getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual(['9 hull', '18 hull']);

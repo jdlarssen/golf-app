@@ -3480,9 +3480,14 @@ describe('useGameFormState — «Hull» (#3198)', () => {
   });
 
   it('is not shown before a course is chosen, for another format, or for a cup match', () => {
-    expect(setup({ course_id: undefined }).current.holeChoiceShown).toBe(false);
-    expect(setup({ game_mode: 'best_ball' }).current.holeChoiceShown).toBe(false);
-    expect(setup({ tournament_id: 'cup-1' }).current.holeChoiceShown).toBe(false);
+    const offeredAndShown = (values: Parameters<typeof setup>[0]) => {
+      const { holeChoiceOffered, holeChoiceShown } = setup(values).current;
+      return [holeChoiceOffered, holeChoiceShown];
+    };
+    // Offered already, so the course search does not say «spilles to ganger».
+    expect(offeredAndShown({ course_id: undefined })).toEqual([true, false]);
+    expect(offeredAndShown({ game_mode: 'best_ball' })).toEqual([false, false]);
+    expect(offeredAndShown({ tournament_id: 'cup-1' })).toEqual([false, false]);
   });
 
   it('a switch to stableford is all 18, and stays so when the match comes back', () => {
