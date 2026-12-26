@@ -34,6 +34,7 @@ import { ChevronRightIcon } from '@/components/icons';
 type SearchParams = Promise<{
   profile?: string | string[];
   next?: string | string[];
+  logout?: string | string[];
 }>;
 
 const getProfileContext = cache(async () => {
