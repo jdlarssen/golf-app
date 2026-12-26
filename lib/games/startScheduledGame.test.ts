@@ -1806,16 +1806,28 @@ describe('startScheduledGame — a player in no match of the round', () => {
   // or a visit to the page.
   const match = card({ is_round_card: false, source_game_id: 'round', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 } });
   const sides = { data: [PLAYER('kari', 1), PLAYER('nina', 2)], error: null };
+  const round = (status: string, withdrawn_at: string | null = null, links = {}) => ({
+    data: {
+      status,
+      game_mode: 'best_ball',
+      mode_config: { kind: 'best_ball', team_size: 2 },
+      is_round_card: false,
+      tournament_id: 'cup-1',
+      scheduled_tee_off_at: null,
+      game_players: [{ user_id: 'kari', team_number: 1, withdrawn_at: null }, { user_id: 'nina', team_number: 2, withdrawn_at }],
+      ...links,
+    },
+    error: null,
+  });
+  const WITHDREW = '2026-12-20T10:00:00Z';
   it.each([
-    ['the round is scheduled', 'scheduled', [card({ is_round_card: false, game_mode: 'best_ball' }), { data: [], error: null }], 'waits_for_round'],
-    ['the round was decided by a withdrawal', 'scheduled', [card(), { data: [{ ...PLAYER('kari'), withdrawn_at: '2026-12-20T10:00:00Z' }], error: null }], null],
-    ['the round is being played', 'active', [], null],
-  ])('a match, when %s', async (_what, status, round, reason) => {
+    ['the round is scheduled', round('scheduled'), 'waits_for_round'],
+    ['the round was decided by a withdrawal', round('scheduled', WITHDREW), null],
+    ['the round is a scorecard with one of its players left', round('scheduled', WITHDREW, { is_round_card: true }), 'waits_for_round'],
+    ['the round is being played', round('active'), null],
+  ])('a match, when %s', async (_what, read, reason) => {
     const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
-      byTable: {
-        games: [match, { data: { status }, error: null }, ...round.slice(0, 1), WROTE_ROW, WROTE_ROW],
-        game_players: [sides, ...round.slice(1), WROTE_ROW, WROTE_ROW],
-      },
+      byTable: { games: [match, read, WROTE_ROW, WROTE_ROW], game_players: [sides, WROTE_ROW, WROTE_ROW] },
     });
     const result = await startScheduledGame(supabase as never, 'game-1');
     if (reason) expect(result).toEqual({ ok: false, reason });

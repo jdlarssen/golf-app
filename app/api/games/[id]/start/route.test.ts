@@ -60,8 +60,9 @@ type Game = {
   source_game_id: string | null;
   game_mode: string;
   tee_box_id: string | null;
+  tournament_id?: string;
 };
-type Player = { user_id: string; withdrawn_at: string | null };
+type Player = { user_id: string; withdrawn_at: string | null; team_number?: number };
 type Signup = { id: string; user_id: string; status: string; team_request_id: string | null };
 
 let db: {
@@ -116,10 +117,11 @@ function respond(op: QueryOp): QueryResponse {
     return {
       data: row
         ? {
+            tournament_id: null,
             ...row,
             hcp_allowance_pct: 100,
             mode_config: null,
-            tournament_id: null,
+            game_players: db.players[row.id] ?? [],
             scheduled_tee_off_at: null,
             tee_boxes: row.tee_box_id ? TEE : null,
           }
@@ -264,6 +266,20 @@ describe('a match that reads another round (#3174)', () => {
     expect(res.status).toBe(status);
     if (status === 409) expect(await res.json()).toEqual({ error: 'derived_match_locked' });
     expect(db.games[GAME_ID].status).toBe(status === 409 ? 'scheduled' : 'active');
+  });
+
+  // Nina withdrew: the best ball is decided and never starts, so the other match
+  // on it starts here.
+  it('the round was decided by a withdrawal: 200', async () => {
+    db.games[GAME_ID] = game({ id: GAME_ID, source_game_id: OTHER_GAME });
+    db.games[OTHER_GAME] = game({ id: OTHER_GAME, game_mode: 'best_ball', tournament_id: 'cup-1' });
+    db.players[OTHER_GAME] = [
+      { user_id: 'kari', team_number: 1, withdrawn_at: null },
+      { user_id: 'nina', team_number: 2, withdrawn_at: '2026-12-20T10:00:00Z' },
+    ];
+    expect((await POST(request({ token: `Bearer ${ORGANISER_TOKEN}` }), ctx())).status).toBe(200);
+    expect(db.games[GAME_ID].status).toBe('active');
+    expect(db.games[OTHER_GAME].status).toBe('scheduled');
   });
 });
 

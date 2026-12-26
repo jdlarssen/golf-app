@@ -29,7 +29,7 @@ import {
   type StartBlockInput,
 } from './startBlockReason';
 import type { StartBlockReason } from './startBlockReasons';
-import { inBundle, playersOutsideMatches, roundIsPlanned } from './roundBundle';
+import { holdsItsMatches, inBundle, playersOutsideMatches } from './roundBundle';
 import { isCupRound } from './signupClosed';
 
 /**
@@ -229,12 +229,7 @@ export async function readStartInputs(
       // An ordinary match has its sides on the page, and its own message about them.
       playerOutsideMatches =
         (await playersOutsideMatches(supabase, gameId, game, active)).size > 0 && (await inBundle(supabase, gameId, game));
-      // A match starts with the round it reads. A round decided by a withdrawal
-      // never starts, so its matches do not wait for it.
-      waitsForRound =
-        game.source_game_id !== null &&
-        (await roundIsPlanned(supabase, game.source_game_id)) &&
-        (await readStartBlock(supabase, game.source_game_id))?.reason !== 'decided_by_withdrawal';
+      waitsForRound = await holdsItsMatches(supabase, game.source_game_id);
     } catch (err) {
       console.error('[startScheduledGame] cup round read failed', { gameId, error: err });
       return { ok: false, reason: 'db_players' };
