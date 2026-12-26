@@ -19,7 +19,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists pgrowlocks with schema extensions;
 
-select plan(35);
+select plan(36);
 
 \ir fixtures/rls_helpers.psql
 
@@ -141,12 +141,12 @@ select lives_ok(
      values (torny_rls.mc_cup(), torny_rls.outsider_id(), 4, 1, 'ladies')
      on conflict (game_id, user_id) do update
        set team_number = excluded.team_number, tee_gender = excluded.tee_gender $$,
-  '13: an upsert that keeps the seat goes through (the rollback of an edit)'
+  '13: an upsert that keeps the seat goes through (the guest rows)'
 );
 select lives_ok(
   $$ update public.game_players set withdrawn_at = now()
       where game_id = torny_rls.mc_cup() and user_id = torny_rls.outsider_id() $$,
-  '14: a player can withdraw'
+  '14: withdrawn_at can be set, as when an account is deleted'
 );
 select is(
   (select array_agg(team_number::int order by team_number) from public.game_players
@@ -262,6 +262,20 @@ select is(
   '27: the time an admin writes for another player is kept'
 );
 
+-- An organiser is no admin: the time on a player's row is not theirs to pick.
+update public.game_players set accepted_at = null
+ where game_id = torny_rls.mc_other() and user_id = torny_rls.flightmate_id();
+select torny_rls.as_user(torny_rls.active_id());
+update public.game_players set accepted_at = '2020-01-01'
+ where game_id = torny_rls.mc_other() and user_id = torny_rls.flightmate_id();
+select torny_rls.as_service();
+select is(
+  (select accepted_at from public.game_players
+    where game_id = torny_rls.mc_other() and user_id = torny_rls.flightmate_id()),
+  now(),
+  '28: an organiser who writes a player''s time gets the server''s time'
+);
+
 -- ── 1 and 2 again: the other ways to a started minicup ──────────────────────
 select throws_ok(
   $$ insert into public.games (id, name, course_id, tee_box_id, status, game_mode, mode_config, created_by)
@@ -269,7 +283,7 @@ select throws_ok(
              torny_rls.tee_box_id(), 'active', 'mini_cup',
              '{"kind":"mini_cup","tie":"last_hole_won"}', torny_rls.active_id()) $$,
   'P0001', 'mini_cup_needs_four_seats',
-  '28: a minicup is not added as a round in progress'
+  '29: a minicup is not added as a round in progress'
 );
 
 update public.games set status = 'active' where id = torny_rls.mc_other();
@@ -277,14 +291,14 @@ select throws_ok(
   $$ update public.games set game_mode = 'mini_cup', mode_config = '{"kind":"mini_cup","tie":"last_hole_won"}'
       where id = torny_rls.mc_other() $$,
   'P0001', 'mini_cup_needs_four_seats',
-  '29: a round in progress without four seats does not become a minicup'
+  '30: a round in progress without four seats does not become a minicup'
 );
 update public.games set status = 'finished' where id = torny_rls.mc_other();
 select throws_ok(
   $$ update public.games set game_mode = 'mini_cup', mode_config = '{"kind":"mini_cup","tie":"last_hole_won"}'
       where id = torny_rls.mc_other() $$,
   'P0001', 'mini_cup_needs_four_seats',
-  '30: nor does a finished one, which could then be reopened'
+  '31: nor does a finished one, which could then be reopened'
 );
 
 insert into public.games (id, name, course_id, tee_box_id, status, game_mode, mode_config, created_by) values
@@ -300,13 +314,13 @@ select throws_ok(
   $$ update public.game_players set game_id = torny_rls.mc_other()
       where game_id = torny_rls.mc_cup() and user_id = torny_rls.outsider_id() $$,
   'P0001', 'mini_cup_roster_locked',
-  '31: a player is not moved out of a started minicup to another round'
+  '32: a player is not moved out of a started minicup to another round'
 );
 select throws_ok(
   $$ update public.game_players set game_id = torny_rls.mc_cup()
       where game_id = torny_rls.mc_other() and user_id = torny_rls.admin_id() $$,
   'P0001', 'mini_cup_roster_locked',
-  '32: nor into it'
+  '33: nor into it'
 );
 
 update public.game_players set withdrawn_at = now()
@@ -315,17 +329,17 @@ update public.games set status = 'finished' where id = torny_rls.mc_cup();
 select is(
   (select status::text from public.games where id = torny_rls.mc_cup()),
   'finished',
-  '33: a minicup a player withdrew from can be finished'
+  '34: a minicup a player withdrew from can be finished'
 );
 select throws_ok(
   $$ delete from public.game_players
       where game_id = torny_rls.mc_cup() and user_id = torny_rls.flightmate_id() $$,
   'P0001', 'mini_cup_roster_locked',
-  '34: a player is not removed from a finished minicup'
+  '35: a player is not removed from a finished minicup'
 );
 select lives_ok(
   $$ update public.games set status = 'active' where id = torny_rls.mc_cup() $$,
-  '35: and it can be reopened with three players left in it'
+  '36: and it can be reopened with three players left in it'
 );
 
 select * from finish();

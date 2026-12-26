@@ -16,7 +16,9 @@
 --    however it gets there: the status, the format or the row as it is added.
 --    Reopening a finished minicup is no start.
 -- 2. game_players: once a minicup has started, no row is added or removed and no
---    seat changes hands. A player who leaves is withdrawn (withdrawn_at).
+--    seat changes hands. The format has no withdrawal, on the web or in the
+--    app: withdrawn_at is set after the start only by an account that is
+--    deleted (anonymize_user) or by a direct write. The seat stands then too.
 --    Before the start the same trigger takes a share lock on the game row. The
 --    start's own update waits for that lock and then counts the seats, so a
 --    roster write and the start always come one after the other, never half of
@@ -129,8 +131,9 @@ $$;
 
 comment on function public.guard_mini_cup_roster() is
   '#3199 (0282): BEFORE INSERT, DELETE or a seat change on game_players. Once a '
-  'minicup has started its four rows and their seats stand; withdrawn_at is how '
-  'a player leaves. Before the start it share-locks the game row, so a roster '
+  'minicup has started its four rows and their seats stand. The format has no '
+  'withdrawal: after the start only a deleted account or a direct write sets '
+  'withdrawn_at, and that passes here. Before the start it share-locks the game row, so a roster '
   'write and the start never overlap. Every writer. Raises P0001 '
   'mini_cup_roster_locked.';
 
