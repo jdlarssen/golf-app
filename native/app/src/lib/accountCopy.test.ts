@@ -240,7 +240,7 @@ describe('deleteBlockWebLink', () => {
 });
 
 describe('regnskapet mot webben (#1904)', () => {
-  it.each([1, 6])('spør med webbens ord om %s slag som ikke er sendt', (count) => {
+  it.each([1, 6])('spør med webbens ord om %s slag som ikke er lagret', (count) => {
     expect(web.unsent).toContain(`{${unsentLostWarning(count).replace(String(count), '#')}}`);
   });
 

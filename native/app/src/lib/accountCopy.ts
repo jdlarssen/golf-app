@@ -180,9 +180,9 @@ export function describeDeleteFailure(reason: AccountDeleteFailure): string {
  */
 export const DISPLAY_NAME_FALLBACK = 'kontoen din';
 
-/** Spørsmålet når det ligger slag på telefonen som ikke er sendt. Kalles aldri på 0. */
+/** Spørsmålet når det ligger slag på telefonen som ikke er lagret i Tørny. Kalles aldri på 0. */
 export function unsentLostWarning(count: number): string {
-  return `${count} slag er ikke sendt og blir borte hvis du sletter nå.`;
+  return `${count} slag er ikke lagret i Tørny og blir borte hvis du sletter nå.`;
 }
 
 /** Tekstene slette-skjermen viser. Samlet her, ikke strødd i JSX-en. */
@@ -217,7 +217,7 @@ export const ACCOUNT_TEXT = {
   deleteButton: 'Slett kontoen min for alltid',
   deletePending: 'Sletter …',
   // App-egne: spørsmålet over (`unsentLostWarning`).
-  unsentTitle: 'Slag som ikke er sendt',
+  unsentTitle: 'Slag som ikke er lagret',
   unsentConfirm: 'Slett likevel',
   cancelButton: 'Avbryt',
 } as const;

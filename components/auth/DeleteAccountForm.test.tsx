@@ -98,7 +98,7 @@ describe('DeleteAccountForm', () => {
     renderForm();
     submit();
     expect(await screen.findByRole('status')).toHaveTextContent(
-      '6 slag er ikke sendt og blir borte hvis du sletter nå.',
+      '6 slag er ikke lagret i Tørny og blir borte hvis du sletter nå.',
     );
     expect(deleteOwnAccount).not.toHaveBeenCalled();
 

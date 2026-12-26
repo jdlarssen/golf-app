@@ -42,7 +42,7 @@ describe('LogoutForm', () => {
     unsentAfterDrainBrowser.mockResolvedValue(2);
     await press('Logg ut');
     expect(await screen.findByRole('status')).toHaveTextContent(
-      '2 slag er ikke sendt ennå. Logger du ut nå, blir de liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.',
+      '2 slag er ikke lagret i Tørny. Logger du ut nå, blir de liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.',
     );
     expect(submit).not.toHaveBeenCalled();
     // The device's push registration belongs to a player who may stay.
@@ -56,7 +56,7 @@ describe('LogoutForm', () => {
   it('«Avbryt» takes the question away, and the next tap counts again', async () => {
     unsentAfterDrainBrowser.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
     await press('Logg ut');
-    expect(await screen.findByRole('status')).toHaveTextContent('1 slag er ikke sendt ennå. Logger du ut nå, blir det liggende');
+    expect(await screen.findByRole('status')).toHaveTextContent('1 slag er ikke lagret i Tørny. Logger du ut nå, blir det liggende');
     await press('Avbryt');
     expect(screen.queryByRole('status')).toBeNull();
     await press('Logg ut');
@@ -66,7 +66,7 @@ describe('LogoutForm', () => {
   it('«Logg ut på alle enheter» asks the same question, once', async () => {
     unsentAfterDrainBrowser.mockResolvedValue(2);
     await press('Logg ut på alle enheter');
-    expect(await screen.findByRole('status')).toHaveTextContent('2 slag er ikke sendt ennå.');
+    expect(await screen.findByRole('status')).toHaveTextContent('2 slag er ikke lagret i Tørny.');
     expect(screen.queryByRole('button', { name: 'Logg ut på alle enheter' })).toBeNull();
     await press('Logg ut likevel');
     await waitFor(() => expect(sent).toEqual(['global']));
