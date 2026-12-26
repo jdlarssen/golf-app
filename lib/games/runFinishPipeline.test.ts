@@ -617,6 +617,21 @@ describe('runFinishPipeline — the tail', () => {
     expect(logAdminEventMock).toHaveBeenCalledTimes(1);
   });
 
+  // #3174: the group has no result before the cup is over. Without a cup the
+  // team-ball holes still tell (`isGroupScorecard`).
+  it.each([
+    ['a cup group\'s scorecard', { is_round_card: true, game_mode: 'solo_strokeplay', mode_config: { kind: 'solo_strokeplay', team_size: 1 } }, 0],
+    ['the scorecard left by a deleted cup', { is_round_card: false, game_mode: 'solo_strokeplay', mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 1, to: 9, format: 'greensome_matchplay' }] } }, 0],
+    ['an ordinary round', { is_round_card: false, game_mode: 'solo_strokeplay', mode_config: { kind: 'solo_strokeplay', team_size: 1 } }, 1],
+  ])('%s: «the result is ready» is sent %#', async (_what, over, times) => {
+    const result = await runFinishPipeline(buildSupabaseMock([]) as never, input({ game: { ...GAME, ...over } as typeof GAME }));
+
+    expect(result).toEqual({ ran: true });
+    expect(notifyPlayersGameFinishedMock).toHaveBeenCalledTimes(times);
+    expect(buildGameFinishedRecipientsMock).toHaveBeenCalledTimes(times);
+    expect(persistResultSummariesMock).toHaveBeenCalledTimes(1);
+  });
+
   it('logContext defaults to finishPipeline and is overridable for the web callers', async () => {
     const client = buildSupabaseMock([]);
 
