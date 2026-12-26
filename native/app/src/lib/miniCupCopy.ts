@@ -100,7 +100,7 @@ export const FINALS_CHANGED_TEXT = {
   /** De fire, finalen først. */
   changed: ([a, b, c, d]: readonly string[]) =>
     `Finalen er endret. Nå møtes ${a} og ${b} i finalen, og ${c} og ${d} i bronsefinalen.`,
-  why: 'Et tall på hull 1–9 er rettet.',
+  why: 'Et tall på hull 1–9 er endret.',
   dismiss: 'OK',
 } as const;
 
