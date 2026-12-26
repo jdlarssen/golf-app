@@ -27,7 +27,7 @@ import {
 import { groupConflicts } from '@/lib/sync/conflictGroups';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { useViewerId } from './useViewerId';
-import { LostStrokes, ReplacedStrokes } from './LostStrokes';
+import { LostStrokes, ReplacedStrokes, TeamLostStrokes } from './LostStrokes';
 
 /**
  * #2580: an item from either queue — strokes (`syncQueue`) or tee shots
@@ -519,18 +519,23 @@ export function SyncBanner({
         />
       )}
       {queueBanner}
-      {conflictGroups.map(({ gameId: from, reason, holes, records, ids }) => reason === 'locked' ? (
+      {conflictGroups.map(({ gameId: from, reason, records, ids }) => reason !== 'replaced' ? (
         <div
           key={`${from}:${reason}`}
           data-testid="lost-strokes"
           className="pointer-events-auto rounded-xl border px-3 py-2 shadow-sm bg-surface border-danger/40 text-danger"
         >
-          {from === gameId ? (
-            <LostStrokes records={records} people={people} />
-          ) : (
+          {from !== gameId ? (
             <div className="text-sm font-medium leading-tight">
               <OtherGameLine gameId={from} count={ids.length} scoped={gameId != null} />
+              {reason === 'team-delivered' && (
+                <p className="mt-1 font-normal text-muted">{t('conflictTeamDeliveredHint')}</p>
+              )}
             </div>
+          ) : reason === 'team-delivered' ? (
+            <TeamLostStrokes records={records} />
+          ) : (
+            <LostStrokes records={records} people={people} />
           )}
           <button
             type="button"
@@ -545,22 +550,10 @@ export function SyncBanner({
         <div
           key={`${from}:${reason}`}
           data-testid="conflict-notice"
-          data-conflict-variant={reason}
           className="pointer-events-auto flex items-center justify-between gap-2 rounded-xl border px-3 py-2 shadow-sm bg-warning/[0.10] border-warning/40 text-warning-text"
         >
           <div className="min-w-0 text-sm font-medium leading-tight">
-            {reason === 'replaced' ? (
-              <ReplacedStrokes records={records} people={people} />
-            ) : from === gameId ? (
-              <div className="break-words">
-                {t('conflictNoticeTeamDelivered', { holes: formatHoleList(holes, locale) })}
-              </div>
-            ) : (
-              <>
-                <OtherGameLine gameId={from} count={ids.length} scoped={gameId != null} />
-                <p className="mt-1 text-xs font-normal opacity-80">{t('conflictTeamDeliveredHint')}</p>
-              </>
-            )}
+            <ReplacedStrokes records={records} people={people} />
           </div>
           <button
             type="button"

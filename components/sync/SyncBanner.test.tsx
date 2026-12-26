@@ -390,20 +390,29 @@ describe('SyncBanner — konflikt-varsel', () => {
     expect(localDb.conflicts.bulkDelete).not.toHaveBeenCalled();
   });
 
-  it('flere hull med samme grunn er én melding, og OK fjerner alle (#3174)', () => {
-    const late = (holeNumber: number, userId = 'u1'): ConflictRecord => ({
-      id: `g1:${userId}:${holeNumber}`, gameId: 'g1', userId, holeNumber, localStrokes: 5, serverStrokes: null,
-      resolvedAt: '2026-12-25T10:00:00.000Z', forOwnScore: true, teamDelivered: true,
+  it('laget har levert: hullene med begge tallene i én melding, og «Fjern varselet» spør først (#3174)', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const late = (holeNumber: number, over: Partial<ConflictRecord> = {}): ConflictRecord => ({
+      id: `g1:u1:${holeNumber}`, gameId: 'g1', userId: 'u1', holeNumber, localStrokes: 6, serverStrokes: 4,
+      resolvedAt: '2026-12-25T10:00:00.000Z', forOwnScore: true, teamDelivered: true, ...over,
     });
-    mockDexieData([], [late(10), late(7), late(7, 'mate'), { ...late(3), teamDelivered: undefined }]);
+    mockDexieData([], [late(10, { serverStrokes: null }), late(7), late(3, { teamDelivered: undefined })]);
     render(<SyncBanner gameId="g1" />);
 
-    expect(screen.getAllByTestId('conflict-notice')).toHaveLength(2);
-    expect(screen.getByText(/^Hull 7 og 10: Laget har levert, så endringen kom ikke med\./)).toBeInTheDocument();
-    expect(screen.getByText('Hull 3: du førte 5. Nå er hullet tomt.')).toBeInTheDocument();
+    const box = screen.getByTestId('lost-strokes');
+    expect(within(box).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Hull 7: du førte 6. Kortet har 4.',
+      'Hull 10: du førte 6. Kortet er tomt der.',
+    ]);
+    expect(within(box).getByText('Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.')).toBeInTheDocument();
+    expect(within(box).queryByText(/^Kom ikke med på kortet/)).toBeNull();
+    expect(screen.getByTestId('conflict-notice')).toHaveTextContent('Hull 3: du førte 6. Nå står det 4.');
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'OK' })[0]!);
-    expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:u1:7', 'g1:mate:7', 'g1:u1:10']);
+    fireEvent.click(screen.getByTestId('lost-dismiss'));
+    expect(localDb.conflicts.bulkDelete).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByTestId('lost-dismiss'));
+    await waitFor(() => expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:u1:7', 'g1:u1:10']));
   });
 
   it.each([
@@ -411,7 +420,7 @@ describe('SyncBanner — konflikt-varsel', () => {
     ['fra en annen runde, ført på makkerens rad', 'g2', 'Ett slag fra en annen runde ble ikke lagret.', false],
     ['uten runde på skjermen', undefined, 'Ett slag ble ikke lagret.', true],
     ['uten runde på skjermen, ført på makkerens rad', undefined, 'Ett slag ble ikke lagret.', false],
-  ])('et slag som kom etter at laget leverte, varsles også %s (#3174)', (_name, gameId, text, forOwnScore) => {
+  ])('et slag som kom etter at laget leverte, varsles også %s (#3174)', async (_name, gameId, text, forOwnScore) => {
     const late: ConflictRecord = {
       id: 'g1:u1:7', gameId: 'g1', userId: 'u1', holeNumber: 7, localStrokes: 5, serverStrokes: 4,
       resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore, teamDelivered: true,
@@ -419,13 +428,15 @@ describe('SyncBanner — konflikt-varsel', () => {
     mockDexieData([], [late, { ...late, id: 'g1:u1:8', holeNumber: 8, teamDelivered: undefined, resolvedAt: '2026-01-01T10:00:00.000Z' }]);
     render(<SyncBanner gameId={gameId} />);
 
-    expect(screen.getAllByTestId('conflict-notice')).toHaveLength(1);
+    expect(screen.getAllByTestId('lost-strokes')).toHaveLength(1);
+    expect(screen.queryByTestId('conflict-notice')).toBeNull();
     expect(screen.getByText(text, { exact: false })).toBeInTheDocument();
-    // Den samme grunnen og påminnelsen som inne i runden: OK fjerner varselet der også.
+    // Den samme grunnen og påminnelsen som inne i runden.
     expect(screen.getByText('Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.')).toBeInTheDocument();
     expect(screen.queryByTestId('quarantine-locked-hint')).toBeNull();
     expect(screen.getByTestId('quarantine-open-game')).toHaveAttribute('href', '/games/g1');
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
-    expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:u1:7']);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(screen.getByTestId('lost-dismiss'));
+    await waitFor(() => expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:u1:7']));
   });
 });

@@ -7912,7 +7912,6 @@
     "lostWithdrawn": "{name} er trukket fra runden, så endringen kom ikke med.",
     "lostUnknownName": "Spilleren",
     "quarantineDismissOffline": "Får ikke kontakt med Tørny nå. Prøv igjen når du har nett.",
-    "conflictNoticeTeamDelivered": "Hull {holes}: Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.",
     "conflictTeamDeliveredHint": "Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.",
     "conflictDismiss": "OK",
     "errorNetwork": "Mistet nettforbindelsen",

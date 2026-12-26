@@ -30,6 +30,21 @@ function useLostLine(people: readonly SyncPerson[]) {
   return { t, nameOf, card, replaced };
 }
 
+/** The team had delivered the shared ball: the numbers without a name, since the row is one player's and the card the team's. */
+export function TeamLostStrokes({ records }: { records: readonly ConflictRecord[] }) {
+  const { t, card } = useLostLine([]);
+  return (
+    <div className="space-y-2 text-sm leading-tight">
+      <ul className="space-y-1 text-text tabular-nums">
+        {records.map((record) => (
+          <li key={record.id}>{card(record)}</li>
+        ))}
+      </ul>
+      <p className="text-muted">{t('conflictTeamDeliveredHint')}</p>
+    </div>
+  );
+}
+
 /** The strokes the card did not take, in the round on screen: whose card, which hole, both numbers. */
 export function LostStrokes({ records, people }: { records: readonly ConflictRecord[]; people: readonly SyncPerson[] }) {
   const { t, nameOf, card } = useLostLine(people);
