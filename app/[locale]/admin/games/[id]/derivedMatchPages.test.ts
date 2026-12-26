@@ -156,7 +156,9 @@ describe('the pages of a match that reads another round', () => {
       game_mode: 'solo_strokeplay', mode_config: { kind: 'solo_strokeplay', team_size: 1 }, prizes: [], hole_from: 1, hole_to: 18, course_id: 'c1',
       side_tournament_enabled: page === FinishPage, side_ld_count: page === FinishPage ? 1 : 0, side_ctp_count: 0, courses: null, tee_boxes: null,
     };
-    const player = { user_id: 'nina', team_number: 1, flight_number: 1, submitted_at: null, approved_at: null, withdrawn_at: null, users: { name: 'Nina', nickname: null, email: null } };
+    // The desk reads the note only when the bar shows it: all have delivered.
+    const submitted_at = page === DeskPage ? '2026-12-25T14:00:00Z' : null;
+    const player = { user_id: 'nina', team_number: 1, flight_number: 1, submitted_at, approved_at: null, withdrawn_at: null, users: { name: 'Nina', nickname: null, email: null } };
     matchesFinishNoteMock.mockResolvedValue('De 3 matchene');
     client.current = buildSupabaseMock([], {}, { byTable: { games: [{ data: game, error: null }], game_players: [{ data: [player], error: null }] } });
     let tree = await (page as Page)({ params: Promise.resolve({ id: 'round-1' }), searchParams: Promise.resolve({}) });

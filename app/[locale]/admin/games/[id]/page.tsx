@@ -1683,7 +1683,7 @@ async function PultBody({
         readiness={endGameReadiness(counts)}
         total={counts.total}
         requirePeerApproval={game.require_peer_approval}
-        matchesNote={await matchesFinishNote(game.id)}
+        matchesNote={endGameReadiness(counts) === 'ready' ? await matchesFinishNote(game.id) : null}
         result={resultPlace(game)}
         gameId={game.id}
         lockGameIds={lockScopeGameIds(game)}
