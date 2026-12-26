@@ -125,7 +125,7 @@ export function cupTimeLock(game: {
   return game.tournaments?.status === 'finished' ? 'finished_cup_time' : null;
 }
 
-async function roundStatus(client: SupabaseClient<Database>, roundId: string | null | undefined): Promise<string | null> {
+export async function roundStatus(client: SupabaseClient<Database>, roundId: string | null | undefined): Promise<string | null> {
   if (!roundId) return null;
   const { data, error } = await client.from('games').select('status').eq('id', roundId).maybeSingle();
   if (error) throw error;
