@@ -52,6 +52,11 @@ describe('fetchTeamPage', () => {
     const started = await teamPage().fetchTeamPage(SHORT_ID);
     expect(started.ok && started.view.game).toMatchObject({ signupsClosed: true, started: true });
 
+    // #3174: en runde i en cup sier at det er derfor den er stengt.
+    respondWith(200, { ...CAPTAIN, game: { ...GAME, signupsClosed: true, inCup: true } });
+    const inCup = await teamPage().fetchTeamPage(SHORT_ID);
+    expect(inCup.ok && inCup.view.game).toMatchObject({ inCup: true });
+
     const { started: _dropped, ...olderGame } = GAME;
     respondWith(200, { ...CAPTAIN, game: olderGame });
     const older = await teamPage().fetchTeamPage(SHORT_ID);

@@ -4,6 +4,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { InvitationLinkResult } from '../data/invitationLink';
+import source from '../../../../messages/no.json';
 import { INVITATION_LINK_TEXT } from '../lib/invitationLinkCopy';
 import type { ScreenProps } from '../navigation';
 import { stackNavigation } from '../test/stackNavigation';
@@ -71,6 +72,7 @@ describe('invitasjonen gir ikke et spill', () => {
   it.each([
     ['started', INVITATION_LINK_TEXT.started],
     ['no_game', INVITATION_LINK_TEXT.noGame],
+    ['cup_round', source.onboarding.inviteNoticeCupRound],
     ['other_account', INVITATION_LINK_TEXT.otherAccount],
     ['not_found', INVITATION_LINK_TEXT.notFound],
   ] as const)('%s: egen tekst og vei til Hjem', async (outcome, text) => {

@@ -14,6 +14,7 @@ import { openInvitation } from '@/lib/auth/openInvitation';
 // WIRE (appen speiler den i `native/app/src/data/invitationLink.ts`):
 //   POST 200 { status: 'in_game', gameId: string }
 //        200 { status: 'started' | 'no_game' | 'other_account' }
+//        200 { status: 'no_game', inCup: true } når runden er i en cup (#3174)
 //        401 { error: 'unauthorized' }   404 { error: 'not_found' }
 //        500 { error: 'open_failed' }
 
