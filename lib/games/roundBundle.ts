@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/database.types';
+import { isNotStartedCupMatch } from '@/lib/cup/cupWithdrawalOutcome';
 import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
+import { decidedByWithdrawal } from './startBlockReason';
 
 /**
  * #3174: a round and the matches that read its strokes (`games.source_game_id`)
@@ -178,20 +180,50 @@ export async function reopenBlock(
   return (await roundStatus(client, game.source_game_id)) === 'finished' ? 'reopen_round' : null;
 }
 
-export async function roundIsPlanned(admin: SupabaseClient<Database>, roundId: string | null | undefined): Promise<boolean> {
-  const status = await roundStatus(admin, roundId);
-  return status === 'draft' || status === 'scheduled';
+/**
+ * The round a match reads, before it starts. `planned`: it has not started.
+ * `waits`: the match waits for it. The two differ when a withdrawal decided the
+ * round: it never starts, so its matches are started on their own.
+ */
+async function roundBeforeStart(
+  client: SupabaseClient<Database>,
+  roundId: string | null | undefined,
+): Promise<{ planned: boolean; waits: boolean }> {
+  if (!roundId) return { planned: false, waits: false };
+  const { data, error } = await client
+    .from('games')
+    .select(
+      'status, game_mode, mode_config, is_round_card, tournament_id, scheduled_tee_off_at, game_players(user_id, team_number, withdrawn_at)',
+    )
+    .eq('id', roundId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data || !isNotStartedCupMatch(data.status)) return { planned: false, waits: false };
+  const decided = decidedByWithdrawal({
+    gameMode: data.game_mode,
+    modeConfig: data.mode_config,
+    isRoundCard: data.is_round_card,
+    tournamentId: data.tournament_id,
+    scheduledTeeOffAt: data.scheduled_tee_off_at,
+    roster: data.game_players.map((p) => ({ userId: p.user_id, teamNumber: p.team_number, withdrawnAt: p.withdrawn_at })),
+  });
+  return { planned: true, waits: !decided };
 }
 
 /**
- * True for a match whose round has not started. The two «Start runden nå»
- * buttons ask here. The automatic start is refused by `waits_for_round`
- * (`startBlockReason`), which lets the round's own start of its matches through.
+ * Does a match wait for this round, the one it reads? The one home of the rule
+ * on the server: the start itself (`waits_for_round`), the two «Start runden nå»
+ * buttons and `scheduledDoors` all come here.
  */
+export async function holdsItsMatches(client: SupabaseClient<Database>, roundId: string | null | undefined): Promise<boolean> {
+  return (await roundBeforeStart(client, roundId)).waits;
+}
+
+/** The same question, asked of the match. */
 export async function waitsForItsRound(admin: SupabaseClient<Database>, gameId: string): Promise<boolean> {
   const { data, error } = await admin.from('games').select('source_game_id').eq('id', gameId).maybeSingle();
   if (error) throw error;
-  return roundIsPlanned(admin, data?.source_game_id);
+  return holdsItsMatches(admin, data?.source_game_id);
 }
 
 /** What can be done with a scheduled game now: start it by hand, and set its start time. `cupFinished`: it is never started. */
@@ -200,10 +232,10 @@ export type ScheduledDoors = { start: boolean; time: boolean; cupFinished: boole
 export async function scheduledDoors(admin: SupabaseClient<Database>, gameId: string): Promise<ScheduledDoors> {
   const { data, error } = await admin.from('games').select('source_game_id, tournaments(status)').eq('id', gameId).maybeSingle();
   if (error) throw error;
-  const waits = await roundIsPlanned(admin, data?.source_game_id);
+  const { planned, waits } = await roundBeforeStart(admin, data?.source_game_id);
   // A game in a finished cup is not started (#2214). A match left behind by its
   // round has no time of its own to set.
   const cupFinished = finishedCupBlocksPlay(data?.tournaments?.status);
-  const time = cupTimeLock(data ?? {}) === null && (waits || !data?.source_game_id);
+  const time = cupTimeLock(data ?? {}) === null && (planned || !data?.source_game_id);
   return { start: !waits && !cupFinished, time, cupFinished };
 }

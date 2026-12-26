@@ -1413,7 +1413,7 @@ describe('startScheduledGameAction (#2207)', () => {
     });
     adminSupabaseMock = buildSupabaseMock([
       { data: { source_game_id: 'card-1' }, error: null },
-      roundStatus ? { data: { status: roundStatus }, error: null } : { data: null, error: { message: 'timeout' } },
+      roundStatus ? { data: { status: roundStatus, game_players: [] }, error: null } : { data: null, error: { message: 'timeout' } },
     ]);
     startScheduledGameMock.mockResolvedValue({ ok: true, started: true });
 
