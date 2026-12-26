@@ -96,10 +96,9 @@ export type ReminderPreview =
       /**
        * Holes entered by each active player without a card, and who has delivered
        * a card that lacks holes, for the finish pages.
-       * Left out for a cup match that reads another round's strokes: it has no
-       * rows of its own, and counting them would say «0 av 18».
+       * For a cup match they are the round's: that is where its strokes are.
        */
-      holes?: HoleCounts;
+      holes: HoleCounts;
     }
   | ReminderBlocked;
 
@@ -111,7 +110,7 @@ type ReminderContext = {
   targets: PlayerRow[];
   unremindable: UnremindableCounts;
   lastRemindedAt: string | null;
-  holes?: HoleCounts;
+  holes: HoleCounts;
 };
 
 /**
@@ -237,21 +236,18 @@ async function loadReminderContext(
     targets: selectDeliveryReminderTargets(selection),
     unremindable: countUnremindable(selection),
     lastRemindedAt: latestReminder(players),
-    holes:
-      game.source_game_id != null
-        ? undefined
-        : {
-            total: expectedHoles,
-            byUser: Object.fromEntries(
-              players
-                .filter((p) => p.submitted_at == null && p.withdrawn_at == null)
-                .map((p) => [p.user_id, filledByUser.get(p.user_id) ?? 0]),
-            ),
-            shortCards: players
-              .filter((p) => p.submitted_at != null && p.withdrawn_at == null)
-              .filter((p) => (filledByUser.get(p.user_id) ?? 0) < expectedHoles)
-              .map((p) => p.user_id),
-          },
+    holes: {
+      total: expectedHoles,
+      byUser: Object.fromEntries(
+        players
+          .filter((p) => p.submitted_at == null && p.withdrawn_at == null)
+          .map((p) => [p.user_id, filledByUser.get(p.user_id) ?? 0]),
+      ),
+      shortCards: players
+        .filter((p) => p.submitted_at != null && p.withdrawn_at == null)
+        .filter((p) => (filledByUser.get(p.user_id) ?? 0) < expectedHoles)
+        .map((p) => p.user_id),
+    },
   };
 }
 
