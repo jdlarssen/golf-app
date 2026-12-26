@@ -18,7 +18,7 @@ import { activeCupHosts, matchBlocksOneTapFinish } from '@/lib/cup/matchSubmissi
 import { formatPoints } from '@/lib/cup/formatPoints';
 import { unregisteredSideAwards } from '@/lib/cup/sideAwardsRegistered';
 import { pendingPlayOnChoices } from '@/lib/cup/pendingPlayOnChoices';
-import { isNotStartedCupMatch, isOpenForWithdrawal } from '@/lib/cup/cupWithdrawalOutcome';
+import { isOpenForWithdrawal, losesItsPointsAtFinish } from '@/lib/cup/cupWithdrawalOutcome';
 import { SideAwardsPanel, type SideAwardRosterOption } from './SideAwardsPanel';
 import { CupMatchList } from './CupMatchList';
 import { CupActionsSection } from './CupActionsSection';
@@ -482,7 +482,7 @@ export async function CupManagement({
         notSubmittedMatchesList={notSubmittedMatchesList}
         failedMatchesList={failedMatchesList}
         unstartedMatches={leaderboard.matches
-          .filter((m) => isNotStartedCupMatch(m.status) && !m.withdrawal)
+          .filter(losesItsPointsAtFinish)
           .map((m) => m.matchLabel ?? t('matchFallback'))}
         errorCode={errorCode}
         deleteHref={roomHref('slett')}
