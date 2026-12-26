@@ -8133,6 +8133,7 @@
     "redoBody": "The organiser has changed the round. Some of the strokes you entered there were not sent.",
     "allHolesTitle": "All 18 holes are scored",
     "missingTitle": "{count, plural, one {# hole is not scored} other {# holes are not scored}}",
+    "missingHoles": "{count, plural, one {Hole {holes} has strokes missing.} other {Holes {holes} have strokes missing.}}",
     "missingBody": "{count, plural, one {Hole {holes} has strokes missing. If you deliver now, it counts as not played.} other {Holes {holes} have strokes missing. If you deliver now, they count as not played.}}",
     "checkBody": "Check the strokes before you deliver. A delivered card is locked.",
     "ownDeliveryBody": "Each player delivers their own card in the app.",
