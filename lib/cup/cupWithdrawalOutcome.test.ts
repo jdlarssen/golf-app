@@ -7,6 +7,7 @@ import {
   isNotStartedCupMatch,
   isPlayOnAvailable,
   isPlayOnChoicePending,
+  losesItsPointsAtFinish,
   resolveCupMatchWithdrawal,
   type CupWithdrawalInput,
 } from './cupWithdrawalOutcome';
@@ -678,4 +679,15 @@ describe('isPlayOnAvailable — kan alene-valget tas? (#2051)', () => {
   ])('%s → %s', (_name, overrides, expected) => {
     expect(isPlayOnAvailable(fourball(overrides))).toBe(expected);
   });
+});
+
+// #3174: the matches the cup page names before the cup is finished.
+it.each([
+  ['a match whose time has not come, or that its round started without', { status: 'scheduled', withdrawal: null }, true],
+  ['a draft', { status: 'draft' }, true],
+  ['one a withdrawal decided', { status: 'scheduled', withdrawal: { winnerSide: null } }, false],
+  ['one under way', { status: 'active' }, false],
+  ['a finished one', { status: 'finished' }, false],
+])('%s loses its points when the cup is finished: %o', (_what, match, expected) => {
+  expect(losesItsPointsAtFinish(match)).toBe(expected);
 });

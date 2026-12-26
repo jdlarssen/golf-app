@@ -77,6 +77,15 @@ export function isNotStartedCupMatch(status: string): boolean {
 }
 
 /**
+ * A match that gives no points if the cup is finished now (#3174): it has not
+ * started, whether it was left behind or its time has not come. One that a
+ * withdrawal decided has its points.
+ */
+export function losesItsPointsAtFinish(match: { status: string; withdrawal?: object | null }): boolean {
+  return isNotStartedCupMatch(match.status) && !match.withdrawal;
+}
+
+/**
  * Can the organiser still undo a withdrawal here, or let the partner play
  * alone? A match the withdrawal decided keeps `scheduled` for good, so in a
  * built round (#3174) the status alone would offer both after the group has

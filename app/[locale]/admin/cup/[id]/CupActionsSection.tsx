@@ -107,11 +107,8 @@ export async function CupActionsSection({
           )}
 
           {unstartedMatches.length > 0 && (
-            <Banner tone="warning" testId="cup-finish-unstarted">
-              {(await getTranslations('admin.game.cta'))('matchesNeverStarted', {
-                count: unstartedMatches.length,
-                matches: unstartedMatches.join(', '),
-              })}
+            <Banner tone="info" testId="cup-finish-unstarted">
+              {t('manage.finishUnstarted', { count: unstartedMatches.length, matches: unstartedMatches.join(', ') })}
             </Banner>
           )}
 
