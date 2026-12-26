@@ -24,7 +24,7 @@ import {
   type RefusedStroke,
   type SyncPerson,
 } from '@/lib/sync/refusedStrokes';
-import { groupConflicts } from '@/lib/sync/conflictGroups';
+import { groupConflicts, isSameNotice } from '@/lib/sync/conflictGroups';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { useViewerId } from './useViewerId';
 import { LostStrokes, ReplacedStrokes, TeamLostStrokes } from './LostStrokes';
@@ -291,13 +291,15 @@ export function SyncBanner({
     : [...new Set(strokeItems.map((i) => parseRowKey(i.scoreId)?.gameId ?? ''))]
   ).flatMap((id) => refusedItems(strokeItems, { gameId: id, viewerId, people }));
 
-  const handleDismissConflicts = async (conflictIds: string[]) => {
-    await localDb.conflicts.bulkDelete(conflictIds);
-  };
+  const handleDismissConflicts = (seen: readonly ConflictRecord[]) =>
+    localDb.transaction('rw', localDb.conflicts, async () => {
+      const now = await localDb.conflicts.bulkGet(seen.map(({ id }) => id));
+      await localDb.conflicts.bulkDelete(seen.filter((notice, i) => isSameNotice(notice, now[i])).map(({ id }) => id));
+    });
 
   // The notice has the only copy of these numbers.
-  const handleDismissLost = async (conflictIds: string[]) => {
-    if (window.confirm(t('quarantineDismissConfirm'))) await handleDismissConflicts(conflictIds);
+  const handleDismissLost = async (seen: readonly ConflictRecord[]) => {
+    if (window.confirm(t('quarantineDismissConfirm'))) await handleDismissConflicts(seen);
   };
 
   // Render the queue-related banner.
@@ -519,7 +521,7 @@ export function SyncBanner({
         />
       )}
       {queueBanner}
-      {conflictGroups.map(({ gameId: from, reason, records, ids }) => reason !== 'replaced' ? (
+      {conflictGroups.map(({ gameId: from, reason, records }) => reason !== 'replaced' ? (
         <div
           key={`${from}:${reason}`}
           data-testid="lost-strokes"
@@ -527,7 +529,7 @@ export function SyncBanner({
         >
           {from !== gameId ? (
             <div className="text-sm font-medium leading-tight">
-              <OtherGameLine gameId={from} count={ids.length} text={gameId != null ? 'quarantineOtherGame' : 'lostGlobalGame'} />
+              <OtherGameLine gameId={from} count={records.length} text={gameId != null ? 'quarantineOtherGame' : 'lostGlobalGame'} />
               {reason === 'team-delivered' && (
                 <p className="mt-1 font-normal text-muted">{t('conflictTeamDeliveredHint')}</p>
               )}
@@ -540,7 +542,7 @@ export function SyncBanner({
           <button
             type="button"
             data-testid="lost-dismiss"
-            onClick={() => void handleDismissLost(ids)}
+            onClick={() => void handleDismissLost(records)}
             className={`${actionButtonClasses} mt-2`}
           >
             {t('quarantineDismiss')}
@@ -557,7 +559,7 @@ export function SyncBanner({
           </div>
           <button
             type="button"
-            onClick={() => void handleDismissConflicts(ids)}
+            onClick={() => void handleDismissConflicts(records)}
             className="tap-extend shrink-0 rounded-full border border-current px-2.5 py-1 text-sm font-medium [--tap-extend:-10px_0]"
           >
             {t('conflictDismiss')}
