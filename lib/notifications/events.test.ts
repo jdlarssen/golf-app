@@ -572,3 +572,41 @@ describe('notifyPlayersGameStarted (#502, #1134)', () => {
     consoleErr.mockRestore();
   });
 });
+
+describe('a whole field is told in groups of 20', () => {
+  const FIELD = Array.from({ length: 45 }, (_, i) => ({ user_id: `p-${i}` }));
+
+  it.each([
+    ['notifyPlayersGameFinished', () => notifyPlayersGameFinished(FIELD, { id: 'g', name: 'X' }, 'test')],
+    [
+      'notifyPlayersGameStarted',
+      () => notifyPlayersGameStarted(FIELD, { id: 'g', name: 'X', sourceGameId: null }, 'test'),
+    ],
+    [
+      'notifyPlayersGameReopened',
+      () => notifyPlayersGameReopened(FIELD, { id: 'g', name: 'X', actorName: null }, 'test'),
+    ],
+  ])('%s: 20 at a time, everyone is told, and one failure stops nobody', async (_name, send) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let open = 0;
+    let most = 0;
+    const told: string[] = [];
+    notifyMock.mockImplementation(async (arg) => {
+      const { userId } = arg as { userId: string };
+      told.push(userId);
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      open -= 1;
+      if (userId === 'p-3') throw new Error('insert failed');
+      return { shouldAlsoSendMail: false };
+    });
+
+    await send();
+
+    expect(most).toBe(20);
+    expect(told).toEqual(FIELD.map((p) => p.user_id));
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
+});
