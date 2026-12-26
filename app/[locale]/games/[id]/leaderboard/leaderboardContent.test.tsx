@@ -43,6 +43,8 @@ const READER: PlayerForHole = {
   rejection_reason: null,
   withdrawn_at: null,
   withdrawn_by_user_id: null,
+  accepted_at: null,
+  paid_at: null,
   users: null,
 };
 
