@@ -116,6 +116,11 @@ export interface ConflictRecord {
    * team shares a ball, so the notice says that. Non-indexed, like the field above.
    */
   teamDelivered?: boolean;
+  /**
+   * The card did not take the stroke: it is delivered or the round is over
+   * (`closed`), or the player is withdrawn. Non-indexed, like the fields above.
+   */
+  locked?: 'closed' | 'withdrawn';
 }
 
 class GolfDb extends Dexie {

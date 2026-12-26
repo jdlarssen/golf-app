@@ -47,3 +47,17 @@ export function interpretUpsertReply(
   if (resolution === 'local-wins') return 'refused';
   return 'kept-local';
 }
+
+/**
+ * The reply to a stroke. The same instant with ANOTHER number is not the echo of
+ * this phone's own write: another phone wrote in the same millisecond, and the
+ * server kept that. The phone takes the server's number, with a notice.
+ */
+export function interpretScoreReply(
+  row: (UpsertReplyRow & { strokes: number | null }) | null | undefined,
+  sent: { strokes: number | null; clientUpdatedAt: string },
+): UpsertReplyOutcome {
+  const reply = interpretUpsertReply(row, sent.clientUpdatedAt);
+  const otherNumber = row?.client_updated_at != null && row.strokes !== undefined && row.strokes !== sent.strokes;
+  return reply === 'kept-local' && otherNumber ? 'server-wins' : reply;
+}

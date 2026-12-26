@@ -346,7 +346,7 @@ function setAttempts(attemptCount: number) {
 }
 
 describe('drainQueue — låst kort-avslag (#2211)', () => {
-  it('NULL-svaret setter telefonen tilbake til serverens tall og karantenerer', async () => {
+  it('NULL-svaret setter telefonen tilbake til serverens tall, og varselet har begge tallene', async () => {
     getSessionMock.mockResolvedValue({
       data: { session: { user: { id: 'me' } } },
       error: null,
@@ -376,16 +376,12 @@ describe('drainQueue — låst kort-avslag (#2211)', () => {
       clientUpdatedAt: SERVER_ROW.client_updated_at,
       serverUpdatedAt: SERVER_ROW.updated_at,
     });
-    expect(fake.syncQueue.get(ID)).toMatchObject({
-      attemptCount: 1,
-      lastError: REFUSED_WRITE_ERROR,
-      abandonedAt: expect.any(String),
-    });
-    expect(fake.conflicts.size).toBe(0);
-    expect(res.abandoned).toBe(1);
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.conflicts.get(ID)).toMatchObject({ userId: 'mate', localStrokes: 4, serverStrokes: 5, locked: 'closed' });
+    expect(res).toMatchObject({ rejected: 1, abandoned: 0 });
   });
 
-  it('0148-feilen på femte forsøk gir samme oppgjør og karantene', async () => {
+  it('0148-feilen på femte forsøk gir samme oppgjør og varsel', async () => {
     seedScore(4, '2026-09-25T10:00:00.000Z');
     setAttempts(4);
     rpcMock.mockResolvedValueOnce({
@@ -399,11 +395,8 @@ describe('drainQueue — låst kort-avslag (#2211)', () => {
     await drainQueue();
 
     expect(fake.scores.get(ID)!.strokes).toBe(5);
-    expect(fake.syncQueue.get(ID)).toMatchObject({
-      attemptCount: 5,
-      lastError: FINISHED_GAME_GUARD,
-      abandonedAt: expect.any(String),
-    });
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.conflicts.get(ID)).toMatchObject({ localStrokes: 4, serverStrokes: 5, locked: 'closed' });
   });
 
   it('feiler serverlesingen, står elementet til neste drain og raden er urørt', async () => {
@@ -424,7 +417,7 @@ describe('drainQueue — låst kort-avslag (#2211)', () => {
     expect(res.errored).toBe(1);
   });
 
-  it('avslått førstegangsslag: den lokale raden slettes og elementet karanteneres', async () => {
+  it('avslått førstegangsslag: den lokale raden slettes, og varselet har tallet', async () => {
     seedScore(4, '2026-09-25T10:00:00.000Z');
     setAttempts(4);
     rpcMock.mockResolvedValueOnce({ data: null, error: { message: RLS_INSERT_ERROR } });
@@ -440,10 +433,8 @@ describe('drainQueue — låst kort-avslag (#2211)', () => {
 
     expect(fromMock).toHaveBeenCalledWith('game_players');
     expect(fake.scores.has(ID)).toBe(false);
-    expect(fake.syncQueue.get(ID)).toMatchObject({
-      lastError: RLS_INSERT_ERROR,
-      abandonedAt: expect.any(String),
-    });
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.conflicts.get(ID)).toMatchObject({ localStrokes: 4, serverStrokes: null, locked: 'closed' });
   });
 
   it('uten sesjon karanteneres ingenting: en tapt sesjon ser ut som et låst kort', async () => {
@@ -820,7 +811,7 @@ describe('drainQueue — a refused first stroke is deleted only when the lock is
     expect(fake.syncQueue.get(ID)?.abandonedAt).toBeUndefined();
   });
 
-  it('round no longer active: confirmed lock, the stroke goes and the item is quarantined', async () => {
+  it('round no longer active: confirmed lock, the stroke goes and the notice has the number', async () => {
     seedScore(4, '2026-11-20T10:00:00.000Z');
     rpcMock.mockResolvedValueOnce({ data: REFUSED_REPLY_FIXTURE, error: null });
     maybeSingleMock.mockResolvedValueOnce({ data: null, error: null });
@@ -833,7 +824,8 @@ describe('drainQueue — a refused first stroke is deleted only when the lock is
     await drainQueue();
 
     expect(fake.scores.has(ID)).toBe(false);
-    expect(fake.syncQueue.get(ID)?.abandonedAt).toEqual(expect.any(String));
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.conflicts.get(ID)).toMatchObject({ localStrokes: 4, serverStrokes: null, locked: 'closed' });
   });
 });
 
@@ -916,10 +908,10 @@ describe('drainQueue — a stroke refused because a teammate has delivered (#317
     const res = await drain(LOCKED, () => ({ data: true, error: null }), 'rival');
 
     expect(teamsMock).toHaveBeenCalledWith('user_id', ['rival', 'u1']);
-    expect(fake.conflicts.size).toBe(0);
+    expect(fake.conflicts.get(ID)).toMatchObject({ localStrokes: 4, serverStrokes: 5, locked: 'closed' });
     expect(fake.scores.get(ID)!.strokes).toBe(5);
-    expect(fake.syncQueue.get(ID)).toMatchObject({ lastError: REFUSED_WRITE_ERROR, abandonedAt: expect.any(String) });
-    expect(res).toMatchObject({ abandoned: 1, errored: 0, rejected: 0 });
+    expect(fake.syncQueue.size).toBe(0);
+    expect(res).toMatchObject({ abandoned: 0, errored: 0, rejected: 1 });
   });
 
   it.each([
@@ -995,8 +987,8 @@ describe('drainQueue — a stroke refused because a teammate has delivered (#317
     const { drainQueue } = await import('./syncWorker');
     await drainQueue();
 
-    expect(fake.conflicts.size).toBe(0);
-    expect(fake.syncQueue.get(ID)).toMatchObject({ abandonedAt: expect.any(String) });
+    expect(fake.conflicts.get(ID)).toMatchObject({ locked: 'closed' });
+    expect(fake.syncQueue.size).toBe(0);
   });
 
   // The card is opened again, and the hole is typed once more.

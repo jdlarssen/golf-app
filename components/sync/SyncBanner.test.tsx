@@ -1,18 +1,10 @@
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // IMPORTANT: mocks must be declared before importing the component under test.
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: vi.fn() }));
 vi.mock('@/lib/sync/db', () => ({
   localDb: {
-    syncQueue: {
-      bulkDelete: vi.fn().mockResolvedValue(undefined),
-      update: vi.fn().mockResolvedValue(1),
-      // p18: the dismiss re-reads each item inside a transaction.
-      get: vi.fn(),
-    },
-    teeShotQueue: { bulkDelete: vi.fn(), update: vi.fn(), get: vi.fn() },
-    transaction: vi.fn(async (...args: unknown[]) => (args.at(-1) as () => Promise<unknown>)()),
     conflicts: { bulkDelete: vi.fn().mockResolvedValue(undefined) },
   },
 }));
@@ -26,6 +18,7 @@ vi.mock('@/lib/sync/syncWorker', () => ({
   drainQueue: vi
     .fn()
     .mockResolvedValue({ pushed: 0, rejected: 0, errored: 0, abandoned: 0 }),
+  discardUnsent: vi.fn(async () => true),
 }));
 
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -37,6 +30,7 @@ import {
 } from '@/lib/sync/db';
 import { REFUSED_WRITE_ERROR } from '@/lib/sync/classifyError';
 import { signedInUserId } from '@/lib/sync/currentUser';
+import { discardUnsent } from '@/lib/sync/syncWorker';
 import { SyncBanner } from './SyncBanner';
 
 /**
@@ -111,7 +105,7 @@ describe('SyncBanner: strokes the server refuses for another player', () => {
     expect(screen.getByRole('button', { name: 'Prøv igjen' })).toBeInTheDocument();
     // Nothing to dismiss: the numbers are the only copy.
     expect(screen.queryByRole('button', { name: 'Fjern varselet' })).toBeNull();
-    expect(localDb.syncQueue.bulkDelete).not.toHaveBeenCalled();
+    expect(discardUnsent).not.toHaveBeenCalled();
   });
 
   it('stands beside «ikke lagret» for another hole, and the rest of the queue keeps its own line', async () => {
@@ -174,11 +168,11 @@ describe('SyncBanner: strokes the server refuses for another player', () => {
     expect(await screen.findByTestId('refused-strokes')).toHaveTextContent('Ikke sendt: 5 på hull 4.');
   });
 
-  it('outside a round it says how many and links to the round, where the numbers are', async () => {
+  it('outside a round it says so once per round, with the way to the numbers', async () => {
     mockDexieData([refused('ola', 4), refused('ola', 5)], [], []);
     render(<SyncBanner />);
     expect(await screen.findByTestId('refused-strokes')).toHaveTextContent(
-      '2 slag er ikke sendt, for du kan ikke lenger føre for spilleren.',
+      'Noe du førte for andre, er ikke sendt.',
     );
     expect(screen.getByRole('link', { name: 'Åpne runden' })).toHaveAttribute('href', '/games/g1');
   });
@@ -224,59 +218,31 @@ describe('SyncBanner — karantene-varianten', () => {
     expect(container.querySelector('[title]')).toBeNull();
   });
 
-  // Audit 20.11 (p18): dismissing used to DELETE the item, and with it the
-  // only record that the stroke never reached the server — the hole then read
-  // «saved». An unsent stroke is now only marked dismissed: the notice goes,
-  // the hole keeps «not saved».
-  it('dismiss med bekreftelse merker usendte slag som avvist, uten å slette dem', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    mockDexieData([
-      qItem({ scoreId: 'g1:u1:7' }),
-      qItem({ scoreId: 'g1:u1:9', abandonedAt: null, attemptCount: 1 }),
-    ]);
-    vi.mocked(localDb.syncQueue.get).mockResolvedValue(qItem({ scoreId: 'g1:u1:7' }));
+  it('«Fjern varselet» spør først, tar bare slagene i karantene, og sier fra når nettet mangler', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const lost = qItem({ scoreId: 'g1:u1:7' });
+    mockDexieData([lost, qItem({ scoreId: 'g1:u1:9', abandonedAt: null, attemptCount: 1 })]);
+    vi.mocked(discardUnsent).mockResolvedValueOnce(false);
     const { rerender } = render(<SyncBanner gameId="g1" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Fjern varselet' }));
-    await waitFor(() =>
-      expect(localDb.syncQueue.update).toHaveBeenCalledWith('g1:u1:7', {
-        dismissedAt: expect.any(String),
-      }),
-    );
-    expect(localDb.syncQueue.update).toHaveBeenCalledTimes(1);
-    expect(localDb.syncQueue.bulkDelete).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('quarantine-locked-hint')).toBeNull();
+    expect(confirm).toHaveBeenCalledWith('Vil du fjerne varselet? Da er tallene borte fra telefonen.');
+    expect(await screen.findByTestId('quarantine-dismiss-failed')).toHaveTextContent('Prøv igjen når du har nett.');
+    expect(discardUnsent).toHaveBeenCalledWith([lost]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fjern varselet' }));
+    await waitFor(() => expect(screen.queryByTestId('quarantine-dismiss-failed')).toBeNull());
 
     // #2211: only locked-card refusals → the banner says why, and the dismiss
     // skips the confirm (such a stroke can never be sent anyway).
-    vi.mocked(window.confirm).mockClear();
-    mockDexieData([
-      qItem({ scoreId: 'g1:u1:8', lastError: REFUSED_WRITE_ERROR }),
-    ]);
+    confirm.mockClear();
+    const locked = qItem({ scoreId: 'g1:u1:8', lastError: REFUSED_WRITE_ERROR });
+    mockDexieData([locked]);
     rerender(<SyncBanner gameId="g1" />);
-
     expect(screen.getByTestId('quarantine-locked-hint')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Fjern varselet' }));
-    await waitFor(() =>
-      expect(localDb.syncQueue.bulkDelete).toHaveBeenCalledWith(['g1:u1:8']),
-    );
-    expect(window.confirm).not.toHaveBeenCalled();
-  });
-
-  // Opus review of p18: the stamp used to land on whatever item had the id.
-  // A hole re-entered between render and confirm is an active item again; it
-  // must not be stamped, or its next quarantine would stay hidden.
-  it('dismiss stempler ikke et slag som er tastet på nytt før bekreftelsen', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    mockDexieData([qItem({ scoreId: 'g1:u1:7' })]);
-    vi.mocked(localDb.syncQueue.get).mockResolvedValue(
-      qItem({ scoreId: 'g1:u1:7', abandonedAt: null, attemptCount: 0 }),
-    );
-    render(<SyncBanner gameId="g1" />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Fjern varselet' }));
-    await waitFor(() => expect(localDb.syncQueue.get).toHaveBeenCalledWith('g1:u1:7'));
-    expect(localDb.syncQueue.update).not.toHaveBeenCalled();
+    await waitFor(() => expect(discardUnsent).toHaveBeenLastCalledWith([locked]));
+    expect(confirm).not.toHaveBeenCalled();
   });
 
   it('et avvist varsel vises ikke igjen', () => {
@@ -294,8 +260,7 @@ describe('SyncBanner — karantene-varianten', () => {
     render(<SyncBanner gameId="g1" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Fjern varselet' }));
-    expect(localDb.syncQueue.bulkDelete).not.toHaveBeenCalled();
-    expect(localDb.syncQueue.update).not.toHaveBeenCalled();
+    expect(discardUnsent).not.toHaveBeenCalled();
   });
 
   it('kun aktive elementer → kompakt variant uten dismiss, med retry', () => {
@@ -366,25 +331,52 @@ describe('SyncBanner — karantene-varianten', () => {
  * setter `forOwnScore` testes i `lib/sync/syncWorker.test.ts` (Type A).
  */
 describe('SyncBanner — konflikt-varsel', () => {
-  it('score du førte for en medspiller får sin egen tekst (#1368)', () => {
-    const conflict: ConflictRecord = {
-      id: 'g1:mate:7',
-      gameId: 'g1',
-      userId: 'mate',
-      holeNumber: 7,
-      localStrokes: 5,
-      serverStrokes: 7,
-      resolvedAt: '2026-08-14T10:00:00.000Z',
-      forOwnScore: false,
-    };
-    mockDexieData([], [conflict]);
-    render(<SyncBanner gameId="g1" />);
+  const notice = (holeNumber: number, over: Partial<ConflictRecord> = {}): ConflictRecord => ({
+    id: `g1:ola:${holeNumber}`, gameId: 'g1', userId: 'ola', holeNumber, localStrokes: 6, serverStrokes: 4,
+    resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: false, ...over,
+  });
 
-    expect(
-      screen.getByText(
-        'Hull 7: tallet du førte for en medspiller ble endret. Det nyeste gjelder nå.',
-      ),
-    ).toBeInTheDocument();
+  it('byttet ut av en annen telefon: hvem, hullet og begge tallene', () => {
+    const cleared = notice(7, { id: 'g1:me:7', userId: 'me', localStrokes: null, forOwnScore: true });
+    mockDexieData([], [cleared, notice(5)]);
+    render(<SyncBanner gameId="g1" people={PEOPLE} />);
+    expect(screen.getByText('Ola, hull 5: du førte 6. Nå står det 4.')).toBeInTheDocument();
+    expect(screen.getByText('Hull 7: du tømte hullet. Nå står det 4.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:ola:5', 'g1:me:7']);
+  });
+
+  it('kortet var låst: en liste per kort, og «Fjern varselet» spør først', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    mockDexieData([], [
+      notice(14, { serverStrokes: null, localStrokes: 5, locked: 'closed' }),
+      notice(5, { locked: 'closed' }),
+      notice(3, { id: 'g1:me:3', userId: 'me', forOwnScore: true, locked: 'withdrawn' }),
+    ]);
+    render(<SyncBanner gameId="g1" people={PEOPLE} />);
+    const box = screen.getByTestId('lost-strokes');
+    expect(within(box).getByText('Kom ikke med på kortet til Ola')).toBeInTheDocument();
+    expect(within(box).getByText('Kom ikke med på kortet ditt')).toBeInTheDocument();
+    expect(within(box).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Hull 5: du førte 6. Kortet har 4.',
+      'Hull 14: du førte 5. Kortet er tomt der.',
+      'Hull 3: du førte 6. Kortet har 4.',
+    ]);
+    expect(within(box).getByText('Du er trukket fra runden, så endringen kom ikke med.')).toBeInTheDocument();
+    expect(within(box).getAllByText(/^Kortet er levert eller runden er over/)).toHaveLength(1);
+
+    fireEvent.click(screen.getByTestId('lost-dismiss'));
+    expect(localDb.conflicts.bulkDelete).not.toHaveBeenCalled();
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByTestId('lost-dismiss'));
+    await waitFor(() => expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:me:3', 'g1:ola:5', 'g1:ola:14']));
+  });
+
+  it('et låst kort i en annen runde: antallet, med vei til runden', () => {
+    mockDexieData([], [notice(5, { locked: 'closed' })]);
+    render(<SyncBanner />);
+    expect(screen.getByTestId('lost-strokes')).toHaveTextContent('Ett slag ble ikke lagret.');
+    expect(screen.getByTestId('quarantine-open-game')).toHaveAttribute('href', '/games/g1');
   });
 
   it('flere hull med samme grunn er én melding, og OK fjerner alle (#3174)', () => {
@@ -397,10 +389,10 @@ describe('SyncBanner — konflikt-varsel', () => {
 
     expect(screen.getAllByTestId('conflict-notice')).toHaveLength(2);
     expect(screen.getByText(/^Hull 7 og 10: Laget har levert, så endringen kom ikke med\./)).toBeInTheDocument();
-    expect(screen.getByText(/^Hull 3 ble endret av en medspiller\./)).toBeInTheDocument();
+    expect(screen.getByText('Hull 3: du førte 5. Nå er hullet tomt.')).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'OK' })[0]!);
-    expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:u1:10', 'g1:u1:7', 'g1:mate:7']);
+    expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:u1:7', 'g1:mate:7', 'g1:u1:10']);
   });
 
   it.each([

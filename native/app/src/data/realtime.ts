@@ -8,7 +8,7 @@
 // varsel?» — én definisjon, aldri to (#1611).
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { conflictRecordFor, resolveConflict } from '../../../../lib/sync/conflict';
+import { conflictRecordFor, noticeAfterMerge, resolveConflict } from '../../../../lib/sync/conflict';
 import type {
   MergeOutcome,
   ServerScoreRow,
@@ -21,16 +21,19 @@ import {
 } from '../../../../lib/sync/teeShotRow';
 import { currentDeviceUserId, supabase } from '../supabase';
 import {
+  deleteConflict,
   deleteQueueItem,
   getScore,
   getTeeShot,
   getTeeShotQueueItem,
+  listConflicts,
   putConflict,
   putScore,
   putTeeShot,
   scoreKey,
   teeShotKey,
   withTxn,
+  type ConflictRecord,
 } from './db';
 import { addOnlineListener, isDeviceOnline } from './syncTriggers';
 
@@ -99,8 +102,9 @@ export async function mergeServerScores(
   if (rows.length === 0) return [];
   return withTxn(async (txn) => {
     const outcomes: MergeOutcome[] = [];
+    const notices = new Map((await listConflicts(txn)).map((notice) => [notice.id, notice]));
     for (const incoming of rows) {
-      outcomes.push(await applyServerScore(txn, incoming, currentUserId));
+      outcomes.push(await applyServerScore(txn, incoming, currentUserId, notices));
     }
     return outcomes;
   });
@@ -110,6 +114,7 @@ async function applyServerScore(
   txn: SQLiteDatabase,
   incoming: ServerScoreRow,
   currentUserId: string | null,
+  notices: Map<string, ConflictRecord>,
 ): Promise<MergeOutcome> {
   const id = scoreKey(incoming.gameId, incoming.userId, incoming.holeNumber);
   const existing = await getScore(txn, id);
@@ -136,7 +141,14 @@ async function applyServerScore(
         currentUserId,
       })
     : null;
-  if (conflict) await putConflict(txn, conflict);
+  const notice = noticeAfterMerge(notices.get(id), conflict, existing, incoming.strokes);
+  if (notice === 'over') {
+    notices.delete(id);
+    await deleteConflict(txn, id);
+  } else if (notice) {
+    notices.set(id, notice);
+    await putConflict(txn, notice);
+  }
 
   await putScore(txn, {
     id,

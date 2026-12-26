@@ -11,40 +11,34 @@ import {
   type SyncQueueItem,
   type TeeShotQueueItem,
 } from '@/lib/sync/db';
-import { drainQueue } from '@/lib/sync/syncWorker';
+import { discardUnsent, drainQueue } from '@/lib/sync/syncWorker';
 import {
   summarizeQuarantine,
   formatHoleList,
   parseRowKey,
 } from '@/lib/sync/quarantineSummary';
 import { isActiveForGame } from '@/lib/sync/queueScope';
-import { isLockedCardError } from '@/lib/sync/classifyError';
 import {
   refusedItems,
   refusedPlayers,
   type RefusedStroke,
   type SyncPerson,
 } from '@/lib/sync/refusedStrokes';
-import { groupConflicts, type ConflictReason } from '@/lib/sync/conflictGroups';
+import { groupConflicts } from '@/lib/sync/conflictGroups';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { useViewerId } from './useViewerId';
+import { LostStrokes, ReplacedStrokes } from './LostStrokes';
 
 /**
  * #2580: an item from either queue — strokes (`syncQueue`) or tee shots
  * (`teeShotQueue`, the ones with `teeShotId`). Counting, scoping and the
- * quarantine summary read both alike; «fjern» deletes each from its own table.
+ * quarantine summary read both alike.
  */
 type BannerQueueItem = SyncQueueItem | TeeShotQueueItem;
 
 function isTeeShotItem(item: BannerQueueItem): item is TeeShotQueueItem {
   return 'teeShotId' in item;
 }
-
-const CONFLICT_KEYS = {
-  'team-delivered': 'conflictNoticeTeamDelivered',
-  marker: 'conflictNoticeMarker',
-  own: 'conflictNotice',
-} as const satisfies Record<ConflictReason, string>;
 
 const STUCK_THRESHOLD_MS = 30_000;
 const RETRY_MIN_FEEDBACK_MS = 500;
@@ -188,11 +182,7 @@ function RefusedStrokes({
       : putts != null
         ? t('refusedPutts', { putts, hole })
         : t('refusedCleared', { hole });
-  const byGame = new Map<string, number>();
-  for (const id of ids) {
-    const from = parseRowKey(id)?.gameId ?? '';
-    byGame.set(from, (byGame.get(from) ?? 0) + 1);
-  }
+  const games = [...new Set(ids.map((id) => parseRowKey(id)?.gameId ?? ''))];
 
   return (
     <div
@@ -210,9 +200,9 @@ function RefusedStrokes({
               </div>
             );
           })
-        : [...byGame].map(([gameId, count]) => (
+        : games.map((gameId) => (
             <p key={gameId} className="break-words text-sm font-medium leading-tight">
-              {t('refusedGlobal', { count })}{' '}
+              {t('refusedGlobal')}{' '}
               <Link href={`/games/${gameId}`} className="underline underline-offset-2">
                 {t('quarantineOpenGame')}
               </Link>
@@ -235,9 +225,9 @@ const NOBODY: readonly SyncPerson[] = [];
  *  - **Global** (no `gameId`) from the root layout via `GlobalSyncBannerGate`
  *    (#1391) — counts every still-retrying and quarantined stroke so stranded
  *    strokes are visible on Hjem, Innboks, Klubbhuset and Profil too. Conflict
- *    notices stay out of this mode (#1370): their copy («Hull 7 ble endret …»)
- *    names no round. The exception is a stroke that came after the team
- *    delivered, which gets the quarantine's line with a link to its round.
+ *    notices stay out of this mode (#1370): their copy («Hull 7: du førte …»)
+ *    names no round. The exception is a stroke the card did not take,
+ *    which gets the quarantine's line with a link to its round.
  */
 export function SyncBanner({
   gameId,
@@ -269,6 +259,7 @@ export function SyncBanner({
   // without depending on Dexie writes (queue can sit unchanged for minutes).
   const [now, setNow] = useState(() => Date.now());
   const [retrying, setRetrying] = useState(false);
+  const [dismissFailed, setDismissFailed] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -300,6 +291,11 @@ export function SyncBanner({
     await localDb.conflicts.bulkDelete(conflictIds);
   };
 
+  // The notice has the only copy of these numbers.
+  const handleDismissLost = async (conflictIds: string[]) => {
+    if (window.confirm(t('quarantineDismissConfirm'))) await handleDismissConflicts(conflictIds);
+  };
+
   // Render the queue-related banner.
   const queueBanner = (() => {
     if (!queue || queue.length === 0) return null;
@@ -310,8 +306,8 @@ export function SyncBanner({
     // UNFILTERED across games on purpose: the quarantine branch below names
     // stranded strokes from other rounds too (#1369).
     //
-    // A dismissed item (p18) no longer shows here; it stays in the queue so
-    // the hole keeps saying «not saved».
+    // An item dismissed before «Fjern varselet» removed the number (p18) stays
+    // hidden here, and the hole keeps saying «not saved».
     const shown = queue.filter((i) => i.dismissedAt == null);
     const abandoned = shown.filter((i) => i.abandonedAt != null);
     // Active items are scoped to the round on screen (#1370). "N strokes
@@ -358,30 +354,7 @@ export function SyncBanner({
         ) {
           return;
         }
-        // A locked refusal is settled: the phone shows the server's number,
-        // so the item goes. Anything else never reached the server (p18): it
-        // is only marked dismissed, so the hole keeps saying «not saved».
-        const locked = abandoned.filter((i) => isLockedCardError(i.lastError));
-        const unsent = abandoned.filter((i) => !isLockedCardError(i.lastError));
-        const teeShotIds = locked.filter(isTeeShotItem).map((i) => i.id);
-        const strokeIds = locked.filter((i) => !isTeeShotItem(i)).map((i) => i.id);
-        const dismissedAt = new Date().toISOString();
-        await Promise.all([
-          strokeIds.length > 0 ? localDb.syncQueue.bulkDelete(strokeIds) : null,
-          teeShotIds.length > 0 ? localDb.teeShotQueue.bulkDelete(teeShotIds) : null,
-        ]);
-        // Stamp only an item that is STILL quarantined: a hole re-entered
-        // since the render is an active item again, and a stamp on it would
-        // hide its next quarantine.
-        if (unsent.length > 0) {
-          await localDb.transaction('rw', localDb.syncQueue, localDb.teeShotQueue, async () => {
-            for (const i of unsent) {
-              const table = isTeeShotItem(i) ? localDb.teeShotQueue : localDb.syncQueue;
-              const current = await table.get(i.id);
-              if (current?.abandonedAt != null) await table.update(i.id, { dismissedAt });
-            }
-          });
-        }
+        setDismissFailed(!(await discardUnsent(abandoned)));
       };
 
       return (
@@ -438,6 +411,11 @@ export function SyncBanner({
                 ))}
               </ul>
             </Disclosure>
+          )}
+          {dismissFailed && (
+            <p data-testid="quarantine-dismiss-failed" className="mt-1 text-sm font-medium">
+              {t('quarantineDismissOffline')}
+            </p>
           )}
           <div className="mt-2 flex flex-wrap gap-2">
             <button
@@ -523,7 +501,8 @@ export function SyncBanner({
     <div
       role="status"
       aria-live="polite"
-      className="sticky top-0 z-40 px-3 pt-2 pointer-events-none flex flex-col gap-1"
+      // Capped, with its own scroll: the strokes are typed below it, also with several notices up.
+      className="sticky top-0 z-40 max-h-[40dvh] overflow-y-auto overscroll-contain px-3 pt-2 pb-1 pointer-events-none flex flex-col gap-1 [&>*]:shrink-0"
       style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))' }}
     >
       {refused.length > 0 && (
@@ -536,7 +515,29 @@ export function SyncBanner({
         />
       )}
       {queueBanner}
-      {conflictGroups.map(({ gameId: from, reason, holes, ids }) => (
+      {conflictGroups.map(({ gameId: from, reason, holes, records, ids }) => reason === 'locked' ? (
+        <div
+          key={`${from}:${reason}`}
+          data-testid="lost-strokes"
+          className="pointer-events-auto rounded-xl border px-3 py-2 shadow-sm bg-surface border-danger/40 text-danger"
+        >
+          {from === gameId ? (
+            <LostStrokes records={records} people={people} />
+          ) : (
+            <div className="text-sm font-medium leading-tight">
+              <OtherGameLine gameId={from} count={ids.length} scoped={gameId != null} />
+            </div>
+          )}
+          <button
+            type="button"
+            data-testid="lost-dismiss"
+            onClick={() => void handleDismissLost(ids)}
+            className={`${actionButtonClasses} mt-2`}
+          >
+            {t('quarantineDismiss')}
+          </button>
+        </div>
+      ) : (
         <div
           key={`${from}:${reason}`}
           data-testid="conflict-notice"
@@ -544,9 +545,11 @@ export function SyncBanner({
           className="pointer-events-auto flex items-center justify-between gap-2 rounded-xl border px-3 py-2 shadow-sm bg-warning/[0.10] border-warning/40 text-warning-text"
         >
           <div className="min-w-0 text-sm font-medium leading-tight">
-            {from === gameId ? (
+            {reason === 'replaced' ? (
+              <ReplacedStrokes records={records} people={people} />
+            ) : from === gameId ? (
               <div className="break-words">
-                {t(CONFLICT_KEYS[reason], { count: holes.length, holes: formatHoleList(holes, locale) })}
+                {t('conflictNoticeTeamDelivered', { holes: formatHoleList(holes, locale) })}
               </div>
             ) : (
               <>

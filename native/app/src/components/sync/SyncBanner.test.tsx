@@ -2,10 +2,9 @@
 // Native #1980: den ene render-testen (Type C) for appens SyncBanner.
 //
 // Copyen er låst mot webben i `lib/syncBannerCopy.test.ts`, og grupperingen per
-// hull er webbens egen `summarizeQuarantine`. Det som blir igjen her er
-// koblingen: at karantene-radene fra basen blir til et varsel med hullnumrene,
-// at «Fjern varselet» spør FØR noe slettes, og at bare de strandede radene
-// slettes. Komponenten har ingen staging-gate — det er hele poenget.
+// hull er webbens egen. Det som blir igjen her er koblingen: at radene fra basen
+// blir til varsler, at «Fjern varselet» spør FØR noe fjernes, og at bare de
+// strandede radene går. Komponenten har ingen staging-gate — det er hele poenget.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { Alert } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -27,7 +26,9 @@ const mockState: {
   teeShots: TeeShotQueueItem[];
   conflicts: ConflictRecord[];
   scores: LocalScore[];
+  online: boolean;
 } = {
+  online: true,
   scores: [],
   queue: [],
   teeShots: [],
@@ -46,33 +47,27 @@ jest.mock('../../data/db', () => ({
   listPendingTeeStarters: jest.fn(async () => [
     { gameId: 'game-1', teamNumber: 1, teeStarterId: 'me', pending: true, attemptCount: 0 },
   ]),
-  deleteTeeShotQueueItem: jest.fn(async (_db: unknown, id: string) => {
-    mockState.teeShots = mockState.teeShots.filter((i) => i.id !== id);
-  }),
   listConflictsForGame: jest.fn(async () => mockState.conflicts),
-  deleteQueueItem: jest.fn(async (_db: unknown, id: string) => {
-    mockState.queue = mockState.queue.filter((i) => i.id !== id);
-  }),
-  // p18: et usendt slag slettes ikke når varselet fjernes, det merkes.
-  markQueueDismissed: jest.fn(async (_db: unknown, id: string, dismissedAt: string) => {
-    mockState.queue = mockState.queue.map((i) => (i.id === id ? { ...i, dismissedAt } : i));
-  }),
-  markTeeShotQueueDismissed: jest.fn(async (_db: unknown, id: string, dismissedAt: string) => {
-    mockState.teeShots = mockState.teeShots.map((i) => (i.id === id ? { ...i, dismissedAt } : i));
-  }),
   deleteConflict: jest.fn(async (_db: unknown, id: string) => {
     mockState.conflicts = mockState.conflicts.filter((c) => c.id !== id);
   }),
 }));
-jest.mock('../../data/syncWorker', () => ({ drainQueue: jest.fn(async () => undefined) }));
+jest.mock('../../data/syncWorker', () => ({
+  drainQueue: jest.fn(async () => undefined),
+  // Selve bytet til basens tall testes i `data/syncWorker.test.ts`.
+  discardUnsent: jest.fn(async (items: { id: string }[]) => {
+    if (!mockState.online) return false;
+    const gone = new Set(items.map((i) => i.id));
+    mockState.queue = mockState.queue.filter((i) => !gone.has(i.id));
+    mockState.teeShots = mockState.teeShots.filter((i) => !gone.has(i.id));
+    return true;
+  }),
+}));
 
-const { deleteQueueItem, deleteConflict, deleteTeeShotQueueItem, markQueueDismissed } = require('../../data/db') as {
-  markQueueDismissed: jest.Mock;
-  deleteQueueItem: jest.Mock;
-  deleteConflict: jest.Mock;
-  deleteTeeShotQueueItem: jest.Mock;
-};
-const { drainQueue } = require('../../data/syncWorker') as { drainQueue: jest.Mock };
+const { deleteConflict } = require('../../data/db') as { deleteConflict: jest.Mock };
+const { drainQueue, discardUnsent } = require('../../data/syncWorker') as { drainQueue: jest.Mock; discardUnsent: jest.Mock };
+/** Id-ene i det siste kallet på `discardUnsent`. */
+const discarded = () => (discardUnsent.mock.lastCall![0] as { id: string }[]).map((i) => i.id);
 
 function item(
   id: string,
@@ -99,6 +94,7 @@ beforeEach(() => {
   mockState.teeShots = [];
   mockState.conflicts = [];
   mockState.scores = [];
+  mockState.online = true;
 });
 
 describe('SyncBanner', () => {
@@ -131,7 +127,7 @@ describe('SyncBanner', () => {
     expect(screen.queryByTestId('quarantine-dismiss')).toBeNull();
     await fireEvent.press(screen.getByTestId('refused-retry'));
     expect(drainQueue).toHaveBeenCalledTimes(1);
-    expect(deleteQueueItem).not.toHaveBeenCalled();
+    expect(discardUnsent).not.toHaveBeenCalled();
   });
 
   it('tegner ingenting når køen er tom og ingen konflikter finnes', async () => {
@@ -178,29 +174,27 @@ describe('SyncBanner', () => {
     await fireEvent.press(screen.getByTestId('quarantine-dismiss'));
     expect(alert).toHaveBeenCalledWith(
       'Fjern varselet',
-      'Vil du fjerne varselet? Slagene er ikke sendt til arrangøren. Tallene blir bare stående på denne telefonen.',
+      'Vil du fjerne varselet? Da er tallene borte fra telefonen.',
       expect.any(Array),
     );
-    expect(deleteQueueItem).not.toHaveBeenCalled();
+    expect(discardUnsent).not.toHaveBeenCalled();
 
+    // Uten nett kan ikke hullet få basens tall: varselet står og sier det.
+    mockState.online = false;
+    confirm!();
+    expect(await screen.findByTestId('quarantine-dismiss-failed')).toHaveTextContent('Får ikke kontakt med Tørny nå. Prøv igjen når du har nett.');
+    expect(screen.getByTestId('quarantine-banner')).toBeTruthy();
+
+    mockState.online = true;
     confirm!();
     await waitFor(() => expect(screen.queryByTestId('quarantine-banner')).toBeNull());
-    // Revisjonen 20.11 (p18): slagene ble aldri sendt. De slettes ikke, de merkes
-    // som avvist, så hullet fortsatt sier «ikke lagret». Bare karantene-radene —
-    // hull 5 prøver fortsatt og blir liggende urørt.
-    expect(deleteQueueItem).not.toHaveBeenCalled();
-    expect(markQueueDismissed.mock.calls.map((c) => c[1]).sort()).toEqual(['q3', 'q7', 'q9']);
-    // Gjennom `withTxn`: en skriving på den delte forbindelsen mens en drain står
-    // i en transaksjon gir «database is locked» på enheten (#1954 A4).
-    expect(markQueueDismissed.mock.calls.every((c) => (c[0] as { txn?: boolean }).txn)).toBe(true);
-    expect(mockState.queue.map((i) => i.id).sort()).toEqual(['q3', 'q5', 'q7', 'q9']);
-    expect(mockState.queue.find((i) => i.id === 'q5')?.dismissedAt).toBeUndefined();
+    // Bare karantene-radene: hull 5 prøver fortsatt.
+    expect(discarded()).toEqual(['q3', 'q7', 'q9']);
 
     // #2211: bare låste avslag → varselet sier hvorfor, og fjernes uten å
     // spørre (et slikt slag kan aldri sendes). Samme skjerm: neste lesing av
     // køen tar med seg det nye avslaget.
     alert.mockClear();
-    deleteQueueItem.mockClear();
     mockState.queue = [item('q4', GAME, 4, true, REFUSED_WRITE_ERROR)];
     await waitFor(() => expect(screen.getByTestId('quarantine-locked-hint')).toBeTruthy(), {
       timeout: 3000,
@@ -208,7 +202,7 @@ describe('SyncBanner', () => {
     await fireEvent.press(screen.getByTestId('quarantine-dismiss'));
     await waitFor(() => expect(screen.queryByTestId('quarantine-banner')).toBeNull());
     expect(alert).not.toHaveBeenCalled();
-    expect(deleteQueueItem.mock.calls.map((c) => c[1])).toEqual(['q4']);
+    expect(discarded()).toEqual(['q4']);
     alert.mockRestore();
   });
 
@@ -234,9 +228,7 @@ describe('SyncBanner', () => {
     await fireEvent.press(screen.getByTestId('quarantine-dismiss'));
     await waitFor(() => expect(screen.queryByTestId('quarantine-banner')).toBeNull());
     expect(alert).not.toHaveBeenCalled();
-    expect(deleteTeeShotQueueItem.mock.calls.map((c) => c[1])).toEqual([`${GAME}:1:7`]);
-    expect(deleteTeeShotQueueItem).toHaveBeenCalledWith({ txn: true }, `${GAME}:1:7`);
-    expect(deleteQueueItem).not.toHaveBeenCalled();
+    expect(discarded()).toEqual([`${GAME}:1:7`]);
     alert.mockRestore();
   });
 
@@ -258,12 +250,51 @@ describe('SyncBanner', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByText('Hull 4 ble endret av en medspiller. Det nyeste tallet gjelder nå.'),
+        screen.getByText('Hull 4: du førte 5. Nå står det 4.'),
       ).toBeTruthy(),
     );
     await fireEvent.press(screen.getByTestId('conflict-dismiss'));
     expect(deleteConflict).toHaveBeenCalledWith({ txn: true }, 'k1');
     await waitFor(() => expect(screen.queryByTestId('sync-banner')).toBeNull());
+  });
+
+  const notice = (holeNumber: number, over: Partial<ConflictRecord>): ConflictRecord => ({
+    id: `k${holeNumber}`, gameId: GAME, userId: 'ola', holeNumber, localStrokes: 6, serverStrokes: 4,
+    resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: false, locked: 'closed', ...over,
+  });
+
+  it('kortet var låst: en liste per kort med begge tallene, og «Fjern varselet» spør først', async () => {
+    mockState.conflicts = [
+      notice(14, { localStrokes: 5, serverStrokes: null }),
+      notice(5, {}),
+      notice(7, { userId: ME, forOwnScore: true, localStrokes: null, serverStrokes: 5 }),
+    ];
+    let confirm: (() => void) | undefined;
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
+      confirm = buttons?.find((b) => b.style === 'destructive')?.onPress as () => void;
+    });
+    await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
+
+    expect(await screen.findByText('Kom ikke med på kortet til Ola')).toBeTruthy();
+    expect(screen.getByText('Hull 5: du førte 6. Kortet har 4.')).toBeTruthy();
+    expect(screen.getByText('Hull 14: du førte 5. Kortet er tomt der.')).toBeTruthy();
+    expect(screen.getByText('Kom ikke med på kortet ditt')).toBeTruthy();
+    expect(screen.getByText('Hull 7: du tømte hullet. Kortet har 5.')).toBeTruthy();
+    expect(screen.getAllByText(/^Kortet er levert eller runden er over/)).toHaveLength(1);
+
+    await fireEvent.press(screen.getByTestId('lost-dismiss'));
+    expect(deleteConflict).not.toHaveBeenCalled();
+    confirm!();
+    await waitFor(() => expect(screen.queryByTestId('sync-banner')).toBeNull());
+    expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k5', 'k7', 'k14']);
+    alert.mockRestore();
+  });
+
+  it('et låst kort i en annen runde: bare antallet', async () => {
+    mockState.conflicts = [notice(5, { gameId: OTHER })];
+    await render(<SyncBanner gameId={GAME} viewerId={ME} people={PEOPLE} />);
+    expect(await screen.findByText('Ett slag fra en annen runde ble ikke lagret.')).toBeTruthy();
+    expect(screen.queryByText(/hull 5/i)).toBeNull();
   });
 
   it('flere hull med samme grunn er én melding, og OK fjerner alle (#3174)', async () => {
@@ -277,7 +308,7 @@ describe('SyncBanner', () => {
 
     await waitFor(() => expect(screen.getByText(/^Hull 7 og 10: Laget har levert/)).toBeTruthy());
     await fireEvent.press(screen.getByTestId('conflict-dismiss'));
-    expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k10', 'k7']);
+    expect(deleteConflict.mock.calls.map((call) => call[1])).toEqual(['k7', 'k10']);
   });
 
   it.each([true, false])('et slag fra en annen runde som kom etter at laget leverte, varsles også her (#3174), egen rad: %s', async (forOwnScore) => {
