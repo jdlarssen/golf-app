@@ -175,16 +175,18 @@ describe('what a game is to its round', () => {
 
   // The rows of a match never carry a delivery.
   it('the deliveries of a match are those of its round; an ordinary game keeps its own', async () => {
-    const own = (user_id: string) => ({ user_id, submitted_at: null as string | null, withdrawn_at: null, name: user_id });
+    const own = (user_id: string, withdrawn_at: string | null = null) => ({ user_id, submitted_at: null as string | null, withdrawn_at, name: user_id });
     const fake = (error: { message: string } | null = null) =>
       createAdminClientMock({
         tokens: {},
-        respond: () => ({ data: [{ user_id: 'kari', submitted_at: 'T1', approved_at: 'T2' }, { user_id: 'nina', submitted_at: null }], error }),
+        respond: () => ({ data: [{ user_id: 'kari', submitted_at: 'T1', approved_at: 'T2' }, { user_id: 'nina', submitted_at: null, withdrawn_at: 'W1' }, { user_id: 'ola', withdrawn_at: null }], error }),
       });
     const match = fake();
-    expect(await withRoundDeliveries(match.client as never, { source_game_id: 'round' }, ['kari', 'nina'].map(own))).toEqual([
+    expect(await withRoundDeliveries(match.client as never, { source_game_id: 'round' }, [own('kari'), own('nina'), own('ola', 'W2')])).toEqual([
       { ...own('kari'), submitted_at: 'T1', approved_at: 'T2' },
-      own('nina'),
+      // Withdrawn on the round or on the match: out of the match either way.
+      own('nina', 'W1'),
+      own('ola', 'W2'),
     ]);
     expect(match.ops[0].filters).toMatchObject([{ column: 'game_id', value: 'round' }]);
 
