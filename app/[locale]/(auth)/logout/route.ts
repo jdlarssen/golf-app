@@ -11,10 +11,13 @@ export async function POST(request: Request) {
   // Without a session it answers without an error, and reaches no other device.
   if (scope === 'global') {
     const { data, error: userError } = await supabase.auth.getUser();
-    const status = userError?.status ?? 400;
-    // 429, 5xx and no answer say nothing about the session: go on and try.
-    if (!data.user && status >= 400 && status < 500 && status !== 429) {
-      return NextResponse.redirect(new URL('/login?error=other_devices_kept&next=/profile', request.url), { status: 303 });
+    if (!data.user) {
+      // 429, 5xx and no answer say nothing about the session: the profile page
+      // has the message, also after a login if the session is gone.
+      const status = userError?.status ?? 400;
+      const dead = status >= 400 && status < 500 && status !== 429;
+      const to = dead ? '/login?error=other_devices_kept&next=/profile' : '/profile?logout=failed';
+      return NextResponse.redirect(new URL(to, request.url), { status: 303 });
     }
   }
   const { error } = await supabase.auth.signOut({ scope });

@@ -46,6 +46,14 @@ it('all devices, but this browser is logged out already: the others were not rea
   expect((await post()).to).toBe('https://tornygolf.no/login');
 });
 
+it.each([429, 500, 503, 0])('all devices, and the player cannot be looked up (%s): never a login without a word', async (status) => {
+  // auth-js may have removed the session by now, and then signOut has no error.
+  user = null;
+  userError = { status };
+  expect((await post('global')).to).toBe('https://tornygolf.no/profile?logout=failed');
+  expect(signOut).not.toHaveBeenCalled();
+});
+
 describe('Supabase answers with an error, and the session is still there', () => {
   beforeEach(() => void (error = { status: 503 }));
 
@@ -55,12 +63,6 @@ describe('Supabase answers with an error, and the session is still there', () =>
       to: 'https://tornygolf.no/login',
       removed: ['sb-x-auth-token.0', 'sb-x-auth-token.1'],
     });
-  });
-
-  it('all devices, and not even the player can be looked up: still logged in', async () => {
-    user = null;
-    userError = { status: 503 };
-    expect((await post('global')).to).toBe('https://tornygolf.no/profile?logout=failed');
   });
 
   it('all devices: says that it did not happen, and stays logged in', async () => {
