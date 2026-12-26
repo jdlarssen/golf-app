@@ -161,7 +161,8 @@ const FOOTER_AIR = 40;
 function rowNames(model: ShareCardModel | null, unplaced: boolean): string[] {
   if (model === null) return [];
   if (model.band === 'matchplay') {
-    return model.match ? model.match.sides.map(cardRowName) : [];
+    const rows = model.cupPlaces ?? model.match?.sides ?? [];
+    return rows.map(cardRowName);
   }
   // A league flight lists every player in the flight (#2850); the rest show three.
   return (unplaced ? model.podium : model.podium.slice(0, 3)).map(cardRowName);

@@ -6,6 +6,7 @@ import { stampNewGameModeConfig } from '@/lib/games/modeConfigEdit';
 import { computeMiniCup, type MiniCupResult } from '@/lib/scoring/modes/miniCup';
 import {
   miniCupBoard,
+  miniCupFinalLine,
   miniCupHoleLine,
   miniCupHomeLine,
   miniCupResultSections,
@@ -314,6 +315,16 @@ describe('miniCupBoard', () => {
       'Selma mot Aksel. 2&1. Selma vant',
       'Tuva mot Even. Likt. Tuva gikk videre på sist vunnet hull, hull 8',
     ]);
+  });
+});
+
+describe('miniCupFinalLine', () => {
+  it('says the margin and who lost, and nothing while the final is open', () => {
+    const won = round({ lost: { ...SEMIFINALS, t: [2, 18] } });
+    expect(miniCupFinalLine(won, text)).toBe('Finalen: 1 opp mot Tuva');
+    const level = round({ lost: { ...SEMIFINALS, s: [11], t: [2, 15] } });
+    expect(miniCupFinalLine(level, text)).toBe('Finalen: likt mot Tuva');
+    expect(miniCupFinalLine(round({ lost: SEMIFINALS, through: 15 }), text)).toBeNull();
   });
 });
 
