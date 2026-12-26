@@ -154,8 +154,14 @@ interface Round {
   players: ScoringPlayer[];
   holes: ScoringContext['holes'];
   grossOf: (userId: string, holeNumber: number) => number | null;
-  /** Who is in on the hole. Nobody when a withdrawal takes the points off it. */
+  /** Who the hole is played between. Nobody when a withdrawal takes the points off it. */
   playersIn: (holeNumber: number) => ReadonlySet<string>;
+  /**
+   * Whether the player shares in a hole the side won: always, until they
+   * withdrew. A partner who had picked up keeps the points when they withdraw
+   * later.
+   */
+  sharesIn: (userId: string, holeNumber: number) => boolean;
 }
 
 function playRound(
@@ -184,8 +190,11 @@ function playRound(
     const ids = players.map((p) => p.userId).filter(isIn);
     return new Set(ids.length < 2 ? [] : ids);
   };
+  // Nobody stores when a player withdrew: it was after the last hole they have a score on.
+  const sharesIn: Round['sharesIn'] = (userId, holeNumber) =>
+    !withdrawn.includes(userId) || holeNumber <= lastScoredHole(userId);
 
-  const round: Round = { config, players, holes, grossOf, playersIn };
+  const round: Round = { config, players, holes, grossOf, playersIn, sharesIn };
   const played = config.parts.map((part, i) => playPart(round, part, i, withdrawn));
   return { holes: played.flatMap((p) => p.holes), parts: played.map((p) => p.line) };
 }
@@ -219,15 +228,15 @@ function playPart(
     const points = zeroFor(round.players);
 
     hole.matches.forEach(({ contest }, m) => {
-      const inOnHole = (side: number) =>
-        matches[m].sides[side].map((p) => p.userId).filter((id) => hole.playersIn.has(id));
+      const sharing = (side: number) =>
+        matches[m].sides[side].map((p) => p.userId).filter((id) => round.sharesIn(id, holeNumber));
       if (contest.status === 'won') {
-        for (const id of inOnHole(contest.side)) {
+        for (const id of sharing(contest.side)) {
           holesWon[id] += 1;
           points[id] += ownPoints + (carriedPoints ?? 0);
         }
       } else if (contest.status === 'tied' && tieRuleOf(part) === 'half') {
-        for (const id of contest.sides.flatMap(inOnHole)) points[id] += ownPoints / 2;
+        for (const id of contest.sides.flatMap(sharing)) points[id] += ownPoints / 2;
       }
     });
 
@@ -290,7 +299,7 @@ function playHole(
   { holes, grossOf, playersIn }: Round,
   matches: readonly Match[],
   holeNumber: number,
-): { matches: MixedRoundHoleMatch[]; strokes: ByUser; playersIn: ReadonlySet<string> } {
+): { matches: MixedRoundHoleMatch[]; strokes: ByUser } {
   const inOnHole = playersIn(holeNumber);
   const course = holes.find((h) => h.number === holeNumber);
   const strokes: ByUser = {};
@@ -318,7 +327,6 @@ function playHole(
   return {
     matches: matches.map((match) => ({ sides: userIds(match), contest: contestOf(match) })),
     strokes,
-    playersIn: inOnHole,
   };
 }
 
