@@ -2532,10 +2532,10 @@
         "points": [
           "Hver match spilles hull for hull. Færrest slag vinner hullet, og slagene du får på handicap er med.",
           "Står det likt etter ni hull, vinner den som vant et hull sist. Arrangøren kan la færrest slag avgjøre i stedet.",
-          "Er det fortsatt likt, gjelder den andre av de to reglene. Etter det vinner den med lavest spillehandicap, og til slutt den som står først i matchen.",
+          "Er det fortsatt likt, gjelder den andre av de to reglene. Etter det vinner den med lavest spillehandicap, og til slutt den som står først i oppsettet.",
           "Dere bruker ett scorekort hele runden. Finalen er klar så snart begge semifinalene er avgjort."
         ],
-        "long": "Fire spillere møtes to og to i semifinaler på hull 1–9. Vinnerne spiller finale på hull 10–18, og de to andre spiller bronsefinale på de samme hullene. Hver match er matchplay over ni hull: den som har færrest nettoslag på et hull, vinner hullet. I hver match får den med høyest handicap slag for forskjellen, så du kan få slag i semifinalen og ingen i finalen. Står det likt etter ni hull, vinner den som vant et hull sist, eller den med færrest nettoslag hvis arrangøren har valgt det. Er det fortsatt likt, gjelder den andre av de to reglene. Hjelper ikke det heller, vinner den med lavest spillehandicap. Har begge samme handicap, vinner den som står først i matchen. Etter runden har alle en plass fra 1 til 4.",
+        "long": "Fire spillere møtes to og to i semifinaler på hull 1–9. Vinnerne spiller finale på hull 10–18, og de to andre spiller bronsefinale på de samme hullene. Hver match er matchplay over ni hull: den som har færrest nettoslag på et hull, vinner hullet. I hver match får den med høyest handicap slag for forskjellen, så du kan få slag i semifinalen og ingen i finalen. Står det likt etter ni hull, vinner den som vant et hull sist, eller den med færrest nettoslag hvis arrangøren har valgt det. Er det fortsatt likt, gjelder den andre av de to reglene. Hjelper ikke det heller, vinner den med lavest spillehandicap. Har begge samme handicap, vinner den som står først i oppsettet. Etter runden har alle en plass fra 1 til 4.",
         "example": "Hull 1–9: A møter B, og C møter D. A leder med to hull når det er ett igjen, og vinner 2&1. C og D står likt etter hull 9. C vant hull 8, og hull 9 ble delt, så C går videre. Hull 10–18: A og C spiller finale, og B og D spiller bronsefinale."
       },
       "acey_deucey": {
