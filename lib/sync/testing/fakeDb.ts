@@ -104,7 +104,7 @@ function buildLocalDb(
     syncQueue: {
       get: vi.fn(async (id: string) => syncQueue.get(id)),
       bulkGet: vi.fn(async (ids: string[]) => ids.map((id) => syncQueue.get(id))),
-      count: vi.fn(async () => syncQueue.size),
+      toArray: vi.fn(async () => [...syncQueue.values()]),
       orderBy: vi.fn(() => ({ toArray: async () => [...syncQueue.values()] })),
       put: vi.fn(async (item: SyncQueueItem) => {
         syncQueue.set(item.id, item);
