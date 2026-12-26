@@ -78,7 +78,8 @@ så en stablet PR med konflikt mot basen sin er `CONFLICTING`, og konfliktveien
 - En dispatch av `ci.yml` uten inndata er som en PR-kjøring: `e2e` starter sin
   egen lokale base, og ingen andre PR-er venter. Vakta sender aldri
   `target=staging`. Den kjøringen går mot den delte testbasen, tar med
-  lifecycle-steget og holder `e2e-staging`-køen.
+  lifecycle-steget og holder `e2e-staging`-køen. En gren fra før #3223
+  kjører sin egen gamle `ci.yml`, og den går mot testbasen uansett.
 - Ren dokument-PR: `ci-docs-noop.yml` har ingen `workflow_dispatch`. Eneste CI
   vakta kan dispatche er da hele `ci.yml`, med full verify og e2e. Det gir
   riktige sjekker, men koster minutter.

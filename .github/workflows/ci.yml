@@ -40,8 +40,9 @@ on:
         default: local
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A staging run is never cut off: its specs clean up after themselves.
+  group: ci-${{ github.ref }}-${{ inputs.target || 'local' }}
+  cancel-in-progress: ${{ inputs.target != 'staging' }}
 
 jobs:
   verify:
@@ -294,9 +295,9 @@ jobs:
       # root-cause hunt per #1073). `!cancelled()` runs this even after the gate
       # step fails (the case we care about) and after the continue-on-error
       # lifecycle lane; `if-no-files-found: ignore` keeps a green run (no traces)
-      # from failing here.
+      # from failing here. Not for staging runs.
       - name: Upload Playwright report + traces (#1132)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.target != 'staging' }}
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
