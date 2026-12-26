@@ -5,8 +5,8 @@ import type { Mock } from 'vitest';
 // IMPORTANT: mocks must be declared before importing the component under test.
 // Dexie and the sync worker are system boundaries; `isBlockingItem` is our own
 // logic and stays REAL so the render test proves the wiring, not a stub.
-const { push, refresh } = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
-vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('dexie-react-hooks', () => ({ useLiveQuery: vi.fn() }));
 vi.mock('@/lib/sync/db', () => ({
   localDb: { syncQueue: { filter: vi.fn() }, teeShotQueue: { filter: vi.fn() } },
@@ -315,8 +315,9 @@ describe('SubmitForm', () => {
     ]);
     // The text is from when the page was built. It is read again as the sheet opens.
     expect(refresh).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByText('Gå til hull 5'));
-    expect(push).toHaveBeenCalledWith('/games/g1/holes/5');
+    const toHole = screen.getByRole('link', { name: 'Gå til hull 5' });
+    expect(toHole).toHaveAttribute('href', '/games/g1/holes/5');
+    fireEvent.click(toHole);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(submitAction).not.toHaveBeenCalled();
 
