@@ -23,8 +23,10 @@
 // (`deleteBlockWebLink`). Testen henter etikett og sti fra funksjonen, så
 // den låser koblingen, ikke ordlyden.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene og må bruke require */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { deleteAccount, fetchDeleteStatus } from '../data/account';
+import { unsentAfterDrain } from '../data/logout';
 import {
   ACCOUNT_TEXT,
   deleteBlockWebLink,
@@ -52,6 +54,7 @@ jest.mock('../data/account', () => ({
   fetchDeleteStatus: jest.fn(),
   deleteAccount: jest.fn(),
 }));
+jest.mock('../data/logout', () => ({ unsentAfterDrain: jest.fn() }));
 // Bare `openWeb` byttes ut, så knappen ikke prøver å åpne en nettleser.
 jest.mock('../lib/webLink', () => ({
   ...jest.requireActual('../lib/webLink'),
@@ -78,6 +81,7 @@ describe('DeleteAccount', () => {
     routeFrom({ users: [queryStub({ data: { name: MY_NAME }, error: null })] });
     (fetchDeleteStatus as jest.Mock).mockResolvedValue({ ok: true, blocked: null });
     (deleteAccount as jest.Mock).mockResolvedValue({ ok: true, mode: 'anonymized' });
+    (unsentAfterDrain as jest.Mock).mockResolvedValue(0);
     (openWeb as jest.Mock).mockResolvedValue({ ok: true });
   });
 
@@ -208,6 +212,35 @@ describe('DeleteAccount', () => {
     expect(screen.getByTestId('delete-account-submit')).toHaveTextContent(
       ACCOUNT_TEXT.deletePending,
     );
+  });
+
+  it('slag som ikke er sendt: spør før kontoen slettes, og sletter først på ja', async () => {
+    (unsentAfterDrain as jest.Mock).mockResolvedValue(6);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderScreen();
+    const press = () => fireEvent.press(screen.getByTestId('delete-account-submit'));
+    const answer = (style: string) =>
+      act(async () => alert.mock.calls.at(-1)![2]!.find((button) => button.style === style)!.onPress!());
+
+    await press();
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(alert.mock.calls[0]![1]).toBe('6 slag er ikke sendt og blir borte hvis du sletter nå.');
+    await answer('cancel');
+    expect(deleteAccount).not.toHaveBeenCalled();
+
+    await press();
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
+    await answer('destructive');
+    await waitFor(() => expect(deleteAccount).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([0, null])('ingenting å sende, eller en base som ikke svarer (%s): sletter uten å spørre', async (unsent) => {
+    (unsentAfterDrain as jest.Mock).mockResolvedValue(unsent);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderScreen();
+    await fireEvent.press(screen.getByTestId('delete-account-submit'));
+    await waitFor(() => expect(deleteAccount).toHaveBeenCalledTimes(1));
+    expect(alert).not.toHaveBeenCalled();
   });
 
   it('sier at sesjonen er utløpt når slettingen svarer 401', async () => {

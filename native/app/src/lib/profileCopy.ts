@@ -258,9 +258,8 @@ export const PROFILE_TEXT = {
 
   // --- App-egent: advarselen ved utlogging --------------------------------
   // Utlogging tømmer den lokale basen (#1877), og det er nettopp derfor denne
-  // finnes: webben logger deg stille ut fordi den ikke har noe lokalt lager å
-  // rydde. Appen har det, og slag som ikke har rukket å bli sendt ville
-  // forsvunnet uten et ord. Se {@link unsentStrokesWarning}.
+  // finnes: slag som ikke har rukket å bli sendt ville forsvunnet uten et ord.
+  // Nettsiden spør med de samme ordene (`LogoutForm`). Se {@link unsentStrokesWarning}.
   unsentStrokesTitle: 'Slag som ikke er sendt',
   unsentStrokesCancel: 'Avbryt',
   unsentStrokesConfirm: 'Logg ut likevel',

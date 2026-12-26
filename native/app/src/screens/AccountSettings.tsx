@@ -142,9 +142,8 @@ export function AccountSettings({ navigation }: ScreenProps<'AccountSettings'>) 
   /**
    * Spørsmålet `logOut` stiller når køen ikke er tom.
    *
-   * Webben logger deg stille ut fordi den ikke har noe lokalt lager å rydde.
-   * Appen har det (#1877), og et slag som ikke rakk å bli sendt ville forsvunnet
-   * uten et ord. En teeboks uten dekning er ikke kanten her — det er det helt
+   * Utloggingen rydder telefonens lager (#1877), og et slag som ikke rakk å bli
+   * sendt ville forsvunnet uten et ord. Nettsiden spør likt (`LogoutForm`). En teeboks uten dekning er ikke kanten her — det er det helt
    * normale tilfellet, og derfor spør vi i stedet for å velge på spillerens
    * vegne.
    *

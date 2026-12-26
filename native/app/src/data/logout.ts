@@ -28,7 +28,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { currentDeviceUserId, supabase } from '../supabase';
 import { clearDataExportFiles } from './dataExport';
-import { getDb, listQueue, listTeeShotQueue, wipeLocalData } from './db';
+import { getDb, listPendingTeeStarters, listQueue, listTeeShotQueue, wipeLocalData } from './db';
 import { forgetPushBeforeSignOut } from './pushDevice';
 import { LOCAL_DATA_OWNER_KEY } from './localOwner';
 import { drainQueue } from './syncWorker';
@@ -64,11 +64,13 @@ export type LogoutResult =
  * En karantene-rad er et slag som ga opp etter fem permanente feil; den kommer
  * aldri til å gå opp av seg selv. For spilleren er det likevel et slag som ikke
  * kom fram, og det teller like mye som et som fortsatt prøver. `listQueue`
- * leser hele tabellen, og det er med vilje. #2580: utslagskøen teller likt.
+ * leser hele tabellen, og det er med vilje. #2580: utslagskøen teller likt, og
+ * det gjør valget av hvem som slår ut (#2751).
  */
 async function pendingCount(): Promise<number> {
   const db = await getDb();
-  return (await listQueue(db)).length + (await listTeeShotQueue(db)).length;
+  const queues = [await listQueue(db), await listTeeShotQueue(db), await listPendingTeeStarters(db)];
+  return queues.reduce((sum, rows) => sum + rows.length, 0);
 }
 
 /**
@@ -134,6 +136,22 @@ async function withinLogoutTimeout(work: Promise<unknown>): Promise<void> {
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+/**
+ * Prøv å sende det som ligger på telefonen, og svar med hvor mye som er igjen.
+ * `null` når basen ikke svarer: vi vet ikke, og spilleren skal ikke stoppes.
+ * Kontoslettingen spør også her, før den tømmer telefonen. En annen spillers
+ * rader (#1959) sendes ikke og teller ikke.
+ */
+export async function unsentAfterDrain(trigger: string): Promise<number | null> {
+  if (await ownedBySomeoneElse()) return 0;
+  const before = await pendingCountOrNull();
+  if (!before) return before;
+  await withinLogoutTimeout(drainQueue(trigger));
+  // Svarer ikke basen på andre telling, gjelder den første: vi vet at det lå
+  // slag der, og spilleren skal fortsatt få spørsmålet.
+  return (await pendingCountOrNull()) ?? before;
 }
 
 /**
@@ -229,14 +247,7 @@ export async function logOut(opts?: {
     return { ok: true };
   }
 
-  let pending = await pendingCountOrNull();
-
-  if (pending != null && pending > 0) {
-    await withinLogoutTimeout(drainQueue('utlogging'));
-    // Svarer ikke basen på andre telling, gjelder den første: vi vet at det lå
-    // slag der, og spilleren skal fortsatt få spørsmålet.
-    pending = (await pendingCountOrNull()) ?? pending;
-  }
+  const pending = await unsentAfterDrain('utlogging');
 
   // Basen svarer ikke: logg ut likevel, og la den ligge. Se `pendingCountOrNull`.
   if (pending == null) {
