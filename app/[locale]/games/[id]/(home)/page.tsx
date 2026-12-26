@@ -39,6 +39,7 @@ import { Kicker } from '@/components/ui/Kicker';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { NO_REJECTION_REASON } from '@/lib/games/rejectionReason';
 import { cardModeOf, isSoloFormat, supportsWithdrawal } from '@/lib/scoring/modes/types';
+import { PUBLIC_FORMAT_SLUGS } from '@/lib/formats/formatVisibility';
 import { hasHoleByHoleView } from '@/lib/leaderboard/holeByHoleView';
 import { MailEnvelope } from '@/components/icons/MailEnvelope';
 import { FlammeIcon } from '@/components/icons/Icons';
@@ -693,7 +694,10 @@ export default async function GameHomePage({
   ) as { summary: string; points: string[] };
   const modeLabelKey = formatDisplayLabelKey(game.game_mode, game.mode_config);
   const modeLabel = tModes(modeLabelKey as Parameters<typeof tModes>[0]);
-  const modeDetailHref = `/spillformater/${game.game_mode}`;
+  // #3199: a format nobody can set up yet has no rules page to link to.
+  const modeDetailHref = PUBLIC_FORMAT_SLUGS.includes(game.game_mode)
+    ? `/spillformater/${game.game_mode}`
+    : undefined;
 
   // Turneringsraden bak en cup-kamp. Ett oppslag dekker to behov:
   //  - Walkover-banneret skal si HVEM som får kampen — «motstanderne» er

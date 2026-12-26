@@ -35,7 +35,7 @@
 //     appen ikke kjenner igjen gir et typet «nei» tilbake, ikke et unntak. En
 //     leaderboard-skjerm som krasjer midt i runden er verre enn en som sier at
 //     tabellen kommer på nettsiden.
-import { readMiniCupConfig } from '../../../../lib/games/miniCup';
+import { isUnknownMiniCupSetup } from '../../../../lib/games/miniCup';
 import { computeLeaderboard } from '../../../../lib/scoring';
 import {
   matchStrokeField,
@@ -269,7 +269,7 @@ export function asModeConfig(mode: GameMode, raw: unknown): GameModeConfig | nul
  * spiller har sin egen ball.
  */
 export function hasUnknownSetup(game: Pick<BundleGame, 'gameMode' | 'modeConfig'>): boolean {
-  return game.gameMode === 'mini_cup' && readMiniCupConfig(game.modeConfig) === null;
+  return isUnknownMiniCupSetup(game.gameMode, game.modeConfig);
 }
 
 /**
