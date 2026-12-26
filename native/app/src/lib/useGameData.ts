@@ -193,6 +193,11 @@ export function useGameBundle(gameId: string): GameBundleState {
   return { bundle, errorText, notFound, loading, refresh };
 }
 
+/** Hele raden sammenlignes, så også putter og om slaget er sendt, kommer fram. */
+function sameRows(a: readonly LocalScore[], b: readonly LocalScore[]): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /**
  * Alle lokale scores for spillet, med valgfri polling.
  *
@@ -245,7 +250,9 @@ export function useLocalScores(
       const db = await getDb();
       const rows = await listScoresForGame(db, gameId);
       if (idRef.current !== gameId) return;
-      setScores(rows);
+      // Lik lesing beholder lista: pollen går hvert halvannet sekund, og en ny
+      // liste tegner hele skjermen på nytt, også når den ligger under en annen.
+      setScores((shown) => (sameRows(shown, rows) ? shown : rows));
       setLoaded(true);
     } catch (err: unknown) {
       console.error('[useLocalScores] lesing feilet', err);
