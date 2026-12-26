@@ -1803,7 +1803,8 @@ describe('startScheduledGame — a player in no match of the round', () => {
   });
 
   // The start time of the match has passed, whoever asks: the cron, the button
-  // or a visit to the page.
+  // or a visit to the page. The start reads the round twice: its tees, and
+  // whether it has started.
   const match = card({ is_round_card: false, source_game_id: 'round', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 } });
   const sides = { data: [PLAYER('kari', 1), PLAYER('nina', 2)], error: null };
   const round = (status: string, withdrawn_at: string | null = null, links = {}) => ({
@@ -1827,7 +1828,7 @@ describe('startScheduledGame — a player in no match of the round', () => {
     ['the round is being played', round('active'), null],
   ])('a match, when %s', async (_what, read, reason) => {
     const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
-      byTable: { games: [match, read, WROTE_ROW, WROTE_ROW], game_players: [sides, WROTE_ROW, WROTE_ROW] },
+      byTable: { games: [match, read, read, WROTE_ROW, WROTE_ROW], game_players: [sides, WROTE_ROW, WROTE_ROW] },
     });
     const result = await startScheduledGame(supabase as never, 'game-1');
     if (reason) expect(result).toEqual({ ok: false, reason });
@@ -1844,7 +1845,7 @@ describe('startScheduledGame — a player in no match of the round', () => {
     ['a scorecard everybody has left', round('scheduled', WITHDREW, { is_round_card: true, game_players: [{ user_id: 'nina', team_number: 2, withdrawn_at: WITHDREW }] }), null],
   ])('the round is %s', async (_what, read, left) => {
     const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
-      byTable: { games: [match, read, WROTE_ROW, WROTE_ROW], game_players: [sides, WROTE_ROW, WROTE_ROW] },
+      byTable: { games: [match, read, read, WROTE_ROW, WROTE_ROW], game_players: [sides, WROTE_ROW, WROTE_ROW] },
     });
     expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: true, started: true, ...(left && { leftRound: true }) });
     const writes = supabase.__fromCalls.filter((c) => c.table === 'games' && c.method === 'update');
@@ -1854,7 +1855,7 @@ describe('startScheduledGame — a player in no match of the round', () => {
   it('the write fails: the match is still planned, and still on its round', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
-      byTable: { games: [match, round('scheduled', WITHDREW), { data: null, error: { message: 'timeout' } }], game_players: [sides, WROTE_ROW, WROTE_ROW] },
+      byTable: { games: [match, round('scheduled', WITHDREW), round('scheduled', WITHDREW), { data: null, error: { message: 'timeout' } }], game_players: [sides, WROTE_ROW, WROTE_ROW] },
     });
     expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: false, reason: 'db_game' });
     // One write takes both the status and the link, so none of them stands alone.
@@ -1867,6 +1868,82 @@ describe('startScheduledGame — a player in no match of the round', () => {
     const supabase = buildSupabaseMock([card(), roster(), { data: null, error: { message: 'timeout' } }]);
     expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: false, reason: 'db_players' });
     spy.mockRestore();
+  });
+});
+
+// #3174: the organiser may have changed the tee on the round only (an older app
+// writes nothing on the match), and the two are played at once.
+describe('startScheduledGame — the match takes the tee from its round', () => {
+  // HI 10: 14 on the match's own tee (REAL_TEE, #1691), 10 on RED for men, 12 for women.
+  const RED = { ...REAL_TEE, slope_mens: 113, course_rating_mens: 72, slope_ladies: 113, course_rating_ladies: 74 };
+  const match = (over = {}) => ({
+    data: {
+      ...cupGameRow({ game_mode: 'singles_matchplay', team_size: 1, scheduled_tee_off_at: null }),
+      hcp_allowance_pct: 100, course_id: 'course', tee_box_id: 'yellow', tee_boxes: REAL_TEE, source_game_id: 'round', ...over,
+    },
+    error: null,
+  });
+  type OnRound = { user_id: string; tee_gender: string; tee_box_id: string | null; tee_box: object | null };
+  const onRound = (user_id: string, over: Partial<OnRound> = {}): OnRound => ({ user_id, tee_gender: 'mens', tee_box_id: null, tee_box: null, ...over });
+  const round = (players: OnRound[], over = {}) => ({
+    data: { status: 'active', course_id: 'course', tee_box_id: 'yellow', tee_boxes: REAL_TEE, game_players: players, ...over },
+    error: null,
+  });
+  const row = (id: string, side: number, over = {}) => ({ ...PLAYER(id, side), tee_box_id: null, tee_box: null, ...over });
+
+  async function start(read: object, { rows = [row('ola', 1), row('kari', 2)], game = match() } = {}) {
+    const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
+      byTable: { games: [game, read, read, WROTE_ROW], game_players: [{ data: rows, error: null }, WROTE_ROW, WROTE_ROW] },
+    });
+    const result = await startScheduledGame(supabase as never, 'game-1');
+    const written = supabase.__fromCalls
+      .filter((c) => c.table === 'game_players' && c.method === 'update')
+      .map((c) => c.args[0] as Record<string, unknown>);
+    return { result, written, flips: statusFlipWrites(supabase).length };
+  }
+  const STARTED = { ok: true, started: true };
+
+  it.each<[string, object, object]>([
+    ['the tee of one player', round([onRound('ola', { tee_box_id: 'red', tee_box: RED }), onRound('kari')]), { course_handicap: 10, tee_box_id: 'red', tee_gender: 'mens' }],
+    ['the tee of the whole round', round([onRound('ola'), onRound('kari', { tee_box_id: 'yellow', tee_box: REAL_TEE })], { tee_box_id: 'red', tee_boxes: RED }), { course_handicap: 10, tee_box_id: 'red', tee_gender: 'mens' }],
+    ['the category', round([onRound('ola', { tee_box_id: 'red', tee_box: RED, tee_gender: 'ladies' }), onRound('kari')]), { course_handicap: 12, tee_box_id: 'red', tee_gender: 'ladies' }],
+  ])('changed on the round only: %s', async (_what, read, ola) => {
+    const { result, written } = await start(read);
+    expect(result).toEqual(STARTED);
+    expect(written[0]).toMatchObject(ola);
+    // The match's own tee stands as null on the row (#3105).
+    expect(written[1]).toMatchObject({ course_handicap: 14, tee_box_id: null, tee_gender: 'mens' });
+  });
+
+  it('a start that stopped half-way gives the same numbers again', async () => {
+    const read = round([onRound('ola', { tee_box_id: 'red', tee_box: RED }), onRound('kari')]);
+    const first = await start(read);
+    const again = await start(read, { rows: [row('ola', 1, { tee_box_id: 'red', tee_box: RED }), row('kari', 2)] });
+    expect(again.written).toEqual(first.written);
+    expect(again.written[0]).toMatchObject({ course_handicap: 10 });
+  });
+
+  it('the tee on the round has no rating for the player: the start says so and writes nothing', async () => {
+    const read = round([onRound('ola', { tee_box_id: 'red', tee_box: { ...RED, slope_mens: null } }), onRound('kari')]);
+    expect(await start(read)).toEqual({ result: { ok: false, reason: 'tee_missing_rating' }, written: [], flips: 0 });
+  });
+
+  it('a failed read of the round is a database error, not a start', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await start({ data: null, error: { message: 'timeout' } })).toEqual({ result: { ok: false, reason: 'db_players' }, written: [], flips: 0 });
+    spy.mockRestore();
+  });
+
+  const red = onRound('ola', { tee_box_id: 'red', tee_box: RED });
+  it.each<[string, object, ReturnType<typeof match>]>([
+    ['the round is on another course', round([red, onRound('kari')], { course_id: 'other' }), match()],
+    ['the player is not on the round', round([onRound('kari')]), match()],
+    ['the match reads no round', round([red]), match({ source_game_id: null })],
+  ])('the row keeps its own tee: %s', async (_what, read, game) => {
+    const { written } = await start(read, { game });
+    expect(written[0]).toMatchObject({ course_handicap: 14 });
+    expect(written[0]).not.toHaveProperty('tee_box_id');
+    expect(written[0]).not.toHaveProperty('tee_gender');
   });
 });
 
