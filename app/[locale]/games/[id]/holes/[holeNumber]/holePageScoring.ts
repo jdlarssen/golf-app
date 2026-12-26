@@ -18,7 +18,7 @@ import type {
   ScoringHoleScore,
   WolfHoleChoice,
 } from '@/lib/scoring/modes/types';
-import { isUnknownMiniCupSetup } from '@/lib/games/miniCup';
+import { canEnterStrokes, isUnknownMiniCupSetup } from '@/lib/games/miniCup';
 import { teeShotNames } from '@/lib/games/teeShotNames';
 import { buildMiniCupContext } from '@/lib/scoring/context/buildMiniCupContext';
 import type { MiniCupHoleProps } from './useMiniCupHole';
@@ -171,13 +171,16 @@ export function computeWolfContext(args: {
 export function buildMiniCupHoleProps(args: {
   game: GameForHole;
   allPlayers: PlayerForHole[];
+  me: PlayerForHole;
   unknownPlayer: string;
   holes: HolePageData['parHoles'];
   scores: HolePageData['miniCupScores'];
 }): MiniCupHoleProps | null {
-  const { game, allPlayers, unknownPlayer, holes, scores } = args;
+  const { game, allPlayers, me, unknownPlayer, holes, scores } = args;
   if (game.game_mode !== 'mini_cup') return null;
-  if (isUnknownMiniCupSetup(game.game_mode, game.mode_config)) return { setup: 'unknown' };
+  if (isUnknownMiniCupSetup(game.game_mode, game.mode_config)) {
+    return { setup: 'unknown', canEnterStrokes: canEnterStrokes(game.status, me) };
+  }
   const ctx = buildMiniCupContext({
     gameId: game.id,
     modeConfig: game.mode_config,

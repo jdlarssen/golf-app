@@ -6,6 +6,7 @@ import {
   miniCupBoard,
   miniCupFinalLine,
   miniCupResultSections,
+  spokenText,
   type MiniCupMatchRow,
   type MiniCupSection,
   type MiniCupT,
@@ -34,16 +35,24 @@ const byKey =
     t(key as Parameters<MiniCupTranslations>[0], values);
 
 /** The four matches while the round is on (#3199, the drawing «Stillingen»). */
-export function MiniCupLiveView({ result, gameName, backHref, nameOf }: MiniCupViewProps): JSX.Element {
+export function MiniCupLiveView({
+  result,
+  gameName,
+  backHref,
+  nameOf,
+  anyStrokes,
+}: MiniCupViewProps & { anyStrokes: boolean }): JSX.Element {
   const t = useTranslations('miniCup');
-  const board = miniCupBoard(result, { t: byKey(t), nameOf });
+  const board = miniCupBoard(result, { t: byKey(t), nameOf, anyStrokes });
   return (
     <LeaderboardShell>
       <LeaderboardHeader gameName={gameName} backHref={backHref} />
-      <h1 className="font-serif text-[26px] font-medium leading-[31px] text-text">{t('boardTitle')}</h1>
-      <p data-testid="mini-cup-after" className="mt-1 text-sm text-muted">
-        {board.after}
-      </p>
+      <h1 className="font-serif text-[1.625rem]/[1.2] font-medium text-text">{t('boardTitle')}</h1>
+      {board.after && (
+        <p data-testid="mini-cup-after" className="mt-1 text-sm text-muted">
+          {board.after}
+        </p>
+      )}
       <Sections sections={board.sections} />
     </LeaderboardShell>
   );
@@ -84,18 +93,18 @@ export function MiniCupResultView({
         data-testid="mini-cup-hero"
         className={`bg-surface-strong px-5 pb-7 text-on-strong ${inTabs ? 'rounded-t-2xl pt-4' : 'pt-2'}`}
       >
-        <div className="flex h-[52px] items-center justify-between">
+        <div className="flex min-h-[52px] items-center justify-between gap-3">
           {inTabs ? <span /> : (
             <LeaderboardBackLink href={backHref} label={tCommon('backAriaLabel')} tone="onStrong" />
           )}
-          <span className="inline-flex h-[26px] items-center rounded-full border border-on-strong/35 px-2.5 text-xs font-semibold tabular-nums">
+          <span className="inline-flex min-h-[26px] items-center rounded-full border border-on-strong/35 px-2.5 py-1 text-xs font-semibold tabular-nums">
             {`${tShare('finalResult')} · ${tShare('holes', { n: holeCount })}`}
           </span>
         </div>
         <p className="truncate text-xs font-semibold text-accent-on-strong">
           {[gameName, courseName].filter(Boolean).join(' · ')}
         </p>
-        <h1 className="mt-1.5 break-words font-serif text-[36px] font-medium leading-10">
+        <h1 className="mt-1.5 break-words font-serif text-[2.25rem]/[1.11] font-medium">
           {winner
             ? t.rich('wonCup', {
                 name: nameOf(winner.userId),
@@ -104,7 +113,7 @@ export function MiniCupResultView({
             : tShare('gameFinished')}
         </h1>
         {finalLine && (
-          <p data-testid="mini-cup-final-line" className="mt-1 text-[13px] leading-[18px] opacity-85">
+          <p data-testid="mini-cup-final-line" className="mt-1 text-[0.8125rem]/[1.385] opacity-85">
             {finalLine}
           </p>
         )}
@@ -115,7 +124,7 @@ export function MiniCupResultView({
         <table className="w-full border-separate border-spacing-0">
           <thead>
             <tr className="text-xs font-semibold">
-              <th scope="col" className="w-[46px] pr-1.5 text-center font-semibold">{t('place')}</th>
+              <th scope="col" className="w-[2.875rem] pr-1.5 text-center font-semibold">{t('place')}</th>
               <th scope="col" className="pl-1 text-left font-semibold">{t('player')}</th>
             </tr>
           </thead>
@@ -157,7 +166,7 @@ function PlaceRow({
   return (
     <tr data-testid={`mini-cup-place-${player.userId}`} data-winner={winner}>
       <td className="pr-1.5 pt-1.5">
-        <span className={`${cell} justify-center font-serif text-[22px] font-medium leading-7 tabular-nums`} style={ring}>
+        <span className={`${cell} justify-center font-serif text-[1.375rem]/[1.27] font-medium tabular-nums`} style={ring}>
           {player.rank ?? (
             <>
               <span aria-hidden="true">{NO_PLACE}</span>
@@ -169,11 +178,13 @@ function PlaceRow({
       <th scope="row" className="pt-1.5 text-left font-normal">
         <span className={`${cell} gap-2 px-3`} style={ring}>
           <span
-            className={`min-w-0 break-words ${winner ? 'font-serif text-lg font-medium leading-6' : 'text-[15px] font-semibold leading-5'}`}
+            className={`min-w-0 break-words ${winner ? 'font-serif text-lg/[1.33] font-medium' : 'text-[0.9375rem]/[1.33] font-semibold'}`}
           >
             {name}
           </span>
-          {you && <span className="text-[13px] font-semibold text-primary">{you}</span>}
+          {you && (
+            <span className={`text-[0.8125rem]/[1.385] text-primary ${winner ? '' : 'font-semibold'}`}>{you}</span>
+          )}
         </span>
       </th>
     </tr>
@@ -185,10 +196,10 @@ function Sections({ sections }: { sections: MiniCupSection[] }): JSX.Element {
     <>
       {sections.map((section) => (
         <section key={section.id} data-testid={`mini-cup-section-${section.id}`}>
-          <h2 className="mb-1.5 mt-[18px] text-xs font-semibold tabular-nums text-muted">{section.title}</h2>
+          <h2 aria-label={spokenText(section.title)} className="mb-1.5 mt-[18px] text-xs font-semibold tabular-nums text-muted">{section.title}</h2>
           <div className="divide-y divide-border rounded-[14px] border border-border bg-surface">
             {section.note && (
-              <p className="flex min-h-14 items-center px-3 py-2 text-[13px] leading-[18px] text-muted">{section.note}</p>
+              <p className="flex min-h-14 items-center px-3 py-2 text-[0.8125rem]/[1.385] text-muted">{section.note}</p>
             )}
             {section.rows.map((row) => (
               <MatchRow key={row.id} row={row} />
@@ -208,17 +219,17 @@ function MatchRow({ row }: { row: MiniCupMatchRow }): JSX.Element {
     <div data-testid={`mini-cup-match-${row.id}`} className="flex min-h-14 flex-col justify-center px-3 py-2">
       <span className="sr-only">{row.label}</span>
       <div aria-hidden="true" className="flex items-center gap-2.5">
-        <span className="min-w-0 flex-1 break-words text-[15px] leading-5 text-text">
+        <span className="min-w-0 flex-1 break-words text-[0.9375rem]/[1.33] text-text">
           {name(a)} <span className="text-xs text-muted">{t('versusWord')}</span> {name(b)}
         </span>
         {row.result && (
-          <span className="whitespace-nowrap font-serif text-[17px] font-medium leading-6 tabular-nums text-primary">
+          <span className="whitespace-nowrap font-serif text-[1.0625rem]/[1.41] font-medium tabular-nums text-primary">
             {row.result}
           </span>
         )}
       </div>
       {row.why && (
-        <span aria-hidden="true" className="mt-0.5 text-[13px] leading-[18px] text-muted">
+        <span aria-hidden="true" className="mt-0.5 text-[0.8125rem]/[1.385] text-muted">
           {row.why}
         </span>
       )}

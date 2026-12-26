@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import noMessages from '@/messages/no.json';
 import type { GameMode } from '@/lib/scoring/modes/types';
-import { getGameWithPlayers, type GameForHole } from '@/lib/games/getGameWithPlayers';
+import { getGameWithPlayers, type GameForHole, type PlayerForHole } from '@/lib/games/getGameWithPlayers';
 
 /**
  * #3199: which board a format gets when no branch above has returned. Best ball
@@ -29,7 +29,28 @@ vi.mock('./State4View', () => ({ State4View: () => <div data-testid="best-ball-b
 
 import { renderLeaderboardContent } from './leaderboardContent';
 
-async function board(game_mode: string, status: GameForHole['status'] = 'finished') {
+/** The reader's own row; the rest of the round does not matter here. */
+const READER: PlayerForHole = {
+  user_id: 'u1',
+  team_number: 1,
+  flight_number: 1,
+  course_handicap: 10,
+  tee_gender: 'mens',
+  submitted_at: null,
+  submitted_by_user_id: null,
+  marker_user_id: null,
+  approved_at: null,
+  rejection_reason: null,
+  withdrawn_at: null,
+  withdrawn_by_user_id: null,
+  users: null,
+};
+
+async function board(
+  game_mode: string,
+  status: GameForHole['status'] = 'finished',
+  players: PlayerForHole[] = [READER],
+) {
   const game: GameForHole = {
     id: 'g1',
     name: 'Lørdagsrunden',
@@ -71,7 +92,7 @@ async function board(game_mode: string, status: GameForHole['status'] = 'finishe
     hole_to: 18,
     source_game_id: null,
   };
-  vi.mocked(getGameWithPlayers).mockResolvedValue({ game, players: [] });
+  vi.mocked(getGameWithPlayers).mockResolvedValue({ game, players });
   render(
     <>
       {await renderLeaderboardContent({
@@ -103,9 +124,20 @@ describe('renderLeaderboardContent — the last branch', () => {
     );
   });
 
-  it('while the round is on it also says that strokes can be entered', async () => {
+  it('while the round is on it also tells a player that strokes can be entered', async () => {
     await board('mini_cup', 'active');
     expect(screen.getByTestId('unknown-format-view')).toHaveTextContent('Du kan fortsatt føre slag.');
+  });
+
+  it.each([
+    ['who does not play', []],
+    ['who has delivered', [{ ...READER, submitted_at: '2026-12-26T12:00:00Z' }]],
+    ['who has withdrawn', [{ ...READER, withdrawn_at: '2026-12-26T12:00:00Z' }]],
+  ])('but not a reader %s', async (_who, players) => {
+    await board('mini_cup', 'active', players);
+    expect(screen.getByTestId('unknown-format-view')).toHaveTextContent(
+      /^Nettsiden kjenner ikke dette oppsettet ennå\.$/,
+    );
   });
 
   it('best ball is still drawn there', async () => {
