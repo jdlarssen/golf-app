@@ -1622,6 +1622,28 @@ describe('Hole', () => {
       expect(screen.queryByTestId('hole-submit') !== null).toBe(canDeliver);
     });
 
+    // Hull 7–18 ble levert av makkeren, også de tomme. Bare hull 1–6 er mine å føre.
+    it.each([
+      ['alle hullene mine er ført', [1, 2, 3, 4, 5, 6], 'hole-submit', 'hole-next'],
+      ['hull 6 står åpent', [1, 2, 3, 4, 5], 'hole-next', 'hole-submit'],
+    ])('et låst, tomt hull 14, og %s: teksten sier hva som gjenstår, og veien videre er åpen', async (_what, filled, shown, hidden) => {
+      mockState.bundle = {
+        ...mockPatsomeBundle,
+        players: mockPatsomeBundle.players.map((p) =>
+          p.userId === 'makker' ? { ...p, submittedAt: '2026-08-30T12:00:00.000Z' } : p,
+        ),
+      };
+      mockState.scores = filled.map((n) => localScore('me', 4, null, n));
+      await renderHole(14);
+      await waitFor(() => {
+        expect(screen.getByTestId(shown)).toBeTruthy();
+      });
+      expect(screen.queryByTestId(hidden)).toBeNull();
+      expect(screen.getByTestId('hole-locked')).toHaveTextContent(
+        'Laget har levert, så slagene er låst. Du må fortsatt levere ditt eget kort.',
+      );
+    });
+
     it('velgeren står på hull 13, ikke på hull 12, og et trykk gjelder laget mitt', async () => {
       const navigation = { setParams: jest.fn(), navigate: jest.fn(), setOptions: jest.fn() };
       const { rerender } = await render(holeElement(12, navigation));
@@ -1688,6 +1710,20 @@ describe('Hole', () => {
       expect(writeScore).toHaveBeenCalled();
       error.mockRestore();
     });
+  });
+
+  // Lagets levering gjelder begge, så det er ingenting igjen å levere.
+  it('et format der laget leverer samlet: teksten om lagkortet, uten knapp', async () => {
+    mockState.bundle = {
+      ...mockTeamBundle,
+      players: mockTeamBundle.players.map((p) => (p.userId === 'makker' ? { ...p, submittedAt: '2026-08-30T12:00:00.000Z' } : p)),
+    };
+    await renderHole(14);
+    await waitFor(() => {
+      expect(screen.getByTestId('hole-locked')).toHaveTextContent('Lagkortet er levert.', { exact: false });
+    });
+    expect(screen.queryByTestId('hole-submit')).toBeNull();
+    expect(screen.queryByTestId('hole-next')).toBeNull();
   });
 
   it('et format der laget leverer samlet, sier «Lever lagets kort» på hull 18', async () => {
