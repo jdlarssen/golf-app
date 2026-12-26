@@ -957,14 +957,7 @@ function WizardBody({
       sourceScreen: step === 4 && !showTeamsScreen && showsPlayerSource,
     },
   };
-  // The suggested name is not the organiser's change. It comes after the first render, so
-  // with it a look at one link would write over the draft from another.
-  const draftJson = JSON.stringify({
-    draft: state.nameTouched
-      ? draftSnapshot
-      : { ...draftSnapshot, values: { ...draftSnapshot.values, name: '' } },
-    resume,
-  });
+  const draftJson = JSON.stringify({ draft: draftSnapshot, resume });
   // #2459: bare et nytt oppsett lagres lokalt. Et serverutkast (edit-draft) og
   // de øvrige redigeringsflatene har raden i databasen som fasit.
   const persists = storageKey !== null && mode.kind === 'create';
