@@ -13,7 +13,7 @@ vi.mock('./holeLiveQueries', () => ({
   useMyScoredHoles: vi.fn(),
   useSiblingScoredHoles: vi.fn(),
   usePendingSyncCount: vi.fn(),
-  useLastTeamDeliveryNotice: vi.fn(() => ''),
+  useLastDeliveredRefusal: vi.fn(() => ''),
   // #2580: the tee-shot picker's rows (empty: nobody picked yet) and the
   // choices the sync gave up (none).
   useTeamTeeShots: vi.fn(() => []),
@@ -98,7 +98,7 @@ import { drainQueue } from '@/lib/sync/syncWorker';
 import { HoleClient, type HoleClientProps, ONBOARDING_KEY } from './HoleClient';
 import {
   useHoleCards,
-  useLastTeamDeliveryNotice,
+  useLastDeliveredRefusal,
   useMyScoredHoles,
   usePendingSyncCount,
   useSiblingScoredHoles,
@@ -1188,7 +1188,7 @@ describe('HoleClient — side contest rows (#2283)', () => {
 // #3174: the server rendered which cards are in. A stroke refused because the
 // team has delivered means the page is behind, and its buttons still look open.
 it('reads the page again when the queue replaced a stroke because the team delivered', () => {
-  const notice = vi.mocked(useLastTeamDeliveryNotice).mockReturnValue('2026-12-25T10:00:00.000Z');
+  const notice = vi.mocked(useLastDeliveredRefusal).mockReturnValue('2026-12-25T10:00:00.000Z');
   render(<HoleClient {...baseProps()} />);
   expect(useRefreshOnRise).toHaveBeenCalledWith('2026-12-25T10:00:00.000Z');
   notice.mockReturnValue('');

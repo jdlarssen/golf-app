@@ -41,7 +41,7 @@ import {
 } from './holeClientProps';
 import {
   useHoleCards,
-  useLastTeamDeliveryNotice,
+  useLastDeliveredRefusal,
   useMyScoredHoles,
   usePendingSyncCount,
   useSiblingScoredHoles,
@@ -303,7 +303,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   const hint = useOnboardingHint(currentHole);
   const putts = usePuttsTracking(gameId);
   const syncPulse = useSyncPulse(locale);
-  useRefreshOnRise(useLastTeamDeliveryNotice(gameId));
+  useRefreshOnRise(useLastDeliveredRefusal(gameId));
   const holeContextLine = useHoleModeContextLine({
     currentHole,
     myUserId,

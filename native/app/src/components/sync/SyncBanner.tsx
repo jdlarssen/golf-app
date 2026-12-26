@@ -8,8 +8,8 @@
 // formen: hullene i runden på skjermen navngis, feilteksten vises, «Prøv igjen»
 // drainer, og «Fjern varselet» spør først. Er all karantene låste avslag (#2211),
 // sier varselet hvorfor og fjernes uten å spørre. Konfliktvarslene samles per runde
-// og grunn, og OK fjerner hele gruppa. Fra andre runder vises bare slag som kom
-// etter at laget hadde levert, som et antall med samme grunn (#3174).
+// og grunn, og OK fjerner hele gruppa. Fra andre runder tas av konfliktvarslene bare
+// med slag som kom etter at laget hadde levert, som et antall med samme grunn (#3174).
 //
 // Oppsummeringen er webbens egen (`lib/sync/quarantineSummary.ts`) — én regel
 // for hvilke hull som står fast, ett hjem. Aldri gatet på `isStagingBuild()`.
