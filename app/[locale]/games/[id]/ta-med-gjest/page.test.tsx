@@ -79,7 +79,7 @@ describe('/games/[id]/ta-med-gjest', () => {
   });
 
   // #3199: the page is where «Fjern gjesten» sends the player, whatever has
-  // happened to the round since they opened it.
+  // happened to the round since they opened it, while they can still read it.
   const LOCKED = 'Runden er i gang eller ferdig, så du kan ikke endre gjesten nå.';
   const GONE = 'Gjesten er alt fjernet eller står ikke lenger på lista.';
   const CLOSED = { signups_closed_at: '2026-10-30T10:00:00Z' };
@@ -95,7 +95,7 @@ describe('/games/[id]/ta-med-gjest', () => {
     ['the guest was gone already, after the start', STARTED, SEAT, [], { error: 'not_your_guest' }, GONE, false],
     ['a failed removal after signup closed', CLOSED, SEAT, [hilde], { error: 'db_error' }, 'Klarte ikke å fullføre handlingen. Prøv igjen om litt.', true],
     ['the guest was gone already, after signup closed', CLOSED, SEAT, [], { error: 'not_your_guest' }, GONE, false],
-    ['the organiser took both out', {}, null, [], { error: 'not_your_guest' }, GONE, false],
+    ['the organiser took both out of a round the player can still read', {}, null, [], { error: 'not_your_guest' }, GONE, false],
     ['a reload after signup closed, with the guest', CLOSED, SEAT, [hilde], {}, null, true],
     ['a reload after signup closed, without one', CLOSED, SEAT, [], {}, 'Påmeldingen er stengt. Arrangøren gjør de siste justeringene.', false],
     ['a failed removal after the organiser closed the round to others', { registration_mode: 'invite_only' }, SEAT, [hilde], { error: 'db_error' }, 'Klarte ikke å fullføre handlingen. Prøv igjen om litt.', true],
