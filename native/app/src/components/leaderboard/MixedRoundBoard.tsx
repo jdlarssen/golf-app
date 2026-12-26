@@ -289,7 +289,7 @@ function PartRow({
       testID={`mixed-round-part-${part.holes}`}
     >
       <View style={styles.partTop}>
-        <Text style={[styles.holesText, stacked ? null : styles.holes, ink]}>{part.holes}</Text>
+        <Text style={[styles.holesText, stacked ? styles.holesInline : styles.holes, ink]}>{part.holes}</Text>
         <Text style={[styles.game, styles.grow, ink]}>{part.game}</Text>
         {stacked || given.length === 0
           ? null
@@ -369,7 +369,8 @@ const styles = StyleSheet.create({
   part: { paddingVertical: 9, paddingHorizontal: 12, gap: 6 },
   partTop: { flexDirection: 'row', alignItems: 'center' },
   holes: { width: HOLES_W },
-  holesText: { ...fraunces(500, 15, 20), marginRight: 4 },
+  holesInline: { marginRight: 4 },
+  holesText: { ...fraunces(500, 15, 20) },
   game: { ...interLine(13, 20, { multiline: true }), fontFamily: FONTS.sans },
   seat: { textAlign: 'center' },
   points: { ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },
