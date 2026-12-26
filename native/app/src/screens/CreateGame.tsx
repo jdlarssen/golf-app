@@ -1071,7 +1071,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const isMiniCup = gameMode === 'mini_cup';
   const showMiniCupScreen = step === 'players' && teamsScreen && isMiniCup;
   const secondScreen = showTeamsScreen || showMiniCupScreen;
-  const miniCupNames = players.map((p) => shortNameOf(p.userId) || (p.userId === userId ? 'Deg' : 'Ukjent spiller'));
+  const miniCupNames = players.map(
+    (p) => shortNameOf(p.userId) || (p.userId === userId ? MINI_CUP_SETUP_TEXT.you : MINI_CUP_SETUP_TEXT.unknownPlayer),
+  );
   const miniCupPairing = resolvedSetup.miniCupPairing ?? MINI_CUP_PAIRINGS[0];
   const miniCupTie = resolvedSetup.miniCupTie ?? MINI_CUP_DEFAULT_TIE;
   // #3097: nettets regel for steg 4 (`stepFourPlayers`): «Neste» er grå med

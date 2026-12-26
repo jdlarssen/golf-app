@@ -11,6 +11,7 @@
 //     lagets resultat mot par, tavla (og derfor setningen) i netto.
 //
 // Malene fylles med `formatMessage`; `<gold>` leses av `templateWords`.
+import { APP_MODE_LABELS } from './appFormats';
 
 /** `leaderboard.shareCard` i `messages/no.json`. */
 export const RESULT_CARD_TEXT = {
@@ -62,7 +63,7 @@ export const RESULT_MODE_TEXT = {
   shamble: 'Shamble / Champagne Scramble',
   patsome: 'Patsome',
   gruesome_matchplay: 'Gruesome',
-  mini_cup: 'Minicup',
+  mini_cup: APP_MODE_LABELS.mini_cup,
   modeVariants: {
     stableford_team: '4BBB Stableford',
     modified_stableford_team: '4BBB Modifisert Stableford',

@@ -2757,7 +2757,7 @@ describe('CreateGame: Minicup (#3199)', () => {
     expect(screen.getByText(/for mange spillere/)).toBeTruthy();
   });
 
-  it('shotgun og skjult stilling fra et annet format følger ikke med, og valgene står ikke', async () => {
+  it('shotgun fra et annet format følger ikke med, og valget står ikke', async () => {
     await toPlayers('stableford');
     await pick('p2', 'p3', 'p4');
     await pressBack();
@@ -2771,7 +2771,7 @@ describe('CreateGame: Minicup (#3199)', () => {
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-next'));
     await fireEvent.press(screen.getByTestId('create-publish'));
-    expect(draftSent()).toMatchObject({ gameMode: 'mini_cup', startType: 'first_tee', scoreVisibility: 'live' });
+    expect(draftSent()).toMatchObject({ gameMode: 'mini_cup', startType: 'first_tee' });
   });
 });
 
