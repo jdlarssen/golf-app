@@ -17,6 +17,7 @@ import {
   type WizardDraft,
 } from './wizardStatePersistence';
 import { chooseCourse, chooseTee, setTeeOff } from '@/tests/courseAndTimeDriver';
+import { MIXED_ROUND_SETUP } from '@/lib/games/__fixtures__/mixedRound';
 
 const createGuestForWizard = vi.hoisted(() => vi.fn());
 vi.mock('@/app/[locale]/games/guestPlayerActions', () => ({ createGuestForWizard }));
@@ -2935,5 +2936,15 @@ describe('GameWizard: «+ Gjest» (#3174)', () => {
     clickNext();
     expect(screen.getByRole('alert')).toHaveTextContent('Klarte ikke å opprette gjesten. Prøv igjen.');
     expect(nameField()).toHaveValue('Anna');
+  });
+});
+
+describe('GameWizard — Byttelag (#3209)', () => {
+  it('sender oppsettet uendret videre, som i en revansje', () => {
+    const { container } = renderWizard({
+      initialValues: { game_mode: 'mixed_round', mixed_round_setup: JSON.stringify(MIXED_ROUND_SETUP) },
+    });
+    const sent = new FormData(container.querySelector('form')!).get('mixed_round_setup');
+    expect(JSON.parse(String(sent))).toEqual(MIXED_ROUND_SETUP);
   });
 });
