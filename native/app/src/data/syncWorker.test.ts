@@ -1047,6 +1047,50 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
     expect(await listConflictsForGame(db, GAME)).toHaveLength(0);
   });
 
+  // Svaret på første sending kom ikke fram: serveren har slaget, med samme stempel.
+  it('et nytt slag er lagret, men svaret ble borte: det gamle varselet går bort', async () => {
+    const { supabase } = await drain(LOCKED, () => ({ data: true, error: null }));
+    await typeStroke(5);
+    supabase.rpc.mockImplementation(async (_name: string, args: { p_client_updated_at: string }) => ({
+      data: [{ ...LOCKED, strokes: 5, client_updated_at: args.p_client_updated_at }],
+      error: null,
+    }));
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    await drainQueue('test');
+    const { getDb, listConflictsForGame, listQueue } = require('./db') as Db;
+    const db = await getDb();
+    expect(await listQueue(db)).toHaveLength(0);
+    expect(await listConflictsForGame(db, GAME)).toHaveLength(0);
+  });
+
+  // Køen har lest lista si, og sender derfor tallet hentingen la inn.
+  it('makkerens nyere tall kom inn mens et tidligere slag ble sendt: varselet står', async () => {
+    const { supabase } = mocks();
+    await typeStroke(4, 1);
+    jest.setSystemTime(new Date(Date.parse(FROZEN) + 1000));
+    await typeStroke(5, 7);
+    const { mergeServerScore } = require('./realtime') as typeof import('./realtime');
+    const theirs = new Date(Date.parse(FROZEN) + 60_000).toISOString();
+    supabase.rpc.mockImplementation(async (_name: string, args: { p_hole_number: number }) => {
+      if (args.p_hole_number === 7) {
+        return { data: [{ ...LOCKED, client_updated_at: theirs }], error: null };
+      }
+      await mergeServerScore(
+        { gameId: GAME, userId: ME, holeNumber: 7, strokes: 6, putts: null, enteredBy: MATE, clientUpdatedAt: theirs, serverUpdatedAt: theirs },
+        ME,
+      );
+      return { data: [{ was_applied: true, updated_at: SERVER_TIME }], error: null };
+    });
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    await drainQueue('test');
+    const { getDb, getScore, listConflictsForGame, scoreKey } = require('./db') as Db;
+    const db = await getDb();
+
+    expect(supabase.rpc).toHaveBeenCalledTimes(2);
+    expect(await getScore(db, scoreKey(GAME, ME, 7))).toMatchObject({ strokes: 6, enteredBy: MATE });
+    expect(await listConflictsForGame(db, GAME)).toMatchObject([{ holeNumber: 7, serverStrokes: 6 }]);
+  });
+
   it.each([
     ['ingen makker har levert', () => ({ data: false, error: null })],
   ])('%s: slaget er gjort opp, med det vanlige varselet', async (_label, answer) => {
