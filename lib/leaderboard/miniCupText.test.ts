@@ -383,6 +383,15 @@ describe('miniCupResultSections', () => {
     expect(rows(miniCupResultSections(open, text))[0].rows[0]).toEqual(['Selma–Tuva', 'Likt', 'Finale. Ikke avgjort']);
   });
 
+  it('says who led in a match the round stopped before the end of', () => {
+    const final = miniCupResultSections(round({ lost: { ...SEMIFINALS, t: [2, 11] }, through: 15 }), text)[0].rows[0];
+    expect([final.result, final.why]).toEqual([null, 'Finale. Selma 1 opp · Ikke avgjort']);
+    expect(final.label).toBe('Selma mot Tuva. Finale. Selma 1 opp, Ikke avgjort');
+    // Aksel, the second name, leads his semifinal.
+    const semifinal = miniCupResultSections(round({ lost: { s: [2] }, through: 5 }), text)[1].rows[0];
+    expect([semifinal.result, semifinal.why]).toEqual([null, 'Aksel 1 opp · Ikke avgjort']);
+  });
+
   it('says why there are no finals when a semifinal was never decided', () => {
     const finals = (result: MiniCupResult) => rows(miniCupResultSections(result, text))[0];
     expect(finals(round({ lost: SEMIFINALS, through: 8 }))).toEqual({
