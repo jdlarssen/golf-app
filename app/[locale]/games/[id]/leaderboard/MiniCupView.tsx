@@ -1,0 +1,226 @@
+import type { JSX, ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
+import { LeaderboardBackLink } from '@/components/ui/LeaderboardBackLink';
+import { CHAMP } from '@/lib/og/palette';
+import {
+  miniCupBoard,
+  miniCupFinalLine,
+  miniCupResultSections,
+  type MiniCupMatchRow,
+  type MiniCupSection,
+  type MiniCupT,
+} from '@/lib/leaderboard/miniCupText';
+import type { MiniCupPlayerLine, MiniCupResult } from '@/lib/scoring/modes/miniCup';
+import { LeaderboardHeader, LeaderboardShell } from './LeaderboardChrome';
+import { ShareResultButton } from './ShareResultButton';
+
+/** No place yet: the match that gives it was never finished. */
+const NO_PLACE = '–';
+
+type MiniCupViewProps = {
+  result: MiniCupResult;
+  gameName: string;
+  backHref: string;
+  /** The first name, or the full name when two share it. */
+  nameOf: (userId: string) => string;
+};
+
+/** The shared texts read by key, so next-intl's typed `t` is widened once. */
+function useMiniCupT() {
+  const t = useTranslations('miniCup');
+  const plain: MiniCupT = (key, values) => t(key as Parameters<typeof t>[0], values);
+  return { t, plain };
+}
+
+/** The four matches while the round is on (#3199, the drawing «Stillingen»). */
+export function MiniCupLiveView({ result, gameName, backHref, nameOf }: MiniCupViewProps): JSX.Element {
+  const { t, plain } = useMiniCupT();
+  const board = miniCupBoard(result, { t: plain, nameOf });
+  return (
+    <LeaderboardShell>
+      <LeaderboardHeader gameName={gameName} backHref={backHref} />
+      <h1 className="font-serif text-[26px] font-medium leading-[31px] text-text">{t('boardTitle')}</h1>
+      <p data-testid="mini-cup-after" className="mt-1 text-sm text-muted">
+        {board.after}
+      </p>
+      <Sections sections={board.sections} />
+    </LeaderboardShell>
+  );
+}
+
+/**
+ * The finished minicup (the drawing «Resultatet»): the winner on green, places
+ * 1–4 on the dark board, and the four matches. Only the winner is gold.
+ */
+export function MiniCupResultView({
+  result,
+  gameName,
+  backHref,
+  nameOf,
+  courseName,
+  holeCount,
+  viewerUserId,
+  inTabs = false,
+  footerSlot,
+}: MiniCupViewProps & {
+  courseName: string | null;
+  holeCount: number;
+  viewerUserId: string;
+  /** Inside the side tournament's tabs, which own the page and the way back. */
+  inTabs?: boolean;
+  footerSlot?: ReactNode;
+}): JSX.Element {
+  const { t, plain } = useMiniCupT();
+  const tShare = useTranslations('leaderboard.shareCard');
+  const tCommon = useTranslations('leaderboard.common');
+  const text = { t: plain, nameOf };
+  const winner = result.players.find((p) => p.rank === 1);
+  const finalLine = miniCupFinalLine(result, text);
+
+  return (
+    <LeaderboardShell chromeless={inTabs} flush footerSlot={footerSlot} shareAtFoot={false}>
+      <div
+        data-testid="mini-cup-hero"
+        className={`bg-surface-strong px-5 pb-7 text-on-strong ${inTabs ? 'rounded-t-2xl pt-4' : 'pt-2'}`}
+      >
+        <div className="flex h-[52px] items-center justify-between">
+          {inTabs ? <span /> : (
+            <LeaderboardBackLink href={backHref} label={tCommon('backAriaLabel')} tone="onStrong" />
+          )}
+          <span className="inline-flex h-[26px] items-center rounded-full border border-on-strong/35 px-2.5 text-xs font-semibold tabular-nums">
+            {`${tShare('finalResult')} · ${tShare('holes', { n: holeCount })}`}
+          </span>
+        </div>
+        <p className="truncate text-xs font-semibold text-accent-on-strong">
+          {[gameName, courseName].filter(Boolean).join(' · ')}
+        </p>
+        <h1 className="mt-1.5 break-words font-serif text-[36px] font-medium leading-10">
+          {winner
+            ? t.rich('wonCup', {
+                name: nameOf(winner.userId),
+                gold: (chunks) => <span className="block text-accent-on-strong">{chunks}</span>,
+              })
+            : tShare('gameFinished')}
+        </h1>
+        {finalLine && (
+          <p data-testid="mini-cup-final-line" className="mt-1 text-[13px] leading-[18px] opacity-85">
+            {finalLine}
+          </p>
+        )}
+        <ShareResultButton onStrong />
+      </div>
+
+      <div className="relative mx-2.5 -mt-2.5 rounded-[18px] bg-board-slab p-2.5 text-[#F0EDE5] dark:border dark:border-border">
+        <table className="w-full border-separate border-spacing-0">
+          <thead>
+            <tr className="text-xs font-semibold">
+              <th scope="col" className="w-[46px] pr-1.5 text-center font-semibold">{t('place')}</th>
+              <th scope="col" className="pl-1 text-left font-semibold">{t('player')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.players.map((player) => (
+              <PlaceRow
+                key={player.userId}
+                player={player}
+                name={nameOf(player.userId)}
+                you={player.userId === viewerUserId ? t('you') : null}
+                openLabel={t('notDecided')}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="px-4 pt-1">
+        <Sections sections={miniCupResultSections(result, text)} />
+      </div>
+    </LeaderboardShell>
+  );
+}
+
+function PlaceRow({
+  player,
+  name,
+  you,
+  openLabel,
+}: {
+  player: MiniCupPlayerLine;
+  name: string;
+  you: string | null;
+  openLabel: string;
+}): JSX.Element {
+  const winner = player.rank === 1;
+  const cell = `flex items-center rounded-[7px] bg-surface text-text ${winner ? 'min-h-[50px] border-[1.5px]' : 'min-h-[44px]'}`;
+  const ring = winner ? { borderColor: CHAMP } : undefined;
+  return (
+    <tr data-testid={`mini-cup-place-${player.userId}`} data-winner={winner}>
+      <td className="pr-1.5 pt-1.5">
+        <span className={`${cell} justify-center font-serif text-[22px] font-medium leading-7 tabular-nums`} style={ring}>
+          {player.rank ?? (
+            <>
+              <span aria-hidden="true">{NO_PLACE}</span>
+              <span className="sr-only">{openLabel}</span>
+            </>
+          )}
+        </span>
+      </td>
+      <th scope="row" className="pt-1.5 text-left font-normal">
+        <span className={`${cell} gap-2 px-3`} style={ring}>
+          <span
+            className={`min-w-0 break-words ${winner ? 'font-serif text-lg font-medium leading-6' : 'text-[15px] font-semibold leading-5'}`}
+          >
+            {name}
+          </span>
+          {you && <span className="text-[13px] font-semibold text-primary">{you}</span>}
+        </span>
+      </th>
+    </tr>
+  );
+}
+
+function Sections({ sections }: { sections: MiniCupSection[] }): JSX.Element {
+  return (
+    <>
+      {sections.map((section) => (
+        <section key={section.id} data-testid={`mini-cup-section-${section.id}`}>
+          <h2 className="mb-1.5 mt-[18px] text-xs font-semibold tabular-nums text-muted">{section.title}</h2>
+          <div className="divide-y divide-border rounded-[14px] border border-border bg-surface">
+            {section.note && (
+              <p className="flex min-h-14 items-center px-3 py-2 text-[13px] leading-[18px] text-muted">{section.note}</p>
+            )}
+            {section.rows.map((row) => (
+              <MatchRow key={row.id} row={row} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </>
+  );
+}
+
+function MatchRow({ row }: { row: MiniCupMatchRow }): JSX.Element {
+  const t = useTranslations('miniCup');
+  const [a, b] = row.sides;
+  const name = (side: typeof a) => <span className={side.won ? 'font-semibold' : undefined}>{side.name}</span>;
+  return (
+    <div data-testid={`mini-cup-match-${row.id}`} className="flex min-h-14 flex-col justify-center px-3 py-2">
+      <span className="sr-only">{row.label}</span>
+      <div aria-hidden="true" className="flex items-center gap-2.5">
+        <span className="min-w-0 flex-1 break-words text-[15px] leading-5 text-text">
+          {name(a)} <span className="text-xs text-muted">{t('versusWord')}</span> {name(b)}
+        </span>
+        {row.result && (
+          <span className="whitespace-nowrap font-serif text-[17px] font-medium leading-6 tabular-nums text-primary">
+            {row.result}
+          </span>
+        )}
+      </div>
+      {row.why && (
+        <span aria-hidden="true" className="mt-0.5 text-[13px] leading-[18px] text-muted">
+          {row.why}
+        </span>
+      )}
+    </div>
+  );
+}

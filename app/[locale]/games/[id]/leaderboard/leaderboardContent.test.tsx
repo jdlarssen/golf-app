@@ -29,11 +29,11 @@ vi.mock('./State4View', () => ({ State4View: () => <div data-testid="best-ball-b
 
 import { renderLeaderboardContent } from './leaderboardContent';
 
-async function board(game_mode: string) {
+async function board(game_mode: string, status: GameForHole['status'] = 'finished') {
   const game: GameForHole = {
     id: 'g1',
     name: 'Lørdagsrunden',
-    status: 'finished',
+    status,
     created_by: 'creator-1',
     tournament_id: null,
     league_round_id: null,
@@ -88,12 +88,24 @@ async function board(game_mode: string) {
 }
 
 describe('renderLeaderboardContent — the last branch', () => {
-  it.each(['mini_cup', 'a_format_from_a_newer_release'])('%s: says it has no board, never best ball', async (mode) => {
-    await board(mode);
+  it('a format from a newer release says it has no board, never best ball', async () => {
+    await board('a_format_from_a_newer_release');
     expect(screen.getByTestId('unknown-format-view')).toHaveTextContent(
       noMessages.leaderboard.common.unknownFormat,
     );
     expect(screen.queryByTestId('best-ball-board')).toBeNull();
+  });
+
+  it('a minicup with a setup this build cannot read says so (#3199)', async () => {
+    await board('mini_cup');
+    expect(screen.getByTestId('unknown-format-view')).toHaveTextContent(
+      /^Nettsiden kjenner ikke dette oppsettet ennå\.$/,
+    );
+  });
+
+  it('while the round is on it also says that strokes can be entered', async () => {
+    await board('mini_cup', 'active');
+    expect(screen.getByTestId('unknown-format-view')).toHaveTextContent('Du kan fortsatt føre slag.');
   });
 
   it('best ball is still drawn there', async () => {
