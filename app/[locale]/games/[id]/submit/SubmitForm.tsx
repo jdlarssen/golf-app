@@ -7,6 +7,8 @@ import { useRouter } from '@/i18n/navigation';
 import { localDb, type QueueItemBase } from '@/lib/sync/db';
 import { isBlockingDelivery, isBlockingItem } from '@/lib/sync/queueScope';
 import { drainQueue, getLastDrainAt } from '@/lib/sync/syncWorker';
+import { BottomSheet } from '@/components/ui/BottomSheet';
+import { Button } from '@/components/ui/Button';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { SearchField } from '@/components/ui/SearchField';
 import { PICKER_VISIBLE_ROWS, pickerRows } from '@/lib/league/pickerRows';
@@ -15,6 +17,13 @@ import { TEE_SHOT_SHORT_BOX_ID } from '@/components/games/TeeShotShortBox';
 type Props = {
   submitAction: (formData: FormData) => void | Promise<void>;
   missingHoles: number;
+  /**
+   * Wolf and Bingo Bango Bongo: the holes that lack a choice, as one line
+   * (`missingChoicesLine`), and the first hole that lacks anything. The question
+   * is then a sheet with «Gå til hull 5» and «Lever likevel», which the
+   * browser's own confirm box has no room for. Omitted or null: nothing lacks.
+   */
+  missingChoices?: { text: string; gameId: string; firstHole: number } | null;
   /**
    * Every game this delivery can freeze: this round, plus a split-cup front9
    * sibling round when the player is delivering a back9 host (#1466). Queued
@@ -101,6 +110,7 @@ type Props = {
 export function SubmitForm({
   submitAction,
   missingHoles,
+  missingChoices = null,
   blockingGameIds,
   alsoFor = [],
   deliveredUserIds,
@@ -111,7 +121,12 @@ export function SubmitForm({
   leading,
 }: Props) {
   const t = useTranslations('game.submit');
+  const tChoices = useTranslations('game.missingChoices');
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [asking, setAsking] = useState(false);
+  // «Lever likevel» has answered the question for the submit it starts.
+  const answered = useRef(false);
   const [marker, setMarker] = useState<string | null>(null);
   const needsMarker = markerOptions !== undefined && marker === null;
 
@@ -180,13 +195,23 @@ export function SubmitForm({
   }, [syncing, router]);
 
   return (
+    <>
     <form
+      ref={formRef}
       action={submitAction}
       onSubmit={(event) => {
         // Never submit while strokes are still syncing — they'd be frozen out
         // — or before the queue has been read at all (#2219).
+        const wasAnswered = answered.current;
+        answered.current = false;
         if (blocked || needsMarker) {
           event.preventDefault();
+          return;
+        }
+        if (missingChoices) {
+          if (wasAnswered) return;
+          event.preventDefault();
+          setAsking(true);
           return;
         }
         // #1793: a complete card submits without a confirm — the review screen
@@ -238,6 +263,45 @@ export function SubmitForm({
       )}
       </div>
     </form>
+    {missingChoices && (
+      <BottomSheet
+        open={asking}
+        title={tChoices('askTitle')}
+        closeLabel={tChoices('close')}
+        onClose={() => setAsking(false)}
+      >
+        <div className="space-y-3 text-[15px] text-text" data-testid="missing-choices-ask">
+          {missingHoles > 0 && <p>{t('confirmMissing', { count: missingHoles })}</p>}
+          <p>{missingChoices.text}</p>
+          <p className="text-muted">{tChoices('undo')}</p>
+        </div>
+        <Button
+          type="button"
+          size="large"
+          className="w-full shrink-0"
+          onClick={() => {
+            setAsking(false);
+            router.push(`/games/${missingChoices.gameId}/holes/${missingChoices.firstHole}`);
+          }}
+        >
+          {tChoices('goToHole', { hole: missingChoices.firstHole })}
+        </Button>
+        <Button
+          type="button"
+          size="large"
+          variant="secondary"
+          className="w-full shrink-0"
+          onClick={() => {
+            setAsking(false);
+            answered.current = true;
+            formRef.current?.requestSubmit();
+          }}
+        >
+          {tChoices('deliverAnyway')}
+        </Button>
+      </BottomSheet>
+    )}
+    </>
   );
 }
 

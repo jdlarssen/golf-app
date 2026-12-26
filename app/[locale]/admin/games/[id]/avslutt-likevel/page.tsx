@@ -26,6 +26,7 @@ import { endGameMarkingWithdrawals } from './actions';
 // (`requireAdmin`), og `surface` sier bare hvor brukeren skal tilbake (#1889).
 import { remindMissingPlayers } from '../avslutt/actions';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 import { playerNameWithNicknameAfter } from '@/lib/names/playerName';
 
@@ -172,6 +173,7 @@ export default async function AvsluttLikevelPage({
       <div className="space-y-4 px-1">
         {/* #2580: who lacks tee shots; «Avslutt likevel» still ends the game. */}
         <TeeShotOrganizerNotice gameId={gameId} gameMode={game.game_mode} modeConfig={game.mode_config} className="" />
+        <MissingChoicesNote gameId={gameId} gameMode={game.game_mode} className="" />
         {error === 'roster_changed' && (
           <Banner tone="error" testId="roster-changed-banner">
             {t('rosterChanged')}

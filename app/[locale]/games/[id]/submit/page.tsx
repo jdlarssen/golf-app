@@ -17,6 +17,7 @@ import { Banner } from '@/components/ui/Banner';
 import { Kicker } from '@/components/ui/Kicker';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { submitScorecard } from './actions';
+import { missingChoicesLine } from '@/components/games/MissingChoicesNote';
 import { SubmitForm } from './SubmitForm';
 import { markerNote } from './markerNote';
 import { ParAsideInline } from '../_components/ParAsideInline';
@@ -496,6 +497,14 @@ async function ReviewBody({
 
   const playedHoles = rows.filter((r) => r.strokes != null);
   const missingHoles = rows.length - playedHoles.length;
+  // Wolf and Bingo Bango Bongo: holes without the choice the points come from.
+  const choices = await missingChoicesLine(gameId, gameMode);
+  const firstWithoutStrokes = rows.find((r) => r.strokes == null)?.hole_number ?? Infinity;
+  const missingChoices = choices && {
+    text: choices.text,
+    gameId,
+    firstHole: Math.min(choices.firstHole, firstWithoutStrokes),
+  };
   const totalBrutto = playedHoles.reduce(
     (sum, r) => sum + (r.strokes ?? 0),
     0,
@@ -514,6 +523,7 @@ async function ReviewBody({
     <SubmitForm
       submitAction={submitAction}
       missingHoles={missingHoles}
+      missingChoices={missingChoices}
       // #1370/#1466: the sync block covers every game this delivery
       // freezes — this round, and the front9 sibling when it exists.
       blockingGameIds={[

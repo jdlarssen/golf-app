@@ -2778,6 +2778,16 @@
         "flight_bound_to_team": "Laget ditt er flighten din — den kan ikke byttes."
       }
     },
+    "missingChoices": {
+      "wolfNamed": "Hull {holes} mangler Wolf-valget til {name}. Hullet gir ingen poeng.",
+      "wolf": "Hull {holes} mangler Wolf-valget. {count, plural, one {Hullet gir} other {Hullene gir}} ingen poeng.",
+      "bingo": "Hull {holes} mangler bingo, bango og bongo. {count, plural, one {Hullet gir} other {Hullene gir}} ingen poeng.",
+      "askTitle": "Levere scorekortet?",
+      "undo": "Dette kan bare angres av arrangøren.",
+      "goToHole": "Gå til hull {hole}",
+      "deliverAnyway": "Lever likevel",
+      "close": "Lukk"
+    },
     "submit": {
       "kicker": "Lever scorekort",
       "kickerSolo": "Lever ditt scorekort",
