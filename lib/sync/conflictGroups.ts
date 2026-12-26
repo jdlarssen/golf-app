@@ -19,24 +19,34 @@ function reasonOf({ teamDelivered, locked }: ConflictRecord): ConflictReason {
   return locked ? 'locked' : 'replaced';
 }
 
+/** Outside its round, how long a replaced number is told: an update must not list every old round. */
+const REPLACED_DAYS = 30;
+
+/** The reason as told outside the rounds, where a replaced number is a lost number too. Null: too old. */
+function reasonOutside(conflict: ConflictRecord): ConflictReason | null {
+  const reason = reasonOf(conflict);
+  if (reason !== 'replaced') return reason;
+  return Date.now() - Date.parse(conflict.resolvedAt) < REPLACED_DAYS * 86_400_000 ? 'locked' : null;
+}
+
 /**
- * One notice per reason. Shared by the web and app banners. From another round than
- * `gameId` (null: no round on screen) only the strokes the card did not take: the
- * player entered them, and they are gone.
+ * One notice per reason. Shared by the web and app banners. With no round on screen
+ * (`gameId` null) every number that is gone. In another round only the strokes the
+ * card did not take.
  */
 export function groupConflicts(conflicts: readonly ConflictRecord[], gameId: string | null): ConflictGroup[] {
-  const groups = new Map<string, ConflictRecord[]>();
+  const groups = new Map<string, { reason: ConflictReason; unsorted: ConflictRecord[] }>();
   for (const conflict of conflicts) {
-    const reason = reasonOf(conflict);
-    if (conflict.gameId !== gameId && reason === 'replaced') continue;
+    const reason = gameId == null ? reasonOutside(conflict) : reasonOf(conflict);
+    if (!reason || (conflict.gameId !== gameId && reason === 'replaced')) continue;
     const key = `${conflict.gameId}:${reason}`;
-    groups.set(key, [...(groups.get(key) ?? []), conflict]);
+    groups.set(key, { reason, unsorted: [...(groups.get(key)?.unsorted ?? []), conflict] });
   }
-  return [...groups.values()].map((unsorted) => {
+  return [...groups.values()].map(({ reason, unsorted }) => {
     const records = unsorted.sort((a, b) => a.holeNumber - b.holeNumber);
     return {
       gameId: records[0]!.gameId,
-      reason: reasonOf(records[0]!),
+      reason,
       holes: [...new Set(records.map((r) => r.holeNumber))],
       records,
       ids: records.map((r) => r.id),
@@ -45,12 +55,12 @@ export function groupConflicts(conflicts: readonly ConflictRecord[], gameId: str
 }
 
 /**
- * Strokes a card did not take, with the notice unread. The typed number is only
- * on this phone, so «Logg ut» counts them with the queue. The id is the hole's
- * (`scoreKey`), as in the queue.
+ * Numbers that are gone, with the notice unread. The typed number is only on this
+ * phone, so «Logg ut» counts them with the queue. The id is the hole's (`scoreKey`),
+ * as in the queue.
  */
 export function unreadLostIds(conflicts: readonly ConflictRecord[]): string[] {
-  return conflicts.filter((conflict) => reasonOf(conflict) !== 'replaced').map((conflict) => conflict.id);
+  return conflicts.filter((conflict) => reasonOutside(conflict) != null).map((conflict) => conflict.id);
 }
 
 /** #1368: a record from before the field has no `forOwnScore`, and those were always own scores. */

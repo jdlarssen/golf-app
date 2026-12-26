@@ -225,9 +225,8 @@ const NOBODY: readonly SyncPerson[] = [];
  *  - **Global** (no `gameId`) from the root layout via `GlobalSyncBannerGate`
  *    (#1391) — counts every still-retrying and quarantined stroke so stranded
  *    strokes are visible on Hjem, Innboks, Klubbhuset and Profil too. Conflict
- *    notices stay out of this mode (#1370): their copy («Hull 7: du førte …»)
- *    names no round. The exception is a stroke the card did not take,
- *    which gets the quarantine's line with a link to its round.
+ *    notices give only a count and a link to their round in this mode (#1370):
+ *    their copy («Hull 7: du førte …») names no round.
  */
 export function SyncBanner({
   gameId,
