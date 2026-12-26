@@ -31,6 +31,7 @@ export function CupGuestForm({
   team2Name,
   usesGroups,
   busy,
+  locked,
   onAdd,
 }: {
   members: readonly GroupMember[];
@@ -39,6 +40,8 @@ export function CupGuestForm({
   /** Et oppsett uten grupper viser ikke valget. */
   usesGroups: boolean;
   busy: boolean;
+  /** Lista er ikke hentet. Kom gjesten med uten at svaret gjorde det, ville et nytt trykk laget to. */
+  locked: boolean;
   /** Setningen når det ikke gikk, ellers `null`. Da er skjemaet borte. */
   onAdd: (guest: CupGuestBody) => Promise<string | null>;
 }) {
@@ -141,7 +144,7 @@ export function CupGuestForm({
           <PrimaryButton
             label={busy ? GUEST_TEXT.adding : GUEST_TEXT.add}
             onPress={() => void submit()}
-            disabled={name.trim() === '' || hcp.trim() === ''}
+            disabled={locked || name.trim() === '' || hcp.trim() === ''}
             busy={busy}
             testID="cup-guest-submit"
           />
