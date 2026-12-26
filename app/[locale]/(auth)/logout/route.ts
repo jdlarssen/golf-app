@@ -8,7 +8,9 @@ export async function POST(request: Request) {
   const scope = form?.get('scope') === 'global' ? 'global' : 'local';
   const supabase = await getServerClient();
   // On an error the session is still there: auth-js answers before it removes it.
-  const { error } = await supabase.auth.signOut({ scope });
+  // Without a session it answers without an error, and reaches no other device.
+  const reached = scope === 'local' || (await supabase.auth.getUser()).data.user !== null;
+  const { error } = reached ? await supabase.auth.signOut({ scope }) : { error: 'no session' };
   if (error) console.error('[logout] signOut failed', scope, error);
 
   // Use the request URL as the base so this works in any environment
