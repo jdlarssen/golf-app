@@ -81,6 +81,8 @@ const ROOT = join(__dirname, '..', '..');
 const DIRS = ['app', 'lib', 'native/app/src'];
 /** One of these in a gate file = it sees the deadline. */
 const DEADLINE_TOKENS = ['signup_deadline', 'isSignupClosed', 'signupClosure'];
+/** One of these in a gate file = it sees that the round is in a cup (#3174). */
+const CUP_TOKENS = ['is_round_card', 'isSignupClosed', 'signupClosure', 'CupLinks'];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -115,6 +117,15 @@ describe('signups_closed_at readers see the deadline (#2482)', () => {
       .filter(([, { kind }]) => kind === 'gate')
       .map(([file]) => file)
       .filter((file) => !DEADLINE_TOKENS.some((token) => sources[file]?.includes(token)));
+    expect(blind).toEqual([]);
+  });
+
+  // The app's own reads wait for its next part (PR 8).
+  it('every gate on the web also reads the links to a cup (#3174)', () => {
+    const blind = Object.entries(READERS)
+      .filter(([file, { kind }]) => kind === 'gate' && !file.startsWith('native/'))
+      .map(([file]) => file)
+      .filter((file) => !CUP_TOKENS.some((token) => sources[file]?.includes(token)));
     expect(blind).toEqual([]);
   });
 });

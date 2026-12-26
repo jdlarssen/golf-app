@@ -790,6 +790,32 @@ describe('getDiscoverableGames', () => {
     expect(result.openGames).toEqual([]);
   });
 
+  // #3174: the players of a cup are set in the cup, so none of the lists offer its rounds.
+  it('en runde i en cup er ikke i noen av listene, heller ikke når cupen er slettet', async () => {
+    playerRows.mockReturnValue({ data: [] });
+    requestRows.mockReturnValue({ data: [] });
+    myClubsRows.mockReturnValue({ data: [{ group_id: 'c1' }] });
+    mockGetFriendIds.mockResolvedValue(['friend1']);
+    const rounds = (over: Row = {}) =>
+      [
+        ['cup', { tournament_id: 'cup' }],
+        ['card', { is_round_card: true }],
+        ['derived', { source_game_id: 'card' }],
+        ['ordinary', { tournament_id: null, is_round_card: false, source_game_id: null }],
+      ].map(([id, links]) => visibleRow({ id, scheduled_tee_off_at: null, registration_mode: 'open', ...over, ...(links as Row) }));
+    openGamesRows.mockReturnValue({ data: rounds() });
+    friendGamesRows.mockReturnValue({ data: rounds({ created_by: 'friend1' }) });
+    clubGamesRows.mockReturnValue({ data: rounds() });
+
+    const { getDiscoverableGames } = await import('./getDiscoverableGames');
+    const result = await getDiscoverableGames('u1');
+    for (const list of [result.openGames, result.friendGames, result.clubGames]) {
+      expect(list.map((g) => g.id)).toEqual(['ordinary']);
+    }
+    // In the queries too, so the cup's rounds do not fill the 50-row window.
+    expect(isArg.mock.calls.filter((c) => c[0] === 'tournament_id')).toHaveLength(3);
+  });
+
   it('#2276: arrangøren ser ikke sitt eget åpne spill i openGames', async () => {
     playerRows.mockReturnValue({ data: [] });
     requestRows.mockReturnValue({ data: [] });

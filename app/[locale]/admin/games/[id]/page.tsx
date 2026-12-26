@@ -810,6 +810,7 @@ async function buildSections({
       shortId={game.short_id}
       signupsClosedAt={game.signups_closed_at}
       signupDeadline={game.signup_deadline}
+      cup={game}
       selfRegisteredCount={players.length}
     />
   ) : (
