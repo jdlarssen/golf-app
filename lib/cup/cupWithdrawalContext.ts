@@ -7,6 +7,7 @@ import { playerName } from '@/lib/names/playerName';
 import {
   isNotStartedCupMatch,
   isPlayOnAvailable,
+  neverPlayedMatches,
   readWithdrawalPlayOn,
   resolveCupMatchWithdrawal,
   type CupMatchWithdrawal,
@@ -69,8 +70,10 @@ export type CupWithdrawalContext = {
   player: { userId: string; name: string };
   /** `draft`/`scheduled` — kampene et trekk skriver. */
   pending: CupWithdrawalMatchView[];
-  /** `active`/`finished` — røres aldri (E3), listes som «røres ikke». */
+  /** Startet, ferdig eller aldri spilt — røres aldri (E3), listes som «røres ikke». */
   untouched: CupWithdrawalMatchView[];
+  /** #3174: av dem, kampene et trekk avgjorde for godt. En angring endrer dem ikke. */
+  decided: CupWithdrawalMatchView[];
 };
 
 type GameRow = {
@@ -78,6 +81,7 @@ type GameRow = {
   status: 'draft' | 'scheduled' | 'active' | 'finished';
   game_mode: string;
   mode_config: unknown;
+  is_round_card: boolean;
   source_game_id: string | null;
   tournament_match_label: string | null;
   scheduled_tee_off_at: string | null;
@@ -124,21 +128,22 @@ export async function loadCupWithdrawalContext(args: {
   const { data: gameRows, error: gErr } = await admin
     .from('games')
     .select(
-      'id, status, game_mode, mode_config, source_game_id, tournament_match_label, scheduled_tee_off_at, created_at',
+      'id, status, game_mode, mode_config, is_round_card, source_game_id, tournament_match_label, scheduled_tee_off_at, created_at',
     )
     .eq('tournament_id', tournamentId)
-    // #3174: rundekortet er ingen kamp. Trekket skrives på det også, men siden
-    // viser bare kampene.
-    .eq('is_round_card', false)
     .order('created_at', { ascending: true });
   if (gErr) throw gErr;
-  const games = (gameRows ?? []) as GameRow[];
+  const rounds = (gameRows ?? []) as GameRow[];
+  // #3174: rundekortet er ingen kamp. Trekket skrives på det også, men siden
+  // viser bare kampene.
+  const games = rounds.filter((game) => !game.is_round_card);
   if (games.length === 0) {
     return {
       tournament: tournament as CupWithdrawalContext['tournament'],
       player: { userId, name: unknownLabel },
       pending: [],
       untouched: [],
+      decided: [],
     };
   }
 
@@ -171,6 +176,7 @@ export async function loadCupWithdrawalContext(args: {
 
   const pending: CupWithdrawalMatchView[] = [];
   const untouched: CupWithdrawalMatchView[] = [];
+  const neverPlayed = neverPlayedMatches(rounds);
   let myName = unknownLabel;
 
   for (const game of games) {
@@ -223,7 +229,7 @@ export async function loadCupWithdrawalContext(args: {
     };
 
     // E3: startede og ferdige kamper røres aldri av et trekk.
-    if (isNotStartedCupMatch(game.status)) pending.push(view);
+    if (isNotStartedCupMatch(game.status) && !neverPlayed.has(game.id)) pending.push(view);
     else untouched.push(view);
   }
 
@@ -232,5 +238,6 @@ export async function loadCupWithdrawalContext(args: {
     player: { userId, name: myName },
     pending,
     untouched,
+    decided: untouched.filter((match) => match.alreadyWithdrawn && neverPlayed.has(match.gameId)),
   };
 }

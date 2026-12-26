@@ -82,10 +82,10 @@ export type CupMatchEntryInput = {
   /** Fra `computeSubmissionStatusByGame` (#1488 K4 — avledet arver host). */
   submission: MatchSubmissionStatus;
   /**
-   * #3174: spillet kampen leser slagene fra, er ferdig. Da er det ingen igjen til
-   * å spille en kamp som ikke har startet, og arrangørens valg er borte.
+   * #3174: kampen har ikke startet, og blir aldri spilt (`neverPlayedMatches`).
+   * Da er arrangørens valg borte.
    */
-  sourceFinished?: boolean;
+  neverPlayed?: boolean;
   unknownLabel: string;
 };
 
@@ -192,7 +192,7 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
   // #1967: the rule lives in `isPlayOnChoicePending`, so the waiting room asks
   // exactly the same question.
   const playOnChoicePending =
-    !input.sourceFinished && isPlayOnChoicePending(ruleInput, game.mode_config);
+    !input.neverPlayed && isPlayOnChoicePending(ruleInput, game.mode_config);
 
   // Kampen SKAL spilles, men står én mot to fordi arrangøren valgte det (E4).
   // Kortet må si hvorfor — ellers ser en fourball med tre navn ut som en feil.
@@ -291,7 +291,7 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
       winPoints: game.cup_win_points ?? null,
       tiePoints: game.cup_tie_points ?? null,
       isRoundCard: game.is_round_card ?? false,
-      cardFinished: input.sourceFinished ?? false,
+      neverPlayed: input.neverPlayed ?? false,
     },
     performance: buildPerformanceGame(input, holes),
   };

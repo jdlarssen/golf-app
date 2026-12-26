@@ -218,6 +218,7 @@ export async function CupManagement({
     player_withdrawn: t('manage.statusMessages.player_withdrawn'),
     player_withdrawn_partial: t('manage.statusMessages.player_withdrawn_partial'),
     withdrawal_undone: t('manage.statusMessages.withdrawal_undone'),
+    withdrawal_undone_partial: t('manage.statusMessages.withdrawal_undone_partial'),
     play_on_saved: t('manage.statusMessages.play_on_saved'),
   };
   const errorMessage = errorCode ? errorMessageMap[errorCode] : undefined;

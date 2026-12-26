@@ -299,3 +299,18 @@ describe('validateMatchSwap — the player swapped in belongs to the other team'
     });
   });
 });
+
+// #3174: trekket er angret, men best ballen er avgjort og blir stående.
+describe('validateMatchSwap: en kamp i bunten blir aldri spilt', () => {
+  const bundle = (neverPlayed: boolean): SwapBundleGame[] => [
+    { gameId: 'best', status: 'scheduled', playerIds: ['a1', 'a2', 'b1', 'b2'], withdrawnPlayerIds: ['a1'], neverPlayed },
+    { gameId: 'mine', status: 'scheduled', playerIds: ['a1', 'b1'] },
+  ];
+  it.each([
+    ['aldri spilt: bare singelen skrives', true, {}, { ok: true, gameIds: ['mine'] }],
+    ['kan ennå spilles: trekket sperrer', false, {}, { ok: false, error: 'match_has_withdrawal' }],
+    ['den som bare står i den avgjorte kampen, kan ikke byttes ut', true, { outUserId: 'a2' }, { ok: false, error: 'player_not_in_match' }],
+  ] as const)('%s', (_what, neverPlayed, over, expected) => {
+    expect(validateMatchSwap(input({ bundle: bundle(neverPlayed), ...over }))).toEqual(expected);
+  });
+});
