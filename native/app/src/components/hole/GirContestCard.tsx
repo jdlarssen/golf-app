@@ -11,7 +11,7 @@
 // Arrangøren taster fortsatt cupens GIR-tellere selv; innmeldingene står bare
 // ved siden av (del E).
 import { useEffect, useRef, useState } from 'react';
-import { failedAsHit, startChoiceSave, unsavedError } from '../../../../../lib/choices/unsavedChoices';
+import { failedHit, startChoiceSave, unsavedError } from '../../../../../lib/choices/unsavedChoices';
 import type { HoleContest } from '../../../../../lib/games/sideContest';
 import { recordGirClaims, type GirClaim } from '../../data/sideClaims';
 import {
@@ -161,14 +161,15 @@ export function GirContestCard({
     subtitle = contestPointsLine(contest);
   }
 
-  const save = (userIds: readonly string[], hit: boolean) => {
+  /** `retryAs`: hva neste trykk på ballen skal si om dette feiler. Bare for ett trykk på én ball. */
+  const save = (userIds: readonly string[], hit: boolean, retryAs?: boolean) => {
     const mySave = ++latest.current;
     setPending((prev) => {
       const next = new Map(prev);
       for (const userId of userIds) next.set(userId, { hit, save: mySave, holdUntil: null });
       return next;
     });
-    const unsaved = startChoiceSave({ gameId, holeNumber, keys: girKeys(userIds), what: contestTitle('gir'), hit });
+    const unsaved = startChoiceSave({ gameId, holeNumber, keys: girKeys(userIds), what: contestTitle('gir'), hit: retryAs });
     chain.current = chain.current.then(async () => {
       const result = await recordGirClaims({ gameId, holeNumber, userIds, hit });
       if (result.ok) unsaved.saved();
@@ -199,8 +200,9 @@ export function GirContestCard({
 
   const toggle = (ball: GirBallLine) => {
     if (!online || !loaded) return;
-    // Feilet «truffet», sendes «truffet» på nytt, uansett hva skjermen viser nå.
-    save(ball.userIds, failedAsHit(unsavedChoices, gameId, holeNumber, girKeys(ball.userIds)) || !ballHit(ball));
+    // Et trykk som feilet, sier det samme på nytt, uansett hva skjermen viser nå.
+    const hit = failedHit(unsavedChoices, gameId, holeNumber, girKeys(ball.userIds)) ?? !ballHit(ball);
+    save(ball.userIds, hit, hit);
   };
 
   const noneHit = () => {

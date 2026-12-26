@@ -13,6 +13,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useUnsavedChoices } from '@/hooks/useUnsavedChoices';
+import { unsavedError } from '@/lib/choices/unsavedChoices';
 import { readWolfChoices } from '@/lib/wolf/readWolfChoices';
 import {
   applyWolfLocalSave,
@@ -83,6 +85,8 @@ export type WolfHoleState = {
    * mens runden pågår, som i databasen (0249). Null ellers.
    */
   onChange: (() => void) | null;
+  /** Det siste valget mitt ble ikke lagret, og vinduet som sier hvorfor, er lukket. */
+  unsaved: boolean;
 };
 
 export function useWolfHole(args: {
@@ -242,6 +246,9 @@ export function useWolfHole(args: {
     iAmWolfForHole && currentHoleWolfChoice !== undefined && gameStatus === 'active';
   const modalOpen = (shouldShowModal && !modalDismissed) || (canChange && changing);
 
+  const unsaved =
+    unsavedError(useUnsavedChoices(), gameId, currentHole, (key) => key === 'wolf') !== null && !modalOpen;
+
   // Wolf-badge tekst — vises over score-card-listen for å gi flighten
   // raskt overblikk over hvem som er Wolf og hva valget ble.
   const wolfBadgePlayerName = wolfPlayerName(wolfPlayers, wolfUserIdForHole);
@@ -349,5 +356,6 @@ export function useWolfHole(args: {
     flowLine,
     modal,
     onChange: canChange ? () => setChanging(true) : null,
+    unsaved,
   };
 }

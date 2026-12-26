@@ -402,14 +402,31 @@ describe('GirContestEntry', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('a tap that failed to take the hit away is sent as «missed» again', async () => {
+  it.each([
+    ['', false],
+    [', also when a flight-mate has taken it away in the meantime', true],
+  ])('a tap that failed to take the hit away is sent as «missed» again%s', async (_, mateToo) => {
     writeGirAs('tore', { holeNumber: 5, userIds: ['marte'], hit: true });
     await renderLoaded();
     await click(ID);
     server.rejectWrites = 1;
     await click(`${ID}-line-marte`);
+    if (mateToo) {
+      writeGirAs('tore', { holeNumber: 5, userIds: ['marte'], hit: false });
+      await act(async () => harness.poll());
+    }
     await click(`${ID}-line-marte`);
     expect(hits()).toEqual([false, false]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('after «Ingen traff greenen» failed, a tap on a name still means «hit»', async () => {
+    await renderLoaded();
+    await click(ID);
+    server.rejectWrites = 1;
+    await click(`${ID}-line-none`);
+    await click(`${ID}-line-marte`);
+    expect(hits()).toEqual([false, true]);
   });
 
   it('offline the row keeps the reason it is locked after «Ikke lagret»', async () => {
