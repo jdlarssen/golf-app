@@ -224,3 +224,9 @@ export function useGivenUpTeeShotCount(gameId: string): number | undefined {
   if (items === undefined) return undefined;
   return items.filter((item) => item.abandonedAt != null && belongsToGame(item.teeShotId, gameId)).length;
 }
+
+/** Live-query #7 — #3209: the same count for the game's strokes. */
+export function useGivenUpStrokeCount(gameId: string): number | undefined {
+  const items = useLiveQuery(() => localDb.syncQueue.toArray(), []);
+  return items?.filter((item) => item.abandonedAt != null && belongsToGame(item.scoreId, gameId)).length;
+}

@@ -17,11 +17,17 @@ vi.mock('./holeLiveQueries', () => ({
   // choices the sync gave up (none).
   useTeamTeeShots: vi.fn(() => []),
   useGivenUpTeeShotCount: vi.fn(() => 0),
+  useGivenUpStrokeCount: vi.fn(() => 0),
 }));
 
 // #1611: the hole seed now goes through the shared server->local merge, which
 // runs inside a real Dexie transaction. Mocked at the module boundary like
 // writeScore — the merge's own semantics are covered by mergeServerScore.test.ts.
+const refreshMock = vi.hoisted(() => vi.fn());
+vi.mock('@/i18n/navigation', () => ({
+  Link: 'a',
+  useRouter: () => ({ refresh: refreshMock, push: vi.fn(), replace: vi.fn() }),
+}));
 vi.mock('@/lib/sync/mergeServerScore', () => ({
   mergeServerScore: vi.fn().mockResolvedValue('applied'),
 }));
@@ -96,6 +102,7 @@ import { writeScore } from '@/lib/sync/writeScore';
 import { drainQueue } from '@/lib/sync/syncWorker';
 import { HoleClient, type HoleClientProps, ONBOARDING_KEY } from './HoleClient';
 import {
+  useGivenUpStrokeCount,
   useHoleCards,
   useMyScoredHoles,
   usePendingSyncCount,
@@ -1272,11 +1279,29 @@ describe('HoleClient — Byttelag (#3209)', () => {
   });
 
   it('closes the entry when the setup is unknown', () => {
-    render(<HoleClient {...props({ mixedRound: { setup: 'unknown' } })} />);
+    localStorage.removeItem(ONBOARDING_KEY);
+    render(<HoleClient {...props({ currentHole: 1, mixedRound: { setup: 'unknown' } })} />);
+    expect(screen.queryByText(/Prøv dette/)).toBeNull();
     expect(screen.getByTestId('mini-cup-line')).toHaveTextContent('Nettsiden kjenner ikke dette oppsettet ennå');
     expect(screen.getByRole('button', { name: 'Tast inn scoren din' })).toBeDisabled();
     fireEvent.click(screen.getAllByTestId('flight-row')[0]);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Who has withdrawn comes with the page, and a refused stroke is how the hole
+  // page learns that somebody has.
+  it.each([
+    ['Byttelag, 0 → 1', () => props({ mixedRound: mixedRound(1) }), 0, 1],
+    ['Byttelag, given up before the page opened', () => props({ mixedRound: mixedRound(1) }), 1, 0],
+    ['stroke play, 0 → 1', () => baseProps(), 0, 0],
+  ])('%s: the page is read again when the sync gives up a stroke', (_what, make, before, times) => {
+    vi.mocked(useGivenUpStrokeCount).mockReturnValue(before);
+    const { rerender } = render(<HoleClient {...make()} />);
+    vi.mocked(useGivenUpStrokeCount).mockReturnValue(1);
+    rerender(<HoleClient {...make()} />);
+    rerender(<HoleClient {...make()} />);
+    expect(refreshMock).toHaveBeenCalledTimes(times);
+    vi.mocked(useGivenUpStrokeCount).mockReturnValue(0);
   });
 
   it.each([
