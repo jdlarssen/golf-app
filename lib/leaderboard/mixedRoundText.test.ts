@@ -322,6 +322,24 @@ describe('the hint about a missing score', () => {
   });
 });
 
+describe('the hint when the one without a score has withdrawn', () => {
+  // Even entered hole 5–12 and withdrew, so nobody can enter the score.
+  const hint = (setup: MixedRoundPart[], holeNumber: number, line: Line) =>
+    mixedRoundMissingScoreHint(
+      play(setup, { [holeNumber]: line, 12: LEVEL }, { withdrawn: ['e'], config: { withdrawal: 'stop' } }),
+      { t, userId: 's', holeNumber, hasScore: (id) => line[IDS.indexOf(id as Id)] !== null },
+    );
+  const meetsEven = [singles(1, 18, { pairing: '14-23' })];
+
+  it.each<[string, MixedRoundPart[], number, Line, boolean]>([
+    ['all against all: the three others have a score', [all(1, 18)], 4, [4, 4, 4, null], false],
+    ['singles: you have a score', meetsEven, 11, [4, 4, 4, null], false],
+    ['Tuva is still in and lacks one too', [all(1, 18)], 4, [4, 4, null, null], true],
+  ])('%s', (_name, setup, holeNumber, line, said) => {
+    expect(hint(setup, holeNumber, line) !== null).toBe(said);
+  });
+});
+
 describe('the Home card', () => {
   const home = (result: MixedRoundResult, userId: Id, words = t) => mixedRoundHomeLine(result, { t: words, userId });
 
