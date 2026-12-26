@@ -437,6 +437,13 @@ describe('when a player withdraws', () => {
     expect(pointsOf(play(parts, card, { ...rule, ...EVEN }))).toStrictEqual([0, 0, 1, 1]);
   });
 
+  it('shares in nothing after their last score: only the partner gets holes 9 and 10', () => {
+    // Even has a score on hole 8, picked up on hole 9 and withdrew.
+    const parts = [bestBall(1, 18)];
+    const card = { 8: won(3), 9: [4, 4, 3, null], 10: [4, 4, 3, null] };
+    expect(pointsOf(play(parts, card, { ...PLAY_ON, ...EVEN }))).toStrictEqual([0, 0, 3, 1]);
+  });
+
   it('has no place, stands last, and does not take a place from the others', () => {
     // Even leads with 2 points.
     const { players } = play(around(all(1, 9)), { 1: won(4), 2: won(4), 3: won(2) }, EVEN);
@@ -616,6 +623,91 @@ describe('when a player withdraws', () => {
     };
     expect(pointsOf(play(parts, card, { ...PLAY_ON, ...EVEN }))).toStrictEqual([3, 0, 0, 0]);
     expect(pointsOf(play(parts, card))).toStrictEqual([1, 0, 0, 0]);
+  });
+});
+
+describe('points that are won stand when players withdraw', () => {
+  /** The same «random» numbers every time (mulberry32), so a failure can be run again. */
+  function numbersFrom(seed: number) {
+    let state = seed;
+    const next = () => {
+      state = (state + 0x6d2b79f5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+    };
+    const int = (min: number, max: number) => min + Math.floor(next() * (max - min + 1));
+    const pick = <T,>(options: readonly T[]): T => options[int(0, options.length - 1)];
+    return { next, int, pick };
+  }
+
+  /** A valid setup, and a card played to hole `last`, where every withdrawn player has a score. */
+  function randomRound(seed: number) {
+    const { next, int, pick } = numbersFrom(seed);
+    const parts: MixedRoundPart[] = [];
+    for (let from = 1; from <= 18; ) {
+      const to = Math.min(18, from + int(0, 8));
+      const per = from === to ? 'hole' : pick(['hole', 'part'] as const);
+      const fields = { per, points: int(1, 5), pairing: pick(['12-34', '13-24', '14-23'] as const) };
+      const ties = per === 'hole' && from < to ? ['none', 'half', 'carry'] : ['none', 'half'];
+      parts.push(
+        pick([
+          bestBall(from, to, fields),
+          singles(from, to, { ...fields, tie: pick(['none', 'half']) }),
+          { from, to, game: 'all', per, points: fields.points, tie: pick(ties) } as MixedRoundPart,
+        ]),
+      );
+      from = to + 1;
+    }
+    const withdrawn = NAMES.filter(() => next() < 0.35);
+    const last = int(1, 18);
+    const card: Card = {};
+    for (let hole = 1; hole <= last; hole++) {
+      card[hole] = NAMES.map((name) =>
+        (hole === last && withdrawn.includes(name)) || next() > 0.2 ? int(3, 6) : null,
+      );
+    }
+    const players = PLAYERS.map((p) => ({ ...p, courseHandicap: int(-3, 36) }));
+    return { parts, card, withdrawn, players };
+  }
+
+  it.each([['play on', PLAY_ON], ['no points', STOP]])('over 1500 rounds, with «%s»', (_name, { config }) => {
+    let exceptions = 0;
+    for (let seed = 1; seed <= 1500; seed++) {
+      const { parts, card, withdrawn, players } = randomRound(seed);
+      const before = play(parts, card, { config, players });
+      expect(before.setup).toBe('known');
+      const after = play(parts, card, { config, players, withdrawn });
+
+      const lost = NAMES.flatMap((name) => [
+        ...before.holes
+          .filter((hole, i) => after.holes[i].points[name] < hole.points[name])
+          .map((hole) => ({ seed, name, hole: hole.holeNumber })),
+        ...before.parts
+          .filter((line, i) => after.parts[i].points[name] < line.points[name])
+          .filter(({ part, points }) => {
+            // The one exception, from the contract: half the points of a level part
+            // are not kept by a withdrawn player who has not won a hole in it.
+            const wonAHole = before.holes.some(
+              (hole) =>
+                hole.partIndex === parts.indexOf(part) &&
+                hole.matches.some(
+                  ({ sides, contest }) => contest.status === 'won' && sides[contest.side].includes(name),
+                ),
+            );
+            const isException =
+              part.per === 'part' &&
+              points[name] === part.points / 2 &&
+              withdrawn.includes(name) &&
+              !wonAHole;
+            if (isException) exceptions += 1;
+            return !isException;
+          })
+          .map((line) => ({ seed, name, part: line.part.from })),
+      ]);
+      expect(lost).toStrictEqual([]);
+    }
+    expect(exceptions).toBeGreaterThan(0);
   });
 });
 
