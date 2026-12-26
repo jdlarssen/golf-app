@@ -69,9 +69,24 @@ export type CupRoster = {
 export type CupRosterGame = {
   status: 'draft' | 'scheduled' | 'active' | 'finished';
   players: readonly CupNamedPlayerRow[];
-  /** `neverPlayedMatches`: et trekk her sier ikke at spilleren er ute av cupen. */
+  /** `neverPlayedMatches`: et trekk her står også etter at det er angret. */
   neverPlayed?: boolean;
+  startedAt?: string | null;
 };
+
+/**
+ * #3174: er trekket fra en kamp som aldri blir spilt, angret? En angring lar
+ * raden stå, men spilleren har da en kamp uten trekk som ikke har startet, eller
+ * som startet etter trekket.
+ */
+function wasUndone(games: ReadonlyArray<CupRosterGame>, userId: string, withdrawnAt: string): boolean {
+  return games.some(
+    (g) =>
+      g.neverPlayed !== true &&
+      (isNotStartedCupMatch(g.status) || (g.startedAt != null && Date.parse(g.startedAt) > Date.parse(withdrawnAt))) &&
+      g.players.some((p) => p.user_id === userId && p.withdrawn_at == null),
+  );
+}
 
 function preferredName(
   p: { name: string | null; nickname: string | null } | null,
@@ -123,7 +138,7 @@ export function buildCupRoster(
     // Samme grense som `withdrawalActions` og `cupWithdrawalContext` trekker
     // (#1964, `isNotStartedCupMatch`): en kamp som er i gang eller ferdigspilt
     // er ikke lenger noe å trekke seg fra.
-    const notStarted = isNotStartedCupMatch(g.status) && g.neverPlayed !== true;
+    const notStarted = isNotStartedCupMatch(g.status);
     for (const p of g.players) {
       if (p.team_number === 1 && !team1Map.has(p.user_id)) {
         team1Map.set(p.user_id, toRosterPlayer(p));
@@ -134,7 +149,11 @@ export function buildCupRoster(
       // #1814: «Trukket» settes av enhver trukket rad i en kamp som ennå ikke
       // har startet — ikke bare det første treffet over; den første kampen i
       // rekkefølgen kan godt være en hen alt har spilt.
-      if (notStarted && p.withdrawn_at != null) {
+      if (
+        notStarted &&
+        p.withdrawn_at != null &&
+        !(g.neverPlayed === true && wasUndone(gamesInOrder, p.user_id, p.withdrawn_at))
+      ) {
         const row =
           p.team_number === 1
             ? team1Map.get(p.user_id)
