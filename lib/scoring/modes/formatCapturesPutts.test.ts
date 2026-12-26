@@ -34,6 +34,7 @@ const ALL_MODES: GameMode[] = [
   'shamble',
   'patsome',
   'gruesome_matchplay',
+  'mini_cup',
 ];
 
 describe('formatCapturesPutts', () => {

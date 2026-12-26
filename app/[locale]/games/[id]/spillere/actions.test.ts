@@ -186,7 +186,7 @@ describe('removePlayerFromGame', () => {
 
   it('aktivt spill → roster_locked uten DELETE', async () => {
     serverMock = buildSupabaseMock([
-      { data: { status: 'active', tournament_id: null }, error: null },
+      { data: { status: 'active', tournament_id: null, game_mode: 'best_ball' }, error: null },
     ]);
 
     const url = await runRemove();
@@ -204,6 +204,27 @@ describe('removePlayerFromGame', () => {
     const url = await runRemove();
 
     expect(url).toBe(`/games/${GAME_ID}/spillere?error=db_players`);
+    expect(revalidateTagMock).not.toHaveBeenCalled();
+  });
+
+  // #3199: the round started between the read and the delete. The organiser's
+  // delete then hits 0 rows (0251); a global admin meets the trigger in 0282. A
+  // format without withdrawals gets the sentence that does not advise one.
+  it.each([
+    ['best_ball', false, `/games/${GAME_ID}/spillere?error=roster_locked`],
+    ['mini_cup', false, `/games/${GAME_ID}/spillere?error=game_locked`],
+    ['mini_cup', true, `/admin/games/${GAME_ID}?error=game_locked`],
+  ])('%s som startet i mellomtiden, admin: %s → %s', async (game_mode, admin, url) => {
+    isAdmin = admin;
+    serverMock = buildSupabaseMock([
+      { data: { status: 'scheduled', tournament_id: null, game_mode }, error: null },
+      admin
+        ? { data: null, error: { code: 'P0001', message: 'mini_cup_roster_locked' } }
+        : { data: [], error: null },
+      { data: { status: 'active' }, error: null },
+    ]);
+
+    expect(await runRemove()).toBe(url);
     expect(revalidateTagMock).not.toHaveBeenCalled();
   });
 });

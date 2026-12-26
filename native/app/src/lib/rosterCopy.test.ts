@@ -67,6 +67,8 @@ const ROSTER_REASON_MAP = {
   'no-web-base-url': null,
   'not-found': null,
   'roster-locked': null,
+  'game-locked': null,
+  'game-finished': null,
   // Webbens ordlyd bor i `game.players.errorMessages`, ikke i
   // `admin.game.errors` — egen særtest under (#1937).
   'cup-roster-locked': null,
@@ -179,6 +181,13 @@ describe('describeRosterFailure', () => {
     },
   );
 
+  it.each([
+    ['game-locked', 'game_locked'],
+    ['game-finished', 'game_finished'],
+  ] as const)('bruker webbens ordlyd for «%s» (#3199)', (reason, key) => {
+    expect(describeRosterFailure(reason)).toBe(source.game.players.errorMessages[key]);
+  });
+
   it('bruker webbens ordlyd for «cup-roster-locked» (#1937)', () => {
     expect(describeRosterFailure('cup-roster-locked')).toBe(
       source.game.players.errorMessages.cup_roster_locked,
@@ -225,6 +234,7 @@ describe('describeStartRefusal', () => {
     ['wolf', 2, 'rotation_player_count_wolf'],
     ['round_robin', 3, 'rotation_player_count_round_robin'],
     ['acey_deucey', 3, 'rotation_player_count_acey_deucey'],
+    ['mini_cup', 3, 'rotation_player_count_mini_cup'],
     ['nines', 2, 'rotation_player_count_nines'],
     ['nassau', 1, 'rotation_player_count_nassau'],
     ['skins', 1, 'rotation_player_count_skins'],
@@ -404,7 +414,9 @@ describe('PLAYER_WITHDRAW', () => {
     expect(describePlayerWithdrawFailure('captain_has_team')).toBe(
       source.game.withdraw.captainHasTeamBody,
     );
-    for (const reason of ['withdraw_failed', 'game_locked', 'not_registered', 'not_found', 'withdrawn_by_other'] as const) {
+    // #3199: runden har startet, og da hjelper det ikke å prøve igjen.
+    expect(describePlayerWithdrawFailure('game_locked')).toBe(source.game.withdraw.errors.game_locked);
+    for (const reason of ['withdraw_failed', 'not_registered', 'not_found', 'withdrawn_by_other'] as const) {
       expect(describePlayerWithdrawFailure(reason)).toBe(source.game.withdraw.errors.withdraw_failed);
     }
     // Det appen alene kan møte (ingen nett, ingen sesjon), har ingen webbtekst.

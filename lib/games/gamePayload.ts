@@ -39,6 +39,14 @@ import {
   validateTeamCardName,
   type TeamNames,
 } from './teamNames';
+import {
+  MINI_CUP_DEFAULT_TIE,
+  MINI_CUP_PAIRINGS,
+  MINI_CUP_TIE_RULES,
+  buildMiniCupConfig,
+  isMiniCupSeat,
+  seatMiniCupPlayers,
+} from './miniCup';
 import { START_COUNT_RANGES, type StartCountMode } from './startPlayerCount';
 import {
   gameModeSupportsTeams,
@@ -251,7 +259,10 @@ export type GameValidationErrorCode =
   | 'registration_cap_below_held'
   // #2479: a team's name on a team card outside 3-40 characters.
   | 'team_name_too_short'
-  | 'team_name_too_long';
+  | 'team_name_too_long'
+  // #3199: a minicup sent with hidden standings. The players need to know who
+  // plays the final when they stand on hole 10.
+  | 'mini_cup_hidden_standings';
 
 export type ParsedPayload = {
   name: string;
@@ -568,7 +579,8 @@ function parseGameMode(formData: FormData): GameMode | null {
     raw === 'acey_deucey' ||
     raw === 'shamble' ||
     raw === 'patsome' ||
-    raw === 'gruesome_matchplay'
+    raw === 'gruesome_matchplay' ||
+    raw === 'mini_cup'
   )
     return raw;
   return null;
@@ -2430,6 +2442,84 @@ function validatePatsome(
   };
 }
 
+/**
+ * Minicup (#3199): four players in two semifinals and two finals on one card.
+ *
+ * The setup lives in `lib/games/miniCup.ts`; the form only sends the choices:
+ *  - `mini_cup_pairing`: who meets in the semifinals (`MINI_CUP_PAIRINGS`)
+ *  - `mini_cup_tie`: what decides a match that ends all square
+ *  - `player_${i}_team`: the seat, 1–4
+ * A choice that is not sent gets the default; one we do not know is refused.
+ * Seats that are not sent are filled in the order of the list, which at create
+ * is the organiser's. An edit leaves them free (`sentMiniCupSeats`).
+ *
+ * Unlike Wolf and Round Robin the seats are the organiser's, so they are saved
+ * here and not drawn at start. A publish with an optional roster runs as
+ * 'draft', and the start seats whoever joined later.
+ */
+function validateMiniCup(
+  formData: FormData,
+  mode: PayloadMode,
+): ModeValidationResult {
+  const pairing = parseChoice(formData, 'mini_cup_pairing', MINI_CUP_PAIRINGS, MINI_CUP_PAIRINGS[0]);
+  const tie = parseChoice(formData, 'mini_cup_tie', MINI_CUP_TIE_RULES, MINI_CUP_DEFAULT_TIE);
+  if (pairing === null || tie === null) {
+    return { ok: false, errorCode: 'unsupported_mode_size_combo' };
+  }
+  if (String(formData.get('score_visibility') ?? '').trim() === 'reveal') {
+    return { ok: false, errorCode: 'mini_cup_hidden_standings' };
+  }
+
+  const playersResult = parseSoloPlayers(formData, FIXED_COUNT_SLOTS);
+  if (!playersResult.ok) return playersResult;
+
+  const seatByUser = sentMiniCupSeats(formData);
+  const seats = [...seatByUser.values()];
+  if (!seats.every(isMiniCupSeat) || new Set(seats).size !== seats.length) {
+    return { ok: false, errorCode: 'bad_team' };
+  }
+
+  if (mode === 'publish') {
+    const countError = startCountError('mini_cup', playersResult.players.length);
+    if (countError) return { ok: false, errorCode: countError };
+  }
+
+  return {
+    ok: true,
+    players: seatMiniCupPlayers(
+      playersResult.players.map((p) => ({ ...p, team_number: seatByUser.get(p.user_id) ?? null })),
+    ),
+    mode_config: buildMiniCupConfig({ pairing, tie }),
+  };
+}
+
+/**
+ * The seats the form sends, by player: the organiser's own draw. An edit saves
+ * these only and leaves the free seats to the start, which gives them out in one
+ * order (`miniCupSeatWrites`).
+ */
+export function sentMiniCupSeats(formData: FormData): Map<string, number> {
+  const seats = new Map<string, number>();
+  for (let i = 0; i < FIXED_COUNT_SLOTS; i++) {
+    const userId = String(formData.get(`player_${i}_id`) ?? '').trim();
+    const seat = String(formData.get(`player_${i}_team`) ?? '').trim();
+    if (userId && seat !== '') seats.set(userId, Number(seat));
+  }
+  return seats;
+}
+
+/** A choice from a closed list: the default when it is not sent, `null` when it is unknown. */
+function parseChoice<T extends string>(
+  formData: FormData,
+  formKey: string,
+  choices: readonly T[],
+  fallback: T,
+): T | null {
+  const raw = String(formData.get(formKey) ?? '').trim();
+  if (raw === '') return fallback;
+  return choices.find((choice) => choice === raw) ?? null;
+}
+
 const modeValidators: Record<
   GameMode,
   (formData: FormData, mode: PayloadMode) => ModeValidationResult
@@ -2456,6 +2546,7 @@ const modeValidators: Record<
   acey_deucey: validateAceyDeucey,
   shamble: validateShamble,
   patsome: validatePatsome,
+  mini_cup: validateMiniCup,
 };
 
 /**

@@ -5,6 +5,7 @@ import {
   stampNewGameModeConfig,
   stampNewMatchConfig,
 } from './modeConfigEdit';
+import { buildMiniCupConfig } from './miniCup';
 import type { GameModeConfig } from '@/lib/scoring/modes/types';
 
 /**
@@ -412,5 +413,26 @@ describe('carryPreservedModeConfigKeys (#3002)', () => {
   it('et spill uten nøklene får dem aldri fra en redigering uten feltene', () => {
     expect(editedModeConfig(texas(), texas())).toEqual(texas());
     expect(editedModeConfig(patsome(), patsome())).toEqual(patsome());
+  });
+});
+
+describe('mini_cup (#3199)', () => {
+  const stamps = { match_strokes: 'difference', par_strokes: 'difference' } as const;
+
+  it('a new minicup gives strokes and par like a new singles match', () => {
+    expect(stampNewGameModeConfig(buildMiniCupConfig())).toEqual({ ...buildMiniCupConfig(), ...stamps });
+  });
+
+  // The form posts the draw and the tie rule (the web as hidden fields), so a
+  // change made there wins; only the stamps are carried.
+  it('an edit saves the draw and the tie rule it was sent, with the stamps', () => {
+    const stored = { ...buildMiniCupConfig({ pairing: '14-23' }), ...stamps };
+    const sent = buildMiniCupConfig({ pairing: '13-24', tie: 'fewest_strokes' });
+    expect(editedModeConfig(stored, sent)).toEqual({ ...sent, ...stamps });
+  });
+
+  it('a draft that switches to minicup is stamped', () => {
+    const stableford = { kind: 'stableford', team_size: 1, points_table: 'standard' } as GameModeConfig;
+    expect(editedModeConfig(stableford, buildMiniCupConfig())).toEqual({ ...buildMiniCupConfig(), ...stamps });
   });
 });

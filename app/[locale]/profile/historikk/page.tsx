@@ -9,7 +9,7 @@ import { Card } from '@/components/ui/Card';
 import { formatShortDayMonthLocale, formatNumber } from '@/lib/i18n/format';
 import { formatDisplayLabelKey } from '@/lib/games/formatLabel';
 import { finishedResultBadge } from '@/lib/games/finishedResultBadge';
-import { computeRoundScore } from '@/lib/games/roundScore';
+import { computeRoundScore, strokesBelongToMatches } from '@/lib/games/roundScore';
 import { GameHistoryRow } from '@/components/stats/GameHistoryRow';
 import {
   buildScoringTrend,
@@ -321,7 +321,7 @@ export default async function HistorikkPage() {
     const holeCount = gameScores.length;
     const { brutto: bruttoSum, netto: nettoSum } = computeRoundScore(
       hasOwnRoundTotal(cardModeOf(game.game_mode, game.mode_config)) ? gameScores.map((s) => s.strokes) : [],
-      game.course_handicap,
+      strokesBelongToMatches(cardModeOf(game.game_mode, game.mode_config)) ? null : game.course_handicap,
     );
     return { ...game, bruttoSum, nettoSum, holeCount };
   });

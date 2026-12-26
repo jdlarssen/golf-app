@@ -3,7 +3,11 @@
 import { getLocale } from 'next-intl/server';
 import { redirect } from '@/i18n/navigation';
 import { expireGameCache } from '@/lib/games/expireGameCache';
+import { gameHasStarted } from '@/lib/games/gameHasStarted';
+import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
+import { rosterErrorHref, type RosterErrorCode } from '@/lib/games/rosterErrorCodes';
+import { removalLockedCode } from '@/lib/games/softWithdrawRule';
 import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { expectAffected } from '@/lib/supabase/affectedRows';
@@ -17,7 +21,7 @@ import {
   teamSizeStatus,
 } from '@/lib/games/teamScope';
 import { allowedTeamSizes } from '@/lib/games/teamFormatLimits';
-import type { GameMode } from '@/lib/scoring/modes/types';
+import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 
 /**
  * Creator/admin roster actions for the `/games/[id]/spillere` cockpit (#429).
@@ -68,7 +72,7 @@ export async function removePlayerFromGame(
 
   const playerUserId = String(formData.get('user_id') ?? '').trim();
   if (!playerUserId) {
-    redirect({ href: `${detailPath}?error=remove_missing_user`, locale });
+    redirect({ href: rosterErrorHref(detailPath, 'remove_missing_user'), locale });
   }
 
   const { data: game } = await supabase
@@ -83,12 +87,13 @@ export async function removePlayerFromGame(
       game_mode: GameMode;
       mode_config: unknown;
     }>();
-  if (!game) redirect({ href: `${detailPath}?error=not_found`, locale });
+  if (!game) redirect({ href: rosterErrorHref(detailPath, 'not_found'), locale });
   const locked = await removalLocked(getAdminClient(), gameId, game, playerUserId, ctx.isAdmin).catch(readFailed);
-  if (locked !== false) redirect({ href: `${detailPath}?error=${locked ? 'cup_roster_locked' : 'db_players'}`, locale });
+  if (locked !== false) redirect({ href: rosterErrorHref(detailPath, locked ? 'cup_roster_locked' : 'db_players'), locale });
+  const lockedCode = removalLockedCode(cardModeOf(game.game_mode, game.mode_config));
   if (game.status !== 'draft' && game.status !== 'scheduled') {
-    // Active/finished: removal isn't allowed — use withdrawal instead.
-    redirect({ href: `${detailPath}?error=roster_locked`, locale });
+    // Active/finished: removal isn't allowed — use withdrawal where there is one.
+    redirect({ href: rosterErrorHref(detailPath, lockedCode), locale });
   }
 
   // A delete RLS refuses matches 0 rows with error == null (trap 2), so the
@@ -97,7 +102,7 @@ export async function removePlayerFromGame(
   // let through goes with the service role.
   const client = game.tournament_id !== null && !ctx.isAdmin ? getAdminClient() : supabase;
   let removedTeam: number | null = null;
-  let removed = true;
+  let refusal: RosterErrorCode | null = null;
   try {
     const [row] = expectAffected(
       await client
@@ -111,10 +116,13 @@ export async function removePlayerFromGame(
     removedTeam = row?.team_number ?? null;
   } catch (err) {
     console.error('[removePlayerFromGame] delete failed', err);
-    removed = false;
+    // #3199: an organiser's delete after the start hits 0 rows without an error
+    // (0251), so the status is read again before the answer.
+    const started = isMiniCupRosterLocked(err) || (await gameHasStarted(supabase, gameId));
+    refusal = started ? lockedCode : 'db_players';
   }
-  if (!removed) {
-    redirect({ href: `${detailPath}?error=db_players`, locale });
+  if (refusal) {
+    redirect({ href: rosterErrorHref(detailPath, refusal), locale });
   }
 
   expireGameCache(gameId);
@@ -183,7 +191,7 @@ export async function cancelGameInvitation(
 
   const invitationId = String(formData.get('invitation_id') ?? '').trim();
   if (!invitationId) {
-    redirect({ href: `${detailPath}?error=cancel_missing_invitation`, locale });
+    redirect({ href: rosterErrorHref(detailPath, 'cancel_failed'), locale });
   }
 
   // Audit 2026-11-20 (AGENTS.md trap 2): a delete RLS refuses, or one that
@@ -204,7 +212,7 @@ export async function cancelGameInvitation(
   } catch (err) {
     console.error('[cancelGameInvitation] delete failed', err);
   }
-  if (!cancelled) redirect({ href: `${detailPath}?error=cancel_failed`, locale });
+  if (!cancelled) redirect({ href: rosterErrorHref(detailPath, 'cancel_failed'), locale });
 
   expireGameCache(gameId);
   redirect({ href: `${detailPath}?status=invite_cancelled`, locale });

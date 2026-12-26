@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import SpillformDetailPage from './page';
 import noMessages from '@/messages/no.json';
@@ -16,7 +16,23 @@ const source = noMessages.formatGuide.content.stableford as {
   faq: { q: string; a: string }[];
 };
 
+// The shared stub has no notFound(). It throws, as the real one does.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({}),
+  notFound: () => {
+    throw new Error('NOT_FOUND');
+  },
+}));
+
 describe('SpillformDetailPage', () => {
+  it('a format nobody can play yet has no page (#3199)', async () => {
+    const params = Promise.resolve({ slug: 'mini_cup', locale: 'no' });
+    await expect(SpillformDetailPage({ params })).rejects.toThrow('NOT_FOUND');
+  });
+
   it('rendrer seksjoner, eksempel og FAQ, og speiler FAQ-en i JSON-LD-en', async () => {
     const Page = await SpillformDetailPage({
       params: Promise.resolve({ slug: 'stableford', locale: 'no' }),

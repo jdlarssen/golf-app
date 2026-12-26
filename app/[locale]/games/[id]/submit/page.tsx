@@ -19,6 +19,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { submitScorecard } from './actions';
 import { emptyHoleCanLeaveMatchOpen } from '@/lib/games/emptyHoleInMatch';
 import { SubmitForm } from './SubmitForm';
+import { SubmitInfoLine } from './SubmitInfoLine';
+import { playsWithoutTeam } from '@/lib/games/teamScope';
 import { markerNote } from './markerNote';
 import { ParAsideInline } from '../_components/ParAsideInline';
 import { ScoreShape } from '@/components/scoring/ScoreShape';
@@ -246,11 +248,9 @@ export default async function SubmitPage({
   const teamIds = myTeam.map((p) => p.user_id);
   const deliveredUserIds = deliveredCardIds(userId, game, teamIds, null, flightCards);
 
-  // Solo-modus (stableford) har null team/flight, og kopien skifter fra
-  // lag-rettet til personlig: «Lever ditt scorekort» i topp-baren og en
-  // CH-only-info-linje i stedet for «Lag X · Flight Y».
-  const isStableford = isStablefordFamily(game.game_mode);
-  const kicker = isStableford ? t('kickerSolo') : t('kicker');
+  // Individual stableford: «Lever ditt scorekort» in the top bar.
+  const kicker =
+    isStablefordFamily(game.game_mode) && playsWithoutTeam(game) ? t('kickerSolo') : t('kicker');
 
   return (
     <AppShell showVersion={false}>
@@ -273,18 +273,12 @@ export default async function SubmitPage({
               ? ` · ${t('teePrefix')}${myTee.name}${teePar !== null ? `${t('parPrefix')}${teePar}` : ''}`
               : ''}
           </p>
-          {isStableford ? (
-            <p className="text-xs text-muted mt-1">
-              {t('soloInfo')}
-              <span className="score-num">{courseHandicapText}</span>
-            </p>
-          ) : (
-            <p className="text-xs text-muted mt-1">
-              {t('teamInfo')}<span className="score-num">{me.team_number}</span>{t('flightInfo')}
-              <span className="score-num">{me.flight_number}</span>{t('chInfo')}
-              <span className="score-num">{courseHandicapText}</span>
-            </p>
-          )}
+          <SubmitInfoLine
+            game={game}
+            teamNumber={me.team_number}
+            flightNumber={me.flight_number}
+            handicap={courseHandicapText}
+          />
         </Card>
 
         {me.submitted_at ? (

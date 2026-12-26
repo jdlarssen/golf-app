@@ -181,8 +181,9 @@ export function planRosterEdit(input: RosterEditInput): RosterEditPlan {
 
 /**
  * The patches that take `patch` back: the same columns, as they stood in `prior`.
- * The seat and the tee go apart, so one that the database refuses (0266 for the
- * tee) does not keep the other from going back (#3199).
+ * The seat and the tee go apart, so one that the database refuses does not keep
+ * the other from going back (#3199): 0282 refuses the seat in a started minicup,
+ * and 0266 a tee from another course.
  */
 export function undoRosterPatches(patch: RosterPatch, prior: PriorRosterRow): RosterPatch[] {
   const seat: RosterPatch = {};
@@ -248,13 +249,20 @@ export function touchesCupRoster(plan: RosterEditPlan): boolean {
  * #2482 (U12, F5): the seats a roster plan gives back before a new cap is
  * checked — one for each active player outside a team it removes. A team
  * keeps its full size while it has members (`registration_seats_held`), so a
- * removed teammate frees nothing here.
+ * removed teammate frees nothing here. Where everyone plays alone
+ * (`seatTeamSize` 1, `registrationSeatTeamSize`) `team_number` is a seat or a
+ * side, so every player removed gives one back.
  */
 export function seatsFreedByPlan(
   prior: readonly { user_id: string; team_number: number | null; withdrawn_at: string | null }[],
   deletes: readonly string[],
+  seatTeamSize: number,
 ): number {
   const removing = new Set(deletes);
-  return prior.filter((r) => removing.has(r.user_id) && r.withdrawn_at == null && r.team_number == null)
-    .length;
+  return prior.filter(
+    (r) =>
+      removing.has(r.user_id) &&
+      r.withdrawn_at == null &&
+      (r.team_number == null || seatTeamSize === 1),
+  ).length;
 }

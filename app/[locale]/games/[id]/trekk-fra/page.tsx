@@ -74,7 +74,11 @@ export default async function TrekkFraPage({
   const t = await getTranslations('game.withdraw');
   const locale = await getLocale();
   const errorCode = first(sp.error);
-  const errorMessage = errorCode ? t(`errors.${errorCode}` as Parameters<typeof t>[0]) : undefined;
+  // `game_locked` is said below, and only while the player cannot withdraw (#3199).
+  const errorMessage =
+    errorCode && errorCode !== 'game_locked'
+      ? t(`errors.${errorCode}` as Parameters<typeof t>[0])
+      : undefined;
 
   const userId = await getProxyVerifiedUserId();
   if (!userId) redirect({ href: '/login', locale });
@@ -120,7 +124,16 @@ export default async function TrekkFraPage({
     game.status === 'active' && supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
 
   if (!isPreStart && !isActiveWithdrawable) {
-    redirect({ href: `/games/${id}`, locale });
+    if (errorCode !== 'game_locked') redirect({ href: `/games/${id}`, locale });
+    // #3199: the round started before the withdrawal went through.
+    return (
+      <AppShell>
+        <TopBar backHref={`/games/${id}`} backLabel={t('backToGame')} kicker={t('kicker')} />
+        <Banner tone="error" testId="withdraw-locked">
+          {t('errors.game_locked')}
+        </Banner>
+      </AppShell>
+    );
   }
 
   // #2358: samme regel som kjernen (`lib/games/teamCaptaincy.ts`). Laget er

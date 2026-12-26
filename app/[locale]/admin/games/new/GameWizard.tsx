@@ -1639,6 +1639,8 @@ function FormDataInputs({
     nassauScoring,
     skinsScoring,
     ninesVariant,
+    miniCupPairing,
+    miniCupTie,
     ninesScoring,
     aceyDeuceyScoring,
     shambleVariant,
@@ -1876,6 +1878,12 @@ function FormDataInputs({
           <input type="hidden" name="shamble_count" value={String(shambleCount)} />
           <input type="hidden" name="shamble_scoring" value={shambleScoring} />
           <input type="hidden" name="shamble_team_size" value={String(teamSize)} />
+        </>
+      )}
+      {gameMode === 'mini_cup' && (
+        <>
+          <input type="hidden" name="mini_cup_pairing" value={miniCupPairing ?? ''} />
+          <input type="hidden" name="mini_cup_tie" value={miniCupTie ?? ''} />
         </>
       )}
       {isPatsome && (

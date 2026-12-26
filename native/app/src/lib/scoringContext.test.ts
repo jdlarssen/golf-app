@@ -13,6 +13,7 @@ import {
   computeGameLeaderboard,
   matchCourseHandicaps,
   playerExtraForHole,
+  playerStrokeHandicapFor,
 } from './scoringContext';
 import { wolfRotationPlayers } from './wolfHole';
 
@@ -279,6 +280,11 @@ describe('buildScoringContext', () => {
       'unknown-mode',
     ],
     [
+      'minicup — motoren kan den, men appen har ingen tavle ennå (#3199)',
+      { game: { ...bundle().game, gameMode: 'mini_cup' } },
+      'unknown-mode',
+    ],
+    [
       'mode_config peker på et annet format enn game_mode',
       { game: { ...bundle().game, modeConfig: { kind: 'skins', team_size: 1, skins_scoring: 'net' } } },
       'missing-config',
@@ -537,6 +543,13 @@ describe('playerExtraForHole', () => {
 
   it('manglende banehandicap regnes som 0, som webben', () => {
     expect(playerExtraForHole(fourball(null), ch(null), 1, [])).toBe(0);
+  });
+
+  // #3199: slagene hører til matchen hullet er i, så ett tall finnes ikke.
+  it('minicup: ukjent, aldri fullt handicap', () => {
+    const game = { gameMode: 'mini_cup', modeConfig: { kind: 'mini_cup' } };
+    expect(playerExtraForHole(game, ch(20), 1, [])).toBeNull();
+    expect(playerStrokeHandicapFor(game, 20)).toBeNull();
   });
 
   // Revisjonen 20.11: en ny singel-match gir forskjellen til motstanderen.

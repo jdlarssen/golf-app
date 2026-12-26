@@ -25,6 +25,7 @@ import type { GameMode, ScoringHole } from '@/lib/scoring/modes/types';
 import type { GameForHole, PlayerForHole } from './getGameWithPlayers';
 import { parForPlayer, type HoleParByGender } from './parDisplay';
 import type { TeeGender } from './teeRating';
+import { shouldHideNetto, type RevealState } from './visibility';
 
 /**
  * Player som vises i en kolonne på Layout B. `displayName` brukes til
@@ -88,8 +89,11 @@ export interface ScorecardLayout {
    * lag-handicap (sum av medlemmer × pct), ikke individuell. I en ny
    * singel-match er det forskjellen (0 for laveste handicap, revisjonen
    * 20.11). Bare til `strokesForHole` — vises aldri som «handicap».
+   *
+   * `null` in a minicup (#3199): the strokes belong to each match, so the card
+   * shows no net and no strokes given.
    */
-  primaryHandicap: number;
+  primaryHandicap: number | null;
   /** True for par-stableford (Layout B viser poeng istedenfor netto). */
   isStableford: boolean;
   /** True for matchplay (footer viser match-status istedenfor lag-total). */
@@ -124,6 +128,25 @@ export interface ScorecardLayout {
    * lag) fra side 2 (motstander-laget) i match-status-beregningen.
    */
   meTeamNumber: number | null;
+}
+
+/**
+ * What Layout A shows of the strokes received. A card whose strokes belong to
+ * the matches has no net and no strokes given: a round card with a team ball
+ * (#3174), and a minicup, where the layout has no number (#3199). Nor has a
+ * hidden round under way.
+ */
+export function scorecardStrokeView({
+  primaryHandicap,
+  teamBallCard,
+  state,
+}: {
+  primaryHandicap: ScorecardLayout['primaryHandicap'];
+  teamBallCard: boolean;
+  state: RevealState;
+}): { handicap: number; showNetto: boolean; showStrokesGiven: boolean } {
+  const shown = primaryHandicap !== null && !teamBallCard && !shouldHideNetto(state);
+  return { handicap: primaryHandicap ?? 0, showNetto: shown, showStrokesGiven: shown };
 }
 
 /**
@@ -397,7 +420,7 @@ export function resolveScorecardLayout(
     })),
     scopeHoles,
   );
-  const strokeHandicap = (p: PlayerForHole): number =>
+  const strokeHandicap = (p: PlayerForHole): number | null =>
     matchStrokeHandicap(
       mode,
       cfg,
@@ -467,7 +490,8 @@ export function resolveScorecardLayout(
     userId: me.user_id,
     initial: fmt.initials(me),
     displayName: fmt.displayName(me, 'Du'),
-    courseHandicap: strokeHandicap(me),
+    // Layout B is for formats that have a number.
+    courseHandicap: strokeHandicap(me) ?? 0,
     isCurrentUser: true,
     teamNumber: me.team_number ?? null,
     teeGender: me.tee_gender,
@@ -484,7 +508,7 @@ export function resolveScorecardLayout(
       userId: p.user_id,
       initial: fmt.initials(p),
       displayName: fmt.displayName(p, fallback),
-      courseHandicap: strokeHandicap(p),
+      courseHandicap: strokeHandicap(p) ?? 0,
       isCurrentUser: false,
       teamNumber: p.team_number ?? null,
       teeGender: p.tee_gender,

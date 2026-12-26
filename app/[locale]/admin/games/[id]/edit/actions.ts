@@ -3,6 +3,8 @@
 import { redirect } from '@/i18n/navigation';
 import { getLocale } from 'next-intl/server';
 import { expireGameCache } from '@/lib/games/expireGameCache';
+import { gameHasStarted } from '@/lib/games/gameHasStarted';
+import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { promoteWaitlist } from '@/lib/games/promoteWaitlist';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -12,11 +14,14 @@ import { findForeignGuestIds } from '@/lib/games/guestOwnership';
 import { asTeeChoice, formPlayerTeeBox, teeChoiceToDb } from '@/lib/games/teeChoice';
 import {
   buildGameInsertPayload,
+  sentMiniCupSeats,
   signupDeadlineAfterTeeOff,
   resolveTeeOffForSave,
   parsePrizesFromFormData,
 } from '@/lib/games/gamePayload';
 import { editedModeConfig } from '@/lib/games/modeConfigEdit';
+import { readMiniCupConfig } from '@/lib/games/miniCup';
+import { isValidActiveGameMode } from '@/lib/formats/validateGameMode';
 import {
   formOwnsFlight,
   parseLoadedRoster,
@@ -140,7 +145,7 @@ async function updateGameInternal(
   const { data: existing, error: existingError } = await supabase
     .from('games')
     .select(
-      'status, game_mode, mode_config, is_round_card, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by, hole_from, hole_to, tournaments(status)',
+      'status, game_mode, mode_config, is_round_card, tournament_id, league_round_id, source_game_id, group_id, scheduled_tee_off_at, timezone, course_id, tee_box_id, prizes, created_by, hole_from, hole_to, registration_cap, tournaments(status)',
     )
     .eq('id', gameId)
     .maybeSingle();
@@ -303,6 +308,27 @@ async function updateGameInternal(
     redirect({ href: editHref({ error: 'mode_locked_after_publish' }), locale });
   }
 
+  // #3199: a draft switches only to a format that is on, the same check as at
+  // create. A game that already has the format can still be saved after the
+  // format is turned off.
+  if (
+    existing.game_mode !== payload.game_mode &&
+    !(await isValidActiveGameMode(payload.game_mode))
+  ) {
+    redirect({ href: editHref({ error: 'invalid_game_mode' }), locale });
+  }
+
+  // #3199: the form builds the whole minicup setup from two choices. A stored
+  // setup this build cannot read (written by a newer one) would come back as
+  // the default draw, so the save stops instead.
+  if (
+    existing.game_mode === 'mini_cup' &&
+    payload.game_mode === 'mini_cup' &&
+    readMiniCupConfig(existing.mode_config) === null
+  ) {
+    redirect({ href: editHref({ error: 'mini_cup_setup_unreadable' }), locale });
+  }
+
   // #2210: the roster is saved as a diff, not «delete everything, insert the
   // form». Other surfaces own state on these rows — paid (Betaling),
   // accepted, withdrawn, signup source, flights from the Flights section or
@@ -347,10 +373,14 @@ async function updateGameInternal(
     courseTeeIds = new Set((tees ?? []).map((t) => t.id));
   }
 
+  // #3199: the form lists the players in no fixed order, so a free seat in a
+  // minicup stays free here. The start gives them out, in one order.
+  const drawnSeats = payload.game_mode === 'mini_cup' ? sentMiniCupSeats(formData) : null;
+  const isFreeSeat = (id: string) => drawnSeats !== null && !drawnSeats.has(id);
   const desiredRoster: DesiredRosterRow[] = payload.players.map((p) => ({
     user_id: p.user_id,
-    team_number: p.team_number,
-    flight_number: p.flight_number,
+    team_number: isFreeSeat(p.user_id) ? null : p.team_number,
+    flight_number: isFreeSeat(p.user_id) ? null : p.flight_number,
     tee_gender: formTeeGender(formData, p.user_id),
     tee_box_id: formPlayerTeeBox(formData, p.user_id, payload.tee_box_id, courseTeeIds),
   }));
@@ -421,11 +451,19 @@ async function updateGameInternal(
 
   // #2482 (U12): a cap below the seats taken is refused; nobody is put off
   // the list. Only a scheduled round has signups to count. The players this
-  // same save removes give their seats back first: one seat each for a row
-  // outside a team (a team keeps its full size, registration_seats_held).
+  // same save removes give their seats back first (`seatsFreedByPlan`). A cap
+  // this save sets or lowers must also hold the players it adds, where everyone
+  // plays alone; one left as it is does not stop the organiser from adding past
+  // it (U3).
   if (payload.registration_cap != null && existing.status === 'scheduled') {
-    const held = await seatsHeld(gameId, payload.game_mode, payload.mode_config as { team_size?: number });
-    const heldAfter = held - seatsFreedByPlan(priorRosterRows, plan.deletes);
+    const { team_size } = payload.mode_config as { team_size?: number };
+    const seatTeamSize = registrationSeatTeamSize(payload.game_mode, team_size);
+    const held = await seatsHeld(gameId, seatTeamSize);
+    const lowersCap = payload.registration_cap < (existing.registration_cap ?? Infinity);
+    const heldAfter =
+      held -
+      seatsFreedByPlan(priorRosterRows, plan.deletes, seatTeamSize) +
+      (lowersCap && seatTeamSize === 1 ? plan.inserts.length : 0);
     if (heldAfter > payload.registration_cap) {
       redirect({
         href: editHref({ error: 'registration_cap_below_held', held: String(heldAfter) }),
@@ -661,6 +699,9 @@ async function updateGameInternal(
     // format), so the cached game must go here too, or the pages keep showing
     // the game as it was before this save.
     expireGameCache(gameId);
+    if (rosterWrite.started) {
+      redirect({ href: `${detailBase}?error=not_editable`, locale });
+    }
     redirect({ href: editHref({ error: 'db_players' }), locale });
   }
 
@@ -740,14 +781,10 @@ type RequestClient = Awaited<ReturnType<typeof getServerClient>>;
  * uses (`registration_seats_held`, service role only). A failed count throws
  * to the route's error boundary rather than letting a cap through unchecked.
  */
-async function seatsHeld(
-  gameId: string,
-  gameMode: GameMode,
-  modeConfig: { team_size?: number } | null,
-): Promise<number> {
+async function seatsHeld(gameId: string, seatTeamSize: number): Promise<number> {
   const { data, error } = await getAdminClient().rpc('registration_seats_held', {
     p_game_ids: [gameId],
-    p_seat_team_sizes: [registrationSeatTeamSize(gameMode, modeConfig?.team_size)],
+    p_seat_team_sizes: [seatTeamSize],
   });
   if (error) {
     console.error('[updateGame] seat count failed', { gameId, error });
@@ -804,7 +841,7 @@ async function writeRosterPlan(
   priorRows: Tables<'game_players'>[],
   /** The course the round left in this save, or null when it stayed. */
   leftCourseId: string | null,
-): Promise<{ ok: boolean }> {
+): Promise<{ ok: true } | { ok: false; started: boolean }> {
   // #3105: the course is already saved, so a restore puts nobody back on a tee
   // from the old course. 0266 refuses that row, and the others with it.
   const onSavedCourse = (r: Tables<'game_players'>) =>
@@ -921,6 +958,10 @@ async function writeRosterPlan(
     for (const { error } of results) {
       if (error) console.error('[updateGameInternal] roster rollback failed', error);
     }
-    return { ok: false };
+    // #3199: the round may have started while this save ran.
+    return {
+      ok: false,
+      started: isMiniCupRosterLocked(err) || (await gameHasStarted(supabase, gameId)),
+    };
   }
 }

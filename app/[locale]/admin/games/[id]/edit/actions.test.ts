@@ -1,10 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { sideCategoriesOff } from '@/lib/games/sideCategories';
 import {
   buildSupabaseMock,
   makeRedirectMock,
   RedirectError,
 } from '@/tests/serverActionMocks';
+import { buildMiniCupConfig } from '@/lib/games/miniCup';
+import { stampNewGameModeConfig } from '@/lib/games/modeConfigEdit';
 
 /**
  * Unit tests for the edit-game server actions.
@@ -156,6 +158,13 @@ vi.mock('@/lib/games/sendHeldGameInvites', () => ({
 const removeReplacedSponsorLogosMock = vi.fn(async (..._args: unknown[]) => undefined);
 vi.mock('@/lib/games/sponsorLogoCleanup', () => ({
   removeReplacedSponsorLogos: (...args: unknown[]) => removeReplacedSponsorLogosMock(...args),
+}));
+
+// #3199: which formats are on. The lookup has its own suite; here every format
+// is on unless the test says otherwise.
+const isValidActiveGameModeMock = vi.fn(async (_slug: string) => true);
+vi.mock('@/lib/formats/validateGameMode', () => ({
+  isValidActiveGameMode: (slug: string) => isValidActiveGameModeMock(slug),
 }));
 
 function lastRedirect(): string | undefined {
@@ -1417,6 +1426,215 @@ describe('saveDraftAction — mode-lock', () => {
   });
 });
 
+describe('the cap against the players in the round (#2482 U12, #3199)', () => {
+  /** Four confirmed players in two pairs; the seats are one per player. */
+  const PAIRS = ['ola', 'kari', 'nora', 'jon'].map((user_id, i) =>
+    storedBestBallRow(0, { user_id, team_number: Math.floor(i / 2) + 1, flight_number: Math.floor(i / 2) + 1 }),
+  );
+  /** Saves pair stableford with these players, opened with the four in PAIRS unless `over` says otherwise. */
+  const saveCap = async (
+    storedCap: number | null,
+    cap: number,
+    players: [id: string, team: number][],
+    over: { prior?: ReturnType<typeof storedBestBallRow>[]; held?: number; fields?: Record<string, string> } = {},
+  ) => {
+    const prior = over.prior ?? PAIRS;
+    const game_mode = over.fields?.game_mode ?? 'stableford';
+    supabaseMock = buildSupabaseMock(
+      [
+        { data: { is_admin: true }, error: null }, // loadRole
+        {
+          data: { status: 'scheduled', game_mode, mode_config: null, registration_cap: storedCap },
+          error: null,
+        }, // games.select
+        { data: prior, error: null }, // prior roster
+        { data: { id: 'game-1' }, error: null }, // games.update
+      ],
+      { registration_seats_held: [{ game_id: 'game-1', seats: over.held ?? prior.length }] },
+    );
+    signIn('admin-1');
+    const { updateScheduledAction } = await import('./actions');
+    const roster = players.flatMap(([id, team], i) => [
+      [`player_${i}_id`, id],
+      [`player_${i}_team`, String(team)],
+      [`player_${i}_flight`, String(team)],
+    ]);
+    await expect(
+      updateScheduledAction(
+        'game-1',
+        fd({
+          name: 'Parrunden',
+          course_id: 'c1',
+          tee_box_id: 't1',
+          scheduled_tee_off_at: '2099-06-01T10:00',
+          side_tournament_enabled: 'false',
+          game_mode: 'stableford',
+          stableford_team_size: '2',
+          registration_mode: 'open',
+          registration_cap: String(cap),
+          roster_loaded_ids: prior.map((r) => r.user_id).join(','),
+          ...Object.fromEntries(roster),
+          ...over.fields,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+    const capSaved = supabaseMock.__fromCalls.some((c) => c.table === 'games' && c.method === 'update');
+    return { redirect: lastRedirect(), capSaved };
+  };
+  const REFUSED = { redirect: expect.stringContaining('error=registration_cap_below_held&held=4'), capSaved: false };
+
+  it('a removed partner gives the seat back, so the cap can follow down', async () => {
+    const saved = await saveCap(4, 3, [['ola', 1], ['kari', 1], ['nora', 2]]);
+    expect(saved.redirect).not.toContain('registration_cap_below_held');
+    expect(saved.capSaved).toBe(true);
+    expect(supabaseMock.__rpcCalls.find((c) => c.name === 'registration_seats_held')?.params).toEqual({
+      p_game_ids: ['game-1'],
+      p_seat_team_sizes: [1],
+    });
+  });
+
+  it.each([
+    ['lowered', 4],
+    ['set for the first time', null],
+  ])('a cap %s in the same save counts the player who comes in for the one removed', async (_label, storedCap) => {
+    expect(await saveCap(storedCap, 3, [['ola', 1], ['kari', 1], ['nora', 2], ['ida', 2]])).toEqual(REFUSED);
+  });
+
+  // The teams hold 4 either way: the new player fills the seat beside Nora.
+  it.each([
+    ['joins a team that holds the seat', [1, 1, 2], 4],
+    ['comes in as solo signups are put in teams', [null, null, null], 3],
+  ])('a team format counts no added player: one who %s', async (_label, teams, held) => {
+    const signups = ['ola', 'kari', 'nora'].map((user_id, i) =>
+      storedBestBallRow(0, { user_id, team_number: teams[i], flight_number: teams[i] }),
+    );
+    const saved = await saveCap(null, 4, [['ola', 1], ['kari', 1], ['nora', 2], ['ida', 2]], {
+      prior: signups,
+      held,
+      fields: { game_mode: 'best_ball' },
+    });
+    expect(saved.redirect).not.toContain('registration_cap_below_held');
+    expect(saved.capSaved).toBe(true);
+    expect(supabaseMock.__rpcCalls.find((c) => c.name === 'registration_seats_held')?.params).toMatchObject({
+      p_seat_team_sizes: [2],
+    });
+  });
+
+  it('a cap left as it is does not stop the organiser from adding players past it (U3)', async () => {
+    const saved = await saveCap(4, 4, [['ola', 1], ['kari', 1], ['nora', 2], ['jon', 2], ['ida', 3], ['per', 3]]);
+    expect(saved.redirect).not.toContain('registration_cap_below_held');
+    expect(saved.capSaved).toBe(true);
+  });
+});
+
+describe('a format that is off (#3199)', () => {
+  const MINI_CUP = stampNewGameModeConfig(buildMiniCupConfig({ pairing: '13-24' }));
+  const saveMiniCup = async (existing: Record<string, unknown>, fields: Record<string, string> = {}) => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      { data: { status: 'draft', ...existing }, error: null }, // games.select
+      { data: [], error: null }, // game_players.select (prior roster)
+      { data: { id: 'draft-1' }, error: null }, // games.update
+    ]);
+    signIn('admin-1');
+    const { saveDraftAction } = await import('./actions');
+    await expect(
+      saveDraftAction(
+        'draft-1',
+        fd({ name: 'Minicupen', side_tournament_enabled: 'false', game_mode: 'mini_cup', ...fields }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+  };
+  const writes = () =>
+    supabaseMock.__fromCalls.filter((c) => ['update', 'insert', 'delete'].includes(c.method));
+
+  beforeEach(() => {
+    isValidActiveGameModeMock.mockReset().mockImplementation(async (slug) => slug !== 'mini_cup');
+  });
+  afterEach(() => {
+    isValidActiveGameModeMock.mockReset().mockResolvedValue(true);
+  });
+
+  it('a draft cannot be switched to it, and nothing is written', async () => {
+    await saveMiniCup({ game_mode: 'best_ball' });
+    expect(lastRedirect()).toContain('error=invalid_game_mode');
+    expect(writes()).toEqual([]);
+  });
+
+  it('a game that already has it can still be saved', async () => {
+    await saveMiniCup({ game_mode: 'mini_cup', mode_config: MINI_CUP });
+    expect(lastRedirect()).toBe('/admin/games/draft-1?status=updated');
+    expect(writes()).toHaveLength(1);
+  });
+
+  /** Saves a scheduled minicup where Kari has seat 3, Jon seat 1, and the other two none. */
+  const saveRoster = async (prior: ReturnType<typeof storedBestBallRow>[], ...after: { data: unknown; error: null }[]) => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      { data: { status: 'scheduled', game_mode: 'mini_cup', mode_config: MINI_CUP }, error: null }, // games.select
+      { data: prior, error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      ...after,
+    ]);
+    signIn('admin-1');
+    const { updateScheduledAction } = await import('./actions');
+    const roster = [['ola', ''], ['kari', '3'], ['nora', ''], ['jon', '1']].flatMap(([id, seat], i) => [
+      [`player_${i}_id`, id],
+      [`player_${i}_team`, seat],
+    ]);
+    await expect(
+      updateScheduledAction(
+        'game-1',
+        fd({
+          name: 'Minicupen',
+          course_id: 'c1',
+          tee_box_id: 't1',
+          scheduled_tee_off_at: '2099-06-01T10:00',
+          side_tournament_enabled: 'false',
+          game_mode: 'mini_cup',
+          ...Object.fromEntries(roster),
+        }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+
+    expect(lastRedirect()).toContain('status=updated');
+  };
+
+  it('an edit saves the seats that were drawn, and leaves the free ones for the start', async () => {
+    await saveRoster([], { data: ['ola', 'kari', 'nora', 'jon'].map((user_id) => ({ user_id })), error: null });
+    const inserted = supabaseMock.__fromCalls
+      .filter((c) => c.table === 'game_players' && c.method === 'insert')
+      .flatMap((c) => c.args[0] as { user_id: string; team_number: number | null; flight_number: number | null }[]);
+    expect(inserted.map((r) => [r.user_id, r.team_number, r.flight_number])).toEqual([
+      ['ola', null, null],
+      ['kari', 3, 1],
+      ['nora', null, null],
+      ['jon', 1, 1],
+    ]);
+  });
+
+  it('players already in the round keep the seat they have, and those without one still have none', async () => {
+    const stored = (user_id: string, seat: number | null) =>
+      storedBestBallRow(0, { user_id, team_number: seat, flight_number: seat === null ? null : 1 });
+    await saveRoster([stored('nora', null), stored('jon', 1), stored('ola', null), stored('kari', 3)]);
+    expect(writes().filter((c) => c.table === 'game_players')).toEqual([]);
+  });
+
+  it('a stored setup this build cannot read is never saved over', async () => {
+    await saveMiniCup({ game_mode: 'mini_cup', mode_config: { ...MINI_CUP, advance: 'sudden_death' } });
+    expect(lastRedirect()).toContain('error=mini_cup_setup_unreadable');
+    expect(writes()).toEqual([]);
+  });
+
+  it('an unreadable minicup can still be switched to another format', async () => {
+    await saveMiniCup(
+      { game_mode: 'mini_cup', mode_config: { kind: 'mini_cup' } },
+      { game_mode: 'stableford' },
+    );
+    expect(lastRedirect()).toBe('/admin/games/draft-1?status=updated');
+  });
+});
+
 describe('requireAdminOrCreator gate (#428) — creator-flaten', () => {
   it('oppretter (ikke-admin, eier spillet) lander på /games/[id] etter update_scheduled', async () => {
     // loadRole gir is_admin:false → requireAdminOrCreator leser games.created_by
@@ -1594,6 +1812,25 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     }),
   ];
 
+  it('en minicup som startet i mellomtiden → not_editable på spillsiden (0282)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      { data: { status: 'scheduled', game_mode: 'best_ball' }, error: null }, // existing
+      { data: priorRows, error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: [{ user_id: 'u1' }], error: null }, // update u1 (ok)
+      { data: null, error: { code: 'P0001', message: 'mini_cup_roster_locked' } }, // insert refused
+    ]);
+    signIn('admin-1');
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(
+      updateScheduledAction('game-1', fullBestBallFormData()),
+    ).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe('/admin/games/game-1?error=not_editable');
+  });
+
   it('en feilet spillerskriving gir før-tilstanden tilbake og redirect db_players', async () => {
     supabaseMock = buildSupabaseMock(
       [
@@ -1668,6 +1905,61 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     });
   };
 
+  it('minicup: starten lander mellom Ninas nye tee og plass og Jon inn for Kari → teen går tilbake, banehandicapet røres ikke (#3199)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const MINI_CUP = stampNewGameModeConfig(buildMiniCupConfig({ pairing: '13-24' }));
+    const seated = ['per', 'kari', 'ola', 'nina'].map((user_id, i) =>
+      storedBestBallRow(0, { user_id, team_number: i + 1, flight_number: 1 }),
+    );
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      {
+        data: { status: 'scheduled', game_mode: 'mini_cup', mode_config: MINI_CUP, course_id: 'course-1', tee_box_id: 'tee-1' },
+        error: null,
+      }, // existing
+      { data: seated, error: null }, // prior roster
+      COURSE_TEES,
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: [{ user_id: 'nina' }], error: null }, // Nina's tee and seat, before the start
+      { data: [{ user_id: 'ola' }], error: null }, // Ola's seat
+      { data: null, error: { code: 'P0001', message: 'mini_cup_roster_locked' } }, // Jon is refused
+    ]);
+    signIn('admin-1');
+
+    const { updateScheduledAction } = await import('./actions');
+    const roster = [['per', '1'], ['jon', '2'], ['nina', '3'], ['ola', '4']].flatMap(([id, seat], i) => [
+      [`player_${i}_id`, id],
+      [`player_${i}_team`, seat],
+    ]);
+    await expect(
+      updateScheduledAction(
+        'game-1',
+        fd({
+          name: 'Minicupen',
+          course_id: 'course-1',
+          tee_box_id: 'tee-1',
+          scheduled_tee_off_at: FUTURE_TEE_OFF,
+          side_tournament_enabled: 'false',
+          game_mode: 'mini_cup',
+          roster_loaded_ids: 'per,kari,nina,ola',
+          player_nina_tee_box: 'tee-red',
+          ...Object.fromEntries(roster),
+        }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+
+    expect(lastRedirect()).toBe('/admin/games/game-1?error=not_editable');
+    const [, , , ...undo] = rosterCalls();
+    expect(undo).toEqual([
+      // The seat alone: 0282 refuses it now, and takes nothing else down with it.
+      { method: 'update', args: [{ team_number: 4 }], filters: [['game_id', 'game-1'], ['user_id', 'nina']] },
+      // The tee the start counted from, and not the handicap it worked out.
+      { method: 'update', args: [{ tee_box_id: null }], filters: [['game_id', 'game-1'], ['user_id', 'nina']] },
+      { method: 'update', args: [{ team_number: 3 }], filters: [['game_id', 'game-1'], ['user_id', 'ola']] },
+      // Jon was refused, so there is nobody to take out again.
+    ]);
+  });
+
   it('starten lander midt i lagringen: banehandicapene står, og ingen rad skrives hel (#3199)', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const prior = Array.from({ length: 8 }, (_, i) => storedBestBallRow(i, i === 0 ? { user_id: 'u9' } : {}));
@@ -1688,6 +1980,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
       { data: null, error: null }, // compensation: u1's seat
       { data: null, error: null }, // compensation: u1's tee
       { data: null, error: null }, // compensation: u0
+      { data: { status: 'active' }, error: null }, // the status, read again
     ]);
     signIn('creator-1');
 
@@ -1699,7 +1992,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
       ),
     ).rejects.toBeInstanceOf(RedirectError);
 
-    expect(lastRedirect()).toBe('/games/game-1/rediger?error=db_players');
+    expect(lastRedirect()).toBe('/games/game-1?error=not_editable');
     const [, , , ...undo] = rosterCalls();
     expect(undo).toEqual([
       // The seat and the tee go back apart: one refused does not hold the other.
@@ -1742,10 +2035,10 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
   });
 
   it.each([
-    ['u9 trakk seg selv imens: bare u8 kommer tilbake', false, 'course-1', 'tee-red', {}],
-    ['og runden startet: u8 kommer tilbake med banehandicapet starten ga', true, 'course-1', 'tee-red', { course_handicap: 14 }],
-    ['og banen byttes: u8 kommer tilbake uten teen fra den gamle banen (0266)', false, 'course-old', null, {}],
-  ])('to fjernes, én rad slettes. %s (#3199)', async (_label, isAdmin, storedCourse, teeBack, sinceRead) => {
+    ['u9 trakk seg selv imens: bare u8 kommer tilbake', false, 'course-1', 'tee-red', {}, 'scheduled'],
+    ['og runden startet: u8 kommer tilbake med banehandicapet starten ga', true, 'course-1', 'tee-red', { course_handicap: 14 }, 'active'],
+    ['og banen byttes: u8 kommer tilbake uten teen fra den gamle banen (0266)', false, 'course-old', null, {}, 'scheduled'],
+  ])('to fjernes, én rad slettes. %s (#3199)', async (_label, isAdmin, storedCourse, teeBack, sinceRead, status) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const staying = Array.from({ length: 8 }, (_, i) => storedBestBallRow(i));
     const u8 = storedBestBallRow(8, { team_number: 5, flight_number: 3, tee_box_id: 'tee-red' });
@@ -1758,6 +2051,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
       { data: { id: 'game-1' }, error: null }, // games.update
       { data: [{ ...u8, ...sinceRead }], error: null }, // u8 out; u9 was gone already
       { data: null, error: null }, // compensation: u8
+      { data: { status }, error: null }, // the status, read again
     ], {}, { byTable: { tee_boxes: OLD_TEES() } });
     signIn('creator-1');
 

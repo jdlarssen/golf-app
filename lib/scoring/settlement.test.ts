@@ -245,6 +245,7 @@ const EXPECTED_UNIT: Record<GameMode, SettlementUnitKey | null> = {
   nines: 'poeng',
   round_robin: null,
   acey_deucey: 'poeng',
+  mini_cup: null,
   shamble: null,
   patsome: null,
   gruesome_matchplay: null,

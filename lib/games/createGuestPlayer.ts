@@ -1,6 +1,7 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { textGuardError } from '@/lib/moderation/textGuardError';
+import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import {
   guestTeeToLevel,
   guestTeeToTeeGender,
@@ -174,7 +175,10 @@ export async function createGuestUser(
   return { ok: true, userId, placeholderEmail };
 }
 
-export type CreateGuestPlayerResult = CreateGuestUserResult;
+/** `game_locked`: the minicup started after the caller read the status (#3199). */
+export type CreateGuestPlayerResult =
+  | CreateGuestUserResult
+  | { ok: false; error: 'game_locked' };
 
 /**
  * Skygge-bruker + roster-rad i én operasjon (roster-cockpit-flatene).
@@ -222,7 +226,10 @@ export async function createGuestPlayer(
     } catch (err) {
       console.error('[createGuestPlayer] compensating deleteUser failed', err);
     }
-    return { ok: false, error: 'guest_roster_insert_failed' };
+    return {
+      ok: false,
+      error: isMiniCupRosterLocked(insertError) ? 'game_locked' : 'guest_roster_insert_failed',
+    };
   }
 
   return created;

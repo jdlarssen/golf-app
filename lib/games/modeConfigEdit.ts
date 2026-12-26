@@ -64,9 +64,9 @@ export const PRESERVED_MODE_CONFIG_KEYS = [
 
 /**
  * The rules a NEW match play game is created with:
- *  - singles, four-ball and Round Robin give the lowest handicap 0 strokes and
- *    the others the share of the difference (`match_strokes: 'difference'`,
- *    read by `matchDifferenceStrokes` in the engine; singles from the
+ *  - singles, four-ball, Round Robin and the minicup's matches (#3199) give
+ *    the lowest handicap 0 strokes and the others the share of the difference
+ *    (`match_strokes: 'difference'`, read by `matchDifferenceStrokes` in the engine; singles from the
  *    owner-ordered audit 2026-11-20, four-ball and Round Robin from #2997,
  *    NGF vedlegg C s. 76);
  *  - those three and the foursomes family (foursomes, greensome, chapman,
@@ -82,6 +82,7 @@ export function stampNewMatchConfig(config: GameModeConfig): GameModeConfig {
     case 'singles_matchplay':
     case 'fourball_matchplay':
     case 'round_robin':
+    case 'mini_cup':
       return { ...config, match_strokes: 'difference', par_strokes: 'difference' };
     case 'foursomes_matchplay':
     case 'greensome_matchplay':

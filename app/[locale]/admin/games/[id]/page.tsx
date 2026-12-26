@@ -37,6 +37,7 @@ import {
   type GameModeConfig,
 } from '@/lib/scoring';
 import { formatDisplayLabelKey } from '@/lib/games/formatLabel';
+import { detailErrorMessage } from './detailErrorMessage';
 import { StartScheduledGameButton } from './StartScheduledGameButton';
 import { ApprovePlayerButton } from './ApprovePlayerButton';
 import { ReopenScorecardButton } from './ReopenScorecardButton';
@@ -70,13 +71,14 @@ import { FlighterSeksjon } from './FlighterSeksjon';
 import { LagSeksjon } from './LagSeksjon';
 import { flightBuckets, hasStartlista, type FlightPlayer } from '@/lib/games/flightScope';
 import {
+  cupStoresOneFlight,
   modeRequiresTeamNumber,
   expectedTeamSize,
   readShambleCount,
   teamBuckets,
 } from '@/lib/games/teamScope';
 import { localizeGameName } from '@/lib/games/autoGameName';
-import { startBlockMessage, startErrorMessageArgs } from '@/lib/games/startErrorMessage';
+import { startBlockMessage } from '@/lib/games/startErrorMessage';
 import { readStartBlock } from '@/lib/games/startScheduledGameCore';
 import { isStructuralBlockReason } from '@/lib/notifications/autoStartBlocked';
 import { splitFinishRoster, stampsFromRow } from '@/lib/games/finishGate';
@@ -260,31 +262,11 @@ export default async function GameDetailPage({
   const { id } = await params;
   const sp = await searchParams;
 
-  const tErrors = await getTranslations('admin.game.errors');
   const tBanners = await getTranslations('admin.game.banners');
   const tDetail = await getTranslations('admin.game.detail');
   const statusCode = first(sp.status) ?? '';
   const errorCode = first(sp.error);
   const errorMode = first(sp.mode);
-  // #2207: the start gate sends ids (`pending=`), never addresses; they are
-  // turned back into addresses only after requireAdmin below.
-  async function buildErrorMessage(): Promise<string | undefined> {
-    if (!errorCode) return undefined;
-    // #969 / #2071: rotation_player_count picks a format-specific message and
-    // passes the live active count. The rule's home is startErrorMessageArgs
-    // (#2202), shared with the game page.
-    const args = startErrorMessageArgs({
-      code: errorCode,
-      mode: errorMode,
-      count: first(sp.count),
-    });
-    const key = args.key as Parameters<typeof tErrors>[0];
-    if (!tErrors.has(key)) return undefined;
-    const list =
-      errorCode === 'pending_players' ? await pendingPlayerList(first(sp.pending)) : '';
-    // `team` is for `team_has_strokes`: the team whose strokes stop the move.
-    return tErrors(key, { ...args.values, list, team: Number(first(sp.team) ?? 0) });
-  }
 
   const { supabase } = await getAdminGameContext();
   // Self-gate for Fase 4 chunk 2 layout-loosening (#223). Runs before the
@@ -297,8 +279,6 @@ export default async function GameDetailPage({
   // done. Registered before the game read, so a 404 still counts. Deferred with
   // after(): Next 16 bars revalidateTag in render.
   after(() => markReadOnVisit({ userId, surface: 'adminGame', entityId: id }));
-
-  const errorMessage = await buildErrorMessage();
 
   // Gating: fetch the game row first so we can render the title bar
   // synchronously. The rest of the page (players, progress, sak-number,
@@ -351,6 +331,17 @@ export default async function GameDetailPage({
     }
     redirect({ href: `/admin/games/${round}${receipt.size > 0 ? `?${receipt}` : ''}`, locale: await getLocale() });
   }
+
+  // #2207: the start gate sends ids (`pending=`), never addresses; they are
+  // turned back into addresses only here, after requireAdmin.
+  const errorMessage = await detailErrorMessage({
+    code: errorCode,
+    mode: errorMode,
+    count: first(sp.count),
+    team: first(sp.team),
+    gameStatus: game.status,
+    pendingList: () => pendingPlayerList(first(sp.pending)),
+  });
 
   // #2204: the start card already gives the reason a scheduled round would not
   // start; a refused «Start runden nå» with the same reason would say it twice.
@@ -734,7 +725,9 @@ async function buildSections({
   // i spillertabellen lenger ned, med trukket-merkingen. Rader uten lag eller
   // flight havner ikke i noen bøtte; Lag-seksjonen viser dem som «Uten lag».
   const byTeam = teamBuckets(players).assigned;
-  const byFlight = flightBuckets(players).assigned;
+  // #3199: a cup round has no flight to show.
+  const oneFlight = cupStoresOneFlight(game);
+  const byFlight = flightBuckets(oneFlight ? [] : players).assigned;
   const teamNumbers = [...byTeam.keys()].sort((a, b) => a - b);
   const flightNumbers = [...byFlight.keys()].sort((a, b) => a - b);
 
@@ -1033,7 +1026,7 @@ async function buildSections({
               {!isSolo && (
                 <th className="px-2 py-1.5 font-semibold">{teamLabel}</th>
               )}
-              {isBestBall && (
+              {isBestBall && !oneFlight && (
                 <th className="px-2 py-1.5 font-semibold">{tDetail('colFlight')}</th>
               )}
               {/* #905: banehandicap fryses først ved start — skjul kolonnen
@@ -1109,7 +1102,7 @@ async function buildSections({
                       {p.team_number ?? '—'}
                     </td>
                   )}
-                  {isBestBall && (
+                  {isBestBall && !oneFlight && (
                     <td className="px-2 py-2 text-text">
                       {p.flight_number ?? '—'}
                     </td>
@@ -1210,7 +1203,7 @@ async function buildSections({
                         ? null
                         : isMatchplay
                           ? tDetail('sideLagSuffix', { n: p.team_number ?? '—' })
-                          : isParStableford
+                          : isParStableford || oneFlight
                             ? tDetail('lagSuffix', { n: p.team_number ?? '—' })
                             : tDetail('flightLagN', {
                                 flight: p.flight_number ?? '—',
@@ -1508,7 +1501,8 @@ async function PultBody({
 
   const counts = deliveryCounts(players, game.require_peer_approval);
   const deskInput = {
-    players,
+    // #3199: a cup's one flight reads «Alle spillere», not «Flight 1».
+    players: cupStoresOneFlight(game) ? players.map((p) => ({ ...p, flight_number: null })) : players,
     scores: progress,
     mode: cardModeOf(game.game_mode, game.mode_config),
     holeRange: holeRangeForGame(game),
