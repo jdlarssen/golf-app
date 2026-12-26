@@ -23,6 +23,8 @@ type Filter = { method: string; args: unknown[] };
 const state = {
   /** Svar per tabellnavn. Uoppgitt tabell → tomt svar (ingen treff). */
   tables: {} as Record<string, QueryResult>,
+  /** Svaret når blokk-sjekken leser `games` en gang til: rundene matchene leser. */
+  sourceRounds: { data: [] } as QueryResult,
   /** Én oppføring per `from(...)`-kjede, i kallsrekkefølge. */
   calls: [] as Array<{ table: string; filters: Filter[] }>,
   rpc: vi.fn<SpyFn>(),
@@ -31,9 +33,12 @@ const state = {
 
 function makeBuilder(table: string) {
   const call = { table, filters: [] as Filter[] };
+  const isSourceRead = table === 'games' && state.calls.some((c) => c.table === 'games');
   state.calls.push(call);
   const result = () =>
-    Promise.resolve(state.tables[table] ?? { data: null, error: null });
+    Promise.resolve(
+      (isSourceRead ? state.sourceRounds : state.tables[table]) ?? { data: null, error: null },
+    );
   const proxy: Record<string, unknown> = {};
   for (const m of ['select', 'delete', 'filter', 'eq', 'neq', 'is', 'not', 'in', 'limit']) {
     proxy[m] = (...args: unknown[]) => {
@@ -80,6 +85,7 @@ const livingUser = { data: { is_admin: false, deleted_at: null } };
 beforeEach(() => {
   vi.clearAllMocks();
   state.tables = {};
+  state.sourceRounds = { data: [] };
   state.calls = [];
   state.rpc.mockResolvedValue({ data: null, error: null });
   state.deleteUser.mockResolvedValue({ data: null, error: null });
@@ -421,6 +427,39 @@ describe('getDeleteBlockReason', () => {
 
       it('blocks for an active match, also in a finished cup', async () => {
         expect(await outcomeFor([match('m1', 'active', 'finished')])).toBe('active_engagements');
+      });
+
+      // The cup is deleted and the round the match reads is over. The match was
+      // never started, and only an administrator can remove it.
+      const orphan = (status: string) => ({ ...match('m1', status, null), source_game_id: 'round' });
+
+      it.each([
+        ['finished', null],
+        ['active', 'active_engagements'],
+        ['scheduled', 'active_engagements'],
+      ])('a planned match without a cup, on a round that is %s: %s', async (status, outcome) => {
+        state.sourceRounds = { data: [{ id: 'round', status }] };
+        expect(await outcomeFor([orphan('scheduled')])).toBe(outcome);
+        expect(state.calls.filter((c) => c.table === 'games')[1]!.filters).toContainEqual({
+          method: 'in',
+          args: ['id', ['round']],
+        });
+      });
+
+      it('an active match counts, also when the round it reads is finished', async () => {
+        state.sourceRounds = { data: [{ id: 'round', status: 'finished' }] };
+        expect(await outcomeFor([orphan('active')])).toBe('active_engagements');
+      });
+
+      it('still blocks for an ordinary planned round beside that match', async () => {
+        state.sourceRounds = { data: [{ id: 'round', status: 'finished' }] };
+        expect(await outcomeFor([orphan('scheduled'), match('g1', 'scheduled', null)])).toBe('active_engagements');
+      });
+
+      it('returns check_failed when the round cannot be read', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        state.sourceRounds = { data: null, error: { message: 'boom' } };
+        expect(await outcomeFor([orphan('scheduled')])).toBe('check_failed');
       });
     });
 
