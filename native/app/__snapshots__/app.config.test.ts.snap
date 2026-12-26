@@ -215,7 +215,7 @@ exports[`resolveConfig — butikk-varianten (APP_VARIANT=store) snapshot 1`] = `
         "locationAlwaysAndWhenInUsePermission": false,
         "locationAlwaysPermission": false,
         "locationWhenInUsePermission": "Tørny bruker omtrentlig posisjon for å se om banen ligger der vi tror, så været stemmer.",
-        "motionUsagePermission": false,
+        "motionUsagePermission": "Tørny bruker ikke bevegelsesdata.",
       },
     ],
     [
@@ -338,7 +338,7 @@ exports[`resolveConfig — dev-varianten (ingen APP_VARIANT) snapshot 1`] = `
         "locationAlwaysAndWhenInUsePermission": false,
         "locationAlwaysPermission": false,
         "locationWhenInUsePermission": "Tørny bruker omtrentlig posisjon for å se om banen ligger der vi tror, så været stemmer.",
-        "motionUsagePermission": false,
+        "motionUsagePermission": "Tørny bruker ikke bevegelsesdata.",
       },
     ],
     [

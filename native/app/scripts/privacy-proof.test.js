@@ -158,10 +158,11 @@ describe('store-build-proof.sh bruker personvern-reglene', () => {
     expect(text).toMatch(/^ {2}privacy_rules "\$PLIST" "\$APP\/PrivacyInfo\.xcprivacy" "\$disk_imports" "\$scanned"$/m);
   });
 
-  it('teller disk-API-ene med disk_api_hits og kaller locale_rules og faceid_rules', () => {
+  it('teller disk-API-ene med disk_api_hits og kaller locale_rules, faceid_rules og location_rules', () => {
     expect(text).toMatch(/^ {4}n=\$\(disk_api_hits "\$DISK"\)$/m);
     expect(text).toMatch(/^ {2}locale_rules "\$PLIST"$/m);
     expect(text).toMatch(/^ {2}faceid_rules "\$PLIST"$/m);
+    expect(text).toMatch(/^ {2}location_rules "\$PLIST"$/m);
   });
 });
 
@@ -252,6 +253,47 @@ locale_rules "$2"`;
     const lines = run(body);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/^FAIL {2}språket er ikke norsk/);
+  });
+});
+
+// Tekstene for posisjon og bevegelse (#3041). `expo-location` har kode for begge, og
+// Apple kan stoppe opplastingen (ITMS-90683) når en av tekstene mangler.
+describe('location_rules', () => {
+  const run = (contents) => {
+    const file = write('location.plist', contents);
+    const harness = `set -euo pipefail
+export LC_ALL=C
+pass() { printf 'PASS  %s\\n' "$*"; }
+fail() { printf 'FAIL  %s\\n' "$*"; }
+. "$1"
+location_rules "$2"`;
+    return spawnSync('bash', ['-c', harness, 'bash', LIB, file], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+  };
+  const LOCATION = '<key>NSLocationWhenInUseUsageDescription</key><string>Tørny bruker omtrentlig posisjon.</string>';
+  const MOTION = '<key>NSMotionUsageDescription</key><string>Tørny bruker ikke bevegelsesdata.</string>';
+
+  it('gir to PASS når begge tekstene står', () => {
+    expect(run(plist(LOCATION + MOTION))).toEqual([
+      'PASS  NSLocationWhenInUseUsageDescription står i Info.plist',
+      'PASS  NSMotionUsageDescription står i Info.plist',
+    ]);
+  });
+
+  it.each([
+    ['bevegelse mangler', LOCATION, 'NSMotionUsageDescription'],
+    ['bevegelse er tom', `${LOCATION}<key>NSMotionUsageDescription</key><string> </string>`, 'NSMotionUsageDescription'],
+    ['posisjon mangler', MOTION, 'NSLocationWhenInUseUsageDescription'],
+  ])('gir én FAIL når teksten for %s', (_label, body, key) => {
+    const fails = run(plist(body)).filter((line) => line.startsWith('FAIL  '));
+    expect(fails).toHaveLength(1);
+    expect(fails[0]).toContain(`${key} mangler`);
+    expect(fails[0]).toContain('ITMS-90683');
+  });
+
+  it('er fail-closed når fila ikke er en plist: én FAIL per tekst, ingen PASS', () => {
+    const lines = run('dette er ikke en plist\n');
+    expect(lines).toHaveLength(2);
+    for (const line of lines) expect(line).toMatch(/^FAIL {2}kunne ikke lese Info\.plist/);
   });
 });
 
