@@ -113,6 +113,7 @@ export default async function CreatorAvsluttPage({
   const { error, status: notice } = await searchParams;
   const t = await getTranslations('game.finish');
   const tPlayers = await getTranslations('game.players');
+  const tMixed = await getTranslations('mixedRound');
   const locale = await getLocale();
   const detailPath = `/games/${gameId}`;
 
@@ -373,7 +374,9 @@ export default async function CreatorAvsluttPage({
         {remindBlock}
         <LeagueFinishNote gameId={gameId} players={gamePlayers} nameOf={displayName} allowWd={allowWd}>
           <p className="text-sm text-muted">
-            {allowWd ? t('explanationAllowWd', { result }) : t('explanationNoWd', { result, inCup: String(game.tournament_id !== null) })}
+            {game.game_mode === 'mixed_round'
+            ? tMixed('withdraw.finishing', { ending: tMixed('withdraw.ending') })
+            : allowWd ? t('explanationAllowWd', { result }) : t('explanationNoWd', { result, inCup: String(game.tournament_id !== null) })}
           </p>
         </LeagueFinishNote>
         <HolesLeftNote gameId={gameId} />

@@ -15,7 +15,7 @@ export function UnknownFormatView({
 }: {
   gameName: string;
   backHref: string;
-  /** The website knows the format, but not how this round is set up (a minicup, #3199). */
+  /** The website knows the format, but not how this round is set up (a minicup, #3199, or Byttelag, #3209). */
   setupOnly?: boolean;
   /** The round is on, and strokes are entered as usual. */
   canEnterStrokes?: boolean;

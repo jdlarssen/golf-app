@@ -78,6 +78,8 @@ export const SCOPED_NAMESPACES = [
   'miniCup',
   // #3199: the idea box (≈2 kB).
   'foreslaaIde',
+  // #3209: the hole page's line about who you play with in Byttelag (≈5 kB).
+  'mixedRound',
 ] as const satisfies readonly Namespace[];
 
 export type ScopedNamespace = (typeof SCOPED_NAMESPACES)[number];

@@ -1,9 +1,10 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { buildMiniCupConfig } from '@/lib/games/miniCup';
+import { buildMixedRoundConfig } from '@/lib/games/mixedRound';
 import { UnknownSetupNotice } from './UnknownSetupNotice';
 
-/** Type C (#3199): only a minicup this build cannot read has the notice. */
+/** Type C (#3199): only a setup this build cannot read has the notice. */
 describe('UnknownSetupNotice', () => {
   const known = buildMiniCupConfig();
   const sixHoles = { ...known, matches: known.matches.map((m) => (m.from === 1 ? { ...m, to: 6 } : m)) };
@@ -14,6 +15,8 @@ describe('UnknownSetupNotice', () => {
   it.each<[string, string, unknown, string]>([
     ['a minicup over six holes', 'mini_cup', sixHoles, `${says} Du kan fortsatt føre slag.`],
     ['a minicup it knows', 'mini_cup', known, ''],
+    ['Byttelag it cannot read, where no strokes can be entered', 'mixed_round', { kind: 'mixed_round' }, says],
+    ['Byttelag it knows', 'mixed_round', buildMixedRoundConfig(), ''],
     ['another format', 'stableford', { kind: 'stableford' }, ''],
   ])('%s', (_label, game_mode, mode_config, text) => {
     const { container } = render(<UnknownSetupNotice round={{ ...card, game_mode, mode_config }} />);

@@ -371,6 +371,7 @@ const PLAYERS_CODES = new Set([
   'player_reinstated',
   'withdraw_stale',
   'reinstate_stale',
+  'reinstate_no_seat',
 ]);
 
 // Redirect codes from the team actions (`flightActions.ts`); teams live behind

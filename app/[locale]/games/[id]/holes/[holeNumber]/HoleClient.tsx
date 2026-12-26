@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties, type JSX } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { SmartLink } from '@/components/ui/SmartLink';
-import { softWithdrawOpen } from '@/lib/games/softWithdrawRule';
+import { undoWithdrawOpen } from '@/lib/games/softWithdrawRule';
 import { currentDeviceUserId } from '@/lib/sync/currentUser';
 import { mergeServerScore } from '@/lib/sync/mergeServerScore';
 import { HoleStrip } from '@/components/hole/HoleStrip';
@@ -61,6 +61,7 @@ import {
 import { useLocalScoreSave } from './useLocalScoreSave';
 import { useScoreRail } from './useScoreRail';
 import { useMiniCupHole } from './useMiniCupHole';
+import { useMixedRoundHole } from './useMixedRoundHole';
 import { useWolfHole } from './useWolfHole';
 import { useBingoBangoBongoHoles } from './useBingoBangoBongoHoles';
 import {
@@ -201,6 +202,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     teeShots,
     sideContest,
     miniCup,
+    mixedRound,
     players,
   } = resolveHoleClientProps(rawProps);
 
@@ -275,9 +277,17 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     };
   }, [gameId, currentHole, players]);
 
-  const cup = useMiniCupHole({ miniCup, gameId, myUserId, currentHole });
+  const miniCupHole = useMiniCupHole({ miniCup, gameId, myUserId, currentHole });
+  const mixedRoundHole = useMixedRoundHole({
+    mixedRound,
+    gameId,
+    myUserId,
+    currentHole,
+    standingsHidden: hideNetto,
+  });
+  const cup = miniCupHole ?? mixedRoundHole;
   const seatCards = useHoleCards(gameId, currentHole, players);
-  // #3199: in a minicup the strokes belong to the match of the hole, and the
+  // #3199, #3209: in a minicup and in Byttelag the strokes belong to the match of the hole, and the
   // row says who the player meets.
   const cards = cup
     ? seatCards.map((c) => ({ ...c, extraStrokes: cup.strokes(c.userId) ?? 0, matchLine: cup.seatLine(c.userId) }))
@@ -345,7 +355,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   // safety net for non-active states reached via stale client state.
   const gameInactive = gameStatus !== 'active';
   const mySeatSubmitted = isMySeatSubmitted(players, seatLookup);
-  const disabled = gameInactive || mySeatSubmitted;
+  const disabled = gameInactive || mySeatSubmitted || (mixedRoundHole?.locked ?? false);
   // #3174: where each player delivers their own card (patsome, a round card with
   // team ball), it is a teammate's delivery that locks the strokes here. A player
   // who has delivered never reaches this page, so the way on stays open, also
@@ -595,7 +605,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
       <WithdrawnBanner
         withdrawn={withdrawn}
         selfWithdrawn={selfWithdrawn}
-        canUndo={softWithdrawOpen({ status: gameStatus, mode: cardMode })}
+        canUndo={undoWithdrawOpen({ status: gameStatus, mode: cardMode, seat: myTeamNumber })}
         gameId={gameId}
       />
 
@@ -634,6 +644,11 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
             onLongPress={onLongPress}
             onClear={onClearFromCard}
           />
+        )}
+        {mixedRoundHole?.hint && (
+          <p data-testid="mixed-round-hint" className="px-2 py-1 text-[13px]/[18px] text-muted">
+            {mixedRoundHole.hint}
+          </p>
         )}
         {/* #2580: under the flight, not in the rail (the rail shrinks to one
             line once every row is scored). */}

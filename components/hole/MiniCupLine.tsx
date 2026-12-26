@@ -16,7 +16,7 @@ export function MiniCupLine({ line }: { line: MiniCupHoleLine }): JSX.Element {
     >
       <div className="min-w-0 flex-1">
         <p className="break-words font-serif text-[20px]/[25px] font-medium text-text">{line.title}</p>
-        {line.sub && <p className="text-[13px]/[18px] tabular-nums text-muted">{line.sub}</p>}
+        {line.sub && <p className="whitespace-pre-line text-[13px]/[18px] tabular-nums text-muted">{line.sub}</p>}
       </div>
       {line.side && (
         <p data-testid="mini-cup-line-side" className="max-w-[45%] text-right text-[12px]/[16px] tabular-nums text-muted">

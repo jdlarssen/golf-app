@@ -73,7 +73,7 @@ import { GetTheApp } from '@/components/app/GetTheApp';
 import { readTestLinks } from '@/lib/app/testLinks';
 import { GameStartListener } from '../GameStartListener';
 import { GAME_HOME_JOINS_SELECT, GAME_HOME_SELECT, type GameRow } from './gameHomeSelect';
-import { softWithdrawOpen } from '@/lib/games/softWithdrawRule';
+import { undoWithdrawOpen } from '@/lib/games/softWithdrawRule';
 import { WithdrawnBanner } from './WithdrawnBanner';
 import { ScheduledActionsCard } from './ScheduledActionsCard';
 import { bringGuestBlock } from '@/lib/games/bringGuest';
@@ -1488,7 +1488,12 @@ export default async function GameHomePage({
               <WithdrawnBanner
                 gameId={id}
                 selfWithdrawn={me.withdrawn_by_user_id === userId}
-                canUndo={softWithdrawOpen({ status: game.status, mode: cardModeOf(game.game_mode, game.mode_config) })}
+                canUndo={undoWithdrawOpen({
+                  status: game.status,
+                  mode: cardModeOf(game.game_mode, game.mode_config),
+                  seat: me.team_number,
+                })}
+                pointsStand={game.game_mode === 'mixed_round'}
               />
             ) : (
               <Suspense fallback={<PrimaryCtaSkeleton />}>

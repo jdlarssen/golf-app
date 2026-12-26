@@ -101,6 +101,7 @@ const columnFormatter = {
 export default async function ScorecardPage({ params }: { params: Params }) {
   const { id } = await params;
   const tScorecard = await getTranslations('scorecard');
+  const tMixed = await getTranslations('mixedRound');
   const locale = await getLocale();
 
   // Auth-context (cookie round-trip) and the tag-cached game read are
@@ -241,7 +242,9 @@ export default async function ScorecardPage({ params }: { params: Params }) {
 
         {withdrawn && (
           <Banner tone="info" testId="scorecard-withdrawn-notice">
-            {tScorecard('withdrawnNotice')}
+            {game.game_mode === 'mixed_round'
+              ? tMixed('withdraw.notice')
+              : tScorecard('withdrawnNotice')}
           </Banner>
         )}
 
