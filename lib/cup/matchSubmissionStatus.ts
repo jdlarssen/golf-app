@@ -1,3 +1,5 @@
+import { rowOnRound } from '@/lib/games/roundBundle';
+
 /**
  * Pure per-cup-match submission-status derivation (#1488, K4/K5). Extracted from
  * `getCupSnapshot` so the levert-logic is directly Type-A testable.
@@ -6,8 +8,8 @@
  *  - `allScorecardsSubmitted` — every non-withdrawn player has submitted. Drives
  *    the «Scorekort levert»-label (#1502).
  *  - a DERIVED match (`source_game_id` set, #1441) owns no submissions of its
- *    own, so it must INHERIT its host's status — otherwise it shows «Pågår»
- *    forever (owner prod finding on #1502).
+ *    own, so its players' deliveries are read on the host — otherwise it shows
+ *    «Pågår» forever (owner prod finding on #1502).
  *
  * The host of a derived match is always in the same tournament fetch (#1441 D4:
  * the split-day bundle is generated together under one tournament), so the host
@@ -15,6 +17,7 @@
  */
 
 export type MatchPlayerRow = {
+  user_id: string;
   submitted_at: string | null;
   withdrawn_at: string | null;
 };
@@ -67,27 +70,20 @@ export function matchBlocksOneTapFinish(m: {
 }
 
 /**
- * Per-game submission status for every game in a cup, with derived matches
- * inheriting their host's status. Returns a `Map` keyed by `gameId`.
+ * Per-game submission status for every game in a cup. The players of a derived
+ * match are read with their host's deliveries and withdrawals (`rowOnRound`), as
+ * the finish itself reads them. Returns a `Map` keyed by `gameId`.
  */
 export function computeSubmissionStatusByGame(
   games: GameSubmissionInput[],
 ): Map<string, MatchSubmissionStatus> {
-  // Pre-pass: own status for every game (hosts and derived alike).
-  const ownStatus = new Map<string, MatchSubmissionStatus>();
-  for (const g of games) ownStatus.set(g.gameId, computeOwnStatus(g.players));
-
-  // Second pass: a derived match inherits its host's status.
-  const result = new Map<string, MatchSubmissionStatus>();
-  for (const g of games) {
-    if (g.sourceGameId != null) {
-      const host = ownStatus.get(g.sourceGameId);
-      result.set(g.gameId, host ?? ownStatus.get(g.gameId)!);
-    } else {
-      result.set(g.gameId, ownStatus.get(g.gameId)!);
-    }
-  }
-  return result;
+  const rowsOf = new Map(games.map((g) => [g.gameId, g.players]));
+  return new Map(
+    games.map((g) => {
+      const onRound = new Map((rowsOf.get(g.sourceGameId ?? '') ?? []).map((row) => [row.user_id, row]));
+      return [g.gameId, computeOwnStatus(g.players.map((row) => rowOnRound(row, onRound.get(row.user_id))))];
+    }),
+  );
 }
 
 /**
