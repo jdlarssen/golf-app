@@ -76,7 +76,13 @@ export function SettlementTable({
   const totalsId = `${baseId}-totals`;
   const toothId = `${baseId}-tooth`;
 
-  useEffect(() => () => window.clearTimeout(resetTimer.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(resetTimer.current);
+      setCopyState('idle');
+    },
+    [],
+  );
 
   const name = (userId: string) => {
     const info = playersById.get(userId);

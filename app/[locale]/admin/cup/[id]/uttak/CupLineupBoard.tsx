@@ -370,8 +370,9 @@ function OpenSessionForm({
   const teamSize = Math.min(board.squads[1].length, board.squads[2].length);
   const derived =
     format === 'singles_matchplay' ? teamSize : Math.floor(teamSize / 2);
-  const [count, setCount] = useState(derived);
-  const effective = Math.min(Math.max(1, count), Math.max(1, derived));
+  // Null until the organiser picks a number: the suggestion follows the squads.
+  const [count, setCount] = useState<number | null>(null);
+  const effective = Math.min(Math.max(1, count ?? derived), Math.max(1, derived));
 
   return (
     <Card>
@@ -397,11 +398,8 @@ function OpenSessionForm({
             className="mt-1 w-full min-h-[44px] rounded-xl border border-border bg-bg px-3 text-sm text-text"
             value={format}
             onChange={(e) => {
-              const next = e.target.value as (typeof FORMATS)[number];
-              setFormat(next);
-              setCount(
-                next === 'singles_matchplay' ? teamSize : Math.floor(teamSize / 2),
-              );
+              setFormat(e.target.value as (typeof FORMATS)[number]);
+              setCount(null);
             }}
           >
             {FORMATS.map((f) => (
@@ -422,7 +420,7 @@ function OpenSessionForm({
               variant="secondary"
               aria-label={t('decrease')}
               disabled={effective <= 1}
-              onClick={() => setCount((c) => Math.max(1, c - 1))}
+              onClick={() => setCount(effective - 1)}
             >
               −
             </Button>
@@ -437,7 +435,7 @@ function OpenSessionForm({
               variant="secondary"
               aria-label={t('increase')}
               disabled={effective >= derived}
-              onClick={() => setCount((c) => Math.min(derived, c + 1))}
+              onClick={() => setCount(effective + 1)}
             >
               +
             </Button>
