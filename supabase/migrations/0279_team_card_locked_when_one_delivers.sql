@@ -22,7 +22,8 @@
 -- the flight, and refuses the one who created the round only while another active
 -- teammate is still delivered. A global admin passes. The app shows the English text
 -- from here. The Android build 1.1.0 (3), builds from 1.2.0 (4) and the web reject
--- through the server, and work. Build 3 has no reopening, only the rejection.
+-- through the server, and work. The iPhone build 1.1.0 (3) has no reopening, only the
+-- rejection.
 
 -- `create policy` takes ACCESS EXCLUSIVE on scores, held until `create trigger` on
 -- game_players is done. An open transaction that has written to game_players would
