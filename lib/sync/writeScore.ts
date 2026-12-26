@@ -13,6 +13,12 @@ interface WriteScoreArgs {
    * full current (strokes, putts) pair, since LWW is over the whole row.
    */
   strokes?: number | null;
+  /**
+   * Strokes worked out from what IS stored, inside the transaction. «−»/«+» read
+   * the number on the screen, which lags until the next read, so two quick taps
+   * both started from the same number. Used only when `strokes` is omitted.
+   */
+  strokesFrom?: (stored: number | null) => number | null;
   putts?: number | null;
   /**
    * #2211: strokes to use ONLY when `strokes` is omitted AND there is no local
@@ -51,12 +57,19 @@ function strictlyIncreasingTimestamp(
   return new Date(stored + 1).toISOString();
 }
 
+/** Merge: an omitted field keeps the existing value; explicit null clears it. */
+function strokesToStore(args: WriteScoreArgs, existing: LocalScore | undefined): number | null {
+  if (args.strokes !== undefined) return args.strokes;
+  if (args.strokesFrom) return args.strokesFrom(existing?.strokes ?? null);
+  return existing ? (existing.strokes ?? null) : (args.fallbackStrokes ?? null);
+}
+
 export async function writeScore(args: WriteScoreArgs): Promise<LocalScore> {
   const id = scoreKey(args.gameId, args.userId, args.holeNumber);
   const nowIso = new Date().toISOString();
 
-  // Read and written in one transaction, as `mergeServerScores`: a server row
-  // merged in between would otherwise be put back to the number from before.
+  // The read is INSIDE the transaction, as in the app: read-change-write is then
+  // atomic, also when two taps or a server merge touch the same row.
   return localDb.transaction('rw', localDb.scores, localDb.syncQueue, async () => {
     const existing = await localDb.scores.get(id);
     const clientUpdatedAt = strictlyIncreasingTimestamp(existing, nowIso);
@@ -66,13 +79,7 @@ export async function writeScore(args: WriteScoreArgs): Promise<LocalScore> {
       gameId: args.gameId,
       userId: args.userId,
       holeNumber: args.holeNumber,
-      // Merge: an omitted field keeps the existing value; explicit null clears it.
-      strokes:
-        args.strokes !== undefined
-          ? args.strokes
-          : existing
-            ? (existing.strokes ?? null)
-            : (args.fallbackStrokes ?? null),
+      strokes: strokesToStore(args, existing),
       putts: args.putts !== undefined ? args.putts : (existing?.putts ?? null),
       enteredBy: args.enteredBy,
       clientUpdatedAt,

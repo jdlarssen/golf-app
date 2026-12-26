@@ -65,6 +65,19 @@ describe('useHoleCards', () => {
       { userId: 'u2', score: null, putts: null },
     ]);
   });
+
+  // The rail must not take a score that was there all along for one that arrives.
+  it('a card is not loaded before Dexie answers, nor while the server’s score is on its way in', () => {
+    const players = [player('u1'), { ...player('u2'), initialStrokes: 4 }];
+    const loaded = () =>
+      renderHook(() => useHoleCards('g1', 3, players)).result.current.map((c) => c.loaded);
+    liveQuery.mockReturnValue(undefined);
+    expect(loaded()).toEqual([false, false]);
+    liveQuery.mockReturnValue([undefined, undefined]);
+    expect(loaded()).toEqual([true, false]);
+    liveQuery.mockReturnValue([undefined, { strokes: 4 }]);
+    expect(loaded()).toEqual([true, true]);
+  });
 });
 
 describe('useMyScoredHoles', () => {

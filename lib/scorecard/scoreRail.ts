@@ -123,6 +123,41 @@ export function nextRailSeat({
   return null;
 }
 
+/** Så lenge blir skinna stående når den ville flyttet seg av seg selv. */
+export const RAIL_HOLD_MS = 1000;
+
+/** Det skinna viser: hvem den taster, scoren der og hvem «Neste» peker på. */
+export type RailPicture = {
+  seatId: string | null;
+  /** `null` = raden med «−», «+» og «Angre» står ikke der. */
+  score: number | null;
+  skipTo: string | null;
+};
+
+/**
+ * Skal skinna bli stående som `standing` litt til, i stedet for å bli `next`?
+ * Ja når noe utenfra endret den: et tall fra en annen telefon, eller et kort som
+ * ble låst. Da bytter den spiller, eller en rad kommer eller går og flytter
+ * tallknappene, og et trykk som alt er på vei, blir feil spiller eller feil
+ * tall. Kalleren spør ikke når endringen var brukerens eget valg.
+ */
+export function railHeld({
+  standing,
+  next,
+  seatIds,
+}: {
+  standing: RailPicture;
+  next: RailPicture;
+  seatIds: readonly string[];
+}): boolean {
+  if (standing.seatId == null || !seatIds.includes(standing.seatId)) return false;
+  return (
+    standing.seatId !== next.seatId ||
+    (standing.score == null) !== (next.score == null) ||
+    standing.skipTo !== next.skipTo
+  );
+}
+
 /**
  * #2635: slagene setet får på hullet, som hullsiden sier dem: «Får 1 slag»,
  * eller «Mister 1 slag» når setet gir slag tilbake (plusshandicap). Én regel
