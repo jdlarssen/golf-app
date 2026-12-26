@@ -19,6 +19,14 @@ type Props = {
 
 const INITIAL: LeagueActionError = { error: '' };
 
+/**
+ * React resets the form when the action ends, and a refusal would untick the
+ * rows on screen only. Its own `onReset` is off at that moment.
+ */
+function keepOnReset(form: HTMLFormElement | null) {
+  form?.addEventListener('reset', (e) => e.preventDefault());
+}
+
 function preferredName(p: PlayerOption, unknownLabel: string): string {
   return playerName(p) ?? unknownLabel;
 }
@@ -27,14 +35,18 @@ export function LigaAddPlayers({ leagueId, players, participantIds, isClubLeague
   const t = useTranslations('liga.addPlayers');
   const locale = useLocale();
 
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [state, formAction] = useActionState(
-    async (_prev: LeagueActionError, formData: FormData) =>
-      addLeaguePlayers(formData) as Promise<LeagueActionError>,
+    async (_prev: LeagueActionError, formData: FormData): Promise<LeagueActionError> => {
+      const result = await addLeaguePlayers(formData);
+      if (!result.error) setSelectedIds(new Set());
+      return result;
+    },
     INITIAL,
   );
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const eligible = players.filter((p) => !participantIds.has(p.id));
+  const chosen = eligible.filter((p) => selectedIds.has(p.id)).map((p) => p.id);
 
   function toggle(id: string) {
     setSelectedIds((prev) => {
@@ -73,12 +85,12 @@ export function LigaAddPlayers({ leagueId, players, participantIds, isClubLeague
   }
 
   return (
-    <form action={formAction} className="space-y-3">
+    <form ref={keepOnReset} action={formAction} className="space-y-3">
       <input type="hidden" name="league_id" value={leagueId} />
       <input
         type="hidden"
         name="player_ids"
-        value={JSON.stringify(Array.from(selectedIds))}
+        value={JSON.stringify(chosen)}
       />
 
       <ul className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
@@ -124,11 +136,11 @@ export function LigaAddPlayers({ leagueId, players, participantIds, isClubLeague
       <SubmitButton
         variant="secondary"
         className="w-full text-sm min-h-[44px]"
-        disabled={selectedIds.size === 0}
+        disabled={chosen.length === 0}
         pendingLabel={t('addPending')}
       >
-        {selectedIds.size > 0
-          ? t('addButton', { count: selectedIds.size })
+        {chosen.length > 0
+          ? t('addButton', { count: chosen.length })
           : t('addButtonEmpty')}
       </SubmitButton>
     </form>
