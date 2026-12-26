@@ -78,6 +78,7 @@ export const WITHDRAW_SELF = {
   // fortsatt åpne sitt eget kort.
   confirmBody: 'Du teller ikke med i resultatene. Slagene blir liggende.',
   confirmCta: 'Trekk meg',
+  scoreMates: 'Før for de andre',
   undoLabel: 'Angre trekk',
   undoTitle: 'Angre frafallet?',
   undoBody: 'Du teller med i resultatene igjen.',

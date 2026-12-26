@@ -12,7 +12,7 @@
 // Bygget som `SpecificValueSheet`: Modal uten animasjon, bakgrunnen og arket er
 // søsken (ellers hører VoiceOver bare «Lukk»), og arkets felles hinne og grep.
 import { useState } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { useWindowInsets } from '../windowInsets';
 import {
@@ -20,13 +20,15 @@ import {
   type RoundSyncState,
   type SyncCellState,
 } from '../../../../../lib/sync/roundSyncState';
+import type { RefusedPlayer, SyncPerson } from '../../../../../lib/sync/refusedStrokes';
 import { drainQueue } from '../../data/syncWorker';
-import { SYNC_BANNER_TEXT, quarantineHolesText } from '../../lib/syncBannerCopy';
+import { SYNC_BANNER_TEXT, quarantineHolesText, refusedPlayerText } from '../../lib/syncBannerCopy';
 import {
   SYNC_CELL_TEXT,
   SYNC_CHIP_TEXT,
   cellA11yLabel,
   pendingText,
+  refusedTitle,
   retakeHoleText,
 } from '../../lib/syncChipCopy';
 import {
@@ -70,6 +72,9 @@ function chunk<T>(items: readonly T[], size: number): T[][] {
 export function SyncSheet({
   open,
   state,
+  refused,
+  waiting,
+  people,
   scoredHoles,
   holes,
   online,
@@ -80,6 +85,10 @@ export function SyncSheet({
 }: {
   open: boolean;
   state: RoundSyncState;
+  /** Slag serveren sier nei til for en medspiller, og `state` uten dem (`useRoundSyncState`). */
+  refused: readonly RefusedPlayer[];
+  waiting: RoundSyncState;
+  people: readonly SyncPerson[];
   scoredHoles: ReadonlySet<number>;
   /** Spillets egne hull (`gameHoleNumbers`); køen og slagene gjelder bare dem. */
   holes: readonly number[];
@@ -100,7 +109,9 @@ export function SyncSheet({
   const quarantined = state.quarantinedHoles.length > 0;
   const retakeHoles = state.quarantinedHoles.filter((n) => !state.quarantineLockedHoles.includes(n));
   const pending = state.pendingScoreCount + state.pendingTeeShotCount > 0;
-  const waitingForNetwork = !online || state.lastErrorIsNetwork;
+  // Det som sendes av seg selv: alt som venter, unntatt det serveren sier nei til.
+  const others = waiting.pendingScoreCount + waiting.pendingTeeShotCount > 0;
+  const waitingForNetwork = !online || waiting.lastErrorIsNetwork;
 
   const retry = async () => {
     if (retrying) return;
@@ -117,6 +128,15 @@ export function SyncSheet({
   const present = CELL_ORDER.filter((s) => cells.some((cell) => cell.state === s));
   // Sollys: hvite flater med svart kant, som resten av hullsiden.
   const edge = sunlight ? { borderWidth: hole.borderW, borderColor: colors.border } : null;
+
+  const refusedTexts = refused.map((player) => {
+    const { message, hint } = refusedPlayerText(player, people);
+    return (
+      <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} key={player.userId} style={[styles.body, { color: colors.muted }]} testID="sync-sheet-refused">
+        {`${message} ${hint}`}
+      </Text>
+    );
+  });
 
   return (
     <Modal transparent visible animationType="none" onRequestClose={onClose}>
@@ -147,113 +167,125 @@ export function SyncSheet({
           testID="sync-sheet"
         >
           <View style={[styles.handle, { backgroundColor: sheetGrabber(scheme) }]} />
-          <View>
-            <Text maxFontSizeMultiplier={HOLE_TEXT_CAP}
-              style={[styles.title, { color: quarantined ? colors.danger : colors.text }]}
-              accessibilityRole="header"
-              testID="sync-sheet-title"
-            >
-              {quarantined ? quarantineHolesText(state.quarantinedHoles) : SYNC_CHIP_TEXT.sheetTitle}
-            </Text>
-            {pending || !quarantined ? (
-              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.body, { color: colors.muted }]} testID="sync-sheet-body">
-                {pending
-                  ? `${online ? '' : `${SYNC_CHIP_TEXT.noCoverage} `}${pendingText({
-                      // Slagene nevner bare hull med slag; står bare utslagsvalg
-                      // igjen, er det de hullene.
-                      holes: state.pendingScoreCount > 0 ? state.pendingScoreHoles : state.pendingHoles,
-                      pendingScoreCount: state.pendingScoreCount,
-                      pendingTeeShotCount: state.pendingTeeShotCount,
-                      waitingForNetwork,
-                    })}`
-                  : `${online ? '' : `${SYNC_CHIP_TEXT.noCoverage} `}${SYNC_CHIP_TEXT.allSent}`}
+          {/* Lange lister og stor tekst ruller; knappene under står. */}
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.content} bounces={false} testID="sync-sheet-scroll">
+            <View>
+              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP}
+                style={[styles.title, { color: quarantined || refused.length > 0 ? colors.danger : colors.text }]}
+                accessibilityRole="header"
+                testID="sync-sheet-title"
+              >
+                {quarantined
+                  ? quarantineHolesText(state.quarantinedHoles)
+                  : refused.length > 0
+                    ? refusedTitle(refused)
+                    : SYNC_CHIP_TEXT.sheetTitle}
+              </Text>
+              {quarantined ? null : refusedTexts}
+              {others || (!quarantined && refused.length === 0) ? (
+                <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.body, { color: colors.muted }]} testID="sync-sheet-body">
+                  {others
+                    ? `${online ? '' : `${SYNC_CHIP_TEXT.noCoverage} `}${pendingText({
+                        // Slagene nevner bare hull med slag; står bare utslagsvalg
+                        // igjen, er det de hullene.
+                        holes: waiting.pendingScoreCount > 0 ? waiting.pendingScoreHoles : waiting.pendingHoles,
+                        pendingScoreCount: waiting.pendingScoreCount,
+                        pendingTeeShotCount: waiting.pendingTeeShotCount,
+                        waitingForNetwork,
+                      })}`
+                    : `${online ? '' : `${SYNC_CHIP_TEXT.noCoverage} `}${SYNC_CHIP_TEXT.allSent}`}
+                </Text>
+              ) : null}
+            </View>
+
+            {state.quarantineLockedHoles.length > 0 ? (
+              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.body, { color: colors.muted }]} testID="sync-sheet-locked">
+                {SYNC_BANNER_TEXT.quarantineLockedHint}
               </Text>
             ) : null}
-          </View>
+            {/* Et låst hull får ingen lenke: å taste det på nytt hjelper ikke (#2211). */}
+            {retakeHoles.length > 0 ? (
+              <View style={styles.retakes}>
+                {retakeHoles.map((n) => (
+                  <Tap
+                    key={n}
+                    onPress={() => onGoToHole(n)}
+                    style={styles.retake}
+                    testID={`sync-sheet-retake-${n}`}
+                    accessibilityRole="link"
+                  >
+                    <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.retakeText, { color: colors.danger }]}>{retakeHoleText(n)}</Text>
+                  </Tap>
+                ))}
+              </View>
+            ) : null}
 
-          {state.quarantineLockedHoles.length > 0 ? (
-            <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.body, { color: colors.muted }]} testID="sync-sheet-locked">
-              {SYNC_BANNER_TEXT.quarantineLockedHint}
-            </Text>
-          ) : null}
-          {/* Et låst hull får ingen lenke: å taste det på nytt hjelper ikke (#2211). */}
-          {retakeHoles.length > 0 ? (
-            <View style={styles.retakes}>
-              {retakeHoles.map((n) => (
-                <Tap
-                  key={n}
-                  onPress={() => onGoToHole(n)}
-                  style={styles.retake}
-                  testID={`sync-sheet-retake-${n}`}
-                  accessibilityRole="link"
-                >
-                  <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.retakeText, { color: colors.danger }]}>{retakeHoleText(n)}</Text>
-                </Tap>
+            {/* Hullene over har sin egen forklaring; medspillerens slag kommer etter den. */}
+            {quarantined && refused.length > 0 ? <View>{refusedTexts}</View> : null}
+
+            <View style={styles.grid} testID="sync-grid">
+              {chunk(cells, COLUMNS).map((row) => (
+                <View key={row[0].hole} style={styles.gridRow}>
+                  <View
+                    style={styles.numbers}
+                    importantForAccessibility="no-hide-descendants"
+                    accessibilityElementsHidden
+                  >
+                    {row.map((cell) => (
+                      <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} key={cell.hole} style={[styles.number, { color: colors.muted }]}>
+                        {cell.hole}
+                      </Text>
+                    ))}
+                    {padRow(row.length)}
+                  </View>
+                  <View style={styles.cells} accessibilityRole="list">
+                    {row.map((cell) => {
+                      const tone = cellTone(cell.state, colors);
+                      return (
+                        <View
+                          key={cell.hole}
+                          style={[styles.cell, { backgroundColor: tone.bg }, edge]}
+                          testID={`sync-cell-${cell.hole}-${cell.state}`}
+                          accessible
+                          accessibilityLabel={cellA11yLabel(cell.hole, cell.state)}
+                        >
+                          <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.cellMark, { color: sunlight ? colors.text : tone.fg }]}>
+                            {SYNC_CELL_TEXT[cell.state].mark}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                    {padRow(row.length)}
+                  </View>
+                </View>
               ))}
             </View>
-          ) : null}
 
-          <View style={styles.grid} testID="sync-grid">
-            {chunk(cells, COLUMNS).map((row) => (
-              <View key={row[0].hole} style={styles.gridRow}>
-                <View
-                  style={styles.numbers}
-                  importantForAccessibility="no-hide-descendants"
-                  accessibilityElementsHidden
-                >
-                  {row.map((cell) => (
-                    <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} key={cell.hole} style={[styles.number, { color: colors.muted }]}>
-                      {cell.hole}
-                    </Text>
-                  ))}
-                  {padRow(row.length)}
-                </View>
-                <View style={styles.cells} accessibilityRole="list">
-                  {row.map((cell) => {
-                    const tone = cellTone(cell.state, colors);
-                    return (
-                      <View
-                        key={cell.hole}
-                        style={[styles.cell, { backgroundColor: tone.bg }, edge]}
-                        testID={`sync-cell-${cell.hole}-${cell.state}`}
-                        accessible
-                        accessibilityLabel={cellA11yLabel(cell.hole, cell.state)}
-                      >
-                        <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.cellMark, { color: sunlight ? colors.text : tone.fg }]}>
-                          {SYNC_CELL_TEXT[cell.state].mark}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                  {padRow(row.length)}
-                </View>
-              </View>
-            ))}
-          </View>
-
-          <View
-            style={styles.legend}
-            importantForAccessibility="no-hide-descendants"
-            accessibilityElementsHidden
-            testID="sync-legend"
-          >
-            {present.map((s) => (
-              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} key={s} style={[styles.legendText, { color: colors.muted }]} testID={`sync-legend-${s}`}>
-                <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={{ color: cellTone(s, colors).mark, fontFamily: FONTS.sansSemiBold }}>
-                  {SYNC_CELL_TEXT[s].mark}
-                </Text>{' '}
-                {SYNC_CELL_TEXT[s].label}
-              </Text>
-            ))}
-          </View>
-
-          {/* Løftet om at slagene blir liggende og sendes, gjelder bare det som venter.
-              Karantene sendes aldri av seg selv. */}
-          {pending ? (
-            <View style={[styles.noteBox, { backgroundColor: colors.trackBg }, edge]} testID="sync-sheet-note">
-              <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.note, { color: colors.muted }]}>{SYNC_CHIP_TEXT.keepGoing}</Text>
+            <View
+              style={styles.legend}
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+              testID="sync-legend"
+            >
+              {present.map((s) => (
+                <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} key={s} style={[styles.legendText, { color: colors.muted }]} testID={`sync-legend-${s}`}>
+                  <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={{ color: cellTone(s, colors).mark, fontFamily: FONTS.sansSemiBold }}>
+                    {SYNC_CELL_TEXT[s].mark}
+                  </Text>{' '}
+                  {SYNC_CELL_TEXT[s].label}
+                </Text>
+              ))}
             </View>
-          ) : null}
+
+            {/* Løftet om at slagene blir liggende og sendes, gjelder bare det som venter.
+                Karantene sendes aldri av seg selv. */}
+            {others ? (
+              <View style={[styles.noteBox, { backgroundColor: colors.trackBg }, edge]} testID="sync-sheet-note">
+                <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.note, { color: colors.muted }]}>{SYNC_CHIP_TEXT.keepGoing}</Text>
+              </View>
+            ) : null}
+
+          </ScrollView>
 
           <View style={styles.actions}>
             {pending ? (
@@ -305,6 +337,7 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end' },
   // Artboardet: 22 i hjørnene, 10/20 rundt og 14 mellom delene.
   sheet: {
+    maxHeight: '90%',
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     paddingTop: 10,
@@ -314,6 +347,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 12,
   },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  content: { gap: 14 },
   handle: { width: 40, height: 5, borderRadius: 999, alignSelf: 'center' },
   title: { ...fraunces(600, 22) },
   // 4 over teksten (artboardet) i tillegg til linjeboksens egen margin.

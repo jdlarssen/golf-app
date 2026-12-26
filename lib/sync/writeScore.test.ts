@@ -333,4 +333,25 @@ describe('writeScore', () => {
       expect(result.putts).toBeNull();
     });
   });
+
+  // Whether the strokes were typed on this phone: only then can a notice be about them.
+  it.each([
+    ['strokes', undefined, { strokes: 5 }, true],
+    ['the hole is cleared', undefined, { strokes: null }, true],
+    ['«+» on an empty hole', undefined, { strokesFrom: () => 5 }, true],
+    ['«−» on another phone\'s number', false, { strokesFrom: (n: number | null) => (n ?? 0) - 1 }, true],
+    ['only putts, no row from before', undefined, { putts: 2, fallbackStrokes: 4 }, false],
+    ['only putts on another phone\'s number', false, { putts: 2 }, false],
+    ['only putts on a number typed here', true, { putts: 2 }, true],
+  ])('typedHere, %s', async (_label, before, write, expected) => {
+    if (before !== undefined) {
+      fakeScores.set('g1:u1:3', {
+        id: 'g1:u1:3', gameId: 'g1', userId: 'u1', holeNumber: 3, strokes: 4, putts: null, enteredBy: 'u1',
+        clientUpdatedAt: '2026-05-11T10:00:00.000Z', serverUpdatedAt: null, typedHere: before,
+      } as FakeRow);
+    }
+    const { writeScore } = await import('./writeScore');
+    const row = await writeScore({ gameId: 'g1', userId: 'u1', holeNumber: 3, enteredBy: 'u1', ...write });
+    expect(row.typedHere).toBe(expected);
+  });
 });

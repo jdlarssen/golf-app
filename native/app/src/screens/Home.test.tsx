@@ -32,6 +32,14 @@ jest.mock('../data/homeList', () => ({
     throw new Error('offline');
   }),
 }));
+// Linjene om slag som ikke kom med: hvilke runder køen og konfliktpostene gir.
+const mockLost: { queue: unknown[]; conflicts: unknown[] } = { queue: [], conflicts: [] };
+jest.mock('../data/db', () => ({
+  ...jest.requireActual('../data/db'),
+  getDb: jest.fn(async () => ({})),
+  listQueue: jest.fn(async () => mockLost.queue),
+  listConflicts: jest.fn(async () => mockLost.conflicts),
+}));
 jest.mock('../data/homeHero', () => ({
   loadCardBundle: jest.fn(async (gameId: string) => mockState.bundles[gameId] ?? null),
   refreshCardBundle: jest.fn(async () => undefined),
@@ -207,6 +215,8 @@ function renderHome(params?: { deletedCup?: string }) {
 }
 
 beforeEach(() => {
+  mockLost.queue = [];
+  mockLost.conflicts = [];
   mockInsets = { top: 0, right: 0, bottom: 0, left: 0 };
   (fetchKavalkadeStatus as jest.Mock).mockResolvedValue(null);
   (fetchAeresliste as jest.Mock).mockResolvedValue({ ok: false, reason: 'offline' });
@@ -507,6 +517,28 @@ it('forrige runde i slagspill henter ingenting ekstra og viser brutto', async ()
 });
 
 describe('kortet om varsler (#2758)', () => {
+  it('slag som ikke kom med: én linje per runde, øverst, og den åpner runden', async () => {
+    mockLost.conflicts = [5, 6].map((holeNumber) => ({
+      id: `last:kari:${holeNumber}`, gameId: 'last', userId: 'kari', holeNumber, localStrokes: 6, serverStrokes: 4,
+      resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: false, locked: 'closed',
+    }));
+    mockLost.queue = [{
+      id: 'new:ola:3', scoreId: 'new:ola:3', attemptCount: 1, createdAt: '2026-12-26T10:00:00.000Z', abandonedAt: null,
+      lastError: 'new row violates row-level security policy for table "scores"',
+    }];
+    const { navigate, view } = renderHome();
+    await view;
+    const lines = await screen.findAllByTestId('home-lost-strokes');
+    expect(lines.map((line) => line.props.accessibilityLabel)).toEqual([
+      'Høstpokalen: 2 slag kom ikke med. Se hvilke.',
+      'Torsdagsrunden: 1 slag er ikke sendt. Se hvilke.',
+    ]);
+    const order = testIdsInOrder();
+    expect(order.indexOf('home-lost-strokes')).toBeLessThan(order.indexOf('push-prompt-stub'));
+    await fireEvent.press(lines[0]);
+    expect(navigate).toHaveBeenCalledWith('GameHome', { gameId: 'last' });
+  });
+
   it('sier fra til kortet når en runde pågår', async () => {
     const { view } = renderHome();
     await view;

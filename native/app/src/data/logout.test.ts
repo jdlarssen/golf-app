@@ -373,6 +373,38 @@ describe('logOut', () => {
     expect(supabase.auth.signOut).not.toHaveBeenCalled();
   });
 
+  // Tallet står bare på denne telefonen, også når slaget er ute av køen.
+  it('spør når et slag ikke kom med på kortet og varselet ikke er lest', async () => {
+    const { getDb, putConflict } = db();
+    const base = { id: `${GAME}:${ME}:1`, gameId: GAME, userId: ME, holeNumber: 1, localStrokes: 6, serverStrokes: 4, resolvedAt: SERVER_TIME, forOwnScore: true };
+    await putConflict(await getDb(), { ...base, locked: 'closed' });
+
+    expect(await logout().logOut()).toEqual({ ok: false, reason: 'unsent', pending: 1 });
+    expect(mockCalls).toEqual([]);
+
+    // Samme hull er tastet på nytt, og nettet er borte: fortsatt ett slag.
+    mocks().supabase.rpc.mockRejectedValue(new TypeError('Network request failed'));
+    await typeStroke(5);
+    expect(await logout().logOut()).toEqual({ ok: false, reason: 'unsent', pending: 1 });
+
+    expect(await logout().logOut({ keepUnsent: true })).toEqual({ ok: true });
+    expect(wipeMock()).not.toHaveBeenCalled();
+  });
+
+  it('spør når en annen telefon har et nyere tall enn det som lå i køen', async () => {
+    const { supabase } = mocks();
+    await typeStroke(6);
+    const later = new Date(Date.now() + 60_000).toISOString();
+    const [row] = appliedRow().data;
+    supabase.rpc.mockResolvedValue({ data: [{ ...row, was_applied: false, client_updated_at: later }], error: null });
+
+    expect(await logout().logOut()).toEqual({ ok: false, reason: 'unsent', pending: 1 });
+    expect(mockCalls).toEqual([]);
+    const { getDb, listConflicts } = db();
+    expect(await queueLength()).toBe(0);
+    expect(await listConflicts(await getDb())).toMatchObject([{ localStrokes: 6, serverStrokes: 4 }]);
+  });
+
   it('teller en karantene-rad som et slag som ikke kom fram', async () => {
     // #668: raden ga opp etter fem permanente feil og prøver aldri igjen. For
     // spilleren er det likevel et slag som ikke nådde fram, og det skal stoppe

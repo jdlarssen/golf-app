@@ -231,7 +231,7 @@ describe('DeleteAccount', () => {
 
     await press();
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
-    expect(alert.mock.calls[0]![1]).toBe('6 slag er ikke sendt og blir borte hvis du sletter nå.');
+    expect(alert.mock.calls[0]![1]).toBe('6 slag er ikke lagret i Tørny og blir borte hvis du sletter nå.');
     await answer('cancel');
     expect(deleteAccount).not.toHaveBeenCalled();
 

@@ -11,32 +11,34 @@ import {
   type SyncQueueItem,
   type TeeShotQueueItem,
 } from '@/lib/sync/db';
-import { drainQueue } from '@/lib/sync/syncWorker';
+import { discardUnsent, drainQueue } from '@/lib/sync/syncWorker';
 import {
   summarizeQuarantine,
   formatHoleList,
+  parseRowKey,
 } from '@/lib/sync/quarantineSummary';
 import { isActiveForGame } from '@/lib/sync/queueScope';
-import { isLockedCardError } from '@/lib/sync/classifyError';
-import { groupConflicts, type ConflictReason } from '@/lib/sync/conflictGroups';
+import {
+  refusedItems,
+  refusedPlayers,
+  type RefusedStroke,
+  type SyncPerson,
+} from '@/lib/sync/refusedStrokes';
+import { groupConflicts, isSameNotice } from '@/lib/sync/conflictGroups';
 import { Disclosure } from '@/components/ui/Disclosure';
+import { useViewerId } from './useViewerId';
+import { LostStrokes, ReplacedStrokes, TeamLostStrokes } from './LostStrokes';
 
 /**
  * #2580: an item from either queue — strokes (`syncQueue`) or tee shots
  * (`teeShotQueue`, the ones with `teeShotId`). Counting, scoping and the
- * quarantine summary read both alike; «fjern» deletes each from its own table.
+ * quarantine summary read both alike.
  */
 type BannerQueueItem = SyncQueueItem | TeeShotQueueItem;
 
 function isTeeShotItem(item: BannerQueueItem): item is TeeShotQueueItem {
   return 'teeShotId' in item;
 }
-
-const CONFLICT_KEYS = {
-  'team-delivered': 'conflictNoticeTeamDelivered',
-  marker: 'conflictNoticeMarker',
-  own: 'conflictNotice',
-} as const satisfies Record<ConflictReason, string>;
 
 const STUCK_THRESHOLD_MS = 30_000;
 const RETRY_MIN_FEEDBACK_MS = 500;
@@ -126,11 +128,11 @@ function QuarantineHint({ lockedOnly }: { lockedOnly: boolean }) {
 }
 
 /** «… fra en annen runde» needs a round to be "other" than, so the global banner says it plainly (#1391). */
-function OtherGameLine({ gameId, count, scoped }: { gameId: string; count: number; scoped: boolean }) {
+function OtherGameLine({ gameId, count, text }: { gameId: string; count: number; text: 'quarantineOtherGame' | 'quarantineGlobalGame' | 'lostGlobalGame' }) {
   const t = useTranslations('SyncBanner');
   return (
     <p className="break-words">
-      {t(scoped ? 'quarantineOtherGame' : 'quarantineGlobalGame', { count })}{' '}
+      {t(text, { count })}{' '}
       <Link
         data-testid="quarantine-open-game"
         href={`/games/${gameId}`}
@@ -142,6 +144,79 @@ function OtherGameLine({ gameId, count, scoped }: { gameId: string; count: numbe
   );
 }
 
+const actionButtonClasses =
+  'inline-flex min-h-[44px] items-center rounded-full border border-current px-3 text-sm font-medium transition-opacity disabled:opacity-50';
+
+/**
+ * Strokes the server refuses for another player (`lib/sync/refusedStrokes.ts`).
+ * In the round: who, which holes and which numbers. Elsewhere: how many, with a
+ * link to the round, where the numbers are. Nothing to dismiss: the strokes are
+ * not sent, and this phone has the only copy.
+ */
+function RefusedStrokes({
+  items,
+  people,
+  scoped,
+  retrying,
+  onRetry,
+}: {
+  items: readonly SyncQueueItem[];
+  people: readonly SyncPerson[];
+  scoped: boolean;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
+  const t = useTranslations('SyncBanner');
+  const locale = useLocale();
+  const ids = items.map((i) => i.scoreId);
+  const scores = useLiveQuery(
+    async () => (await localDb.scores.bulkGet(ids)).filter((s) => s !== undefined),
+    [ids.join()],
+  );
+  const players = refusedPlayers(items, scores ?? []);
+  if (scoped && players.length === 0) return null;
+
+  const strokeText = ({ holeNumber: hole, strokes, putts }: RefusedStroke) =>
+    strokes != null
+      ? t('refusedStrokes', { strokes, hole })
+      : putts != null
+        ? t('refusedPutts', { putts, hole })
+        : t('refusedCleared', { hole });
+  const games = [...new Set(ids.map((id) => parseRowKey(id)?.gameId ?? ''))];
+
+  return (
+    <div
+      data-testid="refused-strokes"
+      className="pointer-events-auto space-y-2 rounded-xl border px-3 py-2 shadow-sm bg-danger/[0.08] border-danger/30 text-danger"
+    >
+      {scoped
+        ? players.map(({ userId, strokes }) => {
+            const name = people.find((p) => p.userId === userId)?.name;
+            const list = new Intl.ListFormat(locale, { type: 'conjunction' }).format(strokes.map(strokeText));
+            return (
+              <div key={userId} className="text-sm font-medium leading-tight">
+                <p className="break-words">{t('refusedPlayer', { name: name || t('refusedUnknownPlayer'), list })}</p>
+                <p className="mt-1 font-normal">{name ? t('refusedPlayerHint', { name }) : t('refusedUnknownHint')}</p>
+              </div>
+            );
+          })
+        : games.map((gameId) => (
+            <p key={gameId} className="break-words text-sm font-medium leading-tight">
+              {t('refusedGlobal')}{' '}
+              <Link href={`/games/${gameId}`} className="underline underline-offset-2">
+                {t('quarantineOpenGame')}
+              </Link>
+            </p>
+          ))}
+      <button type="button" onClick={onRetry} disabled={retrying} className={actionButtonClasses}>
+        {retrying ? t('retrying') : t('retry')}
+      </button>
+    </div>
+  );
+}
+
+const NOBODY: readonly SyncPerson[] = [];
+
 /**
  * Sync status for the player. Mounted twice with different jobs:
  *
@@ -150,11 +225,20 @@ function OtherGameLine({ gameId, count, scoped }: { gameId: string; count: numbe
  *  - **Global** (no `gameId`) from the root layout via `GlobalSyncBannerGate`
  *    (#1391) — counts every still-retrying and quarantined stroke so stranded
  *    strokes are visible on Hjem, Innboks, Klubbhuset and Profil too. Conflict
- *    notices stay out of this mode (#1370): their copy («Hull 7 ble endret …»)
- *    names no round. The exception is a stroke that came after the team
- *    delivered, which gets the quarantine's line with a link to its round.
+ *    notices give only a count and a link to their round in this mode (#1370):
+ *    their copy («Hull 7: du førte …») names no round.
  */
-export function SyncBanner({ gameId }: { gameId?: string }) {
+export function SyncBanner({
+  gameId,
+  viewerId: knownViewerId = null,
+  people = NOBODY,
+}: {
+  gameId?: string;
+  /** Who the server served the round to. */
+  viewerId?: string | null;
+  /** The round's players, for the notice about strokes the server refuses. */
+  people?: readonly SyncPerson[];
+}) {
   const t = useTranslations('SyncBanner');
   const locale = useLocale();
   const pathname = usePathname();
@@ -174,14 +258,48 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
   // without depending on Dexie writes (queue can sit unchanged for minutes).
   const [now, setNow] = useState(() => Date.now());
   const [retrying, setRetrying] = useState(false);
+  // The items the server could not be asked about when the player last removed the notice.
+  const [notDismissed, setNotDismissed] = useState<readonly string[]>([]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
+    return () => {
+      clearInterval(id);
+      // Next keeps the page hidden when the player leaves it: the answer belongs to that visit.
+      setNotDismissed([]);
+    };
   }, []);
 
-  const handleDismissConflicts = async (conflictIds: string[]) => {
-    await localDb.conflicts.bulkDelete(conflictIds);
+  // A refusal on the reader's own card is another matter.
+  const viewerId = useViewerId(queue, knownViewerId);
+
+  const handleRetry = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    await Promise.all([
+      drainQueue(),
+      new Promise((r) => setTimeout(r, RETRY_MIN_FEEDBACK_MS)),
+    ]);
+    setRetrying(false);
+  };
+
+  // Strokes the server refuses for another player have a notice of their own,
+  // beside whatever the rest of the queue has to say.
+  const strokeItems = (queue ?? []).filter((i): i is SyncQueueItem => !isTeeShotItem(i));
+  const refused = (gameId != null
+    ? [gameId]
+    : [...new Set(strokeItems.map((i) => parseRowKey(i.scoreId)?.gameId ?? ''))]
+  ).flatMap((id) => refusedItems(strokeItems, { gameId: id, viewerId, people }));
+
+  const handleDismissConflicts = (seen: readonly ConflictRecord[]) =>
+    localDb.transaction('rw', localDb.conflicts, async () => {
+      const now = await localDb.conflicts.bulkGet(seen.map(({ id }) => id));
+      await localDb.conflicts.bulkDelete(seen.filter((notice, i) => isSameNotice(notice, now[i])).map(({ id }) => id));
+    });
+
+  // The notice has the only copy of these numbers.
+  const handleDismissLost = async (seen: readonly ConflictRecord[]) => {
+    if (window.confirm(t('quarantineDismissConfirm'))) await handleDismissConflicts(seen);
   };
 
   // Render the queue-related banner.
@@ -194,16 +312,19 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
     // UNFILTERED across games on purpose: the quarantine branch below names
     // stranded strokes from other rounds too (#1369).
     //
-    // A dismissed item (p18) no longer shows here; it stays in the queue so
-    // the hole keeps saying «not saved».
+    // An item dismissed before «Fjern varselet» removed the number (p18) stays
+    // hidden here, and the hole keeps saying «not saved».
     const shown = queue.filter((i) => i.dismissedAt == null);
     const abandoned = shown.filter((i) => i.abandonedAt != null);
     // Active items are scoped to the round on screen (#1370). "N strokes
     // waiting", the error copy and «Prøv igjen» describe THIS round — a stroke
     // still retrying for another round is that round's business, and drainQueue
     // keeps pushing it regardless of which banner is mounted.
-    const active = queue.filter((i) =>
-      gameId != null ? isActiveForGame(i, gameId) : i.abandonedAt == null,
+    const refusedIds = new Set(refused.map((i) => i.id));
+    const active = queue.filter(
+      (i) =>
+        (isTeeShotItem(i) || !refusedIds.has(i.id)) &&
+        (gameId != null ? isActiveForGame(i, gameId) : i.abandonedAt == null),
     );
 
     const oldestCreatedAt = active.reduce((acc, i) => {
@@ -222,19 +343,6 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
     // by drainQueue, so hide the button when there's nothing left to retry.
     const showRetry = active.length > 0;
 
-    const handleRetry = async () => {
-      if (retrying) return;
-      setRetrying(true);
-      await Promise.all([
-        drainQueue(),
-        new Promise((r) => setTimeout(r, RETRY_MIN_FEEDBACK_MS)),
-      ]);
-      setRetrying(false);
-    };
-
-    const actionButtonClasses =
-      'inline-flex min-h-[44px] items-center rounded-full border border-current px-3 text-sm font-medium transition-opacity disabled:opacity-50';
-
     // Quarantine variant (#1369): name the affected holes, link to them, show
     // the raw error without hover, and offer a confirmed cleanup path.
     if (abandoned.length > 0) {
@@ -252,30 +360,7 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
         ) {
           return;
         }
-        // A locked refusal is settled: the phone shows the server's number,
-        // so the item goes. Anything else never reached the server (p18): it
-        // is only marked dismissed, so the hole keeps saying «not saved».
-        const locked = abandoned.filter((i) => isLockedCardError(i.lastError));
-        const unsent = abandoned.filter((i) => !isLockedCardError(i.lastError));
-        const teeShotIds = locked.filter(isTeeShotItem).map((i) => i.id);
-        const strokeIds = locked.filter((i) => !isTeeShotItem(i)).map((i) => i.id);
-        const dismissedAt = new Date().toISOString();
-        await Promise.all([
-          strokeIds.length > 0 ? localDb.syncQueue.bulkDelete(strokeIds) : null,
-          teeShotIds.length > 0 ? localDb.teeShotQueue.bulkDelete(teeShotIds) : null,
-        ]);
-        // Stamp only an item that is STILL quarantined: a hole re-entered
-        // since the render is an active item again, and a stamp on it would
-        // hide its next quarantine.
-        if (unsent.length > 0) {
-          await localDb.transaction('rw', localDb.syncQueue, localDb.teeShotQueue, async () => {
-            for (const i of unsent) {
-              const table = isTeeShotItem(i) ? localDb.teeShotQueue : localDb.syncQueue;
-              const current = await table.get(i.id);
-              if (current?.abandonedAt != null) await table.update(i.id, { dismissedAt });
-            }
-          });
-        }
+        setNotDismissed((await discardUnsent(abandoned)) ? [] : abandoned.map((i) => i.id));
       };
 
       return (
@@ -293,7 +378,7 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
               </p>
             )}
             {otherGames.map((game) => (
-              <OtherGameLine key={game.gameId} gameId={game.gameId} count={game.count} scoped={gameId != null} />
+              <OtherGameLine key={game.gameId} gameId={game.gameId} count={game.count} text={gameId != null ? 'quarantineOtherGame' : 'quarantineGlobalGame'} />
             ))}
             {!currentGame && otherGames.length === 0 && (
               // Every scoreId failed to parse (never expected) — degrade to the
@@ -332,6 +417,11 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
                 ))}
               </ul>
             </Disclosure>
+          )}
+          {abandoned.every((i) => notDismissed.includes(i.id)) && (
+            <p data-testid="quarantine-dismiss-failed" className="mt-1 text-sm font-medium">
+              {t('quarantineDismissOffline')}
+            </p>
           )}
           <div className="mt-2 flex flex-wrap gap-2">
             <button
@@ -411,38 +501,65 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
     );
   })();
 
-  if (!queueBanner && conflictGroups.length === 0) return null;
+  if (!queueBanner && refused.length === 0 && conflictGroups.length === 0) return null;
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="sticky top-0 z-40 px-3 pt-2 pointer-events-none flex flex-col gap-1"
+      // Capped, with its own scroll: the strokes are typed below it, also with several notices up.
+      className="sticky top-0 z-40 max-h-[40dvh] overflow-y-auto overscroll-contain px-3 pt-2 pb-1 pointer-events-none flex flex-col gap-1 [&>*]:shrink-0"
       style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))' }}
     >
+      {refused.length > 0 && (
+        <RefusedStrokes
+          items={refused}
+          people={people}
+          scoped={gameId != null}
+          retrying={retrying}
+          onRetry={() => void handleRetry()}
+        />
+      )}
       {queueBanner}
-      {conflictGroups.map(({ gameId: from, reason, holes, ids }) => (
+      {conflictGroups.map(({ gameId: from, reason, records }) => reason !== 'replaced' ? (
+        <div
+          key={`${from}:${reason}`}
+          data-testid="lost-strokes"
+          className="pointer-events-auto rounded-xl border px-3 py-2 shadow-sm bg-surface border-danger/40 text-danger"
+        >
+          {from !== gameId ? (
+            <div className="text-sm font-medium leading-tight">
+              <OtherGameLine gameId={from} count={records.length} text={gameId != null ? 'quarantineOtherGame' : 'lostGlobalGame'} />
+              {reason === 'team-delivered' && (
+                <p className="mt-1 font-normal text-muted">{t('conflictTeamDeliveredHint')}</p>
+              )}
+            </div>
+          ) : reason === 'team-delivered' ? (
+            <TeamLostStrokes records={records} />
+          ) : (
+            <LostStrokes records={records} people={people} />
+          )}
+          <button
+            type="button"
+            data-testid="lost-dismiss"
+            onClick={() => void handleDismissLost(records)}
+            className={`${actionButtonClasses} mt-2`}
+          >
+            {t('quarantineDismiss')}
+          </button>
+        </div>
+      ) : (
         <div
           key={`${from}:${reason}`}
           data-testid="conflict-notice"
-          data-conflict-variant={reason}
           className="pointer-events-auto flex items-center justify-between gap-2 rounded-xl border px-3 py-2 shadow-sm bg-warning/[0.10] border-warning/40 text-warning-text"
         >
           <div className="min-w-0 text-sm font-medium leading-tight">
-            {from === gameId ? (
-              <div className="break-words">
-                {t(CONFLICT_KEYS[reason], { count: holes.length, holes: formatHoleList(holes, locale) })}
-              </div>
-            ) : (
-              <>
-                <OtherGameLine gameId={from} count={ids.length} scoped={gameId != null} />
-                <p className="mt-1 text-xs font-normal opacity-80">{t('conflictTeamDeliveredHint')}</p>
-              </>
-            )}
+            <ReplacedStrokes records={records} people={people} />
           </div>
           <button
             type="button"
-            onClick={() => void handleDismissConflicts(ids)}
+            onClick={() => void handleDismissConflicts(records)}
             className="tap-extend shrink-0 rounded-full border border-current px-2.5 py-1 text-sm font-medium [--tap-extend:-10px_0]"
           >
             {t('conflictDismiss')}

@@ -90,6 +90,23 @@ export function isLockedCardError(
   return LOCKED_CARD_PATTERNS.some((pattern) => lower.includes(pattern));
 }
 
+// The request met no server: the text from Safari, Chrome, Firefox, React Native
+// (`native/app/src/data/timedFetch.ts`) and a cut-off call.
+const NO_ANSWER_PATTERNS = [
+  'load failed', 'failed to fetch', 'fetch failed', 'networkerror', 'network request failed', 'timed out', 'timeout', 'aborted',
+];
+
+/**
+ * The `lastError` a drain stores after a failed try. No network is not an answer,
+ * so a refusal stays the last thing the server said: the notice about strokes it
+ * refuses (`refusedStrokes.ts`) must not turn into «waiting for network».
+ */
+export function lastErrorAfter(previous: string | null, message: string): string {
+  const lower = message.toLowerCase();
+  const noAnswer = NO_ANSWER_PATTERNS.some((pattern) => lower.includes(pattern));
+  return previous && noAnswer && isLockedCardError(previous) ? previous : message;
+}
+
 // K11-1 (#3042): 0109's guard refuses an update stamped more than 5 minutes
 // ahead of the server clock (supabase/migrations/0109_guard_scores_client_updated_at.sql).
 // It stays NOT permanent — quarantine would lose the stroke. The drain instead

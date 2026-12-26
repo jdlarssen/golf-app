@@ -113,6 +113,7 @@ import {
   usePendingSyncCount,
   useSiblingScoredHoles,
 } from './holeLiveQueries';
+import { HoleSyncFooter } from './HoleScoreList';
 import { useRefreshOnRise } from './useRefreshOnRise';
 
 const writeScoreMock = writeScore as unknown as Mock;
@@ -216,7 +217,7 @@ beforeEach(() => {
     (args) => new Set(args.myScoredHoles),
   );
   vi.mocked(useSiblingScoredHoles).mockReturnValue(null);
-  vi.mocked(usePendingSyncCount).mockReturnValue(0);
+  vi.mocked(usePendingSyncCount).mockReturnValue({ waiting: 0, refused: 0 });
 });
 
 afterEach(() => {
@@ -282,6 +283,22 @@ describe('HoleClient — bottom CTA', () => {
     render(<HoleClient {...baseProps({ currentHole: 18 })} />);
     const link = screen.getByRole('link', { name: 'Lever scorekort' });
     expect(link.getAttribute('href')).toBe('/games/g1/submit');
+  });
+
+  it('withdrawn: goes on to the next hole without waiting for a score of my own', () => {
+    render(<HoleClient {...baseProps({ currentHole: 7, withdrawn: true })} />);
+    expect(screen.getByRole('link', { name: 'Neste hull · 8' })).toHaveAttribute('href', '/games/g1/holes/8');
+    expect(screen.queryByRole('button', { name: 'Tast inn scoren din' })).toBeNull();
+  });
+
+  it('withdrawn on hole 18, or with every hole of my own filled: never «Lever scorekort»', () => {
+    const { unmount } = render(<HoleClient {...baseProps({ currentHole: 18, withdrawn: true })} />);
+    expect(screen.getByRole('link', { name: 'Tilbake til spillet' })).toHaveAttribute('href', '/games/g1');
+    unmount();
+    const all = Array.from({ length: 18 }, (_, i) => i + 1);
+    render(<HoleClient {...baseProps({ currentHole: 7, withdrawn: true, myScoredHoles: all })} />);
+    expect(screen.getByRole('link', { name: 'Neste hull · 8' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Lever scorekort' })).toBeNull();
   });
 
   it('still activates the CTA when literally everyone has entered a score', () => {
@@ -505,10 +522,30 @@ describe('HoleClient — sync status line (#744)', () => {
     // The UI side of #1370: HoleClient shows whatever usePendingSyncCount
     // gives. That the count leaves out other rounds' queue items is tested
     // in holeLiveQueries.test.ts.
-    vi.mocked(usePendingSyncCount).mockReturnValue(1);
+    vi.mocked(usePendingSyncCount).mockReturnValue({ waiting: 1, refused: 0 });
     render(<HoleClient {...baseProps({ gameId: 'g1' })} />);
-    expect(vi.mocked(usePendingSyncCount)).toHaveBeenCalledWith('g1');
+    expect(vi.mocked(usePendingSyncCount)).toHaveBeenCalledWith('g1', expect.any(String));
     expect(screen.getByTestId('sync-dot')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['only refused strokes in the queue: neither «waiting» nor «saved»', { waiting: 0, refused: 1 }, 0],
+    ['one waits beside a refused one', { waiting: 1, refused: 1 }, 1],
+    ['nothing in the queue', { waiting: 0, refused: 0 }, 1],
+  ])('%s', (_label, pending, lines) => {
+    render(
+      <HoleSyncFooter
+        syncing={false}
+        savedAt="14.05"
+        pending={pending}
+        courseId={null}
+        currentHole={1}
+        scoredThisSession={false}
+        freshPinCount={0}
+        gameInactive={false}
+      />,
+    );
+    expect(screen.queryAllByTestId('sync-dot')).toHaveLength(lines);
   });
 });
 

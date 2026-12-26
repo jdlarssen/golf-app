@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { SyncQueueItem, TeeShotQueueItem } from './db';
+import type { ConflictRecord, SyncQueueItem, TeeShotQueueItem } from './db';
 import { REFUSED_WRITE_ERROR } from './classifyError';
 import {
   SETTLE_MS,
@@ -47,8 +47,9 @@ function state(
   scoreItems: SyncQueueItem[],
   teeShotItems: TeeShotQueueItem[] = [],
   nowMs = NOW,
+  conflicts: ConflictRecord[] = [],
 ): RoundSyncState {
-  return roundSyncState({ scoreItems, teeShotItems, gameId: 'g1', nowMs, isNetworkError });
+  return roundSyncState({ scoreItems, teeShotItems, conflicts, gameId: 'g1', nowMs, isNetworkError });
 }
 
 describe('roundSyncState', () => {
@@ -173,6 +174,35 @@ describe('roundSyncState', () => {
     );
     expect(state(items).lastErrorIsNetwork).toBe(expected);
   });
+});
+
+describe('an unread notice about a stroke the card refused', () => {
+  const lost = (holeNumber: number, over: Partial<ConflictRecord>): ConflictRecord => ({
+    id: `g1:a:${holeNumber}`, gameId: 'g1', userId: 'a', holeNumber, localStrokes: 6, serverStrokes: 4, resolvedAt: OLD, ...over,
+  });
+  it.each([
+    ['locked card', [], [lost(5, { locked: 'closed' })], [5], [5], true],
+    ['the team had delivered', [], [lost(5, { teamDelivered: true })], [5], [5], true],
+    ['a replaced number: the card has the number that stands there', [], [lost(5, {})], [], [], false],
+    ['another round', [], [lost(5, { gameId: 'g2', locked: 'closed' })], [], [], false],
+    ['beside a hole that can be typed again', [score('g1:a:3', ABANDONED)], [lost(5, { locked: 'closed' })], [3, 5], [5], false],
+    ['on a hole that can be typed again', [score('g1:b:5', ABANDONED)], [lost(5, { locked: 'closed' })], [5], [], false],
+  ] as const)('%s', (_label, queue, conflicts, holes, locked, lockedOnly) => {
+    const s = state([...queue], [], NOW, [...conflicts]);
+    expect(s).toMatchObject({ quarantinedHoles: holes, quarantineLockedHoles: locked, quarantineLockedOnly: lockedOnly });
+    expect(syncChipState(s)).toBe(holes.length ? 'quarantined' : 'saved');
+  });
+});
+
+// The player typed the hole again after the notice, and the new stroke is on its way.
+it.each([
+  ['the same player', 'g1:a:5', [], 'pending'],
+  ['another player on the same hole', 'g1:b:5', [5], 'quarantined'],
+])('a notice beside a waiting stroke, %s', (_label, id, holes, chip) => {
+  const notice: ConflictRecord = { id, gameId: 'g1', userId: id.split(':')[1]!, holeNumber: 5, localStrokes: 6, serverStrokes: 4, resolvedAt: OLD, locked: 'closed' };
+  const s = state([score('g1:a:5', { createdAt: OLD })], [], NOW, [notice]);
+  expect(s.quarantinedHoles).toEqual(holes);
+  expect(syncChipState(s)).toBe(chip);
 });
 
 describe('syncChipState', () => {

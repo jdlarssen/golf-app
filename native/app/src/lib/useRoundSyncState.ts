@@ -1,7 +1,7 @@
 // native/app/src/lib/useRoundSyncState.ts
 // #2348: hva runden på skjermen har i køene, for lagringsbrikka på hullsiden.
 //
-// Leser bare. Begge køene (`sync_queue` og `tee_shot_queue`) leses hvert
+// Leser bare. Køene (`sync_queue` og `tee_shot_queue`) og de uleste varslene leses hvert
 // `POLL_MS`, sekvensielt på én forbindelse, som SyncBanner gjør. Regelen for
 // hva som venter og hva som ikke ble lagret, er den delte
 // (`lib/sync/roundSyncState.ts`). Klokka tikker hvert sekund mens noe venter,
@@ -12,35 +12,41 @@
 // `loaded` usann: da vet ingen om noe venter, og brikka skal ikke si noe.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { roundSyncState, type RoundSyncState } from '../../../../lib/sync/roundSyncState';
-import { getDb, listQueue, listTeeShotQueue, type LocalScore, type SyncQueueItem, type TeeShotQueueItem } from '../data/db';
+import { refusedItems, refusedPlayers, type RefusedPlayer, type SyncPerson } from '../../../../lib/sync/refusedStrokes';
+import { getDb, listConflictsForGame, listQueue, listTeeShotQueue, type ConflictRecord, type LocalScore, type SyncQueueItem, type TeeShotQueueItem } from '../data/db';
 import { isNetworkFailureMessage } from '../data/timedFetch';
 
 /** Samme takt som hullsidens SQLite-lesing og SyncBanner. */
 const POLL_MS = 1500;
 const TICK_MS = 1000;
 
-type Queues = { scores: SyncQueueItem[]; teeShots: TeeShotQueueItem[] };
+type Queues = { scores: SyncQueueItem[]; teeShots: TeeShotQueueItem[]; conflicts: ConflictRecord[] };
 
-const EMPTY: Queues = { scores: [], teeShots: [] };
+const EMPTY: Queues = { scores: [], teeShots: [], conflicts: [] };
 
-async function readQueues(): Promise<Queues> {
+async function readQueues(gameId: string): Promise<Queues> {
   const db = await getDb();
   // Sekvensielt: én forbindelse, én setning om gangen.
   const scores = await listQueue(db);
   const teeShots = await listTeeShotQueue(db);
-  return { scores, teeShots };
+  return { scores, teeShots, conflicts: await listConflictsForGame(db, gameId) };
 }
 
 /** Det i køene regelen leser. Lik signatur = ingen ny render. */
-function signature({ scores, teeShots }: Queues): string {
-  return JSON.stringify([...scores, ...teeShots]);
+function signature({ scores, teeShots, conflicts }: Queues): string {
+  return JSON.stringify([...scores, ...teeShots, ...conflicts]);
 }
 
 export function useRoundSyncState(
   gameId: string,
   localScores: readonly LocalScore[],
+  { viewerId, people }: { viewerId: string; people: readonly SyncPerson[] },
 ): {
   state: RoundSyncState;
+  /** Slag serveren sier nei til for en medspiller, med tallene. */
+  refused: RefusedPlayer[];
+  /** `state` uten dem: det som sendes av seg selv. */
+  waiting: RoundSyncState;
   /** Køene er lest minst én gang for dette spillet. */
   loaded: boolean;
   /** Hull med minst ett lokalt slag i dette spillet. */
@@ -79,11 +85,11 @@ export function useRoundSyncState(
 
   const reload = useCallback(async () => {
     try {
-      apply(await readQueues());
+      apply(await readQueues(gameId));
     } catch {
       // En base som ikke svarer skal ikke velte skjermen; neste runde prøver igjen.
     }
-  }, [apply]);
+  }, [apply, gameId]);
 
   // Førstelesningen skrives inn her og ikke via `reload`, samme grep som
   // SyncBanner: en skjerm som er borte før SQLite svarer, får ingen state.
@@ -91,7 +97,7 @@ export function useRoundSyncState(
     let cancelled = false;
     const tick = async () => {
       try {
-        const next = await readQueues();
+        const next = await readQueues(gameId);
         if (!cancelled) apply(next);
       } catch {
         // Som i `reload`.
@@ -105,25 +111,32 @@ export function useRoundSyncState(
     };
   }, [gameId, apply]);
 
-  const state = useMemo(
-    () =>
+  const { state, waiting, refused } = useMemo(() => {
+    const stateOf = (scoreItems: readonly SyncQueueItem[]) =>
       roundSyncState({
-        scoreItems: queues.scores,
+        scoreItems,
         teeShotItems: queues.teeShots,
+        conflicts: queues.conflicts,
         gameId,
         nowMs,
         isNetworkError: isNetworkFailureMessage,
-      }),
-    [queues, gameId, nowMs],
-  );
+      });
+    const items = refusedItems(queues.scores, { gameId, viewerId, people });
+    const all = stateOf(queues.scores);
+    return {
+      state: all,
+      waiting: items.length === 0 ? all : stateOf(queues.scores.filter((i) => !items.includes(i))),
+      refused: refusedPlayers(items, localScores),
+    };
+  }, [queues, gameId, nowMs, viewerId, people, localScores]);
 
   // Klokka trengs bare mens noe venter og ennå ikke har satt seg.
-  const waiting = state.pendingScoreCount + state.pendingTeeShotCount > 0 && !state.settled;
+  const unsettled = state.pendingScoreCount + state.pendingTeeShotCount > 0 && !state.settled;
   useEffect(() => {
-    if (!waiting) return;
+    if (!unsettled) return;
     const interval = setInterval(() => setNowMs(Date.now()), TICK_MS);
     return () => clearInterval(interval);
-  }, [waiting]);
+  }, [unsettled]);
 
   const scoredHoles = useMemo(
     () =>
@@ -135,5 +148,5 @@ export function useRoundSyncState(
     [localScores, gameId],
   );
 
-  return { state, loaded, scoredHoles, reload };
+  return { state, refused, waiting, loaded, scoredHoles, reload };
 }

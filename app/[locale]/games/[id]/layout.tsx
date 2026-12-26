@@ -2,8 +2,10 @@ import { RealtimeMount } from './RealtimeMount';
 import { UnsavedChoiceNotice } from '@/components/hole/UnsavedChoiceNotice';
 import { SyncBanner } from '@/components/sync/SyncBanner';
 import { SyncBoot } from '@/components/sync/SyncBoot';
+import { getProxyVerifiedUserId } from '@/lib/auth/userId';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { readMinTeeShots } from '@/lib/games/teeShots';
+import { peopleForViewer } from '@/lib/sync/refusedStrokes';
 
 type Params = Promise<{ id: string }>;
 
@@ -24,8 +26,13 @@ export default async function GameLayout({
   // 'active', and mounts RealtimeMount for the live round.
   //
   // Read through the same tag-cached helper the children use (hull-page,
-  // leaderboard, etc.) so this layout adds zero network round-trips.
+  // leaderboard, etc.), so it adds no round-trip of its own.
   const gwp = await getGameWithPlayers(id);
+  const viewerId = await getProxyVerifiedUserId();
+  // A cup match that reads a round card: its strokes are queued under the card's id. This is
+  // one more cached read, only for the names in the notices, so a failure never stops the match.
+  const scoresId = gwp?.game.source_game_id ?? id;
+  const scoresFrom = scoresId === id ? gwp : ((await getGameWithPlayers(scoresId).catch(() => null)) ?? gwp);
   const playable =
     gwp?.game.status === 'active' || gwp?.game.status === 'finished';
   return (
@@ -39,7 +46,11 @@ export default async function GameLayout({
         />
       )}
       <SyncBoot />
-      <SyncBanner gameId={id} />
+      <SyncBanner
+        gameId={scoresId}
+        viewerId={viewerId}
+        people={peopleForViewer(scoresFrom, viewerId)}
+      />
       <UnsavedChoiceNotice gameId={id} />
       {children}
     </>
