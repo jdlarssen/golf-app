@@ -19,7 +19,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(37);
+select plan(40);
 
 \ir fixtures/rls_helpers.psql
 
@@ -219,6 +219,24 @@ select is(
      torny_rls.game_id(), torny_rls.active_id(), array[torny_rls.active_id()], 'bare mitt') r),
   torny_rls.active_id()::text, 'only the cards named are opened');
 select is(torny_rls.ac_both(), 'open: bare mitt, waits', 'the row that was not named waits still');
+
+-- A teammate who has not delivered has nothing to open, and gets no reason. At
+-- this point active_id's card is open and flightmate_id's waits.
+select is(
+  (select string_agg(r.user_id::text, ',') from public.reject_shared_card(torny_rls.game_id(),
+     torny_rls.flightmate_id(), array[torny_rls.active_id(), torny_rls.flightmate_id()], 'feil på hull 9') r),
+  torny_rls.flightmate_id()::text, 'a teammate''s undelivered card is not among those opened');
+select is(torny_rls.ac_both(), 'open: bare mitt, open: feil på hull 9', 'and it is as it was');
+select torny_rls.as_service();
+select torny_rls.ac_deliver(torny_rls.flightmate_id(), false);
+
+-- One session cannot try two writers at once, so the two locks are read from the
+-- source: the round is held against a finish, and the cards against an approval.
+select ok(
+  prosrc ~ 'from public\.games g\s+where [^;]*for share;'
+  and prosrc ~ 'from public\.game_players gp\s+where [^;]*for update;',
+  'the round and the cards are locked before they are read')
+  from pg_proc where oid = 'public.reject_shared_card(uuid, uuid, uuid[], text)'::regprocedure;
 
 -- ── Nobody but the server calls it ───────────────────────────────────────────
 select torny_rls.as_user(torny_rls.active_id());
