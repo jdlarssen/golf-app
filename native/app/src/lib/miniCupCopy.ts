@@ -89,7 +89,7 @@ export const MINI_CUP_TEXT = {
   },
   openFinals:
     '{match, select, final {Finalen har ingen vinner ennå. Avslutter du nå, står den uten vinner.} bronze {Bronsefinalen har ingen vinner ennå. Avslutter du nå, står den uten vinner.} other {Finalen og bronsefinalen har ingen vinner ennå. Avslutter du nå, står de uten vinner.}}',
-  wonCup: '{name} vant <gold>minicupen</gold>',
+  wonCup: '{name} vant <gold>sluttspillet</gold>',
   finalSummary: 'Finalen: {margin} mot {name}',
   finalSummaryLevel: 'Finalen: likt mot {name}',
   place: 'Plass',

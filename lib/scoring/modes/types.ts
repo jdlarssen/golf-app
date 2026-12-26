@@ -61,7 +61,7 @@ export const MODE_LABELS: Record<GameMode, string> = {
   shamble: 'Shamble / Champagne Scramble',
   patsome: 'Patsome',
   gruesome_matchplay: 'Gruesome',
-  mini_cup: 'Minicup',
+  mini_cup: 'Sluttspill',
 };
 
 /**
