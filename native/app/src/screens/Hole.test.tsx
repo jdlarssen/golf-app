@@ -763,6 +763,18 @@ describe('Hole', () => {
     expect(screen.queryByTestId('hole-locked')).toBeNull();
   });
 
+  it('trukket: fører for de andre, og blir aldri tilbudt å levere', async () => {
+    mockState.bundle = {
+      ...mockSoloBundle,
+      players: mockSoloBundle.players.map((p) =>
+        p.userId === 'me' ? { ...p, withdrawnAt: '2026-08-30T09:30:00.000Z' } : p,
+      ),
+    };
+    await renderHole(18);
+    await waitFor(() => expect(screen.getByTestId('hole-submit')).toHaveTextContent('Tilbake til spillet'));
+    expect(screen.queryByText('Lever scorekort')).toBeNull();
+  });
+
   // #2752: delt cup-dag. Reglene er `segmentRound.test.ts` sine; her låses at
   // skjermen følger dem og aldri fører på et hull utenfor spillet.
   describe('delt cup-dag', () => {
