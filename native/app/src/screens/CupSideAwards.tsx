@@ -6,7 +6,6 @@
 // #2283 (tegning V3): under hver kåring står det kampene har meldt inn, som tekst:
 // valgene og tellerne står tomme til arrangøren selv fyller dem. Rapporten kommer
 // med `fetchCupManage` (`sideReports`); en tjener som ikke har den, gir ingen bokser.
-import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Tap } from '../components/Tap';
@@ -29,15 +28,20 @@ import {
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { ROUND_START_TEXT, showAllLine } from '../lib/leagueCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
+import { useOnReturn } from '../lib/useOnReturn';
 import type { ScreenProps } from '../navigation';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
 
 type Candidate = { userId: string; name: string; teamName: string };
 type WinnerAward = Extract<AppCupSideAward, { kind: 'ctp' | 'ld' }>;
 type GirAward = Extract<AppCupSideAward, { kind: 'gir' }>;
+type AwardNow = { ok: true; award: AppCupSideAward | undefined } | { ok: false; reason: string };
 
 /** «Ingen kvalifiserte». Kan aldri kollidere med en uuid, som på nettet. */
 const NONE = 'none';
+
+const winnerOf = (award: WinnerAward) => (award.noWinner ? NONE : (award.winnerUserId ?? ''));
+const countText = (count: number | null) => (count === null ? '' : String(count));
 
 export function CupSideAwards({ route }: ScreenProps<'CupSideAwards'>) {
   const { colors, ui } = useTheme();
@@ -50,7 +54,7 @@ export function CupSideAwards({ route }: ScreenProps<'CupSideAwards'>) {
   const load = useCallback(async () => {
     const token = latest.begin();
     const result = await fetchCupManage(cupId);
-    if (!latest.isCurrent(token)) return;
+    if (!latest.isCurrent(token)) return result.ok;
     if (result.ok) {
       setView(result.view);
       setFailure(null);
@@ -58,13 +62,19 @@ export function CupSideAwards({ route }: ScreenProps<'CupSideAwards'>) {
       if (result.reason === 'not_found' || result.reason === 'not_manager') setView(null);
       setFailure(result.reason);
     }
+    return result.ok;
   }, [cupId, latest]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  useOnReturn(load);
+
+  /** Kåringen slik den står på serveren nå, lest rett før den skrives. */
+  const readNow = async (awardId: string): Promise<AwardNow> => {
+    const token = latest.begin();
+    const result = await fetchCupManage(cupId);
+    if (!result.ok) return { ok: false, reason: result.reason };
+    if (latest.isCurrent(token)) setView(result.view);
+    return { ok: true, award: result.view.sideAwards.find((award) => award.id === awardId) };
+  };
 
   if (view === null && failure === null) {
     return (
@@ -130,6 +140,7 @@ export function CupSideAwards({ route }: ScreenProps<'CupSideAwards'>) {
             team2Name={view.team2Name}
             reports={girReportsFor(view.sideReports, award.holeNumber)}
             stale={stale}
+            readNow={readNow}
             onSaved={load}
           />
         ) : (
@@ -140,6 +151,7 @@ export function CupSideAwards({ route }: ScreenProps<'CupSideAwards'>) {
             candidates={candidates}
             reports={slotReportsFor(view.sideReports, award.kind, award.holeNumber)}
             stale={stale}
+            readNow={readNow}
             onSaved={load}
           />
         ),
@@ -154,6 +166,7 @@ function WinnerCard({
   candidates,
   reports,
   stale,
+  readNow,
   onSaved,
 }: {
   cupId: string;
@@ -161,10 +174,14 @@ function WinnerCard({
   candidates: readonly Candidate[];
   reports: CupSlotReports | 'failed' | null;
   stale: boolean;
-  onSaved: () => Promise<void>;
+  readNow: (awardId: string) => Promise<AwardNow>;
+  /** Henter på nytt. Sier om det gikk: først da er det serveren har, det som ble lagret. */
+  onSaved: () => Promise<boolean>;
 }) {
   const { colors, ui } = useTheme();
-  const [choice, setChoice] = useState(award.noWinner ? NONE : (award.winnerUserId ?? ''));
+  // Bare det arrangøren har valgt selv. Ellers følger kortet serveren.
+  const [draft, setDraft] = useState<string | null>(null);
+  const choice = draft ?? winnerOf(award);
   const [search, setSearch] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -181,7 +198,7 @@ function WinnerCard({
   });
 
   const pick = (value: string) => {
-    setChoice(value);
+    setDraft(value);
     setSaved(false);
     setError(null);
   };
@@ -192,10 +209,17 @@ function WinnerCard({
     setBusy(true);
     setError(null);
     try {
+      const now = await readNow(award.id);
+      if (!now.ok) {
+        setError(sideAwardFailureText(now.reason));
+        return;
+      }
+      // Rettet av en annen imens, og ikke valgt her: vis det nye, og lagre ikke.
+      if (draft === null && now.award && now.award.kind !== 'gir' && winnerOf(now.award) !== choice) return;
       const result = await registerSideAwardWinner(cupId, award.id, choice === NONE ? null : choice);
       if (result.ok) {
         setSaved(true);
-        await onSaved();
+        if (await onSaved()) setDraft((was) => (was === draft ? null : was));
       } else {
         setError(sideAwardFailureText(result.reason));
       }
@@ -284,6 +308,7 @@ function GirCard({
   team2Name,
   reports,
   stale,
+  readNow,
   onSaved,
 }: {
   cupId: string;
@@ -292,11 +317,14 @@ function GirCard({
   team2Name: string;
   reports: CupGirReport | 'failed' | null;
   stale: boolean;
-  onSaved: () => Promise<void>;
+  readNow: (awardId: string) => Promise<AwardNow>;
+  onSaved: () => Promise<boolean>;
 }) {
   const { colors, ui } = useTheme();
-  const [team1, setTeam1] = useState(award.team1Count === null ? '' : String(award.team1Count));
-  const [team2, setTeam2] = useState(award.team2Count === null ? '' : String(award.team2Count));
+  // Bare tallene arrangøren har skrevet selv. Ellers følger feltene serveren.
+  const [draft, setDraft] = useState<{ team1?: string; team2?: string }>({});
+  const team1 = draft.team1 ?? countText(award.team1Count);
+  const team2 = draft.team2 ?? countText(award.team2Count);
   const [busy, setBusy] = useState(false);
   // `busy` is drawn one render late; the ref stops a second tap before that.
   const sending = useRef(false);
@@ -310,10 +338,21 @@ function GirCard({
     setBusy(true);
     setError(null);
     try {
+      const now = await readNow(award.id);
+      if (!now.ok) {
+        setError(sideAwardFailureText(now.reason));
+        return;
+      }
+      // Begge lagene skrives. Et tall en annen har rettet imens, vises først.
+      if (now.award?.kind === 'gir') {
+        const next1 = draft.team1 ?? countText(now.award.team1Count);
+        const next2 = draft.team2 ?? countText(now.award.team2Count);
+        if (next1 !== team1 || next2 !== team2) return;
+      }
       const result = await registerGirCounts(cupId, award.id, Number(team1), Number(team2));
       if (result.ok) {
         setSaved(true);
-        await onSaved();
+        if (await onSaved()) setDraft((was) => (was === draft ? {} : was));
       } else {
         setError(sideAwardFailureText(result.reason, award.maxPerTeam));
       }
@@ -323,7 +362,7 @@ function GirCard({
     }
   };
 
-  const field = (team: 1 | 2, name: string, value: string, set: (next: string) => void) => {
+  const field = (team: 1 | 2, name: string, value: string) => {
     const label = formatMessage(SIDE_AWARD_TEXT.girCount, { team: name });
     return (
       <View style={styles.girField}>
@@ -332,7 +371,7 @@ function GirCard({
           <TextInput
             value={value}
             onChangeText={(next) => {
-              set(next.replace(/\D/g, ''));
+              setDraft((was) => ({ ...was, [`team${team}`]: next.replace(/\D/g, '') }));
               setSaved(false);
               setError(null);
             }}
@@ -359,8 +398,8 @@ function GirCard({
       <Text style={[styles.cardTitle, { color: colors.text }]} accessibilityRole="header">
         {sideAwardTitle(award)}
       </Text>
-      {field(1, team1Name, team1, setTeam1)}
-      {field(2, team2Name, team2, setTeam2)}
+      {field(1, team1Name, team1)}
+      {field(2, team2Name, team2)}
       {reports !== null ? (
         <GirReportsBox testKey={award.id} reports={reports} team1Name={team1Name} team2Name={team2Name} />
       ) : null}
