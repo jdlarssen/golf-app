@@ -2,6 +2,10 @@ import { expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 vi.mock('../EndGameButton', () => ({ EndGameButton: () => <button data-testid="finish" /> }));
+// Reads the database (`MissingChoicesNote.test.tsx`).
+vi.mock('@/components/games/MissingChoicesNote', () => ({
+  MissingChoicesNote: ({ gameMode }: { gameMode: string }) => <i data-testid="choices-note">{gameMode}</i>,
+}));
 
 import { EndGameBar } from './EndGameBar';
 
@@ -18,6 +22,7 @@ it.each([
       total: 2,
       requirePeerApproval: false,
       gameId: 'g',
+      gameMode: 'wolf',
       lockGameIds: ['g'],
       endAction: async () => {},
       sideTournament: { enabled: false, ldCount: 0, ctpCount: 0 },
@@ -26,5 +31,6 @@ it.each([
     }),
   );
   expect(screen.queryByTestId('note') !== null).toBe(shown);
+  expect(screen.queryByTestId('choices-note')?.textContent).toBe(shown ? 'wolf' : undefined);
   expect(screen.queryByTestId('finish') !== null).toBe(shown);
 });
