@@ -65,7 +65,8 @@ export type FlightRowProps = {
   /**
    * #3174: på et rundekort har hver match sine slag, så raden får teksten ferdig
    * («Får 1 slag i 4 av 5 matcher»). `null` = ingen slag på hullet, eller ikke
-   * klart ennå. Utelatt på alle andre spill.
+   * klart ennå. #3199: i en minicup er det matchen, «Møter deg · får 1 slag».
+   * Utelatt på alle andre spill.
    */
   matchStrokes?: string | null;
   score: number | null;
