@@ -14,6 +14,7 @@ import { localizeGameName } from '@/lib/games/autoGameName';
 import { bringGuestBlock } from '@/lib/games/bringGuest';
 import { readMyBroughtGuest, type MyBroughtGuest } from '@/lib/games/broughtGuests';
 import { TEE_EMBED } from '@/lib/games/joinTeeGenders';
+import { isRosterLocked } from '@/lib/games/status';
 import { teeAvailabilityOf } from '@/lib/games/teeChoice';
 import type { TeeBoxRatings } from '@/lib/games/teeRating';
 import { formatHcpDisplay } from '@/lib/handicap/signFormat';
@@ -28,7 +29,7 @@ import { BringGuestForm } from './BringGuestForm';
  * «Gjesten din» with the status and «Fjern gjesten».
  *
  * The same gate as the row on the game page (`bringGuestBlock`); anyone else
- * gets a 404. The guest is read with the service role: the guest's request is
+ * gets a 404, but for a player whose guest stays because the round has started. The guest is read with the service role: the guest's request is
  * not the player's own row under RLS.
  */
 
@@ -98,6 +99,11 @@ export default async function BringGuestPage({
   if (meRes.error) throw meRes.error;
   if (!brought.ok) throw new Error('[ta-med-gjest] brought guest read failed');
 
+  const title = localizeGameName(game.name, game.courses?.name ?? null, locale);
+  const topBar = (
+    <TopBar backHref={`/games/${id}`} backLabel={t('backToGame')} kicker={title} kickerOneLine />
+  );
+  const errorCode = first(sp.error);
   if (
     bringGuestBlock(game, {
       userId,
@@ -105,14 +111,22 @@ export default async function BringGuestPage({
       isGuest: meRes.data?.is_guest === true,
     })
   ) {
-    notFound();
+    // #3199: the round started before «Fjern gjesten» went through. There is
+    // nothing left to do here, but the player is told why.
+    if (errorCode !== 'game_locked' || !seatRes.data || !isRosterLocked(game.status)) notFound();
+    return (
+      <AppShell>
+        {topBar}
+        <Banner tone="error" testId="bring-guest-page-error">
+          {t('errors.game_locked')}
+        </Banner>
+      </AppShell>
+    );
   }
 
   const guest = brought.guest;
   const isManual = game.registration_mode === 'manual_approval';
-  const title = localizeGameName(game.name, game.courses?.name ?? null, locale);
 
-  const errorCode = first(sp.error);
   const errorMessage =
     errorCode && ERROR_CODES.has(errorCode) ? t(`errors.${errorCode}` as Parameters<typeof t>[0]) : null;
   const receipt =
@@ -123,7 +137,7 @@ export default async function BringGuestPage({
   return (
     <div data-hides-bottom-nav>
       <AppShell showVersion={false}>
-        <TopBar backHref={`/games/${id}`} backLabel={t('backToGame')} kicker={title} kickerOneLine />
+        {topBar}
         <h1 className="-mt-2.5 font-serif text-[26px] font-medium leading-[1.15] text-text">
           {guest ? t('yourGuestHeading') : t('heading')}
         </h1>
