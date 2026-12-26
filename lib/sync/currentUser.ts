@@ -1,3 +1,4 @@
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { getBrowserClient } from '@/lib/supabase/client';
 
 /**
@@ -11,10 +12,21 @@ import { getBrowserClient } from '@/lib/supabase/client';
  * (see `conflictRecordFor`).
  */
 export async function currentDeviceUserId(): Promise<string | null> {
+  return (await signedInUserId()) ?? null;
+}
+
+/**
+ * The same question for the notices, which must tell «nobody» from «cannot say
+ * now» (`undefined`). Without network an access token that has run out cannot be
+ * refreshed: `getSession` tries for about 25 seconds and then answers without a
+ * session, but the session is still stored and the player is still signed in.
+ */
+export async function signedInUserId(): Promise<string | null | undefined> {
   try {
-    const { data } = await getBrowserClient().auth.getSession();
-    return data.session?.user.id ?? null;
+    const { data, error } = await getBrowserClient().auth.getSession();
+    if (data.session) return data.session.user.id;
+    return isAuthRetryableFetchError(error) ? undefined : null;
   } catch {
-    return null;
+    return undefined;
   }
 }

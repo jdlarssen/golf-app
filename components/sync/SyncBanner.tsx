@@ -11,7 +11,6 @@ import {
   type SyncQueueItem,
   type TeeShotQueueItem,
 } from '@/lib/sync/db';
-import { currentDeviceUserId } from '@/lib/sync/currentUser';
 import { drainQueue } from '@/lib/sync/syncWorker';
 import {
   summarizeQuarantine,
@@ -28,6 +27,7 @@ import {
 } from '@/lib/sync/refusedStrokes';
 import { groupConflicts, type ConflictReason } from '@/lib/sync/conflictGroups';
 import { Disclosure } from '@/components/ui/Disclosure';
+import { useViewerId } from './useViewerId';
 
 /**
  * #2580: an item from either queue — strokes (`syncQueue`) or tee shots
@@ -241,9 +241,12 @@ const NOBODY: readonly SyncPerson[] = [];
  */
 export function SyncBanner({
   gameId,
+  viewerId: knownViewerId = null,
   people = NOBODY,
 }: {
   gameId?: string;
+  /** Who the server served the round to. */
+  viewerId?: string | null;
   /** The round's players, for the notice about strokes the server refuses. */
   people?: readonly SyncPerson[];
 }) {
@@ -272,18 +275,8 @@ export function SyncBanner({
     return () => clearInterval(id);
   }, []);
 
-  // Who is signed in on this phone: a refusal on their own card is another matter.
-  // Asked again when the queue moves: a session lost since gets the same refusal.
-  const [viewerId, setViewerId] = useState<string | null>(null);
-  useEffect(() => {
-    let gone = false;
-    void currentDeviceUserId().then((id) => {
-      if (!gone) setViewerId(id);
-    });
-    return () => {
-      gone = true;
-    };
-  }, [queue]);
+  // A refusal on the reader's own card is another matter.
+  const viewerId = useViewerId(queue, knownViewerId);
 
   const handleRetry = async () => {
     if (retrying) return;

@@ -1,19 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 
 // The glue inside the hole page's four live queries (#2226). Each hook calls
 // useLiveQuery exactly once, so a plain mockReturnValue stands in for the
 // Dexie read — no call counter. HoleClient.test.tsx mocks these hooks by name
 // and only tests how the page reacts to what they return.
-const { equals, notices, queue, teeShots, viewer } = vi.hoisted(() => {
+const { equals, notices, queue, viewer } = vi.hoisted(() => {
   const notices = vi.fn();
-  return { notices, queue: vi.fn(), teeShots: vi.fn(async () => []), viewer: vi.fn(), equals: vi.fn(() => ({ toArray: notices })) };
+  return { notices, queue: vi.fn(), viewer: vi.fn(), equals: vi.fn(() => ({ toArray: notices })) };
 });
 vi.mock('@/lib/sync/db', async (original) => ({
   ...(await original<typeof import('@/lib/sync/db')>()),
-  localDb: { conflicts: { where: () => ({ equals }) }, syncQueue: { toArray: queue }, teeShotQueue: { toArray: teeShots } },
+  localDb: { conflicts: { where: () => ({ equals }) }, syncQueue: { toArray: queue } },
 }));
-vi.mock('@/lib/sync/currentUser', () => ({ currentDeviceUserId: viewer }));
+vi.mock('@/lib/sync/currentUser', () => ({ signedInUserId: viewer }));
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
 }));
@@ -177,11 +177,20 @@ describe('usePendingSyncCount', () => {
     // Waiting does not send a refused stroke.
     ['a refused stroke apart from one that waits', 'me', [item('g1:ola:5', REFUSED_WRITE_ERROR), item('g1:kari:5')], { waiting: 1, refused: 1 }],
     ['nobody signed in: a lost session is no refusal', null, [item('g1:ola:5', REFUSED_WRITE_ERROR)], { waiting: 1, refused: 0 }],
-  ])('%s', async (_label, viewerId, items, expected) => {
-    queue.mockResolvedValue(items);
+    ['no network and an expired token: the refusal stands', undefined, [item('g1:ola:5', REFUSED_WRITE_ERROR)], { waiting: 0, refused: 1 }],
+  ])('%s', async (_label, viewerId, strokes, expected) => {
     viewer.mockResolvedValue(viewerId);
-    renderHook(() => usePendingSyncCount('g1'));
-    await expect(liveQuery.mock.calls[0]![0]()).resolves.toEqual(expected);
+    liveQuery.mockReturnValue({ strokes, teeShots: [] });
+    const { result } = renderHook(() => usePendingSyncCount('g1', 'me'));
+    await act(async () => {});
+    expect(result.current).toEqual(expected);
+  });
+
+  it('a stroke counts as waiting at once, before the phone has said who is signed in', () => {
+    viewer.mockReturnValue(new Promise(() => {}));
+    liveQuery.mockReturnValue({ strokes: [item('g1:kari:5')], teeShots: [] });
+    const { result } = renderHook(() => usePendingSyncCount('g1', 'me'));
+    expect(result.current).toEqual({ waiting: 1, refused: 0 });
   });
 });
 
