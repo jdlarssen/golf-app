@@ -225,6 +225,33 @@ export async function drainBeforeDeletion(
   clearTimeout(timer);
 }
 
+/**
+ * How many strokes «Logg ut» would leave on the phone: sends first, then
+ * counts. Counted before anything that can hang, so a dead network still gives
+ * the number. Zero when the storage does not answer: a logout is never stopped
+ * by a phone that cannot count, nor by somebody else's rows (#1959).
+ */
+export async function unsentAtLogout(deps: {
+  pendingCount: () => Promise<number>;
+  drain: () => Promise<unknown>;
+  ownerMatches: () => Promise<boolean>;
+  timeoutMs: number;
+}): Promise<number> {
+  let left = 0;
+  const run = async () => {
+    left = await deps.pendingCount();
+    if (left === 0) return;
+    if (!(await deps.ownerMatches())) {
+      left = 0;
+      return;
+    }
+    await deps.drain();
+    left = await deps.pendingCount();
+  };
+  await drainBeforeDeletion(run, deps.timeoutMs);
+  return left;
+}
+
 // --- Browser bindings (thin, untested — system boundary) -------------------
 
 function getStoredOwnerIdBrowser(): string | null {
@@ -289,6 +316,16 @@ async function runOwnerGuardBrowser(): Promise<OwnerChange | 'no_session'> {
     },
     clear: clearAllLocalData,
     clearDrafts: clearAllWizardDrafts,
+  });
+}
+
+/** Called by `LogoutForm` first of all, before anything is cleaned up: the player may still stay. */
+export async function unsentAtLogoutBrowser(): Promise<number> {
+  return unsentAtLogout({
+    pendingCount: pendingQueueCount,
+    drain: async () => (await import('./syncWorker')).drainQueue(),
+    ownerMatches: ownerMatchesSessionBrowser,
+    timeoutMs: LOGOUT_DRAIN_TIMEOUT_MS,
   });
 }
 

@@ -6,6 +6,7 @@ import {
   finishAccountDeletion,
   OwnerWipeFailedError,
   prepareLogout,
+  unsentAtLogout,
 } from './localDataCleanup';
 
 /**
@@ -348,6 +349,34 @@ describe('drainBeforeDeletion', () => {
 // #2459: the new-game wizard's local drafts hold other people's ids and e-mail
 // addresses, so every hygiene exit wipes them. They are not sync queue: no
 // pending count and no owner stamp may keep them.
+describe('unsentAtLogout', () => {
+  const run = (over: Partial<Parameters<typeof unsentAtLogout>[0]> = {}) => {
+    const counts = [2, 2];
+    const drain = vi.fn(async () => {});
+    const deps = { pendingCount: async () => counts.shift() ?? 0, drain, ownerMatches: async () => true, timeoutMs: 20, ...over };
+    return { drain: deps.drain, answer: unsentAtLogout(deps) };
+  };
+
+  it('sends first, and answers with what is left', async () => {
+    const { drain, answer } = run();
+    await expect(answer).resolves.toBe(2);
+    expect(drain).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, Parameters<typeof run>[0], number]>([
+    ['everything was sent', { pendingCount: vi.fn().mockResolvedValueOnce(2).mockResolvedValueOnce(0) }, 0],
+    ['nothing was waiting', { pendingCount: async () => 0 }, 0],
+    ['the send fails', { drain: async () => Promise.reject(new Error('offline')) }, 2],
+    ['the network hangs', { drain: () => new Promise(() => {}) }, 2],
+    ['the owner check hangs on an expired session', { ownerMatches: () => new Promise(() => {}) }, 2],
+    ['the strokes are somebody else’s', { ownerMatches: async () => false }, 0],
+    ['the storage throws', { pendingCount: async () => Promise.reject(new Error('blocked')) }, 0],
+    ['the storage hangs', { pendingCount: () => new Promise(() => {}) }, 0],
+  ])('%s', async (_name, over, left) => {
+    await expect(run(over).answer).resolves.toBe(left);
+  });
+});
+
 describe('wizard drafts (#2459)', () => {
   it('logout wipes the drafts even when strokes are still queued', async () => {
     const clearDrafts = vi.fn();
