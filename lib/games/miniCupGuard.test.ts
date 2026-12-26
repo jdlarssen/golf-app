@@ -11,9 +11,14 @@ import {
 describe('miniCupGuard (#3199)', () => {
   it('uses the tokens the database raises', () => {
     const dir = join(process.cwd(), 'supabase/migrations');
-    const file = readdirSync(dir).find((f) => f.startsWith('0282_'))!;
-    const raised = [...readFileSync(join(dir, file), 'utf8').matchAll(/raise exception '(\w+)'/g)];
-    expect(raised.map((m) => m[1]).sort()).toEqual([MINI_CUP_NEEDS_FOUR_SEATS, MINI_CUP_ROSTER_LOCKED]);
+    const raisedIn = (prefix: string) => {
+      const file = readdirSync(dir).find((f) => f.startsWith(prefix))!;
+      const sql = readFileSync(join(dir, file), 'utf8');
+      return [...sql.matchAll(/raise exception '(\w+)'/g)].map((m) => m[1]).sort();
+    };
+    expect(raisedIn('0282_')).toEqual([MINI_CUP_NEEDS_FOUR_SEATS, MINI_CUP_ROSTER_LOCKED]);
+    // 0284 writes the roster guard again, for Byttelag too (#3209).
+    expect(raisedIn('0284_')).toEqual([MINI_CUP_ROSTER_LOCKED]);
   });
 
   it('recognises each refusal, also behind a label, and nothing else', () => {
