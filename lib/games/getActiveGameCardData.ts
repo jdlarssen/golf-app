@@ -7,7 +7,7 @@ import {
   type GameMode,
 } from '@/lib/scoring/modes/types';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
-import { holeNumbersForRange, lastHoleForRange } from './holeScope';
+import { holeNumbersForRange } from './holeScope';
 import { nextUnfilledHole } from './nextHole';
 import { holesLockedByTeam } from './teamDelivered';
 import type { StartType } from './startType';
