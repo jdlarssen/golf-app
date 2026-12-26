@@ -65,6 +65,8 @@ describe('ordlyden er nettets', () => {
     ['sharedRoundNote', web.withdraw.sharedRoundNote],
     ['undoHeading', web.withdraw.undoHeading],
     ['undoBody', web.withdraw.undoBody],
+    ['undoDecidedHeading', web.withdraw.undoDecidedHeading],
+    ['undoDecidedNote', web.withdraw.undoDecidedNote],
     ['undoButton', web.withdraw.undoButton],
     ['undoPending', web.withdraw.undoPending],
   ])('trekk: %s', (key, text) => {
@@ -96,6 +98,7 @@ describe('ordlyden er nettets', () => {
     ['playerWithdrawn', web.manage.statusMessages.player_withdrawn],
     ['playerWithdrawnPartial', web.manage.statusMessages.player_withdrawn_partial],
     ['withdrawalUndone', web.manage.statusMessages.withdrawal_undone],
+    ['withdrawalUndonePartial', web.manage.statusMessages.withdrawal_undone_partial],
     ['playOnSaved', web.manage.statusMessages.play_on_saved],
   ])('styringen: %s', (key, text) => {
     expect(MANAGE_TEXT[key]).toBe(text);

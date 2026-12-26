@@ -146,7 +146,7 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
     );
   }
 
-  const { cup, player, matches, untouched, alreadyWithdrawn } = view;
+  const { cup, player, matches, untouched, decided = [], alreadyWithdrawn } = view;
   const isSelf = player.isSelf;
   const active = cup.status === 'active';
   const isUndo = !isSelf && alreadyWithdrawn;
@@ -182,7 +182,11 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
     if (isUndo) {
       void run(
         () => undoCupWithdrawal(cupId, player.userId),
-        () => backTo(navigation, 'CupManage', { cupId, notice: 'withdrawal_undone' }),
+        (partial) =>
+          backTo(navigation, 'CupManage', {
+            cupId,
+            notice: partial ? 'withdrawal_undone_partial' : 'withdrawal_undone',
+          }),
       );
       return;
     }
@@ -237,6 +241,18 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
       {info ? (
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="cup-withdraw-info">
           <Text style={[styles.body, { color: colors.text }]}>{info}</Text>
+        </View>
+      ) : null}
+
+      {isUndo && active && decided.length > 0 ? (
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]} testID="cup-withdraw-decided">
+          <Text style={[styles.cardLabel, { color: colors.muted }]}>{WITHDRAW_TEXT.undoDecidedHeading}</Text>
+          {decided.map((match) => (
+            <Text key={match.gameId} style={[styles.body, { color: colors.text }]}>
+              {match.label ?? CUP_TEXT.matchFallback}
+            </Text>
+          ))}
+          <Text style={[styles.small, { color: colors.muted }]}>{WITHDRAW_TEXT.undoDecidedNote}</Text>
         </View>
       ) : null}
 

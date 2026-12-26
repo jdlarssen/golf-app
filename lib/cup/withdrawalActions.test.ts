@@ -695,6 +695,25 @@ describe('undoCupWithdrawal (#1814)', () => {
       return { answer, cleared };
     };
 
+    it('kvitteringen etter angringen sier at noe er avgjort', async () => {
+      const mine = { ...game('g3', 'scheduled'), source_game_id: 'g1' };
+      await undone([best, left, mine], ['g1', 'g3']);
+      expect(redirectMock).toHaveBeenLastCalledWith(expect.stringContaining('status=withdrawal_undone_partial'));
+    });
+
+    it('et nytt trekk lar best ballen stå', async () => {
+      const mine = { ...game('g3', 'scheduled'), source_game_id: 'g1' };
+      adminMock = buildSupabaseMock([
+        gateGroupIdNull,
+        ...reads({ games: [best, left, mine], rows: [playerRow('g1'), playerRow('g3')] }),
+        { data: [{ user_id: PLAYER }], error: null },
+        { data: [{ id: 'g3', status: 'scheduled' }], error: null },
+      ]);
+      const { withdrawCupPlayer } = await import('./withdrawalActions');
+      await withdrawCupPlayer(form({ tournament_id: CUP, user_id: PLAYER })).catch(() => {});
+      expect(updates('game_players')).toHaveLength(1);
+    });
+
     it.each([
       ['har startet: best ballen står, resten angres', left, ['g3', 'g4']],
       ['har ikke startet: alt angres', { ...game('g2', 'scheduled'), source_game_id: 'g1' }, ['g1', 'g3', 'g4']],

@@ -131,14 +131,12 @@ export async function CupMatchList({
       (x) => (x.sourceGameId ?? x.gameId) === root,
     );
     const team1Ids = new Set(bundle.flatMap((x) => x.team1UserIds ?? []));
-    const bundleIds: string[] = [];
-    for (const x of bundle) {
-      for (const uid of [...(x.team1UserIds ?? []), ...(x.team2UserIds ?? [])]) {
-        if (!bundleIds.includes(uid)) bundleIds.push(uid);
-      }
-    }
+    const idsIn = (list: readonly CupMatchSummary[]) => [
+      ...new Set(list.flatMap((x) => [...(x.team1UserIds ?? []), ...(x.team2UserIds ?? [])])),
+    ];
+    const bundleIds = idsIn(bundle);
     return {
-      outOptions: bundleIds.map((uid) => ({
+      outOptions: idsIn(bundle.filter((x) => x.neverPlayed !== true)).map((uid) => ({
         userId: uid,
         label: `${matchPlayerNames.get(uid) ?? unknownLabel} (${
           team1Ids.has(uid) ? team1Name : team2Name
@@ -251,7 +249,7 @@ export async function CupMatchList({
             // uansett (`match_has_withdrawal`) — dette skjuler bare knappen.
             const hasWithdrawal = m.withdrawal != null || m.soloPlayOn != null;
             const swap =
-              m.status === 'scheduled' && !hasWithdrawal ? swapOptionsFor(m) : null;
+              m.status === 'scheduled' && !hasWithdrawal && m.neverPlayed !== true ? swapOptionsFor(m) : null;
             // Fourball-valget: arrangøren kan snu «makkeren spiller alene» helt
             // fram til kampen starter (E4).
             // #1814: uten et registrert valg finnes ingen `soloPlayOn` å lese

@@ -28,6 +28,11 @@ export type SwapBundleGame = {
    * etterpå — poengene er alt fordelt (E6).
    */
   withdrawnPlayerIds?: string[];
+  /**
+   * #3174: en annen kamp i bunten blir aldri spilt (`neverPlayedMatches`). Den
+   * sperrer ikke byttet og skrives ikke, men spillerne i den kan ikke gå inn.
+   */
+  neverPlayed?: boolean;
 };
 
 export type SwapValidationInput = {
@@ -133,7 +138,7 @@ export function validateMatchSwap(
   //     fordelt) eller satt opp som «makkeren spiller alene» — i begge
   //     tilfeller ville et bytte skrevet om noe som allerede er gjort opp.
   //     Bytte FØR noen trekker seg består som i dag.
-  if (bundle.some((g) => (g.withdrawnPlayerIds ?? []).length > 0)) {
+  if (bundle.some((g) => !g.neverPlayed && (g.withdrawnPlayerIds ?? []).length > 0)) {
     return { ok: false, error: 'match_has_withdrawal' };
   }
 
@@ -141,7 +146,7 @@ export function validateMatchSwap(
   //    ingen av dem (uansett lag — to rader for samme bruker i samme match er
   //    ikke mulig, komposit-PK, og på motsatt lag ville det vært tull).
   const gameIds = bundle
-    .filter((g) => g.playerIds.includes(outUserId))
+    .filter((g) => !g.neverPlayed && g.playerIds.includes(outUserId))
     .map((g) => g.gameId);
   if (gameIds.length === 0) {
     return { ok: false, error: 'player_not_in_match' };
