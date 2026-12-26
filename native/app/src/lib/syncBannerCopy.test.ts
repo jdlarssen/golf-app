@@ -37,6 +37,7 @@ const TEXT_MAP = {
   refusedPlayer: 'refusedPlayer',
   refusedPlayerHint: 'refusedPlayerHint',
   refusedUnknownPlayer: 'refusedUnknownPlayer',
+  refusedUnknownHint: 'refusedUnknownHint',
   refusedStrokes: 'refusedStrokes',
   refusedPuttsOne: 'refusedPutts',
   refusedPuttsOther: 'refusedPutts',
@@ -118,7 +119,7 @@ describe('utfylling', () => {
         '4 på hull 5, 4 på hull 6, tomt på hull 7, 1 putt på hull 8 og 2 putter på hull 9.',
       hint: 'Gi tallene til den som fører for Ola nå.',
     });
-    expect(refusedPlayerText(ola, []).hint).toBe('Gi tallene til den som fører for en medspiller nå.');
+    expect(refusedPlayerText(ola, []).hint).toBe('Gi tallene til arrangøren.');
   });
 
   it('fyller hullene inn i meldingen for hver grunn', () => {

@@ -201,12 +201,12 @@ function RefusedStrokes({
     >
       {scoped
         ? players.map(({ userId, strokes }) => {
-            const name = people.find((p) => p.userId === userId)?.name || t('refusedUnknownPlayer');
+            const name = people.find((p) => p.userId === userId)?.name;
             const list = new Intl.ListFormat(locale, { type: 'conjunction' }).format(strokes.map(strokeText));
             return (
               <div key={userId} className="text-sm font-medium leading-tight">
-                <p className="break-words">{t('refusedPlayer', { name, list })}</p>
-                <p className="mt-1 font-normal">{t('refusedPlayerHint', { name })}</p>
+                <p className="break-words">{t('refusedPlayer', { name: name || t('refusedUnknownPlayer'), list })}</p>
+                <p className="mt-1 font-normal">{name ? t('refusedPlayerHint', { name }) : t('refusedUnknownHint')}</p>
               </div>
             );
           })
