@@ -106,6 +106,7 @@ import { HoleHero } from '../components/hole/HoleHero';
 import { HoleSideContests } from '../components/hole/HoleSideContests';
 import { HoleStrip, type StripMeasure } from '../components/hole/HoleStrip';
 import { MatchStandings } from '../components/hole/MatchStandings';
+import { MiniCupLine } from '../components/hole/MiniCupLine';
 import { PatsomeSegmentBanner } from '../components/hole/PatsomeSegmentBanner';
 import {
   ScoreRail,
@@ -134,6 +135,7 @@ import { LOCAL_SAVE_FAILED, type LocalSaveAction } from '../lib/actionFeedback';
 import { landingTap } from '../lib/haptics';
 import { backTo, openOrReturn } from '../lib/backTo';
 import { bundleHoleHeader, holeTopLine } from '../lib/holeHeader';
+import { miniCupHoleFor } from '../lib/miniCupGame';
 import { filledByGroup, holeMatches, ownSideFirst, roundTeams, seatStrokes } from '../lib/roundMatches';
 import { seatStrokesText } from '../lib/roundMatchesCopy';
 import {
@@ -509,6 +511,8 @@ type HoleSeat = ScoreRailSeat & {
   roundStrokes: number | null;
   /** #3174: slagene på et rundekort, over matchene på hullet. Utelatt ellers. */
   matchStrokes?: { text: string; label: string } | null;
+  /** #3199: hvem setet møter i minicupen, og slagene det får der. Utelatt ellers. */
+  matchLine?: string | null;
   submitted: boolean;
   note: string | null;
   /** Raden slagene skrives til (`scoreOwnerForHole` i lagformatene). */
@@ -750,6 +754,8 @@ function HoleView({
   // #3097: i sollys-visningen og «hopp til» står kortnavnet alene; to Ola i
   // flighten skal ikke begge stå som «Ola».
   const flightShortNames = shortNamesByUserId(flight.map((entry) => entry.player));
+  // #3199: matchene i en minicup, regnet av de lokale slagene.
+  const cup = miniCupHoleFor(bundle, scores, userId, holeNumber);
   const seats: HoleSeat[] = collapsed
     ? teamCards.map((card) => {
         const row = byUserHole.get(`${card.captainId}#${holeNumber}`);
@@ -809,9 +815,15 @@ function HoleView({
           a11yName: entry.user_id === userId ? `${name} (deg)` : name,
           initial: nameInitials(entry.player.name),
           // `null` = configen peker på et annet format: da vises ingen badge.
-          extraStrokes: inMatches === undefined ? extraOn(hole.strokeIndex) : null,
+          // I en minicup gir matchen på hullet slagene (#3199).
+          extraStrokes: cup
+            ? cup.strokes(entry.user_id)
+            : inMatches === undefined
+              ? extraOn(hole.strokeIndex)
+              : null,
           scratchRound: inMatches === undefined && noStrokesOnRound((_n, si) => extraOn(si)),
           matchStrokes: inMatches === undefined ? undefined : seatStrokesText(inMatches),
+          matchLine: cup ? cup.seatLine(entry.user_id) : undefined,
           roundStrokes: roundSum((_n, si) => extraOn(si)),
           submitted: entry.submitted_at != null,
           note: null,
@@ -1159,6 +1171,7 @@ function HoleView({
           />
         </HoleSwipe>
         {matchesHere ? <MatchStandings holeNumber={holeNumber} matches={matchesHere} /> : null}
+        {cup?.line ? <MiniCupLine line={cup.line} /> : null}
         {/* #2228 (designlerretet): telefonen fikk ikke lagret et trykk. Rett
             under hull-hodet, over flighten. */}
         {saveFailed ? (
@@ -1263,7 +1276,9 @@ function HoleView({
                 extraStrokes={seat.extraStrokes}
                 scratchRound={seat.scratchRound}
                 roundStrokes={seat.roundStrokes}
-                matchStrokes={seat.matchStrokes === undefined ? undefined : (seat.matchStrokes?.text ?? null)}
+                matchStrokes={
+                  seat.matchStrokes === undefined ? seat.matchLine : (seat.matchStrokes?.text ?? null)
+                }
                 score={seat.score}
                 par={par}
                 active={!locked && seat.id === rail.activeSeatId}
