@@ -19,6 +19,7 @@ import { isConfirmedLock, isTeamDelivery, LOCK_STATE_COLUMNS, type LockStateRow 
 import { isOwnTeam, noticeForReplacedStroke, noticeForTeamDelivery } from '../../../../lib/sync/teamDelivered';
 import { currentDeviceUserId, supabase } from '../supabase';
 import {
+  deleteConflict,
   deleteQueueItem,
   deleteScore,
   deleteTeeShot,
@@ -237,6 +238,9 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         if (!current || current.clientUpdatedAt !== score.clientUpdatedAt) {
           return 'edited-mid-flight' as const;
         }
+
+        // #3174: tallet på denne telefonen er lagret, så et eldre avslag er over.
+        if (reply !== 'server-wins') await deleteConflict(txn, item.scoreId);
 
         if (reply === 'applied' && row) {
           await putScore(txn, {
