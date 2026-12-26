@@ -27,7 +27,7 @@ import {
 import { saveCupRound } from '../../../data/cupSetup';
 import { formatNameList, shortNamesByUserId } from '../../../lib/display';
 import { formatMessage } from '../../../lib/kavalkadeCopy';
-import { ROUND_TEXT, groupCount, groupsReadyLine, roundFailureText, roundSubtitle, swapQuestion } from '../../../lib/roundSetupCopy';
+import { ROUND_TEXT, groupCount, groupsReadyLine, matchCount, roundFailureText, roundSubtitle, swapQuestion } from '../../../lib/roundSetupCopy';
 import { useTheme } from '../../../theme';
 import { KEYBOARD_SCROLL_PROPS, useBottomInsetUnlessKeyboard } from '../../KeyboardInset';
 import { GamePage } from './GamePage';
@@ -263,9 +263,13 @@ export function RoundSetupFlow({
       ? { id: 'no-team', text: formatMessage(ROUND_TEXT.noTeam, { names: formatNameList(noTeam.map(nameOf)) }) }
       : null,
   ].filter((note) => note !== null);
-  const notes = overCap
-    ? [...playerNotes, { id: 'cap', text: formatMessage(ROUND_TEXT.overCap, { total, cap: view.matchCap! }) }]
-    : playerNotes;
+  // Matcher fra nettets veiviser blir stående når runden lagres.
+  const beside = view.existingMatchCount - (view.round?.groups.reduce((n, g) => n + g.matches.length, 0) ?? 0);
+  const notes = [
+    ...playerNotes,
+    ...(beside > 0 ? [{ id: 'beside', text: formatMessage(ROUND_TEXT.beside, { matches: matchCount(beside) }) }] : []),
+    ...(overCap ? [{ id: 'cap', text: formatMessage(ROUND_TEXT.overCap, { total, cap: view.matchCap! }) }] : []),
+  ];
 
   const subtitle = roundSubtitle(plan.teeOffAt, plan.courseName, groups.length);
   const saveLabel = saved

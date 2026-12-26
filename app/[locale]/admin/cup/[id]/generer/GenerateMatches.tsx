@@ -9,6 +9,7 @@ import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { BrassRibbon } from '@/components/ui/BrassRibbon';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Banner } from '@/components/ui/Banner';
 import { Card } from '@/components/ui/Card';
 import { SmartLink } from '@/components/ui/SmartLink';
 import { getCupSnapshot } from '@/lib/cup/getCupSnapshot';
@@ -104,6 +105,8 @@ export async function GenerateMatches({
   if (!snapshot) notFound();
 
   const { tournament } = snapshot;
+  // #3174: runden fra appen. Matchene herfra legges til, de bytter den ikke ut.
+  const roundMatchCount = snapshot.rounds.reduce((n, round) => n + round.matches.length, 0);
   const groupId = tournament.group_id;
 
   // Bare generering mens cupen er utkast.
@@ -192,6 +195,13 @@ export async function GenerateMatches({
         title={t('generate.pageTitle')}
         subtitle={`${tournament.team_1_name} ${t('generate.mot')} ${tournament.team_2_name}`}
       />
+      {roundMatchCount > 0 && (
+        <div className="mb-4">
+          <Banner tone="info" testId="cup-has-round">
+            {t('generate.hasRound', { count: roundMatchCount })}
+          </Banner>
+        </div>
+      )}
       <GenerateMatchesWizard
         tournamentId={tournamentId}
         team1Name={tournament.team_1_name}
