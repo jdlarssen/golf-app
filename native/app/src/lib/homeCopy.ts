@@ -14,6 +14,7 @@ import type { TeeOffProximity } from '../../../../lib/format/teeOffProximity';
 import type { FinishedResultBadge } from '../../../../lib/games/finishedResultBadge';
 import type { LiveBoardUnit, ViewerStanding } from '../../../../lib/leaderboard/liveBoard';
 import { formatVsPar } from '../../../../lib/leaderboard/vsPar';
+import { formatNumberNb } from './kavalkadeCopy';
 
 export const HOME_TEXT = {
   /** Webbens `home.sectionInProgress`; kickeren står i `ui.sectionHead`. */
@@ -224,5 +225,5 @@ export function bruttoText(brutto: number): string {
 
 /** Poengene i forrige runde, som «34 poeng» i designet. */
 export function pointsText(points: number): string {
-  return `${points} poeng`;
+  return `${formatNumberNb(points)} poeng`;
 }

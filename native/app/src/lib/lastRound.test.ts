@@ -5,6 +5,8 @@
 // tallet er det tavla viser for deg.
 import type { BundlePlayer } from '../data/gameBundle';
 import { holeScores, homeBundle, homePlayer } from '../test/homeFixtures';
+import { cupScores } from '../test/miniCupFixtures';
+import { mixedBundle } from '../test/mixedRoundFixtures';
 import { lastRoundPoints } from './lastRound';
 import { computeGameLeaderboard } from './scoringContext';
 import type { HoleRange } from '../../../../lib/scoring/holeSegment';
@@ -141,4 +143,11 @@ it('regner en cup-halvdel på sine ni hull (#2752)', () => {
   const scores = holeScores('last', 'me', 18, 4);
   // Par på ni hull, to poeng hvert. Slagene utenfor halvdelen teller ikke.
   expect(lastRoundPoints(finished('stableford', { holeRange: { from: 1, to: 9 } }), scores, 'me')).toBe(18);
+});
+
+it('Byttelag gir poengene på tavla, også 0 (#3209)', () => {
+  const bundle = mixedBundle({ game: { status: 'finished' } });
+  const scores = cupScores({ through: 18, lost: { aksel: [4], tuva: [1, 4], even: [1, 4] } });
+  expect(lastRoundPoints(bundle, scores, 'selma')).toBe(2);
+  expect(lastRoundPoints(bundle, scores, 'even')).toBe(0);
 });

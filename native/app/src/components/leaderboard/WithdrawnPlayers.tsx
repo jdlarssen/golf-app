@@ -5,9 +5,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { WITHDRAWN_BOARD_TEXT } from '../../lib/boardCopy';
 import type { WithdrawnOnBoard } from '../../lib/withdrawnBoard';
-import { useTheme } from '../../theme';
+import { fraunces, useTheme } from '../../theme';
 
-export function WithdrawnPlayers({ players }: { players: readonly WithdrawnOnBoard[] }) {
+/** #3209: i Byttelag står poengene som er vunnet, ved merket. `label` er hele raden. */
+type Row = WithdrawnOnBoard & { points?: string; label?: string };
+
+export function WithdrawnPlayers({ players }: { players: readonly Row[] }) {
   const { ui, colors } = useTheme();
   if (players.length === 0) return null;
   return (
@@ -21,14 +24,21 @@ export function WithdrawnPlayers({ players }: { players: readonly WithdrawnOnBoa
               styles.row,
               i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border } : null,
             ]}
+            accessible={p.label !== undefined}
+            accessibilityLabel={p.label && `${p.label}, ${WITHDRAWN_BOARD_TEXT.badge}`}
             testID={`withdrawn-player-${p.userId}`}
           >
             <Text style={[ui.body, styles.name]} numberOfLines={1}>
               {p.name}
             </Text>
-            <Text style={[ui.muted, styles.badge, { borderColor: colors.border }]}>
-              {WITHDRAWN_BOARD_TEXT.badge}
-            </Text>
+            <View style={styles.end}>
+              <Text style={[ui.muted, styles.badge, { borderColor: colors.border }]}>
+                {WITHDRAWN_BOARD_TEXT.badge}
+              </Text>
+              {p.points === undefined ? null : (
+                <Text style={[styles.points, { color: colors.text }]}>{p.points}</Text>
+              )}
+            </View>
           </View>
         ))}
       </View>
@@ -50,6 +60,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   name: { flexShrink: 1, fontSize: 14 },
+  end: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  points: { ...fraunces(500, 22, 28) },
   badge: {
     fontSize: 12,
     borderWidth: 1,

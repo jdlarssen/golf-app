@@ -7,6 +7,7 @@
 // ville vært en andre og konkurrerende regel for hvem som leder.
 import { miniCupT } from '../../lib/miniCupCopy';
 import { MiniCupFinished, MiniCupLive } from './MiniCupBoard';
+import { MixedRoundBoard } from './MixedRoundBoard';
 import { showHolesColumn, teamHolesPlayed } from '../../../../../lib/leaderboard/holesColumn';
 import { headlineUnit, pointsHeadline, teamHeadline } from '../../../../../lib/leaderboard/vsPar';
 import type { ModeResult } from '../../../../../lib/scoring/modes/types';
@@ -533,9 +534,17 @@ export function ResultView({
       );
     }
 
-    // #3209: motoren finnes, men appen har ingen tavle for Byttelag ennå.
     case 'mixed_round':
-      return <CalmNote text={UNKNOWN_FORMAT_RESULT_MESSAGE} testID="leaderboard-unknown-format" />;
+      return (
+        <MixedRoundBoard
+          result={result}
+          nameOf={shortName}
+          finished={status === 'finished'}
+          anyStrokes={anyStrokes}
+          viewerUserId={viewerUserId}
+          onOpenCard={onOpenCard}
+        />
+      );
 
     default: {
       // `never`-vakten er kompilefeilen; returen under er fallskjermen. En

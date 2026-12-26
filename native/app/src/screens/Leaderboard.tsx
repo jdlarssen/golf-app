@@ -186,7 +186,7 @@ const PROBLEM_MESSAGES: Record<ScoringContextProblem, string> = {
   // `mode_config` mangler eller peker på et annet format enn `game_mode`. Det
   // er en mangel ved SELVE runden, ikke ved app-versjonen.
   'missing-config': 'Formatet er ikke satt opp for denne runden.',
-  // #3199: en minicup fra en nyere app. Slagene kan føres som før.
+  // #3199, #3209: en minicup eller Byttelag fra en nyere app.
   'unknown-setup': `${MINI_CUP_TEXT.unknownSetup}.`,
   // Wolf og BBB uten valgene: ærlig melding, ALDRI en tabell der hvert hull
   // står uavgjort. Den ville sett like autoritativ ut som en ekte stilling.
@@ -268,11 +268,11 @@ function boardView(
   // to må uansett være enige om hvilke slag de snakker om.)
   //
   // #3199: en minicup i gang har fire matcher før første slag, og tavla sier hvem
-  // som møter hvem. En som ikke spiller, får ikke slagene (RLS), så for hen kan
+  // som møter hvem. #3209: Byttelag har de fire spillerne. En som ikke spiller, får ikke slagene (RLS), så for hen kan
   // «Ingen hull er spilt ennå» være usant.
   const showsBeforeStrokes =
     game.gameMode === 'bingo_bango_bongo' ||
-    (game.gameMode === 'mini_cup' &&
+    (hasPlacesBoard(game.gameMode) &&
       game.status === 'active' &&
       bundle.players.some((player) => player.userId === userId));
   if (!showsBeforeStrokes && !hasAnyStroke(scope.scores)) {
@@ -282,8 +282,14 @@ function boardView(
   return { kind: 'table', result: outcome.result };
 }
 
-/** «Sluttresultat · 18 hull» (#3199, tegningen «Resultatet»). */
-function miniCupPill(bundle: GameBundle): string {
+/**
+ * Minicupen (#3199) og Byttelag (#3209) har samme side: spillnavnet i toppen,
+ * «Stillingen» som overskrift, og plassene på den mørke flaten til slutt.
+ */
+const hasPlacesBoard = (gameMode: string | undefined) => gameMode === 'mini_cup' || gameMode === 'mixed_round';
+
+/** «Sluttresultat · 18 hull» (tegningene «Resultatet»). */
+function finalPill(bundle: GameBundle): string {
   const holes = formatMessage(RESULT_CARD_TEXT.holes, { n: gameHoleNumbers(bundle.game).length });
   return `${RESULT_CARD_TEXT.finalResult} · ${holes}`;
 }
@@ -386,17 +392,17 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
   }, [bundle, groupCard, scores, extras, userId]);
   const hasHero = heroModel !== null;
   const pill = (soloBoard ?? teamBoard ?? patsomeBoard)?.pill ?? null;
-  const miniCup = bundle?.game.gameMode === 'mini_cup';
+  const placesBoard = hasPlacesBoard(bundle?.game.gameMode);
   const pillText =
-    pill?.text ?? (hasHero ? (miniCup ? miniCupPill(bundle) : RESULT_CARD_TEXT.finalResult) : null);
+    pill?.text ?? (hasHero ? (placesBoard && bundle ? finalPill(bundle) : RESULT_CARD_TEXT.finalResult) : null);
   const pillLive = pill?.live ?? false;
   useLayoutEffect(() => {
     if (!bundle) return;
     if (!boardFormat && !hasHero) {
       // Formatene uten tavle har navigatorens egen topp til resultatet er klart.
-      // Minicupen har pila og spillnavnet, som tegningen (#3199).
+      // Minicupen og Byttelag har pila og spillnavnet, som tegningene.
       navigation.setOptions(
-        miniCup ? kickerHeader(bundle.game.name, MINI_CUP_TEXT.boardTitle) : { header: undefined },
+        placesBoard ? kickerHeader(bundle.game.name, MINI_CUP_TEXT.boardTitle) : { header: undefined },
       );
       return;
     }
@@ -414,7 +420,7 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
         variant: teamBand ? teamBandVariant(bundle.game) : 'solo',
       }),
     );
-  }, [navigation, bundle, boardFormat, hasHero, teamBand, pillText, pillLive, miniCup]);
+  }, [navigation, bundle, boardFormat, hasHero, teamBand, pillText, pillLive, placesBoard]);
   const [stripHeight, setStripHeight] = useState(STRIP_ESTIMATE);
   // #3113: raden åpner kortet til spilleren. Kroppen spør porten
   // (`roundCardOpen`) før den gir funksjonen til tavla. #3042 K16-4: en admin
@@ -650,8 +656,8 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
               sideWinners={sideWinners}
               resultHero={heroFor()}
               // Sitatet står i samme bånd som toppen, med lagtavlas krem. Under
-              // en minicup går flaten med plassene opp i båndet, som solo-tavla.
-              roundReport={reportFor(miniCup ? 'solo' : 'team')}
+              // en minicup og Byttelag går flaten med plassene opp i båndet, som solo-tavla.
+              roundReport={reportFor(placesBoard ? 'solo' : 'team')}
               onReadMore={readMore}
               onReportLayout={onReportLayout}
               onOpenCard={openCard}
@@ -669,13 +675,13 @@ export function Leaderboard({ route, navigation }: ScreenProps<'Leaderboard'>) {
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={
-          miniCup
+          placesBoard
             ? { paddingTop: 8, paddingHorizontal: 16, paddingBottom: 40 + insets.bottom }
             : [ui.scroll, { paddingBottom: 20 + insets.bottom }]
         }
         testID="leaderboard-screen"
       >
-        {miniCup ? (
+        {placesBoard ? (
           // Spillnavnet står i toppen (tegningen «Stillingen»).
           <Text
             accessibilityRole="header"
@@ -896,9 +902,9 @@ export function LeaderboardBody({
   }
 
   const teamModel = teamBoard ?? patsomeBoard;
-  const miniCup = resultHero !== null && result.kind === 'mini_cup';
-  const plainTop = resultHero !== null && !soloBoard && !teamModel && !miniCup;
-  const cardMargin = teamModel || miniCup ? 16 : soloBoard ? 12 : plainTop ? 20 : 0;
+  const placesBoard = resultHero !== null && hasPlacesBoard(result.kind);
+  const plainTop = resultHero !== null && !soloBoard && !teamModel && !placesBoard;
+  const cardMargin = teamModel || placesBoard ? 16 : soloBoard ? 12 : plainTop ? 20 : 0;
   const table = (
     <>
       <ResultView
@@ -919,14 +925,15 @@ export function LeaderboardBody({
       />
       {/* #1954 A3: «Trukne spillere» rett under hovedresultatet, som på
           nettsiden, med samme sidemarg som sideturneringen. */}
-      {withdrawnSection ? (
-        <View style={soloBoard ? styles.boardSide : teamModel || miniCup ? styles.teamSide : null}>
+      {/* #3209: tavla for Byttelag har dem selv, med poengene. */}
+      {withdrawnSection && result.kind !== 'mixed_round' ? (
+        <View style={soloBoard ? styles.boardSide : teamModel || placesBoard ? styles.teamSide : null}>
           {withdrawnSection}
         </View>
       ) : null}
       {/* Under tavla står sideturneringen 12 pt fra sidene, under lagtavla 16,
           som i tegningene. */}
-      {(soloBoard || teamModel || miniCup) && sideSection ? (
+      {(soloBoard || teamModel || placesBoard) && sideSection ? (
         <View style={soloBoard ? styles.boardSide : styles.teamSide}>{sideSection}</View>
       ) : (
         sideSection
@@ -940,7 +947,7 @@ export function LeaderboardBody({
           hero={resultHero.hero}
           kicker={resultHero.kicker}
           subtitle={resultHero.subtitle}
-          variant={soloBoard ? 'solo' : teamModel ? 'team' : miniCup ? 'cup' : 'plain'}
+          variant={soloBoard ? 'solo' : teamModel ? 'team' : placesBoard ? 'cup' : 'plain'}
           hasQuote={roundReport !== null}
           note={resultHero.note}
         />
