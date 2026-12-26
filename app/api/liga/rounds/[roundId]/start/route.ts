@@ -77,6 +77,7 @@ const REFUSAL_STATUS: Record<LeagueStartRefusal, 404 | 409 | 500> = {
   start_rotation_player_count: 409,
   start_decided_by_withdrawal: 409,
   start_cup_finished: 409,
+  start_waits_for_round: 409,
   start_not_found: 500,
   start_not_scheduled: 500,
   start_db_players: 500,
