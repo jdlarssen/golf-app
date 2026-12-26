@@ -194,6 +194,17 @@ describe('an unread notice about a stroke the card refused', () => {
   });
 });
 
+// The player typed the hole again after the notice, and the new stroke is on its way.
+it.each([
+  ['the same player', 'g1:a:5', [], 'pending'],
+  ['another player on the same hole', 'g1:b:5', [5], 'quarantined'],
+])('a notice beside a waiting stroke, %s', (_label, id, holes, chip) => {
+  const notice: ConflictRecord = { id, gameId: 'g1', userId: id.split(':')[1]!, holeNumber: 5, localStrokes: 6, serverStrokes: 4, resolvedAt: OLD, locked: 'closed' };
+  const s = state([score('g1:a:5', { createdAt: OLD })], [], NOW, [notice]);
+  expect(s.quarantinedHoles).toEqual(holes);
+  expect(syncChipState(s)).toBe(chip);
+});
+
 describe('syncChipState', () => {
   it.each([
     ['nothing at all', [], [], 'saved'],
