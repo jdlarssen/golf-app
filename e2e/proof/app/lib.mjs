@@ -86,11 +86,27 @@ export function telefon(serial = 'emulator-5554', navn = '') {
     return true;
   };
 
+  /**
+   * The app went away by itself: that is a red point, never a retry in silence. What the phone says about
+   * it is written out, and the app is opened again so the rest of the proof can still be read.
+   */
+  let gone = 0;
+  const appIsGone = async () => {
+    check('appen holder seg på skjermen', false, true);
+    try {
+      const lines = shell('logcat -d -v time -s ActivityManager:I ActivityTaskManager:I Zygote:I DEBUG:V libc:F lowmemorykiller:I AndroidRuntime:E ReactNative:W').split('\n');
+      for (const line of lines.filter((l) => / (DEBUG|libc|lowmemorykiller|AndroidRuntime|Zygote)/.test(l) || /[A-Z]\/(DEBUG|libc|lowmemorykiller|AndroidRuntime|Zygote)/.test(l) || l.includes(APP)).slice(-40)) console.log(`  telefonen: ${line.slice(0, 220)}`);
+    } catch (e) { console.log(`  ${e.message}`); }
+    await phone.apne();
+  };
+
   /** Waits for the first of several targets, and gives back which one it was. */
   const ventEn = async (targets, seconds = 30) => {
     const until = Date.now() + seconds * 1000;
     do {
       const all = nodes();
+      gone = all.some((n) => n.app?.startsWith('com.android.launcher')) ? gone + 1 : 0;
+      if (gone === 4) await appIsGone();
       for (const target of targets) {
         const node = all.find(hit(target));
         if (node) return { target, node };

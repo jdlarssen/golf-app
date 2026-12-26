@@ -266,7 +266,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           for port in 5554 5556; do
-            "$ANDROID_HOME/platform-tools/adb" -s "emulator-$port" logcat -d -s ReactNativeJS:V ReactNative:W AndroidRuntime:E > "$LOGS/telefon-$port.txt" 2> /dev/null || true
+            "$ANDROID_HOME/platform-tools/adb" -s "emulator-$port" logcat -d -s ReactNativeJS:V ReactNative:W AndroidRuntime:E ActivityManager:I ActivityTaskManager:I Zygote:I DEBUG:V libc:F lowmemorykiller:I > "$LOGS/telefon-$port.txt" 2> /dev/null || true
           done
           sed -i -E 's/eyJ[A-Za-z0-9._-]+/<token>/g; s/sb_(publishable|secret)_[A-Za-z0-9_-]+/<key>/g' "$LOGS"/*.txt || true
 
