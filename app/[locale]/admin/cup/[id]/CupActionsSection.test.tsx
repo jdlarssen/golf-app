@@ -1,0 +1,37 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/cup/actions', () => ({ startTournament: vi.fn(), finishTournament: vi.fn() }));
+vi.mock('@/components/ui/SmartLink', () => ({ SmartLink: () => null }));
+vi.mock('@/components/sync/QueueGatedSubmitButton', () => ({ QueueGatedSubmitButton: () => null }));
+
+import { CupActionsSection } from './CupActionsSection';
+
+/** #3174: the points of a match that never started are gone for good when the cup is finished. */
+describe('matches that never started, before the cup is finished', () => {
+  const show = async (status: 'active' | 'finished', unstartedMatches: string[]) =>
+    render(
+      await CupActionsSection({
+        tournament: { id: 'cup', status },
+        canStart: false,
+        showStartHint: false,
+        canFinish: true,
+        sideAwardsRegistered: true,
+        missingAwardsList: '',
+        notSubmittedMatchesList: '',
+        failedMatchesList: '',
+        unstartedMatches,
+        deleteHref: '/slett',
+        lockedGameIds: [],
+      }),
+    );
+
+  it.each([
+    ['names them', 'active', ['Singel 3', 'Singel 4'], 'Disse matchene startet aldri og gir ingen poeng: Singel 3, Singel 4. Skal de telle, må du starte dem først.'],
+    ['says nothing when all have started', 'active', [], null],
+    ['says nothing in a finished cup', 'finished', ['Singel 3'], null],
+  ] as const)('%s', async (_what, status, matches, text) => {
+    await show(status, [...matches]);
+    expect(screen.queryByTestId('cup-finish-unstarted')?.textContent ?? null).toBe(text);
+  });
+});
