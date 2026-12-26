@@ -39,8 +39,9 @@ export type CupBatchInput = {
 };
 
 /**
- * Returnerer `{ error }` ved validerings-/DB-feil. Ved suksess redirecter den
- * til cup-detalj-siden (kaster NEXT_REDIRECT — kall-siden navigerer videre).
+ * Returnerer `{ error }` ved validerings-/DB-feil. Ved suksess, og når cupen har fått
+ * et annet antall matcher, redirecter den til cup-detalj-siden (kaster NEXT_REDIRECT —
+ * kall-siden navigerer videre).
  */
 export async function createCupMatchesFromPlan(
   input: CupBatchInput,
@@ -51,10 +52,12 @@ export async function createCupMatchesFromPlan(
   // #524/#526: klubb-cup styres av klubb-admin (eller global admin); personlig
   // cup av skaperen (eller global admin). Gaten slår opp cupens group_id; RLS
   // (0089 + 0090) er backstop. isAdmin styrer cap-bypass i kjernen.
-  const { userId, isAdmin } = await requireAdminOrClubAdminOfCup(
+  const { userId, isAdmin, groupId } = await requireAdminOrClubAdminOfCup(
     supabase,
     tournamentId,
   );
+  const locale = await getLocale();
+  const cup = groupId ? `/klubber/${groupId}/cup/${tournamentId}` : `/admin/cup/${tournamentId}`;
 
   const outcome = await generateCupMatchesCore(supabase, {
     tournamentId,
@@ -66,16 +69,11 @@ export async function createCupMatchesFromPlan(
   if ('error' in outcome) {
     // The wizard is drawn from an older cup, so the answer brings the new one.
     if (outcome.error === 'not_members' || outcome.error === 'matches_changed') refresh();
+    // To the cup's list, as the app does: here the same matches would be one press away.
+    if (outcome.error === 'matches_changed') redirect({ href: `${cup}?status=matches_changed`, locale });
     return outcome;
   }
-  const { groupId } = outcome;
 
-  revalidateCupGenerated(tournamentId, groupId);
-  const locale = await getLocale();
-  redirect({
-    href: groupId
-      ? `/klubber/${groupId}/cup/${tournamentId}?status=matches_generated`
-      : `/admin/cup/${tournamentId}?status=matches_generated`,
-    locale,
-  });
+  revalidateCupGenerated(tournamentId, outcome.groupId);
+  redirect({ href: `${cup}?status=matches_generated`, locale });
 }
