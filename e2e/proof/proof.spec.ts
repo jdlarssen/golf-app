@@ -14,6 +14,9 @@ const PROOFS: readonly { name: string; about: string; minutes: number }[] = [
   { name: 'gv3', about: 'gamle verdier PR 2 og nedtellingen: åtte forløp', minutes: 10 },
   { name: 'rail', about: 'tallrekka med to faner', minutes: 5 },
   { name: 'avslutt', about: 'avslutt-sidene, adminsiden og ligarunden (bilder til #3220)', minutes: 4 },
+  { name: 'slag-avslag', about: 'slag serveren avviser, og en spiller som trekker seg', minutes: 8 },
+  { name: 'slag-varsler', about: 'varslene om slag som ikke kom med på kortet', minutes: 8 },
+  { name: 'slag-cupmatch', about: 'en cupmatch som leser et rundekort', minutes: 8 },
 ];
 
 async function node(script: string, out: string, minutes: number): Promise<{ code: number | null; log: string }> {
