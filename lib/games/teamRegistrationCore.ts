@@ -8,6 +8,7 @@ import { expireGameCache } from '@/lib/games/expireGameCache';
 import { getGameByShortId } from '@/lib/games/getGameByShortId';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
 import { writeSignupTeamName } from '@/lib/games/signupTeamName';
+import { oldRequestTurnedDown } from '@/lib/games/oldRequestTurnedDown';
 import { acceptedAtForActor } from '@/lib/games/participantAcceptance';
 import {
   gameModeSupportsTeams,
@@ -80,6 +81,8 @@ export type TeamRegistrationError =
   /** #2840: a teammate who is not the captain's friend (or no such user). */
   | 'teammate_not_friend'
   | 'already_registered'
+  /** #3192: the organiser turned the captain's request down, and that stands. */
+  | 'request_rejected'
   | 'rate_limited'
   | 'game_full'
   /** #3019: the word filter (0259) refused the team name. */
@@ -292,7 +295,9 @@ export async function submitTeamRegistrationCore(
 
   if (captainError) {
     if (isDuplicateError(captainError)) {
-      return { ok: false, error: 'already_registered' };
+      const turnedDown = await oldRequestTurnedDown(game.id, userId, 'submitTeamRegistration');
+      if (turnedDown === null) return { ok: false, error: 'db_error' };
+      return { ok: false, error: turnedDown ? 'request_rejected' : 'already_registered' };
     }
     if (textGuardError(captainError) === 'blocked_word') {
       return { ok: false, error: 'blocked_word' };
