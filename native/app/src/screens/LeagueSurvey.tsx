@@ -24,6 +24,7 @@ import { LEAGUE_SURVEY, SURVEY_SEND_AFTER_MS, SURVEY_TEXT_MAX, type SurveyAnswer
 import { kickerHeader } from '../components/KickerHeader';
 import { KEYBOARD_SCROLL_PROPS, KEYBOARD_TAP_PROPS, useBottomInsetUnlessKeyboard } from '../components/KeyboardInset';
 import { LeagueLoadFailed, LeagueLoading } from '../components/league/LeagueStates';
+import { surveyHeading } from '../components/league/surveyHeading';
 import { SurveyTiles } from '../components/league/SurveyTiles';
 import { Tap } from '../components/Tap';
 import type { LeagueLoadFailure } from '../data/league';
@@ -41,7 +42,7 @@ import {
 } from '../lib/surveyCopy';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import type { ScreenProps } from '../navigation';
-import { FONTS, fraunces, interLine, useTheme } from '../theme';
+import { FONTS, interLine, useTheme } from '../theme';
 
 const { questions } = LEAGUE_SURVEY;
 
@@ -423,7 +424,7 @@ const styles = StyleSheet.create({
   track: { height: 4, borderRadius: 4, marginBottom: 24 },
   bar: { height: 4, borderRadius: 4 },
   // -.02em i tegningen: med den står tittelen på én linje.
-  title: { ...fraunces(500, 30, 37.5, { multiline: true }), letterSpacing: -0.6 },
+  title: { ...surveyHeading(30, 37.5), letterSpacing: -0.6 },
   subtitle: { ...SUBTITLE, fontFamily: FONTS.sans, marginTop: 6 + SUBTITLE.marginTop },
   privacy: { borderRadius: 12, borderWidth: 1, paddingVertical: 12, paddingHorizontal: 16, marginVertical: 20 },
   privacyText: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sansMedium },
@@ -456,7 +457,7 @@ const styles = StyleSheet.create({
   notNow: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   hint: { ...NOTE, fontFamily: FONTS.sans, textAlign: 'center', marginTop: 8 + NOTE.marginTop },
   doneCard: { borderRadius: 16, borderWidth: 1, padding: 24, marginTop: 24 },
-  doneTitle: { ...fraunces(500, 24, 31.2, { multiline: true }), letterSpacing: -0.48 },
+  doneTitle: { ...surveyHeading(24, 31.2), letterSpacing: -0.48 },
   doneBody: { ...DONE_BODY, fontFamily: FONTS.sans, marginTop: 8 + DONE_BODY.marginTop },
   toLeague: { marginTop: 20 },
 });

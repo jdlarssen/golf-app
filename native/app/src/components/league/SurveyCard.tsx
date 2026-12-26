@@ -3,8 +3,9 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { LEAGUE_SURVEY } from '../../../../../lib/league/survey';
 import { SURVEY_TEXT, surveyCardBody } from '../../lib/surveyCopy';
-import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { FONTS, interLine, useTheme } from '../../theme';
 import { Tap } from '../Tap';
+import { surveyHeading } from './surveyHeading';
 
 export function SurveyCard({ closesAt, onOpen }: { closesAt: string; onOpen: () => void }) {
   const { colors, ui } = useTheme();
@@ -30,7 +31,7 @@ const BODY = interLine(14, 21, { multiline: true });
 
 const styles = StyleSheet.create({
   card: { borderRadius: 16, borderWidth: 1, padding: 20, marginTop: 16, marginHorizontal: 16 },
-  title: { ...fraunces(500, 20, 26, { multiline: true }), letterSpacing: -0.4 },
+  title: { ...surveyHeading(20, 26), letterSpacing: -0.4 },
   body: { ...BODY, fontFamily: FONTS.sans, marginTop: 6 + BODY.marginTop },
   button: { marginTop: 16 },
 });
