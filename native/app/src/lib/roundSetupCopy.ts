@@ -109,7 +109,7 @@ export const ROUND_TEXT = {
 
   started: 'Runden har startet, så oppsettet kan ikke endres.',
   beside: 'Cupen har også {matches} utenom denne runden. Lagrer du her, kommer runden i tillegg.',
-  linksOff: 'Del føringslenken på nytt til gruppene som er endret.',
+  linksOff: 'Noen føringslenker virker ikke lenger. Åpne «Føringslenker» og del dem på nytt.',
   changed: 'Cupen har allerede en runde. Se gjennom matchene under.',
 } as const;
 

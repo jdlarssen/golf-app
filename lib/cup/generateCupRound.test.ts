@@ -60,7 +60,6 @@ type OldLink = { link_key: string; created_at: string; revoked_at: string | null
 /** A scorecard of the old round, as the delete gives it back. */
 const oldCard = (group: 1 | 2, userIds: string[], links: OldLink[] = []) => ({
   id: `old-${group}`,
-  tournament_match_label: `Gruppe ${group}`,
   game_players: userIds.map((user_id) => ({ user_id })),
   scoring_links: links,
 });
@@ -280,20 +279,31 @@ describe('the scoring links the organiser has shared', () => {
     expect(Date.parse(row.revoked_at as string)).not.toBeNaN();
   });
 
-  it('a link that was off is not turned on', async () => {
-    const off = link({ revoked_at: '2026-12-24T11:00:00Z' });
-    expect(await save([oldCard(1, ['a', 'b', 'c', 'd'], [off]), oldCard(2, ['e', 'f', 'g', 'h'])])).toEqual({ ok: true, groupId: null });
-    expect(linkInserts()).toEqual([]);
+  it('a link that was off stays off, and the card still knows that one was shared', async () => {
+    const [older, newest] = [link({ revoked_at: '2026-12-24T11:00:00Z' }), link({ link_key: 'nor-this', revoked_at: '2026-12-24T12:00:00Z' })];
+    expect(await save([oldCard(1, ['a', 'b', 'c', 'd'], [older, newest]), oldCard(2, ['e', 'f', 'g', 'h'])])).toEqual({ ok: true, groupId: null });
+    expect(linkInserts()).toEqual([{ ...newest, game_id: newCardIds()[0] }]);
   });
 
-  it('a group that is gone from the round has no card for its link', async () => {
+  /** The round keeps one of its two groups, which is then group 1. */
+  const saveOneGroup = (group: 1 | 2, cardsOut: ReturnType<typeof oldCard>[]) => {
     cards = [{ id: 'old-1', status: 'scheduled' }, { id: 'old-2', status: 'scheduled' }];
-    removed = { data: [oldCard(1, ['a', 'b', 'c', 'd']), oldCard(2, ['e', 'f', 'g', 'h'], [link()])] };
+    removed = { data: cardsOut };
     setCaller([rowsBack(1), rowsBack(MATCHES / 2)]);
     placed = () => ({ data: 4 });
-    const result = await run(['old-1', 'old-2'], { setup: { ...SETUP, groups: SETUP.groups.slice(0, 1) } });
+    return run(['old-1', 'old-2'], { setup: { ...SETUP, groups: SETUP.groups.slice(group - 1, group) } });
+  };
+
+  it('group 1 is gone and group 2 is the same: its link works on, and the one that is gone is not counted', async () => {
+    const result = await saveOneGroup(2, [oldCard(1, ['a', 'b', 'c', 'd'], [link({ link_key: 'gone' })]), oldCard(2, ['e', 'f', 'g', 'h'], [link()])]);
     expect(result).toEqual({ ok: true, groupId: null });
-    expect(linkInserts()).toEqual([]);
+    expect(linkInserts()).toEqual([{ ...link(), game_id: newCardIds()[0] }]);
+  });
+
+  it('group 2 is gone and two of its players are in group 1: the link is off there, and the organiser is told', async () => {
+    const result = await saveOneGroup(1, [oldCard(1, ['a', 'b', 'x', 'y']), oldCard(2, ['c', 'd', 'g', 'h'], [link()])]);
+    expect(result).toEqual({ ok: true, groupId: null, linksOff: 1 });
+    expect(linkInserts()).toEqual([{ ...link(), game_id: newCardIds()[0], revoked_at: expect.any(String) }]);
   });
 
   it('the old round will not go: its links are left alone', async () => {
@@ -306,7 +316,8 @@ describe('the scoring links the organiser has shared', () => {
 
   it('the links cannot be written: the round stands, the organiser is told, and the key is in no log', async () => {
     linksSaved = { data: null, error: { code: '23505', message: 'duplicate', details: 'Key (link_key)=(not-a-key) already exists.' } as never };
-    expect(await save([oldCard(1, ['a', 'b', 'c', 'd'], [link()]), oldCard(2, ['e', 'f', 'g', 'h'])])).toEqual({ ok: true, groupId: null, linksOff: 1 });
+    const off = link({ link_key: 'nor-this', revoked_at: '2026-12-24T11:00:00Z' });
+    expect(await save([oldCard(1, ['a', 'b', 'c', 'd'], [link()]), oldCard(2, ['e', 'f', 'g', 'h'], [off])])).toEqual({ ok: true, groupId: null, linksOff: 1 });
     expect(callerDeletes()).toEqual([]);
     const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
     expect(logged).toContain('23505');

@@ -24,11 +24,16 @@ vi.mock('@/lib/cup/cupRouteGate', async (importOriginal) => ({
 }));
 
 let ownCard = true;
+/** The round is saved again between the read of the card and the write. */
+let goneMeanwhile = false;
 let modeConfig: object | null = null;
 let akselPlays = false;
 const fake = createAdminClientMock({
   respond(op: QueryOp) {
-    if (op.table === 'scoring_links') return { data: [] };
+    if (op.table === 'scoring_links') {
+      if (goneMeanwhile) ownCard = false;
+      return { data: [] };
+    }
     if (op.table === 'scores') {
       const stroke = (user_id: string, hole_number: number, scoring_link_id: string | null) => ({
         game_id: GAME,
@@ -95,6 +100,7 @@ beforeEach(() => {
   manager = true;
   caller = 'arrangør';
   ownCard = true;
+  goneMeanwhile = false;
   modeConfig = null;
   akselPlays = false;
   created = {};
@@ -189,6 +195,11 @@ describe('/api/cup/[id]/scoring-links', () => {
     ownCard = false;
     expect((await DELETE(request('DELETE', { gameId: GAME }), ctx)).status).toBe(404);
     expect(fake.ops.some((op) => op.kind === 'update')).toBe(false);
+  });
+
+  it('the card goes while the link is turned off: the organiser is told, and not that it is off', async () => {
+    goneMeanwhile = true;
+    expect((await DELETE(request('DELETE', { gameId: GAME }), ctx)).status).toBe(404);
   });
 
   it('needs a game id', async () => {
