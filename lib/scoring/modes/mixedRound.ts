@@ -425,7 +425,8 @@ function placedPlayers(
     );
 }
 
-function isCounted({ matches }: MixedRoundHoleLine): boolean {
+/** Whether the hole is one of the `holesCounted`. */
+export function isCounted({ matches }: MixedRoundHoleLine): boolean {
   const statuses = matches.map(({ contest }) => contest.status);
   return !statuses.includes('open') && statuses.some((status) => status !== 'none');
 }

@@ -9426,6 +9426,72 @@
     "rowDecide": "du avgjør den i appen",
     "treeLabel": "Veien til finalen"
   },
+  "mixedRound": {
+    "you": "Du",
+    "list": "{a} og {b}",
+    "figure": "{n, plural, other {#}}",
+    "playWith": "Du spiller med {name}",
+    "playAgainst": "Du møter {name}",
+    "all": "Alle mot alle",
+    "bestBallAgainst": "Best ball mot {names}",
+    "single": "Singel",
+    "lowestNet": "Laveste netto tar hullet",
+    "lowestGross": "Laveste score tar hullet",
+    "points": "{n, plural, other {# poeng}}",
+    "pointsForPart": "{n, plural, other {# poeng}} for hull {holes}",
+    "pointsMoved": "{n, plural, other {# poeng}}, {moved, plural, other {#}} fra hull {holes}",
+    "noPointsOnHole": "Hullet gir ingen poeng.",
+    "needsAllScores": "Hullet gir poeng når alle har score. Plukket du opp ballen, før scoren du ville fått.",
+    "holeLabel": "Hull {hole}:",
+    "next": {
+      "teams": "nye lag",
+      "best_ball": "best ball",
+      "singles": "singler",
+      "all": "alle mot alle"
+    },
+    "seat": {
+      "partner": "På laget ditt",
+      "meets": "Møter {who, select, you {deg} other {{name}}}",
+      "gets": "får {n} slag",
+      "getsAlone": "Får {n} slag"
+    },
+    "place": "{rank}. plass",
+    "placeShared": "Delt {rank}. plass",
+    "ofPlayers": "av {size} spillere",
+    "pointsAfter": "{n, plural, other {# poeng}} etter {holes} hull",
+    "afterHoles": "Etter {n} hull",
+    "noHoles": "Ingen hull er spilt ennå",
+    "howPoints": "Slik kom poengene",
+    "column": {
+      "holes": "Hull",
+      "game": "Spill"
+    },
+    "holesLabel": "Hull {holes}",
+    "game": {
+      "best_ball": "Best ball",
+      "singles": "Singler",
+      "all": "Alle mot alle"
+    },
+    "missing": "Hull {holes} mangler score og gir ingen poeng.",
+    "partWithoutPoints": "Ingen fikk poeng i denne delen.",
+    "standing": {
+      "leads": "{names} leder med {n} hull. {left} hull igjen.",
+      "leadsAgainst": "{name} leder med {n} hull mot {other}. {left} hull igjen.",
+      "level": "{names} står likt. {left} hull igjen.",
+      "teamsLevel": "Lagene står likt. {left} hull igjen.",
+      "sharedLead": "{names} deler ledelsen. {left} hull igjen.",
+      "allLevel": "Alle står likt. {left} hull igjen."
+    },
+    "hidden": "Poengene er skjult til arrangøren avslutter spillet.",
+    "withdraw": {
+      "self": "Du trekker deg fra et pågående spill. Poengene du har vunnet, står, men du får ingen plassering. Scorekortet ditt låses. Du kan angre så lenge spillet pågår.",
+      "organiser": "{name} får ingen plassering. Poengene som er vunnet, står.",
+      "ending": "Trukne spillere får ingen plassering. Poengene de har vunnet, står.",
+      "missing": "{who, select, you {Du} other {{name}}} mangler score på hull {holes}. {count, plural, one {Er det spilt, før scoren først.} other {Er de spilt, før scorene først.}}",
+      "undo": "Runden regnes som om {name} aldri trakk seg. Poeng de andre fikk på hull uten score, kan falle bort.",
+      "noSeat": "Spilleren har ingen plass i oppsettet og kan ikke bli med igjen."
+    }
+  },
   "miniCup": {
     "unknownSetup": "Appen kjenner ikke dette oppsettet ennå",
     "unknownSetupWeb": "Nettsiden kjenner ikke dette oppsettet ennå",
