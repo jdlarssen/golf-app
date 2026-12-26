@@ -36,6 +36,7 @@ import { fireForeground } from '../test/syncTriggersMock';
 import { buildDraftPayload } from '../lib/wizardPayload';
 import { blockedWordLine } from '../lib/moderationCopy';
 import { CreateGame, blockedWordInDraft, readySettings } from './CreateGame';
+import { MIXED_SETUP_TEXT } from '../lib/mixedRoundSetupCopy';
 import { READY_TEXT } from '../lib/readyCopy';
 import { guestGroupsNote, GUESTS_ONLY_NOTE } from '../lib/guestCopy';
 import { CAP_START } from '../../../../lib/wizard/seatsAndDeadlineRules';
@@ -3734,4 +3735,212 @@ it('en ny venn står i lista når arrangøren kommer tilbake, og den som var val
   fetchRosterCandidatesMock.mockRejectedValueOnce(new Error('offline'));
   await act(async () => focusListener()());
   expect(screen.queryByTestId('create-players-retry')).toBeNull();
+});
+
+describe('CreateGame: Byttelag (#3209)', () => {
+  // Klokka går ett sekund per trykk: sidene i oppsettet tar ikke imot et dobbelttrykk.
+  let clock = 0;
+  let nowSpy: jest.SpyInstance;
+  beforeEach(() => {
+    clock = Date.now();
+    nowSpy = jest.spyOn(Date, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => {
+    nowSpy.mockRestore();
+    publishGameMock.mockClear();
+  });
+  const press = async (id: string) => {
+    clock += 1000;
+    await fireEvent.press(screen.getByTestId(id));
+  };
+  const names = ['Ada Aas', 'Ola Olsen', 'Nina Nes', 'Per Persen'];
+  const candidates = names.map((name, i) => ({ ...mockCandidates[1]!, id: `p${i + 2}`, name }));
+  const title = () => screen.getByTestId('round-title').props.children;
+  const isDisabled = (id: string) => screen.getByTestId(id).props.accessibilityState?.disabled === true;
+
+  async function openWizard() {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      entry('stableford', 'Stableford', true),
+      entry('mixed_round', 'Byttelag'),
+    ]);
+    fetchRosterCandidatesMock.mockResolvedValueOnce(candidates as never);
+    const view = await renderWizard();
+    await screen.findByTestId('create-format-stableford');
+    await setCount(4);
+    return view;
+  }
+  /** Til spillerlista med deg og `ids`. */
+  async function toPlayers(ids: string[]) {
+    const view = await openWizard();
+    await press('create-format-mixed_round');
+    await press('create-next');
+    await screen.findByTestId('create-course-course-1');
+    expect(screen.queryByTestId('create-shotgun')).toBeNull();
+    expect(screen.queryByTestId('create-holes')).toBeNull();
+    await press('create-course-course-1');
+    await press('create-tee-tee-1');
+    await press('create-next');
+    await screen.findByTestId('create-player-p2');
+    for (const id of ids) await press(`create-player-${id}`);
+    return view;
+  }
+  /** Et tomt felt til en lagret del. */
+  async function fill(from: number, game: string) {
+    await press(`mixed-empty-${from}`);
+    await press(`mixed-game-${game}`);
+    await press('mixed-save');
+  }
+
+  it('9 + 9 hele veien: plassene og oppsettet er med, og et dobbelttrykk gir ett kall', async () => {
+    let answer: (value: { ok: true; gameId: string }) => void = () => {};
+    publishGameMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)) as never);
+    const { navigation } = await toPlayers(['p2', 'p3', 'p4']);
+    expect(screen.queryByTestId('create-registration')).toBeNull();
+    expect(screen.queryByTestId('create-email-card')).toBeNull();
+    expect(screen.getByTestId('create-guest-card')).toBeTruthy();
+
+    await press('create-next');
+    expect(title()).toBe('Velg oppsett');
+    await press('mixed-next');
+    expect(isDisabled('mixed-next')).toBe(true);
+    /** Fremdriften i toppen, `undefined` uten stripe. */
+    const progress = () => {
+      const { header } = (navigation.setOptions as unknown as jest.Mock).mock.calls.at(-1)![0];
+      return header({ navigation, options: {} }).props.children.props.progress;
+    };
+    const stepFour = progress();
+    expect(stepFour).toBeGreaterThan(0);
+    await press('mixed-empty-1');
+    expect(progress()).toBeUndefined();
+    await press('mixed-game-best_ball');
+    await press('mixed-save');
+    expect(progress()).toBe(stepFour);
+    await fill(10, 'singles');
+    await press('mixed-next');
+
+    expect(screen.getByTestId('ready-row-setup')).toHaveTextContent(rowPart('Oppsett', '9 + 9'));
+    expect(screen.getByText(MIXED_SETUP_TEXT.lockedAfterPublish)).toBeTruthy();
+    expect(screen.queryByTestId('create-repeat-weekly')).toBeNull();
+    await press('create-publish');
+    await press('create-publish');
+    expect(publishGameMock).toHaveBeenCalledTimes(1);
+    const { payload } = buildDraftPayload(publishGameMock.mock.calls[0]![0]);
+    expect(payload.errorCode).toBeUndefined();
+    expect(payload.players.map((p) => [p.user_id, p.team_number])).toEqual([['me', 1], ['p2', 2], ['p3', 3], ['p4', 4]]);
+    expect((payload.mode_config as unknown as { parts: { from: number; to: number; game: string }[] }).parts).toMatchObject([
+      { from: 1, to: 9, game: 'best_ball' },
+      { from: 10, to: 18, game: 'singles' },
+    ]);
+    await act(async () => answer({ ok: true, gameId: 'g-1' }));
+  });
+
+  it('tre spillere gir grå knapp', async () => {
+    await toPlayers(['p2', 'p3']);
+    expect(isDisabled('create-next')).toBe(true);
+    await press('create-player-p4');
+    expect(isDisabled('create-next')).toBe(false);
+  });
+
+  it('et dobbelttrykk på «Neste: oppsettet» hopper ikke over «Velg oppsett»', async () => {
+    await toPlayers(['p2', 'p3', 'p4']);
+    await withFastTaps(async (wait) => {
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('mixed-next'));
+      expect(title()).toBe('Velg oppsett');
+      wait(300);
+      await fireEvent.press(screen.getByTestId('mixed-next'));
+      expect(title()).toBe('Oppsettet for runden');
+    });
+  });
+
+  it('tilbake går ett steg om gangen, og radene på «Klar?» går til oppsettet og spillerlista', async () => {
+    await toPlayers(['p2', 'p3', 'p4']);
+    await press('create-next');
+    await press('mixed-template-six_six_six');
+    await press('mixed-next');
+    await press('mixed-next');
+    expect(screen.getByTestId('create-step-summary')).toBeTruthy();
+
+    await pressBack();
+    expect(title()).toBe('Oppsettet for runden');
+    // En endret del spør, og «Forkast endringene» lar oppsettet stå.
+    await press('mixed-part-7');
+    await press('mixed-points-plus');
+    await pressBack();
+    expect(title()).toBe('Hull 7–12');
+    await press('round-discard-confirm');
+    expect(title()).toBe('Oppsettet for runden');
+    expect(screen.queryByText(/2 poeng per hull/)).toBeNull();
+    await pressBack();
+    expect(title()).toBe('Velg oppsett');
+    await pressBack();
+    expect(screen.getByTestId('create-player-p2')).toBeTruthy();
+
+    await press('create-next');
+    await press('mixed-next');
+    await press('mixed-next');
+    await press('ready-row-setup');
+    expect(title()).toBe('Oppsettet for runden');
+    await press('mixed-next');
+    await press('ready-row-players');
+    expect(screen.getByTestId('create-player-p2')).toBeTruthy();
+    expect(screen.queryByTestId('mixed-page')).toBeNull();
+  });
+
+  it('en ny spiller tar plassen til den som gikk ut, og delene står', async () => {
+    await toPlayers(['p2', 'p3', 'p4']);
+    await press('create-next');
+    await press('mixed-template-six_six_six');
+    await press('mixed-next');
+    expect(screen.getByTestId('mixed-part-1')).toHaveTextContent(/Jørgen og Ada mot Ola og Nina/);
+    await press('mixed-part-1');
+    await press('mixed-points-plus');
+    await press('mixed-save');
+    await pressBack();
+    await pressBack();
+    await press('create-player-p2');
+    await press('create-player-p5');
+    await press('create-next');
+    await press('mixed-next');
+    expect(screen.getByTestId('mixed-part-1')).toHaveTextContent(/Jørgen og Per mot Ola og Nina.*2 poeng per hull/);
+  });
+
+  it('valg fra stableford er borte når formatet blir Byttelag', async () => {
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
+    await openWizard();
+    await press('create-format-stableford');
+    await press('create-next');
+    await screen.findByTestId('create-course-course-1');
+    await press('create-course-course-1');
+    await press('create-tee-tee-1');
+    await press('create-teeoff-line');
+    await fireEvent(screen.getByTestId('create-shotgun'), 'valueChange', true);
+    await press('create-next');
+    await pickRegistration('open');
+    for (const id of ['p2', 'p3', 'p4']) await press(`create-player-${id}`);
+    await press('create-next');
+    await press('seats-more');
+    await press('create-repeat-weekly');
+
+    await press('ready-row-format');
+    await press('create-format-change');
+    await press('create-format-mixed_round');
+    await press('create-next');
+    expect(screen.queryByTestId('create-shotgun')).toBeNull();
+    await press('create-next');
+    expect(screen.queryByTestId('create-registration')).toBeNull();
+    await press('create-next');
+    await press('mixed-template-three_by_six');
+    await press('mixed-next');
+    await press('mixed-next');
+    expect(screen.queryByTestId('seats-and-deadline')).toBeNull();
+    expect(screen.queryByTestId('create-repeat-weekly')).toBeNull();
+    await press('create-publish');
+    expect(buildDraftPayload(publishGameMock.mock.calls[0]![0]).payload).toMatchObject({
+      registration_mode: 'invite_only',
+      registration_cap: null,
+      start_type: 'first_tee',
+      repeat_weekly: false,
+    });
+  });
 });
