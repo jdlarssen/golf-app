@@ -37,7 +37,7 @@ describe('the name of mini_cup (#3199)', () => {
   });
 
   it('the working name is in no text, on the web or in the app', () => {
-    const inMessages = [...texts(no), ...texts(en)].filter((line) => /: .*\bminicup/i.test(line));
+    const inMessages = [...texts(no), ...texts(en)].filter((line) => /: [\s\S]*\bminicup/i.test(line));
     // Outside comments the code only writes mini_cup and miniCup, so a small c is a text.
     const inCode = ['app', 'components', 'lib', 'native/app/src'].flatMap(sourceFiles).filter((path) =>
       OLD_NAME.test(
