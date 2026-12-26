@@ -187,7 +187,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // står til kortet er levert, så besøket merker ingenting.
   useMarkVisitRead('gameSubmit', gameId);
   const { bundle, loading, refresh, notFound } = useGameBundle(gameId);
-  const { scores: localScores, reload } = useLocalScores(gameId);
+  const { scores: localScores, reload } = useLocalScores(gameId, QUEUE_POLL_MS);
   // #2067: hullene en trukket kaptein førte, teller for laget. Foldes inn før
   // noe annet leser slagene.
   const scores = useTeamScores(localScores, bundle);
