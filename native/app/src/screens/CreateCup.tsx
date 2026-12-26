@@ -375,6 +375,8 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
     );
   }
 
+  // Mens steget lagres, står det fast: en endring ville ikke blitt med.
+  const touchable = busy ? 'none' : 'auto';
   const setAward = (key: string, patch: Partial<AwardRow>) =>
     setAwards((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
@@ -394,9 +396,10 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       </Text>
 
       {step === 'details' ? (
-        <View testID="create-cup-details">
+        <View pointerEvents={touchable} testID="create-cup-details">
           <Field label={DETAILS_TEXT.name}>
             <TextInput
+              editable={!busy}
               style={ui.input}
               value={name}
               onChangeText={setName}
@@ -410,6 +413,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
             <View style={styles.half}>
               <Field label={DETAILS_TEXT.team1}>
                 <TextInput
+                  editable={!busy}
                   style={ui.input}
                   value={team1}
                   onChangeText={setTeam1}
@@ -423,6 +427,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
             <View style={styles.half}>
               <Field label={DETAILS_TEXT.team2}>
                 <TextInput
+                  editable={!busy}
                   style={ui.input}
                   value={team2}
                   onChangeText={setTeam2}
@@ -440,6 +445,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
             <View style={styles.half}>
               <Field label={DETAILS_TEXT.win}>
                 <TextInput
+                  editable={!busy}
                   style={ui.input}
                   value={winPoints}
                   onChangeText={setWinPoints}
@@ -453,6 +459,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
             <View style={styles.half}>
               <Field label={DETAILS_TEXT.tie}>
                 <TextInput
+                  editable={!busy}
                   style={ui.input}
                   value={tiePoints}
                   onChangeText={setTiePoints}
@@ -468,7 +475,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       ) : null}
 
       {step === 'plan' ? (
-        <View testID="create-cup-plan">
+        <View pointerEvents={touchable} testID="create-cup-plan">
           <CourseStep
             courses={courses}
             failed={coursesFailed}
@@ -536,7 +543,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       ) : null}
 
       {step === 'awards' ? (
-        <View testID="create-cup-awards">
+        <View pointerEvents={touchable} testID="create-cup-awards">
           <Text style={ui.muted}>{AWARD_SETUP_TEXT.hint}</Text>
           {awards.length === 0 ? (
             <Text style={[ui.muted, styles.gapTop]} testID="create-cup-awards-empty">
@@ -563,6 +570,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
               </Field>
               <Field label={AWARD_SETUP_TEXT.hole}>
                 <TextInput
+                  editable={!busy}
                   style={ui.input}
                   value={row.hole}
                   onChangeText={(hole) => setAward(row.key, { hole: hole.replace(/\D/g, '') })}
@@ -573,6 +581,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
               </Field>
               <Field label={AWARD_SETUP_TEXT.points}>
                 <TextInput
+                  editable={!busy}
                   style={ui.input}
                   value={row.points}
                   onChangeText={(points) => setAward(row.key, { points })}
@@ -582,6 +591,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
               </Field>
               <Field label={AWARD_SETUP_TEXT.winners}>
                 <TextInput
+                  editable={!busy}
                   style={ui.input}
                   value={row.count}
                   onChangeText={(count) => setAward(row.key, { count: count.replace(/\D/g, '') })}

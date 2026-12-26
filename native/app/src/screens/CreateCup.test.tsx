@@ -436,6 +436,36 @@ describe('et utkast', () => {
     expect(screen.getByTestId('create-cup-progress')).toHaveTextContent('Steg 3 av 3 · Spillere');
   });
 
+  it('mens et steg lagres, kan ingenting i det endres: det ville ikke blitt med', async () => {
+    (saveCupPlan as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+    await renderWizard({ cupId: 'utkast' });
+    await touchPlan();
+    await next();
+    await fireEvent.press(screen.getByTestId('create-cup-strategy-handicap'));
+    expect(screen.getByTestId('create-cup-strategy-handicap')).not.toBeSelected();
+  });
+
+  it('mens sidepoengene lagres: hullet og radene står fast', async () => {
+    (saveCupSideAwards as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+    await renderWizard({ cupId: 'utkast' });
+    await next();
+    await touchAwards('9');
+    await next();
+    await touchAwards('11');
+    expect(screen.getByTestId('create-cup-award-hole-lagret-0').props.value).toBe('9');
+    await fireEvent.press(screen.getByTestId('create-cup-award-remove-lagret-0'));
+    expect(screen.getByTestId('create-cup-award-lagret-0')).toBeTruthy();
+  });
+
+  it('mens cupen lages, står navnet fast', async () => {
+    (createCup as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+    await renderWizard();
+    await fireEvent.changeText(screen.getByTestId('create-cup-name-input'), 'Høstcup');
+    await next();
+    await fireEvent.changeText(screen.getByTestId('create-cup-name-input'), 'Vårcup');
+    expect(screen.getByTestId('create-cup-name-input').props.value).toBe('Høstcup');
+  });
+
   it('«Ferdig» går til cupen', async () => {
     const navigation = await renderWizard({ cupId: 'utkast' });
     await next();

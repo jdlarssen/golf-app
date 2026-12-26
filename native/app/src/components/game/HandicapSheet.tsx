@@ -242,6 +242,7 @@ export function HandicapSheet({
                     value={text}
                     onChangeText={setWritten}
                     onBlur={stopTyping}
+                    editable={!pending}
                     autoFocus
                     keyboardType="decimal-pad"
                     autoComplete="off"
@@ -285,6 +286,7 @@ export function HandicapSheet({
                   />
                   <Tap
                     onPress={startTyping}
+                    disabled={pending}
                     style={styles.typeButton}
                     accessibilityRole="button"
                     testID="hcp-sheet-type"
