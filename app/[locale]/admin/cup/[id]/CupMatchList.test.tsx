@@ -12,6 +12,7 @@ import { createAdminClientMock } from '@/lib/supabase/testing/adminClientMock';
 
 const signedUp = (user_id: string, name: string, is_guest: boolean) => ({
   user_id,
+  team_number: null,
   users: { name, nickname: null, is_guest, deleted_at: null, profile_completed_at: '2026-12-01' },
 });
 const admin = createAdminClientMock({
@@ -47,6 +48,7 @@ const card = (n: number, userIds: string[]) =>
     gameId: `card-${n}`,
     label: `Gruppe ${n}`,
     players: userIds.map((userId) => ({ userId, team: 1, name: userId, nickname: null, withdrawnAt: null })),
+    matches: [],
   }) as unknown as CupRound;
 
 async function openSwap() {

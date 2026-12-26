@@ -133,7 +133,17 @@ export type AppCupWithdrawalView = {
   untouched: { gameId: string; label: string | null }[];
 };
 
-export type AppCupSwapOption = { userId: string; name: string; teamName?: string };
+/** `team`: the side in the match, or the fixed team on the cup's list. */
+export type AppCupSwapOption = { userId: string; name: string; teamName?: string; team?: 1 | 2 };
+
+/** Someone who can go in (#3174). An older app reads only the id and the name. */
+export type AppCupSwapReserve = AppCupSwapOption & {
+  /** The group whose scorecard this player already stands on. */
+  otherGroup?: number;
+  /** Set when they cannot be swapped out of that group. */
+  otherGroupBlocked?: 'already_started' | 'match_has_withdrawal';
+  withdrawn?: boolean;
+};
 
 export type AppCupSwapCandidates = {
   gameId: string;
@@ -145,6 +155,5 @@ export type AppCupSwapCandidates = {
   /** A split day: the swap applies to every match in the bundle. */
   bundled: boolean;
   out: AppCupSwapOption[];
-  /** `otherGroup`: the group whose scorecard this player already stands on (#3174). */
-  in: (AppCupSwapOption & { otherGroup?: number })[];
+  in: AppCupSwapReserve[];
 };

@@ -6820,6 +6820,8 @@
       "noReserves": "Alle du kan bytte inn står allerede i kampen.",
       "otherGroup": "Gruppe {n}",
       "alsoPlays": "{name} spiller også i gruppe {n}. Bytt hen ut der også.",
+      "otherStarted": "{name} spiller i gruppe {n}, som har startet.",
+      "otherWithdrawal": "{name} spiller i gruppe {n}, der noen har trukket seg.",
       "errors": {
         "not_found": "Fant ikke kampen.",
         "already_started": "Kampen er i gang. Nå er det for sent å bytte.",
@@ -8110,6 +8112,8 @@
     "waitingBody": "Du kan føre videre. Vi sender dem når nettet er tilbake.",
     "notSaved": "{count, plural, one {# slag ble ikke lagret} other {# slag ble ikke lagret}}",
     "notSavedBody": "Kortet er låst.",
+    "redo": "Før hull {holes} på nytt",
+    "redoBody": "Arrangøren har endret runden, så slagene fra før er ikke sendt.",
     "allHolesTitle": "Alle 18 hull er ført",
     "missingTitle": "{count, plural, one {# hull er ikke ført} other {# hull er ikke ført}}",
     "missingBody": "{count, plural, one {Hull {holes} mangler slag. Leverer du nå, går det som ikke spilt.} other {Hull {holes} mangler slag. Leverer du nå, går de som ikke spilt.}}",

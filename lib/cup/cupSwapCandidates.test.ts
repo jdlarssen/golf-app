@@ -9,7 +9,7 @@ import { createAdminClientMock } from '@/lib/supabase/testing/adminClientMock';
  */
 
 type Person = { is_guest: boolean; deleted_at: string | null; profile_completed_at: string | null };
-let signedUp: { user_id: string; users: Person & { name: string; nickname: null } }[];
+let signedUp: { user_id: string; team_number: number | null; users: Person & { name: string; nickname: null } }[];
 let participantsError: { message: string } | null;
 let blocks: { blocker_id: string; blocked_id: string }[];
 
@@ -29,18 +29,18 @@ import { getCupSwapCandidates } from './cupSwapCandidates';
 
 const row = (user_id: string, name: string, over: Partial<Person> = {}) => ({
   user_id,
+  team_number: null as number | null,
   users: { name, nickname: null, is_guest: false, deleted_at: null, profile_completed_at: '2026-12-01', ...over },
 });
-const names = async (groupId: string | null = null) =>
-  (
-    await getCupSwapCandidates('caller' as never, admin.client as never, {
+const names = async (groupId: string | null = null) => (await list(groupId)).map((person) => person.displayName);
+const list = (groupId: string | null = null) =>
+    getCupSwapCandidates('caller' as never, admin.client as never, {
       tournamentId: 'cup',
       groupId,
       userId: 'kari',
       isAdmin: false,
       unknownLabel: 'Ukjent spiller',
-    })
-  ).map((person) => person.displayName);
+    });
 
 beforeEach(() => {
   admin.reset();
@@ -68,6 +68,11 @@ describe('getCupSwapCandidates', () => {
   it('someone who is both a friend and on the list stands there once', async () => {
     signedUp = [row('per', 'Per')];
     expect(await names()).toEqual(['Per']);
+  });
+
+  it('the team someone has on the list comes along, friend or not', async () => {
+    signedUp = [{ ...row('per', 'Per'), team_number: 1 }, { ...row('even', 'Even'), team_number: 2 }, row('selma', 'Selma')];
+    expect((await list()).map((person) => [person.displayName, person.team])).toEqual([['Per', 1], ['Even', 2], ['Selma', undefined]]);
   });
 
   it.each([

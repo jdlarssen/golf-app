@@ -271,7 +271,7 @@ function swapForm(overrides: Record<string, string> = {}): FormData {
 function readsUpToRoster(overrides: { games?: unknown[]; profile?: unknown } = {}) {
   return [
     gateGroupIdNull, // 1. gaten (#1749: cupRedirectBase gjenbruker verdien)
-    { data: { id: 'g-derived', tournament_id: 'cup-1', source_game_id: 'g-host' }, error: null },
+    { data: { id: 'g-derived', tournament_id: 'cup-1', source_game_id: 'g-host', tournaments: { status: 'draft' } }, error: null },
     { data: overrides.games ?? SPLIT_GAMES, error: null },
     // users: inn-spillerens tee-kjønn + profil-status i én runde-tur.
     {
@@ -625,11 +625,16 @@ describe('swapCupMatchPlayer — deltakerlista følger matchene (#1735)', () => 
     expect(participantCalls('delete')).toHaveLength(0);
   });
 
-  it('plassen i gruppa går over til den som kom inn (#3174)', async () => {
+  it.each([
+    ['går over til den som kom inn', { data: ROSTER_AFTER_SWAP, error: null }, []],
+    // Vet vi ikke hvilke kort ut-spilleren står på, tas bare plassen hen hadde her.
+    ['går over også når matchene hens ikke kan leses', { data: null, error: { message: 'boom' } }, [['group_number', 3]]],
+  ])('plassen i gruppa %s (#3174)', async (_hva, roster, onlyThis) => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     adminMock = buildSupabaseMock([
       ...readsUpToRoster(),
       ...successfulBundleWrites(),
-      { data: ROSTER_AFTER_SWAP, error: null },
+      roster,
       { data: { team_number: 1, is_captain: false, group_number: 3 }, error: null },
       { data: null, error: null }, // upsert
       { data: [{ user_id: 'out' }], error: null }, // ut-spilleren mister plassen
@@ -643,14 +648,14 @@ describe('swapCupMatchPlayer — deltakerlista følger matchene (#1735)', () => 
     expect(err, 'byttet gikk gjennom').toBeInstanceOf(RedirectError);
 
     expect(participantCalls('update').map((c) => c.args[0])).toEqual([{ group_number: null }, { group_number: 3 }]);
-    // Bare den plassen: et bytte før dette kan ha gitt hen en ny (`swapOnRoundCard.test.ts`).
-    expect(participantCalls('eq').slice(-5).map((c) => c.args)).toEqual([
+    expect(participantCalls('eq').slice(-4 - onlyThis.length).map((c) => c.args)).toEqual([
       ['tournament_id', 'cup-1'],
       ['user_id', 'out'],
-      ['group_number', 3],
+      ...onlyThis,
       ['tournament_id', 'cup-1'],
       ['user_id', 'reserve'],
     ]);
+    errSpy.mockRestore();
   });
 
   it('synkingen feiler: byttet står likevel, feilen logges', async () => {
