@@ -28,9 +28,10 @@ type Props = {
    */
   alsoFor?: readonly string[];
   /**
-   * K11-3 (#3042): the cards this delivery locks, mine and `alsoFor`. Once a
-   * drain has finished after mount, a stroke the server refused for any other
-   * player stops blocking: it can never reach the server by waiting. Omitted
+   * K11-3 (#3042): the cards this delivery locks, mine and `alsoFor`, and the
+   * holes my team shares on a teammate's row, written `player:hole` (#3174). Once
+   * a drain has finished after mount, a stroke the server refused anywhere else
+   * stops blocking: it can never reach the server by waiting. Omitted
    * in a team format, where the delivery locks the whole team: every stroke
    * blocks as before.
    */
@@ -91,10 +92,11 @@ type Props = {
  * tap before hydration or in the first milliseconds cannot deliver ahead of a
  * queued stroke.
  *
- * K11-3 (#3042): a stroke the server refused for a player outside
- * `deliveredUserIds` never drains by waiting (the device lost the right to
- * write for that player), and it used to hold «Lever» for good. Once a drain
- * has finished after mount, it no longer blocks; everything else still does.
+ * K11-3 (#3042): a stroke the server refused outside `deliveredUserIds` (cards,
+ * and `player:hole` for a hole the team shares) never drains by waiting (the
+ * device lost the right to write for that player), and it used to hold «Lever»
+ * for good. Once a drain has finished after mount, it no longer blocks;
+ * everything else still does.
  */
 export function SubmitForm({
   submitAction,
