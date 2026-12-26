@@ -9510,7 +9510,7 @@
       "noSeat": "The player has no seat in the setup and cannot rejoin.",
       "pointsStand": "The points you have won stand, but you get no place.{next, select, undo { You can undo this while the game is active.} organiser { If this is a mistake, talk to the organiser.} other {}}",
       "notice": "You have withdrawn. The points you have won stand, but you get no place.",
-      "finishing": "If you finish now, players without a tick will be recorded as not submitted. Scores they managed to enter still count. {ending} The rest will be locked and the leaderboard will open for everyone."
+      "finishing": "If you finish now, players without a tick will be recorded as not submitted. Scores they managed to enter still count. {ending} If a player has no score on holes that were played, enter the scores first. The rest will be locked and the leaderboard will open for everyone."
     }
   },
   "miniCup": {
