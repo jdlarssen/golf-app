@@ -3,6 +3,7 @@
 // Billetten og stubben tegner bare det disse funksjonene svarer. Her låses
 // felt 2 (lag, side, flight, spillere), DINE SLAG før og etter
 // start, navnelista, kartlenken og hvilken stubb som tegnes i hvilken gren.
+import { THREE_BY_SIX, UNKNOWN_MIXED_SETUP } from '../test/mixedRoundFixtures';
 import type { BundleTeeRatings, GameBundle } from '../data/gameBundle';
 import { homeBundle, homePlayer } from '../test/homeFixtures';
 import {
@@ -490,6 +491,26 @@ describe('ticketStub — samme grener og rekkefølge som før', () => {
       'trukket fra et ferdig spill: ingen angring',
       { me: { ...me, withdrawnAt: at, withdrawnByUserId: 'me' }, status: 'finished', gameMode: 'best_ball' },
       { kind: 'withdrawn', bySelf: true, canUndo: false },
+    ],
+    ...([3, null] as const).map((teamNumber): [string, object, object] => [
+      `trukket selv i Byttelag, plass ${teamNumber}: bare den som har en plass, kan angre (#3209)`,
+      {
+        me: { ...me, teamNumber, withdrawnAt: at, withdrawnByUserId: 'me' },
+        status: 'active',
+        gameMode: 'mixed_round',
+        modeConfig: THREE_BY_SIX,
+      },
+      { kind: 'withdrawn', bySelf: true, canUndo: teamNumber !== null },
+    ]),
+    [
+      'Byttelag med et oppsett appen ikke kjenner: ingen knapp til et hull (#3209)',
+      { gameMode: 'mixed_round', modeConfig: UNKNOWN_MIXED_SETUP },
+      { kind: 'unknownSetup' },
+    ],
+    [
+      'Byttelag med et ukjent oppsett og alle hull ført: kortet kan leveres',
+      { gameMode: 'mixed_round', modeConfig: UNKNOWN_MIXED_SETUP, filled: all },
+      expect.objectContaining({ kind: 'active', state: 'ready_to_submit' }),
     ],
     ['utkast', { status: 'draft' }, { kind: 'draft' }],
     ['planlagt', { status: 'scheduled' }, { kind: 'scheduled', ownTeeOff: null }],

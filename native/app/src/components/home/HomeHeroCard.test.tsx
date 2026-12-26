@@ -211,3 +211,27 @@ it('minicup: matchen min i stedet for en plass (#3199)', async () => {
   expect(screen.queryByTestId('home-hero-played')).toBeNull();
   expect(screen.getByTestId('home-hero-cta')).toBeTruthy();
 });
+
+// #3209: teksten må stå også når kortet ikke har en knapp til et hull.
+it('et oppsett appen ikke kjenner: teksten og «Åpne runden»', async () => {
+  const onOpenGame = jest.fn();
+  await render(
+    <HomeHeroCard
+      card={CARD}
+      model={{
+        ...LIVE,
+        action: { kind: 'open' },
+        standing: null,
+        unit: null,
+        match: { title: 'Appen kjenner ikke dette oppsettet ennå', sub: null },
+      }}
+      onOpenGame={onOpenGame}
+      onHole={jest.fn()}
+      onSubmit={jest.fn()}
+      onApprove={jest.fn()}
+    />,
+  );
+  expect(screen.getByTestId('home-hero-match')).toHaveTextContent('Appen kjenner ikke dette oppsettet ennå');
+  await fireEvent.press(screen.getByTestId('home-hero-cta'));
+  expect(onOpenGame).toHaveBeenCalled();
+});

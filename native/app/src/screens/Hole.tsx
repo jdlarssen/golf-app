@@ -64,6 +64,7 @@ import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
+import { isUnknownMixedRoundSetup } from '../../../../lib/games/mixedRound';
 import type { GameStatus } from '../../../../lib/games/status';
 import { syncChipState } from '../../../../lib/sync/roundSyncState';
 import { parForPlayer } from '../../../../lib/games/parDisplay';
@@ -132,6 +133,7 @@ import { landingTap } from '../lib/haptics';
 import { backTo, openOrReturn } from '../lib/backTo';
 import { bundleHoleHeader, holeTopLine } from '../lib/holeHeader';
 import { miniCupHoleFor } from '../lib/miniCupGame';
+import { mixedRoundHoleFor } from '../lib/mixedRoundGame';
 import { filledByGroup, holeMatches, ownSideFirst, roundTeams, seatStrokes } from '../lib/roundMatches';
 import { seatStrokesText } from '../lib/roundMatchesCopy';
 import {
@@ -660,7 +662,10 @@ function HoleView({
   // for at knappene ikke skal love noe de ikke kan holde. På et lagkort er det
   // lagets stempel som gjelder: leverer én makker, er kortet frosset for alle.
   const mySubmittedAt = collapsed && !scribe ? (myCard?.submittedAt ?? null) : me.submitted_at;
-  const locked = bundle.game.status !== 'active' || mySubmittedAt != null;
+  // #3209: et oppsett av Byttelag appen ikke kjenner, kan ha én ball per lag. Da
+  // føres ingenting her, og linja under hullnummeret sier hvorfor.
+  const unknownSetup = isUnknownMixedRoundSetup(mode, bundle.game.modeConfig);
+  const locked = bundle.game.status !== 'active' || mySubmittedAt != null || unknownSetup;
   // Badgen hentes fra motoren, og bare når vi faktisk skal tegne lagrader.
   // Wolf og BBB kollapser aldri (`modeCollapsesToTeamCard` dekker
   // scramble-familien, alternate shot og patsome fra hull 7), så dette
@@ -731,8 +736,9 @@ function HoleView({
   // #3097: i sollys-visningen og «hopp til» står kortnavnet alene; to Ola i
   // flighten skal ikke begge stå som «Ola».
   const flightShortNames = shortNamesByUserId(flight.map((entry) => entry.player));
-  // #3199: matchene i en minicup, regnet av de lokale slagene.
-  const cup = miniCupHoleFor(bundle, scores, userId, holeNumber);
+  // #3199: matchene i en minicup, regnet av de lokale slagene. #3209: delen i Byttelag.
+  const mixedRound = mixedRoundHoleFor(bundle, scores, { userId, holeNumber, standingsHidden: hideNetto });
+  const cup = mixedRound ?? miniCupHoleFor(bundle, scores, userId, holeNumber);
   const seats: HoleSeat[] = collapsed
     ? teamCards.map((card) => {
         const row = byUserHole.get(`${card.captainId}#${holeNumber}`);
@@ -792,7 +798,7 @@ function HoleView({
           a11yName: entry.user_id === userId ? `${name} (deg)` : name,
           initial: nameInitials(entry.player.name),
           // `null` = configen peker på et annet format: da vises ingen badge.
-          // I en minicup gir matchen på hullet slagene (#3199).
+          // I en minicup og i Byttelag gir matchen på hullet slagene (#3199, #3209).
           extraStrokes: cup
             ? cup.strokes(entry.user_id)
             : inMatches === undefined
@@ -1131,7 +1137,7 @@ function HoleView({
           />
         </HoleSwipe>
         {matchesHere ? <MatchStandings holeNumber={holeNumber} matches={matchesHere} /> : null}
-        {cup?.line ? <MiniCupLine line={cup.line} /> : null}
+        {cup?.line ? <MiniCupLine line={cup.line} testID={mixedRound ? 'mixed-round-line' : undefined} /> : null}
         {/* #2228 (designlerretet): telefonen fikk ikke lagret et trykk. Rett
             under hull-hodet, over flighten. */}
         {saveFailed ? (
@@ -1166,7 +1172,7 @@ function HoleView({
 
         {/* #2220: et levert kort i en runde som pågår får vite hvem som kan åpne
             det. Et avsluttet spill kan bare admin åpne, på nettsiden. */}
-        {locked ? (
+        {locked && !unknownSetup ? (
           <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={ui.muted} testID="hole-locked">
             {bundle.game.status !== 'active'
               ? 'Spillet er ikke aktivt. Føringen er låst.'
@@ -1273,6 +1279,17 @@ function HoleView({
           ))}
           </View>
         )}
+
+        {/* #3209: hullet gir ikke poeng før alle i matchen har score. */}
+        {mixedRound?.hint && !locked ? (
+          <Text
+            maxFontSizeMultiplier={HOLE_TEXT_CAP}
+            style={[ui.muted, styles.missingHint]}
+            testID="mixed-round-hint"
+          >
+            {mixedRound.hint}
+          </Text>
+        ) : null}
 
         {/* #2580: under flighten, ikke i skinna (Utslag-forslag-hull). */}
         {teeShots && teeShotTeamsHere.length > 0 ? (
@@ -1749,6 +1766,7 @@ const styles = StyleSheet.create({
   // Et låst kort (levert, eller runden er over) er grått, samme verdi som
   // webbens `ScoreCard` (#2211). Før ble bare stepperne dempet.
   cardLocked: { opacity: 0.6 },
+  missingHint: { paddingHorizontal: 20, paddingTop: 10 },
   // Egen familie, ikke `fontWeight` — expo-font velger snitt på familienavn.
   // Halvfet som resten av appen; fet er sollysets (#2700).
   meName: { fontFamily: FONTS.sansSemiBold },

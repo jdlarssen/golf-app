@@ -59,8 +59,9 @@ export function HomeHeroCard({
   const ink = { color: colors.onStrong };
   // Samme dom som modellen: «åpne runden» betyr at appen ikke kan love mer enn
   // spillets side (stengt spill, ikke i rosteret, eller en bundel som ennå ikke
-  // sier at runden er i gang). Da står verken ring eller plass.
-  const playable = model !== null && model.action?.kind !== 'open';
+  // sier at runden er i gang). Da står verken ring eller plass. Unntaket er teksten
+  // om et oppsett appen ikke kjenner (#3209): den må stå også uten føringsknapp.
+  const playable = model !== null && (model.action?.kind !== 'open' || model.match !== null);
 
   return (
     <View testID="home-hero">
@@ -184,7 +185,7 @@ function Standing({ model }: { model: HeroModel }) {
   const { colors } = useTheme();
   const ink = { color: colors.onStrong };
   if (model.match) {
-    // #3199: i en minicup er det matchen din som teller, ikke en plass.
+    // #3199: i en minicup er det matchen din som teller. #3209: i Byttelag er det plassen.
     return (
       <>
         <Text maxFontSizeMultiplier={MATCH_TEXT_CAP} style={[styles.match, ink]} testID="home-hero-match">

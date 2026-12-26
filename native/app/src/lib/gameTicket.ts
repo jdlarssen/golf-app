@@ -23,7 +23,8 @@ import {
 } from '../../../../lib/games/hcpAllowance';
 import { finishedResultBadge } from '../../../../lib/games/finishedResultBadge';
 import { computePrimaryCtaState, type PrimaryCtaState } from '../../../../lib/games/primaryCtaState';
-import { softWithdrawOpen } from '../../../../lib/games/softWithdrawRule';
+import { isUnknownMixedRoundSetup } from '../../../../lib/games/mixedRound';
+import { undoWithdrawOpen } from '../../../../lib/games/softWithdrawRule';
 import type { GameStatus } from '../../../../lib/games/status';
 import { expectedTeamSize, modeRequiresTeamNumber } from '../../../../lib/games/teamScope';
 import { flightIsFreeGrouping } from '../../../../lib/games/flightScope';
@@ -421,6 +422,8 @@ export type TicketStub =
       /** #2752: første halvdel av en delt cup-dag leverer ikke selv, men går hit. */
       bridge?: RoundHole | null;
     }
+  /** #3209: et oppsett av Byttelag appen ikke kjenner. Slagene føres ikke her. */
+  | { kind: 'unknownSetup' }
   | { kind: 'none' };
 
 /**
@@ -475,7 +478,13 @@ export function ticketStub(opts: {
     return {
       kind: 'withdrawn',
       bySelf,
-      canUndo: bySelf && softWithdrawOpen({ status, mode: cardModeOf((opts.gameMode ?? '') as GameMode, opts.modeConfig) }),
+      canUndo:
+        bySelf &&
+        undoWithdrawOpen({
+          status,
+          mode: cardModeOf((opts.gameMode ?? '') as GameMode, opts.modeConfig),
+          seat: me.teamNumber,
+        }),
     };
   }
   if (status === 'draft') return { kind: 'draft' };
@@ -496,6 +505,8 @@ export function ticketStub(opts: {
     approvedAt: opts.approvedAt,
     requirePeerApproval: opts.requirePeerApproval,
   });
+  const enters = state === 'not_started' || state === 'in_progress';
+  if (enters && isUnknownMixedRoundSetup(opts.gameMode ?? '', opts.modeConfig)) return { kind: 'unknownSetup' };
   return {
     kind: 'active',
     state,

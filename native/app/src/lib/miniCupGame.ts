@@ -16,15 +16,19 @@ export function miniCupTextOptions(bundle: Pick<GameBundle, 'players'>): MiniCup
 }
 
 /**
- * Teksten for et oppsett appen ikke kjenner. Slagene kan føres som før, men det
- * sies bare til en som fortsatt kan føre dem.
+ * Teksten for et oppsett appen ikke kjenner. I en minicup kan slagene føres som
+ * før, men det sies bare til en som fortsatt kan føre dem. I Byttelag (#3209) er
+ * føringen stengt.
  */
 export function unknownSetupLine(bundle: GameBundle, userId: string | null): MiniCupHoleLine {
   const me = bundle.players.find((p) => p.userId === userId);
   const card = me && { submitted_at: me.submittedAt, withdrawn_at: me.withdrawnAt };
   return {
     title: miniCupT('unknownSetup'),
-    sub: canEnterStrokes(bundle.game.status, card) ? miniCupT('unknownSetupBody') : null,
+    sub:
+      bundle.game.gameMode === 'mini_cup' && canEnterStrokes(bundle.game.status, card)
+        ? miniCupT('unknownSetupBody')
+        : null,
     side: null,
   };
 }
