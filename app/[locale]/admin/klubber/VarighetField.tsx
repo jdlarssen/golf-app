@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { keepOnReset } from '@/components/ui/keepOnReset';
 
 /**
  * VarighetField — avtale-varighet for opprett/rediger-klubb (#50).
@@ -33,7 +34,7 @@ export function VarighetField({
   // fieldset + legend name the radio pair (#2240). The spacing moved from the
   // legend's margin to the list's margin-top, which every engine honours.
   return (
-    <fieldset className="min-w-0">
+    <fieldset ref={keepOnReset} className="min-w-0">
       <legend className="block text-sm font-medium text-text">{t('fieldLabel')}</legend>
       <div className="mt-2 space-y-2">
         <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-3.5 py-3">
