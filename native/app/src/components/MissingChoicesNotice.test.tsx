@@ -9,7 +9,7 @@ const mockIds = ['ada', 'bo', 'kari', 'dag'];
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => jest.requireActual('react').useEffect(callback, [callback]),
 }));
-jest.mock('../data/seedScores', () => ({ seedGameScores: jest.fn(async () => 0) }));
+jest.mock('../data/seedScores', () => ({ seedGameScores: jest.fn(async () => 36) }));
 jest.mock('../data/db', () => ({
   getDb: jest.fn(async () => ({})),
   listScoresForGame: jest.fn(async () =>
@@ -69,9 +69,9 @@ describe('MissingChoicesNotice', () => {
       );
     });
 
-    it('uten et eneste slag vet vi ikke, og da står det ingenting', async () => {
-      seedGameScores.mockClear();
-      listScoresForGame.mockResolvedValueOnce([]);
+    it('gir serveren ingen slag, vet vi ikke, selv om telefonen har noen fra før', async () => {
+      listScoresForGame.mockClear();
+      seedGameScores.mockResolvedValueOnce(0);
       await render(<MissingChoicesNotice bundle={miniCup()} userId="ada" />);
       await waitFor(() => expect(listScoresForGame).toHaveBeenCalled());
       expect(screen.queryByTestId('missing-choices')).toBeNull();
