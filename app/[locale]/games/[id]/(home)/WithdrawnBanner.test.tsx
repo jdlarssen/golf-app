@@ -27,6 +27,8 @@ describe('WithdrawnBanner', () => {
   ])('in Byttelag the points stand (selfWithdrawn=%s, canUndo=%s)', async (selfWithdrawn, canUndo, text) => {
     render(await WithdrawnBanner({ gameId: 'g1', selfWithdrawn, canUndo, pointsStand: true }));
     expect(screen.getByTestId('withdrawn-banner').querySelectorAll('p')[1].textContent).toMatch(text);
+    // What «Angre» can cost the others stands only where the button does.
+    expect(/kan falle bort/.test(screen.getByTestId('withdrawn-banner').textContent ?? '')).toBe(selfWithdrawn && canUndo);
   });
 
   it.each([
