@@ -78,23 +78,33 @@ function SectionHeading({ children, id }: { children: React.ReactNode; id?: stri
  * `(formData)`, og innsendingen går gjennom `preventDefault` +
  * `startTransition(dispatch)` — React 19 ville ellers auto-resette de
  * ukontrollerte feltene når en feil returneres og slette arrangørens input.
+ *
+ * Next keeps the page alive while it is hidden, with the fields as they were, so
+ * a setup that was changed meanwhile starts the fields over. The answer from the
+ * save stands outside them: `plan_matches_not_updated` comes with a new setup.
  */
-export function CupPlanForm({
-  tournamentId,
-  courses,
-  initial,
-  scheduledMatchCount,
-}: Props) {
-  const t = useTranslations('cup.plan');
-  // Preset-navn/-beskrivelser deler hjem med resten av cup-flaten (stabil
-  // `cup.presets`-nøkkel); tilpasset-varianten bor i `cup.plan`.
-  const tPresets = useTranslations('cup.presets');
-
-  const [state, formAction, isPending] = useActionState(
+export function CupPlanForm(props: Props) {
+  const save = useActionState(
     async (_prev: CupPlanActionError, formData: FormData) =>
       saveCupPlan(formData),
     INITIAL_STATE,
   );
+  return <CupPlanFields key={JSON.stringify(props.initial)} {...props} save={save} />;
+}
+
+function CupPlanFields({
+  tournamentId,
+  courses,
+  initial,
+  scheduledMatchCount,
+  save: [state, formAction, isPending],
+}: Props & {
+  save: [CupPlanActionError, (formData: FormData) => void, boolean];
+}) {
+  const t = useTranslations('cup.plan');
+  // Preset-navn/-beskrivelser deler hjem med resten av cup-flaten (stabil
+  // `cup.presets`-nøkkel); tilpasset-varianten bor i `cup.plan`.
+  const tPresets = useTranslations('cup.presets');
 
   // Kode → melding med `t.has`-guard (samme mønster som CupSetup): en umappet
   // kode faller til `unexpected` med rå kode i stedet for en tom banner.
