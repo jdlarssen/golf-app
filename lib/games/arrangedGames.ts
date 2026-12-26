@@ -1,7 +1,7 @@
 import type { Database } from '@/lib/database.types';
 import { deliveryCounts, type DeliveryCounts } from './organizerDesk';
 import { isOpenForSignups } from './publicSignupVisibility';
-import { isSignupClosed } from './signupClosed';
+import { isSignupClosed, type CupLinks } from './signupClosed';
 import type { StartBlock } from './startBlockReason';
 import { STRUCTURAL_BLOCK_REASONS, type StructuralBlockReason } from './startBlockReasons';
 import type { GameStatus } from './status';
@@ -38,7 +38,7 @@ export function adminLedgerScope<
 // `components/games/ArrangedRoundsView.tsx`.
 
 /** The `games` columns the grouping reads. Snake_case, as PostgREST returns them. */
-export type ArrangedGame = {
+export type ArrangedGame = CupLinks & {
   id: string;
   name: string;
   status: GameStatus;
