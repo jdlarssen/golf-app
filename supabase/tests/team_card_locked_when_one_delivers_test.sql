@@ -266,7 +266,7 @@ select torny_rls.set_mode('patsome');
 update public.game_players set submitted_at = now()
  where game_id = torny_rls.game_id() and user_id in (torny_rls.submitted_id(), torny_rls.active_id());
 select torny_rls.as_user(torny_rls.flightmate_id());
-select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'patsome: nobody in the flight opens a card');
+select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id(), torny_rls.active_id()]), 'patsome: nobody in the flight opens the cards');
 select torny_rls.as_user(torny_rls.outsider_id());
 select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'patsome: the organiser does not open half a team');
 select ok(torny_rls.try_reopen(array[torny_rls.submitted_id(), torny_rls.active_id()]), 'patsome: and opens the whole team');
@@ -279,7 +279,7 @@ update public.games
 update public.game_players set submitted_at = now()
  where game_id = torny_rls.game_id() and user_id in (torny_rls.submitted_id(), torny_rls.active_id());
 select torny_rls.as_user(torny_rls.flightmate_id());
-select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'round card with team ball: nobody in the flight opens a card');
+select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id(), torny_rls.active_id()]), 'round card with team ball: nobody in the flight opens the cards');
 select torny_rls.as_user(torny_rls.outsider_id());
 select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'round card with team ball: the organiser does not open half a team');
 select ok(torny_rls.try_reopen(array[torny_rls.submitted_id(), torny_rls.active_id()]), 'round card with team ball: and opens the whole team');
