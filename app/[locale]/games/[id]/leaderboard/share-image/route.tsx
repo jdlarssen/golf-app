@@ -1,4 +1,5 @@
 import { parseTeamNames } from '@/lib/games/teamNames';
+import { formatNumber } from '@/lib/i18n/format';
 import { isValidElement, type ReactNode } from 'react';
 import { ImageResponse } from 'next/og';
 import { hasLocale } from 'next-intl';
@@ -309,7 +310,10 @@ export async function GET(
       ? []
       : model.band === 'matchplay'
         ? matchRows(model)
-        : placementRows(model, unplaced);
+        : placementRows(model, unplaced, (n) =>
+            // #3209: half points are «4,5» in Norwegian and «4.5» in English.
+            formatNumber(n, resolvedLocale, { useGrouping: false }),
+          );
   const cardHeight = shareCardHeight(model, {
     headlineLines: headlineChoice.lines,
     headlineFontSize: headlineChoice.fontSize,

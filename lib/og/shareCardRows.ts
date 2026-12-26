@@ -17,15 +17,19 @@ export type CardRow = {
   winner: boolean;
 };
 
-/** `unplaced` (#2712, #2850): a league flight, so no place, no medallion and no gold. */
+/**
+ * `unplaced` (#2712, #2850): a league flight, so no place, no medallion and no gold.
+ * A placement nobody won (#3209: everyone on 0) has no places either, as on the board.
+ */
 export function placementRows(
   model: ShareCardModel,
   unplaced: boolean,
   formatNumber?: (abs: number) => string,
 ): CardRow[] {
   const winnerRank = model.winners.length > 0 && !unplaced ? model.winners[0].rank : null;
+  const noPlaces = unplaced || (model.band === 'placement' && model.winners.length === 0);
   return model.podium.map((r: ShareCardRow) => ({
-    rank: unplaced ? null : r.rank,
+    rank: noPlaces ? null : r.rank,
     name: cardRowName(r),
     figure: scoreFigure(r.score, formatNumber),
     winner: winnerRank !== null && r.rank === winnerRank,
