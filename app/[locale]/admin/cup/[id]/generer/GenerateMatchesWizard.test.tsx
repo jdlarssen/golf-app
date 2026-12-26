@@ -261,6 +261,10 @@ describe('GenerateMatchesWizard: back after the cup was changed', () => {
     rerender(<GenerateMatchesWizard {...BASE} players={SAVED.filter((p) => p.id !== 'p2')} />);
     expect(screen.queryByTestId('cup-wizard-step2')).not.toBeInTheDocument();
     expect(screen.getByText(text)).toBeInTheDocument();
+    // Read, and on to new matches: it has done its job.
+    rerender(<GenerateMatchesWizard {...BASE} players={withTeams([1, 2, 2, 1])} />);
+    fireEvent.click(screen.getByTestId('cup-wizard-next'));
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
   });
 });
 
