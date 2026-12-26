@@ -138,7 +138,7 @@ export function HoleView({
       </ul>
 
       <div className="border-t border-t-(--row-divider-warm) pt-3.5">
-        <SyncStatus stored={stored} lost={lost} />
+        <SyncStatus client={client} stored={stored} lost={lost} />
       </div>
 
       <div className="mt-auto pt-[18px]">

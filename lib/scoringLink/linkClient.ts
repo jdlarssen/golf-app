@@ -1,3 +1,4 @@
+import { numbersOn } from './cardProgress';
 import {
   cardOf,
   readStoredLink,
@@ -5,6 +6,7 @@ import {
   withAnswer,
   withLink,
   withStroke,
+  withoutNotice,
   withWaitingFrom,
   writeStoredLink,
   type StoredLink,
@@ -34,9 +36,11 @@ export type LinkSnapshot = {
    * round should have started: the server decides when it gets them.
    */
   open: boolean;
+  /** The phone refused to keep the strokes: they are gone if the page is closed. */
+  onlyInMemory: boolean;
 };
 
-/** `refused`: strokes were refused or dropped in the same tap, so nothing was delivered. */
+/** `refused`: the numbers changed after they were shown, so nothing was delivered. The next tap delivers. */
 export type DeliverOutcome = 'delivered' | 'refused' | 'failed';
 
 export type LinkClient = {
@@ -46,6 +50,7 @@ export type LinkClient = {
   start(): () => void;
   enter(playerId: string, hole: number, strokes: number): void;
   showHole(hole: number): void;
+  closeNotice(notice: 'refused' | 'replaced'): void;
   sync(): Promise<void>;
   deliver(playerIds: string[]): Promise<DeliverOutcome>;
 };
@@ -79,7 +84,7 @@ export function createLinkClient(key: string): LinkClient {
   }
 
   function makeSnapshot(): LinkSnapshot {
-    return { stored, contact, open: isOpen() };
+    return { stored, contact, open: isOpen(), onlyInMemory };
   }
 
   function isOpen(): boolean {
@@ -200,6 +205,8 @@ export function createLinkClient(key: string): LinkClient {
       do {
         again = false;
         while (await step()) publish();
+        // Shown before the next round: a notice must be seen before it can be closed.
+        publish();
       } while (again);
       contact = 'ok';
     } catch {
@@ -272,23 +279,25 @@ export function createLinkClient(key: string): LinkClient {
       publish();
     },
 
+    closeNotice(notice) {
+      const before = current();
+      if (!before) return;
+      save(withoutNotice(before, notice));
+      publish();
+    },
+
     sync,
 
     async deliver(playerIds) {
       // The card is locked when it is delivered, so every stroke goes first.
-      // Counted from what the page has shown: a sync under way may know more.
-      const before = {
-        refused: snapshot.stored?.notSaved ?? 0,
-        dropped: snapshot.stored?.dropped ?? 0,
-        replaced: snapshot.stored?.replaced?.length ?? 0,
-      };
+      // Compared with what the page has shown: a sync under way may know more.
+      const shown = snapshot.stored;
       await sync();
-      if (contact !== 'ok' || !stored || stored.waiting.length > 0) return 'failed';
-      // Strokes refused, dropped or replaced just now changed the totals the player said yes to.
+      if (!shown || contact !== 'ok' || !stored || stored.waiting.length > 0) return 'failed';
+      // Another number, or a stroke dropped, just now: not the card the player said yes to.
       if (
-        stored.notSaved > before.refused ||
-        (stored.dropped ?? 0) > before.dropped ||
-        (stored.replaced?.length ?? 0) > before.replaced
+        (stored.dropped ?? 0) > (shown.dropped ?? 0) ||
+        numbersOn(stored, playerIds) !== numbersOn(shown, playerIds)
       ) {
         return 'refused';
       }

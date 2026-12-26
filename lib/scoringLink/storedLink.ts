@@ -1,4 +1,4 @@
-import { rowOwner } from './cardRows';
+import { rowOwner, rowsOn } from './cardRows';
 import type { LinkCard, LinkState, LinkStroke, SaveStrokesAnswer, StrokeEntry, StrokeOutcome } from './types';
 
 /**
@@ -14,6 +14,9 @@ import type { LinkCard, LinkState, LinkStroke, SaveStrokesAnswer, StrokeEntry, S
 
 const PREFIX = 'torny-foring:';
 
+/** A stroke with the name the row had, for when the server stops giving the card out. */
+export type NamedStroke = StrokeEntry & { name: string };
+
 export type StoredLink = {
   version: 1;
   /** The round card's id, kept when the server stops giving the card out. */
@@ -21,19 +24,21 @@ export type StoredLink = {
   link: LinkState;
   /** At most one per player and hole. */
   waiting: StrokeEntry[];
-  /** Strokes the server refused, nearly always because the card was delivered by then. */
+  /** Strokes the server refused, nearly always because the card was delivered by then. Zero when the notice is closed. */
   notSaved: number;
+  /** The same strokes. Fewer than `notSaved` on a card kept from before they were remembered. */
+  refused?: NamedStroke[];
+  /** The last number entered on this phone, per player and hole. `replacedStrokes` compares them with the card. */
+  entered?: NamedStroke[];
   /** Holes whose strokes were dropped after a change of the round. `redoHoles` has those that still lack a number. */
   redo?: number[];
   /** Grows each time a stroke is dropped, so a tap on deliver can tell. */
   dropped?: number;
-  /** The phone's strokes that lost to a newer, different one from somebody else. */
-  replaced?: { playerId: string; hole: number }[];
   /** The hole the page showed last. */
   hole: number | null;
 };
 
-const sameSlot = (a: { playerId: string; hole: number }, b: { playerId: string; hole: number }) =>
+const sameSlot = (a: StrokeEntry, b: { playerId: string; hole: number }) =>
   a.playerId === b.playerId && a.hole === b.hole;
 
 export function cardOf(link: LinkState): LinkCard | null {
@@ -43,6 +48,9 @@ export function cardOf(link: LinkState): LinkCard | null {
 /** Whose row has each player's strokes on a hole. */
 const ballsOn = (card: LinkCard, hole: number) =>
   card.players.map(({ id }) => `${id}:${rowOwner(card, id, hole)}`).sort().join();
+
+const nameOn = (card: LinkCard | null, { playerId, hole }: StrokeEntry) =>
+  (card && rowsOn(card, hole).find((row) => row.ownerId === playerId)?.name) ?? '';
 
 const union = (a: readonly number[] = [], b: readonly number[]) => [...new Set([...a, ...b])].sort((x, y) => x - y);
 
@@ -60,15 +68,24 @@ export function withLink(stored: StoredLink | null, link: LinkState): StoredLink
     return before !== null && ballsOn(before, hole) === ballsOn(card, hole);
   };
   const dropped = (stored?.waiting ?? []).filter((entry) => !stands(entry)).map((entry) => entry.hole);
+  const waiting = (stored?.waiting ?? []).filter(stands);
+  const entered = (stored?.entered ?? []).filter(stands);
   return {
     version: 1,
     cardId: card?.id ?? stored?.cardId ?? null,
     link,
-    waiting: (stored?.waiting ?? []).filter(stands),
+    waiting,
+    entered: [
+      ...entered,
+      // A card kept from before the names were.
+      ...waiting
+        .filter((entry) => !entered.some((other) => sameSlot(other, entry)))
+        .map((entry) => ({ ...entry, name: nameOn(before, entry) })),
+    ],
+    refused: stored?.refused ?? [],
     redo: union(stored?.redo, dropped),
     dropped: (stored?.dropped ?? 0) + dropped.length,
     notSaved: stored?.notSaved ?? 0,
-    ...(stored?.replaced && { replaced: stored.replaced }),
     hole: stored?.hole ?? null,
   };
 }
@@ -79,6 +96,19 @@ export function strokeOn(stored: StoredLink, playerId: string, hole: number): Li
   if (waiting) return waiting;
   const player = cardOf(stored.link)?.players.find((candidate) => candidate.id === playerId);
   return player?.strokes[hole] ?? null;
+}
+
+/**
+ * Numbers entered on this phone that the card no longer has (#1611 is the same
+ * rule in the app): somebody entered another one, or emptied the hole.
+ */
+export function replacedStrokes(stored: StoredLink): (NamedStroke & { now: number | null })[] {
+  const card = cardOf(stored.link);
+  if (!card) return [];
+  return (stored.entered ?? []).flatMap((entry) => {
+    const now = strokeOn(stored, rowOwner(card, entry.playerId, entry.hole), entry.hole)?.strokes ?? null;
+    return now === entry.strokes ? [] : [{ ...entry, now }];
+  });
 }
 
 /**
@@ -93,15 +123,27 @@ export function withStroke(
 ): StoredLink {
   const replaces = strokeOn(stored, entry.playerId, entry.hole);
   const after = replaces ? Date.parse(replaces.at) + 1 : 0;
+  const stamped = { ...entry, at: new Date(Math.max(nowMs, after)).toISOString() };
+  // What the phone tells is per row: a team's row may have had another owner.
+  const card = cardOf(stored.link);
+  const owner = (playerId: string) => (card ? rowOwner(card, playerId, entry.hole) : playerId);
+  const otherRows = (told: NamedStroke[] = []) =>
+    told.filter((other) => other.hole !== entry.hole || owner(other.playerId) !== owner(entry.playerId));
+  const refused = otherRows(stored.refused);
   return {
     ...stored,
-    waiting: [
-      ...stored.waiting.filter((other) => !sameSlot(other, entry)),
-      { ...entry, at: new Date(Math.max(nowMs, after)).toISOString() },
-    ],
-    notSaved: 0,
-    ...(stored.replaced && { replaced: stored.replaced.filter((slot) => !sameSlot(slot, entry)) }),
+    waiting: [...stored.waiting.filter((other) => !sameSlot(other, entry)), stamped],
+    entered: [...otherRows(stored.entered), { ...stamped, name: nameOn(card, stamped) }],
+    refused,
+    notSaved: stored.notSaved - ((stored.refused?.length ?? 0) - refused.length),
   };
+}
+
+/** Somebody has read the notice and closed it. */
+export function withoutNotice(stored: StoredLink, notice: 'refused' | 'replaced'): StoredLink {
+  if (notice === 'refused') return { ...stored, notSaved: 0, refused: [] };
+  const replaced = replacedStrokes(stored);
+  return { ...stored, entered: stored.entered?.filter((entry) => !replaced.some((other) => sameSlot(other, entry))) };
 }
 
 /** The round is not open: the stroke stays on the phone in case it opens again. */
@@ -122,9 +164,6 @@ export function withAnswer(
     return found && !KEEP_WAITING.includes(found.outcome) ? [{ entry, outcome: found.outcome }] : [];
   });
   const next = withLink(stored, answer.link);
-  const waiting = next.waiting.filter(
-    (entry) => !decided.some(({ entry: done }) => sameSlot(entry, done) && entry.at === done.at),
-  );
   // Refused because the player is off the card: nothing is locked, and the hole
   // is to be entered again.
   const players = cardOf(answer.link)?.players;
@@ -132,20 +171,33 @@ export function withAnswer(
   const gone = refused.filter(
     ({ entry, outcome }) => outcome === 'not_in_group' || players?.every((player) => player.id !== entry.playerId),
   );
-  const lost = decided.flatMap(({ entry: { playerId, hole, strokes }, outcome }) => {
-    // Changed again while the call was out: that number is still on its way.
-    if (outcome !== 'newer_exists' || waiting.some((entry) => sameSlot(entry, { playerId, hole }))) return [];
-    const theirs = players?.find((player) => player.id === playerId)?.strokes[hole]?.strokes;
-    return theirs !== undefined && theirs !== strokes ? [{ playerId, hole }] : [];
-  });
-  const replaced = [...(stored.replaced ?? []).filter((slot) => !lost.some((other) => sameSlot(slot, other))), ...lost];
+  const isIn = (list: { entry: StrokeEntry }[], stroke: StrokeEntry) =>
+    list.some(({ entry }) => sameSlot(entry, stroke) && entry.at === stroke.at);
+  // Not worth telling: the card has the number already, or a newer one waits.
+  const locked = refused.filter(
+    (item) =>
+      !gone.includes(item) &&
+      players?.find((player) => player.id === item.entry.playerId)?.strokes[item.entry.hole]?.strokes !==
+        item.entry.strokes,
+  );
+  const waiting = next.waiting.filter((entry) => !isIn(decided, entry));
+  const toldBefore = next.refused ?? [];
+  const newerThan = (entry: StrokeEntry) => (other: StrokeEntry) => sameSlot(other, entry) && other.at > entry.at;
+  const told = locked
+    .filter(({ entry }) => ![...waiting, ...toldBefore].some(newerThan(entry)))
+    .map(({ entry }) => ({
+      ...entry,
+      name: stored.entered?.find((other) => sameSlot(other, entry))?.name ?? nameOn(cardOf(stored.link), entry),
+    }));
+  const kept = toldBefore.filter((old) => !told.some((entry) => sameSlot(entry, old)));
   return {
     ...next,
-    ...(replaced.length > 0 && { replaced }),
     waiting,
+    entered: next.entered?.filter((entry) => !isIn([...gone, ...locked], entry)),
+    refused: [...kept, ...told],
     redo: union(next.redo, gone.map(({ entry }) => entry.hole)),
     dropped: (next.dropped ?? 0) + gone.length,
-    notSaved: stored.notSaved + refused.length - gone.length,
+    notSaved: stored.notSaved + told.length - (toldBefore.length - kept.length),
   };
 }
 
@@ -164,6 +216,21 @@ export function withWaitingFrom(stored: StoredLink, other: readonly StrokeEntry[
       ...stored.waiting.filter((entry) => !newer.some((candidate) => sameSlot(candidate, entry))),
       ...newer,
     ],
+  };
+}
+
+/** What an old link on the phone still had to tell. The newest number entered wins, as in the queue. */
+function withNoticesFrom(stored: StoredLink, old: StoredLink): StoredLink {
+  const [own = [], theirs = []] = [stored.entered, old.entered];
+  const refused = (old.refused ?? []).filter(
+    (entry) => !stored.refused?.some((other) => sameSlot(other, entry) && other.at === entry.at),
+  );
+  const newer = theirs.filter((entry) => !own.some((other) => sameSlot(other, entry) && other.at >= entry.at));
+  return {
+    ...stored,
+    entered: [...own.filter((entry) => !newer.some((other) => sameSlot(other, entry))), ...newer],
+    refused: [...(stored.refused ?? []), ...refused],
+    notSaved: stored.notSaved + refused.length,
   };
 }
 
@@ -209,7 +276,7 @@ export function takeOverFromOldLinks(
     const old = parse(storage.getItem(name));
     if (old?.cardId !== stored.cardId) continue;
     oldKeys.push(name);
-    next = withWaitingFrom(next, old.waiting.filter((entry) => !isAnswered(entry)));
+    next = withNoticesFrom(withWaitingFrom(next, old.waiting.filter((entry) => !isAnswered(entry))), old);
   }
   if (oldKeys.length === 0) return stored;
   if (!save(next)) return next;
