@@ -536,6 +536,11 @@ describe('ticketStub — samme grener og rekkefølge som før', () => {
       { kind: 'withdrawn', bySelf: true, canUndo: true },
     ],
     [
+      'trukket, og noen i gruppa har et åpent kort',
+      { me: { ...me, withdrawnAt: at, withdrawnByUserId: 'org' }, status: 'active', gameMode: 'best_ball', mateHole: 4 },
+      { kind: 'withdrawn', bySelf: false, canUndo: false, mateHole: 4 },
+    ],
+    [
       'trukket av arrangøren',
       { me: { ...me, withdrawnAt: at, withdrawnByUserId: 'org' }, status: 'active', gameMode: 'best_ball' },
       { kind: 'withdrawn', bySelf: false, canUndo: false },

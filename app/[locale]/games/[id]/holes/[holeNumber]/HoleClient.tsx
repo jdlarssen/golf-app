@@ -462,6 +462,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
       isLastHole={currentHole === lastHoleForRange(holeRange)}
       nextHole={currentHole + 1}
       disabled={disabled}
+      withdrawn={withdrawn}
       broBridge={broBridge}
       segmentSibling={segmentSibling}
     />
