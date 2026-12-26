@@ -42,6 +42,7 @@ export function buildAppCupWithdrawalView(
         canPlayOn: match.canPlayOn,
         playOn: match.playOn,
         partnerName: match.partnerName,
+        stopsSharedRound: match.stopsSharedRound,
       }),
     );
   return {

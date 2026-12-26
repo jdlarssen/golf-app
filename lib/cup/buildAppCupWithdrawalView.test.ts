@@ -16,6 +16,7 @@ const match = (gameId: string, overrides: Partial<CupWithdrawalMatchView> = {}):
   opponentLabel: 'Kari',
   side: 1,
   alreadyWithdrawn: false,
+  stopsSharedRound: false,
   outcome: { outcome: 'halved' } as CupWithdrawalMatchView['outcome'],
   ...overrides,
 });
