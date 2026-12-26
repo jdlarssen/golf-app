@@ -151,6 +151,22 @@ describe('HandicapSheet', () => {
     expect(onSaved).toHaveBeenCalledWith(14.2);
   });
 
+  it('mens lagringen går, kan ikke et nytt tall skrives', async () => {
+    await renderSheet({ result: new Promise(() => {}) });
+    await fireEvent.press(save());
+    await fireEvent.press(screen.getByTestId('hcp-sheet-type'));
+    expect(screen.queryByTestId('hcp-sheet-field')).toBeNull();
+  });
+
+  it('lagret fra feltet: tallet i feltet står fast til svaret kommer', async () => {
+    await renderSheet({ result: new Promise(() => {}) });
+    await fireEvent.press(screen.getByTestId('hcp-sheet-type'));
+    await fireEvent.changeText(screen.getByTestId('hcp-sheet-field'), '12,0');
+    await fireEvent.press(save());
+    await fireEvent.changeText(screen.getByTestId('hcp-sheet-field'), '11,5');
+    expect(screen.getByTestId('hcp-sheet-field').props.value).toBe('12,0');
+  });
+
   it('plusshandicap: ti tideler ned fra 0,4 gir «Lagre +0,6» og lagrer −0,6', async () => {
     const { onSave } = await renderSheet({ stored: 0.4 });
     await step('decrement', 10);
