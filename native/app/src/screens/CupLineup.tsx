@@ -86,7 +86,8 @@ export function CupLineup({ route, navigation }: ScreenProps<'CupLineup'>) {
   const savePlanned = async (value: string): Promise<CupSetupResult> => {
     const now = await fetchCupLineup(cupId);
     const known = [view?.plannedMatchCount, Number(value)];
-    if (now.ok && !known.includes(now.view.plannedMatchCount)) return { ok: false, reason: 'planned_changed' };
+    if (!now.ok) return now;
+    if (!known.includes(now.view.plannedMatchCount)) return { ok: false, reason: 'planned_changed' };
     return setCupPlannedMatchCount(cupId, value);
   };
 

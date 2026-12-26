@@ -6,14 +6,15 @@
 // #3174 (`11-gjester`): radene viser lag og gruppe, og et trykk åpner arket der begge
 // endres. Under står skjemaet for en gjest uten konto. Etter en ny gjest viser siden
 // kvitteringen, lista og «Legg til gjest», så neste gjest er ett trykk unna.
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import type { AppCupEnrolled, AppCupParticipantsView, CupGuestBody } from '../../../../../lib/cup/appCupSetupView';
 import { PICKER_VISIBLE_ROWS, pickerRows } from '../../../../../lib/league/pickerRows';
 import { addCupGuest, addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../../data/cupSetup';
 import { useLatestLoad } from '../../lib/useLatestLoad';
-import { useOnReturn } from '../../lib/useOnReturn';
+import { useOnResume } from '../../lib/useOnResume';
 import {
   GUEST_TEXT,
   guestAddedLine,
@@ -72,20 +73,34 @@ export function CupPlayersBody({
   const [showAll, setShowAll] = useState(false);
 
   const latest = useLatestLoad();
-  const load = useCallback(async () => {
+  const shown = useRef(false);
+  const load = useCallback(async (woke = false) => {
     const token = latest.begin();
     const result = await fetchCupParticipants(cupId);
     if (!latest.isCurrent(token)) return;
     if (result.ok) {
+      shown.current = true;
       setView(result.view);
       setFailure(null);
     } else {
-      if (result.reason === 'not_found' || result.reason === 'not_manager') setView(null);
+      const gone = result.reason === 'not_found' || result.reason === 'not_manager';
+      // Våknet telefonen uten nett, står lista og det arrangøren holder på å skrive.
+      if (woke && shown.current && !gone) return;
+      if (gone) {
+        shown.current = false;
+        setView(null);
+      }
       setFailure(result.reason);
     }
   }, [cupId, latest]);
 
-  useOnReturn(load);
+  // En lagring som er i gang, henter lista selv etterpå.
+  useOnResume(useCallback(() => (busy === null ? load(true) : undefined), [busy, load]));
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   const name = view?.name;
   useEffect(() => {

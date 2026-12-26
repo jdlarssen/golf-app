@@ -289,3 +289,13 @@ it('en forespørsel som kom mens telefonen lå låst, står der når den våkner
   await act(async () => fireForeground());
   expect(screen.getByTestId('friends-incoming')).toBeTruthy();
 });
+
+it('det første svaret, som kommer sist, legger seg ikke over et nyere', async () => {
+  let first: (result: unknown) => void = () => {};
+  fetchFriendsMock.mockReturnValueOnce(new Promise((resolve) => (first = resolve)));
+  await renderScreen();
+  fetchFriendsMock.mockResolvedValue({ ok: true, data: FULL });
+  await act(async () => fireForeground());
+  await act(async () => first({ ok: false, reason: 'network' }));
+  expect(screen.getByTestId('friends-incoming')).toBeTruthy();
+});
