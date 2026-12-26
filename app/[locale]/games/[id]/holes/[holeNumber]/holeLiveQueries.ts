@@ -8,6 +8,7 @@
 import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { localDb, scoreKey, type LocalScore, type LocalTeeShot } from '@/lib/sync/db';
+import { isLockedCardError } from '@/lib/sync/classifyError';
 import { belongsToGame, isActiveForGame } from '@/lib/sync/queueScope';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import type { CardMode } from '@/lib/scoring/modes/types';
@@ -224,12 +225,19 @@ export function useGivenUpTeeShotCount(gameId: string): number | undefined {
 }
 
 /**
- * #3174: when the queue last replaced a stroke in this round because the team
- * has delivered (ISO, '' for never). `undefined` until Dexie has answered.
+ * #3174: when the server last refused a stroke in this round because a card is
+ * delivered (ISO, '' for never): my own team's is a notice, any other card's stands
+ * in quarantine. `undefined` until Dexie has answered.
  */
-export function useLastTeamDeliveryNotice(gameId: string): string | undefined {
+export function useLastDeliveredRefusal(gameId: string): string | undefined {
   return useLiveQuery(async () => {
-    const notices = await localDb.conflicts.where('gameId').equals(gameId).sortBy('resolvedAt');
-    return notices.findLast((notice) => notice.teamDelivered)?.resolvedAt ?? '';
+    const notices = await localDb.conflicts.where('gameId').equals(gameId).toArray();
+    const items = await localDb.syncQueue.toArray();
+    return [
+      ...notices.filter((notice) => notice.teamDelivered).map((notice) => notice.resolvedAt),
+      ...items
+        .filter((item) => belongsToGame(item.scoreId, gameId) && isLockedCardError(item.lastError))
+        .map((item) => item.abandonedAt ?? ''),
+    ].reduce((last, at) => (at > last ? at : last), '');
   }, [gameId]);
 }
