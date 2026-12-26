@@ -1943,6 +1943,21 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
         expect(ldSelected(1)).toBe(true);
       });
 
+      it('står når antallet tømmer formatet en stund, og matchen kommer tilbake', async () => {
+        await raisedOnNine();
+        await fireEvent.press(screen.getByTestId('ready-row-format'));
+        await setCount(3);
+        await setCount(2);
+        await fireEvent.press(screen.getByTestId('create-format-singles_matchplay'));
+        await next(2);
+        // Et nytt formatvalg tømmer sidene.
+        await assignTeam('me', 1);
+        await assignTeam('p2', 2);
+        await next(1);
+        await openAdvanced();
+        expect(ldSelected(1)).toBe(true);
+      });
+
       it('går tilbake til 0 når formatet blir stableford', async () => {
         await raisedOnNine();
         await fireEvent.press(screen.getByTestId('ready-row-format'));
