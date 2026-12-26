@@ -228,6 +228,16 @@ describe('BingoBangoBongoEntry', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
+  it('«Ingen» on an empty row clears the error and sends nothing', async () => {
+    setBingoBangoBongoHoleMock.mockResolvedValueOnce({ ok: false, error: 'rls_denied' });
+    render(<BingoBangoBongoEntry {...defaultProps()} />);
+    fireEvent.click(screen.getByTestId('bbb-chip-bangoUserId-u2'));
+    await screen.findByTestId('bbb-error');
+    fireEvent.click(screen.getByTestId('bbb-chip-bangoUserId-ingen'));
+    expect(screen.queryByTestId('bbb-error')).toBeNull();
+    expect(setBingoBangoBongoHoleMock).toHaveBeenCalledTimes(1);
+  });
+
   it('the error stands on its own row after the hole is left and opened again, until the choice is saved', async () => {
     setBingoBangoBongoHoleMock.mockResolvedValueOnce({ ok: false, error: 'rls_denied' });
     const { unmount } = render(<BingoBangoBongoEntry {...defaultProps()} />);

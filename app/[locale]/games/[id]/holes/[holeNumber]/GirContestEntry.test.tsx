@@ -322,6 +322,20 @@ describe('GirContestEntry', () => {
     expect(screen.getByTestId(ID)).toBeDisabled();
   });
 
+  it('«Ingen traff greenen» is sent again after a failed save, also when it already stands', async () => {
+    writeGirAs('jonas', { holeNumber: 5, userIds: ['me', 'marte', 'tore', 'kari'], hit: false });
+    await renderLoaded();
+    await click(ID);
+    await click(`${ID}-line-none`);
+    expect(hits()).toEqual([]);
+    server.rejectWrites = 1;
+    await click(`${ID}-line-kari`);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await click(`${ID}-line-none`);
+    expect(hits()).toEqual([true, false]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('a save that fails after the sheet is closed: «Ikke lagret» on the row, and the error stands when the sheet opens again', async () => {
     server.holdWrites = true;
     await renderLoaded();

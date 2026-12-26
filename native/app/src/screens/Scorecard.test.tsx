@@ -230,6 +230,7 @@ jest.mock('../session', () => ({
 // render-test er mer rigg enn testen er verdt; effekten er den samme.
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+  useIsFocused: () => true,
 }));
 
 const mockSetOptions = jest.fn();

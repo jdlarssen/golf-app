@@ -30,7 +30,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
-import { startChoiceSave, unsavedError } from '../../../../../lib/choices/unsavedChoices';
+import { dismissUnsavedChoices, startChoiceSave, unsavedError } from '../../../../../lib/choices/unsavedChoices';
 import type { WolfChoice } from '../../../../../lib/scoring/modes/types';
 import { setWolfChoice } from '../../data/choices';
 import { describeChoiceFailure } from '../../lib/actionFeedback';
@@ -217,7 +217,11 @@ export function WolfChoiceCard({
           />
           {changeOpen ? (
             <Tap
-              onPress={() => setChanging(false)}
+              onPress={() => {
+                // Ulven nøyer seg med valget som gjelder: en feil gjelder ikke lenger.
+                dismissUnsavedChoices(gameId, holeNumber, 'wolf');
+                setChanging(false);
+              }}
               disabled={saving}
               style={styles.link}
               accessibilityRole="button"

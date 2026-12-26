@@ -37,15 +37,23 @@ describe('UnsavedChoiceNotice', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('is silent about the hole on the screen, also under a language prefix, and about other rounds', () => {
+  it('is silent about the hole on the screen, and speaks once the player leaves it', () => {
     start(8).failed('nett');
-    start(3, 'wolf', 'Wolf-valget', 'g2').failed('nett');
     const { rerender } = render(<UnsavedChoiceNotice gameId="g1" />);
     expect(screen.queryByRole('alert')).toBeNull();
     path.current = '/games/g1/scorecard';
     rerender(<UnsavedChoiceNotice gameId="g1" />);
     expect(screen.getByRole('alert')).toHaveTextContent('Hull 8');
-    expect(screen.queryByText(/Hull 3/)).toBeNull();
+  });
+
+  it('a split cup day: hole 9 fails after the player is on hole 10 in the other half', () => {
+    path.current = '/games/g2/holes/10';
+    start(9, 'longest_drive', 'Lengste drive').failed('nett');
+    render(<UnsavedChoiceNotice gameId="g2" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Hull 9: Lengste drive ble ikke lagret.');
+    expect(screen.getByRole('link', { name: 'Gå til hull 9' })).toHaveAttribute('href', '/games/g1/holes/9');
+    fireEvent.click(screen.getByRole('button', { name: 'Lukk varselet om hull 9' }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('«Lukk» removes the notice for that hole only', () => {
