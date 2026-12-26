@@ -51,6 +51,7 @@ function Form({ label, pendingLabel }: { label: string; pendingLabel: string }) 
   const router = useRouter();
   const t = useTranslations('profile.deleteAccount');
   const [unsent, setUnsent] = useState(0);
+  const [offline, setOffline] = useState(false);
   const [sending, setSending] = useState(false);
   const [isPending, startTransition] = useTransition();
   // A ref, not `isPending`: a second tap can land before the re-render.
@@ -63,14 +64,26 @@ function Form({ label, pendingLabel }: { label: string; pendingLabel: string }) 
       onSubmit={(event) => {
         event.preventDefault();
         if (submitting.current) return;
+        // The deletion needs the server. Before the question about the strokes.
+        setOffline(!navigator.onLine);
+        if (!navigator.onLine) return;
         submitting.current = true;
         setSending(true);
         void (async () => {
           let cleanup: typeof import('@/lib/sync/localDataCleanup') | null = null;
+          // A tap that takes the player away is a no from that moment. Next
+          // keeps this page on the screen until the next one is fetched.
+          let gone = false;
+          const leave = (e: Event) => {
+            gone ||= e.type !== 'click' || (e.target instanceof Element && e.target.closest('a[href]') !== null);
+          };
+          document.addEventListener('click', leave, true);
+          window.addEventListener('popstate', leave);
+          window.addEventListener('pagehide', leave);
           try {
             cleanup = await import('@/lib/sync/localDataCleanup');
             const left = unsent > 0 ? 0 : await cleanup.unsentAfterDrainBrowser();
-            if (left > 0) {
+            if (left > 0 && !gone) {
               setUnsent(left);
               setSending(false);
               submitting.current = false;
@@ -78,10 +91,16 @@ function Form({ label, pendingLabel }: { label: string; pendingLabel: string }) 
             }
           } catch (error) {
             console.error('[DeleteAccountForm] drain before deletion failed', error);
+          } finally {
+            document.removeEventListener('click', leave, true);
+            window.removeEventListener('popstate', leave);
+            window.removeEventListener('pagehide', leave);
           }
-          // The player went back while the strokes were sent: that is a no.
-          if (!formRef.current) return;
           setSending(false);
+          if (gone || !formRef.current) {
+            submitting.current = false;
+            return;
+          }
           startTransition(async () => {
             let result: Awaited<ReturnType<typeof deleteOwnAccount>>;
             try {
@@ -109,9 +128,9 @@ function Form({ label, pendingLabel }: { label: string; pendingLabel: string }) 
         })();
       }}
     >
-      {unsent > 0 && (
+      {(offline || unsent > 0) && (
         <div className="mb-3">
-          <Banner tone="warning">{t('unsent', { count: unsent })}</Banner>
+          <Banner tone="warning">{offline ? t('offline') : t('unsent', { count: unsent })}</Banner>
         </div>
       )}
       <Button

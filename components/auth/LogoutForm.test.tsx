@@ -124,6 +124,17 @@ describe('LogoutForm', () => {
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
   });
 
+  it('the browser froze the page during a logout and shows it again: the button works', async () => {
+    unsentAfterDrainBrowser.mockResolvedValue(0);
+    await press('Logg ut');
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('button', { name: 'Logger ut …' })).toBeDisabled();
+    await act(async () => void window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false })));
+    expect(screen.getByRole('button', { name: 'Logger ut …' })).toBeDisabled();
+    await act(async () => void window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })));
+    expect(screen.getByRole('button', { name: 'Logg ut' })).toBeEnabled();
+  });
+
   it('the question is gone when the player comes back to the page', async () => {
     unsentAfterDrainBrowser.mockResolvedValue(2);
     await press('Logg ut');
