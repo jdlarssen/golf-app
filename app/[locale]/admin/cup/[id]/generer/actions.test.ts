@@ -128,6 +128,7 @@ vi.mock('@/lib/supabase/admin', () => ({
             eq: () => ({
               eq: async () => ({
                 data: adminExistingGamesError ? null : adminExistingGameRows,
+                count: adminExistingGamesError ? null : adminExistingGameRows.length,
                 error: adminExistingGamesError,
               }),
             }),
@@ -253,6 +254,7 @@ function plan(): PlannedMatch[] {
 const baseInput = () => ({
   tournamentId: 'cup-1',
   matches: plan(),
+  expectedExisting: 0,
 });
 
 const draftCup = {
@@ -674,6 +676,23 @@ describe('createCupMatchesFromPlan — the players on the list', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('another organiser made matches first: matches_changed, nothing written, and the page is read again', async () => {
+    adminExistingGameRows = Array.from({ length: 4 }, (_, i) => ({ id: `g${i}`, source_game_id: null }));
+    readyToWrite();
+    const { createCupMatchesFromPlan } = await import('./actions');
+    expect(await createCupMatchesFromPlan(baseInput())).toEqual({ error: 'matches_changed' });
+    noGamesWritten();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('the matches cannot be counted: insert_failed, nothing written', async () => {
+    adminExistingGamesError = { message: 'boom' };
+    readyToWrite();
+    const { createCupMatchesFromPlan } = await import('./actions');
+    expect(await createCupMatchesFromPlan(baseInput())).toEqual({ error: 'insert_failed' });
+    noGamesWritten();
+  });
+
   it('the list cannot be read: insert_failed, nothing written', async () => {
     adminParticipantsError = { message: 'boom' };
     readyToWrite();
@@ -796,6 +815,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
     await expect(
       createCupMatchesFromPlan({
         tournamentId: 'cup-1',
+        expectedExisting: 0,
         matches: bundle,
       }),
     ).rejects.toBeInstanceOf(RedirectError);
@@ -872,6 +892,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
     await expect(
       createCupMatchesFromPlan({
         tournamentId: 'cup-1',
+        expectedExisting: 0,
         matches: [match],
       }),
     ).rejects.toBeInstanceOf(RedirectError);
@@ -941,7 +962,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
     const { createCupMatchesFromPlan } = await import('./actions');
 
     await expect(
-      createCupMatchesFromPlan({ tournamentId: 'cup-1', matches: [match] }),
+      createCupMatchesFromPlan({ tournamentId: 'cup-1', expectedExisting: 0, matches: [match] }),
     ).rejects.toBeInstanceOf(RedirectError);
 
     const row = insertedRows('games')[0];
@@ -973,7 +994,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
     const { createCupMatchesFromPlan } = await import('./actions');
 
     await expect(
-      createCupMatchesFromPlan({ tournamentId: 'cup-1', matches: [match] }),
+      createCupMatchesFromPlan({ tournamentId: 'cup-1', expectedExisting: 0, matches: [match] }),
     ).rejects.toBeInstanceOf(RedirectError);
 
     const row = insertedRows('games')[0];
@@ -1008,6 +1029,7 @@ describe('createCupMatchesFromPlan — splittet cup-dag to-pass insert (#1441)',
     await expect(
       createCupMatchesFromPlan({
         tournamentId: 'cup-1',
+        expectedExisting: 0,
         matches: [match],
       }),
     ).rejects.toBeInstanceOf(RedirectError);
@@ -1046,6 +1068,7 @@ describe('createCupMatchesFromPlan — ordinære preset-matcher beholder dagens 
     await expect(
       createCupMatchesFromPlan({
         tournamentId: 'cup-1',
+        expectedExisting: 0,
         matches: [match],
       }),
     ).rejects.toBeInstanceOf(RedirectError);
@@ -1074,6 +1097,7 @@ describe('createCupMatchesFromPlan — team_strokes_override-validering (#1441, 
     expect(
       await createCupMatchesFromPlan({
         tournamentId: 'cup-1',
+        expectedExisting: 0,
         matches: [match],
       }),
     ).toEqual({ error: 'invalid_team_strokes_override' });
@@ -1098,6 +1122,7 @@ describe('createCupMatchesFromPlan — team_strokes_override-validering (#1441, 
     expect(
       await createCupMatchesFromPlan({
         tournamentId: 'cup-1',
+        expectedExisting: 0,
         matches: [match],
       }),
     ).toEqual({ error: 'invalid_team_strokes_override' });
@@ -1119,6 +1144,7 @@ describe('createCupMatchesFromPlan — team_strokes_override-validering (#1441, 
     expect(
       await createCupMatchesFromPlan({
         tournamentId: 'cup-1',
+        expectedExisting: 0,
         matches: [match],
       }),
     ).toEqual({ error: 'invalid_team_strokes_override' });
@@ -1155,6 +1181,7 @@ describe('createCupMatchesFromPlan — scheduled_tee_off_at / cup-start (#1441 o
     await expect(
       createCupMatchesFromPlan({
         tournamentId: 'cup-1',
+        expectedExisting: 0,
         matches: bundle,
       }),
     ).rejects.toBeInstanceOf(RedirectError);
@@ -1231,6 +1258,7 @@ describe('createCupMatchesFromPlan — ugyldig sourceId (#1441, D3)', () => {
     expect(
       await createCupMatchesFromPlan({
         tournamentId: 'cup-1',
+        expectedExisting: 0,
         matches: [match],
       }),
     ).toEqual({ error: 'invalid_source_match' });
@@ -1280,6 +1308,7 @@ describe('createCupMatchesFromPlan — rollback dekker pass 2 (#1441, D3/#675)',
     expect(
       await createCupMatchesFromPlan({
         tournamentId: 'cup-1',
+        expectedExisting: 0,
         matches,
       }),
     ).toEqual({ error: 'insert_failed' });
@@ -1400,6 +1429,7 @@ describe('createCupMatchesFromPlan — personlig-cup-taket teller avledede match
     expect(
       await createCupMatchesFromPlan({
         tournamentId: 'cup-1',
+        expectedExisting: 0,
         matches,
       }),
     ).toEqual({ error: 'too_many_matches' });
@@ -1446,7 +1476,7 @@ describe('createCupMatchesFromPlan — cap-vakta feiler lukket ved lesefeil (#18
     adminExistingPlayersError = { message: 'boom' };
 
     const { createCupMatchesFromPlan } = await import('./actions');
-    expect(await createCupMatchesFromPlan(baseInput())).toEqual({
+    expect(await createCupMatchesFromPlan({ ...baseInput(), expectedExisting: 1 })).toEqual({
       error: 'insert_failed',
     });
     expect(

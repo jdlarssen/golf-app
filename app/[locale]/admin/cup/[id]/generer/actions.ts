@@ -34,6 +34,8 @@ import type { CupBatchError, CupBatchMatch } from '@/lib/cup/insertCupMatches';
 export type CupBatchInput = {
   tournamentId: string;
   matches: CupBatchMatch[];
+  /** How many matches the page showed the cup has. */
+  expectedExisting: number;
 };
 
 /**
@@ -43,7 +45,7 @@ export type CupBatchInput = {
 export async function createCupMatchesFromPlan(
   input: CupBatchInput,
 ): Promise<CupBatchError> {
-  const { tournamentId, matches } = input;
+  const { tournamentId, matches, expectedExisting } = input;
 
   const supabase = await getServerClient();
   // #524/#526: klubb-cup styres av klubb-admin (eller global admin); personlig
@@ -54,10 +56,16 @@ export async function createCupMatchesFromPlan(
     tournamentId,
   );
 
-  const outcome = await generateCupMatchesCore(supabase, { tournamentId, userId, isAdmin, matches });
+  const outcome = await generateCupMatchesCore(supabase, {
+    tournamentId,
+    userId,
+    isAdmin,
+    matches,
+    expectedExisting,
+  });
   if ('error' in outcome) {
-    // The wizard is drawn from an older list, so the answer brings the new one.
-    if (outcome.error === 'not_members') refresh();
+    // The wizard is drawn from an older cup, so the answer brings the new one.
+    if (outcome.error === 'not_members' || outcome.error === 'matches_changed') refresh();
     return outcome;
   }
   const { groupId } = outcome;
