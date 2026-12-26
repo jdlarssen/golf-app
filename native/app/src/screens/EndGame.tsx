@@ -65,6 +65,7 @@ import { GameLoadFailed } from '../components/GameLoadFailed';
 import { ChevronIcon, HakeIcon, LaasIcon } from '../components/icons/Icons';
 import { kickerHeader } from '../components/KickerHeader';
 import { PageTitle } from '../components/PageTitle';
+import { MissingChoicesNotice } from '../components/MissingChoicesNotice';
 import { TeeShotOrganizerNoticeLive } from '../components/TeeShotOrganizerNotice';
 import { teamNameOf } from '../lib/teamDisplay';
 import { fetchSideClaimsForFinish, finishCupRound, finishRound, type FinishClaim } from '../data/endGame';
@@ -684,6 +685,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
             />
           </View>
         ) : null}
+        <MissingChoicesNotice bundle={bundle} userId={userId} />
 
         {allIn ? (
           <View

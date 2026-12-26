@@ -1684,6 +1684,7 @@ async function PultBody({
         matchesNote={endGameReadiness(counts) === 'ready' ? await matchesFinishNote(game.id) : null}
         result={resultPlace(game)}
         gameId={game.id}
+        gameMode={game.game_mode}
         lockGameIds={lockScopeGameIds(game)}
         endAction={endGame.bind(null, game.id)}
         sideTournament={{
