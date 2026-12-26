@@ -18,7 +18,11 @@ export function startStateOf({
 }: Pick<GameBundle, 'game' | 'players' | 'sourceRound'>): StartState | null {
   if (game.status !== 'scheduled') return null;
   if (finishedCupBlocksPlay(game.cupStatus)) return 'cup_finished';
-  const stopped = withdrawalStop({ ...game, isRoundCard: game.isRoundCard === true, roster: players }, game.cupStatus);
+  const stopped = withdrawalStop(
+    { ...game, isRoundCard: game.isRoundCard === true, roster: players },
+    game.cupStatus,
+    sourceRound?.status,
+  );
   if (stopped) return stopped;
   if (!sourceRound || !isNotStartedCupMatch(sourceRound.status)) return null;
   return decidedByWithdrawal({ ...sourceRound, tournamentId: game.tournamentId }) ? null : 'waits_for_round';

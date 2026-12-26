@@ -144,6 +144,17 @@ describe('what a game is to its round', () => {
     expect(await scheduledDoors(games([fourball]).client, 'back-9')).toMatchObject(doors);
   });
 
+  it('the round the four-ball reads is finished: the choice is gone (#3174)', async () => {
+    const row = (user_id: string, team_number: number, withdrawn_at: string | null = null) => ({ user_id, team_number, withdrawn_at });
+    const fourball = {
+      ...BACK, status: 'scheduled', tournaments: { status: 'active' }, game_mode: 'fourball_matchplay', mode_config: { team_size: 2 },
+      game_players: [row('per', 1), row('ola', 1), row('nina', 2, '2026-12-20T10:00:00Z'), row('jon', 2)],
+    };
+    const doors = (status: string) => scheduledDoors(games([{ ...HOST, status }, fourball]).client, 'back-9');
+    expect((await doors('active')).closed).toBe('play_on_pending');
+    expect((await doors('finished')).closed).toBe('decided_by_withdrawal');
+  });
+
   // Nina withdrew before the start. The best ball is decided and never starts, so
   // the other match on it is started on its own.
   it('a match whose round a withdrawal decided: started on its own, and its time follows the round', async () => {
