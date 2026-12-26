@@ -31,6 +31,7 @@ import {
   type PlayerRow,
   type TeeBoxRow,
 } from '../../../../lib/games/gameBundleRows';
+import { syncPeople, type SyncPerson } from '../../../../lib/sync/refusedStrokes';
 import { currentDeviceUserId, supabase } from '../supabase';
 import { deleteCacheEntry, getCacheEntry, getDb, putCacheEntry, withTxn } from './db';
 import { GameNotFoundError } from './gameNotFound';
@@ -399,6 +400,11 @@ export interface GameBundle {
    */
   sourceGameName?: string | null;
   /**
+   * Spillerne på kortet slagene føres i, når spillet er en avledet kamp. Varslene om slag
+   * gjelder kortet, og det kan ha flere spillere enn kampen. `null` som for navnet.
+   */
+  sourcePeople?: SyncPerson[] | null;
+  /**
    * #2749: når arrangøren huket av spilleren selv som betalt (`game_players.paid_at`
    * på egen rad), eller `null`. Hentes for seg, så `PLAYER_SELECT` (delt med
    * cup-tavla) står urørt. Valgfri av samme grunn som `teeRatings`.
@@ -469,7 +475,7 @@ export function toBundle(
   players: PlayerRow[],
   related: Pick<
     GameBundle,
-    'segmentSibling' | 'sourceGameName' | 'myPaidAt' | 'cupSideAwards' | 'roundMatches'
+    'segmentSibling' | 'sourceGameName' | 'sourcePeople' | 'myPaidAt' | 'cupSideAwards' | 'roundMatches'
   >,
 ): GameBundle {
   return {
@@ -624,7 +630,7 @@ export async function fetchGameBundle(
 async function fetchRelated(
   game: GameRow,
   signal: AbortSignal | undefined,
-): Promise<Pick<GameBundle, 'segmentSibling' | 'sourceGameName'>> {
+): Promise<Pick<GameBundle, 'segmentSibling' | 'sourceGameName' | 'sourcePeople'>> {
   const candidate = isSegmentSiblingCandidate({
     holeRange: holeRangeForGame(game),
     sourceGameId: game.source_game_id,
@@ -632,7 +638,7 @@ async function fetchRelated(
   });
   return {
     segmentSibling: candidate ? await fetchSegmentSibling(game.id) : null,
-    sourceGameName: game.source_game_id ? await fetchGameName(game.source_game_id, signal) : null,
+    ...(game.source_game_id ? await fetchSourceCard(game.source_game_id, signal) : { sourceGameName: null, sourcePeople: null }),
   };
 }
 
@@ -691,11 +697,33 @@ async function fetchCupSideAwards(
   return toCupSideAwards(data ?? []);
 }
 
-async function fetchGameName(gameId: string, signal: AbortSignal | undefined): Promise<string | null> {
-  let query = supabase.from('games').select('name').eq('id', gameId);
+type SourceCardRow = {
+  name: string;
+  status: string;
+  game_players: (Pick<PlayerRow, 'user_id' | 'submitted_at' | 'withdrawn_at'> & {
+    users: { name: string | null; nickname: string | null } | null;
+  })[];
+};
+
+/** Navnet på kortet en avledet kamp leser slagene fra, og spillerne på det. */
+async function fetchSourceCard(
+  gameId: string,
+  signal: AbortSignal | undefined,
+): Promise<Pick<GameBundle, 'sourceGameName' | 'sourcePeople'>> {
+  let query = supabase
+    .from('games')
+    .select('name, status, game_players(user_id, submitted_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname))')
+    .eq('id', gameId);
   if (signal) query = query.abortSignal(signal);
-  const { data } = await query.maybeSingle<{ name: string }>();
-  return data?.name ?? null;
+  const { data } = await query.maybeSingle<SourceCardRow>();
+  if (!data) return { sourceGameName: null, sourcePeople: null };
+  return {
+    sourceGameName: data.name,
+    sourcePeople: syncPeople(
+      data.game_players.map(({ users, ...row }) => ({ ...row, name: users?.name, nickname: users?.nickname })),
+      data.status,
+    ),
+  };
 }
 
 /**
