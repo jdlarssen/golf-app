@@ -78,6 +78,12 @@ export function ScheduledWaitingRoom({
   const [selectedFlight, setSelectedFlight] = useState<number | null>(
     currentFlightNumber,
   );
+  // The organiser can move the player while the card is open.
+  const [followedFlight, setFollowedFlight] = useState(currentFlightNumber);
+  if (followedFlight !== currentFlightNumber) {
+    setFollowedFlight(currentFlightNumber);
+    setSelectedFlight(currentFlightNumber);
+  }
 
   // Tick every 30s to update countdown text. 30s is precise enough for
   // a ballpark "starter om X min/t" label; `GameStartListener` flips the
