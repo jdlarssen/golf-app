@@ -2271,6 +2271,51 @@ describe('GameForm — one part of «Rediger spill» (#2322)', () => {
   });
 });
 
+describe('GameForm — a round that cup matches read (#3174)', () => {
+  // The players part is not on the page then, so what it lacks can not be put right here.
+  it.each([
+    [true, 'saves without judging the players'],
+    [false, 'an ordinary game still waits for its players'],
+  ])('playersLocked=%s: %s', (playersLocked) => {
+    render(
+      <GameForm
+        courses={COURSES}
+        players={EIGHT_PLAYERS}
+        initialValues={{
+          name: 'Bakre ni',
+          course_id: 'course-1',
+          tee_box_id: 'tee-1',
+          scheduled_tee_off_at: FUTURE_TEE_OFF,
+          game_mode: 'best_ball',
+          lock_game_mode: true,
+          players: [
+            { user_id: 'u0', team_number: 1, flight_number: 1 },
+            { user_id: 'u1', team_number: 1, flight_number: 1 },
+            { user_id: 'u2', team_number: 2, flight_number: 1 },
+          ],
+        }}
+        mode={{ kind: 'edit-scheduled', gameId: 'game-1', updateAction: async () => {} }}
+        view="navn-og-tid"
+        editNav={{
+          baseHref: '/games/game-1/rediger',
+          deleteHref: '/games/game-1/slett',
+          startlistHref: '/admin/games/game-1/startlista',
+          playersHref: '/games/game-1/spillere',
+          startBlock: null,
+          playersLocked,
+          flightCount: 1,
+          title: 'Bakre ni',
+          statusLabel: 'Planlagt',
+        }}
+      />,
+    );
+    const save = screen.getByRole('button', { name: /lagre endringer/i });
+    if (playersLocked) expect(save).toBeEnabled();
+    else expect(save).toBeDisabled();
+    expect(document.getElementById('publish-missing') === null).toBe(playersLocked);
+  });
+});
+
 describe('GameForm — a passed tee-off in another part (#2322)', () => {
   it('«Bane» says why the save is grey and links to «Navn og tid»', () => {
     render(
