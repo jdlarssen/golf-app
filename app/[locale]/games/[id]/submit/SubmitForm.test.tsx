@@ -84,6 +84,15 @@ beforeEach(() => {
 });
 
 describe('SubmitForm', () => {
+  it('spørsmålet før et kort med tomme hull sier hva de betyr for matchen (#3174)', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    setQueue([]);
+    render(<SubmitForm submitAction={vi.fn()} missingHoles={1} blockingGameIds={['g1']} matchNote="Matchen kan bli stående." />);
+    fireEvent.submit(screen.getByTestId('submit-scorecard').closest('form')!);
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/ikke spilt\.\n\nMatchen kan bli stående\.$/));
+    confirm.mockRestore();
+  });
+
   it('låser «Lever» til køen er lest, og for et køet slag i denne runden, men ikke for en urelatert runde', () => {
     const props = {
       submitAction: vi.fn(),

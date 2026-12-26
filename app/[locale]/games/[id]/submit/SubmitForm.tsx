@@ -15,6 +15,8 @@ import { TEE_SHOT_SHORT_BOX_ID } from '@/components/games/TeeShotShortBox';
 type Props = {
   submitAction: (formData: FormData) => void | Promise<void>;
   missingHoles: number;
+  /** #3174: what a missing hole means for the match, for a card in a cup. */
+  matchNote?: string;
   /**
    * Every game this delivery can freeze: this round, plus a split-cup front9
    * sibling round when the player is delivering a back9 host (#1466). Queued
@@ -101,6 +103,7 @@ type Props = {
 export function SubmitForm({
   submitAction,
   missingHoles,
+  matchNote,
   blockingGameIds,
   alsoFor = [],
   deliveredUserIds,
@@ -195,7 +198,7 @@ export function SubmitForm({
         if (missingHoles === 0) return;
         const msg = `${t('confirmBase')}\n\n${t('confirmMissing', {
           count: missingHoles,
-        })}`;
+        })}${matchNote ? `\n\n${matchNote}` : ''}`;
         if (!window.confirm(msg)) {
           event.preventDefault();
         }
