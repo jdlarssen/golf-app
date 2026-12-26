@@ -148,6 +148,7 @@ const CONFLICTS: ReadonlySet<string> = new Set([
   'game_not_found',
   'game_locked',
   'no_team_slot',
+  'cup_roster_locked',
   'proposal_not_found',
   'course_not_found',
   'hole_count_locked',

@@ -153,8 +153,8 @@ describe('an invitation to a round in a cup (#3174)', () => {
     invitations = [
       { id: 'i-cup', token: CUP_TOKEN, email: EMAIL, game_id: CUP, invited_by: INVITER, accepted_at: null, expires_at: future },
     ];
-    expect(await open(CUP_TOKEN)).toEqual({ status: 'no_game' });
-    expect(await open(CUP_TOKEN)).toEqual({ status: 'no_game' });
+    expect(await open(CUP_TOKEN)).toEqual({ status: 'no_game', inCup: true });
+    expect(await open(CUP_TOKEN)).toEqual({ status: 'no_game', inCup: true });
     expect(roster).toEqual([]);
     expect(notified).not.toHaveBeenCalled();
     expect(invitationFor(CUP).accepted_at).not.toBeNull();

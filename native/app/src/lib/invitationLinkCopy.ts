@@ -10,6 +10,9 @@ export const INVITATION_LINK_TEXT = {
   opening: 'Åpner invitasjonen …',
   /** Nesten ordrett `onboarding.inviteNoticeGameStarted`, uten innloggingen: her er du logget inn. */
   started: 'Runden du ble invitert til, har allerede startet, så du står ikke på lista. Si fra til den som inviterte deg.',
+  /** Ordrett `onboarding.inviteNoticeCupRound`. */
+  cupRound:
+    'Runden du ble invitert til, hører til en cup. Spillerne settes i cupen, så du står ikke på lista. Si fra til den som inviterte deg.',
   noGame: 'Invitasjonen gjelder ingen runde du kan åpne nå. Spør den som inviterte deg.',
   otherAccount:
     'Invitasjonen er sendt til en annen e-postadresse enn den du er logget inn med. Logg inn med den adressen, så finner du runden.',

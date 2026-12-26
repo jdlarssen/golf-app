@@ -160,7 +160,9 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
           setView({ ...view, offer: 'locked' });
           return;
         case 'signup_closed':
+          // Svaret sier ikke hvorfor. Det gjør siden (`closure`).
           setView({ ...view, offer: 'closed' });
+          void load();
           return;
         case 'use_web':
           setView({ ...view, offer: 'web' });
@@ -199,6 +201,9 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
   const onTeamAnswered = useCallback(() => void load(), [load]);
   // #2840 del 3: lagsiden. Ligger den under, går «Se laget» tilbake dit.
   const openTeam = useCallback(() => openOrReturn(navigation, 'TeamPage', { shortId }), [navigation, shortId]);
+
+  // #3174: en runde i en cup tar ingen spillere, så forespørselen kan aldri godtas.
+  const setInCup = view?.closure?.reason === 'cup';
 
   const scroll = [styles.scroll, { backgroundColor: colors.bg, paddingBottom: bottomInset + 20 }];
 
@@ -403,7 +408,9 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
             <Text style={[styles.sentTitle, { color: colors.text }]} testID="round-invite-sent">
               {ROUND_INVITE_TEXT.sentTitle}
             </Text>
-            <Text style={[styles.body, { color: colors.text }]}>{ROUND_INVITE_TEXT.sentBody}</Text>
+            <Text style={[styles.body, { color: colors.text }]}>
+              {setInCup ? ROUND_INVITE_TEXT.closedCup : ROUND_INVITE_TEXT.sentBody}
+            </Text>
             {view.canCancelRequest ? (
               <Tap
                 accessibilityRole="button"
@@ -431,7 +438,7 @@ export function RoundInvite({ navigation, route }: ScreenProps<'RoundInvite'>) {
           </>
         ) : (
           <Text style={[styles.body, { color: colors.text }]}>
-            {offer === 'closed' ? ROUND_INVITE_TEXT.closed : ROUND_INVITE_TEXT.locked}
+            {offer !== 'closed' ? ROUND_INVITE_TEXT.locked : setInCup ? ROUND_INVITE_TEXT.closedCup : ROUND_INVITE_TEXT.closed}
           </Text>
         )}
       </View>

@@ -36,6 +36,7 @@ describe('nettsidens ordlyd', () => {
     ['messageLabel', ROUND_INVITE_TEXT.messageLabel, web.messageLabel],
     ['messagePlaceholder', ROUND_INVITE_TEXT.messagePlaceholder, web.messagePlaceholder],
     ['closed', ROUND_INVITE_TEXT.closed, web.signupsClosedBanner],
+    ['closedCup', ROUND_INVITE_TEXT.closedCup, web.signupsClosedCupBanner],
     ['locked', ROUND_INVITE_TEXT.locked, web.errors.game_locked],
     ['notFound', ROUND_INVITE_TEXT.notFound, web.errors.game_not_found],
     ['wrongMode', ROUND_INVITE_TEXT.wrongMode, web.errors.wrong_mode],
