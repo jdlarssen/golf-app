@@ -7,8 +7,8 @@ vi.mock('@/components/sync/QueueGatedSubmitButton', () => ({ QueueGatedSubmitBut
 
 import { CupActionsSection } from './CupActionsSection';
 
-/** #3174: the points of a match that never started are gone for good when the cup is finished. */
-describe('matches that never started, before the cup is finished', () => {
+/** #3174: the points of a match that has not started are gone for good when the cup is finished. */
+describe('matches that have not started, before the cup is finished', () => {
   const show = async (status: 'active' | 'finished', unstartedMatches: string[]) =>
     render(
       await CupActionsSection({
@@ -27,7 +27,8 @@ describe('matches that never started, before the cup is finished', () => {
     );
 
   it.each([
-    ['names them', 'active', ['Singel 3', 'Singel 4'], 'Disse matchene startet aldri og gir ingen poeng: Singel 3, Singel 4. Skal de telle, må du starte dem først.'],
+    ['names them', 'active', ['Singel 3', 'Singel 4'], 'Ikke startet ennå: Singel 3, Singel 4. Avslutter du cupen nå, gir matchene ingen poeng.'],
+    ['names the only one', 'active', ['Singel 3'], 'Ikke startet ennå: Singel 3. Avslutter du cupen nå, gir matchen ingen poeng.'],
     ['says nothing when all have started', 'active', [], null],
     ['says nothing in a finished cup', 'finished', ['Singel 3'], null],
   ] as const)('%s', async (_what, status, matches, text) => {
