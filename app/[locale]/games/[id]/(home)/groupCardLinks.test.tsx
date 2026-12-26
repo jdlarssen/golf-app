@@ -19,6 +19,7 @@ vi.mock('./gameContext', () => ({
     }),
   }),
 }));
+vi.mock('@/lib/games/readCreatorStartBlock', () => ({ readCreatorStartBlock: async () => null }));
 vi.mock('./LiveFollowControl', () => ({ LiveFollowControl: () => <i data-testid="live-follow" /> }));
 vi.mock('./FinishGameCard', () => ({ FinishGameCard: () => null }));
 vi.mock('./ScheduledActionsCard', () => ({ ScheduledActionsCard: () => null }));
@@ -66,7 +67,7 @@ describe('the links to a ranking on the game page', () => {
   ])('an organiser who does not play, on %s being played', async (_what, over, hrefs, live) => {
     const { container, queryByTestId } = render(
       await OrganiserGameView({
-        id: 'g1', game: game('active', over) as never, locale: 'no', spectateToken: null, embed: { compact: false, height: 400 }, doors: { start: true, time: true },
+        id: 'g1', game: game('active', over) as never, locale: 'no', spectateToken: null, embed: { compact: false, height: 400 }, doors: { start: true, time: true, cupFinished: false },
         ceremonyOpen: false, errorBanner: null, statusBanner: null,
       }),
     );
@@ -90,5 +91,19 @@ describe('«Start runden nå» on the game page', () => {
     } as never);
     const { queryByTestId } = render(await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({}) } as never));
     expect(queryByTestId('start-scheduled-game') !== null).toBe(start);
+  });
+
+  it.each([
+    ['finished', false],
+    ['active', true],
+  ])('an organiser who does not play, in a cup that is %s: the button is there: %s, or the reason is', async (cup, start) => {
+    admin.games = [{ data: { source_game_id: null, tournaments: { status: cup } }, error: null }];
+    vi.mocked(getGameWithPlayers).mockResolvedValue({
+      game: game('scheduled', { created_by: 'me', tournament_id: 'cup' }), players: [{ ...me, user_id: 'kari', submitted_at: null }],
+    } as never);
+    const { queryByTestId } = render(await GameHomePage({ params: Promise.resolve({ id: 'g1', locale: 'no' }), searchParams: Promise.resolve({}) } as never)
+      .then((page: { type: (p: object) => Promise<React.ReactElement>; props: object }) => page.type(page.props)));
+    expect(queryByTestId('start-scheduled-game') !== null).toBe(start);
+    expect(queryByTestId('cup-finished-banner')?.textContent ?? null).toBe(start ? null : 'Cupen ble avsluttet før kampen var spilt.');
   });
 });

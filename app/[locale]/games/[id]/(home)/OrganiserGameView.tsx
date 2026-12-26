@@ -8,6 +8,7 @@ import { localizeGameName } from '@/lib/games/autoGameName';
 import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { Banner } from '@/components/ui/Banner';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { Card } from '@/components/ui/Card';
 import { Kicker } from '@/components/ui/Kicker';
@@ -169,6 +170,11 @@ export async function OrganiserGameView({
           {/* Self-gates on status: draft and scheduled get edit/delete,
               scheduled and active «Styr spillere», scheduled the start. */}
           {startBlockNotice}
+          {game.status === 'scheduled' && doors.cupFinished && (
+            <Banner tone="warning" testId="cup-finished-banner">
+              {t('startBlockedCupFinished')}
+            </Banner>
+          )}
           <CreatorControls gameId={id} status={game.status} hasTeeOff={game.scheduled_tee_off_at != null} game={game} doors={doors} />
 
           <Suspense fallback={null}>
