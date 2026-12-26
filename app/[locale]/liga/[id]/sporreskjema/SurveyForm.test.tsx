@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 const action = vi.hoisted(() => vi.fn());
 vi.mock('./actions', () => ({ submitLeagueSurveyAction: action }));
 const replace = vi.hoisted(() => vi.fn());
+const gate = vi.fn();
 vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ replace }) }));
 
 import { LEAGUE_SURVEY } from '@/lib/league/survey';
@@ -44,6 +45,9 @@ beforeEach(() => {
   cleanup();
   action.mockReset().mockResolvedValue('saved');
   replace.mockReset();
+  // The page asks the sign-in gate when a send gets no answer: here, no net.
+  gate.mockReset().mockRejectedValue(new TypeError('Load failed'));
+  vi.stubGlobal('fetch', gate);
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   window.sessionStorage.clear();
   window.history.replaceState(null, '', `/liga/${LEAGUE}/sporreskjema`);
@@ -148,8 +152,17 @@ describe('SurveyForm', () => {
     expect(status()[0]).toBe('Spørsmål 12 av 12');
   });
 
-  it('signed out: says so, points to the sign-in, and keeps the answers', async () => {
-    action.mockResolvedValueOnce('signed_out');
+  it.each([
+    ['the action says it', () => action.mockResolvedValueOnce('signed_out')],
+    [
+      'the sign-in gate stops the call',
+      () => {
+        action.mockRejectedValueOnce(new Error('An unexpected response was received from the server.'));
+        gate.mockResolvedValueOnce({ type: 'opaqueredirect' });
+      },
+    ],
+  ])('signed out (%s): says so, points to the sign-in, and keeps the answers', async (_name, setUp) => {
+    setUp();
     render(<Form />);
     goToQuestion(LAST);
     forward();
@@ -180,6 +193,13 @@ describe('SurveyForm', () => {
   it.each([
     ['the server could not save', () => action.mockResolvedValueOnce('failed')],
     ['the connection dropped', () => action.mockRejectedValueOnce(new TypeError('Load failed'))],
+    [
+      'the call failed for a player who is signed in',
+      () => {
+        action.mockRejectedValueOnce(new Error('An unexpected response was received from the server.'));
+        gate.mockResolvedValueOnce({ type: 'basic' });
+      },
+    ],
   ])('keeps the answers when %s, and sends the same ones again', async (_name, fail) => {
     fail();
     render(<Form />);

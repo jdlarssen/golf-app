@@ -19,6 +19,17 @@ import { useSurveyDraft } from './useSurveyDraft';
 const { questions } = LEAGUE_SURVEY;
 
 /**
+ * Why the call never got an answer. A player who is signed out is stopped by
+ * the sign-in gate (`proxy.ts`), before the action can say so. Asking for this
+ * same page tells the two apart: the gate redirects, a lost connection throws.
+ */
+const whyNoAnswer = () =>
+  fetch(window.location.href, { method: 'HEAD', redirect: 'manual' }).then(
+    (page) => (page.type === 'opaqueredirect' ? 'signed_out' : 'failed') as 'signed_out' | 'failed',
+    () => 'failed' as const,
+  );
+
+/**
  * #3044: the questionnaire, one question at a time (the owner's choice 25.12),
  * with how many questions and about how many minutes are left. `useSurveyDraft`
  * keeps the answers until they are sent, through «Tilbake», a reload and a
@@ -75,7 +86,7 @@ export function SurveyForm({
     setFailure(null);
     startTransition(async () => {
       // A dropped connection rejects the call; the answers stay in the form.
-      const result = await submitLeagueSurveyAction(leagueId, answers).catch(() => 'failed' as const);
+      const result = await submitLeagueSurveyAction(leagueId, answers).catch(whyNoAnswer);
       if (result === 'saved' || result === 'already_answered') {
         // Not in the transition: the form must stand still before the history moves.
         draft.finish();
