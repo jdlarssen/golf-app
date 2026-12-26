@@ -109,6 +109,7 @@ describe('/games/[id]/trekk-fra before the start', () => {
     ['open signup', {}, {}, true],
     ['the signup is closed', { signups_closed_at: '2026-01-01T10:00:00Z' }, {}, false],
     ['the deadline has passed', { signup_deadline: '2026-01-01T10:00:00Z' }, {}, false],
+    ['a scorecard from a deleted cup (#3174)', { is_round_card: true }, {}, false],
     ['a draft has no team page', { status: 'draft' }, {}, false],
     ["the captain's own request is closed", {}, { marksRequest: false }, false],
   ])('a captain with a team that said yes, %s: points at the team page: %s', async (_label, over, own, canEditTeam) => {
@@ -116,6 +117,7 @@ describe('/games/[id]/trekk-fra before the start', () => {
     captainMock.mockResolvedValue({ ...CAPTAIN, blocked: true, ...own });
     await show();
     expect(noticeProps).toHaveBeenCalledWith({ shortId: 'abc12345', canEditTeam });
+    expect(serverMock.__fromCalls.find((c) => c.method === 'select')?.args[0]).toContain('is_round_card');
     expect(screen.queryByTestId('withdraw-form')).toBeNull();
   });
 });
