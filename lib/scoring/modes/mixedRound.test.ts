@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildMixedRoundConfig,
+  MIXED_ROUND_READY_SETUPS,
   type MixedRoundConfig,
   type MixedRoundPart,
 } from '@/lib/games/mixedRound';
@@ -165,6 +166,48 @@ describe('the worked example', () => {
       points: { selma: 0, aksel: 0, tuva: 0, even: 0 },
     });
     expect(result.parts[0].points).toStrictEqual({ selma: 1, aksel: 1, tuva: 0, even: 0 });
+  });
+});
+
+describe('the ready setup 3 × 6', () => {
+  it('gives the points of each part to the right players', () => {
+    const { parts } = MIXED_ROUND_READY_SETUPS.three_by_six;
+    const result = play(parts, {
+      // Best ball, 1+2 against 3+4
+      1: won(1, 2),
+      2: won(3),
+      3: LEVEL,
+      // All against all: two on the lowest is level
+      4: won(3),
+      5: won(1, 2),
+      6: won(4),
+      // Best ball, 1+3 against 2+4
+      7: won(1, 3),
+      8: won(2),
+      9: LEVEL,
+      // Singles, 1 against 4 and 2 against 3
+      10: won(1, 3),
+      11: won(2),
+      12: won(4),
+      // Best ball, 1+4 against 2+3
+      13: won(4),
+      14: won(2, 3),
+      15: won(1),
+      // All against all
+      16: won(2),
+      17: LEVEL,
+      18: won(1),
+    });
+    expect(result.parts.map((part) => NAMES.map((name) => part.points[name]))).toStrictEqual([
+      [1, 1, 1, 1],
+      [0, 0, 1, 1],
+      [1, 1, 1, 1],
+      [1, 1, 1, 1],
+      [2, 1, 1, 2],
+      [1, 1, 0, 0],
+    ]);
+    expect(pointsOf(result)).toStrictEqual([6, 5, 5, 6]);
+    expect(result.holesCounted).toBe(18);
   });
 });
 
@@ -489,7 +532,7 @@ describe('when a player withdraws', () => {
       expect(pointsOf(result)).toStrictEqual([1, 1, 0, 0]);
     });
 
-    it('a whole single out: that match gives nothing, and the other goes on', () => {
+    it('a whole single out: that match gives nothing, the other goes on, and its hole is counted', () => {
       const result = play(
         around(singles(1, 9)),
         { 1: [3, 4, null, null] },
@@ -497,7 +540,7 @@ describe('when a player withdraws', () => {
       );
       expect(pointsOf(result)).toStrictEqual([1, 0, 0, 0]);
       expect(holeOf(result, 1).matches[1].contest).toStrictEqual({ status: 'none' });
-      expect(result.holesCounted).toBe(0);
+      expect(result.holesCounted).toBe(1);
     });
 
     it('one player left gets nothing', () => {
@@ -508,6 +551,7 @@ describe('when a player withdraws', () => {
       );
       expect(pointsOf(result)).toStrictEqual([0, 0, 0, 0]);
       expect(holeOf(result, 1).matches[0].contest).toStrictEqual({ status: 'none' });
+      expect(result.holesCounted).toBe(0);
     });
   });
 

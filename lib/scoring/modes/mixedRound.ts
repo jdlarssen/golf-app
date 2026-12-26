@@ -99,7 +99,10 @@ export interface MixedRoundResult {
   parts: MixedRoundPartLine[];
   /** By place, the withdrawn players last. */
   players: MixedRoundPlayerLine[];
-  /** How many holes are won or level in every match: «after 12 holes». */
+  /**
+   * «After 12 holes»: how many holes have no open match, and one or more that is
+   * won or level.
+   */
   holesCounted: number;
 }
 
@@ -405,7 +408,8 @@ function placedPlayers(
 }
 
 function isCounted({ matches }: MixedRoundHoleLine): boolean {
-  return matches.every(({ contest }) => contest.status === 'won' || contest.status === 'tied');
+  const statuses = matches.map(({ contest }) => contest.status);
+  return !statuses.includes('open') && statuses.some((status) => status !== 'none');
 }
 
 function tieRuleOf(part: MixedRoundPart): 'none' | 'half' | 'carry' {
