@@ -48,7 +48,7 @@ export const WITHDRAW_TEXT = {
   cancelButton: 'Avbryt',
   selfNote: 'Arrangøren ser trekket på cupsiden med en gang.',
   sharedRoundNote:
-    'Når den andre singelen i gruppa har startet, kan best ballen ikke spilles. Det gjelder også om du angrer trekket.',
+    'Når den andre singelen i gruppa har startet, kan ikke best ball-matchen spilles. Det hjelper ikke å angre trekket.',
   undoHeading: 'Angre trekket for {name}?',
   undoBody:
     'Kampene som ennå ikke har startet spilles som normalt igjen. Har tee-tiden passert, starter de i løpet av et minutt.',
@@ -154,8 +154,8 @@ export const FINISH_TEXT = {
   sideAwardsHint: 'Registrer alle sidepoeng før du kan avslutte cupen: {awards}',
   notSubmitted:
     'Noen kamper mangler leverte scorekort: {matches}. Du kan avslutte cupen likevel. Slagene til dem som ikke har levert, teller fortsatt.',
-  unstarted: 'Ikke startet ennå: {matches}. Avslutter du cupen nå, gir {count, plural, one {kampen} other {kampene}} ingen poeng.',
-  unstartedMany: '{count} kamper er ikke startet ennå. Avslutter du cupen nå, gir de ingen poeng.',
+  unstarted: 'Ikke startet ennå: {matches}. Avslutter du cupen nå, gir {count, plural, one {matchen} other {matchene}} ingen poeng.',
+  unstartedMany: '{count} matcher er ikke startet ennå. Avslutter du cupen nå, gir de ingen poeng.',
   anywayButton: 'Avslutt likevel',
   anywayPending: 'Avslutter …',
   failed:

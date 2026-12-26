@@ -145,7 +145,7 @@ describe('CupWithdrawConfirm: best ballen singlene leser slagene fra', () => {
     const ctx = context('active');
     loadCupWithdrawalContext.mockResolvedValue({ ...ctx, pending: [{ ...ctx.pending[0], stopsSharedRound }] });
     render(await CupWithdrawConfirm({ tournamentId: 'cup-1', userId: 'p1', variant: 'admin' }));
-    expect(screen.queryByText(/best ballen ikke spilles/) !== null).toBe(stopsSharedRound);
+    expect(screen.queryByText(/ikke best ball-matchen spilles/) !== null).toBe(stopsSharedRound);
   });
 });
 
