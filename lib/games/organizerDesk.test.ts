@@ -248,7 +248,7 @@ describe('flightProgress', () => {
 
   const cases: Case[] = [
     {
-      name: 'singles matchplay, begge sider i flight 1 (cup-oppsett) → én flight-gruppe',
+      name: 'singles matchplay, begge sider i flight 1 → én flight-gruppe',
       mode: 'singles_matchplay',
       segment: FRONT9,
       players: [

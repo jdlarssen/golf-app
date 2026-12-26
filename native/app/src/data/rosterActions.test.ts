@@ -301,7 +301,7 @@ describe('rosterActions', () => {
     });
 
     it.each<[number, Record<string, unknown>, string]>([
-      [409, { error: 'game_locked' }, 'roster-locked'],
+      [409, { error: 'game_locked' }, 'game-locked'],
       [409, { error: 'game_full' }, 'roster-full'],
       [409, { error: 'invite_not_allowed' }, 'rls-denied'],
       [403, { error: 'forbidden' }, 'rls-denied'],
@@ -401,15 +401,18 @@ describe('rosterActions', () => {
       });
     });
 
-    it.each([['active'], ['finished']])(
-      'nekter å legge til i et %s spill, og spør ikke ruta',
-      async (status: string) => {
+    it.each([
+      ['active', 'game-locked'],
+      ['finished', 'game-finished'],
+    ])(
+      'nekter å legge til i et %s spill (%s), og spør ikke ruta',
+      async (status, reason) => {
         const { queryStub, routeFrom, supabase } = mocks();
         routeFrom({ games: [queryStub(gameRow(status))] });
 
         expect(await actions().addPlayerToGame(GAME, MATE_PLAYER)).toEqual({
           ok: false,
-          reason: 'roster-locked',
+          reason,
         });
         expect(supabase.from).toHaveBeenCalledTimes(1);
         expect(mockFetch).not.toHaveBeenCalled();
@@ -449,6 +452,23 @@ describe('rosterActions', () => {
       expect(stepArgs(del, 'select')).toEqual([['user_id']]);
     });
 
+    it('sier at runden er i gang når en minicup startet i mellomtiden (0282)', async () => {
+      const { queryStub, routeFrom } = mocks();
+      const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+      routeFrom({
+        games: [queryStub(gameRow('scheduled'))],
+        game_players: [
+          queryStub({ data: null, error: { code: 'P0001', message: 'mini_cup_roster_locked' } }),
+        ],
+      });
+
+      expect(await actions().removePlayerFromGame(GAME, MATE)).toMatchObject({
+        ok: false,
+        reason: 'game-locked',
+      });
+      logged.mockRestore();
+    });
+
     it('leser 0 rader som suksess når raden ER borte', async () => {
       const { queryStub, routeFrom } = mocks();
       routeFrom({
@@ -466,10 +486,28 @@ describe('rosterActions', () => {
       });
     });
 
+    // #3199: arrangøren får 0 rader når runden startet i mellomtiden (0251), og i
+    // et format uten frafall rådes hen ikke til å trekke spilleren.
+    it.each([
+      ['best_ball', 'roster-locked'],
+      ['mini_cup', 'game-locked'],
+    ])('0 rader fordi runden startet i mellomtiden (%s) → %s', async (mode, reason) => {
+      const { queryStub, routeFrom } = mocks();
+      routeFrom({
+        games: [queryStub(gameRow('scheduled', mode)), queryStub(gameRow('active', mode))],
+        game_players: [
+          queryStub(ZERO_ROWS),
+          queryStub({ data: { user_id: MATE }, error: null }),
+        ],
+      });
+
+      expect(await actions().removePlayerFromGame(GAME, MATE)).toEqual({ ok: false, reason });
+    });
+
     it('leser 0 rader som FEIL når raden fortsatt står der', async () => {
       const { queryStub, routeFrom } = mocks();
       routeFrom({
-        games: [queryStub(gameRow('draft'))],
+        games: [queryStub(gameRow('draft')), queryStub(gameRow('draft'))],
         game_players: [
           queryStub(ZERO_ROWS),
           queryStub({ data: { user_id: MATE }, error: null }),
@@ -496,14 +534,16 @@ describe('rosterActions', () => {
       },
     );
 
-    it('nekter fjerning i en aktiv runde — der trekkes spilleren i stedet', async () => {
+    it.each([
+      ['active', 'stableford', 'roster-locked'], // der trekkes spilleren i stedet
+      ['active', 'mini_cup', 'game-locked'],
+      ['finished', 'stableford', 'game-finished'],
+      ['finished', 'mini_cup', 'game-finished'],
+    ])('nekter fjerning i en runde som er %s (%s) → %s', async (status, mode, reason) => {
       const { queryStub, routeFrom, supabase } = mocks();
-      routeFrom({ games: [queryStub(gameRow('active'))] });
+      routeFrom({ games: [queryStub(gameRow(status, mode))] });
 
-      expect(await actions().removePlayerFromGame(GAME, MATE)).toEqual({
-        ok: false,
-        reason: 'roster-locked',
-      });
+      expect(await actions().removePlayerFromGame(GAME, MATE)).toEqual({ ok: false, reason });
       expect(supabase.from).toHaveBeenCalledTimes(1);
     });
   });
@@ -1330,7 +1370,7 @@ describe('setPlayerTeeGender', () => {
     const { queryStub, routeFrom, supabase } = mocks();
     routeFrom({ games: [queryStub(gameRow('active'))] });
 
-    expect(await actions().setPlayerTeeGender(GAME, MATE, 'D', ALL)).toEqual({ ok: false, reason: 'roster-locked' });
+    expect(await actions().setPlayerTeeGender(GAME, MATE, 'D', ALL)).toEqual({ ok: false, reason: 'game-locked' });
     expect(supabase.from).toHaveBeenCalledTimes(1);
   });
 
@@ -1448,7 +1488,7 @@ describe('setPlayerTee', () => {
     const { routeFrom, supabase } = mocks();
     routeFrom({ games: [queryStubOf(gameRow('active', 'stableford', null, null, ROUND_TEE))] });
 
-    expect(await actions().setPlayerTee(GAME, MATE, 'tee-red')).toEqual({ ok: false, reason: 'roster-locked' });
+    expect(await actions().setPlayerTee(GAME, MATE, 'tee-red')).toEqual({ ok: false, reason: 'game-locked' });
     expect(supabase.from).toHaveBeenCalledTimes(1);
   });
 

@@ -54,6 +54,7 @@ type StrokeRule =
   | { kind: 'gross_option'; field: GrossField }
   | { kind: 'patsome_fourball' }
   | { kind: 'wolf' }
+  | { kind: 'per_match' }
   | { kind: 'raw' };
 
 /**
@@ -94,6 +95,12 @@ function strokeRuleFor(mode: GameMode): StrokeRule {
     case 'chapman_matchplay':
     case 'gruesome_matchplay':
       return { kind: 'raw' };
+    // Minicup (#3199): the strokes follow the match a hole belongs to, so no
+    // single number holds for 18 holes. A view that shows them per hole reads
+    // `miniCupStrokesOnHole` (`modes/miniCup.ts`), which gives null on the
+    // finals until both semifinals are decided.
+    case 'mini_cup':
+      return { kind: 'per_match' };
     default: {
       // At runtime an unknown mode (older app binary, seed before deploy)
       // keeps the raw number.
@@ -129,13 +136,16 @@ function strokeRuleFor(mode: GameMode): StrokeRule {
  * hull 1–6 — lag-slagene på hull 7–18 regnes i patsome-grenene. Den generiske
  * «Hull for hull»-drilldownen og CSV-eksporten kaller hjelperen via
  * `bestBallBoardInput`, og siden #2217 når bare best ball dem (rått tall).
+ *
+ * `null` in a minicup (#3199): no single number holds for the round. A view
+ * then shows no strokes and no net, never the full playing handicap.
  */
 export function playerStrokeHandicap(
   mode: GameMode,
   config: GameModeConfig,
   courseHandicap: number,
   rawCourseHandicap?: number | null,
-): number {
+): number | null {
   const rule = strokeRuleFor(mode);
   switch (rule.kind) {
     case 'allowance':
@@ -156,6 +166,8 @@ export function playerStrokeHandicap(
       );
     case 'wolf':
       return config.kind === 'wolf' && config.wolf_scoring === 'gross' ? 0 : courseHandicap;
+    case 'per_match':
+      return null;
     case 'raw':
       return courseHandicap;
   }
@@ -270,14 +282,14 @@ export function matchStrokeField(
  * With `par_strokes` (#2941) the field adds each player's difference in par
  * and the lowest then plays off zero (`withParDifference`); the bare numbers
  * carry no tees and give no par strokes. Every other mode returns
- * {@link playerStrokeHandicap}.
+ * {@link playerStrokeHandicap}, `null` in a minicup included.
  */
 export function matchStrokeHandicap(
   mode: GameMode,
   config: GameModeConfig,
   player: MatchStrokePlayer,
   match: MatchStrokeInput,
-): number {
+): number | null {
   const ch = player.courseHandicap ?? 0;
   if (!isDifferenceMatch(mode)) {
     return playerStrokeHandicap(mode, config, ch, player.rawCourseHandicap);

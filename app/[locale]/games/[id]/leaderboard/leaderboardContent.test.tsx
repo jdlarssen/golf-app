@@ -1,0 +1,104 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import noMessages from '@/messages/no.json';
+import type { GameMode } from '@/lib/scoring/modes/types';
+import { getGameWithPlayers, type GameForHole } from '@/lib/games/getGameWithPlayers';
+
+/**
+ * #3199: which board a format gets when no branch above has returned. Best ball
+ * is the only one drawn there; a format without a board says so. The real
+ * boards have their own suites, so the best-ball view is a stub here.
+ */
+
+vi.mock('@/lib/games/getGameWithPlayers', () => ({ getGameWithPlayers: vi.fn() }));
+vi.mock('@/lib/supabase/selectAllRows', () => ({
+  selectAllRowsResult: async () => ({ data: [], error: null }),
+}));
+vi.mock('./leaderboardContext', () => {
+  const query: Record<string, unknown> = {};
+  for (const m of ['select', 'eq', 'order', 'returns']) query[m] = () => query;
+  query.maybeSingle = async () => ({ data: { name: 'Byneset' }, error: null });
+  query.then = (done: (v: unknown) => unknown) => done({ data: [], error: null });
+  return {
+    getResultReadClient: async () => ({ from: () => query }),
+    fetchSideWinners: async () => [],
+    buildPrizeAwards: async () => [],
+  };
+});
+vi.mock('./State4View', () => ({ State4View: () => <div data-testid="best-ball-board" /> }));
+
+import { renderLeaderboardContent } from './leaderboardContent';
+
+async function board(game_mode: string) {
+  const game: GameForHole = {
+    id: 'g1',
+    name: 'Lørdagsrunden',
+    status: 'finished',
+    created_by: 'creator-1',
+    tournament_id: null,
+    league_round_id: null,
+    group_id: null,
+    course_id: 'c1',
+    tee_box_id: 't1',
+    tee_box: {
+      name: 'Gul',
+      slope_mens: 130,
+      course_rating_mens: 71,
+      par_total_mens: 72,
+      slope_ladies: null,
+      course_rating_ladies: null,
+      par_total_ladies: null,
+      slope_juniors: null,
+      course_rating_juniors: null,
+      par_total_juniors: null,
+    },
+    // The database can hold a format this build does not know.
+    game_mode: game_mode as GameMode,
+    mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 },
+    score_visibility: 'live',
+    require_peer_approval: false,
+    scheduled_tee_off_at: null,
+    side_tournament_enabled: false,
+    side_ld_count: 0,
+    side_ctp_count: 0,
+    side_disabled_categories: null,
+    foursomes_side1_tee_starter_user_id: null,
+    foursomes_side2_tee_starter_user_id: null,
+    round_report: null,
+    entry_fee_kr: 0,
+    payment_link: null,
+    hole_from: 1,
+    hole_to: 18,
+    source_game_id: null,
+  };
+  vi.mocked(getGameWithPlayers).mockResolvedValue({ game, players: [] });
+  render(
+    <>
+      {await renderLeaderboardContent({
+        gameId: 'g1',
+        game,
+        mode: 'netto',
+        backHref: '/games/g1',
+        supabase: {} as never,
+        includeReactions: false,
+        viewerUserId: 'u1',
+      })}
+    </>,
+  );
+}
+
+describe('renderLeaderboardContent — the last branch', () => {
+  it.each(['mini_cup', 'a_format_from_a_newer_release'])('%s: says it has no board, never best ball', async (mode) => {
+    await board(mode);
+    expect(screen.getByTestId('unknown-format-view')).toHaveTextContent(
+      noMessages.leaderboard.common.unknownFormat,
+    );
+    expect(screen.queryByTestId('best-ball-board')).toBeNull();
+  });
+
+  it('best ball is still drawn there', async () => {
+    await board('best_ball');
+    expect(screen.getByTestId('best-ball-board')).toBeInTheDocument();
+    expect(screen.queryByTestId('unknown-format-view')).toBeNull();
+  });
+});

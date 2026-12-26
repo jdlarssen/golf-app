@@ -14,12 +14,14 @@
 // på siden etterpå: da går appen til Hjem, som nettsiden gjør. Beholdes raden
 // (det myke trekket under runden), blir spilleren stående, og trukket-banneret
 // med «Angre trekk» tar over.
-import { useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../Tap';
 import { withdrawSelf } from '../../data/withdrawSelf';
 import { CUP_TEXT } from '../../lib/cupCopy';
 import { queueGuardText, queueSyncingLabel } from '../../lib/teeShotsCopy';
+import { useNotice } from '../../lib/useNotice';
 import { isQueueBlocked, useQueueGate } from '../../lib/useQueueGate';
 import type { PlayerWithdrawKind } from '../../lib/playerWithdraw';
 import {
@@ -42,7 +44,8 @@ export function PlayerWithdraw({
   /** Spillet slagene lagres under: vertsspillet for en avledet cup-kamp. */
   scoresGameId?: string;
   gameName: string;
-  kind: PlayerWithdrawKind;
+  /** `null`: nothing to withdraw from here. Only «too late» still stands (#3199). */
+  kind: PlayerWithdrawKind | null;
   onChanged: () => Promise<void>;
   onLeft: () => void;
   /** `kind: 'cup'`: åpner cupens egen skjerm. */
@@ -50,13 +53,15 @@ export function PlayerWithdraw({
 }) {
   const { ui, colors } = useTheme();
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useNotice(kind === null ? 'locked' : 'open');
+  // Avslaget er et svar på trykket, ikke noe å møte når spilleren kommer tilbake.
+  useFocusEffect(useCallback(() => setNotice(null), [setNotice]));
   // K11-2a (#3042): trekket låser spillerens kort og tar fra telefonen retten
   // til å føre for makkerne. Et slag i telefonens kø for runden avvises etterpå
   // og er tapt, så lenka venter til køen er tom. Cup-lenka åpner bare cupens
   // egen skjerm, som har sin egen sperre.
   const { counts: queueCountsFor, confirmClear } = useQueueGate(
-    kind === 'cup' ? [] : [...new Set([gameId, scoresGameId ?? gameId])],
+    kind === 'cup' || kind === null ? [] : [...new Set([gameId, scoresGameId ?? gameId])],
   );
   const queue = queueCountsFor();
   const queueBlocked = isQueueBlocked(queue);
@@ -73,7 +78,10 @@ export function PlayerWithdraw({
       }
       const result = await withdrawSelf(gameId);
       if (!result.ok) {
-        setNotice(describePlayerWithdrawFailure(result.reason));
+        setNotice(
+          describePlayerWithdrawFailure(result.reason),
+          result.reason === 'game_locked' ? ['locked'] : undefined,
+        );
       } else if (!result.kept) {
         // Påmeldingen er slettet: ingen side å bli på. Svaret avgjør, ikke
         // `kind` fra da lenka ble tegnet: runden kan ha startet imens.
@@ -98,6 +106,15 @@ export function PlayerWithdraw({
     );
   };
 
+  const noticeLine = notice ? (
+    <Text style={ui.error} testID="player-withdraw-notice">
+      {notice.text}
+    </Text>
+  ) : null;
+  if (kind === null) {
+    return notice?.states ? <View style={styles.wrap}>{noticeLine}</View> : null;
+  }
+
   return (
     <View style={styles.wrap}>
       <Tap
@@ -120,11 +137,7 @@ export function PlayerWithdraw({
           {queueGuardText(queue)}
         </Text>
       ) : null}
-      {notice ? (
-        <Text style={ui.error} testID="player-withdraw-notice">
-          {notice}
-        </Text>
-      ) : null}
+      {noticeLine}
     </View>
   );
 }

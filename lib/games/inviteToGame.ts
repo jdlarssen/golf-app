@@ -5,6 +5,7 @@ import type { Database } from '@/lib/database.types';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { gameInviteExpiresAtFromNow } from '@/lib/auth/inviteExpiry';
 import { isDisposableEmailDomain } from '@/lib/auth/disposableEmail';
+import { isMiniCupRosterLocked } from '@/lib/games/miniCupGuard';
 import { getInviteEligibleIds } from '@/lib/games/inviteEligibility';
 import { findForeignGuestIds } from '@/lib/games/guestOwnership';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
@@ -300,7 +301,7 @@ export async function addExistingPlayerToGameCore(params: {
     inviterUserId,
     recipientUserId,
   });
-  if (!written.ok) return { ok: false, reason: 'db_players' };
+  if (!written.ok) return written;
   return { ok: true, alreadyOnRoster: written.duplicate };
 }
 
@@ -373,7 +374,7 @@ async function addExistingUser(args: {
     inviterUserId,
     recipientUserId,
   });
-  if (!written.ok) return { ok: false, reason: 'db_players' };
+  if (!written.ok) return written;
   return { ok: true, kind: 'added', email };
 }
 
@@ -416,7 +417,9 @@ async function writeExistingUser(args: {
   gameId: string;
   inviterUserId: string;
   recipientUserId: string;
-}): Promise<{ ok: true; duplicate: boolean } | { ok: false }> {
+}): Promise<
+  { ok: true; duplicate: boolean } | { ok: false; reason: 'game_locked' | 'db_players' }
+> {
   const { client, gameId, inviterUserId, recipientUserId } = args;
 
   // #2209: the invitee's tee category from the profile, clamped to the tee.
@@ -442,7 +445,8 @@ async function writeExistingUser(args: {
 
   if (insertError && !duplicate) {
     console.error('[inviteToGameCore] existing-user insert failed', insertError);
-    return { ok: false };
+    // #3199: the minicup started after the caller read the status.
+    return { ok: false, reason: isMiniCupRosterLocked(insertError) ? 'game_locked' : 'db_players' };
   }
 
   if (!duplicate && recipientUserId !== inviterUserId) {

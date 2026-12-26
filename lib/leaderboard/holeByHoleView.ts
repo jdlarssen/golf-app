@@ -44,6 +44,8 @@ export function hasHoleByHoleView(gameMode: GameMode, modeConfig: GameModeConfig
     case 'florida_scramble':
     case 'shamble':
     case 'patsome':
+    // Two matches at a time, so the round-wide table has no place for it (#3199).
+    case 'mini_cup':
       return false;
     default: {
       // At runtime an unknown mode (older app binary, seed before deploy)

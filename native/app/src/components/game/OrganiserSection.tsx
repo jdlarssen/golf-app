@@ -96,6 +96,7 @@ import { withdrawSelf } from '../../data/withdrawSelf';
 import { displayName } from '../../lib/display';
 import { describeAddGuestRowsFailure, GUEST_FORM } from '../../lib/guestCopy';
 import { queueGuardText, queueSyncingLabel } from '../../lib/teeShotsCopy';
+import { useNotice } from '../../lib/useNotice';
 import { isQueueBlocked, useQueueGate } from '../../lib/useQueueGate';
 import { scoresGameId } from '../../lib/segmentRound';
 import {
@@ -107,6 +108,7 @@ import {
   INVITE_BY_EMAIL,
   REOPEN_SCORECARD,
   reopenConfirmBody,
+  ROSTER_FAILURE_STATUS,
   START_ROUND_CONFIRM,
   WITHDRAW_SELF,
 } from '../../lib/rosterCopy';
@@ -150,6 +152,9 @@ function confirmThen(
   ]);
 }
 
+/** Runden er startet eller ferdig: her kan ingen legges til. */
+const STARTED = ['active', 'finished'];
+
 export function OrganiserSection({
   bundle,
   userId,
@@ -172,16 +177,20 @@ export function OrganiserSection({
   onOpenPayments: () => void;
 }) {
   const { colors, ui } = useTheme();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useNotice(bundle.game.status);
   const [busy, setBusy] = useState(false);
   // K11-2a (#3042): et trekk låser kort. Et slag i telefonens kø for et slikt kort
   // avvises etterpå og er tapt, så knappene venter til det er sendt. «Trekk meg»
   // venter på hele runden: trekket tar fra telefonen retten til å føre for
   // makkerne. «Trekk» på en annen spiller venter bare på den spillerens slag.
   // En avledet cup-kamp lagrer slagene under vertsspillet (`scoresGameId`).
-  const { counts: queueCountsFor, confirmClear } = useQueueGate([
-    ...new Set([bundle.game.id, scoresGameId(bundle.game)]),
-  ]);
+  // Uten en slik knapp leses ikke køen (#3199).
+  const canWithdraw =
+    bundle.game.status === 'active' &&
+    supportsWithdrawal(cardModeOf(bundle.game.gameMode as GameMode, bundle.game.modeConfig));
+  const { counts: queueCountsFor, confirmClear } = useQueueGate(
+    canWithdraw ? [...new Set([bundle.game.id, scoresGameId(bundle.game)])] : [],
+  );
   const [picking, setPicking] = useState(false);
   const [candidates, setCandidates] = useState<RosterCandidate[] | null>(null);
   const [candidatesFailed, setCandidatesFailed] = useState(false);
@@ -248,11 +257,8 @@ export function OrganiserSection({
       setNotice(null);
       try {
         const result = await write();
-        setNotice(
-          result.ok
-            ? (successNotice ?? null)
-            : describeRosterFailure(result.reason),
-        );
+        if (result.ok) setNotice(successNotice ?? null);
+        else setNotice(describeRosterFailure(result.reason), ROSTER_FAILURE_STATUS[result.reason]);
       } catch {
         setNotice(describeRosterFailure('db'));
       } finally {
@@ -260,7 +266,7 @@ export function OrganiserSection({
         setBusy(false);
       }
     },
-    [onChanged],
+    [onChanged, setNotice],
   );
 
   /**
@@ -283,7 +289,7 @@ export function OrganiserSection({
       await onChanged();
       setBusy(false);
     }
-  }, [game.id, onChanged]);
+  }, [game.id, onChanged, setNotice]);
 
   /**
    * «Trekk meg» — arrangøren trekker seg selv (#1917).
@@ -304,14 +310,20 @@ export function OrganiserSection({
     try {
       if (!(await confirmClear())) return;
       const result = await withdrawSelf(game.id);
-      setNotice(result.ok ? null : describeSelfWithdrawFailure(result.reason));
+      if (!result.ok) {
+        const locked = result.reason === 'game_locked';
+        setNotice(
+          describeSelfWithdrawFailure(result.reason),
+          locked ? ROSTER_FAILURE_STATUS['not-active'] : undefined,
+        );
+      }
     } catch {
       setNotice(describeSelfWithdrawFailure('withdraw_failed'));
     } finally {
       await onChanged();
       setBusy(false);
     }
-  }, [confirmClear, game.id, onChanged]);
+  }, [confirmClear, game.id, onChanged, setNotice]);
 
   /** K11-2a: arrangøren trekker en spiller, men aldri over et slag i køen for kortet. */
   const withdrawOther = useCallback(
@@ -343,7 +355,7 @@ export function OrganiserSection({
         setNotice(describeInviteSuccess(result.kind, inviteEmail.trim()));
         setInviteEmail('');
       } else {
-        setNotice(describeInviteFailure(result.reason));
+        setNotice(describeInviteFailure(result.reason), result.reason === 'game_locked' ? STARTED : undefined);
       }
     } catch {
       setNotice(describeInviteFailure('invite_failed'));
@@ -351,7 +363,7 @@ export function OrganiserSection({
       await onChanged();
       setBusy(false);
     }
-  }, [game.id, inviteEmail, onChanged]);
+  }, [game.id, inviteEmail, onChanged, setNotice]);
 
   /**
    * «+ Gjest» (#3097): `GuestForm` har laget gjesten, og her skrives raden i
@@ -368,7 +380,12 @@ export function OrganiserSection({
         const result = await addGuestRows(game.id, [
           { userId: guest.id, teamNumber: null, flightNumber: null, tee: guest.tee },
         ]);
-        if (!result.ok) return describeAddGuestRowsFailure(result.reason);
+        if (!result.ok) {
+          const text = describeAddGuestRowsFailure(result.reason);
+          // Skjemaet går bort når runden er startet, og setningen med det (#3199).
+          if (result.reason === 'game_locked') setNotice(text, STARTED);
+          return text;
+        }
         setGuestOpen(false);
         return null;
       } catch {
@@ -378,7 +395,7 @@ export function OrganiserSection({
         setBusy(false);
       }
     },
-    [game.id, onChanged],
+    [game.id, onChanged, setNotice],
   );
 
   const openPicker = useCallback(() => {
@@ -397,7 +414,13 @@ export function OrganiserSection({
   // Utkast har ingen roster å drifte, og et ferdig spill er lesevisning —
   // avslutningen er alt gjort, og gjenåpning er admin-only på nettsiden.
   // Ingen seksjon der.
-  if (!scheduled && !active) return null;
+  // Et avslag som sier hvorfor, står likevel (#3199).
+  const noticeLine = notice ? (
+    <Text style={ui.muted} testID="organiser-notice">
+      {notice.text}
+    </Text>
+  ) : null;
+  if (!scheduled && !active) return notice?.states ? noticeLine : null;
   const selfQueue = queueCountsFor();
   const selfQueueSyncing = selfQueue != null && isQueueBlocked(selfQueue);
 
@@ -442,7 +465,6 @@ export function OrganiserSection({
     activeCount,
     activeTeamPlayers.flatMap((p) => (p.flight_number == null ? [] : [p.flight_number])),
   );
-  const canWithdraw = active && supportsWithdrawal(cardModeOf(mode, game.modeConfig));
   // Cup-runder avsluttes fra nettsiden: cup-flyten eier de avledede kampene og
   // demper per-spill-varslene. `finishRound` avviser dem uansett — men en knapp
   // som garantert svarer «nei» er verre enn en setning som sier hvor det gjøres.
@@ -557,7 +579,8 @@ export function OrganiserSection({
             if (player.teamNumber != null && modeRequiresTeamNumber(mode, teamSize)) {
               subtitle.push({ key: 'team', text: teamNameOf(game)(player.teamNumber) });
             }
-            if (player.flightNumber != null) {
+            // I en cup er tallet 1 for alle gruppene (#3199).
+            if (player.flightNumber != null && !isCupGame) {
               subtitle.push({ key: 'flight', text: TEAMS_TEXT.flightLabel(player.flightNumber) });
             }
             if (player.withdrawnAt != null) subtitle.push({ key: 'withdrawn', text: 'Trukket' });
@@ -956,11 +979,7 @@ export function OrganiserSection({
         </Tap>
       ) : null}
 
-      {notice ? (
-        <Text style={ui.muted} testID="organiser-notice">
-          {notice}
-        </Text>
-      ) : null}
+      {noticeLine}
     </View>
   );
 }

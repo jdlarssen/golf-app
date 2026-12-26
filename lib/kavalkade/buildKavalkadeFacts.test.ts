@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { HoleScore } from '@/lib/stats/achievements';
+import type { GameMode } from '@/lib/scoring/modes/types';
 import type { ResultSummary } from '@/lib/scoring/resultSummary';
 import { KAVALKADE_CUTOFF, KAVALKADE_YEAR } from './release';
 import {
@@ -697,6 +698,54 @@ describe('formtoppen', () => {
       brutto: { start: 90, now: 108, best: 72 },
       netto: { start: 80, now: 98, best: 62 },
     });
+  });
+
+  it('takes no netto from a minicup: the strokes belong to the matches (#3199)', () => {
+    const rounds = [
+      game({
+        playedAt: new Date('2026-04-01T08:00:00Z'),
+        players: [player(ME, { holes: flatRound(5), courseHandicap: 10 })], // 90 / 80
+      }),
+      game({
+        gameMode: 'mini_cup',
+        playedAt: new Date('2026-05-01T08:00:00Z'),
+        players: [player(ME, { holes: flatRound(4), courseHandicap: 10 })], // 72, no netto
+      }),
+      game({
+        playedAt: new Date('2026-06-01T08:00:00Z'),
+        players: [player(ME, { holes: flatRound(6), courseHandicap: 10 })], // 108 / 98
+      }),
+    ];
+    expect(build(rounds).personal?.formPeak.season).toEqual({
+      brutto: { start: 90, now: 108, best: 72 },
+      netto: { start: 80, now: 98, best: 80 },
+    });
+  });
+
+  // Every GameMode, so a new format fails here until it is placed.
+  // 'own' = own ball: brutto and netto. 'team' = one ball for the team: no round
+  // of the player's own.
+  const FORMATS: Record<Exclude<GameMode, 'mini_cup'>, 'own' | 'team'> = {
+    best_ball: 'own', stableford: 'own', modified_stableford: 'own', singles_matchplay: 'own',
+    solo_strokeplay: 'own', fourball_matchplay: 'own', wolf: 'own', nassau: 'own', skins: 'own',
+    bingo_bango_bongo: 'own', nines: 'own', round_robin: 'own', acey_deucey: 'own', shamble: 'own',
+    texas_scramble: 'team', ambrose: 'team', florida_scramble: 'team', foursomes_matchplay: 'team',
+    greensome_matchplay: 'team', chapman_matchplay: 'team', gruesome_matchplay: 'team', patsome: 'team',
+  };
+
+  it.each(Object.entries(FORMATS))('%s gives the netto it always gave (%s ball)', (mode, ball) => {
+    const rounds = [5, 4, 6].map((strokes, i) =>
+      game({
+        gameMode: mode as GameMode,
+        playedAt: new Date(`2026-0${i + 4}-01T08:00:00Z`),
+        players: [player(ME, { holes: flatRound(strokes), courseHandicap: 10 })],
+      }),
+    );
+    expect(build(rounds).personal?.formPeak.season ?? null).toEqual(
+      ball === 'own'
+        ? { brutto: { start: 90, now: 108, best: 72 }, netto: { start: 80, now: 98, best: 62 } }
+        : null,
+    );
   });
 
   it('keeps the earliest window when two stretches are equally good', () => {

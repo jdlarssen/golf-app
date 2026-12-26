@@ -19,6 +19,7 @@
  */
 
 import { isSoloFormat, type GameMode } from '@/lib/scoring/modes/types';
+import { rotationSlotRange } from './assignRotationSlots';
 import { isMatchplayMode } from './matchplaySides';
 import { allowedTeamSizes, splitIntoTeams } from './teamFormatLimits';
 
@@ -87,6 +88,51 @@ export function expectedTeamSize(
     return size;
   }
   return DEFAULT_TEAM_SIZE;
+}
+
+/**
+ * Whether the player plays alone in this round, so a screen shows no team (#3199).
+ * `team_number` does not say it: Wolf, Round Robin and a minicup keep a slot or a
+ * seat there. A cup's round card is stroke play on paper, but its players stand
+ * on their cup team (`lib/cup/insertCupMatches.ts`).
+ */
+export function playsWithoutTeam(game: {
+  game_mode: GameMode;
+  mode_config: unknown;
+  is_round_card?: boolean;
+}): boolean {
+  const teamSize = expectedTeamSize(game.mode_config as { team_size?: number } | null);
+  return !game.is_round_card && isSoloFormat(game.game_mode, teamSize);
+}
+
+type CupMark = { tournament_id?: string | null; is_round_card?: boolean };
+
+/**
+ * Whether the round belongs to a cup, so no screen shows its flight (#3199). The
+ * cup stores every player in flight 1, whatever group they play in
+ * (`insertCupMatches`). A singles match made by hand has the side there instead.
+ */
+export function cupStoresOneFlight(game: CupMark): boolean {
+  return game.tournament_id != null || game.is_round_card === true;
+}
+
+/**
+ * Whether `flight_number` is a group on the course, so a screen can call it a
+ * flight (#3199). Elsewhere the column copies the rotation slot, the side or the
+ * team, to satisfy the CHECK that a team has a flight, and a cup stores 1 for
+ * everyone (`cupStoresOneFlight`).
+ *
+ * Three older places ask which number a start time follows, and answer with
+ * `flightIsFreeGrouping`, plus best ball: `startGroupFor` (flightTeeTimes.ts),
+ * the ticket on the game page, and `gameTicket.ts` in the app. They count Round
+ * Robin in, where the four go out as one group, and do not look at the cup.
+ */
+export function flightIsGroup(
+  game: Parameters<typeof playsWithoutTeam>[0] & { tournament_id: string | null },
+): boolean {
+  if (cupStoresOneFlight(game)) return false;
+  if (isMatchplayMode(game.game_mode) || rotationSlotRange(game.game_mode)) return false;
+  return playsWithoutTeam(game) || !flightFollowsTeam(game.game_mode);
 }
 
 /**
@@ -263,6 +309,11 @@ export function suggestTeamSplit(
   return assignments;
 }
 
+/** In every team format but best ball the flight is the team (#2290). */
+function flightFollowsTeam(mode: GameMode): boolean {
+  return mode !== 'best_ball';
+}
+
 /**
  * The flight a player gets when joining or switching to `targetTeam` (#2290).
  * In the team formats the flight follows the team and is never carried over
@@ -283,7 +334,7 @@ export function flightForTeam(
   userId: string,
   targetTeam: number,
 ): number {
-  if (mode !== 'best_ball') return targetTeam;
+  if (flightFollowsTeam(mode)) return targetTeam;
   const teammate = activePlayers(players).find(
     (p) =>
       p.user_id !== userId && p.team_number === targetTeam && p.flight_number != null,

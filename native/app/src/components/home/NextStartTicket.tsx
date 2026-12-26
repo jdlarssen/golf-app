@@ -80,7 +80,8 @@ export function NextStartTicket({
     bundle?.players.find((p) => p.userId === userId)?.flightNumber ?? card.flightNumber;
   const detailParts = [
     card.courseName,
-    flightNumber != null ? flightPart(flightNumber) : null,
+    // I en cup er tallet 1 for alle gruppene (#3199).
+    flightNumber != null && card.tournamentId == null ? flightPart(flightNumber) : null,
     format,
   ].filter((part): part is string => part != null);
   const detail = detailParts.join(' · ');

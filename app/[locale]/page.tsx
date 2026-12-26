@@ -27,6 +27,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { PinFlag } from '@/components/icons/PinFlag';
 import { HomeNudges } from './HomeNudges';
 import { ResumeDraftCard } from './ResumeDraftCard';
+import { TeamFlightLine } from './TeamFlightLine';
 import { HandicapChip } from '@/components/handicap/HandicapChip';
 import { StreakChip } from '@/components/stats/StreakChip';
 import { getUserStreak } from '@/lib/stats/getUserStreak';
@@ -545,7 +546,7 @@ async function HomeBody() {
               </>
             )}
             <GameRowMetaLine>
-              {t('teamFlight', { teamNumber: g.teamNumber, flightNumber: g.flightNumber })}
+              <TeamFlightLine round={g} />
             </GameRowMetaLine>
           </>
         }
@@ -578,7 +579,7 @@ async function HomeBody() {
                 <GameRowMetaLine>{g.courses.name}</GameRowMetaLine>
               )}
               <GameRowMetaLine>
-                {t('teamFlight', { teamNumber: g.teamNumber, flightNumber: g.flightNumber })}
+                <TeamFlightLine round={g} />
               </GameRowMetaLine>
             </>
           }
@@ -633,10 +634,7 @@ async function HomeBody() {
                 {[t('cupDayMarking'), courseName].filter(Boolean).join(' · ')}
               </GameRowMetaLine>
               <GameRowMetaLine>
-                {t('teamFlight', {
-                  teamNumber: front9.teamNumber,
-                  flightNumber: front9.flightNumber,
-                })}
+                <TeamFlightLine round={front9} />
               </GameRowMetaLine>
             </>
           }
@@ -712,10 +710,7 @@ async function HomeBody() {
               </>
             )}
             <GameRowMetaLine>
-              {t('teamFlight', {
-                teamNumber: front9.teamNumber,
-                flightNumber: front9.flightNumber,
-              })}
+              <TeamFlightLine round={front9} />
             </GameRowMetaLine>
           </>
         }

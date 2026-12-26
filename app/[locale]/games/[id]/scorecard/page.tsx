@@ -25,7 +25,6 @@ import type { StablefordPointsFn } from '@/lib/scoring/modes/stableford';
 import { computeModifiedStablefordPoints } from '@/lib/scoring/modes/modifiedStableford';
 import {
   revealState,
-  shouldHideNetto,
   type RevealState,
 } from '@/lib/games/visibility';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
@@ -34,6 +33,7 @@ import { getRatingForGender, playerTee } from '@/lib/games/teeRating';
 import { scorecardTitle } from '@/lib/games/scorecardTitle';
 import {
   resolveScorecardLayout,
+  scorecardStrokeView,
   computeLayoutBTotals,
   type ScorecardColumnPlayer,
   type ScorecardLayout,
@@ -299,7 +299,7 @@ async function ScorecardTable({
   // player's card with the team's strokes on those holes, and no net score: the
   // strokes received belong to the matches.
   const teamBallCard = typeof cardMode === 'object';
-  const showNetto = !shouldHideNetto(state) && !teamBallCard;
+  const strokeView = scorecardStrokeView({ primaryHandicap: layout.primaryHandicap, teamBallCard, state });
 
   // Course holes via cookie-client (RLS-fine, public read). Scores via
   // admin client when multiple user_ids are involved — RLS may block
@@ -368,9 +368,9 @@ async function ScorecardTable({
           holes={holes}
           scoresByUserHole={scoresByUserHole}
           primaryUserId={layout.primaryUserId}
-          primaryHandicap={layout.primaryHandicap}
-          showNetto={showNetto}
-          showHandicapTotal={state !== 'reveal-active' && !teamBallCard}
+          primaryHandicap={strokeView.handicap}
+          showNetto={strokeView.showNetto}
+          showHandicapTotal={strokeView.showStrokesGiven}
           myTeeGender={myTeeGender}
         />
       ) : (
@@ -382,7 +382,7 @@ async function ScorecardTable({
           isMatchplay={layout.isMatchplay}
           isFourball={layout.isFourball}
           meTeamNumber={layout.meTeamNumber}
-          showNetto={showNetto}
+          showNetto={strokeView.showNetto}
           myTeeGender={myTeeGender}
           pointsFn={pointsFn}
         />

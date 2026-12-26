@@ -23,11 +23,12 @@
 
 import type { GameMode, ModeResult } from '@/lib/scoring/modes/types';
 import { MODE_LABELS } from '@/lib/scoring/modes/types';
+import { miniCupFinal } from '@/lib/scoring/modes/miniCup';
 import { runningMatchStatus } from '@/lib/scoring/modes/matchplayRunningStatus';
 import { formatPublicName } from '@/lib/names/formatPublicName';
 import { formatRevealName } from '@/lib/names/formatRevealName';
 import type { FlightLeagueFacts } from '@/lib/league/flightLeagueFacts';
-import { buildShareCardData, type ShareCardBand, type ShareCardRow, type ShareCardScore } from './buildShareCardData';
+import { buildShareCardData, winningMargin, type ShareCardBand, type ShareCardRow, type ShareCardScore } from './buildShareCardData';
 import { isUnplacedLeagueCard } from './finishedResultBadge';
 
 // ---------------------------------------------------------------------------
@@ -60,8 +61,11 @@ export type RoundReportMatchplayFacts =
   | {
       undecided: false;
       winnerName: string;
-      /** Golf-notation margin, e.g. '3&2', '2up', 'AS' — verbatim from ModeResult. */
-      margin: string;
+      /**
+       * Golf-notation margin, e.g. '3&2', '2up', 'AS' — verbatim from ModeResult.
+       * `null` when a tie rule found the winner (`winningMargin`, #3199).
+       */
+      margin: string | null;
       /** Only present when the match was decided before hole 18 (mat-em). */
       decidedAtHole: number | null;
       /** Number of times the lead changed sides across the played holes. */
@@ -193,6 +197,10 @@ export function buildRoundReportFacts(
   const allowed = opts.aiAllowedUserIds;
   const isAllowed = (userId: string) => allowed === undefined || allowed.has(userId);
 
+  // #3199: the card shows the final of a minicup, so the match facts are its too.
+  const final = opts.result.kind === 'mini_cup' ? miniCupFinal(opts.result) : null;
+  const matchResult = final ?? result;
+
   const card = buildShareCardData({
     result,
     nameByUserId,
@@ -226,7 +234,7 @@ export function buildRoundReportFacts(
   });
 
   const winnerRow = card.winners[0];
-  const matchplayVisible = card.band !== 'matchplay' || matchplayPartiesAllowed(result, isAllowed);
+  const matchplayVisible = card.band !== 'matchplay' || matchplayPartiesAllowed(matchResult, isAllowed);
   const winnerName = unplaced
     ? null
     : winnerRow
@@ -247,7 +255,15 @@ export function buildRoundReportFacts(
   };
 
   if (card.band === 'matchplay') {
-    if (matchplayVisible) facts.matchplay = buildMatchplayFacts(result, nameByUserId, totalHoles);
+    if (matchplayVisible) {
+      facts.matchplay = buildMatchplayFacts(
+        matchResult,
+        nameByUserId,
+        final ? final.holes.length : totalHoles,
+      );
+      // Level after the last hole, so the organiser's rule found the winner.
+      if (final?.result && final.result.marginUp === 0) facts.decidedByTiebreak = true;
+    }
   } else if (card.band === 'skins' && result.kind === 'skins') {
     const skins = buildSkinsFacts(result, nameByUserId);
     if (skins.winnerUserIds.every(isAllowed)) facts.skins = skins.facts;
@@ -413,6 +429,15 @@ function computeScoredHoles(result: ModeResult): number {
           h.side2Players.some((p) => p.gross !== null),
       ).length;
 
+    case 'mini_cup':
+      return new Set(
+        result.matches.flatMap(({ match }) =>
+          (match?.holes ?? [])
+            .filter((h) => h.side1Gross !== null || h.side2Gross !== null)
+            .map((h) => h.holeNumber),
+        ),
+      ).size;
+
     default: {
       const _exhaustive: never = result;
       throw new Error(`Unhandled ModeResult kind: ${JSON.stringify(_exhaustive)}`);
@@ -478,7 +503,7 @@ function buildMatchplayFacts(
   return {
     undecided: false,
     winnerName,
-    margin: result.result.formatted,
+    margin: winningMargin(result.result),
     decidedAtHole:
       result.result.decidedAtHole < totalHoles ? firstHole + result.result.decidedAtHole - 1 : null,
     leadChanges,

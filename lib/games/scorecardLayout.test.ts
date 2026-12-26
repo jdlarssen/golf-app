@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   resolveScorecardLayout,
   computeLayoutBTotals,
+  scorecardStrokeView,
   type LayoutBHoleInput,
   type ScorecardColumnPlayer,
 } from './scorecardLayout';
@@ -17,6 +18,7 @@ import type {
   ScoringHoleScore,
 } from '@/lib/scoring/modes/types';
 import type { GameForHole, PlayerForHole } from './getGameWithPlayers';
+import { buildMiniCupConfig } from './miniCup';
 import { MIXED_PAR_18 } from '@/lib/scoring/__fixtures__/mixedPar';
 
 const baseGame: Omit<GameForHole, 'game_mode' | 'mode_config'> = {
@@ -90,6 +92,27 @@ function player(
   };
 }
 
+describe('scorecardStrokeView', () => {
+  const own = { primaryHandicap: 10, teamBallCard: false, state: 'live-always' } as const;
+
+  it('a card with a number shows the net and the strokes given', () => {
+    expect(scorecardStrokeView(own)).toEqual({ handicap: 10, showNetto: true, showStrokesGiven: true });
+    expect(scorecardStrokeView({ ...own, state: 'reveal-finished' }).showNetto).toBe(true);
+  });
+
+  it('a handicap of 0 is a number, so the net stands', () => {
+    expect(scorecardStrokeView({ ...own, primaryHandicap: 0 }).showNetto).toBe(true);
+  });
+
+  it.each([
+    ['a minicup, where the strokes belong to each match (#3199)', { ...own, primaryHandicap: null }],
+    ['a round card with a team ball (#3174)', { ...own, teamBallCard: true }],
+    ['a hidden round under way', { ...own, state: 'reveal-active' }],
+  ] as const)('%s shows neither', (_, input) => {
+    expect(scorecardStrokeView(input)).toMatchObject({ showNetto: false, showStrokesGiven: false });
+  });
+});
+
 describe('resolveScorecardLayout', () => {
   describe('Layout A (single-player)', () => {
     it('solo strokeplay → Layout A med me', () => {
@@ -116,6 +139,15 @@ describe('resolveScorecardLayout', () => {
       const layout = resolveScorecardLayout(game, [me], me, false, fmt);
       expect(layout.variant).toBe('a');
       expect(layout.scoreUserIds).toEqual(['me']);
+    });
+
+    it('minicup → Layout A uten handicap: slagene hører til matchen, ikke til kortet (#3199)', () => {
+      const game: GameForHole = { ...baseGame, game_mode: 'mini_cup', mode_config: buildMiniCupConfig() };
+      const players = [player('me', 1, { course_handicap: 20 }), player('b', 2), player('c', 3), player('d', 4)];
+      const layout = resolveScorecardLayout(game, players, players[0], false, fmt);
+      expect(layout.variant).toBe('a');
+      expect(layout.scoreUserIds).toEqual(['me']);
+      expect(layout.primaryHandicap).toBeNull();
     });
 
     it('texas scramble → Layout A med captain (lex-min)', () => {

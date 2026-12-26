@@ -51,6 +51,7 @@ const ONE_GROUP_MODES: ReadonlySet<GameMode> = new Set<GameMode>([
   'round_robin',
   'acey_deucey',
   'nines',
+  'mini_cup',
 ]);
 
 /**

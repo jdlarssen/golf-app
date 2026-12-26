@@ -911,6 +911,23 @@ describe('GameHome — startbilletten (#2255)', () => {
     mockCupRunning = true;
   });
 
+  it.each([
+    ['cup-1', /^Lag\s2$/], // #3199: flighten er 1 for alle gruppene i cupen
+    [null, /^Flight\s1 · Lag\s2$/],
+  ])('før start viser spillerlista flighten bare utenfor en cup (%s)', async (tournamentId, marks) => {
+    mockState.bundle = homeBundle({
+      game: { id: 'game-1', status: 'scheduled', gameMode: 'best_ball', modeConfig: { kind: 'best_ball', team_size: 2, teams_count: 2 }, tournamentId },
+      players: [homePlayer({ userId: 'me', teamNumber: 1, flightNumber: 1 }), homePlayer({ userId: 'ola', teamNumber: 2, flightNumber: 1 })],
+    });
+    mockState.scores = [];
+    const navigation = { navigate: jest.fn(), setOptions: jest.fn() };
+    await render(
+      <GameHome {...({ route: { params: { gameId: 'game-1' } }, navigation } as unknown as ScreenProps<'GameHome'>)} />,
+    );
+    await screen.findByTestId('game-ticket');
+    expect(screen.getByTestId('roster-marks-ola')).toHaveTextContent(marks);
+  });
+
   it('før start i en cup-kamp går «Trekk meg fra cupen» til cupens egen skjerm, også fra en avledet (#2752)', async () => {
     const navigate = jest.fn();
     const navigation = {
@@ -1254,6 +1271,46 @@ describe('GameHome — en spiller trekker seg (#1954 A1)', () => {
     alert.mockRestore();
   });
 
+  it.each([
+    ['game_locked', 'Spillet er i gang eller ferdig. Du kan ikke trekke deg nå.'],
+    ['withdraw_failed', null], // «Prøv igjen» uten noe å trykke på
+  ])('minicupen startet imens (%s): bare «for sent» står når lenka er borte (#3199)', async (reason, text) => {
+    const minicup = (status: 'scheduled' | 'active') =>
+      homeBundle({
+        game: { id: 'game-1', status, gameMode: 'mini_cup', modeConfig: { kind: 'mini_cup' } },
+        players: ['me', 'ola', 'kari', 'nina'].map((userId, i) =>
+          homePlayer({ userId, teamNumber: i + 1, flightNumber: 1 }),
+        ),
+      });
+    mockState.bundle = minicup('scheduled');
+    mockState.scores = [];
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const { withdrawSelf } = require('../data/withdrawSelf') as { withdrawSelf: jest.Mock };
+    withdrawSelf.mockImplementationOnce(async () => {
+      mockState.bundle = minicup('active');
+      return { ok: false, reason };
+    });
+
+    await render(
+      <GameHome
+        {...({
+          route: { params: { gameId: 'game-1' } },
+          navigation: { navigate: jest.fn(), setOptions: jest.fn() },
+        } as unknown as ScreenProps<'GameHome'>)}
+      />,
+    );
+    await waitFor(() => expect(screen.getByTestId('player-withdraw')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('player-withdraw'));
+    const buttons = alert.mock.calls[0]![2] as { text: string; onPress?: () => void }[];
+    await act(async () => {
+      buttons.find((b) => b.text === 'Trekk meg fra spillet')!.onPress!();
+    });
+
+    await waitFor(() => expect(screen.queryByTestId('player-withdraw')).toBeNull());
+    expect(screen.queryByTestId('player-withdraw-notice')?.props.children ?? null).toBe(text);
+    alert.mockRestore();
+  });
+
   it('før start: et avslag fra serveren gir webbens feiltekst, ingen navigering, og lenka kan trykkes igjen', async () => {
     mockState.bundle = homeBundle({
       game: { id: 'game-1', status: 'scheduled', modeConfig: { kind: 'stableford', team_size: 1 } },
@@ -1263,7 +1320,7 @@ describe('GameHome — en spiller trekker seg (#1954 A1)', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const navigation = { navigate: jest.fn(), setOptions: jest.fn() };
     const { withdrawSelf } = require('../data/withdrawSelf') as { withdrawSelf: jest.Mock };
-    withdrawSelf.mockResolvedValueOnce({ ok: false, reason: 'game_locked' });
+    withdrawSelf.mockResolvedValueOnce({ ok: false, reason: 'withdraw_failed' });
 
     await render(
       <GameHome

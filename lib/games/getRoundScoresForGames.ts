@@ -8,6 +8,7 @@ import {
 } from '@/lib/scoring/modes/types';
 import { hasOwnRoundTotal, isTeamBallRound } from '@/lib/stats/ownRoundScores';
 import { isHoleInRange } from './holeScope';
+import { strokesBelongToMatches } from './roundScore';
 
 /**
  * The viewer's own stroke entries + course handicap for one finished game —
@@ -51,7 +52,9 @@ export type RoundScoreInputs = {
  * the rows). A derived game follows its host's mode, since the host's rows are
  * the ones it reads. A round card (#3174) can share a ball on some holes only.
  * Then there is no brutto or netto for the round either, so the entry is empty:
- * the player's own strokes cover a part of the holes, the handicap all 18.
+ * the player's own strokes cover a part of the holes, the handicap all 18. A
+ * minicup (#3199) keeps the strokes and drops the handicap
+ * (`strokesBelongToMatches`): the row has a brutto and no netto.
  */
 export async function getRoundScoresForGames(
   supabase: SupabaseClient<Database>,
@@ -100,7 +103,8 @@ export async function getRoundScoresForGames(
 
   for (const p of playersRes.data ?? []) {
     const entry = result.get(p.game_id);
-    if (!entry || sharesOnSomeHoles(modeFor.get(p.game_id))) continue;
+    const mode = modeFor.get(p.game_id);
+    if (!entry || (mode && strokesBelongToMatches(mode))) continue;
     entry.courseHandicap = p.course_handicap;
   }
 

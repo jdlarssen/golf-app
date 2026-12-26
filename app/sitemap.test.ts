@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { MODE_LABELS } from '@/lib/scoring/modes/types';
+import { PUBLIC_FORMAT_SLUGS } from '@/lib/formats/formatVisibility';
 import { ARRANGE_AUDIENCES } from '@/lib/seo/arrangeAudiences';
 import sitemap from './sitemap';
 
@@ -16,7 +16,7 @@ vi.mock('@/lib/courses/publicCourses', () => ({
 const BASE = 'https://tornygolf.no';
 
 describe('sitemap', () => {
-  it.each(Object.keys(MODE_LABELS))(
+  it.each(PUBLIC_FORMAT_SLUGS)(
     'includes a /spillformater/%s entry',
     async (mode) => {
       const entries = await sitemap();
@@ -24,6 +24,12 @@ describe('sitemap', () => {
       expect(urls).toContain(`${BASE}/spillformater/${mode}`);
     },
   );
+
+  // #3199: in the engine, but no app build in the shops can set one up.
+  it('leaves out the minicup until it can be played', async () => {
+    const urls = (await sitemap()).map((entry) => entry.url);
+    expect(urls).not.toContain(`${BASE}/spillformater/mini_cup`);
+  });
 
   it.each(ARRANGE_AUDIENCES)(
     'includes an /arranger-golfturnering/%s entry',

@@ -14,6 +14,7 @@ import { localizeGameName } from '@/lib/games/autoGameName';
 import { bringGuestBlock } from '@/lib/games/bringGuest';
 import { readMyBroughtGuest, type MyBroughtGuest } from '@/lib/games/broughtGuests';
 import { TEE_EMBED } from '@/lib/games/joinTeeGenders';
+import { isRosterLocked } from '@/lib/games/status';
 import { teeAvailabilityOf } from '@/lib/games/teeChoice';
 import type { TeeBoxRatings } from '@/lib/games/teeRating';
 import { formatHcpDisplay } from '@/lib/handicap/signFormat';
@@ -27,9 +28,13 @@ import { BringGuestForm } from './BringGuestForm';
  * (https://claude.ai/artifact/7oDymdJH3cRdkqGkReK9JV): the guest card, then
  * «Gjesten din» with the status and «Fjern gjesten».
  *
- * The same gate as the row on the game page (`bringGuestBlock`); anyone else
- * gets a 404. The guest is read with the service role: the guest's request is
- * not the player's own row under RLS.
+ * The same gate as the row on the game page (`bringGuestBlock`). Past the gate a
+ * guest can still be taken out until the round starts, and an answer to «Fjern
+ * gjesten» is shown for as long as the player can read the round (not when the
+ * organiser has taken them out of one they no longer see). A closed signup gets
+ * a sentence of its own, and so does a started round where the guest still
+ * stands; anything else is a 404. The guest is read with the
+ * service role: the guest's request is not the player's own row under RLS.
  */
 
 type Params = Promise<{ id: string }>;
@@ -52,7 +57,30 @@ type GameRow = {
 };
 
 /** The page's own `?error=` codes (from «Fjern gjesten»). */
-const ERROR_CODES = new Set(['not_your_guest', 'game_locked', 'db_error']);
+const ERROR_CODES = ['not_your_guest', 'game_locked', 'db_error'] as const;
+
+/**
+ * What the page says when the gate is shut and there is nothing left to do on it:
+ * the answer to «Fjern gjesten», or why the guest stands. `null` = a 404 (#3199).
+ */
+function shutMessage({
+  started,
+  signupClosed,
+  hasGuest,
+  removed,
+  error,
+}: {
+  started: boolean;
+  signupClosed: boolean;
+  hasGuest: boolean;
+  removed: boolean;
+  error: (typeof ERROR_CODES)[number] | undefined;
+}) {
+  if (removed) return 'removed';
+  if (started && (hasGuest || (error && error !== 'not_your_guest'))) return 'errors.game_locked';
+  if (error) return 'errors.not_your_guest';
+  return signupClosed ? 'errors.signup_closed' : null;
+}
 
 export default async function BringGuestPage({
   params,
@@ -98,32 +126,52 @@ export default async function BringGuestPage({
   if (meRes.error) throw meRes.error;
   if (!brought.ok) throw new Error('[ta-med-gjest] brought guest read failed');
 
-  if (
-    bringGuestBlock(game, {
-      userId,
-      seat: seatRes.data,
-      isGuest: meRes.data?.is_guest === true,
-    })
-  ) {
-    notFound();
+  const title = localizeGameName(game.name, game.courses?.name ?? null, locale);
+  const topBar = (
+    <TopBar backHref={`/games/${id}`} backLabel={t('backToGame')} kicker={title} kickerOneLine />
+  );
+  const guest = brought.guest;
+  const errorCode = ERROR_CODES.find((code) => code === first(sp.error));
+  const removed = !guest && first(sp.status) === 'removed';
+  const block = bringGuestBlock(game, {
+    userId,
+    seat: seatRes.data,
+    isGuest: meRes.data?.is_guest === true,
+  });
+  // Until the start a guest can always be taken out, whatever shut the gate.
+  const started = isRosterLocked(game.status);
+  if (block && (started || !guest)) {
+    const message = shutMessage({
+      started,
+      signupClosed: block === 'signup_closed',
+      hasGuest: guest !== null,
+      removed,
+      error: errorCode,
+    });
+    if (!message) notFound();
+    return (
+      <AppShell>
+        {topBar}
+        <Banner tone={removed ? 'success' : 'error'} testId="bring-guest-page-answer">
+          {t(message)}
+        </Banner>
+      </AppShell>
+    );
   }
 
-  const guest = brought.guest;
   const isManual = game.registration_mode === 'manual_approval';
-  const title = localizeGameName(game.name, game.courses?.name ?? null, locale);
 
-  const errorCode = first(sp.error);
-  const errorMessage =
-    errorCode && ERROR_CODES.has(errorCode) ? t(`errors.${errorCode}` as Parameters<typeof t>[0]) : null;
-  const receipt =
-    guest && first(sp.status) === 'added' && guest.name
+  const errorMessage = errorCode ? t(`errors.${errorCode}`) : null;
+  const receipt = removed
+    ? t('removed')
+    : guest && first(sp.status) === 'added' && guest.name
       ? t(guest.status === 'approved' ? 'receiptIn' : 'receiptPending', { name: guest.name })
       : null;
 
   return (
     <div data-hides-bottom-nav>
       <AppShell showVersion={false}>
-        <TopBar backHref={`/games/${id}`} backLabel={t('backToGame')} kicker={title} kickerOneLine />
+        {topBar}
         <h1 className="-mt-2.5 font-serif text-[26px] font-medium leading-[1.15] text-text">
           {guest ? t('yourGuestHeading') : t('heading')}
         </h1>

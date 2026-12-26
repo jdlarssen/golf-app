@@ -374,13 +374,13 @@ describe('adressen tilhører en registrert bruker', () => {
     expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
   });
 
-  it('en ekte insert-feil → db_players', async () => {
-    const { result } = await invite([
-      gameRow(),
-      { data: null, error: { code: '42501', message: 'permission denied' } },
-    ]);
+  it.each([
+    ['en ekte insert-feil', { code: '42501', message: 'permission denied' }, 'db_players'],
+    ['en minicup som startet i mellomtiden (0282)', { code: 'P0001', message: 'mini_cup_roster_locked' }, 'game_locked'],
+  ])('%s → %o → %s, ingen notify', async (_label, error, reason) => {
+    const { result } = await invite([gameRow(), { data: null, error }]);
 
-    expect(result).toEqual({ ok: false, reason: 'db_players' });
+    expect(result).toEqual({ ok: false, reason });
     expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
   });
 
@@ -773,13 +773,13 @@ describe('addExistingPlayerToGameCore', () => {
     expect(revalidateTag).toHaveBeenCalledWith(`game-${GAME_ID}`, { expire: 0 });
   });
 
-  it('en ekte insert-feil → db_players, ingen notify', async () => {
-    const { result } = await add([
-      gameRow(),
-      { data: null, error: { code: '42501', message: 'permission denied' } },
-    ]);
+  it.each([
+    ['en ekte insert-feil', { code: '42501', message: 'permission denied' }, 'db_players'],
+    ['en minicup som startet i mellomtiden (0282)', { code: 'P0001', message: 'mini_cup_roster_locked' }, 'game_locked'],
+  ])('%s → %o → %s, ingen notify', async (_label, error, reason) => {
+    const { result } = await add([gameRow(), { data: null, error }]);
 
-    expect(result).toEqual({ ok: false, reason: 'db_players' });
+    expect(result).toEqual({ ok: false, reason });
     expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
     expect(revalidateTag).not.toHaveBeenCalled();
   });

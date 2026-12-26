@@ -17,6 +17,7 @@ export const RESULT_CARD_TEXT = {
   finalResult: 'Sluttresultat',
   gameFinished: 'Spillet er ferdig',
   winnerWon: '{name} vant <gold>{margin}</gold>',
+  winnerWonOnTie: '{name} vant',
   tied: 'Uavgjort',
   approved: 'Godkjent',
   headlineWon: '{names} vant med <gold>{result}</gold>',
@@ -62,6 +63,7 @@ export const RESULT_MODE_TEXT = {
   shamble: 'Shamble / Champagne Scramble',
   patsome: 'Patsome',
   gruesome_matchplay: 'Gruesome',
+  mini_cup: 'Minicup',
   modeVariants: {
     stableford_team: '4BBB Stableford',
     modified_stableford_team: '4BBB Modifisert Stableford',

@@ -3,6 +3,7 @@ import { cardModeOf } from '@/lib/scoring/modes/types';
 import { getTranslations, getLocale } from 'next-intl/server';
 import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
+import { shownRosterError } from '@/lib/games/rosterErrorCodes';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { getTeamCandidates, type TeamCandidate } from '@/lib/users/getTeamCandidates';
 import { AppShell } from '@/components/ui/AppShell';
@@ -76,43 +77,6 @@ const STATUS_KEYS = new Set([
   'invite_cancelled',
   'guest_added',
   'guest_claim_sent',
-]);
-
-const ERROR_KEYS = new Set([
-  'disposable_email',
-  'invite_invalid_email',
-  'invite_missing_user',
-  'invite_not_allowed',
-  'remove_missing_user',
-  'game_locked',
-  'roster_locked',
-  'cup_roster_locked',
-  'game_full',
-  'db_players',
-  'withdraw_stale',
-  'reinstate_stale',
-  'invite_failed',
-  'mail_failed',
-  'cancel_failed',
-  'not_found',
-  'guest_invalid_name',
-  'guest_invalid_hcp',
-  'guest_invalid_tee',
-  'blocked_word',
-  'guest_auth_create_failed',
-  'guest_profile_update_failed',
-  'guest_roster_insert_failed',
-  'guest_claim_not_finished',
-  'guest_claim_invalid_email',
-  'guest_claim_not_guest',
-  'guest_email_taken',
-  'guest_claim_failed',
-  'guest_claim_mail_failed',
-  // #3138: «Send resultatet» has a cap per sender, shared with invitations.
-  'rate_limited',
-  // #2321: the game was published, but an e-mail invitation from the wizard
-  // did not go out.
-  'invites_failed',
 ]);
 
 function playerName(p: Pick<PlayerForHole, 'users'>): string {
@@ -384,6 +348,7 @@ export default async function CreatorSpillerePage({
   // via ScrollToAnchorOnStatus, scrolls) straight to the pending-approvals
   // section further down, and a banner up here would force a scroll back to
   // page top, undoing the whole point of the anchor jump.
+  const rosterError = shownRosterError(errorParam, status);
   const banner = statusParam && statusParam !== 'admin_approved' && STATUS_KEYS.has(statusParam) ? (
     // #2569: a team left with too few is a warning; the rest report success.
     <Banner tone={statusParam === 'player_removed_team_uneven' ? 'warning' : 'success'}>
@@ -394,19 +359,19 @@ export default async function CreatorSpillerePage({
         missing: Number(missingParam ?? 1),
       })}
     </Banner>
-  ) : errorParam && ERROR_KEYS.has(errorParam) ? (
+  ) : rosterError ? (
     <Banner
       tone={
-        errorParam === 'mail_failed' ||
-        errorParam === 'guest_claim_mail_failed' ||
-        errorParam === 'invites_failed'
+        rosterError === 'mail_failed' ||
+        rosterError === 'guest_claim_mail_failed' ||
+        rosterError === 'invites_failed'
           ? 'warning'
-          : errorParam === 'game_full'
+          : rosterError === 'game_full'
             ? 'info'
             : 'error'
       }
     >
-      {t(`errorMessages.${errorParam}` as Parameters<typeof t>[0], {
+      {t(`errorMessages.${rosterError}`, {
         max: playerCap ?? 0,
         email: emailParam ?? '',
       })}

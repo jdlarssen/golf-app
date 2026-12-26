@@ -79,12 +79,14 @@ vi.mock('next/cache', () => ({ revalidateTag: vi.fn() }));
 import { NextRequest } from 'next/server';
 import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import { startDerivedGames } from '@/lib/games/syncDerivedGamesStatus';
+import { maybeNotifyAutoStartBlocked } from '@/lib/notifications/autoStartBlocked';
 import { notifyPlayersGameStarted } from '@/lib/notifications/events';
 import { POST } from './route';
 
 const startScheduledGameMock = vi.mocked(startScheduledGame);
 const startDerivedGamesMock = vi.mocked(startDerivedGames);
 const notifyStartedMock = vi.mocked(notifyPlayersGameStarted);
+const blockedNoticeMock = vi.mocked(maybeNotifyAutoStartBlocked);
 
 type DueRow = {
   id: string;
@@ -171,6 +173,46 @@ describe('POST /api/cron/start-scheduled-games', () => {
 
     expect(notifyStartedMock).not.toHaveBeenCalled();
     await expect(res.json()).resolves.toMatchObject({ ok: true, started: [] });
+  });
+
+  it('et spill databasen avviser stopper ikke de neste, og avslaget logges (#3199)', async () => {
+    const info = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    rosters.set('g3', [{ user_id: 'p3' }]);
+    dueReturnsMock.mockResolvedValue({
+      data: [dueGame({ id: 'g1' }), dueGame({ id: 'g2' }), dueGame({ id: 'g3' })],
+      error: null,
+    });
+    startScheduledGameMock
+      // Minicup: en spiller gikk ut mens runden startet.
+      .mockResolvedValueOnce({
+        ok: false,
+        reason: 'rotation_player_count',
+        rotationMode: 'mini_cup',
+        rotationActiveCount: 3,
+      })
+      // Minicup: spillerlista var hel igjen da starten leste den på nytt.
+      .mockResolvedValueOnce({ ok: false, reason: 'db_game' })
+      .mockResolvedValueOnce({ ok: true, started: true });
+
+    const res = await POST(cronRequest());
+
+    await expect(res.json()).resolves.toEqual({
+      ok: true,
+      checked: 3,
+      started: ['g3'],
+      blocked: [
+        { id: 'g1', reason: 'rotation_player_count' },
+        { id: 'g2', reason: 'db_game' },
+      ],
+    });
+    expect(notifyStartedMock.mock.calls.map((c) => c[1].id)).toEqual(['g3']);
+    // Bare det arrangøren må rette, gir varsel; en feil i databasen prøves igjen.
+    expect(blockedNoticeMock.mock.calls.map((c) => c[0].gameId)).toEqual(['g1']);
+    expect(info.mock.calls.flat().join('\n')).toContain('g1 blocked: rotation_player_count');
+    expect(error.mock.calls.flat().join('\n')).toContain('g2 could not start: db_game');
+    info.mockRestore();
+    error.mockRestore();
   });
 
   it('kast midt i løkka varsler fortsatt spillene som rakk å starte (finally)', async () => {

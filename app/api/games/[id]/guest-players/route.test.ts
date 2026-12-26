@@ -43,6 +43,8 @@ let db: {
   active: string[];
   /** The upsert answers with fewer rows than it got. */
   writeShort: boolean;
+  /** The upsert is refused with this message. */
+  writeError: string | null;
   upserts: QueryOp[];
 };
 
@@ -77,6 +79,7 @@ function respond(op: QueryOp): QueryResponse {
   if (op.table === 'game_players') {
     if (op.kind === 'upsert') {
       db.upserts.push(op);
+      if (db.writeError) return { data: null, error: { message: db.writeError } };
       const rows = op.rows ?? [];
       return { data: (db.writeShort ? rows.slice(1) : rows).map((r) => ({ user_id: r.user_id })) };
     }
@@ -146,6 +149,7 @@ beforeEach(() => {
     active: [ORGANISER],
     writeShort: false,
     readers: [],
+    writeError: null,
     upserts: [],
   };
 });
@@ -189,6 +193,12 @@ describe('the gate', () => {
     db.status = 'active';
     expect(await post()).toEqual({ status: 409, body: { error: 'game_locked' } });
     expect(db.upserts).toEqual([]);
+  });
+
+  it('a minicup that starts while the rows are written (0282): 409 game_locked', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    db.writeError = 'mini_cup_roster_locked';
+    expect(await post()).toEqual({ status: 409, body: { error: 'game_locked' } });
   });
 
   it('a draft: 409 game_locked (the app never makes one)', async () => {

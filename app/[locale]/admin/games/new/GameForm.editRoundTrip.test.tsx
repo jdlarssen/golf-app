@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import { GameForm, type CourseOption, type PlayerOption } from './GameForm';
+import { useGameFormState } from './useGameFormState';
 import {
   buildEditFormInitialValues,
   type EditGamePlayerRow,
@@ -8,6 +9,7 @@ import {
 } from '@/lib/games/editGameInitialValues';
 import { buildGameInsertPayload } from '@/lib/games/gamePayload';
 import { editedModeConfig } from '@/lib/games/modeConfigEdit';
+import { buildMiniCupConfig } from '@/lib/games/miniCup';
 import { MODE_LABELS, type GameMode, type GameModeConfig } from '@/lib/scoring/modes/types';
 
 // Audit 20.11 (p11): «Rediger spill» on a scheduled game locks the format, and
@@ -175,6 +177,17 @@ const FIXTURES: Fixture[] = [
     teams: solo(4),
   },
   {
+    // The draw and the tie rule are set in the app; this form shows neither.
+    mode: 'mini_cup',
+    config: {
+      ...buildMiniCupConfig({ pairing: '14-23', tie: 'fewest_strokes' }),
+      match_strokes: 'difference',
+      par_strokes: 'difference',
+    },
+    hcp: 85,
+    teams: [3, 1, 4, 2],
+  },
+  {
     mode: 'acey_deucey',
     config: { kind: 'acey_deucey', team_size: 1, acey_deucey_scoring: 'gross', kr_per_unit: 10 },
     hcp: 100,
@@ -287,6 +300,35 @@ describe('«Rediger spill» keeps a scheduled game as it is (audit 20.11, p11)',
       expect(payload.hcp_allowance_pct).toBe(row.hcp_allowance_pct);
     },
   );
+
+  it('mini_cup: the seats come back as they were, so the semifinals stand (#3199)', () => {
+    const f = FIXTURES.find(({ mode }) => mode === 'mini_cup')!;
+    expect(saveAsItStands(f).payload.players.map((p) => p.team_number)).toEqual(f.teams);
+  });
+
+  it('mini_cup: a player taken off the list and put back keeps the seat (#3199)', () => {
+    const f = FIXTURES.find(({ mode }) => mode === 'mini_cup')!;
+    const { result } = renderHook(() =>
+      useGameFormState({
+        courses: COURSES,
+        players: PLAYERS,
+        initialValues: buildEditFormInitialValues(storedRow(f), storedRoster(f)),
+      }),
+    );
+    const seats = () => new Map(result.current.orderedPayload.map((p) => [p.user_id, p.team_number]));
+    const before = seats();
+    const [first, second] = [...before.keys()];
+    act(() => {
+      result.current.togglePlayer(first);
+      result.current.togglePlayer(second);
+    });
+    expect([...seats().values()]).toEqual([4, 2]);
+    act(() => {
+      result.current.togglePlayer(second);
+      result.current.togglePlayer(first);
+    });
+    expect(Object.fromEntries(seats())).toEqual(Object.fromEntries(before));
+  });
 });
 
 // #3002: a stored rule and share come back from the form itself, not only

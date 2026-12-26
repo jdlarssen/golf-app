@@ -1,6 +1,7 @@
 // #2756: setningen og kortet. Type A — hvem som nevnes, hvilket tall og hvilken
 // ordlyd, regnet fra motorens resultat.
 import type { ModeResult } from '../../../../lib/scoring/modes/types';
+import { miniCupRound } from '../../../../lib/games/__fixtures__/miniCupRound';
 import { homeBundle, homePlayer } from '../test/homeFixtures';
 import { resultHeroFor, templateWords } from './resultHero';
 
@@ -52,6 +53,16 @@ describe('setningen', () => {
     expect(model.lines[1].find((word) => word.gold)?.text).toBe('38 poeng');
     expect(model).toMatchObject({ goldItalic: true, celebrates: true, resultInSentence: true, members: null });
     expect(model.a11y).toBe('Marte vant med 38 poeng');
+  });
+
+  it('minicup: en lik finale har en vinner, men ingen vinner «AS» (#3199)', () => {
+    const b = bundle(['a', 'b', 'c', 'd'], { gameMode: 'mini_cup' });
+    const onTheRule = hero(miniCupRound(), b);
+    expect(text(onTheRule.lines)).toEqual(['Marte vant']);
+    expect(onTheRule.a11y).toBe('Marte vant');
+    expect(onTheRule.celebrates).toBe(true);
+    expect(JSON.stringify(onTheRule.card)).not.toContain('AS');
+    expect(text(hero(miniCupRound({ finalHole10: 5 }), b).lines)).toEqual(['Marte vant 1up']);
   });
 
   it('delt seier: navnene, «delte seieren» og tallet på hver sin linje', () => {
