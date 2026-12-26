@@ -262,6 +262,29 @@ describe('useScoreRail when the active seat gets a score from outside', () => {
     expect(result.current.skipToSeatId).toBeNull();
   });
 
+  it('a tap on «Neste» meanwhile goes to the seat it named, though it has a score by now', async () => {
+    const before = [seat('ola'), seat('nina'), seat('kari')];
+    const { result, rerender } = await setup({ seats: before, mySeatId: 'ola' });
+    await rerender({ seats: [before[0]!, seat('nina', { score: 6 }), before[2]!], mySeatId: 'ola' });
+    expect(result.current.skipToSeatId).toBe('nina');
+    await act(async () => result.current.skip());
+    expect(result.current.activeSeatId).toBe('nina');
+    expect(result.current.activeScore).toBe(6);
+  });
+
+  it('gives the active seat its own full second when «Neste» changed first', async () => {
+    const before = [seat('ola'), seat('nina'), seat('kari')];
+    const { result, rerender } = await setup({ seats: before, mySeatId: 'ola' });
+    const nina = seat('nina', { score: 6 });
+    await rerender({ seats: [before[0]!, nina, before[2]!], mySeatId: 'ola' });
+    await wait(RAIL_HOLD_MS - 100);
+    await rerender({ seats: [seat('ola', { score: 5 }), nina, before[2]!], mySeatId: 'ola' });
+    await wait(RAIL_HOLD_MS - 1);
+    expect(result.current.activeSeatId).toBe('ola');
+    await wait(1);
+    expect(result.current.activeSeatId).toBe('kari');
+  });
+
   it('closes after the same second when it was the last score', async () => {
     const before = [seat('ola'), seat('nina', { score: 4 })];
     const { result, rerender } = await setup({ seats: before, mySeatId: 'ola' });
