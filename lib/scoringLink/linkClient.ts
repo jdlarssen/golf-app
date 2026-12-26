@@ -276,10 +276,11 @@ export function createLinkClient(key: string): LinkClient {
 
     async deliver(playerIds) {
       // The card is locked when it is delivered, so every stroke goes first.
+      // Counted from what the page has shown: a sync under way may know more.
       const before = {
-        refused: stored?.notSaved ?? 0,
-        dropped: stored?.dropped ?? 0,
-        replaced: stored?.replaced?.length ?? 0,
+        refused: snapshot.stored?.notSaved ?? 0,
+        dropped: snapshot.stored?.dropped ?? 0,
+        replaced: snapshot.stored?.replaced?.length ?? 0,
       };
       await sync();
       if (contact !== 'ok' || !stored || stored.waiting.length > 0) return 'failed';
