@@ -218,8 +218,9 @@ Den første kandidaten var `1.1.0 (2)` (historisk). Gjeldende versjon og build s
 
 **Minsteversjonen** (`lib/app/minVersion.ts`, vist av `/api/app/min-version`, #2619) heves bare
 når en serverendring knekker eldre bygg, og aldri forbi et bygg som ikke ligger i butikken ennå:
-alle bygg under tallet får en oppdateringsdialog de ikke kan lukke. Butikklenkene dialogen åpner, og
-app-id-en (`6806675951`), står i `lib/app/storeLinks.ts` (ikke i `app-store-metadata.md`).
+alle bygg under tallet får en oppdateringsdialog de ikke kan lukke. Dialogen åpner de samme lenkene
+som arket «ny versjon»: `NEW_VERSION_LINKS` i `lib/app/storeLinks.ts`, på iPhone TestFlight først og
+så App Store. App-id-en (`6806675951`) står i samme fil (ikke i `app-store-metadata.md`).
 
 ## Etter bygget: tilbake til dev
 
@@ -257,8 +258,8 @@ beviset leser den, for å sjekke at ingen verdi derfra er med i bundelen.
    OTP-innlogging, åpne et ferdig spill, en mail-lenke skal åpne Safari.
 6. **Etter slippet** — første bygg etter «Release This Version» setter
    `NEW_VERSION_LINKS.ios` i `lib/app/storeLinks.ts` til bare `[APP_STORE_URL]`. Ellers åpner
-   «Oppdater» TestFlight hos alle som fortsatt har TestFlight, også testerne som da har
-   butikkversjonen. Prøv lenka på telefonen når App Store-sida er offentlig.
+   «Oppdater» i arket, på Profil og i oppdateringsdialogen TestFlight hos alle som fortsatt har
+   TestFlight, også testerne som da har butikkversjonen. Prøv lenka på telefonen når App Store-sida er offentlig.
 
 ### Klikkliste: send versjonen til App Review
 
