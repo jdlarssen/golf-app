@@ -35,9 +35,13 @@ type Invitation = {
 let invitations: Invitation[];
 let roster: Array<{ game_id: string; user_id: string }>;
 
-const GAMES: Record<string, { status: string; registration_type: string; short_id: string }> = {
+const CUP = '55555555-5555-4555-8555-555555555555';
+const CUP_TOKEN = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+
+const GAMES: Record<string, { status: string; registration_type: string; short_id: string; is_round_card?: boolean }> = {
   [SOLO]: { status: 'scheduled', registration_type: 'solo', short_id: 'solo0001' },
   [TEAM]: { status: 'scheduled', registration_type: 'team', short_id: 'team0001' },
+  [CUP]: { status: 'scheduled', registration_type: 'solo', short_id: 'cup00001', is_round_card: true },
 };
 
 const filter = (op: QueryOp, column: string) => op.filters.find((f) => f.column === column)?.value;
@@ -136,5 +140,18 @@ describe('a player with both a solo and a team invitation', () => {
     expect(await open(TEAM_TOKEN)).toEqual({ status: 'no_game' });
     expect(notified).not.toHaveBeenCalled();
     expect(invitationFor(TEAM).accepted_at).toBeNull();
+  });
+});
+
+describe('an invitation to a round in a cup (#3174)', () => {
+  it('gives no spot and no greeting, is used up, and answers the same the next time', async () => {
+    invitations = [
+      { id: 'i-cup', token: CUP_TOKEN, email: EMAIL, game_id: CUP, invited_by: INVITER, accepted_at: null, expires_at: future },
+    ];
+    expect(await open(CUP_TOKEN)).toEqual({ status: 'no_game' });
+    expect(await open(CUP_TOKEN)).toEqual({ status: 'no_game' });
+    expect(roster).toEqual([]);
+    expect(notified).not.toHaveBeenCalled();
+    expect(invitationFor(CUP).accepted_at).not.toBeNull();
   });
 });

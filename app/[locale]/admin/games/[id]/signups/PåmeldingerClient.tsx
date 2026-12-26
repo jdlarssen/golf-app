@@ -34,6 +34,8 @@ type Props = {
   /** The inbox, or one of the history views (`?tab=`). */
   view: 'pending' | HistoryStatus;
   locked: boolean;
+  /** #3174: false on a round in a cup, whose players are set in the cup. */
+  canApprove: boolean;
   /** `signupCapacity`, or null when the format has no cap. */
   capacity: SignupCapacity | null;
   /** `inboxCounts().activeRosterUserIds` — who already has a seat. */
@@ -60,6 +62,7 @@ export function PåmeldingerClient({
   requests,
   view,
   locked,
+  canApprove,
   capacity,
   activeRosterUserIds,
   headingCount,
@@ -328,16 +331,18 @@ export function PåmeldingerClient({
 
                 {inInbox && !locked && (
                   <div className="flex gap-2">
-                    <button
-                      type="button"
-                      data-testid="approve-request"
-                      data-request-id={lead.id}
-                      aria-describedby={describedBy}
-                      onClick={() => handleApprove(lead)}
-                      className="h-11 grow rounded-full bg-primary text-[14px] font-semibold leading-[normal] text-white transition-colors hover:bg-primary-hover dark:text-bg"
-                    >
-                      {isTeam ? t('approveTeamButton') : t('approveButton')}
-                    </button>
+                    {canApprove && (
+                      <button
+                        type="button"
+                        data-testid="approve-request"
+                        data-request-id={lead.id}
+                        aria-describedby={describedBy}
+                        onClick={() => handleApprove(lead)}
+                        className="h-11 grow rounded-full bg-primary text-[14px] font-semibold leading-[normal] text-white transition-colors hover:bg-primary-hover dark:text-bg"
+                      >
+                        {isTeam ? t('approveTeamButton') : t('approveButton')}
+                      </button>
+                    )}
                     <button
                       type="button"
                       aria-describedby={describedBy}

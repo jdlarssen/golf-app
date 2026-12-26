@@ -163,8 +163,11 @@ describe('what a game is to its round', () => {
       expect(await locked({}, ['match'], [OLA, { ...PER_IN_MATCH, user_id: 'ola' }], 'ola', false)).toBe(true);
     });
 
-    it('a cup match nobody reads: an admin only, and outside a cup everybody', async () => {
-      expect(await locked({}, [], [KARI, PER], 'kari', false)).toBe(true);
+    it('a cup match nobody reads: an admin, and the organiser only one without a side; outside a cup everybody', async () => {
+      expect(await locked({}, [], [KARI, PER], 'kari', false)).toBe(false);
+      expect(await locked({}, [], [KARI, PER], 'per', false)).toBe(true);
+      // Moved to team 3, still the match's player.
+      expect(await locked({}, [], [OLA, PER], 'ola', false)).toBe(true);
       expect(await locked({}, [], [KARI, PER], 'per', true)).toBe(false);
       expect(await locked({ tournament_id: null }, [], [PER], 'per', false)).toBe(false);
     });

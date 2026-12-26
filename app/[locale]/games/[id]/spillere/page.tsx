@@ -282,7 +282,7 @@ export default async function CreatorSpillerePage({
   const bundled = isPreStart && (await inBundle(getAdminClient(), gameId, game));
   const isCupRosterLocked = bundled || (game.tournament_id !== null && !role.isAdmin);
   // #3174: but one who is in none of its matches can only leave from here.
-  const outside = bundled ? await playersOutsideMatches(getAdminClient(), gameId, game) : new Set<string>();
+  const outside = isPreStart && isCupRosterLocked ? await playersOutsideMatches(getAdminClient(), gameId, game) : new Set<string>();
   const canRemove = (id: string) => isPreStart && (!isCupRosterLocked || outside.has(id));
   const isActive = status === 'active';
   const canWithdraw = supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
