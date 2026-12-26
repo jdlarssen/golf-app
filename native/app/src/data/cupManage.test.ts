@@ -109,6 +109,11 @@ describe('data/cupManage', () => {
     });
   });
 
+  it('byttet sier fra når en føringslenke ble slått av (#3174)', async () => {
+    respondWith(200, { ok: true, linksOff: 1 });
+    await expect(api().swapCupPlayer('c', 'g', 'ut', 'inn')).resolves.toMatchObject({ ok: true, linksOff: 1 });
+  });
+
   it('avslutningene går til hver sin rute, og et nytt forsøk er suksess', async () => {
     respondWith(200, { ok: true, alreadyFinished: true });
     await expect(api().finishCup('c', true)).resolves.toMatchObject({ ok: true, alreadyFinished: true });

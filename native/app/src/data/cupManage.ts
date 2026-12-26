@@ -25,7 +25,7 @@ const match = (cupId: string, gameId: string) =>
 export type CupManageFailure = string;
 
 export type CupActionResult =
-  | { ok: true; partial?: boolean; alreadyFinished?: boolean }
+  | { ok: true; partial?: boolean; alreadyFinished?: boolean; linksOff?: number }
   | { ok: false; reason: CupManageFailure };
 
 function loadFailure(status: number, body: unknown): CupManageFailure {
@@ -53,11 +53,12 @@ async function post(path: string, body: Record<string, unknown>): Promise<CupAct
   const call = await callWebRoute(path, 'POST', body);
   if (!call.ok) return { ok: false, reason: call.reason };
   if (call.status !== 200) return { ok: false, reason: loadFailure(call.status, call.body) };
-  const answer = call.body as { partial?: unknown; alreadyFinished?: unknown } | null;
+  const answer = call.body as { partial?: unknown; alreadyFinished?: unknown; linksOff?: unknown } | null;
   return {
     ok: true,
     partial: answer?.partial === true,
     ...(answer?.alreadyFinished === true ? { alreadyFinished: true } : {}),
+    ...(typeof answer?.linksOff === 'number' ? { linksOff: answer.linksOff } : {}),
   };
 }
 

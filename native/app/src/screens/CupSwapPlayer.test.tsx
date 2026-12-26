@@ -17,7 +17,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 
 let mockView: { ok: true; view: AppCupSwapCandidates } | { ok: false; reason: string };
-let mockAction: { ok: boolean; reason?: string } = { ok: true };
+let mockAction: { ok: boolean; reason?: string; linksOff?: number } = { ok: true };
 
 const swap = () => (jest.requireMock('../data/cupManage') as { swapCupPlayer: jest.Mock }).swapCupPlayer;
 
@@ -94,6 +94,14 @@ describe('valgene', () => {
     await fireEvent.press(screen.getByTestId('cup-swap-submit'));
     expect(swap()).toHaveBeenCalledWith('cup-1', 'g', 'kari', 'sigrid');
     expect(navigation.popTo).toHaveBeenCalledWith('CupManage', { cupId: 'cup-1', notice: 'player_swapped' });
+  });
+
+  it('byttet slo av en føringslenke: kvitteringen sier det (#3174)', async () => {
+    mockView = { ok: true, view: view() };
+    mockAction = { ok: true, linksOff: 1 };
+    const navigation = await renderSwap();
+    await fireEvent.press(await screen.findByTestId('cup-swap-submit'));
+    expect(navigation.popTo).toHaveBeenCalledWith('CupManage', { cupId: 'cup-1', notice: 'player_swapped_links_off' });
   });
 
   it('en delt dag: linja sier at byttet gjelder hele dagen', async () => {

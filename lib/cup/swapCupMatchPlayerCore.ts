@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Tables } from '@/lib/database.types';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { notifyInvitedToGame } from '@/lib/notifications/notifyInvitedToGame';
+import { turnOffLinksAfterSwap } from '@/lib/scoringLink/carryLinks';
 import { expectAffected } from '@/lib/supabase/affectedRows';
 import type { TeeGender } from '@/lib/games/teeRating';
 import { hasPersistentCupRole } from './captainRoles';
@@ -32,6 +33,8 @@ type SwapPlan = {
   bundleIds: string[];
   /** Matchene der ut-spilleren faktisk står — de eneste som skrives. */
   gameIds: string[];
+  /** Rundekortet blant dem. Ingen når matchen står ved siden av runden. */
+  cardIds: string[];
   /**
    * ALLE cupens matcher, ikke bare bunten (#1735). Deltaker-synkingen etterpå
    * må vite om ut-spilleren fortsatt står i en annen bunt. Settet leses uansett
@@ -236,6 +239,7 @@ async function planCupMatchSwap(
   return {
     bundleIds,
     gameIds: validation.gameIds,
+    cardIds: validation.gameIds.filter((id) => cards.has(id)),
     allCupGameIds,
     // #3174: rundeoppsettet leser laget og gruppa på lista, og det kan bare lagres i
     // utkast. Etter start skrives de ikke: laget ville bundet en reserve som går ut
@@ -479,7 +483,7 @@ export async function swapCupMatchPlayerCore(
     outUserId: string;
     inUserId: string;
   },
-): Promise<{ error: string } | { gameIds: string[] }> {
+): Promise<{ error: string } | { gameIds: string[]; linksOff?: number }> {
   const { tournamentId, gameId, groupId, actorUserId, actorIsAdmin, outUserId, inUserId } = args;
 
   const plan = await planCupMatchSwap(admin, caller, {
@@ -492,7 +496,7 @@ export async function swapCupMatchPlayerCore(
     inUserId,
   });
   if ('error' in plan) return { error: plan.error };
-  const { bundleIds, gameIds, allCupGameIds, teeGender, numbering } = plan;
+  const { bundleIds, gameIds, cardIds, allCupGameIds, teeGender, numbering } = plan;
 
   const acceptedAt = new Date().toISOString();
   const removedRows: Tables<'game_players'>[] = [];
@@ -582,6 +586,8 @@ export async function swapCupMatchPlayerCore(
     return { error: 'swap_failed' };
   }
 
+  const linksOff = await turnOffLinksAfterSwap(admin, cardIds);
+
   // Deltakerlista følger matchene (#1735) — best-effort, se helperen.
   await syncParticipantsAfterSwap(admin, {
     tournamentId,
@@ -603,7 +609,7 @@ export async function swapCupMatchPlayerCore(
     }),
   ]);
 
-  return { gameIds };
+  return { gameIds, ...(linksOff > 0 && { linksOff }) };
 }
 
 /** Buster cachene et bytte kan ha endret. Stiene bor hos kalleren. */

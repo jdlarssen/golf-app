@@ -121,7 +121,8 @@ export function CupSwapPlayer({ route, navigation }: ScreenProps<'CupSwapPlayer'
       sending.current = false;
     }
     if (result.ok) {
-      leaveWhenFocused(() => backTo(navigation, 'CupManage', { cupId, notice: 'player_swapped' }));
+      const notice = result.linksOff ? 'player_swapped_links_off' : 'player_swapped';
+      leaveWhenFocused(() => backTo(navigation, 'CupManage', { cupId, notice }));
       return;
     }
     setError(swapFailureText(result.reason));

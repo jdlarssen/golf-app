@@ -234,7 +234,7 @@ export async function swapCupMatchPlayer(
   expireCupSwapCaches(tournamentId, result.gameIds);
   base.revalidate();
   revalidatePath(`/cup/${tournamentId}`);
-  redirect(`${base.path}?status=player_swapped`);
+  redirect(`${base.path}?status=player_swapped${result.linksOff ? '_links_off' : ''}`);
 }
 
 export async function deleteTournament(formData: FormData) {
