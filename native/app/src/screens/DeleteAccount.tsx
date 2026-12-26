@@ -47,6 +47,7 @@ import {
   unsentLostWarning,
   type AccountDeleteFailure,
 } from '../lib/accountCopy';
+import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { supabase } from '../supabase';
@@ -90,7 +91,11 @@ export function DeleteAccount({ navigation }: ScreenProps<'DeleteAccount'>) {
     let cancelled = false;
     fetchDeleteStatus()
       .then((result) => {
-        if (!cancelled) setStatus(result);
+        if (cancelled) return;
+        // Et avslag står til serveren har svart: uten nett vet vi ikke mer enn før.
+        setStatus((before) => (result.ok || !before?.ok ? result : before));
+        // Det samme avslaget, gitt da slettingen ble prøvd.
+        if (result.ok) setNotice((before) => (before && deleteBlockWebLink(before) ? null : before));
       })
       .catch(() => {
         // Datamodulen svarer selv på alt den forutser. Et kast her er noe annet,
@@ -101,6 +106,15 @@ export function DeleteAccount({ navigation }: ScreenProps<'DeleteAccount'>) {
       cancelled = true;
     };
   }, [attempt]);
+
+  // Et avslag løses på nettsiden, utenfor appen. Kommer spilleren tilbake, spør
+  // skjermen på nytt, men bare mens den viser et avslag.
+  const refused = (status?.ok === true && status.blocked !== null) || (notice !== null && deleteBlockWebLink(notice) !== null);
+  useOnResume(
+    useCallback(() => {
+      if (refused && !deleting.current) setAttempt((n) => n + 1);
+    }, [refused]),
+  );
 
   useEffect(() => {
     let cancelled = false;
