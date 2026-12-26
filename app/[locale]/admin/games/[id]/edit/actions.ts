@@ -24,6 +24,7 @@ import {
   seatsFreedByPlan,
   plannedInsertIds,
   touchesCupRoster,
+  undoRosterPatch,
   type DesiredRosterRow,
   type RosterEditPlan,
 } from '@/lib/games/rosterEdit';
@@ -744,14 +745,15 @@ async function seatsHeld(
  * asserts every write hit the rows it meant to (trap 2, `affectedRows.ts`).
  *
  * Compensation (trap 5, replaces the #907 rollback): games.update has already
- * committed, so on any failure the rows this call tried to write are put back
- * to their snapshot. Via service-role: the rows this save added are deleted,
- * and the rows that existed are written back verbatim with an upsert
- * (game_players has a composite PK and no generated columns). #2607: an
- * existing row is never deleted and re-inserted — deleting a captain's seat
- * fires the trigger in 0229, which takes the captain's guests along, and the
- * re-insert would bring back only the captain. A double failure is logged —
- * the organiser sees db_players and can try again.
+ * committed, so on any failure what this call wrote is taken back, and nothing
+ * else (#3199). Via service-role: the rows it added are deleted, a row it
+ * removed comes back, and a row it patched gets the patched columns back. The
+ * start may have landed in between, and its columns (the handicaps, the seat)
+ * are never written here. #2607: an existing row is never deleted and
+ * re-inserted — deleting a captain's seat fires the trigger in 0229, which takes
+ * the captain's guests along, and the re-insert would bring back only the
+ * captain. A double failure is logged — the organiser sees db_players and can
+ * try again.
  */
 async function writeRosterPlan(
   supabase: RequestClient,
@@ -760,14 +762,15 @@ async function writeRosterPlan(
   guestIds: ReadonlySet<string>,
   priorRows: Tables<'game_players'>[],
 ): Promise<{ ok: boolean }> {
-  const attempted = new Set<string>();
+  const priorById = new Map(priorRows.map((r) => [r.user_id, r]));
+  let insertsTried = false;
+  let deletesTried = false;
   try {
     // Existing rows keep every column the form does not own. Creator and
     // admin both hold UPDATE on the roster (0071 «creator update», 0092);
     // guard_game_players_self_update lets the creator through on other rows
     // and on their own team/flight (0168). Rows never pass the 0115 insert
     // guard again, so a stranger who signed up via the link is no blocker.
-    for (const u of plan.updates) attempted.add(u.user_id);
     const updateResults = await Promise.all(
       plan.updates.map(({ user_id, patch }) =>
         supabase
@@ -785,7 +788,7 @@ async function writeRosterPlan(
     const rows = plan.inserts.map((r) => ({ ...r, game_id: gameId }));
     const regularRows = rows.filter((r) => !guestIds.has(r.user_id));
     const guestRows = rows.filter((r) => guestIds.has(r.user_id));
-    for (const r of rows) attempted.add(r.user_id);
+    insertsTried = true;
     if (regularRows.length > 0) {
       const inserted = expectAffected(
         await supabase.from('game_players').insert(regularRows).select('user_id'),
@@ -812,7 +815,7 @@ async function writeRosterPlan(
       }
     }
 
-    for (const id of plan.deletes) attempted.add(id);
+    deletesTried = true;
     if (plan.deletes.length > 0) {
       const deleted = expectAffected(
         await supabase
@@ -832,25 +835,38 @@ async function writeRosterPlan(
     return { ok: true };
   } catch (err) {
     console.error('[updateGameInternal] roster write failed', err);
-    const priorIds = new Set(priorRows.map((r) => r.user_id));
-    const addedIds = [...attempted].filter((id) => !priorIds.has(id));
-    const restoreRows = priorRows.filter((r) => attempted.has(r.user_id));
     const admin = getAdminClient();
-    let rollbackError: { message: string } | null = null;
-    if (addedIds.length > 0) {
-      ({ error: rollbackError } = await admin
-        .from('game_players')
-        .delete()
-        .eq('game_id', gameId)
-        .in('user_id', addedIds));
+    const undo: PromiseLike<{ error: { message: string } | null }>[] = plan.updates.map(
+      ({ user_id, patch }) =>
+        // The columns of the patch and no others: a start that landed in between
+        // has worked out the handicaps. It read the roster at its top, so before
+        // the patch, and the tee that goes back is the one it counted from.
+        admin
+          .from('game_players')
+          .update(undoRosterPatch(patch, priorById.get(user_id)!))
+          .eq('game_id', gameId)
+          .eq('user_id', user_id),
+    );
+    if (insertsTried && plan.inserts.length > 0) {
+      undo.push(
+        admin
+          .from('game_players')
+          .delete()
+          .eq('game_id', gameId)
+          .in('user_id', plan.inserts.map((r) => r.user_id)),
+      );
     }
-    if (!rollbackError && restoreRows.length > 0) {
-      ({ error: rollbackError } = await admin
-        .from('game_players')
-        .upsert(restoreRows, { onConflict: 'game_id,user_id' }));
+    if (deletesTried && plan.deletes.length > 0) {
+      // Only a row that is gone is written; one that stands is left as it is.
+      undo.push(
+        admin.from('game_players').upsert(
+          priorRows.filter((r) => plan.deletes.includes(r.user_id)),
+          { onConflict: 'game_id,user_id', ignoreDuplicates: true },
+        ),
+      );
     }
-    if (rollbackError) {
-      console.error('[updateGameInternal] roster rollback failed', rollbackError);
+    for (const { error } of await Promise.all(undo)) {
+      if (error) console.error('[updateGameInternal] roster rollback failed', error);
     }
     return { ok: false };
   }

@@ -1599,7 +1599,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
         { data: [{ user_id: 'u1' }], error: null }, // update u1 (ok)
         { data: null, error: { message: 'insert boom' } }, // insert u2..u7 FAILS
         { data: null, error: null }, // compensation: delete the added rows (ok)
-        { data: null, error: null }, // compensation: upsert the prior rows (ok)
+        { data: null, error: null }, // compensation: u1 gets its columns back (ok)
       ],
     );
     signIn('admin-1');
@@ -1621,14 +1621,19 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
       'user_id',
       ['u2', 'u3', 'u4', 'u5', 'u6', 'u7'],
     ]);
-    // …and writes the snapshot of the one that existed back in place (every
-    // column). #2607: never a delete + re-insert of an existing row, which
-    // would fire the trigger in 0229 and take a captain's guests along.
-    const upserts = supabaseMock.__fromCalls.filter(
-      (c) => c.table === 'game_players' && c.method === 'upsert',
+    // …and gives the one that existed the columns this save changed back, in
+    // place. #2607: never a delete + re-insert of an existing row, which would
+    // fire the trigger in 0229 and take a captain's guests along.
+    const updates = supabaseMock.__fromCalls.filter(
+      (c) => c.table === 'game_players' && c.method === 'update',
     );
-    expect(upserts).toHaveLength(1);
-    expect(upserts[0]!.args).toEqual([[priorRows[1]], { onConflict: 'game_id,user_id' }]);
+    expect(updates.map((c) => c.args[0])).toEqual([
+      { team_number: 1 },
+      { team_number: 2 },
+    ]);
+    expect(
+      supabaseMock.__fromCalls.some((c) => c.table === 'game_players' && c.method === 'upsert'),
+    ).toBe(false);
     const inserts = supabaseMock.__fromCalls.filter(
       (c) => c.table === 'game_players' && c.method === 'insert',
     );
@@ -1638,6 +1643,67 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     expect(notifyInvitedToGameMock).not.toHaveBeenCalled();
     // Audit 20.11 (p11): games.update committed, so the cached game expires.
     expect(revalidateTagMock).toHaveBeenCalledWith('game-game-1', { expire: 0 });
+  });
+
+  /**
+   * The start lands while the save is being written. What it worked out (the
+   * handicaps, from the rows as they stood) must survive the rollback.
+   */
+  const COURSE_TEES = { data: [{ id: 'tee-1' }, { id: 'tee-red' }], error: null };
+  const rosterCalls = () => {
+    const calls = supabaseMock.__fromCalls;
+    // One entry per statement: the write and the filters that follow it.
+    return calls.flatMap((c, i) => {
+      if (c.table !== 'game_players' || !['update', 'insert', 'delete', 'upsert'].includes(c.method)) return [];
+      const rest = calls.slice(i + 1);
+      const end = rest.findIndex((r) => ['from', 'update', 'insert', 'delete', 'upsert'].includes(r.method) || r.table !== c.table);
+      const filters = (end === -1 ? rest : rest.slice(0, end)).filter((r) => ['eq', 'is', 'in'].includes(r.method));
+      return [{ method: c.method, args: c.args, filters: filters.map((f) => f.args) }];
+    });
+  };
+
+  it('starten lander midt i lagringen: banehandicapene står, og ingen rad skrives hel (#3199)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const prior = Array.from({ length: 8 }, (_, i) => storedBestBallRow(i, i === 0 ? { user_id: 'u9' } : {}));
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: false }, error: null }, // loadRole
+      { data: { created_by: 'creator-1' }, error: null }, // gate owner-check ✓
+      {
+        data: { status: 'scheduled', game_mode: 'best_ball', course_id: 'course-1', tee_box_id: 'tee-1' },
+        error: null,
+      }, // existing
+      { data: prior, error: null }, // prior roster
+      COURSE_TEES,
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: [{ user_id: 'u1' }], error: null }, // the tee
+      { data: [{ user_id: 'u0' }], error: null }, // u0 in
+      { data: [], error: null }, // u9 out: RLS lets no organiser remove a player now
+      { data: null, error: null }, // compensation: u1
+      { data: null, error: null }, // compensation: u0
+      { data: null, error: null }, // compensation: u9
+    ]);
+    signIn('creator-1');
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(
+      updateScheduledAction(
+        'game-1',
+        fullBestBallFormData({ player_u1_tee_box: 'tee-red', roster_loaded_ids: prior.map((r) => r.user_id).join(',') }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+
+    expect(lastRedirect()).toBe('/games/game-1/rediger?error=db_players');
+    const [, , , ...undo] = rosterCalls();
+    expect(undo).toEqual([
+      {
+        method: 'update',
+        args: [{ tee_box_id: null }],
+        filters: [['game_id', 'game-1'], ['user_id', 'u1']],
+      },
+      { method: 'delete', args: [], filters: [['game_id', 'game-1'], ['user_id', ['u0']]] },
+      // The row stands, so nothing is written over it.
+      { method: 'upsert', args: [[prior[0]], { onConflict: 'game_id,user_id', ignoreDuplicates: true }], filters: [] },
+    ]);
   });
 
   it('kompensasjon som også feiler logges, og redirecten er fortsatt db_players', async () => {
@@ -1651,7 +1717,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
         { data: [{ user_id: 'u1' }], error: null }, // update u1 (ok)
         { data: null, error: { message: 'insert boom' } }, // insert FAILS
         { data: null, error: null }, // compensation: delete the added rows (ok)
-        { data: null, error: { message: 'rollback boom' } }, // upsert FAILS too
+        { data: null, error: { message: 'rollback boom' } }, // and u1's columns FAIL too
       ],
     );
     signIn('admin-1');
