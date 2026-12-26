@@ -32,7 +32,8 @@ import { BringGuestForm } from './BringGuestForm';
  * guest can still be taken out until the round starts, and an answer to «Fjern
  * gjesten» is shown for as long as the player can read the round (not when the
  * organiser has taken them out of one they no longer see). A closed signup gets
- * a sentence of its own; anything else is a 404. The guest is read with the
+ * a sentence of its own, and so does a started round where the guest still
+ * stands; anything else is a 404. The guest is read with the
  * service role: the guest's request is not the player's own row under RLS.
  */
 
