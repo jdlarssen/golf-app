@@ -94,7 +94,7 @@ describe('getRoundScoresForGames', () => {
     });
   });
 
-  it.each(['mini_cup', 'mixed_round'])('%s keeps the strokes and has no handicap to take off: they belong to the matches (#3199, #3209)', async (game_mode) => {
+  it.each(['mini_cup', 'mixed_round'] as const)('%s keeps the strokes and has no handicap to take off: they belong to the matches (#3199, #3209)', async (game_mode) => {
     const supabase = makeSupabase({
       games: [{ id: 'g1', source_game_id: null, game_mode }],
       scores: Array.from({ length: 18 }, () => ({ game_id: 'g1', strokes: 5 })),
