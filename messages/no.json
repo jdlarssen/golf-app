@@ -9100,6 +9100,10 @@
     "submitting": "Sender",
     "signIn": "Logg inn",
     "finalNote": "Du kan ikke endre svarene etter at du har sendt dem.",
+    "notNow": {
+      "button": "Ikke nå",
+      "hint": "Du kan svare til {closesAt, date, ::dMMMM}. Du finner skjemaet i innboksen i Tørny."
+    },
     "errors": {
       "required": "Velg et svar før du går videre.",
       "failed": "Svarene ble ikke lagret. Prøv igjen.",
@@ -9168,7 +9172,7 @@
   },
   "adminLeagueSurvey": {
     "pageTitle": "Spørreskjema",
-    "sendBody": "{count, plural, one {Deltakeren får et varsel} other {Alle # deltakerne får et varsel}}. De som ikke er inne i Tørny akkurat nå, får e-post også. De som har skrudd av «Månedsbrev og spørreskjema på e-post», får bare varselet. Skjemaet er åpent i {days} dager.",
+    "sendBody": "{count, plural, one {Deltakeren får et varsel} other {Alle # deltakerne får et varsel}}. De som ikke er inne i Tørny akkurat nå, får e-post også. De som har skrudd av «Månedsbrev og spørreskjema på e-post», får bare varselet. Neste gang en deltaker åpner Tørny, åpner skjemaet seg av seg selv, én gang. Skjemaet er åpent i {days} dager.",
     "sendButton": "Send til {count, plural, one {# deltaker} other {# deltakere}}",
     "sending": "Sender",
     "sendingNow": "Varslene sendes nå. Last siden på nytt om to minutter.",

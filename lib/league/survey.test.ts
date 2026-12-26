@@ -9,6 +9,7 @@ import {
   parseSurveyAnswers,
   surveyMinutesLeft,
   surveyStateFor,
+  surveysToOpen,
 } from './survey';
 
 // Type A (#3044): what an answer may hold, and what a player meets.
@@ -146,5 +147,38 @@ describe('what the players are promised', () => {
     expect(messages.leagueSurvey.privacy).toContain(limit);
     expect(messages.mail.leagueSurvey.privacy).toContain(limit);
     expect(messages.legal.privacy.leagueSurveyBody).toContain(limit);
+  });
+});
+
+describe('surveysToOpen', () => {
+  const NOW = Date.parse('2027-04-02T12:00:00Z');
+  const hoursAgo = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString();
+  const invite = (league_id: string, closes_at: string, shown_at?: string) => ({ league_id, closes_at, shown_at });
+
+  it('the nearest deadline first, once per league, and never past the deadline', () => {
+    const invites = [
+      invite('late', '2027-04-20T21:59:59Z'),
+      invite('soon', '2027-04-05T21:59:59Z'),
+      invite('late', '2027-04-20T21:59:59Z'),
+      invite('closed', '2027-04-01T21:59:59Z'),
+    ];
+    expect(surveysToOpen(invites, NOW)).toEqual(['soon', 'late']);
+  });
+
+  it('a league whose questionnaire has been open is out, also with a second first notice', () => {
+    const invites = [
+      invite('seen', '2027-04-05T21:59:59Z', hoursAgo(30)),
+      invite('seen', '2027-04-05T21:59:59Z'),
+      invite('other', '2027-04-20T21:59:59Z'),
+    ];
+    expect(surveysToOpen(invites, NOW)).toEqual(['other']);
+  });
+
+  it.each([
+    [23.9, []],
+    [24, ['other']],
+  ])('another one was open %s hours ago', (hours, expected) => {
+    const invites = [invite('seen', '2027-04-05T21:59:59Z', hoursAgo(hours)), invite('other', '2027-04-20T21:59:59Z')];
+    expect(surveysToOpen(invites, NOW)).toEqual(expected);
   });
 });

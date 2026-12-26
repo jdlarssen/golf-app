@@ -48,7 +48,7 @@ describe('fetchMyLeagues', () => {
     const leagues = [{ id: LEAGUE_ID, name: 'Vinterliga', status: 'active', openRound: null, delivered: false, inProgress: false }];
     respondWith(200, { leagues });
 
-    expect(await league().fetchMyLeagues()).toEqual({ ok: true, leagues, joinable: [] });
+    expect(await league().fetchMyLeagues()).toEqual({ ok: true, leagues, joinable: [], surveyToOpen: null });
     expect(mockFetch).toHaveBeenCalledWith(`${BASE_URL}/api/liga`, expect.objectContaining({ method: 'GET' }));
     expect((requestInit().headers as Record<string, string>).Authorization).toBe(`Bearer ${TOKEN}`);
     expect(requestInit().body).toBeUndefined();
@@ -80,12 +80,17 @@ describe('fetchMyLeagues joinable (#2839)', () => {
   it('sender med klubbligaene du kan melde deg på', async () => {
     const row = { id: 'kl1', name: 'Klubbliga', status: 'draft', openRound: null, delivered: false, inProgress: false, markerCards: [] };
     respondWith(200, { leagues: [], joinable: [row] });
-    expect(await league().fetchMyLeagues()).toEqual({ ok: true, leagues: [], joinable: [row] });
+    expect(await league().fetchMyLeagues()).toEqual({ ok: true, leagues: [], joinable: [row], surveyToOpen: null });
   });
 
   it('en server uten feltet gir en tom liste, ikke en feil', async () => {
     respondWith(200, { leagues: [] });
-    expect(await league().fetchMyLeagues()).toEqual({ ok: true, leagues: [], joinable: [] });
+    expect(await league().fetchMyLeagues()).toEqual({ ok: true, leagues: [], joinable: [], surveyToOpen: null });
+  });
+
+  it('#3044: sier hvilken ligas spørreskjema som skal åpne seg selv', async () => {
+    respondWith(200, { leagues: [], joinable: [], surveyToOpen: 'l1' });
+    expect(await league().fetchMyLeagues()).toMatchObject({ surveyToOpen: 'l1' });
   });
 });
 

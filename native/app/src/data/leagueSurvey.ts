@@ -8,6 +8,7 @@
 //   GET  200 { leagueName, state, closesAt } · 401 · 404 · 500
 //   POST { answers } 200 { ok: true } · 400 { error: 'invalid' | 'required_missing' } · 401 · 404
 //        409 { error: 'already_answered' | 'closed' } · 500
+//   POST …/vist 200 { open: boolean } · 401 · 404 · 500  (`vist/route.ts`)
 import type { AppLeagueSurvey } from '../../../../lib/league/appLeagueView';
 import type { SurveyAnswers } from '../../../../lib/league/survey';
 import type { LeagueLoadFailure } from './league';
@@ -57,4 +58,13 @@ export async function sendLeagueSurvey(leagueId: string, answers: SurveyAnswers)
   if (call.status === 409 && call.body.error === 'closed') return { ok: false, reason: 'closed' };
   if (call.status === 404) return { ok: false, reason: 'not_participant' };
   return { ok: false, reason: call.status === 401 ? 'unauthorized' : 'save_failed' };
+}
+
+/**
+ * Hjem spør før skjemaet åpner seg selv. Serveren sier `true` én gang per
+ * spiller og liga. Feiler kallet, eller er det uten nett, står Hjem som før.
+ */
+export async function claimSurveyOpening(leagueId: string): Promise<boolean> {
+  const call = await callWebRoute(`${route(leagueId)}/vist`, 'POST');
+  return call.ok && call.status === 200 && call.body.open === true;
 }

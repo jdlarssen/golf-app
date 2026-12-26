@@ -9099,6 +9099,10 @@
     "submitting": "Sending",
     "signIn": "Sign in",
     "finalNote": "You cannot change your answers after you have sent them.",
+    "notNow": {
+      "button": "Not now",
+      "hint": "You can answer until {closesAt, date, ::dMMMM}. You will find the questionnaire in your Tørny inbox."
+    },
     "errors": {
       "required": "Choose an answer before you go on.",
       "failed": "Your answers were not saved. Try again.",
@@ -9167,7 +9171,7 @@
   },
   "adminLeagueSurvey": {
     "pageTitle": "Questionnaire",
-    "sendBody": "{count, plural, one {The player gets a notification} other {All # players get a notification}}. Those who are not in Tørny right now get an email too. Those who have turned off “Monthly digest and questionnaires by email” get the notification only. The questionnaire is open for {days} days.",
+    "sendBody": "{count, plural, one {The player gets a notification} other {All # players get a notification}}. Those who are not in Tørny right now get an email too. Those who have turned off “Monthly digest and questionnaires by email” get the notification only. The next time a player opens Tørny, the questionnaire opens by itself, once. The questionnaire is open for {days} days.",
     "sendButton": "Send to {count, plural, one {# player} other {# players}}",
     "sending": "Sending",
     "sendingNow": "The notifications are being sent now. Reload the page in two minutes.",
