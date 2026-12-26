@@ -283,7 +283,6 @@ export function roundSubtitle(teeOffAt: string | null, courseName: string, group
 
 const ROUND_FAILURES: Record<string, string> = {
   round_started: ROUND_TEXT.started,
-  not_members: 'Spillerne i cupen er endret. Se gjennom gruppene, og prøv igjen.',
   offline: SETUP_APP_TEXT.needsNet,
   network: 'Nettet forsvant før vi fikk svar. Prøv igjen, du får ikke to runder av det.',
 };
