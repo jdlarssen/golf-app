@@ -9,10 +9,10 @@ import { cardRowName } from './shareCardLayout';
  * who gets a medallion, a figure and gold has one home.
  */
 export type CardRow = {
-  /** The rank printed in the medallion; null for a matchplay side. */
+  /** The rank printed in the medallion; null for a matchplay side and an open place in a minicup. */
   rank: number | null;
   name: string;
-  /** The figure on the right; null on a losing or halved matchplay side. */
+  /** The figure on the right; null on a losing or halved matchplay side, and in a minicup. */
   figure: string | null;
   winner: boolean;
 };
@@ -31,6 +31,15 @@ export function placementRows(model: ShareCardModel, unplaced: boolean): CardRow
 }
 
 export function matchRows(model: ShareCardModel): CardRow[] {
+  // #3199: a minicup is four matches, so the card shows who came where.
+  if (model.cupPlaces) {
+    return model.cupPlaces.map((place) => ({
+      rank: place.rank,
+      name: cardRowName(place),
+      figure: null,
+      winner: place.rank === 1,
+    }));
+  }
   const match = model.match;
   if (!match) return [];
   const margin = match.headline.kind === 'winner' ? match.headline.margin : null;

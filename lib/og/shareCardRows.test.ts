@@ -58,6 +58,20 @@ describe('placementRows', () => {
   });
 });
 
+describe('matchRows — a minicup (#3199)', () => {
+  const place = (rank: number | null, name: string) => ({ rank, name, memberNames: [name] });
+
+  it('lists the four places, and only the winner is gold', () => {
+    const cupPlaces = [place(1, 'Selma L.'), place(2, 'Tuva M.'), place(null, 'Even A.'), place(null, 'Aksel B.')];
+    expect(matchRows(model({ band: 'matchplay', cupPlaces }))).toEqual([
+      { rank: 1, name: 'Selma L.', figure: null, winner: true },
+      { rank: 2, name: 'Tuva M.', figure: null, winner: false },
+      { rank: null, name: 'Even A.', figure: null, winner: false },
+      { rank: null, name: 'Aksel B.', figure: null, winner: false },
+    ]);
+  });
+});
+
 describe('matchRows', () => {
   it('gives the margin to the winning side only', () => {
     const rows = matchRows(
