@@ -28,6 +28,7 @@ import { PinFlag } from '@/components/icons/PinFlag';
 import { HomeNudges } from './HomeNudges';
 import { ResumeDraftCard } from './ResumeDraftCard';
 import { TeamFlightLine } from './TeamFlightLine';
+import { UnknownSetupNotice } from './UnknownSetupNotice';
 import { HandicapChip } from '@/components/handicap/HandicapChip';
 import { StreakChip } from '@/components/stats/StreakChip';
 import { getUserStreak } from '@/lib/stats/getUserStreak';
@@ -56,7 +57,6 @@ import {
   pairSplitDayGames,
   type SplitDayEntry,
 } from '@/lib/games/splitDayPairing';
-import { isUnknownMiniCupSetup } from '@/lib/games/miniCup';
 import { mergePairExtras } from '@/lib/games/pairActiveCard';
 import type { ActiveCardState } from '@/lib/games/activeCardState';
 import type { GameMode } from '@/lib/scoring/modes/types';
@@ -225,7 +225,6 @@ async function HomeBody() {
   // #878: reuse the spill-hjem peer-approval strings (pendingApprovals/reviewLink)
   // for the Home nudge — same wording, one source of truth.
   const tGameHome = await getTranslations('game.home');
-  const tCup = await getTranslations('miniCup');
 
   // Parallel-fetch profile, active games, finished games — they don't depend
   // on each other and roughly triple-tripled the latency when run serially.
@@ -592,11 +591,7 @@ async function HomeBody() {
             </div>
           }
         />
-        {isUnknownMiniCupSetup(g.game_mode, g.mode_config) && (
-          <p data-testid="unknown-setup" className="px-1 text-xs text-muted">
-            {`${tCup('unknownSetupWeb')}. ${tCup('unknownSetupBody')}`}
-          </p>
-        )}
+        <UnknownSetupNotice round={g} />
         {extras.pendingApprovalsForMe > 0 && (
           <SmartLink
             href={`/games/${g.id}/approve`}
