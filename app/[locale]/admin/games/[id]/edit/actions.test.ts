@@ -2091,6 +2091,7 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
       ['the course', { course_id: 'course-0' }, BEST_BALL_IDS],
       ['the tee', { tee_box_id: 'tee-0' }, BEST_BALL_IDS],
       ['a player', {}, BEST_BALL_IDS.slice(0, 7)],
+      ["a player's flight", { rows: { 0: { flight_number: 2 } } }, BEST_BALL_IDS],
       ["a player's tee category", {}, BEST_BALL_IDS, { player_u0_gender: 'D' }],
       ["a player's tee", { rows: { 0: { tee_box_id: 'tee-red' } } }, BEST_BALL_IDS, { player_u0_tee_box: '' }],
     ] as [string, Parameters<typeof save>[0], string[], Record<string, string>?][])('refuses to change %s for that round alone', async (_what, stored, roster, form) => {
@@ -2102,8 +2103,8 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
 
     it('whether matches read it can not be read: says so, and writes nothing', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
-      await save({ tee_box_id: 'tee-0' }, null);
-      expect(lastRedirect()).toBe('/admin/games/game-1?error=db_players');
+      await save({ scheduled_tee_off_at: null }, null);
+      expect(lastRedirect()).toBe('/admin/games/game-1?error=db_game');
       expect(writes()).toEqual([]);
     });
 

@@ -337,7 +337,7 @@ describe('showsSignupsLink («Påmeldinger» på «Styr spillere»)', () => {
     { name: 'ferdig med ventende forespørsel (#1060)', round: { ...round, status: 'finished' as const, pendingCount: 1 }, expected: true },
     { name: 'pågår, tellingen feilet', round: { ...round, status: 'active' as const, pendingCount: null }, expected: false },
     { name: 'cupkamp før start', round: { ...round, cup: { tournament_id: 'cup-1' } }, expected: false },
-    { name: 'cupkamp med ventende', round: { ...round, cup: { tournament_id: 'cup-1' }, pendingCount: 2 }, expected: false },
+    { name: 'cupkamp med ventende (#3174)', round: { ...round, cup: { tournament_id: 'cup-1' }, pendingCount: 2 }, expected: true },
     { name: 'scorekort i en slettet cup (#3174)', round: { ...round, cup: { is_round_card: true } }, expected: false },
     { name: 'scorekort i en slettet cup med ventende', round: { ...round, cup: { is_round_card: true }, pendingCount: 1 }, expected: true },
   ])('$name → $expected', ({ round: r, expected }) => {

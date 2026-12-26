@@ -651,8 +651,8 @@ export async function reopenGame(gameId: string) {
 
   // #1441 (D3): reopening the host reopens every derived game too — same
   // raw patch (no per-player computation needed, unlike a fresh start).
-  // Best-effort, see syncDerivedGamesStatus.
-  await syncDerivedGamesStatus(supabase, gameId, {
+  // Best-effort, see syncDerivedGamesStatus: the round stays open either way.
+  const matches = await syncDerivedGamesStatus(supabase, gameId, {
     status: 'active',
     ended_at: null,
     round_report: null,
@@ -702,6 +702,6 @@ export async function reopenGame(gameId: string) {
   revalidatePath(`/admin/games/${gameId}`);
   revalidatePath(`/games/${gameId}`);
   revalidatePath(`/games/${gameId}/leaderboard`);
-  redirect({ href: `${detailPath}?status=game_reopened`, locale });
+  redirect({ href: `${detailPath}?${matches.failed ? 'error=matches_not_reopened' : 'status=game_reopened'}`, locale });
 }
 

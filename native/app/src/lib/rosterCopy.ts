@@ -422,7 +422,7 @@ export function describeStartRefusal(refusal: StartRoundRefusal): string {
       return 'Kampen er allerede avgjort uten spill — noen trakk seg. Kan ikke startes.';
     // #2214: en avsluttet cup står fast, så kampen starter aldri.
     case 'cup_finished':
-      return 'Cupen er avsluttet. Kampen kan ikke startes eller gjenåpnes.';
+      return 'Cupen er avsluttet. Spillet kan ikke startes eller gjenåpnes.';
     case 'unassigned_teams':
       return 'Noen spillere står uten lag. Fordel dem på lag før du starter runden.';
     // #2569: et lag utenfor lagstørrelsene formatet tillater (4/4/2 à 4).
