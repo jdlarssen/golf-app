@@ -2,6 +2,7 @@
 // ordlyden nettets (`cup.manage`, `cup.withdraw`, `cup.swap` i messages/no.json),
 // låst i `cupManageCopy.test.ts`. Det som er nytt i appen, står i `MANAGE_APP_TEXT`.
 import type {
+  AppCupFinishMatch,
   AppCupManageMatch,
   AppCupSideAward,
   AppCupSwapReserve,
@@ -15,6 +16,7 @@ import {
   type CupSlotReports,
 } from '../../../../lib/cup/cupSideReports';
 import { MAX_PERSONAL_CUP_PLAYERS } from '../../../../lib/cup/limits';
+import { FINISH_DOOR_TEXT } from './finishDoor';
 import { formatMessage } from './kavalkadeCopy';
 import { CUP_TEXT, matchStatusLabel } from './cupCopy';
 import { reportedDistance } from './endGameCopy';
@@ -245,6 +247,18 @@ export const FINISH_APP_TEXT = {
   boardOffline: 'Fikk ikke tak i tavla. Sjekk nettet og prøv igjen.',
   boardNotFound: 'Fant ikke kampen. Tavla åpner når kampen er ferdig.',
 } as const;
+
+/** The same words for a round with matches on it, as on the round's own page (#3174). */
+const FINISH_ROUND_TEXT = {
+  matchLink: FINISH_DOOR_TEXT.EndGame.button,
+  matchButton: FINISH_DOOR_TEXT.EndGame.button,
+  matchNotSubmitted:
+    'Noen har ikke levert scorekort i {match}. Du kan avslutte runden likevel. Slagene deres teller fortsatt.',
+  matchFinished: 'Runden er avsluttet.',
+} as const;
+
+export const finishTextOf = ({ matchesOnIt }: Pick<AppCupFinishMatch, 'matchesOnIt'>) =>
+  matchesOnIt ? FINISH_ROUND_TEXT : FINISH_APP_TEXT;
 
 const MATCH_FINISH_ERRORS: Record<string, string> = {
   not_found: 'Fant ikke kampen.',
