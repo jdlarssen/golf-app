@@ -126,8 +126,9 @@ describe('TeamDashboardClient — the captain (#2840 del 5)', () => {
 
   it('#3174: on a round in a cup the banner says that the players are set in the cup', () => {
     renderTeam('captain', 'cap-1', true, false, true);
-    expect(screen.getByText('Runden hører til en cup. Spillerne settes i cupen, så du kan ikke melde deg på her.')).toBeInTheDocument();
-    expect(screen.queryByText(/Påmeldingen er stengt/)).toBeNull();
+    expect(screen.getByText('Påmeldingen er stengt. Runden hører til en cup, og arrangøren velger spillerne der.')).toBeInTheDocument();
+    // One banner: not the ordinary one too.
+    expect(screen.getAllByText(/Påmeldingen er stengt/)).toHaveLength(1);
   });
 
   it('p17: on a started round the captain sees the team, a started banner, and no team buttons', () => {

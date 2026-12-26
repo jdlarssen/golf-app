@@ -12,7 +12,7 @@ export type FinishDoor =
 /** Setningen og knappen til hver dør. */
 export const FINISH_DOOR_TEXT = {
   EndGame: { body: 'Denne matchen avsluttes sammen med runden.', button: 'Avslutt runden' },
-  CupFinish: { body: 'Denne matchen avslutter du sammen med cupen.', button: 'Gå til avslutningen av cupen' },
+  CupFinish: { body: 'Denne matchen avslutter du fra cupen.', button: 'Gå til avslutningen av cupen' },
   web: { body: 'Denne matchen avslutter du på nettsiden.', button: 'Åpne matchen på nettsiden' },
 } as const;
 
