@@ -5,12 +5,16 @@ import { render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
 import type { ScreenProps } from '../navigation';
+import { rememberFinals } from '../lib/seenFinals';
 import { cupBundle, cupScores, SEMIFINALS, UNKNOWN_SETUP } from '../test/miniCupFixtures';
 import { stackNavigation } from '../test/stackNavigation';
 import { Leaderboard } from './Leaderboard';
 
 const mockScreen: { bundle: unknown; scores: unknown[] } = { bundle: null, scores: [] };
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest'),
+);
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 const mockSession = { userId: 'selma', email: null };
 jest.mock('../session', () => ({ useSession: () => mockSession }));
@@ -175,4 +179,10 @@ describe('resultatet av en minicup', () => {
     expect(screen.getByTestId('leaderboard-unknown-setup')).toHaveTextContent('Appen kjenner ikke dette oppsettet ennå.');
     expect(screen.queryByTestId('result-hero')).toBeNull();
   });
+});
+
+it('stillingen sier fra når en retting har byttet finalistene', async () => {
+  rememberFinals('g-live', 'aksel,tuva,selma,even');
+  await show(cupBundle(), cupScores({ through: 11 }));
+  await waitFor(() => expect(screen.getByTestId('finals-changed')).toHaveTextContent(/Nå møtes Selma og Tuva i finalen/));
 });
