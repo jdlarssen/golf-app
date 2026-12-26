@@ -59,6 +59,7 @@ import {
 import {
   canEditTeam,
   freeSlotCount,
+  isClosedTeam,
   memberState,
   menuActions,
   orderedMembers,
@@ -270,11 +271,13 @@ function TeamView({
   const note =
     team.game.started
       ? TEAM_PAGE_TEXT.started
-      : team.kind === 'member'
-        ? TEAM_PAGE_TEXT.memberNote
-        : team.game.signupsClosed
-          ? ROUND_INVITE_TEXT.closed
-          : TEAM_PAGE_TEXT.captainNote;
+      : team.kind === 'captain' && team.game.signupsClosed
+        ? ROUND_INVITE_TEXT.closed
+        : isClosedTeam(team)
+          ? null
+          : team.kind === 'member'
+            ? TEAM_PAGE_TEXT.memberNote
+            : TEAM_PAGE_TEXT.captainNote;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]} testID={`team-page-${team.kind}`}>
@@ -379,11 +382,13 @@ function TeamView({
             {notice}
           </Text>
         ) : null}
-        <View style={[styles.note, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.noteText, { color: colors.muted }]} testID="team-page-note">
-            {note}
-          </Text>
-        </View>
+        {note ? (
+          <View style={[styles.note, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.noteText, { color: colors.muted }]} testID="team-page-note">
+              {note}
+            </Text>
+          </View>
+        ) : null}
       </ScrollView>
 
       <MemberSheet

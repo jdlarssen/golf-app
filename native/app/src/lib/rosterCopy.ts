@@ -105,9 +105,12 @@ export const PLAYER_WITHDRAW = {
   confirmCta: 'Trekk meg fra spillet',
   /** Webbens `game.withdraw.errors.withdraw_failed`. */
   failed: 'Klarte ikke å trekke deg fra spillet. Prøv igjen, eller si fra til arrangøren.',
-  /** Webbens `game.withdraw.captainHasTeamBody`: serverens nei for en kaptein med et lag som har takket ja. */
+  /**
+   * Webbens `game.withdraw.captainHasTeamBody`: serverens nei for en kaptein med et lag som har takket ja.
+   * Den siste setningen er appens: nettet har en egen tekst når påmeldingen er stengt, appen har én for begge.
+   */
   captainHasTeam:
-    'Du er kaptein, og noen på laget har takket ja. Gi kapteinsbindet til en av dem på lagsiden først. Da kan du trekke deg.',
+    'Du er kaptein, og noen på laget har takket ja. På lagsiden kan du gi kapteinsrollen til en av dem som har plass i runden, eller fjerne dem fra laget. Da kan du trekke deg. Er påmeldingen stengt, må arrangøren ta deg ut av runden.',
 } as const;
 
 /** #2712: et levert kort i en simulatorliga (`game.withdraw.errors.card_delivered`). */
@@ -234,9 +237,8 @@ export function describeSelfWithdrawFailure(
     // bilde av runden kan ha den fremme.
     case 'withdrawn_by_other':
       return 'Bare arrangøren kan angre dette trekket.';
-    // #2358: appen har ingen lagside ennå — den står på nettsiden.
     case 'captain_has_team':
-      return 'Du er kaptein, og noen på laget har takket ja. Gi kapteinsbindet til en lagkamerat først. Lagsiden finner du på nettsiden.';
+      return PLAYER_WITHDRAW.captainHasTeam;
     case 'network':
     case 'withdraw_failed':
       return action === 'undo'

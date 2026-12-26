@@ -7,19 +7,22 @@ import type { TeamPickerFriend } from '@/lib/games/teamFriendPicker';
 // into jsdom.
 const ok = async () => ({ ok: true as const });
 const transferCaptaincyMock = vi.fn(ok);
-const removeTeamMemberMock = vi.fn(ok);
-const resendTeamInviteMock = vi.fn(ok);
+const removeTeamMemberMock = vi.fn<() => Promise<{ ok: boolean; error?: string }>>(ok);
+const resendTeamInviteMock = vi.fn<() => Promise<{ ok: boolean; error?: string }>>(ok);
 const addTeamMemberMock = vi.fn(ok);
+const acceptTeamInviteMock = vi.fn();
+const declineTeamInviteMock = vi.fn();
+const refreshMock = vi.fn();
 vi.mock('../teamActions', () => ({
-  acceptTeamInvite: vi.fn(),
-  declineTeamInvite: vi.fn(),
+  acceptTeamInvite: (...args: unknown[]) => acceptTeamInviteMock(...args),
+  declineTeamInvite: (...args: unknown[]) => declineTeamInviteMock(...args),
   removeTeamMember: (...args: unknown[]) => removeTeamMemberMock(...(args as [])),
   resendTeamInvite: (...args: unknown[]) => resendTeamInviteMock(...(args as [])),
   attachToCaptainTeam: vi.fn(),
   transferCaptaincy: (...args: unknown[]) => transferCaptaincyMock(...(args as [])),
   addTeamMember: (...args: unknown[]) => addTeamMemberMock(...(args as [])),
 }));
-vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ refresh: refreshMock }) }));
 
 const SHORT_ID = 'abc12345';
 
@@ -39,27 +42,28 @@ function renderTeam(
   myRowId = 'cap-1',
   signupsClosed = false,
   started = false,
+  over: { per?: { status?: 'approved'; turnedDown?: true; seatOnly?: true }; captainStatus?: 'rejected'; teamSize?: number } = {},
 ) {
   return render(
     <TeamDashboardClient
       mode={mode}
       shortId={SHORT_ID}
       myRowId={myRowId}
-      myStatus={mode === 'captain' ? 'approved' : 'pending'}
+      myStatus={mode === 'captain' ? (over.captainStatus ?? 'approved') : myRowId === 'req-per' ? 'rejected' : 'pending'}
       joinEffect="approval"
       teamName="Birdie-jegerne"
       gameName="Onsdagsgolfen"
-      teamSize={5}
+      teamSize={over.teamSize ?? 5}
       signupsClosed={signupsClosed}
       started={started}
       picker={mode === 'captain' ? { friends: [INGRID], friendLinkPath: null } : null}
-      captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: 'approved' }}
+      captain={{ requestId: 'cap-1', userId: 'u-cap', displayName: 'Martin Berg', status: over.captainStatus ?? 'approved' }}
       members={[
-        { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false },
+        { requestId: 'req-ola', userId: 'u-ola', displayName: 'Ola Kompis', status: 'approved', isGuest: false, hasSeat: true },
         { requestId: 'req-kari', userId: 'u-kari', displayName: 'Kari Nord', status: 'pending', isGuest: false },
-        { requestId: 'req-per', userId: 'u-per', displayName: 'Per Hansen', status: 'rejected', isGuest: false },
+        { requestId: 'req-per', userId: 'u-per', displayName: 'Per Hansen', status: 'rejected', isGuest: false, ...over.per },
         // #2607: a guest can never be captain.
-        { requestId: 'req-gjest', userId: 'u-gjest', displayName: 'Gunn Gjest', status: 'approved', isGuest: true },
+        { requestId: 'req-gjest', userId: 'u-gjest', displayName: 'Gunn Gjest', status: 'approved', isGuest: true, hasSeat: true },
       ]}
     />,
   );
@@ -91,6 +95,58 @@ describe('TeamDashboardClient — the captain (#2840 del 5)', () => {
     expect(per.getByText('Takket nei')).toBeInTheDocument();
     expect(per.queryByTestId('team-row-menu')).toBeNull();
     expect(per.getByTestId('team-swap')).toHaveTextContent('Bytt med en venn');
+  });
+
+  it('#3192: a teammate the organiser turned down has no swap, and holds no seat', () => {
+    renderTeam('captain', 'cap-1', false, false, { per: { turnedDown: true } });
+    expect(within(screen.getByTestId('team-row-req-per')).queryByTestId('team-swap')).toBeNull();
+    // Team of 5: the captain, Ola, Kari and Gunn. One seat is free, as on the server.
+    expect(screen.getAllByTestId('team-pick-friend')).toHaveLength(1);
+    const lineup = screen.getByRole('list', { name: 'Laget' });
+    expect(within(lineup).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(lineup).queryByText('Per')).toBeNull();
+  });
+
+  it.each(['team_changed', 'not_found'])('#3192: remove answers %s → the team has changed, back to the fresh team', async (error) => {
+    removeTeamMemberMock.mockResolvedValueOnce({ ok: false, error });
+    renderTeam('captain');
+    fireEvent.click(openMenu('req-kari').getByText('Fjern fra laget'));
+    fireEvent.click(screen.getByTestId('team-confirm-button'));
+    expect(await screen.findByText('Laget har endret seg. Siden viser hvordan det står nå.')).toBeInTheDocument();
+    expect(screen.getByTestId('team-rows')).toBeInTheDocument();
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['team_changed', 'not_found'])('#3192: resend answers %s → the team has changed, and is fetched again', async (error) => {
+    resendTeamInviteMock.mockResolvedValueOnce({ ok: false, error });
+    renderTeam('captain');
+    fireEvent.click(openMenu('req-kari').getByText('Send på nytt'));
+    expect(await screen.findByText('Laget har endret seg. Siden viser hvordan det står nå.')).toBeInTheDocument();
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('#3192: a teammate with only a seat is on the team, without «•••» and without a swap', () => {
+    renderTeam('captain', 'cap-1', false, false, { per: { status: 'approved', seatOnly: true } });
+    const per = within(screen.getByTestId('team-row-req-per'));
+    expect(per.getByText('Med på laget')).toBeInTheDocument();
+    expect(per.queryByTestId('team-row-menu')).toBeNull();
+    expect(per.queryByTestId('team-swap')).toBeNull();
+    expect(screen.queryByTestId('team-pick-friend')).toBeNull();
+  });
+
+  it('#3192: no swap when the others fill the team, as on the server', () => {
+    // Team of 4: the captain, Ola, Kari and Gunn. Per said no.
+    renderTeam('captain', 'cap-1', false, false, { teamSize: 4 });
+    expect(screen.queryByTestId('team-swap')).toBeNull();
+    expect(screen.queryByTestId('team-pick-friend')).toBeNull();
+  });
+
+  it('#3192: a captain who was turned down has no seats to fill and changes nothing', () => {
+    renderTeam('captain', 'cap-1', false, false, { captainStatus: 'rejected', per: { turnedDown: true } });
+    expect(screen.getByText('Laget er ikke påmeldt')).toBeInTheDocument();
+    expect(screen.queryByText(/plass(er)? ledig/)).toBeNull();
+    for (const id of ['team-pick-friend', 'team-swap', 'team-row-menu']) expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.queryByText('Du kan endre laget til arrangøren stenger påmeldingen.')).toBeNull();
   });
 
   it('«Fjern fra laget» asks first, then removes that teammate', async () => {
@@ -185,6 +241,23 @@ describe('TeamDashboardClient — the teammate', () => {
     expect(screen.getByText('Martin vil ha deg med på laget')).toBeInTheDocument();
     expect(screen.getByText(/Sier du ja.*godkjenne laget/i)).toBeInTheDocument();
     expect(screen.getByTestId('team-accept')).toHaveTextContent('Bli med på laget');
+  });
+
+  it('#3192: a teammate who was turned down still stands on the page they open', () => {
+    renderTeam('member', 'req-per', false, false, { per: { turnedDown: true } });
+    expect(within(screen.getByRole('list', { name: 'Laget' })).getByText('Deg')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['yes', 'Bli med på laget', acceptTeamInviteMock],
+    ['no', 'Nei takk', declineTeamInviteMock],
+  ])('#3192: %s to a request that is decided already says so, and fetches the team again', async (_label, button, action) => {
+    action.mockResolvedValue({ ok: false, error: 'not_pending' });
+    renderTeam('member', 'req-kari');
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    expect(await screen.findByText('Invitasjonen er alt avgjort. Siden viser hvordan det står nå.')).toBeInTheDocument();
+    expect(action).toHaveBeenCalledWith('req-kari', SHORT_ID);
+    expect(refreshMock).toHaveBeenCalledTimes(1);
   });
 
   it.each([
