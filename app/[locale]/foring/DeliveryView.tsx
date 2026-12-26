@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { GuestBadge } from '@/components/ui/GuestBadge';
 import { redoHoles, totalStrokes } from '@/lib/scoringLink/cardProgress';
 import type { DeliverOutcome, LinkClient } from '@/lib/scoringLink/linkClient';
-import type { StoredLink } from '@/lib/scoringLink/storedLink';
+import { replacedStrokes, type StoredLink } from '@/lib/scoringLink/storedLink';
 import type { LinkCard, LinkPlayer } from '@/lib/scoringLink/types';
 import { Note, SyncStatus } from './SyncStatus';
 
@@ -93,9 +93,9 @@ export function DeliveryView({
         ))}
       </ul>
 
-      {(stored.waiting.length > 0 || stored.notSaved > 0 || redoHoles(stored).length > 0) && (
+      {(stored.waiting.length > 0 || stored.notSaved > 0 || redoHoles(stored).length > 0 || replacedStrokes(stored).length > 0) && (
         <div className="pt-3.5">
-          <SyncStatus stored={stored} lost={lost} />
+          <SyncStatus client={client} stored={stored} lost={lost} />
         </div>
       )}
 

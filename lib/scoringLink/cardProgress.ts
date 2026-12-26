@@ -31,6 +31,14 @@ export function redoHoles(stored: StoredLink): number[] {
   );
 }
 
+/** The numbers on these players' cards, hole by hole, to tell whether two cards are the same. */
+export function numbersOn(stored: StoredLink, playerIds: readonly string[]): string {
+  const card = cardOf(stored.link);
+  return playerIds
+    .flatMap((id) => HOLES.map((hole) => strokeOn(stored, card ? rowOwner(card, id, hole) : id, hole)?.strokes ?? '-'))
+    .join();
+}
+
 /** The sum on a player's card, with the team's strokes where the team shares a ball. */
 export function totalStrokes(stored: StoredLink, playerId: string): number {
   const card = cardOf(stored.link);
