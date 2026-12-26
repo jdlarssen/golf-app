@@ -949,12 +949,17 @@ async function buildSections({
     </SectionCard>
   );
 
+  // #3174: the players of a cup round are set in the cup, for all its matches:
+  // nobody is added here, and no side or flight is set here.
+  const bundled =
+    game.status !== 'finished' && (await inBundle(getAdminClient(), gameId, game));
+
   // #1669: Lag-seksjon for lag-formater — scheduled og active. Solo-
   // selvpåmelding gir team_number = null, og uten denne seksjonen fantes
   // det ingen vei til å fordele dem etter publisering.
   // modeRequiresTeamNumber er den delte sannhetskilden med start-vakta.
   const lagSeksjon = (() => {
-    if (game.status !== 'scheduled' && game.status !== 'active') return null;
+    if (bundled || (game.status !== 'scheduled' && game.status !== 'active')) return null;
     const teamSize = expectedTeamSize(game.mode_config);
     if (!modeRequiresTeamNumber(game.game_mode, teamSize)) return null;
     const activePlayers = players.filter((p) => !p.withdrawn_at);
@@ -988,6 +993,7 @@ async function buildSections({
       withdrawn_at: p.withdrawn_at,
     }));
     if (
+      bundled ||
       !hasStartlista(game.status, game.game_mode, expectedTeamSize(game.mode_config), flightPlayers)
     ) {
       return null;
@@ -1135,9 +1141,8 @@ async function buildSections({
     </SectionCard>
   );
 
-  // #3174: a player is added to a cup round from the cup, for all its matches.
   const open = game.status === 'draft' || game.status === 'scheduled';
-  const invite = open && !(await inBundle(getAdminClient(), gameId, game)) && (
+  const invite = open && !bundled && (
     <InviteToGameSection
       gameId={gameId}
       status={game.status}
@@ -1276,7 +1281,16 @@ async function buildSections({
           {startBlockedMessage ? (
             <div className="mb-3">
               <Banner tone="warning" testId="scheduled-start-blocked">
-                {tCta('scheduledStartBlockedLead')} {startBlockedMessage}
+                {tCta('scheduledStartBlockedLead')} {startBlockedMessage}{' '}
+                {startBlock?.reason === 'player_outside_matches' && (
+                  <SmartLink
+                    href={`/games/${gameId}/spillere`}
+                    data-testid="start-blocked-players-link"
+                    className="tap-extend underline underline-offset-2 [--tap-extend:-14px_-4px]"
+                  >
+                    {tCta('playersLink')}
+                  </SmartLink>
+                )}
               </Banner>
             </div>
           ) : (

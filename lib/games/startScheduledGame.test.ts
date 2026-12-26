@@ -1612,6 +1612,42 @@ describe('startScheduledGame — decided_by_withdrawal (#1814)', () => {
   });
 });
 
+// #3174: Jon signed up on the round and is in none of its matches.
+describe('startScheduledGame — a player in no match of the round', () => {
+  const card = (links = {}) => ({
+    data: { ...cupGameRow({ game_mode: 'solo_strokeplay', team_size: 1, scheduled_tee_off_at: null }), is_round_card: true, source_game_id: null, ...links },
+    error: null,
+  });
+  const roster = (withdrawn: string | null = null) => ({
+    data: [PLAYER('kari'), { ...PLAYER('jon', null), withdrawn_at: withdrawn }],
+    error: null,
+  });
+  const inMatches = [{ data: [{ id: 'match-1' }], error: null }, { data: [{ user_id: 'kari' }], error: null }];
+
+  it('holds the start, and writes nothing', async () => {
+    const supabase = buildSupabaseMock([card(), roster(), ...inMatches, { data: [], error: null }]);
+    expect(await startScheduledGame(supabase, 'game-1')).toEqual({ ok: false, reason: 'player_outside_matches' });
+    expect(supabase.__fromCalls.some((c) => c.method === 'update')).toBe(false);
+    expect(supabase.__fromCalls.find((c) => c.method === 'select')!.args[0]).toContain('source_game_id');
+  });
+
+  it.each([
+    ['who has withdrawn does not hold it', card(), roster('2026-12-20T10:00:00Z'), inMatches],
+    ['on an ordinary round is not asked about', card({ is_round_card: false, tournament_id: null }), roster(), []],
+  ])('a player %s', async (_what, game, players, reads) => {
+    const supabase = buildSupabaseMock([game, players, ...reads, { data: [], error: null }]);
+    expect(await startScheduledGame(supabase, 'game-1')).not.toMatchObject({ reason: 'player_outside_matches' });
+    expect(supabase.__fromCalls.filter((c) => c.method === 'eq' && c.args[0] === 'source_game_id').length > 0).toBe(reads.length > 0);
+  });
+
+  it('a failed read of the matches is a database error, not a start', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const supabase = buildSupabaseMock([card(), roster(), { data: null, error: { message: 'timeout' } }]);
+    expect(await startScheduledGame(supabase, 'game-1')).toEqual({ ok: false, reason: 'db_players' });
+    spy.mockRestore();
+  });
+});
+
 // ─── cup_finished (#2214) ─────────────────────────────────────────────────────
 
 /**

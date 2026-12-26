@@ -72,16 +72,25 @@ export async function removalLocked(
 /**
  * The players on a cup game who are in no match. On a round that matches read,
  * the players are those on side 1 or 2 (as in `cupWithdrawalContext`) and those
- * on a match that reads it. On any other match, everybody with a team is: one the organiser moved to team 3 must be moved back, for
- * without that player the match can not start.
+ * on a match that reads it. On any other match, everybody with a team is: one
+ * the organiser moved to team 3 must be moved back, for without that player the
+ * match can not start. `rows` spares the read when the caller has the roster.
  */
 export async function playersOutsideMatches(
   admin: SupabaseClient<Database>,
   gameId: string,
   game: BundleLinks,
+  rows?: readonly { user_id: string; team_number: number | null }[],
 ): Promise<Set<string>> {
-  const roster = await admin.from('game_players').select('user_id, team_number').eq('game_id', gameId);
-  if (roster.error) throw roster.error;
+  let roster = rows;
+  if (!roster) {
+    const read = await admin.from('game_players').select('user_id, team_number').eq('game_id', gameId);
+    if (read.error) throw read.error;
+    roster = read.data ?? [];
+  }
+  // The scorecard is not a match, so a side on it says nothing.
+  const playsHere = (team: number | null, sides: number) => !game.is_round_card && team !== null && team <= sides;
+  if (roster.every((row) => playsHere(row.team_number, 2))) return new Set();
   const matchIds = await matchIdsOn(admin, gameId);
   const played =
     matchIds.length > 0
@@ -89,13 +98,9 @@ export async function playersOutsideMatches(
       : { data: [], error: null };
   if (played.error) throw played.error;
   const inMatch = new Set((played.data ?? []).map((row) => row.user_id));
-  // The scorecard is not a match, so a side on it says nothing.
-  const playsHere = (team: number | null) =>
-    !game.is_round_card && team !== null && (matchIds.length === 0 || team <= 2);
+  const sides = matchIds.length > 0 ? 2 : Infinity;
   return new Set(
-    (roster.data ?? [])
-      .filter((row) => !playsHere(row.team_number) && !inMatch.has(row.user_id))
-      .map((row) => row.user_id),
+    roster.filter((row) => !playsHere(row.team_number, sides) && !inMatch.has(row.user_id)).map((row) => row.user_id),
   );
 }
 

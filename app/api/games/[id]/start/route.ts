@@ -64,6 +64,7 @@ const REFUSAL_STATUS: Record<StartRefusal, 404 | 409 | 500> = {
   no_players: 409,
   pending_players: 409,
   incomplete_sides: 409,
+  player_outside_matches: 409,
   decided_by_withdrawal: 409,
   cup_finished: 409,
   unassigned_teams: 409,

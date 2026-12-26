@@ -39,6 +39,8 @@ export type EditNav = {
   baseHref: string;
   deleteHref: string;
   startlistHref: string;
+  /** «Styr spillere», where a player who is in no match is taken off (#3174). */
+  playersHref: string;
   startBlock: OverviewStartBlock | null;
   /** #3174: cup matches read this round, so its players are not changed here. */
   playersLocked: boolean;
@@ -257,7 +259,7 @@ export function EditOverview({
               row={row}
               last={i === rows.length - 1}
               baseHref={editNav.baseHref}
-              startlistHref={editNav.startlistHref}
+              editNav={editNav}
             />
           ))}
         </ul>
@@ -266,7 +268,7 @@ export function EditOverview({
       {/* #3174: the row that says why the round cannot start may be hidden. */}
       {startBlock && !rows.some((row) => row.block) && (
         <div data-testid="edit-overview-block" className="mt-3">
-          <BlockLine block={startBlock} startlistHref={editNav.startlistHref} />
+          <BlockLine block={startBlock} editNav={editNav} />
         </div>
       )}
 
@@ -294,27 +296,23 @@ export function EditOverview({
 }
 
 /** Why the round cannot start, with the way out when there is one. */
-function BlockLine({ block, startlistHref }: { block: OverviewStartBlock; startlistHref: string }) {
+function BlockLine({ block, editNav }: { block: OverviewStartBlock; editNav: EditNav }) {
   const t = useTranslations('wizard.form.overview');
-  return block.reason === 'unassigned_flights' ? (
+  const flights = block.reason === 'unassigned_flights';
+  const text = flights ? t('unassignedFlights', { count: block.unassignedCount }) : block.message;
+  return (
     <>
-      <p className="font-sans text-xs leading-[normal] font-semibold text-warning-text">
-        {t('unassignedFlights', { count: block.unassignedCount })}
-      </p>
-      <SmartLink
-        href={startlistHref}
-        data-testid="edit-overview-startlist-link"
-        className="tap-extend relative z-10 font-sans text-xs leading-[normal] font-semibold text-primary underline underline-offset-2 [--tap-extend:-15px_-4px]"
-      >
-        {t('startlistLink')}
-      </SmartLink>
+      {text && <p className="font-sans text-xs leading-[normal] font-semibold text-warning-text">{text}</p>}
+      {(flights || block.reason === 'player_outside_matches') && (
+        <SmartLink
+          href={flights ? editNav.startlistHref : editNav.playersHref}
+          data-testid={flights ? 'edit-overview-startlist-link' : 'edit-overview-players-link'}
+          className="tap-extend relative z-10 font-sans text-xs leading-[normal] font-semibold text-primary underline underline-offset-2 [--tap-extend:-15px_-4px]"
+        >
+          {t(flights ? 'startlistLink' : 'playersLink')}
+        </SmartLink>
+      )}
     </>
-  ) : (
-    block.message && (
-      <p className="font-sans text-xs leading-[normal] font-semibold text-warning-text">
-        {block.message}
-      </p>
-    )
   );
 }
 
@@ -322,12 +320,12 @@ function OverviewRow({
   row,
   last,
   baseHref,
-  startlistHref,
+  editNav,
 }: {
   row: Row;
   last: boolean;
   baseHref: string;
-  startlistHref: string;
+  editNav: EditNav;
 }) {
   const t = useTranslations('wizard.form.overview');
   const tReady = useTranslations('wizard.ready');
@@ -353,7 +351,7 @@ function OverviewRow({
         {row.problem && (
           <p className="font-sans text-xs leading-[normal] font-semibold text-danger">{row.problem}</p>
         )}
-        {row.block && <BlockLine block={row.block} startlistHref={startlistHref} />}
+        {row.block && <BlockLine block={row.block} editNav={editNav} />}
       </div>
       {/* The whole row is the target, as on the artboard: the link's ::after
           covers the row (at least 60 px), and the Startlista link above sits
