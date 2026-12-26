@@ -537,6 +537,13 @@ describe('asking again after withdrawing (#2837)', () => {
     });
     await expect(requestApprovalCore(REQUEST)).resolves.toEqual({ ok: false, error });
     expect(notifyMock).not.toHaveBeenCalled();
+    // The row read last is this player's, in this game.
+    const calls = adminMock.__fromCalls as { table: string; method: string; args: unknown[] }[];
+    const read = calls.slice(calls.findLastIndex((c) => c.method === 'select'));
+    expect(read.filter((c) => c.method === 'eq').map((c) => c.args)).toEqual([
+      ['game_id', GAME_ID],
+      ['user_id', USER_ID],
+    ]);
   });
 
   it('an old row that cannot be read is db_error, not a guess', async () => {
