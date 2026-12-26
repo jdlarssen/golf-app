@@ -5,6 +5,7 @@ import { redirect } from '@/i18n/navigation';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { matchIdsOn } from '@/lib/games/roundBundle';
+import { hasScoringLink } from '@/lib/scoringLink/manageLinks';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { AppShell } from '@/components/ui/AppShell';
 import { TopBar } from '@/components/ui/TopBar';
@@ -98,6 +99,7 @@ export default async function CreatorDeleteGamePage({
   const withNotice = canCancelWithNotice(game);
   // #3174: the matches that read this round are deleted with it.
   const matchCount = (await matchIdsOn(getAdminClient(), id)).length;
+  const linkGoes = matchCount > 0 && (await hasScoringLink(id));
 
   // #2481: «Avlys runden?» when someone is there to tell. With only the
   // organiser on the list, the plain page below (no warning: no one to tell).
@@ -198,6 +200,7 @@ export default async function CreatorDeleteGamePage({
           {matchCount > 0 && (
             <li>{t('matchCount', { count: matchCount })}</li>
           )}
+          {linkGoes && <li>{t('scoringLink')}</li>}
         </ul>
         <p className="mt-3 font-sans text-[12px] leading-relaxed text-muted">
           {t('cannotUndo')}

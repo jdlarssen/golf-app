@@ -17,7 +17,7 @@ import {
   type CancellationRecipient,
 } from '@/lib/games/gameCancellation.server';
 import { notify } from '@/lib/notifications/notify';
-import { archiveNotificationsForGame } from '@/lib/notifications/archive';
+import { archiveNotificationsAbout } from '@/lib/notifications/archive';
 import type { NotificationPayload } from '@/lib/notifications/types';
 import { sendGameCancelledNotification } from '@/lib/mail/gameCancelledNotification';
 import { getPrivateUserFields } from '@/lib/users/privateUserFields';
@@ -122,9 +122,9 @@ export async function deleteGame(formData: FormData) {
     redirect({ href: `${slettHref}?error=delete_failed`, locale });
   }
 
-  // #2481: the game's old notices (invite, player_added, …) leave every inbox,
-  // for any delete. Best-effort, never throws.
-  await archiveNotificationsForGame(gameId);
+  // #2481: the old notices (invite, player_added, …) leave every inbox, for any
+  // delete, also those of the matches that went along. Best-effort, never throws.
+  await archiveNotificationsAbout('game_id', [gameId, ...matchIds]);
 
   if (notice) {
     await sendCancellationNotices(game, notice, ctx.name);
