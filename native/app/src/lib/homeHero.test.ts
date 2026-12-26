@@ -6,6 +6,7 @@
 // spør dem, med tall som kan regnes for hånd: par 4 på alle hull og
 // banehandicap 0, så 4 slag gir 2 poeng, 3 slag gir 3 og 5 slag gir 1.
 import { ballSetup, cupBundle, cupScores, SEMIFINALS, UNKNOWN_SETUP } from '../test/miniCupFixtures';
+import { mixedBundle, UNKNOWN_MIXED_SETUP } from '../test/mixedRoundFixtures';
 import {
   holeScores,
   homeBundle,
@@ -371,6 +372,34 @@ describe('buildHeroModel — minicup (#3199)', () => {
   it('andre formater har ingen match', () => {
     const bundle = homeBundle({ players: [homePlayer({ userId: ME })] });
     expect(buildHeroModel({ bundle, scores: [], userId: ME }).match).toBeNull();
+  });
+});
+
+describe('buildHeroModel — Byttelag (#3209)', () => {
+  // Selma og Aksel vinner hull 1, og Selma vinner hull 4 alene.
+  const lost = { aksel: [4], tuva: [1, 4], even: [1, 4] };
+  const model = (scores: ReturnType<typeof cupScores>, game = {}) =>
+    buildHeroModel({ bundle: mixedBundle({ game }), scores, userId: 'selma' });
+
+  it('plassen og poengene', () => {
+    expect(model(cupScores({ through: 5, lost }))).toMatchObject({
+      nextHole: 6,
+      standing: null,
+      match: { title: '1. plass', sub: 'av 4 spillere\n2 poeng etter 5 hull' },
+    });
+  });
+
+  it('ingen plass før noen har poeng, og ikke når stillingen er skjult', () => {
+    expect(model([]).match).toBeNull();
+    expect(model(cupScores({ through: 2, lost: {} })).match).toBeNull();
+    expect(model(cupScores({ through: 5, lost }), { scoreVisibility: 'reveal' }).match).toBeNull();
+  });
+
+  it('et oppsett appen ikke kjenner: teksten, og ingen knapp som fører til et hull', () => {
+    expect(model(cupScores({ through: 4 }), { modeConfig: UNKNOWN_MIXED_SETUP })).toMatchObject({
+      match: { title: 'Appen kjenner ikke dette oppsettet ennå', sub: 'Oppdater appen.' },
+      action: { kind: 'open' },
+    });
   });
 });
 

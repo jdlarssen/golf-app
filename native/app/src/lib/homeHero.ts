@@ -35,15 +35,17 @@ import {
 } from '../../../../lib/leaderboard/liveBoard';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
+import { isUnknownMixedRoundSetup } from '../../../../lib/games/mixedRound';
 import { miniCupHomeLine } from '../../../../lib/leaderboard/miniCupText';
 import type { LocalScore } from '../data/db';
 import type { GameBundle } from '../data/gameBundle';
 import type { HomeCard } from '../data/homeList';
 import { gateReason, type GateReason } from './formatGate';
-import { nameLookup } from './leaderboardModel';
+import { leaderboardVisibility, nameLookup } from './leaderboardModel';
 import { nextUnfilledHole } from './primaryCtaState';
 import { findInRoster, pendingApprovals, toRoster } from './roster';
 import { miniCupResultFor, miniCupTextOptions, unknownSetupLine } from './miniCupGame';
+import { mixedRoundHomeLineFor } from './mixedRoundGame';
 import { asModeConfig, enteredAt, hasUnknownSetup, toHoleRows, toPlayerRows } from './scoringContext';
 import { bridgeHole, gameHoleNumbers, isDerivedGame } from './segmentRound';
 import {
@@ -109,7 +111,7 @@ export interface HeroModel {
   standing: ViewerStanding | null;
   /** Hva totalen teller: poeng, netto mot par eller netto slag. */
   unit: LiveBoardUnit | null;
-  /** #3199: matchen min i en minicup, i stedet for en plass. `null` ellers. */
+  /** #3199: matchen min i en minicup, eller plassen min i Byttelag (#3209). `null` ellers. */
   match: { title: string; sub: string | null } | null;
   /** Kort som venter på godkjenningen min (samme regel som spillets side). */
   approvals: number;
@@ -255,12 +257,16 @@ function heroProgress(opts: HeroInput) {
     gate === null && !isDerivedGame(game) && me !== undefined && game.status === 'active';
   // Første halvdel av en delt cup-dag leverer ikke selv: broen er hovedknappen.
   const bridge = bridgeHole(bundle);
+  // #3209: et ukjent oppsett av Byttelag føres ikke i denne versjonen av appen.
+  const noEntry = isUnknownMixedRoundSetup(game.gameMode, game.modeConfig);
   const action: HeroAction = !playable
     ? { kind: 'open' }
     : state !== 'continue'
       ? null
       : cta !== 'ready_to_submit'
-        ? { kind: 'hole', holeNumber: nextHole }
+        ? noEntry
+          ? { kind: 'open' }
+          : { kind: 'hole', holeNumber: nextHole }
         : bridge
           ? { kind: 'hole', holeNumber: bridge.holeNumber, gameId: bridge.gameId }
           : { kind: 'submit' };
@@ -307,7 +313,8 @@ function foldSplitRound(
 
 /**
  * #3199: hvem jeg møter på hullet jeg skal til, og hvordan matchen står. Når
- * alle hull er ført, er det finalen. Et oppsett appen ikke kjenner, sies rett ut.
+ * alle hull er ført, er det finalen. #3209: i Byttelag er det plassen og poengene,
+ * så lenge stillingen er åpen. Et oppsett appen ikke kjenner, sies rett ut.
  */
 function matchLine(
   bundle: GameBundle,
@@ -316,6 +323,12 @@ function matchLine(
   action: HeroAction,
 ): HeroModel['match'] {
   if (hasUnknownSetup(bundle.game)) return unknownSetupLine(bundle, userId);
+  const { scoreVisibility, status, gameMode } = bundle.game;
+  if (gameMode === 'mixed_round') {
+    return leaderboardVisibility(scoreVisibility, status, gameMode) === 'full'
+      ? mixedRoundHomeLineFor(bundle, scores, userId)
+      : null;
+  }
   const result = miniCupResultFor(bundle, scores);
   if (!result) return null;
   const holeNumber = action?.kind === 'hole' ? action.holeNumber : bundle.game.holeRange.to;
