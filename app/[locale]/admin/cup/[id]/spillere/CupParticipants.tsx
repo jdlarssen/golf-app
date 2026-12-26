@@ -194,6 +194,12 @@ export async function CupParticipants({
           <Banner tone="success">{statusMessage}</Banner>
         </div>
       )}
+      {/* Only a round made in the app is made again from there. Other matches come in addition. */}
+      {snapshot.rounds.length > 0 && (
+        <div className="mb-4">
+          <Banner tone="info" testId="cup-round-made">{t('participants.roundMade')}</Banner>
+        </div>
+      )}
       {joinUrl && (
         <div className="mb-6">
           <CupShareLink joinUrl={joinUrl} />
