@@ -113,7 +113,8 @@ beforeEach(() => {
 
 describe('nærmest pinnen og lengste drive', () => {
   it('velg en spiller og registrer: serveren får vinneren, og det står at den er registrert', async () => {
-    answer({ ok: true, view: room([ctp()]) });
+    const open = { ok: true as const, view: room([ctp()]) };
+    answer(open, open, { ok: true, view: room([ctp({ winnerUserId: 'ola' })]) });
     await renderAwards();
 
     expect(screen.getByText('Nærmest pinnen · hull 7')).toBeTruthy();
@@ -186,7 +187,8 @@ describe('nærmest pinnen og lengste drive', () => {
 
 describe('GIR', () => {
   it('begge lag må fylles, og 0 er et svar', async () => {
-    answer({ ok: true, view: room([gir()]) });
+    const open = { ok: true as const, view: room([gir()]) };
+    answer(open, open, { ok: true, view: room([gir({ team1Count: 2, team2Count: 0 })]) });
     await renderAwards();
 
     expect(screen.getByText('Hvor mange GIR klarte Team Nord?')).toBeTruthy();
@@ -286,6 +288,73 @@ describe('en annen arrangør har registrert imens', () => {
     await fireEvent.press(screen.getByTestId('side-award-register-ctp'));
     expect(registerSideAwardWinner).toHaveBeenCalledWith('cup-1', 'ctp', 'kari');
     expect([selected('ola'), selected('kari')]).toEqual([false, true]);
+  });
+
+  it('GIR: lagret, men hentingen etterpå feilet: neste gang følger feltet serveren, og det du ikke har rørt, sendes ikke tilbake', async () => {
+    const now = (one: number, two: number) => ({ ok: true as const, view: room([gir({ team1Count: one, team2Count: two })]) });
+    answer(now(4, 5), now(4, 5), { ok: false, reason: 'network' }, now(6, 5));
+    await renderAwards();
+    await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '5');
+    await fireEvent.press(screen.getByTestId('side-award-register-gir'));
+    expect([count(1), count(2)]).toEqual(['5', '5']);
+    await wake();
+    expect([count(1), count(2)]).toEqual(['6', '5']);
+    await fireEvent.changeText(screen.getByTestId('gir-count-2-gir'), '7');
+    await fireEvent.press(screen.getByTestId('side-award-register-gir'));
+    expect(registerGirCounts).toHaveBeenLastCalledWith('cup-1', 'gir', 6, 7);
+  });
+
+  it('vinneren: lagret, men hentingen etterpå feilet: neste gang står den som er registrert nå', async () => {
+    const now = (winnerUserId: string) => ({ ok: true as const, view: room([ctp({ winnerUserId })]) });
+    answer(now('ola'), now('ola'), { ok: false, reason: 'network' }, now('ola'));
+    await renderAwards();
+    await fireEvent.press(screen.getByTestId('side-award-option-ctp-kari'));
+    await fireEvent.press(screen.getByTestId('side-award-register-ctp'));
+    expect(selected('kari')).toBe(true);
+    await wake();
+    expect(selected('ola')).toBe(true);
+  });
+
+  it('en henting som henger etter lagringen: det lagrede står, også når et annet kort leses imens', async () => {
+    const before = { ok: true as const, view: room([ctp({ winnerUserId: 'ola' }), gir({ team1Count: 1, team2Count: 1 })]) };
+    const after = { ok: true as const, view: room([ctp({ winnerUserId: 'kari' }), gir({ team1Count: 1, team2Count: 1 })]) };
+    answer(before);
+    await renderAwards();
+    await fireEvent.press(screen.getByTestId('side-award-option-ctp-kari'));
+    let arrive = (_: Load) => {};
+    const fetchCupManage = (jest.requireMock('../data/cupManage') as { fetchCupManage: jest.Mock }).fetchCupManage;
+    fetchCupManage.mockResolvedValueOnce(before).mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+    await fireEvent.press(screen.getByTestId('side-award-register-ctp'));
+    fetchCupManage.mockReturnValueOnce(new Promise(() => {}));
+    await fireEvent.press(screen.getByTestId('side-award-register-gir'));
+    await act(async () => arrive(after));
+    expect(selected('kari')).toBe(true);
+    expect(screen.getByTestId('side-award-saved-ctp')).toBeTruthy();
+  });
+
+  it('kvitteringen gjelder det du lagret, ikke det en annen har satt etterpå', async () => {
+    views(ctp(), ctp(), ctp({ winnerUserId: 'kari' }), ctp({ winnerUserId: 'ola' }));
+    await renderAwards();
+    await fireEvent.press(screen.getByTestId('side-award-option-ctp-kari'));
+    await fireEvent.press(screen.getByTestId('side-award-register-ctp'));
+    expect(screen.getByTestId('side-award-saved-ctp')).toBeTruthy();
+    await wake();
+    expect(selected('ola')).toBe(true);
+    expect(screen.queryByTestId('side-award-saved-ctp')).toBeNull();
+  });
+
+  it('en henting som feilet da appen våknet, stopper ikke neste trykk', async () => {
+    const now = { ok: true as const, view: room([gir()]) };
+    answer(now, { ok: false, reason: 'network' }, now);
+    await renderAwards();
+    await fireEvent.changeText(screen.getByTestId('gir-count-1-gir'), '6');
+    await fireEvent.changeText(screen.getByTestId('gir-count-2-gir'), '5');
+    await wake();
+    expect(screen.getByTestId('cup-side-awards-stale')).toBeTruthy();
+    (registerGirCounts as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+    await fireEvent.press(screen.getByTestId('side-award-register-gir'));
+    expect(registerGirCounts).toHaveBeenCalledWith('cup-1', 'gir', 6, 5);
+    expect(screen.queryByTestId('cup-side-awards-stale')).toBeNull();
   });
 
   it('vinneren: den som er registrert nå, står valgt når appen våkner', async () => {
