@@ -422,6 +422,7 @@ function deepLinkSeed(deepLink: WizardDeepLink): {
  * banen selv fra URL-en (useCourseFromUrl) og fjerner parameteren etterpå, så
  * en nøkkel på den ville montert veiviseren på nytt ved neste steg.
  * The club and the intent are read at mount too, and Next keeps one page for every link here.
+ * Only what the address says goes in: a lookup can fail on the way from one step to the next.
  */
 function wizardKeyFor({
   fraId,
@@ -578,7 +579,7 @@ export default async function OpprettSpillPage({
             sistId,
             seedKey: seed?.key,
             klubb: first(sp.klubb),
-            intent: initialIntent,
+            intent: parseIntent(first(sp.intent)),
           })}
           userId={currentUserId}
           isAdmin={isAdmin}
