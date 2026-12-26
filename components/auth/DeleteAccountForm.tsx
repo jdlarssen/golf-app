@@ -48,9 +48,11 @@ export function DeleteAccountForm({
   const [isPending, startTransition] = useTransition();
   // A ref, not `isPending`: a second tap can land before the re-render.
   const submitting = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   return (
     <form
+      ref={formRef}
       onSubmit={(event) => {
         event.preventDefault();
         if (submitting.current) return;
@@ -68,6 +70,8 @@ export function DeleteAccountForm({
           } catch (error) {
             console.error('[DeleteAccountForm] drain before deletion failed', error);
           }
+          // The player went back while the strokes were sent: that is a no.
+          if (!formRef.current) return;
           let result: Awaited<ReturnType<typeof deleteOwnAccount>>;
           try {
             result = await deleteOwnAccount();

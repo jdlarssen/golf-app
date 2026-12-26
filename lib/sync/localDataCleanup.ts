@@ -1,5 +1,5 @@
 import { localDb } from './db';
-import { setOwnerWipeBlocked } from './ownerWipeBlock';
+import { isOwnerWipeBlocked, setOwnerWipeBlocked } from './ownerWipeBlock';
 import { clearAllWizardDrafts } from '@/lib/wizard/draftKeys';
 
 /**
@@ -215,6 +215,9 @@ export async function settleWithin(work: () => Promise<unknown>, timeoutMs: numb
   clearTimeout(timer);
 }
 
+/** The storage answers in milliseconds, or not at all. */
+const RECOUNT_TIMEOUT_MS = 500;
+
 /**
  * How many strokes a logout would leave behind, or a deletion would lose: sends
  * first, then counts. Counted before anything that can hang, so a dead network
@@ -236,9 +239,13 @@ export async function unsentAfterDrain(deps: {
       return;
     }
     await deps.drain();
-    left = await deps.pendingCount();
   };
   await settleWithin(run, deps.timeoutMs);
+  if (left === 0) return 0;
+  // Counted here, and not after the send: some may have arrived before the time was up.
+  await settleWithin(async () => {
+    left = await deps.pendingCount();
+  }, RECOUNT_TIMEOUT_MS);
   return left;
 }
 
@@ -311,6 +318,8 @@ async function runOwnerGuardBrowser(): Promise<OwnerChange | 'no_session'> {
 
 /** Called by `LogoutForm` and `DeleteAccountForm` first of all, before anything is cleaned up: the player may still stay. */
 export async function unsentAfterDrainBrowser(): Promise<number> {
+  // The previous player's rows could not be wiped: not this player's strokes.
+  if (isOwnerWipeBlocked()) return 0;
   return unsentAfterDrain({
     pendingCount: pendingQueueCount,
     drain: async () => (await import('./syncWorker')).drainQueue(),

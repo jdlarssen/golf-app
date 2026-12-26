@@ -105,6 +105,17 @@ describe('DeleteAccountForm', () => {
     expect(unsentAfterDrainBrowser).toHaveBeenCalledTimes(1);
   });
 
+  it('the player leaves the page while the strokes are sent: nothing is deleted', async () => {
+    let answer: (left: number) => void = () => {};
+    unsentAfterDrainBrowser.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const { unmount } = renderForm();
+    submit();
+    await waitFor(() => expect(unsentAfterDrainBrowser).toHaveBeenCalled());
+    unmount();
+    await act(async () => answer(0));
+    expect(deleteOwnAccount).not.toHaveBeenCalled();
+  });
+
   // Defensive: Next rejects the action promise on a server redirect (covered by
   // the throw case below), but a resolve without `ok` must not wipe either.
   it('action resolves without ok → never wipes, never navigates', async () => {
