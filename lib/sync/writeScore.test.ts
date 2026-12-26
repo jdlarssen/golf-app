@@ -338,6 +338,8 @@ describe('writeScore', () => {
   it.each([
     ['strokes', undefined, { strokes: 5 }, true],
     ['the hole is cleared', undefined, { strokes: null }, true],
+    ['«+» on an empty hole', undefined, { strokesFrom: () => 5 }, true],
+    ['«+» on another phone\'s number', false, { strokesFrom: (n: number | null) => (n ?? 0) + 1 }, true],
     ['only putts, no row from before', undefined, { putts: 2, fallbackStrokes: 4 }, false],
     ['only putts on another phone\'s number', false, { putts: 2 }, false],
     ['only putts on a number typed here', true, { putts: 2 }, true],
