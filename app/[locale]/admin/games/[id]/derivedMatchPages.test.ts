@@ -197,10 +197,11 @@ describe('the pages of a match that reads another round', () => {
   // As the server (`waitsForItsRound`): a match the start of the round did not
   // reach can still be started by hand.
   it.each([
-    ['waits with its round', false, 'scheduled', 'active'],
-    ['was left behind when the round started', true, 'active', 'active'],
-    ['was left behind, in a finished cup', false, 'active', 'finished'],
-  ])('a match that %s: «Start runden nå» %s', async (_what, starts, round, cup) => {
+    ['waits with its round', false, 'scheduled', 'active', null],
+    ['was left behind when the round started', true, 'active', 'active', null],
+    ['was left behind, in a finished cup', false, 'active', 'finished', null],
+    ['was left behind, and a withdrawal decided', false, 'active', 'active', '2026-12-20T10:00:00Z'],
+  ])('a match that %s: «Start runden nå» %s', async (_what, starts, round, cup, withdrawn_at) => {
     const game = {
       id: 'match-1', name: 'Singel 1', status: 'scheduled', created_at: '2026-12-25T10:00:00Z', source_game_id: 'host-1', is_round_card: false,
       tournament_id: 'cup-1', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 },
@@ -208,7 +209,7 @@ describe('the pages of a match that reads another round', () => {
     };
     client.current = buildSupabaseMock([], {}, {
       byTable: {
-        games: [{ data: game, error: null }, { data: { source_game_id: 'host-1', tournaments: { status: cup } }, error: null }, { data: { status: round, game_players: [] }, error: null }],
+        games: [{ data: game, error: null }, { data: { ...game, tournaments: { status: cup }, game_players: [{ user_id: 'ola', team_number: 1, withdrawn_at }, { user_id: 'per', team_number: 2, withdrawn_at: null }] }, error: null }, { data: { status: round, game_players: [] }, error: null }],
         game_players: [{ data: [], error: null }],
       },
     });
@@ -221,7 +222,7 @@ describe('the pages of a match that reads another round', () => {
   it.each([
     ['whose round is finished', 'host-1', 'active', 'Runden matchen hører til, er ferdig. Gjenåpne runden, så åpnes matchen også.'],
     // The action refuses with the cup first, and the round is not opened in it either.
-    ['in a finished cup', 'host-1', 'finished', 'Cupen er avsluttet. Kampen kan ikke startes eller gjenåpnes.'],
+    ['in a finished cup', 'host-1', 'finished', 'Cupen er avsluttet. Spillet kan ikke startes eller gjenåpnes.'],
     ['nobody else is on', null, 'active', null],
   ])('a finished match %s: the button, or the reason of the action', async (_what, source, cup, reason) => {
     const game = {
@@ -266,7 +267,7 @@ describe('the pages of a match that reads another round', () => {
         if (op.table === 'game_players') return { data: players };
         if (op.table !== 'games') return { data: op.single ? null : [] };
         if (op.filters.some((f) => f.column === 'source_game_id')) return { data: matches };
-        return { data: op.filters.some((f) => f.value === 'host-1') ? { status: 'active' } : game };
+        return { data: op.filters.some((f) => f.value === 'host-1') ? { status: 'active' } : { ...game, game_players: players } };
       },
     }).client;
     const page = await DeskPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) } as never);
