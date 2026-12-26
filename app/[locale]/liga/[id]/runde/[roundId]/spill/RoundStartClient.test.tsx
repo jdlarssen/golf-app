@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 // #2214: the server gate (co_player_locked) is unit-tested in
@@ -9,6 +9,7 @@ vi.mock('@/lib/league/actions', () => ({
   startLeagueRoundFlight: vi.fn(async () => ({ error: '' })),
 }));
 
+import { startLeagueRoundFlight } from '@/lib/league/actions';
 import { RoundStartClient, type RoundCoPlayer } from './RoundStartClient';
 
 const player = (userId: string, lock: RoundCoPlayer['lock']): RoundCoPlayer => ({
@@ -106,6 +107,28 @@ describe('RoundStartClient — Trackman confirmation (#2666)', () => {
     expect(submit().disabled).toBe(true);
     fireEvent.click(screen.getByTestId('liga-round-start-player-FREE'));
     expect(submit().disabled).toBe(false);
+  });
+});
+
+describe('RoundStartClient — a chosen co-player who starts a round elsewhere', () => {
+  it('is no longer counted or sent', async () => {
+    const view = (olaLock: RoundCoPlayer['lock']) => (
+      <RoundStartClient
+        roundId="r1"
+        coPlayers={[player('OLA', olaLock), player('NINA', null)]}
+        isSimulator={false}
+      />
+    );
+    const submit = () => screen.getByTestId('liga-round-start-submit') as HTMLButtonElement;
+    const { rerender } = render(view(null));
+    fireEvent.click(screen.getByTestId('liga-round-start-player-OLA'));
+    expect(submit().disabled).toBe(false);
+    rerender(view('in_progress'));
+    expect(submit().disabled).toBe(true);
+
+    fireEvent.click(screen.getByTestId('liga-round-start-player-NINA'));
+    await act(async () => fireEvent.click(submit()));
+    expect(startLeagueRoundFlight).toHaveBeenCalledExactlyOnceWith('r1', ['NINA']);
   });
 });
 
