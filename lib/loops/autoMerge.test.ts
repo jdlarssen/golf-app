@@ -46,6 +46,7 @@ describe('touchesNeverList', () => {
     ['native/app/src/screens/Login.tsx', 'native/app/src/screens/Login.tsx'],
     ['native/app/src/data/logout.ts', 'native/app/src/data/logout.ts'],
     ['native/app/src/supabase.ts', 'native/app/src/supabase.ts'],
+    ['native/app/src/data/startSession.ts', 'native/app/src/data/startSession.ts'],
     ['native/app/app.json', 'native/app/app.json'],
     ['native/app/scripts/store-build-ios.sh', 'native/app/scripts/**'],
     // p09 (eierkort 9): kontosletting, app-innlogging og AI-samtykke manglet.
@@ -151,6 +152,7 @@ describe('touchesNeverList', () => {
       'native/app/src/data/account.ts',
       'native/app/src/data/webApi.ts',
       'native/app/src/data/loginCode.ts',
+      'native/app/src/data/startSession.ts',
       'native/app/src/lib/loginCopy.ts',
       'native/app/app.config.ts',
       'native/app/scripts/store-build-proof.sh',
