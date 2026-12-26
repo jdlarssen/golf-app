@@ -40,6 +40,7 @@ const CODE_MAP = {
   rate_limited: true,
   rate_limited_minute: true,
   rate_limited_quota: true,
+  verify_rate_limited: true,
   user_not_found: true,
   invite_expired: true,
   disposable_email: true,
@@ -69,6 +70,7 @@ const SHARED_WITH_WEB = CODES.filter((code) => code !== 'network' && !(code in A
  */
 const WEB_ONLY: Partial<Record<keyof typeof source.auth.errors, string>> = {
   link_expired: 'fra magic-link-tiden; appen har ingen lenke',
+  other_devices_kept: '«Logg ut på alle enheter» finnes bare på nettet',
 };
 
 describe('classifyVerifyError', () => {
@@ -80,13 +82,28 @@ describe('classifyVerifyError', () => {
     ['Invalid token', 'validation_failed', 'code_invalid'],
     ['Noe helt annet fra serveren', '', 'code_invalid'],
     // Mange på samme nett: koden kan være riktig, så «feil kode» ville vært galt.
-    ['Request rate limit reached', 'over_request_rate_limit', 'rate_limited'],
+    ['Request rate limit reached', 'over_request_rate_limit', 'verify_rate_limited'],
     // Nett-sjekken går FØRST: en forespørsel som aldri kom fram har ingen kode.
     ['Network request failed', '', 'network'],
     ['Failed to fetch', '', 'network'],
     ['Load failed', '', 'network'],
   ])('«%s» (%s) → %s', (message, code, expected) => {
     expect(classifyVerifyError({ message, code })).toBe(expected);
+  });
+
+  it.each<[number | undefined, LoginErrorCode]>([
+    // Koden ble aldri sjekket, så den er ikke feil.
+    [503, 'unknown'],
+    [500, 'unknown'],
+    [0, 'unknown'],
+    [403, 'code_invalid'],
+    [undefined, 'code_invalid'],
+  ])('status %s → %s', (status, expected) => {
+    expect(classifyVerifyError({ message: '{}', status })).toBe(expected);
+  });
+
+  it('nettbrudd er fortsatt nettbrudd, også med status 0', () => {
+    expect(classifyVerifyError({ message: 'Network request failed', status: 0 })).toBe('network');
   });
 
   it('tåler en feil uten tekst og uten kode', () => {

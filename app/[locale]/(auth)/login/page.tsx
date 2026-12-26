@@ -47,6 +47,8 @@ type SearchParams = Promise<{
   invite?: string | string[];
   /** #2349: when `sendCode` sent the code, in unix seconds — drives the countdown. */
   sent?: string | string[];
+  /** `konto_slettet`, from `DeleteAccountForm`. */
+  melding?: string | string[];
 } & AppLinkQuery>;
 
 // The set of valid error codes that map to a catalog key.
@@ -59,6 +61,9 @@ const KNOWN_ERROR_CODES = new Set([
   // #1434: the project-wide mail quota — no mail was sent, so the copy
   // promises nothing about a code being on its way.
   'rate_limited_quota',
+  'verify_rate_limited',
+  // From `/logout`: this browser had no session, so no other device was reached.
+  'other_devices_kept',
   'user_not_found',
   'invite_expired',
   'disposable_email',
@@ -305,6 +310,11 @@ export default async function LoginPage({
         <div className="mx-4 mt-5">
           <Card>
             <Kicker className="mb-3 leading-[normal]">{t('sendCode.kicker')}</Kicker>
+            {first(params.melding) === 'konto_slettet' && (
+              <div className="mb-4">
+                <Banner tone="success">{t('accountDeleted')}</Banner>
+              </div>
+            )}
             {errorBanner && <div className="mb-4">{errorBanner}</div>}
             {resolvePasskeyAccess(process.env.NEXT_PUBLIC_PASSKEYS, false)
               .showLoginButton && <PasskeyLoginButton next={next} />}

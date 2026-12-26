@@ -149,15 +149,16 @@ export function appLinkLoginLine(link: AppLink): { title: string; body: string }
  * appen er offline-først og sier det samme her som overalt ellers.
  *
  * Alle kodene «send meg kode»-ruta kan svare med er med (`SendLoginCodeError`,
- * #2216), pluss de to fra kode-steget. `link_expired` er fra magic-link-tiden;
+ * #2216), pluss de tre fra kode-steget. `link_expired` er fra magic-link-tiden;
  * appen har ingen lenke.
  */
-export type LoginErrorCode = SendLoginCodeError | 'code_invalid' | 'code_expired' | 'network';
+export type LoginErrorCode = SendLoginCodeError | 'verify_rate_limited' | 'code_invalid' | 'code_expired' | 'network';
 
 /** Minimumsformen av en GoTrue-feil — hele `AuthError` trengs ikke. */
 export interface LoginErrorLike {
   message?: string | null;
   code?: string | null;
+  status?: number;
 }
 
 /**
@@ -174,7 +175,9 @@ export function classifyVerifyError(error: LoginErrorLike): LoginErrorCode {
   if (isNetworkFailureMessage(msg)) return 'network';
 
   // Supabases grense per nett: koden ble aldri sjekket, så den er ikke feil.
-  if (code === 'over_request_rate_limit') return 'rate_limited';
+  if (code === 'over_request_rate_limit') return 'verify_rate_limited';
+  // Supabase svarte ikke, eller sviktet: heller ikke da er koden sjekket.
+  if (error.status === 0 || (error.status ?? 0) >= 500) return 'unknown';
 
   // GoTrue svarer likt på en feiltastet og en utløpt kode («Token has
   // expired or is invalid», `otp_expired`). Webben lander derfor på
@@ -201,6 +204,8 @@ export function describeLoginError(code: LoginErrorCode): string {
       return 'Du kan be om ny kode om ett minutt.';
     case 'rate_limited_quota':
       return 'Vi får ikke sendt flere koder akkurat nå. Prøv igjen senere.';
+    case 'verify_rate_limited':
+      return 'Mange logger inn akkurat nå. Vent et minutt og prøv igjen. Koden din gjelder fortsatt.';
     case 'user_not_found':
       return 'Det finnes ingen konto med denne e-posten, og akkurat nå kan du ikke lage en ny. Be arrangøren om en invitasjon.';
     case 'invite_expired':
