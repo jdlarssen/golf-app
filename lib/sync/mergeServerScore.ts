@@ -125,6 +125,7 @@ export async function mergeServerScores(
           enteredBy: incoming.enteredBy,
           clientUpdatedAt: incoming.clientUpdatedAt,
           serverUpdatedAt: incoming.serverUpdatedAt,
+          typedHere: false,
         };
         current.set(id, row);
         puts.set(id, row);
