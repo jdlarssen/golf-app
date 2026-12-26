@@ -4,7 +4,8 @@ import { ALL_CATEGORY_IDS, type SideCategoryId } from '../scoring/sideTournament
 import type { HoleRange } from '../scoring/holeSegment';
 import {
   hasSideTournament,
-  ldCountWhenSwitchedOn,
+  longestDriveForHoles,
+  longestDriveWhenOn,
   sideCategoriesOff,
   sideTournamentNeedsContest,
   sideTournamentRange,
@@ -91,13 +92,24 @@ describe('hasSideTournament', () => {
 
 describe('the switch on the organiser\'s form (#3198)', () => {
   it.each([
-    ['nine holes, nothing chosen', FRONT, 0, 0, 1],
-    ['the back nine, nothing chosen', BACK, 0, 0, 1],
-    ['nine holes, closest to the pin is chosen', FRONT, 0, 1, 0],
-    ['nine holes, two longest drives', FRONT, 2, 0, 2],
-    ['18 holes, nothing chosen', FULL, 0, 0, 0],
-  ])('longest drive when it is switched on: %s', (_name, range, ldCount, ctpCount, expected) => {
-    expect(ldCountWhenSwitchedOn({ ldCount, ctpCount }, range)).toBe(expected);
+    ['nine holes, nothing chosen', FRONT, 0, 0, 1, true],
+    ['the back nine, nothing chosen', BACK, 0, 0, 1, true],
+    ['nine holes, closest to the pin is chosen', FRONT, 0, 1, 0, false],
+    ['nine holes, two longest drives', FRONT, 2, 0, 2, false],
+    ['18 holes, nothing chosen', FULL, 0, 0, 0, false],
+  ] as const)('longest drive when it is switched on: %s', (_name, range, sideLdCount, ctpCount, count, raised) => {
+    expect(longestDriveWhenOn({ sideLdCount, sideLdRaised: false }, ctpCount, range)).toEqual({
+      sideLdCount: count,
+      sideLdRaised: raised,
+    });
+  });
+
+  it('a raised count goes back to 0 on 18 holes; the organiser\'s own, and one on nine, are the same object', () => {
+    const raised = { sideLdCount: 1, sideLdRaised: true } as const;
+    const own = { sideLdCount: 1, sideLdRaised: false } as const;
+    expect(longestDriveForHoles(raised, FULL)).toEqual({ sideLdCount: 0, sideLdRaised: false });
+    expect(longestDriveForHoles(raised, BACK)).toBe(raised);
+    expect(longestDriveForHoles(own, FULL)).toBe(own);
   });
 
   it('asks for a contest only when it is on and nothing counts', () => {

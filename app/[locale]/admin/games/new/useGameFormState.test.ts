@@ -3382,6 +3382,7 @@ describe('the tee-off clock\'s zone (#3099)', () => {
 });
 
 describe('useGameFormState — «Hull» (#3198)', () => {
+  type State = ReturnType<typeof useGameFormState>;
   const WITH_NINE: CourseOption[] = [
     ...COURSES,
     { ...COURSES[0]!, id: 'course-nine', name: 'Ni', nineHoles: true },
@@ -3426,6 +3427,43 @@ describe('useGameFormState — «Hull» (#3198)', () => {
     expect(state.current.sideLdCount).toBe(0);
     act(() => state.current.setHoleChoice('back9'));
     expect(state.current.sideLdCount).toBe(0);
+  });
+
+  it.each([
+    ['«Alle 18»', (s: State) => s.setHoleChoice('full')],
+    ['another format', (s: State) => s.handleModeChange('stableford')],
+    ['a nine-hole course, which has no back nine', (s: State) => s.setCourseId('course-nine')],
+  ])('a longest drive the form raised goes back to 0 with %s; one the organiser set stands', (_name, back) => {
+    const raised = setup({ side_tournament_enabled: true });
+    act(() => raised.current.setHoleChoice('back9'));
+    expect(raised.current.sideLdCount).toBe(1);
+    act(() => back(raised.current));
+    expect(raised.current.sideLdCount).toBe(0);
+
+    const pressed = setup({ side_tournament_enabled: true });
+    act(() => pressed.current.setHoleChoice('back9'));
+    act(() => pressed.current.setSideLdCount(1));
+    act(() => back(pressed.current));
+    expect(pressed.current.sideLdCount).toBe(1);
+  });
+
+  it('a hole picked for the raised longest drive makes it the organiser\'s own', () => {
+    const state = setup({ side_tournament_enabled: true });
+    act(() => state.current.setHoleChoice('front9'));
+    act(() => state.current.setSideLdHole(1, 5));
+    act(() => state.current.setHoleChoice('full'));
+    expect(state.current.sideLdCount).toBe(1);
+    expect(state.current.sideLdHoles).toEqual([5]);
+  });
+
+  it('the wizard draft remembers that the form raised the longest drive', () => {
+    const state = setup({ side_tournament_enabled: true });
+    act(() => state.current.setHoleChoice('back9'));
+    const draft = wizardDraftFromState({ state: state.current, nameTouched: false });
+    const restored = setup(JSON.parse(JSON.stringify(draft.values)) as typeof draft.values);
+    expect(restored.current.sideLdCount).toBe(1);
+    act(() => restored.current.setHoleChoice('full'));
+    expect(restored.current.sideLdCount).toBe(0);
   });
 
   it('a stored nine with the switch on and no contest is left as it is', () => {
@@ -3519,12 +3557,13 @@ describe('useGameFormState — «Hull» (#3198)', () => {
   });
 
   it('a player count the format does not fit empties the format, not the holes', () => {
-    const state = setup();
+    const state = setup({ side_tournament_enabled: true });
     act(() => state.current.setHoleChoice('front9'));
     act(() => state.current.setExpectedPlayerCount(3));
     expect(state.current.formatChosen).toBe(false);
     act(() => state.current.setExpectedPlayerCount(2));
     act(() => state.current.handleModeChange('singles_matchplay'));
     expect(state.current.holeChoice).toBe('front9');
+    expect(state.current.sideLdCount).toBe(1);
   });
 });

@@ -77,6 +77,7 @@ export type PersistedInitialValues = Pick<
   | 'score_visibility'
   | 'side_tournament_enabled'
   | 'side_ld_count'
+  | 'side_ld_raised'
   | 'side_ctp_count'
   | 'side_ld_holes'
   | 'side_ctp_holes'
@@ -282,6 +283,9 @@ export function wizardDraftFromState({
       score_visibility: state.scoreVisibility,
       side_tournament_enabled: state.sideEnabled,
       side_ld_count: state.sideLdCount,
+      // #3198: optional, so an older draft without it reads as the organiser's
+      // own count, and WIZARD_DRAFT_VERSION stays.
+      side_ld_raised: state.sideLdRaised || undefined,
       side_ctp_count: state.sideCtpCount,
       // #2283: optional, so an older draft without them reads as no holes, and
       // WIZARD_DRAFT_VERSION stays. The hook seeds them through normalizeSlotHoles.

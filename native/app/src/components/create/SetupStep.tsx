@@ -58,7 +58,7 @@ import { FoldLine } from './FoldLine';
 import { ChoiceCards, Chips, Field, ToggleRow } from './primitives';
 import { SegmentedControl } from './SegmentedControl';
 import { FULL_ROUND, type HoleRange } from '../../../../../lib/scoring/holeSegment';
-import { ldCountWhenSwitchedOn, sideTournamentNeedsContest } from '../../../../../lib/games/sideCategories';
+import { longestDriveWhenOn, sideTournamentNeedsContest } from '../../../../../lib/games/sideCategories';
 import { SideHoleRow, SideHoleSheet, type SideHoleSlot } from './SideHolePicker';
 import { SIDE_HOLE_TEXT, type SideHoleCategory } from '../../lib/createGameCopy';
 import { SHEET_FIELDS } from '../../lib/readyCopy';
@@ -73,6 +73,8 @@ export interface CommonSetup {
   scoreVisibility: 'live' | 'reveal';
   sideTournamentEnabled: boolean;
   sideLdCount: 0 | 1 | 2;
+  /** #3198: skjemaet satte lengste drive til 1, ikke arrangøren (`longestDriveForHoles`). */
+  sideLdRaised: boolean;
   sideCtpCount: 0 | 1 | 2;
   /**
    * #2283: hullet for hver plass, `null` = ikke valgt. Plassene over antallet
@@ -173,7 +175,10 @@ export function SetupStep({
   // (`withSlotHole`).
   const pickHole = (slot: SideHoleSlot, hole: number | null) => {
     const next = withSlotHole(holesOf(slot.category), slot.position, hole);
-    onCommon(slot.category === 'longest_drive' ? { sideLdHoles: next } : { sideCtpHoles: next });
+    // Et hull til lengste drive gjør konkurransen til arrangørens egen.
+    onCommon(
+      slot.category === 'longest_drive' ? { sideLdHoles: next, sideLdRaised: false } : { sideCtpHoles: next },
+    );
   };
   const holeRows = (category: SideHoleCategory, count: number, holes: readonly (number | null)[]) =>
     count > 0 ? (
@@ -757,7 +762,7 @@ export function SetupStep({
           onChange={(sideTournamentEnabled) =>
             onCommon({
               sideTournamentEnabled,
-              ...(sideTournamentEnabled && { sideLdCount: ldCountWhenSwitchedOn(sideSetup, holeRange) }),
+              ...(sideTournamentEnabled && longestDriveWhenOn(common, common.sideCtpCount, holeRange)),
             })
           }
         />
@@ -768,7 +773,7 @@ export function SetupStep({
           <Field label={SHEET_FIELDS.sideLdLegend}>
             <Chips
               value={common.sideLdCount}
-              onChange={(sideLdCount) => onCommon({ sideLdCount })}
+              onChange={(sideLdCount) => onCommon({ sideLdCount, sideLdRaised: false })}
               options={COUNT_OPTIONS('ld')}
             />
             {holeRows('longest_drive', common.sideLdCount, common.sideLdHoles)}
