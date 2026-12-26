@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     const caller = callerScopedClient(request);
     if (!caller) throw new Error('caller-scoped client unavailable');
 
-    const room = await getRoomCups(await getMyCupIds(caller, userId), APP_CUP_UNKNOWN_PLAYER);
+    const room = await getRoomCups(await getMyCupIds(caller, userId), APP_CUP_UNKNOWN_PLAYER, { skipDrafts: true });
     if (!room.ok) throw new Error('room cups failed');
 
     const body: AppCupListResponse = {
