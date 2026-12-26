@@ -86,11 +86,11 @@ vi.mock('@/lib/notifications/notify', () => ({
     return notifyMock(...args);
   },
 }));
-const archiveForGameMock = vi.fn();
+const archiveMock = vi.fn();
 vi.mock('@/lib/notifications/archive', () => ({
-  archiveNotificationsForGame: (...args: unknown[]) => {
+  archiveNotificationsAbout: (...args: unknown[]) => {
     steps.push('archive');
-    return archiveForGameMock(...args);
+    return archiveMock(...args);
   },
 }));
 const mailMock = vi.fn();
@@ -128,7 +128,7 @@ const DELETED = { data: [{ id: 'game-1' }], error: null }; // games.delete().sel
 beforeEach(() => {
   vi.clearAllMocks();
   steps.length = 0;
-  archiveForGameMock.mockResolvedValue(0);
+  archiveMock.mockResolvedValue(0);
   notifyMock.mockResolvedValue({ shouldAlsoSendMail: false });
   mailMock.mockResolvedValue(undefined);
   privateFieldsMock.mockResolvedValue(new Map());
@@ -154,7 +154,7 @@ describe('deleteGame — a match that reads another round (#3174)', () => {
     expect(lastRedirect()).toBe(`${detail}?error=derived_match_locked`);
     expect(supabaseMock.__fromCalls.find((c) => String(c.args[0]).includes('prizes'))?.args[0]).toContain('source_game_id');
     expect(deleteCalls()).toEqual([]);
-    expect(archiveForGameMock).not.toHaveBeenCalled();
+    expect(archiveMock).not.toHaveBeenCalled();
   });
 });
 
@@ -174,6 +174,7 @@ describe('deleteGame — a round other matches read (#3174)', () => {
     await expect(deleteGame(fd('game-1'))).rejects.toBeInstanceOf(RedirectError);
     expect(deleteCalls()).toHaveLength(1);
     expect(revalidateTagMock.mock.calls.map(([tag]) => tag).sort()).toEqual(['game-game-1', 'game-single-1', 'game-single-2']);
+    expect(archiveMock.mock.calls).toEqual([['game_id', ['game-1', 'single-1', 'single-2']]]);
   });
 });
 
@@ -482,7 +483,7 @@ describe('deleteGame — «Avlys og si fra» (#2481)', () => {
 
     expect(lastRedirect()).toBe('/games/game-1/slett?error=delete_failed');
     expect(notifyMock).not.toHaveBeenCalled();
-    expect(archiveForGameMock).not.toHaveBeenCalled();
+    expect(archiveMock).not.toHaveBeenCalled();
     consoleErr.mockRestore();
   });
 
@@ -569,7 +570,7 @@ describe('deleteGame — «Avlys og si fra» (#2481)', () => {
 
     expect(loadRecipientsMock).not.toHaveBeenCalled();
     expect(notifyMock).not.toHaveBeenCalled();
-    expect(archiveForGameMock).toHaveBeenCalledWith('game-1');
+    expect(archiveMock).toHaveBeenCalledWith('game_id', ['game-1']);
     expect(lastRedirect()).toBe('/admin/games?status=deleted&name=L%C3%B8rdagsrunden');
   });
 });
