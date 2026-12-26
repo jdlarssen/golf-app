@@ -1,7 +1,7 @@
 // #2752: spillerlista som skjerm (Type C). Serveren avgjør hvem som kan legges til; her
 // låses hva lista viser, hva knappene sender, og at en startet cup er låst.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Share } from 'react-native';
 import type { AppCupParticipantsView } from '../../../../lib/cup/appCupSetupView';
 import { addCupGuest, addCupParticipant, fetchCupParticipants, setCupParticipantRole } from '../data/cupSetup';
@@ -451,7 +451,10 @@ describe('CupParticipants', () => {
       expect(screen.getByTestId('cup-guest-hcp').props.value).toBe('10,9');
       expect(screen.getByTestId('cup-guest-error')).toHaveTextContent(/Sjekk lista før du prøver igjen/);
       expect(screen.getByTestId('cup-guest-submit')).toBeDisabled();
-      await fireEvent.press(screen.getByTestId('cup-players-retry'));
+      const form = within(screen.getByTestId('cup-guest-form'));
+      expect(form.getByTestId('cup-guest-locked')).toHaveTextContent(/^Hent lista på nytt først\./);
+      await fireEvent.press(form.getByTestId('cup-guest-retry'));
+      expect(screen.queryByTestId('cup-guest-locked')).toBeNull();
       expect(screen.getByTestId('cup-guest-name').props.value).toBe('Even');
       expect(screen.getByTestId('cup-guest-submit')).toBeEnabled();
     });

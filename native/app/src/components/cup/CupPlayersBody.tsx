@@ -244,6 +244,7 @@ export function CupPlayersBody({
           usesGroups={view.usesGroups === true}
           busy={busy !== null}
           locked={stale}
+          onRetry={() => void load()}
           onAdd={addGuest}
         />
       ) : null}

@@ -4,7 +4,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { AppCupManageView } from '../../../../lib/cup/appCupManageView';
-import { finishCup, finishCupMatch } from '../data/cupManage';
+import { fetchCupManage, finishCup, finishCupMatch } from '../data/cupManage';
 import type { ScreenProps } from '../navigation';
 import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
 import { fireForeground } from '../test/syncTriggersMock';
@@ -386,4 +386,40 @@ it.each([
   await act(async () => fireForeground());
   expect(screen.queryByTestId('cup-finish-stale')).toBeNull();
   expect(screen.getByTestId(button)).toBeEnabled();
+});
+
+describe('telefonen våkner mens lista hentes etter et trykk', () => {
+  const wake = async (kind: 'cup' | 'match', held: Load, next: Load) => {
+    answer({ ok: true, view: room({ activeMatches: [levert] }) });
+    await renderFinish();
+    if (kind === 'match') await fireEvent.press(screen.getByTestId('cup-finish-open-match-levert'));
+    (kind === 'cup' ? (finishCup as jest.Mock) : (finishCupMatch as jest.Mock)).mockResolvedValueOnce({
+      ok: false,
+      reason: kind === 'cup' ? 'matches_not_submitted' : 'not_all_submitted',
+    });
+    let release: (result: Load) => void = () => {};
+    (fetchCupManage as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    await fireEvent.press(screen.getByTestId(kind === 'cup' ? 'cup-finish-submit' : 'cup-finish-match-submit'));
+    answer(next);
+    await act(async () => fireForeground());
+    await act(async () => release(held));
+  };
+  const missing: Load = { ok: true, view: room({ activeMatches: [{ ...levert, blocksFinish: true }] }) };
+  const failed: Load = { ok: false, reason: 'load_failed' };
+
+  it.each([
+    ['cup', 'cup-finish-not-submitted'],
+    ['match', 'cup-finish-match-missing'],
+  ] as const)('%s: svaret etter trykket vises, også når hentingen ved oppvåkning feiler', async (kind, warning) => {
+    await wake(kind, missing, failed);
+    expect(screen.getByTestId(warning)).toBeTruthy();
+  });
+
+  it.each([
+    ['cup', 'cup-finish-submit'],
+    ['match', 'cup-finish-match-submit'],
+  ] as const)('%s: feilet svaret etter trykket, låser hentingen ved oppvåkning opp', async (kind, button) => {
+    await wake(kind, failed, missing);
+    expect(screen.getByTestId(button)).toBeEnabled();
+  });
 });

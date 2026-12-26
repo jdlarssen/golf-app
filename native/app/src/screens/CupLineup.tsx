@@ -87,7 +87,11 @@ export function CupLineup({ route, navigation }: ScreenProps<'CupLineup'>) {
     const now = await fetchCupLineup(cupId);
     const known = [view?.plannedMatchCount, Number(value)];
     if (!now.ok) return now;
-    if (!known.includes(now.view.plannedMatchCount)) return { ok: false, reason: 'planned_changed' };
+    if (!known.includes(now.view.plannedMatchCount)) {
+      // Også om hentingen etterpå feiler: feltet og neste sammenligning skal ha det nye tallet.
+      setView(now.view);
+      return { ok: false, reason: 'planned_changed' };
+    }
     return setCupPlannedMatchCount(cupId, value);
   };
 
