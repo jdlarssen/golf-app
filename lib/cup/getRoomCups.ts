@@ -1,4 +1,5 @@
 import 'server-only';
+import { allSettledInBatches } from '@/lib/async/allSettledInBatches';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { getMyCupIds } from './myCups';
 import { buildCupLive, liveProgress } from './cupLive';
@@ -26,6 +27,9 @@ export type RoomCupRead = {
    */
   liveProgress: { played: number; total: number } | null;
 };
+
+/** Each snapshot is several reads, and Home asks for all of them on every visit. */
+const CUPS_AT_A_TIME = 5;
 
 type CupStatusRow = {
   finished_at: string | null;
@@ -83,7 +87,11 @@ export async function getRoomCups(
   const { live, finishedCount } = splitCupsForRoom(data);
   // Service role inside `getCupSnapshot`. Gate: the same own cup ids, and only
   // the ones that are not finished.
-  const snapshots = await Promise.allSettled(live.map((cup) => getCupSnapshot(cup.id, unknownLabel)));
+  const snapshots = await allSettledInBatches(
+    live,
+    (cup) => getCupSnapshot(cup.id, unknownLabel),
+    CUPS_AT_A_TIME,
+  );
   const playing = new Set(idsRes.playing);
   return {
     ok: true,
