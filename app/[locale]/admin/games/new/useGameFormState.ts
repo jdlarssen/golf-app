@@ -19,6 +19,7 @@ import {
   hasSideTournament,
   longestDriveForHoles,
   longestDriveWhenOn,
+  longestDriveWithPrizes,
   sideTournamentNeedsContest,
   sideTournamentRange,
   type LongestDrive,
@@ -676,19 +677,6 @@ export function useGameFormState({
   const [prizeDraft, setPrizeDraft] = useState<PrizeDraft>(() =>
     prizeDraftFromList(initialValues?.prizes),
   );
-  const setPrizeField = useCallback(
-    (
-      key: PrizeSlotKey,
-      field: 'description' | 'sponsor' | 'sponsorLogoPath',
-      value: string,
-    ) => {
-      setPrizeDraft((prev) => ({
-        ...prev,
-        [key]: { ...prev[key], [field]: value },
-      }));
-    },
-    [],
-  );
   // Nassau (#276): brutto vs netto-toggle. Default 'net' speiler Tørny's
   // ethos. Validatoren (`validateNassau`) leser feltet og faller defensivt
   // tilbake til 'net' ved ugyldig/manglende verdi.
@@ -829,6 +817,22 @@ export function useGameFormState({
   // The organiser's own number: the form does not take it back (#3198).
   const setSideLdCount = useCallback(
     (count: 0 | 1 | 2) => setLongestDrive({ sideLdCount: count, sideLdRaised: false }),
+    [],
+  );
+  const setPrizeField = useCallback(
+    (
+      key: PrizeSlotKey,
+      field: 'description' | 'sponsor' | 'sponsorLogoPath',
+      value: string,
+    ) => {
+      setPrizeDraft((prev) => ({
+        ...prev,
+        [key]: { ...prev[key], [field]: value },
+      }));
+      if (field === 'description') {
+        setLongestDrive((prev) => longestDriveWithPrizes(prev, { [key]: { description: value } }));
+      }
+    },
     [],
   );
   const [sideCtpCount, setSideCtpCount] = useState<0 | 1 | 2>(
