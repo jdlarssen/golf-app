@@ -426,6 +426,13 @@ describe('EndGame', () => {
     if (text) expect(await screen.findByText(text, { exact: false })).toBeTruthy();
     else expect(screen.queryByText(/Ikke avgjort/)).toBeNull();
     expect(screen.getByTestId('end-game-confirm-submit')).toBeEnabled();
+
+    // Åpnet på nytt: hullet kan være ført, så det gamle svaret står ikke mens det nye hentes.
+    jest.mocked(fetchCupManage).mockReturnValue(new Promise(() => {}));
+    await fireEvent.press(screen.getByTestId('end-game-confirm-cancel'));
+    await fireEvent.press(screen.getByTestId('end-game-submit'));
+    await waitFor(() => expect(fetchCupManage).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/Ikke avgjort/)).toBeNull();
   });
 
   // Gruppa har ingen egen tavle: resultatet er cupens.

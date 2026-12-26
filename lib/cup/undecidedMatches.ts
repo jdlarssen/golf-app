@@ -13,8 +13,8 @@ import type { UndecidedMatch } from './undecidedNote';
 /**
  * The holes that keep a started match undecided, or `null` when it is decided.
  * It answers for a hidden match too: only whoever runs the cup is told. An empty
- * list: no number helps, because a player withdrew during the match or the
- * sides are not complete.
+ * list names the match without holes: a player withdrew during it, and then a
+ * missing number is seldom the reason, or the sides are not complete.
  */
 export function undecidedHoles(
   input: CupMatchDisplayResultInput & { withdrawnDuringMatch: boolean },
