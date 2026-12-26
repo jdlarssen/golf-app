@@ -49,7 +49,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Tap } from '../components/Tap';
-import { fetchOwnProfile, saveProfile, type ProfileSaveResult } from '../data/profile';
+import { fetchOwnProfile, readBeforeSave, saveProfile, type ProfileSaveResult } from '../data/profile';
 import { backTo } from '../lib/backTo';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useLeaveWhenFocused } from '../lib/useLeaveWhenFocused';
@@ -223,26 +223,24 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
     setPending(true);
     setError(null);
     // Ruta skriver hele raden. Les den rett før, og legg bare de rørte feltene oppå.
-    void fetchOwnProfile(userId)
-      .then(
-        (row): Promise<ProfileSaveResult> => {
-          const fresh = valuesFrom(row);
-          setStored(fresh);
-          const send = { ...fresh, ...touched };
-          return saveProfile({
-            // RÅ input: parseren på serveren trimmer, tolker komma og avgjør. Appen
-            // speiler ingen av de reglene.
-            name: send.name,
-            // Tomt kallenavn er `null`, ikke en tom streng — kolonnen er nullbar.
-            nickname: send.nickname.trim() === '' ? null : send.nickname,
-            hcpIndex: send.magnitude,
-            hcpPlus: send.isPlus,
-            gender: send.gender,
-            level: send.level,
-          });
-        },
-        (): ProfileSaveResult => ({ ok: false, reason: 'network' }),
-      )
+    void readBeforeSave(userId)
+      .then((read): ProfileSaveResult | Promise<ProfileSaveResult> => {
+        if (!read.ok) return read;
+        const fresh = valuesFrom(read.profile);
+        setStored(fresh);
+        const send = { ...fresh, ...touched };
+        return saveProfile({
+          // RÅ input: parseren på serveren trimmer, tolker komma og avgjør. Appen
+          // speiler ingen av de reglene.
+          name: send.name,
+          // Tomt kallenavn er `null`, ikke en tom streng — kolonnen er nullbar.
+          nickname: send.nickname.trim() === '' ? null : send.nickname,
+          hcpIndex: send.magnitude,
+          hcpPlus: send.isPlus,
+          gender: send.gender,
+          level: send.level,
+        });
+      })
       .then((result) => {
         saving.current = false;
         setPending(false);

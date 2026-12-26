@@ -142,6 +142,37 @@ describe('fetchOwnProfile', () => {
   });
 });
 
+describe('readBeforeSave', () => {
+  useFreshModules();
+  afterEach(() => {
+    mockNetwork.online = true;
+  });
+
+  it('uten nett: svarer «offline» straks, uten å spørre', async () => {
+    const { queryStub, routeFrom } = mocks();
+    const stub = queryStub({ data: ROW, error: null });
+    routeFrom({ users: [stub] });
+    mockNetwork.online = false;
+    expect(await profile().readBeforeSave(ME)).toEqual({ ok: false, reason: 'offline' });
+    expect(stub.steps).toEqual([]);
+  });
+
+  it('med nett: egen rad, spurt én gang', async () => {
+    const { queryStub, routeFrom, stepArgs } = mocks();
+    const stub = queryStub({ data: ROW, error: null });
+    routeFrom({ users: [stub] });
+    expect(await profile().readBeforeSave(ME)).toEqual({ ok: true, profile: expect.objectContaining({ hcpIndex: 14.2, name: ROW.name }) });
+    expect(stepArgs(stub, 'eq')).toEqual([['id', ME]]);
+    expect(stepArgs(stub, 'retry')).toEqual([[false]]);
+  });
+
+  it('kom ikke fram: «network»', async () => {
+    const { queryStub, routeFrom } = mocks();
+    routeFrom({ users: [queryStub({ data: null, error: { message: 'Network request failed (timeout)', code: '' } })] });
+    expect(await profile().readBeforeSave(ME)).toEqual({ ok: false, reason: 'network' });
+  });
+});
+
 describe('saveProfile', () => {
   useWebRoute();
 

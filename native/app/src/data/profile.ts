@@ -19,6 +19,7 @@
 // **Mappingen snake_case → camelCase bor i dette laget**, som i resten av
 // `src/data/`. Ingen skjerm ser en rå kolonne.
 import { supabase } from '../supabase';
+import { isDeviceOnline } from './syncTriggers';
 import { callWebRoute, type WebApiFailure } from './webApi';
 import type { TextGuardError } from '../../../../lib/moderation/textGuardError';
 import type { ProfileInputError } from '../../../../lib/users/profileInput';
@@ -82,6 +83,23 @@ interface ProfileRow {
 const PROFILE_SELECT =
   'name, nickname, hcp_index, handicap_updated_at, gender, level, is_admin, profile_completed_at, created_at';
 
+const ownRow = (userId: string) => supabase.from('users').select(PROFILE_SELECT).eq('id', userId);
+
+const toProfile = (data: ProfileRow): OwnProfile => ({
+  name: data.name,
+  nickname: data.nickname,
+  hcpIndex: data.hcp_index,
+  handicapUpdatedAt: data.handicap_updated_at,
+  gender: data.gender,
+  level: data.level,
+  // Fail-closed: bare `true` er admin. `null`, `undefined` og alt annet
+  // betyr «ikke admin» — den ærlige teksten er en bedre feil enn en knapp
+  // til en side som sender brukeren rett hjem igjen.
+  isAdmin: data.is_admin === true,
+  profileCompletedAt: data.profile_completed_at,
+  createdAt: data.created_at ?? null,
+});
+
 /**
  * Hent egen profilrad.
  *
@@ -92,28 +110,21 @@ const PROFILE_SELECT =
  * innhold, og spilleren ville prøvd å fylle den ut.
  */
 export async function fetchOwnProfile(userId: string): Promise<OwnProfile> {
-  const { data, error } = await supabase
-    .from('users')
-    .select(PROFILE_SELECT)
-    .eq('id', userId)
-    .single<ProfileRow>();
-
+  const { data, error } = await ownRow(userId).single<ProfileRow>();
   if (error) throw new Error(error.message);
+  return toProfile(data);
+}
 
-  return {
-    name: data.name,
-    nickname: data.nickname,
-    hcpIndex: data.hcp_index,
-    handicapUpdatedAt: data.handicap_updated_at,
-    gender: data.gender,
-    level: data.level,
-    // Fail-closed: bare `true` er admin. `null`, `undefined` og alt annet
-    // betyr «ikke admin» — den ærlige teksten er en bedre feil enn en knapp
-    // til en side som sender brukeren rett hjem igjen.
-    isAdmin: data.is_admin === true,
-    profileCompletedAt: data.profile_completed_at,
-    createdAt: data.created_at ?? null,
-  };
+/**
+ * Raden slik den står rett før en lagring: ruta skriver hele raden. Bak et trykk, så
+ * den svarer straks uten nett og prøver bare én gang (#1954 D2).
+ */
+export async function readBeforeSave(
+  userId: string,
+): Promise<{ ok: true; profile: OwnProfile } | { ok: false; reason: 'offline' | 'network' }> {
+  if (!isDeviceOnline()) return { ok: false, reason: 'offline' };
+  const { data, error } = await ownRow(userId).retry(false).single<ProfileRow>();
+  return error ? { ok: false, reason: 'network' } : { ok: true, profile: toProfile(data) };
 }
 
 /** Ruta appen lagrer gjennom. Ett verb, ingen id i kroppen. */

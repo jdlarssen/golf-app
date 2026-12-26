@@ -23,7 +23,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikkene heises over importene og må bruke require */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Keyboard } from 'react-native';
-import { fetchOwnProfile, saveProfile } from '../data/profile';
+import { fetchOwnProfile, readBeforeSave, saveProfile } from '../data/profile';
 import { blockedWordLine } from '../lib/moderationCopy';
 import { PROFILE_TEXT, describeProfileSaveFailure } from '../lib/profileCopy';
 import type { ScreenProps } from '../navigation';
@@ -47,11 +47,19 @@ jest.mock('../session', () => ({
 jest.mock('react-native-safe-area-context', () => require('../test/safeAreaMock').safeAreaMock());
 jest.mock('../data/profile', () => ({
   fetchOwnProfile: jest.fn(),
+  readBeforeSave: jest.fn(),
   saveProfile: jest.fn(),
 }));
 
 const fetchOwnProfileMock = fetchOwnProfile as jest.Mock;
+const readBeforeSaveMock = readBeforeSave as jest.Mock;
 const saveProfileMock = saveProfile as jest.Mock;
+
+// Lesingen før lagring gir samme rad som skjermen, til en test sier noe annet.
+beforeEach(() => {
+  readBeforeSaveMock.mockReset();
+  readBeforeSaveMock.mockImplementation(async (userId: string) => ({ ok: true, profile: await fetchOwnProfile(userId) }));
+});
 
 const goBack = jest.fn();
 // #2746: rommet ligger under skjemaet, så Lagre går tilbake dit.
@@ -304,12 +312,12 @@ describe('EditProfile: profilen er endret et annet sted', () => {
     await waitFor(() => expect(saveProfileMock).toHaveBeenCalledWith(expect.objectContaining({ hcpIndex: '2', hcpPlus: false })));
   });
 
-  it('feiler lesingen rett før lagring, lagres ingenting, og knappen kan trykkes igjen', async () => {
+  it.each(['offline', 'network'] as const)('feiler lesingen rett før lagring (%s), lagres ingenting, og knappen kan trykkes igjen', async (reason) => {
     await renderScreen();
     await fireEvent.changeText(screen.getByTestId('edit-profile-nickname'), 'Kari');
-    fetchOwnProfileMock.mockRejectedValue(new Error('nett'));
+    readBeforeSaveMock.mockResolvedValue({ ok: false, reason });
     await fireEvent.press(screen.getByTestId('edit-profile-save'));
-    await waitFor(() => expect(screen.getByTestId('edit-profile-error')).toHaveTextContent(describeProfileSaveFailure('network')));
+    await waitFor(() => expect(screen.getByTestId('edit-profile-error')).toHaveTextContent(describeProfileSaveFailure(reason)));
     expect(saveProfileMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('edit-profile-save')).toBeEnabled();
   });
