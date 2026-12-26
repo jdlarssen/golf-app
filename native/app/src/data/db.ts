@@ -256,11 +256,11 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
     'PRAGMA user_version;',
   );
   const current = versionRow?.user_version ?? 0;
-  // Sekvensielt, ett steg om gangen: en fersk installasjon går 0 → 1 → … → 8,
-  // en enhet som alt kjørte N2 går 1 → 2 → … → 8 og beholder radene sine.
+  // Sekvensielt, ett steg om gangen: en fersk installasjon går 0 → 1 → … → 9,
+  // en enhet som alt kjørte N2 går 1 → 2 → … → 9 og beholder radene sine.
   // Skrittene rører aldri spillernes data: 1–3, 5 og 6 legger til tabeller, 7
-  // og 8 legger til en kolonne, og 4 fjerner bare `device_settings`, etter at
-  // verdiene i den er lest.
+  // og 8 legger til en kolonne, 9 legger til to og retter tallene i gamle varsler,
+  // og 4 fjerner bare `device_settings`, etter at verdiene i den er lest.
   for (const [index, step] of MIGRATIONS.entries()) {
     const version = index + 1;
     if (current >= version) continue;
