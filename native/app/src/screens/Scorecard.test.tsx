@@ -52,6 +52,8 @@ import { clearUnsavedChoices, startChoiceSave } from '../../../../lib/choices/un
 import { loadGameBundle, refreshGameBundle } from '../data/gameBundle';
 import { drainQueue } from '../data/syncWorker';
 import type { ScreenProps } from '../navigation';
+import { rememberFinals } from '../lib/seenFinals';
+import { cupBundle, cupScores } from '../test/miniCupFixtures';
 import { stackNavigation } from '../test/stackNavigation';
 import { GAME_BUNDLE_TIMEOUT_MS } from '../lib/useGameData';
 import { REFUSED_WRITE_ERROR } from '../../../../lib/sync/classifyError';
@@ -182,6 +184,9 @@ const mockState: {
   lastDrain: null,
 };
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest'),
+);
 jest.mock('../supabase', () => require('../test/supabaseMock'));
 jest.mock('react-native-safe-area-context', () =>
   require('react-native-safe-area-context/jest/mock').default,
@@ -1601,6 +1606,17 @@ describe('Scorecard', () => {
 
     alert.mockRestore();
   });
+});
+
+// #3199: resten av varselet er dekket i `FinalsChangedNotice.test.tsx`.
+it('scorekortet sier fra når en retting har byttet finalistene', async () => {
+  const own = (id: string) => (id === 'selma' ? 'me' : id);
+  const bundle = cupBundle();
+  mockState.bundle = { ...bundle, players: bundle.players.map((p) => ({ ...p, userId: own(p.userId) })) };
+  mockState.scores = cupScores({ through: 11 }).map((row) => ({ ...row, userId: own(row.userId) }));
+  rememberFinals('g-live', 'aksel,tuva,me,even');
+  await render(scorecardElement('g-live', jest.fn()));
+  await waitFor(() => expect(screen.getByTestId('finals-changed')).toHaveTextContent(/Nå møtes Selma og Tuva i finalen/));
 });
 
 describe('Scorecard — hull uten Wolf-valg', () => {

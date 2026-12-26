@@ -122,6 +122,7 @@ import { TeeStarterPicker } from '../components/hole/TeeStarterPicker';
 import { WolfChoiceCard } from '../components/hole/WolfChoiceCard';
 import { WolfOrderStrip } from '../components/hole/WolfOrderStrip';
 import { PokalHankerIcon } from '../components/icons/Icons';
+import { FinalsChangedNotice } from '../components/FinalsChangedNotice';
 import { SyncBanner } from '../components/sync/SyncBanner';
 import { UnsavedChoiceNotice } from '../components/UnsavedChoiceNotice';
 import type { LocalScore, LocalTeeShot } from '../data/db';
@@ -1128,6 +1129,7 @@ function HoleView({
         {/* #1980: slag som strandet i køen, synlig også i butikkbygget. */}
         <View style={styles.pad}>
           <SyncBanner gameId={gameId} viewerId={userId} people={people} />
+          <FinalsChangedNotice bundle={bundle} scores={scores} textCap={HOLE_TEXT_CAP} />
           <UnsavedChoiceNotice
             gameId={gameId}
             siblingGameId={bundle.segmentSibling?.gameId}
