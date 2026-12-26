@@ -249,6 +249,9 @@ export function CupWithdraw({ route, navigation }: ScreenProps<'CupWithdraw'>) {
             </Text>
           ))}
           {isSelf ? <Text style={[styles.small, { color: colors.muted }]}>{WITHDRAW_TEXT.selfNote}</Text> : null}
+          {!isSelf && matches.some((match) => match.stopsSharedRound) ? (
+            <Text style={[styles.small, { color: colors.muted }]}>{WITHDRAW_TEXT.sharedRoundNote}</Text>
+          ) : null}
         </View>
       ) : null}
 

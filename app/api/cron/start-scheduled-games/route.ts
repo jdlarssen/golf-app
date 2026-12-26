@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
           // #1450: notification is deferred to the post-loop pass — a split
           // cup day starts several of this player's games in the same sweep,
           // and only the whole set tells us which one to point them at.
-          startedGames.push(game);
+          startedGames.push(result.leftRound ? { ...game, source_game_id: null } : game);
         }
         // started=false → another path won the flip in this same minute;
         // that path owns notifications. Nothing to do.

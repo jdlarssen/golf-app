@@ -47,6 +47,7 @@ function context(status: 'draft' | 'active' | 'finished'): CupWithdrawalContext 
         opponentLabel: 'Ola',
         side: 1,
         alreadyWithdrawn: false,
+        stopsSharedRound: false,
         outcome: {
           outcome: 'halved',
           winnerSide: 'tied',
@@ -69,6 +70,7 @@ function context(status: 'draft' | 'active' | 'finished'): CupWithdrawalContext 
         opponentLabel: 'Ola & Nils',
         side: 1,
         alreadyWithdrawn: false,
+        stopsSharedRound: false,
         outcome: null,
       },
       // Fourball uten et registrert valg: boksen skal stå UMERKET, ellers
@@ -86,6 +88,7 @@ function context(status: 'draft' | 'active' | 'finished'): CupWithdrawalContext 
         opponentLabel: 'Ola & Nils',
         side: 1,
         alreadyWithdrawn: false,
+        stopsSharedRound: false,
         outcome: null,
       },
     ],
@@ -132,5 +135,15 @@ describe('CupWithdrawConfirm — cup-status-gaten (#1814)', () => {
       expect(screen.queryByTestId('cup-withdraw-consequences')).toBeNull();
       expect(screen.queryByRole('button')).toBeNull();
     }
+  });
+});
+
+// #3174: best ballen i en splittet cup-dag er scorekortet til singlene.
+describe('CupWithdrawConfirm: best ballen singlene leser slagene fra', () => {
+  it.each([true, false])('trekket stopper en slik runde: %s', async (stopsSharedRound) => {
+    const ctx = context('active');
+    loadCupWithdrawalContext.mockResolvedValue({ ...ctx, pending: [{ ...ctx.pending[0], stopsSharedRound }] });
+    render(await CupWithdrawConfirm({ tournamentId: 'cup-1', userId: 'p1', variant: 'admin' }));
+    expect(screen.queryByText(/best ballen ikke spilles/) !== null).toBe(stopsSharedRound);
   });
 });

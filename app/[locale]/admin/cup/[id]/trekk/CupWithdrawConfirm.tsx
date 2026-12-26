@@ -177,6 +177,9 @@ export async function CupWithdrawConfirm({
               <li key={m.gameId}>{matchLine(m, t, locale, teamNames)}</li>
             ))}
           </ul>
+          {toWrite.some((m) => m.stopsSharedRound) && (
+            <p className="mt-3 font-sans text-[12px] leading-relaxed text-muted">{t('withdraw.sharedRoundNote')}</p>
+          )}
         </div>
       )}
 
