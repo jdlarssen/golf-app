@@ -197,6 +197,8 @@ import { FONTS, interLine, SUNLIGHT_THEME, TAP, ThemeScope, useTheme } from '../
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useDeviceOnline } from '../lib/useDeviceOnline';
 import { useRoundSyncState } from '../lib/useRoundSyncState';
+import { bundleSyncPeople } from '../lib/syncPeople';
+import type { SyncPerson } from '../../../../lib/sync/refusedStrokes';
 import { syncChipText } from '../lib/syncChipCopy';
 import { GameLoadFailed } from '../components/GameLoadFailed';
 import { HOLE_TEXT_CAP } from '../components/hole/holeTextCap';
@@ -260,7 +262,8 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
   // #2348: lagringsbrikka leser køene her, over `HoleView` som monteres på nytt
   // per hull. Ellers startet hvert hull med tom kø og sa «Alt er lagret» til
   // første lesing svarte, også mens slag ventet.
-  const sync = useRoundSyncState(gameId, localScores);
+  const people = useMemo(() => bundleSyncPeople(bundle), [bundle]);
+  const sync = useRoundSyncState(gameId, localScores, { viewerId: userId, people });
   // Wolf/BBB henter valgene sine fra serveren. De elleve andre formatene
   // svarer `null` på kilde-spørsmålet og koster ikke et eneste nettkall — og
   // før bundelen har landet vet vi ikke formatet, så vi spør ikke da heller.
@@ -441,6 +444,7 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
       }
       siblingFilled={siblingFilled}
       sync={sync}
+      people={people}
       goToHole={goToHole}
       stripMeasure={stripMeasure}
       onStripMeasure={rememberStrip}
@@ -520,6 +524,7 @@ function HoleView({
   teeShots,
   siblingFilled,
   sync,
+  people,
   goToHole,
   stripMeasure,
   onStripMeasure,
@@ -548,6 +553,8 @@ function HoleView({
   siblingFilled: readonly number[];
   /** #2348: rundens køer (`useRoundSyncState`), lest i hullskjermen. */
   sync: ReturnType<typeof useRoundSyncState>;
+  /** Rundens spillere, for varselet om slag serveren sier nei til. */
+  people: readonly SyncPerson[];
   goToHole: (next: number) => void;
   /** #3042 K9-2: hullstripas siste målinger, og hvor nye meldes. */
   stripMeasure: StripMeasure | null;
@@ -1090,7 +1097,7 @@ function HoleView({
         ) : null}
         {/* #1980: slag som strandet i køen, synlig også i butikkbygget. */}
         <View style={styles.pad}>
-          <SyncBanner gameId={gameId} />
+          <SyncBanner gameId={gameId} viewerId={userId} people={people} />
         </View>
         {/* #2385 (designlerretet): hullstripa står øverst, uten overskrift og
             uten «Forrige»/«Neste»: de ni hullene i halvdelen du står i.
@@ -1400,6 +1407,9 @@ function HoleView({
       <SyncSheet
         open={syncSheetOpen}
         state={sync.state}
+        refused={sync.refused}
+        waiting={sync.waiting}
+        people={people}
         scoredHoles={sync.scoredHoles}
         // Spillets egne hull: køen og slagene leses for dette spillet, så den
         // andre halvdelen av en delt cupdag ville stått som «ikke tastet».
