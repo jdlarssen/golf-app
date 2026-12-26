@@ -12,11 +12,30 @@ import { chromium as chrome, devices, webkit } from '@playwright/test';
 export const engine = process.env.BROWSER || 'chromium';
 if (!['chromium', 'webkit'].includes(engine)) throw new Error(`BROWSER must be chromium or webkit, not ${engine}`);
 const { userAgent, isMobile, hasTouch } = devices['iPhone 14'];
+/**
+ * A jump that cuts off the fetch behind the last tap makes Next open the tapped page the hard way, and WebKit lets that
+ * one win. Nobody taps that fast by hand, so the jump is made once more when the first page is there.
+ */
+const patientGoto = (page) => {
+  const goto = page.goto.bind(page);
+  page.goto = async (...args) => {
+    try { return await goto(...args); } catch (e) {
+      if (!/interrupted by another navigation/.test(String(e?.message))) throw e;
+      await page.waitForLoadState().catch(() => {});
+      return goto(...args);
+    }
+  };
+};
 /** The proofs ask for `chromium` and get the engine of the run. What they say about Chromium's own options is left out. */
 export const chromium = engine === 'chromium' ? chrome : {
   launch: async () => {
     const browser = await webkit.launch(); const open = browser.newContext.bind(browser);
-    browser.newContext = (options) => open({ userAgent, isMobile, hasTouch, ...options });
+    browser.newContext = async (options) => {
+      // WebKit cannot stop a request while the page has a service worker. A proof that stops one runs without (`noWorker`).
+      const ctx = await open({ userAgent, isMobile, hasTouch, ...(process.env.NO_WORKER && { serviceWorkers: 'block' }), ...options });
+      ctx.on('page', patientGoto);
+      return ctx;
+    };
     return browser;
   },
 };

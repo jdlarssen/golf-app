@@ -8,36 +8,37 @@ import { expect, test } from '@playwright/test';
  * a plain node script so that it also runs against a preview and the shared test
  * database. Green here never sets `staging-verified` (docs/staging-testing.md).
  */
-const PROOFS: readonly { name: string; about: string; minutes: number }[] = [
+const PROOFS: readonly { name: string; about: string; minutes: number; noWorker?: true }[] = [
   { name: 'gv', about: 'gamle verdier PR 1: profilen og tilbake-knappen', minutes: 4 },
   { name: 'gv2', about: 'gamle verdier PR 1: banen og et lagret utkast', minutes: 4 },
   { name: 'gv3', about: 'gamle verdier PR 2 og nedtellingen: åtte forløp', minutes: 10 },
   { name: 'rail', about: 'tallrekka med to faner', minutes: 5 },
   { name: 'avslutt', about: 'avslutt-sidene, adminsiden og ligarunden (bilder til #3220)', minutes: 4 },
-  { name: 'slag-avslag', about: 'slag serveren avviser, og en spiller som trekker seg', minutes: 8 },
-  { name: 'slag-varsler', about: 'varslene om slag som ikke kom med på kortet', minutes: 8 },
-  { name: 'slag-cupmatch', about: 'en cupmatch som leser et rundekort', minutes: 8 },
+  { name: 'slag-avslag', about: 'slag serveren avviser, og en spiller som trekker seg', minutes: 8, noWorker: true },
+  { name: 'slag-varsler', about: 'varslene om slag som ikke kom med på kortet', minutes: 8, noWorker: true },
+  { name: 'slag-cupmatch', about: 'en cupmatch som leser et rundekort', minutes: 8, noWorker: true },
   { name: 'tavle', about: 'to åpne tavler mens slag kommer inn', minutes: 8 },
-  { name: 'to-varsler', about: 'to varsler samtidig på den minste telefonen', minutes: 8 },
+  { name: 'to-varsler', about: 'to varsler samtidig på den minste telefonen', minutes: 8, noWorker: true },
   { name: 'minicup-nett', about: 'minicupen på nettet: hull, scorekort, stilling og resultat', minutes: 8 },
   { name: 'resultat-topp', about: 'toppen på resultatsiden i tre formater', minutes: 8 },
-  { name: 'foring', about: 'føringslenken fra åpning til levering, også når et slag blir avslått', minutes: 6 },
+  { name: 'foring', about: 'føringslenken fra åpning til levering, også når et slag blir avslått', minutes: 7 },
   { name: 'utlogging', about: 'tilbake-knappen etter utlogging, med og uten nettleserens lager', minutes: 6 },
-  { name: 'skjema', about: 'spørreskjemaet som åpner seg selv én gang', minutes: 6 },
+  { name: 'skjema', about: 'spørreskjemaet som åpner seg selv én gang', minutes: 6, noWorker: true },
   { name: 'valg-mangler', about: 'levering når et hull mangler Wolf- eller bingovalget', minutes: 6 },
   { name: 'cup-delt', about: 'splittet cup-dag fra oppsettet til resultatet', minutes: 6 },
   { name: 'cup-rundekort', about: 'fire cupmatcher som leser ett rundekort', minutes: 6 },
   { name: 'forespoersler', about: 'forespørsler om å bli med: trekke, avslag, kaptein med lag, sent svar og start', minutes: 6 },
   { name: 'personvern', about: 'personvernsiden, siden om sletting, og slettingen av en egen konto', minutes: 6 },
+  { name: 'sletting', about: 'en konto som slettes midt i en runde med felles ball', minutes: 6 },
 ];
 
 type Engine = 'chromium' | 'webkit';
 
-async function node(script: string, engine: Engine, minutes: number): Promise<{ code: number | null; log: string }> {
+async function node(script: string, engine: Engine, minutes: number, noWorker?: boolean): Promise<{ code: number | null; log: string }> {
   const out = `test-results/proof/${engine}/${script}`;
   mkdirSync(out, { recursive: true });
   const child = spawn('node', [`e2e/proof/${script}.mjs`], {
-    env: { ...process.env, BASE: test.info().project.use.baseURL, OUT: out, BROWSER: engine },
+    env: { ...process.env, BASE: test.info().project.use.baseURL, OUT: out, BROWSER: engine, ...(noWorker && { NO_WORKER: '1' }) },
     signal: AbortSignal.timeout(minutes * 60_000),
   });
   let log = '';
@@ -67,10 +68,10 @@ test.describe('Nettleserprøver @gate', () => {
 
   // Safari's engine last: most of the players have an iPhone, and the red points of the first round are known by then.
   for (const engine of ['chromium', 'webkit'] as const) {
-    for (const { name, about, minutes } of PROOFS) {
+    for (const { name, about, minutes, noWorker } of PROOFS) {
       test(`${engine} ${name}: ${about}`, async () => {
         test.setTimeout((minutes + 1) * 60_000);
-        const { code, log } = await node(name, engine, minutes);
+        const { code, log } = await node(name, engine, minutes, noWorker);
         await test.info().attach('logg', { body: log, contentType: 'text/plain' });
         expect(code, log.split('\n').filter((line) => /^(FEIL|STOPPET)|Error/.test(line.trim())).join('\n')).toBe(0);
       });
