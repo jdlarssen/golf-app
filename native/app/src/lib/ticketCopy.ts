@@ -156,4 +156,4 @@ export const WHOLE_ROUND_NOTICE = 'Denne leveringen gjelder hele runden: både h
 
 /** `game.submit.emptyHoleInMatch` (#3174): et hull uten slag på et kort i en cup. */
 export const EMPTY_HOLE_IN_MATCH =
-  'Mangler siden din tall på et hull, regnes hullet som ikke spilt, og matchen kan bli stående uten vinner. Plukket du opp ballen, fører du scoren du ville fått.';
+  'Har den ene siden i en match ingen slag på et hull, regnes hullet som ikke spilt, og matchen kan bli stående uten vinner. Plukket noen opp ballen, fører du scoren de ville fått.';
