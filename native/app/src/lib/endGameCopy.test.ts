@@ -55,6 +55,7 @@ const REASON_MAP = {
   'not-found': true,
   'cup-not-manager': true,
   'cup-game': true,
+  'match-on-round': true,
   'not-active': true,
   'no-players': true,
   'not-all-submitted': true,
