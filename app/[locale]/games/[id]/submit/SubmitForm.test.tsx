@@ -200,8 +200,7 @@ describe('SubmitForm', () => {
     }
   });
 
-  // #3174: the queue settles a refused stroke too, and then the page still shows
-  // the number that did not count.
+  // The page is read again because strokes saved while it was open are not on it yet.
   it('når køen er avgjort, åpner «Lever» først når siden er lest på nytt', async () => {
     let arrive = () => {};
     const reread = new Promise<string>((resolve) => { arrive = () => resolve('nytt kort'); });
