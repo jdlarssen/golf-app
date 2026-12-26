@@ -121,7 +121,7 @@ function respond(op: QueryOp): QueryResponse {
             ...row,
             hcp_allowance_pct: 100,
             mode_config: null,
-            game_players: db.players[row.id] ?? [],
+            game_players: (db.players[row.id] ?? []).map((p) => ({ tee_gender: 'mens', ...p })),
             scheduled_tee_off_at: null,
             tee_boxes: row.tee_box_id ? TEE : null,
           }
