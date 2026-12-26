@@ -9008,6 +9008,72 @@
       "hiddenSr": "{place}, not shown yet"
     }
   },
+  "mixedRound": {
+    "you": "You",
+    "list": "{a} and {b}",
+    "figure": "{n, plural, other {#}}",
+    "playWith": "You play with {name}",
+    "playAgainst": "You play {name}",
+    "all": "Everyone against everyone",
+    "bestBallAgainst": "Best ball against {names}",
+    "single": "Singles",
+    "lowestNet": "Lowest net wins the hole",
+    "lowestGross": "Lowest score wins the hole",
+    "points": "{n, plural, one {# point} other {# points}}",
+    "pointsForPart": "{n, plural, one {# point} other {# points}} for holes {holes}",
+    "pointsMoved": "{n, plural, one {# point} other {# points}}, {moved, plural, other {#}} from {count, plural, one {hole} other {holes}} {holes}",
+    "noPointsOnHole": "This hole gives no points.",
+    "needsAllScores": "The hole gives points when everyone has a score. If you picked up, enter the score you would have made.",
+    "holeLabel": "Hole {hole}:",
+    "next": {
+      "teams": "new teams",
+      "best_ball": "best ball",
+      "singles": "singles",
+      "all": "everyone against everyone"
+    },
+    "seat": {
+      "partner": "On your team",
+      "meets": "Plays {who, select, you {you} other {{name}}}",
+      "gets": "gets {n, plural, one {# stroke} other {# strokes}}",
+      "getsAlone": "Gets {n, plural, one {# stroke} other {# strokes}}"
+    },
+    "place": "Place {rank}",
+    "placeShared": "Shared place {rank}",
+    "ofPlayers": "of {size} players",
+    "pointsAfter": "{n, plural, one {# point} other {# points}} after {holes, plural, one {# hole} other {# holes}}",
+    "afterHoles": "After {n, plural, one {# hole} other {# holes}}",
+    "noHoles": "No holes played yet",
+    "howPoints": "How the points were won",
+    "column": {
+      "holes": "Hole",
+      "game": "Game"
+    },
+    "holesLabel": "{count, plural, one {Hole} other {Holes}} {holes}",
+    "game": {
+      "best_ball": "Best ball",
+      "singles": "Singles",
+      "all": "Everyone against everyone"
+    },
+    "missing": "{count, plural, one {Hole {holes} is missing a score and gives no points.} other {Holes {holes} are missing a score and give no points.}}",
+    "partWithoutPoints": "Nobody won points in this part.",
+    "standing": {
+      "leads": "{names} {count, plural, one {leads} other {lead}} by {n, plural, one {# hole} other {# holes}}. {left, plural, one {# hole} other {# holes}} left.",
+      "leadsAgainst": "{name} leads {other} by {n, plural, one {# hole} other {# holes}}. {left, plural, one {# hole} other {# holes}} left.",
+      "level": "{names} are level. {left, plural, one {# hole} other {# holes}} left.",
+      "teamsLevel": "The teams are level. {left, plural, one {# hole} other {# holes}} left.",
+      "sharedLead": "{names} share the lead. {left, plural, one {# hole} other {# holes}} left.",
+      "allLevel": "Everyone is level. {left, plural, one {# hole} other {# holes}} left."
+    },
+    "hidden": "The points are hidden until the organiser ends the game.",
+    "withdraw": {
+      "self": "You are withdrawing from a round in play. The points you have won stand, but you get no place. Your scorecard is locked. You can undo this while the round is in play.",
+      "organiser": "{name} gets no place. The points already won stand.",
+      "ending": "Withdrawn players get no place. The points they have won stand.",
+      "missing": "{who, select, you {You have} other {{name} has}} no score on {count, plural, one {hole {holes}. If it was played, enter the score first.} other {holes {holes}. If they were played, enter the scores first.}}",
+      "undo": "The round is counted as if {name} never withdrew. Points the others got on holes without a score may be lost.",
+      "noSeat": "The player has no seat in the setup and cannot rejoin."
+    }
+  },
   "miniCup": {
     "unknownSetup": "The app doesn't know this setup yet",
     "unknownSetupWeb": "The website doesn't know this setup yet",
