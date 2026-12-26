@@ -18,8 +18,8 @@ port = 54322
 # Port used by db diff command to initialize the shadow database.
 shadow_port = 54320
 # The database major version to use. Must match the production project
-# (Supabase Free tier, Postgres 15 at time of writing).
-major_version = 15
+# (`show server_version`: production 17.6 and staging 17.12 on 2026-12-26).
+major_version = 17
 
 [db.pooler]
 enabled = false
