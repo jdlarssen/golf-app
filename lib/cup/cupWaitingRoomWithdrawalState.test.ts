@@ -275,3 +275,13 @@ describe('cupWaitingRoomWithdrawalState — venterommets cup-trekk (#2040)', () 
     expect(cupWaitingRoomWithdrawalState(input)).toEqual(expected);
   });
 });
+
+// #3174: runden fourballen leser, er ferdig. Da er det ingen valg igjen.
+it.each([
+  ['active', 'a2'],
+  ['finished', null],
+])('valget om makkeren når runden er %s', (roundStatus, partner) => {
+  const state = cupWaitingRoomWithdrawalState(fourball(EARLY_FOURBALL, { roundStatus }));
+  expect(state.pendingPartner).toBe(partner && (NAMES[partner] ?? partner));
+  expect(state.decision).not.toBeNull();
+});
