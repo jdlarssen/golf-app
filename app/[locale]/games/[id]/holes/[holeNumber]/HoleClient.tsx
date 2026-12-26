@@ -276,7 +276,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     holeStripSibling,
     myUserId,
   });
-  const pending = usePendingSyncCount(gameId);
+  const pending = usePendingSyncCount(gameId, myUserId);
 
   const [valueSheetFor, setValueSheetFor] = useState<string | null>(null);
 

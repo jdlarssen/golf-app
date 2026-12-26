@@ -7,9 +7,9 @@
 
 import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useViewerId } from '@/components/sync/useViewerId';
 import { localDb, scoreKey, type LocalScore, type LocalTeeShot } from '@/lib/sync/db';
 import { isLockedCardError } from '@/lib/sync/classifyError';
-import { currentDeviceUserId } from '@/lib/sync/currentUser';
 import { belongsToGame, isActiveForGame } from '@/lib/sync/queueScope';
 import { refusedItems } from '@/lib/sync/refusedStrokes';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
@@ -187,19 +187,21 @@ export function useSiblingScoredHoles(args: {
  * gameId index (db.ts). A stroke the server refuses is counted apart: waiting
  * does not send it, and the banner says so (`refusedItems`).
  */
-export function usePendingSyncCount(gameId: string): PendingSync {
-  const pending = useLiveQuery(async () => {
+export function usePendingSyncCount(gameId: string, myUserId: string): PendingSync {
+  const queued = useLiveQuery(async () => {
     // #2580: tee shots waiting in their own queue count too.
-    const [strokes, teeShots, viewerId] = await Promise.all([
+    const [strokes, teeShots] = await Promise.all([
       localDb.syncQueue.toArray(),
       localDb.teeShotQueue.toArray(),
-      currentDeviceUserId(),
     ]);
-    const refused = refusedItems(strokes, { gameId, viewerId }).length;
-    const active = [...strokes, ...teeShots].filter((item) => isActiveForGame(item, gameId)).length;
-    return { waiting: active - refused, refused };
-  }, [gameId]);
-  return pending ?? NOTHING_PENDING;
+    return { strokes, teeShots };
+  }, []);
+  // Outside the query: without network the session answer can take half a minute.
+  const viewerId = useViewerId(queued, myUserId);
+  if (!queued) return NOTHING_PENDING;
+  const refused = refusedItems(queued.strokes, { gameId, viewerId }).length;
+  const active = [...queued.strokes, ...queued.teeShots].filter((item) => isActiveForGame(item, gameId)).length;
+  return { waiting: active - refused, refused };
 }
 
 export interface PendingSync {

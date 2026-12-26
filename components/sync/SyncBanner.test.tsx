@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // IMPORTANT: mocks must be declared before importing the component under test.
@@ -17,9 +17,10 @@ vi.mock('@/lib/sync/db', () => ({
   },
 }));
 // The reader's own id: a refusal is only «you can no longer score» on another player's card.
-const viewer = vi.hoisted(() => ({ id: 'me' as string | null }));
+// `undefined`: no network, and the access token has run out.
+const viewer = vi.hoisted(() => ({ id: 'me' as string | null | undefined }));
 vi.mock('@/lib/sync/currentUser', () => ({
-  currentDeviceUserId: vi.fn(async () => viewer.id),
+  signedInUserId: vi.fn(async () => viewer.id),
 }));
 vi.mock('@/lib/sync/syncWorker', () => ({
   drainQueue: vi
@@ -35,6 +36,7 @@ import {
   type LocalScore,
 } from '@/lib/sync/db';
 import { REFUSED_WRITE_ERROR } from '@/lib/sync/classifyError';
+import { signedInUserId } from '@/lib/sync/currentUser';
 import { SyncBanner } from './SyncBanner';
 
 /**
@@ -147,6 +149,29 @@ describe('SyncBanner: strokes the server refuses for another player', () => {
     rerender(<SyncBanner gameId="g1" people={PEOPLE} />);
     expect(await screen.findByText('Du mangler tilgang. 1 slag venter.')).toBeInTheDocument();
     expect(screen.queryByTestId('refused-strokes')).toBeNull();
+  });
+
+  it('no network and an expired token: still signed in, so the notice with the numbers stands', async () => {
+    const strokes = [stroke('ola', 4, 5)];
+    mockDexieData([refused('ola', 4)], [], strokes);
+    const { rerender } = render(<SyncBanner gameId="g1" people={PEOPLE} />);
+    await screen.findByTestId('refused-strokes');
+
+    viewer.id = undefined;
+    vi.mocked(signedInUserId).mockClear();
+    mockDexieData([refused('ola', 4, { attemptCount: 3 })], [], strokes);
+    rerender(<SyncBanner gameId="g1" people={PEOPLE} />);
+    await waitFor(() => expect(signedInUserId).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.getByTestId('refused-strokes')).toHaveTextContent('Ikke sendt: 5 på hull 4.');
+    expect(screen.queryByText(/Du mangler tilgang/)).toBeNull();
+  });
+
+  it('opened without network and with an expired token: the round knows who the viewer is', async () => {
+    viewer.id = undefined;
+    mockDexieData([refused('ola', 4)], [], [stroke('ola', 4, 5)]);
+    render(<SyncBanner gameId="g1" viewerId="me" people={PEOPLE} />);
+    expect(await screen.findByTestId('refused-strokes')).toHaveTextContent('Ikke sendt: 5 på hull 4.');
   });
 
   it('outside a round it says how many and links to the round, where the numbers are', async () => {

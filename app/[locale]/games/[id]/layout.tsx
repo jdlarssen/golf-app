@@ -27,6 +27,7 @@ export default async function GameLayout({
   // Read through the same tag-cached helper the children use (hull-page,
   // leaderboard, etc.) so this layout adds zero network round-trips.
   const gwp = await getGameWithPlayers(id);
+  const viewerId = await getProxyVerifiedUserId();
   const playable =
     gwp?.game.status === 'active' || gwp?.game.status === 'finished';
   return (
@@ -42,7 +43,8 @@ export default async function GameLayout({
       <SyncBoot />
       <SyncBanner
         gameId={id}
-        people={peopleForViewer(gwp, await getProxyVerifiedUserId())}
+        viewerId={viewerId}
+        people={peopleForViewer(gwp, viewerId)}
       />
       {children}
     </>
