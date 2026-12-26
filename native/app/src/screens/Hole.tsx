@@ -451,7 +451,9 @@ function HoleScreen({ route, navigation }: ScreenProps<'Hole'>) {
       onSubmit={() =>
         scribe
           ? openOrReturn(navigation, 'CupGroupCard', { ...scribe, gameId })
-          : openOrReturn(navigation, 'Scorecard', { gameId })
+          : me.withdrawn_at != null
+            ? backTo(navigation, 'GameHome', { gameId })
+            : openOrReturn(navigation, 'Scorecard', { gameId })
       }
     />
   );
@@ -625,7 +627,9 @@ function HoleView({
   // 7–18, men hver spiller leverer sitt eget kort (#2751).
   const teamDelivers = myCaptainId != null && deliveryCoversWholeTeam(mode);
   // Arrangøren leverer ikke for gruppa. Siste hull fører til gruppas scorekort.
-  const deliverLabel = scribe ? 'Til scorekortet' : teamDelivers ? 'Lever lagets kort' : 'Lever scorekort';
+  // Den som er trukket, fører for de andre og har ikke noe kort å levere.
+  const withdrawn = !scribe && me.withdrawn_at != null;
+  const deliverLabel = withdrawn ? 'Tilbake til spillet' : scribe ? 'Til scorekortet' : teamDelivers ? 'Lever lagets kort' : 'Lever scorekort';
   const nameOf = nameLookup(bundle.players);
   // #2580: lagene i flighten med utslagsvalg (scramble: ett per lagkort,
   // shamble: flightens lag), i samme rekkefølge som på nettet. Lagkortets
@@ -1310,7 +1314,7 @@ function HoleView({
         {/* #1954 Del B: et låst hull har ingenting å levere. Nettsiden sender et
             ferdig spill og et levert kort til spillsiden; her står forklaringen
             over («Føringen er låst»), uten knappen. */}
-        {!locked && (holeNumber === lastOwnHole || allHolesFilled) ? (
+        {!locked && (holeNumber === lastOwnHole || (allHolesFilled && !withdrawn)) ? (
           bridge ? (
             <Tap
               style={ui.button}

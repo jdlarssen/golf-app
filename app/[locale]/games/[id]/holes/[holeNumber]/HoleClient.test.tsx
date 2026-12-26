@@ -264,6 +264,22 @@ describe('HoleClient — bottom CTA', () => {
     expect(link.getAttribute('href')).toBe('/games/g1/submit');
   });
 
+  it('withdrawn: goes on to the next hole without waiting for a score of my own', () => {
+    render(<HoleClient {...baseProps({ currentHole: 7, withdrawn: true })} />);
+    expect(screen.getByRole('link', { name: 'Neste hull · 8' })).toHaveAttribute('href', '/games/g1/holes/8');
+    expect(screen.queryByRole('button', { name: 'Tast inn scoren din' })).toBeNull();
+  });
+
+  it('withdrawn on hole 18, or with every hole of my own filled: never «Lever scorekort»', () => {
+    const { unmount } = render(<HoleClient {...baseProps({ currentHole: 18, withdrawn: true })} />);
+    expect(screen.getByRole('link', { name: 'Tilbake til spillet' })).toHaveAttribute('href', '/games/g1');
+    unmount();
+    const all = Array.from({ length: 18 }, (_, i) => i + 1);
+    render(<HoleClient {...baseProps({ currentHole: 7, withdrawn: true, myScoredHoles: all })} />);
+    expect(screen.getByRole('link', { name: 'Neste hull · 8' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Lever scorekort' })).toBeNull();
+  });
+
   it('still activates the CTA when literally everyone has entered a score', () => {
     withLocalRows([
       { strokes: 4 },

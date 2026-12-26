@@ -81,6 +81,7 @@ import { isGameOrganiser } from '../lib/gameOrganiser';
 import { DelIcon, HakeIcon } from '../components/icons/Icons';
 import { SyncBanner } from '../components/sync/SyncBanner';
 import { bundleSyncPeople } from '../lib/syncPeople';
+import { mateHoleFor } from '../lib/mateHole';
 import type { BundlePlayer } from '../data/gameBundle';
 import type { TeamNames } from '../../../../lib/games/teamNames';
 import { fetchOwnProfile, saveHandicap, type OwnProfile } from '../data/profile';
@@ -406,6 +407,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     status: game.status,
     gate: gated,
     me: me?.player,
+    mateHole: mateHoleFor(bundle, localScores, userId),
     filled,
     holes,
     startType: game.startType,
