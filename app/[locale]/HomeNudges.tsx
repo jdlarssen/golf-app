@@ -1,3 +1,4 @@
+import { NewOnReturn } from '@/components/auth/NewOnReturn';
 import { getServerClient } from '@/lib/supabase/server';
 import { getPasskeyEnrollAccess } from '@/lib/auth/passkeyEnrollAccess';
 import { readOwnAiConsent } from '@/lib/ai/consent';
@@ -30,13 +31,16 @@ export async function HomeNudges({ userId }: { userId: string }) {
     ]);
 
   return (
-    <HomeNudgeRail
-      productUpdate={productUpdate}
-      passkeyEligible={passkeyEligible}
-      kavalkade={kavalkade}
-      kavalkadeYear={KAVALKADE_YEAR}
-      aiConsentUnanswered={aiConsentUnanswered}
-    />
+    // One visit, one place in the queue: Home stays alive, hidden, between visits.
+    <NewOnReturn>
+      <HomeNudgeRail
+        productUpdate={productUpdate}
+        passkeyEligible={passkeyEligible}
+        kavalkade={kavalkade}
+        kavalkadeYear={KAVALKADE_YEAR}
+        aiConsentUnanswered={aiConsentUnanswered}
+      />
+    </NewOnReturn>
   );
 }
 
