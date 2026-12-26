@@ -25,6 +25,8 @@ export type StoredLink = {
   notSaved: number;
   /** Holes whose strokes were dropped after a change of the round. `redoHoles` has those that still lack a number. */
   redo?: number[];
+  /** Grows each time a stroke is dropped, so a tap on deliver can tell. */
+  dropped?: number;
   /** The hole the page showed last. */
   hole: number | null;
 };
@@ -62,6 +64,7 @@ export function withLink(stored: StoredLink | null, link: LinkState): StoredLink
     link,
     waiting: (stored?.waiting ?? []).filter(stands),
     redo: union(stored?.redo, dropped),
+    dropped: (stored?.dropped ?? 0) + dropped.length,
     notSaved: stored?.notSaved ?? 0,
     hole: stored?.hole ?? null,
   };
@@ -114,16 +117,22 @@ export function withAnswer(
     const found = answer.outcomes.find((outcome) => sameSlot(entry, outcome));
     return found && !KEEP_WAITING.includes(found.outcome) ? [{ entry, outcome: found.outcome }] : [];
   });
-  // The one who was swapped out: nothing is locked, and the hole is to be entered again.
-  const gone = decided.filter(({ outcome }) => outcome === 'not_in_group');
   const next = withLink(stored, answer.link);
+  // Refused because the player is off the card: nothing is locked, and the hole
+  // is to be entered again.
+  const players = cardOf(answer.link)?.players;
+  const refused = decided.filter(({ outcome }) => !TAKEN.includes(outcome));
+  const gone = refused.filter(
+    ({ entry, outcome }) => outcome === 'not_in_group' || players?.every((player) => player.id !== entry.playerId),
+  );
   return {
     ...next,
     waiting: next.waiting.filter(
       (entry) => !decided.some(({ entry: done }) => sameSlot(entry, done) && entry.at === done.at),
     ),
     redo: union(next.redo, gone.map(({ entry }) => entry.hole)),
-    notSaved: stored.notSaved + decided.filter(({ outcome }) => !TAKEN.includes(outcome)).length - gone.length,
+    dropped: (next.dropped ?? 0) + gone.length,
+    notSaved: stored.notSaved + refused.length - gone.length,
   };
 }
 

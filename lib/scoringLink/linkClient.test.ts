@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { redoHoles } from './cardProgress';
 import { createLinkClient } from './linkClient';
+import { writeStoredLink } from './storedLink';
 import type { LinkState, StrokeEntry } from './types';
 
 /**
@@ -280,6 +281,24 @@ describe('the end of a link', () => {
 
     // The page has said it. The next tap is a yes to the card as it stands.
     expect(await client.deliver(['even'])).toBe('delivered');
+  });
+
+  it('does not deliver either when the hole was one to enter again from before', async () => {
+    state = 'not_started';
+    const client = createLinkClient(KEY);
+    await client.sync();
+    online = false;
+    client.enter('even', 1, 5);
+    client.enter('even', 2, 4);
+    // Selma lacks a number on hole 1 after an earlier change, so the page names it already.
+    writeStoredLink(window.localStorage, KEY, { ...client.getSnapshot().stored!, redo: [1] });
+    await client.sync();
+
+    online = true;
+    state = 'active';
+    round = { id: 'card-2', teamBall: true };
+    expect(await client.deliver(['even'])).toBe('refused');
+    expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
   });
 });
 

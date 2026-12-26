@@ -118,6 +118,14 @@ it('says which holes to enter again when the round was changed under strokes tha
   await open({ state: 'active', card: { ...card, id: 'new', teams, holeGames: Array(18).fill(['singles']) } });
   expect(screen.getByRole('status')).toHaveTextContent('Før hull 1 på nytt');
   expect(screen.getByRole('status')).not.toHaveTextContent('Alle slag er sendt.');
+  // Until nobody lacks a number there. Aksel has delivered.
+  fireEvent.click(screen.getByRole('button', { name: 'Forrige hull' }));
+  for (const name of ['Selma', 'Even']) {
+    expect(screen.getByRole('status')).toHaveTextContent('Før hull 1 på nytt');
+    const row = screen.getAllByRole('listitem').find((item) => item.textContent!.includes(name))!;
+    fireEvent.click(within(row).getAllByRole('button')[1]!);
+  }
+  expect(screen.getByRole('status')).not.toHaveTextContent('på nytt');
 });
 
 it('the tap on deliver is the first to hear that the round was changed: nothing is delivered, and the page says why', async () => {

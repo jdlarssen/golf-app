@@ -180,10 +180,11 @@ describe('the organiser swaps a player while strokes wait', () => {
     expect(redoHoles(next)).toEqual([1]);
   });
 
-  it('the server answers first: the hole is to be entered again, and no card is locked', () => {
+  // `locked`: they are out of the round, and not on the card the answer has.
+  it.each(['not_in_group', 'locked'] as const)('the server answers %s first: the hole is to be entered again, and no card is locked', (outcome) => {
     const next = withAnswer(both, both.waiting, {
       outcomes: [
-        { playerId: 'even', hole: 1, outcome: 'not_in_group' },
+        { playerId: 'even', hole: 1, outcome },
         { playerId: 'selma', hole: 1, outcome: 'saved' },
       ],
       link: swapped(),

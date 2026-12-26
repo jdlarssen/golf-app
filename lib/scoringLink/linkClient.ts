@@ -1,4 +1,3 @@
-import { redoHoles } from './cardProgress';
 import {
   cardOf,
   readStoredLink,
@@ -269,13 +268,11 @@ export function createLinkClient(key: string): LinkClient {
 
     async deliver(playerIds) {
       // The card is locked when it is delivered, so every stroke goes first.
-      const before = stored && { redo: stored.redo ?? [], open: redoHoles(stored) };
+      const droppedBefore = stored?.dropped ?? 0;
       await sync();
       if (contact !== 'ok' || !stored || stored.waiting.length > 0) return 'failed';
-      // The round was changed, and strokes were dropped just now: the player has
-      // said yes to a card with other numbers.
-      const isNew = (known: readonly number[] = []) => (hole: number) => !known.includes(hole);
-      if (stored.redo?.some(isNew(before?.redo)) || redoHoles(stored).some(isNew(before?.open))) return 'refused';
+      // Strokes dropped just now changed the totals the player said yes to.
+      if ((stored.dropped ?? 0) > droppedBefore) return 'refused';
       try {
         const response = await call('/lever', { playerIds });
         if (response.ok) {
