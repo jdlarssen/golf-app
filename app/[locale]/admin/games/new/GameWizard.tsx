@@ -407,11 +407,12 @@ export function GameWizard(props: Props) {
   const [draftSettled, setDraftSettled] = useState(resumingServerDraft);
   // Next keeps the page alive, hidden. A draft that was stored when it was hidden and is gone
   // now, was deleted on the way: the wizard starts over, or it would write the draft back.
-  const hadDraft = useRef(false);
+  // Remembered by its context: a lookup that fails on the way changes that, and deletes nothing.
+  const hadDraft = useRef<string | null>(null);
   const [startedOver, setStartedOver] = useState(0);
   useEffect(
     () => () => {
-      hadDraft.current = storageKey !== null && loadWizardDraft(storageKey, draftContext) !== null;
+      hadDraft.current = storageKey && loadWizardDraft(storageKey, draftContext) ? draftContext : null;
     },
     [storageKey, draftContext],
   );
@@ -436,8 +437,9 @@ export function GameWizard(props: Props) {
       return;
     }
 
-    if (hadDraft.current) {
-      hadDraft.current = false;
+    if (hadDraft.current !== null) {
+      if (hadDraft.current !== draftContext) return;
+      hadDraft.current = null;
       didResetStep.current = false;
       setDraft(null);
       setStartedOver((n) => n + 1);

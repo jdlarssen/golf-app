@@ -778,7 +778,7 @@ describe('GameWizard — #2485 ?bane= velger banen og forsvinner fra adressen', 
   };
   const COURSES_TWO = [...COURSES, TWO_TEES];
 
-  async function seedDraft() {
+  async function seedDraft(context: { initialIntent?: 'kompis' } = {}) {
     const { saveWizardDraft, wizardDraftContext, wizardDraftStorageKey } = await import(
       './wizardStatePersistence'
     );
@@ -796,7 +796,7 @@ describe('GameWizard — #2485 ?bane= velger banen og forsvinner fra adressen', 
           players: [{ user_id: 'u0', team_number: null, flight_number: null }],
         },
       },
-      wizardDraftContext({}),
+      wizardDraftContext(context),
     );
   }
 
@@ -933,6 +933,20 @@ describe('GameWizard — #2485 ?bane= velger banen og forsvinner fra adressen', 
       searchString = 'step=3';
       render(element());
       await waitFor(() => expect(courseInput().value).toBe('course-1'));
+    });
+
+    it('et oppslag som svikter mens arrangøren fyller ut, tømmer ingenting', async () => {
+      await seedDraft({ initialIntent: 'kompis' });
+      searchString = 'step=3';
+      const { rerender } = render(wizardElement({ courses: COURSES_TWO, initialIntent: 'kompis' }));
+      await waitFor(() => expect(courseInput().value).toBe('course-1'));
+      chooseCourse('course-2');
+      // The server could not read the rematch: the intent it gave is gone.
+      rerender(element());
+      await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+      expect(courseInput().value).toBe('course-2');
+      expect(stored()).toBe(1);
+      expect(replace).not.toHaveBeenCalled();
     });
 
     it('steget følger adressen den vises på, og adressen blir stående', async () => {
