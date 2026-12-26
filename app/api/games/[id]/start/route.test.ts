@@ -142,7 +142,8 @@ function respond(op: QueryOp): QueryResponse {
         .map((r) => ({
           user_id: r.user_id,
           tee_gender: 'mens',
-          team_number: null,
+          // A match that reads a round has its players on a side (#3174).
+          team_number: db.games[String(value('game_id'))]?.source_game_id ? 1 : null,
           flight_number: null,
           withdrawn_at: r.withdrawn_at,
           users: { hcp_index: 10 },

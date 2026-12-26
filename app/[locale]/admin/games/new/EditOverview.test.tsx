@@ -52,6 +52,7 @@ const NAV: EditNav = {
   baseHref: '/games/game-1/rediger',
   deleteHref: '/games/game-1/slett',
   startlistHref: '/admin/games/game-1/startlista',
+  playersHref: '/games/game-1/spillere',
   startBlock: null,
   flightCount: 3,
   title: 'Lørdagsrunden',
@@ -165,6 +166,18 @@ describe('EditOverview (#2322)', () => {
     // itself while something stops the start (as the Sekretariat's start card).
     expect(screen.queryByTestId('edit-overview-autostart')).toBeNull();
     expect(screen.getByTestId('start-scheduled-game')).toHaveTextContent('Start runden nå');
+  });
+
+  // #3174: «Spillere» is not among the parts of a cup round, so the way out is a link.
+  it('a player in no match: the sentence and the link to the players', () => {
+    renderOverview({
+      ...NAV,
+      playersLocked: true,
+      startBlock: { reason: 'player_outside_matches', message: 'Noen er ikke med.', unassignedCount: 0 },
+    });
+    const block = screen.getByTestId('edit-overview-block');
+    expect(within(block).getByText('Noen er ikke med.')).toBeInTheDocument();
+    expect(within(block).getByRole('link', { name: 'Åpne spillerlista' })).toHaveAttribute('href', expect.stringContaining('/games/game-1/spillere'));
   });
 
   it('another reason to stop the start sits on the row it belongs to', () => {

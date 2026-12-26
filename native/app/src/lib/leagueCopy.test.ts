@@ -246,6 +246,7 @@ const START_FAILURES = {
   start_no_players: true,
   start_pending_players: true,
   start_incomplete_sides: true,
+  start_player_outside_matches: true,
   start_decided_by_withdrawal: true,
   start_cup_finished: true,
   start_unassigned_teams: true,

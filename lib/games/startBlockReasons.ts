@@ -19,6 +19,8 @@ export type StructuralBlockReason =
   | 'tee_missing'
   | 'no_players'
   | 'incomplete_sides'
+  // #3174: somebody on a cup round is in none of its matches.
+  | 'player_outside_matches'
   | 'unassigned_teams'
   // #2569: a team has a size the format does not allow (4/4/2 à 4).
   | 'uneven_teams'
@@ -43,6 +45,7 @@ const BLOCK_REASON_KIND: Record<StartBlockReason, 'structural' | 'silent'> = {
   tee_missing: 'structural',
   no_players: 'structural',
   incomplete_sides: 'structural',
+  player_outside_matches: 'structural',
   unassigned_teams: 'structural',
   uneven_teams: 'structural',
   unassigned_flights: 'structural',
