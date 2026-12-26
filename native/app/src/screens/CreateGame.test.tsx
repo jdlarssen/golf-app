@@ -2791,6 +2791,30 @@ describe('CreateGame: Minicup (#3199)', () => {
     });
   });
 
+  it('et trykk på «Semifinaler» rett etter at «Klar?» åpnet, bytter ikke side', async () => {
+    let now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    await toPlayers();
+    await pick('p2', 'p3', 'p4');
+    await fireEvent.press(screen.getByTestId('create-next'));
+    mockFastTaps.on = true;
+    try {
+      now += 1000;
+      await fireEvent.press(screen.getByTestId('create-next'));
+
+      now += 299;
+      await fireEvent.press(screen.getByTestId('ready-row-semifinals'));
+      expect(screen.getByTestId('create-publish')).toBeTruthy();
+
+      now += 1;
+      await fireEvent.press(screen.getByTestId('ready-row-semifinals'));
+      expect(screen.getByTestId('mini-cup-pairing-12-34')).toBeTruthy();
+    } finally {
+      mockFastTaps.on = false;
+      clock.mockRestore();
+    }
+  });
+
   it('en byttet spiller gir den første raden igjen, og regelen ved likt står', async () => {
     await toPlayers();
     await pick('p2', 'p3', 'p4');
