@@ -105,6 +105,7 @@ let adminUserRowsError: unknown = null;
 // (`data` undefined → `?? []`), så eksisterende tester er uendret.
 let adminExistingGameRows: { id: string; source_game_id: string | null }[] = [];
 let adminExistingGamesError: unknown = null;
+let adminGamesCountError: unknown = null;
 let adminExistingPlayerRows: { user_id: string }[] = [];
 let adminExistingPlayersError: unknown = null;
 // #1884: åpnede, ikke-avdekkede uttaks-økter teller mot match-taket sammen med
@@ -123,14 +124,22 @@ vi.mock('@/lib/supabase/admin', () => ({
     from: (table: string) => {
       if (table === 'games') {
         return {
-          select: () => ({
+          // The count (`head`) and the cap's rows are two reads, each with its own error.
+          select: (_columns: string, options?: { head?: boolean }) => ({
             // `.eq('tournament_id').eq('is_round_card', false)` (#3174).
             eq: () => ({
-              eq: async () => ({
-                data: adminExistingGamesError ? null : adminExistingGameRows,
-                count: adminExistingGamesError ? null : adminExistingGameRows.length,
-                error: adminExistingGamesError,
-              }),
+              eq: async () =>
+                options?.head
+                  ? {
+                      data: null,
+                      count: adminGamesCountError ? null : adminExistingGameRows.length,
+                      error: adminGamesCountError,
+                    }
+                  : {
+                      data: adminExistingGamesError ? null : adminExistingGameRows,
+                      count: null,
+                      error: adminExistingGamesError,
+                    },
             }),
           }),
           insert: (rows: unknown) => {
@@ -306,6 +315,7 @@ beforeEach(() => {
   adminUserRowsError = null;
   adminExistingGameRows = [];
   adminExistingGamesError = null;
+  adminGamesCountError = null;
   adminExistingPlayerRows = [];
   adminExistingPlayersError = null;
   adminInsertSpy.mockReset();
@@ -676,17 +686,22 @@ describe('createCupMatchesFromPlan — the players on the list', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('another organiser made matches first: matches_changed, nothing written, and the page is read again', async () => {
+  it.each([
+    ['personal cup', null, '/admin/cup/cup-1?status=matches_changed'],
+    ['club cup', 'club-1', '/klubber/club-1/cup/cup-1?status=matches_changed'],
+  ])('another organiser made matches first, %s: nothing written, and on to the cup with the reason', async (_cup, groupId, to) => {
+    adminCupGroupId = groupId;
     adminExistingGameRows = Array.from({ length: 4 }, (_, i) => ({ id: `g${i}`, source_game_id: null }));
     readyToWrite();
     const { createCupMatchesFromPlan } = await import('./actions');
-    expect(await createCupMatchesFromPlan(baseInput())).toEqual({ error: 'matches_changed' });
+    await expect(createCupMatchesFromPlan(baseInput())).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe(to);
     noGamesWritten();
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it('the matches cannot be counted: insert_failed, nothing written', async () => {
-    adminExistingGamesError = { message: 'boom' };
+    adminGamesCountError = { message: 'boom' };
     readyToWrite();
     const { createCupMatchesFromPlan } = await import('./actions');
     expect(await createCupMatchesFromPlan(baseInput())).toEqual({ error: 'insert_failed' });

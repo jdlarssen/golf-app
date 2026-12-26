@@ -523,7 +523,6 @@ function Step2Confirm({
         const errorMap: Record<string, string> = {
           not_draft: t('generate.errors.not_draft'),
           not_members: t('generate.errors.not_members'),
-          matches_changed: t('generate.errors.matches_changed'),
           missing_plan: t('generate.errors.missing_plan'),
           plan_tee: t('generate.errors.plan_tee'),
           no_matches: t('generate.errors.no_matches'),
@@ -885,16 +884,17 @@ function Step2BundlePreview({
 
 /**
  * Next keeps the page alive while it is hidden, with the teams and the matches it
- * had. A new player, team or format in the cup starts the wizard over; the error
+ * had. A new player, team, format or number of matches in the cup starts the wizard
+ * over, or the matches it holds would be one press from being made again; the error
  * stands, since the server can send the new list together with its refusal.
  */
 export function GenerateMatchesWizard(props: WizardProps) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const { players, presetId, customSessions, strategy } = props;
+  const { players, presetId, customSessions, strategy, existingMatchCount } = props;
   const teams = players.map((p) => `${p.id}:${p.teamNumber ?? ''}`).sort();
   return (
     <WizardSteps
-      key={JSON.stringify([teams, presetId, customSessions, strategy])}
+      key={JSON.stringify([teams, presetId, customSessions, strategy, existingMatchCount])}
       {...props}
       errorMsg={errorMsg}
       onError={setErrorMsg}
