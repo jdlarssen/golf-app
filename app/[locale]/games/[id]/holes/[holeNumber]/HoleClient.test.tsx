@@ -1548,12 +1548,14 @@ describe('HoleClient — a minicup (#3199)', () => {
       'Møter Even',
       'Møter Tuva',
     ]);
+    // Read out with a comma: a screen reader says the middle dot.
+    expect(rows[1].getAttribute('aria-label')).toMatch(/Møter deg, får 1 slag$/);
     expect(rows[1]).toHaveAttribute('data-extra-strokes', '1');
     expect(screen.queryByTestId('flight-row-strokes')).toBeNull();
   });
 
   it('an unknown setup is said straight out, and strokes can still be entered', () => {
-    render(<HoleClient {...baseProps({ gameMode: 'mini_cup', miniCup: { setup: 'unknown' } })} />);
+    render(<HoleClient {...baseProps({ gameMode: 'mini_cup', miniCup: { setup: 'unknown', canEnterStrokes: true } })} />);
     expect(screen.getByTestId('mini-cup-line')).toHaveTextContent('Nettsiden kjenner ikke dette oppsettet ennå');
     expect(screen.getAllByTestId('flight-row').every((r) => !(r as HTMLButtonElement).disabled)).toBe(true);
     expect(screen.getByTestId('rail-dock')).toBeInTheDocument();
