@@ -117,7 +117,9 @@ export function SyncBanner({ gameId }: { gameId: string }) {
   const abandoned = shown.filter((i) => i.abandonedAt != null);
   const active = queue.filter((i) => isActiveForGame(i, gameId));
 
-  if (abandoned.length === 0 && conflicts.length === 0) return null;
+  const conflictGroups = groupConflicts(conflicts, gameId);
+
+  if (abandoned.length === 0 && conflictGroups.length === 0) return null;
 
   const retry = async () => {
     if (retrying) return;
@@ -259,14 +261,16 @@ export function SyncBanner({ gameId }: { gameId: string }) {
           </View>
         </View>
       )}
-      {groupConflicts(conflicts).map((group) => (
+      {conflictGroups.map((group) => (
         <View
-          key={group.reason}
+          key={`${group.gameId}:${group.reason}`}
           style={[styles.box, styles.row, edge, { borderColor: colors.border, backgroundColor: colors.surface }]}
           testID="conflict-notice"
         >
           <Text style={[styles.message, styles.flex, { color: colors.text }]}>
-            {conflictText(group)}
+            {group.gameId === gameId
+              ? conflictText(group)
+              : `${quarantineOtherGameText(group.ids.length)} ${SYNC_BANNER_TEXT.quarantineLockedHint}`}
           </Text>
           <Tap
             accessibilityRole="button"
