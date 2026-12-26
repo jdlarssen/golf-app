@@ -21,6 +21,7 @@ import type {
   BingoBangoBongoHoleInput,
 } from '@/lib/scoring/modes/types';
 import type { WolfRotationRule, WolfTurn } from '@/lib/scoring/modes/wolfTurn';
+import type { MiniCupHoleProps } from './useMiniCupHole';
 import type { TeeShotPickerTeam } from './TeeShotPicker';
 
 export type ClientPlayer = {
@@ -325,6 +326,8 @@ export interface HoleClientProps {
   teeShots?: { minimum: number; teams: TeeShotPickerTeam[] } | null;
   /** Se `HoleSideContestProps` (#2283). Null = hullet har ingen sidekonkurranse. */
   sideContest?: HoleSideContestProps | null;
+  /** Se `MiniCupHoleProps` (#3199). Null = ikke en minicup. */
+  miniCup?: MiniCupHoleProps | null;
   players: ClientPlayer[];
 }
 
@@ -354,6 +357,7 @@ export type ResolvedHoleClientProps = HoleClientProps &
       | 'broBridge'
       | 'teeShots'
       | 'sideContest'
+      | 'miniCup'
     >
   >;
 
@@ -379,6 +383,7 @@ export function resolveHoleClientProps(
     broBridge = null,
     teeShots = null,
     sideContest = null,
+    miniCup = null,
   } = props;
   return {
     ...props,
@@ -399,5 +404,6 @@ export function resolveHoleClientProps(
     broBridge,
     teeShots,
     sideContest,
+    miniCup,
   };
 }

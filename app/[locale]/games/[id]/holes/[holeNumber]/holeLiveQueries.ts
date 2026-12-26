@@ -23,6 +23,8 @@ export type HoleCard = ClientPlayer & {
   putts: number | null;
   /** `false` until Dexie has answered and the server's score, if any, is in. */
   loaded?: boolean;
+  /** #3199: a minicup's line under the name («Møter deg · får 1 slag»). Unset elsewhere. */
+  matchLine?: string | null;
 };
 
 /**
