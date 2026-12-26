@@ -361,6 +361,10 @@ describe('unsentAfterDrain', () => {
     ['everything was sent', { pendingCount: vi.fn().mockResolvedValueOnce(2).mockResolvedValueOnce(0) }, 0],
     ['nothing was waiting', { pendingCount: async () => 0 }, 0],
     ['the send fails', { drain: async () => Promise.reject(new Error('offline')) }, 2],
+    ['the network is slow: some were sent before the time was up', {
+      pendingCount: vi.fn().mockResolvedValueOnce(18).mockResolvedValueOnce(3),
+      drain: () => new Promise(() => {}),
+    }, 3],
     ['the network hangs', { drain: () => new Promise(() => {}) }, 2],
     ['the owner check hangs on an expired session', { ownerMatches: () => new Promise(() => {}) }, 2],
     ['the strokes are somebody else’s', { ownerMatches: async () => false }, 0],
