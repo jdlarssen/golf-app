@@ -75,7 +75,7 @@ import { callScorecardRoute } from './playerActions';
 import { refreshWebCache } from './refreshWebCache';
 import { isDeviceOnline } from './syncTriggers';
 import { unlessNetwork } from './timedFetch';
-import { callWebRoute, type WebApiCall } from './webApi';
+import { callWebRoute, refusalCode, type WebApiCall } from './webApi';
 
 /**
  * Hvorfor en handling ikke gikk gjennom. Skjermen oversetter til norsk copy —
@@ -458,11 +458,12 @@ function addFailureFor(
   if (status === 403) return 'rls-denied';
   if (status === 404) return 'not-found';
   if (status === 409) {
-    if (body.error === 'game_locked') return 'roster-locked';
-    if (body.error === 'cup_roster_locked') return 'cup-roster-locked';
-    if (body.error === 'game_full') return 'roster-full';
+    const code = refusalCode(body);
+    if (code === 'game_locked') return 'roster-locked';
+    if (code === 'cup_roster_locked') return 'cup-roster-locked';
+    if (code === 'game_full') return 'roster-full';
     // Venne-/klubbporten. Samme setning som når RLS nekter: du har ikke lov.
-    if (body.error === 'invite_not_allowed') return 'rls-denied';
+    if (code === 'invite_not_allowed') return 'rls-denied';
   }
   return 'db';
 }
