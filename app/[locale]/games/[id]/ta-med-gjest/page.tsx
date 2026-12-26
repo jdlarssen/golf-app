@@ -75,7 +75,7 @@ function shutMessage({
 }) {
   if (removed) return 'removed';
   if (started && (hasGuest || (error && error !== 'not_your_guest'))) return 'errors.game_locked';
-  if (error && !hasGuest) return 'errors.not_your_guest';
+  if (error) return 'errors.not_your_guest';
   return signupClosed ? 'errors.signup_closed' : null;
 }
 
@@ -135,9 +135,11 @@ export default async function BringGuestPage({
     seat: seatRes.data,
     isGuest: meRes.data?.is_guest === true,
   });
-  if (block && !(block === 'signup_closed' && guest)) {
+  // Until the start a guest can always be taken out, whatever shut the gate.
+  const started = isRosterLocked(game.status);
+  if (block && (started || !guest)) {
     const message = shutMessage({
-      started: isRosterLocked(game.status),
+      started,
       signupClosed: block === 'signup_closed',
       hasGuest: guest !== null,
       removed,
