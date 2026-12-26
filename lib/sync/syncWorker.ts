@@ -209,6 +209,9 @@ async function drainOnce(): Promise<DrainCounts> {
           return 'edited-mid-flight' as const;
         }
 
+        // #3174: the number on this phone is saved, so an older refusal of it is over.
+        if (reply !== 'server-wins') await localDb.conflicts.delete(item.scoreId);
+
         if (reply === 'applied') {
           await localDb.scores.update(item.scoreId, {
             serverUpdatedAt: row.updated_at,

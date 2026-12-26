@@ -1032,6 +1032,21 @@ describe('drainQueue: et slag avvist fordi makkeren har levert (#3174)', () => {
     expect(result).toMatchObject({ abandoned: 1, errored: 0, rejected: 0 });
   });
 
+  // Kortet er åpnet igjen, og hullet føres på nytt.
+  it('et nytt slag som er lagret, fjerner varselet om det forrige', async () => {
+    const { supabase, conflicts } = await drain(LOCKED, () => ({ data: true, error: null }));
+    expect(conflicts).toHaveLength(1);
+
+    await typeStroke(5);
+    supabase.rpc.mockResolvedValue({ data: [{ was_applied: true, updated_at: SERVER_TIME }], error: null });
+    const { drainQueue } = require('./syncWorker') as typeof import('./syncWorker');
+    await drainQueue('test');
+    const { getDb, listConflictsForGame, listQueue } = require('./db') as Db;
+    const db = await getDb();
+    expect(await listQueue(db)).toHaveLength(0);
+    expect(await listConflictsForGame(db, GAME)).toHaveLength(0);
+  });
+
   it.each([
     ['ingen makker har levert', () => ({ data: false, error: null })],
   ])('%s: slaget er gjort opp, med det vanlige varselet', async (_label, answer) => {
