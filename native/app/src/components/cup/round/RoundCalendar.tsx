@@ -27,7 +27,8 @@ function useBlockTone(kind: DraftKind, fresh: boolean) {
   const { colors } = useTheme();
   return isTeamBallKind(kind)
     ? { backgroundColor: colors.surface, borderColor: fresh ? colors.primary : colors.accentText, borderWidth: 1.5 }
-    : { backgroundColor: colors.chosenFill };
+    : // 0, not left out: the block clips itself, and Android hides the text when a border is removed (see `androidClip`).
+      { backgroundColor: colors.chosenFill, borderWidth: 0 };
 }
 
 /** Navnet på spillet, med «· lagball» der det er plass. */
