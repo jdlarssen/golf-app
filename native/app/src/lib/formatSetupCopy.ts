@@ -184,6 +184,9 @@ export const MINI_CUP_SETUP_TEXT = {
     fewest_strokes: { title: 'Færrest slag', hint: 'Den med færrest slag netto på matchens hull vinner.' },
   } satisfies Record<MiniCupTieRule, { title: string; hint: string }>,
   tieNote: 'Regelen gjelder alle fire matchene.',
+  /** En på lista uten navn: deg selv før profilen er lest, og en annen. */
+  you: 'Deg',
+  unknownPlayer: 'Ukjent spiller',
   /** Raden og linja under på «Klar?». */
   readyLabel: 'Semifinaler',
   readyBySeat: '1 mot 2 og 3 mot 4',
