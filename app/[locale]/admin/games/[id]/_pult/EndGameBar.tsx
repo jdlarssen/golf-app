@@ -23,6 +23,7 @@ export async function EndGameBar({
   readiness,
   total,
   requirePeerApproval,
+  matchesNote,
   gameId,
   lockGameIds,
   endAction,
@@ -32,6 +33,8 @@ export async function EndGameBar({
   readiness: EndGameReadiness;
   total: number;
   requirePeerApproval: boolean;
+  /** `matchesFinishNote`: this bar finishes without opening a page that says it. */
+  matchesNote: string | null;
   gameId: string;
   /** K11-2b (#3042): the games whose queued strokes the finish waits for. */
   lockGameIds: readonly string[];
@@ -55,7 +58,8 @@ export async function EndGameBar({
           <p className="text-[12px] text-muted">
             {tCta('allReadyBody', {
               andApproved: requirePeerApproval ? tCta('allReadyAndApproved') : '',
-            })}
+            })}{' '}
+            {matchesNote}
           </p>
           <EndGameButton
             endAction={endAction}
