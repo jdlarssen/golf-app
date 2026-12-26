@@ -93,8 +93,8 @@ export async function storeSignIn(value: unknown): Promise<void> {
   await storage.setItem(SIGN_IN_KEY, typeof value === 'string' ? value : JSON.stringify(value));
 }
 
-/** Hva innloggingsserveren gjør med en fornyelse: feiler på nettet, henger, svarer 503 eller 400, eller fornyer. */
-export type RenewalReply = 'offline' | 'hangs' | 'down' | 'rejects' | 'renews';
+/** Hva innloggingsserveren gjør med en fornyelse: feiler på nettet, henger, svarer 503, 429 eller 400, eller fornyer. */
+export type RenewalReply = 'offline' | 'hangs' | 'down' | 'busy' | 'rejects' | 'renews';
 
 /** En lesing uten spillerens innlogging svarer sent, så innloggingen kan bli fornyet imens. */
 const SLOW_READ_MS = 12_000;
@@ -120,6 +120,7 @@ export function serveBackend(
       if (answer === 'hangs') return new Promise(() => {});
       if (answer === 'offline') throw new TypeError('Network request failed');
       if (answer === 'down') return json({ message: 'unavailable' }, 503);
+      if (answer === 'busy') return json({ code: 'over_request_rate_limit', message: 'Request rate limit reached' }, 429);
       if (answer === 'rejects') return json({ code: 'refresh_token_not_found', message: 'Invalid Refresh Token' }, 400);
       const sent = JSON.parse(String(init.body)) as { refresh_token?: string; email?: string };
       return json(signInFor((sent.refresh_token ?? sent.email!).replace(/^refresh-|@.*$/g, '')));

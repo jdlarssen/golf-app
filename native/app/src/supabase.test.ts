@@ -120,4 +120,11 @@ describe('et databasekall bærer spillerens innlogging (#3044)', () => {
     const auth = 'https://staging.example/auth/v1/otp';
     expect((await clientFetch()(auth, { headers: { Authorization: 'Bearer anon-key' } })).status).toBe(503);
   });
+
+  it('en innlogging med kode som får 429, gir skjermen serverens eget svar', async () => {
+    serveBackend(network.fetch(), () => 'busy');
+    const { supabase } = require('./supabase') as Client;
+    const { error } = await supabase.auth.verifyOtp({ email: 'kari@example.com', token: '12345678', type: 'email' });
+    expect(error).toMatchObject({ name: 'AuthApiError', status: 429, message: 'Request rate limit reached' });
+  });
 });

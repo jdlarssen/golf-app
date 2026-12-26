@@ -53,6 +53,7 @@ describe('startsvaret (#3044)', () => {
     ['feiler straks på nettet', 'offline'],
     ['henger', 'hangs'],
     ['får 503', 'down'],
+    ['får 429', 'busy'],
   ])('fornyelsen %s: etter 3 sekunder er spilleren den som ligger på telefonen', async (_name, answer) => {
     reply = answer;
     await storeSignIn(signInFor('kari', -60));
@@ -172,6 +173,19 @@ describe('startsvaret (#3044)', () => {
         const { supabase } = require('../supabase') as typeof import('../supabase');
         void supabase.from('games').select('id').then(() => undefined);
         await wait(60_000);
+      },
+      1,
+    ],
+    [
+      'en skjerm som bare spør hvem spilleren er, fant ingen',
+      async () => {
+        await storeSignIn(signInFor('kari', 120));
+        start();
+        await wait(121_000);
+        const { currentDeviceUserId } = require('../supabase') as typeof import('../supabase');
+        const asked = currentDeviceUserId();
+        await wait(60_000);
+        expect(await asked).toBeNull();
       },
       1,
     ],

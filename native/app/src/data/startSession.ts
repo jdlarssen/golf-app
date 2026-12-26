@@ -3,8 +3,9 @@
 // stedet som avgjør det, fra den lagrede innloggingen og innloggingshendelsene.
 //
 // Biblioteket beholder innloggingen på telefonen når verken nettet eller
-// innloggingsserveren svarte, og fjerner den når serveren har avvist den. Ligger
-// den der etter ventingen, er spilleren innlogget, også før den er fornyet.
+// innloggingsserveren svarte, og når serveren ber oss vente (`supabase.ts`). Det
+// fjerner den når serveren har avvist den. Ligger den der etter ventingen, er
+// spilleren innlogget, også før den er fornyet.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import type { SessionInfo } from '../session';
