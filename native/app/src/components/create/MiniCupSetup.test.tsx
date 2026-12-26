@@ -32,6 +32,7 @@ describe('MiniCupSetup', () => {
     ]) {
       expect(screen.getByText(text)).toBeTruthy();
     }
+    expect(screen.getAllByRole('radio', { checked: true })).toHaveLength(2);
     const chosen = screen.getAllByRole('radio').filter((row) => row.props.accessibilityState.selected);
     expect(chosen.map((row) => row.props.testID)).toEqual(['mini-cup-pairing-12-34', 'mini-cup-tie-last_hole_won']);
     expectTouchTarget(screen.getByTestId('mini-cup-pairing-13-24').props);
