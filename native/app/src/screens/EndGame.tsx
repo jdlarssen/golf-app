@@ -824,16 +824,20 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
                 </View>
               ))}
             </View>
-            <View style={styles.hintBox}>
-              <Text style={[styles.hint12, { color: colors.muted }]} testID="end-game-missing-hint">
-                {[
-                  anyWithdrawable ? END_GAME_TEXT.withdrawHint : leagueLines ? null : END_GAME_TEXT.noCardHint,
-                  leagueLines,
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-              </Text>
-            </View>
+            {anyWithdrawable || !leagueLines ? (
+              <View style={styles.hintBox}>
+                <Text style={[styles.hint12, { color: colors.muted }]}>
+                  {anyWithdrawable ? END_GAME_TEXT.withdrawHint : END_GAME_TEXT.noCardHint}
+                </Text>
+              </View>
+            ) : null}
+            {leagueLines ? (
+              <View style={styles.noteBox}>
+                <Text style={[styles.note13, { color: colors.text }]} testID="end-game-league-note">
+                  {leagueLines}
+                </Text>
+              </View>
+            ) : null}
             {plan.withdrawalSupported && ownMissing ? (
               // Egen rad står i lista med `ownRowHint`, og knappen finnes BARE i
               // formatene som har frafall (#1934). Knappen står under lista og
