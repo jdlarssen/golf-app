@@ -726,7 +726,8 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
             {bundle.players.map((player) => (
               <RosterRow
                 key={player.userId}
-                player={player}
+                // I en cup er flighten 1 for alle gruppene, så den vises ikke (#3199).
+                player={game.tournamentId != null ? { ...player, flightNumber: null } : player}
                 isMe={player.userId === userId}
                 gameMode={mode}
                 players={bundle.players}

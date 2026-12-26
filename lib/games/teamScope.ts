@@ -105,11 +105,21 @@ export function playsWithoutTeam(game: {
   return !game.is_round_card && isSoloFormat(game.game_mode, teamSize);
 }
 
+type CupMark = { tournament_id?: string | null; is_round_card?: boolean };
+
+/**
+ * Whether every player of a cup round is stored in flight 1, whatever group they
+ * play in (`insertCupMatches`), so no screen shows the flight (#3199).
+ */
+export function cupStoresOneFlight(game: CupMark): boolean {
+  return game.tournament_id != null || game.is_round_card === true;
+}
+
 /**
  * Whether `flight_number` is a group on the course, so a screen can call it a
  * flight (#3199). Elsewhere the column copies the rotation slot, the side or the
- * team, to satisfy the CHECK that a team has a flight. Every card and match of a
- * cup stores flight 1, whatever group it plays in (`insertCupMatches`).
+ * team, to satisfy the CHECK that a team has a flight, and a cup stores 1 for
+ * everyone (`cupStoresOneFlight`).
  *
  * Three older places ask which number a start time follows, and answer with
  * `flightIsFreeGrouping`, plus best ball: `startGroupFor` (flightTeeTimes.ts),
@@ -119,7 +129,7 @@ export function playsWithoutTeam(game: {
 export function flightIsGroup(
   game: Parameters<typeof playsWithoutTeam>[0] & { tournament_id: string | null },
 ): boolean {
-  if (game.tournament_id !== null || game.is_round_card) return false;
+  if (cupStoresOneFlight(game)) return false;
   if (isMatchplayMode(game.game_mode) || rotationSlotRange(game.game_mode)) return false;
   return playsWithoutTeam(game) || !flightFollowsTeam(game.game_mode);
 }

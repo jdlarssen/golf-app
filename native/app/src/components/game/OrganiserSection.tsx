@@ -578,7 +578,8 @@ export function OrganiserSection({
             if (player.teamNumber != null && modeRequiresTeamNumber(mode, teamSize)) {
               subtitle.push({ key: 'team', text: teamNameOf(game)(player.teamNumber) });
             }
-            if (player.flightNumber != null) {
+            // I en cup er tallet 1 for alle gruppene (#3199).
+            if (player.flightNumber != null && !isCupGame) {
               subtitle.push({ key: 'flight', text: TEAMS_TEXT.flightLabel(player.flightNumber) });
             }
             if (player.withdrawnAt != null) subtitle.push({ key: 'withdrawn', text: 'Trukket' });

@@ -106,6 +106,7 @@ import { CourseHead } from './CourseHead';
 import { CreatorStartBlockNotice } from './CreatorStartBlockNotice';
 import { FinishGameCard } from './FinishGameCard';
 import { LiveFollowControl } from './LiveFollowControl';
+import { FlightRow } from './FlightRow';
 import { CeremonyEntry } from './CeremonyEntry';
 import { ceremonyOpenFor } from '@/app/[locale]/games/[id]/premieutdeling/ceremonyData';
 import { PrimaryCtaSection, PrimaryCtaSkeleton } from './PrimaryCta';
@@ -1544,10 +1545,7 @@ export default async function GameHomePage({
                       <dd className="text-text text-right" data-testid="game-home-team-value">
                         {t('teamValue', { number: me.team_number })}
                       </dd>
-                      <dt className="text-muted">{t('flightValueLabel')}</dt>
-                      <dd className="text-text text-right" data-testid="game-home-flight-value">
-                        {t('flightValue', { number: me.flight_number })}
-                      </dd>
+                      <FlightRow game={game} flightNumber={me.flight_number} />
                     </dl>
                   )
                 )}
@@ -1670,10 +1668,7 @@ export default async function GameHomePage({
                         <dd className="text-text text-right" data-testid="game-home-team-value">
                           {t('teamValue', { number: me.team_number })}
                         </dd>
-                        <dt className="text-muted">{t('flightValueLabel')}</dt>
-                        <dd className="text-text text-right" data-testid="game-home-flight-value">
-                          {t('flightValue', { number: me.flight_number })}
-                        </dd>
+                        <FlightRow game={game} flightNumber={me.flight_number} />
                       </>
                     )}
                     <dt className="text-muted">{handicapLabel}</dt>

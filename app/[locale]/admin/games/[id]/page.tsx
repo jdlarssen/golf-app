@@ -71,6 +71,7 @@ import { FlighterSeksjon } from './FlighterSeksjon';
 import { LagSeksjon } from './LagSeksjon';
 import { flightBuckets, hasStartlista, type FlightPlayer } from '@/lib/games/flightScope';
 import {
+  cupStoresOneFlight,
   modeRequiresTeamNumber,
   expectedTeamSize,
   readShambleCount,
@@ -709,7 +710,9 @@ async function buildSections({
   // i spillertabellen lenger ned, med trukket-merkingen. Rader uten lag eller
   // flight havner ikke i noen bøtte; Lag-seksjonen viser dem som «Uten lag».
   const byTeam = teamBuckets(players).assigned;
-  const byFlight = flightBuckets(players).assigned;
+  // #3199: a cup round has no flight to show.
+  const oneFlight = cupStoresOneFlight(game);
+  const byFlight = flightBuckets(oneFlight ? [] : players).assigned;
   const teamNumbers = [...byTeam.keys()].sort((a, b) => a - b);
   const flightNumbers = [...byFlight.keys()].sort((a, b) => a - b);
 
@@ -1001,7 +1004,7 @@ async function buildSections({
               {!isSolo && (
                 <th className="px-2 py-1.5 font-semibold">{teamLabel}</th>
               )}
-              {isBestBall && (
+              {isBestBall && !oneFlight && (
                 <th className="px-2 py-1.5 font-semibold">{tDetail('colFlight')}</th>
               )}
               {/* #905: banehandicap fryses først ved start — skjul kolonnen
@@ -1077,7 +1080,7 @@ async function buildSections({
                       {p.team_number ?? '—'}
                     </td>
                   )}
-                  {isBestBall && (
+                  {isBestBall && !oneFlight && (
                     <td className="px-2 py-2 text-text">
                       {p.flight_number ?? '—'}
                     </td>
@@ -1178,7 +1181,7 @@ async function buildSections({
                         ? null
                         : isMatchplay
                           ? tDetail('sideLagSuffix', { n: p.team_number ?? '—' })
-                          : isParStableford
+                          : isParStableford || oneFlight
                             ? tDetail('lagSuffix', { n: p.team_number ?? '—' })
                             : tDetail('flightLagN', {
                                 flight: p.flight_number ?? '—',
@@ -1463,7 +1466,8 @@ async function PultBody({
 
   const counts = deliveryCounts(players, game.require_peer_approval);
   const deskInput = {
-    players,
+    // #3199: a cup's one flight reads «Alle spillere», not «Flight 1».
+    players: cupStoresOneFlight(game) ? players.map((p) => ({ ...p, flight_number: null })) : players,
     scores: progress,
     mode: cardModeOf(game.game_mode, game.mode_config),
     holeRange: holeRangeForGame(game),

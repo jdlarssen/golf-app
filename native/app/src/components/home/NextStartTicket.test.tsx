@@ -86,6 +86,14 @@ it('viser stubb, detaljer og flighten, og åpner spillet ved trykk', async () =>
   expect(screen.getByTestId('home-ticket-detail', HIDDEN)).toHaveTextContent('Losby · Flight 2');
 });
 
+it('#3199: en cuprunde viser ingen flight, for tallet er 1 for alle gruppene', async () => {
+  const cup = { gameId: 'cup', name: 'Gruppe 2', status: 'scheduled', courseName: 'Losby', flightNumber: 1, tournamentId: 'cup-1' } as const;
+  await render(
+    <NextStartTicket card={homeCard(cup)} bundle={null} userId="me" now={new Date(2026, 11, 18, 12, 0)} onPress={jest.fn()} />,
+  );
+  expect(screen.getByTestId('home-ticket-detail', HIDDEN)).toHaveTextContent('Losby · Stableford');
+});
+
 it('#3099: en Dubai-runde står på rundens klokke, med «lokal tid» under klokka og i etiketten', async () => {
   const now = new Date(2026, 11, 18, 12, 0);
   const card = homeCard({

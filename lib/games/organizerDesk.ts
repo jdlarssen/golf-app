@@ -174,8 +174,8 @@ function sameHoles(a: readonly number[], b: readonly number[]): boolean {
 
 /**
  * The group a progress row is about. `side` only in singles matchplay set up
- * with each side in its own flight (the wizard's layout); a cup-made singles
- * match has both sides in flight 1 and reads «Flight 1».
+ * with each side in its own flight (the wizard's layout). A cup round comes in
+ * without its flights and is one group, «Alle spillere» (`cupStoresOneFlight`).
  */
 export type ProgressLabel =
   | { kind: 'flight' | 'side'; n: number }

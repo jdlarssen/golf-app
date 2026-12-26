@@ -7262,6 +7262,7 @@
     },
     "teeOffSeparator": "at",
     "teamFlight": "Team {teamNumber} · Flight {flightNumber}",
+    "teamOnly": "Team {teamNumber}",
     "archiveMetaTitle": "Finished games",
     "archiveBackHome": "Home",
     "archiveKicker": "Game archive",

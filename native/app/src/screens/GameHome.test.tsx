@@ -911,6 +911,23 @@ describe('GameHome — startbilletten (#2255)', () => {
     mockCupRunning = true;
   });
 
+  it.each([
+    ['cup-1', /^Lag\s2$/], // #3199: flighten er 1 for alle gruppene i cupen
+    [null, /^Flight\s1 · Lag\s2$/],
+  ])('før start viser spillerlista flighten bare utenfor en cup (%s)', async (tournamentId, marks) => {
+    mockState.bundle = homeBundle({
+      game: { id: 'game-1', status: 'scheduled', gameMode: 'best_ball', modeConfig: { kind: 'best_ball', team_size: 2, teams_count: 2 }, tournamentId },
+      players: [homePlayer({ userId: 'me', teamNumber: 1, flightNumber: 1 }), homePlayer({ userId: 'ola', teamNumber: 2, flightNumber: 1 })],
+    });
+    mockState.scores = [];
+    const navigation = { navigate: jest.fn(), setOptions: jest.fn() };
+    await render(
+      <GameHome {...({ route: { params: { gameId: 'game-1' } }, navigation } as unknown as ScreenProps<'GameHome'>)} />,
+    );
+    await screen.findByTestId('game-ticket');
+    expect(screen.getByTestId('roster-marks-ola')).toHaveTextContent(marks);
+  });
+
   it('før start i en cup-kamp går «Trekk meg fra cupen» til cupens egen skjerm, også fra en avledet (#2752)', async () => {
     const navigate = jest.fn();
     const navigation = {
