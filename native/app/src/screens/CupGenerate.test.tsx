@@ -15,9 +15,11 @@ import {
 import expected from '../../../../lib/cup/testing/matchPlanParity.expected.json';
 import { createCupMatches, fetchCupGenerate } from '../data/cupSetup';
 import type { ScreenProps } from '../navigation';
+import { fireForeground } from '../test/syncTriggersMock';
 import { CupGenerate } from './CupGenerate';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../data/cupSetup', () => ({
   fetchCupGenerate: jest.fn(),
@@ -487,4 +489,29 @@ describe('eldre svar', () => {
     expect(screen.queryByText(/Gammel Nord/)).toBeNull();
     expect(screen.getAllByText(/Nyeste Nord/).length).toBeGreaterThan(0);
   });
+});
+
+it('et lag byttet under «Spillere» følger med når telefonen våkner, men ikke for den du har flyttet selv', async () => {
+  await renderScreen();
+  await assign('a', 'team1');
+  const teams = view().players.map((p) => ({ ...p, teamNumber: 2 as const }));
+  answer(view({ players: teams }));
+  await act(async () => fireForeground());
+  expect(screen.getByTestId('cup-generate-count-team1')).toHaveTextContent('1');
+  expect(screen.getByTestId('cup-generate-count-team2')).toHaveTextContent(String(teams.length - 1));
+  answer(view({ players: teams.map((p) => ({ ...p, teamNumber: 1 as const })) }));
+  await act(async () => fireForeground());
+  expect(screen.getByTestId('cup-generate-count-team1')).toHaveTextContent(String(teams.length));
+});
+
+it('en henting som kommer etter «Neste», endrer ikke antallet matcher forslaget ble laget for', async () => {
+  await renderScreen();
+  await twoAgainstTwo();
+  let late: (result: unknown) => void = () => {};
+  (fetchCupGenerate as jest.Mock).mockImplementationOnce(() => new Promise((resolve) => (late = resolve)));
+  await act(async () => fireForeground());
+  await next();
+  await act(async () => late({ ok: true, view: view({ existingMatchCount: 4 }) }));
+  await submit();
+  expect((createCupMatches as jest.Mock).mock.calls[0][1].expectedExisting).toBe(0);
 });

@@ -43,6 +43,7 @@ import { SETUP_APP_TEXT, setupLoadFailureText } from '../lib/cupSetupCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { ROUND_TEXT } from '../lib/roundSetupCopy';
 import { useLatestLoad } from '../lib/useLatestLoad';
+import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
 import { FONTS, interLine, TAP, useTheme } from '../theme';
 
@@ -58,7 +59,8 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
   const [view, setView] = useState<AppCupGenerateView | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [step, setStep] = useState<Step>(1);
-  const [assignments, setAssignments] = useState<Record<string, TeamAssignment>>({});
+  // Bare spillerne du selv har flyttet. Resten står på laget de har under «Spillere» (#3042 K7-19).
+  const [moved, setMoved] = useState<Record<string, TeamAssignment>>({});
   const [overrides, setOverrides] = useState<Record<number, number>>({});
   const [matches, setMatches] = useState<PlanMatch[]>([]);
   const [busy, setBusy] = useState(false);
@@ -80,9 +82,6 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
     if (!latest.isCurrent(token)) return;
     if (result.ok) {
       setView(result.view);
-      // #3042 K7-19: start from the teams saved under «Spillere». A player the
-      // organiser already moved keeps that place on a new read.
-      setAssignments((prev) => initialTeamAssignments(result.view.players, prev));
       setFailure(null);
     } else {
       if (result.reason === 'not_found' || result.reason === 'not_manager') setView(null);
@@ -109,6 +108,7 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
     if (roundCup) navigation.setOptions(kickerHeader(roundCup, ROUND_TEXT.setupTitle));
   }, [navigation, roundCup]);
 
+  useOnResume(useCallback(() => (step === 1 ? load() : undefined), [load, step]));
   useFocusEffect(
     useCallback(() => {
       if (arrived.current) {
@@ -226,6 +226,7 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
     customSessions: plan.customSessions,
     strategy: plan.strategy,
   };
+  const assignments = initialTeamAssignments(view.players, moved);
   const team1Players = view.players.filter((p) => assignments[p.id] === 'team1');
   const team2Players = view.players.filter((p) => assignments[p.id] === 'team2');
   const team1Count = team1Players.length;
@@ -313,7 +314,7 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
             assignments={assignments}
             team1Count={team1Count}
             team2Count={team2Count}
-            onAssign={(id, value) => setAssignments((prev) => ({ ...prev, [id]: value }))}
+            onAssign={(id, value) => setMoved((prev) => ({ ...prev, [id]: value }))}
           />
           {sessionRows.length > 0 ? (
             <GenerateSessionCounts
@@ -333,6 +334,8 @@ export function CupGenerate({ route, navigation }: ScreenProps<'CupGenerate'>) {
               disabled={!canAdvance}
               style={[ui.button, !canAdvance && styles.dimmed]}
               onPress={() => {
+                // En henting som ennå er ute, skal ikke bytte spillerne under forslaget.
+                latest.begin();
                 runGenerate();
                 setStep(2);
               }}
