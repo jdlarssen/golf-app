@@ -17,6 +17,8 @@ export function computePrimaryCtaState(opts: {
   strokesCount: number;
   /** Holes in the game's scope: 9 for front9/back9, 18 for 'full'. */
   totalHoles: number;
+  /** #3174: every hole left is locked by a teammate's delivery (`nextUnfilledHole` is null). */
+  nothingLeft?: boolean;
   submittedAt: string | null;
   approvedAt: string | null;
   requirePeerApproval: boolean;
@@ -29,7 +31,7 @@ export function computePrimaryCtaState(opts: {
     }
     return 'submitted_approved';
   }
+  if (strokesCount >= totalHoles || opts.nothingLeft) return 'ready_to_submit';
   if (strokesCount === 0) return 'not_started';
-  if (strokesCount >= totalHoles) return 'ready_to_submit';
   return 'in_progress';
 }

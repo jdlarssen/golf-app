@@ -28,7 +28,7 @@ import { asksForTeeStarter, isTeeStartersHole } from '../../../../lib/games/four
 import { scoredHoleNumbers } from '../../../../lib/games/scoreOwner';
 import { teamScoreOwnerId } from '../../../../lib/games/teamCaptain';
 import type { HoleRange } from '../../../../lib/scoring/holeSegment';
-import { teamDeliveredAt } from '../../../../lib/games/teamDelivered';
+import { holesLockedByTeam, teamDeliveredAt } from '../../../../lib/games/teamDelivered';
 import { foldTeamRows } from '../../../../lib/scoring/context/foldTeamRows';
 import { cardModeOf, rowModeOf, type CardMode, type GameMode, type PatsomeSegment } from '../../../../lib/scoring/modes/types';
 import { strokesForHole } from '../../../../lib/scoring/strokeAllocation';
@@ -164,6 +164,17 @@ export function myTeamCaptainId(
   return teamScoreOwnerId(
     roster.filter((entry) => entry.player.teamNumber === teamNumber),
   );
+}
+
+/** #3174: hullene en lagkamerats levering har låst for meg. */
+export function lockedHolesFor(
+  roster: readonly RosterEntry[],
+  userId: string,
+  mode: CardMode,
+  holes: readonly number[],
+): ReadonlySet<number> {
+  const team = roster.find((entry) => entry.user_id === userId)?.player.teamNumber;
+  return holesLockedByTeam(mode, holes, team == null ? [] : roster.filter((entry) => entry.player.teamNumber === team));
 }
 
 /**

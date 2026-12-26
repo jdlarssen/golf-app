@@ -3,6 +3,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { LinkButton } from '@/components/ui/Button';
 import { firstHoleForRange, holeNumbersForRange } from '@/lib/games/holeScope';
 import { nextUnfilledHole } from '@/lib/games/nextHole';
+import { holesLockedByTeam } from '@/lib/games/teamDelivered';
 import type { StartType } from '@/lib/games/startType';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
 import { scoredHoleNumbers, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
@@ -25,6 +26,7 @@ export async function PrimaryCtaSection({
   modeConfig,
   teamScoreOwnerId,
   formerTeamRowOwnerIds,
+  myTeam,
   leagueFlight,
 }: {
   gameId: string;
@@ -68,6 +70,8 @@ export async function PrimaryCtaSection({
    * (#3174). They are fetched and folded onto `teamScoreOwnerId`.
    */
   formerTeamRowOwnerIds: readonly string[];
+  /** #3174: everyone on the viewer's team, empty without one: a teammate's delivery locks the shared holes. */
+  myTeam: Parameters<typeof holesLockedByTeam>[2];
 }) {
   const { supabase } = await getGameContext();
   const cardMode = cardModeOf(gameMode, modeConfig);
@@ -109,12 +113,13 @@ export async function PrimaryCtaSection({
   // The shared rule (`nextUnfilledHole`) also walks a shotgun round in the
   // order the group plays it, as the app does.
   const segmentHoles = holeNumbersForRange(holeRange);
-  const nextHole =
-    nextUnfilledHole(holeRange, new Set(filledHoles), startType) ?? segmentHoles[0];
+  const locked = holesLockedByTeam(cardMode, segmentHoles, myTeam);
+  const openHole = nextUnfilledHole(holeRange, new Set(filledHoles), startType, locked);
 
   const state = computePrimaryCtaState({
     strokesCount,
     totalHoles: segmentHoles.length,
+    nothingLeft: openHole === null,
     submittedAt,
     approvedAt,
     requirePeerApproval,
@@ -164,7 +169,7 @@ export async function PrimaryCtaSection({
       state={state}
       strokesCount={strokesCount}
       totalHoles={segmentHoles.length}
-      nextHole={nextHole}
+      nextHole={openHole ?? segmentHoles[0]}
       sibling={sibling}
       flightCardCount={flightCardCount}
       pendingMessage={leagueFlight ? 'ctaSubmittedPendingMarker' : 'ctaSubmittedPendingApproval'}

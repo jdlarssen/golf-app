@@ -52,6 +52,7 @@ import {
   findMyTeamCard,
   cardModeFor,
   foldLocalScores,
+  lockedHolesFor,
   myTeamCaptainId,
 } from './teamPlay';
 import { teamNameOf } from './teamDisplay';
@@ -224,11 +225,12 @@ function heroProgress(opts: HeroInput) {
   const own = new Set(holes);
   const filled = filledHolesForOwner(scores, cardMode, userId, captainId).filter((hole) => own.has(hole));
   const played = filled.length;
-  const nextHole = nextUnfilledHole(filled, holes, game.startType);
+  const { nextHole, nothingLeft } = nextUnfilledHole(filled, holes, game.startType, lockedHolesFor(roster, userId, cardMode, holes));
 
   const cta = computePrimaryCtaState({
     strokesCount: played,
     totalHoles: holes.length,
+    nothingLeft,
     submittedAt: teamCard ? teamCard.submittedAt : (me?.player.submittedAt ?? null),
     approvedAt: teamCard ? teamCard.approvedAt : (me?.player.approvedAt ?? null),
     requirePeerApproval: game.requirePeerApproval,
