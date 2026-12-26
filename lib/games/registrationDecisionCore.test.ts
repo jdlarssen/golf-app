@@ -314,6 +314,16 @@ describe('approveRegistrationCore', () => {
     expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: false, reason: 'not_pending' });
   });
 
+  it('the matches on the round cannot be read → a code, and nothing written (#3174)', async () => {
+    const inCup = { ...game(), data: { ...game().data, tournament_id: 'cup' } };
+    adminMock = buildSupabaseMock([soloRequest(), inCup, { data: null, error: { message: 'timeout' } }]);
+    const loaded = await load();
+    if (!loaded.ok) throw new Error('load failed');
+    const { approveRegistrationCore } = await import('./registrationDecisionCore');
+    expect(await approveRegistrationCore(loaded.ctx)).toMatchObject({ ok: false, reason: 'db_cascade' });
+    expect(adminMock.__fromCalls.some((c) => c.method === 'update' || c.method === 'insert')).toBe(false);
+  });
+
   // #3174: Kari has asked to join a cup round, and Per answers.
   it.each([
     ['a scorecard', { tournament_id: 'cup', is_round_card: true }, []],
