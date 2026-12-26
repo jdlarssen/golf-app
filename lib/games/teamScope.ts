@@ -19,6 +19,7 @@
  */
 
 import { isSoloFormat, type GameMode } from '@/lib/scoring/modes/types';
+import { rotationSlotRange } from './assignRotationSlots';
 import { isMatchplayMode } from './matchplaySides';
 import { allowedTeamSizes, splitIntoTeams } from './teamFormatLimits';
 
@@ -102,6 +103,18 @@ export function playsWithoutTeam(game: {
 }): boolean {
   const teamSize = expectedTeamSize(game.mode_config as { team_size?: number } | null);
   return !game.is_round_card && isSoloFormat(game.game_mode, teamSize);
+}
+
+/**
+ * Whether `flight_number` is a group on the course, so a screen can call it a
+ * flight (#3199). Elsewhere the column copies the rotation slot, the side or the
+ * team, to satisfy the CHECK that a team has a flight. A cup's round card has
+ * the flights of the cup round.
+ */
+export function flightIsGroup(game: Parameters<typeof playsWithoutTeam>[0]): boolean {
+  if (game.is_round_card) return true;
+  if (isMatchplayMode(game.game_mode) || rotationSlotRange(game.game_mode)) return false;
+  return playsWithoutTeam(game) || !flightFollowsTeam(game.game_mode);
 }
 
 /**
@@ -278,6 +291,11 @@ export function suggestTeamSplit(
   return assignments;
 }
 
+/** In every team format but best ball the flight is the team (#2290). */
+function flightFollowsTeam(mode: GameMode): boolean {
+  return mode !== 'best_ball';
+}
+
 /**
  * The flight a player gets when joining or switching to `targetTeam` (#2290).
  * In the team formats the flight follows the team and is never carried over
@@ -298,7 +316,7 @@ export function flightForTeam(
   userId: string,
   targetTeam: number,
 ): number {
-  if (mode !== 'best_ball') return targetTeam;
+  if (flightFollowsTeam(mode)) return targetTeam;
   const teammate = activePlayers(players).find(
     (p) =>
       p.user_id !== userId && p.team_number === targetTeam && p.flight_number != null,

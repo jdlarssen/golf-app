@@ -1,11 +1,11 @@
 import { Fragment, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { playsWithoutTeam } from '@/lib/games/teamScope';
+import { flightIsGroup, playsWithoutTeam } from '@/lib/games/teamScope';
 import { isStablefordFamily, type GameMode } from '@/lib/scoring/modes/types';
 
 /**
  * «Lag 1 · Flight 2 · CH 18» above the scorecard: each part only when the player
- * has it (#3199). A singles match has a side each and no team.
+ * has it (#3199). A singles match has a side each and no team, in a cup too.
  */
 export function SubmitInfoLine({
   game,
@@ -26,7 +26,7 @@ export function SubmitInfoLine({
   }
   if (alone && isStablefordFamily(game.game_mode)) {
     parts.push([t('soloInfo'), null]);
-  } else if (flightNumber !== null) {
+  } else if (flightNumber !== null && flightIsGroup(game)) {
     parts.push([t('flightInfo'), flightNumber]);
   }
   parts.push([t('chInfo'), handicap]);
