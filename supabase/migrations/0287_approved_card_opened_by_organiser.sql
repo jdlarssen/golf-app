@@ -7,10 +7,15 @@
 -- organiser opens it with «Åpne for redigering», and then it can be corrected,
 -- delivered and approved as before.
 --
+-- Two parts, for the two ways in:
+--   1. A trigger, for a signed-in player who writes the row.
+--   2. reject_shared_card, for the server's rejection of a card the team shares.
+--      The trigger lets the server through, so the rule stands in the write.
+--
 -- What stays as it is:
 --   • A card that waits for approval is sent back by someone in the group.
---   • A card the whole team shares is sent back and opened by the server, for
---     the whole team at once (`rejectSharedCard`, #2213).
+--   • A card the whole team shares is opened for the whole team at once, a
+--     teammate's approved card too (#2213). The card that was sent back decides.
 --   • In a simulator league the marker answers through the server (0220).
 --   • Deleting an account withdraws the player as the service role (0174).
 --   • Every other column on the row keeps its own rule.
@@ -21,9 +26,11 @@
 -- here: the triggers in 0191 already keep them for a signed-in caller as long
 -- as the delivery and the approval stand.
 --
--- Order against prod: either way round. The code that is live already leaves an
--- approved card alone, or gets a refusal it shows as an error. No row changes.
--- The file can be run twice.
+-- Order against prod: this file BEFORE the code that calls reject_shared_card.
+-- Without the function that code answers with an error when a shared team card is
+-- sent back, and nothing is written; everything else works. The code that is live
+-- does not call it and works with this file in place. No row changes. The file can
+-- be run twice.
 
 -- `create trigger` locks the table. If an open transaction holds it, the apply
 -- is aborted instead of making every read and write of game_players wait. Holds
@@ -75,3 +82,79 @@ create trigger guard_game_players_approved_card
         and (new.submitted_at, new.approved_at, new.rejection_reason)
             is distinct from (old.submitted_at, old.approved_at, old.rejection_reason))
   execute function public.guard_game_players_approved_card();
+
+-- ── A card the team shares, sent back by the server ──────────────────────────
+-- One transaction: the round and the cards are locked, the card is read, and the
+-- whole team is opened. So an approval or a finish comes either before this, and
+-- then nothing is opened, or after it, and then it meets an open card.
+--
+-- p_user_ids: the cards that share the ball, p_player_id among them
+-- (`sharedCardUserIds` in lib/games/scoreOwner.ts, the one home of that rule).
+-- Who may send a card back is checked by the caller.
+--
+-- Gives the cards it opened. It never comes back empty: when nothing is opened it
+-- raises P0001, with the reason as the message:
+--   game_not_active · card_not_found · card_open · card_approved
+create or replace function public.reject_shared_card(
+  p_game_id uuid,
+  p_player_id uuid,
+  p_user_ids uuid[],
+  p_reason text
+)
+  returns table (user_id uuid)
+  language plpgsql
+  security invoker
+  set search_path to ''
+as $$
+  #variable_conflict use_column
+  declare
+    v_card record;
+  begin
+    -- Held until the end, so the round cannot be finished in between.
+    perform 1 from public.games g
+      where g.id = p_game_id and g.status = 'active'
+      for share;
+    if not found then
+      raise exception 'game_not_active';
+    end if;
+
+    -- In a fixed order, so two rejections on one team wait for each other.
+    perform 1 from public.game_players gp
+      where gp.game_id = p_game_id and gp.user_id = any (p_user_ids)
+      order by gp.user_id
+      for update;
+
+    select gp.submitted_at, gp.approved_at into v_card
+      from public.game_players gp
+     where gp.game_id = p_game_id
+       and gp.user_id = p_player_id
+       and gp.user_id = any (p_user_ids);
+    if not found then
+      raise exception 'card_not_found';
+    elsif v_card.submitted_at is null then
+      raise exception 'card_open';
+    elsif v_card.approved_at is not null then
+      raise exception 'card_approved';
+    end if;
+
+    return query
+      update public.game_players gp
+         set submitted_at = null,
+             approved_at = null,
+             approved_by_user_id = null,
+             rejection_reason = p_reason
+       where gp.game_id = p_game_id
+         and gp.user_id = any (p_user_ids)
+         and gp.submitted_at is not null
+      returning gp.user_id;
+  end;
+$$;
+
+comment on function public.reject_shared_card(uuid, uuid, uuid[], text) is
+  'Sends back a scorecard a team shares and opens every card in p_user_ids, in '
+  'one transaction. Only while the round is active and the card p_player_id '
+  'waits for approval; otherwise raises P0001. Service role only: the caller '
+  'checks who asks.';
+
+revoke execute on function public.reject_shared_card(uuid, uuid, uuid[], text) from public, anon, authenticated;
+grant execute on function public.reject_shared_card(uuid, uuid, uuid[], text) to service_role;

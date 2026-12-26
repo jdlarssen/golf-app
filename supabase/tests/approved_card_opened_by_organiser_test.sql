@@ -2,7 +2,9 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 -- Trigger test for migration 0287: once a card is approved, only the one who
 -- made the round, or an administrator, opens it again. The player and the others
--- in the group cannot change the delivery, the approval or the reason on it.
+-- in the group cannot change the delivery, the approval or the reason on it. And
+-- the server's rejection of a card the team shares (reject_shared_card) takes the
+-- card as it is when the write happens.
 --
 -- The rig's round is made by admin_id. It is handed to outsider_id here, who is
 -- NOT an administrator and does not play, so the organiser and the administrator
@@ -17,7 +19,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(23);
+select plan(37);
 
 \ir fixtures/rls_helpers.psql
 
@@ -165,6 +167,75 @@ select torny_rls.as_service();
 select is(
   torny_rls.ac_state(torny_rls.active_id()) || ', ' || torny_rls.ac_state(torny_rls.flightmate_id()),
   'open: feil på hull 3, open: feil på hull 3', 'both rows are open');
+
+-- ── The server's rejection of that card: reject_shared_card ──────────────────
+-- What the rejection gives back, in the order of the rig's ids.
+create or replace function torny_rls.ac_reject(p_target uuid) returns text language sql as $$
+  select coalesce(string_agg(case r.user_id when torny_rls.active_id() then 'active'
+                                            when torny_rls.flightmate_id() then 'mate' else 'someone else' end,
+                             ', ' order by r.user_id), 'nobody')
+    from public.reject_shared_card(torny_rls.game_id(), p_target,
+           array[torny_rls.active_id(), torny_rls.flightmate_id()], 'feil på hull 3') r;
+$$;
+create or replace function torny_rls.ac_both() returns text language sql as $$
+  select torny_rls.ac_state(torny_rls.active_id()) || ', ' || torny_rls.ac_state(torny_rls.flightmate_id());
+$$;
+grant execute on all functions in schema torny_rls to service_role;
+
+select torny_rls.ac_deliver(torny_rls.active_id(), false);
+select torny_rls.ac_deliver(torny_rls.flightmate_id(), true);
+select set_config('role', 'service_role', true);
+select is(torny_rls.ac_reject(torny_rls.active_id()), 'active, mate',
+  'the card waits: the whole team is opened, a teammate''s approved card too');
+select is(torny_rls.ac_both(), 'open: feil på hull 3, open: feil på hull 3',
+  'both rows are open, with the reason');
+select throws_ok($$ select torny_rls.ac_reject(torny_rls.active_id()) $$, 'P0001', 'card_open',
+  'a card that is open already: an error, not an empty answer');
+
+select torny_rls.as_service();
+select torny_rls.ac_deliver(torny_rls.active_id(), true);
+select torny_rls.ac_deliver(torny_rls.flightmate_id(), false);
+select set_config('role', 'service_role', true);
+select throws_ok($$ select torny_rls.ac_reject(torny_rls.active_id()) $$, 'P0001', 'card_approved',
+  'the card is approved: an error');
+select is(torny_rls.ac_both(), 'approved, waits', 'both rows are as they were');
+
+select torny_rls.as_service();
+select torny_rls.ac_deliver(torny_rls.active_id(), false);
+update public.games set status = 'finished', ended_at = now() where id = torny_rls.game_id();
+select set_config('role', 'service_role', true);
+select throws_ok($$ select torny_rls.ac_reject(torny_rls.active_id()) $$, 'P0001', 'game_not_active',
+  'the round is over: an error');
+select is(torny_rls.ac_both(), 'waits, waits', 'both rows are as they were when the round is over');
+
+select torny_rls.as_service();
+update public.games set status = 'active', ended_at = null where id = torny_rls.game_id();
+select set_config('role', 'service_role', true);
+select throws_ok(
+  $$ select * from public.reject_shared_card(torny_rls.game_id(), torny_rls.active_id(), array[torny_rls.flightmate_id()], 'x') $$,
+  'P0001', 'card_not_found', 'the card that is sent back must be among the team''s');
+select is(
+  (select string_agg(r.user_id::text, ',') from public.reject_shared_card(
+     torny_rls.game_id(), torny_rls.active_id(), array[torny_rls.active_id()], 'bare mitt') r),
+  torny_rls.active_id()::text, 'only the cards named are opened');
+select is(torny_rls.ac_both(), 'open: bare mitt, waits', 'the row that was not named waits still');
+
+-- ── Nobody but the server calls it ───────────────────────────────────────────
+select torny_rls.as_user(torny_rls.active_id());
+select throws_ok(
+  $$ select * from public.reject_shared_card(torny_rls.game_id(), torny_rls.flightmate_id(), array[torny_rls.flightmate_id()], 'x') $$,
+  '42501', null, 'a signed-in player in the round CANNOT call it');
+select torny_rls.as_user(torny_rls.outsider_id());
+select throws_ok(
+  $$ select * from public.reject_shared_card(torny_rls.game_id(), torny_rls.flightmate_id(), array[torny_rls.flightmate_id()], 'x') $$,
+  '42501', null, 'the organiser CANNOT call it either');
+select set_config('role', 'anon', true);
+select set_config('request.jwt.claims', null, true);
+select throws_ok(
+  $$ select * from public.reject_shared_card(torny_rls.game_id(), torny_rls.flightmate_id(), array[torny_rls.flightmate_id()], 'x') $$,
+  '42501', null, 'someone who is not signed in CANNOT call it');
+select torny_rls.as_service();
+select is(torny_rls.ac_both(), 'open: bare mitt, waits', 'and the rows are as they were');
 
 -- ── A simulator league: the marker answers through the server ────────────────
 insert into public.leagues
