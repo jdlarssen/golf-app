@@ -235,9 +235,10 @@ describe('the pages of a match that reads another round', () => {
   it.each([
     ['the Sekretariat', DeletePage],
     ['the organiser', OrganiserDeletePage],
-  ])('the delete page of %s counts the matches on a round', async (_who, page) => {
+  ])('the delete page of %s counts the matches on a round, and says that the link goes', async (_who, page) => {
     client.current = buildSupabaseMock([], {}, {
       byTable: {
+        scoring_links: [{ data: { id: 'link-1' }, error: null }],
         games: [
           { data: { id: 'card-1', name: 'Gruppe 1', status: 'draft', created_at: '2026-12-25T10:00:00Z', source_game_id: null, tournament_id: 'cup-1', courses: null }, error: null },
           { data: [{ id: 'm1' }, { id: 'm2' }], error: null },
@@ -247,6 +248,7 @@ describe('the pages of a match that reads another round', () => {
     const tree = await (page as Page)({ params: Promise.resolve({ id: 'card-1' }), searchParams: Promise.resolve({}) });
     const lines = elements(tree).filter((el) => el.type === 'li').map((el) => String((el.props as { children: unknown }).children));
     expect(lines).toContain('2 matcher som bruker slagene fra runden');
+    expect(lines).toContain('Lenken gruppa fører slag med');
   });
 
   it.each([

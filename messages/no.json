@@ -2947,6 +2947,7 @@
       "playerCount": "{count, plural, one {1 spiller i spillet} other {# spillere i spillet}}",
       "scoreCount": "{count, plural, one {1 slaggerad} other {# slaggerader}}",
       "matchCount": "{count, plural, one {1 match som bruker slagene fra runden} other {# matcher som bruker slagene fra runden}}",
+      "scoringLink": "Lenken gruppa fører slag med",
       "cannotUndo": "Handlingen kan ikke angres.",
       "scheduledWarning": "Spillet er planlagt og spillerne er invitert. De får ingen melding om at det er avlyst, så si gjerne fra selv.",
       "deleteButton": "Slett spillet for alltid",
@@ -5031,6 +5032,7 @@
         "players": "{count, plural, one {# spiller i spillet} other {# spillere i spillet}}",
         "scoreRows": "{count, plural, one {# slaggerad} other {# slaggerader}}",
         "matches": "{count, plural, one {1 match som bruker slagene fra runden} other {# matcher som bruker slagene fra runden}}",
+        "scoringLink": "Lenken gruppa fører slag med",
         "invitations": "{count, plural, one {# invitasjon knyttet til spillet} other {# invitasjoner knyttet til spillet}}"
       },
       "finish": {
