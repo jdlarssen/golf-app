@@ -264,7 +264,7 @@ describe('a match that reads another round (#3174)', () => {
     db.games[OTHER_GAME] = game({ id: OTHER_GAME, status: roundStatus });
     const res = await POST(request({ token: `Bearer ${ORGANISER_TOKEN}` }), ctx());
     expect(res.status).toBe(status);
-    if (status === 409) expect(await res.json()).toEqual({ error: 'derived_match_locked' });
+    if (status === 409) expect(await res.json()).toEqual({ error: 'not_scheduled', reason: 'derived_match_locked' });
     expect(db.games[GAME_ID].status).toBe(status === 409 ? 'scheduled' : 'active');
   });
 
