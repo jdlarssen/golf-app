@@ -920,6 +920,16 @@ describe('Scorecard', () => {
       expect(reads()).toBe(before + 1);
     });
 
+    // Varselet om ny finale (#3199) regnes av slagene her: gamle slag ga gamle finalister.
+    it('leser slagene jevnlig, også når ingen har sagt fra', async () => {
+      const { listScoresForGame } = require('../data/db') as { listScoresForGame: jest.Mock };
+      mockState.scores = strokes(18);
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('submit-team-card')).toBeEnabled());
+      const before = listScoresForGame.mock.calls.length;
+      await waitFor(() => expect(listScoresForGame.mock.calls.length).toBeGreaterThan(before), { timeout: 4000 });
+    });
+
     // Som på hullsiden: ellers viser kortet seg som åpent når makkeren har levert.
     it('beskjeden fra køen henter også hvem som har levert', async () => {
       const { announceStrokeReplaced } = require('../data/strokeReplaced') as typeof import('../data/strokeReplaced');
