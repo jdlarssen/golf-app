@@ -33,6 +33,9 @@ export const SYNC_BANNER_TEXT = {
     'Hull {holes}: tallet du førte for en medspiller ble endret. Det nyeste gjelder nå.',
   conflictNoticeTeamDelivered:
     'Hull {holes}: Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.',
+  /** Samme grunn under linja om slag fra en annen runde. */
+  conflictTeamDeliveredHint:
+    'Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.',
   conflictDismiss: 'OK',
 } as const;
 

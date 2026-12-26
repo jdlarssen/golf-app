@@ -16,7 +16,7 @@ import {
 import { SERVER_TEE_SHOT_COLUMNS } from '../../../../lib/sync/teeShotRow';
 import { interpretUpsertReply } from '../../../../lib/sync/upsertReply';
 import { isConfirmedLock, isTeamDelivery, LOCK_STATE_COLUMNS, type LockStateRow } from '../../../../lib/sync/lockedCard';
-import { noticeForReplacedStroke, noticeForTeamDelivery } from '../../../../lib/sync/teamDelivered';
+import { isOwnTeam, noticeForReplacedStroke, noticeForTeamDelivery } from '../../../../lib/sync/teamDelivered';
 import { currentDeviceUserId, supabase } from '../supabase';
 import {
   deleteQueueItem,
@@ -257,7 +257,7 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         // - 'kept-local': samme øyeblikk — ekkoet av en skriving som alt er
         //   lagret, men der svaret gikk tapt. Behold lokal, ta den ut av køen.
         if (reply === 'server-wins' && row) {
-          if (conflict) await putConflict(txn, conflict);
+          if (conflict && conflict !== 'other-team') await putConflict(txn, conflict);
 
           await putScore(txn, {
             ...current,
@@ -269,6 +269,10 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
             clientUpdatedAt: row.client_updated_at,
             serverUpdatedAt: row.updated_at,
           });
+          if (conflict === 'other-team') {
+            await markQueueAbandoned(txn, item.id, quarantined(item, REFUSED_WRITE_ERROR));
+            return 'abandoned' as const;
+          }
           await deleteQueueItem(txn, item.id);
           return 'server-wins' as const;
         }
@@ -280,10 +284,9 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
 
       if (outcome === 'edited-mid-flight') continue;
       if (outcome === 'applied') pushed++;
-      else if (outcome === 'server-wins') {
-        rejected++;
-        announceStrokeReplaced(score.gameId);
-      }
+      else if (outcome === 'server-wins') rejected++;
+      else if (outcome === 'abandoned') abandoned++;
+      if (outcome === 'server-wins' || outcome === 'abandoned') announceStrokeReplaced(score.gameId);
     }
 
     const tee = networkDown ? EMPTY_TEE : await drainTeeShots(teeShotQueue, currentUserId);
@@ -485,7 +488,7 @@ async function settleLockedRefusal(
       .maybeSingle();
     const lock = data as LockStateRow | null;
     if (error || !isConfirmedLock(lock)) return keepForRetry();
-    teamDelivered = isTeamDelivery(lock, score.holeNumber);
+    teamDelivered = isTeamDelivery(lock, score.holeNumber) && (await isOwnTeam(supabase, score, currentUserId));
   } catch {
     return keepForRetry();
   }
@@ -516,15 +519,16 @@ async function settleLockedRefusal(
       await deleteQueueItem(txn, item.id);
       return 'server-wins' as const;
     }
-    await markQueueAbandoned(txn, item.id, {
-      attemptCount: item.attemptCount + 1,
-      lastError,
-      abandonedAt: new Date().toISOString(),
-    });
+    await markQueueAbandoned(txn, item.id, quarantined(item, lastError));
     return 'abandoned' as const;
   });
   if (settled !== 'edited-mid-flight') announceStrokeReplaced(score.gameId);
   return settled;
+}
+
+/** Køelementet etter et avslag som er gjort opp: det står bare for varselet. */
+function quarantined(item: SyncQueueItem, lastError: string) {
+  return { attemptCount: item.attemptCount + 1, lastError, abandonedAt: new Date().toISOString() };
 }
 
 /**

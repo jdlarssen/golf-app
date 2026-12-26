@@ -287,18 +287,23 @@ describe('SyncBanner — konflikt-varsel', () => {
   });
 
   it.each([
-    ['fra en annen runde', 'g2', 'Ett slag fra en annen runde ble ikke lagret.'],
-    ['uten runde på skjermen', undefined, 'Ett slag ble ikke lagret.'],
-  ])('et slag som kom etter at laget leverte, varsles også %s (#3174)', (_name, gameId, text) => {
+    ['fra en annen runde', 'g2', 'Ett slag fra en annen runde ble ikke lagret.', true],
+    ['fra en annen runde, ført på makkerens rad', 'g2', 'Ett slag fra en annen runde ble ikke lagret.', false],
+    ['uten runde på skjermen', undefined, 'Ett slag ble ikke lagret.', true],
+    ['uten runde på skjermen, ført på makkerens rad', undefined, 'Ett slag ble ikke lagret.', false],
+  ])('et slag som kom etter at laget leverte, varsles også %s (#3174)', (_name, gameId, text, forOwnScore) => {
     const late: ConflictRecord = {
       id: 'g1:u1:7', gameId: 'g1', userId: 'u1', holeNumber: 7, localStrokes: 5, serverStrokes: 4,
-      resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore: true, teamDelivered: true,
+      resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore, teamDelivered: true,
     };
     mockDexieData([], [late, { ...late, id: 'g1:u1:8', holeNumber: 8, teamDelivered: undefined }]);
     render(<SyncBanner gameId={gameId} />);
 
     expect(screen.getAllByTestId('conflict-notice')).toHaveLength(1);
     expect(screen.getByText(text, { exact: false })).toBeInTheDocument();
+    // Den samme grunnen og påminnelsen som inne i runden: OK fjerner varselet der også.
+    expect(screen.getByText('Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.')).toBeInTheDocument();
+    expect(screen.queryByTestId('quarantine-locked-hint')).toBeNull();
     expect(screen.getByTestId('quarantine-open-game')).toHaveAttribute('href', '/games/g1');
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(localDb.conflicts.bulkDelete).toHaveBeenCalledWith(['g1:u1:7']);
