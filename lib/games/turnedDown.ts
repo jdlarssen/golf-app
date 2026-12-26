@@ -16,6 +16,15 @@ export function wasTurnedDown(row: {
   return row.status === 'rejected' && row.decided_by_user_id !== row.user_id;
 }
 
+/**
+ * The organiser said no: turned down, and somebody else than the player is
+ * named. Narrower than `wasTurnedDown`, where nobody named counts too, because
+ * a round that started is no answer from the organiser.
+ */
+export function organiserSaidNo(row: Parameters<typeof wasTurnedDown>[0]): boolean {
+  return wasTurnedDown(row) && row.decided_by_user_id !== null;
+}
+
 /** For `.or(…)` on a write to the player's own row: only a row that is not turned down. */
 export function notTurnedDownFilter(userId: string): string {
   return `status.neq.rejected,decided_by_user_id.eq.${userId}`;
