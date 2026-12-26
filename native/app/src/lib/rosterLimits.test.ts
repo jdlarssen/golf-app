@@ -14,6 +14,7 @@
 //    Er taket satt for HØYT, faller den ut her.
 //  - med én over → payloaden skal IKKE bære alle. Er taket satt for LAVT,
 //    faller den ut her (én til ville gått fint, og vi sperrer i overkant).
+import { draftForTemplate } from '../../../../lib/games/mixedRoundDraft';
 import { APP_SUPPORTED_MODES, type AppGameMode } from './appFormats';
 import {
   describePlayerCounts,
@@ -83,6 +84,8 @@ const CASES: [label: string, mode: AppGameMode, setup: ModeSetup][] = [
   ['florida_scramble (4-mann)', 'florida_scramble', { teamSize: 4 }],
   ['shamble (3-mannslag)', 'shamble', { teamSize: 3 }],
   ['shamble (4-mannslag)', 'shamble', { teamSize: 4 }],
+  // #3209: uten et ferdig oppsett avviser byggeren runden.
+  ['mixed_round', 'mixed_round', { mixedRound: draftForTemplate('six_six_six') }],
 ];
 
 describe('maxPlayersForMode er enig med den delte payload-byggeren', () => {

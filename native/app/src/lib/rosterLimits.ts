@@ -58,6 +58,7 @@ export const MAX_PLAYERS_BY_MODE: Record<AppGameMode, number> = {
   ambrose: TEAM_FORMAT_PLAYER_CAP,
   florida_scramble: TEAM_FORMAT_PLAYER_CAP,
   shamble: TEAM_FORMAT_PLAYER_CAP,
+  mixed_round: START_COUNT_RANGES.mixed_round.max,
 };
 
 /** Formatene der taket følger lagstørrelsen arrangøren velger (#2753 D3b). */

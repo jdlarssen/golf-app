@@ -53,7 +53,7 @@ import type { StartType } from '../../../../../lib/games/startType';
 import { TEAM_FORMAT_TEAM_SIZES } from '../../../../../lib/games/teamFormatLimits';
 import { averagePctToSumPct, sumPctToAveragePct } from '../../../../../lib/games/teamHandicapUnit';
 import { SETTLEMENT_TEXT } from '../../lib/settlementCopy';
-import { effectiveTeamSize, isFixedGroupOfFour, isScrambleFamily, withSlotHole, type ModeSetup } from '../../lib/wizardPayload';
+import { alwaysShowsStandings, effectiveTeamSize, isScrambleFamily, withSlotHole, type ModeSetup } from '../../lib/wizardPayload';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { FeeAndPrizes, type FeeDraft } from './FeeAndPrizes';
 import { FORMAT_LINE_TEXT } from '../../lib/formatStepCopy';
@@ -737,7 +737,7 @@ export function SetupStep({
             onChange={(requirePeerApproval) => onCommon({ requirePeerApproval })}
           />
           {/* #3199: finalene bygger på semifinalene, så der er stillingen alltid synlig. */}
-          {isFixedGroupOfFour(mode) ? null : (
+          {alwaysShowsStandings(mode) ? null : (
             <Field label={SHEET_FIELDS.visibilityLegend}>
               <ChoiceCards
                 columns={1}
