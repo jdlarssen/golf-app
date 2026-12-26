@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Banner } from '@/components/ui/Banner';
 import { Button } from '@/components/ui/Button';
+import { NewOnReturn } from './NewOnReturn';
 
 /**
  * «Logg ut»-formen på profil-siden (#1404). Før POST-en til /logout kjøres
@@ -27,13 +28,15 @@ import { Button } from '@/components/ui/Button';
  * Native `form.submit()` re-trigger IKKE onSubmit, så den programmatiske
  * innsendingen etter oppryddingen løper rett til route-handleren.
  */
-export function LogoutForm({
-  label,
-  pendingLabel,
-}: {
-  label: string;
-  pendingLabel: string;
-}) {
+export function LogoutForm(props: { label: string; pendingLabel: string }) {
+  return (
+    <NewOnReturn>
+      <Form {...props} />
+    </NewOnReturn>
+  );
+}
+
+function Form({ label, pendingLabel }: { label: string; pendingLabel: string }) {
   const formRef = useRef<HTMLFormElement>(null);
   const t = useTranslations('profile');
   const [cleaning, setCleaning] = useState(false);
@@ -104,7 +107,7 @@ export function LogoutForm({
         {unsent > 0 ? t('logoutAnyway') : label}
       </Button>
       {unsent > 0 && !cleaning && (
-        <Button type="button" variant="ghost" className="mt-2 w-full" onClick={() => setUnsent(0)}>
+        <Button type="button" variant="ghost" className="mt-2 w-full" onClick={() => { setUnsent(0); setOffline(false); }}>
           {t('logoutCancel')}
         </Button>
       )}

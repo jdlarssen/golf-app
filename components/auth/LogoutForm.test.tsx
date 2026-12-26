@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '@/messages/no.json';
@@ -15,6 +15,7 @@ vi.mock('@/lib/pwa/push', () => ({ disablePush: vi.fn() }));
 vi.mock('@/app/[locale]/profile/pushActions', () => ({ removePushSubscription: vi.fn() }));
 vi.mock('@/app/[locale]/profile/apnsActions', () => ({ removeApnsToken: vi.fn() }));
 
+import { LeavablePage } from './leavePageHarness';
 import { LogoutForm } from './LogoutForm';
 
 /** What the form would send, per submit. */
@@ -29,7 +30,9 @@ beforeEach(() => {
   sent.length = 0;
   render(
     <NextIntlClientProvider locale="no" messages={messages}>
-      <LogoutForm label="Logg ut" pendingLabel="Logger ut …" />
+      <LeavablePage>
+        <LogoutForm label="Logg ut" pendingLabel="Logger ut …" />
+      </LeavablePage>
     </NextIntlClientProvider>,
   );
 });
@@ -103,15 +106,32 @@ describe('LogoutForm', () => {
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
   });
 
-  it('the player leaves the page while the strokes are sent: nothing is cleaned up', async () => {
+  it.each([false, true])('the player leaves while the strokes are sent (and returns before the answer: %s): stays logged in', async (returns) => {
     let answer: (left: number) => void = () => {};
-    unsentAfterDrainBrowser.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    unsentAfterDrainBrowser.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     await press('Logg ut');
     await waitFor(() => expect(unsentAfterDrainBrowser).toHaveBeenCalled());
-    cleanup();
-    await act(async () => answer(0));
+    await act(async () => void fireEvent.click(screen.getByText('Hjem')));
+    if (!returns) await act(async () => answer(0));
+    await act(async () => void fireEvent.click(screen.getByText('Tilbake')));
+    if (returns) await act(async () => answer(0));
     expect(prepareLogoutBrowser).not.toHaveBeenCalled();
     expect(submit).not.toHaveBeenCalled();
+
+    // The page is as new: the next tap logs out.
+    unsentAfterDrainBrowser.mockResolvedValue(0);
+    await press('Logg ut');
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  });
+
+  it('the question is gone when the player comes back to the page', async () => {
+    unsentAfterDrainBrowser.mockResolvedValue(2);
+    await press('Logg ut');
+    expect(await screen.findByRole('status')).toBeInTheDocument();
+    await act(async () => void fireEvent.click(screen.getByText('Hjem')));
+    await act(async () => void fireEvent.click(screen.getByText('Tilbake')));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Logg ut' })).toBeEnabled();
   });
 
   it('storage that does not answer never stops a logout', async () => {
