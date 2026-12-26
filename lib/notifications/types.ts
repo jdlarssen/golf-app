@@ -352,12 +352,15 @@ const leagueMarkerRequestSchema = z.object({
 // closes soon and the player has not answered (`reminder`). Sent when the
 // global admin taps send, once each (`leagueSurveyNotices.ts`). Deeplinks to
 // /liga/[league_id]/sporreskjema. `closes_at` is the deadline as an instant;
-// the card formats it at render, like the league round's.
+// the card formats it at render, like the league round's. `shown_at` on the first
+// notice: the player has had the questionnaire open, so it does not open by
+// itself again (`lib/league/surveyOpening.ts`).
 const leagueSurveySchema = z.object({
   league_id: uuid,
   league_name: z.string().min(1),
   closes_at: z.string().refine((v) => !Number.isNaN(Date.parse(v))),
   reminder: z.boolean(),
+  shown_at: z.string().optional(),
 });
 
 // cup_finished: en cup (tournament av matcher) er avsluttet. Fyres til alle

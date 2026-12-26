@@ -33,6 +33,13 @@ const fake = createAdminClientMock({ tokens: { 'token-meg': ME, 'token-fremmed':
 const rpc = vi.fn();
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => ({ ...fake.client, rpc }) }));
 
+const { visited } = vi.hoisted(() => ({ visited: vi.fn() }));
+vi.mock('@/lib/league/surveyOpening', () => ({ markSurveyVisited: visited }));
+vi.mock('next/server', async (original) => ({
+  ...(await original<typeof import('next/server')>()),
+  after: (task: () => unknown) => void task(),
+}));
+
 import { NextRequest } from 'next/server';
 import { GET, POST } from './route';
 
@@ -74,6 +81,18 @@ describe('GET /api/liga/[id]/sporreskjema', () => {
       { status: 200, body: { leagueName: 'Vinterligaen', state: 'answered', closesAt: OPEN } },
       { status: 200, body: { leagueName: 'Vinterligaen', state: 'closed', closesAt: '2020-01-01T00:00:00Z' } },
     ]);
+  });
+
+  it('one that is open has been opened by the player, so it will not open by itself later', async () => {
+    await call('GET', 'token-meg');
+    expect(visited).toHaveBeenCalledExactlyOnceWith(expect.anything(), ME, LEAGUE_ID);
+    visited.mockClear();
+    answered = true;
+    await call('GET', 'token-meg');
+    answered = false;
+    survey = { closes_at: '2020-01-01T00:00:00Z' };
+    await call('GET', 'token-meg');
+    expect(visited).not.toHaveBeenCalled();
   });
 
   it('someone outside the league gets 404, and the questionnaire is never read', async () => {

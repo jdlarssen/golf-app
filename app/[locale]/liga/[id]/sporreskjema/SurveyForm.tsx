@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Banner } from '@/components/ui/Banner';
 import { Button, LinkButton } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { useRouter } from '@/i18n/navigation';
 import {
   LEAGUE_SURVEY,
   SURVEY_MINUTES,
@@ -23,9 +24,22 @@ const { questions } = LEAGUE_SURVEY;
  * keeps the answers until they are sent, through «Tilbake», a reload and a
  * failed send. When they are saved, the page itself is read again and shows the
  * receipt.
+ *
+ * One that opened by itself (`selfOpened`) has «Ikke nå» on every question.
  */
-export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId: string }) {
+export function SurveyForm({
+  leagueId,
+  playerId,
+  selfOpened,
+  closesAt,
+}: {
+  leagueId: string;
+  playerId: string;
+  selfOpened: boolean;
+  closesAt: number;
+}) {
   const t = useTranslations('leagueSurvey');
+  const router = useRouter();
   const { index, answers, ...draft } = useSurveyDraft(leagueId, playerId);
   const [failure, setFailure] = useState<{
     index: number;
@@ -196,6 +210,24 @@ export function SurveyForm({ leagueId, playerId }: { leagueId: string; playerId:
           {t(isLast ? 'submit' : 'next')}
         </Button>
       </div>
+      {selfOpened && (
+        // Off while it is sending: a player who had left would never hear that it failed.
+        <Button
+          type="button"
+          variant="ghost"
+          className="mt-3 w-full"
+          disabled={pending}
+          onClick={() => router.push('/')}
+          data-testid="survey-not-now"
+        >
+          {t('notNow.button')}
+        </Button>
+      )}
+      {selfOpened && index === 0 && (
+        <p className="mt-2 text-center text-sm text-muted" data-testid="survey-not-now-hint">
+          {t('notNow.hint', { closesAt })}
+        </p>
+      )}
     </div>
   );
 }

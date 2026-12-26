@@ -1,7 +1,9 @@
 'use server';
 
 import { submitLeagueSurvey, type SubmitSurveyResult } from '@/lib/league/submitSurveyCore';
+import { claimSurveyOpening } from '@/lib/league/surveyOpening';
 import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { getServerClient } from '@/lib/supabase/server';
 import { isUuid } from '@/lib/url/isUuid';
 
@@ -28,4 +30,22 @@ export async function submitLeagueSurveyAction(
     revalidatePath(`/liga/${leagueId}`);
   }
   return result;
+}
+
+/**
+ * The home page asks before it opens the questionnaire by itself. `true` once
+ * per player and league. A failure is `false`: the home page stays as it is.
+ */
+export async function claimSurveyOpeningAction(leagueId: string): Promise<boolean> {
+  try {
+    const supabase = await getServerClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user || !isUuid(leagueId)) return false;
+    return await claimSurveyOpening(getAdminClient(), user.id, leagueId);
+  } catch (err) {
+    console.error('[leagueSurvey] claiming the opening failed', err);
+    return false;
+  }
 }
