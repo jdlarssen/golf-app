@@ -53,8 +53,8 @@ export async function clearAllLocalData(): Promise<void> {
 
 /**
  * What only this phone has: items waiting in either queue (#2580: tee shots
- * too), and strokes a locked card did not take, until the player has removed the
- * notice. Any of them blocks the cleanup.
+ * too), and typed numbers that are gone (`unreadLostIds`), until the player has removed
+ * the notice. Any of them blocks the cleanup.
  */
 async function pendingQueueCount(): Promise<number> {
   const [queue, teeShots, notices] = await Promise.all([

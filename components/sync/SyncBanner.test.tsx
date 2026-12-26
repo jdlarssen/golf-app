@@ -379,6 +379,17 @@ describe('SyncBanner — konflikt-varsel', () => {
     expect(screen.getByTestId('quarantine-open-game')).toHaveAttribute('href', '/games/g1');
   });
 
+  it('et tall en annen telefon byttet ut, utenfor rundene: samme linje, og «Fjern varselet» spør først', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    mockDexieData([], [notice(5, { resolvedAt: new Date().toISOString() })]);
+    render(<SyncBanner />);
+    expect(screen.getByTestId('lost-strokes')).toHaveTextContent('Ett slag ble ikke lagret.');
+    expect(screen.getByTestId('quarantine-open-game')).toHaveAttribute('href', '/games/g1');
+    fireEvent.click(screen.getByTestId('lost-dismiss'));
+    expect(confirm).toHaveBeenCalled();
+    expect(localDb.conflicts.bulkDelete).not.toHaveBeenCalled();
+  });
+
   it('flere hull med samme grunn er én melding, og OK fjerner alle (#3174)', () => {
     const late = (holeNumber: number, userId = 'u1'): ConflictRecord => ({
       id: `g1:${userId}:${holeNumber}`, gameId: 'g1', userId, holeNumber, localStrokes: 5, serverStrokes: null,
@@ -405,7 +416,7 @@ describe('SyncBanner — konflikt-varsel', () => {
       id: 'g1:u1:7', gameId: 'g1', userId: 'u1', holeNumber: 7, localStrokes: 5, serverStrokes: 4,
       resolvedAt: '2026-12-26T10:00:00.000Z', forOwnScore, teamDelivered: true,
     };
-    mockDexieData([], [late, { ...late, id: 'g1:u1:8', holeNumber: 8, teamDelivered: undefined }]);
+    mockDexieData([], [late, { ...late, id: 'g1:u1:8', holeNumber: 8, teamDelivered: undefined, resolvedAt: '2026-01-01T10:00:00.000Z' }]);
     render(<SyncBanner gameId={gameId} />);
 
     expect(screen.getAllByTestId('conflict-notice')).toHaveLength(1);

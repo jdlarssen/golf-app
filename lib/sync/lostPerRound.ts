@@ -5,7 +5,7 @@ import { refusedItems } from './refusedStrokes';
 
 export interface LostRound {
   gameId: string;
-  /** Strokes the card did not take: locked, or the team had delivered. */
+  /** Typed numbers that are gone: the card did not take them, or another phone replaced them. */
   lost: number;
   /** Strokes the server refuses for another player. This phone has the only copy. */
   refused: number;
