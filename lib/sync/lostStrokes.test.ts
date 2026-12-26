@@ -33,7 +33,7 @@ const DELIVERED = { submitted_at: '2026-12-26T09:30:00+00:00', withdrawn_at: nul
 /** «me» keeps score for Kari. */
 function typed(strokes: number | null, putts: number | null = null, userId = 'kari') {
   const id = `g1:${userId}:5`;
-  fake.scores.set(id, { id, gameId: 'g1', userId, holeNumber: 5, strokes, putts, enteredBy: 'me', clientUpdatedAt: TYPED, serverUpdatedAt: null });
+  fake.scores.set(id, { id, gameId: 'g1', userId, holeNumber: 5, strokes, putts, enteredBy: 'me', clientUpdatedAt: TYPED, serverUpdatedAt: null, typedHere: true });
   fake.syncQueue.set(id, { id, scoreId: id, attemptCount: 0, lastError: null, createdAt: TYPED });
 }
 
@@ -182,6 +182,82 @@ describe('a number typed after the notice', () => {
     await (await import('./syncWorker')).drainQueue();
     expect(fake.scores.get(KARI)!.strokes).toBe(5);
     expect(fake.conflicts.size).toBe(0);
+  });
+});
+
+describe('a notice is only about a number typed on this phone', () => {
+  const MINE = 'g1:me:5';
+  const merge = async (strokes: number, minute: number, enteredBy = 'me', reader: string | null = 'me', userId = 'me') => {
+    const at = `2026-12-26T11:0${minute}:00+00:00`;
+    return (await import('./mergeServerScore')).mergeServerScore(
+      { gameId: 'g1', userId, holeNumber: 5, strokes, putts: null, enteredBy, clientUpdatedAt: at, serverUpdatedAt: at }, reader);
+  };
+  const drain = async () => (await import('./syncWorker')).drainQueue();
+
+  // The scoring link and the player's other phone both save the player as the one who entered it.
+  it('the scoring link saves 4 and then 5 in the player\'s name: no notice', async () => {
+    await merge(4, 1);
+    await merge(5, 2);
+    expect(fake.scores.get(MINE)!.strokes).toBe(5);
+    expect(fake.conflicts.size).toBe(0);
+  });
+
+  it('the player\'s own saved number is corrected by another phone: the notice', async () => {
+    typed(4, null, 'me');
+    rpc.mockResolvedValue({ data: [{ was_applied: true, ...CARD, client_updated_at: TYPED }], error: null });
+    await drain();
+    await merge(5, 1, 'ola');
+    expect(fake.conflicts.get(MINE)).toMatchObject({ localStrokes: 4, serverStrokes: 5, forOwnScore: true });
+  });
+
+  it('the team lock refused a hole the server has nothing on, and the notice is removed: nobody cleared the hole', async () => {
+    typed(6);
+    rpc.mockImplementation(async (name) => name === 'team_has_delivered'
+      ? { data: false, error: null }
+      : { data: [{ was_applied: false, ...CARD, strokes: null, entered_by: 'me', client_updated_at: '2026-12-26T10:00:00.001+00:00' }], error: null });
+    await drain();
+    expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 6, serverStrokes: null });
+    fake.conflicts.clear();
+    await merge(4, 1, 'ola', 'me', 'kari');
+    expect(fake.conflicts.size).toBe(0);
+  });
+
+  it.each([
+    ['the drain', async () => {
+      rpc.mockResolvedValue({ data: [{ was_applied: false, ...CARD, client_updated_at: '2026-12-26T11:00:00+00:00' }], error: null });
+      await drain();
+    }],
+    ['a merge', async () => { await merge(4, 1, 'kari', null, 'kari'); }],
+  ])('the login could not be renewed, and %s replaces a number kept for a mate: the notice', async (_label, replace) => {
+    session.mockResolvedValue({ data: { session: null }, error: null });
+    typed(6);
+    await replace();
+    expect(fake.scores.get(KARI)!.strokes).toBe(4);
+    expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 6, serverStrokes: 4, forOwnScore: false });
+  });
+
+  describe('only putts are entered while the notice is unread', () => {
+    beforeEach(async () => {
+      typed(6);
+      await merge(4, 1, 'kari', 'me', 'kari');
+      const { writeScore } = await import('./writeScore');
+      await writeScore({ gameId: 'g1', userId: 'kari', holeNumber: 5, putts: 2, enteredBy: 'me' });
+    });
+
+    it('they are saved: the notice stands', async () => {
+      rpc.mockResolvedValue({ data: [{ was_applied: true, ...CARD, putts: 2, client_updated_at: TYPED }], error: null });
+      await drain();
+      expect(fake.syncQueue.size).toBe(0);
+      expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 6, serverStrokes: 4 });
+    });
+
+    it.each([
+      ['another phone has a newer number', async () => { rpc.mockResolvedValue({ data: [{ was_applied: false, ...CARD, strokes: 5, client_updated_at: '2099-01-01T00:00:00+00:00' }], error: null }); await drain(); }],
+      ['the card is locked with another number', async () => { await refusedWith({ ...CARD, strokes: 5 }); }],
+    ])('%s: the notice still has the typed number', async (_label, replace) => {
+      await replace();
+      expect(fake.conflicts.get(KARI)).toMatchObject({ localStrokes: 6, serverStrokes: 5 });
+    });
   });
 });
 

@@ -1474,6 +1474,73 @@ describe('drainQueue: tall som ikke kom med', () => {
     expect(supabase.rpc).toHaveBeenCalledTimes(1);
   });
 
+  describe('varselet gjelder bare et tall som er tastet på denne telefonen', () => {
+    const merge = (strokes: number, hour: number, enteredBy: string, userId = ME, reader: string | null = ME) => {
+      const at = `2026-08-30T${hour}:00:00+00:00`;
+      const { mergeServerScores } = require('./realtime') as typeof import('./realtime');
+      return mergeServerScores([{ gameId: GAME, userId, holeNumber: 1, strokes, putts: null, enteredBy, clientUpdatedAt: at, serverUpdatedAt: at }], reader);
+    };
+    const drain = () => (require('./syncWorker') as typeof import('./syncWorker')).drainQueue('test');
+    const putts = () =>
+      (require('./writeScore') as typeof import('./writeScore')).writeScore({ gameId: GAME, userId: MATE, holeNumber: 1, putts: 2, enteredBy: ME });
+
+    it('føringslenken gir 4 og så 5 i spillerens navn: ikke noe varsel', async () => {
+      await merge(4, 11, ME);
+      await merge(5, 12, ME);
+      const { score, conflicts } = await state();
+      expect(score!.strokes).toBe(5);
+      expect(conflicts).toEqual([]);
+    });
+
+    it('eget tall er lagret, så retter en annen telefon det: varsel', async () => {
+      await typeStroke(4);
+      mocks().supabase.rpc.mockResolvedValue(appliedRow({ strokes: 4 }));
+      await drain();
+      await merge(5, 12, MATE);
+      expect((await state()).conflicts).toMatchObject([{ localStrokes: 4, serverStrokes: 5, forOwnScore: true }]);
+    });
+
+    it('basen hadde ikke noe på hullet, og varselet er fjernet: ingen tømte hullet', async () => {
+      await typeStroke(6, 1, MATE);
+      mocks().supabase.rpc.mockResolvedValue(appliedRow({ strokes: null, was_applied: false, entered_by: ME, client_updated_at: '2026-08-30T11:00:00+00:00' }));
+      await drain();
+      const { deleteConflict, getDb } = require('./db') as Db;
+      const [notice] = (await state()).conflicts;
+      expect(notice).toMatchObject({ localStrokes: 6, serverStrokes: null });
+      await deleteConflict(await getDb(), notice!.id);
+      await merge(4, 12, MATE, MATE);
+      expect((await state()).conflicts).toEqual([]);
+    });
+
+    it.each([
+      ['drainen', async () => {
+        mocks().supabase.rpc.mockResolvedValue(appliedRow({ strokes: 4, was_applied: false, client_updated_at: '2026-08-30T11:00:00+00:00' }));
+        await drain();
+      }],
+      ['hentingen', async () => { await merge(4, 11, MATE, MATE, null); }],
+    ])('innloggingen kunne ikke fornyes, og %s bytter et tall ført for en medspiller: varsel', async (_label, replace) => {
+      mocks().currentDeviceUserId.mockResolvedValue(null);
+      await typeStroke(6, 1, MATE);
+      await replace();
+      const { score, conflicts } = await state(MATE);
+      expect(score!.strokes).toBe(4);
+      expect(conflicts).toMatchObject([{ localStrokes: 6, serverStrokes: 4, forOwnScore: false }]);
+    });
+
+    it('bare putter mens varselet er ulest: varselet står, og følger kortet', async () => {
+      await typeStroke(6, 1, MATE);
+      await merge(4, 11, MATE, MATE);
+      await putts();
+      mocks().supabase.rpc.mockResolvedValue(appliedRow({ strokes: 4, putts: 2, client_updated_at: '2026-08-30T11:00:00.001+00:00' }));
+      await drain();
+      expect((await state()).queue).toEqual([]);
+      expect((await state()).conflicts).toMatchObject([{ localStrokes: 6, serverStrokes: 4 }]);
+      await putts();
+      await merge(5, 13, MATE, MATE);
+      expect((await state()).conflicts).toMatchObject([{ localStrokes: 6, serverStrokes: 5 }]);
+    });
+  });
+
   describe('spilleren fjerner varselet om slag som aldri kom fram', () => {
     async function quarantined(): Promise<void> {
       const { getDb, listQueue, markQueueAbandoned } = require('./db') as Db;

@@ -73,6 +73,8 @@ export async function writeScore(args: WriteScoreArgs): Promise<LocalScore> {
     enteredBy: args.enteredBy,
     clientUpdatedAt,
     serverUpdatedAt: null,
+    // Only putts: the strokes are still whoever's they were.
+    typedHere: args.strokes !== undefined || (existing ? existing.typedHere : false),
   };
 
   await localDb.transaction(
