@@ -249,14 +249,19 @@ describe('the pages of a match that reads another round', () => {
     expect(lines).toContain('2 matcher som bruker slagene fra runden');
   });
 
-  it('a refusal on the desk of a match follows to the desk of the round', async () => {
+  it.each([
+    ['a receipt, with its numbers,', { status: 'player_removed_team_uneven', team: '2', count: '1', missing: '1' }, '?status=player_removed_team_uneven&team=2&count=1&missing=1'],
+    ['a refusal', { error: 'rotation_player_count', mode: 'wolf', count: '2' }, '?count=2&error=rotation_player_count&mode=wolf'],
+    // The round itself can be changed.
+    ['that the match is locked, not said on the round,', { error: 'derived_match_locked' }, ''],
+  ])('%s follows from the desk of a match to the desk of the round', async (_what, query, search) => {
     client.current = buildSupabaseMock([
       { data: { id: 'match-1', name: 'Singel 1', status: 'active', created_at: '2026-12-25T10:00:00Z', source_game_id: 'card-1', courses: null }, error: null },
       { data: { status: 'active' }, error: null },
     ]);
-    const run = DeskPage({ params: Promise.resolve({ id: 'match-1' }), searchParams: Promise.resolve({ error: 'derived_match_locked' }) } as never);
+    const run = DeskPage({ params: Promise.resolve({ id: 'match-1' }), searchParams: Promise.resolve(query) } as never);
     await expect(run).rejects.toBeInstanceOf(RedirectError);
-    expect(redirectMock).toHaveBeenLastCalledWith('/admin/games/card-1?error=derived_match_locked');
+    expect(redirectMock).toHaveBeenLastCalledWith(`/admin/games/card-1${search}`);
   });
 
   it.each([
