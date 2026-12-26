@@ -34,6 +34,7 @@ import { Alert } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import { finishCupRound, finishRound } from '../data/endGame';
+import type { RoundCardMatch } from '../../../../lib/cup/matchStanding';
 import type { BundleGame, BundlePlayer, GameBundle, SourceRound } from '../data/gameBundle';
 import { refreshGameBundle } from '../data/gameBundle';
 import { approveScorecard } from '../data/playerActions';
@@ -375,6 +376,35 @@ describe('EndGame', () => {
       await submitAndConfirm();
       await waitFor(() => expect(finishCupRound).toHaveBeenCalledWith('cup-1', GAME_ID, false));
     });
+  });
+
+  it('#3174: bekreftelsen for et rundekort sier hva som skjer med matchene', async () => {
+    const DELIVERED = '2026-09-01T09:00:00.000Z';
+    const on = (id: string, over: object) => ({ id, label: id, status: 'active', withdrawal: null, players: [], ...over }) as unknown as RoundCardMatch;
+    const confirm = async (matches: RoundCardMatch[] | null) => {
+      setBundle([player({ userId: mockMe, submittedAt: DELIVERED })], { isRoundCard: true, tournamentId: 'cup-1' });
+      mockBundle.roundMatches = matches && { cupName: 'Vårcupen', matches };
+      await renderScreen();
+      await fireEvent.press(screen.getByTestId('end-game-submit'));
+      const said = screen.queryAllByText(/avsluttes samtidig|startet aldri/).map((el) => String(el.props.children));
+      await screen.unmount();
+      return said;
+    };
+    expect(
+      await confirm([
+        on('Singel 1', {}),
+        on('Singel 2', {}),
+        on('Singel 3', {}),
+        on('Singel 4', { status: 'scheduled' }),
+        on('Singel 5', { status: 'scheduled', withdrawal: { outcome: 'halved' } }),
+      ]),
+    ).toEqual([
+      'De 3 matchene på runden avsluttes samtidig.',
+      'Denne matchen startet aldri og gir ingen poeng: Singel 4. Skal den telle, må du starte den først.',
+    ]);
+    // En eldre server sender ingen navn, og et vanlig spill har ingen matcher.
+    expect(await confirm([on('Singel 4', { status: 'scheduled', label: undefined })])).toEqual([]);
+    expect(await confirm(null)).toEqual([]);
   });
 
   it('linja om Wolf- og bingovalg står på skjermen, både mens kort mangler og når alt er inne', async () => {
