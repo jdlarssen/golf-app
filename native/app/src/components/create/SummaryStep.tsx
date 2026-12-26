@@ -63,6 +63,7 @@ export function SummaryStep({
   checklist,
   checklistNote = null,
   seats = null,
+  rules,
   settings,
   repeatWeekly = null,
   eveningReminder = null,
@@ -83,6 +84,8 @@ export function SummaryStep({
   checklistNote?: string | null;
   /** «Plasser og frist», bare ved åpen påmelding og godkjenning. */
   seats?: ReactNode;
+  /** #3209: reglene for Byttelag, først i den utfoldede delen og uten kort rundt. */
+  rules?: ReactNode;
   settings: readonly SettingsEntry[];
   repeatWeekly?: RepeatWeeklyControl | null;
   eveningReminder?: EveningReminderControl | null;
@@ -137,6 +140,7 @@ export function SummaryStep({
         {seats}
 
         <AdvancedToggle open={advancedOpen} onToggle={() => setAdvancedOpen((open) => !open)} />
+        {advancedOpen ? rules : null}
         {advancedOpen
           ? settings.map((entry) => (
               <View

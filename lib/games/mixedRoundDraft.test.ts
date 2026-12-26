@@ -12,7 +12,9 @@ import {
   draftForTemplate,
   draftName,
   emptyStretches,
+  filledStretches,
   isDraftReady,
+  markHole,
   newPart,
   putPart,
   shuffleTeams,
@@ -142,6 +144,30 @@ describe('saving a part', () => {
     const part = all(12, 14);
     expect(putPart(putPart(BY_HAND, part), part)).toEqual(putPart(BY_HAND, part));
     expect(putPart([all(1, 3)], all(4, 6))).toEqual([all(1, 3), all(4, 6)]);
+  });
+});
+
+describe('the holes picked on the page', () => {
+  it.each<[string, number[], [number, number, boolean]]>([
+    ['one tap', [4], [4, 4, true]],
+    ['first and last', [1, 4], [1, 4, false]],
+    ['backwards', [9, 5], [5, 9, false]],
+    ['the same hole twice', [12, 12], [12, 12, false]],
+    ['a third tap starts over', [1, 4, 7], [7, 7, true]],
+  ])('%s', (_name, taps, [from, to, open]) => {
+    const mark = taps.reduce<ReturnType<typeof markHole> | null>(markHole, null);
+    expect(mark).toEqual({ from, to, open });
+  });
+
+  it('the holes of a part are a finished pick, so the first tap starts over', () => {
+    expect(markHole({ from: 1, to: 9 }, 5)).toEqual({ from: 5, to: 5, open: true });
+  });
+
+  it('neighbours with a game are one stretch', () => {
+    const filled = (parts: MixedRoundPart[]) => filledStretches(parts).map(({ from, to }) => `${from}–${to}`);
+    expect(filled([])).toEqual([]);
+    expect(filled([bestBall(1, 4), all(10, 12)])).toEqual(['1–4', '10–12']);
+    expect(filled([bestBall(1, 9), all(10, 12)])).toEqual(['1–12']);
   });
 });
 
