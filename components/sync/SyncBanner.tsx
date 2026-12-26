@@ -11,13 +11,21 @@ import {
   type SyncQueueItem,
   type TeeShotQueueItem,
 } from '@/lib/sync/db';
+import { currentDeviceUserId } from '@/lib/sync/currentUser';
 import { drainQueue } from '@/lib/sync/syncWorker';
 import {
   summarizeQuarantine,
   formatHoleList,
+  parseRowKey,
 } from '@/lib/sync/quarantineSummary';
 import { isActiveForGame } from '@/lib/sync/queueScope';
 import { isLockedCardError } from '@/lib/sync/classifyError';
+import {
+  refusedItems,
+  refusedPlayers,
+  type RefusedStroke,
+  type SyncPerson,
+} from '@/lib/sync/refusedStrokes';
 import { groupConflicts, type ConflictReason } from '@/lib/sync/conflictGroups';
 import { Disclosure } from '@/components/ui/Disclosure';
 
@@ -142,6 +150,83 @@ function OtherGameLine({ gameId, count, scoped }: { gameId: string; count: numbe
   );
 }
 
+const actionButtonClasses =
+  'inline-flex min-h-[44px] items-center rounded-full border border-current px-3 text-sm font-medium transition-opacity disabled:opacity-50';
+
+/**
+ * Strokes the server refuses for another player (`lib/sync/refusedStrokes.ts`).
+ * In the round: who, which holes and which numbers. Elsewhere: how many, with a
+ * link to the round, where the numbers are. Nothing to dismiss: the strokes are
+ * not sent, and this phone has the only copy.
+ */
+function RefusedStrokes({
+  items,
+  people,
+  scoped,
+  retrying,
+  onRetry,
+}: {
+  items: readonly SyncQueueItem[];
+  people: readonly SyncPerson[];
+  scoped: boolean;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
+  const t = useTranslations('SyncBanner');
+  const locale = useLocale();
+  const ids = items.map((i) => i.scoreId);
+  const scores = useLiveQuery(
+    async () => (await localDb.scores.bulkGet(ids)).filter((s) => s !== undefined),
+    [ids.join()],
+  );
+  const players = refusedPlayers(items, scores ?? []);
+  if (scoped && players.length === 0) return null;
+
+  const strokeText = ({ holeNumber: hole, strokes, putts }: RefusedStroke) =>
+    strokes != null
+      ? t('refusedStrokes', { strokes, hole })
+      : putts != null
+        ? t('refusedPutts', { putts, hole })
+        : t('refusedCleared', { hole });
+  const byGame = new Map<string, number>();
+  for (const id of ids) {
+    const from = parseRowKey(id)?.gameId ?? '';
+    byGame.set(from, (byGame.get(from) ?? 0) + 1);
+  }
+
+  return (
+    <div
+      data-testid="refused-strokes"
+      className="pointer-events-auto space-y-2 rounded-xl border px-3 py-2 shadow-sm bg-danger/[0.08] border-danger/30 text-danger"
+    >
+      {scoped
+        ? players.map(({ userId, strokes }) => {
+            const name = people.find((p) => p.userId === userId)?.name || t('refusedUnknownPlayer');
+            const list = new Intl.ListFormat(locale, { type: 'conjunction' }).format(strokes.map(strokeText));
+            return (
+              <div key={userId} className="text-sm font-medium leading-tight">
+                <p className="break-words">{t('refusedPlayer', { name, list })}</p>
+                <p className="mt-1 font-normal">{t('refusedPlayerHint', { name })}</p>
+              </div>
+            );
+          })
+        : [...byGame].map(([gameId, count]) => (
+            <p key={gameId} className="break-words text-sm font-medium leading-tight">
+              {t('refusedGlobal', { count })}{' '}
+              <Link href={`/games/${gameId}`} className="underline underline-offset-2">
+                {t('quarantineOpenGame')}
+              </Link>
+            </p>
+          ))}
+      <button type="button" onClick={onRetry} disabled={retrying} className={actionButtonClasses}>
+        {retrying ? t('retrying') : t('retry')}
+      </button>
+    </div>
+  );
+}
+
+const NOBODY: readonly SyncPerson[] = [];
+
 /**
  * Sync status for the player. Mounted twice with different jobs:
  *
@@ -154,7 +239,14 @@ function OtherGameLine({ gameId, count, scoped }: { gameId: string; count: numbe
  *    names no round. The exception is a stroke that came after the team
  *    delivered, which gets the quarantine's line with a link to its round.
  */
-export function SyncBanner({ gameId }: { gameId?: string }) {
+export function SyncBanner({
+  gameId,
+  people = NOBODY,
+}: {
+  gameId?: string;
+  /** The round's players, for the notice about strokes the server refuses. */
+  people?: readonly SyncPerson[];
+}) {
   const t = useTranslations('SyncBanner');
   const locale = useLocale();
   const pathname = usePathname();
@@ -180,6 +272,36 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
     return () => clearInterval(id);
   }, []);
 
+  // Who is signed in on this phone: a refusal on their own card is another matter.
+  const [viewerId, setViewerId] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void currentDeviceUserId().then((id) => {
+      if (!gone) setViewerId(id);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
+
+  const handleRetry = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    await Promise.all([
+      drainQueue(),
+      new Promise((r) => setTimeout(r, RETRY_MIN_FEEDBACK_MS)),
+    ]);
+    setRetrying(false);
+  };
+
+  // Strokes the server refuses for another player have a notice of their own,
+  // beside whatever the rest of the queue has to say.
+  const strokeItems = (queue ?? []).filter((i): i is SyncQueueItem => !isTeeShotItem(i));
+  const refused = (gameId != null
+    ? [gameId]
+    : [...new Set(strokeItems.map((i) => parseRowKey(i.scoreId)?.gameId ?? ''))]
+  ).flatMap((id) => refusedItems(strokeItems, { gameId: id, viewerId, people }));
+
   const handleDismissConflicts = async (conflictIds: string[]) => {
     await localDb.conflicts.bulkDelete(conflictIds);
   };
@@ -202,8 +324,11 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
     // waiting", the error copy and «Prøv igjen» describe THIS round — a stroke
     // still retrying for another round is that round's business, and drainQueue
     // keeps pushing it regardless of which banner is mounted.
-    const active = queue.filter((i) =>
-      gameId != null ? isActiveForGame(i, gameId) : i.abandonedAt == null,
+    const refusedIds = new Set(refused.map((i) => i.id));
+    const active = queue.filter(
+      (i) =>
+        (isTeeShotItem(i) || !refusedIds.has(i.id)) &&
+        (gameId != null ? isActiveForGame(i, gameId) : i.abandonedAt == null),
     );
 
     const oldestCreatedAt = active.reduce((acc, i) => {
@@ -221,19 +346,6 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
     // Retry only does something for active items; quarantined items are skipped
     // by drainQueue, so hide the button when there's nothing left to retry.
     const showRetry = active.length > 0;
-
-    const handleRetry = async () => {
-      if (retrying) return;
-      setRetrying(true);
-      await Promise.all([
-        drainQueue(),
-        new Promise((r) => setTimeout(r, RETRY_MIN_FEEDBACK_MS)),
-      ]);
-      setRetrying(false);
-    };
-
-    const actionButtonClasses =
-      'inline-flex min-h-[44px] items-center rounded-full border border-current px-3 text-sm font-medium transition-opacity disabled:opacity-50';
 
     // Quarantine variant (#1369): name the affected holes, link to them, show
     // the raw error without hover, and offer a confirmed cleanup path.
@@ -411,7 +523,7 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
     );
   })();
 
-  if (!queueBanner && conflictGroups.length === 0) return null;
+  if (!queueBanner && refused.length === 0 && conflictGroups.length === 0) return null;
 
   return (
     <div
@@ -420,6 +532,15 @@ export function SyncBanner({ gameId }: { gameId?: string }) {
       className="sticky top-0 z-40 px-3 pt-2 pointer-events-none flex flex-col gap-1"
       style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))' }}
     >
+      {refused.length > 0 && (
+        <RefusedStrokes
+          items={refused}
+          people={people}
+          scoped={gameId != null}
+          retrying={retrying}
+          onRetry={() => void handleRetry()}
+        />
+      )}
       {queueBanner}
       {conflictGroups.map(({ gameId: from, reason, holes, ids }) => (
         <div
