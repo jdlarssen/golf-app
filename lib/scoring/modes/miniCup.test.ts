@@ -402,6 +402,20 @@ describe('finalen venter', () => {
     expect(ranks(result)).toEqual({ a: 1, c: 2, b: null, d: null });
     expect(result.players.map((p) => p.userId)).toEqual(['a', 'c', 'b', 'd']);
   });
+
+  it('runden stopper med finalen åpen: finalistene står over bronsefinalen, uten plass', () => {
+    // B and D are the finalists, so the order does not come from the seats.
+    const front: [Nine, Nine, Nine, Nine] = [FIVES, FOURS, FIVES, FOURS];
+    const list = (result: MiniCupResult) => result.players.map((p) => [p.userId, p.rank]);
+    expect(list(play({ front, back: [FOURS, [4], FIVES, [4]] }))).toEqual([
+      ['b', null],
+      ['d', null],
+      ['a', 3],
+      ['c', 4],
+    ]);
+    // Both finals open: still the finalists first.
+    expect(list(play({ front, back: [[4], [4], [4], [4]] })).map(([id]) => id)).toEqual(['b', 'd', 'a', 'c']);
+  });
 });
 
 it('en rettelse i semifinalen bytter spillerne i finalen og bronsefinalen', () => {
