@@ -133,6 +133,14 @@ describe('POST /api/inbox/[id]/decide', () => {
     expect(await res.json()).toEqual({ error: reason === 'error' ? 'failed' : reason });
   });
 
+  // #3174: the app in the stores knows `game_locked`. The next one reads `reason`.
+  it('a round in a cup: a code every app knows, and the reason beside it', async () => {
+    decideMock.mockResolvedValue({ ok: false, reason: 'cup_roster_locked' });
+    const res = await post({ decision: 'approve' });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'game_locked', reason: 'cup_roster_locked' });
+  });
+
   it('a failed read of the varsel is 500, not «not found»', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     caller = buildSupabaseMock([{ data: null, error: { message: 'nede' } }]);

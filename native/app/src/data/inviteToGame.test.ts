@@ -83,11 +83,16 @@ describe('inviteToGame', () => {
     });
   });
 
+  // #3174: grunnen går foran koden eldre apper kjenner.
+  it('leser grunnen «cup_roster_locked» ved siden av «game_locked»', async () => {
+    respondWith(409, { error: 'game_locked', reason: 'cup_roster_locked' });
+    expect(await api().inviteToGame(GAME_ID, EMAIL)).toEqual({ ok: false, reason: 'cup_roster_locked' });
+  });
+
   it.each([
     [400, 'invalid_email'],
     [400, 'disposable_email'],
     [409, 'game_locked'],
-    [409, 'cup_roster_locked'],
     [409, 'game_full'],
     [409, 'invite_not_allowed'],
   ])('%s leser koden %s fra kroppen', async (status, code) => {
