@@ -87,7 +87,7 @@ const placesKey = (players: readonly { id: string; groupNumber?: number | null }
     .join();
 
 /**
- * Har noen fått et nytt nummer, skal de stå der. Fletter de egne byttene dem et annet sted
+ * Har noen fått et nytt nummer, eller mistet det, skal det gjelde. Fletter de egne byttene dem et annet sted
  * enn numrene alene ville gjort, ville neste lagring skrevet over endringen uten at den synes.
  */
 function hidesNewNumbers(
@@ -100,7 +100,7 @@ function hidesNewNumbers(
   const seat = (groups: readonly DraftGroup[], id: string) =>
     groups.findIndex((g) => g.team1.includes(id) || g.team2.includes(id));
   return players.some(
-    (p) => p.groupNumber && p.groupNumber !== old.get(p.id) && seat(merged, p.id) !== seat(plain, p.id),
+    (p) => (p.groupNumber ?? null) !== (old.get(p.id) ?? null) && seat(merged, p.id) !== seat(plain, p.id),
   );
 }
 
@@ -155,6 +155,8 @@ export function RoundSetupFlow({
   const [swapping, setSwapping] = useState<DraftGame | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** De egne gruppebyttene falt bort. Beskjeden står til neste lagring, for den vises bare på oppsettsiden. */
+  const [tradesLost, setTradesLost] = useState(false);
   const sending = useRef(false);
   /** Gruppene skjermen har sendt. Serveren lagrer dem før matchene, så de kan stå etter et nei. */
   const sentPlaces = useRef<string[]>([]);
@@ -169,7 +171,7 @@ export function RoundSetupFlow({
     if (hidesNewNumbers(merged, plain, view.players, readPlayers)) {
       setOwnGroups(plain);
       setTouchedGroups(false);
-      setError(roundFailureText('places_changed'));
+      setTradesLost(true);
     } else {
       setOwnGroups(merged);
     }
@@ -270,6 +272,7 @@ export function RoundSetupFlow({
     sending.current = true;
     setBusy(true);
     setError(null);
+    setTradesLost(false);
     // Et bytte beholder kortet, så serveren ser det ikke. Derfor leses cupen rett før.
     const now = await fetchCupGenerate(view.id);
     const stop = !now.ok
@@ -380,7 +383,7 @@ export function RoundSetupFlow({
             : ROUND_TEXT.awardsNone
         }
         notes={notes}
-        error={error}
+        error={error ?? (tradesLost ? roundFailureText('places_changed') : null)}
         saveLabel={saveLabel}
         blocked={games.length === 0 || overCap}
         busy={busy}

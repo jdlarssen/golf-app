@@ -545,6 +545,43 @@ describe('lagringen', () => {
       expect(seats()).toEqual(['aekt', 'nops']);
     });
 
+    it('en annen tar ut en spiller og setter inn reserven: ingen havner et annet sted enn der de står', async () => {
+      const jon = P('j', 'Jon', 11, 1);
+      await ready({ players: [...GROUPED, jon] });
+      await press('round-open-pairing');
+      await press('round-group-2');
+      await press('round-move-player');
+      await press('round-move-k');
+      await press('round-move-j');
+      await press('round-pairing-done');
+      answer(
+        view({
+          players: [
+            ...GROUPED.map((p) => (p.id === 'a' ? { ...p, groupNumber: undefined } : p)),
+            { ...jon, groupNumber: 1 },
+          ],
+        }),
+      );
+      await act(async () => mockFocus.run?.());
+      expect(text('round-error')).toHaveTextContent(/Noen har endret spillerne eller gruppene/);
+      await press('round-save');
+      expect(seats()).toEqual(['ejst', 'knop']);
+    });
+
+    it('kommer endringen mens du står på «Hvem mot hvem», står beskjeden også etter et nytt bytte', async () => {
+      await traded();
+      await press('round-open-pairing');
+      answer(view({ players: numbered('aket') }));
+      await act(async () => mockFocus.run?.());
+      await press('round-move-player');
+      await press('round-move-a');
+      await press('round-move-s');
+      await press('round-pairing-done');
+      expect(text('round-error')).toHaveTextContent(/Noen har endret spillerne eller gruppene/);
+      await press('round-save');
+      expect(seats()).toEqual(['ekst', 'anop']);
+    });
+
     it('en annen flytter to du ikke har rørt: begge flyttingene gjelder', async () => {
       await traded();
       answer(view({ players: numbered('sapt') }));
