@@ -15,16 +15,16 @@
 // can never serve one user's HTML to another session on the same device.
 // The offline scoring loop is Dexie-based and does not rely on cached HTML.
 //
-// Bump CACHE_VERSION when SW logic changes so old clients get the new SW
-// and stale entries (including any authed HTML cached by the old v1 SW)
-// are evicted during activate.
+// Any change to this file, a comment included, gives every phone the new
+// worker. Change CACHE_VERSION only when something in the old cache must go
+// (as the authed HTML the v1 SW cached): a new name deletes everything the
+// phone has stored, also the scoring link's page (see `activate`).
 // v4 (#1350): precached offline document + `/` removed from the allowlist.
 // v5 (audit 2026-11-20): static assets are pruned (see trimStaticAssets); the
 // bump clears the chunks every earlier build left behind.
 // v6 (#3174): the scoring link's page is on the allowlist, and an error page is
 // never kept as the offline copy.
-// v7 (#3174): the offline documents load the round again on `online`.
-const CACHE_VERSION = 'v7';
+const CACHE_VERSION = 'v6';
 const RUNTIME_CACHE = `golf-app-runtime-${CACHE_VERSION}`;
 
 // Locale prefixes that next-intl injects (keep in sync with i18n config).
@@ -77,8 +77,11 @@ const PUBLIC_NAV_PREFIXES = [
 // hydrates against a different route than window.location has no defined
 // behavior. A framework-free page has no such coupling, and needs no cached
 // /_next chunk to be readable.
-// NB: bump CACHE_VERSION when the contents of these files change — they are
-// only re-fetched when a new SW installs.
+// NB: they are only re-fetched when a new SW installs, so change the line below
+// when the contents of these files change. Leave CACHE_VERSION as it is: the
+// install replaces the two documents, and keeps the old ones if it can not
+// fetch them.
+// Last changed: 2026-12-26 (#3174), they load the round again on `online`.
 const OFFLINE_DOC_NO = '/offline.html';
 const OFFLINE_DOC_EN = '/offline-en.html';
 
@@ -201,8 +204,8 @@ self.addEventListener('fetch', (event) => {
           // Otherwise the neutral offline document. It holds no user data, so
           // it is safe for ANY route — unlike the cached `/` shell this used
           // to serve, which since #1265 is a personalized home page (#819).
-          // It is delivered on the ORIGINAL url, so "Prøv igjen"
-          // (<a href="">) retries exactly the route the user was heading for.
+          // It is delivered on the ORIGINAL url, so "Prøv igjen" (a reload)
+          // retries exactly the route the user was heading for.
           const fallback = await cache.match(offlineDocFor(url.pathname));
           if (fallback) return fallback;
           return Response.error();

@@ -59,10 +59,17 @@ function bootSw() {
     keys: async () => [...store.keys()].map((url) => ({ url })),
     delete: vi.fn(async (key: string | { url: string }) => store.delete(absolute(key))),
   };
+  // The caches on the phone, by name. The worker uses its own; what another
+  // name holds is there until `activate` deletes it.
+  const runtimeName = `golf-app-runtime-${/CACHE_VERSION = '([^']+)'/.exec(src)![1]}`;
+  const named = new Map([[runtimeName, store]]);
   const caches = {
     open: vi.fn(async () => cache),
-    keys: vi.fn(async () => []),
-    delete: vi.fn(async () => true),
+    keys: vi.fn(async () => [...named.keys()]),
+    delete: vi.fn(async (name: string) => {
+      named.get(name)?.clear();
+      return named.delete(name);
+    }),
   };
 
   // Default: offline. Tests that need a live network swap this in.
@@ -109,12 +116,18 @@ function bootSw() {
     seed(pathname: string, tag = pathname) {
       store.set(absolute(pathname), makeResponse(tag));
     },
+    /** What the worker before this one stored, under the cache name IT used. */
+    storedBefore(cacheName: string, pathname: string, tag = pathname) {
+      if (!named.has(cacheName)) named.set(cacheName, new Map());
+      named.get(cacheName)!.set(absolute(pathname), makeResponse(tag));
+    },
     online(tag = 'fresh', status = 200) {
       fetchImpl = async () => makeResponse(tag, status);
     },
     offline() {
       fetchImpl = noNetwork;
     },
+    cacheNames: () => [...named.keys()],
     async navigate(pathname: string): Promise<FakeResponse> {
       const request = {
         url: absolute(pathname),
@@ -156,6 +169,14 @@ function bootSw() {
       const res = await responded;
       await Promise.all(pending);
       return res;
+    },
+    /** A new worker takes over: install, then activate. */
+    async update(): Promise<void> {
+      for (const type of ['install', 'activate']) {
+        const pending: Promise<unknown>[] = [];
+        listeners[type]!({ waitUntil: (value: Promise<unknown>) => pending.push(value) });
+        await Promise.all(pending);
+      }
     },
     async install(): Promise<void> {
       const pending: Promise<unknown>[] = [];
@@ -274,6 +295,42 @@ describe('sw.js — navigation routing', () => {
   });
 });
 
+// A changed sw.js installs a new worker on every phone. A new cache NAME also
+// throws away what the phone has stored, and the scoring link's page only comes
+// back if /foring is opened with network again. Change the name here only when
+// something in the old cache must go.
+describe('sw.js — a new worker takes over', () => {
+  const CACHE_ON_PHONES = 'golf-app-runtime-v6';
+
+  it('keeps the scoring link page that was stored before the update', async () => {
+    const sw = bootSw();
+    sw.storedBefore(CACHE_ON_PHONES, '/foring', 'scoring-page');
+
+    await sw.update();
+
+    expect((await sw.navigate('/foring')).tag).toBe('scoring-page');
+  });
+
+  it('keeps the old offline document when the new one can not be fetched', async () => {
+    const sw = bootSw();
+    sw.storedBefore(CACHE_ON_PHONES, '/offline.html', 'old-offline-page');
+    sw.addAll.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    await sw.update();
+
+    expect((await sw.navigate(HOLE_PATH)).tag).toBe('old-offline-page');
+  });
+
+  it('deletes a cache with another name', async () => {
+    const sw = bootSw();
+    sw.storedBefore('golf-app-runtime-v1', '/games', 'personal-page');
+
+    await sw.update();
+
+    expect(sw.cacheNames()).not.toContain('golf-app-runtime-v1');
+  });
+});
+
 describe('sw.js — offline documents', () => {
   // The copy lives in two standalone HTML files instead of messages/*.json
   // (they must render with zero cached /_next chunks), so nothing else stops
@@ -302,16 +359,25 @@ describe('sw.js — offline documents', () => {
 
     const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1]!;
     const page = new EventTarget();
+    const elements: Record<string, EventTarget> = { back: new EventTarget(), retry: new EventTarget() };
     const reload = vi.fn();
     new Function('window', 'document', 'history', 'location', script)(
       page,
-      { getElementById: () => ({ hidden: true, addEventListener() {} }) },
+      { getElementById: (id: string) => elements[id] },
       { length: 1 },
       { reload },
     );
     expect(reload).not.toHaveBeenCalled();
     page.dispatchEvent(new Event('online'));
     expect(reload).toHaveBeenCalledTimes(1);
+
+    // «Prøv igjen»: following href="" would drop what is after `#`, which is
+    // the key of a scoring link. A reload keeps the whole address.
+    expect(html).toContain('<a href="" id="retry" data-testid="offline-retry">');
+    const click = new Event('click', { cancelable: true });
+    elements.retry!.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(2);
   });
 });
 
