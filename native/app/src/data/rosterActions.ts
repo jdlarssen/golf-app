@@ -91,10 +91,11 @@ export type RosterActionFailure =
   | 'no-web-base-url'
   /** Spillet finnes ikke, eller er ikke synlig for oss. */
   | 'not-found'
-  /** Legge til / fjerne krever `draft` eller `scheduled`. */
+  /** En fjerning når runden er i gang og formatet kjenner frafall: trekk spilleren i stedet. */
   | 'roster-locked'
-  /** Det samme der rådet om å trekke spilleren ikke gjelder: en annen endring, eller et format uten WD (#3199). */
+  /** Runden er i gang: en annen endring enn en fjerning, eller et format uten frafall (#3199). */
   | 'game-locked'
+  /** Det samme som de to over når runden er ferdig. Et trekk får `not-active`. */
   | 'game-finished'
   /** Cupkamper byttes på cupsiden, aldri ved å fjerne en rad (#1937). */
   | 'cup-roster-locked'
