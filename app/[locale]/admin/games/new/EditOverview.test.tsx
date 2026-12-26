@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { GameForm, type CourseOption, type InitialValues, type PlayerOption } from './GameForm';
 import type { EditNav } from './EditOverview';
 
@@ -175,4 +175,38 @@ describe('EditOverview (#2322)', () => {
     expect(within(screen.getByTestId('edit-row-bane')).getByText('Teen mangler rating.')).toBeInTheDocument();
     expect(within(screen.getByTestId('edit-row-spillere')).queryByText('Teen mangler rating.')).toBeNull();
   });
+});
+
+// React resets the form when the save ends, also a refused one: the next save then
+// sent what was stored before, while the cards still showed the new choice.
+describe('a refused save in «Rediger spill»', () => {
+  it.each(['brutto', 'require_peer_approval', 'reveal', 'side_tournament_enabled', 'repeat_weekly'])(
+    '%s: the choice stands, and the next save sends it',
+    async (choice) => {
+      const sent: string[][] = [];
+      const { container } = render(
+        <GameForm
+          courses={COURSES}
+          players={PLAYERS}
+          initialValues={INITIAL}
+          mode={{
+            kind: 'edit-scheduled',
+            gameId: 'game-1',
+            updateAction: async (_id, data) => void sent.push([...data].map(([name, value]) => `${name}=${value}`)),
+          }}
+          view="full"
+        />,
+      );
+      const field = () =>
+        container.querySelector<HTMLInputElement>(`input[type=radio][value=${choice}], input[type=checkbox][name=${choice}]`)!;
+      const save = () => act(async () => void fireEvent.click(screen.getByTestId('save-changes')));
+      const before = field().checked;
+      fireEvent.click(field());
+      await save();
+      expect(field().checked).toBe(!before);
+      await save();
+      expect(sent).toHaveLength(2);
+      expect(sent[1]).toEqual(sent[0]);
+    },
+  );
 });

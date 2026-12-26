@@ -41,9 +41,13 @@ export function RoundStartClient({
   // The marker rule's one home (flightRules): co-players needed besides you.
   const minCoPlayers = minFlightPlayers(isSimulator) - 1;
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // A chosen player may have started a round elsewhere since; the row is locked then.
+  const picked = new Set(
+    coPlayers.filter((p) => p.lock === null && selected.has(p.userId)).map((p) => p.userId),
+  );
   // A flight holds MAX_FLIGHT_PLAYERS (flightRules): with MAX_CO_PLAYERS
   // ticked, the free rows left are disabled; the server refuses more anyway.
-  const full = selected.size >= MAX_CO_PLAYERS;
+  const full = picked.size >= MAX_CO_PLAYERS;
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   // #2666: only the client state; the aim is to stop a start by accident, not
@@ -59,7 +63,7 @@ export function RoundStartClient({
     query,
     showAll,
     nameOf: (p) => playerDisplayName(p, t('unknownPlayer')),
-    keepIds: selected,
+    keepIds: picked,
   });
 
   function togglePlayer(userId: string) {
@@ -77,13 +81,13 @@ export function RoundStartClient({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (needsConfirm) return;
-    if (selected.size < minCoPlayers) {
+    if (picked.size < minCoPlayers) {
       setError('need_marker');
       return;
     }
     setError(null);
     startTransition(async () => {
-      const result = await startLeagueRoundFlight(roundId, Array.from(selected));
+      const result = await startLeagueRoundFlight(roundId, Array.from(picked));
       // On success the action redirects to /games/[id] — we only land here on error.
       if (result.error) {
         setError(result.error);
@@ -117,7 +121,7 @@ export function RoundStartClient({
           <ul className="space-y-2">
             {picker.rows.map((p) => {
               const locked = p.lock !== null;
-              const checked = !locked && selected.has(p.userId);
+              const checked = picked.has(p.userId);
               const blocked = !locked && !checked && full;
               const disabled = locked || blocked;
               return (
@@ -255,7 +259,7 @@ export function RoundStartClient({
         variant="primary"
         className="w-full"
         data-testid="liga-round-start-submit"
-        disabled={selected.size < minCoPlayers || needsConfirm || isPending}
+        disabled={picked.size < minCoPlayers || needsConfirm || isPending}
         pending={isPending}
         pendingLabel={t('startPending')}
       >

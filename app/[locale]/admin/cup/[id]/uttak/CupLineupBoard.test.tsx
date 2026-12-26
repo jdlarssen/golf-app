@@ -172,3 +172,33 @@ describe('CupLineupBoard — planlagt antall kamper (#1902)', () => {
     expect(screen.queryByTestId('cup-lineup-error')).toBeNull();
   });
 });
+
+describe('CupLineupBoard — number of matches', () => {
+  it('follows the squads until the organiser picks a number', () => {
+    const squad = (team: number, n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        userId: `t${team}-${i}`,
+        displayName: `Spiller ${team}-${i}`,
+        hcpIndex: 10,
+      }));
+    const view = (n: number) => (
+      <CupLineupBoard
+        tournamentId="cup-1"
+        board={board({
+          plannedMatchCount: 28,
+          squads: { 1: squad(1, n), 2: squad(2, n), unassigned: [] },
+        })}
+      />
+    );
+    const count = () => screen.getByTestId('cup-lineup-slot-count').textContent;
+
+    const { rerender } = render(view(1));
+    rerender(view(8));
+    expect(count()).toBe('4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Én kamp færre' }));
+    expect(count()).toBe('3');
+    rerender(view(10));
+    expect(count()).toBe('3');
+  });
+});

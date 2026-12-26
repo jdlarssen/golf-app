@@ -487,6 +487,30 @@ describe('CourseForm: a refused save keeps the form (audit 2026-11-20)', () => {
   });
 });
 
+describe('CourseForm: a refused save keeps «Hvor mange hull?»', () => {
+  it('the choice on screen is the one that is sent', async () => {
+    let answer = (_: { error: 'si_duplicate' }) => {};
+    const action = vi.fn(() => new Promise<{ error: 'si_duplicate' }>((resolve) => (answer = resolve)));
+    const { container } = render(
+      <CourseForm
+        errorMessages={ERRORS}
+        action={action}
+        submitLabel="Lagre"
+        initialData={{ name: 'Bjaavann', holes: makeHoles(Array(18).fill(4)), teeBoxes: [] }}
+      />,
+    );
+    const nine = () => screen.getByRole('radio', { name: '9 hull, spilles to ganger' });
+    fireEvent.click(nine());
+    fireEvent.submit(container.querySelector('form')!);
+    // The button still says that the save is going on.
+    await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).not.toBeNull());
+    answer({ error: 'si_duplicate' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('feil:si_duplicate');
+    expect(container.querySelector<HTMLInputElement>('input[name="hole_count"]')!.value).toBe('9');
+    expect(nine()).toBeChecked();
+  });
+});
+
 describe('CourseForm: tomme felt på ny bane (#2279)', () => {
   it('starter tom, holder «Lagre» grå og sier hva som mangler til alt er fylt ut', () => {
     const action = vi.fn(NO_OP);

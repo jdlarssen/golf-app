@@ -196,6 +196,13 @@ describe('wizardStatePersistence — mount-kontekst', () => {
     expect(loadWizardDraft(KEY, preset, NOW)).toBeNull();
   });
 
+  it('a look from another link leaves the draft for its own', () => {
+    const plain = wizardDraftContext({});
+    saveWizardDraft(KEY, makeDraft(), plain, NOW);
+    expect(loadWizardDraft(KEY, wizardDraftContext({ defaultGroupId: 'k1' }), NOW)).toBeNull();
+    expect(loadWizardDraft(KEY, plain, NOW)).not.toBeNull();
+  });
+
   it('gir samme kontekst for to like mounts', () => {
     expect(wizardDraftContext({ initialIntent: 'klubb', defaultGroupId: 'k1' })).toBe(
       wizardDraftContext({ initialIntent: 'klubb', defaultGroupId: 'k1' }),
