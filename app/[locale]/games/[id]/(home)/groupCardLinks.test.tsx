@@ -84,7 +84,7 @@ describe('«Start runden nå» on the game page', () => {
   ])('the organiser of %s, planned', async (_what, over, start) => {
     admin.games = [
       { data: { source_game_id: 'card-1', tournaments: null }, error: null },
-      { data: { status: 'scheduled' }, error: null },
+      { data: { status: 'scheduled', game_players: [] }, error: null },
     ];
     vi.mocked(getGameWithPlayers).mockResolvedValue({
       game: game('scheduled', { created_by: 'me', ...over }), players: [{ ...me, submitted_at: null }],

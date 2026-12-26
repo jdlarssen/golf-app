@@ -77,6 +77,32 @@ export type StartBlock = {
 };
 
 /**
+ * Will a withdrawal keep this game from ever starting? A cup match is decided by
+ * the withdrawal rule (#1814). A round card (#3174) is the scorecard the group
+ * keeps, not a match: its matches are decided one by one, and the card starts
+ * for those who are left, so it stays behind only when nobody is.
+ */
+export function decidedByWithdrawal(
+  game: Pick<StartBlockInput, 'gameMode' | 'modeConfig' | 'isRoundCard' | 'tournamentId' | 'scheduledTeeOffAt'> & {
+    roster: readonly Pick<StartBlockRosterRow, 'userId' | 'teamNumber' | 'withdrawnAt'>[];
+  },
+): boolean {
+  const { roster } = game;
+  if (game.isRoundCard) return roster.length > 0 && roster.every((r) => r.withdrawnAt != null);
+  if (!game.tournamentId) return false;
+  const decided = resolveCupMatchWithdrawal({
+    status: 'scheduled',
+    gameMode: game.gameMode,
+    scheduledTeeOffAt: game.scheduledTeeOffAt,
+    playOn: readWithdrawalPlayOn(game.modeConfig),
+    players: roster
+      .filter((r) => r.teamNumber === 1 || r.teamNumber === 2)
+      .map((r) => ({ userId: r.userId, side: r.teamNumber as 1 | 2, withdrawnAt: r.withdrawnAt })),
+  });
+  return decided !== null;
+}
+
+/**
  * The first guard the game fails, in the start's order, or `null` when it can
  * start.
  */
@@ -107,29 +133,8 @@ export function startBlockReason(input: StartBlockInput): StartBlock | null {
   // Sjekken kommer FØR side-vakta under, ellers ville den samme kampen meldt
   // 'incomplete_sides' og utløst «auto-start blokkert»-varselet til arrangøren
   // for noe hen selv bestemte.
-  //
-  // #3174: a round card is the scorecard the group keeps, not a match. Its
-  // matches are decided one by one; the card starts for those who are left, and
-  // stays silent only when nobody is.
+  if (decidedByWithdrawal(input)) return { reason: 'decided_by_withdrawal' };
   const playOn = readWithdrawalPlayOn(input.modeConfig);
-  if (input.isRoundCard) {
-    if (roster.every((r) => r.withdrawnAt != null)) return { reason: 'decided_by_withdrawal' };
-  } else if (tournamentId) {
-    const decided = resolveCupMatchWithdrawal({
-      status: 'scheduled',
-      gameMode: input.gameMode,
-      scheduledTeeOffAt: input.scheduledTeeOffAt,
-      playOn,
-      players: roster
-        .filter((r) => r.teamNumber === 1 || r.teamNumber === 2)
-        .map((r) => ({
-          userId: r.userId,
-          side: r.teamNumber as 1 | 2,
-          withdrawnAt: r.withdrawnAt,
-        })),
-    });
-    if (decided) return { reason: 'decided_by_withdrawal' };
-  }
 
   // #3174: before the side and team guards. They would ask for a team, and the
   // way out is to take the player off the round.
