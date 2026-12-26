@@ -6,7 +6,8 @@ import { claimSurveyOpeningAction } from './liga/[id]/sporreskjema/actions';
 
 /**
  * Asks once for the right to open the questionnaire, and goes there if the
- * home page is still showing. `push`, so «Back» leads home.
+ * home page is still showing. `push`, so «Back» leads home. A tab the player
+ * cannot see waits until they can: there is only one opening.
  */
 export function SurveyOpener({ leagueId }: { leagueId: string }) {
   const router = useRouter();
@@ -17,7 +18,8 @@ export function SurveyOpener({ leagueId }: { leagueId: string }) {
     // React may run this twice in development: the second run asks nothing, and
     // the first one's answer still counts.
     showing.current = true;
-    if (!asked.current) {
+    const ask = () => {
+      if (asked.current || document.visibilityState !== 'visible') return;
       asked.current = true;
       claimSurveyOpeningAction(leagueId).then(
         (open) => {
@@ -25,9 +27,12 @@ export function SurveyOpener({ leagueId }: { leagueId: string }) {
         },
         () => {},
       );
-    }
+    };
+    ask();
+    document.addEventListener('visibilitychange', ask);
     return () => {
       showing.current = false;
+      document.removeEventListener('visibilitychange', ask);
     };
   }, [leagueId, router]);
 

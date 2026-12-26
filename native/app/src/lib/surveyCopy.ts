@@ -32,11 +32,15 @@ export const SURVEY_TEXT = {
   },
   errors: {
     required: 'Velg et svar før du går videre.',
-    failed: 'Svarene ble ikke lagret. Prøv igjen.',
+    failed: 'Vi fikk ikke bekreftet at svarene ble lagret. Prøv igjen.',
     closed: 'Svarene ble ikke lagret, fordi skjemaet er stengt.',
     not_participant: 'Svarene ble ikke lagret, fordi du ikke kan svare på dette skjemaet lenger.',
   },
-  receipt: { title: 'Takk for svarene!', body: 'De er lagret uten navnet ditt.' },
+  receipt: {
+    title: 'Takk for svarene!',
+    body: 'De er lagret uten navnet ditt.',
+    already: 'Du har alt svart. Det er de første svarene dine som gjelder.',
+  },
   closed: { title: 'Skjemaet er stengt', body: 'Det stengte {closesAt}.' },
   toLeague: 'Til ligaen',
   card: {
@@ -75,8 +79,9 @@ export const SURVEY_TEXT = {
   },
 } as const;
 
-/** Bare i appen: her finnes ingen fane å logge inn fra og komme tilbake til. */
-export const SURVEY_SIGNED_OUT = 'Svarene ble ikke lagret. Logg inn på nytt og prøv igjen.';
+/** Bare i appen: her finnes ingen fane å komme tilbake til, så ny innlogging tømmer skjemaet. */
+export const SURVEY_SIGNED_OUT =
+  'Svarene ble ikke lagret. Prøv igjen. Hjelper det ikke, må du logge inn og svare på nytt.';
 
 export const surveyEstimate = (): string => formatMessage(SURVEY_TEXT.estimate, { minutes: SURVEY_MINUTES });
 
