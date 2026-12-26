@@ -242,6 +242,12 @@ jobs:
           OUT: test-results/app/slag
         run: node e2e/proof/app/slag.mjs
 
+      - name: 'Proof: the questionnaire'
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        env:
+          OUT: test-results/app/skjema
+        run: node e2e/proof/app/skjema.mjs
+
       - name: Start the second phone
         if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
         run: |

@@ -130,6 +130,8 @@ export function telefon(serial = 'emulator-5554', navn = '') {
       }
       return false;
     },
+    /** The phone's own back button. */
+    tilbake: async () => { shell('input keyevent 4'); await wait(900); },
     bilde: (file) => writeFileSync(`${out}/${navn}${file}.png`, adb(['exec-out', 'screencap', '-p'])),
 
     /** Empties the app and starts it on an ordinary phone: light, plain text, whole screen, with network. */
@@ -164,8 +166,8 @@ export function telefon(serial = 'emulator-5554', navn = '') {
       if ((await til(answers, (yes) => yes === on, 40)) !== on) throw new Error(`The network did not go ${on ? 'on' : 'off'}`);
     },
 
-    /** Signs in with e-mail and password, answers what stands before Home, and stops on Home. */
-    loggInn: async (email, password) => {
+    /** Signs in with e-mail and password, answers what stands before Home, and stops on Home or on one of `eller`. */
+    loggInn: async (email, password, eller = []) => {
       await vent('login-heading', 180);
       phone.bilde('innlogging');
       await phone.hold('login-heading', 2500);
@@ -174,14 +176,14 @@ export function telefon(serial = 'emulator-5554', navn = '') {
       check('adressen kom inn i feltet', nodes().find(hit('email-input'))?.text, email);
       await phone.skriv('password-input', password);
       await phone.trykk('password-login-button');
-      await phone.tilHjem(email);
+      return phone.tilHjem(email, eller);
     },
-    /** Answers the screens that may stand before Home, and stops on Home. */
-    tilHjem: async (email = '') => {
+    /** Answers the screens that may stand before Home. Stops on Home, or on one of `eller`, and gives back which. */
+    tilHjem: async (email = '', eller = []) => {
       const doors = { 'terms-screen': 'terms-accept', 'ai-consent-screen': 'ai-consent-no', 'new-version-sheet': 'new-version-later' };
       for (let n = 0; n < 5; n++) {
-        const { target } = await ventEn(['home-date', ...Object.keys(doors), 'home-error', 'login-error'], 60);
-        if (target === 'home-date') return;
+        const { target } = await ventEn([...eller, 'home-date', ...Object.keys(doors), 'home-error', 'login-error'], 60);
+        if (target === 'home-date' || eller.includes(target)) return target;
         if (target.endsWith('-error')) throw new Error(`Stopped at ${target}: ${phone.tekst().replaceAll(email || ' ', ' ').slice(0, 300)}`);
         console.log(`  før Hjem: ${target}`);
         phone.bilde(`for-hjem-${target}`);
