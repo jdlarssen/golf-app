@@ -59,7 +59,7 @@ else {
     const line = (user, from, strokes) => Array.from({ length: 19 - from }, (_, i) => ({ game_id: game, user_id: user, hole_number: from + i, strokes, entered_by: user, client_updated_at: now() }));
     must(await db.from('scores').insert([...line(ola.id, 4, 5), ...line([kari.id, per.id].sort()[0], 1, 6)]).select('id')); const sum = fixed + typed[1] + third + 15 * 5;
     await open(mate, `/games/${game}/leaderboard`, '[data-testid=team-leaderboard]'); const board = await mate.getByTestId('team-leaderboard').innerText();
-    check('tavla har begge lagene, og ikke navnet til den som er slettet', `${/Ola/.test(board)} ${/Kari|Per/.test(board)} ${board.includes('Mona')}`, 'true true false'); await shot(mate, '5-tavla');
+    check('tavla har begge lagene, og ikke navnet til den som er slettet', `${/Deg og Slettet/.test(board)} ${/Kari og Per/.test(board)} ${board.includes('Mona')}`, 'true true false'); await shot(mate, '5-tavla');
     await open(mate, `/games/${game}/submit`, '[data-testid=submit-scorecard]'); const card = (await mate.locator('main').first().innerText()).replace(/\s+/g, ' ');
     check('leveringen har summen med hullene fra begge', (card.match(/Brutto totalt: (\d+)/) ?? [])[1] ?? 'ingen sum', sum); await shot(mate, '6-levering');
     await mate.getByTestId('submit-scorecard').click(); const mine = () => db.from('game_players').select('submitted_at').eq('game_id', game).eq('user_id', ola.id).single();
