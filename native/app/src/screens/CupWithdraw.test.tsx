@@ -1,7 +1,7 @@
 // #2752: bekreftelsen for trekk som skjerm (Type C). Tre varianter fra samme data.
 // Konsekvensene regnes på serveren; her låses hva hver variant sender og sier.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { AppCupWithdrawalView } from '../../../../lib/cup/appCupManageView';
 import type { ScreenProps } from '../navigation';
 import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
@@ -18,8 +18,12 @@ jest.mock('../data/cupManage', () => ({
 }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('@react-navigation/native', () => ({
-  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+  useFocusEffect: (callback: () => void) => {
+    mockFocus = callback;
+    require('react').useEffect(callback, [callback]);
+  },
 }));
+let mockFocus: () => void = () => {};
 
 let mockView: { ok: true; view: AppCupWithdrawalView } | { ok: false; reason: string };
 let mockAction: { ok: boolean; partial?: boolean; reason?: string } = { ok: true };
@@ -266,3 +270,15 @@ describe('køsperren (K11-2a)', () => {
   });
 });
 
+
+it('makkervalget står etter en feil og etter nytt fokus, og et urørt valg følger serveren', async () => {
+  mockView = { ok: true, view: asAdmin({ matches: [fourball(), { ...fourball(), gameId: 'fb2' }] }) };
+  mockAction = { ok: false, reason: 'withdraw_failed' };
+  await renderWithdraw('ola');
+  await fireEvent.press(await screen.findByTestId('cup-withdraw-choice-yes-fb'));
+  await fireEvent.press(screen.getByTestId('cup-withdraw-submit'));
+  mockView = { ok: true, view: asAdmin({ matches: [fourball(), { ...fourball(true), gameId: 'fb2' }] }) };
+  await act(async () => mockFocus());
+  await fireEvent.press(screen.getByTestId('cup-withdraw-submit'));
+  expect(data().withdrawCupPlayer.mock.calls.map(([, , sent]) => sent.playOnGameIds)).toEqual([['fb'], ['fb', 'fb2']]);
+});
