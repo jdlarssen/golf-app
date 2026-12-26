@@ -105,12 +105,15 @@ describe('avslutningen', () => {
         match('mangler', { status: 'active', allScorecardsSubmitted: false }),
         match('avledet', { status: 'active', sourceGameId: 'levert' }),
         match('ferdig', { status: 'finished' }),
+        // #3174: left open when its round was finished, so nobody else ends it.
+        match('gjenglemt', { status: 'active', sourceGameId: 'ferdig', allScorecardsSubmitted: true }),
         match('planlagt', { status: 'scheduled' }),
       ]),
     );
     expect(body.finish.activeMatches).toEqual([
       { gameId: 'levert', label: 'levert', side1: 'Ola', side2: 'Kari', blocksFinish: false },
       { gameId: 'mangler', label: 'mangler', side1: 'Ola', side2: 'Kari', blocksFinish: true },
+      { gameId: 'gjenglemt', label: 'gjenglemt', side1: 'Ola', side2: 'Kari', blocksFinish: false },
     ]);
   });
 

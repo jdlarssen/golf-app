@@ -92,17 +92,17 @@ export function computeSubmissionStatusByGame(
 
 /**
  * The games of a cup that are still being played and are ended on their own:
- * the hosts. A derived match follows its host. A built round's scorecard
+ * the hosts. A derived match follows its host, unless the host is no longer
+ * played and the match was left open: then it is ended here too (#3174). A built round's scorecard
  * (#3174) is the host of all its matches, so it stands here although it is no
  * match itself. The one-tap finish ends these, and both screens list them.
  */
 export function activeCupHosts<
-  T extends { sourceGameId?: string | null; status: string },
+  T extends { gameId: string; sourceGameId?: string | null; status: string },
 >(snapshot: {
   roundCards: readonly T[];
   leaderboard: { matches: readonly T[] };
 }): T[] {
-  return [...snapshot.roundCards, ...snapshot.leaderboard.matches].filter(
-    (game) => (game.sourceGameId ?? null) === null && game.status === 'active',
-  );
+  const active = [...snapshot.roundCards, ...snapshot.leaderboard.matches].filter((game) => game.status === 'active');
+  return active.filter((game) => !active.some((host) => host.gameId === game.sourceGameId));
 }

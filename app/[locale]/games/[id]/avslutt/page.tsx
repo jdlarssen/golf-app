@@ -25,7 +25,7 @@ import {
   type FlightPlayer,
   type OrganizerApprovalRow,
 } from '@/lib/games/flightScope';
-import { openRoundOf } from '@/lib/games/roundBundle';
+import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { localizeGameName } from '@/lib/games/autoGameName';
@@ -160,7 +160,7 @@ export default async function CreatorAvsluttPage({
   // branch, so a non-playing organiser got empty names in every list below.
   // The page is gated by requireAdminOrCreator above, and that gate is the
   // enforcement (same pattern as /spillere, #1542/#1586).
-  const { data: gamePlayers } = await getAdminClient()
+  const { data: ownRows } = await getAdminClient()
     .from('game_players')
     .select(
       'user_id, flight_number, submitted_at, submitted_by_user_id, marker_user_id, approved_at, withdrawn_at, users!game_players_user_id_fkey(name, nickname)',
@@ -181,6 +181,8 @@ export default async function CreatorAvsluttPage({
       }[]
     >();
 
+  const gamePlayers = await withRoundDeliveries(getAdminClient(), game, ownRows ?? []);
+
   const displayName = (gp: { users: { name: string | null; nickname: string | null } | null }) =>
     formatRevealName(gp.users?.name ?? '', gp.users?.nickname ?? null);
 
@@ -190,12 +192,12 @@ export default async function CreatorAvsluttPage({
   // sanctioned way out is the approval override on /spillere (#429), so the
   // wait state below links there instead of dead-ending.
   const { active, missing, unapproved } = splitFinishRoster(
-    gamePlayers ?? [],
+    gamePlayers,
     stampsFromRow,
     game.require_peer_approval,
   );
   const { anyCanApprove, ownCardRow, allOwnCardNoPeer } = unapprovedApprovalState(
-    gamePlayers ?? [],
+    gamePlayers,
     game.game_mode,
     role,
     unapproved.map((gp) => gp.user_id),
@@ -234,7 +236,9 @@ export default async function CreatorAvsluttPage({
   // Purreknappen (#1889). Uten den er «marker dem som trukket» eneste vei
   // videre herfra — en destruktiv handling som det ene alternativet. Begge
   // grenene under som viser manglende leveringer rendrer den.
-  const remindBlock = missing.length > 0 && (
+  // #3174: nobody can deliver on a round that is not being played, so a match
+  // that is still open has nobody to remind.
+  const remindBlock = missing.length > 0 && !game.source_game_id && (
     <RemindMissing
       gameId={gameId}
       remindAction={remindMissingPlayers.bind(null, gameId)}
