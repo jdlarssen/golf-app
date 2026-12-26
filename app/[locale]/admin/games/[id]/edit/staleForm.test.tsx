@@ -1,12 +1,13 @@
 import { Activity, useState, type ReactElement } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { findMount, readsByTable } from '@/tests/pageMount';
+import { StoredRound } from './StoredRound';
 import type { EditGamePlayerRow, EditGameRow } from '@/lib/games/editGameInitialValues';
 
 // Next keeps the last pages alive while they are hidden, with what the form held.
-// Both edit pages mount their form with a key of the stored values, so a round
-// that was changed meanwhile starts the form over.
+// Both edit pages mount their form in `StoredRound`, so a round that was changed
+// meanwhile starts the form over, and a new sign-up does not.
 
 type Values = { name: string; players: { user_id: string }[] };
 const { state, Form, Wizard } = vi.hoisted(() => {
@@ -14,10 +15,12 @@ const { state, Form, Wizard } = vi.hoisted(() => {
   const make = () =>
     function Stub({ initialValues }: { initialValues: Values }) {
       const [first] = useState(initialValues);
+      const [typed, setTyped] = useState('');
       return (
-        <output>
-          {first.name}: {first.players.map((p) => p.user_id).join(' ')}
-        </output>
+        <>
+          <button onClick={() => setTyped('Mine premier')}>Mine premier</button>
+          <output>{typed || `${first.name}: ${first.players.map((p) => p.user_id).join(' ')}`}</output>
+        </>
       );
     };
   return { state: { client: null as unknown, resume: null as unknown }, Form: make(), Wizard: make() };
@@ -103,11 +106,14 @@ describe.each([
     );
     state.resume = wizard ? { wizardData: { players: [] }, plan: { intent: 'solo', groupId: null }, playerRows: players } : null;
     const page = await Page({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
-    return (await findMount(page, wizard ? Wizard : Form, 'EditGameFormBody')) as ReactElement;
+    const mount = await findMount(page, StoredRound, 'EditGameFormBody');
+    expect((mount!.props.children as ReactElement).type).toBe(wizard ? Wizard : Form);
+    return mount as ReactElement;
   }
 
-  function leaveAndReturn(before: ReactElement, after: ReactElement) {
+  function leaveAndReturn(before: ReactElement, after: ReactElement, typed?: string) {
     const { rerender } = render(<Activity mode="visible">{before}</Activity>);
+    if (typed) fireEvent.click(screen.getByRole('button', { name: typed }));
     rerender(<Activity mode="hidden">{before}</Activity>);
     rerender(<Activity mode="hidden">{after}</Activity>);
     rerender(<Activity mode="visible">{after}</Activity>);
@@ -122,12 +128,32 @@ describe.each([
     expect(shown).toBe('Lørdagsrunden: kari ola');
   });
 
-  it.each(FORMS)('%s has the player who signed up', async (_what, game, wizard) => {
-    const shown = leaveAndReturn(
-      await mounted(game, OLA_KARI, wizard),
-      await mounted(game, [...OLA_KARI, seat('nina')], wizard),
-    );
-    expect(shown).toBe('Kveldsrunden: kari ola nina');
+  it.each(FORMS)('%s keeps what was typed when a player signs up', async (_what, game, wizard) => {
+    const before = await mounted(game, OLA_KARI, wizard);
+    const after = await mounted(game, [seat('nina'), ...OLA_KARI], wizard);
+    expect(leaveAndReturn(before, after, 'Mine premier')).toBe('Mine premier');
+  });
+
+  it.each([
+    ['a player who left', [seat('kari')], 'kari'],
+    ['a new team', [seat('kari'), { ...seat('ola'), team_number: 2 }], 'kari ola'],
+    ['a new flight', [seat('kari'), { ...seat('ola'), flight_number: 2 }], 'kari ola'],
+    ['another tee for a player', [seat('kari'), { ...seat('ola'), tee_box_id: 'red' }], 'kari ola'],
+    ['a new sign-up and a new team', [seat('kari'), { ...seat('ola'), team_number: 2 }, seat('nina')], 'kari ola nina'],
+  ])('%s starts the form over', async (_what, players, shown) => {
+    const before = await mounted({}, OLA_KARI, false);
+    const after = await mounted({}, players, false);
+    expect(leaveAndReturn(before, after, 'Mine premier')).toBe(`Kveldsrunden: ${shown}`);
+  });
+
+  it('a player who signed up, and then got a team while the form was open again', async () => {
+    const NINA = [...OLA_KARI, seat('nina')];
+    const { rerender } = render(await mounted({}, OLA_KARI, false));
+    rerender(await mounted({ name: 'Lørdagsrunden' }, NINA, false));
+    fireEvent.click(screen.getByRole('button', { name: 'Mine premier' }));
+    expect(screen.getByRole('status').textContent).toBe('Mine premier');
+    rerender(await mounted({ name: 'Lørdagsrunden' }, [...OLA_KARI, { ...seat('nina'), team_number: 2 }], false));
+    expect(screen.getByRole('status').textContent).toBe('Lørdagsrunden: kari ola nina');
   });
 
   it.each(FORMS)('%s stands when the same players come in another order', async (_what, game, wizard) => {
