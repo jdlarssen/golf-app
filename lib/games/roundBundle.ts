@@ -132,7 +132,7 @@ export async function openRoundOf(
   return data?.status === 'active' ? game.source_game_id : null;
 }
 
-async function roundIsPlanned(admin: SupabaseClient<Database>, roundId: string | null | undefined): Promise<boolean> {
+export async function roundIsPlanned(admin: SupabaseClient<Database>, roundId: string | null | undefined): Promise<boolean> {
   if (!roundId) return false;
   const { data, error } = await admin.from('games').select('status').eq('id', roundId).maybeSingle();
   if (error) throw error;

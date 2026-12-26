@@ -118,6 +118,7 @@ const START_REASON_MAP = {
   decided_by_withdrawal: 'decided_by_withdrawal',
   // #2214: a match in a finished cup never starts.
   cup_finished: 'cup_finished',
+  waits_for_round: 'waits_for_round',
   unassigned_teams: 'unassigned_teams',
   uneven_teams: 'uneven_teams',
   unassigned_flights: 'unassigned_flights',

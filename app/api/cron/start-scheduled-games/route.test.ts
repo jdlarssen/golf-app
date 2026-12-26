@@ -81,6 +81,7 @@ import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import { startDerivedGames } from '@/lib/games/syncDerivedGamesStatus';
 import { maybeNotifyAutoStartBlocked } from '@/lib/notifications/autoStartBlocked';
 import { notifyPlayersGameStarted } from '@/lib/notifications/events';
+import { maybeNotifyAutoStartBlocked } from '@/lib/notifications/autoStartBlocked';
 import { POST } from './route';
 
 const startScheduledGameMock = vi.mocked(startScheduledGame);
@@ -230,5 +231,15 @@ describe('POST /api/cron/start-scheduled-games', () => {
 
     expect(notifyStartedMock).toHaveBeenCalledTimes(1);
     expect(notifyStartedMock.mock.calls[0][1].id).toBe('g1');
+  });
+
+  it('en match venter på runden sin (#3174): ingen start og ingen melding til arrangøren', async () => {
+    dueReturnsMock.mockResolvedValue({ data: [dueGame({ id: 'g-match', tournament_id: 'cup-1', source_game_id: 'g-back' })], error: null });
+    startScheduledGameMock.mockResolvedValue({ ok: false, reason: 'waits_for_round' });
+
+    await expect((await POST(cronRequest())).json()).resolves.toMatchObject({ started: [], blocked: [{ id: 'g-match', reason: 'waits_for_round' }] });
+
+    expect(maybeNotifyAutoStartBlocked).not.toHaveBeenCalled();
+    expect(startDerivedGamesMock).not.toHaveBeenCalled();
   });
 });
