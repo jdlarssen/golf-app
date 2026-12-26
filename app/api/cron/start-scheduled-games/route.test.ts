@@ -276,6 +276,21 @@ describe('POST /api/cron/start-scheduled-games', () => {
     });
   });
 
+  it('spillerne får beskjed om runden som startet, før arrangøren om den som ikke gjorde det', async () => {
+    // «Runden er i gang» sendes bare i dette minuttet; det andre prøves igjen i neste.
+    const info = vi.spyOn(console, 'log').mockImplementation(() => {});
+    rosters.set('g2', [{ user_id: 'p2' }]);
+    dueReturnsMock.mockResolvedValue({ data: [dueGame({ id: 'g1' }), dueGame({ id: 'g2' })], error: null });
+    startScheduledGameMock
+      .mockResolvedValueOnce({ ok: false, reason: 'no_players' })
+      .mockResolvedValueOnce({ ok: true, started: true });
+
+    await POST(cronRequest());
+
+    expect(notifyStartedMock.mock.invocationCallOrder[0]).toBeLessThan(blockedNoticeMock.mock.invocationCallOrder[0]!);
+    info.mockRestore();
+  });
+
   it('kast midt i løkka varsler fortsatt spillene som rakk å starte (finally)', async () => {
     rosters.set('g1', [{ user_id: 'p1' }]);
     rosters.set('g2', [{ user_id: 'p2' }]);

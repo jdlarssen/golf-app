@@ -219,6 +219,19 @@ describe('a shot is told once', () => {
     expect(await finish()).toEqual([]);
   });
 
+  it('Nils got the hole-in-one as one of everyone, then became a friend: he does not hear it again', async () => {
+    friends = [];
+    setStrokes({ 4: 1 });
+    expect((await finish()).map((n) => [n.to, n.kind])).toEqual([
+      [OLA, 'achievement_unlocked'],
+      [KARI, 'rare_shot_shared'],
+      [NILS, 'rare_shot_shared'],
+    ]);
+    friends = [NILS];
+
+    expect(await finish()).toEqual([]);
+  });
+
   it('Per turns out to have the same eagle on the same hole: that one is told too', async () => {
     tables.game_players.push({ game_id: GAME, user_id: PER, tee_gender: 'mens', withdrawn_at: null });
     setStrokes({ 4: 3 });
