@@ -106,6 +106,13 @@ export async function finishTournamentCore(
   // ferske stillingen (match-poeng teller kun for `finished` kamper).
   const finalSnapshot = await getCupSnapshot(id, unknownLabel);
   if (!finalSnapshot) return { ok: false, error: 'not_found' };
+  // #3174: a round ends its matches best-effort. One still open has no points
+  // yet, so the winner waits. The next try ends it on its own.
+  const stillOpen = activeCupHosts(finalSnapshot);
+  if (stillOpen.length > 0) {
+    console.error('[cup] finishTournament matches still open', { id, gameIds: stillOpen.map((m) => m.gameId) });
+    return { ok: false, error: 'match_finish_failed' };
+  }
   const finalLeaderboard = finalSnapshot.leaderboard;
   const finalTournament = finalSnapshot.tournament;
 
