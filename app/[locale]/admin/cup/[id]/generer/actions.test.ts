@@ -90,6 +90,7 @@ let adminMemberIds: string[] = [];
 // The cup's list. Everyone in the matches stands on it, unless a test says otherwise.
 let adminParticipantIds: string[] = [];
 let adminParticipantsError: unknown = null;
+let adminMembersError: unknown = null;
 let adminCupCreatedBy: string | null = null;
 let adminUserRows: AdminUserRow[] = DEFAULT_USER_ROWS;
 // #1718: lesefeilen på profilene skal stoppe genereringen. Mutabel så én test
@@ -179,8 +180,8 @@ vi.mock('@/lib/supabase/admin', () => ({
         return {
           select: () => ({
             eq: async () => ({
-              data: adminMemberIds.map((id) => ({ user_id: id })),
-              error: null,
+              data: adminMembersError ? null : adminMemberIds.map((id) => ({ user_id: id })),
+              error: adminMembersError,
             }),
           }),
         };
@@ -295,6 +296,7 @@ beforeEach(() => {
   adminMemberIds = [];
   adminParticipantIds = DEFAULT_USER_ROWS.map((u) => u.id);
   adminParticipantsError = null;
+  adminMembersError = null;
   adminCupCreatedBy = null;
   adminPendingLineupRows = [];
   adminPendingLineupError = null;
@@ -628,6 +630,23 @@ describe('createCupMatchesFromPlan — klubb-cup (#524)', () => {
         (c) => c.table === 'games' && c.method === 'insert',
       ),
     ).toBe(false);
+  });
+});
+
+describe('createCupMatchesFromPlan — the club cannot be read', () => {
+  it('insert_failed, nothing written: the players are not to blame', async () => {
+    adminCupGroupId = 'club-1';
+    adminMembersError = { message: 'boom' };
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null },
+      { data: { ...draftCup, group_id: 'club-1' }, error: null },
+      planResult(),
+      teeResult(),
+    ]);
+    setUser('admin-1');
+    const { createCupMatchesFromPlan } = await import('./actions');
+    expect(await createCupMatchesFromPlan(baseInput())).toEqual({ error: 'insert_failed' });
+    expect(supabaseMock.__fromCalls.some((c) => c.method === 'insert')).toBe(false);
   });
 });
 
