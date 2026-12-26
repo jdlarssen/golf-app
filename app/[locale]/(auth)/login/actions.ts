@@ -145,7 +145,7 @@ export async function sendCode(formData: FormData) {
 function verifyErrorCode(error: { message?: string; code?: string; status?: number }): string {
   // «Wrong code» only when Supabase has checked the code and refused it.
   // Its limit per IP refills all the time (guides/auth/rate-limits).
-  if (error.code === 'over_request_rate_limit') return 'verify_rate_limited';
+  if (error.code === 'over_request_rate_limit' || error.status === 429) return 'verify_rate_limited';
   if (error.status === 0 || (error.status ?? 0) >= 500) return 'unknown';
   return error.message?.toLowerCase().includes('expired') ? 'code_expired' : 'code_invalid';
 }
