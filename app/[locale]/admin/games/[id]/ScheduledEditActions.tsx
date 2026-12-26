@@ -48,7 +48,9 @@ export async function ScheduledEditActions({
             ? 'match_left_behind_blocked'
             : 'match_left_behind'
           : roundDecided
-            ? 'match_round_decided'
+            ? blockReason
+              ? 'match_round_decided_blocked'
+              : 'match_round_decided'
             : (lock ?? (hasMatches ? 'bundle_host_locked' : null));
   return (
     <>
