@@ -1,5 +1,6 @@
 import 'server-only';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
 
@@ -58,7 +59,8 @@ export type DeleteAccountResult =
  *
  * Sperren treffer kun den som ARRANGERER noe uavsluttet: `created_by` på et
  * spill som er i gang eller planlagt (draft teller ikke — det er ikke satt i
- * gang), eller på en cup/liga som ikke er avsluttet. `created_by` er én
+ * gang), eller på en cup/liga som ikke er avsluttet. Unntaket er en planlagt
+ * match i en avsluttet cup: den kan aldri startes (#3041). `created_by` er én
  * person og det finnes ingen med-arrangør-rolle, så arrangøren er alltid den
  * eneste som kan avslutte — en anonymisert arrangør ville etterlatt
  * turneringen uten styring (auto-start-cron ville f.eks. varslet en konto
@@ -115,10 +117,9 @@ export async function getDeleteBlockReason(
   const [games, cups, leagues, soleClubOwner] = await Promise.all([
     admin
       .from('games')
-      .select('id')
+      .select('id, status, tournament:tournaments(status)')
       .eq('created_by', userId)
-      .in('status', ['active', 'scheduled'])
-      .limit(1),
+      .in('status', ['active', 'scheduled']),
     admin
       .from('tournaments')
       .select('id')
@@ -152,8 +153,14 @@ export async function getDeleteBlockReason(
     return 'check_failed';
   }
 
+  // #3041: en planlagt match i en avsluttet cup kan aldri startes, så den er
+  // ikke noe arrangøren kan avslutte. Et spill i gang teller alltid. Ingen
+  // `limit` på spørringen: matchen kunne ellers skjult en runde som teller.
+  const hasOpenGame = (games.data ?? []).some(
+    (game) => game.status === 'active' || !finishedCupBlocksPlay(game.tournament?.status),
+  );
   const organisesSomethingOpen =
-    (games.data?.length ?? 0) > 0 ||
+    hasOpenGame ||
     (cups.data?.length ?? 0) > 0 ||
     (leagues.data?.length ?? 0) > 0;
   if (organisesSomethingOpen) return 'active_engagements';

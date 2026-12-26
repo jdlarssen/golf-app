@@ -377,13 +377,52 @@ describe('getDeleteBlockReason', () => {
       async (status) => {
         state.tables = {
           users: livingUser,
-          games: { data: [{ id: `g-${status}` }] },
+          games: { data: [{ id: `g-${status}`, status, tournament: null }] },
           tournaments: { data: [] },
           leagues: { data: [] },
         };
         expect(await getDeleteBlockReason(USER_ID)).toBe('active_engagements');
       },
     );
+
+    // #3041: a planned match in a finished cup can never start
+    // (`finishedCupBlocksPlay`), so it must not hold the account forever.
+    describe('a match in a cup', () => {
+      const match = (id: string, status: string, cup: string | null) => ({
+        id,
+        status,
+        tournament: cup === null ? null : { status: cup },
+      });
+      const outcomeFor = (games: unknown[]) => {
+        state.tables = {
+          users: livingUser,
+          games: { data: games },
+          tournaments: { data: [] },
+          leagues: { data: [] },
+        };
+        return getDeleteBlockReason(USER_ID);
+      };
+
+      it('passes when the only open match is planned in a finished cup', async () => {
+        expect(await outcomeFor([match('m1', 'scheduled', 'finished')])).toBeNull();
+      });
+
+      it('still blocks when an ordinary planned round comes after that match', async () => {
+        expect(
+          await outcomeFor([match('m1', 'scheduled', 'finished'), match('g1', 'scheduled', null)]),
+        ).toBe('active_engagements');
+        // A limit would let the finished cup's match hide the other round.
+        expect(filtersFor('games').map((f) => f.method)).not.toContain('limit');
+      });
+
+      it('blocks for a planned match in a cup that is still on', async () => {
+        expect(await outcomeFor([match('m1', 'scheduled', 'active')])).toBe('active_engagements');
+      });
+
+      it('blocks for an active match, also in a finished cup', async () => {
+        expect(await outcomeFor([match('m1', 'active', 'finished')])).toBe('active_engagements');
+      });
+    });
 
     it('blocks the creator of an unfinished cup', async () => {
       state.tables = {
