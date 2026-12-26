@@ -72,11 +72,11 @@ export function computeResultSummaries(
 
     // --- Byttelag (#3209): plass til dem som ikke har trukket seg --------------
     case 'mixed_round': {
-      emitPlacements(
-        map,
-        result.players.flatMap(({ userId, rank }) => (rank === null ? [] : [{ userId, rank }])),
-        false,
+      const placed = result.players.flatMap(({ userId, rank, points }) =>
+        rank === null ? [] : [{ userId, rank, points }],
       );
+      // Har ingen av dem poeng, deler alle førsteplassen, og ingen har vunnet.
+      if (placed.some((p) => p.points > 0)) emitPlacements(map, placed, false);
       break;
     }
 

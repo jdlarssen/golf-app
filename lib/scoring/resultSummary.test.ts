@@ -301,6 +301,14 @@ describe('computeResultSummaries', () => {
     expect(summaries.has('a')).toBe(false);
   });
 
+  it('Byttelag der ingen fikk poeng → ingen plass, så ingen får «Du vant» (#3209)', () => {
+    expect(computeResultSummaries(mixedRoundResult({ through: 0 })).size).toBe(0);
+    // Den ene med poeng har trukket seg: de tre andre deler ingen førsteplass.
+    const result = mixedRoundResult({ withdrawn: ['a'] });
+    const players = result.players.map((p) => ({ ...p, points: p.userId === 'a' ? 1 : 0 }));
+    expect(computeResultSummaries({ ...result, players }).size).toBe(0);
+  });
+
   it('minicup → placement for de avgjorte plassene, ingenting for de åpne (#3199)', () => {
     const summaries = computeResultSummaries({
       kind: 'mini_cup',

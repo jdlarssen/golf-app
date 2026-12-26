@@ -395,13 +395,14 @@ export function buildShareCardData(opts: {
     }
 
     case 'mixed_round': {
-      // A withdrawn player has no place, so no line on the card (#3209).
+      // Always four players, so the card has room for all. A withdrawn player has
+      // no place, so no line (#3209).
       const rows: IndividualCompetitor[] = result.players.flatMap((p) =>
         p.rank === null
           ? []
           : [{ userIds: [p.userId], rank: p.rank, score: { kind: 'points', value: p.points } }],
       );
-      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames);
+      return buildPlacementModel('placement', rows, nameByUserId, sharerId, sideTournaments, playerFallback, withUserIds, leagueFlight, teamNames, true);
     }
 
     // -----------------------------------------------------------------------
@@ -456,7 +457,8 @@ type IndividualCompetitor = {
 /**
  * Builds the placement/skins band model from a flat list of competitors.
  * Sorts by rank ascending, secondary by resolved display name for stability on ties.
- * Takes the top 3 for the podium, or every row in a league flight (#2850).
+ * Takes the top 3 for the podium, or every row in a league flight (#2850) and in
+ * Byttelag (#3209). The card draws the rows it gets, so this is the one cut.
  * Computes sharerStrip when applicable.
  */
 function buildPlacementModel(
@@ -469,6 +471,7 @@ function buildPlacementModel(
   withUserIds: boolean,
   leagueFlight: boolean,
   teamNames: TeamNames,
+  mixedRound = false,
 ): ShareCardModel {
   // Sort: rank ascending, then name ascending for stable tie ordering
   const sorted = [...competitors].sort((a, b) => {
@@ -497,11 +500,14 @@ function buildPlacementModel(
 
   // A league flight has no place (#2850), so nobody is cut at three: the card
   // and the round report list every player in the flight.
-  const podium = leagueFlight ? allRows : allRows.slice(0, 3);
+  const podium = leagueFlight || mixedRound ? allRows : allRows.slice(0, 3);
   // A skins round where nobody took a skin has no winner, even though the
-  // whole field shares rank 1: plain rows, no gold on «0 skins».
+  // whole field shares rank 1: plain rows, no gold on «0 skins». The same goes for
+  // a round of Byttelag where nobody won a point.
+  const first = podium[0]?.score;
   const nobodyWon =
-    band === 'skins' && podium[0]?.score.kind === 'skins' && podium[0].score.value === 0;
+    (band === 'skins' && first?.kind === 'skins' && first.value === 0) ||
+    (mixedRound && first?.kind === 'points' && first.value === 0);
   // Every row sharing first place, also past the third: four tied on 38 are four
   // winners, even though the podium shows three rows.
   const winners = nobodyWon ? [] : allRows.filter((r) => r.rank === allRows[0].rank);

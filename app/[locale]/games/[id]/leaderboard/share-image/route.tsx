@@ -328,7 +328,6 @@ export async function GET(
     // `knockoutKicker` always gives one line.
     kicker: cupBall ? undefined : kicker,
     meta,
-    unplaced,
   });
 
   return new ImageResponse(

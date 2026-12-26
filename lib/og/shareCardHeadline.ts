@@ -122,12 +122,15 @@ export function resultWords(score: ShareCardScore, t: ShareResultT): { text: str
   }
 }
 
-/** The number in a row: just the figure, locale-neutral («38», «−4», «6»). */
-export function scoreFigure(score: ShareCardScore): string {
+/**
+ * The number in a row: just the figure («38», «−4», «6»). `format` writes it the
+ * way the language does, for the points that can be a half (#3209).
+ */
+export function scoreFigure(score: ShareCardScore, format: (abs: number) => string = String): string {
   switch (score.kind) {
     case 'points':
     case 'skins':
-      return signedCount(score.value, String);
+      return signedCount(score.value, format);
     case 'vsPar':
       return score.label; // −2 / E / +3
   }

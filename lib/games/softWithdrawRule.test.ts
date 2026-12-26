@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { cardModeOf } from '@/lib/scoring/modes/types';
-import { finishWithdrawalOffered, removalLockedCode, softWithdrawOpen } from './softWithdrawRule';
+import { finishWithdrawalOffered, removalLockedCode, softWithdrawOpen, undoWithdrawOpen } from './softWithdrawRule';
 
 /** Type A (#2752): when a withdrawal can be undone. The server and both buttons read this. */
 describe('softWithdrawOpen', () => {
@@ -42,6 +42,22 @@ describe('finishWithdrawalOffered', () => {
     ['singles_matchplay', 'cup-1', false],
   ] as const)('%s, cup %s: %s', (mode, tournamentId, offered) => {
     expect(finishWithdrawalOffered({ tournamentId, mode })).toBe(offered);
+  });
+});
+
+describe('undoWithdrawOpen (#3209)', () => {
+  it.each([
+    ['mixed_round', 'active', 1, true],
+    ['mixed_round', 'active', 4, true],
+    ['mixed_round', 'active', null, false],
+    ['mixed_round', 'active', 5, false],
+    ['mixed_round', 'finished', 1, false],
+    // No other format asks about the seat.
+    ['best_ball', 'active', null, true],
+    ['solo_strokeplay', 'active', null, true],
+    ['wolf', 'active', 1, false],
+  ] as const)('%s, %s, seat %s → %s', (mode, status, seat, open) => {
+    expect(undoWithdrawOpen({ status, mode, seat })).toBe(open);
   });
 });
 
