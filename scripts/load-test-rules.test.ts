@@ -3,7 +3,7 @@ import { request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PROD_SUPABASE_REF, STAGING_SUPABASE_REF } from '../lib/supabaseTarget';
-import { diskOf, enduranceMinutes, startMeter, stopReason, targetOf, type Call } from './load-test-rules';
+import { diskOf, enduranceMinutes, pageIsWhole, startMeter, stopReason, targetOf, type Call } from './load-test-rules';
 
 const STAGING = `${STAGING_SUPABASE_REF}.supabase.co`;
 const REFUSED = [
@@ -71,11 +71,15 @@ describe('the disk', () => {
     expect(diskOf(text)).toEqual({ mb: 8, ops: 100 });
     expect(diskOf('node_load1 0.5')).toBeNull();
   });
-  it('lasts for ever under the steady limits, 30 minutes at the top, and the tightest limit counts', () => {
-    expect(enduranceMinutes(5, 250)).toBe(Infinity);
-    expect(enduranceMinutes(261, 0)).toBe(30);
-    expect(enduranceMinutes(0, 11_800)).toBe(30);
-    expect(enduranceMinutes(133, 11_800)).toBe(30);
-    expect(enduranceMinutes(133, 250)).toBe(60);
+  it('lasts for ever under the steady limits, and 30 minutes at the top', () => {
+    expect(enduranceMinutes({ ops: 250, mb: 5 })).toEqual({ ops: Infinity, mb: Infinity });
+    expect(enduranceMinutes({ ops: 11_800, mb: 133 })).toEqual({ ops: 30, mb: 60 });
   });
+});
+
+it('a page that failed or redirected after it answered 200 is not whole', () => {
+  expect(pageIsWhole('<main>Runden</main><template data-dgst="BAILOUT_TO_CLIENT_SIDE_RENDERING"></template>')).toBe(true);
+  expect(pageIsWhole('<template data-dgst="123456"></template>')).toBe(false);
+  expect(pageIsWhole('<template data-dgst="NEXT_REDIRECT;replace;/login;307;"></template>')).toBe(false);
+  expect(pageIsWhole('<meta id="__next-page-redirect" http-equiv="refresh">')).toBe(false);
 });

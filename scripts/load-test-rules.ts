@@ -73,10 +73,18 @@ export function diskOf(metrics: string): Disk | null {
 }
 
 /**
- * An estimate: how long the disk keeps this up from a full budget. The plan holds 5 MB
- * and 250 operations a second for ever, and 261 MB and 11 800 for 30 minutes a day.
+ * An estimate: how many minutes the disk keeps this up from a full budget. The plan
+ * holds 250 operations and 5 MB a second for ever, and 11 800 and 261 for 30 minutes a day.
  */
-export function enduranceMinutes(mbPerSecond: number, opsPerSecond: number): number {
-  const last = (use: number, steady: number, top: number) => (use <= steady ? Infinity : (30 * (top - steady)) / (use - steady));
-  return Math.min(last(mbPerSecond, 5, 261), last(opsPerSecond, 250, 11_800));
+export function enduranceMinutes(use: Disk): Disk {
+  const last = (rate: number, steady: number, top: number) => (rate <= steady ? Infinity : (30 * (top - steady)) / (rate - steady));
+  return { ops: last(use.ops, 250, 11_800), mb: last(use.mb, 5, 261) };
+}
+
+/**
+ * Whether a page came through. Next answers 200 before the page is read, so a failed
+ * read or a redirect shows only as a mark in the HTML.
+ */
+export function pageIsWhole(html: string): boolean {
+  return !/data-dgst="(?!BAILOUT_TO_CLIENT_SIDE_RENDERING)|id="__next-page-redirect"/.test(html);
 }
