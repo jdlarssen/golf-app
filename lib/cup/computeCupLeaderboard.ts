@@ -26,6 +26,8 @@ export type CupMatchInput = {
   matchLabel: string | null;
   team1PlayerName: string;
   team2PlayerName: string;
+  /** #3174: `matchSides`, for the lists that name a match to whoever finishes it. */
+  sides?: [string, string] | null;
   /**
    * Game-mode for matchen. Brukes av cup-UI for å velge mellom spiller-fokusert
    * («3&2 til Per») og lag-fokusert («3&2 til Lag Skog») result-tekst. Singles

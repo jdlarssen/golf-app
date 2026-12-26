@@ -156,6 +156,15 @@ describe('matchene som følger med, og de som aldri startet', () => {
   it('cupen sier hvilke som ikke gir poeng: ikke dem et trekk har avgjort', () => {
     expect(finish.unstarted).toEqual(['Singel 3', 'Singel 6']);
   });
+
+  it('to med samme navn: spillerne sier hvem', () => {
+    const singel = (gameId: string, sides: [string, string]) =>
+      match(gameId, { matchLabel: 'Singel', status: 'scheduled', sourceGameId: 'Gruppe 1', sides });
+    const both = [singel('a', ['Kari', 'Per']), singel('b', ['Selma', 'Nina'])];
+    const body = view(snapshot('active', both, [], [], [match('Gruppe 1', { status: 'active' })]));
+    expect(body.finish.unstarted).toEqual(['Kari mot Per · Singel', 'Selma mot Nina · Singel']);
+    expect(body.finish.activeMatches[0]!.matchesOnIt!.neverStarted).toEqual(body.finish.unstarted);
+  });
 });
 
 describe('det kampene har meldt inn (#2283)', () => {

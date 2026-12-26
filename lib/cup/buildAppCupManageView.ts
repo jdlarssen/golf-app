@@ -4,6 +4,7 @@ import { cupMatchStatusKey, cupMatchStatusValues } from './cupMatchStatusLabel';
 import { remainingPartnerName } from './cupSoloPartner';
 import { cupProgress } from './cupRoomRows';
 import { withOtherGroup } from './otherGroups';
+import { matchTitle } from './cupRoster';
 import { isNotStartedCupMatch, isOpenForWithdrawal, losesItsPointsAtFinish } from './cupWithdrawalOutcome';
 import { activeCupHosts, matchBlocksOneTapFinish } from './matchSubmissionStatus';
 import { undecidedMatches } from './undecidedMatches';
@@ -13,6 +14,13 @@ import type { CupSwapCandidate } from './cupSwapCandidates';
 import type { CupSnapshot } from './getCupSnapshot';
 
 type Match = CupSnapshot['leaderboard']['matches'][number];
+
+/** `cup.manage.mot`. The app has Norwegian text only. */
+const VERSUS = 'mot';
+
+/** The matches that give no points when it is finished now, as the app names them. */
+const losingPoints = (matches: readonly Match[]) =>
+  matches.filter(losesItsPointsAtFinish).map((match) => matchTitle(match.matchLabel, match.sides, VERSUS));
 
 function hasWithdrawal(match: Match): boolean {
   return match.withdrawal != null || match.soloPlayOn != null;
@@ -26,7 +34,7 @@ function bundleOf(matches: readonly Match[], match: Match): Match[] {
 /** What the organiser must know about the matches before the round is finished (#3174). */
 function matchesOnIt(matches: readonly Match[]): Pick<AppCupFinishMatch, 'matchesOnIt'> {
   const playing = matches.filter((match) => match.status === 'active').length;
-  const neverStarted = matches.filter(losesItsPointsAtFinish).map((match) => match.matchLabel);
+  const neverStarted = losingPoints(matches);
   return playing + neverStarted.length > 0 ? { matchesOnIt: { playing, neverStarted } } : {};
 }
 
@@ -34,7 +42,7 @@ function matchesOnIt(matches: readonly Match[]): Pick<AppCupFinishMatch, 'matche
 function undecidedOn(matches: readonly Match[], gameId: string): Pick<AppCupFinishMatch, 'undecided'> {
   const undecided = undecidedMatches(
     matches.filter((match) => match.gameId === gameId || match.sourceGameId === gameId),
-    { all: true },
+    { all: true, versus: VERSUS },
   );
   return undecided.length > 0 ? { undecided } : {};
 }
@@ -177,8 +185,8 @@ export function buildAppCupManageView(
         ...matchesOnIt(leaderboard.matches.filter((other) => other.sourceGameId === match.gameId)),
         ...undecidedOn(leaderboard.matches, match.gameId),
       })),
-      unstarted: leaderboard.matches.filter(losesItsPointsAtFinish).map((match) => match.matchLabel),
-      undecided: undecidedMatches(leaderboard.matches, { all: true }),
+      unstarted: losingPoints(leaderboard.matches),
+      undecided: undecidedMatches(leaderboard.matches, { all: true, versus: VERSUS }),
     },
   };
 }
