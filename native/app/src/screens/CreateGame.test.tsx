@@ -1952,7 +1952,7 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
         await fireEvent.press(screen.getByTestId('create-publish'));
         await waitFor(() => expect(publishGameMock).toHaveBeenCalled());
         const { sideLdCount, prizes } = publishGameMock.mock.calls.at(-1)![0];
-        expect([sideLdCount, prizes.ld_1.description]).toEqual([1, 'Ny driver']);
+        expect([sideLdCount, prizes?.ld_1.description]).toEqual([1, 'Ny driver']);
         publishGameMock.mockClear();
       });
 
