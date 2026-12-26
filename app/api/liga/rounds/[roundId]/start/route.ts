@@ -70,6 +70,7 @@ const REFUSAL_STATUS: Record<LeagueStartRefusal, 404 | 409 | 500> = {
   start_no_players: 409,
   start_pending_players: 409,
   start_incomplete_sides: 409,
+  start_player_outside_matches: 409,
   start_unassigned_teams: 409,
   start_uneven_teams: 409,
   start_unassigned_flights: 409,

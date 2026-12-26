@@ -88,6 +88,7 @@ const CORE_REASONS: Record<CoreReason, true> = {
   no_players: true,
   pending_players: true,
   incomplete_sides: true,
+  player_outside_matches: true,
   decided_by_withdrawal: true,
   cup_finished: true,
   unassigned_teams: true,

@@ -21,6 +21,7 @@ vi.mock('@/lib/admin/auth', () => ({
 
 import DeskPage from './page';
 import { InviteToGameSection } from './InviteToGameSection';
+import { LagSeksjon } from './LagSeksjon';
 import { NeedsYouList } from './_pult/NeedsYouList';
 import { StartScheduledGameButton } from './StartScheduledGameButton';
 import FinishPage from './avslutt/page';
@@ -95,7 +96,7 @@ describe('the pages of a match that reads another round', () => {
   it.each([
     ['the host two matches read', false, [{ id: 'm1' }, { id: 'm2' }]],
     ['a cup match nobody reads', true, []],
-  ])('the desk of %s, before the start: «Inviter spillere» %s', async (_what, invites, matches) => {
+  ])('the desk of %s, before the start: «Inviter spillere» and the teams %s', async (_what, invites, matches) => {
     const game = {
       id: 'host-1', name: 'Best ball', status: 'scheduled', created_at: '2026-12-25T10:00:00Z', source_game_id: null, is_round_card: false,
       tournament_id: 'cup-1', game_mode: 'best_ball', mode_config: { kind: 'best_ball', team_size: 2, teams_count: 2 },
@@ -111,6 +112,7 @@ describe('the pages of a match that reads another round', () => {
     const sections = elements(page).find((el) => typeof el.type === 'function' && el.type.name === 'PlayersSections');
     const body = await (sections?.type as (props: unknown) => Promise<ReactNode>)(sections?.props);
     expect(elements(body).some((el) => el.type === InviteToGameSection)).toBe(invites);
+    expect(elements(body).some((el) => el.type === LagSeksjon)).toBe(invites);
   });
 
   // As the server (`waitsForItsRound`): a match the start of the round did not

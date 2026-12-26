@@ -414,6 +414,8 @@ export function describeStartRefusal(refusal: StartRoundRefusal): string {
       return 'Noen på spillerlista har ikke fullført registreringen ennå. De må logge inn og fylle inn navn + HCP før spillet kan startes.';
     case 'incomplete_sides':
       return 'En eller begge sider mangler spillere. Alle spillere må ha en side og begge sider må være fulltallige før spillet kan startes.';
+    case 'player_outside_matches':
+      return 'Noen på runden er ikke med i noen av matchene. Fjern dem fra spillerlista før du starter runden.';
     case 'decided_by_withdrawal':
       return 'Kampen er allerede avgjort uten spill — noen trakk seg. Kan ikke startes.';
     // #2214: en avsluttet cup står fast, så kampen starter aldri.
