@@ -1655,6 +1655,7 @@ describe('Scorecard', () => {
 
     alert.mockRestore();
   });
+});
 
 // #3199: resten av varselet er dekket i `FinalsChangedNotice.test.tsx`.
 it('scorekortet sier fra når en retting har byttet finalistene', async () => {
