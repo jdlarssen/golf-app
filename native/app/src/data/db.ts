@@ -736,12 +736,13 @@ export async function deleteCacheEntry(
   await db.runAsync('DELETE FROM cache_entries WHERE key = $key;', { $key: key });
 }
 
+/** Konfliktene i runden, og slag fra andre runder som kom etter at laget hadde levert. */
 export async function listConflictsForGame(
   db: SQLite.SQLiteDatabase,
   gameId: string,
 ): Promise<ConflictRecord[]> {
   const rows = await db.getAllAsync<ConflictRow>(
-    'SELECT * FROM conflicts WHERE game_id = $game_id ORDER BY resolved_at DESC;',
+    'SELECT * FROM conflicts WHERE game_id = $game_id OR team_delivered = 1 ORDER BY resolved_at DESC;',
     { $game_id: gameId },
   );
   return rows.map(toConflictRecord);
