@@ -62,6 +62,7 @@ describe('ordlyden er nettets', () => {
     ['withdrawPending', web.withdraw.withdrawPending],
     ['cancelButton', web.withdraw.cancelButton],
     ['selfNote', web.withdraw.selfNote],
+    ['sharedRoundNote', web.withdraw.sharedRoundNote],
     ['undoHeading', web.withdraw.undoHeading],
     ['undoBody', web.withdraw.undoBody],
     ['undoButton', web.withdraw.undoButton],

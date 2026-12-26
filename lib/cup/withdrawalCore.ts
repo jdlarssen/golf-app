@@ -431,6 +431,9 @@ export async function withdrawSelfFromCupCore(
  * det kunne ingen ført slagene kampen trenger. Er kortet ferdig, kan kampen ikke
  * spilles lenger, og trekket står.
  *
+ * En best ball den andre singelen har startet uten (`left_round_id`), blir stående
+ * avgjort. Singelen i den starter da også for seg selv.
+ *
  * Er kortet i gang, starter kampene her: cron tar bare kamper med en starttid,
  * og cupen kan mangle den. En kamp som ikke har startet, har ingen handicap.
  *
@@ -451,8 +454,9 @@ export async function undoCupWithdrawalCore(
   if (!notStarted.some(isMatch)) return { error: 'not_withdrawn' };
 
   const cardStatus = new Map(target.games.filter((g) => !isMatch(g)).map((g) => [g.id, g.status]));
+  const leftRounds = new Set(target.games.map((g) => baseConfig(g.mode_config).left_round_id));
   const playable = notStarted.filter(
-    (g) => g.source_game_id == null || cardStatus.get(g.source_game_id) !== 'finished',
+    (g) => !leftRounds.has(g.id) && (g.source_game_id == null || cardStatus.get(g.source_game_id) !== 'finished'),
   );
   if (!playable.some(isMatch)) return { error: 'match_not_eligible' };
   const startedCards = target.games.filter(

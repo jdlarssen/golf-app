@@ -674,6 +674,40 @@ describe('undoCupWithdrawal (#1814)', () => {
     expect(updates('game_players')).toHaveLength(0);
   });
 
+  // Splittet cup-dag: singelen til Kari og Per startet uten best ballen da Nina
+  // var trukket. Nina kommer tilbake på singelen sin og på dag 2.
+  describe('best ballen den andre singelen har startet uten (#3174)', () => {
+    const OUT = '2026-09-09T20:00:00.000Z';
+    const best = game('g1', 'scheduled', 'best_ball');
+    const left = game('g2', 'active', 'singles_matchplay', { kind: 'singles_matchplay', team_size: 1, left_round_id: 'g1' });
+    const undone = async (games: unknown[], ids: string[]) => {
+      adminMock = buildSupabaseMock([
+        gateGroupIdNull,
+        ...reads({ games, rows: ids.map((id) => playerRow(id, OUT)) }),
+        { data: [], error: null },
+        ...ids.map(() => ({ data: [{ user_id: PLAYER }], error: null })),
+      ]);
+      const { undoCupWithdrawal } = await import('./withdrawalActions');
+      const answer = await undoCupWithdrawal(form({ tournament_id: CUP, user_id: PLAYER })).catch(() => 'ok');
+      const cleared = adminMock.__fromCalls
+        .filter((c) => c.table === 'game_players' && c.method === 'eq' && c.args[0] === 'game_id')
+        .map((c) => c.args[1]);
+      return { answer, cleared };
+    };
+
+    it.each([
+      ['har startet: best ballen står, resten angres', left, ['g3', 'g4']],
+      ['har ikke startet: alt angres', { ...game('g2', 'scheduled'), source_game_id: 'g1' }, ['g1', 'g3', 'g4']],
+    ])('den andre singelen %s', async (_what, other, cleared) => {
+      const mine = { ...game('g3', 'scheduled'), source_game_id: 'g1' };
+      expect(await undone([best, other, mine, game('g4', 'scheduled')], ['g1', 'g3', 'g4'])).toEqual({ answer: 'ok', cleared });
+    });
+
+    it('er best ballen den eneste kampen igjen, er det ingenting å angre', async () => {
+      expect(await undone([best, left], ['g1'])).toEqual({ answer: { error: 'match_not_eligible' }, cleared: [] });
+    });
+  });
+
   it('spiller som ikke er trukket → not_withdrawn', async () => {
     adminMock = buildSupabaseMock([
       gateGroupIdNull,
