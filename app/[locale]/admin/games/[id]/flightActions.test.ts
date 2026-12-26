@@ -1296,3 +1296,24 @@ describe('setTeeInterval (#2451)', () => {
     expect(adminMock.__fromCalls).toEqual([]);
   });
 });
+
+describe('Startlista i en bunt (#3174)', () => {
+  const round = (links: object) => ({ data: { id: GAME_ID, status: 'scheduled', game_mode: 'solo_strokeplay', mode_config: { kind: 'solo_strokeplay' }, tournament_id: 'cup-1', is_round_card: false, source_game_id: null, ...links }, error: null });
+  const ACTIONS = { suggestFlightAssignment: (m: typeof import('./flightActions')) => m.suggestFlightAssignment(GAME_ID), setPlayerFlight: (m: typeof import('./flightActions')) => m.setPlayerFlight(GAME_ID, 'u1', 2) };
+
+  it.each([
+    ['suggestFlightAssignment', 'a round card', { is_round_card: true }, [], 'cup_roster_locked'],
+    ['suggestFlightAssignment', 'a round that matches read', {}, [{ data: [{ id: 'm1' }], error: null }], 'cup_roster_locked'],
+    ['suggestFlightAssignment', 'a failed read', {}, [{ data: null, error: { message: 'boom' } }], 'db_game'],
+    ['setPlayerFlight', 'a round card', { is_round_card: true }, [], 'cup_roster_locked'],
+    ['setPlayerFlight', 'a match that reads a round', { source_game_id: 'r1' }, [], 'cup_roster_locked'],
+  ] as const)('%s refuses %s, and no row changes', async (action, _what, links, readers, error) => {
+    silence('error');
+    authedAdmin();
+    adminMock = buildSupabaseMock([round(links), ...readers, { data: fivePlayers(), error: null }]);
+
+    await expect(ACTIONS[action](await import('./flightActions'))).rejects.toBeInstanceOf(RedirectError);
+    expect(lastRedirect()).toBe(`${STARTLISTA}?error=${error}`);
+    expect(adminMock.__fromCalls.some((c) => c.method === 'update')).toBe(false);
+  });
+});

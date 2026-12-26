@@ -26,7 +26,7 @@ function others(n: number, flightNumber: number | null = null): BundlePlayer[] {
 
 function bundleWith(
   players: BundlePlayer[],
-  game: { gameMode?: string; modeConfig?: Record<string, unknown>; status?: string } = {},
+  game: { gameMode?: string; modeConfig?: Record<string, unknown>; status?: string; isRoundCard?: boolean; sourceGameId?: string } = {},
 ) {
   return homeBundle({
     game: {
@@ -76,6 +76,8 @@ describe('flightPickerVisible', () => {
       false,
     ],
     ['arrangør som ikke spiller', others(5), {}, false],
+    ['rundekort: flightene settes i cupen (#3174)', five, { isRoundCard: true }, false],
+    ['match som leser en runde (#3174)', five, { sourceGameId: 'r-1' }, false],
   ])('%s', (_label, players, game, expected) => {
     expect(flightPickerVisible(bundleWith(players, game), 'me', 'scheduled')).toBe(expected);
   });
