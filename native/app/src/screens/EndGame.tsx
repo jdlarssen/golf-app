@@ -55,7 +55,9 @@ import {
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { anyHolesLeft, type HoleCounts } from '../../../../lib/games/finishGaps';
+import { matchSides, matchTitle } from '../../../../lib/cup/cupRoster';
 import { losesItsPointsAtFinish } from '../../../../lib/cup/cupWithdrawalOutcome';
+import type { RoundCardMatch } from '../../../../lib/cup/matchStanding';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { WinnerSheet } from '../components/endGame/WinnerSheet';
 import { FinishDoorView } from '../components/FinishDoorView';
@@ -79,6 +81,7 @@ import {
 import { withdrawSelf } from '../data/withdrawSelf';
 import { describeFailure } from '../lib/actionFeedback';
 import { backTo } from '../lib/backTo';
+import { CUP_TEXT } from '../lib/cupCopy';
 import { matchesFinishLines, undecidedText } from '../lib/cupManageCopy';
 import { finishDoorOf } from '../lib/finishDoor';
 import { isGroupCard } from '../lib/groupCard';
@@ -507,7 +510,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
       <ConfirmStep
         inCup={game.tournamentId !== null}
         groupCard={isGroupCard(game)}
-        matchLines={[...roundMatchLines(bundle.roundMatches), ...(undecided ? [undecided] : [])]}
+        matchLines={[...roundMatchLines(bundle), ...(undecided ? [undecided] : [])]}
         resultText={resultLine(summary.resultCount, summary.deliveredCount)}
         rows={[
           ...summary.winners.map((row) => ({
@@ -1170,12 +1173,16 @@ function SectionHeading({
 }
 
 /** En match uten `label` kommer fra en eldre server: da nevnes den ikke. */
-function roundMatchLines(round: GameBundle['roundMatches']): string[] {
-  const matches = round?.matches ?? [];
+function roundMatchLines({ roundMatches, players }: GameBundle): string[] {
+  const matches = roundMatches?.matches ?? [];
+  const sides = (match: RoundCardMatch) =>
+    matchSides(
+      match.players.map((p) => ({ user_id: p.userId, team_number: p.team, users: players.find((row) => row.userId === p.userId) ?? null })),
+    );
   return matchesFinishLines({
     playing: matches.filter((match) => match.status === 'active').length,
     neverStarted: matches.flatMap((match) =>
-      losesItsPointsAtFinish(match) && match.label !== undefined ? [match.label] : [],
+      losesItsPointsAtFinish(match) && match.label !== undefined ? [matchTitle(match.label, sides(match), CUP_TEXT.mot)] : [],
     ),
   });
 }

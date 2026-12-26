@@ -128,7 +128,7 @@ describe('the matches to name', () => {
     [false, ['delivered', 'finished']],
     [true, ['delivered', 'still playing', 'finished']],
   ])('all: %s', (all, expected) => {
-    expect(undecidedMatches(matches, { all }).map(({ label }) => label)).toEqual(expected);
+    expect(undecidedMatches(matches, { all, versus: 'mot' }).map(({ label }) => label)).toEqual(expected);
   });
 });
 
@@ -152,14 +152,37 @@ it('the app is told the same matches and holes as the web', () => {
   } as unknown as CupSnapshot;
   const { finish } = buildAppCupManageView(snapshot, { unknownLabel: 'Ukjent', sideReports: null });
 
-  const singel = { label: 'Singel 1', holes: [18], finished: false };
-  const bestBall = { label: 'Best ball', holes: [15], finished: false };
+  const singel = { label: 'tuva mot even · Singel 1', holes: [18], finished: false };
+  const bestBall = { label: 'selma/aksel mot jon/nina · Best ball', holes: [15], finished: false };
   expect(finish.undecided).toEqual([singel, bestBall]);
-  expect(undecidedMatches(matches, { all: true })).toEqual(finish.undecided);
+  expect(undecidedMatches(matches, { all: true, versus: 'mot' })).toEqual(finish.undecided);
   expect(finish.activeMatches.map(({ label, undecided }) => [label, undecided])).toEqual([
     ['Gruppe 1', [singel]],
     ['Best ball', [bestBall]],
   ]);
+});
+
+describe('two matches with the same name', () => {
+  const singles = (sides: [string[], string[]], card: Card, game: Partial<CupMatchEntryInput['game']> = {}) =>
+    entry(card, sides, { tournament_match_label: 'Singel · hull 10–18', hole_from: 10, ...game });
+  const cards = { kari: on(10, 18, 4), per: on(10, 18, 5), selma: on(10, 18, 4), nina: on(10, 18, 4, { 18: null }) };
+  const namesOf = (...matches: ReturnType<typeof singles>[]) =>
+    undecidedMatches(matches, { all: true, versus: 'mot' }).map(({ label }) => label);
+
+  it.each(['live', 'reveal'] as const)('the players say which one lacks a score (%s)', (score_visibility) => {
+    const matches = [singles([['kari'], ['per']], cards, { score_visibility }), singles([['selma'], ['nina']], cards, { score_visibility })];
+    expect(namesOf(...matches)).toEqual(['selma mot nina · Singel · hull 10–18']);
+  });
+
+  it.each<[string, [string[], string[]], string | null, string | null]>([
+    ['a side has no name', [['selma'], ['']], 'Singel', 'Singel'],
+    ['one of two has no name', [['selma', ''], ['nina', 'per']], 'Singel', 'Singel'],
+    ['a side has no player', [['selma'], []], 'Singel', 'Singel'],
+    ['the match has no name', [['selma'], ['nina']], null, 'selma mot nina'],
+    ['neither has', [['selma'], ['']], null, null],
+  ])('%s', (_what, sides, tournament_match_label, expected) => {
+    expect(namesOf(singles(sides, {}, { tournament_match_label }))).toEqual([expected]);
+  });
 });
 
 it.each([
