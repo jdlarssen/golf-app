@@ -6800,6 +6800,8 @@
       "submitPending": "Bytter …",
       "cancelButton": "Avbryt",
       "noReserves": "Alle du kan bytte inn står allerede i kampen.",
+      "otherGroup": "Gruppe {n}",
+      "alsoPlays": "{name} spiller også i gruppe {n}. Bytt hen ut der også.",
       "errors": {
         "not_found": "Fant ikke kampen.",
         "already_started": "Kampen er i gang. Nå er det for sent å bytte.",

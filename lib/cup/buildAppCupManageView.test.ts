@@ -23,6 +23,7 @@ const snapshot = (
   withdrawn: string[] = [],
   sideAwards: unknown[] = [],
   roundCards: unknown[] = [],
+  rounds: unknown[] = [],
 ) =>
   ({
     tournament: {
@@ -34,6 +35,7 @@ const snapshot = (
     },
     leaderboard: { matches },
     roundCards,
+    rounds,
     roster: {
       team1: [
         { userId: 'ola', name: 'Ola Kompis', nickname: null, withdrawn: withdrawn.includes('ola') },
@@ -317,6 +319,23 @@ describe('kandidatene til et bytte', () => {
       ['vert', false],
       ['avledet', false],
     ]);
+  });
+
+  it('den som står på et annet rundekort, har gruppa med seg og kommer etter de ledige (#3174)', () => {
+    const card = (gameId: string, label: string, userIds: string[]) => ({
+      gameId,
+      label,
+      players: userIds.map((userId) => ({ userId, withdrawnAt: null })),
+    });
+    const rounds = [card('kort-1', 'Gruppe 1', ['ola', 'kari']), card('kort-2', 'Gruppe 2', ['anne'])];
+    const onCard = snapshot('active', [match('a', { sourceGameId: 'kort-1' })], [], [], [], rounds);
+    expect(swap(onCard, 'a')?.in).toEqual([
+      { userId: 'berit', name: 'Berit' },
+      { userId: 'anne', name: 'Anne', otherGroup: 2 },
+    ]);
+    // A match beside the round is no group, so nobody has to leave one to play it.
+    const beside = snapshot('active', [match('a')], [], [], [], rounds);
+    expect(swap(beside, 'a')?.in.map((person) => person.otherGroup)).toEqual([undefined, undefined]);
   });
 
   it('en kamp i en annen cup: null', () => {

@@ -21,12 +21,13 @@ const RESERVE = '33333333-3333-4333-8333-333333333333';
 
 let tournaments: unknown[] = [{ group_id: null }];
 let tournamentError: { message: string } | null = null;
-/** De påmeldte, slik gjestelista leser dem (#3174). */
-let guestRows: unknown[] = [];
+/** Cupens deltakerliste, slik byttelista leser den (#3174). */
+let signedUpRows: unknown[] = [];
 
 function respond(op: QueryOp): QueryResponse {
   if (op.table === 'tournaments') return { data: tournaments[0] ?? null, error: tournamentError };
-  if (op.table === 'tournament_participants') return { data: guestRows };
+  if (op.table === 'tournament_participants') return { data: signedUpRows };
+  if (op.table === 'user_blocks') return { data: [] };
   throw new Error(`ruta leser ikke ${op.table} med admin-klienten`);
 }
 
@@ -109,6 +110,7 @@ const snapshot = {
     ],
   },
   roundCards: [],
+  rounds: [],
   roster: {
     team1: [{ userId: TARGET, name: 'Ola', nickname: null, withdrawn: false }],
     team2: [{ userId: 'kari', name: 'Kari', nickname: null, withdrawn: false }],
@@ -433,17 +435,19 @@ describe('byttet', () => {
     expect(core.swapCupMatchPlayerCore).not.toHaveBeenCalled();
   });
 
-  it('en gjest på cupens liste kan byttes inn, men en påmeldt med konto kommer bare fra kandidatlista (#3174)', async () => {
+  it.each([
+    ['en personlig cup: alle på cupens liste, venn eller ikke', null, ['Even', 'Selma']],
+    ['en klubb-cup: gjesten, men ikke en som har gått ut av klubben', 'klubb', ['Even']],
+  ])('%s (#3174)', async (_what, group_id, names) => {
+    tournaments = [{ group_id }];
     const row = (user_id: string, name: string, is_guest: boolean) => ({
       user_id,
-      users: { name, nickname: null, hcp_index: 18, is_guest, deleted_at: null },
+      users: { name, nickname: null, is_guest, deleted_at: null, profile_completed_at: '2026-12-01' },
     });
-    guestRows = [row('gjest', 'Even', true), row('spiller', 'Selma', false)];
+    signedUpRows = [row('gjest', 'Even', true), row('spiller', 'Selma', false)];
     const res = await swapCandidates(request('token-sjef', `/api/cup/${CUP}/matches/${GAME}/swap-candidates`), matchParams);
-    guestRows = [];
-    const names = ((await res.json()) as { in: { name: string }[] }).in.map((person) => person.name);
-    expect(names).toContain('Even');
-    expect(names).not.toContain('Selma');
+    signedUpRows = [];
+    expect(((await res.json()) as { in: { name: string }[] }).in.map((person) => person.name)).toEqual(names);
   });
 
   it('kandidater til en kamp i en annen cup: 404', async () => {

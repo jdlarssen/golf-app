@@ -463,6 +463,7 @@ export async function CupManagement({
         isClub={isClub}
         groupId={groupId}
         matches={leaderboard.matches}
+        rounds={snapshot.rounds}
         roster={roster}
         team1Name={tournament.team_1_name}
         team2Name={tournament.team_2_name}

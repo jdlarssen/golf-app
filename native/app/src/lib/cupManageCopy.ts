@@ -68,6 +68,8 @@ export const SWAP_TEXT = {
   submitPending: 'Bytter …',
   cancelButton: 'Avbryt',
   noReserves: 'Alle du kan bytte inn står allerede i kampen.',
+  otherGroup: 'Gruppe {n}',
+  alsoPlays: '{name} spiller også i gruppe {n}. Bytt hen ut der også.',
 } as const;
 
 const SWAP_ERRORS: Record<string, string> = {

@@ -105,6 +105,27 @@ describe('valgene', () => {
   });
 });
 
+describe('den som spiller i en annen gruppe (#3174)', () => {
+  const inOptions = [
+    { userId: 'berit', name: 'Berit Bagtag' },
+    { userId: 'per', name: 'Per', otherGroup: 2 },
+  ];
+
+  it('gruppa står på raden, og linja sier at hen må byttes ut der også', async () => {
+    mockView = { ok: true, view: view({ bundled: true, in: inOptions }) };
+    await renderSwap();
+    expect(await screen.findByTestId('cup-swap-in-per')).toHaveTextContent(/Gruppe 2/);
+    expect(screen.getByTestId('cup-swap-in-berit')).not.toHaveTextContent(/Gruppe/);
+    expect(screen.getByTestId('cup-swap-in-berit').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByTestId('cup-swap-summary')).not.toHaveTextContent(/spiller også/);
+
+    await fireEvent.press(screen.getByTestId('cup-swap-in-per'));
+    expect(screen.getByTestId('cup-swap-summary')).toHaveTextContent(
+      'Per går inn for Ola Kompis. Byttet gjelder alle kampene på denne dagen. Per spiller også i gruppe 2. Bytt hen ut der også.',
+    );
+  });
+});
+
 describe('en lang liste', () => {
   const many = Array.from({ length: 9 }, (_, i) => ({ userId: `u${i}`, name: `Spiller ${i}` }));
 

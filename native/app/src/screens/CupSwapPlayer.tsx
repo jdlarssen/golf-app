@@ -190,6 +190,7 @@ export function CupSwapPlayer({ route, navigation }: ScreenProps<'CupSwapPlayer'
             <CupOption
               key={option.userId}
               label={option.name}
+              detail={option.otherGroup ? formatMessage(SWAP_TEXT.otherGroup, { n: option.otherGroup }) : undefined}
               selected={option.userId === inId}
               disabled={busy}
               onPress={() => setInId(option.userId)}
@@ -212,6 +213,9 @@ export function CupSwapPlayer({ route, navigation }: ScreenProps<'CupSwapPlayer'
               <Text style={[styles.noteText, { color: colors.muted }]}>
                 {formatMessage(MANAGE_APP_TEXT.swapSummary, { in: inPlayer.name, out: outPlayer.name })}
                 {view.bundled ? ` ${MANAGE_APP_TEXT.swapBundled}` : ''}
+                {inPlayer.otherGroup
+                  ? ` ${formatMessage(SWAP_TEXT.alsoPlays, { name: inPlayer.name, n: inPlayer.otherGroup })}`
+                  : ''}
               </Text>
             </View>
           ) : null}
