@@ -189,8 +189,7 @@ export function useSiblingScoredHoles(args: {
  * an unsynced stroke from another round used to show up here as "waiting".
  * The whole queue is read in one go and filtered in JS: syncQueue has no
  * gameId index (db.ts). A stroke the server refuses is counted apart: waiting
- * does not send it, and the banner says so (`refusedItems`). So is a stroke the card
- * did not take, until its notice is removed.
+ * does not send it, and the banner says so (`refusedItems`). So is an unread lost stroke.
  */
 export function usePendingSyncCount(gameId: string, myUserId: string): PendingSync {
   const queued = useLiveQuery(async () => {

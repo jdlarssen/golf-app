@@ -134,7 +134,10 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
       if (item.abandonedAt) continue;
 
       if (!score) {
-        await withTxn((txn) => deleteQueueItem(txn, item.id));
+        // Hullet kan være tastet mellom de to lesingene over.
+        await withTxn(async (txn) => {
+          if (!(await getScore(txn, item.scoreId))) await deleteQueueItem(txn, item.id);
+        });
         continue;
       }
 
