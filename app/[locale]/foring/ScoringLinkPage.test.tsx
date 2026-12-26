@@ -44,7 +44,12 @@ beforeEach(() => {
       );
     }
     const { strokes } = JSON.parse(String(init.body)) as { strokes: StrokeEntry[] };
-    const outcomes = strokes.map(({ playerId, hole }) => ({ playerId, hole, outcome: 'not_started' }));
+    const players = 'card' in answer ? answer.card.players : [];
+    const outcomes = strokes.map(({ playerId, hole }) => ({
+      playerId,
+      hole,
+      outcome: players.find((p) => p.id === playerId)?.strokes[hole] ? 'newer_exists' : 'not_started',
+    }));
     return Promise.resolve(new Response(JSON.stringify({ outcomes, link: answer })));
   });
 });
@@ -218,4 +223,28 @@ it.each([
   });
   if (deliveredElsewhere) expect(alert).toBeEmptyDOMElement();
   else expect(alert).not.toBeEmptyDOMElement();
+});
+
+it.each(['finished', 'link_off'] as const)('%s with strokes that were not sent: player, hole and number', async (state) => {
+  await open({ state: 'active', card });
+  answer = 'offline';
+  fireEvent.click(within(screen.getAllByRole('listitem').find((item) => item.textContent!.includes('Even'))!).getAllByRole('button')[1]!);
+  cleanup();
+  await open({ state });
+  const rows = screen.getAllByRole('listitem');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toHaveTextContent(/Even.*1.*4/);
+});
+
+it('a number entered here is changed by somebody else: told until it is closed', async () => {
+  await open({ state: 'active', card });
+  answer = 'offline';
+  fireEvent.click(within(screen.getAllByRole('listitem').find((item) => item.textContent!.includes('Even'))!).getAllByRole('button')[1]!);
+  cleanup();
+  const at = new Date(Date.now() + 60_000).toISOString();
+  const players = card.players.map((p) => (p.id === 'Even' ? { ...p, strokes: { 1: { strokes: 6, at } } } : p));
+  await open({ state: 'active', card: { ...card, players } });
+  expect(screen.getByRole('status')).toHaveTextContent(/Even.*4.*6/);
+  fireEvent.click(within(screen.getByRole('status')).getByRole('button'));
+  expect(screen.getByRole('status')).not.toHaveTextContent('Even');
 });

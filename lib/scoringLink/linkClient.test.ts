@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { redoHoles } from './cardProgress';
 import { createLinkClient } from './linkClient';
-import { writeStoredLink } from './storedLink';
+import { replacedStrokes, strokeOn, writeStoredLink } from './storedLink';
 import type { LinkState, StrokeEntry } from './types';
 
 /**
@@ -17,6 +17,10 @@ let online = true;
 let state: LinkState['state'] = 'active';
 let saved = new Map<string, StrokeEntry>();
 let locked = false;
+/** Holes somebody emptied on another phone, later than any stroke here. */
+let emptied: number[] = [];
+/** Holds back the next answer with the card, as a slow network does. */
+let slow: Promise<void> | null = null;
 /** The round the organiser saved last. With `teamBall`, hole 1 is one ball for Even and Selma. */
 let round = { id: 'card-1', teamBall: false };
 let calls: { path: string; authorization: string | null; ok: boolean }[] = [];
@@ -52,11 +56,12 @@ const server = vi.fn((path: string, init: RequestInit) => {
   calls.push({ path, authorization: new Headers(init.headers).get('authorization'), ok: online });
   if (!online) return Promise.reject(new TypeError('Failed to fetch'));
   if (state === 'link_off') return json(link(), 404);
-  if (path === '/api/foring') return json(link());
+  if (path === '/api/foring') return slow ? slow.then(() => json(link())) : json(link());
   const body = JSON.parse(String(init.body)) as { strokes?: StrokeEntry[]; playerIds?: string[] };
   if (path === '/api/foring/lever') return json({ delivered: body.playerIds, link: link() });
   const outcomes = body.strokes!.map((entry) => {
     if (locked) return { playerId: entry.playerId, hole: entry.hole, outcome: 'locked' };
+    if (emptied.includes(entry.hole)) return { playerId: entry.playerId, hole: entry.hole, outcome: 'newer_exists' };
     saved.set(`${entry.playerId}:${entry.hole}`, entry);
     return { playerId: entry.playerId, hole: entry.hole, outcome: 'saved' };
   });
@@ -66,6 +71,8 @@ const server = vi.fn((path: string, init: RequestInit) => {
 beforeEach(() => {
   online = true;
   locked = false;
+  emptied = [];
+  slow = null;
   round = { id: 'card-1', teamBall: false };
   state = 'active';
   saved = new Map();
@@ -152,7 +159,7 @@ describe('when the phone runs out of room during the round', () => {
     client.enter('even', 1, 5);
     client.enter('even', 2, 4);
     client.showHole(3);
-    expect(client.getSnapshot().stored).toMatchObject({ hole: 3, waiting: [{ hole: 1 }, { hole: 2 }] });
+    expect(client.getSnapshot()).toMatchObject({ onlyInMemory: true, stored: { hole: 3, waiting: [{ hole: 1 }, { hole: 2 }] } });
     await client.sync();
     refuse.mockRestore();
     expect([...saved.values()].map((entry) => entry.strokes)).toEqual([5, 4]);
@@ -160,6 +167,7 @@ describe('when the phone runs out of room during the round', () => {
 
     // Room again: the phone's copy is the newest one from the next change on.
     client.enter('even', 3, 6);
+    expect(client.getSnapshot().onlyInMemory).toBe(false);
     expect(createLinkClient(KEY).getSnapshot().stored!.waiting).toMatchObject([{ hole: 3 }]);
   });
 
@@ -341,8 +349,36 @@ describe('the end of a link', () => {
     expect(await client.deliver(['even'])).toBe('refused');
     expect(client.getSnapshot().stored).toMatchObject({ waiting: [], notSaved: 1 });
     expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
-
     expect(await client.deliver(['even'])).toBe('delivered');
+  });
+
+  it('does not deliver when somebody else changed a number after it was shown, and delivers on the next tap', async () => {
+    const client = createLinkClient(KEY);
+    await client.sync();
+    client.enter('even', 6, 5);
+    await client.sync();
+    saved.set('even:6', { playerId: 'even', hole: 6, strokes: 6, at: new Date(Date.now() + 1000).toISOString() });
+
+    expect(await client.deliver(['even'])).toBe('refused');
+    expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
+    expect(strokeOn(client.getSnapshot().stored!, 'even', 6)!.strokes).toBe(6);
+    expect(await client.deliver(['even'])).toBe('delivered');
+  });
+
+  it.each([
+    ['their own ball', false, 'even'],
+    ['a ball the team shares: the number is on the other player', true, 'selma'],
+  ])('does not deliver when the hole was emptied on another phone: %s', async (_name, teamBall, playerId) => {
+    round = { id: 'card-1', teamBall };
+    const client = createLinkClient(KEY);
+    await client.sync();
+    client.enter('even', 1, 5);
+    emptied = [1];
+
+    expect(await client.deliver([playerId])).toBe('refused');
+    expect(calls.some((call) => call.path === '/api/foring/lever')).toBe(false);
+    expect(replacedStrokes(client.getSnapshot().stored!)).toMatchObject([{ hole: 1, strokes: 5, now: null }]);
+    expect(await client.deliver([playerId])).toBe('delivered');
   });
 
   it('does not deliver when the same tap is the first to hear that the round was changed', async () => {
@@ -395,4 +431,19 @@ it('sends the key in the header and never in the address', async () => {
   await client.deliver(['even']);
   expect(new Set(calls.map((call) => call.authorization))).toEqual(new Set([`Bearer ${KEY}`]));
   expect(calls.filter((call) => call.path.includes(KEY))).toEqual([]);
+});
+
+it('shows a refused stroke at once, also when another round of the sync waits', async () => {
+  const client = createLinkClient(KEY);
+  await client.sync();
+  client.enter('even', 1, 5);
+  locked = true;
+  let release = () => {};
+  slow = new Promise((resolve) => (release = resolve));
+  const syncing = client.sync();
+  void client.sync();
+  await vi.waitFor(() => expect(calls.at(-1)!.path).toBe('/api/foring'));
+  await vi.waitFor(() => expect(client.getSnapshot().stored).toMatchObject({ notSaved: 1 }));
+  release();
+  await syncing;
 });
