@@ -21,6 +21,7 @@ import { lockScopeGameIds } from '@/lib/sync/queueScope';
 import { endGameWithSideWinners, remindMissingPlayers } from './actions';
 import { MissingChoicesNote } from '@/components/games/MissingChoicesNote';
 import { OpenMatchesNote } from '@/components/games/OpenMatchesNote';
+import { missingScoresNotes } from '@/lib/games/missingScoresNotes';
 import { TeeShotOrganizerNotice } from '@/components/games/TeeShotOrganizerNotice';
 
 type Params = Promise<{ id: string }>;
@@ -151,6 +152,9 @@ export default async function AvsluttPage({
     name: formatRevealName(gp.users?.name ?? '', gp.users?.nickname ?? null),
   }));
 
+  // #3209: in Byttelag a hole without a score can take points from the others.
+  const missingScores = game.game_mode === 'mixed_round' ? await missingScoresNotes(gameId, missing) : [];
+
   const action = endGameWithSideWinners.bind(null, gameId, missing.length > 0);
 
   // #2283: the hole of each slot and what the flights reported for it. Read
@@ -210,6 +214,9 @@ export default async function AvsluttPage({
               </LeagueFinishNote>
             </div>
           </div>
+          {missingScores.map((note) => (
+            <p key={note} data-testid="missing-scores" className="text-sm text-muted">{note}</p>
+          ))}
           <RemindMissing
             gameId={gameId}
             remindAction={remindMissingPlayers.bind(null, gameId, 'avslutt')}

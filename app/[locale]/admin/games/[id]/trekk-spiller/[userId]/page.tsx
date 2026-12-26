@@ -13,7 +13,7 @@ import type { GameStatus } from '@/lib/games/status';
 import { cardModeOf, type GameMode } from '@/lib/scoring/modes/types';
 import { supportsWithdrawal } from '@/lib/scoring';
 import { localizeGameName } from '@/lib/games/autoGameName';
-import { missingScoresNote } from '@/lib/games/missingScoresNote';
+import { missingScoresNotes } from '@/lib/games/missingScoresNotes';
 import { adminWithdrawPlayer } from '../../actions';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { isUuid } from '@/lib/url/isUuid';
@@ -103,7 +103,7 @@ export default async function TrekkSpillerPage({ params }: { params: Params }) {
     game.game_mode === 'mixed_round'
       ? [
           (await getTranslations('mixedRound'))('withdraw.organiser', { name: baseName }),
-          await missingScoresNote(gameId, userId, baseName),
+          ...(await missingScoresNotes(gameId, [{ userId, name: baseName }])),
         ]
       : null;
 

@@ -50,6 +50,7 @@ import { inviteEmailToGame } from '@/app/[locale]/admin/games/[id]/inviteToGameA
 import { CreatorRosterClient } from './CreatorRosterClient';
 import type { PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { AppLocale } from '@/i18n/routing';
+import { missingScoresNotes } from '@/lib/games/missingScoresNotes';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { bundleLock, inBundle, playersOutsideMatches, withRoundDeliveries } from '@/lib/games/roundBundle';
 import { holeCountForRange } from '@/lib/games/holeScope';
@@ -262,6 +263,31 @@ export default async function CreatorSpillerePage({
   const canRemove = (id: string) => isPreStart && (!isCupRosterLocked || outside.has(id));
   const isActive = status === 'active';
   const canWithdraw = supportsWithdrawal(cardModeOf(game.game_mode, game.mode_config));
+  // #2213: no Trekk/Angre on a non-admin organiser's own row.
+  // 0168's guard, clause (c), refuses a player changing their own
+  // withdrawn_at, so the button always ended in ?error=db_players.
+  // The same guard is why /avslutt (#1932) and the app
+  // (endGamePlan.ts) hide the self checkbox. Admins pass the
+  // guard on is_admin(), so they keep the buttons here.
+  const canWithdrawRow = (p: PlayerForHole) => canWithdraw && (role.isAdmin || p.user_id !== role.userId);
+  // #3209: «Trekk» and «Angre» act without a question here, so what they can
+  // cost in Byttelag is said above the list.
+  const withdrawNotes =
+    isActive && game.game_mode === 'mixed_round'
+      ? [
+          ...(await missingScoresNotes(
+            gameId,
+            players
+              .filter((p) => canWithdrawRow(p) && !p.withdrawn_at)
+              .map((p) => ({ userId: p.user_id, name: p.user_id === role.userId ? null : playerName(p) })),
+          )),
+          ...players
+            .filter((p) => canWithdrawRow(p) && p.withdrawn_at && p.team_number !== null)
+            .map((p) =>
+              tMixed('withdraw.undo', { who: p.user_id === role.userId ? 'you' : 'other', name: playerName(p) }),
+            ),
+        ]
+      : [];
   // Same cap as the signup link and the add actions, over active players (#2059).
   const playerCap = organizerPlayerCap(game.game_mode, game.mode_config);
   const isFull = isRosterFull(playerCap, players.filter((p) => !p.withdrawn_at).length);
@@ -526,6 +552,9 @@ export default async function CreatorSpillerePage({
               {tMixed('withdraw.ending')}
             </p>
           )}
+          {withdrawNotes.map((note) => (
+            <p key={note} data-testid="missing-scores" className="mb-2 px-1 text-sm text-muted">{note}</p>
+          ))}
           {players.length === 0 ? (
             <p className="px-1 text-sm text-muted">{t('noPlayers')}</p>
           ) : (
@@ -533,14 +562,6 @@ export default async function CreatorSpillerePage({
               {players.map((p, i) => {
                 const card = cards[i];
                 const wd = !!p.withdrawn_at;
-                // #2213: no Trekk/Angre on a non-admin organiser's own row.
-                // 0168's guard, clause (c), refuses a player changing their own
-                // withdrawn_at, so the button always ended in ?error=db_players.
-                // The same guard is why /avslutt (#1932) and the app
-                // (endGamePlan.ts) hide the self checkbox. Admins pass the
-                // guard on is_admin(), so they keep the buttons here.
-                const canWithdrawRow =
-                  canWithdraw && (role.isAdmin || p.user_id !== role.userId);
                 const submitted = !!p.submitted_at;
                 // #2200: «Levert av …» when the scorekeeper delivered the card.
                 const deliverer =
@@ -611,7 +632,7 @@ export default async function CreatorSpillerePage({
                         </SmartLink>
                       )}
 
-                      {isActive && canWithdrawRow && !wd && (
+                      {isActive && canWithdrawRow(p) && !wd && (
                         <form action={adminWithdrawPlayer.bind(null, gameId, p.user_id)}>
                           <WithdrawPlayerButton
                             gameIds={lockGameIds}
@@ -621,7 +642,7 @@ export default async function CreatorSpillerePage({
                         </form>
                       )}
 
-                      {isActive && canWithdrawRow && wd && (
+                      {isActive && canWithdrawRow(p) && wd && (
                         <form action={adminUndoWithdraw.bind(null, gameId, p.user_id)}>
                           <button
                             type="submit"
