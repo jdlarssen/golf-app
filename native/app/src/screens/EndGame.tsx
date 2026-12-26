@@ -248,6 +248,7 @@ export function EndGame({ route, navigation }: ScreenProps<'EndGame'>) {
     });
     return () => {
       cancelled = true;
+      setUndecided(null);
     };
   }, [confirming, cupId, gameId]);
 

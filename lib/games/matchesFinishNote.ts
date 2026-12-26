@@ -7,12 +7,6 @@ import { undecidedNote, type UndecidedMatch } from '@/lib/cup/undecidedNote';
 import { withdrawalOfGameRow } from '@/lib/cup/cupWithdrawalOutcome';
 import { getAdminClient } from '@/lib/supabase/admin';
 
-/**
- * #3174: what whoever finishes a round must know about its matches, or `null`
- * when there is nothing to say: «De 3 matchene på runden avsluttes samtidig.», the
- * ones that never started, and the ones without a result. A failed read says nothing: the sentence explains the
- * finish, it does not guard it.
- */
 /** The cup's own answer: the game itself, when it is a match, and the matches reading it. */
 async function undecidedOn(gameId: string): Promise<UndecidedMatch[]> {
   const { data: game, error } = await getAdminClient()
@@ -30,6 +24,12 @@ async function undecidedOn(gameId: string): Promise<UndecidedMatch[]> {
   );
 }
 
+/**
+ * #3174: what whoever finishes a round must know about its matches, or `null`
+ * when there is nothing to say: «De 3 matchene på runden avsluttes samtidig.», the
+ * ones that never started, and the ones without a result. A failed read says
+ * nothing: the sentence explains the finish, it does not guard it.
+ */
 export async function matchesFinishNote(gameId: string): Promise<string | null> {
   const { data, error } = await getAdminClient()
     .from('games')
