@@ -108,6 +108,7 @@ describe('markøren kommer tilbake til kortet', () => {
     const base = card('pending');
     return { ...base, holes: [{ ...base.holes[0]!, strokes }, base.holes[1]!] };
   };
+  const CHANGED = 'Kortet er endret. Se gjennom det, og trykk «Godkjenn» igjen.';
   const wake = () => act(async () => fireForeground());
 
   it('kortet er levert på nytt etter «Send tilbake»: «Godkjenn» står der igjen', async () => {
@@ -136,9 +137,21 @@ describe('markøren kommer tilbake til kortet', () => {
     await fireEvent.press(await screen.findByTestId('marker-approve'));
     expect(screen.queryAllByText('9').length).toBeGreaterThan(0);
     expect(approveScorecard).not.toHaveBeenCalled();
+    expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
     await fireEvent.press(screen.getByTestId('marker-approve'));
     expect(approveScorecard).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('marker-action-error')).toBeNull();
     expect(await screen.findByTestId('marker-state-approved')).toBeTruthy();
+  });
+
+  it('kortet venter ikke lenger når markøren kommer tilbake: linja om å godkjenne igjen er borte', async () => {
+    mockCards = [withStrokes(5), withStrokes(9), card('not_delivered')];
+    await render(element());
+    await fireEvent.press(await screen.findByTestId('marker-approve'));
+    expect(screen.getByTestId('marker-action-error')).toHaveTextContent(CHANGED);
+    await wake();
+    expect(screen.getByTestId('marker-state-not_delivered')).toBeTruthy();
+    expect(screen.queryByTestId('marker-action-error')).toBeNull();
   });
 
   it('en annen har godkjent imens: det står, og ingenting sendes', async () => {
@@ -147,6 +160,7 @@ describe('markøren kommer tilbake til kortet', () => {
     await render(element());
     await fireEvent.press(await screen.findByTestId('marker-approve'));
     expect(screen.getByTestId('marker-state-approved')).toBeTruthy();
+    expect(screen.queryByTestId('marker-action-error')).toBeNull();
     expect(approveScorecard).not.toHaveBeenCalled();
   });
 
