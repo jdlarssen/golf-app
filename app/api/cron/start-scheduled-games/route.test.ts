@@ -81,7 +81,6 @@ import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import { startDerivedGames } from '@/lib/games/syncDerivedGamesStatus';
 import { maybeNotifyAutoStartBlocked } from '@/lib/notifications/autoStartBlocked';
 import { notifyPlayersGameStarted } from '@/lib/notifications/events';
-import { maybeNotifyAutoStartBlocked } from '@/lib/notifications/autoStartBlocked';
 import { POST } from './route';
 
 const startScheduledGameMock = vi.mocked(startScheduledGame);
