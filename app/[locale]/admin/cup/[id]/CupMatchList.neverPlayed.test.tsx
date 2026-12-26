@@ -27,7 +27,7 @@ it('a match that is never played has no swap, and offers nobody in the one that 
     match('singel', ['ola'], ['nina'], { sourceGameId: 'best' }),
   ];
   render(
-    await CupMatchList({ tournamentId: 'cup', isClub: true, groupId: null, matches, roster: { team1: [], team2: [] }, team1Name: 'A', team2Name: 'B', cupActive: true }),
+    await CupMatchList({ tournamentId: 'cup', isClub: true, groupId: null, matches, rounds: [], roster: { team1: [], team2: [] }, team1Name: 'A', team2Name: 'B', cupActive: true }),
   );
   expect(screen.queryByTestId('swap-best')).toBeNull();
   expect(screen.getByTestId('swap-singel')).toHaveTextContent('ola nina');
