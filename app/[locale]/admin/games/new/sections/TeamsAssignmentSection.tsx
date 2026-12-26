@@ -18,7 +18,8 @@
  *    Bingo Bango Bongo, Nines, Round Robin, Acey Deucey) → only tee per player
  *
  * Tee per player shows in every format but best ball, which carries the
- * player's chips in its flights part (#2437). Which parts show is
+ * player's chips in its flights part (#2437). In a cup best ball has no flights
+ * part, so tee per player shows there too (#3199). Which parts show is
  * `teamsAssignmentParts`. #3105: each row has two chips, the tee and the
  * category, each opening a bottom sheet (`PlayerTeeChips`).
  *
