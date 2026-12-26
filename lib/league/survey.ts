@@ -63,6 +63,12 @@ export function surveyMinutesLeft(index: number): number {
 /** «Det tar omtrent 3 minutter»: on the card, in the notice, in the mail and over question 1. */
 export const SURVEY_MINUTES = surveyMinutesLeft(0);
 
+/**
+ * Answers cannot be changed once sent, so sending takes a press of its own. A
+ * press this soon after the last question came up was meant for «Neste».
+ */
+export const SURVEY_SEND_AFTER_MS = 600;
+
 /** Longest free text, in characters as an input counts them. */
 export const SURVEY_TEXT_MAX = 1000;
 

@@ -20,12 +20,15 @@ export function SurveyTiles({
   question,
   label,
   value,
+  narrow,
   onChange,
 }: {
   question: TileQuestion;
   /** Spørsmålet, som navn på gruppa. */
   label: string;
   value: Value | undefined;
+  /** Smal telefon: seks i raden står tettere, så hver er minst 44 pt bred. */
+  narrow: boolean;
   onChange: (value: Value) => void;
 }) {
   const { colors } = useTheme();
@@ -62,7 +65,12 @@ export function SurveyTiles({
           ]}
           testID={`survey-option-${option}`}
         >
-          <Text style={[styles.text, chosen ? styles.chosen : null, { color: chosen ? colors.text : colors.muted }]}>
+          {/* Stor tekst krymper i ruta: et tall eller et ord deles aldri. */}
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.text, chosen ? styles.chosen : null, { color: chosen ? colors.text : colors.muted }]}
+          >
             {text}
           </Text>
         </Tap>
@@ -74,7 +82,7 @@ export function SurveyTiles({
     <View accessibilityRole="radiogroup" accessibilityLabel={label} testID="survey-tiles">
       <View style={styles.rows}>
         {rows.map((row, i) => (
-          <View key={i} style={styles.row}>
+          <View key={i} style={[styles.row, narrow && width === 6 ? styles.tight : null]}>
             {row.map(tile)}
             {/* Den siste raden fylles ut, så rutene er like brede som over. */}
             {Array.from({ length: width - row.length }, (_, j) => (
@@ -97,6 +105,7 @@ export function SurveyTiles({
 const styles = StyleSheet.create({
   rows: { gap: 8 },
   row: { flexDirection: 'row', gap: 8 },
+  tight: { gap: 4 },
   cell: { flex: 1 },
   tile: {
     flexGrow: 1,
@@ -109,8 +118,8 @@ const styles = StyleSheet.create({
   },
   text: { fontSize: 15, fontFamily: FONTS.sans, fontVariant: ['tabular-nums'], textAlign: 'center' },
   chosen: { fontFamily: FONTS.sansSemiBold },
-  ends: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 6 },
+  ends: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, marginTop: 6 },
   end: { ...interLine(12, 16, { multiline: true }), fontFamily: FONTS.sans, flexShrink: 1 },
-  endHigh: { textAlign: 'right' },
+  endHigh: { textAlign: 'right', marginLeft: 'auto' },
   optOut: { marginTop: 10 },
 });

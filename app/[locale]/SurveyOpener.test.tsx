@@ -12,9 +12,15 @@ import { SurveyOpener } from './SurveyOpener';
 
 const settle = () => act(async () => {});
 
+const show = (state: DocumentVisibilityState) => {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+
 beforeEach(() => {
   claim.mockReset().mockResolvedValue(true);
   push.mockReset();
+  show('visible');
 });
 
 describe('SurveyOpener', () => {
@@ -46,5 +52,26 @@ describe('SurveyOpener', () => {
     render(<SurveyOpener leagueId="l1" />).unmount();
     await act(async () => answer(true));
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('a tab the player cannot see waits, and asks once when they can', async () => {
+    show('hidden');
+    render(<SurveyOpener leagueId="l1" />);
+    await settle();
+    expect(claim).not.toHaveBeenCalled();
+    show('visible');
+    show('hidden');
+    show('visible');
+    await settle();
+    expect(claim).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it('left before it was ever seen: never asks', async () => {
+    show('hidden');
+    render(<SurveyOpener leagueId="l1" />).unmount();
+    show('visible');
+    await settle();
+    expect(claim).not.toHaveBeenCalled();
   });
 });

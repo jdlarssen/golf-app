@@ -13,13 +13,27 @@ vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ replace }) }));
 import { LEAGUE_SURVEY } from '@/lib/league/survey';
 import { SurveyForm } from './SurveyForm';
 
+/** The clock the form reads. `later()`: the player has had time to see the question. */
+let skew = 0;
+const now = Date.now;
+const later = () => (skew += 2000);
+
 const LEAGUE = '44444444-4444-4444-8444-444444444444';
 const PLAYER = 'spiller-1';
 const LAST = LEAGUE_SURVEY.questions.length;
 
 function Form({ playerId = PLAYER, selfOpened = false }: { playerId?: string; selfOpened?: boolean }) {
   const closesAt = Date.parse('2027-04-11T21:59:59Z');
-  return <SurveyForm leagueId={LEAGUE} playerId={playerId} selfOpened={selfOpened} closesAt={closesAt} />;
+  return (
+    <SurveyForm
+      leagueId={LEAGUE}
+      leagueName="Vinterligaen"
+      playerId={playerId}
+      backHref="/liga/x"
+      selfOpened={selfOpened}
+      closesAt={closesAt}
+    />
+  );
 }
 
 const forward = () => fireEvent.click(screen.getByTestId('survey-forward'));
@@ -38,6 +52,7 @@ const status = () =>
 function goToQuestion(number: number) {
   pick('4');
   for (let i = 1; i < number; i++) forward();
+  later();
 }
 
 beforeEach(() => {
@@ -48,6 +63,8 @@ beforeEach(() => {
   // The page asks the sign-in gate when a send gets no answer: here, no net.
   gate.mockReset().mockRejectedValue(new TypeError('Load failed'));
   vi.stubGlobal('fetch', gate);
+  skew = 0;
+  vi.spyOn(Date, 'now').mockImplementation(() => now() + skew);
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   window.sessionStorage.clear();
   window.history.replaceState(null, '', `/liga/${LEAGUE}/sporreskjema`);
@@ -94,11 +111,12 @@ describe('SurveyForm', () => {
     goToQuestion(5);
     pick('Har ikke gjort det');
     for (let i = 5; i < LAST; i++) forward();
+    later();
     pick('Nettsiden');
     expect(action).not.toHaveBeenCalled();
     forward();
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-    expect(action).toHaveBeenCalledWith(LEAGUE, {
+    expect(action).toHaveBeenCalledWith(LEAGUE, PLAYER, {
       league_satisfaction: 4,
       marker_ease: 'not_done',
       platform: 'web',
@@ -138,8 +156,49 @@ describe('SurveyForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fjern svaret' }));
     expect(screen.getByRole('radio', { name: 'Nettsiden' })).not.toBeChecked();
     forward();
-    await waitFor(() => expect(action).toHaveBeenCalledWith(LEAGUE, { league_satisfaction: 4 }));
+    await waitFor(() => expect(action).toHaveBeenCalledWith(LEAGUE, PLAYER, { league_satisfaction: 4 }));
     await waitFor(() => expect(window.location.search).toBe(''));
+  });
+
+  it('two quick presses on question 11 show question 12 and send nothing', async () => {
+    render(<Form />);
+    goToQuestion(LAST - 1);
+    forward();
+    forward();
+    expect(status()[0]).toBe('Spørsmål 12 av 12');
+    expect(action).not.toHaveBeenCalled();
+    later();
+    forward();
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(window.location.search).toBe(''));
+  });
+
+  it('already answered: says that the first answers count, and does not thank for these', async () => {
+    action.mockResolvedValueOnce('already_answered');
+    render(<Form />);
+    goToQuestion(LAST);
+    forward();
+    expect(await screen.findByTestId('survey-receipt')).toHaveTextContent(
+      'Du har alt svart. Det er de første svarene dine som gjelder.',
+    );
+    expect(screen.queryByText('De er lagret uten navnet ditt.')).toBeNull();
+    expect(screen.queryByTestId('survey-form')).toBeNull();
+    await waitFor(() => expect(window.location.search).toBe(''));
+  });
+
+  it('the arrow leads nowhere while the answers are being sent, and works again after a failure', async () => {
+    let finish: (result: string) => void = () => {};
+    action.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    render(<Form />);
+    goToQuestion(LAST);
+    forward();
+    await waitFor(() => expect(screen.getByTestId('survey-forward')).toBeDisabled());
+    // `false`: the click was stopped before the link could follow it.
+    const arrow = () => fireEvent.click(screen.getByRole('link', { name: 'Tilbake' }));
+    expect(arrow()).toBe(false);
+    finish('failed');
+    expect(await screen.findByTestId('survey-error')).toHaveTextContent('Vi fikk ikke bekreftet');
+    expect(arrow()).toBe(true);
   });
 
   it('once sent, nothing is left in the browser', async () => {
@@ -209,7 +268,7 @@ describe('SurveyForm', () => {
     goToQuestion(LAST);
     pick('iPhone-appen');
     forward();
-    expect(await screen.findByTestId('survey-error')).toHaveTextContent('Svarene ble ikke lagret. Prøv igjen.');
+    expect(await screen.findByTestId('survey-error')).toHaveTextContent('Vi fikk ikke bekreftet at svarene ble lagret. Prøv igjen.');
     expect(screen.getByRole('radio', { name: 'iPhone-appen' })).toBeChecked();
     forward();
     await waitFor(() => expect(action).toHaveBeenCalledTimes(2));

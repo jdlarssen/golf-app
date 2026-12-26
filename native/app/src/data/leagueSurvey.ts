@@ -22,12 +22,12 @@ export type LeagueSurveyResult = { ok: true; survey: LeagueSurveyPage } | { ok: 
 export type LeagueSurveySendFailure = WebApiFailure | 'save_failed' | 'closed' | 'not_participant';
 
 /**
- * Hva som skjedde med svarene. `ok` er både «lagret nå» og «du har alt
- * svart»: det siste er svaret når et forsøk nådde fram, men svaret tilbake ble
- * borte på veien.
+ * Hva som skjedde med svarene. `alreadyAnswered`: et tidligere svar gjelder, og
+ * dette ble ikke lagret. Det kom fra nettet, eller fra et forsøk som nådde
+ * fram uten at svaret tilbake gjorde det.
  */
 export type LeagueSurveySendResult =
-  | { ok: true }
+  | { ok: true; alreadyAnswered: boolean }
   | { ok: false; reason: LeagueSurveySendFailure };
 
 const STATES: Record<AppLeagueSurvey['state'], true> = { open: true, answered: true, closed: true };
@@ -52,9 +52,8 @@ export async function fetchLeagueSurvey(leagueId: string): Promise<LeagueSurveyR
 export async function sendLeagueSurvey(leagueId: string, answers: SurveyAnswers): Promise<LeagueSurveySendResult> {
   const call = await callWebRoute(route(leagueId), 'POST', { answers });
   if (!call.ok) return call;
-  if (call.status === 200 || (call.status === 409 && call.body.error === 'already_answered')) {
-    return { ok: true };
-  }
+  const alreadyAnswered = call.status === 409 && call.body.error === 'already_answered';
+  if (call.status === 200 || alreadyAnswered) return { ok: true, alreadyAnswered };
   if (call.status === 409 && call.body.error === 'closed') return { ok: false, reason: 'closed' };
   if (call.status === 404) return { ok: false, reason: 'not_participant' };
   return { ok: false, reason: call.status === 401 ? 'unauthorized' : 'save_failed' };
