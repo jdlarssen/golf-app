@@ -82,9 +82,9 @@ describe('the home page and the questionnaire', () => {
   ])('with %s: asks, and waits when a receipt stands at the top', async (_name, games) => {
     rows.mockReturnValue(games);
     expect(await asks({})).toBe(true);
-    for (const receipt of [{ profile: 'updated' }, { deleted: 'Onsdagsrunden' }, { cancelled: 'Onsdagsrunden', told: '3' }]) {
-      expect(await asks(receipt)).toBe(false);
-    }
+    expect(await asks({ profile: 'updated' })).toBe(false);
+    expect(await asks({ deleted: 'Onsdagsrunden' })).toBe(false);
+    expect(await asks({ cancelled: 'Onsdagsrunden', told: '3' })).toBe(false);
   });
 
   it('opens what the rule says, and a failed read opens nothing and stops nothing', async () => {
