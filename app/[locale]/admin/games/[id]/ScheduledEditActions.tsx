@@ -41,7 +41,9 @@ export async function ScheduledEditActions({
       : blockReason === 'decided_by_withdrawal'
         ? blockReason
         : leftBehind
-          ? 'match_left_behind'
+          ? blockReason
+            ? 'match_left_behind_blocked'
+            : 'match_left_behind'
           : (lock ?? (hasMatches ? 'bundle_host_locked' : null));
   return (
     <>
