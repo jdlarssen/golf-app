@@ -57,8 +57,8 @@ describe('how many holes a player without a card has entered', () => {
     expect(screen.queryByTestId('holes-left')).toBeNull();
   });
 
-  it('shows no number when the answer has none', async () => {
-    preview.mockResolvedValue({ ok: true } as Preview);
+  it('shows no number for a match whose round is finished', async () => {
+    preview.mockResolvedValue({ ok: false, reason: 'not_active' });
     const { container } = await both();
     expect(container).toBeEmptyDOMElement();
   });
