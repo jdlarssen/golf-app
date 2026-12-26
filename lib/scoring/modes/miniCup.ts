@@ -88,7 +88,7 @@ export function resolveMatchSide<Id extends string>(
   return outcomes.get(ref.loser_of)?.loserUserId ?? null;
 }
 
-type MiniCupInput = Pick<ScoringContext, 'players' | 'holes' | 'scores'>;
+export type MiniCupInput = Pick<ScoringContext, 'players' | 'holes' | 'scores'>;
 
 export function compute(ctx: ScoringContext): MiniCupResult {
   return computeMiniCup(ctx.game.mode_config, ctx);
