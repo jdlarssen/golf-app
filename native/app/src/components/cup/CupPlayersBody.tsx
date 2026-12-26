@@ -128,7 +128,8 @@ export function CupPlayersBody({
   }
 
   const stale = failure !== null;
-  const open = view.status === 'draft' && !stale;
+  const draft = view.status === 'draft';
+  const open = draft && !stale;
   // Bare en runde kan lages på nytt. I andre cuper legger «Sett opp matchene» til flere.
   const matchesMade = open && view.usesGroups && view.matchesMade;
   const url = cupJoinUrl(view.shortId);
@@ -139,8 +140,9 @@ export function CupPlayersBody({
   });
   const receipt = ownReceipt === undefined ? notice : ownReceipt;
   const teamName = (team: 1 | 2 | null) => (team === 1 ? view.team1Name : team === 2 ? view.team2Name : null);
-  const selected = open ? (view.participants.find((player) => player.userId === openId) ?? null) : null;
-  // Et nei på lag og gruppe står i arket. Er arket borte, fordi lista er låst eller spilleren er fjernet, står det øverst.
+  // Uten nett står arket og gjesteskjemaet, så valget og det som er skrevet, ikke blir borte.
+  const selected = draft ? (view.participants.find((player) => player.userId === openId) ?? null) : null;
+  // Et nei på lag og gruppe står i arket. Er arket borte, fordi cupen er startet eller spilleren er fjernet, står det øverst.
   const topError = error ?? (selected ? null : placeError);
 
   const add = async (userId: string) => {
@@ -234,13 +236,14 @@ export function CupPlayersBody({
         ))}
       </View>
 
-      {open && formOpen ? (
+      {draft && formOpen ? (
         <CupGuestForm
           members={view.participants}
           team1Name={view.team1Name}
           team2Name={view.team2Name}
           usesGroups={view.usesGroups === true}
           busy={busy !== null}
+          locked={stale}
           onAdd={addGuest}
         />
       ) : null}
