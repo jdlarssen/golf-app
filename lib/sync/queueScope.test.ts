@@ -217,6 +217,14 @@ describe('isBlockingDelivery (K11-3)', () => {
   ])('%s → %s', (_label, expected, queued) => {
     expect(isBlockingDelivery(queued, [GAME, SIBLING], [ME, MATE])).toBe(expected);
   });
+
+  it.each([
+    [1, true],
+    [11, false],
+  ])('a shared hole on a teammate\'s row blocks alone (#3174): refused on hole %i → %s', (hole, expected) => {
+    const queued = item({ scoreId: `${GAME}:${OTHER}:${hole}`, lastError: REFUSED_WRITE_ERROR });
+    expect(isBlockingDelivery(queued, [GAME], [ME, `${OTHER}:1`])).toBe(expected);
+  });
 });
 
 describe('lockScopeGameIds (K11-2b, #3042)', () => {

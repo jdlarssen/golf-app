@@ -239,7 +239,8 @@ export default async function SubmitPage({
   // (`blockingGameIds={[gameId]}`), so a front9 stroke is outside it either
   // way, and inside this game the delivery locks [me, ...mates]. ReviewBody
   // asks with the sibling it already loads.
-  const deliveredUserIds = deliveredCardIds(userId, game, me.team_number, null, flightCards);
+  const teamIds = myTeam.map((p) => p.user_id);
+  const deliveredUserIds = deliveredCardIds(userId, game, teamIds, null, flightCards);
 
   // Solo-modus (stableford) har null team/flight, og kopien skifter fra
   // lag-rettet til personlig: «Lever ditt scorekort» i topp-baren og en
@@ -314,7 +315,7 @@ export default async function SubmitPage({
             tournamentId={game.tournament_id}
             submitAction={submitAction}
             flightCards={flightCards}
-            myTeamNumber={me.team_number}
+            teamIds={teamIds}
             teeShotBox={teeShotBox}
             markerOptions={markerOptions}
             markerNote={markerNote}
@@ -339,7 +340,7 @@ async function ReviewBody({
   tournamentId,
   submitAction,
   flightCards,
-  myTeamNumber,
+  teamIds,
   teeShotBox,
   markerOptions,
   markerNote,
@@ -362,8 +363,8 @@ async function ReviewBody({
   submitAction: (formData: FormData) => void | Promise<void>;
   /** #2200: the flightmates' cards this delivery also covers. */
   flightCards: readonly FlightDeliveryCard[];
-  /** K11-3: my team on this game (null without one), for the queue gate. */
-  myTeamNumber: number | null;
+  /** K11-3: everybody on my team in this game (empty without one), for the queue gate. */
+  teamIds: readonly string[];
   /** #2580: someone on a team in this delivery lacks tee shots. */
   teeShotBox: TeeShotBoxData | null;
   /** #2661: the marker picker in a simulator league, else undefined. */
@@ -393,8 +394,8 @@ async function ReviewBody({
   // K11-3: the cards «Lever» waits on; the sibling decides it too (#1466).
   const deliveredUserIds = deliveredCardIds(
     currentUserId,
-    { game_mode: gameMode, hole_from: holeRange.from, hole_to: holeRange.to },
-    myTeamNumber,
+    { game_mode: gameMode, mode_config: modeConfig, hole_from: holeRange.from, hole_to: holeRange.to },
+    teamIds,
     front9Sibling,
     flightCards,
   );
@@ -832,8 +833,8 @@ function submitLayout(
  */
 function deliveredCardIds(
   userId: string,
-  game: { game_mode: GameMode; hole_from: number; hole_to: number },
-  myTeamNumber: number | null,
+  game: { game_mode: GameMode; mode_config: unknown; hole_from: number; hole_to: number },
+  teamIds: readonly string[],
   sibling: { gameMode: GameMode; myTeamNumber: number | null } | null,
   flightCards: readonly { userId: string }[],
 ): string[] | undefined {
@@ -841,8 +842,9 @@ function deliveredCardIds(
     queueGateCards({
       userId,
       gameMode: game.game_mode,
+      modeConfig: game.mode_config,
       holeRange: holeRangeForGame(game),
-      myTeamNumber,
+      teamIds,
       sibling,
       mateIds: flightCards.map((c) => c.userId),
     }) ?? undefined
