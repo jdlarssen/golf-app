@@ -233,8 +233,9 @@ select torny_rls.ac_deliver(torny_rls.flightmate_id(), false);
 -- One session cannot try two writers at once, so the two locks are read from the
 -- source: the round is held against a finish, and the cards against an approval.
 select ok(
-  prosrc ~ 'from public\.games g\s+where [^;]*for share;'
-  and prosrc ~ 'from public\.game_players gp\s+where [^;]*for update;',
+  prosrc ~ ('\n\s*perform 1 from public\.games g\s+where [^;]*\n\s*for share;'
+    '.*\n\s*perform 1 from public\.game_players gp\s+where [^;]*any \(p_user_ids\)[^;]*\n\s*for update;'
+    '.*into v_card.*update public\.game_players'),
   'the round and the cards are locked before they are read')
   from pg_proc where oid = 'public.reject_shared_card(uuid, uuid, uuid[], text)'::regprocedure;
 
