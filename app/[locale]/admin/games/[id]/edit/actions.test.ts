@@ -2365,7 +2365,8 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
         {
           data: {
             status: 'scheduled', game_mode: 'best_ball', tournament_id: 'cup-1', is_round_card: false, source_game_id: null,
-            course_id: 'course-1', tee_box_id: 'tee-1', scheduled_tee_off_at: parseOsloDateTimeLocal(FUTURE_TEE_OFF), ...stored,
+            course_id: 'course-1', tee_box_id: 'tee-1', scheduled_tee_off_at: parseOsloDateTimeLocal(FUTURE_TEE_OFF),
+            hole_from: 1, hole_to: 18, ...stored,
           },
           error: null,
         },
@@ -2426,6 +2427,8 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
     // u7's partner is gone, so the format's own player rule says no.
     it.each([
       ['a round that matches read', { tournament_id: 'cup-1' }, [{ id: 'back-9' }], '/admin/games/game-1?status=updated'],
+      // #3198: the second build keeps the round's own stretch too.
+      ['a round over hole 10 to 18 that matches read', { tournament_id: 'cup-1', hole_from: 10, hole_to: 18 }, [{ id: 'match' }], '/admin/games/game-1?status=updated'],
       ['an ordinary game', { tournament_id: null }, [], '/admin/games/game-1/edit?error=team_balance'],
       ['a round whose matches can not be read', { tournament_id: 'cup-1' }, null, '/admin/games/game-1/edit?error=db_game'],
     ])('with a player short, %s: the name is judged without the players only when they are locked', async (_what, stored, matches, target) => {
@@ -2435,7 +2438,8 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
         {
           data: {
             status: 'scheduled', game_mode: 'best_ball', is_round_card: false, source_game_id: null, course_id: 'course-1',
-            tee_box_id: 'tee-1', scheduled_tee_off_at: parseOsloDateTimeLocal(FUTURE_TEE_OFF), ...stored,
+            tee_box_id: 'tee-1', scheduled_tee_off_at: parseOsloDateTimeLocal(FUTURE_TEE_OFF),
+            hole_from: 1, hole_to: 18, ...stored,
           },
           error: null,
         },
@@ -2448,6 +2452,10 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
       const form = fullBestBallFormData({ name: 'Nytt navn', player_7_id: '' });
       await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(RedirectError);
       expect(lastRedirect()).toBe(target);
+      if ('hole_from' in stored) {
+        const update = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update');
+        expect(update?.args[0]).toMatchObject({ hole_from: 10, hole_to: 18, hole_segment: 'back9' });
+      }
       expect(supabaseMock.__fromCalls.filter((c) => c.table === 'game_players' && c.method !== 'select' && ['update', 'insert', 'delete'].includes(c.method))).toEqual([]);
     });
 
