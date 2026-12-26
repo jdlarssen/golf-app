@@ -79,7 +79,7 @@ export type CupRosterGame = {
  * raden stå, men spilleren har da en kamp uten trekk som ikke har startet, eller
  * som startet etter trekket.
  */
-function wasUndone(games: ReadonlyArray<CupRosterGame>, userId: string, withdrawnAt: string): boolean {
+export function wasUndone(games: ReadonlyArray<CupRosterGame>, userId: string, withdrawnAt: string): boolean {
   return games.some(
     (g) =>
       g.neverPlayed !== true &&

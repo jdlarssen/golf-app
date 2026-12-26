@@ -5,7 +5,7 @@ import type { CupPerformanceGame } from './computeCupAwards';
 import type { CupRound } from './cupLive';
 import { neverPlayedMatches, withdrawalOfGameRow } from './cupWithdrawalOutcome';
 import { computeSubmissionStatusByGame } from './matchSubmissionStatus';
-import { buildCupRoster, type CupRoster, type CupRosterPlayer } from './cupRoster';
+import { buildCupRoster, wasUndone, type CupRoster, type CupRosterGame, type CupRosterPlayer } from './cupRoster';
 import {
   buildCupMatchEntry,
   type CupMatchGameRow,
@@ -298,14 +298,13 @@ export async function getCupSnapshot(
   // Roster: distinct players grouped by team_number across all matches, i
   // kamp-rekkefølge (created_at asc) — sidepoeng-mappingen under slår opp i det.
   const neverPlayed = neverPlayedMatches(games);
-  const roster = buildCupRoster(
-    games.map((g) => ({
-      status: g.status,
-      players: playersByGame.get(g.id) ?? [],
-      neverPlayed: neverPlayed.has(g.id),
-      startedAt: g.started_at,
-    })),
-  );
+  const rosterGames = games.map((g): CupRosterGame => ({
+    status: g.status,
+    players: playersByGame.get(g.id) ?? [],
+    neverPlayed: neverPlayed.has(g.id),
+    startedAt: g.started_at,
+  }));
+  const roster = buildCupRoster(rosterGames);
 
   const matchInputs: CupMatchInput[] = [];
   const performanceInputs: CupPerformanceGame[] = [];
@@ -370,6 +369,7 @@ export async function getCupSnapshot(
         name: p.users?.name ?? null,
         nickname: p.users?.nickname ?? null,
         withdrawnAt: p.withdrawn_at,
+        ...(p.withdrawn_at !== null && wasUndone(rosterGames, p.user_id, p.withdrawn_at) && { withdrawalUndone: true }),
       })),
       holes: holesForCourse(holesByCourse, card.course_id),
       scores: (scoresByGame.get(card.id) ?? []).map((s) => ({

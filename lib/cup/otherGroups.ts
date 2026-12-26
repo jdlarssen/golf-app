@@ -20,7 +20,10 @@ export function withOtherGroup<Person extends { userId: string; name: string }>(
   // The scorecard has the withdrawal also where the partner plays on alone.
   const gone = rounds.flatMap((round) => round.players).filter((player) => player.withdrawnAt !== null);
   const withdrawn = new Set(
-    [...[...roster.team1, ...roster.team2].filter((player) => player.withdrawn), ...gone].map((player) => player.userId),
+    [
+      ...[...roster.team1, ...roster.team2].filter((player) => player.withdrawn),
+      ...gone.filter((player) => !player.withdrawalUndone),
+    ].map((player) => player.userId),
   );
   const groupOf = new Map<string, Pick<AppCupSwapReserve, 'otherGroup' | 'otherGroupBlocked'>>();
   if (rounds.some((round) => round.gameId === root)) {
