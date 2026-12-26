@@ -249,6 +249,17 @@ describe('en annen arrangør har registrert imens', () => {
     expect(registerGirCounts).toHaveBeenCalledWith('cup-1', 'gir', 5, 7);
   });
 
+  it('GIR: et stoppet trykk har ingen kvittering, heller ikke fra forrige gang', async () => {
+    const first = gir({ team1Count: 4, team2Count: 5 });
+    views(first, first, first, gir({ team1Count: 4, team2Count: 7 }));
+    await renderAwards();
+    await fireEvent.press(screen.getByTestId('side-award-register-gir'));
+    expect(screen.getByTestId('side-award-saved-gir')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('side-award-register-gir'));
+    expect(count(2)).toBe('7');
+    expect(screen.queryByTestId('side-award-saved-gir')).toBeNull();
+  });
+
   it('GIR: tallet du har skrevet, står når appen våkner', async () => {
     views(gir({ team1Count: 4, team2Count: 5 }), gir({ team1Count: 6, team2Count: 7 }));
     await renderAwards();

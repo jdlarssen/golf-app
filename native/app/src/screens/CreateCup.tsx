@@ -277,7 +277,8 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
 
   /** Lagrer ett steg. Gir setningen som stopper det, eller `null`. Et urørt steg sendes ikke. */
   const saveStep = async (id: string, part: 'plan' | 'awards'): Promise<string | null> => {
-    if (now[part] === server.current[part]) return null;
+    // Banen kan være slettet etter at planen ble lagret. Da er det serveren som sier det.
+    if (now[part] === server.current[part] && (part === 'awards' || (courseId && teeBoxId))) return null;
     const failureText = part === 'plan' ? planFailureText : awardFailureText;
     // Serveren skriver over hele steget, så det leses rett før.
     latest.begin();

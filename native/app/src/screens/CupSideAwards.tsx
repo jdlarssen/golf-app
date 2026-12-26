@@ -208,6 +208,7 @@ function WinnerCard({
     sending.current = true;
     setBusy(true);
     setError(null);
+    setSaved(false);
     try {
       const now = await readNow(award.id);
       if (!now.ok) {
@@ -337,6 +338,7 @@ function GirCard({
     sending.current = true;
     setBusy(true);
     setError(null);
+    setSaved(false);
     try {
       const now = await readNow(award.id);
       if (!now.ok) {

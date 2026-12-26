@@ -504,6 +504,14 @@ describe('oppsettet er endret av en annen imens', () => {
     expect(saveCupSideAwards).not.toHaveBeenCalled();
   });
 
+  it('banen er slettet etter at planen ble lagret: steget sendes, og serveren sier hva som mangler', async () => {
+    const { plan } = draft();
+    (fetchCupSetup as jest.Mock).mockResolvedValue({ ok: true, view: draft({ plan: { ...plan!, courseId: null, teeBoxId: null } }) });
+    await renderWizard({ cupId: 'utkast' });
+    await next();
+    expect(saveCupPlan).toHaveBeenCalledTimes(1);
+  });
+
   it('appen våkner: urørte steg får det nye, og et felt du har endret, står', async () => {
     await renderWizard({ cupId: 'utkast' });
     expect(teeOffOn()).toBe(false);
