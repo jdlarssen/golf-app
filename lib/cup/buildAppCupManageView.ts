@@ -36,7 +36,7 @@ function matchesOnIt(matches: readonly Match[]): Pick<AppCupFinishMatch, 'matche
  */
 function swapBlock(bundle: readonly Match[]): AppCupSwapCandidates['blocked'] {
   if (bundle.some((match) => match.status !== 'scheduled')) return 'already_started';
-  return bundle.some(hasWithdrawal) ? 'match_has_withdrawal' : null;
+  return bundle.some((match) => match.neverPlayed !== true && hasWithdrawal(match)) ? 'match_has_withdrawal' : null;
 }
 
 function nameLookup(snapshot: CupSnapshot, unknownLabel: string) {
@@ -110,7 +110,7 @@ export function buildAppCupManageView(
       status: match.playOnChoicePending === true && showChoice ? 'playOnPending' : statusKey,
       withdrawnName: values.name,
       walkoverTeam: values.team,
-      canSwap: swapBlock(bundleOf(leaderboard.matches, match)) === null,
+      canSwap: match.neverPlayed !== true && swapBlock(bundleOf(leaderboard.matches, match)) === null,
       choice: showChoice
         ? {
             partnerName: partnerName as string,
@@ -193,11 +193,10 @@ export function buildAppCupSwapCandidates(
 
   const bundle = bundleOf(leaderboard.matches, match);
   const team1 = new Set(bundle.flatMap((other) => other.team1UserIds ?? []));
-  const inBundle = [
-    ...new Set(
-      bundle.flatMap((other) => [...(other.team1UserIds ?? []), ...(other.team2UserIds ?? [])]),
-    ),
+  const idsIn = (matches: readonly Match[]) => [
+    ...new Set(matches.flatMap((other) => [...(other.team1UserIds ?? []), ...(other.team2UserIds ?? [])])),
   ];
+  const inBundle = idsIn(bundle);
 
   return {
     gameId: match.gameId,
@@ -206,7 +205,7 @@ export function buildAppCupSwapCandidates(
     side2: match.team2PlayerName,
     blocked: swapBlock(bundle),
     bundled: bundle.length > 1,
-    out: inBundle.map((userId) => ({
+    out: idsIn(bundle.filter((other) => other.neverPlayed !== true)).map((userId) => ({
       userId,
       name: nameOf(userId),
       teamName: team1.has(userId) ? tournament.team_1_name : tournament.team_2_name,

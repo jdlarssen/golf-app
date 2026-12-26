@@ -8,6 +8,7 @@ import {
   isPlayOnAvailable,
   isPlayOnChoicePending,
   losesItsPointsAtFinish,
+  neverPlayedMatches,
   resolveCupMatchWithdrawal,
   type CupWithdrawalInput,
 } from './cupWithdrawalOutcome';
@@ -690,4 +691,19 @@ it.each([
   ['a finished one', { status: 'finished' }, false],
 ])('%s loses its points when the cup is finished: %o', (_what, match, expected) => {
   expect(losesItsPointsAtFinish(match)).toBe(expected);
+});
+
+// #3174: the matches an undo does not bring back.
+describe('neverPlayedMatches', () => {
+  const row = (id: string, status: string, source_game_id: string | null = null, mode_config: unknown = {}) => ({
+    id, status, source_game_id, mode_config,
+  });
+  it.each([
+    ['the other singles match started without the best ball', [row('best', 'scheduled'), row('left', 'active', null, { left_round_id: 'best' }), row('mine', 'scheduled', 'best')], ['best']],
+    ['the round is finished', [row('card', 'finished'), row('mine', 'scheduled', 'card'), row('played', 'finished', 'card')], ['mine']],
+    ['the round is still played', [row('card', 'active'), row('mine', 'scheduled', 'card')], []],
+    ['no config', [row('a', 'scheduled', null, null)], []],
+  ])('%s', (_what, games, expected) => {
+    expect([...neverPlayedMatches(games)]).toEqual(expected);
+  });
 });

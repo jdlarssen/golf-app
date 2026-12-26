@@ -28,7 +28,7 @@ export const WITHDRAW_TEXT = {
   warning: 'Det kommer ingen inn i stedet. Kampene under spilles ikke.',
   matchesHeading: 'Dette skjer med kampene',
   untouchedHeading: 'Disse røres ikke',
-  untouchedNote: 'Kamper som er i gang eller ferdigspilt står som de står.',
+  untouchedNote: 'Kamper som er i gang, ferdigspilt eller avgjort, står som de står.',
   outcomeHalved: 'halveres',
   outcomeWalkover: 'walkover til {team} — under 30 minutter før start',
   outcomePlayOn: '{partner} spiller alene',
@@ -50,6 +50,8 @@ export const WITHDRAW_TEXT = {
   undoHeading: 'Angre trekket for {name}?',
   undoBody:
     'Kampene som ennå ikke har startet spilles som normalt igjen. Har tee-tiden passert, starter de i løpet av et minutt.',
+  undoDecidedHeading: 'Avgjort, spilles ikke',
+  undoDecidedNote: 'Resultatet står, også etter at du angrer trekket.',
   undoButton: 'Angre trekket',
   undoPending: 'Angrer …',
 } as const;
@@ -119,6 +121,7 @@ export const MANAGE_TEXT = {
   playerWithdrawn: 'Trekket er registrert. Hvert kampkort viser hva som skjedde med kampen.',
   playerWithdrawnPartial: 'Trekket er registrert. Kamper som rakk å starte, spilles som normalt.',
   withdrawalUndone: 'Trekket er angret. Kampene står som før.',
+  withdrawalUndonePartial: 'Trekket er angret. Kamper som alt er avgjort, spilles ikke.',
   playOnSaved: 'Valget er lagret.',
 } as const;
 
@@ -256,6 +259,7 @@ export type CupManageNotice =
   | 'player_withdrawn'
   | 'player_withdrawn_partial'
   | 'withdrawal_undone'
+  | 'withdrawal_undone_partial'
   | 'play_on_saved'
   | 'player_swapped'
   | 'player_swapped_links_off';
@@ -264,6 +268,7 @@ const NOTICES: Record<CupManageNotice, string> = {
   player_withdrawn: MANAGE_TEXT.playerWithdrawn,
   player_withdrawn_partial: MANAGE_TEXT.playerWithdrawnPartial,
   withdrawal_undone: MANAGE_TEXT.withdrawalUndone,
+  withdrawal_undone_partial: MANAGE_TEXT.withdrawalUndonePartial,
   play_on_saved: MANAGE_TEXT.playOnSaved,
   player_swapped: MANAGE_TEXT.playerSwapped,
   player_swapped_links_off: `${MANAGE_TEXT.playerSwapped} ${ROUND_TEXT.linksOff}`,
