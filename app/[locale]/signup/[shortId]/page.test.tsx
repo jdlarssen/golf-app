@@ -65,6 +65,18 @@ it.each([
   expect([TEXT.inviteHasPendingBanner, TEXT.signupsClosedCupBanner].filter((t) => says(page, t))).toEqual([text]);
 });
 
+// The inbox holds nothing about an open invitation; the link in the e-mail does.
+it.each([
+  ['an ordinary cup match', IN_CUP],
+  ['an ordinary game for invited players', {}],
+])('an open invitation to %s: the way in is the e-mail, and no link to the inbox', async (_what, links) => {
+  Object.assign(state, { game: links, invitations: [{ id: 'i', invited_by: 'per' }] });
+  const page = await open();
+  expect(says(page, TEXT.inviteHasPendingBanner)).toBe(true);
+  expect(TEXT.inviteHasPendingBanner).toMatch(/lenken i e-posten/);
+  expect(page.filter((el) => el.props.href === '/innboks')).toEqual([]);
+});
+
 it('a request on a round that matches read: the players are set in the cup, and no answer is promised', async () => {
   Object.assign(state, { matches: [{ id: 'm1' }], request: PENDING });
   const page = await open();

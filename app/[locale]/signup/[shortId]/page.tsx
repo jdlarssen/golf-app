@@ -694,14 +694,9 @@ function renderBody({
 
     case 'invite_has_invitation':
       return (
-        <div className="space-y-4">
-          <Banner tone="info">
-            {t('inviteHasPendingBanner')}
-          </Banner>
-          <LinkButton href="/innboks" full variant="secondary">
-            {t('goToInboxButton')}
-          </LinkButton>
-        </div>
+        <Banner tone="info">
+          {t('inviteHasPendingBanner')}
+        </Banner>
       );
 
     // Lag-spill via invitasjon (#685): invite_only er den private modusen, så en
