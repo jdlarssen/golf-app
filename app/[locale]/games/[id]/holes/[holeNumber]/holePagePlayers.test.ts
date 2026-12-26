@@ -460,9 +460,9 @@ describe('buildPlayersForClient: rundekort med lagball', () => {
     team_ball: [{ from: 1, to: 9, format: 'foursomes_matchplay' }],
   });
   const allPlayers = [player('selma', 1, 5), player('aksel', 1, 12), player('tuva', 2, 20), player('even', 2, 3)];
-  const at = (holeNumber: number) =>
+  const at = (holeNumber: number, played: GameForHole = card) =>
     buildPlayersForClient({
-      game: card,
+      game: played,
       holeNumber,
       flight: allPlayers,
       allPlayers,
@@ -480,5 +480,14 @@ describe('buildPlayersForClient: rundekort med lagball', () => {
 
   it('ett kort per spiller på de andre', () => {
     expect(at(10).map((p) => p.userId)).toEqual(['selma', 'aksel', 'tuva', 'even']);
+  });
+
+  // The matches on the card give the strokes, each by its own allowance.
+  it.each([
+    ['rundekortet', card, [0, 0, 0, 0]],
+    ['et rundekort uten lagball', { ...game('solo_strokeplay', { kind: 'solo_strokeplay', team_size: 1 }), is_round_card: true }, [0, 0, 0, 0]],
+    ['et vanlig slagspill', game('solo_strokeplay', { kind: 'solo_strokeplay', team_size: 1 }), [1, 1, 2, 1]],
+  ])('eget kort på hull 10, %s: slag på det vanskeligste hullet', (_what, played, strokes) => {
+    expect(at(10, played).map((p) => p.extraStrokes)).toEqual(strokes);
   });
 });
