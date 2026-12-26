@@ -51,6 +51,21 @@ describe('RegistrationForm — open-modus', () => {
       await screen.findByText(/allerede påmeldt/i),
     ).toBeInTheDocument();
   });
+
+  // #3174: the form stays, so what is filled in is not lost.
+  it.each([
+    ['db_error', 'Klarte ikke å fullføre handlingen. Prøv igjen om litt.'],
+    ['cup_round', 'Runden hører til en cup. Spillerne settes i cupen.'],
+  ])('%s is said in the form, and the message stays', async (error, text) => {
+    requestApprovalMock.mockResolvedValue({ ok: false, error });
+    render(<RegistrationForm mode="manual_approval" shortId={SHORT_ID} />);
+    fireEvent.click(screen.getByTestId('add-message-link'));
+    const message = screen.getByRole('textbox');
+    fireEvent.change(message, { target: { value: 'Hei' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send forespørsel' }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(message).toHaveValue('Hei');
+  });
 });
 
 // ── Matchplay side-velger (#544) ──────────────────────────────────────────────
