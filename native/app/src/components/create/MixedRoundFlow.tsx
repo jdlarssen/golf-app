@@ -59,7 +59,8 @@ export function MixedRoundFlow({
   onDone,
 }: {
   page: MixedRoundPage;
-  onPage: (page: MixedRoundPage) => void;
+  /** `draft`: oppsettet som skrives i samme trykk, så enten går begge gjennom eller ingen. */
+  onPage: (page: MixedRoundPage, draft?: MixedRoundDraft) => void;
   draft: MixedRoundDraft;
   onDraft: (draft: MixedRoundDraft) => void;
   /** Plassene 1–4. */
@@ -114,8 +115,7 @@ export function MixedRoundFlow({
             onChange={(change) => onPage({ at: 'part', edit: { ...edit, part: changePart(edit.part, change, others) } })}
             onGame={() => onPage({ at: 'game', stretch: edit.part, edit })}
             onSave={() => {
-              onDraft({ ...draft, parts: putPart(draft.parts, edit.part) });
-              onPage({ at: 'setup' });
+              onPage({ at: 'setup' }, { ...draft, parts: putPart(draft.parts, edit.part) });
             }}
           />
           {asking ? (
