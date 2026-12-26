@@ -98,6 +98,7 @@ describe('/games/[id]/ta-med-gjest', () => {
     ['the organiser took both out', {}, null, [], { error: 'not_your_guest' }, GONE, false],
     ['a reload after signup closed, with the guest', CLOSED, SEAT, [hilde], {}, null, true],
     ['a reload after signup closed, without one', CLOSED, SEAT, [], {}, 'Påmeldingen er stengt. Arrangøren gjør de siste justeringene.', false],
+    ['a failed removal after the organiser closed the round to others', { registration_mode: 'invite_only' }, SEAT, [hilde], { error: 'db_error' }, 'Klarte ikke å fullføre handlingen. Prøv igjen om litt.', true],
     ['a started round with nothing to answer', STARTED, SEAT, [], {}, '404', false],
     ['somebody who is not in the round', {}, null, [], {}, '404', false],
   ])('%s', async (_label, over, seat, brought, query, says, canRemove) => {
