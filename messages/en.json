@@ -7469,7 +7469,7 @@
       "greenPinHeading": "Your position at the green",
       "greenPinBody": "On the hole page of the website, you can save a spot when you are standing by the green. We then store your GPS position, how accurate it is, the time, the course and hole, and that you saved the spot. Spots from all players are used to work out where the middle of the green is. Everyone who is signed in can read the spots, but not who saved them. Once you have tapped \"Show distance\" or saved a spot, the website uses your position on the hole page to show how far it is to the green. That distance is worked out in your browser, and your position is not sent to us. If the app asks «Står du på banen?» during a round and you tap yes, it reads your approximate position once for that course. We store the position rounded to about 100 metres, the course, the time and that it was you. Other players do not see it. It is deleted when you delete your account.",
       "leagueSurveyHeading": "Questionnaire about a league",
-      "leagueSurveyBody": "When a league is over, we may ask the players what they thought of the league and Tørny. You choose whether to answer. Your answers are stored without your name. We store that you have answered, but not which answer is yours. That is why you cannot change the answer afterwards, and why it is not included when you download your data. Only the administrator reads the answers, only after the questionnaire has closed, and only if at least 3 have answered. If you delete your account, we delete the record that you answered, but the answer stays. The legal basis is legitimate interest (GDPR Article 6(1)(f)) in knowing what we can do better.",
+      "leagueSurveyBody": "When a league is over, we may ask the players what they thought of the league and Tørny. You choose whether to answer. Your answers are stored without your name. We store that you have answered, and when the questionnaire was first open on your screen, but not which answer is yours. That is why you cannot change the answer afterwards, and why it is not included when you download your data. Only the administrator reads the answers, only after the questionnaire has closed, and only if at least 3 have answered. If you delete your account, we delete the record that you answered, but the answer stays. The legal basis is legitimate interest (GDPR Article 6(1)(f)) in knowing what we can do better.",
       "processorsHeading": "Services we use",
       "processorsIntro": "These services process data on Tørny's behalf:",
       "processorSupabase": "<term>Supabase</term> stores the data and handles sign-in. The servers are in Stockholm, Sweden.",
@@ -8970,14 +8970,15 @@
     },
     "errors": {
       "required": "Choose an answer before you go on.",
-      "failed": "Your answers were not saved. Try again.",
+      "failed": "We could not confirm that your answers were saved. Try again.",
       "signed_out": "You are signed out, and your answers have not been sent. Sign in and they will still be here.",
       "closed": "Your answers were not saved, because the questionnaire is closed.",
       "not_participant": "Your answers were not saved, because you can no longer answer this questionnaire."
     },
     "receipt": {
       "title": "Thanks for your answers!",
-      "body": "They are stored without your name."
+      "body": "They are stored without your name.",
+      "already": "You have already answered. Your first answers are the ones that count."
     },
     "closed": {
       "title": "The questionnaire is closed",

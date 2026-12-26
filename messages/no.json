@@ -7469,7 +7469,7 @@
       "greenPinHeading": "Posisjon ved greenen",
       "greenPinBody": "På hullsiden på nettsiden kan du lagre et punkt når du står ved greenen. Da lagrer vi GPS-posisjonen din, hvor nøyaktig den er, tidspunktet, bane og hull, og at det var du som lagret punktet. Punktene fra alle spillerne brukes til å regne ut hvor midten av greenen er. Alle som er logget inn, kan lese punktene, men ikke hvem som lagret dem. Har du trykket på «Vis avstand» eller lagret et punkt, bruker nettsiden posisjonen din på hullsiden til å vise hvor langt det er til greenen. Den avstanden regnes ut i nettleseren din, og posisjonen sendes ikke til oss. Spør appen «Står du på banen?» i en runde, og du trykker ja, leser den omtrentlig posisjon én gang for den banen. Vi lagrer posisjonen avrundet til rundt 100 meter, banen, tidspunktet og at det var deg. Andre spillere ser den ikke. Den slettes når du sletter kontoen.",
       "leagueSurveyHeading": "Spørreskjema om en liga",
-      "leagueSurveyBody": "Når en liga er ferdig, kan vi spørre deltakerne hva de syntes om ligaen og Tørny. Du velger selv om du vil svare. Svarene lagres uten navnet ditt. Vi lagrer at du har svart, men ikke hvilket svar som er ditt. Derfor kan du ikke endre svaret etterpå, og det er ikke med når du laster ned dataene dine. Bare administrator leser svarene, først når skjemaet er stengt, og bare hvis minst 3 har svart. Sletter du kontoen, sletter vi at du har svart, men svaret blir stående. Grunnlaget er berettiget interesse (personvernforordningen artikkel 6 nr. 1 bokstav f) i å vite hva vi kan gjøre bedre.",
+      "leagueSurveyBody": "Når en liga er ferdig, kan vi spørre deltakerne hva de syntes om ligaen og Tørny. Du velger selv om du vil svare. Svarene lagres uten navnet ditt. Vi lagrer at du har svart, og når skjemaet først var åpent hos deg, men ikke hvilket svar som er ditt. Derfor kan du ikke endre svaret etterpå, og det er ikke med når du laster ned dataene dine. Bare administrator leser svarene, først når skjemaet er stengt, og bare hvis minst 3 har svart. Sletter du kontoen, sletter vi at du har svart, men svaret blir stående. Grunnlaget er berettiget interesse (personvernforordningen artikkel 6 nr. 1 bokstav f) i å vite hva vi kan gjøre bedre.",
       "processorsHeading": "Tjenester vi bruker",
       "processorsIntro": "Disse tjenestene behandler opplysninger for Tørny:",
       "processorSupabase": "<term>Supabase</term> lagrer dataene og tar seg av innloggingen. Serverne står i Stockholm.",
@@ -8971,14 +8971,15 @@
     },
     "errors": {
       "required": "Velg et svar før du går videre.",
-      "failed": "Svarene ble ikke lagret. Prøv igjen.",
+      "failed": "Vi fikk ikke bekreftet at svarene ble lagret. Prøv igjen.",
       "signed_out": "Du er logget ut, og svarene er ikke sendt. Logg inn, så ligger de her fortsatt.",
       "closed": "Svarene ble ikke lagret, fordi skjemaet er stengt.",
       "not_participant": "Svarene ble ikke lagret, fordi du ikke kan svare på dette skjemaet lenger."
     },
     "receipt": {
       "title": "Takk for svarene!",
-      "body": "De er lagret uten navnet ditt."
+      "body": "De er lagret uten navnet ditt.",
+      "already": "Du har alt svart. Det er de første svarene dine som gjelder."
     },
     "closed": {
       "title": "Skjemaet er stengt",

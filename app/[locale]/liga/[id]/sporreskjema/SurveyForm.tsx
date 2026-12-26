@@ -5,14 +5,17 @@ import { useTranslations } from 'next-intl';
 import { Banner } from '@/components/ui/Banner';
 import { Button, LinkButton } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { TopBar } from '@/components/ui/TopBar';
 import { useRouter } from '@/i18n/navigation';
 import {
   LEAGUE_SURVEY,
   SURVEY_MINUTES,
+  SURVEY_SEND_AFTER_MS,
   SURVEY_TEXT_MAX,
   surveyMinutesLeft,
 } from '@/lib/league/survey';
 import { submitLeagueSurveyAction } from './actions';
+import { SurveyDone } from './SurveyDone';
 import { SurveyTiles } from './SurveyTiles';
 import { useSurveyDraft } from './useSurveyDraft';
 
@@ -40,12 +43,16 @@ const whyNoAnswer = () =>
  */
 export function SurveyForm({
   leagueId,
+  leagueName,
   playerId,
+  backHref,
   selfOpened,
   closesAt,
 }: {
   leagueId: string;
+  leagueName: string;
   playerId: string;
+  backHref: string;
   selfOpened: boolean;
   closesAt: number;
 }) {
@@ -56,6 +63,7 @@ export function SurveyForm({
     index: number;
     kind: 'required' | 'failed' | 'signed_out' | 'closed' | 'not_participant';
   } | null>(null);
+  const [already, setAlready] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const question = questions[index]!;
@@ -70,9 +78,11 @@ export function SurveyForm({
   // screen reader read it. Not on the first render, which nobody asked to move.
   const headingRef = useRef<HTMLHeadingElement>(null);
   const shownIndex = useRef(index);
+  const shownAt = useRef(0);
   useEffect(() => {
     if (shownIndex.current === index) return;
     shownIndex.current = index;
+    shownAt.current = Date.now();
     window.scrollTo({ top: 0 });
     headingRef.current?.focus({ preventScroll: true });
   }, [index]);
@@ -86,10 +96,11 @@ export function SurveyForm({
     setFailure(null);
     startTransition(async () => {
       // A dropped connection rejects the call; the answers stay in the form.
-      const result = await submitLeagueSurveyAction(leagueId, answers).catch(whyNoAnswer);
+      const result = await submitLeagueSurveyAction(leagueId, playerId, answers).catch(whyNoAnswer);
       if (result === 'saved' || result === 'already_answered') {
         // Not in the transition: the form must stand still before the history moves.
         draft.finish();
+        startTransition(() => setAlready(result === 'already_answered'));
         return;
       }
       // Not saved: the answers stay, and the player is told why.
@@ -102,15 +113,40 @@ export function SurveyForm({
 
   function forward() {
     if (question.required && answer === undefined) setFailure({ index, kind: 'required' });
-    else if (isLast) send();
-    else {
+    else if (isLast) {
+      if (Date.now() - shownAt.current >= SURVEY_SEND_AFTER_MS) send();
+    } else {
       setFailure(null);
       draft.forward();
     }
   }
 
+  const topBar = (
+    // The arrow leads nowhere while it is sending: a player who had left would
+    // never hear that it failed. The menu at the bottom is the way out.
+    <div
+      className="contents"
+      onClickCapture={(e) => {
+        if (!pending) return;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      <TopBar backHref={backHref} kicker={leagueName} kickerOneLine />
+    </div>
+  );
+  if (already) {
+    return (
+      <>
+        {topBar}
+        <SurveyDone state="already" leagueId={leagueId} closesAt={closesAt} />
+      </>
+    );
+  }
+
   return (
     <div data-testid="survey-form">
+      {topBar}
       <div className="mb-2 flex justify-between gap-3 text-[13px] font-medium tabular-nums">
         <span className="text-muted" data-testid="survey-progress">
           {t('progress', { current: index + 1, total: questions.length })}
@@ -135,7 +171,7 @@ export function SurveyForm({
         <h1 className="sr-only">{t('title')}</h1>
       )}
 
-      <Card className="px-5 py-5 sm:px-5 sm:py-5">
+      <Card className="px-5 py-5 max-[390px]:px-4 sm:px-5 sm:py-5">
         <h2
           id={headingId}
           ref={headingRef}
@@ -222,7 +258,7 @@ export function SurveyForm({
         </Button>
       </div>
       {selfOpened && (
-        // Off while it is sending: a player who had left would never hear that it failed.
+        // Off while it is sending, as the arrow is.
         <Button
           type="button"
           variant="ghost"
