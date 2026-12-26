@@ -4989,6 +4989,7 @@
         "setTeeOffButton": "Sett starttid",
         "allReadyBody": "Alle spillere har levert{andApproved} scorekort. Spillet kan avsluttes — leaderboard blir åpen for alle deltakere.",
         "matchesFinishToo": "{count, plural, one {Matchen} other {De # matchene}} på runden avsluttes samtidig.",
+        "matchesNeverStarted": "{count, plural, one {Denne matchen} other {Disse matchene}} startet aldri og gir ingen poeng: {matches}. Skal {count, plural, one {den} other {de}} telle, må du starte {count, plural, one {den} other {dem}} først.",
         "allReadyAndApproved": " og godkjent",
         "endingGame": "Avslutter …",
         "forceEndButton": "Avslutt likevel",
