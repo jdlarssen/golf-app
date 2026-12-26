@@ -2,6 +2,7 @@
 // bygges fra bundelen og de lokale slagene med samme motor som tavla (best
 // ball: med samme regnestykke som webbens drilldown).
 import { holeScores, homeBundle, homePlayer } from '../test/homeFixtures';
+import { THREE_BY_SIX } from '../test/mixedRoundFixtures';
 import { buildHoleByHole, holeByHoleKind, waitsForChoices, type HoleByHoleModel } from './holeByHole';
 
 /** Solo-kortet, eller en feil hvis modellen er et annet format. */
@@ -32,6 +33,8 @@ describe('holeByHoleKind', () => {
     ['texas_scramble', { kind: 'texas_scramble', team_size: 2, teams_count: 2, team_handicap_pct: 25 }, null],
     // Skins har myntene på tavla (#2317), ikke en webkopi av hullsiden.
     ['skins', { kind: 'skins' }, null],
+    // Byttelag har delene på tavla (#3209).
+    ['mixed_round', THREE_BY_SIX, null],
     // En config som peker på et annet format, og et ukjent format.
     ['stableford', { kind: 'solo_strokeplay' }, null],
     ['ukjent', {}, null],
