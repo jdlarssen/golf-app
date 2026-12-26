@@ -1071,7 +1071,7 @@ describe('Scorecard', () => {
       mockState.bundle = bundle;
       mockState.conflicts = [{ id: 'c', gameId: bundle.game.id, userId: 'makker', holeNumber: 14, teamDelivered: true, forOwnScore: false }];
       await render(scorecardElement(bundle.game.id, jest.fn()));
-      await waitFor(() => expect(screen.getByTestId('conflict-notice')).toBeTruthy());
+      await waitFor(() => expect(screen.getByTestId('lost-strokes')).toBeTruthy());
     });
   });
 

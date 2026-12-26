@@ -30,9 +30,6 @@ export const SYNC_BANNER_TEXT = {
   quarantineDismissOffline: 'Får ikke kontakt med Tørny nå. Prøv igjen når du har nett.',
   retry: 'Prøv igjen',
   retrying: 'Sender…',
-  conflictNoticeTeamDelivered:
-    'Hull {holes}: Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.',
-  /** Samme grunn under linja om slag fra en annen runde. */
   conflictTeamDeliveredHint:
     'Laget har levert, så endringen kom ikke med. Har du et eget kort som ikke er levert, må du fortsatt levere det.',
   conflictDismiss: 'OK',
@@ -85,9 +82,9 @@ export function abandonedText(count: number): string {
   return SYNC_BANNER_TEXT.abandonedMessage.replace('{count}', String(count));
 }
 
-/** Laget har levert, i runden på skjermen. */
+/** Laget har levert: grunnen i spørsmålet før lagets kort leveres med tomme hull. */
 export function teamDeliveredText(holes: readonly number[]): string {
-  return SYNC_BANNER_TEXT.conflictNoticeTeamDelivered.replace('{holes}', formatHoleList(holes));
+  return `Hull ${formatHoleList(holes)}: ${SYNC_BANNER_TEXT.conflictTeamDeliveredHint}`;
 }
 
 const T = SYNC_BANNER_TEXT;
@@ -106,6 +103,12 @@ function lostLine(template: string, { holeNumber, localStrokes }: ConflictRecord
   return template.replace('{hole}', String(holeNumber)).replace('{typed}', typed).replace('{now}', now);
 }
 
+/** «Hull 5: du førte 6. Kortet har 4.» */
+export function lostCardLine(record: ConflictRecord): string {
+  const now = record.serverStrokes == null ? T.lostCardEmpty : T.lostCardHas.replace('{strokes}', String(record.serverStrokes));
+  return lostLine(T.lostLine, record, now);
+}
+
 /** Ett kort som ikke tok imot tall: overskriften, en linje per hull, og om spilleren er trukket. */
 export function lostCardTexts(
   { userId, own, records }: ReturnType<typeof lostCards>[number],
@@ -113,9 +116,7 @@ export function lostCardTexts(
 ): { title: string; lines: string[]; withdrawn: string | null } {
   return {
     title: own ? T.lostTitleOwn : withName(T.lostTitle, nameOf(userId, people, T.refusedUnknownPlayer)),
-    lines: records.map((r) =>
-      lostLine(T.lostLine, r, r.serverStrokes == null ? T.lostCardEmpty : T.lostCardHas.replace('{strokes}', String(r.serverStrokes))),
-    ),
+    lines: records.map(lostCardLine),
     withdrawn: !records.some((r) => r.locked === 'withdrawn')
       ? null
       : own

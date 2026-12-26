@@ -47,7 +47,6 @@ const TEXT_MAP = {
   lostWithdrawn: 'lostWithdrawn',
   lostUnknownName: 'lostUnknownName',
   quarantineDismissOffline: 'quarantineDismissOffline',
-  conflictNoticeTeamDelivered: 'conflictNoticeTeamDelivered',
   conflictTeamDeliveredHint: 'conflictTeamDeliveredHint',
   conflictDismiss: 'conflictDismiss',
   refusedPlayer: 'refusedPlayer',
@@ -139,7 +138,7 @@ describe('utfylling', () => {
   });
 
   it('laget har levert: hullene i én melding', () => {
-    expect(teamDeliveredText([3, 7])).toBe(WEB.conflictNoticeTeamDelivered.replace('{holes}', '3 og 7'));
+    expect(teamDeliveredText([3, 7])).toBe(`Hull 3 og 7: ${WEB.conflictTeamDeliveredHint}`);
   });
 
   describe('tall som ikke kom med', () => {
