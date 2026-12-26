@@ -189,6 +189,18 @@ describe('startsvaret (#3044)', () => {
       },
       1,
     ],
+    [
+      'en skjerm som spør hvem spilleren er, fant spilleren',
+      async () => {
+        await storeSignIn(signInFor('kari', 120));
+        start();
+        await wait(1_000);
+        const { currentDeviceUserId } = require('../supabase') as typeof import('../supabase');
+        expect(await currentDeviceUserId()).toBe('kari');
+        await wait(180_000);
+      },
+      0,
+    ],
     ['ingenting var brutt', () => storeSignIn(signInFor('kari', 120)), 0],
   ])('%s, og så fornyes innloggingen: riktig antall beskjeder', async (_name, breakIt, expected) => {
     reply = expected === 0 ? 'renews' : 'down';
