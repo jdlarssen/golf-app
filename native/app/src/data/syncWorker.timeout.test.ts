@@ -10,7 +10,7 @@
 // Derfor bare `fetch` byttes her, ikke `../supabase`: taket, supabase-js sin
 // oversetting av feilen og drainen kjører som på telefonen.
 /* eslint-disable @typescript-eslint/no-require-imports -- modulene hentes per test, etter jest.resetModules() (se harness.ts) */
-import { useFreshModules, useHangingNetwork } from '../test/harness';
+import { signInFor, storeSignIn, useFreshModules, useHangingNetwork } from '../test/harness';
 import { REQUEST_TIMEOUT_MS } from './timedFetch';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -28,8 +28,9 @@ describe('drainQueue med et nett som henger (#1954 D2)', () => {
   useFreshModules();
   const network = useHangingNetwork();
 
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.useFakeTimers({ now: new Date(FROZEN) });
+    await storeSignIn(signInFor(ME));
   });
 
   afterEach(() => {

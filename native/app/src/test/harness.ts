@@ -70,3 +70,67 @@ export function useHangingNetwork(): { fetch: () => jest.Mock; untilSent: () => 
     },
   };
 }
+
+/** Nøkkelen biblioteket lagrer innloggingen under når serveren er `https://staging.example`. */
+export const SIGN_IN_KEY = 'sb-staging-auth-token';
+
+/** En innlogging slik biblioteket lagrer den. `expiresInS` under null gir en utløpt. */
+export function signInFor(userId: string, expiresInS = 3600) {
+  return {
+    access_token: `token-${userId}`,
+    refresh_token: `refresh-${userId}`,
+    token_type: 'bearer',
+    expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + expiresInS,
+    user: { id: userId, email: `${userId}@example.com`, aud: 'authenticated' },
+  };
+}
+
+/** Legg `value` der biblioteket leser innloggingen. Kalles etter `jest.resetModules()` og før klienten hentes. */
+export async function storeSignIn(value: unknown): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { default: storage } = require('@react-native-async-storage/async-storage') as typeof import('@react-native-async-storage/async-storage');
+  await storage.setItem(SIGN_IN_KEY, typeof value === 'string' ? value : JSON.stringify(value));
+}
+
+/** Hva innloggingsserveren gjør med en fornyelse: feiler på nettet, henger, svarer 503, 429 eller 400, eller fornyer. */
+export type RenewalReply = 'offline' | 'hangs' | 'down' | 'busy' | 'rejects' | 'renews';
+
+/** En lesing uten spillerens innlogging svarer sent, så innloggingen kan bli fornyet imens. */
+const SLOW_READ_MS = 12_000;
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+/**
+ * Serveren bak den ekte klienten. `reply()` leses ved hver fornyelse. Databasen er
+ * alltid oppe: et kall uten spillerens innlogging får null rader på en lesing og
+ * «permission denied» på en skriving. Spillerens egne kall svarer `asPlayer`.
+ */
+export function serveBackend(
+  fetch: jest.Mock,
+  reply: () => RenewalReply,
+  asPlayer: (url: string, init: RequestInit) => unknown = () => [],
+): { databaseCalls: () => string[] } {
+  const calls: string[] = [];
+  fetch.mockImplementation(async (url: string, init: RequestInit = {}) => {
+    if (url.includes('/auth/v1/')) {
+      const answer = reply();
+      if (answer === 'hangs') return new Promise(() => {});
+      if (answer === 'offline') throw new TypeError('Network request failed');
+      if (answer === 'down') return json({ message: 'unavailable' }, 503);
+      if (answer === 'busy') return json({ code: 'over_request_rate_limit', message: 'Request rate limit reached' }, 429);
+      if (answer === 'rejects') return json({ code: 'refresh_token_not_found', message: 'Invalid Refresh Token' }, 400);
+      const sent = JSON.parse(String(init.body)) as { refresh_token?: string; email?: string };
+      return json(signInFor((sent.refresh_token ?? sent.email!).replace(/^refresh-|@.*$/g, '')));
+    }
+    calls.push(url);
+    const bearer = new Headers(init.headers).get('Authorization');
+    if (bearer && bearer !== 'Bearer anon-key') return json(asPlayer(url, init));
+    if (init.method === 'POST') return json({ code: '42501', message: 'permission denied for function' }, 403);
+    await new Promise((resolve) => setTimeout(resolve, SLOW_READ_MS));
+    return json([]);
+  });
+  return { databaseCalls: () => calls };
+}

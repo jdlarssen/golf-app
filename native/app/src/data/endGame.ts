@@ -218,7 +218,8 @@ interface FinishPlayerRow {
  * uten den ville et trykk i flymodus endt i en rå «Network request failed».
  */
 function refuseUnlessReady(userId: string | null): EndRoundResult | null {
-  if (!userId) return failed('no-session');
+  // #3044: innloggingen er ikke fornyet. Det er nettet, ikke en utlogging.
+  if (!userId) return failed('offline');
   if (!isDeviceOnline()) return failed('offline');
   return null;
 }

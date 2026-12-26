@@ -21,10 +21,13 @@
 // sesjon. Porten (`OwnerGate`) monteres på nytt per bruker via `key`, så
 // «ikke sjekket» er startverdien hver gang — ingen effekt trenger å nullstille.
 //
-// #2841: låsen med Face ID. Valget bor på telefonen som sollys og tema, og leses
-// sammen med dem før splashen slippes. Er det på og en sesjon finnes ved
-// kaldstart, står `AppLockGate` foran alt som henter data til telefonen har sagt
-// ja. Den spør bare ved kaldstart; en ny innlogging i en kjørende app låses ikke.
+// #2841: låsen med Face ID. Valget bor på telefonen som sollys og tema, og splashen
+// står til det er lest. Er det på og en innlogging lå på telefonen før start, står
+// `AppLockGate` foran alt innhold til telefonen har sagt ja. Den spør bare ved
+// kaldstart; en ny innlogging i en kjørende app låses ikke.
+//
+// #3044: hvem spilleren er, avgjøres i `data/startSession.ts`. En innlogging som
+// ligger på telefonen, åpner appen også når den ikke er fornyet.
 //
 // #2627, #2748: venne-lenka, QR-koden på bag-taggen og ligalenka åpner appen.
 // Lyttingen starter her, før innloggingen, så en lenke som kommer mens Login
@@ -43,7 +46,6 @@ import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
-import type { Session } from '@supabase/supabase-js';
 import { AiConsentGate } from './src/components/AiConsentGate';
 import { AppLockGate } from './src/components/AppLockGate';
 import { OwnerGate } from './src/components/OwnerGate';
@@ -51,6 +53,7 @@ import { ProfileGate } from './src/components/ProfileGate';
 import { TermsGate } from './src/components/TermsGate';
 import { listenForAppLinks } from './src/data/pendingAppLink';
 import { ensurePushChannel } from './src/data/pushDevice';
+import { watchSession, type StartSession } from './src/data/startSession';
 import { FRAUNCES_FILES } from './src/fonts';
 import { RootNavigator } from './src/navigation';
 import { KeyboardInset } from './src/components/KeyboardInset';
@@ -62,22 +65,22 @@ import { NewVersionProvider } from './src/lib/useNewVersion';
 import { SessionProvider } from './src/session';
 import { getAppLock, loadAppLock } from './src/lib/appLock';
 import { loadSunlight } from './src/lib/sunlight';
-import { supabase } from './src/supabase';
 import { useTheme } from './src/theme';
 
 SplashScreen.preventAutoHideAsync();
 
 /**
- * Så lenge splashen venter på valgene som bor på telefonen (sollys #2252,
- * tema #2256, lås #2841) før den slippes uansett.
+ * Så lenge splashen venter på sollys (#2252) og tema (#2256) før den slippes
+ * uansett. Låsevalget har ikke noe tak (#3044).
  */
-const DEVICE_CHOICES_TIMEOUT_MS = 1000;
+const DISPLAY_CHOICES_TIMEOUT_MS = 1000;
 
 export default function App() {
   const { colors, ui } = useTheme();
-  const [session, setSession] = useState<Session | null>(null);
-  const [booting, setBooting] = useState(true);
-  const [deviceChoicesLoaded, setDeviceChoicesLoaded] = useState(false);
+  // Null til startsvaret er her.
+  const [session, setSession] = useState<StartSession | null>(null);
+  const [displayChoicesLoaded, setDisplayChoicesLoaded] = useState(false);
+  const [lockChoiceLoaded, setLockChoiceLoaded] = useState(false);
   const [fontsLoaded, fontsError] = useFonts({
     ...FRAUNCES_FILES,
     Inter_400Regular,
@@ -93,37 +96,29 @@ export default function App() {
     void ensurePushChannel();
   }, []);
 
-  useEffect(() => {
-    // .catch + .finally: en avvist getSession må ALDRI la splashen henge —
-    // uten sesjon faller vi til Login, som selv viser feil ved ny innlogging.
-    supabase.auth
-      .getSession()
-      .then(({ data }) => setSession(data.session))
-      .catch(() => setSession(null))
-      .finally(() => setBooting(false));
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-    });
-    return () => sub.subscription.unsubscribe();
-  }, []);
+  // Startsvaret venter høyst 3 sekunder på nettet (#3044). Bare telefonens eget lager
+  // kan holde det lenger.
+  useEffect(() => watchSession(setSession), []);
 
   // Ingen av de tre kaster: en lesefeil gir sollys av, «Følg telefonen» og låsen av.
-  // Svarer ikke lagrene innen et sekund, slippes splashen likevel (aldri heng
-  // på splash); sollys og tema kommer da på plass når lesingen blir ferdig.
-  // ASSUMPTION (#2841): låsen gjør ikke det. `startLocked` leses én gang når appen er
-  // klar, så en lesing som tar over et sekund åpner appen ulåst denne ene starten.
-  // Som en lesefeil (appLock.ts) er det så sjelden at å slippe inn er bedre enn å la
-  // splashen henge eller å låse spilleren ute av en runde.
+  // Svarer ikke lagrene for sollys og tema innen et sekund, slippes splashen likevel;
+  // de kommer da på plass når lesingen blir ferdig.
   useEffect(() => {
-    const timer = setTimeout(() => setDeviceChoicesLoaded(true), DEVICE_CHOICES_TIMEOUT_MS);
-    void Promise.allSettled([loadSunlight(), applyStoredThemePreference(), loadAppLock()]).finally(() => {
+    const timer = setTimeout(() => setDisplayChoicesLoaded(true), DISPLAY_CHOICES_TIMEOUT_MS);
+    void Promise.allSettled([loadSunlight(), applyStoredThemePreference()]).finally(() => {
       clearTimeout(timer);
-      setDeviceChoicesLoaded(true);
+      setDisplayChoicesLoaded(true);
     });
     return () => clearTimeout(timer);
   }, []);
+  // `startLocked` leses én gang når appen er klar, så splashen venter til låsevalget
+  // er lest, uansett hvor lang tid det tar.
+  useEffect(() => {
+    void loadAppLock().finally(() => setLockChoiceLoaded(true));
+  }, []);
 
-  const ready = (fontsLoaded || fontsError != null) && !booting && deviceChoicesLoaded;
+  const ready =
+    (fontsLoaded || fontsError != null) && session != null && displayChoicesLoaded && lockChoiceLoaded;
 
   useEffect(() => {
     if (ready) {
@@ -144,19 +139,18 @@ export default function App() {
     );
   }
 
-  return <ReadyApp session={session} />;
+  return <ReadyApp {...session} />;
 }
 
 /**
  * Alt etter at splashen er klar. Egen komponent så `startLocked` leses én gang,
- * i det appen er klar: låsen gjelder en sesjon som finnes ved kaldstart, ikke en
- * innlogging i en kjørende app. Den nullstilles når telefonen har sagt ja, så en
- * ny innlogging etter utlogging ikke låses. Mister appen sesjonen FØR opplåsing
- * (utløpt token ved kaldstart), står `startLocked` igjen, og neste innlogging
- * spør om Face ID. Det er ufarlig, og det er ikke noen vei inn uten svar.
+ * i det appen er klar: låsen gjelder en innlogging som lå på telefonen før start,
+ * ikke en ny innlogging i en kjørende app. Den nullstilles når telefonen har sagt
+ * ja, så en ny innlogging etter utlogging ikke låses. Avviser serveren innloggingen
+ * mens låseskjermen står, kommer Login, og neste innlogging spør én gang.
  */
-function ReadyApp({ session }: { session: Session | null }) {
-  const [startLocked, setStartLocked] = useState(() => session != null && getAppLock());
+function ReadyApp({ player, storedBeforeStart }: StartSession) {
+  const [startLocked, setStartLocked] = useState(() => storedBeforeStart && getAppLock());
   const onUnlocked = useCallback(() => setStartLocked(false), []);
 
   // #2216: innfellingen har ett hjem for hele appen. Login og «Fullfør
@@ -167,7 +161,7 @@ function ReadyApp({ session }: { session: Session | null }) {
   // #2975: «ny versjon er klar» står rundt alt, også innloggingen. Leverandøren
   // har samme plass i begge grenene, så den beholder svaret over en innlogging.
   // Arket er en `Modal`; med en sesjon står det innenfor låsen (#2841).
-  if (!session) {
+  if (!player) {
     return (
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <NewVersionProvider enabled>
@@ -189,21 +183,19 @@ function ReadyApp({ session }: { session: Session | null }) {
             {/* #2975: arket står innenfor låsen. Låseskjermen monterer ikke barna,
                 så arket kan aldri legge seg over «Lås opp». */}
             <NewVersionSheet />
-            <OwnerGate key={session.user.id} userId={session.user.id}>
-              <SessionProvider
-                value={{ userId: session.user.id, email: session.user.email ?? null }}
-              >
+            <OwnerGate key={player.userId} userId={player.userId}>
+              <SessionProvider value={player}>
                 {/* «auto» følger systemets lys/mørk (#1833): mørk tekst på lys app, lys
                     tekst på mørk. «dark» var en midlertidig sannhet mens skjermene bare
                     fantes i lys drakt. */}
                 <StatusBar style="auto" />
                 {/* #2216: steget for navn og handicap står foran stacken når
                     profilen ikke er fullført, samme regel som nettsidens `/`. */}
-                <ProfileGate userId={session.user.id}>
+                <ProfileGate userId={player.userId}>
                   {/* #3019: vilkårene, én gang per versjon, etter profilen. */}
-                  <TermsGate userId={session.user.id}>
+                  <TermsGate userId={player.userId}>
                     {/* #2561: spørsmålet om AI-tekster, én gang, etter vilkårene. */}
-                    <AiConsentGate userId={session.user.id}>
+                    <AiConsentGate userId={player.userId}>
                       <RootNavigator />
                     </AiConsentGate>
                   </TermsGate>
