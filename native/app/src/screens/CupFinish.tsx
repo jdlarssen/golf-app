@@ -23,7 +23,9 @@ import {
   cupFinishFailureText,
   manageLoadFailureText,
   matchFinishFailureText,
+  matchesFinishLines,
   missingAwardsLine,
+  unstartedText,
 } from '../lib/cupManageCopy';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import type { ScreenProps } from '../navigation';
@@ -109,6 +111,7 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
   const anyway = blocking.length > 0;
   const awardsOpen = missingAwards.length > 0;
   const running = view.status === 'active';
+  const unstarted = unstartedText(view.finish.unstarted);
   const current = activeMatches.find((match) => match.gameId === confirming) ?? null;
   const cupQueue = queueCountsFor();
   const cupQueueBlocked = isQueueBlocked(cupQueue);
@@ -200,6 +203,9 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
             text={formatMessage(FINISH_APP_TEXT.matchNotSubmitted, { match: labelOf(current) })}
             testID="cup-finish-match-missing"
           />
+        ) : null}
+        {current.matchesOnIt ? (
+          <Note text={matchesFinishLines(current.matchesOnIt).join(' ')} testID="cup-finish-match-matches" />
         ) : null}
         {error ? (
           <Text style={[styles.error, { color: colors.danger }]} testID="cup-finish-error">
@@ -299,6 +305,8 @@ export function CupFinish({ route, navigation }: ScreenProps<'CupFinish'>) {
           testID="cup-finish-not-submitted"
         />
       ) : null}
+
+      {running && unstarted ? <Note text={unstarted} testID="cup-finish-unstarted" /> : null}
 
       {running && activeMatches.length > 0 ? (
         <View testID="cup-finish-active">
