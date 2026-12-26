@@ -147,6 +147,8 @@ import { useSession } from '../session';
 import { FONTS, useTheme } from '../theme';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
 import { useIsAdmin } from '../lib/useIsAdmin';
+import { useLatestLoad } from '../lib/useLatestLoad';
+import { useOnReturn } from '../lib/useOnReturn';
 
 export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const { colors, ui } = useTheme();
@@ -171,8 +173,6 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const rulesHeadingRef = useRef<ComponentRef<typeof Text>>(null);
   const rulesY = useRef<number | null>(null);
   const [profile, setProfile] = useState<OwnProfile | null>(null);
-  // #2297: øker etter en lagring, så profilen hentes på nytt.
-  const [profileVersion, setProfileVersion] = useState(0);
   // #2297: arket, «Ja, stemmer» som lagrer, og kvitteringen. Arket holder
   // profilen fra da det ble åpnet: etter lagringen er kortet borte, men arket
   // skal fortsatt gli ut. Ny `opening` monterer det på nytt, så det starter på
@@ -233,19 +233,14 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   // #2297: før runden trengs profilen også til handicapkortet.
   const needsProfile =
     myRow != null && (myRow.courseHandicap == null || bundle?.game.status === 'scheduled');
-  useEffect(() => {
+  const latestProfile = useLatestLoad();
+  const loadProfile = useCallback(async () => {
     if (!needsProfile) return;
-    let live = true;
-    void fetchOwnProfile(userId).then(
-      (fresh) => {
-        if (live) setProfile(fresh);
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [needsProfile, userId, profileVersion]);
+    const token = latestProfile.begin();
+    const fresh = await fetchOwnProfile(userId).catch(() => null);
+    if (fresh && latestProfile.isCurrent(token)) setProfile(fresh);
+  }, [needsProfile, userId, latestProfile]);
+  useOnReturn(loadProfile);
 
   // #2297: fokus etter arket. Lukket uten lagring står det på «Oppdater»,
   // etter lagring på kvitteringen. iOS flytter det når arket har glidd ut
@@ -486,11 +481,20 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     setConfirming(true);
     let result: Awaited<ReturnType<typeof saveHandicap>>;
     try {
-      result = await saveHandicap(hcpCard.profile, hcpCard.hcp);
+      // Ruta skriver hele raden, så den leses rett før.
+      const fresh = await fetchOwnProfile(userId);
+      if (fresh.hcpIndex !== hcpCard.hcp) {
+        // Endret et annet sted. Vis tallet, og la spilleren svare på det.
+        setProfile(fresh);
+        return;
+      }
+      result = await saveHandicap(fresh, hcpCard.hcp);
+    } catch {
+      result = { ok: false, reason: 'network' };
     } finally {
       confirmingHcp.current = false;
+      setConfirming(false);
     }
-    setConfirming(false);
     if (!result.ok) {
       Alert.alert(describeHandicapSaveFailure(result.reason));
       return;
@@ -498,7 +502,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     // Ruta har stemplet tidspunktet. Kortet går bort med én gang, og profilen
     // hentes på nytt bak det.
     setProfile({ ...hcpCard.profile, handicapUpdatedAt: new Date().toISOString() });
-    setProfileVersion((version) => version + 1);
+    void loadProfile();
   };
 
   const sheetProfile = sheet.profile;
@@ -507,10 +511,19 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     setSheet((current) => ({ ...current, open: false }));
   };
 
+  /** Arket endrer bare tallet. Resten av raden sendes slik den står nå. */
+  const saveSheet = async (signed: number): ReturnType<typeof saveHandicap> => {
+    try {
+      return await saveHandicap(await fetchOwnProfile(userId), signed);
+    } catch {
+      return { ok: false, reason: 'network' };
+    }
+  };
+
   const onHandicapSaved = (signed: number) => {
     if (profile) setProfile({ ...profile, hcpIndex: signed, handicapUpdatedAt: new Date().toISOString() });
     setReceipt(true);
-    setProfileVersion((version) => version + 1);
+    void loadProfile();
     closeSheet('receipt');
   };
 
@@ -608,7 +621,7 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
           open={sheet.open}
           stored={sheetProfile.hcpIndex}
           updatedAt={sheetProfile.handicapUpdatedAt}
-          onSave={(signed) => saveHandicap(sheetProfile, signed)}
+          onSave={saveSheet}
           onSaved={onHandicapSaved}
           onCancel={() => closeSheet('update')}
           onDismissed={moveFocusAfterSheet}

@@ -1782,8 +1782,8 @@ describe('GameHome — handicapkortet før runden (#2297)', () => {
     expect(await screen.findByTestId('hcp-receipt')).toHaveTextContent('Handicapet ditt er oppdatert.');
     expect(screen.queryByTestId('hcp-card')).toBeNull();
     expect(screen.getByTestId('ticket-strokes')).toHaveTextContent(/13/);
-    // Profilen hentes på nytt etter lagringen.
-    await waitFor(() => expect(mockFetchOwnProfile).toHaveBeenCalledTimes(2));
+    // Ved åpning, rett før lagringen og etter den.
+    await waitFor(() => expect(mockFetchOwnProfile).toHaveBeenCalledTimes(3));
   });
 
   // #3105: billetten regner og navngir fra teen spilleren selv spiller fra.
@@ -1818,6 +1818,58 @@ describe('GameHome — handicapkortet før runden (#2297)', () => {
     expect(mockSaveHandicap).toHaveBeenCalledWith(expect.objectContaining({ hcpIndex: 14.2 }), 14.2);
     await waitFor(() => expect(screen.queryByTestId('hcp-card')).toBeNull());
     expect(screen.queryByTestId('hcp-receipt')).toBeNull();
+  });
+
+  // Handicapet er endret et annet sted mens runden sto åpen, og ruta skriver hele raden.
+  it('kortet går bort når appen våkner og handicapet er endret', async () => {
+    mockFetchOwnProfile.mockResolvedValue(ownProfile(35));
+    setBundle('scheduled');
+    await renderHome();
+    await screen.findByTestId('hcp-card');
+    mockFetchOwnProfile.mockResolvedValue(ownProfile(0, 11.1));
+    await act(async () => fireForeground());
+    expect(screen.queryByTestId('hcp-card')).toBeNull();
+    expect(screen.getByTestId('ticket-strokes')).toHaveTextContent(/11/);
+  });
+
+  it('«Ja, stemmer» lagrer ikke et tall som er endret siden, men viser det nye', async () => {
+    mockFetchOwnProfile.mockResolvedValue(ownProfile(35));
+    setBundle('scheduled');
+    await renderHome();
+    await screen.findByTestId('hcp-card');
+    mockFetchOwnProfile.mockResolvedValue(ownProfile(30, 11.1));
+    await fireEvent.press(screen.getByTestId('hcp-card-confirm'));
+    await waitFor(() => expect(screen.getByTestId('hcp-card-body')).toHaveTextContent(/11,1/));
+    expect(mockSaveHandicap).not.toHaveBeenCalled();
+    // Knappen er ikke låst: spilleren kan svare på det nye tallet.
+    await fireEvent.press(screen.getByTestId('hcp-card-confirm'));
+    await waitFor(() => expect(mockSaveHandicap).toHaveBeenCalledWith(expect.anything(), 11.1));
+  });
+
+  it('«Ja, stemmer» uten nett til å lese: ingenting lagres, og knappen kan trykkes igjen', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockFetchOwnProfile.mockResolvedValue(ownProfile(35));
+    setBundle('scheduled');
+    await renderHome();
+    await screen.findByTestId('hcp-card');
+    mockFetchOwnProfile.mockRejectedValueOnce(new Error('nett'));
+    await fireEvent.press(screen.getByTestId('hcp-card-confirm'));
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+    expect(mockSaveHandicap).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('hcp-card-confirm'));
+    await waitFor(() => expect(mockSaveHandicap).toHaveBeenCalledTimes(1));
+    alert.mockRestore();
+  });
+
+  it('arket sender resten av profilen slik den står nå', async () => {
+    mockFetchOwnProfile.mockResolvedValue(ownProfile(35));
+    setBundle('scheduled');
+    await renderHome();
+    await fireEvent.press(await screen.findByTestId('hcp-card-update'));
+    await fireEvent(screen.getByTestId('hcp-ruler'), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    mockFetchOwnProfile.mockResolvedValue({ ...ownProfile(35), name: 'Nytt Navn' });
+    await fireEvent.press(screen.getByText('Lagre 14,1'));
+    await waitFor(() => expect(mockSaveHandicap).toHaveBeenCalledWith(expect.objectContaining({ name: 'Nytt Navn' }), 14.1));
   });
 
   it('«Ja, stemmer» som feiler, sier hvorfor og lar kortet stå', async () => {
