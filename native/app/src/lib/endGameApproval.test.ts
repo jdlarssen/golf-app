@@ -1,5 +1,5 @@
 // K7-18 (#3042): who can approve the cards that block «Avslutt runden» (Type A).
-// The rule is `peersForApproval` and `ownCardApproval`; this only tells the
+// The rule is `fellowPlayerCanApprove` and `ownCardApproval`; this only tells the
 // failure text which way out to name.
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import type { BundlePlayer } from '../data/gameBundle';
@@ -83,13 +83,31 @@ describe('approvalHelpFor', () => {
       player(PER, { submittedByUserId: PER, markerUserId: 'marker' }),
       player(KARI, { submittedByUserId: PER, markerUserId: 'marker' }),
     ];
-    expect(help(players, [KARI])).toBe('peer');
+    expect([help(players, [KARI]), help(players, [PER]), help(players, [PER, KARI])]).toEqual(['peer', 'peer', 'peer']);
   });
 
-  it('a mix, or nothing blocked: the old line stands', () => {
-    const players = [
+  it('the own card and others, and no fellow player can approve any: each card has its own way out', () => {
+    const delivered = [
       player(PER, { submittedByUserId: KARI }),
       player(KARI, { submittedByUserId: PER }),
+    ];
+    const guests = [
+      player(PER, { submittedByUserId: PER }),
+      player(KARI, { submittedByUserId: KARI, isGuest: true }),
+    ];
+    expect([help(delivered, [PER, KARI]), help(guests, [PER, KARI])]).toEqual(['per_card', 'per_card']);
+  });
+
+  it('a guest delivered the own card: only the organiser can approve it', () => {
+    const players = [player(PER, { submittedByUserId: PER }), player(KARI, { submittedByUserId: KARI, isGuest: true })];
+    expect(help(players, [KARI])).toBe('on_behalf');
+  });
+
+  it('a fellow player can approve one of them, or nothing is blocked: the old line stands', () => {
+    const players = [
+      player(PER, { submittedByUserId: PER }),
+      player(KARI, { submittedByUserId: PER, isGuest: true }),
+      player(OLA, { submittedByUserId: OLA }),
     ];
     expect(help(players, [PER, KARI])).toBe('peer');
     expect(help(players, [])).toBe('peer');

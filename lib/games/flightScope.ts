@@ -177,6 +177,26 @@ export function peersForApproval(
 }
 
 /**
+ * True when someone other than the organiser can approve at least one of these
+ * cards as a fellow player. «En medspiller må godkjenne» is only true then, on
+ * the web and in the app. The organiser is left out: that line asks for someone
+ * else. The cards are read together, since the line stands above all of them.
+ */
+export function fellowPlayerCanApprove(
+  players: (FlightPlayer & { submitted_by_user_id: string | null; is_guest: boolean })[],
+  gameMode: GameMode,
+  organiserUserId: string,
+  cardUserIds: readonly string[],
+): boolean {
+  return cardUserIds.some((cardUserId) => {
+    const card = players.find((p) => p.user_id === cardUserId);
+    return peersForApproval(players, gameMode, cardUserId, card?.submitted_by_user_id ?? null).some(
+      (peer) => peer !== organiserUserId,
+    );
+  });
+}
+
+/**
  * True når `approverUserId` kan attestere `ownerUserId`s scorekort i dette
  * spillet. TS-tvillingen til SQL-funksjonen `can_score_for` (migrasjon 0095) —
  * hold dem i synk: RLS er den ekte porten, dette er UI-/action-speilet.
