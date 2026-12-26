@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let error: { status: number } | null = null;
 let user: { id: string } | null = { id: 'me' };
+let userError: { status: number } | null = null;
 const signOut = vi.fn(async () => ({ error }));
-vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => ({ auth: { signOut, getUser: async () => ({ data: { user } }) } }) }));
+vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => ({ auth: { signOut, getUser: async () => ({ data: { user }, error: userError }) } }) }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     getAll: () => ['sb-x-auth-token.0', 'sb-x-auth-token.1', 'NEXT_LOCALE'].map((name) => ({ name, value: 'v' })),
@@ -26,6 +27,7 @@ beforeEach(() => {
   signOut.mockClear();
   error = null;
   user = { id: 'me' };
+  userError = null;
 });
 
 it.each([
@@ -39,7 +41,8 @@ it.each([
 
 it('all devices, but this browser is logged out already: the others were not reached', async () => {
   user = null;
-  expect((await post('global')).to).toBe('https://tornygolf.no/profile?logout=failed');
+  userError = { status: 403 };
+  expect((await post('global')).to).toBe('https://tornygolf.no/login?error=other_devices_kept&next=/profile');
   expect((await post()).to).toBe('https://tornygolf.no/login');
 });
 
@@ -52,6 +55,12 @@ describe('Supabase answers with an error, and the session is still there', () =>
       to: 'https://tornygolf.no/login',
       removed: ['sb-x-auth-token.0', 'sb-x-auth-token.1'],
     });
+  });
+
+  it('all devices, and not even the player can be looked up: still logged in', async () => {
+    user = null;
+    userError = { status: 503 };
+    expect((await post('global')).to).toBe('https://tornygolf.no/profile?logout=failed');
   });
 
   it('all devices: says that it did not happen, and stays logged in', async () => {
