@@ -269,13 +269,16 @@ et steg, skriv hva du ser i saken og vent på svar. Ikke gjett.
 
 1. **Les statusen før noe annet.** App Store Connect → Tørny → App Store-fanen. Les statusen til
    versjon 1.1.0 (3) i sidemenyen under iOS App (14.10 sto den som «Ready for Distribution»,
-   men tatt ut av salg). Åpne så Pricing and Availability og les appens tilgjengelighet. Skriv
-   begge i saken med dato. Står noe annet enn «1.1.0 er ute av salg», stopp og spør. Ikke slå
+   men tatt ut av salg). Åpne så Pricing and Availability og les appens tilgjengelighet. Den
+   21.12.2026 var ingen land valgt: siden viste bare «Set Up Availability». Skriv begge i saken
+   med dato. Står noe annet enn «1.1.0 er ute av salg», stopp og spør. Ikke slå
    salget på for å få det til å passe.
 2. **Lag versjon 1.2.0** hvis den ikke finnes: «+» ved iOS App i sidemenyen, skriv `1.2.0`.
 3. **Sjekk hvert felt mot `app-store-metadata.md`.** Tekst: undertittel, nøkkelord, promotekst,
    beskrivelse og «What's New». Så skjermbildene, App Privacy og aldersgrensen. Samme felt, samme
-   rekkefølge som filen. Avviker konsollen fra filen, skriv avviket i saken. Teksten i repoet er
+   rekkefølge som filen. Aldersgrensen har to nye spørsmål, «Shared Location» og «Dating and
+   Relationships». Svaret er nei på begge, og Apples frist er 12.01.2027. Les at resultatet fortsatt
+   er 13+. Avviker konsollen fra filen, skriv avviket i saken. Teksten i repoet er
    fasiten, men ingenting endres før eieren har sagt ja.
 4. **Velg bygget.** Seksjonen Build → «+» → velg bygget fra TestFlight. Les at buildnummeret er
    det samme som i `native/app/app.config.ts`.
@@ -285,9 +288,13 @@ et steg, skriv hva du ser i saken og vent på svar. Ikke gjett.
    `app-store-review-konto.md` §«Notes-mal». Mål teksten først: `pbpaste | wc -c` skal gi
    under 4 000 byte. Adressen og passordet står aldri i saken eller i repoet.
 6. **Version Release.** Velg «Manually release this version». Ikke «Automatically».
-7. **Rør ikke tilgjengeligheten.** Den står på bare Norge (`app-store-metadata.md`). Salget slås
-   på 1. mars, og først etter at eieren har trykket «Release This Version». Slik kommer 1.1.0
-   aldri ut.
+7. **Tilgjengeligheten er ikke satt, og hva vi gjør, avklares.** Den 21.12.2026 var ingen land
+   valgt. Målet er bare Norge (`app-store-metadata.md`). Apple skriver: «Before submitting your app
+   for review on the App Store, you must set its availability»
+   (<https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-for-your-app-on-the-app-store>,
+   lest 26.12.2026). Om et valgt land legger 1.1.0 ut igjen, er ikke kjent. Det avklares i App
+   Store Connect 29.12. Ikke velg land før det er avklart. Appen skal ut 1. mars, etter at eieren
+   har trykket «Release This Version».
 8. **Send inn.** Trykk «Add for Review», så «Submit to App Review». Eieren trykker selv eller
    sier ja i økta rett før. Skriv ordlyden av jaet og datoen i saken.
 9. **Les statusen etterpå.** Versjonen skal stå som «Waiting for Review». Skriv statusen med dato
