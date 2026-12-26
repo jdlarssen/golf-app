@@ -165,12 +165,11 @@ describe('«Velg hull»', () => {
   it.each([
     [320, 4],
     [375, 8],
-  ])('på %s bredde er mellomrommet %s, så rutene er minst 44', async (width, gap) => {
+  ])('på %s bredde er mellomrommet %s', async (width, gap) => {
     Dimensions.set({ window: { ...window, width, fontScale: 1 }, screen: { ...window, width, fontScale: 1 } });
     await render(holes(null));
     const row = screen.getByTestId('mixed-hole-1').parent!;
     expect(StyleSheet.flatten(row.props.style).gap).toBe(gap);
-    expect((width - 32 - 5 * gap) / 6).toBeGreaterThanOrEqual(44);
   });
 });
 

@@ -3889,6 +3889,30 @@ describe('CreateGame: Byttelag (#3209)', () => {
     });
   });
 
+  it('brutto går hele veien: andelene står urørt, og «netto» er blitt «score» i oppsettet', async () => {
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
+    await toPlayers(['p2', 'p3', 'p4']);
+    await press('create-next');
+    await press('mixed-template-three_by_six');
+    await press('mixed-next');
+    expect(screen.getAllByText(/Laveste netto/).length).toBeGreaterThan(0);
+    await press('mixed-next');
+    await press('create-advanced-toggle');
+    await press('mixed-share-best-ball-minus');
+    await press('mixed-scoring-gross');
+    expect(screen.queryByTestId('mixed-shares')).toBeNull();
+
+    await press('ready-row-setup');
+    expect(screen.queryByText(/Laveste netto/)).toBeNull();
+    expect(screen.getAllByText(/Laveste score/).length).toBeGreaterThan(0);
+    await press('mixed-next');
+    await press('create-publish');
+    expect(buildDraftPayload(publishGameMock.mock.calls[0]![0]).payload.mode_config).toMatchObject({
+      scoring: 'gross',
+      allowance: { best_ball: 85, own: 100 },
+    });
+  });
+
   it('tre spillere gir grå knapp', async () => {
     await toPlayers(['p2', 'p3']);
     expect(isDisabled('create-next')).toBe(true);
