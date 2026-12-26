@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAdminClientMock, type QueryOp, type QueryResponse } from '@/lib/supabase/testing/adminClientMock';
 import { groupsFromNumbers } from './cupGroups';
+import { MAX_PERSONAL_CUP_PLAYERS } from './limits';
 
 /**
  * Type A (#3174): a swap in a cup with a built round, against tables that keep
@@ -163,20 +164,38 @@ describe('the list has the team and the group of the card after a swap', () => {
     expect([seat('ola'), seat('selma')]).toEqual([[1, 1], [1, null]]);
   });
 
-  it('a cup that has started: a reserve who goes in and out again can go in on the other team', async () => {
-    startCup();
-    await swap(1, 'kari', 'nina');
-    expect(seat('nina')).toEqual([null, null]);
-    await swap(1, 'nina', 'kari');
-    expect(seat('nina')).toBeUndefined();
-    expect(await swap(1, 'aksel', 'nina')).toEqual({ gameIds: ['card-1', 'match-1'] });
-  });
-
   it('a cup without a round card: the team is not written', async () => {
     setUp(false);
     signUp('selma');
     await swap(1, 'aksel', 'selma');
     expect(seat('selma')).toEqual([null, null]);
+  });
+});
+
+describe('a cup that has started: nobody leaves the list', () => {
+  const asGuest = (id: string) => (tables.users.find((user) => user.id === id)!.is_guest = true);
+
+  it.each(['with an account', 'a guest'])('a reserve without a team, not a friend, goes in, out, and in on the other team: %s', async (who) => {
+    signUp('selma');
+    if (who === 'a guest') asGuest('selma');
+    startCup();
+    expect(await swap(1, 'aksel', 'selma')).toEqual({ gameIds: ['card-1', 'match-1'] });
+    expect(await swap(1, 'selma', 'aksel')).toEqual({ gameIds: ['card-1', 'match-1'] });
+    expect(seat('selma')).toEqual([null, null]);
+    expect(await swap(1, 'kari', 'selma')).toEqual({ gameIds: ['card-1', 'match-1'] });
+    expect(onCard(1, 2)).toEqual(['siv', 'selma']);
+  });
+
+  it('a personal cup with a full list: a friend who is not on it goes in', async () => {
+    for (let n = tables.tournament_participants.length; n < MAX_PERSONAL_CUP_PLAYERS; n++) {
+      signUp(`p${n}`);
+      tables.users.push({ ...tables.users[0], id: `p${n}` });
+    }
+    // Aksel stays on the list in a draft too: he has a team.
+    expect(await swap(1, 'aksel', 'nina')).toEqual({ error: 'too_many_players' });
+    startCup();
+    expect(await swap(1, 'aksel', 'nina')).toEqual({ gameIds: ['card-1', 'match-1'] });
+    expect(seat('nina')).toEqual([null, null]);
   });
 });
 
