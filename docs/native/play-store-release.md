@@ -130,7 +130,8 @@ native/app/scripts/store-fcm-proof-android.sh --apk native/app/android/app/build
 ```
 
 Skriptet krever `npm ci` i repo-rota (for TypeScript), og AAB-en krever `npm ci` i `native/app`, også
-i en ren utsjekk. AAB-en som brukes til beviset, er et bevis og skal ikke lastes opp.
+i en ren utsjekk. Skriptet leser bare AAB-en og lager APK-ene i en midlertidig mappe, så fila er
+uendret etterpå og kan lastes opp. Bygg 18 ble gjort slik.
 
 De tre kjøringene er signeringsmålingen. Play signerer om appen med sin egen nøkkel, og
 `--key throwaway` etterligner det med en nøkkel Firebase aldri har sett. Består den, spiller
@@ -344,6 +345,9 @@ Android-telefon tas i den lukkede testen i januar (eierens svar 18.10).
 - **Gradle stopper med «Failed to find …» eller «not installed»:** en SDK-pakke skriptet ikke
   kjenner, mangler. Installer den med `sdkmanager` og kjør igjen. Det er
   `android.builder.sdkDownload=false` som gjør at bygget stopper i stedet for å laste ned.
+- **Gradle går tom for minne etter at `~/.gradle/caches` er slettet:** da bygges alt på nytt, og det
+  krever mer. Lag `~/.gradle/gradle.properties` med linja
+  `org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=1536m`, bygg, og slett fila etterpå.
 - **«Release-bygget stoppet: TORNY_ANDROID_… mangler i miljøet»:** Gradle ble kjørt uten
   skriptet. Bygg med skriptet.
 - **«android/gradle.properties har ikke android.builder.sdkDownload=false»:** prebuild la ikke

@@ -89,7 +89,7 @@ export function describeDeleteBlock(reason: DeleteBlockReason): string {
     // veien ut per ting, mens feilmeldingen under bare sier «avslutt det» —
     // to nøkler, to setninger.
     case 'active_engagements':
-      return 'Du arrangerer noe som ikke er avsluttet ennå. Runder avslutter du i appen eller på nettsiden, cup og liga på nettsiden. Etterpå kan du slette kontoen.';
+      return 'Du arrangerer noe som ikke er avsluttet ennå. Runder og cuper avslutter du i appen eller på nettsiden, ligaer på nettsiden. Etterpå kan du slette kontoen.';
     // = profile.deleteAccount.soleClubOwnerBanner (#1910)
     case 'sole_club_owner':
       return 'Du er eneste eier av en klubb som har andre medlemmer. Gjør et annet medlem til eier på klubbsiden. Etterpå kan du slette kontoen.';
@@ -99,9 +99,10 @@ export function describeDeleteBlock(reason: DeleteBlockReason): string {
 /**
  * Knappen til siden på nettsiden der du løser sperren (#2216), eller `null`.
  *
- * Banneret sier «gjør et annet medlem til eier på klubbsiden» og «cup og liga
- * på nettsiden», men appen har ingen klubbside og ingen cup-administrasjon. En
- * setning uten knapp er en blindvei (#1891). `/klubber` er «Klubbene dine»;
+ * Banneret sier «gjør et annet medlem til eier på klubbsiden» og «ligaer på
+ * nettsiden». Runder og cuper avslutter du i appen (`EndGame`, `CupFinish`),
+ * men den har ingen klubbside og kan ikke avslutte en liga. En setning uten
+ * knapp er en blindvei (#1891). `/klubber` er «Klubbene dine»;
  * `/admin` er Klubbhuset, som for en vanlig spiller samler det du arrangerer.
  *
  * Tar hele `AccountDeleteFailure`, ikke bare sperre-grunnene: samme knapp står
