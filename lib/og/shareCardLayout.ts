@@ -212,14 +212,13 @@ const FOOTER_LINE = 32;
 const FOOTER_AIR = 40;
 
 /** Lines the name on each row takes, in render order. */
-function rowNames(model: ShareCardModel | null, unplaced: boolean): string[] {
+function rowNames(model: ShareCardModel | null): string[] {
   if (model === null) return [];
   if (model.band === 'matchplay') {
     const rows = model.cupPlaces ?? model.match?.sides ?? [];
     return rows.map(cardRowName);
   }
-  // A league flight lists every player in the flight (#2850); the rest show three.
-  return (unplaced ? model.podium : model.podium.slice(0, 3)).map(cardRowName);
+  return model.podium.map(cardRowName);
 }
 
 export function shareCardHeight(
@@ -231,13 +230,11 @@ export function shareCardHeight(
     kicker?: string;
     /** The meta line as rendered, for its line count. */
     meta?: string;
-    /** A league flight (#2850): every row is shown, not three. */
-    unplaced?: boolean;
   },
 ): number {
   const kickerLines = opts.kicker ? estimateLines(opts.kicker, CHARS_PER_LINE.kicker) : 1;
   const metaLines = opts.meta ? estimateLines(opts.meta, CHARS_PER_LINE.meta) : 1;
-  const names = rowNames(model, opts.unplaced ?? false);
+  const names = rowNames(model);
 
   let h = TOP_PAD + HEADER_ROW;
   h += KICKER_GAP + kickerLines * KICKER_LINE;

@@ -1,4 +1,5 @@
 import { supportsWithdrawal, type CardMode } from '../scoring/modes/types';
+import { isFourSeat } from './fourSeats';
 
 /**
  * When a player's withdrawal from a game is the soft kind, which they can also
@@ -20,6 +21,15 @@ export function softWithdrawOpen(game: { status: string; mode: CardMode }): bool
  */
 export function finishWithdrawalOffered(game: { tournamentId: string | null | undefined; mode: CardMode }): boolean {
   return game.tournamentId == null && supportsWithdrawal(game.mode);
+}
+
+/**
+ * Whether a withdrawal can be undone. Byttelag (#3209) scores four seats, so a
+ * player without one has nothing to come back to. Whether they can withdraw is
+ * still `softWithdrawOpen`. `seat` is `game_players.team_number`.
+ */
+export function undoWithdrawOpen(game: { status: string; mode: CardMode; seat: number | null }): boolean {
+  return softWithdrawOpen(game) && (game.mode !== 'mixed_round' || isFourSeat(game.seat));
 }
 
 /**

@@ -43,7 +43,7 @@ import type { GameMode, GameModeConfig, ModeResult } from '../../../../lib/scori
 import { miniCupHero } from '../../../../lib/leaderboard/miniCupText';
 import type { GameBundle } from '../data/gameBundle';
 import { formatNameList } from './display';
-import { formatMessage } from './kavalkadeCopy';
+import { formatMessage, formatNumberNb } from './kavalkadeCopy';
 import { MINI_CUP_TEXT, miniCupT } from './miniCupCopy';
 import { miniCupTextOptions } from './miniCupGame';
 import { RESULT_APP_TEXT, RESULT_CARD_TEXT, RESULT_MODE_TEXT } from './resultCardCopy';
@@ -193,7 +193,7 @@ function cardModel(bundle: GameBundle, model: ShareCardModel, spec: HeadlineSpec
     meta,
     label: cupBall?.round === 1 ? MINI_CUP_TEXT.roundOneOfTwo : RESULT_CARD_TEXT.finalResult,
     rowsHeading: cupBall?.round === 1 ? miniCupT('orderHeading', { ball: ballLabel(1, cupBall.ball) }) : null,
-    rows: model.band === 'matchplay' ? matchRows(model) : placementRows(model, unplaced),
+    rows: model.band === 'matchplay' ? matchRows(model) : placementRows(model, unplaced, formatNumberNb),
     tagline: keepGoldTogether(templateWords(RESULT_CARD_TEXT.taglinePun)),
     height: shareCardHeight(model, {
       headlineLines: choice.lines,
@@ -201,7 +201,6 @@ function cardModel(bundle: GameBundle, model: ShareCardModel, spec: HeadlineSpec
       // `knockoutKicker` gir alltid én linje.
       kicker: cupBall ? undefined : kicker,
       meta,
-      unplaced,
     }),
   };
 }

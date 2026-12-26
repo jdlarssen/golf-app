@@ -1300,7 +1300,16 @@ describe('mixed_round — the places by points (#3209)', () => {
       [1, 'Alice', { kind: 'points', value: 7.5 }],
       [2, 'Charlie', { kind: 'points', value: 5 }],
       [2, 'Dave', { kind: 'points', value: 5 }],
+      [4, 'Bob', { kind: 'points', value: 2.5 }],
     ]);
+  });
+
+  it('nobody has won when all have 0', () => {
+    const result = mixedRoundResult({ through: 0 });
+    const players = result.players.map((p) => ({ ...p, rank: 1 }));
+    const model = buildShareCardData({ result: { ...result, players }, nameByUserId, sharerId: null, parByHole: PAR_72, sideWinners: [] });
+    expect(model.podium).toHaveLength(4);
+    expect(model.winners).toEqual([]);
   });
 
   it('a withdrawn player is not on the card, not even as the one who shares it', () => {
