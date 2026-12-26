@@ -9,8 +9,15 @@ export async function POST(request: Request) {
   const supabase = await getServerClient();
   // On an error the session is still there: auth-js answers before it removes it.
   // Without a session it answers without an error, and reaches no other device.
-  const reached = scope === 'local' || (await supabase.auth.getUser()).data.user !== null;
-  const { error } = reached ? await supabase.auth.signOut({ scope }) : { error: 'no session' };
+  if (scope === 'global') {
+    const { data, error: userError } = await supabase.auth.getUser();
+    const status = userError?.status ?? 400;
+    // 429, 5xx and no answer say nothing about the session: go on and try.
+    if (!data.user && status >= 400 && status < 500 && status !== 429) {
+      return NextResponse.redirect(new URL('/login?error=other_devices_kept&next=/profile', request.url), { status: 303 });
+    }
+  }
+  const { error } = await supabase.auth.signOut({ scope });
   if (error) console.error('[logout] signOut failed', scope, error);
 
   // Use the request URL as the base so this works in any environment
