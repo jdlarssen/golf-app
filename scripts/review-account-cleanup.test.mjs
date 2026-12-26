@@ -98,8 +98,9 @@ function memoryDb(seed = {}, { failOn, soleClubOwner = false } = {}) {
     };
     return query;
   };
-  const rpc = async (name, args) => {
-    if (name !== 'is_sole_club_owner' || args.p_user_id !== REVIEW) throw new Error(`ukjent kall ${name}`);
+  // `get`: the database runs it read-only, so `--vis` cannot write.
+  const rpc = async (name, args, options) => {
+    if (name !== 'is_sole_club_owner' || args.p_user_id !== REVIEW || !options?.get) throw new Error(`ukjent kall ${name}`);
     return { data: soleClubOwner, error: null };
   };
   return { db: { from, rpc }, tables };
