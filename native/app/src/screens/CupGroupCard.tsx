@@ -10,8 +10,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LinkStroke } from '../../../../lib/scoringLink/linkGroup';
+import { syncChipState } from '../../../../lib/sync/roundSyncState';
 import { Card, OutlinedButton, PageHead, Pills, text } from '../components/cup/round/parts';
 import { SpecificValueSheet } from '../components/hole/SpecificValueSheet';
+import { SyncChip } from '../components/hole/SyncChip';
+import { SyncSheet } from '../components/hole/SyncSheet';
 import { kickerHeader } from '../components/KickerHeader';
 import { SyncBanner } from '../components/sync/SyncBanner';
 import { bundleSyncPeople } from '../lib/syncPeople';
@@ -25,14 +28,17 @@ import { cardTitle, GROUP_CARD_TEXT, legendLine, teamBallLegend, LINKS_TEXT, sub
 import { shortNamesByUserId } from '../lib/display';
 import { toRoster } from '../lib/roster';
 import { roundTeams } from '../lib/roundMatches';
+import { syncChipText } from '../lib/syncChipCopy';
 import { cardModeFor } from '../lib/teamPlay';
 import { formatMessage } from '../lib/kavalkadeCopy';
 import { gameHoles } from '../lib/segmentRound';
 import { parForPlayer } from '../../../../lib/games/parDisplay';
 import { teamBallOnHole, type ScoringGender } from '../../../../lib/scoring/modes/types';
+import { useDeviceOnline } from '../lib/useDeviceOnline';
 import { useGameBundle, useLocalScores, useTeamScores } from '../lib/useGameData';
 import { useLatestLoad } from '../lib/useLatestLoad';
 import { useOnResume } from '../lib/useOnResume';
+import { useRoundSyncState } from '../lib/useRoundSyncState';
 import { useScoreCatchUp } from '../lib/useScoreCatchUp';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
@@ -69,6 +75,10 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
   const [ownHalf, setOwnHalf] = useState<Half | null>(null);
   const [cell, setCell] = useState<{ userId: string; hole: number } | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const sync = useRoundSyncState(gameId, localScores);
+  const chipState = syncChipState(sync.state);
+  const online = useDeviceOnline();
+  const [syncOpen, setSyncOpen] = useState(false);
   const title = cardTitle(group);
 
   useLayoutEffect(() => {
@@ -209,6 +219,19 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
       }
       testID="cup-group-card-screen"
     >
+      {/* Som på hullsiden, men bare når noe venter eller ikke ble lagret. */}
+      {chipState !== 'saved' ? (
+        <SyncChip
+          state={chipState}
+          text={syncChipText(chipState, {
+            pendingScoreCount: sync.state.pendingScoreCount,
+            quarantinedHoleCount: sync.state.quarantinedHoles.length,
+          })}
+          expanded={syncOpen}
+          sunlight={false}
+          onPress={() => setSyncOpen(true)}
+        />
+      ) : null}
       {/* Et avvist slag forsvinner fra ruta. Her står hvorfor. */}
       <SyncBanner gameId={gameId} viewerId={userId} people={bundleSyncPeople(bundle)} />
       <PageHead title={title} />
@@ -317,6 +340,20 @@ export function CupGroupCard({ route, navigation }: ScreenProps<'CupGroupCard'>)
           if (cell) void save(cell, null);
         }}
         onClose={() => setCell(null)}
+      />
+      <SyncSheet
+        open={syncOpen}
+        state={sync.state}
+        scoredHoles={sync.scoredHoles}
+        holes={holes.map((hole) => hole.holeNumber)}
+        online={online}
+        sunlight={false}
+        onGoToHole={(hole) => {
+          setSyncOpen(false);
+          setOwnHalf(hole > 9 ? 'back' : 'front');
+        }}
+        onRetried={() => void sync.reload()}
+        onClose={() => setSyncOpen(false)}
       />
     </ScrollView>
   );
