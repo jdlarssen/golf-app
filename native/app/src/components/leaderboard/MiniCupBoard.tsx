@@ -140,8 +140,8 @@ function PlaceRow({
           {place}
         </Text>
       </View>
-      <View style={[cell, styles.nameCell]}>
-        <Text style={[winner ? styles.winnerName : styles.name, styles.shrink, ink]} numberOfLines={winner && stacked ? 2 : 1}>
+      <View style={[cell, styles.nameCell, stacked && styles.nameCellStacked]} testID={`mini-cup-name-${player.userId}`}>
+        <Text style={[winner ? styles.winnerName : styles.name, styles.shrink, ink]} numberOfLines={stacked ? 2 : 1}>
           {name}
         </Text>
         {you ? (
@@ -234,8 +234,10 @@ const styles = StyleSheet.create({
   cellWinner: { minHeight: 50, borderWidth: 1.5 },
   placeCell: { width: PLACE_W, alignItems: 'center' },
   nameCell: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 8, paddingHorizontal: 12 },
+  // Med stor tekst tar «Du» plassen navnet trenger.
+  nameCellStacked: { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 0 },
   place: { ...fraunces(500, 22, 28) },
-  name: { ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },
+  name: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sansSemiBold },
   winnerName: { ...fraunces(500, 18, 24, { multiline: true }) },
   you: { ...interLine(13, 20), fontFamily: FONTS.sansSemiBold },
   youWinner: { fontFamily: FONTS.sans },
