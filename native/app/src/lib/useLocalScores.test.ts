@@ -75,3 +75,62 @@ it('en reload av forrige spill som lander etter byttet, vises ikke', async () =>
   expect(result.current.scores).toEqual([]);
   expect(result.current.loaded).toBe(false);
 });
+
+describe('pollen leser hvert halvannet sekund', () => {
+  const ROW = {
+    id: 'g1:me:1',
+    gameId: 'g1',
+    userId: 'me',
+    holeNumber: 1,
+    strokes: 4,
+    putts: null as number | null,
+    enteredBy: 'me',
+    clientUpdatedAt: '2026-12-26T10:00:00.000Z',
+    serverUpdatedAt: null as string | null,
+  };
+  const OTHER = { ...ROW, id: 'g1:per:1', userId: 'per', enteredBy: 'per' };
+
+  /** Første lesing er `ROW` og `OTHER`; så lander neste lesing med disse radene. */
+  async function afterNextRead(rows: unknown[]) {
+    listScoresForGame.mockResolvedValueOnce([{ ...ROW }, { ...OTHER }]);
+    const { result } = await renderHook(() => useLocalScores('g1'));
+    expect(result.current.scores).toHaveLength(2);
+    listScoresForGame.mockResolvedValueOnce(rows);
+    await act(async () => {
+      await result.current.reload();
+    });
+    return result.current.scores;
+  }
+
+  it('like lesinger gir samme liste, og skjermen tegnes ikke på nytt', async () => {
+    listScoresForGame.mockImplementation(async () => [{ ...ROW }, { ...OTHER }]);
+    let renders = 0;
+    const { result } = await renderHook(() => {
+      renders += 1;
+      return useLocalScores('g1');
+    });
+    const first = result.current.scores;
+    expect(first).toHaveLength(2);
+    const read = () => act(async () => result.current.reload());
+    // React kjører skjermen én gang til rett etter en endring før den faller til ro.
+    await read();
+    const settled = renders;
+    for (let i = 0; i < 5; i += 1) await read();
+    expect(listScoresForGame).toHaveBeenCalledTimes(7);
+    expect(result.current.scores).toBe(first);
+    expect(renders).toBe(settled);
+  });
+
+  it.each([
+    ['slagene', [{ ...ROW, strokes: 5 }, OTHER]],
+    ['bare puttene', [{ ...ROW, putts: 2 }, OTHER]],
+    ['slaget kom fram til serveren', [{ ...ROW, serverUpdatedAt: '2026-12-26T10:00:05.000Z' }, OTHER]],
+    ['bare tidspunktet', [{ ...ROW, clientUpdatedAt: '2026-12-26T10:01:00.000Z' }, OTHER]],
+    ['en annen førte det', [{ ...ROW, enteredBy: 'per' }, OTHER]],
+    ['et tømt slag', [{ ...ROW, strokes: null }, OTHER]],
+    ['et slettet slag', [OTHER]],
+    ['et nytt slag fra en annen telefon', [ROW, OTHER, { ...OTHER, id: 'g1:kari:1', userId: 'kari' }]],
+  ])('vises med en gang når det endrer seg: %s', async (_what, rows) => {
+    expect(await afterNextRead(rows)).toEqual(rows);
+  });
+});
