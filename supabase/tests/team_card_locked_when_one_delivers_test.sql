@@ -11,7 +11,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(59);
+select plan(67);
 
 \ir fixtures/rls_helpers.psql
 
@@ -251,6 +251,40 @@ update public.game_players set submitted_at = now()
 select torny_rls.as_user(torny_rls.outsider_id());
 select ok(torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'without a shared ball a card is opened alone, as before');
 select torny_rls.as_service();
+-- A teammate who delivered and then withdrew stays out: the row is frozen.
+select torny_rls.set_mode('greensome_matchplay');
+update public.game_players set submitted_at = now()
+ where game_id = torny_rls.game_id()
+   and user_id in (torny_rls.submitted_id(), torny_rls.active_id(), torny_rls.withdrawn_id());
+select torny_rls.as_user(torny_rls.outsider_id());
+select ok(torny_rls.try_reopen(array[torny_rls.submitted_id(), torny_rls.active_id()]),
+  'the organiser opens the active cards, past a withdrawn teammate who has delivered');
+
+-- Formats that share a ball on some holes only: every player delivers their own card.
+select torny_rls.as_service();
+select torny_rls.set_mode('patsome');
+update public.game_players set submitted_at = now()
+ where game_id = torny_rls.game_id() and user_id in (torny_rls.submitted_id(), torny_rls.active_id());
+select torny_rls.as_user(torny_rls.flightmate_id());
+select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'patsome: nobody in the flight opens a card');
+select torny_rls.as_user(torny_rls.outsider_id());
+select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'patsome: the organiser does not open half a team');
+select ok(torny_rls.try_reopen(array[torny_rls.submitted_id(), torny_rls.active_id()]), 'patsome: and opens the whole team');
+
+select torny_rls.as_service();
+update public.games
+   set game_mode = 'solo_strokeplay',
+       mode_config = '{"kind":"solo_strokeplay","team_size":1,"team_ball":[{"from":10,"to":18,"format":"foursomes_matchplay"}]}'
+ where id = torny_rls.game_id();
+update public.game_players set submitted_at = now()
+ where game_id = torny_rls.game_id() and user_id in (torny_rls.submitted_id(), torny_rls.active_id());
+select torny_rls.as_user(torny_rls.flightmate_id());
+select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'round card with team ball: nobody in the flight opens a card');
+select torny_rls.as_user(torny_rls.outsider_id());
+select ok(not torny_rls.try_reopen(array[torny_rls.submitted_id()]), 'round card with team ball: the organiser does not open half a team');
+select ok(torny_rls.try_reopen(array[torny_rls.submitted_id(), torny_rls.active_id()]), 'round card with team ball: and opens the whole team');
+
+select torny_rls.as_service();
 select torny_rls.set_mode('greensome_matchplay');
 update public.games set created_by = torny_rls.admin_id() where id = torny_rls.game_id();
 
@@ -273,6 +307,11 @@ select ok(
   public.team_shares_ball_on_hole('solo_strokeplay', '{"team_ball":[{"from":1,"to":9,"format":"foursomes_matchplay"}]}', 9)
   and not public.team_shares_ball_on_hole('solo_strokeplay', '{"team_ball":[{"from":1,"to":9,"format":"foursomes_matchplay"}]}', 10),
   'the last hole of a stretch is in it, the next is not');
+select ok(
+  not exists (select 1 from generate_series(1, 9) as h(hole) where public.team_shares_ball_on_hole(
+    'solo_strokeplay', '{"team_ball":[{"from":10,"to":18,"format":"foursomes_matchplay"}]}', h.hole))
+  and public.team_shares_ball_on_hole('solo_strokeplay', '{"team_ball":[{"from":10,"to":18,"format":"foursomes_matchplay"}]}', 10),
+  'a stretch that starts after hole 1: own ball before it, shared from its first hole');
 
 -- ── Who may ask ─────────────────────────────────────────────────────────────
 select torny_rls.as_service();
