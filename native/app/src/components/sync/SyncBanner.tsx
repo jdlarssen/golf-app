@@ -102,7 +102,8 @@ export function SyncBanner({
   const [conflicts, setConflicts] = useState<ConflictRecord[]>([]);
   const [scores, setScores] = useState<LocalScore[]>(NO_SCORES);
   const [retrying, setRetrying] = useState(false);
-  const [dismissFailed, setDismissFailed] = useState(false);
+  // Elementene serveren ikke kunne spørres om da spilleren sist fjernet varselet.
+  const [notDismissed, setNotDismissed] = useState<readonly string[]>([]);
 
   const reload = useCallback(async () => {
     try {
@@ -175,11 +176,8 @@ export function SyncBanner({
     const stranded = [...abandoned];
     const remove = () => {
       void (async () => {
-        try {
-          setDismissFailed(!(await discardUnsent(stranded)));
-        } catch {
-          setDismissFailed(true);
-        }
+        const all = await discardUnsent(stranded).catch(() => false);
+        setNotDismissed(all ? [] : stranded.map((i) => i.id));
         await reload();
       })();
     };
@@ -271,7 +269,7 @@ export function SyncBanner({
               ))}
             </View>
           )}
-          {dismissFailed && (
+          {abandoned.every((i) => notDismissed.includes(i.id)) && (
             <Text style={[styles.message, { color: colors.danger }]} testID="quarantine-dismiss-failed">
               {SYNC_BANNER_TEXT.quarantineDismissOffline}
             </Text>

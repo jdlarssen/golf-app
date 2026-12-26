@@ -268,6 +268,8 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
         //   lagret, men der svaret gikk tapt. Behold lokal, ta den ut av køen.
         if (reply === 'server-wins' && row) {
           if (conflict) await putConflict(txn, conflict);
+          // Basen har tallet som ble tastet her: et eldre varsel om hullet er over.
+          else if (row.strokes === score.strokes) await deleteConflict(txn, item.scoreId);
 
           await putScore(txn, {
             ...current,

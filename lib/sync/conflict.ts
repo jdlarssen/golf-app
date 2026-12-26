@@ -101,14 +101,16 @@ export function lockedNotice(input: ConflictRecordInput, locked: 'closed' | 'wit
  * A notice says what the server has now, so it follows when a merge brings a newer
  * number. The new record, `'over'` when the server got the number the player typed,
  * or null when the merge does not concern `stored`. A number typed here since
- * (`existing` differs from the notice) is a new loss: `fresh` is its notice.
+ * (`typedSince`: the hole waits in the queue, or `existing` differs from the
+ * notice) is a new loss: `fresh` is its notice.
  */
 export function noticeAfterMerge(
   stored: ConflictRecord | undefined,
   fresh: ConflictRecord | null,
   existing: LocalScore | undefined,
   incomingStrokes: number | null,
+  typedSince: boolean,
 ): ConflictRecord | 'over' | null {
-  if (!stored || (existing?.strokes ?? null) !== stored.serverStrokes) return fresh;
+  if (!stored || typedSince || (existing?.strokes ?? null) !== stored.serverStrokes) return fresh;
   return stored.localStrokes === incomingStrokes ? 'over' : { ...stored, serverStrokes: incomingStrokes };
 }
