@@ -1018,7 +1018,7 @@
       "mini_cup": {
         "line": "Two semifinals, then a final and a bronze final",
         "pitch": "Four players pair off over the first nine holes. The winners play the final on the last nine, and the other two play for bronze.",
-        "choose": "Choose minicup"
+        "choose": "Choose knockout"
       },
       "acey_deucey": {
         "line": "The lowest score takes points from the rest",
@@ -1612,7 +1612,7 @@
         "bingo_bango_bongo": "Bingo Bango Bongo",
         "nines": "Nines / Split Sixes",
         "round_robin": "Round Robin",
-        "mini_cup": "Minicup",
+        "mini_cup": "Knockout",
         "acey_deucey": "Acey Deucey",
         "shamble": "Shamble / Champagne Scramble",
         "patsome": "Patsome"
@@ -1741,7 +1741,7 @@
         "rrTooMany": "too many players — Round Robin requires exactly 4",
         "rrHandicap": "valid handicap percentage (0–100)",
         "aceyTooMany": "too many players — Acey Deucey requires exactly 4",
-        "miniCupTooMany": "too many players — Minicup requires exactly 4",
+        "miniCupTooMany": "too many players — Knockout requires exactly 4",
         "patsomeUnderMin": "{remaining, plural, one {at least 1 more player} other {at least {remaining} more players}}",
         "patsomeOdd": "even number of players (teams of 2)",
         "patsomeAssign": "team assignment (teams of 2)",
@@ -1940,8 +1940,8 @@
       "mode_locked_after_publish": "The game mode cannot be changed after the game is published. Delete the game and create a new one if you want to switch modes.",
       "invalid_game_mode": "The selected game mode is not available. Choose another mode and try again.",
       "mini_cup_setup_unreadable": "The website does not know the setup of this round, so your changes were not saved.",
-      "mini_cup_shotgun": "A minicup must start on hole 1. Turn off \"Shotgun start\" and try again.",
-      "mini_cup_hidden_standings": "A minicup cannot be played with \"Reveal at the end\". Choose \"Show everything during the round\" and try again.",
+      "mini_cup_shotgun": "A knockout must start on hole 1. Turn off \"Shotgun start\" and try again.",
+      "mini_cup_hidden_standings": "A knockout cannot be played with \"Reveal at the end\". Choose \"Show everything during the round\" and try again.",
       "bad_registration_mode": "The sign-up setting is invalid. Set it again under \"Who can sign up?\".",
       "bad_registration_type": "The sign-up type is invalid. Choose \"Individual\" or \"Team\".",
       "team_registration_unsupported_mode": "Team sign-up doesn't work with this format. Choose \"Individual\", or pick a format played in teams.",
@@ -2639,7 +2639,7 @@
     "shamble": "Shamble / Champagne Scramble",
     "patsome": "Patsome",
     "gruesome_matchplay": "Gruesome",
-    "mini_cup": "Minicup",
+    "mini_cup": "Knockout",
     "modeVariants": {
       "stableford_team": "4BBB Stableford",
       "modified_stableford_team": "4BBB Modified Stableford",
@@ -4864,7 +4864,7 @@
         "bad_team": "Invalid team number. Choose a team from the list.",
         "rotation_player_count_wolf": "Wolf needs 3–5 players to start. {count} signed up so far.",
         "rotation_player_count_round_robin": "Round Robin needs exactly 4 players to start. {count} signed up so far.",
-        "rotation_player_count_mini_cup": "Minicup needs exactly 4 players to start. {count} signed up so far.",
+        "rotation_player_count_mini_cup": "Knockout needs exactly 4 players to start. {count} signed up so far.",
         "rotation_player_count_acey_deucey": "Acey Deucey needs exactly 4 players to start. {count} signed up so far.",
         "rotation_player_count_nines": "Nines needs exactly 3 players to start. {count} signed up so far.",
         "rotation_player_count_nassau": "Nassau needs 2–16 players to start. {count} signed up so far.",
@@ -9374,7 +9374,7 @@
       "setup_order": "{name} {match, select, semifinal {went through} other {won}}. Everything was equal, and {name} is first in the setup."
     },
     "openFinals": "{match, select, final {The final has no winner yet. If you finish now, it stays that way.} bronze {The bronze final has no winner yet. If you finish now, it stays that way.} other {The final and the bronze final have no winner yet. If you finish now, it stays that way.}}",
-    "wonCup": "{name} won <gold>the minicup</gold>",
+    "wonCup": "{name} won <gold>the knockout</gold>",
     "finalSummary": "Final: {margin} against {name}",
     "finalSummaryLevel": "Final: all square against {name}",
     "place": "Place",
