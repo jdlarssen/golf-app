@@ -146,6 +146,8 @@ export type InitialValues = {
    * those links in an edit.
    */
   tee_interval_linked?: boolean;
+  /** #3199: the stored game is in a cup, so best ball has no flight to choose. */
+  cup_linked?: boolean;
   /**
    * #2479: the teams' names as stored (team number → name). Omitted = a new
    * round, where every team is «Lag N» until the organiser names it.

@@ -37,6 +37,8 @@ export type TeamsPartsState = TeamsScreenFormat & {
   selectedPlayerIds: readonly string[];
   /** Best ball: every player is on a full pair (`validateTeamSizeFormat` + an even count). */
   teamsComplete: boolean;
+  /** #3199: a cup stores flight 1 for everyone, so best ball has no flights part there. */
+  isCupMatch?: boolean;
 };
 
 /**
@@ -63,11 +65,11 @@ export function teamsAssignmentParts(state: TeamsPartsState): {
         (state.isShamble && n >= state.teamSize) ||
         (state.isPatsome && n >= 2) ||
         (state.isTeamMatchplay && n >= 2)),
-    flights: state.isBestBall && state.teamsComplete,
+    flights: state.isBestBall && state.teamsComplete && !state.isCupMatch,
     // #2437: the publish guard checks every selected player's category in
     // every format, so the category choice exists wherever players are
-    // picked. Best ball carries it in the flights part.
-    tee: n > 0 && !state.isBestBall,
+    // picked. Best ball carries it in the flights part, except in a cup.
+    tee: n > 0 && (!state.isBestBall || state.isCupMatch === true),
   };
 }
 

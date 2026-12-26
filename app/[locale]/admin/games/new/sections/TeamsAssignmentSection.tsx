@@ -377,6 +377,7 @@ export function TeamsAssignmentSection({
     teamNames,
     setTeamName,
     teamNamesAllowed,
+    isCupMatch,
   } = state;
   const n = selectedPlayerIds.length;
 
@@ -536,7 +537,7 @@ export function TeamsAssignmentSection({
           ) : (
           <span className="flex items-baseline justify-between gap-2">
             <span>{label}</span>
-            {isBestBall && (
+            {isBestBall && !isCupMatch && (
               <span className="font-sans text-[11px] font-normal text-muted">
                 {t('flightLabel', { flight: teamDefaultFlight(team) })}
               </span>
@@ -545,7 +546,7 @@ export function TeamsAssignmentSection({
           )
         }
       >
-        {named && isBestBall && (
+        {named && isBestBall && !isCupMatch && (
           <span className="-mt-1 px-1 font-sans text-[11px] leading-[normal] text-muted">
             {t('flightLabel', { flight: teamDefaultFlight(team) })}
           </span>
@@ -890,7 +891,7 @@ export function TeamsAssignmentSection({
           Robin, Acey Deucey), matchplay and the team formats. Every format
           plays off course handicap per player (slope/CR per category), and the
           publish guard checks every player's category. Best ball handles the
-          tee inside the flights part above. */}
+          tee inside the flights part above, except in a cup (#3199). */}
       {showTee && (
         <section>
           <FormSection
