@@ -83,6 +83,7 @@ describe('generateFailureText', () => {
     ['missing_plan', web.errors.missing_plan],
     ['plan_tee', web.errors.plan_tee],
     ['no_matches', web.errors.no_matches],
+    ['not_members', web.errors.not_members],
     ['insert_failed', web.errors.insert_failed],
     ['profile_read_failed', web.errors.profile_read_failed],
     ['tee_off_in_past', web.errors.tee_off_in_past],
@@ -94,7 +95,6 @@ describe('generateFailureText', () => {
   });
 
   it('en kode nettet ikke har, får nettets setning for alt annet', () => {
-    expect(generateFailureText('not_members')).toBe(web.errors.insert_failed);
     expect(generateFailureText('invalid_source_match')).toBe(web.errors.insert_failed);
     expect(generateFailureText('load_failed')).toBe(web.errors.insert_failed);
   });

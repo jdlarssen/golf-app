@@ -271,11 +271,15 @@ async function writeCupGames(
   // basert og fanger ikke dette).
   const groupId = cup.group_id ?? null;
   if (groupId) {
-    const { data: memberRows } = await getAdminClient()
+    const { data: memberRows, error: membersError } = await getAdminClient()
       .from('group_members')
       .select('user_id')
       .eq('group_id', groupId);
-    const memberIds = new Set((memberRows ?? []).map((m) => m.user_id));
+    if (membersError) {
+      console.error('[cup] club members read failed', { tournamentId, error: membersError });
+      return { error: 'insert_failed' };
+    }
+    const memberIds = new Set(memberRows.map((m) => m.user_id));
     const outsiders = [...new Set(matches.flatMap((m) => [...m.side1, ...m.side2]))].filter(
       (uid) => !memberIds.has(uid),
     );
