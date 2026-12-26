@@ -192,7 +192,7 @@ describe('startboden (#2254)', () => {
       ...ROW,
       result_summary: null,
       flight_number: 2,
-      games: { ...ROW.games, game_mode: 'texas_scramble', hole_from: 1, hole_to: 18, ended_at: null },
+      games: { ...ROW.games, game_mode: 'texas_scramble', hole_from: 1, hole_to: 18, ended_at: null, mode_config: { left_round_id: 'best' } },
     };
     routeFrom({ game_players: [queryStub({ data: [active], error: null })] });
 
@@ -206,6 +206,7 @@ describe('startboden (#2254)', () => {
       endedAt: null,
       resultSummary: null,
       flightNumber: 2,
+      leftRoundId: 'best',
     });
   });
 
