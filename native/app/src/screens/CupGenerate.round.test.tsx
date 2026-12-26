@@ -483,6 +483,25 @@ describe('lagringen', () => {
     expect(navigation.popTo).toHaveBeenCalledWith('Cup', { cupId: 'cup-1', notice: 'round_changed' });
   });
 
+  // Serveren lagrer gruppene før matchene (`generateCupRoundCore`).
+  it('matchene feilet, men gruppene ble lagret: neste trykk sender, for numrene er dine egne', async () => {
+    (saveCupRound as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'insert_failed' });
+    await ready();
+    await press('round-save');
+    const mine = view({ players: FOUR.map((p) => ({ ...p, groupNumber: 1 })) });
+    answer(mine);
+    await press('round-save');
+    expect(saveCupRound).toHaveBeenCalledTimes(2);
+  });
+
+  it('en egen tur innom «Spillere» stopper ikke lagringen', async () => {
+    await ready();
+    answer(view({ players: FOUR.map((p) => ({ ...p, groupNumber: 1 })) }));
+    await act(async () => mockFocus.run?.());
+    await press('round-save');
+    expect(saveCupRound).toHaveBeenCalledTimes(1);
+  });
+
   it('kan ikke cupen leses rett før lagring, sendes ingenting, og oppsettet står', async () => {
     await ready();
     (fetchCupGenerate as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
