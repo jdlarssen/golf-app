@@ -7,14 +7,13 @@ import { revalidatePath } from '@/lib/i18n/revalidateLocalePath';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { requireAdmin, requireAdminOrCreator } from '@/lib/admin/auth';
-import { readFailed, reopensWithItsRound, waitsForItsRound } from '@/lib/games/roundBundle';
+import { readFailed, reopenBlock, waitsForItsRound } from '@/lib/games/roundBundle';
 import { startScheduledGame } from '@/lib/games/startScheduledGame';
 import { endGameCore } from '@/lib/games/endGameCore';
 import { syncDerivedGamesStatus } from '@/lib/games/syncDerivedGamesStatus';
 import { announceStartedGame } from '@/lib/games/announceStartedGame';
 import { logAdminEvent } from '@/lib/admin/auditLog';
 import type { GameStatus } from '@/lib/games/status';
-import { finishedCupBlocksPlay } from '@/lib/cup/finishedCup';
 import {
   cardModeOf,
   sharesBallOnSomeHole,
@@ -603,18 +602,9 @@ export async function reopenGame(gameId: string) {
   // match in a finished cup and move the points under a winner who is already
   // named, so it is refused before any write. The caller is an admin
   // (loadAdminContext → requireAdmin), so is_admin() lets them read the cup.
-  if (game.tournament_id && finishedCupBlocksPlay(game.tournament?.status)) {
-    redirect({ href: `${detailPath}?error=cup_finished`, locale });
-  }
-
-  // #3174: the round and its matches are opened together, from the round.
-  const withRound = await reopensWithItsRound(supabase, game).catch((err: unknown) => {
-    console.error('[reopenGame] round read failed', err);
-    return null;
-  });
-  if (withRound !== false) {
-    redirect({ href: `${detailPath}?error=${withRound ? 'reopen_round' : 'db_game'}`, locale });
-  }
+  // #3174: and a match is opened with its round. The page asks the same rule.
+  const block = await reopenBlock(supabase, game).catch(readFailed);
+  if (block !== null) redirect({ href: `${detailPath}?error=${block ?? 'db_game'}`, locale });
 
   let failure: unknown = null;
   try {

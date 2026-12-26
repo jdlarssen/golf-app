@@ -47,7 +47,7 @@ import { fetchScorecardReviewData } from '@/lib/games/scorecardReviewData';
 import { cardModeOf, type ScoringGender } from '@/lib/scoring/modes/types';
 import { holeCountForRange } from '@/lib/games/holeScope';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
-import { ReopenGameButton } from './ReopenGameButton';
+import { ReopenDoor } from './ReopenDoor';
 import { RegistrationOverviewSection } from './RegistrationOverviewSection';
 import { BetalingOverviewSection } from './BetalingOverviewSection';
 import {
@@ -63,7 +63,7 @@ import { remindMissingScore } from './pultActions';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { InviteToGameSection } from './InviteToGameSection';
 import { ScheduledEditActions } from './ScheduledEditActions';
-import { inBundle, openRoundOf, reopensWithItsRound, scheduledDoors, withRoundDeliveries } from '@/lib/games/roundBundle';
+import { inBundle, openRoundOf, scheduledDoors, withRoundDeliveries } from '@/lib/games/roundBundle';
 import { isGroupScorecard } from '@/lib/games/groupScorecard';
 import { UnconfirmedBadge } from '@/components/ui/UnconfirmedBadge';
 import { PlayerTeeBadge } from '@/components/ui/PlayerTeeBadge';
@@ -135,6 +135,7 @@ type GameRow = {
   /** #2712: a league flight has no prize-giving. */
   league_round_id: string | null;
   tournament_id: string | null;
+  tournament: { status: string } | null;
   // Epic #43 — diskriminator for stableford-varianter (solo vs par/4BBB).
   // Lar Spillform-cardet skille «Stableford» fra «Par-stableford» og lar
   // lag/flight-flatene tilpasse seg for par-stableford (flight = team mekanisk).
@@ -302,7 +303,7 @@ export default async function GameDetailPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, status, game_mode, league_round_id, tournament_id, source_game_id, is_round_card, mode_config, hcp_allowance_pct, require_peer_approval, course_id, tee_box_id, hole_from, hole_to, start_type, started_at, ended_at, scheduled_tee_off_at, timezone, created_at, side_tournament_enabled, side_ld_count, side_ctp_count, registration_mode, registration_type, short_id, signups_closed_at, signup_deadline, entry_fee_kr, spectate_token, prizes, created_by, courses(name), tee_boxes(name)',
+      'id, name, status, game_mode, league_round_id, tournament_id, source_game_id, is_round_card, mode_config, hcp_allowance_pct, require_peer_approval, course_id, tee_box_id, hole_from, hole_to, start_type, started_at, ended_at, scheduled_tee_off_at, timezone, created_at, side_tournament_enabled, side_ld_count, side_ctp_count, registration_mode, registration_type, short_id, signups_closed_at, signup_deadline, entry_fee_kr, spectate_token, prizes, created_by, courses(name), tee_boxes(name), tournament:tournaments(status)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -1355,11 +1356,7 @@ async function buildSections({
             {tCeremony('entryLink')}
           </SmartLink>
         )}
-        {(await reopensWithItsRound(getAdminClient(), game)) ? (
-          <p className="text-sm text-muted">{tErrors('reopen_round')}</p>
-        ) : (
-          <ReopenGameButton reopenAction={reopenGameAction} />
-        )}
+        <ReopenDoor game={game} reopenAction={reopenGameAction} />
       </div>
     </SectionCard>
   );
