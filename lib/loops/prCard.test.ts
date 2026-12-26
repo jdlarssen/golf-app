@@ -262,6 +262,32 @@ describe('lockstep mot .github/workflows', () => {
       expect(workflow('schema-drift.yml')).toContain(`\n  ${name}:\n`);
     }
   });
+
+  // `e2e` is a required check, and GitHub counts a skipped job as passed. It runs
+  // against a database of its own; only the manual staging run may see a secret.
+  describe('the e2e job in ci.yml', () => {
+    const job = workflow('ci.yml').split(/\n  e2e:\n/)[1] ?? '';
+    const steps = job.split(/\n(?= {6}- )/).slice(1);
+
+    it('has nothing on the job that can skip it, rename it or hide a red', () => {
+      expect(steps.length).toBeGreaterThan(5);
+      const keys = [...job.matchAll(/^ {4}([a-z-]+):/gm)].map((m) => m[1]);
+      expect(keys).toEqual(['runs-on', 'timeout-minutes', 'concurrency', 'steps']);
+    });
+
+    it('names secrets in one step, which runs on the manual staging run only', () => {
+      const naming = steps.filter((step) => step.includes('secrets.'));
+      expect(naming).toHaveLength(1);
+      expect(naming[0]).toContain('- name: Point at staging (manual only)');
+      expect(naming[0]).toContain("\n        if: inputs.target == 'staging'\n");
+    });
+  });
+
+  it.each(['ci.yml', 'migrations-gate.yml'])('%s starts its database through the shared action', (file) => {
+    const code = workflow(file).replace(/^\s*#.*$/gm, '');
+    expect(code).toContain('uses: ./.github/actions/local-supabase');
+    expect(code).not.toContain('supabase start');
+  });
 });
 
 describe('classifyWithCiGate', () => {

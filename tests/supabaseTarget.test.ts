@@ -140,6 +140,7 @@ describe('every service-role script checks its target', () => {
     ['scripts/kavalkade-generalproeve.ts', 'scriptTargetRefusal('],
     ['scripts/provision-review-account.mjs', 'assertTarget('],
     ['scripts/dev-login-users.mjs', '${STAGING_REF}.supabase.co'],
+    ['.github/scripts/seed-e2e.mjs', "hostname !== '127.0.0.1'"],
   ])('%s', (path, marker) => {
     expect(read(path)).toContain(marker);
   });

@@ -242,7 +242,8 @@ export async function signInViaOtp(page: Page, email: string): Promise<void> {
 
 /**
  * Skriver én linje til tekstloggen for hver request fra nettleseren som feiler
- * mot noe annet enn localhost (#1581).
+ * mot noe annet enn localhost (#1581). Appen står på `localhost`; en lokal base
+ * står på `127.0.0.1`, og feil mot den skal i loggen.
  *
  * Uten den ser en miljøfeil ut som en produktfeil: nattkjørerens VM ruter utgående
  * HTTPS gjennom en agent-proxy, og da rakk `TypeError: Failed to fetch` bare fram
@@ -255,7 +256,7 @@ export async function signInViaOtp(page: Page, email: string): Promise<void> {
 export function logEgressFailures(page: Page): void {
   page.on('requestfailed', (request) => {
     const url = new URL(request.url());
-    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return;
+    if (url.hostname === 'localhost') return;
     const reason = request.failure()?.errorText ?? 'ukjent årsak';
     console.log(
       `[e2e egress] ${request.method()} ${url.origin}${url.pathname} → ${reason}`,
