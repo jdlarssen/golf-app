@@ -77,7 +77,7 @@ Typed clients (#672) make wrong column names a compile error — treat a red squ
   unrounded course handicap (100 %, before share and cap), frozen at start next to the two
   integers; `full_course_handicap = round(raw_course_handicap)`. The formats with their own
   percentage in `mode_config` (four-ball, Round Robin, the foursomes family, the scramble family,
-  patsome) take it of this number and round once (`strokeBasis`, `sideHandicap`); null = not
+  patsome, Byttelag) take it of this number and round once (`strokeBasis`, `sideHandicap`); null = not
   frozen, the engines use `course_handicap`. Same two guard checks as `full_course_handicap`.
   Every select that feeds an engine reads it (`lib/games/gamePlayersScoringSelects.test.ts`).
 
