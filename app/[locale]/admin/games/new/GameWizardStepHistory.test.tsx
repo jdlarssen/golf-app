@@ -984,6 +984,39 @@ describe('GameWizard — #2485 ?bane= velger banen og forsvinner fra adressen', 
   });
 });
 
+// «Revansje» and «Som sist» fill the wizard in from a round. Two rounds in the same format
+// gave the same context, so a draft from the one was laid over the other.
+describe('GameWizard — a link with another round starts on that round', () => {
+  const COURSES_TWO = [
+    ...COURSES,
+    { ...COURSES[0], id: 'course-2', name: 'Byneset Golfklubb', tee_boxes: [{ ...COURSES[0].tee_boxes[0], id: 'tee-2' }] },
+  ];
+  const open = (prefillSource: string, course_id: string) =>
+    renderWizard({
+      courses: COURSES_TWO,
+      initialIntent: 'kompis',
+      prefillSource,
+      initialValues: { game_mode: 'stableford', team_size: 1, course_id, tee_box_id: course_id.replace('course', 'tee') },
+    });
+  const course = () => document.querySelector<HTMLInputElement>('input[type=hidden][name=course_id]')!.value;
+
+  it('and the same link keeps what was chosen', async () => {
+    searchString = 'fra=round-1&step=3';
+    const first = open('round-1', 'course-1');
+    chooseCourse('course-2');
+    fireEvent(window, new Event('pagehide'));
+    first.unmount();
+
+    const other = open('round-2', 'course-1');
+    await act(async () => {});
+    expect(course()).toBe('course-1');
+    other.unmount();
+
+    open('round-1', 'course-1');
+    await waitFor(() => expect(course()).toBe('course-2'));
+  });
+});
+
 // #2459: «Fortsett» åpner nøyaktig lenka som ble lagret, med kontekst-parametrene
 // (`?intent=` …). Kontekst-vakta sletter et utkast hvis konteksten avviker, så
 // lenka må bære nok til at utkastet gjenopprettes i stedet for å forsvinne.

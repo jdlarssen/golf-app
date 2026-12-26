@@ -577,6 +577,7 @@ export default async function OpprettSpillPage({
             }
           }
           initialExpectedPlayerCount={expectedPlayerCount}
+          prefillSource={prefill ? (fraId ?? sistId) : seed?.key}
           wizardKey={wizardKeyFor({
             fraId,
             sistId,
@@ -648,6 +649,7 @@ async function GameFormBody({
   defaultGroupId,
   initialIntent,
   initialValues,
+  prefillSource,
   wizardKey,
   userId,
   isAdmin,
@@ -663,6 +665,8 @@ async function GameFormBody({
   // #1007/#1023/#2438: the revansje prefill, or the tee-off default (plus
   // course_id for `?bane=`). This page always sends a value.
   initialValues: InitialValues;
+  // The round behind `?fra=`/`?sist=`, or the suggestion link.
+  prefillSource: string | undefined;
   // #1007: remounts GameWizard when the `?fra=` source changes — useGameFormState
   // only reads initialValues once at mount (key-remount-fella, kjent memory-trap).
   wizardKey: string;
@@ -695,6 +699,7 @@ async function GameFormBody({
         createAndPublishAction: createAndPublishGame,
       }}
       initialValues={initialValues}
+      prefillSource={prefillSource}
       formatsByIntent={formatsByIntent}
       clubs={clubs}
       defaultGroupId={defaultGroupId}
