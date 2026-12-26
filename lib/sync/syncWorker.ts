@@ -18,7 +18,7 @@ import { currentDeviceUserId } from './currentUser';
 import { isOwnerWipeBlocked } from './ownerWipeBlock';
 import { interpretUpsertReply } from './upsertReply';
 import { isConfirmedLock, isTeamDelivery, LOCK_STATE_COLUMNS, type LockStateRow } from './lockedCard';
-import { noticeForReplacedStroke, noticeForTeamDelivery } from './teamDelivered';
+import { isOwnTeam, noticeForReplacedStroke, noticeForTeamDelivery } from './teamDelivered';
 
 let inFlight = false;
 // #2211: a call that lands while a drain is running used to return empty and
@@ -232,7 +232,7 @@ async function drainOnce(): Promise<DrainCounts> {
         // device AND strokes actually differ, write a ConflictRecord so
         // SyncBanner can surface the silent overwrite (#688 Part 2).
         if (reply === 'server-wins') {
-          if (conflict) await localDb.conflicts.put(conflict);
+          if (conflict && conflict !== 'other-team') await localDb.conflicts.put(conflict);
 
           await localDb.scores.update(item.scoreId, {
             strokes: row.strokes,
@@ -243,6 +243,10 @@ async function drainOnce(): Promise<DrainCounts> {
             clientUpdatedAt: row.client_updated_at,
             serverUpdatedAt: row.updated_at,
           });
+          if (conflict === 'other-team') {
+            await localDb.syncQueue.update(item.id, quarantined(item, REFUSED_WRITE_ERROR));
+            return 'abandoned' as const;
+          }
           await localDb.syncQueue.delete(item.id);
           return 'server-wins' as const;
         }
@@ -256,6 +260,7 @@ async function drainOnce(): Promise<DrainCounts> {
     if (outcome === 'edited-mid-flight') continue;
     if (outcome === 'applied') pushed++;
     else if (outcome === 'server-wins') rejected++;
+    else if (outcome === 'abandoned') abandoned++;
   }
 
   const tee = await drainTeeShots(teeShotQueue, currentUserId);
@@ -428,7 +433,8 @@ async function settleLockedRefusal(
       .maybeSingle();
     const lock = data as LockStateRow | null;
     if (error || !isConfirmedLock(lock)) return keepForRetry();
-    teamDelivered = isTeamDelivery(lock, score.holeNumber);
+    teamDelivered =
+      isTeamDelivery(lock, score.holeNumber) && (await isOwnTeam(getBrowserClient(), score, currentUserId));
   } catch {
     return keepForRetry();
   }
@@ -463,15 +469,15 @@ async function settleLockedRefusal(
         await localDb.syncQueue.delete(item.id);
         return 'server-wins' as const;
       }
-      await localDb.syncQueue.update(item.id, {
-        attemptCount: item.attemptCount + 1,
-        lastError,
-        abandonedAt: new Date().toISOString(),
-        dismissedAt: null,
-      });
+      await localDb.syncQueue.update(item.id, quarantined(item, lastError));
       return 'abandoned' as const;
     },
   );
+}
+
+/** The queue item after a refusal that is settled: it stays only for the notice. */
+function quarantined(item: SyncQueueItem, lastError: string) {
+  return { attemptCount: item.attemptCount + 1, lastError, abandonedAt: new Date().toISOString(), dismissedAt: null };
 }
 
 /**

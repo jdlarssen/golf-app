@@ -26,6 +26,8 @@ const getSessionMock = vi.fn<() => Promise<unknown>>();
 // `from('scores').select(…).eq(…).eq(…).eq(…).maybeSingle()`.
 const maybeSingleMock = vi.fn<() => Promise<unknown>>();
 const eqMock = vi.fn();
+// #3174: the two players' teams, `from('game_players').select('team_number').eq(…).in(…)`.
+const teamsMock = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const fromMock = vi.fn((table: string) => {
   void table;
   const chain = {
@@ -35,6 +37,7 @@ const fromMock = vi.fn((table: string) => {
       return chain;
     },
     maybeSingle: maybeSingleMock,
+    in: teamsMock,
   };
   return chain;
 });
@@ -874,6 +877,26 @@ describe('drainQueue — a stroke refused because a teammate has delivered (#317
   afterEach(() => {
     rpcMock.mockReset();
   });
+  beforeEach(() => {
+    teamsMock.mockResolvedValue({ data: [{ team_number: 1 }, { team_number: 1 }], error: null });
+  });
+
+  const OTHER_TEAM: [string, () => Promise<unknown>][] = [
+    ['another team', async () => ({ data: [{ team_number: 1 }, { team_number: 2 }], error: null })],
+    ['a team that cannot be read', async () => { throw new TypeError('Failed to fetch'); }],
+  ];
+
+  // «Laget har levert» is about the reader's own team.
+  it.each(OTHER_TEAM)('a stroke kept for %s: the server\'s number, and the notice about a delivered card', async (_label, teams) => {
+    teamsMock.mockImplementation(teams);
+    const res = await drain(LOCKED, () => ({ data: true, error: null }), 'rival');
+
+    expect(teamsMock).toHaveBeenCalledWith('user_id', ['rival', 'u1']);
+    expect(fake.conflicts.size).toBe(0);
+    expect(fake.scores.get(ID)!.strokes).toBe(5);
+    expect(fake.syncQueue.get(ID)).toMatchObject({ lastError: REFUSED_WRITE_ERROR, abandonedAt: expect.any(String) });
+    expect(res).toMatchObject({ abandoned: 1, errored: 0, rejected: 0 });
+  });
 
   it.each([
     ['the server has a number', 5, 'mate'],
@@ -931,6 +954,25 @@ describe('drainQueue — a stroke refused because a teammate has delivered (#317
     expect(fake.syncQueue.has(ID)).toBe(false);
     expect(fake.conflicts.get(ID)).toMatchObject({ teamDelivered: true, forOwnScore: false });
     expect(res).toMatchObject({ abandoned: 0, errored: 0, rejected: 1 });
+  });
+
+  it.each(OTHER_TEAM)('refused by a delivered card on %s: the notice about a delivered card', async (_label, teams) => {
+    teamsMock.mockImplementation(teams);
+    seedScore(4, '2026-12-25T10:00:00.000Z', { userId: 'rival', enteredBy: 'u1' });
+    rpcMock.mockResolvedValueOnce({ data: REFUSED_REPLY_FIXTURE, error: null });
+    maybeSingleMock.mockResolvedValueOnce({ data: SERVER_ROW, error: null });
+    maybeSingleMock.mockResolvedValueOnce({
+      data: {
+        submitted_at: '2026-12-25T09:59:00+00:00', withdrawn_at: null, team_number: 2,
+        games: { status: 'active', game_mode: 'greensome_matchplay', mode_config: {} },
+      },
+      error: null,
+    });
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+
+    expect(fake.conflicts.size).toBe(0);
+    expect(fake.syncQueue.get(ID)).toMatchObject({ abandonedAt: expect.any(String) });
   });
 
   it('a stroke on the teammate\'s row asks about that row', async () => {

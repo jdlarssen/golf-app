@@ -5,10 +5,11 @@
 // men den eneste flaten som leste dem var Sync-laben, som bare finnes i
 // staging-bygget. Et slag som aldri kom fram var dermed usynlig for spilleren.
 // Dette er speilet av webbens `components/sync/SyncBanner.tsx` i den scopede
-// formen (ett spill): hullene navngis, feilteksten vises, «Prøv igjen» drainer,
-// og «Fjern varselet» spør først. Er all karantene låste avslag (#2211), sier
-// varselet hvorfor og fjernes uten å spørre. Konfliktvarslene samles
-// per grunn, og OK fjerner hele gruppa.
+// formen: hullene i runden på skjermen navngis, feilteksten vises, «Prøv igjen»
+// drainer, og «Fjern varselet» spør først. Er all karantene låste avslag (#2211),
+// sier varselet hvorfor og fjernes uten å spørre. Konfliktvarslene samles per runde
+// og grunn, og OK fjerner hele gruppa. Fra andre runder vises bare slag som kom
+// etter at laget hadde levert, som et antall med samme grunn (#3174).
 //
 // Oppsummeringen er webbens egen (`lib/sync/quarantineSummary.ts`) — én regel
 // for hvilke hull som står fast, ett hjem. Aldri gatet på `isStagingBuild()`.
@@ -270,7 +271,7 @@ export function SyncBanner({ gameId }: { gameId: string }) {
           <Text style={[styles.message, styles.flex, { color: colors.text }]}>
             {group.gameId === gameId
               ? conflictText(group)
-              : `${quarantineOtherGameText(group.ids.length)} ${SYNC_BANNER_TEXT.quarantineLockedHint}`}
+              : `${quarantineOtherGameText(group.ids.length)} ${SYNC_BANNER_TEXT.conflictTeamDeliveredHint}`}
           </Text>
           <Tap
             accessibilityRole="button"

@@ -31,6 +31,7 @@ const TEXT_MAP = {
   conflictNotice: 'conflictNotice',
   conflictNoticeMarker: 'conflictNoticeMarker',
   conflictNoticeTeamDelivered: 'conflictNoticeTeamDelivered',
+  conflictTeamDeliveredHint: 'conflictTeamDeliveredHint',
   conflictDismiss: 'conflictDismiss',
 } as const satisfies Record<keyof typeof SYNC_BANNER_TEXT, WebKey>;
 
