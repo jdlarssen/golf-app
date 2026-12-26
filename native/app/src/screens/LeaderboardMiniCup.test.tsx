@@ -125,7 +125,7 @@ describe('resultatet av en minicup', () => {
   it('vinneren øverst, plass 1–4, og de fire matchene', async () => {
     const { header } = await show(cupBundle({ game: finished }), cupScores({ through: 18, lost: FINAL }));
     await waitFor(() => expect(screen.getByTestId('result-hero')).toBeTruthy());
-    expect(screen.getByTestId('result-hero-sentence')).toHaveTextContent(/Selma vant\s*minicupen/);
+    expect(screen.getByTestId('result-hero-sentence')).toHaveTextContent(/Selma vant\s*sluttspillet/);
     expect(screen.getByTestId('result-hero')).toHaveTextContent(/Finalen: 1 opp mot Tuva/);
     expect(screen.getByTestId('share-result')).toBeTruthy();
     const places = screen.getAllByTestId(/^mini-cup-place-/).map((row) => row.props.accessibilityLabel);

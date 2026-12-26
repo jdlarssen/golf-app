@@ -64,7 +64,7 @@ export const APP_MODE_LABELS: Record<AppGameMode, string> = {
   ambrose: 'Ambrose',
   florida_scramble: 'Florida Scramble',
   shamble: 'Shamble / Champagne Scramble',
-  mini_cup: 'Minicup',
+  mini_cup: 'Sluttspill',
 };
 
 const SUPPORTED = new Set<string>(APP_SUPPORTED_MODES);

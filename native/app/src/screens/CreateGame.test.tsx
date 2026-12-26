@@ -2655,7 +2655,7 @@ describe('CreateGame: Minicup (#3199)', () => {
   async function toPlayers(slug = 'mini_cup') {
     fetchRosterCandidatesMock.mockResolvedValueOnce(FOUR as never);
     (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
-      entry('mini_cup', 'Minicup', true),
+      entry('mini_cup', 'Sluttspill', true),
       entry('stableford', 'Stableford'),
     ]);
     await renderWizard();
@@ -2678,7 +2678,7 @@ describe('CreateGame: Minicup (#3199)', () => {
     await pick('p4');
     await fireEvent.press(screen.getByTestId('create-next'));
 
-    expect(screen.getByTestId('create-step-title')).toHaveTextContent('Minicup');
+    expect(screen.getByTestId('create-step-title')).toHaveTextContent('Sluttspill');
     expect(screen.queryByTestId('create-step-subtitle')).toBeNull();
     expect(screen.queryByTestId('player-tray')).toBeNull();
     expect(screen.getByTestId('mini-cup-pairing-12-34')).toHaveTextContent('Jørgen mot Ada, Ola mot Kari');

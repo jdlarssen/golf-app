@@ -236,7 +236,7 @@ describe('share-image route gate (#2312)', () => {
       ['decided by the tie rule', undefined],
     ])('says who won the minicup, and lists all four, on a final %s', async (_how, finalHole10) => {
       const text = await headlineOf(finalHole10);
-      expect(text).toEqual(expect.arrayContaining(['Anna vant', 'minicupen']));
+      expect(text).toEqual(expect.arrayContaining(['Anna vant', 'sluttspillet']));
       expect(text).toEqual(expect.arrayContaining(['Anna L.', 'Cato M.', 'Dina V.', 'Bjørn A.']));
       expect(text.join(' ')).not.toMatch(/\bAS\b|1up/);
     });

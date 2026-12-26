@@ -51,7 +51,7 @@ describe('MiniCupLiveView', () => {
 describe('MiniCupResultView', () => {
   it('says who won, places all four and lists the matches', () => {
     showResult(miniCupRound({ finalHole10: 5 }));
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Selma vant\s*minicupen/);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Selma vant\s*sluttspillet/);
     expect(screen.getByTestId('mini-cup-final-line')).toHaveTextContent('Finalen: 1 opp mot Tuva');
     expect(screen.getByTestId('mini-cup-hero')).toHaveTextContent('Sluttresultat · 18 hull');
     expect(screen.getByTestId('mini-cup-hero')).toHaveTextContent('Lørdagsrunden · Bjørkli');

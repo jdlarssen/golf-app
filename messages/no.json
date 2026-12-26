@@ -1016,7 +1016,7 @@
       "mini_cup": {
         "line": "To semifinaler, så finale og bronsefinale",
         "pitch": "Fire spillere møtes to og to på de første ni hullene. Vinnerne spiller finale på de siste ni, og de to andre spiller om bronse.",
-        "choose": "Velg minicup"
+        "choose": "Velg sluttspill"
       },
       "acey_deucey": {
         "line": "Lavest score tar poeng fra de andre",
@@ -1610,7 +1610,7 @@
         "bingo_bango_bongo": "Bingo Bango Bongo",
         "nines": "Nines / Split Sixes",
         "round_robin": "Round Robin",
-        "mini_cup": "Minicup",
+        "mini_cup": "Sluttspill",
         "acey_deucey": "Acey Deucey",
         "shamble": "Shamble / Champagne Scramble",
         "patsome": "Patsome"
@@ -1738,7 +1738,7 @@
         "rrTooMany": "for mange spillere — Round Robin krever nøyaktig 4",
         "rrHandicap": "gyldig handicap-prosent (0-100)",
         "aceyTooMany": "for mange spillere — Acey Deucey krever nøyaktig 4",
-        "miniCupTooMany": "for mange spillere — Minicup krever nøyaktig 4",
+        "miniCupTooMany": "for mange spillere — Sluttspill krever nøyaktig 4",
         "patsomeUnderMin": "{remaining, plural, one {minst 1 spiller til} other {minst {remaining} spillere til}}",
         "patsomeOdd": "partall antall spillere (lag à 2)",
         "patsomeAssign": "lagfordeling (lag à 2)",
@@ -1937,8 +1937,8 @@
       "mode_locked_after_publish": "Spillformen kan ikke endres etter at spillet er publisert. Slett spillet og opprett et nytt hvis du vil bytte spillform.",
       "invalid_game_mode": "Den valgte spillformen er ikke tilgjengelig. Velg en annen spillform og prøv igjen.",
       "mini_cup_setup_unreadable": "Nettsiden kjenner ikke oppsettet av denne runden, så endringene ble ikke lagret.",
-      "mini_cup_shotgun": "Minicup må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.",
-      "mini_cup_hidden_standings": "Minicup kan ikke spilles med «Avslør på slutten». Velg «Vis alt under runden» og prøv igjen.",
+      "mini_cup_shotgun": "Sluttspill må starte på hull 1. Ta bort «Shotgun-start» og prøv igjen.",
+      "mini_cup_hidden_standings": "Sluttspill kan ikke spilles med «Avslør på slutten». Velg «Vis alt under runden» og prøv igjen.",
       "bad_registration_mode": "Valget for hvem som kan melde seg på er ugyldig. Sett det på nytt under «Hvem kan melde seg på?».",
       "bad_registration_type": "Typen påmelding er ugyldig. Velg «Individuelt» eller «Lag».",
       "team_registration_unsupported_mode": "Lagpåmelding funker ikke med dette formatet. Velg «Individuelt», eller bytt til et format som spilles i lag.",
@@ -2636,7 +2636,7 @@
     "shamble": "Shamble / Champagne Scramble",
     "patsome": "Patsome",
     "gruesome_matchplay": "Gruesome",
-    "mini_cup": "Minicup",
+    "mini_cup": "Sluttspill",
     "modeVariants": {
       "stableford_team": "4BBB Stableford",
       "modified_stableford_team": "4BBB Modifisert Stableford",
@@ -4850,7 +4850,7 @@
         "bad_team": "Ugyldig lagnummer. Velg et lag fra listen.",
         "rotation_player_count_wolf": "Wolf trenger 3–5 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_round_robin": "Round Robin trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
-        "rotation_player_count_mini_cup": "Minicup trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
+        "rotation_player_count_mini_cup": "Sluttspill trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_acey_deucey": "Acey Deucey trenger nøyaktig 4 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_nines": "Nines trenger nøyaktig 3 spillere for å starte. Nå er {count} påmeldt.",
         "rotation_player_count_nassau": "Nassau trenger 2–16 spillere for å starte. Nå er {count} påmeldt.",
@@ -9334,7 +9334,7 @@
       "setup_order": "{name} {match, select, semifinal {gikk videre} other {vant}}. Alt var likt, og {name} står først i oppsettet."
     },
     "openFinals": "{match, select, final {Finalen har ingen vinner ennå. Avslutter du nå, står den uten vinner.} bronze {Bronsefinalen har ingen vinner ennå. Avslutter du nå, står den uten vinner.} other {Finalen og bronsefinalen har ingen vinner ennå. Avslutter du nå, står de uten vinner.}}",
-    "wonCup": "{name} vant <gold>minicupen</gold>",
+    "wonCup": "{name} vant <gold>sluttspillet</gold>",
     "finalSummary": "Finalen: {margin} mot {name}",
     "finalSummaryLevel": "Finalen: likt mot {name}",
     "place": "Plass",
