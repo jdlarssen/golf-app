@@ -29,6 +29,13 @@ describe('the name of mini_cup (#3199)', () => {
     expect([en.modes.mini_cup, en.wizard.ready.modeSummary.mini_cup]).toEqual(['Knockout', 'Knockout']);
   });
 
+  it('the names are used for nothing else, such as a cup with elimination rounds', () => {
+    const elsewhere = [...texts(no), ...texts(en)].filter(
+      (line) => /: [\s\S]*\b(sluttspill|knockout)/i.test(line) && !/^\S*mini_?cup/i.test(line),
+    );
+    expect(elsewhere).toEqual([]);
+  });
+
   it('the working name is in no text, on the web or in the app', () => {
     const inMessages = [...texts(no), ...texts(en)].filter((line) => /: .*\bminicup/i.test(line));
     // Outside comments the code only writes mini_cup and miniCup, so a small c is a text.

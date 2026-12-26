@@ -8787,7 +8787,7 @@
             "id": "liga",
             "chip": "League",
             "heading": "Several rounds a season? Set up a league",
-            "body": "If you are playing several rounds through the season, set up a league. Points from each round collect in one table, and the winter has a ledger to argue over.\n\nA league does two things to a group of friends. It gives a reason to turn up for the round in the middle of July that would otherwise be called off, and it means one bad day does not end the season. If you would rather have knockouts, set up a cup instead, with duels between pairs.\n\nAgree in advance how many rounds count and what the winner gets. A trophy that travels, a dinner paid for by the rest, or the right to pick the course next year. The prize matters less than the fact that it was settled before you started."
+            "body": "If you are playing several rounds through the season, set up a league. Points from each round collect in one table, and the winter has a ledger to argue over.\n\nA league does two things to a group of friends. It gives a reason to turn up for the round in the middle of July that would otherwise be called off, and it means one bad day does not end the season. If you would rather have elimination rounds, set up a cup instead, with duels between pairs.\n\nAgree in advance how many rounds count and what the winner gets. A trophy that travels, a dinner paid for by the rest, or the right to pick the course next year. The prize matters less than the fact that it was settled before you started."
           }
         ],
         "faq": [
@@ -8801,7 +8801,7 @@
           },
           {
             "q": "How do we keep track across several rounds in a season?",
-            "a": "Set up a league, and the points from each round collect in one table that updates itself. If you would rather have knockouts between pairs, set up a cup."
+            "a": "Set up a league, and the points from each round collect in one table that updates itself. If you would rather have elimination rounds between pairs, set up a cup."
           }
         ]
       },
@@ -8835,7 +8835,7 @@
             "id": "serie",
             "chip": "Series",
             "heading": "A series across several evenings: league or cup",
-            "body": "If the series runs over several evenings, set up a league or a cup. Results then carry from round to round without you keeping anything by hand in between.\n\nA league suits you when everyone plays the same evenings and the points are added up. A cup suits you when you want knockouts between players or teams. Decide in advance how many evenings count, and whether the weakest rounds can be dropped, and you avoid the argument in August.\n\nIf the club evening is on the fixture list and has to count towards handicaps, it has to go through the club system. Tørny is for the evenings that are not, and those are usually most of them."
+            "body": "If the series runs over several evenings, set up a league or a cup. Results then carry from round to round without you keeping anything by hand in between.\n\nA league suits you when everyone plays the same evenings and the points are added up. A cup suits you when you want elimination rounds between players or teams. Decide in advance how many evenings count, and whether the weakest rounds can be dropped, and you avoid the argument in August.\n\nIf the club evening is on the fixture list and has to count towards handicaps, it has to go through the club system. Tørny is for the evenings that are not, and those are usually most of them."
           }
         ],
         "faq": [
@@ -8849,7 +8849,7 @@
           },
           {
             "q": "Can we run the club evening as a series through the season?",
-            "a": "Yes. Set up a league if the points are added up across several evenings, or a cup if you want knockouts. Results carry from round to round with nothing kept by hand."
+            "a": "Yes. Set up a league if the points are added up across several evenings, or a cup if you want elimination rounds. Results carry from round to round with nothing kept by hand."
           }
         ]
       }
