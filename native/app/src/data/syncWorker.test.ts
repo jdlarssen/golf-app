@@ -1474,6 +1474,41 @@ describe('drainQueue: tall som ikke kom med', () => {
     expect(supabase.rpc).toHaveBeenCalledTimes(1);
   });
 
+  it('det låste kortet har alt tallet som er tastet siden: det gamle varselet er over', async () => {
+    const { supabase, queryStub, routeFrom } = mocks();
+    const { getDb, putConflict, scoreKey } = require('./db') as Db;
+    await putConflict(await getDb(), {
+      id: scoreKey(GAME, ME, 1), gameId: GAME, userId: ME, holeNumber: 1, localStrokes: 6, serverStrokes: 4, resolvedAt: FROZEN, forOwnScore: true,
+    });
+    await typeStroke(5);
+    supabase.rpc.mockResolvedValue({ data: REFUSED_REPLY_FIXTURE, error: null });
+    routeFrom({
+      scores: [queryStub({ data: { strokes: 5, putts: null, entered_by: MATE, client_updated_at: '2026-08-30T09:00:00+00:00', updated_at: SERVER_TIME }, error: null })],
+      game_players: [queryStub({ data: { submitted_at: FROZEN, withdrawn_at: null, games: { status: 'active' } }, error: null })],
+    });
+    await (require('./syncWorker') as typeof import('./syncWorker')).drainQueue('test');
+    const { queue, conflicts } = await state();
+    expect(queue).toEqual([]);
+    expect(conflicts).toEqual([]);
+  });
+
+  // Et gammelt karanteneelement uten slag; hullet tastes mens drainen leser.
+  it('et hull som tastes mellom drainens to lesinger, beholder plassen i køen', async () => {
+    const db = require('./db') as Db;
+    await typeStroke(3);
+    await db.deleteScore(await db.getDb(), db.scoreKey(GAME, ME, 1));
+    const read = db.getQueueItem;
+    const spy = jest.spyOn(db, 'getQueueItem').mockImplementationOnce(async (conn, id) => {
+      await typeStroke(5);
+      return read(conn, id);
+    });
+    await (require('./syncWorker') as typeof import('./syncWorker')).drainQueue('test');
+    spy.mockRestore();
+    const { score, queue } = await state();
+    expect(score!.strokes).toBe(5);
+    expect(queue).toHaveLength(1);
+  });
+
   describe('varselet gjelder bare et tall som er tastet på denne telefonen', () => {
     const merge = (strokes: number, hour: number, enteredBy: string, userId = ME, reader: string | null = ME) => {
       const at = `2026-08-30T${hour}:00:00+00:00`;

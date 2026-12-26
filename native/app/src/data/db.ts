@@ -206,11 +206,14 @@ ALTER TABLE conflicts ADD COLUMN team_delivered INTEGER;
 
 /**
  * Konfliktvarselet vet om kortet var låst, og hvorfor (`closed` eller `withdrawn`),
- * og raden vet om slagene er tastet på denne telefonen. Rent additivt, som over.
+ * og raden om slagene er tastet på denne telefonen. Varsler fra før v9 kan ha feil tall
+ * for kortet: venter ikke hullet i køen, får de tallet som står der, eller er over.
  */
 export const MIGRATION_V9 = `
 ALTER TABLE conflicts ADD COLUMN locked TEXT;
 ALTER TABLE scores ADD COLUMN typed_here INTEGER;
+UPDATE conflicts SET server_strokes = (SELECT strokes FROM scores WHERE scores.id = conflicts.id) WHERE id NOT IN (SELECT id FROM sync_queue);
+DELETE FROM conflicts WHERE local_strokes IS server_strokes AND id NOT IN (SELECT id FROM sync_queue);
 `;
 
 /** Verdiene `device_settings` hadde da v4 fjernet den, til noen tar dem. */

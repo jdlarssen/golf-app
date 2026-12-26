@@ -110,7 +110,10 @@ async function drainOnce(): Promise<DrainCounts> {
     if (item.abandonedAt) continue;
 
     if (!score) {
-      await localDb.syncQueue.delete(item.id);
+      // The hole may have been typed between the two reads above.
+      await localDb.transaction('rw', localDb.scores, localDb.syncQueue, async () => {
+        if (!(await localDb.scores.get(item.scoreId))) await localDb.syncQueue.delete(item.id);
+      });
       continue;
     }
 
