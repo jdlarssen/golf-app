@@ -343,6 +343,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
       <TextInput
         style={ui.input}
         value={values.name}
+        editable={!pending}
         onChangeText={(text) => touch({ name: text })}
         autoCapitalize="words"
         autoComplete="name"
@@ -354,6 +355,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
       <TextInput
         style={ui.input}
         value={values.nickname}
+        editable={!pending}
         onChangeText={(text) => touch({ nickname: text })}
         placeholder={PROFILE_TEXT.nicknamePlaceholder}
         placeholderTextColor={colors.muted}
@@ -370,6 +372,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
           label="+"
           accessibilityLabel={PROFILE_TEXT.plusHandicapLabel}
           selected={values.isPlus}
+          disabled={pending}
           onPress={() => touch({ isPlus: !values.isPlus, magnitude: values.magnitude })}
           style={styles.plusChip}
           testID="edit-profile-hcp-plus"
@@ -377,6 +380,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
         <TextInput
           style={[ui.input, ui.num, styles.hcpInput]}
           value={values.magnitude}
+          editable={!pending}
           onChangeText={(text) => touch({ magnitude: text, isPlus: values.isPlus })}
           keyboardType="decimal-pad"
           placeholderTextColor={colors.muted}
@@ -398,6 +402,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
             key={option.value}
             label={option.label}
             selected={values.gender === option.value}
+            disabled={pending}
             onPress={() => touch({ gender: option.value })}
             testID={`edit-profile-gender-${option.value}`}
           />
@@ -412,6 +417,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
             key={option.value}
             label={option.label}
             selected={values.level === option.value}
+            disabled={pending}
             onPress={() => touch({ level: option.value })}
             testID={`edit-profile-level-${option.value}`}
           />
@@ -465,6 +471,7 @@ export function EditProfile({ navigation, route }: ScreenProps<'EditProfile'>) {
 function Chip({
   label,
   selected,
+  disabled,
   onPress,
   style,
   testID,
@@ -472,6 +479,8 @@ function Chip({
 }: {
   label: string;
   selected: boolean;
+  /** Mens det lagres: en endring ville ikke blitt med. */
+  disabled: boolean;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -486,7 +495,8 @@ function Chip({
   return (
     <Tap
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      disabled={disabled}
+      accessibilityState={{ selected, disabled }}
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       testID={testID}
