@@ -887,6 +887,25 @@ describe('EndGame', () => {
     expect(fetchReminderPreview).not.toHaveBeenCalled();
   });
 
+  it('tallene og rådet står når en ny henting feiler', async () => {
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE })]);
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({
+      ok: true,
+      targets: 0,
+      unremindable: null,
+      lastRemindedAt: null,
+      holes: { total: 18, byUser: { [MATE]: 13 } },
+    });
+    await renderScreen();
+    await waitFor(() => expect(screen.getByText(/^13 av 18 hull ført · /)).toBeTruthy());
+
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({ ok: false, reason: 'network' });
+    await act(async () => fireForeground());
+    await waitFor(() => expect(screen.getByTestId('end-game-reminder-error')).toBeTruthy());
+    expect(screen.getByText(/^13 av 18 hull ført · /)).toBeTruthy();
+    expect(screen.getByTestId('end-game-holes-left')).toBeTruthy();
+  });
+
   it('viser bare setningen når ingen av dem kan purres ennå', async () => {
     setMissing(2);
     const unremindable = { unfinished: 2, guests: 0, splitDay: 0 };

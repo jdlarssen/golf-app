@@ -1284,11 +1284,11 @@ function useReminderPreview(gameId: string, onAnswer: (result: ReminderPreview) 
   return ask;
 }
 
-/** Hulltallene når alle har levert, og purrefeltet ikke står. Feiler lesingen, står ingenting. */
+/** Hulltallene når alle har levert, og purrefeltet ikke står. Feiler lesingen, sies ingenting nytt. */
 function CardHoles({ gameId, onHoles }: { gameId: string; onHoles: (holes: HoleCounts | null) => void }) {
   useReminderPreview(
     gameId,
-    useCallback((result) => onHoles(result.ok ? (result.holes ?? null) : null), [onHoles]),
+    useCallback((result) => result.ok && onHoles(result.holes ?? null), [onHoles]),
   );
   return null;
 }
@@ -1312,7 +1312,7 @@ function ReminderPanel({
   onHoles,
 }: {
   gameId: string;
-  /** Hulltallene fra samme svar, til radene over. Null når de mangler. */
+  /** Hulltallene fra samme svar, til radene over. Kalles ikke når spørringen feiler, så de siste står. */
   onHoles: (holes: HoleCounts | null) => void;
 }) {
   const { colors } = useTheme();
@@ -1337,8 +1337,8 @@ function ReminderPanel({
    * som er et helt annet svar enn «vi fikk ikke spurt».
    */
   const applyPreview = useCallback((result: ReminderPreview) => {
-    onHoles(result.ok ? (result.holes ?? null) : null);
     if (result.ok) {
+      onHoles(result.holes ?? null);
       setPreview({
         targets: result.targets,
         // Står hulltallene på radene, sier de det «har ikke ført alle hullene» sa.
