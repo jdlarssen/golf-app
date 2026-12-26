@@ -28,7 +28,7 @@ import {
 import { Tap } from '../Tap';
 import { useWindowInsets } from '../windowInsets';
 import { parseClaimDistance } from '../../../../../lib/games/sideContest';
-import { formatDistance, SIDE_CONTEST_TEXT, stepDistance } from '../../lib/sideContestCopy';
+import { answerStands, formatDistance, SIDE_CONTEST_TEXT, stepDistance } from '../../lib/sideContestCopy';
 import { FONTS, fraunces, frauncesFamily, interLine, sheetScrim, TAP, useTheme } from '../../theme';
 import {
   AvstandIcon,
@@ -50,6 +50,7 @@ export function ContestRow({
   title,
   subtitle,
   state,
+  unsaved = false,
   onPress,
   testID,
 }: {
@@ -58,6 +59,8 @@ export function ContestRow({
   /** Svaret, poenglinja, eller forklaringen når raden er sperret. */
   subtitle: string;
   state: ContestRowState;
+  /** Det siste trykket ble ikke lagret. Raden sier også hva som gjelder nå, eller hvorfor den er låst. */
+  unsaved?: boolean;
   onPress: () => void;
   testID: string;
 }) {
@@ -67,13 +70,15 @@ export function ContestRow({
   // den dempede, og «Uten nett» i varselfargen.
   const subtitleColor =
     state === 'offline' ? colors.warningText : state === 'answered' ? colors.text : colors.muted;
+  const rest = !unsaved ? subtitle : state === 'answered' ? answerStands(subtitle) : disabled ? subtitle : null;
+  const lead = unsaved ? `${SIDE_CONTEST_TEXT.rowNotSaved}${rest ? '. ' : ''}` : '';
   return (
     <Tap
       onPress={onPress}
       disabled={disabled}
       style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surface }]}
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${subtitle}`}
+      accessibilityLabel={`${title}. ${lead}${rest ?? ''}`}
       accessibilityHint={state === 'report' ? SIDE_CONTEST_TEXT.report : undefined}
       accessibilityState={{ disabled }}
       testID={testID}
@@ -81,8 +86,9 @@ export function ContestRow({
       <View style={[styles.iconBox, { backgroundColor: colors.primary }]}>{icon(colors.surface)}</View>
       <View style={styles.rowText}>
         <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.rowTitle, { color: colors.text }]}>{title}</Text>
-        <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.rowSubtitle, { color: subtitleColor }]} numberOfLines={1} testID={`${testID}-subtitle`}>
-          {subtitle}
+        <Text maxFontSizeMultiplier={HOLE_TEXT_CAP} style={[styles.rowSubtitle, { color: subtitleColor }]} numberOfLines={unsaved ? 2 : 1} testID={`${testID}-subtitle`}>
+          {unsaved ? <Text style={{ color: colors.danger, fontFamily: FONTS.sansSemiBold }}>{lead}</Text> : null}
+          {rest}
         </Text>
       </View>
       {state === 'report' ? (

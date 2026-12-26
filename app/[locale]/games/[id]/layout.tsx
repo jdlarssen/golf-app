@@ -1,4 +1,5 @@
 import { RealtimeMount } from './RealtimeMount';
+import { UnsavedChoiceNotice } from '@/components/hole/UnsavedChoiceNotice';
 import { SyncBanner } from '@/components/sync/SyncBanner';
 import { SyncBoot } from '@/components/sync/SyncBoot';
 import { getProxyVerifiedUserId } from '@/lib/auth/userId';
@@ -49,6 +50,7 @@ export default async function GameLayout({
         viewerId={viewerId}
         people={peopleForViewer(scoresFrom, viewerId)}
       />
+      <UnsavedChoiceNotice gameId={id} />
       {children}
     </>
   );

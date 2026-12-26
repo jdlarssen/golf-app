@@ -13,6 +13,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useUnsavedChoices } from '@/hooks/useUnsavedChoices';
+import { unsavedError } from '@/lib/choices/unsavedChoices';
 import { readWolfChoices } from '@/lib/wolf/readWolfChoices';
 import {
   applyWolfLocalSave,
@@ -48,6 +50,8 @@ function wolfPlayerName(
 
 export type WolfModalProps = {
   isOpen: boolean;
+  /** Valget som gjelder nå, når ulven endrer det. Null når hullet er uten valg. */
+  current: WolfHoleChoice | null;
   wolfUserId: string;
   otherPlayers: Array<{ userId: string; name: string }>;
   /** Gevinsten ganger innsatsen på hullet. Null i et reveal-spill som pågår. */
@@ -76,6 +80,13 @@ export type WolfHoleState = {
   flowLine: string | null;
   /** Null når jeg ikke er Wolf på hullet — da rendres modalen ikke i det hele tatt. */
   modal: WolfModalProps | null;
+  /**
+   * Åpner vinduet for å endre et lagret valg. Bare for ulven på hullet, og bare
+   * mens runden pågår, som i databasen (0249). Null ellers.
+   */
+  onChange: (() => void) | null;
+  /** Det siste valget mitt ble ikke lagret, og vinduet som sier hvorfor, er lukket. */
+  unsaved: boolean;
 };
 
 export function useWolfHole(args: {
@@ -195,6 +206,17 @@ export function useWolfHole(args: {
   }, [wolfPointsByUser]);
 
   const [modalDismissed, setModalDismissed] = useState(false);
+  const [changing, setChanging] = useState(false);
+  // Next beholder de siste hullene skjult med tilstanden sin. Når ulven går fra
+  // hullet, begynner vinduet derfor på nytt: uten valg åpner det seg igjen når
+  // ulven kommer tilbake.
+  useEffect(
+    () => () => {
+      setModalDismissed(false);
+      setChanging(false);
+    },
+    [],
+  );
 
   // Hvem er Wolf på dette hullet? En lagret rad vinner (f.eks. admin-
   // override, eller et valg som kom via realtime), ellers motorens ulv fra
@@ -217,11 +239,15 @@ export function useWolfHole(args: {
 
   // Trigger modal automatisk når dette er min tur og ingen valg finnes ennå.
   // `dismissed` lar brukeren lukke modalen midt i et hull uten at den popper
-  // opp igjen. Når parent remounter (hull-bytte via `key={holeNumber}` på
-  // wrapper-div-en), starter dismissed på false igjen.
+  // opp igjen. Effekten over setter dismissed tilbake når ulven går fra hullet.
   const shouldShowModal =
     isWolf && iAmWolfForHole && !currentHoleWolfChoice && gameStatus === 'active';
-  const modalOpen = shouldShowModal && !modalDismissed;
+  const canChange =
+    iAmWolfForHole && currentHoleWolfChoice !== undefined && gameStatus === 'active';
+  const modalOpen = (shouldShowModal && !modalDismissed) || (canChange && changing);
+
+  const unsaved =
+    unsavedError(useUnsavedChoices(), gameId, currentHole, (key) => key === 'wolf') !== null && !modalOpen;
 
   // Wolf-badge tekst — vises over score-card-listen for å gi flighten
   // raskt overblikk over hvem som er Wolf og hva valget ble.
@@ -295,13 +321,17 @@ export function useWolfHole(args: {
     isWolf && iAmWolfForHole && wolfUserIdForHole
       ? {
           isOpen: modalOpen,
+          current: currentHoleWolfChoice ?? null,
           wolfUserId: wolfUserIdForHole,
           otherPlayers: otherWolfPlayers,
           payout,
           stake,
           catchUp,
           catchUpGap,
-          onClose: () => setModalDismissed(true),
+          onClose: () => {
+            setModalDismissed(true);
+            setChanging(false);
+          },
           onChoiceSaved: (choice: WolfChoice, partnerUserId: string | null) => {
             // The modal calls this after the save committed: show it at once,
             // then read, so the badge ends on what the database holds.
@@ -319,5 +349,13 @@ export function useWolfHole(args: {
         }
       : null;
 
-  return { badgeText: resolveBadgeText(), catchUp, catchUpLine, flowLine, modal };
+  return {
+    badgeText: resolveBadgeText(),
+    catchUp,
+    catchUpLine,
+    flowLine,
+    modal,
+    onChange: canChange ? () => setChanging(true) : null,
+    unsaved,
+  };
 }

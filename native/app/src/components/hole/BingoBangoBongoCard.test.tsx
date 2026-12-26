@@ -10,8 +10,9 @@
 //     overskrive en registrering i den kategorien som spilleren ikke ser,
 //     eller tømme den med «Ingen». Knappene er låst, med en ærlig forklaring
 //     i stedet.
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { setBingoBangoBongoHole } from '../../data/choices';
+import { clearUnsavedChoices } from '../../../../../lib/choices/unsavedChoices';
 import { SUNLIGHT_THEME, ThemeScope } from '../../theme';
 import { BingoBangoBongoCard } from './BingoBangoBongoCard';
 
@@ -27,6 +28,8 @@ const PLAYERS = [
   { userId: 'p1', name: 'Per Persen' },
   { userId: 'p2', name: 'Ada Aas' },
 ];
+
+beforeEach(() => clearUnsavedChoices());
 
 describe('BingoBangoBongoCard', () => {
   it('skriver bare den trykte kategorien, tømmer med «Ingen», og låser seg når valgene ikke er hentet', async () => {
@@ -152,5 +155,57 @@ describe('BingoBangoBongoCard', () => {
       { gameId: 'game-1', holeNumber: 3, key: 'bingoUserId', userId: null },
       'active',
     );
+  });
+
+  const SAVED_P1 = { holeNumber: 3, bingoUserId: 'p1', bangoUserId: null, bongoUserId: null };
+  const card = (over: Partial<Parameters<typeof BingoBangoBongoCard>[0]> = {}) => (
+    <BingoBangoBongoCard
+      gameId="game-1"
+      holeNumber={3}
+      gameStatus="active"
+      players={PLAYERS}
+      saved={SAVED_P1}
+      loaded
+      onSaved={async () => undefined}
+      {...over}
+    />
+  );
+
+  // Et ekstra trykk på navnet som alt er valgt, tømte kategorien uten å si fra.
+  it('et trykk på navnet som alt er valgt, tømmer det ikke', async () => {
+    setHoleMock.mockClear();
+    const onSaved = jest.fn(async () => undefined);
+    await render(card({ onSaved }));
+    await fireEvent.press(screen.getByTestId('bbb-bingoUserId-p1'));
+    expect(setHoleMock).not.toHaveBeenCalled();
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('feilen står på raden den gjelder, også når kortet åpnes igjen, og går bort når valget er lagret', async () => {
+    setHoleMock.mockClear();
+    setHoleMock.mockResolvedValueOnce({ ok: false, error: 'db_error' });
+    const view = await render(card());
+    await fireEvent.press(screen.getByTestId('bbb-bangoUserId-p2'));
+    const bango = () => within(screen.getByTestId('bbb-row-bangoUserId'));
+    expect(bango().getByTestId('bbb-error')).toBeTruthy();
+    await view.unmount();
+
+    await render(card());
+    expect(bango().getByTestId('bbb-error')).toBeTruthy();
+    // Et annet valg på hullet rører ikke feilen.
+    await fireEvent.press(screen.getByTestId('bbb-bongoUserId-p1'));
+    expect(bango().getByTestId('bbb-error')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('bbb-bangoUserId-p2'));
+    expect(screen.queryByTestId('bbb-error')).toBeNull();
+  });
+
+  it('feilet valget, sendes et trykk på navnet som står på skjermen, så spilleren kan bekrefte det', async () => {
+    setHoleMock.mockClear();
+    setHoleMock.mockResolvedValueOnce({ ok: false, error: 'db_error' });
+    await render(card());
+    await fireEvent.press(screen.getByTestId('bbb-bingoUserId-p2'));
+    await fireEvent.press(screen.getByTestId('bbb-bingoUserId-p1'));
+    expect(setHoleMock.mock.calls.map(([w]) => w.userId)).toEqual(['p2', 'p1']);
+    expect(screen.queryByTestId('bbb-error')).toBeNull();
   });
 });

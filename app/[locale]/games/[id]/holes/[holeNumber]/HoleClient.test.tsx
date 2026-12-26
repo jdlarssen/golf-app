@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
+import { Activity } from 'react';
 import type { Mock } from 'vitest';
 
 // IMPORTANT: All mocks must be declared before importing the component under
@@ -65,6 +66,10 @@ vi.mock('@/lib/bbb/readBingoBangoBongoHoles', () => ({
   readBingoBangoBongoHoles: vi.fn().mockResolvedValue([]),
 }));
 
+vi.mock('@/lib/wolf/setWolfChoice', () => ({
+  setWolfChoice: vi.fn().mockResolvedValue({ ok: true }),
+}));
+
 vi.mock('@/lib/wolf/readWolfChoices', () => ({
   readWolfChoices: vi.fn().mockResolvedValue([]),
 }));
@@ -94,6 +99,10 @@ vi.mock('./useSideClaims', () => ({
 }));
 
 import { writeScore } from '@/lib/sync/writeScore';
+import { clearUnsavedChoices } from '@/lib/choices/unsavedChoices';
+import { readWolfChoices } from '@/lib/wolf/readWolfChoices';
+import { setWolfChoice } from '@/lib/wolf/setWolfChoice';
+import { subscribeWolfChoices } from '@/lib/wolf/subscribeWolfChoices';
 import { drainQueue } from '@/lib/sync/syncWorker';
 import { RAIL_HOLD_MS } from '@/lib/scorecard/scoreRail';
 import { HoleClient, type HoleClientProps, ONBOARDING_KEY } from './HoleClient';
@@ -109,6 +118,8 @@ import { useRefreshOnRise } from './useRefreshOnRise';
 import { cardModeOf } from '@/lib/scoring/modes/types';
 
 const writeScoreMock = writeScore as unknown as Mock;
+const readWolfChoicesMock = readWolfChoices as unknown as Mock;
+const setWolfChoiceMock = setWolfChoice as unknown as Mock;
 const drainQueueMock = drainQueue as unknown as Mock;
 
 function makePlayers(n = 4): HoleClientProps['players'] {
@@ -1376,6 +1387,101 @@ describe('HoleClient — wolf on the hole (#2314)', () => {
     );
     expect(screen.getAllByTestId('wolf-catch-up').length).toBeGreaterThan(0);
     expect(screen.queryByTestId('wolf-catch-up-line')).not.toBeInTheDocument();
+  });
+
+  const blind = { holeNumber: 17, wolfUserId: 'u3', choice: 'blind' as const, partnerUserId: null };
+  const turn = { userId: 'u3', catchUp: false };
+
+  it('the wolf can change a saved Blind Wolf: the badge has the way in, and the new choice shows at once', async () => {
+    readWolfChoicesMock.mockResolvedValue([blind]);
+    render(<HoleClient {...wolfProps({ myUserId: 'u3', wolfTurn: turn, wolfChoices: [blind] })} />);
+    expect(screen.queryByTestId('wolf-choice-modal')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Endre valget' }));
+    expect(screen.getByTestId('wolf-blind-button')).toHaveTextContent('Valgt nå');
+
+    readWolfChoicesMock.mockResolvedValue([{ ...blind, choice: 'lone' }]);
+    fireEvent.click(screen.getByTestId('wolf-lone-button'));
+    await waitFor(() => expect(screen.queryByTestId('wolf-choice-modal')).toBeNull());
+    expect(setWolfChoiceMock).toHaveBeenCalledWith(
+      expect.objectContaining({ holeNumber: 17, wolfUserId: 'u3', choice: 'lone', partnerUserId: null }),
+    );
+    expect(screen.getByTestId('wolf-badge')).toHaveTextContent('Lone Wolf');
+  });
+
+  // Next keeps the last pages hidden instead of unmounting them, so the hole's
+  // state outlives a change of hole.
+  it('the wolf who closed the window without a choice gets it again when they come back to the hole', () => {
+    const hole = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <HoleClient {...wolfProps({ myUserId: 'u3', wolfTurn: turn })} />
+      </Activity>
+    );
+    const { rerender } = render(hole('visible'));
+    fireEvent.click(screen.getByTestId('wolf-modal-close'));
+    expect(screen.queryByTestId('wolf-choice-modal')).toBeNull();
+    rerender(hole('hidden'));
+    rerender(hole('visible'));
+    expect(screen.getByTestId('wolf-choice-modal')).toBeVisible();
+  });
+
+  it('a change that was open when the hole was left is closed when the wolf comes back', () => {
+    readWolfChoicesMock.mockResolvedValue([blind]);
+    const hole = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <HoleClient {...wolfProps({ myUserId: 'u3', wolfTurn: turn, wolfChoices: [blind] })} />
+      </Activity>
+    );
+    const { rerender } = render(hole('visible'));
+    fireEvent.click(screen.getByRole('button', { name: 'Endre valget' }));
+    rerender(hole('hidden'));
+    rerender(hole('visible'));
+    expect(screen.queryByTestId('wolf-choice-modal')).toBeNull();
+  });
+
+  it('a change that fails after the wolf has left the hole is told on the hole when they come back', async () => {
+    clearUnsavedChoices();
+    readWolfChoicesMock.mockResolvedValue([blind]);
+    let answer!: (a: unknown) => void;
+    setWolfChoiceMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const hole = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <HoleClient {...wolfProps({ myUserId: 'u3', wolfTurn: turn, wolfChoices: [blind] })} />
+      </Activity>
+    );
+    const { rerender } = render(hole('visible'));
+    fireEvent.click(screen.getByRole('button', { name: 'Endre valget' }));
+    fireEvent.click(screen.getByTestId('wolf-lone-button'));
+    rerender(hole('hidden'));
+    await act(async () => answer({ ok: false, error: 'save_failed' }));
+    rerender(hole('visible'));
+
+    const badge = screen.getByTestId('wolf-badge');
+    expect(badge).toHaveTextContent('Blind Wolf');
+    expect(within(badge).getByRole('alert')).toHaveTextContent('Ikke lagret');
+    // The window tells it itself, and settling for the saved choice takes it away.
+    fireEvent.click(screen.getByRole('button', { name: 'Endre valget' }));
+    expect(within(badge).queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId('wolf-modal-error')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('wolf-modal-close'));
+    expect(within(screen.getByTestId('wolf-badge')).queryByRole('alert')).toBeNull();
+  });
+
+  it('only the wolf on the hole gets «Endre valget», and only while the round runs', () => {
+    const { unmount } = render(<HoleClient {...wolfProps({ myUserId: 'u1', wolfTurn: turn, wolfChoices: [blind] })} />);
+    expect(screen.getByTestId('wolf-badge')).toHaveTextContent('Blind Wolf');
+    expect(screen.queryByRole('button', { name: 'Endre valget' })).toBeNull();
+    unmount();
+    render(<HoleClient {...wolfProps({ myUserId: 'u3', wolfTurn: turn, wolfChoices: [blind], gameStatus: 'finished' })} />);
+    expect(screen.queryByRole('button', { name: 'Endre valget' })).toBeNull();
+  });
+
+  it('the other phones get a changed choice the way they got the first: the change signal, then a read', async () => {
+    readWolfChoicesMock.mockResolvedValue([blind]);
+    render(<HoleClient {...wolfProps({ myUserId: 'u1', wolfTurn: turn, wolfChoices: [blind] })} />);
+    const signal = vi.mocked(subscribeWolfChoices).mock.lastCall![1];
+    readWolfChoicesMock.mockResolvedValue([{ ...blind, choice: 'partner', partnerUserId: 'u2' }]);
+    act(() => signal({ ...blind, choice: 'partner', partnerUserId: 'u2' }));
+    await waitFor(() => expect(screen.getByTestId('wolf-badge')).toHaveTextContent('partner: Player 2'));
   });
 
   it('without the engine, the rule picks the wolf as a fallback', () => {

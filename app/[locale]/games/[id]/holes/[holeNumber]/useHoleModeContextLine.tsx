@@ -26,6 +26,10 @@ export function useHoleModeContextLine(args: {
   wolfCatchUpLine?: string | null;
   /** #2314: gangen for de andre i flighten, til valget er lagret. */
   wolfFlowLine?: string | null;
+  /** Åpner valget igjen. Bare for ulven på hullet, etter at valget er lagret. */
+  onWolfChange?: (() => void) | null;
+  /** Ulvens siste valg ble ikke lagret. Sies her når vinduet er lukket. */
+  wolfUnsaved?: boolean;
   isSkins: boolean;
   skinsAtStake: number | undefined;
   skinsCarriedIn: number | undefined;
@@ -41,6 +45,8 @@ export function useHoleModeContextLine(args: {
     wolfCatchUp = false,
     wolfCatchUpLine = null,
     wolfFlowLine = null,
+    onWolfChange = null,
+    wolfUnsaved = false,
     isSkins,
     skinsAtStake,
     skinsCarriedIn,
@@ -73,6 +79,20 @@ export function useHoleModeContextLine(args: {
               {line}
             </span>
           ) : null,
+        )}
+        {wolfUnsaved && (
+          <span role="alert" className="mt-px block text-danger">
+            {t('sideContest.rowNotSaved')}
+          </span>
+        )}
+        {onWolfChange && (
+          <button
+            type="button"
+            onClick={onWolfChange}
+            className="mx-auto flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center text-[13px] font-medium text-primary underline underline-offset-2"
+          >
+            {t('wolf.change')}
+          </button>
         )}
       </HoleContextLine>
     );
