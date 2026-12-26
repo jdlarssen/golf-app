@@ -31,6 +31,11 @@
 -- sent back, and nothing is written; everything else works. The code that is live
 -- does not call it and works with this file in place. No row changes. The file can
 -- be run twice.
+--
+-- App builds already in the stores: the iPhone build 1.1.0 (3) sends a card back
+-- with the player's own login, one card at a time. On an approved card the trigger
+-- refuses it, nothing is written, and the app shows the English text from here. The
+-- Android build 1.1.0 (3) and builds from 1.2.0 (4) ask the server instead.
 
 -- `create trigger` locks the table. If an open transaction holds it, the apply
 -- is aborted instead of making every read and write of game_players wait. Holds
@@ -85,8 +90,10 @@ create trigger guard_game_players_approved_card
 
 -- ── A card the team shares, sent back by the server ──────────────────────────
 -- One transaction: the round and the cards are locked, the card is read, and the
--- whole team is opened. So an approval or a finish comes either before this, and
--- then nothing is opened, or after it, and then it meets an open card.
+-- whole team is opened. So an approval comes either before this, and then nothing is
+-- opened, or after it, and then it meets an open card. After a finish nothing is
+-- opened either. The other way round is not covered: a finish does not read the
+-- cards again when it sets the status.
 --
 -- p_user_ids: the cards that share the ball, p_player_id among them
 -- (`sharedCardUserIds` in lib/games/scoreOwner.ts, the one home of that rule).
@@ -110,7 +117,8 @@ as $$
   declare
     v_card record;
   begin
-    -- Held until the end, so the round cannot be finished in between.
+    -- Held until the end: this opens no card in a finished round. A finish that
+    -- waits for the lock goes on afterwards, without reading the cards again.
     perform 1 from public.games g
       where g.id = p_game_id and g.status = 'active'
       for share;
