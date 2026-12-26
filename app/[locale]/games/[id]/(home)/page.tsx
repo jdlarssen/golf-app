@@ -117,7 +117,7 @@ import {
 import { teeFigureForRound } from '@/lib/games/parDisplay';
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { START_REFUSAL_CODES, startErrorMessageArgs } from '@/lib/games/startErrorMessage';
-import { ROUND_BUNDLE_CODES, scheduledDoors } from '@/lib/games/roundBundle';
+import { ROUND_BUNDLE_CODES, roundStatus, scheduledDoors } from '@/lib/games/roundBundle';
 import { isGroupScorecard, resultPlace } from '@/lib/games/groupScorecard';
 import { ChevronRightIcon } from '@/components/icons';
 import { playerName } from '@/lib/names/playerName';
@@ -805,6 +805,9 @@ export default async function GameHomePage({
       modeConfig: gwp.game.mode_config,
       players: gwp.players,
       cup: cupRow,
+      roundStatus: gwp.players.some((p) => p.withdrawn_at != null)
+        ? await roundStatus(getAdminClient(), gwp.game.source_game_id)
+        : null,
       nameOf: cupPlayerName,
       teamFallback: (side) => t('teamValue', { number: side }),
     });
