@@ -2,7 +2,7 @@ import type { GameMode } from '@/lib/scoring/modes/types';
 import type { RegistrationType } from '@/lib/games/registration';
 import { gameModeSupportsTeams } from '@/lib/games/registration';
 import { isMatchplayMode } from '@/lib/games/matchplaySides';
-import { isSignupClosed } from '@/lib/games/signupClosed';
+import { isCupRound, isSignupClosed, type CupLinks } from '@/lib/games/signupClosed';
 import { resolveRegistrationTypeView } from '@/app/[locale]/signup/[shortId]/registrationTypeView';
 
 // «Ta med en gjest» (#2607, fase 2): hvem som får raden på spillets side,
@@ -17,7 +17,7 @@ import { resolveRegistrationTypeView } from '@/app/[locale]/signup/[shortId]/reg
 // `BROUGHT_GUESTS_MAX` gjester.
 
 /** Det porten leser om spillet. */
-export type BringGuestGame = {
+export type BringGuestGame = CupLinks & {
   status: string;
   created_by: string | null;
   game_mode: string;
@@ -62,8 +62,8 @@ export function bringGuestBlock(game: BringGuestGame, player: BringGuestPlayer):
   if (game.registration_mode !== 'open' && game.registration_mode !== 'manual_approval') {
     return 'wrong_mode';
   }
+  if (isCupRound(game)) return 'cup';
   if (isSignupClosed(game)) return 'signup_closed';
-  if (game.tournament_id != null) return 'cup';
   if (game.league_round_id != null) return 'league';
   const mode = game.game_mode as GameMode;
   if (isMatchplayMode(mode)) return 'matchplay';

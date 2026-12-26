@@ -67,6 +67,9 @@ export async function getClubRounds(
     created_by: row.created_by as string | null,
     signups_closed_at: row.signups_closed_at as string | null,
     signup_deadline: row.signup_deadline as string | null,
+    tournament_id: row.tournament_id,
+    is_round_card: row.is_round_card,
+    source_game_id: row.source_game_id,
   }));
   const entries = buildClubRoundEntries(games, {
     joinedIds: new Set((joinedRes.data ?? []).map((r) => r.game_id)),

@@ -3,7 +3,6 @@ import { cache } from 'react';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { RegistrationMode, RegistrationType } from './registration';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
-import { inBundle } from './roundBundle';
 
 /**
  * Public-landing-side henter `games`-rad via 8-char short_id. Bruker
@@ -57,7 +56,7 @@ export type ShortIdGame = {
   // konsumenten kaller safeParsePrizes. Trygt å eksponere uten autentisering.
   // Valgfri så literal-konstruktører/tester ikke må sette den (safeParse → []).
   prizes?: unknown;
-  // #3174: a cup round and the matches that read it take no signups.
+  // #3174: a round in a cup takes no signups (`signupClosure`).
   tournament_id?: string | null;
   is_round_card?: boolean;
   source_game_id?: string | null;
@@ -84,19 +83,7 @@ export const getGameByShortId = cache(async function getGameByShortId(
     .eq('short_id', shortId)
     .maybeSingle<ShortIdGame>();
 
-  if (error) {
-    console.error('[getGameByShortId] lookup failed', error);
-    return null;
-  }
-  if (!data?.tournament_id) return data;
-  // #3174: whoever signs up on a cup round that matches read is in no match, and
-  // the round can not start. So its signup is closed, for the page, the app and
-  // every write.
-  try {
-    const bundled = await inBundle(admin, data.id, { ...data, tournament_id: data.tournament_id });
-    return bundled ? { ...data, signups_closed_at: data.signups_closed_at ?? new Date().toISOString() } : data;
-  } catch (err) {
-    console.error('[getGameByShortId] bundle lookup failed', err);
-    return null;
-  }
+  // A failed read is no answer: «finnes ikke» would be wrong (#3174).
+  if (error) throw error;
+  return data;
 });
