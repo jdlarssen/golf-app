@@ -101,7 +101,9 @@ export function roundSyncState({
   const ownQuarantine = [...scoreItems, ...teeShotItems].filter(
     (item) => item.abandonedAt != null && parseRowKey(queueItemKey(item))?.gameId === gameId,
   );
-  const lostHoles = conflicts.filter((c) => c.gameId === gameId && isRefusedByCard(c)).map((c) => c.holeNumber);
+  // Typed again since the notice: that stroke is waiting, not lost.
+  const waiting = new Set(activeScores.map(queueItemKey));
+  const lostHoles = conflicts.filter((c) => c.gameId === gameId && isRefusedByCard(c) && !waiting.has(c.id)).map((c) => c.holeNumber);
   const queuedHoles = summarizeQuarantine(ownQuarantine, gameId).currentGame?.holes ?? [];
   const quarantinedHoles = [...new Set([...queuedHoles, ...lostHoles])].sort((a, b) => a - b);
   const quarantineLockedHoles = quarantinedHoles.filter((hole) =>
