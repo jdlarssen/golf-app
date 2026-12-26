@@ -11,7 +11,7 @@
 // App-egne er de få setningene nettet ikke har: e-posthinten uten «utkast»
 // (appen lagrer ingen utkast), og feilene bare en rute kan gi.
 import type { AddGuestRowsFailure, CreateGuestFailure } from '../data/guests';
-import { OFFLINE_NOTE } from './rosterCopy';
+import { GAME_LOCKED, OFFLINE_NOTE } from './rosterCopy';
 import { WEB_LINK_TEXT } from './webLink';
 
 /** «Legg til gjest»-skjemaet, ordrett fra `game.players.guestForm`. */
@@ -95,9 +95,8 @@ export function describeAddGuestRowsFailure(reason: AddGuestRowsFailure): string
       return WEB_LINK_TEXT.missingBaseUrl;
     case 'unauthorized':
       return 'Logg inn på nytt og prøv igjen.';
-    // Ruta svarer det samme i en ferdig runde, så setningen er sann for begge.
     case 'game_locked':
-      return 'Spillet er i gang eller ferdig. Du kan ikke endre spillerne nå.';
+      return GAME_LOCKED;
     // Ordrett fra `game.players.errorMessages.cup_roster_locked`.
     case 'cup_roster_locked':
       return 'Dette er en cupkamp. Bytt spilleren på cupsiden i stedet.';

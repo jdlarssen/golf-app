@@ -4,15 +4,23 @@
 // som teller, er låst i `lib/sync/queueScope.test.ts`; her låses koblingen.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikker henter modulen med require */
 import { Alert } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { withdrawSelf } from '../../data/withdrawSelf';
+import { drainQueue } from '../../data/syncWorker';
+import { listQueue } from '../../data/db';
+import type { PlayerWithdrawKind } from '../../lib/playerWithdraw';
 import { mockQueueState, queuedStroke, resetQueue } from '../../test/queueGateMock';
 import { PlayerWithdraw } from './PlayerWithdraw';
 
+// Fokus = montering, og testen kan gi siden fokus på nytt.
+const mockFocus = new Set<() => void>();
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useFocusEffect: (callback: () => void) => require('react').useEffect(callback, [callback]),
+  useFocusEffect: (callback: () => void) => {
+    mockFocus.add(callback);
+    require('react').useEffect(callback, [callback]);
+  },
 }));
 jest.mock('../../data/db', () => require('../../test/queueGateMock').queueDbMock());
 jest.mock('../../data/syncWorker', () => require('../../test/queueGateMock').drainMock());
@@ -21,6 +29,7 @@ jest.mock('../../data/withdrawSelf', () => ({
 }));
 
 beforeEach(() => {
+  mockFocus.clear();
   jest.clearAllMocks();
   // Bekreftelsen svarer ja med én gang: det som testes, er kallet bak lenka.
   jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
@@ -91,5 +100,51 @@ describe('PlayerWithdraw: køsperren (K11-2a)', () => {
 
     await waitFor(() => expect(screen.getByTestId('player-withdraw')).toBeDisabled());
     expect(withdrawSelf).not.toHaveBeenCalled();
+  });
+});
+
+describe('PlayerWithdraw: avslaget når runden har startet (#3199)', () => {
+  const link = (kind: PlayerWithdrawKind | null) => (
+    <PlayerWithdraw
+      gameId="game-1"
+      gameName="Torsdagsrunden"
+      kind={kind}
+      onChanged={jest.fn(async () => undefined)}
+      onLeft={jest.fn()}
+    />
+  );
+  const notice = () => screen.queryByTestId('player-withdraw-notice')?.props.children ?? null;
+
+  /** Trykket får nei, og siden er hentet på nytt: spilleren kan ikke trekke seg lenger. */
+  async function refused() {
+    jest.mocked(withdrawSelf).mockResolvedValueOnce({ ok: false, reason: 'game_locked' });
+    const view = await render(link('pre-start'));
+    await waitFor(() => expect(screen.getByTestId('player-withdraw')).toBeEnabled());
+    await fireEvent.press(screen.getByTestId('player-withdraw'));
+    await waitFor(() => expect(notice()).not.toBeNull());
+    await view.rerender(link(null));
+    expect(screen.queryByTestId('player-withdraw')).toBeNull();
+    expect(notice()).toBe('Spillet er i gang eller ferdig. Du kan ikke trekke deg nå.');
+    return view;
+  }
+
+  it('er borte når spilleren kan trekke seg igjen', async () => {
+    const view = await refused();
+    await view.rerender(link('active'));
+    expect(screen.getByTestId('player-withdraw')).toBeTruthy();
+    expect(notice()).toBeNull();
+  });
+
+  it('er borte når spilleren kommer tilbake til siden', async () => {
+    await refused();
+    await act(async () => mockFocus.forEach((focus) => focus()));
+    expect(notice()).toBeNull();
+  });
+
+  it.each([[null], ['cup' as const]])('uten noe å låse (%s) leses køen ikke', async (kind) => {
+    await render(link(kind));
+    await act(async () => undefined);
+    expect(listQueue).not.toHaveBeenCalled();
+    expect(drainQueue).not.toHaveBeenCalled();
   });
 });

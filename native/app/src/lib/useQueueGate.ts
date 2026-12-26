@@ -123,6 +123,8 @@ function keepIfSame(previous: Waiting | null, next: Waiting): Waiting {
  */
 export function useQueueGate(gameIds: readonly string[] | null): QueueGate {
   const scopeKey = gameIds == null ? null : gameIds.join(SEP);
+  // Ingen kort å låse: køen verken tømmes eller leses (#3199).
+  const idle = scopeKey === '';
   const scope = useRef<string | null>(null);
   useLayoutEffect(() => {
     scope.current = scopeKey;
@@ -136,6 +138,7 @@ export function useQueueGate(gameIds: readonly string[] | null): QueueGate {
   // Les med en gang og hvert 1,5 sekund. En feil lar forrige lesing stå: står den
   // på `null`, er knappen fortsatt sperret, og neste runde prøver igjen.
   useEffect(() => {
+    if (idle) return;
     let cancelled = false;
     const tick = async () => {
       try {
@@ -153,11 +156,12 @@ export function useQueueGate(gameIds: readonly string[] | null): QueueGate {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [scopeKey]);
+  }, [scopeKey, idle]);
 
   // Tøm først, les så: slagene skal ut før kortet kan låses.
   useFocusEffect(
     useCallback(() => {
+      if (idle) return;
       focusedAt.current = Date.now();
       let cancelled = false;
       const drainThenRead = async () => {
@@ -173,13 +177,15 @@ export function useQueueGate(gameIds: readonly string[] | null): QueueGate {
       return () => {
         cancelled = true;
       };
-    }, []),
+    }, [idle]),
   );
 
   const counts = useCallback(
-    (narrow?: QueueGateNarrow) =>
-      waiting == null || waiting.key !== scopeKey ? null : countWaiting(waiting, narrow),
-    [waiting, scopeKey],
+    (narrow?: QueueGateNarrow) => {
+      if (idle) return { strokes: 0, teeShots: 0 };
+      return waiting == null || waiting.key !== scopeKey ? null : countWaiting(waiting, narrow);
+    },
+    [waiting, scopeKey, idle],
   );
 
   const confirmClear = useCallback(async (narrow?: QueueGateNarrow) => {
