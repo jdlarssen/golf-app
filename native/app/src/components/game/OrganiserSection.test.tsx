@@ -34,7 +34,7 @@ import { PALETTES } from '../../theme';
 import { startRoundNow } from '../../data/startGame';
 import { withdrawSelf } from '../../data/withdrawSelf';
 import { inviteToGame } from '../../data/inviteToGame';
-import { REOPEN_SCORECARD } from '../../lib/rosterCopy';
+import { describeStartRefusal, REOPEN_SCORECARD } from '../../lib/rosterCopy';
 import source from '../../../../../messages/no.json';
 import { listQueue } from '../../data/db';
 import { addGuestRows, createGuest } from '../../data/guests';
@@ -388,6 +388,35 @@ describe('OrganiserSection — flight i lagformater (#2290)', () => {
     await openLine('user-5');
     expect(screen.getByTestId('organiser-team-user-5-4')).toBeTruthy();
     expect(screen.queryByTestId('organiser-team-user-5-5')).toBeNull();
+  });
+});
+
+// #3174: appen har ingen «Fjern» på en cuprunde, så avslaget viser veien ut.
+describe('OrganiserSection — en spiller utenfor matchene', () => {
+  it.each([
+    ['player_outside_matches', true],
+    ['pending_players', false],
+  ])('avslaget %s: lenka til spillerlista står: %s', async (reason, link) => {
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
+      buttons?.find((b) => b.style === 'destructive')?.onPress?.();
+    });
+    (startRoundNow as jest.Mock).mockResolvedValue({ ok: false, reason });
+    await render(
+      <OrganiserSection
+        bundle={bundle('scheduled', { tournamentId: 'cup-1', isRoundCard: true })}
+        userId={ME}
+        onChanged={jest.fn()}
+        onFinish={jest.fn()}
+        onOpenPayments={jest.fn()}
+      />,
+    );
+    await fireEvent.press(screen.getByTestId('organiser-start'));
+    await waitFor(() =>
+      expect(screen.getByTestId('organiser-notice')).toHaveTextContent(
+        describeStartRefusal({ ok: false, reason: reason as 'pending_players' }),
+      ),
+    );
+    expect(screen.queryByTestId('organiser-outside-link') !== null).toBe(link);
   });
 });
 
