@@ -237,6 +237,69 @@ describe('what the phone tells about its own numbers', () => {
     expect(withoutNotice(later, 'refused')).toMatchObject({ notSaved: 0, refused: [], waiting: [{ hole: 18 }] });
   });
 
+  describe('a refused stroke is told once, and only while it is true', () => {
+    it('is gone when the hole is entered again; the other hole stays', () => {
+      const both = answered(enter(five, 7, 3), 'locked', active());
+      const again = enter(both, 6, 4, 20);
+      expect(again).toMatchObject({ notSaved: 1, refused: [{ hole: 7 }] });
+    });
+
+    it('keeps the count from a card stored before the strokes were remembered', () => {
+      expect(enter({ ...five, notSaved: 2, refused: undefined }, 6, 4, 20)).toMatchObject({ notSaved: 2, refused: [] });
+    });
+
+    it('changed while the call was out: only the newest number, once it is refused too', () => {
+      const changed = enter(five, 6, 6, 20);
+      const first = withAnswer(changed, five.waiting, {
+        outcomes: [{ playerId: 'even', hole: 6, outcome: 'locked' }],
+        link: active(),
+      });
+      expect(first).toMatchObject({ notSaved: 0, refused: [], waiting: [{ strokes: 6 }] });
+      const second = answered(first, 'locked', active());
+      expect(second).toMatchObject({ notSaved: 1, refused: [{ strokes: 6 }] });
+      // The older number once more, from another tab.
+      const late = { outcomes: [{ playerId: 'even', hole: 6, outcome: 'locked' as const }], link: active() };
+      expect(withAnswer(second, five.waiting, late)).toMatchObject({ notSaved: 1, refused: [{ strokes: 6 }] });
+    });
+
+    it('the same stroke sent from two tabs counts once', () => {
+      const reply = { outcomes: [{ playerId: 'even', hole: 6, outcome: 'locked' as const }], link: active() };
+      const twice = withAnswer(withAnswer(five, five.waiting, reply), five.waiting, reply);
+      expect(twice).toMatchObject({ notSaved: 1, refused: [{ strokes: 5 }] });
+      expect(twice.refused).toHaveLength(1);
+    });
+
+    it.each([
+      ['has the same number: nothing to tell', active({ 6: { strokes: 5, at: iso(-9) } }), 0],
+      ['has another number', active({ 6: { strokes: 4, at: iso(-9) } }), 1],
+      ['is not in the answer', { state: 'finished' } as LinkState, 1],
+    ])('the card %s', (_name, link, notSaved) => {
+      const after = answered(five, 'locked', link);
+      expect(after.notSaved).toBe(notSaved);
+      expect(after.refused).toHaveLength(notSaved);
+    });
+  });
+
+  it('a team’s row back with its owner: a number corrected here is not told as changed by somebody else', () => {
+    const teamCard = (ownerId: string, strokes = {}): LinkState => {
+      const { card } = active() as Extract<LinkState, { state: 'active' }>;
+      return {
+        state: 'active',
+        card: {
+          ...card,
+          players: card.players.map((player) => ({ ...player, strokes: player.id === ownerId ? strokes : {} })),
+          teams: [{ name: 'Furu', ownerId, playerIds: ['even', 'selma'] }],
+          holeGames: Array(18).fill(['foursomes']),
+        },
+      };
+    };
+    const onSelma = withStroke(withLink(null, teamCard('selma')), { playerId: 'selma', hole: 6, strokes: 5 }, T0);
+    const saved = answered(onSelma, 'saved', teamCard('selma', { 6: { strokes: 5, at: iso(0) } }));
+    const back = withLink(saved, teamCard('even', { 6: { strokes: 5, at: iso(0) } }));
+    expect(back.entered).toHaveLength(1);
+    expect(replacedStrokes(enter(back, 6, 4, 20))).toEqual([]);
+  });
+
   it.each<[string, StrokeOutcome, LinkState, { now: number | null }[]]>([
     ['the same number', 'saved', active({ 6: { strokes: 5, at: iso(0) } }), []],
     ['a newer number was there already', 'newer_exists', active({ 6: { strokes: 7, at: iso(9) } }), [{ now: 7 }]],
