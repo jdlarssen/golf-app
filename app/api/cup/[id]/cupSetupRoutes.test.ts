@@ -30,14 +30,19 @@ let cupRow: Record<string, unknown> | null = {
 let planRow: Record<string, unknown> | null = null;
 let awardRows: unknown[] = [];
 let participantRows: unknown[] = [];
+// The games of the cup, and how many of them are round cards.
 let gameCount = 0;
+let cardCount = 0;
 
 function respond(op: QueryOp): QueryResponse {
   if (op.table === 'tournaments') return { data: cupRow, error: null };
   if (op.table === 'tournament_plans') return { data: planRow, error: null };
   if (op.table === 'tournament_side_awards') return { data: awardRows, error: null };
   if (op.table === 'tournament_participants') return { data: participantRows, error: null };
-  if (op.table === 'games') return { data: null, count: gameCount, error: null };
+  if (op.table === 'games') {
+    const cardsOnly = op.filters.some((f) => f.column === 'is_round_card' && f.value === true);
+    return { data: null, count: cardsOnly ? cardCount : gameCount, error: null };
+  }
   throw new Error(`ruta leser ikke ${op.table} med admin-klienten`);
 }
 
@@ -349,12 +354,16 @@ describe('GET participants', () => {
     expect(core.getCupCandidatePlayers.mock.calls[0][1]).toMatchObject({ userId: MANAGER, isAdmin: false, groupId: null });
   });
 
-  it('sier fra når matchene er laget', async () => {
+  // Matcher fra nettets veiviser har ikke rundekort: lagres oppsettet i appen, kommer det flere.
+  it('sier fra når matchene er laget med et rundekort, ellers ikke', async () => {
     const made = async () => (await (await participants(request(token, 'GET'), cupParams)).json()).matchesMade;
     expect(await made()).toBe(false);
     gameCount = 7;
+    expect(await made()).toBe(false);
+    cardCount = 1;
     expect(await made()).toBe(true);
     gameCount = 0;
+    cardCount = 0;
   });
 
   it('global admin og klubb-cup har ikke tak', async () => {

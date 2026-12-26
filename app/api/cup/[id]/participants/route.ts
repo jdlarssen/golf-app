@@ -40,7 +40,8 @@ export async function GET(request: NextRequest, ctx: RouteContext) {
         .select('user_id, team_number, is_captain, group_number, users:users!tournament_participants_user_id_fkey(name, nickname, hcp_index, is_guest)')
         .eq('tournament_id', id)
         .order('created_at', { ascending: true }),
-      admin.from('games').select('id', { count: 'exact', head: true }).eq('tournament_id', id),
+      // Bare en runde kan lages på nytt. Matcher fra nettets veiviser ville fått nye ved siden av seg.
+      admin.from('games').select('id', { count: 'exact', head: true }).eq('tournament_id', id).eq('is_round_card', true),
     ]);
     if (cupRes.error) throw cupRes.error;
     if (participantRes.error) throw participantRes.error;
