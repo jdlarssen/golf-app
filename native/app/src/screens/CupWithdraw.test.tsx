@@ -200,6 +200,23 @@ describe('angringen', () => {
   });
 });
 
+// #3174: trekket avgjorde en kamp for godt.
+it('angringen sier hvilke kamper som ikke spilles, og kvitteringen gjentar det', async () => {
+  mockView = { ok: true, view: asAdmin({ alreadyWithdrawn: true, matches: [], decided: [{ gameId: 'bb', label: 'Best ball 1' }] }) };
+  mockAction = { ok: true, partial: true };
+  const navigation = await renderWithdraw('ola');
+  expect(await screen.findByTestId('cup-withdraw-decided')).toHaveTextContent(/Best ball 1/);
+  await fireEvent.press(screen.getByTestId('cup-withdraw-undo'));
+  expect(navigation.popTo).toHaveBeenCalledWith('CupManage', { cupId: 'cup-1', notice: 'withdrawal_undone_partial' });
+});
+
+it('etter angringen viser skjermen skjemaet for et nytt trekk', async () => {
+  mockView = { ok: true, view: asAdmin({ decided: [{ gameId: 'bb', label: 'Best ball 1' }] }) };
+  await renderWithdraw('ola');
+  expect(await screen.findByTestId('cup-withdraw-submit')).toBeTruthy();
+  expect(screen.queryByTestId('cup-withdraw-decided')).toBeNull();
+});
+
 describe('avbryt og feil', () => {
   it('«Avbryt» skriver ingenting, og går dit du kom fra', async () => {
     mockView = { ok: true, view: asAdmin() };

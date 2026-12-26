@@ -13,6 +13,7 @@ import {
   planParticipantRosterSync,
   swapExceedsPersonalPlayerCap,
 } from './participantRosterSync';
+import { neverPlayedMatches } from './cupWithdrawalOutcome';
 import { readRowsInCup } from './readRowsInCup';
 
 /**
@@ -91,7 +92,7 @@ async function planCupMatchSwap(
   // rekkefølgen videre til varselet.
   const { data: cupGames, error: gamesError } = await admin
     .from('games')
-    .select('id, status, source_game_id')
+    .select('id, status, source_game_id, mode_config')
     .eq('tournament_id', tournamentId);
   // Klubb-cup: kun klubbmedlemmer i matchene (speiler generatorens
   // `not_members`-guard). Medlemskap kan trekkes når som helst, så det leses
@@ -184,10 +185,12 @@ async function planCupMatchSwap(
   const outRow = (playerRows ?? []).find((p) => p.user_id === outUserId);
   // #3174: en gjest på cupens liste kan byttes inn, også i en klubb-cup (`cupGuests.ts`).
   const signedUpGuest = inProfile?.is_guest && inParticipant ? [inUserId] : [];
+  const neverPlayed = neverPlayedMatches(cupGames ?? []);
   const validation = validateMatchSwap({
     bundle: bundle.map((g) => ({
       gameId: g.id,
       status: g.status,
+      neverPlayed: neverPlayed.has(g.id),
       playerIds: (playerRows ?? [])
         .filter((p) => p.game_id === g.id)
         .map((p) => p.user_id as string),
