@@ -183,9 +183,12 @@ export function OrganiserSection({
   // avvises etterpå og er tapt, så knappene venter til det er sendt. «Trekk meg»
   // venter på hele runden (`isBlockingLock`). «Trekk» på en annen spiller venter bare på den spillerens slag.
   // En avledet cup-kamp lagrer slagene under vertsspillet (`scoresGameId`).
-  // Bare en aktiv runde har en slik knapp (#3199).
+  // Uten en slik knapp leses ikke køen (#3199).
+  const canWithdraw =
+    bundle.game.status === 'active' &&
+    supportsWithdrawal(cardModeOf(bundle.game.gameMode as GameMode, bundle.game.modeConfig));
   const { counts: queueCountsFor, confirmClear } = useQueueGate(
-    bundle.game.status === 'active' ? [...new Set([bundle.game.id, scoresGameId(bundle.game)])] : [],
+    canWithdraw ? [...new Set([bundle.game.id, scoresGameId(bundle.game)])] : [],
   );
   const [picking, setPicking] = useState(false);
   const [candidates, setCandidates] = useState<RosterCandidate[] | null>(null);
@@ -461,7 +464,6 @@ export function OrganiserSection({
     activeCount,
     activeTeamPlayers.flatMap((p) => (p.flight_number == null ? [] : [p.flight_number])),
   );
-  const canWithdraw = active && supportsWithdrawal(cardModeOf(mode, game.modeConfig));
   // Cup-runder avsluttes fra nettsiden: cup-flyten eier de avledede kampene og
   // demper per-spill-varslene. `finishRound` avviser dem uansett — men en knapp
   // som garantert svarer «nei» er verre enn en setning som sier hvor det gjøres.

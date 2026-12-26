@@ -1130,6 +1130,12 @@ describe('OrganiserSection — avslag fordi runden har skiftet status (#3199)', 
     expect(notice()).toBeNull();
   });
 
+  it('«i gang» vises ikke i en ferdig runde når hentingen imellom feilet', async () => {
+    const view = await addRefused('game-locked');
+    await view.rerender(section('finished'));
+    expect(notice()).toBeNull();
+  });
+
   it('et trekk i en ferdig runde, og arrangørens eget, gir en setning som står', async () => {
     jest.mocked(withdrawPlayer).mockResolvedValueOnce({ ok: false, reason: 'not-active' });
     const view = await render(section('active'));
@@ -1175,12 +1181,22 @@ describe('OrganiserSection — avslag fordi runden har skiftet status (#3199)', 
     expect(notice()).toBe(LOCKED);
   });
 
-  it.each([['scheduled', 0], ['finished', 0], ['active', 1]] as const)(
-    'køen leses bare i en aktiv runde: %s',
-    async (status, least) => {
-      await render(section(status));
-      await act(async () => undefined);
-      expect(jest.mocked(listQueue).mock.calls.length > 0).toBe(least > 0);
-    },
-  );
+  it.each<[string, string, boolean]>([
+    ['scheduled', 'best_ball', false],
+    ['finished', 'best_ball', false],
+    ['active', 'mini_cup', false], // formatet kjenner ikke frafall
+    ['active', 'best_ball', true],
+  ])('køen leses bare når arrangøren kan trekke noen: %s, %s → %s', async (status, gameMode, read) => {
+    await render(
+      <OrganiserSection
+        bundle={bundle(status, { gameMode })}
+        userId={ME}
+        onChanged={jest.fn()}
+        onFinish={jest.fn()}
+        onOpenPayments={jest.fn()}
+      />,
+    );
+    await act(async () => undefined);
+    expect(jest.mocked(listQueue).mock.calls.length > 0).toBe(read);
+  });
 });
