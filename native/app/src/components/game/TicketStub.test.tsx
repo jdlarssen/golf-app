@@ -5,13 +5,14 @@
 // brukes bare på egen seier, og da som ett merke.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { Dimensions, Linking, StyleSheet } from 'react-native';
+import { Alert, Dimensions, Linking, StyleSheet } from 'react-native';
 import type { TicketStub as TicketStubModel } from '../../lib/gameTicket';
 import { START_HOLE_NOTE } from '../../lib/formatSetupCopy';
 import { PALETTES } from '../../theme';
 import { TicketStub } from './TicketStub';
 import type { GameBundle } from '../../data/gameBundle';
 import { homeBundle, homePlayer } from '../../test/homeFixtures';
+import { mixedBundle } from '../../test/mixedRoundFixtures';
 
 jest.mock('../../supabase', () => require('../../test/supabaseMock'));
 // Venterommet lytter på spillets status; ingen kanal i en render-test.
@@ -78,6 +79,33 @@ it('trukket fra en cup-kamp før start: sier hvem som kan angre, og tilbyr ingen
   await renderStub({ kind: 'cupWithdrawn', bySelf: true });
   expect(screen.getByTestId('cup-withdrawn-banner')).toHaveTextContent(/må arrangøren angre trekket/);
   expect(screen.queryByTestId('withdrawn-undo')).toBeNull();
+});
+
+it('Byttelag: å angre trekket sier hva som skjer med poengene (#3209)', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  await render(
+    <TicketStub
+      stub={{ kind: 'withdrawn', bySelf: true, canUndo: true }}
+      bundle={mixedBundle()}
+      gameId="g1"
+      courseName="Losby Golf"
+      teeOffAt={null}
+      calendarEvent={null}
+      runningTotal={null}
+      flightCta={null}
+      onChanged={jest.fn()}
+      onNavigate={jest.fn()}
+    />,
+  );
+  await fireEvent.press(screen.getByTestId('withdrawn-undo'));
+  expect(alert.mock.calls.at(-1)?.[1]).toMatch(/^Runden regnes som om du aldri trakk deg\./);
+  alert.mockRestore();
+});
+
+it('et oppsett appen ikke kjenner: teksten, og ingen knapp som fører slag (#3209)', async () => {
+  await renderStub({ kind: 'unknownSetup' });
+  expect(screen.getByTestId('unknown-setup')).toHaveTextContent('Appen kjenner ikke dette oppsettet ennå.');
+  expect(screen.queryByTestId('primary-cta')).toBeNull();
 });
 
 it.each<[string, TicketStubModel, string]>([
