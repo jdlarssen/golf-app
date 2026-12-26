@@ -30,7 +30,7 @@ button[hidden]{display:none}
 </head>
 <body data-testid="offline-fallback">
 <h1>You're offline</h1>
-<p>The strokes you've entered are stored on your phone. They go out as soon as you're back online.</p>
+<p>The strokes you've entered are stored on your phone. Open the round again when you're back online, and the strokes will be sent.</p>
 <div class="actions">
   <!-- href="" = this document's own URL. The SW serves the page on the failing
        route, so this is a plain, JS-free retry of exactly that navigation. -->
@@ -45,6 +45,8 @@ button[hidden]{display:none}
     b.hidden = false;
     b.addEventListener('click', function () { history.back(); });
   }
+  // Then the round's page is loaded, and it sends the strokes.
+  window.addEventListener('online', function () { location.reload(); });
 </script>
 </body>
 </html>

@@ -23,7 +23,8 @@
 // bump clears the chunks every earlier build left behind.
 // v6 (#3174): the scoring link's page is on the allowlist, and an error page is
 // never kept as the offline copy.
-const CACHE_VERSION = 'v6';
+// v7 (#3174): the offline documents load the round again on `online`.
+const CACHE_VERSION = 'v7';
 const RUNTIME_CACHE = `golf-app-runtime-${CACHE_VERSION}`;
 
 // Locale prefixes that next-intl injects (keep in sync with i18n config).
