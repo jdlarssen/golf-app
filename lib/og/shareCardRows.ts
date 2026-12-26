@@ -18,14 +18,16 @@ export type CardRow = {
 };
 
 /** `unplaced` (#2712, #2850): a league flight, so no place, no medallion and no gold. */
-export function placementRows(model: ShareCardModel, unplaced: boolean): CardRow[] {
+export function placementRows(
+  model: ShareCardModel,
+  unplaced: boolean,
+  formatNumber?: (abs: number) => string,
+): CardRow[] {
   const winnerRank = model.winners.length > 0 && !unplaced ? model.winners[0].rank : null;
-  // A league flight lists every player in the flight (#2850); the rest show three.
-  const shown = unplaced ? model.podium : model.podium.slice(0, 3);
-  return shown.map((r: ShareCardRow) => ({
+  return model.podium.map((r: ShareCardRow) => ({
     rank: unplaced ? null : r.rank,
     name: cardRowName(r),
-    figure: scoreFigure(r.score),
+    figure: scoreFigure(r.score, formatNumber),
     winner: winnerRank !== null && r.rank === winnerRank,
   }));
 }

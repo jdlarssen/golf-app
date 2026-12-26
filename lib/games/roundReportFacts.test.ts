@@ -1361,4 +1361,34 @@ describe('mixed_round — places by points (#3209)', () => {
   it('a withdrawn player with the most points is not the winner', () => {
     expect(facts({ withdrawn: ['a', 'c'] }).winnerName).toBe('Dave');
   });
+
+  describe('three who share the win', () => {
+    const base = mixedRoundResult();
+    const tied = {
+      ...base,
+      players: base.players.map((p) => (p.userId === 'b' ? { ...p, rank: 4 } : { ...p, points: 7.5, rank: 1 })),
+    };
+    const report = (allowed?: string[]) =>
+      buildRoundReportFacts({
+        result: tied,
+        nameByUserId,
+        gameMode: 'mixed_round',
+        ...BASE,
+        ...(allowed ? { aiAllowedUserIds: new Set(allowed) } : {}),
+      });
+
+    it('names all of them, and writes a half with a comma', () => {
+      expect(report().winnerName).toBe('Alice / Charlie / Dave');
+      expect(report().standings.map((row) => row.scoreLabel)).toEqual(['7,5 poeng', '7,5 poeng', '7,5 poeng', '2,5 poeng']);
+    });
+
+    it('names no winner when one of them has said no', () => {
+      expect(report(['a', 'b', 'c']).winnerName).toBeNull();
+      expect(report(['a', 'c', 'd']).winnerName).toBe('Alice / Charlie / Dave');
+    });
+  });
+
+  it('names no winner when nobody has a point', () => {
+    expect(facts({ through: 0 }).winnerName).toBeNull();
+  });
 });

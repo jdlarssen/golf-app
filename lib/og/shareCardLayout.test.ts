@@ -231,7 +231,8 @@ describe('shareCardHeight', () => {
   it('a league flight of four is taller than the three rows a podium shows (#2850)', () => {
     const base = { headlineLines: 8, headlineFontSize: 116 };
     const four = placement(['Alice'], ['Bob'], ['Charlie'], ['Dina']);
-    expect(shareCardHeight(four, { ...base, unplaced: true })).toBeGreaterThan(shareCardHeight(four, base));
+    const three = { ...four, podium: four.podium.slice(0, 3) };
+    expect(shareCardHeight(four, base)).toBeGreaterThan(shareCardHeight(three, base));
   });
 
   it('more lines in the headline never make the card shorter', () => {

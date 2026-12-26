@@ -27,13 +27,23 @@ const model = (over: Partial<ShareCardModel>): ShareCardModel => ({
 describe('placementRows', () => {
   const podium = [row(1, 'Marte L.', 38), row(2, 'Jonas B.', 36), row(3, 'Sigrid A.', 34), row(4, 'Ola N.', 30)];
 
-  it('gives three rows, and gold to the winner', () => {
+  // How many rows a format has is decided in `buildShareCardData`.
+  it('gives every row of the podium, and gold to the winner', () => {
     const rows = placementRows(model({ podium, winners: [podium[0]] }), false);
     expect(rows.map((r) => [r.rank, r.name, r.figure, r.winner])).toEqual([
       [1, 'Marte L.', '38', true],
       [2, 'Jonas B.', '36', false],
       [3, 'Sigrid A.', '34', false],
+      [4, 'Ola N.', '30', false],
     ]);
+  });
+
+  it('writes the figure the way the caller does (#3209)', () => {
+    const half = [row(1, 'Selma L.', 7.5), row(2, 'Tuva M.', -0.5)];
+    const figures = (format?: (n: number) => string) =>
+      placementRows(model({ podium: half }), false, format).map((r) => r.figure);
+    expect(figures()).toEqual(['7.5', '−0.5']);
+    expect(figures((n) => String(n).replace('.', ','))).toEqual(['7,5', '−0,5']);
   });
 
   it('a skins round nobody won has no gold', () => {

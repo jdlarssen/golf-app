@@ -238,7 +238,10 @@ export function buildRoundReportFacts(
   const winnerName = unplaced
     ? null
     : winnerRow
-      ? visibleName(winnerRow)
+      ? // #3209: everyone who shares the win in Byttelag, or none when one said no.
+        result.kind === 'mixed_round'
+        ? allNames(card.winners.map(visibleName))
+        : visibleName(winnerRow)
       : matchplayVisible
         ? matchplayWinnerNameFallback(card)
         : null;
@@ -336,10 +339,15 @@ export function factsShowAnyPlayer(
 // Score-label formatting (from the already-structured ShareCardScore)
 // ---------------------------------------------------------------------------
 
+/** The names joined with « / », or null when one of them is hidden. */
+function allNames(names: readonly (string | null)[]): string | null {
+  return names.includes(null) ? null : names.join(' / ');
+}
+
 function formatScoreLabel(score: ShareCardScore): string {
   switch (score.kind) {
     case 'points':
-      return `${score.value} poeng`;
+      return `${String(score.value).replace('.', ',')} poeng`;
     case 'skins':
       return `${score.value} skins`;
     case 'vsPar':

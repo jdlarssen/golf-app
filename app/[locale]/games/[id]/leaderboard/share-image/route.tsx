@@ -315,7 +315,6 @@ export async function GET(
     headlineFontSize: headlineChoice.fontSize,
     kicker,
     meta,
-    unplaced,
   });
 
   return new ImageResponse(
