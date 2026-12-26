@@ -62,7 +62,7 @@ import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { InviteToGameSection } from './InviteToGameSection';
 import { ScheduledEditActions } from './ScheduledEditActions';
 import { inBundle, openRoundOf, scheduledDoors, withRoundDeliveries } from '@/lib/games/roundBundle';
-import { isGroupScorecard } from '@/lib/games/groupScorecard';
+import { isGroupScorecard, resultPlace } from '@/lib/games/groupScorecard';
 import { UnconfirmedBadge } from '@/components/ui/UnconfirmedBadge';
 import { PlayerTeeBadge } from '@/components/ui/PlayerTeeBadge';
 import { FlighterSeksjon } from './FlighterSeksjon';
@@ -263,21 +263,6 @@ export default async function GameDetailPage({
   const tBanners = await getTranslations('admin.game.banners');
   const tDetail = await getTranslations('admin.game.detail');
   const statusCode = first(sp.status) ?? '';
-  // #1067: admin_approved skips the top banner. The redirect now lands (or,
-  // via ScrollToAnchorOnStatus, scrolls) straight to «Leverte scorekort»
-  // further down the page — a banner up here would force a scroll-to-top
-  // that undoes the whole point of the anchor jump.
-  const statusBanner =
-    statusCode &&
-    statusCode !== 'admin_approved' &&
-    tBanners.has(statusCode as Parameters<typeof tBanners>[0])
-      ? tBanners(statusCode as never, {
-          // #2569: the team a removal left short, and how many are left.
-          team: Number(first(sp.team) ?? 0),
-          count: Number(first(sp.count) ?? 0),
-          missing: Number(first(sp.missing) ?? 1),
-        } as never)
-      : undefined;
   const errorCode = first(sp.error);
   const errorMode = first(sp.mode);
   // #2207: the start gate sends ids (`pending=`), never addresses; they are
@@ -334,6 +319,23 @@ export default async function GameDetailPage({
   if (!game) {
     notFound();
   }
+
+  // #1067: admin_approved skips the top banner. The redirect now lands (or,
+  // via ScrollToAnchorOnStatus, scrolls) straight to «Leverte scorekort»
+  // further down the page — a banner up here would force a scroll-to-top
+  // that undoes the whole point of the anchor jump.
+  const statusBanner =
+    statusCode &&
+    statusCode !== 'admin_approved' &&
+    tBanners.has(statusCode as Parameters<typeof tBanners>[0])
+      ? tBanners(statusCode as never, {
+          // #2569: the team a removal left short, and how many are left.
+          team: Number(first(sp.team) ?? 0),
+          count: Number(first(sp.count) ?? 0),
+          missing: Number(first(sp.missing) ?? 1),
+          result: resultPlace(game),
+        } as never)
+      : undefined;
 
   // #3174: a match on a round that is being played is followed and finished there.
   const round = game.status === 'active' ? await openRoundOf(supabase, game) : null;
@@ -1682,6 +1684,7 @@ async function PultBody({
         total={counts.total}
         requirePeerApproval={game.require_peer_approval}
         matchesNote={await matchesFinishNote(game.id)}
+        result={resultPlace(game)}
         gameId={game.id}
         lockGameIds={lockScopeGameIds(game)}
         endAction={endGame.bind(null, game.id)}

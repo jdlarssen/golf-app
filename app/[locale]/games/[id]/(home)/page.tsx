@@ -117,7 +117,7 @@ import {
 import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { START_REFUSAL_CODES, startErrorMessageArgs } from '@/lib/games/startErrorMessage';
 import { ROUND_BUNDLE_CODES, scheduledDoors } from '@/lib/games/roundBundle';
-import { isGroupScorecard } from '@/lib/games/groupScorecard';
+import { isGroupScorecard, resultPlace } from '@/lib/games/groupScorecard';
 import { ChevronRightIcon } from '@/components/icons';
 import { playerName } from '@/lib/names/playerName';
 import { embedSnippetHeight } from '@/lib/embed/embedHeight';
@@ -242,17 +242,6 @@ export default async function GameHomePage({
     ? undefined
     : (STATUS_BANNER_KEYS[statusCode] ??
       (SHARED_STATUS_BANNER_CODES.has(statusCode) ? statusCode : undefined));
-  const statusBanner = !statusBannerKey
-    ? undefined
-    : STATUS_BANNER_KEYS[statusCode]
-      ? t(statusBannerKey as Parameters<typeof t>[0])
-      : tGameBanners(statusBannerKey as Parameters<typeof tGameBanners>[0]);
-  // Rendered in the default return, the scheduled view and the organiser view.
-  const statusBannerNode = statusBanner ? (
-    <div className="mb-4" data-testid={`game-status-${statusBannerKey}`}>
-      <Banner tone="success">{statusBanner}</Banner>
-    </div>
-  ) : null;
   // Rendered in BOTH returns below and in the organiser view: the scheduled
   // early return has no other banner slot, and ?error=not_active is reachable
   // on a scheduled game.
@@ -339,6 +328,18 @@ export default async function GameHomePage({
     courses: joinsRes.data.courses,
     tee_boxes: joinsRes.data.tee_boxes,
   };
+
+  const statusBanner = !statusBannerKey
+    ? undefined
+    : STATUS_BANNER_KEYS[statusCode]
+      ? t(statusBannerKey as Parameters<typeof t>[0])
+      : tGameBanners(statusBannerKey as Parameters<typeof tGameBanners>[0], { result: resultPlace(game) } as never);
+  // Rendered in the default return, the scheduled view and the organiser view.
+  const statusBannerNode = statusBanner ? (
+    <div className="mb-4" data-testid={`game-status-${statusBannerKey}`}>
+      <Banner tone="success">{statusBanner}</Banner>
+    </div>
+  ) : null;
 
   // #427: the game's creator gets an «Avslutt spill»-affordance on game-home
   // (admins finish from Sekretariatet). Read from the immutable created_by on
@@ -1779,7 +1780,7 @@ export default async function GameHomePage({
         {/* #427: arrangør-kontroll — kun synlig for den som opprettet spillet.
             Understated (under score-CTA + leaderboard), egen forklaring så det
             er tydelig hvorfor nettopp du ser den. */}
-        {isActive && isCreator && <FinishGameCard gameId={id} />}
+        {isActive && isCreator && <FinishGameCard gameId={id} result={resultPlace(game)} />}
 
         {/* #938: live-følg — kun for oppretter på aktive spill. Lar oppretteren
             dele en offentlig live-lenke uten at tilskuere trenger konto. */}

@@ -282,6 +282,8 @@ export const END_GAME_TEXT = {
   nextHeading: 'Så skjer dette',
   nextLocked: 'Runden låses, og resultatene står som de er.',
   nextBoard: 'Du kommer rett til tavla med sluttresultatet.',
+  /** #3174: rundekortet har ingen egen tavle. */
+  nextCup: 'Du kommer rett til cupen.',
   // Sant fordi appen bare flipper status: «Resultatet er klart» og resten av
   // halen sendes av `app/api/cron/finish-pipeline` (pg_cron hvert minutt).
   nextNotified: 'Spillerne får beskjed om at resultatet er klart, som regel innen et minutt.',

@@ -16,3 +16,12 @@ export function isGroupScorecard(game: {
 }): boolean {
   return game.is_round_card === true || typeof cardModeOf(game.game_mode, game.mode_config) === 'object';
 }
+
+/**
+ * Where the players read the result when the game is finished: `result` in the
+ * finish texts. A group's scorecard has no leaderboard, only its cup.
+ */
+export function resultPlace(game: Parameters<typeof isGroupScorecard>[0] & { tournament_id: string | null }): 'board' | 'cup' | 'none' {
+  if (!isGroupScorecard(game)) return 'board';
+  return game.tournament_id ? 'cup' : 'none';
+}
