@@ -142,6 +142,7 @@ export function BasicsSection({
           courseId={courseId}
           onSelect={setCourseId}
           today={teeOffNow.slice(0, 10)}
+          holeChoice={state.holeChoiceOffered}
         />
         {state.holeChoiceShown && (
           <HoleChoiceField

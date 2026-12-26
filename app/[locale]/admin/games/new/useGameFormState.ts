@@ -1422,8 +1422,8 @@ export function useGameFormState({
   const holeRule: HoleRule =
     holeRuleSource.kind === 'choice' ? { kind: 'choice', choice: holeChoice } : holeRuleSource;
   const holeRange = holeRangeUnder(holeRule, gameMode);
-  const holeChoiceShown =
-    holeRule.kind === 'choice' && modeHasHoleChoice(gameMode) && selectedCourse !== null;
+  const holeChoiceOffered = holeRule.kind === 'choice' && modeHasHoleChoice(gameMode);
+  const holeChoiceShown = holeChoiceOffered && selectedCourse !== null;
   // «Første ni» for the summaries, null when the round is all 18.
   const holesLabelKey =
     holeChoiceShown && !isFullRound(holeRange) ? holeChoiceLabelKey(holeChoice, nineHoles) : null;
@@ -2342,6 +2342,7 @@ export function useGameFormState({
     setHoleChoice: chooseHoles,
     holeRule,
     holeRange,
+    holeChoiceOffered,
     holeChoiceShown,
     holesLabelKey,
     nineHoles,

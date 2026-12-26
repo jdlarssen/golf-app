@@ -39,6 +39,7 @@ export function RecentCoursePicker({
   courseId,
   onSelect,
   today,
+  holeChoice = false,
 }: {
   courses: CourseOption[];
   recentCourses: RecentCourse[];
@@ -46,6 +47,8 @@ export function RecentCoursePicker({
   onSelect: (courseId: string) => void;
   /** Oslo's day from the server, «YYYY-MM-DD»: the season «i høst» is read from it. */
   today: string;
+  /** #3198: the organiser picks the holes, so a nine-hole course is not always played twice. */
+  holeChoice?: boolean;
 }) {
   const t = useTranslations('wizard.sections.basics');
   const locale = useLocale() as AppLocale;
@@ -72,6 +75,11 @@ export function RecentCoursePicker({
     onSelect(id);
     setQuery('');
     setOpen(false);
+  }
+
+  function optionName(course: CourseOption): string {
+    if (!course.nineHoles) return course.name;
+    return holeChoice ? `${course.name} · ${t('nineHoles')}` : t('courseOptionNine', { name: course.name });
   }
 
   function cardLine(card: RecentCourseCard): string {
@@ -189,7 +197,7 @@ export function RecentCoursePicker({
                   onClick={() => choose(c.id)}
                   className="flex min-h-11 w-full items-center px-3.5 text-left font-sans text-[15px] text-text hover:bg-primary-soft"
                 >
-                  {c.nineHoles ? t('courseOptionNine', { name: c.name }) : c.name}
+                  {optionName(c)}
                 </button>
               ))
             ) : (
