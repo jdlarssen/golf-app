@@ -991,6 +991,52 @@ describe('drainQueue — a stroke refused because a teammate has delivered (#317
     expect(fake.conflicts.size).toBe(notices);
   });
 
+  // The answer to the first try was lost: the server has the stroke, with the same stamp.
+  it('a new stroke that was saved, though the answer was lost: the old notice goes', async () => {
+    await drain(LOCKED, () => ({ data: true, error: null }));
+    seedScore(6, '2026-12-25T10:05:00.000Z');
+    rpcMock.mockResolvedValue({
+      data: [{ ...LOCKED, strokes: 6, client_updated_at: '2026-12-25T10:05:00+00:00' }],
+      error: null,
+    });
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+    expect(fake.syncQueue.size).toBe(0);
+    expect(fake.conflicts.size).toBe(0);
+  });
+
+  // The queue has read its list, so it sends the number the catch-up brought in.
+  it('a teammate\'s newer number came in while an earlier stroke was sent: the notice stays', async () => {
+    const hole = (n: number, strokes: number) => {
+      const id = `g1:u1:${n}`;
+      const at = `2026-12-25T10:00:0${n}.000Z`;
+      fake.scores.set(id, {
+        id, gameId: 'g1', userId: 'u1', holeNumber: n, strokes, putts: null, enteredBy: 'u1', clientUpdatedAt: at, serverUpdatedAt: null,
+      });
+      fake.syncQueue.set(id, { id, scoreId: id, attemptCount: 0, lastError: null, createdAt: at });
+    };
+    hole(1, 4);
+    hole(7, 5);
+    const { mergeServerScore } = await import('./mergeServerScore');
+    const theirs = '2026-12-25T10:30:00+00:00';
+    rpcMock.mockImplementation(async (_name, args) => {
+      if ((args as { p_hole_number: number }).p_hole_number === 7) {
+        return { data: [{ ...LOCKED, strokes: 6, client_updated_at: theirs }], error: null };
+      }
+      await mergeServerScore(
+        { gameId: 'g1', userId: 'u1', holeNumber: 7, strokes: 6, putts: null, enteredBy: 'mate', clientUpdatedAt: theirs, serverUpdatedAt: theirs },
+        'u1',
+      );
+      return { data: [{ was_applied: true, updated_at: theirs }], error: null };
+    });
+    const { drainQueue } = await import('./syncWorker');
+    await drainQueue();
+
+    expect(rpcMock).toHaveBeenCalledTimes(2);
+    expect(fake.scores.get('g1:u1:7')).toMatchObject({ strokes: 6, enteredBy: 'mate' });
+    expect([...fake.conflicts.keys()]).toEqual(['g1:u1:7']);
+  });
+
   it('a stroke on the teammate\'s row asks about that row', async () => {
     await drain(LOCKED, () => ({ data: true, error: null }), 'mate');
 
