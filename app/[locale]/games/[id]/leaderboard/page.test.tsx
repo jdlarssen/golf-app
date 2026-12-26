@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
+import { findMount } from '@/tests/pageMount';
 import { buildSupabaseMock, makeLocaleRedirectMock, RedirectError } from '@/tests/serverActionMocks';
 
 const { subscribe } = vi.hoisted(() => ({ subscribe: vi.fn() }));
@@ -38,6 +39,7 @@ vi.mock('./leaderboardContext', () => ({
 import no from '@/messages/no.json';
 import { GroupCardWithoutCup } from './GroupCardWithoutCup';
 import LeaderboardPage from './page';
+import { RevansjeCtaProvider } from './RevansjeCta';
 
 async function open(game: { status: string; source_game_id: string | null }) {
   vi.mocked(getGameWithPlayers).mockResolvedValue({
@@ -79,6 +81,23 @@ describe('the open board of a match on a round card', () => {
     await open(game);
     expect(subscribe).not.toHaveBeenCalled();
   });
+});
+
+// #3199: the web wizard cannot set up a minicup, so the button would open it empty.
+it.each([
+  ['stableford', true],
+  ['mini_cup', false],
+])('«Revansje?» on a finished %s round: %s', async (game_mode, offered) => {
+  vi.mocked(getGameWithPlayers).mockResolvedValue({
+    game: {
+      id: 'round-1', game_mode, mode_config: { kind: game_mode }, is_round_card: false, tournament_id: null, league_round_id: null,
+      source_game_id: null, score_visibility: 'live', created_by: 'kari', prizes: null, status: 'finished',
+    },
+    players: [{ user_id: 'selma', withdrawn_at: null }],
+    // The page reads only these fields of the full cached game.
+  } as never);
+  const page = await LeaderboardPage({ params: Promise.resolve({ id: 'round-1' }), searchParams: Promise.resolve({}) });
+  expect((await findMount(page, RevansjeCtaProvider)) !== null).toBe(offered);
 });
 
 // #3174: deleting the cup clears the flag and leaves the team-ball holes, so as

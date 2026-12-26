@@ -6,9 +6,10 @@ import { MODE_LABELS, type GameMode } from '@/lib/scoring/modes/types';
  */
 
 /**
- * Formats nobody can play yet: the engine knows them, but no app build in the
- * shops can set one up. They have no public rules page, no row in the format
- * guide and no sitemap entry. The minicup leaves the list with its setup screen.
+ * Formats nobody can play yet: they are off in the catalogue until the app build
+ * that sets them up is in the shops. They have no public rules page, no row in
+ * the format guide and no sitemap entry. The minicup leaves the list when it is
+ * switched on.
  */
 const NOT_PLAYABLE_YET: ReadonlySet<GameMode> = new Set<GameMode>(['mini_cup']);
 

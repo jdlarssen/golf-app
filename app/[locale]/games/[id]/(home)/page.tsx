@@ -15,6 +15,7 @@ import { SmartLink } from '@/components/ui/SmartLink';
 import { notFound } from 'next/navigation';
 import { redirect } from '@/i18n/navigation';
 import { after } from 'next/server';
+import { offersRematch } from '@/lib/games/rematch';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
@@ -1702,7 +1703,7 @@ export default async function GameHomePage({
             liga-runder (`tournament_id`/`league_round_id`) — de eies av
             cupen/ligaen sin egen rematch-mekanikk, ikke en frittstående
             knapp her. Rent navigasjons-lenke; ingenting skrives til DB. */}
-        {isFinished && !game.tournament_id && !game.league_round_id && !groupCard && (
+        {offersRematch(game) && !groupCard && (
           <LinkButton
             href={`/opprett-spill?fra=${id}`}
             variant="secondary"

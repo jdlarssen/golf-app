@@ -4,12 +4,12 @@ import { findMount, readsByTable } from '@/tests/pageMount';
 // Next keeps one page per path, whatever the search says. The wizard reads the club
 // and the intent of the link only when it is mounted, so they are part of its key.
 
-const { state } = vi.hoisted(() => ({ state: { client: null as unknown, extra: null as unknown } }));
+const { state } = vi.hoisted(() => ({ state: { client: null as unknown, extra: null as unknown, mode: 'stableford' } }));
 vi.mock('@/lib/games/getGameWithPlayers', () => ({
   getGameWithPlayers: async (id: string) => ({
     game: {
       id, name: 'Lørdagsrunden', status: 'finished', tournament_id: null, league_round_id: null, group_id: 'c1',
-      course_id: 'course-1', tee_box_id: 'tee-1', tee_box: { name: 'Gul' }, game_mode: 'stableford', mode_config: {},
+      course_id: 'course-1', tee_box_id: 'tee-1', tee_box: { name: 'Gul' }, game_mode: state.mode, mode_config: {},
       scheduled_tee_off_at: null, score_visibility: 'live', side_tournament_enabled: false, side_ld_count: 0, side_ctp_count: 0,
     },
     players: [{ user_id: 'kari', team_number: null, flight_number: null, withdrawn_at: null, users: { name: 'Kari' } }],
@@ -33,6 +33,7 @@ import OpprettSpillPage from './page';
 const COURSE = '11111111-1111-4111-8111-111111111111';
 
 beforeEach(() => {
+  state.mode = 'stableford';
   state.extra = { hcp_allowance_pct: 100, registration_mode: 'invite_only', registration_type: 'solo' };
   state.client = {
     ...readsByTable((table) =>
@@ -78,4 +79,30 @@ it.each(['fra', 'sist'])('?%s=: a lookup that fails on the way does not start th
   const second = await open();
   expect(second.props.initialIntent).toBeUndefined();
   expect(second.key).toBe(first.key);
+});
+
+// #3199: the web wizard has no controls for a minicup, so a link to one opens it empty.
+it.each(['fra', 'sist'])('?%s= with a minicup: the wizard opens empty', async (param) => {
+  state.mode = 'mini_cup';
+  const wizard = await findMount(await OpprettSpillPage({ searchParams: Promise.resolve({ [param]: COURSE }) }), GameWizard, 'GameFormBody');
+  expect(wizard!.props.initialIntent).toBeUndefined();
+});
+
+it('«Som sist» asks for the newest round the web can set up again, not a minicup', async () => {
+  const filters: unknown[][] = [];
+  const reads = state.client as { from: (table: string) => object };
+  state.client = {
+    ...reads,
+    from: (table: string) =>
+      table !== 'games' ? reads.from(table) : new Proxy(reads.from(table), {
+        get: (query, method, self) => {
+          const value: unknown = Reflect.get(query, method);
+          return typeof value !== 'function' || method === 'then'
+            ? value
+            : (...args: unknown[]) => { filters.push([method, ...args]); return self as unknown; };
+        },
+      }),
+  };
+  await findMount(await OpprettSpillPage({ searchParams: Promise.resolve({}) }), GameWizard, 'GameFormBody');
+  expect(filters).toContainEqual(['not', 'game_mode', 'in', '(mini_cup)']);
 });
