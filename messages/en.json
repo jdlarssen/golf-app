@@ -1002,7 +1002,7 @@
         "choose": "Choose minicup"
       },
       "mixed_round": {
-        "line": "New teams along the way, and each player collects points",
+        "line": "You switch teams, the points are your own",
         "pitch": "Four players switch teams and games during the round. You play together on some holes and against each other on others, and each player collects their own points.",
         "choose": "Choose byttelag"
       },

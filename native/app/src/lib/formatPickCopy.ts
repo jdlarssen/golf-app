@@ -193,6 +193,12 @@ export const FORMAT_CARD_TEXT: Record<AppGameMode, { line: string; pitch: string
       'Alle slår ut, og laget velger det beste utslaget. Derfra spiller hver sin egen ball inn, og de laveste scorene teller.',
     choose: 'Velg shamble',
   },
+  mixed_round: {
+    line: 'Dere bytter lag, poengene er dine egne',
+    pitch:
+      'Fire spillere bytter lag og spill i løpet av runden. Dere spiller sammen på noen hull og mot hverandre på andre, og hver spiller samler egne poeng.',
+    choose: 'Velg byttelag',
+  },
 };
 
 /** De to spørsmålene (`formatGuide.helper`), de samme som på /spillformater. */

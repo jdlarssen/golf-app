@@ -41,6 +41,8 @@ export const APP_SUPPORTED_MODES = [
   'ambrose',
   'florida_scramble',
   'shamble',
+  // #3209: Byttelag. Katalogen slår det på.
+  'mixed_round',
 ] as const satisfies readonly GameMode[];
 
 export type AppGameMode = (typeof APP_SUPPORTED_MODES)[number];
@@ -62,6 +64,7 @@ export const APP_MODE_LABELS: Record<AppGameMode, string> = {
   ambrose: 'Ambrose',
   florida_scramble: 'Florida Scramble',
   shamble: 'Shamble / Champagne Scramble',
+  mixed_round: 'Byttelag',
 };
 
 const SUPPORTED = new Set<string>(APP_SUPPORTED_MODES);

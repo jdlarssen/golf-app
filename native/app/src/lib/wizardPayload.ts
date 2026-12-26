@@ -43,6 +43,9 @@ import {
   newRoundHoles,
   type HoleChoice,
 } from '../../../../lib/games/holeChoice';
+import { isFourSeat } from '../../../../lib/games/fourSeats';
+import { buildMixedRoundConfig } from '../../../../lib/games/mixedRound';
+import { draftForTemplate, isDraftReady, type MixedRoundDraft } from '../../../../lib/games/mixedRoundDraft';
 import type { StartType } from '../../../../lib/games/startType';
 import { isStablefordFamily } from '../../../../lib/scoring/modes/types';
 import {
@@ -141,7 +144,28 @@ export interface ModeSetup {
   shambleVariant?: 'shamble' | 'champagne';
   shambleCount?: 1 | 2 | 3;
   shambleScoring?: 'gross' | 'net';
+  /** mixed_round (#3209): oppsettet av runden. Utelatt = «9 + 9» uten spill (`mixedRoundDraftOf`). */
+  mixedRound?: MixedRoundDraft;
 }
+
+const EMPTY_MIXED_ROUND = draftForTemplate('nine_nine');
+
+/** #3209: oppsettet av Byttelag slik det står nå. */
+export const mixedRoundDraftOf = (setup: ModeSetup | undefined): MixedRoundDraft =>
+  setup?.mixedRound ?? EMPTY_MIXED_ROUND;
+
+/**
+ * #3209: Byttelag er fire bestemte spillere fra hull 1, så åpen påmelding, shotgun
+ * og «Gjenta hver uke» finnes ikke. Valget kan være gjort i et annet format, så det
+ * holdes borte fra lagringen også, ikke bare fra skjermen.
+ */
+export const hasFixedFour = (mode: AppGameMode | null): boolean => mode === 'mixed_round';
+
+/** #3209: fire spillere på hver sin plass, og et spill på alle 18 hull. */
+export const mixedRoundReady = (draft: GameDraft): boolean =>
+  isDraftReady(mixedRoundDraftOf(draft.setup)) &&
+  draft.players.length === 4 &&
+  new Set(draft.players.map((p) => p.teamNumber).filter(isFourSeat)).size === 4;
 
 /** Feltprefikset den delte byggeren leser for scramble-familien. */
 const SCRAMBLE_PREFIX = {
@@ -314,7 +338,7 @@ export function resolveRegistration({
   letFriendsSkipGate?: boolean;
   teeOffNow?: boolean;
 }): ResolvedRegistration {
-  if (clubScoped) return { mode: 'invite_only', type: 'solo', letFriendsSkipGate: false };
+  if (clubScoped || hasFixedFour(gameMode)) return { mode: 'invite_only', type: 'solo', letFriendsSkipGate: false };
   if (teeOffNow) mode = 'invite_only';
   return {
     mode,
@@ -413,13 +437,14 @@ export function isParStableford(
  * på lista med tomt lag når lista er valgfri, og svarer `bad_team` når den er
  * påkrevd; steg 4 stopper før det (`stepFourPlayers`).
  *
- * Solo-modi og wolf: alle spillere, lag og flight `null`.
+ * Solo-modi og wolf: alle spillere, lag og flight `null`. Byttelag (#3209) sender
+ * plassen 1–4 som lag: uten den ville byggeren gitt plassene i listerekkefølge.
  */
 function orderedSlots(draft: GameDraft): PlayerSlot[] {
   if (!draftNeedsTeamAssignment(draft)) {
     return draft.players.map((p) => ({
       userId: p.userId,
-      team: null,
+      team: draft.gameMode === 'mixed_round' ? p.teamNumber : null,
       flight: null,
     }));
   }
@@ -545,7 +570,7 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
   // #3099: sonen klokka står i, som nettets skjulte `timezone`.
   form.set('timezone', draft.timezone ?? '');
   // #2258: «Shotgun-start», som nettets skjulte `start_type`.
-  form.set('start_type', draft.startType ?? 'first_tee');
+  form.set('start_type', hasFixedFour(draft.gameMode) ? 'first_tee' : (draft.startType ?? 'first_tee'));
   // #3198: «Hull», som nettets skjulte felt.
   form.set(HOLE_CHOICE_FIELD, draft.holeChoice ?? DEFAULT_HOLE_CHOICE);
   // #3097 PR 5: «Tid mellom flightene», som nettets skjulte felt. Nettet starter
@@ -568,7 +593,7 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
   // Ventelista er på til arrangøren slår den av, som nettets `useGameFormState`.
   form.set('waitlist_enabled', draft.waitlistEnabled === false ? '' : '1');
   // #2460: «Gjenta hver uke», som nettets skjulte felt: '1' når den er på.
-  form.set('repeat_weekly', draft.repeatWeekly ? '1' : '');
+  form.set('repeat_weekly', draft.repeatWeekly && !hasFixedFour(draft.gameMode) ? '1' : '');
   // #2450: «Minn gjengen på runden», som nettets skjulte felt: '1' på, tomt av.
   form.set('evening_reminder', draft.eveningReminder === false ? '' : '1');
 
@@ -638,6 +663,12 @@ export function draftToFormData(draft: GameDraft): WizardFormData {
     form.set('shamble_variant', setup.shambleVariant ?? DEFAULT_SHAMBLE_SETUP.variant);
     form.set('shamble_count', setup.shambleCount ?? DEFAULT_SHAMBLE_SETUP.count);
     form.set('shamble_scoring', setup.shambleScoring ?? DEFAULT_SHAMBLE_SETUP.scoring);
+  }
+
+  // #3209: hele oppsettet som JSON, og bare når det er ferdig.
+  const mixed = mixedRoundDraftOf(setup);
+  if (draft.gameMode === 'mixed_round' && isDraftReady(mixed)) {
+    form.set('mixed_round_setup', JSON.stringify(buildMixedRoundConfig(mixed)));
   }
 
   form.set('entry_fee_kr', draft.entryFeeKr ?? 0);

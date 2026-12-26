@@ -10,6 +10,8 @@
 // Blir én av dem rød, er det ikke testen som er feil: da har et feltnavn eller
 // en regel driftet, og et spill opprettet i appen ville fått en annen rad enn
 // det samme spillet opprettet på nettsiden.
+import { MIXED_ROUND_READY_SETUPS } from '../../../../lib/games/mixedRound';
+import { draftForTemplate, newPart, putPart } from '../../../../lib/games/mixedRoundDraft';
 import { buildGameInsertPayload, parsePrizesFromFormData } from '../../../../lib/games/gamePayload';
 import { parseSideTournamentFromFormData } from '../../../../lib/games/sideTournamentPayload';
 import { formPlayerTeeBox } from '../../../../lib/games/teeChoice';
@@ -26,6 +28,7 @@ import {
   draftNeedsTeamAssignment,
   draftToFormData,
   isParStableford,
+  mixedRoundReady,
   resolveRegistration,
   rosterForRegistration,
   teeOffInstant,
@@ -309,6 +312,22 @@ const CASES: {
       { user_id: 'h', team_number: 2, flight_number: 2 },
     ],
   },
+  {
+    // #3209: plassene er arrangørens, og oppsettet går uendret gjennom.
+    mode: 'mixed_round',
+    draft: draft({
+      gameMode: 'mixed_round',
+      players: teamed(['a', 3], ['b', 1], ['c', 4], ['d', 2]),
+      setup: { mixedRound: draftForTemplate('three_by_six') },
+    }),
+    modeConfig: MIXED_ROUND_READY_SETUPS.three_by_six,
+    players: [
+      { user_id: 'a', team_number: 3, flight_number: 1 },
+      { user_id: 'b', team_number: 1, flight_number: 1 },
+      { user_id: 'c', team_number: 4, flight_number: 1 },
+      { user_id: 'd', team_number: 2, flight_number: 1 },
+    ],
+  },
 ];
 
 describe('scramble-familien og shamble (#2753 D3b)', () => {
@@ -522,6 +541,58 @@ describe('shimmen mater den delte byggeren', () => {
     expect(form.get('side_ld_count')).toBeNull();
     expect(form.has('side_ld_count')).toBe(false);
     expect(form.getAll('side_tournament_enabled')).toEqual(['true']);
+  });
+});
+
+describe('Byttelag (#3209)', () => {
+  const four = teamed(['a', 1], ['b', 2], ['c', 3], ['d', 4]);
+  const ready = { mixedRound: draftForTemplate('six_six_six') };
+
+  it('valg fra et annet format følger ikke med', () => {
+    const { payload } = buildDraftPayload(
+      draft({
+        gameMode: 'mixed_round',
+        players: four,
+        setup: ready,
+        registrationMode: 'open',
+        registrationType: 'team',
+        letFriendsSkipGate: true,
+        registrationCap: 8,
+        startType: 'shotgun',
+        repeatWeekly: true,
+        holeChoice: 'front9',
+      }),
+    );
+    expect(payload.errorCode).toBeUndefined();
+    expect(payload).toMatchObject({
+      registration_mode: 'invite_only',
+      registration_type: 'solo',
+      let_friends_skip_gate: false,
+      registration_cap: null,
+      start_type: 'first_tee',
+      repeat_weekly: false,
+      hole_range: { from: 1, to: 18 },
+    });
+  });
+
+  it('et halvferdig oppsett sendes ikke, og runden blir ikke lagret', () => {
+    const nine = draftForTemplate('nine_nine');
+    const half = { ...nine, parts: putPart([], newPart('all', { from: 1, to: 9 }, [])) };
+    for (const setup of [undefined, { mixedRound: half }]) {
+      const input = draft({ gameMode: 'mixed_round', players: four, setup });
+      expect(draftToFormData(input).has('mixed_round_setup')).toBe(false);
+      expect(buildDraftPayload(input).payload.errorCode).toBe('mixed_round_setup_unreadable');
+      expect(mixedRoundReady(input)).toBe(false);
+    }
+  });
+
+  it('er klar med fire på hver sin plass, gjest eller ikke', () => {
+    const readyWith = (players: DraftPlayer[]) => mixedRoundReady(draft({ gameMode: 'mixed_round', players, setup: ready }));
+    expect(readyWith(four)).toBe(true);
+    expect(readyWith([...four.slice(0, 3), { ...four[3]!, isGuest: true }])).toBe(true);
+    expect(readyWith(four.slice(0, 3))).toBe(false);
+    expect(readyWith(solo('a', 'b', 'c', 'd'))).toBe(false);
+    expect(readyWith(teamed(['a', 1], ['b', 2], ['c', 3], ['d', 3]))).toBe(false);
   });
 });
 
