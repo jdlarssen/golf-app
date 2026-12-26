@@ -383,7 +383,7 @@ export function RoundSetupFlow({
             : ROUND_TEXT.awardsNone
         }
         notes={notes}
-        error={error ?? (tradesLost ? roundFailureText('places_changed') : null)}
+        error={tradesLost ? roundFailureText('places_changed') : error}
         saveLabel={saveLabel}
         blocked={games.length === 0 || overCap}
         busy={busy}

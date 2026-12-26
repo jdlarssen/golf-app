@@ -582,6 +582,16 @@ describe('lagringen', () => {
       expect(seats()).toEqual(['ekst', 'anop']);
     });
 
+    it('en eldre feil om nettet skjuler ikke at byttene dine er borte', async () => {
+      await traded();
+      (fetchCupGenerate as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
+      await press('round-save');
+      expect(text('round-error')).not.toHaveTextContent(/Noen har endret/);
+      answer(view({ players: numbered('aket') }));
+      await act(async () => mockFocus.run?.());
+      expect(text('round-error')).toHaveTextContent(/Noen har endret spillerne eller gruppene/);
+    });
+
     it('en annen flytter to du ikke har rørt: begge flyttingene gjelder', async () => {
       await traded();
       answer(view({ players: numbered('sapt') }));
