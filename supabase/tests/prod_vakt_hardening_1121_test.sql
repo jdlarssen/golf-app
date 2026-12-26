@@ -129,7 +129,7 @@ select ok(has_function_privilege('anon', 'public.is_admin()', 'EXECUTE'),
 select ok(has_function_privilege('anon', 'public.same_flight_or_solo(uuid,uuid)', 'EXECUTE'),
   '#1121: same_flight_or_solo STILL anon-executable (scores {public} SELECT)');
 select ok(has_function_privilege('anon', 'public.can_score_for(uuid,uuid)', 'EXECUTE'),
-  '#1121: can_score_for STILL anon-executable (scores {public} INSERT/UPDATE)');
+  '#1121: can_score_for STILL anon-executable (no {public} policy uses it since 0286; revoking is its own change)');
 select ok(has_function_privilege('anon', 'public.is_in_game(uuid)', 'EXECUTE'),
   '#1121: is_in_game STILL anon-executable (game_players {public} SELECT)');
 select ok(has_function_privilege('anon', 'public.is_game_creator_or_admin(uuid)', 'EXECUTE'),

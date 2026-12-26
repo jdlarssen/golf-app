@@ -1,6 +1,6 @@
-// K11-2a (#3042): «Trekk deg fra spillet» låser spillerens kort og tar fra
-// telefonen retten til å føre for makkerne. Et slag i telefonens kø for runden
-// avvises etterpå og er tapt, så lenka venter til køen er tom. Regelen for hva
+// K11-2a (#3042): «Trekk deg fra spillet» låser spillerens kort. Et slag i
+// telefonens kø for det kortet avvises etterpå og er tapt, så lenka venter til
+// hele rundens kø er tom. Regelen for hva
 // som teller, er låst i `lib/sync/queueScope.test.ts`; her låses koblingen.
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-fabrikker henter modulen med require */
 import { Alert } from 'react-native';

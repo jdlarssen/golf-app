@@ -51,9 +51,8 @@ export function PlayerWithdraw({
   const { ui, colors } = useTheme();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  // K11-2a (#3042): trekket låser spillerens kort og tar fra telefonen retten
-  // til å føre for makkerne. Et slag i telefonens kø for runden avvises etterpå
-  // og er tapt, så lenka venter til køen er tom. Cup-lenka åpner bare cupens
+  // K11-2a (#3042): trekket låser spillerens kort. Et slag i telefonens kø for det
+  // kortet avvises etterpå og er tapt, så lenka venter til hele rundens kø er tom (`isBlockingLock`). Cup-lenka åpner bare cupens
   // egen skjerm, som har sin egen sperre.
   const { counts: queueCountsFor, confirmClear } = useQueueGate(
     kind === 'cup' ? [] : [...new Set([gameId, scoresGameId ?? gameId])],

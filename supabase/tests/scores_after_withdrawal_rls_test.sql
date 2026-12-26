@@ -26,7 +26,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(37);
 
 \ir fixtures/rls_helpers.psql
 
@@ -211,6 +211,14 @@ select is(public.record_side_claim(torny_rls.sw_gf(), 'closest_to_pin', 7, torny
   'not_player', 'cannot register closest to pin');
 select ok(not public.can_score_for(torny_rls.sw_gf(), torny_rls.sw_mate()),
   'can_score_for still takes an active player');
+
+-- The signed-out phone below only reaches the insert policy: it cannot see the row
+-- an update would need. The roles are therefore read from the catalog.
+select is(
+  (select array_agg(distinct roles::text) from pg_policies
+    where schemaname = 'public' and tablename = 'scores'
+      and policyname in ('scores insert by flight', 'scores update by flight')),
+  array['{authenticated}'], 'both flight policies apply to signed-in users only');
 
 -- ═════════════════════════════════════════════════════════════════════════════
 -- Withdrawn by the organiser: the same rule
