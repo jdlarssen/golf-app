@@ -21,6 +21,9 @@ import { Button } from '@/components/ui/Button';
  * Ligger det slag igjen etter forsøket på å sende, stopper utloggingen og sier
  * hvor mange, som i appen. Det skjer før oppryddingen, for spilleren kan bli.
  *
+ * «Logg ut» gjelder denne nettleseren. «Logg ut på alle enheter» er for den som
+ * har mistet telefonen: samme skjema med feltet `scope`, som ruta leser.
+ *
  * Native `form.submit()` re-trigger IKKE onSubmit, så den programmatiske
  * innsendingen etter oppryddingen løper rett til route-handleren.
  */
@@ -35,6 +38,7 @@ export function LogoutForm({
   const t = useTranslations('profile');
   const [cleaning, setCleaning] = useState(false);
   const [unsent, setUnsent] = useState(0);
+  const [everywhere, setEverywhere] = useState(false);
 
   return (
     <form
@@ -74,6 +78,7 @@ export function LogoutForm({
         })();
       }}
     >
+      {everywhere && <input type="hidden" name="scope" value="global" />}
       {unsent > 0 && (
         <div className="mb-3">
           <Banner tone="warning">{t('logoutUnsent', { count: unsent })}</Banner>
@@ -86,6 +91,8 @@ export function LogoutForm({
         variant="secondary"
         className="w-full"
         pending={cleaning}
+        // The answer to the question keeps the choice it was asked about.
+        onClick={() => unsent === 0 && setEverywhere(false)}
         pendingLabel={pendingLabel}
       >
         {unsent > 0 ? t('logoutAnyway') : label}
@@ -94,6 +101,19 @@ export function LogoutForm({
         <Button type="button" variant="ghost" className="mt-2 w-full" onClick={() => setUnsent(0)}>
           {t('logoutCancel')}
         </Button>
+      )}
+      {unsent === 0 && (
+        // `name` and `value` count when the page has not loaded its scripts yet.
+        <button
+          type="submit"
+          name="scope"
+          value="global"
+          disabled={cleaning}
+          onClick={() => setEverywhere(true)}
+          className="mt-2 min-h-11 w-full text-sm text-muted underline underline-offset-[3px] disabled:opacity-50"
+        >
+          {t('logoutEverywhere')}
+        </button>
       )}
     </form>
   );
