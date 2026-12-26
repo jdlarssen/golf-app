@@ -96,7 +96,7 @@ describe('TermsGate', () => {
 
     await fireEvent.press(screen.getByTestId('terms-decline'));
     await waitFor(() => expect(alertSpy).toHaveBeenCalled());
-    expect(alertSpy.mock.calls[0][0]).toBe('Slag som ikke er sendt');
+    expect(alertSpy.mock.calls[0][0]).toBe('Slag som ikke er lagret');
     expect(screen.getByText('Logger ut …')).toBeTruthy();
 
     const buttons = alertSpy.mock.calls[0][2] as AlertButton[];
