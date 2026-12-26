@@ -7,9 +7,11 @@ import type { AppCupManageView } from '../../../../lib/cup/appCupManageView';
 import { finishCup, finishCupMatch } from '../data/cupManage';
 import type { ScreenProps } from '../navigation';
 import { mockQueueState, queuedStroke, resetQueue } from '../test/queueGateMock';
+import { fireForeground } from '../test/syncTriggersMock';
 import { CupFinish } from './CupFinish';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../data/db', () => require('../test/queueGateMock').queueDbMock());
 jest.mock('../data/syncWorker', () => require('../test/queueGateMock').drainMock());
 jest.mock('../data/cupManage', () => ({
@@ -365,3 +367,11 @@ describe('køsperren (K11-2a)', () => {
   });
 });
 
+
+it('kampene som mangler kort, hentes på nytt når telefonen våkner', async () => {
+  answer({ ok: true, view: room({ activeMatches: [mangler] }) }, { ok: true, view: room({ activeMatches: [levert] }) });
+  await renderFinish();
+  expect(screen.getByTestId('cup-finish-not-submitted')).toBeTruthy();
+  await act(async () => fireForeground());
+  expect(screen.queryByTestId('cup-finish-not-submitted')).toBeNull();
+});

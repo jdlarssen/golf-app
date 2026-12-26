@@ -11,7 +11,6 @@
 // fokus og når du drar ned. Ingen lagring på disk i v1, som ligaen: uten nett står
 // det skjermen alt har hentet, med en merknad; uten noe hentet står feilen med
 // «Prøv igjen». Selve kampene virker uten nett som andre spill.
-import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Tap } from '../components/Tap';
@@ -26,6 +25,7 @@ import { fetchCup, type CupLoadFailure } from '../data/cup';
 import { startCup } from '../data/cupSetup';
 import { openOrReturn } from '../lib/backTo';
 import { useLatestLoad } from '../lib/useLatestLoad';
+import { useOnReturn } from '../lib/useOnReturn';
 import {
   CUP_APP_TEXT,
   CUP_TEXT,
@@ -89,11 +89,7 @@ function CupRoom({ route, navigation }: ScreenProps<'Cup'>) {
     setPulling(false);
   }, [cupId, latest]);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
+  useOnReturn(load);
 
   // Kvitteringen og et nei på starten, nullstilt når siden mister fokus.
   useEffect(

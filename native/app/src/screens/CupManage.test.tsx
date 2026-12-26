@@ -4,9 +4,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { AppCupManageView } from '../../../../lib/cup/appCupManageView';
 import type { ScreenProps } from '../navigation';
+import { fireForeground } from '../test/syncTriggersMock';
 import { CupManage } from './CupManage';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../data/cupManage', () => ({
   fetchCupManage: jest.fn(async () => mockResults.shift() ?? mockLast),
   setCupPlayOn: jest.fn(async () => mockSave),
@@ -315,4 +317,11 @@ describe('dørene til sidepoeng og avslutning (#2752)', () => {
     expect(screen.queryByTestId('cup-manage-open-side-awards')).toBeNull();
     expect(screen.queryByTestId('cup-manage-open-finish')).toBeNull();
   });
+});
+
+it('rommet hentes på nytt når telefonen våkner', async () => {
+  answer({ ok: true, view: room() }, { ok: false, reason: 'not_manager' });
+  await renderManage();
+  await act(async () => fireForeground());
+  expect(screen.queryByTestId('cup-manage-team-1')).toBeNull();
 });

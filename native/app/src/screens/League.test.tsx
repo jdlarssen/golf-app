@@ -11,9 +11,11 @@ import type { ClubLeagueJoinResult, LeagueResult } from '../data/league';
 import type { ScreenProps } from '../navigation';
 import { leagueRound, leagueView } from '../test/leagueFixtures';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import { fireForeground } from '../test/syncTriggersMock';
 import { League } from './League';
 
 jest.mock('../supabase', () => require('../test/supabaseMock'));
+jest.mock('../data/syncTriggers', () => require('../test/syncTriggersMock'));
 jest.mock('../lib/useMarkVisitRead');
 jest.mock('../data/league', () => ({
   fetchLeague: jest.fn(async () => mockResults.shift() ?? mockLast),
@@ -796,5 +798,31 @@ describe('#2878: navnet i tabellen', () => {
       from: 'league',
       selfInitials: 'JL',
     });
+  });
+});
+
+describe('når telefonen våkner', () => {
+  const upcoming = () => {
+    const view = leagueView();
+    view.rounds[2] = { ...view.rounds[2], delivered: ['me'] };
+    return view;
+  };
+
+  it('hentes ligaen på nytt', async () => {
+    answer({ ok: true, view: upcoming() }, { ok: true, view: leagueView() });
+    await renderLeague();
+    expect(screen.queryByTestId('league-play-round')).toBeNull();
+    await act(async () => fireForeground());
+    expect(screen.getByTestId('league-play-round')).toBeTruthy();
+  });
+
+  it('tegner ikke et eldre svar over et nyere', async () => {
+    let old: (result: LeagueResult) => void = () => {};
+    fetchLeague.mockImplementationOnce(() => new Promise((resolve) => (old = resolve)));
+    answer({ ok: true, view: leagueView() });
+    await renderLeague();
+    await act(async () => fireForeground());
+    await act(async () => old({ ok: true, view: upcoming() }));
+    expect(screen.getByTestId('league-play-round')).toBeTruthy();
   });
 });
