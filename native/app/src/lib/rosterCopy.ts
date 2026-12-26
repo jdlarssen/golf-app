@@ -363,7 +363,7 @@ export function describeRosterFailure(reason: RosterActionFailure): string {
     case 'roster-full':
       return 'Formatet har ikke plass til flere spillere.';
     case 'not-active':
-      return 'Dette kan du ikke gjøre slik runden står nå.';
+      return 'Spillet er ikke i gang. Da kan du ikke gjøre dette.';
     case 'no-team-mode':
       return 'Dette formatet har ingen lag å fordele spillerne på.';
     case 'withdrawal-unsupported':

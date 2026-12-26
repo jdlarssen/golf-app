@@ -1149,7 +1149,7 @@ describe('OrganiserSection — avslag fordi runden har skiftet status (#3199)', 
     await fireEvent.press(screen.getByTestId(`organiser-withdraw-${MATE}`));
     await waitFor(() => expect(notice()).not.toBeNull());
     await view.rerender(section('finished'));
-    expect(notice()).toBe('Dette kan du ikke gjøre slik runden står nå.');
+    expect(notice()).toBe('Spillet er ikke i gang. Da kan du ikke gjøre dette.');
 
     await view.rerender(section('active'));
     expect(notice()).toBeNull();
