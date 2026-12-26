@@ -8104,6 +8104,7 @@
     "strokes": "{count, plural, one {# slag} other {# slag}}",
     "noStrokes": "Ikke ført",
     "allSent": "Alle slag er sendt.",
+    "replaced": "Hull {holes}: En annen i gruppa har ført et nyere tall. Det er det som gjelder.",
     "sending": "Sender slag …",
     "waitingTitle": "{count, plural, one {# slag venter på nett} other {# slag venter på nett}}",
     "waitingBody": "Du kan føre videre. Vi sender dem når nettet er tilbake.",

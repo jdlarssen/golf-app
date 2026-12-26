@@ -94,7 +94,7 @@ export function DeliveryView({
         ))}
       </ul>
 
-      {(stored.waiting.length > 0 || stored.notSaved > 0) && (
+      {(stored.waiting.length > 0 || stored.notSaved > 0 || (stored.replaced?.length ?? 0) > 0) && (
         <div className="pt-3.5">
           <SyncStatus stored={stored} lost={lost} />
         </div>

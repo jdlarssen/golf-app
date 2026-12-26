@@ -78,6 +78,33 @@ describe('withAnswer', () => {
     expect(after.waiting).toEqual([{ ...stroke(6), at: iso(500) }]);
   });
 
+  // #3174: someone else in the group entered a number later, and theirs counts.
+  const HOLE_1 = [{ playerId: 'even', hole: 1 }];
+  const theirs = (strokes: number) => active({ 1: { strokes, at: iso(1000) } });
+  const lost = withAnswer(sentFrom, sentFrom.waiting, answer('newer_exists', theirs(6)));
+
+  it.each<[string, StrokeOutcome, LinkState, { playerId: string; hole: number }[] | undefined]>([
+    ['5 against 6', 'newer_exists', theirs(6), HOLE_1],
+    ['5 against 5', 'newer_exists', theirs(5), undefined],
+    ['mine was the newest', 'saved', theirs(5), undefined],
+    ['no card in the answer', 'newer_exists', { state: 'link_off' }, undefined],
+  ])('remembers the hole where a newer, different number won: %s', (_what, outcome, link, expected) => {
+    expect(withAnswer(sentFrom, sentFrom.waiting, answer(outcome, link)).replaced).toEqual(expected);
+  });
+
+  it('the hole stays through later answers, once, until that player gets a new number there', () => {
+    const later = withStroke(withLink(lost, theirs(6)), stroke(4, 2), T0 + 2000);
+    const again = withAnswer(withAnswer(later, later.waiting, answer('saved', theirs(6))), sentFrom.waiting, answer('newer_exists', theirs(6)));
+    expect(again.replaced).toEqual(HOLE_1);
+    expect(withStroke(again, { ...stroke(4), playerId: 'selma' }, T0 + 3000).replaced).toEqual(HOLE_1);
+    expect(withStroke(again, stroke(5), T0 + 3000).replaced).toEqual([]);
+  });
+
+  it('a number changed again while the call was out is still on its way, not replaced', () => {
+    const changed = withStroke(sentFrom, stroke(7), T0 + 500);
+    expect(withAnswer(changed, sentFrom.waiting, answer('newer_exists', theirs(6))).replaced).toBeUndefined();
+  });
+
   it('keeps a stroke the server did not answer', () => {
     const after = withAnswer(sentFrom, sentFrom.waiting, { outcomes: [], link: active() });
     expect(after.waiting).toHaveLength(1);
