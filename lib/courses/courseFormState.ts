@@ -8,6 +8,19 @@
  * client form all import it.
  */
 
+import type { CourseFormInitialData } from '@/app/[locale]/admin/courses/CourseForm';
+
+/**
+ * The `key` of the course form: the stored values it writes back. A tee archived
+ * or restored (PR #228), a proposal approved, or a save while Next kept the page
+ * alive, hidden, starts the form over. Otherwise «Lagre» writes the old course
+ * over the new one, and archives a tee the form does not know.
+ */
+export function courseFormKey({ name, nineHoles, holes, teeBoxes }: CourseFormInitialData): string {
+  const byId = [...teeBoxes].sort((a, b) => (a.id ?? '').localeCompare(b.id ?? ''));
+  return JSON.stringify([name, nineHoles, holes, byId]);
+}
+
 /** Every code a course save can return. Each page maps them to its own copy. */
 export const COURSE_FORM_ERROR_CODES = [
   'name_required',

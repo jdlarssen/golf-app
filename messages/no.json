@@ -6884,6 +6884,7 @@
         "insert_failed": "Klarte ikke å opprette matchene. Prøv igjen.",
         "profile_read_failed": "Fikk ikke tak i spillerdataene, så matchene ble ikke laget. Prøv igjen.",
         "too_many_matches": "En personlig cup tar maks {max} matcher. Vil du ha flere, lag en klubb-cup.",
+        "not_members": "Noen av spillerne er ikke med i cupen eller klubben lenger. Sjekk lista under «Spillere», og prøv igjen.",
         "too_many_players": "En personlig cup tar maks {max} spillere. Vil du ha flere, lag en klubb-cup.",
         "tee_off_in_past": "Tee-off kan ikke være i fortiden. Velg et tidspunkt fra nå av.",
         "rollback_failed": "Noen av matchene ble laget før det gikk galt, og de ble ikke fjernet igjen. Skriv til klubb@tornygolf.no, så rydder vi opp i cupen."

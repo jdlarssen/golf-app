@@ -420,6 +420,8 @@ describe('restoreTee', () => {
     expect(params.p_nine_holes).toBe(true);
     expect(params.p_holes).toHaveLength(18);
     expect(lastRedirect()).toMatch(/\/admin\/courses\?status=updated/);
+    // No unfinished round on the course: only this empties what «back» reads.
+    expect(revalidatePathMock).toHaveBeenCalledWith(`/admin/courses/${courseId}/edit`);
   });
 
   it('#2484: a refused hole-count change on a used course returns hole_count_locked', async () => {

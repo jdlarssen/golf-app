@@ -48,7 +48,10 @@ vi.mock('next-intl/server', () => ({
 vi.mock('next/cache', () => ({
   revalidateTag: vi.fn(),
   revalidatePath: vi.fn(),
+  refresh: vi.fn(),
 }));
+
+import { refresh } from 'next/cache';
 
 let supabaseMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/server', () => ({
@@ -84,6 +87,10 @@ const DEFAULT_USER_ROWS: AdminUserRow[] = [
 
 let adminCupGroupId: string | null = null;
 let adminMemberIds: string[] = [];
+// The cup's list. Everyone in the matches stands on it, unless a test says otherwise.
+let adminParticipantIds: string[] = [];
+let adminParticipantsError: unknown = null;
+let adminMembersError: unknown = null;
 let adminCupCreatedBy: string | null = null;
 let adminUserRows: AdminUserRow[] = DEFAULT_USER_ROWS;
 // #1718: lesefeilen på profilene skal stoppe genereringen. Mutabel så én test
@@ -173,15 +180,20 @@ vi.mock('@/lib/supabase/admin', () => ({
         return {
           select: () => ({
             eq: async () => ({
-              data: adminMemberIds.map((id) => ({ user_id: id })),
-              error: null,
+              data: adminMembersError ? null : adminMemberIds.map((id) => ({ user_id: id })),
+              error: adminMembersError,
             }),
           }),
         };
       }
-      // #3174: is the outsider a guest on the cup's list? Nobody is here.
+      // The cup's list, and whether an outsider is a guest on it (#3174). Nobody is here.
       if (table === 'tournament_participants') {
-        return { select: () => ({ eq: async () => ({ data: [], error: null }) }) };
+        const rows = adminParticipantIds.map((user_id) => ({ user_id, users: { is_guest: false, deleted_at: null } }));
+        return {
+          select: () => ({
+            eq: async () => ({ data: adminParticipantsError ? null : rows, error: adminParticipantsError }),
+          }),
+        };
       }
       // tournaments group_id/created_by lookup (gate). #1441: the personal-
       // cup cap-check's `games`/`game_players` count queries used to land here
@@ -282,6 +294,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   adminCupGroupId = null;
   adminMemberIds = [];
+  adminParticipantIds = DEFAULT_USER_ROWS.map((u) => u.id);
+  adminParticipantsError = null;
+  adminMembersError = null;
   adminCupCreatedBy = null;
   adminPendingLineupRows = [];
   adminPendingLineupError = null;
@@ -615,6 +630,57 @@ describe('createCupMatchesFromPlan — klubb-cup (#524)', () => {
         (c) => c.table === 'games' && c.method === 'insert',
       ),
     ).toBe(false);
+  });
+});
+
+describe('createCupMatchesFromPlan — the club cannot be read', () => {
+  it('insert_failed, nothing written: the players are not to blame', async () => {
+    adminCupGroupId = 'club-1';
+    adminMembersError = { message: 'boom' };
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null },
+      { data: { ...draftCup, group_id: 'club-1' }, error: null },
+      planResult(),
+      teeResult(),
+    ]);
+    setUser('admin-1');
+    const { createCupMatchesFromPlan } = await import('./actions');
+    expect(await createCupMatchesFromPlan(baseInput())).toEqual({ error: 'insert_failed' });
+    expect(supabaseMock.__fromCalls.some((c) => c.method === 'insert')).toBe(false);
+  });
+});
+
+describe('createCupMatchesFromPlan — the players on the list', () => {
+  const noGamesWritten = () =>
+    expect(supabaseMock.__fromCalls.some((c) => c.method === 'insert')).toBe(false);
+  const readyToWrite = () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null },
+      { data: draftCup, error: null },
+      planResult(),
+      teeResult(),
+      { data: [{ id: 'game-1' }, { id: 'game-2' }], error: null },
+      { data: null, error: null },
+    ]);
+    setUser('admin-1');
+  };
+
+  it('a player who left the cup: not_members, nothing written, and the page is read again', async () => {
+    adminParticipantIds = ['A1', 'A2', 'A3', 'B1', 'B2'];
+    readyToWrite();
+    const { createCupMatchesFromPlan } = await import('./actions');
+    expect(await createCupMatchesFromPlan(baseInput())).toEqual({ error: 'not_members' });
+    noGamesWritten();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('the list cannot be read: insert_failed, nothing written', async () => {
+    adminParticipantsError = { message: 'boom' };
+    readyToWrite();
+    const { createCupMatchesFromPlan } = await import('./actions');
+    expect(await createCupMatchesFromPlan(baseInput())).toEqual({ error: 'insert_failed' });
+    noGamesWritten();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 
@@ -1283,6 +1349,7 @@ describe('createCupMatchesFromPlan — personlig-cup-taket teller avledede match
 
   it('host + avledede matcher over match-taket: too_many_matches, ingen insert', async () => {
     adminCupCreatedBy = 'user-1'; // ikke-admin passerer som cupens egen skaper
+    adminParticipantIds = Array.from({ length: QUADS }, (_, i) => [`A${i}1`, `A${i}2`, `B${i}1`, `B${i}2`]).flat();
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: false }, error: null }, // requireAdmin (loadRole)
       { data: draftCup, error: null }, // tournament gate (group_id mangler → frittstående)

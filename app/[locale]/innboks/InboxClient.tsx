@@ -111,6 +111,14 @@ export function InboxClient({
   const [items, setItems] = useState<InboxRowData[]>(() =>
     initialNotifications.filter((n) => isKnownKind(n.kind)),
   );
+  // Next keeps the inbox alive while it is hidden, so a new list from the server
+  // replaces the one it opened with. The status line stands: the list can land
+  // together with the answer to «Godta».
+  const [serverList, setServerList] = useState(initialNotifications);
+  if (serverList !== initialNotifications) {
+    setServerList(initialNotifications);
+    setItems(initialNotifications.filter((n) => isKnownKind(n.kind)));
+  }
   const [filter, setFilter] = useState<InboxFilter>('all');
   const [status, setStatus] = useState<Status>(null);
 

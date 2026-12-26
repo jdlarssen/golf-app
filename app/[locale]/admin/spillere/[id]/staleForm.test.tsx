@@ -1,0 +1,58 @@
+import { Activity, type ReactElement } from 'react';
+import { render, screen } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
+import { findMount, readsByTable } from '@/tests/pageMount';
+
+// Next keeps the last pages alive while they are hidden, with what the fields held.
+// The form has a key of the stored values, so a player who was changed meanwhile
+// gets a new form, and an old handicap is not saved over the new one.
+
+const { state } = vi.hoisted(() => ({ state: { client: null as unknown } }));
+vi.mock('next-intl/server', () => ({ getLocale: async () => 'no', getTranslations: async () => (key: string) => key }));
+vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => state.client }));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => state.client }));
+vi.mock('@/lib/admin/auth', () => ({ requireAdmin: vi.fn() }));
+vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: async () => 'admin' }));
+vi.mock('@/lib/users/deleteAccount', () => ({ getDeleteBlockReason: async () => null }));
+vi.mock('./actions', () => ({ updateUser: vi.fn() }));
+
+import AdminPlayerPage from './page';
+
+const NINA = {
+  id: 'nina',
+  name: 'Nina',
+  nickname: null,
+  email: 'nina@example.test',
+  hcp_index: 18,
+  is_admin: false,
+  created_at: '2026-05-01T10:00:00Z',
+  last_seen_at: null as string | null,
+  gender: 'ladies',
+  level: 'normal',
+};
+
+async function form(row: Partial<typeof NINA>) {
+  state.client = readsByTable(() => ({ ...NINA, ...row }));
+  const page = await AdminPlayerPage({ params: Promise.resolve({ id: 'nina' }), searchParams: Promise.resolve({}) });
+  return (await findMount(page, 'form')) as ReactElement;
+}
+
+const hcp = () => screen.getByLabelText('formHcp') as HTMLInputElement;
+
+function leaveAndReturn(before: ReactElement, after: ReactElement, typed?: string) {
+  const { rerender } = render(<Activity mode="visible">{before}</Activity>);
+  if (typed) hcp().value = typed;
+  rerender(<Activity mode="hidden">{before}</Activity>);
+  rerender(<Activity mode="hidden">{after}</Activity>);
+  rerender(<Activity mode="visible">{after}</Activity>);
+}
+
+it('back to a player whose handicap was changed: the field has the new one', async () => {
+  leaveAndReturn(await form({}), await form({ hcp_index: 12 }), '18.0');
+  expect(hcp().value).toBe('12');
+});
+
+it('the player has only been here since: what was typed stands', async () => {
+  leaveAndReturn(await form({}), await form({ last_seen_at: '2026-12-26T10:00:00Z' }), '15');
+  expect(hcp().value).toBe('15');
+});
