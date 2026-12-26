@@ -52,7 +52,7 @@ const RING = 'shadow-[0_0_0_2px_var(--surface)]';
 
 /**
  * The signups cards (#2288, artboard «Forslag: påmeldingene»): one card per
- * request, a team as one card. The inbox has «Godkjenn» and «Avvis …» in the
+ * request, a team as one card. The inbox has «Godkjenn» and «Avslå …» in the
  * card; the history views show the same cards without them, and «Gjør til
  * kaptein» on approved team members (#2358). Which rows go in, the seats and
  * the flags all come from `lib/games/signupInbox` — no rules here.
