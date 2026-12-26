@@ -15,6 +15,7 @@ import {
   type CupReportMatch,
   type CupSlotReports,
 } from '../../../../lib/cup/cupSideReports';
+import { undecidedNote, type UndecidedMatch, type UndecidedText } from '../../../../lib/cup/undecidedNote';
 import { MAX_PERSONAL_CUP_PLAYERS } from '../../../../lib/cup/limits';
 import { FINISH_DOOR_TEXT } from './finishDoor';
 import { formatMessage } from './kavalkadeCopy';
@@ -188,6 +189,20 @@ export function unstartedText(labels: readonly (string | null)[] | undefined): s
   if (!labels || labels.length === 0) return null;
   const template = labels.length > 5 ? FINISH_TEXT.unstartedMany : FINISH_TEXT.unstarted;
   return formatMessage(template, { count: labels.length, matches: matchNames(labels) });
+}
+
+/** `cup.undecided`: startede matcher uten resultat (#3174). */
+export const UNDECIDED_TEXT: Record<UndecidedText, string> = {
+  item: '{match} (hull {holes} mangler slag)',
+  itemMany: '{match} ({count} hull mangler slag)',
+  more: 'og {count} til',
+  finish: 'Ikke avgjort: {matches}. Avslutter du nå, gir {count, plural, one {matchen} other {matchene}} ingen poeng.',
+  fix: 'Skal {count, plural, one {den} other {de}} telle, må hullene føres først. Er kortet levert, må du åpne det igjen.',
+  fixFinished: 'Er runden avsluttet, må en administrator åpne den først.',
+};
+
+export function undecidedText(matches: readonly UndecidedMatch[] | undefined): string | null {
+  return undecidedNote(matches, CUP_TEXT.matchFallback, (key, values) => formatMessage(UNDECIDED_TEXT[key], values));
 }
 
 /** `cup.sideAwards`: registreringen etter runden. */

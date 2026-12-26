@@ -13,6 +13,7 @@ import {
   cupFinishFailureText,
   manageLoadFailureText,
   MATCHES_FINISH_TEXT,
+  UNDECIDED_TEXT,
   matchFinishFailureText,
   matchesFinishLines,
   unstartedText,
@@ -222,6 +223,10 @@ describe('sidepoeng og avslutning (#2752)', () => {
     expect(FINISH_TEXT.notSubmitted).toContain('Slagene til dem som ikke har levert, teller fortsatt.');
     expect(FINISH_APP_TEXT.matchNotSubmitted).not.toContain('teller ikke');
     expect(FINISH_TEXT.notSubmitted).not.toContain('teller ikke');
+  });
+
+  it('matchene uten resultat (#3174): nettets ord', () => {
+    expect(UNDECIDED_TEXT).toEqual(web.undecided);
   });
 
   it('matchene som følger runden (#3174): nettets ord', () => {

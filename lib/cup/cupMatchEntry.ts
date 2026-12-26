@@ -10,6 +10,7 @@ import {
   readWithdrawalPlayOn,
   resolveCupMatchWithdrawal,
 } from './cupWithdrawalOutcome';
+import { undecidedHoles } from './undecidedMatches';
 import type { CupMatchInput } from './computeCupLeaderboard';
 import type { MatchSubmissionStatus } from './matchSubmissionStatus';
 
@@ -245,7 +246,7 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
     mode: rowModeOf(game.game_mode as GameMode, game.source_game_id !== null),
     onto: 'teamCaptain',
   });
-  const result = computeCupMatchDisplayResult({
+  const resultInput = {
     gameId: game.id,
     gameMode: game.game_mode,
     status: game.status,
@@ -259,7 +260,9 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
       holeNumber: s.hole_number,
       gross: s.strokes,
     })),
-  });
+  };
+  const result = computeCupMatchDisplayResult(resultInput);
+  const started = game.status === 'active' || game.status === 'finished';
 
   return {
     match: {
@@ -273,6 +276,13 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
       gameMode: toCupMatchGameMode(game.game_mode),
       status: game.status,
       result,
+      undecidedHoles:
+        started && !game.is_round_card
+          ? undecidedHoles({
+              ...resultInput,
+              withdrawnDuringMatch: input.submission.anyPlayerWithdrawn === true && soloPlayOn === null,
+            })
+          : null,
       sourceGameId: game.source_game_id,
       createdBy: game.created_by ?? null,
       // #1502/#1488 (K4/K5): «Scorekort levert» + helt-trukket-flagget.

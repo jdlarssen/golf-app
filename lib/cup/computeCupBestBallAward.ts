@@ -74,7 +74,7 @@ export function computeCupBestBallAward(
  */
 export function runCupBestBall(
   input: CupBestBallAwardInput,
-): { side1Total: number; side2Total: number; holesPlayed: number } | null {
+): { side1Total: number; side2Total: number; holesPlayed: number; emptyHoles: number[] } | null {
   if (input.side1.length !== 2 || input.side2.length !== 2) return null;
   if (input.holes.length === 0) return null;
 
@@ -92,11 +92,14 @@ export function runCupBestBall(
       })),
     ).teamNet;
 
-  const run = { side1Total: 0, side2Total: 0, holesPlayed: 0 };
+  const run = { side1Total: 0, side2Total: 0, holesPlayed: 0, emptyHoles: [] as number[] };
   for (const hole of input.holes) {
     const net1 = teamNet(input.side1, hole);
     const net2 = teamNet(input.side2, hole);
-    if (net1 === null || net2 === null) continue;
+    if (net1 === null || net2 === null) {
+      run.emptyHoles.push(hole.number);
+      continue;
+    }
     run.side1Total += net1;
     run.side2Total += net2;
     run.holesPlayed += 1;
