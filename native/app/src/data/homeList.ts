@@ -332,6 +332,7 @@ function foldSplitDays(cards: readonly HomeCard[]): HomeCard[] {
       dayAnchor: new Date(card.scheduledTeeOffAt ?? card.createdAt),
       pairEligible: card.withdrawn !== true,
       leftRoundId: card.leftRoundId,
+      status: card.status,
       data: card,
     })),
     localDayKey,

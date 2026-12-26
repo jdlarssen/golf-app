@@ -144,16 +144,18 @@ describe('pairSplitDayGames', () => {
 
   // #3174: the best ball is decided by a withdrawal, and the singles match on it
   // started without it.
-  it('a half another game started without → that game takes its place in the pair', () => {
+  it.each<[string, unknown[]]>([
+    ['active', [['greensome', 'singles'], 'best-ball']],
+    ['finished', [['greensome', 'singles'], 'best-ball']],
+    // The withdrawal decided the greensome too: it never starts, and nothing pairs with it.
+    ['scheduled', ['greensome', 'best-ball', 'singles']],
+  ])('a half another game started without, and the first half is %s', (status, expected) => {
     const entries = pairSplitDayGames([
-      g({ gameId: 'greensome', holeRange: { from: 1, to: 9 } }),
-      g({ gameId: 'best-ball', holeRange: { from: 10, to: 18 } }),
-      g({ gameId: 'singles', holeRange: { from: 10, to: 18 }, leftRoundId: 'best-ball' }),
+      g({ gameId: 'greensome', holeRange: { from: 1, to: 9 }, status }),
+      g({ gameId: 'best-ball', holeRange: { from: 10, to: 18 }, status: 'scheduled' }),
+      g({ gameId: 'singles', holeRange: { from: 10, to: 18 }, status: 'active', leftRoundId: 'best-ball' }),
     ]);
-    expect(entries.map((e) => (e.kind === 'pair' ? [e.front9.gameId, e.back9.gameId] : e.game.gameId))).toEqual([
-      ['greensome', 'singles'],
-      'best-ball',
-    ]);
+    expect(entries.map((e) => (e.kind === 'pair' ? [e.front9.gameId, e.back9.gameId] : e.game.gameId))).toEqual(expected);
   });
 
   it('preserves input order, anchoring the pair at its first-seen half', () => {
