@@ -28,10 +28,11 @@
 //     200 { alreadyRunning: boolean }
 //     401 · 403 · 404
 //     409 { error: <kjernens grunn> | 'derived_match_locked', rotationMode?, rotationActiveCount? }
+//         (en grunn eldre apper ikke kjenner, står i `reason`, `refusalCode`)
 //     500 start_failed
 import { isStartCountMode, type StartCountMode } from '../../../../lib/games/startPlayerCount';
 import type { StartScheduledGameFailure } from '../../../../lib/games/startScheduledGameCore';
-import { callWebRoute, type WebApiFailure } from './webApi';
+import { callWebRoute, refusalCode, type WebApiFailure } from './webApi';
 
 /**
  * Kjernens avslag, slik ruta sender dem videre i en 409, og rutas eget for en
@@ -117,7 +118,7 @@ function refusalFromConflict(body: Record<string, unknown>): StartRoundRefusal {
   const { rotationMode, rotationActiveCount } = body;
   return {
     ok: false,
-    reason: readCoreReason(body.error) ?? 'start_failed',
+    reason: readCoreReason(refusalCode(body)) ?? 'start_failed',
     ...(typeof rotationMode === 'string' && isStartCountMode(rotationMode)
       ? { rotationMode }
       : {}),
