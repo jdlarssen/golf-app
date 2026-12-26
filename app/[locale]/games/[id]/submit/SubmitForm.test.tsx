@@ -331,6 +331,29 @@ describe('SubmitForm', () => {
     clock.mockRestore();
   });
 
+  // A refresh that fails loads the whole page, and the offline page takes over.
+  it.each([
+    [false, 0],
+    [true, 2],
+  ])('arket blir stående uten nett: siden leses bare på nytt med nett (%s)', (online, reads) => {
+    setQueue([]);
+    refresh.mockReset();
+    const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+    render(
+      <SubmitForm
+        submitAction={vi.fn()}
+        missingHoles={0}
+        missingChoices={{ text: 'x', gameId: 'g1', firstHole: 5 }}
+        blockingGameIds={['g1']}
+      />,
+    );
+    fireEvent.click(screen.getByTestId('submit-scorecard'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lukk' }));
+    expect(refresh).toHaveBeenCalledTimes(reads);
+    network.mockRestore();
+  });
+
   it('arket lukker seg når valget er gjort imens, og åpner seg ikke av seg selv', () => {
     setQueue([]);
     const props = { submitAction: vi.fn(), missingHoles: 0, blockingGameIds: ['g1'] };
