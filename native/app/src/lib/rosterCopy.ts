@@ -105,6 +105,8 @@ export const PLAYER_WITHDRAW = {
   confirmCta: 'Trekk meg fra spillet',
   /** Webbens `game.withdraw.errors.withdraw_failed`. */
   failed: 'Klarte ikke å trekke deg fra spillet. Prøv igjen, eller si fra til arrangøren.',
+  /** Webbens `game.withdraw.errors.game_locked`. */
+  locked: 'Spillet er i gang eller ferdig. Du kan ikke trekke deg nå.',
   /** Webbens `game.withdraw.captainHasTeamBody`: serverens nei for en kaptein med et lag som har takket ja. */
   captainHasTeam:
     'Du er kaptein, og noen på laget har takket ja. Gi kapteinsbindet til en av dem på lagsiden først. Da kan du trekke deg.',
@@ -115,8 +117,8 @@ const CARD_DELIVERED = 'Kortet ditt er levert. Da kan du ikke trekke deg fra run
 
 /**
  * Hvorfor en spillers eget trekk ikke gikk (#1954 A1), med webbens ord der
- * webben har dem: kapteinens nei får `captainHasTeamBody`, alle andre avslag
- * fra ruta webbens generelle feiltekst (webben viser bare de to). Det bare
+ * webben har dem: kapteinens nei får `captainHasTeamBody`, en startet runde
+ * `errors.game_locked`, og resten av ruta webbens generelle feiltekst. Det bare
  * appen kan møte (ingen nett, ingen sesjon, manglende adresse i bygget) har
  * ingen webbtekst og får appens egne setninger.
  */
@@ -134,9 +136,10 @@ export function describePlayerWithdrawFailure(reason: SelfWithdrawFailure): stri
     // #2712: webbens `game.withdraw.errors.card_delivered`, ordrett.
     case 'card_delivered':
       return CARD_DELIVERED;
+    case 'game_locked':
+      return PLAYER_WITHDRAW.locked;
     case 'not_registered':
     case 'not_found':
-    case 'game_locked':
     case 'withdrawn_by_other':
     case 'withdraw_failed':
       return PLAYER_WITHDRAW.failed;

@@ -766,21 +766,19 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
         />
       ) : null}
 
-      {withdrawKind ? (
-        <PlayerWithdraw
-          gameId={gameId}
-          scoresGameId={scoresId}
-          gameName={game.name}
-          kind={withdrawKind}
-          onChanged={refresh}
-          onLeft={() => backTo(navigation, 'Home')}
-          onCup={() =>
-            game.tournamentId
-              ? openOrReturn(navigation, 'CupWithdraw', { cupId: game.tournamentId })
-              : undefined
-          }
-        />
-      ) : null}
+      <PlayerWithdraw
+        gameId={gameId}
+        scoresGameId={scoresId}
+        gameName={game.name}
+        kind={withdrawKind}
+        onChanged={refresh}
+        onLeft={() => backTo(navigation, 'Home')}
+        onCup={() =>
+          game.tournamentId
+            ? openOrReturn(navigation, 'CupWithdraw', { cupId: game.tournamentId })
+            : undefined
+        }
+      />
 
       {/* Arrangør-seksjonen henger på `created_by`, ikke på et admin-flagg:
           appen er arrangørens flate, Sekretariatet bor på nettsiden. I en
