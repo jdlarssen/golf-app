@@ -1639,6 +1639,13 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
     expect(revalidateTagMock).toHaveBeenCalledWith('game-game-1', { expire: 0 });
   });
 
+  /** The tees of the course the round has left (`course-old`). */
+  const OLD_TEES = () => [{ data: [{ id: 'tee-old' }, { id: 'tee-old-red' }], error: null }];
+  const EIGHT = Array.from({ length: 8 }, (_, i) => `u${i}`);
+
+  type QueryAnswer = { data: unknown; error: { message: string } | null };
+  const DB_DOWN: QueryAnswer = { data: null, error: { message: 'connection lost' } };
+
   /**
    * The start lands while the save is being written. What it worked out (the
    * handicaps, from the rows as they stood) must survive the rollback.
@@ -1746,7 +1753,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
       { data: { id: 'game-1' }, error: null }, // games.update
       { data: [{ ...u8, ...sinceRead }], error: null }, // u8 out; u9 was gone already
       { data: null, error: null }, // compensation: u8
-    ]);
+    ], {}, { byTable: { tee_boxes: OLD_TEES() } });
     signIn('creator-1');
 
     const { updateScheduledAction } = await import('./actions');
@@ -1757,7 +1764,7 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
       ),
     ).rejects.toBeInstanceOf(RedirectError);
 
-    const [removal, ...undo] = rosterCalls();
+    const [removal, ...undo] = rosterCalls().filter((c) => c.method !== 'update');
     expect(removal).toMatchObject({ method: 'delete', filters: [['game_id', 'game-1'], ['user_id', ['u8', 'u9']]] });
     expect(undo).toEqual([
       {
@@ -1766,6 +1773,117 @@ describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () =>
         filters: [],
       },
     ]);
+  });
+
+  // #3105: the new course is saved before the roster.
+  it.each<[string, { tee?: string; missing?: string }, QueryAnswer[]]>([
+    ['slettingen av u8 feiler', {}, [DB_DOWN]],
+    ['teen til u1 kan ikke oppdateres', { tee: 'u1' }, [DB_DOWN]],
+    ['u7 kan ikke legges til, og slettingen er ikke prøvd', { missing: 'u7' }, [DB_DOWN]],
+  ])('ny bane, men %s: ingen blir stående på en tee fra den gamle (#3199)', async (_label, { tee, missing }, answers) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const prior = [
+      ...EIGHT.filter((id) => id !== missing).map((id) =>
+        storedBestBallRow(Number(id.slice(1)), id === tee ? { tee_box_id: 'tee-old-red' } : {}),
+      ),
+      storedBestBallRow(8, { team_number: 5, flight_number: 3, tee_box_id: 'tee-old-red' }),
+    ];
+    supabaseMock = buildSupabaseMock(
+      [
+        { data: { is_admin: true }, error: null }, // loadRole
+        { data: { status: 'scheduled', game_mode: 'best_ball', course_id: 'course-old', tee_box_id: 'tee-old' }, error: null }, // existing
+        { data: prior, error: null }, // prior roster
+        { data: { id: 'game-1' }, error: null }, // games.update
+        ...answers,
+      ],
+      {},
+      { byTable: { tee_boxes: OLD_TEES() } },
+    );
+    signIn('admin-1');
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(
+      updateScheduledAction('game-1', fullBestBallFormData({ roster_loaded_ids: prior.map((r) => r.user_id).join(',') })),
+    ).rejects.toBeInstanceOf(RedirectError);
+
+    expect(rosterCalls().at(-1)).toEqual({
+      method: 'update',
+      args: [{ tee_box_id: null }],
+      filters: [['game_id', 'game-1'], ['tee_box_id', ['tee-old', 'tee-old-red']]],
+    });
+    expect(supabaseMock.__fromCalls.filter((c) => c.table === 'tee_boxes' && c.method === 'eq').map((c) => c.args)).toEqual([
+      ['course_id', 'course-old'],
+    ]);
+  });
+
+  it('bare radene databasen svarte med, rulles tilbake: én av to oppdateringer, og fem av seks nye (#3199)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { updateScheduledAction } = await import('./actions');
+    const save = async (prior: ReturnType<typeof storedBestBallRow>[], answers: QueryAnswer[]) => {
+      supabaseMock = buildSupabaseMock([
+        { data: { is_admin: true }, error: null }, // loadRole
+        { data: { status: 'scheduled', game_mode: 'best_ball', course_id: 'course-1', tee_box_id: 'tee-1' }, error: null }, // existing
+        { data: prior, error: null }, // prior roster
+        { data: { id: 'game-1' }, error: null }, // games.update
+        ...answers,
+      ]);
+      signIn('admin-1');
+      await expect(updateScheduledAction('game-1', fullBestBallFormData())).rejects.toBeInstanceOf(RedirectError);
+    };
+
+    // u0 has withdrawn since the roster was read, so only u1 was moved.
+    const moved = [0, 1].map((i) => storedBestBallRow(i, { team_number: 2 }));
+    await save(moved, [{ data: [], error: null }, { data: [{ user_id: 'u1' }], error: null }]);
+    expect(rosterCalls().slice(2)).toEqual([
+      { method: 'update', args: [{ team_number: 2 }], filters: [['game_id', 'game-1'], ['user_id', 'u1']] },
+    ]);
+
+    await save([0, 1].map((i) => storedBestBallRow(i)), [
+      { data: ['u2', 'u3', 'u4', 'u5', 'u6'].map((user_id) => ({ user_id })), error: null },
+    ]);
+    expect(rosterCalls().slice(1)).toEqual([
+      { method: 'delete', args: [], filters: [['game_id', 'game-1'], ['user_id', ['u2', 'u3', 'u4', 'u5', 'u6']]] },
+    ]);
+  });
+
+  it('de nye er ute før en fjernet spiller legges tilbake: runden kan være full (#3199)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const u8 = storedBestBallRow(8, { team_number: 5, flight_number: 3 });
+    const u9 = storedBestBallRow(9, { team_number: 5, flight_number: 3 });
+    const prior = [...EIGHT.slice(0, 7).map((_, i) => storedBestBallRow(i)), u8, u9];
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      { data: { status: 'scheduled', game_mode: 'best_ball', course_id: 'course-1', tee_box_id: 'tee-1' }, error: null }, // existing
+      { data: prior, error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: [{ user_id: 'u7' }], error: null }, // u7 in
+      { data: [u8], error: null }, // u8 out; u9 was gone already
+    ]);
+    signIn('admin-1');
+    // A service client that answers a little later, and keeps the order.
+    const log: string[] = [];
+    const send = (name: string) => {
+      log.push(`${name} sent`);
+      const answer = new Promise((resolve) =>
+        setTimeout(() => {
+          log.push(`${name} answered`);
+          resolve({ data: null, error: null });
+        }),
+      );
+      const chain = Object.assign(answer, { eq: () => chain, in: () => chain });
+      return chain;
+    };
+    adminClientOverride = { from: () => ({ delete: () => send('delete'), upsert: () => send('upsert') }) };
+
+    try {
+      const { updateScheduledAction } = await import('./actions');
+      await expect(
+        updateScheduledAction('game-1', fullBestBallFormData({ roster_loaded_ids: prior.map((r) => r.user_id).join(',') })),
+      ).rejects.toBeInstanceOf(RedirectError);
+    } finally {
+      adminClientOverride = null;
+    }
+    expect(log).toEqual(['delete sent', 'delete answered', 'upsert sent', 'upsert answered']);
   });
 
   it('kompensasjon som også feiler logges, og redirecten er fortsatt db_players', async () => {

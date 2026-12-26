@@ -562,7 +562,7 @@ async function updateGameInternal(
     plan,
     guestIds,
     priorRosterRows,
-    courseChanged,
+    courseChanged ? existing.course_id : null,
   );
   // #2445: a draft notified nobody, so publishing sends the roster its
   // `invite` notice, the draft's players included. Who gets one lives in
@@ -738,6 +738,25 @@ async function seatsHeld(
 }
 
 /**
+ * #3105: takes everyone in the round off the tees of a course it has left. The
+ * course is saved before the roster, so a roster write that failed can leave a
+ * player on one, and the start would work out the handicap from it.
+ */
+async function clearTeesOfCourse(
+  admin: ReturnType<typeof getAdminClient>,
+  gameId: string,
+  courseId: string,
+): Promise<{ error: { message: string } | null }> {
+  const { data: tees, error } = await admin.from('tee_boxes').select('id').eq('course_id', courseId);
+  if (error || tees.length === 0) return { error };
+  return admin
+    .from('game_players')
+    .update({ tee_box_id: null })
+    .eq('game_id', gameId)
+    .in('tee_box_id', tees.map((tee) => tee.id));
+}
+
+/**
  * #2210: writes a roster plan — updates, then inserts, then deletes — and
  * asserts every write hit the rows it meant to (trap 2, `affectedRows.ts`).
  *
@@ -758,12 +777,13 @@ async function writeRosterPlan(
   plan: RosterEditPlan,
   guestIds: ReadonlySet<string>,
   priorRows: Tables<'game_players'>[],
-  courseChanged: boolean,
+  /** The course the round left in this save, or null when it stayed. */
+  leftCourseId: string | null,
 ): Promise<{ ok: boolean }> {
   // #3105: the course is already saved, so a restore puts nobody back on a tee
   // from the old course. 0266 refuses that row, and the others with it.
   const onSavedCourse = (r: Tables<'game_players'>) =>
-    courseChanged ? { ...r, tee_box_id: null } : r;
+    leftCourseId ? { ...r, tee_box_id: null } : r;
   const priorById = new Map(priorRows.map((r) => [r.user_id, onSavedCourse(r)]));
   // What the database says this save wrote. The rollback touches nothing else: a
   // player may have signed up or withdrawn since the roster was read.
@@ -861,16 +881,19 @@ async function writeRosterPlan(
           .in('user_id', added),
       );
     }
+    if (leftCourseId) undo.push(clearTeesOfCourse(admin, gameId, leftCourseId));
+    const results = await Promise.all(undo);
     if (removed.length > 0) {
       // The rows as they were when they went, handicap and all. One that is
-      // there again by now is left as it is.
-      undo.push(
-        admin
+      // there again by now is left as it is. After the added rows are out, since
+      // the round may have no room for both.
+      results.push(
+        await admin
           .from('game_players')
           .upsert(removed.map(onSavedCourse), { onConflict: 'game_id,user_id', ignoreDuplicates: true }),
       );
     }
-    for (const { error } of await Promise.all(undo)) {
+    for (const { error } of results) {
       if (error) console.error('[updateGameInternal] roster rollback failed', error);
     }
     return { ok: false };
