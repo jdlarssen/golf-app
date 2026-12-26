@@ -294,6 +294,8 @@ describe('Profile', () => {
     fetchOwnProfileMock.mockRejectedValue(new Error('nett'));
     await act(async () => fireForeground());
     expect(screen.getByTestId('profile-hcp')).toHaveTextContent(new RegExp(formatHcpNb(15.2)));
+    // Kortet vises jo. «Fikk ikke tak i profilen din» ville vært feil under det.
+    expect(screen.queryByTestId('profile-load-error')).toBeNull();
   });
 
   it('feillinja går bort når nettet er tilbake', async () => {
