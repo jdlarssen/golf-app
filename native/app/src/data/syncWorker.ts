@@ -239,8 +239,12 @@ export async function drainQueue(reason = 'manuell'): Promise<DrainResult> {
           return 'edited-mid-flight' as const;
         }
 
-        // #3174: tallet på denne telefonen er lagret, så et eldre avslag er over.
-        if (reply !== 'server-wins') await deleteConflict(txn, item.scoreId);
+        // #3174: et slag ført på denne telefonen er lagret, så et eldre varsel om
+        // hullet er over. Er elementet borte fra køen, la hentingen inn tallet fra en
+        // annen telefon imens, og varselet om det er ikke lest.
+        if (reply !== 'server-wins' && (await listQueue(txn)).some((queued) => queued.id === item.id)) {
+          await deleteConflict(txn, item.scoreId);
+        }
 
         if (reply === 'applied' && row) {
           await putScore(txn, {
