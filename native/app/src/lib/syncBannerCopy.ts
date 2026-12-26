@@ -41,7 +41,9 @@ export const SYNC_BANNER_TEXT = {
   /** Slag serveren sier nei til for en medspiller (`lib/sync/refusedStrokes.ts`). */
   refusedPlayer: 'Du kan ikke lenger føre for {name}. Ikke sendt: {list}.',
   refusedPlayerHint: 'Gi tallene til den som fører for {name} nå.',
+  /** Spilleren er ikke i runden lenger, eller har ikke noe navn. */
   refusedUnknownPlayer: 'en medspiller',
+  refusedUnknownHint: 'Gi tallene til arrangøren.',
   refusedStrokes: '{strokes} på hull {hole}',
   /** `refusedPutts`, grenene `one` og `other` (`#` er antallet). */
   refusedPuttsOne: '# putt på hull {hole}',
@@ -100,10 +102,11 @@ export function refusedPlayerText(
   people: readonly SyncPerson[],
 ): { message: string; hint: string } {
   // Navnet settes inn som funksjon: et «$» i et navn er ikke et mønster.
-  const name = () => people.find((p) => p.userId === userId)?.name || SYNC_BANNER_TEXT.refusedUnknownPlayer;
+  const known = people.find((p) => p.userId === userId)?.name;
+  const name = () => known || SYNC_BANNER_TEXT.refusedUnknownPlayer;
   const list = formatNameList(strokes.map(refusedStrokeText));
   return {
     message: SYNC_BANNER_TEXT.refusedPlayer.replace('{list}', list).replace('{name}', name),
-    hint: SYNC_BANNER_TEXT.refusedPlayerHint.replace('{name}', name),
+    hint: known ? SYNC_BANNER_TEXT.refusedPlayerHint.replace('{name}', name) : SYNC_BANNER_TEXT.refusedUnknownHint,
   };
 }
