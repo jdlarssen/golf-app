@@ -21,7 +21,7 @@ import { clampGenderToTee } from '@/lib/games/clampGenderToTee';
 import { TEE_EMBED } from '@/lib/games/joinTeeGenders';
 import { teeAvailabilityOf } from '@/lib/games/teeChoice';
 import type { TeeBoxRatings } from '@/lib/games/teeRating';
-import { inBundle } from '@/lib/games/roundBundle';
+import { inBundle, readFailed } from '@/lib/games/roundBundle';
 
 /**
  * «Legg til gjest» på roster-cockpitene (#1009): creator-flaten
@@ -66,7 +66,8 @@ export async function addGuestToGame(
     redirect({ href: rosterErrorHref(detailPath, 'game_locked'), locale });
   }
   // #3174: as in `addExistingPlayerToGameCore`.
-  if (await inBundle(supabase, gameId, game)) redirect({ href: `${detailPath}?error=cup_roster_locked`, locale });
+  const bundled = await inBundle(supabase, gameId, game).catch(readFailed);
+  if (bundled !== false) redirect({ href: `${detailPath}?error=${bundled ? 'cup_roster_locked' : 'db_players'}`, locale });
 
   // Gjester teller som vanlige spillere mot format-capene (kontrakt-beslutning
   // 2) — samme tak og samme aktiv-telling som addExistingPlayerToGame (#2059).

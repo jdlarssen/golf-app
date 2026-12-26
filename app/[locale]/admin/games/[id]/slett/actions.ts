@@ -9,7 +9,7 @@ import { requireAdminOrCreator } from '@/lib/admin/auth';
 import { safeParsePrizes } from '@/lib/games/prizes';
 import { removeUnusedSponsorLogos } from '@/lib/games/sponsorLogoCleanup';
 import type { GameStatus } from '@/lib/games/status';
-import { matchIdsOn } from '@/lib/games/roundBundle';
+import { matchIdsOn, readFailed } from '@/lib/games/roundBundle';
 import { canCancelWithNotice } from '@/lib/games/gameCancellation';
 import { normalizeCancelMessage } from '@/lib/games/cancelMessage';
 import {
@@ -102,7 +102,8 @@ export async function deleteGame(formData: FormData) {
 
   // #3174: the matches on a cup round go with it, and their pages are cached too.
   // Also when the cup is gone. Service role: a match may be somebody else's.
-  const matchIds = await matchIdsOn(getAdminClient(), gameId);
+  const matchIds = await matchIdsOn(getAdminClient(), gameId).catch(readFailed);
+  if (!matchIds) redirect({ href: `${slettHref}?error=delete_failed`, locale });
 
   // Delete the game row. FK ON DELETE CASCADE handles game_players, scores and
   // invitations (0001). Cascade actions bypass child-table RLS, so a creator's
