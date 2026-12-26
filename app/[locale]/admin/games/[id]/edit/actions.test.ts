@@ -2358,7 +2358,7 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
   // «Splittet cup-dag»: the back nine reads the strokes of the front nine. A
   // new time, course, tee or player on the front nine alone splits the two.
   describe('#3174: a round other matches read', () => {
-    async function save({ rows = {}, ...stored }: { rows?: Record<number, object> } & Record<string, unknown>, matches: { id: string }[], form: Record<string, string> = {}, roster = BEST_BALL_IDS) {
+    async function save({ rows = {}, ...stored }: { rows?: Record<number, object> } & Record<string, unknown>, matches: { id: string }[] | null, form: Record<string, string> = {}, roster = BEST_BALL_IDS) {
       const { parseOsloDateTimeLocal } = await import('@/lib/games/gamePayload');
       supabaseMock = buildSupabaseMock([
         { data: { is_admin: true }, error: null }, // loadRole
@@ -2370,7 +2370,8 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
           error: null,
         },
         { data: roster.map((_, i) => ({ ...storedBestBallRow(i), ...rows[i] })), error: null },
-        ...(matches.length > 0 || 'expectRead' in stored ? [{ data: matches, error: null }] : []),
+        ...(matches === null ? [{ data: null, error: { message: 'timeout' } }] : []),
+        ...(matches && (matches.length > 0 || 'expectRead' in stored) ? [{ data: matches, error: null }] : []),
         { data: { id: 'game-1' }, error: null },
       ]);
       signIn('admin-1');
@@ -2390,6 +2391,13 @@ describe('updateGameInternal — lagrer bare endringene i rosteret (#2210)', () 
       await save(stored, [{ id: 'back-9' }], form, roster);
       expect(lastRedirect()).toBe('/admin/games/game-1?error=bundle_host_locked');
       expect(supabaseMock.__fromCalls.filter((c) => c.method === 'eq').map((c) => c.args)).toContainEqual(['source_game_id', 'game-1']);
+      expect(writes()).toEqual([]);
+    });
+
+    it('whether matches read it can not be read: says so, and writes nothing', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await save({ tee_box_id: 'tee-0' }, null);
+      expect(lastRedirect()).toBe('/admin/games/game-1?error=db_players');
       expect(writes()).toEqual([]);
     });
 

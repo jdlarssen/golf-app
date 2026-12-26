@@ -1402,7 +1402,9 @@ describe('startScheduledGameAction (#2207)', () => {
   it.each([
     ['scheduled', '/games/game-1?error=derived_match_locked', 0],
     ['active', '/games/game-1?status=started', 1],
+    [null, '/games/game-1?error=db_game', 0], // the read of the round failed
   ])('a match that reads a %s round lands on %s', async (roundStatus, url, starts) => {
+    if (!roundStatus) vi.spyOn(console, 'error').mockImplementation(() => {});
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true, name: 'Jørgen' }, error: null }, // requireAdminOrCreator
     ]);
@@ -1411,7 +1413,7 @@ describe('startScheduledGameAction (#2207)', () => {
     });
     adminSupabaseMock = buildSupabaseMock([
       { data: { source_game_id: 'card-1' }, error: null },
-      { data: { status: roundStatus }, error: null },
+      roundStatus ? { data: { status: roundStatus }, error: null } : { data: null, error: { message: 'timeout' } },
     ]);
     startScheduledGameMock.mockResolvedValue({ ok: true, started: true });
 
