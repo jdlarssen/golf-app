@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect, type ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearUnsavedChoices } from '@/lib/choices/unsavedChoices';
 import { fake, resetServer, server, writeSideAs } from '@/tests/sideClaimsServer';
 
 // #2283 (part D3) — Type B/C: the row and the sheet for closest to pin and
@@ -90,6 +91,7 @@ async function openSheet(id = ID) {
 
 beforeEach(() => {
   resetServer();
+  clearUnsavedChoices();
 });
 
 describe('SideContestEntry', () => {
@@ -432,5 +434,49 @@ describe('SideContestEntry', () => {
     }
     render(<WithLookup />);
     await waitFor(() => expect(subtitle()).toHaveTextContent('Kari'));
+  });
+
+  it('a save that fails after the sheet is closed: «Ikke lagret» on the row, and the error stands when the sheet opens again', async () => {
+    server.holdWrites = true;
+    await renderLoaded();
+    await click(ID);
+    await click(`${ID}-line-jonas`);
+    fireEvent.click(screen.getByRole('button', { name: 'Ferdig' }));
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+
+    expect(subtitle()).toHaveTextContent('Ikke lagret');
+    expect(screen.getByText('Meld inn')).toBeInTheDocument();
+    await click(ID);
+    expect(screen.getByRole('alert')).toHaveTextContent('Fikk ikke lagret. Sjekk nettet og prøv igjen.');
+
+    await click(`${ID}-line-jonas`);
+    await act(async () => server.heldWrites[1].release());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(subtitle()).not.toHaveTextContent('Ikke lagret');
+  });
+
+  it('a save that fails after the hole is left stands when the player comes back', async () => {
+    server.holdWrites = true;
+    const { unmount } = await renderLoaded();
+    await click(ID);
+    await click(`${ID}-line-jonas`);
+    unmount();
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+    await renderLoaded();
+    expect(subtitle()).toHaveTextContent('Ikke lagret');
+  });
+
+  it('with an answer from before, the row says what still counts, and a tap on that answer saves it with its distance', async () => {
+    writeSideAs('jonas', { category: 'closest_to_pin', holeNumber: 7, winnerUserId: 'jonas', distanceM: 2.5 });
+    server.holdWrites = true;
+    await renderLoaded();
+    await openSheet();
+    await click(`${ID}-line-marte`);
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+    expect(subtitle()).toHaveTextContent('Ikke lagret. Jonas · 2,5 m gjelder');
+    await click(`${ID}-line-jonas`);
+    expect(fake.recordSideClaim).toHaveBeenLastCalledWith(expect.objectContaining({ winnerUserId: 'jonas', distanceM: 2.5 }));
+    await act(async () => server.heldWrites[1].release());
+    expect(subtitle().textContent).toBe('Jonas · 2,5 m');
   });
 });

@@ -140,6 +140,7 @@ export function ContestRow({
   title,
   subtitle,
   state,
+  unsaved = false,
   onPress,
   testId,
 }: {
@@ -148,6 +149,8 @@ export function ContestRow({
   /** The answer, the points line, or the explanation when the row is locked. */
   subtitle: string;
   state: ContestRowState;
+  /** The last tap was not saved. When the flight has an answer, the row says what still counts. */
+  unsaved?: boolean;
   onPress: () => void;
   testId: string;
 }) {
@@ -178,7 +181,16 @@ export function ContestRow({
           className={`truncate text-[13px] leading-[17px] tabular-nums ${subtitleColor}`}
           data-testid={`${testId}-subtitle`}
         >
-          {subtitle}
+          {unsaved ? (
+            <>
+              <span className="font-semibold text-danger">
+                {state === 'answered' ? `${text.rowNotSaved}. ` : text.rowNotSaved}
+              </span>
+              {state === 'answered' && text.answerStands(subtitle)}
+            </>
+          ) : (
+            subtitle
+          )}
         </span>
       </span>
       {state === 'report' ? (

@@ -17,6 +17,8 @@
 // The press-hold rule is `SideContestEntry`'s, kept per player here: a save on
 // one ball never makes an old tap on another ball count again.
 import { useEffect, useRef, useState } from 'react';
+import { useUnsavedChoices } from '@/hooks/useUnsavedChoices';
+import { startChoiceSave, unsavedError } from '@/lib/choices/unsavedChoices';
 import type { GirClaim, SideClaimWriteResult } from '@/lib/games/sideClaims';
 import type { HoleContest } from '@/lib/games/sideContest';
 import { recordGirClaims } from './sideClaimActions';
@@ -87,7 +89,8 @@ export function GirContestEntry({
   const text = useSideContestText();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<ReadonlyMap<string, Pending>>(new Map());
-  const [error, setError] = useState<string | null>(null);
+  // The error lives outside the card, so it stands when the sheet is closed or the hole is left.
+  const error = unsavedError(useUnsavedChoices(), gameId, holeNumber, (key) => key.startsWith('gir:'));
 
   const alive = useRef(true);
   useEffect(() => {
@@ -157,7 +160,12 @@ export function GirContestEntry({
       for (const userId of userIds) next.set(userId, { hit, save: mySave, holdUntil: null });
       return next;
     });
-    setError(null);
+    const unsaved = startChoiceSave({
+      gameId,
+      holeNumber,
+      keys: userIds.map((userId) => `gir:${userId}`),
+      what: text.title('gir'),
+    });
     chain.current = chain.current.then(async () => {
       let result: SideClaimWriteResult;
       try {
@@ -166,6 +174,8 @@ export function GirContestEntry({
         // A server action rejects when the network is gone. The chain must go on.
         result = { ok: false, error: 'db_error' };
       }
+      if (result.ok) unsaved.saved();
+      else unsaved.failed(text.describeFailure(result.error, contest));
       if (!alive.current) return;
       if (result.ok) {
         // Saved: the taps stand until a read that starts now or later has answered.
@@ -178,12 +188,9 @@ export function GirContestEntry({
           }
           return next;
         });
-        // The last tap is saved: an error from an earlier tap no longer applies.
-        if (mySave === latest.current) setError(null);
         await refresh();
         return;
       }
-      setError(text.describeFailure(result.error, contest));
       // The ball snaps back to what the server has, if nobody has tapped it since.
       setPending((prev) => {
         const next = new Map(prev);
@@ -199,7 +206,7 @@ export function GirContestEntry({
   };
 
   const noneHit = () => {
-    if (!online || !loaded || allMissed) return;
+    if (!online || !loaded || (allMissed && error === null)) return;
     save(
       balls.flatMap((ball) => ball.userIds),
       false,
@@ -207,7 +214,6 @@ export function GirContestEntry({
   };
 
   const openSheet = () => {
-    setError(null);
     setOpen(true);
     void refresh();
   };
@@ -221,6 +227,7 @@ export function GirContestEntry({
         title={text.title('gir')}
         subtitle={subtitle}
         state={rowState}
+        unsaved={error !== null}
         onPress={openSheet}
         testId="side-contest-gir"
       />

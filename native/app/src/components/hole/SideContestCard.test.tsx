@@ -12,6 +12,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { useEffect, type ComponentProps } from 'react';
 import { StyleSheet } from 'react-native';
 import { resetServer, server, sideClaimsModule, writeSideAs } from '../../test/sideClaimsServer';
+import { clearUnsavedChoices } from '../../../../../lib/choices/unsavedChoices';
 import { useSideClaims } from '../../lib/useSideClaims';
 import { PALETTES } from '../../theme';
 import { SideContestCard } from './SideContestCard';
@@ -83,6 +84,7 @@ async function openSheet(id = ID) {
 
 beforeEach(() => {
   resetServer();
+  clearUnsavedChoices();
   jest.clearAllMocks();
 });
 
@@ -300,5 +302,64 @@ describe('SideContestCard', () => {
     await fireEvent.press(screen.getByTestId('side-contest-longest_drive-line-tore'));
     expect(screen.queryByTestId('side-contest-longest_drive-distance')).toBeNull();
     expect(screen.getByText('Ingen på fairway')).toBeTruthy();
+  });
+
+  it('feiler lagringen etter at arket er lukket: «Ikke lagret» på raden, og feilen står når arket åpnes igjen', async () => {
+    server.holdWrites = true;
+    await renderLoaded();
+    await openSheet();
+    await fireEvent.press(screen.getByTestId(`${ID}-line-jonas`));
+    await fireEvent.press(screen.getByTestId(`${ID}-sheet-close`));
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+
+    expect(screen.getByTestId(`${ID}-subtitle`)).toHaveTextContent('Ikke lagret');
+    expect(screen.getByTestId(ID).props.accessibilityLabel).toContain('Ikke lagret');
+    expect(screen.getByText('Meld inn')).toBeTruthy();
+    await openSheet();
+    expect(screen.getByTestId(`${ID}-sheet-notice`)).toHaveTextContent('Fikk ikke lagret. Sjekk nettet og prøv igjen.');
+
+    // Et nytt trykk som går gjennom, tar bort begge.
+    await fireEvent.press(screen.getByTestId(`${ID}-line-jonas`));
+    await act(async () => server.heldWrites[1].release());
+    expect(screen.queryByTestId(`${ID}-sheet-notice`)).toBeNull();
+    expect(screen.getByTestId(`${ID}-subtitle`)).not.toHaveTextContent('Ikke lagret');
+  });
+
+  it('feiler lagringen etter at hullet er forlatt, står feilen når spilleren kommer tilbake', async () => {
+    server.holdWrites = true;
+    const view = await renderLoaded();
+    await openSheet();
+    await fireEvent.press(screen.getByTestId(`${ID}-line-jonas`));
+    await view.unmount();
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+    await renderLoaded();
+    expect(screen.getByTestId(`${ID}-subtitle`)).toHaveTextContent('Ikke lagret');
+  });
+
+  it('har flighten et svar fra før, står det hva som gjelder, og et trykk på det svaret lagrer det med avstanden', async () => {
+    writeSideAs('jonas', { category: 'closest_to_pin', holeNumber: 7, winnerUserId: 'jonas', distanceM: 2.5 });
+    server.holdWrites = true;
+    await renderLoaded();
+    await openSheet();
+    await fireEvent.press(screen.getByTestId(`${ID}-line-marte`));
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+    expect(screen.getByTestId(`${ID}-subtitle`)).toHaveTextContent('Ikke lagret. Jonas · 2,5 m gjelder');
+
+    await fireEvent.press(screen.getByTestId(`${ID}-line-jonas`));
+    expect(record).toHaveBeenLastCalledWith(expect.objectContaining({ winnerUserId: 'jonas', distanceM: 2.5 }));
+    await act(async () => server.heldWrites[1].release());
+    expect(screen.getByTestId(`${ID}-subtitle`)).toHaveTextContent('Jonas · 2,5 m');
+    expect(screen.queryByTestId(`${ID}-sheet-notice`)).toBeNull();
+  });
+
+  it('uten nett sier raden fortsatt «Ikke lagret»', async () => {
+    server.holdWrites = true;
+    const view = await renderLoaded();
+    await openSheet();
+    await fireEvent.press(screen.getByTestId(`${ID}-line-jonas`));
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+    await view.rerender(<Harness online={false} />);
+    expect(screen.getByTestId(`${ID}-subtitle`)).toHaveTextContent('Ikke lagret');
+    expect(screen.getByTestId(ID).props.accessibilityState).toEqual({ disabled: true });
   });
 });

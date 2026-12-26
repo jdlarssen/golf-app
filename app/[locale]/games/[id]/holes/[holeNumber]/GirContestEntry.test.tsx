@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect, type ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearUnsavedChoices } from '@/lib/choices/unsavedChoices';
 import { fake, resetServer, server, writeGirAs } from '@/tests/sideClaimsServer';
 
 // #2283 (part D3) — Type B/C: the GIR row and sheet in a cup. Each ball is a
@@ -87,6 +88,7 @@ async function renderLoaded(props: HarnessProps = {}) {
 
 beforeEach(() => {
   resetServer();
+  clearUnsavedChoices();
 });
 
 describe('GirContestEntry', () => {
@@ -194,6 +196,9 @@ describe('GirContestEntry', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Fikk ikke lagret. Sjekk nettet og prøv igjen.');
     await click(`${ID}-line-marte`);
     expect(pressed('marte')).toBe('true');
+    // Kari's ball is still not saved: the error stands until it is.
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    await click(`${ID}-line-kari`);
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -315,5 +320,35 @@ describe('GirContestEntry', () => {
     await renderLoaded();
     expect(subtitle()).toHaveTextContent('Fikk ikke hentet. Prøver igjen.');
     expect(screen.getByTestId(ID)).toBeDisabled();
+  });
+
+  it('a save that fails after the sheet is closed: «Ikke lagret» on the row, and the error stands when the sheet opens again', async () => {
+    server.holdWrites = true;
+    await renderLoaded();
+    await click(ID);
+    await click(`${ID}-line-marte`);
+    fireEvent.click(screen.getByRole('button', { name: 'Ferdig' }));
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+
+    expect(subtitle()).toHaveTextContent('Ikke lagret');
+    expect(screen.getByText('Meld inn')).toBeInTheDocument();
+    await click(ID);
+    expect(screen.getByRole('alert')).toHaveTextContent('Fikk ikke lagret. Sjekk nettet og prøv igjen.');
+
+    await click(`${ID}-line-marte`);
+    await act(async () => server.heldWrites[1].release());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(subtitle()).not.toHaveTextContent('Ikke lagret');
+  });
+
+  it('a save that fails after the hole is left stands when the player comes back', async () => {
+    server.holdWrites = true;
+    const { unmount } = await renderLoaded();
+    await click(ID);
+    await click(`${ID}-line-marte`);
+    unmount();
+    await act(async () => server.heldWrites[0].release({ ok: false, error: 'db_error' }));
+    await renderLoaded();
+    expect(subtitle()).toHaveTextContent('Ikke lagret');
   });
 });

@@ -108,6 +108,7 @@ import { submitCard } from '../data/submitCard';
 import { fetchMarkerOptions } from '../data/marker';
 import { KEYBOARD_SCROLL_PROPS } from '../components/KeyboardInset';
 import { MarkerPicker } from '../components/MarkerPicker';
+import { UnsavedChoiceNotice } from '../components/UnsavedChoiceNotice';
 import type { MarkerOptionsResponse } from '../../../../lib/league/appLeagueView';
 import { drainQueue } from '../data/syncWorker';
 import { describeSubmitFailure } from '../lib/actionFeedback';
@@ -503,9 +504,9 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
     barGeometry.current.submitTop = event.nativeEvent.layout.y;
     updateBar();
   };
-  const openHole = (holeNumber: number) =>
+  const openHole = (holeNumber: number, holeGameId = gameId) =>
     openOrReturn(navigation, 'Hole', {
-      gameId,
+      gameId: holeGameId,
       holeNumber,
       ...bundleHoleHeader(bundle),
     });
@@ -816,6 +817,11 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       >
         {/* Et avvist slag forsvinner fra kortet. Her står hvorfor (#3174). */}
         <SyncBanner gameId={gameId} />
+        <UnsavedChoiceNotice
+          gameId={gameId}
+          siblingGameId={bundle.segmentSibling?.gameId}
+          onOpenHole={openHole}
+        />
         {teamMode ? (
           <HeaderKicker navigation={navigation} kicker={teamScorecardKicker(myTeamCard?.label)} />
         ) : null}

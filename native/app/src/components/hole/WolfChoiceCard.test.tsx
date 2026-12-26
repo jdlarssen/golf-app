@@ -12,6 +12,7 @@
 //
 // Selve tilstanden er `wolfHoleState`s, og den er dekket i `lib/wolfHole.test.ts`.
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { clearUnsavedChoices } from '../../../../../lib/choices/unsavedChoices';
 import { setWolfChoice } from '../../data/choices';
 import { WOLF_FLOW_HINT, WOLF_FLOW_STEPS, type WolfHoleState } from '../../lib/wolfHole';
 import { WolfChoiceCard } from './WolfChoiceCard';
@@ -37,6 +38,7 @@ const IM_WOLF: WolfHoleState = {
     { userId: 'p4', name: 'Ola Olsen', standing: null, accessibilityLabel: 'Partner: Ola Olsen' },
   ],
   showChoiceUi: true,
+  canChange: false,
   stake: 1,
   payout: { partnerEach: 2, lone: 4, blind: 6 },
   choiceTexts: {
@@ -46,6 +48,8 @@ const IM_WOLF: WolfHoleState = {
     stakeLine: null,
   },
 };
+
+beforeEach(() => clearUnsavedChoices());
 
 describe('WolfChoiceCard', () => {
   it('skriver wolfens valg, holder knappene åpne ved feil, og gir andre bare badgen', async () => {
@@ -198,5 +202,69 @@ describe('WolfChoiceCard', () => {
     expect(screen.getByTestId('wolf-partner-p2').props.accessibilityLabel).toBe(
       'Partner: Ada Aas, 1. plass, 14 poeng',
     );
+  });
+
+  const BLIND: WolfHoleState = {
+    ...IM_WOLF,
+    choice: { holeNumber: 7, wolfUserId: 'p1', choice: 'blind', partnerUserId: null },
+    badgeText: 'Wolf: Per Persen (Blind Wolf — 6 poeng)',
+    showChoiceUi: false,
+    canChange: true,
+  };
+  const card = (state: WolfHoleState, onSaved = async () => undefined) => (
+    <WolfChoiceCard gameId="game-1" holeNumber={7} state={state} onSaved={onSaved} />
+  );
+
+  // Trykket ulven feil, var valget låst i appen, selv om basen tar imot et nytt.
+  it('et lagret Blind Wolf kan endres: samme knapper, valget merket, og knappene lukkes når det nye er lagret', async () => {
+    setWolfChoiceMock.mockClear();
+    const onSaved = jest.fn(async () => undefined);
+    await render(card(BLIND, onSaved));
+    expect(screen.queryByTestId('wolf-choices')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('wolf-change'));
+    expect(screen.getByTestId('wolf-blind').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('wolf-lone').props.accessibilityState).toMatchObject({ selected: false });
+    expect(screen.getByText('Valgt nå')).toBeTruthy();
+    // Gangen i hullet er over; den skal ikke stå her.
+    expect(screen.queryByTestId('wolf-flow-steps')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('wolf-partner-p2'));
+    expect(setWolfChoiceMock).toHaveBeenCalledWith({
+      gameId: 'game-1',
+      holeNumber: 7,
+      wolfUserId: 'p1',
+      choice: 'partner',
+      partnerUserId: 'p2',
+    });
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('wolf-choices')).toBeNull();
+  });
+
+  it('«Behold valget» lukker uten å lagre', async () => {
+    setWolfChoiceMock.mockClear();
+    await render(card(BLIND));
+    await fireEvent.press(screen.getByTestId('wolf-change'));
+    await fireEvent.press(screen.getByTestId('wolf-keep'));
+    expect(screen.queryByTestId('wolf-choices')).toBeNull();
+    expect(setWolfChoiceMock).not.toHaveBeenCalled();
+  });
+
+  it('feiler endringen, står knappene og feilen, og feilen står når hullet åpnes igjen', async () => {
+    setWolfChoiceMock.mockResolvedValueOnce({ ok: false, error: 'db_error' });
+    const view = await render(card(BLIND));
+    await fireEvent.press(screen.getByTestId('wolf-change'));
+    await fireEvent.press(screen.getByTestId('wolf-lone'));
+    expect(screen.getByTestId('wolf-choices')).toBeTruthy();
+    expect(screen.getByTestId('wolf-error')).toBeTruthy();
+    await view.unmount();
+    await render(card(BLIND));
+    expect(screen.getByTestId('wolf-error')).toBeTruthy();
+  });
+
+  it('en medspiller ser ikke «Endre valget»', async () => {
+    await render(card({ ...BLIND, iAmWolf: false, canChange: false }));
+    expect(screen.getByTestId('wolf-badge')).toBeTruthy();
+    expect(screen.queryByTestId('wolf-change')).toBeNull();
   });
 });
