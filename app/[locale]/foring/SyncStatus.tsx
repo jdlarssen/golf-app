@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { StoredLink } from '@/lib/scoringLink/storedLink';
 
 /**
@@ -9,7 +9,9 @@ import type { StoredLink } from '@/lib/scoringLink/storedLink';
  */
 export function SyncStatus({ stored, lost }: { stored: StoredLink; lost: boolean }) {
   const t = useTranslations('scoringLink');
+  const locale = useLocale();
   const count = stored.waiting.length;
+  const replaced = [...new Set(stored.replaced?.map((slot) => slot.hole))].sort((a, b) => a - b);
   return (
     <div role="status">
       {stored.notSaved > 0 && (
@@ -21,6 +23,13 @@ export function SyncStatus({ stored, lost }: { stored: StoredLink; lost: boolean
         stored.notSaved === 0 && (
           <p className="text-sm text-muted">{count > 0 ? t('sending') : t('allSent')}</p>
         )
+      )}
+      {replaced.length > 0 && (
+        <p className="mt-2 text-sm text-text">
+          {t('replaced', {
+            holes: new Intl.ListFormat(locale === 'en' ? 'en' : 'nb', { type: 'conjunction' }).format(replaced.map(String)),
+          })}
+        </p>
       )}
     </div>
   );
