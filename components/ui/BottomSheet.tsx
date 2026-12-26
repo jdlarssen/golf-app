@@ -30,6 +30,7 @@ export function BottomSheet({
   onClose,
   doneLabel,
   closeLabel,
+  describedBy,
   children,
 }: {
   open: boolean;
@@ -41,6 +42,8 @@ export function BottomSheet({
   doneLabel?: string;
   /** `aria-label` of the ✕: «Lukk». */
   closeLabel: string;
+  /** The id of the text a screen reader reads with the title. */
+  describedBy?: string;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -80,6 +83,7 @@ export function BottomSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={describedBy}
         onClick={(e) => e.stopPropagation()}
       >
         <span aria-hidden className="h-[5px] w-10 shrink-0 self-center rounded-full bg-border" />
