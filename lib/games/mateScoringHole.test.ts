@@ -28,6 +28,10 @@ describe('openMates', () => {
   it('nobody left to keep score for', () => {
     expect(openMates('stableford', [me, player('b', { submitted_at: AT })], me)).toEqual([]);
   });
+
+  it('I delivered before I withdrew: the one who has delivered keeps no more score', () => {
+    expect(openMates('stableford', [me, player('a')], { ...me, submitted_at: AT })).toEqual([]);
+  });
 });
 
 describe('mateScoringHole', () => {
@@ -53,6 +57,20 @@ describe('mateScoringHole', () => {
         holes,
       }),
     ).toBe(7);
+  });
+
+  it('a round card: on an own-ball hole my teammate’s stroke is not the row owner’s', () => {
+    const owner = player('a', { team_number: 1 });
+    const mate = player('b', { team_number: 1 });
+    expect(
+      mateScoringHole({
+        mates: [owner, mate],
+        players: [me, owner, mate],
+        cardMode: { mode: 'solo_strokeplay', teamBall: [{ from: 10, to: 18, format: 'greensome_matchplay' }] },
+        rows: [...rows('a', [1, 2]), ...rows('b', [1, 2, 3])],
+        holes: Array.from({ length: 18 }, (_, i) => i + 1),
+      }),
+    ).toBe(3);
   });
 
   it('the first hole when every hole is filled', () => {

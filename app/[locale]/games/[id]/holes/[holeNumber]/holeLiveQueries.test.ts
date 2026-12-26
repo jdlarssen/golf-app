@@ -5,14 +5,15 @@ import { renderHook } from '@testing-library/react';
 // useLiveQuery exactly once, so a plain mockReturnValue stands in for the
 // Dexie read — no call counter. HoleClient.test.tsx mocks these hooks by name
 // and only tests how the page reacts to what they return.
-const { equals, notices, queue } = vi.hoisted(() => {
+const { equals, notices, queue, teeShots, viewer } = vi.hoisted(() => {
   const notices = vi.fn();
-  return { notices, queue: vi.fn(), equals: vi.fn(() => ({ toArray: notices })) };
+  return { notices, queue: vi.fn(), teeShots: vi.fn(async () => []), viewer: vi.fn(), equals: vi.fn(() => ({ toArray: notices })) };
 });
 vi.mock('@/lib/sync/db', async (original) => ({
   ...(await original<typeof import('@/lib/sync/db')>()),
-  localDb: { conflicts: { where: () => ({ equals }) }, syncQueue: { toArray: queue } },
+  localDb: { conflicts: { where: () => ({ equals }) }, syncQueue: { toArray: queue }, teeShotQueue: { toArray: teeShots } },
 }));
+vi.mock('@/lib/sync/currentUser', () => ({ currentDeviceUserId: viewer }));
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
 }));
@@ -161,20 +162,26 @@ describe('useSiblingScoredHoles', () => {
 });
 
 describe('usePendingSyncCount', () => {
-  it('counts only this round’s queue items (#1370)', () => {
-    // The Dexie queue is global. Before #1370 a stroke left over from another
-    // round lit this round's «waiting for network» line.
-    const item = (scoreId: string) => ({
-      id: scoreId,
-      scoreId,
-      attemptCount: 1,
-      lastError: null,
-      createdAt: '2026-08-14T10:00:00.000Z',
-      abandonedAt: null,
-    });
-    liveQuery.mockReturnValue([item('g2:u1:5'), item('g1:u1:3')]);
-    const { result } = renderHook(() => usePendingSyncCount('g1'));
-    expect(result.current).toBe(1);
+  const item = (scoreId: string, lastError: string | null = null) => ({
+    id: scoreId,
+    scoreId,
+    attemptCount: 1,
+    lastError,
+    createdAt: '2026-08-14T10:00:00.000Z',
+    abandonedAt: null,
+  });
+
+  it.each([
+    // The Dexie queue is global (#1370).
+    ['only this round’s items', 'me', [item('g2:me:5'), item('g1:me:3')], { waiting: 1, refused: 0 }],
+    // Waiting does not send a refused stroke.
+    ['a refused stroke apart from one that waits', 'me', [item('g1:ola:5', REFUSED_WRITE_ERROR), item('g1:kari:5')], { waiting: 1, refused: 1 }],
+    ['nobody signed in: a lost session is no refusal', null, [item('g1:ola:5', REFUSED_WRITE_ERROR)], { waiting: 1, refused: 0 }],
+  ])('%s', async (_label, viewerId, items, expected) => {
+    queue.mockResolvedValue(items);
+    viewer.mockResolvedValue(viewerId);
+    renderHook(() => usePendingSyncCount('g1'));
+    await expect(liveQuery.mock.calls[0]![0]()).resolves.toEqual(expected);
   });
 });
 

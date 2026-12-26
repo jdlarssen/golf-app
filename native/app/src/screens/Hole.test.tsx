@@ -777,6 +777,18 @@ describe('Hole', () => {
     expect(screen.queryByText('Lever scorekort')).toBeNull();
   });
 
+  it('hele siden min er trukket: motstanderne har fortsatt ett kort for den felles ballen', async () => {
+    mockState.bundle = {
+      ...mockTeamBundle,
+      players: mockTeamBundle.players.map((p) =>
+        p.teamNumber === 1 ? { ...p, withdrawnAt: '2026-08-30T09:30:00.000Z' } : p,
+      ),
+    };
+    await renderHole(5);
+    await waitFor(() => expect(screen.getByTestId('flight-row-rival-a')).toBeTruthy());
+    expect(screen.queryByTestId('flight-row-rival-b')).toBeNull();
+  });
+
   // #2752: delt cup-dag. Reglene er `segmentRound.test.ts` sine; her låses at
   // skjermen følger dem og aldri fører på et hull utenfor spillet.
   describe('delt cup-dag', () => {
