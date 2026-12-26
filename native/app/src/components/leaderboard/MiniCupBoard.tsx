@@ -1,0 +1,223 @@
+// #3199 (tegningene «Stillingen» og «Resultatet»): de fire matchene i en
+// minicup. Underveis står de alene, med finalene øverst når de er i gang.
+// Ferdig står plassene 1–4 på den mørke flaten først, og bare vinneren er gull.
+// Ordene kommer ferdige fra `lib/leaderboard/miniCupText.ts`.
+import { StyleSheet, Text, View } from 'react-native';
+import {
+  miniCupBoard,
+  miniCupResultSections,
+  type MiniCupMatchRow,
+  type MiniCupSection,
+  type MiniCupTextOptions,
+} from '../../../../../lib/leaderboard/miniCupText';
+import { CHAMP } from '../../../../../lib/og/palette';
+import type { MiniCupPlayerLine, MiniCupResult } from '../../../../../lib/scoring/modes/miniCup';
+import { MINI_CUP_TEXT, miniCupT } from '../../lib/miniCupCopy';
+import { openRoundCardLabel } from '../../lib/roundCardCopy';
+import { useStackedText } from '../../lib/useStackedText';
+import { FONTS, fraunces, interLine, useTheme } from '../../theme';
+import { CardRow } from './CardRow';
+import { RESULT_TEXT_CAP } from './resultTextCap';
+
+/** Plasskolonnen i tegningen, med 6 pt til navnet. */
+const PLACE_W = 40;
+/** Plassen er ikke avgjort: kampen om den ble aldri ferdig. */
+const NO_PLACE = '–';
+
+/** Stillingen mens runden går. Overskriften «Stillingen» står på skjermen. */
+export function MiniCupLive({ result, text }: { result: MiniCupResult; text: MiniCupTextOptions }) {
+  const { colors } = useTheme();
+  const board = miniCupBoard(result, text);
+  return (
+    <View testID="mini-cup-board">
+      <Text style={[styles.after, { color: colors.muted }]} testID="mini-cup-after">
+        {board.after}
+      </Text>
+      <Sections sections={board.sections} />
+    </View>
+  );
+}
+
+/** Resultatet under toppen: plass 1–4, så de to finalene og de to semifinalene. */
+export function MiniCupFinished({
+  result,
+  text,
+  viewerUserId,
+  onOpenCard,
+}: {
+  result: MiniCupResult;
+  text: MiniCupTextOptions;
+  viewerUserId: string | null;
+  /** #3113: raden åpner kortet til spilleren. */
+  onOpenCard?: (userId: string) => void;
+}) {
+  const { colors, scheme } = useTheme();
+  const head = [styles.headText, { color: colors.onStrong }];
+  return (
+    <View testID="mini-cup-result">
+      <View
+        style={[
+          styles.slab,
+          { backgroundColor: colors.boardSlab },
+          scheme === 'dark' && { borderWidth: 1, borderColor: colors.boardSlabBorder },
+        ]}
+        testID="leaderboard-table"
+      >
+        <View style={styles.row} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[head, styles.headPlace]}>
+            {MINI_CUP_TEXT.place}
+          </Text>
+          <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[head, styles.headPlayer]}>
+            {MINI_CUP_TEXT.player}
+          </Text>
+        </View>
+        {result.players.map((player) => (
+          <PlaceRow
+            key={player.userId}
+            player={player}
+            name={text.nameOf(player.userId)}
+            you={player.userId === viewerUserId}
+            onOpenCard={onOpenCard}
+          />
+        ))}
+      </View>
+      <View style={styles.matches}>
+        <Sections sections={miniCupResultSections(result, text)} />
+      </View>
+    </View>
+  );
+}
+
+function PlaceRow({
+  player,
+  name,
+  you,
+  onOpenCard,
+}: {
+  player: MiniCupPlayerLine;
+  name: string;
+  you: boolean;
+  onOpenCard?: (userId: string) => void;
+}) {
+  const { colors } = useTheme();
+  const winner = player.rank === 1;
+  const cell = [
+    styles.cell,
+    { backgroundColor: colors.surface },
+    winner && [styles.cellWinner, { borderColor: CHAMP }],
+  ];
+  const ink = { color: colors.text };
+  const place = player.rank === null ? NO_PLACE : String(player.rank);
+  return (
+    <CardRow
+      onPress={onOpenCard ? () => onOpenCard(player.userId) : undefined}
+      hint={openRoundCardLabel(name)}
+      label={[
+        player.rank === null ? miniCupT('notDecided') : `${MINI_CUP_TEXT.place} ${place}`,
+        name,
+        you ? MINI_CUP_TEXT.you : null,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      style={styles.row}
+      testID={`mini-cup-place-${player.userId}`}
+    >
+      <View style={[cell, styles.placeCell]}>
+        <Text maxFontSizeMultiplier={RESULT_TEXT_CAP} style={[styles.place, ink]}>
+          {place}
+        </Text>
+      </View>
+      <View style={[cell, styles.nameCell]}>
+        <Text style={[winner ? styles.winnerName : styles.name, styles.shrink, ink]} numberOfLines={1}>
+          {name}
+        </Text>
+        {you ? <Text style={[styles.you, { color: colors.primary }]}>{MINI_CUP_TEXT.you}</Text> : null}
+      </View>
+    </CardRow>
+  );
+}
+
+function Sections({ sections }: { sections: MiniCupSection[] }) {
+  const { colors } = useTheme();
+  return sections.map((section) => (
+    <View key={section.id} testID={`mini-cup-section-${section.id}`}>
+      <Text accessibilityRole="header" style={[styles.section, { color: colors.muted }]}>
+        {section.title}
+      </Text>
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {section.note ? (
+          <View style={styles.match}>
+            <Text style={[styles.why, { color: colors.muted }]}>{section.note}</Text>
+          </View>
+        ) : null}
+        {section.rows.map((row, index) => (
+          <MatchRow key={row.id} row={row} first={index === 0} />
+        ))}
+      </View>
+    </View>
+  ));
+}
+
+function MatchRow({ row, first }: { row: MiniCupMatchRow; first: boolean }) {
+  const { colors } = useTheme();
+  // Med stor tekst går tallet ned på egen linje, så navnene ikke brytes i ordet.
+  const stacked = useStackedText();
+  const [a, b] = row.sides;
+  const name = (side: MiniCupMatchRow['sides'][number]) => (
+    <Text style={side.won ? styles.won : null}>{side.name}</Text>
+  );
+  return (
+    <View
+      accessible
+      accessibilityLabel={row.label}
+      style={[styles.match, first ? null : { borderTopWidth: 1, borderTopColor: colors.divider }]}
+      testID={`mini-cup-match-${row.id}`}
+    >
+      <View style={[styles.matchTop, stacked && styles.matchTopStacked]}>
+        <Text style={[styles.who, stacked ? null : styles.grow, { color: colors.text }]}>
+          {name(a)}
+          <Text style={[styles.versus, { color: colors.muted }]}>{` ${MINI_CUP_TEXT.versusWord} `}</Text>
+          {name(b)}
+        </Text>
+        {row.result ? <Text style={[styles.result, { color: colors.primary }]}>{row.result}</Text> : null}
+      </View>
+      {row.why ? <Text style={[styles.why, { color: colors.muted }]}>{row.why}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  after: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sans, marginTop: 4 },
+  section: {
+    ...interLine(12, 16, { multiline: true }),
+    fontFamily: FONTS.sansSemiBold,
+    marginTop: 18,
+    marginBottom: 6,
+  },
+  card: { borderWidth: 1, borderRadius: 14 },
+  match: { minHeight: 56, paddingVertical: 8, paddingHorizontal: 12, gap: 2, justifyContent: 'center' },
+  matchTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  matchTopStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
+  grow: { flex: 1 },
+  shrink: { flexShrink: 1 },
+  who: { ...interLine(15, 20, { multiline: true }), fontFamily: FONTS.sans },
+  won: { fontFamily: FONTS.sansSemiBold },
+  versus: { fontSize: 12 },
+  result: { ...fraunces(500, 17, 24) },
+  why: { ...interLine(13, 18, { multiline: true }), fontFamily: FONTS.sans },
+  // Flaten går 10 pt opp i båndet; `ResultHero` trekker den.
+  slab: { marginHorizontal: 10, borderRadius: 18, padding: 10, gap: 6 },
+  row: { flexDirection: 'row', alignItems: 'stretch', gap: 6 },
+  headText: { ...interLine(12, 16), fontFamily: FONTS.sansSemiBold },
+  headPlace: { width: PLACE_W, textAlign: 'center' },
+  headPlayer: { flex: 1, paddingLeft: 4 },
+  cell: { borderRadius: 7, minHeight: 44, justifyContent: 'center' },
+  cellWinner: { minHeight: 50, borderWidth: 1.5 },
+  placeCell: { width: PLACE_W, alignItems: 'center' },
+  nameCell: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 8, paddingHorizontal: 12 },
+  place: { ...fraunces(500, 22, 28) },
+  name: { ...interLine(15, 20), fontFamily: FONTS.sansSemiBold },
+  winnerName: { ...fraunces(500, 18, 24) },
+  you: { ...interLine(13, 20), fontFamily: FONTS.sansSemiBold },
+  matches: { paddingTop: 4, paddingHorizontal: 16 },
+});
