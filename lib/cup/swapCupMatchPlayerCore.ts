@@ -43,6 +43,7 @@ type SwapPlan = {
   allCupGameIds: string[];
   teeGender: TeeGender;
   numbering: Numbering | null;
+  cupHasStarted: boolean;
 };
 
 /**
@@ -224,16 +225,19 @@ async function planCupMatchSwap(
     (cupGames ?? []).filter((g) => g.is_round_card).map((g) => [g.id, roundGroupNumber(g.tournament_match_label)]),
   );
 
-  const capError = await checkSwapParticipantCap(admin, {
-    tournamentId,
-    gameId,
-    groupId,
-    actorIsAdmin,
-    outUserId,
-    inUserId,
-    allCupGameIds,
-    writtenGameIds: validation.gameIds,
-  });
+  const cupHasStarted = tapped.tournaments?.status !== 'draft';
+  const capError = cupHasStarted
+    ? null
+    : await checkSwapParticipantCap(admin, {
+        tournamentId,
+        gameId,
+        groupId,
+        actorIsAdmin,
+        outUserId,
+        inUserId,
+        allCupGameIds,
+        writtenGameIds: validation.gameIds,
+      });
   if (capError) return capError;
 
   return {
@@ -245,9 +249,10 @@ async function planCupMatchSwap(
     // utkast. Etter start skrives de ikke: laget ville bundet en reserve som går ut
     // igjen. En match ved siden av runden er ingen gruppe.
     numbering:
-      tapped.tournaments?.status === 'draft' && (cards.size === 0 || cards.has(root))
+      !cupHasStarted && (cards.size === 0 || cards.has(root))
         ? { cards, group: cards.get(root) ?? null }
         : null,
+    cupHasStarted,
     teeGender: cupTeeGender(inProfile, tapped.tee_boxes ? teeRatingsFrom(tapped.tee_boxes) : null),
   };
 }
@@ -348,9 +353,10 @@ async function syncParticipantsAfterSwap(
     /** Laget til den som gikk ut. */
     team: number | null;
     numbering: Numbering | null;
+    cupHasStarted: boolean;
   },
 ): Promise<void> {
-  const { tournamentId, gameId, allCupGameIds, outUserId, inUserId, team, numbering } = args;
+  const { tournamentId, gameId, allCupGameIds, outUserId, inUserId, team, numbering, cupHasStarted } = args;
   const logFailure = (error: unknown) =>
     console.error('[cup] swapCupMatchPlayer participant sync failed', {
       tournamentId,
@@ -403,6 +409,7 @@ async function syncParticipantsAfterSwap(
             }
           : null,
       ),
+      cupHasStarted,
     });
 
     if (plan.addParticipantId) {
@@ -496,7 +503,7 @@ export async function swapCupMatchPlayerCore(
     inUserId,
   });
   if ('error' in plan) return { error: plan.error };
-  const { bundleIds, gameIds, cardIds, allCupGameIds, teeGender, numbering } = plan;
+  const { bundleIds, gameIds, cardIds, allCupGameIds, teeGender, numbering, cupHasStarted } = plan;
 
   const acceptedAt = new Date().toISOString();
   const removedRows: Tables<'game_players'>[] = [];
@@ -597,6 +604,7 @@ export async function swapCupMatchPlayerCore(
     inUserId,
     team: removedRows[0].team_number,
     numbering,
+    cupHasStarted,
   });
 
   // Best-effort invite-varsel til den som kom inn (samme kind og samme
