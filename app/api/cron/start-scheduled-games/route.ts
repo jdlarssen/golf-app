@@ -173,8 +173,8 @@ export async function POST(request: NextRequest) {
 type StoppedGame = { game: DueGame; reason: string };
 
 /**
- * «Auto-start blokkert» til arrangøren: ett per runde. En match på et rundekort
- * (`source_game_id`) starter sammen med runden, så stopper samme grunn begge,
+ * «Auto-start blokkert» til arrangøren: ett per rundekort, så ett per gruppe i
+ * en cuprunde. En match på et rundekort (`source_game_id`) starter sammen med runden, så stopper samme grunn begge,
  * holder varselet om runden. En match med en egen grunn får sitt eget, og det
  * gjør også en match som fortsatt står når runden har startet.
  *

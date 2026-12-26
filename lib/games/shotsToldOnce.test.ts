@@ -210,6 +210,13 @@ describe('a shot is told once', () => {
     expect(await finish()).toEqual([{ to: OLA, kind: 'achievement_unlocked', moments: [['turkey', 1]] }]);
   });
 
+  it('a run of three that moves one hole is the same run', async () => {
+    setStrokes({ 4: 4, 5: 4, 6: 4 });
+    expect(await finish()).toHaveLength(1);
+    setStrokes({ 3: 4, 4: 4, 5: 4 });
+    expect(await finish()).toEqual([]);
+  });
+
   it('someone who joined after the first finish does not hear about the old shot', async () => {
     setStrokes({ 4: 1 });
     await finish();
