@@ -50,7 +50,7 @@ export async function hasMatchesOnIt(client: SupabaseClient<Database>, gameId: s
 export async function inBundle(
   client: SupabaseClient<Database>,
   gameId: string,
-  game: BundleLinks & { tournament_id: string | null },
+  game: BundleLinks & { tournament_id?: string | null },
 ): Promise<boolean> {
   return bundleLock(game) !== null || (game.tournament_id != null && (await hasMatchesOnIt(client, gameId)));
 }
@@ -185,7 +185,8 @@ export async function roundIsPlanned(admin: SupabaseClient<Database>, roundId: s
 
 /**
  * True for a match whose round has not started. The two «Start runden nå»
- * buttons ask; the cron and the round's own start (`startDerivedGames`) do not.
+ * buttons ask here. The automatic start is refused by `waits_for_round`
+ * (`startBlockReason`), which lets the round's own start of its matches through.
  */
 export async function waitsForItsRound(admin: SupabaseClient<Database>, gameId: string): Promise<boolean> {
   const { data, error } = await admin.from('games').select('source_game_id').eq('id', gameId).maybeSingle();
@@ -200,6 +201,8 @@ export async function scheduledDoors(admin: SupabaseClient<Database>, gameId: st
   const { data, error } = await admin.from('games').select('source_game_id, tournaments(status)').eq('id', gameId).maybeSingle();
   if (error) throw error;
   const waits = await roundIsPlanned(admin, data?.source_game_id);
-  // A match left behind by its round has no time of its own to set.
-  return { start: !waits, time: cupTimeLock(data ?? {}) === null && (waits || !data?.source_game_id) };
+  // A game in a finished cup is not started (#2214). A match left behind by its
+  // round has no time of its own to set.
+  const start = !waits && !finishedCupBlocksPlay(data?.tournaments?.status);
+  return { start, time: cupTimeLock(data ?? {}) === null && (waits || !data?.source_game_id) };
 }

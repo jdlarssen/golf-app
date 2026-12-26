@@ -186,7 +186,7 @@ export async function cancelGameInvitation(
 ): Promise<void> {
   const locale = await getLocale();
   const supabase = await getServerClient();
-  const ctx = await requireAdminOrCreator(supabase, gameId);
+  await requireAdminOrCreator(supabase, gameId);
   const detailPath = `/games/${gameId}/spillere`;
 
   const invitationId = String(formData.get('invitation_id') ?? '').trim();

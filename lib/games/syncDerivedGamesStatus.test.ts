@@ -145,6 +145,17 @@ describe('syncDerivedGamesStatus', () => {
     expect(supabase.patchedIds.mock.calls).toEqual([[['d1']]]);
   });
 
+  it('a match that never started is not opened with the round (#3174)', async () => {
+    const supabase = makeSupabase({
+      lookupResult: { data: [derivedRow('d1', { status: 'finished' }), derivedRow('d2', { status: 'scheduled' })], error: null },
+      updateResult: { data: [{ id: 'd1' }], error: null },
+    });
+
+    await syncDerivedGamesStatus(supabase, HOST, { status: 'active', ended_at: null });
+
+    expect(supabase.patchedIds.mock.calls).toEqual([[['d1']]]);
+  });
+
   it('swallows a 0-row UPDATE on a non-empty derived set instead of throwing (#667/#704 pattern)', async () => {
     const supabase = makeSupabase({
       lookupResult: { data: [derivedRow('d1')], error: null },
