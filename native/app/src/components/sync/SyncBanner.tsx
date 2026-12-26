@@ -7,7 +7,8 @@
 // Dette er speilet av webbens `components/sync/SyncBanner.tsx` i den scopede
 // formen (ett spill): hullene navngis, feilteksten vises, «Prøv igjen» drainer,
 // og «Fjern varselet» spør først. Er all karantene låste avslag (#2211), sier
-// varselet hvorfor og fjernes uten å spørre. Konfliktvarslene avvises ett og ett.
+// varselet hvorfor og fjernes uten å spørre. Konfliktvarslene samles
+// per grunn, og OK fjerner hele gruppa.
 //
 // Oppsummeringen er webbens egen (`lib/sync/quarantineSummary.ts`) — én regel
 // for hvilke hull som står fast, ett hjem. Aldri gatet på `isStagingBuild()`.

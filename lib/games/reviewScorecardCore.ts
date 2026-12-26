@@ -402,7 +402,7 @@ async function cardDeliverer(
  * #2213: rejecting a shared team card. In the one-ball formats
  * (`sharesBallOnSomeHole`) every card on the team reads the captain's rows.
  * Clearing only the rejected card left the captain's row submitted, so the hole
- * page kept the team card locked (`anyTeamMemberSubmitted`) and RLS refused the
+ * page kept the team card locked (`teamDeliveredAt`) and RLS refused the
  * correction. The whole active team (`sharedCardUserIds`) reopens instead, in
  * ONE UPDATE, so the cascade is atomic (trap 5).
  *
@@ -558,7 +558,7 @@ export async function reopenScorecardCore(opts: {
  * (`sharesBallOnSomeHole`) every card on the team reads the captain's rows,
  * and the organizer cannot see who the captain is. Reopening only the tapped
  * card left the captain's row submitted, so the hole page kept the team card
- * locked (`anyTeamMemberSubmitted`) and RLS refused the correction. The whole
+ * locked (`teamDeliveredAt`) and RLS refused the correction. The whole
  * active team (`sharedCardUserIds`) reopens instead, in ONE UPDATE (trap 5).
  *
  * Same client as the one-row path, no service role of its own: on the web the
