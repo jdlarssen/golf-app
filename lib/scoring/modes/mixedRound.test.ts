@@ -820,3 +820,51 @@ describe('a setup or a list of players the engine cannot play', () => {
     expect(result.players.map((p) => p.rank)).toStrictEqual([1, 1, 1, 1]);
   });
 });
+
+describe('how a match in a part stands: the holes won and the holes left', () => {
+  const standing = (result: MixedRoundResult, partIndex = 0) =>
+    result.parts[partIndex].matches.map(({ holesWon, holesLeft }) => ({ holesWon, holesLeft }));
+
+  it('best ball: one number per team, in a part with one sum and in one with points per hole', () => {
+    const card = upTo(EXAMPLE, 5);
+    expect(standing(play(NINE_NINE_SUM, card))).toStrictEqual([{ holesWon: [2, 1], holesLeft: 4 }]);
+    expect(standing(play(NINE_NINE, card))).toStrictEqual([{ holesWon: [2, 1], holesLeft: 4 }]);
+    // The second part has not started.
+    expect(standing(play(NINE_NINE, card), 1)).toStrictEqual([{ holesWon: [0, 0], holesLeft: 9 }]);
+  });
+
+  it('singles: each match has its own', () => {
+    const parts = around(singles(1, 4, { per: 'part' }));
+    // Hole 3 has no score from Even, so only the first match is done with it.
+    const result = play(parts, { 1: won(1), 2: [3, 4, 4, 3], 3: [4, 3, 4, null] });
+    expect(standing(result)).toStrictEqual([
+      { holesWon: [2, 1], holesLeft: 1 },
+      { holesWon: [0, 1], holesLeft: 2 },
+    ]);
+  });
+
+  it('all against all: one number per player', () => {
+    const parts = around(all(1, 4, { per: 'part' }));
+    expect(standing(play(parts, { 1: won(1), 2: won(3), 3: won(1, 3) }))).toStrictEqual([
+      { holesWon: [1, 0, 1, 0], holesLeft: 1 },
+    ]);
+  });
+
+  it('a corrected score moves the hole, and a removed one opens it again', () => {
+    const parts = around(all(1, 3, { per: 'part' }));
+    expect(standing(play(parts, { 1: won(1), 2: won(1) }))).toStrictEqual([{ holesWon: [2, 0, 0, 0], holesLeft: 1 }]);
+    expect(standing(play(parts, { 1: won(1), 2: won(2) }))).toStrictEqual([{ holesWon: [1, 1, 0, 0], holesLeft: 1 }]);
+    expect(standing(play(parts, { 1: won(1), 2: [3, null, 4, 4] }))).toStrictEqual([{ holesWon: [1, 0, 0, 0], holesLeft: 2 }]);
+  });
+
+  it('holes a withdrawal took the points off are open, but not left', () => {
+    const parts = around(all(1, 4, { per: 'part' }));
+    const result = play(parts, { 1: won(1), 2: [4, 4, 4, null] }, { ...STOP, withdrawn: ['even'] });
+    expect(result.parts[0].matches).toStrictEqual([
+      { sides: [['selma'], ['aksel'], ['tuva'], ['even']], decided: false, openHoles: 3, holesWon: [1, 0, 0, 0], holesLeft: 0 },
+    ]);
+    // The others play on: the same card has two holes left.
+    const on = play(parts, { 1: won(1), 2: [4, 4, 4, null] }, { ...PLAY_ON, withdrawn: ['even'] });
+    expect(standing(on)).toStrictEqual([{ holesWon: [1, 0, 0, 0], holesLeft: 2 }]);
+  });
+});
