@@ -69,6 +69,7 @@ describe('RemindMissing (#1889)', () => {
       targetUserIds: [],
       unremindable: { unfinished: 2, guests: 1, splitDay: 0 },
       lastRemindedAt: null,
+      holes: { total: 18, byUser: {} },
     });
 
     await renderBlock();
