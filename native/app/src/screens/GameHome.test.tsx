@@ -1872,6 +1872,54 @@ describe('GameHome — handicapkortet før runden (#2297)', () => {
     await waitFor(() => expect(mockSaveHandicap).toHaveBeenCalledWith(expect.objectContaining({ name: 'Nytt Navn' }), 14.1));
   });
 
+  describe('arket står åpent mens handicapet endres et annet sted', () => {
+    const openSheet = async () => {
+      mockFetchOwnProfile.mockResolvedValue(ownProfile(35));
+      setBundle('scheduled');
+      await renderHome();
+      await fireEvent.press(await screen.findByTestId('hcp-card-update'));
+    };
+    const touch = () =>
+      fireEvent(screen.getByTestId('hcp-ruler'), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+
+    it('et urørt tall lagres ikke tilbake: det nye står, og neste trykk lagrer det', async () => {
+      await openSheet();
+      mockFetchOwnProfile.mockResolvedValue(ownProfile(35, 11.1));
+      await fireEvent.press(screen.getByText('Lagre 14,2'));
+      expect(await screen.findByText('Lagre 11,1')).toBeTruthy();
+      expect(mockSaveHandicap).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByText('Lagre 11,1'));
+      await waitFor(() => expect(mockSaveHandicap).toHaveBeenCalledWith(expect.anything(), 11.1));
+    });
+
+    it('appen våkner: et urørt tall følger med', async () => {
+      await openSheet();
+      mockFetchOwnProfile.mockResolvedValue(ownProfile(0, 11.1));
+      await act(async () => fireForeground());
+      expect(screen.getByText('Lagre 11,1')).toBeTruthy();
+      // Linjalen starter på det nye tallet, ikke på det gamle.
+      await touch();
+      expect(screen.getByText('Lagre 11,0')).toBeTruthy();
+    });
+
+    it('appen våkner: tallet du har valgt, står og lagres', async () => {
+      await openSheet();
+      await touch();
+      mockFetchOwnProfile.mockResolvedValue(ownProfile(0, 11.1));
+      await act(async () => fireForeground());
+      await fireEvent.press(screen.getByText('Lagre 14,1'));
+      await waitFor(() => expect(mockSaveHandicap).toHaveBeenCalledWith(expect.anything(), 14.1));
+    });
+
+    it('feltet er åpnet, men ikke skrevet i: også det følger med', async () => {
+      await openSheet();
+      await fireEvent.press(screen.getByTestId('hcp-sheet-type'));
+      mockFetchOwnProfile.mockResolvedValue(ownProfile(0, 11.1));
+      await act(async () => fireForeground());
+      expect(screen.getByTestId('hcp-sheet-field').props.value).toBe('11,1');
+    });
+  });
+
   it('«Ja, stemmer» som feiler, sier hvorfor og lar kortet stå', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     mockFetchOwnProfile.mockResolvedValue(ownProfile(35));

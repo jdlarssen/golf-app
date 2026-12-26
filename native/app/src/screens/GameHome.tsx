@@ -234,12 +234,16 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   const needsProfile =
     myRow != null && (myRow.courseHandicap == null || bundle?.game.status === 'scheduled');
   const latestProfile = useLatestLoad();
+  const takeProfile = useCallback((fresh: OwnProfile) => {
+    setProfile(fresh);
+    setSheet((current) => (current.open ? { ...current, profile: fresh } : current));
+  }, []);
   const loadProfile = useCallback(async () => {
     if (!needsProfile) return;
     const token = latestProfile.begin();
     const fresh = await fetchOwnProfile(userId).catch(() => null);
-    if (fresh && latestProfile.isCurrent(token)) setProfile(fresh);
-  }, [needsProfile, userId, latestProfile]);
+    if (fresh && latestProfile.isCurrent(token)) takeProfile(fresh);
+  }, [needsProfile, userId, latestProfile, takeProfile]);
   useOnReturn(loadProfile);
 
   // #2297: fokus etter arket. Lukket uten lagring står det på «Oppdater»,
@@ -512,11 +516,17 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   };
 
   /** Arket endrer bare tallet. Resten av raden sendes slik den står nå. */
-  const saveSheet = async (signed: number): ReturnType<typeof saveHandicap> => {
+  const saveSheet = async (signed: number) => {
     try {
-      return await saveHandicap(await fetchOwnProfile(userId), signed);
+      const fresh = await fetchOwnProfile(userId);
+      // Urørt her og endret et annet sted: vis tallet, som «Ja, stemmer».
+      if (signed === sheetProfile?.hcpIndex && signed !== fresh.hcpIndex) {
+        takeProfile(fresh);
+        return null;
+      }
+      return await saveHandicap(fresh, signed);
     } catch {
-      return { ok: false, reason: 'network' };
+      return { ok: false as const, reason: 'network' as const };
     }
   };
 
