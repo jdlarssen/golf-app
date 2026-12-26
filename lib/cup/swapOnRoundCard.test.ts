@@ -119,3 +119,27 @@ describe('who can be swapped in', () => {
     expect(onCard(1, 1)).toEqual(['aksel', 'ola']);
   });
 });
+
+describe('the list has the team and the group of the card after a swap', () => {
+  it('a player without a team gets both, and the setup keeps the groups of the cards', async () => {
+    signUp('selma');
+    await swap(1, 'aksel', 'selma');
+    expect(seat('selma')).toEqual([1, 1]);
+    expect(seat('aksel')).toEqual([1, null]);
+    expect(groupsInSetup()).toEqual(groupsOnCards());
+  });
+
+  it('two swaps between two groups: each has the number of their own card', async () => {
+    await swap(1, 'ola', 'per');
+    await swap(2, 'per', 'ola');
+    expect([seat('per'), seat('ola')]).toEqual([[1, 1], [1, 2]]);
+    expect(groupsInSetup()).toEqual(groupsOnCards());
+  });
+
+  it('a cup without a round card: the team is not written', async () => {
+    setUp(false);
+    signUp('selma');
+    await swap(1, 'aksel', 'selma');
+    expect(seat('selma')).toEqual([null, null]);
+  });
+});
