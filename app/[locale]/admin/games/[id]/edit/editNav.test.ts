@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 let read = false;
-let doors = { start: true, time: true, cupFinished: false };
+let doors: object = { start: true, time: true, closed: null };
 vi.mock('@/lib/games/roundBundle', () => ({ hasMatchesOnIt: async () => read, scheduledDoors: async () => doors }));
 vi.mock('@/lib/games/readCreatorStartBlock', () => ({ readCreatorStartBlock: async () => null }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => ({}) }));
@@ -26,8 +26,9 @@ describe('editViewOf', () => {
 
 // #3174: both edit routes build the overview here, so it offers the start the server allows.
 it.each([
-  ['a planned game', { start: true, time: true, cupFinished: false }, 'Start runden nå', undefined],
-  ['a match in a finished cup', { start: false, time: false, cupFinished: true }, undefined, 'Cupen ble avsluttet før kampen var spilt.'],
+  ['a planned game', { start: true, time: true, closed: null }, 'Start runden nå', undefined],
+  ['a match in a finished cup', { start: false, time: false, closed: 'cup_finished' }, undefined, 'Cupen ble avsluttet før kampen var spilt.'],
+  ['a match a withdrawal decided', { start: false, time: true, closed: 'decided_by_withdrawal' }, undefined, 'Kampen er allerede avgjort uten spill — noen trakk seg. Kan ikke startes.'],
 ])('%s: the start, or the reason there is none', async (_what, now, label, reason) => {
   doors = now;
   const nav = await buildEditNav({
