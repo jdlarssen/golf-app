@@ -242,6 +242,8 @@ async function drainOnce(): Promise<DrainCounts> {
         // SyncBanner can surface the silent overwrite (#688 Part 2).
         if (reply === 'server-wins') {
           if (conflict) await localDb.conflicts.put(conflict);
+          // The server has the number typed here: an older notice about the hole is over.
+          else if (row.strokes === score.strokes) await localDb.conflicts.delete(item.scoreId);
 
           await localDb.scores.update(item.scoreId, {
             strokes: row.strokes,

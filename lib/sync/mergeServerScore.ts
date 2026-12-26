@@ -79,6 +79,9 @@ export async function mergeServerScores(
       const notices = new Map<string, ConflictRecord | undefined>();
       (await localDb.conflicts.bulkGet(ids)).forEach((notice, i) => notices.set(ids[i]!, notice));
       const changed = new Map<string, ConflictRecord | 'over'>();
+      const waiting = new Set(
+        (await localDb.syncQueue.bulkGet(ids)).flatMap((item) => (item && item.abandonedAt == null ? [item.id] : [])),
+      );
 
       const outcomes = rows.map((incoming, i): MergeOutcome => {
         const id = ids[i]!;
@@ -106,7 +109,7 @@ export async function mergeServerScores(
               currentUserId,
             })
           : null;
-        const notice = noticeAfterMerge(notices.get(id), conflict, existing, incoming.strokes);
+        const notice = noticeAfterMerge(notices.get(id), conflict, existing, incoming.strokes, waiting.delete(id));
         if (notice) {
           changed.set(id, notice);
           notices.set(id, notice === 'over' ? undefined : notice);

@@ -1434,6 +1434,18 @@ describe('drainQueue: tall som ikke kom med', () => {
     expect((await state()).conflicts).toEqual([]);
   });
 
+  it.each([[6], [8]])('tastet på nytt uten nett, så lagrer en annen telefon %i: varselet har det siste tallet', async (strokes) => {
+    const { getDb, putConflict, scoreKey } = require('./db') as Db;
+    await putConflict(await getDb(), {
+      id: scoreKey(GAME, MATE, 1), gameId: GAME, userId: MATE, holeNumber: 1, localStrokes: 6, serverStrokes: 4, resolvedAt: FROZEN, forOwnScore: false,
+    });
+    await typeStroke(4, 1, MATE);
+    const at = '2026-08-30T11:00:00+00:00';
+    const { mergeServerScores } = require('./realtime') as typeof import('./realtime');
+    await mergeServerScores([{ gameId: GAME, userId: MATE, holeNumber: 1, strokes, putts: null, enteredBy: MATE, clientUpdatedAt: at, serverUpdatedAt: at }], ME);
+    expect((await state()).conflicts).toMatchObject([{ localStrokes: 4, serverStrokes: strokes }]);
+  });
+
   describe('spilleren fjerner varselet om slag som aldri kom fram', () => {
     async function quarantined(): Promise<void> {
       const { getDb, listQueue, markQueueAbandoned } = require('./db') as Db;
@@ -1472,6 +1484,43 @@ describe('drainQueue: tall som ikke kom med', () => {
       const { score, queue } = await state();
       expect(score!.strokes).toBe(6);
       expect(queue).toMatchObject([{ abandonedAt: FROZEN }]);
+    });
+
+    it('hullet er tastet på nytt imens: det nye slaget står i køen', async () => {
+      const { queryStub, routeFrom } = mocks();
+      await quarantined();
+      const answer = { data: { strokes: 4, putts: null, entered_by: MATE, client_updated_at: FROZEN, updated_at: SERVER_TIME }, error: null };
+      const stub = Object.assign(queryStub(answer), {
+        maybeSingle: async () => {
+          await typeStroke(5);
+          return answer;
+        },
+      });
+      routeFrom({ scores: [stub] });
+      await discard();
+      const { score, queue } = await state();
+      expect(score!.strokes).toBe(5);
+      expect(queue).toMatchObject([{ abandonedAt: null }]);
+    });
+
+    it.each([
+      ['basen har et valg: hullet tar det', { data: { tee_shot_by: MATE, entered_by: MATE, client_updated_at: FROZEN, updated_at: SERVER_TIME }, error: null }, true, MATE, 0],
+      ['basen har ingen: valget går', { data: null, error: null }, true, undefined, 0],
+      ['uten nett: valget står i køen', { data: null, error: { message: 'Network request failed' } }, false, ME, 1],
+    ])('utslag, %s', async (_label, answer, done, teeShotBy, waiting) => {
+      const { queryStub, routeFrom } = mocks();
+      const { writeTeeShot } = require('./writeTeeShot') as typeof import('./writeTeeShot');
+      const { getDb, getTeeShot, listTeeShotQueue, markTeeShotQueueAbandoned, teeShotKey } = require('./db') as Db;
+      await writeTeeShot({ gameId: GAME, teamNumber: 1, holeNumber: 7, teeShotBy: ME, enteredBy: ME });
+      const db = await getDb();
+      const id = teeShotKey(GAME, 1, 7);
+      await markTeeShotQueueAbandoned(db, id, { attemptCount: 5, lastError: 'violates check constraint', abandonedAt: FROZEN });
+      routeFrom({ team_tee_shots: [queryStub(answer)] });
+
+      const { discardUnsent } = require('./syncWorker') as typeof import('./syncWorker');
+      expect(await discardUnsent(await listTeeShotQueue(db))).toBe(done);
+      expect((await getTeeShot(db, id))?.teeShotBy).toBe(teeShotBy);
+      expect(await listTeeShotQueue(db)).toHaveLength(waiting);
     });
   });
 });

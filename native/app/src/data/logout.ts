@@ -28,7 +28,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { currentDeviceUserId, supabase } from '../supabase';
 import { clearDataExportFiles } from './dataExport';
-import { getDb, listQueue, listTeeShotQueue, wipeLocalData } from './db';
+import { unreadLostIds } from '../../../../lib/sync/conflictGroups';
+import { getDb, listConflicts, listQueue, listTeeShotQueue, wipeLocalData } from './db';
 import { forgetPushBeforeSignOut } from './pushDevice';
 import { LOCAL_DATA_OWNER_KEY } from './localOwner';
 import { drainQueue } from './syncWorker';
@@ -65,10 +66,15 @@ export type LogoutResult =
  * aldri til å gå opp av seg selv. For spilleren er det likevel et slag som ikke
  * kom fram, og det teller like mye som et som fortsatt prøver. `listQueue`
  * leser hele tabellen, og det er med vilje. #2580: utslagskøen teller likt.
+ *
+ * Et slag et låst kort ikke tok, er ute av køen, men tallet står bare i varselet
+ * på denne telefonen. Det teller til spilleren har fjernet varselet.
  */
 async function pendingCount(): Promise<number> {
   const db = await getDb();
-  return (await listQueue(db)).length + (await listTeeShotQueue(db)).length;
+  // Ett tall per hull: et hull som er tastet på nytt etter varselet, teller én gang.
+  const strokes = new Set([...(await listQueue(db)).map((item) => item.scoreId), ...unreadLostIds(await listConflicts(db))]);
+  return strokes.size + (await listTeeShotQueue(db)).length;
 }
 
 /**

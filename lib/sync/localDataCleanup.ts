@@ -1,4 +1,5 @@
 import { localDb } from './db';
+import { unreadLostIds } from './conflictGroups';
 import { setOwnerWipeBlocked } from './ownerWipeBlock';
 import { clearAllWizardDrafts } from '@/lib/wizard/draftKeys';
 
@@ -9,8 +10,8 @@ import { clearAllWizardDrafts } from '@/lib/wizard/draftKeys';
  * Three exits, all feeding on the same decision core:
  *
  *  1. Logout (`prepareLogout`, driven by `LogoutForm` before the POST):
- *     best-effort drain, then clear ONLY when the queue is empty — an
- *     offline logout keeps unsynced strokes on the device, protected by
+ *     best-effort drain, then clear ONLY when the queue is empty and no
+ *     notice about a lost stroke is unread — an offline logout keeps unsynced strokes on the device, protected by
  *     layer 2.
  *  2. Owner switch (`ensureLocalDataOwner`, run by `SyncBoot` BEFORE the
  *     sync engine starts): a different user logging in wipes the previous
@@ -51,12 +52,17 @@ export async function clearAllLocalData(): Promise<void> {
 }
 
 /**
- * Items still waiting in either queue (#2580: tee shots too). A non-empty
- * tee-shot queue blocks the cleanup exactly like `syncQueue` does.
+ * What only this phone has: items waiting in either queue (#2580: tee shots
+ * too), and strokes a locked card did not take, until the player has removed the
+ * notice. Any of them blocks the cleanup.
  */
-async function pendingQueueCount(): Promise<number> {
-  const [strokes, teeShots] = await Promise.all([localDb.syncQueue.count(), localDb.teeShotQueue.count()]);
-  return strokes + teeShots;
+async function unsavedCount(): Promise<number> {
+  const [strokes, teeShots, notices] = await Promise.all([
+    localDb.syncQueue.count(),
+    localDb.teeShotQueue.count(),
+    localDb.conflicts.toArray(),
+  ]);
+  return strokes + teeShots + unreadLostIds(notices).length;
 }
 
 export type OwnerChange = 'first' | 'same' | 'switched';
@@ -315,7 +321,7 @@ export async function prepareLogoutBrowser(
       ownerMatches: () =>
         stored == null || sessionUserId == null || stored === sessionUserId,
       drain: drainQueue,
-      pendingCount: pendingQueueCount,
+      pendingCount: unsavedCount,
       clear: clearAllLocalData,
       clearStoredOwner: clearStoredOwnerBrowser,
       cleanupPush,

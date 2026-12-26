@@ -579,7 +579,7 @@ export function unsentStrokesWarning(count: number): string {
     count === 1
       ? 'Logger du ut nå, blir det liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.'
       : 'Logger du ut nå, blir de liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.';
-  return `${count} slag er ikke sendt ennå. ${tail}`;
+  return `${count} slag er ikke lagret i Tørny. ${tail}`;
 }
 
 /**
