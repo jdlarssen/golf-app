@@ -907,7 +907,7 @@ function WizardSteps({
   strategy,
   errorMsg,
   onError,
-}: WizardProps & { errorMsg: string | null; onError: (msg: string) => void }) {
+}: WizardProps & { errorMsg: string | null; onError: (msg: string | null) => void }) {
   const t = useTranslations('cup');
   const TOTAL_STEPS = 2;
 
@@ -985,6 +985,7 @@ function WizardSteps({
     if (step === 1) {
       // Generate matches when entering step 2
       runGenerate();
+      onError(null);
     }
     setStep((s) => Math.min(s + 1, TOTAL_STEPS) as Step);
   }
