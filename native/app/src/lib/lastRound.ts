@@ -14,7 +14,7 @@ import { computeGameLeaderboard, type ScoringExtras } from './scoringContext';
 
 /**
  * Formatene der tavla i appen har en poengkolonne (`ResultView`, `WolfView`,
- * `BingoBangoBongoView` og nassau i `PotViews`). Bare for dem henter Hjem
+ * `BingoBangoBongoView`, `MixedRoundBoard` og nassau i `PotViews`). Bare for dem henter Hjem
  * forrige runde til telefonen.
  */
 const POINTS_MODES: readonly string[] = [
@@ -25,6 +25,7 @@ const POINTS_MODES: readonly string[] = [
   'wolf',
   'bingo_bango_bongo',
   'nassau',
+  'mixed_round',
 ];
 
 export function countsPoints(gameMode: string): boolean {
@@ -70,6 +71,9 @@ export function lastRoundPoints(
       return mine(result.players)?.totalPoints ?? null;
     case 'acey_deucey':
       return mine(result.players)?.total ?? null;
+    // #3209: poengene en trukket spiller har vunnet, står også.
+    case 'mixed_round':
+      return mine(result.players)?.points ?? null;
     case 'nassau':
       return mine(result.players)?.units ?? null;
     default:

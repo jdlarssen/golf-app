@@ -11,7 +11,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { bottomPadding, setBottomInset } from '../test/safeAreaMock';
 import { ResultView } from '../components/leaderboard/ResultView';
-import { mixedRoundResult } from '../../../../lib/games/__fixtures__/mixedRound';
 import { fours, nassauResult } from '../../../../lib/leaderboard/__fixtures__/nassauResult';
 import type { ModeResult } from '../../../../lib/scoring/modes/types';
 import type { Settlement } from '../../../../lib/scoring/settlement';
@@ -1334,13 +1333,6 @@ describe('ResultView', () => {
     // Nevner IKKE nettsiden (#1844): vi vet ikke om formatet finnes der.
     expect(screen.getByText('Appen kjenner ikke dette formatet ennå. Oppdater appen.')).toBeTruthy();
     expect(screen.queryByTestId('leaderboard-gated-format-link')).toBeNull();
-  });
-
-  it('sier det samme om Byttelag, som ikke har tavle i appen ennå (#3209)', async () => {
-    await render(
-      <ResultView result={mixedRoundResult()} status="finished" settlement={null} nameOf={(id) => id} />,
-    );
-    expect(screen.getByText('Appen kjenner ikke dette formatet ennå. Oppdater appen.')).toBeTruthy();
   });
 });
 
