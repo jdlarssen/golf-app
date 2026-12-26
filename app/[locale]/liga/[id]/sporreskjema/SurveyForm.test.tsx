@@ -6,8 +6,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 // supabase/tests/league_surveys_rls_test.sql.
 const action = vi.hoisted(() => vi.fn());
 vi.mock('./actions', () => ({ submitLeagueSurveyAction: action }));
-const push = vi.hoisted(() => vi.fn());
-vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ push }) }));
+const replace = vi.hoisted(() => vi.fn());
+vi.mock('@/i18n/navigation', () => ({ useRouter: () => ({ replace }) }));
 
 import { LEAGUE_SURVEY } from '@/lib/league/survey';
 import { SurveyForm } from './SurveyForm';
@@ -43,7 +43,7 @@ beforeEach(() => {
   // Unmounted before the history is put back, so a late step back finds nobody.
   cleanup();
   action.mockReset().mockResolvedValue('saved');
-  push.mockReset();
+  replace.mockReset();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   window.sessionStorage.clear();
   window.history.replaceState(null, '', `/liga/${LEAGUE}/sporreskjema`);
@@ -206,8 +206,17 @@ describe('SurveyForm', () => {
     goToQuestion(5);
     expect(screen.queryByTestId('survey-not-now-hint')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Ikke nå' }));
-    expect(push).toHaveBeenCalledExactlyOnceWith('/');
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/');
     expect(action).not.toHaveBeenCalled();
+  });
+
+  it('signed out: the way back from the sign-in still has «Ikke nå»', async () => {
+    action.mockResolvedValueOnce('signed_out');
+    render(<Form selfOpened />);
+    goToQuestion(LAST);
+    forward();
+    const href = (await screen.findByRole('link', { name: 'Logg inn' })).getAttribute('href')!;
+    expect(new URL(href, 'http://localhost').searchParams.get('next')).toBe(`/liga/${LEAGUE}/sporreskjema?apnet=1`);
   });
 
   it('«Ikke nå» is off while the answers are being sent', async () => {

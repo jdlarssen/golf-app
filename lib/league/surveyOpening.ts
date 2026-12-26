@@ -19,7 +19,7 @@ type AdminClient = ReturnType<typeof getAdminClient>;
 const firstNotices = (admin: AdminClient, userId: string) =>
   admin
     .from('notifications')
-    .select('id, payload')
+    .select('id, payload, created_at')
     .eq('user_id', userId)
     .eq('kind', 'league_survey')
     .eq('payload->>reminder', 'false');
@@ -74,12 +74,11 @@ export async function markSurveyShown(
   // stands in the database: parsed by the schema it would lose keys.
   const { data: rows, error: readError } = await firstNotices(admin, userId)
     .eq('payload->>league_id', leagueId)
-    .order('created_at')
-    .order('id')
-    .limit(1)
-    .overrideTypes<{ id: string; payload: Record<string, Json> }[], { merge: false }>();
+    .overrideTypes<{ id: string; payload: Record<string, Json>; created_at: string }[], { merge: false }>();
   if (readError) throw new Error(`league survey shown: ${readError.message}`);
-  const notice = rows[0];
+  const [notice] = rows.sort(
+    (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id),
+  );
   if (!notice || notice.payload.shown_at) return false;
 
   const { data, error } = await admin
