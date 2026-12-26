@@ -1776,7 +1776,7 @@ describe('startScheduledGame — a player in no match of the round', () => {
 
   it('holds the start, and writes nothing', async () => {
     const supabase = buildSupabaseMock([card(), roster(), ...inMatches, { data: [], error: null }]);
-    expect(await startScheduledGame(supabase, 'game-1')).toEqual({ ok: false, reason: 'player_outside_matches' });
+    expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: false, reason: 'player_outside_matches' });
     expect(supabase.__fromCalls.some((c) => c.method === 'update')).toBe(false);
     expect(supabase.__fromCalls.find((c) => c.method === 'select')!.args[0]).toContain('source_game_id');
   });
@@ -1786,14 +1786,35 @@ describe('startScheduledGame — a player in no match of the round', () => {
     ['on an ordinary round is not asked about', card({ is_round_card: false, tournament_id: null }), roster(), []],
   ])('a player %s', async (_what, game, players, reads) => {
     const supabase = buildSupabaseMock([game, players, ...reads, { data: [], error: null }]);
-    expect(await startScheduledGame(supabase, 'game-1')).not.toMatchObject({ reason: 'player_outside_matches' });
+    expect(await startScheduledGame(supabase as never, 'game-1')).not.toMatchObject({ reason: 'player_outside_matches' });
     expect(supabase.__fromCalls.filter((c) => c.method === 'eq' && c.args[0] === 'source_game_id').length > 0).toBe(reads.length > 0);
+  });
+
+  // The start time of the match has passed, whoever asks: the cron, the button
+  // or a visit to the page.
+  const match = card({ is_round_card: false, source_game_id: 'round', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 } });
+  const sides = { data: [PLAYER('kari', 1), PLAYER('nina', 2)], error: null };
+  it.each([
+    ['the round is scheduled', 'scheduled', [card({ is_round_card: false, game_mode: 'best_ball' }), { data: [], error: null }], 'waits_for_round'],
+    ['the round was decided by a withdrawal', 'scheduled', [card(), { data: [{ ...PLAYER('kari'), withdrawn_at: '2026-12-20T10:00:00Z' }], error: null }], null],
+    ['the round is being played', 'active', [], null],
+  ])('a match, when %s', async (_what, status, round, reason) => {
+    const supabase = buildSupabaseMock([], { incomplete_profile_ids: [] }, {
+      byTable: {
+        games: [match, { data: { status }, error: null }, ...round.slice(0, 1), WROTE_ROW, WROTE_ROW],
+        game_players: [sides, ...round.slice(1), WROTE_ROW, WROTE_ROW],
+      },
+    });
+    const result = await startScheduledGame(supabase as never, 'game-1');
+    if (reason) expect(result).toEqual({ ok: false, reason });
+    else expect(result).not.toMatchObject({ reason: 'waits_for_round' });
+    expect(statusFlipWrites(supabase).length > 0).toBe(!reason);
   });
 
   it('a failed read of the matches is a database error, not a start', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const supabase = buildSupabaseMock([card(), roster(), { data: null, error: { message: 'timeout' } }]);
-    expect(await startScheduledGame(supabase, 'game-1')).toEqual({ ok: false, reason: 'db_players' });
+    expect(await startScheduledGame(supabase as never, 'game-1')).toEqual({ ok: false, reason: 'db_players' });
     spy.mockRestore();
   });
 });

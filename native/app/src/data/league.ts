@@ -97,6 +97,7 @@ const REFUSALS: Record<LeagueStartRefusal, true> = {
   start_player_outside_matches: true,
   start_decided_by_withdrawal: true,
   start_cup_finished: true,
+  start_waits_for_round: true,
   start_unassigned_teams: true,
   start_uneven_teams: true,
   start_unassigned_flights: true,

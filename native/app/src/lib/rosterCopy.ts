@@ -438,6 +438,8 @@ export function describeStartRefusal(refusal: StartRoundRefusal): string {
       return 'Noen på spillerlista har ikke fullført registreringen ennå. De må logge inn og fylle inn navn + HCP før spillet kan startes.';
     case 'incomplete_sides':
       return 'En eller begge sider mangler spillere. Alle spillere må ha en side og begge sider må være fulltallige før spillet kan startes.';
+    case 'waits_for_round':
+      return 'Matchen starter sammen med runden sin. Start runden, så starter matchen også.';
     case 'player_outside_matches':
       return 'Noen på runden er ikke med i noen av matchene. Fjern dem fra spillerlista før du starter runden.';
     case 'decided_by_withdrawal':

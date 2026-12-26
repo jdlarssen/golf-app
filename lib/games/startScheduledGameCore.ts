@@ -29,7 +29,7 @@ import {
   type StartBlockInput,
 } from './startBlockReason';
 import type { StartBlockReason } from './startBlockReasons';
-import { playersOutsideMatches } from './roundBundle';
+import { playersOutsideMatches, roundIsPlanned } from './roundBundle';
 import { isCupRound } from './signupClosed';
 
 /**
@@ -219,14 +219,22 @@ export async function readStartInputs(
   if (rosterError) return { ok: false, reason: 'db_players' };
   const roster = rosterData ?? [];
 
-  // #3174: a player on a cup round who is in none of its matches.
+  // #3174: a player on a cup round who is in none of its matches, and a match
+  // whose round has not started.
   let playerOutsideMatches = false;
+  let waitsForRound = false;
   if (isCupRound(game)) {
     try {
       const active = roster.filter((r) => r.withdrawn_at == null);
       playerOutsideMatches = (await playersOutsideMatches(supabase, gameId, game, active)).size > 0;
+      // A match starts with the round it reads. A round decided by a withdrawal
+      // never starts, so its matches do not wait for it.
+      waitsForRound =
+        game.source_game_id !== null &&
+        (await roundIsPlanned(supabase, game.source_game_id)) &&
+        (await readStartBlock(supabase, game.source_game_id))?.reason !== 'decided_by_withdrawal';
     } catch (err) {
-      console.error('[startScheduledGame] match players read failed', { gameId, error: err });
+      console.error('[startScheduledGame] cup round read failed', { gameId, error: err });
       return { ok: false, reason: 'db_players' };
     }
   }
@@ -277,6 +285,7 @@ export async function readStartInputs(
       tournamentStatus: game.tournament?.status ?? null,
       scheduledTeeOffAt: game.scheduled_tee_off_at,
       playerOutsideMatches,
+      waitsForRound,
       roster: roster.map((r) => ({
         userId: r.user_id,
         teeGender: r.tee_gender,
