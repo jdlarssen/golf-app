@@ -373,7 +373,7 @@ describe('the pages of a match that reads another round', () => {
     const tree = await (page as Page)({ params: Promise.resolve({ id: 'card-1' }), searchParams: Promise.resolve({}) });
     const lines = elements(tree).filter((el) => el.type === 'li').map((el) => String((el.props as { children: unknown }).children));
     expect(lines).toContain('2 matcher som bruker slagene fra runden');
-    expect(lines).toContain('Lenken gruppa fører slag med');
+    expect(lines).toContain('Føringslenken til gruppa');
   });
 
   it.each([

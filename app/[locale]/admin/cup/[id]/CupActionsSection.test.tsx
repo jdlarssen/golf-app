@@ -27,9 +27,9 @@ describe('matches that have not started, before the cup is finished', () => {
     );
 
   it.each([
-    ['names up to five', 'active', ['A', 'B', 'C', 'D', 'E'], 'Ikke startet ennå: A, B, C, D, E. Avslutter du cupen nå, gir kampene ingen poeng.'],
-    ['names the only one', 'active', ['Singel 3'], 'Ikke startet ennå: Singel 3. Avslutter du cupen nå, gir kampen ingen poeng.'],
-    ['only counts more than five', 'active', ['A', 'B', 'C', 'D', 'E', 'F'], '6 kamper er ikke startet ennå. Avslutter du cupen nå, gir de ingen poeng.'],
+    ['names up to five', 'active', ['A', 'B', 'C', 'D', 'E'], 'Ikke startet ennå: A, B, C, D, E. Avslutter du cupen nå, gir matchene ingen poeng.'],
+    ['names the only one', 'active', ['Singel 3'], 'Ikke startet ennå: Singel 3. Avslutter du cupen nå, gir matchen ingen poeng.'],
+    ['only counts more than five', 'active', ['A', 'B', 'C', 'D', 'E', 'F'], '6 matcher er ikke startet ennå. Avslutter du cupen nå, gir de ingen poeng.'],
     ['says nothing when all have started', 'active', [], null],
     ['says nothing in a finished cup', 'finished', ['Singel 3'], null],
   ] as const)('%s', async (_what, status, matches, text) => {
