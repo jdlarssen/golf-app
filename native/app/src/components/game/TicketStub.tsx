@@ -22,6 +22,7 @@ import {
 import { bundleHoleHeader } from '../../lib/holeHeader';
 import { HOME_TEXT, continueOnHole } from '../../lib/homeCopy';
 import { MINI_CUP_TEXT } from '../../lib/miniCupCopy';
+import { mixedRoundWithdrawText } from '../../lib/mixedRoundWithdraw';
 import { WITHDRAW_SELF, describeSelfWithdrawFailure } from '../../lib/rosterCopy';
 import { startStateOf, type StartState } from '../../lib/startState';
 import { useStackedText } from '../../lib/useStackedText';
@@ -148,7 +149,15 @@ export function TicketStub({
         </View>
       );
     case 'withdrawn':
-      return <WithdrawnStub gameId={gameId} bySelf={stub.bySelf} canUndo={stub.canUndo} onChanged={onChanged} />;
+      return (
+        <WithdrawnStub
+          gameId={gameId}
+          bySelf={stub.bySelf}
+          canUndo={stub.canUndo}
+          undoBody={(bundle && mixedRoundWithdrawText(bundle, [])?.undo(null)) ?? WITHDRAW_SELF.undoBody}
+          onChanged={onChanged}
+        />
+      );
     case 'cupWithdrawn':
       return (
         <View style={styles.block} testID="cup-withdrawn-banner">
@@ -489,11 +498,13 @@ function WithdrawnStub({
   gameId,
   bySelf,
   canUndo,
+  undoBody,
   onChanged,
 }: {
   gameId: string;
   bySelf: boolean;
   canUndo: boolean;
+  undoBody: string;
   onChanged: () => void | Promise<void>;
 }) {
   const { colors, ui } = useTheme();
@@ -527,7 +538,7 @@ function WithdrawnStub({
           accessibilityState={{ disabled: busy }}
           testID="withdrawn-undo"
           onPress={() =>
-            Alert.alert(WITHDRAW_SELF.undoTitle, WITHDRAW_SELF.undoBody, [
+            Alert.alert(WITHDRAW_SELF.undoTitle, undoBody, [
               { text: 'Avbryt', style: 'cancel' },
               { text: WITHDRAW_SELF.undoCta, onPress: () => void undoWithdraw() },
             ])

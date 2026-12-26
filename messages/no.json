@@ -9491,7 +9491,7 @@
       "organiser": "{name} får ingen plassering. Poengene som er vunnet, står.",
       "ending": "Trukne spillere får ingen plassering. Poengene de har vunnet, står.",
       "missing": "{who, select, you {Du} other {{name}}} mangler score på hull {holes}. {count, plural, one {Er det spilt, før scoren først.} other {Er de spilt, før scorene først.}}",
-      "undo": "Runden regnes som om {name} aldri trakk seg. Poeng de andre fikk på hull uten score, kan falle bort.",
+      "undo": "Runden regnes som om {who, select, you {du aldri trakk deg} other {{name} aldri trakk seg}}. Poeng de andre fikk på hull uten score, kan falle bort.",
       "noSeat": "Spilleren har ingen plass i oppsettet og kan ikke bli med igjen."
     }
   },
