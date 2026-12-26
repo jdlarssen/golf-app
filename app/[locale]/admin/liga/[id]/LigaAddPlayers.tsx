@@ -3,6 +3,7 @@
 import { useActionState, useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { useLocale, useTranslations } from 'next-intl';
+import { keepOnReset } from '@/components/ui/keepOnReset';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { addLeaguePlayers, type LeagueActionError } from '@/lib/league/actions';
 import { formatHcpDisplay } from '@/lib/handicap/signFormat';
@@ -18,14 +19,6 @@ type Props = {
 };
 
 const INITIAL: LeagueActionError = { error: '' };
-
-/**
- * React resets the form when the action ends, and a refusal would untick the
- * rows on screen only. Its own `onReset` is off at that moment.
- */
-function keepOnReset(form: HTMLFormElement | null) {
-  form?.addEventListener('reset', (e) => e.preventDefault());
-}
 
 function preferredName(p: PlayerOption, unknownLabel: string): string {
   return playerName(p) ?? unknownLabel;
