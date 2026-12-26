@@ -96,20 +96,15 @@ export async function renderFoursomesMatchplay(opts: {
   const teamNames = parseTeamNames(game.team_names);
   let side1Label = teamDisplayName(teamNames, 1, (n) => tc('teamLabel', { number: n }));
   let side2Label = teamDisplayName(teamNames, 2, (n) => tc('teamLabel', { number: n }));
-  // #1542: samme lese-regel som resten av resultat-dataene. Uten den ble
-  // `games`-raden sperret av RLS for alle utenfor kampen, og lagnavnene falt
-  // tilbake til «Lag 1»/«Lag 2» midt i en cup med ekte lagnavn.
-  const supabase = await getResultReadClient(game);
-  const { data: tournamentLink } = await supabase
-    .from('games')
-    .select('tournament_id')
-    .eq('id', gameId)
-    .single<{ tournament_id: string | null }>();
-  if (tournamentLink?.tournament_id) {
+  // #1542: samme lese-regel som resten av resultat-dataene. `tournament_id`
+  // kommer fra den cachede runden: RLS sperret `games`-raden for alle utenfor
+  // kampen, og lagnavnene falt tilbake til «Lag 1»/«Lag 2» midt i en cup.
+  if (game.tournament_id) {
+    const supabase = await getResultReadClient(game);
     const { data: tournament } = await supabase
       .from('tournaments')
       .select('team_1_name, team_2_name')
-      .eq('id', tournamentLink.tournament_id)
+      .eq('id', game.tournament_id)
       .single<{ team_1_name: string; team_2_name: string }>();
     if (tournament) {
       side1Label = tournament.team_1_name;
