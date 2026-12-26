@@ -62,6 +62,7 @@ import { HISTORY_TEXT } from './lib/historyCopy';
 import { KAVALKADE_TEXT } from './lib/kavalkadeCopy';
 import { PROFILE_TEXT } from './lib/profileCopy';
 import { SCORECARD_TEXT } from './lib/scorecardHeader';
+import { SURVEY_TEXT } from './lib/surveyCopy';
 import { TICKET_TEXT } from './lib/ticketCopy';
 import { AccountSettings } from './screens/AccountSettings';
 import { BlockedUsers } from './screens/BlockedUsers';
@@ -109,6 +110,7 @@ import { CupWithdraw } from './screens/CupWithdraw';
 import { League } from './screens/League';
 import { LeagueJoin } from './screens/LeagueJoin';
 import { LeagueLeave } from './screens/LeagueLeave';
+import { LeagueSurvey } from './screens/LeagueSurvey';
 import { MarkerApprove } from './screens/MarkerApprove';
 import { LeagueCard } from './screens/LeagueCard';
 import { LeagueRoundStart } from './screens/LeagueRoundStart';
@@ -337,6 +339,11 @@ export type RootStackParamList = {
   LeagueJoin: { code: string };
   /** «Meld deg av ligaen» (#2839): egen bekreftelsesskjerm, aldri en dialog. */
   LeagueLeave: { leagueId: string };
+  /**
+   * Spørreskjemaet til ligaens deltakere (#3044), fra kortet på ligasiden og fra
+   * varselet. `selfOpened`: det åpnet seg selv fra Hjem, og har «Ikke nå».
+   */
+  LeagueSurvey: { leagueId: string; selfOpened?: boolean };
   /** #2752: cup-rommet, kampene under spill og resultatene når cupen er ferdig. */
   /** `notice`: kvitteringen når kampene er laget, eller cupen er startet eller avsluttet. */
   Cup: {
@@ -804,6 +811,12 @@ export function RootNavigator() {
             name="LeagueLeave"
             component={LeagueLeave}
             options={kickerHeader(LEAGUE_TEXT.kicker, LEAGUE_TEXT.kicker)}
+          />
+          {/* Spørreskjemaet (#3044): liganavnet i toppen mens du svarer, ellers «Liga». */}
+          <Stack.Screen
+            name="LeagueSurvey"
+            component={LeagueSurvey}
+            options={kickerHeader(LEAGUE_TEXT.kicker, SURVEY_TEXT.title)}
           />
           {/* Cup-rommet (#2752): «Cup» i toppen, som nettsiden. */}
           <Stack.Screen

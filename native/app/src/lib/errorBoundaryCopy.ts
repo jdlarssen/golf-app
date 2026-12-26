@@ -66,6 +66,7 @@ const VARIANT_BY_ROUTE = {
   League: 'default',
   LeagueJoin: 'default',
   LeagueLeave: 'default',
+  LeagueSurvey: 'default',
   InvitationLink: 'default',
   RoundInvite: 'default',
   TeamPage: 'default',

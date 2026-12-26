@@ -11,8 +11,9 @@
 //
 // `enabled` (K9-5, #3042): en skjerm som først må laste innholdet, sender
 // `false` til det er klart. Blir den `true` mens skjermen har fokus, kjører
-// `useFocusEffect` den nye callbacken, og varselet merkes da. Bare Kavalkaden
-// bruker den: webben merker den først når siden har svart.
+// `useFocusEffect` den nye callbacken, og varselet merkes da. To bruker
+// den: Kavalkaden, som webben merker først når siden har svart, og
+// spørreskjemaet (#3044), der varselet står ulest når skjemaet åpnet seg selv.
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef } from 'react';
 import type { VisitSurface } from '../../../../lib/notifications/readOnVisit';

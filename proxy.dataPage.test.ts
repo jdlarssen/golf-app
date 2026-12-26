@@ -38,3 +38,13 @@ describe('proxy and «Dine data»', () => {
     expect(`${location.pathname}${location.search}`).toBe(target);
   });
 });
+
+// #3044: the form asks for its own page when a send gets no answer, and reads a
+// redirect as «signed out» (`whyNoAnswer` in SurveyForm.tsx).
+it('a signed-out HEAD for the questionnaire goes to the login', async () => {
+  const url = 'https://tornygolf.no/liga/44444444-4444-4444-8444-444444444444/sporreskjema?apnet=1&sporsmal=12';
+  const res = await proxy(new NextRequest(url, { method: 'HEAD' }));
+
+  expect(res.status).toBe(307);
+  expect(new URL(res.headers.get('location') ?? '').pathname).toBe('/login');
+});

@@ -28,6 +28,7 @@ import { PinFlag } from '@/components/icons/PinFlag';
 import { HomeNudges } from './HomeNudges';
 import { ResumeDraftCard } from './ResumeDraftCard';
 import { TeamFlightLine } from './TeamFlightLine';
+import { SurveyAutoOpen } from './SurveyAutoOpen';
 import { HandicapChip } from '@/components/handicap/HandicapChip';
 import { StreakChip } from '@/components/stats/StreakChip';
 import { getUserStreak } from '@/lib/stats/getUserStreak';
@@ -183,7 +184,7 @@ export default async function Home({
       )}
 
       <Suspense fallback={<HomeBodySkeleton />}>
-        <HomeBody />
+        <HomeBody hasReceipt={profileUpdated || Boolean(deletedGameName) || Boolean(cancelledGameName)} />
       </Suspense>
     </AppShell>
   );
@@ -216,7 +217,7 @@ const activeGamesQuery = (
 
 type GameRow = QueryData<ReturnType<typeof activeGamesQuery>>[number];
 
-async function HomeBody() {
+async function HomeBody({ hasReceipt }: { hasReceipt: boolean }) {
   const { supabase, userId } = await getHomeContext();
   const locale = await getLocale();
   const t = await getTranslations('home');
@@ -423,9 +424,18 @@ async function HomeBody() {
     discoveryData.friendGames.length > 0 ||
     discoveryData.pendingRequests.length > 0;
 
+  // #3044: a receipt at the top is read first; the questionnaire waits for the
+  // next visit.
+  const surveyAutoOpen = !hasReceipt && (
+    <Suspense fallback={null}>
+      <SurveyAutoOpen userId={userId!} />
+    </Suspense>
+  );
+
   if (isEmptyState) {
     return (
       <>
+        {surveyAutoOpen}
         <section className="flex flex-col items-center text-center">
           <ChampagneMedallion className="mb-7">
             <PinFlag size={72} className="text-primary dark:text-text" />
@@ -726,6 +736,7 @@ async function HomeBody() {
 
   return (
     <>
+      {surveyAutoOpen}
       <PageHeader
         title={dateTitle}
         action={headerAction}
