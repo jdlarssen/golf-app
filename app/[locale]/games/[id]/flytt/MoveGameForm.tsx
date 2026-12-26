@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { startTransition, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { FormSection } from '@/components/ui/FormSection';
 import { PillRadio } from '@/components/ui/PillRadio';
@@ -64,7 +64,19 @@ export function MoveGameForm({
     'mt-2.5 h-11 w-full rounded-xl border border-field-border bg-surface px-3.5 font-sans text-[15px] tabular-nums text-text';
 
   return (
-    <form action={action} data-testid="move-game-form">
+    <form
+      action={action}
+      // Sent by hand (#1475): after an `action` submit React resets the form, and
+      // the chips fall back while the hidden inputs still send the choice.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const formData = new FormData(e.currentTarget);
+        startTransition(async () => {
+          await action(formData);
+        });
+      }}
+      data-testid="move-game-form"
+    >
       <input type="hidden" name="day" value={day} />
       <input type="hidden" name="time" value={time} />
       {telling && <input type="hidden" name="notify" value="1" />}
