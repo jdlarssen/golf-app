@@ -37,7 +37,7 @@ import { PlayerTray } from '../components/create/PlayerTray';
 import { TeamsStep } from '../components/create/TeamsStep';
 import { MixedRoundFlow, mixedRoundBack, type MixedRoundPage } from '../components/create/MixedRoundFlow';
 import { seatFourPlayers } from '../../../../lib/games/fourSeats';
-import { draftName } from '../../../../lib/games/mixedRoundDraft';
+import { draftName, type MixedRoundDraft } from '../../../../lib/games/mixedRoundDraft';
 import { MIXED_SETUP_TEXT, SETUP_NAME } from '../lib/mixedRoundSetupCopy';
 import {
   applyAssignment,
@@ -1214,9 +1214,10 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       const id = players.find((p) => p.teamNumber === seat)?.userId ?? '';
       return shortNameOf(id) || (id === userId ? MIXED_SETUP_TEXT.you : MIXED_SETUP_TEXT.unknown);
     });
-  /** Fram i oppsettet. Et valg på samme side går alltid gjennom. */
-  const openMixedPage = (next: MixedRoundPage | 'ready') => {
-    if ((next === 'ready' || next.at !== mixedPage?.at) && pageLock.isNew()) return;
+  /** Fram i oppsettet, eller et valg på siden som står. */
+  const openMixedPage = (next: MixedRoundPage | 'ready', mixedRound?: MixedRoundDraft) => {
+    if (pageLock.isNew()) return;
+    if (mixedRound) changeSetup({ mixedRound });
     if (next === 'ready') goNext();
     else setMixedPage(next);
   };
@@ -1657,7 +1658,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           page={mixedPage}
           onPage={openMixedPage}
           draft={mixedRoundDraftOf(setup)}
-          onDraft={(mixedRound) => changeSetup({ mixedRound })}
+          onDraft={(mixedRound) => {
+            if (!pageLock.isNew()) changeSetup({ mixedRound });
+          }}
           names={mixedNames()}
           onDone={() => openMixedPage('ready')}
         />
