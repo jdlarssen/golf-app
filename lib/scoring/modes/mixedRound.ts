@@ -190,7 +190,8 @@ function playRound(
     const ids = players.map((p) => p.userId).filter(isIn);
     return new Set(ids.length < 2 ? [] : ids);
   };
-  // Nobody stores when a player withdrew: it was after the last hole they have a score on.
+  // The hole a player withdrew on is not stored: they are taken to have played to
+  // the last hole they have a score on.
   const sharesIn: Round['sharesIn'] = (userId, holeNumber) =>
     !withdrawn.includes(userId) || holeNumber <= lastScoredHole(userId);
 
