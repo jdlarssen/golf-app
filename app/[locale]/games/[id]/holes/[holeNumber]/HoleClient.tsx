@@ -388,7 +388,8 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
   // ⋯-arkets X-knapp: nullstiller for spilleren arket er åpnet for.
   async function onClearScore() {
     if (valueSheetFor == null) return;
-    await clearScoreFor(valueSheetFor);
+    if (usesRail) rail.clear(valueSheetFor);
+    else await clearScoreFor(valueSheetFor);
     setValueSheetFor(null);
   }
 

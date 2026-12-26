@@ -1434,7 +1434,7 @@ function HoleView({
           if (sheetSeatId != null) rail.pickFor(sheetSeatId, value);
         }}
         onClear={() => {
-          if (sheetSeatId != null) void clearSeatScore(sheetSeatId);
+          if (sheetSeatId != null) rail.clear(sheetSeatId);
         }}
         onClose={() => setSheetSeatId(null)}
         strike={sheetStrike}

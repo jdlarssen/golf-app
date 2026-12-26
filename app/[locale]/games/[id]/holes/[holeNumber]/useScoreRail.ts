@@ -18,7 +18,8 @@ import { useEffect, useState } from 'react';
 import {
   nextRailSeat,
   RAIL_HOLD_MS,
-  railSeatHeld,
+  railHeld,
+  type RailPicture,
   type RailSeat,
 } from '@/lib/scorecard/scoreRail';
 import { stepFrom, type StrokeEntry } from '@/lib/scorecard/strokeEntry';
@@ -44,6 +45,8 @@ export type ScoreRailState = {
   pickFor: (seatId: string, strokes: number) => void;
   step: (delta: 1 | -1) => void;
   undo: () => void;
+  /** X i «Annet»-arket for et bestemt sete. */
+  clear: (seatId: string) => void;
   skip: () => void;
   selectRow: (seatId: string) => void;
   pickPutts: (putts: number) => void;
@@ -76,8 +79,11 @@ export function useScoreRail({
   // snart kortet selv viser en score: fra da er kortet sannheten, også når en
   // flightkamerat seinere nullstiller det.
   const [written, setWritten] = useState<Record<string, number>>({});
+  // Setet vi nettopp nullstilte: tomt med en gang, ikke først når Dexie har
+  // svart. Da er det mitt eget trykk, og skinna venter ikke.
+  const [clearing, setClearing] = useState<string | null>(null);
   const settled = Object.keys(written).filter(
-    (id) => cards.find((c) => c.userId === id)?.score != null,
+    (id) => id !== clearing && cards.find((c) => c.userId === id)?.score != null,
   );
   if (settled.length > 0) {
     const rest = { ...written };
@@ -86,7 +92,7 @@ export function useScoreRail({
   }
 
   const scoreOf = (card: HoleCard): number | null =>
-    card.score ?? written[card.userId] ?? null;
+    (card.userId === clearing ? null : card.score) ?? written[card.userId] ?? null;
   const seats: RailSeat[] = cards.map((c) => ({
     score: scoreOf(c),
     locked: isLocked(c.userId),
@@ -109,31 +115,30 @@ export function useScoreRail({
 
   const nextIndex =
     nextActive == null ? null : nextRailSeat({ seats, startIndex: nextActive + 1 });
-  const nextSkip = nextIndex == null || nextIndex === nextActive ? null : seatAt(nextIndex);
+  const nextSeat = nextActive == null ? undefined : cards[nextActive];
+  const next: RailPicture = {
+    seatId: nextSeat?.userId ?? null,
+    score: nextSeat ? scoreOf(nextSeat) : null,
+    skipTo: nextIndex == null || nextIndex === nextActive ? null : seatAt(nextIndex),
+  };
 
   // Hvert trykk setter en ny `sel`. Er `sel` den samme, var det noe utenfra som
-  // flyttet skinna, og da blir den stående til sekundet er gått. «Neste» står
-  // også: i appen har den en egen rad under tallknappene.
-  const [standing, setStanding] = useState<{
-    sel: RailSelection;
-    seatId: string | null;
-    skipTo: string | null;
-  } | null>(null);
+  // endret skinna, og da blir hele bildet stående til sekundet er gått.
+  const [standing, setStanding] = useState<(RailPicture & { sel: RailSelection }) | null>(null);
   const held =
     standing != null &&
     standing.sel === sel &&
-    railSeatHeld({
-      standing: standing.seatId,
-      next: seatAt(nextActive),
-      seatIds: cards.map((c) => c.userId),
-    });
+    railHeld({ standing, next, seatIds: cards.map((c) => c.userId) });
   // Før scorene er lest, er det ingen å bli stående på.
-  const standsAt = cards.every((c) => c.loaded !== false) ? seatAt(nextActive) : null;
+  const standsAt = cards.every((c) => c.loaded !== false) ? next.seatId : null;
   if (
     !held &&
-    (standing?.sel !== sel || standing.seatId !== standsAt || standing.skipTo !== nextSkip)
+    (standing?.sel !== sel ||
+      standing.seatId !== standsAt ||
+      standing.score !== next.score ||
+      standing.skipTo !== next.skipTo)
   ) {
-    setStanding({ sel, seatId: standsAt, skipTo: nextSkip });
+    setStanding({ ...next, seatId: standsAt, sel });
   }
   useEffect(() => {
     if (!held) return;
@@ -141,15 +146,14 @@ export function useScoreRail({
     return () => clearTimeout(timer);
   }, [held]);
 
-  const activeIndex = held ? indexOf(standing.seatId) : nextActive;
-  const activeSeatId = seatAt(activeIndex);
-  const skipToSeatId = held ? standing.skipTo : nextSkip;
-
-  const activeCard = activeIndex == null ? undefined : cards[activeIndex];
+  const { seatId: activeSeatId, skipTo: skipToSeatId } = held ? standing : next;
+  const activeCard = cards.find((c) => c.userId === activeSeatId);
   const storedScore = activeCard ? scoreOf(activeCard) : null;
-  // Mens skinna står stille, ser den ut som før tallet kom: «−», «+» og «Angre»
-  // ville skjøvet tallknappene oppover under fingeren.
-  const activeScore = held && (sel?.mode ?? 'auto') === 'auto' ? null : storedScore;
+  const activeScore = held
+    ? standing.score == null
+      ? null
+      : (storedScore ?? standing.score)
+    : storedScore;
 
   /**
    * Nettleseren fikk ikke lagret: tallet vi regnet som ført, faller bort, og
@@ -202,15 +206,29 @@ export function useScoreRail({
     setSel({ seatId: activeSeatId, mode: sel?.mode === 'awaitingPutts' ? 'awaitingPutts' : 'pinned' });
   }
 
-  function undo() {
-    if (activeSeatId == null || isLocked(activeSeatId)) return;
-    void clearScoreFor(activeSeatId);
+  /**
+   * Nullstiller setet. Skinna blir stående der den er, og på setet selv når det
+   * er det aktive, som «Angre». Går det ikke, står tallet der igjen.
+   */
+  function clear(seatId: string) {
+    if (isLocked(seatId)) return;
+    setClearing(seatId);
     setWritten((prev) => {
       const rest = { ...prev };
-      delete rest[activeSeatId];
+      delete rest[seatId];
       return rest;
     });
-    setSel({ seatId: activeSeatId, mode: 'pinned' });
+    if (seatId === activeSeatId) setSel({ seatId, mode: 'pinned' });
+    else if (activeSeatId == null) setSel(null);
+    else setSel({ seatId: activeSeatId, mode: sel?.mode ?? 'auto' });
+    void clearScoreFor(seatId).then((ok) => {
+      setClearing((prev) => (prev === seatId ? null : prev));
+      if (!ok) setSel((prev) => prev && { ...prev });
+    });
+  }
+
+  function undo() {
+    if (activeSeatId != null) clear(activeSeatId);
   }
 
   function skip() {
@@ -240,6 +258,7 @@ export function useScoreRail({
     pickFor,
     step,
     undo,
+    clear,
     skip,
     selectRow,
     pickPutts,

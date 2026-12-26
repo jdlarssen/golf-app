@@ -1091,6 +1091,32 @@ describe('HoleClient — a tap never lands on another player', () => {
     expect(screen.getByTestId('score-rail-skip').textContent).not.toBe(next);
   });
 
+  it('waits with «− + Angre» when the row I chose gets its score', async () => {
+    const { holder, props, rerender } = open();
+    await tap(screen.getAllByTestId('flight-row')[1]);
+    holder.rows = [undefined, { strokes: 6 }, undefined, undefined];
+    rerender(<HoleClient {...props} />);
+    expect(activeRowId()).toBe('u2');
+    expect(screen.queryByTestId('rail-undo')).toBeNull();
+    await waitHold();
+    expect(activeRowId()).toBe('u2');
+    expect(screen.getByTestId('rail-undo')).toBeInTheDocument();
+  });
+
+  it('waits with «Neste» when the only other player gets a score', async () => {
+    const { holder, props, rerender } = open();
+    holder.rows = [undefined, { strokes: 6 }, { strokes: 6 }, undefined];
+    rerender(<HoleClient {...props} />);
+    await waitHold();
+    const next = screen.getByTestId('score-rail-skip').textContent;
+    holder.rows = [undefined, { strokes: 6 }, { strokes: 6 }, { strokes: 4 }];
+    rerender(<HoleClient {...props} />);
+    expect(screen.getByTestId('score-rail-skip').textContent).toBe(next);
+    await waitHold();
+    expect(activeRowId()).toBe('u1');
+    expect(screen.queryByTestId('score-rail-skip')).toBeNull();
+  });
+
   it('writes nothing when the active card is locked in the same moment', async () => {
     const { holder, props, rerender } = open();
     holder.rows = olaIn();

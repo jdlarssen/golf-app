@@ -4,7 +4,7 @@ import { MAX_STROKES, MIN_STROKES } from './strokeEntry';
 import {
   formatUsesScoreRail,
   nextRailSeat,
-  railSeatHeld,
+  railHeld,
   railStrokes,
   signedStrokes,
   strikeStrokes,
@@ -146,15 +146,20 @@ describe('signedStrokes', () => {
   });
 });
 
-describe('railSeatHeld', () => {
+describe('railHeld', () => {
   const seatIds = ['ola', 'nina'];
+  const ola = { seatId: 'ola', score: null, skipTo: 'nina' };
   it.each([
-    ['the rail would move by itself', 'ola', 'nina', true],
-    ['the rail would close', 'ola', null, true],
-    ['nothing changed', 'ola', 'ola', false],
-    ['the rail was closed', null, 'nina', false],
-    ['the seat is no longer on the hole', 'gone', 'nina', false],
+    ['the rail would move by itself', ola, { ...ola, seatId: 'nina', skipTo: null }, true],
+    ['the rail would close', ola, { seatId: null, score: null, skipTo: null }, true],
+    ['the row with «Angre» would come', ola, { ...ola, score: 5 }, true],
+    ['the row with «Angre» would go', { ...ola, score: 5 }, ola, true],
+    ['«Neste» would go', ola, { ...ola, skipTo: null }, true],
+    ['nothing changed', ola, ola, false],
+    ['only the number changed', { ...ola, score: 5 }, { ...ola, score: 6 }, false],
+    ['the rail was closed', { ...ola, seatId: null }, ola, false],
+    ['the seat is no longer on the hole', { ...ola, seatId: 'gone' }, ola, false],
   ])('%s', (_name, standing, next, held) => {
-    expect(railSeatHeld({ standing, next, seatIds })).toBe(held);
+    expect(railHeld({ standing, next, seatIds })).toBe(held);
   });
 });
