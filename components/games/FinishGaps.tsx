@@ -49,10 +49,11 @@ export async function HolesLeftNote({ gameId }: { gameId: string }) {
 /**
  * In a league flight: who the round will not count for, in place of `children`
  * (the usual text, which promises that the scores still count). With `allowWd`
- * it also keeps what that text says about the tick and the lock. Everywhere else, and when every card counts, `children` as they are.
+ * it also keeps what that text says about the tick and the lock. Everywhere else,
+ * and when every card counts, `children` as they are.
  */
 export async function LeagueFinishNote<
-  P extends { withdrawn_at: string | null; submitted_at: string | null; approved_at: string | null },
+  P extends { user_id: string; withdrawn_at: string | null; submitted_at: string | null; approved_at: string | null },
 >({
   gameId,
   players,
@@ -67,11 +68,17 @@ export async function LeagueFinishNote<
   allowWd?: boolean;
   children?: ReactNode;
 }) {
+  const shortIds = (await holeCounts(gameId))?.shortCards;
+  const gapIn = (isSimulator: boolean) => leagueFinishGap(players, isSimulator, shortIds);
+  const isEmpty = (gap: ReturnType<typeof gapIn>) => Object.values(gap).every((list) => list.length === 0);
+  // A simulator league never says more than the others, so the league is only
+  // read when there may be something to say.
+  if (isEmpty(gapIn(false))) return children;
   const flight = await readLeagueFlight(gameId);
-  const { notDelivered, tooFew } = flight
-    ? leagueFinishGap(players, flight.isSimulator)
-    : { notDelivered: [], tooFew: [] };
-  if (notDelivered.length === 0 && tooFew.length === 0) return children;
+  if (!flight) return children;
+  const gap = gapIn(flight.isSimulator);
+  if (isEmpty(gap)) return children;
+  const { notDelivered, shortCards, tooFew } = gap;
 
   const t = await getTranslations('game.finishGaps');
   const locale = (await getLocale()) as AppLocale;
@@ -79,6 +86,9 @@ export async function LeagueFinishNote<
   const lines: string[] = [];
   if (notDelivered.length > 0) {
     lines.push(t('leagueMissing', { count: notDelivered.length, names: names(notDelivered) }));
+  }
+  if (shortCards.length > 0) {
+    lines.push(t('leagueShort', { count: shortCards.length, names: names(shortCards) }));
   }
   if (tooFew.length > 0) {
     lines.push(

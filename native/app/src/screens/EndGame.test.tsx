@@ -860,6 +860,33 @@ describe('EndGame', () => {
     expect(screen.queryByText(/teller fortsatt/)).toBeNull();
   });
 
+  it('alle har levert, men et kort i ligarunden mangler hull: det står der alt er inne', async () => {
+    (fetchReminderPreview as jest.Mock).mockResolvedValue({
+      ok: true,
+      targets: 0,
+      unremindable: null,
+      lastRemindedAt: null,
+      holes: { total: 18, byUser: {}, shortCards: [MATE] },
+    });
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE, submittedAt: AT })], {
+      leagueRoundId: 'round-1',
+    });
+    await renderScreen();
+    await waitFor(() =>
+      expect(screen.getByTestId('end-game-league-note')).toHaveTextContent(/^Kortet til Makker Makkersen mangler hull,/),
+    );
+    expect(screen.getByTestId('end-game-all-ready')).toBeTruthy();
+    expect(screen.queryByTestId('end-game-reminder')).toBeNull();
+  });
+
+  it('utenfor en liga spørres ikke ruta når alle har levert', async () => {
+    (fetchReminderPreview as jest.Mock).mockClear();
+    setBundle([player({ userId: mockMe, submittedAt: AT }), player({ userId: MATE, submittedAt: AT })]);
+    await renderScreen();
+    expect(screen.getByTestId('end-game-all-ready')).toBeTruthy();
+    expect(fetchReminderPreview).not.toHaveBeenCalled();
+  });
+
   it('viser bare setningen når ingen av dem kan purres ennå', async () => {
     setMissing(2);
     const unremindable = { unfinished: 2, guests: 0, splitDay: 0 };

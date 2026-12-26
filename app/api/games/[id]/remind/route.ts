@@ -20,8 +20,10 @@ import { previewReminder, sendReminders } from '@/lib/games/remindUnsubmitted';
 //   GET  200 { targets: number, lastRemindedAt: string | null,
 //              unfinished: number, guests: number, splitDay: number }
 //        (#1933: the last three count who a reminder does NOT reach, per reason)
-//        + holes?: { total: number, byUser: { [userId]: number } }
-//        (holes entered per player without a card; left out for a cup match
+//        + holes?: { total: number, byUser: { [userId]: number },
+//                     shortCards: string[] }
+//        (holes entered per player without a card, and who has delivered a card
+//        that lacks holes; left out for a cup match
 //        that reads another round's strokes; an older app ignores it)
 //   POST 200 { reminded: number }
 //        401 { error: 'unauthorized' }   403 { error: 'forbidden' }
