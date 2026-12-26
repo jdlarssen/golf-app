@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { withdrawSelf } from '@/lib/games/withdrawSelf';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
+import { submitWithdraw } from './actions';
 
 // Type C (#3199): a player whose withdrawal is refused because the round has
 // started is told so on the page the refusal lands on, instead of being sent
@@ -21,7 +23,10 @@ vi.mock('next/navigation', () => ({
     throw new Error('404');
   },
 }));
-vi.mock('./actions', () => ({ submitWithdraw: vi.fn() }));
+vi.mock('@/lib/games/withdrawSelf', () => ({ withdrawSelf: vi.fn(), undoSelfWithdraw: vi.fn() }));
+vi.mock('@/components/sync/QueueGatedSubmitButton', () => ({
+  QueueGatedSubmitButton: () => <button type="submit" data-testid="withdraw-submit" />,
+}));
 
 let serverMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => serverMock }));
@@ -68,5 +73,25 @@ describe('/games/[id]/trekk-fra once the round has started', () => {
 
   it('without a refusal the player goes to the round, as before', async () => {
     await expect(open('active', 'mini_cup')).rejects.toThrow(`redirect /games/${GAME}`);
+  });
+
+  it('a player who can withdraw, in a reopened round say, reads no refusal', async () => {
+    render(await open('active', 'stableford', 'game_locked'));
+    expect(screen.getByTestId('withdraw-submit')).toBeTruthy();
+    expect(screen.queryByText('Spillet er i gang eller ferdig. Du kan ikke trekke deg nå.')).toBeNull();
+  });
+
+  // The way from the rule's answer to the page above.
+  it.each([
+    ['game_locked', 'game_locked'],
+    ['db_error', 'withdraw_failed'],
+  ] as const)('the rule answers %s → the player lands here with %s', async (answer, code) => {
+    serverMock = buildSupabaseMock([]);
+    serverMock.auth.getUser.mockResolvedValue({ data: { user: { id: ME } }, error: null });
+    vi.mocked(withdrawSelf).mockResolvedValue({ ok: false, error: answer });
+    const form = new FormData();
+    form.set('gameId', GAME);
+    await expect(submitWithdraw(form)).rejects.toThrow(`redirect /games/${GAME}/trekk-fra?error=${code}`);
+    expect(withdrawSelf).toHaveBeenCalledWith(GAME, ME);
   });
 });
