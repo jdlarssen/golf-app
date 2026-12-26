@@ -639,6 +639,38 @@ describe('oppsettet er endret av en annen imens', () => {
       expect(screen.queryByTestId('create-cup-error')).toBeNull();
     });
 
+    it('serveren sa nei: det er ikke lagret, og steget satt tilbake går videre', async () => {
+      await renderWizard({ cupId: 'utkast' });
+      await touchPlan();
+      (saveCupPlan as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'plan_tee_off_past' });
+      await next();
+      await toggle(false);
+      await next();
+      expect(saveCupPlan).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('create-cup-awards')).toBeTruthy();
+    });
+
+    it('hjulet stoppet mens planen ble lagret: du blir stående, og neste trykk sender den nye tiden', async () => {
+      await renderWizard({ cupId: 'utkast' });
+      await touchPlan();
+      await fireEvent.press(screen.getByTestId('create-teeoff-line'));
+      await fireEvent.press(screen.getByTestId('create-teeoff-time'));
+      let answer = (_: { ok: true }) => {};
+      (saveCupPlan as jest.Mock).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      await next();
+      const at = new Date(2030, 0, 1, 14, 35);
+      await fireEvent(screen.getByTestId('create-teeoff-wheel'), 'valueChange', {}, at);
+      const sent = planWithTime();
+      await act(async () => answer({ ok: true }));
+      expect(screen.getByTestId('create-cup-plan')).toBeTruthy();
+      expect(screen.queryByTestId('create-cup-error')).toBeNull();
+      theirs({ plan: sent });
+      await next();
+      expect(saveCupPlan).toHaveBeenCalledTimes(2);
+      expect(new Date(planWithTime().teeOffAt!).getHours()).toBe(14);
+      expect(screen.getByTestId('create-cup-awards')).toBeTruthy();
+    });
+
     it('en annens endring etterpå stopper fortsatt', async () => {
       await renderWizard({ cupId: 'utkast' });
       await next();
