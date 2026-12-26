@@ -30,14 +30,16 @@ import {
  *   6. games.update                        // optimistic-lock på status
  *   7. game_players.update × n             // plan.updates, each .select('user_id')
  *   8. game_players.insert                 // plan.inserts, .select('user_id')
- *   9. game_players.delete                 // plan.deletes, .select('user_id')
+ *   9. game_players.delete                 // plan.deletes, .select('*')
  *  10. (publish) notifyRosterInvites + sendHeldGameInvites (#2445);
  *      (update_scheduled) notify new rows
  *  11. revalidateTag + redirect
  *
  * On a failed roster write the compensation runs via the (mocked) admin
- * client: game_players.delete of the attempted ids, then a re-insert of their
- * prior rows.
+ * client, and only on the rows steps 7–9 answered with: game_players.update × n
+ * (the patched columns), game_players.delete (the added rows), and after a
+ * changed course tee_boxes.select + game_players.update (tees from the old
+ * course). Then game_players.upsert of the removed rows.
  */
 
 const redirectMock = makeRedirectMock();
@@ -1573,9 +1575,9 @@ describe('requireAdminOrCreator gate (#428) — creator-flaten', () => {
 });
 
 describe('updateScheduledAction — roster-kompensasjon (#907 → #2210)', () => {
-  // games.update has committed. A roster write then fails: the rows this save
-  // tried to write must be put back to their snapshot (trap 5), so the roster
-  // is never left half-written.
+  // games.update has committed. A roster write then fails: what the database
+  // says this save wrote is taken back (trap 5), and nothing else, so the
+  // roster is never left half-written and nobody else's change is undone.
   //
   // Prior: u0 (lag 1) and u1 on lag 2 with a ladies tee. The form moves u1 to
   // lag 1 (one update) and adds u2..u7 (inserts). The insert fails.

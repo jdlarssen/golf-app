@@ -761,11 +761,16 @@ async function clearTeesOfCourse(
  * asserts every write hit the rows it meant to (trap 2, `affectedRows.ts`).
  *
  * Compensation (trap 5, replaces the #907 rollback): games.update has already
- * committed, so on any failure what this call wrote is taken back, and nothing
- * else (#3199). Via service-role: the rows it added are deleted, a row it
- * removed comes back, and a row it patched gets the patched columns back. The
- * start may have landed in between, and its columns (the handicaps, the seat)
- * are never written here. #2607: an existing row is never deleted and
+ * committed, so on any failure this takes back the rows the database answered
+ * with, and no others (#3199). Via service-role:
+ * - a patched row gets the patch's columns back: team_number, flight_number,
+ *   tee_gender and tee_box_id, those of them that the patch had. Never the
+ *   handicap, which the start may have worked out in between.
+ * - an added row is deleted.
+ * - a removed row is put back whole, as it was when it went, after that.
+ * - when the course changed, a tee from the old course is cleared on every row.
+ * A write whose answer was lost is not taken back: there is no telling whether
+ * it landed. #2607: an existing row is never deleted and
  * re-inserted — deleting a captain's seat fires the trigger in 0229, which takes
  * the captain's guests along, and the re-insert would bring back only the
  * captain. A double failure is logged — the organiser sees db_players and can
