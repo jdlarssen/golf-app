@@ -1034,6 +1034,16 @@ describe('GameWizard — a link with another round starts on that round', () => 
     await waitFor(() => expect(course()).toBe('course-2'));
   });
 
+  it('the stored draft has no suggested name, so it never holds the one before', async () => {
+    searchString = 'fra=round-1&step=3';
+    open('round-1', 'course-1');
+    chooseCourse('course-2');
+    fireEvent(window, new Event('pagehide'));
+    const { wizardDraftStorageKey } = await import('./wizardStatePersistence');
+    const stored = JSON.parse(window.localStorage.getItem(wizardDraftStorageKey('user-1', '/admin/games/new'))!);
+    expect(stored.draft.values).toMatchObject({ course_id: 'course-2', name: '' });
+  });
+
   describe('a draft from before the source was stored', () => {
     const storeOld = async (href: string) => {
       const { saveWizardDraft, wizardDraftContext, wizardDraftStorageKey } = await import('./wizardStatePersistence');
