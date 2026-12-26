@@ -15,7 +15,8 @@
 // (`app/api/games/[id]/remind/route.ts`). Denne fila er den andre halvdelen av
 // den; endres den ene, endres den andre i samme PR:
 //   GET  200 { targets: number, lastRemindedAt: string | null,
-//              unfinished: number, guests: number, splitDay: number }
+//              unfinished: number, guests: number, splitDay: number,
+//              holes?: { total: number, byUser: { [userId]: number } } }
 //   POST 200 { reminded: number }
 //   401 unauthorized · 403 forbidden · 404 not_found · 409 not_active
 //   500 remind_failed
@@ -24,6 +25,7 @@
 // er `webApi.ts` sin; her ligger bare oversettelsen fra status til kode og
 // avlesningen av de tre feltene. Ingen bruker-tekst — skjermen eier setningene,
 // slik `endGameCopy.ts` eier dem for `endGame.ts`.
+import type { HoleCounts } from '../../../../lib/games/finishGaps';
 import { callWebRoute, type WebApiFailure } from './webApi';
 
 /**
@@ -74,6 +76,8 @@ export type ReminderPreview =
       targets: number;
       unremindable: UnremindableCounts | null;
       lastRemindedAt: string | null;
+      /** Førte hull per spiller uten kort. Mangler fra en eldre server, og når svaret er uleselig. */
+      holes?: HoleCounts;
     }
   | { ok: false; reason: ReminderFailure };
 
@@ -123,6 +127,22 @@ function readUnremindable(body: Record<string, unknown>): UnremindableCounts | n
   return { unfinished, guests, splitDay };
 }
 
+/** Hulltallene, eller `undefined` når ett av dem er uleselig: skjermen viser aldri et gjettet tall. */
+function readHoles(value: unknown): HoleCounts | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { total, byUser, shortCards } = value as { total?: unknown; byUser?: unknown; shortCards?: unknown };
+  const count = readCount(total);
+  if (count === undefined || typeof byUser !== 'object' || byUser === null) return undefined;
+  const read: Record<string, number> = {};
+  for (const [userId, raw] of Object.entries(byUser)) {
+    const filled = readCount(raw);
+    if (filled === undefined) return undefined;
+    read[userId] = filled;
+  }
+  const short = Array.isArray(shortCards) && shortCards.every((id): id is string => typeof id === 'string');
+  return { total: count, byUser: read, ...(short ? { shortCards } : {}) };
+}
+
 /** Tidsstempelet som streng, eller `null` for både `null` og alt uleselig. */
 function readTimestamp(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null;
@@ -152,6 +172,7 @@ export async function fetchReminderPreview(gameId: string): Promise<ReminderPrev
       targets,
       unremindable: readUnremindable(call.body),
       lastRemindedAt: readTimestamp(call.body.lastRemindedAt),
+      holes: readHoles(call.body.holes),
     };
   }
 

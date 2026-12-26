@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { SmartLink } from '@/components/ui/SmartLink';
 import type { resultPlace } from '@/lib/games/groupScorecard';
@@ -31,6 +32,7 @@ export async function EndGameBar({
   endAction,
   sideTournament,
   forceEndHref,
+  readyNote,
 }: {
   readiness: EndGameReadiness;
   total: number;
@@ -45,6 +47,8 @@ export async function EndGameBar({
   endAction: () => void | Promise<void>;
   sideTournament: { enabled: boolean; ldCount: number; ctpCount: number };
   forceEndHref: string;
+  /** Over the button when it finishes straight from here. */
+  readyNote?: ReactNode;
 }) {
   if (readiness === 'no_active') return null;
   const t = await getTranslations('admin.game.pult');
@@ -59,6 +63,7 @@ export async function EndGameBar({
     >
       {readiness === 'ready' ? (
         <>
+          {readyNote}
           <p className="text-[12px] text-muted">
             {tCta('allReadyBody', {
               result,

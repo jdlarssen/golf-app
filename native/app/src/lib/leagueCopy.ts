@@ -51,6 +51,7 @@ export const LEAGUE_TEXT = {
   myResultUnit: 'poeng',
   /** `liga.player.playedBy.*`. */
   delivered: 'Har spilt',
+  notCounting: 'Teller ikke',
   inProgress: 'I gang',
   missing: 'Mangler',
   /** Spilleren selv i «hvem har spilt» (`liga.player.playedBy.you`, med stor forbokstav først i lista). */
@@ -63,6 +64,8 @@ export const LEAGUE_TEXT = {
   rounds: 'Runder',
   playRound: 'Spill runden',
   youDelivered: 'Du har levert',
+  /** Runden din er avsluttet, men kortet teller ikke i tabellen. */
+  notCountingYou: 'Runden er avsluttet og teller ikke for deg.',
   /** `liga.player.runde.missingSetup`. */
   missingSetup: 'Runden mangler bane eller tee — arrangøren fullfører oppsettet snart.',
   /** `liga.standings.colRank` og `colPlayer`. */

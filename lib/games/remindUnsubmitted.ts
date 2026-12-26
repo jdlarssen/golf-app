@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { openRoundOf } from '@/lib/games/roundBundle';
 import { sendDeliveryReminder } from '@/lib/notifications/deliveryReminder';
@@ -7,7 +8,8 @@ import {
   selectDeliveryReminderTargets,
   type UnremindableCounts,
 } from '@/lib/games/deliveryStatus';
-import { holeCountForRange } from '@/lib/games/holeScope';
+import { holeCountForRange, isHoleInRange } from '@/lib/games/holeScope';
+import type { HoleCounts } from '@/lib/games/finishGaps';
 import { undeliveredBack9SiblingUserIds } from '@/lib/games/segmentSibling';
 import { filledHolesByPlayer } from '@/lib/games/filledHoles';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
@@ -91,6 +93,13 @@ export type ReminderPreview =
        */
       unremindable: UnremindableCounts;
       lastRemindedAt: string | null;
+      /**
+       * Holes entered by each active player without a card, and who has delivered
+       * a card that lacks holes, for the finish pages.
+       * Left out for a cup match that reads another round's strokes: it has no
+       * rows of its own, and counting them would say «0 av 18».
+       */
+      holes?: HoleCounts;
     }
   | ReminderBlocked;
 
@@ -102,6 +111,7 @@ type ReminderContext = {
   targets: PlayerRow[];
   unremindable: UnremindableCounts;
   lastRemindedAt: string | null;
+  holes?: HoleCounts;
 };
 
 /**
@@ -162,7 +172,8 @@ async function loadReminderContext(
   }
 
   // #1441: front9/back9-spill er «ferdig» ved 9 hull, ikke 18.
-  const expectedHoles = holeCountForRange(holeRangeForGame(game));
+  const range = holeRangeForGame(game);
+  const expectedHoles = holeCountForRange(range);
 
   const [playersRes, scoresRes] = await Promise.all([
     admin
@@ -199,7 +210,7 @@ async function loadReminderContext(
   // rule as the hole page and the Home card (#1538/#1577).
   const filledByUser = filledHolesByPlayer({
     players,
-    scores: scoresRes.data ?? [],
+    scores: (scoresRes.data ?? []).filter((row) => isHoleInRange(row.hole_number, range)),
     mode: cardModeOf(game.game_mode, game.mode_config),
   });
 
@@ -226,6 +237,21 @@ async function loadReminderContext(
     targets: selectDeliveryReminderTargets(selection),
     unremindable: countUnremindable(selection),
     lastRemindedAt: latestReminder(players),
+    holes:
+      game.source_game_id != null
+        ? undefined
+        : {
+            total: expectedHoles,
+            byUser: Object.fromEntries(
+              players
+                .filter((p) => p.submitted_at == null && p.withdrawn_at == null)
+                .map((p) => [p.user_id, filledByUser.get(p.user_id) ?? 0]),
+            ),
+            shortCards: players
+              .filter((p) => p.submitted_at != null && p.withdrawn_at == null)
+              .filter((p) => (filledByUser.get(p.user_id) ?? 0) < expectedHoles)
+              .map((p) => p.user_id),
+          },
   };
 }
 
@@ -233,8 +259,10 @@ async function loadReminderContext(
  * Hva en purring VILLE truffet nå, uten å sende noe: antall mål og når noen
  * sist ble purret. Flatene bruker tallet i selve knappeteksten («Purr på dem
  * som mangler (N)»), så det må komme fra nøyaktig samme utvalg som sendingen.
+ *
+ * `cache`: the finish pages ask from several components in one render.
  */
-export async function previewReminder(gameId: string): Promise<ReminderPreview> {
+export const previewReminder = cache(async (gameId: string): Promise<ReminderPreview> => {
   const loaded = await loadReminderContext(getAdminClient(), gameId);
   if (!loaded.ok) return loaded;
 
@@ -244,8 +272,9 @@ export async function previewReminder(gameId: string): Promise<ReminderPreview> 
     targetUserIds: loaded.targets.map((p) => p.user_id),
     unremindable: loaded.unremindable,
     lastRemindedAt: loaded.lastRemindedAt,
+    holes: loaded.holes,
   };
-}
+});
 
 /**
  * Send påminnelse til alle som er ferdige uten å ha levert, og stempel dem.

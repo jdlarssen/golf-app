@@ -9,13 +9,18 @@ import { FONTS, interLine, useTheme } from '../../theme';
 import { LigaHakeIcon } from '../icons/Icons';
 import { LEAGUE_TEXT, WINDOW_CHIP, type RoundWindow } from '../../lib/leagueCopy';
 
-export type PlayedState = 'delivered' | 'inProgress' | 'notPlayed';
+export type PlayedState = 'delivered' | 'notCounting' | 'inProgress' | 'notPlayed';
+
+const PLAYED_TEXT: Record<PlayedState, string> = {
+  delivered: LEAGUE_TEXT.delivered,
+  notCounting: LEAGUE_TEXT.notCounting,
+  inProgress: LEAGUE_TEXT.inProgress,
+  notPlayed: LEAGUE_TEXT.notPlayed,
+};
 
 export function PlayedPill({ state, testID }: { state: PlayedState; testID?: string }) {
   const { colors } = useTheme();
   const done = state === 'delivered';
-  const text =
-    state === 'delivered' ? LEAGUE_TEXT.delivered : state === 'inProgress' ? LEAGUE_TEXT.inProgress : LEAGUE_TEXT.notPlayed;
   return (
     <View
       style={[
@@ -28,7 +33,7 @@ export function PlayedPill({ state, testID }: { state: PlayedState; testID?: str
     >
       {done ? <LigaHakeIcon color={colors.primary} size={12} /> : null}
       {state === 'inProgress' ? <View style={[styles.dot, { backgroundColor: colors.live }]} /> : null}
-      <Text style={[styles.pillText, { color: done ? colors.primary : colors.text }]}>{text}</Text>
+      <Text style={[styles.pillText, { color: done ? colors.primary : colors.text }]}>{PLAYED_TEXT[state]}</Text>
     </View>
   );
 }

@@ -57,7 +57,9 @@ export function RoundList({
           upcoming || !view.me.isParticipant
             ? null
             : round.delivered.includes(meId)
-              ? 'delivered'
+              ? round.notCounting?.includes(meId)
+                ? 'notCounting'
+                : 'delivered'
               : round.inProgress.includes(meId)
                 ? 'inProgress'
                 : 'notPlayed';

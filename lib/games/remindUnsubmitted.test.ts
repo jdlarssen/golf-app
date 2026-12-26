@@ -46,6 +46,7 @@ type GameRow = {
   tournament_id: string | null;
   scheduled_tee_off_at: string | null;
   created_at: string | null;
+  source_game_id: string | null;
 };
 
 const GAME_ID = 'spill-1';
@@ -169,6 +170,7 @@ beforeEach(() => {
       tournament_id: null,
       scheduled_tee_off_at: '2026-09-02T08:00:00+00:00',
       created_at: '2026-09-01T18:00:00+00:00',
+      source_game_id: null,
     },
     players: [
       player('ferdig'),
@@ -236,6 +238,7 @@ describe('previewReminder — antall', () => {
       // #1933: the finished guest is counted as a guest, not as unfinished.
       unremindable: { unfinished: 1, guests: 1, splitDay: 0 },
       lastRemindedAt: null,
+      holes: { total: 18, byUser: { ferdig: 18, 'midt-i': 12, gjest: 18 }, shortCards: [] },
     });
   });
 
@@ -268,6 +271,67 @@ describe('previewReminder — antall', () => {
       ok: true,
       targets: 0,
     });
+  });
+});
+
+// How many holes the players without a card have entered, for the finish pages.
+describe('previewReminder: holes', () => {
+  const holesOf = async () => {
+    const preview = await previewReminder(GAME_ID);
+    if (!preview.ok) throw new Error(preview.reason);
+    return preview.holes;
+  };
+
+  it('counts them for the players without a card, and only for them', async () => {
+    const at = '2026-12-26T12:00:00Z';
+    db.players = [
+      player('even'),
+      player('tuva'),
+      player('jon', { submitted_at: at }),
+      player('per', { withdrawn_at: at }),
+    ];
+    db.scores = [...holes('even', 13), ...holes('jon', 18), ...holes('per', 4)];
+    expect(await holesOf()).toEqual({ total: 18, byUser: { even: 13, tuva: 0 }, shortCards: [] });
+  });
+
+  it('names a delivered card that lacks holes, not a full one or a withdrawn player', async () => {
+    const submitted_at = '2026-12-26T12:00:00Z';
+    db.players = [
+      player('kari', { submitted_at }),
+      player('ola', { submitted_at }),
+      player('per', { submitted_at, withdrawn_at: submitted_at }),
+    ];
+    db.scores = [...holes('kari', 17), ...holes('ola', 18), ...holes('per', 4)];
+    expect(await holesOf()).toEqual({ total: 18, byUser: {}, shortCards: ['kari'] });
+  });
+
+  it('counts the round\'s own holes in a nine-hole round', async () => {
+    db.game = { ...db.game!, hole_from: 10, hole_to: 18 };
+    db.players = [player('even')];
+    // Rows 1-13: only 10-13 are in this round.
+    db.scores = holes('even', 13);
+    expect(await holesOf()).toEqual({ total: 9, byUser: { even: 4 }, shortCards: [] });
+  });
+
+  it('counts the team\'s holes for a teammate where the team shares the ball', async () => {
+    db.game = { ...db.game!, game_mode: 'texas_scramble' };
+    db.players = [player('aksel', { team_number: 1 }), player('even', { team_number: 1 })];
+    db.scores = holes('aksel', 13);
+    expect(await holesOf()).toEqual({ total: 18, byUser: { aksel: 13, even: 13 }, shortCards: [] });
+  });
+
+  it('finds the holes past the first 1 000 rows', async () => {
+    const others = Array.from({ length: 60 }, (_, i) => `p${i}`);
+    db.players = [...others.map((id) => player(id)), player('even')];
+    db.scores = [...others.flatMap((id) => holes(id, 18)), ...holes('even', 13)];
+    expect((await holesOf())?.byUser.even).toBe(13);
+  });
+
+  it('has no numbers for a cup match that reads another round\'s strokes, never «0 of 18»', async () => {
+    db.game = { ...db.game!, source_game_id: 'vertsrunden' };
+    db.players = [player('even')];
+    db.scores = [];
+    expect(await holesOf()).toBeUndefined();
   });
 });
 

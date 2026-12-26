@@ -21,3 +21,29 @@ it.each([
   // The question behind the button says it too.
   expect(screen.getByTestId('finish-button')).toHaveTextContent(result);
 });
+
+// The league note belongs to the button that finishes straight from the desk.
+// The other states lead to a page that has the note itself.
+it.each([
+  ['ready', true],
+  ['only_missing', false],
+  ['blocked', false],
+] as const)('%s: the note over the button is there: %s', async (readiness, shown) => {
+  render(
+    await EndGameBar({
+      readiness,
+      total: 2,
+      requirePeerApproval: false,
+      matchesNote: null,
+      result: 'board',
+      gameId: 'g',
+      lockGameIds: ['g'],
+      endAction: async () => {},
+      sideTournament: { enabled: false, ldCount: 0, ctpCount: 0 },
+      forceEndHref: '/admin/games/g/avslutt-likevel',
+      readyNote: <p data-testid="note" />,
+    }),
+  );
+  expect(screen.queryByTestId('note') !== null).toBe(shown);
+  expect(screen.queryByTestId('finish-button') !== null).toBe(shown);
+});

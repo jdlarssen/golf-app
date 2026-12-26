@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 /**
  * The id of the «Avslutt likevel» submit form on both confirm pages. The
  * withdraw checkboxes live OUTSIDE that form (RemindMissing's own form sits in
@@ -32,6 +34,7 @@ export function MissingPlayersWithdrawList({
   selfUserId,
   heading,
   withdrawLabel,
+  note,
 }: {
   players: { userId: string; displayName: string }[];
   /** Withdrawal is offered for in-scope modes only; otherwise no checkboxes. */
@@ -42,6 +45,8 @@ export function MissingPlayersWithdrawList({
   selfUserId?: string;
   heading: string;
   withdrawLabel: string;
+  /** A line under the player's name. */
+  note?: (userId: string) => ReactNode;
 }) {
   return (
     <div
@@ -61,13 +66,17 @@ export function MissingPlayersWithdrawList({
                   value="on"
                   className="h-4 w-4 rounded accent-primary"
                 />
-                <span className="text-sm text-text">{displayName}</span>
+                <span className="text-sm text-text">
+                  {displayName}
+                  {note?.(userId)}
+                </span>
                 <span className="ml-auto text-xs text-muted">{withdrawLabel}</span>
               </label>
             </li>
           ) : (
             <li key={userId} className="text-sm text-text">
               {displayName}
+              {note?.(userId)}
             </li>
           ),
         )}
