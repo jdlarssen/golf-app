@@ -55,7 +55,8 @@ import { GUEST_BADGE, PLAYER_GRID } from '../../lib/guestCopy';
 import { formatHcpNb } from '../../lib/profileCopy';
 import { PLAYERS_TEXT, TEAMS_TEXT } from '../../lib/teamsCopy';
 import type { TeeGenderAvailability } from '../../lib/teeChoice';
-import type { DraftPlayer, TeeGenderUi } from '../../lib/wizardPayload';
+import { MIXED_SETUP_TEXT } from '../../lib/mixedRoundSetupCopy';
+import { hasFixedFour, type DraftPlayer, type TeeGenderUi } from '../../lib/wizardPayload';
 import { FONTS, interLine, useTheme } from '../../theme';
 import { GuestForm } from './GuestForm';
 import { InviteEmailForm, InviteEmailList } from './InviteEmailFields';
@@ -189,6 +190,8 @@ export function PlayersStep({
   const [showAll, setShowAll] = useState(false);
   const [gridWidth, setGridWidth] = useState(0);
   const { width: screenWidth } = useWindowDimensions();
+  // #3209: Byttelag trenger fire spillere med en plass i oppsettet, og en adresse kan ikke få en.
+  const emails = !hasFixedFour(mode);
 
   const chosen = new Map(players.map((p) => [p.userId, p]));
   const teeNote = teeChoiceNote(teeAvailability, tees.length);
@@ -352,22 +355,28 @@ export function PlayersStep({
           disabled={atCap && openForm !== 'guest'}
           onPress={() => setOpenForm((cur) => (cur === 'guest' ? null : 'guest'))}
         />
-        <AddButton
-          testID="create-email-card"
-          label={PLAYER_GRID.email}
-          icon={<KonvoluttIcon color={colors.primary} size={18} />}
-          open={openForm === 'email'}
-          disabled={atCap && openForm !== 'email'}
-          onPress={() => setOpenForm((cur) => (cur === 'email' ? null : 'email'))}
-        />
+        {emails ? (
+          <AddButton
+            testID="create-email-card"
+            label={PLAYER_GRID.email}
+            icon={<KonvoluttIcon color={colors.primary} size={18} />}
+            open={openForm === 'email'}
+            disabled={atCap && openForm !== 'email'}
+            onPress={() => setOpenForm((cur) => (cur === 'email' ? null : 'email'))}
+          />
+        ) : null}
       </View>
 
-      <Text style={[styles.small, styles.gridHint, { color: colors.muted }]}>{PLAYER_GRID.hint}</Text>
+      <Text style={[styles.small, styles.gridHint, { color: colors.muted }]}>
+        {emails ? PLAYER_GRID.hint : MIXED_SETUP_TEXT.guestHint}
+      </Text>
 
       {/* #3097: nye folk legges til med «+ Gjest» og «E-post», ikke på nettsiden. */}
       {!rosterOptional && candidates !== null && listed.length === 0 && guests.length === 0 && !club ? (
         <Note testID="create-players-empty">
-          Du har ingen medspillere å velge fra ennå. Du kan opprette runden med bare deg selv.
+          {emails
+            ? 'Du har ingen medspillere å velge fra ennå. Du kan opprette runden med bare deg selv.'
+            : MIXED_SETUP_TEXT.noPlayers}
         </Note>
       ) : null}
 
@@ -383,10 +392,10 @@ export function PlayersStep({
           }}
         />
       ) : null}
-      {openForm === 'email' ? (
+      {emails && openForm === 'email' ? (
         <InviteEmailForm emails={inviteEmails} room={emailRoom} onAdd={onAddEmail} />
       ) : null}
-      <InviteEmailList emails={inviteEmails} room={emailRoom} onRemove={onRemoveEmail} />
+      {emails ? <InviteEmailList emails={inviteEmails} room={emailRoom} onRemove={onRemoveEmail} /> : null}
 
       {atCap ? (
         <Note testID="create-roster-cap">

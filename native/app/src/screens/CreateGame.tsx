@@ -32,6 +32,10 @@ import { PlayersStep, teeChoiceNote } from '../components/create/PlayersStep';
 import { playerTeeOf } from '../components/create/TeeSign';
 import { PlayerTray } from '../components/create/PlayerTray';
 import { TeamsStep } from '../components/create/TeamsStep';
+import { MixedRoundFlow, mixedRoundBack, usePageLock, type MixedRoundPage } from '../components/create/MixedRoundFlow';
+import { seatFourPlayers } from '../../../../lib/games/fourSeats';
+import { draftName } from '../../../../lib/games/mixedRoundDraft';
+import { MIXED_SETUP_TEXT, SETUP_NAME } from '../lib/mixedRoundSetupCopy';
 import {
   applyAssignment,
   balancedAssignment,
@@ -166,8 +170,11 @@ import {
   draftNeedsTeamAssignment,
   draftRegistration,
   effectiveTeamSize,
+  hasFixedFour,
   isParStableford,
   isScrambleFamily,
+  mixedRoundDraftOf,
+  mixedRoundReady,
   resolveRegistration,
   rosterForRegistration,
   teamsWithPlayers,
@@ -199,6 +206,9 @@ export function wizardTopOptions(stepIndex: number) {
     progress: (stepIndex + 1) / STEPS.length,
   });
 }
+
+/** #3209: toppen på en side som hører til én del av Byttelag: uten steg og stripe. */
+const MIXED_PART_TOP = kickerHeader(MIXED_SETUP_TEXT.setupTitle, WIZARD_TEXT.entry, { backLabel: WIZARD_TEXT.back });
 
 /**
  * #2435: lagstørrelsen følger kompis-antallet. Står størrelsen på en som ikke
@@ -380,6 +390,9 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // #3097 PR 5: steg 4s andre skjerm (nettets `skjerm=lag`), og «Tid mellom
   // flightene», 10 fra start som nettets veiviser.
   const [teamsScreen, setTeamsScreen] = useState(false);
+  // #3209: siden i oppsettet av Byttelag, også på steg 4. `null` er spillerlista.
+  const [mixedPageState, setMixedPage] = useState<MixedRoundPage | null>(null);
+  const takePage = usePageLock();
   const [teeInterval, setTeeInterval] = useState<TeeInterval>(DEFAULT_TEE_INTERVAL_MINUTES);
   // #2479: the names typed on the team cards, raw. The shared builder trims
   // them and keeps only the teams with players.
@@ -809,6 +822,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // (`canRepeatWeekly`, samme regel som nettet). Appen har ingen liga.
   const repeatWeeklyAllowed =
     intent === 'kompis' &&
+    !hasFixedFour(gameMode) &&
     canRepeatWeekly({
       tournamentId: null,
       leagueRoundId: null,
@@ -835,7 +849,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const teamSize = teamLayout?.size;
   const sentInviteEmails = useMemo(
     () =>
-      gameMode && organiserOnRoster
+      gameMode && organiserOnRoster && !hasFixedFour(gameMode)
         ? inviteEmails.slice(
             0,
             inviteEmailRoom({ cap: maxPlayersForMode(gameMode, teamSize), selected: players.length }),
@@ -1053,6 +1067,30 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     teamModel !== null &&
     (teamModel.parts.sides || teamModel.parts.teams || teamModel.parts.flights || teamModel.parts.tee);
   const showTeamsScreen = step === 'players' && teamsScreen && hasTeamsScreen && teamsScreenHasContent;
+  const mixedPage = step === 'players' && gameMode === 'mixed_round' ? mixedPageState : null;
+  // Navnene leses fra lista hver gang: bytter arrangøren en spiller, får den nye plassen.
+  const mixedNames = () =>
+    [1, 2, 3, 4].map((seat) => {
+      const id = players.find((p) => p.teamNumber === seat)?.userId ?? '';
+      return shortNameOf(id) || (id === userId ? MIXED_SETUP_TEXT.you : MIXED_SETUP_TEXT.unknown);
+    });
+  /** Fram i oppsettet. Et valg på samme side går alltid gjennom. */
+  const openMixedPage = (next: MixedRoundPage | 'ready') => {
+    if ((next === 'ready' || next.at !== mixedPage?.at) && !takePage()) return;
+    if (next === 'ready') goNext();
+    else setMixedPage(next);
+  };
+  /** Fra spillerlista: alle fire får plassen sin, og en som har en, beholder den. */
+  const openMixedSetup = () => {
+    applyTeams(
+      seatFourPlayers(players.map((p) => ({ ...p, team_number: p.teamNumber }))).map((p) => ({
+        ...p,
+        teamNumber: p.team_number,
+        flightNumber: p.flight_number,
+      })),
+    );
+    openMixedPage({ at: 'templates' });
+  };
   // #3097: nettets regel for steg 4 (`stepFourPlayers`): «Neste» er grå med
   // «Mangler: …» når lista ikke stemmer med formatet. En valgfri lista og en tom
   // liste slipper gjennom, som nettets `canAdvance`.
@@ -1095,7 +1133,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // Linja under tittelen, som nettets: velgeren «Best ball · 4 spillere, 2 lag à 2»
   // (`pickerSubtitle`), lagskjermen «Velg …» (`stepFourInstruction`).
   const stepSubtitle =
-    step !== 'players' || !gameMode || !teamModel
+    step !== 'players' || !gameMode || !teamModel || mixedPage
       ? null
       : showTeamsScreen
         ? (() => {
@@ -1121,16 +1159,19 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
     if (leavingRef.current) navigation.dispatch(data.action);
     else if (busy) return;
     else if (showTeamsScreen) setTeamsScreen(false);
+    else if (mixedPage) setMixedPage(mixedRoundBack(mixedPage));
     else {
       const prev = STEPS[stepIndex - 1]!;
       setTeamsScreen(prev === 'players' && teamsScreenApplies);
+      setMixedPage(prev === 'players' ? { at: 'setup' } : null);
       setStep(prev);
     }
   });
   // #3097: toppen følger steget. Før tegningen, så kickeren aldri står ett steg bak.
+  const onMixedPart = mixedPage?.at === 'game' || mixedPage?.at === 'part';
   useLayoutEffect(() => {
-    navigation.setOptions(wizardTopOptions(stepIndex));
-  }, [navigation, stepIndex]);
+    navigation.setOptions(onMixedPart ? MIXED_PART_TOP : wizardTopOptions(stepIndex));
+  }, [navigation, onMixedPart, stepIndex]);
   // #3097 tillegg 5, punkt 6: hvert steg starter øverst, også når du går tilbake.
   // Uten dette arver steget rulleposisjonen fra forrige steg.
   const scrollRef = useRef<ScrollView>(null);
@@ -1138,7 +1179,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   const [trayHeight, setTrayHeight] = useState(0);
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [step, showTeamsScreen]);
+  }, [step, showTeamsScreen, mixedPage?.at]);
   const clubChosen = isValidClubChoice({
     intent: intent === 'klubb' ? 'klubb' : 'kompis',
     groupId: clubId,
@@ -1159,6 +1200,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
       return;
     }
     setTeamsScreen(false);
+    setMixedPage(null);
     setStep(STEPS[stepIndex + 1]!);
   };
   // #3097: et trykk på en flis velger typen og går videre, som nettets
@@ -1174,7 +1216,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // innhold eller lista er påkrevd, ellers «Neste: Klar?».
   const trayToTeams =
     hasTeamsScreen && players.length > 0 && (teamsScreenHasContent || !rosterOptional);
-  const showTray = step === 'players' && gameMode !== null && !showTeamsScreen && organiserOnRoster;
+  const showTray = step === 'players' && gameMode !== null && !showTeamsScreen && !mixedPage && organiserOnRoster;
   // #3097 tillegg 5, punkt 12: på Android krymper KeyboardInset roten til rett over
   // tastaturet, og brettet (`position: absolute`, bunn 0) legger seg da over de
   // nederste dp-ene av rullefeltet, der Android ruller det fokuserte feltet til.
@@ -1185,8 +1227,8 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
   // #3097 PR 5: på velgeren står knappen i brettet. Lagskjermen, og steget uten
   // liste (lagpåmelding via lenken), har «Neste».
   const showNext =
-    step === 'format' ? gameMode !== null : step === 'players' ? !showTray : step !== 'summary';
-  const registrationShown = !(intent === 'klubb' || teeOffNow);
+    step === 'format' ? gameMode !== null : step === 'players' ? !showTray && !mixedPage : step !== 'summary';
+  const registrationShown = !(intent === 'klubb' || teeOffNow || hasFixedFour(gameMode));
   const stepTitle =
     step === 'type'
       ? ARRANGEMENT_TEXT.title
@@ -1194,7 +1236,7 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         ? WIZARD_TEXT.formatTitle
         : step === 'course'
           ? WHERE_WHEN_TEXT.title
-          : step === 'players' && (showTeamsScreen || !registrationShown)
+          : step === 'players' && !mixedPage && (showTeamsScreen || !registrationShown)
             ? PLAYERS_TEXT.title
             : null;
 
@@ -1304,7 +1346,11 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
           onRetry={courses.reload}
           recentCourses={recentCourses.data ?? []}
           teeOffNow={teeOffNowAllowed ? { value: teeOffNow, onChange: setTeeOffNowChoice } : undefined}
-          shotgun={{ value: startType === 'shotgun', onChange: (on) => setStartType(on ? 'shotgun' : 'first_tee') }}
+          shotgun={
+            hasFixedFour(gameMode)
+              ? undefined
+              : { value: startType === 'shotgun', onChange: (on) => setStartType(on ? 'shotgun' : 'first_tee') }
+          }
           holes={
             gameMode && modeHasHoleChoice(gameMode) ? { value: holeChoice, onChange: chooseHoles } : undefined
           }
@@ -1354,7 +1400,18 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         />
       ) : null}
 
-      {step === 'players' && gameMode && !showTeamsScreen ? (
+      {mixedPage ? (
+        <MixedRoundFlow
+          page={mixedPage}
+          onPage={openMixedPage}
+          draft={mixedRoundDraftOf(setup)}
+          onDraft={(mixedRound) => changeSetup({ mixedRound })}
+          names={mixedNames()}
+          onDone={() => openMixedPage('ready')}
+        />
+      ) : null}
+
+      {step === 'players' && gameMode && !showTeamsScreen && !mixedPage ? (
         <PlayersStep
           candidates={rosterSource}
           failed={intent === 'klubb' ? false : candidates.failed}
@@ -1428,8 +1485,22 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             pendingProfiles:
               (selfPending && draft.players.some((p) => p.userId === userId) ? 1 : 0) +
               othersPendingCount(draft, rosterSource, userId),
-            goTo: (target) => setStep(target),
+            goTo: (target) => {
+              setMixedPage(null);
+              setStep(target);
+            },
+            setup:
+              gameMode === 'mixed_round'
+                ? {
+                    value: SETUP_NAME[draftName(mixedRoundDraftOf(setup))],
+                    onEdit: () => {
+                      setMixedPage({ at: 'setup' });
+                      setStep('players');
+                    },
+                  }
+                : null,
           })}
+          checklistNote={gameMode === 'mixed_round' ? MIXED_SETUP_TEXT.lockedAfterPublish : undefined}
           seats={
             showsSeatsAndDeadline(registration.mode, intent === 'klubb') ? (
               <SeatsAndDeadlineFor
@@ -1499,7 +1570,14 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
             course: draftCourse(draft, courses.data).course?.name ?? null,
           })}
           busy={busy}
-          canPublish={courseId !== null && teeBoxId !== null && everyoneOnRatedTee && !guestsOnly && !teeOffPast}
+          canPublish={
+            courseId !== null &&
+            teeBoxId !== null &&
+            everyoneOnRatedTee &&
+            !guestsOnly &&
+            !teeOffPast &&
+            (gameMode !== 'mixed_round' || mixedRoundReady(draft))
+          }
           onPublish={() => void publish()}
         />
       ) : null}
@@ -1530,17 +1608,22 @@ export function CreateGame({ navigation, route }: ScreenProps<'CreateGame'>) {
         selected={players.map((p) => ({ id: p.userId, name: personOf(p.userId)?.name ?? null }))}
         target={pickTarget}
         buttonLabel={
-          trayToTeams
-            ? teamModel?.format.requiresTeams
-              ? FOOTER_TEXT.nextTeams
-              : FOOTER_TEXT.nextSides
-            : FOOTER_TEXT.nextReady
+          gameMode === 'mixed_round'
+            ? MIXED_SETUP_TEXT.nextSetup
+            : trayToTeams
+              ? teamModel?.format.requiresTeams
+                ? FOOTER_TEXT.nextTeams
+                : FOOTER_TEXT.nextSides
+              : FOOTER_TEXT.nextReady
         }
-        canAdvance={trayToTeams ? teamsScreenHasContent : playersOk}
+        canAdvance={
+          trayToTeams ? teamsScreenHasContent : playersOk && (gameMode !== 'mixed_round' || players.length === 4)
+        }
         // Nettets `nextDisabledHint`: «Mangler: …» fra `stepFourPlayers`.
         disabledHint={playersBlock || null}
         onNext={() => {
-          if (trayToTeams) setTeamsScreen(true);
+          if (gameMode === 'mixed_round') openMixedSetup();
+          else if (trayToTeams) setTeamsScreen(true);
           else goNext();
         }}
         bottomInset={bottomInset}
@@ -1652,6 +1735,7 @@ export function readyChecklistRows({
   warnings,
   pendingProfiles,
   goTo,
+  setup = null,
 }: {
   draft: GameDraft;
   mode: AppGameMode;
@@ -1664,6 +1748,8 @@ export function readyChecklistRows({
   /** Valgte spillere med uferdig profil, deg selv medregnet (nettets `pendingProfileCount`). */
   pendingProfiles: number;
   goTo: (step: 'format' | 'course' | 'players') => void;
+  /** #3209: raden «Oppsett», bare i Byttelag. */
+  setup?: { value: string; onEdit: () => void } | null;
 }): ChecklistRow[] {
   const { course, tee } = draftCourse(draft, courses);
 
@@ -1755,6 +1841,7 @@ export function readyChecklistRows({
       value: formatValue,
       onEdit: () => goTo('format'),
     },
+    ...(setup ? [{ key: 'setup' as const, label: MIXED_SETUP_TEXT.setupRow, status: 'ok' as const, ...setup }] : []),
     // `Nyttspill-5-klar`: banen og teen er hver sin rad, begge til steget med banen.
     {
       key: 'course',

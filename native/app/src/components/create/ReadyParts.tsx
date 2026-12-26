@@ -83,7 +83,7 @@ export function InvitationCard({
 }
 
 export interface ChecklistRow {
-  key: 'format' | 'course' | 'holes' | 'tee' | 'teeOff' | 'players';
+  key: 'format' | 'setup' | 'course' | 'holes' | 'tee' | 'teeOff' | 'players';
   label: string;
   value: string;
   status: ReadyRowStatus;
