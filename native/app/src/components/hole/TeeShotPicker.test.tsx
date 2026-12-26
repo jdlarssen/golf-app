@@ -5,10 +5,14 @@
 // etiketten med «kan ikke velges nå», linja under står, et trykk melder lagets
 // valg, og et trykk på det valgte navnet tømmer.
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { themeFor } from '../../theme';
 import type { TeeShotTeam } from '../../lib/teeShotTeams';
 import { teeShotButtonLabel, teeShotsT } from '../../lib/teeShotsCopy';
 import { TeeShotPicker } from './TeeShotPicker';
+
+const mockWindow = { width: 320, height: 568, scale: 2, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ default: () => mockWindow }));
 
 const team = (teamNumber: number, ids: string[]): TeeShotTeam => ({
   teamNumber,
@@ -95,5 +99,17 @@ describe('TeeShotPicker', () => {
     );
     expect(screen.getByText(`Slicerne · ${teeShotsT('question')}`)).toBeTruthy();
     expect(screen.getByText(`Lag 1 · ${teeShotsT('question')}`)).toBeTruthy();
+  });
+
+  // Med fire i bredden på en liten telefon er det bare plass til én bokstav.
+  it.each([
+    [1, false],
+    [3.1, true],
+  ])('skriftstørrelse %s: to i bredden og navnet på to linjer: %s', async (fontScale, wraps) => {
+    mockWindow.fontScale = fontScale;
+    await render(picker(ROWS, jest.fn()));
+    expect(StyleSheet.flatten(screen.getByTestId('tee-shot-marte').props.style).flexBasis === '40%').toBe(wraps);
+    expect(screen.getByText('marte').props.numberOfLines).toBe(wraps ? 2 : 1);
+    mockWindow.fontScale = 1;
   });
 });

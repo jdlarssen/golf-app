@@ -105,7 +105,7 @@ export function TicketStub({
             onPress={() => onOpenGame?.(stub.hostGameId)}
             testID="derived-open-host"
           >
-            <Text style={ui.buttonSecondaryText}>{derivedLink(stub.hostName)}</Text>
+            <Text style={[ui.buttonSecondaryText, styles.ctaText]}>{derivedLink(stub.hostName)}</Text>
           </Tap>
         </View>
       );
@@ -170,7 +170,7 @@ export function TicketStub({
               onPress={() => onNavigate('Leaderboard', { gameId })}
               testID="ticket-board"
             >
-              <Text style={ui.buttonText}>{HOME_TEXT.board}</Text>
+              <Text style={[ui.buttonText, styles.ctaText]}>{HOME_TEXT.board}</Text>
             </Tap>
           )}
         </View>
@@ -222,7 +222,7 @@ function ActiveStub({
       onPress={() => onNavigate('Scorecard', { gameId })}
       testID="deliver-flight-cta"
     >
-      <Text style={ui.buttonText}>{flightCta}</Text>
+      <Text style={[ui.buttonText, styles.ctaText]}>{flightCta}</Text>
     </Tap>
   ) : null;
   const openBridge = (bridge: RoundHole) =>
@@ -240,7 +240,7 @@ function ActiveStub({
             onPress={() => openBridge(stub.bridge as RoundHole)}
             testID="ticket-bridge"
           >
-            <Text style={ui.buttonSecondaryText}>{bridgeLabel(stub.bridge.holeNumber)}</Text>
+            <Text style={[ui.buttonSecondaryText, styles.ctaText]}>{bridgeLabel(stub.bridge.holeNumber)}</Text>
           </Tap>
         ) : null}
         <View testID="submitted-banner">
@@ -286,11 +286,11 @@ function ActiveStub({
         ) : null}
         <Tap
           accessibilityRole="button"
-          style={[ui.button, styles.roundCta]}
+          style={[ui.button, styles.cta, styles.roundCta]}
           onPress={onPress}
           testID="primary-cta"
         >
-          <Text style={ui.buttonText}>{label}</Text>
+          <Text style={[ui.buttonText, styles.ctaText]}>{label}</Text>
         </Tap>
       </View>
     );
@@ -325,7 +325,7 @@ function ActiveStub({
         onPress={onPress}
         testID="primary-cta"
       >
-        <Text style={ui.buttonText}>{label}</Text>
+        <Text style={[ui.buttonText, styles.ctaText]}>{label}</Text>
       </Tap>
     </View>
   );
@@ -450,7 +450,7 @@ function WithdrawnStub({
           testID="withdrawn-score-mates"
           onPress={() => onNavigate('Hole', { gameId, holeNumber: mateHole })}
         >
-          <Text style={ui.buttonText}>{WITHDRAW_SELF.scoreMates}</Text>
+          <Text style={[ui.buttonText, styles.ctaText]}>{WITHDRAW_SELF.scoreMates}</Text>
         </Tap>
       ) : null}
       {canUndo ? (
@@ -491,8 +491,11 @@ const styles = StyleSheet.create({
   text: { fontSize: 13, lineHeight: 18, fontFamily: FONTS.sans },
   registered: { fontSize: 15, fontFamily: FONTS.sansSemiBold },
   result: { ...fraunces(600, 22), fontVariant: ['tabular-nums'] },
-  /** Hovedknappen i billetten er høyere enn appens 44 pt, som i designet. */
-  cta: { minHeight: 52 },
+  /**
+   * Hovedknappen i billetten er høyere enn appens 44 pt, som i designet. Med stor
+   * skrift går teksten over flere linjer og skal ikke nå hjørnene.
+   */
+  cta: { minHeight: 52, paddingVertical: 8, paddingHorizontal: 24, borderRadius: 28 },
   // Teksten og poengene midtstilt mot hverandre, som i designet (`align-items: center`).
   playedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   played: { flexShrink: 1, fontSize: 13, fontFamily: FONTS.sans },
@@ -501,6 +504,7 @@ const styles = StyleSheet.create({
   roundRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12 },
   roundPlayed: { ...interLine(14, 20, { multiline: true }), fontFamily: FONTS.sans },
   roundStrokes: { ...fraunces(600, 22, 28), fontVariant: ['tabular-nums'] },
+  ctaText: { textAlign: 'center' },
   roundCta: { minHeight: 48, marginTop: 4 },
   actions: { gap: 6 },
   actionRow: { flexDirection: 'row', gap: 10 },

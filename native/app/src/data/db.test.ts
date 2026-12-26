@@ -7,6 +7,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- modulene hentes per test, etter jest.resetModules() (se harness.ts) */
 import { useFreshModules } from '../test/harness';
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest'),
+);
+
 type Db = typeof import('./db');
 type SqliteMock = typeof import('../test/sqliteMock');
 
@@ -684,6 +688,22 @@ describe('wipeLocalData', () => {
     expect(await countRows(db, tables)).toEqual(
       Object.fromEntries(tables.map((table) => [table, 0])),
     );
+  });
+
+  // #3199: finalistene er spillernes id-er, og neste bruker skal få varselet selv.
+  it('glemmer finalistene, og lar telefonens innstillinger stå', async () => {
+    const storage = require('@react-native-async-storage/async-storage').default;
+    const { rememberFinals } = require('../lib/seenFinals') as typeof import('../lib/seenFinals');
+    const { getDb, wipeLocalData } = require('./db') as Db;
+    await getDb();
+    rememberFinals(GAME, 'a,b,c,d');
+    await storage.setItem('torny-sunlight', '1');
+
+    await wipeLocalData();
+    expect(await storage.getAllKeys()).toEqual(['torny-sunlight']);
+
+    jest.spyOn(storage, 'getAllKeys').mockRejectedValueOnce(new Error('full disk'));
+    await expect(wipeLocalData()).resolves.toBeUndefined();
   });
 
   it('lar skjemaet stå, så neste innlogging skriver rett videre', async () => {

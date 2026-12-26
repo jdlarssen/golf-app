@@ -888,7 +888,11 @@ describe('Scorecard', () => {
     await waitFor(() => expect(screen.getByTestId(button)).toBeEnabled());
     await fireEvent.press(screen.getByTestId(button));
     const question = String(alert.mock.calls[0]![1]);
-    expect(question).toContain('hull står uten slag');
+    expect(question).toMatch(
+      kind === 'team'
+        ? /^18 hull står uten slag\. De blir stående som ikke spilt for hele laget\./
+        : /^1 hull står uten slag\. Det blir stående som ikke spilt\./,
+    );
     expect(question.includes('matchen kan bli stående uten vinner')).toBe(tournamentId !== null);
     alert.mockRestore();
   });
@@ -942,6 +946,16 @@ describe('Scorecard', () => {
       expect(reads()).toBe(before);
       await act(async () => announceStrokeReplaced(GAME_ID));
       expect(reads()).toBe(before + 1);
+    });
+
+    // Varselet om ny finale (#3199) regnes av slagene her: gamle slag ga gamle finalister.
+    it('leser slagene jevnlig, også når ingen har sagt fra', async () => {
+      const { listScoresForGame } = require('../data/db') as { listScoresForGame: jest.Mock };
+      mockState.scores = strokes(18);
+      await render(scorecardElement(GAME_ID, jest.fn()));
+      await waitFor(() => expect(screen.getByTestId('submit-team-card')).toBeEnabled());
+      const before = listScoresForGame.mock.calls.length;
+      await waitFor(() => expect(listScoresForGame.mock.calls.length).toBeGreaterThan(before), { timeout: 4000 });
     });
 
     // Som på hullsiden: ellers viser kortet seg som åpent når makkeren har levert.

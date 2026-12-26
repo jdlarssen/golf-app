@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-factories heises over importene og må bruke require */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { Context } from 'react';
 import type { GameBundle } from '../data/gameBundle';
 import { cupBundle, cupScores } from '../test/miniCupFixtures';
 import { FinalsChangedNotice } from './FinalsChangedNotice';
@@ -9,6 +10,14 @@ import { FinalsChangedNotice } from './FinalsChangedNotice';
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest'),
 );
+
+// Hvilken skjerm som er øverst, står rundt varselet, så to i samme test kan ha hvert sitt svar.
+jest.mock('@react-navigation/native', () => {
+  const { createContext, useContext } = require('react');
+  const Focus = createContext(true);
+  return { Focus, useIsFocused: () => useContext(Focus) };
+});
+const { Focus } = require('@react-navigation/native') as { Focus: Context<boolean> };
 
 /** Selma er 1 opp etter ni hull, for Aksel har 6 på hull 8. Med 4 er det likt, og Aksel vant et hull sist. */
 const card = (akselOn8: 4 | 6, through: number) =>
@@ -51,7 +60,7 @@ describe('varselet om at finalen er endret', () => {
 
     await page.show(card(4, 11));
     expect(screen.getByText(CHANGED)).toBeTruthy();
-    expect(screen.getByText('Et tall på hull 1–9 er rettet.')).toBeTruthy();
+    expect(screen.getByText('Et tall på hull 1–9 er endret.')).toBeTruthy();
   });
 
   it('tier når ingen har ført hull 10, også etterpå', async () => {
@@ -107,6 +116,40 @@ describe('varselet om at finalen er endret', () => {
     expect(screen.getAllByTestId('finals-changed')).toHaveLength(2);
     await fireEvent.press(screen.getAllByTestId('finals-changed-dismiss')[0]);
     expect(notice()).toBeNull();
+  });
+
+  // Skjermene leser slagene hver for seg, så de kan være uenige et øyeblikk.
+  const stacked = (bundle: GameBundle, top: ReturnType<typeof cupScores>, under: ReturnType<typeof cupScores>) => (
+    <>
+      <Focus.Provider value={false}>
+        <FinalsChangedNotice bundle={bundle} scores={under} />
+      </Focus.Provider>
+      <Focus.Provider value>
+        <FinalsChangedNotice bundle={bundle} scores={top} />
+      </Focus.Provider>
+    </>
+  );
+  const stored = (bundle: GameBundle) => AsyncStorage.getItem(`torny:finals:${bundle.game.id}`);
+
+  it('en skjerm under med gamle slag lagrer ikke over den øverste', async () => {
+    const bundle = newRound();
+    const view = await render(stacked(bundle, card(6, 9), card(6, 9)));
+    await act(async () => undefined);
+    await view.rerender(stacked(bundle, card(4, 9), card(6, 9)));
+    await act(async () => undefined);
+    expect(await stored(bundle)).toBe('aksel,tuva,selma,even');
+    expect(notice()).toBeNull();
+  });
+
+  it('ett trykk lukker varselet, også når skjermen under har gamle slag', async () => {
+    const bundle = newRound();
+    const view = await render(stacked(bundle, card(6, 9), card(6, 9)));
+    await act(async () => undefined);
+    await view.rerender(stacked(bundle, card(4, 11), card(6, 9)));
+    expect(screen.getAllByTestId('finals-changed')).toHaveLength(1);
+    await fireEvent.press(screen.getByTestId('finals-changed-dismiss'));
+    expect(notice()).toBeNull();
+    expect(await stored(bundle)).toBe('aksel,tuva,selma,even');
   });
 
   it('venter mens en semifinale er åpen, og sier bare fra om finalistene ble andre', async () => {

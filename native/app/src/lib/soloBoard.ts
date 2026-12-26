@@ -38,6 +38,7 @@ import {
   type ResultBoardRow,
 } from '../../../../lib/leaderboard/resultBoard';
 import type { ScoreTone } from '../../../../lib/scoring/scoreTone';
+import { namedFlightCount } from '../../../../lib/games/teamScope';
 import { formatRevealName } from '../../../../lib/names/formatRevealName';
 import { MODE_LABELS, type GameMode } from '../../../../lib/scoring/modes/types';
 import type { TieDecider } from '../../../../lib/scoring/tiebreaker';
@@ -76,13 +77,20 @@ export function hasSoloBoard(game: Pick<BundleGame, 'gameMode' | 'modeConfig'>):
 /**
  * Båndets kicker og formatlinje: «LØRDAGSRUNDEN · BYNESET NORTH» og
  * «Stableford · 12 spillere · 3 flighter». Spillerne er de som ikke har
- * trukket seg (radene på tavla); flighter står bare når det er flere enn én.
+ * trukket seg (radene på tavla); flighter står bare når det er flere enn én
+ * (`namedFlightCount`).
  */
 export function boardBand(bundle: GameBundle): { kicker: string; subtitle: string } {
   const active = bundle.players.filter((player) => player.withdrawnAt == null);
-  const flights = new Set(
-    active.map((player) => player.flightNumber).filter((flight) => flight != null),
-  ).size;
+  const flights = namedFlightCount(
+    {
+      game_mode: bundle.game.gameMode as GameMode,
+      mode_config: bundle.game.modeConfig,
+      tournament_id: bundle.game.tournamentId,
+      is_round_card: bundle.game.isRoundCard,
+    },
+    active.map((player) => player.flightNumber),
+  );
   return {
     kicker: [bundle.game.name, bundle.courseName].filter(Boolean).join(' · '),
     subtitle: [

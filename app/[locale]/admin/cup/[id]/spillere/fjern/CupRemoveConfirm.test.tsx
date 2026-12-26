@@ -27,12 +27,12 @@ const PLAYER = '44444444-4444-4444-8444-444444444444';
 
 describe('CupRemoveConfirm (#2244)', () => {
   it.each([
-    ['admin', 'draft', `/admin/cup/${CUP}/spillere`, true, false],
-    ['admin', 'draft', `/admin/cup/${CUP}/spillere`, true, true],
-    ['club', 'active', `/klubber/g1/cup/${CUP}/spillere`, false, false],
+    ['admin', 'draft', `/admin/cup/${CUP}/spillere`, true, false, 0],
+    ['admin', 'draft', `/admin/cup/${CUP}/spillere`, true, true, 2],
+    ['club', 'active', `/klubber/g1/cup/${CUP}/spillere`, false, false, 2],
   ] as const)(
-    'variant %s, cup %s: back → %s, form visible: %s, guest: %s',
-    async (variant, status, backHref, formVisible, isGuest) => {
+    'variant %s, cup %s: back → %s, form visible: %s, guest: %s, round cards: %s',
+    async (variant, status, backHref, formVisible, isGuest, roundCards) => {
       adminMock = buildSupabaseMock([
         // tournaments.maybeSingle — a club cup
         { data: { id: CUP, name: 'Høstcupen', status, group_id: 'g1' } },
@@ -44,6 +44,8 @@ describe('CupRemoveConfirm (#2244)', () => {
             users: { name: 'Kari Nordmann', nickname: null, is_guest: isGuest },
           },
         },
+        // games, head: the round cards in the cup
+        { data: null, count: roundCards },
         // groups.maybeSingle — club chrome only: the club name for the kicker
         { data: { name: 'Solnedgang GK' } },
       ]);
@@ -55,6 +57,8 @@ describe('CupRemoveConfirm (#2244)', () => {
       expect(screen.getByTestId('cup-remove-cancel').getAttribute('href')).toBe(backHref);
       // Club chrome names the club, as the Spillere room does; admin chrome doesn't.
       expect(screen.queryByText('Solnedgang GK') !== null).toBe(variant === 'club');
+      // The matches already made keep the player, until the setup is saved again.
+      expect(screen.queryByTestId('cup-round-made') !== null).toBe(formVisible && roundCards > 0);
       if (formVisible) {
         expect(screen.getByTestId('cup-remove-confirm')).toBeTruthy();
         // Most organisers cannot pick a guest again, so a guest has a sentence of its own.
