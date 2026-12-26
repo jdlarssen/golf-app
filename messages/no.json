@@ -5139,7 +5139,7 @@
         "statusBanners": {
           "approved": "Påmeldingen er godkjent. Spilleren er lagt til i spillerlisten.",
           "rejected": "Påmeldingen er avvist. Spilleren får varsel.",
-          "captain_transferred": "Kapteinsbindet er gitt videre."
+          "captain_transferred": "Kapteinsrollen er gitt videre."
         },
         "errors": {
           "not_pending": "Forespørselen er allerede avgjort av en annen administrator. Last siden på nytt.",
@@ -5152,7 +5152,7 @@
           "no_team_slot": "Spillet har ingen ledige lag igjen.",
           "reason_too_long": "Begrunnelsen er for lang (maks 200 tegn).",
           "transfer_not_approved": "Bare en spiller som står på spillerlisten, kan bli kaptein.",
-          "transfer_failed": "Klarte ikke å gi kapteinsbindet videre. Prøv igjen.",
+          "transfer_failed": "Klarte ikke å gi kapteinsrollen videre. Prøv igjen.",
           "transfer_guest": "En gjest kan ikke bli kaptein. Velg en lagkamerat med konto."
         },
         "tabs": {
