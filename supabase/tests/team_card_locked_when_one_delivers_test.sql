@@ -102,7 +102,11 @@ select ok(not torny_rls.try_insert_score(torny_rls.active_id(), 4), 'the organis
 select ok(not torny_rls.try_update_score(torny_rls.active_id(), 1), 'also for a correction');
 select ok(torny_rls.try_insert_score(torny_rls.active_id(), 12), 'and writes on an own-ball hole');
 
--- May read the round, but not write in it: the answers from before the rule.
+-- May read the round, but not write in it: the answers from before the rule. A
+-- player in another flight, with five in play so the round is not one flight.
+select torny_rls.as_service();
+update public.game_players set withdrawn_at = null, flight_number = 2
+ where game_id = torny_rls.game_id() and user_id = torny_rls.withdrawn_id();
 select torny_rls.as_user(torny_rls.withdrawn_id());
 select throws_ok(
   format($q$select * from public.upsert_score_if_newer(%L, %L, 8, 5, %L, now())$q$,
@@ -118,6 +122,8 @@ select results_eq(
 -- The row holds what the organiser entered, and the player asks: the answer names
 -- the one who entered the number it shows.
 select torny_rls.as_service();
+update public.game_players set withdrawn_at = now(), flight_number = 1
+ where game_id = torny_rls.game_id() and user_id = torny_rls.withdrawn_id();
 update public.scores set entered_by = torny_rls.outsider_id()
  where game_id = torny_rls.game_id() and user_id = torny_rls.active_id() and hole_number = 1;
 select torny_rls.as_user(torny_rls.active_id());
