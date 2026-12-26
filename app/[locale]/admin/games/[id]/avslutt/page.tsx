@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { HolesFilledNote, HolesLeftNote, LeagueFinishNote } from '@/components/games/FinishGaps';
 import { RemindMissing } from '@/components/games/RemindMissing';
 import { formatRevealName } from '@/lib/names/formatRevealName';
+import { matchesFinishNote } from '@/lib/games/matchesFinishNote';
 import { openRoundOf, withRoundDeliveries } from '@/lib/games/roundBundle';
 import type { GameStatus } from '@/lib/games/status';
 import type { GameMode } from '@/lib/scoring/modes/types';
@@ -156,6 +157,8 @@ export default async function AvsluttPage({
   // the finish.
   const sideSlots = await loadSideSlotViews(gameId, game, gamePlayers);
 
+  const matchesNote = await matchesFinishNote(gameId);
+
   return (
     <AdminShell>
       <TopBar
@@ -213,6 +216,7 @@ export default async function AvsluttPage({
           <HolesLeftNote gameId={gameId} />
         </div>
       )}
+      {matchesNote && <p data-testid="matches-finish-note" className="mb-4 text-sm text-muted">{matchesNote}</p>}
       <SideWinnersForm
         gameId={gameId}
         lockGameIds={lockScopeGameIds(game)}
