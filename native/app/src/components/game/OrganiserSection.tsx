@@ -977,6 +977,14 @@ export function OrganiserSection({
           {notice}
         </Text>
       ) : null}
+      {/* #3174: en cuprunde har ingen «Fjern» her, så veien ut er nettsiden. */}
+      {notice === describeStartRefusal({ ok: false, reason: 'player_outside_matches' }) ? (
+        <WebLinkButton
+          label="Åpne spillerlista på nettsiden"
+          path={`/games/${encodeURIComponent(game.id)}/spillere`}
+          testID="organiser-outside-link"
+        />
+      ) : null}
     </View>
   );
 }
