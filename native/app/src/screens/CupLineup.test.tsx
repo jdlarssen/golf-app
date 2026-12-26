@@ -456,3 +456,14 @@ it('har en annen endret planlagt antall, vises det nye, og ingenting lagres før
   await fireEvent.press(screen.getByTestId('cup-lineup-planned-save'));
   expect(setCupPlannedMatchCount).toHaveBeenCalledWith('cup-1', '14');
 });
+
+it('kan ikke antallet leses rett før lagring, lagres ingenting', async () => {
+  answer(organizer({ plannedMatchCount: 10, sessions: [] }));
+  await renderScreen();
+  await fireEvent.changeText(screen.getByTestId('cup-lineup-planned-input'), '11');
+  (fetchCupLineup as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
+  (setCupPlannedMatchCount as jest.Mock).mockClear();
+  await fireEvent.press(screen.getByTestId('cup-lineup-planned-save'));
+  expect(setCupPlannedMatchCount).not.toHaveBeenCalled();
+  expect(screen.getByTestId('cup-lineup-planned-error')).toBeTruthy();
+});
