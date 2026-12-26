@@ -150,7 +150,7 @@ describe('fetchHolePageData, side-contest reads', () => {
       myFormerTeamRowOwnerIds: [],
       flightFormerRowOwnerIds: [],
       siblingMatch: null,
-      modes: { isWolf: false, isSkins: false, isBBB: false, isPatsome: false },
+      modes: { isWolf: false, isSkins: false, isBBB: false, isPatsome: false, isMiniCup: false },
       canReportSideClaims: canReport,
     });
     return { fake, data };
@@ -252,7 +252,7 @@ describe('fetchHolePageData, the holes for the par strokes', () => {
       myFormerTeamRowOwnerIds: [],
       flightFormerRowOwnerIds: [],
       siblingMatch: null,
-      modes: { isWolf: false, isSkins: false, isBBB: false, isPatsome: false },
+      modes: { isWolf: false, isSkins: false, isBBB: false, isPatsome: false, isMiniCup: false },
       canReportSideClaims: false,
     });
     return { fake, data };

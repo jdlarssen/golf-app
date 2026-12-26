@@ -8,6 +8,7 @@ import { currentDeviceUserId } from '@/lib/sync/currentUser';
 import { mergeServerScore } from '@/lib/sync/mergeServerScore';
 import { HoleStrip } from '@/components/hole/HoleStrip';
 import { HoleHero } from '@/components/hole/HoleHero';
+import { MiniCupLine } from '@/components/hole/MiniCupLine';
 import { DistanceToGreen } from '@/components/hole/DistanceToGreen';
 import { OnboardingBanner } from '@/components/hole/OnboardingBanner';
 import { SpecificValueSheet } from '@/components/hole/SpecificValueSheet';
@@ -55,6 +56,7 @@ import {
 } from './holeCards';
 import { useLocalScoreSave } from './useLocalScoreSave';
 import { useScoreRail } from './useScoreRail';
+import { useMiniCupHole } from './useMiniCupHole';
 import { useWolfHole } from './useWolfHole';
 import { useBingoBangoBongoHoles } from './useBingoBangoBongoHoles';
 import {
@@ -191,6 +193,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     broBridge,
     teeShots,
     sideContest,
+    miniCup,
     players,
   } = resolveHoleClientProps(rawProps);
 
@@ -265,7 +268,13 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
     };
   }, [gameId, currentHole, players]);
 
-  const cards = useHoleCards(gameId, currentHole, players);
+  const cup = useMiniCupHole({ miniCup, gameId, myUserId, currentHole });
+  const seatCards = useHoleCards(gameId, currentHole, players);
+  // #3199: in a minicup the strokes belong to the match of the hole, and the
+  // row says who the player meets.
+  const cards = cup
+    ? seatCards.map((c) => ({ ...c, extraStrokes: cup.strokes(c.userId) ?? 0, matchLine: cup.seatLine(c.userId) }))
+    : seatCards;
   const scoredHoles = useMyScoredHoles({
     gameId,
     cardMode,
@@ -537,6 +546,7 @@ export function HoleClient(rawProps: HoleClientProps): JSX.Element {
         }
         distanceLine={<DistanceToGreen center={greenCenter} />}
       />
+      {cup?.line && <MiniCupLine line={cup.line} />}
 
       <OnboardingBanner
         visible={hint.visible}
