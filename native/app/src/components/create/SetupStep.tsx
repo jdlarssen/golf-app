@@ -50,7 +50,7 @@ import {
 import { TEAM_FORMAT_TEAM_SIZES } from '../../../../../lib/games/teamFormatLimits';
 import { averagePctToSumPct, sumPctToAveragePct } from '../../../../../lib/games/teamHandicapUnit';
 import { SETTLEMENT_TEXT } from '../../lib/settlementCopy';
-import { effectiveTeamSize, isScrambleFamily, withSlotHole, type ModeSetup } from '../../lib/wizardPayload';
+import { effectiveTeamSize, isFixedGroupOfFour, isScrambleFamily, withSlotHole, type ModeSetup } from '../../lib/wizardPayload';
 import { FONTS, fraunces, interLine, useTheme } from '../../theme';
 import { FeeAndPrizes, type FeeDraft } from './FeeAndPrizes';
 import { FORMAT_LINE_TEXT } from '../../lib/formatStepCopy';
@@ -727,28 +727,31 @@ export function SetupStep({
             value={common.requirePeerApproval}
             onChange={(requirePeerApproval) => onCommon({ requirePeerApproval })}
           />
-          <Field label={SHEET_FIELDS.visibilityLegend}>
-            <ChoiceCards
-              columns={1}
-              minHeight={60}
-              value={common.scoreVisibility}
-              onChange={(scoreVisibility) => onCommon({ scoreVisibility })}
-              options={[
-                {
-                  value: 'live' as const,
-                  title: SHEET_FIELDS.visibilityLiveTitle,
-                  hint: SHEET_FIELDS.visibilityLiveDesc,
-                  testID: 'create-visibility-live',
-                },
-                {
-                  value: 'reveal' as const,
-                  title: SHEET_FIELDS.visibilityRevealTitle,
-                  hint: SHEET_FIELDS.visibilityRevealDesc,
-                  testID: 'create-visibility-reveal',
-                },
-              ]}
-            />
-          </Field>
+          {/* #3199: finalene bygger på semifinalene, så der er stillingen alltid synlig. */}
+          {isFixedGroupOfFour(mode) ? null : (
+            <Field label={SHEET_FIELDS.visibilityLegend}>
+              <ChoiceCards
+                columns={1}
+                minHeight={60}
+                value={common.scoreVisibility}
+                onChange={(scoreVisibility) => onCommon({ scoreVisibility })}
+                options={[
+                  {
+                    value: 'live' as const,
+                    title: SHEET_FIELDS.visibilityLiveTitle,
+                    hint: SHEET_FIELDS.visibilityLiveDesc,
+                    testID: 'create-visibility-live',
+                  },
+                  {
+                    value: 'reveal' as const,
+                    title: SHEET_FIELDS.visibilityRevealTitle,
+                    hint: SHEET_FIELDS.visibilityRevealDesc,
+                    testID: 'create-visibility-reveal',
+                  },
+                ]}
+              />
+            </Field>
+          )}
         </>
       ) : null}
 

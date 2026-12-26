@@ -193,6 +193,12 @@ export const FORMAT_CARD_TEXT: Record<AppGameMode, { line: string; pitch: string
       'Alle slår ut, og laget velger det beste utslaget. Derfra spiller hver sin egen ball inn, og de laveste scorene teller.',
     choose: 'Velg shamble',
   },
+  mini_cup: {
+    line: 'To semifinaler, så finale og bronsefinale',
+    pitch:
+      'Fire spillere møtes to og to på de første ni hullene. Vinnerne spiller finale på de siste ni, og de to andre spiller om bronse.',
+    choose: 'Velg minicup',
+  },
 };
 
 /** De to spørsmålene (`formatGuide.helper`), de samme som på /spillformater. */
