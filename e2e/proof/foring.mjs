@@ -45,8 +45,8 @@ try {
   const shown = async (u) => (await row(u).locator('.sr-only').textContent()).trim();
   const heading = () => page.getByRole('heading', { level: 1 });
   const flat = (s) => s.replace(/\s+/g, ' ').trim();
-  /** The text is on the page, whole and visible. */
-  const sees = async (what, text) => { const ok = await page.getByText(text, { exact: true }).first().waitFor().then(() => true, () => false); return check(what, ok ? text : `ikke der. Siden: ${hide(flat(await page.locator('main').innerText())).slice(0, 400)}`, text); };
+  /** The text is on the page and visible: the whole text of its element, or a part of it with `exact` false. */
+  const sees = async (what, text, exact = true) => { const ok = await page.getByText(text, { exact }).first().waitFor().then(() => true, () => false); return check(what, ok ? text : `ikke der. Siden: ${hide(flat(await page.locator('main').innerText())).slice(0, 400)}`, text); };
   const title = async (what, text) => { await page.getByRole('heading', { name: text, exact: true }).waitFor().catch(() => {}); return check(what, await heading().innerText(), text); };
   const shot = (name) => page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
   const stroke = async (u, hole) => must(await db.from('scores').select('strokes, entered_by, scoring_link_id').eq('game_id', card).eq('user_id', u.id).eq('hole_number', hole))[0] ?? null;
@@ -85,6 +85,7 @@ try {
   } else note('siden lukket og åpnet uten nett: nettleseren hadde ikke lagret den');
   check('ingenting er lagret ennå', await stroke(ask, 2), null);
   await ctx.setOffline(false); await saved('nettet er tilbake: slaget er sendt', ask, 2, par(2)); await saved('nettet er tilbake: det andre også', bo, 2, par(2)); await sees('linja er tilbake', 'Alle slag er sendt.');
+  await plus(selma).click(); await saved('hull 2 for den siste med konto', selma, 2, par(2));
 
   // 4. The organiser changes a number this phone entered.
   await others(bo, 1, par(1) + 3); await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -106,7 +107,7 @@ try {
     for (const u of [ask, bo, selma]) if (!(hole === 3 && u === ask) && !(hole === 17 && u === bo)) await plus(u).click();
     await button(hole === 18 ? 'Til levering' : 'Neste hull').last().click();
   }
-  await title('levering med et hull som mangler', '1 hull er ikke ført'); await sees('hvilket hull', 'Hull 17 mangler slag. Leverer du nå, går det som ikke spilt.'); await shot('6-mangler-hull');
+  await title('levering med et hull som mangler', '1 hull er ikke ført'); await sees('hvilket hull', 'Hull 17 mangler slag. Leverer du nå, går det som ikke spilt.', false); await shot('6-mangler-hull');
   await button('Se hullene igjen').click(); await title('tilbake til hullet som mangler', 'Hull 17'); await plus(bo).click(); await button('Til levering').click();
   await title('alle hull er ført', 'Alle 18 hull er ført'); await sees('før levering', 'Sjekk slagene før du leverer. Et levert kort er låst.'); await saved('siste hull er sendt', bo, 17, par(17));
   const line = async (u) => flat(await page.getByRole('listitem').filter({ hasText: called(u) }).filter({ hasText: /Levere|Levert/ }).first().innerText());

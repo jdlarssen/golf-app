@@ -8,13 +8,15 @@ const tee = must(await db.from('tee_boxes').insert({ course_id: course, name: 'G
 console.log('bane', course, 'tee', tee);
 const page = await login(browser, process.env.BASE, who.anne.email, '/profile');
 try {
-  const name = page.locator('input[name="name"]:not([type="hidden"])').first();
-  await page.goto(`/admin/courses/${course}/edit`, { timeout: 60000 }); await name.waitFor(); await page.waitForTimeout(2500);
+  // Next's own navigation: the page that is left stays alive, hidden. A form that was sent is not in the history (#2746).
+  const push = async (path) => { await page.evaluate((p) => window.next.router.push(p), path); await page.waitForURL((u) => u.pathname === path, { timeout: 60000 }); await page.waitForTimeout(3000); };
+  const name = page.locator('input[name="name"]:not([type="hidden"]):visible').first(); const form = `/admin/courses/${course}/edit`;
+  await push('/admin/courses'); await push(form); await name.waitFor();
   say('banen åpner på', await name.inputValue(), A);
-  await name.fill(B); await page.locator('form button[type="submit"]').last().click();
+  await name.fill(B); await page.locator('form button[type="submit"]:visible').last().click();
   await page.waitForURL(/status=updated/, { timeout: 60000 }); await page.waitForTimeout(2000);
-  await page.goBack(); await page.waitForTimeout(3000);
-  say('banen: nytt navn, lagre, tilbake i nettleseren', await name.inputValue(), B); await page.screenshot({ path: `${out}/1-bane.png` });
+  await push(form); await name.waitFor();
+  say('banen: nytt navn, lagre, så skjemaet igjen', await name.inputValue(), B); await page.screenshot({ path: `${out}/1-bane.png` });
   // arr-1: a saved draft, opened again after a save.
   const D = `TEST-Utkast-${n}`; const E = `${D}-ny`;
   const draft = must(await db.from('games').insert({ name: D, course_id: course, tee_box_id: tee, game_mode: 'stableford', mode_config: { kind: 'stableford', team_size: 1, points_table: 'standard' }, registration_mode: 'invite_only', registration_type: 'solo', status: 'draft', created_by: who.anne.id }).select('id').single()).id;
@@ -26,5 +28,7 @@ try {
   await page.goBack(); await page.waitForTimeout(1500);
   must(await db.from('games').update({ name: E }).eq('id', draft).select('id').single());
   await go(); say('utkastet endret et annet sted, åpnet igjen', await gameName(), E); await page.screenshot({ path: `${out}/2-utkast.png` });
+} catch (e) {
+  say('skriptet kom i mål', String(e?.message ?? e).split('\n')[0].slice(0, 300), 'ja');
 } finally { await browser.close(); }
 end();

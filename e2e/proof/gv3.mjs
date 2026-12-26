@@ -81,7 +81,8 @@ await walk(3, 'Revansje og «Som sist»', async () => {
   const old = await newest(who.kari.id); if (!old) return note('Kari har ingen ferdig runde: ikke prøvd');
   const page = await kari('/');
   for (const param of ['fra', 'sist']) {
-    await go(page, `/opprett-spill?${param}=${old.id}`);
+    // By way of Home: `go` waits for the path, and the wizard has the same one on both links.
+    await go(page, '/'); await go(page, `/opprett-spill?${param}=${old.id}`);
     say(`?${param}= åpner på banen fra runden`, await field(page, 'course_id'), old.course_id);
     for (let i = 0; i < 5 && step(page) < 3; i++) await next(page);
     if (step(page) !== 3) { say(`?${param}= steg`, step(page), 3); continue; }

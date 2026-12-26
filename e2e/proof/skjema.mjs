@@ -100,13 +100,32 @@ try {
   check('varselet er lest når spilleren har svart', Boolean((await poll(() => notice(notNow), (n) => n.read_at)).read_at), true);
   await a.context().close();
 
-  // 2. A round is under way: it waits, and comes when the round is over.
+  // 2. A round is under way: it waits. When the round is over it comes, also to a player who left home too soon.
   const b = await login(browser, base, playing.email, '/');
   await b.waitForTimeout(6000);
   check('runde i gang: Hjem står', new URL(b.url()).pathname, '/');
   check('runde i gang: åpningen er ikke brukt', Boolean((await notice(playing)).payload.shown_at), false);
   await finish(round);
-  check('runden er ferdig: skjemaet åpner seg', await afterHome(b, 30000), 'skjemaet');
+  // Over: home asks, and the player goes on before the answer is there. Nothing opens over the next page.
+  let asked; let letGo;
+  const question = new Promise((r) => { asked = r; }); const gate = new Promise((r) => { letGo = r; });
+  await b.route((u) => u.pathname === '/', async (route) => {
+    if (route.request().method() !== 'POST' || !route.request().postData()?.includes(league)) return route.fallback();
+    const response = await route.fetch();
+    asked(true);
+    await gate;
+    return route.fulfill({ response });
+  });
+  await b.goto('/', { timeout: 60000 });
+  check('runden er ferdig: Hjem spør om å åpne skjemaet', await Promise.race([question, b.waitForTimeout(30000).then(() => false)]), true);
+  await b.locator('nav a[href="/innboks"]').click();
+  await b.waitForURL((u) => u.pathname === '/innboks', { timeout: 30000 });
+  letGo();
+  await b.waitForTimeout(3000);
+  check('svaret kom etter at spilleren gikk videre: innboksen står', new URL(b.url()).pathname, '/innboks');
+  await b.goBack();
+  await b.waitForURL((u) => u.pathname.endsWith('/sporreskjema'), { timeout: 15000 }).catch(() => {});
+  check('tilbake på Hjem: skjemaet åpner seg', new URL(b.url()).pathname.endsWith(form), true);
   await b.context().close();
 
   // 3. The player opened it on their own first: it does not open by itself afterwards.

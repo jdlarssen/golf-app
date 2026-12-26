@@ -31,10 +31,13 @@ const PROOFS: readonly { name: string; about: string; minutes: number }[] = [
   { name: 'personvern', about: 'personvernsiden, siden om sletting, og slettingen av en egen konto', minutes: 6 },
 ];
 
-async function node(script: string, out: string, minutes: number): Promise<{ code: number | null; log: string }> {
+type Engine = 'chromium' | 'webkit';
+
+async function node(script: string, engine: Engine, minutes: number): Promise<{ code: number | null; log: string }> {
+  const out = `test-results/proof/${engine}/${script}`;
   mkdirSync(out, { recursive: true });
   const child = spawn('node', [`e2e/proof/${script}.mjs`], {
-    env: { ...process.env, BASE: test.info().project.use.baseURL, OUT: out },
+    env: { ...process.env, BASE: test.info().project.use.baseURL, OUT: out, BROWSER: engine },
     signal: AbortSignal.timeout(minutes * 60_000),
   });
   let log = '';
@@ -58,16 +61,19 @@ test.describe('Nettleserprøver @gate', () => {
   test.describe.configure({ retries: 0 });
 
   test.beforeAll(async () => {
-    const { code, log } = await node('seed', 'test-results/proof/seed', 1);
+    const { code, log } = await node('seed', 'chromium', 1);
     expect(code, log).toBe(0);
   });
 
-  for (const { name, about, minutes } of PROOFS) {
-    test(`${name}: ${about}`, async () => {
-      test.setTimeout((minutes + 1) * 60_000);
-      const { code, log } = await node(name, `test-results/proof/${name}`, minutes);
-      await test.info().attach('logg', { body: log, contentType: 'text/plain' });
-      expect(code, log.split('\n').filter((line) => /^(FEIL|STOPPET)|Error/.test(line.trim())).join('\n')).toBe(0);
-    });
+  // Safari's engine last: most of the players have an iPhone, and the red points of the first round are known by then.
+  for (const engine of ['chromium', 'webkit'] as const) {
+    for (const { name, about, minutes } of PROOFS) {
+      test(`${engine} ${name}: ${about}`, async () => {
+        test.setTimeout((minutes + 1) * 60_000);
+        const { code, log } = await node(name, engine, minutes);
+        await test.info().attach('logg', { body: log, contentType: 'text/plain' });
+        expect(code, log.split('\n').filter((line) => /^(FEIL|STOPPET)|Error/.test(line.trim())).join('\n')).toBe(0);
+      });
+    }
   }
 });

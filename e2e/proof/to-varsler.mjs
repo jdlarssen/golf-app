@@ -67,11 +67,27 @@ try {
         return { first: Math.round(a.height), second: Math.round(b.height), overlap: b.top < a.bottom - 1, share: Math.round((100 * (Math.min(b.bottom, innerHeight) - Math.max(a.top, 0))) / innerHeight), cut: cut(shown('conflict-notice')) || cut(shown('unsaved-hole-2')), wide: doc.scrollWidth > doc.clientWidth };
       });
       console.log(`  ${at}: ${m.first} + ${m.second} punkter, ${m.share} % av skjermen`);
-      check(`${at}: til sammen høyst halve skjermen`, m.share <= 50 ? 'ja' : `nei, ${m.share} %`, 'ja');
+      // Normal text: at most half the screen. Double text may take more, as long as the page scrolls past it.
+      if (percent === 100) check(`${at}: til sammen høyst halve skjermen`, m.share <= 50 ? 'ja' : `nei, ${m.share} %`, 'ja');
       check(`${at}: varslene ligger oppå hverandre`, m.overlap, false);
       check(`${at}: tekst stikker ut av varselet`, m.cut, false);
       check(`${at}: siden kan dras sidelengs`, m.wide, false);
       await page.screenshot({ path: `${out}/${n}-${where.replace(' ', '')}-${percent}.png` });
+      // The choice notice stands in the page and scrolls away. The stroke notice sticks to the
+      // top (SyncBanner), so it still covers its own height; that may be at most half the screen.
+      const past = await page.evaluate(async () => {
+        const shown = (id) => [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.getClientRects().length > 0);
+        const stroke = shown('conflict-notice').parentElement; const choice = shown('unsaved-hole-2');
+        scrollTo(0, choice.getBoundingClientRect().bottom + scrollY); await new Promise((r) => setTimeout(r, 500));
+        const seen = (e) => { const r = e.getBoundingClientRect(); return Math.max(0, Math.round(Math.min(r.bottom, innerHeight) - Math.max(r.top, 0))); };
+        const left = { stroke: seen(stroke), choice: seen(choice), share: Math.round((100 * seen(stroke)) / innerHeight) };
+        return left;
+      });
+      console.log(`  ${at}, rullet ned: varselet om slaget dekker ${past.stroke} punkter, ${past.share} % av skjermen`);
+      check(`${at}: siden kan rulles forbi varselet om valget`, past.choice <= 1, true);
+      check(`${at}: rullet ned dekker varselet om slaget høyst halve skjermen`, past.share <= 50 ? 'ja' : `nei, ${past.share} %`, 'ja');
+      await page.screenshot({ path: `${out}/${n}-${where.replace(' ', '')}-${percent}-rullet.png` });
+      await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300);
     }
   }
 

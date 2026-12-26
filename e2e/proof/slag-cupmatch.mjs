@@ -8,7 +8,7 @@ let bad = 0;
 const check = (what, ok, got = '') => { if (!ok) bad++; const v = String(got).replace(/\s+/g, ' ').trim().slice(0, 400); console.log(ok ? `OK   ${what}: ${v || 'ja'}` : `FEIL ${what}: ${v || 'nei'} (skal være ja)`); };
 const has = (what, text, want) => { const v = String(text).replace(/\s+/g, ' ').trim(); if (!v.includes(want)) bad++; console.log(v.includes(want) ? `OK   ${what}: ${want}` : `FEIL ${what}: ${v.slice(0, 400)} (skal være ${want})`); };
 const poll = async (fn, ms = 45000) => { const from = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - from > ms) return null; await new Promise((r) => setTimeout(r, 700)); } };
-const now = () => new Date().toISOString(); const anHourAgo = () => new Date(Date.now() - 3600e3).toISOString();
+const now = () => new Date().toISOString();
 const SAVE = '**/rest/v1/rpc/upsert_score_if_newer*';
 const open = async (page, path, sel) => { await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 60000 }); if (sel) await page.locator(sel).first().waitFor({ timeout: 45000 }); };
 /** The name as the notices write it: the first name, or the whole one when two share it (playerShortName). */

@@ -6,9 +6,20 @@
 // test database. Never print a key or a code: the log and the pictures are public.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
-import { chromium } from '@playwright/test';
+import { chromium as chrome, devices, webkit } from '@playwright/test';
 
-export { chromium };
+/** BROWSER=webkit runs the same proof in Safari's engine, set up as an iPhone. */
+export const engine = process.env.BROWSER || 'chromium';
+if (!['chromium', 'webkit'].includes(engine)) throw new Error(`BROWSER must be chromium or webkit, not ${engine}`);
+const { userAgent, isMobile, hasTouch } = devices['iPhone 14'];
+/** The proofs ask for `chromium` and get the engine of the run. What they say about Chromium's own options is left out. */
+export const chromium = engine === 'chromium' ? chrome : {
+  launch: async () => {
+    const browser = await webkit.launch(); const open = browser.newContext.bind(browser);
+    browser.newContext = (options) => open({ userAgent, isMobile, hasTouch, ...options });
+    return browser;
+  },
+};
 
 const dbHost = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').hostname;
 export const isLocal = dbHost === '127.0.0.1';

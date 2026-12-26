@@ -1,11 +1,11 @@
-// The board on two phones: how often an open board fetches while strokes come in
+// The board on three phones: how often an open board fetches while strokes come in
 // every fifth second, and that going back three pages shows the new numbers.
 import { cast, check, chromium, db, end, finish, login, must, out, tee } from './lib.mjs';
 const BASE = process.env.BASE;
 const who = await cast(); const t = await tee();
 const game = must(await db.from('games').insert({
   name: `TEST-Tavle-${Date.now()}`, course_id: t.course_id, tee_box_id: t.id, game_mode: 'stableford',
-  mode_config: { kind: 'stableford', team_size: 1, points_table: 'standard' }, registration_mode: 'invite_only', registration_type: 'solo', status: 'active', created_by: who.anne.id,
+  mode_config: { kind: 'stableford', team_size: 1, points_table: 'standard' }, registration_mode: 'invite_only', registration_type: 'solo', status: 'active', created_by: who.per.id,
 }).select('id, name').single());
 console.log('runde', game.id, game.name);
 const board = `/games/${game.id}/leaderboard`;
@@ -38,8 +38,9 @@ async function open(user) {
 
 try {
   must(await db.from('game_players').insert([who.kari, who.ola].map((u) => ({ game_id: game.id, user_id: u.id, flight_number: 1, course_handicap: 18, accepted_at: new Date().toISOString() }))).select('user_id'));
-  // Anne is admin and does not play. Kari plays.
-  const tabs = { 'Anne (admin)': await open(who.anne), 'Kari (spiller)': await open(who.kari) };
+  // Kari plays. Anne is admin and does not play. Both hear the strokes, at most one fetch each 15 seconds.
+  // Per made the round and does not play. That board hears nothing, so it fetches each 20 seconds.
+  const tabs = { 'Anne (admin)': await open(who.anne), 'Kari (spiller)': await open(who.kari), 'Per (arrangør)': await open(who.per) };
   const kari = tabs['Kari (spiller)'];
   await kari.page.waitForTimeout(5000); // The listeners join.
   for (const { seen } of Object.values(tabs)) { seen.fetched.length = 0; seen.links.length = 0; }
@@ -49,13 +50,15 @@ try {
     last = await stroke(hole);
     if (hole < 12) await kari.page.waitForTimeout(Math.max(0, t0 + hole * 5000 - Date.now()));
   }
-  await kari.page.waitForTimeout(20000);
+  await kari.page.waitForTimeout(25000);
+  const until = Date.now(); // The checks below take time, and Per's board goes on fetching.
   for (const [name, { page, seen }] of Object.entries(tabs)) {
-    const n = seen.fetched.length;
+    const n = seen.fetched.filter((x) => x <= until).length;
     console.log(`  ${name}: ${n} hentinger, etter ${seen.fetched.map((x) => ((x - t0) / 1000).toFixed(1)).join(', ')} sekunder`);
     console.log(`  ${name}: ${seen.links.length} forhåndshentinger av lenker: ${JSON.stringify([...new Set(seen.links)])}`);
-    // One per stroke would be 12. At most one each 15 seconds is 5, and one more if the listener joins again.
-    check(`${name}: høyst 6 hentinger på 12 slag`, n <= 6, true);
+    // One per stroke would be 12. Each 15 seconds is 5, and one more if the listener joins again. Each 20 seconds is 4 or 5.
+    const most = name.startsWith('Per') ? 5 : 6;
+    check(`${name}: høyst ${most} hentinger på 12 slag`, n <= most, true);
     check(`${name}: tavla hentet av seg selv`, n > 0, true);
     check(`${name}: tavla hentet etter det siste slaget`, seen.fetched.some((x) => x >= last), true);
     check(`${name}: hull på tavla`, await holesOf(page), 12);
