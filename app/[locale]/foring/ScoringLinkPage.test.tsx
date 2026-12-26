@@ -107,7 +107,7 @@ it.each([
   expect(missing).toMatch(/^Hull 1, 2,.* og 18 mangler slag\./);
   expect(missing.match(/\./g)).toHaveLength(sentences);
   // #3174: the card belongs to a cup round, so an empty hole can leave a match open.
-  expect(missing).toContain('matchen kan bli stående uten vinner. Plukket du opp ballen, fører du scoren du ville fått.');
+  expect(missing).toContain('matchen kan bli stående uten vinner. Plukket noen opp ballen, fører du scoren de ville fått.');
 });
 
 it('stays on the hole when its last player gets a number', async () => {
