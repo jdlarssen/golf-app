@@ -457,6 +457,28 @@ describe('swapCupMatchPlayer — happy path (#1473)', () => {
  * `null` — og guarden slo seg stille AV (feilet ÅPENT) i stedet for å avvise.
  * Lesingen går nå via admin-klienten, som gaten alltid har gjort.
  */
+// #3174: best ballen er avgjort av et trekk som er angret. Singelen står igjen.
+it('swapCupMatchPlayer skriver bare singelen når best ballen aldri blir spilt', async () => {
+  const played = readsUpToRoster({
+    games: [...SPLIT_GAMES, { id: 'g-left', status: 'active', source_game_id: null, mode_config: { left_round_id: 'g-host' } }],
+  });
+  const roster = SPLIT_PLAYERS.map((row) => ({ ...row, withdrawn_at: row.game_id === 'g-host' && row.user_id === 'out' ? '2026-09-09T20:00:00.000Z' : null }));
+  adminMock = buildSupabaseMock([
+    ...played.map((step) => (step.data === SPLIT_PLAYERS ? { data: roster, error: null } : step)),
+    { data: [outRow('g-derived')], error: null },
+    { data: null, error: null },
+    { data: [{ id: 'g-derived', status: 'scheduled' }], error: null },
+    { data: ROSTER_AFTER_SWAP, error: null },
+  ]);
+  supabaseMock = buildSupabaseMock([cupAdminUser]);
+  setUser('admin-1');
+
+  const { swapCupMatchPlayer } = await import('./actions');
+  await swapCupMatchPlayer(swapForm()).catch(() => {});
+
+  expect(gamePlayerCalls('insert').map((c) => (c.args[0] as { game_id: string }).game_id)).toEqual(['g-derived']);
+});
+
 describe('swapCupMatchPlayer — klubb-tilhørigheten leses med admin-klienten (#1718)', () => {
   it('klubb-cup: group_id kommer fra admin-klienten, request-klienten rører aldri tournaments', async () => {
     adminMock = buildSupabaseMock([

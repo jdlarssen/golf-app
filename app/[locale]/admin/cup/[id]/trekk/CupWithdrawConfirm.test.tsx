@@ -93,6 +93,7 @@ function context(status: 'draft' | 'active' | 'finished'): CupWithdrawalContext 
       },
     ],
     untouched: [],
+    decided: [],
   };
 }
 
@@ -145,5 +146,25 @@ describe('CupWithdrawConfirm: best ballen singlene leser slagene fra', () => {
     loadCupWithdrawalContext.mockResolvedValue({ ...ctx, pending: [{ ...ctx.pending[0], stopsSharedRound }] });
     render(await CupWithdrawConfirm({ tournamentId: 'cup-1', userId: 'p1', variant: 'admin' }));
     expect(screen.queryByText(/best ballen ikke spilles/) !== null).toBe(stopsSharedRound);
+  });
+});
+
+// #3174: trekket avgjorde en kamp for godt. Angringen sier det, og sperrer ikke neste trekk.
+describe('CupWithdrawConfirm: en kamp som er avgjort av trekket', () => {
+  const ctx = context('active');
+  const decided = { ...ctx.pending[0], gameId: 'g9', matchLabel: 'Best ball 1', alreadyWithdrawn: true };
+
+  it('på angresiden står den én gang, som avgjort', async () => {
+    loadCupWithdrawalContext.mockResolvedValue({ ...ctx, pending: [{ ...ctx.pending[0], alreadyWithdrawn: true }], untouched: [decided], decided: [decided] });
+    render(await CupWithdrawConfirm({ tournamentId: 'cup-1', userId: 'p1', variant: 'admin' }));
+    expect(screen.getByTestId('cup-withdraw-decided').textContent).toContain('Best ball 1');
+    expect(screen.getAllByText('Best ball 1')).toHaveLength(1);
+  });
+
+  it('etter angringen viser siden skjemaet for et nytt trekk', async () => {
+    loadCupWithdrawalContext.mockResolvedValue({ ...ctx, untouched: [decided], decided: [decided] });
+    render(await CupWithdrawConfirm({ tournamentId: 'cup-1', userId: 'p1', variant: 'admin' }));
+    expect(screen.getByTestId('cup-withdraw-consequences')).toBeTruthy();
+    expect(screen.queryByTestId('cup-withdraw-decided')).toBeNull();
   });
 });

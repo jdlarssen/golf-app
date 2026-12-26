@@ -8,7 +8,7 @@ import { isUuid } from '@/lib/url/isUuid';
 // kan angre, og bare for kamper som ikke har startet.
 //
 // WIRE:
-//   POST { userId } 200 { ok: true } · 400 invalid_request · 401 unauthorized
+//   POST { userId } 200 { ok: true, partial } · 400 invalid_request · 401 unauthorized
 //     403 not_manager · 404 not_found · 409 regelens kode · 500 withdraw_failed
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -31,7 +31,7 @@ export async function POST(request: NextRequest, ctx: RouteContext) {
     if ('error' in result) return cupActionFailure(result.error, 'withdraw_failed');
 
     revalidateCup(id, gate.groupId, result.undoneGameIds);
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, partial: result.partial });
   } catch (err) {
     console.error('[api/cup/[id]/withdraw/undo] threw', err);
     return NextResponse.json({ error: 'withdraw_failed' }, { status: 500 });

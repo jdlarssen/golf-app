@@ -137,6 +137,8 @@ export type AppCupWithdrawalView = {
   matches: AppCupWithdrawalMatch[];
   /** Started or finished: a withdrawal never touches them. */
   untouched: { gameId: string; label: string | null }[];
+  /** #3174: decided by the withdrawal for good. An undo does not bring them back. */
+  decided?: { gameId: string; label: string | null }[];
 };
 
 /** `team`: the side in the match, or the fixed team on the cup's list. */

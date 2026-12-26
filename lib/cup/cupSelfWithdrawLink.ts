@@ -1,6 +1,6 @@
 import type { CupMatchInput } from './computeCupLeaderboard';
 import type { CupRoster } from './cupRoster';
-import { isDecidedByWithdrawal, isNotStartedCupMatch } from './cupWithdrawalOutcome';
+import { isDecidedByWithdrawal, isOpenForWithdrawal } from './cupWithdrawalOutcome';
 
 /**
  * Does the cup page show «Trekk meg fra cupen» to this player? (#1814)
@@ -32,7 +32,7 @@ export function canSelfWithdrawFromCup({
   if (me?.withdrawn === true) return false;
   return matches.some(
     (m) =>
-      isNotStartedCupMatch(m.status) &&
+      isOpenForWithdrawal(m) &&
       !isDecidedByWithdrawal(m) &&
       !(m.withdrawal?.withdrawnUserIds.includes(userId) ?? false) &&
       [...(m.team1UserIds ?? []), ...(m.team2UserIds ?? [])].includes(userId),
