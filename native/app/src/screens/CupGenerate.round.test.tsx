@@ -514,6 +514,46 @@ describe('lagringen', () => {
     else expect(seats[0]).not.toContain('s');
   });
 
+  describe('du har selv flyttet s og o mellom gruppene, uten å lagre', () => {
+    const numbered = (one: string) => EIGHT.map((p) => ({ ...p, groupNumber: one.includes(p.id) ? 1 : 2 }));
+    const traded = async () => {
+      const navigation = await ready({ players: GROUPED });
+      await press('round-open-pairing');
+      await press('round-move-player');
+      await press('round-move-s');
+      await press('round-move-o');
+      await press('round-pairing-done');
+      return navigation;
+    };
+    const seats = () => sent().setup.groups.map((g) => g.players.map((p) => p.userId).sort().join(''));
+
+    it('en annen flytter s og k: du ser gruppene deres, og neste trykk sender dem', async () => {
+      await traded();
+      answer(view({ players: numbered('aket') }));
+      await press('round-save');
+      await press('round-save');
+      expect(saveCupRound).toHaveBeenCalledTimes(1);
+      expect(seats()).toEqual(['aekt', 'nops']);
+    });
+
+    it('en annen flytter s og k mens du er innom «Spillere»: gruppene deres gjelder, og siden sier det', async () => {
+      await traded();
+      answer(view({ players: numbered('aket') }));
+      await act(async () => mockFocus.run?.());
+      expect(text('round-error')).toHaveTextContent(/Noen har endret spillerne eller gruppene/);
+      await press('round-save');
+      expect(seats()).toEqual(['aekt', 'nops']);
+    });
+
+    it('en annen flytter to du ikke har rørt: begge flyttingene gjelder', async () => {
+      await traded();
+      answer(view({ players: numbered('sapt') }));
+      await press('round-save');
+      await press('round-save');
+      expect(seats()).toEqual(['aopt', 'ekns']);
+    });
+  });
+
   it('kom ikke de nye gruppene fram etter en tur innom «Spillere», blir du på siden', async () => {
     const navigation = await ready({ players: GROUPED });
     (fetchCupGenerate as jest.Mock).mockResolvedValueOnce({ ok: false, reason: 'offline' });
@@ -618,6 +658,18 @@ describe('en runde som er laget før', () => {
     await press('round-save');
     expect(saveCupRound).not.toHaveBeenCalled();
     expect(navigation.popTo).toHaveBeenCalledWith('Cup', { cupId: 'cup-1', notice: 'round_changed' });
+  });
+
+  it('en annen har flyttet en spiller til en annen gruppe: du blir på siden, og neste trykk erstatter runden', async () => {
+    answer(view({ round: round() }));
+    const navigation = await renderScreen();
+    answer(view({ round: round(), players: FOUR.map((p) => (p.id === 's' ? { ...p, groupNumber: 2 } : p)) }));
+    await press('round-save');
+    expect(saveCupRound).not.toHaveBeenCalled();
+    expect(navigation.popTo).not.toHaveBeenCalled();
+    expect(text('round-error')).toBeTruthy();
+    await press('round-save');
+    expect(sent().replaces).toEqual(['kort-1']);
   });
 
   it('en lenke som er slått av, står i kvitteringen (#3174)', async () => {
