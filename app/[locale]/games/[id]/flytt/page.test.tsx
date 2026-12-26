@@ -1,5 +1,5 @@
 import { Activity, isValidElement, type ReactElement, type ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildSupabaseMock, makeRedirectMock, RedirectError } from '@/tests/serverActionMocks';
 
@@ -59,7 +59,7 @@ function formIn(node: ReactNode): ReactElement | null {
 }
 
 describe('«Flytt runden»: back after the round was moved', () => {
-  async function formAt(teeOff: string) {
+  async function formAt(teeOff: string | null) {
     client.current = buildSupabaseMock([
       {
         data: { id: 'g1', name: 'Runde', status: 'scheduled', scheduled_tee_off_at: teeOff, timezone: 'Europe/Oslo', is_round_card: false, source_game_id: null, courses: null, tournaments: null },
@@ -82,5 +82,28 @@ describe('«Flytt runden»: back after the round was moved', () => {
     rerender(page('visible', after));
     expect(time()).toBe('11:00');
     expect((screen.getByTestId('move-submit') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  // Without a time the page suggests the next Saturday at 09:00. The clock moves
+  // that suggestion on; the round is the same.
+  it('a round without a time keeps the choice when the suggestion moves on', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-05-08T06:55:00.000Z') });
+    try {
+      const before = await formAt(null);
+      vi.setSystemTime(new Date('2027-05-08T07:05:00.000Z'));
+      const after = await formAt(null);
+      expect(after.props).not.toMatchObject({ teeOffIso: (before.props as { teeOffIso: string }).teeOffIso });
+      const { container, rerender } = render(before);
+      const day = () => container.querySelector<HTMLInputElement>('input[name="day"]')!.value;
+      const choice = [...container.querySelectorAll<HTMLInputElement>('input[name="day_choice"]')].find(
+        (radio) => !radio.disabled && !radio.checked && radio.value !== 'other',
+      )!;
+      fireEvent.click(choice);
+      expect(day()).toBe(choice.value);
+      rerender(after);
+      expect(day()).toBe(choice.value);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
