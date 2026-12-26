@@ -21,6 +21,9 @@ vi.mock('./gameContext', () => ({
 }));
 vi.mock('./LiveFollowControl', () => ({ LiveFollowControl: () => <i data-testid="live-follow" /> }));
 vi.mock('./FinishGameCard', () => ({ FinishGameCard: () => null }));
+vi.mock('./ScheduledActionsCard', () => ({ ScheduledActionsCard: () => null }));
+vi.mock('../GameStartListener', () => ({ GameStartListener: () => null }));
+vi.mock('./FlightRoster', () => ({ FlightRoster: () => null, FlightRosterSkeleton: () => null }));
 vi.mock('./CupStandingsLink', () => ({ CupStandingsLink: () => null }));
 
 import GameHomePage from './page';
