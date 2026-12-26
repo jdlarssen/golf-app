@@ -89,6 +89,8 @@ vi.mock('./useSideClaims', () => ({
   }),
 }));
 
+import { buildMiniCupConfig } from '@/lib/games/miniCup';
+import { stampNewGameModeConfig } from '@/lib/games/modeConfigEdit';
 import { writeScore } from '@/lib/sync/writeScore';
 import { drainQueue } from '@/lib/sync/syncWorker';
 import { HoleClient, type HoleClientProps, ONBOARDING_KEY } from './HoleClient';
@@ -1176,5 +1178,52 @@ describe('HoleClient — side contest rows (#2283)', () => {
       'side-contest-closest_to_pin',
       'side-contest-longest_drive',
     ]);
+  });
+});
+
+describe('HoleClient — a minicup (#3199)', () => {
+  const ids = ['u1', 'u2', 'u3', 'u4'];
+  const miniCup = (last: number): HoleClientProps['miniCup'] => ({
+    setup: 'known',
+    config: stampNewGameModeConfig(buildMiniCupConfig()),
+    // u2 gets a stroke on hole 1–5 in the semifinal against u1.
+    players: ids.map((userId, i) => ({
+      userId,
+      teamNumber: i + 1,
+      flightNumber: 1,
+      courseHandicap: userId === 'u2' ? 15 : 10,
+    })),
+    holes: Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 })),
+    strokes: ids.flatMap((userId) =>
+      Array.from({ length: last }, (_, i) => ({ userId, holeNumber: i + 1, strokes: 4, clientUpdatedAt: null })),
+    ),
+    names: { u1: 'Selma', u2: 'Aksel', u3: 'Tuva', u4: 'Even' },
+  });
+
+  it('says who you meet under the hole number, and in every row', () => {
+    render(<HoleClient {...baseProps({ gameMode: 'mini_cup', currentHole: 2, miniCup: miniCup(1) })} />);
+    expect(screen.getByTestId('mini-cup-line')).toHaveTextContent('Semifinale mot Aksel');
+    expect(screen.getByTestId('mini-cup-line-side')).toHaveTextContent('Hull 10: finaler');
+    const rows = screen.getAllByTestId('flight-row');
+    expect(rows.map((r) => r.querySelector('[data-testid="flight-row-match"]')?.textContent)).toEqual([
+      'Møter Aksel',
+      'Møter deg · får 1 slag',
+      'Møter Even',
+      'Møter Tuva',
+    ]);
+    expect(rows[1]).toHaveAttribute('data-extra-strokes', '1');
+    expect(screen.queryByTestId('flight-row-strokes')).toBeNull();
+  });
+
+  it('an unknown setup is said straight out, and strokes can still be entered', () => {
+    render(<HoleClient {...baseProps({ gameMode: 'mini_cup', miniCup: { setup: 'unknown' } })} />);
+    expect(screen.getByTestId('mini-cup-line')).toHaveTextContent('Nettsiden kjenner ikke dette oppsettet ennå');
+    expect(screen.getAllByTestId('flight-row').every((r) => !(r as HTMLButtonElement).disabled)).toBe(true);
+    expect(screen.getByTestId('rail-dock')).toBeInTheDocument();
+  });
+
+  it('no line in other formats', () => {
+    render(<HoleClient {...baseProps()} />);
+    expect(screen.queryByTestId('mini-cup-line')).toBeNull();
   });
 });

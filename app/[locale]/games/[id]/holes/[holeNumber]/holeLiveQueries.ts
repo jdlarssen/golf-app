@@ -17,6 +17,8 @@ import type { ClientPlayer, HoleStripSibling } from './holeClientProps';
 export type HoleCard = ClientPlayer & {
   score: number | null;
   putts: number | null;
+  /** #3199: a minicup's line under the name («Møter deg · får 1 slag»). Unset elsewhere. */
+  matchLine?: string | null;
 };
 
 /**
