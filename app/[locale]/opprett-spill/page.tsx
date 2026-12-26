@@ -421,19 +421,23 @@ function deepLinkSeed(deepLink: WizardDeepLink): {
  * gir to monteringer. #2485: `?bane=` er ikke med lenger. Veiviseren velger
  * banen selv fra URL-en (useCourseFromUrl) og fjerner parameteren etterpå, så
  * en nøkkel på den ville montert veiviseren på nytt ved neste steg.
+ * The club and the intent are read at mount too, and Next keeps one page for every link here.
  */
 function wizardKeyFor({
   fraId,
   sistId,
   seedKey,
+  klubb,
+  intent,
 }: {
   fraId: string | undefined;
   sistId: string | undefined;
   seedKey: string | undefined;
+  klubb: string | undefined;
+  intent: Intent | undefined;
 }): string {
-  if (fraId) return fraId;
-  if (sistId) return `sist:${sistId}`;
-  return seedKey ?? 'blank';
+  const source = fraId ?? (sistId ? `sist:${sistId}` : (seedKey ?? 'blank'));
+  return [source, klubb, intent].join('|');
 }
 
 /**
@@ -573,6 +577,8 @@ export default async function OpprettSpillPage({
             fraId,
             sistId,
             seedKey: seed?.key,
+            klubb: first(sp.klubb),
+            intent: initialIntent,
           })}
           userId={currentUserId}
           isAdmin={isAdmin}
