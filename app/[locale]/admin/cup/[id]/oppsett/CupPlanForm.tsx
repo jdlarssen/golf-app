@@ -50,6 +50,8 @@ type Props = {
     strategy: PlanStrategy;
     bestBallAllowancePct: number;
   };
+  /** The saved setup's version, null when the cup has none. The server refuses when it has changed. */
+  updatedAt: string | null;
   /**
    * Antall allerede genererte matcher som ennå ikke er startet (#1523). Disse
    * arver bane/tee/starttid når planen lagres, så arrangøren får beskjed før
@@ -96,6 +98,7 @@ function CupPlanFields({
   tournamentId,
   courses,
   initial,
+  updatedAt,
   scheduledMatchCount,
   save: [state, formAction, isPending],
 }: Props & {
@@ -154,6 +157,7 @@ function CupPlanFields({
       className="space-y-6"
     >
       <input type="hidden" name="id" value={tournamentId} />
+      <input type="hidden" name="seen_updated_at" value={updatedAt ?? ''} />
       {/* Kun lest server-side for 'tilpasset'; harmløst for de innebygde presetene. */}
       <input
         type="hidden"

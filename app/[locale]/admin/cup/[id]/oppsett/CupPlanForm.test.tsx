@@ -23,8 +23,8 @@ const INITIAL: ComponentProps<typeof CupPlanForm>['initial'] = {
   bestBallAllowancePct: 85,
 };
 const NEW = { ...INITIAL, courseId: 'c2', teeBoxId: 't2' };
-const form = (initial: typeof INITIAL) => (
-  <CupPlanForm tournamentId="cup" courses={COURSES} initial={initial} scheduledMatchCount={2} />
+const form = (initial: typeof INITIAL, updatedAt: string | null = null) => (
+  <CupPlanForm tournamentId="cup" courses={COURSES} initial={initial} updatedAt={updatedAt} scheduledMatchCount={2} />
 );
 const course = () => screen.getByTestId<HTMLSelectElement>('cup-plan-course').value;
 
@@ -36,6 +36,21 @@ describe('CupPlanForm', () => {
     rerender(page('hidden', NEW));
     rerender(page('visible', NEW));
     expect(course()).toBe('c2');
+  });
+
+  it('another organiser saved first: the message stands over the new setup', async () => {
+    vi.mocked(saveCupPlan).mockResolvedValue({ error: 'plan_changed' });
+    const { container, rerender } = render(form(INITIAL, 'before'));
+    fireEvent.click(screen.getByTestId('cup-plan-strategy-random'));
+    fireEvent.submit(container.querySelector('form')!);
+    const message = /En annen arrangør har endret oppsettet/;
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(vi.mocked(saveCupPlan).mock.lastCall![0].get('seen_updated_at')).toBe('before');
+    rerender(form(NEW, 'after'));
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(course()).toBe('c2');
+    fireEvent.submit(container.querySelector('form')!);
+    expect(vi.mocked(saveCupPlan).mock.lastCall![0].get('seen_updated_at')).toBe('after');
   });
 
   it('the setup is saved, but not the matches: the message stands over the saved setup', async () => {

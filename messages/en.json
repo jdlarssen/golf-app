@@ -6683,6 +6683,7 @@
         "not_found": "Couldn't find the cup.",
         "not_draft": "The cup has already started, so the setup is locked.",
         "plan_save_failed": "Couldn't save the setup. Please try again.",
+        "plan_changed": "Another organiser has changed the setup, so your choices weren't saved. This is the new setup.",
         "plan_matches_not_updated": "The setup is saved, but the matches didn't pick it up. Please try again.",
         "unexpected": "Something went wrong. Try again, or get in touch if it keeps happening."
       }

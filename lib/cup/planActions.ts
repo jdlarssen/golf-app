@@ -1,5 +1,6 @@
 'use server';
 
+import { refresh } from 'next/cache';
 import { redirect } from '@/lib/nav/redirect';
 import { getServerClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -89,17 +90,24 @@ export async function saveCupPlan(
   // admin-klienten.
   const { groupId } = await requireAdminOrClubAdminOfCup(supabase, id);
 
+  const seen = formData.get('seen_updated_at');
   const result = await saveCupPlanCore(getAdminClient(), {
     tournamentId: id,
     courseId,
     teeBoxId,
     scheduledTeeOffAt,
     values: parsed.values,
+    // Empty: the page showed a cup without a setup. Missing: a page from before the field.
+    seenUpdatedAt: seen === null ? undefined : String(seen) || null,
   });
   // Egen feilkode når planen ER lagret, men matchene ikke fikk verdiene: cachene
   // må da busted uansett.
   if (result.ok || result.error === 'plan_matches_not_updated') revalidateCupSetup(id, groupId);
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) {
+    // The setup is another than the page shows, so the answer brings the new one.
+    if (result.error === 'plan_changed' || result.error === 'plan_matches_not_updated') refresh();
+    return { error: result.error };
+  }
 
   redirect(`${cupPath(id, groupId)}?status=plan_saved`);
 }
