@@ -1,18 +1,19 @@
 import type { ReactElement, ReactNode } from 'react';
 import { isValidElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAdminClientMock } from '@/lib/supabase/testing/adminClientMock';
 import { buildSupabaseMock, makeRedirectMock, RedirectError } from '@/tests/serverActionMocks';
 
 const redirectMock = makeRedirectMock();
 vi.mock('@/i18n/navigation', () => ({ Link: 'a', redirect: (arg: { href: string }) => redirectMock(arg.href) }));
 vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: vi.fn() }));
-const { client } = vi.hoisted(() => ({ client: { current: null as unknown } }));
+const { client, startBlock } = vi.hoisted(() => ({ client: { current: null as unknown }, startBlock: { current: null as unknown } }));
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => client.current }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => client.current }));
 // Its own reads would take the answers meant for the page.
 vi.mock('@/lib/games/startScheduledGameCore', async (original) => ({
   ...(await original<typeof import('@/lib/games/startScheduledGameCore')>()),
-  readStartBlock: async () => null,
+  readStartBlock: async () => startBlock.current,
 }));
 const { matchesFinishNoteMock } = vi.hoisted(() => ({ matchesFinishNoteMock: vi.fn(async (_id: string): Promise<string | null> => null) }));
 vi.mock('@/lib/games/matchesFinishNote', () => ({ matchesFinishNote: matchesFinishNoteMock }));
@@ -23,7 +24,9 @@ vi.mock('@/lib/admin/auth', () => ({
 
 import DeskPage from './page';
 import { InviteToGameSection } from './InviteToGameSection';
+import { FlighterSeksjon } from './FlighterSeksjon';
 import { LagSeksjon } from './LagSeksjon';
+import { ScheduledEditActions } from './ScheduledEditActions';
 import { EndGameBar } from './_pult/EndGameBar';
 import { PultHeader } from './_pult/PultHeader';
 import { MissingPlayersWithdrawList } from '@/components/games/MissingPlayersWithdrawList';
@@ -194,9 +197,10 @@ describe('the pages of a match that reads another round', () => {
   // As the server (`waitsForItsRound`): a match the start of the round did not
   // reach can still be started by hand.
   it.each([
-    ['waits with its round', false, 'scheduled'],
-    ['was left behind when the round started', true, 'active'],
-  ])('a match that %s: «Start runden nå» %s', async (_what, starts, round) => {
+    ['waits with its round', false, 'scheduled', 'active'],
+    ['was left behind when the round started', true, 'active', 'active'],
+    ['was left behind, in a finished cup', false, 'active', 'finished'],
+  ])('a match that %s: «Start runden nå» %s', async (_what, starts, round, cup) => {
     const game = {
       id: 'match-1', name: 'Singel 1', status: 'scheduled', created_at: '2026-12-25T10:00:00Z', source_game_id: 'host-1', is_round_card: false,
       tournament_id: 'cup-1', game_mode: 'singles_matchplay', mode_config: { kind: 'singles_matchplay', team_size: 1 },
@@ -204,7 +208,7 @@ describe('the pages of a match that reads another round', () => {
     };
     client.current = buildSupabaseMock([], {}, {
       byTable: {
-        games: [{ data: game, error: null }, { data: { source_game_id: 'host-1' }, error: null }, { data: { status: round }, error: null }],
+        games: [{ data: game, error: null }, { data: { source_game_id: 'host-1', tournaments: { status: cup } }, error: null }, { data: { status: round }, error: null }],
         game_players: [{ data: [], error: null }],
       },
     });
@@ -236,6 +240,43 @@ describe('the pages of a match that reads another round', () => {
     expect(door.type === ReopenGameButton).toBe(reason === null);
     if (reason) expect(door.props).toMatchObject({ children: reason });
     expect(mock.__fromCalls.find((c) => c.method === 'select')!.args[0]).toContain('tournament:tournaments(status)');
+  });
+
+  // What the page hands on: the start card with its link, the edit card, and no
+  // flights of its own on a round that matches read.
+  it.each([
+    ['a round that matches read', { source_game_id: null }, [{ id: 'm1' }], { hasMatches: true, leftBehind: false }],
+    ['a match its round started without', { source_game_id: 'host-1' }, [], { leftBehind: true }],
+    ['an ordinary game', { source_game_id: null, tournament_id: null }, [], { hasMatches: false, leftBehind: false }],
+  ])('%s, with a player outside the matches', async (_what, links, matches, handed) => {
+    startBlock.current = { reason: 'player_outside_matches' };
+    const game = {
+      id: 'g1', name: 'Dag 1', status: 'scheduled', created_at: '2026-12-25T10:00:00Z', is_round_card: false, tournament_id: 'cup-1',
+      game_mode: 'solo_strokeplay', mode_config: { kind: 'solo_strokeplay', team_size: 1 }, registration_mode: 'invite_only',
+      hole_from: 1, hole_to: 18, course_id: 'c1', courses: null, tee_boxes: null, prizes: [], ...links,
+    };
+    const players = ['a', 'b', 'c', 'd', 'e'].map((user_id) => ({
+      user_id, team_number: null, flight_number: 1, submitted_at: null, approved_at: null, withdrawn_at: null, accepted_at: null,
+      users: { name: user_id, nickname: null, is_guest: false },
+    }));
+    // Told apart by what they ask for: the page reads some of these in parallel.
+    client.current = createAdminClientMock({
+      tokens: {},
+      respond: (op) => {
+        if (op.table === 'game_players') return { data: players };
+        if (op.table !== 'games') return { data: op.single ? null : [] };
+        if (op.filters.some((f) => f.column === 'source_game_id')) return { data: matches };
+        return { data: op.filters.some((f) => f.value === 'host-1') ? { status: 'active' } : game };
+      },
+    }).client;
+    const page = await DeskPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) } as never);
+    const sections = elements(page).find((el) => typeof el.type === 'function' && el.type.name === 'PlayersSections');
+    const body = elements(await (sections?.type as (props: unknown) => Promise<ReactNode>)(sections?.props));
+    startBlock.current = null;
+
+    expect(body.find((el) => (el.props as Record<string, unknown>)['data-testid'] === 'start-blocked-players-link')?.props).toMatchObject({ href: '/games/g1/spillere' });
+    expect(body.find((el) => el.type === ScheduledEditActions)?.props).toMatchObject({ blockReason: 'player_outside_matches', ...handed });
+    expect(body.some((el) => el.type === FlighterSeksjon)).toBe(_what === 'an ordinary game');
   });
 
   // The row of every match goes with the round, so the page says how many.

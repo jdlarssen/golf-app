@@ -50,7 +50,16 @@ export async function CreatorStartBlockNotice({
   if (!message) return null;
   return (
     <Banner tone="warning" testId="creator-start-block-notice">
-      {tCta('scheduledStartBlockedLead')} {message}
+      {tCta('scheduledStartBlockedLead')} {message}{' '}
+      {block.reason === 'player_outside_matches' && (
+        <SmartLink
+          href={`/games/${gameId}/spillere`}
+          data-testid="creator-start-block-players-link"
+          className="tap-extend underline underline-offset-2 [--tap-extend:-14px_-4px]"
+        >
+          {tCta('playersLink')}
+        </SmartLink>
+      )}
     </Banner>
   );
 }
