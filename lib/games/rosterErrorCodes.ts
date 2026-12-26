@@ -11,6 +11,7 @@ export const ROSTER_ERROR_CODES = [
   'invite_not_allowed',
   'remove_missing_user',
   'game_locked',
+  'game_finished',
   'roster_locked',
   'cup_roster_locked',
   'game_full',
@@ -43,6 +44,21 @@ export const ROSTER_ERROR_CODES = [
 ] as const;
 
 export type RosterErrorCode = (typeof ROSTER_ERROR_CODES)[number];
+
+/**
+ * The code a page shows for an `?error=` value, or `undefined` for one that is
+ * not on the list. The actions answer «in progress» whether the round is in
+ * progress or over; the page knows which, and withdrawing a player is no advice
+ * once it is over (`softWithdrawOpen`).
+ */
+export function shownRosterError(
+  value: string | undefined,
+  gameStatus: string,
+): RosterErrorCode | undefined {
+  const code = ROSTER_ERROR_CODES.find((c) => c === value);
+  const locked = code === 'game_locked' || code === 'roster_locked';
+  return locked && gameStatus === 'finished' ? 'game_finished' : code;
+}
 
 /** The page with the error on it. A code without a sentence fails `tsc`. */
 export function rosterErrorHref(page: string, code: RosterErrorCode): string {

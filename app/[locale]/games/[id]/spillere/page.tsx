@@ -3,7 +3,7 @@ import { cardModeOf } from '@/lib/scoring/modes/types';
 import { getTranslations, getLocale } from 'next-intl/server';
 import { getServerClient } from '@/lib/supabase/server';
 import { requireAdminOrCreator } from '@/lib/admin/auth';
-import { ROSTER_ERROR_CODES } from '@/lib/games/rosterErrorCodes';
+import { shownRosterError } from '@/lib/games/rosterErrorCodes';
 import { getGameWithPlayers } from '@/lib/games/getGameWithPlayers';
 import { getTeamCandidates, type TeamCandidate } from '@/lib/users/getTeamCandidates';
 import { AppShell } from '@/components/ui/AppShell';
@@ -78,8 +78,6 @@ const STATUS_KEYS = new Set([
   'guest_added',
   'guest_claim_sent',
 ]);
-
-const ERROR_KEYS = new Set<string>(ROSTER_ERROR_CODES);
 
 function playerName(p: Pick<PlayerForHole, 'users'>): string {
   return formatRevealName(p.users?.name ?? '', p.users?.nickname ?? null);
@@ -350,6 +348,7 @@ export default async function CreatorSpillerePage({
   // via ScrollToAnchorOnStatus, scrolls) straight to the pending-approvals
   // section further down, and a banner up here would force a scroll back to
   // page top, undoing the whole point of the anchor jump.
+  const rosterError = shownRosterError(errorParam, status);
   const banner = statusParam && statusParam !== 'admin_approved' && STATUS_KEYS.has(statusParam) ? (
     // #2569: a team left with too few is a warning; the rest report success.
     <Banner tone={statusParam === 'player_removed_team_uneven' ? 'warning' : 'success'}>
@@ -360,19 +359,19 @@ export default async function CreatorSpillerePage({
         missing: Number(missingParam ?? 1),
       })}
     </Banner>
-  ) : errorParam && ERROR_KEYS.has(errorParam) ? (
+  ) : rosterError ? (
     <Banner
       tone={
-        errorParam === 'mail_failed' ||
-        errorParam === 'guest_claim_mail_failed' ||
-        errorParam === 'invites_failed'
+        rosterError === 'mail_failed' ||
+        rosterError === 'guest_claim_mail_failed' ||
+        rosterError === 'invites_failed'
           ? 'warning'
-          : errorParam === 'game_full'
+          : rosterError === 'game_full'
             ? 'info'
             : 'error'
       }
     >
-      {t(`errorMessages.${errorParam}` as Parameters<typeof t>[0], {
+      {t(`errorMessages.${rosterError}`, {
         max: playerCap ?? 0,
         email: emailParam ?? '',
       })}

@@ -26,7 +26,6 @@ import { MiniRibbon } from '@/components/ui/MiniRibbon';
 import { ModeChip } from '@/components/ui/ModeChip';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { StatusChip } from '@/components/ui/StatusChip';
-import { ROSTER_ERROR_CODES } from '@/lib/games/rosterErrorCodes';
 import type { GameStatus } from '@/lib/games/status';
 import { paymentCounts } from '@/lib/games/paymentRules';
 import {
@@ -77,7 +76,7 @@ import {
   teamBuckets,
 } from '@/lib/games/teamScope';
 import { localizeGameName } from '@/lib/games/autoGameName';
-import { startBlockMessage, startErrorMessageArgs } from '@/lib/games/startErrorMessage';
+import { startBlockMessage } from '@/lib/games/startErrorMessage';
 import { readStartBlock } from '@/lib/games/startScheduledGameCore';
 import { isStructuralBlockReason } from '@/lib/notifications/autoStartBlocked';
 import { splitFinishRoster, stampsFromRow } from '@/lib/games/finishGate';
@@ -280,30 +279,6 @@ export default async function GameDetailPage({
       : undefined;
   const errorCode = first(sp.error);
   const errorMode = first(sp.mode);
-  // #2207: the start gate sends ids (`pending=`), never addresses; they are
-  // turned back into addresses only after requireAdmin below.
-  async function buildErrorMessage(): Promise<string | undefined> {
-    if (!errorCode) return undefined;
-    // #969 / #2071: rotation_player_count picks a format-specific message and
-    // passes the live active count. The rule's home is startErrorMessageArgs
-    // (#2202), shared with the game page.
-    const args = startErrorMessageArgs({
-      code: errorCode,
-      mode: errorMode,
-      count: first(sp.count),
-    });
-    const key = args.key as Parameters<typeof tErrors>[0];
-    if (!tErrors.has(key)) {
-      // The roster actions' codes have their sentences with the roster page.
-      const tRoster = await getTranslations('game.players.errorMessages');
-      const rosterCode = ROSTER_ERROR_CODES.find((c) => c === errorCode);
-      return rosterCode && tRoster(rosterCode, { email: '', max: '' });
-    }
-    const list =
-      errorCode === 'pending_players' ? await pendingPlayerList(first(sp.pending)) : '';
-    // `team` is for `team_has_strokes`: the team whose strokes stop the move.
-    return tErrors(key, { ...args.values, list, team: Number(first(sp.team) ?? 0) });
-  }
 
   const { supabase } = await getAdminGameContext();
   // Self-gate for Fase 4 chunk 2 layout-loosening (#223). Runs before the
@@ -316,8 +291,6 @@ export default async function GameDetailPage({
   // done. Registered before the game read, so a 404 still counts. Deferred with
   // after(): Next 16 bars revalidateTag in render.
   after(() => markReadOnVisit({ userId, surface: 'adminGame', entityId: id }));
-
-  const errorMessage = await buildErrorMessage();
 
   // Gating: fetch the game row first so we can render the title bar
   // synchronously. The rest of the page (players, progress, sak-number,
@@ -344,6 +317,17 @@ export default async function GameDetailPage({
   // #3174: a match on a round that is being played is followed and finished there.
   const round = game.status === 'active' ? await openRoundOf(supabase, game) : null;
   if (round) redirect({ href: `/admin/games/${round}${errorCode ? `?error=${encodeURIComponent(errorCode)}` : ''}`, locale: await getLocale() });
+
+  // #2207: the start gate sends ids (`pending=`), never addresses; they are
+  // turned back into addresses only here, after requireAdmin.
+  const errorMessage = await detailErrorMessage({
+    code: errorCode,
+    mode: errorMode,
+    count: first(sp.count),
+    team: first(sp.team),
+    gameStatus: game.status,
+    pendingList: () => pendingPlayerList(first(sp.pending)),
+  });
 
   // #2204: the start card already gives the reason a scheduled round would not
   // start; a refused «Start runden nå» with the same reason would say it twice.
