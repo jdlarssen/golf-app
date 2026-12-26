@@ -3,6 +3,9 @@
 // result so each caller can redirect to its own URL with the matching error code.
 
 import { type SideCategoryId } from '@/lib/scoring/sideTournamentConfig';
+import type { HoleRange } from '@/lib/scoring/holeSegment';
+import { isHoleInRange } from './holeScope';
+import { hasSideTournament, sideCategoriesOff } from './sideCategories';
 import { parseSideContestHole } from './sideContest';
 
 /**
@@ -19,12 +22,22 @@ export type SideTournamentPayload = {
   ldHoles: SideSlotHoles;
   ctpHoles: SideSlotHoles;
   /**
-   * Alltid tom — kategori-config er fjernet (#1139); alle kategorier er alltid
-   * aktive for nye spill (Full pakke). Feltet beholdes fordi det skrives til
-   * `games.side_disabled_categories`, og lese-siden fortsatt leser kolonnen for
-   * eldre spill.
+   * Skrives til `games.side_disabled_categories`. Arrangøren velger ikke
+   * kategorier (#1139), så lista er tom for en hel runde (Full pakke). Velger
+   * arrangøren ni hull, får den kategoriene som ikke teller der (#3198), og
+   * resultatet leser den, også i app-bygg som alt er installert. Lista regnes på nytt ved
+   * hver lagring, så en runde som går tilbake til 18 hull, får den tom igjen.
    */
   disabledCategories: SideCategoryId[];
+};
+
+const SIDE_TOURNAMENT_OFF: SideTournamentPayload = {
+  enabled: false,
+  ldCount: 0,
+  ctpCount: 0,
+  ldHoles: null,
+  ctpHoles: null,
+  disabledCategories: [],
 };
 
 export type SideTournamentParseResult =
@@ -41,14 +54,15 @@ export type SideTournamentParseResult =
 /**
  * #2283: `side_ld_hole_N`/`side_ctp_hole_N` for slot 1…count. A field that is
  * missing or blank is a slot without a hole; a slot past the count is never
- * read. Fails on a value outside 1–18 and on two slots of one category on the
- * same hole: the flights report per category and hole, so the two slots would
+ * read. Fails on a hole the round does not play (#3198: a nine-hole match has
+ * only its nine) and on two slots of one category on the same hole: the flights report per category and hole, so the two slots would
  * share one report.
  */
 function parseSlotHoles(
   formData: FormData,
   prefix: 'side_ld_hole_' | 'side_ctp_hole_',
   count: number,
+  range: HoleRange,
 ): { ok: true; holes: SideSlotHoles } | { ok: false } {
   const holes: (number | null)[] = [];
   for (let slot = 1; slot <= count; slot++) {
@@ -59,7 +73,7 @@ function parseSlotHoles(
       continue;
     }
     const hole = parseSideContestHole(text);
-    if (hole === null) return { ok: false };
+    if (hole === null || !isHoleInRange(hole, range)) return { ok: false };
     holes.push(hole);
   }
   const chosen = holes.filter((hole) => hole !== null);
@@ -67,25 +81,15 @@ function parseSlotHoles(
   return { ok: true, holes: chosen.length === 0 ? null : holes };
 }
 
+/** `range` is the holes the side tournament has (`sideTournamentRange`). */
 export function parseSideTournamentFromFormData(
   formData: FormData,
+  range: HoleRange,
 ): SideTournamentParseResult {
   const enabledRaw = formData.get('side_tournament_enabled');
   const enabled = enabledRaw === 'true';
 
-  if (!enabled) {
-    return {
-      ok: true,
-      payload: {
-        enabled: false,
-        ldCount: 0,
-        ctpCount: 0,
-        ldHoles: null,
-        ctpHoles: null,
-        disabledCategories: [],
-      },
-    };
-  }
+  if (!enabled) return { ok: true, payload: SIDE_TOURNAMENT_OFF };
 
   const ld = Number(formData.get('side_ld_count'));
   if (!Number.isInteger(ld) || ld < 0 || ld > 2) {
@@ -96,18 +100,24 @@ export function parseSideTournamentFromFormData(
     return { ok: false, errorCode: 'bad_side_ctp_count' };
   }
 
-  const ldHoles = parseSlotHoles(formData, 'side_ld_hole_', ld);
+  // #3198: a short round without a hole contest has nothing to win, so it is
+  // stored as off and every surface agrees with «Klar?».
+  if (!hasSideTournament({ enabled, ldCount: ld, ctpCount: ctp }, range)) {
+    return { ok: true, payload: SIDE_TOURNAMENT_OFF };
+  }
+
+  const ldHoles = parseSlotHoles(formData, 'side_ld_hole_', ld, range);
   if (!ldHoles.ok) {
     return { ok: false, errorCode: 'bad_side_ld_holes' };
   }
-  const ctpHoles = parseSlotHoles(formData, 'side_ctp_hole_', ctp);
+  const ctpHoles = parseSlotHoles(formData, 'side_ctp_hole_', ctp, range);
   if (!ctpHoles.ok) {
     return { ok: false, errorCode: 'bad_side_ctp_holes' };
   }
 
-  // Kategori-config er fjernet (#1139): alle kategorier er alltid aktive for nye
-  // spill. Vi ignorerer bevisst enhver `side_disabled_categories` i FormData, så
-  // en håndlaget POST ikke kan slå av kategorier (T3-kompensasjon).
+  // Kategori-config er fjernet (#1139). Vi ignorerer bevisst enhver
+  // `side_disabled_categories` i FormData, så en håndlaget POST ikke kan slå av
+  // kategorier (T3-kompensasjon). Bare hullene avgjør lista.
   return {
     ok: true,
     payload: {
@@ -116,7 +126,7 @@ export function parseSideTournamentFromFormData(
       ctpCount: ctp as 0 | 1 | 2,
       ldHoles: ldHoles.holes,
       ctpHoles: ctpHoles.holes,
-      disabledCategories: [],
+      disabledCategories: sideCategoriesOff([], range),
     },
   };
 }

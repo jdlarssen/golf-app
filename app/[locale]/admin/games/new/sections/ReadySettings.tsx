@@ -67,7 +67,7 @@ export function ReadySettings({
     entryFeeKr: state.entryFeeKr,
     scoreVisibility: state.scoreVisibility,
     requirePeerApproval: state.requirePeerApproval,
-    sideEnabled: state.sideEnabled,
+    sideEnabled: state.sideTournamentCounts,
     prizeCount,
   }).filter((row) => row.visible);
 

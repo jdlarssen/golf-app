@@ -15,7 +15,16 @@ import { isStablefordFamily, type GameMode } from '@/lib/scoring/modes/types';
 import { settlementUnitKeyFor } from '@/lib/scoring/settlement';
 import { hcpAllowanceInPlay } from '@/lib/games/hcpAllowance';
 import { guestOnlyRoster } from '@/lib/games/guestOnlyRoster';
-import { normalizeSlotHoles, withSlotHole } from '@/lib/games/sideSlotHoles';
+import {
+  hasSideTournament,
+  longestDriveForHoles,
+  longestDriveWhenOn,
+  longestDriveWithPrizes,
+  sideTournamentNeedsContest,
+  sideTournamentRange,
+  type LongestDrive,
+} from '@/lib/games/sideCategories';
+import { normalizeSlotHoles, slotHolesWithin, withSlotHole } from '@/lib/games/sideSlotHoles';
 import { clampMinTeeShots, type MinTeeShots } from '@/lib/games/teeShots';
 import { ambroseDefaultPct, defaultFloridaHandicapPct } from '@/lib/scoring';
 import type { TeamSize } from './TeamSizeSelector';
@@ -226,6 +235,17 @@ export function cryptoShuffle<T>(input: T[]): T[] {
 import type { Intent } from '@/lib/wizard/intent';
 import { isValidClubChoice, startClubId } from '@/lib/wizard/clubChoice';
 import type { StartType } from '@/lib/games/startType';
+import {
+  DEFAULT_HOLE_CHOICE,
+  fitHoleChoice,
+  holeChoiceLabelKey,
+  holeRangeUnder,
+  modeHasHoleChoice,
+  newRoundHoles,
+  type HoleChoice,
+  type HoleRule,
+} from '@/lib/games/holeChoice';
+import { isFullRound } from '@/lib/scoring/holeSegment';
 import { fitsPlayerCount as fitsPlayerCountFn, organizerCapBounds } from '@/lib/wizard/fitsPlayerCount';
 import { isPlausibleInviteEmail, normalizeInviteEmail } from '@/lib/games/inviteEmail';
 
@@ -460,6 +480,10 @@ export function useGameFormState({
   const [startType, setStartType] = useState<StartType>(
     initialValues?.start_type ?? 'first_tee',
   );
+  // #3198: «Hull». Persisted as games.hole_from/hole_to/hole_segment.
+  const [holeChoiceState, setHoleChoice] = useState<HoleChoice>(
+    initialValues?.hole_rule?.kind === 'choice' ? initialValues.hole_rule.choice : DEFAULT_HOLE_CHOICE,
+  );
   // Hydration-safe mount flag (#928). `canPublish` is SSR-rendered into `disabled`
   // on buttons; calling Date.now() during render would cause a hydration mismatch on
   // the edit page. useSyncExternalStore returns the server snapshot (false) during
@@ -653,19 +677,6 @@ export function useGameFormState({
   const [prizeDraft, setPrizeDraft] = useState<PrizeDraft>(() =>
     prizeDraftFromList(initialValues?.prizes),
   );
-  const setPrizeField = useCallback(
-    (
-      key: PrizeSlotKey,
-      field: 'description' | 'sponsor' | 'sponsorLogoPath',
-      value: string,
-    ) => {
-      setPrizeDraft((prev) => ({
-        ...prev,
-        [key]: { ...prev[key], [field]: value },
-      }));
-    },
-    [],
-  );
   // Nassau (#276): brutto vs netto-toggle. Default 'net' speiler Tørny's
   // ethos. Validatoren (`validateNassau`) leser feltet og faller defensivt
   // tilbake til 'net' ved ugyldig/manglende verdi.
@@ -798,8 +809,31 @@ export function useGameFormState({
   // advanced-disclosure er åpen. FormDataInputs (montert på alle steg) kan
   // derfor ikke speile dem uten controlled state her — uten det forsvant
   // sideturnering-config stille når disclosure var lukket ved publish.
-  const [sideLdCount, setSideLdCount] = useState<0 | 1 | 2>(
-    initialLdCount as 0 | 1 | 2,
+  const [longestDrive, setLongestDrive] = useState<LongestDrive>({
+    sideLdCount: initialLdCount as 0 | 1 | 2,
+    sideLdRaised: initialValues?.side_ld_raised === true,
+  });
+  const { sideLdCount, sideLdRaised } = longestDrive;
+  // The organiser's own number: the form does not take it back (#3198).
+  const setSideLdCount = useCallback(
+    (count: 0 | 1 | 2) => setLongestDrive({ sideLdCount: count, sideLdRaised: false }),
+    [],
+  );
+  const setPrizeField = useCallback(
+    (
+      key: PrizeSlotKey,
+      field: 'description' | 'sponsor' | 'sponsorLogoPath',
+      value: string,
+    ) => {
+      setPrizeDraft((prev) => ({
+        ...prev,
+        [key]: { ...prev[key], [field]: value },
+      }));
+      if (field === 'description') {
+        setLongestDrive((prev) => longestDriveWithPrizes(prev, { [key]: { description: value } }));
+      }
+    },
+    [],
   );
   const [sideCtpCount, setSideCtpCount] = useState<0 | 1 | 2>(
     initialCtpCount as 0 | 1 | 2,
@@ -815,8 +849,11 @@ export function useGameFormState({
     normalizeSlotHoles(initialValues?.side_ctp_holes),
   );
   const setSideLdHole = useCallback(
-    (position: number, hole: number | null) =>
-      setSideLdHoles((prev) => withSlotHole(prev, position, hole)),
+    (position: number, hole: number | null) => {
+      setSideLdHoles((prev) => withSlotHole(prev, position, hole));
+      // A hole for it makes the contest the organiser's own.
+      setLongestDrive((prev) => ({ ...prev, sideLdRaised: false }));
+    },
     [],
   );
   const setSideCtpHole = useCallback(
@@ -1372,6 +1409,54 @@ export function useGameFormState({
     () => courses.find((c) => c.id === courseId) ?? null,
     [courses, courseId],
   );
+
+  // #3198: the choice follows the format and the course, whichever way they
+  // changed (a tap, the player count, a restored draft, `?bane=`): a format
+  // without the choice is all 18, and so is «Siste ni» on a nine-hole course.
+  // Set while rendering, so no step and no save sees the old one; it is only
+  // done when the value changes, so it settles in one extra pass.
+  const nineHoles = selectedCourse?.nineHoles ?? false;
+  // `gameMode` is only a placeholder until a format is chosen, so it does not count.
+  const holeChoice = fitHoleChoice(holeChoiceState, { mode: formatChosen ? gameMode : null, nineHoles });
+  if (holeChoice !== holeChoiceState) setHoleChoice(holeChoice);
+  // A cup match made here is all 18, and a stored cup day keeps its stretch:
+  // no choice is shown for either. The server judges the same (`holeRule`).
+  const holeRuleSource =
+    initialValues?.hole_rule ?? newRoundHoles({ tournamentId: initialValues?.tournament_id });
+  const holeRule: HoleRule =
+    holeRuleSource.kind === 'choice' ? { kind: 'choice', choice: holeChoice } : holeRuleSource;
+  const holeRange = holeRangeUnder(holeRule, gameMode);
+  const holeChoiceOffered = holeRule.kind === 'choice' && modeHasHoleChoice(gameMode);
+  const holeChoiceShown = holeChoiceOffered && selectedCourse !== null;
+  // «Første ni» for the summaries, null when the round is all 18.
+  const holesLabelKey =
+    holeChoiceShown && !isFullRound(holeRange) ? holeChoiceLabelKey(holeChoice, nineHoles) : null;
+  // Whether the summaries may say the side tournament is on. Nine holes without a
+  // hole contest have none, and are saved without one (`parseSideTournamentFromFormData`).
+  // A cup match keeps the side tournament of a whole round.
+  const sideRange = sideTournamentRange(holeRule, holeRange);
+  const sideSetup = { enabled: sideEnabled, ldCount: sideLdCount, ctpCount: sideCtpCount };
+  const sideTournamentCounts = hasSideTournament(sideSetup, sideRange);
+  const sideNeedsContest = sideTournamentNeedsContest(sideSetup, sideRange);
+  const switchSideTournament = (on: boolean) => {
+    setSideEnabled(on);
+    if (on) setLongestDrive(longestDriveWhenOn(longestDrive, sideCtpCount, sideRange));
+  };
+  const chooseHoles = (next: HoleChoice) => {
+    setHoleChoice(next);
+    // Only when the round becomes a nine: a 0 set on nine holes is the organiser's own.
+    if (!sideEnabled || !isFullRound(holeRange)) return;
+    const range = holeRangeUnder({ kind: 'choice', choice: next }, gameMode);
+    setLongestDrive(longestDriveWhenOn(longestDrive, sideCtpCount, range));
+  };
+  // While no format is chosen the holes wait (`fitHoleChoice`), and so does this.
+  const fittedDrive = formatChosen ? longestDriveForHoles(longestDrive, sideRange) : longestDrive;
+  if (fittedDrive !== longestDrive) setLongestDrive(fittedDrive);
+  // A side hole the round no longer plays goes back to «Velg hull senere».
+  const ldHolesInRange = slotHolesWithin(sideLdHoles, sideRange);
+  if (ldHolesInRange !== sideLdHoles) setSideLdHoles(ldHolesInRange);
+  const ctpHolesInRange = slotHolesWithin(sideCtpHoles, sideRange);
+  if (ctpHolesInRange !== sideCtpHoles) setSideCtpHoles(ctpHolesInRange);
 
   // Filtrert spiller-liste — case-insensitive substring-match på
   // navn/nickname/email. Vi ekskluderer ALLEREDE-valgte fra listen siden
@@ -2256,6 +2341,15 @@ export function useGameFormState({
     startGroups,
     startType,
     setStartType,
+    // #3198
+    holeChoice,
+    setHoleChoice: chooseHoles,
+    holeRule,
+    holeRange,
+    holeChoiceOffered,
+    holeChoiceShown,
+    holesLabelKey,
+    nineHoles,
     playerSearch,
     setPlayerSearch,
     inviteEmails,
@@ -2349,8 +2443,12 @@ export function useGameFormState({
     setEveningReminder,
     eveningReminderAllowed,
     sideEnabled,
-    setSideEnabled,
+    switchSideTournament,
+    sideTournamentCounts,
+    sideNeedsContest,
+    sideRange,
     sideLdCount,
+    sideLdRaised,
     setSideLdCount,
     sideCtpCount,
     setSideCtpCount,

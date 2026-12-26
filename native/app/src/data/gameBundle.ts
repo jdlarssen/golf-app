@@ -380,6 +380,8 @@ export interface GameBundle {
   game: BundleGame;
   players: BundlePlayer[];
   courseName: string | null;
+  /** #3198: ni-hulls bane. Valgfri av samme grunn som `teeRatings`. */
+  courseNineHoles?: boolean;
   teeBoxName: string | null;
   /** `null` når spillet ikke har tee. Valgfri av samme grunn som over. */
   teeRatings?: BundleTeeRatings | null;
@@ -549,6 +551,7 @@ export function toBundle(
       resultSummary: row.result_summary ?? null,
     })),
     courseName: game.courses?.name ?? null,
+    courseNineHoles: game.courses?.nine_holes === true,
     teeBoxName: game.tee_boxes?.name ?? null,
     teeRatings: toTeeRatings(game.tee_boxes),
     holes: (game.courses?.course_holes ?? [])

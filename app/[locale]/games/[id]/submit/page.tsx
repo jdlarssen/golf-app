@@ -28,7 +28,7 @@ import { nonPlayerGameDoor } from '@/lib/games/nonPlayerGameDoor';
 import { formerTeamRowOwnerIds, teamScoreOwnerId } from '@/lib/games/teamCaptain';
 import { ownedScoreRows, scoreOwnerUserIds } from '@/lib/games/scoreOwner';
 import { getRatingForGender, playerTee, type TeeBoxRatings } from '@/lib/games/teeRating';
-import { parForPlayer, type HoleParByGender } from '@/lib/games/parDisplay';
+import { parForPlayer, teeFigureForRound, type HoleParByGender } from '@/lib/games/parDisplay';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { isHoleInRange, firstHoleForRange } from '@/lib/games/holeScope';
 import { findSegmentSibling } from '@/lib/games/segmentSibling';
@@ -36,6 +36,7 @@ import {
   loadFlightDeliveryCards,
   type FlightDeliveryCard,
 } from '@/lib/games/loadFlightDelivery';
+import type { DeliveryGame } from '@/lib/games/flightDelivery';
 import { formatWholeHcpDisplay } from '@/lib/handicap/signFormat';
 import {
   cardModeOf,
@@ -223,6 +224,7 @@ export default async function SubmitPage({
   // #3105: the tee this player plays from: their own, else the game's.
   const myTee = playerTee(me.tee_box, courseTee.tee_boxes);
   const playerRating = myTee ? getRatingForGender(myTee, me.tee_gender) : null;
+  const teePar = teeFigureForRound(playerRating?.par, holeRangeForGame(game));
 
   const submitAction = submitScorecard.bind(null, id);
 
@@ -265,7 +267,7 @@ export default async function SubmitPage({
           <p className="text-xs text-muted mt-1.5" data-testid="submit-course-tee">
             {courseTee.courses?.name ?? t('unknownCourse')}
             {myTee
-              ? ` · ${t('teePrefix')}${myTee.name}${playerRating ? `${t('parPrefix')}${playerRating.par}` : ''}`
+              ? ` · ${t('teePrefix')}${myTee.name}${teePar !== null ? `${t('parPrefix')}${teePar}` : ''}`
               : ''}
           </p>
           {isStableford ? (
@@ -644,7 +646,7 @@ async function ReviewBody({
 async function flightCardsFor(
   gameId: string,
   userId: string,
-  game: { game_mode: GameMode; mode_config: unknown; hole_from: number; hole_to: number; source_game_id: string | null },
+  game: DeliveryGame,
 ): Promise<FlightDeliveryCard[]> {
   try {
     return await loadFlightDeliveryCards(gameId, userId, {
@@ -652,6 +654,7 @@ async function flightCardsFor(
       mode_config: game.mode_config,
       hole_from: game.hole_from,
       hole_to: game.hole_to,
+      tournament_id: game.tournament_id,
       source_game_id: game.source_game_id,
     });
   } catch (err) {

@@ -87,6 +87,7 @@ import {
 } from '../../../../lib/scorecard/strokeEntry';
 import { deliveryCoversWholeTeam } from '../../../../lib/games/teamDelivery';
 import type { GameMode, ScoringGender } from '../../../../lib/scoring/modes/types';
+import { teeStarterToStore } from '../../../../lib/games/foursomesTeeOrder';
 import type { MatchStrokeField } from '../../../../lib/scoring/allocatedStrokes';
 import {
   formatCapturesPutts,
@@ -136,6 +137,7 @@ import {
   boundaryLink,
   bridgeHole,
   gameHoleNumbers,
+  gameRange,
   isDerivedGame,
   roundHole,
   roundHoleNumbers,
@@ -143,7 +145,7 @@ import {
 import { useSegmentSibling } from '../lib/useSegmentSibling';
 import { bridgeLabel } from '../lib/ticketCopy';
 import { displayName, shortDisplayNames, shortNamesByUserId } from '../lib/display';
-import { TEE_STARTER_TEXT, teeHint } from '../lib/holesCopy';
+import { TEE_STARTER_TEXT, foursomesQuestion, teeHint } from '../lib/holesCopy';
 import { nameLookup } from '../lib/leaderboardModel';
 import { seatRoundStrokes, showsRoundStrokes } from '../lib/groupStrokes';
 import {
@@ -816,9 +818,16 @@ function HoleView({
       memberIds: myTeamEntries.map((entry) => entry.user_id),
       userId,
       locked,
+      range: gameRange(bundle.game),
     });
-  const pickTeeStarter = async (teeStarterId: string) => {
+  // Lagret verdi er den som har oddetallshullene. I foursomes gjelder svaret hullet
+  // spørsmålet nevner, så et svar på hull 10 lagrer makkeren (#3198).
+  const pickTeeStarter = async (chosenId: string) => {
     if (myTeamNumber == null) return;
+    const teeStarterId =
+      mode === 'patsome'
+        ? chosenId
+        : teeStarterToStore(chosenId, holeNumber, myTeamEntries.map((entry) => entry.user_id));
     try {
       await writeTeeStarter({ gameId, teamNumber: myTeamNumber, teeStarterId });
     } catch (err: unknown) {
@@ -1135,14 +1144,14 @@ function HoleView({
                 question={
                   mode === 'patsome'
                     ? TEE_STARTER_TEXT.patsomeQuestion
-                    : TEE_STARTER_TEXT.foursomesQuestion
+                    : foursomesQuestion(holeNumber)
                 }
                 options={myTeamShortNames.map((name, i) => ({
                   userId: myTeamEntries[i]!.user_id,
                   name,
                 }))}
                 saveFailed={teeStarterFailed}
-                onPick={(teeStarterId) => void pickTeeStarter(teeStarterId)}
+                onPick={(chosenId) => void pickTeeStarter(chosenId)}
               />
             ) : null}
           </View>

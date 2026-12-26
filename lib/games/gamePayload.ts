@@ -12,6 +12,7 @@
 // fase 4. Eksisterende admin-flyt produserer derfor samme payload som før.
 
 import { parseStartType, type StartType } from './startType';
+import { HOLE_CHOICE_FIELD, holeRangeForSave, type HoleRule } from './holeChoice';
 import {
   OSLO_ZONE,
   formatDateTimeLocalInZone,
@@ -19,6 +20,7 @@ import {
   resolveTimeZone,
 } from '@/lib/format/zoneTime';
 import { organizerCapBounds } from '@/lib/wizard/fitsPlayerCount';
+import { FULL_ROUND, type HoleRange } from '@/lib/scoring/holeSegment';
 import type { GameMode, GameModeConfig } from '@/lib/scoring/modes/types';
 import { hcpAllowanceInPlay } from './hcpAllowance';
 import { defaultMatchAllowancePct, defaultTeamHandicapPct, offersNgfWeighting } from './formatSetupDefaults';
@@ -261,6 +263,11 @@ export type ParsedPayload = {
   score_visibility: 'live' | 'reveal';
   /** #2258: first-tee or shotgun start («Shotgun-start» in the wizard). */
   start_type: StartType;
+  /**
+   * #3198: the holes the round counts («Hull» in the wizard). Written with
+   * `holeColumns`, which gives all three columns.
+   */
+  hole_range: HoleRange;
   /** #1049: startkontingent i hele kr per spiller. 0 = ingen kontingent (feature av). */
   entry_fee_kr: number;
   /** #1049: Vipps-nr eller betalingslenke (fritekst). null når entry_fee_kr = 0 eller tomt. */
@@ -334,6 +341,7 @@ export type ParsedPayload = {
 type ParsedBase = Omit<
   ParsedPayload,
   | 'players'
+  | 'hole_range'
   | 'game_mode'
   | 'mode_config'
   | 'registration_mode'
@@ -2484,6 +2492,11 @@ function validatorMode(
  * league round), so it may have start times per flight. Without it
  * `tee_interval_minutes` is always null.
  *
+ * `opts.holeRule` (#3198): who decides the holes (`newRoundHoles`,
+ * `storedRoundHoles`), judged from the round's links and never from the form.
+ * Without it the round is all 18, whatever the form posted. `opts.nineHoles` is
+ * the course's `nine_holes` from the database: «Siste ni» there is all 18.
+ *
  * `opts.clubScoped` (#2433): the caller's verdict that the game is a club
  * tournament (`isClubTournament`), from DB-checked data, never raw form input.
  * With individual signup the roster is then optional at publish, like open
@@ -2497,7 +2510,13 @@ function validatorMode(
 export function buildGameInsertPayload(
   formData: FormData,
   mode: PayloadMode,
-  opts: { clubScoped?: boolean; repeatAllowed?: boolean; teeIntervalAllowed?: boolean } = {},
+  opts: {
+    clubScoped?: boolean;
+    repeatAllowed?: boolean;
+    teeIntervalAllowed?: boolean;
+    holeRule?: HoleRule;
+    nineHoles?: boolean;
+  } = {},
 ): ParsedPayload {
   const base = parseBase(formData);
 
@@ -2508,6 +2527,7 @@ export function buildGameInsertPayload(
     errorCode: GameValidationErrorCode,
   ): ParsedPayload => ({
     ...base,
+    hole_range: FULL_ROUND,
     players: [],
     game_mode: 'best_ball',
     mode_config: { kind: 'best_ball', team_size: 2, teams_count: 4 },
@@ -2653,6 +2673,9 @@ export function buildGameInsertPayload(
     // same as the cup generator does. #2570: so does gross shamble, so an old
     // number never stays on a gross round.
     hcp_allowance_pct: allowanceInPlay ? base.hcp_allowance_pct : 100,
+    hole_range: opts.holeRule
+      ? holeRangeForSave(formData.get(HOLE_CHOICE_FIELD), gameMode, opts.holeRule, opts.nineHoles)
+      : FULL_ROUND,
     players,
     game_mode: gameMode,
     mode_config: modeResult.mode_config,

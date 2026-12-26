@@ -149,6 +149,59 @@ describe('ticketHeaderLine', () => {
     expect(ticketHeaderLine(bundle)).toBe(expected);
   });
 
+  it.each([
+    ['første ni', { from: 1, to: 9 }, false, 'Gul tee · Matchplay · Første ni'],
+    ['siste ni', { from: 10, to: 18 }, false, 'Gul tee · Matchplay · Siste ni'],
+    ['de ni på en ni-hulls bane', { from: 1, to: 9 }, true, 'Gul tee · Matchplay · 9 hull'],
+    ['hele runden sier ingenting', { from: 1, to: 18 }, true, 'Gul tee · Matchplay'],
+  ])('#3198: hullene matchen går over, %s', (_case, holeRange, courseNineHoles, expected) => {
+    const bundle = bundleWith(
+      { gameMode: 'singles_matchplay', status: 'scheduled', holeRange },
+      [homePlayer({ userId: 'me' })],
+      { courseNineHoles },
+    );
+    expect(ticketHeaderLine(bundle)).toBe(expected);
+  });
+
+  // Orkestratorens valg 26.12: billetten i en cupmatch over ni hull sier det samme.
+  it.each([
+    ['en egen match', null],
+    ['en cupmatch', 'cup-1'],
+  ])('#3198: %s over siste ni sier hullene og teller slagene på dem før start', (_case, tournamentId) => {
+    const bundle = bundleWith(
+      {
+        gameMode: 'singles_matchplay',
+        modeConfig: { kind: 'singles_matchplay', team_size: 1, teams_count: 2 },
+        status: 'scheduled',
+        holeRange: { from: 10, to: 18 },
+        tournamentId,
+      },
+      [homePlayer({ userId: 'me', courseHandicap: null, teamNumber: 1 })],
+    );
+    expect(ticketHeaderLine(bundle)).toBe('Gul tee · Matchplay · Siste ni');
+    expect(
+      ticketStrokes({ bundle, me: bundle.players[0], profileHcpIndex: 12.4, teamMode: false, teamHandicap: null }),
+    ).toBe('4');
+  });
+
+  it('#3198: en cupmatch over 13–18 før start sier ikke hvilke hull, men teller slagene på dem', () => {
+    const bundle = bundleWith(
+      {
+        gameMode: 'singles_matchplay',
+        modeConfig: { kind: 'singles_matchplay', team_size: 1, teams_count: 2 },
+        status: 'scheduled',
+        holeRange: { from: 13, to: 18 },
+        tournamentId: 'cup-1',
+      },
+      [homePlayer({ userId: 'me', courseHandicap: null, teamNumber: 1 })],
+    );
+    expect(ticketHeaderLine(bundle)).toBe('Gul tee · Matchplay');
+    // 13 slag, ett på indeks 1–13, og indeksen er hullnummeret: bare hull 13.
+    expect(
+      ticketStrokes({ bundle, me: bundle.players[0], profileHcpIndex: 12.4, teamMode: false, teamHandicap: null }),
+    ).toBe('1');
+  });
+
   it('uten tee og ukjent format står det som finnes', () => {
     const bundle = { ...bundleWith({ gameMode: 'ukjent' }, []), teeBoxName: null };
     expect(ticketHeaderLine(bundle)).toBe('');
@@ -211,6 +264,27 @@ describe('ticketStrokes — DINE SLAG', () => {
     expect(
       ticketStrokes({ bundle, me: bundle.players[0], profileHcpIndex: 54, teamMode: false, teamHandicap: null }),
     ).toBe('32');
+  });
+
+  // #3198: 12,4 × 125/113 + (71,5 − 72) = 13,22 → 13 slag, ett på indeks 1–13.
+  // Indeksen er hullnummeret, så første ni har ni av dem og siste ni fire.
+  it.each([
+    ['første ni', { from: 1, to: 9 }, '9'],
+    ['siste ni', { from: 10, to: 18 }, '4'],
+    ['alle 18', { from: 1, to: 18 }, '13'],
+  ])('før start: slagene på hullene i matchen, %s', (_case, holeRange, expected) => {
+    const bundle = bundleWith(
+      {
+        gameMode: 'singles_matchplay',
+        modeConfig: { kind: 'singles_matchplay', team_size: 1, teams_count: 2 },
+        status: 'scheduled',
+        holeRange,
+      },
+      [homePlayer({ userId: 'me', courseHandicap: null, teamNumber: 1 })],
+    );
+    expect(
+      ticketStrokes({ bundle, me: bundle.players[0], profileHcpIndex: 12.4, teamMode: false, teamHandicap: null }),
+    ).toBe(expected);
   });
 
   it('lagkort i scramble før start: «—», ikke 0 — lagshandicapen finnes først når handicapene er frosset', () => {

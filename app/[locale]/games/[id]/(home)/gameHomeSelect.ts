@@ -60,7 +60,7 @@ export type GameRow = {
    * `gwp.game` via spread, eller fra re-fetchen etter auto-start (#2164).
    */
   mode_config: GameForHole['mode_config'];
-  courses: { name: string } | null;
+  courses: { name: string; nine_holes: boolean } | null;
   tee_boxes:
     | (TeeBoxRatings & { name: string; length_meters: number | null })
     | null;
@@ -101,7 +101,7 @@ const GAME_ROW_COLUMNS: Record<keyof GameRow, string> = {
   require_peer_approval: 'require_peer_approval',
   game_mode: 'game_mode',
   mode_config: 'mode_config',
-  courses: 'courses(name)',
+  courses: 'courses(name, nine_holes)',
   tee_boxes:
     'tee_boxes(name, length_meters, slope_mens, course_rating_mens, par_total_mens, slope_ladies, course_rating_ladies, par_total_ladies, slope_juniors, course_rating_juniors, par_total_juniors)',
   hole_from: 'hole_from',
@@ -111,3 +111,10 @@ const GAME_ROW_COLUMNS: Record<keyof GameRow, string> = {
 };
 
 export const GAME_HOME_SELECT = Object.values(GAME_ROW_COLUMNS).join(', ');
+
+/** The page's first read: the joins above, and the columns `getGameWithPlayers` leaves out. */
+export const GAME_HOME_JOINS_SELECT = [
+  'spectate_token, hcp_allowance_pct, hcp_max_strokes, registration_mode, registration_type, signups_closed_at, signup_deadline',
+  GAME_ROW_COLUMNS.courses,
+  GAME_ROW_COLUMNS.tee_boxes,
+].join(', ');

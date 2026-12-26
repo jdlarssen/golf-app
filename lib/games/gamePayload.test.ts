@@ -5342,3 +5342,29 @@ describe('buildGameInsertPayload — the weighting is offered exactly where the 
     }
   });
 });
+
+// #3198: the holes are fail-closed like the interval above: only a caller that
+// says the organiser decides (`newRoundHoles`) lets the posted choice through.
+describe('buildGameInsertPayload — hole_range (#3198)', () => {
+  const match = { name: 'Matchen', game_mode: 'singles_matchplay' };
+  const holeRule = { kind: 'choice', choice: 'full' } as const;
+
+  it('takes the posted choice for a match play round of its own', () => {
+    const result = buildGameInsertPayload(fd({ ...match, hole_choice: 'back9' }), 'draft', { holeRule });
+    expect(result.errorCode).toBeUndefined();
+    expect(result.hole_range).toEqual({ from: 10, to: 18 });
+  });
+
+  it('is all 18 without a choice, for another format, and when the caller does not say', () => {
+    const full = { from: 1, to: 18 };
+    expect(buildGameInsertPayload(fd(match), 'draft', { holeRule }).hole_range).toEqual(full);
+    expect(
+      buildGameInsertPayload(
+        fd({ name: 'Runden', game_mode: 'stableford', stableford_team_size: '1', hole_choice: 'front9' }),
+        'draft',
+        { holeRule },
+      ).hole_range,
+    ).toEqual(full);
+    expect(buildGameInsertPayload(fd({ ...match, hole_choice: 'front9' }), 'draft').hole_range).toEqual(full);
+  });
+});

@@ -44,6 +44,7 @@ import { ScorecardTable } from '@/app/[locale]/games/[id]/_components/ScorecardT
 import { LiveFollowControl } from '@/app/[locale]/games/[id]/(home)/LiveFollowControl';
 import { fetchScorecardReviewData } from '@/lib/games/scorecardReviewData';
 import { cardModeOf, type ScoringGender } from '@/lib/scoring/modes/types';
+import { holeCountForRange } from '@/lib/games/holeScope';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 import { ReopenGameButton } from './ReopenGameButton';
 import { RegistrationOverviewSection } from './RegistrationOverviewSection';
@@ -1212,7 +1213,7 @@ async function buildSections({
                       className="sm:basis-full"
                     >
                       <summary className="tap-extend text-sm text-muted cursor-pointer hover:text-text transition-colors [--tap-extend:-10px_0_-14px]">
-                        {tApprove('showCard')}
+                        {tApprove('showCard', { holes: holeCountForRange(holeRangeForGame(game)) })}
                       </summary>
                       <ScorecardTable
                         holes={review.holes}

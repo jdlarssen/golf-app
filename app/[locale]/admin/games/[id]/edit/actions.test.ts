@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { sideCategoriesOff } from '@/lib/games/sideCategories';
 import {
   buildSupabaseMock,
   makeRedirectMock,
@@ -685,7 +686,7 @@ describe('updateScheduledAction — hull for sideturneringen (#2283)', () => {
   function queueUpdate() {
     supabaseMock = buildSupabaseMock([
       { data: { is_admin: true }, error: null }, // loadRole
-      { data: { status: 'scheduled', game_mode: 'best_ball' }, error: null }, // games.select
+      { data: { status: 'scheduled', game_mode: 'best_ball', hole_from: 1, hole_to: 18 }, error: null }, // games.select
       { data: [], error: null }, // game_players.select (prior roster)
       { data: { id: 'game-1' }, error: null }, // games.update
       { data: Array.from({ length: 8 }, (_, i) => ({ user_id: `u${i}` })), error: null }, // game_players.insert
@@ -2641,5 +2642,123 @@ describe('bare gjester når et utkast publiseres (#2570)', () => {
     expect(
       supabaseMock.__fromCalls.some((c) => c.table === 'games' && c.method === 'update'),
     ).toBe(false);
+  });
+});
+
+describe('updateScheduledAction — holes (#3198)', () => {
+  // An UPDATE gets no help from the trigger in 0274, so all three columns are
+  // written. The stored links decide, never the form.
+  it.each([
+    ['a match of its own takes the posted choice', null, 'front9', { hole_from: 1, hole_to: 9, hole_segment: 'front9' }],
+    ['a cup match keeps its stretch', 'cup-1', 'full', { hole_from: 10, hole_to: 18, hole_segment: 'back9' }],
+  ] as const)('%s', async (_name, tournamentId, posted, expected) => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      {
+        data: {
+          status: 'scheduled',
+          game_mode: 'greensome_matchplay',
+          tournament_id: tournamentId,
+          hole_from: 10,
+          hole_to: 18,
+        },
+        error: null,
+      }, // games.select
+      { data: [], error: null }, // prior roster
+      // #3174: a cup match is asked whether other matches read its strokes.
+      ...(tournamentId ? [{ data: [], error: null }] : []),
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: Array.from({ length: 4 }, (_, i) => ({ user_id: `u${i}` })), error: null }, // insert
+    ]);
+    signIn('admin-1');
+    const form = fullGreensomeFormData();
+    form.set('hole_choice', posted);
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(RedirectError);
+
+    const gameUpdate = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update');
+    expect(gameUpdate?.args[0]).toMatchObject(expected);
+  });
+
+  it('18 holes cut to nine stores the side categories that do not count as off', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      {
+        data: { status: 'scheduled', game_mode: 'greensome_matchplay', tournament_id: null, hole_from: 1, hole_to: 18 },
+        error: null,
+      }, // games.select
+      { data: [], error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: Array.from({ length: 4 }, (_, i) => ({ user_id: `u${i}` })), error: null }, // insert
+    ]);
+    signIn('admin-1');
+    const form = fullGreensomeFormData({ side_tournament_enabled: 'true', side_ld_count: '1', side_ctp_count: '0' });
+    form.set('hole_choice', 'front9');
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(RedirectError);
+
+    const saved = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update')
+      ?.args[0] as { side_disabled_categories: string[] };
+    expect(saved).toMatchObject({ hole_from: 1, hole_to: 9, side_tournament_enabled: true, side_ld_count: 1 });
+    expect(saved.side_disabled_categories).toEqual(sideCategoriesOff([], { from: 1, to: 9 }));
+    expect(saved.side_disabled_categories).toContain('best_netto_18');
+  });
+
+  it('a cup match over a short stretch keeps a side tournament without a hole contest', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      {
+        data: { status: 'scheduled', game_mode: 'greensome_matchplay', tournament_id: 'cup-1', hole_from: 1, hole_to: 9 },
+        error: null,
+      }, // games.select
+      { data: [], error: null }, // prior roster
+      { data: [], error: null }, // matches that read its strokes
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: Array.from({ length: 4 }, (_, i) => ({ user_id: `u${i}` })), error: null }, // insert
+    ]);
+    signIn('admin-1');
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(
+      updateScheduledAction(
+        'game-1',
+        fullGreensomeFormData({ side_tournament_enabled: 'true', side_ld_count: '0', side_ctp_count: '0' }),
+      ),
+    ).rejects.toBeInstanceOf(RedirectError);
+
+    const gameUpdate = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update');
+    expect(gameUpdate?.args[0]).toMatchObject({
+      hole_from: 1,
+      hole_to: 9,
+      side_tournament_enabled: true,
+      side_ld_count: 0,
+      side_ctp_count: 0,
+      side_disabled_categories: [],
+    });
+  });
+
+  it('a match over the back nine moved to a nine-hole course is all 18', async () => {
+    supabaseMock = buildSupabaseMock([
+      { data: { is_admin: true }, error: null }, // loadRole
+      {
+        data: { status: 'scheduled', game_mode: 'greensome_matchplay', tournament_id: null, hole_from: 10, hole_to: 18 },
+        error: null,
+      }, // games.select
+      { data: { nine_holes: true }, error: null }, // courses.select
+      { data: [], error: null }, // prior roster
+      { data: { id: 'game-1' }, error: null }, // games.update
+      { data: Array.from({ length: 4 }, (_, i) => ({ user_id: `u${i}` })), error: null }, // insert
+    ]);
+    signIn('admin-1');
+    const form = fullGreensomeFormData();
+    form.set('hole_choice', 'back9');
+
+    const { updateScheduledAction } = await import('./actions');
+    await expect(updateScheduledAction('game-1', form)).rejects.toBeInstanceOf(RedirectError);
+
+    const gameUpdate = supabaseMock.__fromCalls.find((c) => c.table === 'games' && c.method === 'update');
+    expect(gameUpdate?.args[0]).toMatchObject({ hole_from: 1, hole_to: 18, hole_segment: 'full' });
   });
 });

@@ -35,6 +35,7 @@ import type { Intent } from '@/lib/wizard/intent';
 import { safeInternalPath } from '@/lib/url/safeInternalPath';
 import { WIZARD_DRAFT_KEY_PREFIX, clearAllWizardDrafts } from '@/lib/wizard/draftKeys';
 import { prizeListFromDraft } from '@/lib/games/prizes';
+import { asChosenHoles } from '@/lib/games/holeChoice';
 import { asMinTeeShots } from '@/lib/games/teeShots';
 import type { CourseOption, InitialValues, PlayerOption } from './GameForm';
 import type { GameFormState } from './useGameFormState';
@@ -68,6 +69,7 @@ export type PersistedInitialValues = Pick<
   | 'repeat_weekly'
   | 'evening_reminder'
   | 'start_type'
+  | 'hole_rule'
   | 'tee_interval_minutes'
   | 'team_names'
   | 'hcp_allowance_pct'
@@ -75,6 +77,7 @@ export type PersistedInitialValues = Pick<
   | 'score_visibility'
   | 'side_tournament_enabled'
   | 'side_ld_count'
+  | 'side_ld_raised'
   | 'side_ctp_count'
   | 'side_ld_holes'
   | 'side_ctp_holes'
@@ -262,6 +265,11 @@ export function wizardDraftFromState({
       // WIZARD_DRAFT_VERSION stays.
       evening_reminder: state.eveningReminder ? undefined : false,
       start_type: state.startType,
+      // #3198: optional, so an older draft without it keeps the page's own, and
+      // WIZARD_DRAFT_VERSION stays. «Alle 18» is kept too: «Revansje» and «Som
+      // sist» may have filled in a nine. A kept stretch is the stored row's,
+      // never the draft's.
+      hole_rule: state.holeRule.kind === 'choice' ? state.holeRule : undefined,
       // #2451: optional, so an older draft without it starts on the default
       // (10), and WIZARD_DRAFT_VERSION stays.
       tee_interval_minutes: state.teeIntervalMinutes,
@@ -275,6 +283,9 @@ export function wizardDraftFromState({
       score_visibility: state.scoreVisibility,
       side_tournament_enabled: state.sideEnabled,
       side_ld_count: state.sideLdCount,
+      // #3198: optional, so an older draft without it reads as the organiser's
+      // own count, and WIZARD_DRAFT_VERSION stays.
+      side_ld_raised: state.sideLdRaised || undefined,
       side_ctp_count: state.sideCtpCount,
       // #2283: optional, so an older draft without them reads as no holes, and
       // WIZARD_DRAFT_VERSION stays. The hook seeds them through normalizeSlotHoles.
@@ -404,6 +415,12 @@ export function reconcileWizardDraft(
   if (values.min_tee_shots !== undefined) {
     values.min_tee_shots = asMinTeeShots(values.min_tee_shots);
   }
+
+  // #3198: the same for the holes. Removed, not set to undefined: the draft is
+  // spread over the page's own values.
+  const holeRule = asChosenHoles(values.hole_rule);
+  if (holeRule) values.hole_rule = holeRule;
+  else delete values.hole_rule;
 
   return { ...draft, values };
 }

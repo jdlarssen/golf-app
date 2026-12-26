@@ -688,7 +688,9 @@ describe('showsTeeStarterPicker', () => {
     memberIds: ['anna', 'bjorn'],
     userId: 'anna',
     locked: false,
+    range: { from: 1, to: 18 },
   };
+  const back = { gameMode: FOURSOMES, range: { from: 10, to: 18 } };
 
   it.each<[string, Partial<typeof base>, boolean]>([
     ['Patsome, hull 13', {}, true],
@@ -697,6 +699,8 @@ describe('showsTeeStarterPicker', () => {
     ['Patsome, valget er tatt', { chosen: 'anna' }, false],
     ['foursomes, hull 1', { gameMode: FOURSOMES, holeNumber: 1 }, true],
     ['foursomes, hull 2', { gameMode: FOURSOMES, holeNumber: 2 }, false],
+    ['foursomes over siste ni, hull 10 (#3198)', { ...back, holeNumber: 10 }, true],
+    ['foursomes over siste ni, hull 11', { ...back, holeNumber: 11 }, false],
     ['greensome har ikke valget', { gameMode: 'greensome_matchplay', holeNumber: 1 }, false],
     ['kortet er låst', { locked: true }, false],
     ['laget er ikke to', { memberIds: ['anna'] }, false],

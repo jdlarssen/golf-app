@@ -1235,6 +1235,13 @@
         "lastPlayed": "Sist {date}",
         "chosen": "Valgt",
         "nineHoles": "9 hull",
+        "holesLabel": "Hull",
+        "holesAll": "Alle 18",
+        "holesFront": "Første ni",
+        "holesBack": "Siste ni",
+        "holesNine": "9 hull",
+        "holesEighteen": "18 hull",
+        "holesTwiceHint": "Dere spiller banen to ganger.",
         "teeLabel": "Tee",
         "teeRatingMens": "herre",
         "teeRatingLadies": "dame",
@@ -1275,6 +1282,7 @@
         "sideCtpHoleLabelNumbered": "Hull for nærmest pinnen {position}",
         "sideHoleLater": "Velg hull senere",
         "sideHoleOption": "Hull {hole}",
+        "sideNeedsContest": "Velg minst én av dem. Ellers blir det ingen sideturnering.",
         "sideHoleNote": "Velger du hull, melder flighten inn på hullet. Uten hull kårer du vinneren når runden er ferdig."
       },
       "registration": {
@@ -1887,8 +1895,8 @@
       "team_balance": "Lagene er ikke jevne. Fordel spillerne likt før du publiserer.",
       "bad_side_ld_count": "Lengste drive kan spilles på 0, 1 eller 2 hull.",
       "bad_side_ctp_count": "Nærmest pinnen kan spilles på 0, 1 eller 2 hull.",
-      "bad_side_ld_holes": "Lengste drive må spilles på et hull fra 1 til 18, og ikke på samme hull to ganger.",
-      "bad_side_ctp_holes": "Nærmest pinnen må spilles på et hull fra 1 til 18, og ikke på samme hull to ganger.",
+      "bad_side_ld_holes": "Lengste drive må spilles på et hull som er med i runden, og ikke på samme hull to ganger.",
+      "bad_side_ctp_holes": "Nærmest pinnen må spilles på et hull som er med i runden, og ikke på samme hull to ganger.",
       "tee_missing_rating": "Den valgte teen mangler rating for en spillers kjønn (M/D/J). Sjekk bane-administrasjon eller endre spillerens tee-kjønn.",
       "tee_off_required": "Tee-off-tidspunkt er påkrevd.",
       "tee_off_in_past": "Tee-off kan ikke være i fortiden. Velg et tidspunkt fra nå av.",
@@ -2855,7 +2863,7 @@
       "noPending": "Ingen scorekort venter på godkjenning fra deg.",
       "brutto": "Brutto:",
       "playedHoles": "Spilte hull:",
-      "showCard": "18-hulls-kort",
+      "showCard": "{holes}-hulls-kort",
       "colHole": "#",
       "colPar": "Par",
       "colSi": "SI",
@@ -3458,7 +3466,7 @@
       "teeHint": "{name} slår ut"
     },
     "foursomes": {
-      "teeStarterQuestion": "Hvem teer ut på hull 1 for dere?",
+      "teeStarterQuestion": "Hvem teer ut på hull {hole} for dere?",
       "teeStarterSelectPending": "Velger …",
       "teeStarterErrors": {
         "unauthenticated": "Du må være innlogget.",

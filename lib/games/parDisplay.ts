@@ -1,4 +1,13 @@
 import type { ScoringGender } from '@/lib/scoring/modes/types';
+import { isFullRound, type HoleRange } from '@/lib/scoring/holeSegment';
+
+/**
+ * A tee's par and length are for 18 holes. A round over fewer holes shows
+ * neither (#3198): `null` = leave it out.
+ */
+export function teeFigureForRound(figure: number | null | undefined, range: HoleRange): number | null {
+  return figure != null && isFullRound(range) ? figure : null;
+}
 
 /**
  * Tre-grenede par-verdier for et hull, slik de er lagret i

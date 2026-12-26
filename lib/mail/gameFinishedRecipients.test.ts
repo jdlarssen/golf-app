@@ -799,6 +799,49 @@ describe('buildGameFinishedRecipients', () => {
     expect(supabase.__fromCalls.find((c) => c.table === 'scores' && c.method === 'eq')?.args).toEqual(['game_id', 'round-card']);
   });
 
+  // #3198: a match of its own over nine holes has strokes on those nine only.
+  // Counted over 18 it is never decided, and the mail loses its result line.
+  it.each([
+    { half: 'front', from: 1 },
+    { half: 'back', from: 10 },
+  ])('matchplay over the $half nine, not on a round card: the mail has the result', async ({ from }) => {
+    const nine = Array.from({ length: 9 }, (_, i) => from + i);
+    const supabase = rosterClient([
+      {
+        data: [
+          { user_id: 'u1', team_number: 1, course_handicap: 0, withdrawn_at: null, users: { email: 'a@example.com', name: 'Ada' } },
+          { user_id: 'u2', team_number: 2, course_handicap: 0, withdrawn_at: null, users: { email: 'b@example.com', name: 'Bjørn' } },
+        ],
+        error: null,
+      },
+      // Side 1 wins the first hole of the match. The rest are halved.
+      {
+        data: nine.flatMap((hole) => [
+          { user_id: 'u1', hole_number: hole, strokes: hole === from ? 3 : 4 },
+          { user_id: 'u2', hole_number: hole, strokes: 4 },
+        ]),
+        error: null,
+      },
+      {
+        data: Array.from({ length: 18 }, (_, i) => ({ hole_number: i + 1, par_mens: 4, par_ladies: 4, par_juniors: 4, stroke_index: i + 1 })),
+        error: null,
+      },
+    ]);
+
+    const recipients = await buildGameFinishedRecipients(
+      // The double answers only the reads this function makes.
+      supabase as never,
+      'match-9',
+      { course_id: 'c1', game_mode: 'singles_matchplay', mode_config: MATCHPLAY_CONFIG, hole_from: from, hole_to: from + 8, source_game_id: null },
+    );
+
+    expect(recipients.map((r) => r.mode)).toMatchObject([
+      { kind: 'singles_matchplay', matchResult: 'won', formattedResult: '1up', opponentName: 'Bjørn' },
+      { kind: 'singles_matchplay', matchResult: 'lost', formattedResult: '1up', opponentName: 'Ada' },
+    ]);
+    expect(supabase.__fromCalls.find((c) => c.table === 'scores' && c.method === 'eq')?.args).toEqual(['game_id', 'match-9']);
+  });
+
   it('matchplay: tied etter 18 hull (AS) — begge får tied', async () => {
     // Alle 18 hull spilles par/par → side1Wins=0, side2Wins=0, holesUp=0,
     // holesPlayed=18 → AS.

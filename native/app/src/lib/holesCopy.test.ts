@@ -14,6 +14,7 @@ import {
   PATSOME_HOLE_TEXT,
   ROUND_ROBIN_HOLES_TEXT,
   TEE_STARTER_TEXT,
+  foursomesQuestion,
   WOLF_HOLES_TEXT,
   aceyDeuceyBruttoLabel,
   aceyDeuceySubtitle,
@@ -63,7 +64,7 @@ describe('paritet mot messages/no.json', () => {
       foursomesRule: patsome.foursomesRule,
     });
     expect(TEE_STARTER_TEXT.patsomeQuestion).toBe(patsome.teeStarterQuestion);
-    expect(TEE_STARTER_TEXT.foursomesQuestion).toBe(foursomes.teeStarterQuestion);
+    expect(foursomesQuestion(10)).toBe(fill(foursomes.teeStarterQuestion, { hole: '10' }));
     expect(TEE_STARTER_TEXT.saveFailed).toBe(patsome.teeStarterErrors.unknown);
     expect(TEE_STARTER_TEXT.saveFailed).toBe(foursomes.teeStarterErrors.unknown);
     expect(teeHint('Anna')).toBe(fill(patsome.teeHint, { name: 'Anna' }));

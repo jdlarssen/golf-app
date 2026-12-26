@@ -21,8 +21,8 @@
 import { isStablefordFamily } from '../../../../../lib/scoring/modes/types';
 import { settlementUnitKeyFor } from '../../../../../lib/scoring/settlement';
 import { SHOW_SETTLEMENT_IN_APP } from '../../../../../lib/launchRules';
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   ALLOWANCE_TEXT,
   BRUTTO_HELPER,
@@ -57,6 +57,8 @@ import { FORMAT_LINE_TEXT } from '../../lib/formatStepCopy';
 import { FoldLine } from './FoldLine';
 import { ChoiceCards, Chips, Field, ToggleRow } from './primitives';
 import { SegmentedControl } from './SegmentedControl';
+import { FULL_ROUND, type HoleRange } from '../../../../../lib/scoring/holeSegment';
+import { longestDriveWhenOn, sideTournamentNeedsContest } from '../../../../../lib/games/sideCategories';
 import { SideHoleRow, SideHoleSheet, type SideHoleSlot } from './SideHolePicker';
 import { SIDE_HOLE_TEXT, type SideHoleCategory } from '../../lib/createGameCopy';
 import { SHEET_FIELDS } from '../../lib/readyCopy';
@@ -71,6 +73,8 @@ export interface CommonSetup {
   scoreVisibility: 'live' | 'reveal';
   sideTournamentEnabled: boolean;
   sideLdCount: 0 | 1 | 2;
+  /** #3198: skjemaet satte lengste drive til 1, ikke arrangøren (`longestDriveForHoles`). */
+  sideLdRaised: boolean;
   sideCtpCount: 0 | 1 | 2;
   /**
    * #2283: hullet for hver plass, `null` = ikke valgt. Plassene over antallet
@@ -137,7 +141,10 @@ export function SetupStep({
   onFee,
   sections = ['format'],
   playerCount = null,
+  holeRange = FULL_ROUND,
 }: {
+  /** #3198: hullene runden spiller; sideturneringen kan bare stå på dem. Utelatt = alle 18. */
+  holeRange?: HoleRange;
   /**
    * #3097: kompis-antallet fra steg 2. Satt → lagstørrelsene som ikke går opp,
    * står grå med grunnen («trenger 6»), som nettets `TeamSizeSelector`.
@@ -168,7 +175,10 @@ export function SetupStep({
   // (`withSlotHole`).
   const pickHole = (slot: SideHoleSlot, hole: number | null) => {
     const next = withSlotHole(holesOf(slot.category), slot.position, hole);
-    onCommon(slot.category === 'longest_drive' ? { sideLdHoles: next } : { sideCtpHoles: next });
+    // Et hull til lengste drive gjør konkurransen til arrangørens egen.
+    onCommon(
+      slot.category === 'longest_drive' ? { sideLdHoles: next, sideLdRaised: false } : { sideCtpHoles: next },
+    );
   };
   const holeRows = (category: SideHoleCategory, count: number, holes: readonly (number | null)[]) =>
     count > 0 ? (
@@ -185,6 +195,11 @@ export function SetupStep({
         ))}
       </View>
     ) : null;
+  const sideSetup = {
+    enabled: common.sideTournamentEnabled,
+    ldCount: common.sideLdCount,
+    ctpCount: common.sideCtpCount,
+  };
   const sideHoleNote = (
     <Text style={[styles.sideHoleNote, { color: colors.muted }]} testID="create-side-hole-note">
       {SIDE_HOLE_TEXT.note}
@@ -223,6 +238,15 @@ export function SetupStep({
   const [lastNet, setLastNet] = useState<{ rule: ModeSetup['teamHandicapRule']; allowance: string } | null>(null);
   const shambleNet = (setup.shambleScoring ?? 'net') === 'net';
   const show = (section: SetupSection) => sections.includes(section);
+  const needsContest = show('side') && sideTournamentNeedsContest(sideSetup, holeRange);
+  // iPhone leser ikke live-region. Står linja der når arket åpnes, leses den med arket.
+  const hadLine = useRef(needsContest);
+  useEffect(() => {
+    if (needsContest && !hadLine.current && Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(SHEET_FIELDS.sideNeedsContest);
+    }
+    hadLine.current = needsContest;
+  }, [needsContest]);
   const only = sections.length === 1 ? sections[0] : null;
   // I et kort på «Klar?» (#3097 tillegg 5) har første felt ingen luft over seg.
   const lead = (section: SetupSection) => sections[0] === section;
@@ -735,7 +759,12 @@ export function SetupStep({
           label={SHEET_FIELDS.sideTournamentTitle}
           hint={SHEET_FIELDS.sideTournamentDesc}
           value={common.sideTournamentEnabled}
-          onChange={(sideTournamentEnabled) => onCommon({ sideTournamentEnabled })}
+          onChange={(sideTournamentEnabled) =>
+            onCommon({
+              sideTournamentEnabled,
+              ...(sideTournamentEnabled && longestDriveWhenOn(common, common.sideCtpCount, holeRange)),
+            })
+          }
         />
       ) : null}
 
@@ -744,7 +773,7 @@ export function SetupStep({
           <Field label={SHEET_FIELDS.sideLdLegend}>
             <Chips
               value={common.sideLdCount}
-              onChange={(sideLdCount) => onCommon({ sideLdCount })}
+              onChange={(sideLdCount) => onCommon({ sideLdCount, sideLdRaised: false })}
               options={COUNT_OPTIONS('ld')}
             />
             {holeRows('longest_drive', common.sideLdCount, common.sideLdHoles)}
@@ -758,9 +787,19 @@ export function SetupStep({
             />
             {holeRows('closest_to_pin', common.sideCtpCount, common.sideCtpHoles)}
             {common.sideCtpCount > 0 ? sideHoleNote : null}
+            {needsContest ? (
+              <Text
+                style={[styles.sideHoleNote, { color: colors.muted }]}
+                testID="create-side-needs-contest"
+                accessibilityLiveRegion="polite"
+              >
+                {SHEET_FIELDS.sideNeedsContest}
+              </Text>
+            ) : null}
           </Field>
           <SideHoleSheet
             slot={holeSlot}
+            range={holeRange}
             value={holeSlot ? (holesOf(holeSlot.category)[holeSlot.position - 1] ?? null) : null}
             onPick={(hole) => holeSlot && pickHole(holeSlot, hole)}
             onClose={() => setHoleSlot(null)}

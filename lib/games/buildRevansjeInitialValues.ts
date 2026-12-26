@@ -28,6 +28,9 @@ import { NO_ROTATION_MODES } from '@/lib/games/assignRotationSlots';
  *  - `evening_reminder` (#2450) følger med fra kilden: slo arrangøren av
  *    påminnelsen sist, står den av også nå. Kilden er alltid frittstående, så
  *    `evening_reminder_linked` utelates.
+ *  - «Hull» (#3198) følger med fra kilden når arrangøren kunne valgt det
+ *    (`storedRoundHoles`). Et strekk som ikke kan velges, som en best ball over
+ *    ni, blir en vanlig runde: serveren lager den nye runden med alle 18.
  *  - `lock_game_mode` tvinges til `false` — buildEditInitialValues setter
  *    `true` for alt som ikke er draft (kilden er alltid 'finished' her), men
  *    revansje er et FORSLAG, ikke en lås.
@@ -64,6 +67,7 @@ export function buildRevansjeInitialValues(
     repeat_weekly: _repeat,
     repeat_weekly_linked: _repeatLinked,
     evening_reminder_linked: _reminderLinked,
+    hole_rule: holeRule,
     ...withoutNameAndTeeOff
   } = base;
 
@@ -71,6 +75,7 @@ export function buildRevansjeInitialValues(
 
   return {
     ...withoutNameAndTeeOff,
+    ...(holeRule?.kind === 'choice' ? { hole_rule: holeRule } : {}),
     lock_game_mode: false,
     players: withoutNameAndTeeOff.players?.map((p) =>
       nullRotationSlots

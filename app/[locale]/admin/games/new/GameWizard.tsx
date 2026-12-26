@@ -85,6 +85,7 @@ import {
 } from '@/lib/wizard/pickerSubtitle';
 import type { FormatForIntent } from '@/lib/formats/getFormatsForIntent';
 import { isScrambleFamily, isStablefordFamily, type GameMode } from '@/lib/scoring/modes/types';
+import { HOLE_CHOICE_FIELD } from '@/lib/games/holeChoice';
 import { MIN_TEE_SHOTS_FIELD, formatTracksTeeShots } from '@/lib/games/teeShots';
 import { hcpAllowanceInPlay } from '@/lib/games/hcpAllowance';
 import { PRIZE_SLOTS, prizeFieldName } from '@/lib/games/prizes';
@@ -1653,6 +1654,7 @@ function FormDataInputs({
     scheduledTeeOffAt,
     teeOffNow,
     startType,
+    holeChoice,
     hcpAllowance,
     requirePeerApproval,
     registrationMode,
@@ -1923,6 +1925,8 @@ function FormDataInputs({
       {/* #2258: «Shotgun-start» lives in BasicsSection (step 3, no name); the
           mirror here carries it to a publish from any step. */}
       <input type="hidden" name="start_type" value={startType} />
+      {/* #3198: «Hull». The server reads it only for a match play round of its own. */}
+      <input type="hidden" name={HOLE_CHOICE_FIELD} value={holeChoice} />
 
       <input type="hidden" name="name" value={name} />
       {/* #2210: formats with their own percentage in mode_config get 100 —

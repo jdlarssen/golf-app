@@ -46,6 +46,7 @@ import type { PlayerForHole } from '@/lib/games/getGameWithPlayers';
 import type { AppLocale } from '@/i18n/routing';
 import { localizeGameName } from '@/lib/games/autoGameName';
 import { inBundle, playersOutsideMatches } from '@/lib/games/roundBundle';
+import { holeCountForRange } from '@/lib/games/holeScope';
 import { holeRangeForGame } from '@/lib/scoring/holeSegment';
 
 type Params = Promise<{ id: string }>;
@@ -766,7 +767,7 @@ export default async function CreatorSpillerePage({
                         className="mt-2"
                       >
                         <summary className="tap-extend text-sm text-muted cursor-pointer hover:text-text transition-colors [--tap-extend:-8px_0_-16px]">
-                          {tApprove('showCard')}
+                          {tApprove('showCard', { holes: holeCountForRange(holeRangeForGame(game)) })}
                         </summary>
                         <ScorecardTable
                           holes={approvalHoles}

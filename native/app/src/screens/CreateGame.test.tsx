@@ -1789,6 +1789,225 @@ describe('CreateGame: «Hvor og når?» (#3097 PR 4)', () => {
     expect(screen.getByTestId('create-tee-tee-1').props.accessibilityState).toMatchObject({ selected: true });
   });
 
+  it('«Hull» i en match: valget står på «Klar?» og i utkastet, og et annet format har det ikke (#3198)', async () => {
+    (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+      entry('stableford', 'Stableford', true),
+      entry('singles_matchplay', 'Matchplay'),
+    ]);
+    publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
+    await renderWizard();
+    await screen.findByTestId('create-format-stableford');
+    await setCount(2);
+    await fireEvent.press(screen.getByTestId('create-format-singles_matchplay'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    // Uten bane er det ingenting å velge.
+    expect(screen.queryByTestId('create-holes')).toBeNull();
+    await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    await fireEvent.press(screen.getByTestId('create-tee-tee-1'));
+    await fireEvent.press(screen.getByTestId('create-holes-back9'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    await fireEvent.press(await screen.findByTestId('create-player-p2'));
+    await assignTeam('me', 1);
+    await assignTeam('p2', 2);
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.getByTestId('ready-row-holes')).toHaveTextContent(rowPart('Hull', 'Siste ni'));
+    await fireEvent.press(screen.getByTestId('create-publish'));
+    await waitFor(() => expect(publishGameMock).toHaveBeenCalled());
+    expect(publishGameMock.mock.calls.at(-1)![0]).toMatchObject({ holeChoice: 'back9' });
+    publishGameMock.mockClear();
+
+    // Et format uten valget viser det ikke, selv om banen står valgt.
+    await fireEvent.press(screen.getByTestId('ready-row-format'));
+    await fireEvent.press(screen.getByTestId('create-format-change'));
+    await fireEvent.press(screen.getByTestId('create-format-stableford'));
+    await fireEvent.press(screen.getByTestId('create-next'));
+    expect(screen.queryByTestId('create-holes')).toBeNull();
+    expect(screen.getByTestId('create-course-value')).toHaveTextContent('Losby Golfklubb');
+  });
+
+  // #3198: reglene er testet i `lib/games/holeChoice.test.ts`. Her er det koblingen
+  // skjermen gjør selv: banen, antallet og sidehullene.
+  describe('«Hull» følger banen og antallet (#3198)', () => {
+    async function toCourseStep() {
+      (fetchFormatCatalog as jest.Mock).mockResolvedValueOnce([
+        entry('stableford', 'Stableford', true),
+        entry('singles_matchplay', 'Matchplay'),
+      ]);
+      const tees = [{ id: 'tee-1', name: 'Gul', hasMens: true, hasLadies: true, hasJuniors: true }];
+      (fetchCourses as jest.Mock).mockResolvedValueOnce([
+        { id: 'course-1', name: 'Losby Golfklubb', tees },
+        { id: 'course-nine', name: 'Nihullsbanen', nineHoles: true, tees: [{ ...tees[0], id: 'tee-nine' }] },
+      ]);
+      await renderWizard();
+      await screen.findByTestId('create-format-stableford');
+      await setCount(2);
+      await fireEvent.press(screen.getByTestId('create-format-singles_matchplay'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(await screen.findByTestId('create-course-course-1'));
+    }
+    const selected = (choice: string) =>
+      screen.getByTestId(`create-holes-${choice}`).props.accessibilityState?.selected;
+
+    it('en bane med 9 hull har ikke «Siste ni», og valget går til «18 hull»', async () => {
+      await toCourseStep();
+      await fireEvent.press(screen.getByTestId('create-holes-back9'));
+      await fireEvent.press(screen.getByTestId('create-course-line'));
+      await fireEvent(screen.getByTestId('create-course-search'), 'focus');
+      await fireEvent.press(screen.getByTestId('create-course-course-nine'));
+      expect(screen.queryByTestId('create-holes-back9')).toBeNull();
+      expect(selected('full')).toBe(true);
+      expect(screen.getByTestId('create-holes-twice')).toBeTruthy();
+    });
+
+    it('et antall formatet ikke går opp med, tar formatet, men ikke hullene', async () => {
+      await toCourseStep();
+      await fireEvent.press(screen.getByTestId('create-holes-front9'));
+      await pressBack();
+      await setCount(3);
+      await setCount(2);
+      await fireEvent.press(screen.getByTestId('create-format-singles_matchplay'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      expect(selected('front9')).toBe(true);
+    });
+
+    it('18 hull gjort om til ni gir sideturneringen lengste drive, og arket kjenner hullene', async () => {
+      await toCourseStep();
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(await screen.findByTestId('create-player-p2'));
+      await assignTeam('me', 1);
+      await assignTeam('p2', 2);
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await openAdvanced();
+      await fireEvent.press(screen.getByTestId('create-side-toggle'));
+      await fireEvent.press(screen.getByTestId('ready-row-course'));
+      await fireEvent.press(screen.getByTestId('create-holes-front9'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await openAdvanced();
+      expect(screen.getByTestId('create-side-ld-1').props.accessibilityState).toMatchObject({ selected: true });
+      // Uten hullene i arket ville 0 og 0 vært lov, som over 18.
+      await fireEvent.press(screen.getByTestId('create-side-ld-0'));
+      expect(screen.getByTestId('create-side-needs-contest')).toBeOnTheScreen();
+      // Et trykk på valget som alt står, rører ikke tellerne.
+      await fireEvent.press(screen.getByTestId('ready-row-holes'));
+      await fireEvent.press(screen.getByTestId('create-holes-front9'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await openAdvanced();
+      expect(screen.getByTestId('create-side-needs-contest')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByTestId('create-side-ld-1'));
+      expect(screen.queryByTestId('create-side-needs-contest')).toBeNull();
+    });
+
+    describe('lengste drive som skjemaet satte til 1', () => {
+      const ldSelected = (n: number) =>
+        screen.getByTestId(`create-side-ld-${n}`).props.accessibilityState?.selected;
+      const next = async (times: number) => {
+        for (let i = 0; i < times; i++) await fireEvent.press(screen.getByTestId('create-next'));
+      };
+      /** «Klar?» med sideturneringen på, 0 og 0, gjort om fra 18 hull til første ni. */
+      async function raisedOnNine() {
+        await toCourseStep();
+        await next(1);
+        await fireEvent.press(await screen.findByTestId('create-player-p2'));
+        await assignTeam('me', 1);
+        await assignTeam('p2', 2);
+        await next(1);
+        await openAdvanced();
+        await fireEvent.press(screen.getByTestId('create-side-toggle'));
+        await fireEvent.press(screen.getByTestId('ready-row-course'));
+        await fireEvent.press(screen.getByTestId('create-holes-front9'));
+        await next(3);
+        await openAdvanced();
+        expect(ldSelected(1)).toBe(true);
+      }
+      async function backToAll18() {
+        await fireEvent.press(screen.getByTestId('ready-row-holes'));
+        await fireEvent.press(screen.getByTestId('create-holes-full'));
+        await next(3);
+        await openAdvanced();
+      }
+
+      it('går tilbake til 0 med «Alle 18»', async () => {
+        await raisedOnNine();
+        await backToAll18();
+        expect(ldSelected(0)).toBe(true);
+      });
+
+      it('står når arrangøren selv har trykket 1', async () => {
+        await raisedOnNine();
+        await fireEvent.press(screen.getByTestId('create-side-ld-1'));
+        await backToAll18();
+        expect(ldSelected(1)).toBe(true);
+      });
+
+      it('står når arrangøren har skrevet en premie for den, og premien går med til publiseringen', async () => {
+        publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
+        await raisedOnNine();
+        await fireEvent.changeText(screen.getByTestId('create-prize-ld_1-desc'), 'Ny driver');
+        await backToAll18();
+        expect(ldSelected(1)).toBe(true);
+        await fireEvent.press(screen.getByTestId('create-publish'));
+        await waitFor(() => expect(publishGameMock).toHaveBeenCalled());
+        const { sideLdCount, prizes } = publishGameMock.mock.calls.at(-1)![0];
+        expect([sideLdCount, prizes?.ld_1.description]).toEqual([1, 'Ny driver']);
+        publishGameMock.mockClear();
+      });
+
+      it('står når antallet tømmer formatet en stund, og matchen kommer tilbake', async () => {
+        await raisedOnNine();
+        await fireEvent.press(screen.getByTestId('ready-row-format'));
+        await setCount(3);
+        await setCount(2);
+        await fireEvent.press(screen.getByTestId('create-format-singles_matchplay'));
+        await next(2);
+        // Et nytt formatvalg tømmer sidene.
+        await assignTeam('me', 1);
+        await assignTeam('p2', 2);
+        await next(1);
+        await openAdvanced();
+        expect(ldSelected(1)).toBe(true);
+      });
+
+      it('går tilbake til 0 når formatet blir stableford', async () => {
+        await raisedOnNine();
+        await fireEvent.press(screen.getByTestId('ready-row-format'));
+        await fireEvent.press(screen.getByTestId('create-format-change'));
+        await fireEvent.press(screen.getByTestId('create-format-stableford'));
+        await next(3);
+        await openAdvanced();
+        expect(ldSelected(0)).toBe(true);
+      });
+    });
+
+    it('et sidehull runden ikke spiller lenger, går ikke med til publiseringen', async () => {
+      publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
+      await toCourseStep();
+      await fireEvent.press(screen.getByTestId('create-holes-back9'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(await screen.findByTestId('create-player-p2'));
+      await assignTeam('me', 1);
+      await assignTeam('p2', 2);
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await openAdvanced();
+      await fireEvent.press(screen.getByTestId('create-side-toggle'));
+      await fireEvent.press(screen.getByTestId('create-side-ld-1'));
+      await fireEvent.press(screen.getByTestId('create-side-ld-hole-1'));
+      await fireEvent.press(screen.getByTestId('create-side-ld-hole-1-pick-14'));
+      await fireEvent.press(screen.getByTestId('ready-row-holes'));
+      await fireEvent.press(screen.getByTestId('create-holes-front9'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-next'));
+      await fireEvent.press(screen.getByTestId('create-publish'));
+      await waitFor(() => expect(publishGameMock).toHaveBeenCalled());
+      expect(publishGameMock.mock.calls.at(-1)![0]).toMatchObject({ holeChoice: 'front9', sideLdHoles: [null] });
+      publishGameMock.mockClear();
+    });
+  });
+
   it('«Shotgun-start» og «Nå» havner i utkastet, og «Klar?» sier «Nå, når du publiserer»', async () => {
     publishGameMock.mockResolvedValueOnce({ ok: true, gameId: 'g-1' });
     await renderWizard();
@@ -2159,7 +2378,7 @@ describe('readySettings — INNSTILLINGER på «Klar?» (#3097 PR 2)', () => {
     sideLdCount: 1 as const,
     sideCtpCount: 0 as const,
   };
-  const rows = (over: object, mode: 'stableford' | 'wolf' = 'stableford') =>
+  const rows = (over: object, mode: 'stableford' | 'wolf' | 'singles_matchplay' = 'stableford') =>
     readySettings({
       draft: { ...base, gameMode: mode, ...over },
       mode,
@@ -2177,6 +2396,13 @@ describe('readySettings — INNSTILLINGER på «Klar?» (#3097 PR 2)', () => {
       // ld_2 lagres ikke med ett LD-hull, så den telles ikke.
       ['sideAndPrizes', 'På · 2 premier'],
     ]);
+  });
+
+  it('#3198: en match over ni hull uten hullkonkurranse har sideturneringen «Av»', () => {
+    const side = (over: object) => rows({ holeChoice: 'front9', ...over }, 'singles_matchplay').find((r) => r.key === 'sideAndPrizes')?.value;
+    expect(side({ sideLdCount: 0 })).toBe('Av');
+    expect(side({ sideLdCount: 1 })).toBe('På');
+    expect(side({ sideLdCount: 0, holeChoice: 'full' })).toBe('På');
   });
 
   it('uten kontingent: «Ingen»; avslør og godkjenning står på samme rad', () => {

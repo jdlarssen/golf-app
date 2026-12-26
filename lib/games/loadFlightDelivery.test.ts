@@ -18,6 +18,7 @@ const stableford = {
   mode_config: null,
   hole_from: 1,
   hole_to: 18,
+  tournament_id: null,
   source_game_id: null,
 };
 

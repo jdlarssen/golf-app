@@ -35,6 +35,7 @@ import {
   holeForSlot,
   parseSideContestHole,
 } from '@/lib/games/sideContest';
+import { holesForRange, type HoleRange } from '@/lib/scoring/holeSegment';
 
 type Props = {
   state: GameFormState;
@@ -68,9 +69,10 @@ type Props = {
 };
 
 const WINNER_COUNTS = [0, 1, 2] as const;
-const HOLE_NUMBERS = Array.from(
+/** Every hole a round can have; `SlotHoleSelects` offers those it plays (#3198). */
+const HOLES = Array.from(
   { length: SIDE_CONTEST_HOLE_MAX - SIDE_CONTEST_HOLE_MIN + 1 },
-  (_, i) => SIDE_CONTEST_HOLE_MIN + i,
+  (_, i) => ({ number: SIDE_CONTEST_HOLE_MIN + i }),
 );
 
 export function AdvancedSettingsSection({
@@ -92,7 +94,8 @@ export function AdvancedSettingsSection({
     setScoreVisibility,
     lockScoreVisibility,
     sideEnabled,
-    setSideEnabled,
+    switchSideTournament,
+    sideNeedsContest,
     sideLdCount,
     setSideLdCount,
     sideCtpCount,
@@ -101,6 +104,7 @@ export function AdvancedSettingsSection({
     setSideLdHole,
     sideCtpHoles,
     setSideCtpHole,
+    sideRange,
     sideTournamentSupported,
     lockSideTournament,
   } = state;
@@ -183,7 +187,7 @@ export function AdvancedSettingsSection({
                 name={ownName('side_tournament_enabled')}
                 value={serializedExternally ? undefined : 'true'}
                 checked={sideEnabled}
-                onChange={(e) => setSideEnabled(e.target.checked)}
+                onChange={(e) => switchSideTournament(e.target.checked)}
                 disabled={lockSideTournament}
                 title={tBasics('sideTournamentTitle')}
                 description={tBasics('sideTournamentDesc')}
@@ -204,6 +208,7 @@ export function AdvancedSettingsSection({
                     name={ownName}
                     count={sideLdCount}
                     holes={sideLdHoles}
+                    range={sideRange}
                     onChange={setSideLdHole}
                     disabled={lockSideTournament}
                   />
@@ -220,9 +225,19 @@ export function AdvancedSettingsSection({
                     name={ownName}
                     count={sideCtpCount}
                     holes={sideCtpHoles}
+                    range={sideRange}
                     onChange={setSideCtpHole}
                     disabled={lockSideTournament}
                   />
+                  {sideNeedsContest && !lockSideTournament && (
+                    <p
+                      role="status"
+                      className="font-sans text-xs leading-4 text-muted"
+                      data-testid="side-needs-contest"
+                    >
+                      {tBasics('sideNeedsContest')}
+                    </p>
+                  )}
                   {sideLdCount + sideCtpCount > 0 && (
                     <p className="font-sans text-xs leading-4 text-muted">
                       {tBasics('sideHoleNote')}
@@ -277,6 +292,8 @@ function WinnerCountRow({
             value={String(n)}
             checked={value === n}
             onChange={() => onChange(n)}
+            // #3198: a press on the 1 the form set makes it the organiser's own.
+            onClick={() => onChange(n)}
             disabled={disabled}
           >
             {n}
@@ -305,6 +322,7 @@ function SlotHoleSelects({
   name,
   count,
   holes,
+  range,
   onChange,
   disabled,
 }: {
@@ -313,6 +331,8 @@ function SlotHoleSelects({
   name: (field: string) => string | undefined;
   count: number;
   holes: readonly (number | null)[];
+  /** The holes the round plays. */
+  range: HoleRange;
   onChange: (position: number, hole: number | null) => void;
   disabled: boolean;
 }) {
@@ -349,7 +369,7 @@ function SlotHoleSelects({
               className="mt-1 block min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 py-2 font-sans text-base leading-6 text-text disabled:cursor-not-allowed disabled:opacity-50"
             >
               <option value="">{t('sideHoleLater')}</option>
-              {HOLE_NUMBERS.map((hole) => (
+              {holesForRange(HOLES, range).map(({ number: hole }) => (
                 <option key={hole} value={hole}>
                   {t('sideHoleOption', { hole })}
                 </option>

@@ -48,12 +48,16 @@ import {
 import { teeOffZoneSuffix } from '../../../../lib/format/zoneTime';
 import { nextUnfilledHole } from './primaryCtaState';
 import type { StartType } from '../../../../lib/games/startType';
-import type { RoundHole } from './segmentRound';
+import { gameRange, type RoundHole } from './segmentRound';
 import { scorecardHandicapPart } from './scorecardHeader';
-import type { GroupStrokes } from './groupStrokes';
+import { seatRoundStrokes, type GroupStrokes } from './groupStrokes';
 import { ROUND_MATCH_TEXT } from './roundMatchesCopy';
 import { TICKET_TEXT, allowancePart, fieldA11y, flightOf, maxStrokesPart, teePart } from './ticketCopy';
+import { WHERE_WHEN_TEXT } from './whereWhenCopy';
+import { roundHolesLabelKey } from '../../../../lib/games/holeChoice';
 import { holeCountForRange } from '../../../../lib/games/holeScope';
+import { isFullRound } from '../../../../lib/scoring/holeSegment';
+import { strokesForHole } from '../../../../lib/scoring/strokeAllocation';
 
 const SEPARATOR = ' · ';
 
@@ -125,7 +129,8 @@ export function slotField(slot: TicketSlot): { label: string; value: string } {
 /**
  * Linja i hodet: «Gul tee · Stableford · 85 % handicap». Teen er seerens egen
  * (#3105): en spiller fra rød ser «Rød tee» selv om runden går fra gul. Uten
- * spiller står rundens tee.
+ * spiller står rundens tee. En match over ni hull sier hvilke (#3198): «Gul tee
+ * · Matchplay · Siste ni».
  *
  * Prosenten står bare for formatene som bruker den generelle andelen
  * (`usesGameHcpAllowance`); de andre har sin egen i `mode_config`, og da ville
@@ -133,7 +138,7 @@ export function slotField(slot: TicketSlot): { label: string; value: string } {
  * handicap · maks 32 slag» (#2660). Det som mangler, hoppes over.
  */
 export function ticketHeaderLine(
-  bundle: Pick<GameBundle, 'game' | 'teeBoxName' | 'teeRatings'>,
+  bundle: Pick<GameBundle, 'game' | 'teeBoxName' | 'teeRatings' | 'courseNineHoles'>,
   me?: TicketViewer,
 ): string {
   const { gameMode, hcpAllowancePct } = bundle.game;
@@ -146,6 +151,7 @@ export function ticketHeaderLine(
   return [
     teeName ? teePart(teeName) : null,
     isKnownMode(gameMode) ? MODE_LABELS[gameMode] : null,
+    holesPart(bundle),
     hcpAllowancePct != null && usesGameHcpAllowance(gameMode)
       ? allowancePart(hcpAllowancePct)
       : null,
@@ -153,6 +159,12 @@ export function ticketHeaderLine(
   ]
     .filter((part): part is string => part != null)
     .join(SEPARATOR);
+}
+
+/** Hullene med veiviserens ord, når runden er en av niene. Ellers `null`. */
+function holesPart(bundle: Pick<GameBundle, 'game' | 'courseNineHoles'>): string | null {
+  const key = roundHolesLabelKey(gameRange(bundle.game), bundle.courseNineHoles === true);
+  return key && WHERE_WHEN_TEXT[key];
 }
 
 function toTeeBoxRatings(tee: BundleTeeRatings) {
@@ -193,11 +205,12 @@ function handicapValue(value: number): string {
  * (#2262). Før start er banehandicapen ikke frosset, og den regnes da fra
  * hcp-indeksen i profilen, teens rating og spillets andel, samme vei som
  * frysingen ved start. Tallet går deretter gjennom samme regel som etter start,
- * så fourball viser 17 og ikke 20 både før og etter tee-off. I en reveal-runde
+ * så fourball viser 17 og ikke 20 både før og etter tee-off. Går runden ikke over
+ * 18 hull, er det slagene som faller på hullene i den (#3198). I en reveal-runde
  * og uten tall: «—».
  */
 export function ticketStrokes(opts: {
-  bundle: Pick<GameBundle, 'game' | 'teeBoxName' | 'teeRatings'>;
+  bundle: Pick<GameBundle, 'game' | 'teeBoxName' | 'teeRatings' | 'holes'>;
   me: BundlePlayer | undefined;
   /** `users.hcp_index` fra profilen, eller `null` når den ikke er hentet. */
   profileHcpIndex: number | null;
@@ -230,7 +243,10 @@ export function ticketStrokes(opts: {
     teamHandicap: opts.teamHandicap,
     revealActive,
   });
-  return part ? handicapValue(part.value) : TICKET_TEXT.noValue;
+  if (!part) return TICKET_TEXT.noValue;
+  if (isFullRound(gameRange(game))) return handicapValue(part.value);
+  const own = seatRoundStrokes(bundle, (_holeNumber, strokeIndex) => strokesForHole(part.value, strokeIndex));
+  return own ? handicapValue(own.total) : TICKET_TEXT.noValue;
 }
 
 function preStartCourseHandicap(opts: {
@@ -334,7 +350,7 @@ export interface CalendarEvent {
  * hendelse.
  */
 export function calendarEvent(
-  bundle: Pick<GameBundle, 'game' | 'courseName' | 'teeBoxName' | 'teeRatings'>,
+  bundle: Pick<GameBundle, 'game' | 'courseName' | 'courseNineHoles' | 'teeBoxName' | 'teeRatings'>,
   me?: TicketViewer,
 ): CalendarEvent | null {
   const iso = bundle.game.scheduledTeeOffAt;

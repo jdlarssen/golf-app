@@ -5,6 +5,7 @@
 // med, hvordan de samles til lag, at netto regnes med riktig slag-indeks, at
 // to LD-slots til samme spiller gir to premier, og at inputen vi bygger er den
 // samme som et håndbygd kall til motoren.
+import { sideCategoriesOff } from '../../../../lib/games/sideCategories';
 import type { ModeResult } from '../../../../lib/scoring/modes/types';
 import {
   calculateSideTournament,
@@ -74,6 +75,7 @@ function bundle(overrides: {
   sideCtpCount?: number;
   sideDisabledCategories?: string[];
   sideTournamentEnabled?: boolean;
+  holeRange?: { from: number; to: number };
 }): GameBundle {
   return {
     game: {
@@ -86,7 +88,7 @@ function bundle(overrides: {
       teeBoxId: 'tee-1',
       requirePeerApproval: false,
       scheduledTeeOffAt: null,
-      holeRange: { from: 1, to: 18 },
+      holeRange: overrides.holeRange ?? { from: 1, to: 18 },
       sourceGameId: null,
       createdBy: 'user-a',
       scoreVisibility: 'live',
@@ -609,6 +611,38 @@ describe('engine parity', () => {
 // ---------------------------------------------------------------------------
 // 7. Konfig-feltene ut igjen
 // ---------------------------------------------------------------------------
+
+// Resultatet leser det runden lagret (#3198): lagringen slår av kategorier i en
+// match arrangøren lager over ni hull, aldri i en cupmatch.
+describe('en match over siste ni (#3198)', () => {
+  const back = { from: 10, to: 18 };
+  const awards = (sideDisabledCategories: string[]) => {
+    const { result } = buildSideTournament({
+      bundle: bundle({
+        gameMode: 'singles_matchplay',
+        holeRange: back,
+        sideLdCount: 1,
+        sideDisabledCategories,
+        players: [player({ teamNumber: 1 }), player({ userId: 'user-b', teamNumber: 2 })],
+      }),
+      scores: [
+        ...scoresFor('user-a', { 10: 3, 11: 3, 12: 3 }),
+        ...scoresFor('user-b', { 10: 4, 11: 4, 12: 4 }),
+      ],
+      sideWinnerRows: [ldWinner(1, 'user-b')],
+      result: BEST_BALL,
+    });
+    return result.teamStandings.flatMap((team) => team.awards.map((award) => award.category));
+  };
+
+  it('en cupmatch har alle kategoriene', () => {
+    expect(awards([])).toEqual(expect.arrayContaining(['longest_drive', 'hole_win']));
+  });
+
+  it('en egen match har bare hullkonkurransene', () => {
+    expect(awards(sideCategoriesOff([], back))).toEqual(['longest_drive']);
+  });
+});
 
 describe('config passthrough', () => {
   it('narrows the slot counts to 0 | 1 | 2 and drops unknown categories', () => {

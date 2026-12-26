@@ -950,7 +950,7 @@ describe('kontingent og premiebord', () => {
   /** Det `createGame.ts` gjør: den delte byggeren og premie-parseren med spillets form. */
   function saved(d: GameDraft) {
     const { form, payload } = buildDraftPayload(d);
-    const side = parseSideTournamentFromFormData(asSharedFormData(form));
+    const side = parseSideTournamentFromFormData(asSharedFormData(form), payload.hole_range);
     if (!side.ok) throw new Error(side.errorCode);
     return {
       payload,
@@ -1196,6 +1196,13 @@ describe('«Nå» og «Shotgun-start» (#3097 PR 4)', () => {
       draft({ gameMode: 'stableford', players: solo('a'), teeOffNow: true, teeOffAt: null, registrationMode: 'open' }),
     );
     expect(payload.registration_mode).toBe('invite_only');
+  });
+
+  it('«Hull» går gjennom den delte byggeren, og bare for matchplay (#3198)', () => {
+    const range = (over: Parameters<typeof draft>[0]) => buildDraftPayload(draft(over)).payload.hole_range;
+    expect(range({ gameMode: 'singles_matchplay', players: teamed(['a', 1], ['b', 2]), holeChoice: 'back9' })).toEqual({ from: 10, to: 18 });
+    expect(range({ gameMode: 'singles_matchplay', players: teamed(['a', 1], ['b', 2]) })).toEqual({ from: 1, to: 18 });
+    expect(range({ gameMode: 'stableford', players: solo('a'), holeChoice: 'back9' })).toEqual({ from: 1, to: 18 });
   });
 
   it('«Shotgun-start» går gjennom den delte byggeren; uten valg er det første tee', () => {
