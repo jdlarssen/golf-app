@@ -79,7 +79,8 @@ export const MIXED_ROUND_DEFAULTS = {
 /**
  * The keys the reader knows, at each level. A setup with any other key is from
  * after this build's time, so `readMixedRoundConfig` refuses it whole. A new key
- * goes in here in the same change that starts writing it.
+ * goes in here in the same change that starts writing it, and it must not be
+ * required of a setup stored before: an older round would then be refused.
  */
 const CONFIG_KEYS: readonly string[] = [
   'kind',
@@ -112,12 +113,16 @@ export function buildMixedRoundConfig(input: {
   allowance?: Partial<MixedRoundAllowance>;
   withdrawal?: MixedRoundWithdrawal;
 }): MixedRoundConfig {
+  const { allowance } = MIXED_ROUND_DEFAULTS;
   return {
     kind: 'mixed_round',
     team_size: 1,
     teams_count: MIXED_ROUND_PLAYERS,
     scoring: input.scoring ?? MIXED_ROUND_DEFAULTS.scoring,
-    allowance: { ...MIXED_ROUND_DEFAULTS.allowance, ...input.allowance },
+    allowance: {
+      best_ball: input.allowance?.best_ball ?? allowance.best_ball,
+      own: input.allowance?.own ?? allowance.own,
+    },
     withdrawal: input.withdrawal ?? MIXED_ROUND_DEFAULTS.withdrawal,
     parts: input.parts,
   };
