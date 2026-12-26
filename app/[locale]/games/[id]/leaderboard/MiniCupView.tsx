@@ -104,7 +104,7 @@ export function MiniCupResultView({
         <p className="truncate text-xs font-semibold text-accent-on-strong">
           {[gameName, courseName].filter(Boolean).join(' · ')}
         </p>
-        <h1 className="mt-1.5 break-words font-serif text-[2.25rem]/[1.11] font-medium">
+        <h1 className="mt-1.5 break-words font-serif text-[min(2.25rem,14vw)]/[1.11] font-medium">
           {winner
             ? t.rich('wonCup', {
                 name: nameOf(winner.userId),
@@ -161,7 +161,7 @@ function PlaceRow({
   openLabel: string;
 }): JSX.Element {
   const winner = player.rank === 1;
-  const cell = `flex items-center rounded-[7px] bg-surface text-text ${winner ? 'min-h-[50px] border-[1.5px]' : 'min-h-[44px]'}`;
+  const cell = `flex items-center rounded-[7px] bg-surface text-text ${winner ? 'min-h-[3.125rem] border-[1.5px]' : 'min-h-[2.75rem]'}`;
   const ring = winner ? { borderColor: CHAMP } : undefined;
   return (
     <tr data-testid={`mini-cup-place-${player.userId}`} data-winner={winner}>
@@ -218,8 +218,9 @@ function MatchRow({ row }: { row: MiniCupMatchRow }): JSX.Element {
   return (
     <div data-testid={`mini-cup-match-${row.id}`} className="flex min-h-14 flex-col justify-center px-3 py-2">
       <span className="sr-only">{row.label}</span>
-      <div aria-hidden="true" className="flex items-center gap-2.5">
-        <span className="min-w-0 flex-1 break-words text-[0.9375rem]/[1.33] text-text">
+      {/* With large text the result goes below the names, so no name is cut in two. */}
+      <div aria-hidden="true" className="flex flex-wrap items-center gap-x-2.5">
+        <span className="min-w-0 flex-[1_1_9rem] break-words text-[0.9375rem]/[1.33] text-text">
           {name(a)} <span className="text-xs text-muted">{t('versusWord')}</span> {name(b)}
         </span>
         {row.result && (
