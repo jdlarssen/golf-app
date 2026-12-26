@@ -30,7 +30,7 @@ jest.mock('../lib/useOnResume', () => ({
 jest.mock('../lib/useScoreCatchUp', () => ({ useScoreCatchUp: () => ({ seedFailed: false }) }));
 // Køene leses av kroken, som har sin egen test. Brikka og arket er de ekte.
 jest.mock('../lib/useRoundSyncState', () => ({
-  useRoundSyncState: () => ({ state: mockSync, loaded: true, scoredHoles: new Set([11]), reload: jest.fn(async () => {}) }),
+  useRoundSyncState: () => ({ state: mockSync, refused: [], waiting: mockSync, loaded: true, scoredHoles: new Set([11]), reload: jest.fn(async () => {}) }),
 }));
 jest.mock('../lib/useDeviceOnline', () => ({ useDeviceOnline: () => false }));
 jest.mock('../lib/useGameData', () => ({

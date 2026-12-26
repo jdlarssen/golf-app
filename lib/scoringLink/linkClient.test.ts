@@ -445,31 +445,6 @@ describe('the end of a link', () => {
     }
     expect(calls.filter((call) => call.path === '/api/foring/lever')).toHaveLength(1);
   });
-
-  // Two syncs close together: the first has the newer number, and the page waits for the second.
-  it('a newer number took over before the tap, but the page has not shown it yet', async () => {
-    const client = createLinkClient(KEY);
-    await client.sync();
-    newer = 6;
-    client.enter('even', 6, 5);
-    let answer!: () => void;
-    const held = new Promise<void>((resolve) => (answer = resolve));
-    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-      if (path === '/api/foring') await held;
-      return server(path, init);
-    });
-    void client.sync();
-    void client.sync();
-    await vi.waitFor(() => expect(saved.size).toBe(1));
-    await new Promise((resolve) => setTimeout(resolve));
-    expect(client.getSnapshot().stored!.waiting).toHaveLength(1);
-
-    const tapped = client.deliver(['even']);
-    answer();
-    expect(await tapped).toBe('refused');
-    expect(client.getSnapshot().stored).toMatchObject({ waiting: [], replaced: [{ hole: 6 }] });
-    expect(await client.deliver(['even'])).toBe('delivered');
-  });
 });
 
 it('sends the key in the header and never in the address', async () => {

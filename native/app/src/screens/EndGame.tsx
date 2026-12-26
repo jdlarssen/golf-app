@@ -54,10 +54,10 @@ import {
 } from 'react-native';
 import { Tap } from '../components/Tap';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { anyHolesLeft, type HoleCounts } from '../../../../lib/games/finishGaps';
 import { matchSides, matchTitle } from '../../../../lib/cup/cupRoster';
 import { losesItsPointsAtFinish } from '../../../../lib/cup/cupWithdrawalOutcome';
 import type { RoundCardMatch } from '../../../../lib/cup/matchStanding';
+import { anyHolesLeft, type HoleCounts } from '../../../../lib/games/finishGaps';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 import { WinnerSheet } from '../components/endGame/WinnerSheet';
 import { FinishDoorView } from '../components/FinishDoorView';
