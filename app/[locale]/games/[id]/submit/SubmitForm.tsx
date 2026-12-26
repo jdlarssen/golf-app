@@ -127,6 +127,8 @@ export function SubmitForm({
   const [asking, setAsking] = useState(false);
   // «Lever likevel» has answered the question for the submit it starts.
   const answered = useRef(false);
+  // The second half of a double tap on «Lever» may land on «Lever likevel».
+  const openedAt = useRef(0);
   // The choice was made while the sheet stood open: close it for good.
   if (asking && !missingChoices) setAsking(false);
   const [marker, setMarker] = useState<string | null>(null);
@@ -214,6 +216,10 @@ export function SubmitForm({
           if (wasAnswered) return;
           event.preventDefault();
           setAsking(true);
+          openedAt.current = Date.now();
+          // The line is from when the page was built. Not `startRefresh`: that
+          // would hold «Lever likevel» for as long as the read takes.
+          router.refresh();
           return;
         }
         // #1793: a complete card submits without a confirm — the review screen
@@ -300,6 +306,7 @@ export function SubmitForm({
           variant="secondary"
           className="w-full shrink-0"
           onClick={() => {
+            if (Date.now() - openedAt.current < 400) return;
             setAsking(false);
             answered.current = true;
             formRef.current?.requestSubmit();

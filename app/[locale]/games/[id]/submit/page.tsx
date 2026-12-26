@@ -18,6 +18,7 @@ import { Kicker } from '@/components/ui/Kicker';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { submitScorecard } from './actions';
 import { missingChoicesLine } from '@/components/games/MissingChoicesNote';
+import { firstHoleToFix } from '@/lib/games/missingChoices';
 import { SubmitForm } from './SubmitForm';
 import { SubmitInfoLine } from './SubmitInfoLine';
 import { playsWithoutTeam } from '@/lib/games/teamScope';
@@ -493,11 +494,14 @@ async function ReviewBody({
   const missingHoles = rows.length - playedHoles.length;
   // Wolf and Bingo Bango Bongo: holes without the choice the points come from.
   const choices = await missingChoicesLine(gameId, gameMode);
-  const firstWithoutStrokes = rows.find((r) => r.strokes == null)?.hole_number ?? Infinity;
   const missingChoices = choices && {
     text: choices.text,
     gameId,
-    firstHole: Math.min(choices.firstHole, firstWithoutStrokes),
+    firstHole: firstHoleToFix(
+      choices.missing,
+      currentUserId,
+      rows.filter((r) => r.strokes == null).map((r) => r.hole_number),
+    ),
   };
   const totalBrutto = playedHoles.reduce(
     (sum, r) => sum + (r.strokes ?? 0),
