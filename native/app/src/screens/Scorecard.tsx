@@ -73,8 +73,8 @@ import { halfForRange } from '../../../../lib/scoring/holeSegment';
 import { showsNetTotal } from '../../../../lib/scorecard/netTotal';
 import { resolveScorecardStamp } from '../../../../lib/scorecard/scorecardStamp';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
-import type { QueueItemBase } from '../../../../lib/sync/db';
-import { groupConflicts, type ConflictGroup } from '../../../../lib/sync/conflictGroups';
+import type { ConflictRecord, QueueItemBase } from '../../../../lib/sync/db';
+import { groupConflicts } from '../../../../lib/sync/conflictGroups';
 import { isBlockingDelivery, isBlockingItem } from '../../../../lib/sync/queueScope';
 import {
   ScorecardGrid,
@@ -186,12 +186,12 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
   // `null` til køen er lest første gang (#2219). Da er lever-knappen sperret.
   // #2580: utslag som venter, sperrer som slagene; serveren teller bare det
   // som er framme.
-  // `refused` (#3174): hullene som mistet et slag fordi laget hadde levert. Spørsmålet
+  // `refused` (#3174): slagene som gikk tapt fordi laget hadde levert. Spørsmålet
   // under «Lever» sier det; da er varselet øverst ute av syne.
   const [queueCounts, setQueueCounts] = useState<{
     strokes: number;
     teeShots: number;
-    refused: readonly ConflictGroup[];
+    refused: readonly ConflictRecord[];
   } | null>(null);
   const queued = queueCounts ? queueCounts.strokes + queueCounts.teeShots : null;
   // #2580: «Hvem sitt utslag». Før bundelen har landet, spørres det ikke.
@@ -308,7 +308,7 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       if (settled && !(await reload())) return;
       const conflicts = await listConflictsForGame(db, gameId);
       waitingStrokes.current = strokes;
-      setQueueCounts({ strokes, teeShots: teeShotItems.filter(blocks).length, refused: groupConflicts(conflicts, gameId) });
+      setQueueCounts({ strokes, teeShots: teeShotItems.filter(blocks).length, refused: conflicts.filter((c) => c.gameId === gameId && c.teamDelivered) });
     } catch (err: unknown) {
       console.error('[Scorecard] listQueue', err);
     }
@@ -715,8 +715,15 @@ export function Scorecard({ route, navigation }: ScreenProps<'Scorecard'>) {
       void doSubmit();
       return;
     }
-    const refused = queueCounts?.refused.find((group) => group.gameId === gameId && group.reason === 'team-delivered');
-    const lostHoles = (refused?.holes ?? [])
+    // Er laget åpnet igjen, gjelder ikke grunnen lenger. Et avslag som er nyere enn
+    // bundelen, vet mer enn den.
+    const teamLocked = bundle?.players.some(
+      (p) => myTeam != null && p.teamNumber === myTeam && p.submittedAt != null && p.withdrawnAt == null,
+    );
+    const refused = (queueCounts?.refused ?? []).filter(
+      (c) => teamLocked || (bundle != null && Date.parse(c.resolvedAt) > Date.parse(bundle.fetchedAt)),
+    );
+    const lostHoles = (groupConflicts(refused, gameId)[0]?.holes ?? [])
       .filter((hole) => rows.some((row) => row.holeNumber === hole && row.strokes == null));
     const why = lostHoles.length > 0 ? `${conflictText({ reason: 'team-delivered', holes: lostHoles })}\n\n` : '';
     // A second fast tap would open a second dialog.
