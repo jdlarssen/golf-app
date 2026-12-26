@@ -51,7 +51,7 @@ describe('varselet om at finalen er endret', () => {
 
     await page.show(card(4, 11));
     expect(screen.getByText(CHANGED)).toBeTruthy();
-    expect(screen.getByText('Et tall på hull 1–9 er rettet.')).toBeTruthy();
+    expect(screen.getByText('Et tall på hull 1–9 er endret.')).toBeTruthy();
   });
 
   it('tier når ingen har ført hull 10, også etterpå', async () => {
