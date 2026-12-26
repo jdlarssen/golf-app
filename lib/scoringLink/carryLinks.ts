@@ -52,3 +52,23 @@ export async function carryScoringLinks(
   }
   return rows.filter((row) => row.revoked_at === now).length;
 }
+
+/**
+ * The same rule for a swap (#3174): the scorecard keeps its id, but not its four
+ * players, so a link that works is turned off. Answers with how many the
+ * organiser has to share again. Not knowing counts too: the list shows what is on.
+ */
+export async function turnOffLinksAfterSwap(admin: SupabaseClient<Database>, cardIds: string[]): Promise<number> {
+  if (cardIds.length === 0) return 0;
+  const { data, error } = await admin
+    .from('scoring_links')
+    .update({ revoked_at: new Date().toISOString() })
+    .in('game_id', cardIds)
+    .is('revoked_at', null)
+    .select('id');
+  if (error) {
+    console.error('[scoringLink] links not turned off after a swap', { code: error.code });
+    return cardIds.length;
+  }
+  return data.length;
+}

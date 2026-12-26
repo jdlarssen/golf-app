@@ -19,6 +19,7 @@ import { formatMessage } from './kavalkadeCopy';
 import { CUP_TEXT, matchStatusLabel } from './cupCopy';
 import { reportedDistance } from './endGameCopy';
 import { ownEntry } from './ownEntry';
+import { ROUND_TEXT } from './roundSetupCopy';
 
 export const WITHDRAW_TEXT = {
   kicker: 'Trekk fra cupen',
@@ -227,7 +228,8 @@ export type CupManageNotice =
   | 'player_withdrawn_partial'
   | 'withdrawal_undone'
   | 'play_on_saved'
-  | 'player_swapped';
+  | 'player_swapped'
+  | 'player_swapped_links_off';
 
 const NOTICES: Record<CupManageNotice, string> = {
   player_withdrawn: MANAGE_TEXT.playerWithdrawn,
@@ -235,6 +237,7 @@ const NOTICES: Record<CupManageNotice, string> = {
   withdrawal_undone: MANAGE_TEXT.withdrawalUndone,
   play_on_saved: MANAGE_TEXT.playOnSaved,
   player_swapped: MANAGE_TEXT.playerSwapped,
+  player_swapped_links_off: `${MANAGE_TEXT.playerSwapped} ${ROUND_TEXT.linksOff}`,
 };
 
 export function manageNoticeText(notice: CupManageNotice): string {

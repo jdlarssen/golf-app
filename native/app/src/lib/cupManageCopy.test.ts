@@ -169,6 +169,10 @@ describe('linjene', () => {
 
   it('kvitteringene', () => {
     expect(manageNoticeText('player_swapped')).toBe(web.manage.statusMessages.player_swapped);
+    // Nettet har ikke «Føringslenker», så der står det «i appen».
+    expect(manageNoticeText('player_swapped_links_off')).toBe(
+      web.manage.statusMessages.player_swapped_links_off.replace(' i appen', ''),
+    );
     expect(manageNoticeText('player_withdrawn_partial')).toBe(web.manage.statusMessages.player_withdrawn_partial);
   });
 });

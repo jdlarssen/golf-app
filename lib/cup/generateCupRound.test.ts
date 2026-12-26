@@ -279,6 +279,12 @@ describe('the scoring links the organiser has shared', () => {
     expect(Date.parse(row.revoked_at as string)).not.toBeNaN();
   });
 
+  it('a new save after a swap: the four are the same now, and the link the swap turned off stays off', async () => {
+    const off = link({ revoked_at: '2026-12-24T12:00:00Z' });
+    expect(await save([oldCard(1, ['a', 'b', 'c', 'd'], [off]), oldCard(2, ['e', 'f', 'g', 'h'])])).toEqual({ ok: true, groupId: null });
+    expect(linkInserts().filter((row) => row.revoked_at === null)).toEqual([]);
+  });
+
   it('a link that was off stays off, and the card still knows that one was shared', async () => {
     const [older, newest] = [link({ revoked_at: '2026-12-24T11:00:00Z' }), link({ link_key: 'nor-this', revoked_at: '2026-12-24T12:00:00Z' })];
     expect(await save([oldCard(1, ['a', 'b', 'c', 'd'], [older, newest]), oldCard(2, ['e', 'f', 'g', 'h'])])).toEqual({ ok: true, groupId: null });

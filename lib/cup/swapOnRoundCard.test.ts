@@ -22,7 +22,11 @@ const matches = (op: QueryOp, row: Row) =>
     return true;
   });
 
+/** What the database answers when the links cannot be written. */
+let linksError: { code: string; message: string; details: string } | null = null;
+
 function respond(op: QueryOp): QueryResponse {
+  if (op.table === 'scoring_links' && linksError) return { data: null, error: linksError };
   const table = (tables[op.table] ??= []);
   const hit = table.filter((row) => matches(op, row));
   if (op.kind === 'insert') table.push(...([op.payload].flat() as Row[]).map((row) => ({ ...row })));
@@ -107,6 +111,7 @@ const groupsOnCards = () => ([1, 2] as const).map((g) => [...onCard(g, 1), ...on
 
 beforeEach(() => {
   admin.reset();
+  linksError = null;
   setUp();
 });
 
@@ -172,5 +177,47 @@ describe('the list has the team and the group of the card after a swap', () => {
     signUp('selma');
     await swap(1, 'aksel', 'selma');
     expect(seat('selma')).toEqual([null, null]);
+  });
+});
+
+describe('a scoring link is for the four it was made for', () => {
+  const link = (game_id: string, over: Row = {}) => ({ id: `link-${game_id}`, game_id, link_key: 'not-a-key', revoked_at: null, ...over });
+  const isOff = (game_id: string) => tables.scoring_links.find((row) => row.game_id === game_id)?.revoked_at !== null;
+  beforeEach(() => {
+    signUp('selma');
+    tables.scoring_links = [link('card-1'), link('card-2')];
+  });
+
+  it.each(['a draft', 'a cup that has started'])('a swap on the card turns its link off, and no other: %s', async (cup) => {
+    if (cup !== 'a draft') startCup();
+    expect(await swap(1, 'aksel', 'selma')).toEqual({ gameIds: ['card-1', 'match-1'], linksOff: 1 });
+    expect([isOff('card-1'), isOff('card-2')]).toEqual([true, false]);
+  });
+
+  it('no link that works: nothing to tell, and one that was off keeps its time', async () => {
+    tables.scoring_links = [link('card-1', { revoked_at: 'before' }), link('card-2')];
+    expect(await swap(1, 'aksel', 'selma')).toEqual({ gameIds: ['card-1', 'match-1'] });
+    expect(tables.scoring_links[0]!.revoked_at).toBe('before');
+  });
+
+  it('a swap that is refused leaves the link alone', async () => {
+    expect(await swap(1, 'aksel', 'nils')).toEqual({ error: 'not_candidate' });
+    expect(isOff('card-1')).toBe(false);
+  });
+
+  it('a match beside the round leaves the links alone', async () => {
+    tables.games.push({ ...tables.games[1], id: 'single', source_game_id: null, tournament_match_label: 'Singel 1' });
+    tables.game_players.push({ game_id: 'single', user_id: 'ola', team_number: 1, withdrawn_at: null }, { game_id: 'single', user_id: 'kari', team_number: 2, withdrawn_at: null });
+    expect(await swapIn('single', 'ola', 'selma')).toEqual({ gameIds: ['single'] });
+    expect(isOff('card-1')).toBe(false);
+  });
+
+  it('the link cannot be turned off: the swap stands, the organiser is told, and only the code is logged', async () => {
+    linksError = { code: '57014', message: 'timeout', details: 'not-a-key' };
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await swap(1, 'aksel', 'selma')).toEqual({ gameIds: ['card-1', 'match-1'], linksOff: 1 });
+    expect(JSON.stringify(log.mock.calls)).toContain('57014');
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/not-a-key|timeout/);
+    log.mockRestore();
   });
 });

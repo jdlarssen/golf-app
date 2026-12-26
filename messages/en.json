@@ -6787,6 +6787,7 @@
         "finished": "Cup finished. Results have been sent to all participants.",
         "matches_generated": "Matches created. Review the list below.",
         "player_swapped": "The player has been swapped.",
+        "player_swapped_links_off": "The player has been swapped. Some scoring links no longer work. Open «Føringslenker» in the app and share them again.",
         "player_withdrawn": "The withdrawal is registered. Each match card shows what happened to it.",
         "player_withdrawn_partial": "The withdrawal is registered. Matches that had already started are played as normal.",
         "withdrawal_undone": "The withdrawal is undone. The matches stand as before.",

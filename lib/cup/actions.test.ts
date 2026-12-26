@@ -330,6 +330,22 @@ function successfulBundleWrites() {
 }
 
 describe('swapCupMatchPlayer — happy path (#1473)', () => {
+  it('byttet er på et rundekort med føringslenke: kvitteringen sier at lenken er slått av (#3174)', async () => {
+    const onCard = SPLIT_GAMES.map((game, i) => ({ ...game, is_round_card: i === 0, tournament_match_label: 'Gruppe 1' }));
+    adminMock = buildSupabaseMock([
+      ...readsUpToRoster({ games: onCard }),
+      ...successfulBundleWrites(),
+      { data: [{ id: 'link' }], error: null }, // scoring_links
+      { data: ROSTER_AFTER_SWAP, error: null },
+    ]);
+    supabaseMock = buildSupabaseMock([cupAdminUser]);
+    setUser('admin-1');
+
+    const { swapCupMatchPlayer } = await import('./actions');
+    const err = await swapCupMatchPlayer(swapForm()).catch((e) => e);
+    expect((err as RedirectError).url).toBe('/admin/cup/cup-1?status=player_swapped_links_off');
+  });
+
   it('bytter spilleren i HELE bunten, med eksplisitte kolonner på inn-raden', async () => {
     adminMock = buildSupabaseMock([
       ...readsUpToRoster(),

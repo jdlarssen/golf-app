@@ -213,6 +213,7 @@ export async function CupManagement({
     finished: t('manage.statusMessages.finished'),
     matches_generated: t('manage.statusMessages.matches_generated'),
     player_swapped: t('manage.statusMessages.player_swapped'),
+    player_swapped_links_off: t('manage.statusMessages.player_swapped_links_off'),
     // #1814
     player_withdrawn: t('manage.statusMessages.player_withdrawn'),
     player_withdrawn_partial: t('manage.statusMessages.player_withdrawn_partial'),

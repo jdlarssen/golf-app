@@ -6787,6 +6787,7 @@
         "finished": "Cupen er avsluttet. Resultatet er sendt til alle deltakere.",
         "matches_generated": "Matchene er opprettet. Se gjennom listen under.",
         "player_swapped": "Spilleren er byttet.",
+        "player_swapped_links_off": "Spilleren er byttet. Noen føringslenker virker ikke lenger. Åpne «Føringslenker» i appen og del dem på nytt.",
         "player_withdrawn": "Trekket er registrert. Hvert kampkort viser hva som skjedde med kampen.",
         "player_withdrawn_partial": "Trekket er registrert. Kamper som rakk å starte, spilles som normalt.",
         "withdrawal_undone": "Trekket er angret. Kampene står som før.",
