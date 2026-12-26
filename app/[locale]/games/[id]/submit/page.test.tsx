@@ -1,0 +1,77 @@
+import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { expect, it, vi } from 'vitest';
+import { buildSupabaseMock } from '@/tests/serverActionMocks';
+
+/**
+ * The wiring from the page to the queue gate (#3174): the gate needs my team and
+ * the round's `mode_config` to know which holes the team shares. The rule is
+ * `queueGateCards` (lib/games/teamDelivery.test.ts), and what the button does with
+ * the list is SubmitForm.test.tsx.
+ */
+
+const { state, cards } = vi.hoisted(() => ({ state: { mySubmittedAt: null as string | null }, cards: vi.fn() }));
+
+const player = (user_id: string, submitted_at: string | null) => ({
+  user_id, submitted_at, team_number: 1, flight_number: 1, withdrawn_at: null,
+  course_handicap: 10, tee_gender: 'mens', tee_box: null, users: { name: user_id },
+});
+
+vi.mock('next/server', () => ({ after: () => undefined }));
+vi.mock('next-intl/server', () => ({ getLocale: async () => 'no', getTranslations: async () => (key: string) => key }));
+vi.mock('@/i18n/navigation', () => ({
+  Link: () => null,
+  useRouter: () => ({}),
+  redirect: ({ href }: { href: string }) => {
+    throw new Error(`redirect ${href}`);
+  },
+}));
+vi.mock('@/lib/supabase/server', () => ({
+  getServerClient: async () =>
+    buildSupabaseMock([], {}, {
+      byTable: {
+        games: [{ data: { courses: { name: 'Bane' }, tee_boxes: null }, error: null }],
+        course_holes: [{ data: [], error: null }],
+        scores: [{ data: [], error: null }],
+      },
+    }),
+}));
+vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: async () => 'me' }));
+vi.mock('@/lib/auth/profileGate', () => ({ isProfileIncomplete: async () => false }));
+vi.mock('@/lib/notifications/markRead', () => ({ markReadOnVisit: vi.fn() }));
+vi.mock('@/lib/league/setFlightMarkerCore', () => ({ loadMarkerChoice: async () => null }));
+vi.mock('@/lib/games/loadFlightDelivery', () => ({ loadFlightDeliveryCards: cards }));
+vi.mock('./actions', () => ({ submitScorecard: vi.fn() }));
+vi.mock('./SubmitForm', () => ({ SubmitForm: () => null }));
+vi.mock('@/lib/games/getGameWithPlayers', () => ({
+  getGameWithPlayers: async () => ({
+    game: {
+      id: 'g1', name: 'Runde 1', status: 'active', course_id: 'c1', created_by: 'org', tournament_id: null, source_game_id: null,
+      game_mode: 'solo_strokeplay', hole_from: 1, hole_to: 18,
+      mode_config: { kind: 'solo_strokeplay', team_size: 1, team_ball: [{ from: 17, to: 18, format: 'foursomes_matchplay' }] },
+    },
+    players: [player('me', state.mySubmittedAt), player('makker', null)],
+  }),
+}));
+
+import SubmitPage from './page';
+import { SubmitForm } from './SubmitForm';
+
+/** The first element in the tree that `match` accepts, children and all. */
+function find(node: ReactNode, match: (element: ReactElement<Record<string, unknown>>) => boolean): ReactElement<Record<string, unknown>> | null {
+  if (Array.isArray(node)) return Children.toArray(node).reduce<ReturnType<typeof find>>((hit, child) => hit ?? find(child, match), null);
+  if (!isValidElement<Record<string, unknown>>(node)) return null;
+  return match(node) ? node : find(node.props.children as ReactNode, match);
+}
+
+it.each([
+  ['my own card', null, [], ['me', 'makker:17', 'makker:18']],
+  ['only a flightmate\'s card is left', '2026-12-25T12:00:00Z', [{ userId: 'gjest', name: 'Gjest', isGuest: true }], ['me', 'gjest', 'makker:17', 'makker:18']],
+])('%s: the gate gets the holes my team shares', async (_label, submittedAt, flightCards, expected) => {
+  state.mySubmittedAt = submittedAt;
+  cards.mockResolvedValue(flightCards);
+  const page = await SubmitPage({ params: Promise.resolve({ id: 'g1' }), searchParams: Promise.resolve({}) });
+  // The body is an async server component, so call it as React would.
+  const body = find(page, (element) => 'flightCards' in element.props || 'deliveredUserIds' in element.props)!;
+  const content = await (body.type as (props: unknown) => Promise<ReactNode>)(body.props);
+  expect(find(content, (element) => element.type === SubmitForm)!.props.deliveredUserIds).toEqual(expected);
+});
