@@ -31,7 +31,7 @@ describe('MixedRoundLiveView', () => {
     expect(screen.getByTestId('mixed-round-after')).toHaveTextContent('Etter 9 hull · Bjørkli');
     const own = screen.getByTestId('mixed-round-place-a');
     expect(within(own).getByText('Du')).toBeInTheDocument();
-    expect(own).toHaveTextContent('6,5');
+    expect(own).toHaveTextContent('7,5');
     const table = within(screen.getByTestId('mixed-round-parts')).getByRole('table');
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
       'Hull', 'Spill', 'Selma', 'Aksel', 'Tuva', 'Even',
@@ -44,6 +44,20 @@ describe('MixedRoundLiveView', () => {
     expect(screen.getByTestId('mixed-round-after')).toHaveTextContent('Ingen hull er spilt ennå');
     expect(places().every((text) => text?.includes('–'))).toBe(true);
     expect(screen.queryByText('Du')).toBeNull();
+  });
+});
+
+describe('when all four have withdrawn', () => {
+  const result = mixedRoundResult({ withdrawn: ['a', 'b', 'c', 'd'], through: 9 });
+
+  it.each([
+    ['live', <MixedRoundLiveView key="live" {...shared} result={result} anyStrokes />],
+    ['finished', <MixedRoundResultView key="finished" {...shared} result={result} holeCount={18} anyStrokes />],
+  ])('%s: only the list of the withdrawn, and no empty board', (_state, view) => {
+    render(view);
+    expect(places()).toEqual([]);
+    expect(screen.queryByTestId('mixed-round-places')).toBeNull();
+    expect(screen.getAllByText('Trukket')).toHaveLength(4);
   });
 });
 

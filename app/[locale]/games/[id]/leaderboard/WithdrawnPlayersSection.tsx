@@ -36,9 +36,15 @@ export function WithdrawnPlayersSection({ players }: Props) {
           {players.map((p) => (
             <li
               key={p.user_id}
-              className="flex items-center justify-between gap-4 px-5 py-3"
+              className={`flex items-center justify-between gap-x-4 px-5 py-3 ${p.points === undefined ? '' : 'flex-wrap'}`}
             >
-              <span className="font-sans text-sm text-text truncate">
+              <span
+                className={
+                  p.points === undefined
+                    ? 'font-sans text-sm text-text truncate'
+                    : 'min-w-0 break-words font-sans text-[0.9375rem]/[1.33] font-semibold text-text'
+                }
+              >
                 {p.display_name}
               </span>
               <span className="flex shrink-0 items-center gap-4">
