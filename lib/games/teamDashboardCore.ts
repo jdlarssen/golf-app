@@ -28,13 +28,15 @@ import {
   readProfileGate,
   resolveTeamSize,
   SHORT_ID_PATTERN,
+  type AcceptDeclineError,
   type AcceptDeclineResult,
 } from '@/lib/games/teamRegistrationCore';
 import { flightForTeam, type TeamPlayer } from '@/lib/games/teamScope';
+import { wasTurnedDown } from '@/lib/games/turnedDown';
 import { markReadOnVisit } from '@/lib/notifications/markRead';
 import { notify } from '@/lib/notifications/notify';
 import { notifyInvitedToTeam } from '@/lib/notifications/notifyInvitedToTeam';
-import { expectAffected } from '@/lib/supabase/affectedRows';
+import { expectAffected, NoRowsAffectedError } from '@/lib/supabase/affectedRows';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { emailMatchPattern } from '@/lib/supabase/emailMatch';
 import { displayNameForOthers } from '@/lib/users/displayName';
@@ -55,6 +57,14 @@ type RequestStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
  * belongs to (#1343).
  */
 export type AttachTeamResult = AcceptDeclineResult | { ok: false; error: 'team_unknown' };
+
+/**
+ * What the captain's «Fjern fra laget» and «Send på nytt» can answer. #3192:
+ * `team_changed` — the row changed while the server worked, was turned down, or
+ * (to send again) does not wait any more. Nothing was done.
+ */
+export type ManageTeammateError = AcceptDeclineError | 'team_changed';
+export type ManageTeammateResult = { ok: true } | { ok: false; error: ManageTeammateError };
 
 /**
  * #2358: the captain hands the captaincy to a teammate.
@@ -97,8 +107,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 /**
  * The child request and its captain row, when `userId` is that team's current
  * captain. After a captaincy transfer (#2358) `team_request_id` points at the
- * new captain, so the old one no longer manages the team; a captain who has
- * withdrawn does not either.
+ * new captain, so the old one no longer manages the team; a captain whose own
+ * request is closed does not either.
  */
 async function loadOwnTeamChild(
   userId: string,
@@ -110,14 +120,15 @@ async function loadOwnTeamChild(
     user_id: string;
     team_request_id: string;
     team_name: string | null;
-    status: string;
+    status: RequestStatus;
+    decided_by_user_id: string | null;
   };
   captainReq: { user_id: string; team_name: string | null; status: string };
 } | null | 'db_error'> {
   const admin = getAdminClient();
   const { data: child, error: childError } = await admin
     .from('game_registration_requests')
-    .select('id, game_id, user_id, team_request_id, team_name, status')
+    .select('id, game_id, user_id, team_request_id, team_name, status, decided_by_user_id')
     .eq('id', childRequestId)
     .maybeSingle<{
       id: string;
@@ -125,7 +136,8 @@ async function loadOwnTeamChild(
       user_id: string;
       team_request_id: string | null;
       team_name: string | null;
-      status: string;
+      status: RequestStatus;
+      decided_by_user_id: string | null;
     }>();
   // #2840: a failed read is not «not your team» (I3).
   if (childError) {
@@ -143,20 +155,27 @@ async function loadOwnTeamChild(
     console.error('[loadOwnTeamChild] captain read failed', { childRequestId, captainError });
     return 'db_error';
   }
-  if (!captainReq || captainReq.user_id !== userId || captainReq.status === 'withdrawn') {
+  if (
+    !captainReq ||
+    captainReq.user_id !== userId ||
+    captainReq.status === 'withdrawn' ||
+    captainReq.status === 'rejected'
+  ) {
     return null;
   }
   return { child: { ...child, team_request_id: child.team_request_id }, captainReq };
 }
 
 /**
- * The captain removes a teammate before the start: the roster row and the
- * child request go, and the teammate is told.
+ * The captain removes a teammate before the start: the child request and the
+ * roster row go, and the teammate is told. #3192: a request that changed since
+ * it was read removes nothing, and a seat that cannot be removed puts the
+ * request back.
  */
 export async function removeTeamMemberCore(
   userId: string,
   input: { shortId: string; requestId: string },
-): Promise<AcceptDeclineResult> {
+): Promise<ManageTeammateResult> {
   if (!SHORT_ID_PATTERN.test(input.shortId)) {
     return { ok: false, error: 'not_found' };
   }
@@ -168,6 +187,11 @@ export async function removeTeamMemberCore(
     return { ok: false, error: 'not_found' };
   }
   const { child } = own;
+  // #3192: a closed request holds nothing to remove. A seat its player has on
+  // the team is the organiser's (`seatOnly`).
+  if (child.status !== 'pending' && child.status !== 'approved') {
+    return { ok: false, error: 'team_changed' };
+  }
 
   const game = await getGameByShortId(input.shortId);
   if (!game || game.id !== child.game_id) {
@@ -186,9 +210,29 @@ export async function removeTeamMemberCore(
   }
 
   const admin = getAdminClient();
-  // #2223: the roster row goes first. A failed delete answers db_error with
-  // the request still in place, so the captain can try again. Only the row on
-  // the captain's team: a teammate who said no may have a seat of their own.
+  // #3192: the request goes first, and only as it was read. 0 rows means the
+  // teammate answered or the organiser decided in the meantime: the seat stays.
+  let whole;
+  try {
+    [whole] = expectAffected(
+      await admin
+        .from('game_registration_requests')
+        .delete()
+        .eq('id', child.id)
+        .eq('team_request_id', child.team_request_id)
+        .eq('status', child.status)
+        .select('*'),
+      'removeTeamMember',
+    );
+  } catch (deleteReqError) {
+    if (deleteReqError instanceof NoRowsAffectedError) {
+      return { ok: false, error: 'team_changed' };
+    }
+    console.error('[removeTeamMember] request delete failed', deleteReqError);
+    return { ok: false, error: 'db_error' };
+  }
+  // Only the row on the captain's team: a teammate who said no may have a seat
+  // of their own.
   const removed = await deleteTeamRosterRow({
     gameId: game.id,
     captainUserId: userId,
@@ -196,20 +240,18 @@ export async function removeTeamMemberCore(
     context: 'removeTeamMember',
   });
   if (removed !== 'ok') {
-    return { ok: false, error: 'db_error' };
-  }
-  try {
-    expectAffected(
-      await admin
-        .from('game_registration_requests')
-        .delete()
-        .eq('id', child.id)
-        .eq('team_request_id', child.team_request_id)
-        .select('id'),
-      'removeTeamMember',
-    );
-  } catch (deleteReqError) {
-    console.error('[removeTeamMember] request delete failed', deleteReqError);
+    // #2223: put the request back, so the captain can try again.
+    try {
+      expectAffected(
+        await admin.from('game_registration_requests').insert(whole!).select('id'),
+        'removeTeamMember/restore',
+      );
+    } catch (restoreError) {
+      console.error('[removeTeamMember] request not put back', {
+        requestId: child.id,
+        restoreError,
+      });
+    }
     return { ok: false, error: 'db_error' };
   }
 
@@ -234,7 +276,7 @@ export async function removeTeamMemberCore(
 export async function resendTeamInviteCore(
   userId: string,
   input: { shortId: string; requestId: string },
-): Promise<AcceptDeclineResult> {
+): Promise<ManageTeammateResult> {
   if (!SHORT_ID_PATTERN.test(input.shortId)) {
     return { ok: false, error: 'not_found' };
   }
@@ -261,6 +303,11 @@ export async function resendTeamInviteCore(
   }
   if (isSignupClosed(game)) {
     return { ok: false, error: 'signup_closed' };
+  }
+
+  // #3192: only an invitation that still waits is sent again.
+  if (child.status !== 'pending') {
+    return { ok: false, error: 'team_changed' };
   }
 
   const captainName = await getCaptainDisplayName(userId);
@@ -646,40 +693,40 @@ export async function addTeamMemberCore(
 
   const { data: children, error: childrenError } = await admin
     .from('game_registration_requests')
-    .select('id, user_id, status')
+    .select('id, user_id, status, decided_by_user_id')
     .eq('game_id', game.id)
     .eq('team_request_id', captainReq.id)
-    .returns<{ id: string; user_id: string; status: RequestStatus }[]>();
+    .returns<
+      { id: string; user_id: string; status: RequestStatus; decided_by_user_id: string | null }[]
+    >();
   if (childrenError) {
     console.error('[addTeamMember] team lookup failed', { gameId: game.id, error: childrenError });
     return { ok: false, error: 'db_error' };
   }
   const team = children ?? [];
-  if (
-    replaceRequestId !== null &&
-    !team.some(
-      (c) =>
-        c.id === replaceRequestId && (c.status === 'rejected' || c.status === 'withdrawn'),
-    )
-  ) {
+  const oldRow = replaceRequestId === null ? null : team.find((c) => c.id === replaceRequestId);
+  if (oldRow === undefined || oldRow?.status === 'pending' || oldRow?.status === 'approved') {
     return { ok: false, error: 'not_found' };
   }
-  // A row being replaced is rejected or withdrawn, so it never holds a seat;
-  // nor does an old invitation for someone seated on another team.
-  const elsewhere = await readSeatedElsewhere(
+  // An open request holds a seat, but not for someone seated on another team.
+  // So does a seat on this team, whatever the request says (#3192).
+  const seats = await readTeamSeats(
     admin,
     game.id,
     userId,
     team.map((c) => c.user_id),
   );
-  if (!elsewhere.ok) {
-    console.error('[addTeamMember] seat lookup failed', { gameId: game.id, error: elsewhere.error });
+  if (!seats.ok) {
+    console.error('[addTeamMember] seat lookup failed', { gameId: game.id, error: seats.error });
     return { ok: false, error: 'db_error' };
   }
-  const taken = team.filter(
-    (c) => (c.status === 'pending' || c.status === 'approved') && !elsewhere.ids.has(c.user_id),
-  ).length;
-  if (taken >= teamSize - 1) {
+  const taken = new Set(seats.onTeam);
+  for (const c of team) {
+    if ((c.status === 'pending' || c.status === 'approved') && !seats.elsewhere.has(c.user_id)) {
+      taken.add(c.user_id);
+    }
+  }
+  if (taken.size >= teamSize - 1) {
     return { ok: false, error: 'team_full' };
   }
 
@@ -763,13 +810,16 @@ export async function addTeamMemberCore(
   }
 
   let replaced: boolean | undefined;
-  if (replaceRequestId !== null) {
+  if (oldRow !== null && wasTurnedDown(oldRow)) {
+    // The friend is in, and the organiser's no stays.
+    replaced = false;
+  } else if (oldRow !== null) {
     try {
       expectAffected(
         await admin
           .from('game_registration_requests')
           .delete()
-          .eq('id', replaceRequestId)
+          .eq('id', oldRow.id)
           .eq('team_request_id', captainReq.id)
           .select('id'),
         'addTeamMember',
@@ -811,6 +861,7 @@ type TeamMemberRow = {
   is_team_captain: boolean;
   team_name: string | null;
   team_request_id: string | null;
+  decided_by_user_id: string | null;
 };
 
 type CaptainRequestRow = {
@@ -821,36 +872,47 @@ type CaptainRequestRow = {
 };
 
 /**
- * Team rows whose user has a seat that is not on the captain's team: another
- * team number, or a seat while the captain has none. The organiser placed
- * them, and an old invitation does not hold a seat on this team. The team page
- * leaves them out and «add a friend» does not count them, so the two always
- * agree on the free seats (audit 2026-11-20).
+ * The roster, as the captain's team sees it. The team page and «add a friend»
+ * both read it here, so the two always agree on the free seats (audit
+ * 2026-11-20).
+ *  - `elsewhere`: of `memberUserIds`, those with a seat that is not on the
+ *    captain's team: another team number, or a seat while the captain has none.
+ *    The organiser placed them, and an old invitation holds no seat here.
+ *  - `onTeam`: everyone else with the captain's team number (#3192). They hold
+ *    a seat, whatever their request says, and also without one.
+ *  - `seated`: everyone on the roster, whatever the team.
  */
-async function readSeatedElsewhere(
+async function readTeamSeats(
   admin: ReturnType<typeof getAdminClient>,
   gameId: string,
   captainUserId: string | null,
   memberUserIds: string[],
-): Promise<{ ok: true; ids: Set<string> } | { ok: false; error: { message?: string } }> {
-  if (memberUserIds.length === 0) return { ok: true, ids: new Set() };
-  const userIds = captainUserId ? [captainUserId, ...memberUserIds] : memberUserIds;
+): Promise<
+  | { ok: true; elsewhere: Set<string>; onTeam: string[]; seated: Set<string> }
+  | { ok: false; error: { message?: string } }
+> {
   const { data, error } = await admin
     .from('game_players')
-    .select('user_id, team_number')
+    .select('user_id, team_number, withdrawn_at')
     .eq('game_id', gameId)
-    .in('user_id', userIds)
-    .returns<{ user_id: string; team_number: number | null }[]>();
+    .returns<{ user_id: string; team_number: number | null; withdrawn_at: string | null }[]>();
   if (error) return { ok: false, error };
   const seatByUser = new Map((data ?? []).map((p) => [p.user_id, p]));
   const captainSeat = captainUserId ? seatByUser.get(captainUserId) : undefined;
-  const ids = new Set(
+  const elsewhere = new Set(
     memberUserIds.filter((id) => {
       const seat = seatByUser.get(id);
       return seat !== undefined && (!captainSeat || seat.team_number !== captainSeat.team_number);
     }),
   );
-  return { ok: true, ids };
+  const teamNumber = captainSeat?.team_number ?? null;
+  const onTeam =
+    teamNumber === null
+      ? []
+      : (data ?? [])
+          .filter((p) => p.team_number === teamNumber && p.withdrawn_at === null && p.user_id !== captainUserId)
+          .map((p) => p.user_id);
+  return { ok: true, elsewhere, onTeam, seated: new Set(seatByUser.keys()) };
 }
 
 /**
@@ -899,7 +961,7 @@ export async function loadTeamDashboard(
   // The caller's own row decides the role.
   const { data: myRow, error: myRowError } = await admin
     .from('game_registration_requests')
-    .select('id, user_id, status, is_team_captain, team_name, team_request_id')
+    .select('id, user_id, status, is_team_captain, team_name, team_request_id, decided_by_user_id')
     .eq('game_id', game.id)
     .eq('user_id', userId)
     .maybeSingle<TeamMemberRow>();
@@ -975,7 +1037,7 @@ export async function loadTeamDashboard(
 
   const { data: allRows, error: allRowsError } = await admin
     .from('game_registration_requests')
-    .select('id, user_id, status, is_team_captain, team_name, team_request_id')
+    .select('id, user_id, status, is_team_captain, team_name, team_request_id, decided_by_user_id')
     .or(`id.eq.${captainRequestId},team_request_id.eq.${captainRequestId}`)
     .returns<TeamMemberRow[]>();
   if (allRowsError) throwRead('team rows', allRowsError);
@@ -984,24 +1046,29 @@ export async function loadTeamDashboard(
 
   // Your own row always shows, so the page never loses the person looking at it.
   const childRows = rows.filter((r) => !r.is_team_captain);
-  const elsewhere = await readSeatedElsewhere(
+  const seats = await readTeamSeats(
     admin,
     game.id,
     captainRow?.user_id ?? null,
     childRows.map((r) => r.user_id),
   );
-  if (!elsewhere.ok) throwRead('team seats', elsewhere.error);
-  const memberRows = childRows.filter((r) => r.id === myRow.id || !elsewhere.ids.has(r.user_id));
+  if (!seats.ok) throwRead('team seats', seats.error);
+  // #3192: a seat on the team counts as on it, with a closed request or none.
+  const isOpen = (r: { status: RequestStatus }) => r.status === 'pending' || r.status === 'approved';
+  const seatOnly = new Set(
+    seats.onTeam.filter((id) => !childRows.some((r) => r.user_id === id && isOpen(r))),
+  );
+  const memberRows = childRows
+    .filter((r) => r.id === myRow.id || !seats.elsewhere.has(r.user_id))
+    .map((r) => (seatOnly.has(r.user_id) ? { ...r, status: 'approved' as const } : r));
+  const seatedWithoutRow = [...seatOnly].filter((id) => !childRows.some((r) => r.user_id === id));
 
   // Display names, best effort. #2207: a teammate without a name shows as the
   // masked address — the full one never leaves the server.
   const { data: userRows } = await admin
     .from('users')
     .select('id, name, email, nickname, is_guest')
-    .in(
-      'id',
-      rows.map((r) => r.user_id),
-    )
+    .in('id', [...rows.map((r) => r.user_id), ...seatedWithoutRow])
     .returns<
       { id: string; name: string | null; email: string; nickname: string | null; is_guest: boolean }[]
     >();
@@ -1019,7 +1086,8 @@ export async function loadTeamDashboard(
     kind: myRow.is_team_captain ? 'captain' : 'member',
     game: view,
     myRowId: myRow.id,
-    myStatus: myRow.status,
+    // As your own row says below: a seat on the team is a yes.
+    myStatus: seatOnly.has(userId) ? 'approved' : myRow.status,
     teamName: captainRow?.team_name ?? myRow.team_name ?? null,
     captain: captainRow
       ? {
@@ -1029,12 +1097,23 @@ export async function loadTeamDashboard(
           status: captainRow.status,
         }
       : null,
-    members: memberRows.map((r) => ({
+    members: [
+      ...memberRows,
+      ...seatedWithoutRow.map((id) => ({
+        id,
+        user_id: id,
+        status: 'approved' as const,
+        decided_by_user_id: null,
+      })),
+    ].map((r) => ({
       requestId: r.id,
       userId: r.user_id,
       displayName: usersById.get(r.user_id)?.name ?? null,
       status: r.status,
       isGuest: usersById.get(r.user_id)?.isGuest ?? true,
+      ...(wasTurnedDown(r) ? { turnedDown: true as const } : {}),
+      ...(seatOnly.has(r.user_id) ? { seatOnly: true as const } : {}),
+      ...(seats.seated.has(r.user_id) ? { hasSeat: true as const } : {}),
     })),
   };
 }

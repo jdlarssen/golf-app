@@ -19,7 +19,7 @@ import { maxTeamsForSize } from '@/lib/games/teamFormatLimits';
 import { flightForTeam, type TeamPlayer } from '@/lib/games/teamScope';
 import { notify } from '@/lib/notifications/notify';
 import { notifyInvitedToTeam } from '@/lib/notifications/notifyInvitedToTeam';
-import { expectAffected } from '@/lib/supabase/affectedRows';
+import { NoRowsAffectedError, expectAffected } from '@/lib/supabase/affectedRows';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { effectiveRegistrationCap } from '@/lib/wizard/fitsPlayerCount';
 import { textGuardError } from '@/lib/moderation/textGuardError';
@@ -99,6 +99,14 @@ export type AcceptDeclineError =
   | 'db_error';
 
 export type AcceptDeclineResult = { ok: true } | { ok: false; error: AcceptDeclineError };
+
+/**
+ * The answer to a team invitation. `not_pending` (#3192): the request was
+ * decided already, and nothing was written.
+ */
+export type TeamInviteAnswerError = AcceptDeclineError | 'not_pending';
+
+export type TeamInviteAnswerResult = { ok: true } | { ok: false; error: TeamInviteAnswerError };
 
 /**
  * UNIQUE violation (23505), or «duplicate» in the message (mocks, older
@@ -571,7 +579,7 @@ type OwnRequestRow = {
 export async function acceptTeamInviteCore(
   userId: string,
   input: { shortId: string; requestId: string },
-): Promise<AcceptDeclineResult> {
+): Promise<TeamInviteAnswerResult> {
   const { shortId, requestId } = input;
   if (!SHORT_ID_PATTERN.test(shortId)) {
     return { ok: false, error: 'not_found' };
@@ -602,7 +610,7 @@ export async function acceptTeamInviteCore(
     return { ok: false, error: 'not_found' };
   }
   if (req.status === 'rejected' || req.status === 'withdrawn') {
-    return { ok: false, error: 'not_found' };
+    return { ok: false, error: 'not_pending' };
   }
 
   const game = await getGameByShortId(shortId);
@@ -624,8 +632,8 @@ export async function acceptTeamInviteCore(
   // The captain's team number. No row or no number (manual approval, the
   // captain waits for the organiser) → the teammate waits too: approveRequest
   // puts the whole team on one team (#2061).
-  // #2440: the captain's row must be in this game — `team_request_id` is not
-  // bound to the same game in the database.
+  // #2440: the captain's row must be in this game. The database holds a team link to
+  // one game for signed-in users (0280); the service role passes that guard.
   const { data: captainReqRow, error: captainReqError } = await admin
     .from('game_registration_requests')
     .select('user_id')
@@ -662,18 +670,20 @@ export async function acceptTeamInviteCore(
 
   const decidedAt = new Date().toISOString();
   if (req.status === 'pending') {
-    // 0 rows = failure (trap 2): when the captain has no team yet this is the
-    // only write, so a silent no-op would answer ok for nothing.
+    // #3192: only a request that still waits is answered. 0 rows = decided in
+    // the meantime, and then there is no seat either.
     try {
       expectAffected(
         await admin
           .from('game_registration_requests')
           .update({ status: 'approved', decided_at: decidedAt, decided_by_user_id: userId })
           .eq('id', req.id)
+          .eq('status', 'pending')
           .select('id'),
         'acceptTeamInvite',
       );
     } catch (updateErr) {
+      if (updateErr instanceof NoRowsAffectedError) return { ok: false, error: 'not_pending' };
       console.error('[acceptTeamInvite] update failed', updateErr);
       return { ok: false, error: 'db_error' };
     }
@@ -763,7 +773,7 @@ export async function deleteTeamRosterRow(opts: {
 export async function declineTeamInviteCore(
   userId: string,
   input: { shortId: string; requestId: string },
-): Promise<AcceptDeclineResult> {
+): Promise<TeamInviteAnswerResult> {
   const { shortId, requestId } = input;
   if (!SHORT_ID_PATTERN.test(shortId)) {
     return { ok: false, error: 'not_found' };
@@ -786,17 +796,18 @@ export async function declineTeamInviteCore(
   // #2358: only an invitation can be declined. A rejected captain row would
   // leave the teammates under a rejected captain; the captain withdraws with
   // «Trekk meg», or hands the captaincy on first.
-  // A withdrawn row has left already: answering «Nei» again would tell the
-  // captain a second time.
   if (
     !req ||
     req.user_id !== userId ||
-    req.status === 'rejected' ||
-    req.status === 'withdrawn' ||
     req.is_team_captain ||
     !req.team_request_id
   ) {
     return { ok: false, error: 'not_found' };
+  }
+  // A closed row has its answer already: a second «Nei» would tell the captain
+  // a second time.
+  if (req.status === 'rejected' || req.status === 'withdrawn') {
+    return { ok: false, error: 'not_pending' };
   }
 
   const game = await getGameByShortId(shortId);
@@ -839,9 +850,9 @@ export async function declineTeamInviteCore(
     if (removed !== 'ok') return { ok: false, error: 'db_error' };
   }
 
-  // #712: 0 rows means the request was already decided (the captain removed
-  // the member at the same time) → db_error rather than telling the captain of
-  // a withdrawal that was never recorded.
+  // #712, #3192: a closed request is not decided again. 0 rows means it closed
+  // in the meantime (the captain removed the member, say) → not_pending, and
+  // the captain is not told of a no that was never recorded.
   try {
     expectAffected(
       await admin
@@ -852,10 +863,12 @@ export async function declineTeamInviteCore(
           decided_by_user_id: userId,
         })
         .eq('id', req.id)
+        .in('status', ['pending', 'approved'])
         .select('id'),
       'declineTeamInvite',
     );
   } catch (updateErr) {
+    if (updateErr instanceof NoRowsAffectedError) return { ok: false, error: 'not_pending' };
     console.error('[declineTeamInvite] update failed', updateErr);
     return { ok: false, error: 'db_error' };
   }

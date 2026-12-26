@@ -1,97 +1,121 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { withdrawSelf } from '@/lib/games/withdrawSelf';
 import { buildSupabaseMock } from '@/tests/serverActionMocks';
-import { submitWithdraw } from './actions';
 
-// Type C (#3199): a player whose withdrawal is refused because the round has
-// started is told so on the page the refusal lands on, instead of being sent
-// back without a word.
-const ME = '11111111-1111-1111-1111-111111111111';
-const GAME = '33333333-3333-3333-3333-333333333333';
+// Type C (#3192): which of the two sentences about coming back the page shows,
+// and none when it does not know. What decides it is `afterWithdrawal`'s own test.
 
-vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: async () => ME }));
-vi.mock('@/i18n/navigation', () => ({
-  redirect: ({ href }: { href: string }) => {
-    throw new Error(`redirect ${href}`);
-  },
-}));
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-  usePathname: () => '/',
-  notFound: () => {
-    throw new Error('404');
-  },
-}));
-vi.mock('@/lib/games/withdrawSelf', () => ({ withdrawSelf: vi.fn(), undoSelfWithdraw: vi.fn() }));
-vi.mock('@/components/sync/QueueGatedSubmitButton', () => ({
-  QueueGatedSubmitButton: () => <button type="submit" data-testid="withdraw-submit" />,
-}));
-
+const PLAYER = '11111111-1111-4111-8111-111111111111';
+vi.mock('@/lib/auth/userId', () => ({ getProxyVerifiedUserId: async () => PLAYER }));
+vi.mock('@/i18n/navigation', () => ({ redirect: () => {} }));
+vi.mock('./actions', () => ({ submitWithdraw: vi.fn() }));
 let serverMock: ReturnType<typeof buildSupabaseMock>;
 vi.mock('@/lib/supabase/server', () => ({ getServerClient: async () => serverMock }));
-vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => buildSupabaseMock([]) }));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => ({}) }));
+const captainMock = vi.fn();
+vi.mock('@/lib/games/teamCaptaincy', () => ({ captainWithdrawalState: () => captainMock() }));
+vi.mock('@/lib/games/broughtGuests', () => ({
+  readBroughtGuests: async () => ({ ok: true, guests: [] }),
+  guestNamesOf: () => [],
+}));
+const afterMock = vi.fn();
+vi.mock('@/lib/games/afterWithdrawal', () => ({ afterWithdrawal: () => afterMock() }));
+vi.mock('@/components/sync/QueueGatedSubmitButton', () => ({ QueueGatedSubmitButton: () => null }));
+// Async server components, with their own tests; the DOM renderer cannot await
+// them. What the page hands them is checked here.
+const itemsProps = vi.fn();
+vi.mock('./PreStartWithdrawItems', () => ({
+  PreStartWithdrawItems: (props: unknown) => {
+    itemsProps(props);
+    return null;
+  },
+}));
+const noticeProps = vi.fn();
+vi.mock('./CaptainHasTeamNotice', () => ({
+  CaptainHasTeamNotice: (props: unknown) => {
+    noticeProps(props);
+    return null;
+  },
+}));
 
-async function open(status: string, mode: string, error?: string) {
+import TrekkFraPage from './page';
+
+const AGAIN = /kan du melde deg på igjen/;
+const ORGANISER = /må arrangøren legge deg til igjen/;
+const CAPTAIN = { blocked: false, unanswered: 0, marksRequest: true, guestNames: [] };
+
+function game(over: Record<string, unknown> = {}) {
   serverMock = buildSupabaseMock([
     {
       data: {
-        id: GAME,
+        id: 'game-1',
         name: 'Lørdagsrunden',
-        short_id: 'abc',
-        status,
-        game_mode: mode,
-        mode_config: { kind: mode },
+        short_id: 'abc12345',
+        status: 'scheduled',
+        game_mode: 'stableford',
         scheduled_tee_off_at: null,
         tournament_id: null,
         source_game_id: null,
-        courses: null,
+        signups_closed_at: null,
+        signup_deadline: null,
+        courses: { name: 'Byneset' },
+        ...over,
       },
       error: null,
     },
-    { data: { user_id: ME }, error: null },
+    { data: { user_id: PLAYER }, error: null },
   ]);
-  const { default: Page } = await import('./page');
-  return Page({ params: Promise.resolve({ id: GAME }), searchParams: Promise.resolve({ error }) });
 }
 
-describe('/games/[id]/trekk-fra once the round has started', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+const show = async () =>
+  render(await TrekkFraPage({ params: Promise.resolve({ id: 'game-1' }), searchParams: Promise.resolve({}) }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  game();
+});
+
+describe('/games/[id]/trekk-fra before the start', () => {
+  it.each([
+    ['the player can sign up again', null, { requestStays: false, canSignUpAgain: true }, [1, 0]],
+    ['the player cannot', null, { requestStays: true, canSignUpAgain: false }, [0, 1]],
+    ['nobody knows', null, { requestStays: null, canSignUpAgain: null }, [0, 0]],
+    ['a captain', CAPTAIN, null, [0, 1]],
+  ])('%s', async (_label, captain, after, [again, organiser]) => {
+    captainMock.mockResolvedValue(captain);
+    afterMock.mockResolvedValue(after);
+    await show();
+    expect(screen.queryAllByText(AGAIN)).toHaveLength(again);
+    expect(screen.queryAllByText(ORGANISER)).toHaveLength(organiser);
+    expect(itemsProps).toHaveBeenCalledWith({
+      captain,
+      guestNames: [],
+      requestStays: after?.requestStays ?? null,
+    });
+  });
+
+  it('nobody knows whether the player is a captain: no promise of any kind', async () => {
+    captainMock.mockResolvedValue('unread');
+    afterMock.mockResolvedValue({ requestStays: false, canSignUpAgain: true });
+    await show();
+    expect(screen.queryAllByText(AGAIN)).toHaveLength(0);
+    expect(screen.queryAllByText(ORGANISER)).toHaveLength(0);
+    expect(itemsProps).toHaveBeenCalledWith({ captain: null, guestNames: [], requestStays: null });
+    // The server decides.
+    expect(screen.getByTestId('withdraw-form')).toBeInTheDocument();
   });
 
   it.each([
-    ['active', 'mini_cup'],
-    ['finished', 'mini_cup'],
-    ['finished', 'stableford'],
-  ])('refused in a round that is %s (%s): the page says why', async (status, mode) => {
-    render(await open(status, mode, 'game_locked'));
-    expect(screen.getByTestId('withdraw-locked').textContent).toBe(
-      'Spillet er i gang eller ferdig. Du kan ikke trekke deg nå.',
-    );
-  });
-
-  it('without a refusal the player goes to the round, as before', async () => {
-    await expect(open('active', 'mini_cup')).rejects.toThrow(`redirect /games/${GAME}`);
-  });
-
-  it('a player who can withdraw, in a reopened round say, reads no refusal', async () => {
-    render(await open('active', 'stableford', 'game_locked'));
-    expect(screen.getByTestId('withdraw-submit')).toBeTruthy();
-    expect(screen.queryByText('Spillet er i gang eller ferdig. Du kan ikke trekke deg nå.')).toBeNull();
-  });
-
-  // The way from the rule's answer to the page above.
-  it.each([
-    ['game_locked', 'game_locked'],
-    ['db_error', 'withdraw_failed'],
-  ] as const)('the rule answers %s → the player lands here with %s', async (answer, code) => {
-    serverMock = buildSupabaseMock([]);
-    serverMock.auth.getUser.mockResolvedValue({ data: { user: { id: ME } }, error: null });
-    vi.mocked(withdrawSelf).mockResolvedValue({ ok: false, error: answer });
-    const form = new FormData();
-    form.set('gameId', GAME);
-    await expect(submitWithdraw(form)).rejects.toThrow(`redirect /games/${GAME}/trekk-fra?error=${code}`);
-    expect(withdrawSelf).toHaveBeenCalledWith(GAME, ME);
+    ['open signup', {}, {}, true],
+    ['the signup is closed', { signups_closed_at: '2026-01-01T10:00:00Z' }, {}, false],
+    ['the deadline has passed', { signup_deadline: '2026-01-01T10:00:00Z' }, {}, false],
+    ['a draft has no team page', { status: 'draft' }, {}, false],
+    ["the captain's own request is closed", {}, { marksRequest: false }, false],
+  ])('a captain with a team that said yes, %s: points at the team page: %s', async (_label, over, own, canEditTeam) => {
+    game(over);
+    captainMock.mockResolvedValue({ ...CAPTAIN, blocked: true, ...own });
+    await show();
+    expect(noticeProps).toHaveBeenCalledWith({ shortId: 'abc12345', canEditTeam });
+    expect(screen.queryByTestId('withdraw-form')).toBeNull();
   });
 });

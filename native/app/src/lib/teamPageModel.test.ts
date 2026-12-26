@@ -16,6 +16,7 @@ const member = (id: string, status: AppTeamPageMember['status'], isGuest = false
   displayName: id,
   status,
   isGuest,
+  ...(status === 'approved' ? { hasSeat: true as const } : {}),
 });
 
 /** Tegningens lag: du er kaptein, Ola har sagt ja, Kari venter, Per takket nei. */
@@ -89,6 +90,8 @@ describe('«•••»', () => {
     ['venter på svar', member('Kari', 'pending'), ['resend', 'remove']],
     ['med på laget', member('Ola', 'approved'), ['transfer', 'remove']],
     ['en gjest kan ikke bli kaptein (0228)', member('Gjest', 'approved', true), ['remove']],
+    ['sagt ja, men venter på arrangøren og har ikke plass', { ...member('Ola', 'approved'), hasSeat: undefined }, ['remove']],
+    ['satt på laget av arrangøren: ingen meny', { ...member('Ola', 'approved'), seatOnly: true as const }, []],
     ['takket nei: ingen meny, «Bytt med en venn» i stedet', member('Per', 'rejected'), []],
     ['trakk seg', member('Per', 'withdrawn'), []],
   ])('%s', (_label, value, actions) => {
@@ -125,11 +128,23 @@ describe('oppstillingen', () => {
   });
 });
 
+const turnedDownTeam = team({
+  myStatus: 'rejected',
+  captain: { requestId: 'r-meg', userId: 'u-meg', displayName: 'Martin Berg', status: 'rejected' },
+  members: [],
+});
+
+it('#3192: et lag arrangøren har avslått, har ingen ledige plasser', () => {
+  expect(freeSlotCount(turnedDownTeam)).toBe(0);
+  expect(teamLineup(turnedDownTeam).map((e) => e.kind)).toEqual(['person']);
+});
+
 describe('hvem kan endre laget', () => {
   it.each([
     ['kapteinen', team(), true],
     ['kapteinen etter at påmeldingen er stengt', team({ game: { ...team().game, signupsClosed: true } }), false],
     ['medspilleren', team({ kind: 'member' }), false],
+    ['kapteinen arrangøren har avslått (#3192)', turnedDownTeam, false],
   ])('%s', (_label, value, can) => {
     expect(canEditTeam(value)).toBe(can);
   });
