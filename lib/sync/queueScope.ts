@@ -97,8 +97,9 @@ export function isBlockingItem(
  *   for good. Once the card is locked, the drain settles it as a confirmed lock
  *   (#2211), and the banner explains it.
  *
- * The gate drains the queue before it reads, so a refused item has always had
- * one more try first. `isBlockingItem` keeps its own rule: «Lever scorekort»
+ * The gate drains the queue before it reads, so a refused item has had one
+ * more try first. That try may have met no network, and the refusal still
+ * stands then (`lastErrorAfter`). `isBlockingItem` keeps its own rule: «Lever scorekort»
  * still waits for every item that is not quarantined.
  */
 export function canStillReachServer(item: QueueItemBase): boolean {
