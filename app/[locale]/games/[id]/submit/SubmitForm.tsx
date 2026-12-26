@@ -8,7 +8,7 @@ import { localDb, type QueueItemBase } from '@/lib/sync/db';
 import { isBlockingDelivery, isBlockingItem } from '@/lib/sync/queueScope';
 import { drainQueue, getLastDrainAt } from '@/lib/sync/syncWorker';
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { Button } from '@/components/ui/Button';
+import { Button, LinkButton } from '@/components/ui/Button';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { SearchField } from '@/components/ui/SearchField';
 import { PICKER_VISIBLE_ROWS, pickerRows } from '@/lib/league/pickerRows';
@@ -292,17 +292,14 @@ export function SubmitForm({
           <p>{missingChoices.text}</p>
           <p className="text-muted">{tChoices('undo')}</p>
         </div>
-        <Button
-          type="button"
+        <LinkButton
+          href={`/games/${missingChoices.gameId}/holes/${missingChoices.firstHole}`}
           size="large"
           className="w-full shrink-0"
-          onClick={() => {
-            setAsking(false);
-            router.push(`/games/${missingChoices.gameId}/holes/${missingChoices.firstHole}`);
-          }}
+          onClick={() => setAsking(false)}
         >
           {tChoices('goToHole', { hole: missingChoices.firstHole })}
-        </Button>
+        </LinkButton>
         <Button
           type="button"
           size="large"
