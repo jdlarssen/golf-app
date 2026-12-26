@@ -236,11 +236,14 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
   // Det serveren hadde da steget ble lest eller lagret. Er steget likt, er det urørt.
   const server = useRef<ReturnType<typeof serverKeys>>({ plan: null, awards: awardsKey([]) });
 
+  // Det som er sendt uten et godt svar. Serveren kan ha det, og da er det ikke en annens endring.
+  const unsure = useRef<{ plan: string[]; awards: string[] }>({ plan: [], awards: [] });
+
   /** Tar inn det serveren har, i stegene som er urørt. `changed` tas inn uansett. */
   const takeIn = useCallback((view: AppCupSetupView, changed?: 'plan' | 'awards') => {
     const next = serverKeys(view);
     const was = server.current;
-    if (changed === 'plan' || shown.current.plan === (was.plan ?? planKey(NEW_PLAN))) {
+    if (changed === 'plan' || (unsure.current.plan.length === 0 && shown.current.plan === (was.plan ?? planKey(NEW_PLAN)))) {
       if (view.plan) {
         setCourseId(view.plan.courseId);
         setTeeBoxId(view.plan.teeBoxId);
@@ -253,7 +256,7 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
       }
       server.current = { ...server.current, plan: next.plan };
     }
-    if (changed === 'awards' || shown.current.awards === was.awards) {
+    if (changed === 'awards' || (unsure.current.awards.length === 0 && shown.current.awards === was.awards)) {
       if (shown.current.awards !== next.awards) setAwards(view.sideAwards.map(toRow));
       server.current = { ...server.current, awards: next.awards };
     }
@@ -278,19 +281,23 @@ export function CreateCup({ route, navigation }: ScreenProps<'CreateCup'>) {
   /** Lagrer ett steg. Gir setningen som stopper det, eller `null`. Et urørt steg sendes ikke. */
   const saveStep = async (id: string, part: 'plan' | 'awards'): Promise<string | null> => {
     // Banen kan være slettet etter at planen ble lagret. Da er det serveren som sier det.
-    if (now[part] === server.current[part] && (part === 'awards' || (courseId && teeBoxId))) return null;
+    const sent = unsure.current[part];
+    if (sent.length === 0 && now[part] === server.current[part] && (part === 'awards' || (courseId && teeBoxId))) return null;
     const failureText = part === 'plan' ? planFailureText : awardFailureText;
     // Serveren skriver over hele steget, så det leses rett før.
     latest.begin();
     const read = await fetchCupSetup(id);
     if (!read.ok) return failureText(read.reason);
     const theirs = serverKeys(read.view)[part];
-    if (theirs !== server.current[part] && theirs !== now[part]) {
+    if (theirs !== server.current[part] && theirs !== now[part] && !sent.some((key) => key === theirs)) {
       takeIn(read.view, part);
+      unsure.current[part] = [];
       return formatMessage(SETUP_APP_TEXT.changed, { button: awardsOnly ? SETUP_APP_TEXT.save : SETUP_APP_TEXT.next });
     }
+    unsure.current[part] = [...sent, now[part]];
     const result = part === 'plan' ? await saveCupPlan(id, plan) : await saveCupSideAwards(id, awards.map(toAward));
     if (!result.ok) return failureText(result.reason);
+    unsure.current[part] = [];
     server.current = { ...server.current, [part]: now[part] };
     return null;
   };
