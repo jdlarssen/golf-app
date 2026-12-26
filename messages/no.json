@@ -586,6 +586,8 @@
       "confirmParagraph": "Du er i ferd med å slette <strong>{displayName}</strong> permanent. Handlingen kan ikke angres.",
       "deleteButton": "Slett kontoen min for alltid",
       "deletePending": "Sletter …",
+      "unsent": "{count, plural, one {# slag er ikke sendt og blir borte hvis du sletter nå.} other {# slag er ikke sendt og blir borte hvis du sletter nå.}}",
+      "deleteAnyway": "Slett likevel",
       "cancelButton": "Avbryt",
       "errors": {
         "active_games": "Du arrangerer fortsatt noe som ikke er avsluttet. Avslutt det, så kan du slette kontoen.",

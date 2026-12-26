@@ -1,12 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   detectOwnerChange,
-  drainBeforeDeletion,
+  settleWithin,
   ensureLocalDataOwner,
   finishAccountDeletion,
   OwnerWipeFailedError,
   prepareLogout,
-  unsentAtLogout,
+  unsentAfterDrain,
 } from './localDataCleanup';
 
 /**
@@ -307,16 +307,10 @@ describe('finishAccountDeletion — #1959 owner mismatch', () => {
   });
 });
 
-describe('drainBeforeDeletion', () => {
-  it("stamp names someone else → never drains (their rows, this session)", async () => {
-    const drain = vi.fn(async () => {});
-    await drainBeforeDeletion(drain, 4_000, () => false);
-    expect(drain).not.toHaveBeenCalled();
-  });
-
+describe('settleWithin', () => {
   it('waits for a drain that finishes in time', async () => {
     const drain = vi.fn(async () => {});
-    await expect(drainBeforeDeletion(drain, 4_000)).resolves.toBeUndefined();
+    await expect(settleWithin(drain, 4_000)).resolves.toBeUndefined();
     expect(drain).toHaveBeenCalledTimes(1);
   });
 
@@ -324,7 +318,7 @@ describe('drainBeforeDeletion', () => {
     const drain = vi.fn(async () => {
       throw new Error('offline');
     });
-    await expect(drainBeforeDeletion(drain, 4_000)).resolves.toBeUndefined();
+    await expect(settleWithin(drain, 4_000)).resolves.toBeUndefined();
   });
 
   it('resolves at the timeout when the drain hangs', async () => {
@@ -332,7 +326,7 @@ describe('drainBeforeDeletion', () => {
     try {
       const drain = vi.fn(() => new Promise<void>(() => {}));
       let settled = false;
-      const pending = drainBeforeDeletion(drain, 4_000).then(() => {
+      const pending = settleWithin(drain, 4_000).then(() => {
         settled = true;
       });
       await vi.advanceTimersByTimeAsync(3_999);
@@ -349,12 +343,12 @@ describe('drainBeforeDeletion', () => {
 // #2459: the new-game wizard's local drafts hold other people's ids and e-mail
 // addresses, so every hygiene exit wipes them. They are not sync queue: no
 // pending count and no owner stamp may keep them.
-describe('unsentAtLogout', () => {
-  const run = (over: Partial<Parameters<typeof unsentAtLogout>[0]> = {}) => {
+describe('unsentAfterDrain', () => {
+  const run = (over: Partial<Parameters<typeof unsentAfterDrain>[0]> = {}) => {
     const counts = [2, 2];
     const drain = vi.fn(async () => {});
     const deps = { pendingCount: async () => counts.shift() ?? 0, drain, ownerMatches: async () => true, timeoutMs: 20, ...over };
-    return { drain: deps.drain, answer: unsentAtLogout(deps) };
+    return { drain: deps.drain, answer: unsentAfterDrain(deps) };
   };
 
   it('sends first, and answers with what is left', async () => {

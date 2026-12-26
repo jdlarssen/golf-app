@@ -1,6 +1,8 @@
 import { Component, type ReactNode } from 'react';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import messages from '@/messages/no.json';
 
 // Mocks before the component import. The cleanup module is imported lazily by
 // the component; vi.mock covers dynamic imports too.
@@ -9,8 +11,9 @@ const deleteOwnAccount = vi.fn();
 const replace = vi.fn((href: string) => {
   calls.push(`replace:${href}`);
 });
-const drainBeforeDeletionBrowser = vi.fn(async () => {
+const unsentAfterDrainBrowser = vi.fn(async () => {
   calls.push('drain');
+  return 0;
 });
 const finishAccountDeletionBrowser = vi.fn(async () => {
   calls.push('cleanup');
@@ -24,7 +27,7 @@ vi.mock('@/i18n/navigation', () => ({
   useRouter: () => ({ replace }),
 }));
 vi.mock('@/lib/sync/localDataCleanup', () => ({
-  drainBeforeDeletionBrowser: () => drainBeforeDeletionBrowser(),
+  unsentAfterDrainBrowser: () => unsentAfterDrainBrowser(),
   finishAccountDeletionBrowser: () => finishAccountDeletionBrowser(),
 }));
 
@@ -48,9 +51,11 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 
 function renderForm() {
   return render(
-    <Boundary>
-      <DeleteAccountForm label="Slett kontoen min for alltid" pendingLabel="Sletter …" />
-    </Boundary>,
+    <NextIntlClientProvider locale="no" messages={messages}>
+      <Boundary>
+        <DeleteAccountForm label="Slett kontoen min for alltid" pendingLabel="Sletter …" />
+      </Boundary>
+    </NextIntlClientProvider>,
   );
 }
 
@@ -82,6 +87,22 @@ describe('DeleteAccountForm', () => {
       'replace:/login?melding=konto_slettet',
     ]);
     expect(finishAccountDeletionBrowser).toHaveBeenCalledTimes(1);
+  });
+
+  it('strokes that could not be sent: says how many, and deletes only on the next tap', async () => {
+    unsentAfterDrainBrowser.mockResolvedValueOnce(6);
+    deleteOwnAccount.mockResolvedValue({ ok: true });
+    renderForm();
+    submit();
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '6 slag er ikke sendt og blir borte hvis du sletter nå.',
+    );
+    expect(deleteOwnAccount).not.toHaveBeenCalled();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Slett likevel' }));
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    // The question was answered: it is not asked again.
+    expect(unsentAfterDrainBrowser).toHaveBeenCalledTimes(1);
   });
 
   // Defensive: Next rejects the action promise on a server redirect (covered by
@@ -118,7 +139,7 @@ describe('DeleteAccountForm', () => {
   // Audit 20.11: the local steps never decide the outcome.
   it('drain throws → the delete still runs, then wipe, then login', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    drainBeforeDeletionBrowser.mockImplementationOnce(async () => {
+    unsentAfterDrainBrowser.mockImplementationOnce(async () => {
       calls.push('drain');
       throw new Error('local store unavailable');
     });
@@ -154,7 +175,7 @@ describe('DeleteAccountForm', () => {
 
   it('drain throws and the delete is refused → a second tap runs the action again', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    drainBeforeDeletionBrowser.mockImplementation(async () => {
+    unsentAfterDrainBrowser.mockImplementation(async () => {
       throw new Error('local store unavailable');
     });
     deleteOwnAccount.mockImplementation(async () => {
@@ -169,8 +190,9 @@ describe('DeleteAccountForm', () => {
     await waitFor(() => expect(calls).toEqual(['delete', 'delete']));
     await act(async () => {});
     expect(replace).not.toHaveBeenCalled();
-    drainBeforeDeletionBrowser.mockImplementation(async () => {
+    unsentAfterDrainBrowser.mockImplementation(async () => {
       calls.push('drain');
+      return 0;
     });
     errorSpy.mockRestore();
   });

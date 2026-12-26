@@ -33,6 +33,7 @@ import {
   deleteBlockWebLink,
   describeDeleteBlock,
   describeDeleteFailure,
+  unsentLostWarning,
   type AccountDeleteFailure,
   type DeleteBlockReason,
 } from './accountCopy';
@@ -86,6 +87,7 @@ const TEXT_ROWS: [WebKey, string][] = [
   ['keptBullet', ACCOUNT_TEXT.keptBullet],
   ['deleteButton', ACCOUNT_TEXT.deleteButton],
   ['deletePending', ACCOUNT_TEXT.deletePending],
+  ['deleteAnyway', ACCOUNT_TEXT.unsentConfirm],
   ['cancelButton', ACCOUNT_TEXT.cancelButton],
 ];
 
@@ -236,12 +238,18 @@ describe('deleteBlockWebLink', () => {
 });
 
 describe('regnskapet mot webben (#1904)', () => {
+  it.each([1, 6])('spør med webbens ord om %s slag som ikke er sendt', (count) => {
+    expect(web.unsent).toContain(`{${unsentLostWarning(count).replace(String(count), '#')}}`);
+  });
+
   it('hver streng under profile.deleteAccount er speilet eller står på WEB_ONLY', () => {
     const accounted = new Set<string>([
       ...TEXT_ROWS.map(([webKey]) => webKey),
       ...WEB_BULLET_KEYS,
       // Dekket av sammensettings-testen over.
       'confirmParagraph',
+      // Dekket av testen under.
+      'unsent',
       ...Object.values(BLOCK_REASON_MAP),
       ...Object.keys(WEB_ONLY),
     ]);

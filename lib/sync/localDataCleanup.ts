@@ -199,20 +199,10 @@ export async function finishAccountDeletion(deps: {
   return outcome;
 }
 
-/**
- * Best-effort delivery of offline strokes before the account is deleted
- * (#1987). Never throws and never outlasts `timeoutMs` — its outcome must not
- * decide whether the deletion runs.
- */
-export async function drainBeforeDeletion(
-  drain: () => Promise<unknown>,
-  timeoutMs: number,
-  ownerMatches?: () => boolean,
-): Promise<void> {
-  // #1959: someone else's rows would be pushed under this session.
-  if (ownerMatches && !ownerMatches()) return;
+/** Waits for `work`, but never throws and never outlasts `timeoutMs` (#1987): sending must not decide whether the player gets out. */
+export async function settleWithin(work: () => Promise<unknown>, timeoutMs: number): Promise<void> {
   const run = Promise.resolve()
-    .then(drain)
+    .then(work)
     .then(
       () => {},
       () => {},
@@ -226,12 +216,12 @@ export async function drainBeforeDeletion(
 }
 
 /**
- * How many strokes «Logg ut» would leave on the phone: sends first, then
- * counts. Counted before anything that can hang, so a dead network still gives
- * the number. Zero when the storage does not answer: a logout is never stopped
- * by a phone that cannot count, nor by somebody else's rows (#1959).
+ * How many strokes a logout would leave behind, or a deletion would lose: sends
+ * first, then counts. Counted before anything that can hang, so a dead network
+ * still gives the number. Zero when the storage does not answer: nobody is
+ * stopped by a phone that cannot count, nor by somebody else's rows (#1959).
  */
-export async function unsentAtLogout(deps: {
+export async function unsentAfterDrain(deps: {
   pendingCount: () => Promise<number>;
   drain: () => Promise<unknown>;
   ownerMatches: () => Promise<boolean>;
@@ -248,7 +238,7 @@ export async function unsentAtLogout(deps: {
     await deps.drain();
     left = await deps.pendingCount();
   };
-  await drainBeforeDeletion(run, deps.timeoutMs);
+  await settleWithin(run, deps.timeoutMs);
   return left;
 }
 
@@ -319,9 +309,9 @@ async function runOwnerGuardBrowser(): Promise<OwnerChange | 'no_session'> {
   });
 }
 
-/** Called by `LogoutForm` first of all, before anything is cleaned up: the player may still stay. */
-export async function unsentAtLogoutBrowser(): Promise<number> {
-  return unsentAtLogout({
+/** Called by `LogoutForm` and `DeleteAccountForm` first of all, before anything is cleaned up: the player may still stay. */
+export async function unsentAfterDrainBrowser(): Promise<number> {
+  return unsentAfterDrain({
     pendingCount: pendingQueueCount,
     drain: async () => (await import('./syncWorker')).drainQueue(),
     ownerMatches: ownerMatchesSessionBrowser,
@@ -363,24 +353,6 @@ export async function prepareLogoutBrowser(
     setTimeout(() => resolve('kept'), LOGOUT_DRAIN_TIMEOUT_MS);
   });
   return Promise.race([run, timeout]);
-}
-
-/**
- * Account-deletion path, step 1 — called by `DeleteAccountForm` BEFORE the
- * delete action: gives offline strokes one bounded chance to reach the server
- * (same budget as logout).
- */
-export async function drainBeforeDeletionBrowser(): Promise<void> {
-  if (typeof window === 'undefined') return;
-  const matches = await ownerMatchesSessionBrowser();
-  await drainBeforeDeletion(
-    async () => {
-      const { drainQueue } = await import('./syncWorker');
-      return drainQueue();
-    },
-    LOGOUT_DRAIN_TIMEOUT_MS,
-    () => matches,
-  );
 }
 
 /**
