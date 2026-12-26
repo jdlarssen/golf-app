@@ -18,6 +18,7 @@ const TOKEN = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
 function inviteRow(
   status: string,
   teeBox: { name: string } | null = { name: 'Gul' },
+  links: object = { tournament_id: null, is_round_card: false, source_game_id: null },
 ) {
   return {
     data: {
@@ -33,6 +34,7 @@ function inviteRow(
         status,
         courses: { name: 'Bogstad' },
         tee_box: teeBox,
+        ...links,
       },
     },
     error: null,
@@ -61,6 +63,31 @@ describe('getInviteLoginContext — roster lock (#2212)', () => {
     } else {
       expect(ctx).toBeNull();
     }
+  });
+});
+
+// #3174: the players of a cup round are set in the cup, so logging in gives no place.
+describe('getInviteLoginContext: a round that cup matches read', () => {
+  const CUP = { tournament_id: 'cup', is_round_card: false, source_game_id: null };
+  it.each([
+    ['a round that matches read', CUP, { data: [{ id: 'match' }], error: null }, false],
+    ['the scorecard of a group', { ...CUP, is_round_card: true }, { data: [], error: null }, false],
+    ['a match on another round', { ...CUP, source_game_id: 'round' }, { data: [], error: null }, false],
+    ['an ordinary cup match', CUP, { data: [], error: null }, true],
+    ['an ordinary game', { ...CUP, tournament_id: null }, { data: [], error: null }, true],
+    ['a cup game whose matches could not be read', CUP, { data: null, error: { message: 'down' } }, false],
+  ])('%s', async (_what, links, matches, shown) => {
+    adminMock = buildSupabaseMock([inviteRow('scheduled', null, links), matches]);
+    const { getInviteLoginContext } = await import('./getInviteLoginContext');
+    expect((await getInviteLoginContext(TOKEN)) !== null).toBe(shown);
+  });
+
+  it('asks for what the rule reads', async () => {
+    adminMock = buildSupabaseMock([inviteRow('scheduled')]);
+    const { getInviteLoginContext } = await import('./getInviteLoginContext');
+    await getInviteLoginContext(TOKEN);
+    const select = adminMock.__fromCalls.find((c) => c.method === 'select')?.args[0];
+    for (const column of ['tournament_id', 'is_round_card', 'source_game_id']) expect(select).toContain(column);
   });
 });
 
