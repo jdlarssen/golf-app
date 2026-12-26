@@ -1,0 +1,241 @@
+# The app in an Android emulator, against the database of the run (#3044).
+#
+# This file lives on claude/uten-visning-app-prove only. It never goes to main, and
+# no pull request waits for it. It names no secret: the database is started on this
+# machine, and its people, passwords and keys are gone with the machine.
+#
+# Two jobs, so a red build of the app still tells what the rest of the rig does:
+#   apk   the debug app for x86_64. The JavaScript is not in it (Metro serves that),
+#         so it is built again only when a native part changes.
+#   hjem  database, web server, Metro and emulator, and then the proofs.
+#
+# The phone reaches this machine at 10.0.2.2. No other address may be used: the
+# step «Addresses» and e2e/proof/app/lib.mjs both stop on one.
+name: App i emulator
+
+on:
+  push:
+    branches: [claude/uten-visning-app-prove]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-prove
+  cancel-in-progress: true
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+  NEXT_TELEMETRY_DISABLED: '1'
+  APK: native/app/android/app/build/outputs/apk/debug/app-debug.apk
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # The number is for changes to the build steps below.
+      - name: Look for a finished app
+        id: apk
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.APK }}
+          key: app-prove-apk-1-${{ hashFiles('native/app/package-lock.json', 'native/app/app.json', 'native/app/app.config.ts', 'native/app/modules/**', 'native/app/assets/**', 'native/app/scripts/with*.js') }}
+
+      - uses: actions/setup-node@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: native/app/package-lock.json
+
+      - name: Install the app's packages
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: native/app
+        run: npm ci
+
+      # Gradle may not fetch these itself (scripts/withNoSdkDownload.js). With no
+      # answer to give, sdkmanager skips a package whose licence is not accepted
+      # on the runner already, and the check after it stops the job.
+      - name: Android packages for the build
+        if: steps.apk.outputs.cache-hit != 'true'
+        run: |
+          ls "$ANDROID_HOME/licenses"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006" "cmake;3.22.1" < /dev/null | grep -v '%' || true
+          for dir in ndk/27.1.12297006 cmake/3.22.1 platforms/android-36 build-tools/36.0.0; do
+            test -d "$ANDROID_HOME/$dir" || { echo "::error::$dir is missing. A licence may be missing."; exit 1; }
+          done
+
+      - name: Generate the Android project
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: native/app
+        run: |
+          npx expo prebuild --platform android --no-install
+          grep -q 'usesCleartextTraffic="true"' android/app/src/debug/AndroidManifest.xml
+
+      - name: Build the app
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: native/app/android
+        run: ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64 -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g" --no-daemon --console=plain
+
+      - name: The app is there
+        run: ls -l "$APK"
+
+  hjem:
+    needs: apk
+    # Also when the build is red: database, web server, Metro and emulator are worth knowing about.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      LOGS: ${{ github.workspace }}/test-results/app/logger
+      # avdmanager and emulator look in different places when this is not set.
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/local-supabase
+        timeout-minutes: 10
+        with:
+          github-token: ${{ github.token }}
+          exclude: studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            native/app/package-lock.json
+
+      - name: Install packages
+        run: |
+          mkdir -p "$LOGS"
+          npm ci
+          cd native/app && npm ci
+
+      # Same as the e2e job in ci.yml, plus the addresses the phone uses.
+      - name: Addresses
+        run: |
+          supabase status -o env \
+            --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
+            --override-name auth.anon_key=NEXT_PUBLIC_SUPABASE_ANON_KEY \
+            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+            > "$RUNNER_TEMP/supabase.env" || echo "::warning::supabase status exited with $?"
+          for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY SUPABASE_SERVICE_ROLE_KEY; do
+            value=$(sed -n "s/^$name=//p" "$RUNNER_TEMP/supabase.env" | head -n 1 | tr -d "\"'")
+            if [ -z "$value" ]; then echo "::error::supabase status gave no $name"; exit 1; fi
+            if [ "$name" = NEXT_PUBLIC_SUPABASE_URL ]; then
+              test "$value" = http://127.0.0.1:54321 || { echo "::error::the database is not on this machine"; exit 1; }
+            else
+              echo "::add-mask::$value"
+            fi
+            echo "$name=$value" >> "$GITHUB_ENV"
+            if [ "$name" = NEXT_PUBLIC_SUPABASE_ANON_KEY ]; then echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=$value" >> "$GITHUB_ENV"; fi
+          done
+          {
+            echo "EXPO_PUBLIC_SUPABASE_URL=http://10.0.2.2:54321"
+            echo "EXPO_PUBLIC_WEB_BASE_URL=http://10.0.2.2:3000"
+            echo "BASE=http://localhost:3000"
+            echo "E2E_ADMIN_EMAIL=e2e-admin@example.test"
+            echo "E2E_PLAYER_EMAIL=e2e-player@example.test"
+          } >> "$GITHUB_ENV"
+
+      - name: People and courses
+        run: |
+          node .github/scripts/seed-e2e.mjs
+          node e2e/proof/seed.mjs
+
+      # The same switches as playwright.config.ts gives the web server.
+      - name: Build the website
+        env:
+          NEXT_PUBLIC_ALLOW_SELF_REGISTRATION: 'true'
+          NEXT_PUBLIC_PASSKEYS: 'on'
+        run: npm run build
+
+      - name: Start the website
+        env:
+          NEXT_PUBLIC_ALLOW_SELF_REGISTRATION: 'true'
+          NEXT_PUBLIC_PASSKEYS: 'on'
+          RESEND_STUB_SEND: 'true'
+          SELFREG_RATE_LIMIT_DISABLED: 'true'
+        run: |
+          nohup npx next start -p 3000 > "$LOGS/nettside.txt" 2>&1 &
+          for _ in $(seq 60); do curl -sf http://localhost:3000/api/health > /dev/null && exit 0; sleep 1; done
+          echo "::error::the website did not answer"; exit 1
+
+      # dev=false is how the phone asks too (see the preferences in lib.mjs): no
+      # developer messages on top of the screen.
+      - name: Start Metro and make the JavaScript once
+        run: |
+          (cd native/app && CI=1 nohup npx expo start --port 8081 --offline > "$LOGS/metro.txt" 2>&1 &)
+          for _ in $(seq 60); do curl -sf http://localhost:8081/status > /dev/null && break; sleep 1; done
+          code=$(curl -s -o "$RUNNER_TEMP/app.js" -w '%{http_code}' --max-time 600 \
+            'http://localhost:8081/.expo/.virtual-metro-entry.bundle?platform=android&dev=false&minify=false&app=no.tornygolf.dev&modulesOnly=false&runModule=true&transform.engine=hermes&transform.routerRoot=app&unstable_transformProfile=hermes-stable')
+          echo "answer $code, $(wc -c < "$RUNNER_TEMP/app.js") bytes"
+          if [ "$code" != 200 ]; then head -c 1500 "$RUNNER_TEMP/app.js"; exit 1; fi
+          test "$(grep -c 'http://10.0.2.2:54321' "$RUNNER_TEMP/app.js")" -gt 0 || { echo "::error::the app does not point at the database of the run"; exit 1; }
+
+      # docs.github.com: hardware acceleration for the emulator on Linux runners.
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sleep 2
+          ls -l /dev/kvm
+
+      - name: Android packages for the emulator
+        run: |
+          df -h / | tail -1
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "system-images;android-34;default;x86_64" < /dev/null | grep -v '%' || true
+          for file in emulator/emulator system-images/android-34/default/x86_64/system.img platform-tools/adb; do
+            test -f "$ANDROID_HOME/$file" || { echo "::error::$file is missing. A licence may be missing."; exit 1; }
+          done
+
+      - name: Start the emulator
+        run: |
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name prove --package "system-images;android-34;default;x86_64" --device pixel_6
+          { echo hw.keyboard=yes; echo hw.ramSize=3072; echo hw.cpu.ncore=4; echo disk.dataPartition.size=4G; } >> "$ANDROID_AVD_HOME/prove.avd/config.ini"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd prove -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -camera-back none -gpu swiftshader_indirect > "$LOGS/emulator.txt" 2>&1 &
+          for _ in $(seq 150); do
+            [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] && exit 0
+            sleep 2
+          done
+          tail -20 "$LOGS/emulator.txt"; echo "::error::the emulator did not start"; exit 1
+
+      - name: Fetch the app
+        id: apk
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.APK }}
+          key: app-prove-apk-1-${{ hashFiles('native/app/package-lock.json', 'native/app/app.json', 'native/app/app.config.ts', 'native/app/modules/**', 'native/app/assets/**', 'native/app/scripts/with*.js') }}
+          fail-on-cache-miss: true
+
+      - name: Install the app on the phone
+        run: |
+          "$ANDROID_HOME/platform-tools/adb" install -r "$APK"
+
+      - name: 'Proof: Home'
+        env:
+          OUT: test-results/app/hjem
+        run: node e2e/proof/app/hjem.mjs
+
+      # Keys and sign-ins are worth nothing outside this machine. They are taken out all the same.
+      - name: Clean the logs
+        if: ${{ !cancelled() }}
+        run: |
+          "$ANDROID_HOME/platform-tools/adb" logcat -d -s ReactNativeJS:V ReactNative:W AndroidRuntime:E > "$LOGS/telefon.txt" 2> /dev/null || true
+          sed -i -E 's/eyJ[A-Za-z0-9._-]+/<token>/g; s/sb_(publishable|secret)_[A-Za-z0-9_-]+/<key>/g' "$LOGS"/*.txt || true
+
+      - name: Upload pictures and logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-prove
+          path: test-results/app/
+          retention-days: 7
+          if-no-files-found: warn
