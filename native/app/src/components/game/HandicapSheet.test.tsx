@@ -283,3 +283,31 @@ describe('HandicapSheet — linjalen står stille mens lagringen pågår', () =>
     expect(screen.getByTestId('hcp-sheet-number')).toHaveTextContent('13,8');
   });
 });
+
+it('linjalen spilleren drar, står når det lagrede tallet endres et annet sted, og en urørt følger med', async () => {
+  const sheet = (stored: number) => (
+    <HandicapSheet open stored={stored} updatedAt={UPDATED} onSave={jest.fn()} onSaved={jest.fn()} onCancel={jest.fn()} />
+  );
+  const { rerender } = await render(sheet(14.2));
+  const ruler = () => screen.getByTestId('hcp-ruler-scroll', { includeHiddenElements: true });
+  await fireEvent(screen.getByTestId('hcp-ruler'), 'layout', { nativeEvent: { layout: { width: 300 } } });
+  await rerender(sheet(12));
+  expect(screen.getByTestId('hcp-sheet-number')).toHaveTextContent('12,0');
+  await fireEvent(screen.getByTestId('hcp-ruler'), 'layout', { nativeEvent: { layout: { width: 300 } } });
+  await step('increment', 3);
+  const dragged = ruler();
+  await rerender(sheet(20));
+  expect(ruler()).toBe(dragged);
+  expect(screen.getByTestId('hcp-sheet-number')).toHaveTextContent('12,3');
+});
+
+it('dratt tilbake til det lagrede tallet: arket følger serveren igjen', async () => {
+  const sheet = (stored: number) => (
+    <HandicapSheet open stored={stored} updatedAt={UPDATED} onSave={jest.fn()} onSaved={jest.fn()} onCancel={jest.fn()} />
+  );
+  const { rerender } = await render(sheet(12.4));
+  await step('increment', 3);
+  await step('decrement', 3);
+  await rerender(sheet(11.9));
+  expect(save()).toHaveTextContent('Lagre 11,9');
+});
