@@ -82,7 +82,7 @@ import { DelIcon, HakeIcon } from '../components/icons/Icons';
 import { SyncBanner } from '../components/sync/SyncBanner';
 import type { BundlePlayer } from '../data/gameBundle';
 import type { TeamNames } from '../../../../lib/games/teamNames';
-import { fetchOwnProfile, saveHandicap, type OwnProfile } from '../data/profile';
+import { fetchOwnProfile, readBeforeSave, saveHandicap, type OwnProfile } from '../data/profile';
 import { confirmParticipation } from '../data/rosterActions';
 import { displayName } from '../lib/display';
 import { MODERATION_TEXT } from '../lib/moderationCopy';
@@ -486,13 +486,13 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
     let result: Awaited<ReturnType<typeof saveHandicap>>;
     try {
       // Ruta skriver hele raden, så den leses rett før.
-      const fresh = await fetchOwnProfile(userId);
-      if (fresh.hcpIndex !== hcpCard.hcp) {
+      const read = await readBeforeSave(userId);
+      if (read.ok && read.profile.hcpIndex !== hcpCard.hcp) {
         // Endret et annet sted. Vis tallet, og la spilleren svare på det.
-        setProfile(fresh);
+        setProfile(read.profile);
         return;
       }
-      result = await saveHandicap(fresh, hcpCard.hcp);
+      result = read.ok ? await saveHandicap(read.profile, hcpCard.hcp) : read;
     } catch {
       result = { ok: false, reason: 'network' };
     } finally {
@@ -518,13 +518,14 @@ export function GameHome({ route, navigation }: ScreenProps<'GameHome'>) {
   /** Arket endrer bare tallet. Resten av raden sendes slik den står nå. */
   const saveSheet = async (signed: number) => {
     try {
-      const fresh = await fetchOwnProfile(userId);
+      const read = await readBeforeSave(userId);
+      if (!read.ok) return read;
       // Urørt her og endret et annet sted: vis tallet, som «Ja, stemmer».
-      if (signed === sheetProfile?.hcpIndex && signed !== fresh.hcpIndex) {
-        takeProfile(fresh);
+      if (signed === sheetProfile?.hcpIndex && signed !== read.profile.hcpIndex) {
+        takeProfile(read.profile);
         return null;
       }
-      return await saveHandicap(fresh, signed);
+      return await saveHandicap(read.profile, signed);
     } catch {
       return { ok: false as const, reason: 'network' as const };
     }
