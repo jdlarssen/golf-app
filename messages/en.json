@@ -2949,10 +2949,12 @@
     },
     "finishGaps": {
       "holesFilled": "{filled} of {total} holes entered",
-      "holesLeft": "There may be strokes on their phones. Ask them to open Tørny with a connection first.",
+      "holesLeft": "The strokes may be on a phone that's offline. Ask whoever entered them to open Tørny while online first.",
       "leagueMissing": "{count, plural, one {{names} hasn't submitted a card, so the round won't count for {names} in the league.} other {{names} haven't submitted a card, so the round won't count for them in the league.}}",
-      "leagueTooFewToo": "Then the round won't count for {names} either. A league round needs at least two submitted cards.",
-      "leagueTooFew": "The round won't count for {names} in the league. A league round needs at least two submitted cards."
+      "leagueTooFewToo": "It won't count for {names} either, because a league round needs at least two submitted cards.",
+      "leagueTooFew": "The round won't count for {names} in the league. A league round needs at least two submitted cards.",
+      "leagueTick": "Players you tick are marked as Withdrawn.",
+      "leagueLock": "If you finish now, the round is locked and the leaderboard opens for everyone."
     },
     "remind": {
       "button": "Remind the ones missing ({count})",

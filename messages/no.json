@@ -2949,10 +2949,12 @@
     },
     "finishGaps": {
       "holesFilled": "{filled} av {total} hull ført",
-      "holesLeft": "Slag kan ligge på telefonen deres. Be dem åpne Tørny med nett først.",
-      "leagueMissing": "{count, plural, one {{names} har ikke levert. Da teller ikke runden for {names} i ligaen.} other {{names} har ikke levert. Da teller ikke runden for dem i ligaen.}}",
-      "leagueTooFewToo": "Da teller runden heller ikke for {names}. En ligarunde må ha minst to leverte kort.",
-      "leagueTooFew": "Runden teller ikke for {names} i ligaen. En ligarunde må ha minst to leverte kort."
+      "holesLeft": "Slagene kan ligge på en telefon uten nett. Be den som førte, åpne Tørny med nett først.",
+      "leagueMissing": "{count, plural, one {{names} har ikke levert, så runden teller ikke for {names} i ligaen.} other {{names} har ikke levert, så runden teller ikke for dem i ligaen.}}",
+      "leagueTooFewToo": "Den teller heller ikke for {names}, for en ligarunde må ha minst to leverte kort.",
+      "leagueTooFew": "Runden teller ikke for {names} i ligaen. En ligarunde må ha minst to leverte kort.",
+      "leagueTick": "Spillere med hake markeres som Trukket.",
+      "leagueLock": "Avslutter du nå, låses runden og leaderboardet åpnes for alle."
     },
     "remind": {
       "button": "Purr på dem som mangler ({count})",

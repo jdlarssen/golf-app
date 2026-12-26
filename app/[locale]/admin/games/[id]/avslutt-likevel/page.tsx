@@ -202,7 +202,7 @@ export default async function AvsluttLikevelPage({
           justReminded={notice === 'reminded'}
         />
 
-        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={nameOf}>
+        <LeagueFinishNote gameId={gameId} players={gamePlayers ?? []} nameOf={nameOf} allowWd={allowWd}>
           <p className="text-sm text-muted">
             {allowWd
               ? t.rich('bodyWithWd', {

@@ -36,14 +36,14 @@ describe('leagueFinishLines', () => {
 
   it('one delivered card: the round counts for neither', () => {
     expect(leagueFinishLines([jon, even], LEAGUE)).toBe(
-      'Even har ikke levert. Da teller ikke runden for Even i ligaen. ' +
-        'Da teller runden heller ikke for Jon. En ligarunde må ha minst to leverte kort.',
+      'Even har ikke levert, så runden teller ikke for Even i ligaen. ' +
+        'Den teller heller ikke for Jon, for en ligarunde må ha minst to leverte kort.',
     );
   });
 
   it('two delivered cards: only the one without a card is out', () => {
     expect(leagueFinishLines([jon, player('Kari', { submittedAt: AT }), even], LEAGUE)).toBe(
-      'Even har ikke levert. Da teller ikke runden for Even i ligaen.',
+      'Even har ikke levert, så runden teller ikke for Even i ligaen.',
     );
   });
 
@@ -57,7 +57,7 @@ describe('leagueFinishLines', () => {
     const simulator = { leagueRoundId: 'r1', requirePeerApproval: true };
     const approved = player('Jon', { submittedAt: AT, approvedAt: AT });
     expect(leagueFinishLines([approved, even, player('Tuva')], simulator)).toBe(
-      'Even og Tuva har ikke levert. Da teller ikke runden for dem i ligaen.',
+      'Even og Tuva har ikke levert, så runden teller ikke for dem i ligaen.',
     );
   });
 
@@ -69,9 +69,9 @@ describe('leagueFinishLines', () => {
   it('has the same sentences as the web page', () => {
     expect(web).toMatchObject({
       leagueMissing:
-        '{count, plural, one {{names} har ikke levert. Da teller ikke runden for {names} i ligaen.} other {{names} har ikke levert. Da teller ikke runden for dem i ligaen.}}',
+        '{count, plural, one {{names} har ikke levert, så runden teller ikke for {names} i ligaen.} other {{names} har ikke levert, så runden teller ikke for dem i ligaen.}}',
       leagueTooFewToo:
-        'Da teller runden heller ikke for {names}. En ligarunde må ha minst to leverte kort.',
+        'Den teller heller ikke for {names}, for en ligarunde må ha minst to leverte kort.',
       leagueTooFew:
         'Runden teller ikke for {names} i ligaen. En ligarunde må ha minst to leverte kort.',
     });

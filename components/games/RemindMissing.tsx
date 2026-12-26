@@ -44,9 +44,11 @@ export async function RemindMissing({
   // them have entered every hole» called a finished guest unfinished. The
   // neutral fallback covers the lost race above, where there are no counts.
   const reasons = preview.ok ? preview.unremindable : null;
+  const holesShown = preview.ok && preview.holes !== undefined;
   const notes = reasons
     ? [
-        reasons.unfinished > 0 && t('unfinished', { count: reasons.unfinished }),
+        // The finish pages show the numbers on the rows instead.
+        !holesShown && reasons.unfinished > 0 && t('unfinished', { count: reasons.unfinished }),
         reasons.guests > 0 && t('guests', { count: reasons.guests }),
         reasons.splitDay > 0 && t('splitDay', { count: reasons.splitDay }),
       ].filter((note): note is string => Boolean(note))
@@ -74,7 +76,7 @@ export async function RemindMissing({
             {t('button', { count: targets })}
           </SubmitButton>
         </form>
-      ) : (
+      ) : holesShown && notes.length === 0 ? null : (
         <p
           className="px-1 font-sans text-[13px] leading-relaxed text-muted"
           data-testid="remind-missing-none"

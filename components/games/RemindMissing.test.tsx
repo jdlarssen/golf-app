@@ -69,7 +69,6 @@ describe('RemindMissing (#1889)', () => {
       targetUserIds: [],
       unremindable: { unfinished: 2, guests: 1, splitDay: 0 },
       lastRemindedAt: null,
-      holes: { total: 18, byUser: {} },
     });
 
     await renderBlock();
@@ -81,6 +80,24 @@ describe('RemindMissing (#1889)', () => {
     expect(
       screen.queryByText(noMessages.game.remind.sent),
     ).not.toBeInTheDocument();
+  });
+
+  it('sier ikke «har ikke ført alle hullene» når hulltallene står i lista over', async () => {
+    const answer = {
+      ok: true as const,
+      targets: 0,
+      targetUserIds: [],
+      lastRemindedAt: null,
+      holes: { total: 18, byUser: { a: 13 } },
+    };
+    preview.mockResolvedValue({ ...answer, unremindable: { unfinished: 1, guests: 1, splitDay: 0 } });
+    const { unmount } = await renderBlock();
+    expect(screen.getByTestId('remind-missing-none').textContent).toBe(t('guests', { count: 1 }));
+    unmount();
+
+    preview.mockResolvedValue({ ...answer, unremindable: { unfinished: 1, guests: 0, splitDay: 0 } });
+    await renderBlock();
+    expect(screen.queryByTestId('remind-missing-none')).not.toBeInTheDocument();
   });
 
   it('viser kvitteringen etter purring, med knappen fortsatt der', async () => {

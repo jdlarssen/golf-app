@@ -46,6 +46,7 @@ type GameRow = {
   tournament_id: string | null;
   scheduled_tee_off_at: string | null;
   created_at: string | null;
+  source_game_id: string | null;
 };
 
 const GAME_ID = 'spill-1';
@@ -165,6 +166,7 @@ beforeEach(() => {
       tournament_id: null,
       scheduled_tee_off_at: '2026-09-02T08:00:00+00:00',
       created_at: '2026-09-01T18:00:00+00:00',
+      source_game_id: null,
     },
     players: [
       player('ferdig'),
@@ -307,7 +309,14 @@ describe('previewReminder: holes', () => {
     const others = Array.from({ length: 60 }, (_, i) => `p${i}`);
     db.players = [...others.map((id) => player(id)), player('even')];
     db.scores = [...others.flatMap((id) => holes(id, 18)), ...holes('even', 13)];
-    expect((await holesOf()).byUser.even).toBe(13);
+    expect((await holesOf())?.byUser.even).toBe(13);
+  });
+
+  it('has no numbers for a cup match that reads another round\'s strokes, never «0 of 18»', async () => {
+    db.game = { ...db.game!, source_game_id: 'vertsrunden' };
+    db.players = [player('even')];
+    db.scores = [];
+    expect(await holesOf()).toBeUndefined();
   });
 });
 

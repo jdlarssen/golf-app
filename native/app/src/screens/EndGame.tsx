@@ -35,7 +35,7 @@
 // eneste alternativ. Purringen krever Node (`notify()`, Resend, push), så den
 // bor på serveren; skjermen spør `/api/games/{id}/remind` via `data/remind.ts`
 // og viser svaret. Regelen om HVEM som purres speiles aldri her.
-import { usePreventRemove } from '@react-navigation/native';
+import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
 import {
   useCallback,
   useEffect,
@@ -140,6 +140,7 @@ import { queueGuardText, queueSyncingLabel } from '../lib/teeShotsCopy';
 import { isQueueBlocked, useQueueGate } from '../lib/useQueueGate';
 import { scoresGameId } from '../lib/segmentRound';
 import { useMarkVisitRead } from '../lib/useMarkVisitRead';
+import { useOnResume } from '../lib/useOnResume';
 import type { ScreenProps } from '../navigation';
 import { useSession } from '../session';
 import { FONTS, fraunces, interLine, TAP, useTheme } from '../theme';
@@ -1286,6 +1287,9 @@ function ReminderPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
+  // Bare det siste svaret gjelder: en henting kan starte mens en annen er ute.
+  const asked = useRef(0);
+
   /**
    * Ta imot et GET-svar.
    *
@@ -1298,7 +1302,11 @@ function ReminderPanel({
     if (result.ok) {
       setPreview({
         targets: result.targets,
-        unremindable: result.unremindable,
+        // Står hulltallene på radene, sier de det «har ikke ført alle hullene» sa.
+        unremindable:
+          result.holes && result.unremindable
+            ? { ...result.unremindable, unfinished: 0 }
+            : result.unremindable,
         lastRemindedAt: result.lastRemindedAt,
       });
       setProblem(null);
@@ -1308,23 +1316,27 @@ function ReminderPanel({
     setProblem(describeReminderPreviewFailure(result.reason));
   }, [onHoles]);
 
-  // Samme form som `DeleteAccount`s status-henting: `cancelled`-flagget hindrer
-  // en setState etter at arrangøren har forlatt flaten, og `.catch` fanger det
-  // datalaget ikke forutså — en skjerm som bare ble stående tom ville vært den
-  // stille feilen guardrailen finnes for.
-  useEffect(() => {
-    let cancelled = false;
-    fetchReminderPreview(gameId)
-      .then((result) => {
-        if (!cancelled) applyPreview(result);
-      })
-      .catch(() => {
-        if (!cancelled) applyPreview({ ok: false, reason: 'remind_failed' });
-      });
-    return () => {
-      cancelled = true;
-    };
+  // `.catch` fanger det datalaget ikke forutså: en skjerm som bare ble stående
+  // tom ville vært den stille feilen guardrailen finnes for.
+  const ask = useCallback(async () => {
+    const mine = ++asked.current;
+    const result = await fetchReminderPreview(gameId).catch(
+      (): ReminderPreview => ({ ok: false, reason: 'remind_failed' }),
+    );
+    if (mine === asked.current) applyPreview(result);
   }, [applyPreview, gameId]);
+
+  // Ved hvert fokus, og når appen eller nettet kommer tilbake: arrangøren ber
+  // noen åpne Tørny, og da skal tallet følge med. Ved blur forkastes svaret.
+  useFocusEffect(
+    useCallback(() => {
+      void ask();
+      return () => {
+        asked.current += 1;
+      };
+    }, [ask]),
+  );
+  useOnResume(ask);
 
   /**
    * Purr, og hent antallet på nytt etterpå.
@@ -1344,7 +1356,7 @@ function ReminderPanel({
       const result = await sendReminder(gameId);
       if (result.ok) {
         setNotice(REMIND_DONE_NOTE);
-        applyPreview(await fetchReminderPreview(gameId));
+        await ask();
         return;
       }
       setProblem(describeReminderFailure(result.reason));
@@ -1354,7 +1366,7 @@ function ReminderPanel({
       reminding.current = false;
       setBusy(false);
     }
-  }, [applyPreview, gameId]);
+  }, [ask, gameId]);
 
   // Uten grunn-tallene (`null`) står ingen setning: å gjette en grunn var
   // nettopp feilen (#1933).
