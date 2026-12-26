@@ -56,13 +56,14 @@ export async function clearAllLocalData(): Promise<void> {
  * too), and strokes a locked card did not take, until the player has removed the
  * notice. Any of them blocks the cleanup.
  */
-async function unsavedCount(): Promise<number> {
-  const [strokes, teeShots, notices] = await Promise.all([
-    localDb.syncQueue.count(),
+async function pendingQueueCount(): Promise<number> {
+  const [queue, teeShots, notices] = await Promise.all([
+    localDb.syncQueue.toArray(),
     localDb.teeShotQueue.count(),
     localDb.conflicts.toArray(),
   ]);
-  return strokes + teeShots + unreadLostIds(notices).length;
+  // One per hole: a hole typed again after the notice counts once.
+  return new Set([...queue.map((item) => item.scoreId), ...unreadLostIds(notices)]).size + teeShots;
 }
 
 export type OwnerChange = 'first' | 'same' | 'switched';
@@ -357,7 +358,7 @@ export async function prepareLogoutBrowser(
       ownerMatches: () =>
         stored == null || sessionUserId == null || stored === sessionUserId,
       drain: drainQueue,
-      pendingCount: unsavedCount,
+      pendingCount: pendingQueueCount,
       clear: clearAllLocalData,
       clearStoredOwner: clearStoredOwnerBrowser,
       cleanupPush,
