@@ -82,6 +82,14 @@ export function CupLineup({ route, navigation }: ScreenProps<'CupLineup'>) {
     setBusy(false);
   };
 
+  /** Har en annen endret antallet, vises det nye, og ingenting lagres. Er det ditt eget tall, kom svaret bare ikke fram. */
+  const savePlanned = async (value: string): Promise<CupSetupResult> => {
+    const now = await fetchCupLineup(cupId);
+    const known = [view?.plannedMatchCount, Number(value)];
+    if (now.ok && !known.includes(now.view.plannedMatchCount)) return { ok: false, reason: 'planned_changed' };
+    return setCupPlannedMatchCount(cupId, value);
+  };
+
   if (view === null && failure === null) {
     return (
       <View style={ui.centered} testID="cup-lineup-loading">
@@ -174,7 +182,7 @@ export function CupLineup({ route, navigation }: ScreenProps<'CupLineup'>) {
           view={view}
           busy={busy}
           error={errorOnForm && target.form === 'planned' ? error : null}
-          onSave={(value) => void run({ sessionId: null, team: null, form: 'planned' }, () => setCupPlannedMatchCount(cupId, value))}
+          onSave={(value) => void run({ sessionId: null, team: null, form: 'planned' }, () => savePlanned(value))}
         />
       ) : null}
 
