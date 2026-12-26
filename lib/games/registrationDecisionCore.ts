@@ -2,7 +2,7 @@ import 'server-only';
 import { getRoleContext } from '@/lib/admin/auth';
 import { expireGameCache } from '@/lib/games/expireGameCache';
 import { joinTeeGenders } from '@/lib/games/joinTeeGenders';
-import { inBundle, type BundleLinks } from '@/lib/games/roundBundle';
+import { inBundle, readFailed, type BundleLinks } from '@/lib/games/roundBundle';
 import { isGuestRequest } from '@/lib/games/broughtGuests';
 import { REJECTION_REASON_MAX } from '@/lib/games/registration';
 // #2061: the cascades read both statuses; the inbox groups by the same pair.
@@ -254,8 +254,9 @@ export async function approveRegistrationCore(
 
   const admin = getAdminClient();
 
-  // #3174: the players of a cup round are set in the cup. A read error throws.
-  if (await inBundle(admin, game.id, game)) return fail('cup_roster_locked', ctx);
+  // #3174: the players of a cup round are set in the cup.
+  const bundled = await inBundle(admin, game.id, game).catch(readFailed);
+  if (bundled !== false) return fail(bundled ? 'cup_roster_locked' : 'db_cascade', ctx);
 
   // Every request row to approve. Captain: captain + all team children. Solo
   // or a single team member: just the one row.
