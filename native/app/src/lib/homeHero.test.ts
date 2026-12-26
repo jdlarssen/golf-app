@@ -338,7 +338,7 @@ describe('buildHeroModel — Byttelag (#3209)', () => {
     expect(model(cupScores({ through: 5, lost }))).toMatchObject({
       nextHole: 6,
       standing: null,
-      match: { title: '1. plass', sub: 'av 4 spillere\n2 poeng etter 5 hull' },
+      match: { title: '1. plass', sub: 'av 4 spillere\n2 poeng etter 5 hull', place: true },
     });
   });
 

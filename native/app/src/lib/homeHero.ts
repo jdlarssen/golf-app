@@ -111,7 +111,7 @@ export interface HeroModel {
   /** Hva totalen teller: poeng, netto mot par eller netto slag. */
   unit: LiveBoardUnit | null;
   /** #3199: matchen min i en minicup, eller plassen min i Byttelag (#3209). `null` ellers. */
-  match: { title: string; sub: string | null } | null;
+  match: { title: string; sub: string | null; place?: true } | null;
   /** Kort som venter på godkjenningen min (samme regel som spillets side). */
   approvals: number;
   /**
@@ -313,9 +313,11 @@ function matchLine(
   if (hasUnknownSetup(bundle.game)) return unknownSetupLine(bundle, userId);
   const { scoreVisibility, status, gameMode } = bundle.game;
   if (gameMode === 'mixed_round') {
-    return leaderboardVisibility(scoreVisibility, status, gameMode) === 'full'
-      ? mixedRoundHomeLineFor(bundle, scores, userId)
-      : null;
+    const line =
+      leaderboardVisibility(scoreVisibility, status, gameMode) === 'full'
+        ? mixedRoundHomeLineFor(bundle, scores, userId)
+        : null;
+    return line && { ...line, place: true };
   }
   const result = miniCupResultFor(bundle, scores);
   if (!result) return null;
