@@ -282,7 +282,10 @@ row — so concurrent registrations cannot overfill a game or share a team numbe
 (#2209) it also takes `p_tee_gender` (default `mens`) and writes it to the row; the caller passes
 `profileTeeGender` (`lib/games/teeChoice.ts`), the same rule every other insert path uses.
 
-**`scores`:** INSERT / UPDATE / SELECT by flight (public).
+**`scores`:** INSERT / UPDATE by flight (public). SELECT is one policy, `scores select gating per mode`, only
+to `authenticated` (0285). A round the reader plays in, active or finished, comes from
+`round_ids_with_all_strokes()`, asked once per query. The branches that call a function per row stand last;
+keep new ones there.
 
 **Round cards and the cup's organiser (0276, #3174):** whoever `can_manage_tournament` reads the round
 cards of the cup without playing: `games`, `game_players`, the players' `users` rows and `scores`

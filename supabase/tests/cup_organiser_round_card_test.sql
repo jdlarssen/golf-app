@@ -12,7 +12,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(36);
+select plan(38);
 
 \ir fixtures/rls_helpers.psql
 
@@ -74,11 +74,15 @@ select torny_rls.as_service();
 update public.games set status = 'scheduled' where id = torny_rls.game_id();
 select torny_rls.as_user(torny_rls.outsider_id());
 select ok(not torny_rls.try_insert_score(torny_rls.active_id(), 4), 'a round that has not started takes no stroke');
+select is((select count(*)::int from public.scores where game_id = torny_rls.game_id()), 5,
+  'but the organiser reads what is on the card');
 
 select torny_rls.as_service();
 update public.games set status = 'finished', ended_at = now() where id = torny_rls.game_id();
 select torny_rls.as_user(torny_rls.outsider_id());
 select ok(not torny_rls.try_insert_score(torny_rls.active_id(), 4), 'a finished round takes no stroke');
+select is((select count(*)::int from public.scores where game_id = torny_rls.game_id()), 5,
+  'and the organiser still reads the card');
 
 select torny_rls.as_service();
 update public.games set status = 'active', ended_at = null, is_round_card = false where id = torny_rls.game_id();

@@ -3458,6 +3458,10 @@ export type Database = {
           profile_completed_at: string
         }[]
       }
+      round_ids_with_all_strokes: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       same_flight_or_solo: {
         Args: { p_game_id: string; p_other_user: string }
         Returns: boolean

@@ -99,12 +99,12 @@ Stop and query the live DB before building. The typed client catches column-name
 
 Strengt håndhevet i Postgres. Spillere ser:
 - Sine egne scores
-- Alle scores i et aktivt spill de selv er med i: policyen har en gren for både `live` (0121) og `reveal`, og reveal skjuler netto-stillingen i visningen, ikke i RLS (lest fra `pg_policies` på staging 2026-10-04)
+- Alle scores i et aktivt spill de selv er med i: policyen har en gren for både `live` (0121) og `reveal`, og reveal skjuler netto-stillingen i visningen, ikke i RLS. Fra 0285 bor begge grenene, og finished-grenen, i `round_ids_with_all_strokes()`
 - Ingenting av et utkast (`games.status = 'draft'`) de står på: det ser bare arrangøren og global admin (#2445, 0202)
 - Alle scores i spill **de selv er med i**, etter `games.status = 'finished'`
 
-⚠️ Merk siste punkt: finished-grenen i `scores select gating per mode` krever
-fortsatt deltakelse i DET spillet. Et ferdig spill er altså ikke world-read (#1542).
+⚠️ Merk siste punkt: finished-grenen (`round_ids_with_all_strokes()`, brukt av
+`scores select gating per mode`) krever fortsatt deltakelse i DET spillet. Et ferdig spill er altså ikke world-read (#1542).
 Flater som med vilje viser resultater til et bredere publikum — cup-sidene
 (`getCupSnapshot`), `/spectate/[token]`, og kamp-leaderboardet OG hull-drilldownen
 via `getResultReadClient` (#1632, eiervalg B: begge svarer likt), og
