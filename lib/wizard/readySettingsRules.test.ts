@@ -60,6 +60,7 @@ const ALL_MODES: Record<GameMode, boolean> = {
   nines: false,
   acey_deucey: false,
   mini_cup: true,
+  mixed_round: false,
   patsome: false,
   shamble: false,
 };

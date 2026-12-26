@@ -161,6 +161,8 @@ interface ContextScoreRow {
   strokes: number | null;
 }
 
+// `mixed_round` (#3209) står ikke her: appen har ingen tavle for det ennå, og sier
+// at den ikke kjenner formatet.
 const KNOWN_MODES: readonly GameMode[] = [
   'best_ball',
   'stableford',

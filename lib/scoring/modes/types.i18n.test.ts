@@ -36,6 +36,7 @@ const MODES: GameMode[] = [
   'patsome',
   'gruesome_matchplay',
   'mini_cup',
+  'mixed_round',
 ];
 
 // Resolve a dot-path into the modes catalog (handles modeVariants sub-namespace)

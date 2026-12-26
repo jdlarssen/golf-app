@@ -495,6 +495,9 @@ export function describeStartRefusal(refusal: StartRoundRefusal): string {
       if (refusal.rotationMode === 'mini_cup') {
         return `${MODE_LABELS.mini_cup} trenger nøyaktig 4 spillere for å starte. Nå er ${count} påmeldt.`;
       }
+      if (refusal.rotationMode === 'mixed_round') {
+        return `Byttelag trenger nøyaktig 4 spillere for å starte. Nå er ${count} påmeldt.`;
+      }
       if (refusal.rotationMode === 'nines') {
         return `Nines trenger nøyaktig 3 spillere for å starte. Nå er ${count} påmeldt.`;
       }

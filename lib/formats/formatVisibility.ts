@@ -9,9 +9,9 @@ import { MODE_LABELS, type GameMode } from '@/lib/scoring/modes/types';
  * Formats nobody can play yet: they are off in the catalogue until the app build
  * that sets them up is in the shops. They have no public rules page, no row in
  * the format guide and no sitemap entry. The minicup leaves the list when it is
- * switched on.
+ * switched on, and so does the round with new teams along the way (#3209).
  */
-const NOT_PLAYABLE_YET: ReadonlySet<GameMode> = new Set<GameMode>(['mini_cup']);
+const NOT_PLAYABLE_YET: ReadonlySet<GameMode> = new Set<GameMode>(['mini_cup', 'mixed_round']);
 
 /** The formats with a public rules page (`/spillformater/<slug>`). */
 export const PUBLIC_FORMAT_SLUGS: readonly GameMode[] = (
@@ -28,4 +28,7 @@ export function rulesPageHref(mode: GameMode): string | undefined {
  * wizard has no controls for the setup, also when the format is on in the
  * catalogue.
  */
-export const APP_SETUP_ONLY_FORMATS: ReadonlySet<string> = new Set<GameMode>(['mini_cup']);
+export const APP_SETUP_ONLY_FORMATS: ReadonlySet<string> = new Set<GameMode>([
+  'mini_cup',
+  'mixed_round',
+]);

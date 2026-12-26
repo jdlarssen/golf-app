@@ -10,6 +10,7 @@ import { SubmitInfoLine } from './SubmitInfoLine';
 describe('SubmitInfoLine', () => {
   it.each<[string, GameMode, { team_size?: number; card?: boolean; cup?: boolean }, number | null, number | null, string]>([
     ['a minicup, where the number is a seat', 'mini_cup', { team_size: 1 }, 3, 1, 'Flight 1 · CH 18'],
+    ['Byttelag, the same (#3209)', 'mixed_round', { team_size: 1 }, 3, 1, 'Flight 1 · CH 18'],
     ['Wolf, where both numbers are a slot', 'wolf', {}, 3, 3, 'CH 18'],
     ['Round Robin, the same', 'round_robin', { team_size: 1 }, 3, 3, 'CH 18'],
     ['stroke play in two flights', 'solo_strokeplay', {}, null, 2, 'Flight 2 · CH 18'],

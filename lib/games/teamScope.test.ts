@@ -77,6 +77,7 @@ describe('modeRequiresTeamNumber', () => {
     ['round_robin', 1, false],
     ['acey_deucey', 1, false],
     ['mini_cup', 1, false],
+    ['mixed_round', 1, false],
     // Matchplay-familien — egen incomplete_sides-vakt eier team_number
     ['singles_matchplay', 1, false],
     ['fourball_matchplay', 2, false],
@@ -214,6 +215,7 @@ describe('flightIsGroup (#3199)', () => {
     ['round_robin', 1, null, false, false], // the number is a slot in the rotation
     ['wolf', 1, null, false, false],
     ['mini_cup', 1, null, false, true],
+    ['mixed_round', 1, null, false, true],
     ['solo_strokeplay', 1, null, false, true],
     ['best_ball', 2, null, false, true],
     ['texas_scramble', 4, null, false, false],

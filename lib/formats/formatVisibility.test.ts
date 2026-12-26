@@ -6,7 +6,7 @@ describe('rulesPageHref', () => {
     expect(rulesPageHref('stableford')).toBe('/spillformater/stableford');
   });
 
-  it('has no link for the minicup, whose page is not public yet (#3199)', () => {
-    expect(rulesPageHref('mini_cup')).toBeUndefined();
+  it.each(['mini_cup', 'mixed_round'] as const)('has no link for %s, whose page is not public yet (#3199, #3209)', (mode) => {
+    expect(rulesPageHref(mode)).toBeUndefined();
   });
 });

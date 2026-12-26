@@ -15,7 +15,7 @@ import { asTeeChoice, formPlayerTeeBox, teeChoiceToDb } from '@/lib/games/teeCho
 import {
   buildGameInsertPayload,
   formatOsloDateTimeLocal,
-  sentMiniCupSeats,
+  sentSeats,
   signupDeadlineAfterTeeOff,
   signupDeadlinePassed,
   resolveTeeOffForSave,
@@ -24,6 +24,7 @@ import {
 import { editedModeConfig } from '@/lib/games/modeConfigEdit';
 import { isKnockoutBall, readMiniCupConfig } from '@/lib/games/miniCup';
 import { isKnockoutBallLocked, isKnockoutPlayerTwice, KNOCKOUT_PLAYER_TWICE } from '@/lib/knockout/ballGuard';
+import { readMixedRoundConfig } from '@/lib/games/mixedRound';
 import { isValidActiveGameMode } from '@/lib/formats/validateGameMode';
 import {
   formOwnsFlight,
@@ -337,6 +338,14 @@ async function updateGameInternal(
   ) {
     return { error: 'mini_cup_setup_unreadable' };
   }
+  // #3209: the same for a round with new teams along the way.
+  if (
+    existing.game_mode === 'mixed_round' &&
+    payload.game_mode === 'mixed_round' &&
+    readMixedRoundConfig(existing.mode_config) === null
+  ) {
+    return { error: 'mixed_round_setup_unreadable' };
+  }
 
   // #2210: the roster is saved as a diff, not «delete everything, insert the
   // form». Other surfaces own state on these rows — paid (Betaling),
@@ -382,9 +391,13 @@ async function updateGameInternal(
     courseTeeIds = new Set((tees ?? []).map((t) => t.id));
   }
 
-  // #3199: the form lists the players in no fixed order, so a free seat in a
-  // minicup stays free here. The start gives them out, in one order.
-  const drawnSeats = payload.game_mode === 'mini_cup' ? sentMiniCupSeats(formData) : null;
+  // #3199, #3209: the form lists the players in no fixed order, so a free seat
+  // in a format with four seats stays free here. The start gives them out, in
+  // one order.
+  const drawnSeats =
+    payload.game_mode === 'mini_cup' || payload.game_mode === 'mixed_round'
+      ? sentSeats(formData)
+      : null;
   const isFreeSeat = (id: string) => drawnSeats !== null && !drawnSeats.has(id);
   const desiredRoster: DesiredRosterRow[] = payload.players.map((p) => ({
     user_id: p.user_id,

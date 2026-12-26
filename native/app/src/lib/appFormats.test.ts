@@ -49,7 +49,7 @@ describe('APP_SUPPORTED_MODES', () => {
       expect(isAppSupportedMode(mode)).toBe(true);
     }
     // Aktive formater på web som appen bevisst IKKE tilbyr.
-    for (const mode of ['nines', 'round_robin', 'acey_deucey', '']) {
+    for (const mode of ['nines', 'round_robin', 'acey_deucey', 'mixed_round', '']) {
       expect(isAppSupportedMode(mode)).toBe(false);
     }
   });

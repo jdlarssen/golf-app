@@ -1610,9 +1610,10 @@ export function useGameFormState({
         // henger igjen som «zombie»-data om admin senere re-velger spilleren.
         // Færre valgte kan krympe rutenettet, så resten tilpasses det (#2079).
         const remaining = prev.filter((id) => id !== playerId);
-        // #3199: i en minicup er tallet plassen arrangøren trakk, ikke et lag.
+        // #3199, #3209: i minicup og Byttelag er tallet plassen arrangøren trakk,
+        // ikke et lag.
         // Den settes ikke her, så en spiller som hukes av igjen, får den tilbake.
-        if (gameMode === 'mini_cup') return remaining;
+        if (gameMode === 'mini_cup' || gameMode === 'mixed_round') return remaining;
         setTeamByPlayer((tp) => {
           const without = { ...tp };
           delete without[playerId];
@@ -1925,8 +1926,8 @@ export function useGameFormState({
         flight_number: null as number | null,
       }));
     }
-    if (gameMode === 'mini_cup') {
-      // #3199: plassene settes i appen. En redigering her sender dem tilbake som
+    if (gameMode === 'mini_cup' || gameMode === 'mixed_round') {
+      // #3199, #3209: plassene settes i appen. En redigering her sender dem tilbake som
       // de er. En spiller uten plass lagres uten, og starten deler ut de ledige.
       return selectedPlayerIds.map((pid) => ({
         user_id: pid,
@@ -2458,6 +2459,7 @@ export function useGameFormState({
     // #3199: no control on the web, so the game's own values or nothing.
     miniCupPairing: initialValues?.mini_cup_pairing,
     miniCupTie: initialValues?.mini_cup_tie,
+    mixedRoundSetup: initialValues?.mixed_round_setup,
     ninesScoring,
     setNinesScoring,
     aceyDeuceyScoring,

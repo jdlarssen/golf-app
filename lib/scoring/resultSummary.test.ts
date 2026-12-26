@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { KnockoutBracket } from '@/lib/knockout/setup';
+import { mixedRoundResult } from '@/lib/games/__fixtures__/mixedRound';
 import { computeResultSummaries } from './resultSummary';
 import type { ModeResult } from './modes/types';
 
@@ -290,6 +291,14 @@ describe('computeResultSummaries', () => {
       fieldSize: 3,
       isTeam: false,
     });
+  });
+
+  it('Byttelag → plass til dem som ikke har trukket seg, av så mange (#3209)', () => {
+    const summaries = computeResultSummaries(mixedRoundResult({ withdrawn: ['a'] }));
+    expect(summaries.get('c')).toEqual({ kind: 'placement', rank: 1, fieldSize: 3, isTeam: false });
+    expect(summaries.get('d')).toEqual({ kind: 'placement', rank: 1, fieldSize: 3, isTeam: false });
+    expect(summaries.get('b')).toEqual({ kind: 'placement', rank: 3, fieldSize: 3, isTeam: false });
+    expect(summaries.has('a')).toBe(false);
   });
 
   it('minicup → placement for de avgjorte plassene, ingenting for de åpne (#3199)', () => {

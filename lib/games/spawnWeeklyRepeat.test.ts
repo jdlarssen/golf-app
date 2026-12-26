@@ -36,7 +36,8 @@ vi.mock('@/lib/moderation/blockedPairs', () => ({
 }));
 
 import { computeMiniCup } from '@/lib/scoring/modes/miniCup';
-import { buildMiniCupConfig, seatMiniCupPlayers } from './miniCup';
+import { seatFourPlayers } from './fourSeats';
+import { buildMiniCupConfig } from './miniCup';
 import { stampNewGameModeConfig } from './modeConfigEdit';
 import { spawnWeeklyRepeat } from './spawnWeeklyRepeat';
 
@@ -365,7 +366,7 @@ describe('a format with set seats, the week after', () => {
 
     const rows = calls('game_players', 'insert')[0].args[0] as Array<{ user_id: string; team_number: number | null }>;
     expect(rows.map((r) => [r.user_id, r.team_number])).toEqual([['org', 1], ['u-4', 4]]);
-    const filled = seatMiniCupPlayers([...rows, { team_number: null }, { team_number: null }]);
+    const filled = seatFourPlayers([...rows, { team_number: null }, { team_number: null }]);
     expect(filled.map((r) => r.team_number)).toEqual([1, 4, 2, 3]);
   });
 });

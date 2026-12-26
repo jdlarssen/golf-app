@@ -3,7 +3,8 @@
 // (`wizard.sections.*` i `messages/no.json`). Paritetstesten ved siden av låser
 // dem tegn for tegn.
 import { teamSizeFit } from '../../../../lib/games/teamFormatLimits';
-import { buildMiniCupConfig, type MiniCupPairing, type MiniCupTieRule } from '../../../../lib/games/miniCup';
+import type { FourSeatPairing } from '../../../../lib/games/fourSeats';
+import { buildMiniCupConfig, type MiniCupTieRule } from '../../../../lib/games/miniCup';
 import type { GameMode } from '../../../../lib/scoring/modes/types';
 
 /** `wizard.sections.patsome`. */
@@ -200,7 +201,7 @@ export const MINI_CUP_SETUP_TEXT = {
  * «Selma mot Aksel, Tuva mot Even». `names` har de fire i listas rekkefølge:
  * plass n er `names[n - 1]`, som den delte byggeren gir plassene.
  */
-export function semifinalsLine(pairing: MiniCupPairing, names: readonly string[]): string {
+export function semifinalsLine(pairing: FourSeatPairing, names: readonly string[]): string {
   return buildMiniCupConfig({ pairing })
     .matches.slice(0, 2)
     .map(({ sides }) => sides.map((side) => ('seat' in side ? names[side.seat - 1] : '')).join(' mot '))

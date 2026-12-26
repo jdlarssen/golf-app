@@ -18,6 +18,7 @@ import type {
   ScoringHoleScore,
 } from '@/lib/scoring/modes/types';
 import type { GameForHole, PlayerForHole } from './getGameWithPlayers';
+import { MIXED_ROUND_SETUP } from './__fixtures__/mixedRound';
 import { buildMiniCupConfig } from './miniCup';
 import { MIXED_PAR_18 } from '@/lib/scoring/__fixtures__/mixedPar';
 
@@ -141,8 +142,11 @@ describe('resolveScorecardLayout', () => {
       expect(layout.scoreUserIds).toEqual(['me']);
     });
 
-    it('minicup → Layout A uten handicap: slagene hører til matchen, ikke til kortet (#3199)', () => {
-      const game: GameForHole = { ...baseGame, game_mode: 'mini_cup', mode_config: buildMiniCupConfig() };
+    it.each([
+      ['mini_cup', buildMiniCupConfig()],
+      ['mixed_round', MIXED_ROUND_SETUP],
+    ] as const)('%s → Layout A uten handicap: slagene hører til matchen, ikke til kortet (#3199, #3209)', (game_mode, mode_config) => {
+      const game: GameForHole = { ...baseGame, game_mode, mode_config };
       const players = [player('me', 1, { course_handicap: 20 }), player('b', 2), player('c', 3), player('d', 4)];
       const layout = resolveScorecardLayout(game, players, players[0], false, fmt);
       expect(layout.variant).toBe('a');

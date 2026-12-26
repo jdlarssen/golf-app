@@ -11,7 +11,8 @@
 // en regel driftet, og et spill opprettet i appen ville fått en annen rad enn
 // det samme spillet opprettet på nettsiden.
 import { buildGameInsertPayload, parsePrizesFromFormData } from '../../../../lib/games/gamePayload';
-import { buildMiniCupConfig, MINI_CUP_PAIRINGS } from '../../../../lib/games/miniCup';
+import { FOUR_SEAT_PAIRINGS } from '../../../../lib/games/fourSeats';
+import { buildMiniCupConfig } from '../../../../lib/games/miniCup';
 import { parseSideTournamentFromFormData } from '../../../../lib/games/sideTournamentPayload';
 import { formPlayerTeeBox } from '../../../../lib/games/teeChoice';
 import {
@@ -504,7 +505,7 @@ describe('Minicup (#3199)', () => {
   const miniCup = (over: Partial<GameDraft>) =>
     buildDraftPayload(draft({ gameMode: 'mini_cup', players: solo('a', 'b', 'c', 'd'), ...over })).payload;
 
-  it.each(MINI_CUP_PAIRINGS)('semifinalene %s og færrest slag blir med', (miniCupPairing) => {
+  it.each(FOUR_SEAT_PAIRINGS)('semifinalene %s og færrest slag blir med', (miniCupPairing) => {
     const payload = miniCup({ setup: { miniCupPairing, miniCupTie: 'fewest_strokes' } });
     expect(payload.errorCode).toBeUndefined();
     expect(payload.mode_config).toMatchObject(buildMiniCupConfig({ pairing: miniCupPairing, tie: 'fewest_strokes' }));

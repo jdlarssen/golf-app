@@ -15,6 +15,7 @@ describe('exactPlayerCount', () => {
     ['round_robin', 4],
     ['acey_deucey', 4],
     ['mini_cup', 4],
+    ['mixed_round', 4],
     ['fourball_matchplay', 4],
     ['foursomes_matchplay', 4],
     ['greensome_matchplay', 4],

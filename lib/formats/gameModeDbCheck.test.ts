@@ -107,7 +107,7 @@ describe('games_game_mode_check DB ↔ formats seed agreement (trap #4)', () => 
     for (const slug of baseline) {
       expect(inCheck.has(slug), `Expected '${slug}' in games_game_mode_check`).toBe(true);
     }
-    // Sanity: at least 20 slugs (23 as of 0281)
+    // Sanity: at least 20 slugs (24 as of 0284)
     expect(inCheck.size).toBeGreaterThanOrEqual(20);
   });
 });

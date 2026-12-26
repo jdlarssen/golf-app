@@ -22,6 +22,8 @@ describe('proxy and /spillformater/<slug>', () => {
   it.each([
     ['/spillformater/mini_cup', 404],
     ['/en/spillformater/mini_cup', 404],
+    ['/spillformater/mixed_round', 404],
+    ['/en/spillformater/mixed_round', 404],
     ['/spillformater/round_robin', 200],
   ])('%s → %i', async (path, status) => {
     const res = await proxy(new NextRequest(`https://tornygolf.no${path}`));

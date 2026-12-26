@@ -60,6 +60,7 @@ const NO_CHOICES_MAP = {
   shamble: true,
   patsome: true,
   mini_cup: true,
+  mixed_round: true,
 } as const satisfies Record<Exclude<GameMode, 'wolf' | 'bingo_bango_bongo'>, true>;
 
 const NO_CHOICES = Object.keys(NO_CHOICES_MAP) as readonly GameMode[];

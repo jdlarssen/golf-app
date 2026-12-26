@@ -36,7 +36,8 @@ import {
   isStandaloneRound,
   type TeeInterval,
 } from '../../../../lib/games/flightTeeTimes';
-import type { MiniCupPairing, MiniCupTieRule } from '../../../../lib/games/miniCup';
+import type { FourSeatPairing } from '../../../../lib/games/fourSeats';
+import type { MiniCupTieRule } from '../../../../lib/games/miniCup';
 import { canRepeatWeekly } from '../../../../lib/games/weeklyRepeatRule';
 import {
   DEFAULT_HOLE_CHOICE,
@@ -143,7 +144,7 @@ export interface ModeSetup {
   shambleCount?: 1 | 2 | 3;
   shambleScoring?: 'gross' | 'net';
   /** Minicup (#3199): hvem som møtes i semifinalene, og regelen når en match ender likt. */
-  miniCupPairing?: MiniCupPairing;
+  miniCupPairing?: FourSeatPairing;
   miniCupTie?: MiniCupTieRule;
 }
 

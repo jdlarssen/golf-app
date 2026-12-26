@@ -10,6 +10,7 @@ import {
 import { buildGameInsertPayload } from '@/lib/games/gamePayload';
 import { editedModeConfig } from '@/lib/games/modeConfigEdit';
 import { buildKnockoutBallConfig, buildMiniCupConfig } from '@/lib/games/miniCup';
+import { MIXED_ROUND_SETUP } from '@/lib/games/__fixtures__/mixedRound';
 import { MODE_LABELS, type GameMode, type GameModeConfig } from '@/lib/scoring/modes/types';
 
 // Audit 20.11 (p11): «Rediger spill» on a scheduled game locks the format, and
@@ -188,6 +189,13 @@ const FIXTURES: Fixture[] = [
     teams: [3, 1, 4, 2],
   },
   {
+    // The setup is made in the app; this form only sends it on (#3209).
+    mode: 'mixed_round',
+    config: MIXED_ROUND_SETUP,
+    hcp: 100,
+    teams: [3, 1, 4, 2],
+  },
+  {
     mode: 'acey_deucey',
     config: { kind: 'acey_deucey', team_size: 1, acey_deucey_scoring: 'gross', kr_per_unit: 10 },
     hcp: 100,
@@ -307,8 +315,8 @@ describe('«Rediger spill» keeps a scheduled game as it is (audit 20.11, p11)',
     },
   );
 
-  it('mini_cup: the seats come back as they were, so the semifinals stand (#3199)', () => {
-    const f = FIXTURES.find(({ mode }) => mode === 'mini_cup')!;
+  it.each(['mini_cup', 'mixed_round'])('%s: the seats come back as they were (#3199, #3209)', (seated) => {
+    const f = FIXTURES.find(({ mode }) => mode === seated)!;
     expect(saveAsItStands(f).payload.players.map((p) => p.team_number)).toEqual(f.teams);
   });
 
@@ -368,8 +376,8 @@ describe('«Rediger spill» keeps a scheduled game as it is (audit 20.11, p11)',
     expect(sent[1]).toEqual(sent[0]);
   });
 
-  it('mini_cup: a player taken off the list and put back keeps the seat (#3199)', () => {
-    const f = FIXTURES.find(({ mode }) => mode === 'mini_cup')!;
+  it.each(['mini_cup', 'mixed_round'])('%s: a player taken off the list and put back keeps the seat (#3199, #3209)', (seated) => {
+    const f = FIXTURES.find(({ mode }) => mode === seated)!;
     const { result } = renderHook(() =>
       useGameFormState({
         courses: COURSES,

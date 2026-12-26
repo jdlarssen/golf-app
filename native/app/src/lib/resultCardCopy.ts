@@ -64,6 +64,7 @@ export const RESULT_MODE_TEXT = {
   patsome: 'Patsome',
   gruesome_matchplay: 'Gruesome',
   mini_cup: MODE_LABELS.mini_cup,
+  mixed_round: MODE_LABELS.mixed_round,
   modeVariants: {
     stableford_team: '4BBB Stableford',
     modified_stableford_team: '4BBB Modifisert Stableford',
