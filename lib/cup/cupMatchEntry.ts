@@ -4,7 +4,7 @@ import { computeCupMatchDisplayResult } from './cupMatchDisplayResult';
 import { foldTeamScoreRows } from '@/lib/scoring/context/foldTeamRows';
 import { cardModeOf, rowModeOf, teamBallOnHole, type GameMode } from '@/lib/scoring/modes/types';
 import { toCupMatchGameMode } from './cupMatchGameMode';
-import { formatSideLabel, type CupNamedPlayerRow } from './cupRoster';
+import { formatSideLabel, matchSides, type CupNamedPlayerRow } from './cupRoster';
 import {
   isPlayOnChoicePending,
   readWithdrawalPlayOn,
@@ -273,6 +273,7 @@ export function buildCupMatchEntry(input: CupMatchEntryInput): CupMatchEntry {
       // side rendres som `unknownLabel` via formatSideLabel.
       team1PlayerName: formatSideLabel(side1Players, unknownLabel),
       team2PlayerName: formatSideLabel(side2Players, unknownLabel),
+      sides: matchSides(players),
       gameMode: toCupMatchGameMode(game.game_mode),
       status: game.status,
       result,
