@@ -1,0 +1,63 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '@/messages/no.json';
+
+/** Type C: «Logg ut» never leaves strokes behind without saying so. The count itself is tested in `lib/sync/localDataCleanup.test.ts`. */
+
+const unsentAtLogoutBrowser = vi.fn<() => Promise<number>>();
+const prepareLogoutBrowser = vi.fn(async () => 'kept' as const);
+vi.mock('@/lib/sync/localDataCleanup', () => ({
+  unsentAtLogoutBrowser: () => unsentAtLogoutBrowser(),
+  prepareLogoutBrowser: () => prepareLogoutBrowser(),
+}));
+vi.mock('@/lib/pwa/push', () => ({ disablePush: vi.fn() }));
+vi.mock('@/app/[locale]/profile/pushActions', () => ({ removePushSubscription: vi.fn() }));
+vi.mock('@/app/[locale]/profile/apnsActions', () => ({ removeApnsToken: vi.fn() }));
+
+import { LogoutForm } from './LogoutForm';
+
+const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+const press = (name: string) => act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  render(
+    <NextIntlClientProvider locale="no" messages={messages}>
+      <LogoutForm label="Logg ut" pendingLabel="Logger ut …" />
+    </NextIntlClientProvider>,
+  );
+});
+
+describe('LogoutForm', () => {
+  it('two strokes are left: says so, and logs out only when the player says yes', async () => {
+    unsentAtLogoutBrowser.mockResolvedValue(2);
+    await press('Logg ut');
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '2 slag er ikke sendt ennå. Logger du ut nå, blir de liggende på telefonen til du logger inn igjen, med mindre noen andre logger inn før deg.',
+    );
+    expect(submit).not.toHaveBeenCalled();
+    // The device's push registration belongs to a player who may stay.
+    expect(prepareLogoutBrowser).not.toHaveBeenCalled();
+
+    await press('Logg ut likevel');
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(prepareLogoutBrowser).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Avbryt» takes the question away, and the next tap counts again', async () => {
+    unsentAtLogoutBrowser.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    await press('Logg ut');
+    expect(await screen.findByRole('status')).toHaveTextContent('1 slag er ikke sendt ennå. Logger du ut nå, blir det liggende');
+    await press('Avbryt');
+    expect(screen.queryByRole('status')).toBeNull();
+    await press('Logg ut');
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  });
+
+  it('storage that does not answer never stops a logout', async () => {
+    unsentAtLogoutBrowser.mockRejectedValue(new Error('storage'));
+    await press('Logg ut');
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  });
+});
