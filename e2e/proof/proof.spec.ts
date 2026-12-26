@@ -19,6 +19,7 @@ const PROOFS: readonly { name: string; about: string; minutes: number; noWorker?
   { name: 'slag-varsler', about: 'varslene om slag som ikke kom med på kortet', minutes: 8, noWorker: true },
   { name: 'slag-cupmatch', about: 'en cupmatch som leser et rundekort', minutes: 8, noWorker: true },
   { name: 'tavle', about: 'to åpne tavler mens slag kommer inn', minutes: 8 },
+  { name: 'matchplay-tavle', about: 'tavla i fourball og foursomes utenfor en cup', minutes: 4 },
   { name: 'to-varsler', about: 'to varsler samtidig på den minste telefonen', minutes: 8, noWorker: true },
   { name: 'minicup-nett', about: 'minicupen på nettet: hull, scorekort, stilling og resultat', minutes: 8 },
   { name: 'resultat-topp', about: 'toppen på resultatsiden i tre formater', minutes: 8 },
