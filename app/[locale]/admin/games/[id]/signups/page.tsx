@@ -16,6 +16,7 @@ import { SignupRoster } from './SignupRoster';
 import type { RequestStatus, RequestRow, RosterEntry, TabKey } from './types';
 import { toggleSignupsClosed } from '../flightActions';
 import { localizeGameName } from '@/lib/games/autoGameName';
+import { inBundle } from '@/lib/games/roundBundle';
 import type { AppLocale } from '@/i18n/routing';
 import type { GameMode } from '@/lib/scoring/modes/types';
 import type { RegistrationMode } from '@/lib/games/registration';
@@ -68,6 +69,9 @@ type GameRow = {
   group_id: string | null;
   // #624 — banenavn for re-lokalisering av auto-genererte spillnavn.
   courses: { name: string } | null;
+  tournament_id: string | null;
+  is_round_card: boolean;
+  source_game_id: string | null;
 };
 
 type RawRequestRow = {
@@ -219,7 +223,7 @@ export default async function PåmeldingerPage({
   const { data: game, error: gameError } = await supabase
     .from('games')
     .select(
-      'id, name, short_id, status, registration_mode, registration_type, game_mode, mode_config, scheduled_tee_off_at, timezone, signups_closed_at, signup_deadline, registration_cap, waitlist_enabled, group_id, courses(name)',
+      'id, name, short_id, status, registration_mode, registration_type, game_mode, mode_config, scheduled_tee_off_at, timezone, signups_closed_at, signup_deadline, registration_cap, waitlist_enabled, group_id, tournament_id, is_round_card, source_game_id, courses(name)',
     )
     .eq('id', id)
     .maybeSingle<GameRow>();
@@ -254,6 +258,8 @@ export default async function PåmeldingerPage({
   const { statusBanner, errorMessage } = await bannerTexts(first(sp.status), first(sp.error));
 
   const gameLocked = game.status === 'active' || game.status === 'finished';
+  // #3174: a request to a round in a cup is only declined.
+  const bundled = !gameLocked && (await inBundle(getAdminClient(), id, game));
   const gameName = localizeGameName(game.name, game.courses?.name ?? null, locale);
   // The admin game page is admin-only; the organiser came from «Styr spillere».
   const gameHref = role.isAdmin ? `/admin/games/${id}` : `/games/${id}/spillere`;
@@ -322,6 +328,7 @@ export default async function PåmeldingerPage({
         requests={requests}
         view={view}
         locked={gameLocked}
+        canApprove={!bundled}
         capacity={capacity}
         activeRosterUserIds={counts.activeRosterUserIds}
         headingCount={inInbox ? counts.queued : historyCounts[view as HistoryStatus]}

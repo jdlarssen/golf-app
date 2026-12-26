@@ -52,9 +52,9 @@ export async function inBundle(
 /**
  * Is this player kept on the game until it starts? The organiser swaps the
  * players of a cup match on the cup. An admin may also remove one, but not from
- * a bundle. The exception is a player who stands on the round and is in none of
- * its matches (a signup, #3174): no withdrawal in the cup reaches that row, and
- * the round can not start with it. `admin` is the service-role client: the
+ * a bundle. The exception is a player who stands on the game and is in no match
+ * (a signup, #3174): no withdrawal in the cup reaches that row, and the game can
+ * not start with it. `admin` is the service-role client: the
  * matches may belong to somebody else.
  */
 export async function removalLocked(
@@ -65,15 +65,14 @@ export async function removalLocked(
   isAdmin: boolean,
 ): Promise<boolean> {
   if (game.tournament_id == null) return false;
-  if (!(await inBundle(admin, gameId, game))) return !isAdmin;
+  if (isAdmin && !(await inBundle(admin, gameId, game))) return false;
   return !(await playersOutsideMatches(admin, gameId, game)).has(userId);
 }
 
 /**
- * The players on a game in a bundle who are in no match. On a round that matches
- * read, the players are those on side 1 or 2 (as in `cupWithdrawalContext`) and
- * those on a match that reads it. On a match that reads another round, everybody
- * with a team is: one the organiser moved to team 3 must be moved back, for
+ * The players on a cup game who are in no match. On a round that matches read,
+ * the players are those on side 1 or 2 (as in `cupWithdrawalContext`) and those
+ * on a match that reads it. On any other match, everybody with a team is: one the organiser moved to team 3 must be moved back, for
  * without that player the match can not start.
  */
 export async function playersOutsideMatches(
@@ -92,7 +91,7 @@ export async function playersOutsideMatches(
   const inMatch = new Set((played.data ?? []).map((row) => row.user_id));
   // The scorecard is not a match, so a side on it says nothing.
   const playsHere = (team: number | null) =>
-    !game.is_round_card && team !== null && (!!game.source_game_id || team <= 2);
+    !game.is_round_card && team !== null && (matchIds.length === 0 || team <= 2);
   return new Set(
     (roster.data ?? [])
       .filter((row) => !playsHere(row.team_number) && !inMatch.has(row.user_id))
