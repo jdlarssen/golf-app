@@ -14,6 +14,7 @@ import {
   readShambleCount,
   offeredTeamNumbers,
   type TeamPlayer,
+  flightIsGroup,
 } from './teamScope';
 import type { GameMode } from '@/lib/scoring/modes/types';
 
@@ -207,6 +208,22 @@ describe('flightForTeam', () => {
 });
 
 // ─── suggestTeamSplit ────────────────────────────────────────────────────────
+
+describe('flightIsGroup (#3199)', () => {
+  it.each<[GameMode, number, string | null, boolean, boolean]>([
+    ['round_robin', 1, null, false, false], // the number is a slot in the rotation
+    ['wolf', 1, null, false, false],
+    ['mini_cup', 1, null, false, true],
+    ['solo_strokeplay', 1, null, false, true],
+    ['best_ball', 2, null, false, true],
+    ['texas_scramble', 4, null, false, false],
+    ['fourball_matchplay', 2, null, false, false],
+    ['best_ball', 2, 'cup-1', false, false], // a cup stores flight 1 for everyone
+    ['solo_strokeplay', 1, 'cup-1', true, false],
+  ])('%s, team of %i, cup %s, round card %s → %s', (game_mode, team_size, tournament_id, is_round_card, group) => {
+    expect(flightIsGroup({ game_mode, mode_config: { team_size }, tournament_id, is_round_card })).toBe(group);
+  });
+});
 
 describe('suggestTeamSplit', () => {
   it('tom liste → tomt forslag', () => {
