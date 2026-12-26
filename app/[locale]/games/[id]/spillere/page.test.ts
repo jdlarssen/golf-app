@@ -77,6 +77,26 @@ describe('the organiser\'s approval list on a round card with team ball (#3174)'
   });
 });
 
+// On a scorecard every move on the start list is refused: the cup sets the flights.
+describe('the link to the start list before the start, five players', () => {
+  it.each([
+    ['a scorecard', { is_round_card: true, tournament_id: 'cup-1' }, false],
+    ['an ordinary round', {}, true],
+  ])('%s', async (_what, links, shown) => {
+    matches.rows = [];
+    vi.mocked(getGameWithPlayers).mockResolvedValue({
+      game: {
+        id: 'g-1', name: 'Gruppe 1', status: 'scheduled', course_id: 'course-1', tournament_id: null, is_round_card: false, source_game_id: null,
+        require_peer_approval: false, game_mode: 'solo_strokeplay', mode_config: { kind: 'solo_strokeplay', team_size: 1 }, hole_from: 1, hole_to: 18, ...links,
+      },
+      players: ['a', 'b', 'c', 'd', 'e'].map((id) => card(id, false)),
+    } as never);
+    const page = await CreatorSpillerePage({ params: Promise.resolve({ id: 'g-1' }), searchParams: Promise.resolve({}) });
+    const html = JSON.stringify(page, (key, value) => (key === '_owner' ? undefined : value));
+    expect(html.includes('/startlista')).toBe(shown);
+  });
+});
+
 // #3174: the host of a split cup day is an ordinary cup game that others read.
 describe('«Styr spillere» for an admin, on a cup game before the start', () => {
   it.each([
